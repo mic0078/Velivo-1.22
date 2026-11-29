@@ -62,12 +62,16 @@ namespace VelivoProcesor
             cbP.Click += (a2, e2) => { s.Put("gpu-z-procesorem", cbP.IsChecked == true ? "1" : "0"); odsw?.Invoke(); }; au.Children.Add(cbP);
             // 📈 wykres z ostatnich 5 minut
             var wk = new StackPanel(); root.Children.Add(Box(wk));
-            // makieta-procesor-wykres-karty.html, wariant B: jeden wykres, lewa oś °C i W (0–100), prawa oś MHz, siatka co minutę, wartości teraz na końcu linii
+            // makieta-procesor-wykres-karty.html, wariant B: jeden wykres, lewa oś °C i W (0–100), prawa oś MHz, siatka co minutę; wartości po najechaniu kursorem (właściciel)
             Brush cZ = B(0x7C, 0x9C, 0xFF), cT = B(0xFB, 0x92, 0x3C), cM = Zielony;
             var tyt = T("", 13.5, Fg, FontWeights.SemiBold); tyt.Inlines.Add(new System.Windows.Documents.Run("📈 Ostatnie 5 minut "));
             foreach (var (n, c) in new[] { ("━ zegar", cZ), ("━ temperatura", cT), ("━ pobór mocy", cM) }) { tyt.Inlines.Add(new System.Windows.Documents.Run(" " + n) { Foreground = c, FontSize = 12 }); }
-            tyt.Inlines.Add(new System.Windows.Documents.Run("   lewa oś: °C i W, prawa: MHz") { Foreground = Dim, FontSize = 11, FontWeight = FontWeights.Normal }); wk.Children.Add(tyt);
+            tyt.Inlines.Add(new System.Windows.Documents.Run("   lewa oś: °C i W, prawa: MHz · najedź kursorem – wartości") { Foreground = Dim, FontSize = 11, FontWeight = FontWeights.Normal }); wk.Children.Add(tyt);
             var cv = new Canvas { Height = 150, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 0) }; wk.Children.Add(cv);
+            double hoverX = -1;   // kursor nad wykresem (−1 = nie)
+            cv.Background = Brushes.Transparent;   // zdarzenia myszy także nad pustym miejscem
+            cv.MouseMove += (a2, e2) => { hoverX = e2.GetPosition(cv).X; Wykres(); };
+            cv.MouseLeave += (a2, e2) => { hoverX = -1; Wykres(); };
             void Wykres()
             {
                 double W = cv.ActualWidth; if (W <= 0) return; cv.Children.Clear();
@@ -81,18 +85,18 @@ namespace VelivoProcesor
                 double V(double[] a, int i) => a[(Nv.HPos - n + i + Nv.HN * 2) % Nv.HN];   // i = 0 … n-1, najstarszy pierwszy
                 double X(int i) => x0 + w - (n - 1 - i) * w / (Nv.HN - 1);   // „teraz” zawsze przy prawej krawędzi
                 double Y(double v, double lo, double hi) => y0 + h - h * Math.Max(0, Math.Min(1, (v - lo) / (hi - lo)));
-                double Linia(double[] a, Brush c, double lo, double hi) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), Y(V(a, i), lo, hi))); cv.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = c, StrokeThickness = 1.5 }); return Y(V(a, n - 1), lo, hi); }
-                double yz = Linia(Nv.HZeg, cZ, zmin, zmax), yt = Linia(Nv.HTemp, cT, 0, 100), ym = Linia(Nv.HMoc, cM, 0, 100);
-                // wartości teraz na końcu linii - rozsunięte, gdy nachodzą na siebie
-                var et = new List<(double y, string t, Brush c)> { (yz, V(Nv.HZeg, n - 1).ToString("0") + " MHz", cZ), (yt, V(Nv.HTemp, n - 1).ToString("0") + " °C", cT), (ym, V(Nv.HMoc, n - 1).ToString("0") + " W", cM) };
-                et.Sort((a2, b2) => a2.y.CompareTo(b2.y)); double ost = -100;
-                foreach (var e in et)
-                {   // na ciemnym polu z ramką w kolorze linii - czytelne nad wykresem
-                    double y = Math.Max(Math.Max(e.y - 10, y0 + 9), ost + 19); ost = y;
-                    var tb = T(e.t, 12.5, Fg, FontWeights.SemiBold);   // białe cyfry, kolor linii na ramce tb.TextWrapping = TextWrapping.NoWrap;
-                    var bx = new Border { Background = Card, BorderBrush = e.c, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Child = tb };
-                    bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(bx, x0 + w - 2 - bx.DesiredSize.Width); Canvas.SetTop(bx, y - bx.DesiredSize.Height / 2); cv.Children.Add(bx);
-                }
+                void Linia(double[] a, Brush c, double lo, double hi) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), Y(V(a, i), lo, hi))); cv.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = c, StrokeThickness = 1.5 }); }
+                Linia(Nv.HZeg, cZ, zmin, zmax); Linia(Nv.HTemp, cT, 0, 100); Linia(Nv.HMoc, cM, 0, 100);
+                // 🖱 wartości tylko po najechaniu kursorem: pionowa linia i okienko z liczbami z tamtej chwili
+                if (hoverX < x0 || hoverX > x0 + w) return;
+                int hi = (int)Math.Round((n - 1) - (x0 + w - hoverX) * (Nv.HN - 1) / w); if (hi < 0 || hi >= n) return;
+                double xk = X(hi); cv.Children.Add(new System.Windows.Shapes.Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = y0 + h, Stroke = Fg, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 } });
+                int sek = n - 1 - hi; var tb = T("", 12, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
+                tb.Inlines.Add(new System.Windows.Documents.Run((sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") + "\n") { Foreground = Dim, FontWeight = FontWeights.Normal });
+                foreach (var (a, c, j) in new[] { (Nv.HZeg, cZ, " MHz"), (Nv.HTemp, cT, " °C"), (Nv.HMoc, cM, " W") }) { tb.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = c }); tb.Inlines.Add(new System.Windows.Documents.Run(V(a, hi).ToString("0") + j + (j == " W" ? "" : "\n"))); }
+                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
+                bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 4); cv.Children.Add(bx);
             }
 
             // zapamiętany profil programu (dla Auto)

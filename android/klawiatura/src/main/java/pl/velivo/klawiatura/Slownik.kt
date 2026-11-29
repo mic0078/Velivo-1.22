@@ -613,9 +613,9 @@ object Slownik {
             if (main?.contains(wa) == true || full?.known(wa) == true) return cap(word, wa)
         }
         if (pairCount("$p $w") > 0) return null
-        // poprawne słowo (taka, kanapa) zmieniane z kontekstu tylko przy pewnym zwrocie (para co najmniej 5 razy); literówka - jak dotąd po 3 razach
-        val popr = main?.contains(w) == true || full?.known(w) == true
-        var best: String? = null; var bn = if (popr) 4 else 2
+        // poprawne słowo nigdy nie zmieniane z nawyku („Velivo klawiatura” → „klawiaturą” - obie formy dobre); tylko literówka - po 3 razach tej samej pary
+        if (main?.contains(w) == true || full?.known(w) == true) return null
+        var best: String? = null; var bn = 2
         synchronized(pairs) {
             for ((k, n) in pairs) {
                 if (n <= bn || !k.startsWith("$p ")) continue

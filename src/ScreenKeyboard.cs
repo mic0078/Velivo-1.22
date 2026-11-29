@@ -502,6 +502,13 @@ namespace Velivo
                 {
                     int vk0 = Marshal.ReadInt32(lp), sc0 = Marshal.ReadInt32(lp, 4), fl0 = Marshal.ReadInt32(lp, 8); var ex0 = Marshal.ReadIntPtr(lp, 16);
                     bool down0 = (int)wp == 0x100 || (int)wp == 0x104, inj0 = (fl0 & 0x10) != 0;
+                    // ⏱ klawisz dotarł tu spóźniony (wątek klawiatury był zajęty liczeniem poprawki): Windows po czasie oczekiwania przepuszcza go sam i ignoruje naszą
+                    //    odpowiedź - wstrzymany i wysłany jeszcze raz pisał się PODWÓJNIE („zzwariowała”, „chchleba”, właściciel 2026-11-27); spóźniony idzie tylko raz, bez poprawiania
+                    if (!inj0 && unchecked((uint)Environment.TickCount - (uint)Marshal.ReadInt32(lp, 12)) > 250)
+                    {
+                        if (down0) { _pWord = ""; _pFixFrom = _pFixTo = null; if (Environment.TickCount64 - _spoznLog > 60000) { _spoznLog = Environment.TickCount64; App.LogInfo("Klawiatura: klawisz spóźniony – przepuszczony raz, bez poprawki"); } }
+                        return CallNextHookEx(_keyHook, code, wp, lp);
+                    }
                     if (inj0 && ex0 == InjMark) { if (down0) { bool koniec; lock (_injBuf) koniec = --_injLeft <= 0; if (koniec) InjFlush(); } return CallNextHookEx(_keyHook, code, wp, lp); }
                     bool czeka; lock (_injBuf) czeka = _injLeft > 0 && Environment.TickCount64 - _injAt < 400;
                     if (!inj0 && czeka) { lock (_injBuf) _injBuf.Add((vk0, sc0, fl0, !down0)); return (IntPtr)1; }   // poprawka jeszcze idzie - Twój klawisz po niej
@@ -563,7 +570,7 @@ namespace Velivo
         // ⌨ szybkie pisanie: poprawka (kasowanie + nowe słowo) jest znakowana; klawisze, które wciśniesz, zanim cała przejdzie, czekają i idą zaraz po niej -
         // wcześniej Windows wstawiał je przed poprawką i kasowanie zjadało Twoje nowe litery („litery uciekają”)
         static readonly IntPtr InjMark = (IntPtr)0x56454C31, InjReplay = (IntPtr)0x56454C32;   // „VEL1” poprawka, „VEL2” Twój wstrzymany klawisz
-        static int _injLeft; static long _injAt; static readonly List<(int Vk, int Sc, int Fl, bool Up)> _injBuf = new List<(int, int, int, bool)>();
+        static int _injLeft; static long _injAt, _spoznLog; static readonly List<(int Vk, int Sc, int Fl, bool Up)> _injBuf = new List<(int, int, int, bool)>();
         static void Inject(IEnumerable<KbdInput> ins)
         {
             var a = ins.ToArray(); if (a.Length == 0) return;

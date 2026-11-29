@@ -710,10 +710,10 @@ namespace Velivo
                 if (_main != null && _main.Contains(wa) || Full is Hunspell fg && fg.Known(wa)) return char.IsUpper(word[0]) ? char.ToUpperInvariant(wa[0]) + wa.Substring(1) : wa;
             }
             if (PairCount(p + " " + w) > 0) return null;
-            // poprawne słowo (taka, kanapa) zmieniane z kontekstu tylko przy pewnym zwrocie - Ty pisałeś tę parę co najmniej 5 razy (a tej formy po tym słowie nigdy);
-            // literówka - jak dotąd po 3 razach. Bez tego zapamiętane wcześniej zmiany same się utrwalały (taka moja wola → taką moją wolą)
-            bool popr = _main != null && _main.Contains(w) || Full is Hunspell fc && fc.Known(w);
-            string best = null; int bn = popr ? 4 : 2;
+            // poprawne słowo nigdy nie zmieniane z nawyku (właściciel 2026-11-29: „Velivo klawiatura” → „klawiaturą” - obie formy dobre, liczy się, co piszesz);
+            // tylko literówka - po 3 razach tej samej pary
+            if (_main != null && _main.Contains(w) || Full is Hunspell fc && fc.Known(w)) return null;
+            string best = null; int bn = 2;
             lock (_pairs)
                 foreach (var kv in _pairs)
                 {

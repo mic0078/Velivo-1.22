@@ -15,7 +15,7 @@ namespace VelivoProcesor
 
     sealed class Pomiar
     {
-        public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
+        public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
     }
 
     sealed partial class Silnik
@@ -88,7 +88,7 @@ namespace VelivoProcesor
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref int size, out int count, IntPtr buf);
         [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint Status; public uint Pad; public double Value; }
 
-        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskQ, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
+        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
 
         void InitPdh()
         {
@@ -97,6 +97,7 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\% Idle Time", IntPtr.Zero, out cDysk);
             // 💽 dysk: prędkość i kolejka operacji („% zajętości” na dyskach NVMe bywa fałszywe - 100 % przy małym ruchu)
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Bytes/sec", IntPtr.Zero, out cDyskB);
+            PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", IntPtr.Zero, out cDyskR); PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", IntPtr.Zero, out cDyskW);   // 💽 osobno do wykresu
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Current Disk Queue Length", IntPtr.Zero, out cDyskQ);
             if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
             if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out cTz) != 0) { tzMnoznik = 10; if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out cTz) != 0) cTz = IntPtr.Zero; }   // strefy ACPI (dziesiąte części K) - bez uprawnień   // karta: suma silników 3D wszystkich programów
@@ -135,7 +136,7 @@ namespace VelivoProcesor
             {
                 double perf = Licznik(cPerf); if (perf > 0 && BazaMhz > 0) p.Ghz = BazaMhz * perf / 100 / 1000;
                 double di2 = Licznik(cDysk); p.Dysk = di2 >= 0 ? Math.Max(0, 100 - di2) : 0;
-                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ));
+                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ));
                 p.Gpu = Gpu();
             }
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD

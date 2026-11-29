@@ -86,7 +86,13 @@ namespace VelivoProcesor
                 // wartości teraz na końcu linii - rozsunięte, gdy nachodzą na siebie
                 var et = new List<(double y, string t, Brush c)> { (yz, V(Nv.HZeg, n - 1).ToString("0") + " MHz", cZ), (yt, V(Nv.HTemp, n - 1).ToString("0") + " °C", cT), (ym, V(Nv.HMoc, n - 1).ToString("0") + " W", cM) };
                 et.Sort((a2, b2) => a2.y.CompareTo(b2.y)); double ost = -100;
-                foreach (var e in et) { double y = Math.Max(Math.Max(e.y - 8, y0 + 6), ost + 13); ost = y; Napis(e.t, e.c, x0 + w - 2, y, true, 11, true); }
+                foreach (var e in et)
+                {   // na ciemnym polu z ramką w kolorze linii - czytelne nad wykresem
+                    double y = Math.Max(Math.Max(e.y - 10, y0 + 9), ost + 19); ost = y;
+                    var tb = T(e.t, 12, e.c, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
+                    var bx = new Border { Background = Card, BorderBrush = e.c, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Child = tb };
+                    bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(bx, x0 + w - 2 - bx.DesiredSize.Width); Canvas.SetTop(bx, y - bx.DesiredSize.Height / 2); cv.Children.Add(bx);
+                }
             }
 
             // zapamiętany profil programu (dla Auto)

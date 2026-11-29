@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Collections.Generic;
 using System.Text;
 
 namespace VelivoProcesor
@@ -92,17 +93,57 @@ namespace VelivoProcesor
             catch (Exception ex) { return ex.Message; }
         }
 
-        // co 30 s z pętli pomiarów: sterownik kasuje limit po ponownym uruchomieniu / uśpieniu - ustaw od nowa (raz zgłoszony błąd = koniec prób)
-        static int tick; static bool odmowa;
-        public static void Pilnuj(Silnik s)
+        // 🎛 profile karty: limit zegara jako część zegara maksymalnego; „wlasny” = suwak; Auto - zapamiętany profil programu albo obciążenie karty
+        public static readonly (string Key, string Nazwa, double Czesc)[] Profile = { ("cichy", "🌙 Cichy", 0.6), ("zrownowazony", "⚖ Zrównoważony", 0.8), ("wydajny", "🚀 Wydajny", 0), ("wlasny", "✋ Własny", -1), ("auto", "🧠 Auto", -1) };
+        public static string Nazwa_(string k) { foreach (var p in Profile) if (p.Key == k) return p.Nazwa; return "Bez limitu"; }
+        public static string Profil(Silnik s) => s.Get("gpu-profil") ?? (double.TryParse(s.Get("gpu-zegar-mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var z) && z > 0 ? "wlasny" : "wydajny");
+        public static string Biezacy, Teraz = "", Powod_ = "", Blad = "", Prog = "";   // do okna: profil w użyciu, dlaczego (Auto), błąd ustawiania, ostatni program (bez Velivo Procesor)
+        static readonly Queue<double> uz = new Queue<double>(); static string autoChce, autoMa; static int autoN, tick; static double ustawione = -2;
+
+        // zapamiętane profile programów: „gpu-apps” = program=profil|program=profil
+        public static Dictionary<string, string> Apps(Silnik s)
         {
-            if (odmowa || ++tick % 30 != 1 || !Silnik.Admin()) return;
-            var ci = System.Globalization.CultureInfo.InvariantCulture; var ns = System.Globalization.NumberStyles.Float;
-            bool w0 = double.TryParse(s.Get("gpu-limit-w"), ns, ci, out var w) && w > 0, z0 = double.TryParse(s.Get("gpu-zegar-mhz"), ns, ci, out var z) && z > 0;
-            if (!w0 && !z0) return;
-            var st = Odczyt();
-            if (w0 && st.Limit > 0 && Math.Abs(st.Limit - w) >= 0.5 && UstawLimit(w).Length > 0) odmowa = true;
-            if (z0 && st.Zegar > z + 30 && UstawZegar(z).Length > 0) odmowa = true;   // zegar ponad limitem = sterownik go skasował
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in (s.Get("gpu-apps") ?? "").Split('|')) { int i = x.IndexOf('='); if (i > 0) d[x.Substring(0, i)] = x.Substring(i + 1); }
+            return d;
+        }
+        public static string AppGet(Silnik s, string prog) => string.IsNullOrEmpty(prog) ? null : Apps(s).TryGetValue(prog, out var v) ? v : null;
+        public static void AppSet(Silnik s, string prog, string k)
+        {
+            var d = Apps(s); if (k == null) d.Remove(prog); else d[prog] = k;
+            var l = new List<string>(); foreach (var kv in d) l.Add(kv.Key + "=" + kv.Value); s.Put("gpu-apps", string.Join("|", l));
+        }
+
+        public static double Cel(Silnik s, string k, double max)
+        {
+            if (k == "wlasny") return double.TryParse(s.Get("gpu-zegar-mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var z) && z > 0 ? z : 0;
+            foreach (var p in Profile) if (p.Key == k && p.Czesc > 0) return Math.Round(max * p.Czesc / 15) * 15;
+            return 0;   // wydajny = bez limitu
+        }
+
+        // co sekundę z pętli pomiarów; zmiana limitu tylko przy zmianie celu, co 30 s ponownie, gdy sterownik go skasował
+        public static void Pilnuj(Silnik s, string prog)
+        {
+            if (!string.IsNullOrEmpty(prog) && !prog.Equals("VelivoProcesor", StringComparison.OrdinalIgnoreCase)) Prog = prog;
+            var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin() || !Otworz()) { Teraz = Nazwa_(k); return; }   // nic nie ustawiałem - nie ruszam (inny program może sterować)
+            var st = Odczyt(); if (st.ZegarMax <= 0) return;
+            if (k == "auto")
+            {
+                uz.Enqueue(Math.Max(0, st.Uzycie)); while (uz.Count > 10) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;
+                string chce, dl; var zap = AppGet(s, Prog);
+                if (!string.IsNullOrEmpty(zap) && zap != "auto") { chce = zap; dl = "zapamiętany dla " + Prog; }
+                else if (sr >= 60) { chce = st.Temp >= 85 ? "zrownowazony" : "wydajny"; dl = "karta mocno pracuje (" + sr.ToString("0") + " %)" + (st.Temp >= 85 ? ", ale gorąca (" + st.Temp.ToString("0") + " °C)" : ""); }
+                else if (sr >= 25) { chce = "zrownowazony"; dl = "średnie obciążenie karty (" + sr.ToString("0") + " %)"; }
+                else { chce = "cichy"; dl = "karta prawie nie pracuje (" + sr.ToString("0") + " %)"; }
+                autoN = chce == autoChce ? autoN + 1 : 0; autoChce = chce;
+                if (autoMa == null || autoN >= 5 || !string.IsNullOrEmpty(zap) && zap != "auto") { autoMa = chce; Powod_ = dl; }   // zmiana po 5 s tej samej decyzji (bez skakania)
+                k = autoMa; Biezacy = k; Teraz = "🧠 Auto → " + Nazwa_(k);
+            }
+            else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); autoMa = null; }
+            double cel = Cel(s, k, st.ZegarMax); tick++;
+            if (cel != ustawione || cel > 0 && tick % 30 == 0 && st.Zegar > cel + 30)
+            { Blad = UstawZegar(cel); ustawione = cel; }   // błąd - pokazany w oknie, ponowna próba przy zmianie profilu
+            if (tick % 30 == 1 && double.TryParse(s.Get("gpu-limit-w"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0 && st.Limit > 0 && Math.Abs(st.Limit - w) >= 0.5) UstawLimit(w);   // limit mocy (gdy karta pozwala) - po restarcie od nowa
         }
     }
 }

@@ -15,7 +15,7 @@ namespace VelivoProcesor
 
     sealed class Pomiar
     {
-        public bool Lag; public int OdpMs; public double Kolejka; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
+        public bool Lag; public int OdpMs; public double Kolejka, GpuWideo = -1, GpuDedMB = -1, GpuWspMB = -1; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
     }
 
     sealed partial class Silnik
@@ -59,6 +59,7 @@ namespace VelivoProcesor
             catch (Exception) { }
             return false;
         }
+        public bool Apu => GpuWin.Apu;   // grafika tylko w procesorze (bez osobnej karty)
         public AmdSilnik AmdE; public PawnTemp TempE;   // 🔥 silnik AMD (AmdSilnik.cs, PawnIO) albo null
         public bool AmdDziala => AmdE != null && AmdE.Dziala;   // PawnIO odpowiada (uprawnienia administratora i obsługiwany procesor)
 
@@ -89,7 +90,7 @@ namespace VelivoProcesor
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref int size, out int count, IntPtr buf);
         [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint Status; public uint Pad; public double Value; }
 
-        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
+        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cGpuWid, cGpuDed, cGpuWsp, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
 
         void InitPdh()
         {
@@ -102,6 +103,10 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Current Disk Queue Length", IntPtr.Zero, out cDyskQ);
             PdhAddEnglishCounter(pdhQ, @"\System\Processor Queue Length", IntPtr.Zero, out cKolejka);   // 🤖 wątki czekające na procesor - prawdziwe „brakuje mocy”
             if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
+            // 🎮 każda karta (AMD, Intel, NVIDIA, wbudowana): dekodowanie wideo i pamięć - te same dane co w Menedżerze zadań
+            if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_VideoDecode)\Utilization Percentage", IntPtr.Zero, out cGpuWid) != 0) cGpuWid = IntPtr.Zero;
+            if (PdhAddEnglishCounter(pdhQ, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out cGpuDed) != 0) cGpuDed = IntPtr.Zero;
+            if (PdhAddEnglishCounter(pdhQ, @"\GPU Adapter Memory(*)\Shared Usage", IntPtr.Zero, out cGpuWsp) != 0) cGpuWsp = IntPtr.Zero;
             if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out cTz) != 0) { tzMnoznik = 10; if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out cTz) != 0) cTz = IntPtr.Zero; }   // strefy ACPI (dziesiąte części K) - bez uprawnień   // karta: suma silników 3D wszystkich programów
             PdhCollectQueryData(pdhQ);
         }
@@ -139,7 +144,7 @@ namespace VelivoProcesor
                 double perf = Licznik(cPerf); if (perf > 0 && BazaMhz > 0) p.Ghz = BazaMhz * perf / 100 / 1000;
                 double di2 = Licznik(cDysk); p.Dysk = di2 >= 0 ? Math.Max(0, 100 - di2) : 0;
                 p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ)); p.Kolejka = Math.Max(0, Licznik(cKolejka));
-                p.Gpu = Gpu();
+                p.Gpu = Gpu(); p.GpuWideo = Tablica(cGpuWid, true); p.GpuDedMB = Tablica(cGpuDed, false) / 1048576; p.GpuWspMB = Tablica(cGpuWsp, false) / 1048576;
             }
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD
             double ta = AmdE != null ? AmdE.Krok() : -1;   // także ponowna próba, gdy PawnIO nie odpowiadał   // 🔥 AMD: telemetria silnika (co 1 s z biblioteki; z programu co 10 s)
@@ -474,6 +479,9 @@ namespace VelivoProcesor
             { chce = Tryb.Zrownowazony; why = instalator != null ? "Instalacja (" + instalator + ") – nie zwalniam do Cichego, żeby nie szarpała." : "Kopiowanie (dysk " + p.DyskMBs.ToString("0") + " MB/s) – nie zwalniam do Cichego."; }
             if (!reczny && p.Bateria && chce == Tryb.Turbo && !(p.Temp < 0 && wysokoN > 3)) { chce = Tryb.Zrownowazony; why += " Na baterii bez Turbo."; }
 
+            // 🎮 AMD z grafiką w procesorze (np. NUCBOX): grafika i rdzenie dzielą jeden budżet mocy układu - gdy grafika pracuje (gra, film), bez Cichego (cały układ ma pełny budżet; podział robi sam procesor)
+            if (!goraco && !reczny && AmdDziala && Apu && chce == Tryb.Cichy && (p.Gpu > 40 || p.GpuWideo > 40))
+            { chce = Tryb.Zrownowazony; why = "Grafika w procesorze pracuje (" + Math.Max(p.Gpu, p.GpuWideo).ToString("0") + " %) – pełny budżet mocy dla całego układu (grafika i rdzenie dzielą moc)."; }
             // 🚀 uruchamianie / przełączenie programu i pełny rdzeń: nigdy Cichy - otwieranie programu potrzebuje zegara (było: OpenOffice startował na 1,4 GHz, bo zwykle nic nie robi)
             if (p.Program != poprzedniNaWierzchu) { poprzedniNaWierzchu = p.Program; startDo = DateTime.UtcNow.AddSeconds(6); }
             bool startuje = DateTime.UtcNow < startDo, rdzenPelny = p.ProgCpu > 80;

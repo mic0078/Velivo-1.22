@@ -276,7 +276,7 @@ namespace VelivoProcesor
             tSub = T("", 11, Dim); root.Children.Add(tSub);
             // kafelki pomiarów
             var k = new Kafelki(5); root.Children.Add(k.Panel);
-            tCpu = k.Add("PROCESOR"); tGpu = k.Add("KARTA GRAFICZNA"); { var kg = (Border)((FrameworkElement)tGpu.Parent).Parent; kg.Cursor = Cursors.Hand; kg.ToolTip = "Kliknij: karta graficzna – szczegóły i limit mocy (NVIDIA)"; kg.MouseLeftButtonUp += (a, e) => OknoGpu(); } tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add("DYSK (I/O)");
+            tCpu = k.Add("PROCESOR"); tGpu = k.Add("KARTA GRAFICZNA"); { var kg = (Border)((FrameworkElement)tGpu.Parent).Parent; kg.Cursor = Cursors.Hand; kg.ToolTip = "Kliknij: karta graficzna – szczegóły (każda karta), profile i limity (karty NVIDIA)"; kg.MouseLeftButtonUp += (a, e) => OknoGpu(); } tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add("DYSK (I/O)");
             // tryby
             var tr = new Grid { Margin = new Thickness(0, 4, 0, 0) }; for (int i = 0; i < 6; i++) tr.ColumnDefinitions.Add(new ColumnDefinition());
             var opisy = new[] { ("auto", "🧠", "Auto", "sam wybiera"), ("cichy", "🌙", "Cichy", "do " + s.CichyGhz.ToString("0.0") + " GHz"), ("zrownowazony", "⚖", "Zrównoważony", "zwykła praca"), ("turbo", "🚀", "Turbo", "pełna moc"), ("pauza", "⏸", "Wstrzymaj", "steruje inny program"), ("windows", "↺", "Windows", "ustawienia domyślne") };
@@ -389,12 +389,14 @@ namespace VelivoProcesor
             d.Children.Add(sl); return d;
         }
 
-        string listaSig = "", warnSig;
+        string listaSig = "", warnSig; int gpuTempN; double gpuTempInne = -1;
         void Odswiez()
         {
             var p = ost; string tryb = s.Get("tryb", "auto");
             tCpu.Text = p.Cpu.ToString("0") + " %"; tGpu.Text = p.Gpu >= 0 ? p.Gpu.ToString("0") + " %" : "–";
             var nv = Nv.Ost; var kgL = (TextBlock)((StackPanel)tGpu.Parent).Children[0];   // 🎮 karta NVIDIA: temperatura i profil na kafelku (ostatni odczyt z pętli pomiarów)
+            if (nv == null && ++gpuTempN % 5 == 1) gpuTempInne = GpuWin.Temp();   // inna karta (AMD, Intel, w procesorze) - temperatura z Windows co 5 s
+            if (nv == null) { if (gpuTempInne > 0) tGpu.Text += " · " + gpuTempInne.ToString("0") + "°"; kgL.Text = GpuWin.Apu ? "GRAFIKA W PROCESORZE" : "KARTA GRAFICZNA"; }
             if (nv != null && nv.Temp >= 0) { tGpu.Text += " · " + nv.Temp.ToString("0") + "°"; kgL.Text = "KARTA · " + (Nv.Teraz.Length > 0 ? Nv.Teraz : "–"); ((Border)((StackPanel)tGpu.Parent).Parent).ToolTip = "Karta " + Nv.Nazwa + ": użycie, temperatura; " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + "\nKliknij: szczegóły, profile, wykres"; }
             tTemp.Text = p.Temp > 0 ? p.Temp.ToString("0") + " °C" : "–"; tTemp.Foreground = p.Temp >= s.TempLimit ? Hot : p.Temp >= s.TempLimit - 15 ? Warn : Fg;
             tTemp.ToolTip = p.Temp > 0 ? "Źródło: " + s.TempZrodlo : "Temperatura nieznana – w Ustawieniach „🔑 Włącz odczyt temperatury” (czujniki wymagają uprawnień administratora) albo uruchom LibreHardwareMonitor";

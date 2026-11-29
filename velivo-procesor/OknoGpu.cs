@@ -19,9 +19,24 @@ namespace VelivoProcesor
             var root = new StackPanel { Margin = new Thickness(14) };
             root.Children.Add(T("🎮 Karta graficzna", 18, Fg, FontWeights.SemiBold));
             if (!Nv.Otworz())
-            {
-                root.Children.Add(T("Nie znaleziono karty NVIDIA: " + Nv.Brak + ".\nUstawienia są tylko dla kart NVIDIA (przez ich sterownik). Kafelek dalej pokazuje użycie każdej karty z Windows.", 12.5, Dim));
-                gpuWin.Content = root; gpuWin.Closed += (a, e) => gpuWin = null; gpuWin.Show(); return;
+            {   // 🎮 każda inna karta (AMD, Intel, grafika w procesorze): odczyt z Windows, sterowanie słowami - co robi Velivo, a czego się nie da
+                root.Children.Add(T((GpuWin.Nazwa.Length > 0 ? GpuWin.Nazwa : "Karta graficzna") + " · odczyt z Windows (to samo co w Menedżerze zadań)", 12, Dim));
+                var u1 = new Kafelki(3); root.Children.Add(u1.Panel); var uU = u1.Add("UŻYCIE (GRAFIKA)"); var uW = u1.Add("DEKODOWANIE WIDEO"); var uT = u1.Add("TEMPERATURA");
+                var u2 = new Kafelki(2); root.Children.Add(u2.Panel); var uD = u2.Add("PAMIĘĆ KARTY"); var uS = u2.Add("PAMIĘĆ WSPÓŁDZIELONA (RAM)");
+                var opis = T("", 12.5, Fg); root.Children.Add(Box(opis));
+                opis.Text = GpuWin.Apu
+                    ? (s.AmdE != null ? "🔗 Grafika w procesorze: grafika i rdzenie dzielą jeden budżet mocy całego układu. Velivo Procesor ustawia moc całego układu (Auto), a podział między grafikę i rdzenie robi sam procesor. Gdy grafika pracuje (gra, film), Auto nie schodzi do Cichego – cały układ ma pełny budżet."
+                                      : "🔗 Grafika w procesorze: grafika i rdzenie dzielą moc i chłodzenie procesora – tryby Velivo Procesor (Cichy / Zrównoważony / Turbo) działają na oba naraz. Gdy grafika pracuje, Auto nie schodzi do Cichego.")
+                    : "Sterowanie mocą i zegarem tej karty: jeszcze nie ma (dziś tylko karty NVIDIA). Karty AMD Radeon mają oficjalną bibliotekę producenta – do dodania, gdy będzie karta do sprawdzenia.";
+                root.Children.Add(T("Temperatura pokazuje się, gdy sterownik karty ją podaje (nowsze sterowniki – jak w Menedżerze zadań).", 11.5, Dim));
+                void Uni()
+                {
+                    var p = ost; string F(double v, string f, string j) => v >= 0 ? v.ToString(f) + j : "–";
+                    uU.Text = F(p.Gpu, "0", " %"); uW.Text = F(p.GpuWideo, "0", " %"); var t = GpuWin.Temp(); uT.Text = F(t, "0", " °C");
+                    uD.Text = p.GpuDedMB >= 0 ? (p.GpuDedMB / 1024).ToString("0.0") + " GB" : "–"; uS.Text = p.GpuWspMB >= 0 ? (p.GpuWspMB / 1024).ToString("0.0") + " GB" : "–";
+                }
+                Uni(); var ut = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; ut.Tick += (a, e) => Uni(); ut.Start();
+                gpuWin.Content = root; gpuWin.Closed += (a, e) => { ut.Stop(); gpuWin = null; }; gpuWin.Show(); return;
             }
             root.Children.Add(T(Nv.Nazwa + " · odczyt z oficjalnej biblioteki sterownika NVIDIA", 12, Dim));
             var k1 = new Kafelki(3); root.Children.Add(k1.Panel);

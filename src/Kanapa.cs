@@ -63,7 +63,9 @@ namespace Velivo
             Action poZmianie = null;   // odświeżenie widoku po zmianie ulubionych (ustawiane niżej)
             void Szczegoly(LibraryVideo v) { var p = v.Path; FilmSzczegoly(w, Tytul(v), MetaFor(p), Poster(p), v.Len, v.Pos, v.Done, how => Graj(() => { _pilotResume = how; PlayVideos(new[] { p }, 0); }),
                 new List<(string, Action)> { (UlubLok(p) ? "❤ " + L.T("Usuń z ulubionych") : "♡ " + L.T("Dodaj do ulubionych"), (Action)(() => { UlubLokZmien(p); poZmianie?.Invoke(); })),
-                    (v.Done ? "↺ " + L.T("Oznacz jako nieobejrzany") : "✓ " + L.T("Oznacz jako obejrzany"), (Action)(() => { ObejrzanyLok(p, !v.Done); poZmianie?.Invoke(); })) }); }
+                    (v.Done ? "↺ " + L.T("Oznacz jako nieobejrzany") : "✓ " + L.T("Oznacz jako obejrzany"), (Action)(() => { ObejrzanyLok(p, !v.Done); poZmianie?.Invoke(); })) }
+                    .Concat(SerwerFolderyZPliku().Any(d => p.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))   // 🎞 film mojego serwera na tym komputerze - jak w oknie serwera
+                        ? new[] { (L.T("➖ Usuń z serwera"), (Action)(() => { SerwerUsun(w, p, false); poZmianie?.Invoke(); })), (L.T("🗑 Usuń z dysku"), (Action)(() => { SerwerUsun(w, p, true); poZmianie?.Invoke(); })) } : new (string, Action)[0]).ToList()); }
 
             // kafelek: Button z własnym szablonem - złota ramka i powiększenie, gdy wybrany (z kanapy widać, gdzie jesteś)
             Button Tile(double wd, double ht, UIElement content, Action act)
@@ -353,7 +355,9 @@ namespace Velivo
                                 Znaczki(g, x.d, x.fv);
                                 if (x.l > 0 && x.p > 0 && !x.d) g.Children.Add(Postep(x.p, x.l));
                                 var xx = x; var b = Tile(170, 255, g, () => FilmSzczegoly(w, m?.Name ?? xx.t, m, Poster(PeerFilmKey(xx)), xx.l, xx.p, xx.d, how => Graj(() => { if (how == "poczatek") xx.p = 0; WantRemoteFilm(pe, xx, false); }), new List<(string, Action)> { (xx.fv ? "❤ " + L.T("Usuń z ulubionych") : "♡ " + L.T("Dodaj do ulubionych"), (Action)(() => { xx.fv = !xx.fv; SendFilmMsg(pe, new LanFilmMsg { kind = "fav", id = xx.i, fv = xx.fv }); odswiez?.Invoke(); })),
-                                    (xx.d ? "↺ " + L.T("Oznacz jako nieobejrzany") : "✓ " + L.T("Oznacz jako obejrzany"), (Action)(() => { xx.d = !xx.d; xx.p = 0; SendFilmMsg(pe, new LanFilmMsg { kind = "prog", id = xx.i, pos = 0, len = xx.l, done = xx.d, act = xx.d ? null : "unwatch" }); odswiez?.Invoke(); })) }));   // na serwerze - jak postęp oglądania
+                                    (xx.d ? "↺ " + L.T("Oznacz jako nieobejrzany") : "✓ " + L.T("Oznacz jako obejrzany"), (Action)(() => { xx.d = !xx.d; xx.p = 0; SendFilmMsg(pe, new LanFilmMsg { kind = "prog", id = xx.i, pos = 0, len = xx.l, done = xx.d, act = xx.d ? null : "unwatch" }); odswiez?.Invoke(); })) }
+                                    .Concat(xx.u == null && NetIdx(pe.Id) == null ? new[] { ("➖ " + L.T("Usuń z biblioteki serwera"), (Action)(() => { if (MessageBox.Show(w, L.T("Usunąć film z biblioteki serwera? Plik zostaje na dysku, serwer przestaje go udostępniać.") + "\n\n" + (m?.Name ?? xx.t) + "  (" + pe.Device + ")", Wariant.Nazwa, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                                        SendFilmMsg(pe, new LanFilmMsg { kind = "srvdel", id = xx.i }); if (got != null) foreach (var gl in got) gl?.Remove(xx); odswiez?.Invoke(); })) } : new (string, Action)[0]).ToList()));   // na serwerze - jak postęp oglądania
                                 infoOf[b] = () => Opis(m?.Name ?? xx.t, string.Join("   ·   ", new[] { m?.Year > 0 ? m.Year.ToString() : null, m?.Genres?.Count > 0 ? string.Join(", ", m.Genres) : null, L.T("z komputera ") + pe.Device }.Where(z => z != null)), string.IsNullOrWhiteSpace(m?.Overview) ? "" : m.Overview);
                                                         return b;
                     }

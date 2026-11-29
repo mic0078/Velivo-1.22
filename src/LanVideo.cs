@@ -514,6 +514,12 @@ namespace Velivo
                     if (m.act == "join") ShowToast(L.T("👥 Dołączył ponownie: ") + peer.Device, null);
                     _vlcRemoteCtl?.Invoke(m.act, m.pos);
                     break;
+                case "srvdel":   // ➖ Kanapa na moim drugim komputerze: usuń film z biblioteki tego serwera (plik zostaje)
+                {
+                    var v = LoadLibrary().FirstOrDefault(x => FilmId(x.Path) == m.id && (Wariant.Serwer ? SerwerUdostepnia(x) : IsShared(x)));
+                    if (v != null) SerwerUsunTeraz(v.Path, false);
+                    break;
+                }
                 case "folders": case "upload": case "upst": case "upok":   // 🗄 film na serwer (FilmNaSerwer.cs)
                     FilmSerwerMsg(m, peer); break;
                 case "fav":   // ❤ ulubiony z drugiego komputera - wspólna lista serwera (osoba - jej własna)

@@ -463,6 +463,12 @@ namespace Velivo
             var nazwa = Path.GetFileName(path);
             if (MessageBox.Show(owner, dysk ? L.T("Usunąć film z serwera i z dysku (do Kosza)?") + "\n\n" + nazwa : L.T("Usunąć film z serwera? Plik zostaje na dysku, serwer przestaje go udostępniać.") + "\n\n" + nazwa,
                 Wariant.Nazwa, MessageBoxButton.YesNo, dysk ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            SerwerUsunTeraz(path, dysk);
+        }
+        // bez pytania: po potwierdzeniu tutaj albo na polecenie z Kanapy drugiego mojego komputera („srvdel”, klucz grupy)
+        internal void SerwerUsunTeraz(string path, bool dysk)
+        {
+            var nazwa = Path.GetFileName(path);
             try
             {
                 if (dysk && File.Exists(path)) Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);

@@ -1,7 +1,8 @@
+[CustomMessages]
+; (plik wstawiany po dotnet10.iss, który kończy się w [Code] - nagłówek sekcji musi być pierwszą linią, inaczej komentarz „;” trafia do kodu Pascala)
 ; 🛡 kopia danych przed aktualizacją (pakiet i instalatory programów Velivo): Velivo robi kopię przyrostową (zwykle kilka sekund, kilka MB)
 ; do folderu kopii z Velivo Kopia / Centrum - gdyby aktualizacja coś zepsuła, ♻ Przywróć wraca do stanu sprzed niej.
 ; Pierwsza instalacja (brak Velivo albo danych) - bez kopii. Kopia się nie udała - pytanie, czy aktualizować mimo to.
-[CustomMessages]
 pl.KopiaBlad=Kopia danych przed aktualizacją nie powstała: %1%n%nAktualizować mimo to?%n%n(Tak – aktualizacja bez kopii, Nie – przerwij; nic nie zostało zmienione)
 en.KopiaBlad=The data backup before the update was not created: %1%n%nUpdate anyway?%n%n(Yes – update without a backup, No – cancel; nothing has been changed)
 pl.KopiaNieOdp=Velivo nie odpowiada (starsza wersja nie zna kopii przed aktualizacją)

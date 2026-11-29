@@ -52,10 +52,23 @@ namespace VelivoProcesor
         }
         void Zamknij() { if (dev != IntPtr.Zero) CloseHandle(dev); dev = IntPtr.Zero; }
 
+        // 🔥 Intel: co hamuje procesor (MSR_CORE_PERF_LIMIT_REASONS 0x64F – jak ThrottleStop); null = procesor / moduł nie podaje (wtedy nic nie pokazujemy)
+        public string Hamuje;
+        static readonly (int Bit, string Opis)[] Powody = { (1, "temperatura"), (0, "PROCHOT – płyta zgłasza przegrzanie"), (5, "średnia temperatura"), (6, "zasilanie na płycie (VR) – temperatura"), (7, "zasilanie na płycie (VR) – prąd"),
+            (8, "prąd procesora (EDP)"), (10, "limit mocy długotrwałej (PL1)"), (11, "limit mocy chwilowej (PL2)"), (12, "najwyższe turbo dla tylu rdzeni") };
+        void CzytajHamulce()
+        {
+            if (amd) return;
+            var v = Czytaj("ioctl_read_msr", 0x64F); if (!v.HasValue) { Hamuje = null; return; }
+            var l = new System.Collections.Generic.List<string>(); foreach (var (b, o) in Powody) if ((v.Value >> b & 1) != 0) l.Add(o);
+            Hamuje = l.Count == 0 ? "procesor ma zapas" : "hamuje: " + string.Join(", ", l);
+        }
+
         // -1 = brak odczytu
         public double Temp()
         {
             if (dev == IntPtr.Zero && !Otworz()) return -1;
+            CzytajHamulce();
             var v = Czytaj(amd ? "ioctl_read_smn" : "ioctl_read_msr", amd ? 0x59800u : 0x1B1u); if (!v.HasValue) { Zamknij(); return -1; }
             double t;
             if (amd) { t = ((v.Value >> 21) & 0x7FF) * 0.125; if ((v.Value & 0x80000) != 0) t -= 49; }   // Tctl; zakres z przesunięciem −49 °C

@@ -62,16 +62,46 @@ namespace VelivoProcesor
             // 📈 wykres z ostatnich 5 minut
             var wk = new StackPanel(); root.Children.Add(Box(wk));
             wk.Children.Add(T("📈 Ostatnie 5 minut", 13.5, Fg, FontWeights.SemiBold));
-            var lg = T("", 11.5, Dim); lg.Inlines.Add(new System.Windows.Documents.Run("━ zegar ") { Foreground = B(0x7C, 0x9C, 0xFF) }); lg.Inlines.Add(new System.Windows.Documents.Run("━ temperatura ") { Foreground = B(0xFB, 0x92, 0x3C) }); lg.Inlines.Add(new System.Windows.Documents.Run("━ pobór mocy") { Foreground = Zielony }); wk.Children.Add(lg);
-            var cv = new System.Windows.Controls.Canvas { Height = 70, ClipToBounds = true, Margin = new Thickness(0, 4, 0, 0) }; wk.Children.Add(cv);
+            // makieta-procesor-wykres-karty.html, wariant C: kafelki z liczbami (teraz, najmniej, najwięcej) + wykres, każda linia własną skalą; najechanie myszą - wartości z tamtej chwili
+            Brush cZ = B(0x7C, 0x9C, 0xFF), cT = B(0xFB, 0x92, 0x3C), cM = Zielony;
+            var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) }; wk.Children.Add(chips);
+            TextBlock Chip(string n, Brush c)
+            {
+                var sp = new StackPanel(); sp.Children.Add(T(n, 11.5, c)); var v = T("–", 12, Fg); sp.Children.Add(v);
+                chips.Children.Add(new Border { BorderBrush = c, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(0, 0, 8, 4), Child = sp, Opacity = 0.95 }); return v;
+            }
+            var chZ = Chip("Zegar", cZ); var chT = Chip("Temperatura", cT); var chM = Chip("Pobór mocy", cM);
+            var cv = new Canvas { Height = 96, ClipToBounds = true, Background = B(0x0F, 0x12, 0x19), Cursor = System.Windows.Input.Cursors.Cross, ToolTip = null }; wk.Children.Add(cv);
             System.Windows.Shapes.Polyline Lin(Brush c) { var l = new System.Windows.Shapes.Polyline { Stroke = c, StrokeThickness = 1.4 }; cv.Children.Add(l); return l; }
-            var lZ = Lin(B(0x7C, 0x9C, 0xFF)); var lT = Lin(B(0xFB, 0x92, 0x3C)); var lM = Lin(Zielony);
+            var lZ = Lin(cZ); var lT = Lin(cT); var lM = Lin(cM);
+            var kres = new System.Windows.Shapes.Line { Stroke = Fg, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 }, Visibility = Visibility.Collapsed }; cv.Children.Add(kres);
+            var hint = new Border { Background = B(0x1B, 0x21, 0x33), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 3), Visibility = Visibility.Collapsed }; var hintT = T("", 11.5, Fg); hint.Child = hintT; cv.Children.Add(hint);
+            var os = new Grid(); for (int k = 0; k < 6; k++) { os.ColumnDefinitions.Add(new ColumnDefinition()); var o = T(k == 5 ? "teraz" : "−" + (5 - k) + " min", 10.5, Dim); o.HorizontalAlignment = k == 0 ? HorizontalAlignment.Left : k == 5 ? HorizontalAlignment.Right : HorizontalAlignment.Center; Grid.SetColumn(o, k); os.Children.Add(o); }
+            wk.Children.Add(os);
+            wk.Children.Add(T("Najedź myszą na wykres – pionowa linia i dokładne wartości z tamtej chwili.", 11, Dim));
+            double hoverX = -1;
+            cv.MouseMove += (a2, e2) => { hoverX = e2.GetPosition(cv).X; Wykres(); };
+            cv.MouseLeave += (a2, e2) => { hoverX = -1; Wykres(); };
             void Wykres()
             {
-                double w = cv.ActualWidth; if (w <= 0) return;
-                void R(System.Windows.Shapes.Polyline l, double[] h, double mx) { var pts = new PointCollection(Nv.HN); for (int i = 0; i < Nv.HN; i++) pts.Add(new Point(i * w / (Nv.HN - 1), 69 - 67 * Math.Min(1, h[(Nv.HPos + i) % Nv.HN] / mx))); l.Points = pts; }
-                double mz = 1, mm = 1; foreach (var v in Nv.HZeg) mz = Math.Max(mz, v); foreach (var v in Nv.HMoc) mm = Math.Max(mm, v);
-                R(lZ, Nv.HZeg, mz); R(lT, Nv.HTemp, 100); R(lM, Nv.HMoc, mm);
+                double w = cv.ActualWidth, h = cv.Height; int n = Math.Min(Nv.HIle, Nv.HN); if (w <= 0) return;
+                double V(double[] a, int i) => a[(Nv.HPos - n + i + Nv.HN * 2) % Nv.HN];   // i = 0 … n-1, najstarszy pierwszy
+                double X(int i) => w - (n - 1 - i) * w / (Nv.HN - 1);   // „teraz” zawsze przy prawej krawędzi
+                (double lo, double hi) Skala(double[] a, double zap) { double lo = double.MaxValue, hi = double.MinValue; for (int i = 0; i < n; i++) { lo = Math.Min(lo, V(a, i)); hi = Math.Max(hi, V(a, i)); } if (n == 0) return (0, 1); return (lo - zap, Math.Max(hi + zap, lo - zap + 1)); }
+                void R(System.Windows.Shapes.Polyline l, double[] a, (double lo, double hi) sk) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), h - 4 - (h - 8) * (V(a, i) - sk.lo) / (sk.hi - sk.lo))); l.Points = pts; }
+                R(lZ, Nv.HZeg, Skala(Nv.HZeg, 30)); R(lT, Nv.HTemp, Skala(Nv.HTemp, 3)); R(lM, Nv.HMoc, Skala(Nv.HMoc, 3));
+                string Ch(double[] a, string j) { if (n == 0) return "–"; double lo = double.MaxValue, hi = 0; for (int i = 0; i < n; i++) { lo = Math.Min(lo, V(a, i)); hi = Math.Max(hi, V(a, i)); } return V(a, n - 1).ToString("0") + j + "   najmniej " + lo.ToString("0") + " · najwięcej " + hi.ToString("0"); }
+                chZ.Text = Ch(Nv.HZeg, " MHz"); chT.Text = Ch(Nv.HTemp, " °C"); chM.Text = Ch(Nv.HMoc, " W");
+                int hi2 = n > 0 && hoverX >= 0 ? (int)Math.Round((n - 1) - (w - hoverX) * (Nv.HN - 1) / w) : -1;
+                if (hi2 < 0 || hi2 >= n) { kres.Visibility = hint.Visibility = Visibility.Collapsed; return; }
+                double x = X(hi2); kres.X1 = kres.X2 = x; kres.Y1 = 0; kres.Y2 = h; kres.Visibility = Visibility.Visible;
+                int sek = n - 1 - hi2; hintT.Inlines.Clear();
+                hintT.Inlines.Add(new System.Windows.Documents.Run((sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") + "\n"));
+                hintT.Inlines.Add(new System.Windows.Documents.Run(V(Nv.HZeg, hi2).ToString("0") + " MHz") { Foreground = cZ }); hintT.Inlines.Add(new System.Windows.Documents.Run(" · ") { Foreground = Dim });
+                hintT.Inlines.Add(new System.Windows.Documents.Run(V(Nv.HTemp, hi2).ToString("0") + " °C") { Foreground = cT }); hintT.Inlines.Add(new System.Windows.Documents.Run(" · ") { Foreground = Dim });
+                hintT.Inlines.Add(new System.Windows.Documents.Run(V(Nv.HMoc, hi2).ToString("0") + " W") { Foreground = cM });
+                hint.Visibility = Visibility.Visible; hint.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Canvas.SetLeft(hint, x + 10 + hint.DesiredSize.Width > w ? x - 10 - hint.DesiredSize.Width : x + 10); Canvas.SetTop(hint, 4);
             }
             // zapamiętany profil programu (dla Auto)
             var ap = new StackPanel(); root.Children.Add(Box(ap));

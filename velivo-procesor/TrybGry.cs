@@ -45,7 +45,7 @@ namespace VelivoProcesor
         }
         // koniec gry albo zamknięcie programu - indeksowanie wraca (programy w tle przywraca ProBalance)
         public static void Koniec() { if (znak == null) return; znak.Dispose(); znak = null; Gra = ""; Szukanie(true); }
-        static bool szukanieWstrzymane;
+        public static bool SzukanieWstrzymane => szukanieWstrzymane; static bool szukanieWstrzymane;
         static void Szukanie(bool wznow)
         {
             try

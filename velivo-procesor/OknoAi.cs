@@ -109,7 +109,7 @@ namespace VelivoProcesor
                 var pm = ost; Lin("📏", "przycięcia: program odpowiada w " + pm.OdpMs + " ms · kolejka " + pm.Kolejka.ToString("0") + (pm.Lag ? " – PRZYCIĘCIE" : " – płynnie"), pm.Lag ? Czerwony : Zielony);
                 Lin("🧪", a.Proba != null ? "sprawdza cichszy tryb: " + a.Proba : "próba cichszego trybu – teraz nie", a.Proba != null ? Zolty : Dim);
                 Lin("⚖", "ProBalance: " + pb.Opis, Dim);
-                Lin("🎮", TrybGry.Wlaczony ? "tryb gry: " + TrybGry.Gra + " – tło spokojniej" : "tryb gry – nie ma gry na pełnym ekranie", TrybGry.Wlaczony ? Zielony : Dim);
+                Lin("🎮", TrybGry.Wlaczony ? "tryb gry: " + TrybGry.Gra + " – tło spokojniej" + (TrybGry.SzukanieWstrzymane ? ", indeksowanie wstrzymane" : "") : "tryb gry – nie ma gry na pełnym ekranie", TrybGry.Wlaczony ? Zielony : Dim);
                 if (Nv.Jest) Lin("🎛", "karta: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : ""), Dim);
                 prz.Text = "Teraz: " + a.Teraz.ToString("0") + " % · za 5 s: " + a.Przew.ToString("0") + " %" + (a.Pora >= 0 ? "\nO tej porze (" + DateTime.Now.ToString("ddd HH") + ":00) zwykle: " + a.Pora.ToString("0") + " %" : "\nWzorzec tej pory – jeszcze się uczy");
                 dzien.Children.Clear(); int dt = (int)DateTime.Now.DayOfWeek; double kolW = Math.Max(240, dzien.ActualWidth) / 24;

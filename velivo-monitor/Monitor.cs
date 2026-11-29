@@ -282,11 +282,28 @@ namespace VelivoMonitor
                 double mx = h.Max(), mn = odZera ? 0 : h.Min(); if (mx - mn < 1e-9) mx = mn + 1;
                 var pts = new PointCollection(N); for (int i = 0; i < N; i++) pts.Add(new Point(i * w / (N - 1), hh - 1 - (hh - 2) * (h[(hPos + i) % N] - mn) / (mx - mn))); l.Points = pts;
             }
-            Canvas Wyk(double w, double hh, params Polyline[] ls) { var cv = new Canvas { Width = w, Height = hh, ClipToBounds = true }; foreach (var l in ls) cv.Children.Add(l); return cv; }
+            Canvas Wyk(double w, double hh, params Shape[] ls) { var cv = new Canvas { Width = w, Height = hh, ClipToBounds = true }; foreach (var l in ls) cv.Children.Add(l); return cv; }
+            // sieć i dźwięk jak w widżecie podstawowym: od środka pobieranie w górę, wysyłanie w dół (każde swoją skalą); dźwięk ±24 dB od linii 0
+            Polygon Pole(Brush fill, Brush stroke = null) => new Polygon { Fill = fill, Stroke = stroke, StrokeThickness = stroke == null ? 0 : 1 };
+            Brush Al(byte a, Brush b) { var c = ((SolidColorBrush)b).Color; return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); }
+            void Lustro(Polygon p, double[] h, double w, double hh, int dir)
+            {
+                double top = Math.Max(1024, h.Max()), m = hh / 2; var pts = new PointCollection(N + 2) { new Point(0, m) };
+                for (int i = 0; i < N; i++) pts.Add(new Point(i * w / (N - 1), m + dir * (m - 1) * Math.Min(1, h[(hPos + i) % N] / top)));
+                pts.Add(new Point(w, m)); p.Points = pts;
+            }
+            void Fala(Polygon p, double[] h, double w, double hh)
+            {
+                var pts = new PointCollection(N + 2) { new Point(0, hh / 2) };
+                for (int i = 0; i < N; i++) pts.Add(new Point(i * w / (N - 1), hh / 2 - Math.Max(-24, Math.Min(24, h[(hPos + i) % N])) / 24 * (hh / 2 - 1)));
+                pts.Add(new Point(w, hh / 2)); p.Points = pts;
+            }
+            Line Zero(double w, double hh) => new Line { X1 = 0, X2 = w, Y1 = hh / 2, Y2 = hh / 2, Stroke = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)) };
             bool NetW() => !(abOk && Get("ab-osobno", "0") != "1" && Get("wykres", "oba") == "ab");
             bool AbW() => abOk && Get("ab-osobno", "0") != "1" && Get("wykres", "oba") != "net";
             string CpuT() => (Pok("ghz") ? (Ghz > 0 ? Ghz.ToString("0.00", Pl) + " GHz" : "– GHz") : "") + (Pok("ghz") && Pok("cpu") ? " · " : "") + (Pok("cpu") ? Cpu.ToString("0") + " %" : "");
             string AbT() => abOut == "-" || abOut == null ? "cisza" : abOut.Replace('.', ',') + " LUFS";
+            string AbPelny(string sep) => AbT() == "cisza" && (abSub ?? "").Trim() == "cisza" ? "cisza" : AbT() + sep + abSub;   // „cisza cisza” - raz
             Brush Dn() => Internet.Wylaczony() ? fi : zl; Brush Up0() => Internet.Wylaczony() ? fi : zo;
             const string tip = "Sieć: ↓ pobieranie (zielone), ↑ wysyłanie (żółte) – fioletowe, gdy internet wyłączony.\nProcesor: taktowanie i użycie.\nDźwięk: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i ile podgłaśnia ▲ / ścisza ▼ (gdy działa).\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu (Wygląd widżetu).";
             if (styl == "c")
@@ -296,29 +313,30 @@ namespace VelivoMonitor
                 {
                     t.Inlines.Clear();
                     if (NetW()) { t.Inlines.Add(new System.Windows.Documents.Run("↓" + Szyb(Down) + " ") { Foreground = Dn() }); t.Inlines.Add(new System.Windows.Documents.Run("↑" + Szyb(Up)) { Foreground = Up0() }); t.Inlines.Add(new System.Windows.Documents.Run("  ·  ") { Foreground = sz }); t.Inlines.Add(new System.Windows.Documents.Run(CpuT()) { Foreground = ni }); }
-                    if (AbW()) { if (NetW()) t.Inlines.Add(new System.Windows.Documents.Run("  ·  ") { Foreground = sz }); t.Inlines.Add(new System.Windows.Documents.Run("🔊 " + AbT() + " " + abSub) { Foreground = tu }); }
+                    if (AbW()) { if (NetW()) t.Inlines.Add(new System.Windows.Documents.Run("  ·  ") { Foreground = sz }); t.Inlines.Add(new System.Windows.Documents.Run("🔊 " + AbPelny(" ")) { Foreground = tu }); }
+                    t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); if (t.DesiredSize.Width > t.MinWidth) t.MinWidth = Math.Ceiling(t.DesiredSize.Width);   // szerokość tylko rośnie - widżet nie skacze przy zmianie liczb
                 };
-                wUpd(); return t;
+                System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular); wUpd(); return t;
             }
             if (styl == "b")
             {   // B - trzy kafelki
                 var sp = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = tip };
-                (Border b, TextBlock big, TextBlock small) Kaf(string nazwa, params Polyline[] ls)
+                (Border b, TextBlock big, TextBlock small) Kaf(string nazwa, params Shape[] ls)
                 {
                     var st = new StackPanel(); var n = T(sz, 9.5); n.Text = nazwa; var big = T(Brushes.White, 13); var small = T(sz, 10.5, false);
                     st.Children.Add(n); st.Children.Add(big); st.Children.Add(small); st.Children.Add(Wyk(64, 14, ls));
                     var b = new Border { Background = C(0x1B, 0x21, 0x33), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 4), Margin = new Thickness(0, 0, 5, 0), Width = 78, Child = st };
                     sp.Children.Add(b); return (b, big, small);
                 }
-                var lD = Linia(zl, 1.3); var lU = Linia(zo, 1); var lG = Linia(ni, 1.3); var lA = Linia(tu, 1.3);
-                var k1 = Kaf("SIEĆ", lU, lD); var k2 = Kaf("PROCESOR", lG); var k3 = Kaf("DŹWIĘK", lA);
+                var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni, 1.3); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);
+                var k1 = Kaf("SIEĆ", lD, lU); var k2 = Kaf("PROCESOR", lG); var k3 = Kaf("DŹWIĘK", Zero(64, 14), lGr, lA);
                 wUpd = () =>
                 {
                     k1.b.Visibility = k2.b.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; k3.b.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;
                     k1.big.Text = "↓" + Szyb(Down); k1.big.Foreground = Dn(); k1.small.Text = "↑" + Szyb(Up); k1.small.Foreground = Up0();
                     k2.big.Text = Ghz > 0 ? Ghz.ToString("0.00", Pl) + " GHz" : "– GHz"; k2.big.Foreground = ni; k2.small.Text = Cpu.ToString("0") + " %";
-                    k3.big.Text = abOut == "-" || abOut == null ? "cisza" : abOut.Replace('.', ','); k3.big.Foreground = tu; k3.small.Text = "LUFS " + abSub;
-                    Rysuj(lD, hDown, 64, 14, true); Rysuj(lU, hUp, 64, 14, true); Rysuj(lG, hGhz, 64, 14, false); Rysuj(lA, hAb, 64, 14, false);
+                    k3.big.Text = abOut == "-" || abOut == null ? "cisza" : abOut.Replace('.', ','); k3.big.Foreground = tu; k3.small.Text = k3.big.Text == "cisza" && (abSub ?? "").Trim() == "cisza" ? "" : "LUFS " + abSub;
+                    Lustro(lD, hDown, 64, 14, -1); Lustro(lU, hUp, 64, 14, 1); Rysuj(lG, hGhz, 64, 14, false); Fala(lGr, hGr, 64, 14); Fala(lA, hAb, 64, 14);
                 };
                 wUpd(); return sp;
             }
@@ -344,16 +362,16 @@ namespace VelivoMonitor
             TextBlock vD = T(zl), vU = T(zo), vC = T(ni), vA = T(tu);
             if (styl == "a")
             {
-                var lD = Linia(zl); var lU = Linia(zo, 1.2); var lG = Linia(ni); var lA = Linia(tu);
-                var rN = Wiersz("Sieć", Wyk(60, 22, lU, lD)); rN.val.Children.Add(vD); rN.val.Children.Add(vU);
+                var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);
+                var rN = Wiersz("Sieć", Wyk(60, 22, lD, lU)); rN.val.Children.Add(vD); rN.val.Children.Add(vU);
                 var rC = Wiersz("Procesor", Wyk(60, 16, lG)); rC.val.Children.Add(vC);
-                var rA = Wiersz("Dźwięk", Wyk(60, 16, lA)); rA.val.Children.Add(vA);
+                var rA = Wiersz("Dźwięk", Wyk(60, 16, Zero(60, 16), lGr, lA)); rA.val.Children.Add(vA);
                 foreach (var r in new[] { rN, rC }) foreach (var e in r.el) e.Margin = new Thickness(e.Margin.Left, 1, e.Margin.Right, 3);
                 wUpd = () =>
                 {
                     foreach (var e in rN.el.Concat(rC.el)) e.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; foreach (var e in rA.el) e.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;
-                    vD.Text = "↓ " + Szyb(Down); vD.Foreground = Dn(); vU.Text = "↑ " + Szyb(Up); vU.Foreground = Up0(); vC.Text = CpuT(); vA.Text = AbT() + "  " + abSub;
-                    Rysuj(lD, hDown, 60, 22, true); Rysuj(lU, hUp, 60, 22, true); Rysuj(lG, hGhz, 60, 16, false); Rysuj(lA, hAb, 60, 16, false);
+                    vD.Text = "↓ " + Szyb(Down); vD.Foreground = Dn(); vU.Text = "↑ " + Szyb(Up); vU.Foreground = Up0(); vC.Text = CpuT(); vA.Text = AbPelny("  ");
+                    Lustro(lD, hDown, 60, 22, -1); Lustro(lU, hUp, 60, 22, 1); Rysuj(lG, hGhz, 60, 16, false); Fala(lGr, hGr, 60, 16); Fala(lA, hAb, 60, 16);
                 };
             }
             else
@@ -365,7 +383,7 @@ namespace VelivoMonitor
                 wUpd = () =>
                 {
                     foreach (var e in rN.el.Concat(rC.el)) e.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; foreach (var e in rA.el) e.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;
-                    vD.Text = "↓" + Szyb(Down); vD.Foreground = Dn(); vU.Text = "↑" + Szyb(Up); vU.Foreground = Up0(); vC.Text = CpuT(); vA.Text = AbT() + " · " + abSub;
+                    vD.Text = "↓" + Szyb(Down); vD.Foreground = Dn(); vU.Text = "↑" + Szyb(Up); vU.Foreground = Up0(); vC.Text = CpuT(); vA.Text = AbPelny(" · ");
                     double W = g.Width;
                     pC.pas.Width = W * Math.Max(0.02, Math.Min(1, Cpu / 100));
                     pN.pas.Width = W * Math.Max(0.02, Math.Min(1, Down / Math.Max(1024, hDown.Max()))); pN.pas.Background = Dn();
@@ -450,7 +468,7 @@ namespace VelivoMonitor
             foreach (var (k, h) in new[] { ("net", "Internet i procesor"), ("ab", "Audio Balance"), ("oba", "Oba") })
             { var mi = new MenuItem { Header = h, IsCheckable = true }; mi.Click += (s, e) => { Put("wykres", k); if (wid != null) WidgetText(); }; cm.Opened += (s, e) => mi.IsChecked = Get("wykres", "oba") == k; wyk.Items.Add(mi); }
             var wyg = new MenuItem { Header = "Wygląd widżetu" }; cm.Items.Add(wyg);
-            foreach (var (k, h) in new[] { ("0", "Obecny – wykres pod liczbami"), ("a", "A – Tabelka"), ("b", "B – Trzy kafelki"), ("c", "C – Jedna linia"), ("d", "D – Paski") })
+            foreach (var (k, h) in new[] { ("0", "Podstawowy – wykres pod liczbami"), ("a", "A – Tabelka"), ("b", "B – Trzy kafelki"), ("c", "C – Jedna linia"), ("d", "D – Paski") })
             { var mi = new MenuItem { Header = h, IsCheckable = true }; mi.Click += (s, e) => { Put("widzet-styl", k); if (wid != null) { wid.Close(); wid = null; BuildWidget(); } }; cm.Opened += (s, e) => mi.IsChecked = Get("widzet-styl", "0") == k; wyg.Items.Add(mi); }
             It("Osobny widżet Audio Balance", () => { Put("ab-osobno", Get("ab-osobno", "0") == "1" ? "0" : "1"); if (wid != null) WidgetText(); }, () => Get("ab-osobno", "0") == "1").ToolTip = "Audio Balance pokazuje swój własny widżet (włączony w Audio Balance → 📌 Widżet), a Monitor tylko internet i procesor";
             It("🌐 Internet wyłączony (sieć domowa działa)", ToggleNet, Internet.Wylaczony);

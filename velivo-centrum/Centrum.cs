@@ -120,7 +120,7 @@ namespace VelivoCentrum
             DockPanel.SetDock(logo, Dock.Left); DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(logo); head.Children.Add(count); var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center }; name.Inlines.Add(new System.Windows.Documents.Run("Velivo") { Foreground = Fg, FontSize = 14, FontWeight = FontWeights.SemiBold }); name.Inlines.Add(new System.Windows.Documents.Run("  by MichAel") { Foreground = Dim, FontSize = 11 }); head.Children.Add(name);
             list = new StackPanel();
-            Button B(string t, Action a) { var b = new Button { Content = t, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(6), Foreground = Fg, Background = Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand }; b.Click += (s, e) => a(); return b; }
+            Button B(string t, Action a) { var b = new Button { Content = t, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(6), Foreground = Fg, Background = Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon() }; b.Click += (s, e) => a(); return b; }
             var foot = new UniformGridLite(B("Uruchom wszystkie", StartAll), B("Zamknij…", () => { win.Hide(); ZamknijWybor(); }));
             var konB = B("🧹 Porządki i kopia…", () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
             var odiB = B("🗑 Odinstaluj Velivo…", () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);

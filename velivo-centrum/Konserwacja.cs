@@ -35,8 +35,20 @@ namespace VelivoCentrum
         static TextBlock Txt(string t, double size = 13, Brush c = null, bool bold = false) => new TextBlock { Text = t, FontSize = size, Foreground = c ?? Fg, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         static Button Btn(string t, Action a, Brush bg = null)
         {
-            var b = new Button { Content = t, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand };
+            var b = new Button { Content = t, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, Template = Szablon() };
             b.Click += (s, e) => a(); return b;
+        }
+        // własny wygląd przycisku: zwykły szablon Windows daje biały prostokąt po najechaniu i przy wyłączonym przycisku (nieczytelny napis)
+        static ControlTemplate Szablon()
+        {
+            var t = new ControlTemplate(typeof(Button));
+            var bd = new FrameworkElementFactory(typeof(Border), "bd"); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            bd.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+            bd.SetBinding(Border.PaddingProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center); cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center); bd.AppendChild(cp); t.VisualTree = bd;
+            var hov = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; hov.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85, "bd")); hov.Setters.Add(new Setter(Border.BorderBrushProperty, Fg, "bd")); hov.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "bd")); t.Triggers.Add(hov);
+            var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.4)); t.Triggers.Add(off);   // wyłączony - przygaszony, nie biały
+            return t;
         }
         static CheckBox Box(bool on, object content) => new CheckBox { IsChecked = on, Content = content, Foreground = Fg, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
 

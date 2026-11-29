@@ -115,7 +115,7 @@ namespace VelivoCentrum
             }, Red);
             zamknij = Btn("Zamknij", () => w.Close());
             przyc.Children.Add(go); przyc.Children.Add(zamknij);
-            w.Content = new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            w.Content = new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };   // długie napisy się zawijają, nie uciekają w prawo
             w.Closing += (s, e) => { if (!zamknij.IsEnabled) e.Cancel = true; };   // w trakcie odinstalowania okno zostaje
             w.Closed += (s, e) => Application.Current.Shutdown();
             w.Show(); w.Activate();

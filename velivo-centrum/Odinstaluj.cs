@@ -236,13 +236,17 @@ namespace VelivoCentrum
         {
             if (Path.GetFileName(ExePath).Equals(OdinstalujExe, StringComparison.OrdinalIgnoreCase)) return false;
             var dir = Path.Combine(Path.GetTempPath(), "VelivoOdinstaluj"); var src = Path.GetDirectoryName(ExePath);
-            Directory.CreateDirectory(dir);
-            foreach (var f in Directory.GetFiles(src))
+            try
             {
-                var n = Path.GetFileName(f); if (n.StartsWith("VelivoCentrum.exe", StringComparison.OrdinalIgnoreCase)) n = "VelivoOdinstaluj.exe" + n.Substring("VelivoCentrum.exe".Length);   // .exe i .exe.config
-                File.Copy(f, Path.Combine(dir, n), true);
+                Directory.CreateDirectory(dir);
+                foreach (var f in Directory.GetFiles(src))
+                {
+                    var n = Path.GetFileName(f); if (n.StartsWith("VelivoCentrum.exe", StringComparison.OrdinalIgnoreCase)) n = "VelivoOdinstaluj.exe" + n.Substring("VelivoCentrum.exe".Length);   // .exe i .exe.config
+                    try { File.Copy(f, Path.Combine(dir, n), true); } catch (IOException) when (File.Exists(Path.Combine(dir, n))) { }   // poprzednie okno deinstalatora jeszcze otwarte - jego plik zostaje
+                }
+                Process.Start(new ProcessStartInfo(Path.Combine(dir, OdinstalujExe), "--odinstaluj") { UseShellExecute = true, WorkingDirectory = dir });
             }
-            Process.Start(new ProcessStartInfo(Path.Combine(dir, OdinstalujExe), "--odinstaluj") { UseShellExecute = true, WorkingDirectory = dir });
+            catch (Exception ex) { MessageBox.Show("Nie udało się uruchomić deinstalatora: " + ex.Message, "Odinstaluj Velivo", MessageBoxButton.OK, MessageBoxImage.Error); }   // zamiast cichego zamknięcia
             return true;
         }
     }

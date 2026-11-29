@@ -445,7 +445,7 @@ namespace VelivoProcesor
             if (!podglad) Ucz(p);
             StudioCzynne(p);
             if (Get("tryb") == "pauza" || Get("tryb") == "windows") UczSiPrzerwa();
-            if (Get("tryb") == "pauza") { Dlaczego = "Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance też wstrzymany). Wybierz tryb, aby znów sterował."; return Obecny; }
+            if (Get("tryb") == "pauza") { Dlaczego = "Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance i tryb gry dalej pilnują, żeby programom w tle nic nie przeszkadzało). Wybierz tryb, aby znów sterował."; return Obecny; }
             if (Get("tryb") == "windows") { Dlaczego = "Steruje Windows (ustawienia domyślne) – Velivo Procesor tylko pokazuje pomiary."; return Obecny; }
             if (Get("tryb") != trybOst) { trybOst = Get("tryb"); trybOd = DateTime.UtcNow; }
             // ręczny wybór uczy tylko przez 2 min po kliknięciu (decyzja przy tym programie) - „zawsze Cichy” na cały dzień nie zapisuje Cichego wszystkim programom

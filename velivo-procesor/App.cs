@@ -133,10 +133,8 @@ namespace VelivoProcesor
                 try
                 {
                     var p = s.Zmierz(); p.ProgCpu = pb.RdzenProcesu(p.Pid); var t = s.Decyduj(p); ost = p;
-                    bool pauza = s.Get("tryb") == "pauza";
-                    if (pauza) { if (!pbStop) { pb.PrzywrocWszystkie(); pbStop = true; } }   // ⏸ wstrzymany - ProBalance też (priorytety wracają)
-                    else { pbStop = false; if (++petlaN % 2 == 0) pb.Krok(s.Get("probalance", "1") == "1" || TrybGry.Wlaczony, p.Cpu, p.Pid, s.PriorytetDla, s.BezPbDla, TrybGry.Wlaczony); }
-                    if (pauza) petlaN++;
+                    // ⚖ ProBalance i 🎮 tryb gry działają w każdym trybie (także Wstrzymaj / Windows - te dotyczą tylko zasilania procesora): ciężkiemu programowi nic zbędnego nie przeszkadza
+                    if (++petlaN % 2 == 0) pb.Krok(s.Get("probalance", "1") == "1" || TrybGry.Wlaczony, p.Cpu, p.Pid, s.PriorytetDla, s.BezPbDla, TrybGry.Wlaczony);
                     // 🎚 Studio: komputer i ekran nie zasną, dopóki działa program w trybie Studio (wołane z tego samego, stałego wątku)
                     bool st = s.StudioProg != null && s.Get("tryb") != "windows";
                     if (st != uspienieBlok) { uspienieBlok = st; SetThreadExecutionState(st ? 0x80000003u : 0x80000000u); }
@@ -155,7 +153,6 @@ namespace VelivoProcesor
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint f);
         bool uspienieBlok;
         readonly Dioda dioda = new Dioda();
-        bool pbStop;
         int petlaN; readonly ProBalance pb = new ProBalance();
         System.IO.MemoryMappedFiles.MemoryMappedFile mmf;
         // 🧩 stan dla Velivo Centrum (jak poziom Audio Balance): czas + tekst „Auto · Cichy · 54 °C”
@@ -287,7 +284,7 @@ namespace VelivoProcesor
                 sp.Children.Add(new TextBlock { Text = n, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Fg, FontWeight = FontWeights.SemiBold });
                 var to = new TextBlock { Text = o, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Dim }; sp.Children.Add(to); if (key == "cichy") tCichy = to;
                 var b = Box(sp); b.Cursor = Cursors.Hand; b.Padding = new Thickness(6, 10, 6, 10); kafle[i] = b;
-                b.ToolTip = key == "pauza" ? "Velivo Procesor tylko mierzy i pokazuje – ustawienia zostają takie, jakie zrobił inny program (Armoury Crate, Vantage…). Wybierz tryb, aby znów sterował." : key == "auto" ? "Program sam wybiera tryb: temperatura, wczytywanie, obciążenie, gry na karcie graficznej, zapamiętane programy, spoczynek" : key == "windows" ? "Przywraca plan zasilania Windows do ustawień domyślnych; program przestaje sterować" : "Zawsze ten tryb";
+                b.ToolTip = key == "pauza" ? "Velivo nie zmienia zasilania procesora – zostaje to, co ustawił inny program (Armoury Crate, Vantage…). ProBalance i tryb gry dalej uspokajają programy w tle. Wybierz tryb, aby znów sterował zasilaniem." : key == "auto" ? "Program sam wybiera tryb: temperatura, wczytywanie, obciążenie, gry na karcie graficznej, zapamiętane programy, spoczynek" : key == "windows" ? "Przywraca plan zasilania Windows do ustawień domyślnych; Velivo przestaje sterować zasilaniem (ProBalance i tryb gry działają dalej)" : "Zawsze ten tryb";
                 b.MouseLeftButtonUp += (a, e) => { if (key == "windows") Domyslne(); else Wybierz(key); };
                 Grid.SetColumn(b, i); tr.Children.Add(b);
             }
@@ -405,7 +402,7 @@ namespace VelivoProcesor
             tDysk.Text = p.DyskMBs.ToString(p.DyskMBs < 10 ? "0.0" : "0") + " MB/s"; tDysk.Foreground = p.DyskMBs > 15 || p.DyskKol >= 2 ? Warn : Fg;
             tDysk.ToolTip = "Odczyt i zapis wszystkich dysków: " + p.DyskMBs.ToString("0.0") + " MB/s · kolejka operacji: " + p.DyskKol.ToString("0.#") + " · zajętość: " + p.Dysk.ToString("0") + " %\nŻółte – dysk pracuje (ponad 15 MB/s albo 2+ operacje w kolejce): Auto nie zwalnia wtedy do Cichego.";
             bool studio = s.StudioProg != null && tryb != "windows";
-            tStan.Text = tryb == "pauza" ? "⏸ wstrzymany" : tryb == "windows" ? "● ustawienia Windows" : "● " + (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? " · bateria" : "") + (TrybGry.Wlaczony ? " · 🎮 tryb gry" : "");
+            tStan.Text = (tryb == "pauza" ? "⏸ wstrzymany" : tryb == "windows" ? "● ustawienia Windows" : "● " + (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? " · bateria" : "")) + (TrybGry.Wlaczony ? " · 🎮 tryb gry" : "");
             tStan.ToolTip = TrybGry.Wlaczony ? "🎮 Tryb gry: " + TrybGry.Gra + " na pełnym ekranie – programy w tle spokojniej (🍃)" + (TrybGry.SzukanieWstrzymane ? ", indeksowanie Windows wstrzymane" : Silnik.Admin() ? "" : ", indeksowanie Windows działa dalej (wstrzymanie wymaga zgody administratora)") + ", kopia i porządki czekają do końca gry" : null;   // tylko to, co naprawdę zrobione
             tWhy.Text = "💡 " + s.Dlaczego + (s.Auto && s.Get("tryb") == "auto" ? (s.ZAi ? " · decyduje: AI" : " · decyduje: zasady" + (s.Glosow < 2 ? " (AI jeszcze się uczy – " + s.Glosow + " z 4 głosów)" : "")) : "") + (studio ? " 🎚 Studio (" + s.StudioProg + ", " + Silnik.Nazwa(s.Obecny) + "): wszystkie rdzenie czuwają, zegar od razu w górę" + (s.Obecny == Tryb.Turbo ? ", stale pełny zegar" : " (bez stałego pełnego zegara – chłodniej i ciszej)") + ", priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca." : "") + (s.Blad.Length > 0 ? "  ⚠ " + s.Blad : "");
             tSub.Text = "  " + s.ProcesorNazwa + (s.Hybrydowy ? " · rdzenie wydajne + oszczędne (sterowane oba rodzaje)" : "") + (s.BazaMhz > 0 ? " · zegar bazowy " + (s.BazaMhz / 1000).ToString("0.0") + " GHz" : "") + (s.Amd ? (s.AmdDziala ? " · moc AMD: PawnIO ✓" : s.AmdE == null ? " · moc AMD: brak modułu PawnIO" : Silnik.Admin() ? " · moc AMD: PawnIO nie odpowiada – próbuję co minutę" + (s.AmdE?.Powod.Length > 0 ? " (" + s.AmdE.Powod + ")" : "") : " · moc AMD: wymaga zgody administratora") : "")

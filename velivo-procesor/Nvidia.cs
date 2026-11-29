@@ -149,11 +149,6 @@ namespace VelivoProcesor
             if (!Otworz()) return;
             var st = Odczyt(); Ost = st; HZeg[HPos] = Math.Max(0, st.Zegar); HTemp[HPos] = Math.Max(0, st.Temp); HMoc[HPos] = Math.Max(0, st.Moc); HPos = (HPos + 1) % HN; if (HIle < HN) HIle++;
             if (nauczZm && ++zapisS >= 60) { zapisS = 0; nauczZm = false; var l = new List<string>(); foreach (var kv in Naucz(s)) l.Add(kv.Key + "=" + kv.Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)); s.Put("gpu-naucz", string.Join("|", l)); }   // zapis najwyżej co minutę
-            if (s.Get("tryb") == "pauza" || s.Get("tryb") == "windows")
-            {   // „Wstrzymaj” / „Windows” - Velivo nie steruje niczym: zdjęty limit zegara karty (raz), potem nic
-                if (ustawione > 0) UstawZegar(0); ustawione = -2; uz.Clear(); AutoMhz = 0; ostProg = null;
-                Teraz = s.Get("tryb") == "pauza" ? "wstrzymane – steruje inny program" : "ustawienia Windows"; Powod_ = ""; return;
-            }
             var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin()) { Teraz = Nazwa_(k) + (Silnik.Admin() || k == "wydajny" ? "" : " – nie działa: potrzebna zgoda administratora (🔑)"); Powod_ = ""; return; }   // bez uprawnień nic nie jest ustawiane - mówimy to wprost   // nic nie ustawiałem - nie ruszam (inny program może sterować)
             if (st.ZegarMax <= 0) return;
             double cel;

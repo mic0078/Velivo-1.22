@@ -105,7 +105,6 @@ en.VelivoRunning=Velivo is still running (probably started as administrator) and
 pl.DesktopIcon=Skrót na pulpicie
 pl.ObceKonto=Uruchomiono jako administrator – programy Velivo zainstalują się dla konta: %1 (nie dla konta, na którym pracujesz, jeśli wpisano hasło innego konta).%n%nKażde konto ma własne Velivo. Uruchom instalator zwykłym dwuklikiem, bez „Uruchom jako administrator”.%n%nInstalować mimo to dla konta %1?
 pl.MessengerIcon=Skrót Komunikatora Velivo na pulpicie
-pl.KbdIcon=Skrót Velivo Klawiatura na pulpicie
 pl.Addons=Dodatki (opcjonalne):
 en.Addons=Add-ons (optional):
 pl.VideoPlayer=Odtwarzacz filmów jak VLC – AVI, MKV, WMV i inne formaty, biblioteka filmów (pobiera ok. 145 MB z oficjalnej paczki VideoLAN; można go później odinstalować w Velivo)
@@ -119,7 +118,6 @@ en.VideoPlayerUnpack=Could not unpack the video player – Velivo works without 
 en.DesktopIcon=Desktop shortcut
 en.ObceKonto=Started as administrator – Velivo will be installed for the account: %1 (not for the account you are working on, if another account’s password was entered).%n%nEach account has its own Velivo. Start the installer with a normal double-click, without “Run as administrator”.%n%nInstall anyway for the account %1?
 en.MessengerIcon=Velivo Messenger desktop shortcut
-en.KbdIcon=Velivo Keyboard desktop shortcut
 pl.Network=Sieć:
 en.Network=Network:
 pl.Firewall=Otwórz porty Velivo w zaporze Windows (polecane) – bez tego rozmowy, pliki i serwer nie działają przez internet ani między komputerami. Windows zapyta raz – kliknij „Tak”.
@@ -163,7 +161,6 @@ en.NeedWebView=Microsoft Edge WebView2 Runtime was not found (usually included i
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
 #ifndef Wariant
 Name: "komunikatoricon"; Description: "{cm:MessengerIcon}"; GroupDescription: "{cm:Shortcuts}"
-Name: "klawiaturaicon"; Description: "{cm:KbdIcon}"; GroupDescription: "{cm:Shortcuts}"
 #endif
 #ifdef Klawiatura
 Name: "autostart"; Description: "{cm:KlawAuto}"; GroupDescription: "{cm:Shortcuts}"
@@ -234,13 +231,10 @@ Source: "{#Ikona}"; DestDir: "{app}"; DestName: "ikona-programu.ico"; Flags: ign
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"; Tasks: desktopicon
 #ifndef Wariant
-; sama klawiatura ekranowa - osobny identyfikator, wiec po przypieciu ma wlasna ikone na pasku zadan
-Name: "{autoprograms}\{#AppName} Klawiatura"; Filename: "{app}\{#Exe}"; Parameters: "--klawiatura"; IconFilename: "{app}\klawiatura.ico"; AppUserModelID: "Velivo.Klawiatura"
 ; 💬 sam komunikator - wlasna ikona i osobny identyfikator (po przypieciu wlasna ikona na pasku zadan)
 Name: "{autoprograms}\Komunikator {#AppName}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"
 Name: "{autodesktop}\Komunikator {#AppName}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"; Tasks: komunikatoricon
-; ⌨ Klawiatura pełnego Velivo na pulpicie (skrót „Velivo Odtwarzacz” robi tylko samodzielny Odtwarzacz - ta sama nazwa nadpisywała skrót)
-Name: "{autodesktop}\{#AppName} Klawiatura"; Filename: "{app}\{#Exe}"; Parameters: "--klawiatura"; IconFilename: "{app}\klawiatura.ico"; AppUserModelID: "Velivo.Klawiatura"; Tasks: klawiaturaicon
+; skróty „Velivo Odtwarzacz” i „Velivo Klawiatura” robią tylko samodzielne programy - ta sama nazwa nadpisywała skrót
 #endif
 
 [Registry]

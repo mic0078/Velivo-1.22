@@ -209,7 +209,7 @@ begin
 end;
 function VelivoTasks(P: String): String;
 begin
-  Result := 'desktopicon,komunikatoricon,klawiaturaicon,firewall,autostart,videoplayer';   // odtwarzacz filmów (kodeki VLC) zawsze
+  Result := 'desktopicon,komunikatoricon,firewall,autostart,videoplayer';   // odtwarzacz filmów (kodeki VLC) zawsze
   if WizardIsComponentSelected('velivo\player\iptv') then Result := Result + ',videoplayer\iptv' else Result := Result + ',!videoplayer\iptv';
 end;
 

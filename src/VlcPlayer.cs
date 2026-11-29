@@ -3296,7 +3296,8 @@ namespace Velivo
             };
 
             // telewizja: na zywo - postep audycji z programu TV i "NA ZYWO"; archiwum - godzina w audycji
-            Func<IptvChannel> liveCh = () => { var p1 = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; return p1 != null && _iptvPlaying.TryGetValue(p1, out var c1) && curRecFile == null ? c1 : null; };
+            // film od dostawcy z listy TV (znana długość) - zwykły pasek z przewijaniem jak film (było: „na żywo”, bez przewijania; pilot w telefonie przewijał)
+            Func<IptvChannel> liveCh = () => { var p1 = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; return p1 != null && _iptvPlaying.TryGetValue(p1, out var c1) && curRecFile == null && !(c1.ArchiveStart == null && mp.Length > 0) ? c1 : null; };
             Func<bool> tvShown = null;
             tvShown = () =>
             {

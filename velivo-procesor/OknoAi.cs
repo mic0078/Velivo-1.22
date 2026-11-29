@@ -60,7 +60,10 @@ namespace VelivoProcesor
             // przewidywanie + wzorzec dnia
             var prz = T("", 13); var dzien = new Canvas { Height = 46, Margin = new Thickness(0, 8, 0, 2) };
             var pb2 = new StackPanel(); pb2.Children.Add(T("🔮 Przewidywanie", 13, Fg, FontWeights.SemiBold)); pb2.Children.Add(prz); pb2.Children.Add(dzien);
-            pb2.Children.Add(T("dziś: zwykłe obciążenie w każdej godzinie (0–23, wyżej = więcej pracy, turkus = teraz)", 11, Dim)); var bxp = Box(pb2, new Thickness(4, 0, 0, 0)); Grid.SetColumn(bxp, 1); g.Children.Add(bxp);
+            pb2.Children.Add(T("dziś: zwykłe obciążenie w każdej godzinie (0–23, wyżej = więcej pracy, turkus = teraz)", 11, Dim)); var bxp = Box(pb2, new Thickness(4, 0, 0, 0));
+            // 🤖 silniki – co teraz robią (pod przewidywaniem, w wolnym miejscu prawej kolumny)
+            var sil = T("", 12, Fg); var ps = new StackPanel(); ps.Children.Add(T("🤖 Silniki – co teraz robią", 13, Fg, FontWeights.SemiBold)); ps.Children.Add(sil);
+            var prawa = new StackPanel(); prawa.Children.Add(bxp); prawa.Children.Add(Box(ps, new Thickness(4, 6, 0, 0))); Grid.SetColumn(prawa, 1); g.Children.Add(prawa);
             // programy: szukanie, przyciski, tabela na całą resztę okna
             var pg = new Grid(); for (int i = 0; i < 4; i++) pg.RowDefinitions.Add(new RowDefinition { Height = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             var tyt = T("🎓 Nauka skutków – programy", 13, Fg, FontWeights.SemiBold); pg.Children.Add(tyt);
@@ -99,6 +102,15 @@ namespace VelivoProcesor
                     wGlos[i].Bar.Background = a.Glos[i] >= 0 ? KolorT(a.Glos[i]) : B(0x4B, 0x55, 0x63);   // pasek w kolorze trybu; bez zdania - szary
                     wGlos[i].Bar.Width = Math.Max(2, a.Traf[i] * 160); wGlos[i].Pc.Text = (a.Traf[i] * 100).ToString("0") + "%";
                 }
+                sil.Inlines.Clear();
+                void Lin(string ikona, string co, Brush kol = null) { if (sil.Inlines.Count > 0) sil.Inlines.Add(new System.Windows.Documents.LineBreak()); sil.Inlines.Add(new System.Windows.Documents.Run(ikona + " ")); sil.Inlines.Add(new System.Windows.Documents.Run(co) { Foreground = kol ?? Fg }); }
+                int siB = 0; for (int k = 1; k < 3; k++) if (a.SiOst[k] > a.SiOst[siB] + 0.05) siB = k;
+                Lin("🧠", a.SiN < 300 ? "SI uczy się (" + a.SiN + " z 300 s) – jeszcze nie głosuje" : "SI ocenia: Cichy " + a.SiOst[0].ToString("+0.0;−0.0") + " · Zrównoważony " + a.SiOst[1].ToString("+0.0;−0.0") + " · Turbo " + a.SiOst[2].ToString("+0.0;−0.0") + " → " + TrybN[siB], a.SiN < 300 ? Dim : KolorT(siB));
+                var pm = ost; Lin("📏", "przycięcia: program odpowiada w " + pm.OdpMs + " ms · kolejka " + pm.Kolejka.ToString("0") + (pm.Lag ? " – PRZYCIĘCIE" : " – płynnie"), pm.Lag ? Czerwony : Zielony);
+                Lin("🧪", a.Proba != null ? "sprawdza cichszy tryb: " + a.Proba : "próba cichszego trybu – teraz nie", a.Proba != null ? Zolty : Dim);
+                Lin("⚖", "ProBalance: " + pb.Opis, Dim);
+                Lin("🎮", TrybGry.Wlaczony ? "tryb gry: " + TrybGry.Gra + " – tło spokojniej" : "tryb gry – nie ma gry na pełnym ekranie", TrybGry.Wlaczony ? Zielony : Dim);
+                if (Nv.Jest) Lin("🎛", "karta: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : ""), Dim);
                 prz.Text = "Teraz: " + a.Teraz.ToString("0") + " % · za 5 s: " + a.Przew.ToString("0") + " %" + (a.Pora >= 0 ? "\nO tej porze (" + DateTime.Now.ToString("ddd HH") + ":00) zwykle: " + a.Pora.ToString("0") + " %" : "\nWzorzec tej pory – jeszcze się uczy");
                 dzien.Children.Clear(); int dt = (int)DateTime.Now.DayOfWeek; double kolW = Math.Max(240, dzien.ActualWidth) / 24;
                 for (int h = 0; h < 24; h++)

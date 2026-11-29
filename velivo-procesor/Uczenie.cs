@@ -102,10 +102,10 @@ namespace VelivoProcesor
         }
 
         // 🤖 dla okna „Jak myśli AI” - kopia stanu (czytana tylko, gdy okno otwarte)
-        public sealed class AiStan { public string[] Nazwy; public double[] Traf; public int[] Glos; public double Teraz, Przew, Pora; public double[,] Tydz; public List<(string Prog, double[] Q, int N, DateTime Ost)> Programy; }
+        public sealed class AiStan { public double[] SiOst; public int SiN; public string Proba; public string[] Nazwy; public double[] Traf; public int[] Glos; public double Teraz, Przew, Pora; public double[,] Tydz; public List<(string Prog, double[] Q, int N, DateTime Ost)> Programy; }
         public AiStan StanAi()
         {
-            var d = DateTime.Now; var st = new AiStan { Nazwy = GNazwy, Traf = (double[])trafnosc.Clone(), Glos = (int[])ostGlos.Clone(), Przew = ostPrz, Tydz = (double[,])tydzien.Clone(),
+            var d = DateTime.Now; var st = new AiStan { SiOst = (double[])si.Ost.Clone(), SiN = si.Razem, Proba = probaProg != null ? probaProg + " – " + Nazwa(probaTryb) + " jeszcze " + Math.Max(0, (int)(probaDo - DateTime.UtcNow).TotalSeconds) + " s" : null, Nazwy = GNazwy, Traf = (double[])trafnosc.Clone(), Glos = (int[])ostGlos.Clone(), Przew = ostPrz, Tydz = (double[,])tydzien.Clone(),
                 Teraz = bufN > 0 ? bufor[(bufPos - 1 + bufor.Length) % bufor.Length] : 0, Pora = tydzienN[(int)d.DayOfWeek, d.Hour] > 0 ? tydzien[(int)d.DayOfWeek, d.Hour] : -1 };
             lock (programy) st.Programy = ocena.Select(o => (o.Key, (double[])o.Value.Q.Clone(), o.Value.N, ostatnio.TryGetValue(o.Key, out var od) ? od : DateTime.MinValue)).ToList();
             return st;

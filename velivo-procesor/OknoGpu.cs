@@ -89,8 +89,8 @@ namespace VelivoProcesor
                 foreach (var e in et)
                 {   // na ciemnym polu z ramką w kolorze linii - czytelne nad wykresem
                     double y = Math.Max(Math.Max(e.y - 10, y0 + 9), ost + 19); ost = y;
-                    var tb = T(e.t, 12, e.c, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
-                    var bx = new Border { Background = Card, BorderBrush = e.c, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Child = tb };
+                    var tb = T(e.t, 12.5, Fg, FontWeights.SemiBold);   // białe cyfry, kolor linii na ramce tb.TextWrapping = TextWrapping.NoWrap;
+                    var bx = new Border { Background = Card, BorderBrush = e.c, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Child = tb };
                     bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(bx, x0 + w - 2 - bx.DesiredSize.Width); Canvas.SetTop(bx, y - bx.DesiredSize.Height / 2); cv.Children.Add(bx);
                 }
             }

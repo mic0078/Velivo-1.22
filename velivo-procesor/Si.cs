@@ -57,6 +57,7 @@ namespace VelivoProcesor
             if (Razem % 300 == 0) Zapisz();   // co 5 min pracy
         }
 
+        public void Wyzeruj() { for (int k = 0; k < K; k++) { ainv[k] = new double[D, D]; for (int i = 0; i < D; i++) ainv[k][i, i] = 1; b[k] = new double[D]; n[k] = 0; } Zapisz(); }
         static double[] Mnoz(double[,] m, double[] x) { var r = new double[D]; for (int i = 0; i < D; i++) for (int j = 0; j < D; j++) r[i] += m[i, j] * x[j]; return r; }
 
         public void Zapisz()

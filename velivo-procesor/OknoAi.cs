@@ -70,9 +70,14 @@ namespace VelivoProcesor
             var narz = new DockPanel { Margin = new Thickness(0, 6, 0, 6) }; Grid.SetRow(narz, 1); pg.Children.Add(narz);
             var lv = new ListView { Background = Card, Foreground = Fg, BorderBrush = Line, ItemContainerStyle = WierszStyl(), SelectionMode = SelectionMode.Extended }; Grid.SetRow(lv, 2); pg.Children.Add(lv);
             string sig = null;
-            var b1 = Btn("🗑 Zapomnij zaznaczone", () => { var zz = lv.SelectedItems.OfType<AiRow>().Select(r => r.Prog).ToList(); if (zz.Count == 0) return; foreach (var g in zz) s.ZapomnijOcene(g); sig = null; aiOdswiez(); }, "Zaznaczone programy uczą się od nowa (Ctrl / Shift – kilka naraz)"); b1.Margin = new Thickness(6, 0, 0, 0);
+            var b1 = Btn("🗑 Zapomnij zaznaczone", () => { var zz = lv.SelectedItems.OfType<AiRow>().Select(r => r.Prog).ToList(); if (zz.Count == 0) return; foreach (var g in zz) s.ZapomnijOcene(g); sig = null; aiOdswiez(); }, "Zaznaczone programy – cała nauka od nowa: oceny trybów i profil obciążenia (Ctrl / Shift – kilka naraz)"); b1.Margin = new Thickness(6, 0, 0, 0);
             var b2 = Btn("↺ Wyzeruj trafność", () => { s.ZerujTrafnosc(); aiOdswiez(); }, "Głosy zaczynają z równą trafnością"); b2.Margin = new Thickness(6, 0, 0, 0);
-            DockPanel.SetDock(b2, Dock.Right); DockPanel.SetDock(b1, Dock.Right); narz.Children.Add(b2); narz.Children.Add(b1);
+            var b3 = Btn("🧹 Wyzeruj całą naukę", () =>
+            {
+                if (MessageBox.Show(aiWin, "Wyzerować całą naukę Velivo Procesor?\n\nZnika: wszystkie zapamiętane programy (oceny trybów i profile obciążenia), wzorzec dnia, trafność głosów, model SI i nauczone zegary karty.\n\nZostają Twoje ustawienia: „zawsze ten tryb”, priorytety, Studio, „bez ProBalance”, profile karty.", "Velivo Procesor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                s.WyzerujNauke(); sig = null; aiOdswiez();
+            }, "Wszystko, czego program się nauczył – od zera (Twoje ustawienia zostają)"); b3.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(b3, Dock.Right); DockPanel.SetDock(b2, Dock.Right); DockPanel.SetDock(b1, Dock.Right); narz.Children.Add(b3); narz.Children.Add(b2); narz.Children.Add(b1);
             var szukaj = new TextBox { Background = B(0x0F, 0x13, 0x1B), Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(6, 3, 6, 3), ToolTip = "🔍 Szukaj programu (nazwa)" };
             narz.Children.Add(szukaj);
             pg.Children.Add(new Func<UIElement>(() => { var d = T("klik w nagłówek – sortowanie (drugi klik odwrotnie, zapamiętane) · wyżej = lepszy skutek · prawy przycisk – Zawsze ten tryb, Zapomnij…", 11, Dim); d.Margin = new Thickness(0, 4, 0, 0); Grid.SetRow(d, 3); return d; })());

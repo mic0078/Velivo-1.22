@@ -139,6 +139,7 @@ namespace VelivoProcesor
             return naucz;
         }
         public static double Nauczone(Silnik s, string prog) => string.IsNullOrEmpty(prog) ? 0 : Naucz(s).TryGetValue(prog, out var v) ? v : 0;
+        public static void ZapomnijWszystko() { naucz = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); nauczZm = true; zapisS = 59; }   // zapis w najbliższej sekundzie pętli
         public static void Zapomnij(Silnik s, string prog) { if (Naucz(s).Remove(prog ?? "")) nauczZm = true; }
 
         // co sekundę z pętli pomiarów; zmiana limitu tylko przy zmianie celu, co 30 s ponownie, gdy sterownik go skasował

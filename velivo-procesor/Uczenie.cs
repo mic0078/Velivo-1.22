@@ -117,7 +117,15 @@ namespace VelivoProcesor
             lock (programy) st.Programy = ocena.Select(o => (o.Key, (double[])o.Value.Q.Clone(), o.Value.N, ostatnio.TryGetValue(o.Key, out var od) ? od : DateTime.MinValue)).ToList();
             return st;
         }
-        public void ZapomnijOcene(string prog) { lock (programy) { ocena.Remove(prog); ostatnio.Remove(prog); } ZapiszNauke(); }
+        // „Zapomnij” w oknie AI: cała nauka o programie (ocena trybów, profil obciążenia, próby) - ustawienia (zawsze ten tryb, priorytet, Studio) zostają
+        public void ZapomnijOcene(string prog) { lock (programy) { ocena.Remove(prog); ostatnio.Remove(prog); programy.Remove(prog); proby.Remove(prog); probaOst.Remove(prog); } ZapiszNauke(); }
+        // 🧹 cała nauka od zera: programy, wzorzec dnia i godzin, przewidywanie, trafność, model SI, nauczone zegary karty; ustawienia zostają
+        public void WyzerujNauke()
+        {
+            lock (programy) { ocena.Clear(); ostatnio.Clear(); programy.Clear(); proby.Clear(); probaOst.Clear(); probaProg = null; }
+            Array.Clear(godziny, 0, 24); Array.Clear(godzN, 0, 24); Array.Clear(tydzien, 0, tydzien.Length); Array.Clear(tydzienN, 0, tydzienN.Length); bufN = 0; siX = null;
+            si.Wyzeruj(); Nv.ZapomnijWszystko(); ZerujTrafnosc(); ZapiszNauke();
+        }
         public void ZerujTrafnosc() { trafnosc[0] = trafnosc[1] = trafnosc[4] = 0.6; trafnosc[2] = 0.5; trafnosc[3] = 0.4; ZapiszGlosy(); }
     }
 }

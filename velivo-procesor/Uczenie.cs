@@ -68,8 +68,7 @@ namespace VelivoProcesor
                     trafnosc[i] += (ok - trafnosc[i]) * 0.01;
                 }
             double prz = Przewiduj(p.Cpu);
-            if (siX != null) si.Ucz(siX, (int)Obecny, Nagroda(p, Obecny));   // skutek poprzedniej sekundy
-            siX = Si.Cechy(p);
+            UczSi(p);
             var d = DateTime.Now;
             ostGlos[GQ] = Oceniony(p.Program, out var q) ? (int)q : -1;
             ostGlos[GProg] = ZnanyProgram(p.Program, out var v) && v.N >= 30 ? (int)Wyuczony(v) : -1;
@@ -82,6 +81,14 @@ namespace VelivoProcesor
             int w = wynik[0] >= wynik[1] && wynik[0] >= wynik[2] * 0.9 ? 0 : wynik[2] > wynik[1] && naTurbo >= 2 ? 2 : 1;   // przy remisie cichszy, Turbo co najmniej 2 głosy
             ostPrz = prz; return (Tryb)w;
         }
+
+        // 🧠 SI uczy się w każdej sekundzie, w której Velivo steruje (Auto i tryb wybrany ręcznie): sytuacja z poprzedniej sekundy + skutek trybu, który wtedy działał
+        void UczSi(Pomiar p)
+        {
+            if (siX != null) si.Ucz(siX, (int)Obecny, Nagroda(p, Obecny));
+            siX = Si.Cechy(p);
+        }
+        void UczSiPrzerwa() => siX = null;   // wstrzymany / ustawienia Windows: bez sterowania nie ma skutku trybu - po powrocie nauka bez starej, nieaktualnej sytuacji
 
         void WczytajGlosy()
         {

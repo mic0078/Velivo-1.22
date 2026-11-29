@@ -443,11 +443,12 @@ namespace VelivoProcesor
             if (p.ProgCpu > 90) p.Lag = true;   // rdzeń programu pełny (ProgCpu znany dopiero tutaj)
             if (!podglad) Ucz(p);
             StudioCzynne(p);
+            if (Get("tryb") == "pauza" || Get("tryb") == "windows") UczSiPrzerwa();
             if (Get("tryb") == "pauza") { Dlaczego = "Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance też wstrzymany). Wybierz tryb, aby znów sterował."; return Obecny; }
             if (Get("tryb") == "windows") { Dlaczego = "Steruje Windows (ustawienia domyślne) – Velivo Procesor tylko pokazuje pomiary."; return Obecny; }
             if (Get("tryb") != trybOst) { trybOst = Get("tryb"); trybOd = DateTime.UtcNow; }
             // ręczny wybór uczy tylko przez 2 min po kliknięciu (decyzja przy tym programie) - „zawsze Cichy” na cały dzień nie zapisuje Cichego wszystkim programom
-            if (!Auto) { var r = Get("tryb") == "cichy" ? Tryb.Cichy : Get("tryb") == "turbo" ? Tryb.Turbo : Tryb.Zrownowazony; if ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !podglad) Ocen(p, r, true); Dlaczego = "Wybrany ręcznie." + ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !string.IsNullOrEmpty(p.Program) ? " AI zapamiętuje ten wybór dla " + p.Program + "." : ""); return Ustal(r); }
+            if (!Auto) { UczSi(p); var r = Get("tryb") == "cichy" ? Tryb.Cichy : Get("tryb") == "turbo" ? Tryb.Turbo : Tryb.Zrownowazony; if ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !podglad) Ocen(p, r, true); Dlaczego = "Wybrany ręcznie." + ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !string.IsNullOrEmpty(p.Program) ? " AI zapamiętuje ten wybór dla " + p.Program + "." : ""); return Ustal(r); }
             if (!podglad) Ocen(p, Obecny, false);
             if (p.Temp > 0) { tempHist.Enqueue(p.Temp); while (tempHist.Count > 10) tempHist.Dequeue(); }
             double trend = tempHist.Count >= 5 ? (tempHist.Last() - tempHist.First()) / (tempHist.Count - 1) : 0;   // °C na sekundę

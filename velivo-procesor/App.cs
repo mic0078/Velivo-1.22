@@ -271,7 +271,7 @@ namespace VelivoProcesor
             tSub = T("", 11, Dim); root.Children.Add(tSub);
             // kafelki pomiarów
             var k = new Kafelki(5); root.Children.Add(k.Panel);
-            tCpu = k.Add("PROCESOR"); tGpu = k.Add("KARTA GRAFICZNA"); tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add("DYSK (I/O)");
+            tCpu = k.Add("PROCESOR"); tGpu = k.Add("KARTA GRAFICZNA"); { var kg = (Border)((FrameworkElement)tGpu.Parent).Parent; kg.Cursor = Cursors.Hand; kg.ToolTip = "Kliknij: karta graficzna – szczegóły i limit mocy (NVIDIA)"; kg.MouseLeftButtonUp += (a, e) => OknoGpu(); } tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add("DYSK (I/O)");
             // tryby
             var tr = new Grid { Margin = new Thickness(0, 4, 0, 0) }; for (int i = 0; i < 6; i++) tr.ColumnDefinitions.Add(new ColumnDefinition());
             var opisy = new[] { ("auto", "🧠", "Auto", "sam wybiera"), ("cichy", "🌙", "Cichy", "do " + s.CichyGhz.ToString("0.0") + " GHz"), ("zrownowazony", "⚖", "Zrównoważony", "zwykła praca"), ("turbo", "🚀", "Turbo", "pełna moc"), ("pauza", "⏸", "Wstrzymaj", "steruje inny program"), ("windows", "↺", "Windows", "ustawienia domyślne") };

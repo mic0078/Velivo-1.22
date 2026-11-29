@@ -137,6 +137,7 @@ namespace VelivoProcesor
                 p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ));
                 p.Gpu = Gpu();
             }
+            Nv.Pilnuj(this);   // 🎮 limit mocy karty NVIDIA (sterownik kasuje go po restarcie)
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD
             double ta = AmdE != null ? AmdE.Krok() : -1;   // także ponowna próba, gdy PawnIO nie odpowiadał   // 🔥 AMD: telemetria silnika (co 1 s z biblioteki; z programu co 10 s)
             if (ta > 0) { tempOst = ta; TempZrodlo = "z procesora (PawnIO)"; }

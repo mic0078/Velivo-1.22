@@ -61,6 +61,7 @@ namespace VelivoProcesor
         // pamięć współdzielona: Windows pozwala karcie pożyczyć do połowy RAM
         [StructLayout(LayoutKind.Sequential)] struct MemStat { public uint Len, Load; public ulong Total, Avail, PageT, PageA, VirtT, VirtA, Ext; }
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemStat m);
+        public static double RamProc { get { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; return GlobalMemoryStatusEx(ref m) ? m.Load : -1; } }   // % zajętej pamięci RAM
         public static double WspolnaMaxMB { get { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; return GlobalMemoryStatusEx(ref m) ? m.Total / 2.0 / 1048576 : -1; } }
 
         // najwyższa temperatura spośród kart, które ją podają; -1 = żadna nie podaje

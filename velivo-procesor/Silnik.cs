@@ -15,7 +15,7 @@ namespace VelivoProcesor
 
     sealed class Pomiar
     {
-        public bool Lag; public int OdpMs; public double Kolejka, GpuWideo = -1, GpuDedMB = -1, GpuWspMB = -1; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
+        public bool Lag; public int OdpMs; public double Ram = -1, Stronicowanie, Kolejka, GpuWideo = -1, GpuDedMB = -1, GpuWspMB = -1; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
     }
 
     sealed partial class Silnik
@@ -90,7 +90,7 @@ namespace VelivoProcesor
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref int size, out int count, IntPtr buf);
         [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint Status; public uint Pad; public double Value; }
 
-        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cGpuWid, cGpuDed, cGpuWsp, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
+        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cStrony, cGpuWid, cGpuDed, cGpuWsp, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
 
         void InitPdh()
         {
@@ -101,7 +101,8 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Bytes/sec", IntPtr.Zero, out cDyskB);
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", IntPtr.Zero, out cDyskR); PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", IntPtr.Zero, out cDyskW);   // 💽 osobno do wykresu
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Current Disk Queue Length", IntPtr.Zero, out cDyskQ);
-            PdhAddEnglishCounter(pdhQ, @"\System\Processor Queue Length", IntPtr.Zero, out cKolejka);   // 🤖 wątki czekające na procesor - prawdziwe „brakuje mocy”
+            PdhAddEnglishCounter(pdhQ, @"\System\Processor Queue Length", IntPtr.Zero, out cKolejka);
+            PdhAddEnglishCounter(pdhQ, @"\Memory\Pages Input/sec", IntPtr.Zero, out cStrony);   // 🧠 brak RAM: Windows doczytuje pamięć z dysku (stronicowanie)   // 🤖 wątki czekające na procesor - prawdziwe „brakuje mocy”
             if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
             // 🎮 każda karta (AMD, Intel, NVIDIA, wbudowana): dekodowanie wideo i pamięć - te same dane co w Menedżerze zadań
             if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_VideoDecode)\Utilization Percentage", IntPtr.Zero, out cGpuWid) != 0) cGpuWid = IntPtr.Zero;
@@ -143,7 +144,7 @@ namespace VelivoProcesor
             {
                 double perf = Licznik(cPerf); if (perf > 0 && BazaMhz > 0) p.Ghz = BazaMhz * perf / 100 / 1000;
                 double di2 = Licznik(cDysk); p.Dysk = di2 >= 0 ? Math.Max(0, 100 - di2) : 0;
-                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ)); p.Kolejka = Math.Max(0, Licznik(cKolejka));
+                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ)); p.Kolejka = Math.Max(0, Licznik(cKolejka)); p.Stronicowanie = Math.Max(0, Licznik(cStrony)); p.Ram = GpuWin.RamProc;
                 p.Gpu = Gpu(); p.GpuWideo = Tablica(cGpuWid, true); p.GpuDedMB = Tablica(cGpuDed, false) / 1048576; p.GpuWspMB = Tablica(cGpuWsp, false) / 1048576;
             }
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD

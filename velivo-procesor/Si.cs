@@ -6,21 +6,22 @@ using System.Linq;
 namespace VelivoProcesor
 {
     // 🧠 SI – bandyta kontekstowy LinUCB (Li i in. 2010): dla każdego trybu (Cichy / Zrównoważony / Turbo) model liniowy przewiduje nagrodę z CAŁEJ sytuacji naraz
-    // (obciążenie procesora i karty, rdzeń programu, dysk, temperatura, bateria, pora dnia), a niepewność (mało danych w podobnej sytuacji) daje premię za sprawdzenie.
+    // (obciążenie procesora i karty, rdzeń programu, dysk - prędkość i kolejka (HDD i SSD), pamięć RAM i stronicowanie, temperatura procesora i karty, bateria, pora dnia), a niepewność (mało danych w podobnej sytuacji) daje premię za sprawdzenie.
     // Uczy się co sekundę nagrodą trybu, który naprawdę działał (ta sama ocena co nauka skutków: cisza bez przycięć +, przycięcie −, ciepło −).
     // Odwrotność macierzy aktualizowana wzorem Shermana–Morrisona - bez odwracania; razem kilka tablic 9×9, praktycznie bez kosztu.
     sealed class Si
     {
-        const int D = 9, K = 3; const double Alfa = 0.5;
+        const int D = 13, K = 3; const double Alfa = 0.5;
         readonly double[][,] ainv = new double[K][,]; readonly double[][] b = new double[K][]; readonly int[] n = new int[K];
         public int Razem => n.Sum();
         public readonly double[] Ost = new double[K];   // ostatnie oceny (przewidywana nagroda + premia) - do okna AI
-        static string Plik => Path.Combine(Silnik.Dir, "si-linucb.txt");
+        static string Plik => Path.Combine(Silnik.Dir, "si-linucb-13.txt");   // nowy plik przy innej liczbie cech - stary model (9 cech) nie pasuje
 
         public Si()
         {
             for (int k = 0; k < K; k++) { ainv[k] = new double[D, D]; for (int i = 0; i < D; i++) ainv[k][i, i] = 1; b[k] = new double[D]; }
             Wczytaj();
+            try { File.Delete(Path.Combine(Silnik.Dir, "si-linucb.txt")); } catch (Exception) { }   // model z 9 cechami (wersja próbna) - już nieużywany
         }
 
         // cechy sytuacji (0–1), pierwsza stała 1 = wyraz wolny
@@ -28,7 +29,8 @@ namespace VelivoProcesor
         {
             double h = DateTime.Now.Hour + DateTime.Now.Minute / 60.0;
             return new[] { 1, p.Cpu / 100, Math.Max(0, p.Gpu) / 100, p.ProgCpu >= 0 ? Math.Min(100, p.ProgCpu) / 100 : p.Cpu / 100, Math.Min(1, p.DyskMBs / 100),
-                p.Temp > 0 ? p.Temp / 100 : 0.5, p.Bateria ? 1 : 0, (Math.Sin(h / 24 * 2 * Math.PI) + 1) / 2, (Math.Cos(h / 24 * 2 * Math.PI) + 1) / 2 };
+                p.Temp > 0 ? p.Temp / 100 : 0.5, p.Bateria ? 1 : 0, (Math.Sin(h / 24 * 2 * Math.PI) + 1) / 2, (Math.Cos(h / 24 * 2 * Math.PI) + 1) / 2,
+                p.Ram >= 0 ? p.Ram / 100 : 0.5, Math.Min(1, p.Stronicowanie / 500), Math.Min(1, p.DyskKol / 4), Nv.Ost != null && Nv.Ost.Temp > 0 ? Nv.Ost.Temp / 100 : 0.5 };   // RAM, brak RAM (stronicowanie), kolejka dysku, temperatura karty
         }
 
         // tryb z najwyższą górną granicą (przewidywanie + niepewność); remis - cichszy

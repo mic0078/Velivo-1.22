@@ -23,7 +23,7 @@ namespace VelivoProcesor
             "zwykłe i szczytowe obciążenie programu (ok. 10 min) → tryb; głosuje po 30 s",
             "obciążenie za 5 s z ostatnich 30 s (średnia + trend), próg z przerwą 4 pkt",
             "zwykłe obciążenie w tej godzinie i dniu tygodnia; głosuje po 10 min danych",
-            "🧠 SI – bandyta kontekstowy LinUCB: z całej sytuacji naraz (procesor, karta, rdzeń programu, dysk, temperatura, bateria, pora dnia) przewiduje, który tryb da najlepszy skutek, i sam sprawdza mniej znane; głosuje po 5 min nauki",
+            "🧠 SI – bandyta kontekstowy LinUCB: z całej sytuacji naraz (procesor, karta, rdzeń programu, dysk – prędkość i kolejka, RAM i stronicowanie, temperatura procesora i karty, bateria, pora dnia) przewiduje, który tryb da najlepszy skutek, i sam sprawdza mniej znane; głosuje po 5 min nauki",
         };
         const int Prog = 60;   // próbki (sekundy) do własnego zdania nauki skutków
 

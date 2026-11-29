@@ -168,7 +168,7 @@ Otwórz klawiszem **L** albo przesuń kursor do lewej krawędzi obrazu.
 - W oknie **📺 Telewizja** dodajesz listy kanałów (M3U), wybierasz grupy, szukasz kanałów, widzisz program TV.
 - Program TV wczytuje się w tle – także wtedy, gdy włączysz kanał z odtwarzacza bez otwierania okna TV.
 - **✏ Edytuj kanał** (prawy przycisk): własna, czytelna nazwa i ikona (z pliku albo adresu). „Przywróć oryginał” wraca do nazwy z listy. Program TV działa dalej.
-- **Bufor kanałów** (klik w wykres sieci na pasku – tam też opcje połączenia): 1 s – najmniejsze opóźnienie; 3–5 s – gdy obraz się przycina.
+- **Bufor kanałów** (klik w wykres sieci na pasku – tam też opcje połączenia): „Bez buforowania” – najmniejsze opóźnienie (przy dekodowaniu kartą graficzną obraz nie zacina – sprawdzone przez właściciela); 1 s; 3–5 s – gdy obraz się przycina.
 
 ---
 

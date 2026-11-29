@@ -26,6 +26,8 @@ namespace VelivoProcesor
         [DllImport(D, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetMaxClockInfo(IntPtr h, int typ, out uint mhz);
         [DllImport(D, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceSetGpuLockedClocks(IntPtr h, uint min, uint max);
         [DllImport(D, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceResetGpuLockedClocks(IntPtr h);
+        [DllImport(D, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetDecoderUtilization(IntPtr h, out uint u, out uint okresUs);
+        [DllImport(D, CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetEncoderUtilization(IntPtr h, out uint u, out uint okresUs);
         [StructLayout(LayoutKind.Sequential)] struct Uz { public uint Gpu, Mem; }
         [StructLayout(LayoutKind.Sequential)] struct Pam { public ulong Total, Free, Used; }
 
@@ -47,7 +49,7 @@ namespace VelivoProcesor
             h = IntPtr.Zero; return false;
         }
 
-        public sealed class Stan { public double Temp = -1, Uzycie = -1, PamUz = -1, PamMax = -1, Moc = -1, Zegar = -1, ZegarPam = -1, Limit = -1, LimitDom = -1, LimitMin = -1, LimitMax = -1, ZegarMax = -1; }
+        public sealed class Stan { public double Temp = -1, Uzycie = -1, PamUz = -1, PamMax = -1, Moc = -1, Zegar = -1, ZegarPam = -1, Limit = -1, LimitDom = -1, LimitMin = -1, LimitMax = -1, ZegarMax = -1, Wideo = -1; }
 
         public static Stan Odczyt()
         {
@@ -56,6 +58,8 @@ namespace VelivoProcesor
             {
                 if (nvmlDeviceGetTemperature(h, 0, out var t) == 0) s.Temp = t;
                 if (nvmlDeviceGetUtilizationRates(h, out var u) == 0) s.Uzycie = u.Gpu;
+                if (nvmlDeviceGetDecoderUtilization(h, out var dk, out _) == 0) s.Wideo = dk;
+                if (nvmlDeviceGetEncoderUtilization(h, out var ek, out _) == 0) s.Wideo = Math.Max(s.Wideo, ek);
                 if (nvmlDeviceGetMemoryInfo(h, out var m) == 0) { s.PamUz = m.Used / 1048576.0; s.PamMax = m.Total / 1048576.0; }
                 if (nvmlDeviceGetPowerUsage(h, out var p) == 0) s.Moc = p / 1000.0;
                 if (nvmlDeviceGetClockInfo(h, 0, out var c) == 0) s.Zegar = c;
@@ -133,7 +137,7 @@ namespace VelivoProcesor
             double cel;
             if (k == "auto")
             {   // 🧠 regulacja na bieżąco (co sekundę): karta ma tyle zegara, ile program teraz potrzebuje - nic nie jest ustawiane na stałe
-                uz.Enqueue(Math.Max(0, st.Uzycie)); while (uz.Count > 2) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;
+                uz.Enqueue(Math.Max(0, Math.Max(st.Uzycie, st.Wideo))); while (uz.Count > 2) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;   // dekodowanie filmu/TV też liczy się jako praca karty
                 var zap = AppGet(s, Prog); double sufit = !string.IsNullOrEmpty(zap) && zap != "auto" ? Cel(s, zap, st.ZegarMax) : 0; if (sufit <= 0) sufit = st.ZegarMax;   // zapamiętany profil programu = najwyżej tyle
                 double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15);
                 if (AutoMhz <= 0) AutoMhz = sufit;

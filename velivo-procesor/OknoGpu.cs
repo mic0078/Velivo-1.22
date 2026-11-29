@@ -22,18 +22,19 @@ namespace VelivoProcesor
             {   // 🎮 każda inna karta (AMD, Intel, grafika w procesorze): odczyt z Windows, sterowanie słowami - co robi Velivo, a czego się nie da
                 root.Children.Add(T((GpuWin.Nazwa.Length > 0 ? GpuWin.Nazwa : "Karta graficzna") + " · odczyt z Windows (to samo co w Menedżerze zadań)", 12, Dim));
                 var u1 = new Kafelki(3); root.Children.Add(u1.Panel); var uU = u1.Add("UŻYCIE (GRAFIKA)"); var uW = u1.Add("DEKODOWANIE WIDEO"); var uT = u1.Add("TEMPERATURA");
-                var u2 = new Kafelki(2); root.Children.Add(u2.Panel); var uD = u2.Add("PAMIĘĆ KARTY"); var uS = u2.Add("PAMIĘĆ WSPÓŁDZIELONA (RAM)");
+                var u2 = new Kafelki(2); root.Children.Add(u2.Panel); var uD = u2.Add("PAMIĘĆ KARTY – UŻYWANE Z PRZYDZIELONEJ"); var uS = u2.Add("POŻYCZONA Z RAM – UŻYWANE Z MOŻLIWEJ");
                 var opis = T("", 12.5, Fg); root.Children.Add(Box(opis));
                 opis.Text = GpuWin.Apu
                     ? (s.AmdE != null ? "🔗 Grafika w procesorze: grafika i rdzenie dzielą jeden budżet mocy całego układu. Velivo Procesor ustawia moc całego układu (Auto), a podział między grafikę i rdzenie robi sam procesor. Gdy grafika pracuje (gra, film), Auto nie schodzi do Cichego – cały układ ma pełny budżet."
                                       : "🔗 Grafika w procesorze: grafika i rdzenie dzielą moc i chłodzenie procesora – tryby Velivo Procesor (Cichy / Zrównoważony / Turbo) działają na oba naraz. Gdy grafika pracuje, Auto nie schodzi do Cichego.")
                     : "Sterowanie mocą i zegarem tej karty: jeszcze nie ma (dziś tylko karty NVIDIA). Karty AMD Radeon mają oficjalną bibliotekę producenta – do dodania, gdy będzie karta do sprawdzenia.";
-                root.Children.Add(T("Temperatura pokazuje się, gdy sterownik karty ją podaje (nowsze sterowniki – jak w Menedżerze zadań).", 11.5, Dim));
+                root.Children.Add(T("Pamięć: ile karta teraz używa z przydzielonej (przy grafice w procesorze – ustawienie BIOS, np. 4 GB) oraz ile pożyczyła z RAM (Windows pozwala do połowy RAM). Temperatura pokazuje się, gdy sterownik karty ją podaje.", 11.5, Dim));
                 void Uni()
                 {
                     var p = ost; string F(double v, string f, string j) => v >= 0 ? v.ToString(f) + j : "–";
                     uU.Text = F(p.Gpu, "0", " %"); uW.Text = F(p.GpuWideo, "0", " %"); var t = GpuWin.Temp(); uT.Text = F(t, "0", " °C");
-                    uD.Text = p.GpuDedMB >= 0 ? (p.GpuDedMB / 1024).ToString("0.0") + " GB" : "–"; uS.Text = p.GpuWspMB >= 0 ? (p.GpuWspMB / 1024).ToString("0.0") + " GB" : "–";
+                    string Z(double mb, double max) => mb < 0 ? "–" : (mb / 1024).ToString("0.0") + (max > 0 ? " z " + (max / 1024).ToString("0.0") : "") + " GB";
+                    uD.Text = Z(p.GpuDedMB, GpuWin.PamiecMB); uS.Text = Z(p.GpuWspMB, GpuWin.WspolnaMaxMB);
                 }
                 Uni(); var ut = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; ut.Tick += (a, e) => Uni(); ut.Start();
                 gpuWin.Content = root; gpuWin.Closed += (a, e) => { ut.Stop(); gpuWin = null; }; gpuWin.Show(); return;

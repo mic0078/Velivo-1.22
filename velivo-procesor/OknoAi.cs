@@ -58,9 +58,9 @@ namespace VelivoProcesor
                 wGlos[i] = (m, fill, pc); n.Text = GNazwyOkno[i];
             }
             // przewidywanie + wzorzec dnia
-            var prz = T("", 13); var dzien = new Canvas { Height = 46, Margin = new Thickness(0, 8, 0, 2) };
+            var prz = T("", 13); var dzien = new Canvas { Height = 58, Margin = new Thickness(0, 8, 0, 2), Background = Brushes.Transparent };
             var pb2 = new StackPanel(); pb2.Children.Add(T("🔮 Przewidywanie", 13, Fg, FontWeights.SemiBold)); pb2.Children.Add(prz); pb2.Children.Add(dzien);
-            pb2.Children.Add(T("dziś: zwykłe obciążenie w każdej godzinie (0–23, wyżej = więcej pracy, turkus = teraz)", 11, Dim)); var bxp = Box(pb2, new Thickness(4, 0, 0, 0));
+            pb2.Children.Add(T("zwykłe obciążenie procesora w każdej godzinie tego dnia tygodnia (wyżej = więcej pracy, turkus = teraz) · najedź na słupek – godzina i wartość", 11, Dim)); var bxp = Box(pb2, new Thickness(4, 0, 0, 0));
             // 🤖 silniki – co teraz robią (pod przewidywaniem, w wolnym miejscu prawej kolumny)
             var sil = T("", 12, Fg); var ps = new StackPanel(); ps.Children.Add(T("🤖 Silniki – co teraz robią", 13, Fg, FontWeights.SemiBold)); ps.Children.Add(sil);
             var prawa = new StackPanel(); prawa.Children.Add(bxp); prawa.Children.Add(Box(ps, new Thickness(4, 6, 0, 0))); Grid.SetColumn(prawa, 1); g.Children.Add(prawa);
@@ -116,7 +116,9 @@ namespace VelivoProcesor
                 for (int h = 0; h < 24; h++)
                 {
                     var r = new Rectangle { Width = Math.Max(2, kolW - 2), Height = Math.Max(2, Math.Min(100, a.Tydz[dt, h]) / 100 * 40), Fill = h == DateTime.Now.Hour ? Tq : Vi, RadiusX = 2, RadiusY = 2 };
+                    r.ToolTip = h.ToString("00") + ":00–" + h.ToString("00") + ":59 – zwykle " + a.Tydz[dt, h].ToString("0") + " % obciążenia procesora" + (h == DateTime.Now.Hour ? " (teraz)" : "");   // najechanie - godzina i wartość
                     Canvas.SetLeft(r, h * kolW); Canvas.SetTop(r, 42 - r.Height); dzien.Children.Add(r);
+                    if (h % 6 == 0 || h == 23) { var g0 = T(h + ":00", 9.5, h == DateTime.Now.Hour ? Tq : Dim); g0.TextWrapping = TextWrapping.NoWrap; g0.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(g0, Math.Max(0, Math.Min(h * kolW, dzien.ActualWidth - g0.DesiredSize.Width))); Canvas.SetTop(g0, 44); dzien.Children.Add(g0); }   // godziny pod słupkami
                 }
                 var q = szukaj.Text.Trim();
                 var usp = pb.Uspokojone();   // 🍃

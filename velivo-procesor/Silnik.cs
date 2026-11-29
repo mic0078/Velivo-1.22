@@ -156,7 +156,7 @@ namespace VelivoProcesor
             }
             catch (Exception) { }
             try { p.Bateria = GetSystemPowerStatus(out var ps) && ps.AC == 0; } catch (Exception) { }
-            Nv.Pilnuj(this, p.Program);   // 🎮 profil karty NVIDIA (Auto wg programu i obciążenia; sterownik kasuje limity po restarcie)
+            Nv.Pilnuj(this, p.Program, p.Bateria);   // 🎮 profil karty NVIDIA (Auto wg programu i obciążenia; sterownik kasuje limity po restarcie)
             return p;
         }
 

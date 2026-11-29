@@ -382,6 +382,8 @@ namespace VelivoProcesor
         {
             var p = ost; string tryb = s.Get("tryb", "auto");
             tCpu.Text = p.Cpu.ToString("0") + " %"; tGpu.Text = p.Gpu >= 0 ? p.Gpu.ToString("0") + " %" : "–";
+            var nv = Nv.Ost; var kgL = (TextBlock)((StackPanel)tGpu.Parent).Children[0];   // 🎮 karta NVIDIA: temperatura i profil na kafelku (ostatni odczyt z pętli pomiarów)
+            if (nv != null && nv.Temp >= 0) { tGpu.Text += " · " + nv.Temp.ToString("0") + "°"; kgL.Text = "KARTA · " + (Nv.Teraz.Length > 0 ? Nv.Teraz : "–"); ((Border)((StackPanel)tGpu.Parent).Parent).ToolTip = "Karta " + Nv.Nazwa + ": użycie, temperatura; " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + "\nKliknij: szczegóły, profile, wykres"; }
             tTemp.Text = p.Temp > 0 ? p.Temp.ToString("0") + " °C" : "–"; tTemp.Foreground = p.Temp >= s.TempLimit ? Hot : p.Temp >= s.TempLimit - 15 ? Warn : Fg;
             tTemp.ToolTip = p.Temp > 0 ? "Źródło: " + s.TempZrodlo : "Temperatura nieznana – w Ustawieniach „🔑 Włącz odczyt temperatury” (czujniki wymagają uprawnień administratora) albo uruchom LibreHardwareMonitor";
             tGhz.Text = p.Ghz > 0 ? p.Ghz.ToString("0.00") + " GHz" : "–";

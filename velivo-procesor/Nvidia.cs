@@ -128,29 +128,51 @@ namespace VelivoProcesor
             return 0;   // wydajny = bez limitu
         }
 
+        // 📈 historia z ostatnich 5 minut (wykres w oknie karty) i ostatni odczyt (kafelek w oknie głównym) - z pętli pomiarów, bez dodatkowych zapytań
+        public const int HN = 300; public static readonly double[] HZeg = new double[HN], HTemp = new double[HN], HMoc = new double[HN]; public static int HPos; public static volatile Stan Ost;
+        // 🧠 nauka: zegar, którego program naprawdę potrzebował („gpu-naucz” = program=MHz) - Auto zaczyna od niego, bez rozpędzania
+        static Dictionary<string, double> naucz; static string ostProg; static int wProgS, zapisS; static bool nauczZm;
+        static Dictionary<string, double> Naucz(Silnik s)
+        {
+            if (naucz != null) return naucz; naucz = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in (s.Get("gpu-naucz") ?? "").Split('|')) { int i = x.IndexOf('='); if (i > 0 && double.TryParse(x.Substring(i + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) naucz[x.Substring(0, i)] = v; }
+            return naucz;
+        }
+        public static double Nauczone(Silnik s, string prog) => string.IsNullOrEmpty(prog) ? 0 : Naucz(s).TryGetValue(prog, out var v) ? v : 0;
+        public static void Zapomnij(Silnik s, string prog) { if (Naucz(s).Remove(prog ?? "")) nauczZm = true; }
+
         // co sekundę z pętli pomiarów; zmiana limitu tylko przy zmianie celu, co 30 s ponownie, gdy sterownik go skasował
-        public static void Pilnuj(Silnik s, string prog)
+        public static void Pilnuj(Silnik s, string prog, bool bateria)
         {
             if (!string.IsNullOrEmpty(prog) && Array.IndexOf(Systemowe, prog.ToLowerInvariant()) < 0) Prog = prog;
-            var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin() || !Otworz()) { Teraz = Nazwa_(k); return; }   // nic nie ustawiałem - nie ruszam (inny program może sterować)
-            var st = Odczyt(); if (st.ZegarMax <= 0) return;
+            if (!Otworz()) return;
+            var st = Odczyt(); Ost = st; HZeg[HPos] = Math.Max(0, st.Zegar); HTemp[HPos] = Math.Max(0, st.Temp); HMoc[HPos] = Math.Max(0, st.Moc); HPos = (HPos + 1) % HN;
+            if (nauczZm && ++zapisS >= 60) { zapisS = 0; nauczZm = false; var l = new List<string>(); foreach (var kv in Naucz(s)) l.Add(kv.Key + "=" + kv.Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)); s.Put("gpu-naucz", string.Join("|", l)); }   // zapis najwyżej co minutę
+            var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin()) { Teraz = Nazwa_(k); return; }   // nic nie ustawiałem - nie ruszam (inny program może sterować)
+            if (st.ZegarMax <= 0) return;
             double cel;
             if (k == "auto")
             {   // 🧠 regulacja na bieżąco (co sekundę): karta ma tyle zegara, ile program teraz potrzebuje - nic nie jest ustawiane na stałe
                 uz.Enqueue(Math.Max(0, Math.Max(st.Uzycie, st.Wideo))); while (uz.Count > 2) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;   // dekodowanie filmu/TV też liczy się jako praca karty
                 var zap = AppGet(s, Prog); double sufit = !string.IsNullOrEmpty(zap) && zap != "auto" ? Cel(s, zap, st.ZegarMax) : 0; if (sufit <= 0) sufit = st.ZegarMax;   // zapamiętany profil programu = najwyżej tyle
-                double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15);
+                string dop = sufit < st.ZegarMax ? ", najwyżej " + Nazwa_(zap) + " dla " + Prog : "";
+                if (s.Get("gpu-z-procesorem", "1") == "1" && (s.Obecny == Tryb.Cichy || bateria)) { double c6 = Cel(s, "cichy", st.ZegarMax); if (c6 < sufit) { sufit = c6; dop = bateria ? ", na baterii – jak 🌙 Cichy" : ", procesor w trybie Cichy – karta też"; } }   // 🔗 karta razem z procesorem
+                double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15), tc = s.GetD("gpu-temp", 80);
+                if (Prog != ostProg) { ostProg = Prog; wProgS = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio
                 if (AutoMhz <= 0) AutoMhz = sufit;
-                if (st.Temp >= 85) { AutoMhz -= 60; Powod_ = "karta gorąca (" + st.Temp.ToString("0") + " °C) – zwalniam"; }
+                if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = "karta ponad " + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + " °C) – zwalniam, wentylator ciszej"; }
+                else if (sr >= 85 && st.Temp >= tc - 1) Powod_ = "karta przy " + tc.ToString("0") + " °C – nie przyspieszam (" + sr.ToString("0") + " %)";
                 else if (sr >= 95) { AutoMhz += st.ZegarMax * 0.15; Powod_ = "program potrzebuje mocy (" + sr.ToString("0") + " %) – przyspieszam"; }
                 else if (sr >= 85) { AutoMhz += 60; Powod_ = "karta prawie pełna (" + sr.ToString("0") + " %) – dodaję"; }
                 else if (sr < 65) { AutoMhz -= 30; Powod_ = "karta ma zapas (" + sr.ToString("0") + " %) – zwalniam, chłodniej"; }
                 else Powod_ = "w sam raz (" + sr.ToString("0") + " %)";
                 AutoMhz = Math.Max(dol, Math.Min(sufit, Math.Round(AutoMhz / 15) * 15));
-                if (sufit < st.ZegarMax) Powod_ += ", najwyżej " + Nazwa_(zap) + " dla " + Prog;
+                Powod_ += dop;
+                if (++wProgS >= 30 && wProgS % 10 == 0 && sr >= 25 && !string.IsNullOrEmpty(Prog) && dop.Length == 0)   // 🧠 nauka: program pracuje na karcie od 30 s - średnia krocząca zegara
+                { var d = Naucz(s); d[Prog] = d.TryGetValue(Prog, out var o) ? Math.Round((o * 0.8 + AutoMhz * 0.2) / 15) * 15 : AutoMhz; nauczZm = true; }
                 cel = AutoMhz >= st.ZegarMax ? 0 : AutoMhz; Biezacy = null; Teraz = "🧠 Auto – " + (cel > 0 ? AutoMhz.ToString("0") + " MHz" : "pełna moc");
             }
-            else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); AutoMhz = 0; cel = Cel(s, k, st.ZegarMax); }
+            else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); AutoMhz = 0; ostProg = null; cel = Cel(s, k, st.ZegarMax); }
             tick++;
             if (cel != ustawione && (k != "auto" || ustawione < 0 || (cel == 0) != (ustawione == 0) || Math.Abs(cel - ustawione) >= 120) ||   // Auto: zmiana zegara karty co najmniej o 120 MHz - częste ustawianie może dawać mikroprzycięcia (niepotwierdzone), więc nie co sekundę
                 cel > 0 && tick % 30 == 0 && st.Zegar > cel + 30)

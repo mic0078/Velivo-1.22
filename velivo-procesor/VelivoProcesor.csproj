@@ -21,6 +21,7 @@
     <!-- .NET Framework 4.8 jest w każdym Windows 10/11 - program ma kilkadziesiąt KB -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Management" />
+    <Reference Include="System.ServiceProcess" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />

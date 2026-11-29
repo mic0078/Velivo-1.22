@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace VelivoProcesor
 {
-    // ⚖ ProBalance (jak w Process Lasso): gdy procesor jest mocno zajęty, programy W TLE, które zjadają dużo procesora, dostają na chwilę
+    // ⚖ ProBalance (jak w Process Lasso): gdy procesor jest mocno zajęty (w trybie gry - zawsze), programy W TLE, które zjadają dużo procesora, dostają na chwilę
     // niższy priorytet i tryb wydajności Windows 11 (EcoQoS: niższy zegar, mniej ciepła) - program, z którym pracujesz (okno na wierzchu),
     // nie przycina się. Wszystko wraca, gdy program się uspokoi, trafi na wierzch, procesor odpocznie albo ProBalance zostanie wyłączony / program zamknięty.
     // Tylko programy z priorytetem Normalny, bez systemu, dźwięku i programów Velivo. Do tego ⬆⬇ priorytet wybrany dla programu (profil), też cofany.
@@ -33,7 +33,7 @@ namespace VelivoProcesor
         public string Opis = ""; public int Liczba;   // co teraz robi - słowami do okna; ile programów w tle uspokojonych (wykres)
 
         // co 2 s: cpu = obciążenie całego procesora (%), fg = proces okna na wierzchu, prio(nazwa) = 1 Wysoki / -1 Niski / 0 bez zmian, bezPb(nazwa) = nie uspokajać
-        public void Krok(bool wlaczony, double cpu, int fg, Func<string, int> prio, Func<string, bool> bezPb)
+        public void Krok(bool wlaczony, double cpu, int fg, Func<string, int> prio, Func<string, bool> bezPb, bool gra = false)
         {
             long now = Stopwatch.GetTimestamp(); double dt = ostTick == 0 ? 0 : (now - ostTick) / (double)Stopwatch.Frequency; ostTick = now;
             var zywe = new HashSet<int>();
@@ -66,9 +66,9 @@ namespace VelivoProcesor
                     if (x.Obnizony)
                     {
                         x.Spokoj = proc < 3 ? x.Spokoj + 1 : 0;
-                        if (!tlo || x.Spokoj >= 3 || spokojCalosc >= 3) Przywroc(x);   // na wierzchu, spokojny 6 s albo procesor odpoczywa
+                        if (!tlo || !gra && (x.Spokoj >= 3 || spokojCalosc >= 3)) Przywroc(x);   // na wierzchu, spokojny 6 s albo procesor odpoczywa; w trakcie gry zostaje uspokojony do końca gry
                     }
-                    else if (tlo && cpu > 60 && proc > 10)
+                    else if (tlo && (gra ? proc > 2 : cpu > 60 && proc > 10))   // 🎮 w trakcie gry - każdy program w tle, który pracuje (jak tryb wydajności 🍃 w Menedżerze zadań)
                     {
                         if (++x.Wysoko >= 2 && GetPriorityClass(x.H) == Normal && SetPriorityClass(x.H, BelowNormal)) { x.Obnizony = true; x.Spokoj = 0; x.Eco = Eco(x.H, true); }
                     }

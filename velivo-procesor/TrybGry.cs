@@ -7,6 +7,8 @@ namespace VelivoProcesor
 {
     // 🎮 tryb gry: gra na pełnym ekranie (okno na cały monitor i karta graficzna pracuje) - przez czas gry Velivo trzyma znak Local\Velivo.Gra,
     // a Velivo Kopia, kopia w Velivo i porządki Serwera filmów czekają do końca gry (KopiaSkladniki.TrybGry). Po wyjściu z gry wszystko wraca samo.
+    // Cały system spokojniej: programy w tle, które pracują, dostają tryb wydajności 🍃 i niższy priorytet (ProBalance, gra = true), indeksowanie Windows Search
+    // wstrzymane (usługa WSearch, tylko gdy działała i program ma uprawnienia administratora) - po grze wszystko wraca. Nic nie jest zamykane ani wyłączane na stałe.
     // Film / strona na pełnym ekranie to nie gra (karta prawie nie pracuje). Wejście po 5 s, wyjście po 10 s - bez skakania przy Alt+Tab.
     static class TrybGry
     {
@@ -38,8 +40,23 @@ namespace VelivoProcesor
         {
             bool gra = wlaczone && PelnyEkran() && p.Gpu >= 30;
             if (gra) { tak++; nie = 0; } else { nie++; tak = 0; }
-            if (znak == null && tak >= 5) { try { znak = new Mutex(false, @"Local\Velivo.Gra"); Gra = p.Program; } catch (Exception) { } }
-            else if (znak != null && (nie >= 10 || !wlaczone)) { znak.Dispose(); znak = null; Gra = ""; }
+            if (znak == null && tak >= 5) { try { znak = new Mutex(false, @"Local\Velivo.Gra"); Gra = p.Program; Szukanie(false); } catch (Exception) { } }
+            else if (znak != null && (nie >= 10 || !wlaczone)) Koniec();
+        }
+        // koniec gry albo zamknięcie programu - indeksowanie wraca (programy w tle przywraca ProBalance)
+        public static void Koniec() { if (znak == null) return; znak.Dispose(); znak = null; Gra = ""; Szukanie(true); }
+        static bool szukanieWstrzymane;
+        static void Szukanie(bool wznow)
+        {
+            try
+            {
+                using (var sc = new System.ServiceProcess.ServiceController("WSearch"))
+                {
+                    if (!wznow && Silnik.Admin() && sc.Status == System.ServiceProcess.ServiceControllerStatus.Running) { sc.Stop(); szukanieWstrzymane = true; }
+                    else if (wznow && szukanieWstrzymane) { szukanieWstrzymane = false; sc.Start(); }
+                }
+            }
+            catch (Exception) { }
         }
     }
 }

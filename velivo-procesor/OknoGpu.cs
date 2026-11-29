@@ -13,7 +13,7 @@ namespace VelivoProcesor
         void OknoGpu()
         {
             if (gpuWin != null) { gpuWin.Activate(); return; }
-            gpuWin = new Window { Title = "Velivo Procesor – karta graficzna", Width = 560, SizeToContent = SizeToContent.Height, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = win.IsVisible ? win : null, Icon = win.Icon, ResizeMode = ResizeMode.NoResize };
+            gpuWin = new Window { Title = "Velivo Procesor – karta graficzna", Width = 640, SizeToContent = SizeToContent.Height, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = win.IsVisible ? win : null, Icon = win.Icon, ResizeMode = ResizeMode.NoResize };
             var root = new StackPanel { Margin = new Thickness(14) };
             root.Children.Add(T("🎮 Karta graficzna", 18, Fg, FontWeights.SemiBold));
             if (!Nv.Otworz())
@@ -44,7 +44,7 @@ namespace VelivoProcesor
             for (int i = 0; i < Nv.Profile.Length; i++)
             {
                 var (key, nazwa, czesc) = Nv.Profile[i]; pr.ColumnDefinitions.Add(new ColumnDefinition());
-                var b = Box(T(nazwa, 12.5, Fg, FontWeights.SemiBold)); ((TextBlock)b.Child).HorizontalAlignment = HorizontalAlignment.Center; b.Cursor = System.Windows.Input.Cursors.Hand; b.Padding = new Thickness(4, 8, 4, 8);
+                var b = Box(T(nazwa, 12.5, Fg, FontWeights.SemiBold)); ((TextBlock)b.Child).HorizontalAlignment = HorizontalAlignment.Center; ((TextBlock)b.Child).TextWrapping = TextWrapping.NoWrap; b.Cursor = System.Windows.Input.Cursors.Hand; b.Padding = new Thickness(4, 8, 4, 8);
                 b.ToolTip = key == "auto" ? "Steruje na bieżąco co sekundę: program potrzebuje mocy – zegar w górę od razu, karta ma zapas – w dół; gorąca karta – wolniej. Zapamiętany profil programu = najwyżej tyle." : key == "wlasny" ? "Własny limit zegara z suwaka" : key == "wydajny" ? "Bez limitu – pełna moc karty" : "Karta najwyżej " + (czesc * 100).ToString("0") + " % zegara maksymalnego";
                 b.MouseLeftButtonUp += (a2, e2) => { s.Put("gpu-profil", key); tZw.Text = ""; odsw(); };
                 Grid.SetColumn(b, i); pr.Children.Add(b); pb[i] = b;

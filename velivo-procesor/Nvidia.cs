@@ -114,6 +114,9 @@ namespace VelivoProcesor
             var l = new List<string>(); foreach (var kv in d) l.Add(kv.Key + "=" + kv.Value); s.Put("gpu-apps", string.Join("|", l));
         }
 
+        // okna Windows i samego programu - nie są „programem” do zapamiętania profilu
+        static readonly string[] Systemowe = { "velivoprocesor", "searchhost", "explorer", "shellexperiencehost", "startmenuexperiencehost", "applicationframehost", "lockapp", "taskmgr", "textinputhost", "idle" };
+
         public static double Cel(Silnik s, string k, double max)
         {
             if (k == "wlasny") return double.TryParse(s.Get("gpu-zegar-mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var z) && z > 0 ? z : 0;
@@ -124,7 +127,7 @@ namespace VelivoProcesor
         // co sekundę z pętli pomiarów; zmiana limitu tylko przy zmianie celu, co 30 s ponownie, gdy sterownik go skasował
         public static void Pilnuj(Silnik s, string prog)
         {
-            if (!string.IsNullOrEmpty(prog) && !prog.Equals("VelivoProcesor", StringComparison.OrdinalIgnoreCase)) Prog = prog;
+            if (!string.IsNullOrEmpty(prog) && Array.IndexOf(Systemowe, prog.ToLowerInvariant()) < 0) Prog = prog;
             var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin() || !Otworz()) { Teraz = Nazwa_(k); return; }   // nic nie ustawiałem - nie ruszam (inny program może sterować)
             var st = Odczyt(); if (st.ZegarMax <= 0) return;
             double cel;

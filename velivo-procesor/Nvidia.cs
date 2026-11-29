@@ -131,7 +131,7 @@ namespace VelivoProcesor
         // 📈 historia z ostatnich 5 minut (wykres w oknie karty) i ostatni odczyt (kafelek w oknie głównym) - z pętli pomiarów, bez dodatkowych zapytań
         public const int HN = 300; public static readonly double[] HZeg = new double[HN], HTemp = new double[HN], HMoc = new double[HN]; public static int HPos, HIle; public static volatile Stan Ost;
         // 🧠 nauka: zegar, którego program naprawdę potrzebował („gpu-naucz” = program=MHz) - Auto zaczyna od niego, bez rozpędzania
-        static Dictionary<string, double> naucz; static string ostProg; static int wProgS, zapisS; static bool nauczZm;
+        static Dictionary<string, double> naucz; static string ostProg; static int prace, zapisS; static bool nauczZm;
         static Dictionary<string, double> Naucz(Silnik s)
         {
             if (naucz != null) return naucz; naucz = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -158,9 +158,10 @@ namespace VelivoProcesor
                 string dop = sufit < st.ZegarMax ? ", najwyżej " + Nazwa_(zap) + " dla " + Prog : "";
                 if (s.Get("gpu-z-procesorem", "1") == "1" && (s.Obecny == Tryb.Cichy || bateria)) { double c6 = Cel(s, "cichy", st.ZegarMax); if (c6 < sufit) { sufit = c6; dop = bateria ? ", na baterii – jak 🌙 Cichy" : ", procesor w trybie Cichy – karta też"; } }   // 🔗 karta razem z procesorem
                 double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15), tc = s.GetD("gpu-temp", 80);
-                if (Prog != ostProg) { ostProg = Prog; wProgS = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio
+                if (Prog != ostProg) { ostProg = Prog; prace = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio
                 if (AutoMhz <= 0) AutoMhz = sufit;
-                if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = "karta ponad " + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + " °C) – zwalniam, wentylator ciszej"; }
+                if (sr < 10) { AutoMhz = dol; Powod_ = "karta odpoczywa (" + sr.ToString("0") + " %)"; }   // 💤 spoczynek - od razu najniżej, bez schodzenia co sekundę
+                else if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = "karta ponad " + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + " °C) – zwalniam, wentylator ciszej"; }
                 else if (sr >= 85 && st.Temp >= tc - 1) Powod_ = "karta przy " + tc.ToString("0") + " °C – nie przyspieszam (" + sr.ToString("0") + " %)";
                 else if (sr >= 95) { AutoMhz += st.ZegarMax * 0.15; Powod_ = "program potrzebuje mocy (" + sr.ToString("0") + " %) – przyspieszam"; }
                 else if (sr >= 85) { AutoMhz += 60; Powod_ = "karta prawie pełna (" + sr.ToString("0") + " %) – dodaję"; }
@@ -168,7 +169,8 @@ namespace VelivoProcesor
                 else Powod_ = "w sam raz (" + sr.ToString("0") + " %)";
                 AutoMhz = Math.Max(dol, Math.Min(sufit, Math.Round(AutoMhz / 15) * 15));
                 Powod_ += dop;
-                if (++wProgS >= 30 && wProgS % 10 == 0 && sr >= 25 && !string.IsNullOrEmpty(Prog) && dop.Length == 0)   // 🧠 nauka: program pracuje na karcie od 30 s - średnia krocząca zegara
+                prace = sr >= 50 ? prace + 1 : 0;   // sekundy z rzędu, gdy program naprawdę obciąża kartę
+                if (prace >= 60 && prace % 10 == 0 && !string.IsNullOrEmpty(Prog) && dop.Length == 0)   // 🧠 nauka tylko przy pracy karty (gra, film) od minuty - zwykłe okna nie trafiają na listę
                 { var d = Naucz(s); d[Prog] = d.TryGetValue(Prog, out var o) ? Math.Round((o * 0.8 + AutoMhz * 0.2) / 15) * 15 : AutoMhz; nauczZm = true; }
                 cel = AutoMhz >= st.ZegarMax ? 0 : AutoMhz; Biezacy = null; Teraz = "🧠 Auto – " + (cel > 0 ? AutoMhz.ToString("0") + " MHz" : "pełna moc");
             }

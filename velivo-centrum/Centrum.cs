@@ -238,7 +238,7 @@ namespace VelivoCentrum
         {
             BuildWin();
             tray = new System.Windows.Forms.NotifyIcon { Text = "Velivo – wszystkie programy", Visible = true };
-            try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(ExePath); } catch (Exception) { }
+            try { IkonyStanu(); tray.Icon = ikBaza; } catch (Exception) { }
             var tm = new System.Windows.Forms.ContextMenuStrip();
             tm.Items.Add("Pokaż programy Velivo", null, (s, e) => ShowList());
             var auto = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows") { CheckOnClick = true };
@@ -249,9 +249,43 @@ namespace VelivoCentrum
             tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) { if (win.IsVisible) win.Hide(); else ShowList(); } };
             var ev = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Centrum.Pokaz");
             new System.Threading.Thread(() => { while (ev.WaitOne()) Application.Current.Dispatcher.BeginInvoke(new Action(ShowList)); }) { IsBackground = true }.Start();
+            var ti = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; ti.Tick += (s, e) => IkonaTick(); ti.Start();   // 🟢 kropka stanu na ikonie
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             t.Tick += (s, e) => { CpuTick(); if (win.IsVisible && !list.IsMouseOver && !list.Children.OfType<Border>().Any(b => b.Tag is ContextMenu bm && bm.IsOpen)) Fill(); };   // stan na żywo, gdy lista otwarta
             t.Start();
+        }
+        // 🟢 ikona przy zegarze (makieta-centrum-ikona.html, wariant D): zielona kropka = działa co najmniej jeden program Velivo, miga = trwa praca (kopia)
+        System.Drawing.Icon ikBaza, ikKropka, ikKropkaSlaba; int ikTick, ikStan = -1; bool ikMig;
+        void IkonyStanu()
+        {
+            ikBaza = System.Drawing.Icon.ExtractAssociatedIcon(ExePath);
+            System.Drawing.Icon Z(int alfa)
+            {
+                using (var bmp = new System.Drawing.Bitmap(32, 32))
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.DrawIcon(ikBaza, new System.Drawing.Rectangle(0, 0, 32, 32));
+                    using (var tlo = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(alfa, 0x14, 0x18, 0x21))) g.FillEllipse(tlo, 18, 18, 14, 14);   // ciemna obwódka - kropka widoczna na każdym tle
+                    using (var k = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(alfa, 0x4A, 0xDE, 0x80))) g.FillEllipse(k, 20, 20, 10, 10);
+                    var h = bmp.GetHicon(); using (var tmp = System.Drawing.Icon.FromHandle(h)) { var ic = (System.Drawing.Icon)tmp.Clone(); DestroyIcon(h); return ic; }
+                }
+            }
+            ikKropka = Z(255); ikKropkaSlaba = Z(70);
+        }
+        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+        void IkonaTick()
+        {
+            if (tray == null || ikBaza == null) return;
+            if (ikTick++ % 4 == 0)   // co 2 s: czy coś działa i czy trwa kopia
+            {
+                bool dziala = All.Any(p => { p.Exe = FindExe(p); return p.Exe != null && Running(p); });
+                bool praca = false; try { var f = Path.Combine(Dane, global::Velivo.KopiaSkladniki.StanPlik); praca = File.Exists(f) && File.ReadAllText(f).StartsWith("trwa") && (DateTime.Now - File.GetLastWriteTime(f)).TotalSeconds < 15; } catch (Exception) { }
+                ikStan = !dziala && !praca ? 0 : praca ? 2 : 1;
+            }
+            ikMig = !ikMig;
+            var nowa = ikStan == 0 ? ikBaza : ikStan == 2 && ikMig ? ikKropkaSlaba : ikKropka;
+            if (tray.Icon != nowa) tray.Icon = nowa;
+            tray.Text = ikStan == 2 ? "Velivo – trwa kopia danych" : ikStan == 1 ? "Velivo – programy działają (zielona kropka)" : "Velivo – wszystkie programy";
         }
         static bool AutoOn() => global::Velivo.StartZWindows.Wlaczony("VelivoCentrum");
         static void SetAuto(bool on) => global::Velivo.StartZWindows.Ustaw("VelivoCentrum", on ? "\"" + ExePath + "\"" : null);

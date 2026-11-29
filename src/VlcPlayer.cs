@@ -2278,12 +2278,12 @@ namespace Velivo
                 cm.Items.Add(new Separator());
                 // zapas bufora: wiecej = mniej przyciec, ale troche wieksze opoznienie i wolniejsze przelaczanie
                 cm.Items.Add(new MenuItem { Header = L.T("Bufor kanałów:"), IsEnabled = false });
-                foreach (var sec0 in new[] { 1, 3, 5, 10 })
+                foreach (var sec0 in new[] { 0, 1, 3, 5, 10 })
                 {
-                    var sec = sec0; var bi = new MenuItem { Header = sec + " s" + (sec == 1 ? L.T(" (najmniejsze opóźnienie)") : sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
+                    var sec = sec0; var bi = new MenuItem { Header = sec == 0 ? L.T("Bez bufora (najmniejsze opóźnienie, może przycinać)") : sec + " s" + (sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
                     bi.Click += (q, w2) =>
                     {
-                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + sec + " s");
+                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + (sec == 0 ? L.T("bez bufora") : sec + " s"));
                         var pb = _playIndex >= 0 && _playIndex < _playlist.Count ? _playlist[_playIndex] : null;
                         if (pb != null && _iptvPlaying.ContainsKey(pb)) _vlcLoad(_playIndex);   // nowy bufor od razu tylko dla telewizji
                     };
@@ -3218,7 +3218,7 @@ namespace Velivo
                     if (stream && rf?.Sub != null) media.AddSlave(MediaSlaveType.Subtitle, 4, rf.Sub);
                     if (stream && _ytAudio.TryGetValue(path, out var ytA)) media.AddSlave(MediaSlaveType.Audio, 4, ytA);   // ▶ YouTube: dźwięk osobnym strumieniem (yt-dlp)
                     if (tv != null && curRecFile == null) foreach (var o in tv.Opts) media.AddOption(o);   // naglowki wymagane przez dostawce (z listy)
-                    if (tv != null && curRecFile == null) media.AddOption(":network-caching=" + Math.Max(1, IptvSt.Buffer) * 1000);   // zapas bufora (ustawienie)
+                    if (tv != null && curRecFile == null) media.AddOption(":network-caching=" + IptvSt.Buffer * 1000);   // zapas bufora (ustawienie)
                     if (GetPref("vlc-sprzet") != "1") { media.AddOption(":avcodec-hw=none"); media.AddOption(":codec=avcodec,any"); }   // 🖥 dekodowanie procesorem (domyślnie; karta graficzna na NUCBOX zacinała TV - stałe ~0,6 s spóźnione klatki): samo --avcodec-hw=none przy starcie VLC nie wystarczyło (w vlc.log dalej d3d11va, NUCBOX 2026-11-24)
                     // AVI: naglowek kontenera bywa sprzeczny ze sciezka AC3 (2 kanaly zamiast 5.1) - czytnik VLC daje cisze albo dziwne dzwieki; czytnik ffmpeg czyta naglowek AC3
                     if (tv == null && !stream && IsAviFile(path)) { media.AddOption(":demux=avformat,any"); VlcLogLine("velivo", "Info", "AVI - czytnik FFmpeg (avformat)"); }
@@ -3800,7 +3800,7 @@ namespace Velivo
                     using (var media = film ? new Media(_libVlc, ch.Url, FromType.FromPath) : new Media(_libVlc, new Uri(ch.Url)))
                     {
                         foreach (var o in ch.Opts) media.AddOption(o);
-                        if (!film) media.AddOption(":network-caching=" + Math.Max(1, IptvSt.Buffer) * 1000);
+                        if (!film) media.AddOption(":network-caching=" + IptvSt.Buffer * 1000);
                         else
                         {   // film od miejsca, w ktorym go zostawiono
                             long st0 = pipStart >= 0 ? pipStart : ResumeAt(FindEntry(LoadLibrary(), ch.Url, null)?.Pos ?? 0, FindEntry(LoadLibrary(), ch.Url, null)?.Len ?? 0);

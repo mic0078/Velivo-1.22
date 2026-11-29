@@ -114,6 +114,8 @@ namespace VelivoProcesor
             var l = new List<string>(); foreach (var kv in d) l.Add(kv.Key + "=" + kv.Value); s.Put("gpu-apps", string.Join("|", l));
         }
 
+        static int Poziom(string k) => k == "cichy" ? 0 : k == "zrownowazony" ? 1 : 2;
+
         public static double Cel(Silnik s, string k, double max)
         {
             if (k == "wlasny") return double.TryParse(s.Get("gpu-zegar-mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var z) && z > 0 ? z : 0;
@@ -129,14 +131,15 @@ namespace VelivoProcesor
             var st = Odczyt(); if (st.ZegarMax <= 0) return;
             if (k == "auto")
             {
-                uz.Enqueue(Math.Max(0, st.Uzycie)); while (uz.Count > 10) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;
+                uz.Enqueue(Math.Max(0, st.Uzycie)); while (uz.Count > 3) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;
                 string chce, dl; var zap = AppGet(s, Prog);
                 if (!string.IsNullOrEmpty(zap) && zap != "auto") { chce = zap; dl = "zapamiętany dla " + Prog; }
                 else if (sr >= 60) { chce = st.Temp >= 85 ? "zrownowazony" : "wydajny"; dl = "karta mocno pracuje (" + sr.ToString("0") + " %)" + (st.Temp >= 85 ? ", ale gorąca (" + st.Temp.ToString("0") + " °C)" : ""); }
                 else if (sr >= 25) { chce = "zrownowazony"; dl = "średnie obciążenie karty (" + sr.ToString("0") + " %)"; }
                 else { chce = "cichy"; dl = "karta prawie nie pracuje (" + sr.ToString("0") + " %)"; }
                 autoN = chce == autoChce ? autoN + 1 : 0; autoChce = chce;
-                if (autoMa == null || autoN >= 5 || !string.IsNullOrEmpty(zap) && zap != "auto") { autoMa = chce; Powod_ = dl; }   // zmiana po 5 s tej samej decyzji (bez skakania)
+                if (autoMa == null || Poziom(chce) > Poziom(autoMa) || autoN >= 3 || !string.IsNullOrEmpty(zap) && zap != "auto") autoMa = chce;   // w górę od razu (program potrzebuje mocy), w dół po 3 s (bez skakania)
+                if (autoMa == chce) Powod_ = dl;
                 k = autoMa; Biezacy = k; Teraz = "🧠 Auto → " + Nazwa_(k);
             }
             else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); autoMa = null; }

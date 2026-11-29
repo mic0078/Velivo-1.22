@@ -164,10 +164,15 @@ namespace VelivoProcesor
         public string TempZrodlo = "";   // skąd temperatura (słowami do okna)
         // źródło wybierane raz (potem tylko ono - bez zapytań WMI do nieistniejących źródeł co 3 s); bez wyniku - ponowne szukanie co minutę.
         // Czujnik płyty (ACPI), który stoi w miejscu ponad 10 min, nie mierzy procesora (laptopy: stałe 28 °C przy 4 GHz) - wtedy „nieznana”, bez fałszywej ochrony.
-        int tempZr = -1; DateTime tempSzukaj; double acpiOst = -999; DateTime acpiZmiana = DateTime.UtcNow;
+        int tempZr = -1; DateTime tempSzukaj, lepszeSzukaj; double acpiOst = -999; DateTime acpiZmiana = DateTime.UtcNow;
         double Temperatura()
         {
             if (tempZr < 0 && DateTime.UtcNow < tempSzukaj) return -1;
+            if (tempZr >= 2 && DateTime.UtcNow >= lepszeSzukaj)
+            {   // czujnik płyty wybrany wcześniej - co minutę sprawdzam, czy jest już lepsze źródło (np. LibreHardwareMonitor uruchomiony później)
+                lepszeSzukaj = DateTime.UtcNow.AddMinutes(1);
+                for (int z = 0; z < 2; z++) { double t = z == 0 ? TempAmd() : TempLhm(); if (t > 0) { tempZr = z; return t; } }
+            }
             for (int z = tempZr < 0 ? 0 : tempZr; z < 4; z++)
             {
                 double t = z == 0 ? TempAmd() : z == 1 ? TempLhm() : z == 2 ? TempAcpiWmi() : TempAcpiPdh();
@@ -210,6 +215,27 @@ namespace VelivoProcesor
                     }
                 }
                 catch (Exception) { }
+            return TempLhmWww();
+        }
+        // LibreHardwareMonitor bez WMI (nowsze wersje / bez uprawnień administratora): jego „Zdalny serwer WWW” (Options → Remote Web Server, port 8085)
+        double TempLhmWww()
+        {
+            try
+            {
+                var rq = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:8085/data.json"); rq.Timeout = rq.ReadWriteTimeout = 400; rq.Proxy = null;
+                string js; using (var r = rq.GetResponse()) using (var sr = new StreamReader(r.GetResponseStream())) js = sr.ReadToEnd();
+                double pakiet = -1, rdzen = -1;
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(js, "\"Text\":\"([^\"]*)\"[^{}\\[]*?\"Value\":\"([0-9]+(?:[.,][0-9]+)?) ?°C\""))
+                {
+                    var n = m.Groups[1].Value; if (n.IndexOf("GPU", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Distance", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (!double.TryParse(m.Groups[2].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, Inv, out var v) || v <= 0 || v > 125) continue;
+                    if (n.IndexOf("Package", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Tctl", StringComparison.OrdinalIgnoreCase) >= 0) pakiet = Math.Max(pakiet, v);
+                    else if (n.StartsWith("Core", StringComparison.OrdinalIgnoreCase) || n.StartsWith("CPU Core", StringComparison.OrdinalIgnoreCase)) rdzen = Math.Max(rdzen, v);
+                }
+                double best = pakiet > 0 ? pakiet : rdzen;
+                if (best > 0) { TempZrodlo = "z procesora (LibreHardwareMonitor – serwer WWW)"; return best; }
+            }
+            catch (Exception) { }
             return -1;
         }
         double TempAcpiWmi()

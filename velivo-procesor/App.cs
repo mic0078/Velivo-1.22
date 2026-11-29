@@ -358,7 +358,7 @@ namespace VelivoProcesor
             dd.Children.Add(dc); Siatka(dd, "dd");
             Siatka(Suwak("🌙 Najniższy zegar", "cichy-ghz", 0.6, Math.Max(1.0, s.BazaMhz / 1000), 1.4, 0.1, v => v.ToString("0.0") + " GHz", "Cichy stoi na nim, inne tryby nie schodzą niżej. Także poniżej zegara bazowego – mniej ciepła i hałasu w spoczynku"));
             Siatka(Suwak("🌡 Temperatura graniczna", "temp-limit", 70, 98, 90, 1, v => v.ToString("0") + " °C", s.AmdE != null ? "AMD: przy tej temperaturze procesor sam zwalnia (Turbo – dokładnie ta; Zrównoważony najwyżej fabryczna; Cichy 5 °C niżej). Procesor przyjmuje najwyżej swoje maksimum" : "Powyżej – Cichy. Program zwalnia też wcześniej, gdy temperatura szybko rośnie"));
-            bAdmin = Btn(s.AmdE != null ? "🔑 Włącz sterowanie mocą AMD i odczyt temperatury (jedno „Tak” administratora)" : "🔑 Włącz odczyt temperatury (jedno „Tak” administratora)", Program.ZadanieUtworz,
+            bAdmin = Btn(s.AmdE != null ? "🔑 Włącz sterowanie mocą AMD i odczyt temperatury (jedno „Tak” administratora)" : "🔑 Włącz odczyt temperatury z procesora (jedno „Tak” administratora)", Program.ZadanieUtworz,
                 "Odczyt czujników (i moc AMD przez PawnIO) wymaga uprawnień administratora. Program będzie startował z Windows przez zadanie z najwyższymi uprawnieniami – bez pytania przy każdym starcie.");
             bAdmin.HorizontalAlignment = HorizontalAlignment.Left; bAdmin.Visibility = Visibility.Collapsed; us.Children.Add(bAdmin);
             tInfo = T("", 12, Warn); us.Children.Add(tInfo);
@@ -396,7 +396,7 @@ namespace VelivoProcesor
             tSub.Text = "  " + s.ProcesorNazwa + (s.Hybrydowy ? " · rdzenie wydajne + oszczędne (sterowane oba rodzaje)" : "") + (s.BazaMhz > 0 ? " · zegar bazowy " + (s.BazaMhz / 1000).ToString("0.0") + " GHz" : "") + (s.Amd ? (s.AmdDziala ? " · moc AMD: PawnIO ✓" : s.AmdE == null ? " · moc AMD: brak modułu PawnIO" : Silnik.Admin() ? " · moc AMD: PawnIO nie odpowiada – próbuję co minutę" + (s.AmdE?.Powod.Length > 0 ? " (" + s.AmdE.Powod + ")" : "") : " · moc AMD: wymaga zgody administratora") : "")
                 + " · temperatura: " + (p.Temp > 0 ? s.TempZrodlo + " ✓" : "brak") + (s.AmdDziala ? "\n  🔥 " + s.AmdE.Opis : "");
             tSub.ToolTip = s.AmdDziala ? "Silnik AMD: " + s.AmdE.Fabryczne + ". Cichy – bez skoków mocy i granica temperatury 5 °C niżej; Zrównoważony – moc długotrwała do fabrycznej średniej (sam zmniejsza, gdy gorąco); Turbo – na maxa: moc bez praktycznego limitu (co najmniej 45 W, procesor sam przycina do swojego maksimum), granica temperatury z suwaka „Temperatura graniczna”. Prąd zawsze fabryczny (chroni procesor i zasilanie)." : null;
-            bAdmin.Visibility = !Silnik.Admin() && petlaN > 5 && (p.Temp <= 0 || s.AmdE != null && !s.AmdDziala) ? Visibility.Visible : Visibility.Collapsed;
+            bAdmin.Visibility = !Silnik.Admin() && petlaN > 5 && (p.Temp <= 0 || s.TempZrodlo.StartsWith("czujnik płyty") || s.AmdE != null && !s.AmdDziala) ? Visibility.Visible : Visibility.Collapsed;
             var keys = new[] { "auto", "cichy", "zrownowazony", "turbo", "pauza", "windows" };
             for (int i = 0; i < 6; i++)
             {

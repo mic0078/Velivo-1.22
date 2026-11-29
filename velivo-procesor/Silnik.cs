@@ -59,7 +59,7 @@ namespace VelivoProcesor
             catch (Exception) { }
             return false;
         }
-        public AmdSilnik AmdE;   // 🔥 silnik AMD (AmdSilnik.cs, PawnIO) albo null
+        public AmdSilnik AmdE; public PawnTemp TempE;   // 🔥 silnik AMD (AmdSilnik.cs, PawnIO) albo null
         public bool AmdDziala => AmdE != null && AmdE.Dziala;   // PawnIO odpowiada (uprawnienia administratora i obsługiwany procesor)
 
         public Silnik()
@@ -69,6 +69,7 @@ namespace VelivoProcesor
             Amd = ProcesorNazwa.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0;
             var pd = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PawnIO");
             if (Amd && File.Exists(Path.Combine(pd, "RyzenSMU.bin"))) AmdE = new AmdSilnik(pd);
+            if (File.Exists(Path.Combine(pd, PawnTemp.Modul(Amd)))) TempE = new PawnTemp(pd, Amd);   // 🌡 temperatura wprost z procesora (Intel; AMD - gdy silnik mocy nie działa)
             WczytajNauke();
         }
 
@@ -191,7 +192,7 @@ namespace VelivoProcesor
         }
         double TempAmd()
         {
-            var t = AmdDziala ? AmdE.Ost?.Temp ?? -1 : -1;   // odczyt silnika AMD
+            var t = AmdDziala ? AmdE.Ost?.Temp ?? -1 : TempE != null ? TempE.Temp() : -1;   // odczyt silnika AMD / rejestry procesora
             if (t > 0) TempZrodlo = "z procesora (PawnIO)";
             return t > 0 ? t : -1;
         }

@@ -11,9 +11,9 @@ Write-Host "2/3 Kompilacja Velivo Procesor..." -ForegroundColor Cyan
 Remove-Item -Recurse -Force build\procesor -ErrorAction SilentlyContinue
 dotnet build velivo-procesor\VelivoProcesor.csproj -c Release -o build\procesor   # .NET Framework 4.8 (jest w Windows) - bez dołączania .NET, program ma kilkadziesiąt KB
 if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja Velivo Procesor nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
-# ⚡ PawnIO (moc procesorów AMD: podpisany sterownik zamiast WinRing0, który Defender blokuje) - oficjalne wydania z GitHub (namazso), przypięte wersje i sumy SHA-256; bez nich program działa (bez sterowania mocą AMD)
+# ⚡ PawnIO (moc procesorów AMD i temperatura procesora: podpisany sterownik zamiast WinRing0, który Defender blokuje) - oficjalne wydania z GitHub (namazso), przypięte wersje i sumy SHA-256; bez nich program działa (bez sterowania mocą AMD)
 $pw = Join-Path $repo 'build\dodatki\PawnIO'
-if (-not ((Test-Path (Join-Path $pw 'PawnIO_setup.exe')) -and (Test-Path (Join-Path $pw 'RyzenSMU.bin')))) {
+if (-not ((Test-Path (Join-Path $pw 'PawnIO_setup.exe')) -and (Test-Path (Join-Path $pw 'RyzenSMU.bin')) -and (Test-Path (Join-Path $pw 'IntelMSR.bin')) -and (Test-Path (Join-Path $pw 'AMDFamily17.bin')))) {
     try {
         New-Item -ItemType Directory -Force -Path $pw | Out-Null
         $setup = Join-Path $pw 'PawnIO_setup.exe'
@@ -23,12 +23,14 @@ if (-not ((Test-Path (Join-Path $pw 'PawnIO_setup.exe')) -and (Test-Path (Join-P
         Invoke-WebRequest 'https://github.com/namazso/PawnIO.Modules/releases/download/0.2.12/release_0_2_12.zip' -OutFile $zip -UseBasicParsing
         if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '09698897CE19B92F1043A2E322CFCF0B1FE823E0B576971B178A65244FB0AF9D') { Remove-Item $zip -Force; throw 'moduly PawnIO: zla suma SHA-256' }
         $tmp = Join-Path $pw 'moduly'; Expand-Archive $zip -DestinationPath $tmp -Force
-        $bin = Get-ChildItem $tmp -Recurse -Filter 'RyzenSMU.bin' | Select-Object -First 1
-        if (-not $bin) { throw 'w archiwum modulow PawnIO nie ma RyzenSMU.bin' }
-        Copy-Item $bin.FullName (Join-Path $pw 'RyzenSMU.bin') -Force
+        foreach ($m in 'RyzenSMU.bin', 'IntelMSR.bin', 'AMDFamily17.bin') {
+            $bin = Get-ChildItem $tmp -Recurse -Filter $m | Select-Object -First 1
+            if (-not $bin) { throw "w archiwum modulow PawnIO nie ma $m" }
+            Copy-Item $bin.FullName (Join-Path $pw $m) -Force
+        }
         Remove-Item $zip, $tmp -Recurse -Force
-        Write-Host "PawnIO 2.2.0 + RyzenSMU 0.2.12 pobrane" -ForegroundColor Green
-    } catch { Write-Host "PawnIO nie pobrany ($_) - program zbuduje sie bez sterowania moca AMD" -ForegroundColor Yellow }
+        Write-Host "PawnIO 2.2.0 + RyzenSMU, IntelMSR, AMDFamily17 0.2.12 pobrane" -ForegroundColor Green
+    } catch { Write-Host "PawnIO nie pobrany ($_) - program zbuduje sie bez sterowania moca AMD i temperatury z procesora" -ForegroundColor Yellow }
 }
 if ((Test-Path (Join-Path $pw 'PawnIO_setup.exe')) -and (Test-Path (Join-Path $pw 'RyzenSMU.bin'))) { Copy-Item -Recurse -Force $pw 'build\procesor\PawnIO' }
 Write-Host "3/3 Instalator..." -ForegroundColor Cyan

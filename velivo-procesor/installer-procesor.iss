@@ -45,13 +45,12 @@ Name: "autostart"; Description: "{cm:Auto}"
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "PawnIO\*,RyzenAdj\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-; ⚡ PawnIO (moc AMD: podpisany sterownik + moduł RyzenSMU) - tylko na procesorach AMD; sterownik instaluje sam program (ma uprawnienia administratora)
-Source: "{#SrcDir}\PawnIO\*"; DestDir: "{app}\PawnIO"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist; Check: ProcesorAmd
+; ⚡ PawnIO (podpisany sterownik): moc AMD (moduł RyzenSMU) i temperatura procesora (moduły IntelMSR, AMDFamily17); sterownik instaluje sam program (ma uprawnienia administratora)
+Source: "{#SrcDir}\PawnIO\*"; DestDir: "{app}\PawnIO"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 [InstallDelete]
 ; RyzenAdj z poprzednich wersji (sterownik WinRing0 blokowany przez Defender) - usuwany; plik uruchomionego sterownika usuwa program po jego zatrzymaniu
 Type: filesandordirs; Name: "{app}\RyzenAdj"
-Type: filesandordirs; Name: "{app}\PawnIO"; Check: not ProcesorAmd
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoProcesor.exe"
@@ -78,13 +77,6 @@ Filename: "{app}\VelivoProcesor.exe"; Parameters: "--przywroc"; Flags: runhidden
 Filename: "{sys}\schtasks.exe"; Parameters: "/delete /tn ""Velivo Procesor"" /f"; Flags: runhidden; RunOnceId: "UsunZadanie"
 
 [Code]
-// procesor AMD - nazwa z rejestru (ta sama, którą czyta program)
-function ProcesorAmd: Boolean;
-var N: String;
-begin
-  Result := RegQueryStringValue(HKLM, 'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'ProcessorNameString', N) and (Pos('AMD', Uppercase(N)) > 0);
-end;
-
 // program działa przy zegarze bez okna - Windows nie umie go zamknąć sam (Odmowa dostępu przy podmianie pliku); zamykamy go przed kopiowaniem
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code, I: Integer;

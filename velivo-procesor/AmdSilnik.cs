@@ -84,7 +84,7 @@ namespace VelivoProcesor
             if (dev == new IntPtr(-1))
             {
                 int e = Marshal.GetLastWin32Error(); dev = IntPtr.Zero;
-                if ((e == 2 || e == 3) && instaluj && !instalowany && Silnik.Admin()) { instalowany = true; Powod = Instaluj(); if (Powod.Length == 0) return Otworz(false); return false; }
+                if ((e == 2 || e == 3) && instaluj && !instalowany && Silnik.Admin()) { instalowany = true; Powod = Instaluj(dir); if (Powod.Length == 0) return Otworz(false); return false; }
                 Powod = e == 5 ? "brak uprawnień administratora" : e == 2 || e == 3 ? "sterownik PawnIO nie jest zainstalowany" + (Powod.Length > 0 ? " – " + Powod : "") : "PawnIO: błąd " + e;
                 return false;
             }
@@ -108,7 +108,7 @@ namespace VelivoProcesor
         }
         void Zamknij() { if (dev != IntPtr.Zero) CloseHandle(dev); dev = IntPtr.Zero; }
         // PawnIO (pawnio.eu) - instalator z folderu programu, po cichu; gdy cicha instalacja nie wyjdzie - zwykłe okno instalatora (jedno „Zainstaluj”)
-        string Instaluj()
+        internal static string Instaluj(string dir)   // też dla temperatury procesora (PawnTemp)
         {
             var setup = Path.Combine(dir, "PawnIO_setup.exe");
             if (!File.Exists(setup)) return "brak instalatora PawnIO w folderze programu";

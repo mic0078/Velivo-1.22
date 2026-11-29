@@ -10,10 +10,12 @@ namespace VelivoProcesor
     // wygrywa suma trafności; przy remisie cichszy, Turbo tylko przy wyraźnej przewadze. Same tablice liczb - bez kosztu.
     sealed partial class Silnik
     {
-        const int GQ = 0, GProg = 1, GTrend = 2, GPora = 3, GLiczba = 4;
-        static readonly string[] GNazwy = { "nauka skutków", "profil programu", "przewidywanie", "pora dnia" };
-        readonly double[] trafnosc = { 0.6, 0.6, 0.5, 0.4 };
-        readonly int[] ostGlos = { -1, -1, -1, -1 };
+        const int GQ = 0, GProg = 1, GTrend = 2, GPora = 3, GSi = 4, GLiczba = 5;
+        static readonly string[] GNazwy = { "nauka skutków", "profil programu", "przewidywanie", "pora dnia", "SI (LinUCB)" };
+        readonly double[] trafnosc = { 0.6, 0.6, 0.5, 0.4, 0.6 };
+        readonly int[] ostGlos = { -1, -1, -1, -1, -1 };
+        // 🧠 SI (Si.cs): bandyta kontekstowy LinUCB - głosuje po 5 min nauki; uczy się co sekundę skutkiem trybu, który działał w poprzedniej sekundzie
+        readonly Si si = new Si(); double[] siX;
         // przewidywanie: ostatnie 30 s obciążenia + średnia dla godziny i dnia tygodnia
         readonly double[] bufor = new double[30]; int bufPos, bufN;
         readonly double[,] tydzien = new double[7, 24]; readonly int[,] tydzienN = new int[7, 24];
@@ -59,10 +61,13 @@ namespace VelivoProcesor
             bool lag = p.Lag; int idealny = lag ? 2 : p.Cpu < ProgNiski ? 0 : 1;
             for (int i = 0; i < GLiczba; i++) if (ostGlos[i] >= 0) trafnosc[i] += ((ostGlos[i] == idealny ? 1 : 0) - trafnosc[i]) * 0.01;
             double prz = Przewiduj(p.Cpu);
+            if (siX != null) si.Ucz(siX, (int)Obecny, Nagroda(p, Obecny));   // skutek poprzedniej sekundy
+            siX = Si.Cechy(p);
             var d = DateTime.Now;
             ostGlos[GQ] = Oceniony(p.Program, out var q) ? (int)q : -1;
             ostGlos[GProg] = ZnanyProgram(p.Program, out var v) && v.N >= 30 ? (int)Wyuczony(v) : -1;
             ostGlos[GTrend] = bufN >= 10 ? Prog(prz, ostGlos[GTrend]) : -1;
+            ostGlos[GSi] = si.Razem >= 300 ? si.Wybierz(siX) : -1;
             ostGlos[GPora] = tydzienN[(int)d.DayOfWeek, d.Hour] > 600 ? Prog(tydzien[(int)d.DayOfWeek, d.Hour], ostGlos[GPora]) : -1;
             Array.Clear(wynik, 0, 3); int glosow = 0, naTurbo = 0;
             for (int i = 0; i < GLiczba; i++) if (ostGlos[i] >= 0) { wynik[ostGlos[i]] += trafnosc[i]; glosow++; if (ostGlos[i] == 2) naTurbo++; }
@@ -79,7 +84,7 @@ namespace VelivoProcesor
                 foreach (var l in File.ReadAllLines(GlosyFile))
                 {
                     var a = l.Split('\t');
-                    if (a[0] == "W" && a.Length == GLiczba + 1) for (int i = 0; i < GLiczba; i++) trafnosc[i] = double.Parse(a[i + 1], Inv);
+                    if (a[0] == "W" && a.Length >= 2 && a.Length <= GLiczba + 1) for (int i = 0; i < a.Length - 1; i++) trafnosc[i] = double.Parse(a[i + 1], Inv);   // starszy plik (4 głosy) - SI zaczyna od domyślnej
                     else if (a[0] == "D" && a.Length == 5) { int dt = int.Parse(a[1]), h = int.Parse(a[2]); tydzien[dt, h] = double.Parse(a[3], Inv); tydzienN[dt, h] = int.Parse(a[4]); }
                 }
             }
@@ -91,7 +96,7 @@ namespace VelivoProcesor
             {
                 var l = new System.Collections.Generic.List<string> { "W\t" + string.Join("\t", Array.ConvertAll(trafnosc, x => x.ToString("0.000", Inv))) };
                 for (int dt = 0; dt < 7; dt++) for (int h = 0; h < 24; h++) if (tydzienN[dt, h] > 0) l.Add("D\t" + dt + "\t" + h + "\t" + tydzien[dt, h].ToString("0.0", Inv) + "\t" + tydzienN[dt, h]);
-                File.WriteAllLines(GlosyFile, l);
+                File.WriteAllLines(GlosyFile, l); si.Zapisz();
             }
             catch (Exception) { }
         }
@@ -106,6 +111,6 @@ namespace VelivoProcesor
             return st;
         }
         public void ZapomnijOcene(string prog) { lock (programy) { ocena.Remove(prog); ostatnio.Remove(prog); } ZapiszNauke(); }
-        public void ZerujTrafnosc() { trafnosc[0] = trafnosc[1] = 0.6; trafnosc[2] = 0.5; trafnosc[3] = 0.4; ZapiszGlosy(); }
+        public void ZerujTrafnosc() { trafnosc[0] = trafnosc[1] = trafnosc[4] = 0.6; trafnosc[2] = 0.5; trafnosc[3] = 0.4; ZapiszGlosy(); }
     }
 }

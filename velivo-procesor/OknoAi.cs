@@ -16,12 +16,14 @@ namespace VelivoProcesor
         Window aiWin; Action aiOdswiez;
         static Brush KolorT(int t) => t == 2 ? Czerwony : t == 1 ? Zolty : Zielony;
         static readonly string[] TrybN = { "Cichy", "Zrównoważony", "Turbo" };
+        static readonly string[] GNazwyOkno = { "nauka skutków", "profil programu", "przewidywanie", "pora dnia", "🧠 SI" };
         static readonly string[] GlosOpis =
         {
             "ocena trybów dla programu ze skutków: cisza bez przycięć +, przycięcie −, ciepło −; głosuje po 1 min pracy programu",
             "zwykłe i szczytowe obciążenie programu (ok. 10 min) → tryb; głosuje po 30 s",
             "obciążenie za 5 s z ostatnich 30 s (średnia + trend), próg z przerwą 4 pkt",
             "zwykłe obciążenie w tej godzinie i dniu tygodnia; głosuje po 10 min danych",
+            "🧠 SI – bandyta kontekstowy LinUCB: z całej sytuacji naraz (procesor, karta, rdzeń programu, dysk, temperatura, bateria, pora dnia) przewiduje, który tryb da najlepszy skutek, i sam sprawdza mniej znane; głosuje po 5 min nauki",
         };
         const int Prog = 60;   // próbki (sekundy) do własnego zdania nauki skutków
 
@@ -53,7 +55,7 @@ namespace VelivoProcesor
                 var fill = new Border { Background = Vi, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left }; bar.Children.Add(fill); Grid.SetColumn(bar, 2); gr.Children.Add(bar);
                 var pc = T("", 12, Dim); Grid.SetColumn(pc, 3); gr.Children.Add(pc);
                 glosy.Children.Add(gr); var op = T(GlosOpis[i], 11, Dim); op.Margin = new Thickness(2, 0, 0, 0); glosy.Children.Add(op);
-                wGlos[i] = (m, fill, pc); n.Text = new[] { "nauka skutków", "profil programu", "przewidywanie", "pora dnia" }[i];
+                wGlos[i] = (m, fill, pc); n.Text = GNazwyOkno[i];
             }
             // przewidywanie + wzorzec dnia
             var prz = T("", 13); var dzien = new Canvas { Height = 46, Margin = new Thickness(0, 8, 0, 2) };

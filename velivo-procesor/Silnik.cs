@@ -360,9 +360,7 @@ namespace VelivoProcesor
         void Ocen(Pomiar p, Tryb t, bool ręcznie)
         {
             if (string.IsNullOrEmpty(p.Program) || Powloka.Contains(p.Program)) return;
-            bool lag = p.Lag; bool cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
-            double r = ręcznie ? 2 : t == Tryb.Cichy ? (lag ? -2 : 1) : t == Tryb.Zrownowazony ? (lag ? -0.5 : p.Cpu < 15 ? -0.3 : 0.5) : (lag ? 1.5 : p.Cpu < 30 ? -1.5 : 0.3);
-            if (!ręcznie && cieplo) r -= t == Tryb.Turbo ? 1 : t == Tryb.Zrownowazony ? 0.3 : 0;
+            double r = ręcznie ? 2 : Nagroda(p, t);
             lock (programy)
             {
                 if (!ocena.TryGetValue(p.Program, out var o)) o = (new double[3], 0);
@@ -391,6 +389,14 @@ namespace VelivoProcesor
             if (probaProg == null) return chce;
             why = (p.Program ?? "") + " – 🧪 sprawdzam, czy wystarczy " + Nazwa(probaTryb) + " (cicho i chłodniej; przy przycięciu od razu wracam).";
             return probaTryb;
+        }
+        // ocena skutku trybu t w tej sekundzie: cisza bez przycięć +, przycięcie w słabszym trybie −, Turbo bez potrzeby −, ciepło − (nauka skutków i SI)
+        double Nagroda(Pomiar p, Tryb t)
+        {
+            bool lag = p.Lag, cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
+            double r = t == Tryb.Cichy ? (lag ? -2 : 1) : t == Tryb.Zrownowazony ? (lag ? -0.5 : p.Cpu < 15 ? -0.3 : 0.5) : (lag ? 1.5 : p.Cpu < 30 ? -1.5 : 0.3);
+            if (cieplo) r -= t == Tryb.Turbo ? 1 : t == Tryb.Zrownowazony ? 0.3 : 0;
+            return r;
         }
         bool Oceniony(string prog, out Tryb t)
         {

@@ -166,7 +166,7 @@ namespace VelivoKopia
             var zegar = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; DateTime proba = DateTime.MinValue;
             zegar.Tick += (s, e) =>
             {
-                var n = Nastepna(); if (n == null || DateTime.Now < n.Value || trwa || (DateTime.Now - proba).TotalHours < 1) return;
+                var n = Nastepna(); if (n == null || DateTime.Now < n.Value || trwa || KopiaSkladniki.TrybGry || (DateTime.Now - proba).TotalHours < 1) return;   // 🎮 w trakcie gry - po grze
                 proba = DateTime.Now; Zrob("auto", true);
             };
             zegar.Start();

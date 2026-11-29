@@ -144,6 +144,8 @@ Filename: "{tmp}\Velivo-Klawiatura-Setup-{#AppVer}.exe"; Parameters: "/VERYSILEN
 Filename: "{tmp}\Velivo-Komunikator-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Komunikator.log"" /TASKS=""desktopicon,firewall,autostart"""; StatusMsg: "{cm:Inst,Komunikator}"; Components: osobne\komunikator
 Filename: "{tmp}\Velivo-Serwer-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Serwer.log"" /TASKS=""desktopicon,firewall{code:SrvAuto}"""; StatusMsg: "{cm:Inst,Serwer}"; Components: osobne\serwer
 
+#include "..\src\kopia-przed.iss"
+
 [Code]
 
 // 🛡 instalacja per konto: „Uruchom jako administrator” (albo hasło innego konta) instalowało Velivo na CUDZYM koncie (2026-11-22: Testowe → andro) - pytamy, domyślnie Nie
@@ -183,7 +185,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code, I: Integer; Lista, N: String;
 begin
-  Result := '';
+  Result := KopiaAlboStop; if Result <> '' then exit;   // 🛡 kopia danych przed aktualizacją - zanim cokolwiek zostanie zamknięte
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "Velivo Procesor"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   for I := 1 to 30 do
   begin

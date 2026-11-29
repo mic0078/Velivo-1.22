@@ -82,7 +82,7 @@ namespace Velivo
         }
         async Task SerwerPorzadekTeraz()
         {
-            if (_serwerPorzTrwa) { SerwerPorzadekZaChwile(); return; }
+            if (_serwerPorzTrwa || KopiaSkladniki.TrybGry) { SerwerPorzadekZaChwile(); return; }   // 🎮 w trakcie gry - przenoszenie i opisy po grze
             _serwerPorzTrwa = true; int czeka = 0;
             try
             {

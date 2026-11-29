@@ -90,6 +90,8 @@ namespace Velivo
             if (!on) l.Add(id);
             Set("bez", string.Join(",", l));
         }
+        // 🎮 tryb gry (Velivo Procesor trzyma ten znak, gdy gra jest na pełnym ekranie) - ciężka praca w tle (kopia, porządki serwera) czeka na koniec gry
+        internal static bool TrybGry { get { try { if (System.Threading.Mutex.TryOpenExisting(@"Local\Velivo.Gra", out var m)) { m.Dispose(); return true; } } catch (Exception) { } return false; } }
         internal const string StanPlik = "kopia-stan.txt";   // postęp kopii zleconej przez Centrum: trwa|N, gotowe|ścieżka|N, blad|opis
     }
 }

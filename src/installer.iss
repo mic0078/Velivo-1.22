@@ -344,6 +344,7 @@ Type: filesandordirs; Name: "{app}\vlc"
 Type: files; Name: "{app}\iptv.on"
 
 #include "dotnet10.iss"
+#include "kopia-przed.iss"
 
 [Code]
 function HasWebView2: Boolean;
@@ -628,6 +629,7 @@ var Code, I: Integer;
 begin
   Result := InstallPrereqs;
   if Result <> '' then exit;
+  if not WizardSilent then begin Result := KopiaAlboStop; if Result <> '' then exit; end;   // 🛡 kopia przed aktualizacją (z pakietu - robi ją pakiet)
   VelivoWasRunning := ProcRunning('{#Exe}');
   // ukryte procesy Velivo (np. sprzatanie przy zamykaniu) razem z ich procesami WebView2
   // czekamy, aż Velivo naprawdę zniknie (pliki zwolnione) - do 10 s; nie da się zamknąć (Velivo jako administrator) - jasny komunikat zamiast „Odmowa dostępu”

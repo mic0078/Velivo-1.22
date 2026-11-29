@@ -142,7 +142,7 @@ namespace VelivoProcesor
                     if (st != uspienieBlok) { uspienieBlok = st; SetThreadExecutionState(st ? 0x80000003u : 0x80000000u); }
                     Centrum(p);
                     s.ZapiszZapisy();   // ↺ co Velivo zmieniło - na dysku najwyżej co minutę (po awarii przywracanie dalej wie, co jest jego)
-                    Goraco(p);
+                    Goraco(p); TrybGry.Krok(p, s.Get("tryb-gry", "1") == "1");
                     hCpu[hPos] = p.Cpu; hTemp[hPos] = p.Temp; hTryb[hPos] = (int)t; hAuto[hPos] = s.Auto; hPb[hPos] = pb.Liczba; hPos = (hPos + 1) % hCpu.Length;
                     win.Dispatcher.BeginInvoke(new Action(() => { Odswiez(); aiOdswiez?.Invoke(); }));   // 🤖 okno AI - tylko gdy otwarte
                 }
@@ -209,6 +209,8 @@ namespace VelivoProcesor
             { var it = new System.Windows.Forms.ToolStripMenuItem(n); it.Click += (a, e) => Wybierz(k); it.Tag = k; m.Items.Add(it); }
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             var pbIt = new System.Windows.Forms.ToolStripMenuItem("⚖ ProBalance – programy w tle nie przycinają"); pbIt.Click += (a, e) => PbUstaw(s.Get("probalance", "1") != "1"); m.Items.Add(pbIt);
+            var grIt = new System.Windows.Forms.ToolStripMenuItem("🎮 Tryb gry – w trakcie gry kopia i porządki czekają") { ToolTipText = "Gra na pełnym ekranie: kopia danych i porządki Serwera filmów czekają do końca gry" };
+            grIt.Click += (a, e) => s.Put("tryb-gry", s.Get("tryb-gry", "1") == "1" ? "0" : "1"); m.Items.Add(grIt);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             m.Items.Add("🪟 Otwórz okno", null, (a, e) => Pokaz());
             m.Items.Add("🤖 Jak myśli AI", null, (a, e) => OknoAi());
@@ -219,6 +221,7 @@ namespace VelivoProcesor
                 stan.Text = "Velivo Procesor · " + (s.Get("tryb") == "pauza" ? "wstrzymany" : s.Get("tryb") == "windows" ? "ustawienia Windows" : (s.Auto ? "Auto · " : "") + Silnik.Nazwa(s.Obecny)) + (ost.Temp > 0 ? " · " + ost.Temp.ToString("0") + " °C" : "");
                 foreach (var it in m.Items.OfType<System.Windows.Forms.ToolStripMenuItem>()) if (it.Tag is string k) it.Checked = s.Get("tryb", "auto") == k;
                 pbIt.Checked = s.Get("probalance", "1") == "1";
+                grIt.Checked = s.Get("tryb-gry", "1") == "1"; grIt.Text = "🎮 Tryb gry – w trakcie gry kopia i porządki czekają" + (TrybGry.Wlaczony ? " (teraz: " + TrybGry.Gra + ")" : "");
             };
             return m;
         }
@@ -400,7 +403,8 @@ namespace VelivoProcesor
             tDysk.Text = p.DyskMBs.ToString(p.DyskMBs < 10 ? "0.0" : "0") + " MB/s"; tDysk.Foreground = p.DyskMBs > 15 || p.DyskKol >= 2 ? Warn : Fg;
             tDysk.ToolTip = "Odczyt i zapis wszystkich dysków: " + p.DyskMBs.ToString("0.0") + " MB/s · kolejka operacji: " + p.DyskKol.ToString("0.#") + " · zajętość: " + p.Dysk.ToString("0") + " %\nŻółte – dysk pracuje (ponad 15 MB/s albo 2+ operacje w kolejce): Auto nie zwalnia wtedy do Cichego.";
             bool studio = s.StudioProg != null && tryb != "windows";
-            tStan.Text = tryb == "pauza" ? "⏸ wstrzymany" : tryb == "windows" ? "● ustawienia Windows" : "● " + (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? " · bateria" : "");
+            tStan.Text = tryb == "pauza" ? "⏸ wstrzymany" : tryb == "windows" ? "● ustawienia Windows" : "● " + (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? " · bateria" : "") + (TrybGry.Wlaczony ? " · 🎮 tryb gry" : "");
+            tStan.ToolTip = TrybGry.Wlaczony ? "🎮 Tryb gry: " + TrybGry.Gra + " na pełnym ekranie – kopia danych i porządki Serwera filmów czekają do końca gry" : null;
             tWhy.Text = "💡 " + s.Dlaczego + (s.Auto && s.Get("tryb") == "auto" ? (s.ZAi ? " · decyduje: AI" : " · decyduje: zasady" + (s.Glosow < 2 ? " (AI jeszcze się uczy – " + s.Glosow + " z 4 głosów)" : "")) : "") + (studio ? " 🎚 Studio (" + s.StudioProg + ", " + Silnik.Nazwa(s.Obecny) + "): wszystkie rdzenie czuwają, zegar od razu w górę" + (s.Obecny == Tryb.Turbo ? ", stale pełny zegar" : " (bez stałego pełnego zegara – chłodniej i ciszej)") + ", priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca." : "") + (s.Blad.Length > 0 ? "  ⚠ " + s.Blad : "");
             tSub.Text = "  " + s.ProcesorNazwa + (s.Hybrydowy ? " · rdzenie wydajne + oszczędne (sterowane oba rodzaje)" : "") + (s.BazaMhz > 0 ? " · zegar bazowy " + (s.BazaMhz / 1000).ToString("0.0") + " GHz" : "") + (s.Amd ? (s.AmdDziala ? " · moc AMD: PawnIO ✓" : s.AmdE == null ? " · moc AMD: brak modułu PawnIO" : Silnik.Admin() ? " · moc AMD: PawnIO nie odpowiada – próbuję co minutę" + (s.AmdE?.Powod.Length > 0 ? " (" + s.AmdE.Powod + ")" : "") : " · moc AMD: wymaga zgody administratora") : "")
                 + " · temperatura: " + (p.Temp > 0 ? s.TempZrodlo + " ✓" : "brak") + (s.AmdDziala ? "\n  🔥 " + s.AmdE.Opis : "");

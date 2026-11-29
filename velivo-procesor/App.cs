@@ -261,9 +261,10 @@ namespace VelivoProcesor
 
         void Zbuduj()
         {
-            win = new Window { Title = "Velivo Procesor", Width = 800, Height = 720, MinWidth = 560, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = "Velivo Procesor", Width = Math.Min(s.GetD("okno-w", 800), SystemParameters.WorkArea.Width), Height = Math.Min(s.GetD("okno-h", 820), SystemParameters.WorkArea.Height), MinWidth = 560, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "procesor.ico"))); } catch (Exception) { }
-            win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };   // ✕ chowa do zasobnika - program steruje dalej
+            win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
+            win.Closing += (a, e) => { if (win.WindowState == WindowState.Normal) { s.Put("okno-w", Math.Round(win.Width)); s.Put("okno-h", Math.Round(win.Height)); } };   // rozmiar zapamiętany przy chowaniu (domyślnie mieści wszystko: 800 × 820)   // ✕ chowa do zasobnika - program steruje dalej
             var root = new StackPanel { Margin = new Thickness(10) };
             var head = new DockPanel { Margin = new Thickness(4, 0, 4, 6) };
             tStan = T("", 13, Ok); DockPanel.SetDock(tStan, Dock.Right); head.Children.Add(tStan);

@@ -152,7 +152,8 @@ namespace VelivoProcesor
             }
             else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); AutoMhz = 0; cel = Cel(s, k, st.ZegarMax); }
             tick++;
-            if (cel != ustawione || cel > 0 && tick % 30 == 0 && st.Zegar > cel + 30)
+            if (cel != ustawione && (k != "auto" || ustawione < 0 || (cel == 0) != (ustawione == 0) || Math.Abs(cel - ustawione) >= 120) ||   // Auto: zmiana zegara karty co najmniej o 120 MHz - częste ustawianie może dawać mikroprzycięcia (niepotwierdzone), więc nie co sekundę
+                cel > 0 && tick % 30 == 0 && st.Zegar > cel + 30)
             { Blad = UstawZegar(cel); ustawione = cel; }   // błąd - pokazany w oknie, ponowna próba przy zmianie profilu
             if (tick % 30 == 1 && double.TryParse(s.Get("gpu-limit-w"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0 && st.Limit > 0 && Math.Abs(st.Limit - w) >= 0.5) UstawLimit(w);   // limit mocy (gdy karta pozwala) - po restarcie od nowa
         }

@@ -58,7 +58,7 @@ namespace VelivoProcesor
             var tTc = T("", 12, Dim); au.Children.Add(tTc);
             var slT = new Slider { Minimum = 55, Maximum = 87, Value = s.GetD("gpu-temp", 80), IsSnapToTickEnabled = true, TickFrequency = 1, Margin = new Thickness(0, 6, 0, 2), ToolTip = "Auto nie pozwoli karcie przekroczyć tej temperatury – niżej = ciszej, trochę mniej klatek" };
             slT.ValueChanged += (a2, e2) => { s.Put("gpu-temp", slT.Value.ToString(ci)); odsw?.Invoke(); }; au.Children.Add(slT);
-            var cbP = new CheckBox { Content = T("🔗 Karta razem z procesorem: gdy procesor jest w trybie 🌙 Cichy albo laptop na baterii – karta najwyżej jak 🌙 Cichy", 12, Fg), IsChecked = s.Get("gpu-z-procesorem", "1") == "1", Margin = new Thickness(0, 4, 0, 0) };
+            var cbP = new CheckBox { Content = T("🔗 Karta i procesor dzielą chłodzenie: gdy procesor jest w trybie 🌙 Cichy albo laptop na baterii – karta też najwyżej jak 🌙 Cichy; gdy procesor w Turbo potrzebuje mocy, a karta ma zapas – karta zwalnia i oddaje mu chłodzenie", 12, Fg), IsChecked = s.Get("gpu-z-procesorem", "1") == "1", Margin = new Thickness(0, 4, 0, 0) };
             cbP.Click += (a2, e2) => { s.Put("gpu-z-procesorem", cbP.IsChecked == true ? "1" : "0"); odsw?.Invoke(); }; au.Children.Add(cbP);
             // 📈 wykres z ostatnich 5 minut
             var wk = new StackPanel(); root.Children.Add(Box(wk));
@@ -131,8 +131,15 @@ namespace VelivoProcesor
                 var prof = Nv.Profil(s);
                 for (int i = 0; i < pb.Length; i++) { bool on = Nv.Profile[i].Key == prof; pb[i].BorderBrush = on ? Zielony : Line; pb[i].Background = on ? B(0x16, 0x2B, 0x22) : Card; }
                 bool wl = prof == "wlasny"; slZ.Visibility = rowZ.Visibility = wl && st.ZegarMax > 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (st.ZegarMax > 0) tZop.Text = "Teraz: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + ". Limit zegara: " + (prof == "auto" ? "zmienia się co sekundę" : Nv.Cel(s, Nv.Biezacy ?? prof, st.ZegarMax) is double c && c > 0 ? c.ToString("0") + " MHz" : "brak") + " (karta fabrycznie do " + st.ZegarMax.ToString("0") + " MHz)." + (wl ? " Suwak: " + slZ.Value.ToString("0") + " MHz – kliknij Ustaw." : "")
-                    + (!Silnik.Admin() ? " Zmiany wymagają zgody administratora (🔑)." : "");
+                if (st.ZegarMax > 0)
+                {   // trzy linie: co jest wybrane, co Auto teraz robi i dlaczego, na czym karta naprawdę pracuje
+                    double lim = prof == "auto" ? (Nv.AutoMhz >= st.ZegarMax ? 0 : Nv.AutoMhz) : Nv.Cel(s, Nv.Biezacy ?? prof, st.ZegarMax);
+                    tZop.Text = "Wybrane: " + Nv.Nazwa_(prof) + (wl ? " (suwak: " + slZ.Value.ToString("0") + " MHz – kliknij Ustaw)" : "")
+                        + (prof == "auto" && Nv.Powod_.Length > 0 ? "\nCo robi Auto: " + Nv.Powod_ : "")
+                        + "\nKarta może najwyżej: " + (lim > 0 ? lim.ToString("0") + " MHz" : "pełna moc") + " (fabrycznie do " + st.ZegarMax.ToString("0") + " MHz) · pracuje teraz na " + F(st.Zegar, "0", " MHz")
+                        + (lim > 0 && st.Zegar >= 0 && st.Zegar < lim - 100 ? " – niżej niż limit, bo nie potrzebuje więcej" : "")
+                        + (!Silnik.Admin() ? "\nZmiany wymagają zgody administratora (🔑)." : "");
+                }
                 if (Nv.Blad.Length > 0) { tZw.Foreground = Czerwony; tZw.Text = "Nie ustawiono: " + Nv.Blad + "."; }
                 tTc.Text = "Karta najwyżej " + slT.Value.ToString("0") + " °C – powyżej Auto zwalnia, wentylator ciszej (teraz " + F(st.Temp, "0", " °C") + ").";
                 Wykres();

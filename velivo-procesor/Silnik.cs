@@ -79,7 +79,7 @@ namespace VelivoProcesor
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out PowerStatus s);
         [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AC, Battery, Percent, Saver; public int Life, Full; }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flagi, uint ms, out IntPtr wynik);
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flagi, uint ms, out IntPtr wynik);
         delegate bool EnumProc(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -156,7 +156,8 @@ namespace VelivoProcesor
             {
                 var fw = GetForegroundWindow(); GetWindowThreadProcessId(fw, out var pid);
                 // 🤖 prawdziwy znak przycięcia: czy program na wierzchu odpowiada (pusta wiadomość, najwyżej 250 ms czekania)
-                var sw = Stopwatch.StartNew(); bool odp = SendMessageTimeout(fw, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, 250, out _) != IntPtr.Zero; p.OdpMs = odp ? (int)sw.ElapsedMilliseconds : 250;
+                // przycięciem jest tylko przekroczenie czasu (błąd 1460); brak okna, okno programu z uprawnieniami administratora (Windows blokuje wiadomość) itp. - nie
+                if (fw != IntPtr.Zero) { var sw = Stopwatch.StartNew(); bool odp = SendMessageTimeout(fw, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, 250, out _) != IntPtr.Zero; p.OdpMs = odp ? (int)sw.ElapsedMilliseconds : Marshal.GetLastWin32Error() == 1460 ? 250 : 0; }
                 using (var pr = Process.GetProcessById((int)pid)) p.Program = pr.ProcessName;
                 if (p.Program == "ApplicationFrameHost")   // aplikacje ze Sklepu: ramka okna to inny proces niż sam program - szukam okna programu w środku
                 {

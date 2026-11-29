@@ -142,7 +142,7 @@ namespace VelivoProcesor
                     if (st != uspienieBlok) { uspienieBlok = st; SetThreadExecutionState(st ? 0x80000003u : 0x80000000u); }
                     Centrum(p);
                     s.ZapiszZapisy();   // ↺ co Velivo zmieniło - na dysku najwyżej co minutę (po awarii przywracanie dalej wie, co jest jego)
-                    Goraco(p); TrybGry.Krok(p, s.Get("tryb-gry", "1") == "1");
+                    Goraco(p); TrybGry.Krok(p, s.Get("tryb-gry", "1") == "1" && s.Get("tryb") != "pauza" && s.Get("tryb") != "windows");   // „Wstrzymaj” / „Windows” - Velivo nie steruje, także trybem gry
                     hCpu[hPos] = p.Cpu; hTemp[hPos] = p.Temp; hRd[hPos] = p.DyskOdczyt; hWr[hPos] = p.DyskZapis; hTryb[hPos] = (int)t; hAuto[hPos] = s.Auto; hPb[hPos] = pb.Liczba; hPos = (hPos + 1) % hCpu.Length;
                     win.Dispatcher.BeginInvoke(new Action(() => { Odswiez(); aiOdswiez?.Invoke(); }));   // 🤖 okno AI - tylko gdy otwarte
                 }

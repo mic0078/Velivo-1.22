@@ -46,13 +46,17 @@ namespace VelivoProcesor
                 {
                     using (var cls = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
                         foreach (var n in cls?.GetSubKeyNames() ?? new string[0])
-                            using (var k = cls.OpenSubKey(n))
+                            try
                             {
+                                using (var k = cls.OpenSubKey(n))
+                                {
                                 var opis = k?.GetValue("DriverDesc") as string; var v = k?.GetValue("HardwareInformation.qwMemorySize");
                                 if (opis == null || v == null || Nazwa.Length > 0 && !opis.Equals(Nazwa, StringComparison.OrdinalIgnoreCase)) continue;
                                 double mb = (v is long l ? l : v is byte[] b && b.Length >= 8 ? BitConverter.ToInt64(b, 0) : v is byte[] b4 && b4.Length >= 4 ? BitConverter.ToUInt32(b4, 0) : Convert.ToDouble(v)) / 1048576.0;
                                 if (mb > 0) { pamMB = mb; break; }
+                                }
                             }
+                            catch (Exception) { }   // klucz bez dostępu (np. „Properties”) - następny
                 }
                 catch (Exception) { }
                 return pamMB;

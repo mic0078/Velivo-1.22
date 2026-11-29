@@ -2280,10 +2280,10 @@ namespace Velivo
                 cm.Items.Add(new MenuItem { Header = L.T("Bufor kanałów:"), IsEnabled = false });
                 foreach (var sec0 in new[] { 0, 1, 3, 5, 10 })
                 {
-                    var sec = sec0; var bi = new MenuItem { Header = sec == 0 ? L.T("Bez bufora (najmniejsze opóźnienie, może przycinać)") : sec + " s" + (sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
+                    var sec = sec0; var bi = new MenuItem { Header = sec == 0 ? L.T("Bez buforowania (najmniejsze opóźnienie)") : sec + " s" + (sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
                     bi.Click += (q, w2) =>
                     {
-                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + (sec == 0 ? L.T("bez bufora") : sec + " s"));
+                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + (sec == 0 ? L.T("bez buforowania") : sec + " s"));
                         var pb = _playIndex >= 0 && _playIndex < _playlist.Count ? _playlist[_playIndex] : null;
                         if (pb != null && _iptvPlaying.ContainsKey(pb)) _vlcLoad(_playIndex);   // nowy bufor od razu tylko dla telewizji
                     };

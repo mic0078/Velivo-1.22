@@ -230,7 +230,7 @@ namespace Velivo
                 var pc = w.Substring(0, w.Length - 2) + "ąc";
                 return char.IsUpper(typed[0]) ? char.ToUpperInvariant(pc[0]) + pc.Substring(1) : pc;
             }
-            if (split && w.Length >= 4 && !anyRank && _foldAll != null && !_foldAll.ContainsKey(Fold(w)))
+            if (split && w.Length >= 4 && !anyRank && _foldAll != null && !_foldAll.ContainsKey(Fold(w)) && !(Full is Hunspell fk && fk.Known(w)))   // poprawne słowo z pełnego słownika (przycięcia) - nie rozdzielać na „przy cięcia”
             {   // sklejone dwa znane slowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
                 string sp = null; int sk = int.MaxValue;
                 for (int i = 1; i <= Math.Min(4, w.Length - 2); i++)   // najczestsza para: jakto -> jak to (nie "ja kto")
@@ -308,7 +308,7 @@ namespace Velivo
                         }
                     }
             }
-            if (best == null && split && w.Length >= 5 && !anyRank)
+            if (best == null && split && w.Length >= 5 && !anyRank && !(Full is Hunspell fk2 && fk2.Known(w)))
             {   // sklejone slowa (michodziloe -> mi chodziło): czeste krotkie slowo + znane albo poprawione slowo
                 for (int i = 2; i <= Math.Min(4, w.Length - 3); i++)   // z poprawka drugiej czesci tylko po dluzszym slowie (mi chodziło; nie "o danielowi")
                 {

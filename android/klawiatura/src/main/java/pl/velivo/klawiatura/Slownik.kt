@@ -205,7 +205,7 @@ object Slownik {
         if (w in m || imperative(w, m)) return null
         // imiesłów bez polskich znaków: psujac -> psując, robiac -> robiąc (gdy jest „psują”)
         if (w.length >= 5 && w.endsWith("ac") && w.dropLast(2) + "ą" in m) return cap(typed, w.dropLast(2) + "ąc")
-        if (split && w.length >= 4 && !anyRank && foldAll?.containsKey(w.map(::baseKey).joinToString("")) != true) {
+        if (split && w.length >= 4 && !anyRank && foldAll?.containsKey(w.map(::baseKey).joinToString("")) != true && full?.known(w) != true) {   // poprawne słowo (przycięcia) - nie rozdzielać
             // sklejone dwa znane słowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
             val all = foldAll; var sp: String? = null; var sk = Int.MAX_VALUE
             for (i in 1..minOf(4, w.length - 2)) {   // najczęstsza para: jakto -> jak to (nie „ja kto”)
@@ -258,7 +258,7 @@ object Slownik {
                 }
             }
         }
-        if (best == null && split && w.length >= 5 && !anyRank) {
+        if (best == null && split && w.length >= 5 && !anyRank && full?.known(w) != true) {
             // sklejone słowa (michodziloe -> mi chodziło): częste krótkie słowo + znane albo poprawione słowo
             for (i in 2..minOf(4, w.length - 3)) {   // z poprawką drugiej części tylko po dłuższym słowie (mi chodziło; nie „o danielowi”)
                 val l = w.substring(0, i)

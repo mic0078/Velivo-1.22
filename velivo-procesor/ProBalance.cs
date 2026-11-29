@@ -83,6 +83,12 @@ namespace VelivoProcesor
                 : "w tle uspokojone: " + string.Join(", ", nazwy.Take(4)) + (nazwy.Count > 4 ? " i " + (nazwy.Count - 4) + " inne" : "") + (ob.Any(x => x.Eco) ? " (tryb wydajności Windows + niższy priorytet)" : " (niższy priorytet)");
         }
 
+        // 🍃 programy teraz uspokojone (tryb wydajności / niższy priorytet) - znaczek w oknie „Jak myśli AI”
+        public HashSet<string> Uspokojone()
+        {   // z wątku okna, a lista zmienia się w pętli pomiarów - przy zmianie w trakcie odczytu pusto (za sekundę od nowa)
+            try { return new HashSet<string>(procs.Values.ToList().Where(x => x.Obnizony).Select(x => x.Name), StringComparer.OrdinalIgnoreCase); }
+            catch (Exception) { return new HashSet<string>(); }
+        }
         // 🎓 do nauki programów: obciążenie samego procesu na wierzchu w % jednego rdzenia (program liczący jednym wątkiem = 100 % - jemu też pomaga Turbo); -1 = nieznane
         public double RdzenProcesu(int pid) => procs.TryGetValue(pid, out var x) && x.Ost >= 0 ? Math.Min(100, x.Ost * rdzenie) : -1;
 

@@ -74,14 +74,14 @@ namespace VelivoProcesor
             var pcard = Box(pg, new Thickness(0, 8, 0, 0)); Wiersz(pcard, 3);
             // kolumny z sortowaniem
             var gv = new GridView { ColumnHeaderContainerStyle = NaglowekStyl() }; lv.View = gv;
-            var kol = new[] { ("Program", "Prog", "prog", 200.0), ("Cichy", "C", "c", 70.0), ("Zrównoważony", "Z", "z", 100.0), ("Turbo", "Tu", "t", 70.0), ("Wybiera", "W", "w", 140.0), ("Próbek", "N", "n", 70.0), ("Ostatnio", "O", "o", 120.0) };
+            var kol = new[] { ("Program", "Prog", "prog", 250.0), ("Cichy", "C", "c", 70.0), ("Zrównoważony", "Z", "z", 100.0), ("Turbo", "Tu", "t", 70.0), ("Wybiera", "W", "w", 140.0), ("Próbek", "N", "n", 70.0), ("Ostatnio", "O", "o", 120.0) };
             var sp = (s.Get("ai-sort") ?? "n,desc").Split(','); string sortK = sp[0]; bool malej = sp.Length < 2 || sp[1] == "desc";
             void Naglowki() { foreach (var c in gv.Columns) { var h = (GridViewColumnHeader)c.Header; var nm = ((string)h.Content).TrimEnd(' ', '▲', '▼'); h.Content = nm + ((string)h.Tag == sortK ? (malej ? " ▼" : " ▲") : ""); } }
             foreach (var (h, p, k, w) in kol)
             {
                 var hd = new GridViewColumnHeader { Content = h, Tag = k };
                 hd.Click += (o, e) => { var kk = (string)hd.Tag; if (kk == sortK) malej = !malej; else { sortK = kk; malej = kk != "prog" && kk != "w"; } s.Put("ai-sort", sortK + "," + (malej ? "desc" : "asc")); Naglowki(); sig = null; aiOdswiez(); };
-                gv.Columns.Add(new GridViewColumn { Header = hd, DisplayMemberBinding = new System.Windows.Data.Binding(p), Width = w });
+                gv.Columns.Add(new GridViewColumn { Header = hd, CellTemplate = Komorka(p), Width = w });
             }
             Naglowki();
             szukaj.TextChanged += (o, e) => { sig = null; aiOdswiez(); };
@@ -93,7 +93,8 @@ namespace VelivoProcesor
                 teraz.Text = "💡 " + s.Dlaczego;
                 for (int i = 0; i < wGlos.Length && i < a.Glos.Length; i++)
                 {
-                    wGlos[i].M.Text = a.Glos[i] >= 0 ? TrybN[a.Glos[i]] : "brak zdania"; wGlos[i].M.Foreground = a.Glos[i] >= 0 ? KolorT(a.Glos[i]) : Dim;
+                    wGlos[i].M.Text = a.Glos[i] >= 0 ? TrybN[a.Glos[i]] : "brak zdania"; wGlos[i].M.Foreground = a.Glos[i] >= 0 ? KolorT(a.Glos[i]) : Dim; wGlos[i].M.FontWeight = a.Glos[i] >= 0 ? FontWeights.SemiBold : FontWeights.Normal;
+                    wGlos[i].Bar.Background = a.Glos[i] >= 0 ? KolorT(a.Glos[i]) : B(0x4B, 0x55, 0x63);   // pasek w kolorze trybu; bez zdania - szary
                     wGlos[i].Bar.Width = Math.Max(2, a.Traf[i] * 160); wGlos[i].Pc.Text = (a.Traf[i] * 100).ToString("0") + "%";
                 }
                 prz.Text = "Teraz: " + a.Teraz.ToString("0") + " % · za 5 s: " + a.Przew.ToString("0") + " %" + (a.Pora >= 0 ? "\nO tej porze (" + DateTime.Now.ToString("ddd HH") + ":00) zwykle: " + a.Pora.ToString("0") + " %" : "\nWzorzec tej pory – jeszcze się uczy");
@@ -104,13 +105,15 @@ namespace VelivoProcesor
                     Canvas.SetLeft(r, h * kolW); Canvas.SetTop(r, 42 - r.Height); dzien.Children.Add(r);
                 }
                 var q = szukaj.Text.Trim();
-                var ns = q + "|" + string.Join("|", a.Programy.Select(x => x.Prog + x.N / 30));
+                var usp = pb.Uspokojone();   // 🍃
+                var ns = q + "|" + string.Join("|", a.Programy.Select(x => x.Prog + x.N / 30)) + "|" + string.Join(",", usp.OrderBy(x => x));
                 if (ns == sig) return;
                 sig = ns; var zazn = new HashSet<string>(lv.SelectedItems.OfType<AiRow>().Select(r => r.Prog));
                 var rows = a.Programy.Where(x => q.Length == 0 || x.Prog.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).Select(x =>
                 {
                     int b = 0; for (int i = 1; i < 3; i++) if (x.Q[i] > x.Q[b] + 0.2) b = i;
-                    return new AiRow { Prog = x.Prog, Qs = x.Q, Nn = x.N, Ost = x.Ost, Wyb = x.N >= Prog ? b : -1,
+                    Brush Ocena(double v) => v > 0.005 ? Zielony : v < -0.005 ? Czerwony : Dim;
+                    return new AiRow { Prog = x.Prog, Listek = usp.Contains(x.Prog) ? "🍃 w tle oszczędnie" : "", Qs = x.Q, CB = Ocena(x.Q[0]), ZB = Ocena(x.Q[1]), TuB = Ocena(x.Q[2]), WB = x.N >= Prog ? KolorT(b) : Dim, Naj = x.N >= Prog ? b : -1, Nn = x.N, Ost = x.Ost, Wyb = x.N >= Prog ? b : -1,
                         C = x.Q[0].ToString("+0.00;−0.00"), Z = x.Q[1].ToString("+0.00;−0.00"), Tu = x.Q[2].ToString("+0.00;−0.00"),
                         W = x.N >= Prog ? TrybN[b] : "uczy się (" + x.N + "/" + Prog + ")", N = x.N.ToString("N0"), O = Kiedy(x.Ost) };
                 });
@@ -130,10 +133,31 @@ namespace VelivoProcesor
             var d = DateTime.Now - t;
             return d.TotalMinutes < 2 ? "przed chwilą" : d.TotalMinutes < 60 ? (int)d.TotalMinutes + " min temu" : t.Date == DateTime.Today ? "dziś " + t.ToString("HH:mm") : t.Date == DateTime.Today.AddDays(-1) ? "wczoraj" : t.ToString("d.MM");
         }
+        // komórka tabeli: oceny plus zielony / minus czerwony, najlepsza pogrubiona; „Wybiera” w kolorze trybu; przy programie 🍃, gdy jest teraz uspokojony
+        static DataTemplate Komorka(string p)
+        {
+            var sp = new FrameworkElementFactory(typeof(StackPanel)); sp.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+            var tb = new FrameworkElementFactory(typeof(TextBlock)); tb.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(p));
+            string kol = p == "C" ? "CB" : p == "Z" ? "ZB" : p == "Tu" ? "TuB" : p == "W" ? "WB" : null, wag = p == "C" ? "CW" : p == "Z" ? "ZW" : p == "Tu" ? "TuW" : p == "W" ? "WW" : null;
+            if (kol != null) { tb.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(kol)); tb.SetBinding(TextBlock.FontWeightProperty, new System.Windows.Data.Binding(wag)); }
+            sp.AppendChild(tb);
+            if (p == "Prog")
+            {
+                var lb = new FrameworkElementFactory(typeof(Border)); lb.SetValue(Border.MarginProperty, new Thickness(6, 0, 0, 0)); lb.SetValue(Border.PaddingProperty, new Thickness(6, 0, 6, 0)); lb.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+                lb.SetValue(Border.BackgroundProperty, B(0x14, 0x30, 0x1F)); lb.SetValue(Border.BorderBrushProperty, B(0x1F, 0x5A, 0x35)); lb.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+                var st = new Style(typeof(Border)); var tr = new DataTrigger { Binding = new System.Windows.Data.Binding("Listek"), Value = "" }; tr.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed)); st.Triggers.Add(tr); lb.SetValue(FrameworkElement.StyleProperty, st);
+                var lt = new FrameworkElementFactory(typeof(TextBlock)); lt.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Listek")); lt.SetValue(TextBlock.ForegroundProperty, Zielony); lt.SetValue(TextBlock.FontSizeProperty, 11.0);
+                lb.AppendChild(lt); sp.AppendChild(lb);
+            }
+            return new DataTemplate { VisualTree = sp };
+        }
         public sealed class AiRow
         {
             public string Prog { get; set; } public string C { get; set; } public string Z { get; set; } public string Tu { get; set; } public string W { get; set; } public string N { get; set; } public string O { get; set; }
             public double[] Qs; public int Nn, Wyb; public DateTime Ost;
+            public string Listek { get; set; } public Brush CB { get; set; } public Brush ZB { get; set; } public Brush TuB { get; set; } public Brush WB { get; set; } public int Naj;
+            public FontWeight CW => Naj == 0 ? FontWeights.Bold : FontWeights.Normal; public FontWeight ZW => Naj == 1 ? FontWeights.Bold : FontWeights.Normal; public FontWeight TuW => Naj == 2 ? FontWeights.Bold : FontWeights.Normal;
+            public FontWeight WW => Naj >= 0 ? FontWeights.SemiBold : FontWeights.Normal;
         }
     }
 }

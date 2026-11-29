@@ -56,7 +56,7 @@ namespace VelivoProcesor
         {
             if (!glosyWczytane) { glosyWczytane = true; WczytajGlosy(); }
             // ⚖ trafność poprzednich głosów ze skutku: przycięcie = trzeba było Turbo, spokój = wystarczał Cichy, inaczej Zrównoważony
-            bool lag = p.Cpu > 85 || p.ProgCpu > 90; int idealny = lag ? 2 : p.Cpu < ProgNiski ? 0 : 1;
+            bool lag = p.Lag; int idealny = lag ? 2 : p.Cpu < ProgNiski ? 0 : 1;
             for (int i = 0; i < GLiczba; i++) if (ostGlos[i] >= 0) trafnosc[i] += ((ostGlos[i] == idealny ? 1 : 0) - trafnosc[i]) * 0.01;
             double prz = Przewiduj(p.Cpu);
             var d = DateTime.Now;

@@ -142,7 +142,7 @@ namespace VelivoProcesor
         public static void Zapomnij(Silnik s, string prog) { if (Naucz(s).Remove(prog ?? "")) nauczZm = true; }
 
         // co sekundę z pętli pomiarów; zmiana limitu tylko przy zmianie celu, co 30 s ponownie, gdy sterownik go skasował
-        public static void Pilnuj(Silnik s, string prog, bool bateria)
+        public static void Pilnuj(Silnik s, string prog, bool bateria, double cpu)
         {
             if (!string.IsNullOrEmpty(prog) && Array.IndexOf(Systemowe, prog.ToLowerInvariant()) < 0) Prog = prog;
             if (!Otworz()) return;
@@ -160,7 +160,9 @@ namespace VelivoProcesor
                 double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15), tc = s.GetD("gpu-temp", 80);
                 if (Prog != ostProg) { ostProg = Prog; prace = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio
                 if (AutoMhz <= 0) AutoMhz = sufit;
+                bool cpuGardlo = s.Obecny == Tryb.Turbo && cpu > 80 && sr < 70;   // 🔗 wspólny budżet: procesor jest wąskim gardłem, karta ma zapas - oddaje ciepło (jedno chłodzenie w laptopie); odwrotnie robi Procesor („program obciąża kartę”)
                 if (sr < 10) { AutoMhz = dol; Powod_ = "karta odpoczywa (" + sr.ToString("0") + " %)"; }   // 💤 spoczynek - od razu najniżej, bez schodzenia co sekundę
+                else if (cpuGardlo) { AutoMhz -= 90; Powod_ = "procesor potrzebuje mocy (" + cpu.ToString("0") + " %), karta ma zapas (" + sr.ToString("0") + " %) – oddaję chłodzenie procesorowi"; }
                 else if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = "karta ponad " + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + " °C) – zwalniam, wentylator ciszej"; }
                 else if (sr >= 85 && st.Temp >= tc - 1) Powod_ = "karta przy " + tc.ToString("0") + " °C – nie przyspieszam (" + sr.ToString("0") + " %)";
                 else if (sr >= 95) { AutoMhz += st.ZegarMax * 0.15; Powod_ = "program potrzebuje mocy (" + sr.ToString("0") + " %) – przyspieszam"; }

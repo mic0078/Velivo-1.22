@@ -15,7 +15,7 @@ namespace VelivoProcesor
 
     sealed class Pomiar
     {
-        public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
+        public bool Lag; public int OdpMs; public double Kolejka; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
     }
 
     sealed partial class Silnik
@@ -78,6 +78,7 @@ namespace VelivoProcesor
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out PowerStatus s);
         [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AC, Battery, Percent, Saver; public int Life, Full; }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flagi, uint ms, out IntPtr wynik);
         delegate bool EnumProc(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -88,7 +89,7 @@ namespace VelivoProcesor
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref int size, out int count, IntPtr buf);
         [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint Status; public uint Pad; public double Value; }
 
-        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
+        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
 
         void InitPdh()
         {
@@ -99,6 +100,7 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Bytes/sec", IntPtr.Zero, out cDyskB);
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", IntPtr.Zero, out cDyskR); PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", IntPtr.Zero, out cDyskW);   // 💽 osobno do wykresu
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Current Disk Queue Length", IntPtr.Zero, out cDyskQ);
+            PdhAddEnglishCounter(pdhQ, @"\System\Processor Queue Length", IntPtr.Zero, out cKolejka);   // 🤖 wątki czekające na procesor - prawdziwe „brakuje mocy”
             if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
             if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out cTz) != 0) { tzMnoznik = 10; if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out cTz) != 0) cTz = IntPtr.Zero; }   // strefy ACPI (dziesiąte części K) - bez uprawnień   // karta: suma silników 3D wszystkich programów
             PdhCollectQueryData(pdhQ);
@@ -136,7 +138,7 @@ namespace VelivoProcesor
             {
                 double perf = Licznik(cPerf); if (perf > 0 && BazaMhz > 0) p.Ghz = BazaMhz * perf / 100 / 1000;
                 double di2 = Licznik(cDysk); p.Dysk = di2 >= 0 ? Math.Max(0, 100 - di2) : 0;
-                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ));
+                p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ)); p.Kolejka = Math.Max(0, Licznik(cKolejka));
                 p.Gpu = Gpu();
             }
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD
@@ -147,6 +149,8 @@ namespace VelivoProcesor
             try
             {
                 var fw = GetForegroundWindow(); GetWindowThreadProcessId(fw, out var pid);
+                // 🤖 prawdziwy znak przycięcia: czy program na wierzchu odpowiada (pusta wiadomość, najwyżej 250 ms czekania)
+                var sw = Stopwatch.StartNew(); bool odp = SendMessageTimeout(fw, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, 250, out _) != IntPtr.Zero; p.OdpMs = odp ? (int)sw.ElapsedMilliseconds : 250;
                 using (var pr = Process.GetProcessById((int)pid)) p.Program = pr.ProcessName;
                 if (p.Program == "ApplicationFrameHost")   // aplikacje ze Sklepu: ramka okna to inny proces niż sam program - szukam okna programu w środku
                 {
@@ -158,7 +162,9 @@ namespace VelivoProcesor
             }
             catch (Exception) { }
             try { p.Bateria = GetSystemPowerStatus(out var ps) && ps.AC == 0; } catch (Exception) { }
-            Nv.Pilnuj(this, p.Program, p.Bateria);   // 🎮 profil karty NVIDIA (Auto wg programu i obciążenia; sterownik kasuje limity po restarcie)
+            // przycięcie = procesor pełny, rdzeń programu pełny, program na wierzchu odpowiada wolno (ponad 150 ms) albo wątki czekają w kolejce (ponad 2 na rdzeń)
+            p.Lag = p.Cpu > 85 || p.OdpMs > 150 || p.Kolejka > 2 * Environment.ProcessorCount;
+            Nv.Pilnuj(this, p.Program, p.Bateria, p.Cpu);   // 🎮 profil karty NVIDIA (Auto wg programu i obciążenia; sterownik kasuje limity po restarcie)
             return p;
         }
 
@@ -349,7 +355,7 @@ namespace VelivoProcesor
         void Ocen(Pomiar p, Tryb t, bool ręcznie)
         {
             if (string.IsNullOrEmpty(p.Program) || Powloka.Contains(p.Program)) return;
-            bool lag = p.Cpu > 85 || p.ProgCpu > 90; bool cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
+            bool lag = p.Lag; bool cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
             double r = ręcznie ? 2 : t == Tryb.Cichy ? (lag ? -2 : 1) : t == Tryb.Zrownowazony ? (lag ? -0.5 : p.Cpu < 15 ? -0.3 : 0.5) : (lag ? 1.5 : p.Cpu < 30 ? -1.5 : 0.3);
             if (!ręcznie && cieplo) r -= t == Tryb.Turbo ? 1 : t == Tryb.Zrownowazony ? 0.3 : 0;
             lock (programy)
@@ -358,7 +364,28 @@ namespace VelivoProcesor
                 o.Q[(int)t] += (r - o.Q[(int)t]) * (ręcznie ? 0.05 : 0.02);
                 if (ręcznie) for (int i = 0; i < 3; i++) if (i != (int)t) o.Q[i] += (-1 - o.Q[i]) * 0.02;   // inne tryby przy tym programie - słabiej
                 ocena[p.Program] = (o.Q, Math.Min(o.N + 1, 100000)); ostatnio[p.Program] = DateTime.Now;
+                if (!proby.TryGetValue(p.Program, out var pr)) proby[p.Program] = pr = new int[3]; pr[(int)t]++;   // ile razy sprawdzony każdy tryb (do prób cichszego)
             }
+        }
+        // 🧪 próba cichszego trybu (algorytm „bandyty”: czasem sprawdź mniej znany tryb): gdy AI wybiera Zrównoważony / Turbo, a o trybie o stopień cichszym
+        // wie niewiele (mniej niż 300 s), raz na 10 min dla programu sprawdza go przez 60 s - przy pierwszym przycięciu od razu wraca (kara uczy, że cichszy nie wystarcza).
+        // Tak AI samo znajduje najcichszy tryb, który daje radę, zamiast trzymać się pierwszego dobrego.
+        readonly Dictionary<string, int[]> proby = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, DateTime> probaOst = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        string probaProg; DateTime probaDo; Tryb probaTryb;
+        Tryb Probuj(Pomiar p, Tryb chce, ref string why)
+        {
+            if (probaProg != null && (probaProg != p.Program || DateTime.UtcNow > probaDo || p.Lag)) { if (p.Lag && probaProg == p.Program) why += " (próba cichszego przerwana – przycięcie)"; probaProg = null; }
+            if (probaProg == null && chce > Tryb.Cichy && !p.Lag && p.Cpu < ProgWysoki - 10 && !string.IsNullOrEmpty(p.Program))
+                lock (programy)
+                {
+                    var cich = chce - 1; proby.TryGetValue(p.Program, out var pr);
+                    if ((pr == null || pr[(int)cich] < 300) && (!probaOst.TryGetValue(p.Program, out var po) || (DateTime.UtcNow - po).TotalMinutes >= 10))
+                    { probaProg = p.Program; probaTryb = cich; probaDo = DateTime.UtcNow.AddSeconds(60); probaOst[p.Program] = DateTime.UtcNow; }
+                }
+            if (probaProg == null) return chce;
+            why = (p.Program ?? "") + " – 🧪 sprawdzam, czy wystarczy " + Nazwa(probaTryb) + " (cicho i chłodniej; przy przycięciu od razu wracam).";
+            return probaTryb;
         }
         bool Oceniony(string prog, out Tryb t)
         {
@@ -401,6 +428,7 @@ namespace VelivoProcesor
             // okno, na które tylko patrzysz (Velivo Procesor, pulpit…): decyzja dla programu pod spodem, ale BEZ nauki - inaczej zapomniany program wracał od razu (2026-11-25)
             bool podglad = Obserwacja.Contains(p.Program ?? "") || Powloka.Contains(p.Program ?? "");
             if (podglad) { p.Program = ostProgram; p.ProgCpu = -1; } else ostProgram = p.Program ?? "";
+            if (p.ProgCpu > 90) p.Lag = true;   // rdzeń programu pełny (ProgCpu znany dopiero tutaj)
             if (!podglad) Ucz(p);
             StudioCzynne(p);
             if (Get("tryb") == "pauza") { Dlaczego = "Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance też wstrzymany). Wybierz tryb, aby znów sterował."; return Obecny; }
@@ -433,7 +461,7 @@ namespace VelivoProcesor
             // 4. duże obciążenie - od razu w górę (pół sekundy wystarczy, bez przycięć)
             else if (wysokoN >= 1) { gpuBound = false; chce = Tryb.Turbo; why = "Duże obciążenie (" + p.Cpu.ToString("0") + " %) – pełna moc od razu."; }
             // 5. 🤖 głosowanie: nauka skutków (Q), profil programu, przewidywanie obciążenia, pora dnia - wagi z trafności
-            else if (glos != null) { gpuBound = false; ZAi = true; chce = glos.Value; why = GlosOpis(p.Program, chce); }
+            else if (glos != null) { gpuBound = false; ZAi = true; chce = glos.Value; why = GlosOpis(p.Program, chce); chce = Probuj(p, chce, ref why); }
             // 5. ręcznie przypisany / wyuczony program
             else if (ZnanyProgram(p.Program, out var v) && v.N >= 30 && Wyuczony(v) != Tryb.Cichy) { gpuBound = false; chce = Wyuczony(v); why = p.Program + " – zapamiętany: zwykle " + v.Cpu.ToString("0") + " %, szczyt " + v.Szczyt.ToString("0") + " % procesora → " + Nazwa(chce) + "."; }
             // 6. spoczynek (dłużej) - cicho; o porze, gdy zwykle pracujesz ciężko, zostaje zapas

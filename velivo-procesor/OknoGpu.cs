@@ -56,7 +56,7 @@ namespace VelivoProcesor
             var au = new StackPanel(); root.Children.Add(Box(au));
             au.Children.Add(T("🌡 Auto – temperatura i procesor", 13.5, Fg, FontWeights.SemiBold));
             var tTc = T("", 12, Dim); au.Children.Add(tTc);
-            var slT = new Slider { Minimum = 65, Maximum = 87, Value = s.GetD("gpu-temp", 80), IsSnapToTickEnabled = true, TickFrequency = 1, Margin = new Thickness(0, 6, 0, 2), ToolTip = "Auto nie pozwoli karcie przekroczyć tej temperatury – niżej = ciszej, trochę mniej klatek" };
+            var slT = new Slider { Minimum = 55, Maximum = 87, Value = s.GetD("gpu-temp", 80), IsSnapToTickEnabled = true, TickFrequency = 1, Margin = new Thickness(0, 6, 0, 2), ToolTip = "Auto nie pozwoli karcie przekroczyć tej temperatury – niżej = ciszej, trochę mniej klatek" };
             slT.ValueChanged += (a2, e2) => { s.Put("gpu-temp", slT.Value.ToString(ci)); odsw?.Invoke(); }; au.Children.Add(slT);
             var cbP = new CheckBox { Content = T("🔗 Karta razem z procesorem: gdy procesor jest w trybie 🌙 Cichy albo laptop na baterii – karta najwyżej jak 🌙 Cichy", 12, Fg), IsChecked = s.Get("gpu-z-procesorem", "1") == "1", Margin = new Thickness(0, 4, 0, 0) };
             cbP.Click += (a2, e2) => { s.Put("gpu-z-procesorem", cbP.IsChecked == true ? "1" : "0"); odsw?.Invoke(); }; au.Children.Add(cbP);

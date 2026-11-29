@@ -45,18 +45,18 @@ namespace VelivoProcesor
             {
                 var (key, nazwa, czesc) = Nv.Profile[i]; pr.ColumnDefinitions.Add(new ColumnDefinition());
                 var b = Box(T(nazwa, 12.5, Fg, FontWeights.SemiBold)); ((TextBlock)b.Child).HorizontalAlignment = HorizontalAlignment.Center; b.Cursor = System.Windows.Input.Cursors.Hand; b.Padding = new Thickness(4, 8, 4, 8);
-                b.ToolTip = key == "auto" ? "Sam wybiera: zapamiętany profil programu, a bez niego wg obciążenia karty (mało – Cichy, średnio – Zrównoważony, dużo – Wydajny; gorąca karta – Zrównoważony)" : key == "wlasny" ? "Własny limit zegara z suwaka" : key == "wydajny" ? "Bez limitu – pełna moc karty" : "Karta najwyżej " + (czesc * 100).ToString("0") + " % zegara maksymalnego";
+                b.ToolTip = key == "auto" ? "Steruje na bieżąco co sekundę: program potrzebuje mocy – zegar w górę od razu, karta ma zapas – w dół; gorąca karta – wolniej. Zapamiętany profil programu = najwyżej tyle." : key == "wlasny" ? "Własny limit zegara z suwaka" : key == "wydajny" ? "Bez limitu – pełna moc karty" : "Karta najwyżej " + (czesc * 100).ToString("0") + " % zegara maksymalnego";
                 b.MouseLeftButtonUp += (a2, e2) => { s.Put("gpu-profil", key); tZw.Text = ""; odsw(); };
                 Grid.SetColumn(b, i); pr.Children.Add(b); pb[i] = b;
             }
             rowZ.Children.Add(Btn("Ustaw", () => { s.Put("gpu-zegar-mhz", slZ.Value.ToString(ci)); s.Put("gpu-profil", "wlasny"); tZw.Foreground = Zielony; tZw.Text = "✓ Własny: najwyżej " + slZ.Value.ToString("0") + " MHz."; }, "Własny profil: karta nie przekroczy wybranego zegara"));
             // zapamiętany profil programu (dla Auto)
             var ap = new StackPanel(); root.Children.Add(Box(ap));
-            ap.Children.Add(T("🧠 Profil dla programu (używa go Auto)", 13.5, Fg, FontWeights.SemiBold));
+            ap.Children.Add(T("🧠 Profil dla programu (Auto nie przekroczy go)", 13.5, Fg, FontWeights.SemiBold));
             var tAp = T("", 12, Dim); ap.Children.Add(tAp);
             var apRow = new StackPanel { Orientation = Orientation.Horizontal }; ap.Children.Add(apRow);
             foreach (var (key, nazwa, _) in Nv.Profile) if (key != "auto" && key != "wlasny") { var k0 = key; apRow.Children.Add(Btn(nazwa, () => { if (Nv.Prog.Length > 0) Nv.AppSet(s, Nv.Prog, k0); odsw(); }, "Zapamiętaj ten profil dla ostatnio używanego programu")); }
-            apRow.Children.Add(Btn("Zapomnij", () => { if (Nv.Prog.Length > 0) Nv.AppSet(s, Nv.Prog, null); odsw(); }, "Auto znowu decyduje wg obciążenia karty"));
+            apRow.Children.Add(Btn("Zapomnij", () => { if (Nv.Prog.Length > 0) Nv.AppSet(s, Nv.Prog, null); odsw(); }, "Auto znowu może dać pełną moc"));
             var tApL = T("", 12, Dim); ap.Children.Add(tApL);
             var slW = Sekcja("⚡ Limit mocy karty", out var tWop, out var tWw, out var rowW, out var ramkaW); slW.TickFrequency = 1;
             rowW.Children.Add(Btn("Ustaw", () => { var r = Nv.UstawLimit(slW.Value); if (r.Length == 0) s.Put("gpu-limit-w", slW.Value.ToString(ci)); Wynik(tWw, r, "Ustawiono " + slW.Value.ToString("0") + " W – program ustawia go znowu po ponownym uruchomieniu komputera."); }, "Ustawia wybrany limit mocy karty"));
@@ -82,11 +82,11 @@ namespace VelivoProcesor
                 var prof = Nv.Profil(s);
                 for (int i = 0; i < pb.Length; i++) { bool on = Nv.Profile[i].Key == prof; pb[i].BorderBrush = on ? Zielony : Line; pb[i].Background = on ? B(0x16, 0x2B, 0x22) : Card; }
                 bool wl = prof == "wlasny"; slZ.Visibility = rowZ.Visibility = wl && st.ZegarMax > 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (st.ZegarMax > 0) tZop.Text = "Teraz: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + ". Limit zegara: " + (Nv.Cel(s, Nv.Biezacy ?? prof, st.ZegarMax) is double c && c > 0 ? c.ToString("0") + " MHz" : "brak") + " (karta fabrycznie do " + st.ZegarMax.ToString("0") + " MHz)." + (wl ? " Suwak: " + slZ.Value.ToString("0") + " MHz – kliknij Ustaw." : "")
+                if (st.ZegarMax > 0) tZop.Text = "Teraz: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + ". Limit zegara: " + (prof == "auto" ? "zmienia się co sekundę" : Nv.Cel(s, Nv.Biezacy ?? prof, st.ZegarMax) is double c && c > 0 ? c.ToString("0") + " MHz" : "brak") + " (karta fabrycznie do " + st.ZegarMax.ToString("0") + " MHz)." + (wl ? " Suwak: " + slZ.Value.ToString("0") + " MHz – kliknij Ustaw." : "")
                     + (!Silnik.Admin() ? " Zmiany wymagają zgody administratora (🔑)." : "");
                 if (Nv.Blad.Length > 0) { tZw.Foreground = Czerwony; tZw.Text = "Nie ustawiono: " + Nv.Blad + "."; }
                 var apps = Nv.Apps(s); var zp = Nv.AppGet(s, Nv.Prog);
-                tAp.Text = Nv.Prog.Length == 0 ? "Uruchom program (grę), wróć tutaj i wybierz dla niego profil." : "Ostatni program: " + Nv.Prog + " – " + (zp != null ? "zapamiętany: " + Nv.Nazwa_(zp) : "bez zapamiętanego profilu (Auto wg obciążenia)") + ".";
+                tAp.Text = Nv.Prog.Length == 0 ? "Uruchom program (grę), wróć tutaj i wybierz dla niego profil." : "Ostatni program: " + Nv.Prog + " – " + (zp != null ? "zapamiętany: " + Nv.Nazwa_(zp) : "bez zapamiętanego profilu (Auto do pełnej mocy)") + ".";
                 var sb = new System.Text.StringBuilder(); foreach (var kv in apps) sb.Append((sb.Length > 0 ? " · " : "Zapamiętane: ") + kv.Key + " – " + Nv.Nazwa_(kv.Value)); tApL.Text = sb.ToString();
                 if (st.LimitMin > 0) tWop.Text = "Wybrane: " + slW.Value.ToString("0") + " W (teraz " + F(st.Limit, "0", " W") + ", fabrycznie " + F(st.LimitDom, "0", " W") + ", zakres karty " + slW.Minimum.ToString("0") + "–" + slW.Maximum.ToString("0") + " W).";
             }

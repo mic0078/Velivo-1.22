@@ -308,9 +308,15 @@ namespace VelivoProcesor
             why.Padding = new Thickness(12, 6, 6, 6); var wd = new DockPanel(); DockPanel.SetDock(ai, Dock.Right); wd.Children.Add(ai); wd.Children.Add(tWhy); why.Child = wd; root.Children.Add(why);
             // wykres i programy
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition());
-            var gw = new StackPanel(); gw.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); wykres = new Canvas { Height = 112, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; gw.Children.Add(wykres);
+            var gw = new StackPanel(); gw.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); wykres = new Canvas { Height = 122, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; gw.Children.Add(wykres);
             wykres.MouseMove += (a, e) => { wykresKursor = e.GetPosition(wykres).X; RysujWykres(); }; wykres.MouseLeave += (a, e) => { wykresKursor = -1; RysujWykres(); };
-            gw.Children.Add(T("procesor w kolorze trybu: zielony Cichy, żółty Zrównoważony, czerwony Turbo · fiolet – tryb wybrany przez Auto (dół Cichy, góra Turbo) · przerywana – temperatura · pionowa kreska – ProBalance · najedź kursorem – wartości", 11, Dim)); var bw = Box(gw); Grid.SetColumn(bw, 0); g.Children.Add(bw);
+            {   // legenda: każdy opis w kolorze swojej linii
+                var lg = T("", 11, Dim);
+                foreach (var (t, c) in new (string, Brush)[] { ("procesor w kolorze trybu: ", null), ("zielony Cichy", Zielony), (", ", null), ("żółty Zrównoważony", Zolty), (", ", null), ("czerwony Turbo", Czerwony), (" · ", null), ("fiolet – tryb wybrany przez Auto", Vi), (" (dół Cichy, góra Turbo) · ", null), ("przerywana – temperatura", Warn), (" · ", null), ("pionowa kreska – ProBalance", Ok), (" · najedź kursorem – wartości", null) })
+                    lg.Inlines.Add(c == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = c });
+                gw.Children.Add(lg);
+            }
+            var bw = Box(gw); Grid.SetColumn(bw, 0); g.Children.Add(bw);
             var gp = new StackPanel(); var gh = new DockPanel();
             tAll = T("⤢ Wszystkie", 12, Tq); tAll.Cursor = Cursors.Hand; tAll.ToolTip = "Pełna lista programów – sortowanie i szukanie"; tAll.MouseLeftButtonUp += (a, e) => Wszystkie();
             DockPanel.SetDock(tAll, Dock.Right); gh.Children.Add(tAll);
@@ -594,13 +600,13 @@ namespace VelivoProcesor
         void RysujWykres()
         {
             wykres.Children.Clear(); double W = Math.Max(60, wykres.ActualWidth); int n = hCpu.Length;
-            const double x0 = 26, y0 = 6, h = 92; double w = W - x0 - 28;
+            const double x0 = 28, y0 = 9, h = 92; double w = W - x0 - 32;   // miejsce na podpisy osi (góra, dół, boki)
             double X(int i) => x0 + w * i / (n - 1);
             TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); wykres.Children.Add(b); return b; }
             var siatka = B(0x20, 0x28, 0x38);
             for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; wykres.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); }
             wykres.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
-            Os("−2 min", x0, y0 + h + 11, 1); Os("−1 min", x0 + w / 2, y0 + h + 11, 0); Os("teraz", x0 + w, y0 + h + 11, -1);
+            Os("−2 min", x0, y0 + h + 12, 1); Os("−1 min", x0 + w / 2, y0 + h + 12, 0); Os("teraz", x0 + w, y0 + h + 12, -1);
             // linie zbierane jako punkty, rysowane na końcu jako gładkie krzywe (bez kantów)
             var linie = new List<Polyline>();
             Polyline L(Brush c, double th) { var pl = new Polyline { Stroke = c, StrokeThickness = th }; linie.Add(pl); return pl; }

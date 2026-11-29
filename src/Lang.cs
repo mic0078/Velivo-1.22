@@ -2563,6 +2563,8 @@ namespace Velivo
             { "➖ Usunięto z serwera: ", "➖ Removed from the server: " },
             { "➖ Usuń z serwera", "➖ Remove from server" },
             { "Usuń z biblioteki serwera", "Remove from server library" },
+            { "Usuń z dysku serwera", "Delete from server disk" },
+            { "Usunąć film z biblioteki? Plik zostaje na dysku.", "Remove the film from the library? The file stays on the disk." },
             { "Usunąć film z biblioteki serwera? Plik zostaje na dysku, serwer przestaje go udostępniać.", "Remove the film from the server library? The file stays on the disk, the server stops sharing it." },
             { "📂 Pokaż plik", "📂 Show file" },
             { "🔃 Odśwież listę", "🔃 Refresh list" },

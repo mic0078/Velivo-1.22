@@ -36,6 +36,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 pl.Auto=Uruchamiaj z Windows
 en.Auto=Start with Windows
 pl.RunApp=Uruchom Velivo Centrum
+pl.Odinst=Wybierz programy Velivo do usunięcia – z kopią danych i porządkami
+en.Odinst=Choose Velivo programs to remove – with a data backup and clean-up
 en.RunApp=Launch Velivo Centrum
 
 [Tasks]
@@ -47,6 +49,9 @@ Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
+; 🗑 deinstalator Velivo (wybór programów, kopia danych, porządki) - w Centrum, bez skryptu PowerShell
+Name: "{autodesktop}\Odinstaluj Velivo"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
+Name: "{autoprograms}\Odinstaluj Velivo"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoCentrum"; ValueData: """{app}\VelivoCentrum.exe"""; Tasks: autostart; Flags: uninsdeletevalue

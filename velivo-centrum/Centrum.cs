@@ -19,6 +19,11 @@ namespace VelivoCentrum
         [STAThread]
         static void Main()
         {
+            if (Environment.GetCommandLineArgs().Contains("--odinstaluj"))
+            {   // 🗑 deinstalator (Odinstaluj.cs) - z kopii w TEMP, bez blokady jednej kopii Centrum
+                if (Centrum.StartOdinstaluj()) return;
+                var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Odinstaluj(); ap.Run(); return;
+            }
             using (var one = new System.Threading.Mutex(true, @"Local\Velivo.Centrum", out bool first))
             {
                 if (!first) { try { using (var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\Velivo.Centrum.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie (skrót) - pokaż listę w działającym
@@ -118,8 +123,10 @@ namespace VelivoCentrum
             Button B(string t, Action a) { var b = new Button { Content = t, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(6), Foreground = Fg, Background = Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand }; b.Click += (s, e) => a(); return b; }
             var foot = new UniformGridLite(B("Uruchom wszystkie", StartAll), B("Zamknij…", () => { win.Hide(); ZamknijWybor(); }));
             var konB = B("🧹 Porządki i kopia…", () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
+            var odiB = B("🗑 Odinstaluj Velivo…", () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);
+            odiB.ToolTip = "Wybierz programy Velivo do usunięcia – z kopią danych przed usunięciem i porządkami po";
             var root = new StackPanel(); root.Children.Add(head); root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 6) }); root.Children.Add(list);
-            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB);
+            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(odiB);
             win = new Window { Title = "Velivo Centrum", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
                 Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10), Child = root } };
             win.Deactivated += (s, e) => win.Hide();   // klik obok - lista się chowa

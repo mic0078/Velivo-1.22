@@ -55,8 +55,8 @@ pl.CKur=Velivo Kursory
 en.CKur=Velivo Cursors
 pl.CProc=Velivo Procesor (cicho, wydajnie – sam dobiera moc procesora)
 en.CProc=Velivo Processor (quiet, efficient – adjusts CPU power itself)
-pl.CCen=Velivo Centrum (wszystkie programy w jednym miejscu)
-en.CCen=Velivo Centre (all programs in one place)
+pl.CCen=Velivo Centrum (wszystkie programy w jednym miejscu i „Odinstaluj Velivo” – zawsze)
+en.CCen=Velivo Centre (all programs in one place and “Uninstall Velivo” – always)
 pl.CKop=Velivo Kopia (kopia i przywracanie wszystkich programów, kopia sama)
 en.CKop=Velivo Backup (backup and restore of all programs, automatic backups)
 pl.CSep=Programy Velivo (każdy działa sam)
@@ -73,8 +73,6 @@ pl.CSrv=Velivo Serwer filmów (biblioteka dla moich komputerów)
 en.CSrv=Velivo Movie Server (library for my computers)
 pl.ObceKonto=Uruchomiono jako administrator – programy Velivo zainstalują się dla konta: %1 (nie dla konta, na którym pracujesz, jeśli wpisano hasło innego konta).%n%nKażde konto ma własne Velivo. Uruchom instalator zwykłym dwuklikiem, bez „Uruchom jako administrator”.%n%nInstalować mimo to dla konta %1?
 pl.Inst=Instaluję: %1…
-pl.Odinst=Odinstaluj wszystkie programy Velivo i posprzątaj (najpierw pyta, proponuje kopię danych)
-en.Odinst=Uninstall all Velivo programs and clean up (asks first, offers a data backup)
 en.ObceKonto=Started as administrator – Velivo will be installed for the account: %1 (not for the account you are working on, if another account’s password was entered).%n%nEach account has its own Velivo. Start the installer with a normal double-click, without “Run as administrator”.%n%nInstall anyway for the account %1?
 en.Inst=Installing: %1…
 
@@ -91,7 +89,7 @@ Name: "ab"; Description: "{cm:CAb}"; Types: pelny typowy
 Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy
 Name: "kursory"; Description: "{cm:CKur}"; Types: pelny
 Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy
-Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy
+Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy; Flags: fixed
 Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy
 Name: "osobne"; Description: "{cm:CSep}"; Types: pelny typowy
 Name: "osobne\odtwarzacz"; Types: pelny typowy; Description: "{cm:COdt}"; Flags: dontinheritcheck
@@ -120,14 +118,12 @@ Source: "{#Src}Velivo-Serwer-Setup-{#AppVer}.exe"; DestDir: "{tmp}"; Components:
 
 ; 🎞 FFmpeg (kodery i dekodery: napisy wbudowane dla lektora, pobieranie filmów, MP3) - obowiązkowo z każdym programem z filmami;
 ; do folderu narzędzi Velivo (ten sam, do którego program pobierał go sam); istniejący zostaje
-; 🧹 „Odinstaluj Velivo” - bezpieczne odinstalowanie wszystkich programów Velivo i porządki, z propozycją kopii danych (skrót na pulpicie)
-Source: "..\odinstaluj-velivo.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "odinstaluj.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\dodatki\ffmpeg.exe"; DestDir: "{code:NarzDir}"; Components: velivo osobne\odtwarzacz osobne\serwer; Flags: onlyifdoesntexist
 
-[Icons]
-Name: "{autodesktop}\Odinstaluj Velivo"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\odinstaluj-velivo.ps1"""; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
-Name: "{autoprograms}\Odinstaluj Velivo"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\odinstaluj-velivo.ps1"""; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
+[InstallDelete]
+; dawny deinstalator-skrypt PowerShell - teraz „Odinstaluj Velivo” w Velivo Centrum (skrót o tej samej nazwie zakłada instalator Centrum)
+Type: files; Name: "{app}\odinstaluj-velivo.ps1"
+Type: files; Name: "{app}\odinstaluj.ico"
 
 [Dirs]
 ; 📋 dziennik każdej instalacji z pakietu (co zostało zamknięte, podmienione, uruchomione) - przyczyna bez zgadywania

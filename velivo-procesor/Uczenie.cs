@@ -57,9 +57,16 @@ namespace VelivoProcesor
         Tryb? Glosuj(Pomiar p)
         {
             if (!glosyWczytane) { glosyWczytane = true; WczytajGlosy(); }
-            // ⚖ trafność poprzednich głosów ze skutku: przycięcie = trzeba było Turbo, spokój = wystarczał Cichy, inaczej Zrównoważony
-            bool lag = p.Lag; int idealny = lag ? 2 : p.Cpu < ProgNiski ? 0 : 1;
-            for (int i = 0; i < GLiczba; i++) if (ostGlos[i] >= 0) trafnosc[i] += ((ostGlos[i] == idealny ? 1 : 0) - trafnosc[i]) * 0.01;
+            // ⚖ trafność poprzednich głosów ze skutku
+            // trafność tą samą miarą co nauka (skutek, nie próg obciążenia): przycięcie - trafne Turbo, cichsze błędne; bez przycięcia - najcichszy wystarczający najlepszy,
+            // Zrównoważony prawie tak samo dobry, Turbo bez potrzeby (małe obciążenie) błędne
+            bool lag = p.Lag;
+            for (int i = 0; i < GLiczba; i++)
+                if (ostGlos[i] >= 0)
+                {
+                    int g = ostGlos[i]; double ok = lag ? (g == 2 ? 1 : g == 1 ? 0.3 : 0) : (g == 0 ? 1 : g == 1 ? 0.7 : p.Cpu < 30 ? 0 : 0.5);
+                    trafnosc[i] += (ok - trafnosc[i]) * 0.01;
+                }
             double prz = Przewiduj(p.Cpu);
             if (siX != null) si.Ucz(siX, (int)Obecny, Nagroda(p, Obecny));   // skutek poprzedniej sekundy
             siX = Si.Cechy(p);

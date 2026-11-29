@@ -35,7 +35,7 @@ namespace VelivoProcesor
             for (int i = 0; i < 4; i++) root.RowDefinitions.Add(new RowDefinition { Height = i == 3 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             void Wiersz(UIElement e, int r) { Grid.SetRow(e, r); root.Children.Add(e); }
             var gora = new StackPanel(); gora.Children.Add(T("🤖 Jak myśli AI", 18, Fg, FontWeights.SemiBold));
-            gora.Children.Add(T("Auto wybiera tryb głosowaniem. Każdy głos ma trafność – jak często miał rację (sprawdzane chwilę później: przycięcie = trzeba było Turbo, spokój = wystarczał Cichy). Zasady bezpieczeństwa (temperatura, duże obciążenie, „zawsze ten tryb”) mają pierwszeństwo.", 12, Dim));
+            gora.Children.Add(T("Auto wybiera tryb głosowaniem. Każdy głos ma trafność – jak często miał rację (sprawdzane chwilę później: przycięcie = trzeba było Turbo; płynnie = najlepszy najcichszy, Turbo bez potrzeby – błąd). Zasady bezpieczeństwa (temperatura, duże obciążenie, „zawsze ten tryb”) mają pierwszeństwo.", 12, Dim));
             Wiersz(gora, 0);
             var teraz = T("", 13.5, B(0xCF, 0xE3, 0xFF));
             Wiersz(new Border { Background = B(0x0E, 0x21, 0x40), BorderBrush = B(0x1E, 0x3A, 0x66), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 10, 0, 6), Child = teraz }, 1);

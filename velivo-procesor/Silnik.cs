@@ -479,8 +479,8 @@ namespace VelivoProcesor
             { chce = Tryb.Zrownowazony; why = instalator != null ? "Instalacja (" + instalator + ") – nie zwalniam do Cichego, żeby nie szarpała." : "Kopiowanie (dysk " + p.DyskMBs.ToString("0") + " MB/s) – nie zwalniam do Cichego."; }
             if (!reczny && p.Bateria && chce == Tryb.Turbo && !(p.Temp < 0 && wysokoN > 3)) { chce = Tryb.Zrownowazony; why += " Na baterii bez Turbo."; }
 
-            // 🎮 AMD z grafiką w procesorze (np. NUCBOX): grafika i rdzenie dzielą jeden budżet mocy układu - gdy grafika pracuje (gra, film), bez Cichego (cały układ ma pełny budżet; podział robi sam procesor)
-            if (!goraco && !reczny && AmdDziala && Apu && chce == Tryb.Cichy && (p.Gpu > 40 || p.GpuWideo > 40))
+            // 🎮 grafika w procesorze (AMD - np. NUCBOX, Intel): grafika i rdzenie dzielą jeden budżet mocy układu - gdy grafika pracuje (gra, film), bez Cichego (cały układ ma pełny budżet; podział robi sam procesor)
+            if (!goraco && !reczny && Apu && chce == Tryb.Cichy && (p.Gpu > 40 || p.GpuWideo > 40))
             { chce = Tryb.Zrownowazony; why = "Grafika w procesorze pracuje (" + Math.Max(p.Gpu, p.GpuWideo).ToString("0") + " %) – pełny budżet mocy dla całego układu (grafika i rdzenie dzielą moc)."; }
             // 🚀 uruchamianie / przełączenie programu i pełny rdzeń: nigdy Cichy - otwieranie programu potrzebuje zegara (było: OpenOffice startował na 1,4 GHz, bo zwykle nic nie robi)
             if (p.Program != poprzedniNaWierzchu) { poprzedniNaWierzchu = p.Program; startDo = DateTime.UtcNow.AddSeconds(6); }

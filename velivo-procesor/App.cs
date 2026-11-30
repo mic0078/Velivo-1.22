@@ -615,11 +615,12 @@ namespace VelivoProcesor
         void Rysuj(Canvas cv, double kur, bool mini = false)
         {
             cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
-            double x0 = mini ? 6 : 42, y0 = mini ? 5 : 9, h = mini ? 58 : 74, dH = mini ? 24 : 30; double w = W - x0 - (mini ? 6 : 32), d0 = y0 + h + (mini ? 5 : 8), dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
+            double x0 = mini ? 22 : 42, y0 = mini ? 5 : 9, h = mini ? 58 : 74, dH = mini ? 24 : 30; double w = W - x0 - (mini ? 28 : 32), d0 = y0 + h + (mini ? 5 : 8), dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
             double X(int i) => x0 + w * i / (n - 1);
-            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini) cv.Children.Add(b); return b; }
+            bool osie = false;   // widżet: tylko liczby osi po lewej i prawej (bez czasu i podpisów)
+            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, mini ? 8.5 : 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini || osie) cv.Children.Add(b); return b; }
             var siatka = B(0x20, 0x28, 0x38);
-            for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); }
+            osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); } osie = false;
             cv.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
             Os("−2 min", x0, d0 + dH + 10, 1); Os("−1 min", x0 + w / 2, d0 + dH + 10, 0); Os("teraz", x0 + w, d0 + dH + 10, -1);
             // 💽 dysk: odczyt w górę, zapis w dół od środka paska, każdy własną skalą (największy z 2 minut)
@@ -631,7 +632,7 @@ namespace VelivoProcesor
             cv.Children.Add(Pole(hRd, mr, -1, cR)); cv.Children.Add(Pole(hWr, mw, 1, cW));
             { var o = Os("odczyt", x0 - 4, d0 + 6, -1); o.Foreground = cR; o = Os("zapis", x0 - 4, d0 + dH - 6, -1); o.Foreground = cW; }
             double rT = hRd[(hPos + n - 1) % n], wT = hWr[(hPos + n - 1) % n];   // po prawej: teraz (skala paska - największy z 2 minut, w okienku pod kursorem)
-            { var o = Os(rT.ToString(rT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + 6, 1); o.Foreground = cR; o = Os(wT.ToString(wT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + dH - 6, 1); o.Foreground = cW; } Os("MB/s", x0 + w + 4, dm, 1);
+            osie = true; { var o = Os(rT.ToString(rT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + 6, 1); o.Foreground = cR; o = Os(wT.ToString(wT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + dH - 6, 1); o.Foreground = cW; } osie = false; Os("MB/s", x0 + w + 4, dm, 1);
             // linie zbierane jako punkty, rysowane na końcu jako gładkie krzywe (bez kantów)
             var linie = new List<Polyline>();
             Polyline L(Brush c, double th) { var pl = new Polyline { Stroke = c, StrokeThickness = th }; linie.Add(pl); return pl; }

@@ -155,11 +155,12 @@ namespace VelivoProcesor
         {
             Brush cZ = GzZ, cT = GzT, cM = Zielony;
             double W = cv.ActualWidth; if (W <= 0) return; cv.Children.Clear();
-            double x0 = mini ? 6 : 30, y0 = mini ? 5 : 6, h = mini ? 86 : 118; double w = W - x0 - (mini ? 6 : 46); int n = Math.Min(Nv.HIle, Nv.HN);
+            double x0 = mini ? 22 : 30, y0 = mini ? 5 : 6, h = mini ? 86 : 118; double w = W - x0 - (mini ? 30 : 46); int n = Math.Min(Nv.HIle, Nv.HN);
             double zmax = Math.Max(1000, Math.Ceiling((Nv.Ost?.ZegarMax > 0 ? Nv.Ost.ZegarMax : 2000) / 100) * 100), zmin = 300;
-            TextBlock Napis(string t, Brush c, double x, double y, bool prawo = false, double size = 10, bool gr = false) { var b = T(t, size, c, gr ? FontWeights.SemiBold : FontWeights.Normal); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, prawo ? x - b.DesiredSize.Width : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini) cv.Children.Add(b); return b; }
+            bool osie = false;   // widżet: tylko liczby osi po lewej i prawej
+            TextBlock Napis(string t, Brush c, double x, double y, bool prawo = false, double size = 10, bool gr = false) { var b = T(t, mini ? 8.5 : size, c, gr ? FontWeights.SemiBold : FontWeights.Normal); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, prawo ? x - b.DesiredSize.Width : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini || osie) cv.Children.Add(b); return b; }
             void Kreska(double xa, double ya, double xb, double yb) => cv.Children.Add(new System.Windows.Shapes.Line { X1 = xa, Y1 = ya, X2 = xb, Y2 = yb, Stroke = B(0x20, 0x28, 0x38), StrokeThickness = 1 });
-            for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); }
+            osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); } osie = false;
             for (int k = 0; k <= 5; k++) { double x = x0 + k * w / 5; if (k > 0 && k < 5) Kreska(x, y0, x, y0 + h); var o = Napis(k == 5 ? "teraz" : "−" + (5 - k) + " min", Dim, x, y0 + h + 12); Canvas.SetLeft(o, x - (k == 0 ? 0 : k == 5 ? o.DesiredSize.Width : o.DesiredSize.Width / 2)); }
             if (mini) InfoMini(cv, null, 0);
             if (n == 0) return;

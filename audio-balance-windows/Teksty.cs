@@ -10,6 +10,8 @@ namespace Velivo
         public static string T(string pl) => En && Ang.TryGetValue(pl, out var en) ? en : pl;
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { " · filtr: ", " · filter: " },
+            { " · filtr jeszcze nic nie zapisał (Windows go nie wczytał)", " · the filter has not logged anything yet (Windows did not load it)" },
             { "filtr Velivo działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)", "the Velivo filter works, but Audio Balance cannot access its memory (permissions)" },
             { "Windows nie przekazuje dźwięku do filtra Velivo – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany", "Windows does not pass sound to the Velivo filter – play something; if it plays and this stays, the filter is not loaded" },
             { "filtr Velivo (głośniki Windows)", "Velivo filter (Windows speakers)" },

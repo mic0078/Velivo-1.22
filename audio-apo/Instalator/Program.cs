@@ -96,6 +96,13 @@ namespace VelivoApo
         {
             // 1) plik filtra w Program Files (usługa dźwięku Windows go czyta)
             Directory.CreateDirectory(Folder); var dll = Path.Combine(Folder, "VelivoApo.dll");
+            try
+            {   // 🔬 dziennik filtra: usługa dźwięku Windows (LOCAL SERVICE) zapisuje, użytkownik (Audio Balance) czyta
+                var dz = Directory.CreateDirectory(Kopie); var acl = dz.GetAccessControl();
+                foreach (var sid in new[] { WellKnownSidType.LocalServiceSid, WellKnownSidType.BuiltinUsersSid }) acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid, null), FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+                dz.SetAccessControl(acl);
+            }
+            catch (Exception) { }
             if (!File.Exists(dllObok)) throw new IOException("Brak pliku VelivoApo.dll obok instalatora – zbuduj filtr (zbuduj-apo.ps1).");
             if (!File.Exists(dll) || !File.ReadAllBytes(dll).SequenceEqual(File.ReadAllBytes(dllObok)))
                 try { File.Copy(dllObok, dll, true); }
@@ -125,13 +132,14 @@ namespace VelivoApo
                 {   // pierwsza kopia zostaje (ponowne wpięcie nie nadpisze stanu sprzed Velivo)
                     Directory.CreateDirectory(Kopie);
                     var linie = new List<string>();
-                    foreach (var n in new[] { Fx + ",5", Fx + ",6", Fx + ",7", Tryby + ",5", Tryby + ",7" }) linie.Add("FX|" + n + "|" + Zapis(fx.GetValue(n)));
+                    foreach (var n in new[] { Fx + ",0", Fx + ",5", Fx + ",6", Fx + ",7", Tryby + ",5", Tryby + ",7" }) linie.Add("FX|" + n + "|" + Zapis(fx.GetValue(n)));
                     linie.Add("PR|" + BezEfektow + "|" + Zapis(pr?.GetValue(BezEfektow)));
                     File.WriteAllLines(kopia, linie);
                 }
                 slot = string.IsNullOrEmpty(fx.GetValue(Fx + ",7") as string) ? "7" : string.IsNullOrEmpty(fx.GetValue(Fx + ",5") as string) ? "5" : "7";
                 bool zastepuje = !string.IsNullOrEmpty(fx.GetValue(Fx + "," + slot) as string) && !string.Equals(fx.GetValue(Fx + "," + slot) as string, Clsid, StringComparison.OrdinalIgnoreCase);
                 fx.SetValue(Fx + "," + slot, Clsid);
+                if (fx.GetValue(Fx + ",0") == null) fx.SetValue(Fx + ",0", "{00000000-0000-0000-0000-000000000000}");   // powiązanie efektów (KSNODETYPE_ANY) - bez niego Windows pomija efekty urządzenia
                 fx.SetValue(Tryby + "," + slot, new[] { TrybDomyslny }, RegistryValueKind.MultiString);
                 if (pr != null && pr.GetValue(BezEfektow) is int b && b == 1) pr.SetValue(BezEfektow, 0, RegistryValueKind.DWord);   // „wyłącz efekty” blokowałoby filtr
                 if (restart) Restart();

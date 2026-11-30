@@ -11,6 +11,8 @@
 #include <audioenginebaseapo.h>
 #include <audiomediatype.h>
 #include <new>
+#include <stdio.h>
+#include <stdarg.h>
 #include <sddl.h>
 
 // 🔗 most do Audio Balance: wspólna pamięć (filtr pisze wejście, Audio Balance oddaje przetworzone), stałe opóźnienie ustawia Audio Balance.
@@ -48,6 +50,18 @@ static const CLSID CLSID_VelivoApo = { 0x373ff687, 0xdf27, 0x456f, { 0x8b, 0x4a,
 
 static LONG g_obiekty = 0, g_blokady = 0;
 
+// 🔬 dziennik filtra (C:\ProgramData\Velivo\APO\filtr.log) - tylko poza wątkiem dźwięku; Audio Balance czyta go i mówi słowami, co jest nie tak
+static void Dziennik(const wchar_t* fmt, ...)
+{
+    wchar_t sciezka[MAX_PATH]; if (!ExpandEnvironmentStringsW(L"%ProgramData%\\Velivo\\APO\\filtr.log", sciezka, MAX_PATH)) return;
+    HANDLE h = CreateFileW(sciezka, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER sz; if (GetFileSizeEx(h, &sz) && sz.QuadPart > 256 * 1024) { CloseHandle(h); h = CreateFileW(sciezka, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr); if (h == INVALID_HANDLE_VALUE) return; }
+    SYSTEMTIME t; GetLocalTime(&t); wchar_t b[600]; int n = swprintf_s(b, L"%04d-%02d-%02d %02d:%02d:%02d ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    va_list a; va_start(a, fmt); n += vswprintf_s(b + n, 600 - n - 3, fmt, a); va_end(a); b[n++] = L'\r'; b[n++] = L'\n';
+    char u[1800]; int m = WideCharToMultiByte(CP_UTF8, 0, b, n, u, sizeof(u), nullptr, nullptr); DWORD w; if (m > 0) WriteFile(h, u, (DWORD)m, &w, nullptr); CloseHandle(h);
+}
+
 // format: tylko 32-bitowe liczby zmiennoprzecinkowe (tak pracuje silnik dźwięku Windows)
 static bool JestFloat(const WAVEFORMATEX* f)
 {
@@ -73,6 +87,7 @@ class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT
         zdarzenie = CreateEventW(sd ? &sa : nullptr, FALSE, FALSE, L"Global\\VelivoApo.Dane");
         if (sd) LocalFree(sd);
         if (most && most->magic != 0x4F504156) { most->wersja = 1; most->opoznienie = 1440; most->magic = 0x4F504156; }
+        Dziennik(L"most: %s (kod %lu)", most ? L"pamięć gotowa" : L"BŁĄD pamięci", most ? 0 : GetLastError());
     }
     void Zamknij() { if (most) UnmapViewOfFile(most); if (mapa) CloseHandle(mapa); if (zdarzenie) CloseHandle(zdarzenie); most = nullptr; mapa = zdarzenie = nullptr; }
 public:
@@ -111,7 +126,7 @@ public:
         r->u32MaxInstances = 0xFFFFFFFF; r->u32NumAPOInterfaces = 1; r->iidAPOInterfaceList[0] = __uuidof(IAudioProcessingObject);
         *pp = r; return S_OK;
     }
-    STDMETHODIMP Initialize(UINT32, BYTE*) override { return S_OK; }   // dane urządzenia (APOInitSystemEffects2) - na razie niepotrzebne
+    STDMETHODIMP Initialize(UINT32 n, BYTE*) override { Dziennik(L"wczytany przez Windows (Initialize, %u B)", n); return S_OK; }   // dane urządzenia (APOInitSystemEffects2) - na razie niepotrzebne
     STDMETHODIMP IsInputFormatSupported(IAudioMediaType* pOpposite, IAudioMediaType* pRequested, IAudioMediaType** ppSupported) override { return Format(pOpposite, pRequested, ppSupported); }
     STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* pOpposite, IAudioMediaType* pRequested, IAudioMediaType** ppSupported) override { return Format(pOpposite, pRequested, ppSupported); }
     STDMETHODIMP GetInputChannelCount(UINT32* pu32ChannelCount) override { if (!pu32ChannelCount) return E_POINTER; *pu32ChannelCount = kanaly; return S_OK; }
@@ -122,7 +137,8 @@ public:
         if (zablokowany) return APOERR_APO_LOCKED;
         if (nIn != 1 || nOut != 1 || !ppIn || !ppOut || !ppIn[0] || !ppOut[0]) return APOERR_NUM_CONNECTIONS_INVALID;
         const WAVEFORMATEX* f = ppIn[0]->pFormat ? ppIn[0]->pFormat->GetAudioFormat() : nullptr;
-        if (!JestFloat(f)) return APOERR_FORMAT_NOT_SUPPORTED;
+        if (!JestFloat(f)) { Dziennik(L"LockForProcess: format nieobsługiwany (tag %u, %u bit)", f ? f->wFormatTag : 0, f ? f->wBitsPerSample : 0); return APOERR_FORMAT_NOT_SUPPORTED; }
+        Dziennik(L"start: %u kanały, %u Hz", f->nChannels, f->nSamplesPerSec);
         kanaly = f->nChannels; czest = f->nSamplesPerSec; Otworz(); zablokowany = true; return S_OK;
     }
     STDMETHODIMP UnlockForProcess() override { if (!zablokowany) return APOERR_ALREADY_UNLOCKED; zablokowany = false; return S_OK; }
@@ -172,7 +188,9 @@ private:
     {
         if (!pRequested || !ppSupported) return E_POINTER;
         *ppSupported = nullptr;
-        if (JestFloat(pRequested->GetAudioFormat())) { pRequested->AddRef(); *ppSupported = pRequested; return S_OK; }
+        const WAVEFORMATEX* f = pRequested->GetAudioFormat();
+        if (JestFloat(f)) { pRequested->AddRef(); *ppSupported = pRequested; return S_OK; }
+        Dziennik(L"format odrzucony: tag %u, %u bit, %u kanały, %u Hz", f ? f->wFormatTag : 0, f ? f->wBitsPerSample : 0, f ? f->nChannels : 0, f ? f->nSamplesPerSec : 0);
         return APOERR_FORMAT_NOT_SUPPORTED;
     }
 };

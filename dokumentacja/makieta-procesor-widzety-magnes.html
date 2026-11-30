@@ -1,0 +1,39 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Widżety – magnes – makieta</title>
+<style>
+body{margin:0;font:13px "Segoe UI",system-ui,sans-serif;color:#e8ebf0;background:linear-gradient(135deg,#1e3a5f,#4b2a6b 60%,#24553f);padding:18px}
+h1{font-size:18px;margin:0 0 4px}.o{color:#e5e7eb;margin:0 0 14px;font-size:12px;max-width:900px;line-height:1.45}
+.lab{font-weight:600;font-size:14px;margin:18px 0 8px;color:#fff;text-shadow:0 1px 3px #000}
+.st{position:relative;height:130px}
+.w{position:absolute;width:250px;height:104px;background:#141821;border:1px solid #2a3240;border-radius:9px;box-sizing:border-box;overflow:hidden}
+.w svg{display:block}
+.g{position:absolute;border-left:2px dashed #a78bfa}
+.gh{position:absolute;border-top:2px dashed #a78bfa}
+.t{position:absolute;font-size:11.5px;color:#fff;text-shadow:0 1px 2px #000}
+.d{font-size:11.5px;color:#e5e7eb;text-shadow:0 1px 2px #000}
+</style></head><body>
+<h1>🧲 Widżety Velivo Procesor – ta sama wielkość i magnes</h1>
+<p class="o">Oba widżety mają ten sam rozmiar (250 × 104 px), sam wykres bez osi i legendy – wartości po najechaniu kursorem. Przy przeciąganiu: gdy krawędź jest bliżej niż 16 px od drugiego widżetu (albo krawędzi ekranu), widżet „przykleja się” – równo obok albo pod spodem, wyrównany. Rolka myszki = przezroczystość (25–100 %), osobno dla każdego.</p>
+<div class="lab">1. Przeciągasz widżet karty w stronę widżetu procesora</div>
+<div class="st" id="s1"></div>
+<div class="lab">2. Blisko (poniżej 16 px) – fioletowa linia pokazuje, gdzie się przyklei</div>
+<div class="st" id="s2"></div>
+<div class="lab">3. Puszczasz – przyklejone równo obok siebie (krawędzie stykają się, góry wyrównane)</div>
+<div class="st" id="s3"></div>
+<div class="lab">4. To samo w pionie – jeden pod drugim (lewe krawędzie wyrównane)</div>
+<div class="st" id="s4" style="height:220px"></div>
+<script>
+const r=(a,b)=>a+Math.random()*(b-a);const d=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+const N=120,cpu=d(N,i=>i>8&&i<16?r(40,55):r(12,28)),tmp=d(N,i=>i>10&&i<20?78-(i-10):r(50,53)),tr=d(N,i=>i>8&&i<16?1:0),rd=d(N,()=>Math.random()<.05?r(.3,1):0),wr=d(N,()=>Math.random()<.08?r(.2,1):0);
+const G=300,zeg=d(G,i=>i>180&&i<186?750:310),gt=d(G,i=>50-i/300*4),gm=d(G,i=>i>180&&i<186?28:15);
+const P=(a,x0,w,y0,h,lo,hi)=>a.map((v,i)=>(i?'L':'M')+(x0+i*w/(a.length-1)).toFixed(1)+','+(y0+h-(v-lo)/(hi-lo)*h).toFixed(1)).join('');
+function cpuS(){const W=248,x0=6,w=W-12,y0=6,h=60;let s=`<svg width="${W}" height="102">`;for(let k=0;k<=4;k++)s+=`<line x1="${x0}" x2="${x0+w}" y1="${y0+k*h/4}" y2="${y0+k*h/4}" stroke="#202838"/>`;
+s+=`<path d="${P(tmp,x0,w,y0,h,0,100)}" fill="none" stroke="#f5b544" stroke-dasharray="3 2"/><path d="${P(cpu,x0,w,y0,h,0,100)}" fill="none" stroke="#4ade80" stroke-width="2"/><path d="${P(tr.map(t=>6+t*30),x0,w,y0,h,0,100)}" fill="none" stroke="#a78bfa" stroke-width="1.5"/>`;
+const d0=y0+h+6,dh=24,dm=d0+dh/2;s+=`<rect x="${x0}" y="${d0}" width="${w}" height="${dh}" fill="#0f1219"/><path d="M${x0},${dm}`+rd.map((v,i)=>`L${x0+i*w/(N-1)},${dm-v*11}`).join('')+`L${x0+w},${dm}Z" fill="#38bdf8" opacity=".75"/><path d="M${x0},${dm}`+wr.map((v,i)=>`L${x0+i*w/(N-1)},${dm+v*11}`).join('')+`L${x0+w},${dm}Z" fill="#f472b6" opacity=".75"/>`;return s+'</svg>'}
+function gpuS(){const W=248,x0=6,w=W-12,y0=6,h=90;let s=`<svg width="${W}" height="102">`;for(let k=0;k<=4;k++)s+=`<line x1="${x0}" x2="${x0+w}" y1="${y0+k*h/4}" y2="${y0+k*h/4}" stroke="#202838"/>`;
+return s+`<path d="${P(zeg,x0,w,y0,h,300,2100)}" fill="none" stroke="#7c9cff" stroke-width="1.5"/><path d="${P(gt,x0,w,y0,h,0,100)}" fill="none" stroke="#fb923c" stroke-width="1.5"/><path d="${P(gm,x0,w,y0,h,0,100)}" fill="none" stroke="#4ade80" stroke-width="1.5"/></svg>`}
+const W=(x,y,c)=>`<div class="w" style="left:${x}px;top:${y}px">${c}</div>`;
+s1.innerHTML=W(10,10,cpuS())+W(420,22,gpuS())+'<div class="t" style="left:300px;top:55px">← przeciągasz</div>';
+s2.innerHTML=W(10,10,cpuS())+W(272,16,gpuS())+'<div class="g" style="left:260px;top:2px;height:120px"></div><div class="gh" style="left:10px;top:10px;width:510px"></div><div class="t" style="left:540px;top:50px">12 px od siebie – zaraz się przyklei<br>(góry też się wyrównają)</div>';
+s3.innerHTML=W(10,10,cpuS())+W(260,10,gpuS())+'<div class="t" style="left:540px;top:50px">✓ przyklejone – razem jak jeden pasek</div>';
+s4.innerHTML=W(10,10,cpuS())+W(10,114,gpuS())+'<div class="t" style="left:290px;top:100px">✓ jeden pod drugim, lewe krawędzie równo<br><span class="d">Magnes działa też do krawędzi ekranu i paska zadań.<br>Przeciągnięcie dalej niż 16 px – odkleja się.</span></div>';
+</script></body></html>

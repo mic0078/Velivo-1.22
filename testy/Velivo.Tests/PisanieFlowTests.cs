@@ -168,6 +168,15 @@ public class PisanieFlowTests
     }
 
     [Fact]
+    public void PomylonaLiteraCzestegoSlowaWygrywaZDokonczeniem()
+    {   // właściciel 2026-11-30: „orzez” (o obok p) dokończone do „Orzeźwiające” zamiast poprawki na „przez”
+        SwipeTyping.Load(new[] { "nie", "przez", "dom", "komputer", "zaraz", "orzeźwiające", "zarzuty" });
+        Assert.Equal("przez", SwipeTyping.Complete("orzez"));
+        Assert.Equal("komputer", SwipeTyping.Complete("komp"));
+        Assert.Equal("orzeźwiające", SwipeTyping.Complete("orzeźw"));
+    }
+
+    [Fact]
     public void SpacjaWstawiaDokonczenieZPaska()
     {
         SwipeTyping.Load(new[] { "nie", "dom", "komputer", "przepraszam", "dziękuję" });

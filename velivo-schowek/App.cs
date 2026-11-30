@@ -165,10 +165,11 @@ namespace VelivoSchowek
             if (ic != ostIk) { tray.Icon = ic; ostIk = ic; }
             if (tik % 4 == 0) Postep();   // co 0,5 s
             if (++tik % 8 == 0) { tray.Text = Stan().Item1.Length > 60 ? Stan().Item1.Substring(0, 60) : Stan().Item1; if (win.IsVisible) Odswiez();
+                foreach (var u in Siec.Stare) if (stare.Add(u.Id)) Dymek("⚠ " + u.Nazwa + " ma starszą wersję Velivo Schowek", "Zainstaluj nową wersję na " + u.Nazwa + " – do tego czasu foldery i schowek z nim nie działają (nowe szyfrowanie: klucz jednorazowy na każde połączenie).");
                 foreach (var z in Foldery.Zaproszenia()) if (zgloszone.Add(z.Id)) Dymek("📨 " + z.Od.Nazwa + (JestLustrem(z.Od, z.Id) ? " udostępnia lustro „" : " udostępnia folder „") + z.Nazwa + "”", "Kliknij, aby wybrać, gdzie ma być na tym komputerze.");   // raz na folder, także przy schowanym oknie
             }   // co 1 s
         }
-        int tik;
+        int tik; readonly HashSet<string> stare = new HashSet<string>();
         // 📤 dymek postępu przy zegarze: widać na pulpicie, że Schowek wysyła / pobiera pliki (nazwa, komputer, %, prędkość); po końcu znika, potem zwykły dymek „✅”
         Window pW; TextBlock pT1, pT2, pIk; Border pPas, pTlo; DateTime pOd; long pOst; DateTime pOstT; double pMbs;
         void Postep()
@@ -202,6 +203,8 @@ namespace VelivoSchowek
         {
             if (!Siec.MaKlucz) return ("Velivo Schowek · komputery niesparowane", "Sparuj ten komputer z pozostałymi (przycisk poniżej) – bez tego nic nie przechodzi.", Bad);
             if (Foldery.Wstrzymane) return ("Velivo Schowek · wstrzymane", "Synchronizacja wstrzymana – kliknij „Wznów”.", Dim);
+            var st = Siec.Stare.Select(u => u.Nazwa).ToList();
+            if (st.Count > 0) return ("Velivo Schowek · zaktualizuj: " + string.Join(", ", st), "Na " + string.Join(", ", st) + " jest starsza wersja Velivo Schowek – zainstaluj nową, wtedy foldery i schowek znowu przejdą (nowe szyfrowanie).", Warn);
             var tr = Foldery.Trwa.Values.ToList();
             if (tr.Count > 0) { long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione); return ("Synchronizuję – " + tr.Count + (tr.Count == 1 ? " plik" : " pliki") + ", " + Foldery.Wielkosc(r), (r > 0 ? (z * 100 / r) + " %" : "") + " · " + string.Join(", ", tr.Select(x => (x.Wysylam ? "do " : "z ") + x.Kto).Distinct()), Blue); }
             if (!Foldery.Problemy.IsEmpty) return ("Velivo Schowek · wymaga uwagi", Foldery.Problemy.Values.First(), Bad);
@@ -460,6 +463,7 @@ namespace VelivoSchowek
                 {
                     bool on = (DateTime.UtcNow - u.Widziany).TotalSeconds < 50; var tu = tr.Where(x => x.Kto == u.Nazwa).ToList(); long rr = tu.Sum(x => x.Rozmiar), zz = tu.Sum(x => x.Zrobione);
                     tb.Text = !on ? "wyłączony – dostanie zmiany po włączeniu" : tu.Count > 0 ? (tu[0].Wysylam ? "⬇ pobiera " : "⬆ wysyła ") + (rr > 0 ? zz * 100 / rr : 0) + " %" : "✓ aktualny"; if (on && u.PrzezInternet) tb.Text += " · 🌍 przez internet"; tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
+                    if (u.W < Siec.Wersja && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50) { tb.Text = "⚠ starsza wersja – zaktualizuj Schowek"; tb.Foreground = Bad; }
                 }
             // parowanie (przyciski przebudowywane tylko przy zmianie - inaczej kliknięcie w trakcie przebudowy ginie)
             var sP = Siec.MaKlucz + "|" + Siec.Urzadzenia.IsEmpty; if (sP != sigP) { sigP = sP; parBox.Children.Clear();

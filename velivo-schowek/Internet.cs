@@ -153,7 +153,7 @@ namespace VelivoSchowek
                 using (var c = polacz())
                 {
                     var s = c.GetStream();
-                    Siec.WyslijJson(s, Siec.Zapytanie("jestem", new Dictionary<string, object> { ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom }));
+                    Siec.WyslijJson(s, Siec.Zapytanie("jestem", new Dictionary<string, object> { ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom, ["w"] = Siec.Wersja }));
                     var r = Siec.OdbierzJson(s); if (!(r["ok"] is bool ok && ok) || r["id"] as string != u.Id) return null;
                     u.Nazwa = r["n"] as string ?? u.Nazwa;
                     if (r.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
@@ -172,7 +172,7 @@ namespace VelivoSchowek
             if ((DateTime.UtcNow - u.Lan).TotalSeconds >= 50) u.Zdalny = true;
             if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
             Adresy(u, m, true);
-            Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom });
+            Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom, ["w"] = Siec.Wersja });
         }
 
         // ---------- połączenia zwrotne: komputer poza domem trzyma 2 gotowe, komputer w domu z nich bierze ----------

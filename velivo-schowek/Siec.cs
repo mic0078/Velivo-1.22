@@ -19,6 +19,7 @@ namespace VelivoSchowek
     static class Siec
     {
         internal const int Port = 41914;
+        internal const int Wersja = 2;   // protokół: 2 = klucze jednorazowe (rdzeń); starsza wersja nie połączy się - pokazujemy to wprost, nie w dzienniku
         internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static byte[] kEnc, kMac; static string kZrodlo;
         internal static bool MaKlucz => kEnc != null;
@@ -105,12 +106,13 @@ namespace VelivoSchowek
         internal sealed class Urz
         {
             public string Id, Nazwa; public IPAddress Ip; public DateTime Widziany, Lan; public List<Dictionary<string, object>> Foldery = new List<Dictionary<string, object>>();
-            public List<string> Adresy = new List<string>(); public volatile string EpZew, Przez; public volatile bool Zdalny; public int ZwrotneWolne;   // Przez: id mojego komputera w jego domu, który przekazuje (tunel)   // 🌍 poza domem: adresy z internetu, działający adres, połączenia zwrotne
+            public List<string> Adresy = new List<string>(); public volatile string EpZew, Przez; public volatile bool Zdalny; public int ZwrotneWolne; public int W = Wersja;   // W: wersja protokołu tamtego komputera   // Przez: id mojego komputera w jego domu, który przekazuje (tunel)   // 🌍 poza domem: adresy z internetu, działający adres, połączenia zwrotne
             public readonly ConcurrentQueue<Tuple<TcpClient, DateTime>> Zwrotne = new ConcurrentQueue<Tuple<TcpClient, DateTime>>();
             public bool PrzezInternet => (DateTime.UtcNow - Lan).TotalSeconds >= 50 && Zdalny;
         }
         internal static readonly ConcurrentDictionary<string, Urz> Urzadzenia = new ConcurrentDictionary<string, Urz>();
-        internal static IEnumerable<Urz> WSieci => Urzadzenia.Values.Where(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50);
+        internal static IEnumerable<Urz> WSieci => Urzadzenia.Values.Where(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50 && u.W >= Wersja);
+        internal static IEnumerable<Urz> Stare => Urzadzenia.Values.Where(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50 && u.W < Wersja);   // włączone, ale ze starszym Schowkiem - do aktualizacji
         internal static string MojeId, MojaNazwa = Environment.MachineName;
         internal static Action<string, string> PoZmianie;   // (id urządzenia, id folderu) - inny komputer coś zmienił
         static UdpClient udp;
@@ -131,7 +133,7 @@ namespace VelivoSchowek
                         var id = m["id"] as string; if (id == null || id == MojeId) continue;
                         if (Math.Abs(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond - Convert.ToInt64(m["ts"])) > 600) continue;   // stary pakiet (powtórka) - pomijam
                         var u = Urzadzenia.GetOrAdd(id, _ => new Urz { Id = id });
-                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; u.Przez = null; Internet.Adresy(u, m);
+                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; u.Przez = null; u.W = m.TryGetValue("w", out var wv) && wv != null ? Convert.ToInt32(wv) : 1; Internet.Adresy(u, m);
                         if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
                         if (m["t"] as string == "zmiana") PoZmianie?.Invoke(id, m["fid"] as string);
                     }
@@ -156,7 +158,7 @@ namespace VelivoSchowek
         internal static void Ogloszenie(string t, string fid, List<Dictionary<string, object>> foldery, bool caleSiec = false)
         {
             if (udp == null || !MaKlucz) return;
-            var b = Szyfruj(Gzip(Encoding.UTF8.GetBytes(Json.Serialize(new Dictionary<string, object> { ["t"] = t, ["id"] = MojeId, ["n"] = MojaNazwa, ["ts"] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond, ["f"] = foldery, ["fid"] = fid, ["wan"] = Internet.MojeAdresy(), ["dom"] = Internet.Dom }))));
+            var b = Szyfruj(Gzip(Encoding.UTF8.GetBytes(Json.Serialize(new Dictionary<string, object> { ["t"] = t, ["id"] = MojeId, ["n"] = MojaNazwa, ["ts"] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond, ["f"] = foldery, ["fid"] = fid, ["wan"] = Internet.MojeAdresy(), ["dom"] = Internet.Dom, ["w"] = Wersja }))));
             var cele = new HashSet<IPAddress> { IPAddress.Broadcast };
             foreach (var u in Urzadzenia.Values) if (u.Ip != null) cele.Add(u.Ip);
             if (caleSiec)

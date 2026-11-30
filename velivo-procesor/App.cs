@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -697,28 +697,6 @@ namespace VelivoProcesor
             pp.HorizontalOffset = Math.Max(0, Math.Min(xk - bx.DesiredSize.Width / 2, cv.ActualWidth - bx.DesiredSize.Width)); pp.VerticalOffset = cv.ActualHeight + 8;
             pp.IsOpen = true;
         }
-        // kursor w jednostkach WPF (ekran z powiększeniem Windows)
-        static Point Kursor(Visual v)
-        {
-            var mp = System.Windows.Forms.Control.MousePosition; var src = PresentationSource.FromVisual(v);
-            return src?.CompositionTarget != null ? src.CompositionTarget.TransformFromDevice.Transform(new Point(mp.X, mp.Y)) : new Point(mp.X, mp.Y);
-        }
-        Point Magnes(string k, double l, double t, double ww, double hh)
-        {
-            const double M = 16;
-            var wa = SystemParameters.WorkArea; double bl = M + 1, bt = M + 1, nl = l, nt = t;
-            void X(double cel, double obecna) { var d = Math.Abs(cel - obecna); if (d < bl) { bl = d; nl = l + cel - obecna; } }
-            void Y(double cel, double obecna) { var d = Math.Abs(cel - obecna); if (d < bt) { bt = d; nt = t + cel - obecna; } }
-            X(wa.Left, l); X(wa.Right, l + ww); Y(wa.Top, t); Y(wa.Bottom, t + hh);   // krawędzie ekranu i pasek zadań
-            foreach (var o in widzety) if (o.Key != k && o.Value.W.IsVisible)
-            {
-                var w = o.Value.W; double ol = w.Left, ot = w.Top, or = ol + w.ActualWidth, ob = ot + w.ActualHeight;
-                bool pion = t < ob + M && t + hh > ot - M, poziom = l < or + M && l + ww > ol - M;   // drugi widżet obok (w pionie) / nad lub pod (w poziomie)
-                if (pion) { X(or, l); X(ol, l + ww); if (Math.Abs(l - or) < M || Math.Abs(l + ww - ol) < M) Y(ot, t); }   // obok: styk krawędzi i równe góry
-                if (poziom) { Y(ob, t); Y(ot, t + hh); if (Math.Abs(t - ob) < M || Math.Abs(t + hh - ot) < M) X(ol, l); }   // pod / nad: styk i równe lewe krawędzie
-            }
-            return new Point(nl, nt);
-        }
         static string WidKlucz(string k) => k == "cpu" ? "widzet" : "widzet-" + k;
         bool WidzetWidac(string k) => widzety.TryGetValue(k, out var x) && x.W.IsVisible;
         void WidzetyRysuj() { foreach (var x in widzety.Values) if (x.W.IsVisible) x.Rys(); }
@@ -744,16 +722,8 @@ namespace VelivoProcesor
                     Topmost = s.Get(p + "-wierzch", "1") == "1", Title = k == "gpu" ? "Velivo Procesor – wykres karty" : "Velivo Procesor – wykres", Content = bx, WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16 + (k == "gpu" ? 260 : 0) };
                 w.IsVisibleChanged += (a, e) => { if (!w.IsVisible) InfoMini(cv, null, 0); };   // schowany widżet - bez wiszącego okienka z wartościami
-                // 🧲 przeciąganie z magnesem: bliżej niż 16 px od drugiego widżetu albo krawędzi ekranu - doskakuje (obok / pod spodem, wyrównany)
-                Point chw = default; bool ciagnie = false;
-                bx.MouseLeftButtonDown += (a, e) =>
-                {
-                    if (e.ClickCount == 2) { if (k == "gpu") OknoGpu(); else Pokaz(); return; }
-                    var c = Kursor(w); chw = new Point(c.X - w.Left, c.Y - w.Top); ciagnie = bx.CaptureMouse();
-                };
-                bx.MouseMove += (a, e) => { if (!ciagnie) return; var c = Kursor(w); var q = Magnes(k, c.X - chw.X, c.Y - chw.Y, w.ActualWidth, w.ActualHeight); w.Left = q.X; w.Top = q.Y; };
-                bx.MouseLeftButtonUp += (a, e) => { if (!ciagnie) return; ciagnie = false; bx.ReleaseMouseCapture(); s.Put(p + "-x", w.Left.ToString(ci)); s.Put(p + "-y", w.Top.ToString(ci)); };
-                bx.LostMouseCapture += (a, e) => ciagnie = false;
+                // 🧲 przeciąganie z magnesem (wspólny dla wszystkich widżetów Velivo - src/WidzetMagnes.cs)
+                Velivo.WidzetMagnes.Podlacz(w, (l, t) => { s.Put(p + "-x", l.ToString(ci)); s.Put(p + "-y", t.ToString(ci)); }, () => { if (k == "gpu") OknoGpu(); else Pokaz(); });
                 bx.ToolTip = "Przeciągnij – przesuń · rolka myszki – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
                 // 🖱 rolka: przezroczystość 25–100 % (zapamiętana osobno dla każdego widżetu)
                 w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;

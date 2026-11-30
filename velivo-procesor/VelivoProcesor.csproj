@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\WidzetMagnes.cs" Link="WidzetMagnes.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="procesor.ico" CopyToOutputDirectory="PreserveNewest" />

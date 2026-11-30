@@ -53,11 +53,8 @@ namespace Velivo
             var subT = new TextBlock { Foreground = dim, FontSize = 9, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(subT);
             var info = new TextBlock { Foreground = Brushes.Black };
             w.Content = new Border { Background = new SolidColorBrush(Color.FromRgb(0x14, 0x16, 0x1F)), CornerRadius = new CornerRadius(14), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g };
-            w.MouseLeftButtonDown += (s, e) =>
-            {
-                if (e.ClickCount == 2) { m.ShowMain(); return; }
-                try { w.DragMove(); m.Put("widzet-x", w.Left.ToString(CultureInfo.InvariantCulture)); m.Put("widzet-y", w.Top.ToString(CultureInfo.InvariantCulture)); } catch (Exception) { }
-            };
+            // 🧲 przeciąganie z magnesem do innych widżetów Velivo i krawędzi ekranu; dwuklik - okno Audio Balance
+            Velivo.WidzetMagnes.Podlacz(w, (l, t) => { m.Put("widzet-x", l.ToString(CultureInfo.InvariantCulture)); m.Put("widzet-y", t.ToString(CultureInfo.InvariantCulture)); }, m.ShowMain);
             w.MouseWheel += (s, e) => { w.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.1 : -0.1))), 1); m.Put("widzet-alfa", w.Opacity.ToString(CultureInfo.InvariantCulture)); };
             var cm = new ContextMenu();
             MenuItem It(string h, Action act) { var mi = new MenuItem { Header = h }; mi.Click += (s, e) => act(); cm.Items.Add(mi); return mi; }

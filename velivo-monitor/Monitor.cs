@@ -230,7 +230,7 @@ namespace VelivoMonitor
             if (x < SystemParameters.VirtualScreenLeft || x > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40 || y < SystemParameters.VirtualScreenTop || y > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 30)
             { x = SystemParameters.WorkArea.Right - 220; y = SystemParameters.WorkArea.Top + 20; }   // odłączony drugi monitor - widżet wraca na główny ekran
             wid.Left = x; wid.Top = y;
-            wid.MouseLeftButtonDown += (s, e) => { try { wid.DragMove(); Put("widzet-x", wid.Left); Put("widzet-y", wid.Top); } catch (Exception) { } };
+            Velivo.WidzetMagnes.Podlacz(wid, (l, t) => { Put("widzet-x", l); Put("widzet-y", t); });   // 🧲 przeciąganie z magnesem do innych widżetów Velivo i krawędzi ekranu
             wid.MouseWheel += (s, e) => { wid.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, wid.Opacity + (e.Delta > 0 ? 0.1 : -0.1))), 1); Put("widzet-alfa", wid.Opacity); };
             wid.ContextMenu = Menu();
             wid.Show();

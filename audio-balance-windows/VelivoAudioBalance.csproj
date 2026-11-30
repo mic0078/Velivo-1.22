@@ -38,6 +38,7 @@
     <Compile Include="..\src\AbWidok.cs" Link="AbWidok.cs" />
     <Compile Include="..\src\VelivoBledy.cs" Link="VelivoBledy.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\WidzetMagnes.cs" Link="WidzetMagnes.cs" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="audiobalance.ico" />

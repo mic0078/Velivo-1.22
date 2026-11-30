@@ -915,8 +915,9 @@ namespace Velivo
             if (onlyV) { top.Visibility = Visibility.Collapsed; bottom.Visibility = Visibility.Collapsed; g.Margin = new Thickness(4); }
             w.Content = new Border { Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x14, 0x16, 0x1F)), CornerRadius = new CornerRadius(10), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g,
 };
-            w.MouseLeftButtonDown += (s, e) => { if (!(e.OriginalSource is Visual ov) || !w.IsAncestorOf(ov)) return;   // klik w menu (prawy przycisk) przychodzi tu z okienka menu - przeciaganie zabieralo mu klikniecie
-                if (e.ClickCount == 2) ShowAudioMonitor(); else try { w.DragMove(); SetPref(key + "-x", w.Left.ToString(System.Globalization.CultureInfo.InvariantCulture)); SetPref(key + "-y", w.Top.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (Exception) { } };
+            // 🧲 przeciąganie z magnesem do innych widżetów Velivo; klik w menu (prawy przycisk) przychodzi tu z okienka menu - nie przeciągamy
+            WidzetMagnes.Podlacz(w, (l, t) => { SetPref(key + "-x", l.ToString(System.Globalization.CultureInfo.InvariantCulture)); SetPref(key + "-y", t.ToString(System.Globalization.CultureInfo.InvariantCulture)); }, ShowAudioMonitor,
+                e => !(e.OriginalSource is Visual ov) || !w.IsAncestorOf(ov));
             var cm = new ContextMenu();
             MenuItem Item(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (s, e) => a(); cm.Items.Add(mi); return mi; }
             Item(L.T("🎚 Otwórz Audio Monitor"), ShowAudioMonitor);

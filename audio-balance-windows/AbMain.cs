@@ -64,7 +64,7 @@ namespace Velivo
         {
             eng.Start(Get("wyjscie"));
             // wybór „cały dźwięk przez Audio Balance” zapamiętany: po zamknięciu programu / aktualizacji / restarcie Windows wraca do głośników - przy starcie kierujemy z powrotem
-            if (eng.Running && Get("kieruj") == "1") try { var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput(); if (cin != null && did != cin) { if (did != null) Put("poprzednie", did); DefaultDevice.Set(cin); UpdateDefBtn(true); } } catch (Exception ex) { App.LogError(ex); }
+            if (eng.Running && !eng.Filtr && Get("kieruj") == "1") try { var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput(); if (cin != null && did != cin) { if (did != null) Put("poprzednie", did); DefaultDevice.Set(cin); UpdateDefBtn(true); } } catch (Exception ex) { App.LogError(ex); }
             Status();
         }
 
@@ -466,7 +466,7 @@ namespace Velivo
         {
             try
             {
-                if (Get("kieruj") != "1" || !eng.Running) return;
+                if (Get("kieruj") != "1" || !eng.Running || eng.Filtr || AbEngine.FiltrZainstalowany()) return;   // 🎚 filtr Velivo - żadnego przestawiania Windows na kabel
                 try { if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(StopFlag)).TotalSeconds < 120) return; } catch (Exception) { }   // trwa aktualizacja / odinstalowanie - głośniki zostają
                 var cable = AbEngine.CableInputId(); var (chosen, name) = AbEngine.DefaultOutput();
                 if (cable == null || chosen == null || chosen == cable) return;

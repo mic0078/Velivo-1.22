@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- 🧪 PRÓBA (gałąź audio-apo): własny filtr dźwięku Velivo (APO) zamiast VB-CABLE - wpięcie / usunięcie / odinstalowanie VB-CABLE -->
+  <!-- 🎚 silnik dźwięku Velivo: wpięcie / usunięcie filtra (APO) w głośnikach i słuchawkach Windows -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>

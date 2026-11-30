@@ -1,5 +1,5 @@
 ﻿; Instalator „Velivo Audio Balance for Windows” - całkowicie samodzielny program (bez przeglądarki Velivo): cały dźwięk Windows przez silnik Audio Balance (kompresor, LUFS, limiter).
-; 🎚 Dźwięk Windows przez Audio Balance: filtr Velivo (APO) wpięty w prawdziwe głośniki - bez VB-CABLE.
+; 🎚 Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) wpięty w prawdziwe głośniki i słuchawki.
 ; Kompilacja: ISCC.exe installer-audiobalance.iss (po dotnet publish do ..\build\audiobalance)
 #define AppName "Velivo Audio Balance for Windows"
 #ifndef AppVer
@@ -40,8 +40,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 pl.DesktopIcon=Skrót na pulpicie
 en.DesktopIcon=Desktop shortcut
 pl.RunApp=Uruchom Velivo Audio Balance for Windows
-pl.Filtr=Włącz filtr Velivo (zalecane) – cały dźwięk Windows przechodzi przez Audio Balance, bez wirtualnego kabla. Windows zapyta raz o zgodę administratora.
-en.Filtr=Turn on the Velivo filter (recommended) – all Windows sound goes through Audio Balance, no virtual cable. Windows asks once for administrator consent.
+pl.Filtr=Włącz filtr Velivo (zalecane) – cały dźwięk Windows przechodzi przez Audio Balance. Windows zapyta raz o zgodę administratora.
+en.Filtr=Turn on the Velivo filter (recommended) – all Windows sound goes through Audio Balance. Windows asks once for administrator consent.
 pl.FiltrGroup=Dźwięk Windows:
 en.FiltrGroup=Windows sound:
 pl.FiltrInst=Wpinam filtr Velivo w głośniki i słuchawki…
@@ -77,9 +77,8 @@ Filename: "{app}\VelivoAudioBalance.exe"; Description: "{cm:RunApp}"; Flags: now
 Filename: "{app}\VelivoAudioBalance.exe"; Parameters: "--zasobnik"; Flags: nowait; Tasks: autostart; Check: WizardSilent
 
 [UninstallRun]
-; filtr Velivo wypięty ze wszystkich głośników (ustawienia dźwięku jak przed wpięciem); dawny kabel: Windows wraca do Twoich głośników
+; filtr Velivo wypięty ze wszystkich głośników (ustawienia dźwięku jak przed wpięciem)
 Filename: "{app}\VelivoApoInstalator.exe"; Parameters: "--usun-wszystkie"; Verb: "runas"; Flags: shellexec waituntilterminated; RunOnceId: "UsunFiltr"
-Filename: "{app}\VelivoAudioBalance.exe"; Parameters: "--przywroc"; Flags: runhidden waituntilterminated; RunOnceId: "PrzywrocGlosniki"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoAudioBalance.exe"; Flags: runhidden; RunOnceId: "ZamknijAudioBalance"
 
 [UninstallDelete]
@@ -138,8 +137,7 @@ begin
   Result := InstallDotnet10;   // wspolny .NET 10 (1.23)
   if Result <> '' then exit;
 #endif
-  // aktualizacja: działający program kieruje cały dźwięk na kabel - najpierw Windows wraca do głośników (muzyka gra dalej, bez ciszy),
-  // potem program jest zamykany; nowa wersja po uruchomieniu sama kieruje dźwięk z powrotem przez Audio Balance
+  // aktualizacja: stara wersja sprząta po sobie („--aktualizacja”), potem program jest zamykany; filtr Velivo przepuszcza dźwięk także w przerwie
   Exe := ExpandConstant('{app}\VelivoAudioBalance.exe');
   if FileExists(Exe) then
   begin

@@ -11,7 +11,7 @@ Proszę o ocenę i konkretne propozycje (liczby), jak ma działać profesjonalni
 ## 2. Gdzie działa przetwarzanie
 
 - **Odtwarzacz Velivo:** dźwięk z VLC przez wywołania zwrotne – 48 kHz, float, stereo, przetwarzany w miejscu (`AbProcessor.Process`). Opóźnienie przetwarzania ok. 5 ms (limiter z wyprzedzeniem), wyrównywane z obrazem.
-- **Audio Balance for Windows:** przechwytuje dźwięk z wirtualnego kabla VB-CABLE (WASAPI, NAudio), ten sam `AbProcessor`, wynik na głośniki. Opóźnienie do wyboru: 0,1 / 0,2 / 0,35 s. Odtwarzacz Velivo przesuwa wtedy swój dźwięk o tyle wcześniej, żeby był zgrany z obrazem (obecnie 175 ms).
+- **Audio Balance for Windows:** silnik dźwięku Velivo – własny filtr APO (`audio-apo/Filtr/VelivoApo.cpp`) wpięty w głośniki i słuchawki Windows oddaje dźwięk przez wspólną pamięć (`Global\VelivoApo.Most`) do programu, ten sam `AbProcessor`, wynik wraca do filtra. Stałe opóźnienie 30 ms; gdy program nie działa, dźwięk gra bez zmian. VB-CABLE usunięty (2026-11-30).
 
 ## 3. Kolejność przetwarzania (tor sygnału)
 

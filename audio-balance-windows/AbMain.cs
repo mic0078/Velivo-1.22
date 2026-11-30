@@ -377,7 +377,7 @@ namespace Velivo
             filtrTxt.MouseLeftButtonUp += (s2, e2) => FiltrWlacz();   // alarm z czynnością: kliknięcie wpina filtr od nowa
             // 🎚 filtr Velivo jeszcze nie wpięty - jeden przycisk
             var sp = new StackPanel();
-            sp.Children.Add(T(L.T("🎚 Zalecane: filtr Velivo – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance bez wirtualnego kabla i bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
+            sp.Children.Add(T(L.T("🎚 Zalecane: filtr Velivo – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance, bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
             var fw = new WrapPanel(); fw.Children.Add(Mk(L.T("🎚 Włącz filtr Velivo (zalecane)"), () => FiltrWlacz(), L.T("Wpina filtr Velivo we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")));
             sp.Children.Add(fw);
             setupBox = new Border { Background = BtnBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 10), Child = sp };

@@ -1,4 +1,4 @@
-﻿# 🧪 PRÓBA (gałąź audio-apo): własny filtr dźwięku Velivo (APO) zamiast VB-CABLE - budowa filtra (C++) i instalatora próbnego.
+﻿# 🎚 silnik dźwięku Velivo: filtr (APO, C++) i jego instalator - budowa do build\apo.
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-apo.ps1      Wynik: build\apo\VelivoApoInstalator.exe + VelivoApo.dll
 $ErrorActionPreference = 'Stop'
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }

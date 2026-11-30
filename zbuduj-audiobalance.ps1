@@ -1,7 +1,7 @@
 ﻿# Velivo Audio Balance for Windows - budowa OSOBNO od Velivo (własny program, własny instalator).
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-audiobalance.ps1
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
-# Dźwięk Windows przez Audio Balance: filtr Velivo (APO) w instalatorze - bez VB-CABLE.
+# Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) w instalatorze.
 param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.23 bez wbudowanego .NET (wspolny .NET 10)
 $ErrorActionPreference = 'Stop'
 $wer = if ($WspolnyNet) { '1.23' } else { '1.22' }
@@ -25,7 +25,7 @@ dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win
 if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja Velivo Audio Balance for Windows nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 
 Write-Host "3/4 Filtr dzwieku Velivo..." -ForegroundColor Cyan
-# 🎚 filtr Velivo (APO) w instalatorze Audio Balance - zamiast VB-CABLE
+# 🎚 silnik dźwięku Velivo (filtr APO) w instalatorze Audio Balance
 & (Join-Path $PSScriptRoot 'zbuduj-apo.ps1')   # zawsze świeży filtr (ta sama wersja co program)
 if (-not (Test-Path (Join-Path $PSScriptRoot 'build\apo\VelivoApo.dll'))) { Write-Host "Brak filtra Velivo (zbuduj-apo.ps1 nie powiodl sie)." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Copy-Item (Join-Path $PSScriptRoot 'build\apo\VelivoApo.dll'), (Join-Path $PSScriptRoot 'build\apo\VelivoApoInstalator.exe') 'build\audiobalance' -Force

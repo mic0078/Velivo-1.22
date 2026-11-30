@@ -14,7 +14,6 @@ dodatki/
 # Velivo Audio Balance (samodzielny program) - pliki kompilacji
 audio-balance-windows/bin/
 audio-balance-windows/obj/
-audio-balance-windows/vbcable/
 velivo-monitor/bin/
 velivo-monitor/obj/
 velivo-centrum/bin/

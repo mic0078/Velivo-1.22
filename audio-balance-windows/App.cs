@@ -41,7 +41,6 @@ namespace Velivo
             }
             catch (Exception) { }
             if (Array.Exists(args, a => a == "--aktualizacja")) return;   // stary instalator woła to przed aktualizacją - przy filtrze nie ma czego przywracać   // budowa/aktualizacja: głośniki na czas przerwy, nowa wersja kieruje z powrotem
-            if (Array.Exists(args, a => a == "--przywroc")) return;
             using var one = new Mutex(true, "VelivoAudioBalance.Jeden", out bool first);
             if (!first) { AbMain.SignalShow(); return; }   // drugie uruchomienie - pokaż okno działającej kopii
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };

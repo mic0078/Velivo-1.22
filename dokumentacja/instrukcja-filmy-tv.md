@@ -242,7 +242,7 @@ Drugi kanał albo film w małym okienku – przy telewizji i przy filmie.
 - **Próg automatyczny kompresora (2026-11-15, ten sam mechanizm w Velivo i w programie samodzielnym):** doprowadza typowy poziom dźwięku do celu LUFS – bardzo cichy film podgłaśnia, głośny ścisza; głośniejszy materiał ściszany od razu (wynik najwyżej 8 dB ponad cel), cichsza treść podciągana po ok. 0,3 s, równy szum w pauzie nie jest podbijany. W oknie kompresora: „do celu: ±dB”.
 - **Lektor przy Audio Balance for Windows (2026-11-15):** gdy program samodzielny przetwarza cały dźwięk, każdy głos lektora wychodzi 5 dB nad celem LUFS, niezależnie od filmu i głosu; suwak „Głośność lektora” to poprawka (99% = bez zmian).
 - **5.1:** przy Audio Balance dźwięk jest miksowany do stereo.
-- **Urządzenie wyjścia:** w widżecie i w Ustawieniach – głośniki, słuchawki, Bluetooth albo VB-CABLE (gdy zainstalowany); odłączone urządzenie = domyślne Windows.
+- **Urządzenie wyjścia:** w widżecie i w Ustawieniach – głośniki, słuchawki, Bluetooth; odłączone urządzenie = domyślne Windows.
 
 ## 12. 🧹 Porządki i kopia bezpieczeństwa
 

@@ -327,7 +327,7 @@ namespace VelivoSchowek
             urz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) }; top.Children.Add(new ScrollViewer { Content = urz, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
             parBox = new WrapPanel(); top.Children.Add(parBox);
             // 📊 kafelki jak w makiecie: stan, pliki i miejsce, w drodze (prędkość, czas do końca)
-            var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg);
+            var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg); top.Children.Add(KartaInternet());
             // 📤 strefa „przeciągnij – upuść – skopiowane” (makieta-schowek-przeciagnij.html): przerywana ramka, w trakcie przeciągania turkusowa „Puść – skopiuję na …”,
             //    pod nią postęp dla każdego komputera i „✓ skopiowano”; upuszczenie działa w całym oknie, kliknięcie = wybór plików
             strefaIk = new TextBlock { FontSize = 28, HorizontalAlignment = HorizontalAlignment.Center }; strefaT1 = Txt("", 14.5, Fg, true); strefaT1.TextAlignment = TextAlignment.Center; strefaT2 = Txt("", 12, Dim); strefaT2.TextAlignment = TextAlignment.Center;
@@ -387,23 +387,13 @@ namespace VelivoSchowek
             ListaSchowka(); return d;
         }
         TextBlock netT;
-        UIElement ZakUstawienia()
+        // 🌍 poza domem - w głównym oknie (stan sprawdzony połączeniem, adres domu, Zapisz i sprawdź)
+        UIElement KartaInternet()
         {
-            var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            // przełączniki jak w makiecie (niebieski = włączone)
-            CheckBox Cb(string t, string opis, Func<bool> get, Action<bool> set) { var c = new CheckBox { IsChecked = get(), Foreground = Fg, Margin = new Thickness(0, 8, 0, 0), Template = Przelacznik(), Cursor = Cursors.Hand, Content = new StackPanel { Children = { Txt(t, 13), Txt(opis, 11.5, Dim) } } }; c.Click += (a, e) => set(c.IsChecked == true); sp.Children.Add(c); return c; }
-            Cb("Wspólny schowek z moimi komputerami", "Ctrl+C tutaj – wpis w historii pozostałych komputerów; obcy nigdy.", () => Ustawienia.Wspolny, v => Ustawienia.Wspolny = v);
-            Cb("Od razu w schowku Windows na drugim komputerze", "Wyłączone – wpis tylko w historii, wklejasz z okna albo Ctrl+Shift+V.", () => Ustawienia.OdRazu, v => Ustawienia.OdRazu = v);
-            Cb("Obrazy też", "Zrzuty ekranu i skopiowane obrazy (PNG).", () => Ustawienia.Obrazy, v => Ustawienia.Obrazy = v);
-            Cb("Dymki przy zegarze", "Zakończona synchronizacja, przyszło ze schowka, konflikt, brak miejsca.", () => Ustawienia.Dymki, v => Ustawienia.Dymki = v);
-            Cb("Uruchamiaj z Windows", "Działa w tle przy zegarze.", () => Program.Autostart, v => Program.Autostart = v);
-            var ph = Cb("Pomijaj hasła", "Z menedżerów haseł i pól hasła (Windows je oznacza) – nie trafiają do historii ani do innych komputerów. Zawsze włączone.", () => true, v => { }); ph.IsEnabled = false;
-            // 🌍 poza domem: stan routera słowami (odświeżany razem z oknem) i nazwa domu (opcjonalna - gdy dom zmieni adres IP)
-            sp.Children.Add(Txt("\n🌍 Poza domem (przez internet)", 13.5, Fg, true));
-            sp.Children.Add(Txt("Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.", 11.5, Dim));
+            var sp = new StackPanel(); var tyt = new TextBlock { FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = "🌍 Poza domem (przez internet)", ToolTip = "Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta." }; sp.Children.Add(tyt);
             netT = Txt("", 12, Fg); sp.Children.Add(netT);
             var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt("Adres domu (nazwa):  ", 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
-            var dom = new TextBox { Text = Internet.Dom, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
+            var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
             var wynik = Txt("", 12, Dim); Button zap = null;
             async void ZapiszDom()
             {
@@ -416,7 +406,22 @@ namespace VelivoSchowek
             }
             zap = Btn("💾 Zapisz i sprawdź", ZapiszDom, Accent, "Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera"); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
             zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; sp.Children.Add(domP); sp.Children.Add(wynik);
-            sp.Children.Add(Txt("Nazwa (np. z No-IP) pomaga, gdy operator zmieni adres IP domu. Nie musisz jej wpisywać – wystarczy, że laptop był choć raz w domu.", 11.5, Dim));
+            domL.ToolTip = dom.ToolTip;
+            if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = "Sprawdzam zapisany adres…"; var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(dom.Text)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; };   // po otwarciu okna - wynik bez klikania
+            return new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8), Child = sp };
+        }
+        UIElement ZakUstawienia()
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            // przełączniki jak w makiecie (niebieski = włączone)
+            CheckBox Cb(string t, string opis, Func<bool> get, Action<bool> set) { var c = new CheckBox { IsChecked = get(), Foreground = Fg, Margin = new Thickness(0, 8, 0, 0), Template = Przelacznik(), Cursor = Cursors.Hand, Content = new StackPanel { Children = { Txt(t, 13), Txt(opis, 11.5, Dim) } } }; c.Click += (a, e) => set(c.IsChecked == true); sp.Children.Add(c); return c; }
+            Cb("Wspólny schowek z moimi komputerami", "Ctrl+C tutaj – wpis w historii pozostałych komputerów; obcy nigdy.", () => Ustawienia.Wspolny, v => Ustawienia.Wspolny = v);
+            Cb("Od razu w schowku Windows na drugim komputerze", "Wyłączone – wpis tylko w historii, wklejasz z okna albo Ctrl+Shift+V.", () => Ustawienia.OdRazu, v => Ustawienia.OdRazu = v);
+            Cb("Obrazy też", "Zrzuty ekranu i skopiowane obrazy (PNG).", () => Ustawienia.Obrazy, v => Ustawienia.Obrazy = v);
+            Cb("Dymki przy zegarze", "Zakończona synchronizacja, przyszło ze schowka, konflikt, brak miejsca.", () => Ustawienia.Dymki, v => Ustawienia.Dymki = v);
+            Cb("Uruchamiaj z Windows", "Działa w tle przy zegarze.", () => Program.Autostart, v => Program.Autostart = v);
+            var ph = Cb("Pomijaj hasła", "Z menedżerów haseł i pól hasła (Windows je oznacza) – nie trafiają do historii ani do innych komputerów. Zawsze włączone.", () => true, v => { }); ph.IsEnabled = false;
+            // 🌍 poza domem: stan routera słowami (odświeżany razem z oknem) i nazwa domu (opcjonalna - gdy dom zmieni adres IP)
             sp.Children.Add(Txt("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek.", 12, Dim));
             sp.Children.Add(Txt("\n🔗 Parowanie komputerów", 13.5, Fg, true));
             sp.Children.Add(Txt("Komputery sparowane w Velivo nie potrzebują tego. Bez Velivo albo bez parowania: na komputerze w grupie „Sparuj nowy komputer”, na nowym „Dołącz” – i potwierdź ten sam kod na obu.", 11.5, Dim));

@@ -20,7 +20,7 @@ namespace VelivoSchowek
         internal static int Port; internal static string IpZew;
         internal static volatile string Stan = "sprawdzam router…"; internal static volatile bool Otwarty;
         static string PlikUrz => Path.Combine(Log.Dir, "urzadzenia.json");
-        internal static string Dom { get => Ustawienia.Get_("dom") ?? ""; set { Ustawienia.Put("dom", Czysty(value) ?? ""); } }
+        internal static string Dom { get => Czysty(Ustawienia.Get_("dom")) ?? ""; set { Ustawienia.Put("dom", Czysty(value) ?? ""); } }
         // nazwa domu z wpisu: bez http://, ścieżki i portu (port dokłada program); null = to nie jest nazwa ani adres
         internal static string Czysty(string v)
         {

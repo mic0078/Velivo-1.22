@@ -98,7 +98,7 @@ namespace VelivoSchowek
                     Siec.WyslijJson(s, Siec.Zapytanie("jestem", new Dictionary<string, object> { ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom }));
                     var r = Siec.OdbierzJson(s); if (!(r["ok"] is bool ok && ok) || r["id"] as string != u.Id) return null;
                     u.Nazwa = r["n"] as string ?? u.Nazwa;
-                    if (r.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
+                    if (r.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
                     Adresy(u, r, true);
                     return adr;
                 }
@@ -112,7 +112,7 @@ namespace VelivoSchowek
             var u = Siec.Urzadzenia.GetOrAdd(id, _ => new Siec.Urz { Id = id });
             u.Nazwa = m["n"] as string ?? "?"; u.Widziany = DateTime.UtcNow;
             if ((DateTime.UtcNow - u.Lan).TotalSeconds >= 50) u.Zdalny = true;
-            if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
+            if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
             Adresy(u, m, true);
             Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom });
         }

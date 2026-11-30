@@ -131,7 +131,7 @@ namespace VelivoSchowek
                         if (Math.Abs(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond - Convert.ToInt64(m["ts"])) > 600) continue;   // stary pakiet (powtórka) - pomijam
                         var u = Urzadzenia.GetOrAdd(id, _ => new Urz { Id = id });
                         u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; Internet.Adresy(u, m);
-                        if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
+                        if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
                         if (m["t"] as string == "zmiana") PoZmianie?.Invoke(id, m["fid"] as string);
                     }
                     catch (SocketException) { Thread.Sleep(200); }

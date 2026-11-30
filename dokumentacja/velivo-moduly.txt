@@ -21,6 +21,10 @@ TELEFON (ANDROID)
 - Velivo (przeglądarka pełna) – przeglądarka, filmy i TV, Jellyfin, Pilot do komputera.
 - Velivo Komunikator – ten sam komunikator co na Windows (bąbelki rozmów, kopia na serwerach, konto numerem i PIN-em).
 - Velivo Klawiatura – ta sama klawiatura co na Windows.
+- Velivo Schowek (od 1.24) – osobna aplikacja: pliki telefon <-> moje komputery, w domu i przez internet, szyfrowane.
+
+PAKIETY (od 1.24)
+- Free (naprawde uzyteczne), Premium (abonament), Dozywotnie (jednorazowo) – jeden instalator, 14 dni Premium na start.
 
 RAZEM
 - Moduły znają się same (sparowane = zaufane), bez ustawiania portów.

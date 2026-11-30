@@ -122,6 +122,7 @@ namespace VelivoProcesor
             dt.Tick += (a, e) => { try { var ic = dioda.Krok(ost.Cpu, System.Windows.Forms.SystemInformation.SmallIconSize.Width); if (ic != null && tray.Visible) tray.Icon = ic; } catch (Exception) { } };
             dt.Start();
             new Thread(Petla) { IsBackground = true, Name = "Velivo Procesor", Priority = ThreadPriority.AboveNormal }.Start();
+            if (s.Get("widzet") == "1") Widzet(true);   // 📈 widżet wraca po ponownym uruchomieniu
             if (!ukryty) Pokaz();
         }
 
@@ -209,6 +210,8 @@ namespace VelivoProcesor
             var grIt = new System.Windows.Forms.ToolStripMenuItem("🎮 Tryb gry – w trakcie gry system spokojniej") { ToolTipText = "Gra na pełnym ekranie: programy w tle w trybie wydajności 🍃 i z niższym priorytetem, indeksowanie Windows wstrzymane, kopia i porządki Serwera filmów czekają – po grze wszystko wraca" };
             grIt.Click += (a, e) => s.Put("tryb-gry", s.Get("tryb-gry", "1") == "1" ? "0" : "1"); m.Items.Add(grIt);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            var wiIt = new System.Windows.Forms.ToolStripMenuItem("📈 Widżet z wykresem na pulpicie") { ToolTipText = "Wykres „Ostatnie 2 minuty” w małym okienku na pulpicie – przeciągnij, gdzie chcesz; prawy przycisk na widżecie – ustawienia" };
+            wiIt.Click += (a, e) => Widzet(widzet == null || !widzet.IsVisible); m.Items.Add(wiIt);
             m.Items.Add("🪟 Otwórz okno", null, (a, e) => Pokaz());
             m.Items.Add("🤖 Jak myśli AI", null, (a, e) => OknoAi());
             m.Items.Add("↺ Przywróć ustawienia domyślne Windows", null, (a, e) => Domyslne());
@@ -217,7 +220,7 @@ namespace VelivoProcesor
             {
                 stan.Text = "Velivo Procesor · " + (s.Get("tryb") == "pauza" ? "wstrzymany" : s.Get("tryb") == "windows" ? "ustawienia Windows" : (s.Auto ? "Auto · " : "") + Silnik.Nazwa(s.Obecny)) + (ost.Temp > 0 ? " · " + ost.Temp.ToString("0") + " °C" : "");
                 foreach (var it in m.Items.OfType<System.Windows.Forms.ToolStripMenuItem>()) if (it.Tag is string k) it.Checked = s.Get("tryb", "auto") == k;
-                pbIt.Checked = s.Get("probalance", "1") == "1";
+                pbIt.Checked = s.Get("probalance", "1") == "1"; wiIt.Checked = widzet != null && widzet.IsVisible;
                 grIt.Checked = s.Get("tryb-gry", "1") == "1"; grIt.Text = "🎮 Tryb gry – w trakcie gry system spokojniej" + (TrybGry.Wlaczony ? " (teraz: " + TrybGry.Gra + ")" : "");
             };
             return m;
@@ -311,12 +314,7 @@ namespace VelivoProcesor
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition());
             var gw = new StackPanel(); gw.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); wykres = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; gw.Children.Add(wykres);
             wykres.MouseMove += (a, e) => { wykresKursor = e.GetPosition(wykres).X; RysujWykres(); }; wykres.MouseLeave += (a, e) => { wykresKursor = -1; RysujWykres(); };
-            {   // legenda: każdy opis w kolorze swojej linii
-                var lg = T("", 11, Dim);
-                foreach (var (t, c) in new (string, Brush)[] { ("procesor: ", null), ("Cichy", Zielony), (" / ", null), ("Zrównoważony", Zolty), (" / ", null), ("Turbo", Czerwony), (" · ", null), ("tryb Auto", Vi), (" · ", null), ("temperatura", Warn), (" · ", null), ("ProBalance", Ok), (" · ", null), ("odczyt", B(0x38, 0xBD, 0xF8)), (" / ", null), ("zapis dysku", B(0xF4, 0x72, 0xB6)), (" · najedź kursorem – wartości", null) })   // krótko - miejsce na pasek dysku bez powiększania okna
-                    lg.Inlines.Add(c == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = c });
-                gw.Children.Add(lg);
-            }
+            gw.Children.Add(Legenda());
             var bw = Box(gw); Grid.SetColumn(bw, 0); g.Children.Add(bw);
             var gp = new StackPanel(); var gh = new DockPanel();
             tAll = T("⤢ Wszystkie", 12, Tq); tAll.Cursor = Cursors.Hand; tAll.ToolTip = "Pełna lista programów – sortowanie i szukanie"; tAll.MouseLeftButtonUp += (a, e) => Wszystkie();
@@ -428,8 +426,9 @@ namespace VelivoProcesor
                 warn.Visibility = (inne.Count > 0 || obce >= 3) && tryb != "pauza" && tryb != "windows" ? Visibility.Visible : Visibility.Collapsed; warnSig = "";
             }
             if (tray != null) tray.Text = ("Velivo Procesor · " + (tryb == "windows" ? "Windows" : Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %");
+            if (widzet != null && widzet.IsVisible) Rysuj(wCanvas, wKursor);   // 📈 widżet na pulpicie - także przy schowanym oknie
             if (!win.IsVisible) return;   // schowane okno nie rysuje (bez pracy w tle)
-            RysujWykres();
+            Rysuj(wykres, wykresKursor);
             var pr = s.ProgramyDane().OrderByDescending(x => x.Zawsze || x.StudioOn || x.Prio != 0).ThenByDescending(x => x.N).ToList();
             tAll.Text = "⤢ Wszystkie (" + pr.Count + ")";
             var sig = string.Join("|", pr.Take(30).Select(x => x.Prog + x.TrybOpis + x.Sr.ToString("0") + x.Szczyt.ToString("0") + x.Prio + x.StudioOn + x.BezPbOn));
@@ -601,23 +600,32 @@ namespace VelivoProcesor
 
         // makieta-procesor-wykres-2min.html: osie (lewa % procesora, prawa °C), siatka, oś czasu; liczby tylko po najechaniu kursorem
         double wykresKursor = -1;
-        void RysujWykres()
+        // legenda wykresu: każdy opis w kolorze swojej linii (okno i widżet)
+        TextBlock Legenda()
         {
-            wykres.Children.Clear(); double W = Math.Max(60, wykres.ActualWidth); int n = hCpu.Length;
+            var lg = T("", 11, Dim);
+            foreach (var (t, c) in new (string, Brush)[] { ("procesor: ", null), ("Cichy", Zielony), (" / ", null), ("Zrównoważony", Zolty), (" / ", null), ("Turbo", Czerwony), (" · ", null), ("tryb Auto", Vi), (" · ", null), ("temperatura", Warn), (" · ", null), ("ProBalance", Ok), (" · ", null), ("odczyt", B(0x38, 0xBD, 0xF8)), (" / ", null), ("zapis dysku", B(0xF4, 0x72, 0xB6)), (" · najedź kursorem – wartości", null) })   // krótko - miejsce na pasek dysku bez powiększania okna
+                lg.Inlines.Add(c == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = c });
+            return lg;
+        }
+        void RysujWykres() { Rysuj(wykres, wykresKursor); if (widzet != null && widzet.IsVisible) Rysuj(wCanvas, wKursor); }
+        void Rysuj(Canvas cv, double kur)
+        {
+            cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
             const double x0 = 42, y0 = 9, h = 74, dH = 30; double w = W - x0 - 32, d0 = y0 + h + 8, dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
             double X(int i) => x0 + w * i / (n - 1);
-            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); wykres.Children.Add(b); return b; }
+            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); cv.Children.Add(b); return b; }
             var siatka = B(0x20, 0x28, 0x38);
-            for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; wykres.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); }
-            wykres.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
+            for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); }
+            cv.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
             Os("−2 min", x0, d0 + dH + 10, 1); Os("−1 min", x0 + w / 2, d0 + dH + 10, 0); Os("teraz", x0 + w, d0 + dH + 10, -1);
             // 💽 dysk: odczyt w górę, zapis w dół od środka paska, każdy własną skalą (największy z 2 minut)
             Brush cR = B(0x38, 0xBD, 0xF8), cW = B(0xF4, 0x72, 0xB6);
             double mr = Math.Max(1, hRd.Max()), mw = Math.Max(1, hWr.Max());
-            wykres.Children.Add(new Rectangle { Width = w, Height = dH, Fill = B(0x0F, 0x12, 0x19) }); Canvas.SetLeft(wykres.Children[wykres.Children.Count - 1], x0); Canvas.SetTop(wykres.Children[wykres.Children.Count - 1], d0);
-            wykres.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = dm, Y2 = dm, Stroke = siatka });
+            cv.Children.Add(new Rectangle { Width = w, Height = dH, Fill = B(0x0F, 0x12, 0x19) }); Canvas.SetLeft(cv.Children[cv.Children.Count - 1], x0); Canvas.SetTop(cv.Children[cv.Children.Count - 1], d0);
+            cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = dm, Y2 = dm, Stroke = siatka });
             Polygon Pole(double[] a, double mx, int kier, Brush c) { var pg = new Polygon { Fill = c, Opacity = 0.75 }; pg.Points.Add(new Point(x0, dm)); for (int i = 0; i < n; i++) pg.Points.Add(new Point(X(i), dm + kier * (dH / 2 - 1) * a[(hPos + i) % n] / mx)); pg.Points.Add(new Point(x0 + w, dm)); return pg; }
-            wykres.Children.Add(Pole(hRd, mr, -1, cR)); wykres.Children.Add(Pole(hWr, mw, 1, cW));
+            cv.Children.Add(Pole(hRd, mr, -1, cR)); cv.Children.Add(Pole(hWr, mw, 1, cW));
             { var o = Os("odczyt", x0 - 4, d0 + 6, -1); o.Foreground = cR; o = Os("zapis", x0 - 4, d0 + dH - 6, -1); o.Foreground = cW; }
             double rT = hRd[(hPos + n - 1) % n], wT = hWr[(hPos + n - 1) % n];   // po prawej: teraz (skala paska - największy z 2 minut, w okienku pod kursorem)
             { var o = Os(rT.ToString(rT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + 6, 1); o.Foreground = cR; o = Os(wT.ToString(wT < 10 ? "0.0" : "0"), x0 + w + 4, d0 + dH - 6, 1); o.Foreground = cW; } Os("MB/s", x0 + w + 4, dm, 1);
@@ -628,7 +636,7 @@ namespace VelivoProcesor
             for (int i = 1; i < n; i++)
             {
                 int c = hPb[(hPos + i) % n], c0 = hPb[(hPos + i - 1) % n]; if (c <= c0) continue;
-                wykres.Children.Add(new Line { X1 = X(i), X2 = X(i), Y1 = y0, Y2 = y0 + h, Stroke = Ok, StrokeThickness = 1, Opacity = 0.8 });
+                cv.Children.Add(new Line { X1 = X(i), X2 = X(i), Y1 = y0, Y2 = y0 + h, Stroke = Ok, StrokeThickness = 1, Opacity = 0.8 });
             }
             var lt = L(Warn, 1); lt.StrokeDashArray = new DoubleCollection { 3, 2 };
             // procesor: jedna linia w kolorze trybu w danej chwili (zielona Cichy, żółta Zrównoważony, czerwona Turbo) - odcinki stykają się w punktach
@@ -650,12 +658,12 @@ namespace VelivoProcesor
             }
             foreach (var pl in linie)
                 if (pl.Points.Count > 1)
-                    wykres.Children.Add(new System.Windows.Shapes.Path { Data = Gladka(pl.Points, y0, y0 + h), Stroke = pl.Stroke, StrokeThickness = pl.StrokeThickness, StrokeDashArray = pl.StrokeDashArray, Opacity = pl.Opacity,
+                    cv.Children.Add(new System.Windows.Shapes.Path { Data = Gladka(pl.Points, y0, y0 + h), Stroke = pl.Stroke, StrokeThickness = pl.StrokeThickness, StrokeDashArray = pl.StrokeDashArray, Opacity = pl.Opacity,
                         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
             // 🖱 kursor: pionowa linia i okienko z wartościami z tamtej chwili
-            if (wykresKursor < x0 || wykresKursor > x0 + w) return;
-            int hi = (int)Math.Round((wykresKursor - x0) * (n - 1) / w), jh = (hPos + hi) % n, sek = n - 1 - hi; double xk = X(hi);
-            wykres.Children.Add(new Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = d0 + dH, Stroke = Fg, StrokeDashArray = new DoubleCollection { 3, 2 } });
+            if (kur < x0 || kur > x0 + w) return;
+            int hi = (int)Math.Round((kur - x0) * (n - 1) / w), jh = (hPos + hi) % n, sek = n - 1 - hi; double xk = X(hi);
+            cv.Children.Add(new Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = d0 + dH, Stroke = Fg, StrokeDashArray = new DoubleCollection { 3, 2 } });
             var tb = T("", 11.5, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
             void Wiersz(Brush c, string t) { tb.Inlines.Add(new System.Windows.Documents.Run("\n● ") { Foreground = c }); tb.Inlines.Add(new System.Windows.Documents.Run(t)); }
             tb.Inlines.Add(new System.Windows.Documents.Run(sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") { Foreground = Dim, FontWeight = FontWeights.Normal });
@@ -666,7 +674,40 @@ namespace VelivoProcesor
             if (hi > 0 && hPb[jh] > hPb[(hPos + hi - 1) % n]) Wiersz(Ok, "ProBalance uspokoił program w tle");
             var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
             bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 2); wykres.Children.Add(bx);
+            Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 2); cv.Children.Add(bx);
+        }
+        // 📈 widżet na pulpicie: ten sam wykres „Ostatnie 2 minuty” co w oknie (z legendą i wartościami po najechaniu), przeciągany, pozycja i „na wierzchu” zapamiętane
+        Window widzet; Canvas wCanvas; double wKursor = -1;
+        void Widzet(bool on)
+        {
+            s.Put("widzet", on ? "1" : "0");
+            if (!on) { widzet?.Hide(); return; }
+            if (widzet == null)
+            {
+                var sp = new StackPanel();
+                var hd = T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold); sp.Children.Add(hd);
+                wCanvas = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; sp.Children.Add(wCanvas);
+                wCanvas.MouseMove += (a, e) => { wKursor = e.GetPosition(wCanvas).X; Rysuj(wCanvas, wKursor); }; wCanvas.MouseLeave += (a, e) => { wKursor = -1; Rysuj(wCanvas, wKursor); };
+                wCanvas.SizeChanged += (a, e) => Rysuj(wCanvas, wKursor);
+                sp.Children.Add(Legenda());
+                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Child = sp };
+                double.TryParse(s.Get("widzet-x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x);
+                double.TryParse(s.Get("widzet-y"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y);
+                var wa = SystemParameters.WorkArea; const double W = 390;
+                bool jest = s.Get("widzet-x") != null && x > SystemParameters.VirtualScreenLeft - 100 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50 && y > SystemParameters.VirtualScreenTop - 20 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
+                widzet = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Width = W, SizeToContent = SizeToContent.Height,
+                    Topmost = s.Get("widzet-wierzch", "1") == "1", Title = "Velivo Procesor – wykres", Content = bx, Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16, WindowStartupLocation = WindowStartupLocation.Manual };
+                bx.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) { Pokaz(); return; } try { widzet.DragMove(); } catch (Exception) { } s.Put("widzet-x", widzet.Left.ToString(System.Globalization.CultureInfo.InvariantCulture)); s.Put("widzet-y", widzet.Top.ToString(System.Globalization.CultureInfo.InvariantCulture)); };
+                bx.ToolTip = "Przeciągnij – przesuń · dwuklik – okno Velivo Procesor · prawy przycisk – ustawienia";
+                var cm = new ContextMenu();
+                MenuItem Mi(string h, Action a2) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a2(); cm.Items.Add(i); return i; }
+                var top = Mi("Zawsze na wierzchu", () => { widzet.Topmost = !widzet.Topmost; s.Put("widzet-wierzch", widzet.Topmost ? "1" : "0"); }); top.IsCheckable = true;
+                cm.Opened += (o, e) => top.IsChecked = widzet.Topmost;
+                Mi("🪟 Otwórz okno Velivo Procesor", Pokaz);
+                Mi("✕ Schowaj widżet", () => Widzet(false));
+                bx.ContextMenu = cm;
+            }
+            widzet.Show(); Rysuj(wCanvas, wKursor);
         }
         // krzywa przez punkty (Catmull-Rom → Béziera): gładkie przejścia zamiast kantów, bez wychodzenia poza wykres
         static Geometry Gladka(PointCollection p, double gora, double dol)

@@ -1,9 +1,9 @@
-Velivo – Copyright (c) 2026 andro (github.com/mic0078). Wszelkie prawa zastrzeżone. / All rights reserved.
+Velivo – Copyright (c) 2026 MichAel (andro, github.com/mic0078). Wszelkie prawa zastrzeżone. / All rights reserved.
 
 POLSKI
 
 1. Program Velivo, jego kod źródłowy, wygląd, ikony, teksty i dokumentacja są utworem
-   chronionym prawem autorskim. Właścicielem wszystkich praw jest andro (github.com/mic0078).
+   chronionym prawem autorskim. Właścicielem wszystkich praw jest MichAel (andro, github.com/mic0078).
 2. Wolno: pobrać, zainstalować i bezpłatnie używać Velivo na własnych komputerach,
    także w celach zawodowych.
 3. Bez pisemnej zgody autora nie wolno: kopiować ani rozpowszechniać kodu źródłowego
@@ -12,11 +12,19 @@ POLSKI
 4. Nazwa „Velivo” i logo Velivo są oznaczeniami autora (zobacz TRADEMARKS.md).
 5. Program jest udostępniany „tak jak jest”, bez gwarancji. Autor nie odpowiada za szkody
    wynikłe z jego używania.
+6. Autorstwo: pomysł, projekt, wymagania, decyzje, testy i kierowanie całym projektem Velivo
+   (w tym silnikiem dźwięku „Velivo Sonic by MichAel”) – MichAel. Kod powstawał z pomocą
+   sztucznej inteligencji Claude (firmy Anthropic) jako narzędzia, pod kierunkiem i na
+   polecenie autora. Wszystkie prawa do Velivo należą do autora. Anthropic nie jest
+   współautorem ani współwłaścicielem Velivo i nie popiera ani nie sygnuje tego programu;
+   „Claude” i „Anthropic” są znakami Anthropic.
+7. Elementy innych autorów dołączone do Velivo (np. biblioteki) podlegają własnym
+   licencjom, dołączonym w ich folderach.
 
 ENGLISH
 
 1. The Velivo program, its source code, design, icons, texts and documentation are
-   copyrighted works. All rights belong to andro (github.com/mic0078).
+   copyrighted works. All rights belong to MichAel (andro, github.com/mic0078).
 2. You may download, install and use Velivo free of charge on your own computers,
    including for work.
 3. Without the author's written permission you may not copy or distribute the source code
@@ -25,3 +33,11 @@ ENGLISH
 4. The name "Velivo" and the Velivo logo are the author's marks (see TRADEMARKS.md).
 5. The program is provided "as is", without warranty. The author is not liable for any
    damage resulting from its use.
+6. Authorship: the idea, design, requirements, decisions, testing and direction of the whole
+   Velivo project (including the "Velivo Sonic by MichAel" sound engine) – MichAel. The code
+   was written with the help of the Claude artificial intelligence (by Anthropic) as a tool,
+   under the author's direction and instructions. All rights to Velivo belong to the author.
+   Anthropic is not a co-author or co-owner of Velivo and does not endorse or sponsor this
+   program; "Claude" and "Anthropic" are trademarks of Anthropic.
+7. Third-party components included with Velivo (e.g. libraries) are subject to their own
+   licenses, included in their folders.

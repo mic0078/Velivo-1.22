@@ -5,11 +5,7 @@ namespace Velivo
     //          Pilot (telefon steruje odtwarzaczem), Kanapa, nagrywanie TV, Oglądaj razem. Reszta Velivo - bezpłatna.
     internal static class Edycja
     {
-#if PODSTAWOWA
-        public static readonly bool Premium = false;
-#else
-        public static readonly bool Premium = true;   // readonly zamiast const - bez ostrzeżeń „nieosiągalny kod” w obu edycjach
-#endif
+        public static bool Premium => Pakiet.MaPremium;   // 💎 1.24: z licencji (Pakiet.cs) - Free / Próba / Premium / Dożywotnie
     }
 
     public partial class MainWindow
@@ -18,7 +14,7 @@ namespace Velivo
         internal bool PremiumOk(string co)
         {
             if (Edycja.Premium) return true;
-            ShowToast("💎 " + co + L.T(" – w Velivo Premium"), null); return false;
+            ShowToast("💎 " + co + L.T(" – w Velivo Premium (próba 14 dni się skończyła – Velivo Centrum → 💎 Licencja)"), null); return false;
         }
     }
 }

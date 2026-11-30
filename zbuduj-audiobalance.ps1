@@ -4,7 +4,7 @@
 # Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) w instalatorze.
 param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.23 bez wbudowanego .NET (wspolny .NET 10)
 $ErrorActionPreference = 'Stop'
-$wer = if ($WspolnyNet) { '1.23' } else { '1.22' }
+$wer = if ($WspolnyNet) { '1.24' } else { '1.22' }
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }
 $repo = $PSScriptRoot
 Set-Location $repo

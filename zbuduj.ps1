@@ -6,7 +6,7 @@ param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$Wspoln
 $ErrorActionPreference = 'Stop'
 # -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-$wer = if ($WspolnyNet) { '1.23' } else { '1.22' }
+$wer = if ($WspolnyNet) { '1.24' } else { '1.22' }
 function Buduj($n) { return $Tylko.Count -eq 0 -or ($Tylko -contains $n) }
 if ($Tylko.Count -gt 0) { Write-Host ("Tylko: " + ($Tylko -join ', ')) -ForegroundColor Cyan }
 Set-Location $PSScriptRoot

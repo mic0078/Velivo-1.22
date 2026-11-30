@@ -241,7 +241,7 @@ namespace Velivo
             { "Wykryte wtyczki VST3 na tym komputerze – zaznacz, aby włączyć w łańcuchu, odznacz, aby wyłączyć", "VST3 plugins found on this computer – tick to switch on in the chain, untick to switch off" },
             { "zamknęła Velivo przy wczytywaniu – usunięta z łańcucha", "closed Velivo while loading – removed from the chain" },
             { "🎤 Mój głos (XTTS)", "🎤 My voice (XTTS)" },
-            { " – w Velivo Premium", " – in Velivo Premium" },
+            { " – w Velivo Premium (próba 14 dni się skończyła – Velivo Centrum → 💎 Licencja)", " – in Velivo Premium (the 14-day trial has ended – Velivo Centrum → 💎 Licence)" },
             { "🛋 Kanapa", "🛋 Couch" },
             { "⏺ Nagrywanie TV", "⏺ TV recording" },
             { "👥 Oglądaj razem", "👥 Watch together" },

@@ -279,16 +279,21 @@ namespace VelivoSchowek
         }
 
         // ---------- router (UPnP): port 41940–41949 na ten komputer, adres internetowy ----------
+        // kolejność (wszystko samo): 1) własny port Schowka przez UPnP, 2) port serwera Velivo na tym komputerze, 3) mój komputer w domu z portem (tunel)
+        static bool Zapas()
+        {
+            if (SprawdzVelivo()) { Stan = "✅ dostępny z internetu przez port serwera Velivo (" + HostDomu + ":" + Velivo.VelivoWspolne.SerwerPort() + ") – sprawdzone połączeniem"; return true; }
+            if (Posrednik() is string pn) { Stan = "✅ dostępny z internetu przez " + pn + " (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"; return true; }
+            return false;
+        }
         static void Router()
         {
-            // 🤝 najpierw port serwera Velivo (już otwarty i sprawdzony przez Velivo) - wtedy żadnego nowego portu w routerze
-            if (SprawdzVelivo()) { Stan = "✅ dostępny z internetu przez port serwera Velivo (" + HostDomu + ":" + Velivo.VelivoWspolne.SerwerPort() + ") – sprawdzone połączeniem, własny port niepotrzebny"; return; }
             var location = Znajdz();
             if (location == null)
             {   // router nie odpowiada na UPnP: przekierowanie ręczne - sprawdzam przez nazwę domu
                 Otwarty = false;
                 if (Dom.Length > 0) { var (ok, t) = SprawdzWprost(Dom); if (ok) { Stan = "✅ " + t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
-                if (Posrednik() is string pn) { Stan = "✅ dostępny z internetu przez " + pn + " (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"; return; }
+                if (Zapas()) return;
                 Stan = "router nie odpowiada na UPnP (pytałem: " + pytano + ") – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i kliknij „Zapisz i sprawdź”"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
             }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
@@ -298,7 +303,7 @@ namespace VelivoSchowek
                 var st = Regex.Match(s.Value, @"<serviceType>(.*?)</serviceType>").Groups[1].Value.Trim();
                 if (st.Contains("WANIPConnection") || st.Contains("WANPPPConnection")) { svc = st; ctrl = Regex.Match(s.Value, @"<controlURL>(.*?)</controlURL>").Groups[1].Value.Trim(); break; }
             }
-            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; Stan = "router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; Log.Pisz("UPnP: opis " + location + " bez WANIPConnection"); return; }
+            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; if (Zapas()) return; Stan = "router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; Log.Pisz("UPnP: opis " + location + " bez WANIPConnection"); return; }
             var url = new Uri(new Uri(location), ctrl);
             (int, string) Soap(string a, string args)
             {
@@ -327,7 +332,7 @@ namespace VelivoSchowek
                     : "router otworzył port: " + naz + " → ten komputer; sprawdzenie z domu nie przeszło (część routerów nie wpuszcza z domu na własny adres) – potwierdź z telefonu na danych";
                 return;
             }
-            if (Posrednik() is string pn2) { Otwarty = false; Stan = "✅ dostępny z internetu przez " + pn2 + " (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"; return; }
+            Otwarty = false; if (Zapas()) return;
             Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41940–41949 (" + url + ")");
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)

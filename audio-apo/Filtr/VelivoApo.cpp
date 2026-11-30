@@ -95,22 +95,33 @@ class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT
     }
     void Zamknij() { if (most) UnmapViewOfFile(most); if (mapa) CloseHandle(mapa); if (zdarzenie) CloseHandle(zdarzenie); most = nullptr; mapa = zdarzenie = nullptr; }
 public:
-    VelivoApo() { InterlockedIncrement(&g_obiekty); }
-    virtual ~VelivoApo() { Zamknij(); InterlockedDecrement(&g_obiekty); }
-
-    // IUnknown
-    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    // 🧩 agregacja COM: silnik dźwięku Windows tworzy filtr „wewnątrz” swojego obiektu (CreateInstance z pOuter) - bez tego filtr nigdy nie startował
+    struct Wewn : IUnknown
+    {
+        VelivoApo* o = nullptr;
+        STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override { return o->QiWewn(riid, ppv); }
+        STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&o->ref); }
+        STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&o->ref); if (r == 0) delete o; return (ULONG)r; }
+    } wewn;
+    IUnknown* zew = nullptr;   // do kogo idą QueryInterface/AddRef/Release interfejsów filtra: obiekt Windows (agregacja) albo własny
+    explicit VelivoApo(IUnknown* outer) { wewn.o = this; zew = outer ? outer : static_cast<IUnknown*>(&wewn); InterlockedIncrement(&g_obiekty); }
+    HRESULT QiWewn(REFIID riid, void** ppv)
     {
         if (!ppv) return E_POINTER;
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(IAudioProcessingObject)) *ppv = static_cast<IAudioProcessingObject*>(this);
+        if (riid == __uuidof(IUnknown)) { *ppv = static_cast<IUnknown*>(&wewn); wewn.AddRef(); return S_OK; }
+        if (riid == __uuidof(IAudioProcessingObject)) *ppv = static_cast<IAudioProcessingObject*>(this);
         else if (riid == __uuidof(IAudioProcessingObjectRT)) *ppv = static_cast<IAudioProcessingObjectRT*>(this);
         else if (riid == __uuidof(IAudioProcessingObjectConfiguration)) *ppv = static_cast<IAudioProcessingObjectConfiguration*>(this);
         else if (riid == __uuidof(IAudioSystemEffects) || riid == __uuidof(IAudioSystemEffects2)) *ppv = static_cast<IAudioSystemEffects2*>(this);
         else { wchar_t b[40]; Krok(L"Windows pyta o nieobsługiwany interfejs %s", Iid(riid, b)); *ppv = nullptr; return E_NOINTERFACE; }
-        AddRef(); return S_OK;
+        zew->AddRef(); return S_OK;
     }
-    STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
-    STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&ref); if (r == 0) delete this; return (ULONG)r; }
+    virtual ~VelivoApo() { Zamknij(); InterlockedDecrement(&g_obiekty); }
+
+    // IUnknown
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override { return zew->QueryInterface(riid, ppv); }
+    STDMETHODIMP_(ULONG) AddRef() override { return zew->AddRef(); }
+    STDMETHODIMP_(ULONG) Release() override { return zew->Release(); }
 
     // IAudioProcessingObject
     STDMETHODIMP Reset() override { return S_OK; }
@@ -214,9 +225,9 @@ public:
     {
         if (!ppv) return E_POINTER; *ppv = nullptr;
         wchar_t b[40]; Krok(L"Windows tworzy filtr (CreateInstance, interfejs %s, z agregacją: %s)", Iid(riid, b), pOuter ? L"tak" : L"nie");
-        if (pOuter) return CLASS_E_NOAGGREGATION;
-        auto* o = new (std::nothrow) VelivoApo(); if (!o) return E_OUTOFMEMORY;
-        HRESULT hr = o->QueryInterface(riid, ppv); o->Release(); if (FAILED(hr)) Krok(L"tworzenie filtra nieudane: 0x%08X", (unsigned)hr); return hr;
+        if (pOuter && riid != __uuidof(IUnknown)) return CLASS_E_NOAGGREGATION;   // przy agregacji COM wymaga IUnknown
+        auto* o = new (std::nothrow) VelivoApo(pOuter); if (!o) return E_OUTOFMEMORY;
+        HRESULT hr = o->QiWewn(riid, ppv); o->wewn.Release(); if (FAILED(hr)) Krok(L"tworzenie filtra nieudane: 0x%08X", (unsigned)hr); return hr;
     }
     STDMETHODIMP LockServer(BOOL lock) override { if (lock) InterlockedIncrement(&g_blokady); else InterlockedDecrement(&g_blokady); return S_OK; }
 };

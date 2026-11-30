@@ -52,7 +52,7 @@ namespace VelivoProcesor
             return false;
         }
 
-        sealed class Proc { public IntPtr H; public string Name; public long Czas; public int Wysoko, Spokoj; public bool Obnizony, Eco; public uint Profil, Oryg; public double Ost = -1; }
+        sealed class Proc { public IntPtr H; public string Name; public long Czas; public int Wysoko, Spokoj; public bool Obnizony, Eco, Zlec; public uint Profil, Oryg; public double Ost = -1; }
         readonly Dictionary<int, Proc> procs = new Dictionary<int, Proc>();
         readonly int rdzenie = Environment.ProcessorCount; long ostTick; int spokojCalosc;
         public string Opis = ""; public int Liczba;   // co teraz robi - słowami do okna; ile programów w tle uspokojonych (wykres)
@@ -86,8 +86,9 @@ namespace VelivoProcesor
                     else if (x.Profil != 0) { if (GetPriorityClass(x.H) == x.Profil) SetPriorityClass(x.H, x.Oryg == 0 ? Normal : x.Oryg); x.Profil = 0; }
                     if (!GetProcessTimes(x.H, out _, out _, out var k, out var u)) continue;
                     long t = k + u; double proc = dt > 0 && x.Czas > 0 ? (t - x.Czas) / 1e7 / dt / rdzenie * 100 : 0; x.Czas = t; if (dt > 0) x.Ost = proc;   // % całego procesora
+                    x.Zlec = id != fg && Zlecony(id, n, fg, drzewo);
                     if (!wlaczony || chce != 0 || bezPb(n)) { if (x.Obnizony) Przywroc(x); continue; }
-                    bool tlo = id != fg && !Zlecony(id, n, fg, drzewo);
+                    bool tlo = id != fg && !x.Zlec;
                     if (x.Obnizony)
                     {
                         x.Spokoj = proc < 3 ? x.Spokoj + 1 : 0;
@@ -115,7 +116,14 @@ namespace VelivoProcesor
             catch (Exception) { return new HashSet<string>(); }
         }
         // 🎓 do nauki programów: obciążenie samego procesu na wierzchu w % jednego rdzenia (program liczący jednym wątkiem = 100 % - jemu też pomaga Turbo); -1 = nieznane
-        public double RdzenProcesu(int pid) => procs.TryGetValue(pid, out var x) && x.Ost >= 0 ? Math.Min(100, x.Ost * rdzenie) : -1;
+        // razem z pracą, którą ten program zlecił (budowa z terminala: kompilator, pakowanie jednym rdzeniem) - najbardziej obciążony z nich; wcześniej AI widziało tylko
+        // samo okno terminala (prawie 0 %) i wybierało Cichy, który zwalniał właśnie ten jeden pracujący rdzeń
+        public double RdzenProcesu(int pid)
+        {
+            double m = procs.TryGetValue(pid, out var x) && x.Ost >= 0 ? x.Ost : -1;
+            try { foreach (var z in procs.Values.ToList()) if (z.Zlec && z.Ost > m) m = z.Ost; } catch (Exception) { }
+            return m < 0 ? -1 : Math.Min(100, m * rdzenie);
+        }
 
         // tryb wydajności Windows 11 (EcoQoS): włączony = niższy zegar dla programu; wyłączony = Windows decyduje jak zwykle. Windows 10 - nic (zostaje sam priorytet)
         static bool Eco(IntPtr h, bool on)

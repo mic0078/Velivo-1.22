@@ -41,16 +41,31 @@ namespace Velivo
             new Thread(() => { while (showEv != null) { try { if (showEv.WaitOne(1000)) win.Dispatcher.BeginInvoke(new Action(Show)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
             eng.Stopped += () => win.Dispatcher.BeginInvoke(new Action(() => { Status(); retryAt = DateTime.UtcNow.AddSeconds(3); }));
             if (Get("wlaczony") != "0") StartEngine();
-            if (!AbEngine.FiltrZainstalowany() && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: filtr Velivo (zgoda w oknie Windows - wybór użytkownika)
+            if ((!AbEngine.FiltrZainstalowany() || FiltrDoWpiecia()) && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: filtr Velivo (zgoda w oknie Windows - wybór użytkownika)
             if (!hidden || !eng.Running) Show();
         }
 
         DateTime retryAt = DateTime.MaxValue;
         // 🎚 filtr Velivo: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
         static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
+        // 🎚 nowa wersja filtra obok programu (po aktualizacji) albo filtr jeszcze nic nie zapisał - wpięcie od nowa samo, raz na wersję
+        static string FiltrObok => Path.Combine(AppContext.BaseDirectory, "VelivoApo.dll");
+        string FiltrZnak() { try { return File.GetLastWriteTimeUtc(FiltrObok).Ticks.ToString(); } catch (Exception) { return ""; } }
+        bool FiltrDoWpiecia()
+        {
+            try
+            {
+                if (!File.Exists(FiltrObok)) return false;
+                var pf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApo.dll");
+                if (!File.Exists(pf) || !File.ReadAllBytes(pf).SequenceEqual(File.ReadAllBytes(FiltrObok))) return true;
+                var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "APO", "filtr.log");
+                return !File.Exists(log) && Get("filtr-proba") != FiltrZnak();
+            }
+            catch (Exception) { return false; }
+        }
         void FiltrWlacz()
         {
-            var f = FiltrInstalator;
+            var f = FiltrInstalator; Put("filtr-proba", FiltrZnak());
             if (f == null) { status.Text = L.T("● Brak instalatora filtra Velivo (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem"); status.Foreground = Bad; return; }
             try
             {

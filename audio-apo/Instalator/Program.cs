@@ -32,13 +32,14 @@ namespace VelivoApo
             if (args.Contains("--wszystkie"))
             {   // z Audio Balance: bez okna - filtr we wszystkie głośniki; wynik słowami tylko przy błędzie
                 var dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll"); if (!File.Exists(dll)) dll = Path.Combine(Filtr.Folder, "VelivoApo.dll");
+                Filtr.Raport("start wpinania we wszystkie wyjścia (" + dll + ")");
                 try
                 {   // jeden krok, bez restartu komputera: stary Audio Balance zamknięty, Windows z kabla na prawdziwe urządzenie, VB-CABLE odinstalowany po cichu, filtr we wszystkie wyjścia
                     foreach (var p in Process.GetProcessesByName("VelivoAudioBalance")) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
                     Filtr.ZKabla(); Filtr.UsunVbPoCichu();
                     var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku");
                 }
-                catch (Exception ex) { MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }
+                catch (Exception ex) { Filtr.Raport("błąd: " + ex.Message); MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }
                 return;
             }
             var app = new Application();
@@ -105,7 +106,8 @@ namespace VelivoApo
         internal static string WepnijWszystkie(string dllObok)
         {
             var l = Urzadzenia().Where(u => !JestKabel(u)).ToList(); var ok = new List<string>(); var zle = new List<string>();
-            foreach (var u in l) try { Wepnij(u, dllObok, false); ok.Add(u.Nazwa); } catch (Exception ex) { zle.Add(u.Nazwa + " (" + ex.Message + ")"); }
+            foreach (var u in l) try { Wepnij(u, dllObok, false); ok.Add(u.Nazwa); } catch (Exception ex) { zle.Add(u.Nazwa + " (" + ex.Message + ")"); Raport(u.Nazwa + ": NIE wpięty – " + ex.Message); }
+            if (l.Count == 0) Raport("nie znaleziono żadnych głośników ani słuchawek");
             if (ok.Count > 0) { Restart(); Raport("usługi dźwięku uruchomione od nowa – teraz Windows powinien wczytać filtr (wpis „plik filtra załadowany”)"); }
             return "Filtr wpięty: " + (ok.Count > 0 ? string.Join(", ", ok) : "nigdzie") + (zle.Count > 0 ? ". Nie udało się: " + string.Join(", ", zle) : "") + ".";
         }

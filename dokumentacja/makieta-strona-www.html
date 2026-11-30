@@ -1,0 +1,120 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Velivo – makieta strony</title>
+<style>
+:root{--fg:#ECE8FF;--dim:#B5AFD8;--card:rgba(18,14,38,.55);--line:rgba(255,255,255,.12);--acc:#7C5CFF;--tq:#22B8D8;--ok:#86EFAC;--gold:#FCD34D}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.55 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F) fixed}
+a{color:inherit;text-decoration:none}.w{max-width:1120px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(14,11,30,.7);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:20px;height:62px}.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+.v{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#7C3AED,#22B8D8);display:grid;place-items:center;font-weight:800}
+nav .m{margin-left:auto;display:flex;gap:20px;color:var(--dim);font-size:15px}nav .m a:hover{color:var(--fg)}
+.btn{display:inline-block;border-radius:12px;padding:12px 20px;font-weight:600;background:var(--acc)}.btn.s{background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.btn.sm{padding:8px 14px;font-size:14px}
+header{padding:80px 0 60px;text-align:center}
+header h1{font-size:clamp(32px,5.5vw,56px);line-height:1.1;margin:0 0 18px}
+header h1 span{background:linear-gradient(90deg,#B79CFF,#22B8D8);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{font-size:19px;color:var(--dim);max-width:720px;margin:0 auto 28px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.mini{color:var(--dim);font-size:13px;margin-top:14px}
+.eko{margin:46px auto 0;max-width:820px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.eko div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 8px;font-size:13px}.eko b{display:block;font-size:24px}
+section{padding:64px 0}h2{font-size:clamp(26px,3.5vw,36px);margin:0 0 10px;text-align:center}.lead{color:var(--dim);text-align:center;max-width:720px;margin:0 auto 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}.card h3{margin:8px 0 6px;font-size:18px}.card p{margin:0;color:var(--dim);font-size:14.5px}
+.ic{font-size:28px}.tag{display:inline-block;font-size:11px;border-radius:8px;padding:2px 8px;background:rgba(252,211,77,.15);color:var(--gold);margin-left:6px;vertical-align:middle}
+.why{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.why .card{display:flex;gap:14px}.why .ic{flex:none}
+.price{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:stretch}
+.price .card{display:flex;flex-direction:column}.price .on{border:2px solid var(--acc);background:rgba(124,92,255,.14)}
+.cena{font-size:34px;font-weight:800;margin:8px 0 2px}.cena small{font-size:15px;color:var(--dim);font-weight:500}
+.price ul{list-style:none;padding:0;margin:14px 0 20px;flex:1}.price li{padding:5px 0;font-size:14.5px;border-bottom:1px solid var(--line)}.price li:before{content:"✓ ";color:var(--ok)}
+.price li.n{color:var(--dim)}.price li.n:before{content:"– ";color:var(--dim)}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}.dl .card{text-align:center}.dl .btn{margin-top:12px;width:100%}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:10px auto;max-width:820px}.faq summary{cursor:pointer;font-weight:600}.faq p{color:var(--dim);margin:10px 0 0}
+.autor{display:flex;gap:22px;align-items:center;max-width:820px;margin:0 auto}.foto{width:110px;height:110px;border-radius:50%;flex:none;background:linear-gradient(135deg,#7C3AED,#22B8D8);display:grid;place-items:center;font-size:40px;font-weight:800}
+footer{border-top:1px solid var(--line);padding:28px 0;color:var(--dim);font-size:14px}footer .w{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+.note{position:fixed;right:12px;bottom:12px;background:#111;border:1px solid var(--gold);color:var(--gold);font-size:12px;border-radius:10px;padding:8px 12px;max-width:260px;z-index:9}
+@media(max-width:820px){nav .m{display:none}.eko{grid-template-columns:repeat(2,1fr)}.price{grid-template-columns:1fr}.autor{flex-direction:column;text-align:center}}
+</style></head><body>
+<div class="note">MAKIETA strony velivo.pl – teksty i ceny do akceptacji, zrzuty ekranu dojdą z programów.</div>
+
+<nav><div class="w"><a class="logo" href="#"><span class="v">V</span>Velivo</a>
+<div class="m"><a href="#moduly">Moduły</a><a href="#dlaczego">Dlaczego Velivo</a><a href="#cennik">Cennik</a><a href="#pobierz">Pobierz</a><a href="#pytania">Pytania</a></div>
+<a class="btn sm" href="#pobierz">Pobierz za darmo</a></div></nav>
+
+<header><div class="w">
+<h1>Twój dom. Twoje dane.<br><span>Jeden ekosystem.</span></h1>
+<p>Velivo to zintegrowany, prywatny ekosystem programów na komputer i telefon – przeglądarka, filmy i telewizja, komunikator, dźwięk, wydajność komputera i Twoje pliki. Wszystko działa razem, przez Twoje własne serwery, bez cudzej chmury.</p>
+<div class="cta"><a class="btn" href="#pobierz">⬇ Pobierz Velivo – za darmo</a><a class="btn s" href="#cennik">💎 Premium – 14 dni za darmo</a></div>
+<div class="mini">Windows 10 i 11 · Android · bez konta w chmurze · bez reklam</div>
+<div class="eko"><div><b>14</b>programów na Windows</div><div><b>4</b>aplikacje na telefon</div><div><b>0</b>cudzych serwerów</div><div><b>1</b>klucz – wszystkie urządzenia</div></div>
+</div></header>
+
+<section id="moduly"><div class="w">
+<h2>Wszystko, czego potrzebujesz – razem</h2>
+<p class="lead">Każdy program działa sam, a razem tworzą jedną całość: sparowane urządzenia ufają sobie i wymieniają dane bez ustawiania.</p>
+<div class="grid">
+<div class="card"><div class="ic">🌐</div><h3>Przeglądarka</h3><p>Blokada reklam i śledzenia, ochrona przed oszustwami, tryb bankowy z sejfem karty, czytanie stron głosem, film na wierzchu.</p></div>
+<div class="card"><div class="ic">🎬</div><h3>Filmy i telewizja</h3><p>Odtwarza każdy format, biblioteka z plakatami, Jellyfin, telewizja z programem, nagrywanie, lektor AI, widok Kanapa na telewizor, pilot w telefonie.</p></div>
+<div class="card"><div class="ic">💬</div><h3>Komunikator</h3><p>Jak WhatsApp, ale prywatnie: wiadomości, pliki bez limitu, głosówki, rozmowy wideo, pomoc zdalna – przez Twój serwer, szyfrowane od nadawcy do odbiorcy.</p></div>
+<div class="card"><div class="ic">🎚</div><h3>Audio Balance + Velivo Sonic <span class="tag">autorski silnik</span></h3><p>Cały dźwięk Windows wyrównany: ciche dialogi głośniej, reklamy i wybuchy ciszej. Własny silnik dźwięku – bez wirtualnych kabli.</p></div>
+<div class="card"><div class="ic">⚙</div><h3>Velivo Procesor</h3><p>AI i SI same dobierają moc: pełna moc, gdy pracujesz, cisza i chłód, gdy można. ProBalance, tryb gry, karta graficzna.</p></div>
+<div class="card"><div class="ic">📋</div><h3>Velivo Schowek</h3><p>Pliki między komputerami i telefonem – w domu i przez internet. Wspólne foldery, lustro, przeciągnij i upuść.</p></div>
+<div class="card"><div class="ic">⌨</div><h3>Klawiatura</h3><p>Polska autokorekta, która nie psuje dobrych słów i uczy się Ciebie – na komputerze i telefonie.</p></div>
+<div class="card"><div class="ic">🧩</div><h3>Narzędzia</h3><p>Centrum z prywatnością Windows, Kopia zapasowa, Firewall, Monitor, Kursory – wszystko w jednym stylu.</p></div>
+</div></div></section>
+
+<section id="dlaczego"><div class="w">
+<h2>Dlaczego Velivo?</h2>
+<p class="lead">Nie kolejna przeglądarka ani odtwarzacz. Ekosystem, który jest Twój.</p>
+<div class="why">
+<div class="card"><div class="ic">🏠</div><div><h3>Twoje serwery, nie cudza chmura</h3><p>Twoje komputery w domu są serwerem dla rozmów, plików i filmów. Kilka naraz – zastępują się same.</p></div></div>
+<div class="card"><div class="ic">🔐</div><div><h3>Szyfrowanie wszędzie</h3><p>Każde połączenie ma własne, jednorazowe klucze. Serwer przekazuje dane, których nie odczyta.</p></div></div>
+<div class="card"><div class="ic">🔗</div><div><h3>Bez ustawiania</h3><p>Sparuj raz – urządzenia znają się same, w domu i w podróży. Porty i zapora ustawiają się same.</p></div></div>
+<div class="card"><div class="ic">👵</div><div><h3>Dla każdego</h3><p>Czytelne okna, komunikaty słowami, duże przyciski. Zrozumie je też osoba, która widzi to pierwszy raz.</p></div></div>
+</div></div></section>
+
+<section id="cennik"><div class="w">
+<h2>Cennik</h2>
+<p class="lead">Jeden instalator. Free jest naprawdę przydatne – nie każdy musi płacić, żeby polubić Velivo. Na start 14 dni pełnego Premium, bez karty.</p>
+<div class="price">
+<div class="card"><h3>🆓 Free</h3><div class="cena">0 zł</div><div class="mini">na zawsze</div>
+<ul><li>Przeglądarka z blokadą reklam</li><li>Filmy i telewizja</li><li>Komunikator z własnym serwerem</li><li>Klawiatura</li><li>Centrum, Monitor, Firewall, Kursory</li><li>Schowek w domu</li><li class="n">Velivo Sonic, AI Procesora</li><li class="n">Lektor AI, Kanapa, Pilot</li></ul>
+<a class="btn s" href="#pobierz">Pobierz</a></div>
+<div class="card on"><h3>💎 Premium</h3><div class="cena">14,99 zł <small>/ mies.</small></div><div class="mini">albo 119 zł / rok</div>
+<ul><li>Wszystko z Free</li><li>Velivo Sonic – cały dźwięk Windows</li><li>AI i SI w Velivo Procesor</li><li>Lektor AI, Kanapa, Pilot, nagrywanie TV</li><li>Kilka serwerów, panel administratora</li><li>Schowek i synchronizacja przez internet</li><li>5 komputerów + telefony</li></ul>
+<a class="btn" href="#">Wypróbuj 14 dni</a></div>
+<div class="card"><h3>♾ Dożywotnie</h3><div class="cena">349 zł</div><div class="mini">jednorazowo, aktualizacje na zawsze</div>
+<ul><li>Wszystko z Premium</li><li>Bez abonamentu</li><li>Wszystkie przyszłe wersje</li><li>5 komputerów + telefony</li><li>Pierwszeństwo w pomocy</li></ul>
+<a class="btn s" href="#">Kup Dożywotnie</a></div>
+</div>
+<p class="mini" style="text-align:center">Licencja działa offline po aktywacji · urządzenia zwalniasz sam jednym kliknięciem · ceny brutto, przykładowe</p>
+</div></section>
+
+<section id="pobierz"><div class="w">
+<h2>Pobierz Velivo</h2>
+<p class="lead">Zacznij od pakietu na komputer – wybierzesz w nim, które programy zainstalować.</p>
+<div class="dl">
+<div class="card"><div class="ic">🪟</div><h3>Velivo dla Windows</h3><p>Pakiet 1.24 · Windows 10 / 11 · wszystkie programy</p><a class="btn" href="#">⬇ Pobierz pakiet</a></div>
+<div class="card"><div class="ic">🤖</div><h3>Velivo na telefon</h3><p>Przeglądarka, filmy i TV, pilot</p><a class="btn s" href="#">Google Play</a></div>
+<div class="card"><div class="ic">💬</div><h3>Velivo Komunikator</h3><p>Android i Windows</p><a class="btn s" href="#">Google Play</a></div>
+<div class="card"><div class="ic">📋</div><h3>Velivo Schowek</h3><p>Pliki telefon ↔ komputer</p><a class="btn s" href="#">Google Play</a></div>
+</div>
+<p class="mini" style="text-align:center">Instrukcja obsługi · lista zmian · licencje bibliotek (THIRD-PARTY-NOTICES)</p>
+</div></section>
+
+<section id="pytania" class="faq"><div class="w">
+<h2>Najczęstsze pytania</h2>
+<details><summary>Czy Velivo wysyła moje dane do kogoś?</summary><p>Nie. Dane zostają na Twoich urządzeniach i Twoich serwerach w domu. Przez internet wszystko jest szyfrowane.</p></details>
+<details><summary>Czy muszę ustawiać router?</summary><p>Zwykle nie – Velivo samo otwiera porty i zaporę. Gdy router tego nie potrafi, program mówi dokładnie, co ustawić.</p></details>
+<details><summary>Co się stanie po 14 dniach próby?</summary><p>Velivo przechodzi na Free. Nic nie znika – dane, ustawienia i rozmowy zostają.</p></details>
+<details><summary>Czy mogę zmienić komputer?</summary><p>Tak – zwalniasz stary komputer jednym kliknięciem i aktywujesz licencję na nowym. Kopia Velivo przenosi wszystkie dane.</p></details>
+<details><summary>Czy Velivo Sonic to sterownik?</summary><p>To autorski silnik dźwięku – filtr w Twoich głośnikach i słuchawkach. Nie tworzy dodatkowych urządzeń i nie wymaga przełączania.</p></details>
+</div></section>
+
+<section><div class="w autor">
+<div class="foto">M</div>
+<div><h2 style="text-align:left">O autorze</h2><p style="color:var(--dim)">Velivo tworzy <b style="color:var(--fg)">MichAel</b> – z potrzeby, żeby technologia służyła ludziom, a nie zbierała ich dane. Każdy program powstaje z myślą o rodzinie i o osobach, które nie muszą znać się na komputerach. Kod powstaje z pomocą sztucznej inteligencji Claude jako narzędzia – pomysł, projekt i decyzje są moje.</p></div>
+</div></section>
+
+<footer><div class="w"><div>© 2026 Velivo · MichAel</div><div style="display:flex;gap:18px"><a href="#">Licencja</a><a href="#">Prywatność</a><a href="#">Kontakt</a><a href="#">Instrukcja</a></div></div></footer>
+</body></html>

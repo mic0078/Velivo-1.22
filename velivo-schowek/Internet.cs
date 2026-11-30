@@ -38,7 +38,16 @@ namespace VelivoSchowek
             if (SprawdzVelivo()) return (true, "✅ Działa przez port serwera Velivo – " + HostDomu + ":" + Velivo.VelivoWspolne.SerwerPort() + " prowadzi z internetu do tego komputera (sprawdzone połączeniem). Własny port w routerze niepotrzebny.");
             var w = SprawdzWprost(wpis); if (w.ok) return w;
             if (Posrednik() is string pn) return (true, "✅ Działa przez " + pn + " – z internetu dochodzi się do tego komputera przez " + pn + " (sprawdzone połączeniem). Własny port w routerze niepotrzebny.");
-            return w;
+            return (false, w.tekst + Czemu());
+        }
+        // dlaczego nie zadziałały drogi automatyczne - słowami, z tym, co zrobić
+        static string Czemu()
+        {
+            var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
+            l.Add(vp == 0 ? "Velivo na tym komputerze nie podało sprawdzonego portu serwera – zaktualizuj Velivo i w oknie 🌍 Rozmowy poza domem kliknij „Zapisz i sprawdź”" : "port serwera Velivo " + vp + " nie przekazał połączenia – zaktualizuj Velivo na tym komputerze");
+            var stare = Siec.Stare.Select(u => u.Nazwa).ToList(); var zPortem = Siec.Urzadzenia.Values.Where(x => (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).Select(x => x.Nazwa).ToList();
+            l.Add(stare.Count > 0 ? "przez " + string.Join(", ", stare) + " się nie da – ma starszą wersję Schowka, zaktualizuj" : zPortem.Count > 0 ? "przez " + string.Join(", ", zPortem) + " nie przeszło – zaktualizuj tam Schowek" : "żaden mój komputer w domu nie ma otwartego portu");
+            return "\nDrogi automatyczne: " + string.Join("; ", l) + ".";
         }
         static (bool ok, string tekst) SprawdzWprost(string wpis)
         {

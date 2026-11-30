@@ -692,12 +692,13 @@ namespace VelivoProcesor
             if (!widzety.TryGetValue(k, out var wd))
             {
                 var sp = new StackPanel(); double kur = -1; Canvas cv; double W;
-                if (k == "gpu") { sp.Children.Add(GpuTytul()); cv = new Canvas { Height = 150, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent }; sp.Children.Add(cv); W = 630; }
-                else { sp.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); cv = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; sp.Children.Add(cv); sp.Children.Add(Legenda()); W = 390; }
+                // sam wykres, bez tytułu i legendy (właściciel: co jest co - pokazuje okienko po najechaniu kursorem)
+                if (k == "gpu") { cv = new Canvas { Height = 150, ClipToBounds = true, Background = Brushes.Transparent }; sp.Children.Add(cv); W = 380; }
+                else { cv = new Canvas { Height = 142, ClipToBounds = true, Background = Brushes.Transparent }; sp.Children.Add(cv); W = 320; }
                 wd = new Wid(); widzety[k] = wd;
                 wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur); else Rysuj(cv, kur); };
                 cv.MouseMove += (a, e) => { kur = e.GetPosition(cv).X; wd.Rys(); }; cv.MouseLeave += (a, e) => { kur = -1; wd.Rys(); }; cv.SizeChanged += (a, e) => wd.Rys();
-                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Child = sp };
+                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4, 4, 6, 2), Child = sp };
                 var ci = System.Globalization.CultureInfo.InvariantCulture;
                 bool okX = double.TryParse(s.Get(p + "-x"), System.Globalization.NumberStyles.Float, ci, out var x), okY = double.TryParse(s.Get(p + "-y"), System.Globalization.NumberStyles.Float, ci, out var y);
                 var wa = SystemParameters.WorkArea;
@@ -706,7 +707,10 @@ namespace VelivoProcesor
                     Topmost = s.Get(p + "-wierzch", "1") == "1", Title = k == "gpu" ? "Velivo Procesor – wykres karty" : "Velivo Procesor – wykres", Content = bx, WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16 + (k == "gpu" ? 260 : 0) };
                 bx.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) { if (k == "gpu") OknoGpu(); else Pokaz(); return; } try { w.DragMove(); } catch (Exception) { } s.Put(p + "-x", w.Left.ToString(ci)); s.Put(p + "-y", w.Top.ToString(ci)); };
-                bx.ToolTip = "Przeciągnij – przesuń · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
+                bx.ToolTip = "Przeciągnij – przesuń · rolka myszki – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
+                // 🖱 rolka: przezroczystość 25–100 % (zapamiętana osobno dla każdego widżetu)
+                w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;
+                bx.MouseWheel += (a, e) => { w.Opacity = Math.Round(Math.Max(0.25, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.05 : -0.05))), 2); s.Put(p + "-przezr", w.Opacity.ToString(ci)); e.Handled = true; };
                 var cm = new ContextMenu();
                 MenuItem Mi(string h, Action a2) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a2(); cm.Items.Add(i); return i; }
                 var top = Mi("Zawsze na wierzchu", () => { w.Topmost = !w.Topmost; s.Put(p + "-wierzch", w.Topmost ? "1" : "0"); }); top.IsCheckable = true;

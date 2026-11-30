@@ -20,7 +20,39 @@ namespace VelivoSchowek
         internal static int Port; internal static string IpZew;
         internal static volatile string Stan = "sprawdzam router…"; internal static volatile bool Otwarty;
         static string PlikUrz => Path.Combine(Log.Dir, "urzadzenia.json");
-        internal static string Dom { get => Ustawienia.Get_("dom") ?? ""; set { Ustawienia.Put("dom", (value ?? "").Trim()); } }
+        internal static string Dom { get => Ustawienia.Get_("dom") ?? ""; set { Ustawienia.Put("dom", Czysty(value) ?? ""); } }
+        // nazwa domu z wpisu: bez http://, ścieżki i portu (port dokłada program); null = to nie jest nazwa ani adres
+        internal static string Czysty(string v)
+        {
+            v = (v ?? "").Trim().ToLowerInvariant(); if (v.Length == 0) return "";
+            v = Regex.Replace(v, @"^[a-z]+://", ""); int i = v.IndexOf('/'); if (i >= 0) v = v.Substring(0, i); i = v.IndexOf(':'); if (i >= 0) v = v.Substring(0, i);
+            return v.Length < 120 && Regex.IsMatch(v, @"^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$") ? v : null;
+        }
+        // ✅ sprawdzenie słowami: czy nazwa istnieje, czy wskazuje na dom i czy przez nią (z internetu) dochodzi się do TEGO komputera
+        internal static (bool ok, string tekst) Sprawdz(string wpis)
+        {
+            var dom = Czysty(wpis);
+            if (dom == null) return (false, "❌ „" + wpis + "” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu).");
+            int p = Port > 0 ? Port : int.Parse(Pref());
+            if (dom.Length == 0) return (Otwarty, Otwarty ? "✅ Działa bez nazwy – adres IP domu " + IpZew + ":" + p : "Puste – wpisz nazwę domu (np. z No-IP), żeby sprawdzić.");
+            IPAddress[] ips; try { ips = Dns.GetHostAddresses(dom).Where(a => a.AddressFamily == AddressFamily.InterNetwork).ToArray(); } catch (Exception) { ips = new IPAddress[0]; }
+            if (ips.Length == 0) return (false, "❌ Nazwa „" + dom + "” nie istnieje w internecie – sprawdź pisownię (np. n5plus.ddns.net).");
+            string ostrz = IpZew != null && !ips.Any(a => a.ToString() == IpZew) ? " Uwaga: nazwa wskazuje na " + ips[0] + ", a router podaje adres domu " + IpZew + " – zaktualizuj No-IP." : "";
+            try
+            {
+                using (var c = Polacz(dom + ":" + p, 6000))
+                {
+                    var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); var r = Siec.OdbierzJson(s);
+                    if (r["id"] as string == Siec.MojeId) { Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString()); return (true, "✅ Działa – " + dom + ":" + p + " prowadzi z internetu do tego komputera." + ostrz); }
+                    var kto = Siec.Urzadzenia.TryGetValue(r["id"] as string ?? "", out var u) ? u.Nazwa : "inny komputer";
+                    return (false, "⚠ " + dom + ":" + p + " prowadzi do " + kto + ", nie do tego komputera – ustaw w routerze przekierowanie TCP " + p + " → " + Lokalny() + ":" + Siec.Port + "." + ostrz);
+                }
+            }
+            catch (Exception)
+            {
+                return (false, "❌ Nazwa wskazuje na " + ips[0] + ", ale port " + p + " nie prowadzi do tego komputera – " + (Otwarty ? "router może nie wpuszczać z domu na własny adres; sprawdź z telefonu na danych komórkowych." : "ustaw w routerze przekierowanie TCP " + p + " → " + Lokalny() + ":" + Siec.Port + " (albo włącz UPnP).") + ostrz);
+            }
+        }
 
         // moje adresy z internetu (do „jestem”) – tylko gdy port w routerze działa
         internal static List<string> MojeAdresy()
@@ -34,7 +66,7 @@ namespace VelivoSchowek
         {
             Wczytaj();
             var zmianaSieci = new AutoResetEvent(false); System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (o, e) => { Otwarty = false; zmianaSieci.Set(); };   // inna sieć (laptop wyszedł z domu) - stary adres już nie mój
-            new Thread(() => { while (true) { try { Router(); } catch (Exception ex) { Otwarty = false; Stan = "nie udało się sprawdzić routera (" + ex.Message + ")"; Log.Pisz("router: " + ex.Message); } zmianaSieci.WaitOne(TimeSpan.FromMinutes(10)); Thread.Sleep(3000); } }) { IsBackground = true, Name = "Schowek router" }.Start();
+            new Thread(() => { while (true) { try { Router(); } catch (Exception ex) { Otwarty = false; Stan = "nie udało się sprawdzić routera (" + ex.Message + ")"; Log.Pisz("router: " + ex.Message); } zmianaSieci.WaitOne(TimeSpan.FromMinutes(Otwarty ? 10 : 1)); Thread.Sleep(3000); } }) { IsBackground = true, Name = "Schowek router" }.Start();
             new Thread(() => { while (true) { try { Zdalne(); } catch (Exception ex) { Log.Pisz("internet: " + ex.Message); } Thread.Sleep(15000); } }) { IsBackground = true, Name = "Schowek internet" }.Start();
             new Thread(() => { while (true) { try { Zwrotne(); } catch (Exception) { } Thread.Sleep(2000); } }) { IsBackground = true, Name = "Schowek zwrotne" }.Start();
         }
@@ -150,6 +182,12 @@ namespace VelivoSchowek
             throw new IOException(u.Nazwa + " poza domem – brak połączenia zwrotnego");
         }
 
+        // id komputera, który odpowiada pod adresem z internetu (null - nikt)
+        static string Ping(string host, int p)
+        {
+            if (string.IsNullOrEmpty(host)) return null;
+            try { using (var c = Polacz(host + ":" + p, 6000)) { var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); return Siec.OdbierzJson(s)["id"] as string; } } catch (Exception) { return null; }
+        }
         internal static TcpClient Polacz(string adr, int ms)
         {
             int i = adr.LastIndexOf(':'); var host = adr.Substring(0, i); int port = int.Parse(adr.Substring(i + 1));
@@ -162,20 +200,13 @@ namespace VelivoSchowek
         // ---------- router (UPnP): port 41940–41949 na ten komputer, adres internetowy ----------
         static void Router()
         {
-            string location = null;
-            using (var udp = new UdpClient(AddressFamily.InterNetwork))
-            {
-                udp.Client.ReceiveTimeout = 3000;
-                var req = Encoding.ASCII.GetBytes("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n");
-                udp.Send(req, req.Length, new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900));
-                var end = DateTime.UtcNow.AddSeconds(3);
-                while (location == null && DateTime.UtcNow < end)
-                {
-                    try { IPEndPoint ep = null; var m = Regex.Match(Encoding.ASCII.GetString(udp.Receive(ref ep)), @"(?im)^location:\s*(\S+)"); if (m.Success) location = m.Groups[1].Value; }
-                    catch (SocketException) { break; }
-                }
+            var location = Znajdz();
+            if (location == null)
+            {   // router nie odpowiada na UPnP: przekierowanie ręczne - sprawdzam przez nazwę domu
+                Otwarty = false;
+                if (Dom.Length > 0) { var (ok, t) = Sprawdz(Dom); if (ok) { Stan = t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
+                Stan = "router nie odpowiada na UPnP – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i wpisz nazwę domu poniżej"; return;
             }
-            if (location == null) { Otwarty = false; Stan = "router bez UPnP – poza domem ustaw w routerze przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; return; }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
             string svc = null, ctrl = null;
             foreach (Match s in Regex.Matches(desc, @"<service>(.*?)</service>", RegexOptions.Singleline))
@@ -207,10 +238,52 @@ namespace VelivoSchowek
                     "</NewInternalPort><NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>Velivo Schowek</NewPortMappingDescription><NewLeaseDuration>0</NewLeaseDuration>");
                 if (c2 != 200) continue;
                 Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString());
-                Stan = "otwarty: " + (IpZew ?? "?") + ":" + p + (Dom.Length > 0 ? " (" + Dom + ")" : "") + " → ten komputer";
+                var naz = (Dom.Length > 0 ? Dom : IpZew ?? "?") + ":" + p;
+                Stan = Ping((Dom.Length > 0 ? Dom : IpZew) ?? "", p) == Siec.MojeId ? "✅ otwarty i dostępny z internetu: " + naz + " → ten komputer (sprawdzone połączeniem)"
+                    : "router otworzył port: " + naz + " → ten komputer; sprawdzenie z domu nie przeszło (część routerów nie wpuszcza z domu na własny adres) – potwierdź z telefonu na danych";
                 return;
             }
             Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port;
+        }
+        // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
+        static string Znajdz()
+        {
+            var st = new[] { "urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:2", "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1" };
+            var karty = new List<(IPAddress Ja, IPAddress Brama)>();
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                var pr = ni.GetIPProperties(); var gw = pr.GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any));
+                if (gw == null) continue;
+                foreach (var a in pr.UnicastAddresses) if (a.Address.AddressFamily == AddressFamily.InterNetwork) karty.Add((a.Address, gw));
+            }
+            var klienci = new List<UdpClient>();
+            try
+            {
+                foreach (var (ja, brama) in karty)
+                    try
+                    {
+                        var u = new UdpClient(new IPEndPoint(ja, 0)); klienci.Add(u);
+                        foreach (var s in st)
+                        {
+                            var req = Encoding.ASCII.GetBytes("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + s + "\r\n\r\n");
+                            u.Send(req, req.Length, new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900)); u.Send(req, req.Length, new IPEndPoint(brama, 1900));
+                        }
+                    }
+                    catch (Exception) { }
+                var end = DateTime.UtcNow.AddSeconds(4);
+                while (DateTime.UtcNow < end)
+                {
+                    foreach (var u in klienci)
+                        while (u.Available > 0)
+                        {
+                            try { IPEndPoint ep = null; var m = Regex.Match(Encoding.ASCII.GetString(u.Receive(ref ep)), @"(?im)^location:\s*(\S+)"); if (m.Success) return m.Groups[1].Value; } catch (Exception) { break; }
+                        }
+                    Thread.Sleep(100);
+                }
+                return null;
+            }
+            finally { foreach (var u in klienci) u.Close(); }
         }
         static string Pref() { int.TryParse(Ustawienia.Get_("port-internet"), out var p); return (p >= PortOd && p <= PortDo ? p : PortOd).ToString(); }
         static string Lokalny() { try { using (var u = new UdpClient(AddressFamily.InterNetwork)) { u.Connect("192.0.2.1", 9); return ((IPEndPoint)u.Client.LocalEndPoint).Address.ToString(); } } catch (Exception) { return "ten komputer"; } }

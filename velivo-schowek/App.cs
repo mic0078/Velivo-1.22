@@ -252,6 +252,16 @@ namespace VelivoSchowek
             var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.4)); t.Triggers.Add(off); return t;
         }
         static Button Btn(string t, Action a, Brush bg = null, string tip = null) { var b = new Button { Content = t, Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon(), ToolTip = tip }; b.Click += (s, e) => a(); return b; }
+        // pole tekstowe bez systemowego podświetlenia po najechaniu (biała / niebieska ramka Windows) - ramka Velivo, przy pisaniu kolor akcentu
+        static ControlTemplate Pole()
+        {
+            var t = new ControlTemplate(typeof(TextBox)); var bd = new FrameworkElementFactory(typeof(Border), "bd"); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(5)); bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            bd.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+            bd.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+            var sv = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost"); sv.SetBinding(Control.PaddingProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent }); bd.AppendChild(sv); t.VisualTree = bd;
+            var f = new Trigger { Property = UIElement.IsKeyboardFocusWithinProperty, Value = true }; f.Setters.Add(new Setter(Border.BorderBrushProperty, Accent, "bd")); t.Triggers.Add(f);
+            var h = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; h.Setters.Add(new Setter(Border.BorderBrushProperty, Velivo.VelivoTlo.Zaznaczone, "bd")); t.Triggers.Add(h); return t;
+        }
         static ControlTemplate Przelacznik()
         {
             var t = new ControlTemplate(typeof(CheckBox)); var dp = new FrameworkElementFactory(typeof(DockPanel)); dp.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
@@ -393,8 +403,19 @@ namespace VelivoSchowek
             sp.Children.Add(Txt("Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.", 11.5, Dim));
             netT = Txt("", 12, Fg); sp.Children.Add(netT);
             var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt("Adres domu (nazwa):  ", 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
-            var dom = new TextBox { Text = Internet.Dom, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
-            dom.LostFocus += (a, e) => { Internet.Dom = dom.Text; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); }; domP.Children.Add(dom); sp.Children.Add(domP);
+            var dom = new TextBox { Text = Internet.Dom, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
+            var wynik = Txt("", 12, Dim); Button zap = null;
+            async void ZapiszDom()
+            {
+                var t = dom.Text; var cz = Internet.Czysty(t);
+                if (cz == null) { wynik.Text = "❌ „" + t + "” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."; wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
+                Internet.Dom = cz; dom.Text = cz; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie());
+                wynik.Text = "Sprawdzam…"; wynik.Foreground = Dim; zap.IsEnabled = false;
+                var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); zap.IsEnabled = true;
+                wynik.Text = "Zapisano. " + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad;
+            }
+            zap = Btn("💾 Zapisz i sprawdź", ZapiszDom, Accent, "Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera"); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
+            zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; sp.Children.Add(domP); sp.Children.Add(wynik);
             sp.Children.Add(Txt("Nazwa (np. z No-IP) pomaga, gdy operator zmieni adres IP domu. Nie musisz jej wpisywać – wystarczy, że laptop był choć raz w domu.", 11.5, Dim));
             sp.Children.Add(Txt("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek.", 12, Dim));
             sp.Children.Add(Txt("\n🔗 Parowanie komputerów", 13.5, Fg, true));
@@ -408,7 +429,7 @@ namespace VelivoSchowek
 
         void Odswiez()
         {
-            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Otwarty ? Ok : Dim; }
+            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; }
             var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -72,6 +72,9 @@ namespace VelivoSchowek
             }
             catch (Exception)
             {
+                // port otwarty (ktoś przyjął połączenie), ale to nie ten komputer z nowym Schowkiem - inny komputer w domu albo starsza wersja
+                bool otwarty = false; try { using (var t = new TcpClient()) { var ar = t.BeginConnect(dom, p, null, null); otwarty = ar.AsyncWaitHandle.WaitOne(5000) && t.Connected; } } catch (Exception) { }
+                if (otwarty) return (false, "⚠ Port " + p + " jest otwarty, ale prowadzi do innego komputera albo do starszej wersji Schowka – w routerze przekierowanie TCP " + p + " ma wskazywać ten komputer: " + Lokalny() + ":" + Siec.Port + " (sprawdź adres i port wewnętrzny)." + ostrz);
                 return (false, "❌ Nazwa wskazuje na " + ips[0] + ", ale port " + p + " nie prowadzi do tego komputera – " + (Otwarty ? "router może nie wpuszczać z domu na własny adres; sprawdź z telefonu na danych komórkowych." : "ustaw w routerze przekierowanie TCP " + p + " → " + Lokalny() + ":" + Siec.Port + " (albo włącz UPnP).") + ostrz);
             }
         }

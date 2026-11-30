@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VelivoApoInstalator")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.23.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.23+6dce586fa8760fde077bc0ca519a562110a8d3af")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.23+3b27f7b40b43027fb7dc93f4d7396b99c1c87252")]
 [assembly: System.Reflection.AssemblyProductAttribute("VelivoApoInstalator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VelivoApoInstalator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.23.0.0")]

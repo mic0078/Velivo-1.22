@@ -106,7 +106,7 @@ namespace VelivoApo
         {
             var l = Urzadzenia().Where(u => !JestKabel(u)).ToList(); var ok = new List<string>(); var zle = new List<string>();
             foreach (var u in l) try { Wepnij(u, dllObok, false); ok.Add(u.Nazwa); } catch (Exception ex) { zle.Add(u.Nazwa + " (" + ex.Message + ")"); }
-            if (ok.Count > 0) Restart();
+            if (ok.Count > 0) { Restart(); Raport("usługi dźwięku uruchomione od nowa – teraz Windows powinien wczytać filtr (wpis „plik filtra załadowany”)"); }
             return "Filtr wpięty: " + (ok.Count > 0 ? string.Join(", ", ok) : "nigdzie") + (zle.Count > 0 ? ". Nie udało się: " + string.Join(", ", zle) : "") + ".";
         }
         internal static string Wepnij(Urz u, string dllObok, bool restart = true)
@@ -150,19 +150,30 @@ namespace VelivoApo
                 {   // pierwsza kopia zostaje (ponowne wpięcie nie nadpisze stanu sprzed Velivo)
                     Directory.CreateDirectory(Kopie);
                     var linie = new List<string>();
-                    foreach (var n in new[] { Fx + ",0", Fx + ",5", Fx + ",6", Fx + ",7", Tryby + ",5", Tryby + ",7" }) linie.Add("FX|" + n + "|" + Zapis(fx.GetValue(n)));
+                    foreach (var n in new[] { Fx + ",0", Fx + ",1", Fx + ",2", Fx + ",5", Fx + ",6", Fx + ",7", Fx + ",13", Fx + ",14", Fx + ",15", Tryby + ",5", Tryby + ",7" }) linie.Add("FX|" + n + "|" + Zapis(fx.GetValue(n)));
                     linie.Add("PR|" + BezEfektow + "|" + Zapis(pr?.GetValue(BezEfektow)));
                     File.WriteAllLines(kopia, linie);
                 }
-                slot = string.IsNullOrEmpty(fx.GetValue(Fx + ",7") as string) ? "7" : string.IsNullOrEmpty(fx.GetValue(Fx + ",5") as string) ? "5" : "7";
-                bool zastepuje = !string.IsNullOrEmpty(fx.GetValue(Fx + "," + slot) as string) && !string.Equals(fx.GetValue(Fx + "," + slot) as string, Clsid, StringComparison.OrdinalIgnoreCase);
-                fx.SetValue(Fx + "," + slot, Clsid);
+                // 🎚 miejsce filtra - efekty producenta nigdy nie są usuwane, tylko uzupełniane:
+                //  1) sterownik z listami efektów (Windows 11, np. Realtek UAD: {…},13/14/15) - Windows czyta TYLKO listy; filtr dopisany do listy efektów urządzenia (15)
+                //  2) wolne miejsce efektu urządzenia (7), 3) wolne miejsce efektu strumienia (5), 4) zajęte oba - lista (15) z efektem producenta i filtrem
+                string Jest(string n) => fx.GetValue(n) is string v ? v : fx.GetValue(n) is string[] a && a.Length > 0 ? string.Join(",", a) : "";
+                string[] Lista(string n) => fx.GetValue(n) is string[] a ? a : fx.GetValue(n) is string v && v.Length > 0 ? new[] { v } : new string[0];
+                bool listy = fx.GetValue(Fx + ",13") != null || fx.GetValue(Fx + ",14") != null || fx.GetValue(Fx + ",15") != null;
+                string jak;
+                if (listy || (Jest(Fx + ",7").Length > 0 && !Jest(Fx + ",7").Equals(Clsid, StringComparison.OrdinalIgnoreCase) && Jest(Fx + ",5").Length > 0 && !Jest(Fx + ",5").Equals(Clsid, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var l = Lista(Fx + ",15").ToList(); if (!listy && Jest(Fx + ",7").Length > 0) l.Insert(0, Jest(Fx + ",7"));
+                    if (!l.Any(x => x.Equals(Clsid, StringComparison.OrdinalIgnoreCase))) l.Add(Clsid);
+                    fx.SetValue(Fx + ",15", l.ToArray(), RegistryValueKind.MultiString); jak = "lista efektów urządzenia (" + (listy ? "sterownik z listami efektów" : "obok efektu producenta") + ")";
+                }
+                else if (Jest(Fx + ",7").Length == 0 || Jest(Fx + ",7").Equals(Clsid, StringComparison.OrdinalIgnoreCase)) { fx.SetValue(Fx + ",7", Clsid); fx.SetValue(Tryby + ",7", new[] { TrybDomyslny }, RegistryValueKind.MultiString); jak = "efekt urządzenia"; }
+                else { fx.SetValue(Fx + ",5", Clsid); fx.SetValue(Tryby + ",5", new[] { TrybDomyslny }, RegistryValueKind.MultiString); jak = "efekt strumienia (efekt urządzenia ma producent)"; }
                 if (fx.GetValue(Fx + ",0") == null) fx.SetValue(Fx + ",0", "{00000000-0000-0000-0000-000000000000}");   // powiązanie efektów (KSNODETYPE_ANY) - bez niego Windows pomija efekty urządzenia
-                fx.SetValue(Tryby + "," + slot, new[] { TrybDomyslny }, RegistryValueKind.MultiString);
                 if (pr != null && pr.GetValue(BezEfektow) is int b && b == 1) pr.SetValue(BezEfektow, 0, RegistryValueKind.DWord);   // „wyłącz efekty” blokowałoby filtr
+                Raport(u.Nazwa + ": wpięty – " + jak + " (było: 5=" + Jest(Fx + ",5") + " 6=" + Jest(Fx + ",6") + " 7=" + Jest(Fx + ",7") + " listy=" + (listy ? "tak" : "nie") + ")");
                 if (restart) Restart();
-                return (slot == "7" ? "Filtr wpięty jako efekt urządzenia." : "Filtr wpięty jako efekt strumienia (efekt urządzenia zajęty przez producenta).") +
-                    (zastepuje ? " Efekt producenta wyłączony na czas próby – „Usuń filtr” przywróci go." : "");
+                return "Filtr wpięty: " + jak + ".";
             }
         }
 
@@ -189,6 +200,8 @@ namespace VelivoApo
             return "Filtr usunięty – ustawienia dźwięku tego urządzenia jak przed wpięciem.";
         }
 
+        // 🔬 raport instalatora w dzienniku filtra - Audio Balance pokazuje ostatnią linię (gdy filtr sam nic nie zapisał, widać przynajmniej, co i jak wpięto)
+        internal static void Raport(string t) { try { Directory.CreateDirectory(Kopie); File.AppendAllText(Path.Combine(Kopie, "filtr.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " instalator: " + t + "\r\n"); } catch (Exception) { } }
         static string Zapis(object v) => v == null ? "-" : v is string s ? "S:" + s : v is int i ? "D:" + i : v is string[] m ? "M:" + string.Join("\u0001", m) : "-";
         static void Przywroc(RegistryKey k, string n, string z)
         {

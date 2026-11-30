@@ -223,4 +223,8 @@ extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID rclsid, REFIID riid, voi
     return g_fabryka.QueryInterface(riid, ppv);
 }
 extern "C" HRESULT __stdcall DllCanUnloadNow() { return g_obiekty == 0 && g_blokady == 0 ? S_OK : S_FALSE; }
-BOOL APIENTRY DllMain(HMODULE, DWORD, LPVOID) { return TRUE; }
+BOOL APIENTRY DllMain(HMODULE, DWORD powod, LPVOID)
+{   // 🔬 pierwszy znak: Windows w ogóle załadował plik filtra (zanim cokolwiek z nim zrobi)
+    if (powod == DLL_PROCESS_ATTACH) { wchar_t exe[MAX_PATH] = L"?"; GetModuleFileNameW(nullptr, exe, MAX_PATH); const wchar_t* n = wcsrchr(exe, L'\\'); Dziennik(L"plik filtra załadowany przez %s", n ? n + 1 : exe); }
+    return TRUE;
+}

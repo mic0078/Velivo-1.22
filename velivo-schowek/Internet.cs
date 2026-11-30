@@ -267,8 +267,9 @@ namespace VelivoSchowek
         internal static volatile string Posrednio;
         internal static string Posrednik()
         {
-            foreach (var r in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId && (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).ToList())
-                foreach (var a in r.Adresy)
+            // pośrednik sam sprawdził, że jest dostępny z internetu (ogłasza adresy); tu sprawdzam, że przekaże do mnie - wprost w sieci domowej (bez zawracania ruchu w routerze)
+            foreach (var r in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId && x.W >= Siec.Wersja && x.Ip != null && (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).ToList())
+                foreach (var a in new[] { r.Ip + ":" + Siec.Port }.Concat(r.Adresy))
                     try
                     {
                         using (var c = Tunel(a, Siec.MojeId, 6000)) { var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); if (Siec.OdbierzJson(s)["id"] as string == Siec.MojeId) return Posrednio = r.Nazwa; }

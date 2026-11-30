@@ -15,6 +15,7 @@ namespace VelivoProcesor
 
     sealed class Pomiar
     {
+        public double Zlecona = -1;   // 🛠 najbardziej obciążony program uruchomiony przez Ciebie (budowa z terminala…), % jednego rdzenia
         public bool Lag; public int OdpMs; public double Ram = -1, Stronicowanie, Kolejka, GpuWideo = -1, GpuDedMB = -1, GpuWspMB = -1; public double Cpu, Gpu = -1, Temp = -1, Dysk, DyskMBs, DyskOdczyt, DyskZapis, DyskKol, Ghz; public string Program = ""; public int Pid; public double ProgCpu = -1; public bool Bateria;
     }
 
@@ -381,7 +382,7 @@ namespace VelivoProcesor
         Tryb Probuj(Pomiar p, Tryb chce, ref string why)
         {
             if (probaProg != null && (probaProg != p.Program || DateTime.UtcNow > probaDo || p.Lag)) { if (p.Lag && probaProg == p.Program) why += " (próba cichszego przerwana – przycięcie)"; probaProg = null; }
-            if (probaProg == null && chce > Tryb.Cichy && !p.Lag && p.Cpu < ProgWysoki - 10 && !string.IsNullOrEmpty(p.Program))
+            if (probaProg == null && chce > Tryb.Cichy && !p.Lag && p.Zlecona < 50 && p.Cpu < ProgWysoki - 10 && !string.IsNullOrEmpty(p.Program))
                 lock (programy)
                 {
                     var cich = chce - 1; proby.TryGetValue(p.Program, out var pr);
@@ -498,9 +499,9 @@ namespace VelivoProcesor
             { chce = Tryb.Zrownowazony; why = "Grafika w procesorze pracuje (" + Math.Max(p.Gpu, p.GpuWideo).ToString("0") + " %) – pełny budżet mocy dla całego układu (grafika i rdzenie dzielą moc)."; }
             // 🚀 uruchamianie / przełączenie programu i pełny rdzeń: nigdy Cichy - otwieranie programu potrzebuje zegara (było: OpenOffice startował na 1,4 GHz, bo zwykle nic nie robi)
             if (p.Program != poprzedniNaWierzchu) { poprzedniNaWierzchu = p.Program; startDo = DateTime.UtcNow.AddSeconds(6); }
-            bool startuje = DateTime.UtcNow < startDo, rdzenPelny = p.ProgCpu > 80;
-            if (!goraco && !reczny && chce == Tryb.Cichy && (startuje || rdzenPelny))
-            { chce = Tryb.Zrownowazony; why = rdzenPelny ? (p.Program + " w pełni obciąża rdzeń – bez Cichego, żeby nie zamulało.") : (p.Program + " – uruchamianie / przełączenie, chwilę pełny zegar, potem " + Nazwa(Tryb.Cichy) + "."); }
+            bool startuje = DateTime.UtcNow < startDo, rdzenPelny = p.ProgCpu > 80, zlecona = p.Zlecona > 50;
+            if (!goraco && !reczny && chce == Tryb.Cichy && (startuje || rdzenPelny || zlecona))
+            { chce = Tryb.Zrownowazony; why = zlecona && !rdzenPelny ? "Twoja praca uruchomiona z okna (budowa, kompilacja…) zajmuje rdzeń w " + p.Zlecona.ToString("0") + " % – bez Cichego, żeby szybciej skończyła." : rdzenPelny ? (p.Program + " w pełni obciąża rdzeń – bez Cichego, żeby nie zamulało.") : (p.Program + " – uruchamianie / przełączenie, chwilę pełny zegar, potem " + Nazwa(Tryb.Cichy) + "."); }
             // ⏳ przerwa przed powrotem do Cichego (jak cooldown w CPU Manager v40): po wyjściu z Cichego przez 20 s nie wraca - koniec skakania Cichy ↔ Zrównoważony
             if (Obecny == Tryb.Cichy && chce != Tryb.Cichy) wyjscieCichy = DateTime.UtcNow;
             if (chce == Tryb.Cichy && Obecny != Tryb.Cichy && !goraco && !reczny && (DateTime.UtcNow - wyjscieCichy).TotalSeconds < 20) { Dlaczego = why + " (Cichy za chwilę – przerwa po ostatniej zmianie, bez skakania)"; return Obecny; }

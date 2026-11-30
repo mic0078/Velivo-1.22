@@ -133,7 +133,7 @@ namespace VelivoProcesor
             {
                 try
                 {
-                    var p = s.Zmierz(); p.ProgCpu = pb.RdzenProcesu(p.Pid); var t = s.Decyduj(p); ost = p;
+                    var p = s.Zmierz(); p.ProgCpu = pb.RdzenProcesu(p.Pid); p.Zlecona = pb.Zlecona; var t = s.Decyduj(p); ost = p;
                     // ⚖ ProBalance i 🎮 tryb gry działają w każdym trybie (także Wstrzymaj / Windows - te dotyczą tylko zasilania procesora): ciężkiemu programowi nic zbędnego nie przeszkadza
                     if (++petlaN % 2 == 0) pb.Krok(s.Get("probalance", "1") == "1" || TrybGry.Wlaczony, p.Cpu, p.Pid, s.PriorytetDla, s.BezPbDla, TrybGry.Wlaczony);
                     // 🎚 Studio: komputer i ekran nie zasną, dopóki działa program w trybie Studio (wołane z tego samego, stałego wątku)

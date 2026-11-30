@@ -118,6 +118,7 @@ namespace VelivoProcesor
         // 🎓 do nauki programów: obciążenie samego procesu na wierzchu w % jednego rdzenia (program liczący jednym wątkiem = 100 % - jemu też pomaga Turbo); -1 = nieznane
         // razem z pracą, którą ten program zlecił (budowa z terminala: kompilator, pakowanie jednym rdzeniem) - najbardziej obciążony z nich; wcześniej AI widziało tylko
         // samo okno terminala (prawie 0 %) i wybierało Cichy, który zwalniał właśnie ten jeden pracujący rdzeń
+        public double Zlecona => RdzenProcesu(-1);   // sama praca zlecona, bez okna na wierzchu
         public double RdzenProcesu(int pid)
         {
             double m = procs.TryGetValue(pid, out var x) && x.Ost >= 0 ? x.Ost : -1;

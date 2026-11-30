@@ -1,8 +1,13 @@
-# Velivo – moduły i ich możliwości
+# Velivo – moduły i ich możliwości (szczegółowo)
 
-**Autor:** MichAel, z pomocą Claude · **Stan:** 2026-11-30 · Wersje: 1.22 (z wbudowanym .NET) i 1.23 (wspólny .NET 10)
+**Autor:** MichAel, z pomocą Claude · **Stan:** 2026-11-30 · **Wersje:** 1.22 (każdy program z wbudowanym .NET) i 1.23 (wspólny .NET 10, mniejsze instalatory)
 
-Velivo to zestaw prywatnych programów na Windows i Androida. Wszystkie moduły znają się same (sparowane = zaufane), działają w domu i poza domem przez **własne serwery** – bez cudzych chmur i bez ustawiania portów.
+Velivo to zestaw prywatnych programów na Windows i Androida, które działają razem, ale każdy da się zainstalować osobno. Wspólne zasady wszystkich modułów:
+
+- **Sparowane = zaufane.** Moje komputery i telefony mają jeden klucz grupy, więc moduły znają się same, bez wpisywania portów i adresów.
+- **Bez cudzych chmur.** Dane zostają na moich urządzeniach i moich serwerach w domu. Przez internet wszystko idzie szyfrowane.
+- **Wygląd Velivo.** Tapeta (granat → fiolet → zieleń), czytelne napisy, podpowiedzi PL i EN, ikony przy zegarze.
+- **Stan słowami.** Każde okno mówi, co się dzieje i dlaczego, a błąd ma przyczynę i czynność naprawczą.
 
 ---
 
@@ -11,17 +16,17 @@ Velivo to zestaw prywatnych programów na Windows i Androida. Wszystkie moduły 
 1. [Velivo (pełne)](#1-velivo-pełne)
 2. [Velivo Przeglądarka](#2-velivo-przeglądarka)
 3. [Velivo Odtwarzacz – filmy i TV](#3-velivo-odtwarzacz--filmy-i-tv)
-4. [Velivo Komunikator](#4-velivo-komunikator)
-5. [Velivo Klawiatura](#5-velivo-klawiatura)
-6. [Velivo Audio Balance + Velivo Sonic](#6-velivo-audio-balance--velivo-sonic-by-michael)
-7. [Velivo Procesor](#7-velivo-procesor)
-8. [Velivo Schowek](#8-velivo-schowek)
-9. [Velivo Kopia](#9-velivo-kopia)
-10. [Velivo Firewall](#10-velivo-firewall)
-11. [Velivo Monitor](#11-velivo-monitor)
-12. [Velivo Kursory](#12-velivo-kursory)
-13. [Velivo Centrum](#13-velivo-centrum)
-14. [Serwer Velivo](#14-serwer-velivo)
+4. [Velivo Serwer filmów](#4-velivo-serwer-filmów)
+5. [Velivo Komunikator](#5-velivo-komunikator)
+6. [Velivo Klawiatura](#6-velivo-klawiatura)
+7. [Velivo Audio Balance + Velivo Sonic](#7-velivo-audio-balance--velivo-sonic-by-michael)
+8. [Velivo Procesor](#8-velivo-procesor)
+9. [Velivo Monitor](#9-velivo-monitor)
+10. [Velivo Schowek](#10-velivo-schowek)
+11. [Velivo Kopia](#11-velivo-kopia)
+12. [Velivo Firewall](#12-velivo-firewall)
+13. [Velivo Kursory](#13-velivo-kursory)
+14. [Velivo Centrum](#14-velivo-centrum)
 15. [Aplikacje na telefon](#15-aplikacje-na-telefon-android)
 16. [Jak moduły współpracują](#16-jak-moduły-współpracują)
 
@@ -29,136 +34,246 @@ Velivo to zestaw prywatnych programów na Windows i Androida. Wszystkie moduły 
 
 ## 1. Velivo (pełne)
 
-Wszystko w jednym programie: przeglądarka, odtwarzacz filmów i TV, komunikator (z serwerem), klawiatura i synchronizacja.
+Jeden program, który łączy przeglądarkę, odtwarzacz filmów i TV, komunikator z serwerem, klawiaturę i synchronizację. Moduły z pełnego Velivo są też dostępne jako osobne programy (Przeglądarka, Odtwarzacz, Klawiatura, Komunikator, Serwer).
 
-- **Synchronizacja między komputerami** – ulubione, historia, Szybki Dostęp, ustawienia; w domu (sieć lokalna) i przez internet, szyfrowane kluczem grupy.
-- **Profile** – osobne dane dla różnych osób.
-- **Zasobnik** – działa w tle, startuje z Windows.
+**Co potrafi:**
+- **Synchronizacja moich komputerów** – ulubione, historia, Szybki Dostęp, ustawienia, listy TV, serwery Jellyfin. W domu przez sieć lokalną, poza domem przez mój serwer; zaszyfrowane kluczem grupy.
+- **Parowanie komputerów** – nowy komputer dołącza do grupy jednym potwierdzeniem; dostaje ten sam klucz.
+- **Profile** – osobne dane dla różnych osób na jednym komputerze.
+- **Praca w tle** – ikona przy zegarze, start z Windows, jedno uruchomienie (drugie otwiera okno pierwszego).
+- **Dziennik „Poważne błędy”** – wspólny dla wszystkich programów Velivo, z przyczyną słowami.
 
 ## 2. Velivo Przeglądarka
 
-Przeglądarka oparta na WebView2 (silnik Edge), nastawiona na prywatność.
+Prywatna przeglądarka na silniku WebView2 (Edge).
 
-- **Blokada reklam i śledzenia**, ostrzeżenia przed oszustwami (fałszywe sklepy, podszywanie).
-- **Tryb bankowy** – osobne okno, sejf na dane karty, wpisywanie danych karty w formularze płatności (także Worldpay).
-- **Czytanie stron głosem** – Piper, Supertonic albo głos Windows.
-- **Okienko filmu na wierzchu** – YouTube i inne filmy w małym oknie nad innymi programami, pełny ekran, powrót do karty.
-- **Szybki Dostęp** – kafelki ulubionych stron, wspólne z telefonem.
-- **Podgląd PDF** (PDF.js).
+**Bezpieczeństwo i prywatność**
+- Blokada reklam i śledzenia; na YouTube reklamy usuwane skryptem (bez wykrywania „blokera”).
+- Ostrzeżenia przed oszustwami: fałszywe sklepy, podszywanie się pod banki, podejrzane adresy.
+- **Tryb bankowy** – osobne okno, sejf na dane karty (zaszyfrowany), wpisywanie danych karty w formularze płatności, także w nietypowych (Worldpay, listy wyboru miesiąca i roku). Komunikat mówi, ile pól naprawdę wpisano.
+- Tryb prywatny.
+
+**Wygoda**
+- **Szybki Dostęp** – kafelki stron, wspólne z telefonem i innymi komputerami.
+- **Czytanie stron głosem** – Supertonic (F1 / M1, PL i EN), Piper albo głos Windows; tempo i głośność.
+- **Okienko filmu na wierzchu** – film z YouTube i innych stron w małym oknie nad wszystkimi programami: pełny ekran (F / dwuklik), przewijanie, powrót do karty w tym samym miejscu.
+- **Podgląd PDF** (PDF.js), pobieranie plików, karty, historia.
+- **Porządki 🧹** – czyszczenie danych przeglądania i kopia bezpieczeństwa.
 
 ## 3. Velivo Odtwarzacz – filmy i TV
 
-Odtwarzacz na własnych kodekach (VLC) – odtwarza wszystko, niezależnie od kodeków Windows.
+Odtwarzacz na własnych kodekach (VLC). Odtwarza każdy format, niezależnie od kodeków Windows.
 
-- **Biblioteka filmów** – 📚 wspólna i 🔒 własna, plakaty, opisy, „oglądaj dalej”, ulubione.
-- **Jellyfin** – kilka serwerów naraz, strumień albo plik z dysku, w domu i przez internet.
-- **Telewizja (IPTV)** – listy kanałów, program TV (EPG), „co teraz leci”, ulubione, grupy, aktualizacja listy wg harmonogramu.
-- **Nagrywanie TV** – ręcznie i zaplanowane.
-- **Napisy i lektor AI** – lektor czyta napisy (Supertonic M1 / F1 PL i EN, Piper, Windows), kolejka kwestii bez urywania, głośność i tempo lektora.
-- **Kanapa** – widok na telewizor: duże kafelki, sortowanie, gatunki, „🎲 Co dziś”, obsługa kontrolerem (XInput).
-- **Pilot** – sterowanie odtwarzaczem z telefonu (listy kanałów i filmów z plakatami, program TV).
+**Biblioteka filmów**
+- Dwie niezależne biblioteki: 📚 wspólna (dla domu) i 🔒 własna.
+- Plakaty, opisy, obsada, gatunki, oceny; sortowanie i szukanie.
+- „Oglądaj dalej” (zapamiętane miejsce), ulubione, ostatnio oglądane.
+- Dodawanie filmów z dysku, z innego źródła (pytanie w rogu odtwarzacza) albo z Jellyfin.
+- Usuwanie „tylko z Velivo” albo z dysku, osobno dla każdej biblioteki.
+
+**Jellyfin**
+- Kilka serwerów naraz; każdy film pamięta, z którego serwera jest.
+- Strumień albo plik z dysku; w domu i przez internet (kompresja i równoległe pobieranie plakatów).
+- Zapasowy adres domowy, krótki test połączenia i przyczyna błędu słowami.
+
+**Telewizja (IPTV)**
+- Listy kanałów (M3U), grupy, ulubione, historia kanałów, sortowanie.
+- Program TV (EPG): „co teraz leci”, siatka programu, opis audycji.
+- Aktualizacja listy kanałów według harmonogramu (domyślnie co 3 dni), nie przy każdym otwarciu.
+- Nagrywanie TV ręcznie i zaplanowane, lista nagrań.
+- Token dostawcy nigdy nie trafia do dziennika.
+
+**Napisy i lektor AI**
+- Napisy z pliku i z filmu, przesuwanie, wielkość.
+- **Lektor** czyta napisy głosem: Supertonic M1 / F1 (PL, EN), Piper, Windows. Kwestie liczone z wyprzedzeniem, kolejka bez pomijania i urywania, nadrabianie tempa, głośność i tempo pamiętane dla filmu, ściszanie filmu na czas kwestii.
+
+**Kanapa** (widok na telewizor)
+- Duże kafelki: Oglądaj dalej, Ulubione kanały, Nowe w bibliotece, Filmy, Telewizja.
+- Opisy jak w Jellyfin, sortowanie, gatunki i grupy z listy (zapamiętane), „🎲 Co dziś”.
+- Sterowanie strzałkami, pilotem albo kontrolerem (XInput); grający film w okienku obok zegara.
+
+**Pilot z telefonu**
+- Telefon steruje odtwarzaczem: odtwarzanie, dźwięk, napisy, obraz.
+- Listy kanałów i filmów z logo i plakatami, program TV, ulubione, opis po przytrzymaniu.
+- Szyfrowane kluczem grupy; duże listy przez TCP, sterowanie przez UDP.
+
+**Inne**
 - **Odtwórz na / Oglądaj razem** – film na innym komputerze Velivo.
-- **Pasek sterowania** – dopasowuje się do rozmiaru okna, ulubione, przesunięcie dźwięku (J/K).
+- **Pasek sterowania** – dopasowuje się do okna i ekranu (także TV o małej rozdzielczości), ulubione zawsze widoczne.
+- **Kontroler w odtwarzaczu** – własne przypisania przycisków i układy.
+- **Obraz i dźwięk** – przesunięcie dźwięku (J/K), wyrównanie (R), Audio Balance odtwarzacza, korektor.
+- **Okienko na wierzchu (PiP)**.
 
-## 4. Velivo Komunikator
+## 4. Velivo Serwer filmów
 
-Prywatny komunikator jak WhatsApp – **bez cudzych serwerów**, szyfrowanie od nadawcy do odbiorcy.
+Biblioteka filmów na jednym komputerze jako serwer dla wszystkich moich komputerów, jak Jellyfin, ale bez Jellyfin.
 
-- **Wiadomości, pliki, zdjęcia, filmy, głosówki** (z falą jak w WhatsApp, „odsłuchana” 🎧).
-- **Stan wiadomości** – znak Velivo: czeka na serwerze / w drodze / dostarczona / przeczytana.
-- **Odpowiedzi, reakcje, przekazywanie**, przesunięcie dymka = odpowiedz.
-- **Rozmowy głosowe i wideo** (WebRTC, własny TURN), napisy na żywo dla niesłyszących.
-- **Pomoc zdalna** – pokazywanie ekranu i sterowanie (Windows ↔ Windows, telefon).
-- **Grupy**, lokalizacja 📍, bąbelki rozmów (pulpit Windows i Android).
-- **Własne serwery** (2–20): skrzynka 📬 dla nieobecnych, zastępstwo przy wyłączonym serwerze (także porty przez UPnP), wspólne kontakty i klucze, jedna całość.
-- **Panel administratora** – zarządzanie wszystkimi serwerami (polecenia, dziennik, kopie, konta, klucze sprzętowe, API).
-- **Konto numerem telefonu i PIN-em**, kopia na serwerach, przywracanie na nowym telefonie.
-- **Dodawanie kontaktów** – ktoś obok, link „Mój adres”, zaproszenie, polecanie znajomych.
+- Foldery z filmami przeglądane co 10 min; nowe pliki trafiają same do biblioteki.
+- Informacje o filmach same (Wikidane i Wikipedia, najpierw po polsku): opis, obsada, plakat.
+- Seriale w sezonach, znaczek Lektor / Napisy PL.
+- Cała biblioteka widoczna na sparowanych komputerach; działa w tle przy zegarze.
+- Może też udostępniać filmy z Jellyfin (gdy włączone w oknie serwera).
 
-## 5. Velivo Klawiatura
+## 5. Velivo Komunikator
 
-Te same reguły na Windows i telefonie.
+Prywatny komunikator jak WhatsApp, **bez cudzych serwerów**. Szyfrowanie od nadawcy do odbiorcy; serwery przechowują tylko zaszyfrowane dane.
 
-- **Autokorekta po polsku** – do 2 pomyłek sama, większe jako propozycje; nie zmienia dobrych słów (odmiany, formy rozkazujące).
-- **Sklejone i rozdzielone słowa**, przecinek przed „że”, „na prawdę” → „naprawdę”, częste słowa wygrywają z rzadkimi.
-- **Pisanie przesuwaniem palca** (telefon).
-- **Uczy się** – Mój słownik, cofnięte poprawki, częste słowa i frazy; zaszyfrowane na urządzeniu.
-- **Pasek propozycji** – 6 propozycji, dokończenia, ➕ dodaj słowo.
-- **Brajl** i ułatwienia dostępu (telefon).
+**Wiadomości**
+- Tekst, zdjęcia, filmy, pliki bez limitu wielkości, głosówki (fala, 1,5×, „odsłuchana” 🎧), wiadomości wideo, lokalizacja 📍, GIF-y animowane.
+- **Stan wiadomości** (znak Velivo): czeka na serwerze / w drodze / dostarczona / przeczytana; postęp wysyłania pliku.
+- Odpowiedzi (przesunięcie dymka w prawo), reakcje z informacją, kto zareagował, przekazywanie, kopiowanie, przypinanie, wyciszanie, wiadomości znikające, szkic.
+- Grupy, szukanie w rozmowach, kod bezpieczeństwa kontaktu.
 
-## 6. Velivo Audio Balance + Velivo Sonic by MichAel
+**Rozmowy**
+- Głosowe i wideo (WebRTC, własny TURN na porcie serwera); włączanie wideo w trakcie rozmowy, także ze starszą wersją po drugiej stronie.
+- Dźwięki dzwonienia, połączenia i końca; dzwonek nad ekranem blokady telefonu.
+- **Napisy na żywo** dla niesłyszących (rozpoznawanie mowy na telefonie).
+- **Pomoc zdalna** – pokazywanie ekranu i sterowanie po zgodzie (Windows ↔ Windows, ekran telefonu, sterowanie telefonem przez ułatwienia dostępu).
 
-Cały dźwięk Windows (gry, filmy, muzyka, przeglądarka) wyrównany i poprawiony.
+**Własne serwery** (2–20 komputerów w domu i poza nim)
+- Skrzynka 📬 dla nieobecnych: wiadomości i pliki czekają i są doręczane, gdy odbiorca się pojawi (z ponawianiem).
+- Serwery tworzą jedną całość: wspólne kontakty i klucze, kopia skrzynki na każdym, „doręczone” kasuje kopie wszędzie.
+- **Zastępstwo** – wyłączony serwer zastępuje inny (także jego porty w routerze przez UPnP); wysyłka w imieniu serwera, który odbiorca zna.
+- Serwer sam otwiera zaporę Windows i porty w routerze, ma zapasowy port 443.
+- **Panel administratora** – zarządzanie wszystkimi serwerami z dowolnego: polecenia (restart, porty, zapora, kolejki, synchronizacja), dziennik operacji, skrzynka, osoby i urządzenia, konta, klucze sprzętowe, ustawienia; logowanie kluczem sprzętowym albo hasłem. **API serwera** HTTP.
 
-- **Velivo Sonic** – własny, autorski silnik dźwięku: filtr Windows (APO) wpięty w głośniki i słuchawki. Bez wirtualnego kabla, bez przełączania urządzeń, stałe opóźnienie 30 ms; gdy Audio Balance nie działa – dźwięk gra bez zmian (nigdy cisza).
-- **Wyrównywanie głośności (LUFS)** – Auto / Tylko szczyty, siła (Lekko, Normalnie, Noc), cel LUFS.
-- **Kompresor wstępny** – gotowe ustawienia (Film / kino, Noc, Bardzo ciche filmy, Delikatnie), własne ustawienia dla każdego programu.
-- **Wyraźne dialogi**, **korektor 10 pasm**, **bardzo ciche nagrania** (podbicie do +12 dB).
-- **Wtyczki VST3** przed Audio Balance.
-- **Nagrywanie** dźwięku po poprawkach (WAV 32-bit), **poprawianie plików** (WAV, MP3, FLAC, M4A).
-- **Współpraca z Velivo** – wskaźniki w Velivo, film zgrany z obrazem, lektor wstrzymuje pomiar.
-- **Widżet** na pulpicie, ikona z animowanymi słupkami.
-- Ograniczenie: na razie stereo 48 kHz (inne ustawienia – dźwięk bez zmian).
+**Konta i kontakty**
+- Konto numerem telefonu (z kierunkowym) i PIN-em; kopia na serwerach; przywracanie na nowym telefonie.
+- Dodawanie: Ktoś obok, link „Mój adres”, zaproszenie (WhatsApp, SMS), polecanie znajomych; moje nowe urządzenia poznają się same.
+- Osobny program na Windows i Androida; w Velivo wbudowany.
 
-## 7. Velivo Procesor
+## 6. Velivo Klawiatura
 
-Sam dobiera moc procesora – szybko, gdy trzeba, cicho i chłodno, gdy można.
+Ta sama klawiatura i te same reguły na Windows i na telefonie.
 
-- **Tryby:** Auto, Cichy, Zrównoważony, Turbo, Wstrzymaj (steruje inny program), Windows.
-- **AI (głosowanie)** – nauka skutków, profil programu, przewidywanie obciążenia, pora dnia; każdy głos ma trafność.
-- **SI** – bandyta kontekstowy LinUCB: cała sytuacja naraz (procesor, karta, dysk, RAM, temperatura, bateria).
-- **Rozpoznaje pracę zleconą** (budowa, kompilacja z terminala) – nie dławi jej.
-- **ProBalance** – programy w tle nie przycinają tego, z czym pracujesz.
-- **Tryb gry**, **karta graficzna** (NVIDIA, AMD, Intel), **temperatura** (PawnIO), limit temperatury.
-- **Okno „Jak myśli AI”** – co który głos mówi i dlaczego, nauka programów.
+- **Autokorekta po polsku** – do 2 pomyłek poprawia sama, większe pokazuje jako propozycje.
+- **Nie psuje dobrych słów** – odmiany, formy rozkazujące, imiona, słowa z pełnego słownika.
+- **Reguły zamiast wielkich list** – sklejone i rozdzielone słowa, przecinek przed „że”, „na prawdę” → „naprawdę”, „z poza” → „spoza”, pomylony sąsiedni klawisz w częstym słowie („orzez” → „przez”).
+- **Pasek propozycji** – 6 propozycji (przewijane), dokończenia, inne formy słowa, ➕ dodaj słowo.
+- **Uczy się** – Mój słownik, cofnięte poprawki (⌫), częste słowa i pary, frazy (od drugiego użycia); wszystko zaszyfrowane na urządzeniu, do wyczyszczenia.
+- **Telefon** – pisanie przesuwaniem palca, Caps Lock dwoma stuknięciami Shift (⇪), brajl i ułatwienia dostępu, ➤ wysyła z poprawką ostatniego słowa.
 
-## 8. Velivo Schowek
+## 7. Velivo Audio Balance + Velivo Sonic by MichAel
 
-- **Wspólne foldery** – te same pliki na wielu komputerach, zmiany w obie strony.
-- **Lustro** – źródło to prawda, cele są jego kopią w czasie rzeczywistym; usunięte trafia do Kosza celu (30 dni).
-- **Schowek** między komputerami, przeciąganie plików z postępem na dymkach.
-- **W domu i przez internet** – bez ustawiania: UPnP, port serwera Velivo, pośrednik; szyfrowanie z kluczem sesji (ECDH).
+Cały dźwięk Windows (gry, filmy, muzyka, przeglądarka, komunikator) wyrównany i poprawiony w jednym miejscu.
 
-## 9. Velivo Kopia
+**Velivo Sonic – autorski silnik dźwięku**
+- Własny filtr Windows (APO) wpięty w głośniki, słuchawki i HDMI; dźwięk przechodzi przez Audio Balance po drodze.
+- Bez wirtualnego kabla i bez przełączania urządzeń – zmieniasz słuchawki ↔ głośniki jak zwykle.
+- Stałe opóźnienie 30 ms; gdy Audio Balance nie działa, dźwięk gra bez zmian (nigdy cisza); przejścia bez trzasków.
+- Wpinanie jednym „Tak”, bez restartu komputera; efekty producenta (Realtek, NVIDIA) zostają; „Usuń filtr” przywraca ustawienia sprzed wpięcia.
+- Dziennik każdego kroku (`C:\ProgramData\Velivo\APO\filtr.log`), przyczyna słowami w oknie.
+- Ograniczenie: na razie stereo 48 kHz (przy innym ustawieniu dźwięk bez zmian, okno mówi, co ustawić).
 
-- Kopie zapasowe wszystkich danych Velivo według harmonogramu, w tle, z autostartem.
-- Przywracanie z Velivo Centrum.
+**Przetwarzanie**
+- **Wyrównywanie głośności (LUFS)** – Auto / Tylko szczyty; siła Lekko / Normalnie / Noc; cel LUFS.
+- **Kompresor wstępny** – Film / kino, Noc / ciche nagrania, Bardzo ciche filmy, Delikatnie (równoległa); próg, stopień, atak, powrót, kolano, ekspander; wykres na żywo.
+- **Ustawienia dla programu** – rozpoznaje, który program gra, i przełącza jego ustawienia.
+- **Wyraźne dialogi** (Średnio / Mocno), **korektor 10 pasm** z gotowymi ustawieniami.
+- **Bardzo ciche nagrania** – podbicie do +12 dB z ogranicznikiem.
+- **Wtyczki VST3** przed Audio Balance (kolejność, okno wtyczki).
 
-## 10. Velivo Firewall
+**Narzędzia**
+- Nagrywanie dźwięku po poprawkach (WAV 32-bit, 48 kHz).
+- Poprawianie plików (WAV, MP3, FLAC, M4A i wideo) tymi samymi ustawieniami, z odsłuchem.
+- Widżet na pulpicie, animowana ikona przy zegarze.
+- Współpraca z Velivo: wskaźniki w Velivo, film zgrany z obrazem, lektor wstrzymuje pomiar, suwak głośności odtwarzacza.
 
-- Zapora: które programy mogą korzystać z internetu, czytelne okno zamiast ustawień Windows.
+## 8. Velivo Procesor
 
-## 11. Velivo Monitor
+Sam dobiera moc procesora: pełna moc, gdy pracujesz, cicho i chłodno, gdy można.
 
-- Pomiar komputera na żywo: procesor, pamięć, dysk, sieć, temperatura.
+**Tryby:** Auto (AI), Cichy (do 1,6 GHz), Zrównoważony, Turbo, Wstrzymaj (steruje inny program, np. Armoury Crate), Windows (ustawienia domyślne).
 
-## 12. Velivo Kursory
+**AI i SI**
+- **Głosowanie AI** – nauka skutków (która decyzja dała płynną pracę), profil programu (zwykłe i szczytowe obciążenie), przewidywanie obciążenia, pora dnia; każdy głos ma trafność.
+- **SI** – bandyta kontekstowy LinUCB: widzi całą sytuację naraz (procesor, karta, rdzeń programu, dysk, RAM, temperatura, bateria) i sam sprawdza mniej znane tryby.
+- **Praca zlecona** – rozpoznaje programy uruchomione przez Ciebie (budowa, kompilacja, eksport z terminala) i nie dławi ich.
+- **Zasady bezpieczeństwa** – temperatura (przewidywanie wzrostu), duże obciążenie od razu Turbo, wczytywanie i kopiowanie, grafika w procesorze, bateria bez Turbo.
 
-- Własne kursory myszy Velivo.
+**Dodatkowo**
+- **ProBalance** – programy w tle, które zjadają procesor, dostają niższy priorytet i tryb wydajności Windows 11; okno, z którym pracujesz, się nie przycina.
+- **Tryb gry**, **priorytet dla programu**, „zawsze ten tryb” (np. Studio One).
+- **Karta graficzna** – NVIDIA, AMD, Intel: użycie, pamięć, temperatura, limit mocy.
+- **Temperatura procesora** (PawnIO), granica temperatury, najniższy zegar, suwak „Tryb zasilania” Windows 11.
+- Okno **„Jak myśli AI”** – co który głos mówi i dlaczego, nauka programów (zapomnij, wyzeruj).
 
-## 13. Velivo Centrum
+## 9. Velivo Monitor
 
-- Jedno miejsce na wszystkie programy Velivo: uruchamianie, menu kontekstowe dla każdego programu, aktualizacje, przywracanie kopii, „Odinstaluj Velivo”.
+Stan komputera zawsze na widoku.
 
-## 14. Serwer Velivo
+- **Napis na pasku zadań** obok zegara: wysyłanie ↑ i pobieranie ↓ z jednostkami, zegar procesora (GHz), użycie procesora; wybór kolumn.
+- Strzałki świecą jak diody LED, gdy płyną dane (żółta ↑, zielona ↓; fioletowe – internet wyłączony, działa sama sieć domowa).
+- **Widżet na pulpicie** z wykresem z ostatniej minuty; kilka wyglądów (tabelka, kafelki, jedna linia, paski); wiersz Audio Balance, gdy działa.
+- **Ikona przy zegarze** – słupki obciążenia z ostatnich 5 s.
+- **🌐 Internet wył./wł.** jednym kliknięciem, sieć domowa działa dalej.
+- Skróty do Velivo Procesor i okna Audio Balance.
 
-- Serwer filmów w domu: seriale w sezonach, znaczek Lektor / Napisy PL.
-- Serwer komunikatora (pośrednik) – wbudowany w Velivo i Komunikator.
+## 10. Velivo Schowek
+
+Wspólne pliki moich komputerów.
+
+- **Wspólne foldery** – te same pliki na kilku komputerach, zmiany w obie strony na bieżąco.
+- **Lustro** – źródło to prawda, cele są jego dokładną kopią w czasie rzeczywistym; to, czego nie ma w źródle, trafia do Kosza celu (30 dni), dymek na celu mówi, co się zmieniło.
+- **Przeciągnij – upuść – skopiowane** – strefa w oknie; pliki idą do folderu na wybranym komputerze, z postępem dla każdego komputera.
+- **Wspólny schowek i historia** między komputerami.
+- **W domu i poza domem** bez ustawiania: UPnP, port serwera Velivo, pośrednik; „Zapisz i sprawdź” adres domu; szyfrowanie z kluczem sesji (ECDH) dla każdego połączenia.
+- Dymki postępu przy zegarze (nazwa, komputer, %, prędkość), ikona z animacją, ostrzeżenie o starszej wersji na innym komputerze.
+
+## 11. Velivo Kopia
+
+Kopia i przywracanie danych i ustawień wszystkich programów Velivo.
+
+- **Kopia sama** według harmonogramu, w tle przy zegarze, także gdy inne programy Velivo są zamknięte; termin, który minął (wyłączony komputer), nadrabia po włączeniu.
+- **Przyrosty** – kolejne kopie zapisują tylko zmiany.
+- **Hasło przeniesienia albo klucz sprzętowy** – kopia zabezpieczona, do przeniesienia na nowy komputer (zamiana ścieżek konta).
+- **Wybór** – które programy w kopii; każdy nowy moduł Velivo trafia do kopii sam.
+- **Przywracanie** – zamyka programy Velivo, przywraca, uruchamia z powrotem.
+
+## 12. Velivo Firewall
+
+Dostęp programów do internetu w czytelnym oknie, zamiast ustawień Zapory Windows.
+
+- Lista programów ze stanem z zapory, ikony, szukanie i filtr, sortowanie.
+- **Blokada jednym kliknięciem**; menu po prawym przycisku na pliku .exe, skrócie albo folderze („zablokuj / odblokuj dostęp do internetu”).
+- Zmiany bez pytania Windows przy każdej zmianie (zadanie z uprawnieniami przy logowaniu, jedno „Tak”).
+- Wynik zawsze sprawdzony w zaporze; dymek z wynikiem przy zegarze.
+
+## 13. Velivo Kursory
+
+Komplet kursorów Windows w stylu Velivo.
+
+- Gradient fiolet → turkus, poświata i biały obrys – czytelne na każdym tle.
+- Animacje: czekanie, praca w tle z pulsującym pierścieniem, łącze, „niedostępne”.
+- Dwa rozmiary (32 i 48 px), podgląd na żywo, przywrócenie kursorów Windows.
+- Nie działa w tle – Windows sam pamięta kursory.
+
+## 14. Velivo Centrum
+
+Jedno miejsce na wszystkie programy Velivo.
+
+- **Ikona V przy zegarze** – lista zainstalowanych programów ze stanem „działa / wyłączony” i informacją na żywo (poziom Audio Balance, procesor); zielona kropka = coś działa, miga = trwa praca (kopia).
+- Inne programy Velivo chowają swoje ikony przy zegarze (można przypiąć „też przy zegarze”); prawy przycisk przy programie = jego własne menu.
+- **🧹 Konserwacja** – porządki osobno dla każdego programu (zamyka i uruchamia programy na czas sprzątania), kopia bezpieczeństwa, przywracanie, zamykanie programów i procesów pomocniczych.
+- **🔒 Prywatność** – co Windows wysyła do Microsoftu (dane diagnostyczne, reklamy, Recall i inne) i wyłączanie jednym kliknięciem; co 6 h sprawdza, czy Windows czegoś nie przywrócił. Windows Update i licencji nie rusza.
+- **Odinstaluj Velivo** – usuwanie wybranych programów albo wszystkich.
+- Nowe moduły widoczne same (ze spisu instalatorów).
 
 ## 15. Aplikacje na telefon (Android)
 
 | Aplikacja | Co potrafi |
 |---|---|
-| **Velivo** (przeglądarka pełna) | przeglądarka, filmy i TV, Jellyfin, Pilot do komputera, Szybki Dostęp |
-| **Velivo Komunikator** | ten sam komunikator co na Windows, bąbelki, konto numerem i PIN-em |
-| **Velivo Klawiatura** | ta sama klawiatura co na Windows, przesuwanie palcem, brajl |
+| **Velivo** (przeglądarka pełna) | Przeglądarka z blokadą reklam, filmy i TV (VLC), Jellyfin (w domu i przez internet), Pilot do komputera, Szybki Dostęp wspólny z komputerem, synchronizacja z komputerami. |
+| **Velivo Komunikator** | Ten sam komunikator co na Windows: wiadomości, pliki, głosówki, rozmowy, pomoc zdalna (ekran i sterowanie), bąbelki rozmów, udostępnianie plików i linków z innych aplikacji, konto numerem i PIN-em, kopia na serwerach, instalacja APK z rozmowy. |
+| **Velivo Klawiatura** | Ta sama klawiatura co na Windows: autokorekta, przesuwanie palca, nauka słów, brajl. |
 
 ## 16. Jak moduły współpracują
 
-- **Sparowane = zaufane** – jeden klucz grupy dla wszystkich moich urządzeń.
-- **Wspólna pamięć modułów** – adres domu, port serwera; moduły wiedzą o sobie bez konfiguracji.
-- **Własne serwery** – kilka naraz, wymieniają się danymi, zastępują się przy awarii.
-- **Bez cudzych chmur** – dane zostają u Ciebie.
+- **Jeden klucz grupy** – parowanie raz; moje komputery i telefony ufają sobie nawzajem.
+- **Wspólna pamięć modułów** – adres domu, port serwera, ustawienia; moduły wiedzą o sobie bez konfiguracji.
+- **Własne serwery** – kilka naraz, wymieniają się danymi, zastępują się przy awarii, działają w domu i przez internet.
+- **Synchronizacja** – zmiana na jednym urządzeniu od razu na pozostałych.
+- **Jeden wygląd** – tapeta, kolory, ikony i czytelne komunikaty we wszystkich programach.
 
 ---
 

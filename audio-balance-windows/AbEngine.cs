@@ -180,7 +180,7 @@ namespace Velivo
         // 🎚 filtr Velivo (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez VB-CABLE i bez przekierowania
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
-        System.Threading.Thread mostTh; const int Pier = 65536, OpozMost = 1440;
+        System.Threading.Thread mostTh; const int Pier = 65536, OpozMost = 1440; bool mostLog;
         bool StartFiltr()
         {
             Filtr = true; Running = true; OutputName = L.T("filtr Velivo (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z filtra Velivo…"); Proc.NewMedia();
@@ -200,7 +200,13 @@ namespace Velivo
                     if (v == null)
                     {   // pamięć tworzy filtr, gdy Windows otworzy urządzenie (coś gra) - do tego czasu czekamy
                         try { mm = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Global\VelivoApo.Most", System.IO.MemoryMappedFiles.MemoryMappedFileRights.ReadWrite); v = mm.CreateViewAccessor(); ev = System.Threading.EventWaitHandle.OpenExisting(@"Global\VelivoApo.Dane"); wyj = -1; }
-                        catch (Exception) { try { v?.Dispose(); mm?.Dispose(); } catch (Exception) { } v = null; mm = null; FiltrStan = L.T("czekam na dźwięk z filtra Velivo – włącz coś, co gra"); System.Threading.Thread.Sleep(1000); continue; }
+                        catch (Exception ex)
+                        {   // słowami, co jest nie tak: filtr nie wczytany przez Windows (brak pamięci) czy brak dostępu do niej
+                            try { v?.Dispose(); mm?.Dispose(); } catch (Exception) { } v = null; mm = null;
+                            FiltrStan = ex is UnauthorizedAccessException ? L.T("filtr Velivo działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)") : L.T("Windows nie przekazuje dźwięku do filtra Velivo – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany");
+                            if (!mostLog) { mostLog = true; App.LogInfo("Filtr Velivo: brak mostu – " + ex.GetType().Name + ": " + ex.Message); }
+                            System.Threading.Thread.Sleep(1000); continue;
+                        }
                     }
                     ev.WaitOne(20);
                     int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);

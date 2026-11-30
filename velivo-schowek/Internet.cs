@@ -205,7 +205,7 @@ namespace VelivoSchowek
             {   // router nie odpowiada na UPnP: przekierowanie ręczne - sprawdzam przez nazwę domu
                 Otwarty = false;
                 if (Dom.Length > 0) { var (ok, t) = Sprawdz(Dom); if (ok) { Stan = t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
-                Stan = "router nie odpowiada na UPnP – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i wpisz nazwę domu poniżej"; return;
+                Stan = "router nie odpowiada na UPnP (pytałem: " + pytano + ") – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i kliknij „Zapisz i sprawdź”"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
             }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
             string svc = null, ctrl = null;
@@ -246,6 +246,7 @@ namespace VelivoSchowek
             Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port;
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
+        static string pytano = "";   // przez które karty i do której bramy szło pytanie UPnP (do napisu, gdy router nie odpowie)
         static string Znajdz()
         {
             var st = new[] { "urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:2", "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1" };
@@ -257,6 +258,7 @@ namespace VelivoSchowek
                 if (gw == null) continue;
                 foreach (var a in pr.UnicastAddresses) if (a.Address.AddressFamily == AddressFamily.InterNetwork) karty.Add((a.Address, gw));
             }
+            pytano = karty.Count == 0 ? "brak karty sieciowej z bramą" : string.Join(", ", karty.Select(k => k.Ja + " → brama " + k.Brama));
             var klienci = new List<UdpClient>();
             try
             {

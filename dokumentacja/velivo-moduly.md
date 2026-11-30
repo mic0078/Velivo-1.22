@@ -28,7 +28,8 @@ Velivo to zestaw prywatnych programów na Windows i Androida, które działają 
 13. [Velivo Kursory](#13-velivo-kursory)
 14. [Velivo Centrum](#14-velivo-centrum)
 15. [Aplikacje na telefon](#15-aplikacje-na-telefon-android)
-16. [Jak moduły współpracują](#16-jak-moduły-współpracują)
+16. [Pakiety (od 1.24)](#16-pakiety-od-124)
+17. [Jak moduły współpracują](#17-jak-moduły-współpracują)
 
 ---
 
@@ -266,8 +267,13 @@ Jedno miejsce na wszystkie programy Velivo.
 | **Velivo** (przeglądarka pełna) | Przeglądarka z blokadą reklam, filmy i TV (VLC), Jellyfin (w domu i przez internet), Pilot do komputera, Szybki Dostęp wspólny z komputerem, synchronizacja z komputerami. |
 | **Velivo Komunikator** | Ten sam komunikator co na Windows: wiadomości, pliki, głosówki, rozmowy, pomoc zdalna (ekran i sterowanie), bąbelki rozmów, udostępnianie plików i linków z innych aplikacji, konto numerem i PIN-em, kopia na serwerach, instalacja APK z rozmowy. |
 | **Velivo Klawiatura** | Ta sama klawiatura co na Windows: autokorekta, przesuwanie palca, nauka słów, brajl. |
+| **Velivo Schowek** (od 1.24) | Osobna, lekka aplikacja tylko do plików: telefon ↔ moje komputery w domu i przez internet (serwer Velivo, tunel), szyfrowane; Udostępnij → Velivo Schowek z każdej aplikacji; odbiór do Pobrane/Velivo Schowek; klucz przejmowany z Velivo na telefonie albo parowanie z kodem. |
 
-## 16. Jak moduły współpracują
+## 16. Pakiety (od 1.24)
+
+Jeden instalator dla wszystkich; pakiet z licencji na komputerze: **🆓 Free** (naprawdę użyteczne – przeglądarka, filmy i TV, komunikator, klawiatura, narzędzia), **💎 Premium** (abonament) i **♾ Dożywotnie** (jednorazowo) – wszystko, w tym Velivo Sonic, AI i SI Procesora, lektor Supertonic, Kanapa, Pilot, nagrywanie TV, kilka serwerów, synchronizacja przez internet. 14 dni pełnego Premium na start. Szczegóły: [pakiety-free-premium-dozywotnie.md](pakiety-free-premium-dozywotnie.md).
+
+## 17. Jak moduły współpracują
 
 - **Jeden klucz grupy** – parowanie raz; moje komputery i telefony ufają sobie nawzajem.
 - **Wspólna pamięć modułów** – adres domu, port serwera, ustawienia; moduły wiedzą o sobie bez konfiguracji.

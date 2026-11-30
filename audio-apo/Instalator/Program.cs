@@ -223,12 +223,15 @@ namespace VelivoApo
         }
 
         // usługa dźwięku od nowa - Windows wczytuje filtry przy starcie urządzenia
+        // obie usługi dźwięku od nowa: „Konstruktor punktów końcowych audio” trzyma ustawienia urządzeń (efekty) w pamięci - sam Audiosrv ich nie odświeża
         static void Restart()
         {
-            using (var s = new ServiceController("Audiosrv"))
+            using (var a = new ServiceController("Audiosrv")) using (var b = new ServiceController("AudioEndpointBuilder"))
             {
-                if (s.Status == ServiceControllerStatus.Running) { s.Stop(); s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); }
-                s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
+                if (a.Status == ServiceControllerStatus.Running) { a.Stop(); a.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); }
+                b.Refresh(); if (b.Status == ServiceControllerStatus.Running) { b.Stop(); b.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); }
+                b.Start(); b.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
+                a.Refresh(); a.Start(); a.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
             }
         }
 

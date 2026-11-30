@@ -48,8 +48,12 @@ static const SIZE_T ROZMIAR = sizeof(Most) + 2ull * PIERSCIEN * 2 * sizeof(float
 // {373FF687-DF27-456F-8B4A-D4CB287AD4D1}
 static const CLSID CLSID_VelivoApo = { 0x373ff687, 0xdf27, 0x456f, { 0x8b, 0x4a, 0xd4, 0xcb, 0x28, 0x7a, 0xd4, 0xd1 } };
 
-static LONG g_obiekty = 0, g_blokady = 0;
+static LONG g_obiekty = 0, g_blokady = 0, g_wpisy = 0;
 
+static void Dziennik(const wchar_t* fmt, ...);
+// 🔬 krok rozmowy Windows z filtrem (najwyżej 60 wpisów na uruchomienie usługi) - widać, na którym kroku Windows się zatrzymuje
+#define Krok(...) do { if (InterlockedIncrement(&g_wpisy) <= 60) Dziennik(__VA_ARGS__); } while (0)
+static const wchar_t* Iid(REFIID r, wchar_t* b) { StringFromGUID2(r, b, 40); return b; }
 // 🔬 dziennik filtra (C:\ProgramData\Velivo\APO\filtr.log) - tylko poza wątkiem dźwięku; Audio Balance czyta go i mówi słowami, co jest nie tak
 static void Dziennik(const wchar_t* fmt, ...)
 {
@@ -102,7 +106,7 @@ public:
         else if (riid == __uuidof(IAudioProcessingObjectRT)) *ppv = static_cast<IAudioProcessingObjectRT*>(this);
         else if (riid == __uuidof(IAudioProcessingObjectConfiguration)) *ppv = static_cast<IAudioProcessingObjectConfiguration*>(this);
         else if (riid == __uuidof(IAudioSystemEffects) || riid == __uuidof(IAudioSystemEffects2)) *ppv = static_cast<IAudioSystemEffects2*>(this);
-        else { *ppv = nullptr; return E_NOINTERFACE; }
+        else { wchar_t b[40]; Krok(L"Windows pyta o nieobsługiwany interfejs %s", Iid(riid, b)); *ppv = nullptr; return E_NOINTERFACE; }
         AddRef(); return S_OK;
     }
     STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&ref); }
@@ -113,7 +117,7 @@ public:
     STDMETHODIMP GetLatency(HNSTIME* pTime) override { if (!pTime) return E_POINTER; *pTime = 0; return S_OK; }
     STDMETHODIMP GetRegistrationProperties(APO_REG_PROPERTIES** pp) override
     {
-        if (!pp) return E_POINTER;
+        if (!pp) return E_POINTER; Krok(L"Windows pobiera opis filtra (GetRegistrationProperties)");
         auto* r = static_cast<APO_REG_PROPERTIES*>(CoTaskMemAlloc(sizeof(APO_REG_PROPERTIES)));
         if (!r) return E_OUTOFMEMORY;
         ZeroMemory(r, sizeof(*r));
@@ -127,7 +131,7 @@ public:
         *pp = r; return S_OK;
     }
     STDMETHODIMP Initialize(UINT32 n, BYTE*) override { Dziennik(L"wczytany przez Windows (Initialize, %u B)", n); return S_OK; }   // dane urządzenia (APOInitSystemEffects2) - na razie niepotrzebne
-    STDMETHODIMP IsInputFormatSupported(IAudioMediaType* pOpposite, IAudioMediaType* pRequested, IAudioMediaType** ppSupported) override { return Format(pOpposite, pRequested, ppSupported); }
+    STDMETHODIMP IsInputFormatSupported(IAudioMediaType* pOpposite, IAudioMediaType* pRequested, IAudioMediaType** ppSupported) override { Krok(L"Windows sprawdza format wejścia"); return Format(pOpposite, pRequested, ppSupported); }
     STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* pOpposite, IAudioMediaType* pRequested, IAudioMediaType** ppSupported) override { return Format(pOpposite, pRequested, ppSupported); }
     STDMETHODIMP GetInputChannelCount(UINT32* pu32ChannelCount) override { if (!pu32ChannelCount) return E_POINTER; *pu32ChannelCount = kanaly; return S_OK; }
 
@@ -209,9 +213,10 @@ public:
     STDMETHODIMP CreateInstance(IUnknown* pOuter, REFIID riid, void** ppv) override
     {
         if (!ppv) return E_POINTER; *ppv = nullptr;
+        wchar_t b[40]; Krok(L"Windows tworzy filtr (CreateInstance, interfejs %s, z agregacją: %s)", Iid(riid, b), pOuter ? L"tak" : L"nie");
         if (pOuter) return CLASS_E_NOAGGREGATION;
         auto* o = new (std::nothrow) VelivoApo(); if (!o) return E_OUTOFMEMORY;
-        HRESULT hr = o->QueryInterface(riid, ppv); o->Release(); return hr;
+        HRESULT hr = o->QueryInterface(riid, ppv); o->Release(); if (FAILED(hr)) Krok(L"tworzenie filtra nieudane: 0x%08X", (unsigned)hr); return hr;
     }
     STDMETHODIMP LockServer(BOOL lock) override { if (lock) InterlockedIncrement(&g_blokady); else InterlockedDecrement(&g_blokady); return S_OK; }
 };
@@ -219,6 +224,7 @@ static Fabryka g_fabryka;
 
 extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv)
 {
+    wchar_t b[40], c[40]; Krok(L"Windows prosi o fabrykę filtra (DllGetClassObject %s, %s)", Iid(rclsid, b), Iid(riid, c));
     if (!IsEqualCLSID(rclsid, CLSID_VelivoApo)) return CLASS_E_CLASSNOTAVAILABLE;
     return g_fabryka.QueryInterface(riid, ppv);
 }

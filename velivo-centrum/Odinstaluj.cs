@@ -41,7 +41,7 @@ namespace VelivoCentrum
                         l.Add(new Aplikacja { Nazwa = dn, Wersja = k.GetValue("DisplayVersion") as string ?? "", Klucz = n, Exe = ExeZ(us) });
                     }
             // najpierw programy, które coś w Windows przywracają (zasilanie, głośniki, kursory); Centrum (ten deinstalator) na końcu
-            int Waga(string n) => n.Contains("Procesor") ? 0 : n.Contains("Audio Balance") ? 1 : n.Contains("Kursory") ? 2 : n.Contains("Centrum") ? 9 : 5;
+            int Waga(string n) => n.Contains("Procesor") ? 0 : n.Contains("Firewall") ? 1 : n.Contains("Audio Balance") ? 1 : n.Contains("Kursory") ? 2 : n.Contains("Centrum") ? 9 : 5;
             return l.OrderBy(a => Waga(a.Nazwa)).ThenBy(a => a.Nazwa).ToList();
         }
 
@@ -52,7 +52,7 @@ namespace VelivoCentrum
             try { var ico = Path.Combine(Path.GetDirectoryName(ExePath), "odinstaluj.ico"); if (File.Exists(ico)) w.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(ico)); } catch (Exception) { }
             var sp = new StackPanel { Margin = new Thickness(18) };
             sp.Children.Add(Txt("🗑 Odinstaluj Velivo", 19, null, true));
-            sp.Children.Add(Txt("Zaznacz programy do usunięcia. Każdy odinstaluje jego własny deinstalator (Procesor, Audio Balance i Kursory przywracają ustawienia Windows). Twoje dane – biblioteka, kontakty i rozmowy, hasła, nauka klawiatury – zostają, chyba że zaznaczysz ich usunięcie.", 12.5, Dim));
+            sp.Children.Add(Txt("Zaznacz programy do usunięcia. Każdy odinstaluje jego własny deinstalator (Procesor, Audio Balance i Kursory przywracają ustawienia Windows, Firewall usuwa swoje blokady z Zapory Windows). Twoje dane – biblioteka, kontakty i rozmowy, hasła, nauka klawiatury – zostają, chyba że zaznaczysz ich usunięcie.", 12.5, Dim));
             var lista = new StackPanel { Margin = new Thickness(0, 10, 0, 4) };
             foreach (var a in apps) { a.Box = Box(true, Txt(a.Nazwa + (a.Wersja.Length > 0 ? "   " + a.Wersja : ""), 13)); lista.Children.Add(a.Box); }
             if (apps.Count == 0) lista.Children.Add(Txt("Nie znaleziono zainstalowanych programów Velivo – zostały tylko porządki.", 13, Dim));

@@ -70,7 +70,8 @@ namespace Velivo
         static readonly HashSet<string> TegoKomputera = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Procesor/windows-przed.txt", "Procesor/velivo-zapisy.txt", "Procesor/amd-fabryczne.txt",   // plan zasilania i limity BIOS tego komputera
-            "Monitor/internet-wylaczony.txt", "Kursory/poprzednie.txt"   // stan sieci do restartu, kursory Windows sprzed Velivo
+            "Monitor/internet-wylaczony.txt", "Kursory/poprzednie.txt",   // stan sieci do restartu, kursory Windows sprzed Velivo
+            "Firewall/programy.txt"   // programy znalezione na tym komputerze (na nowym szukane od nowa; blokady - zablokowane.txt - przechodzą)
         };
         internal static bool PlikModulu(string folder, string rel)
         {

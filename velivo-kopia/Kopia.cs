@@ -94,6 +94,7 @@ namespace VelivoKopia
         {
             ["Procesor"] = ("Velivo Procesor", "tryb, suwaki, nauczone programy (AI), Studio, priorytety – bez planu zasilania i limitów BIOS tego komputera", "VelivoProcesor", "Velivo Procesor"),
             ["Kursory"] = ("Velivo Kursory", "wybrany rozmiar i styl", "VelivoKursory", "Velivo Kursory"),
+            ["Firewall"] = ("Velivo Firewall", "lista zablokowanych programów (na nowym komputerze – „zniknęło, zablokuj znowu”), dodane ręcznie i schowane", "VelivoFirewall", "Velivo Firewall"),
         };
         static readonly Dictionary<string, string> Dir = new Dictionary<string, string> { ["Velivo"] = "Velivo", ["VelivoPrzegladarka"] = "Velivo Przeglądarka", ["VelivoOdtwarzacz"] = "Velivo Odtwarzacz", ["VelivoKomunikator"] = "Velivo Komunikator",
             ["VelivoKlawiatura"] = "Velivo Klawiatura", ["VelivoAudioBalance"] = "Velivo Audio Balance for Windows", ["VelivoMonitor"] = "Velivo Monitor" };
@@ -394,7 +395,7 @@ namespace VelivoKopia
             OdswiezPlan();
         }
         // zamknięcie wszystkich programów Velivo (Procesor z uprawnieniami - przez jego zadanie), potem przywracanie przez silnik Velivo
-        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoCentrum" };
+        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum" };
         void Przywroc(string zip)
         {
             if (Silnik() == null) { Uruchom("", win); return; }
@@ -402,7 +403,8 @@ namespace VelivoKopia
             stan.Foreground = Dim; stan.Text = "Zamykam programy Velivo…";
             Task.Run(() =>
             {
-                try { using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", "/end /tn \"Velivo Procesor\"") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(5000); } catch (Exception) { }
+                foreach (var z in new[] { "Velivo Procesor", "Velivo Firewall" })   // programy z uprawnieniami - przez ich zadanie
+                    try { using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", "/end /tn \"" + z + "\"") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(5000); } catch (Exception) { }
                 foreach (var n in Procesy)
                     foreach (var p in Process.GetProcessesByName(n))
                         try { if (!p.CloseMainWindow() || !p.WaitForExit(3000)) { p.Kill(); p.WaitForExit(3000); } } catch (Exception) { } finally { p.Dispose(); }

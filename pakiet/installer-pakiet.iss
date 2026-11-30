@@ -4,7 +4,7 @@
 #ifndef AppVer
   #define AppVer "1.22"
 #endif
-; Monitor, Kursory, Centrum, Procesor, Kopia - .NET Framework z Windows (bez .NET 10), wersja 1.23 w obu pakietach (właściciel 2026-11-25)
+; Monitor, Kursory, Centrum, Procesor, Firewall, Kopia - .NET Framework z Windows (bez .NET 10), wersja 1.23 w obu pakietach (właściciel 2026-11-25)
 #define Fw "1.23"
 #define Src "..\build\instalator\"
 
@@ -55,6 +55,8 @@ pl.CKur=Velivo Kursory
 en.CKur=Velivo Cursors
 pl.CProc=Velivo Procesor (cicho, wydajnie – sam dobiera moc procesora)
 en.CProc=Velivo Processor (quiet, efficient – adjusts CPU power itself)
+pl.CFire=Velivo Firewall (które programy mają internet – blokada jednym kliknięciem)
+en.CFire=Velivo Firewall (which programs have internet – block with one click)
 pl.CCen=Velivo Centrum (wszystkie programy w jednym miejscu i „Odinstaluj Velivo” – zawsze)
 en.CCen=Velivo Centre (all programs in one place and “Uninstall Velivo” – always)
 pl.CKop=Velivo Kopia (kopia i przywracanie wszystkich programów, kopia sama)
@@ -89,6 +91,7 @@ Name: "ab"; Description: "{cm:CAb}"; Types: pelny typowy
 Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy
 Name: "kursory"; Description: "{cm:CKur}"; Types: pelny
 Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy
+Name: "firewall"; Description: "{cm:CFire}"; Types: pelny
 Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy; Flags: fixed
 Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy
 Name: "osobne"; Description: "{cm:CSep}"; Types: pelny typowy
@@ -108,6 +111,7 @@ Source: "{#Src}Velivo-AudioBalance-for-Windows-Setup-{#AppVer}.exe"; DestDir: "{
 Source: "{#Src}Velivo-Monitor-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: monitor; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Kursory-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: kursory; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Procesor-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: procesor; Flags: deleteafterinstall
+Source: "{#Src}Velivo-Firewall-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: firewall; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Centrum-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: centrum; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Kopia-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: kopia; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Odtwarzacz-Setup-{#AppVer}.exe"; DestDir: "{tmp}"; Components: osobne\odtwarzacz; Flags: deleteafterinstall
@@ -136,6 +140,7 @@ Filename: "{tmp}\Velivo-AudioBalance-for-Windows-Setup-{#AppVer}.exe"; Parameter
 Filename: "{tmp}\Velivo-Monitor-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Monitor.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Monitor}"; Components: monitor
 Filename: "{tmp}\Velivo-Kursory-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Kursory.log"" /TASKS=""zastosuj,autostart"""; StatusMsg: "{cm:Inst,Kursory}"; Components: kursory
 Filename: "{tmp}\Velivo-Procesor-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Procesor.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Procesor}"; Components: procesor
+Filename: "{tmp}\Velivo-Firewall-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Firewall.log"" /TASKS=""autostart,menu"""; StatusMsg: "{cm:Inst,Firewall}"; Components: firewall
 Filename: "{tmp}\Velivo-Centrum-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Centrum.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Centrum}"; Components: centrum
 Filename: "{tmp}\Velivo-Kopia-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Kopia.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Kopia}"; Components: kopia
 Filename: "{tmp}\Velivo-Odtwarzacz-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Odtwarzacz.log"" /TASKS=""desktopicon,firewall,autostart,videoplayer,videoplayer\iptv"""; StatusMsg: "{cm:Inst,Odtwarzacz}"; Components: osobne\odtwarzacz
@@ -163,7 +168,7 @@ end;
 
 // 🧹 przed instalacją WSZYSTKIE programy Velivo zamknięte (właściciel 2026-11-25): zadanie Procesora z uprawnieniami zatrzymane, każdy proces z podrzędnymi
 //    (WebView2, odtwarzacz) zakończony, czekanie aż naprawdę znikną (do 15 s) - potem czysta podmiana plików; dane użytkownika zostają
-const VelivoProcs = 'Velivo.exe VelivoOdtwarzacz.exe VelivoPrzegladarka.exe VelivoKlawiatura.exe VelivoSerwer.exe VelivoKomunikator.exe VelivoAudioBalance.exe VelivoMonitor.exe VelivoKursory.exe VelivoProcesor.exe VelivoCentrum.exe VelivoKopia.exe';
+const VelivoProcs = 'Velivo.exe VelivoOdtwarzacz.exe VelivoPrzegladarka.exe VelivoKlawiatura.exe VelivoSerwer.exe VelivoKomunikator.exe VelivoAudioBalance.exe VelivoMonitor.exe VelivoKursory.exe VelivoProcesor.exe VelivoFirewall.exe VelivoCentrum.exe VelivoKopia.exe';
 // tylko programy z listy (instalator pakietu też ma „Velivo” w nazwie - nie może czekać sam na siebie)
 function VelivoDziala: Boolean;
 var L, S, R: Variant; Lista, N, Q: String;
@@ -187,6 +192,7 @@ var Code, I: Integer; Lista, N: String;
 begin
   Result := KopiaAlboStop; if Result <> '' then exit;   // 🛡 kopia danych przed aktualizacją - zanim cokolwiek zostanie zamknięte
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "Velivo Procesor"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "Velivo Firewall"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   for I := 1 to 30 do
   begin
     Lista := VelivoProcs + ' ';
@@ -238,6 +244,7 @@ begin
   if Installed('{7A3C1E52-9D4B-4F86-B1E2-VELIVOMONIT1}') then S := S + ',monitor';
   if Installed('{5B8E2F14-3C7A-4D91-A6E0-VELIVOKURSOR}') then S := S + ',kursory';
   if Installed('{6D2B9F41-8C3A-4E75-A0D1-VELIVOPROCES}') then S := S + ',procesor';
+  if Installed('{2C9E4A71-5D3B-4F82-B6C4-VELIVOFIREWL}') then S := S + ',firewall';
   if Installed('{8B4D2F63-AE5C-4A97-C2F3-VELIVOCENTR1}') then S := S + ',centrum';
   if Installed('{3E7A9C15-B2D4-4F68-9E01-VELIVOKOPIA1}') then S := S + ',kopia';
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-ODTWARZACZ01}') then S := S + ',osobne\odtwarzacz';

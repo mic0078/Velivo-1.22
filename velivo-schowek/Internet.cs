@@ -45,6 +45,8 @@ namespace VelivoSchowek
                     var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); var r = Siec.OdbierzJson(s);
                     if (r["id"] as string == Siec.MojeId) { Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString()); return (true, "✅ Działa – " + dom + ":" + p + " prowadzi z internetu do tego komputera." + ostrz); }
                     var kto = Siec.Urzadzenia.TryGetValue(r["id"] as string ?? "", out var u) ? u.Nazwa : "inny komputer";
+                    var z = Zajete(); z.Add(p); int wolny = Enumerable.Range(PortOd, PortDo - PortOd + 1).FirstOrDefault(x => !z.Contains(x));
+                    if (wolny > 0 && Port == 0) { Ustawienia.Put("port-internet", wolny.ToString()); return (false, "⚠ Port " + p + " ma już " + kto + " (to dobrze – każdy komputer ma własny). Ten komputer dostaje port " + wolny + ": ustaw w routerze przekierowanie TCP " + wolny + " → " + Lokalny() + ":" + Siec.Port + " (albo włącz UPnP) i kliknij „Zapisz i sprawdź” jeszcze raz." + ostrz); }
                     return (false, "⚠ " + dom + ":" + p + " prowadzi do " + kto + ", nie do tego komputera – ustaw w routerze przekierowanie TCP " + p + " → " + Lokalny() + ":" + Siec.Port + "." + ostrz);
                 }
             }
@@ -300,7 +302,19 @@ namespace VelivoSchowek
                 }
             return null;
         }
-        static string Pref() { int.TryParse(Ustawienia.Get_("port-internet"), out var p); return (p >= PortOd && p <= PortDo ? p : PortOd).ToString(); }
+        // port tego komputera w routerze: zapisany, a bez zapisu pierwszy, którego nie używa inny mój komputer (każdy komputer w domu - własny port)
+        static string Pref()
+        {
+            int.TryParse(Ustawienia.Get_("port-internet"), out var p); if (p >= PortOd && p <= PortDo) return p.ToString();
+            var zajete = Zajete(); for (int i = PortOd; i <= PortDo; i++) if (!zajete.Contains(i)) return i.ToString();
+            return PortOd.ToString();
+        }
+        static HashSet<int> Zajete()
+        {
+            var z = new HashSet<int>();
+            foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId)) foreach (var a in u.Adresy) { int i = a.LastIndexOf(':'); if (i > 0 && int.TryParse(a.Substring(i + 1), out var p)) z.Add(p); }
+            return z;
+        }
         static string Lokalny() { try { using (var u = new UdpClient(AddressFamily.InterNetwork)) { u.Connect("192.0.2.1", 9); return ((IPEndPoint)u.Client.LocalEndPoint).Address.ToString(); } } catch (Exception) { return "ten komputer"; } }
     }
 }

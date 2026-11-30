@@ -46,7 +46,7 @@ namespace VelivoCentrum
 
     sealed partial class Centrum
     {
-        static readonly Prog[] All =
+        static readonly Prog[] Znane =
         {
             new Prog("VelivoOdtwarzacz", "Velivo Odtwarzacz", "filmy, TV, Kanapa", "VelivoOdtwarzacz", "Velivo Odtwarzacz"),
             new Prog("Velivo", "Velivo", "przeglądarka, filmy, komunikator", "Velivo", "Velivo"),
@@ -65,6 +65,23 @@ namespace VelivoCentrum
             new Prog("VelivoFirewall", "Velivo Firewall", "dostęp programów do internetu", "VelivoFirewall", "Velivo Firewall"),
             new Prog("VelivoKopia", "Velivo Kopia", "kopia i przywracanie wszystkich programów", "VelivoKopia", "Velivo Kopia"),
         };
+        // 🧩 nowy moduł Velivo, którego ta wersja Centrum jeszcze nie zna - z jego wpisu w spisie programów (instalator każdego modułu go zakłada)
+        static readonly Dictionary<string, Prog> Inne = new Dictionary<string, Prog>(StringComparer.OrdinalIgnoreCase);
+        static IEnumerable<Prog> All
+        {
+            get
+            {
+                try
+                {
+                    using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy"))
+                        if (k != null) foreach (var pid in k.GetSubKeyNames())
+                            if (!Znane.Any(z => z.Pid.Equals(pid, StringComparison.OrdinalIgnoreCase)) && !Inne.ContainsKey(pid))
+                                using (var e = k.OpenSubKey(pid)) { var n = e?.GetValue("Nazwa") as string ?? pid; Inne[pid] = new Prog(pid, n, "program Velivo", pid, n); }
+                }
+                catch (Exception) { }
+                return Znane.Concat(Inne.Values);
+            }
+        }
         static readonly string ExePath = System.Reflection.Assembly.GetEntryAssembly().Location;
 
         // gdzie jest program: spis programów Velivo (instalator), zapasowo folder domyślny

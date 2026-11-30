@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 namespace VelivoApo
 {
-    // 🧪 PRÓBA: własny filtr dźwięku Velivo (APO) wpięty w prawdziwe głośniki - bez VB-CABLE. Wszystko z kopią i przywracaniem.
+    // 🎚 silnik dźwięku Velivo: własny filtr (APO) wpięty w prawdziwe głośniki i słuchawki - cały dźwięk Windows przez Audio Balance. Wszystko z kopią i przywracaniem.
     static class Program
     {
         [STAThread]
@@ -34,8 +34,8 @@ namespace VelivoApo
                 var dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll"); if (!File.Exists(dll)) dll = Path.Combine(Filtr.Folder, "VelivoApo.dll");
                 Filtr.Raport("start wpinania we wszystkie wyjścia (" + dll + ")");
                 try
-                {   // jeden krok, bez restartu komputera: stary Audio Balance zamknięty, Windows z kabla na prawdziwe urządzenie, VB-CABLE odinstalowany po cichu, filtr we wszystkie wyjścia
-                    Filtr.ZKabla();   // VB-CABLE zostaje, dopóki filtr nie zadziała na tym komputerze (powrót bez reinstalacji)
+                {   // jeden krok, bez restartu komputera: Windows z dawnego wirtualnego kabla na prawdziwe urządzenie, filtr we wszystkie wyjścia
+                    Filtr.ZKabla();
                     var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku");
                 }
                 catch (Exception ex) { Filtr.Raport("błąd: " + ex.Message); MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }
@@ -143,7 +143,6 @@ namespace VelivoApo
             // 3) urządzenie: kopia wszystkiego, co zmieniam, potem filtr jako efekt urządzenia (EFX), a gdy zajęty - efekt strumienia (SFX)
             var sciezka = Render + "\\" + u.Klucz; Udostepnij(sciezka); Udostepnij(sciezka + "\\FxProperties", true); Udostepnij(sciezka + "\\Properties");
             var kopia = Path.Combine(Kopie, u.Klucz + ".txt");
-            string slot;
             using (var fx = Registry.LocalMachine.CreateSubKey(sciezka + "\\FxProperties"))
             using (var pr = Registry.LocalMachine.OpenSubKey(sciezka + "\\Properties", true))
             {
@@ -261,7 +260,7 @@ namespace VelivoApo
             catch (Exception) { return null; }   // brak dostępu do listy modułów - nie wiadomo
         }
 
-        // ---------- VB-CABLE: odinstalowanie (najpierw dźwięk na prawdziwe głośniki - bez ciszy) ----------
+        // ---------- dawny wirtualny kabel: Windows wraca na prawdziwe głośniki (bez ciszy) ----------
         [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IPolicyConfig
         {
@@ -282,7 +281,7 @@ namespace VelivoApo
         {
             try { var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.GetDefaultAudioEndpoint(0, 1, out var d) != 0 || d == null) return null; d.GetId(out var id); return id?.Substring(id.LastIndexOf('.') + 1); } catch (Exception) { return null; }
         }
-        // Windows gra na kablu VB → na urządzenie, na które grał Audio Balance (jego ustawienia), inaczej słuchawki, inaczej pierwsze prawdziwe
+        // Windows gra na wirtualnym kablu → na urządzenie, na które grał Audio Balance (jego ustawienia), inaczej słuchawki, inaczej pierwsze prawdziwe
         internal static void ZKabla()
         {
             var l = Urzadzenia(); var dk = DomyslnyKlucz(); var dom = l.FirstOrDefault(u => u.Klucz == dk);
@@ -299,44 +298,8 @@ namespace VelivoApo
                 ?? l.FirstOrDefault(u => !JestKabel(u));
             if (cel != null) Domyslne(cel);
         }
-        // VB-CABLE jeszcze zainstalowany - jego własny deinstalator po cichu (bez pobierania)
-        internal static void UsunVbPoCichu()
-        {
-            foreach (var widok in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-                try
-                {
-                    using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, widok)) using (var u = b.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
-                        foreach (var n in u?.GetSubKeyNames() ?? new string[0])
-                            using (var k = u.OpenSubKey(n))
-                            {
-                                if (!((k?.GetValue("DisplayName") as string) ?? "").StartsWith("VBCABLE", StringComparison.OrdinalIgnoreCase)) continue;
-                                var s = (k.GetValue("UninstallString") as string ?? "").Trim(); var exe = s.StartsWith("\"") ? s.Substring(1, s.IndexOf('"', 1) - 1) : s.Split(new[] { ".exe" }, StringSplitOptions.None)[0] + ".exe";
-                                if (!File.Exists(exe)) continue;
-                                using (var p = Process.Start(new ProcessStartInfo(exe, "-u -h") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) })) p?.WaitForExit(90000);
-                                return;
-                            }
-                }
-                catch (Exception) { }
-        }
         internal static void Domyslne(Urz u) { var pc = (IPolicyConfig)new PolicyConfigClient(); for (int r = 0; r < 3; r++) pc.SetDefaultEndpoint("{0.0.0.00000000}." + u.Klucz, r); }
 
-        internal static async Task<string> UsunVb(Urz glosniki, Action<string> postep)
-        {
-            foreach (var p in Process.GetProcessesByName("VelivoAudioBalance")) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }   // inaczej od razu przestawiłby dźwięk z powrotem na kabel
-            if (glosniki != null) { Domyslne(glosniki); postep("Dźwięk przełączony na: " + glosniki.Nazwa); }
-            var dir = Path.Combine(Path.GetTempPath(), "Velivo-vbcable-usun"); var zip = dir + ".zip"; byte[] data = null; string why = "";
-            postep("Pobieram deinstalator VB-CABLE z serwera VB-Audio…");
-            using (var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(3) })
-                foreach (var u in new[] { "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip", "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip" })
-                    try { data = await h.GetByteArrayAsync(u); break; } catch (Exception ex) { why += " " + ex.Message; }
-            if (data == null) return "❌ Nie udało się pobrać deinstalatora VB-CABLE:" + why;
-            await Task.Run(() => { File.WriteAllBytes(zip, data); if (Directory.Exists(dir)) Directory.Delete(dir, true); System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir); });
-            var setup = Path.Combine(dir, "VBCABLE_Setup_x64.exe"); if (!File.Exists(setup)) return "❌ W paczce VB-Audio nie ma VBCABLE_Setup_x64.exe.";
-            postep("Odinstalowuję VB-CABLE…");
-            var pr = Process.Start(new ProcessStartInfo(setup, "-u -h") { UseShellExecute = true, WorkingDirectory = dir }); await Task.Run(() => pr?.WaitForExit());
-            bool jest = Urzadzenia().Any(JestKabel);
-            return jest ? "✔ Deinstalator zakończył – urządzenie „CABLE” zniknie po ponownym uruchomieniu komputera." : "✅ VB-CABLE odinstalowany.";
-        }
     }
 
     sealed class Okno : Window
@@ -348,18 +311,17 @@ namespace VelivoApo
 
         public Okno()
         {
-            Title = "Velivo – filtr dźwięku (próba)"; Width = 640; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Title = "Velivo – silnik dźwięku"; Width = 640; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Velivo.VelivoTlo.Tlo(); Foreground = Fg; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
             var sp = new StackPanel { Margin = new Thickness(18) };
-            sp.Children.Add(T("🎚 Velivo Audio Balance – własny filtr dźwięku (próba)", 17, Fg, true));
-            sp.Children.Add(T("Filtr Velivo wpina się w prawdziwe głośniki – bez VB-CABLE i bez przekierowania. Etap 1: filtr tylko przepuszcza dźwięk (sprawdzamy, czy Windows go przyjmie). Wszystko z kopią – „Usuń filtr” przywraca ustawienia sprzed wpięcia.", 12, Dim));
+            sp.Children.Add(T("🎚 Velivo Audio Balance – silnik dźwięku", 17, Fg, true));
+            sp.Children.Add(T("Filtr Velivo wpina się w prawdziwe głośniki i słuchawki – cały dźwięk Windows przechodzi przez Audio Balance, bez przekierowania. Gdy Audio Balance nie działa, dźwięk gra bez zmian. Wszystko z kopią – „Usuń filtr” przywraca ustawienia sprzed wpięcia.", 12.5, Dim));
             sp.Children.Add(T("\n1. Wybierz głośniki / słuchawki:", 13, Fg, true));
             sp.Children.Add(new Border { Background = Karta, CornerRadius = new CornerRadius(9), Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), Child = lista });
             var wp = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) }; sp.Children.Add(wp);
             wp.Children.Add(Btn("🎚 Wepnij we wszystkie (zalecane)", () => Zrob(() => Filtr.WepnijWszystkie(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll")), true), Accent));
             wp.Children.Add(Btn("🎚 Tylko w wybrane", () => Zrob(() => Filtr.Wepnij(wybrane, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll")), true)));
             wp.Children.Add(Btn("↩ Usuń filtr – przywróć jak było", () => Zrob(() => Filtr.Usun(wybrane), false)));
-            wp.Children.Add(Btn("🗑 Odinstaluj VB-CABLE", UsunVb, B(0x7F, 0x1D, 0x1D)));
             stan = T("", 12.5, Dim); stan.Margin = new Thickness(0, 10, 0, 0); sp.Children.Add(stan);
             sp.Children.Add(T("\nJak sprawdzić: po „Wepnij” włącz muzykę albo film – dźwięk ma grać jak dotąd. Gdy jest cisza albo trzaski: „Usuń filtr” (wszystko wraca).", 11.5, Dim));
             Content = sp; Wypelnij();
@@ -373,7 +335,7 @@ namespace VelivoApo
             {
                 var uu = u; bool kabel = Filtr.JestKabel(u), wp = Filtr.Wpiety(u);
                 var w = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 7, 10, 7), Cursor = kabel ? Cursors.Arrow : Cursors.Hand, Background = u == wybrane ? Sel : Brushes.Transparent };
-                w.Child = new StackPanel { Children = { T((u == wybrane ? "◉ " : "○ ") + u.Nazwa, 13, kabel ? Dim : Fg, u == wybrane), T(kabel ? "wirtualny kabel VB-CABLE – filtr nie jest na nim potrzebny" : wp ? "✅ filtr Velivo wpięty" : "bez filtra Velivo", 11.5, wp ? Ok : Dim) } };
+                w.Child = new StackPanel { Children = { T((u == wybrane ? "◉ " : "○ ") + u.Nazwa, 13, kabel ? Dim : Fg, u == wybrane), T(kabel ? "wirtualne urządzenie – filtr nie jest na nim potrzebny" : wp ? "✅ filtr Velivo wpięty" : "bez filtra Velivo", 11.5, wp ? Ok : Dim) } };
                 if (!kabel) { w.MouseEnter += (a, e) => { if (uu != wybrane) w.Background = Hover; }; w.MouseLeave += (a, e) => { if (uu != wybrane) w.Background = Brushes.Transparent; }; w.MouseLeftButtonUp += (a, e) => { wybrane = uu; Wypelnij(); }; }
                 lista.Children.Add(w);
             }
@@ -389,18 +351,9 @@ namespace VelivoApo
                 {
                     Pisz(stan.Text + "\nWłącz teraz dźwięk (muzyka, film) – sprawdzam przez 30 s, czy Windows wczytał filtr…", Ok);
                     bool? w = null; for (int i = 0; i < 30 && w != true; i++) { await Task.Delay(1000); w = Filtr.Wczytany(); }
-                    Pisz(w == true ? "✅ Windows wczytał filtr Velivo – działa! Dźwięk powinien grać jak dotąd." : w == false ? "⚠ Windows NIE wczytał filtra Velivo (dźwięk gra bez niego). Napisz mi – sprawdzę, czy ten sterownik dźwięku przyjmuje obce filtry." : "Nie wiem, czy Windows wczytał filtr (brak dostępu do usługi dźwięku albo nic nie gra) – posłuchaj, czy dźwięk gra normalnie.", w == true ? Ok : w == false ? Warn : Dim);
+                    Pisz(w == true ? "✅ Windows wczytał filtr Velivo – działa! Dźwięk powinien grać jak dotąd." : w == false ? "⚠ Windows NIE wczytał filtra Velivo (dźwięk gra bez niego). Szczegóły w dzienniku filtra: C:\\ProgramData\\Velivo\\APO\\filtr.log" : "Nie wiem, czy Windows wczytał filtr (brak dostępu do usługi dźwięku albo nic nie gra) – posłuchaj, czy dźwięk gra normalnie.", w == true ? Ok : w == false ? Warn : Dim);
                 }
             }
-            catch (Exception ex) { Pisz("❌ " + ex.Message, Bad); }
-            finally { Zajete(false); Wypelnij(); }
-        }
-        async void UsunVb()
-        {
-            if (wybrane == null || Filtr.JestKabel(wybrane)) { Pisz("Najpierw wybierz prawdziwe głośniki – na nie przełączę dźwięk przed usunięciem VB-CABLE.", Warn); return; }
-            if (MessageBox.Show(this, "Odinstalować VB-CABLE?\n\nDźwięk Windows przełączę na: " + wybrane.Nazwa + "\nAudio Balance (z kablem) zostanie zamknięte.\nDo pełnego usunięcia może być potrzebne ponowne uruchomienie komputera.", "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            Zajete(true);
-            try { var t = await Filtr.UsunVb(wybrane, x => Dispatcher.Invoke(() => Pisz(x, Dim))); Pisz(t, t.StartsWith("❌") ? Bad : Ok); }
             catch (Exception ex) { Pisz("❌ " + ex.Message, Bad); }
             finally { Zajete(false); Wypelnij(); }
         }

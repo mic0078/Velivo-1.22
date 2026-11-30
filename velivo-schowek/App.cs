@@ -127,7 +127,7 @@ namespace VelivoSchowek
             Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? "🔗 Parowanie" : "🔗 Parowanie – nie udało się", t); MessageBox.Show(win.IsVisible ? win : null, t, "Velivo Schowek"); }));
             Siec.PoZmianie = (u, f) => Foldery.Popchnij();
             Siec.Start(Foldery.Ogloszenie, c => Foldery.Obsluz(c, Schowek.Przyszlo));
-            Foldery.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
+            Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
             nas = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) }; t.Tick += (a, e) => Tick(); t.Start();
             if (!ukryty) Pokaz();
@@ -271,7 +271,7 @@ namespace VelivoSchowek
             var root = new DockPanel { Margin = new Thickness(16) };
             var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
             top.Children.Add(Txt("📋 Velivo Schowek – moje komputery razem", 18, null, true));
-            top.Children.Add(Txt("Wspólne foldery (te same pliki na każdym moim komputerze) i wspólny schowek (Ctrl+C tu – Ctrl+V tam). Tylko moje sparowane komputery, wszystko szyfrowane. Na razie w sieci domowej.", 12, Dim));
+            top.Children.Add(Txt("Wspólne foldery (te same pliki na każdym moim komputerze) i wspólny schowek (Ctrl+C tu – Ctrl+V tam). Tylko moje sparowane komputery, wszystko szyfrowane. W domu i poza domem (przez internet).", 12, Dim));
             // hero: stan z animacją (kręcący się pierścień, płynący pasek)
             hT = Txt("", 15.5, Fg, true); hD = Txt("", 12, Dim);
             var ring = new System.Windows.Shapes.Ellipse { Width = 34, Height = 34, StrokeThickness = 4, Stroke = new LinearGradientBrush(Color.FromRgb(0x7B, 0x3F, 0xE4), Color.FromRgb(0x22, 0xB8, 0xD8), 45), StrokeDashArray = new DoubleCollection { 6, 3 }, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform() };
@@ -347,6 +347,7 @@ namespace VelivoSchowek
             schLista = new StackPanel(); d.Children.Add(new ScrollViewer { Content = schLista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             ListaSchowka(); return d;
         }
+        TextBlock netT;
         UIElement ZakUstawienia()
         {
             var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
@@ -358,7 +359,14 @@ namespace VelivoSchowek
             Cb("Dymki przy zegarze", "Zakończona synchronizacja, przyszło ze schowka, konflikt, brak miejsca.", () => Ustawienia.Dymki, v => Ustawienia.Dymki = v);
             Cb("Uruchamiaj z Windows", "Działa w tle przy zegarze.", () => Program.Autostart, v => Program.Autostart = v);
             var ph = Cb("Pomijaj hasła", "Z menedżerów haseł i pól hasła (Windows je oznacza) – nie trafiają do historii ani do innych komputerów. Zawsze włączone.", () => true, v => { }); ph.IsEnabled = false;
-            var pd = Cb("Poza domem przez mój serwer", "JESZCZE NIE MA (wersja próbna) – na razie tylko sieć domowa.", () => false, v => { }); pd.IsEnabled = false;
+            // 🌍 poza domem: stan routera słowami (odświeżany razem z oknem) i nazwa domu (opcjonalna - gdy dom zmieni adres IP)
+            sp.Children.Add(Txt("\n🌍 Poza domem (przez internet)", 13.5, Fg, true));
+            sp.Children.Add(Txt("Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.", 11.5, Dim));
+            netT = Txt("", 12, Fg); sp.Children.Add(netT);
+            var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt("Adres domu (nazwa):  ", 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
+            var dom = new TextBox { Text = Internet.Dom, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
+            dom.LostFocus += (a, e) => { Internet.Dom = dom.Text; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); }; domP.Children.Add(dom); sp.Children.Add(domP);
+            sp.Children.Add(Txt("Nazwa (np. z No-IP) pomaga, gdy operator zmieni adres IP domu. Nie musisz jej wpisywać – wystarczy, że laptop był choć raz w domu.", 11.5, Dim));
             sp.Children.Add(Txt("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek.", 12, Dim));
             sp.Children.Add(Txt("\n🔗 Parowanie komputerów", 13.5, Fg, true));
             sp.Children.Add(Txt("Komputery sparowane w Velivo nie potrzebują tego. Bez Velivo albo bez parowania: na komputerze w grupie „Sparuj nowy komputer”, na nowym „Dołącz” – i potwierdź ten sam kod na obu.", 11.5, Dim));
@@ -371,6 +379,7 @@ namespace VelivoSchowek
 
         void Odswiez()
         {
+            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Otwarty ? Ok : Dim; }
             var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -395,7 +404,7 @@ namespace VelivoSchowek
                 if (chipy.TryGetValue(u.Nazwa, out var tb))
                 {
                     bool on = (DateTime.UtcNow - u.Widziany).TotalSeconds < 50; var tu = tr.Where(x => x.Kto == u.Nazwa).ToList(); long rr = tu.Sum(x => x.Rozmiar), zz = tu.Sum(x => x.Zrobione);
-                    tb.Text = !on ? "wyłączony – dostanie zmiany po włączeniu" : tu.Count > 0 ? (tu[0].Wysylam ? "⬇ pobiera " : "⬆ wysyła ") + (rr > 0 ? zz * 100 / rr : 0) + " %" : "✓ aktualny"; tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
+                    tb.Text = !on ? "wyłączony – dostanie zmiany po włączeniu" : tu.Count > 0 ? (tu[0].Wysylam ? "⬇ pobiera " : "⬆ wysyła ") + (rr > 0 ? zz * 100 / rr : 0) + " %" : "✓ aktualny"; if (on && u.PrzezInternet) tb.Text += " · 🌍 przez internet"; tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
                 }
             // parowanie (przyciski przebudowywane tylko przy zmianie - inaczej kliknięcie w trakcie przebudowy ginie)
             var sP = Siec.MaKlucz + "|" + Siec.Urzadzenia.IsEmpty; if (sP != sigP) { sigP = sP; parBox.Children.Clear();

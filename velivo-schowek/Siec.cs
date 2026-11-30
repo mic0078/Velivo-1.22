@@ -92,16 +92,22 @@ namespace VelivoSchowek
         // ramka TCP: długość (4 B) + zaszyfrowana treść
         internal static void Wyslij(Stream s, byte[] plain) { var e = Szyfruj(plain); var l = BitConverter.GetBytes(e.Length); s.Write(l, 0, 4); s.Write(e, 0, e.Length); s.Flush(); }
         internal static void WyslijJson(Stream s, object o) => Wyslij(s, Gzip(Encoding.UTF8.GetBytes(Json.Serialize(o))));
-        internal static byte[] Odbierz(Stream s)
+        internal static byte[] Odbierz(Stream s, int max = 80 << 20)
         {
-            var l = Czytaj(s, 4); int n = BitConverter.ToInt32(l, 0); if (n <= 0 || n > 80 << 20) throw new IOException("zła ramka");
+            var l = Czytaj(s, 4); int n = BitConverter.ToInt32(l, 0); if (n <= 0 || n > max) throw new IOException("zła ramka");
             var b = Czytaj(s, n); return Odszyfruj(b, n) ?? throw new IOException("nie od mojego urządzenia");
         }
-        internal static Dictionary<string, object> OdbierzJson(Stream s) => Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Ungzip(Odbierz(s))));
+        internal static Dictionary<string, object> OdbierzJson(Stream s, int max = 80 << 20) => Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Ungzip(Odbierz(s, max))));
         static byte[] Czytaj(Stream s, int n) { var b = new byte[n]; int o = 0; while (o < n) { int r = s.Read(b, o, n - o); if (r <= 0) throw new EndOfStreamException(); o += r; } return b; }
 
         // ---------- urządzenia ----------
-        internal sealed class Urz { public string Id, Nazwa; public IPAddress Ip; public DateTime Widziany; public List<Dictionary<string, object>> Foldery = new List<Dictionary<string, object>>(); }
+        internal sealed class Urz
+        {
+            public string Id, Nazwa; public IPAddress Ip; public DateTime Widziany, Lan; public List<Dictionary<string, object>> Foldery = new List<Dictionary<string, object>>();
+            public List<string> Adresy = new List<string>(); public volatile string EpZew; public volatile bool Zdalny; public int ZwrotneWolne;   // 🌍 poza domem: adresy z internetu, działający adres, połączenia zwrotne
+            public readonly ConcurrentQueue<Tuple<TcpClient, DateTime>> Zwrotne = new ConcurrentQueue<Tuple<TcpClient, DateTime>>();
+            public bool PrzezInternet => (DateTime.UtcNow - Lan).TotalSeconds >= 50 && Zdalny;
+        }
         internal static readonly ConcurrentDictionary<string, Urz> Urzadzenia = new ConcurrentDictionary<string, Urz>();
         internal static IEnumerable<Urz> WSieci => Urzadzenia.Values.Where(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50);
         internal static string MojeId, MojaNazwa = Environment.MachineName;
@@ -124,7 +130,7 @@ namespace VelivoSchowek
                         var id = m["id"] as string; if (id == null || id == MojeId) continue;
                         if (Math.Abs(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond - Convert.ToInt64(m["ts"])) > 600) continue;   // stary pakiet (powtórka) - pomijam
                         var u = Urzadzenia.GetOrAdd(id, _ => new Urz { Id = id });
-                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = DateTime.UtcNow;
+                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; Internet.Adresy(u, m);
                         if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
                         if (m["t"] as string == "zmiana") PoZmianie?.Invoke(id, m["fid"] as string);
                     }
@@ -149,7 +155,7 @@ namespace VelivoSchowek
         internal static void Ogloszenie(string t, string fid, List<Dictionary<string, object>> foldery, bool caleSiec = false)
         {
             if (udp == null || !MaKlucz) return;
-            var b = Szyfruj(Gzip(Encoding.UTF8.GetBytes(Json.Serialize(new Dictionary<string, object> { ["t"] = t, ["id"] = MojeId, ["n"] = MojaNazwa, ["ts"] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond, ["f"] = foldery, ["fid"] = fid }))));
+            var b = Szyfruj(Gzip(Encoding.UTF8.GetBytes(Json.Serialize(new Dictionary<string, object> { ["t"] = t, ["id"] = MojeId, ["n"] = MojaNazwa, ["ts"] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond, ["f"] = foldery, ["fid"] = fid, ["wan"] = Internet.MojeAdresy(), ["dom"] = Internet.Dom }))));
             var cele = new HashSet<IPAddress> { IPAddress.Broadcast };
             foreach (var u in Urzadzenia.Values) if (u.Ip != null) cele.Add(u.Ip);
             if (caleSiec)
@@ -175,6 +181,11 @@ namespace VelivoSchowek
         // połączenie z urządzeniem: zapytanie (JSON) i strumień do odpowiedzi
         internal static TcpClient Polacz(Urz u)
         {
+            if (u.PrzezInternet || u.Ip == null)
+            {   // 🌍 poza domem: wprost na adres z internetu, a gdy go nie ma albo nie odpowiada - połączenie zwrotne od tamtego komputera
+                var ep = u.EpZew; if (ep != null) try { return Internet.Polacz(ep, 7000); } catch (Exception) { }
+                return Internet.WezZwrotne(u);
+            }
             var c = new TcpClient { NoDelay = true, ReceiveTimeout = 30000, SendTimeout = 30000 };
             var ar = c.BeginConnect(u.Ip, Port, null, null);
             if (!ar.AsyncWaitHandle.WaitOne(4000)) { c.Close(); throw new IOException(u.Nazwa + " nie odpowiada"); }

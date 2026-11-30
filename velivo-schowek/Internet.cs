@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace VelivoSchowek
+{
+    // 🌍 Velivo Schowek poza domem: każdy komputer w domu sam otwiera port w routerze (UPnP, 41940–41949 → 41914 tego komputera),
+    // komputery w domu wymieniają adresy („jestem”: adres internetowy + port + nazwa domu), laptop poza domem łączy się sam (wszystkie adresy naraz).
+    // Komputer poza domem (za cudzym routerem) trzyma 2 połączenia „zwrotne” – przez nie komputer w domu pobiera od niego pliki. Szyfrowanie to samo co w domu.
+    static class Internet
+    {
+        internal const int PortOd = 41940, PortDo = 41949;
+        internal static int Port; internal static string IpZew;
+        internal static volatile string Stan = "sprawdzam router…"; internal static volatile bool Otwarty;
+        static string PlikUrz => Path.Combine(Log.Dir, "urzadzenia.json");
+        internal static string Dom { get => Ustawienia.Get_("dom") ?? ""; set { Ustawienia.Put("dom", (value ?? "").Trim()); } }
+
+        // moje adresy z internetu (do „jestem”) – tylko gdy port w routerze działa
+        internal static List<string> MojeAdresy()
+        {
+            var l = new List<string>(); if (!Otwarty || Port == 0) return l;
+            if (IpZew != null) l.Add(IpZew + ":" + Port);
+            if (Dom.Length > 0) l.Add(Dom + ":" + Port);
+            return l;
+        }
+        internal static void Start()
+        {
+            Wczytaj();
+            var zmianaSieci = new AutoResetEvent(false); System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (o, e) => { Otwarty = false; zmianaSieci.Set(); };   // inna sieć (laptop wyszedł z domu) - stary adres już nie mój
+            new Thread(() => { while (true) { try { Router(); } catch (Exception ex) { Otwarty = false; Stan = "nie udało się sprawdzić routera (" + ex.Message + ")"; Log.Pisz("router: " + ex.Message); } zmianaSieci.WaitOne(TimeSpan.FromMinutes(10)); Thread.Sleep(3000); } }) { IsBackground = true, Name = "Schowek router" }.Start();
+            new Thread(() => { while (true) { try { Zdalne(); } catch (Exception ex) { Log.Pisz("internet: " + ex.Message); } Thread.Sleep(15000); } }) { IsBackground = true, Name = "Schowek internet" }.Start();
+            new Thread(() => { while (true) { try { Zwrotne(); } catch (Exception) { } Thread.Sleep(2000); } }) { IsBackground = true, Name = "Schowek zwrotne" }.Start();
+        }
+
+        // ---------- pamięć adresów (laptop poza domem po ponownym uruchomieniu) ----------
+        static void Wczytaj()
+        {
+            try
+            {
+                if (!File.Exists(PlikUrz)) return;
+                foreach (var d in Siec.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(PlikUrz)))
+                {
+                    var id = d["id"] as string; if (id == null) continue;
+                    var u = Siec.Urzadzenia.GetOrAdd(id, _ => new Siec.Urz { Id = id });
+                    if (u.Nazwa == null) u.Nazwa = d["n"] as string ?? "?";
+                    if (d.TryGetValue("a", out var a) && a is System.Collections.ArrayList al) u.Adresy = al.OfType<string>().ToList();
+                }
+            }
+            catch (Exception ex) { Log.Pisz("adresy: " + ex.Message); }
+        }
+        static string zapisane;
+        internal static void Zapamietaj()
+        {
+            try
+            {
+                var t = Siec.Json.Serialize(Siec.Urzadzenia.Values.Where(u => u.Adresy.Count > 0).Select(u => new Dictionary<string, object> { ["id"] = u.Id, ["n"] = u.Nazwa, ["a"] = u.Adresy }).ToList());
+                if (t == zapisane) return; zapisane = t;
+                Directory.CreateDirectory(Log.Dir); File.WriteAllText(PlikUrz + ".tmp", t); if (File.Exists(PlikUrz)) File.Replace(PlikUrz + ".tmp", PlikUrz, null); else File.Move(PlikUrz + ".tmp", PlikUrz);
+            }
+            catch (Exception) { }
+        }
+        // adresy od innego komputera (jestem): jego adresy + nazwa domu, jeśli tu jeszcze nie wpisana
+        internal static void Adresy(Siec.Urz u, Dictionary<string, object> m, bool zastap = false)   // zastap: wieść z internetu - komputer poza domem bez adresu (laptop) nie zostawia starego adresu domu
+        {
+            if (m.TryGetValue("wan", out var w) && w is System.Collections.ArrayList al) { var l = al.OfType<string>().Where(x => x.Length < 200).Take(4).ToList(); if (l.Count > 0 || zastap) u.Adresy = l; }
+            if (Dom.Length == 0 && m.TryGetValue("dom", out var d) && d is string ds && ds.Length > 0 && ds.Length < 120 && Regex.IsMatch(ds, @"^[A-Za-z0-9.\-]+$")) Dom = ds;
+            Zapamietaj();
+        }
+
+        // ---------- komputer poza domem: „jestem” przez internet do każdego, kogo nie widać w sieci domowej ----------
+        static void Zdalne()
+        {
+            if (!Siec.MaKlucz) return;
+            System.Threading.Tasks.Parallel.ForEach(Siec.Urzadzenia.Values.ToList(), u =>   // każdy komputer naraz
+            {
+                if ((DateTime.UtcNow - u.Lan).TotalSeconds < 50 || u.Adresy.Count == 0 || (u.Zdalny && u.EpZew == null && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50)) return;   // ten łączy się do mnie sam
+                // wszystkie adresy naraz – pierwszy, który odpowie
+                var zadania = u.Adresy.Select(a => Task.Run(() => Jestem(u, a))).ToArray();
+                try { Task.WaitAll(zadania, 15000); } catch (Exception) { }
+                var ok = zadania.Where(t => t.Status == TaskStatus.RanToCompletion && t.Result != null).Select(t => t.Result).FirstOrDefault();
+                if (ok != null) { u.EpZew = ok; u.Zdalny = true; u.Widziany = DateTime.UtcNow; }
+            });
+        }
+        static string Jestem(Siec.Urz u, string adr)
+        {
+            try
+            {
+                using (var c = Polacz(adr, 7000))
+                {
+                    var s = c.GetStream();
+                    Siec.WyslijJson(s, Siec.Zapytanie("jestem", new Dictionary<string, object> { ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom }));
+                    var r = Siec.OdbierzJson(s); if (!(r["ok"] is bool ok && ok) || r["id"] as string != u.Id) return null;
+                    u.Nazwa = r["n"] as string ?? u.Nazwa;
+                    if (r.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
+                    Adresy(u, r, true);
+                    return adr;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+        // komputer w domu: przyszło „jestem” z internetu – zapamiętuję i odpowiadam swoim
+        internal static void JestemPrzyszlo(Dictionary<string, object> m, Stream s)
+        {
+            var id = m["id"] as string; if (id == null || id == Siec.MojeId) return;
+            var u = Siec.Urzadzenia.GetOrAdd(id, _ => new Siec.Urz { Id = id });
+            u.Nazwa = m["n"] as string ?? "?"; u.Widziany = DateTime.UtcNow;
+            if ((DateTime.UtcNow - u.Lan).TotalSeconds >= 50) u.Zdalny = true;
+            if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) u.Foldery = al.OfType<Dictionary<string, object>>().ToList();
+            Adresy(u, m, true);
+            Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom });
+        }
+
+        // ---------- połączenia zwrotne: komputer poza domem trzyma 2 gotowe, komputer w domu z nich bierze ----------
+        static void Zwrotne()
+        {
+            foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Zdalny && x.EpZew != null && (DateTime.UtcNow - x.Widziany).TotalSeconds < 50).ToList())
+            {
+                while (Interlocked.CompareExchange(ref u.ZwrotneWolne, 0, 0) < 2)
+                {
+                    TcpClient c;
+                    try { c = Polacz(u.EpZew, 7000); Siec.WyslijJson(c.GetStream(), Siec.Zapytanie("zwrotne")); } catch (Exception) { break; }
+                    Interlocked.Increment(ref u.ZwrotneWolne);
+                    var uu = u;
+                    new Thread(() => Foldery.Obsluz(c, Schowek.Przyszlo, 70000, () => { Interlocked.Decrement(ref uu.ZwrotneWolne); })) { IsBackground = true, Name = "Schowek zwrotne" }.Start();
+                }
+            }
+        }
+        // komputer w domu: odłożone połączenie zwrotne od komputera poza domem
+        internal static void ZwrotnePrzyszlo(Dictionary<string, object> m, TcpClient c)
+        {
+            var id = m["id"] as string; if (id == null || !Siec.Urzadzenia.TryGetValue(id, out var u)) { c.Close(); return; }
+            u.Zwrotne.Enqueue(Tuple.Create(c, DateTime.UtcNow));
+            while (u.Zwrotne.Count > 4 && u.Zwrotne.TryDequeue(out var st)) st.Item1.Close();
+        }
+        internal static TcpClient WezZwrotne(Siec.Urz u)
+        {
+            var koniec = DateTime.UtcNow.AddSeconds(10);
+            while (DateTime.UtcNow < koniec)
+            {
+                while (u.Zwrotne.TryDequeue(out var z)) { if ((DateTime.UtcNow - z.Item2).TotalSeconds < 60 && z.Item1.Connected) { z.Item1.ReceiveTimeout = 30000; z.Item1.SendTimeout = 60000; return z.Item1; } z.Item1.Close(); }
+                Thread.Sleep(250);
+            }
+            throw new IOException(u.Nazwa + " poza domem – brak połączenia zwrotnego");
+        }
+
+        internal static TcpClient Polacz(string adr, int ms)
+        {
+            int i = adr.LastIndexOf(':'); var host = adr.Substring(0, i); int port = int.Parse(adr.Substring(i + 1));
+            var c = new TcpClient { NoDelay = true, ReceiveTimeout = 30000, SendTimeout = 60000 };
+            var ar = c.BeginConnect(host, port, null, null);
+            if (!ar.AsyncWaitHandle.WaitOne(ms)) { c.Close(); throw new IOException(adr + " nie odpowiada"); }
+            c.EndConnect(ar); return c;
+        }
+
+        // ---------- router (UPnP): port 41940–41949 na ten komputer, adres internetowy ----------
+        static void Router()
+        {
+            string location = null;
+            using (var udp = new UdpClient(AddressFamily.InterNetwork))
+            {
+                udp.Client.ReceiveTimeout = 3000;
+                var req = Encoding.ASCII.GetBytes("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n");
+                udp.Send(req, req.Length, new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900));
+                var end = DateTime.UtcNow.AddSeconds(3);
+                while (location == null && DateTime.UtcNow < end)
+                {
+                    try { IPEndPoint ep = null; var m = Regex.Match(Encoding.ASCII.GetString(udp.Receive(ref ep)), @"(?im)^location:\s*(\S+)"); if (m.Success) location = m.Groups[1].Value; }
+                    catch (SocketException) { break; }
+                }
+            }
+            if (location == null) { Otwarty = false; Stan = "router bez UPnP – poza domem ustaw w routerze przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; return; }
+            string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
+            string svc = null, ctrl = null;
+            foreach (Match s in Regex.Matches(desc, @"<service>(.*?)</service>", RegexOptions.Singleline))
+            {
+                var st = Regex.Match(s.Value, @"<serviceType>(.*?)</serviceType>").Groups[1].Value.Trim();
+                if (st.Contains("WANIPConnection") || st.Contains("WANPPPConnection")) { svc = st; ctrl = Regex.Match(s.Value, @"<controlURL>(.*?)</controlURL>").Groups[1].Value.Trim(); break; }
+            }
+            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; Stan = "router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; return; }
+            var url = new Uri(new Uri(location), ctrl);
+            (int, string) Soap(string a, string args)
+            {
+                var body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + a + " xmlns:u=\"" + svc + "\">" + args + "</u:" + a + "></s:Body></s:Envelope>";
+                var rq = (HttpWebRequest)WebRequest.Create(url); rq.Method = "POST"; rq.ContentType = "text/xml; charset=\"utf-8\""; rq.Headers.Add("SOAPAction", "\"" + svc + "#" + a + "\""); rq.Timeout = 6000;
+                var b = Encoding.UTF8.GetBytes(body); using (var o = rq.GetRequestStream()) o.Write(b, 0, b.Length);
+                try { using (var r = (HttpWebResponse)rq.GetResponse()) using (var sr = new StreamReader(r.GetResponseStream())) return ((int)r.StatusCode, sr.ReadToEnd()); }
+                catch (WebException ex) when (ex.Response is HttpWebResponse er) { using (er) using (var sr = new StreamReader(er.GetResponseStream())) return ((int)er.StatusCode, sr.ReadToEnd()); }
+            }
+            string X(string b, string t) => Regex.Match(b, "<" + t + ">(.*?)</" + t + ">").Groups[1].Value.Trim();
+            var (c1, b1) = Soap("GetExternalIPAddress", ""); var ext = c1 == 200 ? X(b1, "NewExternalIPAddress") : null;
+            IpZew = string.IsNullOrEmpty(ext) || ext.StartsWith("0.") ? null : ext;
+            string local; using (var probe = new UdpClient(AddressFamily.InterNetwork)) { probe.Connect(url.Host, url.Port); local = ((IPEndPoint)probe.Client.LocalEndPoint).Address.ToString(); }
+            // najpierw port używany ostatnio (znają go komputery poza domem), potem kolejne wolne; port innego komputera w domu – nie ruszam
+            int.TryParse(Ustawienia.Get_("port-internet"), out var ost);
+            foreach (var p in new[] { ost }.Concat(Enumerable.Range(PortOd, PortDo - PortOd + 1)).Where(x => x >= PortOd && x <= PortDo).Distinct())
+            {
+                var (c0, b0) = Soap("GetSpecificPortMappingEntry", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort><NewProtocol>TCP</NewProtocol>");
+                if (c0 == 200 && !(X(b0, "NewInternalClient") == local && X(b0, "NewInternalPort") == Siec.Port.ToString())) continue;   // zajęty przez inny komputer
+                var (c2, _) = c0 == 200 ? (200, "") : Soap("AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>" + Siec.Port +
+                    "</NewInternalPort><NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>Velivo Schowek</NewPortMappingDescription><NewLeaseDuration>0</NewLeaseDuration>");
+                if (c2 != 200) continue;
+                Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString());
+                Stan = "otwarty: " + (IpZew ?? "?") + ":" + p + (Dom.Length > 0 ? " (" + Dom + ")" : "") + " → ten komputer";
+                return;
+            }
+            Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port;
+        }
+        static string Pref() { int.TryParse(Ustawienia.Get_("port-internet"), out var p); return (p >= PortOd && p <= PortDo ? p : PortOd).ToString(); }
+        static string Lokalny() { try { using (var u = new UdpClient(AddressFamily.InterNetwork)) { u.Connect("192.0.2.1", 9); return ((IPEndPoint)u.Client.LocalEndPoint).Address.ToString(); } } catch (Exception) { return "ten komputer"; } }
+    }
+}

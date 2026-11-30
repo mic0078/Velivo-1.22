@@ -154,13 +154,19 @@ namespace VelivoSchowek
         }
 
         // ---------- serwer: spis i pliki dla moich urządzeń ----------
-        internal static void Obsluz(TcpClient c, Action<Dictionary<string, object>> schowek)
+        // pierwszy: czas na pierwsze zapytanie (połączenie zwrotne czeka dłużej); poPierwszym: raz, po pierwszym zapytaniu albo zamknięciu
+        internal static void Obsluz(TcpClient c, Action<Dictionary<string, object>> schowek, int pierwszy = 30000, Action poPierwszym = null)
         {
-            using (c) try
+            bool zostaw = false;
+            try
             {
-                c.NoDelay = true; c.ReceiveTimeout = 30000; c.SendTimeout = 60000; var s = c.GetStream();
-                var m = Siec.OdbierzJson(s); if (!Siec.Swiezy(m)) return;
+                c.NoDelay = true; c.ReceiveTimeout = pierwszy; c.SendTimeout = 60000; var s = c.GetStream();
+                Dictionary<string, object> m;
+                try { m = Siec.OdbierzJson(s, 16 << 20); } finally { var p = poPierwszym; poPierwszym = null; p?.Invoke(); }   // pierwsze zapytanie: małe (obcy z internetu nie zajmie pamięci)
+                c.ReceiveTimeout = 30000; if (!Siec.Swiezy(m)) return;
                 var t = m["t"] as string; var kto = m["n"] as string ?? "?";
+                if (t == "jestem") { Internet.JestemPrzyszlo(m, s); return; }   // 🌍 komputer poza domem
+                if (t == "zwrotne") { zostaw = true; Internet.ZwrotnePrzyszlo(m, c); return; }
                 if (t == "schowek") { schowek?.Invoke(m); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true }); return; }
                 if (t == "plik") { c.ReceiveTimeout = 120000; Kopiuj.Przyjmij(m, s); return; }   // 📋 kopiuj na moje urządzenia
                 Folder f; lock (Zamek) f = Lista.FirstOrDefault(x => x.Id == m["f"] as string && !x.Wstrzymany);
@@ -180,7 +186,8 @@ namespace VelivoSchowek
                     }
                 }
             }
-            catch (Exception ex) { Log.Pisz("obsługa: " + ex.Message); }
+            catch (Exception ex) { if (pierwszy == 30000) Log.Pisz("obsługa: " + ex.Message); }   // zwrotne bez zapytania (czas minął) - zwykłe, bez wpisu
+            finally { poPierwszym?.Invoke(); if (!zostaw) c.Close(); }
         }
 
         // ---------- synchronizacja (jeden wątek, po kolei) ----------

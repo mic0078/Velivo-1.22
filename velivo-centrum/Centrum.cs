@@ -19,7 +19,9 @@ namespace VelivoCentrum
         [STAThread]
         static void Main()
         {
-            if (Environment.GetCommandLineArgs().Contains("--odinstaluj"))
+            var ar = Environment.GetCommandLineArgs(); int pi = Array.IndexOf(ar, "--prywatnosc");
+            if (pi > 0) { Environment.Exit(Centrum.PrywatnoscAdmin(pi + 1 < ar.Length ? ar[pi + 1] : null)); return; }   // 🔒 ustawienia komputera - proces z uprawnieniami administratora
+            if (ar.Contains("--odinstaluj"))
             {   // 🗑 deinstalator (Odinstaluj.cs) - z kopii w TEMP, bez blokady jednej kopii Centrum
                 if (Centrum.StartOdinstaluj()) return;
                 var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Odinstaluj(); ap.Run(); return;
@@ -124,9 +126,11 @@ namespace VelivoCentrum
             var foot = new UniformGridLite(B("Uruchom wszystkie", StartAll), B("Zamknij…", () => { win.Hide(); ZamknijWybor(); }));
             var konB = B("🧹 Porządki i kopia…", () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
             var odiB = B("🗑 Odinstaluj Velivo…", () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);
+            var prB = B("🔒 Prywatność…", () => { win.Hide(); Prywatnosc(); }); prB.Margin = new Thickness(3, 6, 3, 0);
+            prB.ToolTip = "Co Windows wysyła do Microsoftu – sprawdź i wyłącz śledzenie (telemetria, reklamy, Bing, Copilot)";
             odiB.ToolTip = "Wybierz programy Velivo do usunięcia – z kopią danych przed usunięciem i porządkami po";
             var root = new StackPanel(); root.Children.Add(head); root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 6) }); root.Children.Add(list);
-            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(odiB);
+            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(prB); root.Children.Add(odiB);
             win = new Window { Title = "Velivo Centrum", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
                 Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10), Child = root } };
             win.Deactivated += (s, e) => win.Hide();   // klik obok - lista się chowa
@@ -253,6 +257,17 @@ namespace VelivoCentrum
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             t.Tick += (s, e) => { CpuTick(); if (win.IsVisible && !list.IsMouseOver && !list.Children.OfType<Border>().Any(b => b.Tag is ContextMenu bm && bm.IsOpen)) Fill(); };   // stan na żywo, gdy lista otwarta
             t.Start();
+            // 🔒 co 6 h (pierwszy raz 2 min po starcie): czy Windows nie przywrócił czegoś, co zablokowano w Prywatności
+            var tp = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+            tp.Tick += (s, e) =>
+            {
+                tp.Interval = TimeSpan.FromHours(6);
+                var wr = Wrocilo(); if (wr.Count == 0) return;
+                tray.BalloonTipTitle = "Velivo Centrum – prywatność"; tray.BalloonTipText = "Windows włączył znowu: " + string.Join(", ", wr.Select(x => x.Nazwa)) + ". Kliknij, aby zobaczyć i zablokować.";
+                tray.ShowBalloonTip(10000);
+            };
+            tray.BalloonTipClicked += (s, e) => Prywatnosc();
+            tp.Start();
         }
         // 🟢 ikona przy zegarze (makieta-centrum-ikona.html, wariant D): zielona kropka = działa co najmniej jeden program Velivo, miga = trwa praca (kopia)
         System.Drawing.Icon ikBaza, ikKropka, ikKropkaSlaba; int ikTick, ikStan = -1; bool ikMig;

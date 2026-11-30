@@ -23,6 +23,14 @@ namespace VelivoApo
         static void Main()
         {
             if (!Environment.Is64BitProcess) { MessageBox.Show("Ten instalator musi działać jako program 64-bitowy (zbuduj go jeszcze raz: zbuduj-apo.ps1).", "Velivo – filtr dźwięku"); return; }   // 32 bity: inny rejestr - nic by nie zadziałało
+            var args = Environment.GetCommandLineArgs();
+            if (args.Contains("--wszystkie"))
+            {   // z Audio Balance: bez okna - filtr we wszystkie głośniki; wynik słowami tylko przy błędzie
+                var dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll"); if (!File.Exists(dll)) dll = Path.Combine(Filtr.Folder, "VelivoApo.dll");
+                try { var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku"); }
+                catch (Exception ex) { MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }
+                return;
+            }
             var app = new Application();
             app.DispatcherUnhandledException += (s, e) => { MessageBox.Show(e.Exception.Message, "Velivo – filtr dźwięku"); e.Handled = true; };
             app.Run(new Okno());
@@ -66,12 +74,21 @@ namespace VelivoApo
         internal static bool Wpiety(Urz u) { using (var k = Registry.LocalMachine.OpenSubKey(Render + "\\" + u.Klucz + "\\FxProperties")) return k?.GetValueNames().Any(n => string.Equals(k.GetValue(n) as string, Clsid, StringComparison.OrdinalIgnoreCase)) == true; }
 
         // ---------- wpięcie ----------
-        internal static string Wepnij(Urz u, string dllObok)
+        // 🎚 wszystkie prawdziwe wyjścia naraz (Audio Balance: „Włącz filtr Velivo”) - jedno ponowne uruchomienie dźwięku na końcu
+        internal static string WepnijWszystkie(string dllObok)
+        {
+            var l = Urzadzenia().Where(u => !JestKabel(u)).ToList(); var ok = new List<string>(); var zle = new List<string>();
+            foreach (var u in l) try { Wepnij(u, dllObok, false); ok.Add(u.Nazwa); } catch (Exception ex) { zle.Add(u.Nazwa + " (" + ex.Message + ")"); }
+            if (ok.Count > 0) Restart();
+            return "Filtr wpięty: " + (ok.Count > 0 ? string.Join(", ", ok) : "nigdzie") + (zle.Count > 0 ? ". Nie udało się: " + string.Join(", ", zle) : "") + ".";
+        }
+        internal static string Wepnij(Urz u, string dllObok, bool restart = true)
         {
             // 1) plik filtra w Program Files (usługa dźwięku Windows go czyta)
             Directory.CreateDirectory(Folder); var dll = Path.Combine(Folder, "VelivoApo.dll");
             if (!File.Exists(dllObok)) throw new IOException("Brak pliku VelivoApo.dll obok instalatora – zbuduj filtr (zbuduj-apo.ps1).");
             try { File.Copy(dllObok, dll, true); } catch (IOException) { /* wczytany przez audiodg - zostaje poprzedni, nowy po ponownym uruchomieniu dźwięku */ }
+            try { var ja = Process.GetCurrentProcess().MainModule.FileName; var tu = Path.Combine(Folder, "VelivoApoInstalator.exe"); if (!string.Equals(ja, tu, StringComparison.OrdinalIgnoreCase)) File.Copy(ja, tu, true); } catch (Exception) { }   // Audio Balance znajdzie instalator w Program Files
             // 2) rejestracja COM i w silniku dźwięku
             using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Audio Balance"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }
             using (var a = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid))
@@ -100,7 +117,7 @@ namespace VelivoApo
                 fx.SetValue(Fx + "," + slot, Clsid);
                 fx.SetValue(Tryby + "," + slot, new[] { TrybDomyslny }, RegistryValueKind.MultiString);
                 if (pr != null && pr.GetValue(BezEfektow) is int b && b == 1) pr.SetValue(BezEfektow, 0, RegistryValueKind.DWord);   // „wyłącz efekty” blokowałoby filtr
-                Restart();
+                if (restart) Restart();
                 return (slot == "7" ? "Filtr wpięty jako efekt urządzenia." : "Filtr wpięty jako efekt strumienia (efekt urządzenia zajęty przez producenta).") +
                     (zastepuje ? " Efekt producenta wyłączony na czas próby – „Usuń filtr” przywróci go." : "");
             }
@@ -233,7 +250,8 @@ namespace VelivoApo
             sp.Children.Add(T("\n1. Wybierz głośniki / słuchawki:", 13, Fg, true));
             sp.Children.Add(new Border { Background = Karta, CornerRadius = new CornerRadius(9), Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), Child = lista });
             var wp = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) }; sp.Children.Add(wp);
-            wp.Children.Add(Btn("🎚 Wepnij filtr Velivo", () => Zrob(() => Filtr.Wepnij(wybrane, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll")), true), Accent));
+            wp.Children.Add(Btn("🎚 Wepnij we wszystkie (zalecane)", () => Zrob(() => Filtr.WepnijWszystkie(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll")), true), Accent));
+            wp.Children.Add(Btn("🎚 Tylko w wybrane", () => Zrob(() => Filtr.Wepnij(wybrane, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll")), true)));
             wp.Children.Add(Btn("↩ Usuń filtr – przywróć jak było", () => Zrob(() => Filtr.Usun(wybrane), false)));
             wp.Children.Add(Btn("🗑 Odinstaluj VB-CABLE", UsunVb, B(0x7F, 0x1D, 0x1D)));
             stan = T("", 12.5, Dim); stan.Margin = new Thickness(0, 10, 0, 0); sp.Children.Add(stan);

@@ -11,6 +11,23 @@
 #include <audioenginebaseapo.h>
 #include <audiomediatype.h>
 #include <new>
+#include <sddl.h>
+
+// 🔗 most do Audio Balance: wspólna pamięć (filtr pisze wejście, Audio Balance oddaje przetworzone), stałe opóźnienie ustawia Audio Balance.
+// Gdy Audio Balance nie działa / nie zdąży - dźwięk idzie bez zmian (nigdy cisza). Jeden filtr naraz jest „właścicielem” mostu (pozostałe przepuszczają).
+#pragma pack(push, 8)
+struct Most
+{
+    volatile LONG magic, wersja, czestotliwosc, kanaly;   // 'VAPO', 1
+    volatile LONGLONG wejscie, wyjscie;                   // ile ramek zapisał filtr / ile oddał Audio Balance (od początku)
+    volatile LONGLONG filtrTik, abTik;                    // GetTickCount64 - znak życia obu stron
+    volatile LONG abWlaczony, opoznienie;                 // Audio Balance przetwarza (1/0); opóźnienie w ramkach
+    volatile LONGLONG wlasciciel;                         // który filtr (instancja) prowadzi most
+    BYTE zapas[128 - 64];
+};
+#pragma pack(pop)
+static const UINT32 PIERSCIEN = 65536;   // ramek stereo w każdym pierścieniu (~1,4 s przy 48 kHz)
+static const SIZE_T ROZMIAR = sizeof(Most) + 2ull * PIERSCIEN * 2 * sizeof(float);
 
 // kody błędów silnika dźwięku (audioenginebaseapo.h) - zapasowo, gdy starszy zestaw SDK ich nie ma
 #ifndef APOERR_APO_LOCKED
@@ -43,10 +60,24 @@ static bool JestFloat(const WAVEFORMATEX* f)
 
 class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects2
 {
-    LONG ref = 1; UINT32 kanaly = 2; bool zablokowany = false;
+    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false;
+    HANDLE mapa = nullptr, zdarzenie = nullptr; Most* most = nullptr;
+    void Otworz()
+    {   // poza wątkiem dźwięku (LockForProcess): pamięć i zdarzenie dostępne dla Audio Balance użytkownika (także niższy poziom integralności)
+        if (most) return;
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;IU)S:(ML;;NW;;;LW)", SDDL_REVISION_1, &sd, nullptr)) sd = nullptr;
+        SECURITY_ATTRIBUTES sa = { sizeof(sa), sd, FALSE };
+        mapa = CreateFileMappingW(INVALID_HANDLE_VALUE, sd ? &sa : nullptr, PAGE_READWRITE, (DWORD)(ROZMIAR >> 32), (DWORD)ROZMIAR, L"Global\\VelivoApo.Most");
+        if (mapa) most = static_cast<Most*>(MapViewOfFile(mapa, FILE_MAP_ALL_ACCESS, 0, 0, ROZMIAR));
+        zdarzenie = CreateEventW(sd ? &sa : nullptr, FALSE, FALSE, L"Global\\VelivoApo.Dane");
+        if (sd) LocalFree(sd);
+        if (most && most->magic != 0x4F504156) { most->wersja = 1; most->opoznienie = 1440; most->magic = 0x4F504156; }
+    }
+    void Zamknij() { if (most) UnmapViewOfFile(most); if (mapa) CloseHandle(mapa); if (zdarzenie) CloseHandle(zdarzenie); most = nullptr; mapa = zdarzenie = nullptr; }
 public:
     VelivoApo() { InterlockedIncrement(&g_obiekty); }
-    virtual ~VelivoApo() { InterlockedDecrement(&g_obiekty); }
+    virtual ~VelivoApo() { Zamknij(); InterlockedDecrement(&g_obiekty); }
 
     // IUnknown
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
@@ -92,7 +123,7 @@ public:
         if (nIn != 1 || nOut != 1 || !ppIn || !ppOut || !ppIn[0] || !ppOut[0]) return APOERR_NUM_CONNECTIONS_INVALID;
         const WAVEFORMATEX* f = ppIn[0]->pFormat ? ppIn[0]->pFormat->GetAudioFormat() : nullptr;
         if (!JestFloat(f)) return APOERR_FORMAT_NOT_SUPPORTED;
-        kanaly = f->nChannels; zablokowany = true; return S_OK;
+        kanaly = f->nChannels; czest = f->nSamplesPerSec; Otworz(); zablokowany = true; return S_OK;
     }
     STDMETHODIMP UnlockForProcess() override { if (!zablokowany) return APOERR_ALREADY_UNLOCKED; zablokowany = false; return S_OK; }
 
@@ -102,10 +133,10 @@ public:
         if (nIn < 1 || nOut < 1) return;
         APO_CONNECTION_PROPERTY* we = ppIn[0]; APO_CONNECTION_PROPERTY* wy = ppOut[0];
         if (we->u32BufferFlags == BUFFER_SILENT) { wy->u32ValidFrameCount = we->u32ValidFrameCount; wy->u32BufferFlags = BUFFER_SILENT; return; }
-        if (we->pBuffer != wy->pBuffer)
-            CopyMemory(reinterpret_cast<void*>(wy->pBuffer), reinterpret_cast<const void*>(we->pBuffer), (size_t)we->u32ValidFrameCount * kanaly * sizeof(float));
-        // etap 1: dźwięk bez zmian (etap 2: silnik Audio Balance)
-        wy->u32ValidFrameCount = we->u32ValidFrameCount; wy->u32BufferFlags = we->u32BufferFlags;
+        UINT32 n = we->u32ValidFrameCount; const float* in = reinterpret_cast<const float*>(we->pBuffer); float* out = reinterpret_cast<float*>(wy->pBuffer);
+        if (Przez(in, out, n)) { wy->u32ValidFrameCount = n; wy->u32BufferFlags = BUFFER_VALID; return; }
+        if (we->pBuffer != wy->pBuffer) CopyMemory(out, in, (size_t)n * kanaly * sizeof(float));   // bez Audio Balance - dźwięk bez zmian
+        wy->u32ValidFrameCount = n; wy->u32BufferFlags = we->u32BufferFlags;
     }
     STDMETHODIMP_(UINT32) CalcInputFrames(UINT32 n) override { return n; }
     STDMETHODIMP_(UINT32) CalcOutputFrames(UINT32 n) override { return n; }
@@ -118,6 +149,24 @@ public:
     }
 
 private:
+    // 🔗 przez Audio Balance (tylko stereo): wejście do pierścienia, wyjście sprzed „opoznienie” ramek - przetworzone, a gdy Audio Balance nie zdążył, oryginał z tego samego miejsca (stałe opóźnienie, bez skoków)
+    bool Przez(const float* in, float* out, UINT32 n)
+    {
+        Most* m = most; if (!m || kanaly != 2 || n == 0 || n > PIERSCIEN / 4) return false;
+        ULONGLONG teraz = GetTickCount64(); LONGLONG ja = (LONGLONG)(ULONG_PTR)this, w = m->wlasciciel;
+        if (w != ja) { if (w != 0 && teraz - (ULONGLONG)m->filtrTik < 500) return false; if (InterlockedCompareExchange64(&m->wlasciciel, ja, w) != w) return false; }
+        float* wej = reinterpret_cast<float*>(reinterpret_cast<BYTE*>(m) + sizeof(Most)); float* wyj = wej + PIERSCIEN * 2;
+        LONGLONG p = m->wejscie;
+        for (UINT32 i = 0; i < n; i++) { UINT32 k = (UINT32)((p + i) & (PIERSCIEN - 1)); wej[2 * k] = in[2 * i]; wej[2 * k + 1] = in[2 * i + 1]; }
+        m->czestotliwosc = (LONG)czest; m->kanaly = (LONG)kanaly; MemoryBarrier(); m->wejscie = p + n; m->filtrTik = (LONGLONG)teraz;
+        if (zdarzenie) SetEvent(zdarzenie);
+        LONG d = m->opoznienie; if (d < (LONG)n || d > (LONG)(PIERSCIEN / 2)) d = 1440;
+        if (!m->abWlaczony || teraz - (ULONGLONG)m->abTik > 500) return false;   // Audio Balance nie działa - bez opóźnienia, bez zmian
+        LONGLONG s = p + n - d; if (s < 0) return false;
+        const float* zrodlo = m->wyjscie >= s + n ? wyj : wej;   // nie zdążył - oryginał z tego samego miejsca
+        for (UINT32 i = 0; i < n; i++) { UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); out[2 * i] = zrodlo[2 * k]; out[2 * i + 1] = zrodlo[2 * k + 1]; }
+        return true;
+    }
     // proponowany format przyjmowany, gdy to float 32; inaczej - prośba o ten sam format jako float (silnik dźwięku sam przeliczy)
     HRESULT Format(IAudioMediaType*, IAudioMediaType* pRequested, IAudioMediaType** ppSupported)
     {

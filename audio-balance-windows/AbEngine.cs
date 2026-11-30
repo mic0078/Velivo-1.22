@@ -12,12 +12,11 @@ namespace Velivo
     {
         public readonly AbProcessor Proc = MkProc();
         static AbProcessor MkProc() { var p = new AbProcessor(); p.Pre.KeepLevel = true; return p; }
-        WasapiCapture cap; WasapiOut outp; BufferedWaveProvider buf;
         public int Latency = 1;   // ⏱ opóźnienie: 0 niskie (~0,1 s), 1 normalne (~0,2 s), 2 bezpieczne (~0,35 s, bez pyknięć)
         int lc, lt, lo;
         public volatile AbRecorder Rec;   // ⏺ nagrywanie wyjścia (WAV)
         // ⏱ ile dźwięk spóźnia się przez ten program (kabel, zapas, karta, wtyczki VST3) - Velivo przesuwa o tyle dźwięk filmu, żeby obraz był równo z głosem
-        public int DelayMs => Running ? lc / 2 + lt + lo + 5 + Vst3.Latency * 1000 / AbProcessor.Fs : 0;
+        public int DelayMs => !Running ? 0 : Filtr ? OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs : lc / 2 + lt + lo + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         // 👁 podgląd bez przetwarzania: gdy Windows gra prosto na głośniki (nie przez kabel), wskaźniki pokazują ten dźwięk (podsłuch wyjścia Windows, tylko pomiar -
         // nic nie jest zmieniane ani odtwarzane drugi raz). Osobny procesor pomiarowy: dźwięk programów skierowanych wprost na kabel dalej idzie przez Proc.
@@ -178,52 +177,64 @@ namespace Velivo
             return null;
         }
 
+        // 🎚 filtr Velivo (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez VB-CABLE i bez przekierowania
+        public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
+        public volatile bool Filtr; public volatile string FiltrStan = "";
+        System.Threading.Thread mostTh; const int Pier = 65536, OpozMost = 1440;
+        bool StartFiltr()
+        {
+            Filtr = true; Running = true; OutputName = L.T("filtr Velivo (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z filtra Velivo…"); Proc.NewMedia();
+            mostTh = new System.Threading.Thread(Most) { IsBackground = true, Name = "Audio Balance – filtr Velivo" }; mostTh.Start();
+            App.LogInfo("Audio Balance: tryb filtra Velivo (APO) – bez VB-CABLE");
+            return true;
+        }
+        void Most()
+        {
+            RtThread();
+            System.IO.MemoryMappedFiles.MemoryMappedFile mm = null; System.IO.MemoryMappedFiles.MemoryMappedViewAccessor v = null; System.Threading.EventWaitHandle ev = null;
+            var tmp = new float[2 * 4096]; long wyj = -1; long ostatni = 0;
+            try
+            {
+                while (Running && Filtr)
+                {
+                    if (v == null)
+                    {   // pamięć tworzy filtr, gdy Windows otworzy urządzenie (coś gra) - do tego czasu czekamy
+                        try { mm = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Global\VelivoApo.Most", System.IO.MemoryMappedFiles.MemoryMappedFileRights.ReadWrite); v = mm.CreateViewAccessor(); ev = System.Threading.EventWaitHandle.OpenExisting(@"Global\VelivoApo.Dane"); wyj = -1; }
+                        catch (Exception) { try { v?.Dispose(); mm?.Dispose(); } catch (Exception) { } v = null; mm = null; FiltrStan = L.T("czekam na dźwięk z filtra Velivo – włącz coś, co gra"); System.Threading.Thread.Sleep(1000); continue; }
+                    }
+                    ev.WaitOne(20);
+                    int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);
+                    bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass;
+                    v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
+                    if (Environment.TickCount64 - tik > 1000) { FiltrStan = L.T("filtr Velivo gotowy – nic teraz nie gra"); wyj = -1; continue; }
+                    if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
+                    if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = wej; v.Write(24, wyj); }   // start albo przerwa - od bieżącego miejsca
+                    while (wyj < wej)
+                    {
+                        int n = (int)Math.Min(4096, wej - wyj), k = (int)(wyj & (Pier - 1)), a = Math.Min(n, Pier - k);
+                        v.ReadArray(128 + (long)k * 8, tmp, 0, a * 2); if (a < n) v.ReadArray(128, tmp, a * 2, (n - a) * 2);
+                        Proc.Process(tmp, n); Rec?.Add(tmp, 0, n * 2);
+                        long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
+                        wyj += n; v.Write(24, wyj);
+                    }
+                    if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (filtr Velivo, ") + czest / 1000 + L.T(" kHz)"); }
+                }
+            }
+            catch (Exception ex) { App.LogError(ex); FiltrStan = L.T("błąd filtra: ") + ex.Message; }
+            finally { try { v?.Write(48, 0); } catch (Exception) { } try { v?.Dispose(); mm?.Dispose(); ev?.Dispose(); } catch (Exception) { } }
+        }
+
         public bool Start(string outId)
         {
             Stop(); Error = null;
-            try
-            {
-                var cable = FindCable(); if (cable == null) { Error = "cable"; return false; }
-                var en = new MMDeviceEnumerator(); MMDevice dev = null;
-                if (!string.IsNullOrEmpty(outId)) try { dev = en.GetDevice(outId); if (dev.State != DeviceState.Active || IsCable(dev.FriendlyName)) dev = null; } catch (Exception) { dev = null; }
-                if (dev == null) foreach (var d in en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)) if (!IsCable(d.FriendlyName)) { dev = d; break; }
-                if (dev == null) { Error = "output"; return false; }
-                OutputName = dev.FriendlyName;
-                timeBeginPeriod(1); (lc, lt, lo) = Latency == 0 ? (40, 40, 40) : Latency == 2 ? (100, 150, 100) : (60, 80, 60); cap = new WasapiCapture(cable, false, lc);   // bufor kabla 100 ms: przy 30 ms jedno spóźnione odpytanie (zegar Windows ~16 ms) gubiło próbki = pyknięcie   // odpytywanie, nie zdarzenia - tryb zdarzeń kończył się po cichu po ~1,5 s (VB-Cable / Realtek, dziennik właściciela)
-                buf = new BufferedWaveProvider(cap.WaveFormat) { DiscardOnBufferOverflow = true, BufferDuration = TimeSpan.FromMilliseconds(1000), ReadFully = false };
-                var cf = cap.WaveFormat;
-                var myBuf = buf; Diag.Reset();
-                cap.DataAvailable += (s, e) =>
-                {
-                    RtThread(); Diag.Cap(e.BytesRecorded / cf.BlockAlign, cf.SampleRate);
-                    myBuf.AddSamples(e.Buffer, 0, e.BytesRecorded);   // własny bufor tej sesji - stary odbiór nie dokłada do nowego
-                };
-                cap.RecordingStopped += (s, e) => { if (Running && ReferenceEquals(s, cap)) { App.LogInfo("Zatrzymany: odbiór z CABLE Output" + (e.Exception != null ? " – " + e.Exception.Message : " (bez błędu Windows)")); if (e.Exception != null) App.LogError(e.Exception); Error = L.T("odbiór z CABLE Output przerwany") + (e.Exception != null ? ": " + e.Exception.Message : ""); Running = false; Stopped?.Invoke(); } };
-                ISampleProvider sp = buf.ToSampleProvider();
-                if (sp.WaveFormat.Channels == 1) sp = new MonoToStereoSampleProvider(sp);
-                else if (sp.WaveFormat.Channels > 2) sp = new Downmix(sp);
-                if (sp.WaveFormat.SampleRate != AbProcessor.Fs) sp = new WdlResamplingSampleProvider(sp, AbProcessor.Fs);
-                sp = new Elastic(sp, buf, lt);   // elastyczny bufor: zapas stale ok. 100 ms, bez przerw i trzasków (zegary kabla i głośników się rozjeżdżają)
-                outp = new WasapiOut(dev, AudioClientShareMode.Shared, false, lo);   // jw. - odpytywanie, 100 ms zapasu
-                outp.Init(new Processing(sp, Proc) { Owner = this });
-                outp.PlaybackStopped += (s, e) => { if (Running && ReferenceEquals(s, outp)) { App.LogInfo("Zatrzymany: odtwarzanie na " + OutputName + (e.Exception != null ? " – " + e.Exception.Message : " (bez błędu Windows)")); if (e.Exception != null) App.LogError(e.Exception); Error = L.T("odtwarzanie na głośnikach przerwane") + (e.Exception != null ? ": " + e.Exception.Message : ""); Running = false; Stopped?.Invoke(); } };
-                Proc.NewMedia(); Running = true;
-                VolStart(cable.ID, dev.ID);
-                cap.StartRecording(); outp.Play();
-                App.LogInfo("Audio Balance (program z " + System.IO.File.GetLastWriteTime(Environment.ProcessPath).ToString("yyyy-MM-dd HH:mm") + ", pomiar co 30 s): CABLE Output (" + cf + ") → " + OutputName);
-                return true;
-            }
-            catch (Exception ex) { App.LogError(ex); Error = ex.Message; Stop(); return false; }
+            if (FiltrZainstalowany()) return StartFiltr();   // 🎚 filtr Velivo zamiast VB-CABLE
+            Error = "filtr"; return false;   // bez VB-CABLE (decyzja właściciela) - tylko filtr Velivo
         }
 
         public void Stop()
         {
-            Running = false; VolStop(); Monitor(null);
-            try { cap?.StopRecording(); } catch (Exception) { }
-            try { outp?.Stop(); } catch (Exception) { }
-            try { cap?.Dispose(); } catch (Exception) { }
-            try { outp?.Dispose(); } catch (Exception) { }
-            cap = null; outp = null; buf = null;
+            Running = false; Filtr = false; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
+            VolStop(); Monitor(null);
         }
         public void Dispose() => Stop();
 

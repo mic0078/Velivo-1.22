@@ -41,10 +41,25 @@ namespace Velivo
             new Thread(() => { while (showEv != null) { try { if (showEv.WaitOne(1000)) win.Dispatcher.BeginInvoke(new Action(Show)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
             eng.Stopped += () => win.Dispatcher.BeginInvoke(new Action(() => { Status(); retryAt = DateTime.UtcNow.AddSeconds(3); }));
             if (Get("wlaczony") != "0") StartEngine();
+            if (!AbEngine.FiltrZainstalowany() && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: filtr Velivo (zgoda w oknie Windows - wybór użytkownika)
             if (!hidden || !eng.Running) Show();
         }
 
         DateTime retryAt = DateTime.MaxValue;
+        // 🎚 filtr Velivo: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
+        static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
+        void FiltrWlacz()
+        {
+            var f = FiltrInstalator;
+            if (f == null) { status.Text = L.T("● Brak instalatora filtra Velivo (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem"); status.Foreground = Bad; return; }
+            try
+            {
+                var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--wszystkie") { UseShellExecute = true, Verb = "runas" });
+                status.Text = L.T("● Wpinam filtr Velivo…"); status.Foreground = Dim;
+                System.Threading.Tasks.Task.Run(() => p?.WaitForExit()).ContinueWith(_ => win.Dispatcher.BeginInvoke(new Action(() => { Put("filtr-odmowa", ""); StartEngine(); })));
+            }
+            catch (Exception) { Put("filtr-odmowa", "1"); Status(); status.Text = L.T("● Filtr Velivo nie został włączony (odmowa w oknie Windows) – możesz go włączyć przyciskiem niżej"); status.Foreground = Dim; }
+        }
         void StartEngine()
         {
             eng.Start(Get("wyjscie"));
@@ -283,7 +298,7 @@ namespace Velivo
             var pre = Get("kompresor"); p.Pre.Params = string.IsNullOrWhiteSpace(pre) ? DynParams.ForSila(Get("sila") ?? "normal", true) : DynParams.Load(pre);   // bez MainWindow - przy starcie okna panelu jeszcze nie ma
         }
 
-        TextBlock cableTxt; bool cableBusy;
+        TextBlock cableTxt;
         TextBlock status, velivoTxt; AbLive live; ComboBox outBox; Border setupBox; Button defBtn;
         // własny wygląd przycisku: tekst zawsze czytelny (zwykły szablon Windows robi biały przycisk po najechaniu)
         static readonly ControlTemplate BtnTpl = MkTpl();
@@ -357,15 +372,11 @@ namespace Velivo
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
             // kreator: brak VB-Audio Virtual Cable
             var sp = new StackPanel();
-            sp.Children.Add(T(L.T("Potrzebny jest darmowy VB-Audio Virtual Cable (wirtualna karta dźwiękowa). Windows gra na nią, a Audio Balance przetwarza dźwięk i wysyła go na Twoje głośniki."), 12));
-            sp.Children.Add(T(L.T("Kliknij „Zainstaluj VB-Cable automatycznie”. Albo ręcznie: pobierz ze strony producenta, uruchom VBCABLE_Setup_x64.exe jako administrator → Install Driver, uruchom komputer ponownie i kliknij „Sprawdź ponownie”."), 11, Dim));
-            var sw = new WrapPanel();
-            sw.Children.Add(Mk(L.T("⬇ Zainstaluj VB-Cable automatycznie"), () => _ = InstallCableAsync(), L.T("Pobiera VB-CABLE z serwera VB-Audio i instaluje go. Windows zapyta raz o zgodę (Tak) i o sterownik (Zainstaluj).")));
-            sw.Children.Add(Mk(L.T("Pobierz VB-Cable (strona producenta)"), () => Open("https://vb-audio.com/Cable/")));
-            sw.Children.Add(Mk(L.T("Sprawdź ponownie"), () => { StartEngine(); }));
-            sp.Children.Add(sw);
+            // 🎚 domyślnie i samo: filtr Velivo (bez kabla); VB-CABLE - wybór użytkownika
+            sp.Children.Add(T(L.T("🎚 Zalecane: filtr Velivo – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance bez wirtualnego kabla i bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
+            var fw = new WrapPanel(); fw.Children.Add(Mk(L.T("🎚 Włącz filtr Velivo (zalecane)"), () => FiltrWlacz(), L.T("Wpina filtr Velivo we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")));
+            sp.Children.Add(fw);
             cableTxt = T("", 11, Ok); sp.Children.Add(cableTxt);
-            sp.Children.Add(T(L.T("VB-CABLE to darmowy program firmy VB-Audio (donationware) – vb-audio.com."), 10, Dim));
             setupBox = new Border { Background = BtnBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 10), Child = sp };
             root.Children.Add(setupBox);
             // dwie kolumny (makieta): lewa – podgląd, pod nim ustawienia i korektor obok siebie; prawa – kompresor, pod nim wtyczki VST3
@@ -436,9 +447,10 @@ namespace Velivo
 
         void Status()
         {
-            bool cable = AbEngine.CableInstalled();
+            bool cable = eng.Filtr || AbEngine.FiltrZainstalowany();   // 🎚 tylko filtr Velivo (bez VB-CABLE - decyzja właściciela)
             setupBox.Visibility = cable ? Visibility.Collapsed : Visibility.Visible;
-            if (!cable) { status.Text = L.T("● Brak VB-Audio Virtual Cable – zainstaluj go (niżej)"); status.Foreground = Bad; }
+            if (!cable) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz filtr Velivo” (niżej)"); status.Foreground = Bad; }
+            else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
             else if (eng.Running) { status.Text = L.T("● Działa"); status.ToolTip = L.T("● Działa → ") + eng.OutputName; status.Foreground = Ok; }   // krótko - głośniki widać w polu obok
             else { status.Text = L.T("● Zatrzymany") + (eng.Error == "output" ? L.T(" – nie znaleziono głośników") : eng.Error != null && eng.Error != "cable" ? " – " + eng.Error : Get("wlaczony") == "0" ? "" : L.T(" – ponawiam za chwilę")) + L.T(" (szczegóły: katalog „Poważne błędy” Velivo)"); status.Foreground = Bad; }
             UpdateDefBtn();
@@ -500,35 +512,6 @@ namespace Velivo
             if (did == cin) { var back = Get("wyjscie") ?? Get("poprzednie"); DefaultDevice.Set(back); Put("kieruj", "0"); }
             else { if (did != null) Put("poprzednie", did); if (Get("wyjscie") == null && did != null) Put("wyjscie", did); DefaultDevice.Set(cin); Put("kieruj", "1"); if (!eng.Running) StartEngine(); }
             UpdateDefBtn(true); FillOutputs(); Status();   // przycisk od razu z nowym stanem
-        }
-
-        // ⬇ VB-CABLE: pobranie z serwera VB-Audio (nowy pakiet, zapasowo starszy), rozpakowanie i instalacja po cichu (-i -h) jako administrator; postęp słowami
-        async System.Threading.Tasks.Task InstallCableAsync()
-        {
-            if (cableBusy) return; cableBusy = true;
-            void Say(string t, bool bad = false) { cableTxt.Text = t; cableTxt.Foreground = bad ? Bad : Ok; }
-            try
-            {
-                var dir = Path.Combine(Path.GetTempPath(), "VelivoAudioBalance-vbcable"); var zip = dir + ".zip"; byte[] data = null; string why = "";
-                Say(L.T("Pobieram VB-CABLE z serwera VB-Audio…"));
-                using (var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(3) })
-                    foreach (var u in new[] { "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip", "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip" })
-                        try { data = await h.GetByteArrayAsync(u); break; } catch (Exception ex) { why += "\n" + u + ": " + ex.Message; }
-                if (data == null) { Say(L.T("Nie udało się pobrać VB-CABLE (internet, zapora albo antywirus blokuje download.vb-audio.com):") + why, true); return; }
-                Say(L.T("Rozpakowuję…"));
-                await System.Threading.Tasks.Task.Run(() => { File.WriteAllBytes(zip, data); if (Directory.Exists(dir)) Directory.Delete(dir, true); System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir); });
-                var setup = Path.Combine(dir, "VBCABLE_Setup_x64.exe");
-                if (!File.Exists(setup)) { Say(L.T("W pobranym pakiecie nie ma instalatora VBCABLE_Setup_x64.exe."), true); return; }
-                Say(L.T("Instaluję – kliknij „Tak” i „Zainstaluj” w oknach Windows…"));
-                System.Diagnostics.Process p;
-                try { p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setup, "-i -h") { UseShellExecute = true, Verb = "runas", WorkingDirectory = dir }); }
-                catch (Exception ex) { Say(L.T("Instalacja nie ruszyła (odmowa w oknie Kontrola konta użytkownika?): ") + ex.Message, true); return; }
-                await System.Threading.Tasks.Task.Run(() => p?.WaitForExit());
-                if (AbEngine.CableInstalled()) { Say(L.T("✔ VB-CABLE zainstalowany.")); StartEngine(); }
-                else Say(L.T("✔ Instalacja zakończona – uruchom komputer ponownie, potem kliknij „Sprawdź ponownie”."));
-            }
-            catch (Exception ex) { App.LogError(ex); Say(ex.Message, true); }
-            finally { cableBusy = false; }
         }
 
         static bool Autostart

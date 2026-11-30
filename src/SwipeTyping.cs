@@ -15,7 +15,7 @@ namespace Velivo
         static readonly string[] Owy = { "owy", "owa", "owe", "owego", "owej", "owemu", "owym", "owych", "owymi", "ową", "owi" };
         static bool Imperative(string w, ICollection<string> m)
         {
-            if (w.Length >= 4 && w.EndsWith("ąc") && m.Contains(w.Substring(0, w.Length - 1))) return true;   // psując <- psują
+            if (w.Length >= 4 && w.EndsWith("ąc") && m.Contains(w.Substring(0, w.Length - 1)) && !(w.EndsWith("iąc") && m.Contains(w.Substring(0, w.Length - 3) + "iać"))) return true;   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
             var b = w.EndsWith("cie") ? w.Substring(0, w.Length - 3) : w;
             // czasownik na -ować takze z przedrostkiem (instaluje <- zainstalować)
             bool Owac(string stem) => new[] { "", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w" }.Any(p => m.Contains(p + stem + "ować"));
@@ -442,19 +442,30 @@ namespace Velivo
             ["conajmniej"] = "co najmniej", ["conajwyzej"] = "co najwyżej", ["spowrotem"] = "z powrotem", ["zpowrotem"] = "z powrotem", ["wkoncu"] = "w końcu",
             ["napoczatku"] = "na początku", ["wszczegolnosci"] = "w szczególności", ["pozatym"] = "poza tym", ["wrazie"] = "w razie",
             ["nazewnatrz"] = "na zewnątrz", ["dowidzenia"] = "do widzenia", ["naszczescie"] = "na szczęście", ["przedewszystkim"] = "przede wszystkim",
-            ["ztad"] = "stąd", ["zkad"] = "skąd" };
+            ["ztad"] = "stąd", ["zkad"] = "skąd", ["pokolei"] = "po kolei" };
         // zwracajac sie do kogos - wielka litera (grzecznosc w listach i wiadomosciach): ty -> Ty, cie -> Cię, twoja -> Twoja
         static readonly HashSet<string> _polite = new HashSet<string> { "ty", "ci", "cię", "ciebie", "tobie", "tobą", "twój", "twoja", "twoją", "twoje", "twojego", "twojej", "twojemu", "twoim", "twoich", "twoimi" };
         static string Polite(string r) { return r != null && _polite.Contains(r) ? char.ToUpperInvariant(r[0]) + r.Substring(1) : r; }
         // dwa slowa, ktore piszemy razem: na prawdę -> naprawdę (klucz bez polskich znakow)
         static readonly Dictionary<string, string> _pairFix = new Dictionary<string, string> {
             ["na prawde"] = "naprawdę", ["na przeciwko"] = "naprzeciwko", ["na przeciw"] = "naprzeciw", ["z posrod"] = "spośród", ["z pod"] = "spod",
-            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła" };
+            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza" };
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;
-            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return null;
+            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word);
             return char.IsUpper(prev[0]) ? char.ToUpperInvariant(j[0]) + j.Substring(1) : j;
+        }
+
+        // przypadek po przyimku (kontekst): poza / przed / nad / pod / między łączą się z narzędnikiem, nigdy z dopełniaczem na -u:
+        // poza domu -> poza domem, przed sklepu -> przed sklepem (tylko gdy forma na -em jest w słowniku)
+        static readonly HashSet<string> _zNarzednikiem = new HashSet<string> { "poza", "przed", "przede", "nad", "nade", "pod", "pode", "między" };
+        static string CaseFix(string prev, string word)
+        {
+            var w = word.ToLowerInvariant();
+            if (!_zNarzednikiem.Contains(prev.ToLowerInvariant()) || w.Length < 3 || !w.EndsWith("u") || !word.All(char.IsLetter)) return null;
+            var v = w.Substring(0, w.Length - 1) + "em"; if (!InMain(v)) return null;
+            return prev + " " + (char.IsUpper(word[0]) ? char.ToUpperInvariant(v[0]) + v.Substring(1) : v);
         }
 
         // "nie" + slowo, ktore piszemy razem (przymiotnik, przyslowek, rzeczownik): nie dobry -> niedobry - propozycja, nie automat (bywa "nie ma" / "niema")

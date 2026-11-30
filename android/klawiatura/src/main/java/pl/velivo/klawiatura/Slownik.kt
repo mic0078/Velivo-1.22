@@ -123,7 +123,7 @@ object Slownik {
     // odmiana znanego czasownika (słownik jej nie ma): naprawiaj(cie) <- naprawiać, kupuj(cie) / instaluje / instalujesz <- -ować
     private val owy = arrayOf("owy", "owa", "owe", "owego", "owej", "owemu", "owym", "owych", "owymi", "ową", "owi")
     private fun imperative(w: String, m: Set<String>): Boolean {
-        if (w.length >= 4 && w.endsWith("ąc") && w.dropLast(1) in m) return true   // psując <- psują
+        if (w.length >= 4 && w.endsWith("ąc") && w.dropLast(1) in m && !(w.endsWith("iąc") && w.dropLast(3) + "iać" in m)) return true   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
         val b = w.removeSuffix("cie")
         // czasownik na -ować także z przedrostkiem (instaluje <- zainstalować)
         fun owac(stem: String) = arrayOf("", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w").any { it + stem + "ować" in m }
@@ -385,16 +385,25 @@ object Slownik {
         "conajmniej" to "co najmniej", "conajwyzej" to "co najwyżej", "spowrotem" to "z powrotem", "zpowrotem" to "z powrotem", "wkoncu" to "w końcu",
         "napoczatku" to "na początku", "wszczegolnosci" to "w szczególności", "pozatym" to "poza tym", "wrazie" to "w razie",
         "nazewnatrz" to "na zewnątrz", "dowidzenia" to "do widzenia", "naszczescie" to "na szczęście", "przedewszystkim" to "przede wszystkim",
-        "ztad" to "stąd", "zkad" to "skąd")
+        "ztad" to "stąd", "zkad" to "skąd", "pokolei" to "po kolei")
     private val polite = setOf("ty", "ci", "cię", "ciebie", "tobie", "tobą", "twój", "twoja", "twoją", "twoje", "twojego", "twojej", "twojemu", "twoim", "twoich", "twoimi")
     private fun polite(r: String) = if (r in polite) r[0].uppercaseChar() + r.substring(1) else r
     private val pairFix = mapOf(
         "na prawde" to "naprawdę", "na przeciwko" to "naprzeciwko", "na przeciw" to "naprzeciw", "z posrod" to "spośród", "z pod" to "spod",
-        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła")
+        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
-        val j = pairFix[fold(prev) + " " + fold(word)] ?: return null
+        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word)
         return cap(prev, j)
+    }
+    // przypadek po przyimku (kontekst): poza / przed / nad / pod / między łączą się z narzędnikiem, nigdy z dopełniaczem na -u:
+    // poza domu -> poza domem, przed sklepu -> przed sklepem (tylko gdy forma na -em jest w słowniku)
+    private val zNarzednikiem = setOf("poza", "przed", "przede", "nad", "nade", "pod", "pode", "między")
+    private fun caseFix(prev: String, word: String): String? {
+        val w = word.lowercase()
+        if (prev.lowercase() !in zNarzednikiem || w.length < 3 || !w.endsWith("u") || !word.all { it.isLetter() }) return null
+        val v = w.dropLast(1) + "em"; if (!inMain(v)) return null
+        return prev + " " + cap(word, v)
     }
 
     // "nie" + słowo pisane razem (nie dobry -> niedobry) - propozycja

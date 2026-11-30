@@ -163,11 +163,40 @@ namespace VelivoSchowek
             if (bylaPraca && !praca) gotoweDo = DateTime.Now.AddSeconds(5); bylaPraca = praca;
             var ic = Foldery.Wstrzymane ? ikPauza : !Foldery.Problemy.IsEmpty || !Siec.MaKlucz ? ikBlad : praca ? klatki[klatka++ % 8] : DateTime.Now < gotoweDo ? ikOk : ikBaza;
             if (ic != ostIk) { tray.Icon = ic; ostIk = ic; }
+            if (tik % 4 == 0) Postep();   // co 0,5 s
             if (++tik % 8 == 0) { tray.Text = Stan().Item1.Length > 60 ? Stan().Item1.Substring(0, 60) : Stan().Item1; if (win.IsVisible) Odswiez();
                 foreach (var z in Foldery.Zaproszenia()) if (zgloszone.Add(z.Id)) Dymek("📨 " + z.Od.Nazwa + " udostępnia folder „" + z.Nazwa + "”", "Kliknij, aby wybrać, gdzie ma być na tym komputerze.");   // raz na folder, także przy schowanym oknie
             }   // co 1 s
         }
         int tik;
+        // 📤 dymek postępu przy zegarze: widać na pulpicie, że Schowek wysyła / pobiera pliki (nazwa, komputer, %, prędkość); po końcu znika, potem zwykły dymek „✅”
+        Window pW; TextBlock pT1, pT2, pIk; Border pPas, pTlo; DateTime pOd; long pOst; DateTime pOstT; double pMbs;
+        void Postep()
+        {
+            var tr = Foldery.Trwa.Values.Where(x => x.Rozmiar > 0).ToList();
+            if (tr.Count == 0 || !Ustawienia.Dymki) { pOd = default; if (pW != null) { pW.Close(); pW = null; } return; }
+            if (pOd == default) pOd = DateTime.Now;
+            if (pW == null && (DateTime.Now - pOd).TotalSeconds < 1) return;   // drobny plik (ułamek sekundy) - bez migania, wystarczy dymek „✅”
+            long r = tr.Sum(x => x.Rozmiar), z = Math.Min(r, tr.Sum(x => x.Zrobione)); bool wys = tr.Any(x => x.Wysylam), pob = tr.Any(x => !x.Wysylam);
+            var teraz = DateTime.Now; if (pOstT != default && (teraz - pOstT).TotalSeconds > 0.3) { var v = (z - pOst) / (teraz - pOstT).TotalSeconds / 1048576; if (v >= 0) pMbs = pMbs == 0 ? v : pMbs * 0.7 + v * 0.3; } pOst = z; pOstT = teraz;
+            if (pW == null)
+            {
+                pIk = new TextBlock { FontSize = 24, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top }; DockPanel.SetDock(pIk, Dock.Left);
+                pT1 = Txt("", 13.5, Fg, true); pT2 = Txt("", 12, Dim); pPas = new Border { Height = 5, CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x22, 0xB8, 0xD8), 0) };
+                var tlo = pTlo = new Border { Height = 5, CornerRadius = new CornerRadius(3), Background = Line, Margin = new Thickness(0, 6, 0, 4), Child = pPas };
+                var dp = new DockPanel(); dp.Children.Add(pIk); dp.Children.Add(new StackPanel { Children = { pT1, tlo, pT2 } });
+                pW = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 360, SizeToContent = SizeToContent.Height, ShowActivated = false,
+                    Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(13, 10, 13, 10), Child = dp, Cursor = Cursors.Hand, ToolTip = "Kliknij – otwórz Velivo Schowek" } };
+                pW.MouseLeftButtonUp += (a, e) => Pokaz();
+                pW.SizeChanged += (a, e) => { var wa = SystemParameters.WorkArea; pW.Left = wa.Right - pW.ActualWidth - 12; pW.Top = wa.Bottom - pW.ActualHeight - 12; };
+                pW.Show();
+            }
+            var t0 = tr.OrderBy(x => x.Start).First(); var co = Path.GetFileName((t0.P ?? "").TrimEnd('/', '\\'));
+            pIk.Text = wys && pob ? "⇅" : wys ? "📤" : "📥";
+            pT1.Text = (wys && pob ? "Wysyłam i pobieram pliki" : wys ? "Wysyłam pliki" : "Pobieram pliki") + " – " + (r > 0 ? z * 100 / r : 0) + " %";
+            pT2.Text = co + (t0.Wysylam ? " → " : " ← ") + t0.Kto + (tr.Count > 1 ? " i " + (tr.Count - 1) + " więcej" : "") + " · " + Foldery.Wielkosc(z) + " z " + Foldery.Wielkosc(r) + (pMbs > 0.05 ? " · " + pMbs.ToString("0.0") + " MB/s" : "");
+            pPas.Width = pTlo.ActualWidth * (r > 0 ? (double)z / r : 0);
+        }
         // stan słowami (tytuł, opis, kolor)
         (string, string, Brush) Stan()
         {
@@ -204,9 +233,9 @@ namespace VelivoSchowek
             var tx = new StackPanel(); tx.Children.Add(Txt(t1, 13.5, Fg, true)); tx.Children.Add(Txt(t2, 12, Dim));
             var sp = new DockPanel(); if (ik != null) { var it = new TextBlock { Text = ik, FontSize = 24, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top }; DockPanel.SetDock(it, Dock.Left); sp.Children.Add(it); } sp.Children.Add(tx);
             var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 360, SizeToContent = SizeToContent.Height, ShowActivated = false,
-                Content = new Border { Background = B(0x20, 0x25, 0x30), BorderBrush = B(0x33, 0x3B, 0x4A), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(13, 10, 13, 10), Child = sp, Cursor = Cursors.Hand }, Opacity = 0 };
+                Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(13, 10, 13, 10), Child = sp, Cursor = Cursors.Hand }, Opacity = 0 };
             w.MouseLeftButtonUp += (a, e) => { w.Close(); Pokaz(); };
-            w.Loaded += (a, e) => { var wa = SystemParameters.WorkArea; w.Left = wa.Right - w.ActualWidth - 12; w.Top = wa.Bottom - w.ActualHeight - 12; w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))); };
+            w.Loaded += (a, e) => { var wa = SystemParameters.WorkArea; w.Left = wa.Right - w.ActualWidth - 12; w.Top = wa.Bottom - w.ActualHeight - 12 - (pW != null && pW.IsVisible ? pW.ActualHeight + 8 : 0); w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))); };
             w.Show();
             var tm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) }; tm.Tick += (a, e) => { tm.Stop(); try { w.Close(); } catch (Exception) { } }; tm.Start();
         }

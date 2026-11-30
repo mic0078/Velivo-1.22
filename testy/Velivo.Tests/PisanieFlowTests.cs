@@ -132,7 +132,7 @@ public class PisanieFlowTests
     [Fact]
     public void PisowniaNieIStalychZwrotow()
     {
-        SwipeTyping.Load(new[] { "nie", "wiem", "mam", "mogę", "dobry", "niedobry", "pewno", "razie", "naprawdę" });
+        SwipeTyping.Load(new[] { "nie", "wiem", "mam", "mogę", "dobry", "niedobry", "pewno", "razie", "naprawdę", "poza", "domu", "domem", "tym", "z", "poprawiać", "poprawią", "robią", "po", "kolei" });
         Assert.Equal("nie wiem", SwipeTyping.Correct("niewiem"));
         Assert.Equal("nie mam", SwipeTyping.Correct("niemam"));
         Assert.Equal("Nie mogę", SwipeTyping.Correct("Niemoge"));
@@ -143,6 +143,13 @@ public class PisanieFlowTests
         Assert.Equal("Na razie", SwipeTyping.Correct("Narazie"));
         Assert.Equal("w ogóle", SwipeTyping.Correct("wogole"));
         Assert.Equal("naprawdę", SwipeTyping.JoinPair("na", "prawdę"));
+        // właściciel 2026-11-30: kontekst i złe polskie znaki
+        Assert.Equal("poza domem", SwipeTyping.JoinPair("poza", "domu"));
+        Assert.Null(SwipeTyping.JoinPair("poza", "tym"));
+        Assert.Equal("spoza", SwipeTyping.JoinPair("z", "poza"));
+        Assert.Equal("poprawiać", SwipeTyping.Correct("poprawiąc"));
+        Assert.Null(SwipeTyping.Correct("robiąc"));
+        Assert.Equal("po kolei", SwipeTyping.Correct("pokolei"));
         Assert.Null(SwipeTyping.JoinPair("na", "pewno"));
         Assert.Equal("Ci", SwipeTyping.Correct("ci"));                 // zwracajac sie do kogos - wielka litera
         Assert.Null(SwipeTyping.Correct("ze"));                        // ze / że rozstrzyga nastepne slowo

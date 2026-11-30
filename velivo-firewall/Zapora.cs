@@ -93,17 +93,16 @@ namespace VelivoFirewall
             foreach (var n in l.Nazwy.Distinct()) Usun(rules, n, k);
         }
         // Remove(nazwa) usuwa regułę o tej nazwie - przy dwóch o tej samej nazwie (stary skrypt: ta sama nazwa pliku w dwóch folderach) mogłaby to być nie ta;
-        // usuwane do skutku tylko dla tej ścieżki, reguły innej ścieżki o tej samej nazwie odtwarzane
+        // usuwane wszystkie o tej nazwie, reguły innej ścieżki o tej samej nazwie odtwarzane (2026-11-30: „Item” to metoda, nie właściwość - odczyt
+        // jako właściwość rzucał wyjątek i odblokowanie po cichu nic nie robiło; teraz reguły znajdowane przeglądem całej listy)
         static void Usun(object rules, string name, string k)
         {
-            var inne = new List<object>();
-            for (int i = 0; i < 20; i++)
+            int ile = 0; var inne = new List<object>();
+            foreach (var r in (IEnumerable)rules)
             {
-                object r; try { r = Get(rules, "Item", name); } catch (Exception) { break; }   // brak reguły o tej nazwie
-                bool moja = Norm(Get(r, "ApplicationName") as string) == k;
-                Call(rules, "Remove", name);
-                if (!moja) inne.Add(r);
+                try { if ((Get(r, "Name") as string) == name) { ile++; if (Norm(Get(r, "ApplicationName") as string) != k) inne.Add(r); } } catch (Exception) { }
             }
+            for (int i = 0; i < ile; i++) Call(rules, "Remove", name);
             foreach (var r in inne) try { Call(rules, "Add", r); } catch (Exception) { }
         }
 

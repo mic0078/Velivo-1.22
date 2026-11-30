@@ -126,6 +126,8 @@ namespace VelivoFirewall
                 catch (Exception ex) { blad = ex.GetBaseException().Message; }
             }
             Zapora.Zapisz(zap);
+            // wynik z zapory, nie z braku wyjątku: liczą się tylko programy, które teraz naprawdę są (nie)zablokowane
+            try { var po = Zapora.Blokady(); ok = sciezki.Count(p => (po.TryGetValue(Zapora.Norm(p), out var b) && b.Blokuje) == blokuj); } catch (Exception) { }
             if (ok < sciezki.Count) blad = (sciezki.Count - ok) + " z " + sciezki.Count + " nie udało się zmienić" + (blad != null ? " (" + blad + ")" : "") + ".";
             return ok;
         }

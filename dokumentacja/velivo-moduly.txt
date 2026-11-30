@@ -24,7 +24,7 @@ TELEFON (ANDROID)
 - Velivo Schowek (od 1.24) – osobna aplikacja: pliki telefon <-> moje komputery, w domu i przez internet, szyfrowane.
 
 PAKIETY (od 1.24)
-- Free (naprawde uzyteczne), Premium (abonament), Dozywotnie (jednorazowo) – jeden instalator, 14 dni Premium na start.
+- Free (naprawdę użyteczne), Premium (abonament), Dożywotnie (jednorazowo) – jeden instalator, 14 dni Premium na start.
 
 RAZEM
 - Moduły znają się same (sparowane = zaufane), bez ustawiania portów.

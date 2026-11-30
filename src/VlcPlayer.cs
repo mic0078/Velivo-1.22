@@ -1314,9 +1314,14 @@ namespace Velivo
         Action<int> _vlcLoad;
         Action<bool> _vlcQuiet;   // 🛋 okienko w Kanapie: bez paska i bez reakcji na mysz
 
+        // 📺 usuwanie przeplotu przy dekodowaniu procesorem: yadif2x (domyślnie) / auto (wybór VLC) / off
+        string Przeplot => GetPref("vlc-przeplot") is string p && (p == "auto" || p == "off") ? p : "yadif2x";
         bool EnsureLibVlc()
         {
             var args = new List<string> { "--no-video-title-show", GetPref("vlc-sprzet") != "1" ? "--avcodec-hw=none" : "--avcodec-hw=any", "--no-lua", "--no-osd", "--mmdevice-passthrough=0", "--no-spdif" };
+            // 📺 przeplot przy dekodowaniu procesorem (TV 1080i/576i): Yadif 2× = 50 klatek/s z półobrazów - paski z napisami płyną jak na karcie graficznej;
+            //    tylko obraz z przeplotem (deinterlace=-1), filmy bez zmian; karta graficzna usuwa przeplot sama
+            if (GetPref("vlc-sprzet") != "1") { var pp = Przeplot; if (pp == "off") args.Add("--deinterlace=0"); else if (pp == "yadif2x") { args.Add("--deinterlace=-1"); args.Add("--deinterlace-mode=yadif2x"); } }
             if (!Surround51) args.Add("--stereo-mode=1");
             var key = string.Join(" ", args);
             if (_libVlc != null && (key == _libVlcKey || _vlcWin != null)) return true;   // zmiana ustawien dzwieku - od nastepnego otwarcia odtwarzacza
@@ -1787,15 +1792,20 @@ namespace Velivo
             var couchBtn = glyphBtn("sofa", L.T("Tryb Kanapa – duże kafelki do obsługi kontrolerem (przycisk Menu ≡ na kontrolerze)")); withLabel(couchBtn, L.T("Kanapa"));
             couchBtn.Click += (s, e) => ShowKanapa();
             // 🖥 dekodowanie sprzętowe (karta graficzna) - wyłącznik do sprawdzenia zacinania obrazu; działa od następnego otwarcia odtwarzacza
+            Action ppOdsw = null;   // napis „Przeplot” zależy od wyboru dekodowania
             Func<string> hwTxt = () => GetPref("vlc-sprzet") != "1" ? L.T("Dekodowanie: procesor") : L.T("Dekodowanie: karta graficzna");
             var hwBtn = glyphBtn("chip", L.T("Kto dekoduje obraz: procesor (domyślnie, pewniej) albo karta graficzna (lżej dla procesora).\nGdy obraz się zacina, sprawdź drugą możliwość.\nZmiana działa po zamknięciu i ponownym otwarciu odtwarzacza.")); withLabel(hwBtn, hwTxt()); var hwLbl = ((StackPanel)hwBtn.Content).Children.OfType<TextBlock>().First();
-            hwBtn.Click += (s, e) => { SetPref("vlc-sprzet", GetPref("vlc-sprzet") != "1" ? "1" : "0"); hwLbl.Text = hwTxt(); ShowToast(L.T("🖥 Zmiana dekodowania – zamknij odtwarzacz i otwórz go ponownie"), null); };
+            hwBtn.Click += (s, e) => { SetPref("vlc-sprzet", GetPref("vlc-sprzet") != "1" ? "1" : "0"); hwLbl.Text = hwTxt(); ppOdsw?.Invoke(); ShowToast(L.T("🖥 Zmiana dekodowania – zamknij odtwarzacz i otwórz go ponownie"), null); };
+            // 📺 przeplot (tylko dekodowanie procesorem): Yadif 2× (domyślnie) / jak VLC / wyłączony - do porównania na żywo
+            Func<string> ppTxt = () => GetPref("vlc-sprzet") == "1" ? L.T("Przeplot: karta graficzna") : Przeplot == "auto" ? L.T("Przeplot: jak VLC") : Przeplot == "off" ? L.T("Przeplot: wyłączony") : L.T("Przeplot: Yadif 2×");
+            var ppBtn = glyphBtn("tv", L.T("Telewizja z przeplotem (1080i, 576i) przy dekodowaniu procesorem:\nYadif 2× – 50 klatek na sekundę, paski z napisami płyną płynnie (trochę więcej pracy procesora)\njak VLC – wybór odtwarzacza VLC\nwyłączony – bez usuwania przeplotu (ząbki na ruchu)\nFilmy bez przeplotu – bez zmian. Przy dekodowaniu kartą graficzną przeplot usuwa karta.\nZmiana działa po zamknięciu i ponownym otwarciu odtwarzacza.")); withLabel(ppBtn, ppTxt()); var ppLbl = ((StackPanel)ppBtn.Content).Children.OfType<TextBlock>().First(); ppOdsw = () => ppLbl.Text = ppTxt();
+            ppBtn.Click += (s, e) => { if (GetPref("vlc-sprzet") == "1") { ShowToast(L.T("📺 Przy dekodowaniu kartą graficzną przeplot usuwa karta – wybór działa przy dekodowaniu procesorem"), null); return; } SetPref("vlc-przeplot", Przeplot == "yadif2x" ? "auto" : Przeplot == "auto" ? "off" : "yadif2x"); ppLbl.Text = ppTxt(); ShowToast(L.T("📺 Zmiana przeplotu – zamknij odtwarzacz i otwórz go ponownie"), null); };
             // ➕ film z innego źródła (dysk, Eksplorator, torrent): pytaj / dodawaj sam / nie dodawaj
             Func<string> obcyTxt = () => FilmObcyTryb == "sam" ? L.T("Nowy film: dodawaj sam") : FilmObcyTryb == "nie" ? L.T("Nowy film: nie dodawaj") : L.T("Nowy film: pytaj");
             var obcyBtn = glyphBtn("library", L.T("Film z innego źródła (dysk, Eksplorator, torrent, pobrany):\npytaj – w rogu odtwarzacza: moja / wspólna biblioteka / na serwer / nie\ndodawaj sam – jak dawniej, do mojej biblioteki\nnie dodawaj – film tylko gra")); withLabel(obcyBtn, obcyTxt()); var obcyLbl = ((StackPanel)obcyBtn.Content).Children.OfType<TextBlock>().First();
             obcyBtn.Click += (s, e) => { SetPref("film-obcy", FilmObcyTryb == "pytaj" ? "sam" : FilmObcyTryb == "sam" ? "nie" : "pytaj"); obcyLbl.Text = obcyTxt(); };
             foreach (var cat in new (string Name, UIElement[] Items)[] {
-                (L.T("Obraz"), new UIElement[] { aspect, snap, hwBtn }), (L.T("Dźwięk"), new UIElement[] { audio }),
+                (L.T("Obraz"), new UIElement[] { aspect, snap, hwBtn, ppBtn }), (L.T("Dźwięk"), new UIElement[] { audio }),
                 (L.T("Napisy"), new UIElement[] { subs, lector }), (L.T("Kontroler"), new UIElement[] { padBtn, couchBtn }), (L.T("Biblioteka"), new UIElement[] { obcyBtn }) })
             {
                 int r = toolsGrid.RowDefinitions.Count; toolsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

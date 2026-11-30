@@ -21,7 +21,7 @@ namespace Velivo
         public void Tick()
         {
             if (++tk % 10 != 0) return;
-            var p = m.Eng.Shown; bool on = m.Eng.Running && p.Raw.ShortTerm > -69;
+            var p = m.Eng.Proc; bool on = m.Eng.Running && p.Raw.ShortTerm > -69;
             string sub = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : on ? (p.GainDb >= 0 ? "▲+" : "▼") + p.GainDb.ToString("0") : L.T("cisza");
             try { System.IO.Directory.CreateDirectory(MonDir); System.IO.File.WriteAllText(System.IO.Path.Combine(MonDir, "ab-stan.txt"), (on ? p.Out.ShortTerm.ToString("0.0", CultureInfo.InvariantCulture) : "-") + "\t" + sub + "\t" + (on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0", CultureInfo.InvariantCulture) : "0") + "\t" + (on ? p.GainDb.ToString("0.0", CultureInfo.InvariantCulture) : "0")); } catch (Exception) { }   // pola: wynik LUFS, podpis, kompresor (dB ≤ 0), podgłaśnianie/ściszanie (dB) - jak wykres pracy w oknie
             bool wMon = false;
@@ -69,7 +69,7 @@ namespace Velivo
             int k = 0;
             tm.Tick += (s, e) =>
             {
-                var p = m.Eng.Shown; bool on = m.Eng.Running && p.Raw.ShortTerm > -69;
+                var p = m.Eng.Proc; bool on = m.Eng.Running && p.Raw.ShortTerm > -69;
                 double target = on ? Math.Max(0, Math.Min(1, (p.Out.Momentary + 50) / 45)) : 0; lvl += (target - lvl) * (target > lvl ? 0.6 : 0.25); k++;
                 for (int i = 0; i < 5; i++) { double h = 3 + 13 * lvl * (0.55 + 0.45 * Math.Abs(Math.Sin(k * 0.23 + i * 1.1))); bars[i].Height = h; Canvas.SetTop(bars[i], 16 - h); }
                 if (k % 5 == 0)

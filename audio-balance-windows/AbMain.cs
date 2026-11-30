@@ -17,10 +17,7 @@ namespace Velivo
         static readonly string SetFile = Path.Combine(App.DataDir, "ustawienia.json");
         Dictionary<string, string> set = new Dictionary<string, string>();
         internal AbEngine Eng => eng;
-        // 🎚 ustawienia na start (właściciel 2026-11-22, zrzut okna): cały dźwięk Windows przez Audio Balance; korektor płaski (bez zmian);
-        // reszta (Auto, Normalnie, dialogi wył., 0,2 s, cel Auto, kompresor „Film / kino”) to dotychczasowe wartości domyślne
-        static readonly Dictionary<string, string> Domyslne = new Dictionary<string, string> { ["kieruj"] = "1" };
-        internal string Get(string k) => set.TryGetValue(k, out var v) ? v : Domyslne.TryGetValue(k, out var d) ? d : null;
+        internal string Get(string k) => set.TryGetValue(k, out var v) ? v : null;
         internal void Put(string k, string v) { set[k] = v; try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
@@ -33,19 +30,17 @@ namespace Velivo
         public AbMain(bool hidden)
         {
             try { if (File.Exists(SetFile)) set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }
-            try { File.Delete(StopFlag); } catch (Exception) { }
+            try { File.Delete(Path.Combine(App.DataDir, "lektor-wyjscie.txt")); } catch (Exception) { }   // dawna droga lektora z pominięciem kabla - przy filtrze lektor gra zwyczajnie
             Apply();
             BuildWindow(); widget = new AbWidget(this); BuildTray();
             if (Get("widzet") == "1") widget.Show();   // widżet wraca na pulpit po ponownym uruchomieniu
             showEv = new EventWaitHandle(false, EventResetMode.AutoReset, "VelivoAudioBalance.Pokaz");
             new Thread(() => { while (showEv != null) { try { if (showEv.WaitOne(1000)) win.Dispatcher.BeginInvoke(new Action(Show)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
-            eng.Stopped += () => win.Dispatcher.BeginInvoke(new Action(() => { Status(); retryAt = DateTime.UtcNow.AddSeconds(3); }));
             if (Get("wlaczony") != "0") StartEngine();
             if ((!AbEngine.FiltrZainstalowany() || FiltrDoWpiecia()) && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: filtr Velivo (zgoda w oknie Windows - wybór użytkownika)
             if (!hidden || !eng.Running) Show();
         }
 
-        DateTime retryAt = DateTime.MaxValue;
         // 🎚 filtr Velivo: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
         static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
         // 🎚 nowa wersja filtra obok programu (po aktualizacji) albo filtr jeszcze nic nie zapisał - wpięcie od nowa samo, raz na wersję
@@ -77,9 +72,7 @@ namespace Velivo
         }
         void StartEngine()
         {
-            eng.Start(Get("wyjscie"));
-            // wybór „cały dźwięk przez Audio Balance” zapamiętany: po zamknięciu programu / aktualizacji / restarcie Windows wraca do głośników - przy starcie kierujemy z powrotem
-            if (eng.Running && !eng.Filtr && Get("kieruj") == "1") try { var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput(); if (cin != null && did != cin) { if (did != null) Put("poprzednie", did); DefaultDevice.Set(cin); UpdateDefBtn(true); } } catch (Exception ex) { App.LogError(ex); }
+            eng.Start();
             Status();
         }
 
@@ -174,7 +167,7 @@ namespace Velivo
                 od?.Dispose(); od = null;
                 try { od = new AbOdsluch(d.FileName); fala.Load(d.FileName); lastSnap = SoundKeys.ToDictionary(k => k, k => Get(k)); hist.Clear(); undo.IsEnabled = false; od.Toggle(); nameT.Text = "🎵 " + Path.GetFileName(d.FileName); nameT.Foreground = Fg; play.IsEnabled = exp.IsEnabled = true; }
                 catch (Exception ex) { App.LogError(ex); nameT.Text = "✖ " + ex.Message; nameT.Foreground = Bad; }
-                if (!eng.Running || GetText(defBtn)?.StartsWith("▶") == true) nameT.Text += L.T("  (uwaga: Windows nie gra przez Audio Balance – słyszysz bez poprawek, eksport i tak je zastosuje)");
+                if (!eng.Running) nameT.Text += L.T("  (uwaga: Windows nie gra przez Audio Balance – słyszysz bez poprawek, eksport i tak je zastosuje)");
             });
             play = Mk("⏯", () => od?.Toggle(), L.T("Odtwarzaj / pauza")); play.IsEnabled = false;
             var stop = Mk("⏹", () => od?.Stop(), L.T("Stop"));
@@ -261,7 +254,7 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); Toast(ex.Message); }
         }
         // 🔈 bardzo ciche nagrania (makieta zatwierdzona): włącznik, suwak dodatkowego podbicia ponad limit wyrównania LUFS, ile teraz
-        TextBlock quietNow, quietLvl; string lekOutShown; CheckBox quietSrc; string quietShown = "\0";
+        TextBlock quietNow, quietLvl; CheckBox quietSrc; string quietShown = "\0";
         FrameworkElement QuietPanel()
         {
             var p = new StackPanel();
@@ -296,7 +289,6 @@ namespace Velivo
         }
         void Apply()
         {
-            eng.Latency = int.TryParse(Get("opoznienie"), out var lat) ? lat : 1;
             Configure(eng.Proc);
             eng.Proc.Bypass = Get("obejscie") == "1";
         }
@@ -313,8 +305,8 @@ namespace Velivo
             var pre = Get("kompresor"); p.Pre.Params = string.IsNullOrWhiteSpace(pre) ? DynParams.ForSila(Get("sila") ?? "normal", true) : DynParams.Load(pre);   // bez MainWindow - przy starcie okna panelu jeszcze nie ma
         }
 
-        TextBlock cableTxt, filtrTxt;
-        TextBlock status, velivoTxt; AbLive live; ComboBox outBox; Border setupBox; Button defBtn;
+        TextBlock filtrTxt;
+        TextBlock status, velivoTxt; AbLive live; Border setupBox;
         // własny wygląd przycisku: tekst zawsze czytelny (zwykły szablon Windows robi biały przycisk po najechaniu)
         static readonly ControlTemplate BtnTpl = MkTpl();
         static ControlTemplate MkTpl()
@@ -364,22 +356,18 @@ namespace Velivo
             win.Resources.MergedDictionaries.Add(AbStyl.Res);
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/audiobalance.ico")); } catch (Exception) { }
             var root = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };
-            // górny pasek w jednej linii: nazwa, stan, głośniki, przełącznik „cały dźwięk przez Audio Balance”, zasobnik
+            // górny pasek w jednej linii: nazwa, stan, nagrywanie, pliki, widżet, zasobnik
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10), LastChildFill = true };
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             try { title.Children.Add(new Image { Source = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/audiobalance.ico")), Width = 24, Height = 24, Margin = new Thickness(0, 0, 10, 0) }); } catch (Exception) { }
             title.Children.Add(new TextBlock { Text = "Velivo Audio Balance", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
             DockPanel.SetDock(title, Dock.Left); top.Children.Add(title);
             var rightTop = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            outBox = new ComboBox { Width = 230, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = L.T("Głośniki / słuchawki (tu trafia poprawiony dźwięk)") };
-            outBox.SelectionChanged += (s, e) => { if (outBox.SelectedItem is ComboBoxItem it && (string)it.Tag != Get("wyjscie")) { Put("wyjscie", (string)it.Tag); StartEngine(); } };
-            defBtn = Mk("", ToggleDefault); defBtn.Margin = new Thickness(0, 0, 8, 0);
-            rightTop.Children.Add(outBox); rightTop.Children.Add(defBtn);
             recBtn = Mk(L.T("⏺ Nagrywaj"), ToggleRec, L.T("Nagrywa dźwięk po poprawkach do pliku WAV najwyższej jakości (32-bit, 48 kHz, stereo) w folderze Muzyka\\Velivo Audio Balance.")); recBtn.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(recBtn);
             var fb = Mk(L.T("🎵 Popraw pliki…"), ShowFiles, L.T("Osobne okno: poprawianie Twoich utworów (WAV, MP3, FLAC, M4A) i zapis na dysk.")); fb.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(fb);
             var wg = Mk(L.T("📌 Widżet"), () => widget.Toggle(), L.T("Mały widżet z animowanymi słupkami na pulpicie (wł./wył.).")); wg.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(wg);
             var tr = Mk(L.T("Do zasobnika"), () => win.Hide()); tr.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(tr);
-            var ex = Mk(L.T("Zakończ"), Exit, L.T("Zamyka program; jeśli CABLE jest domyślny, Windows wraca do Twoich głośników.")); ex.Margin = new Thickness(0); rightTop.Children.Add(ex);
+            var ex = Mk(L.T("Zakończ"), Exit, L.T("Zamyka program – dźwięk Windows gra dalej, bez poprawek.")); ex.Margin = new Thickness(0); rightTop.Children.Add(ex);
             DockPanel.SetDock(rightTop, Dock.Right); top.Children.Add(rightTop);
             status = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = 90, Margin = new Thickness(0, 0, 12, 0) };
             top.Children.Add(status);
@@ -387,13 +375,11 @@ namespace Velivo
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
             filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij filtr Velivo od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
             filtrTxt.MouseLeftButtonUp += (s2, e2) => FiltrWlacz();   // alarm z czynnością: kliknięcie wpina filtr od nowa
-            // kreator: brak VB-Audio Virtual Cable
+            // 🎚 filtr Velivo jeszcze nie wpięty - jeden przycisk
             var sp = new StackPanel();
-            // 🎚 domyślnie i samo: filtr Velivo (bez kabla); VB-CABLE - wybór użytkownika
             sp.Children.Add(T(L.T("🎚 Zalecane: filtr Velivo – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance bez wirtualnego kabla i bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
             var fw = new WrapPanel(); fw.Children.Add(Mk(L.T("🎚 Włącz filtr Velivo (zalecane)"), () => FiltrWlacz(), L.T("Wpina filtr Velivo we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")));
             sp.Children.Add(fw);
-            cableTxt = T("", 11, Ok); sp.Children.Add(cableTxt);
             setupBox = new Border { Background = BtnBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 10), Child = sp };
             root.Children.Add(setupBox);
             // dwie kolumny (makieta): lewa – podgląd, pod nim ustawienia i korektor obok siebie; prawa – kompresor, pod nim wtyczki VST3
@@ -406,8 +392,6 @@ namespace Velivo
                 () => Get("profil") ?? "auto", v => { Put("profil", v); Apply(); }));
             sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? "normal", v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
-            sets.Children.Add(Choice(L.T("Opóźnienie"), new[] { ("0", "0,1 s", L.T("Do filmów i gier. Na słabszym komputerze może pykać.")), ("1", "0,2 s", (string)null), ("2", "0,35 s", L.T("Najwięcej zapasu – bez pyknięć, dźwięk trochę później.")) },
-                () => Get("opoznienie") ?? "1", v => { Put("opoznienie", v); eng.Latency = int.Parse(v); StartEngine(); }));
             var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? L.T("Auto (zalecane)") : v.ToString("0") + " LUFS", Tag = v });
             var cur = Get("cel") ?? "0"; tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
@@ -441,100 +425,52 @@ namespace Velivo
             win.Closing += (s, e) => { if (!exiting) { e.Cancel = true; win.Hide(); } };   // ✕ = do zasobnika (dźwięk dalej przetwarzany)
             tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };   // 10×/s - ikona w zasobniku płynnie (jak w Velivo)
             tm.Tick += (s, e) => Tick(); tm.Start();
-            FillOutputs(); Status();
-        }
-
-        void FillOutputs()
-        {
-            var sel = Get("wyjscie"); outBox.Items.Clear();
-            foreach (var (id, name) in AbEngine.Outputs()) outBox.Items.Add(new ComboBoxItem { Content = name, Tag = id });
-            outBox.SelectedItem = outBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == sel) ?? (outBox.Items.Count > 0 ? outBox.Items[0] : null);
+            Status();
         }
 
         void Tick()
         {
             widget?.Tick();
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
-            if (!eng.Running && DateTime.UtcNow > retryAt && Get("wlaczony") != "0") { retryAt = DateTime.MaxValue; StartEngine(); }   // urządzenie wróciło / zmiana w Windows
-            { var ic = AbIcon.Frame(eng.Running && !eng.Shown.Bypass ? eng.Proc.Out.Momentary : eng.Running && ReferenceEquals(eng.Shown, eng.MonProc) ? eng.MonProc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
+            { var ic = AbIcon.Frame(eng.Running && !eng.Proc.Bypass ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
             if (quietSrc != null && quietShown != MainWindow.AbQuietSrc) { quietShown = MainWindow.AbQuietSrc; var q0 = quietShown; quietSrc.IsEnabled = q0 != null; quietSrc.Content = q0 == null ? L.T("📌 Zapamiętaj dla programu (nic nie gra)") : L.T("📌 Zawsze dla: ") + q0; quietSrc.IsChecked = MainWindow.AbQuietFor(q0); }
             if (quietNow != null && win.IsVisible) { var qn = eng.Running && eng.Proc.QuietOn && eng.Proc.Raw.ShortTerm > -69 ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? L.T("nagranie: ") + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
-            UpdateDefBtn();   // także w zasobniku - znak „przetwarzam” dla Velivo (urządzenia sprawdzane w tle, co 2 s)
+            Odswiez();   // także w zasobniku - znak „przetwarzam” dla Velivo (grający program sprawdzany w tle, co 2 s)
         }
 
         void Status()
         {
-            bool cable = eng.Filtr || AbEngine.FiltrZainstalowany();   // 🎚 tylko filtr Velivo (bez VB-CABLE - decyzja właściciela)
-            setupBox.Visibility = cable ? Visibility.Collapsed : Visibility.Visible;
-            if (!cable) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz filtr Velivo” (niżej)"); status.Foreground = Bad; }
+            bool wpiety = eng.Filtr || AbEngine.FiltrZainstalowany();
+            setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
+            if (!wpiety) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz filtr Velivo” (niżej)"); status.Foreground = Bad; }
             else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
-            else if (eng.Running) { status.Text = L.T("● Działa"); status.ToolTip = L.T("● Działa → ") + eng.OutputName; status.Foreground = Ok; }   // krótko - głośniki widać w polu obok
-            else { status.Text = L.T("● Zatrzymany") + (eng.Error == "output" ? L.T(" – nie znaleziono głośników") : eng.Error != null && eng.Error != "cable" ? " – " + eng.Error : Get("wlaczony") == "0" ? "" : L.T(" – ponawiam za chwilę")) + L.T(" (szczegóły: katalog „Poważne błędy” Velivo)"); status.Foreground = Bad; }
-            UpdateDefBtn();
+            else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }
+            Odswiez();
             if (tray != null) tray.Text = eng.Running ? "Velivo Audio Balance for Windows – " + L.T("działa") : "Velivo Audio Balance for Windows – " + L.T("zatrzymany");
         }
 
-        // Windows musi grać na „CABLE Input” - wtedy cały dźwięk przechodzi przez Audio Balance
-        volatile string cinC, didC, dnameC; volatile bool devBusy, velivoOn; volatile string appNow; string appCand; int appCandN; Mutex busyMx; int delayShown = -1; DateTime devAt = DateTime.MinValue;
-        // 🔒 strażnik: „Cały dźwięk przez Audio Balance” włączone, a Windows przełączył się na inne wyjście (ręcznie, słuchawki, inny program) -
-        // wybrane urządzenie staje się wyjściem Audio Balance, a Windows wraca na VB-Cable: nic nie gra z pominięciem programu
-        static readonly string StopFlag = Path.Combine(App.DataDir, "aktualizacja.flag");   // znak od „--aktualizacja” / „--przywroc”: działający program nie zawraca Windows na kabel
-        void Pilnuj()
+        volatile bool devBusy, velivoOn; volatile string appNow; string appCand; int appCandN; Mutex busyMx; int delayShown = -1; DateTime devAt = DateTime.MinValue;
+        void Odswiez()
         {
-            try
-            {
-                if (Get("kieruj") != "1" || !eng.Running || eng.Filtr || AbEngine.FiltrZainstalowany()) return;   // 🎚 filtr Velivo - żadnego przestawiania Windows na kabel
-                try { if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(StopFlag)).TotalSeconds < 120) return; } catch (Exception) { }   // trwa aktualizacja / odinstalowanie - głośniki zostają
-                var cable = AbEngine.CableInputId(); var (chosen, name) = AbEngine.DefaultOutput();
-                if (cable == null || chosen == null || chosen == cable) return;
-                if (Get("wyjscie") != chosen) { Put("wyjscie", chosen); StartEngine(); FillOutputs(); }   // słuchawki / głośniki wybrane w Windows = tam gra Audio Balance
-                DefaultDevice.Set(cable); UpdateDefBtn(true);
-                App.LogInfo("Strażnik: Windows przełączył dźwięk na „" + name + "” – wraca przez Audio Balance (wyjście programu: " + name + ")");
-            }
-            catch (Exception ex) { App.LogError(ex); }
-        }
-        void UpdateDefBtn(bool fresh = false)
-        {
-            // urządzenia Windows sprawdzane najwyżej co 2 s (wcześniej 10×/s w wątku okna - program „chodził wolno”)
-            if (fresh) { devAt = DateTime.UtcNow; cinC = AbEngine.CableInputId(); (didC, dnameC) = AbEngine.DefaultOutput(); }
-            else if (!devBusy && (DateTime.UtcNow - devAt).TotalSeconds >= 2)
-            {   // pytanie Windows o urządzenia trwa długo - w tle, okno i słupki się nie zatrzymują (było co 2 s w wątku okna)
+            if (!devBusy && (DateTime.UtcNow - devAt).TotalSeconds >= 2)
+            {   // pytanie Windows o sesje dźwięku trwa długo - w tle, okno i słupki się nie zatrzymują
                 devAt = DateTime.UtcNow; devBusy = true;
                 // program zmienia się dopiero, gdy gra najgłośniej ~8 s - dwa programy naraz nie przełączają ustawień co 2 s (falowanie)
-                System.Threading.Tasks.Task.Run(() => { try { var c = AbEngine.CableInputId(); var (d, n) = AbEngine.DefaultOutput(); cinC = c; didC = d; dnameC = n; if (c != null && d != null && d != c && eng.Running && Get("kieruj") == "1") win.Dispatcher.BeginInvoke(new Action(Pilnuj)); velivoOn = VelivoRunning(); var gra = c ?? (eng.Filtr ? d : null); if (gra != null) { var app = AbEngine.PlayingApp(gra); if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false))); } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
+                System.Threading.Tasks.Task.Run(() => { try { var (d, _) = AbEngine.DefaultOutput(); velivoOn = VelivoRunning(); if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d); if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false))); } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
             }
-            var cin = cinC; var did = didC; var dname = dnameC;
-            defBtn.Visibility = cin == null ? Visibility.Collapsed : Visibility.Visible;
-            bool on = eng.Filtr ? eng.Running : cin != null && did == cin;   // 🎚 filtr Velivo: cały dźwięk Windows (także film w Velivo) zawsze przez ten program
-            eng.Monitor(!on && eng.Running && cin != null && did != null ? did : null);   // 👁 Windows gra prosto na głośniki - podgląd pokazuje ten dźwięk (bez przetwarzania)
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
-            bool proc = on && eng.Running && !eng.Proc.Bypass;   // „Bez przetwarzania” - Velivo może wtedy poprawiać sam
+            bool proc = eng.Running && !eng.Proc.Bypass;   // „Bez przetwarzania” - Velivo może wtedy poprawiać sam
             if (proc && busyMx == null) busyMx = new Mutex(true, "VelivoAudioBalance.Przetwarza");
             if (proc && eng.DelayMs != delayShown) { delayShown = eng.DelayMs; try { File.WriteAllText(Path.Combine(App.DataDir, "opoznienie-ms.txt"), delayShown.ToString()); } catch (Exception ex) { App.LogError(ex); } }   // dla Velivo: obraz równo z dźwiękiem
-            // 🗣 dla lektora Velivo: na jakie urządzenie gra ten program i jaka głośność Windows (kabel) - Velivo gra lektora prosto tam, z pominięciem kabla (ten program widzi sam film)
-            if (proc) { var lw = (eng.OutputName ?? "") + "\t" + eng.PostT.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture); if (lw != lekOutShown) { lekOutShown = lw; try { File.WriteAllText(Path.Combine(App.DataDir, "lektor-wyjscie.txt"), lw); } catch (Exception ex) { App.LogError(ex); } } }
             else if (!proc && busyMx != null) { try { busyMx.ReleaseMutex(); } catch (Exception) { } busyMx.Dispose(); busyMx = null; }
-            var txt = on ? L.T("✔ Cały dźwięk przez Audio Balance") : L.T("▶ Kieruj dźwięk Windows przez Audio Balance");
-            defBtn.ToolTip = on ? L.T("Kliknij, aby Windows znów grał prosto na głośniki.") : L.T("VB-Cable staje się urządzeniem domyślnym – cały dźwięk Windows przechodzi przez Audio Balance.");
-            if (GetText(defBtn) != txt) { SetText(defBtn, txt); defBtn.Background = on ? BtnBg : Acc; }
-            defBtn.Visibility = eng.Filtr ? Visibility.Collapsed : Visibility.Visible;   // 🎚 przy filtrze Velivo nie ma czego przełączać (przycisk był tylko dla VB-CABLE)
             { var vt = velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && eng.Filtr && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
-              if (eng.Running && eng.Filtr) { var st = "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
-            if (!on && eng.Running && cin != null && did != null && status.Foreground == Ok) status.Text = L.T("● Działa, ale Windows gra prosto na ") + dname + L.T(" – kliknij przycisk niżej");
+              if (eng.Running) { var st = "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
         }
         // 🔗 Velivo działa? (znak od Velivo) - wtedy jego Audio Balance czeka, a film w Velivo jest zgrany z opóźnieniem tego programu
         static bool VelivoRunning() { try { if (Mutex.TryOpenExisting(@"Local\VelivoAudioBalance.Velivo", out var m)) { m.Dispose(); return true; } } catch (UnauthorizedAccessException) { return true; } catch (Exception) { } return false; }
-        void ToggleDefault()
-        {
-            var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput(); if (cin == null) return;
-            if (did == cin) { var back = Get("wyjscie") ?? Get("poprzednie"); DefaultDevice.Set(back); Put("kieruj", "0"); }
-            else { if (did != null) Put("poprzednie", did); if (Get("wyjscie") == null && did != null) Put("wyjscie", did); DefaultDevice.Set(cin); Put("kieruj", "1"); if (!eng.Running) StartEngine(); }
-            UpdateDefBtn(true); FillOutputs(); Status();   // przycisk od razu z nowym stanem
-        }
-
         static bool Autostart
         {
             get => StartZWindows.Wlaczony("VelivoAudioBalance");
@@ -570,34 +506,14 @@ namespace Velivo
             Toast(L.T("✔ Zapisano: ") + Path.GetFileName(r.Path) + " (" + TimeSpan.FromSeconds(r.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss") + ")");
             try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + r.Path + "\""); } catch (Exception) { }
         }
-        void Show() { FillOutputs(); Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
+        void Show() { Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
         static void Open(string url) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { } }
 
-        // CABLE Input domyślny bez działającego programu = cisza; przywraca zapisane głośniki (także przy odinstalowaniu)
-        internal static void RestoreSpeakers(bool back2 = false)
-        {
-            try
-            {
-                var d = File.Exists(SetFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) : null; string back = null;
-                if (d != null && !d.TryGetValue("wyjscie", out back)) d.TryGetValue("poprzednie", out back);
-                try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(StopFlag, "1"); } catch (Exception) { }
-                var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput();
-                if (cin != null && did == cin)
-                {
-                    DefaultDevice.Set(back ?? AbEngine.Outputs().Select(x => x.id).FirstOrDefault());
-                    if (back2) { d ??= new Dictionary<string, string>(); d["kieruj"] = "1"; File.WriteAllText(SetFile, JsonSerializer.Serialize(d)); }
-                }
-            }
-            catch (Exception ex) { App.LogError(ex); }
-        }
         bool exiting;
         void Exit()
         {
             if (eng.Rec is { } r0) { eng.Rec = null; r0.Dispose(); }   // nagranie zamknięte poprawnie (nagłówek WAV)
             exiting = true;
-            // CABLE był domyślny - bez programu dźwięk nie dochodziłby do głośników; Windows wraca do Twoich głośników
-            var cin = AbEngine.CableInputId(); var (did, _) = AbEngine.DefaultOutput();
-            if (cin != null && did == cin) DefaultDevice.Set(Get("wyjscie") ?? Get("poprzednie") ?? AbEngine.Outputs().Select(x => x.id).FirstOrDefault());
             Application.Current.Shutdown();
         }
         public void Dispose()

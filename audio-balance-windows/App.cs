@@ -40,8 +40,8 @@ namespace Velivo
                 { k.SetValue("Nazwa", "Velivo Audio Balance for Windows"); k.SetValue("Exe", Environment.ProcessPath ?? ""); k.SetValue("Wersja", typeof(App).Assembly.GetName().Version?.ToString() ?? ""); k.SetValue("Dane", DataDir); }
             }
             catch (Exception) { }
-            if (Array.Exists(args, a => a == "--aktualizacja")) { AbMain.RestoreSpeakers(true); return; }   // budowa/aktualizacja: głośniki na czas przerwy, nowa wersja kieruje z powrotem
-            if (Array.Exists(args, a => a == "--przywroc")) { AbMain.RestoreSpeakers(); return; }   // odinstalowanie: Windows wraca do głośników
+            if (Array.Exists(args, a => a == "--aktualizacja")) return;   // stary instalator woła to przed aktualizacją - przy filtrze nie ma czego przywracać   // budowa/aktualizacja: głośniki na czas przerwy, nowa wersja kieruje z powrotem
+            if (Array.Exists(args, a => a == "--przywroc")) return;
             using var one = new Mutex(true, "VelivoAudioBalance.Jeden", out bool first);
             if (!first) { AbMain.SignalShow(); return; }   // drugie uruchomienie - pokaż okno działającej kopii
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };

@@ -4,16 +4,14 @@ using NAudio.Wave;
 
 namespace Velivo
 {
-    // 🎧 odsłuch utworu przez Audio Balance: plik gra na „CABLE Input”, więc słychać go dokładnie z bieżącymi poprawkami (kompresor, LUFS, korektor, VST3)
+    // 🎧 odsłuch utworu przez Audio Balance: plik gra na domyślnych głośnikach (przez filtr Velivo), więc słychać go dokładnie z bieżącymi poprawkami (kompresor, LUFS, korektor, VST3)
     sealed class AbOdsluch : IDisposable
     {
         public readonly string File; readonly MediaFoundationReader rd; readonly WasapiOut o;
         public AbOdsluch(string file)
         {
             File = file; rd = new MediaFoundationReader(file);
-            MMDevice dev = null; var id = AbEngine.CableInputId();
-            try { if (id != null) dev = new MMDeviceEnumerator().GetDevice(id); } catch (Exception) { }
-            o = dev != null ? new WasapiOut(dev, AudioClientShareMode.Shared, false, 200) : new WasapiOut(AudioClientShareMode.Shared, false, 200);   // odpytywanie i 200 ms zapasu - duże pliki i filmy (dekodowanie) bez przycięć
+            o = new WasapiOut(AudioClientShareMode.Shared, false, 200);   // domyślne głośniki - filtr Velivo w nich przepuszcza utwór przez Audio Balance   // odpytywanie i 200 ms zapasu - duże pliki i filmy (dekodowanie) bez przycięć
             o.Init(rd);
         }
         public bool Playing => o.PlaybackState == PlaybackState.Playing;

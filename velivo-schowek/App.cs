@@ -404,13 +404,14 @@ namespace VelivoSchowek
                 if (cz == null) { wynik.Text = "❌ „" + t + "” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."; wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
                 Internet.Dom = cz; dom.Text = cz; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie());
                 wynik.Text = "Sprawdzam…"; wynik.Foreground = Dim; zap.IsEnabled = false;
-                var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); zap.IsEnabled = true;
-                wynik.Text = "Zapisano. " + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad;
+                try { var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); wynik.Text = "Zapisano. " + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad; }
+                catch (Exception ex) { wynik.Text = "Zapisano. ❌ Nie udało się sprawdzić: " + ex.Message; wynik.Foreground = Bad; }
+                finally { zap.IsEnabled = true; }
             }
             zap = Btn("💾 Zapisz i sprawdź", ZapiszDom, Accent, "Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera"); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
             zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; sp.Children.Add(domP); sp.Children.Add(wynik);
             domL.ToolTip = dom.ToolTip;
-            if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = "Sprawdzam zapisany adres…"; var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(dom.Text)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; };   // po otwarciu okna - wynik bez klikania
+            if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = "Sprawdzam zapisany adres…"; var t0 = dom.Text; try { var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(t0)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; } catch (Exception ex) { wynik.Text = "❌ Nie udało się sprawdzić: " + ex.Message; wynik.Foreground = Bad; } };   // po otwarciu okna - wynik bez klikania
             return new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8), Child = sp };
         }
         UIElement ZakUstawienia()

@@ -300,7 +300,7 @@ namespace VelivoKursory
     // okno: podgląd na żywo, rozmiar, zastosuj / przywróć
     sealed class Okno : Form
     {
-        static readonly Color Bg = Color.FromArgb(0x1E, 0x18, 0x38), Bg2 = Color.FromArgb(0x13, 0x2A, 0x35), Karta = Color.FromArgb(0x24, 0x1F, 0x45), Fg = Color.FromArgb(0xEC, 0xE8, 0xFF), Dim = Color.FromArgb(0xA9, 0xA3, 0xCC), Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0);
+        static readonly Color Bg = Color.FromArgb(0x1E, 0x3A, 0x5F), Bg2 = Color.FromArgb(0x4B, 0x2A, 0x6B), Bg3 = Color.FromArgb(0x24, 0x55, 0x3F), Karta = Color.FromArgb(0x1A, 0x1F, 0x33), Fg = Color.FromArgb(0xEC, 0xE8, 0xFF), Dim = Color.FromArgb(0xA9, 0xA3, 0xCC), Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0);
         readonly List<(PictureBox Pb, Kursory.Rodzaj R, Bitmap[] Kl)> podglad = new List<(PictureBox, Kursory.Rodzaj, Bitmap[])>();
         readonly Label stan;
         int klatka;
@@ -339,8 +339,8 @@ namespace VelivoKursory
             foreach (Control c in Controls) if (c is Label) c.BackColor = Color.Transparent;   // napisy na tle „Velivo nocny”
             DoubleBuffered = true; ResizeRedraw = true;
         }
-        // 🌙 tło „Velivo nocny” (jak Komunikator i inne moduły)
-        protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg2, 45f)) e.Graphics.FillRectangle(br, ClientRectangle); }
+        // 🎨 tapeta Velivo (jak inne moduły)
+        protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg3, 45f) { InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Bg, Bg2, Bg3 }, Positions = new[] { 0f, 0.6f, 1f } } }) e.Graphics.FillRectangle(br, ClientRectangle); }
         internal void Stan() => stan.Text = Kursory.Wlaczone() ? "✔ Kursory Velivo są włączone (" + Kursory.Rozmiar() + " px)." : "Teraz: kursory Windows.";
     }
 }

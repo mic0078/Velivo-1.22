@@ -101,8 +101,8 @@ namespace VelivoSchowek
     sealed class Okno
     {
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
-        static readonly Brush Bg = B(0x11, 0x14, 0x1C), Card = B(0x1B, 0x21, 0x30), Field = B(0x0F, 0x13, 0x1B), Line = B(0x2A, 0x32, 0x40), Fg = B(0xE8, 0xEB, 0xF0), Dim = B(0x9A, 0xA3, 0xB2),
-            Accent = B(0x6A, 0x3B, 0xE0), Hover = B(0x23, 0x2A, 0x37), Ok = B(0x86, 0xEF, 0xAC), Bad = B(0xFC, 0xA5, 0xA5), Blue = B(0x9C, 0xC3, 0xFF), Warn = B(0xFC, 0xD3, 0x4D);
+        static readonly Brush Bg = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Field = Velivo.VelivoTlo.Pole, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
+            Accent = B(0x6A, 0x3B, 0xE0), Hover = Velivo.VelivoTlo.Najechane, Ok = B(0x86, 0xEF, 0xAC), Bad = B(0xFC, 0xA5, 0xA5), Blue = B(0x9C, 0xC3, 0xFF), Warn = B(0xFC, 0xD3, 0x4D);
         readonly bool ukryty; Window win; System.Windows.Forms.NotifyIcon tray; Nasluch nas;
         System.Drawing.Icon[] klatki; System.Drawing.Icon ikBaza, ikOk, ikPauza, ikBlad; int klatka; DateTime gotoweDo; bool bylaPraca;
         public Okno(bool zasobnik) { ukryty = zasobnik; }
@@ -683,7 +683,7 @@ namespace VelivoSchowek
             var lista = Schowek.Historia.OrderByDescending(x => x.Pin).ThenByDescending(x => x.Czas).Take(9).ToList();
             if (lista.Count == 0) sp.Children.Add(Txt("Historia schowka jest pusta.", 12.5, Dim));
             var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
-                Content = new Border { Background = B(0x14, 0x18, 0x21), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Child = sp } };
+                Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Child = sp } };
             szybki = w;
             void Wybierz(Wpis_ x) { Schowek.DoSchowka(x); w.Close(); SetForegroundWindow(cel); Thread.Sleep(80); keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); }
             foreach (var x in lista) { var xx = x; var r = Wiersz(x, false, () => Wybierz(xx)); var g = new Grid(); g.Children.Add(r); g.Children.Add(new TextBlock { Text = (++i).ToString(), Foreground = Dim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 4, 8, 0), IsHitTestVisible = false }); sp.Children.Add(g); }

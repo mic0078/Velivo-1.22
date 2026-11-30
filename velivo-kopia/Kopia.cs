@@ -35,8 +35,8 @@ namespace VelivoKopia
 
     sealed class Okno
     {
-        static readonly Brush Bg = B(0x0B, 0x0E, 0x14), Win = B(0x11, 0x14, 0x1C), Card = B(0x14, 0x18, 0x21), Line = B(0x2A, 0x32, 0x40), Fg = B(0xE8, 0xEB, 0xF0), Dim = B(0x8A, 0x93, 0xA3),
-            Ok = B(0x4A, 0xDE, 0x80), Warn = B(0xF5, 0xB5, 0x44), Hot = B(0xF8, 0x71, 0x71), InfoBg = B(0x0E, 0x21, 0x40), InfoLine = B(0x1E, 0x3A, 0x66), InfoFg = B(0xCF, 0xE3, 0xFF), Field = B(0x0B, 0x0E, 0x14);
+        static readonly Brush Bg = B(0x0B, 0x0E, 0x14), Win = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
+            Ok = B(0x4A, 0xDE, 0x80), Warn = B(0xF5, 0xB5, 0x44), Hot = B(0xF8, 0x71, 0x71), InfoBg = B(0x0E, 0x21, 0x40), InfoLine = B(0x1E, 0x3A, 0x66), InfoFg = B(0xCF, 0xE3, 0xFF), Field = Velivo.VelivoTlo.Pole;
         static readonly Brush Grad = new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x22, 0xB8, 0xD8), 45), TabOn = new LinearGradientBrush(Color.FromRgb(0x2E, 0x1A, 0x4D), Color.FromRgb(0x0B, 0x3C, 0x48), 45);
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
@@ -189,7 +189,7 @@ namespace VelivoKopia
         static Button Btn(string t, Action a, bool glowny = false)
         {
             var bd = new FrameworkElementFactory(typeof(Border)); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8)); bd.SetValue(Border.PaddingProperty, new Thickness(14, 6, 14, 6));
-            bd.SetValue(Border.BackgroundProperty, glowny ? Grad : B(0x1B, 0x20, 0x30)); bd.SetValue(Border.BorderBrushProperty, glowny ? Brushes.Transparent : Line); bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            bd.SetValue(Border.BackgroundProperty, glowny ? Grad : B(0x2E, 0x27, 0x68)); bd.SetValue(Border.BorderBrushProperty, glowny ? Brushes.Transparent : Line); bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center); bd.AppendChild(cp);
             var tpl = new ControlTemplate(typeof(Button)) { VisualTree = bd };
             var tr = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; tr.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85)); tpl.Triggers.Add(tr);
@@ -235,7 +235,7 @@ namespace VelivoKopia
             bAuto = Btn("💾 Zrób kopię", () => Zrob("auto", false), true); bPelna = Btn("⬛ Pełna kopia", () => Zrob("pelna", false));
             bAuto.ToolTip = "Przyrostowa (same zmiany), gdy włączona i jest świeża pełna kopia – inaczej pełna"; bPelna.ToolTip = "Pełna kopia teraz – wszystkie dane od nowa";
             var fb = new StackPanel { Orientation = Orientation.Horizontal }; fb.Children.Add(bPelna); fb.Children.Add(bAuto); DockPanel.SetDock(fb, Dock.Right); foot.Children.Add(fb);
-            bar = new ProgressBar { Height = 8, Width = 180, IsIndeterminate = true, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 10, 0), Foreground = Grad, Background = B(0x22, 0x2A, 0x38), BorderThickness = new Thickness(0) };
+            bar = new ProgressBar { Height = 8, Width = 180, IsIndeterminate = true, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 10, 0), Foreground = Grad, Background = Velivo.VelivoTlo.Linia, BorderThickness = new Thickness(0) };
             DockPanel.SetDock(bar, Dock.Left); foot.Children.Add(bar);
             stan = T("", 12.5, Dim); stan.VerticalAlignment = VerticalAlignment.Center; foot.Children.Add(stan);
             var footB = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot }; DockPanel.SetDock(footB, Dock.Bottom); dock.Children.Add(footB);

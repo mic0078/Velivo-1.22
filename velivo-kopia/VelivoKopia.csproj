@@ -24,6 +24,7 @@
   <ItemGroup>
     <Content Include="kopia.ico" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
     <Compile Include="..\src\KopiaSkladniki.cs" Link="KopiaSkladniki.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
   </ItemGroup>

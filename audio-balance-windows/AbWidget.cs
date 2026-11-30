@@ -52,7 +52,7 @@ namespace Velivo
             var outT = new TextBlock { Text = "–", Foreground = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80)), FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(outT);
             var subT = new TextBlock { Foreground = dim, FontSize = 9, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(subT);
             var info = new TextBlock { Foreground = Brushes.Black };
-            w.Content = new Border { Background = new SolidColorBrush(Color.FromRgb(0x14, 0x16, 0x1F)), CornerRadius = new CornerRadius(14), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g };
+            w.Content = new Border { Background = Velivo.VelivoTlo.Tlo(), CornerRadius = new CornerRadius(14), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g };
             // 🧲 przeciąganie z magnesem do innych widżetów Velivo i krawędzi ekranu; dwuklik - okno Audio Balance
             Velivo.WidzetMagnes.Podlacz(w, (l, t) => { m.Put("widzet-x", l.ToString(CultureInfo.InvariantCulture)); m.Put("widzet-y", t.ToString(CultureInfo.InvariantCulture)); }, m.ShowMain);
             w.MouseWheel += (s, e) => { w.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.1 : -0.1))), 1); m.Put("widzet-alfa", w.Opacity.ToString(CultureInfo.InvariantCulture)); };

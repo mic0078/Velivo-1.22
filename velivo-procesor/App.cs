@@ -89,7 +89,7 @@ namespace VelivoProcesor
 
     sealed partial class Okno
     {
-        static readonly Brush Bg = B(0x11, 0x14, 0x1C), Card = B(0x14, 0x18, 0x21), Line = B(0x2A, 0x32, 0x40), Fg = B(0xE8, 0xEB, 0xF0), Dim = B(0x8A, 0x93, 0xA3),
+        static readonly Brush Bg = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
             Tq = B(0x22, 0xB8, 0xD8), Vi = B(0xA7, 0x8B, 0xFA), Ok = B(0x4A, 0xDE, 0x80), Warn = B(0xF5, 0xB5, 0x44), Hot = B(0xF8, 0x71, 0x71), On = B(0x2E, 0x1A, 0x4D);
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
@@ -444,7 +444,7 @@ namespace VelivoProcesor
         }
 
         // ---------- programy: wiersz listy, menu, pełna lista ----------
-        static readonly Brush Sep = B(0x22, 0x2A, 0x36), Hov = B(0x1E, 0x25, 0x32), Sel = B(0x2A, 0x1F, 0x44);
+        static readonly Brush Sep = Velivo.VelivoTlo.Linia, Hov = Velivo.VelivoTlo.Najechane, Sel = Velivo.VelivoTlo.Zaznaczone;
         string wybrany; bool menuOtwarte;   // program z otwartym menu (podświetlony); lista nie przebudowuje się pod otwartym menu
         UIElement Wiersz(Silnik.ProgInfo x)
         {
@@ -715,7 +715,7 @@ namespace VelivoProcesor
                 wd = new Wid(); widzety[k] = wd;
                 wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur, true); else Rysuj(cv, kur, true); };
                 cv.MouseMove += (a, e) => { kur = e.GetPosition(cv).X; wd.Rys(); }; cv.MouseLeave += (a, e) => { kur = -1; wd.Rys(); }; cv.SizeChanged += (a, e) => wd.Rys();
-                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(0, 3, 0, 3), Child = sp };
+                var bx = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(0, 3, 0, 3), Child = sp };
                 var ci = System.Globalization.CultureInfo.InvariantCulture;
                 bool okX = double.TryParse(s.Get(p + "-x"), System.Globalization.NumberStyles.Float, ci, out var x), okY = double.TryParse(s.Get(p + "-y"), System.Globalization.NumberStyles.Float, ci, out var y);
                 var wa = SystemParameters.WorkArea;

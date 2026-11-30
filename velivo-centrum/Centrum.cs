@@ -116,8 +116,8 @@ namespace VelivoCentrum
 
         // ---------- okienko listy (nad zegarem) ----------
         Window win; StackPanel list; TextBlock count;
-        static readonly Brush Bg = new SolidColorBrush(Color.FromArgb(0xF2, 0x14, 0x18, 0x21)), Line = new SolidColorBrush(Color.FromRgb(0x2A, 0x32, 0x40)), Fg = new SolidColorBrush(Color.FromRgb(0xE8, 0xEB, 0xF0)),
-            Dim = new SolidColorBrush(Color.FromRgb(0x9A, 0xA3, 0xB2)), Hover = new SolidColorBrush(Color.FromRgb(0x23, 0x2A, 0x37)), OnBg = new SolidColorBrush(Color.FromRgb(0x14, 0x53, 0x2D)), OnFg = new SolidColorBrush(Color.FromRgb(0x86, 0xEF, 0xAC));
+        static readonly Brush Bg = global::Velivo.VelivoTlo.Tlo(0xF2), Line = global::Velivo.VelivoTlo.Linia, Fg = global::Velivo.VelivoTlo.Tekst,
+            Dim = global::Velivo.VelivoTlo.Szary, Hover = global::Velivo.VelivoTlo.Najechane, OnBg = new SolidColorBrush(Color.FromRgb(0x14, 0x53, 0x2D)), OnFg = new SolidColorBrush(Color.FromRgb(0x86, 0xEF, 0xAC));
 
         // logo Velivo jak na telefonie: zaokrąglony kwadrat fiolet → turkus, jasne V i trzy linie ruchu
         static UIElement Logo()

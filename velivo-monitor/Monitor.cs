@@ -219,12 +219,12 @@ namespace VelivoMonitor
             wAb = T(new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80)), 12); wAb.FontWeight = FontWeights.SemiBold; wAbSub = T(new SolidColorBrush(Color.FromRgb(0x8A, 0x93, 0xA3)));
             var t2 = new DockPanel { Height = GH, LastChildFill = false }; var ikA = T(wAbSub.Foreground); ikA.Text = "🔊"; ikA.Margin = new Thickness(0, 0, 6, 0); t2.Children.Add(ikA); t2.Children.Add(wAb); DockPanel.SetDock(wAbSub, Dock.Right); t2.Children.Add(wAbSub);
             var row2 = new Grid(); row2.Children.Add(cvA); row2.Children.Add(t2); wAbRow = row2;
-            wSep = new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x32, 0x40)), Margin = new Thickness(0, 3, 0, 3) };
+            wSep = new Border { Height = 1, Background = Velivo.VelivoTlo.Linia, Margin = new Thickness(0, 3, 0, 3) };
             var st = new StackPanel(); st.Children.Add(row1); st.Children.Add(wSep); st.Children.Add(row2);
             wStyl = Get("widzet-styl", "0"); UIElement tresc = wStyl == "0" ? st : AltWidget(wStyl);   // 🧩 wygląd z menu: obecny albo A–D (makieta-monitor-widzet-2.html)
             wid = new Window { Title = "Velivo Monitor – widżet", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, SizeToContent = wStyl == "0" ? SizeToContent.Height : SizeToContent.WidthAndHeight, Width = wStyl == "0" ? GW + 16 : double.NaN,
                 Topmost = Get("widzet-wierzch", "1") == "1", WindowStartupLocation = WindowStartupLocation.Manual, Opacity = Math.Round(Math.Max(0.1, Math.Min(1, GetD("widzet-alfa", 0.9))), 1),
-                Content = new Border { Background = new SolidColorBrush(Color.FromRgb(0x14, 0x18, 0x21)), BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x32, 0x40)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = wStyl == "0" ? new Thickness(7, 4, 7, 4) : new Thickness(8, 6, 8, 6), Child = tresc },
+                Content = new Border { Background = Velivo.VelivoTlo.Tlo(), BorderBrush = Velivo.VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = wStyl == "0" ? new Thickness(7, 4, 7, 4) : new Thickness(8, 6, 8, 6), Child = tresc },
                 ToolTip = "Górny wiersz: wysyłanie (żółte), pobieranie (zielone), procesor – wykres z ostatniej minuty.\nDolny wiersz: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i zmiana; widać go, gdy Audio Balance działa.\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu" };
             double x = GetD("widzet-x", SystemParameters.WorkArea.Right - 220), y = GetD("widzet-y", SystemParameters.WorkArea.Top + 20);
             if (x < SystemParameters.VirtualScreenLeft || x > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40 || y < SystemParameters.VirtualScreenTop || y > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 30)
@@ -325,7 +325,7 @@ namespace VelivoMonitor
                 {
                     var st = new StackPanel(); var n = T(sz, 9.5); n.Text = nazwa; var big = T(Brushes.White, 13); var small = T(sz, 10.5, false);
                     st.Children.Add(n); st.Children.Add(big); st.Children.Add(small); st.Children.Add(Wyk(64, 14, ls));
-                    var b = new Border { Background = C(0x1B, 0x21, 0x33), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 4), Margin = new Thickness(0, 0, 5, 0), Width = 78, Child = st };
+                    var b = new Border { Background = Velivo.VelivoTlo.Karta, CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 4), Margin = new Thickness(0, 0, 5, 0), Width = 78, Child = st };
                     sp.Children.Add(b); return (b, big, small);
                 }
                 var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni, 1.3); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);

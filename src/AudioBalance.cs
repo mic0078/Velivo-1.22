@@ -412,7 +412,7 @@ namespace Velivo
             if (!Edycja.Premium) { ShowToast(L.T("💎 Audio Balance i Audio Monitor są w Velivo Premium"), null); return; }
             if (_abWin != null) { _abWin.Show(); if (_abWin.WindowState == WindowState.Minimized) _abWin.WindowState = WindowState.Normal; _abWin.Activate(); _abTimer?.Start(); return; }
             AbLoadSettings();
-            var bg = new SolidColorBrush(Color.FromRgb(0x14, 0x16, 0x1F)); var fg = AbFg; var dim = AbDim;
+            var bg = Velivo.VelivoTlo.Tlo(); var fg = AbFg; var dim = AbDim;
             var acc = new SolidColorBrush(Color.FromRgb(0x7C, 0x5C, 0xFF)); var acc2 = AbTeal;
             var win = new Window { Title = "Velivo – Audio Monitor", Width = 450, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanMinimize, Background = bg, Foreground = fg, Topmost = false, WindowStartupLocation = WindowStartupLocation.CenterScreen, Icon = Icon };
             win.Resources.MergedDictionaries.Add(AbStyl.Res);   // 🎨 nowoczesne suwaki i przełączniki jak w Audio Balance for Windows (właściciel)
@@ -913,7 +913,7 @@ namespace Velivo
             System.Windows.Documents.Typography.SetNumeralAlignment(delta, FontNumeralAlignment.Tabular); System.Windows.Documents.Typography.SetNumeralAlignment(orig, FontNumeralAlignment.Tabular);
             var numsAt = DateTime.MinValue;
             if (onlyV) { top.Visibility = Visibility.Collapsed; bottom.Visibility = Visibility.Collapsed; g.Margin = new Thickness(4); }
-            w.Content = new Border { Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x14, 0x16, 0x1F)), CornerRadius = new CornerRadius(10), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g,
+            w.Content = new Border { Background = Velivo.VelivoTlo.Tlo(0xD8), CornerRadius = new CornerRadius(10), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g,
 };
             // 🧲 przeciąganie z magnesem do innych widżetów Velivo; klik w menu (prawy przycisk) przychodzi tu z okienka menu - nie przeciągamy
             WidzetMagnes.Podlacz(w, (l, t) => { SetPref(key + "-x", l.ToString(System.Globalization.CultureInfo.InvariantCulture)); SetPref(key + "-y", t.ToString(System.Globalization.CultureInfo.InvariantCulture)); }, ShowAudioMonitor,

@@ -300,7 +300,7 @@ namespace VelivoKursory
     // okno: podgląd na żywo, rozmiar, zastosuj / przywróć
     sealed class Okno : Form
     {
-        static readonly Color Bg = Color.FromArgb(0x14, 0x18, 0x21), Karta = Color.FromArgb(0x1B, 0x21, 0x30), Fg = Color.FromArgb(0xE8, 0xEB, 0xF0), Dim = Color.FromArgb(0x9A, 0xA3, 0xB2), Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0);
+        static readonly Color Bg = Color.FromArgb(0x1E, 0x18, 0x38), Bg2 = Color.FromArgb(0x13, 0x2A, 0x35), Karta = Color.FromArgb(0x24, 0x1F, 0x45), Fg = Color.FromArgb(0xEC, 0xE8, 0xFF), Dim = Color.FromArgb(0xA9, 0xA3, 0xCC), Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0);
         readonly List<(PictureBox Pb, Kursory.Rodzaj R, Bitmap[] Kl)> podglad = new List<(PictureBox, Kursory.Rodzaj, Bitmap[])>();
         readonly Label stan;
         int klatka;
@@ -312,7 +312,7 @@ namespace VelivoKursory
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
             Controls.Add(new Label { Text = "Velivo Kursory", Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(18, 14) });
             Controls.Add(new Label { Text = "Kursory myszy w stylu Velivo – strzałka z falą wody w środku, trzy kreski przy czekaniu, łącze i „niedostępne” z animacją. Windows je pamięta: program nie musi działać w tle.", ForeColor = Dim, Location = new Point(20, 50), Size = new Size(600, 40) });
-            var siatka = new FlowLayoutPanel { Location = new Point(18, 92), Size = new Size(606, 250), BackColor = Bg };
+            var siatka = new FlowLayoutPanel { Location = new Point(18, 92), Size = new Size(606, 250), BackColor = Color.Transparent };
             Controls.Add(siatka);
             foreach (var r in Kursory.Wszystkie.Where(x => x.Rej != "Pin" && x.Rej != "Person"))
             {
@@ -336,7 +336,11 @@ namespace VelivoKursory
             var tm = new Timer { Interval = 90 };
             tm.Tick += (s, e) => { klatka++; foreach (var p in podglad) if (p.Kl.Length > 1) p.Pb.Image = p.Kl[klatka % p.Kl.Length]; };
             tm.Start(); FormClosed += (s, e) => tm.Stop();
+            foreach (Control c in Controls) if (c is Label) c.BackColor = Color.Transparent;   // napisy na tle „Velivo nocny”
+            DoubleBuffered = true; ResizeRedraw = true;
         }
+        // 🌙 tło „Velivo nocny” (jak Komunikator i inne moduły)
+        protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg2, 45f)) e.Graphics.FillRectangle(br, ClientRectangle); }
         internal void Stan() => stan.Text = Kursory.Wlaczone() ? "✔ Kursory Velivo są włączone (" + Kursory.Rozmiar() + " px)." : "Teraz: kursory Windows.";
     }
 }

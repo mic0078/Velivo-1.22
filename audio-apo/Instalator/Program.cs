@@ -36,7 +36,7 @@ namespace VelivoApo
                 try
                 {   // jeden krok, bez restartu komputera: stary Audio Balance zamknięty, Windows z kabla na prawdziwe urządzenie, VB-CABLE odinstalowany po cichu, filtr we wszystkie wyjścia
                     foreach (var p in Process.GetProcessesByName("VelivoAudioBalance")) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
-                    Filtr.ZKabla(); Filtr.UsunVbPoCichu();
+                    Filtr.ZKabla();   // VB-CABLE zostaje, dopóki filtr nie zadziała na tym komputerze (powrót bez reinstalacji)
                     var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku");
                 }
                 catch (Exception ex) { Filtr.Raport("błąd: " + ex.Message); MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }

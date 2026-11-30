@@ -30,6 +30,11 @@ Ten podręcznik mówi przy każdym module: **do czego służy**, **jak zacząć*
 15. [Velivo Kursory](#15-velivo-kursory)
 16. [Telefon](#16-telefon-android)
 17. [Gdy coś nie działa – ogólnie](#17-gdy-coś-nie-działa--ogólnie)
+18. [Pierwszy dzień z Velivo](#18-pierwszy-dzień-z-velivo--krok-po-kroku)
+19. [Pakiety i licencja](#19-pakiety-i-licencja-od-wersji-124)
+20. [Aktualizacje i wersje](#20-aktualizacje-i-wersje)
+21. [Najczęstsze pytania](#21-najczęstsze-pytania)
+22. [Słowniczek](#22-słowniczek)
 
 ---
 
@@ -410,6 +415,76 @@ Pełna instrukcja: **[instrukcja-telefon.md](instrukcja-telefon.md)**.
 3. **Program nie odpowiada:** Velivo Centrum → Konserwacja → zamknij program i uruchom ponownie.
 4. **Nie widać innego komputera:** oba muszą mieć Velivo, być sparowane i najlepiej mieć tę samą wersję. Zapora Windows musi przepuszczać Velivo (instalator ją otwiera).
 5. **Poza domem nie działa:** 🌍 → „Zapisz i sprawdź” adres domu. Komunikat powie, czy przyczyną jest router, zapora czy adres.
+
+---
+
+## 18. Pierwszy dzień z Velivo – krok po kroku
+
+1. **Zainstaluj pakiet** na głównym komputerze i odpowiedz „Tak” na pytania Windows (zapora, silnik dźwięku Velivo Sonic).
+2. **Velivo Centrum** (ikona V przy zegarze): sprawdź, czy wszystkie programy mają zieloną kropkę „działa”.
+3. **Audio Balance:** w nagłówku ma być „✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic)”. Puść muzykę albo film – wskaźniki się ruszają.
+4. **Velivo Procesor:** zostaw tryb **Auto**. Pierwsze minuty AI się uczy – to normalne.
+5. **Drugi komputer:** zainstaluj pakiet i sparuj go z pierwszym (rozdział 2). Od teraz synchronizacja, Schowek i filmy działają same.
+6. **Telefon:** zainstaluj Velivo (przeglądarka), Komunikator, Klawiaturę i – w 1.24 – Velivo Schowek. W Velivo na telefonie: Menu → Synchronizacja z komputerem → Połącz z komputerem.
+7. **Rozmowy poza domem:** na komputerze, który najczęściej jest włączony, włącz serwer (rozdział 7) i kliknij „Zapisz i sprawdź” adres domu.
+8. **Kopia:** w Velivo Kopia wybierz dysk i harmonogram (rozdział 13).
+
+---
+
+## 19. Pakiety i licencja (od wersji 1.24)
+
+- **Jeden instalator dla wszystkich.** Pakiet zależy od licencji na komputerze:
+  - **🆓 Free** – przeglądarka, odtwarzacz, telewizja, komunikator, klawiatura, Centrum, Monitor, Firewall, Kursory, ręczne tryby Procesora, Schowek w domu;
+  - **💎 Premium** (abonament) i **♾ Dożywotnie** (jednorazowo) – wszystko, m.in. Velivo Sonic, AI i SI w Procesorze, lektor Supertonic, Kanapa, Pilot, nagrywanie TV, kilka serwerów, synchronizacja i Schowek przez internet.
+- **14 dni pełnego Premium** od pierwszego uruchomienia, bez karty. Potem – Free; dane, ustawienia i rozmowy zostają.
+- **Funkcja Premium w Free** pokazuje „💎 … – w Velivo Premium” (zamiast cicho nie działać).
+- **Licencja** (etap 2): klucz w Velivo Centrum → 💎 Licencja, praca offline po aktywacji, 5 komputerów + telefony, zwalnianie urządzeń jednym kliknięciem.
+- Szczegóły: [pakiety-free-premium-dozywotnie.md](pakiety-free-premium-dozywotnie.md).
+
+---
+
+## 20. Aktualizacje i wersje
+
+- **1.22** – każdy program ma w sobie .NET (większe instalatory, działa wszędzie od razu).
+- **1.23** – programy na wspólnym .NET 10 (mniejsze instalatory; .NET pobierany raz od Microsoftu).
+- **1.24** – pakiety Free / Premium / Dożywotnie, Velivo Schowek na Androida.
+- **Aktualizacja** = nowy instalator na starą wersję; ustawienia i dane zostają. Moje komputery najlepiej mieć w tej samej wersji – programy ostrzegają o starszej wersji na innym komputerze.
+
+---
+
+## 21. Najczęstsze pytania
+
+**Czy Velivo wysyła moje dane do kogoś?** Nie. Dane zostają na Twoich urządzeniach i Twoich serwerach w domu. Przez internet wszystko idzie zaszyfrowane, a serwer przekazuje zaszyfrowane dane, których nie odczyta.
+
+**Czy muszę ustawiać router?** Zwykle nie – serwer Velivo sam otwiera porty (UPnP) i zaporę Windows. Gdy router tego nie potrafi, okno 🌍 mówi dokładnie, jakie przekierowanie ustawić.
+
+**Wyłączyłem komputer-serwer – czy rozmowy działają?** Tak, jeśli masz drugi serwer: przejmuje pracę sam. Wiadomości dla nieobecnych czekają w skrzynce 📬 na każdym serwerze.
+
+**Czy Velivo Sonic to sterownik jak VB-CABLE?** Nie – to własny filtr dźwięku Windows (APO) w Twoich głośnikach i słuchawkach. Nie tworzy dodatkowego urządzenia, nie wymaga przełączania, a gdy Audio Balance nie działa – dźwięk gra bez zmian.
+
+**Komputer jest wolny przy ciężkiej pracy.** Velivo Procesor → „Jak myśli AI”: przy pełnym procesorze ma być Turbo albo Zrównoważony. Stare oceny programu: „Zapomnij zaznaczone”. Napis „hamuje: limit mocy” to ograniczenie samego laptopa.
+
+**Telefon nie widzi komputera.** Ta sama sieć Wi-Fi, na komputerze działa program (Velivo / Velivo Schowek), urządzenia sparowane. Na niektórych telefonach (Xiaomi, Oppo) ustaw dla aplikacji Velivo: Oszczędzanie baterii → Brak ograniczeń.
+
+**Jak przenieść Velivo na nowy komputer?** Velivo Kopia → kopia z hasłem przeniesienia → na nowym komputerze ♻ Przywróć. Komunikator: konto numerem i PIN-em przywraca rozmowy z serwerów.
+
+**Gdzie są pliki, które przyszły?** Komputer: `Pobrane\Velivo Schowek` (Schowek) albo folder wybrany w rozmowie (Komunikator). Telefon: `Pobrane/Velivo Schowek`.
+
+---
+
+## 22. Słowniczek
+
+| Słowo | Znaczenie |
+|---|---|
+| **Sparowanie** | jednorazowe połączenie urządzeń (ten sam kod na obu ekranach) – potem ufają sobie same |
+| **Serwer Velivo** | Twój komputer w domu, który pośredniczy w rozmowach i plikach poza domem |
+| **Skrzynka 📬** | wiadomości i pliki czekające na serwerze, aż odbiorca się pojawi |
+| **Velivo Sonic** | autorski silnik dźwięku Velivo – filtr w głośnikach i słuchawkach Windows |
+| **LUFS** | miara odczuwalnej głośności – Audio Balance wyrównuje do wybranego poziomu |
+| **ProBalance** | uspokajanie programów w tle, żeby nie przycinały tego, z czym pracujesz |
+| **Lustro** | folder, który na innym komputerze jest dokładną kopią źródła |
+| **UPnP** | sposób, w jaki program sam otwiera port w routerze |
+| **Free / Premium / Dożywotnie** | pakiety Velivo (od 1.24) |
 
 ---
 

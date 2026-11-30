@@ -7,6 +7,14 @@ Set-Location $repo
 $galaz = (git rev-parse --abbrev-ref HEAD).Trim()
 git pull origin $galaz
 $out = Join-Path $repo 'build\apo'
+# ⚡ bez zmian w filtrze i instalatorze od ostatniej budowy - gotowe pliki zostają (pakiet buduje Audio Balance dwa razy: 1.22 i 1.23)
+$gotowe = @('VelivoApo.dll', 'VelivoApoInstalator.exe') | ForEach-Object { Join-Path $out $_ }
+if (-not ($gotowe | Where-Object { -not (Test-Path $_) })) {
+    $zrodla = @(Get-ChildItem (Join-Path $repo 'audio-apo') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) + @(Get-Item (Join-Path $repo 'src\VelivoTlo.cs'), (Join-Path $repo 'zbuduj-apo.ps1'))
+    $najnowsze = ($zrodla | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
+    $zbudowane = ($gotowe | ForEach-Object { (Get-Item $_).LastWriteTime } | Sort-Object | Select-Object -First 1)
+    if ($zbudowane -gt $najnowsze) { Write-Host "Velivo Sonic bez zmian - gotowy filtr z poprzedniej budowy ($out)." -ForegroundColor Green; return }
+}
 Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force -Path $out | Out-Null
 Write-Host "1/2 Filtr dzwieku (C++)..." -ForegroundColor Cyan
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'

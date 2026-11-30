@@ -455,6 +455,19 @@ namespace VelivoMonitor
         {
             var cm = new ContextMenu();
             MenuItem It(string h, Action a, Func<bool> chk = null) { var mi = new MenuItem { Header = h, IsCheckable = chk != null }; mi.Click += (s, e) => a(); cm.Items.Add(mi); if (chk != null) cm.Opened += (s, e) => mi.IsChecked = chk(); return mi; }
+            // ⚙ Velivo Procesor - z jego własną ikoną (tylko gdy zainstalowany); uruchomienie pliku pokazuje okno działającego programu (także tego z uprawnieniami)
+            var proc = It("Otwórz Velivo Procesor", () => { var e = ProcesorExe(); if (e != null) try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e) { UseShellExecute = true }); } catch (Exception) { } });
+            proc.ToolTip = "Okno Velivo Procesor: tryb, temperatura, karta graficzna, nauka AI";
+            cm.Opened += (s, e) => { var ex = ProcesorExe(); proc.Visibility = ex != null ? Visibility.Visible : Visibility.Collapsed; if (ex != null && proc.Header is string) try   // ikona w miejscu emoji przy innych pozycjach (ten sam odstęp od napisu)
+                {
+                    using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(ex))
+                    {
+                        var hp = new StackPanel { Orientation = Orientation.Horizontal };
+                        hp.Children.Add(new Image { Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromWidthAndHeight(16, 16)) });
+                        hp.Children.Add(new TextBlock { Text = "Otwórz Velivo Procesor", VerticalAlignment = VerticalAlignment.Center }); proc.Header = hp;
+                    }
+                }
+                catch (Exception) { } };
             var ab = It("🎚 Otwórz Audio Balance", OtworzAb); cm.Opened += (s, e) => ab.Visibility = AbDziala() ? Visibility.Visible : Visibility.Collapsed;   // tylko gdy Audio Balance działa
             It("📊 Menedżer zadań Windows", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch (Exception) { } });
             cm.Items.Add(new Separator());
@@ -478,6 +491,12 @@ namespace VelivoMonitor
             return cm;
         }
         // 🎚 okno Velivo Audio Balance - sygnał „pokaż” do działającego programu
+        static string ProcesorExe()
+        {
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy\VelivoProcesor")) if (k?.GetValue("Exe") is string e && System.IO.File.Exists(e)) return e; } catch (Exception) { }
+            var d = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Velivo Procesor", "VelivoProcesor.exe");
+            return System.IO.File.Exists(d) ? d : null;
+        }
         static bool AbDziala() { if (!System.Threading.EventWaitHandle.TryOpenExisting("VelivoAudioBalance.Pokaz", out var ev)) return false; ev.Dispose(); return true; }
         static void OtworzAb() { if (System.Threading.EventWaitHandle.TryOpenExisting("VelivoAudioBalance.Pokaz", out var ev)) using (ev) ev.Set(); }
         void ToggleWidget() { if (wid != null) { wid.Close(); wid = null; Put("widzet", "0"); } else { BuildWidget(); Put("widzet", "1"); } }

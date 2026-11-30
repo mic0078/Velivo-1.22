@@ -141,3 +141,9 @@ Hasła do strony i sklepów (propozycje):
 - [ ] Sklep / płatności (własna strona + Paddle / Lemon Squeezy, Microsoft Store, Google Play).
 - [x] Okres próbny: 14 dni pełnego Premium, bez karty.
 - [ ] Najpierw strona internetowa (licencje bibliotek: [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), głosy Piper i model Supertonic – sprawdzić przed sprzedażą).
+
+## Etapy wersji 1.24 (gałąź `ekosystem-1.24`)
+
+1. **Etap 1 – zrobione (2026-11-30):** jeden instalator; pakiet z licencji na komputerze (`src/Pakiet.cs`): Free / Próba 14 dni / Premium (z datą końca) / Dożywotnie; funkcje Premium w Velivo pytają `Pakiet.MaPremium`; wersja 1.24. Stan na razie w rejestrze `HKCU\Software\Velivo\Licencja` (bez podpisu – tylko do prób).
+2. **Etap 2:** licencja podpisana kluczem MichAel (Ed25519), związana z urządzeniem, okno Velivo Centrum → 💎 Licencja (klucz, urządzenia, stan); ten sam `Pakiet.cs` w modułach (Audio Balance, Procesor, Schowek, Kopia, Komunikator).
+3. **Etap 3:** serwer licencji / sklep (aktywacja, liczba urządzeń, zwalnianie, abonament), Microsoft Store i Google Play.

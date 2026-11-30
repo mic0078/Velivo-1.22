@@ -1,0 +1,27 @@
+VELIVO – MODUŁY I CO POTRAFIĄ (w skrócie)
+Autor: MichAel, z pomocą Claude. Stan: 2026-11-30.
+
+WINDOWS
+- Velivo (pełne) – wszystko w jednym: przeglądarka, odtwarzacz filmów i TV, komunikator, klawiatura, synchronizacja między komputerami.
+- Velivo Przeglądarka – prywatna przeglądarka: blokada reklam i oszustw, tryb bankowy (sejf na dane karty), czytanie stron głosem, okienko filmu na wierzchu.
+- Velivo Odtwarzacz – filmy i TV (VLC): biblioteka, Jellyfin, IPTV z programem TV, nagrywanie, napisy, lektor AI (Piper, Supertonic), Kanapa (widok na TV, kontroler), Pilot z telefonu.
+- Velivo Komunikator – prywatny komunikator jak WhatsApp, bez cudzych serwerów: wiadomości, pliki, głosówki, rozmowy wideo, pomoc zdalna, grupy, własne serwery w domu (kilka naraz, zastępują się), szyfrowanie od nadawcy do odbiorcy.
+- Velivo Klawiatura – autokorekta po polsku, pisanie przesuwaniem, uczy się Twoich słów (zaszyfrowane na urządzeniu).
+- Velivo Audio Balance + silnik Velivo Sonic by MichAel – cały dźwięk Windows wyrównany: głośność (LUFS), kompresor, wyraźne dialogi, korektor, wtyczki VST3, nagrywanie; własny filtr dźwięku zamiast wirtualnego kabla.
+- Velivo Procesor – AI i SI same dobierają moc procesora (Cichy / Zrównoważony / Turbo), ProBalance (tło nie przycina), tryb gry, karta graficzna, temperatura.
+- Velivo Monitor – pomiar komputera na żywo (procesor, pamięć, dysk, sieć, temperatura).
+- Velivo Kursory – własne kursory myszy.
+- Velivo Schowek – wspólne foldery i schowek między komputerami (w domu i przez internet, szyfrowane), lustro folderów (kopia źródła na innych komputerach).
+- Velivo Kopia – automatyczne kopie zapasowe danych Velivo według harmonogramu.
+- Velivo Firewall – zapora: które programy mogą korzystać z internetu.
+- Velivo Centrum – jedno miejsce na wszystkie programy Velivo: uruchamianie, aktualizacje, odinstalowanie.
+- Serwer Velivo – serwer filmów i komunikatora w domu (seriale w sezonach, lektor / napisy PL).
+
+TELEFON (ANDROID)
+- Velivo (przeglądarka pełna) – przeglądarka, filmy i TV, Jellyfin, Pilot do komputera.
+- Velivo Komunikator – ten sam komunikator co na Windows (bąbelki rozmów, kopia na serwerach, konto numerem i PIN-em).
+- Velivo Klawiatura – ta sama klawiatura co na Windows.
+
+RAZEM
+- Moduły znają się same (sparowane = zaufane), bez ustawiania portów.
+- Działa w domu i poza domem przez własne serwery, bez cudzych chmur.

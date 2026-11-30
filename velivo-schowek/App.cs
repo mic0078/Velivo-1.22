@@ -76,6 +76,18 @@ namespace VelivoSchowek
     {
         public Ciemne() : base(new Kolory()) { RoundedEdges = false; }
         protected override void OnRenderItemText(System.Windows.Forms.ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Enabled ? System.Drawing.Color.FromArgb(232, 235, 240) : System.Drawing.Color.FromArgb(154, 163, 178); base.OnRenderItemText(e); }
+        // tło pozycji rysowane samemu: tabela kolorów bywa pomijana i Windows rysował jasnoniebieskie podświetlenie z białym tekstem (nieczytelne po najechaniu)
+        protected override void OnRenderMenuItemBackground(System.Windows.Forms.ToolStripItemRenderEventArgs e)
+        {
+            var r = new System.Drawing.Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+            using (var b = new System.Drawing.SolidBrush(e.Item.Selected && e.Item.Enabled ? System.Drawing.Color.FromArgb(76, 56, 140) : System.Drawing.Color.FromArgb(43, 43, 43))) e.Graphics.FillRectangle(b, r);
+        }
+        protected override void OnRenderSeparator(System.Windows.Forms.ToolStripSeparatorRenderEventArgs e) { using (var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(70, 70, 76))) e.Graphics.DrawLine(p, 8, e.Item.Height / 2, e.Item.Width - 8, e.Item.Height / 2); }
+        protected override void OnRenderItemCheck(System.Windows.Forms.ToolStripItemImageRenderEventArgs e)
+        {   // ✓ przy włączonych pozycjach (jasny na ciemnym)
+            using (var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(134, 239, 172), 2)) { var r = e.ImageRectangle; e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; e.Graphics.DrawLines(p, new[] { new System.Drawing.Point(r.Left + 3, r.Top + r.Height / 2), new System.Drawing.Point(r.Left + r.Width / 2 - 1, r.Bottom - 4), new System.Drawing.Point(r.Right - 3, r.Top + 3) }); }
+        }
+        protected override void OnRenderImageMargin(System.Windows.Forms.ToolStripRenderEventArgs e) { using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(43, 43, 43))) e.Graphics.FillRectangle(b, e.AffectedBounds); }
         sealed class Kolory : System.Windows.Forms.ProfessionalColorTable
         {
             static readonly System.Drawing.Color T = System.Drawing.Color.FromArgb(43, 43, 43), H = System.Drawing.Color.FromArgb(62, 62, 66), L = System.Drawing.Color.FromArgb(58, 58, 58);
@@ -169,7 +181,7 @@ namespace VelivoSchowek
 
         System.Windows.Forms.ContextMenuStrip Menu()
         {
-            var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Ciemne(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
+            var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Ciemne(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, ShowCheckMargin = true, Font = new System.Drawing.Font("Segoe UI", 9.5f) };   // ✓ widać, co włączone
             var st = new System.Windows.Forms.ToolStripMenuItem("Velivo Schowek") { Enabled = false }; m.Items.Add(st); m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             m.Items.Add("📋 Historia schowka…", null, (a, e) => { Pokaz(); zakladki.SelectedIndex = 1; });
             m.Items.Add("📁 Otwórz wspólny folder", null, (a, e) => { Folder f; lock (Foldery.Zamek) f = Foldery.Lista.FirstOrDefault(); if (f != null) Uruchom(f.Sciezka); else Pokaz(); });

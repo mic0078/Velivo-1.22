@@ -12,7 +12,7 @@ Trzy pakiety, jeden kod (jak dziś `Edycja.cs`: Premium / Podstawowa). Zasada: *
 |---|---|---|---|
 | Cena (przykład) | 0 zł | 14,99 zł / mies. albo 119 zł / rok | 349 zł jednorazowo |
 | Dla kogo | każdy | kto chce wszystko i aktualizacje na bieżąco | kto nie lubi abonamentów |
-| Urządzenia | bez limitu | 5 komputerów + telefony | 5 komputerów + telefony |
+| Urządzenia | bez limitu | 5 komputerów + telefony bez limitu (jedna osoba / dom) | 5 komputerów + telefony bez limitu (jedna osoba / dom) |
 | Aktualizacje | tak | tak, wszystkie | tak, wszystkie (całe życie produktu) |
 | Nowe moduły Premium | – | tak | tak |
 | Wsparcie | społeczność / FAQ | e-mail | e-mail, pierwszeństwo |
@@ -100,20 +100,44 @@ Trzy pakiety, jeden kod (jak dziś `Edycja.cs`: Premium / Podstawowa). Zasada: *
 
 ---
 
-## Jak to zrobić technicznie (propozycja)
+## Pozycja na rynku: ekosystem, nie kolejna przeglądarka
 
-1. **Jeden kod, jeden instalator** – zamiast dwóch budów (`-Podstawowa`) lepiej: Free domyślnie, Premium odblokowane **kluczem licencji** (bez ponownej instalacji). Dziś `Edycja.Premium` jest stałą przy budowie – trzeba ją zamienić na odczyt licencji.
-2. **Klucz licencji** – podpisany kluczem MichAel (podpis cyfrowy, sprawdzany w programie bez internetu); zawiera: rodzaj (Premium / Dożywotnie), datę końca (abonament), liczbę urządzeń, e-mail kupującego.
-3. **Sprzedaż** – sklep z gotowymi płatnościami i kluczami (np. Paddle, Lemon Squeezy – obsługują VAT w UE); Microsoft Store i Google Play mają własne płatności (prowizja ok. 15 %).
-4. **Bez wycinania funkcji po cichu** – funkcja Premium w Free pokazuje „💎 … – w Velivo Premium” z przyciskiem „Wypróbuj 14 dni” (jak dziś `PremiumOk`).
-5. **Okres próbny** – 14 dni pełnego Premium przy pierwszej instalacji.
-6. **Abonament wygasł** – program wraca do Free, nic nie znika (dane zostają), funkcje Premium pokazują zachętę.
+Velivo **nie jest** sprzedawane jako przeglądarka, odtwarzacz ani komunikator. To **zintegrowany, prywatny ekosystem oprogramowania**: programy na komputer i telefon, które znają się same, dzielą dane przez własne serwery użytkownika i nie potrzebują cudzych chmur.
+
+Hasła do strony i sklepów (propozycje):
+- „Twój dom, Twoje dane, jeden ekosystem.”
+- „Przeglądarka, filmy, komunikator, dźwięk i komputer – razem, prywatnie, bez chmury.”
+- Porównanie: nie z Chrome czy VLC, tylko z „zestawem” Google / Microsoft / Apple – ale u siebie.
+
+**Free zostaje naprawdę użyteczne** – nie każdy musi płacić, żeby polubić Velivo. Free to wejście do ekosystemu; Premium to pełnia.
+
+## Licencja – zasady
+
+1. **Jedna instalacja dla wszystkich** – ten sam instalator dla Free, Premium i Dożywotniego. Bez osobnych wersji.
+2. **Aktywacja kluczem** – po zakupie klucz (np. `VLV-XXXX-XXXX-XXXX`) wpisany w Velivo Centrum → 💎 Licencja odblokowuje Premium we wszystkich modułach na tym urządzeniu, bez ponownej instalacji.
+3. **Praca offline po aktywacji** – aktywacja raz przez internet; potem licencja jest zapisana na urządzeniu (podpisana cyfrowo) i działa bez internetu. Abonament odświeża się sam przy okazji połączenia; bez internetu działa dalej przez 30 dni zapasu.
+4. **Jasne zasady urządzeń** – jedna licencja = **5 komputerów + telefony bez limitu** (jednej osoby / jednego domu). Lista aktywnych urządzeń w Velivo Centrum → 💎 Licencja; urządzenie zwalniasz jednym kliknięciem (np. stary laptop) i aktywujesz na nowym. Zmiana urządzenia – bez kontaktu z obsługą.
+5. **14 dni Premium bez ograniczeń** – przy pierwszej instalacji pełne Premium, bez wycinania funkcji, bez karty płatniczej. Po 14 dniach – Free; nic nie znika (dane, ustawienia, rozmowy zostają).
+6. **Zabezpieczenie przed kopiowaniem**:
+   - licencja **podpisana kluczem prywatnym MichAel** (Ed25519) – programy mają tylko klucz publiczny, więc nie da się wygenerować własnej licencji;
+   - licencja **związana z urządzeniem** (odcisk sprzętu: identyfikator Windows / płyty, zaszyfrowany DPAPI) – skopiowana na inny komputer nie działa;
+   - **liczba aktywacji** pilnowana przez serwer licencji MichAel przy aktywacji (nie przy każdym uruchomieniu);
+   - zabezpieczenie rozsądne, nie uciążliwe: uczciwy użytkownik nigdy nie traci dostępu (wymiana sprzętu, reinstalacja Windows – zwolnij urządzenie i aktywuj ponownie).
+7. **Abonament wygasł** – powrót do Free, dane zostają, funkcje Premium pokazują „💎 … – w Velivo Premium” z przyciskiem odnowienia.
+
+## Jak to zrobić technicznie
+
+1. **Moduł licencji** (wspólny dla wszystkich programów, jak `VelivoWspolne`): odczyt i sprawdzenie podpisu licencji, odcisk urządzenia, stan (Free / Próba / Premium / Dożywotnie, data końca). Każdy moduł pyta tylko „czy Premium?” – zamiast dzisiejszej stałej przy budowie (`Edycja.Premium`).
+2. **Serwer licencji** – mały serwer MichAel (lub usługa sklepu: Paddle / Lemon Squeezy mają klucze licencji i VAT w UE): aktywacja, lista urządzeń, zwalnianie, odnowienie abonamentu.
+3. **Velivo Centrum → 💎 Licencja** – stan, wpisanie klucza, urządzenia, „Kup / Odnów”.
+4. **Sklepy** – Microsoft Store i Google Play: zakup w sklepie odblokowuje tę samą licencję (prowizja sklepu ok. 15 %).
+5. **Kolejność prac**: makieta okna 💎 Licencja → moduł licencji (offline, podpis) → podpięcie modułów → serwer / sklep → próba 14 dni.
 
 ## Do decyzji właściciela
 
 - [ ] Ceny (przykładowe powyżej).
 - [ ] Co dokładnie w Free (zwłaszcza: Velivo Sonic, Procesor Auto, Schowek przez internet).
-- [ ] Liczba urządzeń w pakietach.
+- [ ] Liczba urządzeń (propozycja: 5 komputerów + telefony bez limitu).
 - [ ] Sklep / płatności (własna strona + Paddle / Lemon Squeezy, Microsoft Store, Google Play).
-- [ ] Okres próbny (tak / ile dni).
+- [x] Okres próbny: 14 dni pełnego Premium, bez karty.
 - [ ] Najpierw strona internetowa (licencje bibliotek: [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), głosy Piper i model Supertonic – sprawdzić przed sprzedażą).

@@ -104,7 +104,7 @@ namespace VelivoSchowek
         internal sealed class Urz
         {
             public string Id, Nazwa; public IPAddress Ip; public DateTime Widziany, Lan; public List<Dictionary<string, object>> Foldery = new List<Dictionary<string, object>>();
-            public List<string> Adresy = new List<string>(); public volatile string EpZew; public volatile bool Zdalny; public int ZwrotneWolne;   // 🌍 poza domem: adresy z internetu, działający adres, połączenia zwrotne
+            public List<string> Adresy = new List<string>(); public volatile string EpZew, Przez; public volatile bool Zdalny; public int ZwrotneWolne;   // Przez: id mojego komputera w jego domu, który przekazuje (tunel)   // 🌍 poza domem: adresy z internetu, działający adres, połączenia zwrotne
             public readonly ConcurrentQueue<Tuple<TcpClient, DateTime>> Zwrotne = new ConcurrentQueue<Tuple<TcpClient, DateTime>>();
             public bool PrzezInternet => (DateTime.UtcNow - Lan).TotalSeconds >= 50 && Zdalny;
         }
@@ -130,7 +130,7 @@ namespace VelivoSchowek
                         var id = m["id"] as string; if (id == null || id == MojeId) continue;
                         if (Math.Abs(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond - Convert.ToInt64(m["ts"])) > 600) continue;   // stary pakiet (powtórka) - pomijam
                         var u = Urzadzenia.GetOrAdd(id, _ => new Urz { Id = id });
-                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; Internet.Adresy(u, m);
+                        u.Nazwa = m["n"] as string ?? "?"; u.Ip = ep.Address; u.Widziany = u.Lan = DateTime.UtcNow; u.Zdalny = false; u.EpZew = null; u.Przez = null; Internet.Adresy(u, m);
                         if (m.TryGetValue("f", out var f) && f is System.Collections.ArrayList al) Foldery.OdUrzadzenia(u, al);
                         if (m["t"] as string == "zmiana") PoZmianie?.Invoke(id, m["fid"] as string);
                     }
@@ -183,8 +183,7 @@ namespace VelivoSchowek
         {
             if (u.PrzezInternet || u.Ip == null)
             {   // 🌍 poza domem: wprost na adres z internetu, a gdy go nie ma albo nie odpowiada - połączenie zwrotne od tamtego komputera
-                var ep = u.EpZew; if (ep != null) try { return Internet.Polacz(ep, 7000); } catch (Exception) { }
-                return Internet.WezZwrotne(u);
+                return Internet.DoZdalnego(u) ?? Internet.WezZwrotne(u);
             }
             var c = new TcpClient { NoDelay = true, ReceiveTimeout = 30000, SendTimeout = 30000 };
             var ar = c.BeginConnect(u.Ip, Port, null, null);

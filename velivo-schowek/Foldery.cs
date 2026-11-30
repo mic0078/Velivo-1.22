@@ -199,6 +199,7 @@ namespace VelivoSchowek
                 if (t == "jestem") { Internet.JestemPrzyszlo(m, s); return; }
                 if (t == "ping") { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["id"] = Siec.MojeId }); return; }   // ✅ test „czy z internetu dochodzi się do mnie”   // 🌍 komputer poza domem
                 if (t == "zwrotne") { zostaw = true; Internet.ZwrotnePrzyszlo(m, c); return; }
+                if (t == "tunel") { zostaw = true; Internet.TunelPrzyszlo(m, c); return; }   // 🔀 pośrednik dla mojego komputera bez własnego portu
                 if (t == "schowek") { schowek?.Invoke(m); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true }); return; }
                 if (t == "plik") { c.ReceiveTimeout = 120000; Kopiuj.Przyjmij(m, s); return; }   // 📋 kopiuj na moje urządzenia
                 Folder f; lock (Zamek) f = Lista.FirstOrDefault(x => x.Id == m["f"] as string && !x.Wstrzymany);

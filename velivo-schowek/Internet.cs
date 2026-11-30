@@ -31,6 +31,12 @@ namespace VelivoSchowek
         // ✅ sprawdzenie słowami: czy nazwa istnieje, czy wskazuje na dom i czy przez nią (z internetu) dochodzi się do TEGO komputera
         internal static (bool ok, string tekst) Sprawdz(string wpis)
         {
+            var w = SprawdzWprost(wpis); if (w.ok) return w;
+            if (Posrednik() is string pn) return (true, "✅ Działa przez " + pn + " – z internetu dochodzi się do tego komputera przez " + pn + " (sprawdzone połączeniem). Własny port w routerze niepotrzebny.");
+            return w;
+        }
+        static (bool ok, string tekst) SprawdzWprost(string wpis)
+        {
             var dom = Czysty(wpis);
             if (dom == null) return (false, "❌ „" + wpis + "” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu).");
             int p = Port > 0 ? Port : int.Parse(Pref());
@@ -94,7 +100,7 @@ namespace VelivoSchowek
         {
             try
             {
-                var t = Siec.Json.Serialize(Siec.Urzadzenia.Values.Where(u => u.Adresy.Count > 0).Select(u => new Dictionary<string, object> { ["id"] = u.Id, ["n"] = u.Nazwa, ["a"] = u.Adresy }).ToList());
+                var t = Siec.Json.Serialize(Siec.Urzadzenia.Values.Where(u => u.Nazwa != null).Select(u => new Dictionary<string, object> { ["id"] = u.Id, ["n"] = u.Nazwa, ["a"] = u.Adresy }).ToList());
                 if (t == zapisane) return; zapisane = t;
                 Directory.CreateDirectory(Log.Dir); File.WriteAllText(PlikUrz + ".tmp", t); if (File.Exists(PlikUrz)) File.Replace(PlikUrz + ".tmp", PlikUrz, null); else File.Move(PlikUrz + ".tmp", PlikUrz);
             }
@@ -114,19 +120,30 @@ namespace VelivoSchowek
             if (!Siec.MaKlucz) return;
             System.Threading.Tasks.Parallel.ForEach(Siec.Urzadzenia.Values.ToList(), u =>   // każdy komputer naraz
             {
-                if ((DateTime.UtcNow - u.Lan).TotalSeconds < 50 || u.Adresy.Count == 0 || (u.Zdalny && u.EpZew == null && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50)) return;   // ten łączy się do mnie sam
+                if ((DateTime.UtcNow - u.Lan).TotalSeconds < 50 || u.Adresy.Count == 0 || (u.Zdalny && u.EpZew == null && u.Przez == null && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50)) return;   // ten łączy się do mnie sam
                 // wszystkie adresy naraz – pierwszy, który odpowie
-                var zadania = u.Adresy.Select(a => Task.Run(() => Jestem(u, a))).ToArray();
+                var zadania = u.Adresy.Select(a => Task.Run(() => Jestem(u, a, () => Polacz(a, 7000)))).ToArray();
                 try { Task.WaitAll(zadania, 15000); } catch (Exception) { }
                 var ok = zadania.Where(t => t.Status == TaskStatus.RanToCompletion && t.Result != null).Select(t => t.Result).FirstOrDefault();
-                if (ok != null) { u.EpZew = ok; u.Zdalny = true; u.Widziany = DateTime.UtcNow; }
+                if (ok != null) { u.EpZew = ok; u.Przez = null; u.Zdalny = true; u.Widziany = DateTime.UtcNow; }
             });
+            // 🔀 komputer w domu bez własnego portu (np. router nie otworzył): przez mój komputer w tym domu, który ma port - przekazuje zaszyfrowane dane, sam ich nie odczyta
+            var posr = Siec.Urzadzenia.Values.Where(r => r.Zdalny && r.EpZew != null && (DateTime.UtcNow - r.Widziany).TotalSeconds < 50).ToList();
+            if (posr.Count > 0)
+                System.Threading.Tasks.Parallel.ForEach(Siec.Urzadzenia.Values.Where(u => u.Id != Siec.MojeId && (DateTime.UtcNow - u.Lan).TotalSeconds >= 50 && (DateTime.UtcNow - u.Widziany).TotalSeconds >= 20 && !posr.Contains(u)).ToList(), u =>
+                {
+                    foreach (var r in posr)
+                    {
+                        var ep = r.EpZew; if (ep == null) continue;
+                        if (Jestem(u, ep + " przez " + r.Nazwa, () => Tunel(ep, u.Id, 7000)) != null) { u.EpZew = null; u.Przez = r.Id; u.Zdalny = true; u.Widziany = DateTime.UtcNow; break; }
+                    }
+                });
         }
-        static string Jestem(Siec.Urz u, string adr)
+        static string Jestem(Siec.Urz u, string adr, Func<TcpClient> polacz)
         {
             try
             {
-                using (var c = Polacz(adr, 7000))
+                using (var c = polacz())
                 {
                     var s = c.GetStream();
                     Siec.WyslijJson(s, Siec.Zapytanie("jestem", new Dictionary<string, object> { ["f"] = Foldery.Ogloszenie(), ["wan"] = MojeAdresy(), ["dom"] = Dom }));
@@ -154,12 +171,12 @@ namespace VelivoSchowek
         // ---------- połączenia zwrotne: komputer poza domem trzyma 2 gotowe, komputer w domu z nich bierze ----------
         static void Zwrotne()
         {
-            foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Zdalny && x.EpZew != null && (DateTime.UtcNow - x.Widziany).TotalSeconds < 50).ToList())
+            foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Zdalny && (x.EpZew != null || x.Przez != null) && (DateTime.UtcNow - x.Widziany).TotalSeconds < 50).ToList())
             {
                 while (Interlocked.CompareExchange(ref u.ZwrotneWolne, 0, 0) < 2)
                 {
                     TcpClient c;
-                    try { c = Polacz(u.EpZew, 7000); Siec.WyslijJson(c.GetStream(), Siec.Zapytanie("zwrotne")); } catch (Exception) { break; }
+                    try { c = DoZdalnego(u); if (c == null) break; Siec.WyslijJson(c.GetStream(), Siec.Zapytanie("zwrotne")); } catch (Exception) { break; }
                     Interlocked.Increment(ref u.ZwrotneWolne);
                     var uu = u;
                     new Thread(() => Foldery.Obsluz(c, Schowek.Przyszlo, 70000, () => { Interlocked.Decrement(ref uu.ZwrotneWolne); })) { IsBackground = true, Name = "Schowek zwrotne" }.Start();
@@ -190,6 +207,58 @@ namespace VelivoSchowek
             if (string.IsNullOrEmpty(host)) return null;
             try { using (var c = Polacz(host + ":" + p, 6000)) { var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); return Siec.OdbierzJson(s)["id"] as string; } } catch (Exception) { return null; }
         }
+        // do mojego komputera przez internet: wprost na jego adres albo przez pośrednika w jego domu (null - nie da się wprost, zostają połączenia zwrotne)
+        internal static TcpClient DoZdalnego(Siec.Urz u, int ms = 7000)
+        {
+            var ep = u.EpZew; if (ep != null) try { return Polacz(ep, ms); } catch (Exception) { }
+            if (u.Przez != null && Siec.Urzadzenia.TryGetValue(u.Przez, out var r) && r.EpZew is string rep) try { return Tunel(rep, u.Id, ms); } catch (Exception) { }
+            return null;
+        }
+        // 🔀 tunel: łączę się z pośrednikiem (mój komputer z portem w routerze), on otwiera połączenie do komputera „cel” w swojej sieci domowej i przepuszcza bajty w obie strony.
+        // Ramki są dalej szyfrowane kluczem moich komputerów od końca do końca - pośrednik ich nie zmienia (podpis) i nie zagląda do plików.
+        internal static TcpClient Tunel(string posrednik, string cel, int ms)
+        {
+            var c = Polacz(posrednik, ms);
+            try
+            {
+                var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("tunel", new Dictionary<string, object> { ["cel"] = cel }));
+                var r = Siec.OdbierzJson(s); if (!(r["ok"] is bool ok && ok)) throw new IOException(r.TryGetValue("e", out var e) ? e as string : "pośrednik odmówił");
+                return c;
+            }
+            catch (Exception) { c.Close(); throw; }
+        }
+        // pośrednik (komputer w domu): połączenie do mojego komputera „cel” w tej sieci domowej i przepuszczanie w obie strony, aż któraś strona zamknie
+        internal static void TunelPrzyszlo(Dictionary<string, object> m, TcpClient c)
+        {
+            using (c)
+            {
+                var s = c.GetStream(); var cel = m.TryGetValue("cel", out var x) ? x as string : null;
+                if (cel == null || cel == Siec.MojeId || !Siec.Urzadzenia.TryGetValue(cel, out var u) || u.Ip == null || (DateTime.UtcNow - u.Lan).TotalSeconds >= 50) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = "tego komputera nie ma teraz w sieci domowej" }); return; }
+                TcpClient t;
+                try { t = new TcpClient { NoDelay = true }; var ar = t.BeginConnect(u.Ip, Siec.Port, null, null); if (!ar.AsyncWaitHandle.WaitOne(4000)) { t.Close(); throw new IOException(u.Nazwa + " nie odpowiada"); } t.EndConnect(ar); }
+                catch (Exception ex) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = ex.Message }); return; }
+                using (t)
+                {
+                    Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true });
+                    c.ReceiveTimeout = c.SendTimeout = 0; var ts = t.GetStream();
+                    var a = Task.Run(() => { try { s.CopyTo(ts, 1 << 16); } catch (Exception) { } }); var b = Task.Run(() => { try { ts.CopyTo(s, 1 << 16); } catch (Exception) { } });
+                    Task.WaitAny(a, b);
+                }
+            }
+        }
+        // ✅ czy z internetu dochodzi się do mnie przez mój komputer w tym domu, który ma port (sprawdzone połączeniem: tunel do siebie i odpowiedź z moim id); nazwa pośrednika albo null
+        internal static volatile string Posrednio;
+        internal static string Posrednik()
+        {
+            foreach (var r in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId && (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).ToList())
+                foreach (var a in r.Adresy)
+                    try
+                    {
+                        using (var c = Tunel(a, Siec.MojeId, 6000)) { var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); if (Siec.OdbierzJson(s)["id"] as string == Siec.MojeId) return Posrednio = r.Nazwa; }
+                    }
+                    catch (Exception) { }
+            return Posrednio = null;
+        }
         internal static TcpClient Polacz(string adr, int ms)
         {
             int i = adr.LastIndexOf(':'); var host = adr.Substring(0, i); int port = int.Parse(adr.Substring(i + 1));
@@ -206,7 +275,8 @@ namespace VelivoSchowek
             if (location == null)
             {   // router nie odpowiada na UPnP: przekierowanie ręczne - sprawdzam przez nazwę domu
                 Otwarty = false;
-                if (Dom.Length > 0) { var (ok, t) = Sprawdz(Dom); if (ok) { Stan = t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
+                if (Dom.Length > 0) { var (ok, t) = SprawdzWprost(Dom); if (ok) { Stan = "✅ " + t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
+                if (Posrednik() is string pn) { Stan = "✅ dostępny z internetu przez " + pn + " (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"; return; }
                 Stan = "router nie odpowiada na UPnP (pytałem: " + pytano + ") – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i kliknij „Zapisz i sprawdź”"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
             }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
@@ -245,6 +315,7 @@ namespace VelivoSchowek
                     : "router otworzył port: " + naz + " → ten komputer; sprawdzenie z domu nie przeszło (część routerów nie wpuszcza z domu na własny adres) – potwierdź z telefonu na danych";
                 return;
             }
+            if (Posrednik() is string pn2) { Otwarty = false; Stan = "✅ dostępny z internetu przez " + pn2 + " (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"; return; }
             Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41940–41949 (" + url + ")");
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)

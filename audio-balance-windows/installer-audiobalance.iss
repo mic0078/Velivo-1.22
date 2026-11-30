@@ -171,18 +171,27 @@ begin
 end;
 // działające urządzenie VB-CABLE w Windows (aktywne wyjście z nazwą CABLE / VB-Audio) - sam plik .sys zostaje po odinstalowaniu (Revo) i mylił instalator
 function CableDevice: Boolean;
-var Keys: TArrayOfString; I: Integer; St: Cardinal; N, D, Root: String;
+var
+  Nazwy: TArrayOfString;
+  Nr: Integer;
+  Stan: Cardinal;
+  Nazwa, Opis, Klucz: String;
 begin
-  Result := False; Root := 'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render';
-  if not RegGetSubkeyNames(HKLM64, Root, Keys) then Exit;
-  for I := 0 to GetArrayLength(Keys) - 1 do
-    if RegQueryDWordValue(HKLM64, Root + '\' + Keys[I], 'DeviceState', St) and (St = 1) then
+  Result := False;
+  Klucz := 'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render';
+  if not RegGetSubkeyNames(HKEY_LOCAL_MACHINE, Klucz, Nazwy) then exit;
+  for Nr := 0 to GetArrayLength(Nazwy) - 1 do
+  begin
+    Stan := 0; Nazwa := ''; Opis := '';
+    RegQueryDWordValue(HKEY_LOCAL_MACHINE, Klucz + '\' + Nazwy[Nr], 'DeviceState', Stan);
+    RegQueryStringValue(HKEY_LOCAL_MACHINE, Klucz + '\' + Nazwy[Nr] + '\Properties', '{a45c254e-df1c-4efd-8020-67d146a850e0},2', Nazwa);
+    RegQueryStringValue(HKEY_LOCAL_MACHINE, Klucz + '\' + Nazwy[Nr] + '\Properties', '{b3f8fa53-0004-438e-9003-51a46e139bfc},6', Opis);
+    if (Stan = 1) and ((Pos('CABLE', Uppercase(Nazwa)) > 0) or (Pos('VB-AUDIO', Uppercase(Nazwa + Opis)) > 0)) then
     begin
-      N := ''; D := '';
-      RegQueryStringValue(HKLM64, Root + '\' + Keys[I] + '\Properties', '{a45c254e-df1c-4efd-8020-67d146a850e0},2', N);
-      RegQueryStringValue(HKLM64, Root + '\' + Keys[I] + '\Properties', '{b3f8fa53-0004-438e-9003-51a46e139bfc},6', D);
-      if (Pos('CABLE', Uppercase(N)) > 0) or (Pos('VB-AUDIO', Uppercase(N + D)) > 0) then begin Result := True; Exit; end;
+      Result := True;
+      exit;
     end;
+  end;
 end;
 function CableInstalled: Boolean;
 begin

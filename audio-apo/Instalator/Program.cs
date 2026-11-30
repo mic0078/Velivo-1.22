@@ -32,7 +32,12 @@ namespace VelivoApo
             if (args.Contains("--wszystkie"))
             {   // z Audio Balance: bez okna - filtr we wszystkie głośniki; wynik słowami tylko przy błędzie
                 var dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll"); if (!File.Exists(dll)) dll = Path.Combine(Filtr.Folder, "VelivoApo.dll");
-                try { var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku"); }
+                try
+                {   // jeden krok, bez restartu komputera: stary Audio Balance zamknięty, Windows z kabla na prawdziwe urządzenie, VB-CABLE odinstalowany po cichu, filtr we wszystkie wyjścia
+                    foreach (var p in Process.GetProcessesByName("VelivoAudioBalance")) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
+                    Filtr.ZKabla(); Filtr.UsunVbPoCichu();
+                    var t = Filtr.WepnijWszystkie(dll); if (t.Contains("Nie udało się") || t.Contains("nigdzie")) MessageBox.Show(t, "Velivo – filtr dźwięku");
+                }
                 catch (Exception ex) { MessageBox.Show("Filtr Velivo nie został wpięty: " + ex.Message, "Velivo – filtr dźwięku"); }
                 return;
             }
@@ -224,6 +229,52 @@ namespace VelivoApo
             [PreserveSig] int SetEndpointVisibility();
         }
         [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyConfigClient { }
+        // domyślne wyjście Windows (IMMDeviceEnumerator) - klucz urządzenia jak w rejestrze
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice dev); }
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice { [PreserveSig] int Activate(); [PreserveSig] int OpenPropertyStore(); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+        static string DomyslnyKlucz()
+        {
+            try { var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); if (e.GetDefaultAudioEndpoint(0, 1, out var d) != 0 || d == null) return null; d.GetId(out var id); return id?.Substring(id.LastIndexOf('.') + 1); } catch (Exception) { return null; }
+        }
+        // Windows gra na kablu VB → na urządzenie, na które grał Audio Balance (jego ustawienia), inaczej słuchawki, inaczej pierwsze prawdziwe
+        internal static void ZKabla()
+        {
+            var l = Urzadzenia(); var dk = DomyslnyKlucz(); var dom = l.FirstOrDefault(u => u.Klucz == dk);
+            if (dom != null && !JestKabel(dom)) return;
+            string zUstawien = null;
+            try
+            {
+                var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Audio Balance for Windows", "ustawienia.json");
+                if (File.Exists(f)) { var t = File.ReadAllText(f); foreach (var k in new[] { "wyjscie", "poprzednie" }) { var m = System.Text.RegularExpressions.Regex.Match(t, "\"" + k + "\"\\s*:\\s*\"[^\"]*?\\.(\\{[0-9a-fA-F\\-]+\\})\""); if (m.Success) { zUstawien = m.Groups[1].Value; break; } } }
+            }
+            catch (Exception) { }
+            var cel = l.FirstOrDefault(u => !JestKabel(u) && string.Equals(u.Klucz, zUstawien, StringComparison.OrdinalIgnoreCase))
+                ?? l.FirstOrDefault(u => !JestKabel(u) && (u.Nazwa.IndexOf("Słuchawki", StringComparison.OrdinalIgnoreCase) >= 0 || u.Nazwa.IndexOf("Headphones", StringComparison.OrdinalIgnoreCase) >= 0))
+                ?? l.FirstOrDefault(u => !JestKabel(u));
+            if (cel != null) Domyslne(cel);
+        }
+        // VB-CABLE jeszcze zainstalowany - jego własny deinstalator po cichu (bez pobierania)
+        internal static void UsunVbPoCichu()
+        {
+            foreach (var widok in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                try
+                {
+                    using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, widok)) using (var u = b.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                        foreach (var n in u?.GetSubKeyNames() ?? new string[0])
+                            using (var k = u.OpenSubKey(n))
+                            {
+                                if (!((k?.GetValue("DisplayName") as string) ?? "").StartsWith("VBCABLE", StringComparison.OrdinalIgnoreCase)) continue;
+                                var s = (k.GetValue("UninstallString") as string ?? "").Trim(); var exe = s.StartsWith("\"") ? s.Substring(1, s.IndexOf('"', 1) - 1) : s.Split(new[] { ".exe" }, StringSplitOptions.None)[0] + ".exe";
+                                if (!File.Exists(exe)) continue;
+                                using (var p = Process.Start(new ProcessStartInfo(exe, "-u -h") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe) })) p?.WaitForExit(90000);
+                                return;
+                            }
+                }
+                catch (Exception) { }
+        }
         internal static void Domyslne(Urz u) { var pc = (IPolicyConfig)new PolicyConfigClient(); for (int r = 0; r < 3; r++) pc.SetDefaultEndpoint("{0.0.0.00000000}." + u.Klucz, r); }
 
         internal static async Task<string> UsunVb(Urz glosniki, Action<string> postep)

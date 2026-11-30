@@ -19,7 +19,7 @@ POLSKI
    współautorem ani współwłaścicielem Velivo i nie popiera ani nie sygnuje tego programu;
    „Claude” i „Anthropic” są znakami Anthropic.
 7. Elementy innych autorów dołączone do Velivo (np. biblioteki) podlegają własnym
-   licencjom, dołączonym w ich folderach.
+   licencjom – lista w pliku THIRD-PARTY-NOTICES.md.
 
 ENGLISH
 
@@ -40,4 +40,4 @@ ENGLISH
    Anthropic is not a co-author or co-owner of Velivo and does not endorse or sponsor this
    program; "Claude" and "Anthropic" are trademarks of Anthropic.
 7. Third-party components included with Velivo (e.g. libraries) are subject to their own
-   licenses, included in their folders.
+   licenses – listed in THIRD-PARTY-NOTICES.md.

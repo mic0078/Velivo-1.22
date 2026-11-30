@@ -1,0 +1,55 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Wspólny folder – makieta</title>
+<style>
+:root{--card:#1b2130;--line:#2a3240;--fg:#e8ebf0;--dim:#9aa3b2;--acc:#6a3be0;--ok:#86efac;--bad:#fca5a5;--warn:#fcd34d}
+body{margin:0;background:#0b0d12;color:var(--fg);font:13px "Segoe UI",system-ui,sans-serif;padding:18px}
+h1{font-size:19px;margin:0 0 4px}.o{color:var(--dim);margin:0 0 14px;font-size:12.5px;line-height:1.5;max-width:1000px}
+.lab{font-weight:600;color:#cfe3ff;margin:20px 0 8px;font-size:14.5px}
+.win{max-width:860px;background:#141821;border:1px solid var(--line);border-radius:10px;padding:14px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{background:#232a37;border-radius:7px;padding:6px 14px}.tab.on{background:var(--acc)}
+.tiles{display:flex;gap:8px;margin-bottom:10px}.t{flex:1;background:var(--card);border-radius:8px;padding:8px 12px}.t b{font-size:17px}.t span{display:block;color:var(--dim);font-size:11.5px}
+.dev{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.d{background:var(--card);border-radius:8px;padding:7px 11px;font-size:12px}.d i{font-style:normal;color:var(--dim);font-size:11px;display:block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:var(--dim);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}td{padding:7px 8px;border-bottom:1px solid #1d2330}
+.p{border-radius:9px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}.ok{background:#14321f;color:var(--ok)}.go{background:#1e2a4a;color:#9cc3ff}.cf{background:#3a2e10;color:var(--warn)}
+.bar{height:5px;background:#0f131b;border-radius:3px;margin-top:3px;width:120px}.bar div{height:5px;background:#38bdf8;border-radius:3px}
+.btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.b{background:#232a37;border-radius:6px;padding:7px 13px}.b.a{background:var(--acc)}
+.box{max-width:860px;background:var(--card);border-radius:9px;padding:12px;margin-top:10px;font-size:12.5px;line-height:1.55}
+.box b{color:#fff}
+.ex{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.f{background:#0f131b;border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px}
+</style></head><body>
+<h1>📁 Velivo Schowek – wspólny folder (synchronizowany, bez limitu)</h1>
+<p class="o">Na każdym Twoim komputerze folder „Velivo Wspólne” (miejsce wybierasz sam). Wrzucasz plik na jednym – po chwili jest na wszystkich. Bez limitu wielkości: duże pliki idą kawałkami (1 MB), przerwane wznawiają się od miejsca przerwania, zmieniony plik przesyła tylko zmienione kawałki. Szyfrowane kluczem z parowania sieci domowej, poza domem przez Twój serwer.</p>
+<div class="win">
+<div class="tabs"><span class="tab">📋 Schowek</span><span class="tab on">📁 Wspólny folder</span><span class="tab">⚙ Ustawienia</span></div>
+<div class="tiles">
+<div class="t"><b style="color:#86efac">Zsynchronizowane</b><span>wszystkie urządzenia mają te same pliki</span></div>
+<div class="t"><b>1 284 pliki · 38,6 GB</b><span>D:\Velivo Wspólne · na dysku wolne 412 GB</span></div>
+<div class="t"><b style="color:#9cc3ff">2 w drodze</b><span>4,2 GB · ok. 3 min (sieć domowa 540 Mb/s)</span></div>
+</div>
+<div class="dev">
+<div class="d">💻 RYZENMIC (ten)<i>✓ aktualny</i></div>
+<div class="d">🖥 NUCBOX<i>✓ aktualny</i></div>
+<div class="d">🖥 CHUWI<i>⬇ pobiera 2 pliki – 61 %</i></div>
+<div class="d" style="opacity:.6">💻 HP<i>wyłączony – dostanie zmiany po włączeniu</i></div>
+</div>
+<table>
+<tr><th>Plik</th><th>Wielkość</th><th>Zmieniony</th><th>Skąd</th><th>Stan</th></tr>
+<tr><td>📦 Windows11_24H2.iso</td><td>6,1 GB</td><td>przed chwilą</td><td>RYZENMIC</td><td><span class="p go">⬆ wysyłam do CHUWI 61 %</span><div class="bar"><div style="width:61%"></div></div></td></tr>
+<tr><td>🎛 Projekt Studio One/Utwór 7.song</td><td>184 MB</td><td>5 min temu</td><td>NUCBOX</td><td><span class="p go">⬇ tylko zmiany: 3 MB</span></td></tr>
+<tr><td>📄 Faktura_listopad.pdf</td><td>1,2 MB</td><td>dziś 09:14</td><td>RYZENMIC</td><td><span class="p ok">✓ wszędzie</span></td></tr>
+<tr><td>📝 notatki.txt</td><td>4 KB</td><td>dziś 08:51</td><td>CHUWI i NUCBOX</td><td><span class="p cf">⚠ zmieniony na 2 komputerach – obie wersje zostały</span></td></tr>
+<tr><td>🖼 Zdjęcia/Glasgow 2026/ (312 plików)</td><td>2,8 GB</td><td>wczoraj</td><td>NUCBOX</td><td><span class="p ok">✓ wszędzie</span></td></tr>
+</table>
+<div class="btns"><span class="b a">📂 Otwórz folder</span><span class="b">🗑 Kosz (usunięte – 30 dni)</span><span class="b">🕘 Poprzednie wersje</span><span class="b">⏸ Wstrzymaj</span><span class="b">➕ Dodaj kolejny wspólny folder</span></div>
+</div>
+
+<div class="lab">Jak rozwiązane są trudne sytuacje</div>
+<div class="box">
+<b>⚠ Ten sam plik zmieniony na dwóch komputerach naraz</b> – nic nie ginie, zostają obie wersje:
+<div class="ex"><span class="f">notatki.txt</span> ← nowsza (CHUWI) &nbsp;&nbsp; <span class="f">notatki (NUCBOX 08-51).txt</span> ← druga wersja; Ty decydujesz, którą zostawić</div>
+<b>🗑 Usunięty plik</b> – znika z folderu na wszystkich komputerach, ale przez 30 dni leży w Koszu Velivo (na każdym) – przywrócisz jednym kliknięciem.<br>
+<b>🕘 Nadpisany plik</b> – poprzednie wersje zachowane (domyślnie 5 ostatnich, 30 dni).<br>
+<b>💽 Za mało miejsca na którymś komputerze</b> – ten komputer wstrzymuje pobieranie i mówi wprost: „brakuje 12 GB na D:” – reszta działa dalej. Bez limitu wielkości pliku, ale nigdy nie zapełni dysku do zera (zostawia 2 GB).<br>
+<b>🔌 Przerwane w połowie</b> (wyłączony komputer, utrata sieci) – wznawia od miejsca przerwania; plik pojawia się w folderze dopiero cały i sprawdzony (suma SHA-256) – nigdy pół pliku.<br>
+<b>🏠 / 🌍</b> W domu wprost między komputerami (pełna prędkość sieci), poza domem przez Twój serwer (prędkość Twojego internetu w domu).
+</div>
+</body></html>

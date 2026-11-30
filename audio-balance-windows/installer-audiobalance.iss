@@ -169,9 +169,24 @@ begin
   Result := FindFirst(Dir + '\drivers\vbaudio_cable*.sys', F);
   if Result then FindClose(F);
 end;
+// działające urządzenie VB-CABLE w Windows (aktywne wyjście z nazwą CABLE / VB-Audio) - sam plik .sys zostaje po odinstalowaniu (Revo) i mylił instalator
+function CableDevice: Boolean;
+var Keys: TArrayOfString; I: Integer; St: Cardinal; N, D, Root: String;
+begin
+  Result := False; Root := 'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render';
+  if not RegGetSubkeyNames(HKLM64, Root, Keys) then Exit;
+  for I := 0 to GetArrayLength(Keys) - 1 do
+    if RegQueryDWordValue(HKLM64, Root + '\' + Keys[I], 'DeviceState', St) and (St = 1) then
+    begin
+      N := ''; D := '';
+      RegQueryStringValue(HKLM64, Root + '\' + Keys[I] + '\Properties', '{a45c254e-df1c-4efd-8020-67d146a850e0},2', N);
+      RegQueryStringValue(HKLM64, Root + '\' + Keys[I] + '\Properties', '{b3f8fa53-0004-438e-9003-51a46e139bfc},6', D);
+      if (Pos('CABLE', Uppercase(N)) > 0) or (Pos('VB-AUDIO', Uppercase(N + D)) > 0) then begin Result := True; Exit; end;
+    end;
+end;
 function CableInstalled: Boolean;
 begin
-  Result := CableFile(ExpandConstant('{sys}')) or CableFile(ExpandConstant('{win}\Sysnative')) or CableFile(ExpandConstant('{win}\System32'));
+  Result := CableDevice and (CableFile(ExpandConstant('{sys}')) or CableFile(ExpandConstant('{win}\Sysnative')) or CableFile(ExpandConstant('{win}\System32')));
 end;
 
 // pobranie z serwera VB-Audio (najpierw nowy pakiet, zapasowo starszy), rozpakowanie (PowerShell) i instalacja po cichu (-i -h) jako administrator; CableWhy - powód błędu słowami

@@ -488,7 +488,7 @@ namespace Velivo
             }
             var cin = cinC; var did = didC; var dname = dnameC;
             defBtn.Visibility = cin == null ? Visibility.Collapsed : Visibility.Visible;
-            bool on = cin != null && did == cin;
+            bool on = eng.Filtr ? eng.Running : cin != null && did == cin;   // 🎚 filtr Velivo: cały dźwięk Windows (także film w Velivo) zawsze przez ten program
             eng.Monitor(!on && eng.Running && cin != null && did != null ? did : null);   // 👁 Windows gra prosto na głośniki - podgląd pokazuje ten dźwięk (bez przetwarzania)
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
             bool proc = on && eng.Running && !eng.Proc.Bypass;   // „Bez przetwarzania” - Velivo może wtedy poprawiać sam

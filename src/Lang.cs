@@ -477,7 +477,7 @@ namespace Velivo
             { "◐ Przezroczystość", "◐ Transparency" },
             { " (odłączone)", " (disconnected)" },
             { "🔈 Domyślne urządzenie Windows", "🔈 Windows default device" },
-            { "Gdzie gra dźwięk filmu przy Audio Balance / korektorze: głośniki, słuchawki, Bluetooth (także VB-CABLE, gdy jest zainstalowany).", "Where the film's sound plays with Audio Balance / equalizer: speakers, headphones, Bluetooth (also VB-CABLE when installed)." },
+            { "Gdzie gra dźwięk filmu przy Audio Balance / korektorze: głośniki, słuchawki, Bluetooth.", "Where the film's sound plays with Audio Balance / equalizer: speakers, headphones, Bluetooth." },
             { "🗣 Lektor: głos nie odpowiada przy budowie – szczegóły w Błędy Velivo", "🗣 Narrator: the voice does not respond while building – details in Velivo errors" },
             { "puste V = bez zmiany   ", "empty V = unchanged   " },
             { "⏻ Nic nie jest włączone – kliknij, aby włączyć (Balanced)", "⏻ Nothing is on – click to turn on (Balanced)" },

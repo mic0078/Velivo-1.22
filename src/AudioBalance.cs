@@ -71,7 +71,7 @@ namespace Velivo
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WaveOutCaps { public ushort Mid, Pid; public uint DriverVersion; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public uint Formats; public ushort Channels, Reserved; public uint Support; }
         [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
         [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveOutGetDevCapsW(UIntPtr id, ref WaveOutCaps caps, int size);
-        // urzadzenia wyjscia dzwieku Windows (glosniki, sluchawki, Bluetooth, VB-CABLE…); nazwa ucieta przez Windows do 31 znakow
+        // urzadzenia wyjscia dzwieku Windows (glosniki, sluchawki, Bluetooth…); nazwa ucieta przez Windows do 31 znakow
         public static List<string> Devices()
         {
             var l = new List<string>();
@@ -79,20 +79,11 @@ namespace Velivo
             return l;
         }
 
-        static bool AbWinRuns() { try { var ps = System.Diagnostics.Process.GetProcessesByName("VelivoAudioBalance"); foreach (var p in ps) p.Dispose(); return ps.Length > 0; } catch (Exception) { return false; } }
         public bool Open(string device)
         {
             var f = new WaveFormat { Tag = 1, Channels = 2, Rate = AbProcessor.Fs, Bits = 16, Align = 4, BytesPerSec = AbProcessor.Fs * 4 };
             uint id = 0xFFFFFFFF;   // domyslne urzadzenie Windows
             if (!string.IsNullOrEmpty(device)) { int k = Devices().IndexOf(device); if (k >= 0) id = (uint)k; }   // wybrane - gdy go nie ma (odlaczone), domyslne
-            // 🔈 wirtualny kabel (VB-CABLE) słychać tylko przez Audio Balance for Windows - gdy ten nie działa, film nie może tam iść (cisza, 2026-11-22):
-            // wybrany kabel albo kabel jako domyślne urządzenie Windows → pierwsze prawdziwe wyjście (głośniki / słuchawki)
-            if (!AbWinRuns())
-            {
-                var all0 = Devices(); bool Cable(string n) => n.IndexOf("CABLE", StringComparison.OrdinalIgnoreCase) >= 0;
-                bool viaCable = id != 0xFFFFFFFF ? Cable(all0[(int)id]) : Cable(MainWindow.DefaultOutName() ?? "");
-                if (viaCable) { int r = all0.FindIndex(n => !Cable(n)); if (r >= 0) { id = (uint)r; MainWindow.VlcLogLine("velivo", "Info", "Audio Balance for Windows nie działa - zamiast kabla: " + all0[r]); } }
-            }
             if (waveOutOpen(out _h, id, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0 && (id == 0xFFFFFFFF || waveOutOpen(out _h, 0xFFFFFFFF, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0)) { _h = IntPtr.Zero; return false; }
             try { var all = Devices(); MainWindow.VlcLogLine("velivo", "Info", "Audio Balance gra przez: " + (id == 0xFFFFFFFF ? "domyślne urządzenie Windows" : all[(int)id]) + " · domyślne w Windows: " + (MainWindow.DefaultOutName() ?? "?")); } catch (Exception) { }   // 🔎 diagnostyka „głos jak robot”
             _run = true; _th = new Thread(Loop) { IsBackground = true, Name = "Velivo Audio Balance", Priority = ThreadPriority.AboveNormal }; _th.Start();
@@ -256,7 +247,7 @@ namespace Velivo
         static bool AbEqOn => GetPref("ab-eq") == "1";
         static int AbDialog => int.TryParse(GetPref("ab-dialogi"), out var d) ? d : 0;
         static bool AbBypass => GetPref("ab-wylacz") == "1" || AbWinActive;
-        // 🔊 Velivo Audio Balance for Windows już przetwarza cały dźwięk Windows (znak: nazwany mutex, gdy działa i Windows gra przez CABLE) - Velivo nie poprawia drugi raz; sprawdzane najwyżej co 2 s
+        // 🔊 Velivo Audio Balance for Windows już przetwarza cały dźwięk Windows (znak: nazwany mutex, gdy działa i przetwarza) - Velivo nie poprawia drugi raz; sprawdzane najwyżej co 2 s
         // 🔗 widok pracy Audio Balance for Windows (AbWidok): osobny obiekt tylko do wyświetlania - wykresy Velivo pokazują, co robi program samodzielny
         static readonly AbProcessor AbExtProc = new AbProcessor(); static bool _abExtLive, _abExtPro, _abExtByp;
         static AbProcessor AbV => _abExtLive ? AbExtProc : AbProc;
@@ -281,18 +272,6 @@ namespace Velivo
         }
         // 🗣 łącze lektora z Audio Balance for Windows (gdy ten przetwarza cały dźwięk): ile teraz podgłaśnia i jaki ma cel (LUFS) - świeże (do 1,5 s); znak „lektor czyta”
         static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abLacze; static System.Threading.EventWaitHandle _lekEv;
-        // 🗣 jak głośno gra teraz film po wyrównaniu w Audio Balance for Windows (LUFS z 3 s, pełny poziom); NaN = nie wiadomo
-        static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abWynik;
-        internal static double AbWinFilmLufs()
-        {
-            try
-            {
-                _abWynik ??= System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Wynik").CreateViewAccessor();
-                if (Environment.TickCount64 - _abWynik.ReadInt64(8) > 1500) return double.NaN;
-                double v = _abWynik.ReadSingle(0); return v > -70 && v < 0 ? v : double.NaN;
-            }
-            catch (Exception) { return double.NaN; }
-        }
         internal static bool AbWinGain(out double gainDb, out double targetDb)
         {
             gainDb = 0; targetDb = -23;
@@ -795,7 +774,7 @@ namespace Velivo
         ComboBox AbDeviceBox()
         {
             var box = new ComboBox { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0),
-                ToolTip = L.T("Gdzie gra dźwięk filmu przy Audio Balance / korektorze: głośniki, słuchawki, Bluetooth (także VB-CABLE, gdy jest zainstalowany).") };
+                ToolTip = L.T("Gdzie gra dźwięk filmu przy Audio Balance / korektorze: głośniki, słuchawki, Bluetooth.") };
             box.Items.Add(new ComboBoxItem { Content = L.T("🔈 Domyślne urządzenie Windows"), Tag = "" });
             var cur = GetPref("ab-wyjscie") ?? "";
             foreach (var d in AbOutput.Devices()) box.Items.Add(new ComboBoxItem { Content = "🔈 " + d, Tag = d });

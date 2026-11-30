@@ -23,6 +23,7 @@
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\src\VelivoWspolne.cs" Link="VelivoWspolne.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
     <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />

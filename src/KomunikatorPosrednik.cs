@@ -833,6 +833,18 @@ namespace Velivo
             _komRemote.Clear();
         }
 
+        // 🤝 Schowek na tym komputerze: znacznik VSK1 zdejmowany, dalej bajty w obie strony do Schowka (127.0.0.1:41914); ramki Schowka są szyfrowane jego kluczem - serwer ich nie czyta
+        static async Task KomSchowekServe(TcpClient cl, CancellationToken token)
+        {
+            using (cl)
+            {
+                var s = cl.GetStream(); var z = new byte[4]; int n = 0; while (n < 4) { int r = await s.ReadAsync(z, n, 4 - n, token); if (r <= 0) return; n += r; }
+                using var t = new TcpClient { NoDelay = true };
+                try { await t.ConnectAsync(IPAddress.Loopback, 41914, token); } catch (Exception) { return; }   // Schowek nie działa na tym komputerze
+                s.ReadTimeout = Timeout.Infinite; var ts = t.GetStream();
+                await Task.WhenAny(s.CopyToAsync(ts, 1 << 16, token), ts.CopyToAsync(s, 1 << 16, token));
+            }
+        }
         async Task KomRelayServe(TcpClient cl, CancellationToken token)
         {
             KomFrameStream fs = null; string id = null; KomRemoteConn me = null; var meAt = DateTime.UtcNow;
@@ -843,6 +855,7 @@ namespace Velivo
                 for (int i = 0; i < 150 && cl.Available < 8; i++) await Task.Delay(100, token);
                 var peek = new byte[8];
                 if (cl.Available >= 8 && cl.Client.Receive(peek, 8, SocketFlags.Peek) == 8 && KomIsStun(peek)) { s.ReadTimeout = Timeout.Infinite; await KomTurnServe(cl, token); return; }
+                if (peek[0] == 'V' && peek[1] == 'S' && peek[2] == 'K' && peek[3] == '1') { await KomSchowekServe(cl, token); return; }   // 🤝 Velivo Schowek z internetu przez ten sam port (bez własnego portu w routerze)
                 byte[] hello, mac;
                 using (var cts = CancellationTokenSource.CreateLinkedTokenSource(token))
                 {
@@ -1426,6 +1439,10 @@ namespace Velivo
             _komRelayAlt = alt.mapped; _komRelayUpnp = ext != null || mapped || note == "taken";   // router odpowiada na UPnP - umiemy sprawdzić przekierowanie
             // port główny: prawdziwy test z adresu domu (jak 443) - UPnP mówi tylko, co router zapamiętał, nie czy działa przekierowanie ręczne
             var main = _komRelayHost.Length > 0 ? await KomRelayProbe(_komRelayHost, port) : (bool?)null;
+            // 🤝 wspólna pamięć modułów: sprawdzony port serwera, adres IP domu i nazwa domu (Schowek wchodzi z internetu przez ten port)
+            if (main == true) { Velivo.VelivoWspolne.Put("SerwerPort", port.ToString()); Velivo.VelivoWspolne.Put("SerwerPortOd", DateTime.UtcNow.Ticks.ToString()); }
+            if (ext != null) Velivo.VelivoWspolne.Put("IpDomu", ext);
+            if (!_komRelayAuto && _komRelayDns.Length == 0 && _komRelayHost.Length > 0 && !IPAddress.TryParse(_komRelayHost, out _)) Velivo.VelivoWspolne.Put("Dom", _komRelayHost);
             _komRelayRouter = main == true ? L.T("Port ") + port + L.T(": otwarty – sprawdzone połączeniem z adresu domu")
                 : main == false ? L.T("Port ") + port + L.T(": z internetu nie odpowiada – przekieruj w routerze TCP ") + port + L.T(" na ") + KomLanIp() + L.T(" i zezwól w zaporze")
                 : mapped ? L.T("Router: port otwarty automatycznie") : (note == "taken" ? L.T("Router: port już przekierowany (ręcznie)") : L.T("Router nie otworzył portu sam – przekieruj go w routerze na ten komputer"));

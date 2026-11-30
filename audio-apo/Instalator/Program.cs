@@ -24,6 +24,11 @@ namespace VelivoApo
         {
             if (!Environment.Is64BitProcess) { MessageBox.Show("Ten instalator musi działać jako program 64-bitowy (zbuduj go jeszcze raz: zbuduj-apo.ps1).", "Velivo – filtr dźwięku"); return; }   // 32 bity: inny rejestr - nic by nie zadziałało
             var args = Environment.GetCommandLineArgs();
+            if (args.Contains("--usun-wszystkie"))
+            {   // odinstalowanie Audio Balance: filtr wypięty wszędzie, ustawienia dźwięku jak przed wpięciem
+                foreach (var u in Filtr.Urzadzenia().Where(Filtr.Wpiety)) try { Filtr.Usun(u); } catch (Exception) { }
+                return;
+            }
             if (args.Contains("--wszystkie"))
             {   // z Audio Balance: bez okna - filtr we wszystkie głośniki; wynik słowami tylko przy błędzie
                 var dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VelivoApo.dll"); if (!File.Exists(dll)) dll = Path.Combine(Filtr.Folder, "VelivoApo.dll");

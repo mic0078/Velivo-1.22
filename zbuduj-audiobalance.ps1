@@ -1,7 +1,7 @@
 ﻿# Velivo Audio Balance for Windows - budowa OSOBNO od Velivo (własny program, własny instalator).
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-audiobalance.ps1
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
-# VB-Audio Virtual Cable pobiera instalator (podczas instalacji) albo program (przycisk „Zainstaluj VB-Cable automatycznie”).
+# Dźwięk Windows przez Audio Balance: filtr Velivo (APO) w instalatorze - bez VB-CABLE.
 param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.23 bez wbudowanego .NET (wspolny .NET 10)
 $ErrorActionPreference = 'Stop'
 $wer = if ($WspolnyNet) { '1.23' } else { '1.22' }
@@ -24,11 +24,12 @@ Remove-Item -Recurse -Force build\audiobalance -ErrorAction SilentlyContinue
 dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained $(if ($WspolnyNet) { 'false' } else { 'true' }) -o build\audiobalance
 if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja Velivo Audio Balance for Windows nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 
-Write-Host "3/4 VB-Audio Virtual Cable..." -ForegroundColor Cyan
-# skrypt NICZEGO nie pobiera (antywirus brał pobieranie + rozpakowanie za wirusa); VB-Cable pobiera instalator albo program.
-# Gdy rozpakowany pakiet jest w audio-balance-windows\vbcable - trafia do instalatora (instalacja bez internetu).
-$vb = Join-Path $PSScriptRoot 'audio-balance-windows\vbcable'
-if (Test-Path (Join-Path $vb 'VBCABLE_Setup_x64.exe')) { Copy-Item -Recurse -Force $vb 'build\audiobalance\VBCABLE'; Write-Host "VB-Cable w instalatorze: tak" -ForegroundColor Green } else { Write-Host "VB-Cable pobierze instalator albo program (z serwera VB-Audio)" -ForegroundColor Cyan }
+Write-Host "3/4 Filtr dzwieku Velivo..." -ForegroundColor Cyan
+# 🎚 filtr Velivo (APO) w instalatorze Audio Balance - zamiast VB-CABLE
+& (Join-Path $PSScriptRoot 'zbuduj-apo.ps1')   # zawsze świeży filtr (ta sama wersja co program)
+if (-not (Test-Path (Join-Path $PSScriptRoot 'build\apo\VelivoApo.dll'))) { Write-Host "Brak filtra Velivo (zbuduj-apo.ps1 nie powiodl sie)." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
+Copy-Item (Join-Path $PSScriptRoot 'build\apo\VelivoApo.dll'), (Join-Path $PSScriptRoot 'build\apo\VelivoApoInstalator.exe') 'build\audiobalance' -Force
+Write-Host "Filtr Velivo w instalatorze: tak" -ForegroundColor Green
 
 Write-Host "4/4 Instalator..." -ForegroundColor Cyan
 # otwarty instalator z poprzedniej próby trzyma plik - budowa nie może go nadpisać (to nie antywirus)

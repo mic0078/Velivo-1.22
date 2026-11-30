@@ -233,6 +233,23 @@ namespace VelivoSchowek
             var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.55)); t.Triggers.Add(off);
             return t;
         }
+        // menu w oknie w kolorach Velivo - podświetlenie fioletowe z jasnym tekstem (nigdy domyślne jasnoniebieskie Windows)
+        static ContextMenu Menu_()
+        {
+            var t = new ControlTemplate(typeof(ContextMenu)); var bd = new FrameworkElementFactory(typeof(Border)); bd.SetValue(Border.BackgroundProperty, B(0x2B, 0x2B, 0x2B)); bd.SetValue(Border.BorderBrushProperty, B(0x3A, 0x3A, 0x3A)); bd.SetValue(Border.BorderThicknessProperty, new Thickness(1)); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8)); bd.SetValue(Border.PaddingProperty, new Thickness(4));
+            bd.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter))); t.VisualTree = bd;
+            return new ContextMenu { Template = t, HasDropShadow = true };
+        }
+        static Style PozycjaMenu()
+        {
+            var st = new Style(typeof(MenuItem)); var t = new ControlTemplate(typeof(MenuItem));
+            var bd = new FrameworkElementFactory(typeof(Border), "bd"); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(5)); bd.SetValue(Border.PaddingProperty, new Thickness(12, 6, 16, 6)); bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(ContentPresenter.ContentSourceProperty, "Header"); bd.AppendChild(cp); t.VisualTree = bd;
+            var hv = new Trigger { Property = MenuItem.IsHighlightedProperty, Value = true }; hv.Setters.Add(new Setter(Border.BackgroundProperty, B(0x4C, 0x38, 0x8C), "bd")); t.Triggers.Add(hv);
+            var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5)); t.Triggers.Add(off);
+            st.Setters.Add(new Setter(Control.TemplateProperty, t)); st.Setters.Add(new Setter(Control.ForegroundProperty, Fg)); st.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
+            return st;
+        }
         static Style StylZakladki()
         {
             var st = new Style(typeof(TabItem)); var t = new ControlTemplate(typeof(TabItem));
@@ -421,7 +438,7 @@ namespace VelivoSchowek
                 var fid = f.Id; var bd = new Border { Background = fid == wybranyId ? B(0x22, 0x30, 0x4A) : Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 9, 10, 9), Margin = new Thickness(0, 0, 0, 6), Child = row, Cursor = Cursors.Hand, ToolTip = pr ?? pm ?? f.Sciezka };
                 bd.MouseLeftButtonUp += (a, e) => { wybranyId = fid; sigF = null; Odswiez(); };
                 bd.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) Uruchom(f.Sciezka); };
-                var cm = new ContextMenu(); void Mi(string h, Action ac) { var mi = new MenuItem { Header = h }; mi.Click += (o, e) => ac(); cm.Items.Add(mi); }
+                var cm = Menu_(); void Mi(string h, Action ac) { var mi = new MenuItem { Header = h, Style = PozycjaMenu() }; mi.Click += (o, e) => ac(); cm.Items.Add(mi); }
                 Mi("📁 Otwórz", () => Uruchom(f.Sciezka)); Mi(f.Wstrzymany ? "▶ Wznów ten folder" : "⏸ Wstrzymaj ten folder", () => { f.Wstrzymany = !f.Wstrzymany; Foldery.Zapisz(); Foldery.Popchnij(); sigF = null; Odswiez(); });
                 Mi("📂 Zmień miejsce na tym komputerze…", () => ZmienMiejsce(f)); Mi("✕ Przestań udostępniać (pliki zostają)", () => Przestan(f)); bd.ContextMenu = cm;
                 foldery.Children.Add(bd);

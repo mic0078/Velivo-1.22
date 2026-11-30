@@ -167,6 +167,33 @@ namespace VelivoFirewall
         }
     }
 
+    // ciemne menu zasobnika (jak w makiecie i menu Windows 11 w trybie ciemnym)
+    sealed class Ciemne : System.Windows.Forms.ToolStripProfessionalRenderer
+    {
+        public Ciemne() : base(new Kolory()) { RoundedEdges = false; }
+        protected override void OnRenderItemText(System.Windows.Forms.ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Enabled ? System.Drawing.Color.FromArgb(232, 235, 240) : System.Drawing.Color.FromArgb(154, 163, 178); base.OnRenderItemText(e); }
+        // tło pozycji rysowane samemu: tabela kolorów bywa pomijana i Windows rysował jasnoniebieskie podświetlenie z białym tekstem (nieczytelne po najechaniu)
+        protected override void OnRenderMenuItemBackground(System.Windows.Forms.ToolStripItemRenderEventArgs e)
+        {
+            var r = new System.Drawing.Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+            using (var b = new System.Drawing.SolidBrush(e.Item.Selected && e.Item.Enabled ? System.Drawing.Color.FromArgb(76, 56, 140) : System.Drawing.Color.FromArgb(43, 43, 43))) e.Graphics.FillRectangle(b, r);
+        }
+        protected override void OnRenderSeparator(System.Windows.Forms.ToolStripSeparatorRenderEventArgs e) { using (var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(70, 70, 76))) e.Graphics.DrawLine(p, 8, e.Item.Height / 2, e.Item.Width - 8, e.Item.Height / 2); }
+        protected override void OnRenderItemCheck(System.Windows.Forms.ToolStripItemImageRenderEventArgs e)
+        {   // ✓ przy włączonych pozycjach (jasny na ciemnym)
+            using (var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(134, 239, 172), 2)) { var r = e.ImageRectangle; e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; e.Graphics.DrawLines(p, new[] { new System.Drawing.Point(r.Left + 3, r.Top + r.Height / 2), new System.Drawing.Point(r.Left + r.Width / 2 - 1, r.Bottom - 4), new System.Drawing.Point(r.Right - 3, r.Top + 3) }); }
+        }
+        protected override void OnRenderImageMargin(System.Windows.Forms.ToolStripRenderEventArgs e) { using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(43, 43, 43))) e.Graphics.FillRectangle(b, e.AffectedBounds); }
+        sealed class Kolory : System.Windows.Forms.ProfessionalColorTable
+        {
+            static readonly System.Drawing.Color T = System.Drawing.Color.FromArgb(43, 43, 43), H = System.Drawing.Color.FromArgb(62, 62, 66), L = System.Drawing.Color.FromArgb(58, 58, 58);
+            public override System.Drawing.Color ToolStripDropDownBackground => T; public override System.Drawing.Color MenuBorder => L; public override System.Drawing.Color MenuItemBorder => H;
+            public override System.Drawing.Color MenuItemSelected => H; public override System.Drawing.Color MenuItemSelectedGradientBegin => H; public override System.Drawing.Color MenuItemSelectedGradientEnd => H;
+            public override System.Drawing.Color SeparatorDark => L; public override System.Drawing.Color SeparatorLight => L;
+            public override System.Drawing.Color ImageMarginGradientBegin => T; public override System.Drawing.Color ImageMarginGradientMiddle => T; public override System.Drawing.Color ImageMarginGradientEnd => T;
+        }
+    }
+
     sealed class Okno
     {
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
@@ -191,7 +218,7 @@ namespace VelivoFirewall
             Zbuduj();
             tray = new System.Windows.Forms.NotifyIcon { Icon = Ikona(), Visible = true, Text = "Velivo Firewall" };
             tray.MouseClick += (a, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
-            var m = new System.Windows.Forms.ContextMenuStrip();
+            var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Ciemne(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 9.5f) };   // kolory Velivo, nie domyślne podświetlenie Windows
             m.Items.Add("🛡 Pokaż Velivo Firewall", null, (a, e) => Pokaz());
             m.Items.Add("🧱 Otwórz Zaporę Windows", null, (a, e) => Uruchom("wf.msc"));
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
@@ -358,8 +385,8 @@ namespace VelivoFirewall
             Kol(g, pill, 3);
             Kol(g, new TextBlock { Text = Path.GetDirectoryName(x.Sciezka) + "\\", Foreground = Dim, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = x.Sciezka }, 4);
             // prawy przycisk: folder, ścieżka, usuń z listy
-            var cm = new ContextMenu();
-            void Mi(string h, Action a) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a(); cm.Items.Add(i); }
+            var cm = Menu_();
+            void Mi(string h, Action a) { var i = new MenuItem { Header = h, Style = PozycjaMenu() }; i.Click += (o, e) => a(); cm.Items.Add(i); }
             Mi(x.Zabl ? "✓ Przywróć internet" : "🚫 Zablokuj internet", () => Zmien(new List<string> { x.Sciezka }, !x.Zabl));
             Mi("📂 Otwórz folder programu", () => Uruchom("explorer.exe", "/select,\"" + x.Sciezka + "\""));
             Mi("📋 Kopiuj ścieżkę", () => { try { Clipboard.SetText(x.Sciezka); } catch (Exception) { } });
@@ -401,6 +428,23 @@ namespace VelivoFirewall
         }
 
         // ---------- okno ----------
+        // menu w oknie w kolorach Velivo - podświetlenie fioletowe z jasnym tekstem (nigdy domyślne jasnoniebieskie Windows)
+        static ContextMenu Menu_()
+        {
+            var t = new ControlTemplate(typeof(ContextMenu)); var bd = new FrameworkElementFactory(typeof(Border)); bd.SetValue(Border.BackgroundProperty, B(0x2B, 0x2B, 0x2B)); bd.SetValue(Border.BorderBrushProperty, B(0x3A, 0x3A, 0x3A)); bd.SetValue(Border.BorderThicknessProperty, new Thickness(1)); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8)); bd.SetValue(Border.PaddingProperty, new Thickness(4));
+            bd.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter))); t.VisualTree = bd;
+            return new ContextMenu { Template = t, HasDropShadow = true };
+        }
+        static Style PozycjaMenu()
+        {
+            var st = new Style(typeof(MenuItem)); var t = new ControlTemplate(typeof(MenuItem));
+            var bd = new FrameworkElementFactory(typeof(Border), "bd"); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(5)); bd.SetValue(Border.PaddingProperty, new Thickness(12, 6, 16, 6)); bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(ContentPresenter.ContentSourceProperty, "Header"); bd.AppendChild(cp); t.VisualTree = bd;
+            var hv = new Trigger { Property = MenuItem.IsHighlightedProperty, Value = true }; hv.Setters.Add(new Setter(Border.BackgroundProperty, B(0x4C, 0x38, 0x8C), "bd")); t.Triggers.Add(hv);
+            var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5)); t.Triggers.Add(off);
+            st.Setters.Add(new Setter(Control.TemplateProperty, t)); st.Setters.Add(new Setter(Control.ForegroundProperty, Fg)); st.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
+            return st;
+        }
         static TextBlock Txt(string t, double size = 13, Brush c = null, bool bold = false) => new TextBlock { Text = t, FontSize = size, Foreground = c ?? Fg, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
         static ControlTemplate Szablon()
         {
@@ -504,18 +548,18 @@ namespace VelivoFirewall
 
         void MenuWiecej(Button b)
         {
-            var cm = new ContextMenu { PlacementTarget = b, Placement = PlacementMode.Top };
-            void Mi(string h, Action a, bool? chk = null) { var i = new MenuItem { Header = h }; if (chk != null) { i.IsCheckable = true; i.IsChecked = chk.Value; } i.Click += (o, e) => a(); cm.Items.Add(i); }
+            var cm = Menu_(); cm.PlacementTarget = b; cm.Placement = PlacementMode.Top;
+            void Mi(string h, Action a, bool? chk = null) { var i = new MenuItem { Header = (chk == true ? "✓ " : chk == false ? "    " : "") + h, Style = PozycjaMenu() }; i.Click += (o, e) => a(); cm.Items.Add(i); }
             Mi("✓ Odblokuj WSZYSTKIE programy…", () =>
             {
                 var l = blokady.Where(kv => kv.Value.Blokuje).Select(kv => kv.Value.Sciezka).ToList();
                 if (l.Count == 0) { tStatus.Foreground = Dim; tStatus.Text = "Nie ma zablokowanych programów."; return; }
                 if (MessageBox.Show(win, "Przywrócić internet wszystkim " + l.Count + " zablokowanym programom?", "Velivo Firewall", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Zmien(l, false);
             });
-            cm.Items.Add(new Separator());
+            cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
             Mi("Uruchamiaj z Windows", () => { Program.Autostart = !Program.Autostart; }, Program.Autostart);
             if (!Zapora.Admin()) Mi("🔑 Zgoda administratora na zawsze (bez pytania przy każdej zmianie)", Program.ZadanieUtworz);
-            cm.Items.Add(new Separator());
+            cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
             Mi("🧱 Otwórz Zaporę Windows (zaawansowane)", () => Uruchom("wf.msc"));
             Mi("📂 Folder danych Velivo Firewall", () => { Directory.CreateDirectory(Zapora.Dir); Uruchom(Zapora.Dir); });
             cm.IsOpen = true;

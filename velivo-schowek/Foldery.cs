@@ -14,6 +14,7 @@ namespace VelivoSchowek
     // przerwane wznawia, plik pojawia się dopiero cały i sprawdzony. Nic nie ginie: usunięte i nadpisane - do Kosza Velivo (30 dni), zmiana na dwóch naraz - obie wersje.
     sealed class Folder { public string Id, Nazwa, Sciezka; public bool Wstrzymany; }
     sealed class Wpis { public string P, H, B; public long S, M, T; public bool D; }
+    sealed class Zd { public DateTime Czas = DateTime.Now; public string Folder, Plik, Skad, Stan; public long Rozmiar; }   // stan: ok / konflikt / kosz
     sealed class Transfer { public string Folder, P, Kto; public long Rozmiar, Zrobione; public bool Wysylam; public DateTime Start = DateTime.Now; }
 
     static class Foldery
@@ -26,7 +27,7 @@ namespace VelivoSchowek
         internal static readonly object Zamek = new object();
         internal static readonly ConcurrentDictionary<string, Transfer> Trwa = new ConcurrentDictionary<string, Transfer>();
         internal static readonly ConcurrentDictionary<string, string> Problemy = new ConcurrentDictionary<string, string>();
-        internal static readonly ConcurrentQueue<string> Ostatnie = new ConcurrentQueue<string>();
+        internal static readonly ConcurrentQueue<Zd> Ostatnie = new ConcurrentQueue<Zd>();
         internal static Action<string, string> Dymek;   // (tytuł, treść) - zakończona praca, konflikt, brak miejsca
         internal static volatile bool Pracuje, Wstrzymane;
 
@@ -229,7 +230,7 @@ namespace VelivoSchowek
                     {
                         if (r.D)
                         {   // usunięty na tamtym komputerze: usuwam, gdy mam tę samą treść (moja zmiana po usunięciu - zostaje i wróci do niego)
-                            if (l != null && !l.D && l.H == r.H) { DoKosza(f, l.P, "usunięty na " + u.Nazwa); lock (Zamek) { l.D = true; l.T = DateTime.UtcNow.Ticks; } zm = true; Zdarzenie("🗑 " + r.P + " – usunięty (na " + u.Nazwa + "), w Koszu 30 dni"); }
+                            if (l != null && !l.D && l.H == r.H) { DoKosza(f, l.P, "usunięty na " + u.Nazwa); lock (Zamek) { l.D = true; l.T = DateTime.UtcNow.Ticks; } zm = true; Zdarzenie(f, r.P, l.S, u.Nazwa, "kosz", "usunięty na " + u.Nazwa + " – w Koszu 30 dni"); }
                             continue;
                         }
                         if (l == null || l.D)
@@ -250,7 +251,7 @@ namespace VelivoSchowek
                             lock (Zamek) { idx.Remove(l.P); var fi = new FileInfo(dst); idx[kopia] = new Wpis { P = kopia, H = l.H, S = fi.Length, M = fi.LastWriteTimeUtc.Ticks, T = DateTime.UtcNow.Ticks }; }
                             if (Pobierz(f, u, r, r.P)) { zm = true; pobrane++; bajty += r.S; }
                             Dymek?.Invoke("⚠ " + Path.GetFileName(r.P) + " zmieniony na 2 komputerach", "Zostały obie wersje: nowsza z " + u.Nazwa + " i Twoja jako „" + Path.GetFileName(kopia) + "”.");
-                            Zdarzenie("⚠ " + r.P + " – zmieniony na 2 komputerach, obie wersje zostały");
+                            Zdarzenie(f, r.P, r.S, Siec.MojaNazwa + " i " + u.Nazwa, "konflikt", "zmieniony na 2 komputerach – obie wersje zostały");
                         }
                     }
                     catch (Exception ex) { Log.Pisz(f.Nazwa + "/" + r.P + ": " + ex.Message); }
@@ -297,7 +298,7 @@ namespace VelivoSchowek
                 File.SetLastWriteTimeUtc(dst, new DateTime(r.M, DateTimeKind.Utc));
                 var fi = new FileInfo(dst);
                 lock (Zamek) Indeks(f)[cel] = new Wpis { P = cel, H = r.H, B = r.H, S = fi.Length, M = fi.LastWriteTimeUtc.Ticks, T = DateTime.UtcNow.Ticks };
-                Zdarzenie("⬇ " + cel + " (" + Wielkosc(r.S) + ") z " + u.Nazwa);
+                Zdarzenie(f, cel, r.S, u.Nazwa, "ok", "pobrany z " + u.Nazwa);
                 return true;
             }
             catch (Exception ex) { Log.Pisz("pobieranie " + cel + " z " + u.Nazwa + ": " + ex.Message + " (wznowię od miejsca przerwania)"); return false; }
@@ -319,7 +320,8 @@ namespace VelivoSchowek
             try { if (Directory.Exists(KoszDir)) foreach (var d in Directory.GetDirectories(KoszDir)) foreach (var t in Directory.GetDirectories(d)) if ((DateTime.Now - Directory.GetCreationTime(t)).TotalDays > 30) Directory.Delete(t, true); } catch (Exception) { }
         }
 
-        internal static void Zdarzenie(string t) { Ostatnie.Enqueue(DateTime.Now.ToString("HH:mm") + "  " + t); while (Ostatnie.Count > 200) Ostatnie.TryDequeue(out _); Log.Pisz(t); }
+        internal static void Zdarzenie(Folder f, string plik, long rozmiar, string skad, string stan, string opis)
+        { Ostatnie.Enqueue(new Zd { Folder = f.Nazwa, Plik = plik, Rozmiar = rozmiar, Skad = skad, Stan = stan }); while (Ostatnie.Count > 200) Ostatnie.TryDequeue(out _); Log.Pisz(f.Nazwa + "/" + plik + ": " + opis); }
         internal static string Wielkosc(long b) => b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0") + " GB" : b >= 1L << 20 ? (b / 1048576.0).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB";
 
         // 🤝 pierwsze łączenie: co się stanie - nic nie jest kasowane

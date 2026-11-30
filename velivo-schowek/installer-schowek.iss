@@ -43,6 +43,8 @@ pl.Menu=Menu po prawym przycisku na pliku i folderze: „wyślij do wspólnego f
 en.Menu=Right-click menu on files and folders: “send to shared folder”
 pl.Wyslij=Velivo Schowek: wyślij do wspólnego folderu
 en.Wyslij=Velivo Schowek: send to shared folder
+pl.Wersje=Velivo Schowek: poprzednie wersje i usunięte (Kosz)
+en.Wersje=Velivo Schowek: previous versions and deleted (Bin)
 pl.RunApp=Uruchom Velivo Schowek
 en.RunApp=Launch Velivo Schowek
 
@@ -73,6 +75,10 @@ Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowek\command"; ValueType:
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:Wyslij}"; Tasks: menu; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --wyslij ""%1"""; Tasks: menu
+
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:Wersje}"; Tasks: menu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --wersje ""%1"""; Tasks: menu
 
 [Run]
 ; 🛡 zapora: sam program (C#, reguła dla tego pliku) z uprawnieniami administratora - jedno „Tak”, także przy instalacji cichej

@@ -1,0 +1,76 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Velivo Schowek – makieta</title>
+<style>
+:root{--bg:#111418;--card:#1b2130;--line:#2a3240;--fg:#e8ebf0;--dim:#9aa3b2;--acc:#6a3be0;--ok:#86efac}
+body{margin:0;background:#0b0d12;color:var(--fg);font:13px "Segoe UI",system-ui,sans-serif;padding:18px}
+h1{font-size:19px;margin:0 0 4px}.o{color:var(--dim);margin:0 0 16px;font-size:12.5px;line-height:1.5;max-width:1000px}
+.lab{font-weight:600;color:#cfe3ff;margin:22px 0 8px;font-size:14.5px}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1060px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:150px}
+.box b{display:block;margin-bottom:3px}.box span{color:var(--dim);font-size:11.5px}
+.arr{color:#a78bfa;font-size:20px}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.win{width:520px;background:#141821;border:1px solid var(--line);border-radius:10px;padding:14px}
+.win h2{font-size:16px;margin:0 0 2px}.win p{color:var(--dim);margin:0 0 10px;font-size:11.5px}
+.bar{display:flex;gap:6px;margin-bottom:8px}.in{flex:1;background:#0f131b;border:1px solid var(--line);border-radius:6px;padding:6px 9px;color:var(--dim)}
+.chip{background:#232a37;border-radius:13px;padding:4px 10px;font-size:11.5px}.chip.on{background:var(--acc)}
+.it{display:flex;gap:9px;background:var(--card);border-radius:8px;padding:8px 10px;margin-bottom:6px;align-items:flex-start}
+.ic{width:34px;height:34px;border-radius:6px;background:#0f131b;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.tx{flex:1;min-width:0}.tx div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx small{color:var(--dim);font-size:11px}
+.src{font-size:10.5px;border-radius:9px;padding:1px 7px;background:#22304a;color:#9cc3ff;margin-left:4px}
+.pin{color:#fbbf24}
+.pop{width:300px;background:#141821;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px #000a}
+.pop .it{padding:6px 8px}.k{font-size:10.5px;color:var(--dim);float:right}
+.toast{width:300px;background:#141821;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.set{width:420px;background:#141821;border:1px solid var(--line);border-radius:10px;padding:14px}
+.sw{display:inline-block;width:30px;height:16px;border-radius:8px;background:#2f7de1;position:relative;vertical-align:middle;margin-right:8px}.sw:after{content:"";position:absolute;top:2px;left:16px;width:12px;height:12px;border-radius:50%;background:#fff}
+.sw.off{background:#3a4252}.sw.off:after{left:2px}
+.sr{margin:7px 0;font-size:12.5px}.sr small{display:block;color:var(--dim);margin-left:38px;font-size:11px}
+.note{background:#1d1a10;border:1px solid #5a4a1a;border-radius:8px;padding:10px 12px;color:#e8d9a8;font-size:12px;line-height:1.5;max-width:1040px;margin-top:10px}
+</style></head><body>
+<h1>📋 Velivo Schowek – jak by działał</h1>
+<p class="o">Kopiujesz (Ctrl+C) na jednym komputerze – za sekundę możesz wkleić (Ctrl+V) na każdym swoim komputerze i w telefonie. Bez chmury Microsoftu i bez cudzych serwerów: tylko Twoje urządzenia, zaszyfrowane kluczem z parowania sieci domowej Velivo (tym samym, który już łączy Twoje komputery). Do tego historia wszystkiego, co kopiowałeś – z szukaniem i przypinaniem.</p>
+
+<div class="lab">1. Droga skopiowanego tekstu</div>
+<div class="flow">
+<div class="box"><b>💻 RYZENMIC</b><span>Ctrl+C – Velivo Schowek widzi nowy wpis</span></div><div class="arr">➜</div>
+<div class="box"><b>🔒 szyfrowanie</b><span>AES-GCM, klucz grupy z parowania (jak synchronizacja)</span></div><div class="arr">➜</div>
+<div class="box"><b>🏠 sieć domowa</b><span>wprost do sparowanych komputerów; poza domem – przez Twój serwer (NUCBOX)</span></div><div class="arr">➜</div>
+<div class="box"><b>🖥 NUCBOX, CHUWI…</b><span>wpis w historii + od razu w schowku Windows – zwykłe Ctrl+V</span></div><div class="arr">➜</div>
+<div class="box"><b>📱 telefon</b><span>Velivo Klawiatura: pasek „📋 z RYZENMIC” – stuknij, wkleja</span></div>
+</div>
+
+<div class="lab">2. Okno programu – historia ze wszystkich urządzeń</div>
+<div class="row">
+<div class="win"><h2>📋 Velivo Schowek</h2><p>Wszystko, co kopiowałeś na swoich urządzeniach. Kliknij – trafia do schowka (Ctrl+V). 📌 – zostaje na stałe.</p>
+<div class="bar"><div class="in">🔍 Szukaj w historii…</div><span class="chip on">Wszystko</span><span class="chip">Tekst</span><span class="chip">Obrazy</span><span class="chip">Pliki</span></div>
+<div class="it"><div class="ic">📝</div><div class="tx"><div>n5plus.ddns.net:41921</div><small>przed chwilą <span class="src">RYZENMIC</span></small></div><span class="pin">📌</span></div>
+<div class="it"><div class="ic" style="background:linear-gradient(135deg,#4b6cb7,#182848)">🖼</div><div class="tx"><div>Zrzut ekranu 1920×1080</div><small>2 min temu <span class="src">NUCBOX</span> · 412 KB</small></div></div>
+<div class="it"><div class="ic">📄</div><div class="tx"><div>Faktura_listopad.pdf</div><small>10 min temu <span class="src">telefon Mi 10</span> · 1,2 MB</small></div></div>
+<div class="it"><div class="ic">🔗</div><div class="tx"><div>https://www.youtube.com/watch?v=…</div><small>wczoraj <span class="src">CHUWI</span></small></div></div>
+<div class="it"><div class="ic">📝</div><div class="tx"><div>cd "D:\Velivo 1.23 folder dla claude"</div><small>wczoraj <span class="src">RYZENMIC</span></small></div><span class="pin">📌</span></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<div class="lab" style="margin:0">3. Szybki wybór – Ctrl+Shift+V przy kursorze</div>
+<div class="pop">
+<div class="it"><div class="ic">📝</div><div class="tx"><div>n5plus.ddns.net:41921</div><small><span class="src">RYZENMIC</span></small></div><span class="k">1</span></div>
+<div class="it"><div class="ic">🖼</div><div class="tx"><div>Zrzut ekranu 1920×1080</div><small><span class="src">NUCBOX</span></small></div><span class="k">2</span></div>
+<div class="it"><div class="ic">📄</div><div class="tx"><div>Faktura_listopad.pdf</div><small><span class="src">Mi 10</span></small></div><span class="k">3</span></div>
+</div>
+<div class="lab" style="margin:0">4. Dymek przy zegarze (można wyłączyć)</div>
+<div class="toast">📋 <b>Z NUCBOX:</b> zrzut ekranu 1920×1080<br><small style="color:#9aa3b2">Już w schowku – Ctrl+V</small></div>
+</div>
+</div>
+
+<div class="lab">5. Ustawienia</div>
+<div class="set">
+<div class="sr"><span class="sw"></span>Wspólny schowek z moimi urządzeniami<small>tylko sparowane (sieć domowa Velivo); obcy nigdy</small></div>
+<div class="sr"><span class="sw"></span>Od razu w schowku Windows na drugim komputerze<small>gdy wyłączone – tylko w historii, wklejasz z okna albo Ctrl+Shift+V</small></div>
+<div class="sr"><span class="sw"></span>Obrazy i pliki do 20 MB<small>większe – tylko wpis „jest na NUCBOX, kliknij, aby pobrać”</small></div>
+<div class="sr"><span class="sw"></span>Pomijaj hasła<small>z menedżerów haseł i pól hasła (Windows oznacza je) – nie trafiają do historii ani do innych urządzeń</small></div>
+<div class="sr"><span class="sw off"></span>Poza domem przez mój serwer<small>gdy jesteś poza domową siecią – przez NUCBOX, jak komunikator</small></div>
+<div class="sr">🗓 Historia: 30 dni · 📌 przypięte zawsze · 🧹 Wyczyść historię (na wszystkich)</div>
+</div>
+
+<div class="note">⚠ Uczciwie o telefonie: Android 10+ nie pozwala aplikacjom w tle czytać schowka. Dlatego telefon → komputer działa przez <b>Velivo Klawiaturę</b> (klawiatura ma dostęp do schowka) albo „Udostępnij → Velivo Schowek”; komputer → telefon – pasek w Velivo Klawiaturze. Bez Velivo Klawiatury telefon tylko odbiera (wpis w aplikacji, stuknij – kopiuje).</div>
+</body></html>

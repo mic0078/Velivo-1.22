@@ -302,7 +302,7 @@ namespace VelivoSchowek
             }
             // foldery
             List<Folder> fl; lock (Foldery.Zamek) fl = Foldery.Lista.ToList();
-            var sF = string.Join("|", fl.Select(f => { Foldery.Problemy.TryGetValue(f.Id, out var a1); Foldery.Problemy.TryGetValue("miejsce|" + f.Id, out var a2); var i1 = Foldery.Indeks(f); int c1; lock (Foldery.Zamek) c1 = i1.Count; return f.Id + f.Sciezka + f.Wstrzymany + a1 + a2 + c1 + tr.Count(x => x.Folder == f.Nazwa) + string.Join(",", Siec.WSieci.Where(u => u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa)); })) + zapr.Children.Count;
+            var sF = string.Join("|", fl.Select(f => { Foldery.Problemy.TryGetValue(f.Id, out var a1); Foldery.Problemy.TryGetValue("miejsce|" + f.Id, out var a2); a2 += string.Concat(Foldery.Problemy.Where(kv => kv.Key.StartsWith("pol|" + f.Id + "|")).Select(kv => kv.Value)); var i1 = Foldery.Indeks(f); int c1; lock (Foldery.Zamek) c1 = i1.Count; return f.Id + f.Sciezka + f.Wstrzymany + a1 + a2 + c1 + tr.Count(x => x.Folder == f.Nazwa) + string.Join(",", Siec.WSieci.Where(u => u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa)); })) + zapr.Children.Count;
             if (sF != sigF) { sigF = sF; foldery.Children.Clear();
             if (fl.Count == 0 && zapr.Children.Count == 0) foldery.Children.Add(Txt("Nie ma jeszcze wspólnego folderu. Kliknij „➕ Dodaj wspólny folder…” – może to być folder, który już ma pliki.", 12.5, Dim));
             foreach (var f in fl)
@@ -310,6 +310,7 @@ namespace VelivoSchowek
                 var idx = Foldery.Indeks(f); int n; long b; lock (Foldery.Zamek) { n = idx.Values.Count(x => !x.D); b = idx.Values.Where(x => !x.D).Sum(x => x.S); }
                 var kto = Siec.WSieci.Where(u => u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa).ToList();
                 var tf = tr.Where(x => x.Folder == f.Nazwa).ToList(); Foldery.Problemy.TryGetValue(f.Id, out var pr); Foldery.Problemy.TryGetValue("miejsce|" + f.Id, out var pm);
+                if (pr == null) pr = Foldery.Problemy.Where(kv => kv.Key.StartsWith("pol|" + f.Id + "|")).Select(kv => kv.Value).FirstOrDefault();
                 var row = new DockPanel(); var bp = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(bp, Dock.Right);
                 bp.Children.Add(Btn("📂 Otwórz", () => Uruchom(f.Sciezka)));
                 var wiecej = Btn("⋯", () => { }); wiecej.Click += (a, e) => MenuFolderu(f, wiecej); bp.Children.Add(wiecej);

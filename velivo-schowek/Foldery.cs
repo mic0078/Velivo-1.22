@@ -217,7 +217,8 @@ namespace VelivoSchowek
             foreach (var u in Siec.WSieci.Where(x => x.Foldery.Any(y => y["id"] as string == f.Id)).ToList())
             {
                 Dictionary<string, Wpis> R;
-                try { R = SpisOd(u, f.Id); } catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); continue; }
+                try { R = SpisOd(u, f.Id); Problemy.TryRemove("pol|" + f.Id + "|" + u.Id, out _); }
+                catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = "Nie mogę połączyć się z " + u.Nazwa + " (" + ex.Message + ") – sprawdź, czy Velivo Schowek ma zgodę w zaporze Windows na " + u.Nazwa + "."; continue; }   // widoczne, nie tylko w dzienniku
                 if (R == null) continue;
                 foreach (var r in R.Values.OrderBy(x => x.S))
                 {

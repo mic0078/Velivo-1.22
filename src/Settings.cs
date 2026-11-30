@@ -297,6 +297,15 @@ namespace Velivo
                     SaveLanSyncKey(dir, legacyLanSyncKey);
                     s.LanSyncKey = legacyLanSyncKey;
                 }
+                else
+                {   // 📋 komputery sparowane wcześniej w Velivo Schowek (bez Velivo) - Velivo przejmuje tę samą grupę, bez parowania od nowa
+                    var sk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Schowek", "klucz.dpapi");
+                    if (File.Exists(sk))
+                    {
+                        var k = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(sk), Encoding.UTF8.GetBytes("Velivo.Schowek.Klucz.v1"), DataProtectionScope.CurrentUser)).Trim();
+                        if (IsLanSyncKeyStrong(k)) { SaveLanSyncKey(dir, k); s.LanSyncKey = k; }
+                    }
+                }
 
                 if (legacyLanSyncKey != null && File.Exists(path))
                     File.WriteAllLines(path, lines.Where(line => !line.StartsWith("lanSyncKey=", StringComparison.OrdinalIgnoreCase)));

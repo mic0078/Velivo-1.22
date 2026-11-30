@@ -117,7 +117,9 @@ namespace VelivoSchowek
             if (bylaPraca && !praca) gotoweDo = DateTime.Now.AddSeconds(5); bylaPraca = praca;
             var ic = Foldery.Wstrzymane ? ikPauza : !Foldery.Problemy.IsEmpty || !Siec.MaKlucz ? ikBlad : praca ? klatki[klatka++ % 8] : DateTime.Now < gotoweDo ? ikOk : ikBaza;
             if (ic != ostIk) { tray.Icon = ic; ostIk = ic; }
-            if (++tik % 8 == 0) { tray.Text = Stan().Item1.Length > 60 ? Stan().Item1.Substring(0, 60) : Stan().Item1; if (win.IsVisible) Odswiez(); }   // co 1 s
+            if (++tik % 8 == 0) { tray.Text = Stan().Item1.Length > 60 ? Stan().Item1.Substring(0, 60) : Stan().Item1; if (win.IsVisible) Odswiez();
+                foreach (var z in Foldery.Zaproszenia()) if (zgloszone.Add(z.Id)) Dymek("📨 " + z.Od.Nazwa + " udostępnia folder „" + z.Nazwa + "”", "Kliknij, aby wybrać, gdzie ma być na tym komputerze.");   // raz na folder, także przy schowanym oknie
+            }   // co 1 s
         }
         int tik;
         // stan słowami (tytuł, opis, kolor)
@@ -210,6 +212,10 @@ namespace VelivoSchowek
             hero = new Border { Background = Card, CornerRadius = new CornerRadius(9), Padding = new Thickness(12), Margin = new Thickness(0, 10, 0, 8), Child = hd }; top.Children.Add(hero);
             urz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) }; top.Children.Add(new ScrollViewer { Content = urz, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
             parBox = new WrapPanel(); top.Children.Add(parBox);
+            // 📊 kafelki jak w makiecie: stan, pliki i miejsce, w drodze (prędkość, czas do końca)
+            var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg);
+            // 📨 zaproszenia nad zakładkami - widoczne na każdej zakładce
+            zapr = new StackPanel(); top.Children.Add(zapr);
             zakladki = new TabControl { Background = Bg, BorderThickness = new Thickness(0), Margin = new Thickness(0, 6, 0, 0), ItemContainerStyle = StylZakladki() };
             zakladki.Items.Add(new TabItem { Header = "📁 Wspólne foldery", Content = ZakFoldery() });
             zakladki.Items.Add(new TabItem { Header = "📋 Schowek", Content = ZakSchowek() });
@@ -227,7 +233,6 @@ namespace VelivoSchowek
             btn.Children.Add(Btn("⏸ Wstrzymaj / ▶ Wznów", () => { Foldery.Wstrzymane = !Foldery.Wstrzymane; if (!Foldery.Wstrzymane) Foldery.Popchnij(); Odswiez(); }));
             btn.Children.Add(Btn("🔄 Sprawdź teraz", () => { Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie(), true); }));
             var sp = new StackPanel();
-            zapr = new StackPanel(); sp.Children.Add(zapr);
             foldery = new StackPanel(); sp.Children.Add(foldery);
             sp.Children.Add(Txt("W drodze i ostatnio", 13, Dim, true)); transfery = new StackPanel(); sp.Children.Add(transfery);
             d.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -269,7 +274,7 @@ namespace VelivoSchowek
 
         void Odswiez()
         {
-            var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d;
+            var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki();
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             pasek.Width = r > 0 ? Math.Max(8, pasekTlo.ActualWidth * z / r) : 0;
@@ -291,7 +296,8 @@ namespace VelivoSchowek
             }
             }
             // zaproszenia
-            var zl = Foldery.Zaproszenia(); var sZ = string.Join("|", zl.Select(x => x.Id)); if (sZ != sigZ) { sigZ = sZ; zapr.Children.Clear();
+            var zl = Foldery.Zaproszenia(); var sZ = string.Join("|", zl.Select(x => x.Id));
+            if (sZ != sigZ) { sigZ = sZ; zapr.Children.Clear();
             foreach (var (id, n, od) in zl)
             {
                 var row = new DockPanel(); var bp = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(bp, Dock.Right);
@@ -332,7 +338,20 @@ namespace VelivoSchowek
             }
             foreach (var e in Foldery.Ostatnie.Reverse().Take(12)) transfery.Children.Add(Txt(e, 12, Dim));
         }
-        string sigP, sigZ, sigF;
+        string sigP, sigZ, sigF; Border kStan, kPliki, kDroga; readonly HashSet<string> zgloszone = new HashSet<string>();
+        long ostZ; DateTime ostT = DateTime.Now; double predkosc;   // bajty/s - średnia krocząca
+        static void KafelTxt(Border k, string big, Brush c, string small) { k.Child = new StackPanel { Children = { Txt(big, 17, c, true), Txt(small, 11.5, Dim) } }; }
+        void Kafelki()
+        {
+            var (t, d, c) = Stan(); KafelTxt(kStan, t.Replace("Velivo Schowek · ", "").Replace("Synchronizuję – ", "Synchronizuję: "), c, d);
+            List<Folder> fl; lock (Foldery.Zamek) fl = Foldery.Lista.ToList(); int n = 0; long b = 0; var dyski = new SortedDictionary<string, long>();
+            foreach (var f in fl) { var i = Foldery.Indeks(f); lock (Foldery.Zamek) { n += i.Values.Count(x => !x.D); b += i.Values.Where(x => !x.D).Sum(x => x.S); } try { var r = Path.GetPathRoot(Path.GetFullPath(f.Sciezka)); if (!dyski.ContainsKey(r)) dyski[r] = new DriveInfo(r).AvailableFreeSpace; } catch (Exception) { } }
+            KafelTxt(kPliki, n.ToString("N0") + " plików · " + Foldery.Wielkosc(b), Fg, fl.Count + (fl.Count == 1 ? " wspólny folder" : " wspólne foldery") + (dyski.Count > 0 ? " · wolne: " + string.Join(", ", dyski.Select(x => x.Key.TrimEnd('\\') + " " + Foldery.Wielkosc(x.Value))) : ""));
+            var tr = Foldery.Trwa.Values.ToList(); long z = tr.Sum(x => x.Zrobione), r2 = tr.Sum(x => x.Rozmiar); var dt = (DateTime.Now - ostT).TotalSeconds;
+            if (dt >= 1) { var v = Math.Max(0, (z - ostZ) / dt); predkosc = tr.Count == 0 ? 0 : predkosc <= 0 ? v : predkosc * 0.7 + v * 0.3; ostZ = z; ostT = DateTime.Now; }
+            if (tr.Count == 0) KafelTxt(kDroga, "Nic w drodze", Dim, Foldery.Ostatnie.Count > 0 ? "ostatnio: " + Foldery.Ostatnie.Reverse().First() : "pliki i schowek przesyłane od razu po zmianie");
+            else { var eta = predkosc > 1 ? TimeSpan.FromSeconds((r2 - z) / predkosc) : TimeSpan.Zero; KafelTxt(kDroga, tr.Count + " w drodze", Blue, Foldery.Wielkosc(r2 - z) + " zostało · " + (predkosc > 1 ? Foldery.Wielkosc((long)predkosc) + "/s · ok. " + (eta.TotalMinutes >= 1 ? (int)eta.TotalMinutes + " min" : (int)eta.TotalSeconds + " s") : "liczę prędkość…")); }
+        }
         static Border Chip(string t, string d, Brush c, double op = 1) => new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 8, 0), Opacity = op, Child = new StackPanel { Children = { Txt(t, 12.5), Txt(d, 11, c) } } };
 
         void MenuFolderu(Folder f, Button b)

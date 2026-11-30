@@ -254,7 +254,7 @@ namespace VelivoSchowek
             var hov = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; hov.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85, "bd")); t.Triggers.Add(hov);
             var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.4)); t.Triggers.Add(off); return t;
         }
-        static Button Btn(string t, Action a, Brush bg = null, string tip = null) { var b = new Button { Content = t, Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon(), ToolTip = tip }; b.Click += (s, e) => a(); return b; }
+        static Button Btn(string t, Action a, Brush bg = null, string tip = null) { var b = new Button { Content = t, Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon(), ToolTip = tip }; if (a != null) b.Click += (s, e) => a(); return b; }
         // pole tekstowe bez systemowego podświetlenia po najechaniu (biała / niebieska ramka Windows) - ramka Velivo, przy pisaniu kolor akcentu
         static ControlTemplate Pole()
         {
@@ -393,8 +393,13 @@ namespace VelivoSchowek
         // 🌍 poza domem - w głównym oknie (stan sprawdzony połączeniem, adres domu, Zapisz i sprawdź)
         UIElement KartaInternet()
         {
-            var sp = new StackPanel(); var tyt = new TextBlock { FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = "🌍 Poza domem (przez internet)", ToolTip = "Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta." }; sp.Children.Add(tyt);
-            netT = Txt("", 12, Fg); sp.Children.Add(netT);
+            // zwarta karta: jedna linia ze stanem (lista folderów musi być widoczna), adres domu i szczegóły pod przyciskiem
+            var sp = new StackPanel(); var gora = new DockPanel();
+            var rozwin = Btn("⚙ Adres domu i szczegóły", null, null, "Pokaż / schowaj adres domu, „Zapisz i sprawdź” i powód, gdy coś nie działa"); rozwin.Padding = new Thickness(10, 3, 10, 3); rozwin.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(rozwin, Dock.Right); gora.Children.Add(rozwin);
+            var tyt = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = "🌍 Poza domem:  ", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Każdy komputer w domu sam otwiera sobie port w routerze (41940–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta." }; DockPanel.SetDock(tyt, Dock.Left); gora.Children.Add(tyt);
+            netT = Txt("", 12, Fg); netT.TextWrapping = TextWrapping.NoWrap; netT.TextTrimming = TextTrimming.CharacterEllipsis; netT.VerticalAlignment = VerticalAlignment.Center; gora.Children.Add(netT); sp.Children.Add(gora);
+            var szcz = new StackPanel { Visibility = Visibility.Collapsed }; sp.Children.Add(szcz);
+            rozwin.Click += (a, e) => szcz.Visibility = szcz.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt("Adres domu (nazwa):  ", 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
             var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
             var wynik = Txt("", 12, Dim); Button zap = null;
@@ -409,7 +414,7 @@ namespace VelivoSchowek
                 finally { zap.IsEnabled = true; }
             }
             zap = Btn("💾 Zapisz i sprawdź", ZapiszDom, Accent, "Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera"); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
-            zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; sp.Children.Add(domP); sp.Children.Add(wynik);
+            zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; szcz.Children.Add(domP); szcz.Children.Add(wynik);
             domL.ToolTip = dom.ToolTip;
             if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = "Sprawdzam zapisany adres…"; var t0 = dom.Text; try { var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(t0)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; } catch (Exception ex) { wynik.Text = "❌ Nie udało się sprawdzić: " + ex.Message; wynik.Foreground = Bad; } };   // po otwarciu okna - wynik bez klikania
             return new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8), Child = sp };
@@ -438,7 +443,7 @@ namespace VelivoSchowek
 
         void Odswiez()
         {
-            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; }
+            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; netT.ToolTip = netT.Text; }
             var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

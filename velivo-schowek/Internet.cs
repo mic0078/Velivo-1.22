@@ -306,7 +306,7 @@ namespace VelivoSchowek
                 Otwarty = false;
                 if (Dom.Length > 0) { var (ok, t) = SprawdzWprost(Dom); if (ok) { Stan = "✅ " + t.Replace("✅ ", "") + " (przekierowanie w routerze)"; return; } }
                 if (Zapas()) return;
-                Stan = "router nie odpowiada na UPnP (pytałem: " + pytano + ") – włącz UPnP w routerze albo ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port + " i kliknij „Zapisz i sprawdź”"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
+                Stan = "⚠ brak drogi z internetu – " + (Velivo.VelivoWspolne.SerwerPort() == 0 ? "zaktualizuj Velivo na tym komputerze (Schowek wejdzie przez port serwera Velivo, który już działa)" : "port serwera Velivo nie przekazał – zaktualizuj Velivo") + "; router nie odpowiada na UPnP (pytałem: " + pytano + ")"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
             }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
             string svc = null, ctrl = null;

@@ -87,7 +87,14 @@ namespace VelivoApo
             // 1) plik filtra w Program Files (usługa dźwięku Windows go czyta)
             Directory.CreateDirectory(Folder); var dll = Path.Combine(Folder, "VelivoApo.dll");
             if (!File.Exists(dllObok)) throw new IOException("Brak pliku VelivoApo.dll obok instalatora – zbuduj filtr (zbuduj-apo.ps1).");
-            try { File.Copy(dllObok, dll, true); } catch (IOException) { /* wczytany przez audiodg - zostaje poprzedni, nowy po ponownym uruchomieniu dźwięku */ }
+            if (!File.Exists(dll) || !File.ReadAllBytes(dll).SequenceEqual(File.ReadAllBytes(dllObok)))
+                try { File.Copy(dllObok, dll, true); }
+                catch (IOException)
+                {   // stara wersja wczytana przez usługę dźwięku Windows - zatrzymuję ją na chwilę, podmieniam plik (start - przy ponownym uruchomieniu dźwięku)
+                    using (var sv = new ServiceController("Audiosrv")) { if (sv.Status == ServiceControllerStatus.Running) { sv.Stop(); sv.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); } }
+                    foreach (var pr in Process.GetProcessesByName("audiodg")) try { pr.WaitForExit(5000); } catch (Exception) { }
+                    File.Copy(dllObok, dll, true);
+                }
             try { var ja = Process.GetCurrentProcess().MainModule.FileName; var tu = Path.Combine(Folder, "VelivoApoInstalator.exe"); if (!string.Equals(ja, tu, StringComparison.OrdinalIgnoreCase)) File.Copy(ja, tu, true); } catch (Exception) { }   // Audio Balance znajdzie instalator w Program Files
             // 2) rejestracja COM i w silniku dźwięku
             using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Audio Balance"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }

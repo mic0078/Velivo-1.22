@@ -230,6 +230,7 @@ namespace VelivoSchowek
             {
                 var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("tunel", new Dictionary<string, object> { ["cel"] = cel }));
                 var r = Siec.OdbierzJson(s); if (!(r["ok"] is bool ok && ok)) throw new IOException(r.TryGetValue("e", out var e) ? e as string : "pośrednik odmówił");
+                Velivo.Rdzen.Sesja.Klient(s, Siec.MacGrupy);   // 🔐 nowe klucze wprost z komputerem docelowym - pośrednik ich nie zna
                 return c;
             }
             catch (Exception) { c.Close(); throw; }
@@ -275,6 +276,7 @@ namespace VelivoSchowek
             if (!ar.AsyncWaitHandle.WaitOne(ms)) { c.Close(); throw new IOException(a + " nie odpowiada"); }
             c.EndConnect(ar);
             if (v) c.GetStream().Write(new byte[] { (byte)'V', (byte)'S', (byte)'K', (byte)'1' }, 0, 4);
+            try { Velivo.Rdzen.Sesja.Klient(c.GetStream(), Siec.MacGrupy); } catch (Exception) { c.Close(); throw; }   // 🔐 klucze jednorazowe (od końca do końca - serwer Velivo przepuszcza bajty)
             return c;
         }
 

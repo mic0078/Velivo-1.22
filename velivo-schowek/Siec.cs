@@ -24,6 +24,7 @@ namespace VelivoSchowek
         internal static bool MaKlucz => kEnc != null;
         internal static bool ZVelivo;   // klucz z parowania Velivo (false - z parowania w Velivo Schowek)
         internal static string KluczGrupy => kZrodlo;
+        internal static byte[] MacGrupy => kMac;   // potwierdzenie uzgodnienia kluczy sesji (rdzeń Velivo)
         internal static readonly byte[] WlasnyEntropia = Encoding.UTF8.GetBytes("Velivo.Schowek.Klucz.v1");
         static void Ustaw(string key)
         {
@@ -90,12 +91,12 @@ namespace VelivoSchowek
         internal static byte[] Ungzip(byte[] b) { using (var i = new GZipStream(new MemoryStream(b), CompressionMode.Decompress)) using (var o = new MemoryStream()) { i.CopyTo(o); return o.ToArray(); } }
 
         // ramka TCP: długość (4 B) + zaszyfrowana treść
-        internal static void Wyslij(Stream s, byte[] plain) { var e = Szyfruj(plain); var l = BitConverter.GetBytes(e.Length); s.Write(l, 0, 4); s.Write(e, 0, e.Length); s.Flush(); }
+        internal static void Wyslij(Stream s, byte[] plain) { var k = Velivo.Rdzen.Sesja.Dla(s); var e = k != null ? Velivo.Rdzen.Sesja.Szyfruj(k, plain) : Szyfruj(plain); var l = BitConverter.GetBytes(e.Length); s.Write(l, 0, 4); s.Write(e, 0, e.Length); s.Flush(); }
         internal static void WyslijJson(Stream s, object o) => Wyslij(s, Gzip(Encoding.UTF8.GetBytes(Json.Serialize(o))));
         internal static byte[] Odbierz(Stream s, int max = 80 << 20)
         {
             var l = Czytaj(s, 4); int n = BitConverter.ToInt32(l, 0); if (n <= 0 || n > max) throw new IOException("zła ramka");
-            var b = Czytaj(s, n); return Odszyfruj(b, n) ?? throw new IOException("nie od mojego urządzenia");
+            var b = Czytaj(s, n); var k = Velivo.Rdzen.Sesja.Dla(s); return (k != null ? Velivo.Rdzen.Sesja.Odszyfruj(k, b, n) : Odszyfruj(b, n)) ?? throw new IOException("nie od mojego urządzenia");
         }
         internal static Dictionary<string, object> OdbierzJson(Stream s, int max = 80 << 20) => Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Ungzip(Odbierz(s, max))));
         static byte[] Czytaj(Stream s, int n) { var b = new byte[n]; int o = 0; while (o < n) { int r = s.Read(b, o, n - o); if (r <= 0) throw new EndOfStreamException(); o += r; } return b; }
@@ -188,7 +189,9 @@ namespace VelivoSchowek
             var c = new TcpClient { NoDelay = true, ReceiveTimeout = 30000, SendTimeout = 30000 };
             var ar = c.BeginConnect(u.Ip, Port, null, null);
             if (!ar.AsyncWaitHandle.WaitOne(4000)) { c.Close(); throw new IOException(u.Nazwa + " nie odpowiada"); }
-            c.EndConnect(ar); return c;
+            c.EndConnect(ar);
+            try { Velivo.Rdzen.Sesja.Klient(c.GetStream(), kMac); } catch (Exception) { c.Close(); throw; }   // 🔐 klucze jednorazowe tego połączenia
+            return c;
         }
         internal static Dictionary<string, object> Zapytanie(string t, Dictionary<string, object> d = null)
         {

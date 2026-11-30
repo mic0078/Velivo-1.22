@@ -192,6 +192,7 @@ namespace VelivoSchowek
             try
             {
                 c.NoDelay = true; c.ReceiveTimeout = pierwszy; c.SendTimeout = 60000; var s = c.GetStream();
+                if (Velivo.Rdzen.Sesja.Dla(s) == null) { if (Siec.MacGrupy == null) return; c.ReceiveTimeout = 15000; Velivo.Rdzen.Sesja.Serwer(s, Siec.MacGrupy); c.ReceiveTimeout = pierwszy; }   // 🔐 klucze jednorazowe; połączenie zwrotne ma je już od nawiązania
                 Dictionary<string, object> m;
                 try { m = Siec.OdbierzJson(s, 16 << 20); } finally { var p = poPierwszym; poPierwszym = null; p?.Invoke(); }   // pierwsze zapytanie: małe (obcy z internetu nie zajmie pamięci)
                 c.ReceiveTimeout = 30000; if (!Siec.Swiezy(m)) return;

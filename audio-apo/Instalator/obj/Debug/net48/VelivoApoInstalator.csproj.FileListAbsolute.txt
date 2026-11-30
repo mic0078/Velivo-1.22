@@ -1,7 +1,0 @@
-/home/user/Velivo-1.22/audio-apo/Instalator/bin/Debug/net48/VelivoApoInstalator.exe.config
-/home/user/Velivo-1.22/audio-apo/Instalator/bin/Debug/net48/VelivoApoInstalator.exe
-/home/user/Velivo-1.22/audio-apo/Instalator/obj/Debug/net48/VelivoApoInstalator.GeneratedMSBuildEditorConfig.editorconfig
-/home/user/Velivo-1.22/audio-apo/Instalator/obj/Debug/net48/VelivoApoInstalator.AssemblyInfoInputs.cache
-/home/user/Velivo-1.22/audio-apo/Instalator/obj/Debug/net48/VelivoApoInstalator.AssemblyInfo.cs
-/home/user/Velivo-1.22/audio-apo/Instalator/obj/Debug/net48/VelivoApoInstalator.csproj.CoreCompileInputs.cache
-/home/user/Velivo-1.22/audio-apo/Instalator/obj/Debug/net48/VelivoApoInstalator.exe

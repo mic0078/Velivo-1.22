@@ -395,7 +395,8 @@ namespace VelivoProcesor
         // ocena skutku trybu t w tej sekundzie: cisza bez przycięć +, przycięcie w słabszym trybie −, Turbo bez potrzeby −, ciepło − (nauka skutków i SI)
         double Nagroda(Pomiar p, Tryb t)
         {
-            bool lag = p.Lag, cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
+            // 🛠 procesor pełny (budowa, eksport w tle) też jest „potrzebą”, choć okno się nie przycina - wcześniej AI uczyło się, że Cichy wystarcza, i dławiło pracę
+            bool lag = p.Lag || p.Cpu > 90, cieplo = p.Temp > 0 && p.Temp >= TempLimit - 5;
             double r = t == Tryb.Cichy ? (lag ? -2 : 1) : t == Tryb.Zrownowazony ? (lag ? -0.5 : p.Cpu < 15 ? -0.3 : 0.5) : (lag ? 1.5 : p.Cpu < 30 ? -1.5 : 0.3);
             if (cieplo) r -= t == Tryb.Turbo ? 1 : t == Tryb.Zrownowazony ? 0.3 : 0;
             return r;
@@ -464,7 +465,11 @@ namespace VelivoProcesor
             // 1. temperatura - teraz albo za 10 s (przewidywanie ze wzrostu)
             // AMD z silnikiem: granicę trzyma sam procesor (suwak = jego granica temperatury) - bez zwalniania do Cichego, żeby Turbo dawało pełną moc
             if (!AmdDziala && p.Temp > 0 && (p.Temp >= TempLimit || p.Temp + trend * 10 >= TempLimit + 2))
-            { chce = Tryb.Cichy; goraco = true; why = "Procesor gorący (" + p.Temp.ToString("0") + " °C" + (trend > 0.3 ? ", rośnie" : "") + ") – zwalniam, zanim wentylator przyspieszy."; }
+            {   // 🔥 przy dużej pracy (budowa, eksport) gorący procesor zwalnia tylko do Zrównoważonego - Cichy dławił ją wielokrotnie (właściciel musiał włączać Turbo ręcznie)
+                goraco = true; bool praca = p.Cpu > ProgWysoki;
+                chce = praca ? Tryb.Zrownowazony : Tryb.Cichy;
+                why = "Procesor gorący (" + p.Temp.ToString("0") + " °C" + (trend > 0.3 ? ", rośnie" : "") + ") – " + (praca ? "duża praca, więc bez Turbo, ale bez dławienia do Cichego." : "zwalniam, zanim wentylator przyspieszy.");
+            }
             // 2. „zawsze ten tryb”: program działa (na wierzchu albo w tle - np. Studio One gra, a Ty jesteś w innym oknie) - jego tryb, bez względu na obciążenie i baterię
             else if (ZawszeDla(p, out var rr, out var rn)) { gpuBound = false; reczny = true; chce = rr; why = rn + " działa – ustawiony na stałe: " + Nazwa(rr) + "."; }
             // 3. wczytywanie (dysk pracuje, procesor też) - krótko pełna moc

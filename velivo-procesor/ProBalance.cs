@@ -27,6 +27,31 @@ namespace VelivoProcesor
         { "Idle", "System", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm", "explorer", "audiodg", "fontdrvhost", "ctfmon",
           "MsMpEng", "SearchHost", "ShellExperienceHost", "StartMenuExperienceHost", "TextInputHost", "sihost", "taskhostw", "RuntimeBroker", "vlc", "obs64", "obs32" };
 
+        // 🛠 praca zlecona przez Ciebie: programy uruchomione z okna na wierzchu albo z terminala / środowiska programisty (budowa, kompilacja, eksport)
+        // to NIE są „programy w tle” - ProBalance ich nie hamuje (wcześniej kompilator i dotnet dostawały niższy priorytet i niższy zegar - budowa trwała wielokrotnie dłużej)
+        static readonly HashSet<string> Zlecajace = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "powershell", "pwsh", "cmd", "WindowsTerminal", "OpenConsole", "conhost", "devenv", "Code", "rider64", "idea64", "studio64", "bash", "wsl" };
+        static readonly HashSet<string> Narzedzia = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "cl", "link", "MSBuild", "dotnet", "VBCSCompiler", "csc", "java", "ISCC", "gradle", "node", "python", "ffmpeg", "HandBrakeCLI", "7z" };
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Pe32 { public int Size, Usage, Pid; public IntPtr Heap; public int Module, Threads, Parent, Base, Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Exe; }
+        [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref Pe32 e);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref Pe32 e);
+        static Dictionary<int, (int Parent, string Name)> Drzewo()
+        {
+            var d = new Dictionary<int, (int, string)>(); var h = CreateToolhelp32Snapshot(2, 0); if (h == IntPtr.Zero || h == new IntPtr(-1)) return d;
+            try { var e = new Pe32 { Size = Marshal.SizeOf<Pe32>() }; if (Process32FirstW(h, ref e)) do { d[e.Pid] = (e.Parent, System.IO.Path.GetFileNameWithoutExtension(e.Exe ?? "")); } while (Process32NextW(h, ref e)); }
+            finally { CloseHandle(h); }
+            return d;
+        }
+        static bool Zlecony(int id, string n, int fg, Dictionary<int, (int Parent, string Name)> d)
+        {
+            if (Narzedzia.Contains(n)) return true;
+            for (int i = 0, p = id; i < 12 && d.TryGetValue(p, out var x) && x.Parent > 4 && x.Parent != p; i++)
+            { p = x.Parent; if (p == fg || d.TryGetValue(p, out var y) && Zlecajace.Contains(y.Name)) return true; }
+            return false;
+        }
+
         sealed class Proc { public IntPtr H; public string Name; public long Czas; public int Wysoko, Spokoj; public bool Obnizony, Eco; public uint Profil, Oryg; public double Ost = -1; }
         readonly Dictionary<int, Proc> procs = new Dictionary<int, Proc>();
         readonly int rdzenie = Environment.ProcessorCount; long ostTick; int spokojCalosc;
@@ -36,7 +61,7 @@ namespace VelivoProcesor
         public void Krok(bool wlaczony, double cpu, int fg, Func<string, int> prio, Func<string, bool> bezPb, bool gra = false)
         {
             long now = Stopwatch.GetTimestamp(); double dt = ostTick == 0 ? 0 : (now - ostTick) / (double)Stopwatch.Frequency; ostTick = now;
-            var zywe = new HashSet<int>();
+            var zywe = new HashSet<int>(); var drzewo = Drzewo();
             foreach (var p in Process.GetProcesses())
             {
                 using (p)
@@ -62,7 +87,7 @@ namespace VelivoProcesor
                     if (!GetProcessTimes(x.H, out _, out _, out var k, out var u)) continue;
                     long t = k + u; double proc = dt > 0 && x.Czas > 0 ? (t - x.Czas) / 1e7 / dt / rdzenie * 100 : 0; x.Czas = t; if (dt > 0) x.Ost = proc;   // % całego procesora
                     if (!wlaczony || chce != 0 || bezPb(n)) { if (x.Obnizony) Przywroc(x); continue; }
-                    bool tlo = id != fg;
+                    bool tlo = id != fg && !Zlecony(id, n, fg, drzewo);
                     if (x.Obnizony)
                     {
                         x.Spokoj = proc < 3 ? x.Spokoj + 1 : 0;

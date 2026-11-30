@@ -60,7 +60,7 @@ namespace VelivoProcesor
             // ⚖ trafność poprzednich głosów ze skutku
             // trafność tą samą miarą co nauka (skutek, nie próg obciążenia): przycięcie - trafne Turbo, cichsze błędne; bez przycięcia - najcichszy wystarczający najlepszy,
             // Zrównoważony prawie tak samo dobry, Turbo bez potrzeby (małe obciążenie) błędne
-            bool lag = p.Lag;
+            bool lag = p.Lag || p.Cpu > 90;   // procesor pełny (budowa w tle) = potrzeba mocy, jak przycięcie
             for (int i = 0; i < GLiczba; i++)
                 if (ostGlos[i] >= 0)
                 {

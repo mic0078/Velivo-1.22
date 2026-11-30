@@ -40,12 +40,12 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 pl.DesktopIcon=Skrót na pulpicie
 en.DesktopIcon=Desktop shortcut
 pl.RunApp=Uruchom Velivo Audio Balance for Windows
-pl.Filtr=Włącz filtr Velivo (zalecane) – cały dźwięk Windows przechodzi przez Audio Balance. Windows zapyta raz o zgodę administratora.
-en.Filtr=Turn on the Velivo filter (recommended) – all Windows sound goes through Audio Balance. Windows asks once for administrator consent.
+pl.Filtr=Włącz Velivo Sonic (zalecane) – cały dźwięk Windows przechodzi przez Audio Balance. Windows zapyta raz o zgodę administratora.
+en.Filtr=Turn on Velivo Sonic (recommended) – all Windows sound goes through Audio Balance. Windows asks once for administrator consent.
 pl.FiltrGroup=Dźwięk Windows:
 en.FiltrGroup=Windows sound:
-pl.FiltrInst=Wpinam filtr Velivo w głośniki i słuchawki…
-en.FiltrInst=Plugging the Velivo filter into speakers and headphones…
+pl.FiltrInst=Wpinam Velivo Sonic w głośniki i słuchawki…
+en.FiltrInst=Plugging Velivo Sonic into speakers and headphones…
 pl.Auto=Uruchamiaj razem z Windows (w zasobniku)
 en.Auto=Start with Windows (in the tray)
 en.RunApp=Launch Velivo Audio Balance for Windows
@@ -77,7 +77,7 @@ Filename: "{app}\VelivoAudioBalance.exe"; Description: "{cm:RunApp}"; Flags: now
 Filename: "{app}\VelivoAudioBalance.exe"; Parameters: "--zasobnik"; Flags: nowait; Tasks: autostart; Check: WizardSilent
 
 [UninstallRun]
-; filtr Velivo wypięty ze wszystkich głośników (ustawienia dźwięku jak przed wpięciem)
+; Velivo Sonic wypięty ze wszystkich głośników (ustawienia dźwięku jak przed wpięciem)
 Filename: "{app}\VelivoApoInstalator.exe"; Parameters: "--usun-wszystkie"; Verb: "runas"; Flags: shellexec waituntilterminated; RunOnceId: "UsunFiltr"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoAudioBalance.exe"; Flags: runhidden; RunOnceId: "ZamknijAudioBalance"
 
@@ -137,7 +137,7 @@ begin
   Result := InstallDotnet10;   // wspolny .NET 10 (1.23)
   if Result <> '' then exit;
 #endif
-  // aktualizacja: stara wersja sprząta po sobie („--aktualizacja”), potem program jest zamykany; filtr Velivo przepuszcza dźwięk także w przerwie
+  // aktualizacja: stara wersja sprząta po sobie („--aktualizacja”), potem program jest zamykany; Velivo Sonic przepuszcza dźwięk także w przerwie
   Exe := ExpandConstant('{app}\VelivoAudioBalance.exe');
   if FileExists(Exe) then
   begin
@@ -147,7 +147,7 @@ begin
   MoveAsideUninstallFiles;
 end;
 
-// 🎚 filtr Velivo we wszystkie prawdziwe wyjścia (instalator filtra jako administrator; instalacja Audio Balance jest bez uprawnień)
+// 🎚 Velivo Sonic we wszystkie prawdziwe wyjścia (instalator filtra jako administrator; instalacja Audio Balance jest bez uprawnień)
 procedure CurStepChanged(CurStep: TSetupStep);
 var Code: Integer;
 begin

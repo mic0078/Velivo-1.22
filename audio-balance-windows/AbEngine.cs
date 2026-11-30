@@ -8,7 +8,7 @@ using NAudio.Wave.SampleProviders;
 
 namespace Velivo
 {
-    // 🔊 tor dźwięku: filtr Velivo (APO) w głośnikach i słuchawkach Windows → wspólna pamięć → Audio Balance → z powrotem do filtra (stałe 30 ms)
+    // 🔊 tor dźwięku: Velivo Sonic (APO) w głośnikach i słuchawkach Windows → wspólna pamięć → Audio Balance → z powrotem do filtra (stałe 30 ms)
     sealed class AbEngine : IDisposable
     {
         public readonly AbProcessor Proc = MkProc();
@@ -64,16 +64,16 @@ namespace Velivo
             }
             catch (Exception) { return null; }
         }
-        // 🎚 filtr Velivo (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
+        // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
         System.Threading.Thread mostTh; const int Pier = 65536, OpozMost = 1440; bool mostLog;
         bool StartFiltr()
         {
-            Filtr = true; Running = true; OutputName = L.T("filtr Velivo (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z filtra Velivo…"); Proc.NewMedia();
-            mostTh = new System.Threading.Thread(Most) { IsBackground = true, Name = "Audio Balance – filtr Velivo" }; mostTh.Start();
+            Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();
+            mostTh = new System.Threading.Thread(Most) { IsBackground = true, Name = "Audio Balance – Velivo Sonic" }; mostTh.Start();
             lekTm = new System.Threading.Timer(_ => LekTick(), null, 0, 100);   // 🗣 łącze z lektorem i suwakiem głośności odtwarzacza Velivo
-            App.LogInfo("Audio Balance: filtr Velivo (APO)");
+            App.LogInfo("Audio Balance: Velivo Sonic (APO)");
             return true;
         }
         void Most()
@@ -91,7 +91,7 @@ namespace Velivo
                         catch (Exception ex)
                         {   // słowami, co jest nie tak: filtr nie wczytany przez Windows (brak pamięci) czy brak dostępu do niej
                             try { v?.Dispose(); mm?.Dispose(); } catch (Exception) { } v = null; mm = null;
-                            FiltrStan = ex is UnauthorizedAccessException ? L.T("filtr Velivo działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)") : L.T("Windows nie przekazuje dźwięku do filtra Velivo – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany");
+                            FiltrStan = ex is UnauthorizedAccessException ? L.T("Velivo Sonic działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)") : L.T("Windows nie przekazuje dźwięku do Velivo Sonic – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany");
                             try { var dz = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "APO", "filtr.log"); var ost = System.IO.File.Exists(dz) ? System.IO.File.ReadLines(dz).LastOrDefault(x => x.Trim().Length > 0) : null; FiltrStan += ost != null ? L.T(" · filtr: ") + ost : L.T(" · filtr jeszcze nic nie zapisał (Windows go nie wczytał)"); } catch (Exception) { }   // 🔬 co zapisał filtr
                             if (!mostLog) { mostLog = true; App.LogInfo("Filtr Velivo: brak mostu – " + ex.GetType().Name + ": " + ex.Message); }
                             System.Threading.Thread.Sleep(1000); continue;
@@ -101,7 +101,7 @@ namespace Velivo
                     int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);
                     bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass;
                     v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
-                    if (Environment.TickCount64 - tik > 1000) { FiltrStan = L.T("filtr Velivo gotowy – nic teraz nie gra"); wyj = -1; continue; }
+                    if (Environment.TickCount64 - tik > 1000) { FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
                     if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
                     if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = wej; v.Write(24, wyj); }   // start albo przerwa - od bieżącego miejsca
                     while (wyj < wej)
@@ -117,7 +117,7 @@ namespace Velivo
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
                         wyj += n; v.Write(24, wyj);
                     }
-                    if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (filtr Velivo, ") + czest / 1000 + L.T(" kHz)"); }
+                    if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic, ") + czest / 1000 + L.T(" kHz)"); }
                 }
             }
             catch (Exception ex) { App.LogError(ex); FiltrStan = L.T("błąd filtra: ") + ex.Message; }
@@ -128,7 +128,7 @@ namespace Velivo
         {
             Stop(); Error = null;
             if (FiltrZainstalowany()) return StartFiltr();
-            Error = "filtr"; return false;   // filtr Velivo nie jest wpięty - okno proponuje „Włącz filtr Velivo”
+            Error = "filtr"; return false;   // Velivo Sonic nie jest wpięty - okno proponuje „Włącz Velivo Sonic”
         }
 
         public void Stop()

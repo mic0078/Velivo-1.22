@@ -37,11 +37,11 @@ namespace Velivo
             showEv = new EventWaitHandle(false, EventResetMode.AutoReset, "VelivoAudioBalance.Pokaz");
             new Thread(() => { while (showEv != null) { try { if (showEv.WaitOne(1000)) win.Dispatcher.BeginInvoke(new Action(Show)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
             if (Get("wlaczony") != "0") StartEngine();
-            if ((!AbEngine.FiltrZainstalowany() || FiltrDoWpiecia()) && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: filtr Velivo (zgoda w oknie Windows - wybór użytkownika)
+            if ((!AbEngine.FiltrZainstalowany() || FiltrDoWpiecia()) && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: Velivo Sonic (zgoda w oknie Windows - wybór użytkownika)
             if (!hidden || !eng.Running) Show();
         }
 
-        // 🎚 filtr Velivo: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
+        // 🎚 Velivo Sonic: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
         static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
         // 🎚 nowa wersja filtra obok programu (po aktualizacji) albo filtr jeszcze nic nie zapisał - wpięcie od nowa samo, raz na wersję
         static string FiltrObok => Path.Combine(AppContext.BaseDirectory, "VelivoApo.dll");
@@ -61,11 +61,11 @@ namespace Velivo
         void FiltrWlacz()
         {
             var f = FiltrInstalator; Put("filtr-proba", FiltrZnak());
-            if (f == null) { status.Text = L.T("● Brak instalatora filtra Velivo (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem"); status.Foreground = Bad; return; }
+            if (f == null) { status.Text = L.T("● Brak instalatora Velivo Sonic (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem"); status.Foreground = Bad; return; }
             try
             {
                 var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--wszystkie") { UseShellExecute = true, Verb = "runas" });
-                status.Text = L.T("● Wpinam filtr Velivo…"); status.Foreground = Dim;
+                status.Text = L.T("● Wpinam Velivo Sonic…"); status.Foreground = Dim;
                 System.Threading.Tasks.Task.Run(() => p?.WaitForExit()).ContinueWith(_ => win.Dispatcher.BeginInvoke(new Action(() => { Put("filtr-odmowa", ""); StartEngine(); })));
             }
             catch (Exception) { Put("filtr-odmowa", "1"); Status(); status.Text = L.T("● Filtr Velivo nie został włączony (odmowa w oknie Windows) – możesz go włączyć przyciskiem niżej"); status.Foreground = Dim; }
@@ -373,12 +373,12 @@ namespace Velivo
             top.Children.Add(status);
             root.Children.Add(top);
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
-            filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij filtr Velivo od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
+            filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij Velivo Sonic od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
             filtrTxt.MouseLeftButtonUp += (s2, e2) => FiltrWlacz();   // alarm z czynnością: kliknięcie wpina filtr od nowa
-            // 🎚 filtr Velivo jeszcze nie wpięty - jeden przycisk
+            // 🎚 Velivo Sonic jeszcze nie wpięty - jeden przycisk
             var sp = new StackPanel();
-            sp.Children.Add(T(L.T("🎚 Zalecane: filtr Velivo – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance, bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
-            var fw = new WrapPanel(); fw.Children.Add(Mk(L.T("🎚 Włącz filtr Velivo (zalecane)"), () => FiltrWlacz(), L.T("Wpina filtr Velivo we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")));
+            sp.Children.Add(T(L.T("🎚 Zalecane: Velivo Sonic – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance, bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza)."), 12));
+            var fw = new WrapPanel(); fw.Children.Add(Mk(L.T("🎚 Włącz Velivo Sonic (zalecane)"), () => FiltrWlacz(), L.T("Wpina Velivo Sonic we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")));
             sp.Children.Add(fw);
             setupBox = new Border { Background = BtnBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 10), Child = sp };
             root.Children.Add(setupBox);
@@ -442,7 +442,7 @@ namespace Velivo
         {
             bool wpiety = eng.Filtr || AbEngine.FiltrZainstalowany();
             setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
-            if (!wpiety) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz filtr Velivo” (niżej)"); status.Foreground = Bad; }
+            if (!wpiety) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz Velivo Sonic” (niżej)"); status.Foreground = Bad; }
             else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
             else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }
             Odswiez();

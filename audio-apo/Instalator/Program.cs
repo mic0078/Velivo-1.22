@@ -84,7 +84,7 @@ namespace VelivoApo
         internal static bool Wpiety(Urz u) { using (var k = Registry.LocalMachine.OpenSubKey(Render + "\\" + u.Klucz + "\\FxProperties")) return k?.GetValueNames().Any(n => string.Equals(k.GetValue(n) as string, Clsid, StringComparison.OrdinalIgnoreCase)) == true; }
 
         // ---------- wpięcie ----------
-        // 🎚 wszystkie prawdziwe wyjścia naraz (Audio Balance: „Włącz filtr Velivo”) - jedno ponowne uruchomienie dźwięku na końcu
+        // 🎚 wszystkie prawdziwe wyjścia naraz (Audio Balance: „Włącz Velivo Sonic”) - jedno ponowne uruchomienie dźwięku na końcu
         // 🔓 usługa dźwięku Windows wczytuje filtry bez podpisu Microsoftu tylko z tym ustawieniem (tak samo robi Equalizer APO); kopia - przywracana, gdy filtr zniknie ze wszystkich urządzeń
         const string AudioKlucz = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Audio";
         internal static void Odblokuj()
@@ -133,10 +133,10 @@ namespace VelivoApo
             try { var ja = Process.GetCurrentProcess().MainModule.FileName; var tu = Path.Combine(Folder, "VelivoApoInstalator.exe"); if (!string.Equals(ja, tu, StringComparison.OrdinalIgnoreCase)) File.Copy(ja, tu, true); } catch (Exception) { }   // Audio Balance znajdzie instalator w Program Files
             Odblokuj();
             // 2) rejestracja COM i w silniku dźwięku
-            using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Audio Balance"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }
+            using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Sonic by MichAel"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }
             using (var a = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid))
             {
-                a.SetValue("FriendlyName", "Velivo Audio Balance"); a.SetValue("Copyright", "Velivo");
+                a.SetValue("FriendlyName", "Velivo Sonic by MichAel"); a.SetValue("Copyright", "MichAel");
                 foreach (var (n, v) in new[] { ("MajorVersion", 1), ("MinorVersion", 0), ("Flags", 0xF), ("MinInputConnections", 1), ("MaxInputConnections", 1), ("MinOutputConnections", 1), ("MaxOutputConnections", 1), ("NumAPOInterfaces", 1) }) a.SetValue(n, v, RegistryValueKind.DWord);
                 a.SetValue("MaxInstances", unchecked((int)0xFFFFFFFF), RegistryValueKind.DWord); a.SetValue("APOInterface0", IidApo);
             }
@@ -311,10 +311,10 @@ namespace VelivoApo
 
         public Okno()
         {
-            Title = "Velivo – silnik dźwięku"; Width = 640; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Title = "Velivo Sonic by MichAel – silnik dźwięku"; Width = 640; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Velivo.VelivoTlo.Tlo(); Foreground = Fg; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
             var sp = new StackPanel { Margin = new Thickness(18) };
-            sp.Children.Add(T("🎚 Velivo Audio Balance – silnik dźwięku", 17, Fg, true));
+            sp.Children.Add(T("🎚 Velivo Sonic by MichAel – silnik dźwięku Velivo", 17, Fg, true));
             sp.Children.Add(T("Filtr Velivo wpina się w prawdziwe głośniki i słuchawki – cały dźwięk Windows przechodzi przez Audio Balance, bez przekierowania. Gdy Audio Balance nie działa, dźwięk gra bez zmian. Wszystko z kopią – „Usuń filtr” przywraca ustawienia sprzed wpięcia.", 12.5, Dim));
             sp.Children.Add(T("\n1. Wybierz głośniki / słuchawki:", 13, Fg, true));
             sp.Children.Add(new Border { Background = Karta, CornerRadius = new CornerRadius(9), Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), Child = lista });
@@ -335,7 +335,7 @@ namespace VelivoApo
             {
                 var uu = u; bool kabel = Filtr.JestKabel(u), wp = Filtr.Wpiety(u);
                 var w = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 7, 10, 7), Cursor = kabel ? Cursors.Arrow : Cursors.Hand, Background = u == wybrane ? Sel : Brushes.Transparent };
-                w.Child = new StackPanel { Children = { T((u == wybrane ? "◉ " : "○ ") + u.Nazwa, 13, kabel ? Dim : Fg, u == wybrane), T(kabel ? "wirtualne urządzenie – filtr nie jest na nim potrzebny" : wp ? "✅ filtr Velivo wpięty" : "bez filtra Velivo", 11.5, wp ? Ok : Dim) } };
+                w.Child = new StackPanel { Children = { T((u == wybrane ? "◉ " : "○ ") + u.Nazwa, 13, kabel ? Dim : Fg, u == wybrane), T(kabel ? "wirtualne urządzenie – filtr nie jest na nim potrzebny" : wp ? "✅ Velivo Sonic wpięty" : "bez Velivo Sonic", 11.5, wp ? Ok : Dim) } };
                 if (!kabel) { w.MouseEnter += (a, e) => { if (uu != wybrane) w.Background = Hover; }; w.MouseLeave += (a, e) => { if (uu != wybrane) w.Background = Brushes.Transparent; }; w.MouseLeftButtonUp += (a, e) => { wybrane = uu; Wypelnij(); }; }
                 lista.Children.Add(w);
             }
@@ -351,7 +351,7 @@ namespace VelivoApo
                 {
                     Pisz(stan.Text + "\nWłącz teraz dźwięk (muzyka, film) – sprawdzam przez 30 s, czy Windows wczytał filtr…", Ok);
                     bool? w = null; for (int i = 0; i < 30 && w != true; i++) { await Task.Delay(1000); w = Filtr.Wczytany(); }
-                    Pisz(w == true ? "✅ Windows wczytał filtr Velivo – działa! Dźwięk powinien grać jak dotąd." : w == false ? "⚠ Windows NIE wczytał filtra Velivo (dźwięk gra bez niego). Szczegóły w dzienniku filtra: C:\\ProgramData\\Velivo\\APO\\filtr.log" : "Nie wiem, czy Windows wczytał filtr (brak dostępu do usługi dźwięku albo nic nie gra) – posłuchaj, czy dźwięk gra normalnie.", w == true ? Ok : w == false ? Warn : Dim);
+                    Pisz(w == true ? "✅ Windows wczytał Velivo Sonic – działa! Dźwięk powinien grać jak dotąd." : w == false ? "⚠ Windows NIE wczytał Velivo Sonic (dźwięk gra bez niego). Szczegóły w dzienniku filtra: C:\\ProgramData\\Velivo\\APO\\filtr.log" : "Nie wiem, czy Windows wczytał filtr (brak dostępu do usługi dźwięku albo nic nie gra) – posłuchaj, czy dźwięk gra normalnie.", w == true ? Ok : w == false ? Warn : Dim);
                 }
             }
             catch (Exception ex) { Pisz("❌ " + ex.Message, Bad); }

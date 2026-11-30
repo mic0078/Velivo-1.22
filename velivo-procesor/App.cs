@@ -611,12 +611,13 @@ namespace VelivoProcesor
             return lg;
         }
         void RysujWykres() => Rysuj(wykres, wykresKursor);
-        void Rysuj(Canvas cv, double kur)
+        // mini = widżet: sam wykres bez podpisów osi (wartości, skala i czas w okienku po najechaniu)
+        void Rysuj(Canvas cv, double kur, bool mini = false)
         {
             cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
-            const double x0 = 42, y0 = 9, h = 74, dH = 30; double w = W - x0 - 32, d0 = y0 + h + 8, dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
+            double x0 = mini ? 6 : 42, y0 = mini ? 5 : 9, h = mini ? 58 : 74, dH = mini ? 24 : 30; double w = W - x0 - (mini ? 6 : 32), d0 = y0 + h + (mini ? 5 : 8), dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
             double X(int i) => x0 + w * i / (n - 1);
-            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); cv.Children.Add(b); return b; }
+            TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini) cv.Children.Add(b); return b; }
             var siatka = B(0x20, 0x28, 0x38);
             for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); }
             cv.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
@@ -663,6 +664,7 @@ namespace VelivoProcesor
                     cv.Children.Add(new System.Windows.Shapes.Path { Data = Gladka(pl.Points, y0, y0 + h), Stroke = pl.Stroke, StrokeThickness = pl.StrokeThickness, StrokeDashArray = pl.StrokeDashArray, Opacity = pl.Opacity,
                         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
             // 🖱 kursor: pionowa linia i okienko z wartościami z tamtej chwili
+            if (mini) InfoMini(cv, null, 0);
             if (kur < x0 || kur > x0 + w) return;
             int hi = (int)Math.Round((kur - x0) * (n - 1) / w), jh = (hPos + hi) % n, sek = n - 1 - hi; double xk = X(hi);
             cv.Children.Add(new Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = d0 + dH, Stroke = Fg, StrokeDashArray = new DoubleCollection { 3, 2 } });
@@ -676,12 +678,46 @@ namespace VelivoProcesor
             if (hi > 0 && hPb[jh] > hPb[(hPos + hi - 1) % n]) Wiersz(Ok, "ProBalance uspokoił program w tle");
             var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
             bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (mini) { InfoMini(cv, bx, xk); return; }
             Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 2); cv.Children.Add(bx);
         }
         // 📈 widżety na pulpicie: te same wykresy co w oknach - „Ostatnie 2 minuty” (procesor) i „Ostatnie 5 minut” (karta NVIDIA); z legendą i wartościami
         //    po najechaniu, przeciągane, pozycja i „na wierzchu” zapamiętane osobno dla każdego, odświeżane co sekundę także przy schowanym oknie
         sealed class Wid { public Window W; public Action Rys; }
         readonly Dictionary<string, Wid> widzety = new Dictionary<string, Wid>();
+        const double WidW = 250, WidH = 104;
+        // okienko z wartościami w widżecie: osobne okienko pod widżetem (w małym widżecie nie mieści się), bx = null - schowaj
+        static void InfoMini(Canvas cv, FrameworkElement bx, double xk)
+        {
+            var pp = cv.Tag as System.Windows.Controls.Primitives.Popup;
+            if (bx == null) { if (pp != null) pp.IsOpen = false; return; }
+            if (pp == null) cv.Tag = pp = new System.Windows.Controls.Primitives.Popup { PlacementTarget = cv, Placement = System.Windows.Controls.Primitives.PlacementMode.Relative, AllowsTransparency = true, StaysOpen = true, IsHitTestVisible = false };
+            pp.Child = bx; bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            pp.HorizontalOffset = Math.Max(0, Math.Min(xk - bx.DesiredSize.Width / 2, cv.ActualWidth - bx.DesiredSize.Width)); pp.VerticalOffset = cv.ActualHeight + 8;
+            pp.IsOpen = true;
+        }
+        // kursor w jednostkach WPF (ekran z powiększeniem Windows)
+        static Point Kursor(Visual v)
+        {
+            var mp = System.Windows.Forms.Control.MousePosition; var src = PresentationSource.FromVisual(v);
+            return src?.CompositionTarget != null ? src.CompositionTarget.TransformFromDevice.Transform(new Point(mp.X, mp.Y)) : new Point(mp.X, mp.Y);
+        }
+        Point Magnes(string k, double l, double t, double ww, double hh)
+        {
+            const double M = 16;
+            var wa = SystemParameters.WorkArea; double bl = M + 1, bt = M + 1, nl = l, nt = t;
+            void X(double cel, double obecna) { var d = Math.Abs(cel - obecna); if (d < bl) { bl = d; nl = l + cel - obecna; } }
+            void Y(double cel, double obecna) { var d = Math.Abs(cel - obecna); if (d < bt) { bt = d; nt = t + cel - obecna; } }
+            X(wa.Left, l); X(wa.Right, l + ww); Y(wa.Top, t); Y(wa.Bottom, t + hh);   // krawędzie ekranu i pasek zadań
+            foreach (var o in widzety) if (o.Key != k && o.Value.W.IsVisible)
+            {
+                var w = o.Value.W; double ol = w.Left, ot = w.Top, or = ol + w.ActualWidth, ob = ot + w.ActualHeight;
+                bool pion = t < ob + M && t + hh > ot - M, poziom = l < or + M && l + ww > ol - M;   // drugi widżet obok (w pionie) / nad lub pod (w poziomie)
+                if (pion) { X(or, l); X(ol, l + ww); if (Math.Abs(l - or) < M || Math.Abs(l + ww - ol) < M) Y(ot, t); }   // obok: styk krawędzi i równe góry
+                if (poziom) { Y(ob, t); Y(ot, t + hh); if (Math.Abs(t - ob) < M || Math.Abs(t + hh - ot) < M) X(ol, l); }   // pod / nad: styk i równe lewe krawędzie
+            }
+            return new Point(nl, nt);
+        }
         static string WidKlucz(string k) => k == "cpu" ? "widzet" : "widzet-" + k;
         bool WidzetWidac(string k) => widzety.TryGetValue(k, out var x) && x.W.IsVisible;
         void WidzetyRysuj() { foreach (var x in widzety.Values) if (x.W.IsVisible) x.Rys(); }
@@ -693,20 +729,30 @@ namespace VelivoProcesor
             {
                 var sp = new StackPanel(); double kur = -1; Canvas cv; double W;
                 // sam wykres, bez tytułu i legendy (właściciel: co jest co - pokazuje okienko po najechaniu kursorem)
-                if (k == "gpu") { cv = new Canvas { Height = 150, ClipToBounds = true, Background = Brushes.Transparent }; sp.Children.Add(cv); W = 380; }
-                else { cv = new Canvas { Height = 142, ClipToBounds = true, Background = Brushes.Transparent }; sp.Children.Add(cv); W = 320; }
+                // oba tej samej wielkości (makieta-procesor-widzety-magnes.html) - przyklejone tworzą równy pasek
+                cv = new Canvas { Height = WidH - 8, ClipToBounds = true, Background = Brushes.Transparent }; sp.Children.Add(cv); W = WidW;
                 wd = new Wid(); widzety[k] = wd;
-                wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur); else Rysuj(cv, kur); };
+                wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur, true); else Rysuj(cv, kur, true); };
                 cv.MouseMove += (a, e) => { kur = e.GetPosition(cv).X; wd.Rys(); }; cv.MouseLeave += (a, e) => { kur = -1; wd.Rys(); }; cv.SizeChanged += (a, e) => wd.Rys();
-                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4, 4, 6, 2), Child = sp };
+                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(0, 3, 0, 3), Child = sp };
                 var ci = System.Globalization.CultureInfo.InvariantCulture;
                 bool okX = double.TryParse(s.Get(p + "-x"), System.Globalization.NumberStyles.Float, ci, out var x), okY = double.TryParse(s.Get(p + "-y"), System.Globalization.NumberStyles.Float, ci, out var y);
                 var wa = SystemParameters.WorkArea;
                 bool jest = okX && okY && x > SystemParameters.VirtualScreenLeft - 100 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50 && y > SystemParameters.VirtualScreenTop - 20 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
-                var w = wd.W = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Width = W, SizeToContent = SizeToContent.Height,
+                var w = wd.W = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Width = W, Height = WidH,
                     Topmost = s.Get(p + "-wierzch", "1") == "1", Title = k == "gpu" ? "Velivo Procesor – wykres karty" : "Velivo Procesor – wykres", Content = bx, WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16 + (k == "gpu" ? 260 : 0) };
-                bx.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) { if (k == "gpu") OknoGpu(); else Pokaz(); return; } try { w.DragMove(); } catch (Exception) { } s.Put(p + "-x", w.Left.ToString(ci)); s.Put(p + "-y", w.Top.ToString(ci)); };
+                w.IsVisibleChanged += (a, e) => { if (!w.IsVisible) InfoMini(cv, null, 0); };   // schowany widżet - bez wiszącego okienka z wartościami
+                // 🧲 przeciąganie z magnesem: bliżej niż 16 px od drugiego widżetu albo krawędzi ekranu - doskakuje (obok / pod spodem, wyrównany)
+                Point chw = default; bool ciagnie = false;
+                bx.MouseLeftButtonDown += (a, e) =>
+                {
+                    if (e.ClickCount == 2) { if (k == "gpu") OknoGpu(); else Pokaz(); return; }
+                    var c = Kursor(w); chw = new Point(c.X - w.Left, c.Y - w.Top); ciagnie = bx.CaptureMouse();
+                };
+                bx.MouseMove += (a, e) => { if (!ciagnie) return; var c = Kursor(w); var q = Magnes(k, c.X - chw.X, c.Y - chw.Y, w.ActualWidth, w.ActualHeight); w.Left = q.X; w.Top = q.Y; };
+                bx.MouseLeftButtonUp += (a, e) => { if (!ciagnie) return; ciagnie = false; bx.ReleaseMouseCapture(); s.Put(p + "-x", w.Left.ToString(ci)); s.Put(p + "-y", w.Top.ToString(ci)); };
+                bx.LostMouseCapture += (a, e) => ciagnie = false;
                 bx.ToolTip = "Przeciągnij – przesuń · rolka myszki – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
                 // 🖱 rolka: przezroczystość 25–100 % (zapamiętana osobno dla każdego widżetu)
                 w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;

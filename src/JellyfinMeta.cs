@@ -851,7 +851,33 @@ namespace Velivo
                 catch (Exception ex) { info.Foreground = Brushes.IndianRed; info.Text = L.T("⚠ Nie udało się: ") + ex.Message; }
                 ok.IsEnabled = true;
             };
-            p.Children.Add(ok);
+            // 💾 zapis i szybkie sprawdzenie (bez pobierania biblioteki): czy serwer odpowiada i czy przyjmuje klucz - wynik słowami
+            var chk = new Button { Content = L.T("💾 Zapisz i sprawdź"), Height = 30, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 12, 8, 0), ToolTip = L.T("Zapisuje adres i klucz, potem sprawdza, czy serwer Jellyfin odpowiada i przyjmuje klucz") };
+            chk.Click += async (s, e) =>
+            {
+                var nu = url.Text.Trim(); var nk = key.Text.Trim();
+                if (!Uri.TryCreate(nu, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") || u.Host.Length == 0) { info.Foreground = Brushes.IndianRed; info.Text = L.T("❌ To nie jest adres serwera – wpisz go jak w przeglądarce, np. http://192.168.1.20:8096"); return; }
+                if (nk.Length == 0) { info.Foreground = Brushes.IndianRed; info.Text = L.T("❌ Brak klucza API (Jellyfin: Panel sterowania → Klucze API)."); return; }
+                if (!apply(nu, nk)) return;
+                SaveJellyfinConf(c); JfShareChanged();
+                chk.IsEnabled = false; info.Foreground = Brushes.Gray; info.Text = L.T("Zapisano. Sprawdzam…");
+                try
+                {
+                    var at = await JellyfinReach(c);
+                    if (at == null) { info.Foreground = Brushes.IndianRed; info.Text = L.T("Zapisano. ❌ Serwer nie odpowiada pod ") + nu + L.T(" (8 s) – sprawdź adres i port, czy Jellyfin jest włączony; w domu wpisz adres domowy (192.168…)."); return; }
+                    using var http = JellyfinClient(new JellyfinConf { Url = at, Key = nk });
+                    var r = await http.GetAsync("System/Info");
+                    if ((int)r.StatusCode == 401 || (int)r.StatusCode == 403) { info.Foreground = Brushes.IndianRed; info.Text = L.T("Zapisano. ❌ Serwer odpowiada, ale nie przyjmuje klucza API – skopiuj klucz jeszcze raz z Jellyfin."); return; }
+                    if (!r.IsSuccessStatusCode) { info.Foreground = Brushes.IndianRed; info.Text = L.T("Zapisano. ❌ Serwer odpowiedział błędem ") + (int)r.StatusCode + "."; return; }
+                    var j = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
+                    string P(string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+                    info.Foreground = Brushes.SeaGreen; info.Text = L.T("Zapisano. ✅ Działa – serwer „") + P("ServerName") + "” (Jellyfin " + P("Version") + L.T(") pod ") + at + L.T(", klucz przyjęty.");
+                }
+                catch (Exception ex) { info.Foreground = Brushes.IndianRed; info.Text = L.T("Zapisano. ❌ Nie udało się sprawdzić: ") + ex.Message; }
+                finally { chk.IsEnabled = true; }
+            };
+            ok.HorizontalAlignment = HorizontalAlignment.Left;
+            p.Children.Add(new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { chk, ok } });
             // zmieniony adres / klucz zapisany także przy zamknięciu okna (wcześniej tylko przyciskiem „Pobierz” - zostawał stary adres)
             d.Closing += (s, e) =>   // okno jeszcze otwarte - pytanie „zostawić oba?” ma właściciela
             {

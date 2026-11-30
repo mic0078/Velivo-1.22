@@ -2818,6 +2818,13 @@ namespace Velivo
             ts.Triggers.Add(ov); ts.Triggers.Add(sel);
             foreach (TabItem ti in tabs.Items) ti.Style = ts;
         }
+        // 💾 zapis adresu i portu od razu, potem sprawdzenie portów połączeniem (wynik słowami w oknie - „otwarty – sprawdzone połączeniem” albo powód)
+        Button KomZapiszSprawdz(Action zapisz)
+        {
+            var b = new Button { Content = L.T("💾 Zapisz i sprawdź"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = L.T("Zapisuje adres domu i port, potem sprawdza połączeniem, czy z internetu dochodzi się do tego serwera") };
+            b.Click += (s, e) => { zapisz(); if (!_komRelayOn) { _komRelayRouter = L.T("Serwer wyłączony – zaznacz pole na górze, żeby sprawdzić porty"); KomRelayStatus(); return; } _komRelayRouter = L.T("Sprawdzam porty…"); KomRelayStatus(); _ = KomRelayAutoAsync(); };
+            return b;
+        }
         Window _komRelayWin;   // jedno okno „Rozmowy poza domem” naraz (nie jest już modalne)
         void KomRelayDialog(Window owner)
         {
@@ -2834,7 +2841,7 @@ namespace Velivo
             var more = new Expander { Header = L.T("Szczegóły i ustawienia (dla zaawansowanych)"), Margin = new Thickness(0, 10, 0, 0), Content = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Children = {
                 new TextBlock { Text = L.T("Adres domu (puste – ustalany automatycznie):") }, host,
                 new TextBlock { Text = L.T("Port:"), Margin = new Thickness(0, 8, 0, 0) }, port,
-                _komRelayStatusText, info } } };
+                _komRelayStatusText, KomZapiszSprawdz(() => Apply()), info } } };
             var grid = new StackPanel { Margin = new Thickness(16), Children = {
                 on, _komRelaySummary,
                 new TextBlock { Text = L.T("Serwer przekazuje Twoje rozmowy, gdy Ty albo Twoje kontakty jesteście poza domem (dane komórkowe, inny kraj). Działa sam – nic nie trzeba ustawiać."), TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Opacity = 0.8 },

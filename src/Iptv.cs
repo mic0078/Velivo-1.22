@@ -955,7 +955,28 @@ namespace Velivo
                 p.Children.Add(hours);
                 var ok = new Button { Content = "OK", Width = 90, Height = 28, IsDefault = true, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
                 ok.Click += (s, a) => d.DialogResult = true;
-                p.Children.Add(ok);
+                // 💾 sprawdzenie listy bez zamykania okna: czy plik / adres odpowiada i ile kanałów ma lista (w wyniku tylko serwer - nigdy adres z tokenem)
+                var wynik = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+                var chk = new Button { Content = L.T("🔍 Sprawdź listę"), Height = 28, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 12, 8, 0), ToolTip = L.T("Sprawdza, czy lista kanałów się wczytuje i ile ma kanałów (zapis – przy zamknięciu okna albo OK)") };
+                chk.Click += async (s, a) =>
+                {
+                    var u = url.Text.Trim(); chk.IsEnabled = false; wynik.Foreground = Brushes.Gray; wynik.Text = L.T("Sprawdzam…");
+                    try
+                    {
+                        string text, skad;
+                        if (File.Exists(u)) { text = await Task.Run(() => File.ReadAllText(u)); skad = Path.GetFileName(u); }
+                        else if (Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https"))
+                        { using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) }; var r = await http.GetAsync(uri); skad = uri.Host; if (!r.IsSuccessStatusCode) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ Serwer ") + skad + L.T(" odpowiedział błędem ") + (int)r.StatusCode + L.T(" – sprawdź adres listy (login, hasło, token)."); return; } text = await r.Content.ReadAsStringAsync(); }
+                        else { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ To nie jest adres (http://…) ani plik na dysku."); return; }
+                        var n = ParseM3u(text).Channels.Count;
+                        if (n == 0) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ ") + skad + L.T(" odpowiada, ale to nie jest lista kanałów M3U (0 kanałów)."); return; }
+                        wynik.Foreground = Brushes.SeaGreen; wynik.Text = L.T("✅ Działa – ") + skad + ": " + n + L.T(" kanałów. Zapisze się przy zamknięciu okna (OK).");
+                    }
+                    catch (Exception ex) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ Nie udało się wczytać listy: ") + (ex is TaskCanceledException ? L.T("serwer nie odpowiedział w 20 s") : ex.Message); }
+                    finally { chk.IsEnabled = true; }
+                };
+                p.Children.Add(wynik);
+                p.Children.Add(new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { chk, ok } });
                 d.Content = p;
                 d.Loaded += (s, a) => name.Focus();
                 d.ShowDialog();   // zamknięcie okna (✕ albo OK) zapisuje zmiany - wcześniej bez OK zostawał stary adres

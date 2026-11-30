@@ -78,7 +78,7 @@ static bool JestFloat(const WAVEFORMATEX* f)
 
 class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects2
 {
-    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false;
+    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false;
     HANDLE mapa = nullptr, zdarzenie = nullptr; Most* most = nullptr;
     void Otworz()
     {   // poza wątkiem dźwięku (LockForProcess): pamięć i zdarzenie dostępne dla Audio Balance użytkownika (także niższy poziom integralności)
@@ -192,10 +192,17 @@ private:
         m->czestotliwosc = (LONG)czest; m->kanaly = (LONG)kanaly; MemoryBarrier(); m->wejscie = p + n; m->filtrTik = (LONGLONG)teraz;
         if (zdarzenie) SetEvent(zdarzenie);
         LONG d = m->opoznienie; if (d < (LONG)n || d > (LONG)(PIERSCIEN / 2)) d = 1440;
-        if (!m->abWlaczony || teraz - (ULONGLONG)m->abTik > 500) return false;   // Audio Balance nie działa - bez opóźnienia, bez zmian
-        LONGLONG s = p + n - d; if (s < 0) return false;
-        const float* zrodlo = m->wyjscie >= s + n ? wyj : wej;   // nie zdążył - oryginał z tego samego miejsca
-        for (UINT32 i = 0; i < n; i++) { UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); out[2 * i] = zrodlo[2 * k]; out[2 * i + 1] = zrodlo[2 * k + 1]; }
+        LONGLONG s = p + n - d; bool ab = m->abWlaczony && teraz - (ULONGLONG)m->abTik <= 500 && s >= 0;   // Audio Balance działa - dźwięk przetworzony, o stałe opóźnienie później
+        if (!ab && (!opozniony || s < 0)) { opozniony = false; return false; }   // Audio Balance nie działa - bez opóźnienia, bez zmian
+        const float* zrodlo = ab && m->wyjscie >= s + n ? wyj : wej;   // nie zdążył / właśnie wyłączony - oryginał z tego samego miejsca
+        // 🔇 przejście bez trzasku: przy włączeniu/wyłączeniu Audio Balance dźwięk przenika się w jednym bloku (bez skoku o opóźnienie)
+        bool zmiana = ab != opozniony; opozniony = ab;
+        for (UINT32 i = 0; i < n; i++)
+        {
+            UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); float l = zrodlo[2 * k], r = zrodlo[2 * k + 1];
+            if (zmiana) { float t = (i + 1.0f) / n; if (!ab) t = 1.0f - t; l = in[2 * i] * (1 - t) + l * t; r = in[2 * i + 1] * (1 - t) + r * t; }
+            out[2 * i] = l; out[2 * i + 1] = r;
+        }
         return true;
     }
     // proponowany format przyjmowany, gdy to float 32; inaczej - prośba o ten sam format jako float (silnik dźwięku sam przeliczy)

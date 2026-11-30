@@ -34,6 +34,10 @@ namespace VelivoSchowek
         internal static void Wczytaj()
         {
             try { if (File.Exists(PlikListy)) Lista = Siec.Json.Deserialize<List<Folder>>(File.ReadAllText(PlikListy)) ?? new List<Folder>(); } catch (Exception ex) { Log.Pisz("foldery: " + ex.Message); }
+            // wersja próbna wpisywała wybrany dysk (np. D:\) zamiast D:\<nazwa> - poprawka sama: folder o nazwie wspólnego folderu na tym dysku
+            bool zm = false;
+            foreach (var f in Lista) try { if (Path.GetFullPath(f.Sciezka).TrimEnd('\\').Length <= 2) { f.Sciezka = Path.Combine(Path.GetPathRoot(Path.GetFullPath(f.Sciezka)), f.Nazwa); Directory.CreateDirectory(f.Sciezka); ZapomnijIndeks(f); zm = true; } } catch (Exception) { }
+            if (zm) Zapisz();
         }
         internal static void Zapisz() { lock (Zamek) Bezpiecznie(PlikListy, Siec.Json.Serialize(Lista)); }
         static void Bezpiecznie(string f, string t) { try { Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f + ".tmp", t); if (File.Exists(f)) File.Replace(f + ".tmp", f, null); else File.Move(f + ".tmp", f); } catch (Exception ex) { Log.Pisz("zapis " + f + ": " + ex.Message); } }
@@ -73,6 +77,30 @@ namespace VelivoSchowek
             var n = Path.GetFileName(rel).ToLowerInvariant();
             return rel.StartsWith(".velivo-tmp", StringComparison.OrdinalIgnoreCase) || n.StartsWith("~$") || n.EndsWith(".tmp") || n.EndsWith(".part") || n.EndsWith(".crdownload") || n == "thumbs.db" || n == "desktop.ini";
         }
+        // pliki folderu: foldery systemowe ($RECYCLE.BIN, System Volume Information) i bez dostępu pomijane - jeden zły podfolder nie zatrzymuje całości
+        static void Zbierz(string d, List<string> l)
+        {
+            try { l.AddRange(Directory.GetFiles(d)); } catch (Exception) { return; }
+            string[] sub; try { sub = Directory.GetDirectories(d); } catch (Exception) { return; }
+            foreach (var s in sub)
+            {
+                try { var a = File.GetAttributes(s); var n = Path.GetFileName(s); if ((a & FileAttributes.System) != 0 && (a & FileAttributes.Hidden) != 0 || n.StartsWith("$") || n.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase) || (a & FileAttributes.ReparsePoint) != 0) continue; } catch (Exception) { continue; }
+                Zbierz(s, l);
+            }
+        }
+        // cały dysk albo folder systemowy - nigdy (synchronizowałby wszystko)
+        internal static string NiedozwolonyRoot(string p)
+        {
+            try
+            {
+                var f = Path.GetFullPath(p).TrimEnd('\\');
+                if (f.Length <= 2) return "Wybrano cały dysk " + f + "\\ – wybierz folder na nim (⋯ → Zmień miejsce), np. " + f + "\\Velivo Wspólne.";
+                foreach (var sp in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile })
+                    if (string.Equals(f, Environment.GetFolderPath(sp).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "Folder " + f + " jest systemowy – wybierz inny (⋯ → Zmień miejsce).";
+            }
+            catch (Exception) { }
+            return null;
+        }
         internal static string Sha(string plik)
         {
             using (var s = new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20)) using (var h = SHA256.Create())
@@ -89,10 +117,11 @@ namespace VelivoSchowek
         internal static bool Skanuj(Folder f)
         {
             if (!Directory.Exists(f.Sciezka)) { Problemy[f.Id] = "Nie ma folderu " + f.Sciezka; return false; }
+            if (NiedozwolonyRoot(f.Sciezka) is string zly) { Problemy[f.Id] = zly; return false; }
             Problemy.TryRemove(f.Id, out _);
             var idx = Indeks(f); bool zm = false; var jest = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var root = Path.GetFullPath(f.Sciezka).TrimEnd('\\') + "\\";
-            IEnumerable<string> pliki; try { pliki = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList(); } catch (Exception ex) { Problemy[f.Id] = "Nie mogę przejrzeć folderu: " + ex.Message; return false; }
+            var pliki = new List<string>(); Zbierz(root, pliki);
             foreach (var pl in pliki)
             {
                 var rel = pl.Substring(root.Length).Replace('\\', '/'); if (Pomin(rel)) continue;

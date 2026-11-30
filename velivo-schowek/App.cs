@@ -173,6 +173,15 @@ namespace VelivoSchowek
             var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.4)); t.Triggers.Add(off); return t;
         }
         static Button Btn(string t, Action a, Brush bg = null, string tip = null) { var b = new Button { Content = t, Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 6, 6), Foreground = Fg, Background = bg ?? Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon(), ToolTip = tip }; b.Click += (s, e) => a(); return b; }
+        static Style StylZakladki()
+        {
+            var st = new Style(typeof(TabItem)); var t = new ControlTemplate(typeof(TabItem));
+            var bd = new FrameworkElementFactory(typeof(Border), "bd"); bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(7)); bd.SetValue(Border.PaddingProperty, new Thickness(14, 6, 14, 6)); bd.SetValue(Border.MarginProperty, new Thickness(0, 0, 6, 0)); bd.SetValue(Border.BackgroundProperty, Hover);
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(ContentPresenter.ContentSourceProperty, "Header"); bd.AppendChild(cp); t.VisualTree = bd;
+            var sel = new Trigger { Property = TabItem.IsSelectedProperty, Value = true }; sel.Setters.Add(new Setter(Border.BackgroundProperty, Accent, "bd")); t.Triggers.Add(sel);
+            st.Setters.Add(new Setter(Control.TemplateProperty, t)); st.Setters.Add(new Setter(Control.ForegroundProperty, Fg)); st.Setters.Add(new Setter(Control.CursorProperty, Cursors.Hand));
+            return st;
+        }
         static Border Kafel() => new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
 
         TabControl zakladki; Border hero; TextBlock hT, hD; Border pasek, pasekTlo; FrameworkElement kolko; StackPanel urz, foldery, transfery, zapr, schLista; TextBox szukaj; WrapPanel parBox; string filtr = "all";
@@ -201,7 +210,7 @@ namespace VelivoSchowek
             hero = new Border { Background = Card, CornerRadius = new CornerRadius(9), Padding = new Thickness(12), Margin = new Thickness(0, 10, 0, 8), Child = hd }; top.Children.Add(hero);
             urz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) }; top.Children.Add(new ScrollViewer { Content = urz, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
             parBox = new WrapPanel(); top.Children.Add(parBox);
-            zakladki = new TabControl { Background = Bg, BorderThickness = new Thickness(0), Margin = new Thickness(0, 6, 0, 0) };
+            zakladki = new TabControl { Background = Bg, BorderThickness = new Thickness(0), Margin = new Thickness(0, 6, 0, 0), ItemContainerStyle = StylZakladki() };
             zakladki.Items.Add(new TabItem { Header = "📁 Wspólne foldery", Content = ZakFoldery() });
             zakladki.Items.Add(new TabItem { Header = "📋 Schowek", Content = ZakSchowek() });
             zakladki.Items.Add(new TabItem { Header = "⚙ Ustawienia", Content = ZakUstawienia() });
@@ -332,8 +341,7 @@ namespace VelivoSchowek
             Mi(f.Wstrzymany ? "▶ Wznów ten folder" : "⏸ Wstrzymaj ten folder", () => { f.Wstrzymany = !f.Wstrzymany; Foldery.Zapisz(); Foldery.Popchnij(); Odswiez(); });
             Mi("📂 Zmień miejsce na tym komputerze…", () =>
             {
-                using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Nowe miejsce folderu „" + f.Nazwa + "” na tym komputerze (zawartość zostanie połączona – nic nie jest usuwane)" })
-                    if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) { f.Sciezka = d.SelectedPath; Foldery.ZapomnijIndeks(f); Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); Odswiez(); }
+                var p = WybierzMiejsce(f.Nazwa); if (p != null) { f.Sciezka = p; Foldery.ZapomnijIndeks(f); Foldery.Problemy.TryRemove(f.Id, out _); Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); sigF = null; Odswiez(); }
             });
             Mi("✕ Przestań udostępniać (pliki zostają)", () =>
             {
@@ -348,6 +356,7 @@ namespace VelivoSchowek
             using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Folder, który ma być taki sam na moich komputerach (może mieć już pliki)" })
             {
                 if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                if (Foldery.NiedozwolonyRoot(d.SelectedPath) is string zly) { MessageBox.Show(win, zly.Replace(" (⋯ → Zmień miejsce)", ""), "Velivo Schowek"); return; }
                 var f = new Folder { Id = Guid.NewGuid().ToString("N"), Nazwa = Path.GetFileName(d.SelectedPath.TrimEnd('\\')), Sciezka = d.SelectedPath };
                 lock (Foldery.Zamek) { if (Foldery.Lista.Any(x => string.Equals(x.Sciezka, f.Sciezka, StringComparison.OrdinalIgnoreCase))) return; Foldery.Lista.Add(f); }
                 Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); Odswiez();
@@ -357,9 +366,7 @@ namespace VelivoSchowek
         // 📨 folder z innego komputera: miejsce, podsumowanie (nic nie jest usuwane), potem łączenie
         async void Przyjmij(string id, string n, Siec.Urz od)
         {
-            string path;
-            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Gdzie zapisać folder „" + n + "” na tym komputerze? Może to być folder, który już ma pliki – zawartość zostanie połączona." })
-            { if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return; path = d.SelectedPath; }
+            var path = WybierzMiejsce(n); if (path == null) return;
             var f = new Folder { Id = id, Nazwa = n, Sciezka = path };
             hD.Text = "Liczę, co się stanie…";
             string pods; try { pods = await Task.Run(() => Foldery.Podsumowanie(f, od)); } catch (Exception ex) { Foldery.ZapomnijIndeks(f); MessageBox.Show(win, "Nie udało się sprawdzić folderu na " + od.Nazwa + ": " + ex.Message, "Velivo Schowek"); return; }
@@ -367,6 +374,18 @@ namespace VelivoSchowek
             lock (Foldery.Zamek) Foldery.Lista.Add(f); Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); Odswiez();
         }
 
+        // 📂 miejsce folderu z innego komputera: wybierasz, GDZIE (np. D:\\) - powstaje D:\\<nazwa>; wybrany folder o tej nazwie (z plikami) - zawartość łączona
+        string WybierzMiejsce(string n)
+        {
+            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Gdzie ma być folder „" + n + "” na tym komputerze? Wybierz miejsce (np. D:\\) – powstanie w nim folder „" + n + "”. Możesz też wskazać istniejący folder o tej nazwie – zawartość zostanie połączona." })
+            {
+                if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+                var p = d.SelectedPath.TrimEnd('\\'); if (p.Length <= 2) p += "\\";
+                if (!string.Equals(Path.GetFileName(p.TrimEnd('\\')), n, StringComparison.OrdinalIgnoreCase)) p = Path.Combine(p, n);
+                if (Foldery.NiedozwolonyRoot(p) is string zly) { MessageBox.Show(win, zly, "Velivo Schowek"); return null; }
+                Directory.CreateDirectory(p); return p;
+            }
+        }
         // 🔗 potwierdzenie kodu parowania - na obu komputerach
         void PytajKod(string n, string kod, Action<bool> odp)
         {

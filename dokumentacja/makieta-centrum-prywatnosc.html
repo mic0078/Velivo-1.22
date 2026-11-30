@@ -1,0 +1,32 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Prywatność – makieta</title>
+<style>
+body{margin:0;background:#0f1115;color:#e8ebf0;font:13px "Segoe UI",system-ui,sans-serif;padding:16px}
+.win{max-width:760px;background:#14171d;border:1px solid #2a3040;border-radius:8px;padding:16px}
+h2{margin:0 0 2px;font-size:17px}.o{color:#8a93a3;margin:0 0 12px;font-size:12px;line-height:1.45}
+.top{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tile{background:#1b1f28;border-radius:8px;padding:9px 12px;flex:1;min-width:150px}.tile b{font-size:18px}.tile span{color:#8a93a3;font-size:11.5px;display:block}
+.row{display:flex;align-items:center;gap:10px;background:#1b1f28;border-radius:8px;padding:9px 12px;margin-bottom:6px}
+.st{width:118px;font-weight:600;font-size:12px}.ok{color:#4ade80}.bad{color:#f87171}.na{color:#8a93a3}
+.t{flex:1}.t b{font-weight:600}.t span{display:block;color:#8a93a3;font-size:11.5px;margin-top:2px}
+.sw{width:38px;height:20px;border-radius:10px;background:#3a4252;position:relative;flex:none}.sw.on{background:#2f7de1}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff}.sw.on:after{left:21px}
+.btns{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}.b{background:#252b38;border-radius:5px;padding:7px 13px}.b.a{background:#2f7de1}
+.note{margin-top:12px;background:#1d1a10;border:1px solid #5a4a1a;border-radius:7px;padding:9px 12px;color:#e8d9a8;font-size:12px;line-height:1.45}
+</style></head><body><div class="win">
+<h2>🔒 Prywatność – śledzenie przez Microsoft</h2>
+<p class="o">Co Windows wysyła do Microsoftu i co możesz wyłączyć. Stan każdej pozycji Centrum odczytuje z systemu (nie zgaduje). Zmiany wymagają zgody administratora 🔑. Każdą da się cofnąć.</p>
+<div class="top">
+<div class="tile"><b class="ok">5 z 7</b><span>zablokowane</span></div>
+<div class="tile"><b class="bad">1</b><span>wróciło po aktualizacji Windows 24.11 – <u>zablokuj znowu</u></span></div>
+<div class="tile"><b>Windows 11 Pro</b><span>najniższy możliwy poziom: „wymagane”</span></div>
+</div>
+<div class="row"><div class="st ok">✓ zablokowane</div><div class="t"><b>Usługa telemetrii (DiagTrack)</b><span>Wysyłanie danych o działaniu komputera do Microsoftu – usługa zatrzymana i wyłączona.</span></div><div class="sw on"></div></div>
+<div class="row"><div class="st ok">✓ najniżej</div><div class="t"><b>Dane diagnostyczne</b><span>Ustawione na „wymagane” – mniej się w Windows Home/Pro nie da (zero tylko w Enterprise/Education).</span></div><div class="sw on"></div></div>
+<div class="row"><div class="st ok">✓ zablokowane</div><div class="t"><b>Identyfikator reklamowy</b><span>Programy nie dopasowują reklam do Ciebie.</span></div><div class="sw on"></div></div>
+<div class="row"><div class="st bad">✗ wróciło</div><div class="t"><b>Historia działań i dopasowane środowiska</b><span>Windows włączył ją znowu po aktualizacji – zapisuje, czego używasz, i podpowiada na tej podstawie.</span></div><div class="sw"></div></div>
+<div class="row"><div class="st ok">✓ zablokowane</div><div class="t"><b>Bing w wyszukiwaniu Start</b><span>To, co wpisujesz w Start, nie idzie do internetu – szuka tylko w komputerze.</span></div><div class="sw on"></div></div>
+<div class="row"><div class="st ok">✓ zablokowane</div><div class="t"><b>Copilot</b><span>Asystent Microsoftu wyłączony.</span></div><div class="sw on"></div></div>
+<div class="row"><div class="st na">– brak</div><div class="t"><b>Recall (zrzuty ekranu co kilka sekund)</b><span>Ten Windows go nie ma – nie ma czego wyłączać.</span></div><div class="sw" style="opacity:.35"></div></div>
+<div class="btns"><div class="b a">🔒 Zablokuj wszystko</div><div class="b">↺ Przywróć ustawienia Windows</div><div class="b">🔄 Sprawdź teraz</div></div>
+<div class="note">⚠ Nie blokuje Windows Update ani sprawdzania licencji – ich wyłączenie psuje system i bezpieczeństwo. Duża aktualizacja Windows może coś przywrócić – Centrum sprawdza po każdej i pokazuje, co wróciło.</div>
+</div></body></html>

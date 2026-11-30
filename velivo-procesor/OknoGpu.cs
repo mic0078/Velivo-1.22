@@ -78,42 +78,13 @@ namespace VelivoProcesor
             cbP.Click += (a2, e2) => { s.Put("gpu-z-procesorem", cbP.IsChecked == true ? "1" : "0"); odsw?.Invoke(); }; au.Children.Add(cbP);
             // 📈 wykres z ostatnich 5 minut
             var wk = new StackPanel(); root.Children.Add(Box(wk));
-            // makieta-procesor-wykres-karty.html, wariant B: jeden wykres, lewa oś °C i W (0–100), prawa oś MHz, siatka co minutę; wartości po najechaniu kursorem (właściciel)
-            Brush cZ = B(0x7C, 0x9C, 0xFF), cT = B(0xFB, 0x92, 0x3C), cM = Zielony;
-            var tyt = T("", 13.5, Fg, FontWeights.SemiBold); tyt.Inlines.Add(new System.Windows.Documents.Run("📈 Ostatnie 5 minut "));
-            foreach (var (n, c) in new[] { ("━ zegar", cZ), ("━ temperatura", cT), ("━ pobór mocy", cM) }) { tyt.Inlines.Add(new System.Windows.Documents.Run(" " + n) { Foreground = c, FontSize = 12 }); }
-            tyt.Inlines.Add(new System.Windows.Documents.Run("   lewa oś: °C i W, prawa: MHz · najedź kursorem – wartości") { Foreground = Dim, FontSize = 11, FontWeight = FontWeights.Normal }); wk.Children.Add(tyt);
+            var tyt = GpuTytul(); wk.Children.Add(tyt);
             var cv = new Canvas { Height = 150, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 0) }; wk.Children.Add(cv);
             double hoverX = -1;   // kursor nad wykresem (−1 = nie)
             cv.Background = Brushes.Transparent;   // zdarzenia myszy także nad pustym miejscem
             cv.MouseMove += (a2, e2) => { hoverX = e2.GetPosition(cv).X; Wykres(); };
             cv.MouseLeave += (a2, e2) => { hoverX = -1; Wykres(); };
-            void Wykres()
-            {
-                double W = cv.ActualWidth; if (W <= 0) return; cv.Children.Clear();
-                const double x0 = 30, y0 = 6, h = 118; double w = W - x0 - 46; int n = Math.Min(Nv.HIle, Nv.HN);
-                double zmax = Math.Max(1000, Math.Ceiling((Nv.Ost?.ZegarMax > 0 ? Nv.Ost.ZegarMax : 2000) / 100) * 100), zmin = 300;
-                TextBlock Napis(string t, Brush c, double x, double y, bool prawo = false, double size = 10, bool gr = false) { var b = T(t, size, c, gr ? FontWeights.SemiBold : FontWeights.Normal); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, prawo ? x - b.DesiredSize.Width : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); cv.Children.Add(b); return b; }
-                void Kreska(double xa, double ya, double xb, double yb) => cv.Children.Add(new System.Windows.Shapes.Line { X1 = xa, Y1 = ya, X2 = xb, Y2 = yb, Stroke = B(0x20, 0x28, 0x38), StrokeThickness = 1 });
-                for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); }
-                for (int k = 0; k <= 5; k++) { double x = x0 + k * w / 5; if (k > 0 && k < 5) Kreska(x, y0, x, y0 + h); var o = Napis(k == 5 ? "teraz" : "−" + (5 - k) + " min", Dim, x, y0 + h + 12); Canvas.SetLeft(o, x - (k == 0 ? 0 : k == 5 ? o.DesiredSize.Width : o.DesiredSize.Width / 2)); }
-                if (n == 0) return;
-                double V(double[] a, int i) => a[(Nv.HPos - n + i + Nv.HN * 2) % Nv.HN];   // i = 0 … n-1, najstarszy pierwszy
-                double X(int i) => x0 + w - (n - 1 - i) * w / (Nv.HN - 1);   // „teraz” zawsze przy prawej krawędzi
-                double Y(double v, double lo, double hi) => y0 + h - h * Math.Max(0, Math.Min(1, (v - lo) / (hi - lo)));
-                void Linia(double[] a, Brush c, double lo, double hi) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), Y(V(a, i), lo, hi))); cv.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = c, StrokeThickness = 1.5 }); }
-                Linia(Nv.HZeg, cZ, zmin, zmax); Linia(Nv.HTemp, cT, 0, 100); Linia(Nv.HMoc, cM, 0, 100);
-                // 🖱 wartości tylko po najechaniu kursorem: pionowa linia i okienko z liczbami z tamtej chwili
-                if (hoverX < x0 || hoverX > x0 + w) return;
-                int hi = (int)Math.Round((n - 1) - (x0 + w - hoverX) * (Nv.HN - 1) / w); if (hi < 0 || hi >= n) return;
-                double xk = X(hi); cv.Children.Add(new System.Windows.Shapes.Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = y0 + h, Stroke = Fg, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 } });
-                int sek = n - 1 - hi; var tb = T("", 12, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
-                tb.Inlines.Add(new System.Windows.Documents.Run((sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") + "\n") { Foreground = Dim, FontWeight = FontWeights.Normal });
-                foreach (var (a, c, j) in new[] { (Nv.HZeg, cZ, " MHz"), (Nv.HTemp, cT, " °C"), (Nv.HMoc, cM, " W") }) { tb.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = c }); tb.Inlines.Add(new System.Windows.Documents.Run(V(a, hi).ToString("0") + j + (j == " W" ? "" : "\n"))); }
-                var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
-                bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 4); cv.Children.Add(bx);
-            }
+            void Wykres() => RysujGpu(cv, hoverX);
 
             // zapamiętany profil programu (dla Auto)
             var ap = new StackPanel(); root.Children.Add(Box(ap));
@@ -168,6 +139,44 @@ namespace VelivoProcesor
             var tm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; tm.Tick += (a, e) => Odczytaj(); tm.Start();
             gpuWin.Closed += (a, e) => { tm.Stop(); gpuWin = null; };
             gpuWin.Content = root; gpuWin.Show();
+        }
+
+        // 📈 wykres karty z ostatnich 5 minut (makieta-procesor-wykres-karty.html, wariant B): okno karty i widżet na pulpicie
+        static readonly Brush GzZ = B(0x7C, 0x9C, 0xFF), GzT = B(0xFB, 0x92, 0x3C);
+        TextBlock GpuTytul()
+        {
+            Brush cZ = GzZ, cT = GzT, cM = Zielony;
+            var tyt = T("", 13.5, Fg, FontWeights.SemiBold); tyt.Inlines.Add(new System.Windows.Documents.Run("📈 Ostatnie 5 minut "));
+            foreach (var (n, c) in new[] { ("━ zegar", cZ), ("━ temperatura", cT), ("━ pobór mocy", cM) }) { tyt.Inlines.Add(new System.Windows.Documents.Run(" " + n) { Foreground = c, FontSize = 12 }); }
+            tyt.Inlines.Add(new System.Windows.Documents.Run("   lewa oś: °C i W, prawa: MHz · najedź kursorem – wartości") { Foreground = Dim, FontSize = 11, FontWeight = FontWeights.Normal });
+            return tyt;
+        }
+        void RysujGpu(Canvas cv, double hoverX)
+        {
+            Brush cZ = GzZ, cT = GzT, cM = Zielony;
+            double W = cv.ActualWidth; if (W <= 0) return; cv.Children.Clear();
+            const double x0 = 30, y0 = 6, h = 118; double w = W - x0 - 46; int n = Math.Min(Nv.HIle, Nv.HN);
+            double zmax = Math.Max(1000, Math.Ceiling((Nv.Ost?.ZegarMax > 0 ? Nv.Ost.ZegarMax : 2000) / 100) * 100), zmin = 300;
+            TextBlock Napis(string t, Brush c, double x, double y, bool prawo = false, double size = 10, bool gr = false) { var b = T(t, size, c, gr ? FontWeights.SemiBold : FontWeights.Normal); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, prawo ? x - b.DesiredSize.Width : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); cv.Children.Add(b); return b; }
+            void Kreska(double xa, double ya, double xb, double yb) => cv.Children.Add(new System.Windows.Shapes.Line { X1 = xa, Y1 = ya, X2 = xb, Y2 = yb, Stroke = B(0x20, 0x28, 0x38), StrokeThickness = 1 });
+            for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); }
+            for (int k = 0; k <= 5; k++) { double x = x0 + k * w / 5; if (k > 0 && k < 5) Kreska(x, y0, x, y0 + h); var o = Napis(k == 5 ? "teraz" : "−" + (5 - k) + " min", Dim, x, y0 + h + 12); Canvas.SetLeft(o, x - (k == 0 ? 0 : k == 5 ? o.DesiredSize.Width : o.DesiredSize.Width / 2)); }
+            if (n == 0) return;
+            double V(double[] a, int i) => a[(Nv.HPos - n + i + Nv.HN * 2) % Nv.HN];   // i = 0 … n-1, najstarszy pierwszy
+            double X(int i) => x0 + w - (n - 1 - i) * w / (Nv.HN - 1);   // „teraz” zawsze przy prawej krawędzi
+            double Y(double v, double lo, double hi) => y0 + h - h * Math.Max(0, Math.Min(1, (v - lo) / (hi - lo)));
+            void Linia(double[] a, Brush c, double lo, double hi) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), Y(V(a, i), lo, hi))); cv.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = c, StrokeThickness = 1.5 }); }
+            Linia(Nv.HZeg, cZ, zmin, zmax); Linia(Nv.HTemp, cT, 0, 100); Linia(Nv.HMoc, cM, 0, 100);
+            // 🖱 wartości tylko po najechaniu kursorem: pionowa linia i okienko z liczbami z tamtej chwili
+            if (hoverX < x0 || hoverX > x0 + w) return;
+            int hi = (int)Math.Round((n - 1) - (x0 + w - hoverX) * (Nv.HN - 1) / w); if (hi < 0 || hi >= n) return;
+            double xk = X(hi); cv.Children.Add(new System.Windows.Shapes.Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = y0 + h, Stroke = Fg, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 } });
+            int sek = n - 1 - hi; var tb = T("", 12, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
+            tb.Inlines.Add(new System.Windows.Documents.Run((sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") + "\n") { Foreground = Dim, FontWeight = FontWeights.Normal });
+            foreach (var (a, c, j) in new[] { (Nv.HZeg, cZ, " MHz"), (Nv.HTemp, cT, " °C"), (Nv.HMoc, cM, " W") }) { tb.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = c }); tb.Inlines.Add(new System.Windows.Documents.Run(V(a, hi).ToString("0") + j + (j == " W" ? "" : "\n"))); }
+            var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
+            bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 4); cv.Children.Add(bx);
         }
     }
 }

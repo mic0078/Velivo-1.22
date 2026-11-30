@@ -122,7 +122,7 @@ namespace VelivoProcesor
             dt.Tick += (a, e) => { try { var ic = dioda.Krok(ost.Cpu, System.Windows.Forms.SystemInformation.SmallIconSize.Width); if (ic != null && tray.Visible) tray.Icon = ic; } catch (Exception) { } };
             dt.Start();
             new Thread(Petla) { IsBackground = true, Name = "Velivo Procesor", Priority = ThreadPriority.AboveNormal }.Start();
-            if (s.Get("widzet") == "1") Widzet(true);   // 📈 widżet wraca po ponownym uruchomieniu
+            foreach (var k in new[] { "cpu", "gpu" }) if (s.Get(WidKlucz(k)) == "1" && (k != "gpu" || Nv.Otworz())) Widzet(k, true);   // 📈 widżety wracają po ponownym uruchomieniu
             if (!ukryty) Pokaz();
         }
 
@@ -211,7 +211,9 @@ namespace VelivoProcesor
             grIt.Click += (a, e) => s.Put("tryb-gry", s.Get("tryb-gry", "1") == "1" ? "0" : "1"); m.Items.Add(grIt);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             var wiIt = new System.Windows.Forms.ToolStripMenuItem("📈 Widżet z wykresem na pulpicie") { ToolTipText = "Wykres „Ostatnie 2 minuty” w małym okienku na pulpicie – przeciągnij, gdzie chcesz; prawy przycisk na widżecie – ustawienia" };
-            wiIt.Click += (a, e) => Widzet(widzet == null || !widzet.IsVisible); m.Items.Add(wiIt);
+            wiIt.Click += (a, e) => Widzet("cpu", !WidzetWidac("cpu")); m.Items.Add(wiIt);
+            var wgIt = new System.Windows.Forms.ToolStripMenuItem("📈 Widżet z wykresem karty graficznej") { ToolTipText = "Wykres „Ostatnie 5 minut” karty (zegar, temperatura, pobór mocy) w małym okienku na pulpicie" };
+            wgIt.Click += (a, e) => Widzet("gpu", !WidzetWidac("gpu")); m.Items.Add(wgIt);
             m.Items.Add("🪟 Otwórz okno", null, (a, e) => Pokaz());
             m.Items.Add("🤖 Jak myśli AI", null, (a, e) => OknoAi());
             m.Items.Add("↺ Przywróć ustawienia domyślne Windows", null, (a, e) => Domyslne());
@@ -220,7 +222,7 @@ namespace VelivoProcesor
             {
                 stan.Text = "Velivo Procesor · " + (s.Get("tryb") == "pauza" ? "wstrzymany" : s.Get("tryb") == "windows" ? "ustawienia Windows" : (s.Auto ? "Auto · " : "") + Silnik.Nazwa(s.Obecny)) + (ost.Temp > 0 ? " · " + ost.Temp.ToString("0") + " °C" : "");
                 foreach (var it in m.Items.OfType<System.Windows.Forms.ToolStripMenuItem>()) if (it.Tag is string k) it.Checked = s.Get("tryb", "auto") == k;
-                pbIt.Checked = s.Get("probalance", "1") == "1"; wiIt.Checked = widzet != null && widzet.IsVisible;
+                pbIt.Checked = s.Get("probalance", "1") == "1"; wiIt.Checked = WidzetWidac("cpu"); wgIt.Checked = WidzetWidac("gpu"); wgIt.Visible = Nv.Otworz();   // wykres karty - tylko NVIDIA (historia z biblioteki karty)
                 grIt.Checked = s.Get("tryb-gry", "1") == "1"; grIt.Text = "🎮 Tryb gry – w trakcie gry system spokojniej" + (TrybGry.Wlaczony ? " (teraz: " + TrybGry.Gra + ")" : "");
             };
             return m;
@@ -426,7 +428,7 @@ namespace VelivoProcesor
                 warn.Visibility = (inne.Count > 0 || obce >= 3) && tryb != "pauza" && tryb != "windows" ? Visibility.Visible : Visibility.Collapsed; warnSig = "";
             }
             if (tray != null) tray.Text = ("Velivo Procesor · " + (tryb == "windows" ? "Windows" : Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %");
-            if (widzet != null && widzet.IsVisible) Rysuj(wCanvas, wKursor);   // 📈 widżet na pulpicie - także przy schowanym oknie
+            WidzetyRysuj();   // 📈 widżety na pulpicie - także przy schowanym oknie
             if (!win.IsVisible) return;   // schowane okno nie rysuje (bez pracy w tle)
             Rysuj(wykres, wykresKursor);
             var pr = s.ProgramyDane().OrderByDescending(x => x.Zawsze || x.StudioOn || x.Prio != 0).ThenByDescending(x => x.N).ToList();
@@ -608,7 +610,7 @@ namespace VelivoProcesor
                 lg.Inlines.Add(c == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = c });
             return lg;
         }
-        void RysujWykres() { Rysuj(wykres, wykresKursor); if (widzet != null && widzet.IsVisible) Rysuj(wCanvas, wKursor); }
+        void RysujWykres() => Rysuj(wykres, wykresKursor);
         void Rysuj(Canvas cv, double kur)
         {
             cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
@@ -676,38 +678,44 @@ namespace VelivoProcesor
             bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(bx, xk + 10 + bx.DesiredSize.Width > x0 + w ? xk - 10 - bx.DesiredSize.Width : xk + 10); Canvas.SetTop(bx, y0 + 2); cv.Children.Add(bx);
         }
-        // 📈 widżet na pulpicie: ten sam wykres „Ostatnie 2 minuty” co w oknie (z legendą i wartościami po najechaniu), przeciągany, pozycja i „na wierzchu” zapamiętane
-        Window widzet; Canvas wCanvas; double wKursor = -1;
-        void Widzet(bool on)
+        // 📈 widżety na pulpicie: te same wykresy co w oknach - „Ostatnie 2 minuty” (procesor) i „Ostatnie 5 minut” (karta NVIDIA); z legendą i wartościami
+        //    po najechaniu, przeciągane, pozycja i „na wierzchu” zapamiętane osobno dla każdego, odświeżane co sekundę także przy schowanym oknie
+        sealed class Wid { public Window W; public Action Rys; }
+        readonly Dictionary<string, Wid> widzety = new Dictionary<string, Wid>();
+        static string WidKlucz(string k) => k == "cpu" ? "widzet" : "widzet-" + k;
+        bool WidzetWidac(string k) => widzety.TryGetValue(k, out var x) && x.W.IsVisible;
+        void WidzetyRysuj() { foreach (var x in widzety.Values) if (x.W.IsVisible) x.Rys(); }
+        void Widzet(string k, bool on)
         {
-            s.Put("widzet", on ? "1" : "0");
-            if (!on) { widzet?.Hide(); return; }
-            if (widzet == null)
+            var p = WidKlucz(k); s.Put(p, on ? "1" : "0");
+            if (!on) { if (widzety.TryGetValue(k, out var z)) z.W.Hide(); return; }
+            if (!widzety.TryGetValue(k, out var wd))
             {
-                var sp = new StackPanel();
-                var hd = T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold); sp.Children.Add(hd);
-                wCanvas = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; sp.Children.Add(wCanvas);
-                wCanvas.MouseMove += (a, e) => { wKursor = e.GetPosition(wCanvas).X; Rysuj(wCanvas, wKursor); }; wCanvas.MouseLeave += (a, e) => { wKursor = -1; Rysuj(wCanvas, wKursor); };
-                wCanvas.SizeChanged += (a, e) => Rysuj(wCanvas, wKursor);
-                sp.Children.Add(Legenda());
+                var sp = new StackPanel(); double kur = -1; Canvas cv; double W;
+                if (k == "gpu") { sp.Children.Add(GpuTytul()); cv = new Canvas { Height = 150, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent }; sp.Children.Add(cv); W = 630; }
+                else { sp.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); cv = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; sp.Children.Add(cv); sp.Children.Add(Legenda()); W = 390; }
+                wd = new Wid(); widzety[k] = wd;
+                wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur); else Rysuj(cv, kur); };
+                cv.MouseMove += (a, e) => { kur = e.GetPosition(cv).X; wd.Rys(); }; cv.MouseLeave += (a, e) => { kur = -1; wd.Rys(); }; cv.SizeChanged += (a, e) => wd.Rys();
                 var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Child = sp };
-                double.TryParse(s.Get("widzet-x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x);
-                double.TryParse(s.Get("widzet-y"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y);
-                var wa = SystemParameters.WorkArea; const double W = 390;
-                bool jest = s.Get("widzet-x") != null && x > SystemParameters.VirtualScreenLeft - 100 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50 && y > SystemParameters.VirtualScreenTop - 20 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
-                widzet = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Width = W, SizeToContent = SizeToContent.Height,
-                    Topmost = s.Get("widzet-wierzch", "1") == "1", Title = "Velivo Procesor – wykres", Content = bx, Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16, WindowStartupLocation = WindowStartupLocation.Manual };
-                bx.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) { Pokaz(); return; } try { widzet.DragMove(); } catch (Exception) { } s.Put("widzet-x", widzet.Left.ToString(System.Globalization.CultureInfo.InvariantCulture)); s.Put("widzet-y", widzet.Top.ToString(System.Globalization.CultureInfo.InvariantCulture)); };
-                bx.ToolTip = "Przeciągnij – przesuń · dwuklik – okno Velivo Procesor · prawy przycisk – ustawienia";
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                bool okX = double.TryParse(s.Get(p + "-x"), System.Globalization.NumberStyles.Float, ci, out var x), okY = double.TryParse(s.Get(p + "-y"), System.Globalization.NumberStyles.Float, ci, out var y);
+                var wa = SystemParameters.WorkArea;
+                bool jest = okX && okY && x > SystemParameters.VirtualScreenLeft - 100 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50 && y > SystemParameters.VirtualScreenTop - 20 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
+                var w = wd.W = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Width = W, SizeToContent = SizeToContent.Height,
+                    Topmost = s.Get(p + "-wierzch", "1") == "1", Title = k == "gpu" ? "Velivo Procesor – wykres karty" : "Velivo Procesor – wykres", Content = bx, WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = jest ? x : wa.Right - W - 16, Top = jest ? y : wa.Top + 16 + (k == "gpu" ? 260 : 0) };
+                bx.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) { if (k == "gpu") OknoGpu(); else Pokaz(); return; } try { w.DragMove(); } catch (Exception) { } s.Put(p + "-x", w.Left.ToString(ci)); s.Put(p + "-y", w.Top.ToString(ci)); };
+                bx.ToolTip = "Przeciągnij – przesuń · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
                 var cm = new ContextMenu();
                 MenuItem Mi(string h, Action a2) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a2(); cm.Items.Add(i); return i; }
-                var top = Mi("Zawsze na wierzchu", () => { widzet.Topmost = !widzet.Topmost; s.Put("widzet-wierzch", widzet.Topmost ? "1" : "0"); }); top.IsCheckable = true;
-                cm.Opened += (o, e) => top.IsChecked = widzet.Topmost;
-                Mi("🪟 Otwórz okno Velivo Procesor", Pokaz);
-                Mi("✕ Schowaj widżet", () => Widzet(false));
+                var top = Mi("Zawsze na wierzchu", () => { w.Topmost = !w.Topmost; s.Put(p + "-wierzch", w.Topmost ? "1" : "0"); }); top.IsCheckable = true;
+                cm.Opened += (o, e) => top.IsChecked = w.Topmost;
+                if (k == "gpu") Mi("🎮 Otwórz okno karty graficznej", OknoGpu); else Mi("🪟 Otwórz okno Velivo Procesor", Pokaz);
+                Mi("✕ Schowaj widżet", () => Widzet(k, false));
                 bx.ContextMenu = cm;
             }
-            widzet.Show(); Rysuj(wCanvas, wKursor);
+            wd.W.Show(); wd.Rys();
         }
         // krzywa przez punkty (Catmull-Rom → Béziera): gładkie przejścia zamiast kantów, bez wychodzenia poza wykres
         static Geometry Gladka(PointCollection p, double gora, double dol)

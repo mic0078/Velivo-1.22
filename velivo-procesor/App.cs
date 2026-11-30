@@ -665,8 +665,7 @@ namespace VelivoProcesor
                     cv.Children.Add(new System.Windows.Shapes.Path { Data = Gladka(pl.Points, y0, y0 + h), Stroke = pl.Stroke, StrokeThickness = pl.StrokeThickness, StrokeDashArray = pl.StrokeDashArray, Opacity = pl.Opacity,
                         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
             // 🖱 kursor: pionowa linia i okienko z wartościami z tamtej chwili
-            if (mini) InfoMini(cv, null, 0);
-            if (kur < x0 || kur > x0 + w) return;
+            if (kur < x0 || kur > x0 + w) { if (mini) InfoMini(cv, null, 0); return; }   // okienko chowane tylko, gdy kursor zszedł (wcześniej co ruch: zamknij-otwórz = mruganie)
             int hi = (int)Math.Round((kur - x0) * (n - 1) / w), jh = (hPos + hi) % n, sek = n - 1 - hi; double xk = X(hi);
             cv.Children.Add(new Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = d0 + dH, Stroke = Fg, StrokeDashArray = new DoubleCollection { 3, 2 } });
             var tb = T("", 11.5, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
@@ -693,9 +692,12 @@ namespace VelivoProcesor
             var pp = cv.Tag as System.Windows.Controls.Primitives.Popup;
             if (bx == null) { if (pp != null) pp.IsOpen = false; return; }
             if (pp == null) cv.Tag = pp = new System.Windows.Controls.Primitives.Popup { PlacementTarget = cv, Placement = System.Windows.Controls.Primitives.PlacementMode.Relative, AllowsTransparency = true, StaysOpen = true, IsHitTestVisible = false };
-            pp.Child = bx; bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            pp.HorizontalOffset = Math.Max(0, Math.Min(xk - bx.DesiredSize.Width / 2, cv.ActualWidth - bx.DesiredSize.Width)); pp.VerticalOffset = cv.ActualHeight + 8;
-            pp.IsOpen = true;
+            pp.Child = bx; bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); double ph = bx.DesiredSize.Height;
+            // nigdy na widżecie ani pod kursorem: pod widżetem, a gdy brak miejsca (pasek zadań) - nad nim
+            var w = Window.GetWindow(cv); bool pod = w == null || w.Top + w.ActualHeight + ph + 10 <= SystemParameters.WorkArea.Bottom;
+            pp.HorizontalOffset = Math.Max(0, Math.Min(xk - bx.DesiredSize.Width / 2, cv.ActualWidth - bx.DesiredSize.Width));
+            pp.VerticalOffset = pod ? cv.ActualHeight + 8 : -ph - 8;
+            if (!pp.IsOpen) pp.IsOpen = true;
         }
         static string WidKlucz(string k) => k == "cpu" ? "widzet" : "widzet-" + k;
         bool WidzetWidac(string k) => widzety.TryGetValue(k, out var x) && x.W.IsVisible;
@@ -724,11 +726,12 @@ namespace VelivoProcesor
                 w.IsVisibleChanged += (a, e) => { if (!w.IsVisible) InfoMini(cv, null, 0); };   // schowany widżet - bez wiszącego okienka z wartościami
                 // 🧲 przeciąganie z magnesem (wspólny dla wszystkich widżetów Velivo - src/WidzetMagnes.cs)
                 Velivo.WidzetMagnes.Podlacz(w, (l, t) => { s.Put(p + "-x", l.ToString(ci)); s.Put(p + "-y", t.ToString(ci)); }, () => { if (k == "gpu") OknoGpu(); else Pokaz(); });
-                bx.ToolTip = "Przeciągnij – przesuń · rolka myszki – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty graficznej" : "okno Velivo Procesor") + " · prawy przycisk – ustawienia";
                 // 🖱 rolka: przezroczystość 25–100 % (zapamiętana osobno dla każdego widżetu)
                 w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;
                 bx.MouseWheel += (a, e) => { w.Opacity = Math.Round(Math.Max(0.25, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.05 : -0.05))), 2); s.Put(p + "-przezr", w.Opacity.ToString(ci)); e.Handled = true; };
-                var cm = new ContextMenu();
+                var cm = new ContextMenu();   // podpowiedź w menu, nie jako dymek nad wykresem (mrugał przy każdym ruchu myszki)
+                cm.Items.Add(new MenuItem { Header = "Przeciągnij – przesuń (przykleja się) · rolka – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty" : "okno programu"), IsEnabled = false });
+                cm.Items.Add(new Separator());
                 MenuItem Mi(string h, Action a2) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a2(); cm.Items.Add(i); return i; }
                 var top = Mi("Zawsze na wierzchu", () => { w.Topmost = !w.Topmost; s.Put(p + "-wierzch", w.Topmost ? "1" : "0"); }); top.IsCheckable = true;
                 cm.Opened += (o, e) => top.IsChecked = w.Topmost;

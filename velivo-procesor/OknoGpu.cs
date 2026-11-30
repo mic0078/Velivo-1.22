@@ -162,16 +162,15 @@ namespace VelivoProcesor
             void Kreska(double xa, double ya, double xb, double yb) => cv.Children.Add(new System.Windows.Shapes.Line { X1 = xa, Y1 = ya, X2 = xb, Y2 = yb, Stroke = B(0x20, 0x28, 0x38), StrokeThickness = 1 });
             osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); } osie = false;
             for (int k = 0; k <= 5; k++) { double x = x0 + k * w / 5; if (k > 0 && k < 5) Kreska(x, y0, x, y0 + h); var o = Napis(k == 5 ? "teraz" : "−" + (5 - k) + " min", Dim, x, y0 + h + 12); Canvas.SetLeft(o, x - (k == 0 ? 0 : k == 5 ? o.DesiredSize.Width : o.DesiredSize.Width / 2)); }
-            if (mini) InfoMini(cv, null, 0);
-            if (n == 0) return;
+            if (n == 0) { if (mini) InfoMini(cv, null, 0); return; }
             double V(double[] a, int i) => a[(Nv.HPos - n + i + Nv.HN * 2) % Nv.HN];   // i = 0 … n-1, najstarszy pierwszy
             double X(int i) => x0 + w - (n - 1 - i) * w / (Nv.HN - 1);   // „teraz” zawsze przy prawej krawędzi
             double Y(double v, double lo, double hi) => y0 + h - h * Math.Max(0, Math.Min(1, (v - lo) / (hi - lo)));
             void Linia(double[] a, Brush c, double lo, double hi) { var pts = new PointCollection(n); for (int i = 0; i < n; i++) pts.Add(new Point(X(i), Y(V(a, i), lo, hi))); cv.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = c, StrokeThickness = 1.5 }); }
             Linia(Nv.HZeg, cZ, zmin, zmax); Linia(Nv.HTemp, cT, 0, 100); Linia(Nv.HMoc, cM, 0, 100);
             // 🖱 wartości tylko po najechaniu kursorem: pionowa linia i okienko z liczbami z tamtej chwili
-            if (hoverX < x0 || hoverX > x0 + w) return;
-            int hi = (int)Math.Round((n - 1) - (x0 + w - hoverX) * (Nv.HN - 1) / w); if (hi < 0 || hi >= n) return;
+            if (hoverX < x0 || hoverX > x0 + w) { if (mini) InfoMini(cv, null, 0); return; }
+            int hi = (int)Math.Round((n - 1) - (x0 + w - hoverX) * (Nv.HN - 1) / w); if (hi < 0 || hi >= n) { if (mini) InfoMini(cv, null, 0); return; }
             double xk = X(hi); cv.Children.Add(new System.Windows.Shapes.Line { X1 = xk, X2 = xk, Y1 = y0, Y2 = y0 + h, Stroke = Fg, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 } });
             int sek = n - 1 - hi; var tb = T("", 12, Fg, FontWeights.SemiBold); tb.TextWrapping = TextWrapping.NoWrap;
             tb.Inlines.Add(new System.Windows.Documents.Run((sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") + "\n") { Foreground = Dim, FontWeight = FontWeights.Normal });

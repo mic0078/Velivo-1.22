@@ -136,7 +136,7 @@ namespace VelivoApo
             using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Sonic by MichAel"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }
             using (var a = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid))
             {
-                a.SetValue("FriendlyName", "Velivo Sonic by MichAel"); a.SetValue("Copyright", "MichAel");
+                a.SetValue("FriendlyName", "Velivo Sonic by MichAel"); a.SetValue("Copyright", "MichAel, z pomocą Claude");
                 foreach (var (n, v) in new[] { ("MajorVersion", 1), ("MinorVersion", 0), ("Flags", 0xF), ("MinInputConnections", 1), ("MaxInputConnections", 1), ("MinOutputConnections", 1), ("MaxOutputConnections", 1), ("NumAPOInterfaces", 1) }) a.SetValue(n, v, RegistryValueKind.DWord);
                 a.SetValue("MaxInstances", unchecked((int)0xFFFFFFFF), RegistryValueKind.DWord); a.SetValue("APOInterface0", IidApo);
             }
@@ -314,7 +314,7 @@ namespace VelivoApo
             Title = "Velivo Sonic by MichAel – silnik dźwięku"; Width = 640; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Velivo.VelivoTlo.Tlo(); Foreground = Fg; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
             var sp = new StackPanel { Margin = new Thickness(18) };
-            sp.Children.Add(T("🎚 Velivo Sonic by MichAel – silnik dźwięku Velivo", 17, Fg, true));
+            sp.Children.Add(T("🎚 Velivo Sonic by MichAel – silnik dźwięku Velivo", 17, Fg, true)); sp.Children.Add(T("z pomocą Claude", 11.5, Dim));
             sp.Children.Add(T("Filtr Velivo wpina się w prawdziwe głośniki i słuchawki – cały dźwięk Windows przechodzi przez Audio Balance, bez przekierowania. Gdy Audio Balance nie działa, dźwięk gra bez zmian. Wszystko z kopią – „Usuń filtr” przywraca ustawienia sprzed wpięcia.", 12.5, Dim));
             sp.Children.Add(T("\n1. Wybierz głośniki / słuchawki:", 13, Fg, true));
             sp.Children.Add(new Border { Background = Karta, CornerRadius = new CornerRadius(9), Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), Child = lista });

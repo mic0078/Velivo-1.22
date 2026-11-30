@@ -18,7 +18,7 @@ if (-not $vs) {
 }
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 $src = Join-Path $repo 'audio-apo\Filtr'
-cmd /c "call `"$vcvars`" >nul && cd /d `"$src`" && cl /nologo /O2 /EHsc /LD /MT /W3 /DUNICODE /D_UNICODE VelivoApo.cpp /link /DEF:VelivoApo.def ole32.lib advapi32.lib /OUT:`"$out\VelivoApo.dll`""
+cmd /c "call `"$vcvars`" >nul && cd /d `"$src`" && cl /nologo /utf-8 /O2 /EHsc /LD /MT /W3 /DUNICODE /D_UNICODE VelivoApo.cpp /link /DEF:VelivoApo.def ole32.lib advapi32.lib /OUT:`"$out\VelivoApo.dll`""
 if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja filtra nie powiodla sie - wklej Claude'owi bledy powyzej." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Remove-Item (Join-Path $src '*.obj'), (Join-Path $out '*.exp'), (Join-Path $out '*.lib') -ErrorAction SilentlyContinue
 Write-Host "2/2 Instalator proby..." -ForegroundColor Cyan

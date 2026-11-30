@@ -294,7 +294,7 @@ namespace VelivoSchowek
             strefaIk = new TextBlock { FontSize = 28, HorizontalAlignment = HorizontalAlignment.Center }; strefaT1 = Txt("", 14.5, Fg, true); strefaT1.TextAlignment = TextAlignment.Center; strefaT2 = Txt("", 12, Dim); strefaT2.TextAlignment = TextAlignment.Center;
             ramka = new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 4, 3 }, Stroke = B(0x3A, 0x42, 0x52), Fill = Field };
             var sg = new Grid { Cursor = Cursors.Hand, ToolTip = "Kliknij – wybierz pliki" }; sg.Children.Add(ramka); sg.Children.Add(new StackPanel { Margin = new Thickness(12, 12, 12, 12), Children = { strefaIk, strefaT1, strefaT2 } });
-            sg.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki na moje pozostałe komputery" }; if (d.ShowDialog(win) == true) Wyslij(d.FileNames); };
+            sg.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki do wspólnego folderu" }; if (d.ShowDialog(win) == true) Wyslij(d.FileNames); };
             top.Children.Add(sg); kopie = new StackPanel { Margin = new Thickness(0, 4, 0, 8) }; top.Children.Add(kopie);
             Strefa(null);
             win.AllowDrop = true;
@@ -462,24 +462,70 @@ namespace VelivoSchowek
         }
         TextBlock strefaIk, strefaT1, strefaT2; System.Windows.Shapes.Rectangle ramka; StackPanel kopie;
         // stan strefy: null - zwykły (albo „przeciągnij kolejne”, gdy coś leci), pliki - przeciągane nad oknem
+        // strefa: upuszczone pliki idą DO WSPÓLNEGO FOLDERU (kopia na tym komputerze - synchronizacja zaniesie je na moje komputery); przy kilku folderach - pytanie, do którego
+        List<Folder> Docelowe() { lock (Foldery.Zamek) return Foldery.Lista.Where(f => !f.Wstrzymany && Directory.Exists(f.Sciezka)).ToList(); }
         void Strefa(string[] pl)
         {
-            var kto = Siec.WSieci.Select(u => u.Nazwa).ToList(); var kt = kto.Count == 0 ? "żaden mój komputer nie jest teraz w sieci" : string.Join(kto.Count == 2 ? " i " : ", ", kto);
+            var fl = Docelowe(); var cel = fl.Count == 1 ? "do wspólnego folderu „" + fl[0].Nazwa + "”" : fl.Count > 1 ? "do wspólnego folderu (zapytam, do którego – są " + fl.Count + ")" : "na moje komputery (Pobrane\\Velivo Schowek) – nie ma jeszcze wspólnego folderu";
             if (pl != null)
             {
                 long b = 0; int n = 0; foreach (var p in pl) try { if (Directory.Exists(p)) foreach (var f in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories)) { n++; b += new FileInfo(f).Length; } else { n++; b += new FileInfo(p).Length; } } catch (Exception) { }
-                strefaIk.Text = "📥"; strefaT1.Text = kto.Count == 0 ? "Nie ma komu wysłać" : "Puść – skopiuję na " + kt; strefaT2.Text = n + (n == 1 ? " plik" : n < 5 ? " pliki" : " plików") + " · " + Foldery.Wielkosc(b); strefaT2.Foreground = B(0xBF, 0xEF, 0xFF);
+                strefaIk.Text = "📥"; strefaT1.Text = "Puść – skopiuję " + cel; strefaT2.Text = n + (n == 1 ? " plik" : n < 5 ? " pliki" : " plików") + " · " + Foldery.Wielkosc(b); strefaT2.Foreground = B(0xBF, 0xEF, 0xFF);
                 ramka.Stroke = B(0x22, 0xB8, 0xD8); ramka.Fill = B(0x14, 0x2A, 0x33); return;
             }
             bool leci = Foldery.Trwa.Values.Any(x => x.Folder == "Schowek" && x.Wysylam);
             strefaIk.Text = "📤"; strefaT1.Text = leci ? "Przeciągnij kolejne – dołączą do kolejki" : "Przeciągnij tutaj pliki lub foldery";
-            strefaT2.Text = "trafią na: " + kt + " (Pobrane\\Velivo Schowek i ich schowek – Ctrl+V) · albo kliknij, aby wybrać"; strefaT2.Foreground = Dim;
+            var kto = Siec.WSieci.Select(u => u.Nazwa).ToList();
+            strefaT2.Text = "skopiuję " + cel + (fl.Count > 0 ? " – trafią na: " + (kto.Count > 0 ? string.Join(", ", kto) : "moje komputery, gdy się włączą") : "") + " · albo kliknij, aby wybrać"; strefaT2.Foreground = Dim;
             ramka.Stroke = B(0x3A, 0x42, 0x52); ramka.Fill = Field;
         }
         void Wyslij(string[] pl)
         {
-            if (!Siec.WSieci.Any()) { Dymek("⚠ Nie wysłano", "Żaden z moich komputerów nie jest teraz w sieci."); return; }
-            foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); }
+            var fl = Docelowe();
+            if (fl.Count == 0) { if (!Siec.WSieci.Any()) { Dymek("⚠ Nie skopiowano", "Nie ma wspólnego folderu, a żaden z moich komputerów nie jest teraz w sieci."); return; } foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } return; }
+            var cel = fl.Count == 1 ? fl[0] : WybierzFolder(fl, pl.Length == 1 ? Path.GetFileName(pl[0].TrimEnd('\\')) : pl.Length + " elementów");
+            if (cel == null) return;
+            Task.Run(() => DoFolderu(cel, pl));
+        }
+        // okienko wyboru folderu (kolory Velivo) - przy kilku wspólnych folderach
+        Folder WybierzFolder(List<Folder> fl, string co)
+        {
+            Folder wyb = null; var w = new Window { Title = "Velivo Schowek", SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = win, Background = Bg, ShowInTaskbar = false };
+            var sp = new StackPanel { Margin = new Thickness(16), MinWidth = 380 }; sp.Children.Add(Txt("📁 Do którego wspólnego folderu?", 15, Fg, true)); sp.Children.Add(Txt(co, 12, Dim)); sp.Children.Add(new Border { Height = 8 });
+            foreach (var f in fl) { var ff = f; var b = Btn("📁 " + f.Nazwa + "   ·   " + f.Sciezka, () => { wyb = ff; w.Close(); }); b.HorizontalContentAlignment = HorizontalAlignment.Left; sp.Children.Add(b); }
+            sp.Children.Add(Btn("Anuluj", () => w.Close())); w.Content = sp; w.ShowDialog(); return wyb;
+        }
+        // kopia do wspólnego folderu z postępem (wiersz pod strefą); synchronizacja zaniesie ją na moje komputery
+        void DoFolderu(Folder f, string[] pl)
+        {
+            var ok = new List<string>();
+            foreach (var src in pl)
+            {
+                var nazwa = Path.GetFileName(src.TrimEnd('\\'));
+                try
+                {
+                    var pliki = new List<(string Z, string Do)>(); var dst0 = Path.Combine(f.Sciezka, nazwa); int i = 2;
+                    while (File.Exists(dst0) || Directory.Exists(dst0)) dst0 = Path.Combine(f.Sciezka, Path.GetFileNameWithoutExtension(nazwa) + " (" + i++ + ")" + Path.GetExtension(nazwa));
+                    if (Directory.Exists(src)) { var root = Path.GetFullPath(src).TrimEnd('\\'); foreach (var x in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) pliki.Add((x, Path.Combine(dst0, x.Substring(root.Length + 1)))); }
+                    else pliki.Add((src, dst0));
+                    var tr = new Transfer { Folder = "Schowek", P = nazwa, Kto = "„" + f.Nazwa + "”", Rozmiar = pliki.Sum(x => new FileInfo(x.Z).Length), Wysylam = true }; var key = "d|" + dst0; Foldery.Trwa[key] = tr; Foldery.Pracuje = true;
+                    try
+                    {
+                        var b = new byte[1 << 20];
+                        foreach (var (z, d) in pliki)
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(d));
+                            using (var a = new FileStream(z, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20)) using (var o = new FileStream(d + ".part", FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20)) { int r; while ((r = a.Read(b, 0, b.Length)) > 0) { o.Write(b, 0, r); tr.Zrobione += r; } }   // .part - synchronizacja nie bierze niedokończonego pliku
+                            File.SetLastWriteTimeUtc(d + ".part", File.GetLastWriteTimeUtc(z)); File.Move(d + ".part", d);
+                        }
+                    }
+                    finally { Foldery.Trwa.TryRemove(key, out _); Foldery.Pracuje = !Foldery.Trwa.IsEmpty; }
+                    ok.Add(nazwa); Kopiuj.Gotowe.Enqueue(Tuple.Create(nazwa, "„" + f.Nazwa + "”", true));
+                }
+                catch (Exception ex) { Log.Pisz("do folderu " + f.Nazwa + ": " + ex.Message); Kopiuj.Gotowe.Enqueue(Tuple.Create(nazwa, "„" + f.Nazwa + "” – " + ex.Message, false)); }
+            }
+            Foldery.Popchnij();
+            if (ok.Count > 0) win.Dispatcher.BeginInvoke(new Action(() => Dymek("✅ Skopiowano do „" + f.Nazwa + "”", string.Join(", ", ok.Take(3)) + (ok.Count > 3 ? " i " + (ok.Count - 3) + " więcej" : "") + " – synchronizacja zaniesie na: " + (Siec.WSieci.Any() ? string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)) : "moje komputery, gdy się włączą"))));
         }
         // postęp kopiowania pod strefą: każdy plik → każdy komputer, potem „✓ skopiowano”
         void Kopie()

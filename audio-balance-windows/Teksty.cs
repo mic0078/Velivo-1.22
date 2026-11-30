@@ -13,6 +13,8 @@ namespace Velivo
             { " · filtr: ", " · filter: " },
             { " · filtr jeszcze nic nie zapisał (Windows go nie wczytał)", " · the filter has not logged anything yet (Windows did not load it)" },
             { "filtr Velivo działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)", "the Velivo filter works, but Audio Balance cannot access its memory (permissions)" },
+            { "Kliknij: wepnij filtr Velivo od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)", "Click: wire the Velivo filter again into all speakers and headphones (one “Yes” in Windows, no restart)" },
+            { "  ▶ kliknij tutaj, aby wpiąć filtr od nowa", "  ▶ click here to wire the filter again" },
             { "Windows nie przekazuje dźwięku do filtra Velivo – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany", "Windows does not pass sound to the Velivo filter – play something; if it plays and this stays, the filter is not loaded" },
             { "filtr Velivo (głośniki Windows)", "Velivo filter (Windows speakers)" },
             { "czekam na dźwięk z filtra Velivo…", "waiting for sound from the Velivo filter…" },

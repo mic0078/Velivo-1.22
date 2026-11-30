@@ -370,7 +370,8 @@ namespace Velivo
             top.Children.Add(status);
             root.Children.Add(top);
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
-            filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
+            filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij filtr Velivo od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
+            filtrTxt.MouseLeftButtonUp += (s2, e2) => FiltrWlacz();   // alarm z czynnością: kliknięcie wpina filtr od nowa
             // kreator: brak VB-Audio Virtual Cable
             var sp = new StackPanel();
             // 🎚 domyślnie i samo: filtr Velivo (bez kabla); VB-CABLE - wybór użytkownika
@@ -503,7 +504,7 @@ namespace Velivo
             if (GetText(defBtn) != txt) { SetText(defBtn, txt); defBtn.Background = on ? BtnBg : Acc; }
             { var vt = velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && eng.Filtr && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && eng.Filtr && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
               if (eng.Running && eng.Filtr) { var st = "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
             if (!on && eng.Running && cin != null && did != null && status.Foreground == Ok) status.Text = L.T("● Działa, ale Windows gra prosto na ") + dname + L.T(" – kliknij przycisk niżej");

@@ -214,7 +214,7 @@ namespace VelivoSchowek
                 var st = Regex.Match(s.Value, @"<serviceType>(.*?)</serviceType>").Groups[1].Value.Trim();
                 if (st.Contains("WANIPConnection") || st.Contains("WANPPPConnection")) { svc = st; ctrl = Regex.Match(s.Value, @"<controlURL>(.*?)</controlURL>").Groups[1].Value.Trim(); break; }
             }
-            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; Stan = "router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; return; }
+            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; Stan = "router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP " + Pref() + " → " + Lokalny() + ":" + Siec.Port; Log.Pisz("UPnP: opis " + location + " bez WANIPConnection"); return; }
             var url = new Uri(new Uri(location), ctrl);
             (int, string) Soap(string a, string args)
             {
@@ -243,7 +243,7 @@ namespace VelivoSchowek
                     : "router otworzył port: " + naz + " → ten komputer; sprawdzenie z domu nie przeszło (część routerów nie wpuszcza z domu na własny adres) – potwierdź z telefonu na danych";
                 return;
             }
-            Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port;
+            Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41940–41949 (" + url + ")");
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
         static string pytano = "";   // przez które karty i do której bramy szło pytanie UPnP (do napisu, gdy router nie odpowie)
@@ -283,9 +283,22 @@ namespace VelivoSchowek
                         }
                     Thread.Sleep(100);
                 }
-                return null;
             }
             finally { foreach (var u in klienci) u.Close(); }
+            // router nie odpowiedział na rozgłoszenie (SSDP) - opis UPnP wprost z bramy: OpenWrt / GL.iNet (miniupnpd) i inne typowe miejsca
+            foreach (var brama in karty.Select(k => k.Brama).Distinct())
+                foreach (var adr in new[] { ":5000/rootDesc.xml", ":1900/rootDesc.xml", ":49152/rootDesc.xml", ":1780/InternetGatewayDevice.xml", ":2189/rootDesc.xml", ":5431/dyndev/uuid", ":49000/igddesc.xml", ":80/rootDesc.xml" })
+                {
+                    var url = "http://" + brama + adr;
+                    try
+                    {
+                        var rq = (HttpWebRequest)WebRequest.Create(url); rq.Timeout = 2000; rq.ReadWriteTimeout = 2000;
+                        using (var r = (HttpWebResponse)rq.GetResponse()) using (var sr = new StreamReader(r.GetResponseStream()))
+                            if (Regex.IsMatch(sr.ReadToEnd(), "WANIPConnection|WANPPPConnection")) { pytano += " (opis wprost: " + url + ")"; Log.Pisz("UPnP: router nie odpowiedział na rozgłoszenie, opis wprost " + url); return url; }
+                    }
+                    catch (Exception) { }
+                }
+            return null;
         }
         static string Pref() { int.TryParse(Ustawienia.Get_("port-internet"), out var p); return (p >= PortOd && p <= PortDo ? p : PortOd).ToString(); }
         static string Lokalny() { try { using (var u = new UdpClient(AddressFamily.InterNetwork)) { u.Connect("192.0.2.1", 9); return ((IPEndPoint)u.Client.LocalEndPoint).Address.ToString(); } } catch (Exception) { return "ten komputer"; } }

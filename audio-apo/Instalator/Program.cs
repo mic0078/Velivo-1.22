@@ -85,6 +85,23 @@ namespace VelivoApo
 
         // ---------- wpięcie ----------
         // 🎚 wszystkie prawdziwe wyjścia naraz (Audio Balance: „Włącz filtr Velivo”) - jedno ponowne uruchomienie dźwięku na końcu
+        // 🔓 usługa dźwięku Windows wczytuje filtry bez podpisu Microsoftu tylko z tym ustawieniem (tak samo robi Equalizer APO); kopia - przywracana, gdy filtr zniknie ze wszystkich urządzeń
+        const string AudioKlucz = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Audio";
+        internal static void Odblokuj()
+        {
+            using (var k = Registry.LocalMachine.CreateSubKey(AudioKlucz))
+            {
+                var kopia = Path.Combine(Kopie, "audio.txt");
+                if (!File.Exists(kopia)) { Directory.CreateDirectory(Kopie); File.WriteAllText(kopia, Zapis(k.GetValue("DisableProtectedAudioDG"))); }
+                k.SetValue("DisableProtectedAudioDG", 1, RegistryValueKind.DWord);
+            }
+        }
+        static void Zablokuj()
+        {
+            var kopia = Path.Combine(Kopie, "audio.txt"); if (!File.Exists(kopia)) return;
+            using (var k = Registry.LocalMachine.CreateSubKey(AudioKlucz)) Przywroc(k, "DisableProtectedAudioDG", File.ReadAllText(kopia).Trim());
+            try { File.Delete(kopia); } catch (Exception) { }
+        }
         internal static string WepnijWszystkie(string dllObok)
         {
             var l = Urzadzenia().Where(u => !JestKabel(u)).ToList(); var ok = new List<string>(); var zle = new List<string>();
@@ -113,6 +130,7 @@ namespace VelivoApo
                     File.Copy(dllObok, dll, true);
                 }
             try { var ja = Process.GetCurrentProcess().MainModule.FileName; var tu = Path.Combine(Folder, "VelivoApoInstalator.exe"); if (!string.Equals(ja, tu, StringComparison.OrdinalIgnoreCase)) File.Copy(ja, tu, true); } catch (Exception) { }   // Audio Balance znajdzie instalator w Program Files
+            Odblokuj();
             // 2) rejestracja COM i w silniku dźwięku
             using (var c = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\CLSID\" + Clsid)) { c.SetValue("", "Velivo Audio Balance"); using (var s = c.CreateSubKey("InprocServer32")) { s.SetValue("", dll); s.SetValue("ThreadingModel", "Both"); } }
             using (var a = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid))
@@ -166,7 +184,7 @@ namespace VelivoApo
             }
             try { File.Delete(kopia); } catch (Exception) { }
             // rejestracja zostaje, póki filtr jest wpięty gdzie indziej
-            if (!Urzadzenia().Any(Wpiety)) { try { Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid, false); Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\Classes\CLSID\" + Clsid, false); } catch (Exception) { } }
+            if (!Urzadzenia().Any(Wpiety)) { Zablokuj(); try { Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\" + Clsid, false); Registry.LocalMachine.DeleteSubKeyTree(@"SOFTWARE\Classes\CLSID\" + Clsid, false); } catch (Exception) { } }
             Restart();
             return "Filtr usunięty – ustawienia dźwięku tego urządzenia jak przed wpięciem.";
         }

@@ -12,6 +12,20 @@
 #include <audiomediatype.h>
 #include <new>
 
+// kody błędów silnika dźwięku (audioenginebaseapo.h) - zapasowo, gdy starszy zestaw SDK ich nie ma
+#ifndef APOERR_APO_LOCKED
+#define APOERR_APO_LOCKED ((HRESULT)0x887D000AL)
+#endif
+#ifndef APOERR_ALREADY_UNLOCKED
+#define APOERR_ALREADY_UNLOCKED ((HRESULT)0x887D0006L)
+#endif
+#ifndef APOERR_NUM_CONNECTIONS_INVALID
+#define APOERR_NUM_CONNECTIONS_INVALID ((HRESULT)0x887D0007L)
+#endif
+#ifndef APOERR_FORMAT_NOT_SUPPORTED
+#define APOERR_FORMAT_NOT_SUPPORTED ((HRESULT)0x887D0003L)
+#endif
+
 // {373FF687-DF27-456F-8B4A-D4CB287AD4D1}
 static const CLSID CLSID_VelivoApo = { 0x373ff687, 0xdf27, 0x456f, { 0x8b, 0x4a, 0xd4, 0xcb, 0x28, 0x7a, 0xd4, 0xd1 } };
 
@@ -74,13 +88,13 @@ public:
     // IAudioProcessingObjectConfiguration
     STDMETHODIMP LockForProcess(UINT32 nIn, APO_CONNECTION_DESCRIPTOR** ppIn, UINT32 nOut, APO_CONNECTION_DESCRIPTOR** ppOut) override
     {
-        if (zablokowany) return APOERR_ALREADY_LOCKED;
+        if (zablokowany) return APOERR_APO_LOCKED;
         if (nIn != 1 || nOut != 1 || !ppIn || !ppOut || !ppIn[0] || !ppOut[0]) return APOERR_NUM_CONNECTIONS_INVALID;
         const WAVEFORMATEX* f = ppIn[0]->pFormat ? ppIn[0]->pFormat->GetAudioFormat() : nullptr;
         if (!JestFloat(f)) return APOERR_FORMAT_NOT_SUPPORTED;
         kanaly = f->nChannels; zablokowany = true; return S_OK;
     }
-    STDMETHODIMP UnlockForProcess() override { if (!zablokowany) return APOERR_NOT_LOCKED; zablokowany = false; return S_OK; }
+    STDMETHODIMP UnlockForProcess() override { if (!zablokowany) return APOERR_ALREADY_UNLOCKED; zablokowany = false; return S_OK; }
 
     // IAudioProcessingObjectRT - wątek czasu rzeczywistego: tylko liczenie, bez czekania
     STDMETHODIMP_(void) APOProcess(UINT32 nIn, APO_CONNECTION_PROPERTY** ppIn, UINT32 nOut, APO_CONNECTION_PROPERTY** ppOut) override

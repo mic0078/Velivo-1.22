@@ -236,7 +236,7 @@ namespace VelivoSchowek
         void Zbuduj()
         {
             var wa = SystemParameters.WorkArea;
-            win = new Window { Title = "Velivo Schowek", Width = Math.Min(900, wa.Width - 40), Height = Math.Min(720, wa.Height - 40), MinWidth = 600, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
+            win = new Window { Title = "Velivo Schowek", Width = Math.Min(900, wa.Width - 40), Height = Math.Min(760, wa.Height - 40), MinWidth = 600, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
             try { using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(Program.ExePath)) win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
             var root = new DockPanel { Margin = new Thickness(16) };
@@ -260,22 +260,18 @@ namespace VelivoSchowek
             parBox = new WrapPanel(); top.Children.Add(parBox);
             // 📊 kafelki jak w makiecie: stan, pliki i miejsce, w drodze (prędkość, czas do końca)
             var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg);
-            // 📤 strefa „przeciągnij tutaj” - pliki i foldery na moje komputery (Pobrane\Velivo Schowek i ich schowek); upuszczenie działa w całym oknie
-            var strefaT = Txt("📤  Przeciągnij tutaj pliki lub foldery – trafią na moje pozostałe komputery (Pobrane\\Velivo Schowek i ich schowek – Ctrl+V)", 12.5, Dim); strefaT.TextAlignment = TextAlignment.Center;
-            strefa = new Border { BorderBrush = B(0x3A, 0x42, 0x52), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 12, 10, 12), Margin = new Thickness(0, 0, 0, 8), Background = Field, Child = strefaT, Cursor = Cursors.Hand, ToolTip = "Albo kliknij – wybierz pliki" };
-            strefa.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki na moje pozostałe komputery" }; if (d.ShowDialog(win) == true) foreach (var f in d.FileNames) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } };
-            top.Children.Add(strefa);
+            // 📤 strefa „przeciągnij – upuść – skopiowane” (makieta-schowek-przeciagnij.html): przerywana ramka, w trakcie przeciągania turkusowa „Puść – skopiuję na …”,
+            //    pod nią postęp dla każdego komputera i „✓ skopiowano”; upuszczenie działa w całym oknie, kliknięcie = wybór plików
+            strefaIk = new TextBlock { FontSize = 28, HorizontalAlignment = HorizontalAlignment.Center }; strefaT1 = Txt("", 14.5, Fg, true); strefaT1.TextAlignment = TextAlignment.Center; strefaT2 = Txt("", 12, Dim); strefaT2.TextAlignment = TextAlignment.Center;
+            ramka = new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 4, 3 }, Stroke = B(0x3A, 0x42, 0x52), Fill = Field };
+            var sg = new Grid { Cursor = Cursors.Hand, ToolTip = "Kliknij – wybierz pliki" }; sg.Children.Add(ramka); sg.Children.Add(new StackPanel { Margin = new Thickness(12, 12, 12, 12), Children = { strefaIk, strefaT1, strefaT2 } });
+            sg.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki na moje pozostałe komputery" }; if (d.ShowDialog(win) == true) Wyslij(d.FileNames); };
+            top.Children.Add(sg); kopie = new StackPanel { Margin = new Thickness(0, 4, 0, 8) }; top.Children.Add(kopie);
+            Strefa(null);
             win.AllowDrop = true;
-            win.DragEnter += (a, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) { strefa.BorderBrush = B(0x22, 0xB8, 0xD8); strefa.Background = B(0x14, 0x2A, 0x33); } };
-            win.DragLeave += (a, e) => { strefa.BorderBrush = B(0x3A, 0x42, 0x52); strefa.Background = Field; };
-            win.Drop += (a, e) =>
-            {
-                strefa.BorderBrush = B(0x3A, 0x42, 0x52); strefa.Background = Field;
-                if (!(e.Data.GetData(DataFormats.FileDrop) is string[] pl)) return;
-                if (!Siec.WSieci.Any()) { Dymek("⚠ Nie wysłano", "Żaden z moich komputerów nie jest teraz w sieci."); return; }
-                foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); }
-                hD.Text = "📤 Wysyłam na: " + string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)) + "…";
-            };
+            win.DragEnter += (a, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] pl) Strefa(pl); };
+            win.DragLeave += (a, e) => Strefa(null);
+            win.Drop += (a, e) => { Strefa(null); if (e.Data.GetData(DataFormats.FileDrop) is string[] pl) Wyslij(pl); };
             // 📨 zaproszenia nad zakładkami - widoczne na każdej zakładce
             zapr = new StackPanel(); top.Children.Add(zapr);
             zakladki = new TabControl { Background = Bg, BorderThickness = new Thickness(0), Margin = new Thickness(0, 6, 0, 0), ItemContainerStyle = StylZakladki() };
@@ -346,7 +342,7 @@ namespace VelivoSchowek
 
         void Odswiez()
         {
-            var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki();
+            var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             pasek.Width = r > 0 ? Math.Max(8, pasekTlo.ActualWidth * z / r) : 0;
@@ -435,7 +431,43 @@ namespace VelivoSchowek
             if (tr.Count == 0 && Foldery.Ostatnie.IsEmpty) transfery.Children.Add(Txt("Jeszcze nic nie przesłano – wrzuć plik do wspólnego folderu.", 12, Dim));
 
         }
-        Border strefa; string sigP, sigZ, sigF; Border kStan, kPliki, kDroga; readonly HashSet<string> zgloszone = new HashSet<string>();
+        TextBlock strefaIk, strefaT1, strefaT2; System.Windows.Shapes.Rectangle ramka; StackPanel kopie;
+        // stan strefy: null - zwykły (albo „przeciągnij kolejne”, gdy coś leci), pliki - przeciągane nad oknem
+        void Strefa(string[] pl)
+        {
+            var kto = Siec.WSieci.Select(u => u.Nazwa).ToList(); var kt = kto.Count == 0 ? "żaden mój komputer nie jest teraz w sieci" : string.Join(kto.Count == 2 ? " i " : ", ", kto);
+            if (pl != null)
+            {
+                long b = 0; int n = 0; foreach (var p in pl) try { if (Directory.Exists(p)) foreach (var f in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories)) { n++; b += new FileInfo(f).Length; } else { n++; b += new FileInfo(p).Length; } } catch (Exception) { }
+                strefaIk.Text = "📥"; strefaT1.Text = kto.Count == 0 ? "Nie ma komu wysłać" : "Puść – skopiuję na " + kt; strefaT2.Text = n + (n == 1 ? " plik" : n < 5 ? " pliki" : " plików") + " · " + Foldery.Wielkosc(b); strefaT2.Foreground = B(0xBF, 0xEF, 0xFF);
+                ramka.Stroke = B(0x22, 0xB8, 0xD8); ramka.Fill = B(0x14, 0x2A, 0x33); return;
+            }
+            bool leci = Foldery.Trwa.Values.Any(x => x.Folder == "Schowek" && x.Wysylam);
+            strefaIk.Text = "📤"; strefaT1.Text = leci ? "Przeciągnij kolejne – dołączą do kolejki" : "Przeciągnij tutaj pliki lub foldery";
+            strefaT2.Text = "trafią na: " + kt + " (Pobrane\\Velivo Schowek i ich schowek – Ctrl+V) · albo kliknij, aby wybrać"; strefaT2.Foreground = Dim;
+            ramka.Stroke = B(0x3A, 0x42, 0x52); ramka.Fill = Field;
+        }
+        void Wyslij(string[] pl)
+        {
+            if (!Siec.WSieci.Any()) { Dymek("⚠ Nie wysłano", "Żaden z moich komputerów nie jest teraz w sieci."); return; }
+            foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); }
+        }
+        // postęp kopiowania pod strefą: każdy plik → każdy komputer, potem „✓ skopiowano”
+        void Kopie()
+        {
+            kopie.Children.Clear();
+            Grid R(string l, UIElement r) { var g = new DockPanel { Margin = new Thickness(0, 0, 0, 0) }; DockPanel.SetDock(r, Dock.Right); g.Children.Add(r); g.Children.Add(Txt(l, 12.5)); return new Grid { Margin = new Thickness(0, 4, 0, 0), Children = { new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 7), Child = g } } }; }
+            foreach (var x in Foldery.Trwa.Values.Where(x => x.Folder == "Schowek" && x.Wysylam).OrderBy(x => x.P))
+            {
+                var pct = x.Rozmiar > 0 ? x.Zrobione * 100 / x.Rozmiar : 0; var sek = (DateTime.Now - x.Start).TotalSeconds; var v = sek > 1 ? x.Zrobione / sek : 0;
+                var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
+                sp.Children.Add(new TextBlock { Text = "⬆ " + pct + " %" + (v > 0 ? " · " + Foldery.Wielkosc((long)v) + "/s" : ""), Foreground = Blue, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Right });
+                sp.Children.Add(new Border { Width = 150, Height = 5, CornerRadius = new CornerRadius(3), Background = Field, Margin = new Thickness(0, 3, 0, 0), Child = new Border { Width = 150 * pct / 100.0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = B(0x38, 0xBD, 0xF8) } });
+                kopie.Children.Add(R(Ikona(x.P) + " " + x.P + " → " + x.Kto, sp));
+            }
+            foreach (var g in Kopiuj.Gotowe.Reverse().Take(4)) kopie.Children.Add(R(Ikona(g.Item1) + " " + g.Item1 + " → " + g.Item2, Txt(g.Item3 ? "✓ skopiowano" : "⚠ nie udało się", 12.5, g.Item3 ? Ok : Bad)));
+        }
+        string sigP, sigZ, sigF; Border kStan, kPliki, kDroga; readonly HashSet<string> zgloszone = new HashSet<string>();
         long ostZ; DateTime ostT = DateTime.Now; double predkosc;   // bajty/s - średnia krocząca
         static void KafelTxt(Border k, string big, Brush c, string small) { k.Child = new StackPanel { Children = { Txt(big, 17, c, true), Txt(small, 11.5, Dim) } }; }
         void Kafelki()

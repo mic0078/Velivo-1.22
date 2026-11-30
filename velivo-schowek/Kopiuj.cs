@@ -15,6 +15,7 @@ namespace VelivoSchowek
         internal static string Kolejka => Path.Combine(Log.Dir, "do-wyslania");
         internal static string Odbior => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Velivo Schowek");
         static readonly object zamek = new object();
+        internal static readonly System.Collections.Concurrent.ConcurrentQueue<Tuple<string, string, bool>> Gotowe = new System.Collections.Concurrent.ConcurrentQueue<Tuple<string, string, bool>>();   // (nazwa, komputery, udane) - pod strefą w oknie
 
         // Eksplorator (osobny krótki proces): ścieżka do kolejki - wysyła działający program
         internal static void DoKolejki(string p) { Directory.CreateDirectory(Kolejka); File.WriteAllText(Path.Combine(Kolejka, DateTime.UtcNow.Ticks + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".txt"), p); }
@@ -43,11 +44,12 @@ namespace VelivoSchowek
             else if (File.Exists(src)) pliki.Add((src, Path.GetFileName(src)));
             if (pliki.Count == 0) return;
             long razem = pliki.Sum(x => new FileInfo(x.Pelna).Length); var start = DateTime.Now; var ok = new List<string>(); var zle = new List<string>();
-            foreach (var u in cele)
+            System.Threading.Tasks.Parallel.ForEach(cele, u =>   // każdy komputer naraz
             {
-                try { foreach (var (p, rel) in pliki) Jeden(u, p, rel, pliki.Count == 1 || rel == pliki[0].Rel); ok.Add(u.Nazwa); }
-                catch (Exception ex) { zle.Add(u.Nazwa + " (" + ex.Message + ")"); Log.Pisz("kopiuj do " + u.Nazwa + ": " + ex.Message); }
-            }
+                try { foreach (var (p, rel) in pliki) Jeden(u, p, rel, pliki.Count == 1 || rel == pliki[0].Rel); lock (ok) ok.Add(u.Nazwa); }
+                catch (Exception ex) { lock (ok) zle.Add(u.Nazwa + " (" + ex.Message + ")"); Log.Pisz("kopiuj do " + u.Nazwa + ": " + ex.Message); }
+            });
+            Gotowe.Enqueue(Tuple.Create(Path.GetFileName(src.TrimEnd('\\')), string.Join(", ", ok.Count > 0 ? ok : zle), ok.Count > 0)); while (Gotowe.Count > 20) Gotowe.TryDequeue(out _);
             var co = Path.GetFileName(src.TrimEnd('\\')); var czas = DateTime.Now - start;
             if (ok.Count > 0) Foldery.Dymek?.Invoke("✅ Skopiowano na moje urządzenia: " + co, Foldery.Wielkosc(razem) + " → " + string.Join(", ", ok) + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s" + (zle.Count > 0 ? " · nie udało się: " + string.Join(", ", zle) : ""));
             else Foldery.Dymek?.Invoke("⚠ Nie wysłano „" + co + "”", string.Join(", ", zle));

@@ -1,0 +1,25 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Okienko przeciągania – makieta</title>
+<style>
+body{margin:0;font:13px "Segoe UI",system-ui,sans-serif;color:#e8ebf0;background:linear-gradient(135deg,#1e3a5f,#4b2a6b 60%,#24553f);padding:18px}
+h1{font-size:19px;margin:0 0 4px}.o{color:#e5e7eb;margin:0 0 14px;font-size:12.5px;max-width:900px;line-height:1.5;text-shadow:0 1px 2px #000}
+.lab{font-weight:600;margin:18px 0 8px;font-size:14px;text-shadow:0 1px 3px #000}
+.bar{width:440px;height:58px;box-sizing:border-box;background:#141821;border:1px solid #2a3240;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 12px}
+.drop{flex:1;height:40px;border:2px dashed #3a4252;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9aa3b2;font-size:12.5px}
+.drop b{color:#e8ebf0}.on .drop{border-color:#22b8d8;background:#142a33;color:#bfefff}
+.ic{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#7b3fe4,#22b8d8);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+.pr{flex:1}.pr div.t{font-size:12px;display:flex;justify-content:space-between}.pb{height:5px;background:#0f131b;border-radius:3px;margin-top:4px}.pb div{height:5px;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:3px}
+.d{font-size:12px;color:#e5e7eb;max-width:420px;line-height:1.5;text-shadow:0 1px 2px #000}
+.row{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.task{position:relative;height:40px;background:#1c1f26cc;border-radius:6px;width:520px;margin-top:14px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;color:#ccc;font-size:12px}
+</style></head><body>
+<h1>📤 Osobne okienko „przeciągnij, upuść – skopiowane” (poziome, małe)</h1>
+<p class="o">Zamiast dużego pola w głównym oknie – małe poziome okienko (440 × 58) na pulpicie, zawsze pod ręką, nie zajmuje miejsca. Włączasz je z menu ikony przy zegarze („📤 Okienko przeciągania”), przeciągasz w dowolne miejsce (magnes jak widżety Velivo), rolka = przezroczystość, dwuklik = główne okno. Główne okno zostaje bez dużego pola (tylko przycisk „📤 Kopiuj na moje urządzenia…”).</p>
+<div class="lab">1. Czeka</div>
+<div class="row"><div class="bar"><div class="ic">V</div><div class="drop">📤 <b>Przeciągnij tutaj</b> → NUCBOX, CHUWI</div></div><div class="d">Pokazuje, na które komputery pójdzie.</div></div>
+<div class="lab">2. Przeciągasz plik nad okienko</div>
+<div class="row"><div class="bar on"><div class="ic">V</div><div class="drop">📥 <b>Puść – skopiuję</b> · 2 pliki · 1,4 GB</div></div><div class="d">Ramka turkusowa – wiadomo, że można puścić.</div></div>
+<div class="lab">3. Kopiuje (można dorzucać kolejne)</div>
+<div class="row"><div class="bar"><div class="ic">V</div><div class="pr"><div class="t"><span>📦 Projekt.zip → NUCBOX, CHUWI</span><span style="color:#9cc3ff">64 % · 58 MB/s</span></div><div class="pb"><div style="width:64%"></div></div></div></div><div class="d">Po końcu: „✓ skopiowano” na 3 s i dymek przy zegarze, potem znów „Przeciągnij tutaj”.</div></div>
+<div class="lab">4. Przyklejone do paska zadań (magnes)</div>
+<div class="task"><div class="bar" style="position:absolute;left:12px;bottom:46px"><div class="ic">V</div><div class="drop">📤 <b>Przeciągnij tutaj</b> → NUCBOX, CHUWI</div></div>🔊 📶 10:26</div>
+</body></html>

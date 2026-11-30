@@ -162,6 +162,7 @@ namespace VelivoSchowek
                 var m = Siec.OdbierzJson(s); if (!Siec.Swiezy(m)) return;
                 var t = m["t"] as string; var kto = m["n"] as string ?? "?";
                 if (t == "schowek") { schowek?.Invoke(m); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true }); return; }
+                if (t == "plik") { c.ReceiveTimeout = 120000; Kopiuj.Przyjmij(m, s); return; }   // 📋 kopiuj na moje urządzenia
                 Folder f; lock (Zamek) f = Lista.FirstOrDefault(x => x.Id == m["f"] as string && !x.Wstrzymany);
                 if (f == null || Wstrzymane) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false }); return; }
                 if (t == "spis") { List<Wpis> l; lock (Zamek) l = Indeks(f).Values.ToList(); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["w"] = l }); return; }

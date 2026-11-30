@@ -10,7 +10,7 @@ namespace VelivoSchowek
 {
     // 📋 historia schowka i wspólny schowek moich urządzeń (makieta-schowek.html): Ctrl+C na jednym komputerze - wpis w historii wszystkich, od razu w schowku Windows
     // (ustawienie). Tekst i obrazy. Hasła pomijane: menedżery haseł oznaczają schowek („ExcludeClipboardContentFromMonitorProcessing”, „CanIncludeInClipboardHistory” = 0).
-    sealed class Wpis_ { public string Id, Typ, Tekst, Plik, Zrodlo; public long Czas; public bool Pin; }
+    sealed class Wpis_ { public string Id, Typ, Tekst, Plik, Zrodlo, Sciezka; public long Czas; public bool Pin; }   // Typ: t / png / plik (Sciezka - plik albo folder w Pobranych)
 
     static class Schowek
     {
@@ -102,6 +102,15 @@ namespace VelivoSchowek
                 if (Ustawienia.Dymki) Dymek?.Invoke("📋 Z " + kto + ": " + (typ == "png" ? tekst.ToLowerInvariant() : Krotko(tekst, 60)), Ustawienia.OdRazu ? "Już w schowku – Ctrl+V" : "W historii – kliknij, aby wkleić");
             }));
         }
+        // 📋 plik od mojego komputera (kopiuj na moje urządzenia) - wpis w historii, w schowku jako plik, dymek
+        internal static void PrzyszedlPlik(string sciezka, string kto, long size)
+        {
+            var w = new Wpis_ { Typ = "plik", Tekst = Path.GetFileName(sciezka.TrimEnd('\\')) + " · " + Foldery.Wielkosc(size), Sciezka = sciezka, Zrodlo = kto };
+            ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(sciezka));
+            Dodaj(w, null, false);
+            if (Ustawienia.OdRazu) DoSchowka(w);
+            Dymek?.Invoke("📄 Z " + kto + ": " + Path.GetFileName(sciezka.TrimEnd('\\')), (Ustawienia.OdRazu ? "Już w schowku – Ctrl+V wkleja plik · " : "") + "zapisany w Pobrane\\Velivo Schowek");
+        }
         internal static string Krotko(string t, int n) { t = (t ?? "").Replace("\r", " ").Replace("\n", " ").Trim(); return t.Length > n ? t.Substring(0, n) + "…" : t; }
 
         internal static void DoSchowka(Wpis_ w)
@@ -109,6 +118,7 @@ namespace VelivoSchowek
             try
             {
                 if (w.Typ == "png") { var p = Path.Combine(ObrazyDir, w.Plik); if (!File.Exists(p)) return; var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(p); bi.EndInit(); ostatni = Skrot(File.ReadAllBytes(p)); Clipboard.SetImage(bi); }
+                else if (w.Typ == "plik") { if (!File.Exists(w.Sciezka) && !Directory.Exists(w.Sciezka)) return; var l = new System.Collections.Specialized.StringCollection { w.Sciezka }; ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(w.Sciezka)); Clipboard.SetFileDropList(l); }   // Ctrl+V wkleja plik
                 else { ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(w.Tekst)); Clipboard.SetText(w.Tekst); }
             }
             catch (Exception ex) { Log.Pisz("do schowka: " + ex.Message); }

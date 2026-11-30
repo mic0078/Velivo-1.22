@@ -39,10 +39,12 @@ pl.Auto=Uruchamiaj z Windows (foldery i schowek synchronizują się w tle)
 en.Auto=Start with Windows (folders and clipboard sync in the background)
 pl.Zapora=Otwórz Velivo Schowek w zaporze Windows (polecane) – bez tego inne komputery nie dostaną plików z tego. Windows zapyta raz – kliknij „Tak”.
 en.Zapora=Allow Velivo Schowek in Windows Firewall (recommended) – without it other computers cannot get files from this one. Windows asks once – click "Yes".
-pl.Menu=Menu po prawym przycisku na pliku i folderze: „wyślij do wspólnego folderu”
-en.Menu=Right-click menu on files and folders: “send to shared folder”
+pl.Menu=Menu po prawym przycisku na pliku i folderze: „wyślij do wspólnego folderu”, „kopiuj na moje urządzenia”, „poprzednie wersje”
+en.Menu=Right-click menu on files and folders: “send to shared folder”, “copy to my devices”, “previous versions”
 pl.Wyslij=Velivo Schowek: wyślij do wspólnego folderu
 en.Wyslij=Velivo Schowek: send to shared folder
+pl.Kopiuj=Velivo Schowek: kopiuj na moje urządzenia
+en.Kopiuj=Velivo Schowek: copy to my devices
 pl.Wersje=Velivo Schowek: poprzednie wersje i usunięte (Kosz)
 en.Wersje=Velivo Schowek: previous versions and deleted (Bin)
 pl.RunApp=Uruchom Velivo Schowek
@@ -76,6 +78,12 @@ Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek"; ValueType:
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowek\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --wyslij ""%1"""; Tasks: menu
 
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekKopiuj"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:Kopiuj}"; Tasks: menu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekKopiuj"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
+Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekKopiuj\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --kopiuj ""%1"""; Tasks: menu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowekKopiuj"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:Kopiuj}"; Tasks: menu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowekKopiuj"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\VelivoSchowekKopiuj\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --kopiuj ""%1"""; Tasks: menu
 Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:Wersje}"; Tasks: menu; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\VelivoSchowek.exe"; Tasks: menu
 Root: HKCU; Subkey: "Software\Classes\*\shell\VelivoSchowekWersje\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VelivoSchowek.exe"" --wersje ""%1"""; Tasks: menu

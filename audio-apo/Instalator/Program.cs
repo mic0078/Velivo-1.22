@@ -22,6 +22,7 @@ namespace VelivoApo
         [STAThread]
         static void Main()
         {
+            if (!Environment.Is64BitProcess) { MessageBox.Show("Ten instalator musi działać jako program 64-bitowy (zbuduj go jeszcze raz: zbuduj-apo.ps1).", "Velivo – filtr dźwięku"); return; }   // 32 bity: inny rejestr - nic by nie zadziałało
             var app = new Application();
             app.DispatcherUnhandledException += (s, e) => { MessageBox.Show(e.Exception.Message, "Velivo – filtr dźwięku"); e.Handled = true; };
             app.Run(new Okno());

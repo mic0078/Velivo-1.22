@@ -21,6 +21,7 @@ class KomunikatorDane : ContentProvider() {
         return when (method) {
             "oddaj" -> if (k.contacts.isEmpty()) null else Bundle().apply { putString("json", k.export()) }
             "przekazano" -> { runCatching { ctx.stopService(Intent(ctx, KomunikatorUsluga::class.java)) }; k.wipe(); null }
+            "kluczGrupy" -> Passwords(ctx).lanKey?.let { Bundle().apply { putString("klucz", it) } }   // 📋 Velivo Schowek na tym telefonie: ten sam klucz moich urządzeń, bez ponownego parowania
             else -> null
         }
     }

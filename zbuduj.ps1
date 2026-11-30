@@ -30,6 +30,7 @@ Remove-Item -Recurse -Force src\bin\Release\net10.0-windows10.0.19041.0\win-x64 
 $edycja = if ($Podstawowa) { "-p:Podstawowa=true" } else { "-p:Podstawowa=false" }
 # ⚡ wszystkie wybrane programy naraz: każdy we własnym folderze roboczym (build\obj\<program>), dziennik w build\log-<program>.txt
 $zadania = @()
+New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'build') | Out-Null   # nowy folder (np. drugi folder roboczy 1.24) nie ma jeszcze build\ - dzienniki budowy idą tam
 foreach ($w in @('Velivo', 'Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'Komunikator') | Where-Object { Buduj $_ }) {
     $d = 'build\' + $w.ToLower()
     Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue

@@ -1,0 +1,43 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Widżety Procesora – makieta</title>
+<style>
+body{margin:0;font:13px "Segoe UI",system-ui,sans-serif;color:#e8ebf0;background:linear-gradient(135deg,#1e3a5f,#4b2a6b 60%,#24553f);padding:18px}
+h1{font-size:18px;margin:0 0 4px}.o{color:#cfd6e2;margin:0 0 14px;font-size:12px}
+.row{display:flex;gap:26px;align-items:flex-start;margin-bottom:26px;flex-wrap:wrap}
+.lab{font-weight:600;font-size:14px;margin:0 0 8px;color:#fff;text-shadow:0 1px 3px #000}
+.d{font-size:11.5px;color:#e5e7eb;max-width:300px;line-height:1.45;text-shadow:0 1px 2px #000}
+.w{background:#141821;border:1px solid #2a3240;border-radius:9px;padding:4px 6px 2px 4px;display:inline-block}
+svg{display:block}
+</style></head><body>
+<h1>📈 Widżety Velivo Procesor – trzy propozycje</h1>
+<p class="o">Na tle pulpitu. We wszystkich: bez tytułu i legendy (co jest co – okienko po najechaniu kursorem), rolka myszki = przezroczystość 25–100 %, przeciąganie, prawy przycisk – ustawienia.</p>
+<div id="A"></div><div id="B"></div><div id="C"></div>
+<script>
+const r=(a,b)=>a+Math.random()*(b-a);
+function data(n,f){let a=[];for(let i=0;i<n;i++)a.push(f(i));return a}
+const N=120,cpu=data(N,i=>i>8&&i<16?r(40,55):r(12,28)),tmp=data(N,i=>i>10&&i<20?78-(i-10):r(50,53)),tr=data(N,i=>i>8&&i<16?1:0),rd=data(N,i=>Math.random()<.05?r(.3,1):0),wr=data(N,i=>Math.random()<.08?r(.2,1):0);
+const G=300,zeg=data(G,i=>i>180&&i<186?750:310),gt=data(G,i=>50-i/300*4),gm=data(G,i=>i>180&&i<186?28:15);
+const col=['#4ade80','#facc15','#f87171'];
+function path(a,x0,w,y0,h,lo,hi){return a.map((v,i)=>(i?'L':'M')+(x0+i*w/(a.length-1)).toFixed(1)+','+(y0+h-(v-lo)/(hi-lo)*h).toFixed(1)).join('')}
+function cpuSvg(W,H,osie,dysk){const x0=osie?30:4,w=W-x0-(osie?26:4),y0=6,h=H-(dysk?40:10)-(osie?12:0);let s=`<svg width="${W}" height="${H}">`;
+for(let k=0;k<=4;k++){const y=y0+k*h/4;s+=`<line x1="${x0}" x2="${x0+w}" y1="${y}" y2="${y}" stroke="#202838"/>`;if(osie)s+=`<text x="${x0-4}" y="${y+3}" fill="#8a93a3" font-size="9" text-anchor="end">${100-k*25}</text><text x="${x0+w+3}" y="${y+3}" fill="#8a93a3" font-size="9">${100-k*25}°</text>`}
+s+=`<path d="${path(tmp,x0,w,y0,h,0,100)}" fill="none" stroke="#f5b544" stroke-width="1" stroke-dasharray="3 2"/>`;
+s+=`<path d="${path(cpu,x0,w,y0,h,0,100)}" fill="none" stroke="#4ade80" stroke-width="2"/>`;
+s+=`<path d="${path(tr.map(t=>6+t*30),x0,w,y0,h,0,100)}" fill="none" stroke="#a78bfa" stroke-width="1.5"/>`;
+if(dysk){const d0=y0+h+6,dh=24,dm=d0+dh/2;s+=`<rect x="${x0}" y="${d0}" width="${w}" height="${dh}" fill="#0f1219"/>`;
+s+=`<path d="M${x0},${dm}`+rd.map((v,i)=>`L${x0+i*w/(N-1)},${dm-v*(dh/2-1)}`).join('')+`L${x0+w},${dm}Z" fill="#38bdf8" opacity=".75"/>`;
+s+=`<path d="M${x0},${dm}`+wr.map((v,i)=>`L${x0+i*w/(N-1)},${dm+v*(dh/2-1)}`).join('')+`L${x0+w},${dm}Z" fill="#f472b6" opacity=".75"/>`}
+if(osie)s+=`<text x="${x0}" y="${H-1}" fill="#8a93a3" font-size="9">−2 min</text><text x="${x0+w}" y="${H-1}" fill="#8a93a3" font-size="9" text-anchor="end">teraz</text>`;
+return s+'</svg>'}
+function gpuSvg(W,H,osie){const x0=osie?28:4,w=W-x0-(osie?34:4),y0=6,h=H-12-(osie?12:0);let s=`<svg width="${W}" height="${H}">`;
+for(let k=0;k<=4;k++){const y=y0+k*h/4;s+=`<line x1="${x0}" x2="${x0+w}" y1="${y}" y2="${y}" stroke="#202838"/>`;if(osie)s+=`<text x="${x0-4}" y="${y+3}" fill="#8a93a3" font-size="9" text-anchor="end">${100-k*25}</text><text x="${x0+w+3}" y="${y+3}" fill="#8a93a3" font-size="9">${2100-k*450}</text>`}
+s+=`<path d="${path(zeg,x0,w,y0,h,300,2100)}" fill="none" stroke="#7c9cff" stroke-width="1.5"/><path d="${path(gt,x0,w,y0,h,0,100)}" fill="none" stroke="#fb923c" stroke-width="1.5"/><path d="${path(gm,x0,w,y0,h,0,100)}" fill="none" stroke="#4ade80" stroke-width="1.5"/>`;
+if(osie)s+=`<text x="${x0}" y="${H-1}" fill="#8a93a3" font-size="9">−5 min</text><text x="${x0+w}" y="${H-1}" fill="#8a93a3" font-size="9" text-anchor="end">teraz</text>`;
+return s+'</svg>'}
+function blok(id,t,d,c1,c2,op){document.getElementById(id).innerHTML=`<div class="lab">${t}</div><div class="row"><div class="w" style="opacity:${op}">${c1}</div><div class="w" style="opacity:${op}">${c2}</div><div class="d">${d}</div></div>`}
+blok('A','A – mniejsze, z osiami (to, co jest teraz w kodzie): procesor 320 px, karta 380 px',
+ 'Liczby na osiach zostają (% i °C, MHz), pasek dysku pod wykresem. Najdokładniejsze, ale osie zajmują miejsce.',cpuSvg(320,142,1,1),gpuSvg(380,150,1),1);
+blok('B','B – sam wykres, bez osi: procesor 240 px, karta 260 px (polecam)',
+ 'Tylko linie i siatka – o połowę mniejsze. Wartości, skala i czas w okienku po najechaniu kursorem. Pasek dysku zostaje (mały).',cpuSvg(240,100,0,1),gpuSvg(260,90,0),1);
+blok('C','C – jak B, przezroczystość 60 % (rolka myszki)',
+ 'Pulpit prześwituje. Rolka w górę – mocniej, w dół – bardziej przezroczyste (25–100 %), zapamiętane dla każdego widżetu.',cpuSvg(240,100,0,1),gpuSvg(260,90,0),.6);
+</script></body></html>

@@ -126,7 +126,8 @@ object Slownik {
         if (w.length >= 4 && w.endsWith("ąc") && w.dropLast(1) in m && !(w.endsWith("iąc") && w.dropLast(3) + "iać" in m)) return true   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
         val b = w.removeSuffix("cie")
         // czasownik na -ować także z przedrostkiem (instaluje <- zainstalować)
-        fun owac(stem: String) = arrayOf("", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w").any { it + stem + "ować" in m }
+        val prz = arrayOf("", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w")
+        fun owac(stem: String) = prz.any { it + stem + "ować" in m } || prz.any { q -> q.isNotEmpty() && stem.length > q.length + 2 && stem.startsWith(q) && prz.any { it + stem.substring(q.length) + "ować" in m } }   // odinstaluj <- (za)instalować
         if (b.length >= 4 && (b.endsWith("aj") && b.dropLast(1) + "ć" in m || b.endsWith("uj") && owac(b.dropLast(2)))) return true
         for (e in arrayOf("uje", "ujesz", "ujemy", "ujecie", "ują", "ujący", "ująca", "ujące")) if (w.length > e.length + 2 && w.endsWith(e) && owac(w.dropLast(e.length))) return true
         for (e in arrayOf("ów", "om", "ami", "ach", "owi", "em")) if (w.length >= e.length + 4 && w.endsWith(e) && w.dropLast(e.length) in m) return true   // odmiana znanego rzeczownika: modułów <- moduł (jak Windows)

@@ -18,7 +18,8 @@ namespace Velivo
             if (w.Length >= 4 && w.EndsWith("ąc") && m.Contains(w.Substring(0, w.Length - 1)) && !(w.EndsWith("iąc") && m.Contains(w.Substring(0, w.Length - 3) + "iać"))) return true;   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
             var b = w.EndsWith("cie") ? w.Substring(0, w.Length - 3) : w;
             // czasownik na -ować takze z przedrostkiem (instaluje <- zainstalować)
-            bool Owac(string stem) => new[] { "", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w" }.Any(p => m.Contains(p + stem + "ować"));
+            var prz = new[] { "", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w" };
+            bool Owac(string stem) => prz.Any(p => m.Contains(p + stem + "ować")) || prz.Any(q => q.Length > 0 && stem.Length > q.Length + 2 && stem.StartsWith(q) && prz.Any(p => m.Contains(p + stem.Substring(q.Length) + "ować")));   // odinstaluj <- (za)instalować
             if (b.Length >= 4 && (b.EndsWith("aj") && m.Contains(b.Substring(0, b.Length - 1) + "ć") || b.EndsWith("uj") && Owac(b.Substring(0, b.Length - 2)))) return true;
             foreach (var e in new[] { "uje", "ujesz", "ujemy", "ujecie", "ują", "ujący", "ująca", "ujące" })   // instaluje, instalujesz <- instalować
                 if (w.Length > e.Length + 2 && w.EndsWith(e) && Owac(w.Substring(0, w.Length - e.Length))) return true;

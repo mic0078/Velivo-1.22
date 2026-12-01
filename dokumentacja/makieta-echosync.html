@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velivo Echo Sync – makieta</title>
+<style>
+  :root{--t1:#1E3A5F;--t2:#4B2A6B;--t3:#24553F;--karta:rgba(16,18,34,.60);--pole:rgba(12,14,26,.65);--linia:rgba(255,255,255,.40);--tekst:#ECE8FF;--szary:#A9A3CC;--akcent:#6A3BE0;--zazn:#4A3F8A;--najech:#3F3870;--ok:#86EFAC;--zly:#FCA5A5;--zolty:#FCD34D;--nieb:#9CC3FF}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px "Segoe UI",system-ui,sans-serif;color:#1d1d1f;background:#f3f3f6;padding:16px}
+  h1{font-size:22px;margin:4px 0 6px}
+  h2{font-size:18px;margin:28px 0 8px}
+  p.op{margin:0 0 12px;color:#444;max-width:1100px}
+  .okno{border:1px solid #888;border-radius:8px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:1180px;background:linear-gradient(135deg,var(--t1) 0%,var(--t2) 60%,var(--t3) 100%);color:var(--tekst)}
+  .tyt{display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(0,0,0,.25);font-size:12px;color:var(--szary)}
+  .tyt .x{margin-left:auto;letter-spacing:14px}
+  .glowa{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.12)}
+  .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#8B5CF6,#2DD4BF);display:grid;place-items:center;font-size:26px}
+  .glowa b{font-size:22px}.glowa small{display:block;color:var(--szary);font-size:12px}
+  .uklad{display:grid;grid-template-columns:230px 1fr;gap:10px;padding:10px}
+  .karta{background:var(--karta);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px}
+  .lista div{padding:7px 9px;border-radius:7px;margin-bottom:3px;display:flex;gap:8px;align-items:center}
+  .lista .z{background:var(--zazn);border:1px solid #6E61C9}
+  .lista .n:hover{background:var(--najech)}
+  .kropka{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  .kropka.s{background:var(--szary)}
+  .pole{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--pole);border:1px solid var(--linia);border-radius:6px;padding:6px 9px;color:var(--tekst);min-height:30px}
+  .szary{color:var(--szary)}
+  .btn{display:inline-block;padding:6px 12px;border-radius:7px;background:rgba(255,255,255,.08);border:1px solid var(--linia);color:var(--tekst);font-size:13px;cursor:default}
+  .btn:hover{background:var(--najech)}
+  .btn.g{background:var(--akcent);border-color:#8B6BF0;font-weight:600}
+  .btn.g:hover{background:#7C4FF0}
+  .btn.off{opacity:.45}
+  .row{display:grid;grid-template-columns:120px 1fr 130px;gap:8px;align-items:center;margin:6px 0}
+  .row label{color:var(--szary)}
+  .chk{display:inline-flex;align-items:center;gap:6px}
+  .chk i{width:15px;height:15px;border-radius:4px;border:1px solid var(--linia);display:inline-block;background:var(--pole)}
+  .chk i.on{background:var(--akcent);border-color:#8B6BF0;position:relative}
+  .chk i.on::after{content:"✓";position:absolute;left:2px;top:-3px;font-size:12px;color:#fff}
+  .folder{display:grid;grid-template-columns:1fr 150px 1fr;gap:10px;align-items:center}
+  .fkarta{display:flex;gap:10px;align-items:flex-start}
+  .ikf{font-size:30px;line-height:1}
+  .strz{text-align:center}
+  .strz .b{display:block;background:linear-gradient(90deg,#6A3BE0,#2DD4BF);border-radius:8px;padding:8px 0;font-weight:600;clip-path:polygon(0 18%,78% 18%,78% 0,100% 50%,78% 100%,78% 82%,0 82%)}
+  .strz small{display:block;color:var(--szary);margin-top:4px;font-size:12px}
+  .pasek{background:rgba(106,59,224,.35);border:1px solid #6E61C9;border-radius:8px;padding:6px 10px;text-align:center;font-weight:600;margin-top:8px;font-size:13px}
+  .wyk{display:flex;gap:8px;margin-top:8px}
+  .mini{flex:1;min-width:0;background:var(--pole);border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:4px 6px}
+  .mini .l{font-size:11px;gap:4px;white-space:nowrap;overflow:hidden;color:var(--szary);display:flex;justify-content:space-between}
+  .mini .l b{color:var(--tekst);font-weight:600}
+  svg{display:block;width:100%;height:30px}
+  .cel{display:flex;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;align-items:center;gap:8px;background:var(--pole);border:1px solid var(--linia);border-radius:7px;padding:6px 9px;margin-bottom:5px}
+  .cel .usun{margin-left:auto;color:var(--szary)}
+  .cel.glowny{border-color:#8B6BF0}
+  .chip{display:inline-flex;gap:6px;align-items:center;background:rgba(106,59,224,.25);border:1px solid #6E61C9;border-radius:14px;padding:3px 10px;margin:2px 4px 2px 0;font-size:12.5px}
+  .log{font:12px Consolas,monospace;background:var(--pole);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px;height:92px;overflow:hidden;color:#D8D2FF}
+  .log .h{color:var(--nieb);font-weight:600}
+  .postep{height:10px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0 4px}
+  .postep i{display:block;height:100%;width:64%;background:linear-gradient(90deg,#6A3BE0,#2DD4BF)}
+  .zak{display:flex;gap:2px;margin-top:8px}
+  .zak span{padding:6px 12px;border-radius:7px 7px 0 0;color:var(--szary)}
+  .zak span.a{background:var(--pole);color:var(--tekst);border:1px solid rgba(255,255,255,.16);border-bottom:0}
+  .uklad>*,.folder>*,.fkarta>div,.row>*,.warianty>*{min-width:0}
+  .glowa .mini b{font-size:11px}
+  .uwagi{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px 16px;max-width:1150px}
+  .uwagi li{margin:4px 0}
+  .warianty{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;max-width:1180px}
+  .warianty .okno{max-width:none}
+  .opis{font-size:13px;color:#333;margin:6px 2px 0}
+  @media (max-width:760px){.uklad{grid-template-columns:1fr}.folder{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Velivo Echo Sync 1.24 – makieta wyglądu</h1>
+<p class="op">Tapeta Velivo (niebieski → fiolet → zieleń, po skosie), półprzezroczyste ciemne karty, własne kolory najechania i zaznaczenia (nigdy jasnoniebieskie Windows). Poniżej: <b>pełny podgląd okna</b> (wariant B) i <b>trzy propozycje</b> górnej części – foldery, kilka celów i wykresy procesora, dysku i sieci. Wybierz wariant (A / B / C) albo napisz, co połączyć.</p>
+
+<h2>Podgląd całego okna (wariant B – karty)</h2>
+<div class="okno">
+  <div class="tyt">🔄 Velivo Echo Sync <span class="x">— ▢ ✕</span></div>
+  <div class="glowa"><div class="logo">🔄</div><div><b>Velivo Echo Sync</b><small>synchronizacja i kopie lustrzane – dyski lokalne i sieciowe · 1.24</small></div>
+    <div style="margin-left:auto;text-align:right" class="szary">Automatyka: <b style="color:var(--ok)">włączona</b> w 3 z 4 zadań</div></div>
+  <div class="uklad">
+    <div class="karta lista">
+      <div class="pole szary" style="margin-bottom:8px">🔍 Szukaj zadania…</div>
+      <div class="z"><span class="kropka"></span>Dla Androida <span class="szary" style="margin-left:auto">⚡30s</span></div>
+      <div class="n"><span class="kropka"></span>Zdjęcia → NUCBOX</div>
+      <div class="n"><span class="kropka s"></span>[ręcznie] Projekty</div>
+      <div class="n"><span class="kropka"></span>Muzyka ⇄ Ryzen <span class="szary" style="margin-left:auto">⏱15m</span></div>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="btn">Nowe</span><span class="btn">Duplikuj</span><span class="btn">Usuń</span></div>
+      <div style="margin-top:6px"><span class="btn">🗂 Archiwum kopii</span></div>
+    </div>
+    <div>
+      <div class="karta">
+        <div class="folder">
+          <div class="fkarta"><div class="ikf">📁</div><div style="flex:1"><div style="display:flex;align-items:center;gap:6px"><b>ŹRÓDŁO</b> <span class="szary">– folder lewy</span> <span class="btn" style="margin-left:auto;padding:2px 9px">Sprawdź</span></div><div class="pole" style="margin-top:6px">D:\Velivo 1.24 folder dla claude\build\android</div></div></div>
+          <div class="strz"><span class="b">Zmień</span><small>Lewy → Prawy<br><u>Zamień miejscami</u></small></div>
+          <div class="fkarta"><div class="ikf">📁</div><div style="flex:1"><div><b>CELE</b> <span class="szary">– 3 foldery</span></div>
+            <div class="cel glowny" style="margin-top:6px">★ D:\! Wspólny folder Velivo-wymiana\…\android <span class="usun">Sprawdź</span></div>
+            <div class="cel">\\NUCBOX\Kopie\android <span class="usun">✕</span></div>
+            <div class="cel">E:\Pendrive\APK <span class="usun">✕</span></div>
+            <span class="btn" style="padding:3px 10px">➕ Dodaj cel…</span></div></div>
+        </div>
+        <div class="wyk">
+          <div class="mini"><div class="l">Procesor <b>12 %</b></div><svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline fill="none" stroke="#C4B5FD" stroke-width="1.5" points="0,26 10,24 20,25 30,20 40,22 50,14 60,18 70,22 80,12 90,19 100,23 110,21 120,24"/></svg></div>
+          <div class="mini"><div class="l">Dysk <b>odczyt 48 MB/s · zapis 31 MB/s</b></div><svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline fill="none" stroke="#86EFAC" stroke-width="1.5" points="0,28 10,27 20,20 30,8 40,6 50,10 60,9 70,15 80,22 90,26 100,27 110,28 120,28"/><polyline fill="none" stroke="#FCD34D" stroke-width="1.5" points="0,29 10,28 20,24 30,14 40,12 50,16 60,13 70,19 80,25 90,27 100,28 110,29 120,29"/></svg></div>
+          <div class="mini"><div class="l">Sieć <b>↓ 2,1 · ↑ 38 Mb/s</b></div><svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline fill="none" stroke="#9CC3FF" stroke-width="1.5" points="0,28 10,28 20,26 30,22 40,10 50,7 60,9 70,8 80,12 90,20 100,26 110,27 120,28"/><polyline fill="none" stroke="#F9A8D4" stroke-width="1.5" points="0,29 10,29 20,29 30,28 40,27 50,28 60,27 70,28 80,28 90,29 100,29 110,29 120,29"/></svg></div>
+        </div>
+        <div class="pasek">Ostatnia pomyślna synchronizacja: dziś 17:12 · Ostatnia próba: dziś 17:12</div>
+      </div>
+      <div class="karta" style="margin-top:10px">
+        <div class="row"><label>Nazwa:</label><div class="pole">Dla Androida</div><span class="chk"><i class="on"></i>Włączone</span></div>
+        <div class="row"><label>Podfolder:</label><span class="chk"><i class="on"></i>Twórz podfolder źródła w celu</span><span></span></div>
+        <div class="row"><label>Tryb:</label><span class="chk"><i></i>Kopia lustrzana (usuwa z celu elementy nieobecne w źródle)</span><span></span></div>
+        <div class="row"><label>Usuwane pliki:</label><div><span class="pole" style="display:inline-block;min-width:200px">Archiwum _SyncArchive ▾</span> &nbsp;<span class="chk"><i class="on"></i>Zachowuj poprzednie wersje</span></div><span></span></div>
+        <div class="row"><label>Wykluczenia:</label><div class="pole">Thumbs.db;desktop.ini;~$*;*.tmp;*.crdownload;*.part;.~lock.*#;.DS_Store</div><span class="szary">np. *.tmp;cache\*</span></div>
+        <div class="row"><label>Tylko pliki z:</label><div class="pole szary">(puste = wszystkie pliki)</div><span class="szary">np. faktura;2024</span></div>
+        <div class="row"><label>Automatycznie:</label><div><span class="chk"><i></i>Co 15 minut</span> &nbsp; <span class="chk"><i class="on"></i>Po zmianach w źródle, po ciszy</span> <span class="pole" style="display:inline-block">30 sekund ▾</span></div><span></span></div>
+        <div style="display:flex;gap:8px;margin-top:8px"><span class="btn g">💾 Zapisz</span><span class="btn off">Odrzuć zmiany</span><span class="szary" style="align-self:center">Utworzono: 01.12.2026 17:05</span></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="btn">🔍 Analizuj</span><span class="btn g">▶ Synchronizuj</span><span class="btn">▶▶ Uruchom wszystkie włączone</span><span class="btn off">■ Przerwij</span><span class="btn">📦 Kopiuj / Przenieś</span><span class="chk" style="margin-left:8px"><i class="on"></i>Automatyka tego zadania</span><span class="chk"><i class="on"></i>Uruchamiaj z Windows</span></div>
+      <div class="postep"><i></i></div><div class="szary" style="font-size:12.5px">Kopiuję do 2 z 3 celów: \\NUCBOX\Kopie\android – 64 % · 41 MB/s</div>
+      <div class="zak"><span>Podgląd zmian</span><span class="a">Dziennik</span></div>
+      <div class="log"><span class="h">=== SYNCHRONIZACJA: Dla Androida [D:\…\build\android → D:\! Wspólny…\android]</span><br>&nbsp;&nbsp;Lewy: 5 elementów, prawy: 5 elementów · Brak zmian – foldery zsynchronizowane.<br><span class="h">=== SYNCHRONIZACJA: Dla Androida [D:\…\build\android → \\NUCBOX\Kopie\android]</span><br>&nbsp;&nbsp;Do skopiowania: 2 pliki (48 MB) …</div>
+    </div>
+  </div>
+</div>
+
+<h2>Trzy propozycje górnej części (foldery, cele, wykresy)</h2>
+<div class="warianty">
+  <div>
+    <div class="okno"><div class="karta" style="margin:10px">
+      <div class="folder" style="grid-template-columns:1fr 90px 1fr">
+        <div><b>📁 ŹRÓDŁO</b><div class="pole" style="margin-top:4px">D:\…\build\android</div></div>
+        <div class="strz"><span class="b">Zmień</span></div>
+        <div><b>📁 CEL</b><div class="pole" style="margin-top:4px">D:\! Wspólny…\android</div></div>
+      </div>
+      <div class="wyk"><div class="mini"><div class="l">CPU <b>12 %</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#C4B5FD" stroke-width="1.5" points="0,19 20,17 40,15 60,10 80,14 100,16 120,18"/></svg></div><div class="mini"><div class="l">Dysk <b>79 MB/s</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#86EFAC" stroke-width="1.5" points="0,21 20,18 40,5 60,7 80,15 100,20 120,21"/></svg></div><div class="mini"><div class="l">Sieć <b>40 Mb/s</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#9CC3FF" stroke-width="1.5" points="0,21 20,20 40,8 60,6 80,9 100,18 120,21"/></svg></div></div>
+      <div class="row" style="grid-template-columns:110px 1fr"><label>Więcej celów:</label><div class="pole">\\NUCBOX\Kopie\android;E:\Pendrive\APK &nbsp;<span class="btn" style="padding:1px 8px;float:right">➕ Dodaj folder…</span></div></div>
+    </div></div>
+    <p class="opis"><b>A – Klasyczny.</b> Układ jak dziś, tylko w kolorach Velivo. Trzy małe wykresy pod folderami. Dodatkowe cele w wierszu tekstowym „Więcej celów” (tak jest zrobione teraz). Najmniej zmian w oknie.</p>
+  </div>
+  <div>
+    <div class="okno"><div class="karta" style="margin:10px">
+      <div class="folder" style="grid-template-columns:1fr 90px 1fr">
+        <div><b>📁 ŹRÓDŁO</b><div class="pole" style="margin-top:4px">D:\…\build\android</div></div>
+        <div class="strz"><span class="b">Zmień</span></div>
+        <div><b>📁 CELE (3)</b><div class="cel glowny" style="margin-top:4px">★ D:\! Wspólny…\android</div><div class="cel">\\NUCBOX\Kopie\android <span class="usun">✕</span></div><div class="cel">E:\Pendrive\APK <span class="usun">✕</span></div><span class="btn" style="padding:2px 9px">➕ Dodaj cel…</span></div>
+      </div>
+      <div class="wyk"><div class="mini"><div class="l">CPU <b>12 %</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#C4B5FD" stroke-width="1.5" points="0,19 20,17 40,15 60,10 80,14 100,16 120,18"/></svg></div><div class="mini"><div class="l">Dysk <b>48 / 31 MB/s</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#86EFAC" stroke-width="1.5" points="0,21 20,18 40,5 60,7 80,15 100,20 120,21"/><polyline fill="none" stroke="#FCD34D" stroke-width="1.5" points="0,21 20,20 40,12 60,11 80,17 100,21 120,21"/></svg></div><div class="mini"><div class="l">Sieć <b>↓2 ↑38</b></div><svg viewBox="0 0 120 22" preserveAspectRatio="none"><polyline fill="none" stroke="#9CC3FF" stroke-width="1.5" points="0,21 20,20 40,8 60,6 80,9 100,18 120,21"/></svg></div></div>
+    </div></div>
+    <p class="opis"><b>B – Karty (polecam).</b> Każdy cel to osobny wiersz z ✕, główny cel oznaczony ★, przycisk „➕ Dodaj cel…”. Wiersz „Więcej celów” znika z ustawień. Na wykresach dysku i sieci osobno odczyt i zapis (pobieranie i wysyłanie). Widać od razu, dokąd idą pliki.</p>
+  </div>
+  <div>
+    <div class="okno">
+      <div class="glowa" style="padding:8px 12px"><div class="logo" style="width:34px;height:34px;font-size:18px">🔄</div><b style="font-size:16px;white-space:nowrap">Velivo Echo Sync</b>
+        <div style="margin-left:auto;display:flex;gap:6px;flex:0 1 55%;min-width:0"><div class="mini"><div class="l">CPU <b>12%</b></div><svg style="height:18px" viewBox="0 0 120 16" preserveAspectRatio="none"><polyline fill="none" stroke="#C4B5FD" stroke-width="1.5" points="0,14 20,12 40,11 60,6 80,10 100,12 120,13"/></svg></div><div class="mini"><div class="l">Dysk <b>79</b></div><svg style="height:18px" viewBox="0 0 120 16" preserveAspectRatio="none"><polyline fill="none" stroke="#86EFAC" stroke-width="1.5" points="0,15 20,13 40,3 60,5 80,10 100,14 120,15"/></svg></div><div class="mini"><div class="l">Sieć <b>40</b></div><svg style="height:18px" viewBox="0 0 120 16" preserveAspectRatio="none"><polyline fill="none" stroke="#9CC3FF" stroke-width="1.5" points="0,15 20,14 40,5 60,3 80,6 100,13 120,15"/></svg></div></div></div>
+      <div class="karta" style="margin:10px">
+        <div><b>📁 ŹRÓDŁO</b> <span class="pole" style="display:inline-block;margin-left:6px">D:\…\build\android</span></div>
+        <div style="margin-top:8px"><b>➜ CELE</b> <span class="chip">★ D:\! Wspólny…\android</span><span class="chip">\\NUCBOX\Kopie\android ✕</span><span class="chip">E:\Pendrive\APK ✕</span><span class="chip" style="background:transparent">➕ Dodaj</span></div>
+      </div>
+    </div>
+    <p class="opis"><b>C – Kompakt.</b> Wykresy w nagłówku, cele jako „etykiety” w jednej linii. Najwięcej miejsca na ustawienia i dziennik, ale długie ścieżki są skracane (pełna ścieżka po najechaniu).</p>
+  </div>
+</div>
+
+<h2>Co poprawiam przy okazji (z Twojego zrzutu)</h2>
+<div class="uwagi"><ul>
+  <li><b>Kolory Windows zamiast Velivo:</b> niebieski nagłówek i pasek folderów, jasnoniebieskie zaznaczenie zadania na liście, białe pola – wszystko na tapecie Velivo z własnym najechaniem i zaznaczeniem.</li>
+  <li><b>Wykres tylko procesora:</b> dochodzą dysk (odczyt i zapis) i sieć (pobieranie i wysyłanie), z wartościami liczbowymi. To wtedy pokazuje, czy synchronizacja stoi na dysku, czy na sieci.</li>
+  <li><b>Pasek postępu:</b> przy kilku celach mówi, do którego celu teraz kopiuje (np. „2 z 3”).</li>
+  <li><b>Wyłączone przyciski</b> (Przerwij, Odrzuć zmiany) – przygaszone, nie białe prostokąty.</li>
+  <li><b>„Usuwane pliki” szare bez wyjaśnienia</b> – podpowiedź: działa tylko przy kopii lustrzanej.</li>
+  <li><b>Nazwa i wersja:</b> „Velivo Echo Sync” z numerem 1.24 w nagłówku.</li>
+</ul></div>
+</body>
+</html>

@@ -352,7 +352,7 @@ namespace Velivo
 
         void BuildWindow()
         {
-            win = new Window { Title = "Velivo Audio Balance for Windows 1.22 By MichAel", Width = Math.Min(1280, SystemParameters.WorkArea.Width - 40), MinWidth = 1000, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanResize, Background = Bg, Foreground = Fg, WindowStartupLocation = WindowStartupLocation.CenterScreen, FontFamily = new FontFamily("Segoe UI") };
+            win = new Window { Title = "Velivo Audio Balance for Windows " + typeof(App).Assembly.GetName().Version?.ToString(2) + " By MichAel", Width = Math.Min(1280, SystemParameters.WorkArea.Width - 40), MinWidth = 1000, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanResize, Background = Bg, Foreground = Fg, WindowStartupLocation = WindowStartupLocation.CenterScreen, FontFamily = new FontFamily("Segoe UI") };
             win.Resources.MergedDictionaries.Add(AbStyl.Res);
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/audiobalance.ico")); } catch (Exception) { }
             var root = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };

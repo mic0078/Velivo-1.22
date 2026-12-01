@@ -14,7 +14,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = zmiany
-        versionName = "1.23.$zmiany"
+        versionName = "1.24.$zmiany"
     }
     buildTypes {
         release {

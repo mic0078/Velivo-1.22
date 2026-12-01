@@ -46,7 +46,7 @@ namespace Velivo
         static HttpClient WikiHttp()
         {
             var h = new HttpClient(new WikiLejek()) { Timeout = TimeSpan.FromMinutes(3) };   // czas z czekaniem w lejku
-            h.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo/1.22 (film library)");   // Wikimedia wymaga nazwy programu
+            h.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo/1.24 (film library)");   // Wikimedia wymaga nazwy programu
             return h;
         }
         static string WdStr(JsonElement e, params string[] path) { foreach (var p in path) { if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(p, out e)) return null; } return e.ValueKind == JsonValueKind.String ? e.GetString() : null; }

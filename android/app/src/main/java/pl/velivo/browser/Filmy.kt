@@ -388,7 +388,7 @@ object Jelly {
         return out.map { it.key to it.value }
     }
 
-    private fun authHeader(device: String) = "MediaBrowser Client=\"Velivo\", Device=\"$device\", DeviceId=\"velivo-$device\", Version=\"1.22\""
+    private fun authHeader(device: String) = "MediaBrowser Client=\"Velivo\", Device=\"$device\", DeviceId=\"velivo-$device\", Version=\"1.24\""
 
     // użytkownicy widoczni na ekranie logowania serwera (bez hasła i bez klucza)
     fun publicUsers(url: String): List<Pair<String, String>> {

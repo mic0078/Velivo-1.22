@@ -76,7 +76,7 @@ namespace Velivo
         {
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             http.DefaultRequestHeaders.TryAddWithoutValidation("Api-Key", string.IsNullOrEmpty(a.Key) ? OsAppKey : a.Key);
-            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Velivo v1.22");
+            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Velivo v1.24");
             http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
             if (token != null) http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "Bearer " + token);
             return http;

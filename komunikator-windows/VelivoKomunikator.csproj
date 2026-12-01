@@ -16,7 +16,7 @@
     <Company>andro</Company>
     <RootNamespace>Velivo</RootNamespace>
     <ApplicationIcon>..\src\komunikator.ico</ApplicationIcon>
-    <Version>1.22</Version>
+    <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

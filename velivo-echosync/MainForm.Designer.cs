@@ -72,13 +72,12 @@
             this.btnRobo = new System.Windows.Forms.Button();
             this.chkAutomation = new System.Windows.Forms.CheckBox();
             this.chkAutostart = new System.Windows.Forms.CheckBox();
-            this.grpEdit = new System.Windows.Forms.GroupBox();
+            this.grpEdit = new MojSync.PrzezroczystaGrupa();
             this.tlEdit = new System.Windows.Forms.TableLayoutPanel();
             this.lblRowNazwa = new System.Windows.Forms.Label();
             this.txtName = new System.Windows.Forms.TextBox();
             this.chkEnabled = new System.Windows.Forms.CheckBox();
             this.lblRowPodfolder = new System.Windows.Forms.Label();
-            this.cpuGraph = new MojSync.MainForm.CpuGraph();
             this.subPanel = new System.Windows.Forms.FlowLayoutPanel();
             this.chkSubFolder = new System.Windows.Forms.CheckBox();
             this.lblTarget = new System.Windows.Forms.Label();
@@ -94,9 +93,6 @@
             this.lblRowTylko = new System.Windows.Forms.Label();
             this.txtTylko = new System.Windows.Forms.TextBox();
             this.lblTylkoHint = new System.Windows.Forms.Label();
-            this.lblRowCele = new System.Windows.Forms.Label();
-            this.txtCele = new System.Windows.Forms.TextBox();
-            this.btnDodajCel = new System.Windows.Forms.Button();
             this.lblRowAuto = new System.Windows.Forms.Label();
             this.autoPanel = new System.Windows.Forms.FlowLayoutPanel();
             this.chkInterval = new System.Windows.Forms.CheckBox();
@@ -679,7 +675,7 @@
             this.grpEdit.Location = new System.Drawing.Point(6, 0);
             this.grpEdit.Name = "grpEdit";
             this.grpEdit.Padding = new System.Windows.Forms.Padding(6);
-            this.grpEdit.Size = new System.Drawing.Size(1298, 482);
+            this.grpEdit.Size = new System.Drawing.Size(1298, 450);
             this.grpEdit.TabIndex = 3;
             this.grpEdit.TabStop = false;
             this.grpEdit.Text = "Ustawienia zadania";
@@ -706,19 +702,15 @@
             this.tlEdit.Controls.Add(this.lblRowTylko, 0, 5);
             this.tlEdit.Controls.Add(this.txtTylko, 1, 5);
             this.tlEdit.Controls.Add(this.lblTylkoHint, 3, 5);
-            this.tlEdit.Controls.Add(this.lblRowCele, 0, 6);
-            this.tlEdit.Controls.Add(this.txtCele, 1, 6);
-            this.tlEdit.Controls.Add(this.btnDodajCel, 3, 6);
-            this.tlEdit.Controls.Add(this.lblRowAuto, 0, 7);
-            this.tlEdit.Controls.Add(this.autoPanel, 1, 7);
-            this.tlEdit.Controls.Add(this.lblRowPusty, 0, 8);
-            this.tlEdit.Controls.Add(this.savePanel, 1, 8);
+            this.tlEdit.Controls.Add(this.lblRowAuto, 0, 6);
+            this.tlEdit.Controls.Add(this.autoPanel, 1, 6);
+            this.tlEdit.Controls.Add(this.lblRowPusty, 0, 7);
+            this.tlEdit.Controls.Add(this.savePanel, 1, 7);
             this.tlEdit.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlEdit.Location = new System.Drawing.Point(6, 164);
             this.tlEdit.Name = "tlEdit";
             this.tlEdit.Padding = new System.Windows.Forms.Padding(0, 6, 0, 0);
-            this.tlEdit.RowCount = 9;
-            this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.tlEdit.RowCount = 8;
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
@@ -727,7 +719,7 @@
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
             this.tlEdit.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 36F));
-            this.tlEdit.Size = new System.Drawing.Size(1286, 312);
+            this.tlEdit.Size = new System.Drawing.Size(1286, 280);
             this.tlEdit.TabIndex = 0;
             // 
             // lblRowNazwa
@@ -768,14 +760,7 @@
             this.lblRowPodfolder.Text = "Podfolder:";
             this.lblRowPodfolder.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
-            // cpuGraph
             // 
-            this.cpuGraph.BackColor = System.Drawing.Color.White;
-            this.cpuGraph.Location = new System.Drawing.Point(60, 66);
-            this.cpuGraph.Margin = new System.Windows.Forms.Padding(8, 2, 2, 2);
-            this.cpuGraph.Name = "cpuGraph";
-            this.cpuGraph.Size = new System.Drawing.Size(111, 38);
-            this.cpuGraph.TabIndex = 5;
             // 
             // subPanel
             // 
@@ -926,27 +911,11 @@
             this.lblTylkoHint.Text = "np. faktura;2024";
             this.lblTylkoHint.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
-            // lblRowCele
             // 
-            this.lblRowCele.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblRowCele.Name = "lblRowCele";
-            this.lblRowCele.Size = new System.Drawing.Size(114, 32);
-            this.lblRowCele.Text = "Więcej celów:";
-            this.lblRowCele.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
-            // txtCele
             // 
-            this.txtCele.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtCele.Name = "txtCele";
-            this.txtCele.Size = new System.Drawing.Size(995, 23);
             // 
-            // btnDodajCel
             // 
-            this.btnDodajCel.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.btnDodajCel.Name = "btnDodajCel";
-            this.btnDodajCel.Size = new System.Drawing.Size(119, 26);
-            this.btnDodajCel.Text = "➕ Dodaj folder…";
-            this.btnDodajCel.UseVisualStyleBackColor = true;
             // 
             // lblRowAuto
             // 
@@ -1122,8 +1091,6 @@
             // 
             this.folderBar.Controls.Add(this.fbTable);
             this.folderBar.Dock = System.Windows.Forms.DockStyle.Top;
-            this.folderBar.GradientBottom = System.Drawing.Color.FromArgb(((int)(((byte)(90)))), ((int)(((byte)(170)))), ((int)(((byte)(235)))));
-            this.folderBar.GradientTop = System.Drawing.Color.FromArgb(((int)(((byte)(150)))), ((int)(((byte)(210)))), ((int)(((byte)(250)))));
             this.folderBar.Location = new System.Drawing.Point(6, 22);
             this.folderBar.Name = "folderBar";
             this.folderBar.Size = new System.Drawing.Size(1286, 118);
@@ -1158,7 +1125,6 @@
             this.panelLewy.Controls.Add(this.lblLewyTytul, 1, 0);
             this.panelLewy.Controls.Add(this.btnSprawdzLewy, 2, 0);
             this.panelLewy.Controls.Add(this.txtLeft, 1, 1);
-            this.panelLewy.Controls.Add(this.cpuGraph, 1, 2);
             this.panelLewy.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelLewy.Location = new System.Drawing.Point(6, 6);
             this.panelLewy.Margin = new System.Windows.Forms.Padding(2);
@@ -1407,8 +1373,6 @@
             // headerPanel
             // 
             this.headerPanel.Dock = System.Windows.Forms.DockStyle.Top;
-            this.headerPanel.GradientBottom = System.Drawing.Color.FromArgb(((int)(((byte)(5)))), ((int)(((byte)(60)))), ((int)(((byte)(160)))));
-            this.headerPanel.GradientTop = System.Drawing.Color.FromArgb(((int)(((byte)(20)))), ((int)(((byte)(120)))), ((int)(((byte)(220)))));
             this.headerPanel.Location = new System.Drawing.Point(0, 0);
             this.headerPanel.Name = "headerPanel";
             this.headerPanel.Size = new System.Drawing.Size(1364, 60);
@@ -1511,10 +1475,7 @@
         private System.Windows.Forms.Label lblExclHint;
         private System.Windows.Forms.Label lblRowTylko;
         private System.Windows.Forms.Label lblTylkoHint;
-        private System.Windows.Forms.Label lblRowCele;
         private System.Windows.Forms.TextBox txtTylko;
-        private System.Windows.Forms.TextBox txtCele;
-        private System.Windows.Forms.Button btnDodajCel;
         private System.Windows.Forms.Label lblMinut;
         private System.Windows.Forms.Label lblPrzez;
         private System.Windows.Forms.FlowLayoutPanel subPanel;
@@ -1531,6 +1492,5 @@
         private System.Windows.Forms.Button btnSprawdzPrawy;
         private System.Windows.Forms.TableLayoutPanel centerPanel;
         private System.Windows.Forms.LinkLabel lnkSwap;
-        private MojSync.MainForm.CpuGraph cpuGraph;
     }
 }

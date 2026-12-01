@@ -125,6 +125,7 @@ namespace MojSync
                 }
             };
             UpdatePreview();
+            Motyw.Okno(this);   // wygląd Velivo jak w oknie głównym
         }
 
         // ---------- układ

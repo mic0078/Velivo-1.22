@@ -134,6 +134,7 @@ namespace MojSync
             Icon = ico;
 
             WireUi();
+            Wyglad();
             EnsureLogTimer();
             BuildTray(ico);
             RefreshTaskList(0);
@@ -515,6 +516,66 @@ namespace MojSync
 
         // ---------- budowa interfejsu
 
+        // 🎨 wygląd Velivo (zatwierdzona makieta dokumentacja/makieta-echosync.html, wariant B): tapeta, karty, wykresy, lista celów
+        TableLayoutPanel wykresy;
+        static readonly string WersjaProgramu = typeof(MainForm).Assembly.GetName().Version.Major + "." + typeof(MainForm).Assembly.GetName().Version.Minor.ToString("00");   // „1.24”
+
+        void Wyglad()
+        {
+            // wykresy procesora, dysku i sieci - pod folderami, na całą szerokość karty
+            wykresy = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 70, ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent, Padding = new Padding(6, 0, 6, 6), Tag = "wlasny" };
+            for (int i = 0; i < 3; i++) wykresy.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+            wykresy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            int k = 0; foreach (RodzajWykresu r in Enum.GetValues(typeof(RodzajWykresu))) wykresy.Controls.Add(new Wykres(r) { Dock = DockStyle.Fill }, k++, 0);
+            folderBar.Controls.Add(wykresy);   // dokuje się przed fbTable (Fill)
+            folderBar.Karta = true;
+            folderBar.Padding = new Padding(4, 4, 4, 0);
+
+            // cele: główny cel w polu folderu, dodatkowe pod nim w osobnych wierszach z ✕
+            celePanel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0, 4, 0, 0) };
+            btnDodajCel = new Button { Text = "➕ Dodaj cel…", AutoSize = true, Height = 28, Margin = new Padding(0, 2, 0, 0), Cursor = Cursors.Hand };
+            btnDodajCel.Click += delegate
+            {
+                using (var dlg = new FolderBrowserDialog { Description = "Dodatkowy folder docelowy – dostaje to samo co główny cel", ShowNewFolderButton = true })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    if (cele.Any(x => x.Equals(dlg.SelectedPath, StringComparison.OrdinalIgnoreCase))) return;
+                    cele.Add(dlg.SelectedPath);
+                    UkladCeli(); EditorChanged();
+                }
+            };
+            new ToolTip().SetToolTip(btnDodajCel, "Kolejny folder docelowy: dostaje to samo co główny cel, z tymi samymi ustawieniami.\nTylko synchronizacja w jedną stronę.");
+            celePanel.Controls.Add(btnDodajCel);
+            celePanel.SizeChanged += delegate { SzerokoscCeli(); };
+            panelPrawy.Controls.Add(celePanel, 1, 2); panelPrawy.SetColumnSpan(celePanel, 2);
+
+            // pasek „Ostatnia pomyślna synchronizacja…” - fioletowa pigułka (tekst rysowany na niej, systemowy pod spodem przykryty)
+            lblStatusBar.BackColor = Color.Transparent;
+            grpEdit.Height += 38 - lblStatusBar.Height;
+            lblStatusBar.Height = 38;
+            lblStatusBar.Paint += (s, e) =>
+            {
+                var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var r = new RectangleF(4.5f, 4.5f, lblStatusBar.Width - 9, lblStatusBar.Height - 10);
+                using (var p = Motyw.Zaokraglony(r, 8)) using (var b = new SolidBrush(Color.FromArgb(56, 42, 112))) using (var pen = new Pen(Motyw.AkcentJasny)) { g.FillPath(b, p); g.DrawPath(pen, p); }
+                TextRenderer.DrawText(g, lblStatusBar.Text, lblStatusBar.Font, Rectangle.Round(r), Motyw.Tekst, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
+
+            Motyw.Okno(this);
+            Motyw.Akcentuj(btnSave); Motyw.Akcentuj(btnSync);
+            Motyw.JakoKarta(splitMain.Panel1); splitMain.Panel1.Padding = new Padding(10);
+            Motyw.JakoKarta(tlEdit); tlEdit.Padding = new Padding(10, 10, 10, 4);
+            lstTasks.BorderStyle = BorderStyle.None; lstTasks.ItemHeight = 30;
+            foreach (var b in new[] { btnFolderLewy, btnFolderPrawy })
+            {
+                b.BackColor = Color.Transparent; b.FlatAppearance.BorderSize = 0;
+                b.FlatAppearance.MouseOverBackColor = Motyw.Najechane; b.FlatAppearance.MouseDownBackColor = Motyw.Zaznaczone;
+            }
+            lblLewyTytul.ForeColor = lblPrawyTytul.ForeColor = Motyw.Tekst;
+            lblDirMode.ForeColor = Motyw.Szary;
+            lblSpeed.ForeColor = Motyw.Nieb;
+        }
+
         // Zdarzenia, tooltipy i elementy dynamiczne - wszystko, czego Designer nie serializuje.
         // Tworzenie kontrolek i układ mieszka w MainForm.Designer.cs (InitializeComponent).
         void WireUi()
@@ -533,8 +594,20 @@ namespace MojSync
                 using (var f2 = new Font("Segoe UI", 9.5f, FontStyle.Italic))
                 {
                     g.DrawString("Velivo Echo Sync", f1, Brushes.White, 70, 2);
-                    g.DrawString("synchronizacja i kopie lustrzane – dyski lokalne i sieciowe", f2, new SolidBrush(Color.FromArgb(210, 230, 255)), 74, 38);
+                    using (var sz = new SolidBrush(Motyw.Szary)) g.DrawString("synchronizacja i kopie lustrzane – dyski lokalne i sieciowe · " + WersjaProgramu, f2, sz, 74, 38);
                 }
+                // stan automatyki po prawej (jak w makiecie)
+                int wl = cfg.Tasks.Count(x => x.AutoOn && x.Enabled && !x.Unsaved), wsz = cfg.Tasks.Count(x => !x.Unsaved);
+                using (var f3 = new Font("Segoe UI", 10f)) using (var f4 = new Font("Segoe UI", 13f, FontStyle.Bold))
+                {
+                    string a1 = "Automatyka: ", a2 = wl > 0 ? "włączona" : "wstrzymana", a3 = wl > 0 ? " w " + wl + " z " + wsz + " zadań" : "";
+                    var s1 = TextRenderer.MeasureText(g, a1, f3); var s2 = TextRenderer.MeasureText(g, a2, f4); var s3 = TextRenderer.MeasureText(g, a3, f3);
+                    int x0 = headerPanel.Width - 16 - s1.Width - s2.Width - s3.Width, y0 = (headerPanel.Height - s2.Height) / 2;
+                    TextRenderer.DrawText(g, a1, f3, new Point(x0, y0 + 4), Motyw.Szary);
+                    TextRenderer.DrawText(g, a2, f4, new Point(x0 + s1.Width, y0), wl > 0 ? Motyw.Ok : Motyw.Uwaga);
+                    TextRenderer.DrawText(g, a3, f3, new Point(x0 + s1.Width + s2.Width, y0 + 4), Motyw.Szary);
+                }
+                using (var p = new Pen(Color.FromArgb(30, 255, 255, 255))) g.DrawLine(p, 0, headerPanel.Height - 1, headerPanel.Width, headerPanel.Height - 1);
             };
             btnDecyduj.Click += delegate { OtworzDecyzje(); };
             Load += delegate
@@ -657,26 +730,10 @@ namespace MojSync
             txtRight.TextChanged += changed;
             txtExcl.TextChanged += changed;
             txtTylko.TextChanged += changed;
-            txtCele.TextChanged += changed;
-            cmbDir.SelectedIndexChanged += delegate { UstawCele(); };
-            btnDodajCel.Click += delegate
-            {
-                using (var dlg = new FolderBrowserDialog())
-                {
-                    dlg.Description = "Dodatkowy folder docelowy (dostaje to samo co główny cel)";
-                    dlg.ShowNewFolderButton = true;
-                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                    var l = SyncTask.Lista(txtCele.Text);
-                    if (!l.Any(x => x.Equals(dlg.SelectedPath, StringComparison.OrdinalIgnoreCase))) l.Add(dlg.SelectedPath);
-                    txtCele.Text = string.Join(";", l);
-                }
-            };
-            var tipCele = new ToolTip();
-            tipCele.SetToolTip(txtTylko, "Synchronizowane są tylko pliki, których NAZWA zawiera którąś z fraz (wielkość liter bez znaczenia).\n" +
+            cmbDir.SelectedIndexChanged += delegate { if (!loading) UkladCeli(); };
+            new ToolTip().SetToolTip(txtTylko, "Synchronizowane są tylko pliki, których NAZWA zawiera którąś z fraz (wielkość liter bez znaczenia).\n" +
                 "Kilka fraz oddziel średnikiem, np. faktura;2024. Puste pole = wszystkie pliki. Wykluczenia działają dalej.");
-            tipCele.SetToolTip(txtCele, "Dodatkowe foldery docelowe – każdy dostaje to samo co główny cel, z tymi samymi ustawieniami\n" +
-                "(lustro, podfolder, wykluczenia, archiwum). Kilka folderów oddziel średnikiem. Tylko synchronizacja w jedną stronę.");
-            tipCele.SetToolTip(btnDodajCel, "Wybierz kolejny folder docelowy");
+            new ToolTip().SetToolTip(cmbDelete, "Co się dzieje z plikami usuwanymi w celu – działa tylko przy kopii lustrzanej\n(bez lustra Echo Sync niczego w celu nie usuwa).");
             cmbDir.SelectedIndexChanged += changed;
             cmbDelete.SelectedIndexChanged += changed;
             chkMirror.CheckedChanged += changed;
@@ -810,6 +867,7 @@ namespace MojSync
                 dlg.CancelButton = cancel;
                 dlg.Controls.AddRange(new Control[] { head, rbLeft, rbRight, rbBoth, info, ok, cancel });
                 dlg.Shown += delegate { cancel.Focus(); };
+                Motyw.Okno(dlg);
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
                 var chosen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -960,7 +1018,7 @@ namespace MojSync
                 lblSummary.Text = "HISTORIA – tak wyglądało OSTATNIE WYKONANIE (" + File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm:ss") +
                                   "): " + lblSummary.Text + "   •   To NIE jest bieżący stan – kliknij „Analizuj”." +
                                   "   •   dwuklik = pokaż w Eksploratorze";
-                lblSummary.BackColor = Color.FromArgb(255, 249, 219);   // żółtawy pasek = patrzysz w przeszłość
+                lblSummary.BackColor = Color.FromArgb(70, 56, 24);   // bursztynowy pasek = patrzysz w przeszłość
             }
             catch (Exception ex) { lblSummary.Text = "Nie można wczytać historii: " + ex.Message; }
         }
@@ -996,49 +1054,11 @@ namespace MojSync
             return folderBitmap = b;
         }
 
-        Control MkFolderSide(string title, TextBox txt, out Label lblTitle)
-        {
-            var side = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 3, BackColor = Color.Transparent, Margin = new Padding(2) };
-            side.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
-            side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            side.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
-            side.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-            side.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-            side.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            var btnFolder = new Button { Image = FolderBitmap(), Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(235, 245, 255), Cursor = Cursors.Hand, Margin = new Padding(0, 4, 4, 0) };
-            btnFolder.FlatAppearance.BorderColor = Color.FromArgb(70, 130, 200);
-            btnFolder.Click += delegate { Browse(txt); };
-            new ToolTip().SetToolTip(btnFolder, "Wybierz folder");
-            side.Controls.Add(btnFolder, 0, 0);
-            side.SetRowSpan(btnFolder, 2);
-
-            lblTitle = new Label { Text = title, Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Font = new Font("Segoe UI", 11f), BackColor = Color.Transparent, ForeColor = Color.FromArgb(0, 35, 90), AutoEllipsis = true };
-            side.Controls.Add(lblTitle, 1, 0);
-            var btnTest = new Button { Text = "Sprawdź", Dock = DockStyle.Fill, Margin = new Padding(3, 6, 0, 2), BackColor = SystemColors.Control, UseVisualStyleBackColor = true };
-            btnTest.Click += delegate { TestPath(txt.Text); };
-            side.Controls.Add(btnTest, 2, 0);
-
-            txt.Margin = new Padding(0, 4, 0, 0);
-            side.Controls.Add(txt, 1, 1);
-            side.SetColumnSpan(txt, 2);
-            return side;
-        }
-
         static Button MkButton(string text, int width, EventHandler click)
         {
             var b = new Button { Text = text, Width = width, Height = 28 };
             b.Click += click;
             return b;
-        }
-
-        static void AddRow(TableLayoutPanel tl, int row, string label, Control main, Control c2, Control c3)
-        {
-            tl.Controls.Add(new Label { Text = label, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, row);
-            tl.Controls.Add(main, 1, row);
-            if (c2 == null && c3 == null) tl.SetColumnSpan(main, 3);
-            if (c2 != null) tl.Controls.Add(c2, 2, row);
-            if (c3 != null) tl.Controls.Add(c3, 3, row);
         }
 
         // ---------- zadania
@@ -1142,7 +1162,7 @@ namespace MojSync
             var newDir = (SyncDirection)Math.Max(0, cmbDir.SelectedIndex);
             if (t.Unsaved || t.Left != txtLeft.Text.Trim() || t.Right != txtRight.Text.Trim() || t.Direction != newDir ||
                 t.Mirror != chkMirror.Checked || t.SubFolder != chkSubFolder.Checked || t.Excludes != txtExcl.Text ||
-                (t.TylkoZawierajace ?? "") != txtTylko.Text.Trim() || (t.Cele ?? "") != string.Join(";", SyncTask.Lista(txtCele.Text)))
+                (t.TylkoZawierajace ?? "") != txtTylko.Text.Trim() || (t.Cele ?? "") != CeleZapis())
             {
                 t.AutoArmed = false;
                 // Migawka opisuje stan POPRZEDNIEJ pary folderów. Po zmianie tego, co i gdzie
@@ -1155,7 +1175,7 @@ namespace MojSync
             t.Right = txtRight.Text.Trim();
             t.Excludes = txtExcl.Text;
             t.TylkoZawierajace = txtTylko.Text.Trim();
-            t.Cele = string.Join(";", SyncTask.Lista(txtCele.Text));
+            t.Cele = CeleZapis();
             t.Direction = (SyncDirection)Math.Max(0, cmbDir.SelectedIndex);
             t.DeleteMode = (DeleteMode)Math.Max(0, cmbDelete.SelectedIndex);
             t.Mirror = chkMirror.Checked;
@@ -1213,8 +1233,8 @@ namespace MojSync
             btnDiscard.Enabled = dirty;
             grpEdit.Text = editing == null ? "Ustawienia zadania"
                 : "Ustawienia zadania" + (editing.Unsaved ? " – NOWE (kliknij Zapisz, aby aktywować)" : dirty ? " – niezapisane zmiany" : "");
-            grpEdit.ForeColor = dirty ? Color.DarkOrange : SystemColors.ControlText;
-            foreach (Control c in grpEdit.Controls) if (c != lblStatusBar) c.ForeColor = SystemColors.ControlText;
+            grpEdit.ForeColor = dirty ? Motyw.Uwaga : Motyw.Szary;
+            grpEdit.Invalidate();
             UpdateInfo();
         }
 
@@ -1254,7 +1274,7 @@ namespace MojSync
                 txtRight.Text = t.Right;
                 txtExcl.Text = t.Excludes;
                 txtTylko.Text = t.TylkoZawierajace ?? "";
-                txtCele.Text = t.Cele ?? "";
+                cele = SyncTask.Lista(t.Cele);
                 cmbDir.SelectedIndex = (int)t.Direction;
                 cmbDelete.SelectedIndex = (int)t.DeleteMode;
                 chkMirror.Checked = t.Mirror;
@@ -1270,9 +1290,10 @@ namespace MojSync
             }
             else
             {
-                txtName.Text = txtLeft.Text = txtRight.Text = txtExcl.Text = txtTylko.Text = txtCele.Text = "";
+                txtName.Text = txtLeft.Text = txtRight.Text = txtExcl.Text = txtTylko.Text = "";
+                cele = new List<string>();
             }
-            UpdateModeControls();
+            UkladCeli();   // lista celów i tytuły folderów (woła UpdateModeControls)
             OdswiezLinkStalejDecyzji();
             loading = false;
             UpdateEditorState();
@@ -1298,7 +1319,7 @@ namespace MojSync
             bool twoWay = cmbDir.SelectedIndex == (int)SyncDirection.TwoWay;
             chkMirror.Enabled = !twoWay;
             cmbDelete.Enabled = !twoWay && chkMirror.Checked;
-            chkMirror.ForeColor = chkMirror.Checked && !twoWay ? Color.DarkRed : SystemColors.ControlText;
+            chkMirror.ForeColor = chkMirror.Checked && !twoWay ? Motyw.Zle : Motyw.Tekst;
             numInterval.Enabled = chkInterval.Checked;
             cmbWatchDelay.Enabled = chkWatch.Checked;
             if (arrow != null)
@@ -1310,10 +1331,10 @@ namespace MojSync
             // role sie odwracaja, a "Zamien foldery miejscami" nie zmienia kierunku, wiec etykieta zostaje trafna.
             if (lblLewyTytul != null && lblPrawyTytul != null)
             {
-                string sufLewy = cmbDir.SelectedIndex == 0 ? " – ŹRÓDŁO" : cmbDir.SelectedIndex == 1 ? " – CEL" : "";
-                string sufPrawy = cmbDir.SelectedIndex == 0 ? " – CEL" : cmbDir.SelectedIndex == 1 ? " – ŹRÓDŁO" : "";
-                lblLewyTytul.Text = "Folder LEWY" + sufLewy;
-                lblPrawyTytul.Text = "Folder PRAWY" + sufPrawy;
+                int n = cele.Count + 1;
+                string Cel(string strona) => n > 1 ? "CELE – " + n + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? " foldery" : " folderów") : "CEL – folder " + strona;
+                lblLewyTytul.Text = cmbDir.SelectedIndex == 0 ? "ŹRÓDŁO – folder lewy" : cmbDir.SelectedIndex == 1 ? Cel("lewy") : "Folder LEWY";
+                lblPrawyTytul.Text = cmbDir.SelectedIndex == 0 ? Cel("prawy") : cmbDir.SelectedIndex == 1 ? "ŹRÓDŁO – folder prawy" : "Folder PRAWY";
             }
             UpdateTargetLabel();
         }
@@ -1331,6 +1352,7 @@ namespace MojSync
         void SaveConfig()
         {
             watchersDirty = true;
+            headerPanel.Invalidate();   // „Automatyka: włączona w X z Y zadań”
             try { cfg.Save(); }
             catch (Exception ex) { SetStatus("Nie można zapisać konfiguracji: " + ex.Message); }
         }
@@ -1347,15 +1369,54 @@ namespace MojSync
             UpdateEditorState();
             txtName.Focus();
             txtName.SelectAll();
-            UstawCele();
         }
 
-        // dodatkowe cele mają sens tylko w jedną stronę - przy dwukierunkowej pole wyłączone z wyjaśnieniem
-        void UstawCele()
+        // 🎯 cele (zatwierdzona makieta, wariant B): pod folderem docelowym główny cel i każdy dodatkowy w osobnym wierszu z ✕, na końcu „➕ Dodaj cel…”;
+        // przy dwukierunkowej - tylko jeden cel (dodatkowe nie mają tam sensu). Pasek folderów rośnie razem z listą.
+        List<string> cele = new List<string>();
+        FlowLayoutPanel celePanel;
+        Button btnDodajCel;
+
+        void UkladCeli()
         {
-            bool dwa = cmbDir.SelectedIndex == (int)SyncDirection.TwoWay;
-            txtCele.Enabled = btnDodajCel.Enabled = !dwa;
-            lblRowCele.Text = dwa ? "Więcej celów:\n(tylko w 1 stronę)" : "Więcej celów:";
+            if (celePanel == null) return;
+            int kier = Math.Max(0, cmbDir.SelectedIndex);
+            var gdzie = kier == (int)SyncDirection.RightToLeft ? panelLewy : panelPrawy;
+            if (celePanel.Parent != gdzie) { celePanel.Parent?.Controls.Remove(celePanel); gdzie.Controls.Add(celePanel, 1, 2); gdzie.SetColumnSpan(celePanel, 2); }
+            bool jeden = kier == (int)SyncDirection.TwoWay;
+            celePanel.SuspendLayout();
+            foreach (Control c in celePanel.Controls.Cast<Control>().Where(c => c != btnDodajCel).ToList()) { celePanel.Controls.Remove(c); c.Dispose(); }
+            if (!jeden) for (int i = 0; i < cele.Count; i++) celePanel.Controls.Add(WierszCelu(i));
+            celePanel.Controls.SetChildIndex(btnDodajCel, celePanel.Controls.Count - 1);
+            celePanel.Visible = !jeden;
+            celePanel.ResumeLayout();
+            SzerokoscCeli();
+            int nowa = 8 + 34 + 30 + (jeden ? 8 : cele.Count * 30 + 34) + 8 + wykresy.Height;
+            int d = nowa - folderBar.Height;
+            if (d != 0) { folderBar.Height = nowa; grpEdit.Height += d; }
+            UpdateModeControls();
+        }
+
+        string CeleZapis() { return string.Join(";", cele.Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)); }
+
+        void SzerokoscCeli()
+        {
+            int w = Math.Max(120, celePanel.ClientSize.Width - 2);
+            foreach (Control c in celePanel.Controls) if (c != btnDodajCel) c.Width = w;
+        }
+
+        Control WierszCelu(int i)
+        {
+            var w = new TableLayoutPanel { Height = 28, ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 0, 0, 2), BackColor = Color.Transparent };
+            w.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); w.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
+            var tb = new TextBox { Text = cele[i], Dock = DockStyle.Fill, Font = txtRight.Font, Margin = new Padding(0, 1, 2, 0) };
+            tb.TextChanged += delegate { if (i < cele.Count) { cele[i] = tb.Text.Trim(); EditorChanged(); } };
+            var x = new Button { Text = "✕", Dock = DockStyle.Fill, Margin = new Padding(0), Cursor = Cursors.Hand };
+            x.Click += delegate { if (i < cele.Count) { cele.RemoveAt(i); BeginInvoke((Action)(() => { UkladCeli(); EditorChanged(); })); } };
+            new ToolTip().SetToolTip(x, "Usuń ten cel z zadania (pliki w folderze zostają)");
+            new ToolTip().SetToolTip(tb, "Dodatkowy cel – dostaje to samo co główny cel, z tymi samymi ustawieniami (lustro, podfolder, wykluczenia, archiwum)");
+            w.Controls.Add(tb, 0, 0); w.Controls.Add(x, 1, 0);
+            return w;
         }
 
         void DuplicateTask()
@@ -1440,6 +1501,7 @@ namespace MojSync
                 dlg.Controls.Add(dol);
                 dlg.AcceptButton = btnUsun;
                 dlg.CancelButton = btnAnuluj;
+                Motyw.Okno(dlg);
                 wynik = dlg.ShowDialog(this);
 
                 if (wynik != DialogResult.OK) return;
@@ -1573,6 +1635,7 @@ namespace MojSync
             if (b) StartTrayAnimation(); else StopTrayAnimation();
             if (b) StartHeaderAnim(); else StopHeaderAnim();
             progress.Animate = b;
+            arrow.Praca = b;
             btnPreview.Enabled = btnSync.Enabled = !b && Current != null;
             btnRunAll.Enabled = !b;
             btnCancel.Enabled = b;
@@ -1620,20 +1683,23 @@ namespace MojSync
             bool selected = (e.State & DrawItemState.Selected) != 0;
             DateTime flashDo;
             bool flash = t != null && flashUntil.TryGetValue(t, out flashDo) && DateTime.Now < flashDo;
-            using (var b = new SolidBrush(flash && !selected ? Color.FromArgb(220, 236, 255) : selected ? SystemColors.Highlight : lstTasks.BackColor))
-                e.Graphics.FillRectangle(b, e.Bounds);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(lstTasks.BackColor)) e.Graphics.FillRectangle(b, e.Bounds);
+            if (selected || flash)
+                using (var p = Motyw.Zaokraglony(new RectangleF(e.Bounds.X + 1.5f, e.Bounds.Y + 1.5f, e.Bounds.Width - 3, e.Bounds.Height - 3), 6))
+                using (var b = new SolidBrush(selected ? Motyw.Zaznaczone : Motyw.Najechane)) using (var pen = new Pen(selected ? Motyw.AkcentJasny : Motyw.Linia))
+                { e.Graphics.FillPath(b, p); e.Graphics.DrawPath(pen, p); }
             if (t != null)
             {
                 const int d = 10;
                 int cy = e.Bounds.Y + (e.Bounds.Height - d) / 2;
                 using (var db = new SolidBrush(StatusDotColor(t))) e.Graphics.FillEllipse(db, e.Bounds.X + 6, cy, d, d);
                 using (var dp = new Pen(Color.FromArgb(70, 0, 0, 0))) e.Graphics.DrawEllipse(dp, e.Bounds.X + 6, cy, d, d);
-                var fg = selected ? SystemColors.HighlightText : lstTasks.ForeColor;
+                var fg = Motyw.Tekst;
                 var textRect = new Rectangle(e.Bounds.X + 6 + d + 6, e.Bounds.Y, e.Bounds.Width - (d + 12), e.Bounds.Height);
                 TextRenderer.DrawText(e.Graphics, t.ToString(), lstTasks.Font, textRect, fg,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
-            e.DrawFocusRectangle();
         }
 
         void OznaczMigniecie(SyncTask t)
@@ -1772,17 +1838,17 @@ namespace MojSync
             txtLog.SelectionLength = 0;
             if (blankBefore)
             {
-                txtLog.SelectionColor = Color.Black;
+                txtLog.SelectionColor = Motyw.Tekst;
                 txtLog.SelectedText = "\r\n";
                 txtLog.SelectionStart = 0;
                 txtLog.SelectionLength = 0;
             }
             bool bold;
             Color kolor = KolorWiersza(tresc, out bold);
-            txtLog.SelectionColor = Color.FromArgb(140, 140, 140);
+            txtLog.SelectionColor = Motyw.Szary;
             txtLog.SelectionFont = txtLog.Font;
             txtLog.SelectedText = czas;
-            txtLog.SelectionColor = kolor;
+            txtLog.SelectionColor = Motyw.Jasny(kolor);   // kolory wpisów dobrane do jasnego tła - na ciemnym ich jasne odpowiedniki
             txtLog.SelectionFont = new Font(txtLog.Font, bold ? FontStyle.Bold : FontStyle.Regular);
             txtLog.SelectedText = tresc + "\r\n";
         }
@@ -2185,7 +2251,7 @@ namespace MojSync
             string s = (append ? "[" + t.Name + "] " : "") + Summary(acts);
             if (acts.Count > MaxRows) s += "   (pokazano pierwsze " + MaxRows + " pozycji)";
             lblSummary.Text = s;
-            lblSummary.BackColor = SystemColors.Control;   // świeża analiza/synchronizacja - zdejmij żółty pasek historii
+            lblSummary.BackColor = Color.Transparent;   // świeża analiza/synchronizacja - zdejmij bursztynowy pasek historii
         }
 
 
@@ -2299,6 +2365,7 @@ namespace MojSync
                 o.AcceptButton = bPrzywroc;   // Enter = odtworzenie, czyli nic nie ginie
                 o.CancelButton = bPozniej;    // Esc = nie decyduję teraz
 
+                Motyw.Okno(o);
                 var odp = o.ShowDialog(this);
                 if (odp == DialogResult.Yes || odp == DialogResult.No)
                 {
@@ -2573,6 +2640,7 @@ namespace MojSync
                 f.Controls.Add(lblGdzie);
                 f.Controls.Add(dolny);
                 f.CancelButton = bZamknij;
+                Motyw.Okno(f);
                 f.ShowDialog(this);
 
                 int nowe = Archiwum.DNI[Math.Max(0, Math.Min(Archiwum.DNI.Length - 1, cmbDni.SelectedIndex))];
@@ -2620,7 +2688,8 @@ namespace MojSync
             var taskRuntimes = tasks.Select(x => { var rt = Rt(x); lock (rt) rt.Running = true; return rt; }).ToList();
             engine.Cancel = false;
             engine.Log = s => AppendLog(s);
-            engine.Status = s => QueueStatus(s);
+            string celStatus = "";   // przy kilku celach: „Cel 2 z 3 – …” przed każdym komunikatem postępu
+            engine.Status = s => QueueStatus(celStatus + s);
             engine.Progress = v => Ui(() => progress.Value = Math.Max(0, Math.Min(1000, v)));
             engine.Speed = s => Ui(() => lblSpeed.Text = s.Length == 0 ? "" : "⇵ " + s);
             bool multi = tasks.Count > 1 || snapshots.Any(s => s.Count > 1);
@@ -2647,7 +2716,8 @@ namespace MojSync
                     {
                     if (results[ti] != null) { wyniki.Add(results[ti]); results[ti] = null; }   // wynik poprzedniego celu
                     var t = snapshots[ti][ci];
-                    bool glowny = ci == 0;   // dodatkowe cele: pełny skan, bez pamięci szybkiego skanu i bez widoku drzewa zadania
+                    bool glowny = ci == 0;
+                    celStatus = snapshots[ti].Count > 1 ? "Cel " + (ci + 1) + " z " + snapshots[ti].Count + " – " : "";   // dodatkowe cele: pełny skan, bez pamięci szybkiego skanu i bez widoku drzewa zadania
                     // t to KOPIA (Resolved klonuje). Stan widoczny dla człowieka - licznik decyzji,
                     // zaznaczenie na liście - musi trafiać na oryginał z cfg.Tasks, inaczej ginie.
                     var oryginal = tasks[ti];
@@ -3032,69 +3102,115 @@ namespace MojSync
             return r + " (celów: " + celow + (w.Count < celow ? ", pominięto: " + (celow - w.Count) : "") + ")";
         }
 
-        // ---------- miniaturowy wykres użycia procesora (jak w Menedżerze zadań) ------------
-        // Lekki: jeden licznik wydajności, odczyt co sekundę, rysowanie GDI+ z podwójnym buforem.
-        class CpuGraph : Panel
-        {
-            readonly float[] probki = new float[60];   // ostatnie 60 sekund
-            int pos;
-            System.Diagnostics.PerformanceCounter licznik;
-            readonly System.Windows.Forms.Timer tik = new System.Windows.Forms.Timer { Interval = 1000 };
+        // ---------- małe wykresy pracy komputera (jak w Menedżerze zadań): procesor, dysk, sieć ------------
+        // Lekkie: liczniki wydajności Windows, odczyt co sekundę; przy oknie schowanym (ikona przy zegarze) nic nie liczą ani nie rysują.
+        public enum RodzajWykresu { Procesor, Dysk, Siec }
 
-            public CpuGraph()
+        public class Wykres : Control
+        {
+            readonly RodzajWykresu rodzaj;
+            readonly float[] a = new float[60], b = new float[60];   // ostatnie 60 sekund: seria główna i druga (zapis / wysyłanie)
+            int pos;
+            string opis = "";
+            System.Diagnostics.PerformanceCounter l1, l2;
+            readonly List<System.Diagnostics.PerformanceCounter> netIn = new List<System.Diagnostics.PerformanceCounter>(), netOut = new List<System.Diagnostics.PerformanceCounter>();
+            DateTime netSpis;
+            readonly System.Windows.Forms.Timer tik = new System.Windows.Forms.Timer { Interval = 1000 };
+            static readonly Color kA = Color.FromArgb(0xC4, 0xB5, 0xFD), kDA = Color.FromArgb(0x86, 0xEF, 0xAC), kDB = Color.FromArgb(0xFC, 0xD3, 0x4D), kSA = Color.FromArgb(0x9C, 0xC3, 0xFF), kSB = Color.FromArgb(0xF9, 0xA8, 0xD4);
+
+            public Wykres(RodzajWykresu r)
             {
-                DoubleBuffered = true;
-                BackColor = Color.White;
-                try { licznik = new System.Diagnostics.PerformanceCounter("Processor", "% Processor Time", "_Total"); licznik.NextValue(); }
-                catch { }   // brak liczników wydajności - wykres zostanie pusty, program działa dalej
-                tik.Tick += delegate
+                rodzaj = r;
+                SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+                BackColor = Color.Transparent; Tag = "wlasny"; Margin = new Padding(3);
+                try
                 {
-                    try { probki[pos = (pos + 1) % probki.Length] = licznik != null ? Math.Max(0, Math.Min(100, licznik.NextValue())) : 0; }
-                    catch { }
-                    Invalidate();
-                };
+                    if (r == RodzajWykresu.Procesor) l1 = new System.Diagnostics.PerformanceCounter("Processor", "% Processor Time", "_Total");
+                    else if (r == RodzajWykresu.Dysk) { l1 = new System.Diagnostics.PerformanceCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total"); l2 = new System.Diagnostics.PerformanceCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total"); }
+                }
+                catch { }   // brak liczników wydajności - wykres zostanie pusty, program działa dalej
+                tik.Tick += delegate { Probka(); };
                 tik.Start();
-                new ToolTip().SetToolTip(this, "Użycie procesora – ostatnie 60 sekund");
+                new ToolTip().SetToolTip(this, r == RodzajWykresu.Procesor ? "Użycie procesora – ostatnie 60 sekund"
+                    : r == RodzajWykresu.Dysk ? "Dyski: odczyt (zielony) i zapis (żółty) – ostatnie 60 sekund"
+                    : "Sieć: pobieranie (niebieski) i wysyłanie (różowy) – ostatnie 60 sekund");
             }
+
+            static float Czytaj(System.Diagnostics.PerformanceCounter c) { try { return c != null ? Math.Max(0, c.NextValue()) : 0; } catch { return 0; } }
+
+            void Probka()
+            {
+                var f = FindForm();
+                if (f == null || !f.Visible || f.WindowState == FormWindowState.Minimized) return;
+                float x = 0, y = 0;
+                if (rodzaj == RodzajWykresu.Siec)
+                {
+                    if (DateTime.Now >= netSpis)   // karty sieciowe przychodzą i odchodzą (Wi-Fi, VPN) - spis co 30 s
+                    {
+                        netSpis = DateTime.Now.AddSeconds(30);
+                        foreach (var c in netIn.Concat(netOut)) c.Dispose();
+                        netIn.Clear(); netOut.Clear();
+                        try
+                        {
+                            foreach (string n in new System.Diagnostics.PerformanceCounterCategory("Network Interface").GetInstanceNames())
+                            {
+                                if (n.IndexOf("Loopback", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("isatap", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                                netIn.Add(new System.Diagnostics.PerformanceCounter("Network Interface", "Bytes Received/sec", n));
+                                netOut.Add(new System.Diagnostics.PerformanceCounter("Network Interface", "Bytes Sent/sec", n));
+                            }
+                        }
+                        catch { }
+                    }
+                    foreach (var c in netIn) x += Czytaj(c);
+                    foreach (var c in netOut) y += Czytaj(c);
+                    x = x * 8 / 1e6f; y = y * 8 / 1e6f;   // Mb/s jak u dostawcy internetu
+                    opis = "↓ " + Liczba(x) + " · ↑ " + Liczba(y) + " Mb/s";
+                }
+                else if (rodzaj == RodzajWykresu.Dysk)
+                {
+                    x = Czytaj(l1) / 1048576f; y = Czytaj(l2) / 1048576f;
+                    opis = "odczyt " + Liczba(x) + " · zapis " + Liczba(y) + " MB/s";
+                }
+                else { x = Math.Min(100, Czytaj(l1)); opis = x.ToString("0") + " %"; }
+                pos = (pos + 1) % a.Length; a[pos] = x; b[pos] = y;
+                Invalidate();
+            }
+
+            static string Liczba(float v) { return v >= 100 ? v.ToString("0") : v >= 10 ? v.ToString("0") : v.ToString("0.0"); }
 
             protected override void Dispose(bool disposing)
             {
-                if (disposing) { tik.Dispose(); if (licznik != null) licznik.Dispose(); }
+                if (disposing) { tik.Dispose(); l1?.Dispose(); l2?.Dispose(); foreach (var c in netIn.Concat(netOut)) c.Dispose(); }
                 base.Dispose(disposing);
             }
 
             protected override void OnPaint(PaintEventArgs e)
             {
-                base.OnPaint(e);
-                var g = e.Graphics;
-                var rc = new Rectangle(0, 0, Width - 1, Height - 1);
-                var blue = Color.FromArgb(17, 125, 187);          // klasyczny błękit Menedżera zadań
-
-                using (var grid = new Pen(Color.FromArgb(217, 234, 244)))
+                var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var rc = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+                using (var p = Motyw.Zaokraglony(rc, 7)) using (var br = new SolidBrush(Motyw.Pole)) using (var pen = new Pen(Color.FromArgb(46, 255, 255, 255))) { g.FillPath(br, p); g.DrawPath(pen, p); }
+                using (var f = new Font("Segoe UI", 8f)) using (var fb = new Font("Segoe UI", 8f, FontStyle.Bold))
                 {
-                    for (int x = rc.Right - 1; x > rc.Left; x -= 12) g.DrawLine(grid, x, rc.Top + 1, x, rc.Bottom - 1);   // siatka "płynie" razem z czasem? nie - stała, jak w Windows
-                    for (int i = 1; i < 4; i++) { int y = rc.Top + rc.Height * i / 4; g.DrawLine(grid, rc.Left + 1, y, rc.Right - 1, y); }
+                    TextRenderer.DrawText(g, rodzaj == RodzajWykresu.Procesor ? "Procesor" : rodzaj == RodzajWykresu.Dysk ? "Dysk" : "Sieć", f, new Point(6, 3), Motyw.Szary);
+                    TextRenderer.DrawText(g, opis, fb, new Rectangle(40, 3, Width - 46, 14), Motyw.Tekst, TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
                 }
+                var obszar = new RectangleF(4, 19, Width - 8, Height - 23);
+                if (obszar.Height < 4) return;
+                float skala = rodzaj == RodzajWykresu.Procesor ? 100f : Math.Max(1f, Math.Max(a.Max(), b.Max()) * 1.15f);
+                Linia(g, obszar, rodzaj == RodzajWykresu.Siec ? b : rodzaj == RodzajWykresu.Dysk ? b : null, skala, rodzaj == RodzajWykresu.Siec ? kSB : kDB);
+                Linia(g, obszar, a, skala, rodzaj == RodzajWykresu.Procesor ? kA : rodzaj == RodzajWykresu.Dysk ? kDA : kSA);
+            }
 
-                var pts = new PointF[probki.Length + 2];
-                for (int i = 0; i < probki.Length; i++)
+            void Linia(Graphics g, RectangleF o, float[] s, float skala, Color k)
+            {
+                if (s == null) return;
+                var pts = new PointF[s.Length];
+                for (int i = 0; i < s.Length; i++)
                 {
-                    float v = probki[(pos + 1 + i) % probki.Length];
-                    pts[i] = new PointF(rc.Left + 1 + (rc.Width - 2) * i / (float)(probki.Length - 1),
-                                        rc.Bottom - 1 - (rc.Height - 2) * v / 100f);
+                    float v = s[(pos + 1 + i) % s.Length];   // od najstarszej do najnowszej
+                    pts[i] = new PointF(o.X + o.Width * i / (s.Length - 1), o.Bottom - Math.Min(1f, v / skala) * o.Height);
                 }
-                pts[probki.Length] = new PointF(rc.Right - 1, rc.Bottom - 1);
-                pts[probki.Length + 1] = new PointF(rc.Left + 1, rc.Bottom - 1);
-
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var fill = new SolidBrush(Color.FromArgb(55, blue))) g.FillPolygon(fill, pts);
-                using (var pen = new Pen(blue, 1.4f)) g.DrawLines(pen, pts.Take(probki.Length).ToArray());
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-
-                using (var border = new Pen(Color.FromArgb(160, 190, 210))) g.DrawRectangle(border, rc);
-                using (var f = new Font("Segoe UI", 7.5f))
-                using (var tekst = new SolidBrush(Color.FromArgb(90, 110, 125)))
-                    g.DrawString("CPU " + (int)probki[pos] + "%", f, tekst, rc.Left + 3, rc.Top + 2);
+                using (var pen = new Pen(k, 1.6f)) g.DrawLines(pen, pts);
             }
         }
 

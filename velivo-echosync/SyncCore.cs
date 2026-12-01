@@ -1062,31 +1062,38 @@ namespace MojSync
 
     // ------------------------------------------------------------------ GUI
 
-    // panel z pionowym gradientem
+    // panel na tapecie Velivo: przezroczysty (nagłówek) albo karta - zaokrąglone półprzezroczyste ciemne tło (pasek folderów)
     public class GradientPanel : Panel
     {
-        Color c1 = Color.FromArgb(20, 120, 220), c2 = Color.FromArgb(5, 60, 160);
-        public Color GradientTop { get { return c1; } set { c1 = value; Invalidate(); } }
-        public Color GradientBottom { get { return c2; } set { c2 = value; Invalidate(); } }
+        bool karta;
+        public bool Karta { get { return karta; } set { karta = value; Invalidate(); } }
         public GradientPanel()
         {
-            DoubleBuffered = true;
-            ResizeRedraw = true;
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
         }
-        public GradientPanel(Color top, Color bottom) : this()
+        protected override void OnPaint(PaintEventArgs e)
         {
-            c1 = top; c2 = bottom;
+            base.OnPaint(e);
+            if (!karta || Width < 4 || Height < 4) return;
+            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var p = Motyw.Zaokraglony(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 10))
+            using (var b = new SolidBrush(Motyw.Karta)) using (var pen = new Pen(Motyw.KartaRamka)) { g.FillPath(b, p); g.DrawPath(pen, p); }
         }
-        protected override void OnPaintBackground(PaintEventArgs e)
+    }
+
+    // pole „Ustawienia zadania” bez systemowej ramki GroupBox (szarej na tapecie) - tylko mały podpis stanu (NOWE / niezapisane zmiany)
+    public class PrzezroczystaGrupa : GroupBox
+    {
+        public PrzezroczystaGrupa() { SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Color.Transparent; }
+        protected override void OnPaint(PaintEventArgs e)
         {
-            if (Width <= 0 || Height <= 0) return;
-            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, c1, c2, 90f))
-                e.Graphics.FillRectangle(br, ClientRectangle);
+            if (Text.Length > 0) TextRenderer.DrawText(e.Graphics, Text, Font, new Point(4, 0), ForeColor == SystemColors.ControlText ? Motyw.Szary : Motyw.Jasny(ForeColor), TextFormatFlags.NoPrefix);
         }
     }
 
     // pasek postepu z delikatnym "shimmerem" - przesuwajacym sie pasmem jasniejszego koloru,
-    // ktore sygnalizuje aktywnosc nawet przy bardzo wolno rosnacym postepie (np. dysk sieciowy)
+    // ktore sygnalizuje aktywnosc nawet przy bardzo wolno rosnacym postepie (np. dysk sieciowy); kolory Velivo: fiolet → turkus
     public class ShimmerProgressBar : Control
     {
         int val, max = 1000;
@@ -1105,7 +1112,9 @@ namespace MojSync
 
         public ShimmerProgressBar()
         {
-            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
+            Tag = "wlasny";
             timer = new System.Windows.Forms.Timer { Interval = 20 };
             timer.Tick += delegate
             {
@@ -1123,51 +1132,63 @@ namespace MojSync
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
-            var track = ClientRectangle;
-            using (var b = new SolidBrush(Color.FromArgb(224, 227, 232))) g.FillRectangle(b, track);
-            int w = (int)((long)Math.Round(displayVal) * track.Width / max);
-            if (w > 0)
+            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var track = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            float r = Math.Min(6f, track.Height / 2);
+            using (var p = Motyw.Zaokraglony(track, r)) using (var b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillPath(b, p);
+            float w = (float)Math.Round(displayVal) * track.Width / max;
+            if (w > 1)
             {
-                var fillRect = new Rectangle(0, 0, w, track.Height);
-                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(fillRect, Color.FromArgb(35, 125, 235), Color.FromArgb(10, 90, 200), 0f))
-                    g.FillRectangle(br, fillRect);
-                if (animate)
+                var fillRect = new RectangleF(track.X, track.Y, Math.Max(w, 2 * r), track.Height);
+                using (var p = Motyw.Zaokraglony(fillRect, r))
                 {
-                    var stary = g.Clip;
-                    g.SetClip(fillRect);
-                    using (var blend = new System.Drawing.Drawing2D.LinearGradientBrush(
-                        new RectangleF(shimmerX, 0, 70, track.Height), Color.Transparent, Color.Transparent, 0f))
+                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, 0, Math.Max(1, track.Width), track.Height), Motyw.Akcent, Motyw.Turkus, 0f))
+                        g.FillPath(br, p);
+                    if (animate)
                     {
-                        blend.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend
+                        var stary = g.Clip;
+                        g.SetClip(p);
+                        using (var blend = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(shimmerX, 0, 70, track.Height), Color.Transparent, Color.Transparent, 0f))
                         {
-                            Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(110, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
-                            Positions = new[] { 0f, 0.5f, 1f }
-                        };
-                        g.FillRectangle(blend, shimmerX, 0, 70, track.Height);
+                            blend.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend
+                            {
+                                Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(110, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
+                                Positions = new[] { 0f, 0.5f, 1f }
+                            };
+                            g.FillRectangle(blend, shimmerX, 0, 70, track.Height);
+                        }
+                        g.Clip = stary;
                     }
-                    g.Clip = stary;
                 }
             }
-            using (var pen = new Pen(Color.FromArgb(190, 195, 200))) g.DrawRectangle(pen, 0, 0, track.Width - 1, track.Height - 1);
         }
     }
 
-    // duża klikalna strzałka kierunku: 0 = →, 1 = ←, 2 = ⇄
+    // duża klikalna strzałka kierunku: 0 = →, 1 = ←, 2 = ⇄; w trakcie synchronizacji płynie błysk i biegną kropki w stronę celu (jak w Velivo Schowek)
     public class DirectionArrow : Control
     {
         int mode;
-        bool hover;
+        bool hover, praca;
+        float faza;
+        readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 33 };
         public int Mode { get { return mode; } set { mode = value; Invalidate(); } }
+        public bool Praca
+        {
+            get { return praca; }
+            set { if (praca == value) return; praca = value; faza = 0; if (value) anim.Start(); else anim.Stop(); Invalidate(); }
+        }
 
         public DirectionArrow()
         {
             SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
+            Tag = "wlasny";
             Cursor = Cursors.Hand;
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold | FontStyle.Underline);
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            anim.Tick += delegate { if (!Visible || FindForm()?.WindowState == FormWindowState.Minimized) return; faza = (faza + 0.022f) % 1f; Invalidate(); };   // schowane okno - bez rysowania
         }
 
+        protected override void Dispose(bool disposing) { if (disposing) anim.Dispose(); base.Dispose(disposing); }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
@@ -1207,15 +1228,38 @@ namespace MojSync
             else { pts.Add(new PointF(lx, bodyBot)); }
 
             var rect = new RectangleF(x0, y0, w, h);
-            Color top = hover ? Color.FromArgb(255, 255, 255) : Color.FromArgb(240, 248, 255);
-            Color bottom = hover ? Color.FromArgb(120, 200, 255) : Color.FromArgb(40, 140, 230);
-            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(rect, top, bottom, 90f))
-                g.FillPolygon(br, pts.ToArray());
-            using (var pen = new Pen(Color.FromArgb(0, 70, 160), 2f))
-                g.DrawPolygon(pen, pts.ToArray());
+            bool aktywna = Enabled || praca;   // w trakcie pracy edytor jest wyłączony, a strzałka ma żyć
+            Color c1 = aktywna ? (hover ? Motyw.AkcentJasny : Motyw.Akcent) : Color.FromArgb(70, 66, 100), c2 = aktywna ? (hover ? Color.FromArgb(0x5E, 0xEA, 0xD4) : Motyw.Turkus) : Color.FromArgb(70, 90, 100);
+            if (mode == 1) { var t = c1; c1 = c2; c2 = t; }   // kolor płynie w stronę celu
+            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                path.AddPolygon(pts.ToArray());
+                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(rect, c1, c2, 0f)) g.FillPath(br, path);
+                if (praca)
+                {
+                    var stary = g.Clip; g.SetClip(path);
+                    // błysk przesuwa się w kierunku kopiowania (przy ⇄ - w obie strony naraz)
+                    float bw = w * 0.35f;
+                    foreach (bool wPrawo in mode == 2 ? new[] { true, false } : new[] { mode == 0 })
+                    {
+                        float bx = wPrawo ? x0 - bw + faza * (w + bw) : x0 + w - faza * (w + bw);
+                        using (var blysk = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(bx, y0, bw, h), Color.Transparent, Color.Transparent, 0f))
+                        {
+                            blysk.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(120, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) }, Positions = new[] { 0f, 0.5f, 1f } };
+                            g.FillRectangle(blysk, bx, y0, bw, h);
+                        }
+                    }
+                    // kropki biegnące po korpusie strzałki
+                    float od = leftHead ? lx + head : lx + 4, doX = rightHead ? rx - head : rx - 4, krok = 14f, sh = (faza * 4 % 1f) * krok;
+                    using (var kb = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
+                        for (float x = od + (mode == 1 ? krok - sh : sh); x < doX; x += krok)
+                            g.FillEllipse(kb, x - 2, bodyBot - 6, 4, 4);
+                    g.Clip = stary;
+                }
+            }
 
-            TextRenderer.DrawText(g, "Zmień", Font, Rectangle.Round(new RectangleF(x0 + head, bodyTop, w - 2 * head, bodyBot - bodyTop)),
-                Enabled ? Color.FromArgb(0, 40, 120) : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "Zmień", Font, Rectangle.Round(new RectangleF(x0 + head, bodyTop, w - 2 * head, bodyBot - bodyTop - (praca ? 4 : 0))),
+                aktywna ? Color.White : Motyw.Wylaczony, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
 }

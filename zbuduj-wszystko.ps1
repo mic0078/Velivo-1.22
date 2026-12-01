@@ -82,8 +82,9 @@ Write-Host ($(if ($Sklep) { "Android: 3 wersje..." } else { "Android: wersja pel
 $roots = @("$env:ProgramFiles\Android", "$env:LOCALAPPDATA\Programs", "${env:ProgramFiles(x86)}\Android", "$env:LOCALAPPDATA\JetBrains\Toolbox\apps", "$env:ProgramFiles")
 $javaTxt = Join-Path $cfgDir 'java.txt'   # znaleziona Java zapamiętana - następne budowy bez szukania po dyskach
 $cands = @($env:VELIVO_JAVA)
-if (Test-Path $javaTxt) { $cands += (Get-Content $javaTxt -Raw).Trim() }
-if (-not ($cands | Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\java.exe')) })) {
+$jz = if (Test-Path $javaTxt) { (Get-Content $javaTxt -Raw).Trim() } else { '' }   # zapisywana tylko sprawdzona (17-24)
+if ($jz) { $cands += $jz }
+if (-not ($jz -and (Test-Path (Join-Path $jz 'bin\java.exe')))) {
 Write-Host "Szukam Javy na dysku (tylko pierwszy raz)..." -ForegroundColor DarkGray
 $cands += $roots | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { Get-ChildItem $_ -Directory -Filter 'Android Studio*' -ErrorAction SilentlyContinue } |
     ForEach-Object { Get-ChildItem $_.FullName -Directory -Recurse -Depth 3 -Filter 'jbr' -ErrorAction SilentlyContinue } | Select-Object -ExpandProperty FullName

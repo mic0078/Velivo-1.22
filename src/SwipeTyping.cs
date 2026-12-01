@@ -450,7 +450,7 @@ namespace Velivo
         // dwa slowa, ktore piszemy razem: na prawdę -> naprawdę (klucz bez polskich znakow)
         static readonly Dictionary<string, string> _pairFix = new Dictionary<string, string> {
             ["na prawde"] = "naprawdę", ["na przeciwko"] = "naprzeciwko", ["na przeciw"] = "naprzeciw", ["z posrod"] = "spośród", ["z pod"] = "spod",
-            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza" };
+            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza", ["milo byc"] = "miało być" };
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;

@@ -391,7 +391,7 @@ object Slownik {
     private fun polite(r: String) = if (r in polite) r[0].uppercaseChar() + r.substring(1) else r
     private val pairFix = mapOf(
         "na prawde" to "naprawdę", "na przeciwko" to "naprzeciwko", "na przeciw" to "naprzeciw", "z posrod" to "spośród", "z pod" to "spod",
-        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza")
+        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
         val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word)

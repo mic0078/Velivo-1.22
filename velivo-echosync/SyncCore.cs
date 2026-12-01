@@ -1138,7 +1138,7 @@ namespace MojSync
             var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var track = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             float r = Math.Min(6f, track.Height / 2);
-            using (var p = Motyw.Zaokraglony(track, r)) using (var b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillPath(b, p);
+            using (var p = Motyw.Zaokraglony(track, r)) using (var b = new SolidBrush(Color.FromArgb(150, 12, 10, 28))) g.FillPath(b, p);   // ciemny tor - jasny wyglądał jak szary pasek
             float w = (float)Math.Round(displayVal) * track.Width / max;
             if (w > 1)
             {

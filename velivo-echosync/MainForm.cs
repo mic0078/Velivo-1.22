@@ -528,7 +528,7 @@ namespace MojSync
             wykresy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             int k = 0; foreach (RodzajWykresu r in Enum.GetValues(typeof(RodzajWykresu))) wykresy.Controls.Add(new Wykres(r) { Dock = DockStyle.Fill }, k++, 0);
             folderBar.Controls.Add(wykresy);   // dokuje się przed fbTable (Fill)
-            folderBar.Karta = true;
+            folderBar.Karta = true; Motyw.OznaczKarte(folderBar);
             folderBar.Padding = new Padding(4, 4, 4, 0);
 
             // cele: główny cel w polu folderu, dodatkowe pod nim w osobnych wierszach z ✕
@@ -561,14 +561,14 @@ namespace MojSync
                 TextRenderer.DrawText(g, lblStatusBar.Text, lblStatusBar.Font, Rectangle.Round(r), Motyw.Tekst, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
 
-            Motyw.Okno(this);
-            Motyw.Akcentuj(btnSave); Motyw.Akcentuj(btnSync);
             Motyw.JakoKarta(splitMain.Panel1); splitMain.Panel1.Padding = new Padding(10);
             Motyw.JakoKarta(tlEdit); tlEdit.Padding = new Padding(10, 10, 10, 4);
+            Motyw.Okno(this);
+            Motyw.Akcentuj(btnSave); Motyw.Akcentuj(btnSync);
             lstTasks.BorderStyle = BorderStyle.None; lstTasks.ItemHeight = 30;
             foreach (var b in new[] { btnFolderLewy, btnFolderPrawy })
             {
-                b.BackColor = Color.Transparent; b.FlatAppearance.BorderSize = 0;
+                b.BackColor = Motyw.Karta; b.FlatAppearance.BorderSize = 0;
                 b.FlatAppearance.MouseOverBackColor = Motyw.Najechane; b.FlatAppearance.MouseDownBackColor = Motyw.Zaznaczone;
             }
             lblLewyTytul.ForeColor = lblPrawyTytul.ForeColor = Motyw.Tekst;

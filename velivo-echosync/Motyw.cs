@@ -14,7 +14,9 @@ namespace MojSync
     static class Motyw
     {
         public static readonly Color T1 = Color.FromArgb(0x1E, 0x3A, 0x5F), T2 = Color.FromArgb(0x4B, 0x2A, 0x6B), T3 = Color.FromArgb(0x24, 0x55, 0x3F);
-        public static readonly Color Karta = Color.FromArgb(150, 16, 18, 34), KartaRamka = Color.FromArgb(40, 255, 255, 255);
+        // karta pełnym kolorem (tak wygląda ciemna karta 60 % na tapecie): elementy na karcie mają ten sam pełny kolor tła - bez przezroczystości,
+        // bo w WinForms każdy przezroczysty element przerysowuje wszystko pod sobą i okno „budowało się” element po elemencie
+        public static readonly Color Karta = Color.FromArgb(32, 27, 56), KartaRamka = Color.FromArgb(40, 255, 255, 255);
         public static readonly Color Pole = Color.FromArgb(20, 20, 38), Linia = Color.FromArgb(92, 86, 138), Przycisk = Color.FromArgb(44, 40, 82);
         public static readonly Color Tekst = Color.FromArgb(0xEC, 0xE8, 0xFF), Szary = Color.FromArgb(0xA9, 0xA3, 0xCC), Wylaczony = Color.FromArgb(160, 155, 192);   // tekst wyłączonych elementów - przygaszony, ale czytelny na ciemnym
         public static readonly Color Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0), AkcentJasny = Color.FromArgb(0x8B, 0x6B, 0xF0), Turkus = Color.FromArgb(0x2D, 0xD4, 0xBF);
@@ -41,8 +43,24 @@ namespace MojSync
         }
 
         // karta: zaokrąglone, półprzezroczyste ciemne tło na tapecie (rysowane przez Paint pojemnika - dzieci przezroczyste je pokazują)
+        static readonly ConditionalWeakTable<Control, object> karty = new ConditionalWeakTable<Control, object>();
+        public static void OznaczKarte(Control c) { if (!karty.TryGetValue(c, out _)) karty.Add(c, null); }
+
+        // tło elementu: na karcie - pełny kolor karty, bezpośrednio na tapecie - przezroczyste (tylko tam)
+        public static Color Tlo(Control c)
+        {
+            for (var p = c.Parent; p != null; p = p.Parent) if (karty.TryGetValue(p, out _)) return Karta;
+            return Color.Transparent;
+        }
+
+        static void PodwojnyBufor(Control c)
+        {
+            try { typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(c, true, null); } catch { }
+        }
+
         public static void JakoKarta(Control c, Color? tlo = null, Color? ramka = null)
         {
+            OznaczKarte(c); PodwojnyBufor(c);
             c.BackColor = Color.Transparent;
             c.Paint += (s, e) =>
             {
@@ -80,6 +98,13 @@ namespace MojSync
         public static void Okno(Form f)
         {
             f.BackColor = T2; f.ForeColor = Tekst; f.BackgroundImageLayout = ImageLayout.None;
+            PodwojnyBufor(f);
+            // okno pokazuje się dopiero narysowane w całości - wcześniej przez sekundę widać było białe prostokąty kolejnych elementów (nagranie właściciela)
+            if (!f.Visible)
+            {
+                f.Opacity = 0;
+                f.Shown += delegate { f.Refresh(); f.Opacity = 1; };
+            }
             Size ost = Size.Empty;
             void Odswiez()
             {
@@ -89,15 +114,9 @@ namespace MojSync
                 var stary = f.BackgroundImage; f.BackgroundImage = b; stary?.Dispose();
             }
             Odswiez(); f.SizeChanged += delegate { Odswiez(); };
-            // całe okno składane w pamięci i pokazywane naraz - bez tego przezroczyste kontrolki rysowały się po kolei („okno się buduje”)
-            void Kompozycja() { SetWindowLong(f.Handle, -20, GetWindowLong(f.Handle, -20) | 0x02000000); }   // GWL_EXSTYLE, WS_EX_COMPOSITED
-            if (f.IsHandleCreated) Kompozycja(); else f.HandleCreated += delegate { Kompozycja(); };
             Zastosuj(f);
             if (!(ToolStripManager.Renderer is Rysownik)) ToolStripManager.Renderer = new Rysownik();
         }
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
 
         static readonly ConditionalWeakTable<Control, object> gotowe = new ConditionalWeakTable<Control, object>();
 
@@ -128,16 +147,17 @@ namespace MojSync
                     b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
                     if (b.BackColor != Akcent) { b.BackColor = kolor ? Color.FromArgb(120, 88, 20) : Przycisk; b.ForeColor = Tekst; b.FlatAppearance.BorderColor = kolor ? Uwaga : Linia; b.FlatAppearance.MouseOverBackColor = kolor ? Color.FromArgb(150, 112, 30) : Najechane; b.FlatAppearance.MouseDownBackColor = Zaznaczone; }
                     break;
-                case CheckBox ch: ch.BackColor = Color.Transparent; ch.ForeColor = Jasny(ch.ForeColor); break;
-                case RadioButton rb: rb.BackColor = Color.Transparent; rb.ForeColor = Jasny(rb.ForeColor); break;
-                case LinkLabel ll: ll.BackColor = Color.Transparent; ll.LinkColor = Nieb; ll.ActiveLinkColor = Tekst; ll.VisitedLinkColor = Nieb; break;
-                case Label lb: lb.BackColor = Systemowy(lb.BackColor) ? Color.Transparent : Ciemny(lb.BackColor); lb.ForeColor = Jasny(lb.ForeColor); break;
+                case CheckBox ch: ch.BackColor = Tlo(ch); ch.ForeColor = Jasny(ch.ForeColor); break;
+                case RadioButton rb: rb.BackColor = Tlo(rb); rb.ForeColor = Jasny(rb.ForeColor); break;
+                case LinkLabel ll: ll.BackColor = Tlo(ll); ll.LinkColor = Nieb; ll.ActiveLinkColor = Tekst; ll.VisitedLinkColor = Nieb; ll.DisabledLinkColor = Wylaczony; break;
+                case Label lb: lb.BackColor = Systemowy(lb.BackColor) ? Tlo(lb) : Ciemny(lb.BackColor); lb.ForeColor = Jasny(lb.ForeColor); break;
                 case TabControl _: break;
                 case TabPage tp: tp.UseVisualStyleBackColor = false; tp.BackColor = Color.FromArgb(24, 22, 44); tp.ForeColor = Tekst; break;
                 case SplitContainer sc: sc.BackColor = Color.Transparent; break;
                 case GroupBox gb: gb.BackColor = Color.Transparent; gb.ForeColor = Tekst; break;   // ForeColor dziedziczą kontrolki w środku - musi być jasny tekst
                 case Panel _:   // też TableLayoutPanel, FlowLayoutPanel, SplitterPanel (dziedziczą po Panel)
-                    c.BackColor = Systemowy(c.BackColor) ? Color.Transparent : Ciemny(c.BackColor); c.ForeColor = Tekst; break;
+                    if (!karty.TryGetValue(c, out _)) c.BackColor = Systemowy(c.BackColor) ? Tlo(c) : Ciemny(c.BackColor);
+                    c.ForeColor = Tekst; PodwojnyBufor(c); break;
             }
         }
 
@@ -149,7 +169,7 @@ namespace MojSync
             {
                 case CheckBox ch: ch.Paint += Kratka; ch.MouseEnter += delegate { ch.Invalidate(); }; ch.MouseLeave += delegate { ch.Invalidate(); }; break;
                 case RadioButton rb: rb.Paint += Kolko; break;
-                case Button b when !"wlasny".Equals(b.Tag):
+                case Button b when !"wlasny".Equals(b.Tag) && b.Text.Length > 0:
                     // wyłączony płaski przycisk Windows pisze ciemnoszarym tekstem - na ciemnym tle nieczytelny; rysujemy go sami
                     b.Paint += (s, e) =>
                     {
@@ -170,9 +190,38 @@ namespace MojSync
                         if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, cb.GetItemText(cb.Items[e.Index]), cb.Font, Rectangle.Inflate(e.Bounds, -3, 0), cb.Enabled ? Tekst : Wylaczony,
                             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                     };
+                    new WylaczonaLista(cb);
                     break;
+                case ComboBox cbx: new WylaczonaLista(cbx); break;
                 case ListView lv: Lista(lv); break;
                 case TabControl tc: Zakladki(tc); break;
+            }
+        }
+
+        // wyłączoną listę wyboru Windows rysuje na biało, z pominięciem kolorów - po jej rysowaniu malujemy ją po swojemu
+        sealed class WylaczonaLista : NativeWindow
+        {
+            readonly ComboBox cb;
+            public WylaczonaLista(ComboBox c)
+            {
+                cb = c;
+                if (c.IsHandleCreated) AssignHandle(c.Handle);
+                c.HandleCreated += delegate { AssignHandle(cb.Handle); };
+                c.HandleDestroyed += delegate { ReleaseHandle(); };
+                c.EnabledChanged += delegate { cb.Invalidate(); };
+            }
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                if (m.Msg != 0x000F || cb.Enabled) return;   // WM_PAINT
+                using (var g = Graphics.FromHwnd(cb.Handle))
+                {
+                    var r = cb.ClientRectangle;
+                    using (var b = new SolidBrush(Color.FromArgb(34, 32, 58))) g.FillRectangle(b, r);
+                    using (var p = new Pen(Color.FromArgb(70, 66, 104))) g.DrawRectangle(p, 0, 0, r.Width - 1, r.Height - 1);
+                    TextRenderer.DrawText(g, cb.Text, cb.Font, new Rectangle(4, 0, r.Width - 22, r.Height), Wylaczony, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, "▾", cb.Font, new Rectangle(r.Width - 18, 0, 16, r.Height), Wylaczony, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+                }
             }
         }
 

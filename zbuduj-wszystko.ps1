@@ -94,7 +94,7 @@ function SprawdzJave($lista) {   # pierwsza Java 17-24 z listy
 }
 # najpierw podana (VELIVO_JAVA) i zapamiętana - szukanie po dyskach tylko, gdy żadna nie pasuje
 $lista0 = @($env:VELIVO_JAVA); if (Test-Path $javaTxt) { $lista0 += (Get-Content $javaTxt -Raw).Trim() }
-$wyn = SprawdzJave $lista0
+$wyn = if ($env:VELIVO_JAVA -and (Test-Path (Join-Path $env:VELIVO_JAVA 'bin\java.exe'))) { "$env:VELIVO_JAVA|podana" } else { SprawdzJave $lista0 }   # podana wprost - bez sprawdzania wersji
 if (-not $wyn) {
     if ($env:VELIVO_JAVA) { Write-Host "VELIVO_JAVA ($env:VELIVO_JAVA) - nie ma tam bin\java.exe w wersji 17-24." -ForegroundColor Yellow }
     Write-Host "Szukam Javy na dysku (tylko pierwszy raz)..." -ForegroundColor DarkGray

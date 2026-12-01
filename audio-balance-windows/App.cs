@@ -47,7 +47,7 @@ namespace Velivo
             Velivo.SuwakRolka.Wlacz();   // kółko myszy na każdym suwaku (jak w Velivo)
             app.DispatcherUnhandledException += (s, e) => { LogError(e.Exception); e.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { if (e.ExceptionObject is Exception ex) LogError(ex); };
-            var main = new AbMain(Array.Exists(args, a => a == "--zasobnik"));
+            var main = new AbMain(Array.Exists(args, a => a == "--zasobnik") || StartZWindows.ZAutostartu());   // ze sklepu: start z Windows bez parametru
             app.Run();
             main.Dispose();
         }

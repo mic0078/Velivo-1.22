@@ -205,8 +205,12 @@ namespace MojSync
             chkAutostart.Margin = new Thickness(0, 0, 0, 6); chkAutostart.IsChecked = Velivo.StartZWindows.Wlaczony(RunName);
             chkAutostart.Click += delegate
             {
-                try { Velivo.StartZWindows.Ustaw(RunName, chkAutostart.IsChecked == true ? "\"" + Program.ExePath + "\" /tray" : null); }
+                bool chce = chkAutostart.IsChecked == true;
+                try { Velivo.StartZWindows.Ustaw(RunName, chce ? "\"" + Program.ExePath + "\" /tray" : null); }
                 catch (Exception ex) { Dlg.Info(this, "Nie udało się zmienić startu z Windows: " + ex.Message); }
+                chkAutostart.IsChecked = Velivo.StartZWindows.Wlaczony(RunName);   // stan z Windows, nie z kliknięcia
+                if (chce && chkAutostart.IsChecked != true)
+                    Dlg.Info(this, "Windows nie pozwolił włączyć startu z Windows – start jest wyłączony w ustawieniach systemu.\n\nWłącz go tam: Ustawienia → Aplikacje → Autostart → Velivo Echo Sync.");
             };
             rz.Children.Add(chkAutomation); rz.Children.Add(chkAutostart);
             DockPanel.SetDock(rz, Dock.Top); dp.Children.Add(rz);

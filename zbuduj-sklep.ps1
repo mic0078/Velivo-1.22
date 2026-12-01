@@ -1,0 +1,39 @@
+# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance)
+# Wynik: build\sklep\<Program>\Velivo-<Program>-<wersja>.msix - ten plik wysyłasz w Partner Center (sklep sam go podpisuje).
+# Tożsamość pakietu (Partner Center → Product management → Product identity) w sklep\<Program>\tozsamosc.txt:
+#   Name=...            (Package/Identity/Name)
+#   Publisher=CN=...    (Package/Identity/Publisher)
+#   PublisherName=...   (Package/Properties/PublisherDisplayName)
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+
+$plik = "sklep\$Program\tozsamosc.txt"
+if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }
+$t = @{}; Get-Content $plik -Encoding UTF8 | Where-Object { $_ -match '^\s*(\w+)\s*=\s*(.+?)\s*$' } | ForEach-Object { $t[$Matches[1]] = $Matches[2] }
+foreach ($k in 'Name', 'Publisher', 'PublisherName') { if (-not $t[$k]) { throw "W $plik brakuje wartości $k=" } }
+
+# wersja pakietu: 1.24.N.0 - N rośnie co 2 godziny (sklep wymaga wyższej wersji przy każdym zgłoszeniu; ostatnia liczba musi być 0)
+$wersja = '1.24.{0}.0' -f [int][math]::Floor(((Get-Date) - [datetime]'2026-01-01').TotalHours / 2)
+
+$cel = "build\sklep\$Program"; $pliki = "$cel\pliki"
+if (Test-Path $pliki) { Remove-Item $pliki -Recurse -Force }
+Write-Host "1/3 Budowa $Program..." -ForegroundColor Cyan
+if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }   # .NET Framework 4.8 jest w każdym Windows 10/11
+else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
+if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
+
+Write-Host "2/3 Manifest i ikony (wersja $wersja)..." -ForegroundColor Cyan
+Copy-Item "sklep\$Program\Assets" "$pliki\Assets" -Recurse -Force
+$m = [IO.File]::ReadAllText("$PSScriptRoot\sklep\$Program\AppxManifest.xml")
+$m = $m.Replace('{NAZWA}', [Security.SecurityElement]::Escape($t['Name'])).Replace('{WYDAWCA}', [Security.SecurityElement]::Escape($t['Publisher'])).Replace('{NAZWA_WYDAWCY}', [Security.SecurityElement]::Escape($t['PublisherName'])).Replace('{WERSJA}', $wersja)
+[IO.File]::WriteAllText("$PSScriptRoot\$pliki\AppxManifest.xml", $m, (New-Object Text.UTF8Encoding $false))
+
+Write-Host "3/3 Pakiet MSIX..." -ForegroundColor Cyan
+$makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+if (-not $makeappx) { throw "Brak makeappx.exe (Windows SDK). Zainstaluj: winget install Microsoft.WindowsSDK.10.0.26100" }
+$msix = "$cel\Velivo-$Program-$wersja.msix"
+& $makeappx.FullName pack /d $pliki /p $msix /o
+if ($LASTEXITCODE -ne 0) { throw "makeappx nie spakował pakietu – komunikat powyżej." }
+Write-Host "Gotowe: $msix" -ForegroundColor Green
+Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages." -ForegroundColor Green

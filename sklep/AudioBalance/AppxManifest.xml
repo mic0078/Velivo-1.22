@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pakiet MSIX do Microsoft Store: Velivo Audio Balance for Windows. Wartości w nawiasach klamrowych wpisuje zbuduj-sklep.ps1 (tożsamość z Partner Center → Product identity). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop desktop6 rescap">
+  <Identity Name="{NAZWA}" Publisher="{WYDAWCA}" Version="{WERSJA}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Velivo Audio Balance for Windows</DisplayName>
+    <PublisherDisplayName>{NAZWA_WYDAWCY}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- wspólny folder %LOCALAPPDATA%\Velivo i spis HKCU\Software\Velivo - prawdziwe, nie prywatna kopia pakietu (moduły Velivo się znają) -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pl-PL" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="VelivoAudioBalance" Executable="VelivoAudioBalance.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Velivo Audio Balance for Windows" Description="Równa głośność całego dźwięku Windows – filmy, gry, muzyka" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- start z Windows (src/StartZWindows.cs: zadanie o tej samej nazwie co wpis Run w zwykłej instalacji) -->
+        <desktop:Extension Category="windows.startupTask" Executable="VelivoAudioBalance.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="VelivoAudioBalance" Enabled="true" DisplayName="Velivo Audio Balance for Windows" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <DeviceCapability Name="microphone" />   <!-- odbiór dźwięku z filtra Velivo Sonic (WASAPI) -->
+  </Capabilities>
+</Package>

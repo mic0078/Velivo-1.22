@@ -19,11 +19,13 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- pakiet do Microsoft Store: start z Windows przez zadanie pakietu (src/StartZWindows.cs) -->
   </PropertyGroup>
   <ItemGroup>
     <!-- .NET Framework 4.8 jest w każdym Windows 10/11 - bez dołączania .NET -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="Microsoft.VisualBasic" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" />   <!-- API Windows (zadanie startowe pakietu MSIX) w .NET Framework -->
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />

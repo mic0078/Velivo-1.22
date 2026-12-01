@@ -43,7 +43,7 @@ namespace MojSync
         static int Main(string[] args)
         {
             bool auto = args.Length > 0 && (args[0].Equals("/auto", StringComparison.OrdinalIgnoreCase) || args[0].Equals("-auto", StringComparison.OrdinalIgnoreCase));
-            bool hidden = args.Any(a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase));
+            bool hidden = args.Any(a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase)) || Velivo.StartZWindows.ZAutostartu();   // ze sklepu: start z Windows bez parametru
             string name = auto && args.Length > 1 ? args[1] : null;
 
             Mutex mutex = null; EventWaitHandle pokaz = null;

@@ -10,7 +10,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <DefineConstants>$(DefineConstants);AB_SAMODZIELNY</DefineConstants>
+    <DefineConstants>$(DefineConstants);AB_SAMODZIELNY;VELIVO_SKLEP</DefineConstants>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>VelivoAudioBalance</AssemblyName>

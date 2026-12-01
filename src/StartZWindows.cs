@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Velivo
@@ -10,9 +11,24 @@ namespace Velivo
     {
         const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Zgoda = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
+        // 🛍 program z Microsoft Store (pakiet MSIX): start z Windows tylko przez zadanie startowe pakietu (desktop:StartupTask, TaskId = nazwa) -
+        // wpis w Run nic by nie dał (program w pakiecie nie startuje z samej ścieżki). Zadanie jest tylko w programach budowanych do sklepu (VELIVO_SKLEP).
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int dlugosc, char[] nazwa);
+        internal static bool Spakowany { get { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE
+#if VELIVO_SKLEP
+        static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => System.Threading.Tasks.Task.Run(async () => await Windows.ApplicationModel.StartupTask.GetAsync(nazwa)).Result;
+        // uruchomiony przez Windows przy logowaniu (zadanie startowe) - odpowiednik „/tray”: od razu przy zegarze, bez okna
+        internal static bool ZAutostartu() { try { return Spakowany && Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind == Windows.ApplicationModel.Activation.ActivationKind.StartupTask; } catch (Exception) { return false; } }
+#else
+        internal static bool ZAutostartu() => false;
+#endif
+
         // prawda tylko, gdy Windows naprawdę uruchomi program: wpis jest i nie jest wyłączony w Menedżerze zadań
         internal static bool Wlaczony(string nazwa)
         {
+#if VELIVO_SKLEP
+            if (Spakowany) { try { var st = Zadanie(nazwa).State; return st == Windows.ApplicationModel.StartupTaskState.Enabled || st == Windows.ApplicationModel.StartupTaskState.EnabledByPolicy; } catch (Exception) { return false; } }
+#endif
             try
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(Run)) if (k?.GetValue(nazwa) == null) return false;
@@ -25,6 +41,10 @@ namespace Velivo
         // polecenie = null - wyłączenie; inaczej wpis z tym poleceniem i zdjęta blokada z Menedżera zadań (włączenie w programie ma działać)
         internal static void Ustaw(string nazwa, string polecenie)
         {
+#if VELIVO_SKLEP
+            // wyłączenie przez użytkownika w Ustawieniach Windows (DisabledByUser) program może tylko poprosić odwrócić - Wlaczony() po tym mówi prawdę
+            if (Spakowany) { try { var z = Zadanie(nazwa); if (polecenie == null) z.Disable(); else System.Threading.Tasks.Task.Run(async () => await z.RequestEnableAsync()).Wait(); } catch (Exception) { } return; }
+#endif
             try
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(Run)) { if (polecenie != null) k.SetValue(nazwa, polecenie); else k.DeleteValue(nazwa, false); }

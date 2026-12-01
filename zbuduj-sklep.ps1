@@ -11,7 +11,9 @@ Set-Location $PSScriptRoot
 $plik = "sklep\$Program\tozsamosc.txt"
 if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }
 $t = @{}; Get-Content $plik -Encoding UTF8 | Where-Object { $_ -match '^\s*(\w+)\s*=\s*(.+?)\s*$' } | ForEach-Object { $t[$Matches[1]] = $Matches[2] }
-foreach ($k in 'Name', 'Publisher', 'PublisherName') { if (-not $t[$k]) { throw "W $plik brakuje wartości $k=" } }
+foreach ($k in 'Name', 'Publisher', 'PublisherName') { if (-not $t[$k] -or $t[$k] -like 'TU_*') { throw "W $plik brakuje prawdziwej wartości $k= (przepisz ją z Partner Center → Product identity)" } }
+if ($t['Name'] -notmatch '^[-.A-Za-z0-9]+$') { throw "Name=$($t['Name']) – to nie jest nazwa z Partner Center (tylko litery, cyfry, kropka i minus)" }
+if ($t['Publisher'] -notlike 'CN=*') { throw "Publisher=$($t['Publisher']) – wartość z Partner Center zaczyna się od CN=" }
 
 # wersja pakietu: 1.24.N.0 - N rośnie co 2 godziny (sklep wymaga wyższej wersji przy każdym zgłoszeniu; ostatnia liczba musi być 0)
 $wersja = '1.24.{0}.0' -f [int][math]::Floor(((Get-Date) - [datetime]'2026-01-01').TotalHours / 2)

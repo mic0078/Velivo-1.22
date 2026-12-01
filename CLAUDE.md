@@ -301,6 +301,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 * 2026-11-03: budowa padła – CS0165 „nieprzypisana zmienna onOff”: lambda w przycisku wołała funkcję lokalną All(), która czyta onOff, zanim `var onOff = …` się skończyło. Zmienną czytaną przez funkcje lokalne z własnego inicjatora – najpierw `= null`, potem przypisanie.
 * 2026-10-21: autokorekta zmieniała dobre słowa spoza słownika (naprawiaj → naprawiać): formy rozkazujące uznane za poprawne, dwie pomyłki tylko przy zgodnym początku, cofnięta poprawka (⌫) zapamiętana na stałe.
 
+* 2026-12-01: pogubiłem foldery budowy – właściciel buduje 1.24 w `D:\Velivo 1.24 folder dla claude`, 1.23 w `D:\Velivo 1.23 folder dla claude`; ja kazałem klonować na pulpit (ścieżka z „ą” – Android nie buduje), dwa razy, i zmieniałem szukanie Javy bez możliwości uruchomienia skryptu. Komendy budowy zawsze dla tych dwóch folderów; ścieżka z polskimi literami = Android nie zbuduje. Java do budowy: `C:\Users\andro\.jdks\jbr-21.0.11` (Adoptium 21.0.12 bez java.exe).
 * 2026-11-10: Biblioteka i Telewizja wisiały nad przeglądarką (Owner = okno Velivo, Topmost z odtwarzacza na stałe); poprawiłem dwa okna, właściciel: „popraw wszystkie od razu – to polecenie”. Teraz też Program TV, Zaplanuj, Zaplanowane, Nagrania. Poprawka wyglądu/zachowania okna – od razu we wszystkich podobnych oknach, bez proszenia.
 
 ## Zrobione (pamięć)

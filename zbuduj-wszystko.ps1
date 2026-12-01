@@ -88,13 +88,15 @@ function SprawdzJave($lista) {   # pierwsza Java 17-24 z listy
         $v = (& (Join-Path $c 'bin\java.exe') -version 2>&1 | Select-Object -First 1 | ForEach-Object { "$_" }) -replace '.*"(.*)".*', '$1'
         $ErrorActionPreference = 'Stop'
         $m = [int](($v -split '[.+-]')[0])
-        if ($m -ge 17 -and $m -le 24) { $script:java = $c; $script:jv = $v; return }
+        if ($m -ge 17 -and $m -le 24) { return "$c|$v" }
         Write-Host "Pomijam Jave $v ($c) - Gradle potrzebuje 17-24." -ForegroundColor DarkGray
     }
 }
 # najpierw podana (VELIVO_JAVA) i zapamiętana - szukanie po dyskach tylko, gdy żadna nie pasuje
-SprawdzJave @($env:VELIVO_JAVA, $(if (Test-Path $javaTxt) { (Get-Content $javaTxt -Raw).Trim() }))
-if (-not $java) {
+$lista0 = @($env:VELIVO_JAVA); if (Test-Path $javaTxt) { $lista0 += (Get-Content $javaTxt -Raw).Trim() }
+$wyn = SprawdzJave $lista0
+if (-not $wyn) {
+    if ($env:VELIVO_JAVA) { Write-Host "VELIVO_JAVA ($env:VELIVO_JAVA) - nie ma tam bin\java.exe w wersji 17-24." -ForegroundColor Yellow }
     Write-Host "Szukam Javy na dysku (tylko pierwszy raz)..." -ForegroundColor DarkGray
     $cands = @()
     $cands += $roots | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { Get-ChildItem $_ -Directory -Filter 'Android Studio*' -ErrorAction SilentlyContinue } |
@@ -105,8 +107,9 @@ if (-not $java) {
     $cands += Get-ChildItem 'HKLM:\SOFTWARE\JavaSoft\JDK', 'HKLM:\SOFTWARE\Eclipse Adoptium\JDK', 'HKLM:\SOFTWARE\Microsoft\JDK' -Recurse -ErrorAction SilentlyContinue |
         ForEach-Object { $_.GetValue('JavaHome'); $_.GetValue('Path') }
     $cands += (Get-Command java.exe -All -ErrorAction SilentlyContinue | ForEach-Object { Split-Path (Split-Path $_.Source) })
-    SprawdzJave $cands
+    $wyn = SprawdzJave $cands
 }
+if ($wyn) { $java, $jv = ($wyn | Select-Object -Last 1) -split '\|', 2 }
 if (-not $java) { Write-Host "Brak Javy 17-24. Zainstaluj JDK 21 (np. winget install Microsoft.OpenJDK.21) albo podaj: `$env:VELIVO_JAVA='sciezka'" -ForegroundColor Red; exit 1 }
 $env:JAVA_HOME = $java
 Set-Content $javaTxt $java

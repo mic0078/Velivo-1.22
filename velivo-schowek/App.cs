@@ -125,6 +125,12 @@ namespace VelivoSchowek
             Schowek.Dymek = (t, d) => Dymek(t, d); Schowek.Zmiana = () => win.Dispatcher.BeginInvoke(new Action(ListaSchowka));
             Parowanie.Pytaj = (n, kod, odp) => win.Dispatcher.BeginInvoke(new Action(() => PytajKod(n, kod, odp)));
             Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? "🔗 Parowanie" : "🔗 Parowanie – nie udało się", t); MessageBox.Show(win.IsVisible ? win : null, t, "Velivo Schowek"); }));
+            Parowanie.Prosba = (n, skad, odp) => win.Dispatcher.BeginInvoke(new Action(() =>
+            {   // 📱 prośba o dołączenie - na wierzchu (pytanie do właściciela nie może zginąć pod innymi oknami)
+                Pokaz(); var w0 = new Window { Topmost = true, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Width = 0, Height = 0, AllowsTransparency = true, Background = System.Windows.Media.Brushes.Transparent }; w0.Show();
+                var r = MessageBox.Show(w0, "📱 " + n + " prosi o dołączenie do Twoich urządzeń Velivo – " + skad + ".\n\nTak – urządzenie będzie zaufane: pliki, schowek i synchronizacja zadziałają same, w domu i przez internet.\nNie – nic nie zostanie wysłane.\n\nZatwierdzić?", "Velivo – prośba o dołączenie", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                w0.Close(); odp(r == MessageBoxResult.Yes);
+            }));
             Siec.PoZmianie = (u, f) => Foldery.Popchnij();
             Siec.Start(Foldery.Ogloszenie, c => Foldery.Obsluz(c, Schowek.Przyszlo));
             Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)

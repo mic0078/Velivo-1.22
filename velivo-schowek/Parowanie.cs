@@ -18,6 +18,7 @@ namespace VelivoSchowek
         static bool potwierdzilem; static string czekajacyKlucz;
         // (nazwa drugiego komputera, kod, odpowiedź Tak/Nie) - okno pyta; Wynik - komunikat słowami
         internal static Action<string, string, Action<bool>> Pytaj; internal static Action<string, bool> Wynik;
+        internal static Action<string, string, Action<bool>> Prosba;   // (nazwa urządzenia, skąd) - właściciel zatwierdza albo odrzuca
 
         static byte[] Pakiet(Dictionary<string, object> m) => Znak.Concat(Encoding.UTF8.GetBytes(Siec.Json.Serialize(m))).ToArray();
         static void Nowy() { ja?.Dispose(); ja = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 }; sekret = null; drugiId = null; potwierdzilem = false; czekajacyKlucz = null; }
@@ -43,6 +44,7 @@ namespace VelivoSchowek
             try
             {
                 var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(b, 4, b.Length - 4)); var t = m["t"] as string;
+                if (t == "szukam" && Siec.MaKlucz) { Siec.WyslijJawny(Pakiet(new Dictionary<string, object> { ["t"] = "tu", ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa }), ep.Address); return; }   // 📱 telefon szuka mnie w Wi-Fi, żeby poprosić o dołączenie
                 if (t == "prosba" && DateTime.UtcNow < OtwarteDo && sekret == null)
                 {   // A: nowy komputer prosi
                     var id = m["id"] as string; var n = m["n"] as string ?? "?"; if (id == Siec.MojeId) return;
@@ -84,10 +86,10 @@ namespace VelivoSchowek
             Siec.ZapiszWlasny(key); DolaczamDo = DateTime.MinValue;
             Wynik?.Invoke("✓ Sparowano – ten komputer jest w grupie Twoich komputerów. Wspólne foldery i schowek działają.", true);
         }
-        static (byte[] Ke, byte[] Km) Klucze() { using (var h = SHA256.Create()) return (h.ComputeHash(sekret.Concat(new byte[] { 1 }).ToArray()), h.ComputeHash(sekret.Concat(new byte[] { 2 }).ToArray())); }
-        static (string, string, string) Szyfruj(byte[] p)
+        static (byte[] Ke, byte[] Km) Klucze(byte[] s = null) { s = s ?? sekret; using (var h = SHA256.Create()) return (h.ComputeHash(s.Concat(new byte[] { 1 }).ToArray()), h.ComputeHash(s.Concat(new byte[] { 2 }).ToArray())); }
+        static (string, string, string) Szyfruj(byte[] p, byte[] s = null)
         {
-            var (ke, km) = Klucze();
+            var (ke, km) = Klucze(s);
             using (var a = Aes.Create()) { a.Key = ke; a.GenerateIV(); var c = a.CreateEncryptor().TransformFinalBlock(p, 0, p.Length); using (var h = new HMACSHA256(km)) return (Convert.ToBase64String(c), Convert.ToBase64String(a.IV), Convert.ToBase64String(h.ComputeHash(a.IV.Concat(c).ToArray()))); }
         }
         static string Odszyfruj(string c64, string iv64, string mac64)
@@ -95,6 +97,40 @@ namespace VelivoSchowek
             var (ke, km) = Klucze(); var c = Convert.FromBase64String(c64); var iv = Convert.FromBase64String(iv64);
             using (var h = new HMACSHA256(km)) if (!h.ComputeHash(iv.Concat(c).ToArray()).SequenceEqual(Convert.FromBase64String(mac64))) return null;
             using (var a = Aes.Create()) { a.Key = ke; a.IV = iv; return Encoding.UTF8.GetString(a.CreateDecryptor().TransformFinalBlock(c, 0, c.Length)); }
+        }
+
+        // 📱 prośba o dołączenie przez sieć (w domu albo z internetu przez serwer Velivo): urządzenie podaje nazwę i klucz ECDH, właściciel tego komputera zatwierdza,
+        // dopiero wtedy idzie klucz moich urządzeń (zaszyfrowany wspólnym sekretem). Odpowiedź: 4 B długości + JSON. Bez kodu - zaufany = zatwierdzony przez właściciela.
+        static DateTime ostatniaProsba;
+        internal static void ProsbaPrzezSiec(System.Net.Sockets.TcpClient c, System.IO.Stream s)
+        {
+            var skad = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "?";
+            void Odp(Dictionary<string, object> o) { var b = Encoding.UTF8.GetBytes(Siec.Json.Serialize(o)); s.Write(BitConverter.GetBytes(b.Length), 0, 4); s.Write(b, 0, b.Length); s.Flush(); }
+            try
+            {
+                var l = new byte[2]; for (int o = 0; o < 2;) { int r = s.Read(l, o, 2 - o); if (r <= 0) return; o += r; }
+                int n = l[0] << 8 | l[1]; if (n <= 0 || n > 4096) return;
+                var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) return; o += r; }
+                var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(b));
+                var nazwa = (m.TryGetValue("n", out var nn) ? nn as string : null) ?? "?"; if (nazwa.Length > 60) nazwa = nazwa.Substring(0, 60);
+                if (!Siec.MaKlucz || Prosba == null) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = "ten komputer nie ma jeszcze grupy urządzeń" }); return; }
+                if ((DateTime.UtcNow - ostatniaProsba).TotalSeconds < 5) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = "spróbuj za chwilę" }); return; }   // bez zalewania okienkami
+                ostatniaProsba = DateTime.UtcNow;
+                bool? zgoda = null; var gotowe = new System.Threading.ManualResetEventSlim();
+                var lokalny = skad.StartsWith("192.168.") || skad.StartsWith("10.") || skad.StartsWith("172.") || skad == "127.0.0.1";
+                Prosba(nazwa, lokalny && skad != "127.0.0.1" ? "z sieci domowej (" + skad + ")" : "z internetu (przez serwer Velivo)", ok => { zgoda = ok; gotowe.Set(); });
+                c.ReceiveTimeout = 0; gotowe.Wait(TimeSpan.FromMinutes(3));
+                if (zgoda != true) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = zgoda == false ? "właściciel odrzucił prośbę" : "nikt nie zatwierdził prośby (3 min)" }); Log.Pisz("dołączenie " + nazwa + " (" + skad + "): " + (zgoda == false ? "odrzucone" : "bez odpowiedzi")); return; }
+                using (var ja2 = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 })
+                {
+                    var sek = ja2.DeriveKeyMaterial(ECDiffieHellmanCngPublicKey.FromByteArray(Convert.FromBase64String(m["pub"] as string), CngKeyBlobFormat.EccPublicBlob));
+                    var (cc, iv, mac) = Szyfruj(Encoding.UTF8.GetBytes(Siec.KluczGrupy), sek);
+                    Odp(new Dictionary<string, object> { ["ok"] = true, ["pub"] = Convert.ToBase64String(ja2.PublicKey.ToByteArray()), ["c"] = cc, ["iv"] = iv, ["mac"] = mac, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["wan"] = Internet.MojeAdresy() });
+                }
+                Log.Pisz("dołączenie " + nazwa + " (" + skad + "): zatwierdzone");
+                Wynik?.Invoke("✓ " + nazwa + " dołączył do Twoich urządzeń Velivo.", true);
+            }
+            catch (Exception ex) { Log.Pisz("dołączenie (" + skad + "): " + ex.Message); }
         }
     }
 }

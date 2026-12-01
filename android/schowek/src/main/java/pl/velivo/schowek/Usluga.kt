@@ -117,7 +117,7 @@ class Usluga : Service() {
         while (dziala) {
             try {
                 val p = DatagramPacket(b, b.size); g.receive(p)
-                if (p.length > 4 && b[0] == 'V'.code.toByte() && b[1] == 'S'.code.toByte() && b[2] == 'P'.code.toByte() && b[3] == '1'.code.toByte()) { Parowanie.pakiet(this, b, p.length); continue }
+                if (p.length > 4 && b[0] == 'V'.code.toByte() && b[1] == 'S'.code.toByte() && b[2] == 'P'.code.toByte() && b[3] == '1'.code.toByte()) { Parowanie.pakiet(b, p.length, p.address); continue }
                 val plain = Siec.odszyfruj(b.copyOf(p.length)) ?: continue
                 val m = JSONObject(String(Siec.ungzip(plain), Charsets.UTF_8)); val id = m.optString("id")
                 if (id.isEmpty() || id == Siec.mojeId || !Siec.swiezy(m)) continue

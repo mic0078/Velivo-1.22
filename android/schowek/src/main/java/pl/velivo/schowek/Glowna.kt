@@ -59,23 +59,20 @@ class Glowna : Activity() {
         kol.addView(napis(Tekst.t("albo z dowolnej aplikacji: Udostępnij → Velivo Schowek. Pliki z komputera trafiają do Pobrane/Velivo Schowek.", "or from any app: Share → Velivo Schowek. Files from a computer go to Download/Velivo Schowek."), 12f, Color.parseColor("#A9A3CC")).apply { setPadding(0, dp(6), 0, 0) })
         kol.addView(napis(Tekst.t("Przesyłanie", "Transfers"), 13f, Color.parseColor("#A9A3CC")).apply { setPadding(0, dp(16), 0, 0) })
         lista = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; kol.addView(lista)
-        kol.addView(przycisk("🔗 " + Tekst.t("Połącz z moim komputerem", "Connect to my computer"), false) { paruj() })
+        kol.addView(przycisk("🔗 " + Tekst.t("Połącz z moim serwerem", "Connect to my server"), false) { paruj() })
         setContentView(ScrollView(this).apply { background = tlo; addView(kol) })
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Siec.start(this)
         if (!Siec.maKlucz) kluczZVelivo()
         Usluga.start(this)
-        Parowanie.pytaj = { n, kod, odp -> ui.post { AlertDialog.Builder(this).setTitle(Tekst.t("Ten sam kod?", "Same code?"))
-            .setMessage(Tekst.t("Komputer „$n” pokazuje kod:\n\n$kod\n\nCzy na komputerze jest TEN SAM kod? Potwierdź też na komputerze.", "Computer “$n” shows the code:\n\n$kod\n\nIs the SAME code on the computer? Confirm on the computer too."))
-            .setPositiveButton(Tekst.t("Tak, ten sam", "Yes, the same")) { _, _ -> Thread { odp(true) }.start() }.setNegativeButton(Tekst.t("Nie", "No")) { _, _ -> Thread { odp(false) }.start() }.setCancelable(false).show() } }
         Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); stan.text = t; odswiez() } }
         Usluga.poZmianie = { ui.post { odswiez() } }
         obsluzIntent(intent)
         petla()
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); obsluzIntent(i) }
-    override fun onDestroy() { Usluga.poZmianie = null; Parowanie.pytaj = null; Parowanie.wynik = null; ui.removeCallbacksAndMessages(null); super.onDestroy() }
+    override fun onDestroy() { Usluga.poZmianie = null; Parowanie.wynik = null; ui.removeCallbacksAndMessages(null); super.onDestroy() }
 
     private fun petla() { odswiez(); ui.postDelayed({ petla() }, 2000) }
 
@@ -112,7 +109,7 @@ class Glowna : Activity() {
     // wybór komputera: jeden albo wszystkie
     private fun wybierzKomputer() {
         val pliki = czekajace; if (pliki.isEmpty()) return
-        if (!Siec.maKlucz) { stan.text = Tekst.t("Najpierw połącz telefon z komputerem (przycisk na dole).", "Connect the phone to a computer first (button at the bottom)."); return }
+        if (!Siec.maKlucz) { stan.text = Tekst.t("Najpierw połącz telefon z serwerem (przycisk na dole).", "Connect the phone to your server first (button at the bottom)."); return }
         val k = Siec.wSieci
         if (k.isEmpty()) { stan.text = Tekst.t("Żaden z Twoich komputerów nie jest teraz widoczny. Włącz na komputerze Velivo Schowek.", "None of your computers is visible now. Start Velivo Schowek on the computer."); return }
         val nazwy = k.map { (if (it.wDomu) "🖥 " else "🌍 ") + it.nazwa + if (it.wDomu) "" else Tekst.t(" (przez internet)", " (over the internet)") }.toMutableList()
@@ -122,13 +119,22 @@ class Glowna : Activity() {
             .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
     }
 
+    // 🔗 dołączenie: adres serwera (puste = Wi-Fi), prośba, zgoda właściciela na komputerze - bez kodów
     private fun paruj() {
-        AlertDialog.Builder(this).setTitle(Tekst.t("Połącz z moim komputerem", "Connect to my computer"))
-            .setMessage(Tekst.t("1. Telefon i komputer w tym samym Wi-Fi.\n2. Na komputerze otwórz Velivo Schowek i kliknij „🔗 Sparuj nowy komputer”.\n3. Stuknij „Szukaj komputera” – na obu ekranach pojawi się ten sam 6-cyfrowy kod; potwierdź na obu.\n\nPo połączeniu telefon zna wszystkie Twoje komputery – także poza domem.",
-                "1. Phone and computer on the same Wi-Fi.\n2. On the computer open Velivo Schowek and click “🔗 Pair a new computer”.\n3. Tap “Find computer” – the same 6-digit code appears on both screens; confirm on both.\n\nOnce connected, the phone knows all your computers – also away from home."))
-            .setPositiveButton(Tekst.t("Szukaj komputera", "Find computer")) { _, _ ->
-                stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = Tekst.t("Szukam komputera z otwartym parowaniem (do 3 min)…", "Looking for a computer with pairing open (up to 3 min)…")
-                Parowanie.dolacz(this) { b, cel -> Usluga.wyslijJawny(b, cel) }
+        val pole = android.widget.EditText(this).apply {
+            hint = Tekst.t("adres serwera, np. mojdom.ddns.net (puste = szukaj w Wi-Fi)", "server address, e.g. myhome.ddns.net (empty = search Wi-Fi)")
+            setText(getSharedPreferences("schowek", MODE_PRIVATE).getString("serwer", "")); isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val ramka = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(pole, LinearLayout.LayoutParams(-1, -2)) }
+        AlertDialog.Builder(this).setTitle(Tekst.t("Połącz z moim serwerem", "Connect to my server"))
+            .setMessage(Tekst.t("Wpisz adres swojego serwera Velivo (ten sam co w komunikatorze) albo zostaw puste, gdy telefon jest w domowym Wi-Fi. Na komputerze-serwerze pojawi się prośba – zatwierdź ją jednym kliknięciem.",
+                "Enter your Velivo server address (the same as in the messenger) or leave it empty when the phone is on your home Wi-Fi. A request appears on the server computer – approve it with one click."))
+            .setView(ramka)
+            .setPositiveButton(Tekst.t("Wyślij prośbę", "Send request")) { _, _ ->
+                val a = pole.text.toString().trim(); getSharedPreferences("schowek", MODE_PRIVATE).edit().putString("serwer", a).apply()
+                stan.setTextColor(Color.parseColor("#FCD34D"))
+                Parowanie.dolacz(this, a, { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } }
             }
             .apply { if (Siec.maKlucz) setNeutralButton(Tekst.t("Rozłącz ten telefon", "Disconnect this phone")) { _, _ -> Siec.zapomnij(this@Glowna); odswiez() } }
             .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
@@ -137,7 +143,7 @@ class Glowna : Activity() {
     private fun wielkosc(b: Long) = when { b >= 1L shl 30 -> String.format("%.1f GB", b / 1073741824.0); b >= 1L shl 20 -> String.format("%.1f MB", b / 1048576.0); else -> "${maxOf(1, b / 1024)} KB" }
 
     private fun odswiez() {
-        if (!Siec.maKlucz && stan.text.isEmpty()) stan.text = Tekst.t("Telefon nie jest jeszcze połączony z Twoimi komputerami – stuknij „🔗 Połącz z moim komputerem”.", "The phone is not connected to your computers yet – tap “🔗 Connect to my computer”.")
+        if (!Siec.maKlucz && stan.text.isEmpty()) stan.text = Tekst.t("Telefon nie jest jeszcze połączony z Twoimi komputerami – stuknij „🔗 Połącz z moim serwerem”.", "The phone is not connected to your computers yet – tap “🔗 Connect to my server”.")
         else if (Siec.maKlucz && stan.text.startsWith(Tekst.t("Telefon nie jest", "The phone is not"))) stan.text = ""
         komputery.removeAllViews()
         val k = Siec.wSieci

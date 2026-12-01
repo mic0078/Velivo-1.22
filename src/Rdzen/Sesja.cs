@@ -19,15 +19,15 @@ namespace Velivo.Rdzen
 
         // klient zaczyna (po połączeniu), serwer odpowiada; obie strony kończą potwierdzeniem - bez klucza grupy nie przejdzie
         internal static void Klient(Stream s, byte[] grupa) => Uzgodnij(s, grupa, true);
-        internal static void Serwer(Stream s, byte[] grupa) => Uzgodnij(s, grupa, false);
-        static void Uzgodnij(Stream s, byte[] grupa, bool klient)
+        internal static void Serwer(Stream s, byte[] grupa, bool znakPrzeczytany = false) => Uzgodnij(s, grupa, false, znakPrzeczytany);   // znakPrzeczytany: serwer zajrzał już w pierwsze 4 bajty (VRZ1 / prośba o dołączenie)
+        static void Uzgodnij(Stream s, byte[] grupa, bool klient, bool znakPrzeczytany = false)
         {
             using (var ja = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 })
             {
                 var moj = ja.PublicKey.ToByteArray(); var nonce = new byte[16]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(nonce);
                 var wyj = new byte[4 + 2 + moj.Length + 16]; Buffer.BlockCopy(Znak, 0, wyj, 0, 4); wyj[4] = (byte)(moj.Length >> 8); wyj[5] = (byte)moj.Length; Buffer.BlockCopy(moj, 0, wyj, 6, moj.Length); Buffer.BlockCopy(nonce, 0, wyj, 6 + moj.Length, 16);
                 s.Write(wyj, 0, wyj.Length); s.Flush();
-                var z = Czytaj(s, 6); if (!z.Take(4).SequenceEqual(Znak)) throw new IOException("to nie jest Velivo (rdzeń)");
+                var z = znakPrzeczytany ? Znak.Concat(Czytaj(s, 2)).ToArray() : Czytaj(s, 6); if (!z.Take(4).SequenceEqual(Znak)) throw new IOException("to nie jest Velivo (rdzeń)");
                 int n = z[4] << 8 | z[5]; if (n < 32 || n > 512) throw new IOException("zły klucz sesji");
                 var jego = Czytaj(s, n); var jegoNonce = Czytaj(s, 16);
                 var wspolny = ja.DeriveKeyMaterial(ECDiffieHellmanCngPublicKey.FromByteArray(jego, CngKeyBlobFormat.EccPublicBlob));

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Echo Sync: synchronizacja i kopie lustrzane folderów - dyski lokalne i sieciowe (dawny samodzielny Echo Sync 2.4). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoEchoSync</AssemblyName>
+    <Product>Velivo Echo Sync</Product>
+    <AssemblyTitle>Velivo Echo Sync</AssemblyTitle>
+    <Description>Synchronizacja i kopie lustrzane - dyski lokalne i sieciowe</Description>
+    <RootNamespace>MojSync</RootNamespace>
+    <StartupObject>MojSync.Program</StartupObject>
+    <ApplicationIcon>echosync.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- .NET Framework 4.8 jest w każdym Windows 10/11 - bez dołączania .NET -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Microsoft.VisualBasic" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="echosync.ico" LogicalName="app.ico" />
+  </ItemGroup>
+</Project>

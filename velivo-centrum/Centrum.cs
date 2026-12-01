@@ -64,6 +64,7 @@ namespace VelivoCentrum
             new Prog("VelivoProcesor", "Velivo Procesor", "inteligentne zarządzanie procesorem", "VelivoProcesor", "Velivo Procesor"),
             new Prog("VelivoFirewall", "Velivo Firewall", "dostęp programów do internetu", "VelivoFirewall", "Velivo Firewall"),
             new Prog("VelivoKopia", "Velivo Kopia", "kopia i przywracanie wszystkich programów", "VelivoKopia", "Velivo Kopia"),
+            new Prog("VelivoEchoSync", "Velivo Echo Sync", "synchronizacja i kopie lustrzane folderów", "VelivoEchoSync", "Velivo Echo Sync"),
         };
         // 🧩 nowy moduł Velivo, którego ta wersja Centrum jeszcze nie zna - z jego wpisu w spisie programów (instalator każdego modułu go zakłada)
         static readonly Dictionary<string, Prog> Inne = new Dictionary<string, Prog>(StringComparer.OrdinalIgnoreCase);

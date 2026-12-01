@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -395,7 +395,7 @@ namespace VelivoKopia
             OdswiezPlan();
         }
         // zamknięcie wszystkich programów Velivo (Procesor z uprawnieniami - przez jego zadanie), potem przywracanie przez silnik Velivo
-        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum" };
+        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum", "VelivoSchowek", "VelivoEchoSync" };
         void Przywroc(string zip)
         {
             if (Silnik() == null) { Uruchom("", win); return; }

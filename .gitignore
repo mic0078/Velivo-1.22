@@ -24,6 +24,8 @@ velivo-firewall/bin/
 velivo-firewall/obj/
 velivo-schowek/bin/
 velivo-schowek/obj/
+velivo-echosync/bin/
+velivo-echosync/obj/
 
 # filtr APO - pliki pośrednie linkera (powstają przy każdej budowie)
 audio-apo/Filtr/*.exp

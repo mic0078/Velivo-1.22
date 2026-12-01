@@ -17,13 +17,13 @@ function Krok($opis, $blok) {
 Krok "Wersja 1.24 (wspolny .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -WspolnyNet -Wszystko }
 if (-not $BezNet) { Krok "Wersja 1.24-NET (wbudowany .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -Wszystko } }
 if (-not $BezAndroida) { Krok "Aplikacje Android (przegladarka, odtwarzacz, klawiatura, komunikator)" { & (Join-Path $repo 'zbuduj-wszystko.ps1') -TylkoAndroid -Wszystko } }
-# 📁 każda wersja w swoim folderze: moduły na .NET z Windows (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek) są te same w obu
+# 📁 każda wersja w swoim folderze: moduły na .NET z Windows (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync) są te same w obu
 $ins = Join-Path $repo 'build\instalator'; $wyd = Join-Path $repo 'build\wydanie'
 Remove-Item -Recurse -Force $wyd -ErrorAction SilentlyContinue
 foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) {
     $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
     Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Copy-Item -Destination $d
-    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek)-' } | Copy-Item -Destination $d }
+    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek|EchoSync)-' } | Copy-Item -Destination $d }
 }
 if (-not $BezAndroida) { $da = Join-Path $wyd 'android'; New-Item -ItemType Directory -Force $da | Out-Null; Copy-Item (Join-Path $repo 'build\android\*.apk') $da -ErrorAction SilentlyContinue }   # aplikacje na telefon - osobny folder (jak we wspólnym folderze właściciela)
 # 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione

@@ -80,7 +80,11 @@ if (-not $needAnd) { Write-Host "Android bez zmian - pomijam." -ForegroundColor 
 Write-Host ($(if ($Sklep) { "Android: 3 wersje..." } else { "Android: wersja pelna (APK). Wersje do sklepu: -Sklep" })) -ForegroundColor Cyan
 # Java dla Gradle: wersja 17-24 (Gradle 8.x nie dziala na Javie 25+). Szukamy: VELIVO_JAVA, jbr Android Studio, JAVA_HOME, zainstalowane JDK.
 $roots = @("$env:ProgramFiles\Android", "$env:LOCALAPPDATA\Programs", "${env:ProgramFiles(x86)}\Android", "$env:LOCALAPPDATA\JetBrains\Toolbox\apps", "$env:ProgramFiles")
+$javaTxt = Join-Path $cfgDir 'java.txt'   # znaleziona Java zapamiętana - następne budowy bez szukania po dyskach
 $cands = @($env:VELIVO_JAVA)
+if (Test-Path $javaTxt) { $cands += (Get-Content $javaTxt -Raw).Trim() }
+if (-not ($cands | Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\java.exe')) })) {
+Write-Host "Szukam Javy na dysku (tylko pierwszy raz)..." -ForegroundColor DarkGray
 $cands += $roots | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { Get-ChildItem $_ -Directory -Filter 'Android Studio*' -ErrorAction SilentlyContinue } |
     ForEach-Object { Get-ChildItem $_.FullName -Directory -Recurse -Depth 3 -Filter 'jbr' -ErrorAction SilentlyContinue } | Select-Object -ExpandProperty FullName
 $cands += $env:JAVA_HOME
@@ -89,6 +93,7 @@ $cands += @("$env:ProgramFiles\Java", "$env:ProgramFiles\Eclipse Adoptium", "$en
 $cands += Get-ChildItem 'HKLM:\SOFTWARE\JavaSoft\JDK', 'HKLM:\SOFTWARE\Eclipse Adoptium\JDK', 'HKLM:\SOFTWARE\Microsoft\JDK' -Recurse -ErrorAction SilentlyContinue |
     ForEach-Object { $_.GetValue('JavaHome'); $_.GetValue('Path') }
 $cands += (Get-Command java.exe -All -ErrorAction SilentlyContinue | ForEach-Object { Split-Path (Split-Path $_.Source) })
+}
 $java = $null; $jv = ''
 foreach ($c in ($cands | Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\java.exe')) } | Select-Object -Unique)) {
     $ErrorActionPreference = 'Continue'   # java -version pisze na stderr - przy 'Stop' PowerShell 5 przerywa skrypt
@@ -100,6 +105,7 @@ foreach ($c in ($cands | Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\ja
 }
 if (-not $java) { Write-Host "Brak Javy 17-24. Zainstaluj JDK 21 (np. winget install Microsoft.OpenJDK.21) albo podaj: `$env:VELIVO_JAVA='sciezka'" -ForegroundColor Red; exit 1 }
 $env:JAVA_HOME = $java
+Set-Content $javaTxt $java
 Write-Host "Java do budowy: $java ($jv)" -ForegroundColor DarkGray
 # SDK Androida: local.properties tworzy Android Studio przy pierwszym otwarciu projektu
 $lp = Join-Path $PSScriptRoot 'android\local.properties'

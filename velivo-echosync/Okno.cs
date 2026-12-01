@@ -31,7 +31,7 @@ namespace MojSync
         int kier;           // kierunek w edytorze (SyncDirection)
 
         // ---------- elementy okna
-        Image logo; TextBlock tAuto;
+        Image logo; TextBlock tAuto, pustaLista;
         Border panelDecyzji; TextBlock lblDecyzji;
         TextBox txtSearchTasks; ListBox lstTasks; Button btnDecyzjeLista, btnDuplikuj, btnUsunZadanie, btnTaskUp, btnTaskDown;
         Border kartaFoldery, kartaUstawienia;
@@ -150,7 +150,11 @@ namespace MojSync
 
             lstTasks = S.Lista(); ScrollViewer.SetHorizontalScrollBarVisibility(lstTasks, ScrollBarVisibility.Disabled);
             lstTasks.SelectionChanged += delegate { TaskSelectionChanged(); };
-            dp.Children.Add(lstTasks);
+            // pusta lista mówi, co zrobić (zamiast pustego pola)
+            pustaLista = S.Txt("Nie masz jeszcze zadań.\n\nKliknij „Nowe”, wybierz folder źródłowy i docelowy, potem „💾 Zapisz” i „▶ Synchronizuj”.", 12.5, S.Szary, false, true);
+            pustaLista.VerticalAlignment = VerticalAlignment.Top; pustaLista.Margin = new Thickness(4, 6, 4, 0);
+            var gl = new Grid(); gl.Children.Add(lstTasks); gl.Children.Add(pustaLista);
+            dp.Children.Add(gl);
             return S.KartaB(dp);
         }
 
@@ -414,6 +418,7 @@ namespace MojSync
             int wl = cfg.Tasks.Count(x => x.AutoOn && x.Enabled && !x.Unsaved), wsz = cfg.Tasks.Count(x => !x.Unsaved);
             tAuto.Inlines.Clear();
             tAuto.Inlines.Add(new System.Windows.Documents.Run("Automatyka: ") { Foreground = S.Szary });
+            if (wsz == 0) { tAuto.Inlines.Add(new System.Windows.Documents.Run("brak zadań") { Foreground = S.Szary, FontWeight = FontWeights.Bold, FontSize = 15 }); return; }   // nie „wstrzymana”, gdy nie ma czego wstrzymywać
             tAuto.Inlines.Add(new System.Windows.Documents.Run(wl > 0 ? "włączona" : "wstrzymana") { Foreground = wl > 0 ? S.Ok : S.Uwaga, FontWeight = FontWeights.Bold, FontSize = 15 });
             if (wl > 0) tAuto.Inlines.Add(new System.Windows.Documents.Run(" w " + wl + " z " + wsz + " zadań") { Foreground = S.Szary });
         }
@@ -483,6 +488,7 @@ namespace MojSync
                 if (filtr.Length == 0 || t.Name.IndexOf(filtr, StringComparison.OrdinalIgnoreCase) >= 0) { OdswiezWiersz(t); lstTasks.Items.Add(Wiersz(t).It); }
             loading = false;
             OdswiezNaglowek();
+            pustaLista.Visibility = cfg.Tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (chciane != null && lstTasks.Items.Contains(Wiersz(chciane).It)) lstTasks.SelectedItem = Wiersz(chciane).It;
             else if (lstTasks.Items.Count > 0) lstTasks.SelectedIndex = 0;
             else if (cfg.Tasks.Count == 0) LoadEditor();   // filtr schował wszystko - edytor (i niezapisane zmiany) zostaje

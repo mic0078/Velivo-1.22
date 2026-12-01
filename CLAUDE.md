@@ -29,6 +29,7 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 * Bez upraszczania (2026-12-01, właściciel: „niebo jest bezbarwne – nie upraszczaj mojego programu”): zmiana dotyczy WSZYSTKICH miejsc, nie pierwszego – przed wysłaniem grep po całym repozytorium (numer wersji: każdy moduł, .csproj, .iss, zbuduj-*.ps1, pakiet); skryptu, którego nie mogę uruchomić (PowerShell, Inno), nie poprawiam na ślepo kilka razy – najmniejsza zmiana i wprost napisane „nie uruchomiłem”; komendy budowy tylko dla ustalonych folderów. Odpowiedź precyzyjna, nie potoczna. Nie upraszczam programów – szukam najlepszego rozwiązania (przemyślanego do końca, jak u najlepszych aplikacji), nie najszybszego – nie prosto, ale skutecznie.
 * Nie można ludzi oszukiwać: bez bzdur i zgadywanek, zawsze piszesz, co sprawdziłeś, a czego nie. CLAUDE.md ma być wiarygodny i trzymasz się go.
 
+* PODRĘCZNIK TYLKO NA ŻĄDANIE (2026-12-01, właściciel): instrukcje i opisy krok po kroku tworzę dopiero, gdy właściciel napisze „podręcznik”; inaczej odpowiedź krótka.
 * Oszczędność (2026-11-15, właściciel): poprawki najkrótszą drogą – bez zbędnego czytania, długich odpowiedzi i powtórek; nie zjadaj niepotrzebnie tokenów.
 
 ## Bezwzględne zasady rozwoju (2026-11-25, właściciel)

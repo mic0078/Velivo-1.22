@@ -4,7 +4,7 @@
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania')   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -44,4 +44,14 @@ if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny fol
     Get-ChildItem "sklep\$Program" -Filter *.md | Copy-Item -Destination $dst -Force
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }
-Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages." -ForegroundColor Green
+if (-not $Wyslij) { Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages (albo uruchom z -Wyslij)." -ForegroundColor Green; return }
+
+# wysyłka: oficjalne Microsoft Store CLI (msstore); logowanie raz: msstore reconfigure (dane z Partner Center → Account settings → User management → Azure AD applications)
+$id = $t['ProduktId']
+if (-not $id -or $id -like 'TU_*') { throw "W $plik brakuje ProduktId= (Partner Center → Twoja aplikacja → Product identity → Store ID, np. 9N...)" }
+if (-not (Get-Command msstore -ErrorAction SilentlyContinue)) { throw "Brak Microsoft Store CLI. Zainstaluj: winget install --id 9P53PC5S0PHJ --source msstore, potem raz: msstore reconfigure" }
+Write-Host "4/4 Wysyłam do Microsoft Store (Store ID $id)..." -ForegroundColor Cyan
+& msstore publish $msix --appId $id
+if ($LASTEXITCODE -ne 0) { throw "Wysyłka do sklepu nie powiodła się – komunikat msstore powyżej (najczęściej: brak logowania – uruchom msstore reconfigure)." }
+& msstore submission status $id
+Write-Host "Wysłane do Microsoft Store. Sklep sprawdza pakiet (certyfikacja zwykle do 3 dni) – wynik przyjdzie e-mailem z Partner Center; stan: msstore submission status $id" -ForegroundColor Green

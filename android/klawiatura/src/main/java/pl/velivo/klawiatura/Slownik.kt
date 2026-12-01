@@ -230,6 +230,8 @@ object Slownik {
             var bk = Double.MAX_VALUE
             variants(fw) { v -> val e = f[v]; if (e != null && (anyRank || e.rank < 15000)) { val key = score(e) * (if (v.last() == fw.last()) 1.0 else 50.0); if (key < bk) { bk = key; best = e } } }
         }
+        if (best == null && w.length == 3 && !anyRank && full?.known(w) != true)   // krótkie nieznane słowo: tylko pominięta litera w bardzo częstym słowie (pna -> pana)
+            for (i in 1 until fw.length) for (c in 'a'..'z') f[fw.substring(0, i) + c + fw.substring(i)]?.let { e -> if (e.rank < 1000 && (best == null || e.rank < best!!.rank)) best = e }
         if (best == null && w.length >= 6 && !anyRank) {
             // dłuższe słowo: najbliższe znane słowo (także rzadsze): jedna pomyłka (windos -> windows) albo dwie, gdy zgadza się początek
             // (literokem -> literówek; dobre słowo spoza słownika, np. kompiluje, zostaje)

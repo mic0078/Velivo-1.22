@@ -177,6 +177,14 @@ public class PisanieFlowTests
     }
 
     [Fact]
+    public void KrotkieSlowoZPominietaLitera()
+    {   // właściciel 2026-12-01: „pna” zostawało bez poprawki („pana”)
+        SwipeTyping.Load(new[] { "nie", "pana", "pan", "tak", "dom" });
+        Assert.Equal("pana", SwipeTyping.Complete("pna"));
+        Assert.Null(SwipeTyping.Complete("pan"));
+    }
+
+    [Fact]
     public void DobreSlowoPoprawioneRecznieUczySieZKontekstu()
     {   // właściciel 2026-12-01: „miło być” zamiast „miało być” - klawiatura ma się uczyć, gdy sam przepiszę dobre słowo
         SwipeTyping.Load(new[] { "nie", "być", "miło", "miało", "jest", "bardzo" });

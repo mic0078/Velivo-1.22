@@ -272,6 +272,10 @@ namespace Velivo
                 }
                 foreach (var c in abc) cand(fw + c);
             }
+            if (best == null && w.Length == 3 && !anyRank && !(Full is Hunspell f3 && f3.Known(w)))
+            {   // krótkie nieznane słowo: tylko pominięta litera w bardzo częstym słowie (pna -> pana, nei zostaje do propozycji)
+                for (int i = 1; i < fw.Length; i++) foreach (var c in "abcdefghijklmnopqrstuvwxyz") if (fold.TryGetValue(fw.Insert(i, c.ToString()), out var e) && e.Rank < 1000 && (best == null || e.Rank < best.Rank)) best = e;
+            }
             if (best == null && w.Length >= 6 && !anyRank)
             {   // dluzsze slowo: najblizsze znane slowo (takze rzadsze): jedna pomylka (windos -> windows) albo dwie, gdy zgadza sie poczatek
                 // (literokem -> literówek; dobre slowo spoza slownika, np. kompiluje, zostaje)

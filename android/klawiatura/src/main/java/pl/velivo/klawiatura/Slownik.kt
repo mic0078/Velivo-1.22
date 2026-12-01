@@ -76,6 +76,7 @@ object Slownik {
     fun ownWords(): List<String> = synchronized(ownFold) { ownFold.values.sorted() }
 
     private var fold: HashMap<String, Entry>? = null
+    @Volatile var foreign: Set<String>? = null   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają
     @Volatile var full: Hunspell? = null   // 📖 pełny słownik (każda odmiana) - null, dopóki się wczytuje albo inny język
     private var main: HashSet<String>? = null
     private var foldAll: HashMap<String, MutableList<Entry>>? = null
@@ -171,7 +172,7 @@ object Slownik {
     // bardzo częste słowo (z listy) o jedną literę dalej - także z polskimi znakami (wlanie -> właśnie)
     private fun nearCommon(w: String, f: Map<String, Entry>): Boolean {
         val fw = w.map(::baseKey).joinToString("")
-        fun c(v: String) = v != fw && (f[v]?.rank ?: Int.MAX_VALUE) < 3000
+        fun c(v: String) = v != fw && (f[v]?.rank ?: Int.MAX_VALUE) < 300   // tylko bardzo częste (wlanie / właśnie) - przy 3000 poprawne słowa szły w częstsze (szablony → szalony)
         if (c(fw)) return true
         for (i in 0..fw.length) {
             if (i < fw.length && c(fw.removeRange(i, i + 1))) return true
@@ -193,6 +194,7 @@ object Slownik {
         if (lang == "en") enFix[w]?.let { return if (it[0] == 'I') it else cap(typed, it) }   // 🇬🇧 skróty z apostrofem (dont -> don't, im -> I'm)
         if (!poprawne) synchronized(myFix) { myFix[w] }?.let { return cap(typed, it) }
         if (w !in m && runCatching { useCount?.invoke(w) ?: 0 }.getOrDefault(0) >= 3) return null   // często pisane przez użytkownika (nazwisko, miejsce, termin) - zostaje
+        if (lang == "pl" && foreign?.contains(w) == true && !poprawne) return null   // angielskie słowo - bez zmian
         if (w == "ze") return null
         if (w in polite) return if (typed[0] == typed[0].uppercaseChar()) null else polite(w)
         phraseFix[fold(w)]?.let { if (it != w) return cap(typed, it) }
@@ -277,6 +279,7 @@ object Slownik {
         }
         val b = best ?: return null
         if (b.word == w) return null
+        if (poprawne && fold(b.word) == fold(w)) return null   // poprawne słowo nie zmienia końcówki (druga → drugą)
         val r = polite(b.word)
         if (typed.length > 1 && typed.all { it.isUpperCase() }) return r.uppercase()
         return cap(typed, r)

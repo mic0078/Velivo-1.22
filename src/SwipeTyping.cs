@@ -145,6 +145,7 @@ namespace Velivo
         // autokorekta pisania litera po literze: slowo spoza slownika -> najczestsze znane slowo, ktore rozni sie tylko polskimi znakami
         // (zolw -> żółw) albo jedna litera (brakujaca, nadmiarowa, inna, zamienione dwie sasiednie); null = zostaw jak jest
         static Dictionary<string, Entry> _fold;   // slowo bez polskich znakow -> najczestsze slowo slownika
+        internal static volatile HashSet<string> Foreign;   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają, nie „Które / Syn / Test”
         internal static volatile Hunspell Full;     // 📖 pełny słownik (każda odmiana) - null, dopóki się wczytuje albo inny język
         static HashSet<string> _main;               // slowa slownika glownego (bez wyuczonych z pisania)
         static Dictionary<string, List<Entry>> _foldAll;   // bez polskich znakow -> wszystkie slowa (droga: droga, drogą)
@@ -177,7 +178,7 @@ namespace Velivo
         static bool NearCommon(string w)
         {
             var fd = _fold; if (fd == null) return false; var fw = new string(w.Select(BaseKey).ToArray());
-            bool C(string v) => v != fw && fd.TryGetValue(v, out var e) && e.Rank < 3000;
+            bool C(string v) => v != fw && fd.TryGetValue(v, out var e) && e.Rank < 300;   // tylko bardzo częste (wlanie / właśnie) - przy 3000 poprawne słowa szły w częstsze (szablony → szalony, grzał → grał)
             if (C(fw)) return true;
             for (int i = 0; i <= fw.Length; i++)
             {
@@ -208,6 +209,7 @@ namespace Velivo
             bool poprawne = main.Contains(w) || Full is Hunspell fullP && fullP.Known(w);   // poprawne słowo (taka, moja, wola, kanapa) nigdy nie zmieniane przez zapamiętaną poprawkę
             lock (_myFix) if (!poprawne && _myFix.TryGetValue(w, out var mf)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(mf[0]) + mf.Substring(1) : mf;   // Twoja poprawka (skasowane i wpisane od nowa)
             if (Lang == "en" && _enFix.TryGetValue(w, out var ef)) return char.IsUpper(typed[0]) && ef[0] != 'I' ? char.ToUpperInvariant(ef[0]) + ef.Substring(1) : ef;
+            if (Lang == "pl" && Foreign is HashSet<string> fe0 && fe0.Contains(w) && !poprawne) return null;   // angielskie słowo - bez zmian
             if (w == "ze") return null;
             if (_polite.Contains(w)) return typed[0] == char.ToUpperInvariant(typed[0]) ? null : Polite(w);   // ty -> Ty   // ze / że - rozstrzyga nastepne slowo (ZeAsZe): ze mną, że to
             // stale zwroty pisane blednie razem albo bez polskich znakow: napewno -> na pewno, wogole -> w ogóle
@@ -332,6 +334,7 @@ namespace Velivo
                 if (sg != null && sg != w) best = new Entry { Word = sg, Rank = 3000 };
             }
             if (best == null || best.Word == w) return null;
+            if (poprawne && Fold(best.Word) == Fold(w)) return null;   // poprawne słowo nie zmienia końcówki (druga → drugą, decyzje → decyzję)
             var r = Polite(best.Word);
             if (typed.All(char.IsUpper) && typed.Length > 1) return r.ToUpperInvariant();
             return char.IsUpper(typed[0]) ? char.ToUpperInvariant(r[0]) + r.Substring(1) : r;

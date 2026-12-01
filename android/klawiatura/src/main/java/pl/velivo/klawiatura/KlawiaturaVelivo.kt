@@ -101,6 +101,7 @@ class KlawiaturaVelivo : InputMethodService() {
                     Slownik.load(words); Slownik.lang = l
                     // 📖 pełny słownik polski (Hunspell sjp.pl) - każda odmiana; w tle po liście częstych słów (klawiatura działa od razu)
                     Slownik.full = null
+                    Slownik.foreign = if (l == "pl") runCatching { ctx.assets.open("slowa-en.txt").bufferedReader(Charsets.UTF_8).useLines { ls -> ls.map { it.trim() }.filter { it.length > 2 }.toHashSet() } }.getOrNull() else null   // angielskie słowa przy pisaniu po polsku - bez poprawiania
                     if (l == "pl") runCatching {
                         fun gz(n: String) = java.util.zip.GZIPInputStream(ctx.assets.open(n)).bufferedReader(Charsets.UTF_8)
                         gz("hunspell-pl.aff.gz").use { a -> gz("hunspell-pl.dic.gz").use { d -> Slownik.full = Hunspell.load(a, d) } }

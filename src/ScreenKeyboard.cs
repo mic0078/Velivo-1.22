@@ -110,6 +110,8 @@ namespace Velivo
                     try { File.Delete(Path.Combine(DataDir, "klawiatura-slowa.txt")); } catch (Exception) { }   // dawny jawny plik - nauka od nowa, juz zaszyfrowana
                     var own = new HashSet<string>(); var learned = SwipeTyping.LoadLearned(SwipeFile, own);
                     SwipeTyping.Load(words); SwipeTyping.Lang = lang;
+                    SwipeTyping.Foreign = null;
+                    if (lang == "pl") try { var en = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("slowa-en.txt", StringComparison.Ordinal)); if (en != null) using (var st = asm.GetManifestResourceStream(en)) using (var rd = new StreamReader(st, System.Text.Encoding.UTF8)) { var fs = new HashSet<string>(); string l; while ((l = rd.ReadLine()) != null) if (l.Length > 2) fs.Add(l.Trim()); SwipeTyping.Foreign = fs; } } catch (Exception ex) { App.LogError(ex); }   // angielskie słowa przy pisaniu po polsku - bez poprawiania
                     // 📖 pełny słownik polski (Hunspell sjp.pl) - każda odmiana; wczytywany w tle po liście częstych słów (klawiatura działa od razu)
                     SwipeTyping.Full = null;
                     if (lang == "pl")

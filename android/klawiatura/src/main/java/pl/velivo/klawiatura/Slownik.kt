@@ -261,13 +261,13 @@ object Slownik {
                 }
             }
         }
-        if (best == null && split && w.length >= 5 && !anyRank && full?.known(w) != true) {
+        if (best == null && split && w.length >= 5 && !anyRank && full?.known(w) != true && full?.suggest(w) { 500000 }?.let { dist(fold(w), fold(it), 5) <= 4 } != true) {   // słowo z literówkami (domyslne) - całe, nie „do myślę”
             // sklejone słowa (michodziloe -> mi chodziło): częste krótkie słowo + znane albo poprawione słowo
             for (i in 2..minOf(4, w.length - 3)) {   // z poprawką drugiej części tylko po dłuższym słowie (mi chodziło; nie „o danielowi”)
                 val l = w.substring(0, i)
                 if ((foldAll?.get(fold(l))?.firstOrNull { it.word == l }?.rank ?: Int.MAX_VALUE) >= 300) continue
                 val r = w.substring(i)
-                val rw = if (r in m) r else correct(r, keep, false, false)?.lowercase()?.takeIf { !it.contains(' ') } ?: continue
+                val rw = if (r in m) r else correct(r, keep, false, false)?.lowercase()?.takeIf { !it.contains(' ') && (it == r || dist(fold(r), fold(it), 3) <= 2) } ?: continue   // druga część tylko z jedną literówką (microsoft - nie „mi dorosły”)
                 return cap(typed, "$l $rw")
             }
         }

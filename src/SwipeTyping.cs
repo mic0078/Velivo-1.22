@@ -313,7 +313,7 @@ namespace Velivo
                         }
                     }
             }
-            if (best == null && split && w.Length >= 5 && !anyRank && !(Full is Hunspell fk2 && fk2.Known(w)))
+            if (best == null && split && w.Length >= 5 && !anyRank && !(Full is Hunspell fk2 && (fk2.Known(w) || fk2.Suggest(w, v => 500000) is string ws && Dist(Fold(w), Fold(ws), 5) <= 4)))   // słowo z jedną-dwiema literówkami (domyslne) - całe, nie „do myślę”
             {   // sklejone slowa (michodziloe -> mi chodziło): czeste krotkie slowo + znane albo poprawione slowo
                 for (int i = 2; i <= Math.Min(4, w.Length - 3); i++)   // z poprawka drugiej czesci tylko po dluzszym slowie (mi chodziło; nie "o danielowi")
                 {
@@ -321,7 +321,7 @@ namespace Velivo
                     if (_foldAll == null || !_foldAll.TryGetValue(Fold(l), out var le) || !le.Any(e => e.Word == l && e.Rank < 300)) continue;
                     var rest = w.Substring(i);
                     var rw = main.Contains(rest) ? rest : Correct(rest, keep, false, false)?.ToLowerInvariant();
-                    if (rw == null || rw.Contains(' ')) continue;
+                    if (rw == null || rw.Contains(' ') || rw != rest && Dist(Fold(rest), Fold(rw), 3) > 2) continue;   // druga część tylko z jedną literówką (microsoft - nie „mi dorosły”)
                     var sp = l + " " + rw;
                     return char.IsUpper(typed[0]) ? char.ToUpperInvariant(sp[0]) + sp.Substring(1) : sp;
                 }

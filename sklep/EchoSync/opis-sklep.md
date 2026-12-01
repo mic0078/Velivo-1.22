@@ -98,6 +98,7 @@ Privacy: everything stays on your drives. The app does not send files or data to
 
 ## Do zgłoszenia (Partner Center → Submission)
 
+* **Cena:** Bezpłatna (Pricing and availability → Free).
 * **Kategoria:** Narzędzia i programy użytkowe (Utilities & tools) → Kopia zapasowa i zarządzanie plikami.
 * **Ograniczone możliwości (restricted capabilities) – uzasadnienie do wklejenia:**
   - `runFullTrust`: Velivo Echo Sync is a desktop (Win32) file synchronization app that needs full access to the user's local, external and network drives.

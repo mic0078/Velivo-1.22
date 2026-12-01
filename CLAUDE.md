@@ -51,7 +51,7 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 
 Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwiększaj złożoności bez rzeczywistej potrzeby.
 
-* WERSJA 1.24 (właściciel 2026-12-01, wcześniej 1.23 od 2026-11-25): wszystkie zmiany i każdy moduł w wersji 1.24 (nowe moduły od razu 1.24). Budowa całości: `.\zbuduj-komplet.ps1` – 1.24 (wspólny .NET), 1.24-NET (wbudowany .NET, jak dawna 1.22) i APK, gotowe w `build\wydanie\1.24` i `build\wydanie\1.24-NET` (`-BezNet` – bez wersji z wbudowanym .NET, `-BezAndroida` – bez APK).
+* WERSJA 1.24 (właściciel 2026-12-01, wcześniej 1.23 od 2026-11-25): wszystkie zmiany i każdy moduł w wersji 1.24 (nowe moduły od razu 1.24). Budowa całości: `.\zbuduj-komplet.ps1` – 1.24 (wspólny .NET), 1.24-NET (wbudowany .NET, jak dawna 1.22) i APK, gotowe w `build\wydanie\1.24`, `1.24-NET` i `android`, kopia w `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania` (folder Velivo Schowek – od razu na drugim komputerze) (`-BezNet` – bez wersji z wbudowanym .NET, `-BezAndroida` – bez APK).
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
 ## Wnioski (pamięć 3–5 dni)

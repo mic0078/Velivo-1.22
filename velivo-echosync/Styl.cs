@@ -105,18 +105,13 @@ namespace MojSync
         }
 
         // ---------- pasek przewijania: cienki, ciemny (systemowy jasnoszary razi na tapecie)
-        static ControlTemplate SzablonPaska()
-        {
-            var t = new ControlTemplate(typeof(ScrollBar));
-            var g = new FrameworkElementFactory(typeof(Grid)); g.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
-            var tr = new FrameworkElementFactory(typeof(Track), "PART_Track"); tr.SetBinding(Track.OrientationProperty, Z("Orientation"));
-            var th = new FrameworkElementFactory(typeof(Thumb)); var tt = new ControlTemplate(typeof(Thumb));
-            var tb = new FrameworkElementFactory(typeof(Border), "kciuk"); tb.SetValue(Border.CornerRadiusProperty, new CornerRadius(4)); tb.SetValue(Border.BackgroundProperty, B(0x70, 0xFF, 0xFF, 0xFF)); tb.SetValue(FrameworkElement.MarginProperty, new Thickness(2));
-            tt.VisualTree = tb; var th1 = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; th1.Setters.Add(new Setter(Border.BackgroundProperty, B(0xB0, 0xFF, 0xFF, 0xFF), "kciuk")); tt.Triggers.Add(th1);
-            th.SetValue(Control.TemplateProperty, tt); tr.AppendChild(th); g.AppendChild(tr); t.VisualTree = g;
-            var pion = new Trigger { Property = ScrollBar.OrientationProperty, Value = Orientation.Vertical }; pion.Setters.Add(new Setter(Track.IsDirectionReversedProperty, true, "PART_Track")); t.Triggers.Add(pion);
-            return t;
-        }
+        // Thumb musi być właściwością Track (Track.Thumb), nie dzieckiem - tego FrameworkElementFactory nie umie, stąd szablon z tekstu
+        static ControlTemplate SzablonPaska() => (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+            "<ControlTemplate TargetType='ScrollBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
+            "<Grid Background='Transparent'><Track x:Name='PART_Track' Orientation='{TemplateBinding Orientation}'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>" +
+            "<Border x:Name='k' CornerRadius='4' Background='#70FFFFFF' Margin='2'/><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='k' Property='Background' Value='#B0FFFFFF'/></Trigger></ControlTemplate.Triggers>" +
+            "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid>" +
+            "<ControlTemplate.Triggers><Trigger Property='Orientation' Value='Vertical'><Setter TargetName='PART_Track' Property='IsDirectionReversed' Value='True'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
 
         // ---------- wiersz listy zadań / listy w oknach (najechanie i zaznaczenie Velivo)
         static ControlTemplate SzablonWiersza()
@@ -174,7 +169,7 @@ namespace MojSync
             r[typeof(MenuItem)] = Styl(typeof(MenuItem), new Setter(Control.TemplateProperty, SzablonPozycji()), new Setter(Control.ForegroundProperty, Tekst), new Setter(Control.FontSizeProperty, 13.0));
             var sep = new ControlTemplate(typeof(Separator)); var sb = new FrameworkElementFactory(typeof(Border)); sb.SetValue(FrameworkElement.HeightProperty, 1.0); sb.SetValue(Border.BackgroundProperty, Kreska); sb.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 4, 8, 4)); sep.VisualTree = sb;
             r[typeof(Separator)] = Styl(typeof(Separator), new Setter(Control.TemplateProperty, sep));
-            r[typeof(ScrollBar)] = Styl(typeof(ScrollBar), new Setter(Control.TemplateProperty, SzablonPaska()), new Setter(FrameworkElement.MinWidthProperty, 10.0), new Setter(FrameworkElement.MinHeightProperty, 10.0), new Setter(FrameworkElement.WidthProperty, double.NaN));
+            r[typeof(ScrollBar)] = Styl(typeof(ScrollBar), new Setter(Control.TemplateProperty, SzablonPaska()), new Setter(FrameworkElement.MinWidthProperty, 10.0), new Setter(FrameworkElement.MinHeightProperty, 10.0));
             r[typeof(ListBoxItem)] = Styl(typeof(ListBoxItem), new Setter(Control.TemplateProperty, SzablonWiersza()), new Setter(Control.ForegroundProperty, Tekst), new Setter(Control.PaddingProperty, new Thickness(9, 6, 9, 6)), new Setter(FrameworkElement.CursorProperty, Cursors.Hand));
             r[typeof(ListViewItem)] = Styl(typeof(ListViewItem), new Setter(Control.TemplateProperty, SzablonWierszaTabeli()), new Setter(Control.ForegroundProperty, new Binding("Kolor")), new Setter(Control.FontWeightProperty, new Binding("Waga")));
             r[typeof(GridViewColumnHeader)] = Styl(typeof(GridViewColumnHeader), new Setter(Control.TemplateProperty, SzablonNaglowka()), new Setter(Control.ForegroundProperty, Szary), new Setter(Control.FontSizeProperty, 12.0), new Setter(FrameworkElement.CursorProperty, Cursors.Hand));

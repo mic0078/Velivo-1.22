@@ -135,7 +135,7 @@ namespace MojSync
                 case TabControl _: break;
                 case TabPage tp: tp.UseVisualStyleBackColor = false; tp.BackColor = Color.FromArgb(24, 22, 44); tp.ForeColor = Tekst; break;
                 case SplitContainer sc: sc.BackColor = Color.Transparent; break;
-                case GroupBox gb: gb.BackColor = Color.Transparent; gb.ForeColor = Szary; break;
+                case GroupBox gb: gb.BackColor = Color.Transparent; gb.ForeColor = Tekst; break;   // ForeColor dziedziczą kontrolki w środku - musi być jasny tekst
                 case Panel _:   // też TableLayoutPanel, FlowLayoutPanel, SplitterPanel (dziedziczą po Panel)
                     c.BackColor = Systemowy(c.BackColor) ? Color.Transparent : Ciemny(c.BackColor); c.ForeColor = Tekst; break;
             }

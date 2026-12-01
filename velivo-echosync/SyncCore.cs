@@ -1085,10 +1085,13 @@ namespace MojSync
     // pole „Ustawienia zadania” bez systemowej ramki GroupBox (szarej na tapecie) - tylko mały podpis stanu (NOWE / niezapisane zmiany)
     public class PrzezroczystaGrupa : GroupBox
     {
-        public PrzezroczystaGrupa() { SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Color.Transparent; }
+        Color kolorTytulu = Motyw.Szary;
+        // kolor samego podpisu (np. „NOWE” na bursztynowo) - osobno od ForeColor, który dziedziczą wszystkie kontrolki w środku (żółte napisy)
+        public Color KolorTytulu { get { return kolorTytulu; } set { kolorTytulu = value; Invalidate(); } }
+        public PrzezroczystaGrupa() { SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Color.Transparent; ForeColor = Motyw.Tekst; }
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (Text.Length > 0) TextRenderer.DrawText(e.Graphics, Text, Font, new Point(4, 0), ForeColor == SystemColors.ControlText ? Motyw.Szary : Motyw.Jasny(ForeColor), TextFormatFlags.NoPrefix);
+            if (Text.Length > 0) TextRenderer.DrawText(e.Graphics, Text, Font, new Point(4, 0), kolorTytulu, TextFormatFlags.NoPrefix);
         }
     }
 

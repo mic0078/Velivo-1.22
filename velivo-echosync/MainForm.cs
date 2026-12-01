@@ -1233,8 +1233,7 @@ namespace MojSync
             btnDiscard.Enabled = dirty;
             grpEdit.Text = editing == null ? "Ustawienia zadania"
                 : "Ustawienia zadania" + (editing.Unsaved ? " – NOWE (kliknij Zapisz, aby aktywować)" : dirty ? " – niezapisane zmiany" : "");
-            grpEdit.ForeColor = dirty ? Motyw.Uwaga : Motyw.Szary;
-            grpEdit.Invalidate();
+            ((PrzezroczystaGrupa)grpEdit).KolorTytulu = dirty ? Motyw.Uwaga : Motyw.Szary;
             UpdateInfo();
         }
 

@@ -102,6 +102,8 @@ class Glowna : Activity() {
                 else wiersz(ZOLT, t("Ochrona linków wyłączona", "Link protection off"), t("włącz w ⚙ Ustawienia", "turn on in ⚙ Settings")))
         })
         tresc.addView(przycisk("🔍 " + t("Sprawdź teraz", "Check now"), true) { sprawdz() })
+        if (!getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+            tresc.addView(napis(t("⚠ Telefon może usypiać Strażnika w tle – ⚙ Ustawienia → „Nie usypiaj Strażnika”.", "⚠ The phone may put the Guard to sleep – ⚙ Settings → “Don't put the Guard to sleep”."), 13f, ZOLT).apply { setPadding(0, dp(10), 0, 0) })
     }
 
     private fun szczegoly() {
@@ -147,6 +149,9 @@ class Glowna : Activity() {
             addView(przelacznik(t("Sprawdzaj oryginalność co tydzień", "Check originality weekly"), "tydzien", true) {})
         })
         tresc.addView(napis(t("Ochrona linków działa jak lokalny VPN: widzi tylko nazwy stron w samym telefonie – nie widzi treści, haseł ani wiadomości i niczego nie wysyła. Android pozwala na jeden VPN naraz.", "Link protection works as a local VPN: it only sees site names on the phone – not content, passwords or messages, and sends nothing. Android allows one VPN at a time."), 12f, SZARY))
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (!pm.isIgnoringBatteryOptimizations(packageName)) tresc.addView(przycisk("🔋 " + t("Nie usypiaj Strażnika (ważne na Oppo, Xiaomi, Huawei)", "Don't put the Guard to sleep (important on Oppo, Xiaomi, Huawei)"), true) {
+            runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } })
         tresc.addView(przycisk("🔒 " + t("Żeby ochrona była zawsze: VPN → Velivo Strażnik → Zawsze włączony", "To keep it always on: VPN → Velivo Strażnik → Always-on")) { runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } })
     }
 

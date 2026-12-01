@@ -11,7 +11,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "pl.velivo.straznik"
-        minSdk = 29
+        minSdk = 26   // Android 8+ - zaświadczenie sprzętowe jest od Androida 7, kanały powiadomień od 8
         targetSdk = 35
         versionCode = zmiany
         versionName = "1.24.$zmiany"

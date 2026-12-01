@@ -68,8 +68,9 @@ class Glowna : Activity() {
         Usluga.start(this)
         Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); if (!ok && cicho) { cicho = false; return@post }; stan.text = t; odswiez(); if (!ok && sam) { sam = false; adres() } } }
         Usluga.poZmianie = { ui.post { odswiez() } }
-        // komputer z Velivo w tym Wi-Fi = jest obok: telefon sam prosi o dołączenie (jak komputery w sieci), bez stukania; nie znalazł - cisza, przycisk zostaje
-        if (!Siec.maKlucz) ui.postDelayed({ if (!Siec.maKlucz) { cicho = true; Parowanie.dolacz(this, "", { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { if (!cicho) return@post; stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } } } }, 1500)
+        // komputer z Velivo w tym Wi-Fi = jest obok: telefon sam prosi o dołączenie (jak komputery w sieci), bez stukania, najwyżej raz na 12 h (po „Nie” okienko nie wraca przy każdym otwarciu); nie znalazł - cisza, przycisk zostaje
+        val sp = getSharedPreferences("schowek", MODE_PRIVATE)
+        if (!Siec.maKlucz && System.currentTimeMillis() - sp.getLong("auto-prosba", 0L) > 12 * 3600_000L) ui.postDelayed({ if (!Siec.maKlucz) { sp.edit().putLong("auto-prosba", System.currentTimeMillis()).apply(); cicho = true; Parowanie.dolacz(this, "", { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { if (!cicho) return@post; stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } } } }, 1500)
         obsluzIntent(intent)
         petla()
     }

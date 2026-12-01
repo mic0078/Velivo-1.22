@@ -51,7 +51,7 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 
 Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwiększaj złożoności bez rzeczywistej potrzeby.
 
-* WERSJA 1.24 (właściciel 2026-12-01, wcześniej 1.23 od 2026-11-25): wszystkie zmiany i każdy moduł w wersji 1.24 (nowe moduły od razu 1.24). Budowa całości: `.\zbuduj-komplet.ps1` – 1.24 (wspólny .NET), 1.24-NET (wbudowany .NET, jak dawna 1.22) i APK, gotowe w `build\wydanie\1.24`, `1.24-NET` i `android`, kopia w `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania` (folder Velivo Schowek – od razu na drugim komputerze) (`-BezNet` – bez wersji z wbudowanym .NET, `-BezAndroida` – bez APK).
+* WERSJA 1.24 (właściciel 2026-12-01, wcześniej 1.23 od 2026-11-25): wszystkie zmiany i każdy moduł w wersji 1.24 (nowe moduły od razu 1.24). Budowa całości: `.\zbuduj-komplet.ps1` – 1.24 (wspólny .NET), 1.24-NET (wbudowany .NET, jak dawna 1.22) i APK, gotowe w `build\wydanie\1.24`, `1.24-NET` i `android`, kopia w `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania` (folder Velivo Schowek – od razu na drugim komputerze) – właściciel 2026-12-01: tam ZAWSZE mają być ostatnie wersje z poprawkami (każda budowa całości podmienia foldery 1.24, 1.24-NET, android) (`-BezNet` – bez wersji z wbudowanym .NET, `-BezAndroida` – bez APK).
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
 ## Wnioski (pamięć 3–5 dni)
@@ -450,6 +450,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-01: po naprawie folderu płytkim pobraniem (`--depth 50`) APK nie instalowały się („INSTALL_FAILED_VERSION_DOWNGRADE”) – numer wersji był liczbą zmian w git (~50 zamiast tysięcy); teraz minuty od 2020 do ostatniej zmiany. Zmieniając sposób pobierania repozytorium – sprawdź, co liczy się z historii gita.
 * 2026-12-01: poradziłem usunąć `D:\Velivo 1.23 folder dla claude`, nie sprawdzając, że `D:\Velivo 1.24 folder dla claude` był jego git worktree (`.git` = plik wskazujący na folder 1.23) – folder 1.24 stracił git („not a git repository: (NULL)”); naprawione: `git init` + `fetch --depth 50` + `reset --hard`. Zanim doradzisz usunięcie folderu/gałęzi – sprawdź, co od niego zależy (`git worktree list`, plik `.git`).
+* 2026-12-01: Velivo Procesor – Auto karty nie trzymał granicy temperatury (60 °C): przy zwalnianiu nie schodził niżej niż 40 % zegara (840 MHz), a karta dalej była za ciepła; teraz przy przegrzaniu do 10 % (potwierdzone przez właściciela: „działa”). Granica ustawiona przez właściciela ma pierwszeństwo przed płynnością – każde minimum regulatora sprawdź z najniższą granicą suwaka.
 * 2026-12-01: pogubiłem foldery budowy – właściciel buduje 1.24 w `D:\Velivo 1.24 folder dla claude`, 1.23 w `D:\Velivo 1.23 folder dla claude`; ja podałem komendy klonowania na pulpit (ścieżka z „ą” – Android nie buduje), dwa razy, i zmieniałem szukanie Javy bez możliwości uruchomienia skryptu. Komendy budowy zawsze dla tych dwóch folderów; ścieżka z polskimi literami = Android nie zbuduje. Java do budowy: `C:\Users\andro\.jdks\jbr-21.0.11` (Adoptium 21.0.12 bez java.exe).
 
 ## Zrobione (pamięć)

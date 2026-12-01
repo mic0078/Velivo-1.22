@@ -5,7 +5,7 @@ plugins {
 
 // 💬 Komunikator Velivo - osobna aplikacja (ten sam klucz podpisu co Velivo); numer wersji jak w Velivo.
 // Kod komunikatora (src/main/java) jest wspólny z przeglądarką i klawiaturą; src/app/java - tylko ta aplikacja.
-val zmiany = runCatching { providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt() }.getOrDefault(2)
+val zmiany = runCatching { ((providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() - 1577836800L) / 60).toInt() }.getOrDefault(2)   // minuty od 2020 do ostatniej zmiany - rośnie z każdą zmianą, niezależnie od tego, ile historii ma kopia (płytka kopia dawała ~50 = „starsza wersja”); zawsze więcej niż dawne liczby zmian
 
 android {
     namespace = "pl.velivo.komunikator"

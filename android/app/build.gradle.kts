@@ -3,9 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// numer wersji rośnie sam z każdą zmianą (liczba zmian w git) - nowy plik instaluje się na starym jako aktualizacja,
+// numer wersji rośnie sam z każdą zmianą (czas ostatniej zmiany w git) - nowy plik instaluje się na starym jako aktualizacja,
 // z zachowaniem danych (ten sam klucz podpisu); tak samo w Google Play
-val zmiany = runCatching { providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt() }.getOrDefault(2)
+val zmiany = runCatching { ((providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() - 1577836800L) / 60).toInt() }.getOrDefault(2)   // minuty od 2020 do ostatniej zmiany - rośnie z każdą zmianą, niezależnie od tego, ile historii ma kopia (płytka kopia dawała ~50 = „starsza wersja”); zawsze więcej niż dawne liczby zmian
 
 android {
     namespace = "pl.velivo.browser"

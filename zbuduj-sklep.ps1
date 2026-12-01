@@ -1,10 +1,10 @@
-# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance)
+﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance)
 # Wynik: build\sklep\<Program>\Velivo-<Program>-<wersja>.msix - ten plik wysyłasz w Partner Center (sklep sam go podpisuje).
 # Tożsamość pakietu (Partner Center → Product management → Product identity) w sklep\<Program>\tozsamosc.txt:
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program)
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania')   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -38,4 +38,11 @@ $msix = "$cel\Velivo-$Program-$wersja.msix"
 & $makeappx.FullName pack /d $pliki /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx nie spakował pakietu – komunikat powyżej." }
 Write-Host "Gotowe: $msix" -ForegroundColor Green
+if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny folder każdej aplikacji do sklepu: pakiet + opis
+    $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
+    Get-ChildItem $dst -Filter *.msix | Remove-Item -Force   # tylko ostatni pakiet
+    Copy-Item $msix $dst -Force
+    Get-ChildItem "sklep\$Program" -Filter *.md | Copy-Item -Destination $dst -Force
+    Write-Host "Kopia: $dst" -ForegroundColor Green
+}
 Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages." -ForegroundColor Green

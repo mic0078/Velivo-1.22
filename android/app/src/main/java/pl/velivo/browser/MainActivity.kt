@@ -770,6 +770,7 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
                 if (!quiet && !qa) addHistory(view.title ?: url, url)
                 if (bank) bankUsed = System.currentTimeMillis()
                 applyHidden(view, url)
+                if (!qa) for (ms in longArrayOf(800, 4000)) view.postDelayed({ if (view.url == url) checkScare(view, url) }, ms)
             }
         }
         // Przytrzymanie palca na reklamie / pustym polu (bez tekstu i linku) - Velivo samo proponuje usunięcie.
@@ -792,6 +793,7 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
         zoomDet.isQuickScaleEnabled = false   // podwójne stuknięcie i przeciągnięcie to zwykłe przewijanie, nie powiększanie
         w.setOnTouchListener { _, e ->
             if (e.action == android.view.MotionEvent.ACTION_DOWN) { touchX = e.x; touchY = e.y }
+            if (e.action == android.view.MotionEvent.ACTION_UP) lastTap = android.os.SystemClock.uptimeMillis()   // pobieranie bez stuknięcia = strona sama
             zoomDet.onTouchEvent(e)
             // w trybie pulpitu zostaje zwykłe powiększanie całej strony
             e.pointerCount > 1 && tabs.firstOrNull { it.web == w }?.desktop != true
@@ -823,6 +825,14 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
             // aplikacja spoza Sklepu Play - najczęstszy sposób oszustów na przejęcie telefonu
             if (name.endsWith(".apk", true)) {
                 AlertDialog.Builder(this).setTitle(R.string.apk_title).setMessage(getString(R.string.apk_warn, Uri.parse(dUrl).host ?: ""))
+                    .setPositiveButton(R.string.apk_cancel, null)
+                    .setNegativeButton(R.string.apk_anyway) { _, _ -> startDownload(dUrl, ua, name, mime, quiet) }
+                    .show()
+                return@setDownloadListener
+            }
+            // strona sama zaczęła pobieranie (bez stuknięcia) - tak oszuści wciskają „PDF” po fałszywym alarmie o wirusie
+            if (android.os.SystemClock.uptimeMillis() - lastTap > 5000) {
+                AlertDialog.Builder(this).setTitle(R.string.autodl_title).setMessage(getString(R.string.autodl_warn, Uri.parse(dUrl).host ?: "", name))
                     .setPositiveButton(R.string.apk_cancel, null)
                     .setNegativeButton(R.string.apk_anyway) { _, _ -> startDownload(dUrl, ua, name, mime, quiet) }
                     .show()
@@ -920,6 +930,24 @@ window.__vZwin.observe(d.documentElement,{childList:true,subtree:true});zwin();}
                 view.loadUrl(url)
             }
             .show()
+    }
+
+    // 🦠 fałszywy alarm „telefon zainfekowany / wirus – pobierz, zainstaluj, wyczyść” (oszustwo z reklam): czerwone ostrzeżenie i powrót
+    @Volatile private var lastTap = 0L
+    private val scareShown = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val scareRx = Regex("(telefon|urządzeni|system|android|smartfon|phone|device)[^.!?\\n]{0,60}(zainfekowan|zawirusowan|wirus|infected|virus|malware|hacked|zhakowan)|(zainfekowan|zawirusowan|wirus|infected|virus|malware|zhakowan)[^.!?\\n]{0,60}(telefon|urządzeni|system|android|smartfon|phone|device)")
+    private val scareAct = Regex("pobierz|zainstaluj|usuń (teraz|wirus)|wyczyść|napraw|kliknij|download|install|remove now|clean|repair|scan now|skanuj")
+    private fun checkScare(view: WebView, url: String) {
+        val host = Uri.parse(url).host?.lowercase() ?: return
+        if (host in scareShown || host in protectionAllowed) return
+        view.evaluateJavascript("(function(){var b=document.body;return b?(b.innerText||'').slice(0,5000):''})()") { r ->
+            val t = runCatching { org.json.JSONTokener(r).nextValue() as? String }.getOrNull()?.lowercase() ?: return@evaluateJavascript
+            if (!scareRx.containsMatchIn(t) || !scareAct.containsMatchIn(t) || !scareShown.add(host)) return@evaluateJavascript
+            AlertDialog.Builder(this).setTitle(R.string.scare_title).setMessage(getString(R.string.scare_warn, host)).setCancelable(false)
+                .setPositiveButton(R.string.fake_back) { _, _ -> view.stopLoading(); if (view.canGoBack()) view.goBack() else view.loadUrl(home) }
+                .setNegativeButton(R.string.fake_trust) { _, _ -> prefs.edit().putStringSet("ochrona-dozwolone", protectionAllowed + host).apply() }
+                .show()
+        }
     }
 
     private fun askHttp(view: WebView, url: String, host: String) {

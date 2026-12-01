@@ -31,7 +31,7 @@ object Parowanie {
             val dom = adres.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
             if (dom.isEmpty()) {
                 postep(Tekst.t("Szukam Twojego komputera w Wi-Fi…", "Looking for your computer on Wi-Fi…")); tuIp = null; tuK = null
-                val znak = pakiet(JSONObject().put("t", "szukam").put("id", Siec.mojeId))
+                val znak = pakiet(JSONObject().put("t", "szukam").put("id", Siec.mojeId).put("tel", true))
                 for (i in 0 until 10) { wyslij(znak, null); Thread.sleep(800); if (tuK == true) break }
                 val ip = tuIp ?: throw IOException(Tekst.t("Nie znalazłem komputera z Velivo Schowek w tym Wi-Fi. Wpisz adres serwera (nazwę domu).", "No computer with Velivo Schowek found on this Wi-Fi. Enter the server address (home name)."))
                 cele.add(Triple(ip.hostAddress!!, Siec.PORT, false))

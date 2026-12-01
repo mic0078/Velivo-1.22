@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -194,9 +194,10 @@ namespace VelivoSchowek
                 c.NoDelay = true; c.ReceiveTimeout = pierwszy; c.SendTimeout = 60000; var s = c.GetStream();
                 if (Velivo.Rdzen.Sesja.Dla(s) == null)
                 {
-                    if (Siec.MacGrupy == null) return; c.ReceiveTimeout = 15000;
+                    c.ReceiveTimeout = 15000;
                     var zn = new byte[4]; for (int o = 0; o < 4;) { int r = s.Read(zn, o, 4 - o); if (r <= 0) return; o += r; }
-                    if (zn[0] == 'V' && zn[1] == 'S' && zn[2] == 'J' && zn[3] == '1') { Parowanie.ProsbaPrzezSiec(c, s); return; }   // 📱 nowe urządzenie prosi o dołączenie (w domu albo z internetu) - decyduje właściciel
+                    if (zn[0] == 'V' && zn[1] == 'S' && zn[2] == 'J' && zn[3] == '1') { Parowanie.ProsbaPrzezSiec(c, s); return; }   // 📱 nowe urządzenie prosi o dołączenie (w domu albo z internetu) - decyduje właściciel; także komputer bez grupy (pierwszy - po „Tak” tworzy grupę)
+                    if (Siec.MacGrupy == null) return;
                     Velivo.Rdzen.Sesja.Serwer(s, Siec.MacGrupy, true); c.ReceiveTimeout = pierwszy;
                 }   // 🔐 klucze jednorazowe; połączenie zwrotne ma je już od nawiązania
                 Dictionary<string, object> m;

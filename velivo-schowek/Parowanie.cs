@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -26,8 +26,8 @@ namespace VelivoSchowek
             {
                 var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(b, 4, b.Length - 4)); var t = m["t"] as string; var id = m.TryGetValue("id", out var x) ? x as string : null;
                 if (id == null || id == Siec.MojeId) return;
-                // ktoś szuka mojego komputera: odpowiadam, gdy mam grupę; dwa nowe komputery bez grupy - dołącza ten o większym id (bez prośby w obie strony)
-                if (t == "szukam" && (Siec.MaKlucz || (!dolaczam && string.CompareOrdinal(Siec.MojeId, id) < 0))) Siec.WyslijJawny(Pakiet(new Dictionary<string, object> { ["t"] = "tu", ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["k"] = Siec.MaKlucz }), ep.Address);
+                // ktoś szuka mojego komputera: odpowiadam, gdy mam grupę albo pyta telefon (telefon nigdy nie zakłada grupy); dwa nowe komputery bez grupy - dołącza ten o większym id (bez prośby w obie strony)
+                if (t == "szukam" && (Siec.MaKlucz || m.ContainsKey("tel") || (!dolaczam && string.CompareOrdinal(Siec.MojeId, id) < 0))) Siec.WyslijJawny(Pakiet(new Dictionary<string, object> { ["t"] = "tu", ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["k"] = Siec.MaKlucz }), ep.Address);
                 else if (t == "tu" && dolaczam) tu[id] = (ep.Address, m.TryGetValue("k", out var k) && k is bool kb && kb);
             }
             catch (Exception ex) { Log.Pisz("parowanie: " + ex.Message); }

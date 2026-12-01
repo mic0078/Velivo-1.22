@@ -66,7 +66,7 @@ class Glowna : Activity() {
         Siec.start(this)
         if (!Siec.maKlucz) kluczZVelivo()
         Usluga.start(this)
-        Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); stan.text = t; odswiez() } }
+        Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); stan.text = t; odswiez(); if (!ok && sam) { sam = false; adres() } } }
         Usluga.poZmianie = { ui.post { odswiez() } }
         obsluzIntent(intent)
         petla()
@@ -120,7 +120,16 @@ class Glowna : Activity() {
     }
 
     // 🔗 dołączenie: adres serwera (puste = Wi-Fi), prośba, zgoda właściciela na komputerze - bez kodów
+    @Volatile private var sam = false
+    // jedno stuknięcie: telefon sam szuka komputera (zapamiętany adres albo Wi-Fi) i wysyła prośbę; pole adresu tylko, gdy sam nie znalazł
     private fun paruj() {
+        val zap = getSharedPreferences("schowek", MODE_PRIVATE).getString("serwer", "") ?: ""
+        if (Siec.maKlucz) { adres(); return }
+        sam = true; stan.setTextColor(Color.parseColor("#FCD34D"))
+        Parowanie.dolacz(this, zap, { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } }
+    }
+
+    private fun adres() {
         val pole = android.widget.EditText(this).apply {
             hint = Tekst.t("adres serwera, np. mojdom.ddns.net (puste = szukaj w Wi-Fi)", "server address, e.g. myhome.ddns.net (empty = search Wi-Fi)")
             setText(getSharedPreferences("schowek", MODE_PRIVATE).getString("serwer", "")); isSingleLine = true

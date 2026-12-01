@@ -2,7 +2,7 @@
 ; Kompilacja: ISCC.exe installer-schowek.iss (po dotnet build do ..\build\schowek)
 #define AppName "Velivo Schowek"
 #ifndef AppVer
-  #define AppVer "1.23"
+  #define AppVer "1.24"
 #endif
 #ifndef SrcDir
   #define SrcDir "..\build\schowek"

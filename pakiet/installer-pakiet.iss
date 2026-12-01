@@ -4,8 +4,8 @@
 #ifndef AppVer
   #define AppVer "1.22"
 #endif
-; Monitor, Kursory, Centrum, Procesor, Firewall, Kopia - .NET Framework z Windows (bez .NET 10), wersja 1.23 w obu pakietach (właściciel 2026-11-25)
-#define Fw "1.23"
+; Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek - .NET Framework z Windows (bez .NET 10), wersja 1.24 (właściciel 2026-11-25)
+#define Fw "1.24"
 #define Src "..\build\instalator\"
 
 [Setup]
@@ -61,6 +61,8 @@ pl.CCen=Velivo Centrum (wszystkie programy w jednym miejscu i „Odinstaluj Veli
 en.CCen=Velivo Centre (all programs in one place and “Uninstall Velivo” – always)
 pl.CKop=Velivo Kopia (kopia i przywracanie wszystkich programów, kopia sama)
 en.CKop=Velivo Backup (backup and restore of all programs, automatic backups)
+pl.CSch=Velivo Schowek (wspólne foldery, schowek i pliki z telefonem – w domu i przez internet)
+en.CSch=Velivo Clipboard (shared folders, clipboard and files with the phone – at home and over the internet)
 pl.CSep=Programy Velivo (każdy działa sam)
 en.CSep=Velivo programs (each works on its own)
 pl.COdt=Velivo Odtwarzacz (sam odtwarzacz)
@@ -94,6 +96,7 @@ Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy
 Name: "firewall"; Description: "{cm:CFire}"; Types: pelny
 Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy; Flags: fixed
 Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy
+Name: "schowek"; Description: "{cm:CSch}"; Types: pelny typowy
 Name: "osobne"; Description: "{cm:CSep}"; Types: pelny typowy
 Name: "osobne\odtwarzacz"; Types: pelny typowy; Description: "{cm:COdt}"; Flags: dontinheritcheck
 Name: "osobne\przegladarka"; Types: pelny typowy; Description: "{cm:CPrz}"; Flags: dontinheritcheck
@@ -114,6 +117,7 @@ Source: "{#Src}Velivo-Procesor-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: p
 Source: "{#Src}Velivo-Firewall-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: firewall; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Centrum-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: centrum; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Kopia-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: kopia; Flags: deleteafterinstall
+Source: "{#Src}Velivo-Schowek-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: schowek; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Odtwarzacz-Setup-{#AppVer}.exe"; DestDir: "{tmp}"; Components: osobne\odtwarzacz; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Przegladarka-Setup-{#AppVer}.exe"; DestDir: "{tmp}"; Components: osobne\przegladarka; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Klawiatura-Setup-{#AppVer}.exe"; DestDir: "{tmp}"; Components: osobne\klawiatura; Flags: deleteafterinstall
@@ -143,6 +147,7 @@ Filename: "{tmp}\Velivo-Procesor-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUP
 Filename: "{tmp}\Velivo-Firewall-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Firewall.log"" /TASKS=""autostart,menu"""; StatusMsg: "{cm:Inst,Firewall}"; Components: firewall
 Filename: "{tmp}\Velivo-Centrum-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Centrum.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Centrum}"; Components: centrum
 Filename: "{tmp}\Velivo-Kopia-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Kopia.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Kopia}"; Components: kopia
+Filename: "{tmp}\Velivo-Schowek-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Schowek.log"" /TASKS=""autostart,zapora"""; StatusMsg: "{cm:Inst,Schowek}"; Components: schowek
 Filename: "{tmp}\Velivo-Odtwarzacz-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Odtwarzacz.log"" /TASKS=""desktopicon,firewall,autostart,videoplayer,videoplayer\iptv"""; StatusMsg: "{cm:Inst,Odtwarzacz}"; Components: osobne\odtwarzacz
 Filename: "{tmp}\Velivo-Przegladarka-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Przegladarka.log"" /TASKS=""desktopicon,firewall,autostart"""; StatusMsg: "{cm:Inst,Przeglądarka}"; Components: osobne\przegladarka
 Filename: "{tmp}\Velivo-Klawiatura-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Klawiatura.log"" /TASKS=""desktopicon,autostart"""; StatusMsg: "{cm:Inst,Klawiatura}"; Components: osobne\klawiatura
@@ -168,7 +173,7 @@ end;
 
 // 🧹 przed instalacją WSZYSTKIE programy Velivo zamknięte (właściciel 2026-11-25): zadanie Procesora z uprawnieniami zatrzymane, każdy proces z podrzędnymi
 //    (WebView2, odtwarzacz) zakończony, czekanie aż naprawdę znikną (do 15 s) - potem czysta podmiana plików; dane użytkownika zostają
-const VelivoProcs = 'Velivo.exe VelivoOdtwarzacz.exe VelivoPrzegladarka.exe VelivoKlawiatura.exe VelivoSerwer.exe VelivoKomunikator.exe VelivoAudioBalance.exe VelivoMonitor.exe VelivoKursory.exe VelivoProcesor.exe VelivoFirewall.exe VelivoCentrum.exe VelivoKopia.exe';
+const VelivoProcs = 'Velivo.exe VelivoOdtwarzacz.exe VelivoPrzegladarka.exe VelivoKlawiatura.exe VelivoSerwer.exe VelivoKomunikator.exe VelivoAudioBalance.exe VelivoMonitor.exe VelivoKursory.exe VelivoProcesor.exe VelivoFirewall.exe VelivoCentrum.exe VelivoKopia.exe VelivoSchowek.exe';
 // tylko programy z listy (instalator pakietu też ma „Velivo” w nazwie - nie może czekać sam na siebie)
 function VelivoDziala: Boolean;
 var L, S, R: Variant; Lista, N, Q: String;
@@ -247,6 +252,7 @@ begin
   if Installed('{2C9E4A71-5D3B-4F82-B6C4-VELIVOFIREWL}') then S := S + ',firewall';
   if Installed('{8B4D2F63-AE5C-4A97-C2F3-VELIVOCENTR1}') then S := S + ',centrum';
   if Installed('{3E7A9C15-B2D4-4F68-9E01-VELIVOKOPIA1}') then S := S + ',kopia';
+  if Installed('{4F1A7C93-2B6E-4D58-9A13-VELIVOSCHOWK}') then S := S + ',schowek';
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-ODTWARZACZ01}') then S := S + ',osobne\odtwarzacz';
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA02}') then S := S + ',osobne\przegladarka';
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-KLAWIATURA1}') then S := S + ',osobne\klawiatura';

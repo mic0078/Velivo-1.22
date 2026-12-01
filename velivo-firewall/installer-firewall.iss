@@ -2,7 +2,7 @@
 ; Kompilacja: ISCC.exe installer-firewall.iss (po dotnet build do ..\build\firewall)
 #define AppName "Velivo Firewall"
 #ifndef AppVer
-  #define AppVer "1.23"
+  #define AppVer "1.24"
 #endif
 #ifndef SrcDir
   #define SrcDir "..\build\firewall"

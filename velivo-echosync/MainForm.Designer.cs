@@ -1212,7 +1212,7 @@
             this.arrow.BackColor = System.Drawing.Color.Transparent;
             this.arrow.Cursor = System.Windows.Forms.Cursors.Hand;
             this.arrow.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.arrow.Font = new System.Drawing.Font("Segoe UI", 9.5F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Underline))));
+            this.arrow.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
             this.arrow.Location = new System.Drawing.Point(3, 3);
             this.arrow.Mode = 0;
             this.arrow.Name = "arrow";

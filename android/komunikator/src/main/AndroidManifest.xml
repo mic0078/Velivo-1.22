@@ -31,6 +31,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <package android:name="pl.velivo.browser" />
+        <package android:name="pl.velivo.odtwarzacz" />
+        <package android:name="pl.velivo" />
         <package android:name="pl.velivo.klawiatura" />
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>

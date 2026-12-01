@@ -14,7 +14,7 @@
     <!-- 🔗 klucz moich urządzeń z aplikacji Velivo na tym telefonie (tylko aplikacje Velivo z tym samym podpisem) -->
     <permission android:name="pl.velivo.permission.KOMUNIKATOR" android:protectionLevel="signature" />
     <uses-permission android:name="pl.velivo.permission.KOMUNIKATOR" />
-    <queries><package android:name="pl.velivo.browser" /></queries>
+    <queries><package android:name="pl.velivo.browser" /><package android:name="pl.velivo.odtwarzacz" /><package android:name="pl.velivo" /></queries>
 
     <application
         android:label="Velivo Schowek"

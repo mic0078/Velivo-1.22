@@ -125,8 +125,9 @@ object Otworz {
     private fun inna(a: Activity, uri: Uri, nazwa: String) {
         val typ = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext(nazwa)) ?: a.contentResolver.getType(uri) ?: "*/*"
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, typ).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK).apply { clipData = ClipData.newRawUri(nazwa, uri) }
-        // 🎬🎵 film i muzyka - najpierw odtwarzacz Velivo (przeglądarka Velivo na telefonie: VLC, wszystkie kodeki - H.265, MKV, FLAC…), bez niej odtwarzacz telefonu
-        if ((typ.startsWith("video/") || typ.startsWith("audio/")) && runCatching { a.startActivity(Intent(i).setClassName("pl.velivo.browser", "pl.velivo.browser.PlayerActivity")) }.isSuccess) return
+        // 🎬🎵 film i muzyka - najpierw odtwarzacz Velivo (Velivo Odtwarzacz albo przeglądarka Velivo na telefonie: VLC, wszystkie kodeki - H.265, MKV, FLAC…), bez niej odtwarzacz telefonu
+        if (typ.startsWith("video/") || typ.startsWith("audio/")) for (pk in listOf("pl.velivo.odtwarzacz", "pl.velivo.browser", "pl.velivo"))   // Velivo Odtwarzacz, przeglądarka Velivo, wersja ze sklepu - ten sam odtwarzacz
+            if (runCatching { a.startActivity(Intent(i).setClassName(pk, "pl.velivo.browser.PlayerActivity")) }.isSuccess) return
         runCatching { a.startActivity(i) }.onFailure { Toast.makeText(a, Tekst.t("Brak aplikacji, która otworzy „$nazwa” – plik jest w Pobrane/Velivo Schowek.", "No app can open “$nazwa” – the file is in Download/Velivo Schowek."), Toast.LENGTH_LONG).show() }
     }
 }

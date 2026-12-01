@@ -8,8 +8,8 @@
 #   Android - zmiany w android\ i we wspolnym Szybkim Dostepie (src\QuickAccessExtension\kod)
 #   -Wszystko  - zbuduj obie wersje mimo braku zmian
 #   -Tylko Odtwarzacz,Velivo - tylko wybrane programy Windows (Velivo, Odtwarzacz, Przegladarka, Klawiatura, Serwer, Komunikator)
-param([switch]$TylkoAndroid, [switch]$Wszystko, [switch]$Sklep, [switch]$Przegladarka, [switch]$Klawiatura, [switch]$Komunikator, [switch]$SchowekAndroid, [switch]$OdtwarzaczAndroid, [switch]$TylkoWindows, [switch]$Podstawowa, [string[]]$Tylko)   # -Sklep - takze 2 wersje AAB do Google Play; -Przegladarka / -Klawiatura / -Komunikator - tylko te APK
-$tylkoApk = $Przegladarka -or $Klawiatura -or $Komunikator -or $OdtwarzaczAndroid -or $SchowekAndroid
+param([switch]$TylkoAndroid, [switch]$Wszystko, [switch]$Sklep, [switch]$Przegladarka, [switch]$Klawiatura, [switch]$Komunikator, [switch]$SchowekAndroid, [switch]$Straznik, [switch]$OdtwarzaczAndroid, [switch]$TylkoWindows, [switch]$Podstawowa, [string[]]$Tylko)   # -Sklep - takze 2 wersje AAB do Google Play; -Przegladarka / -Klawiatura / -Komunikator - tylko te APK
+$tylkoApk = $Straznik -or $Przegladarka -or $Klawiatura -or $Komunikator -or $OdtwarzaczAndroid -or $SchowekAndroid
 if ($tylkoApk) { $Wszystko = $true; if (-not $TylkoWindows) { $TylkoAndroid = $true } }   # -TylkoWindows -Komunikator = Windows + ten APK
 $ErrorActionPreference = 'Stop'
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }
@@ -154,9 +154,9 @@ try {
     ${env:ORG_GRADLE_PROJECT_android.injected.signing.store.password} = $ksPass
     ${env:ORG_GRADLE_PROJECT_android.injected.signing.key.alias} = $alias
     ${env:ORG_GRADLE_PROJECT_android.injected.signing.key.password} = $keyPass
-    $zadania = @('assemblePelnaRelease', 'assembleOdtwarzaczRelease', ':klawiatura:assembleRelease', ':komunikator:assembleRelease', ':schowek:assembleRelease')
+    $zadania = @('assemblePelnaRelease', 'assembleOdtwarzaczRelease', ':klawiatura:assembleRelease', ':komunikator:assembleRelease', ':schowek:assembleRelease', ':straznik:assembleRelease')
     if ($Sklep) { $zadania = @('assemblePelnaRelease', 'bundleSklepRelease', 'bundleSklepytRelease', ':klawiatura:assembleRelease', ':komunikator:assembleRelease') }
-    if ($tylkoApk) { $zadania = @(); if ($Przegladarka) { $zadania += 'assemblePelnaRelease' }; if ($Klawiatura) { $zadania += ':klawiatura:assembleRelease' }; if ($Komunikator) { $zadania += ':komunikator:assembleRelease' }; if ($SchowekAndroid) { $zadania += ':schowek:assembleRelease' }; if ($OdtwarzaczAndroid) { $zadania += 'assembleOdtwarzaczRelease' } }
+    if ($tylkoApk) { $zadania = @(); if ($Przegladarka) { $zadania += 'assemblePelnaRelease' }; if ($Klawiatura) { $zadania += ':klawiatura:assembleRelease' }; if ($Komunikator) { $zadania += ':komunikator:assembleRelease' }; if ($SchowekAndroid) { $zadania += ':schowek:assembleRelease' }; if ($Straznik) { $zadania += ':straznik:assembleRelease' }; if ($OdtwarzaczAndroid) { $zadania += 'assembleOdtwarzaczRelease' } }
     & .\gradlew.bat --console=plain @zadania
     if ($LASTEXITCODE -ne 0) { Write-Host "Budowa Androida nie powiodla sie (zle haslo? brak SDK?)." -ForegroundColor Red; exit 1 }
 } finally {
@@ -172,6 +172,7 @@ if (-not $tylkoApk -or $Przegladarka) { Copy-Item "$o\apk\pelna\release\*.apk" (
 if (-not $tylkoApk -or $OdtwarzaczAndroid) { Copy-Item "$o\apk\odtwarzacz\release\*.apk" (Join-Path $out 'Velivo-odtwarzacz.apk') }
 if (-not $tylkoApk -or $Klawiatura) { Copy-Item (Join-Path $PSScriptRoot 'android\klawiatura\build\outputs\apk\release\*.apk') (Join-Path $out 'Velivo-klawiatura.apk') }
 if (-not $tylkoApk -or $Komunikator) { Copy-Item (Join-Path $PSScriptRoot 'android\komunikator\build\outputs\apk\release\*.apk') (Join-Path $out 'Velivo-komunikator.apk') }
+if (-not $tylkoApk -or $Straznik) { Copy-Item (Join-Path $PSScriptRoot 'android\straznik\build\outputs\apk\release\*.apk') (Join-Path $out 'Velivo-straznik.apk') }
 if (-not $tylkoApk -or $SchowekAndroid) { Copy-Item (Join-Path $PSScriptRoot 'android\schowek\build\outputs\apk\release\*.apk') (Join-Path $out 'Velivo-schowek.apk') }
 if ($Sklep) {
     Copy-Item "$o\bundle\sklepRelease\*.aab" (Join-Path $out 'Velivo-sklep.aab')
@@ -184,6 +185,7 @@ Write-Host "  build\android\Velivo-pelna.apk      - telefon (Ty i mama, WhatsApp
 Write-Host "  build\android\Velivo-odtwarzacz.apk - Velivo Odtwarzacz: filmy i TV (osobna aplikacja)"
 Write-Host "  build\android\Velivo-klawiatura.apk - klawiatura Velivo (osobna aplikacja)"
 Write-Host "  build\android\Velivo-komunikator.apk - Komunikator Velivo (osobna aplikacja, sam wystarczy)"
+Write-Host "  build\android\Velivo-straznik.apk   - Velivo Straznik: oryginalnosc telefonu, grozne aplikacje, falszywe strony"
 Write-Host "  build\android\Velivo-schowek.apk    - Velivo Schowek: pliki telefon <-> komputer (osobna aplikacja)"
 if ($Sklep) { Write-Host "  build\android\Velivo-sklep.aab      - Google Play (ostrozna)"
 Write-Host "  build\android\Velivo-sklepyt.aab    - Google Play (jak Brave)" }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,13 +12,13 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Velivo
 {
-    // Lokalne autouzupełnianie (adresy i karty) z szyfrowaniem DPAPI per użytkownik Windows.
+    // Lokalne autouzupełnianie (adresy, karty, konta i każda odpowiedź w formularzach) z szyfrowaniem DPAPI per użytkownik Windows.
     public partial class MainWindow
     {
         sealed class AutofillEntry
         {
             public string Host { get; set; }
-            public string Type { get; set; } // address | card
+            public string Type { get; set; } // address | card | bank | form (odpowiedzi tej strony: etykieta pola → wartość)
             public Dictionary<string, string> Values { get; set; }
             public long UpdatedUnix { get; set; }
         }
@@ -73,9 +73,10 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); }
         }
 
-        // Skrypt formularzy: rozpoznaje pola adresu, karty i konta bankowego. Gdy klikniesz puste pole - prosi Velivo
-        // o dane tego rodzaju (dane nie siedza na stronie na zapas); przy wysylaniu formularza - proponuje zapis.
-        // Dziala tez w kartach prywatnych; zapis zawsze dopiero po pytaniu.
+        // Skrypt formularzy: rozpoznaje pola adresu, karty, konta bankowego i każde inne pole tekstowe (po etykiecie).
+        // Wypełnia sam (bez klikania): gdy na stronie pojawią się puste znane pola, prosi Velivo o dane (adres i odpowiedzi
+        // tej strony - od razu; karta i konto - po pytaniu). Przy wysyłaniu formularza uczy się odpowiedzi (adres i odpowiedzi
+        // po cichu, karta i konto po pytaniu; w kartach prywatnych nic nie zapisuje).
         const string AutofillPageScript = @"(() => {
 try {
   if ('__velivoAutofillFill' in window || location.protocol !== 'https:') return;
@@ -112,6 +113,11 @@ try {
     if (ac.includes('family-name') || /last.?name|lastname|surname|nazwisk/.test(n)) return ['address', 'last'];
     if (ac === 'name' || /full.?name|fullname|imi[eę].{0,3}i.{0,3}nazw/.test(n)) return ['address', 'name'];
     if (ac.includes('organization') || /firma|company/.test(n)) return ['address', 'company'];
+    if (/pass|has[lł]o|pin\b|otp|one.?time|kod.?sms|token|captcha/.test(ac + ' ' + n)) return null;   // hasła i kody jednorazowe nigdy
+    if (t === 'text' || t === '' || t === 'url' || t === 'number' || i instanceof HTMLTextAreaElement || i instanceof HTMLSelectElement) {
+      const f = (lab || i.getAttribute('aria-label') || i.placeholder || i.name || i.id || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[*:]+$/, '').trim().slice(0, 80);
+      if (f.length >= 2) return ['form', f];
+    }
     return null;
   }
   // BEZPIECZENSTWO: tylko pola naprawde widoczne dla czlowieka - strona nie wyciagnie danych ukrytym polem
@@ -141,6 +147,7 @@ try {
   }
   function valueFor(type, key, data) {
     if (data[key] != null && String(data[key]).trim()) return data[key];
+    if (type === 'form') return null;
     if (type === 'address' && key === 'name' && (data.first || data.last)) return ((data.first || '') + ' ' + (data.last || '')).trim();
     if (type === 'address' && (key === 'first' || key === 'last') && data.name) { const p = String(data.name).trim().split(/\s+/); return key === 'first' ? p[0] : p.slice(1).join(' '); }
     if (type === 'card' && key === 'exp' && data.expMonth && data.expYear) return String(data.expMonth).padStart(2, '0') + '/' + String(data.expYear).slice(-2);
@@ -161,6 +168,18 @@ try {
     } catch (_) {}
   };
   Object.defineProperty(window, '__velivoAutofillFill', { value: fillFn, writable: false, configurable: false, enumerable: false });
+  // sama: puste znane pola na stronie (także dochodzące później - strony z JavaScript) = prośba o dane, raz na ten sam zestaw pól
+  let autoSig = '', autoT = 0;
+  const autoAsk = () => { try {
+    const ks = [];
+    for (const i of fields(document)) { const k = keyFor(i); if (k && (k[0] === 'address' || k[0] === 'form') && !(i.value || '').trim()) ks.push(k[0] + ':' + k[1]); }
+    const sig = ks.sort().join('|');
+    if (!sig || sig === autoSig) return;
+    autoSig = sig; anchor = null; send('affill:auto');
+  } catch (_) {} };
+  const kick = () => { clearTimeout(autoT); autoT = setTimeout(autoAsk, 700); };
+  if (document.readyState !== 'loading') kick(); else document.addEventListener('DOMContentLoaded', kick);
+  try { new MutationObserver(kick).observe(document.documentElement, { childList: true, subtree: true }); } catch (_) {}
   let lastAsk = '';
   document.addEventListener('focusin', e => {
     const k = keyFor(e.target);
@@ -172,7 +191,7 @@ try {
     send('affill:' + k[0]);
   }, true);
   function collect(root) {
-    const out = { address: {}, card: {}, bank: {} };
+    const out = { address: {}, card: {}, bank: {}, form: {} };
     for (const i of fields(root)) {
       const k = keyFor(i);
       if (!k) continue;
@@ -189,7 +208,7 @@ try {
       const d = collect((el && el.form) || document);
       const j = JSON.stringify(d);
       if (j === lastSent) return;
-      if (Object.keys(d.address).length >= 2 || Object.keys(d.card).length >= 2 || Object.keys(d.bank).length >= 1) { lastSent = j; send('afsave:' + j); }
+      if (Object.keys(d.address).length >= 2 || Object.keys(d.card).length >= 2 || Object.keys(d.bank).length >= 1 || Object.keys(d.form).length >= 1) { lastSent = j; send('afsave:' + j); }
     } catch (_) {}
   }
   document.addEventListener('submit', e => capture(e.target.querySelector('input,select,textarea')), true);
@@ -217,8 +236,16 @@ try {
             {
                 var core = tab?.View.CoreWebView2;
                 if (core == null || _settings == null || !_settings.Autofill) return;
-                if (type != "address" && type != "card" && type != "bank") return;
+                if (type != "address" && type != "card" && type != "bank" && type != "auto") return;
                 if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return;
+                if (type == "auto")
+                {   // sama, bez pytania: adres i odpowiedzi tej strony (odpowiedzi - tylko ta sama domena, podróbka nic nie dostanie)
+                    var host0 = u.Host.ToLowerInvariant();
+                    foreach (var (t, e) in new[] { ("address", FindAutofillEntry(host0, "address")), ("form", FindFormEntry(host0)) })
+                        if (e != null && e.Values != null && e.Values.Count > 0)
+                            await core.ExecuteScriptAsync("window.__velivoAutofillFill && window.__velivoAutofillFill(" + JsonSerializer.Serialize(t) + ", " + JsonSerializer.Serialize(e.Values) + ");");
+                    return;
+                }
                 var entry = FindAutofillEntry(u.Host.ToLowerInvariant(), type);
                 if (entry == null || entry.Values == null || entry.Values.Count == 0) return;
                 if (type != "address")
@@ -243,14 +270,17 @@ try {
             try
             {
                 var core = tab?.View.CoreWebView2;
-                if (core == null || _settings == null || !_settings.Autofill) return;   // takze w prywatnych - zapis tylko po Twojej zgodzie
+                if (core == null || _settings == null || !_settings.Autofill) return;
                 if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return;
                 var host = u.Host.ToLowerInvariant();
                 using (var doc = JsonDocument.Parse(payload))
                 {
                     var root = doc.RootElement;
+                    bool learn = !tab.Private;   // karta prywatna - nic się nie uczy
                     var a = ReadMap(root, "address");
-                    if (a.Count >= 2) MaybePromptAndSave(host, "address", a, L.T("Wykryto wypełniony formularz adresowy."));
+                    if (learn && a.Count >= 2) { UpsertAutofill(host, "address", a); SaveAutofillVault(); }   // adres - po cichu (zawsze ostatni)
+                    var f = ReadMap(root, "form");
+                    if (learn && f.Count >= 1) LearnForm(host, f);
                     var c = ReadMap(root, "card");
                     if (c.Count >= 2 && c.ContainsKey("number")) MaybePromptAndSave(host, "card", c, L.T("Wykryto dane karty płatniczej."));
                     var b = ReadMap(root, "bank");
@@ -258,6 +288,28 @@ try {
                 }
             }
             catch (Exception ex) { App.LogError(ex); }
+        }
+
+        // odpowiedzi tej strony: tylko ta sama domena albo jej poddomena (podróbka pod inną nazwą nic nie dostanie)
+        AutofillEntry FindFormEntry(string host)
+        {
+            EnsureAutofillLoaded();
+            return _autofillEntries.Where(e => string.Equals(e.Type, "form", StringComparison.OrdinalIgnoreCase) && e.Values != null
+                    && (string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + e.Host, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(e => e.Host.Length).FirstOrDefault();
+        }
+
+        // nauka: nowe i poprawione odpowiedzi dopisywane do tych, które strona już zna (najwyżej 300 pól na stronę)
+        void LearnForm(string host, Dictionary<string, string> vals)
+        {
+            var e = FindFormEntry(host);
+            var merged = new Dictionary<string, string>(e != null && string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase) ? e.Values : new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+            bool changed = false;
+            foreach (var kv in vals) { string old; if (!merged.TryGetValue(kv.Key, out old) || old != kv.Value) { merged[kv.Key] = kv.Value; changed = true; } }
+            if (!changed) return;
+            if (merged.Count > 300) merged = merged.Skip(merged.Count - 300).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+            UpsertAutofill(host, "form", merged);
+            SaveAutofillVault();
         }
 
         static Dictionary<string, string> ReadMap(JsonElement root, string prop)
@@ -370,7 +422,7 @@ try {
 
             foreach (var e in byType)
             {
-                var typeName = string.Equals(e.Type, "card", StringComparison.OrdinalIgnoreCase) ? L.T("Karta") : string.Equals(e.Type, "bank", StringComparison.OrdinalIgnoreCase) ? L.T("Konto bankowe") : L.T("Adres");
+                var typeName = string.Equals(e.Type, "card", StringComparison.OrdinalIgnoreCase) ? L.T("Karta") : string.Equals(e.Type, "bank", StringComparison.OrdinalIgnoreCase) ? L.T("Konto bankowe") : string.Equals(e.Type, "form", StringComparison.OrdinalIgnoreCase) ? L.T("Odpowiedzi w formularzach") : L.T("Adres");
                 var updated = DateTimeOffset.FromUnixTimeSeconds(e.UpdatedUnix).LocalDateTime;
                 sb.AppendLine(typeName + " | " + e.Host + " | zapis: " + updated.ToString("yyyy-MM-dd HH:mm"));
                 foreach (var kv in e.Values.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))

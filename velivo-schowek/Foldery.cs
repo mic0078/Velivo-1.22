@@ -285,6 +285,7 @@ namespace VelivoSchowek
                     {
                         if (r.D)
                         {   // usunięty na tamtym komputerze: usuwam, gdy mam tę samą treść (moja zmiana po usunięciu - zostaje i wróci do niego)
+                            if (l != null && !l.D && l.H == r.H && !Aktualny(f, l)) { Ponow = true; continue; }   // plik na dysku zmienił się od ostatniego przeglądu (np. podmieniony nowym) - najpierw przegląd, nigdy kosz według starego spisu
                             if (l != null && !l.D && l.H == r.H) { DoKosza(f, l.P, "usunięty na " + u.Nazwa); lock (Zamek) { l.D = true; l.T = DateTime.UtcNow.Ticks; } zm = true; Zdarzenie(f, r.P, l.S, u.Nazwa, "kosz", "usunięty na " + u.Nazwa + " – w Koszu 30 dni"); }
                             continue;
                         }
@@ -295,6 +296,7 @@ namespace VelivoSchowek
                             continue;
                         }
                         if (l.H == r.H) { if (l.B != r.H) { lock (Zamek) l.B = r.H; zm = true; } continue; }
+                        if (l.H == l.B && !Aktualny(f, l)) { Ponow = true; continue; }   // zmieniony tutaj po przeglądzie - nie nadpisuję według starego spisu
                         if (l.H == l.B) { if (Pobierz(f, u, r, r.P)) { zm = true; pobrane++; bajty += r.S; od.Add(u.Nazwa); } continue; }   // ja bez zmian - nowsza treść z tamtego
                         if (r.H == l.B) continue;   // tamten bez zmian - pobierze moją
                         // ⚠ zmieniony na obu (albo pierwsze łączenie różnych plików): nowszy zostaje pod nazwą, starszy jako kopia z nazwą komputera - obie strony liczą tak samo
@@ -427,6 +429,8 @@ namespace VelivoSchowek
             if (string.Equals(Path.GetPathRoot(Path.GetFullPath(src)), Path.GetPathRoot(Path.GetFullPath(dst)), StringComparison.OrdinalIgnoreCase)) File.Move(src, dst); else { File.Copy(src, dst, true); File.Delete(src); }
             Log.Pisz("kosz: " + f.Nazwa + "/" + rel + " – " + powod);
         }
+        // spis zgadza się z plikiem na dysku (rozmiar i czas zapisu jak przy ostatnim przeglądzie)
+        static bool Aktualny(Folder f, Wpis l) { try { var fi = new FileInfo(Pelna(f, l.P)); return fi.Exists && fi.Length == l.S && fi.LastWriteTimeUtc.Ticks == l.M; } catch (Exception) { return false; } }
         static string Bezpieczna(string n) { foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_'); return n; }
         static void Sprzataj()
         {

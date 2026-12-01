@@ -66,8 +66,10 @@ class Glowna : Activity() {
         Siec.start(this)
         if (!Siec.maKlucz) kluczZVelivo()
         Usluga.start(this)
-        Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); stan.text = t; odswiez(); if (!ok && sam) { sam = false; adres() } } }
+        Parowanie.wynik = { t, ok -> ui.post { stan.setTextColor(Color.parseColor(if (ok) "#86EFAC" else "#FCA5A5")); if (!ok && cicho) { cicho = false; return@post }; stan.text = t; odswiez(); if (!ok && sam) { sam = false; adres() } } }
         Usluga.poZmianie = { ui.post { odswiez() } }
+        // komputer z Velivo w tym Wi-Fi = jest obok: telefon sam prosi o dołączenie (jak komputery w sieci), bez stukania; nie znalazł - cisza, przycisk zostaje
+        if (!Siec.maKlucz) ui.postDelayed({ if (!Siec.maKlucz) { cicho = true; Parowanie.dolacz(this, "", { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { if (!cicho) return@post; stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } } } }, 1500)
         obsluzIntent(intent)
         petla()
     }
@@ -121,11 +123,12 @@ class Glowna : Activity() {
 
     // 🔗 dołączenie: adres serwera (puste = Wi-Fi), prośba, zgoda właściciela na komputerze - bez kodów
     @Volatile private var sam = false
+    @Volatile private var cicho = false
     // jedno stuknięcie: telefon sam szuka komputera (zapamiętany adres albo Wi-Fi) i wysyła prośbę; pole adresu tylko, gdy sam nie znalazł
     private fun paruj() {
         val zap = getSharedPreferences("schowek", MODE_PRIVATE).getString("serwer", "") ?: ""
         if (Siec.maKlucz) { adres(); return }
-        sam = true; stan.setTextColor(Color.parseColor("#FCD34D"))
+        sam = true; cicho = false; stan.setTextColor(Color.parseColor("#FCD34D"))
         Parowanie.dolacz(this, zap, { b, cel -> Usluga.wyslijJawny(b, cel) }) { t -> ui.post { stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t } }
     }
 

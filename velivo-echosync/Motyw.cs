@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
@@ -88,16 +89,22 @@ namespace MojSync
                 var stary = f.BackgroundImage; f.BackgroundImage = b; stary?.Dispose();
             }
             Odswiez(); f.SizeChanged += delegate { Odswiez(); };
+            // całe okno składane w pamięci i pokazywane naraz - bez tego przezroczyste kontrolki rysowały się po kolei („okno się buduje”)
+            void Kompozycja() { SetWindowLong(f.Handle, -20, GetWindowLong(f.Handle, -20) | 0x02000000); }   // GWL_EXSTYLE, WS_EX_COMPOSITED
+            if (f.IsHandleCreated) Kompozycja(); else f.HandleCreated += delegate { Kompozycja(); };
             Zastosuj(f);
             if (!(ToolStripManager.Renderer is Rysownik)) ToolStripManager.Renderer = new Rysownik();
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
 
         static readonly ConditionalWeakTable<Control, object> gotowe = new ConditionalWeakTable<Control, object>();
 
         public static void Zastosuj(Control c)
         {
             Styl(c);
-            foreach (Control k in c.Controls) Zastosuj(k);
+            foreach (Control k in c.Controls.Cast<Control>().ToList()) Zastosuj(k);   // kopia listy: pasek zakładek dokładany w trakcie przesuwał kolejność i ostatnia kontrolka (całe „Ustawienia zadania”) zostawała bez wyglądu
             if (gotowe.TryGetValue(c, out _)) return;
             gotowe.Add(c, null);
             c.ControlAdded += (s, e) => Zastosuj(e.Control);   // wiersze dodawane później (cele, okienka) - ten sam wygląd
@@ -219,6 +226,10 @@ namespace MojSync
                     Wyrownanie(al) | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             };
             lv.MouseUp += delegate { lv.Invalidate(); };
+            // ostatnia kolumna do prawej krawędzi - inaczej za kolumnami zostaje systemowy biały kawałek nagłówka
+            void Wypelnij() { if (lv.Columns.Count > 0 && lv.IsHandleCreated) lv.Columns[lv.Columns.Count - 1].Width = -2; }
+            lv.SizeChanged += delegate { Wypelnij(); };
+            lv.HandleCreated += delegate { Wypelnij(); };
             lv.ItemChecked += delegate { lv.Invalidate(); };   // OwnerDraw nie odświeża czasem zaznaczenia po kliknięciu
         }
 
@@ -249,6 +260,9 @@ namespace MojSync
                 pasek.Controls.Add(b);
             }
             tc.SelectedIndexChanged += delegate { Odswiez(); };
+            // zakładka przycięta do obszaru strony - systemowa jasna ramka TabControl (koloru nie da się zmienić) znika
+            void Klip() { var r = tc.DisplayRectangle; if (r.Width > 0 && r.Height > 0) { var s = tc.Region; tc.Region = new Region(r); s?.Dispose(); } }
+            tc.SizeChanged += delegate { Klip(); }; tc.HandleCreated += delegate { Klip(); };
             Odswiez();
             var rodzic = tc.Parent; int idx = rodzic.Controls.GetChildIndex(tc);
             rodzic.Controls.Add(pasek); rodzic.Controls.SetChildIndex(pasek, idx + 1);   // dokowanie: pasek nad zakładkami

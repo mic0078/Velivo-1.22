@@ -1391,7 +1391,7 @@ namespace MojSync
             celePanel.Visible = !jeden;
             celePanel.ResumeLayout();
             SzerokoscCeli();
-            int nowa = 8 + 34 + 30 + (jeden ? 8 : cele.Count * 30 + 34) + 8 + wykresy.Height;
+            int nowa = 8 + 34 + 30 + (jeden ? 8 : cele.Count * 30 + 42) + 16 + wykresy.Height;   // zapas na marginesy panelu i przycisk „Dodaj cel” (był ucięty)
             int d = nowa - folderBar.Height;
             if (d != 0) { folderBar.Height = nowa; grpEdit.Height += d; }
             UpdateModeControls();

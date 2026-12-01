@@ -134,7 +134,7 @@ namespace MojSync
 
             var dol = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(dol, Dock.Bottom);
             var r1 = new WrapPanel();
-            foreach (var b in new[] { S.Btn("Nowe", () => AddTask(new SyncTask { SubFolder = true }), "Nowe zadanie synchronizacji"),
+            foreach (var b in new[] { S.Btn("➕ Nowe", () => AddTask(new SyncTask { SubFolder = true }), "Nowe zadanie synchronizacji", true),
                                       btnDuplikuj = S.Btn("Duplikuj", DuplicateTask, "Kopia zaznaczonego zadania z tymi samymi ustawieniami"),
                                       btnUsunZadanie = S.Btn("Usuń", DeleteTask, "Usuwa zadanie z listy (foldery na dysku zostają, chyba że wybierzesz inaczej)"),
                                       btnTaskUp = S.Btn("▲", () => MoveTask(-1), "Przesuń zadanie wyżej"),

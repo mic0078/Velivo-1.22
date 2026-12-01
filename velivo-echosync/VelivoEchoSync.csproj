@@ -5,6 +5,7 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -27,6 +28,8 @@
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="echosync.ico" LogicalName="app.ico" />

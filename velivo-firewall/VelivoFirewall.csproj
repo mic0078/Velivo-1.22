@@ -25,6 +25,7 @@
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="firewall.ico" CopyToOutputDirectory="PreserveNewest" />

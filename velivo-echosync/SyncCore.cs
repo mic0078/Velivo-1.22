@@ -1,15 +1,12 @@
-﻿// Echo Sync – synchronizator folderów
-// Kompilacja: build.bat (używa csc.exe z .NET Framework 4.x, wbudowanego w Windows)
+﻿// Velivo Echo Sync – silnik synchronizacji folderów (bez okna: zadania, skan, porównanie, kopiowanie, archiwum, migawki). Budowa: zbuduj-echosync.ps1
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Windows.Forms;
 using System.Xml.Serialization;
 
 namespace MojSync
@@ -241,7 +238,7 @@ namespace MojSync
             long zwolnione;
             int n = Usun(stare, log, out zwolnione);
             if (n > 0 && log != null)
-                log("  Archiwum: usunieto " + n + " paczek starszych niz " + dni + " dni (" + MainForm.Rozmiar(zwolnione) + ")");
+                log("  Archiwum: usunieto " + n + " paczek starszych niz " + dni + " dni (" + Okno.FmtSize(zwolnione) + ")");
             return n;
         }
     }
@@ -308,7 +305,7 @@ namespace MojSync
                     using (var fs = File.OpenRead(FilePath))
                         return (Config)new XmlSerializer(typeof(Config)).Deserialize(fs);
             }
-            catch (Exception ex) { MessageBox.Show("Nie udało się wczytać zadania.xml:\n" + ex.Message); }
+            catch (Exception ex) { System.Windows.MessageBox.Show("Nie udało się wczytać zadania.xml:\n" + ex.Message, "Velivo Echo Sync"); }
             return new Config();
         }
 
@@ -1057,212 +1054,6 @@ namespace MojSync
                     }
                     break;
             }
-        }
-    }
-
-    // ------------------------------------------------------------------ GUI
-
-    // panel na tapecie Velivo: przezroczysty (nagłówek) albo karta - zaokrąglone półprzezroczyste ciemne tło (pasek folderów)
-    public class GradientPanel : Panel
-    {
-        bool karta;
-        public bool Karta { get { return karta; } set { karta = value; Invalidate(); } }
-        public GradientPanel()
-        {
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
-        }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            if (!karta || Width < 4 || Height < 4) return;
-            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var p = Motyw.Zaokraglony(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 10))
-            using (var b = new SolidBrush(Motyw.Karta)) using (var pen = new Pen(Motyw.KartaRamka)) { g.FillPath(b, p); g.DrawPath(pen, p); }
-        }
-    }
-
-    // pole „Ustawienia zadania” bez systemowej ramki GroupBox (szarej na tapecie) - tylko mały podpis stanu (NOWE / niezapisane zmiany)
-    public class PrzezroczystaGrupa : GroupBox
-    {
-        Color kolorTytulu = Motyw.Szary;
-        // kolor samego podpisu (np. „NOWE” na bursztynowo) - osobno od ForeColor, który dziedziczą wszystkie kontrolki w środku (żółte napisy)
-        public Color KolorTytulu { get { return kolorTytulu; } set { kolorTytulu = value; Invalidate(); } }
-        public PrzezroczystaGrupa() { SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Color.Transparent; ForeColor = Motyw.Tekst; }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            if (Text.Length > 0) TextRenderer.DrawText(e.Graphics, Text, Font, new Point(4, 0), kolorTytulu, TextFormatFlags.NoPrefix);
-        }
-    }
-
-    // pasek postepu z delikatnym "shimmerem" - przesuwajacym sie pasmem jasniejszego koloru,
-    // ktore sygnalizuje aktywnosc nawet przy bardzo wolno rosnacym postepie (np. dysk sieciowy); kolory Velivo: fiolet → turkus
-    public class ShimmerProgressBar : Control
-    {
-        int val, max = 1000;
-        float displayVal;      // wartosc faktycznie rysowana - dogania "val" stopniowo, nie skokiem
-        float shimmerX = -80f;
-        bool animate;
-        readonly System.Windows.Forms.Timer timer;
-
-        public int Maximum { get { return max; } set { max = Math.Max(1, value); Invalidate(); } }
-        public int Value { get { return val; } set { val = Math.Max(0, Math.Min(max, value)); EnsureTimer(); } }
-        public bool Animate
-        {
-            get { return animate; }
-            set { animate = value; if (value) shimmerX = -80f; EnsureTimer(); }
-        }
-
-        public ShimmerProgressBar()
-        {
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
-            Tag = "wlasny";
-            timer = new System.Windows.Forms.Timer { Interval = 20 };
-            timer.Tick += delegate
-            {
-                bool changed = false;
-                float diff = val - displayVal;
-                if (Math.Abs(diff) > 0.5f) { displayVal += diff * 0.25f; changed = true; }
-                else if (displayVal != val) { displayVal = val; changed = true; }
-                if (animate) { shimmerX += 16f; if (shimmerX > Width + 80) shimmerX = -80f; changed = true; }
-                if (changed) Invalidate();
-                if (!animate && Math.Abs(val - displayVal) < 0.5f) timer.Stop();
-            };
-        }
-
-        void EnsureTimer() { if (!timer.Enabled) timer.Start(); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            var track = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            float r = Math.Min(6f, track.Height / 2);
-            using (var p = Motyw.Zaokraglony(track, r)) using (var b = new SolidBrush(Color.FromArgb(150, 12, 10, 28))) g.FillPath(b, p);   // ciemny tor - jasny wyglądał jak szary pasek
-            float w = (float)Math.Round(displayVal) * track.Width / max;
-            if (w > 1)
-            {
-                var fillRect = new RectangleF(track.X, track.Y, Math.Max(w, 2 * r), track.Height);
-                using (var p = Motyw.Zaokraglony(fillRect, r))
-                {
-                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, 0, Math.Max(1, track.Width), track.Height), Motyw.Akcent, Motyw.Turkus, 0f))
-                        g.FillPath(br, p);
-                    if (animate)
-                    {
-                        var stary = g.Clip;
-                        g.SetClip(p);
-                        using (var blend = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(shimmerX, 0, 70, track.Height), Color.Transparent, Color.Transparent, 0f))
-                        {
-                            blend.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend
-                            {
-                                Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(110, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
-                                Positions = new[] { 0f, 0.5f, 1f }
-                            };
-                            g.FillRectangle(blend, shimmerX, 0, 70, track.Height);
-                        }
-                        g.Clip = stary;
-                    }
-                }
-            }
-        }
-    }
-
-    // duża klikalna strzałka kierunku: 0 = →, 1 = ←, 2 = ⇄; w trakcie synchronizacji płynie błysk i biegną kropki w stronę celu (jak w Velivo Schowek)
-    public class DirectionArrow : Control
-    {
-        int mode;
-        bool hover, praca;
-        float faza;
-        readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 33 };
-        public int Mode { get { return mode; } set { mode = value; Invalidate(); } }
-        public bool Praca
-        {
-            get { return praca; }
-            set { if (praca == value) return; praca = value; faza = 0; if (value) anim.Start(); else anim.Stop(); Invalidate(); }
-        }
-
-        public DirectionArrow()
-        {
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
-            Tag = "wlasny";
-            Cursor = Cursors.Hand;
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            anim.Tick += delegate { if (!Visible || FindForm()?.WindowState == FormWindowState.Minimized) return; faza = (faza + 0.022f) % 1f; Invalidate(); };   // schowane okno - bez rysowania
-        }
-
-        protected override void Dispose(bool disposing) { if (disposing) anim.Dispose(); base.Dispose(disposing); }
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float w = Width - 8, h = Height - 6, x0 = 4, y0 = 3;
-            if (w < 20 || h < 10) return;
-            float head = Math.Min(h * 0.9f, w * 0.28f);
-            float bodyTop = y0 + h * 0.25f, bodyBot = y0 + h * 0.75f, midY = y0 + h / 2;
-            bool leftHead = mode == 1 || mode == 2, rightHead = mode == 0 || mode == 2;
-
-            var pts = new List<PointF>();
-            float lx = x0, rx = x0 + w;
-            if (leftHead)
-            {
-                pts.Add(new PointF(lx, midY));
-                pts.Add(new PointF(lx + head, y0));
-                pts.Add(new PointF(lx + head, bodyTop));
-            }
-            else { pts.Add(new PointF(lx, bodyTop)); }
-            if (rightHead)
-            {
-                pts.Add(new PointF(rx - head, bodyTop));
-                pts.Add(new PointF(rx - head, y0));
-                pts.Add(new PointF(rx, midY));
-                pts.Add(new PointF(rx - head, y0 + h));
-                pts.Add(new PointF(rx - head, bodyBot));
-            }
-            else { pts.Add(new PointF(rx, bodyTop)); pts.Add(new PointF(rx, bodyBot)); }
-            if (leftHead)
-            {
-                pts.Add(new PointF(lx + head, bodyBot));
-                pts.Add(new PointF(lx + head, y0 + h));
-            }
-            else { pts.Add(new PointF(lx, bodyBot)); }
-
-            var rect = new RectangleF(x0, y0, w, h);
-            bool aktywna = Enabled || praca;   // w trakcie pracy edytor jest wyłączony, a strzałka ma żyć
-            Color c1 = aktywna ? (hover ? Motyw.AkcentJasny : Motyw.Akcent) : Color.FromArgb(70, 66, 100), c2 = aktywna ? (hover ? Color.FromArgb(0x5E, 0xEA, 0xD4) : Motyw.Turkus) : Color.FromArgb(70, 90, 100);
-            if (mode == 1) { var t = c1; c1 = c2; c2 = t; }   // kolor płynie w stronę celu
-            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
-            {
-                path.AddPolygon(pts.ToArray());
-                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(rect, c1, c2, 0f)) g.FillPath(br, path);
-                if (praca)
-                {
-                    var stary = g.Clip; g.SetClip(path);
-                    // błysk przesuwa się w kierunku kopiowania (przy ⇄ - w obie strony naraz)
-                    float bw = w * 0.35f;
-                    foreach (bool wPrawo in mode == 2 ? new[] { true, false } : new[] { mode == 0 })
-                    {
-                        float bx = wPrawo ? x0 - bw + faza * (w + bw) : x0 + w - faza * (w + bw);
-                        using (var blysk = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(bx, y0, bw, h), Color.Transparent, Color.Transparent, 0f))
-                        {
-                            blysk.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(120, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) }, Positions = new[] { 0f, 0.5f, 1f } };
-                            g.FillRectangle(blysk, bx, y0, bw, h);
-                        }
-                    }
-                    // kropki biegnące po korpusie strzałki
-                    float od = leftHead ? lx + head : lx + 4, doX = rightHead ? rx - head : rx - 4, krok = 14f, sh = (faza * 4 % 1f) * krok;
-                    using (var kb = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
-                        for (float x = od + (mode == 1 ? krok - sh : sh); x < doX; x += krok)
-                            g.FillEllipse(kb, x - 2, bodyBot - 6, 4, 4);
-                    g.Clip = stary;
-                }
-            }
-
-            TextRenderer.DrawText(g, "Zmień", Font, Rectangle.Round(new RectangleF(x0 + head, bodyTop, w - 2 * head, bodyBot - bodyTop - (praca ? 4 : 0))),
-                aktywna ? Color.White : Motyw.Wylaczony, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
 }

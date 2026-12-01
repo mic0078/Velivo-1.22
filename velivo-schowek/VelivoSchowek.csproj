@@ -26,6 +26,7 @@
     <Compile Include="..\src\VelivoWspolne.cs" Link="VelivoWspolne.cs" />
     <Compile Include="..\src\Rdzen\Sesja.cs" Link="Rdzen\Sesja.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
     <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />

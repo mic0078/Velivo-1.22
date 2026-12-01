@@ -1,0 +1,64 @@
+// Velivo Echo Sync – start programu.
+// Parametry:  /auto            – uruchom wszystkie włączone zadania i zamknij
+//             /auto "Nazwa"    – uruchom jedno zadanie i zamknij
+//             /tray            – start ukryty przy zegarze (start z Windows)
+using System;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media.Imaging;
+
+namespace MojSync
+{
+    static class Program
+    {
+        internal static string ExePath => System.Reflection.Assembly.GetExecutingAssembly().Location;
+        internal static int KodWyjscia;
+        [DllImport("gdi32.dll")] internal static extern bool DeleteObject(IntPtr h);
+
+        static System.Drawing.Icon ikona;
+        internal static System.Drawing.Icon Ikona()
+        {
+            if (ikona != null) return ikona;
+            try { using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico")) if (s != null) return ikona = new System.Drawing.Icon(s); } catch (Exception) { }
+            return ikona = System.Drawing.SystemIcons.Application;
+        }
+        internal static BitmapSource IkonaWpf()
+        {
+            var b = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(new System.Drawing.Icon(Ikona(), 32, 32).Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            b.Freeze(); return b;
+        }
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            bool auto = args.Length > 0 && (args[0].Equals("/auto", StringComparison.OrdinalIgnoreCase) || args[0].Equals("-auto", StringComparison.OrdinalIgnoreCase));
+            bool hidden = args.Any(a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase));
+            string name = auto && args.Length > 1 ? args[1] : null;
+
+            Mutex mutex = null; EventWaitHandle pokaz = null;
+            if (!auto)
+            {
+                // ta sama nazwa co w dawnym Echo Sync - stary i nowy program nie działają naraz
+                mutex = new Mutex(true, @"Local\MojSynchronizator_EchoSync", out bool created);
+                if (!created)
+                {   // drugie uruchomienie: pokaż okno działającego programu zamiast komunikatu
+                    if (!hidden) try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoEchoSync.Pokaz")) ev.Set(); } catch (Exception) { }
+                    return 0;
+                }
+                pokaz = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VelivoEchoSync.Pokaz");
+            }
+
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            S.Zasoby(app.Resources);
+            Config.PrzeniesZeStarego(Okno.StartLog.Add);
+            var okno = new Okno(auto, name, hidden);
+            if (pokaz != null) new Thread(() => { while (pokaz.WaitOne()) okno.Dispatcher.BeginInvoke(new Action(okno.PokazZZewnatrz)); }) { IsBackground = true, Name = "Velivo Echo Sync – pokaż okno" }.Start();
+            app.Startup += delegate { okno.Uruchom(); };
+            int kod = app.Run();
+            GC.KeepAlive(mutex);
+            return kod != 0 ? kod : KodWyjscia;
+        }
+    }
+}

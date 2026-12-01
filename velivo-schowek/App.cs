@@ -123,8 +123,7 @@ namespace VelivoSchowek
             new Thread(() => { while (evk.WaitOne()) Kopiuj.Wykonaj(); }) { IsBackground = true }.Start();
             Foldery.Dymek = (t, d) => win.Dispatcher.BeginInvoke(new Action(() => { if (Ustawienia.Dymki) Dymek(t, d); }));
             Schowek.Dymek = (t, d) => Dymek(t, d); Schowek.Zmiana = () => win.Dispatcher.BeginInvoke(new Action(ListaSchowka));
-            Parowanie.Pytaj = (n, kod, odp) => win.Dispatcher.BeginInvoke(new Action(() => PytajKod(n, kod, odp)));
-            Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? "🔗 Parowanie" : "🔗 Parowanie – nie udało się", t); MessageBox.Show(win.IsVisible ? win : null, t, "Velivo Schowek"); }));
+            Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? "🔗 Dołączanie" : "🔗 Dołączanie – nie udało się", t); if (hD != null) hD.Text = t; }));
             Parowanie.Prosba = (n, skad, odp) => win.Dispatcher.BeginInvoke(new Action(() =>
             {   // 📱 prośba o dołączenie - na wierzchu (pytanie do właściciela nie może zginąć pod innymi oknami)
                 Pokaz(); var w0 = new Window { Topmost = true, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Width = 0, Height = 0, AllowsTransparency = true, Background = System.Windows.Media.Brushes.Transparent }; w0.Show();
@@ -133,6 +132,7 @@ namespace VelivoSchowek
             }));
             Siec.PoZmianie = (u, f) => Foldery.Popchnij();
             Siec.Start(Foldery.Ogloszenie, c => Foldery.Obsluz(c, Schowek.Przyszlo));
+            if (!Siec.MaKlucz) System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => { if (!Siec.MaKlucz) Parowanie.Dolacz(true); });   // 🔗 nowy komputer w domu sam prosi mój komputer o dołączenie
             Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
             nas = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) }; t.Tick += (a, e) => Tick(); t.Start();
@@ -439,9 +439,8 @@ namespace VelivoSchowek
             // 🌍 poza domem: stan routera słowami (odświeżany razem z oknem) i nazwa domu (opcjonalna - gdy dom zmieni adres IP)
             sp.Children.Add(Txt("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek.", 12, Dim));
             sp.Children.Add(Txt("\n🔗 Parowanie komputerów", 13.5, Fg, true));
-            sp.Children.Add(Txt("Komputery sparowane w Velivo nie potrzebują tego. Bez Velivo albo bez parowania: na komputerze w grupie „Sparuj nowy komputer”, na nowym „Dołącz” – i potwierdź ten sam kod na obu.", 11.5, Dim));
+            sp.Children.Add(Txt("Nowy komputer albo telefon w domowym Wi-Fi sam prosi o dołączenie – na komputerze, który już jest w grupie, klikasz tylko „Tak”. Bez kodów.", 11.5, Dim));
             var pw = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            pw.Children.Add(Btn("🔗 Sparuj nowy komputer", () => { Parowanie.Otworz(); MessageBox.Show(win, "Parowanie otwarte na 3 minuty – na nowym komputerze kliknij „➕ Dołącz do moich komputerów” i potwierdź kod na obu.", "Velivo Schowek"); }));
             pw.Children.Add(Btn("➕ Dołącz do moich komputerów", () => Parowanie.Dolacz(), Accent)); sp.Children.Add(pw);
             sp.Children.Add(Txt("Dziennik: " + Path.Combine(Log.Dir, "dziennik.log"), 11.5, Dim));
             return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -481,9 +480,8 @@ namespace VelivoSchowek
             var sP = Siec.MaKlucz + "|" + Siec.Urzadzenia.IsEmpty; if (sP != sigP) { sigP = sP; parBox.Children.Clear();
             if (!Siec.MaKlucz || Siec.Urzadzenia.IsEmpty)   // niesparowany albo nie widać żadnego mojego komputera - parowanie na wierzchu
             {
-                parBox.Children.Add(Btn("🔗 Sparuj nowy komputer", () => { Parowanie.Otworz(); MessageBox.Show(win, "Parowanie otwarte na 3 minuty.\n\nNa nowym komputerze w Velivo Schowek kliknij „➕ Dołącz do moich komputerów”. Na obu ekranach pojawi się ten sam 6-cyfrowy kod – potwierdź go na obu.", "Velivo Schowek"); }, null, "Ten komputer jest w grupie (albo pierwszy) – przyjmie nowy komputer po potwierdzeniu kodu"));
-                parBox.Children.Add(Btn("➕ Dołącz do moich komputerów", () => { Parowanie.Dolacz(); hD.Text = "Szukam komputera z otwartym parowaniem…"; }, Accent, "Na komputerze, który już jest w grupie, najpierw kliknij „🔗 Sparuj nowy komputer”"));
-                parBox.Children.Add(Txt(Siec.MaKlucz ? "   Nie widzę żadnego mojego komputera. Jeśli są włączone – sparuj je tutaj (kod na obu ekranach)." : "   Komputery sparowane w Velivo (sieć domowa) – nie trzeba parować drugi raz.", 11.5, Dim));
+                parBox.Children.Add(Btn("➕ Dołącz do moich komputerów", () => { Parowanie.Dolacz(); hD.Text = "Szukam mojego komputera w sieci domowej…"; }, Accent, "Komputer sam znajdzie drugi w sieci domowej i poprosi o dołączenie – tam klikasz „Tak”"));
+                parBox.Children.Add(Txt(Siec.MaKlucz ? "   Nie widzę żadnego mojego komputera – włącz na nim Velivo Schowek." : "   Na drugim komputerze pojawi się prośba – kliknij „Tak”. Bez kodów.", 11.5, Dim));
             }
             }
             // zaproszenia
@@ -774,14 +772,6 @@ namespace VelivoSchowek
                 Directory.CreateDirectory(p); return p;
             }
         }
-        // 🔗 potwierdzenie kodu parowania - na obu komputerach
-        void PytajKod(string n, string kod, Action<bool> odp)
-        {
-            Pokaz();
-            var r = MessageBox.Show(win, "Parowanie z komputerem: " + n + "\n\nKod na tym ekranie:   " + kod + "\n\nCzy na " + n + " jest TEN SAM kod?\n\nTak – komputery będą widzieć swoje wspólne foldery i schowek.\nNie – inny kod oznacza obcy komputer w sieci; nic nie przejdzie.", "Velivo Schowek – potwierdź parowanie", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            odp(r == MessageBoxResult.Yes);
-        }
-
         // ---------- schowek: lista i szybki wybór ----------
         void ListaSchowka()
         {

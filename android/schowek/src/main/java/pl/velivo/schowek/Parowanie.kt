@@ -17,11 +17,12 @@ object Parowanie {
     private val ZNAK = "VSP1".toByteArray(Charsets.US_ASCII)
     var wynik: ((String, Boolean) -> Unit)? = null
     @Volatile private var tuIp: InetAddress? = null
+    @Volatile private var tuK: Boolean? = null   // komputer z grupą ma pierwszeństwo przed nowym bez grupy
 
     private fun pakiet(m: JSONObject) = ZNAK + m.toString().toByteArray(Charsets.UTF_8)
     // komputer z Velivo Schowek odpowiada „tu” na „szukam” (jawnie, tylko adres - klucz idzie dopiero po zgodzie)
     fun pakiet(b: ByteArray, n: Int, od: InetAddress) {
-        runCatching { if (n > 4 && b.copyOfRange(0, 4).contentEquals(ZNAK) && JSONObject(String(b, 4, n - 4, Charsets.UTF_8)).optString("t") == "tu") tuIp = od }
+        runCatching { if (n > 4 && b.copyOfRange(0, 4).contentEquals(ZNAK) && JSONObject(String(b, 4, n - 4, Charsets.UTF_8)).let { it.optString("t") == "tu" && (it.optBoolean("k", true) || tuIp == null) && (tuK != true || it.optBoolean("k", true)) }) { tuIp = od; tuK = JSONObject(String(b, 4, n - 4, Charsets.UTF_8)).optBoolean("k", true) } }
     }
 
     fun dolacz(ctx: Context, adres: String, wyslij: (ByteArray, InetAddress?) -> Unit, postep: (String) -> Unit) = Thread {
@@ -29,9 +30,9 @@ object Parowanie {
             val cele = mutableListOf<Triple<String, Int, Boolean>>()   // host, port, przez port serwera Velivo („VSK1”)
             val dom = adres.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
             if (dom.isEmpty()) {
-                postep(Tekst.t("Szukam Twojego komputera w Wi-Fi…", "Looking for your computer on Wi-Fi…")); tuIp = null
+                postep(Tekst.t("Szukam Twojego komputera w Wi-Fi…", "Looking for your computer on Wi-Fi…")); tuIp = null; tuK = null
                 val znak = pakiet(JSONObject().put("t", "szukam").put("id", Siec.mojeId))
-                for (i in 0 until 10) { wyslij(znak, null); Thread.sleep(800); if (tuIp != null) break }
+                for (i in 0 until 10) { wyslij(znak, null); Thread.sleep(800); if (tuK == true) break }
                 val ip = tuIp ?: throw IOException(Tekst.t("Nie znalazłem komputera z Velivo Schowek w tym Wi-Fi. Wpisz adres serwera (nazwę domu).", "No computer with Velivo Schowek found on this Wi-Fi. Enter the server address (home name)."))
                 cele.add(Triple(ip.hostAddress!!, Siec.PORT, false))
             } else {

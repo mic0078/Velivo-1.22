@@ -729,8 +729,8 @@ namespace Velivo
                 return true;
             }
             if (sep == '\0' || ctrl || alt) { PhysReset(); PhysPred(null, false); return false; }
-            if (_pWord.Length == 0 && ",.!?:;".IndexOf(sep) >= 0 && (autoSp || _pPrev == ' ' && _pPrevSpace && !string.IsNullOrEmpty(_pPrevWord)) && !_physStale)
-            {   // znak przylega do slowa: "kot ." -> "kot." (po slowie z paska tez spacja za nim: "kot, ")
+            if (_pWord.Length == 0 && ",.!?:;".IndexOf(sep) >= 0 && (autoSp || _pPrev == ' ' && _pPrevSpace && !string.IsNullOrEmpty(_pPrevWord)) && (!_physStale || !_physSecret && Environment.TickCount64 - _pLast < 300000))
+            {   // znak przylega do slowa (też po przerwie do 5 min w zwykłym polu - „rozumiesz ?” po namyśle -> „rozumiesz?”): "kot ." -> "kot." (po slowie z paska tez spacja za nim: "kot, ")
                 Inject(KeyIn(0x08, '\0').Concat(TextIn(autoSp ? sep + " " : sep.ToString()))); SentAdd(null, sep, false, null, true);
                 _pPrev = autoSp ? ' ' : sep; _pCap = (autoSp || sep == '?' || sep == '!') && ".!?".IndexOf(sep) >= 0; _pAfterComma = (sep == ',' || sep == '?' || sep == '!') && !autoSp; _pPrevWord = _pPrevWord2 = null; _pPrevSpace = false;
                 PhysPred(null, false); return true;

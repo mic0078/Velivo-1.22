@@ -153,7 +153,8 @@ class Glowna : Activity() {
             .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
     }
 
-    private fun wielkosc(b: Long) = when { b >= 1L shl 30 -> String.format("%.1f GB", b / 1073741824.0); b >= 1L shl 20 -> String.format("%.1f MB", b / 1048576.0); else -> "${maxOf(1, b / 1024)} KB" }
+    fun info(t: String) { stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t }
+    fun wielkosc(b: Long) = when { b >= 1L shl 30 -> String.format("%.1f GB", b / 1073741824.0); b >= 1L shl 20 -> String.format("%.1f MB", b / 1048576.0); else -> "${maxOf(1, b / 1024)} KB" }
 
     private fun odswiez() {
         if (!Siec.maKlucz && stan.text.isEmpty()) stan.text = Tekst.t("Telefon nie jest jeszcze połączony z Twoimi komputerami – stuknij „🔗 Połącz z moim serwerem”.", "The phone is not connected to your computers yet – tap “🔗 Connect to my server”.")
@@ -166,6 +167,8 @@ class Glowna : Activity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) }
             addView(napis("🖥 " + u.nazwa, 15f, gruby = true))
             addView(napis(if (u.wDomu) "● " + Tekst.t("w domu", "at home") else "🌍 " + Tekst.t("poza domem – przez internet", "away – over the internet"), 12f, Color.parseColor(if (u.wDomu) "#86EFAC" else "#9CC3FF")))
+            addView(napis("📂 " + Tekst.t("Stuknij – przeglądaj foldery i pobieraj pliki", "Tap – browse folders and download files"), 12f, Color.parseColor("#A9A3CC")))
+            isClickable = true; setOnClickListener { Przegladanie.pokaz(this@Glowna, u) }
         })
         for (u in Siec.stare) komputery.addView(napis("⚠ " + u.nazwa + Tekst.t(" – starsza wersja Velivo Schowek, zaktualizuj ją na komputerze", " – older Velivo Schowek, update it on the computer"), 12f, Color.parseColor("#FCD34D")))
         lista.removeAllViews()

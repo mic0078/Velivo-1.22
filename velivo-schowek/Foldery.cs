@@ -210,6 +210,7 @@ namespace VelivoSchowek
                 if (t == "tunel") { zostaw = true; Internet.TunelPrzyszlo(m, c); return; }   // 🔀 pośrednik dla mojego komputera bez własnego portu
                 if (t == "schowek") { schowek?.Invoke(m); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true }); return; }
                 if (t == "plik") { c.ReceiveTimeout = 120000; Kopiuj.Przyjmij(m, s); return; }   // 📋 kopiuj na moje urządzenia
+                if (t == "foldery") { List<Dictionary<string, object>> l; lock (Zamek) l = Lista.Where(x => !x.Wstrzymany && Directory.Exists(x.Sciezka)).Select(x => new Dictionary<string, object> { ["id"] = x.Id, ["n"] = x.Nazwa }).ToList(); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["f"] = l }); return; }   // 📱 telefon przegląda moje foldery (te, które są na tym komputerze)
                 Folder f; lock (Zamek) f = Lista.FirstOrDefault(x => x.Id == m["f"] as string && !x.Wstrzymany);
                 if (f == null || Wstrzymane) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false }); return; }
                 if (t == "spis") { List<Wpis> l; lock (Zamek) l = Indeks(f).Values.ToList(); Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = true, ["w"] = l, ["brak"] = !Directory.Exists(f.Sciezka) }); return; }

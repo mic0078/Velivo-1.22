@@ -1,16 +1,16 @@
-name: Instalator testowy (gałąź robocza rozwoj)
+name: Instalator testowy i testy (gałąź robocza ekosystem-1.24)
 
 on:
   push:
-    branches: ['rozwoj']
-    paths: ['src/**', 'testy/**', '.github/workflows/instalator-rozwoj.yml']
+    branches: ['ekosystem-1.24']
+    paths: ['src/**', 'testy/**', '.github/workflows/instalator-1.24.yml']
 
 permissions:
   contents: read
 
 # nowsza wysylka anuluje starsza kompilacje (bez wyscigu przy zapisie instalatora)
 concurrency:
-  group: instalator-rozwoj-${{ github.ref }}
+  group: instalator-124-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
       # do testu wystarczy sam instalator - osobna, mala paczka (plik juz skompresowany, bez ponownego pakowania)
       - uses: actions/upload-artifact@v4
         with:
-          name: Velivo-Setup-TEST-rozwoj
+          name: Velivo-Setup-TEST-1.24
           path: Instalator/Velivo-Setup-*.exe
           compression-level: 0
 

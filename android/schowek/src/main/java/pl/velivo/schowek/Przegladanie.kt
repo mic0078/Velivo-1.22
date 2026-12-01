@@ -2,11 +2,9 @@ package pl.velivo.schowek
 
 import android.app.AlertDialog
 import android.content.ContentValues
-import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.webkit.MimeTypeMap
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -91,9 +89,8 @@ object Przegladanie {
                     }
                 }
                 a.contentResolver.update(uri!!, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                pr.stan = 1; Usluga.zmiana()
-                val typ = MimeTypeMap.getSingleton().getMimeTypeFromExtension(n.substringAfterLast('.', "").lowercase()) ?: "*/*"
-                a.runOnUiThread { runCatching { a.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, typ).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), n)) }.onFailure { a.info(Tekst.t("Pobrano do Pobrane/Velivo Schowek – brak aplikacji, która otworzy ten plik.", "Downloaded to Download/Velivo Schowek – no app can open this file.")) } }
+                pr.uri = uri; pr.stan = 1; Usluga.zmiana()
+                a.runOnUiThread { Otworz.otworz(a, uri!!, n) }
             } catch (e: Exception) {
                 uri?.let { x -> runCatching { a.contentResolver.delete(x, null, null) } }
                 pr.stan = -1; pr.opis = e.message ?: ""; Usluga.zmiana()

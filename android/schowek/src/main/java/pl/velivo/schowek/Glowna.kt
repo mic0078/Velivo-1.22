@@ -89,6 +89,7 @@ class Glowna : Activity() {
 
     private fun obsluzIntent(i: Intent?) {
         i ?: return
+        i.getStringExtra("otworz")?.let { u -> val n = i.getStringExtra("nazwa") ?: "plik"; i.removeExtra("otworz"); ui.post { Otworz.otworz(this, Uri.parse(u), n) } }
         i.getStringExtra("kopiuj")?.let { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Velivo", it)); i.removeExtra("kopiuj") }
         val uris = when (i.action) {
             Intent.ACTION_SEND -> listOfNotNull(if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM))
@@ -178,6 +179,7 @@ class Glowna : Activity() {
             orientation = LinearLayout.VERTICAL; background = karta(); setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) }
             val ikona = when (x.stan) { 1 -> "✅"; -1 -> "⚠"; else -> if (x.wysylam) "📤" else "📥" }
+            x.uri?.let { u -> if (x.stan == 1) { isClickable = true; setOnClickListener { Otworz.otworz(this@Glowna, u, x.nazwa) } } }   // stuknięcie w pobrany plik = otwórz
             addView(napis(ikona + " " + x.nazwa, 14f, gruby = true).apply { maxLines = 2 })
             val proc = if (x.rozmiar > 0) (x.zrobione * 100 / x.rozmiar).toInt() else 0
             val opis = (if (x.wysylam) "→ " else "← ") + x.kto + " · " + when (x.stan) {

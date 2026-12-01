@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
 // Usługa pierwszoplanowa z cichym powiadomieniem - Android nie zamyka jej w trakcie przesyłania.
 class Usluga : Service() {
     // ---------- przesyłanie widoczne w oknie ----------
-    class Przesyl(val nazwa: String, val kto: String, val rozmiar: Long, val wysylam: Boolean) { @Volatile var zrobione = 0L; @Volatile var stan = 0; @Volatile var opis = ""; val start = System.currentTimeMillis() }   // stan: 0 trwa, 1 gotowe, -1 błąd
+    class Przesyl(val nazwa: String, val kto: String, val rozmiar: Long, val wysylam: Boolean) { @Volatile var zrobione = 0L; @Volatile var stan = 0; @Volatile var opis = ""; @Volatile var uri: Uri? = null; val start = System.currentTimeMillis() }   // uri - pobrany plik (stuknięcie na liście otwiera)   // stan: 0 trwa, 1 gotowe, -1 błąd
     companion object {
         val przesyly = CopyOnWriteArrayList<Przesyl>()
         @Volatile var dziala = false
@@ -175,7 +175,7 @@ class Usluga : Service() {
             }
             contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
             Siec.wyslijJson(wyj, ses, JSONObject().put("ok", true))
-            p.stan = 1; zmiana(); powiadom("📥 " + Tekst.t("Z ", "From ") + kto + ": " + nazwa, Tekst.t("Zapisano w Pobrane/Velivo Schowek", "Saved in Download/Velivo Schowek"), uri)
+            p.uri = uri; p.stan = 1; zmiana(); powiadom("📥 " + Tekst.t("Z ", "From ") + kto + ": " + nazwa, Tekst.t("Zapisano w Pobrane/Velivo Schowek", "Saved in Download/Velivo Schowek"), uri)
         } catch (e: Exception) { runCatching { contentResolver.delete(uri, null, null) }; p.stan = -1; p.opis = e.message ?: ""; zmiana(); throw e }
     }
 
@@ -187,7 +187,7 @@ class Usluga : Service() {
             .setContentTitle("📋 " + Tekst.t("Schowek z ", "Clipboard from ") + m.optString("n", "?")).setContentText(tekst.take(200)).setContentIntent(kopiuj).setAutoCancel(true).build())
     }
     private fun powiadom(tytul: String, tekst: String, uri: Uri) {
-        val otworz = PendingIntent.getActivity(this, uri.hashCode(), Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), PendingIntent.FLAG_IMMUTABLE)
+        val otworz = PendingIntent.getActivity(this, uri.hashCode(), Intent(this, Glowna::class.java).putExtra("otworz", uri.toString()).putExtra("nazwa", tytul.substringAfter(": ")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)   // otwiera Schowek: obraz, tekst, APK - jak stuknięcie na liście
         getSystemService(NotificationManager::class.java).notify(uri.hashCode(), Notification.Builder(this, "pliki").setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(tytul).setContentText(tekst).setContentIntent(otworz).setAutoCancel(true).build())
     }

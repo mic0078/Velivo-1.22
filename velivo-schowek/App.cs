@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -132,7 +132,7 @@ namespace VelivoSchowek
             }));
             Siec.PoZmianie = (u, f) => Foldery.Popchnij();
             Siec.Start(Foldery.Ogloszenie, c => Foldery.Obsluz(c, Schowek.Przyszlo));
-            if (!Siec.MaKlucz) System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => { if (!Siec.MaKlucz) Parowanie.Dolacz(true); });   // 🔗 nowy komputer w domu sam prosi mój komputer o dołączenie
+            if (!Siec.MaKlucz) new Thread(() => { Thread.Sleep(3000); for (int i = 0; i < 60 && !Siec.MaKlucz && !Parowanie.Wyslana; i++) { Parowanie.Dolacz(true); Thread.Sleep(45000 + new Random().Next(30000)); } }) { IsBackground = true }.Start();   // co minutę przez godzinę, aż drugi komputer się pojawi (dwa włączone naraz - jeden szuka, gdy drugi też szuka)   // 🔗 nowy komputer w domu sam prosi mój komputer o dołączenie
             Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
             nas = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) }; t.Tick += (a, e) => Tick(); t.Start();

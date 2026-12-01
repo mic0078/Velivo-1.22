@@ -17,6 +17,7 @@ namespace VelivoSchowek
         internal static Action<string, string, Action<bool>> Prosba;   // (nazwa urządzenia, skąd) - właściciel zatwierdza albo odrzuca
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IPAddress Ip, bool K)> tu = new System.Collections.Concurrent.ConcurrentDictionary<string, (IPAddress, bool)>();
         static volatile bool dolaczam;
+        internal static volatile bool Wyslana;   // prośba doszła do właściciela - samoczynne ponawianie się kończy (po „Nie” okienko nie wraca)
 
         static byte[] Pakiet(Dictionary<string, object> m) => Znak.Concat(Encoding.UTF8.GetBytes(Siec.Json.Serialize(m))).ToArray();
 
@@ -52,6 +53,7 @@ namespace VelivoSchowek
                         c.ReceiveTimeout = 200000; var s = c.GetStream();
                         var zap = Encoding.UTF8.GetBytes(Siec.Json.Serialize(new Dictionary<string, object> { ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["pub"] = Convert.ToBase64String(ja.PublicKey.ToByteArray()) }));
                         var w = Encoding.ASCII.GetBytes("VSJ1").Concat(new[] { (byte)(zap.Length >> 8), (byte)zap.Length }).Concat(zap).ToArray(); s.Write(w, 0, w.Length); s.Flush();
+                        Wyslana = true;
                         Wynik?.Invoke("Prośba wysłana – kliknij „Tak” na drugim komputerze (okienko „Velivo – prośba o dołączenie”).", true);
                         byte[] Czytaj(int n) { var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) throw new Exception("połączenie przerwane"); o += r; } return b; }
                         int dl = BitConverter.ToInt32(Czytaj(4), 0); if (dl <= 0 || dl > 65536) throw new Exception("zła odpowiedź");

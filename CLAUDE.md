@@ -5,7 +5,7 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 ## NADRZĘDNE (rozkaz właściciela, 2026-12-01 – ponad wszystkim innym)
 
 * Nie prosto, ale skutecznie: najlepsze rozwiązanie, przemyślane do końca – nie najszybsze i nie uproszczone.
-* Każda zmiana we WSZYSTKICH miejscach, których dotyczy (cały repozytorium, każdy moduł) – nie w pierwszym znalezionym.
+* Każda zmiana we WSZYSTKICH miejscach, których dotyczy (całe repozytorium, każdy moduł) – nie w pierwszym znalezionym.
 * Co sprawdziłem, a czego nie – zawsze wprost. Niczego, czego nie uruchomiłem, nie nazywam działającym.
 * Właściciel decyduje – ja nigdy nie „każę” ani nie rozkazuję; podaję komendy i propozycje.
 

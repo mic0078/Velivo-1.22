@@ -1,0 +1,94 @@
+==== POLISH (Poland) ====
+
+[Description]
+Velivo Echo Sync utrzymuje Twoje foldery w zgodzie – na tym komputerze, na dysku zewnętrznym, na pendrivie i na dyskach sieciowych w domu.
+
+Ustawiasz zadanie raz: folder źródłowy, folder docelowy i kierunek. Dalej program pracuje sam – po każdej zmianie w źródle albo co wybraną liczbę minut.
+
+Bezpieczeństwo przede wszystkim:
+• Nic nie znika bez Twojej zgody. Gdy po drugiej stronie ktoś skasuje plik, program pyta: przywrócić czy usunąć także u Ciebie.
+• Usunięte i nadpisane pliki trafiają najpierw do archiwum (_SyncArchive) – pomyłkę da się cofnąć.
+• Przycisk „Analizuj” pokazuje, co zostanie skopiowane i usunięte, zanim cokolwiek się zmieni.
+
+Możliwości:
+• Synchronizacja w jedną stronę, w drugą albo dwukierunkowa.
+• Kopia lustrzana – folder docelowy staje się dokładną kopią źródła.
+• Kilka folderów docelowych w jednym zadaniu.
+• Wykluczenia i filtr „tylko pliki zawierające w nazwie…”.
+• Automatyka: po wykryciu zmian albo co N minut.
+• Podgląd zmian w drzewie folderów, szukanie, sortowanie, dziennik.
+• Kopiuj / Przenieś – kopiowanie dużych folderów z postępem.
+• Wykresy pracy procesora, dysku i sieci.
+• Działa przy zegarze i startuje z Windows.
+
+Prywatność: wszystko zostaje na Twoich dyskach. Program nie wysyła danych do internetu i nie wymaga konta.
+
+[What's new]
+Pierwsze wydanie w Microsoft Store.
+
+[Product features - każda linia osobno]
+Synchronizacja jednokierunkowa i dwukierunkowa
+Kopia lustrzana folderu
+Kilka folderów docelowych w jednym zadaniu
+Dyski lokalne, zewnętrzne i sieciowe
+Archiwum usuniętych i nadpisanych plików
+Podgląd zmian przed synchronizacją
+Bez konta, bez wysyłania danych do internetu
+
+[Short description]
+Synchronizacja i kopie lustrzane folderów na dyskach lokalnych, zewnętrznych i sieciowych. Działa w tle i nigdy nie kasuje niczego bez Twojej decyzji.
+
+[Search terms - każde osobno]
+synchronizacja
+kopia lustrzana
+backup
+sync
+robocopy
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+Velivo Echo Sync keeps your folders in sync – on this PC, on an external drive, a USB stick and on network drives at home.
+
+Set up a task once: source folder, target folder and direction. From then on the app works by itself – after every change in the source or every chosen number of minutes.
+
+Safety first:
+• Nothing disappears without your consent. When a file is deleted on the other side, the app asks: restore it or delete it here too.
+• Deleted and overwritten files go to an archive first (_SyncArchive) – mistakes can be undone.
+• "Analyze" shows what will be copied and deleted before anything changes.
+
+Features:
+• One-way (either direction) or two-way synchronization.
+• Mirror copy – the target becomes an exact copy of the source.
+• Several target folders in one task.
+• Exclusions and an "only files whose name contains…" filter.
+• Automation: after changes are detected or every N minutes.
+• Change preview as a folder tree, search, sorting, log.
+• Copy / Move – copying large folders with progress.
+• CPU, disk and network activity charts.
+• Lives in the notification area and starts with Windows.
+
+Privacy: everything stays on your drives. The app sends no data to the internet and needs no account.
+
+[What's new]
+First Microsoft Store release.
+
+[Product features]
+One-way and two-way synchronization
+Folder mirror copy
+Several target folders in one task
+Local, external and network drives
+Archive of deleted and overwritten files
+Change preview before syncing
+No account, no data sent to the internet
+
+[Short description]
+Folder sync and mirror copies on local, external and network drives. Works in the background and never deletes anything without your decision.
+
+[Search terms]
+folder sync
+mirror copy
+backup
+sync
+robocopy

@@ -757,7 +757,7 @@ namespace Velivo
                 fix = char.IsUpper(word[0]) ? char.ToUpper(ps[0][0]) + ps[0].Substring(1) : ps[0];
             bool zeNow = false;
             if (fix == null && sep == ' ' && prevSpace) { fix = SwipeTyping.ZeNow(word, prevW); zeNow = fix != null; }   // myślę ze -> myślę, że
-            if (retyped != null && SwipeTyping.LearnFix(retyped, fix ?? word)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
+            if (retyped != null && SwipeTyping.LearnFix(retyped, fix ?? word, prevSpace ? prevW : null)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
             var fin = fix ?? word; if (sep == ' ') _pPrevWord = fin;
             // dwa slowa pisane razem (na prawdę -> naprawdę, z resztą -> zresztą) - od razu, jak na telefonie
             var jp = prevSpace && ze == null && !zeBack && !string.IsNullOrEmpty(prevW) ? SwipeTyping.JoinPair(prevW, fin) : null;

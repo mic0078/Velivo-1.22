@@ -450,7 +450,7 @@ class KlawiaturaVelivo : InputMethodService() {
                 ic.beginBatchEdit(); ic.deleteSurroundingText(w.length, 0); ic.commitText(out, 1); ic.endBatchEdit()
                 fixFrom = w; fixTo = out; fixSep = sep
             }
-            if (rt != null && !noLearn && !rt.equals(out, true)) Slownik.learnFix(rt, out)   // słowo cofnięte ⌫ i napisane od nowa - następnym razem poprawi samo
+            if (rt != null && !noLearn && !rt.equals(out, true)) Slownik.learnFix(rt, out, prevWord)   // słowo cofnięte ⌫ i napisane od nowa - następnym razem poprawi samo
             afterWord(out)
             if (out == w && sep == " ") Slownik.suggest(w, keep, SUG).takeIf { it.isNotEmpty() }?.let { prevAlts = w to it }   // niepewne - wybór w pasku
             if (name && out == w && !Slownik.isKnown(w.lowercase()) && synchronized(learned) { w.lowercase() !in own }) addAsk = w   // ➕ zapamiętać nazwisko / nazwę

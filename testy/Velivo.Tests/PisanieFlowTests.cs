@@ -177,6 +177,15 @@ public class PisanieFlowTests
     }
 
     [Fact]
+    public void DobreSlowoPoprawioneRecznieUczySieZKontekstu()
+    {   // właściciel 2026-12-01: „miło być” zamiast „miało być” - klawiatura ma się uczyć, gdy sam przepiszę dobre słowo
+        SwipeTyping.Load(new[] { "nie", "być", "miło", "miało", "jest", "bardzo" });
+        Assert.True(SwipeTyping.LearnFix("miło", "miało", "być"));
+        Assert.Equal("miało", SwipeTyping.ContextFix("być", "miło"));
+        Assert.Null(SwipeTyping.ContextFix("bardzo", "miło"));   // gdzie indziej „miło” zostaje
+    }
+
+    [Fact]
     public void SpacjaWstawiaDokonczenieZPaska()
     {
         SwipeTyping.Load(new[] { "nie", "dom", "komputer", "przepraszam", "dziękuję" });

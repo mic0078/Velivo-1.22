@@ -294,6 +294,7 @@ object Slownik {
 
     // spacja: poprawka, a gdy jej nie ma - dokończenie widoczne w pasku propozycji (klawi -> klawiatura)
     fun complete(typed: String, keep: Collection<String>? = null): String? {
+        if (keep == null || typed.lowercase() !in keep) prev?.let { p -> synchronized(myFix) { myFix[p.lowercase() + " " + typed.lowercase()] } }?.let { return cap(typed, it) }   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
         val fix = correct(typed, keep)
         if (fix != null && (fix.contains(' ') || fold(fix) == fold(typed))) return fix
         val m = main ?: return fix
@@ -540,9 +541,12 @@ object Slownik {
         synchronized(pairs) { p.forEach { (k, v) -> if (k.count { it == ' ' } == 1 && (pairs[k] ?: 0) < v) pairs[k] = minOf(v, 1000) } }
         synchronized(myFix) { fx.forEach { (k, v) -> if (k.length in 2..40 && v.length in 2..40) myFix.putIfAbsent(k, v) } }
     }
-    fun learnFix(typo: String, fix: String): Boolean {
+    fun learnFix(typo: String, fix: String, prev: String? = null): Boolean {
         if (typo.length < 3 || fix.length < 2 || !typo.all { it.isLetter() } || !fix.all { it.isLetter() }) return false
         val t = typo.lowercase(); val f = fix.lowercase(); val m = main
+        // dobre słowo przepisane na inne podobne (miło -> miało po „być”) - zapamiętane z poprzednim słowem: następnym razem w tym miejscu poprawi samo
+        if (t != f && !prev.isNullOrEmpty() && prev.all { it.isLetter() } && (m?.contains(t) == true || full?.known(t) == true) && edits(t, f) <= 2) {
+            synchronized(myFix) { myFix[prev.lowercase() + " " + t] = f; if (myFix.size > 2000) myFix.remove(myFix.keys.first()) }; return true }
         if (t == f || m == null || t in m || full?.known(t) == true || edits(t, f) > max(1, min(2, t.length / 3))) return false
         synchronized(myFix) { myFix[t] = f; if (myFix.size > 2000) myFix.remove(myFix.keys.first()) }
         return true
@@ -617,6 +621,7 @@ object Slownik {
         if (prev.isNullOrEmpty() || word.length < 3 || !word.all { it.isLetter() }) return null
         val p = prev.lowercase(); val w = word.lowercase()
         if (keep != null && w in keep) return null
+        synchronized(myFix) { myFix["$p $w"] }?.let { return cap(word, it) }   // Twoja poprawka w tym miejscu zdania
         // 📐 gramatyka a/ą (słowo bez polskiej litery): po „za, pod, nad, przed, z, między…” narzędnik (za kanapa → za kanapą), po słowie na „ą” zgoda (taką moja → taką moją)
         if (w.length >= 3 && w.last() == 'a' && pairCount("$p $w") < 2 && (p in narz && !(p == "za" && w in zbyt) || p.length >= 3 && p.last() == 'ą' && p != "są")) {
             val wa = w.dropLast(1) + "ą"

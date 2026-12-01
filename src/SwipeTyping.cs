@@ -337,6 +337,7 @@ namespace Velivo
         // Poprawne slowo (dom, nie) i Moje slowa zostaja jak sa; dokonczenie tylko do czestego slowa
         internal static string Complete(string typed, ICollection<string> keep = null)
         {
+            if (!string.IsNullOrEmpty(Prev) && !string.IsNullOrEmpty(typed) && (keep == null || !keep.Contains(typed.ToLowerInvariant()))) lock (_myFix) if (_myFix.TryGetValue(Prev.ToLowerInvariant() + " " + typed.ToLowerInvariant(), out var mc)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(mc[0]) + mc.Substring(1) : mc;   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
             var fix = Correct(typed, keep);
             if (fix != null && (fix.Contains(' ') || Fold(fix) == Fold(typed))) return fix;   // polskie znaki, napewno, niewiem - pewna poprawka
             if (_main == null || typed.Length < 3 || !typed.All(char.IsLetter)) return fix;
@@ -641,10 +642,13 @@ namespace Velivo
             if (p != null) lock (_pairs) foreach (var kv in p) if (kv.Key.Count(c => c == ' ') == 1 && (!_pairs.TryGetValue(kv.Key, out var n) || n < kv.Value)) _pairs[kv.Key] = Math.Min(kv.Value, 1000);
             if (fx != null) lock (_myFix) foreach (var kv in fx) if (kv.Key.Length is >= 2 and <= 40 && kv.Value?.Length is >= 2 and <= 40 && !_myFix.ContainsKey(kv.Key)) _myFix[kv.Key] = kv.Value;
         }
-        internal static bool LearnFix(string typo, string fix)
+        internal static bool LearnFix(string typo, string fix, string prev = null)
         {
             if (string.IsNullOrEmpty(typo) || string.IsNullOrEmpty(fix) || typo.Length < 3 || fix.Length < 2 || !typo.All(char.IsLetter) || !fix.All(char.IsLetter)) return false;
             string t = typo.ToLowerInvariant(), f = fix.ToLowerInvariant();
+            // dobre słowo przepisane na inne podobne (miło -> miało po „być”, klawiaturą -> klawiatura) - zapamiętane z poprzednim słowem: następnym razem w tym miejscu poprawi samo
+            if (t != f && !string.IsNullOrEmpty(prev) && prev.All(char.IsLetter) && (_main != null && _main.Contains(t) || Full is Hunspell fk && fk.Known(t)) && Edits(t, f) <= 2)
+            { lock (_myFix) { _myFix[prev.ToLowerInvariant() + " " + t] = f; if (_myFix.Count > 2000) _myFix.Remove(_myFix.Keys.First()); } return true; }
             if (t == f || _main == null || _main.Contains(t) || Full is Hunspell fl && fl.Known(t) || Edits(t, f) > Math.Max(1, Math.Min(2, t.Length / 3))) return false;   // poprawne slowo zmienione na inne albo zupelnie inne slowo - to nie literowka
             lock (_myFix) { _myFix[t] = f; if (_myFix.Count > 2000) _myFix.Remove(_myFix.Keys.First()); }
             return true;
@@ -714,6 +718,7 @@ namespace Velivo
             if (string.IsNullOrEmpty(prev) || word == null || word.Length < 3 || !word.All(char.IsLetter)) return null;
             var p = prev.ToLowerInvariant(); var w = word.ToLowerInvariant();
             if (keep != null && keep.Contains(w)) return null;
+            lock (_myFix) if (_myFix.TryGetValue(p + " " + w, out var mc)) return char.IsUpper(word[0]) ? char.ToUpperInvariant(mc[0]) + mc.Substring(1) : mc;   // Twoja poprawka w tym miejscu zdania
             // 📐 gramatyka a/ą (słowo bez polskiej litery): po „za, pod, nad, przed, z, między…” narzędnik (za kanapa → za kanapą), po słowie na „ą” zgoda (taką moja → taką moją);
             // tylko gdy forma z „ą” istnieje i Ty nie piszesz tej pary (wtedy zostaje jak piszesz)
             if (w.Length >= 3 && w[w.Length - 1] == 'a' && PairCount(p + " " + w) < 2 && (_narz.Contains(p) && !(p == "za" && _zbyt.Contains(w)) || p.Length >= 3 && p[p.Length - 1] == 'ą' && p != "są"))

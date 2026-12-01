@@ -178,7 +178,9 @@ if ($Sklep) {
     Copy-Item "$o\bundle\sklepRelease\*.aab" (Join-Path $out 'Velivo-sklep.aab')
     Copy-Item "$o\bundle\sklepytRelease\*.aab" (Join-Path $out 'Velivo-sklepyt.aab')
 }
-if (-not $tylkoApk) { Set-Content (Join-Path $cfgDir 'ostatnio-android.txt') $head }   # po pojedynczej aplikacji pełna budowa dalej widzi zmiany
+if (-not $tylkoApk) { Set-Content (Join-Path $cfgDir 'ostatnio-android.txt') $head }
+$wydAnd = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania\android'   # od razu też we wspólnym folderze (Velivo Schowek) - tylko kopia, nic nie usuwa
+if (Test-Path (Split-Path $wydAnd)) { New-Item -ItemType Directory -Force $wydAnd | Out-Null; Copy-Item (Join-Path $out '*.apk') $wydAnd -Force -ErrorAction SilentlyContinue; Write-Host "Kopia APK: $wydAnd" -ForegroundColor Green }   # po pojedynczej aplikacji pełna budowa dalej widzi zmiany
 Write-Host "Gotowe:" -ForegroundColor Green
 if ($needWin) { Write-Host "  build\instalator\Velivo-Setup-1.24-NET.exe - Windows" }
 Write-Host "  build\android\Velivo-pelna.apk      - telefon (Ty i mama, WhatsApp)"

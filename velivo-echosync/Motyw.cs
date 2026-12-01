@@ -169,6 +169,19 @@ namespace MojSync
             {
                 case CheckBox ch: ch.Paint += Kratka; ch.MouseEnter += delegate { ch.Invalidate(); }; ch.MouseLeave += delegate { ch.Invalidate(); }; break;
                 case RadioButton rb: rb.Paint += Kolko; break;
+                case Label lb when !(lb is LinkLabel):
+                    // wyłączony napis Windows rysuje ciemniejszym odcieniem tła - na ciemnej karcie znikał; rysujemy jasnoszaro
+                    lb.Paint += (s, e) =>
+                    {
+                        if (lb.Enabled || lb.BackColor.A < 255) return;
+                        using (var b = new SolidBrush(lb.BackColor)) e.Graphics.FillRectangle(b, lb.ClientRectangle);
+                        var a = lb.TextAlign; var fl = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
+                            (a == ContentAlignment.MiddleLeft || a == ContentAlignment.MiddleCenter || a == ContentAlignment.MiddleRight ? TextFormatFlags.VerticalCenter : a >= ContentAlignment.BottomLeft ? TextFormatFlags.Bottom : TextFormatFlags.Top) |
+                            (a == ContentAlignment.TopCenter || a == ContentAlignment.MiddleCenter || a == ContentAlignment.BottomCenter ? TextFormatFlags.HorizontalCenter : a == ContentAlignment.TopRight || a == ContentAlignment.MiddleRight || a == ContentAlignment.BottomRight ? TextFormatFlags.Right : TextFormatFlags.Left);
+                        TextRenderer.DrawText(e.Graphics, lb.Text, lb.Font, Rectangle.Inflate(lb.ClientRectangle, -lb.Padding.Left / 2, 0), Wylaczony, fl);
+                    };
+                    lb.EnabledChanged += delegate { lb.Invalidate(); };
+                    break;
                 case Button b when !"wlasny".Equals(b.Tag) && b.Text.Length > 0:
                     // wyłączony płaski przycisk Windows pisze ciemnoszarym tekstem - na ciemnym tle nieczytelny; rysujemy go sami
                     b.Paint += (s, e) =>
@@ -231,6 +244,12 @@ namespace MojSync
             var c = (CheckBox)s; float sk = e.Graphics.DpiX / 96f; int d = (int)Math.Round(15 * sk);
             var r = new Rectangle(0, (c.Height - d) / 2, d, d);
             if (c.CheckAlign == ContentAlignment.MiddleRight) r.X = c.Width - d - 1;
+            if (!c.Enabled && c.BackColor.A == 255)
+            {   // wyłączony podpis kratki - jasnoszary zamiast prawie niewidocznego systemowego
+                var rt = new Rectangle(r.Right + 1, 0, c.Width - r.Right - 1, c.Height);
+                using (var b = new SolidBrush(c.BackColor)) e.Graphics.FillRectangle(b, rt);
+                TextRenderer.DrawText(e.Graphics, c.Text, c.Font, new Rectangle(r.Right + (int)(3 * sk), 0, rt.Width, c.Height), Wylaczony, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
             bool najech = c.ClientRectangle.Contains(c.PointToClient(Cursor.Position));
             using (var p = Zaokraglony(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 3 * sk))

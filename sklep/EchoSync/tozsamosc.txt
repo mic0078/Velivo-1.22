@@ -1,0 +1,4 @@
+Name=MichAel0078.VelivoEchoSync
+Publisher=CN=EDBFD82A-7C71-40B2-95B5-EBE9BB67E62E
+PublisherName=MichAel 0078
+ProduktId=9NWS4TCQBSFX

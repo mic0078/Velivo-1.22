@@ -1854,6 +1854,8 @@ namespace Velivo
             { "Hasło", "Password" },
             { "Nazwa pliku", "File name" },
             { "Dodaj do biblioteki filmów po pobraniu", "Add to the movie library after downloading" },
+            { "🗄 Po pobraniu wyślij na serwer filmów", "🗄 Send to the movie server after downloading" },
+            { "Po pobraniu otworzy się wybór serwera i folderu – film trafi na serwer, nie do biblioteki tego komputera", "After downloading you choose the server and folder – the movie goes to the server, not to this computer's library" },
             { "▶ Odtwórz bez pobierania", "▶ Play without downloading" },
             { "⬇ Pobierz", "⬇ Download" },
             { "⬇ Pobierz z adresu", "⬇ Download from address" },

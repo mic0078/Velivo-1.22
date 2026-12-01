@@ -68,7 +68,7 @@ namespace Velivo
             var wl = new TextBlock { Text = L.T("Zapisz w:"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(wl, Dock.Left); DockPanel.SetDock(change, Dock.Right); where.Children.Add(wl); where.Children.Add(change); where.Children.Add(folderText);
             sp.Children.Add(where);
-            var toLib = new CheckBox { Content = L.T("Dodaj do biblioteki filmów po pobraniu"), IsChecked = true, Margin = new Thickness(0, 8, 0, 0) }; if (poPobraniu == null) sp.Children.Add(toLib);
+            var toLib = new CheckBox { Content = L.T("🗄 Po pobraniu wyślij na serwer filmów"), ToolTip = L.T("Po pobraniu otworzy się wybór serwera i folderu – film trafi na serwer, nie do biblioteki tego komputera"), IsChecked = GetPref("pobierz-na-serwer") != "0", Margin = new Thickness(0, 8, 0, 0) }; if (poPobraniu == null) sp.Children.Add(toLib);
             var bar = new ProgressBar { Height = 8, Margin = new Thickness(0, 12, 0, 4), Visibility = Visibility.Collapsed };
             var stan = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, FontSize = 12 };
             sp.Children.Add(bar); sp.Children.Add(stan);
@@ -103,9 +103,10 @@ namespace Velivo
                 if (wynik == null) { ok.IsEnabled = play.IsEnabled = url.IsEnabled = true; bar.Visibility = Visibility.Collapsed; return; }
                 if (wynik == "yt") { w.Close(); return; }   // strumień / strona - pobieranie przez yt-dlp (własny postęp i komunikat)
                 if (poPobraniu != null) { w.Close(); poPobraniu(wynik); return; }
-                if (lib) try { var l = LoadLibrary(); if (AddToLibrary(l, new[] { wynik }, false) > 0) { SaveLibrary(l); _libRefresh?.Invoke(); } } catch (Exception ex) { App.LogError(ex); }
+                SetPref("pobierz-na-serwer", lib ? "1" : "0");
                 ShowToast(L.T("⬇ Pobrano: ") + Path.GetFileName(wynik), wynik);
                 w.Close();
+                if (lib) FilmNaSerwerOkno(owner ?? this, new System.Collections.Generic.List<string> { wynik });   // 🗄 serwer sam pobierze plik z tego komputera
             };
             w.Show(); w.Activate();
         }

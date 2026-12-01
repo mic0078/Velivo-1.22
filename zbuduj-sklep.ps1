@@ -41,7 +41,7 @@ Write-Host "Gotowe: $msix" -ForegroundColor Green
 if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny folder każdej aplikacji do sklepu: pakiet + opis
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
     Copy-Item $msix $dst -Force
-    Get-ChildItem "sklep\$Program" -Filter *.md | Copy-Item -Destination $dst -Force
+    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | Copy-Item -Destination $dst -Force
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }
 if (-not $Wyslij) { Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages (albo uruchom z -Wyslij)." -ForegroundColor Green; return }

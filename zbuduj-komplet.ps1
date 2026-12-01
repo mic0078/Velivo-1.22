@@ -28,7 +28,11 @@ foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) 
 if (-not $BezAndroida) { $da = Join-Path $wyd 'android'; New-Item -ItemType Directory -Force $da | Out-Null; Copy-Item (Join-Path $repo 'build\android\*.apk') $da -ErrorAction SilentlyContinue }   # aplikacje na telefon - osobny folder (jak we wspólnym folderze właściciela)
 # 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione
 if ($Wydania -and (Test-Path (Split-Path $Wydania -Parent))) {
-    foreach ($d in Get-ChildItem $wyd -Directory) { $t = Join-Path $Wydania $d.Name; Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $t | Out-Null; Copy-Item (Join-Path $d.FullName '*') $t }
+    foreach ($d in Get-ChildItem $wyd -Directory) {   # nadpisanie w miejscu (bez kasowania folderu - Velivo Schowek nie rozsyła wtedy „usunięte” na drugi komputer); znika tylko to, czego nie ma w nowym wydaniu
+        $t = Join-Path $Wydania $d.Name; New-Item -ItemType Directory -Force $t | Out-Null
+        $nowe = Get-ChildItem $d.FullName -File; Copy-Item $nowe.FullName $t -Force
+        Get-ChildItem $t -File | Where-Object { $nowe.Name -notcontains $_.Name } | Remove-Item -Force
+    }
     Write-Host ("Skopiowano też do: " + $Wydania) -ForegroundColor Green
 }
 Write-Host ""; Write-Host "Gotowe - build\wydanie (każda wersja w swoim folderze):" -ForegroundColor Green

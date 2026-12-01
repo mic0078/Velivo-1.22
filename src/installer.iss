@@ -2,7 +2,7 @@
 #ifndef AppVer
   #define AppVer "1.22"
 #endif
-; 1.23 = wersja testowa ze wspolnym .NET (zbuduj.ps1 -WspolnyNet)
+; 1.24 = wspolny .NET (zbuduj.ps1 -WspolnyNet), 1.24-NET = wbudowany .NET
 ; 🧩 jeden instalator, kilka programów: ISCC /DOdtwarzacz albo /DPrzegladarka (bez = pełne Velivo Premium)
 #ifdef Odtwarzacz
   #define Wariant

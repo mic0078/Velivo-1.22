@@ -7,7 +7,7 @@ Set-Location $repo
 $galaz = (git rev-parse --abbrev-ref HEAD).Trim()
 git pull origin $galaz
 $out = Join-Path $repo 'build\apo'
-# ⚡ bez zmian w filtrze i instalatorze od ostatniej budowy - gotowe pliki zostają (pakiet buduje Audio Balance dwa razy: 1.22 i 1.23)
+# ⚡ bez zmian w filtrze i instalatorze od ostatniej budowy - gotowe pliki zostają (pakiet buduje Audio Balance dwa razy: 1.24 i 1.24-NET)
 $gotowe = @('VelivoApo.dll', 'VelivoApoInstalator.exe') | ForEach-Object { Join-Path $out $_ }
 if (-not ($gotowe | Where-Object { -not (Test-Path $_) })) {
     $zrodla = @(Get-ChildItem (Join-Path $repo 'audio-apo') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) + @(Get-Item (Join-Path $repo 'src\VelivoTlo.cs'), (Join-Path $repo 'zbuduj-apo.ps1'))

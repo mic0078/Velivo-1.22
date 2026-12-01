@@ -2,7 +2,7 @@
 # Uzycie: PowerShell w folderze repozytorium ->  .\zbuduj.ps1        (z testami)
 #                                              .\zbuduj.ps1 -BezTestow
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
-param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja testowa 1.23 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
+param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
 $ErrorActionPreference = 'Stop'
 # -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })

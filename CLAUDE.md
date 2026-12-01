@@ -368,7 +368,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * **Od 2026-12-01 podstawowa wersja to 1.24** (właściciel, „chyba że powiem inaczej”): gałąź `ekosystem-1.24`, folder `D:\Velivo 1.24 folder dla claude`. `zbuduj-komplet.ps1` buduje 1.24 (wspólny .NET) i 1.24-NET (wbudowany .NET, jak dawna 1.22) oraz APK; gotowe w `build\wydanie\1.24` i `build\wydanie\1.24-NET`. Starsze wersje (1.22, 1.23) – do sprzątnięcia po potwierdzeniu właściciela.
 
-* Pracuj tylko na `rozwoj`. Nie twórz innych gałęzi.
+* Pracuj na `ekosystem-1.24` (od 2026-12-01; dawniej `rozwoj`). Nie twórz innych gałęzi bez prośby właściciela.
 * `main` to wersja publiczna (push publikuje instalator). Scalaj tylko na polecenie „scal” i po zielonych testach.
 * Na `main` bez force-push, rebase i amend.
 
@@ -392,14 +392,15 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 Claude zawsze podaje kod kompilacji do PowerShell (cały blok poniżej, ostatnia linia z przełącznikami tylko dla zmienionych aplikacji). Na końcu odpowiedzi napisz, co zbudować:
 
 ```
-cd "C:\Users\andro\Desktop\Velivo 1.22 z github"
-git checkout rozwoj
-git pull origin rozwoj
-.\zbuduj-wszystko.ps1 <przełączniki: -TylkoWindows / -Przegladarka / -Klawiatura / -Komunikator>
+cd "D:\Velivo 1.24 folder dla claude"
+git checkout -f ekosystem-1.24
+git pull origin ekosystem-1.24
+$env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"
+.\zbuduj-wszystko.ps1 <przełączniki: -TylkoWindows / -Przegladarka / -Klawiatura / -Komunikator / -SchowekAndroid>   (wszystko: .\zbuduj-komplet.ps1)
 ```
 
 * Podawaj **tylko niezbędne** (4 niezależne aplikacje, właściciel nie chce budować niepotrzebnie): Tylko Windows: `-TylkoWindows`. Pojedyncze APK: `-Przegladarka`, `-Klawiatura`, `-Komunikator` (można łączyć). Komunikator to samowystarczalna aplikacja (prowadzi rozmowy, kopie w przeglądarce i klawiaturze śpią): zmiana `android/komunikator/...` → domyślnie tylko `-Komunikator` (`-Przegladarka` tylko dla telefonów bez aplikacji Komunikator); `src/Rozmowa/*.html` → Windows + 3 APK; `android/klawiatura` → tylko klawiatura; `android/app` → tylko przeglądarka. Do Google Play: `-TylkoAndroid -Sklep`.
-* `-TylkoWindows` buduje też osobny Komunikator na Windows (`build\instalator\Velivo-Komunikator-Setup-1.22.exe`); zmiana `komunikator-windows/` albo `src/Komunikator*.cs` → `-TylkoWindows`.
+* `-TylkoWindows` buduje też osobny Komunikator na Windows (`build\instalator\Velivo-Komunikator-Setup-1.24-NET.exe`); zmiana `komunikator-windows/` albo `src/Komunikator*.cs` → `-TylkoWindows`.
 * Adres domu właściciela (2026-10-28, ustalone): `n5plus.ddns.net` – wpisany w 🌍 „Adres domu” na każdym serwerze (porty: NUCBOX 41921, CHUWI 41929, Ryzen 41923); IP 81.111.16.33 się zmieni, nazwa nie. 443 w routerze – na serwer, który najrzadziej się wyłącza (CHUWI).
 * Router GL.iNet (GL-SFT1200 „Opal”, 192.168.8.1) – ustawienia do odtworzenia po resecie (2026-11-02, z rozmów; dokładnych adresów IP komputerów poza NUCBOX nie znam): UPnP włączone (Velivo samo otwiera porty i przekierowuje stare 41920 → obecny; od 2026-11-04 serwery przejmują porty wyłączonego – ręczne przekierowania portów serwerów usunąć); dawne ręczne przekierowania TCP: 41921 → NUCBOX (192.168.8.117), 41923 → Ryzen, 41929 → CHUWI, 443 → CHUWI (port serwera 41929); Jellyfin na NUCBOX 192.168.8.117 – z internetu port 8094, w domu port 8097 (wg właściciela); przyspieszenie: „programowe” (sprzętowe psuje hairpin z Wi-Fi); No-IP: n5plus.ddns.net. Po resecie: stałe adresy (rezerwacja DHCP) dla serwerów, bo przekierowania wskazują adresy.
 * 2026-11-03, właściciel: na razie serwerami są tylko NUCBOX i RYZENMIC (HP i CHUWI odłączone – HP został serwerem Jellyfin); każdy kolejny serwer ma działać tak samo (bez wyjątków w kodzie dla nazw). Instalacje podawaj dla NUCBOX i Ryzena.

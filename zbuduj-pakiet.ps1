@@ -1,7 +1,7 @@
 ﻿# 📦 Velivo – pakiet: jeden instalator z wyborem programów (Pełny / Typowy / Własny).
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-pakiet.ps1          (brakujące instalatory programów buduje sam)
 #                                              .\zbuduj-pakiet.ps1 -Wszystko (wszystkie programy od nowa, potem pakiet)
-param([switch]$Wszystko, [switch]$WspolnyNet)   # -WspolnyNet: pakiet 1.23 - programy na wspolnym .NET 10 (male)
+param([switch]$Wszystko, [switch]$WspolnyNet)   # -WspolnyNet: pakiet 1.24 - programy na wspolnym .NET 10 (male); bez niego 1.24-NET (wbudowany .NET)
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot

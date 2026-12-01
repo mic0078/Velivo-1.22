@@ -2,7 +2,7 @@
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-audiobalance.ps1
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
 # Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) w instalatorze.
-param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.23 bez wbudowanego .NET (wspolny .NET 10)
+param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 bez wbudowanego .NET (wspolny .NET 10); bez niego 1.24-NET (wbudowany .NET)
 $ErrorActionPreference = 'Stop'
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }

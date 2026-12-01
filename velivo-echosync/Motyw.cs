@@ -16,7 +16,7 @@ namespace MojSync
         public static readonly Color T1 = Color.FromArgb(0x1E, 0x3A, 0x5F), T2 = Color.FromArgb(0x4B, 0x2A, 0x6B), T3 = Color.FromArgb(0x24, 0x55, 0x3F);
         public static readonly Color Karta = Color.FromArgb(150, 16, 18, 34), KartaRamka = Color.FromArgb(40, 255, 255, 255);
         public static readonly Color Pole = Color.FromArgb(20, 20, 38), Linia = Color.FromArgb(92, 86, 138), Przycisk = Color.FromArgb(44, 40, 82);
-        public static readonly Color Tekst = Color.FromArgb(0xEC, 0xE8, 0xFF), Szary = Color.FromArgb(0xA9, 0xA3, 0xCC), Wylaczony = Color.FromArgb(120, 115, 150);
+        public static readonly Color Tekst = Color.FromArgb(0xEC, 0xE8, 0xFF), Szary = Color.FromArgb(0xA9, 0xA3, 0xCC), Wylaczony = Color.FromArgb(160, 155, 192);   // tekst wyłączonych elementów - przygaszony, ale czytelny na ciemnym
         public static readonly Color Akcent = Color.FromArgb(0x6A, 0x3B, 0xE0), AkcentJasny = Color.FromArgb(0x8B, 0x6B, 0xF0), Turkus = Color.FromArgb(0x2D, 0xD4, 0xBF);
         public static readonly Color Zaznaczone = Color.FromArgb(0x4A, 0x3F, 0x8A), Najechane = Color.FromArgb(0x3F, 0x38, 0x70);
         public static readonly Color Ok = Color.FromArgb(0x86, 0xEF, 0xAC), Zle = Color.FromArgb(0xFC, 0xA5, 0xA5), Uwaga = Color.FromArgb(0xFC, 0xD3, 0x4D), Nieb = Color.FromArgb(0x9C, 0xC3, 0xFF);
@@ -149,6 +149,18 @@ namespace MojSync
             {
                 case CheckBox ch: ch.Paint += Kratka; ch.MouseEnter += delegate { ch.Invalidate(); }; ch.MouseLeave += delegate { ch.Invalidate(); }; break;
                 case RadioButton rb: rb.Paint += Kolko; break;
+                case Button b when !"wlasny".Equals(b.Tag):
+                    // wyłączony płaski przycisk Windows pisze ciemnoszarym tekstem - na ciemnym tle nieczytelny; rysujemy go sami
+                    b.Paint += (s, e) =>
+                    {
+                        if (b.Enabled) return;
+                        var r = b.ClientRectangle;
+                        using (var br = new SolidBrush(Color.FromArgb(34, 32, 58))) e.Graphics.FillRectangle(br, r);
+                        using (var p = new Pen(Color.FromArgb(70, 66, 104))) e.Graphics.DrawRectangle(p, 0, 0, r.Width - 1, r.Height - 1);
+                        TextRenderer.DrawText(e.Graphics, b.Text, b.Font, r, Wylaczony, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                    };
+                    b.EnabledChanged += delegate { b.Invalidate(); };
+                    break;
                 case ComboBox cb when cb.DropDownStyle == ComboBoxStyle.DropDownList && cb.DrawMode == DrawMode.Normal:
                     cb.DrawMode = DrawMode.OwnerDrawFixed;
                     cb.DrawItem += (s, e) =>

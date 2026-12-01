@@ -2,7 +2,7 @@
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-komplet.ps1            (Windows 1.24 + Android)
 #                                              .\zbuduj-komplet.ps1 -BezAndroida
 #                                              .\zbuduj-komplet.ps1 -BezNet   (bez wersji z wbudowanym .NET)
-param([switch]$BezAndroida, [switch]$BezNet)
+param([switch]$BezAndroida, [switch]$BezNet, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania')   # -Wydania: gotowe wydania także tutaj (folder Velivo Schowek - od razu na drugim komputerze)
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 Set-Location $repo
@@ -26,6 +26,11 @@ foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) 
     if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek)-' } | Copy-Item -Destination $d }
 }
 if (-not $BezAndroida) { Copy-Item (Join-Path $repo 'build\android\*.apk') (Join-Path $wyd '1.24') -ErrorAction SilentlyContinue }
+# 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione
+if ($Wydania -and (Test-Path (Split-Path $Wydania -Parent))) {
+    foreach ($d in Get-ChildItem $wyd -Directory) { $t = Join-Path $Wydania $d.Name; Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $t | Out-Null; Copy-Item (Join-Path $d.FullName '*') $t }
+    Write-Host ("Skopiowano też do: " + $Wydania) -ForegroundColor Green
+}
 Write-Host ""; Write-Host "Gotowe - build\wydanie (każda wersja w swoim folderze):" -ForegroundColor Green
 Get-ChildItem $wyd -Directory | ForEach-Object { Write-Host ("  " + $_.Name + ": " + (Get-ChildItem $_.FullName -File).Count + " plików") }
 Write-Host ""

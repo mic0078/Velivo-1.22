@@ -52,6 +52,7 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwiększaj złożoności bez rzeczywistej potrzeby.
 
 * WERSJA 1.24 (właściciel 2026-12-01, wcześniej 1.23 od 2026-11-25): wszystkie zmiany i każdy moduł w wersji 1.24 (nowe moduły od razu 1.24). Budowa całości: `.\zbuduj-komplet.ps1` – 1.24 (wspólny .NET), 1.24-NET (wbudowany .NET, jak dawna 1.22) i APK, gotowe w `build\wydanie\1.24`, `1.24-NET` i `android`, kopia w `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania` (folder Velivo Schowek – od razu na drugim komputerze) – właściciel 2026-12-01: tam ZAWSZE mają być ostatnie wersje z poprawkami (każda budowa całości podmienia foldery 1.24, 1.24-NET, android) (`-BezNet` – bez wersji z wbudowanym .NET, `-BezAndroida` – bez APK).
+* APK ZAWSZE W WYDANIACH (właściciel 2026-12-01): każda budowa aplikacji Android (także pojedyncza, np. `-Straznik`) kopiuje gotowe APK do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania\android` – tylko kopia/podmiana, nic nie usuwa (`zbuduj-wszystko.ps1`). Nowa aplikacja = od razu w tej kopii.
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
 ## Wnioski (pamięć 3–5 dni)

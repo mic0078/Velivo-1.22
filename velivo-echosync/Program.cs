@@ -36,7 +36,7 @@ namespace MojSync
             string f = System.IO.Path.Combine(Config.AppDir, "blad.log");
             try { System.IO.File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + ex + "\r\n\r\n"); } catch (Exception) { }
             if (bladPokazany) return; bladPokazany = true;
-            try { MessageBox.Show("Velivo Echo Sync – nieoczekiwany błąd:\n\n" + ex?.Message + "\n\nSzczegóły zapisane w:\n" + f, "Velivo Echo Sync", MessageBoxButton.OK, MessageBoxImage.Error); } catch (Exception) { }
+            try { MessageBox.Show("Velivo Echo Sync – nieoczekiwany błąd:\n\n" + ex?.Message + "\n\nSzczegóły zapisane w:\n" + f, "Velivo Echo Sync", MessageBoxButton.OK, MessageBoxImage.Error, MessageBoxResult.OK, MessageBoxOptions.DefaultDesktopOnly); } catch (Exception) { }   // na wierzchu - schowany pod oknem blokował całe okno
         }
 
         [STAThread]

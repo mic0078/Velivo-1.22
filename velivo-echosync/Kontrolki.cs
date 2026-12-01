@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -125,14 +126,62 @@ namespace MojSync
     // Lekkie: liczniki wydajności Windows, odczyt co sekundę; przy oknie schowanym (ikona przy zegarze) nic nie liczą ani nie rysują.
     public enum RodzajWykresu { Procesor, Dysk, Siec }
 
+    // Odczyt liczników wydajności Windows (procesor, dyski, karty sieciowe) - JEDEN wątek w tle dla wszystkich wykresów.
+    // Liczniki potrafią odpowiadać sekundami (zwłaszcza spis kart sieciowych) - w wątku okna zamrażały całe okno.
+    // Wątek pracuje tylko, gdy okno z wykresami jest widoczne (Zywe odświeżane przez wykresy).
+    static class Liczniki
+    {
+        internal static volatile float Cpu, DyskOdczyt, DyskZapis, SiecPobieranie, SiecWysylanie;
+        static long zywe;   // ostatnie zapytanie widocznego wykresu (Environment.TickCount)
+        static Thread watek;
+        internal static void Zywe()
+        {
+            Interlocked.Exchange(ref zywe, Environment.TickCount);
+            if (watek != null) return;
+            watek = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Velivo Echo Sync – wykresy" };
+            watek.Start();
+        }
+        static float Czytaj(System.Diagnostics.PerformanceCounter c) { try { return c != null ? Math.Max(0, c.NextValue()) : 0; } catch (Exception) { return 0; } }
+        static System.Diagnostics.PerformanceCounter Nowy(string kat, string licz, string inst) { try { return new System.Diagnostics.PerformanceCounter(kat, licz, inst); } catch (Exception) { return null; } }   // brak liczników - wykres zostanie pusty, program działa dalej
+        static void Petla()
+        {
+            var cpu = Nowy("Processor", "% Processor Time", "_Total");
+            var dO = Nowy("PhysicalDisk", "Disk Read Bytes/sec", "_Total"); var dZ = Nowy("PhysicalDisk", "Disk Write Bytes/sec", "_Total");
+            var netIn = new List<System.Diagnostics.PerformanceCounter>(); var netOut = new List<System.Diagnostics.PerformanceCounter>();
+            DateTime spis = DateTime.MinValue;
+            while (true)
+            {
+                Thread.Sleep(1000);
+                if (unchecked(Environment.TickCount - (int)Interlocked.Read(ref zywe)) > 3000) continue;   // okno schowane - nic nie liczymy
+                if (DateTime.Now >= spis)   // karty sieciowe przychodzą i odchodzą (Wi-Fi, VPN) - spis co 30 s
+                {
+                    spis = DateTime.Now.AddSeconds(30);
+                    foreach (var c in netIn.Concat(netOut)) c.Dispose();
+                    netIn.Clear(); netOut.Clear();
+                    try
+                    {
+                        foreach (string n in new System.Diagnostics.PerformanceCounterCategory("Network Interface").GetInstanceNames())
+                        {
+                            if (n.IndexOf("Loopback", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("isatap", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                            var i = Nowy("Network Interface", "Bytes Received/sec", n); var o = Nowy("Network Interface", "Bytes Sent/sec", n);
+                            if (i != null) netIn.Add(i); if (o != null) netOut.Add(o);
+                        }
+                    }
+                    catch (Exception) { }
+                }
+                Cpu = Math.Min(100, Czytaj(cpu));
+                DyskOdczyt = Czytaj(dO) / 1048576f; DyskZapis = Czytaj(dZ) / 1048576f;
+                float x = 0, y = 0; foreach (var c in netIn) x += Czytaj(c); foreach (var c in netOut) y += Czytaj(c);
+                SiecPobieranie = x * 8 / 1e6f; SiecWysylanie = y * 8 / 1e6f;   // Mb/s jak u dostawcy internetu
+            }
+        }
+    }
+
     sealed class Wykres : FrameworkElement, IDisposable
     {
         readonly RodzajWykresu rodzaj;
         readonly float[] a = new float[60], b = new float[60];   // ostatnie 60 sekund: seria główna i druga (zapis / wysyłanie)
         int pos; string opis = "";
-        System.Diagnostics.PerformanceCounter l1, l2;
-        readonly List<System.Diagnostics.PerformanceCounter> netIn = new List<System.Diagnostics.PerformanceCounter>(), netOut = new List<System.Diagnostics.PerformanceCounter>();
-        DateTime netSpis;
         readonly DispatcherTimer tik = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         static readonly Brush kA = K(0xC4, 0xB5, 0xFD), kDA = K(0x86, 0xEF, 0xAC), kDB = K(0xFC, 0xD3, 0x4D), kSA = K(0x9C, 0xC3, 0xFF), kSB = K(0xF9, 0xA8, 0xD4), Ramka = K(0x2E, 0xFF, 0xFF, 0xFF);
         static Brush K(byte r, byte g, byte bb) { var x = new SolidColorBrush(Color.FromRgb(r, g, bb)); x.Freeze(); return x; }
@@ -144,61 +193,26 @@ namespace MojSync
             ToolTip = r == RodzajWykresu.Procesor ? "Użycie procesora – ostatnie 60 sekund"
                 : r == RodzajWykresu.Dysk ? "Dyski: odczyt (zielony) i zapis (żółty) – ostatnie 60 sekund"
                 : "Sieć: pobieranie (niebieski) i wysyłanie (różowy) – ostatnie 60 sekund";
-            System.Threading.ThreadPool.QueueUserWorkItem(delegate
-            {   // tworzenie liczników potrafi trwać sekundę - nie w wątku okna
-                try
-                {
-                    if (r == RodzajWykresu.Procesor) l1 = new System.Diagnostics.PerformanceCounter("Processor", "% Processor Time", "_Total");
-                    else if (r == RodzajWykresu.Dysk) { l1 = new System.Diagnostics.PerformanceCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total"); l2 = new System.Diagnostics.PerformanceCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total"); }
-                }
-                catch (Exception) { }   // brak liczników wydajności - wykres zostanie pusty, program działa dalej
-            });
             tik.Tick += delegate { Probka(); };
             tik.Start();
         }
 
-        static float Czytaj(System.Diagnostics.PerformanceCounter c) { try { return c != null ? Math.Max(0, c.NextValue()) : 0; } catch (Exception) { return 0; } }
-
+        // tylko gotowe wartości z wątku w tle - wątek okna niczego nie odpytuje
         void Probka()
         {
             if (!Rys.Widac(this)) return;
-            float x = 0, y = 0;
-            if (rodzaj == RodzajWykresu.Siec)
-            {
-                if (DateTime.Now >= netSpis)   // karty sieciowe przychodzą i odchodzą (Wi-Fi, VPN) - spis co 30 s
-                {
-                    netSpis = DateTime.Now.AddSeconds(30);
-                    foreach (var c in netIn.Concat(netOut)) c.Dispose();
-                    netIn.Clear(); netOut.Clear();
-                    try
-                    {
-                        foreach (string n in new System.Diagnostics.PerformanceCounterCategory("Network Interface").GetInstanceNames())
-                        {
-                            if (n.IndexOf("Loopback", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("isatap", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                            netIn.Add(new System.Diagnostics.PerformanceCounter("Network Interface", "Bytes Received/sec", n));
-                            netOut.Add(new System.Diagnostics.PerformanceCounter("Network Interface", "Bytes Sent/sec", n));
-                        }
-                    }
-                    catch (Exception) { }
-                }
-                foreach (var c in netIn) x += Czytaj(c);
-                foreach (var c in netOut) y += Czytaj(c);
-                x = x * 8 / 1e6f; y = y * 8 / 1e6f;   // Mb/s jak u dostawcy internetu
-                opis = "↓ " + Liczba(x) + " · ↑ " + Liczba(y) + " Mb/s";
-            }
-            else if (rodzaj == RodzajWykresu.Dysk)
-            {
-                x = Czytaj(l1) / 1048576f; y = Czytaj(l2) / 1048576f;
-                opis = "odczyt " + Liczba(x) + " · zapis " + Liczba(y) + " MB/s";
-            }
-            else { x = Math.Min(100, Czytaj(l1)); opis = x.ToString("0") + " %"; }
+            Liczniki.Zywe();
+            float x, y = 0;
+            if (rodzaj == RodzajWykresu.Siec) { x = Liczniki.SiecPobieranie; y = Liczniki.SiecWysylanie; opis = "↓ " + Liczba(x) + " · ↑ " + Liczba(y) + " Mb/s"; }
+            else if (rodzaj == RodzajWykresu.Dysk) { x = Liczniki.DyskOdczyt; y = Liczniki.DyskZapis; opis = "odczyt " + Liczba(x) + " · zapis " + Liczba(y) + " MB/s"; }
+            else { x = Liczniki.Cpu; opis = x.ToString("0") + " %"; }
             pos = (pos + 1) % a.Length; a[pos] = x; b[pos] = y;
             InvalidateVisual();
         }
 
         static string Liczba(float v) => v >= 10 ? v.ToString("0") : v.ToString("0.0");
 
-        public void Dispose() { tik.Stop(); l1?.Dispose(); l2?.Dispose(); foreach (var c in netIn.Concat(netOut)) c.Dispose(); }
+        public void Dispose() => tik.Stop();
 
         protected override void OnRender(DrawingContext g)
         {

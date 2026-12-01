@@ -6,7 +6,7 @@ param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$Wspoln
 $ErrorActionPreference = 'Stop'
 # -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-$wer = if ($WspolnyNet) { '1.24' } else { '1.22' }
+$wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }   # 1.24-NET: ta sama wersja z wbudowanym .NET (działa bez instalowania .NET)
 function Buduj($n) { return $Tylko.Count -eq 0 -or ($Tylko -contains $n) }
 if ($Tylko.Count -gt 0) { Write-Host ("Tylko: " + ($Tylko -join ', ')) -ForegroundColor Cyan }
 Set-Location $PSScriptRoot
@@ -74,19 +74,19 @@ for ($i = 0; $i -lt 10 -and (Test-Path $old); $i++) { try { Remove-Item $old -Fo
 if (Test-Path $old) { try { Rename-Item $old ("Velivo-Setup-stary-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".exe") -ErrorAction Stop } catch { } }
 if (Test-Path $old) { Write-Host "Stary instalator jest w uzyciu - zamknij okno instalacji Velivo i uruchom skrypt ponownie." -ForegroundColor Red; exit 1 }
 # antywirus skanuje nowy plik w chwili wstawiania ikony (EndUpdateResource failed) - do 6 prob, coraz dluzsza przerwa (dziala bez wykluczen w antywirusie)
-for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { "/DAppVer=$wer" } else { "/DPelny" }) $(if ($Podstawowa) { "/DBezplatna" } else { "/DPremium" }) "/DOutName=$nazwa" "/O$outDir" src\installer.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
+for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { "/DAppVer=$wer" } else { @("/DPelny", "/DAppVer=$wer") }) $(if ($Podstawowa) { "/DBezplatna" } else { "/DPremium" }) "/DOutName=$nazwa" "/O$outDir" src\installer.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora nie powiodla sie." -ForegroundColor Red; exit 1 }
 }
 if (Buduj 'Komunikator') {
 $oldK = Join-Path $outDir "Velivo-Komunikator-Setup-$wer.exe"
 for ($i = 0; $i -lt 10 -and (Test-Path $oldK); $i++) { try { Remove-Item $oldK -Force -ErrorAction Stop } catch { Start-Sleep 2 } }
-for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { @() }) "/O$outDir" komunikator-windows\installer-komunikator.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora Komunikatora ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
+for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { "/DAppVer=$wer" }) "/O$outDir" komunikator-windows\installer-komunikator.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora Komunikatora ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Komunikatora nie powiodla sie." -ForegroundColor Red; exit 1 }
 }
 foreach ($w in @('Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer') | Where-Object { Buduj $_ }) {
     $oldW = Join-Path $outDir ("Velivo-$w-Setup-$wer.exe")
     for ($i = 0; $i -lt 10 -and (Test-Path $oldW); $i++) { try { Remove-Item $oldW -Force -ErrorAction Stop } catch { Start-Sleep 2 } }
-    for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { "/DAppVer=$wer" } else { "/DPelny" }) "/D$w" "/O$outDir" src\installer.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora $w ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
+    for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { "/DAppVer=$wer" } else { @("/DPelny", "/DAppVer=$wer") }) "/D$w" "/O$outDir" src\installer.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora $w ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
     if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Velivo $w nie powiodla sie." -ForegroundColor Red; exit 1 }
 }
 

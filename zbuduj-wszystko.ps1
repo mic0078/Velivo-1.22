@@ -179,7 +179,7 @@ if ($Sklep) {
 }
 if (-not $tylkoApk) { Set-Content (Join-Path $cfgDir 'ostatnio-android.txt') $head }   # po pojedynczej aplikacji pełna budowa dalej widzi zmiany
 Write-Host "Gotowe:" -ForegroundColor Green
-if ($needWin) { Write-Host "  build\instalator\Velivo-Setup-1.22.exe - Windows" }
+if ($needWin) { Write-Host "  build\instalator\Velivo-Setup-1.24-NET.exe - Windows" }
 Write-Host "  build\android\Velivo-pelna.apk      - telefon (Ty i mama, WhatsApp)"
 Write-Host "  build\android\Velivo-odtwarzacz.apk - Velivo Odtwarzacz: filmy i TV (osobna aplikacja)"
 Write-Host "  build\android\Velivo-klawiatura.apk - klawiatura Velivo (osobna aplikacja)"

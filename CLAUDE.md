@@ -366,6 +366,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 ## Gałęzie
 
+* **Od 2026-12-01 podstawowa wersja to 1.24** (właściciel, „chyba że powiem inaczej”): gałąź `ekosystem-1.24`, folder `D:\Velivo 1.24 folder dla claude`. `zbuduj-komplet.ps1` buduje 1.24 (wspólny .NET) i 1.24-NET (wbudowany .NET, jak dawna 1.22) oraz APK; gotowe w `build\wydanie\1.24` i `build\wydanie\1.24-NET`. Starsze wersje (1.22, 1.23) – do sprzątnięcia po potwierdzeniu właściciela.
+
 * Pracuj tylko na `rozwoj`. Nie twórz innych gałęzi.
 * `main` to wersja publiczna (push publikuje instalator). Scalaj tylko na polecenie „scal” i po zielonych testach.
 * Na `main` bez force-push, rebase i amend.

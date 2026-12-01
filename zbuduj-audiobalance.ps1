@@ -4,7 +4,7 @@
 # Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) w instalatorze.
 param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.23 bez wbudowanego .NET (wspolny .NET 10)
 $ErrorActionPreference = 'Stop'
-$wer = if ($WspolnyNet) { '1.24' } else { '1.22' }
+$wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }
 $repo = $PSScriptRoot
 Set-Location $repo
@@ -40,7 +40,7 @@ $outDir = Join-Path $repo 'build\instalator'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $old = Join-Path $outDir "Velivo-AudioBalance-for-Windows-Setup-$wer.exe"
 for ($i = 0; $i -lt 10 -and (Test-Path $old); $i++) { try { Remove-Item $old -Force -ErrorAction Stop } catch { Start-Sleep 2 } }
-for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { @() }) "/O$outDir" audio-balance-windows\installer-audiobalance.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep ($i * 3) } }
+for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { "/DAppVer=$wer" }) "/O$outDir" audio-balance-windows\installer-audiobalance.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep ($i * 3) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Velivo Audio Balance nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Write-Host "Gotowe: build\instalator\Velivo-AudioBalance-for-Windows-Setup-$wer.exe" -ForegroundColor Green
 Start-Process $outDir

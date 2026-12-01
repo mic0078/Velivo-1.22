@@ -1,8 +1,8 @@
-﻿# 🧰 Wszystko naraz: programy Windows i pakiet 1.24 (wspólny .NET) oraz aplikacje Android. Wersja 1.22 tylko na wyraźne polecenie właściciela (-Takze122).
+﻿# 🧰 Wszystko naraz: programy Windows i pakiet 1.24 (wspólny .NET), ta sama wersja z wbudowanym .NET (1.24-NET) oraz aplikacje Android; na końcu każda wersja w swoim folderze (build\wydanie\1.24, build\wydanie\1.24-NET).
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-komplet.ps1            (Windows 1.24 + Android)
 #                                              .\zbuduj-komplet.ps1 -BezAndroida
-#                                              .\zbuduj-komplet.ps1 -BezAndroida -Takze122   (do tego pakiet 1.22)
-param([switch]$BezAndroida, [switch]$Takze122)
+#                                              .\zbuduj-komplet.ps1 -BezNet   (bez wersji z wbudowanym .NET)
+param([switch]$BezAndroida, [switch]$BezNet)
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 Set-Location $repo
@@ -13,10 +13,21 @@ function Krok($opis, $blok) {
     & $blok
     if ($LASTEXITCODE -ne 0) { Write-Host "$opis - nie powiodlo sie. Reszta nie zostala zbudowana." -ForegroundColor Red; exit 1 }
 }
-# od 2026-11-25 pracujemy na 1.23 (właściciel); 1.22 - tylko z -Takze122
+# od 2026-12-01 podstawowa wersja to 1.24 (właściciel); 1.24-NET = ta sama z wbudowanym .NET (jak dawna 1.22)
 Krok "Wersja 1.24 (wspolny .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -WspolnyNet -Wszystko }
-if ($Takze122) { Krok "Wersja 1.22 (wbudowany .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -Wszystko } }
+if (-not $BezNet) { Krok "Wersja 1.24-NET (wbudowany .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -Wszystko } }
 if (-not $BezAndroida) { Krok "Aplikacje Android (przegladarka, odtwarzacz, klawiatura, komunikator)" { & (Join-Path $repo 'zbuduj-wszystko.ps1') -TylkoAndroid -Wszystko } }
+# 📁 każda wersja w swoim folderze: moduły na .NET z Windows (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek) są te same w obu
+$ins = Join-Path $repo 'build\instalator'; $wyd = Join-Path $repo 'build\wydanie'
+Remove-Item -Recurse -Force $wyd -ErrorAction SilentlyContinue
+foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) {
+    $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
+    Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Copy-Item -Destination $d
+    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek)-' } | Copy-Item -Destination $d }
+}
+if (-not $BezAndroida) { Copy-Item (Join-Path $repo 'build\android\*.apk') (Join-Path $wyd '1.24') -ErrorAction SilentlyContinue }
+Write-Host ""; Write-Host "Gotowe - build\wydanie (każda wersja w swoim folderze):" -ForegroundColor Green
+Get-ChildItem $wyd -Directory | ForEach-Object { Write-Host ("  " + $_.Name + ": " + (Get-ChildItem $_.FullName -File).Count + " plików") }
 Write-Host ""
 Write-Host "Gotowe - build\instalator:" -ForegroundColor Green
 Get-ChildItem (Join-Path $repo 'build\instalator') -Filter *.exe | Sort-Object Name | ForEach-Object { Write-Host ("  " + $_.Name) }

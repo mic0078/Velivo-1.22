@@ -395,7 +395,7 @@ namespace VelivoKopia
             OdswiezPlan();
         }
         // zamknięcie wszystkich programów Velivo (Procesor z uprawnieniami - przez jego zadanie), potem przywracanie przez silnik Velivo
-        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoTV", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum", "VelivoSchowek", "VelivoEchoSync" };
+        static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoTV", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum", "VelivoSchowek", "VelivoEchoSync", "VelivoPrivacy" };
         void Przywroc(string zip)
         {
             if (Silnik() == null) { Uruchom("", win); return; }

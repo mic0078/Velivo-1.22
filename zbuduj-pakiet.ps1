@@ -8,9 +8,9 @@ $repo = $PSScriptRoot
 Set-Location $repo
 $out = Join-Path $repo 'build\instalator'
 function Jest($n, $v = $wer) { return Test-Path (Join-Path $out "$n-Setup-$v.exe") }
-$velivo = @('Velivo', 'Velivo-Odtwarzacz', 'Velivo-Przegladarka', 'Velivo-Klawiatura', 'Velivo-Serwer', 'Velivo-Komunikator')
+$velivo = @('Velivo', 'Velivo-Odtwarzacz', 'Velivo-Przegladarka', 'Velivo-Klawiatura', 'Velivo-Serwer', 'Velivo-TV', 'Velivo-Komunikator')
 if ($Wszystko -or ($velivo | Where-Object { -not (Jest $_) })) {
-    Write-Host "Programy Velivo (Velivo, Odtwarzacz, Przegladarka, Klawiatura, Serwer, Komunikator)..." -ForegroundColor Cyan
+    Write-Host "Programy Velivo (Velivo, Odtwarzacz, Przegladarka, Klawiatura, Serwer, TV, Komunikator)..." -ForegroundColor Cyan
     & (Join-Path $repo 'zbuduj.ps1') -WspolnyNet:$WspolnyNet
     if ($LASTEXITCODE -ne 0) { Write-Host "Budowa programow Velivo nie powiodla sie - pakiet nie powstal." -ForegroundColor Red; exit 1 }
 }
@@ -19,7 +19,7 @@ if ($Wszystko -or -not (Jest 'Velivo-AudioBalance-for-Windows')) {
     & (Join-Path $repo 'zbuduj-audiobalance.ps1') -WspolnyNet:$WspolnyNet
     if (-not (Jest 'Velivo-AudioBalance-for-Windows')) { Write-Host "Brak instalatora Audio Balance - pakiet nie powstal." -ForegroundColor Red; exit 1 }
 }
-foreach ($p in @(@('Velivo-Monitor', 'zbuduj-monitor.ps1'), @('Velivo-Kursory', 'zbuduj-kursory.ps1'), @('Velivo-Centrum', 'zbuduj-centrum.ps1'), @('Velivo-Procesor', 'zbuduj-procesor.ps1'), @('Velivo-Firewall', 'zbuduj-firewall.ps1'), @('Velivo-Kopia', 'zbuduj-kopia.ps1'), @('Velivo-Schowek', 'zbuduj-schowek.ps1'), @('Velivo-EchoSync', 'zbuduj-echosync.ps1'))) {   # .NET Framework z Windows - wersja 1.24 w obu pakietach (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync)
+foreach ($p in @(@('Velivo-Monitor', 'zbuduj-monitor.ps1'), @('Velivo-Kursory', 'zbuduj-kursory.ps1'), @('Velivo-Centrum', 'zbuduj-centrum.ps1'), @('Velivo-Procesor', 'zbuduj-procesor.ps1'), @('Velivo-Firewall', 'zbuduj-firewall.ps1'), @('Velivo-Kopia', 'zbuduj-kopia.ps1'), @('Velivo-Schowek', 'zbuduj-schowek.ps1'), @('Velivo-EchoSync', 'zbuduj-echosync.ps1'), @('Velivo-Privacy', 'zbuduj-privacy.ps1'))) {   # .NET Framework z Windows - wersja 1.24 w obu pakietach (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync)
     if ($Wszystko -or -not (Jest $p[0] '1.24')) {
         Write-Host ("Buduje " + $p[0] + "...") -ForegroundColor Cyan
         & (Join-Path $repo $p[1])

@@ -64,6 +64,7 @@ namespace VelivoCentrum
             new Prog("VelivoKursory", "Velivo Kursory", "kursory myszy w stylu Velivo", "VelivoKursory", "Velivo Kursory"),
             new Prog("VelivoProcesor", "Velivo Procesor", "inteligentne zarządzanie procesorem", "VelivoProcesor", "Velivo Procesor"),
             new Prog("VelivoFirewall", "Velivo Firewall", "dostęp programów do internetu", "VelivoFirewall", "Velivo Firewall"),
+            new Prog("VelivoPrivacy", "Velivo Privacy", "ukrycie adresu IP – darmowy VPN", "VelivoPrivacy", "Velivo Privacy"),
             new Prog("VelivoKopia", "Velivo Kopia", "kopia i przywracanie wszystkich programów", "VelivoKopia", "Velivo Kopia"),
             new Prog("VelivoEchoSync", "Velivo Echo Sync", "synchronizacja i kopie lustrzane folderów", "VelivoEchoSync", "Velivo Echo Sync"),
         };

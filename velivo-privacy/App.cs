@@ -74,7 +74,7 @@ namespace VelivoPrivacy
             rv.Children.Add(Przycisk("✨ Utwórz darmowy VPN", async () =>
             {
                 Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
-                try { wynik.Text = await Vpn.Utworz(dom.IsChecked == true, pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                try { var w = await Vpn.Utworz(dom.IsChecked == true, pp); wynik.Text = w.StartsWith("✅") ? await Vpn.Wlacz(pp) : w; } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
             }));
             rv.Children.Add(Przycisk("📄 Wczytaj plik .conf", () =>
             {

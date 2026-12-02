@@ -117,7 +117,7 @@ namespace VelivoPrivacy
                 + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + ep + "\nPersistentKeepalive = 25\n";
             var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);
             try { Wczytaj(tmp, dom); } finally { File.Delete(tmp); }
-            return "✅ Darmowy VPN utworzony (Cloudflare WARP). Kliknij „🟢 Włącz VPN”.";
+            return "✅ Darmowy VPN utworzony (Cloudflare WARP).";
         }
 
         internal static async Task<string> Wlacz(Action<string> postep)

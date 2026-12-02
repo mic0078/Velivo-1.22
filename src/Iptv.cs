@@ -26,6 +26,25 @@ namespace Velivo
         static string IptvDataDir { get { return Path.Combine(DataDir, "iptv"); } }
         static string IptvStateFile { get { return Path.Combine(IptvDataDir, "listy.json"); } }
 
+        // 📺 kanał na żywo gra w jednym programie Velivo naraz: dostawca liczy każde połączenie jako urządzenie (Velivo TV + Odtwarzacz = 2)
+        static long _tvZnak;
+        static void TvZnak(bool gra)
+        {
+            _tvZnak = gra ? DateTime.UtcNow.Ticks : 0; if (!gra) return;
+            try { using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Wspolne"); k.SetValue("tv-gra", Environment.ProcessId + "|" + _tvZnak); } catch (Exception) { }
+        }
+        static bool TvInnyProgram()
+        {
+            if (_tvZnak == 0) return false;
+            try
+            {
+                using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne");
+                var v = (k?.GetValue("tv-gra") as string)?.Split('|');
+                if (v?.Length == 2 && int.TryParse(v[0], out var pid) && long.TryParse(v[1], out var t) && pid != Environment.ProcessId && t > _tvZnak) { _tvZnak = 0; return true; }
+            }
+            catch (Exception) { }
+            return false;
+        }
         internal static bool IptvInstalled { get { return VlcInstalled && (Wariant.TV || File.Exists(IptvMarker)); } }   // 📺 Velivo TV - telewizja to cały program
 
         internal sealed class IptvChannel

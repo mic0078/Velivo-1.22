@@ -2627,6 +2627,9 @@ namespace Velivo
             // zatrzymanie VLC poza wątkiem okna, po kolei: zatrzymanie zawieszonego strumienia TV trwało nawet kilka sekund (okno stało przy zmianie kanału i ⏹)
             var vlcTail = System.Threading.Tasks.Task.CompletedTask; int loadSeq = 0;
             Func<Action, System.Threading.Tasks.Task> vlcRun = a => vlcTail = vlcTail.ContinueWith(_ => { try { a(); } catch (Exception ex) { App.LogError(ex); } }, System.Threading.Tasks.TaskScheduler.Default);
+            var tvJeden = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };   // 📺 kanał włączony w innym programie Velivo - tu stop (jedno połączenie z dostawcą)
+            tvJeden.Tick += (s0, e0) => { if (TvInnyProgram()) { _ = vlcRun(() => mp.Stop()); showOsd(L.T("📺 Kanał włączono w innym programie Velivo – tu zatrzymany (dostawca liczy każde połączenie)")); } };
+            tvJeden.Start(); win.Closed += (s0, e0) => tvJeden.Stop();
             bool userStopped = false; long lastTvTime = -1; DateTime lastTvProgress = DateTime.Now; int tvRetries = 0;
             DateTime dFixed = DateTime.MinValue;   // ⏱ zapis zmierzonej różnicy dźwięku do vlc.log
             int aDelayMs = 0;   // zawsze od 0 - ręczne przesunięcie J/K tylko do zamknięcia odtwarzacza (zapamiętane dawało stałe opóźnienie na każdym kanale)
@@ -3241,6 +3244,7 @@ namespace Velivo
                     try { lock (VlcLogFile) File.WriteAllText(VlcLogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + VlcLogSafe(path) + "\nVLC: " + _libVlcKey + "\nprzesuniecie dzwieku (J/K): " + aDelayMs + " ms, Audio Balance for Windows: " + (AbWinActive ? "dziala, dzwiek wczesniej o " + AbWinDelayMs + " ms" : "nie dziala") + ", bufor: " + IptvSt.Buffer + " s\n"); _vlcDriftAt = DateTime.MinValue; } catch (Exception) { }   // dziennik od nowa dla tego filmu
                     AbLearnUserVolume(vol.Value); AbNewSource(tv != null ? tv.Name : System.IO.Path.GetFileNameWithoutExtension(path), tv != null);   // 🎚 nowy pomiar zintegrowany dla nowego filmu/kanalu
                     mp.Play(media);
+                    TvZnak(tv != null && curRecFile == null);
                 }
                 long resume = current != null ? ResumeAt(current.Pos, current.Len) : 0;
                 bool forced = _forceResume; _forceResume = false;   // "wznow bez pytania" tylko dla filmu wlaczonego zaraz po restarcie odtwarzacza

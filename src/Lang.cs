@@ -2238,6 +2238,7 @@ namespace Velivo
             { "Start", "Home" },
             { "Wszystkie kanały", "All channels" },
             { "Velivo TV – polskie darmowe", "Velivo TV – free Polish channels" },
+            { "📺 Kanał włączono w innym programie Velivo – tu zatrzymany (dostawca liczy każde połączenie)", "📺 The channel was started in another Velivo program – stopped here (the provider counts every connection)" },
             { "Zostało ", "Left: " },
             { "←↑→↓ wybór   ·   Enter – oglądaj   ·   Esc – wstecz / wyjście   ·   Home – Kanapa", "←↑→↓ select   ·   Enter – watch   ·   Esc – back / exit   ·   Home – Couch" },
             { "▶ Wznów (Enter)", "▶ Resume (Enter)" },

@@ -34,7 +34,7 @@ namespace VelivoPrivacy
             {
                 ["op"] = "wlacz", ["tunel"] = "velivo", ["lan"] = Vpn.LanAktywnej(),
                 ["endpointy"] = new JsonArray(ep.Distinct().Select(x => (JsonNode)x).ToArray()),
-                ["iptv"] = new JsonArray(ip.Select(u => (JsonNode)(((u >> 24) & 255) + "." + ((u >> 16) & 255) + "." + ((u >> 8) & 255) + "." + (u & 255))).ToArray()),
+                ["iptv"] = new JsonArray(ip.Select(x => (JsonNode)x.ToString()).ToArray()),
                 ["aplikacje"] = new JsonArray(Programy().Select(x => (JsonNode)x).ToArray())
             };
             var o = await Ochrona.Wyslij(req, 15000);

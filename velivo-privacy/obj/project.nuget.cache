@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "dgSpecHash": "2UxqcSu0/sQ=",
+  "success": true,
+  "projectFilePath": "/home/user/Velivo-1.22/velivo-privacy/VelivoPrivacy.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/system.security.cryptography.protecteddata/9.0.0/system.security.cryptography.protecteddata.9.0.0.nupkg.sha512",
+    "/root/.nuget/packages/system.serviceprocess.servicecontroller/9.0.0/system.serviceprocess.servicecontroller.9.0.0.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.windowsdesktop.app.ref/10.0.15/microsoft.windowsdesktop.app.ref.10.0.15.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1510",
+      "level": "Warning",
+      "message": "PackageReference System.Security.Cryptography.ProtectedData will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary.",
+      "projectPath": "/home/user/Velivo-1.22/velivo-privacy/VelivoPrivacy.csproj",
+      "warningLevel": 1,
+      "filePath": "/home/user/Velivo-1.22/velivo-privacy/VelivoPrivacy.csproj",
+      "libraryId": "System.Security.Cryptography.ProtectedData",
+      "targetGraphs": [
+        "net10.0-windows7.0"
+      ]
+    }
+  ]
+}

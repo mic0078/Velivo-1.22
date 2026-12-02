@@ -29,7 +29,7 @@ namespace VelivoPrivacy
         public bool Lan;                                           // „Sieć domowa wprost” (świadoma opcja)
         public string Tunel = "velivo";
         public List<string> Endpointy = new List<string>();        // „ip:port” serwera WARP (zestawianie tunelu)
-        public List<string> Iptv = new List<string>();             // adresy IPv4 serwerów dostawcy (jawna lista wyjątków)
+        public List<string> Iptv = new List<string>();             // adresy IPv4 i IPv6 serwerów dostawcy (jawna lista wyjątków)
         public List<string> Aplikacje = new List<string>();        // programy Velivo, które łączą się z dostawcą
     }
 
@@ -63,9 +63,9 @@ namespace VelivoPrivacy
             foreach (var v6 in new[] { false, true })
                 foreach (var p in PortyDns)
                     l.Add(new Regula { Nazwa = "DNS poza tunelem " + p + (v6 ? " v6" : " v4"), Akcja = Akcja.Blokuj, V6 = v6, Waga = WDns, Port = p });
-            foreach (var ip in k.Iptv.Where(x => IPAddress.TryParse(x, out var a) && a.AddressFamily == AddressFamily.InterNetwork))
+            foreach (var ip in k.Iptv.Where(x => IPAddress.TryParse(x, out _)))
                 foreach (var app in k.Aplikacje)
-                    l.Add(new Regula { Nazwa = "IPTV " + ip, Akcja = Akcja.Zezwol, Waga = WIptv, Adres = B(ip), Prefiks = 32, Aplikacja = app });
+                    l.Add(new Regula { Nazwa = "IPTV " + ip, Akcja = Akcja.Zezwol, V6 = B(ip).Length == 16, Waga = WIptv, Adres = B(ip), Prefiks = B(ip).Length * 8, Aplikacja = app });
             if (k.Lan)
             {
                 foreach (var s in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4", "255.255.255.255/32" })

@@ -95,16 +95,16 @@ namespace VelivoPrivacy
             };
             return new HttpClient(h) { Timeout = t };
         }
-        static async Task<System.Net.IPAddress[]> Doh(string host)
+        static async Task<System.Net.IPAddress[]> Doh(string host, string typ = "A")
         {
             using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             foreach (var srv in new[] { "1.1.1.1", "1.0.0.1" })
                 try
                 {
-                    var req = new HttpRequestMessage(HttpMethod.Get, "https://" + srv + "/dns-query?name=" + Uri.EscapeDataString(host) + "&type=A");
+                    var req = new HttpRequestMessage(HttpMethod.Get, "https://" + srv + "/dns-query?name=" + Uri.EscapeDataString(host) + "&type=" + typ);
                     req.Headers.TryAddWithoutValidation("Accept", "application/dns-json");
                     using var j = System.Text.Json.JsonDocument.Parse(await (await c.SendAsync(req)).Content.ReadAsStringAsync());
-                    var l = j.RootElement.TryGetProperty("Answer", out var a) ? a.EnumerateArray().Where(x => x.GetProperty("type").GetInt32() == 1).Select(x => System.Net.IPAddress.Parse(x.GetProperty("data").GetString())).ToArray() : new System.Net.IPAddress[0];
+                    var l = j.RootElement.TryGetProperty("Answer", out var a) ? a.EnumerateArray().Where(x => x.GetProperty("type").GetInt32() == (typ == "AAAA" ? 28 : 1)).Select(x => System.Net.IPAddress.Parse(x.GetProperty("data").GetString())).ToArray() : new System.Net.IPAddress[0];
                     if (l.Length > 0) return l;
                 }
                 catch (Exception) { }
@@ -181,55 +181,64 @@ namespace VelivoPrivacy
             return h.Take(30).ToArray();
         }
 
-        static uint Ip(System.Net.IPAddress a) { var b = a.GetAddressBytes(); return (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]); }
-        static string Txt(uint v, int p) => (v >> 24) + "." + (v >> 16 & 255) + "." + (v >> 8 & 255) + "." + (v & 255) + "/" + p;
-        // lista AllowedIPs bez podanych adresów (każdy zakres dzielony na połowy, aż adres zostanie poza nim)
-        static string Bez(string lista, System.Collections.Generic.IEnumerable<uint> ipy)
+        // lista AllowedIPs bez podanych adresów IPv4 i IPv6 (każdy zakres dzielony na połowy, aż adres zostanie poza nim)
+        static UInt128 Num(byte[] b) { UInt128 v = 0; foreach (var x in b) v = (v << 8) | x; return v; }
+        static string Txt(UInt128 v, int p, int bity)
         {
-            var v4 = new System.Collections.Generic.List<(uint a, int p)>(); var inne = new System.Collections.Generic.List<string>();
+            var b = new byte[bity / 8]; for (int i = b.Length - 1; i >= 0; i--) { b[i] = (byte)(v & 255); v >>= 8; }
+            return new System.Net.IPAddress(b) + "/" + p;
+        }
+        static string Bez(string lista, System.Collections.Generic.IEnumerable<System.Net.IPAddress> ipy)
+        {
+            var zak = new System.Collections.Generic.List<(UInt128 a, int p, int bity)>(); var inne = new System.Collections.Generic.List<string>();
             foreach (var c in lista.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
             {
                 var q = c.Split('/');
-                if (q.Length == 2 && System.Net.IPAddress.TryParse(q[0], out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) v4.Add((Ip(a), int.Parse(q[1]))); else inne.Add(c);
+                if (q.Length == 2 && System.Net.IPAddress.TryParse(q[0], out var a) && int.TryParse(q[1], out var pr)) { var bb = a.GetAddressBytes(); zak.Add((Num(bb), pr, bb.Length * 8)); } else inne.Add(c);
             }
-            foreach (var ip in ipy)
+            foreach (var adr in ipy)
             {
-                var nowe = new System.Collections.Generic.List<(uint a, int p)>();
-                foreach (var (a, p) in v4)
+                var bb = adr.GetAddressBytes(); var ip = Num(bb); int bity = bb.Length * 8;
+                var nowe = new System.Collections.Generic.List<(UInt128 a, int p, int bity)>();
+                foreach (var (a, p, bt) in zak)
                 {
-                    uint m = p == 0 ? 0 : uint.MaxValue << (32 - p);
-                    if ((ip & m) != a) { nowe.Add((a, p)); continue; }
-                    for (int pp = p + 1; pp <= 32; pp++)
+                    UInt128 pelna = bity == 32 ? uint.MaxValue : UInt128.MaxValue;
+                    UInt128 m = p == 0 ? 0 : (pelna << (bity - p)) & pelna;
+                    if (bt != bity || (ip & m) != a) { nowe.Add((a, p, bt)); continue; }
+                    for (int pp = p + 1; pp <= bity; pp++)
                     {
-                        uint bit = 1u << (32 - pp), mm = uint.MaxValue << (32 - pp);
-                        nowe.Add((((ip & mm) ^ bit), pp));   // połowa bez adresu
+                        UInt128 bit = (UInt128)1 << (bity - pp), mm = (pelna << (bity - pp)) & pelna;
+                        nowe.Add((((ip & mm) ^ bit), pp, bity));   // połowa bez adresu
                     }
                 }
-                v4 = nowe;
+                zak = nowe;
             }
-            return string.Join(", ", v4.Select(x => Txt(x.a, x.p)).Concat(inne));
+            return string.Join(", ", zak.Select(x => Txt(x.a, x.p, x.bity)).Concat(inne));
         }
 
-        // adresy serwerów dostawcy TV (IPv4): z DNS, a gdy DNS nie odpowiada (np. Kill Switch przy zerwanym tunelu) - ostatni dobry zestaw z pliku
-        internal static async Task<System.Collections.Generic.HashSet<uint>> IptvAdresy()
+        // adresy serwerów dostawcy TV (IPv4 i IPv6) - z DNS operatora I z DNS Cloudflare (tunel pyta 1.1.1.1, a dostawca może tam podawać inne serwery);
+        // gdy DNS nie odpowiada (np. Kill Switch przy zerwanym tunelu) - ostatni dobry zestaw z pliku
+        internal static async Task<System.Collections.Generic.List<System.Net.IPAddress>> IptvAdresy()
         {
-            var ipy = new System.Collections.Generic.HashSet<uint>(); var cache = Path.Combine(Dir, "iptv-adresy.txt");
-            foreach (var h in SerweryTv())
-                try
+            var ipy = new System.Collections.Generic.HashSet<System.Net.IPAddress>(); var cache = Path.Combine(Dir, "iptv-adresy.txt");
+            await Task.WhenAll(SerweryTv().Select(async h =>
+            {
+                var a = new System.Collections.Generic.List<System.Net.IPAddress>();
+                if (System.Net.IPAddress.TryParse(h, out var jeden)) a.Add(jeden);
+                else
                 {
-                    System.Net.IPAddress[] a;
-                    if (System.Net.IPAddress.TryParse(h, out var jeden)) a = new[] { jeden };
-                    else try { a = await System.Net.Dns.GetHostAddressesAsync(h); } catch (Exception) { a = await Doh(h); }
-                    foreach (var x in a.Where(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)) ipy.Add(Ip(x));
+                    try { a.AddRange(await System.Net.Dns.GetHostAddressesAsync(h)); } catch (Exception) { }
+                    foreach (var typ in new[] { "A", "AAAA" }) try { a.AddRange(await Doh(h, typ)); } catch (Exception) { }
                 }
-                catch (Exception) { }
+                lock (ipy) foreach (var x in a.Where(x => !x.IsIPv6LinkLocal)) ipy.Add(x.IsIPv4MappedToIPv6 ? x.MapToIPv4() : x);
+            }));
             try
             {
-                if (ipy.Count > 0) File.WriteAllLines(cache, ipy.Select(u => ((u >> 24) & 255) + "." + ((u >> 16) & 255) + "." + ((u >> 8) & 255) + "." + (u & 255)));
-                else if (File.Exists(cache)) foreach (var l in File.ReadAllLines(cache)) if (System.Net.IPAddress.TryParse(l.Trim(), out var ip)) ipy.Add(Ip(ip));
+                if (ipy.Count > 0) File.WriteAllLines(cache, ipy.Select(x => x.ToString()));
+                else if (File.Exists(cache)) foreach (var l in File.ReadAllLines(cache)) if (System.Net.IPAddress.TryParse(l.Trim(), out var ip)) ipy.Add(ip);
             }
             catch (Exception) { }
-            return ipy;
+            return ipy.ToList();
         }
 
         static async Task<string> Przygotuj()

@@ -20,7 +20,6 @@ namespace VelivoPrivacy
         public ushort Port;                         // zdalny port, 0 = każdy
         public byte Protokol;                       // 6 TCP, 17 UDP, 0 = każdy
         public ulong Luid;                          // interfejs lokalny, 0 = każdy
-        public string Aplikacja;                    // pełna ścieżka programu, null = każdy
     }
 
     internal sealed class Konfiguracja
@@ -30,7 +29,6 @@ namespace VelivoPrivacy
         public string Tunel = "velivo";
         public List<string> Endpointy = new List<string>();        // „ip:port” serwera WARP (zestawianie tunelu)
         public List<string> Iptv = new List<string>();             // adresy IPv4 i IPv6 serwerów dostawcy (jawna lista wyjątków)
-        public List<string> Aplikacje = new List<string>();        // programy Velivo, które łączą się z dostawcą
     }
 
     internal static class Polityka
@@ -64,8 +62,7 @@ namespace VelivoPrivacy
                 foreach (var p in PortyDns)
                     l.Add(new Regula { Nazwa = "DNS poza tunelem " + p + (v6 ? " v6" : " v4"), Akcja = Akcja.Blokuj, V6 = v6, Waga = WDns, Port = p });
             foreach (var ip in k.Iptv.Where(x => IPAddress.TryParse(x, out _)))
-                foreach (var app in k.Aplikacje)
-                    l.Add(new Regula { Nazwa = "IPTV " + ip, Akcja = Akcja.Zezwol, V6 = B(ip).Length == 16, Waga = WIptv, Adres = B(ip), Prefiks = B(ip).Length * 8, Aplikacja = app });
+                l.Add(new Regula { Nazwa = "IPTV " + ip, Akcja = Akcja.Zezwol, V6 = B(ip).Length == 16, Waga = WIptv, Adres = B(ip), Prefiks = B(ip).Length * 8 });   // tylko adres dostawcy (bez warunku programu - identyfikator programu w WFP potrafi zawieść i odciąć TV)
             if (k.Lan)
             {
                 foreach (var s in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4", "255.255.255.255/32" })
@@ -80,6 +77,6 @@ namespace VelivoPrivacy
 
         // zestaw startowy (BOOTTIME): tylko to, co potrzebne przed startem usługi - blokada, pętla zwrotna, DHCP i (opcja) sieć lokalna; bez interfejsów i programów
         internal static List<Regula> ZbudujStart(Konfiguracja k) =>
-            Zbuduj(new Konfiguracja { Wlaczona = true, Lan = k.Lan }, 0).Where(r => r.Aplikacja == null && r.Luid == 0 && !r.Nazwa.StartsWith("zestawienie")).ToList();
+            Zbuduj(new Konfiguracja { Wlaczona = true, Lan = k.Lan }, 0).Where(r => r.Luid == 0 && !r.Nazwa.StartsWith("zestawienie")).ToList();
     }
 }

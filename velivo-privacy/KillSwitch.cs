@@ -14,17 +14,6 @@ namespace VelivoPrivacy
         internal static async Task<JsonObject> Stan() => await Ochrona.Wyslij(new JsonObject { ["op"] = "status" });
         internal static async Task<bool> Aktywny() { try { return (bool?)(await Stan())?["wlaczona"] == true; } catch (Exception) { return false; } }
 
-        static IEnumerable<string> Programy()
-        {
-            foreach (var pid in new[] { "Velivo", "VelivoOdtwarzacz", "VelivoTV" })
-            {
-                string exe = null;
-                try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy\" + pid); exe = k?.GetValue("Exe") as string; } catch (Exception) { }
-                if (!string.IsNullOrEmpty(exe) && File.Exists(exe)) yield return exe;
-            }
-            if (Environment.ProcessPath is string ja) yield return ja;   // ten program przekazuje telewizję łączem domu
-        }
-
         // włącza albo odświeża Kill Switch; „dodatkowe” = endpointy, które mają być dozwolone obok obecnego (zmiana lokalizacji)
         internal static async Task<(bool ok, string tekst)> Zastosuj(IEnumerable<string> dodatkowe = null)
         {
@@ -35,8 +24,7 @@ namespace VelivoPrivacy
             {
                 ["op"] = "wlacz", ["tunel"] = "velivo", ["lan"] = Vpn.LanAktywnej(),
                 ["endpointy"] = new JsonArray(ep.Distinct().Select(x => (JsonNode)x).ToArray()),
-                ["iptv"] = new JsonArray(ip.Select(x => (JsonNode)x.ToString()).ToArray()),
-                ["aplikacje"] = new JsonArray(Programy().Select(x => (JsonNode)x).ToArray())
+                ["iptv"] = new JsonArray(ip.Select(x => (JsonNode)x.ToString()).ToArray())
             };
             var o = await Ochrona.Wyslij(req, 15000);
             return ((bool?)o?["ok"] == true, (string)o?["blad"] ?? "");

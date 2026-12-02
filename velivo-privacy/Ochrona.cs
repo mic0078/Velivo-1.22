@@ -57,7 +57,6 @@ namespace VelivoPrivacy
                 _k = new Konfiguracja { Wlaczona = (bool?)j["wlaczona"] ?? false, Lan = (bool?)j["lan"] ?? false, Tunel = (string)j["tunel"] ?? "velivo" };
                 foreach (var x in j["endpointy"]?.AsArray() ?? new JsonArray()) _k.Endpointy.Add((string)x);
                 foreach (var x in j["iptv"]?.AsArray() ?? new JsonArray()) _k.Iptv.Add((string)x);
-                foreach (var x in j["aplikacje"]?.AsArray() ?? new JsonArray()) _k.Aplikacje.Add((string)x);
                 _wlasciciel = (string)j["wlasciciel"] ?? "";
             }
             catch (Exception ex) { Log("odczyt ustawień: " + ex.Message); }
@@ -67,7 +66,7 @@ namespace VelivoPrivacy
         {
             Directory.CreateDirectory(Dir);
             var j = new JsonObject { ["wlaczona"] = _k.Wlaczona, ["lan"] = _k.Lan, ["tunel"] = _k.Tunel, ["wlasciciel"] = _wlasciciel,
-                ["endpointy"] = new JsonArray(_k.Endpointy.Select(x => (JsonNode)x).ToArray()), ["iptv"] = new JsonArray(_k.Iptv.Select(x => (JsonNode)x).ToArray()), ["aplikacje"] = new JsonArray(_k.Aplikacje.Select(x => (JsonNode)x).ToArray()) };
+                ["endpointy"] = new JsonArray(_k.Endpointy.Select(x => (JsonNode)x).ToArray()), ["iptv"] = new JsonArray(_k.Iptv.Select(x => (JsonNode)x).ToArray()) };
             var tmp = Plik + ".tmp"; File.WriteAllText(tmp, j.ToJsonString()); File.Move(tmp, Plik, true);
         }
 
@@ -143,9 +142,7 @@ namespace VelivoPrivacy
                     var k = new Konfiguracja { Wlaczona = true, Lan = (bool?)j["lan"] ?? false, Tunel = (string)j["tunel"] ?? "velivo" };
                     foreach (var x in j["endpointy"]?.AsArray() ?? new JsonArray()) k.Endpointy.Add((string)x);
                     foreach (var x in j["iptv"]?.AsArray() ?? new JsonArray()) k.Iptv.Add((string)x);
-                    foreach (var x in j["aplikacje"]?.AsArray() ?? new JsonArray()) k.Aplikacje.Add((string)x);
                     if (k.Tunel.Length == 0 || k.Tunel.Length > 64) return Stan("nieprawidłowa nazwa tunelu");
-                    k.Aplikacje = k.Aplikacje.Where(a => File.Exists(a) && Path.GetFileName(a).StartsWith("Velivo", StringComparison.OrdinalIgnoreCase)).ToList();   // wyjątek IPTV tylko dla programów Velivo
                     if (LuidTunelu(k.Tunel) == 0) return Stan("tunel „" + k.Tunel + "” nie działa - najpierw włącz VPN (inaczej internet stanąłby od razu)");
                     lock (L) { _k = k; Zapisz(); }
                     Zastosuj(); return Stan();

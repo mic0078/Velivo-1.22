@@ -225,7 +225,7 @@ namespace VelivoPrivacy
             bool v = Vpn.Dziala;
             bool tv = on || v && Vpn.TvDom; if (tv != _tv) { _tv = tv; Program.Znak(tv); }   // VPN: telewizja Velivo przez ten program, łączem domu
             ((TextBlock)vpnBtn.Child).Text = v ? "⚪ Wyłącz VPN" : "🟢 Włącz VPN";
-            stan.Text = (v ? "🟢 VPN włączony – cały komputer ukryty\n" : Vpn.MaConf ? "⚪ VPN wyłączony\n" : "⚪ VPN: brak pliku .conf\n") + (on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : "⚪ Telewizja przez pośrednika: wyłączone");
+            stan.Text = (v ? "🟢 VPN włączony – cały komputer ukryty\n" : Vpn.MaConf ? "⚪ VPN wyłączony\n" : "⚪ VPN: brak pliku .conf\n") + (on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : tv ? "🟢 Telewizja Velivo łączem domu – dostawca widzi adres domu" : "⚪ Telewizja przez pośrednika: wyłączone");
             stan.Foreground = on || v ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;
             ruch.Text = "Przesłane przez pośrednika: " + (Interlocked.Read(ref Posrednik.Bajty) / 1048576.0).ToString("0.0") + " MB" + (Posrednik.Ostatni.Length > 0 ? "\nOstatnio: " + Posrednik.Ostatni : "");
         }

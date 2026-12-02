@@ -13,7 +13,7 @@ namespace VelivoPrivacy
         static readonly Guid Universal = new Guid("eebecc03-ced4-4380-819a-2734397b2b74");
         static readonly Guid LConn4 = new Guid("c38d57d1-05a7-4c33-904f-7fbceee60e82"), LConn6 = new Guid("4a72393b-319f-44bc-84c3-ba54dcb3b6b4");
         static readonly Guid FAddr = new Guid("b235ae9a-1d64-49b8-a44c-5ff3d9095045"), FPort = new Guid("c35a604d-d22b-4e1a-91b4-68f674ee674b"),
-            FIface = new Guid("4cd62a49-59c3-4969-b7f3-bda5d32890a4"), FApp = new Guid("d78e1e87-8644-4ea5-9437-d809ecefc971"), FProto = new Guid("3971ef2b-623e-4f9a-8cb1-6e79b806b9a7");
+            FIface = new Guid("4cd62a49-59c3-4969-b7f3-bda5d32890a4"), FProto = new Guid("3971ef2b-623e-4f9a-8cb1-6e79b806b9a7");
         internal const string Prefiks = "Velivo Privacy: ";
 
         [StructLayout(LayoutKind.Sequential)] struct Display { public IntPtr Name, Desc; }
@@ -47,18 +47,16 @@ namespace VelivoPrivacy
         [DllImport(Dll)] static extern uint FwpmFilterEnum0(IntPtr engine, IntPtr h, uint n, out IntPtr entries, out uint returned);
         [DllImport(Dll)] static extern uint FwpmFilterDestroyEnumHandle0(IntPtr engine, IntPtr h);
         [DllImport(Dll)] static extern void FwpmFreeMemory0(ref IntPtr p);
-        [DllImport(Dll)] static extern uint FwpmGetAppIdFromFileName0(string file, out IntPtr appId);
 
         static void Ok(uint rc, string co) { if (rc != 0) throw new InvalidOperationException(co + ": błąd WFP 0x" + rc.ToString("X8")); }
 
         sealed class Pamiec : IDisposable
         {
-            readonly List<IntPtr> _l = new List<IntPtr>(); readonly List<IntPtr> _wfp = new List<IntPtr>();
+            readonly List<IntPtr> _l = new List<IntPtr>();
             public IntPtr Alloc(int n) { var p = Marshal.AllocHGlobal(n); _l.Add(p); return p; }
             public IntPtr Str(string s) { var p = Marshal.StringToHGlobalUni(s); _l.Add(p); return p; }
             public IntPtr U64(ulong v) { var p = Alloc(8); Marshal.WriteInt64(p, (long)v); return p; }
-            public void Wfp(IntPtr p) => _wfp.Add(p);
-            public void Dispose() { foreach (var p in _l) Marshal.FreeHGlobal(p); foreach (var p0 in _wfp) { var p = p0; FwpmFreeMemory0(ref p); } }
+            public void Dispose() { foreach (var p in _l) Marshal.FreeHGlobal(p); }
         }
 
 
@@ -82,11 +80,6 @@ namespace VelivoPrivacy
             if (r.Port != 0) c.Add(new Cond { Field = FPort, Match = 0, Val = new Value { Type = 2, V = r.Port } });
             if (r.Protokol != 0) c.Add(new Cond { Field = FProto, Match = 0, Val = new Value { Type = 1, V = r.Protokol } });
             if (r.Luid != 0) c.Add(new Cond { Field = FIface, Match = 0, Val = new Value { Type = 4, V = (ulong)(long)m.U64(r.Luid) } });
-            if (r.Aplikacja != null)
-            {
-                Ok(FwpmGetAppIdFromFileName0(r.Aplikacja, out var blob), "identyfikator programu " + r.Aplikacja); m.Wfp(blob);
-                c.Add(new Cond { Field = FApp, Match = 0, Val = new Value { Type = 12, V = (ulong)(long)blob } });
-            }
             ile = (uint)c.Count; if (c.Count == 0) return IntPtr.Zero;
             var arr = m.Alloc(c.Count * Marshal.SizeOf<Cond>());
             for (int i = 0; i < c.Count; i++) Marshal.StructureToPtr(c[i], arr + i * Marshal.SizeOf<Cond>(), false);

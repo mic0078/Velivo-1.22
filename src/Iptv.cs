@@ -95,7 +95,7 @@ namespace Velivo
             public int RecBefore { get; set; } = 2;    // zapas nagrywania: minut przed poczatkiem audycji
             public int RecAfter { get; set; } = 10;    // i po jej koncu (audycje sie przeciagaja)
             public bool WatchFromRec { get; set; }   // ogladanie nagrywanego kanalu z pliku nagrania (jedno polaczenie, pauza i cofanie) - opcja
-            public bool PauseRelease { get; set; }   // po 5 min pauzy zwolnij polaczenie z dostawca - opcja  // zapas bufora kanalow na zywo (s); 1 = jak VLC
+            public bool PauseKeep { get; set; }   // pauza trzyma polaczenie z dostawca (domyslnie: po 5 min pauzy zwolnione - komputer nie liczy sie jako ogladajace urzadzenie)  // zapas bufora kanalow na zywo (s); 1 = jak VLC
             public bool InfoOnMove { get; set; } = true;   // pasek informacji pokazuje sie przy ruchu myszy (inaczej tylko klawisz I)
             public int InfoSec { get; set; } = 5;        // pasek informacji o programie: znika po tylu sekundach; 0 = tylko na zadanie (klawisz I)
             public int InfoAlpha { get; set; } = 85;     // nieprzezroczystosc paska informacji (%)

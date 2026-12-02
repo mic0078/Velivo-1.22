@@ -2282,8 +2282,8 @@ namespace Velivo
                 cm.Items.Add(new MenuItem { Header = L.T("Opcje połączenia:"), IsEnabled = false });
                 var o1 = new MenuItem { Header = L.T("Nagrywany kanał oglądaj z nagrania (jedno połączenie, pauza i cofanie)"), IsCheckable = true, IsChecked = IptvSt.WatchFromRec };
                 o1.Click += (q, w2) => { IptvSt.WatchFromRec = !IptvSt.WatchFromRec; SaveIptv(IptvSt); };
-                var o2 = new MenuItem { Header = L.T("Po 5 min pauzy zwolnij połączenie z dostawcą"), IsCheckable = true, IsChecked = IptvSt.PauseRelease };
-                o2.Click += (q, w2) => { IptvSt.PauseRelease = !IptvSt.PauseRelease; SaveIptv(IptvSt); };
+                var o2 = new MenuItem { Header = L.T("Po 5 min pauzy zwolnij połączenie z dostawcą"), IsCheckable = true, IsChecked = !IptvSt.PauseKeep };
+                o2.Click += (q, w2) => { IptvSt.PauseKeep = !IptvSt.PauseKeep; SaveIptv(IptvSt); };
                 cm.Items.Add(o1); cm.Items.Add(o2);
                 cm.Items.Add(new Separator());
                 // zapas bufora: wiecej = mniej przyciec, ale troche wieksze opoznienie i wolniejsze przelaczanie
@@ -2675,7 +2675,7 @@ namespace Velivo
                 if (pth != null && _iptvPlaying.ContainsKey(pth) && IptvSt.WatchFromRec && curRecFile == null && !userStopped && mp.State == VLCState.Playing && RecFileFor(pth) != null)
                 { recResume = -1; _vlcLoad(_playIndex); return; }
                 // opcja: dluga pauza na zywo - polaczenie z dostawca zwolnione (▶ laczy ponownie)
-                if (pth != null && _iptvPlaying.ContainsKey(pth) && mp.State == VLCState.Paused && curRecFile == null && IptvSt.PauseRelease && (DateTime.Now - pausedAt).TotalMinutes >= 5)
+                if (pth != null && _iptvPlaying.ContainsKey(pth) && mp.State == VLCState.Paused && curRecFile == null && !IptvSt.PauseKeep && (DateTime.Now - pausedAt).TotalMinutes >= 5)
                 { userStopped = true; vlcRun(() => mp.Stop()); showOsd(L.T("⏸ Połączenie z dostawcą zwolnione po 5 min pauzy – ▶ wznawia")); return; }
                 if (pth == null || !_iptvPlaying.ContainsKey(pth) || userStopped || mp.State == VLCState.Paused) { lastTvProgress = DateTime.Now; return; }
                 // bez samoczynnych „naprawiaczy” dźwięku (przełączanie ścieżki, kanał od nowa) - same rozjeżdżały dźwięk; zostaje tylko zapis różnicy do vlc.log (co 30 s)

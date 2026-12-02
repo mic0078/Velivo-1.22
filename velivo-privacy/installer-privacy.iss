@@ -54,6 +54,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\VelivoPrivacy.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+Filename: "{app}\VelivoPrivacy.exe"; Parameters: "--odinstaluj-usluge"; Flags: waituntilterminated; RunOnceId: "UsunOchrone"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoPrivacy.exe"; Flags: runhidden; RunOnceId: "Zamknij"
 Filename: "{sys}\reg.exe"; Parameters: "add HKCU\Software\Velivo\Wspolne /v privacy /d 0 /f"; Flags: runhidden; RunOnceId: "TvWprost"
 

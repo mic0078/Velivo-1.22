@@ -41,6 +41,7 @@ namespace VelivoPrivacy
             if (dom) t = Regex.Replace(t, @"(?im)^\s*AllowedIPs\s*=.*$", "AllowedIPs = " + BezDomu);
             nazwa = string.Concat((nazwa ?? Path.GetFileNameWithoutExtension(plik)).Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
             Directory.CreateDirectory(Lok); File.WriteAllText(Path.Combine(Lok, nazwa + ".conf"), t);
+            File.WriteAllText(Path.Combine(Lok, nazwa + ".lan"), dom ? "1" : "0");   // „Sieć domowa wprost” tej lokalizacji - Kill Switch zachowuje tę samą decyzję
             Ustaw(nazwa);
             return "✅ Wczytano lokalizację: " + nazwa + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
         }
@@ -50,11 +51,32 @@ namespace VelivoPrivacy
         internal static async Task<string> Wybierz(string nazwa, Action<string> postep)
         {
             bool byl = Dziala;
+            var nowe = await Endpointy(Path.Combine(Lok, nazwa + ".conf"));
+            if (await KillSwitch.Aktywny() && !(await KillSwitch.Zastosuj(nowe)).ok) return "❌ Kill Switch: nie udało się przygotować połączenia z nową lokalizacją – lokalizacji nie zmieniam (internet zostaje zablokowany tylko, gdy VPN padnie).";   // nowy serwer WARP musi być dozwolony ZANIM stary tunel zniknie
             if (byl) await Wylacz(postep);
             Ustaw(nazwa);
             return byl ? await Wlacz(postep) : "Wybrano: " + nazwa + " – kliknij „🟢 Włącz VPN”.";
         }
-        internal static void Usun(string nazwa) { File.Delete(Path.Combine(Lok, nazwa + ".conf")); }
+        internal static void Usun(string nazwa) { File.Delete(Path.Combine(Lok, nazwa + ".conf")); File.Delete(Path.Combine(Lok, nazwa + ".lan")); }
+        internal static bool LanAktywnej() { try { return File.ReadAllText(Path.Combine(Lok, Aktywna + ".lan")).Trim() != "0"; } catch (Exception) { return true; } }   // starsze lokalizacje: sieć domowa wprost (domyślnie)
+
+        // „host:port” z pliku .conf (serwer WARP) - potrzebne Kill Switchowi do zestawienia tunelu
+        internal static async Task<System.Collections.Generic.List<string>> Endpointy(string plik)
+        {
+            var w = new System.Collections.Generic.List<string>();
+            try
+            {
+                foreach (Match m in Regex.Matches(File.ReadAllText(plik), @"(?im)^\s*Endpoint\s*=\s*(\S+)\s*$"))
+                {
+                    var e = m.Groups[1].Value; var i = e.LastIndexOf(':'); if (i <= 0) continue; var h = e.Substring(0, i).Trim('[', ']');
+                    if (System.Net.IPAddress.TryParse(h, out _)) { w.Add(e); continue; }
+                    System.Net.IPAddress[] a; try { a = await System.Net.Dns.GetHostAddressesAsync(h); } catch (Exception) { a = await Doh(h); }
+                    foreach (var x in a) w.Add(x + e.Substring(i));
+                }
+            }
+            catch (Exception) { }
+            return w;
+        }
 
         // 🧭 sieć z filtrem DNS (np. Virgin Web Safe) nie znajduje adresów VPN - adres z szyfrowanego DNS Cloudflare (1.1.1.1, po samym IP), połączenie wprost na ten adres
         static HttpClient Klient(TimeSpan t)
@@ -117,6 +139,7 @@ namespace VelivoPrivacy
         // ✨ darmowy VPN: Velivo samo zakłada darmowe konto Cloudflare WARP (bez e-maila i opłat) i tworzy plik WireGuard - strony i dostawcy widzą adres Cloudflare
         internal static async Task<string> Utworz(bool dom, Action<string> postep)
         {
+            if (await KillSwitch.Aktywny()) return "❌ Kill Switch jest włączony – nie wpuszcza połączenia z Cloudflare. Wyłącz go na czas tworzenia nowego VPN, potem włącz od nowa.";
             var b = await Silnik(postep); if (b != null) return b;
             postep("Tworzę darmowy VPN (Cloudflare WARP)…");
             var priv = await Task.Run(() => Uruchom("genkey")); var pub = await Task.Run(() => Uruchom("pubkey", priv + "\n"));
@@ -187,11 +210,10 @@ namespace VelivoPrivacy
             return string.Join(", ", v4.Select(x => Txt(x.a, x.p)).Concat(inne));
         }
 
-        static async Task<string> Przygotuj()
+        // adresy serwerów dostawcy TV (IPv4): z DNS, a gdy DNS nie odpowiada (np. Kill Switch przy zerwanym tunelu) - ostatni dobry zestaw z pliku
+        internal static async Task<System.Collections.Generic.HashSet<uint>> IptvAdresy()
         {
-            var t = File.ReadAllText(Path.Combine(Lok, Aktywna + ".conf"));
-            if (!TvDom) { File.WriteAllText(Conf, t); return ""; }
-            var ipy = new System.Collections.Generic.HashSet<uint>();
+            var ipy = new System.Collections.Generic.HashSet<uint>(); var cache = Path.Combine(Dir, "iptv-adresy.txt");
             foreach (var h in SerweryTv())
                 try
                 {
@@ -201,6 +223,20 @@ namespace VelivoPrivacy
                     foreach (var x in a.Where(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)) ipy.Add(Ip(x));
                 }
                 catch (Exception) { }
+            try
+            {
+                if (ipy.Count > 0) File.WriteAllLines(cache, ipy.Select(u => ((u >> 24) & 255) + "." + ((u >> 16) & 255) + "." + ((u >> 8) & 255) + "." + (u & 255)));
+                else if (File.Exists(cache)) foreach (var l in File.ReadAllLines(cache)) if (System.Net.IPAddress.TryParse(l.Trim(), out var ip)) ipy.Add(Ip(ip));
+            }
+            catch (Exception) { }
+            return ipy;
+        }
+
+        static async Task<string> Przygotuj()
+        {
+            var t = File.ReadAllText(Path.Combine(Lok, Aktywna + ".conf"));
+            if (!TvDom) { File.WriteAllText(Conf, t); return ""; }
+            var ipy = await IptvAdresy();
             var m = Regex.Match(t, @"(?im)^\s*AllowedIPs\s*=(.*)$");
             if (ipy.Count > 0 && m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy));
             File.WriteAllText(Conf, t);

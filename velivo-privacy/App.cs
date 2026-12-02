@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -19,6 +20,8 @@ namespace VelivoPrivacy
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Contains("--ochrona")) { System.ServiceProcess.ServiceBase.Run(new OchronaUsluga()); return; }   // 🧱 Kill Switch: ta sama aplikacja jako usługa (bez okien)
+            if (args.Length > 0 && (args[0] == "--zainstaluj-usluge" || args[0] == "--odinstaluj-usluge" || args[0] == "--odblokuj")) { Environment.Exit(Zarzadzanie.Uruchom(args)); return; }
             using var one = new Mutex(true, @"Local\VelivoPrivacy", out bool first);
             if (!first) { try { EventWaitHandle.OpenExisting(@"Local\VelivoPrivacy.Pokaz").Set(); } catch (Exception) { } return; }
             try { Posrednik.Start(); } catch (Exception ex) { MessageBox.Show("Port " + Posrednik.Port + " jest zajęty – Velivo Privacy nie może działać.\n" + ex.Message, "Velivo Privacy"); return; }
@@ -43,6 +46,59 @@ namespace VelivoPrivacy
         readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
         readonly CheckBox wl = new CheckBox(), dom = new CheckBox();
         Border vpnBtn;
+        readonly CheckBox ks = new CheckBox(); readonly TextBlock ksStan = new TextBlock(); int _tik; bool _ksBusy;
+
+        async Task OdswiezKs()
+        {
+            if (_ksBusy) return;
+            try { var (t, d) = await KillSwitch.Opis(); ksStan.Text = t; ks.IsChecked = d; } catch (Exception) { }
+        }
+
+        async Task PrzelaczKs()
+        {
+            _ksBusy = true;
+            try
+            {
+                if (ks.IsChecked == true)
+                {
+                    if (!Vpn.Dziala) { ks.IsChecked = false; wynik.Text = "❌ Najpierw włącz VPN – bez działającego tunelu Kill Switch zablokowałby internet od razu."; return; }
+                    if (!Ochrona.UslugaJest() || (string)(await KillSwitch.Stan())?["wersja"] != Ochrona.Wersja)
+                    {
+                        if (MessageBox.Show(this, "Kill Switch potrzebuje usługi Windows z prawami administratora (kopia programu w Program Files).\nWindows zapyta o zgodę. Zainstalować?", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { ks.IsChecked = false; return; }
+                        wynik.Text = "Instaluję usługę ochrony…";
+                        if (!await KillSwitch.ZainstalujUsluge()) { ks.IsChecked = false; wynik.Text = "❌ Usługa ochrony się nie zainstalowała (brak zgody administratora?). Nic nie zostało zablokowane."; return; }
+                    }
+                    var r = await KillSwitch.Zastosuj();
+                    wynik.Text = r.ok ? "✅ Kill Switch włączony." : "❌ Kill Switch: " + r.tekst;
+                }
+                else
+                {
+                    if (MessageBox.Show(this, "Wyłączyć Kill Switch?\nGdy VPN się zerwie, internet pójdzie z Twojego adresu domowego (Virgin Media).", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { ks.IsChecked = true; return; }
+                    var r = await KillSwitch.Wylacz();
+                    wynik.Text = r.ok ? "⚪ Kill Switch wyłączony." : "❌ " + r.tekst;
+                }
+            }
+            catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+            finally { _ksBusy = false; await OdswiezKs(); }
+        }
+
+        // awaryjnie: usuwa tylko filtry Velivo (jedno „Tak” w Windows) - działa także, gdy usługa jest uszkodzona
+        async Task Odblokuj()
+        {
+            if (MessageBox.Show(this, "Zdjąć blokadę internetu Velivo Privacy?\nUsunięte zostaną wyłącznie filtry Velivo (inne reguły Zapory zostają). Kill Switch będzie wyłączony.", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            wynik.Text = "Zdejmuję blokadę…";
+            var kod = await Task.Run(() => Zarzadzanie.Uruchom(new[] { "--odblokuj" }));
+            wynik.Text = kod == 0 ? "✅ Blokada zdjęta (usunięto tylko filtry Velivo)." : "❌ Nie udało się (brak zgody administratora? kod " + kod + ").";
+            await OdswiezKs();
+        }
+
+        // adres widziany z zewnątrz po IPv4 i IPv6 (przy wycieku zobaczysz tu swój adres Virgin Media)
+        async Task<string> SprawdzWyciek()
+        {
+            async Task<string> Pobierz(string url) { try { using var c = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) }; return (await c.GetStringAsync(url)).Trim(); } catch (Exception) { return null; } }
+            var v4 = await Pobierz("https://api.ipify.org"); var v6 = await Pobierz("https://api6.ipify.org");
+            return "IPv4: " + (v4 ?? "brak odpowiedzi") + "   |   IPv6: " + (v6 ?? "brak (nic nie wycieka albo brak IPv6)") + "\nAdres Cloudflare WARP zaczyna się zwykle od 104.28 / 2a09 – adres Virgin Media (np. 81.111…) oznacza wyciek.";
+        }
         readonly WrapPanel lok = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
 
         void Lokalizacje()
@@ -110,12 +166,34 @@ namespace VelivoPrivacy
             rv.Children.Add(vpnBtn = Przycisk("🟢 Włącz VPN", async () =>
             {
                 Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
-                try { wynik.Text = Vpn.Dziala ? await Vpn.Wylacz(pp) : await Vpn.Wlacz(pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                try
+                {
+                    if (Vpn.Dziala && await KillSwitch.Aktywny())
+                    {
+                        var d = MessageBox.Show(this, "Kill Switch jest włączony – po wyłączeniu VPN internet będzie ZABLOKOWANY.\n\nTak – wyłącz też Kill Switch (internet wróci na adres domu)\nNie – wyłącz tylko VPN (internet stanie, dopóki nie włączysz VPN)\nAnuluj – nic nie zmieniaj", "Velivo Privacy", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                        if (d == MessageBoxResult.Cancel) return;
+                        if (d == MessageBoxResult.Yes) { var k = await KillSwitch.Wylacz(); if (!k.ok) { wynik.Text = "❌ Nie udało się wyłączyć Kill Switcha: " + k.tekst; return; } }
+                    }
+                    wynik.Text = Vpn.Dziala ? await Vpn.Wylacz(pp) : await Vpn.Wlacz(pp);
+                    if (Vpn.Dziala && await KillSwitch.Aktywny()) { var k = await KillSwitch.Zastosuj(); if (!k.ok) wynik.Text += "  ⚠ Kill Switch: " + k.tekst; }   // nowy tunel - odświeżenie (adresy dostawcy, endpoint)
+                }
+                catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
             }));
             p.Children.Add(rv);
             p.Children.Add(T("🗺 Lokalizacja VPN – kliknij, żeby przełączyć (prawy przycisk: usuń). Kraj zależy od pliku: WARP = najbliższy, inne kraje – plik .conf z VPN w tym kraju.", 13, VelivoTlo.Szary));
             p.Children.Add(lok);
             Lokalizacje();
+            p.Children.Add(T("🧱 Kill Switch", 18));
+            p.Children.Add(T("Gdy VPN się zerwie, internet zostaje ZABLOKOWANY (nie przechodzi na Twój adres Virgin Media) – także po restarcie Windows, zanim ruszy ten program. Wyjątki tylko: sieć domowa (jeśli zaznaczona wyżej), serwery dostawcy TV i zestawienie tunelu. Filtry trzyma usługa Windows (jedno „Tak” przy pierwszym włączeniu); awaria programu ani usługi blokady nie zdejmuje.", 13, VelivoTlo.Szary));
+            ks.Content = T("Blokuj internet, gdy VPN nie działa", 14); ((TextBlock)ks.Content).Margin = new Thickness(0); ks.Foreground = VelivoTlo.Tekst; ks.Margin = new Thickness(0, 0, 0, 10);
+            ks.Click += async (s, e) => await PrzelaczKs();
+            p.Children.Add(ks);
+            var rk = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            rk.Children.Add(Przycisk("🧪 Sprawdź wyciek", async () => { wynik.Text = "Sprawdzam adres IPv4 i IPv6…"; wynik.Text = await SprawdzWyciek(); }));
+            rk.Children.Add(Przycisk("🆘 Odblokuj internet", async () => await Odblokuj()));
+            p.Children.Add(rk);
+            ksStan.FontSize = 14; ksStan.TextWrapping = TextWrapping.Wrap; ksStan.Foreground = VelivoTlo.Tekst; ksStan.Margin = new Thickness(0, 0, 0, 10); p.Children.Add(ksStan);
+            _ = OdswiezKs();
             var rz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             rz.Children.Add(Przycisk("💾 Zapisz", Zapisz));
             rz.Children.Add(Przycisk("🔎 Sprawdź, co widzi dostawca", async () => { wynik.Text = "Sprawdzam…"; wynik.Text = await Posrednik.Sprawdz(adres.Text.Trim()); }));
@@ -125,7 +203,7 @@ namespace VelivoPrivacy
             ruch.Foreground = VelivoTlo.Szary; ruch.TextWrapping = TextWrapping.Wrap; p.Children.Add(ruch);
             Content = p;
             var zegar = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            zegar.Tick += (s, e) => Odswiez(); zegar.Start(); Odswiez();
+            zegar.Tick += (s, e) => { Odswiez(); if (++_tik % 5 == 0) _ = OdswiezKs(); }; zegar.Start(); Odswiez();
             Closing += (s, e) => { e.Cancel = true; Hide(); };   // zamknięcie okna = program dalej przy zegarze (telewizja gra)
         }
 

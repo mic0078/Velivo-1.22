@@ -114,7 +114,7 @@ namespace VelivoPrivacy
                 ep = ips[0] + ":" + hp[1];
             }
             var conf = "[Interface]\nPrivateKey = " + priv + "\nAddress = " + ad.GetProperty("v4").GetString() + "/32, " + ad.GetProperty("v6").GetString() + "/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = " + peer.GetProperty("public_key").GetString()
-                + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + peer.GetProperty("endpoint").GetProperty("host").GetString() + "\nPersistentKeepalive = 25\n";
+                + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + ep + "\nPersistentKeepalive = 25\n";
             var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);
             try { Wczytaj(tmp, dom); } finally { File.Delete(tmp); }
             return "✅ Darmowy VPN utworzony (Cloudflare WARP). Kliknij „🟢 Włącz VPN”.";

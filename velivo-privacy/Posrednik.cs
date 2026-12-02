@@ -59,6 +59,7 @@ namespace VelivoPrivacy
             {   // 🏠 VPN włączony: telewizja zwykłym łączem domu (gniazdo przypięte do karty sieciowej, poza tunelem) - dostawca widzi adres domu, każdy jego serwer i przekierowanie
                 var ipy = (await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct)).Where(x => x.AddressFamily == AddressFamily.InterNetwork).ToArray();
                 var zrodlo = AdresDomu() ?? throw new Exception("brak zwykłego łącza (karta sieciowa bez bramy)");
+                await Vpn.Przepusc(ipy);   // Kill Switch: ten serwer dostawcy też przepuszczony
                 var so = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                 try { so.Bind(new IPEndPoint(zrodlo, 0)); await so.ConnectAsync(ipy, ctx.DnsEndPoint.Port, ct); return new NetworkStream(so, true); }
                 catch { so.Dispose(); throw; }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace VelivoPrivacy
@@ -238,7 +239,26 @@ namespace VelivoPrivacy
                 else if (File.Exists(cache)) foreach (var l in File.ReadAllLines(cache)) if (System.Net.IPAddress.TryParse(l.Trim(), out var ip)) ipy.Add(ip);
             }
             catch (Exception) { }
+            try { if (File.Exists(Dodane)) foreach (var l in File.ReadAllLines(Dodane)) if (System.Net.IPAddress.TryParse(l.Trim(), out var ip)) ipy.Add(ip); } catch (Exception) { }
             return ipy.ToList();
+        }
+
+        // 🧱 serwery dostawcy spoza listy kanałów (przekierowania) - telewizja łączem domu dopisuje je do wyjątków Kill Switcha, zanim się połączy
+        static string Dodane => Path.Combine(Dir, "iptv-dodane.txt");
+        static readonly SemaphoreSlim _przepusc = new SemaphoreSlim(1, 1);
+        internal static async Task Przepusc(System.Net.IPAddress[] ipy)
+        {
+            await _przepusc.WaitAsync();
+            try
+            {
+                var znane = File.Exists(Dodane) ? File.ReadAllLines(Dodane).ToHashSet() : new System.Collections.Generic.HashSet<string>();
+                var nowe = ipy.Select(x => x.ToString()).Where(x => !znane.Contains(x)).ToList();
+                if (nowe.Count == 0) return;
+                Directory.CreateDirectory(Dir); File.AppendAllLines(Dodane, nowe);
+                if (await KillSwitch.Aktywny()) await KillSwitch.Zastosuj();
+            }
+            catch (Exception) { }
+            finally { _przepusc.Release(); }
         }
 
         static async Task<string> Przygotuj()

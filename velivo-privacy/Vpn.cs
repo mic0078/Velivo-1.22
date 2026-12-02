@@ -33,6 +33,39 @@ namespace VelivoPrivacy
             return "✅ Wczytano: " + Path.GetFileName(plik) + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
         }
 
+        // 🧭 sieć z filtrem DNS (np. Virgin Web Safe) nie znajduje adresów VPN - adres z szyfrowanego DNS Cloudflare (1.1.1.1, po samym IP), połączenie wprost na ten adres
+        static HttpClient Klient(TimeSpan t)
+        {
+            var h = new SocketsHttpHandler
+            {
+                ConnectCallback = async (ctx, ct) =>
+                {
+                    System.Net.IPAddress[] ip;
+                    try { ip = await System.Net.Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, System.Net.Sockets.AddressFamily.InterNetwork, ct); if (ip.Length == 0) throw new Exception(); }
+                    catch (Exception) { ip = await Doh(ctx.DnsEndPoint.Host); }
+                    var s = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+                    try { await s.ConnectAsync(ip, ctx.DnsEndPoint.Port, ct); return new System.Net.Sockets.NetworkStream(s, true); }
+                    catch { s.Dispose(); throw; }
+                }
+            };
+            return new HttpClient(h) { Timeout = t };
+        }
+        static async Task<System.Net.IPAddress[]> Doh(string host)
+        {
+            using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            foreach (var srv in new[] { "1.1.1.1", "1.0.0.1" })
+                try
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Get, "https://" + srv + "/dns-query?name=" + Uri.EscapeDataString(host) + "&type=A");
+                    req.Headers.TryAddWithoutValidation("Accept", "application/dns-json");
+                    using var j = System.Text.Json.JsonDocument.Parse(await (await c.SendAsync(req)).Content.ReadAsStringAsync());
+                    var l = j.RootElement.TryGetProperty("Answer", out var a) ? a.EnumerateArray().Where(x => x.GetProperty("type").GetInt32() == 1).Select(x => System.Net.IPAddress.Parse(x.GetProperty("data").GetString())).ToArray() : new System.Net.IPAddress[0];
+                    if (l.Length > 0) return l;
+                }
+                catch (Exception) { }
+            throw new Exception("nie można znaleźć adresu " + host + " (filtr sieci operatora?)");
+        }
+
         static bool Admin(string exe, string arg)
         {
             try { using var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }); p.WaitForExit(120000); return p.ExitCode == 0; }
@@ -44,7 +77,7 @@ namespace VelivoPrivacy
             if (File.Exists(Wg)) return null;
             postep("Pobieram silnik WireGuard (raz, ok. 3 MB)…");
             var msi = Path.Combine(Path.GetTempPath(), "wireguard-velivo.msi");
-            using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(5) }) File.WriteAllBytes(msi, await h.GetByteArrayAsync("https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi"));
+            using (var h = Klient(TimeSpan.FromMinutes(5))) File.WriteAllBytes(msi, await h.GetByteArrayAsync("https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi"));
             postep("Instaluję silnik WireGuard (Windows zapyta o zgodę)…");
             var ok = await Task.Run(() => Admin("msiexec.exe", "/i \"" + msi + "\" /qn DO_NOT_LAUNCH=1"));
             return ok && File.Exists(Wg) ? null : "❌ Silnik WireGuard się nie zainstalował (brak zgody administratora?).";
@@ -65,7 +98,7 @@ namespace VelivoPrivacy
             postep("Tworzę darmowy VPN (Cloudflare WARP)…");
             var priv = await Task.Run(() => Uruchom("genkey")); var pub = await Task.Run(() => Uruchom("pubkey", priv + "\n"));
             if (priv.Length < 40 || pub.Length < 40) return "❌ Nie udało się utworzyć klucza VPN.";
-            using var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            using var h = Klient(TimeSpan.FromSeconds(30));
             h.DefaultRequestHeaders.TryAddWithoutValidation("CF-Client-Version", "a-6.11-2223");
             h.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "okhttp/3.12.1");
             var cia = "{\"key\":\"" + pub + "\",\"install_id\":\"\",\"fcm_token\":\"\",\"tos\":\"" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "\",\"model\":\"PC\",\"type\":\"Android\",\"locale\":\"pl_PL\"}";
@@ -74,6 +107,12 @@ namespace VelivoPrivacy
             if (!r.IsSuccessStatusCode) return "❌ Cloudflare odmówił (" + (int)r.StatusCode + ") – spróbuj za chwilę.";
             using var j = System.Text.Json.JsonDocument.Parse(odp);
             var c = j.RootElement.GetProperty("config"); var peer = c.GetProperty("peers")[0]; var ad = c.GetProperty("interface").GetProperty("addresses");
+            var ep = peer.GetProperty("endpoint").GetProperty("host").GetString(); var hp = ep.Split(':');   // adres VPN jako IP - WireGuard nie pyta wtedy filtrowanego DNS
+            if (hp.Length == 2 && !System.Net.IPAddress.TryParse(hp[0], out _))
+            {
+                System.Net.IPAddress[] ips; try { ips = System.Net.Dns.GetHostAddresses(hp[0]).Where(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToArray(); if (ips.Length == 0) throw new Exception(); } catch (Exception) { ips = await Doh(hp[0]); }
+                ep = ips[0] + ":" + hp[1];
+            }
             var conf = "[Interface]\nPrivateKey = " + priv + "\nAddress = " + ad.GetProperty("v4").GetString() + "/32, " + ad.GetProperty("v6").GetString() + "/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = " + peer.GetProperty("public_key").GetString()
                 + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + peer.GetProperty("endpoint").GetProperty("host").GetString() + "\nPersistentKeepalive = 25\n";
             var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);

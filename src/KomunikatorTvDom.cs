@@ -90,16 +90,16 @@ namespace Velivo
                 {
                     var rp = c.Relay.Split(':'); var port = rp.Length == 2 ? rp[1] : "";
                     var lan = (c.Addr ?? "").Split(':')[0];
-                    return new[] { IPAddress.TryParse(lan, out _) && port.Length > 0 ? lan + ":" + port : null, c.Relay };
-                }).Where(x => x != null).Distinct().ToList();
+                    return new[] { IPAddress.TryParse(lan, out _) && port.Length > 0 ? "L" + lan + ":" + port : null, "I" + c.Relay };
+                }).Where(x => x != null).Distinct().OrderBy(x => x[0] == 'I').ToList();
                 var t = Task.Run(async () =>
                 {
                     try
                     {
                         foreach (var a in kand)
                         {
-                            var hp = a.Split(':'); if (hp.Length != 2 || !int.TryParse(hp[1], out var p)) continue;
-                            try { using var tc = new TcpClient(); using var cts = new CancellationTokenSource(1500); await tc.ConnectAsync(hp[0], p, cts.Token); _tvDomCel = a; return; } catch (Exception) { }
+                            var hp = a.Substring(1).Split(':'); if (hp.Length != 2 || !int.TryParse(hp[1], out var p)) continue;
+                            try { using var tc = new TcpClient(); using var cts = new CancellationTokenSource(1500); await tc.ConnectAsync(hp[0], p, cts.Token); _tvDomCel = a[0] == 'L' ? null : a.Substring(1); return; } catch (Exception) { }   // serwer w sieci domowej = jestem w domu - kanał wprost (ten sam adres domu)
                         }
                         _tvDomCel = kand.Count > 0 ? "" : null;   // "" = mam serwer, ale nie odpowiada: kanał nie gra z obcego adresu
                     }

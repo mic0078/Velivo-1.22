@@ -21,7 +21,7 @@ object TvDom {
             .filter { it.dom && it.relay?.contains(':') == true }
             .flatMap { c -> val port = c.relay!!.substringAfterLast(':'); listOfNotNull(c.addr.takeIf { a -> lan(a) }?.let { "$it:$port" }, c.relay) }.distinct()
         if (kand.isEmpty()) return null
-        for (a in kand) runCatching { Socket().use { s -> s.connect(InetSocketAddress(a.substringBeforeLast(':'), a.substringAfterLast(':').toInt()), 1500) }; return a }
+        for (a in kand) runCatching { Socket().use { s -> s.connect(InetSocketAddress(a.substringBeforeLast(':'), a.substringAfterLast(':').toInt()), 1500) }; return if (lan(a.substringBeforeLast(':'))) null else a }   // serwer w Wi-Fi domu = w domu, kanał wprost
         return ""   // mam serwer, ale nie odpowiada
     }
 

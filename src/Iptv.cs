@@ -404,7 +404,7 @@ namespace Velivo
                 if (st.VtvLista) return st;
                 st.VtvLista = true;
                 if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });
-                if (string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";   // lista dostawcy zostaje wybrana (Velivo TV gra jak u dostawcy)
+                if (string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";
                 SaveIptv(st);
             }
             catch (Exception ex) { App.LogError(ex); }
@@ -934,9 +934,9 @@ namespace Velivo
             {
                 source.Items.Clear();
                 foreach (var s0 in st.Sources) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
-                source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
+                source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (Wariant.TV ? "velivotv" : st.Last)) ?? source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
             };
-            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };
+            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); }   // 📺 Velivo TV zawsze na liście Velivo TV, Odtwarzacz na swojej (wspólny plik) _ = load(false); };
             groups.SelectionChanged += (s, a) =>
             {
                 var g = (groups.SelectedItem as ListBoxItem)?.Tag as string;
@@ -1040,9 +1040,10 @@ namespace Velivo
             };
             autoPlay = () =>
             {
-                var r = rows.FirstOrDefault(x => x.Ch.Url == st.Recent[0]);
+                var last = st.Recent.FirstOrDefault(u => pl.Channels.Any(c => c.Url == u)); if (last == null) return;   // ostatni kanał z TEJ listy (dwie listy, wspólna historia)
+                var r = rows.FirstOrDefault(x => x.Ch.Url == last);
                 if (r != null) { list.SelectedItem = r; list.ScrollIntoView(r); play(); return; }
-                var ch = pl.Channels.FirstOrDefault(c => c.Url == st.Recent[0]); if (ch == null) return;   // kanal poza widoczna grupa - sam
+                var ch = pl.Channels.First(c => c.Url == last);   // kanal poza widoczna grupa - sam
                 _iptvPlaying[ch.Url] = ch; PlayVideos(new[] { ch.Url }, 0);
             };
             Action toggleFav = () =>

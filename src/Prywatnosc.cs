@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using Microsoft.Win32;
 
@@ -15,7 +16,7 @@ namespace Velivo
         {
             get
             {
-                if ((DateTime.UtcNow - _kiedy).TotalSeconds > 3) { _kiedy = DateTime.UtcNow; try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne"); _wl = k?.GetValue("privacy") as string == "1"; } catch (Exception) { _wl = false; } }
+                if ((DateTime.UtcNow - _kiedy).TotalSeconds > 3) { _kiedy = DateTime.UtcNow; try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne"); _wl = k?.GetValue("privacy") as string == "1" && System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == 41940); } catch (Exception) { _wl = false; } }   // znacznik bez działającego Velivo Privacy (zamknięte, odinstalowane) - wprost
                 return _wl;
             }
         }

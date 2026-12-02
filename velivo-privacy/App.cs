@@ -25,6 +25,7 @@ namespace VelivoPrivacy
             using var one = new Mutex(true, @"Local\VelivoPrivacy", out bool first);
             if (!first) { try { EventWaitHandle.OpenExisting(@"Local\VelivoPrivacy.Pokaz").Set(); } catch (Exception) { } return; }
             try { Posrednik.Start(); } catch (Exception ex) { MessageBox.Show("Port " + Posrednik.Port + " jest zajęty – Velivo Privacy nie może działać.\n" + ex.Message, "Velivo Privacy"); return; }
+            if (!Posrednik.Wlaczona) Znak(false);   // bez adresu pośrednika telewizja zawsze wprost (stary znacznik z próby)
             try { using var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Programy\VelivoPrivacy"); k.SetValue("Exe", Environment.ProcessPath); k.SetValue("Nazwa", "Velivo Privacy"); k.SetValue("Wersja", "1.24"); } catch (Exception) { }
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var okno = new Okno();

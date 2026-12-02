@@ -1,0 +1,71 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.NetworkInformation;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace VelivoPrivacy
+{
+    // 🌍 cały komputer przez VPN (WireGuard - silnik Mullvad / Proton, darmowy): każdy program i Windows, w domu i poza nim.
+    // Plik .conf od dostawcy VPN albo z własnego serwera. Sieć domowa (192.168.x, 10.x, 172.16-31.x) zostaje wprost - NUCBOX, synchronizacja, drukarka działają.
+    // Zmiany w sieci Windows wymagają administratora (jedno „Tak” przy włączaniu i wyłączaniu).
+    static class Vpn
+    {
+        const string Nazwa = "velivo";   // nazwa tunelu = nazwa pliku
+        static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Privacy");
+        internal static string Conf => Path.Combine(Dir, Nazwa + ".conf");
+        static string Wg => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
+        internal static bool MaConf => File.Exists(Conf);
+        internal static bool Dziala => NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Nazwa && n.OperationalStatus == OperationalStatus.Up);
+
+        // wszystko poza sieciami domowymi (lista jak „Exclude private IPs” w WireGuard)
+        const string BezDomu = "0.0.0.0/5, 8.0.0.0/7, 11.0.0.0/8, 12.0.0.0/6, 16.0.0.0/4, 32.0.0.0/3, 64.0.0.0/2, 128.0.0.0/3, 160.0.0.0/5, 168.0.0.0/6, 172.0.0.0/12, 172.32.0.0/11, 172.64.0.0/10, 172.128.0.0/9, 173.0.0.0/8, 174.0.0.0/7, 176.0.0.0/4, 192.0.0.0/9, 192.128.0.0/11, 192.160.0.0/13, 192.169.0.0/16, 192.170.0.0/15, 192.172.0.0/14, 192.176.0.0/12, 192.192.0.0/10, 193.0.0.0/8, 194.0.0.0/7, 196.0.0.0/6, 200.0.0.0/5, 208.0.0.0/4, 224.0.0.0/3, ::/0";
+
+        internal static string Wczytaj(string plik, bool dom)
+        {
+            var t = File.ReadAllText(plik);
+            if (!t.Contains("[Interface]") || !t.Contains("[Peer]")) return "❌ To nie jest plik WireGuard (.conf z [Interface] i [Peer]).";
+            if (dom) t = Regex.Replace(t, @"(?im)^\s*AllowedIPs\s*=.*$", "AllowedIPs = " + BezDomu);
+            Directory.CreateDirectory(Dir); File.WriteAllText(Conf, t);
+            return "✅ Wczytano: " + Path.GetFileName(plik) + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
+        }
+
+        static bool Admin(string exe, string arg)
+        {
+            try { using var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }); p.WaitForExit(120000); return p.ExitCode == 0; }
+            catch (System.ComponentModel.Win32Exception) { return false; }   // „Nie” w pytaniu Windows
+        }
+
+        static async Task<string> Silnik(Action<string> postep)
+        {
+            if (File.Exists(Wg)) return null;
+            postep("Pobieram silnik WireGuard (raz, ok. 3 MB)…");
+            var msi = Path.Combine(Path.GetTempPath(), "wireguard-velivo.msi");
+            using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(5) }) File.WriteAllBytes(msi, await h.GetByteArrayAsync("https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi"));
+            postep("Instaluję silnik WireGuard (Windows zapyta o zgodę)…");
+            var ok = await Task.Run(() => Admin("msiexec.exe", "/i \"" + msi + "\" /qn DO_NOT_LAUNCH=1"));
+            return ok && File.Exists(Wg) ? null : "❌ Silnik WireGuard się nie zainstalował (brak zgody administratora?).";
+        }
+
+        internal static async Task<string> Wlacz(Action<string> postep)
+        {
+            if (!MaConf) return "❌ Najpierw wczytaj plik .conf.";
+            var b = await Silnik(postep); if (b != null) return b;
+            postep("Włączam VPN (Windows zapyta o zgodę)…");
+            if (!await Task.Run(() => Admin(Wg, "/installtunnelservice \"" + Conf + "\""))) return "❌ VPN się nie włączył (brak zgody administratora albo zły plik).";
+            for (int i = 0; i < 20 && !Dziala; i++) await Task.Delay(500);
+            return Dziala ? "✅ VPN włączony – cały komputer pod adresem VPN." : "⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.";
+        }
+
+        internal static async Task<string> Wylacz(Action<string> postep)
+        {
+            if (!File.Exists(Wg)) return "VPN nie był włączony.";
+            postep("Wyłączam VPN (Windows zapyta o zgodę)…");
+            await Task.Run(() => Admin(Wg, "/uninstalltunnelservice " + Nazwa));
+            return Dziala ? "❌ VPN dalej działa – brak zgody administratora?" : "⚪ VPN wyłączony – komputer pod adresem domu.";
+        }
+    }
+}

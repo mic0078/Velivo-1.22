@@ -106,32 +106,6 @@ namespace VelivoPrivacy
             finally { try { res.Close(); } catch (Exception) { } }
         }
 
-        // 🌐 cały internet: pośrednik Windows (ustawienia internetu) - przeglądarki i programy, które go używają; „socks=” bez loginu i hasła (Windows nie umie)
-        const string Ie = @"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
-        [System.Runtime.InteropServices.DllImport("wininet.dll")] static extern bool InternetSetOption(IntPtr h, int opcja, IntPtr b, int d);
-        internal static bool CalyInternet { get { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Ie); return k?.GetValue("VelivoPrivacy") is string && (k.GetValue("ProxyEnable") as int?) == 1; } }
-        internal static string CalyUstaw(bool wl)
-        {
-            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Ie);
-            if (wl)
-            {
-                var a = Adres; if (a == null) return "❌ Najpierw wpisz i zapisz pośrednika.";
-                var u = Uri(a, out var c);
-                if (k.GetValue("VelivoPrivacy") == null) k.SetValue("VelivoPrivacy", (k.GetValue("ProxyEnable") ?? 0) + "|" + (k.GetValue("ProxyServer") ?? ""));   // poprzednie ustawienie - wraca po wyłączeniu
-                k.SetValue("ProxyServer", "socks=" + u.Host + ":" + u.Port); k.SetValue("ProxyEnable", 1, Microsoft.Win32.RegistryValueKind.DWord);
-                Odswiez(); return c != null ? "⚠ Włączone, ale Windows nie obsługuje loginu i hasła pośrednika – cały internet działa tylko z pośrednikiem bez hasła (telewizja Velivo – z hasłem)." : "✅ Cały internet przez pośrednika (przeglądarki i programy korzystające z ustawień Windows).";
-            }
-            if (k.GetValue("VelivoPrivacy") is string st)
-            {
-                var p = st.Split(new[] { '|' }, 2);
-                k.SetValue("ProxyEnable", int.TryParse(p[0], out var e) ? e : 0, Microsoft.Win32.RegistryValueKind.DWord);
-                if (p.Length > 1 && p[1].Length > 0) k.SetValue("ProxyServer", p[1]); else k.DeleteValue("ProxyServer", false);
-                k.DeleteValue("VelivoPrivacy", false);
-            }
-            Odswiez(); return "Cały internet – wprost, jak przed włączeniem.";
-        }
-        static void Odswiez() { InternetSetOption(IntPtr.Zero, 39, IntPtr.Zero, 0); InternetSetOption(IntPtr.Zero, 37, IntPtr.Zero, 0); }   // ustawienia zmienione + odśwież
-
         internal static void Log(string t) { Ostatni = DateTime.Now.ToString("HH:mm:ss") + "  " + t; }
 
         // jaki adres widzi świat: przez pośrednika i wprost (sprawdzenie w oknie)

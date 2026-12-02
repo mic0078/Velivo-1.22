@@ -31,7 +31,7 @@ namespace VelivoPrivacy
             ikona.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) okno.Pokaz(); };
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Otwórz", null, (s, e) => okno.Pokaz());
-            menu.Items.Add("Zamknij (telewizja stanie, internet wraca wprost)", null, (s, e) => { try { if (Posrednik.CalyInternet) Posrednik.CalyUstaw(false); } catch (Exception) { } ikona.Visible = false; app.Shutdown(); });
+            menu.Items.Add("Zamknij (telewizja przez pośrednika stanie; VPN działa dalej)", null, (s, e) => { ikona.Visible = false; app.Shutdown(); });
             ikona.ContextMenuStrip = menu;
             if (!args.Contains("--zasobnik")) okno.Pokaz();
             app.Run();
@@ -41,7 +41,8 @@ namespace VelivoPrivacy
     sealed class Okno : Window
     {
         readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
-        readonly CheckBox wl = new CheckBox(), caly = new CheckBox();
+        readonly CheckBox wl = new CheckBox(), dom = new CheckBox();
+        Border vpnBtn;
 
         static TextBlock T(string t, double r = 14, Brush k = null) => new TextBlock { Text = t, FontSize = r, Foreground = k ?? VelivoTlo.Tekst, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         static Border Przycisk(string t, Action a)
@@ -65,9 +66,22 @@ namespace VelivoPrivacy
             p.Children.Add(adres);
             wl.Content = T("Telewizja przez pośrednika (włączone)", 14); ((TextBlock)wl.Content).Margin = new Thickness(0); wl.Foreground = VelivoTlo.Tekst; wl.IsChecked = Posrednik.Wlaczona; wl.Margin = new Thickness(0, 0, 0, 12);
             p.Children.Add(wl);
-            caly.Content = T("Cały internet przez pośrednika (przeglądarki i programy Windows)", 14); ((TextBlock)caly.Content).Margin = new Thickness(0); caly.Foreground = VelivoTlo.Tekst; caly.IsChecked = Posrednik.CalyInternet; caly.Margin = new Thickness(0, 0, 0, 12);
-            caly.Click += (s, e) => { try { wynik.Text = Posrednik.CalyUstaw(caly.IsChecked == true); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; } caly.IsChecked = Posrednik.CalyInternet; };
-            p.Children.Add(caly);
+            p.Children.Add(T("🌍 Cały komputer (VPN)", 18));
+            p.Children.Add(T("Każdy program i Windows pod adresem VPN – w domu i poza nim. Potrzebny plik .conf (WireGuard) od dostawcy VPN (Mullvad, Proton…) albo z własnego serwera.", 13, VelivoTlo.Szary));
+            dom.Content = T("Sieć domowa wprost (NUCBOX, synchronizacja, drukarka)", 14); ((TextBlock)dom.Content).Margin = new Thickness(0); dom.Foreground = VelivoTlo.Tekst; dom.IsChecked = true; dom.Margin = new Thickness(0, 0, 0, 10);
+            p.Children.Add(dom);
+            var rv = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            rv.Children.Add(Przycisk("📄 Wczytaj plik .conf", () =>
+            {
+                var d = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard (*.conf)|*.conf" };
+                if (d.ShowDialog(this) == true) try { wynik.Text = Vpn.Wczytaj(d.FileName, dom.IsChecked == true); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+            }));
+            rv.Children.Add(vpnBtn = Przycisk("🟢 Włącz VPN", async () =>
+            {
+                Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
+                try { wynik.Text = Vpn.Dziala ? await Vpn.Wylacz(pp) : await Vpn.Wlacz(pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+            }));
+            p.Children.Add(rv);
             var rz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             rz.Children.Add(Przycisk("💾 Zapisz", Zapisz));
             rz.Children.Add(Przycisk("🔎 Sprawdź, co widzi dostawca", async () => { wynik.Text = "Sprawdzam…"; wynik.Text = await Posrednik.Sprawdz(adres.Text.Trim()); }));
@@ -94,8 +108,10 @@ namespace VelivoPrivacy
         void Odswiez()
         {
             bool on = wl.IsChecked == true && Posrednik.Wlaczona;
-            stan.Text = on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : "⚪ Wyłączone – telewizja idzie wprost";
-            stan.Foreground = on ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;
+            bool v = Vpn.Dziala;
+            ((TextBlock)vpnBtn.Child).Text = v ? "⚪ Wyłącz VPN" : "🟢 Włącz VPN";
+            stan.Text = (v ? "🟢 VPN włączony – cały komputer ukryty\n" : Vpn.MaConf ? "⚪ VPN wyłączony\n" : "⚪ VPN: brak pliku .conf\n") + (on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : "⚪ Telewizja przez pośrednika: wyłączone");
+            stan.Foreground = on || v ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;
             ruch.Text = "Przesłane przez pośrednika: " + (Interlocked.Read(ref Posrednik.Bajty) / 1048576.0).ToString("0.0") + " MB" + (Posrednik.Ostatni.Length > 0 ? "\nOstatnio: " + Posrednik.Ostatni : "");
         }
 

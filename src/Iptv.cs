@@ -936,7 +936,7 @@ namespace Velivo
                 foreach (var s0 in st.Sources) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
                 source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (Wariant.TV ? "velivotv" : st.Last)) ?? source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
             };
-            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); }   // 📺 Velivo TV zawsze na liście Velivo TV, Odtwarzacz na swojej (wspólny plik) _ = load(false); };
+            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV zawsze na liście Velivo TV, Odtwarzacz na swojej (wspólny plik)
             groups.SelectionChanged += (s, a) =>
             {
                 var g = (groups.SelectedItem as ListBoxItem)?.Tag as string;

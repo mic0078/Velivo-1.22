@@ -50,6 +50,37 @@ namespace VelivoPrivacy
             return ok && File.Exists(Wg) ? null : "❌ Silnik WireGuard się nie zainstalował (brak zgody administratora?).";
         }
 
+        static string WgCli => Path.Combine(Path.GetDirectoryName(Wg), "wg.exe");
+        static string Uruchom(string arg, string wej = null)
+        {
+            using var p = Process.Start(new ProcessStartInfo(WgCli, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = wej != null });
+            if (wej != null) { p.StandardInput.Write(wej); p.StandardInput.Close(); }
+            var o = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(10000); return o;
+        }
+
+        // ✨ darmowy VPN: Velivo samo zakłada darmowe konto Cloudflare WARP (bez e-maila i opłat) i tworzy plik WireGuard - strony i dostawcy widzą adres Cloudflare
+        internal static async Task<string> Utworz(bool dom, Action<string> postep)
+        {
+            var b = await Silnik(postep); if (b != null) return b;
+            postep("Tworzę darmowy VPN (Cloudflare WARP)…");
+            var priv = await Task.Run(() => Uruchom("genkey")); var pub = await Task.Run(() => Uruchom("pubkey", priv + "\n"));
+            if (priv.Length < 40 || pub.Length < 40) return "❌ Nie udało się utworzyć klucza VPN.";
+            using var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            h.DefaultRequestHeaders.TryAddWithoutValidation("CF-Client-Version", "a-6.11-2223");
+            h.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "okhttp/3.12.1");
+            var cia = "{\"key\":\"" + pub + "\",\"install_id\":\"\",\"fcm_token\":\"\",\"tos\":\"" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "\",\"model\":\"PC\",\"type\":\"Android\",\"locale\":\"pl_PL\"}";
+            var r = await h.PostAsync("https://api.cloudflareclient.com/v0a2158/reg", new StringContent(cia, System.Text.Encoding.UTF8, "application/json"));
+            var odp = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode) return "❌ Cloudflare odmówił (" + (int)r.StatusCode + ") – spróbuj za chwilę.";
+            using var j = System.Text.Json.JsonDocument.Parse(odp);
+            var c = j.RootElement.GetProperty("config"); var peer = c.GetProperty("peers")[0]; var ad = c.GetProperty("interface").GetProperty("addresses");
+            var conf = "[Interface]\nPrivateKey = " + priv + "\nAddress = " + ad.GetProperty("v4").GetString() + "/32, " + ad.GetProperty("v6").GetString() + "/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = " + peer.GetProperty("public_key").GetString()
+                + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + peer.GetProperty("endpoint").GetProperty("host").GetString() + "\nPersistentKeepalive = 25\n";
+            var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);
+            try { Wczytaj(tmp, dom); } finally { File.Delete(tmp); }
+            return "✅ Darmowy VPN utworzony (Cloudflare WARP). Kliknij „🟢 Włącz VPN”.";
+        }
+
         internal static async Task<string> Wlacz(Action<string> postep)
         {
             if (!MaConf) return "❌ Najpierw wczytaj plik .conf.";

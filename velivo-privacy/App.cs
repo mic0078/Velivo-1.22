@@ -67,10 +67,15 @@ namespace VelivoPrivacy
             wl.Content = T("Telewizja przez pośrednika (włączone)", 14); ((TextBlock)wl.Content).Margin = new Thickness(0); wl.Foreground = VelivoTlo.Tekst; wl.IsChecked = Posrednik.Wlaczona; wl.Margin = new Thickness(0, 0, 0, 12);
             p.Children.Add(wl);
             p.Children.Add(T("🌍 Cały komputer (VPN)", 18));
-            p.Children.Add(T("Każdy program i Windows pod adresem VPN – w domu i poza nim. Potrzebny plik .conf (WireGuard) od dostawcy VPN (Mullvad, Proton…) albo z własnego serwera.", 13, VelivoTlo.Szary));
+            p.Children.Add(T("Każdy program i Windows pod adresem VPN – w domu i poza nim. „✨ Utwórz darmowy VPN” – program sam zakłada darmowe połączenie Cloudflare WARP (bez opłat i e-maila). Albo wczytaj plik .conf (WireGuard) z innego VPN.", 13, VelivoTlo.Szary));
             dom.Content = T("Sieć domowa wprost (NUCBOX, synchronizacja, drukarka)", 14); ((TextBlock)dom.Content).Margin = new Thickness(0); dom.Foreground = VelivoTlo.Tekst; dom.IsChecked = true; dom.Margin = new Thickness(0, 0, 0, 10);
             p.Children.Add(dom);
             var rv = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            rv.Children.Add(Przycisk("✨ Utwórz darmowy VPN", async () =>
+            {
+                Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
+                try { wynik.Text = await Vpn.Utworz(dom.IsChecked == true, pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+            }));
             rv.Children.Add(Przycisk("📄 Wczytaj plik .conf", () =>
             {
                 var d = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard (*.conf)|*.conf" };

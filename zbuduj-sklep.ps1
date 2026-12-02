@@ -24,6 +24,11 @@ Write-Host "1/3 Budowa $Program..." -ForegroundColor Cyan
 if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }   # .NET Framework 4.8 jest w każdym Windows 10/11
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
+if ($Program -eq 'AudioBalance') {   # 🎚 silnik Velivo Sonic w pakiecie - program wpina go przyciskiem „Włącz Velivo Sonic” (jedno „Tak” administratora)
+    & "$PSScriptRoot\zbuduj-apo.ps1"
+    if (-not (Test-Path "$PSScriptRoot\build\apo\VelivoApo.dll")) { throw "Brak filtra Velivo Sonic (zbuduj-apo.ps1 nie powiódł się)." }
+    Copy-Item "$PSScriptRoot\build\apo\VelivoApo.dll", "$PSScriptRoot\build\apo\VelivoApoInstalator.exe" $pliki -Force
+}
 
 Write-Host "2/3 Manifest i ikony (wersja $wersja)..." -ForegroundColor Cyan
 Copy-Item "sklep\$Program\Assets" "$pliki\Assets" -Recurse -Force

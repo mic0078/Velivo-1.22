@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using Microsoft.Win32;
 
 namespace Velivo
@@ -7,6 +8,8 @@ namespace Velivo
     // Program zamknięty = adres nie odpowiada i obraz staje - nic wprost z adresu domu.
     static class Prywatnosc
     {
+        internal static MainWindow Dom;   // telewizja przez mój dom (KomunikatorTvDom.cs)
+        static bool IsLan(IPAddress a) { var b = a.GetAddressBytes(); return b.Length == 4 && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] <= 31); }
         static bool _wl; static DateTime _kiedy;
         static bool Wlaczona
         {
@@ -18,10 +21,11 @@ namespace Velivo
         }
         internal static string Owin(string url)
         {
-            if (string.IsNullOrEmpty(url) || !Wlaczona || !(url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) return url;
+            if (string.IsNullOrEmpty(url) || !(url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) return url;
             var u = new Uri(url);
-            if (u.IsLoopback) return url;
-            return "http://localhost:41940/v/" + u.Scheme + "/" + u.Authority + u.PathAndQuery;
+            if (u.IsLoopback || IPAddress.TryParse(u.Host, out var ip) && IsLan(ip)) return url;   // sieć domowa (Jellyfin, serwer w domu) - wprost
+            if (Wlaczona) return "http://localhost:41940/v/" + u.Scheme + "/" + u.Authority + u.PathAndQuery;
+            try { return Dom?.TvDomOwin(url) ?? url; } catch (Exception) { return url; }   // 🏠 poza domem przez mój serwer w domu - dostawca widzi adres domu
         }
     }
 }

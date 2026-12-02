@@ -374,7 +374,7 @@ namespace Velivo
             var old = _settings.LanSyncKey;
             if (AppSettings.IsLanSyncKeyStrong(old) && old != key) { LanSendRekey(key); LanAddOldKey(old); }   // dawna grupa przechodzi na nowy klucz razem z tym komputerem
             _settings.LanSync = true;
-            _settings.LanSyncKey = key;
+            _settings.LanSyncKey = key; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(key));   // 🏠 telewizja przez mój dom - klucz grupy
             if (_lanSyncSettingCheck != null) _lanSyncSettingCheck.IsChecked = true;
             _settings.Save(DataDir);
             _lastLanFingerprint = "";

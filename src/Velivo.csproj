@@ -55,6 +55,7 @@
     <Content Include="komunikator.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="odtwarzacz.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="klawiatura.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="velivo-tv-kanaly.m3u" CopyToOutputDirectory="PreserveNewest" Condition="'$(Wariant)' != 'Przegladarka' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'" />
     <EmbeddedResource Include="slowa-pl.txt" />
     <EmbeddedResource Include="slowa-pl-dodatek.txt" />
     <EmbeddedResource Include="slowa-en.txt" />

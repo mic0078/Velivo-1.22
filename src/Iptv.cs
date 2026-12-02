@@ -26,7 +26,7 @@ namespace Velivo
         static string IptvDataDir { get { return Path.Combine(DataDir, "iptv"); } }
         static string IptvStateFile { get { return Path.Combine(IptvDataDir, "listy.json"); } }
 
-        internal static bool IptvInstalled { get { return VlcInstalled && File.Exists(IptvMarker); } }
+        internal static bool IptvInstalled { get { return VlcInstalled && (Wariant.TV || File.Exists(IptvMarker)); } }   // 📺 Velivo TV - telewizja to cały program
 
         internal sealed class IptvChannel
         {
@@ -86,6 +86,7 @@ namespace Velivo
             public Dictionary<string, int> CatchupVariant { get; set; } = new Dictionary<string, int>();   // dzialajaca odmiana adresu archiwum: serwer -> numer
             public Dictionary<string, string> MyNames { get; set; } = new Dictionary<string, string>();   // wlasna nazwa kanalu: adres -> nazwa
             public Dictionary<string, string> MyLogos { get; set; } = new Dictionary<string, string>();   // wlasna ikona: adres -> plik albo adres obrazka   // reczne przypisanie programu TV: adres kanalu -> id w EPG
+            public bool VtvLista { get; set; }   // 📺 lista „Velivo TV – polskie darmowe” dodana raz (usunięta przez właściciela nie wraca)
             public string Sort { get; set; }     // sortowanie: "kolumna" albo "kolumna,desc"      // miejsce i rozmiar okna listy: "x,y,szer,wys"
         }
 
@@ -383,11 +384,31 @@ namespace Velivo
                 {
                     var st = JsonSerializer.Deserialize<IptvState>(File.ReadAllText(IptvStateFile)) ?? new IptvState();
                     if (!st.Odsw3d) { st.Odsw3d = true; foreach (var x in st.Sources) if (x.Hours == 12) x.Hours = 72; SaveIptv(st); }   // właściciel: domyślnie co 3 dni (wybrane inne wartości zostają)
-                    return st;
+                    return VtvLista(st);
                 }
             }
             catch (Exception ex) { App.LogError(ex); }
-            return new IptvState();
+            return VtvLista(new IptvState());
+        }
+
+        // 📺 darmowe polskie kanały nadawane przez same stacje - osobna lista obok listy dostawcy (wybór „📋” u góry okna TV)
+        // kopia w danych TV: lista dzielona przez wszystkie programy Velivo nie zależy od folderu jednego z nich
+        IptvState VtvLista(IptvState st)
+        {
+            try
+            {
+                var wz = Path.Combine(AppContext.BaseDirectory, "velivo-tv-kanaly.m3u"); var dst = Path.Combine(IptvDataDir, "velivo-tv-kanaly.m3u");
+                if (!File.Exists(wz)) return st;
+                Directory.CreateDirectory(IptvDataDir);
+                if (!File.Exists(dst) || File.GetLastWriteTimeUtc(wz) > File.GetLastWriteTimeUtc(dst)) File.Copy(wz, dst, true);
+                if (st.VtvLista) return st;
+                st.VtvLista = true;
+                if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });
+                if (Wariant.TV || string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";
+                SaveIptv(st);
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            return st;
         }
 
         void SaveIptv(IptvState st)

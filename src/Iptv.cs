@@ -391,6 +391,25 @@ namespace Velivo
             return VtvLista(new IptvState());
         }
 
+        // 📺 Velivo TV: wszystkie kanały naraz - lista Velivo TV i każda dodana lista (np. abonament dostawcy) w jednym oknie; kanał raz
+        static IptvPlaylist TvAll(IptvPlaylist t, IptvSource src, IptvState st)
+        {
+            if (!Wariant.TV) return t;
+            var seen = new HashSet<string>(t.Channels.Select(c => c.Url));
+            foreach (var o in st.Sources.Where(x => x != src))
+            {
+                var f = IptvCache(o, ".m3u"); if (!File.Exists(f)) continue;
+                try
+                {
+                    var p = ParseM3u(File.ReadAllText(f));
+                    t.Channels.AddRange(p.Channels.Where(c => seen.Add(c.Url)));
+                    if (string.IsNullOrWhiteSpace(t.EpgUrl)) t.EpgUrl = !string.IsNullOrWhiteSpace(o.Epg) ? o.Epg : p.EpgUrl;   // program TV z listy, która go ma
+                }
+                catch (Exception ex) { App.LogError(ex); }
+            }
+            return t;
+        }
+
         // 📺 darmowe polskie kanały nadawane przez same stacje - osobna lista obok listy dostawcy (wybór „📋” u góry okna TV)
         // kopia w danych TV: lista dzielona przez wszystkie programy Velivo nie zależy od folderu jednego z nich
         IptvState VtvLista(IptvState st)
@@ -884,12 +903,12 @@ namespace Velivo
                 bool stale = src.Hours > 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - src.Updated > src.Hours * 3600 * 1000L;
                 try
                 {
-                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
+                    if (File.Exists(m3u)) { var t = await Task.Run(() => TvAll(ParseM3u(File.ReadAllText(m3u)), src, st)); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
                     if (force || stale || !File.Exists(m3u))
                     {
                         count.Text = L.T("Wczytuję listę kanałów…");
                         await Task.Run(() => DownloadTo(src.Url, m3u));
-                        var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u)));
+                        var t = await Task.Run(() => TvAll(ParseM3u(File.ReadAllText(m3u)), src, st));
                         if (ver != loadVer) return;
                         ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke();
                     }

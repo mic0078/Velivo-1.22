@@ -14,7 +14,7 @@ namespace VelivoPrivacy
     // Zmiany w sieci Windows wymagają administratora (jedno „Tak” przy włączaniu i wyłączaniu).
     static class Vpn
     {
-        const string Nazwa = "velivo";   // nazwa tunelu = nazwa pliku
+        internal const string Nazwa = "velivo";   // nazwa tunelu = nazwa pliku
         static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Privacy");
         internal static string Conf => Path.Combine(Dir, Nazwa + ".conf");
         static string Wg => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
@@ -247,7 +247,7 @@ namespace VelivoPrivacy
             if (!TvDom) { File.WriteAllText(Conf, t); return ""; }
             var ipy = await IptvAdresy();
             var m = Regex.Match(t, @"(?im)^\s*AllowedIPs\s*=(.*)$");
-            if (ipy.Count > 0 && m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy));
+            if (m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy).Replace("0.0.0.0/0", "0.0.0.0/1, 128.0.0.0/1").Replace("::/0", "::/1, 8000::/1"));   // nigdy dokładnie 0/0 - inaczej WireGuard sam blokuje wszystko poza tunelem (także telewizję z łącza domu)
             File.WriteAllText(Conf, t);
             return ipy.Count > 0 ? " Telewizja od dostawcy – adres domu (" + ipy.Count + " serwerów)." : "";
         }

@@ -214,14 +214,16 @@ namespace VelivoPrivacy
             if (a.Length > 0) try { Posrednik.Uri(a, out _); } catch (Exception) { wynik.Text = "❌ Nieprawidłowy adres – wpisz np. 1.2.3.4:1080"; return; }
             Posrednik.Adres = a;
             bool on = wl.IsChecked == true && a.Length > 0; wl.IsChecked = on;
-            Program.Znak(on);
+            Program.Znak(on); _tv = null;
             wynik.Text = on ? "✅ Zapisane – telewizja Velivo idzie przez pośrednika. Przełącz kanał, żeby zadziałało od razu." : "Zapisane – telewizja Velivo idzie wprost (dostawca widzi adres domu).";
         }
 
+        bool? _tv;
         void Odswiez()
         {
             bool on = wl.IsChecked == true && Posrednik.Wlaczona;
             bool v = Vpn.Dziala;
+            bool tv = on || v && Vpn.TvDom; if (tv != _tv) { _tv = tv; Program.Znak(tv); }   // VPN: telewizja Velivo przez ten program, łączem domu
             ((TextBlock)vpnBtn.Child).Text = v ? "⚪ Wyłącz VPN" : "🟢 Włącz VPN";
             stan.Text = (v ? "🟢 VPN włączony – cały komputer ukryty\n" : Vpn.MaConf ? "⚪ VPN wyłączony\n" : "⚪ VPN: brak pliku .conf\n") + (on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : "⚪ Telewizja przez pośrednika: wyłączone");
             stan.Foreground = on || v ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;

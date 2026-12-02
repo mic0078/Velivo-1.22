@@ -22,6 +22,7 @@ namespace VelivoPrivacy
                 try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy\" + pid); exe = k?.GetValue("Exe") as string; } catch (Exception) { }
                 if (!string.IsNullOrEmpty(exe) && File.Exists(exe)) yield return exe;
             }
+            if (Environment.ProcessPath is string ja) yield return ja;   // ten program przekazuje telewizję łączem domu
         }
 
         // włącza albo odświeża Kill Switch; „dodatkowe” = endpointy, które mają być dozwolone obok obecnego (zmiana lokalizacji)

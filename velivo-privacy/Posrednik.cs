@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -53,8 +55,22 @@ namespace VelivoPrivacy
             adres = adres ?? Adres;
             var h = new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
             if (!string.IsNullOrEmpty(adres)) { h.Proxy = new WebProxy(Uri(adres, out var c)) { Credentials = c }; h.UseProxy = true; }
+            else h.ConnectCallback = async (ctx, ct) =>
+            {   // 🏠 VPN włączony: telewizja zwykłym łączem domu (gniazdo przypięte do karty sieciowej, poza tunelem) - dostawca widzi adres domu, każdy jego serwer i przekierowanie
+                var ipy = (await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct)).Where(x => x.AddressFamily == AddressFamily.InterNetwork).ToArray();
+                var zrodlo = AdresDomu() ?? throw new Exception("brak zwykłego łącza (karta sieciowa bez bramy)");
+                var so = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try { so.Bind(new IPEndPoint(zrodlo, 0)); await so.ConnectAsync(ipy, ctx.DnsEndPoint.Port, ct); return new NetworkStream(so, true); }
+                catch { so.Dispose(); throw; }
+            };
             return h;
         }
+
+        // adres IPv4 karty sieciowej z bramą (Wi-Fi / kabel), bez tunelu VPN
+        static IPAddress AdresDomu() => NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.Name != Vpn.Nazwa && n.NetworkInterfaceType != NetworkInterfaceType.Loopback && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+            .Select(n => n.GetIPProperties()).Where(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
+            .SelectMany(p => p.UnicastAddresses).Select(a => a.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
         internal static HttpClient Klient(TimeSpan t) => new HttpClient(Handler()) { Timeout = t };
 
         static string Owin(string url) { var u = new Uri(url); return "http://localhost:" + Port + "/v/" + u.Scheme + "/" + u.Authority + u.PathAndQuery; }
@@ -77,7 +93,7 @@ namespace VelivoPrivacy
                 var p = c.Request.RawUrl ?? "";   // /v/https/host:port/sciezka?zapytanie
                 var m = Regex.Match(p, "^/v/(https?)/([^/]+)(/.*)?$");
                 if (!m.Success) { res.StatusCode = 404; return; }
-                if (!Wlaczona) { res.StatusCode = 503; Log("pośrednik nieustawiony - kanał zatrzymany"); return; }
+                if (!Wlaczona && !Vpn.Dziala) { res.StatusCode = 503; Log("pośrednik nieustawiony - kanał zatrzymany"); return; }
                 var url = m.Groups[1].Value + "://" + m.Groups[2].Value + (m.Groups[3].Success ? m.Groups[3].Value : "/");
                 var http = _http ?? (_http = new HttpClient(Handler()) { Timeout = Timeout.InfiniteTimeSpan });
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);

@@ -404,7 +404,7 @@ namespace Velivo
                 if (st.VtvLista) return st;
                 st.VtvLista = true;
                 if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });
-                if (Wariant.TV || string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";
+                if (string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";   // lista dostawcy zostaje wybrana (Velivo TV gra jak u dostawcy)
                 SaveIptv(st);
             }
             catch (Exception ex) { App.LogError(ex); }

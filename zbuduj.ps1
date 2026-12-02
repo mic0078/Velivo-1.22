@@ -2,7 +2,7 @@
 # Uzycie: PowerShell w folderze repozytorium ->  .\zbuduj.ps1        (z testami)
 #                                              .\zbuduj.ps1 -BezTestow
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
-param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet, [switch]$Instaluj)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
+param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
 $ErrorActionPreference = 'Stop'
 # -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,TV,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -97,9 +97,4 @@ if (Buduj 'Klawiatura') { Write-Host "Gotowe: build\instalator\Velivo-Klawiatura
 if (Buduj 'Przegladarka') { Write-Host "Gotowe: build\instalator\Velivo-Przegladarka-Setup-$wer.exe (sama przegladarka - filmy otwiera Velivo Odtwarzacz)" -ForegroundColor Green }
 if (Buduj 'TV') { Write-Host "Gotowe: build\instalator\Velivo-TV-Setup-$wer.exe (Velivo TV - od razu lista kanalow, program TV, nagrywanie)" -ForegroundColor Green }
 if (Buduj 'Serwer') { Write-Host "Gotowe: build\instalator\Velivo-Serwer-Setup-$wer.exe (serwer filmow - biblioteka dla Twoich komputerow, w tle)" -ForegroundColor Green }
-if ($Instaluj) {   # -Instaluj: zbudowane programy od razu instalowane po cichu (bez klikania; dane i ustawienia zostają)
-    $pliki = @(); if (Buduj 'Velivo') { $pliki += "$nazwa.exe" }
-    foreach ($w in 'Komunikator', 'Odtwarzacz', 'Klawiatura', 'Przegladarka', 'TV', 'Serwer') { if (Buduj $w) { $pliki += "Velivo-$w-Setup-$wer.exe" } }
-    foreach ($f in $pliki) { $p = Join-Path $outDir $f; if (Test-Path $p) { Write-Host "Instaluje $f..." -ForegroundColor Cyan; (Start-Process $p '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru).WaitForExit() } }
-    Write-Host "Zainstalowane." -ForegroundColor Green
-} else { Start-Process $outDir }
+Start-Process $outDir

@@ -100,6 +100,6 @@ if (Buduj 'Serwer') { Write-Host "Gotowe: build\instalator\Velivo-Serwer-Setup-$
 if ($Instaluj) {   # -Instaluj: zbudowane programy od razu instalowane po cichu (bez klikania; dane i ustawienia zostają)
     $pliki = @(); if (Buduj 'Velivo') { $pliki += "$nazwa.exe" }
     foreach ($w in 'Komunikator', 'Odtwarzacz', 'Klawiatura', 'Przegladarka', 'TV', 'Serwer') { if (Buduj $w) { $pliki += "Velivo-$w-Setup-$wer.exe" } }
-    foreach ($f in $pliki) { $p = Join-Path $outDir $f; if (Test-Path $p) { Write-Host "Instaluje $f..." -ForegroundColor Cyan; Start-Process $p '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait } }
+    foreach ($f in $pliki) { $p = Join-Path $outDir $f; if (Test-Path $p) { Write-Host "Instaluje $f..." -ForegroundColor Cyan; (Start-Process $p '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru).WaitForExit() } }
     Write-Host "Zainstalowane." -ForegroundColor Green
 } else { Start-Process $outDir }

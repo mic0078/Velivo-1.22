@@ -24,14 +24,37 @@ namespace VelivoPrivacy
         // wszystko poza sieciami domowymi (lista jak „Exclude private IPs” w WireGuard)
         const string BezDomu = "0.0.0.0/5, 8.0.0.0/7, 11.0.0.0/8, 12.0.0.0/6, 16.0.0.0/4, 32.0.0.0/3, 64.0.0.0/2, 128.0.0.0/3, 160.0.0.0/5, 168.0.0.0/6, 172.0.0.0/12, 172.32.0.0/11, 172.64.0.0/10, 172.128.0.0/9, 173.0.0.0/8, 174.0.0.0/7, 176.0.0.0/4, 192.0.0.0/9, 192.128.0.0/11, 192.160.0.0/13, 192.169.0.0/16, 192.170.0.0/15, 192.172.0.0/14, 192.176.0.0/12, 192.192.0.0/10, 193.0.0.0/8, 194.0.0.0/7, 196.0.0.0/6, 200.0.0.0/5, 208.0.0.0/4, 224.0.0.0/3, ::/0";
 
-        internal static string Wczytaj(string plik, bool dom)
+        // 🗺 lokalizacje: każdy wczytany plik .conf osobno (WARP, Proton w różnych krajach, własny serwer) - wybór jednym kliknięciem
+        static string Lok => Path.Combine(Dir, "lokalizacje");
+        internal static string[] Lokalizacje => Migruj() && Directory.Exists(Lok) ? Directory.GetFiles(Lok, "*.conf").Select(Path.GetFileNameWithoutExtension).OrderBy(x => x).ToArray() : new string[0];
+        static bool Migruj()   // VPN utworzony przed listą lokalizacji - zostaje jako pierwsza
+        {
+            if (!Directory.Exists(Lok) && File.Exists(Conf)) { Directory.CreateDirectory(Lok); File.Copy(Conf, Path.Combine(Lok, "Cloudflare WARP (najbliższy kraj).conf")); File.WriteAllText(Path.Combine(Dir, "aktywna.txt"), "Cloudflare WARP (najbliższy kraj)"); }
+            return true;
+        }
+        internal static string Aktywna { get { try { return File.ReadAllText(Path.Combine(Dir, "aktywna.txt")).Trim(); } catch (Exception) { return ""; } } }
+
+        internal static string Wczytaj(string plik, bool dom, string nazwa = null)
         {
             var t = File.ReadAllText(plik);
             if (!t.Contains("[Interface]") || !t.Contains("[Peer]")) return "❌ To nie jest plik WireGuard (.conf z [Interface] i [Peer]).";
             if (dom) t = Regex.Replace(t, @"(?im)^\s*AllowedIPs\s*=.*$", "AllowedIPs = " + BezDomu);
-            Directory.CreateDirectory(Dir); File.WriteAllText(Conf, t);
-            return "✅ Wczytano: " + Path.GetFileName(plik) + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
+            nazwa = string.Concat((nazwa ?? Path.GetFileNameWithoutExtension(plik)).Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
+            Directory.CreateDirectory(Lok); File.WriteAllText(Path.Combine(Lok, nazwa + ".conf"), t);
+            Ustaw(nazwa);
+            return "✅ Wczytano lokalizację: " + nazwa + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
         }
+        static void Ustaw(string nazwa) { File.Copy(Path.Combine(Lok, nazwa + ".conf"), Conf, true); File.WriteAllText(Path.Combine(Dir, "aktywna.txt"), nazwa); }
+
+        // zmiana lokalizacji: działający VPN przełączany od razu
+        internal static async Task<string> Wybierz(string nazwa, Action<string> postep)
+        {
+            bool byl = Dziala;
+            if (byl) await Wylacz(postep);
+            Ustaw(nazwa);
+            return byl ? await Wlacz(postep) : "Wybrano: " + nazwa + " – kliknij „🟢 Włącz VPN”.";
+        }
+        internal static void Usun(string nazwa) { File.Delete(Path.Combine(Lok, nazwa + ".conf")); }
 
         // 🧭 sieć z filtrem DNS (np. Virgin Web Safe) nie znajduje adresów VPN - adres z szyfrowanego DNS Cloudflare (1.1.1.1, po samym IP), połączenie wprost na ten adres
         static HttpClient Klient(TimeSpan t)
@@ -116,7 +139,7 @@ namespace VelivoPrivacy
             var conf = "[Interface]\nPrivateKey = " + priv + "\nAddress = " + ad.GetProperty("v4").GetString() + "/32, " + ad.GetProperty("v6").GetString() + "/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = " + peer.GetProperty("public_key").GetString()
                 + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + ep + "\nPersistentKeepalive = 25\n";
             var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);
-            try { Wczytaj(tmp, dom); } finally { File.Delete(tmp); }
+            try { Wczytaj(tmp, dom, "Cloudflare WARP (najbliższy kraj)"); } finally { File.Delete(tmp); }
             return "✅ Darmowy VPN utworzony (Cloudflare WARP).";
         }
 

@@ -43,6 +43,28 @@ namespace VelivoPrivacy
         readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
         readonly CheckBox wl = new CheckBox(), dom = new CheckBox();
         Border vpnBtn;
+        readonly WrapPanel lok = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+
+        void Lokalizacje()
+        {
+            lok.Children.Clear(); var akt = Vpn.Aktywna;
+            foreach (var n0 in Vpn.Lokalizacje)
+            {
+                var n = n0; Border b = null;
+                b = Przycisk((n == akt ? "📍 " : "") + n, async () =>
+                {
+                    if (n == Vpn.Aktywna && Vpn.Dziala) return;
+                    Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
+                    try { wynik.Text = await Vpn.Wybierz(n, pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                    Lokalizacje();
+                });
+                b.Margin = new Thickness(0, 0, 8, 8);
+                if (n == akt) { b.Background = VelivoTlo.Zaznaczone; b.MouseLeave += (s, e) => b.Background = VelivoTlo.Zaznaczone; }
+                b.MouseRightButtonUp += (s, e) => { if (n != Vpn.Aktywna && MessageBox.Show(this, "Usunąć lokalizację „" + n + "”?", "Velivo Privacy", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { Vpn.Usun(n); Lokalizacje(); } };
+                lok.Children.Add(b);
+            }
+            if (lok.Children.Count == 0) lok.Children.Add(T("(brak – kliknij „✨ Utwórz darmowy VPN” albo „📄 Wczytaj plik .conf”)", 13, VelivoTlo.Szary));
+        }
 
         static TextBlock T(string t, double r = 14, Brush k = null) => new TextBlock { Text = t, FontSize = r, Foreground = k ?? VelivoTlo.Tekst, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         static Border Przycisk(string t, Action a)
@@ -74,12 +96,12 @@ namespace VelivoPrivacy
             rv.Children.Add(Przycisk("✨ Utwórz darmowy VPN", async () =>
             {
                 Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
-                try { var w = await Vpn.Utworz(dom.IsChecked == true, pp); wynik.Text = w.StartsWith("✅") ? await Vpn.Wlacz(pp) : w; } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                try { var w = await Vpn.Utworz(dom.IsChecked == true, pp); Lokalizacje(); wynik.Text = w.StartsWith("✅") ? await Vpn.Wlacz(pp) : w; } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
             }));
             rv.Children.Add(Przycisk("📄 Wczytaj plik .conf", () =>
             {
                 var d = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard (*.conf)|*.conf" };
-                if (d.ShowDialog(this) == true) try { wynik.Text = Vpn.Wczytaj(d.FileName, dom.IsChecked == true); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                if (d.ShowDialog(this) == true) try { wynik.Text = Vpn.Wczytaj(d.FileName, dom.IsChecked == true); Lokalizacje(); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
             }));
             rv.Children.Add(vpnBtn = Przycisk("🟢 Włącz VPN", async () =>
             {
@@ -87,6 +109,9 @@ namespace VelivoPrivacy
                 try { wynik.Text = Vpn.Dziala ? await Vpn.Wylacz(pp) : await Vpn.Wlacz(pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
             }));
             p.Children.Add(rv);
+            p.Children.Add(T("🗺 Lokalizacja VPN – kliknij, żeby przełączyć (prawy przycisk: usuń). Kraj zależy od pliku: WARP = najbliższy, inne kraje – plik .conf z VPN w tym kraju.", 13, VelivoTlo.Szary));
+            p.Children.Add(lok);
+            Lokalizacje();
             var rz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             rz.Children.Add(Przycisk("💾 Zapisz", Zapisz));
             rz.Children.Add(Przycisk("🔎 Sprawdź, co widzi dostawca", async () => { wynik.Text = "Sprawdzam…"; wynik.Text = await Posrednik.Sprawdz(adres.Text.Trim()); }));

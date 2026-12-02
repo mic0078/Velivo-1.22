@@ -12,11 +12,12 @@ namespace Velivo
         internal static MainWindow Dom;   // telewizja przez mój dom (KomunikatorTvDom.cs)
         static bool IsLan(IPAddress a) { var b = a.GetAddressBytes(); return b.Length == 4 && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] <= 31); }
         static bool _wl; static DateTime _kiedy;
+        static bool Odpowiada() { try { using var t = new System.Net.Sockets.TcpClient(); return t.ConnectAsync("127.0.0.1", 41940).Wait(300) && t.Connected; } catch (Exception) { return false; } }
         static bool Wlaczona
         {
             get
             {
-                if ((DateTime.UtcNow - _kiedy).TotalSeconds > 3) { _kiedy = DateTime.UtcNow; try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne"); _wl = k?.GetValue("privacy") as string == "1" && System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == 41940); } catch (Exception) { _wl = false; } }   // znacznik bez działającego Velivo Privacy (zamknięte, odinstalowane) - wprost
+                if ((DateTime.UtcNow - _kiedy).TotalSeconds > 3) { _kiedy = DateTime.UtcNow; try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne"); _wl = (k?.GetValue("privacy") as string == "1" || System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == "velivo" && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)) && Odpowiada(); } catch (Exception) { _wl = false; } }   // VPN Velivo albo pośrednik włączony i Velivo Privacy odpowiada - telewizja przez nie (łączem domu); inaczej wprost
                 return _wl;
             }
         }

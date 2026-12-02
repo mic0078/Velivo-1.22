@@ -143,14 +143,79 @@ namespace VelivoPrivacy
             return "✅ Darmowy VPN utworzony (Cloudflare WARP).";
         }
 
+        // 📺 dostawca telewizji widzi adres domu (ten sam co u reszty domowników) - jego serwery wyjęte z VPN; reszta internetu ukryta
+        static string TvDomPlik => Path.Combine(Dir, "tv-dom.txt");
+        internal static bool TvDom { get => !File.Exists(TvDomPlik) || File.ReadAllText(TvDomPlik).Trim() != "0"; set { Directory.CreateDirectory(Dir); File.WriteAllText(TvDomPlik, value ? "1" : "0"); } }
+
+        // serwery z list kanałów dostawcy (Odtwarzacz) - bez darmowej listy Velivo TV
+        static string[] SerweryTv()
+        {
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Dane", "iptv");
+            if (!Directory.Exists(d)) return new string[0];
+            var h = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.GetFiles(d, "*.m3u").Where(f => !Path.GetFileName(f).StartsWith("velivo", StringComparison.OrdinalIgnoreCase)))
+                foreach (Match m in Regex.Matches(File.ReadAllText(f), @"https?://([^/:""\s]+)")) h.Add(m.Groups[1].Value);
+            return h.Take(30).ToArray();
+        }
+
+        static uint Ip(System.Net.IPAddress a) { var b = a.GetAddressBytes(); return (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]); }
+        static string Txt(uint v, int p) => (v >> 24) + "." + (v >> 16 & 255) + "." + (v >> 8 & 255) + "." + (v & 255) + "/" + p;
+        // lista AllowedIPs bez podanych adresów (każdy zakres dzielony na połowy, aż adres zostanie poza nim)
+        static string Bez(string lista, System.Collections.Generic.IEnumerable<uint> ipy)
+        {
+            var v4 = new System.Collections.Generic.List<(uint a, int p)>(); var inne = new System.Collections.Generic.List<string>();
+            foreach (var c in lista.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
+            {
+                var q = c.Split('/');
+                if (q.Length == 2 && System.Net.IPAddress.TryParse(q[0], out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) v4.Add((Ip(a), int.Parse(q[1]))); else inne.Add(c);
+            }
+            foreach (var ip in ipy)
+            {
+                var nowe = new System.Collections.Generic.List<(uint a, int p)>();
+                foreach (var (a, p) in v4)
+                {
+                    uint m = p == 0 ? 0 : uint.MaxValue << (32 - p);
+                    if ((ip & m) != a) { nowe.Add((a, p)); continue; }
+                    for (int pp = p + 1; pp <= 32; pp++)
+                    {
+                        uint bit = 1u << (32 - pp), mm = uint.MaxValue << (32 - pp);
+                        nowe.Add((((ip & mm) ^ bit), pp));   // połowa bez adresu
+                    }
+                }
+                v4 = nowe;
+            }
+            return string.Join(", ", v4.Select(x => Txt(x.a, x.p)).Concat(inne));
+        }
+
+        static async Task<string> Przygotuj()
+        {
+            var t = File.ReadAllText(Path.Combine(Lok, Aktywna + ".conf"));
+            if (!TvDom) { File.WriteAllText(Conf, t); return ""; }
+            var ipy = new System.Collections.Generic.HashSet<uint>();
+            foreach (var h in SerweryTv())
+                try
+                {
+                    System.Net.IPAddress[] a;
+                    if (System.Net.IPAddress.TryParse(h, out var jeden)) a = new[] { jeden };
+                    else try { a = await System.Net.Dns.GetHostAddressesAsync(h); } catch (Exception) { a = await Doh(h); }
+                    foreach (var x in a.Where(x => x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)) ipy.Add(Ip(x));
+                }
+                catch (Exception) { }
+            var m = Regex.Match(t, @"(?im)^\s*AllowedIPs\s*=(.*)$");
+            if (ipy.Count > 0 && m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy));
+            File.WriteAllText(Conf, t);
+            return ipy.Count > 0 ? " Telewizja od dostawcy – adres domu (" + ipy.Count + " serwerów)." : "";
+        }
+
         internal static async Task<string> Wlacz(Action<string> postep)
         {
             if (!MaConf) return "❌ Najpierw wczytaj plik .conf.";
             var b = await Silnik(postep); if (b != null) return b;
+            var tv = Lokalizacje.Contains(Aktywna) ? await Przygotuj() : "";
             postep("Włączam VPN (Windows zapyta o zgodę)…");
             if (!await Task.Run(() => Admin(Wg, "/installtunnelservice \"" + Conf + "\""))) return "❌ VPN się nie włączył (brak zgody administratora albo zły plik).";
             for (int i = 0; i < 20 && !Dziala; i++) await Task.Delay(500);
-            return Dziala ? "✅ VPN włączony – cały komputer pod adresem VPN." : "⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.";
+            return Dziala ? "✅ VPN włączony – cały komputer pod adresem VPN." + tv : "⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.";
         }
 
         internal static async Task<string> Wylacz(Action<string> postep)

@@ -92,6 +92,10 @@ namespace VelivoPrivacy
             p.Children.Add(T("Każdy program i Windows pod adresem VPN – w domu i poza nim. „✨ Utwórz darmowy VPN” – program sam zakłada darmowe połączenie Cloudflare WARP (bez opłat i e-maila). Albo wczytaj plik .conf (WireGuard) z innego VPN.", 13, VelivoTlo.Szary));
             dom.Content = T("Sieć domowa wprost (NUCBOX, synchronizacja, drukarka)", 14); ((TextBlock)dom.Content).Margin = new Thickness(0); dom.Foreground = VelivoTlo.Tekst; dom.IsChecked = true; dom.Margin = new Thickness(0, 0, 0, 10);
             p.Children.Add(dom);
+            var tvd = new CheckBox { Content = T("📺 Dostawca telewizji widzi adres domu (jak reszta domowników) – reszta internetu ukryta", 14), Foreground = VelivoTlo.Tekst, IsChecked = Vpn.TvDom, Margin = new Thickness(0, 0, 0, 10) };
+            ((TextBlock)tvd.Content).Margin = new Thickness(0);
+            tvd.Click += (s, e) => { Vpn.TvDom = tvd.IsChecked == true; wynik.Text = Vpn.Dziala ? "Zmiana zadziała po ponownym włączeniu VPN (Wyłącz → Włącz)." : "Zapisane."; };
+            p.Children.Add(tvd);
             var rv = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
             rv.Children.Add(Przycisk("✨ Utwórz darmowy VPN", async () =>
             {

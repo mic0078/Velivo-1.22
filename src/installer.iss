@@ -13,6 +13,15 @@
   #define AppIdV "{{6E4C2B7A-3F1D-4C8E-9A51-ODTWARZACZ01}"
   #define SrcDir "..\build\odtwarzacz"
   #define OutName "Velivo-Odtwarzacz-Setup-" + AppVer
+#elif defined(TV)
+  #define Wariant
+  #define AppName "Velivo TV"
+  #define Exe "VelivoTV.exe"
+  #define Pid "VelivoTV"
+  #define Ikona "tv.ico"
+  #define AppIdV "{{6E4C2B7A-3F1D-4C8E-9A51-VELIVOTV001}"
+  #define SrcDir "..\build\tv"
+  #define OutName "Velivo-TV-Setup-" + AppVer
 #elif defined(Serwer)
   #define Wariant
   #define AppName "Velivo Serwer filmów"
@@ -48,7 +57,7 @@
   #define AppIdV "{{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA01}"
 #endif
 ; 🧩 co program ma: NieStrony - bez rejestracji przeglądarki i PDF (Odtwarzacz, Klawiatura); NieFilmy - bez filmów (Przeglądarka, Klawiatura)
-#if defined(Odtwarzacz) || defined(Klawiatura) || defined(Serwer)
+#if defined(Odtwarzacz) || defined(Klawiatura) || defined(Serwer) || defined(TV)
   #define NieStrony
 #endif
 #if defined(Przegladarka) || defined(Klawiatura)

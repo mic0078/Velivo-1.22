@@ -17,6 +17,7 @@
     <DefineConstants Condition="'$(Wariant)' == 'Przegladarka'">$(DefineConstants);WARIANT_PRZEGLADARKA</DefineConstants>
     <DefineConstants Condition="'$(Wariant)' == 'Klawiatura'">$(DefineConstants);WARIANT_KLAWIATURA</DefineConstants>
     <DefineConstants Condition="'$(Wariant)' == 'Serwer'">$(DefineConstants);WARIANT_SERWER</DefineConstants>
+    <DefineConstants Condition="'$(Wariant)' == 'TV'">$(DefineConstants);WARIANT_TV</DefineConstants>
     <AssemblyName>Velivo</AssemblyName>
     <!-- budowa kilku programów naraz (zbuduj.ps1): każdy we własnym folderze roboczym poza src - pliki z obj i bin nigdy w kompilacji -->
     <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
@@ -31,6 +32,7 @@
     <ApplicationIcon Condition="'$(Wariant)' == 'Przegladarka'">przegladarka.ico</ApplicationIcon>
     <ApplicationIcon Condition="'$(Wariant)' == 'Klawiatura'">klawiatura.ico</ApplicationIcon>
     <ApplicationIcon Condition="'$(Wariant)' == 'Serwer'">serwer.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Wariant)' == 'TV'">tv.ico</ApplicationIcon>
     <Version>1.24</Version>
     <!-- Velivo jest po polsku i angielsku: bez tlumaczen .NET/WPF na inne jezyki (ok. 12 folderow cs, de, ja, zh-Hans...) -->
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
@@ -59,13 +61,13 @@
     <!-- 📖 pełny słownik polski klawiatury (Hunspell pl_PL z sjp.pl, Apache 2.0 / MPL / LGPL) -->
     <EmbeddedResource Include="hunspell-pl.aff.gz" />
     <EmbeddedResource Include="hunspell-pl.dic.gz" />
-    <None Include="filters.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'" />
-    <Content Include="UbolExtension\**\*" Condition="Exists('UbolExtension\manifest.json') And '$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
+    <None Include="filters.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer' And '$(Wariant)' != 'TV'" />
+    <Content Include="UbolExtension\**\*" Condition="Exists('UbolExtension\manifest.json') And '$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer' And '$(Wariant)' != 'TV'">
       <Link>Dodatki\uBlock Origin Lite\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <!-- pdf.js (Mozilla, Apache-2.0): tekst z PDF do trybu czytania i czytania na glos -->
-    <Content Include="PdfJs\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
+    <Content Include="PdfJs\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer' And '$(Wariant)' != 'TV'">
       <Link>pdfjs\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
@@ -76,7 +78,7 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
     <!-- 🌐 dodatki przeglądarki (Szybki Dostęp, uBlock, pdf.js, filtry reklam) tylko tam, gdzie są karty: pełne Velivo i Przeglądarka -->
-    <Content Include="QuickAccessExtension\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
+    <Content Include="QuickAccessExtension\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer' And '$(Wariant)' != 'TV'">
       <Link>Dodatki\Szybki Dostęp\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

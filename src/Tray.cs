@@ -161,7 +161,7 @@ namespace Velivo
 
         // 🧩 Velivo Odtwarzacz: ikona (pulpit, zasobnik, drugie uruchomienie) otwiera wybrane okno; start z Windows - tylko ikona w zasobniku
         static bool OdtwKanapa => GetPref("odtw-otwiera") == "kanapa";
-        void OdtwOtworz() { if (Wariant.Serwer) { SerwerOkno(); return; } if (OdtwKanapa) ShowKanapa(); else OpenEmptyPlayer(); }   // „okno” = główne okno odtwarzacza (czarne, logo Velivo), biblioteka z jego przycisku
+        void OdtwOtworz() { if (Wariant.Serwer) { SerwerOkno(); return; } if (Wariant.TV) { ShowIptv(this); return; } if (OdtwKanapa) ShowKanapa(); else OpenEmptyPlayer(); }   // „okno” = główne okno odtwarzacza (czarne, logo Velivo), biblioteka z jego przycisku
         void ShowFromTray()
         {
             if (Wariant.Klawiatura) { ShowScreenKeyboard(); return; }   // ⌨ drugie uruchomienie / ikona - klawiatura

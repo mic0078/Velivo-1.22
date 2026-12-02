@@ -419,7 +419,11 @@ namespace Velivo
                 var wz = Path.Combine(AppContext.BaseDirectory, "velivo-tv-kanaly.m3u"); var dst = Path.Combine(IptvDataDir, "velivo-tv-kanaly.m3u");
                 if (!File.Exists(wz)) return st;
                 Directory.CreateDirectory(IptvDataDir);
-                if (!File.Exists(dst) || File.GetLastWriteTimeUtc(wz) > File.GetLastWriteTimeUtc(dst)) File.Copy(wz, dst, true);
+                if (!File.Exists(dst) || File.GetLastWriteTimeUtc(wz) > File.GetLastWriteTimeUtc(dst))
+                {
+                    File.Copy(wz, dst, true);
+                    var vs = st.Sources.FirstOrDefault(x => x.Url == dst); if (vs != null) { vs.Updated = 0; SaveIptv(st); }   // nowa wersja listy z programem - wczytana od razu, nie po 3 dniach
+                }
                 if (st.VtvLista) return st;
                 st.VtvLista = true;
                 if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });

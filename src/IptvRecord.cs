@@ -356,7 +356,7 @@ namespace Velivo
                         bool hls = url.IndexOf(".m3u8", StringComparison.OrdinalIgnoreCase) >= 0;
                         if (!hls)
                         {
-                            using (var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+                            using (var resp = await http.GetAsync(Prywatnosc.Owin(url), HttpCompletionOption.ResponseHeadersRead, ct))
                             {
                                 resp.EnsureSuccessStatusCode();
                                 var ctype = resp.Content.Headers.ContentType?.MediaType ?? "";
@@ -393,7 +393,7 @@ namespace Velivo
             var baseUri = new Uri(url);
             while (DateTime.Now < until() && !ct.IsCancellationRequested)
             {
-                var text = await http.GetStringAsync(baseUri, ct);
+                var text = await http.GetStringAsync(Prywatnosc.Owin(baseUri.AbsoluteUri), ct);
                 var pl = ParseHls(text, baseUri);
                 if (pl.Encrypted) return L.T("kanał jest zaszyfrowany (HLS z kluczem) – nie da się go nagrać");
                 if (pl.Variant != null) { baseUri = pl.Variant; continue; }
@@ -401,7 +401,7 @@ namespace Velivo
                 {
                     if (DateTime.Now >= until() || ct.IsCancellationRequested) break;
                     if (!seen.Add(seg.AbsoluteUri)) continue;
-                    using (var resp = await http.GetAsync(seg, HttpCompletionOption.ResponseHeadersRead, ct))
+                    using (var resp = await http.GetAsync(Prywatnosc.Owin(seg.AbsoluteUri), HttpCompletionOption.ResponseHeadersRead, ct))
                     {
                         if (!resp.IsSuccessStatusCode) continue;
                         using (var s = await resp.Content.ReadAsStreamAsync(ct)) await CopyUntil(s, outFs, () => DateTime.MaxValue, ct);

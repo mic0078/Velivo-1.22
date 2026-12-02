@@ -3222,7 +3222,7 @@ namespace Velivo
                         App.LogInfo("Film nie startuje: brak pliku " + pathNow + (srv != null ? ", Jellyfin " + srv + " nie odpowiada" : ""));
                     })));
                 }
-                using (var media = curRecFile != null ? new Media(_libVlc, curRecFile, FromType.FromPath) : src != null ? new Media(_libVlc, new Uri(src)) : stream ? new Media(_libVlc, new Uri(path)) : new Media(_libVlc, path, FromType.FromPath))
+                using (var media = curRecFile != null ? new Media(_libVlc, curRecFile, FromType.FromPath) : src != null ? new Media(_libVlc, new Uri(src)) : stream ? new Media(_libVlc, new Uri(tv != null ? Prywatnosc.Owin(path) : path)) : new Media(_libVlc, path, FromType.FromPath))
                 {
                     // napisy o tej samej nazwie obok filmu (film.srt, film.pl.srt) dolaczane same - jak w VLC; przy strumieniu - z komputera wlasciciela
                     if (stream && rf?.Sub != null) media.AddSlave(MediaSlaveType.Subtitle, 4, rf.Sub);
@@ -3807,7 +3807,7 @@ namespace Velivo
                 try
                 {
                     bool film = ch.Group == pipFilmGrp;
-                    using (var media = film ? new Media(_libVlc, ch.Url, FromType.FromPath) : new Media(_libVlc, new Uri(ch.Url)))
+                    using (var media = film ? new Media(_libVlc, ch.Url, FromType.FromPath) : new Media(_libVlc, new Uri(Prywatnosc.Owin(ch.Url))))
                     {
                         foreach (var o in ch.Opts) media.AddOption(o);
                         if (!film) media.AddOption(":network-caching=" + IptvSt.Buffer * 1000);

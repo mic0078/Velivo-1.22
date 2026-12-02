@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using Velivo;
+
+namespace VelivoPrivacy
+{
+    // 🛡 Velivo Privacy - osobna aplikacja: pośrednik SOCKS5 dla telewizji Velivo (Velivo TV, Odtwarzacz). Włączona = znak w HKCU\Software\Velivo\Wspolne\privacy,
+    // Velivo gra wtedy tylko przez localhost:41940 (program zamknięty albo pośrednik nie odpowiada = obraz staje, nic wprost z adresu domu).
+    static class Program
+    {
+        const string Wspolne = @"Software\Velivo\Wspolne";
+        internal static void Znak(bool wl) { try { using var k = Registry.CurrentUser.CreateSubKey(Wspolne); k.SetValue("privacy", wl ? "1" : "0"); } catch (Exception) { } }
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            using var one = new Mutex(true, @"Local\VelivoPrivacy", out bool first);
+            if (!first) { try { EventWaitHandle.OpenExisting(@"Local\VelivoPrivacy.Pokaz").Set(); } catch (Exception) { } return; }
+            try { Posrednik.Start(); } catch (Exception ex) { MessageBox.Show("Port " + Posrednik.Port + " jest zajęty – Velivo Privacy nie może działać.\n" + ex.Message, "Velivo Privacy"); return; }
+            try { using var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Programy\VelivoPrivacy"); k.SetValue("Exe", Environment.ProcessPath); k.SetValue("Nazwa", "Velivo Privacy"); k.SetValue("Wersja", "1.24"); } catch (Exception) { }
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var okno = new Okno();
+            var pokaz = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VelivoPrivacy.Pokaz");
+            new Thread(() => { while (true) { pokaz.WaitOne(); app.Dispatcher.BeginInvoke(new Action(okno.Pokaz)); } }) { IsBackground = true }.Start();
+            var ikona = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath), Text = "Velivo Privacy", Visible = true };
+            ikona.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) okno.Pokaz(); };
+            var menu = new System.Windows.Forms.ContextMenuStrip();
+            menu.Items.Add("Otwórz", null, (s, e) => okno.Pokaz());
+            menu.Items.Add("Zamknij (telewizja stanie, internet wraca wprost)", null, (s, e) => { try { if (Posrednik.CalyInternet) Posrednik.CalyUstaw(false); } catch (Exception) { } ikona.Visible = false; app.Shutdown(); });
+            ikona.ContextMenuStrip = menu;
+            if (!args.Contains("--zasobnik")) okno.Pokaz();
+            app.Run();
+        }
+    }
+
+    sealed class Okno : Window
+    {
+        readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
+        readonly CheckBox wl = new CheckBox(), caly = new CheckBox();
+
+        static TextBlock T(string t, double r = 14, Brush k = null) => new TextBlock { Text = t, FontSize = r, Foreground = k ?? VelivoTlo.Tekst, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        static Border Przycisk(string t, Action a)
+        {
+            var b = new Border { Background = VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Hand, Child = T(t, 14) };
+            ((TextBlock)b.Child).Margin = new Thickness(0);
+            b.MouseEnter += (s, e) => b.Background = VelivoTlo.Najechane; b.MouseLeave += (s, e) => b.Background = VelivoTlo.Karta;
+            b.MouseLeftButtonUp += (s, e) => a();
+            return b;
+        }
+
+        internal Okno()
+        {
+            Title = "Velivo Privacy"; Width = 560; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; Background = VelivoTlo.Tlo(); WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "privacy.ico"))); } catch (Exception) { }
+            var p = new StackPanel { Margin = new Thickness(18) };
+            p.Children.Add(T("🛡 Velivo Privacy", 22));
+            p.Children.Add(T("Telewizja Velivo (Velivo TV, Odtwarzacz) idzie przez Twojego pośrednika SOCKS5 – dostawca widzi adres pośrednika, nie Twój domowy. Reszta internetu bez zmian. Gdy pośrednik nie odpowiada albo ten program jest zamknięty – obraz staje, nic nie idzie z Twojego adresu.", 13, VelivoTlo.Szary));
+            p.Children.Add(T("Pośrednik (SOCKS5): host:port albo login:hasło@host:port", 13));
+            adres.Text = Posrednik.Adres ?? ""; adres.FontSize = 15; adres.Padding = new Thickness(6); adres.Background = VelivoTlo.Pole; adres.Foreground = VelivoTlo.Tekst; adres.CaretBrush = VelivoTlo.Tekst; adres.BorderBrush = VelivoTlo.Linia; adres.Margin = new Thickness(0, 0, 0, 10);
+            p.Children.Add(adres);
+            wl.Content = T("Telewizja przez pośrednika (włączone)", 14); ((TextBlock)wl.Content).Margin = new Thickness(0); wl.Foreground = VelivoTlo.Tekst; wl.IsChecked = Posrednik.Wlaczona; wl.Margin = new Thickness(0, 0, 0, 12);
+            p.Children.Add(wl);
+            caly.Content = T("Cały internet przez pośrednika (przeglądarki i programy Windows)", 14); ((TextBlock)caly.Content).Margin = new Thickness(0); caly.Foreground = VelivoTlo.Tekst; caly.IsChecked = Posrednik.CalyInternet; caly.Margin = new Thickness(0, 0, 0, 12);
+            caly.Click += (s, e) => { try { wynik.Text = Posrednik.CalyUstaw(caly.IsChecked == true); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; } caly.IsChecked = Posrednik.CalyInternet; };
+            p.Children.Add(caly);
+            var rz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+            rz.Children.Add(Przycisk("💾 Zapisz", Zapisz));
+            rz.Children.Add(Przycisk("🔎 Sprawdź, co widzi dostawca", async () => { wynik.Text = "Sprawdzam…"; wynik.Text = await Posrednik.Sprawdz(adres.Text.Trim()); }));
+            p.Children.Add(rz);
+            wynik.Foreground = VelivoTlo.Tekst; wynik.TextWrapping = TextWrapping.Wrap; wynik.Margin = new Thickness(0, 0, 0, 10); p.Children.Add(wynik);
+            stan.FontSize = 15; stan.Margin = new Thickness(0, 0, 0, 6); p.Children.Add(stan);
+            ruch.Foreground = VelivoTlo.Szary; ruch.TextWrapping = TextWrapping.Wrap; p.Children.Add(ruch);
+            Content = p;
+            var zegar = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            zegar.Tick += (s, e) => Odswiez(); zegar.Start(); Odswiez();
+            Closing += (s, e) => { e.Cancel = true; Hide(); };   // zamknięcie okna = program dalej przy zegarze (telewizja gra)
+        }
+
+        void Zapisz()
+        {
+            var a = adres.Text.Trim();
+            if (a.Length > 0) try { Posrednik.Uri(a, out _); } catch (Exception) { wynik.Text = "❌ Nieprawidłowy adres – wpisz np. 1.2.3.4:1080"; return; }
+            Posrednik.Adres = a;
+            bool on = wl.IsChecked == true && a.Length > 0; wl.IsChecked = on;
+            Program.Znak(on);
+            wynik.Text = on ? "✅ Zapisane – telewizja Velivo idzie przez pośrednika. Przełącz kanał, żeby zadziałało od razu." : "Zapisane – telewizja Velivo idzie wprost (dostawca widzi adres domu).";
+        }
+
+        void Odswiez()
+        {
+            bool on = wl.IsChecked == true && Posrednik.Wlaczona;
+            stan.Text = on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : "⚪ Wyłączone – telewizja idzie wprost";
+            stan.Foreground = on ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;
+            ruch.Text = "Przesłane przez pośrednika: " + (Interlocked.Read(ref Posrednik.Bajty) / 1048576.0).ToString("0.0") + " MB" + (Posrednik.Ostatni.Length > 0 ? "\nOstatnio: " + Posrednik.Ostatni : "");
+        }
+
+        internal void Pokaz() { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }
+    }
+}

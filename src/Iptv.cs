@@ -430,7 +430,7 @@ namespace Velivo
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo");
-                using (var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                using (var resp = await http.GetAsync(Prywatnosc.Owin(url), HttpCompletionOption.ResponseHeadersRead))
                 {
                     resp.EnsureSuccessStatusCode();
                     long total = resp.Content.Headers.ContentLength ?? 0, done = 0, shown = 0;
@@ -526,7 +526,7 @@ namespace Velivo
                         {
                             try
                             {
-                                using (var resp = await LogoHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                                using (var resp = await LogoHttp.GetAsync(Prywatnosc.Owin(url), HttpCompletionOption.ResponseHeadersRead))
                                 {
                                     if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > 1 << 20) return null;
                                     var ms = new MemoryStream();

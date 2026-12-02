@@ -248,13 +248,13 @@ class PlayerActivity : Activity() {
         val ar = it.arch; val ach = it.ch
         if (ar != null && ach != null && ar.variant < 0) ar.variant = prefs.getInt("tv-archiwum-" + Tv.archiveHost(ach.url), 0)
         val archUrl = if (ar != null && ach != null) (Tv.catchupUrl(ach, ar.start, ar.stop, ar.variant) ?: Tv.catchupUrl(ach, ar.start, ar.stop, 0).also { ar.variant = 0 }) else null
-        val m = if (archUrl != null) Media(vlc, Uri.parse(archUrl)) else if (it.uri.startsWith("content://")) {
+        val m = if (archUrl != null) Media(vlc, Uri.parse(TvDom.owin(this, archUrl))) else if (it.uri.startsWith("content://")) {
             fd = contentResolver.openFileDescriptor(Uri.parse(it.uri), "r")
             Media(vlc, fd!!.fileDescriptor)
         } else {
             // Jellyfin: VLC nie wysyła własnych nagłówków - klucz w adresie (tylko w pamięci, nie w logach)
             val token = it.headers["X-Emby-Token"]
-            Media(vlc, Uri.parse(if (token != null) it.uri + (if ('?' in it.uri) "&" else "?") + "api_key=" + token + "&ApiKey=" + token else it.uri))
+            Media(vlc, Uri.parse(if (token != null) it.uri + (if ('?' in it.uri) "&" else "?") + "api_key=" + token + "&ApiKey=" + token else if (it.ch != null) TvDom.owin(this, it.uri) else it.uri))   // 🏠 kanał TV poza domem przez mój dom
         }
         m.addOption(":http-user-agent=$UA")
         if (isAudio(it.uri)) m.addOption(":audio-visual=goom")   // muzyka: kosmiczna wizualizacja VLC (Goom) zamiast czarnego ekranu

@@ -391,25 +391,6 @@ namespace Velivo
             return VtvLista(new IptvState());
         }
 
-        // 📺 Velivo TV: wszystkie kanały naraz - lista Velivo TV i każda dodana lista (np. abonament dostawcy) w jednym oknie; kanał raz
-        static IptvPlaylist TvAll(IptvPlaylist t, IptvSource src, IptvState st)
-        {
-            if (!Wariant.TV) return t;
-            var seen = new HashSet<string>(t.Channels.Select(c => c.Url));
-            foreach (var o in st.Sources.Where(x => x != src))
-            {
-                var f = IptvCache(o, ".m3u"); if (!File.Exists(f)) continue;
-                try
-                {
-                    var p = ParseM3u(File.ReadAllText(f));
-                    t.Channels.AddRange(p.Channels.Where(c => seen.Add(c.Url)));
-                    if (string.IsNullOrWhiteSpace(t.EpgUrl)) t.EpgUrl = !string.IsNullOrWhiteSpace(o.Epg) ? o.Epg : p.EpgUrl;   // program TV z listy, która go ma
-                }
-                catch (Exception ex) { App.LogError(ex); }
-            }
-            return t;
-        }
-
         // 📺 darmowe polskie kanały nadawane przez same stacje - osobna lista obok listy dostawcy (wybór „📋” u góry okna TV)
         // kopia w danych TV: lista dzielona przez wszystkie programy Velivo nie zależy od folderu jednego z nich
         IptvState VtvLista(IptvState st)
@@ -427,7 +408,6 @@ namespace Velivo
                 if (st.VtvLista) return st;
                 st.VtvLista = true;
                 if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });
-                if (string.IsNullOrEmpty(st.Last)) st.Last = "velivotv";
                 SaveIptv(st);
             }
             catch (Exception ex) { App.LogError(ex); }
@@ -907,12 +887,12 @@ namespace Velivo
                 bool stale = src.Hours > 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - src.Updated > src.Hours * 3600 * 1000L;
                 try
                 {
-                    if (File.Exists(m3u)) { var t = await Task.Run(() => TvAll(ParseM3u(File.ReadAllText(m3u)), src, st)); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
+                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
                     if (force || stale || !File.Exists(m3u))
                     {
                         count.Text = L.T("Wczytuję listę kanałów…");
                         await Task.Run(() => DownloadTo(src.Url, m3u));
-                        var t = await Task.Run(() => TvAll(ParseM3u(File.ReadAllText(m3u)), src, st));
+                        var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u)));
                         if (ver != loadVer) return;
                         ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke();
                     }
@@ -956,10 +936,10 @@ namespace Velivo
             Action fillSources = () =>
             {
                 source.Items.Clear();
-                foreach (var s0 in st.Sources) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
-                source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (Wariant.TV ? "velivotv" : st.Last)) ?? source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
+                foreach (var s0 in st.Sources.Where(x => Wariant.TV == (x.Id == "velivotv"))) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
+                source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
             };
-            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV zawsze na liście Velivo TV, Odtwarzacz na swojej (wspólny plik)
+            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV i Odtwarzacz osobno: Velivo TV ma tylko swoją listę, Odtwarzacz jej nie widzi (wspólny plik list)
             groups.SelectionChanged += (s, a) =>
             {
                 var g = (groups.SelectedItem as ListBoxItem)?.Tag as string;

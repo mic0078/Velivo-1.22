@@ -598,8 +598,38 @@ namespace Velivo
             if (_lanParujWatek) return; _lanParujWatek = true;
             new Thread(() => { while (true) { LanParuj.WaitOne(); if (_lanLead != null) Dispatcher.BeginInvoke(new Action(() => BeginLanPairing())); } }) { IsBackground = true, Name = "Velivo parowanie" }.Start();
         }
+        // ustawienia z dysku (po synchronizacji) - w programie, który odebrał dane, i w pozostałych programach Velivo na tym komputerze
+        void LanWczytajUstawienia(bool oldFullLists)
+        {
+            _settings = AppSettings.Load(DataDir);
+            SetWindowTheme(_settings.WindowTheme);
+            ApplySettingsToAllTabs();
+            UpdateDarkButton();
+            ApplyBrowserTheme();
+            LoadSitePrivacyRules();
+            UpdatePrivacyButton();
+            // filtr reklam (ok. 100 tys. regul) przebudowujemy tylko, gdy zmienila sie lista filtrow - jak w Ustawieniach
+            if (oldFullLists != _settings.FullFilterLists) { if (_settings.FullFilterLists) StartFilterLists(); else _ = RebuildBlocker(); }
+            _ = ApplyExtensionsSyncListAsync();
+        }
+        // 🧩 sieć domową prowadzi inny program Velivo: co 3 s sprawdzam, czy zapisał dane z innych komputerów, i wczytuję je (zakładki, ustawienia)
+        DispatcherTimer _lanDane; string _lanDaneZnak;
+        void LanDaneSluchaj()
+        {
+            if (_lanDane != null) return;
+            _lanDaneZnak = VelivoWspolne.Get("dane-zmiana");
+            _lanDane = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _lanDane.Tick += (s, e) =>
+            {
+                var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
+                if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
+                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists);
+            };
+            _lanDane.Start();
+        }
         void LanLeadWait()
         {
+            LanDaneSluchaj();
             if (_lanLeadWait == null || !_lanLeadWait.IsEnabled) LanLog(L.T("Sieć domową prowadzi inny program Velivo na tym komputerze – przejmę ją, gdy się zamknie."));
             if (_lanLeadWait == null)
             {
@@ -1228,22 +1258,14 @@ namespace Velivo
                     File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
                     WriteProfilesRegistry(state.profiles);
                     WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
-                    _settings = AppSettings.Load(DataDir);
-                    SetWindowTheme(_settings.WindowTheme);
-                    ApplySettingsToAllTabs();
-                    UpdateDarkButton();
-                    ApplyBrowserTheme();
-                    LoadSitePrivacyRules();
-                    UpdatePrivacyButton();
-                    // filtr reklam (ok. 100 tys. regul) przebudowujemy tylko, gdy zmienila sie lista filtrow - jak w Ustawieniach
-                    if (oldFullLists != _settings.FullFilterLists) { if (_settings.FullFilterLists) StartFilterLists(); else _ = RebuildBlocker(); }
-                    _ = ApplyExtensionsSyncListAsync();
+                    LanWczytajUstawienia(oldFullLists);
                     if (state.pinned != null) ApplySyncedPinnedTabs(state.pinned);
                     SaveLanChange(state.changed, LanContentFingerprint());   // przyjete dane maja czas nadawcy
                 }
                 else SaveLanChange(_lanLocalChanged, LanContentFingerprint()); // polaczenie zakladek/hasel to nie zmiana ustawien
 
                 if (bookmarksChanged) LoadBookmarks();
+                if (bookmarksChanged || incomingNewer) VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 inne programy Velivo na tym komputerze wczytają dane od nowa
                 _lanPeerStamps[pkt.id] = pkt.ts;
                 var after = CurrentLanFingerprint();
                 var sentHash = LanFingerprintMac(after);

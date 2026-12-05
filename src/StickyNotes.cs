@@ -134,10 +134,13 @@ namespace Velivo
             return string.Join("\n", lines);
         }
 
-        bool _notesObce;   // 🧩 karteczki pokazuje inny program Velivo na tym komputerze - tu ich nie ruszamy (zapis stąd skasowałby tamte)
+        bool _notesObce;   // 🧩 karteczki pokazuje inny program Velivo na tym komputerze - nową tworzy on na prośbę stąd (zapis stąd skasowałby tamte)
+        static readonly System.Threading.EventWaitHandle NoteNowa = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Karteczka");
+        bool _noteSlucha;
         void LoadNotes()
         {
-            if (!Wariant.MaKarty || !VelivoData.Jeden("karteczki")) { _notesObce = true; return; }
+            if (!VelivoData.Jeden("karteczki")) { _notesObce = true; return; }
+            if (!_noteSlucha) { _noteSlucha = true; new System.Threading.Thread(() => { while (true) { NoteNowa.WaitOne(); var k = VelivoWspolne.Get("karteczka-nowa") ?? ""; Dispatcher.BeginInvoke(new Action(() => NewNote(k))); } }) { IsBackground = true, Name = "Velivo karteczki" }.Start(); }   // prośby innych programów Velivo
             try { if (File.Exists(NotesFile)) _notes.AddRange(ParseNotes(File.ReadAllText(NotesFile))); } catch (IOException) { }
             foreach (var n in _notes.ToList()) ShowNote(n);
         }
@@ -166,8 +169,8 @@ namespace Velivo
 
         void NewNote(string kind)
         {
-            if (_notesObce && Wariant.MaKarty && VelivoData.Jeden("karteczki")) { _notesObce = false; LoadNotes(); }   // tamten program zamknięty - przejmujemy
-            if (_notesObce) { ShowToast(L.T("Karteczki prowadzi teraz inny program Velivo na tym komputerze."), null); return; }
+            if (_notesObce && VelivoData.Jeden("karteczki")) { _notesObce = false; LoadNotes(); }   // tamten program zamknięty - przejmujemy
+            if (_notesObce) { VelivoWspolne.Put("karteczka-nowa", kind); NoteNowa.Set(); return; }   // karteczki prowadzi inny program Velivo - on ją tworzy
             var k = NoteKind(kind);
             var wa = SystemParameters.WorkArea;
             int i = _notes.Count % 8;

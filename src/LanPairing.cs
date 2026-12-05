@@ -49,7 +49,12 @@ namespace Velivo
 
         void BeginLanPairing(bool phone = false)
         {
-            if (_settings != null && _settings.LanSync && _lanTx == null && _lanLead == null) { LanParuj.Set(); return; }   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on
+            if (_settings != null && _settings.LanSync && _lanTx == null && _lanLead == null)
+            {   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on; gdy po 3 s nie odebrał (starsza wersja), mówię dlaczego
+                LanParuj.Set();
+                _ = System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => { if (LanParuj.WaitOne(0)) Dispatcher.BeginInvoke(new Action(() => MessageBox.Show(PairDialogOwner(), L.T("Sieć domową na tym komputerze prowadzi inny program Velivo w starszej wersji – nie odebrał parowania. Zaktualizuj go (Velivo, Odtwarzacz, Velivo TV) albo zamknij i spróbuj ponownie."), "Parowanie Velivo"))); });
+                return;
+            }   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on
             if (_settings == null || !_settings.LanSync || _lanTx == null)
             {
                 MessageBox.Show(PairDialogOwner(), L.T("Włącz synchronizację LAN, zapisz ustawienia i otwórz je ponownie, aby rozpocząć parowanie."), "Parowanie Velivo");

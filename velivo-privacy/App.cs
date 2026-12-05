@@ -11,7 +11,7 @@ using Velivo;
 namespace VelivoPrivacy
 {
     // 🛡 Velivo Privacy - osobna aplikacja: pośrednik SOCKS5 dla telewizji Velivo (Velivo TV, Odtwarzacz). Włączona = znak w HKCU\Software\Velivo\Wspolne\privacy,
-    // Velivo gra wtedy tylko przez localhost:41940 (program zamknięty albo pośrednik nie odpowiada = obraz staje, nic wprost z adresu domu).
+    // Velivo gra wtedy tylko przez localhost:41935 (program zamknięty albo pośrednik nie odpowiada = obraz staje, nic wprost z adresu domu).
     static class Program
     {
         const string Wspolne = @"Software\Velivo\Wspolne";

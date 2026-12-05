@@ -13,13 +13,13 @@ using System.Threading.Tasks;
 
 namespace VelivoPrivacy
 {
-    // 🛡 Velivo Privacy: serwer na tym komputerze (localhost:41940) - Velivo TV i Odtwarzacz pobierają przez niego kanały, listy i program TV,
+    // 🛡 Velivo Privacy: serwer na tym komputerze (localhost:41935) - Velivo TV i Odtwarzacz pobierają przez niego kanały, listy i program TV,
     // a on przez pośrednika SOCKS5: dostawca widzi adres pośrednika, nie domu. Reszta internetu bez zmian.
     // Pośrednik nie odpowiada albo program zamknięty = obraz staje (nigdy wprost z adresu domu).
     internal static class Posrednik
     {
         static string Plik => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Privacy", "posrednik.bin");
-        internal const int Port = 41940;
+        internal const int Port = 41935;   // 41940 zajmuje Serwer filmów przez internet
         internal static string Ostatni = "";   // ostatnie zdarzenie (okno)
         internal static long Bajty;
         static string _adres;       // socks5://[user:haslo@]host:port albo null

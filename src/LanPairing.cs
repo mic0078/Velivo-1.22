@@ -321,7 +321,7 @@ namespace Velivo
             if (!valid) return;
 
             PersistPairedLanKey(Convert.ToBase64String(pending.LanKey));
-            if (!pending.Phone) AskFirstSyncChoice(pkt.device);   // telefon nie wysyla ustawien - pytanie tylko przy komputerach
+            _lastLanFingerprint = "";   // 🔄 bez pytań: zakładki, hasła i Szybki Dostęp łączone z obu, z ustawień wygrywają nowsze
             LanLog(L.T("Parowanie z ") + pending.PeerDevice + L.T(" zakończone. Klucz zapisano lokalnie."));
             StartLanSync();
         }
@@ -387,21 +387,6 @@ namespace Velivo
         }
 
         // Pierwsze polaczenie: czyje USTAWIENIA zostaja. Zakladki, hasla i Szybki Dostep i tak sa laczone z obu.
-        void AskFirstSyncChoice(string otherDevice)
-        {
-            var other = string.IsNullOrWhiteSpace(otherDevice) ? "drugiego komputera" : otherDevice.Trim();
-            var ans = MessageBox.Show(PairDialogOwner(),
-                L.T("Połączono z ") + other + L.T(".\n\nZakładki, hasła i Szybki Dostęp zostaną POŁĄCZONE z obu komputerów – nic nie zginie.\n\n") +
-                L.T("Ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):\n") +
-                L.T("• Tak – zachowaj ustawienia z TEGO komputera\n• Nie – przyjmij ustawienia z ") + other,
-                "Pierwsza synchronizacja", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            LoadLanChange();
-            var fp = LanContentFingerprint();
-            if (ans == MessageBoxResult.Yes) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), fp);
-            else SaveLanChange(-1, fp);   // -1: kazde ustawienia z drugiego komputera beda "nowsze"
-            _lastLanFingerprint = "";   // StartLanSync zaraz wysle stan
-        }
-
         void ExpireLanPairings()
         {
             foreach (var pairId in _lanPendingPairs.Where(x => DateTime.UtcNow - x.Value.CreatedUtc > TimeSpan.FromMinutes(3)).Select(x => x.Key).ToList())

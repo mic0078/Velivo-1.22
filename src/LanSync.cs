@@ -451,7 +451,7 @@ namespace Velivo
         void StartLanSync()
         {
             if (Wariant.Klawiatura) return;   // ⌨ sama klawiatura nie uzywa sieci - nie zajmuje sieci domowej (prowadzi ja Przegladarka / Odtwarzacz / pelne Velivo)
-            StopLanSync(); KomVelivoProwadzi(); if (_komWKomunikatorze) KomPrzejmijPotem();
+            StopLanSync(); KomVelivoProwadzi(); if (_komWKomunikatorze) KomPrzejmijPotem(); LanDaneSluchaj();
             if (_settings == null || !_settings.LanSync) { KomStartWar(); return; }   // 💬 komunikator dziala i bez synchronizacji
             if (!LanLeadTake()) { KomStartWar(false); return; }   // 🧩 sieć domową na tym komputerze prowadzi już inny program Velivo (Odtwarzacz / Przeglądarka / pełne) - przejmiemy po jego zamknięciu
             KomStopOld(); KomStartWar(false);   // 💬 komunikator na własnym porcie; 41919 zajmie synchronizacja (pakiety komunikatora przekazuje dalej)
@@ -613,14 +613,21 @@ namespace Velivo
             _ = ApplyExtensionsSyncListAsync();
         }
         // 🧩 sieć domową prowadzi inny program Velivo: co 3 s sprawdzam, czy zapisał dane z innych komputerów, i wczytuję je (zakładki, ustawienia)
-        DispatcherTimer _lanDane; string _lanDaneZnak;
+        // 🔄 nowy klucz synchronizacji od mojego urządzenia (komunikator) - wczytuję go i łączę się z grupą od nowa, bez parowania
+        DispatcherTimer _lanDane; string _lanDaneZnak, _lanKluczZnak;
         void LanDaneSluchaj()
         {
             if (_lanDane != null) return;
-            _lanDaneZnak = VelivoWspolne.Get("dane-zmiana");
+            _lanDaneZnak = VelivoWspolne.Get("dane-zmiana"); _lanKluczZnak = VelivoWspolne.Get("lan-klucz");
             _lanDane = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _lanDane.Tick += (s, e) =>
             {
+                var kz = VelivoWspolne.Get("lan-klucz");
+                if (kz != _lanKluczZnak && _settings != null)
+                {
+                    _lanKluczZnak = kz; var nowy = AppSettings.Load(DataDir).LanSyncKey;
+                    if (AppSettings.IsLanSyncKeyStrong(nowy) && nowy != _settings.LanSyncKey) { _settings.LanSyncKey = nowy; _settings.LanSync = true; _lastLanFingerprint = ""; StartLanSync(); }
+                }
                 var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
                 if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
                 LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists);

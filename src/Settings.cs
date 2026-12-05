@@ -975,7 +975,7 @@ namespace Velivo
                 Margin = new Thickness(0, 4, 0, 4)
             });
             var pairLan = SmallButton(L.T("Sparuj urządzenie w sieci…"), () => BeginLanPairing());
-            pairLan.IsEnabled = s.LanSync && _lanTx != null;
+            pairLan.IsEnabled = s.LanSync;
             pairLan.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(pairLan);
             var recoveryRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };

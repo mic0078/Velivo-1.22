@@ -49,6 +49,7 @@ namespace Velivo
 
         void BeginLanPairing(bool phone = false)
         {
+            if (_settings != null && _settings.LanSync && _lanTx == null && _lanLead == null) { LanParuj.Set(); return; }   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on
             if (_settings == null || !_settings.LanSync || _lanTx == null)
             {
                 MessageBox.Show(PairDialogOwner(), L.T("Włącz synchronizację LAN, zapisz ustawienia i otwórz je ponownie, aby rozpocząć parowanie."), "Parowanie Velivo");

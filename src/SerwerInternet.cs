@@ -56,6 +56,8 @@ namespace Velivo
         void NetStanSave() { try { lock (OsobyStan()) VelivoData.SafeWrite(NetStanFile, JsonSerializer.SerializeToUtf8Bytes(_netStan)); } catch (Exception ex) { App.LogError(ex); } }
         internal NetUser NetUserByName(string n) { if (string.IsNullOrWhiteSpace(n)) return null; lock (NetUsers()) return _netUsers.FirstOrDefault(u => string.Equals(u.Name, n.Trim(), StringComparison.CurrentCultureIgnoreCase)); }
         internal List<string> NetUserNames() { lock (NetUsers()) return _netUsers.Select(u => u.Name).ToList(); }
+        // 🌍 przez internet: filmy serwera i każdy film udostępniony w sieci domowej (📚 wspólna biblioteka) - gdy serwer jest włączony; osoba z wybranymi folderami widzi tylko je
+        bool NetUdostepnia(LibraryVideo v) => SerwerUdostepnia(v) || IsShared(v);
         static bool UserWidzi(NetUser u, string path) => u == null || u.Folders == null || u.Folders.Count == 0 || u.Folders.Any(f => path.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
         // stan filmu dla osoby (nie-administrator); administrator - biblioteka serwera
         UserFilm UserStan(NetUser u, string id) { lock (OsobyStan()) return _netStan.TryGetValue(u.Id, out var d) && d.TryGetValue(id, out var f) ? f : null; }
@@ -200,7 +202,7 @@ namespace Velivo
                     var wszystkie = LoadLibrary();
                     if (route == "/lib")
                     {
-                        var lib = wszystkie.Where(v => File.Exists(v.Path) && SerwerUdostepnia(v) && UserWidzi(usr, v.Path)).GroupBy(v => FilmId(v.Path)).Select(g => g.OrderByDescending(v => v.Last).First()).ToList();
+                        var lib = wszystkie.Where(v => File.Exists(v.Path) && NetUdostepnia(v) && UserWidzi(usr, v.Path)).GroupBy(v => FilmId(v.Path)).Select(g => g.OrderByDescending(v => v.Last).First()).ToList();
                         var ulub = SrvUlub();   // ❤ raz na listę
                         var items = lib.Select(v =>
                         {
@@ -212,7 +214,7 @@ namespace Velivo
                         await HttpOdp(ssl, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(items)); return;
                     }
                     var id = route.Length > 3 ? route.Substring(3) : ""; var szukane = route == "/prog" || route == "/fav" ? (q.TryGetValue("id", out var qi) ? qi : "") : id;
-                    var film = wszystkie.Where(v => FilmId(v.Path) == szukane && File.Exists(v.Path) && SerwerUdostepnia(v) && UserWidzi(usr, v.Path)).OrderByDescending(v => v.Last).FirstOrDefault();
+                    var film = wszystkie.Where(v => FilmId(v.Path) == szukane && File.Exists(v.Path) && NetUdostepnia(v) && UserWidzi(usr, v.Path)).OrderByDescending(v => v.Last).FirstOrDefault();
                     if (film == null) { await HttpOdp(ssl, 404, "text/plain", null); return; }
                     if (route == "/fav") { bool on1 = q.TryGetValue("on", out var on) && on == "1"; if (!UserFav(usr, FilmId(film.Path), on1)) SrvUlubSet(FilmId(film.Path), on1); await HttpOdp(ssl, 200, "text/plain", null); return; }
                     if (route.StartsWith("/p/"))
@@ -227,7 +229,7 @@ namespace Velivo
                         if (UserProg(usr, FilmId(film.Path), pos, len, done, q.ContainsKey("unwatch"))) { await HttpOdp(ssl, 200, "text/plain", null); return; }   // osoba - własny postęp
                         await Dispatcher.InvokeAsync(() =>
                         {
-                            var l = LoadLibrary(); var v = l.FirstOrDefault(x => FilmId(x.Path) == FilmId(film.Path) && SerwerUdostepnia(x)); if (v == null) return;
+                            var l = LoadLibrary(); var v = l.FirstOrDefault(x => FilmId(x.Path) == FilmId(film.Path) && NetUdostepnia(x)); if (v == null) return;
                             if (done) { v.Done = true; v.Pos = 0; v.Last = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); if (len > 0) v.Len = len; }
                             else if (pos == 0 && q.ContainsKey("unwatch")) { v.Done = false; v.Pos = 0; }
                             else RecordProgress(v, pos, len, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());

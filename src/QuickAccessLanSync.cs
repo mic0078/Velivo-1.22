@@ -398,8 +398,10 @@ namespace Velivo
             }
         }
 
+        bool _qaPoPokazaniu;
         void RefreshQuickAccessPages()
         {
+            if (_inTray) { _qaPoPokazaniu = true; return; }   // karty w zasobniku uśpione - przeładowanie po pokazaniu okna
             foreach (var tab in _tabs)
             {
                 var core = tab.View.CoreWebView2;

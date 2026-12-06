@@ -26,7 +26,7 @@ namespace Velivo
         static string IptvDataDir { get { return Path.Combine(DataDir, "iptv"); } }
         static string IptvStateFile { get { return Path.Combine(IptvDataDir, "listy.json"); } }
 
-        // 📺 kanał na żywo gra w jednym programie Velivo naraz: dostawca liczy każde połączenie jako urządzenie (Velivo TV + Odtwarzacz = 2)
+        // 📺 kanał na żywo gra w jednym programie Velivo naraz: dostawca liczy każde połączenie jako urządzenie (dwa programy Velivo = 2 urządzenia)
         static long _tvZnak;
         static void TvZnak(bool gra)
         {

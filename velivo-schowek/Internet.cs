@@ -11,12 +11,13 @@ using System.Threading.Tasks;
 
 namespace VelivoSchowek
 {
-    // 🌍 Velivo Schowek poza domem: każdy komputer w domu sam otwiera port w routerze (UPnP, 41940–41949 → 41914 tego komputera),
+    // 🌍 Velivo Schowek poza domem: każdy komputer w domu sam otwiera port w routerze (UPnP, 41941–41949 → 41914 tego komputera),
     // komputery w domu wymieniają adresy („jestem”: adres internetowy + port + nazwa domu), laptop poza domem łączy się sam (wszystkie adresy naraz).
     // Komputer poza domem (za cudzym routerem) trzyma 2 połączenia „zwrotne” – przez nie komputer w domu pobiera od niego pliki. Szyfrowanie to samo co w domu.
     static class Internet
     {
-        internal const int PortOd = 41940, PortDo = 41949;
+        const int FilmyPort = 41940;
+        internal const int PortOd = 41941, PortDo = 41949;   // 41940 = Velivo Serwer filmów (stały adres domu:41940) - Schowek go nie zajmuje
         internal static int Port; internal static string IpZew;
         internal static volatile string Stan = "sprawdzam router…"; internal static volatile bool Otwarty;
         static string PlikUrz => Path.Combine(Log.Dir, "urzadzenia.json");
@@ -293,7 +294,7 @@ namespace VelivoSchowek
             return c;
         }
 
-        // ---------- router (UPnP): port 41940–41949 na ten komputer, adres internetowy ----------
+        // ---------- router (UPnP): port 41941–41949 na ten komputer, adres internetowy ----------
         // kolejność (wszystko samo): 1) własny port Schowka przez UPnP, 2) port serwera Velivo na tym komputerze, 3) mój komputer w domu z portem (tunel)
         static bool Zapas()
         {
@@ -334,6 +335,8 @@ namespace VelivoSchowek
             string local; using (var probe = new UdpClient(AddressFamily.InterNetwork)) { probe.Connect(url.Host, url.Port); local = ((IPEndPoint)probe.Client.LocalEndPoint).Address.ToString(); }
             // najpierw port używany ostatnio (znają go komputery poza domem), potem kolejne wolne; port innego komputera w domu – nie ruszam
             int.TryParse(Ustawienia.Get_("port-internet"), out var ost);
+            var (cs, bs) = Soap("GetSpecificPortMappingEntry", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + FilmyPort + "</NewExternalPort><NewProtocol>TCP</NewProtocol>");   // dawny Schowek brał 41940 - oddaję go Serwerowi filmów
+            if (cs == 200 && X(bs, "NewInternalClient") == local && X(bs, "NewInternalPort") == Siec.Port.ToString()) { Soap("DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + FilmyPort + "</NewExternalPort><NewProtocol>TCP</NewProtocol>"); Log.Pisz("UPnP: port " + FilmyPort + " oddany Serwerowi filmów"); }
             foreach (var p in new[] { ost }.Concat(Enumerable.Range(PortOd, PortDo - PortOd + 1)).Where(x => x >= PortOd && x <= PortDo).Distinct())
             {
                 var (c0, b0) = Soap("GetSpecificPortMappingEntry", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort><NewProtocol>TCP</NewProtocol>");
@@ -348,7 +351,7 @@ namespace VelivoSchowek
                 return;
             }
             Otwarty = false; if (Zapas()) return;
-            Otwarty = false; Stan = "router nie otworzył portu (41940–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41940–41949 (" + url + ")");
+            Otwarty = false; Stan = "router nie otworzył portu (41941–41949 zajęte?) – ustaw przekierowanie TCP " + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41941–41949 (" + url + ")");
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
         // ✅ z internetu przez port serwera Velivo do Schowka na tym komputerze - sprawdzone połączeniem (odpowiada moje id)

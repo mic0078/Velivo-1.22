@@ -79,54 +79,6 @@ namespace Velivo
             }
         }
 
-        // 🔄 synchronizacja przeglądarek bez osobnego parowania: moje urządzenia (Dom w komunikatorze) same przekazują sobie klucz synchronizacji
-        // w sieci domowej (pakiet p2p-lankey, AES-GCM kluczem pary; starsze wersje pomijają nieznany pakiet). Dwie grupy z różnymi kluczami
-        // przechodzą na ten sam - mniejszy (porządek bajtów), więc wszystkie moje urządzenia kończą z jednym kluczem.
-        static readonly byte[] LanKeyEnt = Encoding.UTF8.GetBytes("Velivo.LanSyncKey.v1");
-        string KomLanKey() { try { var f = Path.Combine(DataDir, "lan-sync-key.dpapi"); return File.Exists(f) ? Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(File.ReadAllBytes(f), LanKeyEnt, System.Security.Cryptography.DataProtectionScope.CurrentUser)) : null; } catch (Exception) { return null; } }
-        static bool KomLanMocny(string k) => !string.IsNullOrWhiteSpace(k) && Encoding.UTF8.GetByteCount(k.Trim()) >= 24;
-        readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _komLanSent = new();
-        void KomSendLan(KomContact c, bool teraz = false)
-        {
-            if (c == null || !c.Dom || c.IsGroup || c.Key == null || c.Key.Length != 32) return;
-            var k = KomLanKey(); if (!KomLanMocny(k)) return;
-            var znak = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(k))).Substring(0, 16) + (teraz ? "" : "|" + DateTime.UtcNow.Ticks / TimeSpan.TicksPerHour);   // raz na godzinę i od razu po zmianie klucza
-            if (!teraz && _komLanSent.TryGetValue(c.Id, out var z) && z == znak) return;
-            _komLanSent[c.Id] = znak;
-            var n = RandomNumberGenerator.GetBytes(12); var pt = Encoding.UTF8.GetBytes(k); var ct = new byte[pt.Length]; var tag = new byte[16];
-            using (var g = new AesGcm(c.Key, 16)) g.Encrypt(n, pt, ct, tag, Encoding.UTF8.GetBytes("lan\n" + c.Id));
-            var p = KomPacket("p2p-lankey"); p["to"] = c.Id; p["n"] = Convert.ToBase64String(n); p["c"] = Convert.ToBase64String(ct.Concat(tag).ToArray());
-            IPAddress.TryParse((c.Addr ?? "").Split(':')[0], out var adr);
-            _ = Task.Run(async () => { for (int i = 0; i < 2; i++) { if (adr != null) KomSendUdp(p, adr); KomSendUdp(p, null); await Task.Delay(1500); } });
-        }
-        void KomLanIn(KomContact c, System.Text.Json.Nodes.JsonNode p)
-        {
-            string k;
-            try
-            {
-                var n = Convert.FromBase64String((string)p["n"] ?? ""); var b = Convert.FromBase64String((string)p["c"] ?? "");
-                if (n.Length != 12 || b.Length < 40 || c.Key == null || c.Key.Length != 32) return;
-                var pt = new byte[b.Length - 16];
-                using (var g = new AesGcm(c.Key, 16)) g.Decrypt(n, b.AsSpan(0, pt.Length), b.AsSpan(pt.Length), pt, Encoding.UTF8.GetBytes("lan\n" + _komId));
-                k = Encoding.UTF8.GetString(pt);
-            }
-            catch (Exception) { return; }
-            if (!KomLanMocny(k)) return;
-            var moj = KomLanKey();
-            if (moj == k) return;
-            if (KomLanMocny(moj) && string.CompareOrdinal(k, moj) > 0) { KomSendLan(c, true); return; }   // mój klucz wygrywa - oddaję go nadawcy
-            try
-            {
-                Directory.CreateDirectory(DataDir);
-                File.WriteAllBytes(Path.Combine(DataDir, "lan-sync-key.dpapi"), System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(k), LanKeyEnt, System.Security.Cryptography.DataProtectionScope.CurrentUser));
-                VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(k)); VelivoWspolne.Put("lan-klucz", DateTime.UtcNow.Ticks.ToString());   // działające programy Velivo wczytają nowy klucz
-                App.LogInfo("Synchronizacja: klucz grupy od mojego urządzenia " + c.Name);
-            }
-            catch (Exception) { return; }
-            _komLanSent.Clear();
-            foreach (var x in _komContacts.Where(x => x.Dom && x.Id != c.Id).ToList()) KomSendLan(x, true);   // dalej do moich pozostałych urządzeń
-        }
-
         // 📡 klient: mój serwer w domu, który teraz odpowiada (najpierw adres w sieci domowej, potem przez internet); sprawdzane w tle co minutę
         string _tvDomCel; DateTime _tvDomSpr = DateTime.MinValue; int _tvDomBusy;
         string TvDomCel()

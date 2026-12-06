@@ -522,7 +522,6 @@ namespace Velivo
             switch (t)
             {
                 case "p2p-who": KomSendUdp(KomPacket("p2p-here"), sender); break;
-                case "p2p-lankey": if (c != null && c.Dom && (string)p["to"] == _komId) KomLanIn(c, p); return;   // 🔄 klucz synchronizacji przeglądarek od mojego urządzenia
                 case "p2p-typing": if (c != null && (string)p["to"] == _komId) { _komTypingAt[c.Id] = DateTime.UtcNow; _komRefresh?.Invoke(); _ = Task.Delay(6500).ContinueWith(_ => _komRefresh?.Invoke()); } return;   // ✍ „pisze…”
                 case "p2p-here": if ((bool?)p["fwd"] != true) _komFound[from] = (KomClean((string)p["device"]), sender); break;
                 case "p2p-boxok":   // ✓✓ serwer oddał mój plik ze skrzynki odbiorcy
@@ -594,7 +593,7 @@ namespace Velivo
                         return;
                     }
             }
-            if (c != null) { KomResendPending(c); KomSendPhoto(c); KomSendLan(c); }   // odezwal sie - dosylamy niedoreczone i 🖼 zdjęcie profilowe
+            if (c != null) { KomResendPending(c); KomSendPhoto(c); }   // odezwal sie - dosylamy niedoreczone i 🖼 zdjęcie profilowe
         }
 
         static byte[] KomMsgAd(string from, string to, string mid, long ts) => Encoding.UTF8.GetBytes("p2p-msg\n" + from + "\n" + to + "\n" + mid + "\n" + ts.ToString(CultureInfo.InvariantCulture));

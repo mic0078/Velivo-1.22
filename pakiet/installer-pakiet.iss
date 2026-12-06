@@ -41,8 +41,8 @@ pl.TTyp=Typowy – programy do codziennej pracy (bez Kursorów i Serwera filmów
 en.TTyp=Typical – everyday programs (without Cursors and Movie server)
 pl.TOwn=Własny – wybierz sam
 en.TOwn=Custom – choose yourself
-pl.CVelivo=Velivo wszystko w jednym (zamiast osobnych programów – zwykle niepotrzebne)
-en.CVelivo=Velivo all-in-one (instead of separate programs – usually not needed)
+pl.CVelivo=Velivo – pełne (przeglądarka, filmy, TV i komunikator w jednym programie)
+en.CVelivo=Velivo – full (browser, films, TV and messenger in one program)
 pl.CPlayer=Odtwarzacz filmów
 en.CPlayer=Video player
 pl.CIptv=Telewizja IPTV
@@ -88,9 +88,9 @@ Name: "typowy"; Description: "{cm:TTyp}"
 Name: "wlasny"; Description: "{cm:TOwn}"; Flags: iscustom
 
 [Components]
-Name: "velivo"; Description: "{cm:CVelivo}"
-Name: "velivo\player"; Description: "{cm:CPlayer}"
-Name: "velivo\player\iptv"; Description: "{cm:CIptv}"; Flags: dontinheritcheck
+Name: "velivo"; Description: "{cm:CVelivo}"; Types: pelny typowy
+Name: "velivo\player"; Description: "{cm:CPlayer}"; Types: pelny typowy
+Name: "velivo\player\iptv"; Description: "{cm:CIptv}"; Types: pelny; Flags: dontinheritcheck
 Name: "ab"; Description: "{cm:CAb}"; Types: pelny typowy
 Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy
 Name: "kursory"; Description: "{cm:CKur}"; Types: pelny

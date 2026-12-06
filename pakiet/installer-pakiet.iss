@@ -35,14 +35,16 @@ pl.SrvAuto=Uruchamiaj Serwer filmów razem z Windows (w tle – Twoje komputery 
 en.SrvAuto=Start the Movie server with Windows (in the background – your computers and phone see the library)
 pl.NieZamkniete=Nie udało się zamknąć wszystkich programów Velivo (prawdopodobnie któryś działa jako administrator). Uruchom komputer ponownie i zainstaluj jeszcze raz.
 en.NieZamkniete=Could not close all Velivo programs (one is probably running as administrator). Restart the computer and install again.
-pl.TFull=Pełny – wszystkie programy Velivo
-en.TFull=Full – all Velivo programs
-pl.TTyp=Typowy – programy do codziennej pracy (bez Kursorów i Serwera filmów)
-en.TTyp=Typical – everyday programs (without Cursors and Movie server)
+pl.TFull=Pełny – Velivo w jednym programie, wszystkie moduły i Serwer filmów
+en.TFull=Full – Velivo in one program, all modules and the Movie server
+pl.TTyp=Typowy – Velivo w jednym programie i moduły do codziennej pracy
+pl.TSep=Osobne programy – Odtwarzacz, Przeglądarka, Klawiatura i Komunikator osobno (zamiast pełnego Velivo) i moduły do codziennej pracy
+en.TTyp=Typical – Velivo in one program and everyday modules
+en.TSep=Separate programs – Player, Browser, Keyboard and Messenger separately (instead of full Velivo) and everyday modules
 pl.TOwn=Własny – wybierz sam
 en.TOwn=Custom – choose yourself
-pl.CVelivo=Velivo – pełne (przeglądarka, filmy, TV i komunikator w jednym programie)
-en.CVelivo=Velivo – full (browser, films, TV and messenger in one program)
+pl.CVelivo=Velivo – pełne (przeglądarka, filmy, TV, klawiatura i komunikator w jednym programie – albo osobne programy niżej)
+en.CVelivo=Velivo – full (browser, films, TV, keyboard and messenger in one program – or the separate programs below)
 pl.CPlayer=Odtwarzacz filmów
 en.CPlayer=Video player
 pl.CIptv=Telewizja IPTV
@@ -65,8 +67,8 @@ pl.CSch=Velivo Schowek (wspólne foldery, schowek i pliki z telefonem – w domu
 en.CSch=Velivo Clipboard (shared folders, clipboard and files with the phone – at home and over the internet)
 pl.CEcho=Velivo Echo Sync (synchronizacja i kopie lustrzane folderów – dyski lokalne i sieciowe)
 en.CEcho=Velivo Echo Sync (folder synchronization and mirror copies – local and network drives)
-pl.CSep=Programy Velivo (każdy działa sam)
-en.CSep=Velivo programs (each works on its own)
+pl.CSep=Programy Velivo osobno (każdy działa sam; zamiast pełnego Velivo)
+en.CSep=Velivo programs separately (each works on its own; instead of full Velivo)
 pl.COdt=Velivo Odtwarzacz (sam odtwarzacz)
 en.COdt=Velivo Player (player only)
 pl.CPrz=Velivo Przeglądarka (sama przeglądarka)
@@ -79,32 +81,35 @@ pl.CSrv=Velivo Serwer filmów (biblioteka dla moich komputerów)
 en.CSrv=Velivo Movie Server (library for my computers)
 pl.ObceKonto=Uruchomiono jako administrator – programy Velivo zainstalują się dla konta: %1 (nie dla konta, na którym pracujesz, jeśli wpisano hasło innego konta).%n%nKażde konto ma własne Velivo. Uruchom instalator zwykłym dwuklikiem, bez „Uruchom jako administrator”.%n%nInstalować mimo to dla konta %1?
 pl.Inst=Instaluję: %1…
+pl.Dubel=Pełne Velivo ma już w sobie przeglądarkę, odtwarzacz, klawiaturę i komunikator. Zaznaczone są też osobno:%1%n%nWybierz jedno: pełne Velivo ALBO osobne programy (zestaw „Osobne programy”).
 en.ObceKonto=Started as administrator – Velivo will be installed for the account: %1 (not for the account you are working on, if another account’s password was entered).%n%nEach account has its own Velivo. Start the installer with a normal double-click, without “Run as administrator”.%n%nInstall anyway for the account %1?
 en.Inst=Installing: %1…
+en.Dubel=Full Velivo already contains the browser, player, keyboard and messenger. Also selected separately:%1%n%nChoose one: full Velivo OR the separate programs (“Separate programs” type).
 
 [Types]
 Name: "pelny"; Description: "{cm:TFull}"
 Name: "typowy"; Description: "{cm:TTyp}"
+Name: "osobno"; Description: "{cm:TSep}"
 Name: "wlasny"; Description: "{cm:TOwn}"; Flags: iscustom
 
 [Components]
 Name: "velivo"; Description: "{cm:CVelivo}"; Types: pelny typowy
 Name: "velivo\player"; Description: "{cm:CPlayer}"; Types: pelny typowy
 Name: "velivo\player\iptv"; Description: "{cm:CIptv}"; Types: pelny; Flags: dontinheritcheck
-Name: "ab"; Description: "{cm:CAb}"; Types: pelny typowy
-Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy
+Name: "ab"; Description: "{cm:CAb}"; Types: pelny typowy osobno
+Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy osobno
 Name: "kursory"; Description: "{cm:CKur}"; Types: pelny
-Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy
+Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy osobno
 Name: "firewall"; Description: "{cm:CFire}"; Types: pelny
-Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy; Flags: fixed
-Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy
-Name: "schowek"; Description: "{cm:CSch}"; Types: pelny typowy
+Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy osobno; Flags: fixed
+Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy osobno
+Name: "schowek"; Description: "{cm:CSch}"; Types: pelny typowy osobno
 Name: "echosync"; Description: "{cm:CEcho}"; Types: pelny
-Name: "osobne"; Description: "{cm:CSep}"; Types: pelny typowy
-Name: "osobne\odtwarzacz"; Types: pelny typowy; Description: "{cm:COdt}"; Flags: dontinheritcheck
-Name: "osobne\przegladarka"; Types: pelny typowy; Description: "{cm:CPrz}"; Flags: dontinheritcheck
-Name: "osobne\klawiatura"; Types: pelny typowy; Description: "{cm:CKla}"; Flags: dontinheritcheck
-Name: "osobne\komunikator"; Types: pelny typowy; Description: "{cm:CKom}"; Flags: dontinheritcheck
+Name: "osobne"; Description: "{cm:CSep}"; Types: pelny osobno
+Name: "osobne\odtwarzacz"; Types: osobno; Description: "{cm:COdt}"; Flags: dontinheritcheck
+Name: "osobne\przegladarka"; Types: osobno; Description: "{cm:CPrz}"; Flags: dontinheritcheck
+Name: "osobne\klawiatura"; Types: osobno; Description: "{cm:CKla}"; Flags: dontinheritcheck
+Name: "osobne\komunikator"; Types: osobno; Description: "{cm:CKom}"; Flags: dontinheritcheck
 Name: "osobne\serwer"; Types: pelny; Description: "{cm:CSrv}"; Flags: dontinheritcheck
 
 [Tasks]
@@ -264,5 +269,22 @@ begin
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-KLAWIATURA1}') then S := S + ',osobne\klawiatura';
   if Installed('{9B1F7C2E-5A44-4E0B-8D6E-VELIVOKOMUN01}') then S := S + ',osobne\komunikator';
   if Installed('{6E4C2B7A-3F1D-4C8E-9A51-SERWERFILMY}') then S := S + ',osobne\serwer';
+  if not Installed('{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA01}') and ((Pos('osobne\odtwarzacz', S) > 0) or (Pos('osobne\przegladarka', S) > 0) or (Pos('osobne\klawiatura', S) > 0) or (Pos('osobne\komunikator', S) > 0)) then S := S + ',!velivo,!velivo\player,!velivo\player\iptv';   // są osobne programy, nie ma pełnego - nie dokładaj pełnego obok
   if S <> '' then WizardSelectComponents(Copy(S, 2, Length(S)));
+end;
+
+// 🚫 pełne Velivo ALBO osobne programy - te same funkcje dwa razy = dwie przeglądarki, dwa komunikatory i programy wchodzące sobie w drogę; wyjątek: oba już zainstalowane (sama aktualizacja)
+function Dubel(Comp, Id, Opis: String): String;
+begin
+  Result := '';
+  if WizardIsComponentSelected(Comp) and not (Installed(Id) and Installed('{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA01}')) then Result := #13#10 + '• ' + CustomMessage(Opis);
+end;
+function NextButtonClick(CurPageID: Integer): Boolean;
+var N: String;
+begin
+  Result := True;
+  if (CurPageID <> wpSelectComponents) or not WizardIsComponentSelected('velivo') then exit;
+  N := Dubel('osobne\odtwarzacz', '{6E4C2B7A-3F1D-4C8E-9A51-ODTWARZACZ01}', 'COdt') + Dubel('osobne\przegladarka', '{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA02}', 'CPrz')
+     + Dubel('osobne\klawiatura', '{6E4C2B7A-3F1D-4C8E-9A51-KLAWIATURA1}', 'CKla') + Dubel('osobne\komunikator', '{9B1F7C2E-5A44-4E0B-8D6E-VELIVOKOMUN01}', 'CKom');
+  if N <> '' then begin SuppressibleMsgBox(FmtMessage(CustomMessage('Dubel'), [N]), mbError, MB_OK, IDOK); Result := False; end;
 end;

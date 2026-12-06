@@ -16,7 +16,15 @@ namespace Velivo
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int dlugosc, char[] nazwa);
         internal static bool Spakowany { get { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE
 #if VELIVO_SKLEP
-        static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => System.Threading.Tasks.Task.Run(async () => await Windows.ApplicationModel.StartupTask.GetAsync(nazwa)).Result;
+        static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => Czekaj(Windows.ApplicationModel.StartupTask.GetAsync(nazwa));
+        // wynik operacji Windows bez „await” - .NET Framework 4.8 (Echo Sync) potrzebowałby do niego dodatkowej biblioteki System.Runtime.WindowsRuntime
+        static T Czekaj<T>(Windows.Foundation.IAsyncOperation<T> op)
+        {
+            var gotowe = new System.Threading.ManualResetEventSlim();
+            op.Completed = (o, stan) => gotowe.Set();   // gdy już zakończona, Windows wywołuje to od razu
+            gotowe.Wait();
+            return op.GetResults();
+        }
         // uruchomiony przez Windows przy logowaniu (zadanie startowe) - odpowiednik „/tray”: od razu przy zegarze, bez okna
         internal static bool ZAutostartu() { try { return Spakowany && Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind == Windows.ApplicationModel.Activation.ActivationKind.StartupTask; } catch (Exception) { return false; } }
 #else
@@ -43,7 +51,7 @@ namespace Velivo
         {
 #if VELIVO_SKLEP
             // wyłączenie przez użytkownika w Ustawieniach Windows (DisabledByUser) program może tylko poprosić odwrócić - Wlaczony() po tym mówi prawdę
-            if (Spakowany) { try { var z = Zadanie(nazwa); if (polecenie == null) z.Disable(); else System.Threading.Tasks.Task.Run(async () => await z.RequestEnableAsync()).Wait(); } catch (Exception) { } return; }
+            if (Spakowany) { try { var z = Zadanie(nazwa); if (polecenie == null) z.Disable(); else Czekaj(z.RequestEnableAsync()); } catch (Exception) { } return; }
 #endif
             try
             {

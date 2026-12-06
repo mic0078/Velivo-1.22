@@ -576,7 +576,7 @@ namespace Velivo
             var m = new Mutex(false, @"Local\Velivo.SiecDomowa");
             bool got;
             try { got = m.WaitOne(0); } catch (AbandonedMutexException) { got = true; }
-            if (got) { _lanLead = m; _lanLeadWait?.Stop(); PilotLokStop(); LanParujSluchaj(); return true; }
+            if (got) { _lanLead = m; _lanLeadWait?.Stop(); LanLokStop(); LanParujSluchaj(); return true; }
             m.Dispose();
             LanLeadWait();
             return false;
@@ -626,6 +626,7 @@ namespace Velivo
             _lanDane = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _lanDane.Tick += (s, e) =>
             {
+                LanKomputeryWczytaj();   // komputery w sieci od programu, który prowadzi sieć
                 var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
                 if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
                 LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists); RefreshQuickAccessPages();
@@ -642,7 +643,7 @@ namespace Velivo
                 _lanLeadWait.Tick += (s, e) => { if (_lanLead == null && _settings != null && _settings.LanSync && !LanFilmyObok()) StartLanSync(); };
             }
             _lanLeadWait.Start();
-            PilotLokStart();
+            LanLokStart();
         }
         // 🧩 porty Pilota (41916) i filmów w sieci (41917) wolne dla programu, który przejmuje sieć domową (trwające połączenia zostają)
         void LanOddajPorty()
@@ -652,24 +653,27 @@ namespace Velivo
             try { _filmServer?.Stop(); } catch (Exception) { }
             _filmServer = null;
         }
-        // 🎮 Pilot steruje tym, co gra na komputerze: sieć domową prowadzi jeden program (Velivo, Przeglądarka, Klawiatura), a film może grać Odtwarzacz obok -
-        // Odtwarzacz słucha na 127.0.0.1 i ogłasza, czy ma otwarty odtwarzacz; prowadzący przekazuje mu pakiety Pilota z adresem telefonu, Odtwarzacz odpowiada wprost
-        UdpClient _pilotLok; DispatcherTimer _pilotLokGra; string _pilotLokZnak;
-        void PilotLokStart()
+        // 🧩 programy Velivo na jednym komputerze bez programu „głównego”: sieć domową (port 41919) prowadzi jeden - ten, który akurat działa
+        // (Przeglądarka, Odtwarzacz, Serwer filmów albo pełne Velivo). Pozostałe programy z filmami słuchają na 127.0.0.1, prowadzący podaje im
+        // listę komputerów (siec-komputery.json) i przekazuje ich pakiety: filmy (biblioteki, „Odtwórz na”, „Oglądaj razem”) i Pilota.
+        // Odpowiadają wprost (własne gniazdo wysyłania); prowadzący przestaje wtedy wysyłać stan Pilota telefonowi.
+        UdpClient _lanLok; DispatcherTimer _lanLokGra; string _lanLokZnak;
+        static string LanLokKlucz(string pid) => "lan-lok-" + pid;
+        void LanLokStart()
         {
-            if (!Wariant.Odtwarzacz || Wariant.Serwer || !Edycja.Premium || _pilotLok != null || _lanRx != null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) return;
+            if (Wariant.Pelne || Wariant.Klawiatura || _lanLok != null || _lanRx != null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) return;
             try
             {
                 InitializeLanKeys(); _lanLegacyNoKeyMode = false;
-                var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); _pilotLok = u;
-                _lanTx ??= new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };   // odpowiedzi do telefonu
-                int lokPort = ((IPEndPoint)u.Client.LocalEndPoint).Port; _pilotLokZnak = null;
-                void Ogłoś() { var z = Environment.ProcessId + "|" + lokPort + "|" + (_vlcPilotState != null ? "1" : "0"); if (z != _pilotLokZnak) { if (_pilotLokZnak != null) _pilotClients.Clear(); _pilotLokZnak = z; VelivoWspolne.Put("pilot-lok", z); } }   // odtwarzacz otwarty/zamknięty: telefon zapisze się od nowa przy najbliższym pakiecie (do 3 s) - bez dwóch stanów naraz
+                var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); _lanLok = u;
+                _lanTx ??= new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };   // odpowiedzi wprost do komputerów i telefonu
+                int lokPort = ((IPEndPoint)u.Client.LocalEndPoint).Port; _lanLokZnak = null; _lanKomputeryCzas = default;   // lista komputerów od nowa z pliku prowadzącego
+                void Ogłoś() { var z = Environment.ProcessId + "|" + lokPort + "|" + (_vlcPilotState != null ? "1" : "0"); if (z != _lanLokZnak) { if (_lanLokZnak != null) _pilotClients.Clear(); _lanLokZnak = z; VelivoWspolne.Put(LanLokKlucz(Wariant.Pid), z); } }   // odtwarzacz otwarty/zamknięty: telefon zapisze się od nowa przy najbliższym pakiecie (do 3 s) - bez dwóch stanów naraz
                 Ogłoś();
-                _pilotLokGra = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; _pilotLokGra.Tick += (s, e) => Ogłoś(); _pilotLokGra.Start();   // zapis tylko przy zmianie (odtwarzacz otwarty / zamknięty)
+                _lanLokGra = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; _lanLokGra.Tick += (s, e) => Ogłoś(); _lanLokGra.Start();   // zapis tylko przy zmianie
                 _ = Task.Run(async () =>
                 {
-                    while (_pilotLok == u)
+                    while (_lanLok == u)
                     {
                         try
                         {
@@ -680,41 +684,89 @@ namespace Velivo
                             await HandleLanPacketAsync(b.AsSpan(nl + 1).ToArray(), new IPEndPoint(ip, port), false);
                         }
                         catch (ObjectDisposedException) { return; }
-                        catch (Exception ex) { if (_pilotLok != u) return; App.LogError(ex); }
+                        catch (Exception ex) { if (_lanLok != u) return; App.LogError(ex); }
                     }
                 });
             }
             catch (Exception ex) { App.LogError(ex); }
         }
-        void PilotLokStop()
+        void LanLokStop()
         {
-            var u = _pilotLok; if (u == null) return;
-            _pilotLok = null; try { u.Dispose(); } catch (Exception) { }
-            _pilotLokGra?.Stop(); _pilotLokGra = null;
+            var u = _lanLok; if (u == null) return;
+            _lanLok = null; try { u.Dispose(); } catch (Exception) { }
+            _lanLokGra?.Stop(); _lanLokGra = null;
+            try { VelivoWspolne.Put(LanLokKlucz(Wariant.Pid), ""); } catch (Exception) { }
             if (_lanRx == null) { try { _lanTx?.Dispose(); } catch (Exception) { } _lanTx = null; }
         }
-        // prowadzący: pakiet Pilota do Odtwarzacza obok (true = przekazany) - gdy ten program nie ma filmów albo film gra w Odtwarzaczu, a tu odtwarzacz zamknięty
-        int _pilotLokCache, _pilotLokPid; DateTime _pilotLokAt;
-        bool PilotLokDalej(byte[] buffer, IPEndPoint remote, string telefon)
+        // port programu obok (0 = nie działa); gra = ma otwarty odtwarzacz; czy proces żyje - najwyżej co 5 s
+        readonly Dictionary<string, (int Pid, int Port, DateTime At)> _lanLokZywe = new Dictionary<string, (int, int, DateTime)>();
+        int LanLokPort(string pid, out bool gra)
         {
-            if (_lanTx == null) return false;
-            var v = VelivoWspolne.Get("pilot-lok")?.Split('|');
-            if (v == null || v.Length < 2 || !int.TryParse(v[0], out var pid) || !int.TryParse(v[1], out var port)) return false;
-            bool tamGra = v.Length > 2 && v[2] == "1";
-            if (Wariant.MaFilmy && !(tamGra && _vlcPilotState == null)) return false;   // ten program ma filmy: Pilot tu, chyba że film gra tylko w Odtwarzaczu
-            if (pid != _pilotLokPid || DateTime.UtcNow - _pilotLokAt > TimeSpan.FromSeconds(5))   // czy Odtwarzacz żyje - najwyżej co 5 s
+            gra = false;
+            var v = VelivoWspolne.Get(LanLokKlucz(pid))?.Split('|');
+            if (v == null || v.Length < 2 || !int.TryParse(v[0], out var p) || !int.TryParse(v[1], out var port)) return 0;
+            gra = v.Length > 2 && v[2] == "1";
+            lock (_lanLokZywe)
             {
-                _pilotLokAt = DateTime.UtcNow; _pilotLokPid = pid; _pilotLokCache = 0;
-                try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) if (!p.HasExited && p.ProcessName.Equals("VelivoOdtwarzacz", StringComparison.OrdinalIgnoreCase)) _pilotLokCache = port; } catch (Exception) { }
+                if (_lanLokZywe.TryGetValue(pid, out var z) && z.Pid == p && DateTime.UtcNow - z.At < TimeSpan.FromSeconds(5)) return z.Port == port ? port : 0;
+                int ok = 0;
+                try { using (var pr = System.Diagnostics.Process.GetProcessById(p)) if (!pr.HasExited && pr.ProcessName.Equals(pid, StringComparison.OrdinalIgnoreCase)) ok = port; } catch (Exception) { }
+                _lanLokZywe[pid] = (p, ok, DateTime.UtcNow);
+                return ok;
             }
-            if (_pilotLokCache != port) return false;
-            try { _pilotTcp?.Stop(); } catch (Exception) { }
-            _pilotTcp = null;   // listy Pilota (TCP 41916) też obsłuży Odtwarzacz
+        }
+        bool LanLokWyslij(int port, byte[] buffer, IPEndPoint remote)
+        {
+            if (port == 0 || _lanTx == null || remote == null) return false;
             var head = Encoding.ASCII.GetBytes("VPL1 " + remote.Address + " " + remote.Port + "\n");
             var b = new byte[head.Length + buffer.Length]; head.CopyTo(b, 0); buffer.CopyTo(b, head.Length);
-            try { _lanTx.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, _pilotLokCache)); } catch (Exception) { return false; }
+            try { _lanTx.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, port)); return true; } catch (Exception) { return false; }
+        }
+        // 🎮 Pilot: do programu, w którym gra film; gdy nigdzie nie gra - tu, jeśli ten program ma filmy, inaczej do Odtwarzacza (sterowanie Windows działa w każdym)
+        bool PilotLokDalej(byte[] buffer, IPEndPoint remote, string telefon)
+        {
+            if (_lanRx == null) return false;   // pakiet już przekazany do mnie
+            int port = LanLokPort("VelivoOdtwarzacz", out var tamGra);
+            if (port == 0 || (Wariant.MaFilmy && !(tamGra && _vlcPilotState == null))) return false;
+            try { _pilotTcp?.Stop(); } catch (Exception) { }
+            _pilotTcp = null;   // listy Pilota (TCP 41916) obsłuży Odtwarzacz
+            if (!LanLokWyslij(port, buffer, remote)) return false;
             Dispatcher.BeginInvoke(new Action(() => _pilotClients.Remove(telefon)));   // stan wysyła teraz Odtwarzacz - ten program przestaje
             return true;
+        }
+        // 🎬 filmy w sieci: prowadzący bez filmów (Przeglądarka) oddaje je Odtwarzaczowi, a gdy go nie ma - Serwerowi filmów
+        bool FilmLokDalej(byte[] buffer, IPEndPoint remote)
+        {
+            if (_lanRx == null || Wariant.MaFilmy) return false;
+            int port = LanLokPort("VelivoOdtwarzacz", out _); if (port == 0) port = LanLokPort("VelivoSerwer", out _);
+            if (port == 0) return false;
+            try { _filmServer?.Stop(); } catch (Exception) { }
+            _filmServer = null;   // port filmów 41917 dla programu z filmami
+            return LanLokWyslij(port, buffer, remote);
+        }
+        // lista komputerów w sieci domowej dla programów obok (prowadzący zapisuje, pozostałe czytają) - „Odtwórz na”, biblioteki innych komputerów, „Wyślij do”
+        static string LanKomputeryPlik => Path.Combine(DataDir, "siec-komputery.json");
+        static readonly JsonSerializerOptions LanKomputeryJson = new JsonSerializerOptions { IncludeFields = true };
+        DateTime _lanKomputeryZapis, _lanKomputeryCzas;
+        void LanKomputeryZapisz(bool teraz)
+        {
+            if (_lanRx == null || (!teraz && DateTime.UtcNow - _lanKomputeryZapis < TimeSpan.FromSeconds(10))) return;
+            _lanKomputeryZapis = DateTime.UtcNow;
+            List<LanPeerInfo> lista; try { lista = _lanPeers.Values.ToList(); } catch (Exception) { return; }
+            _ = Task.Run(() => { try { VelivoData.SafeWrite(LanKomputeryPlik, JsonSerializer.Serialize(lista, LanKomputeryJson)); } catch (Exception) { } });
+        }
+        void LanKomputeryWczytaj()
+        {
+            if (_lanRx != null) return;   // sam prowadzę - lista z sieci
+            try
+            {
+                var f = LanKomputeryPlik; if (!File.Exists(f)) return;
+                var t = File.GetLastWriteTimeUtc(f); if (t == _lanKomputeryCzas) return; _lanKomputeryCzas = t;
+                var lista = JsonSerializer.Deserialize<List<LanPeerInfo>>(File.ReadAllText(f), LanKomputeryJson);
+                if (lista == null) return;
+                _lanPeers.Clear(); foreach (var p in lista) if (p?.Id != null && p.Id != _lanId) _lanPeers[p.Id] = p;
+            }
+            catch (Exception) { }
         }
         void LanLeadFree()
         {
@@ -834,6 +886,7 @@ namespace Velivo
             }
             if (pkt.t == "film")   // filmy w sieci (LanVideo.cs) - tylko sparowane, zaszyfrowane
             {
+                if (FilmLokDalej(buffer, remote)) return;   // ten program nie ma filmów - do Odtwarzacza / Serwera filmów obok
                 if (_lanLegacyNoKeyMode) return;
                 try { film = DecryptLanBlob<LanFilmMsg>(pkt); }
                 catch (CryptographicException) { return; }
@@ -844,7 +897,7 @@ namespace Velivo
             }
             else if (pkt.t == "pilot")   // 🎮 Velivo Pilot z telefonu (Pilot.cs) - tylko sparowane, zaszyfrowane
             {
-                if (PilotLokDalej(buffer, remote, pkt.id)) return;   // filmy gra Odtwarzacz obok - Pilot do niego
+                if (PilotLokDalej(buffer, remote, pkt.id)) return;   // film gra w Odtwarzaczu obok - Pilot do niego
                 if (!Edycja.Premium) return;   // 💎 Pilot - Premium (telefon pokaże, że komputer nie odpowiada)
                 if (_lanLegacyNoKeyMode) return;
                 try { pilot = DecryptLanBlob<LanPilotCmd>(pkt); }
@@ -998,6 +1051,7 @@ namespace Velivo
             p.LastType = pkt.t ?? "?";
             p.LastStamp = pkt.ts;
             p.LastSeenUtc = DateTime.UtcNow;
+            LanKomputeryZapisz(isNew);   // lista dla programów Velivo obok
             RefreshLanDiagnosticsUi();
             return isNew;
         }

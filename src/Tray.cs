@@ -18,15 +18,24 @@ namespace Velivo
         bool _inTray, _reallyExit;
 
         // wywolywane z Closing (jako pierwsze): zamiast zamykac - chowamy do zasobnika
+        readonly System.Collections.Generic.List<Microsoft.Web.WebView2.Core.CoreWebView2> _trayWyciszone = new System.Collections.Generic.List<Microsoft.Web.WebView2.Core.CoreWebView2>();   // karty wyciszone przy chowaniu do zasobnika (te wyciszone ręcznie zostają)
         void TrayOnClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             if (_reallyExit || _settings == null || !_settings.StayInTray) return;
             e.Cancel = true;
             try { SaveSession(); } catch (Exception) { }
             // strony w tle nie graja (okienko "Film na wierzchu" gra dalej)
+            // strony w tle milkną i zostają uśpione (YouTube i odtwarzacze w ramkach grały dalej po samym pause() w stronie głównej); wracają przy otwarciu okna
             foreach (var t in _tabs.ToList())
-                try { _ = t.View.CoreWebView2?.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}})"); } catch (Exception) { }
+                try
+                {
+                    var core = t.View.CoreWebView2; if (core == null) continue;
+                    _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}})");
+                    if (!core.IsMuted) { core.IsMuted = true; _trayWyciszone.Add(core); }
+                }
+                catch (Exception) { }
             Hide();
+            Dispatcher.BeginInvoke(new Action(() => { foreach (var t in _tabs.ToList()) try { _ = t.View.CoreWebView2?.TrySuspendAsync(); } catch (Exception) { } }), System.Windows.Threading.DispatcherPriority.Background);   // uśpienie - zero procesora i dźwięku w zasobniku
             _inTray = true;
             EnsureTray();
             if (!_trayHintShown)
@@ -167,6 +176,9 @@ namespace Velivo
             if (Wariant.Klawiatura) { ShowScreenKeyboard(); return; }   // ⌨ drugie uruchomienie / ikona - klawiatura
             if (!Wariant.MaKarty) { OdtwOtworz(); return; }   // 🧩 Velivo Odtwarzacz: zamiast (pustej) przeglądarki - okno odtwarzacza albo Kanapa (wybór)
             _inTray = false;
+            foreach (var t in _tabs.ToList()) try { t.View.CoreWebView2?.Resume(); } catch (Exception) { }
+            foreach (var c in _trayWyciszone) try { c.IsMuted = false; } catch (Exception) { }
+            _trayWyciszone.Clear();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = SilentStart ? WindowState.Maximized : WindowState.Normal;
             if (SilentStart) { SilentStart = false; ShowInTaskbar = true; try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch (Exception) { } }   // otwarte - pelna szybkosc od razu

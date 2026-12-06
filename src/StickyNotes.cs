@@ -139,7 +139,7 @@ namespace Velivo
         bool _noteSlucha;
         void LoadNotes()
         {
-            if (!VelivoData.Jeden("karteczki")) { _notesObce = true; return; }
+            if (!(Wariant.MaKarty || Wariant.Klawiatura) || !VelivoData.Jeden("karteczki")) { _notesObce = true; return; }   // karteczki pokazuje przeglądarka (albo sama Klawiatura) - Odtwarzacz i inne tylko proszą
             if (!_noteSlucha) { _noteSlucha = true; new System.Threading.Thread(() => { while (true) { NoteNowa.WaitOne(); var k = VelivoWspolne.Get("karteczka-nowa") ?? ""; Dispatcher.BeginInvoke(new Action(() => NewNote(k))); } }) { IsBackground = true, Name = "Velivo karteczki" }.Start(); }   // prośby innych programów Velivo
             try { if (File.Exists(NotesFile)) _notes.AddRange(ParseNotes(File.ReadAllText(NotesFile))); } catch (IOException) { }
             foreach (var n in _notes.ToList()) ShowNote(n);
@@ -169,7 +169,7 @@ namespace Velivo
 
         void NewNote(string kind)
         {
-            if (_notesObce && VelivoData.Jeden("karteczki")) { _notesObce = false; LoadNotes(); }   // tamten program zamknięty - przejmujemy
+            if (_notesObce && (Wariant.MaKarty || Wariant.Klawiatura) && VelivoData.Jeden("karteczki")) { _notesObce = false; LoadNotes(); }   // tamten program zamknięty - przejmujemy
             if (_notesObce) { VelivoWspolne.Put("karteczka-nowa", kind); NoteNowa.Set(); return; }   // karteczki prowadzi inny program Velivo - on ją tworzy
             var k = NoteKind(kind);
             var wa = SystemParameters.WorkArea;

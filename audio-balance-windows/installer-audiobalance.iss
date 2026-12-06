@@ -3,7 +3,7 @@
 ; Kompilacja: ISCC.exe installer-audiobalance.iss (po dotnet publish do ..\build\audiobalance)
 #define AppName "Velivo Audio Balance for Windows"
 #ifndef AppVer
-  #define AppVer "1.22"
+  #define AppVer "1.24"
 #endif
 #ifndef SrcDir
   #define SrcDir "..\build\audiobalance"

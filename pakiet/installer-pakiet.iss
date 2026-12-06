@@ -2,7 +2,7 @@
 ; W środku gotowe instalatory programów z build\instalator (budowane wcześniej przez zbuduj.ps1 i zbuduj-*.ps1); każdy instaluje się
 ; po cichu jak osobno (własna ikona, własne odinstalowanie, wspólne dane). Już zainstalowane programy zaznaczone same (aktualizacja).
 #ifndef AppVer
-  #define AppVer "1.22"
+  #define AppVer "1.24"
 #endif
 ; Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync - .NET Framework z Windows (bez .NET 10), wersja 1.24 (właściciel 2026-11-25)
 #define Fw "1.24"

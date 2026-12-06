@@ -630,6 +630,7 @@ namespace Velivo
                 var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
                 if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
                 LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists); RefreshQuickAccessPages();
+                if (_lanLok != null && AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) InitializeLanKeys();   // nowy klucz grupy po parowaniu - Pilot i filmy obok dalej się odczytują
             };
             _lanDane.Start();
         }

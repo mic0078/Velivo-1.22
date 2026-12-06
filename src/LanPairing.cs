@@ -383,6 +383,7 @@ namespace Velivo
             _settings.LanSyncKey = key; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(key));   // 🏠 telewizja przez mój dom - klucz grupy
             if (_lanSyncSettingCheck != null) _lanSyncSettingCheck.IsChecked = true;
             _settings.Save(DataDir);
+            VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 inne programy Velivo na tym komputerze biorą nowy klucz grupy
             _lastLanFingerprint = "";
         }
 

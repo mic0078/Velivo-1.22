@@ -16,8 +16,10 @@ if ($Wszystko -or ($velivo | Where-Object { -not (Jest $_) })) {
 }
 if ($Wszystko -or -not (Jest 'Velivo-AudioBalance-for-Windows')) {
     Write-Host "Buduje Audio Balance..." -ForegroundColor Cyan
+    $start = Get-Date
     & (Join-Path $repo 'zbuduj-audiobalance.ps1') -WspolnyNet:$WspolnyNet
     if (-not (Jest 'Velivo-AudioBalance-for-Windows')) { Write-Host "Brak instalatora Audio Balance - pakiet nie powstal." -ForegroundColor Red; exit 1 }
+    if ((Get-Item (Join-Path $out "Velivo-AudioBalance-for-Windows-Setup-$wer.exe")).LastWriteTime -lt $start) { Write-Host "Audio Balance: instalator sie nie przebudowal (zostal stary plik) - komunikat budowy powyzej; pakiet nie powstal." -ForegroundColor Red; exit 1 }   # stary plik nie moze trafic do pakietu po cichu
 }
 foreach ($p in @(@('Velivo-Monitor', 'zbuduj-monitor.ps1'), @('Velivo-Kursory', 'zbuduj-kursory.ps1'), @('Velivo-Centrum', 'zbuduj-centrum.ps1'), @('Velivo-Procesor', 'zbuduj-procesor.ps1'), @('Velivo-Firewall', 'zbuduj-firewall.ps1'), @('Velivo-Kopia', 'zbuduj-kopia.ps1'), @('Velivo-Schowek', 'zbuduj-schowek.ps1'), @('Velivo-EchoSync', 'zbuduj-echosync.ps1'))) {   # .NET Framework z Windows - wersja 1.24 w obu pakietach (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync)
     if ($Wszystko -or -not (Jest $p[0] '1.24')) {

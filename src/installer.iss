@@ -1,6 +1,6 @@
 ﻿; Instalator Velivo - kompilacja: ISCC.exe installer.iss (po dotnet publish do ..\build\velivo)
 #ifndef AppVer
-  #define AppVer "1.22"
+  #define AppVer "1.24"
 #endif
 ; 1.24 = wspolny .NET (zbuduj.ps1 -WspolnyNet), 1.24-NET = wbudowany .NET
 ; 🧩 jeden instalator, kilka programów: ISCC /DOdtwarzacz albo /DPrzegladarka (bez = pełne Velivo Premium)

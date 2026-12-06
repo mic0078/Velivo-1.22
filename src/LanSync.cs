@@ -734,15 +734,34 @@ namespace Velivo
             Dispatcher.BeginInvoke(new Action(() => _pilotClients.Remove(telefon)));   // stan wysyła teraz Odtwarzacz - ten program przestaje
             return true;
         }
-        // 🎬 filmy w sieci: prowadzący bez filmów (Przeglądarka) oddaje je Odtwarzaczowi, a gdy go nie ma - Serwerowi filmów
-        bool FilmLokDalej(byte[] buffer, IPEndPoint remote)
+        // 🎬 filmy w sieci: prowadzący bez filmów (Przeglądarka) oddaje je Odtwarzaczowi, a gdy go nie ma - Serwerowi filmów;
+        // prowadzący z filmami (pełne Velivo) oddaje tylko odpowiedzi na prośby, których sam nie wysłał (zadał je Odtwarzacz / Serwer obok)
+        bool FilmLokDalej(byte[] buffer, IPEndPoint remote, LanFilmMsg odp = null)
         {
-            if (_lanRx == null || Wariant.MaFilmy) return false;
-            int port = LanLokPort("VelivoOdtwarzacz", out _); if (port == 0) port = LanLokPort("VelivoSerwer", out _);
-            if (port == 0) return false;
-            try { _filmServer?.Stop(); } catch (Exception) { }
-            _filmServer = null;   // port filmów 41917 dla programu z filmami
-            return LanLokWyslij(port, buffer, remote);
+            if (_lanRx == null || (Wariant.MaFilmy && (odp == null || FilmMojaOdpowiedz(odp)))) return false;
+            foreach (var pid in new[] { "VelivoOdtwarzacz", "VelivoSerwer" })
+            {
+                if (pid == Wariant.Pid) continue;
+                int port = LanLokPort(pid, out _); if (port == 0) continue;
+                if (!Wariant.MaFilmy) { try { _filmServer?.Stop(); } catch (Exception) { } _filmServer = null; }   // port filmów 41917 dla programu z filmami
+                if (LanLokWyslij(port, buffer, remote)) return true;
+            }
+            return false;
+        }
+        // odpowiedź na moją prośbę (albo nie odpowiedź) - zostaje tu
+        bool FilmMojaOdpowiedz(LanFilmMsg m)
+        {
+            try
+            {
+                switch (m.kind)
+                {
+                    case "lib": return m.req == null || _libRequests.ContainsKey(m.req);
+                    case "folders": return m.items == null || m.req == null || _folderOdp.ContainsKey(m.req);
+                    case "upst": case "upok": return m.req == null || _wysylki.ContainsKey(m.req);
+                    default: return true;
+                }
+            }
+            catch (Exception) { return true; }   // lista zmieniana w tej chwili - zostaje tu
         }
         // lista komputerów w sieci domowej dla programów obok (prowadzący zapisuje, pozostałe czytają) - „Odtwórz na”, biblioteki innych komputerów, „Wyślij do”
         static string LanKomputeryPlik => Path.Combine(DataDir, "siec-komputery.json");
@@ -777,6 +796,7 @@ namespace Velivo
 
         void StopLanSync()
         {
+            LanLokStop();   // pośrednik lokalny (127.0.0.1) - wraca w LanLeadWait, gdy dalej nie prowadzę sieci
             LanLeadFree();
             StopLanWatch();
             try { _lanTick?.Stop(); } catch (Exception) { }
@@ -894,6 +914,7 @@ namespace Velivo
                 catch (JsonException) { return; }
                 catch (InvalidDataException) { return; }
                 if (film == null) return;
+                if (Wariant.MaFilmy && FilmLokDalej(buffer, remote, film)) return;   // odpowiedź dla Odtwarzacza / Serwera obok
             }
             else if (pkt.t == "pilot")   // 🎮 Velivo Pilot z telefonu (Pilot.cs) - tylko sparowane, zaszyfrowane
             {
@@ -1087,7 +1108,7 @@ namespace Velivo
 
         void LanBroadcastHello()
         {
-            if (_lanTx == null || _lanAuthenticationKey == null) return;
+            if (_lanRx == null || _lanTx == null || _lanAuthenticationKey == null) return;   // synchronizację wysyła tylko program, który prowadzi sieć domową
             _lastHello = DateTime.UtcNow;
             var pkt = new LanStatePacket
             {
@@ -1106,7 +1127,7 @@ namespace Velivo
         // Jedyny pakiet wysylany przed sparowaniem: identyfikator, nazwa komputera i profil - bez ustawien, zakladek, kart i hasel.
         void LanBroadcastAnnounce()
         {
-            if (_lanTx == null || !_lanLegacyNoKeyMode) return;
+            if (_lanRx == null || _lanTx == null || !_lanLegacyNoKeyMode) return;
             _lastAnnounce = DateTime.UtcNow;
             LanSend(new LanStatePacket
             {
@@ -1120,7 +1141,7 @@ namespace Velivo
 
         void LanBroadcastState(bool force)
         {
-            if (_lanTx == null || _lanApplying) return;
+            if (_lanRx == null || _lanTx == null || _lanApplying) return;   // inne programy Velivo obok: dane z plików wysyła prowadzący
             // bez sparowania nie wysylamy zadnych danych (dawniej jawny pakiet state-plain) - tylko LanBroadcastAnnounce
             if (_lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return;
             // nic sie nie zmienilo od ostatniego wyslania - pomijamy czytanie plikow i liczenie odcisku (co 2 s)

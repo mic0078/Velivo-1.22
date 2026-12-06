@@ -82,7 +82,7 @@ namespace Velivo
         {
             try
             {
-                if (_lanTx == null || _lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return;
+                if (_lanRx == null || _lanTx == null || _lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return;
                 if (_settings == null || !_settings.SaveHistory || _settings.ClearOnExit) return;
                 var info = new FileInfo(HistoryFile);
                 string fp = (info.Exists ? info.Length + ":" + info.LastWriteTimeUtc.Ticks : "0") + "|" + ReadTextOrEmpty(HistoryTombstonesFile).Length + "|" + LoadHistoryCleared();

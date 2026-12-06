@@ -652,9 +652,9 @@ namespace Velivo
             try { _filmServer?.Stop(); } catch (Exception) { }
             _filmServer = null;
         }
-        // 🎮 Pilot przy dwóch programach: sieć domową prowadzi program bez filmów (Przeglądarka, Klawiatura), a filmy gra Odtwarzacz obok -
-        // Odtwarzacz słucha na 127.0.0.1, prowadzący przekazuje mu pakiety Pilota z adresem telefonu, Odtwarzacz odpowiada telefonowi wprost
-        UdpClient _pilotLok;
+        // 🎮 Pilot steruje tym, co gra na komputerze: sieć domową prowadzi jeden program (Velivo, Przeglądarka, Klawiatura), a film może grać Odtwarzacz obok -
+        // Odtwarzacz słucha na 127.0.0.1 i ogłasza, czy ma otwarty odtwarzacz; prowadzący przekazuje mu pakiety Pilota z adresem telefonu, Odtwarzacz odpowiada wprost
+        UdpClient _pilotLok; DispatcherTimer _pilotLokGra; string _pilotLokZnak;
         void PilotLokStart()
         {
             if (!Wariant.Odtwarzacz || Wariant.Serwer || !Edycja.Premium || _pilotLok != null || _lanRx != null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) return;
@@ -663,7 +663,10 @@ namespace Velivo
                 InitializeLanKeys(); _lanLegacyNoKeyMode = false;
                 var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); _pilotLok = u;
                 _lanTx ??= new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };   // odpowiedzi do telefonu
-                VelivoWspolne.Put("pilot-lok", Environment.ProcessId + "|" + ((IPEndPoint)u.Client.LocalEndPoint).Port);
+                int lokPort = ((IPEndPoint)u.Client.LocalEndPoint).Port; _pilotLokZnak = null;
+                void Ogłoś() { var z = Environment.ProcessId + "|" + lokPort + "|" + (_vlcPilotState != null ? "1" : "0"); if (z != _pilotLokZnak) { if (_pilotLokZnak != null) _pilotClients.Clear(); _pilotLokZnak = z; VelivoWspolne.Put("pilot-lok", z); } }   // odtwarzacz otwarty/zamknięty: telefon zapisze się od nowa przy najbliższym pakiecie (do 3 s) - bez dwóch stanów naraz
+                Ogłoś();
+                _pilotLokGra = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; _pilotLokGra.Tick += (s, e) => Ogłoś(); _pilotLokGra.Start();   // zapis tylko przy zmianie (odtwarzacz otwarty / zamknięty)
                 _ = Task.Run(async () =>
                 {
                     while (_pilotLok == u)
@@ -687,26 +690,31 @@ namespace Velivo
         {
             var u = _pilotLok; if (u == null) return;
             _pilotLok = null; try { u.Dispose(); } catch (Exception) { }
+            _pilotLokGra?.Stop(); _pilotLokGra = null;
             if (_lanRx == null) { try { _lanTx?.Dispose(); } catch (Exception) { } _lanTx = null; }
         }
-        // prowadzący bez filmów: pakiet Pilota do Odtwarzacza obok (true = przekazany)
-        int _pilotLokCache; DateTime _pilotLokAt;
-        bool PilotLokDalej(byte[] buffer, IPEndPoint remote)
+        // prowadzący: pakiet Pilota do Odtwarzacza obok (true = przekazany) - gdy ten program nie ma filmów albo film gra w Odtwarzaczu, a tu odtwarzacz zamknięty
+        int _pilotLokCache, _pilotLokPid; DateTime _pilotLokAt;
+        bool PilotLokDalej(byte[] buffer, IPEndPoint remote, string telefon)
         {
-            if (Wariant.MaFilmy || _lanTx == null) return false;
-            if (DateTime.UtcNow - _pilotLokAt > TimeSpan.FromSeconds(5))
+            if (_lanTx == null) return false;
+            var v = VelivoWspolne.Get("pilot-lok")?.Split('|');
+            if (v == null || v.Length < 2 || !int.TryParse(v[0], out var pid) || !int.TryParse(v[1], out var port)) return false;
+            bool tamGra = v.Length > 2 && v[2] == "1";
+            if (Wariant.MaFilmy && !(tamGra && _vlcPilotState == null)) return false;   // ten program ma filmy: Pilot tu, chyba że film gra tylko w Odtwarzaczu
+            if (pid != _pilotLokPid || DateTime.UtcNow - _pilotLokAt > TimeSpan.FromSeconds(5))   // czy Odtwarzacz żyje - najwyżej co 5 s
             {
-                _pilotLokAt = DateTime.UtcNow; _pilotLokCache = 0;
-                var v = VelivoWspolne.Get("pilot-lok")?.Split('|');
-                if (v?.Length == 2 && int.TryParse(v[0], out var pid) && int.TryParse(v[1], out var port))
-                    try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) if (!p.HasExited && p.ProcessName.Equals("VelivoOdtwarzacz", StringComparison.OrdinalIgnoreCase)) _pilotLokCache = port; } catch (Exception) { }
+                _pilotLokAt = DateTime.UtcNow; _pilotLokPid = pid; _pilotLokCache = 0;
+                try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) if (!p.HasExited && p.ProcessName.Equals("VelivoOdtwarzacz", StringComparison.OrdinalIgnoreCase)) _pilotLokCache = port; } catch (Exception) { }
             }
-            if (_pilotLokCache == 0) return false;
+            if (_pilotLokCache != port) return false;
             try { _pilotTcp?.Stop(); } catch (Exception) { }
             _pilotTcp = null;   // listy Pilota (TCP 41916) też obsłuży Odtwarzacz
             var head = Encoding.ASCII.GetBytes("VPL1 " + remote.Address + " " + remote.Port + "\n");
             var b = new byte[head.Length + buffer.Length]; head.CopyTo(b, 0); buffer.CopyTo(b, head.Length);
-            try { _lanTx.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, _pilotLokCache)); return true; } catch (Exception) { return false; }
+            try { _lanTx.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, _pilotLokCache)); } catch (Exception) { return false; }
+            Dispatcher.BeginInvoke(new Action(() => _pilotClients.Remove(telefon)));   // stan wysyła teraz Odtwarzacz - ten program przestaje
+            return true;
         }
         void LanLeadFree()
         {
@@ -836,7 +844,7 @@ namespace Velivo
             }
             else if (pkt.t == "pilot")   // 🎮 Velivo Pilot z telefonu (Pilot.cs) - tylko sparowane, zaszyfrowane
             {
-                if (PilotLokDalej(buffer, remote)) return;   // filmy gra Odtwarzacz obok - Pilot do niego
+                if (PilotLokDalej(buffer, remote, pkt.id)) return;   // filmy gra Odtwarzacz obok - Pilot do niego
                 if (!Edycja.Premium) return;   // 💎 Pilot - Premium (telefon pokaże, że komputer nie odpowiada)
                 if (_lanLegacyNoKeyMode) return;
                 try { pilot = DecryptLanBlob<LanPilotCmd>(pkt); }

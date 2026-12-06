@@ -206,6 +206,7 @@ namespace Velivo
                 var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, PilotTcpPort); l.Start(); _pilotTcp = l;
                 _ = Task.Run(async () => { while (true) { System.Net.Sockets.TcpClient c; try { c = await l.AcceptTcpClientAsync(); } catch (Exception) { return; } _ = Task.Run(() => PilotTcpServe(c)); } });
             }
+            catch (System.Net.Sockets.SocketException) { }   // port 41916 ma inny program Velivo na tym komputerze (Odtwarzacz) - on obsłuży listy
             catch (Exception ex) { App.LogError(ex); }
         }
         static async Task<byte[]> PilotReadExact(System.IO.Stream s, int n)

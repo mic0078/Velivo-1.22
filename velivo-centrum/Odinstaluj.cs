@@ -63,7 +63,7 @@ namespace VelivoCentrum
             var kop = Box(silnik != null && Directory.Exists(KopiaSkladniki.Lokal), Txt("💾 Najpierw pełna kopia danych (zalecane) – do folderu kopii: " + KopieDir, 12.5));
             if (silnik == null) { kop.IsEnabled = false; ((TextBlock)kop.Content).Text = "💾 Kopia niemożliwa – kopię robi Velivo, a nie ma go na tym komputerze"; }
             var por = Box(true, Txt("🧹 Sprzątnij resztki (skróty, wpisy Windows i foldery po usuniętych programach Velivo)", 12.5));
-            var dane = Box(false, Txt("Usuń też moje dane (do Kosza – da się odzyskać): " + Dane, 12.5, Warn));
+            var dane = Box(false, Txt("Usuń też moje dane i wpisy Velivo w rejestrze (najpierw kopia): " + Dane, 12.5, Warn));
             var opcje = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; opcje.Children.Add(kop); opcje.Children.Add(por); opcje.Children.Add(dane); sp.Children.Add(opcje);
             void Dane_()
             {   // dane tylko przy usuwaniu wszystkiego - pozostałe programy z nich korzystają
@@ -91,7 +91,7 @@ namespace VelivoCentrum
                 var wyb = apps.Where(a => a.Box.IsChecked == true).ToList(); bool k = kop.IsChecked == true && wyb.Count > 0, p = por.IsChecked == true, d = dane.IsChecked == true;
                 if (wyb.Count == 0 && !p) { MessageBox.Show(w, "Zaznacz programy do odinstalowania albo „Sprzątnij resztki”.", "Odinstaluj Velivo"); return; }
                 var msg = wyb.Count == 0 ? "Sprzątnąć resztki po usuniętych programach Velivo?\n\nZainstalowane programy zostają."
-                    : "Odinstalować:\n\n" + string.Join("\n", wyb.Select(a => "   • " + a.Nazwa)) + (k ? "\n\nNajpierw pełna kopia danych." : "\n\nBEZ kopii danych.") + (d ? "\n\nTwoje dane pójdą do Kosza." : "\n\nTwoje dane zostają.");
+                    : "Odinstalować:\n\n" + string.Join("\n", wyb.Select(a => "   • " + a.Nazwa)) + (k ? "\n\nNajpierw pełna kopia danych." : "\n\nBEZ kopii danych.") + (d ? "\n\nTwoje dane i wpisy Velivo w rejestrze zostaną usunięte (po kopii)." : "\n\nTwoje dane zostają.");
                 if (MessageBox.Show(w, msg, "Odinstaluj Velivo", MessageBoxButton.YesNo, d ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 go.IsEnabled = false; zamknij.IsEnabled = false; lista.IsEnabled = opcje.IsEnabled = zazn.IsEnabled = false; log.Visibility = Visibility.Visible;
                 try { File.WriteAllText(logPlik, "Velivo – deinstalacja " + DateTime.Now + Environment.NewLine); } catch (Exception) { }
@@ -103,9 +103,9 @@ namespace VelivoCentrum
                         if (k) ok = Kopia_(silnik, Zapisz, Stan);
                         if (ok)
                         {
-                            foreach (var a in wyb) Usun(a, Zapisz, Stan);
+                            var dalej = d ? (k ? " /DANE=1 /KOPIA=0" : " /DANE=1") : "";   // deinstalatory programów usuwają dane i wpisy (ostatni - wspólne); kopię zrobiło już Centrum
+                            foreach (var a in wyb) Usun(a, Zapisz, Stan, dalej);
                             if (p) { Stan("Porządki…"); Porzadki_(Zapisz, wyb.Count == apps.Count); }
-                            if (d) DaneDoKosza(Zapisz);
                         }
                     }
                     catch (Exception ex) { ok = false; Zapisz("Błąd: " + ex.Message); }
@@ -141,13 +141,13 @@ namespace VelivoCentrum
             }
         }
 
-        static void Usun(Aplikacja a, Action<string> zapisz, Action<string, Brush> stan)
+        static void Usun(Aplikacja a, Action<string> zapisz, Action<string, Brush> stan, string dalej)
         {
             bool Jest() { using (var k = Registry.CurrentUser.OpenSubKey(Uninst + "\\" + a.Klucz)) return k != null; }
             if (!Jest()) { zapisz(a.Nazwa + ": już odinstalowany"); return; }
             if (a.Exe == null || Brak(a.Exe)) { zapisz(a.Nazwa + ": brak deinstalatora – wpis usunę w porządkach"); return; }
             stan("Odinstalowuję: " + a.Nazwa + "…", null); zapisz("Odinstalowuję: " + a.Nazwa + "…");
-            try { using (var pr = Process.Start(new ProcessStartInfo(a.Exe, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = false })) pr.WaitForExit(); }
+            try { using (var pr = Process.Start(new ProcessStartInfo(a.Exe, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" + dalej) { UseShellExecute = false })) pr.WaitForExit(); }
             catch (Exception ex) { zapisz("   błąd: " + ex.Message); return; }
             for (int i = 0; i < 120 && Jest(); i++) Thread.Sleep(1000);   // deinstalator Inno działa dalej ze swojej kopii w TEMP - czekam, aż wpis zniknie (do 2 min)
             zapisz(Jest() ? "   nie skończył w 2 min – sprawdź w Ustawienia → Aplikacje" : "   gotowe");
@@ -222,13 +222,6 @@ namespace VelivoCentrum
                 foreach (var f in Directory.EnumerateFiles(Dane, "*", SearchOption.AllDirectories).Where(f => (f.EndsWith(".tmp") || f.EndsWith(".part")) && File.GetLastWriteTime(f) < DateTime.Now.AddDays(-2)).ToList())
                 { var f2 = f; U("niedokończony zapis " + f, () => File.Delete(f2)); }
             zapisz("Porządki: usunięte resztki – " + n);
-        }
-
-        static void DaneDoKosza(Action<string> zapisz)
-        {
-            if (!Directory.Exists(Dane)) return;
-            try { Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(Dane, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin); zapisz("Folder danych w Koszu: " + Dane); }
-            catch (Exception ex) { zapisz("Folderu danych nie udało się przenieść do Kosza: " + ex.Message); }
         }
 
         // start „--odinstaluj”: kopia programu w TEMP (inna nazwa procesu - deinstalator Centrum zamyka VelivoCentrum.exe), stamtąd okno

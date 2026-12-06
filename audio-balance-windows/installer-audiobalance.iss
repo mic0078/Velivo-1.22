@@ -157,3 +157,6 @@ begin
     ShellExec('runas', ExpandConstant('{app}\VelivoApoInstalator.exe'), '--wszystkie', ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, Code);
   end;
 end;
+
+#define OdFoldery "Audio Balance for Windows"
+#include "..\src\odinstaluj.iss"

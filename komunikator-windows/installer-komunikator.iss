@@ -187,3 +187,7 @@ begin
     if WizardIsTaskSelected('firewall') then OpenFirewall(ExpandConstant('{app}\VelivoKomunikator.exe'));
   end;
 end;
+
+#define OdFoldery "Dane\Komunikator-WebView"
+#define OdKlucze "Software\Velivo\Komunikator"
+#include "..\src\odinstaluj.iss"

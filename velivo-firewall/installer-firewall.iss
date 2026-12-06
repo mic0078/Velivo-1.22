@@ -120,3 +120,6 @@ begin
   end;
   Sleep(500);
 end;
+
+#define OdFoldery "Firewall"
+#include "..\src\odinstaluj.iss"

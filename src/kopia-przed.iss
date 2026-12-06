@@ -1,3 +1,4 @@
+﻿#define KopiaPrzed
 [CustomMessages]
 ; (plik wstawiany po dotnet10.iss, który kończy się w [Code] - nagłówek sekcji musi być pierwszą linią, inaczej komentarz „;” trafia do kodu Pascala)
 ; 🛡 kopia danych przed aktualizacją (pakiet i instalatory programów Velivo): Velivo robi kopię przyrostową (zwykle kilka sekund, kilka MB)

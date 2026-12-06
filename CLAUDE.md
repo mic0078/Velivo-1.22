@@ -525,6 +525,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-01: 🛡 Velivo Strażnik – osobna aplikacja Android (`android/straznik`, `pl.velivo.straznik`, `-Straznik`, makieta `dokumentacja/makieta-straznik.html`): oryginalność z zaświadczenia sprzętowego (Key Attestation – łańcuch do kluczy głównych Google, stan Verified Boot, bootloader, skrót klucza systemu i obrazów startowych porównany z pierwszym sprawdzeniem, poprawki ze sprzętu vs Ustawienia, odwołane klucze Google), root/test-keys; aplikacje z ułatwieniami dostępu / administratorem / nakładką spoza Sklepu albo wgrane do systemu obcym kluczem (przetrwają reset); ochrona linków – lokalny VPN tylko dla DNS (listy CERT Polska + URLhaus raz dziennie, podróbki nazw marek, fałszywe alarmy wirusa), ostrzeżenie tylko przy zagrożeniu. Kompilacja kontrolna OK; niesprawdzone na telefonie.
 
+* 2026-12-06: 🧹 deinstalator każdego programu Velivo (`src/odinstaluj.iss`, dołączony do 12 instalatorów; pakiet nie ma własnego deinstalatora): pytanie „usunąć też dane?” (domyślnie Tak), kopia (silnik Velivo `--kopia przyrost`, bez Velivo – robocopy) + eksport `HKCU\Software\Velivo` do `Dokumenty\Velivo - kopie\Odinstalowanie …`, potem dane i klucze tego programu; wspólne dane i `HKCU\Software\Velivo` usuwa ostatni program Velivo; cicho (`/VERYSILENT`) dane zostają, chyba że `/DANE=1` (Centrum „Odinstaluj Velivo”, `/KOPIA=0` gdy kopię zrobiło Centrum). Niesprawdzone (Inno nie kompiluje się w kontenerze).
 
 ## Na potem (pomysły właściciela)
 

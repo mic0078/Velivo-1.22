@@ -111,3 +111,7 @@ begin
   end;
   Sleep(300);
 end;
+
+#define OdFoldery "Schowek"
+#define OdKlucze "Software\Velivo\Schowek"
+#include "..\src\odinstaluj.iss"

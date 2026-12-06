@@ -68,8 +68,6 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoKursory.exe"; Flags: r
 ; odinstalowanie: najpierw kursory Windows (albo Twoje poprzednie), potem usunięcie plików
 Filename: "{app}\VelivoKursory.exe"; Parameters: "--przywroc"; Flags: runhidden waituntilterminated; RunOnceId: "PrzywrocKursory"
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\Velivo\Kursory"
 
 [Code]
 // działający program (ikona przy zegarze) trzyma plik - zamykamy go przed podmianą (jak w Velivo Monitor)
@@ -85,3 +83,6 @@ begin
   end;
   Sleep(300);
 end;
+
+#define OdFoldery "Kursory"
+#include "..\src\odinstaluj.iss"

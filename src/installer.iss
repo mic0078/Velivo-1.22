@@ -682,3 +682,10 @@ begin
   // .NET i WebView2 doinstalowujemy sami w PrepareToInstall (pobranie z Microsoft, bez pytan)
   Result := KontoOk;
 end;
+
+#ifdef Wariant
+  #define OdFoldery "Dane\Profil-" + Pid
+#else
+  #define OdFoldery "Dane\Profil"
+#endif
+#include "odinstaluj.iss"

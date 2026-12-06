@@ -80,3 +80,5 @@ begin
   end;
   Sleep(500);
 end;
+
+#include "..\src\odinstaluj.iss"

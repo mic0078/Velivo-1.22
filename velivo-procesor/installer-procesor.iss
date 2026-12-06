@@ -94,3 +94,6 @@ begin
   end;
   Sleep(500);
 end;
+
+#define OdFoldery "Procesor"
+#include "..\src\odinstaluj.iss"

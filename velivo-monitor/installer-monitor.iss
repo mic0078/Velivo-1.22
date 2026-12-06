@@ -74,3 +74,6 @@ begin
   end;
   Sleep(500);
 end;
+
+#define OdFoldery "Monitor"
+#include "..\src\odinstaluj.iss"

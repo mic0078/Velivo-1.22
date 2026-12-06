@@ -1,4 +1,4 @@
-; Instalator „Velivo Echo Sync” - synchronizacja i kopie lustrzane folderów (dawny samodzielny Echo Sync 2.4). Samodzielny, bez Velivo.
+﻿; Instalator „Velivo Echo Sync” - synchronizacja i kopie lustrzane folderów (dawny samodzielny Echo Sync 2.4). Samodzielny, bez Velivo.
 ; Kompilacja: ISCC.exe installer-echosync.iss (po dotnet build do ..\build\echosync)
 ; Zadania dawnego Echo Sync przenosi sam program przy pierwszym starcie (%LOCALAPPDATA%\Velivo\Echo Sync) i po cichu odinstalowuje stary program.
 #define AppName "Velivo Echo Sync"
@@ -83,3 +83,6 @@ begin
   end;
   Sleep(500);
 end;
+
+#define OdFoldery "Echo Sync"
+#include "..\src\odinstaluj.iss"

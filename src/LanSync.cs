@@ -469,6 +469,7 @@ namespace Velivo
                 _lanTx = new UdpClient(AddressFamily.InterNetwork);
                 _lanTx.EnableBroadcast = true;
                 StartQuickAccessLanListener(_lanCts.Token);
+                LanFirewallCheck();
                 _ = Task.Run(() => LanListenLoop(_lanCts.Token));
                 if (!KomOddany) { KomLoad(); KomStartResend(); if (_komContacts.Count > 0) { KomAnnounce(); KomEnsureTray(); } }
                 _lanStartedUtc = DateTime.UtcNow;
@@ -508,6 +509,32 @@ namespace Velivo
                 }
             }
             catch (Exception ex) { _lanErrors++; App.LogError(ex); StopLanSync(); LanLog(L.T("Błąd startu LAN sync: ") + ex.Message); KomStartWar(); }
+        }
+
+        // 🛡 zapora Windows: program prowadzący sieć domową przyjmuje połączenia od moich komputerów (Szybki Dostęp, pliki, filmy, Pilot) -
+        // gdy reguły nie ma (instalacja bez zapory, inny plik programu, blokada z okienka Windows), program sam ją zakłada (jedno „Tak” Windows, najwyżej co 6 h)
+        DateTime _lanFwAsked;
+        void LanFirewallCheck()
+        {
+            if (DateTime.UtcNow - _lanFwAsked < TimeSpan.FromHours(6)) return;
+            _lanFwAsked = DateTime.UtcNow;
+            _ = Task.Run(() =>
+            {
+                if (KomFirewallOk(LanPort)) return;
+                LanLog(L.T("Zapora Windows blokuje Velivo w sieci domowej – otwieram ją. Windows zapyta o zgodę: kliknij „Tak”."));
+                var me = Environment.ProcessPath.Replace("'", "''"); var name = Path.GetFileName(me) + " - Velivo";   // ta sama nazwa co reguła instalatora
+                var ps = "$p='" + me + "'; Get-NetFirewallApplicationFilter -Program $p -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | Remove-NetFirewallRule; " +
+                         "Remove-NetFirewallRule -DisplayName '" + name + "' -ErrorAction SilentlyContinue; New-NetFirewallRule -DisplayName '" + name + "' -Direction Inbound -Program $p -Action Allow -Profile Any";
+                try
+                {
+                    using var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -WindowStyle Hidden -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(ps)))
+                        { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden });
+                    pr?.WaitForExit(60000);
+                }
+                catch (Exception) { }   // brak zgody - komunikat niżej
+                LanLog(KomFirewallOk(LanPort) ? L.T("Zapora Windows przepuszcza Velivo w sieci domowej.")
+                    : L.T("Zapora Windows nadal blokuje Velivo – inne komputery nie dostaną z tego Szybkiego Dostępu, plików ani filmów (zapytam ponownie za kilka godzin)."));
+            });
         }
 
         // --- wysylanie po zmianie: obserwator plikow danych i Szybkiego Dostepu ---

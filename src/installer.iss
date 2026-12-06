@@ -524,9 +524,21 @@ begin
 end;
 #endif
 
+// Velivo TV wycofane (zajmowało sieć domową i blokowało synchronizację przeglądarek) - każda instalacja Velivo usuwa je po cichu; dane wspólne zostają
+procedure UsunVelivoTV;
+var U: String; Code: Integer;
+begin
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E4C2B7A-3F1D-4C8E-9A51-VELIVOTV001}_is1', 'UninstallString', U) and (U <> '') then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoTV.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(RemoveQuotes(U), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var Stamp: String;
 begin
+  if CurStep = ssPostInstall then UsunVelivoTV;
   // jezyk wybrany w instalatorze = jezyk programu (Velivo czyta go, gdy w ustawieniach jest "automatycznie")
   if CurStep = ssPostInstall then
     SaveStringToFile(ExpandConstant('{app}\language.txt'), ActiveLanguage, False);

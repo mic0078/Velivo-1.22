@@ -348,7 +348,7 @@ namespace Velivo
             {
                 _komCts ??= new CancellationTokenSource();
                 if (_komUdp == null) { (_komUdp, _komTcp) = KomListen(KomPort, _komCts.Token); if (_komContacts.Count > 0) KomAnnounce(); }
-                if (old && _lanRx == null && _komUdpOld == null) (_komUdpOld, _komTcpOld) = KomListen(LanPort, _komCts.Token);
+                if (old && _lanRx == null && _komUdpOld == null && !SiecDomowaProwadzona()) (_komUdpOld, _komTcpOld) = KomListen(LanPort, _komCts.Token);
             }
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse)
             {   // port zajęty przez inny działający program Velivo (on prowadzi) - wpis raz na godzinę, nie co 15 s
@@ -357,6 +357,28 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); }
         }
         UdpClient _komUdpOld; TcpListener _komTcpOld; DateTime _komPortBusyLog;
+        // 🧩 41919 należy do programu Velivo, który prowadzi sieć domową (Szybki Dostęp, pliki i stan idą po TCP 41919) - osobny Komunikator
+        // zajmujący go przed startem Przeglądarki/Odtwarzacza blokował synchronizację bez słowa; komunikator na 41919 tylko, gdy nikt nie prowadzi
+        static bool SiecDomowaProwadzona()
+        {
+            try { if (System.Threading.Mutex.TryOpenExisting(@"Local\Velivo.SiecDomowa", out var m)) { m.Dispose(); return true; } }
+            catch (UnauthorizedAccessException) { return true; }
+            catch (Exception) { }
+            int ja = Environment.ProcessId;   // także w chwili przejmowania sieci (prowadzący restartuje synchronizację, np. po parowaniu) - port zostaje dla programu sieci domowej
+            foreach (var n in new[] { "Velivo", "VelivoPrzegladarka", "VelivoOdtwarzacz", "VelivoSerwer" })
+            {
+                var ps = System.Diagnostics.Process.GetProcessesByName(n); bool inny = false;
+                foreach (var p in ps) { if (p.Id != ja) inny = true; p.Dispose(); }
+                if (inny) return true;
+            }
+            return false;
+        }
+        void KomOldPort()   // co minutę: oddaj 41919 prowadzącemu sieć, weź go z powrotem, gdy nikt nie prowadzi
+        {
+            if (SiecDomowaProwadzona()) { if (_komUdpOld != null && _lanRx == null) KomStopOld(); return; }
+            if (_komUdpOld != null || _lanRx != null || _komCts == null) return;
+            try { (_komUdpOld, _komTcpOld) = KomListen(LanPort, _komCts.Token); } catch (SocketException) { }
+        }
         void KomStopOld() { try { _komUdpOld?.Dispose(); } catch (Exception) { } try { _komTcpOld?.Stop(); } catch (Exception) { } _komUdpOld = null; _komTcpOld = null; }   // port 41919 dla synchronizacji LAN
         (UdpClient, TcpListener) KomListen(int port, CancellationToken token)
         {
@@ -1223,6 +1245,7 @@ namespace Velivo
             _komResend.Tick += async (s, e) =>
             {
                 if (_komTickSteps != null) return;   // poprzedni krok jeszcze trwa (części oddają okno między sobą)
+                KomOldPort();
                 _komTickSteps = new List<(string, long)>();
                 try { await KomResendTick(); }
                 catch (Exception ex) { App.LogError(ex); }

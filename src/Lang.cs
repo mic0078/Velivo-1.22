@@ -1055,6 +1055,8 @@ namespace Velivo
             { "❌ Nie udało się pobrać głosu Piper: ", "❌ Could not download the Piper voice: " },
             { "\nCzytam głosem systemowym.", "\nReading with the system voice." },
             { "Transfer grafik Szybkiego Dostępu LAN niedostępny: ", "Quick Access LAN image transfer unavailable: " },
+            { "Port 41919 (TCP) zajmuje inny program – Szybki Dostęp i pliki czekają, aż go odda.", "Port 41919 (TCP) is used by another program – Quick Access and files wait until it is released." },
+            { "Port 41919 (TCP) wolny – Szybki Dostęp i pliki znowu się synchronizują.", "Port 41919 (TCP) free – Quick Access and files synchronize again." },
             { "Nie udało się przygotować Szybkiego Dostępu do synchronizacji: ", "Could not prepare Quick Access for sync: " },
             { "Nie udało się wysłać grafik Szybkiego Dostępu do ", "Could not send Quick Access images to " },
             { ". Sprawdź zaporę LAN.", ". Check the LAN firewall." },

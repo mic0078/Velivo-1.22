@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -42,6 +42,7 @@ namespace Velivo
         string _quickAccessLanHash;
         string _quickAccessLanStamp;
         bool _quickAccessLanPreparing;
+        bool _qaPortZajetyLog;
 
         void StartQuickAccessLanListener(CancellationToken token)
         {
@@ -50,10 +51,12 @@ namespace Velivo
                 var listener = new TcpListener(IPAddress.Any, QuickAccessLanPort);
                 listener.Start();
                 _quickAccessLanListener = listener;
+                if (_qaPortZajetyLog) { _qaPortZajetyLog = false; LanLog(L.T("Port 41919 (TCP) wolny – Szybki Dostęp i pliki znowu się synchronizują.")); _qaDirty = true; }
                 _ = Task.Run(() => QuickAccessLanListenLoop(listener, token));
             }
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse && !token.IsCancellationRequested)
             {   // port trzyma jeszcze program Velivo, który właśnie oddaje sieć domową - ponów za 10 s zamiast błędu
+                if (_quickAccessLanListener == null && !_qaPortZajetyLog) { _qaPortZajetyLog = true; LanLog(L.T("Port 41919 (TCP) zajmuje inny program – Szybki Dostęp i pliki czekają, aż go odda.")); }
                 _quickAccessLanListener = null;
                 _ = Task.Delay(10000, token).ContinueWith(t => { if (!t.IsCanceled) Dispatcher.BeginInvoke(new Action(() => { if (!token.IsCancellationRequested && _quickAccessLanListener == null) StartQuickAccessLanListener(token); })); });
             }

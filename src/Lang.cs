@@ -1143,6 +1143,7 @@ namespace Velivo
             { "\nProfil: ", "\nProfile: " },
             { "Log synchronizacji", "Sync log" },
             { "Diagnostyka synchronizacji LAN", "LAN sync diagnostics" },
+            { "Status: synchronizację prowadzi inny program Velivo na tym komputerze (Odtwarzacz albo Velivo) – zmiany z tego programu idą przez niego", "Status: another Velivo program on this computer (Player or Velivo) runs sync – changes from this program go through it" },
             { "Status: synchronizacja LAN nieaktywna", "Status: LAN sync inactive" },
             { "Profil: ", "Profile: " },
             { "   Ostatni TX: ", "   Last TX: " },

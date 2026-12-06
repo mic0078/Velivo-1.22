@@ -365,6 +365,7 @@ namespace Velivo
                         current = await Task.Run(CreateQuickAccessArchive, token);
                         currentHash = Convert.ToHexString(SHA256.HashData(current));
                         await Dispatcher.InvokeAsync(() => RefreshQuickAccessPages());
+                        VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 Szybki Dostęp z sieci - inne programy Velivo na tym komputerze odświeżają go
                     }
                     else CryptographicOperations.ZeroMemory(receivedArchive);
                     archive = current;

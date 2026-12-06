@@ -480,7 +480,7 @@ namespace Velivo
                 _lanTick.Tick += (s, e) =>
                 {
                     if (_lanApplying) return;
-                    if ((!Wariant.MaFilmy || Wariant.Serwer) && ++_lanFilmyCheck % 3 == 0 && LanFilmyObok()) { StopLanSync(); LanOddajPorty(); LanLeadWait(); return; }   // 🧩 co 9 s: wystartował program Velivo z filmami i Pilotem - Przeglądarka i Serwer filmów oddają mu sieć
+                    if (!Wariant.Pelne && ++_lanFilmyCheck % 3 == 0 && LanFilmyObok()) { StopLanSync(); LanOddajPorty(); LanLeadWait(); return; }   // 🧩 co 9 s: wystartował program Velivo z filmami i Pilotem - Przeglądarka i Serwer filmów oddają mu sieć
                     ExpireLanPairings();
                     if (_lanLegacyNoKeyMode)
                     {
@@ -552,7 +552,7 @@ namespace Velivo
         // wysyla tylko to, co sie zmienilo; podczas ogladania (TV, film) czeka - obraz sie nie przycina
         void LanSendDirty()
         {
-            if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null || PlayerBusy) return;
+            if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null) return;   // zmiany wychodzą od razu także w trakcie filmu / TV (mały pakiet po zmianie; wcześniej czekały do końca oglądania - przeglądarki się nie zgrywały)
             if (_lanDirty) { _lanDirty = false; LanBroadcastState(false); }
             if (_qaDirty) { _qaDirty = false; BroadcastQuickAccessLan(); }
         }
@@ -571,7 +571,7 @@ namespace Velivo
         Mutex _lanLead; DispatcherTimer _lanLeadWait; int _lanFilmyCheck;
         bool LanLeadTake()
         {
-            if (LanFilmyObok()) { LanLeadWait(); return false; }   // Pilot z telefonu steruje filmami - przy Odtwarzaczu / pełnym Velivo prowadzą one
+            if (LanFilmyObok()) { LanLeadWait(); return false; }   // synchronizację przeglądarek prowadzi Przeglądarka albo pełne Velivo
             if (_lanLead != null) return true;
             var m = new Mutex(false, @"Local\Velivo.SiecDomowa");
             bool got;
@@ -583,7 +583,12 @@ namespace Velivo
         }
         // 🧩 programy Velivo są równe: sieć domową prowadzi ten, który wystartował pierwszy, drugi przejmuje po jego zamknięciu (żaden nie jest „główny”).
         // Jedyny wyjątek wynika z możliwości, nie z ważności: Przeglądarka nie ma filmów ani Pilota - gdy działa program, który je ma, oddaje mu sieć.
-        static bool LanFilmyObok() => (!Wariant.MaFilmy || Wariant.Serwer) && (ProcesDziala("Velivo") || ProcesDziala("VelivoOdtwarzacz"));   // 🎞 Serwer filmów też oddaje sieć - Pilot z telefonu ma trafiać do odtwarzacza na ekranie (filmy serwera udostępnia każdy prowadzący)
+        // 🧩 kto oddaje sieć domową (synchronizację): przeglądarki synchronizuje program z przeglądarką - pełne Velivo, potem Przeglądarka;
+        // Odtwarzacz i Serwer filmów prowadzą tylko, gdy żadnej przeglądarki Velivo nie ma (Pilot z telefonu działa wtedy przez Velivo/Odtwarzacz)
+        static bool LanFilmyObok() => Wariant.Pelne ? false
+            : Wariant.Przegladarka ? ProcesDziala("Velivo")
+            : Wariant.Serwer ? ProcesDziala("Velivo") || ProcesDziala("VelivoPrzegladarka") || ProcesDziala("VelivoOdtwarzacz")
+            : ProcesDziala("Velivo") || ProcesDziala("VelivoPrzegladarka");
         static bool ProcesDziala(string nazwa)
         {
             var ps = System.Diagnostics.Process.GetProcessesByName(nazwa);
@@ -623,7 +628,7 @@ namespace Velivo
             {
                 var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
                 if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
-                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists);
+                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists); RefreshQuickAccessPages();
             };
             _lanDane.Start();
         }
@@ -1523,6 +1528,8 @@ namespace Velivo
 
             if (_settings == null || !_settings.LanSync)
                 _lanDiagStatus.Text = L.T("Status: synchronizacja LAN wyłączona");
+            else if (_lanRx == null && _lanLead == null && _lanLeadWait != null)
+                _lanDiagStatus.Text = L.T("Status: synchronizację prowadzi inny program Velivo na tym komputerze (Odtwarzacz albo Velivo) – zmiany z tego programu idą przez niego");
             else if (_lanRx == null)
                 _lanDiagStatus.Text = L.T("Status: synchronizacja LAN nieaktywna");
             else if (active.Count == 0)

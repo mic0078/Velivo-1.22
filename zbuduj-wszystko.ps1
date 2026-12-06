@@ -7,7 +7,7 @@
 #   Windows - zmiany w src\, testy\ albo zbuduj.ps1
 #   Android - zmiany w android\ i we wspolnym Szybkim Dostepie (src\QuickAccessExtension\kod)
 #   -Wszystko  - zbuduj obie wersje mimo braku zmian
-#   -Tylko Odtwarzacz,Velivo - tylko wybrane programy Windows (Velivo, Odtwarzacz, Przegladarka, Klawiatura, Serwer, TV, Komunikator)
+#   -Tylko Odtwarzacz,Velivo - tylko wybrane programy Windows (Velivo, Odtwarzacz, Przegladarka, Klawiatura, Serwer, Komunikator)
 param([switch]$TylkoAndroid, [switch]$Wszystko, [switch]$Sklep, [switch]$Przegladarka, [switch]$Klawiatura, [switch]$Komunikator, [switch]$SchowekAndroid, [switch]$Straznik, [switch]$OdtwarzaczAndroid, [switch]$TylkoWindows, [switch]$Podstawowa, [string[]]$Tylko)   # -Sklep - takze 2 wersje AAB do Google Play; -Przegladarka / -Klawiatura / -Komunikator - tylko te APK
 $tylkoApk = $Straznik -or $Przegladarka -or $Klawiatura -or $Komunikator -or $OdtwarzaczAndroid -or $SchowekAndroid
 if ($tylkoApk) { $Wszystko = $true; if (-not $TylkoWindows) { $TylkoAndroid = $true } }   # -TylkoWindows -Komunikator = Windows + ten APK
@@ -50,10 +50,10 @@ function Dotyczy($prog, $p) {
     if ($p -eq 'src/Lang.cs') { return $false }   # tłumaczenia: nowe napisy dotyczą programu, którego plik się zmienił (sam Lang.cs - tylko pełne Velivo)
     $g = @($grupy.Keys | Where-Object { $k = $_; $grupy[$k] | Where-Object { $p -like $_ } })
     if ($g.Count -eq 0) { return $true }   # wspólny plik
-    if (($prog -eq 'Serwer' -or $prog -eq 'TV') -and ($g -contains 'Odtwarzacz' -or $g -contains 'Lektor')) { return $true }   # serwer filmów i Velivo TV mają kod odtwarzacza
+    if (($prog -eq 'Serwer') -and ($g -contains 'Odtwarzacz' -or $g -contains 'Lektor')) { return $true }   # serwer filmów ma kod odtwarzacza
     return ($g -contains $prog) -or ($g -contains 'Lektor' -and ($prog -eq 'Odtwarzacz' -or $prog -eq 'Przegladarka'))
 }
-$programy = @('Velivo', 'Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'TV', 'Komunikator')
+$programy = @('Velivo', 'Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'Komunikator')
 if (-not $Tylko -and -not $TylkoAndroid) {
     $Tylko = @(foreach ($pr in $programy) {
         if ($Wszystko) { $pr; continue }

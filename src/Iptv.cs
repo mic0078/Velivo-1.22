@@ -45,7 +45,7 @@ namespace Velivo
             catch (Exception) { }
             return false;
         }
-        internal static bool IptvInstalled { get { return VlcInstalled && (Wariant.TV || File.Exists(IptvMarker)); } }   // 📺 Velivo TV - telewizja to cały program
+        internal static bool IptvInstalled { get { return VlcInstalled && File.Exists(IptvMarker); } }
 
         internal sealed class IptvChannel
         {
@@ -105,7 +105,6 @@ namespace Velivo
             public Dictionary<string, int> CatchupVariant { get; set; } = new Dictionary<string, int>();   // dzialajaca odmiana adresu archiwum: serwer -> numer
             public Dictionary<string, string> MyNames { get; set; } = new Dictionary<string, string>();   // wlasna nazwa kanalu: adres -> nazwa
             public Dictionary<string, string> MyLogos { get; set; } = new Dictionary<string, string>();   // wlasna ikona: adres -> plik albo adres obrazka   // reczne przypisanie programu TV: adres kanalu -> id w EPG
-            public bool VtvLista { get; set; }   // 📺 lista „Velivo TV – polskie darmowe” dodana raz (usunięta przez właściciela nie wraca)
             public string Sort { get; set; }     // sortowanie: "kolumna" albo "kolumna,desc"      // miejsce i rozmiar okna listy: "x,y,szer,wys"
         }
 
@@ -403,31 +402,20 @@ namespace Velivo
                 {
                     var st = JsonSerializer.Deserialize<IptvState>(File.ReadAllText(IptvStateFile)) ?? new IptvState();
                     if (!st.Odsw3d) { st.Odsw3d = true; foreach (var x in st.Sources) if (x.Hours == 12) x.Hours = 72; SaveIptv(st); }   // właściciel: domyślnie co 3 dni (wybrane inne wartości zostają)
-                    return VtvLista(st);
+                    return BezVtv(st);
                 }
             }
             catch (Exception ex) { App.LogError(ex); }
-            return VtvLista(new IptvState());
+            return new IptvState();
         }
 
-        // 📺 darmowe polskie kanały nadawane przez same stacje - osobna lista obok listy dostawcy (wybór „📋” u góry okna TV)
-        // kopia w danych TV: lista dzielona przez wszystkie programy Velivo nie zależy od folderu jednego z nich
-        IptvState VtvLista(IptvState st)
+        // 🧹 Velivo TV wycofane: jego lista („velivotv”) znika ze stanu i z danych TV
+        IptvState BezVtv(IptvState st)
         {
             try
             {
-                var wz = Path.Combine(AppContext.BaseDirectory, "velivo-tv-kanaly.m3u"); var dst = Path.Combine(IptvDataDir, "velivo-tv-kanaly.m3u");
-                if (!File.Exists(wz)) return st;
-                Directory.CreateDirectory(IptvDataDir);
-                if (!File.Exists(dst) || File.GetLastWriteTimeUtc(wz) > File.GetLastWriteTimeUtc(dst))
-                {
-                    File.Copy(wz, dst, true);
-                    var vs = st.Sources.FirstOrDefault(x => x.Url == dst); if (vs != null) { vs.Updated = 0; SaveIptv(st); }   // nowa wersja listy z programem - wczytana od razu, nie po 3 dniach
-                }
-                if (st.VtvLista) return st;
-                st.VtvLista = true;
-                if (!st.Sources.Any(x => x.Url == dst)) st.Sources.Add(new IptvSource { Id = "velivotv", Name = L.T("Velivo TV – polskie darmowe"), Url = dst, Hours = 72 });
-                SaveIptv(st);
+                if (st.Sources.RemoveAll(x => x.Id == "velivotv") > 0) SaveIptv(st);
+                var f = Path.Combine(IptvDataDir, "velivo-tv-kanaly.m3u"); if (File.Exists(f)) File.Delete(f);
             }
             catch (Exception ex) { App.LogError(ex); }
             return st;
@@ -955,10 +943,10 @@ namespace Velivo
             Action fillSources = () =>
             {
                 source.Items.Clear();
-                foreach (var s0 in st.Sources.Where(x => Wariant.TV == (x.Id == "velivotv"))) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
+                foreach (var s0 in st.Sources) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
                 source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
             };
-            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id && !Wariant.TV) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV i Odtwarzacz osobno: Velivo TV ma tylko swoją listę, Odtwarzacz jej nie widzi (wspólny plik list)
+            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV i Odtwarzacz osobno: Velivo TV ma tylko swoją listę, Odtwarzacz jej nie widzi (wspólny plik list)
             groups.SelectionChanged += (s, a) =>
             {
                 var g = (groups.SelectedItem as ListBoxItem)?.Tag as string;

@@ -56,7 +56,6 @@ namespace VelivoCentrum
             new Prog("Velivo", "Velivo Klawiatura", "klawiatura ekranowa – w Velivo", "Velivo", "Velivo", "--klawiatura", "VelivoKlawiatura"),
             new Prog("VelivoPrzegladarka", "Velivo Przeglądarka", "strony internetowe", "VelivoPrzegladarka", "Velivo Przeglądarka"),
             new Prog("VelivoSerwer", "Velivo Serwer filmów", "biblioteka filmów dla Twoich komputerów", "VelivoSerwer", "Velivo Serwer filmów"),
-            new Prog("VelivoTV", "Velivo TV", "kanały telewizji, program TV, nagrywanie", "VelivoTV", "Velivo TV"),
             new Prog("VelivoKomunikator", "Velivo Komunikator", "wiadomości i rozmowy", "VelivoKomunikator", "Velivo Komunikator"),
             new Prog("VelivoAudioBalance", "Audio Balance", "wyrównywanie dźwięku Windows", "VelivoAudioBalance", "Velivo Audio Balance for Windows"),
             new Prog("VelivoMonitor", "Velivo Monitor", "sieć i procesor", "VelivoMonitor", "Velivo Monitor"),
@@ -64,7 +63,6 @@ namespace VelivoCentrum
             new Prog("VelivoKursory", "Velivo Kursory", "kursory myszy w stylu Velivo", "VelivoKursory", "Velivo Kursory"),
             new Prog("VelivoProcesor", "Velivo Procesor", "inteligentne zarządzanie procesorem", "VelivoProcesor", "Velivo Procesor"),
             new Prog("VelivoFirewall", "Velivo Firewall", "dostęp programów do internetu", "VelivoFirewall", "Velivo Firewall"),
-            new Prog("VelivoPrivacy", "Velivo Privacy", "ukrycie adresu IP – darmowy VPN", "VelivoPrivacy", "Velivo Privacy"),
             new Prog("VelivoKopia", "Velivo Kopia", "kopia i przywracanie wszystkich programów", "VelivoKopia", "Velivo Kopia"),
             new Prog("VelivoEchoSync", "Velivo Echo Sync", "synchronizacja i kopie lustrzane folderów", "VelivoEchoSync", "Velivo Echo Sync"),
         };
@@ -248,7 +246,7 @@ namespace VelivoCentrum
             catch (Exception) { }
         }
         void StartAll() { foreach (var p in All) if (p.Exe != null && !p.Modul && p.Pid != "VelivoKursory" && !Running(p)) Uruchom(p); win.Hide(); }   // Kursory nie działa w tle - nie otwieramy jego okna
-        static void Uruchom(Prog p) { try { Process.Start(new ProcessStartInfo(p.Exe, p.Pid == "Velivo" || p.Pid == "VelivoOdtwarzacz" || p.Pid == "VelivoPrzegladarka" || p.Pid == "VelivoKlawiatura" || p.Pid == "VelivoSerwer" || p.Pid == "VelivoTV" ? "--autostart 0" : "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(p.Exe) }); } catch (Exception) { } }
+        static void Uruchom(Prog p) { try { Process.Start(new ProcessStartInfo(p.Exe, p.Pid == "Velivo" || p.Pid == "VelivoOdtwarzacz" || p.Pid == "VelivoPrzegladarka" || p.Pid == "VelivoKlawiatura" || p.Pid == "VelivoSerwer" ? "--autostart 0" : "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(p.Exe) }); } catch (Exception) { } }
 
         void ShowList()
         {

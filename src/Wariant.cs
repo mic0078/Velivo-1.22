@@ -8,9 +8,6 @@ namespace Velivo
 #if WARIANT_SERWER
         internal const string Nazwa = "Velivo Serwer filmów", Pid = "VelivoSerwer";   // 🎞 biblioteka filmów jako serwer dla moich komputerów (jak Jellyfin) - w tle, bez okna odtwarzacza na starcie
         internal const bool Odtwarzacz = true, Przegladarka = false, Pelne = false;
-#elif WARIANT_TV
-        internal const string Nazwa = "Velivo TV", Pid = "VelivoTV";   // 📺 własne IPTV: od razu lista kanałów (te same kanały, program TV, nagrywanie co w Odtwarzaczu)
-        internal const bool Odtwarzacz = true, Przegladarka = false, Pelne = false;
 #elif WARIANT_ODTWARZACZ
         internal const string Nazwa = "Velivo Odtwarzacz", Pid = "VelivoOdtwarzacz";
         internal const bool Odtwarzacz = true, Przegladarka = false, Pelne = false;
@@ -30,11 +27,6 @@ namespace Velivo
         internal const bool Serwer = true;   // udostępnia całą bibliotekę, startuje w tle, ikona = okno biblioteki
 #else
         internal const bool Serwer = false;
-#endif
-#if WARIANT_TV
-        internal const bool TV = true;   // ikona i start = okno kanałów
-#else
-        internal const bool TV = false;
 #endif
         internal const bool MaKarty = Pelne || Przegladarka;
         internal const bool MaFilmy = Pelne || Odtwarzacz;

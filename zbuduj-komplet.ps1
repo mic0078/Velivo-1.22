@@ -23,7 +23,7 @@ Remove-Item -Recurse -Force $wyd -ErrorAction SilentlyContinue
 foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) {
     $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
     Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Copy-Item -Destination $d
-    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek|EchoSync|Privacy)-' } | Copy-Item -Destination $d }
+    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek|EchoSync)-' } | Copy-Item -Destination $d }
 }
 if (-not $BezAndroida) { $da = Join-Path $wyd 'android'; New-Item -ItemType Directory -Force $da | Out-Null; Copy-Item (Join-Path $repo 'build\android\*.apk') $da -ErrorAction SilentlyContinue }   # aplikacje na telefon - osobny folder (jak we wspólnym folderze właściciela)
 # 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione

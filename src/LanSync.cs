@@ -583,7 +583,7 @@ namespace Velivo
         }
         // 🧩 programy Velivo są równe: sieć domową prowadzi ten, który wystartował pierwszy, drugi przejmuje po jego zamknięciu (żaden nie jest „główny”).
         // Jedyny wyjątek wynika z możliwości, nie z ważności: Przeglądarka nie ma filmów ani Pilota - gdy działa program, który je ma, oddaje mu sieć.
-        static bool LanFilmyObok() => (!Wariant.MaFilmy || Wariant.Serwer || Wariant.TV) && (ProcesDziala("Velivo") || ProcesDziala("VelivoOdtwarzacz"));   // 🎞 Serwer filmów też oddaje sieć - Pilot z telefonu ma trafiać do odtwarzacza na ekranie (filmy serwera udostępnia każdy prowadzący)
+        static bool LanFilmyObok() => (!Wariant.MaFilmy || Wariant.Serwer) && (ProcesDziala("Velivo") || ProcesDziala("VelivoOdtwarzacz"));   // 🎞 Serwer filmów też oddaje sieć - Pilot z telefonu ma trafiać do odtwarzacza na ekranie (filmy serwera udostępnia każdy prowadzący)
         static bool ProcesDziala(string nazwa)
         {
             var ps = System.Diagnostics.Process.GetProcessesByName(nazwa);

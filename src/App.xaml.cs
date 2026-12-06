@@ -156,7 +156,6 @@ namespace Velivo
             main.Show();
             if (kbdOnly) main.Dispatcher.BeginInvoke(new Action(Velivo.MainWindow.ShowScreenKeyboard), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (chatOnly) main.Dispatcher.BeginInvoke(new Action(() => main.ShowMessenger()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            if (Wariant.TV && autoDelay < 0 && urls.Length == 0) main.Dispatcher.BeginInvoke(new Action(main.OdtwOtworz), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // 📺 Velivo TV uruchomione ręcznie: od razu okno kanałów i ostatni kanał (z Windows - tylko ikona)
             if (sofaOnly && Wariant.MaFilmy) main.Dispatcher.BeginInvoke(new Action(() => main.OpenEmptyPlayer()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (tidyOnly) main.Dispatcher.BeginInvoke(new Action(() => main.ShowTidy()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (zabezp) main.Dispatcher.BeginInvoke(new Action(() => main.KopiaZabezpiecz()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);

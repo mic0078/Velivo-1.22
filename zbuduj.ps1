@@ -4,7 +4,7 @@
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
 param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
 $ErrorActionPreference = 'Stop'
-# -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,TV,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
+# -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }   # 1.24-NET: ta sama wersja z wbudowanym .NET (działa bez instalowania .NET)
 function Buduj($n) { return $Tylko.Count -eq 0 -or ($Tylko -contains $n) }
@@ -31,7 +31,7 @@ $edycja = if ($Podstawowa) { "-p:Podstawowa=true" } else { "-p:Podstawowa=false"
 # ⚡ wszystkie wybrane programy naraz: każdy we własnym folderze roboczym (build\obj\<program>), dziennik w build\log-<program>.txt
 $zadania = @()
 New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'build') | Out-Null   # nowy folder (np. drugi folder roboczy 1.24) nie ma jeszcze build\ - dzienniki budowy idą tam
-foreach ($w in @('Velivo', 'Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'TV', 'Komunikator') | Where-Object { Buduj $_ }) {
+foreach ($w in @('Velivo', 'Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'Komunikator') | Where-Object { Buduj $_ }) {
     $d = 'build\' + $w.ToLower()
     Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue
     $proj = if ($w -eq 'Komunikator') { 'komunikator-windows\VelivoKomunikator.csproj' } else { 'src\Velivo.csproj' }
@@ -83,7 +83,7 @@ for ($i = 0; $i -lt 10 -and (Test-Path $oldK); $i++) { try { Remove-Item $oldK -
 for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { "/DAppVer=$wer" }) "/O$outDir" komunikator-windows\installer-komunikator.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora Komunikatora ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Komunikatora nie powiodla sie." -ForegroundColor Red; exit 1 }
 }
-foreach ($w in @('Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer', 'TV') | Where-Object { Buduj $_ }) {
+foreach ($w in @('Odtwarzacz', 'Przegladarka', 'Klawiatura', 'Serwer') | Where-Object { Buduj $_ }) {
     $oldW = Join-Path $outDir ("Velivo-$w-Setup-$wer.exe")
     for ($i = 0; $i -lt 10 -and (Test-Path $oldW); $i++) { try { Remove-Item $oldW -Force -ErrorAction Stop } catch { Start-Sleep 2 } }
     for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { "/DAppVer=$wer" } else { @("/DPelny", "/DAppVer=$wer") }) "/D$w" "/O$outDir" src\installer.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam budowe instalatora $w ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
@@ -95,6 +95,5 @@ if (Buduj 'Komunikator') { Write-Host "Gotowe: build\instalator\Velivo-Komunikat
 if (Buduj 'Odtwarzacz') { Write-Host "Gotowe: build\instalator\Velivo-Odtwarzacz-Setup-$wer.exe (filmy, TV, Kanapa, Pilot, lektor - bez przegladarki)" -ForegroundColor Green }
 if (Buduj 'Klawiatura') { Write-Host "Gotowe: build\instalator\Velivo-Klawiatura-Setup-$wer.exe (sama klawiatura ekranowa i poprawianie pisania - w kazdym programie Windows)" -ForegroundColor Green }
 if (Buduj 'Przegladarka') { Write-Host "Gotowe: build\instalator\Velivo-Przegladarka-Setup-$wer.exe (sama przegladarka - filmy otwiera Velivo Odtwarzacz)" -ForegroundColor Green }
-if (Buduj 'TV') { Write-Host "Gotowe: build\instalator\Velivo-TV-Setup-$wer.exe (Velivo TV - od razu lista kanalow, program TV, nagrywanie)" -ForegroundColor Green }
 if (Buduj 'Serwer') { Write-Host "Gotowe: build\instalator\Velivo-Serwer-Setup-$wer.exe (serwer filmow - biblioteka dla Twoich komputerow, w tle)" -ForegroundColor Green }
 Start-Process $outDir

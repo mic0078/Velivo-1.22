@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Makieta Audio Balance zakres</title>
+<style>
+:root{--card:rgba(20,18,40,.72);--line:rgba(255,255,255,.08);--txt:#E9E6FF;--dim:#A9A3CC;--acc:#7C5CF6;--tq:#22B8D8;--ok:#86EFAC;--warn:#FCD34D}
+*{box-sizing:border-box}
+body{margin:0;font:14px "Segoe UI",system-ui,sans-serif;color:var(--txt);background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%);min-height:100vh;padding:24px 16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px}
+p.note{color:var(--dim);margin:4px 0 14px;max-width:900px}
+.win{max-width:1100px;border-radius:10px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.45);border:1px solid var(--line);background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%)}
+.title{background:#fff;color:#222;padding:7px 12px;font-size:13px;display:flex;justify-content:space-between}
+.head{display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap}
+.logo{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#7C3AED,#22B8D8)}
+.name{font-weight:700;font-size:16px}.st{color:var(--dim);font-size:12px}
+.sp{flex:1}
+.btn{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:7px;padding:6px 11px;font-size:13px;color:var(--txt);cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.15)}
+.seg{display:inline-flex;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--dim);padding:7px 12px;border-radius:7px;font:600 13px "Segoe UI",sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+.seg button:hover{background:rgba(255,255,255,.08);color:var(--txt)}
+.seg button.on{background:var(--acc);color:#fff}
+.info{padding:0 14px 6px;font-size:12.5px}
+.info .a{color:var(--tq)}.info .b{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 14px 14px;max-width:520px}
+.row{display:flex;align-items:center;gap:12px;margin:8px 0;flex-wrap:wrap}
+.lbl{width:130px;color:var(--dim)}
+.small{font-size:12px;color:var(--dim);margin-top:4px}
+.pill{display:inline-flex;gap:4px}.pill span{padding:5px 10px;border-radius:7px;background:rgba(255,255,255,.06);font-size:13px}.pill span.on{background:var(--acc)}
+.tip{font-size:12px;color:var(--dim);margin:6px 14px 12px}
+.badge{font-size:11px;padding:2px 7px;border-radius:9px;background:rgba(34,184,216,.2);color:var(--tq)}
+</style></head><body>
+<h1>Velivo Audio Balance – co poprawiać</h1>
+<p class="note">Dwa przyciski działają jak przełącznik: zawsze jeden jest włączony. Kliknij, żeby zobaczyć, jak zmienia się opis. Do wyboru jest miejsce przycisków: A na górze okna albo B w panelu Ustawienia.</p>
+
+<h2>Wariant A – na górze, obok stanu (polecam: widać od razu, jednym kliknięciem)</h2>
+<div class="win">
+  <div class="title"><span>Velivo Audio Balance for Windows 1.24 By MichAel</span><span>— ▢ ✕</span></div>
+  <div class="head">
+    <div class="logo"></div><div><div class="name">Velivo Audio Balance</div><div class="st" id="stA">● Velivo Sonic gotowy – nic teraz nie gra</div></div>
+    <div class="seg" id="segA">
+      <button data-m="media" title="Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo. Reszta Windows gra bez zmian.">🎬 Tylko odtwarzacz</button>
+      <button data-m="all" class="on" title="Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.">🔊 Cały dźwięk Windows</button>
+    </div>
+    <div class="sp"></div>
+    <span class="btn">⏺ Nagrywaj</span><span class="btn">♫ Popraw pliki…</span><span class="btn">📌 Widżet</span><span class="btn">Do zasobnika</span><span class="btn">Zakończ</span>
+  </div>
+  <div class="info" id="infoA"></div>
+  <div class="tip">Podgląd, kompresor, korektor i reszta okna bez zmian – poniżej jak dziś.</div>
+</div>
+
+<h2>Wariant B – pierwszy wiersz panelu Ustawienia</h2>
+<div class="win" style="max-width:560px">
+  <div class="card" style="margin:14px">
+    <div style="font-weight:700;margin-bottom:6px">⚙ Ustawienia</div>
+    <div class="row"><span class="lbl">Co poprawiać</span>
+      <div class="seg" id="segB">
+        <button data-m="media">🎬 Tylko odtwarzacz</button>
+        <button data-m="all" class="on">🔊 Cały Windows</button>
+      </div></div>
+    <div class="small" id="infoB"></div>
+    <div class="row"><span class="lbl">Wyrównywanie</span><div class="pill"><span>Wył.</span><span class="on">Auto</span><span>Tylko szczyty</span></div></div>
+    <div class="row"><span class="lbl">Siła wyrównania</span><div class="pill"><span>Lekko</span><span class="on">Normalnie</span><span>Noc</span></div></div>
+    <div class="row"><span class="lbl">Wyraźne dialogi</span><div class="pill"><span class="on">Wył.</span><span>Średnio</span><span>Mocno</span></div></div>
+  </div>
+</div>
+
+<h2>Jak to działa</h2>
+<p class="note"><b>🔊 Cały dźwięk Windows</b> działa jak dziś. Audio Balance poprawia wszystko, co gra w Windows (przeglądarka, odtwarzacz, gry), a Audio Balance wbudowane w Velivo czeka.<br>
+<b>🎬 Tylko odtwarzacz</b>: Audio Balance for Windows przestaje przetwarzać dźwięk Windows (filtr Velivo Sonic przepuszcza dźwięk bez zmian). Filmy i TV w odtwarzaczu Velivo poprawia Audio Balance wbudowane w odtwarzacz, z tymi samymi ustawieniami: cel, kompresor, korektor, dialogi. YouTube, gry i powiadomienia grają bez zmian.<br>
+Wybór jest zapamiętany, działa od razu bez ponownego uruchomienia i jest też w menu ikony przy zegarze.</p>
+
+<script>
+const T={media:{st:"● Tylko odtwarzacz Velivo – reszta Windows bez zmian",info:'<span class="a">🎬 Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo. Przeglądarka, gry i inne programy grają bez zmian.</span>'},
+all:{st:"● Velivo Sonic gotowy – nic teraz nie gra",info:'<span class="a">🔊 Poprawiany jest cały dźwięk Windows (przeglądarka Velivo, odtwarzacz, inne programy); Audio Balance w Velivo czeka.</span>'}};
+function set(m){for(const id of["segA","segB"])document.querySelectorAll("#"+id+" button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));
+document.getElementById("stA").textContent=T[m].st;document.getElementById("infoA").innerHTML=T[m].info;document.getElementById("infoB").innerHTML=T[m].info;}
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>set(b.dataset.m));set("all");
+</script>
+</body></html>

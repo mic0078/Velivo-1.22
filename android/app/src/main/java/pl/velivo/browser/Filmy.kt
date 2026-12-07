@@ -340,7 +340,7 @@ object Jelly {
     }
     // napisy tekstowe filmu (zewnętrzne pliki i wbudowane w film) - Jellyfin podaje je jako SRT; polskie najpierw
     fun subtitles(c: Conf, id: String): List<Sub> {
-        val item = if (c.user.isNotEmpty()) JSONObject(get(c, "/Users/${c.user}/Items/$id"))
+        val item = if (c.user.isNotEmpty()) JSONObject(runCatching { get(c, "/Items/$id?userId=${c.user}") }.getOrElse { get(c, "/Users/${c.user}/Items/$id") })
             else JSONObject(get(c, "/Items?Ids=$id&Fields=MediaSources,MediaStreams")).optJSONArray("Items")?.optJSONObject(0) ?: return emptyList()
         val ms = item.optJSONArray("MediaSources")?.optJSONObject(0) ?: return emptyList()
         val msId = ms.optString("Id", id)
@@ -421,13 +421,23 @@ object Jelly {
     // Video: filmy z bibliotek "mieszanych" / domowych i nierozpoznane przez Jellyfin (jak w Velivo na Windows) - bez tego było ich tylko kilka
     private const val LIB = "/Items?IncludeItemTypes=Movie,Series,Video&Recursive=true&SortBy=SortName&Fields=Overview,ProductionYear,DateCreated&EnableImageTypes=Primary"
     private const val RES = "/Items/Resume?MediaTypes=Video&Limit=30&Fields=Overview"
+    // Jellyfin 10.9+: użytkownik w zapytaniu (/Items?userId=, /UserItems/Resume?userId=); starsze serwery - dawna ścieżka /Users/{id}/…
+    private fun userGet(c: Conf, user: String, path: String): String {
+        val now = (if (path.startsWith("/Items/Resume")) "/UserItems/Resume" + path.removePrefix("/Items/Resume") else path) + "&userId=" + user
+        return try { get(c, now) } catch (e: java.io.FileNotFoundException) { get(c, "/Users/$user$path") }
+    }
     private fun cacheFile(ctx: Context) = File(File(ctx.filesDir, "tv").apply { mkdirs() }, "jellyfin.bin")
 
     // biblioteka z serwera i zapis (zaszyfrowany) - przy następnym otwarciu od razu na ekranie, bez czekania
     fun refresh(ctx: Context, pw: Passwords, c: Conf): Pair<List<Item>, List<Item>> {
         // klucz z komputera bez wybranego użytkownika („nie wybrano użytkownika”) - pierwszy użytkownik z serwera, zapamiętany
-        val user = c.user.ifEmpty { users(c).firstOrNull()?.first.orEmpty().also { u -> if (u.isNotEmpty()) save(pw, Conf(c.url, c.key, u, c.net)) } }
-        val lib = get(c, "/Users/$user$LIB"); val res = get(c, "/Users/$user$RES")
+        var user = c.user.ifEmpty { users(c).firstOrNull()?.first.orEmpty().also { u -> if (u.isNotEmpty()) save(pw, Conf(c.url, c.key, u, c.net)) } }
+        val lib = try { userGet(c, user, LIB) } catch (e: java.io.FileNotFoundException) {
+            // 404: zapisany użytkownik z innego serwera (np. klucz z HP, adres NUCBOX) - użytkownik tego serwera, zapamiętany
+            val ids = users(c); if (ids.isEmpty() || ids.any { it.first == user }) throw e
+            user = ids.first().first; save(pw, Conf(c.url, c.key, user, c.net)); userGet(c, user, LIB)
+        }
+        val res = runCatching { userGet(c, user, RES) }.getOrDefault("{\"Items\":[]}")   // „oglądaj dalej” nie blokuje biblioteki
         cacheFile(ctx).writeBytes(pw.sealBytes(JSONObject().put("lib", lib).put("res", res).toString().toByteArray(Charsets.UTF_8)))
         return items(lib) to items(res)
     }

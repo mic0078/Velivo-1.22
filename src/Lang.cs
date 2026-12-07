@@ -935,6 +935,8 @@ namespace Velivo
             { "Połączono z ", "Connected to " },
             { "drugi komputer", "the other computer" },
             { "Pierwsza synchronizacja", "First sync" },
+            { "Ustawienia przyjęte z drugiego komputera: ", "Settings taken from the other computer: " },
+            { " (każde osobno – nowsza zmiana wygrywa).", " (each separately – the newer change wins)." },
             { "Zakładki, hasła i Szybki Dostęp łączą się z obu komputerów – nic nie zginie. Wybierz, skąd wziąć ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):", "Bookmarks, passwords and Quick Access are merged from both computers – nothing is lost. Choose where the browser settings (appearance, search engine, privacy etc.) come from:" },
             { "✔ Nowsze wygrywają (zalecane)", "✔ Newer wins (recommended)" },
             { "Zostają ustawienia z komputera, na którym ostatnio coś w nich zmieniano – jak przy każdej dalszej synchronizacji.", "The settings from the computer where they were changed most recently are kept – just like every later sync." },

@@ -419,8 +419,8 @@ namespace Velivo
             w.ShowDialog();
             LoadLanChange();   // nowsze wygrywają: zostaje zapisany czas ostatniej zmiany ustawień (dalsza synchronizacja porównuje go z drugim komputerem)
             var fp = LanContentFingerprint();
-            if (wybor == 1) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), fp);
-            else if (wybor == 2) SaveLanChange(-1, fp);   // -1: kazde ustawienia z drugiego komputera beda "nowsze"
+            if (wybor == 1) { long teraz = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveLanChange(teraz, fp); LanStampsAll(teraz); }
+            else if (wybor == 2) { SaveLanChange(-1, fp); LanStampsAll(-1); }   // -1: kazde ustawienia z drugiego komputera beda "nowsze" (całość i każde ustawienie osobno)
             _lastLanFingerprint = "";   // StartLanSync zaraz wysle stan
         }
 

@@ -66,6 +66,7 @@ namespace Velivo
             public string banks { get; set; }              // wszystkie profile bankowe (plik -> zawartosc)
             public string bank { get; set; }               // tryb bankowy: haslo (skrot), klucze, karty zaszyfrowane; null = starsza wersja
             public string jellyfin { get; set; }           // serwery Jellyfin (adres + klucz) - inny komputer pyta, czy dodać; null = starsza wersja albo brak
+            public Dictionary<string, long> stamps { get; set; }   // 🔄 czas zmiany każdego ustawienia osobno (jak Chrome); null = starsza wersja - wtedy całość wg „changed”
             public string bookmarksDeleted { get; set; }   // usuniete zakladki (url<TAB>czas), zeby usuniecie dzialalo na obu   // kiedy dane na nadawcy ostatnio zmienil uzytkownik (ms UTC); nowsze wygrywa
         }
 
@@ -1215,6 +1216,7 @@ namespace Velivo
                 extensions = extensions,
                 passwords = passwords,
                 changed = _lanLocalChanged,
+                stamps = LanStampsNow(LanUnits(settings, privacy, profiles, extensions, ReadTextOrEmpty(PinnedFile))),
                 bookmarksDeleted = ReadTextOrEmpty(BookmarkTombstonesFile),
                 pinned = ReadTextOrEmpty(PinnedFile),
                 bank = _lanLegacyNoKeyMode ? null : ReadTextOrEmpty(BankFileFor("")),   // tylko w zaszyfrowanym pakiecie
@@ -1424,19 +1426,25 @@ namespace Velivo
                 if (!string.IsNullOrEmpty(state.banks)) ApplySyncedBanks(state.banks);
                 else if (!string.IsNullOrEmpty(state.bank)) ApplySyncedBank(state.bank);
 
-                if (incomingNewer)
-                {
-                    var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
-                    bool oldFullLists = _settings.FullFilterLists;
-                    File.WriteAllText(settingsPath, MergeLanSettingsForImport(state.settings, settingsPath));
-                    File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
-                    WriteProfilesRegistry(state.profiles);
-                    WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
-                    LanWczytajUstawienia(oldFullLists);
-                    if (state.pinned != null) ApplySyncedPinnedTabs(state.pinned);
-                    SaveLanChange(state.changed, LanContentFingerprint());   // przyjete dane maja czas nadawcy
+                if (state.stamps != null)
+                    incomingNewer = LanApplyUnits(pkt, state, localEmpty && !incomingEmpty, !localEmpty && incomingEmpty);   // 🔄 każde ustawienie osobno: wygrywa nowsza zmiana tej jednej rzeczy
+                else
+                {   // starsza wersja na drugim komputerze - całość ustawień wg jednego znacznika „changed” (jak dotąd)
+                    if (incomingNewer)
+                    {
+                        var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
+                        bool oldFullLists = _settings.FullFilterLists;
+                        File.WriteAllText(settingsPath, MergeLanSettingsForImport(state.settings, settingsPath));
+                        File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
+                        WriteProfilesRegistry(state.profiles);
+                        WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
+                        LanWczytajUstawienia(oldFullLists);
+                        if (state.pinned != null) ApplySyncedPinnedTabs(state.pinned);
+                        SaveLanChange(state.changed, LanContentFingerprint());   // przyjete dane maja czas nadawcy
+                        LanStampsTake(state.changed);
+                    }
+                    else SaveLanChange(_lanLocalChanged, LanContentFingerprint()); // polaczenie zakladek/hasel to nie zmiana ustawien
                 }
-                else SaveLanChange(_lanLocalChanged, LanContentFingerprint()); // polaczenie zakladek/hasel to nie zmiana ustawien
 
                 if (bookmarksChanged) LoadBookmarks();
                 if (bookmarksChanged || incomingNewer) VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 inne programy Velivo na tym komputerze wczytają dane od nowa
@@ -1459,6 +1467,134 @@ namespace Velivo
             }
             catch (Exception ex) { _lanErrors++; App.LogError(ex); LanLog(L.T("Błąd importu LAN: ") + ex.Message); }
             finally { _lanApplying = false; }
+        }
+
+        // ---------- 🔄 ustawienia jak w Chrome: każde osobno ----------
+        // Jednostka = jedno ustawienie z ustawienia.txt („s:klucz”, bez ustawień tego komputera - LanSettingsBlockedKeys) albo cały zbiór:
+        // prywatność stron, profile, dodatki, przypięte karty. Każda ma własny czas ostatniej zmiany na TYM komputerze (lan-zmiany.txt:
+        // klucz, skrót wartości, czas). Przy wymianie wygrywa nowsza zmiana każdej jednostki osobno - zmiana wyszukiwarki na jednym komputerze
+        // i motywu na drugim zostają obie. Starsza wersja po drugiej stronie (bez „stamps”) - całość jak dotąd.
+        string LanStampsFile => Path.Combine(DataDir, "lan-zmiany.txt");
+        Dictionary<string, (string H, long T)> _lanStamps;
+
+        static Dictionary<string, string> LanUnits(string settings, string privacy, string profiles, string extensions, string pinned)
+        {
+            var d = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var line in (settings ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int i = line.IndexOf('='); if (i <= 0) continue;
+                var k = line.Substring(0, i).Trim();
+                if (!LanSettingsBlockedKeys.Contains(k)) d["s:" + k] = line.Substring(i + 1);
+            }
+            d["privacy"] = privacy ?? ""; d["profiles"] = profiles ?? ""; d["extensions"] = extensions ?? "";
+            if (pinned != null) d["pinned"] = pinned;
+            return d;
+        }
+
+        void LoadLanStamps()
+        {
+            if (_lanStamps != null) return;
+            _lanStamps = new Dictionary<string, (string H, long T)>(StringComparer.Ordinal);
+            try
+            {
+                if (!File.Exists(LanStampsFile)) return;
+                foreach (var line in File.ReadAllLines(LanStampsFile))
+                {
+                    var p = line.Split('\t');
+                    if (p.Length == 3 && p[0].Length > 0 && long.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var t)) _lanStamps[p[0]] = (p[1], t);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        void SaveLanStamps()
+        {
+            try { VelivoData.SafeWrite(LanStampsFile, string.Join("\n", _lanStamps.Select(kv => kv.Key + "\t" + kv.Value.H + "\t" + kv.Value.T.ToString(CultureInfo.InvariantCulture)))); }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+
+        // czasy zmian obecnych jednostek; zmieniona tu wartość = zmiana użytkownika teraz. Pierwszy raz (brak pliku): czas całości „changed”
+        // (świeża instalacja = 0 - nie nadpisuje danych drugiego komputera); nowe ustawienie z nowej wersji programu = 0 (wartość domyślna, nie zmiana)
+        Dictionary<string, long> LanStampsNow(Dictionary<string, string> units)
+        {
+            bool first = !File.Exists(LanStampsFile);
+            LoadLanStamps(); LoadLanChange();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), start = Math.Max(0, _lanLocalChanged);
+            bool zmiana = first;
+            foreach (var kv in units)
+            {
+                var h = Sha256(kv.Value);
+                if (_lanStamps.TryGetValue(kv.Key, out var e)) { if (e.H != h) { _lanStamps[kv.Key] = (h, now); zmiana = true; } }
+                else { _lanStamps[kv.Key] = (h, first ? start : 0); zmiana = true; }
+            }
+            if (zmiana) SaveLanStamps();
+            return units.Keys.ToDictionary(k => k, k => _lanStamps[k].T, StringComparer.Ordinal);
+        }
+
+        Dictionary<string, string> LanUnitsLocal(string settings = null) => LanUnits(settings ?? ReadTextOrEmpty(Path.Combine(DataDir, "ustawienia.txt")), ReadTextOrEmpty(Path.Combine(DataDir, "prywatnosc.txt")), ReadProfilesRegistry(), ReadTextOrEmpty(ExtensionsSyncListFile), ReadTextOrEmpty(PinnedFile));
+
+        // pierwsza synchronizacja: „zachowaj z tego komputera” (czas = teraz) albo „weź z drugiego” (-1 - wygrywa każda jego wartość)
+        void LanStampsAll(long t)
+        {
+            LanStampsNow(LanUnitsLocal());
+            foreach (var k in _lanStamps.Keys.ToList()) _lanStamps[k] = (_lanStamps[k].H, t);
+            SaveLanStamps();
+        }
+
+        // całość przyjęta od starszej wersji (jeden znacznik) - przyjęte wartości dostają czas nadawcy, nie „zmieniono tu teraz”
+        void LanStampsTake(long t)
+        {
+            LoadLanStamps();
+            foreach (var kv in LanUnitsLocal())
+            {
+                var h = Sha256(kv.Value);
+                if (!_lanStamps.TryGetValue(kv.Key, out var e) || e.H != h) _lanStamps[kv.Key] = (h, t);
+            }
+            SaveLanStamps();
+        }
+
+        // przyjęcie stanu nowej wersji: tylko jednostki, w których drugi komputer ma nowszą zmianę (remis - mniejszy identyfikator, jak dotąd)
+        bool LanApplyUnits(LanStatePacket pkt, LanSyncPayload state, bool takeAll, bool takeNone)
+        {
+            var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
+            var localSettings = ReadTextOrEmpty(settingsPath);
+            var localUnits = LanUnitsLocal(localSettings);
+            var mine = LanStampsNow(localUnits);
+            var incoming = LanUnits(state.settings, state.privacy, state.profiles, state.extensions, state.pinned);
+            var won = new List<string>();
+            if (!takeNone)
+                foreach (var kv in incoming)
+                {
+                    if (localUnits.TryGetValue(kv.Key, out var lv) && lv == kv.Value) continue;
+                    long inc = state.stamps.TryGetValue(kv.Key, out var it) ? it : 0, my = mine.TryGetValue(kv.Key, out var mt) ? mt : -1;
+                    if (takeAll || inc > my || (inc == my && string.CompareOrdinal(pkt.id, _lanId) < 0)) won.Add(kv.Key);
+                }
+            if (won.Count == 0) { SaveLanChange(_lanLocalChanged, LanContentFingerprint()); return false; }
+            bool oldFullLists = _settings.FullFilterLists;
+            var sWon = won.Where(k => k.StartsWith("s:", StringComparison.Ordinal)).ToDictionary(k => k.Substring(2), k => incoming[k], StringComparer.OrdinalIgnoreCase);
+            if (sWon.Count > 0)
+            {
+                var lines = localSettings.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    int sep = lines[i].IndexOf('='); if (sep <= 0) continue;
+                    var k = lines[i].Substring(0, sep).Trim();
+                    if (sWon.TryGetValue(k, out var v)) { lines[i] = k + "=" + v; done.Add(k); }
+                }
+                lines.AddRange(sWon.Where(kv => !done.Contains(kv.Key)).Select(kv => kv.Key + "=" + kv.Value));
+                File.WriteAllText(settingsPath, string.Join(Environment.NewLine, lines));
+            }
+            if (won.Contains("privacy")) File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
+            if (won.Contains("profiles")) WriteProfilesRegistry(state.profiles);
+            if (won.Contains("extensions")) WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
+            LanWczytajUstawienia(oldFullLists);
+            if (won.Contains("pinned")) ApplySyncedPinnedTabs(state.pinned);
+            foreach (var k in won) _lanStamps[k] = (Sha256(incoming[k]), state.stamps.TryGetValue(k, out var t) ? t : 0);   // przyjęta wartość ma czas nadawcy - nie jest zmianą tutaj
+            SaveLanStamps();
+            SaveLanChange(Math.Max(_lanLocalChanged, state.changed), LanContentFingerprint());   // dla starszej wersji Velivo po drugiej stronie: całość nie starsza niż przyjęte
+            LanLog(L.T("Ustawienia przyjęte z drugiego komputera: ") + won.Count + L.T(" (każde osobno – nowsza zmiana wygrywa)."));
+            return true;
         }
 
         // ---------- laczenie zakladek ----------

@@ -221,7 +221,7 @@ namespace VelivoPrivacy
             for (int i = 0; i < 20 && Jest(usluga); i++) Thread.Sleep(500);
             return !Jest(usluga);
         }
-        static bool TunelJest() => NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Vpn.Nazwa);
+        static bool TunelJest() => Jest(Tunel) || NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Vpn.Nazwa && n.OperationalStatus == OperationalStatus.Up);   // działający tunel; nieobecna karta „velivo”, którą Windows jeszcze wylicza, ruchu nie prowadzi
 
         internal static int Uruchom(string[] args)
         {
@@ -291,23 +291,27 @@ namespace VelivoPrivacy
             if (zost != 0 && kod == 0) kod = 11;
 
             if (File.Exists(Wg) && Jest(Tunel)) Uruchom(Wg, "/uninstalltunnelservice " + Vpn.Nazwa);   // tylko gdy jest - inaczej wireguard.exe pokazuje okienko błędu
-            bool t = Usun(Tunel);
-            for (int i = 0; i < 30 && TunelJest(); i++) Thread.Sleep(500);
-            t = t && !TunelJest();
-            Raport("4/6 Tunel VPN „" + Vpn.Nazwa + "”: " + (t ? "usunięty (Windows wraca do zwykłego łącza i DNS)" : "NIE zniknął"));
-            if (!t && kod == 0) kod = 12;
+            Usun(Tunel);
 
-            // WireGuard: tylko gdy zainstalował go ten program i nie ma innych tuneli (cudzy VPN zostaje nietknięty)
+            // WireGuard: usuwany, gdy zainstalował go Velivo Privacy (znak) albo nikt inny go nie używa – brak innych tuneli i własnych konfiguracji w aplikacji WireGuard
+            // (WireGuard ze starszej wersji Privacy nie ma znaku); cudzy VPN zostaje nietknięty. Razem z nim Windows usuwa sterownik i karty „velivo”.
             bool nasz = File.Exists(Vpn.ZnakWireGuard), inne = false;
             try { inne = ServiceController.GetServices().Any(x => x.ServiceName.StartsWith("WireGuardTunnel$", StringComparison.OrdinalIgnoreCase)); } catch (Exception) { }
+            var konfig = Path.Combine(Path.GetDirectoryName(Wg), "Data", "Configurations");
+            bool cudze = false; try { cudze = Directory.Exists(konfig) && Directory.EnumerateFiles(konfig).Any(f => !Path.GetFileName(f).StartsWith(Vpn.Nazwa + ".", StringComparison.OrdinalIgnoreCase)); } catch (Exception) { cudze = true; }
             var msi = WireGuardKod();
-            if (msi != null && nasz && !inne)
+            if (msi != null && !inne && (nasz || !cudze))
             {
                 if (File.Exists(Wg) && Jest("WireGuardManager")) Uruchom(Wg, "/uninstallmanagerservice");
                 Uruchom("msiexec.exe", "/x " + msi + " /qn /norestart", 180000);
-                Raport("5/6 WireGuard (zainstalowany przez Velivo Privacy): " + (WireGuardKod() == null ? "odinstalowany" : "NIE odinstalował się – usuń go w Ustawieniach → Aplikacje (nie blokuje internetu)"));
+                Raport("4/6 WireGuard: " + (WireGuardKod() == null ? "odinstalowany (razem ze sterownikiem)" : "NIE odinstalował się – usuń go w Ustawieniach → Aplikacje (nie blokuje internetu)"));
             }
-            else Raport("5/6 WireGuard: " + (msi == null ? "nie jest zainstalowany" : !nasz ? "zostaje (nie instalował go Velivo Privacy)" : "zostaje (są inne tunele WireGuard)"));
+            else Raport("4/6 WireGuard: " + (msi == null ? "nie jest zainstalowany" : inne ? "zostaje (są inne tunele WireGuard)" : "zostaje (masz w nim własne połączenia)"));
+
+            for (int i = 0; i < 30 && TunelJest(); i++) Thread.Sleep(500);
+            bool t = !TunelJest();
+            Raport("5/6 Tunel VPN „" + Vpn.Nazwa + "”: " + (t ? "usunięty (Windows wraca do zwykłego łącza i DNS)" : "NIE zniknął"));
+            if (!t && kod == 0) kod = 12;
 
             try { Directory.Delete(Ochrona.Dir, true); } catch (Exception) { }
             Uruchom("ipconfig", "/flushdns");

@@ -402,8 +402,11 @@ namespace Velivo
                 }
                 else if (code >= 0 && (int)wp == 0x0202 && _kbdAuto)   // WM_LBUTTONUP: klik w pole tekstowe innego programu - klawiatura sama
                 {
-                    var pt = Marshal.PtrToStructure<PointStruct>(lp);
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if ((_kbd == null || !_kbd.IsVisible) && !_kbdUserHid) CheckForeignField(pt, true); }));
+                    var pt = Marshal.PtrToStructure<PointStruct>(lp); var hw0 = WindowFromPoint(pt); var top0 = hw0 == IntPtr.Zero ? IntPtr.Zero : GetAncestor(hw0, 2);
+                    uint now = (uint)Environment.TickCount;
+                    bool dbl = now - _lUpAt <= GetDoubleClickTime() && Math.Abs(pt.X - _lUpPt.X) <= 8 && Math.Abs(pt.Y - _lUpPt.Y) <= 8;   // drugi klik dwukliku = otwieranie (ikona, plik, program), nie pisanie
+                    _lUpAt = now; _lUpPt = pt;
+                    if (!dbl && top0 != IntPtr.Zero) Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if ((_kbd == null || !_kbd.IsVisible) && !_kbdUserHid) CheckForeignField(pt, true, top0); }));
                 }
                 else if (code >= 0 && (int)wp == 0x0208)   // WM_MBUTTONUP - puszczona przed czasem: bez wymuszania
                     Application.Current?.Dispatcher.BeginInvoke(new Action(() => _holdTimer.Stop()));
@@ -429,13 +432,19 @@ namespace Velivo
             th.Start();
         }
 
-        static void CheckForeignField(PointStruct pt, bool auto = false)
+        static uint _lUpAt; static PointStruct _lUpPt;
+        [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+
+        // auto: klawiatura sama - tylko pole w oknie, w które naprawdę kliknięto (clickTop), z kursorem tekstu (fokus), poza listami (zmiana nazwy ikony/pliku)
+        static void CheckForeignField(PointStruct pt, bool auto = false, IntPtr clickTop = default)
         {
             var hw = WindowFromPoint(pt);
             if (hw == IntPtr.Zero) return;
             GetWindowThreadProcessId(hw, out var pid);
             if (pid == (uint)Environment.ProcessId) return;   // wlasne okna i strony - obsluzone w Velivo
             var top = GetAncestor(hw, 2);   // GA_ROOT
+            if (auto && top != clickTop) return;   // po kliknięciu pod kursorem jest już inne okno (uruchomiony program) - nie jego pole
+            bool tenSam() { var h = WindowFromPoint(pt); return h != IntPtr.Zero && GetAncestor(h, 2) == clickTop; }
             System.Threading.Tasks.Task.Run(() =>
             {
                 try
@@ -443,7 +452,7 @@ namespace Velivo
                     // programy na Chromium / WebView2 (WhatsApp, Discord, aplikacja Claude) buduja drzewo dostepnosci dopiero
                     // przy pierwszym pytaniu - jesli za pierwszym razem nie ma pola, pytamy jeszcze raz chwile pozniej
                     var el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y)));
-                    if (el == null) { System.Threading.Thread.Sleep(250); el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y))); }
+                    if (el == null) { System.Threading.Thread.Sleep(250); if (auto && !tenSam()) return; el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y))); }
                     if (el == null && !auto)
                     {   // do zgloszenia: w jakim programie i na czym kliknieto, gdy pola nie rozpoznano
                         try
@@ -455,11 +464,27 @@ namespace Velivo
                         return;
                     }
                     if (el == null) return;   // klik poza polem do pisania - bez klawiatury
+                    if (auto && (!tenSam() || !el.Current.HasKeyboardFocus || WLiscie(el))) return;   // pole bez kursora tekstu albo zmiana nazwy w Eksploratorze/na pulpicie - bez klawiatury
                     try { el.SetFocus(); } catch (Exception) { }
                     Application.Current?.Dispatcher.BeginInvoke(new Action(() => { SetForegroundWindow(top); ShowScreenKeyboard(top); }));
                 }
                 catch (Exception) { }   // program bez dostepnosci - bez klawiatury
             });
+        }
+
+        // pole zmiany nazwy w liście / drzewie (ikona na pulpicie, plik w Eksploratorze: powolny drugi klik w nazwę)
+        static bool WLiscie(System.Windows.Automation.AutomationElement el)
+        {
+            var fw = el.Current.FrameworkId;
+            if (fw != "Win32" && fw != "DirectUI") return false;   // tylko pola okien Windows (Eksplorator, pulpit) - pola stron (Chromium) w elementach listy działają dalej
+            var walker = System.Windows.Automation.TreeWalker.RawViewWalker;
+            for (int i = 0; i < 4 && (el = walker.GetParent(el)) != null; i++)
+            {
+                var ct = el.Current.ControlType;
+                if (ct == System.Windows.Automation.ControlType.ListItem || ct == System.Windows.Automation.ControlType.TreeItem || ct == System.Windows.Automation.ControlType.DataItem || ct == System.Windows.Automation.ControlType.List || ct == System.Windows.Automation.ControlType.Tree) return true;
+                if (ct == System.Windows.Automation.ControlType.Window) break;
+            }
+            return false;
         }
 
         // pole do pisania pod kursorem albo jego rodzic (w polu wiadomosci pod myszka bywa tekst / akapit, a polem jest element wyzej)

@@ -36,21 +36,45 @@ namespace VelivoPrivacy
             return (vpn, dom);
         }
 
+        // 🌐 adres widziany w internecie i miejsce (ipinfo.io; zapasowo Cloudflare - sam adres i kraj): przez VPN (zrodlo = null) albo zwykłym łączem
+        internal static async Task<Wynik> Adres(IPAddress zrodlo)
+        {
+            using var c = new HttpClient(Obsluga(zrodlo)) { Timeout = TimeSpan.FromSeconds(8) };
+            try
+            {
+                using var j = System.Text.Json.JsonDocument.Parse(await c.GetStringAsync("https://ipinfo.io/json"));
+                string P(string k) => j.RootElement.TryGetProperty(k, out var v) ? v.GetString() ?? "" : "";
+                var org = System.Text.RegularExpressions.Regex.Replace(P("org"), @"^AS\d+\s*", "");
+                return new Wynik(P("ip"), string.Join(", ", new[] { P("city"), P("country") }.Where(x => x.Length > 0)) + (org.Length > 0 ? " · " + org : ""));
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    var t = await c.GetStringAsync("https://www.cloudflare.com/cdn-cgi/trace");
+                    string P(string k) => t.Split('\n').Select(l => l.Split('=', 2)).Where(x => x.Length == 2 && x[0] == k).Select(x => x[1].Trim()).FirstOrDefault() ?? "";
+                    return new Wynik(P("ip"), P("loc"));
+                }
+                catch (Exception ex) { return new Wynik("–", "brak odpowiedzi – " + (ex.InnerException?.Message ?? ex.Message)); }
+            }
+        }
+
         // zrodlo = null: zwykła droga Windows (przy włączonym VPN - tunel); adres karty: gniazdo przypięte do niej (poza tunelem)
+        static SocketsHttpHandler Obsluga(IPAddress zrodlo) => new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromSeconds(30),
+            ConnectCallback = async (ctx, ct) =>
+            {
+                var ipy = (await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct)).Where(x => x.AddressFamily == (zrodlo?.AddressFamily ?? AddressFamily.InterNetwork)).ToArray();   // IPv4 - ten sam adres, który pokazuje okno
+                var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try { if (zrodlo != null) s.Bind(new IPEndPoint(zrodlo, 0)); await s.ConnectAsync(ipy, ctx.DnsEndPoint.Port, ct); return new NetworkStream(s, true); }
+                catch { s.Dispose(); throw; }
+            }
+        };
+
         static async Task<Wynik> Jeden(IPAddress zrodlo)
         {
-            var h = new SocketsHttpHandler
-            {
-                PooledConnectionLifetime = TimeSpan.FromSeconds(30),
-                ConnectCallback = async (ctx, ct) =>
-                {
-                    var ipy = (await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct)).Where(x => zrodlo == null || x.AddressFamily == zrodlo.AddressFamily).ToArray();
-                    var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try { if (zrodlo != null) s.Bind(new IPEndPoint(zrodlo, 0)); await s.ConnectAsync(ipy, ctx.DnsEndPoint.Port, ct); return new NetworkStream(s, true); }
-                    catch { s.Dispose(); throw; }
-                }
-            };
-            using var c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(Sekundy + 7) };
+            using var c = new HttpClient(Obsluga(zrodlo)) { Timeout = TimeSpan.FromSeconds(Sekundy + 7) };
             try
             {
                 long ping = long.MaxValue;

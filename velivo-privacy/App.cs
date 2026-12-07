@@ -57,6 +57,36 @@ namespace VelivoPrivacy
         Border vpnBtn;
         readonly TextBlock ksStan = new TextBlock(); int _tik; bool _ksBusy, _zajety;
         readonly TextBlock vVpn = new TextBlock(), vDom = new TextBlock(), mVpn = new TextBlock(), mDom = new TextBlock();
+        readonly TextBlock ipVpn = new TextBlock(), ipDom = new TextBlock(), gVpn = new TextBlock(), gDom = new TextBlock();
+        bool? _bylVpn; bool _ipTrwa; DateTime _ipKiedy;
+        static string PlikDomu => System.IO.Path.Combine(Vpn.Dir, "adres-domu.txt");   // ostatni prawdziwy adres (gdy Kill Switch nie wypuszcza ruchu poza VPN)
+
+        // 🌐 adres przez VPN i prawdziwy (zwykłym łączem): przy otwarciu, po zmianie stanu VPN, po kliknięciu kafelka i co 10 min
+        async Task OdswiezIp()
+        {
+            if (_ipTrwa) return; _ipTrwa = true; _ipKiedy = DateTime.UtcNow;
+            try
+            {
+                ipVpn.Text = ipDom.Text = "…"; gVpn.Text = gDom.Text = "sprawdzam";
+                bool v = Vpn.Dziala;
+                var vpn = v ? await Predkosc.Adres(null) : new Predkosc.Wynik("–", "VPN wyłączony");
+                Predkosc.Wynik d;
+                if (v && await KillSwitch.Aktywny())
+                {
+                    string z = null; try { z = System.IO.File.ReadAllText(PlikDomu); } catch (Exception) { }
+                    var p = (z ?? "").Split('|'); d = new Predkosc.Wynik(p[0].Length > 0 ? p[0] : "–", (p.Length > 1 ? p[1] + " · " : "") + "ostatnio znany (Kill Switch nie wypuszcza ruchu poza VPN)");
+                }
+                else
+                {
+                    var zr = v ? Posrednik.AdresDomu() : null;
+                    d = v && zr == null ? new Predkosc.Wynik("–", "brak zwykłej karty sieciowej") : await Predkosc.Adres(zr);
+                    if (d.Mb != "–") try { System.IO.Directory.CreateDirectory(Vpn.Dir); System.IO.File.WriteAllText(PlikDomu, d.Mb + "|" + d.Opis); } catch (Exception) { }
+                }
+                ipVpn.Text = vpn.Mb; gVpn.Text = vpn.Opis; ipDom.Text = d.Mb; gDom.Text = d.Opis;
+                if (v && vpn.Mb != "–" && vpn.Mb == d.Mb) { gVpn.Text = "⚠ TEN SAM co prawdziwy – ruch nie idzie przez VPN"; gVpn.Foreground = VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D); } else gVpn.Foreground = VelivoTlo.Szary;
+            }
+            finally { _ipTrwa = false; }
+        }
         readonly StackPanel kol1 = new StackPanel();
         readonly WrapPanel lok = new WrapPanel(), miasta = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         readonly UniformGrid kraje = new UniformGrid { Columns = 2 };
@@ -129,7 +159,7 @@ namespace VelivoPrivacy
                 {
                     if (n == Vpn.Aktywna && Vpn.Dziala) return;
                     try { Info(await Vpn.Wybierz(n, Postep)); } catch (Exception ex) { Info("❌ " + ex.Message); }
-                    Lokalizacje();
+                    Lokalizacje(); _ = OdswiezIp();
                 }, 13, n == akt);
                 b.ToolTip = "Kliknij – przełącz. Prawy przycisk – usuń z listy.";
                 b.MouseRightButtonUp += (s, e) => { if (n != Vpn.Aktywna && MessageBox.Show(this, "Usunąć lokalizację „" + n + "”?", "Velivo Privacy", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { Vpn.Usun(n); Lokalizacje(); } };
@@ -294,6 +324,13 @@ namespace VelivoPrivacy
             g3.Children.Add(zm);
             var tmtu = T("📏 MTU (wielkość paczki w tunelu)", 13, VelivoTlo.Szary); tmtu.Margin = new Thickness(0, 0, 0, 4); tmtu.ToolTip = "Większe = szybciej, mniejsze = pewniej w trudnych sieciach. Zmiana przy włączonym VPN włącza go od nowa."; g3.Children.Add(tmtu);
             g3.Children.Add(mtu);
+            var tip = T("🌐 Adres w internecie (kliknij – sprawdź od nowa)", 13, VelivoTlo.Szary); tip.Margin = new Thickness(0, 0, 0, 4); g3.Children.Add(tip);
+            var adresy = new UniformGrid { Columns = 2, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "Przez VPN – to widzą strony i programy. Prawdziwy – Twój adres domowy (widać go tylko poza VPN)." };
+            var av = Kafel("Przez VPN", ipVpn, gVpn); av.Margin = new Thickness(0, 0, 4, 0); adresy.Children.Add(av);
+            var ad = Kafel("Prawdziwy (dom)", ipDom, gDom); ad.Margin = new Thickness(4, 0, 0, 0); adresy.Children.Add(ad);
+            ipVpn.FontSize = ipDom.FontSize = 16;
+            adresy.MouseLeftButtonUp += async (s, e) => await OdswiezIp();
+            g3.Children.Add(adresy);
             var nz = new WrapPanel(); DockPanel.SetDock(nz, Dock.Bottom);
             nz.Children.Add(Przycisk("🧪 Sprawdź wyciek", async () => { Info("Sprawdzam adres IPv4 i IPv6…"); Info(await SprawdzWyciek()); }, 13));
             nz.Children.Add(Przycisk("🆘 Odblokuj internet", async () => await Odblokuj(), 13));
@@ -389,7 +426,7 @@ namespace VelivoPrivacy
             {
                 var w = await Mullvad.Polacz(k, m, dom.IsChecked == true, Postep);
                 if (Vpn.Dziala && await KillSwitch.Aktywny()) { var r = await KillSwitch.Zastosuj(); if (!r.ok) w += "  ⚠ Kill Switch: " + r.tekst; }
-                Info(w); Lokalizacje(); Kraje();
+                Info(w); Lokalizacje(); Kraje(); _ = OdswiezIp();
             }
             catch (Exception ex) { Info("❌ " + ex.Message); }
             finally { _zajety = false; }
@@ -410,6 +447,7 @@ namespace VelivoPrivacy
         {
             bool on = wl.IsChecked == true && Posrednik.Wlaczona;
             bool v = Vpn.Dziala;
+            if (v != _bylVpn || (DateTime.UtcNow - _ipKiedy).TotalMinutes > 10) { _bylVpn = v; _ = OdswiezIp(); }   // VPN włączony / wyłączony / nowa lokalizacja (tunel na chwilę znika) - adresy od nowa
             bool tv = on || v && Vpn.TvDom; if (tv != _tv) { _tv = tv; Program.Znak(tv); }   // VPN: telewizja Velivo przez ten program, łączem domu
             ((TextBlock)vpnBtn.Child).Text = v ? "⚪ Wyłącz VPN" : "🟢 Włącz VPN";
             stan.Text = v ? "🟢 VPN włączony – " + Vpn.Aktywna : Vpn.MaConf ? "⚪ VPN wyłączony – komputer pod adresem domu" : "⚪ VPN: wybierz kraj albo „Darmowy WARP”";

@@ -11,6 +11,13 @@ namespace Velivo
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
             { " · filtr: ", " · filter: " },
+            { "🎬 Tylko odtwarzacz", "🎬 Player only" },
+            { "🔊 Cały dźwięk Windows", "🔊 All Windows sound" },
+            { "Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo (Audio Balance wbudowane w Velivo). Reszta Windows gra bez zmian.", "Only films and TV in the Velivo player are corrected (Audio Balance built into Velivo). The rest of Windows plays unchanged." },
+            { "Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.", "All Windows sound is corrected: browser, player, games, other programs." },
+            { "🎬 Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo (ustawienia: Velivo → 🎚 Audio Balance). Przeglądarka, gry i inne programy grają bez zmian.", "🎬 Only films and TV in the Velivo player are corrected (settings: Velivo → 🎚 Audio Balance). Browser, games and other programs play unchanged." },
+            { "🎬 Tylko odtwarzacz Velivo – Velivo nie jest uruchomione, więc teraz nic nie jest poprawiane. Reszta Windows gra bez zmian.", "🎬 Velivo player only – Velivo is not running, so nothing is corrected now. The rest of Windows plays unchanged." },
+            { "● Tylko odtwarzacz Velivo – reszta Windows bez zmian", "● Velivo player only – the rest of Windows unchanged" },
             { " · filtr jeszcze nic nie zapisał (Windows go nie wczytał)", " · the filter has not logged anything yet (Windows did not load it)" },
             { "Velivo Sonic działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)", "Velivo Sonic works, but Audio Balance cannot access its memory (permissions)" },
             { "🎚 Zalecane: Velivo Sonic – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance, bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza).", "🎚 Recommended: Velivo Sonic – it plugs into your speakers and headphones, all Windows sound goes through Audio Balance without switching devices. When Audio Balance is off, sound plays unchanged (never silence)." },

@@ -536,6 +536,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-07: 📤 Velivo Schowek (telefon): przytrzymanie komputera na liście → wybór wspólnego folderu (jeden – od razu) → wybór plików → pliki trafiają do tego folderu na komputerze (`plik` z `f`, odbiór w `.velivo-tmp`, potem folder sam rozsyła je na inne moje komputery); starsza wersja Schowka na komputerze zapisze w Pobranych – telefon mówi „zaktualizuj”. Niesprawdzone na sprzęcie.
 
+* 2026-12-07: 🎬/🔊 Audio Balance for Windows – przełącznik „Tylko odtwarzacz / Cały dźwięk Windows” na górze okna (wariant A z `dokumentacja/makieta-audiobalance-zakres.html`) i w menu ikony przy zegarze: `zakres` = media → filtr Velivo Sonic przepuszcza dźwięk bez zmian (jak „Bez przetwarzania”), znak `VelivoAudioBalance.Przetwarza` zwolniony, odtwarzacz Velivo poprawia sam (własne ustawienia Velivo). Na razie tylko budowa Audio Balance (właściciel: pakiet później). Niesprawdzone na Windows.
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

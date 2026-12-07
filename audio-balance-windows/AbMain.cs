@@ -290,7 +290,22 @@ namespace Velivo
         void Apply()
         {
             Configure(eng.Proc);
-            eng.Proc.Bypass = Get("obejscie") == "1";
+            eng.Proc.Bypass = Get("obejscie") == "1" || TylkoOdtwarzacz;   // 🎬 tylko odtwarzacz Velivo: dźwięk Windows bez zmian, odtwarzacz poprawia Velivo
+            zakresMark?.Invoke();
+        }
+        // 🎬/🔊 co poprawiać: tylko odtwarzacz Velivo (Audio Balance wbudowane w Velivo) albo cały dźwięk Windows (ten program)
+        bool TylkoOdtwarzacz => Get("zakres") == "media";
+        Action zakresMark;
+        void Zakres(bool media) { Put("zakres", media ? "media" : "all"); App.LogInfo("Co poprawiać: " + (media ? "tylko odtwarzacz Velivo" : "cały dźwięk Windows")); Apply(); }
+        UIElement ZakresPrzelacznik()
+        {
+            var seg = new StackPanel { Orientation = Orientation.Horizontal };
+            var bm = Mk(L.T("🎬 Tylko odtwarzacz"), () => Zakres(true), L.T("Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo (Audio Balance wbudowane w Velivo). Reszta Windows gra bez zmian."));
+            var ba = Mk(L.T("🔊 Cały dźwięk Windows"), () => Zakres(false), L.T("Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy."));
+            foreach (var b in new[] { bm, ba }) { b.Margin = new Thickness(0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; seg.Children.Add(b); }
+            zakresMark = () => { bool m = TylkoOdtwarzacz; bm.Background = m ? Acc : Brushes.Transparent; ba.Background = m ? Brushes.Transparent : Acc; };
+            zakresMark();
+            return new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Child = seg };
         }
         // te same ustawienia dla dowolnego procesora (dźwięk Windows albo poprawiany plik)
         internal void Configure(AbProcessor p)
@@ -362,6 +377,7 @@ namespace Velivo
             try { title.Children.Add(new Image { Source = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/audiobalance.ico")), Width = 24, Height = 24, Margin = new Thickness(0, 0, 10, 0) }); } catch (Exception) { }
             title.Children.Add(new TextBlock { Text = "Velivo Audio Balance", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
             DockPanel.SetDock(title, Dock.Left); top.Children.Add(title);
+            var zp = ZakresPrzelacznik(); DockPanel.SetDock(zp, Dock.Left); top.Children.Add(zp);   // 🎬/🔊 wariant A z makiety: obok nazwy, zawsze widoczny
             var rightTop = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             recBtn = Mk(L.T("⏺ Nagrywaj"), ToggleRec, L.T("Nagrywa dźwięk po poprawkach do pliku WAV najwyższej jakości (32-bit, 48 kHz, stereo) w folderze Muzyka\\Velivo Audio Balance.")); recBtn.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(recBtn);
             var fb = Mk(L.T("🎵 Popraw pliki…"), ShowFiles, L.T("Osobne okno: poprawianie Twoich utworów (WAV, MP3, FLAC, M4A) i zapis na dysk.")); fb.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(fb);
@@ -463,11 +479,12 @@ namespace Velivo
             if (proc && busyMx == null) busyMx = new Mutex(true, "VelivoAudioBalance.Przetwarza");
             if (proc && eng.DelayMs != delayShown) { delayShown = eng.DelayMs; try { File.WriteAllText(Path.Combine(App.DataDir, "opoznienie-ms.txt"), delayShown.ToString()); } catch (Exception ex) { App.LogError(ex); } }   // dla Velivo: obraz równo z dźwiękiem
             else if (!proc && busyMx != null) { try { busyMx.ReleaseMutex(); } catch (Exception) { } busyMx.Dispose(); busyMx = null; }
-            { var vt = velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
+            { var vt = TylkoOdtwarzacz ? (velivoOn ? L.T("🎬 Poprawiany jest tylko dźwięk filmów i TV w odtwarzaczu Velivo (ustawienia: Velivo → 🎚 Audio Balance). Przeglądarka, gry i inne programy grają bez zmian.") : L.T("🎬 Tylko odtwarzacz Velivo – Velivo nie jest uruchomione, więc teraz nic nie jest poprawiane. Reszta Windows gra bez zmian."))
+                : velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && !eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
-              if (eng.Running) { var st = "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
+              if (eng.Running) { var st = TylkoOdtwarzacz ? L.T("● Tylko odtwarzacz Velivo – reszta Windows bez zmian") : "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
         }
         // 🔗 Velivo działa? (znak od Velivo) - wtedy jego Audio Balance czeka, a film w Velivo jest zgrany z opóźnieniem tego programu
         static bool VelivoRunning() { try { if (Mutex.TryOpenExisting(@"Local\VelivoAudioBalance.Velivo", out var m)) { m.Dispose(); return true; } } catch (UnauthorizedAccessException) { return true; } catch (Exception) { } return false; }
@@ -484,13 +501,16 @@ namespace Velivo
             var m = new System.Windows.Forms.ContextMenuStrip();
             m.Items.Add(L.T("Pokaż"), null, (s, e) => Show());
             m.Items.Add(L.T("📌 Widżet na pulpicie (wł./wył.)"), null, (s, e) => win.Dispatcher.Invoke(widget.Toggle));
+            var zm = new System.Windows.Forms.ToolStripMenuItem(L.T("🎬 Tylko odtwarzacz"), null, (s, e) => win.Dispatcher.Invoke(() => Zakres(true)));
+            var za = new System.Windows.Forms.ToolStripMenuItem(L.T("🔊 Cały dźwięk Windows"), null, (s, e) => win.Dispatcher.Invoke(() => Zakres(false)));
+            m.Items.Add(zm); m.Items.Add(za); m.Opening += (s, e) => { zm.Checked = TylkoOdtwarzacz; za.Checked = !TylkoOdtwarzacz; };   // ✓ przy tym, co teraz obowiązuje
             m.Items.Add(L.T("✕ Zamknij ") + "Velivo Audio Balance", null, (s, e) => win.Dispatcher.Invoke(Exit));
             tray.ContextMenuStrip = m; tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) win.Dispatcher.Invoke(Show); };
             // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu
             CentrumZasobnik.Podlacz(tray);
         }
         internal void ShowMain() => Show();
-        internal void ToggleBypass() { Put("obejscie", eng.Proc.Bypass ? "0" : "1"); Apply(); }
+        internal void ToggleBypass() { Put("obejscie", Get("obejscie") == "1" ? "0" : "1"); Apply(); }
         AbWidget widget; Button recBtn;
         static string RecDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Velivo Audio Balance");
         void ToggleRec()

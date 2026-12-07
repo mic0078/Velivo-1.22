@@ -687,6 +687,24 @@ namespace Velivo
                 Dispatcher.BeginInvoke(new Action(() => { LanSend(pkt); LanLog(L.T("Wysłano obecny klucz grupy do ") + dev + L.T(" (miał dawny klucz).")); }));
                 return;
             }
+            LanInnyKlucz(hello);   // klucza tego urządzenia nie ma wśród dawnych - samo nie wróci do grupy
+        }
+
+        // 🔑 urządzenie z kluczem spoza grupy (zmiana klucza bez niego, np. telefon) - nic z nim nie przechodzi: widoczny komunikat (raz na 6 h), nie cisza
+        readonly Dictionary<string, DateTime> _lanInnyKlucz = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        void LanInnyKlucz(LanStatePacket hello)
+        {
+            lock (_lanInnyKlucz)
+            {
+                if (_lanInnyKlucz.TryGetValue(hello.id ?? "", out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(6)) return;
+                _lanInnyKlucz[hello.id ?? ""] = DateTime.UtcNow;
+            }
+            var msg = PairDeviceLabel(hello.device) + L.T(" ma inny klucz synchronizacji – zakładki, hasła, Szybki Dostęp i karteczki z nim nie przechodzą. Połącz je jeszcze raz: na telefonie „Połącz z komputerem”, na komputerze Ustawienia → „Sparuj urządzenie w sieci…”.");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                LanLog(msg);
+                try { _tray?.ShowBalloonTip(10000, "Velivo", msg, System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { }
+            }));
         }
 }
 }

@@ -282,6 +282,17 @@ class LanSync(
     // Komputer, z którym ostatnio się zsynchronizowano - do niego idą nowe zakładki i hasła z telefonu.
     @Volatile private var pcId: String? = null
     @Volatile private var pcAddress: InetAddress? = null
+    // 🔑 komputer ma inny klucz synchronizacji (zmiana klucza bez telefonu) - nic z nim nie przechodzi; widoczne w oknie synchronizacji i raz na 6 h w okienku
+    @Volatile var innyKluczOd: String? = null
+    @Volatile var onInnyKlucz: ((device: String) -> Unit)? = null
+    @Volatile private var innyKluczAt = 0L
+    private fun innyKlucz(p: JSONObject) {
+        val dev = p.optString("device").filter { !it.isISOControl() }.take(64)
+        innyKluczOd = dev
+        if (System.currentTimeMillis() - innyKluczAt < 6 * 3600_000L) return
+        innyKluczAt = System.currentTimeMillis()
+        ui(Runnable { onInnyKlucz?.invoke(dev) })
+    }
 
     private fun state(p: JSONObject, sender: InetAddress?) {
         val k = encKey ?: return
@@ -294,7 +305,8 @@ class LanSync(
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, nonce))
         c.updateAAD(ad(p))
-        val plain = runCatching { c.doFinal(cipher + tag) }.getOrNull() ?: return   // zły klucz / podrobiony pakiet
+        val plain = runCatching { c.doFinal(cipher + tag) }.getOrNull() ?: run { innyKlucz(p); return }   // zły klucz - komputer zmienił klucz grupy, telefon go nie dostał
+        innyKluczOd = null
         val json = JSONObject(String(gunzip(plain), Charsets.UTF_8))
         pcId = p.optString("id")
         if (sender != null) pcAddress = sender

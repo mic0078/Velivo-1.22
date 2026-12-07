@@ -3224,7 +3224,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                     }
                 }
             },
-        )
+        ).also { l -> l.onInnyKlucz = { dev -> askPairAgain(dev) } }
     }
     private var multicastLock: WifiManager.MulticastLock? = null
 
@@ -3338,6 +3338,14 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // Udostępnij → Velivo: plik z galerii / menedżera plików idzie do komputera (komputer pyta o zgodę).
     // wysyłanie na komputer wymaga jednorazowego sparowania (bezpieczeństwo plików) - zamiast suchego „Nie sparowano” od razu można połączyć
+    // 🔑 komputer zmienił klucz synchronizacji, a telefon go nie dostał - jedno ponowne połączenie przywraca zakładki, hasła, Szybki Dostęp i karteczki
+    private fun askPairAgain(dev: String) {
+        if (isFinishing) return
+        AlertDialog.Builder(this).setTitle("🔑 " + getString(R.string.lan_sync)).setMessage(getString(R.string.lan_other_key_help, dev))
+            .setPositiveButton(R.string.lan_pair) { _, _ -> prefs.edit().putBoolean("lan", true).apply(); startLan(); lan.startPairing(); showPairingWait() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun askPairFirst() {
         AlertDialog.Builder(this).setTitle("💻 " + getString(R.string.lan_not_paired)).setMessage(R.string.lan_pair_first)
             .setPositiveButton(R.string.lan_pair) { _, _ -> prefs.edit().putBoolean("lan", true).apply(); startLan(); lan.startPairing(); showPairingWait() }
@@ -3455,6 +3463,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             else -> getString(R.string.lan_waiting)
         }
         val qa = listOfNotNull(
+            lan.innyKluczOd?.let { getString(R.string.lan_other_key, it) },
             lan.tcpError?.let { getString(R.string.lan_tcp_error, it) },
             lan.qaStep.takeIf { it.isNotEmpty() }?.let { getString(R.string.quick_access) + ": " + it },
         ).joinToString("\n")

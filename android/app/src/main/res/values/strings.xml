@@ -42,6 +42,8 @@
     <string name="lan_sync">Sync with computer</string>
     <string name="lan_turn_on">Turn on</string>
     <string name="lan_turn_off">Turn off</string>
+    <string name="lan_other_key">%1$s has a different sync key – bookmarks, passwords, Quick Access and notes do not sync with it. Connect the phone again.</string>
+    <string name="lan_other_key_help">%1$s changed its sync key and this phone did not get it – bookmarks, passwords, Quick Access and notes do not sync. Tap “Connect to the computer”, then click “Yes” on the computer and confirm the code. Connecting once is enough – the phone gets the key of all your computers.</string>
     <string name="lan_pair">Connect to the computer (invite)</string>
     <string name="lan_pair_help">For 3 minutes the phone (“%1$s”) sends an invitation to computers with Velivo on the same Wi-Fi network. The computer asks “The phone … is asking to connect” – click “Yes”, then compare the 6-digit code on both screens and confirm. Real-time sync (LAN) must be on in the computer\'s Settings. Keep this window open and the screen on. If another computer asks, click “No” there. Connecting a phone doesn\'t change the sync between your computers.</string>
     <string name="lan_pair_confirm">Confirm pairing</string>

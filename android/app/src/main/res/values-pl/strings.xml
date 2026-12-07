@@ -42,6 +42,8 @@
     <string name="lan_sync">Synchronizacja z komputerem</string>
     <string name="lan_turn_on">Włącz</string>
     <string name="lan_turn_off">Wyłącz</string>
+    <string name="lan_other_key">%1$s ma inny klucz synchronizacji – zakładki, hasła, Szybki Dostęp i karteczki z nim nie przechodzą. Połącz telefon jeszcze raz.</string>
+    <string name="lan_other_key_help">%1$s zmienił klucz synchronizacji, a ten telefon go nie dostał – zakładki, hasła, Szybki Dostęp i karteczki nie przechodzą. Stuknij „Połącz z komputerem”, potem na komputerze kliknij „Tak” i potwierdź kod. Wystarczy raz – telefon dostaje klucz wszystkich Twoich komputerów.</string>
     <string name="lan_pair">Połącz z komputerem (zaproszenie)</string>
     <string name="lan_pair_help">Telefon („%1$s”) wysyła przez 3 minuty zaproszenie do komputerów z Velivo w tej samej sieci Wi-Fi. Na komputerze pojawi się pytanie „Telefon … prosi o połączenie” – kliknij „Tak”, potem porównaj 6-cyfrowy kod na obu ekranach i potwierdź. Na komputerze musi być włączona Synchronizacja LAN (Ustawienia). Nie zamykaj tego okna i nie wygaszaj ekranu. Jeśli zapyta inny komputer – tam kliknij „Nie”. Połączenie z telefonem nie zmienia synchronizacji między Twoimi komputerami.</string>
     <string name="lan_pair_confirm">Potwierdź parowanie</string>

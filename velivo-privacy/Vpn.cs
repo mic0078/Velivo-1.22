@@ -41,7 +41,12 @@ namespace VelivoPrivacy
         {
             var t = File.ReadAllText(plik);
             if (!t.Contains("[Interface]") || !t.Contains("[Peer]")) return "❌ To nie jest plik WireGuard (.conf z [Interface] i [Peer]).";
-            if (dom) t = Regex.Replace(t, @"(?im)^\s*AllowedIPs\s*=.*$", "AllowedIPs = " + BezDomu);
+            if (dom)
+            {   // sieć domowa wprost, ale DNS dostawcy w adresie prywatnym (np. Mullvad 10.64.0.1) zostaje w tunelu - inaczej nazwy stron przestałyby działać
+                var dns = Regex.Match(t, @"(?im)^\s*DNS\s*=(.*)$");
+                var wTunelu = dns.Success ? string.Concat(dns.Groups[1].Value.Split(',').Select(x => x.Trim()).Where(x => System.Net.IPAddress.TryParse(x, out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && Prywatny(a)).Select(x => ", " + x + "/32")) : "";
+                t = Regex.Replace(t, @"(?im)^\s*AllowedIPs\s*=.*$", "AllowedIPs = " + BezDomu + wTunelu);
+            }
             nazwa = string.Concat((nazwa ?? Path.GetFileNameWithoutExtension(plik)).Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
             Directory.CreateDirectory(Lok); File.WriteAllText(Path.Combine(Lok, nazwa + ".conf"), t);
             File.WriteAllText(Path.Combine(Lok, nazwa + ".lan"), dom ? "1" : "0");   // „Sieć domowa wprost” tej lokalizacji - Kill Switch zachowuje tę samą decyzję
@@ -61,6 +66,26 @@ namespace VelivoPrivacy
             return byl ? await Wlacz(postep) : "Wybrano: " + nazwa + " – kliknij „🟢 Włącz VPN”.";
         }
         internal static void Usun(string nazwa) { File.Delete(Path.Combine(Lok, nazwa + ".conf")); File.Delete(Path.Combine(Lok, nazwa + ".lan")); }
+        // 📏 MTU lokalizacji: wielkość paczki w tunelu. 1420 - standard WireGuard (najszybciej), 1280 - najbezpieczniej (hotele, sieci komórkowe, IPv6); null = domyślne silnika
+        internal static int? Mtu(string nazwa)
+        {
+            try { var m = Regex.Match(File.ReadAllText(Path.Combine(Lok, nazwa + ".conf")), @"(?im)^\s*MTU\s*=\s*(\d+)"); return m.Success ? int.Parse(m.Groups[1].Value) : (int?)null; }
+            catch (Exception) { return null; }
+        }
+        internal static async Task<string> UstawMtu(string nazwa, int? mtu, Action<string> postep)
+        {
+            var f = Path.Combine(Lok, nazwa + ".conf");
+            var t = Regex.Replace(File.ReadAllText(f), @"(?im)^[ \t]*MTU[ \t]*=.*(\r?\n)?", "");
+            if (mtu != null) t = new Regex(@"(?im)^[ \t]*\[Interface\][ \t]*(?=\r?$)").Replace(t, m => m.Value + "\nMTU = " + mtu, 1);
+            File.WriteAllText(f, t);
+            var opis = "MTU " + (mtu?.ToString() ?? "domyślne");
+            if (nazwa != Aktywna) return "✅ " + opis + " zapisane dla „" + nazwa + "”.";
+            if (!Dziala) { Ustaw(nazwa); return "✅ " + opis + " zapisane – zadziała po włączeniu VPN."; }
+            await Wylacz(postep); Ustaw(nazwa);
+            var w = await Wlacz(postep);
+            return w.StartsWith("✅") ? "✅ " + opis + " – VPN włączony od nowa. Zmierz prędkość, żeby porównać." : w;
+        }
+        static bool Prywatny(System.Net.IPAddress a) { var b = a.GetAddressBytes(); return b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] <= 31; }
         internal static bool LanAktywnej() { try { return File.ReadAllText(Path.Combine(Lok, Aktywna + ".lan")).Trim() != "0"; } catch (Exception) { return true; } }   // starsze lokalizacje: sieć domowa wprost (domyślnie)
 
         // „host:port” z pliku .conf (serwer WARP) - potrzebne Kill Switchowi do zestawienia tunelu
@@ -82,7 +107,7 @@ namespace VelivoPrivacy
         }
 
         // 🧭 sieć z filtrem DNS (np. Virgin Web Safe) nie znajduje adresów VPN - adres z szyfrowanego DNS Cloudflare (1.1.1.1, po samym IP), połączenie wprost na ten adres
-        static HttpClient Klient(TimeSpan t)
+        internal static HttpClient Klient(TimeSpan t)
         {
             var h = new SocketsHttpHandler
             {
@@ -120,7 +145,7 @@ namespace VelivoPrivacy
             catch (System.ComponentModel.Win32Exception) { return false; }   // „Nie” w pytaniu Windows
         }
 
-        static async Task<string> Silnik(Action<string> postep)
+        internal static async Task<string> Silnik(Action<string> postep)
         {
             if (File.Exists(Wg)) return null;
             postep("Pobieram silnik WireGuard (raz, ok. 3 MB)…");
@@ -133,7 +158,7 @@ namespace VelivoPrivacy
         }
 
         static string WgCli => Path.Combine(Path.GetDirectoryName(Wg), "wg.exe");
-        static string Uruchom(string arg, string wej = null)
+        internal static string Uruchom(string arg, string wej = null)
         {
             using var p = Process.Start(new ProcessStartInfo(WgCli, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = wej != null });
             if (wej != null) { p.StandardInput.Write(wej); p.StandardInput.Close(); }

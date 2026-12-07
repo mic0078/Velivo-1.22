@@ -1,0 +1,78 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace VelivoPrivacy
+{
+    // 🚀 pomiar prędkości pobierania i opóźnienia (serwer pomiarowy Cloudflare): przez VPN i zwykłym łączem domu (gniazdo przypięte do karty sieciowej, jak telewizja)
+    // - porównanie pokazuje, ile zabiera tunel i serwer VPN. Najwyżej 8 s i 200 MB na pomiar.
+    internal static class Predkosc
+    {
+        const string Serwer = "https://speed.cloudflare.com/__down?bytes=";
+        const int Sekundy = 8; const long Limit = 200L * 1024 * 1024;
+
+        internal static async Task<string> Zmierz(Action<string> postep)
+        {
+            if (!Vpn.Dziala) { postep("Mierzę prędkość łącza (VPN wyłączony)…"); return "🏠 Łącze bez VPN: " + await Jeden(null); }
+            postep("Mierzę prędkość przez VPN (do " + Sekundy + " s)…");
+            var vpn = await Jeden(null);
+            string dom;
+            if (await KillSwitch.Aktywny()) dom = "nie mierzę – Kill Switch nie wypuszcza ruchu poza VPN (wyłącz VPN i zmierz, żeby porównać)";
+            else
+            {
+                var zr = Posrednik.AdresDomu();
+                postep("Mierzę prędkość zwykłym łączem, poza VPN (do " + Sekundy + " s)…");
+                dom = zr == null ? "brak zwykłej karty sieciowej z bramą" : await Jeden(zr);
+            }
+            return "🔒 Przez VPN (" + Vpn.Aktywna + ", MTU " + (Vpn.Mtu(Vpn.Aktywna)?.ToString() ?? "domyślne") + "): " + vpn + "\n🏠 Bez VPN (zwykłe łącze): " + dom;
+        }
+
+        // zrodlo = null: zwykła droga Windows (przy włączonym VPN - tunel); adres karty: gniazdo przypięte do niej (poza tunelem)
+        static async Task<string> Jeden(IPAddress zrodlo)
+        {
+            var h = new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromSeconds(30),
+                ConnectCallback = async (ctx, ct) =>
+                {
+                    var ipy = (await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct)).Where(x => zrodlo == null || x.AddressFamily == zrodlo.AddressFamily).ToArray();
+                    var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                    try { if (zrodlo != null) s.Bind(new IPEndPoint(zrodlo, 0)); await s.ConnectAsync(ipy, ctx.DnsEndPoint.Port, ct); return new NetworkStream(s, true); }
+                    catch { s.Dispose(); throw; }
+                }
+            };
+            using var c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(Sekundy + 7) };
+            try
+            {
+                long ping = long.MaxValue;
+                for (int i = 0; i < 4; i++)   // opóźnienie: najkrótsza z kilku odpowiedzi (pierwsza zestawia połączenie)
+                {
+                    var sw = Stopwatch.StartNew(); using (var r = await c.GetAsync(Serwer + "0")) r.EnsureSuccessStatusCode(); sw.Stop();
+                    if (i > 0) ping = Math.Min(ping, sw.ElapsedMilliseconds);
+                }
+                long bajty = 0; var czas = Stopwatch.StartNew();
+                using var koniec = new CancellationTokenSource(TimeSpan.FromSeconds(Sekundy));
+                async Task Watek()
+                {
+                    var buf = new byte[81920];
+                    while (!koniec.IsCancellationRequested && Interlocked.Read(ref bajty) < Limit)
+                    {
+                        using var r = await c.GetAsync(Serwer + "25000000", HttpCompletionOption.ResponseHeadersRead, koniec.Token);
+                        using var st = await r.Content.ReadAsStreamAsync(koniec.Token);
+                        int n; while ((n = await st.ReadAsync(buf, 0, buf.Length, koniec.Token)) > 0) if (Interlocked.Add(ref bajty, n) >= Limit) return;
+                    }
+                }
+                try { await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Watek())); } catch (OperationCanceledException) { }   // 4 połączenia naraz, jak w testach prędkości
+                var sek = czas.Elapsed.TotalSeconds;
+                if (bajty == 0) return "nic nie przyszło";
+                return (bajty * 8 / 1e6 / sek).ToString("0") + " Mb/s, opóźnienie " + ping + " ms (" + (bajty / 1048576) + " MB w " + sek.ToString("0.0") + " s)";
+            }
+            catch (Exception ex) { return "nie udało się – " + (ex.InnerException?.Message ?? ex.Message); }
+        }
+    }
+}

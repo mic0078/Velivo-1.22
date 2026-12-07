@@ -69,7 +69,7 @@ namespace VelivoPrivacy
         }
 
         // adres IPv4 karty sieciowej z bramą (Wi-Fi / kabel), bez tunelu VPN
-        static IPAddress AdresDomu() => NetworkInterface.GetAllNetworkInterfaces()
+        internal static IPAddress AdresDomu() => NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.Name != Vpn.Nazwa && n.NetworkInterfaceType != NetworkInterfaceType.Loopback && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
             .Select(n => n.GetIPProperties()).Where(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
             .SelectMany(p => p.UnicastAddresses).Select(a => a.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);

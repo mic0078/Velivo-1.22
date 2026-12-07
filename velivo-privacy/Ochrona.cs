@@ -37,7 +37,7 @@ namespace VelivoPrivacy
         static string Dziennik => Path.Combine(Dir, "ochrona.log");
         static readonly object L = new object();
         static Konfiguracja _k = new Konfiguracja(); static ulong _luid; static int _filtry; static string _blad = "";
-        static CancellationTokenSource _cts; static Timer _tim;
+        static CancellationTokenSource _cts; static Timer _tim, _tel; static readonly object TL = new object();
 
         static void Log(string t) { try { lock (L) { Directory.CreateDirectory(Dir); if (File.Exists(Dziennik) && new FileInfo(Dziennik).Length > 512 * 1024) File.Delete(Dziennik); File.AppendAllText(Dziennik, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + t + Environment.NewLine); } } catch (Exception) { } }
 
@@ -98,12 +98,18 @@ namespace VelivoPrivacy
             _cts = new CancellationTokenSource();
             NetworkChange.NetworkAddressChanged += (s, e) => Sprawdz();
             _tim = new Timer(_ => Sprawdz(), null, 5000, 10000);
+            _tel = new Timer(_ => Telemetrie(), null, 60000, 3600000);   // 🙈 blokada telemetrii: minutę po starcie i co godzinę od nowa (duże aktualizacje Windows ją cofają)
             for (int i = 0; i < 2; i++) _ = Task.Run(() => Serwer(_cts.Token));
+        }
+
+        static void Telemetrie()
+        {
+            try { if (!Telemetria.Wlaczona) return; string b; lock (TL) b = Telemetria.Zastosuj(); if (b.Length > 0) Log("telemetria (ponownie): " + b); } catch (Exception ex) { Log("telemetria: " + ex.Message); }
         }
 
         internal static void Stop()
         {
-            try { _cts?.Cancel(); _tim?.Dispose(); } catch (Exception) { }
+            try { _cts?.Cancel(); _tim?.Dispose(); _tel?.Dispose(); } catch (Exception) { }
             lock (L) { Wfp.Zamknij(); _filtry = 0; _luid = 0; }   // koniec sesji = filtry znikają
             Log("usługa zatrzymana – blokada zdjęta");
         }
@@ -135,7 +141,12 @@ namespace VelivoPrivacy
             }
         }
 
-        static JsonObject Stan(string blad = null) => new JsonObject { ["ok"] = string.IsNullOrEmpty(blad ?? _blad), ["blad"] = blad ?? _blad, ["wersja"] = Wersja, ["wlaczona"] = _k.Wlaczona, ["filtry"] = _filtry, ["tunel"] = _luid != 0, ["lan"] = _k.Lan };
+        static JsonObject Stan(string blad = null)
+        {
+            var j = new JsonObject { ["ok"] = string.IsNullOrEmpty(blad ?? _blad), ["blad"] = blad ?? _blad, ["wersja"] = Wersja, ["wlaczona"] = _k.Wlaczona, ["filtry"] = _filtry, ["tunel"] = _luid != 0, ["lan"] = _k.Lan };
+            try { foreach (var x in Telemetria.Stan()) j[x.Key] = x.Value?.DeepClone(); } catch (Exception) { }
+            return j;
+        }
 
         static JsonObject Obsluz(string linia)
         {
@@ -157,6 +168,13 @@ namespace VelivoPrivacy
                 {
                     lock (L) { _k.Wlaczona = false; Zapisz(); Wfp.Zamknij(); try { Wfp.Usun(); } catch (Exception) { } _filtry = 0; _luid = 0; _blad = ""; Log("Kill Switch wyłączony świadomie, filtry zdjęte"); }
                     return Stan();
+                }
+                if (op == "telemetria")   // 🙈 blokada telemetrii Windows (przełącznik w oknie)
+                {
+                    bool b = (bool?)j["blokuj"] == true; string w;
+                    lock (TL) w = b ? Telemetria.Zablokuj() : Telemetria.Przywroc();
+                    Log("telemetria " + (b ? "zablokowana" : "przywrócona") + (w.Length > 0 ? " – nie udało się: " + w : ""));
+                    var o = Stan(); o["teleBlad"] = w; return o;
                 }
                 return Stan("nieznane polecenie");
             }
@@ -313,6 +331,7 @@ namespace VelivoPrivacy
             Raport("5/6 Tunel VPN „" + Vpn.Nazwa + "”: " + (t ? "usunięty (Windows wraca do zwykłego łącza i DNS)" : "NIE zniknął"));
             if (!t && kod == 0) kod = 12;
 
+            if (Telemetria.Wlaczona) { var w = Telemetria.Przywroc(); Raport("   Telemetria Windows: " + (w.Length == 0 ? "przywrócona do stanu sprzed blokady" : "częściowo przywrócona – nie udało się: " + w)); }
             try { Directory.Delete(Ochrona.Dir, true); } catch (Exception) { }
             Uruchom("ipconfig", "/flushdns");
             bool net = false; try { using var c = new System.Net.Sockets.TcpClient(); net = c.ConnectAsync("1.1.1.1", 443).Wait(5000) && c.Connected; } catch (Exception) { }

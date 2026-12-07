@@ -53,7 +53,8 @@ namespace VelivoPrivacy
     sealed class Okno : Window
     {
         readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), stanMaly = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
-        readonly CheckBox wl = new CheckBox(), dom = new CheckBox(), tvd = new CheckBox(), ks = new CheckBox();
+        readonly CheckBox wl = new CheckBox(), dom = new CheckBox(), tvd = new CheckBox(), ks = new CheckBox(), tele = new CheckBox();
+        readonly TextBlock teleStan = new TextBlock(); bool _teleBusy;
         Border vpnBtn;
         readonly TextBlock ksStan = new TextBlock(); int _tik; bool _ksBusy, _zajety;
         readonly TextBlock vVpn = new TextBlock(), vDom = new TextBlock(), mVpn = new TextBlock(), mDom = new TextBlock();
@@ -100,7 +101,44 @@ namespace VelivoPrivacy
         async Task OdswiezKs()
         {
             if (_ksBusy) return;
-            try { var (t, d) = await KillSwitch.Opis(); ksStan.Text = t; ks.IsChecked = d; } catch (Exception) { }
+            try
+            {
+                var s = await KillSwitch.Stan(); var (t, d) = KillSwitch.Opis(s); ksStan.Text = t; ks.IsChecked = d;
+                if (!_teleBusy) Tele(s);
+            }
+            catch (Exception) { }
+        }
+
+        // 🙈 stan blokady telemetrii słowami (z tego samego zapytania o stan usługi)
+        void Tele(System.Text.Json.Nodes.JsonObject s)
+        {
+            if ((bool?)s?["brak"] == true || s?["tele"] == null) { tele.IsChecked = false; teleStan.Text = "⚪ Wyłączona – Windows wysyła dane diagnostyczne jak zwykle"; return; }
+            bool wlt = (bool?)s["tele"] == true, ok = (bool?)s["teleOk"] == true; var ed = (string)s["edycja"] ?? "";
+            tele.IsChecked = wlt;
+            teleStan.Text = !wlt ? "⚪ Wyłączona – Windows wysyła dane diagnostyczne jak zwykle"
+                : ok ? "🟢 Zablokowana – usługa telemetrii i zadania zbierania danych wyłączone" + (ed.StartsWith("Enterprise") || ed.StartsWith("Education") ? "" : " (w Windows " + (ed.Length > 0 ? ed : "Home/Pro") + " zasady schodzą do „wymaganych”, ale bez usługi nic nie wychodzi)")
+                : "🟠 Windows cofnął część blokady (aktualizacja?) – usługa ochrony ustawi ją ponownie w ciągu godziny";
+        }
+
+        async Task PrzelaczTele()
+        {
+            bool b = tele.IsChecked == true; _teleBusy = true;
+            try
+            {
+                var st = await KillSwitch.Stan();
+                if ((bool?)st?["brak"] == true || (string)st?["wersja"] != Ochrona.Wersja)
+                {
+                    if (MessageBox.Show(this, "Blokadę telemetrii ustawia usługa ochrony Velivo Privacy, a ona nie działa albo jest w starszej wersji – naprawić ją teraz?\nWindows zapyta o zgodę administratora.", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { tele.IsChecked = !b; return; }
+                    Info("Naprawiam usługę ochrony…");
+                    if (!await KillSwitch.ZainstalujUsluge()) { tele.IsChecked = !b; Info("❌ Usługa ochrony nie ruszyła (brak zgody administratora albo program nie jest w Program Files – zainstaluj go ponownie). Nic nie zmieniono."); return; }
+                }
+                Info(b ? "Blokuję telemetrię Windows…" : "Przywracam ustawienia Windows sprzed blokady…");
+                var r = await KillSwitch.Telemetria(b);
+                Info(r.ok ? (b ? "✅ Telemetria Windows zablokowana. Wyłączenie przełącznika (albo odinstalowanie) przywróci dokładnie to, co było." : "⚪ Ustawienia Windows przywrócone do stanu sprzed blokady.")
+                          : "❌ Nie wszystko się udało: " + r.tekst);
+            }
+            catch (Exception ex) { Info("❌ " + ex.Message); }
+            finally { _teleBusy = false; await OdswiezKs(); }
         }
 
         async Task PrzelaczKs()
@@ -300,6 +338,10 @@ namespace VelivoPrivacy
             rp.Children.Add(Przycisk("🔎 Co widzi dostawca", async () => { Info("Sprawdzam…"); Info(await Posrednik.Sprawdz(adres.Text.Trim())); }, 13));
             p2.Children.Add(rp);
             ruch.FontSize = 12; ruch.Foreground = VelivoTlo.Szary; ruch.TextWrapping = TextWrapping.Wrap; ruch.Margin = new Thickness(24, 2, 0, 0); p2.Children.Add(ruch);
+            tele.Click += async (s, e) => await PrzelaczTele();
+            var pt = Pole(tele, "Blokuj telemetrię Windows", "Wyłącza wysyłanie danych diagnostycznych do Microsoft: usługa telemetrii (DiagTrack), zadania zbierania danych (program poprawy jakości, spis programów, opinie) i zasady danych diagnostycznych. Bez pliku hosts i blokad adresów – aktualizacje Windows i Sklep działają. Wyłączenie przełącznika albo odinstalowanie programu przywraca dokładnie stan sprzed blokady.");
+            pt.Margin = new Thickness(0, 14, 0, 9); p2.Children.Add(pt);
+            teleStan.FontSize = 12; teleStan.Foreground = VelivoTlo.Szary; teleStan.TextWrapping = TextWrapping.Wrap; teleStan.Margin = new Thickness(24, -4, 0, 0); p2.Children.Add(teleStan);
             var k2 = Karta("🧱 Ochrona", p2, new Thickness(7, 0, 7, 0)); Grid.SetColumn(k2, 1); kol.Children.Add(k2);
 
             // 3. Prędkość i narzędzia

@@ -29,6 +29,14 @@ namespace VelivoPrivacy
             return ((bool?)o?["ok"] == true, (string)o?["blad"] ?? "");
         }
 
+        // 🙈 blokada telemetrii Windows - robi usługa (SYSTEM); "" = wszystko się udało
+        internal static async Task<(bool ok, string tekst)> Telemetria(bool blokuj)
+        {
+            var o = await Ochrona.Wyslij(new JsonObject { ["op"] = "telemetria", ["blokuj"] = blokuj }, 90000);
+            if ((bool?)o?["brak"] == true) return (false, (string)o["blad"]);
+            return (string.IsNullOrEmpty((string)o?["teleBlad"]), (string)o?["teleBlad"] ?? "");
+        }
+
         internal static async Task<(bool ok, string tekst)> Wylacz()
         {
             var o = await Ochrona.Wyslij(new JsonObject { ["op"] = "wylacz" }, 15000);
@@ -43,10 +51,9 @@ namespace VelivoPrivacy
             return false;
         }
 
-        // opis stanu słowami, dla okna
-        internal static async Task<(string tekst, bool dziala)> Opis()
+        // opis stanu słowami, dla okna (z jednego zapytania o stan usługi)
+        internal static (string tekst, bool dziala) Opis(JsonObject s)
         {
-            var s = await Stan();
             if ((bool?)s?["brak"] == true) return (Ochrona.UslugaJest() ? "⚪ Kill Switch: usługa nie odpowiada" : "⚪ Kill Switch: wyłączony (usługa nie jest zainstalowana)", false);
             if ((bool?)s?["wlaczona"] != true) return ("⚪ Kill Switch: wyłączony", false);
             if (!string.IsNullOrEmpty((string)s?["blad"])) return ("🔴 Kill Switch: błąd – " + (string)s["blad"], true);

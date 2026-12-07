@@ -20,7 +20,7 @@ if (-not $BezAndroida) { Krok "Aplikacje Android (przegladarka, odtwarzacz, klaw
 # 📁 każda wersja w swoim folderze: moduły na .NET z Windows (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync) są te same w obu
 $ins = Join-Path $repo 'build\instalator'; $wyd = Join-Path $repo 'build\wydanie'
 Remove-Item -Recurse -Force $wyd -ErrorAction SilentlyContinue
-Remove-Item (Join-Path $ins 'Velivo-TV-Setup-*.exe'), (Join-Path $ins 'Velivo-Privacy-Setup-*.exe') -Force -ErrorAction SilentlyContinue   # wycofane programy (2026-12-06) - stare instalatory z dawnych budów nie trafiają do wydań
+Remove-Item (Join-Path $ins 'Velivo-TV-Setup-*.exe'), (Join-Path $ins 'Velivo-Privacy-Setup-*.exe') -Force -ErrorAction SilentlyContinue   # Velivo TV wycofane, Velivo Privacy - osobna aplikacja (zbuduj-privacy.ps1, build\privacy-instalator): stare instalatory z dawnych budów nie trafiają do wydań 1.24
 foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) {
     $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
     Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Copy-Item -Destination $d

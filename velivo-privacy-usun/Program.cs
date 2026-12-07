@@ -68,10 +68,13 @@ namespace VelivoPrivacyUsun
 
             // 6. pliki i wpisy Velivo Privacy
             var lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            foreach (var d in new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo Privacy Ochrona"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "Privacy"), Path.Combine(lad, "Velivo", "Privacy") })
+            foreach (var d in new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo Privacy Ochrona"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "Privacy"), Path.Combine(lad, "Velivo", "Privacy"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo Privacy") })   // nowa wersja (osobna aplikacja): dane usługi; zapisane lokalizacje VPN (%LOCALAPPDATA%\Velivo Privacy) zostają
                 try { if (Directory.Exists(d)) Directory.Delete(d, true); } catch (Exception ex) { Pisz("   nie usunięto " + d + ": " + ex.Message); }
             var unins = Path.Combine(lad, "Programs", "Velivo Privacy", "unins000.exe");
             if (File.Exists(unins)) Uruchom(unins, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", 120000);
+            var unins2 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo Privacy", "unins000.exe");   // nowa wersja: usługa i tunel już usunięte wyżej, deinstalator sprawdzi i usunie program
+            if (File.Exists(unins2)) Uruchom(unins2, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", 120000);
             try { Directory.Delete(Path.Combine(lad, "Programs", "Velivo Privacy"), true); } catch (Exception) { }
             try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true); k?.DeleteValue("VelivoPrivacy", false); } catch (Exception) { }
             try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Velivo\Programy\VelivoPrivacy", false); } catch (Exception) { }

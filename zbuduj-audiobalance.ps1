@@ -4,6 +4,7 @@
 # Dźwięk Windows przez Audio Balance: silnik dźwięku Velivo (filtr APO) w instalatorze.
 param([switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 bez wbudowanego .NET (wspolny .NET 10); bez niego 1.24-NET (wbudowany .NET)
 $ErrorActionPreference = 'Stop'
+$wydOd = Get-Date   # 📤 początek budowy - do wydań idą tylko pliki z niej (zbuduj-do-wydan.ps1)
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }
 $repo = $PSScriptRoot
@@ -43,4 +44,5 @@ for ($i = 0; $i -lt 10 -and (Test-Path $old); $i++) { try { Remove-Item $old -Fo
 for ($i = 1; $i -le 6; $i++) { & $iscc $(if ($WspolnyNet) { @("/DWspolnyNet", "/DAppVer=$wer") } else { "/DAppVer=$wer" }) "/O$outDir" audio-balance-windows\installer-audiobalance.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep ($i * 3) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Velivo Audio Balance nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Write-Host "Gotowe: build\instalator\Velivo-AudioBalance-for-Windows-Setup-$wer.exe" -ForegroundColor Green
+& (Join-Path $PSScriptRoot 'zbuduj-do-wydan.ps1') -Od $wydOd   # 📤 od razu w Velivo-wydania (1.24 / 1.24-NET)
 Start-Process $outDir

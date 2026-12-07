@@ -4,6 +4,7 @@
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
 param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
 $ErrorActionPreference = 'Stop'
+$wydOd = Get-Date   # 📤 początek budowy - do wydań idą tylko pliki z niej (zbuduj-do-wydan.ps1)
 # -Tylko Velivo,Odtwarzacz,Przegladarka,Klawiatura,Serwer,Komunikator - buduje tylko wybrane programy (bez -Tylko: wszystkie)
 $Tylko = @($Tylko | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }   # 1.24-NET: ta sama wersja z wbudowanym .NET (działa bez instalowania .NET)
@@ -96,4 +97,5 @@ if (Buduj 'Odtwarzacz') { Write-Host "Gotowe: build\instalator\Velivo-Odtwarzacz
 if (Buduj 'Klawiatura') { Write-Host "Gotowe: build\instalator\Velivo-Klawiatura-Setup-$wer.exe (sama klawiatura ekranowa i poprawianie pisania - w kazdym programie Windows)" -ForegroundColor Green }
 if (Buduj 'Przegladarka') { Write-Host "Gotowe: build\instalator\Velivo-Przegladarka-Setup-$wer.exe (sama przegladarka - filmy otwiera Velivo Odtwarzacz)" -ForegroundColor Green }
 if (Buduj 'Serwer') { Write-Host "Gotowe: build\instalator\Velivo-Serwer-Setup-$wer.exe (serwer filmow - biblioteka dla Twoich komputerow, w tle)" -ForegroundColor Green }
+& (Join-Path $PSScriptRoot 'zbuduj-do-wydan.ps1') -Od $wydOd   # 📤 od razu w Velivo-wydania (1.24 / 1.24-NET)
 Start-Process $outDir

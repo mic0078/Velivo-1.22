@@ -4,6 +4,7 @@
 param([switch]$Wszystko, [switch]$WspolnyNet)   # -WspolnyNet: pakiet 1.24 - programy na wspolnym .NET 10 (male); bez niego 1.24-NET (wbudowany .NET)
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 $ErrorActionPreference = 'Stop'
+$wydOd = Get-Date   # 📤 początek budowy - do wydań idą tylko pliki z niej (zbuduj-do-wydan.ps1)
 $repo = $PSScriptRoot
 Set-Location $repo
 $out = Join-Path $repo 'build\instalator'
@@ -55,4 +56,5 @@ Write-Host "Pakiet..." -ForegroundColor Cyan
 for ($i = 1; $i -le 6; $i++) { & $iscc "/DAppVer=$wer" "/O$out" pakiet\installer-pakiet.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep (5 * $i) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa pakietu nie powiodla sie." -ForegroundColor Red; exit 1 }
 Write-Host "Gotowe: build\instalator\Velivo-Pakiet-Setup-$wer.exe (Pelny / Typowy / Wlasny)" -ForegroundColor Green
+& (Join-Path $PSScriptRoot 'zbuduj-do-wydan.ps1') -Od $wydOd   # 📤 od razu w Velivo-wydania (1.24 / 1.24-NET)
 Start-Process $out

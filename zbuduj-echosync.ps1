@@ -1,6 +1,7 @@
 ﻿# Velivo Echo Sync - budowa osobno (własny program, własny instalator; dawny Echo Sync 2.4).
 # Użycie: PowerShell w folderze repozytorium ->  .\zbuduj-echosync.ps1
 $ErrorActionPreference = 'Stop'
+$wydOd = Get-Date   # 📤 początek budowy - do wydań idą tylko pliki z niej (zbuduj-do-wydan.ps1)
 trap { Write-Host "Blad: $_" -ForegroundColor Red; Read-Host 'Nacisnij Enter, aby zamknac'; exit 1 }
 $repo = $PSScriptRoot
 Set-Location $repo
@@ -21,4 +22,5 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 for ($i = 1; $i -le 6; $i++) { & $iscc "/O$outDir" velivo-echosync\installer-echosync.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep ($i * 3) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Velivo Echo Sync nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Write-Host "Gotowe: build\instalator\Velivo-EchoSync-Setup-1.24.exe" -ForegroundColor Green
+& (Join-Path $PSScriptRoot 'zbuduj-do-wydan.ps1') -Od $wydOd   # 📤 od razu w Velivo-wydania (1.24 / 1.24-NET)
 Start-Process $outDir

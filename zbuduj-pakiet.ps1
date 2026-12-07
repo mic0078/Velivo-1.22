@@ -5,6 +5,7 @@ param([switch]$Wszystko, [switch]$WspolnyNet)   # -WspolnyNet: pakiet 1.24 - pro
 $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }
 $ErrorActionPreference = 'Stop'
 $wydOd = Get-Date   # 📤 początek budowy - do wydań idą tylko pliki z niej (zbuduj-do-wydan.ps1)
+$VelivoWPakiecie = $true   # 📦 programy budowane przez pakiet nie przebudowują pakietu same (zbuduj-do-wydan.ps1 widzi tę zmienną) - znika z końcem tego skryptu
 $repo = $PSScriptRoot
 Set-Location $repo
 $out = Join-Path $repo 'build\instalator'

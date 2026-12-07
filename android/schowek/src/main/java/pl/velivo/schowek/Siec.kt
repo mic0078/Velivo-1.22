@@ -167,10 +167,17 @@ object Siec {
         ctx.getSharedPreferences("schowek", Context.MODE_PRIVATE).edit().putString("urz", a.toString()).apply()
     }
     fun wczytajUrzadzenia(ctx: Context) = runCatching {
+        runCatching { val o = JSONObject(ctx.getSharedPreferences("schowek", Context.MODE_PRIVATE).getString("odl", "{}")); for (k in o.keys()) odlaczone[k] = o.optString(k, "?") }
         val a = JSONArray(ctx.getSharedPreferences("schowek", Context.MODE_PRIVATE).getString("urz", "[]"))
-        for (i in 0 until a.length()) { val o = a.getJSONObject(i); val u = urzadzenia.getOrPut(o.getString("id")) { Urz(o.getString("id")) }; u.nazwa = o.optString("n", "?"); u.w = o.optInt("w", 1)
+        for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (odlaczone.containsKey(o.getString("id"))) continue; val u = urzadzenia.getOrPut(o.getString("id")) { Urz(o.getString("id")) }; u.nazwa = o.optString("n", "?"); u.w = o.optInt("w", 1)
             val ad = o.optJSONArray("a"); if (ad != null && u.adresy.isEmpty()) u.adresy = (0 until ad.length()).map { ad.getString(it) } }
     }
+
+    // ✕ odłączone komputery (id → nazwa): znikają z listy, ich ogłoszenia są pomijane; „przywróć” albo ponowne dołączenie przez ten komputer oddaje je na listę
+    val odlaczone = ConcurrentHashMap<String, String>()
+    private fun zapiszOdlaczone(ctx: Context) { val o = JSONObject(); for ((k, v) in odlaczone) o.put(k, v); ctx.getSharedPreferences("schowek", Context.MODE_PRIVATE).edit().putString("odl", o.toString()).apply() }
+    fun odlacz(ctx: Context, u: Urz) { odlaczone[u.id] = u.nazwa; urzadzenia.remove(u.id); zapiszOdlaczone(ctx); zapiszUrzadzenia(ctx) }
+    fun przywroc(ctx: Context, id: String) { if (odlaczone.remove(id) != null) zapiszOdlaczone(ctx) }
 
     // połączenie z komputerem: w domu wprost, poza domem po kolei jego adresami z internetu (v@ - przez port serwera Velivo, „VSK1”)
     fun polacz(u: Urz): java.net.Socket {

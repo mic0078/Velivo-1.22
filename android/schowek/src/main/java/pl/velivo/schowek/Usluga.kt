@@ -122,7 +122,7 @@ class Usluga : Service() {
                 if (p.length > 4 && b[0] == 'V'.code.toByte() && b[1] == 'S'.code.toByte() && b[2] == 'P'.code.toByte() && b[3] == '1'.code.toByte()) { Parowanie.pakiet(b, p.length, p.address); continue }
                 val plain = Siec.odszyfruj(b.copyOf(p.length)) ?: continue
                 val m = JSONObject(String(Siec.ungzip(plain), Charsets.UTF_8)); val id = m.optString("id")
-                if (id.isEmpty() || id == Siec.mojeId || !Siec.swiezy(m)) continue
+                if (id.isEmpty() || id == Siec.mojeId || Siec.odlaczone.containsKey(id) || !Siec.swiezy(m)) continue
                 val u = Siec.urzadzenia.getOrPut(id) { Siec.Urz(id) }
                 val nowy = System.currentTimeMillis() - u.widziany > 50_000
                 u.nazwa = m.optString("n", "?"); u.ip = p.address; u.widziany = System.currentTimeMillis(); u.w = m.optInt("w", 1)

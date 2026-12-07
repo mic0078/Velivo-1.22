@@ -69,6 +69,7 @@ object Parowanie {
                         val key = odszyfruj(Siec.wspolny(ja, Base64.decode(m.getString("pub"), Base64.NO_WRAP)), m.getString("c"), m.getString("iv"), m.getString("mac"))
                             ?: throw IOException(Tekst.t("klucz nieprawidłowy", "invalid key"))
                         Siec.zapiszKlucz(ctx, key)
+                        Siec.przywroc(ctx, m.getString("id"))
                         val u = Siec.urzadzenia.getOrPut(m.getString("id")) { Siec.Urz(m.getString("id")) }; u.nazwa = m.optString("n", "?"); u.w = Siec.WERSJA
                         val ad = mutableListOf<String>(); m.optJSONArray("wan")?.let { a -> for (i in 0 until a.length()) ad.add(a.getString(i)) }
                         if (dom.isNotEmpty()) ad.add((if (v) "v@" else "") + dom.substringBefore(':') + ":" + sk.port)   // adres, który właśnie zadziałał

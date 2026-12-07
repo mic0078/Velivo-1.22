@@ -158,6 +158,14 @@ class Glowna : Activity() {
             .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
     }
 
+    private fun odlacz(u: Siec.Urz) {
+        AlertDialog.Builder(this).setTitle(Tekst.t("Odłączyć komputer ", "Disconnect computer ") + u.nazwa + "?")
+            .setMessage(Tekst.t("Zniknie z listy na tym telefonie. Pliki i foldery na komputerze zostają. Przywrócisz go stuknięciem w „↩ odłączony” pod listą.",
+                "It disappears from the list on this phone. Files and folders on the computer stay. Restore it by tapping “↩ disconnected” below the list."))
+            .setPositiveButton(Tekst.t("Odłącz", "Disconnect")) { _, _ -> Siec.odlacz(this, u); odswiez() }
+            .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
+    }
+
     fun info(t: String) { stan.setTextColor(Color.parseColor("#FCD34D")); stan.text = t }
     fun wielkosc(b: Long) = when { b >= 1L shl 30 -> String.format("%.1f GB", b / 1073741824.0); b >= 1L shl 20 -> String.format("%.1f MB", b / 1048576.0); else -> "${maxOf(1, b / 1024)} KB" }
 
@@ -170,12 +178,22 @@ class Glowna : Activity() {
         for (u in k) komputery.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = karta(); setPadding(dp(12), dp(10), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) }
-            addView(napis("🖥 " + u.nazwa, 15f, gruby = true))
+            addView(LinearLayout(this@Glowna).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(napis("🖥 " + u.nazwa, 15f, gruby = true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(napis("✕", 18f, Color.parseColor("#A9A3CC")).apply {
+                    setPadding(dp(14), dp(2), dp(4), dp(2)); contentDescription = Tekst.t("Odłącz ten komputer", "Disconnect this computer")
+                    setOnClickListener { odlacz(u) }
+                })
+            })
             addView(napis(if (u.wDomu) "● " + Tekst.t("w domu", "at home") else "🌍 " + Tekst.t("poza domem – przez internet", "away – over the internet"), 12f, Color.parseColor(if (u.wDomu) "#86EFAC" else "#9CC3FF")))
             addView(napis("📂 " + Tekst.t("Stuknij – przeglądaj foldery i pobieraj pliki", "Tap – browse folders and download files"), 12f, Color.parseColor("#A9A3CC")))
             addView(napis("📤 " + Tekst.t("Przytrzymaj – wyślij pliki do wspólnego folderu", "Hold – send files to a shared folder"), 12f, Color.parseColor("#A9A3CC")))
             isClickable = true; setOnClickListener { Przegladanie.pokaz(this@Glowna, u) }
             setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); Przegladanie.doFolderu(this@Glowna, u) { id, n -> doFolderu = Triple(u, id, n); wybierz(3) }; true }
+        })
+        for ((id, n) in Siec.odlaczone) komputery.addView(napis("↩ " + n + Tekst.t(" – odłączony, stuknij, aby przywrócić", " – disconnected, tap to restore"), 12f, Color.parseColor("#A9A3CC")).apply {
+            setPadding(0, dp(8), 0, 0); setOnClickListener { Siec.przywroc(this@Glowna, id); stan.text = Tekst.t("Przywrócono: ", "Restored: ") + n + Tekst.t(" – pojawi się, gdy komputer się odezwie.", " – it will appear when the computer responds."); odswiez() }
         })
         for (u in Siec.stare) komputery.addView(napis("⚠ " + u.nazwa + Tekst.t(" – starsza wersja Velivo Schowek, zaktualizuj ją na komputerze", " – older Velivo Schowek, update it on the computer"), 12f, Color.parseColor("#FCD34D")))
         lista.removeAllViews()

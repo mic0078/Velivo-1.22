@@ -538,6 +538,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-07: 📤 Velivo Schowek (telefon): przytrzymanie komputera na liście → wybór wspólnego folderu (jeden – od razu) → wybór plików → pliki trafiają do tego folderu na komputerze (`plik` z `f`, odbiór w `.velivo-tmp`, potem folder sam rozsyła je na inne moje komputery); starsza wersja Schowka na komputerze zapisze w Pobranych – telefon mówi „zaktualizuj”. Niesprawdzone na sprzęcie.
 
+* 2026-12-07: ✕ Velivo Schowek (telefon): odłączanie jednego komputera – ✕ przy nazwie, pytanie, komputer znika z listy, jego ogłoszenia pomijane (`Siec.odlaczone`, zapis `odl`); pod listą „↩ … stuknij, aby przywrócić”, ponowne dołączenie przez ten komputer też przywraca; „Rozłącz ten telefon” bez zmian. Kompilacja kontrolna tylko składni (brak SDK Androida); niesprawdzone na telefonie.
+
 * 2026-12-07: 🎬/🔊 Audio Balance for Windows – przełącznik „Tylko odtwarzacz / Cały dźwięk Windows” na górze okna (wariant A z `dokumentacja/makieta-audiobalance-zakres.html`) i w menu ikony przy zegarze: `zakres` = media → ten program (jego ustawienia) poprawia dźwięk tylko, gdy odtwarzacz Velivo ma otwarty strumień dźwięku (`OdtwarzaczGra`, 5 s zapasu), poza tym filtr przepuszcza bez zmian; w czasie filmu poprawia też inne dźwięki (filtr nie rozdziela programów). Na razie tylko budowa Audio Balance (właściciel: pakiet później). Niesprawdzone na Windows.
 
 ## Na potem (pomysły właściciela)

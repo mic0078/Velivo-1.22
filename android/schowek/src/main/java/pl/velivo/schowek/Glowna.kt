@@ -100,14 +100,18 @@ class Glowna : Activity() {
         if (uris.isNotEmpty()) { czekajace = uris.distinct(); ui.postDelayed({ wybierzKomputer() }, 600) }
     }
 
-    private fun wybierz() {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }, 2)
+    // 2 - pliki, potem wybór komputera; 3 - pliki do wspólnego folderu wybranego przytrzymaniem komputera (doFolderu)
+    private var doFolderu: Triple<Siec.Urz, String, String>? = null
+    private fun wybierz(req: Int = 2) {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }, req)
     }
     @Deprecated("Activity API") override fun onActivityResult(req: Int, res: Int, d: Intent?) {
         super.onActivityResult(req, res, d)
-        if (req != 2 || res != RESULT_OK || d == null) return
+        val cel = if (req == 3) doFolderu.also { doFolderu = null } else null
+        if ((req != 2 && req != 3) || res != RESULT_OK || d == null) return
         val l = d.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } } ?: listOfNotNull(d.data)
-        if (l.isNotEmpty()) { czekajace = l; wybierzKomputer() }
+        if (l.isEmpty()) return
+        if (cel != null) Usluga.wyslij(this, l, listOf(cel.first), cel.second to cel.third) else { czekajace = l; wybierzKomputer() }   // okno odtworzone przez Androida w trakcie wyboru - zwykły wybór komputera
     }
 
     // wybór komputera: jeden albo wszystkie
@@ -169,7 +173,9 @@ class Glowna : Activity() {
             addView(napis("🖥 " + u.nazwa, 15f, gruby = true))
             addView(napis(if (u.wDomu) "● " + Tekst.t("w domu", "at home") else "🌍 " + Tekst.t("poza domem – przez internet", "away – over the internet"), 12f, Color.parseColor(if (u.wDomu) "#86EFAC" else "#9CC3FF")))
             addView(napis("📂 " + Tekst.t("Stuknij – przeglądaj foldery i pobieraj pliki", "Tap – browse folders and download files"), 12f, Color.parseColor("#A9A3CC")))
+            addView(napis("📤 " + Tekst.t("Przytrzymaj – wyślij pliki do wspólnego folderu", "Hold – send files to a shared folder"), 12f, Color.parseColor("#A9A3CC")))
             isClickable = true; setOnClickListener { Przegladanie.pokaz(this@Glowna, u) }
+            setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); Przegladanie.doFolderu(this@Glowna, u) { id, n -> doFolderu = Triple(u, id, n); wybierz(3) }; true }
         })
         for (u in Siec.stare) komputery.addView(napis("⚠ " + u.nazwa + Tekst.t(" – starsza wersja Velivo Schowek, zaktualizuj ją na komputerze", " – older Velivo Schowek, update it on the computer"), 12f, Color.parseColor("#FCD34D")))
         lista.removeAllViews()

@@ -25,19 +25,31 @@ object Przegladanie {
             co(wej, wyj, ses, odp)
         }
 
-    fun pokaz(a: Glowna, u: Siec.Urz) {
+    // wspólne foldery komputera (te, które ma u siebie); pusta lista = komunikat, co zrobić na komputerze
+    private fun foldery(a: Glowna, u: Siec.Urz, dalej: (List<Pair<String, String>>) -> Unit) {
         a.info(Tekst.t("Otwieram foldery ${u.nazwa}…", "Opening folders of ${u.nazwa}…"))
         Thread {
             try {
                 val f = zapytaj(u, "foldery", JSONObject()) { _, _, _, o -> o.optJSONArray("f").let { l -> (0 until (l?.length() ?: 0)).map { l!!.getJSONObject(it).let { x -> x.getString("id") to x.optString("n", "?") } } } }
                 a.runOnUiThread {
                     a.info("")
-                    if (f.isEmpty()) { a.info(Tekst.t("${u.nazwa} nie ma wspólnych folderów. Dodaj folder w Velivo Schowek na komputerze.", "${u.nazwa} has no shared folders. Add a folder in Velivo Schowek on the computer.")); return@runOnUiThread }
-                    AlertDialog.Builder(a).setTitle("🖥 " + u.nazwa).setItems(f.map { "📁 " + it.second }.toTypedArray()) { _, i -> folder(a, u, f[i].first, f[i].second) }
-                        .setNegativeButton(Tekst.t("Zamknij", "Close"), null).show()
+                    if (f.isEmpty()) a.info(Tekst.t("${u.nazwa} nie ma wspólnych folderów. Dodaj folder w Velivo Schowek na komputerze.", "${u.nazwa} has no shared folders. Add a folder in Velivo Schowek on the computer."))
+                    else dalej(f)
                 }
             } catch (e: Exception) { a.runOnUiThread { a.info(Tekst.t("Nie udało się otworzyć folderów ${u.nazwa}: ", "Could not open folders of ${u.nazwa}: ") + (e.message ?: "")) } }
         }.start()
+    }
+
+    fun pokaz(a: Glowna, u: Siec.Urz) = foldery(a, u) { f ->
+        AlertDialog.Builder(a).setTitle("🖥 " + u.nazwa).setItems(f.map { "📁 " + it.second }.toTypedArray()) { _, i -> folder(a, u, f[i].first, f[i].second) }
+            .setNegativeButton(Tekst.t("Zamknij", "Close"), null).show()
+    }
+
+    // 📤 przytrzymanie komputera: wybór wspólnego folderu (jeden - od razu), potem pliki z telefonu trafiają do niego
+    fun doFolderu(a: Glowna, u: Siec.Urz, wybrano: (String, String) -> Unit) = foldery(a, u) { f ->
+        if (f.size == 1) wybrano(f[0].first, f[0].second)
+        else AlertDialog.Builder(a).setTitle(Tekst.t("📤 Wyślij do folderu na ${u.nazwa}", "📤 Send to a folder on ${u.nazwa}")).setItems(f.map { "📁 " + it.second }.toTypedArray()) { _, i -> wybrano(f[i].first, f[i].second) }
+            .setNegativeButton(Tekst.t("Anuluj", "Cancel"), null).show()
     }
 
     private fun folder(a: Glowna, u: Siec.Urz, fid: String, nazwa: String) {

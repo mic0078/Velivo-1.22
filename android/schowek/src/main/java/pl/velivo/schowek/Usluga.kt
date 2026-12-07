@@ -56,22 +56,24 @@ class Usluga : Service() {
         }
 
         // 📤 pliki z telefonu do wybranych komputerów - każdy plik osobno, kawałki po 1 MB, odbiorca potwierdza
-        fun wyslij(ctx: Context, pliki: List<Uri>, cele: List<Siec.Urz>) {
+        // folder (id, nazwa) - wspólny folder Velivo Schowek na tym komputerze zamiast jego Pobranych
+        fun wyslij(ctx: Context, pliki: List<Uri>, cele: List<Siec.Urz>, folder: Pair<String, String>? = null) {
             for (u in cele) for (uri in pliki) {
                 val (nazwa, rozmiar) = opis(ctx, uri)
-                val p = Przesyl(nazwa, u.nazwa, rozmiar, true); przesyly.add(p); zmiana()
+                val p = Przesyl(nazwa, u.nazwa + (folder?.let { " · 📁 " + it.second } ?: ""), rozmiar, true); przesyly.add(p); zmiana()
                 wysylka.execute {
                     try {
                         Siec.polacz(u).use { s ->
                             val wej = BufferedInputStream(s.getInputStream()); val wyj = BufferedOutputStream(s.getOutputStream(), 1 shl 16)
                             val ses = Siec.uzgodnij(wej, wyj, true)
-                            Siec.wyslijJson(wyj, ses, Siec.zapytanie("plik", JSONObject().put("p", nazwa).put("s", rozmiar).put("pierwszy", true)))
+                            Siec.wyslijJson(wyj, ses, Siec.zapytanie("plik", JSONObject().put("p", nazwa).put("s", rozmiar).put("pierwszy", true).apply { folder?.let { put("f", it.first) } }))
                             ctx.contentResolver.openInputStream(uri)!!.use { f ->
                                 val b = ByteArray(1 shl 20); var ost = 0L
                                 while (true) { val r = f.read(b); if (r <= 0) break; Siec.wyslij(wyj, ses, b.copyOf(r)); p.zrobione += r; if (System.currentTimeMillis() - ost > 300) { ost = System.currentTimeMillis(); zmiana() } }
                             }
                             val odp = Siec.odbierzJson(wej, ses)
                             if (!odp.optBoolean("ok")) throw IOException(odp.optString("e", Tekst.t("komputer odmówił", "the computer refused")))
+                            if (folder != null && !odp.optBoolean("dok")) throw IOException(Tekst.t("starsza wersja Velivo Schowek na ${u.nazwa} zapisała plik w Pobranych, nie w folderze – zaktualizuj ją", "an older Velivo Schowek on ${u.nazwa} saved the file to Downloads, not the folder – update it"))
                         }
                         p.stan = 1
                     } catch (e: Exception) { p.stan = -1; p.opis = e.message ?: e.javaClass.simpleName }

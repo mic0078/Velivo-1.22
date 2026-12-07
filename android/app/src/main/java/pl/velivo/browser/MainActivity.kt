@@ -3217,11 +3217,8 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                 org.json.JSONArray(pl.velivo.komunikator.Klucz.names(kp)) },
             saveFileFrom = { name, tmp, dev -> saveToDownloads(name, null, dev, tmp) },
             onQuickAccess = { dev, zip ->
-                runCatching { quickAccess.importFromComputer(zip) }.onSuccess {
-                    runOnUiThread {
-                        toast(getString(R.string.qa_received, dev))
-                        tabs.filter { QuickAccess.isQuickAccess(it.web.url) }.forEach { it.web.reload() }
-                    }
+                runCatching { quickAccess.importFromComputer(zip) }.onSuccess { changed ->   // strona sama scala z-sieci.json co 5 s - bez przeładowania (przeładowana zapisywała kopia.json i odsyłała ją w kółko: miganie)
+                    if (changed) runOnUiThread { toast(getString(R.string.qa_received, dev)) }
                 }
             },
         ).also { l -> l.onInnyKlucz = { dev -> askPairAgain(dev) } }

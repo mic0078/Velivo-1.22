@@ -181,7 +181,6 @@ namespace Velivo
             _trayWyciszone.Clear();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = SilentStart ? WindowState.Maximized : WindowState.Normal;
-            if (_qaPoPokazaniu) { _qaPoPokazaniu = false; RefreshQuickAccessPages(); }   // Szybki Dostęp zmieniony z sieci, gdy okno było schowane
             if (SilentStart) { SilentStart = false; ShowInTaskbar = true; try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch (Exception) { } }   // otwarte - pelna szybkosc od razu
             Activate();
             Topmost = true; Topmost = false;

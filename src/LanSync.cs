@@ -657,7 +657,7 @@ namespace Velivo
                 LanKomputeryWczytaj();   // komputery w sieci od programu, który prowadzi sieć
                 var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
                 if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
-                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists); RefreshQuickAccessPages();
+                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists);
                 if (_lanLok != null && AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) InitializeLanKeys();   // nowy klucz grupy po parowaniu - Pilot i filmy obok dalej się odczytują
             };
             _lanDane.Start();
@@ -1476,6 +1476,7 @@ namespace Velivo
         // i motywu na drugim zostają obie. Starsza wersja po drugiej stronie (bez „stamps”) - całość jak dotąd.
         string LanStampsFile => Path.Combine(DataDir, "lan-zmiany.txt");
         Dictionary<string, (string H, long T)> _lanStamps;
+        readonly Dictionary<string, (string H, long T)> _lanTaken = new Dictionary<string, (string H, long T)>(StringComparer.Ordinal);   // ostatnio przyjęta wartość każdej jednostki (skrót, czas nadawcy)
 
         static Dictionary<string, string> LanUnits(string settings, string privacy, string profiles, string extensions, string pinned)
         {
@@ -1567,6 +1568,7 @@ namespace Velivo
                 {
                     if (localUnits.TryGetValue(kv.Key, out var lv) && lv == kv.Value) continue;
                     long inc = state.stamps.TryGetValue(kv.Key, out var it) ? it : 0, my = mine.TryGetValue(kv.Key, out var mt) ? mt : -1;
+                    if (_lanTaken.TryGetValue(kv.Key, out var tk) && tk.H == Sha256(kv.Value) && inc <= tk.T) continue;   // już przyjęte - zapisane tu po swojemu (przypięte karty, profile), nie przyjmuję w kółko
                     if (takeAll || inc > my || (inc == my && string.CompareOrdinal(pkt.id, _lanId) < 0)) won.Add(kv.Key);
                 }
             if (won.Count == 0) { SaveLanChange(_lanLocalChanged, LanContentFingerprint()); return false; }
@@ -1590,7 +1592,13 @@ namespace Velivo
             if (won.Contains("extensions")) WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
             LanWczytajUstawienia(oldFullLists);
             if (won.Contains("pinned")) ApplySyncedPinnedTabs(state.pinned);
-            foreach (var k in won) _lanStamps[k] = (Sha256(incoming[k]), state.stamps.TryGetValue(k, out var t) ? t : 0);   // przyjęta wartość ma czas nadawcy - nie jest zmianą tutaj
+            var after = LanUnitsLocal();
+            foreach (var k in won)   // przyjęta wartość ma czas nadawcy - nie jest zmianą tutaj; skrót z tego, co naprawdę zapisane (inaczej „zmiana tutaj” i odsyłanie w kółko)
+            {
+                long t = state.stamps.TryGetValue(k, out var st) ? st : 0;
+                _lanTaken[k] = (Sha256(incoming[k]), t);
+                _lanStamps[k] = (Sha256(after.TryGetValue(k, out var av) ? av : ""), t);
+            }
             SaveLanStamps();
             SaveLanChange(Math.Max(_lanLocalChanged, state.changed), LanContentFingerprint());   // dla starszej wersji Velivo po drugiej stronie: całość nie starsza niż przyjęte
             LanLog(L.T("Ustawienia przyjęte z drugiego komputera: ") + won.Count + L.T(" (każde osobno – nowsza zmiana wygrywa)."));

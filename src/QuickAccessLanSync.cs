@@ -367,8 +367,6 @@ namespace Velivo
                         Array.Clear(current, 0, current.Length);
                         current = await Task.Run(CreateQuickAccessArchive, token);
                         currentHash = Convert.ToHexString(SHA256.HashData(current));
-                        await Dispatcher.InvokeAsync(() => RefreshQuickAccessPages());
-                        VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 Szybki Dostęp z sieci - inne programy Velivo na tym komputerze odświeżają go
                     }
                     else CryptographicOperations.ZeroMemory(receivedArchive);
                     archive = current;
@@ -398,18 +396,6 @@ namespace Velivo
                 if (archive != null) CryptographicOperations.ZeroMemory(archive);
                 if (authenticationKey != null) CryptographicOperations.ZeroMemory(authenticationKey);
                 if (encryptionKey != null) CryptographicOperations.ZeroMemory(encryptionKey);
-            }
-        }
-
-        bool _qaPoPokazaniu;
-        void RefreshQuickAccessPages()
-        {
-            if (_inTray) { _qaPoPokazaniu = true; return; }   // karty w zasobniku uśpione - przeładowanie po pokazaniu okna
-            foreach (var tab in _tabs)
-            {
-                var core = tab.View.CoreWebView2;
-                if (core != null && IsQuickAccessUrl(core.Source) && core.Source.IndexOf("/newtab.html", StringComparison.OrdinalIgnoreCase) >= 0)
-                    _ = core.ExecuteScriptAsync("location.reload()");
             }
         }
     }

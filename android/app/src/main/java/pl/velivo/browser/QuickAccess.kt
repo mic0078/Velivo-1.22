@@ -29,7 +29,8 @@ class QuickAccess(private val ctx: Context) {
     // Paczka ZIP Szybkiego Dostępu z Windows: tylko dane (folder "dane/"). kopia.json komputera trafia jako z-sieci.json
     // (jak na Windows) - strona scala ją z naszą kopia.json (nowsze wygrywa, usunięte znikają), zmiany telefonu nie giną.
     @Synchronized
-    fun importFromComputer(zip: ByteArray) {
+    fun importFromComputer(zip: ByteArray): Boolean {
+        var changed = false
         java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
@@ -39,12 +40,16 @@ class QuickAccess(private val ctx: Context) {
                 if (base.equals("z-sieci.json", true)) continue
                 val target = if (base.equals("kopia.json", true)) name.dropLast(base.length) + "z-sieci.json" else name
                 val f = File(fromPc, target)
+                val bytes = z.readBytes()
+                if (f.isFile && f.length() == bytes.size.toLong() && f.readBytes().contentEquals(bytes)) continue   // ten sam plik - bez zapisu
                 f.parentFile?.mkdirs()
                 val tmp = File(f.path + ".tmp")
-                tmp.outputStream().use { z.copyTo(it) }
+                tmp.writeBytes(bytes)
                 tmp.renameTo(f)
+                changed = true
             }
         }
+        return changed
     }
 
     // Dane telefonu dla komputera: folder "dane/" bez z-sieci.json (to kopia od komputera).

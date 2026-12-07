@@ -110,6 +110,7 @@ namespace Velivo
                     var target = Path.GetFullPath(Path.Combine(QuickAccessDataDir, targetRelative));
                     if (!target.StartsWith(QuickAccessDataDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Nieprawidłowa ścieżka w magazynie Szybkiego Dostępu.");
+                    if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(stagedFile).Length && File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(stagedFile))) continue;   // ten sam plik - bez zapisu (zapis budził obserwatora i wysyłkę z powrotem)
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     File.Copy(stagedFile, target, true);
                 }

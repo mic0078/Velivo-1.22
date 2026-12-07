@@ -64,6 +64,23 @@ namespace Velivo
             }
             catch (Exception) { return null; }
         }
+        // 🎬 czy odtwarzacz Velivo gra teraz film albo TV (otwarty strumień dźwięku - także w cichej scenie; pauza go zamyka)
+        static readonly string[] Odtwarzacze = { "Velivo", "VelivoOdtwarzacz", "VelivoSerwer" };
+        public static bool OdtwarzaczGra(string devId)
+        {
+            try
+            {
+                using var dev = new MMDeviceEnumerator().GetDevice(devId); var ss = dev.AudioSessionManager.Sessions;
+                for (int i = 0; i < ss.Count; i++)
+                {
+                    var x = ss[i]; if (x.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                    string n = null; try { n = System.Diagnostics.Process.GetProcessById((int)x.GetProcessID).ProcessName; } catch (Exception) { }
+                    if (n != null && Array.Exists(Odtwarzacze, o => o.Equals(n, StringComparison.OrdinalIgnoreCase))) return true;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
         // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";

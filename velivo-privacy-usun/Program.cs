@@ -56,12 +56,12 @@ namespace VelivoPrivacyUsun
 
             // 5. tunel WireGuard „velivo” (tylko ten; inne tunele zostają)
             var wg = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
-            if (File.Exists(wg)) Uruchom(wg, "/uninstalltunnelservice velivo", 30000);
+            if (File.Exists(wg) && Uruchom("sc.exe", "query \"WireGuardTunnel$velivo\"").Contains("SERVICE_NAME")) Uruchom(wg, "/uninstalltunnelservice velivo", 30000);   // tylko gdy jest - inaczej okienko błędu WireGuard
             if (Uruchom("sc.exe", "query \"WireGuardTunnel$velivo\"").Contains("SERVICE_NAME"))
             { Uruchom("sc.exe", "stop \"WireGuardTunnel$velivo\""); System.Threading.Thread.Sleep(2000); Uruchom("sc.exe", "delete \"WireGuardTunnel$velivo\""); }
             Pisz("5/7 Tunel „velivo” usunięty.");
             // WireGuard (zainstalował go Velivo Privacy) - usuwany w całości, razem ze sterownikiem
-            if (File.Exists(wg)) Uruchom(wg, "/uninstallmanagerservice", 30000);
+            if (File.Exists(wg) && Uruchom("sc.exe", "query WireGuardManager").Contains("SERVICE_NAME")) Uruchom(wg, "/uninstallmanagerservice", 30000);
             var kod = WireGuardKod();
             if (kod != null) { Uruchom("msiexec.exe", "/x " + kod + " /qn /norestart", 180000); Pisz("   WireGuard odinstalowany."); }
             else Pisz("   WireGuard nie jest zainstalowany.");

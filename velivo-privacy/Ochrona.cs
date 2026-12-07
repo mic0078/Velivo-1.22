@@ -290,7 +290,7 @@ namespace VelivoPrivacy
             Raport("3/6 Filtry blokady Velivo w Windows: " + (zost == 0 ? "brak" : zost < 0 ? "NIE udało się sprawdzić" : "ZOSTAŁO " + zost));
             if (zost != 0 && kod == 0) kod = 11;
 
-            if (File.Exists(Wg)) Uruchom(Wg, "/uninstalltunnelservice " + Vpn.Nazwa);
+            if (File.Exists(Wg) && Jest(Tunel)) Uruchom(Wg, "/uninstalltunnelservice " + Vpn.Nazwa);   // tylko gdy jest - inaczej wireguard.exe pokazuje okienko błędu
             bool t = Usun(Tunel);
             for (int i = 0; i < 30 && TunelJest(); i++) Thread.Sleep(500);
             t = t && !TunelJest();
@@ -303,7 +303,7 @@ namespace VelivoPrivacy
             var msi = WireGuardKod();
             if (msi != null && nasz && !inne)
             {
-                if (File.Exists(Wg)) Uruchom(Wg, "/uninstallmanagerservice");
+                if (File.Exists(Wg) && Jest("WireGuardManager")) Uruchom(Wg, "/uninstallmanagerservice");
                 Uruchom("msiexec.exe", "/x " + msi + " /qn /norestart", 180000);
                 Raport("5/6 WireGuard (zainstalowany przez Velivo Privacy): " + (WireGuardKod() == null ? "odinstalowany" : "NIE odinstalował się – usuń go w Ustawieniach → Aplikacje (nie blokuje internetu)"));
             }

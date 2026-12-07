@@ -29,7 +29,8 @@ UninstallDisplayIcon={app}\VelivoPrivacy.exe
 UninstallDisplayName={#AppName}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+CloseApplications=no
+RestartApplications=no
 
 [Languages]
 Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
@@ -78,9 +79,10 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   Result := '';
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoPrivacy.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // program sam zamyka swoje procesy (okno, usługa) - bez okienka Windows „zamknij aplikacje” (CloseApplications=no)
   Exec(ExpandConstant('{sys}\net.exe'), 'stop VelivoPrivacyOchrona', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Sleep(500);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM VelivoPrivacy.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(1500);
 end;
 
 // po skopiowaniu plików: usługa ochrony z folderu programu (Program Files) i sprzątanie po starszej wersji

@@ -64,7 +64,7 @@ namespace Velivo
             }
             catch (Exception) { return null; }
         }
-        // 🎬 czy odtwarzacz Velivo gra teraz film albo TV (otwarty strumień dźwięku - także w cichej scenie; pauza go zamyka)
+        // 🎬 czy z odtwarzacza Velivo płynie teraz dźwięk (otwarty strumień i sygnał powyżej ok. -70 dB; po zamknięciu filmu strumień bywa jeszcze chwilę otwarty, ale cichy)
         static readonly string[] Odtwarzacze = { "Velivo", "VelivoOdtwarzacz", "VelivoSerwer" };
         public static bool OdtwarzaczGra(string devId)
         {
@@ -73,7 +73,7 @@ namespace Velivo
                 using var dev = new MMDeviceEnumerator().GetDevice(devId); var ss = dev.AudioSessionManager.Sessions;
                 for (int i = 0; i < ss.Count; i++)
                 {
-                    var x = ss[i]; if (x.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                    var x = ss[i]; if (x.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive || x.AudioMeterInformation.MasterPeakValue < 0.0003f) continue;
                     string n = null; try { n = System.Diagnostics.Process.GetProcessById((int)x.GetProcessID).ProcessName; } catch (Exception) { }
                     if (n != null && Array.Exists(Odtwarzacze, o => o.Equals(n, StringComparison.OrdinalIgnoreCase))) return true;
                 }

@@ -290,11 +290,12 @@ namespace Velivo
         void Apply()
         {
             Configure(eng.Proc);
-            eng.Proc.Bypass = Get("obejscie") == "1" || TylkoOdtwarzacz && !odtwGra;   // 🎬 tylko odtwarzacz: ten program poprawia dźwięk, gdy w odtwarzaczu Velivo gra film/TV; poza tym dźwięk Windows bez zmian
+            eng.Proc.Bypass = BezZmian;
             zakresMark?.Invoke();
         }
         // 🎬/🔊 co poprawiać: tylko gdy gra odtwarzacz Velivo albo zawsze cały dźwięk Windows - w obu ten program i jego ustawienia
         volatile bool odtwGra; DateTime odtwAt = DateTime.MinValue;
+        bool BezZmian => Get("obejscie") == "1" || TylkoOdtwarzacz && !odtwGra;   // jedno źródło: „Bez przetwarzania” albo tylko odtwarzacz, który teraz nie gra
         bool TylkoOdtwarzacz => Get("zakres") == "media";
         Action zakresMark;
         void Zakres(bool media) { Put("zakres", media ? "media" : "all"); App.LogInfo("Co poprawiać: " + (media ? "tylko odtwarzacz Velivo" : "cały dźwięk Windows")); Apply(); }
@@ -474,10 +475,11 @@ namespace Velivo
                 devAt = DateTime.UtcNow; devBusy = true;
                 // program zmienia się dopiero, gdy gra najgłośniej ~8 s - dwa programy naraz nie przełączają ustawień co 2 s (falowanie)
                 System.Threading.Tasks.Task.Run(() => { try { var (d, _) = AbEngine.DefaultOutput(); velivoOn = VelivoRunning();
-                    if (d != null) { if (AbEngine.OdtwarzaczGra(d)) odtwAt = DateTime.UtcNow; bool g = (DateTime.UtcNow - odtwAt).TotalSeconds < 5; if (g != odtwGra) { odtwGra = g; App.LogInfo("Odtwarzacz Velivo: " + (g ? "gra – poprawiam" : "nie gra – dźwięk bez zmian")); if (TylkoOdtwarzacz) win.Dispatcher.BeginInvoke(new Action(Apply)); } }   // 🎬 5 s zapasu - krótka pauza nie przełącza
+                    if (d != null) { if (AbEngine.OdtwarzaczGra(d)) odtwAt = DateTime.UtcNow; bool g = (DateTime.UtcNow - odtwAt).TotalSeconds < 5; if (g != odtwGra) { odtwGra = g; App.LogInfo("Odtwarzacz Velivo: " + (g ? "gra – poprawiam" : "nie gra – dźwięk bez zmian")); } }   // 🎬 5 s zapasu - krótka pauza nie przełącza; przetwarzanie ustawia Tick (BezZmian)
                     if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d); if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false))); } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
             }
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
+            if (eng.Proc.Bypass != BezZmian) eng.Proc.Bypass = BezZmian;   // 🎬 stan przetwarzania liczony przy każdym odświeżeniu - napis i dźwięk zawsze zgodne
             bool proc = eng.Running && !eng.Proc.Bypass;   // „Bez przetwarzania” - Velivo może wtedy poprawiać sam
             if (proc && busyMx == null) busyMx = new Mutex(true, "VelivoAudioBalance.Przetwarza");
             if (proc && eng.DelayMs != delayShown) { delayShown = eng.DelayMs; try { File.WriteAllText(Path.Combine(App.DataDir, "opoznienie-ms.txt"), delayShown.ToString()); } catch (Exception ex) { App.LogError(ex); } }   // dla Velivo: obraz równo z dźwiękiem

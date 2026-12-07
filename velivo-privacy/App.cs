@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Velivo;
@@ -47,12 +48,24 @@ namespace VelivoPrivacy
         }
     }
 
+    // 🛡 okno 16:9 (1120×630, wariant B z makiety): u góry pasek stanu z przyciskiem VPN, pod nim trzy kolumny - Lokalizacja | Ochrona | Prędkość i narzędzia,
+    // na dole jedna linia komunikatu. Rozmiar stały, nic poza ekranem; przewija się tylko lista krajów w swojej ramce.
     sealed class Okno : Window
     {
-        readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
-        readonly CheckBox wl = new CheckBox(), dom = new CheckBox();
+        readonly TextBox adres = new TextBox(); readonly TextBlock stan = new TextBlock(), stanMaly = new TextBlock(), wynik = new TextBlock(), ruch = new TextBlock();
+        readonly CheckBox wl = new CheckBox(), dom = new CheckBox(), tvd = new CheckBox(), ks = new CheckBox();
         Border vpnBtn;
-        readonly CheckBox ks = new CheckBox(); readonly TextBlock ksStan = new TextBlock(); int _tik; bool _ksBusy;
+        readonly TextBlock ksStan = new TextBlock(); int _tik; bool _ksBusy, _zajety;
+        readonly TextBlock vVpn = new TextBlock(), vDom = new TextBlock(), mVpn = new TextBlock(), mDom = new TextBlock();
+        readonly StackPanel kol1 = new StackPanel();
+        readonly WrapPanel lok = new WrapPanel(), miasta = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        readonly UniformGrid kraje = new UniformGrid { Columns = 2 };
+        readonly UniformGrid mtu = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 10) };
+        readonly TextBox szukaj = Pole();
+        System.Collections.Generic.List<Mullvad.Kraj> _kraje = new System.Collections.Generic.List<Mullvad.Kraj>();
+        static readonly Brush Zielony = VelivoTlo.K(0xFF, 0x3D, 0xDC, 0x97);
+
+        void Info(string t) { wynik.Text = t.Replace("\n", "  ·  "); wynik.ToolTip = t; }
 
         async Task OdswiezKs()
         {
@@ -67,24 +80,24 @@ namespace VelivoPrivacy
             {
                 if (ks.IsChecked == true)
                 {
-                    if (!Vpn.Dziala) { ks.IsChecked = false; wynik.Text = "❌ Najpierw włącz VPN – bez działającego tunelu Kill Switch zablokowałby internet od razu."; return; }
+                    if (!Vpn.Dziala) { ks.IsChecked = false; Info("❌ Najpierw włącz VPN – bez działającego tunelu Kill Switch zablokowałby internet od razu."); return; }
                     if (!Ochrona.UslugaJest() || (string)(await KillSwitch.Stan())?["wersja"] != Ochrona.Wersja)
                     {
                         if (MessageBox.Show(this, "Usługa ochrony (Kill Switch) nie działa albo jest w starszej wersji – naprawić ją teraz?\nWindows zapyta o zgodę administratora.", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { ks.IsChecked = false; return; }
-                        wynik.Text = "Naprawiam usługę ochrony…";
-                        if (!await KillSwitch.ZainstalujUsluge()) { ks.IsChecked = false; wynik.Text = "❌ Usługa ochrony nie ruszyła (brak zgody administratora albo program nie jest zainstalowany w Program Files – zainstaluj go ponownie). Nic nie zostało zablokowane."; return; }
+                        Info("Naprawiam usługę ochrony…");
+                        if (!await KillSwitch.ZainstalujUsluge()) { ks.IsChecked = false; Info("❌ Usługa ochrony nie ruszyła (brak zgody administratora albo program nie jest zainstalowany w Program Files – zainstaluj go ponownie). Nic nie zostało zablokowane."); return; }
                     }
                     var r = await KillSwitch.Zastosuj();
-                    wynik.Text = r.ok ? "✅ Kill Switch włączony." : "❌ Kill Switch: " + r.tekst;
+                    Info(r.ok ? "✅ Kill Switch włączony." : "❌ Kill Switch: " + r.tekst);
                 }
                 else
                 {
-                    if (MessageBox.Show(this, "Wyłączyć Kill Switch?\nGdy VPN się zerwie, internet pójdzie z Twojego adresu domowego (Virgin Media).", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { ks.IsChecked = true; return; }
+                    if (MessageBox.Show(this, "Wyłączyć Kill Switch?\nGdy VPN się zerwie, internet pójdzie z Twojego adresu domowego.", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { ks.IsChecked = true; return; }
                     var r = await KillSwitch.Wylacz();
-                    wynik.Text = r.ok ? "⚪ Kill Switch wyłączony." : "❌ " + r.tekst;
+                    Info(r.ok ? "⚪ Kill Switch wyłączony." : "❌ " + r.tekst);
                 }
             }
-            catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+            catch (Exception ex) { Info("❌ " + ex.Message); }
             finally { _ksBusy = false; await OdswiezKs(); }
         }
 
@@ -92,41 +105,37 @@ namespace VelivoPrivacy
         async Task Odblokuj()
         {
             if (MessageBox.Show(this, "Zdjąć blokadę internetu Velivo Privacy?\nUsunięte zostaną wyłącznie filtry Velivo (inne reguły Zapory zostają). Kill Switch będzie wyłączony.", "Velivo Privacy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            wynik.Text = "Zdejmuję blokadę…";
+            Info("Zdejmuję blokadę…");
             var kod = await Task.Run(() => Zarzadzanie.Uruchom(new[] { "--odblokuj" }));
-            wynik.Text = kod == 0 ? "✅ Blokada zdjęta (usunięto tylko filtry Velivo)." : "❌ Nie udało się (brak zgody administratora? kod " + kod + ").";
+            Info(kod == 0 ? "✅ Blokada zdjęta (usunięto tylko filtry Velivo)." : "❌ Nie udało się (brak zgody administratora? kod " + kod + ").");
             await OdswiezKs();
         }
 
-        // adres widziany z zewnątrz po IPv4 i IPv6 (przy wycieku zobaczysz tu swój adres Virgin Media)
+        // adres widziany z zewnątrz po IPv4 i IPv6
         async Task<string> SprawdzWyciek()
         {
             async Task<string> Pobierz(string url) { try { using var c = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) }; return (await c.GetStringAsync(url)).Trim(); } catch (Exception) { return null; } }
             var v4 = await Pobierz("https://api.ipify.org"); var v6 = await Pobierz("https://api6.ipify.org");
-            return "IPv4: " + (v4 ?? "brak odpowiedzi") + "   |   IPv6: " + (v6 ?? "brak (nic nie wycieka albo brak IPv6)") + "\nAdres Cloudflare WARP zaczyna się zwykle od 104.28 / 2a09 – adres Virgin Media (np. 81.111…) oznacza wyciek.";
+            return "IPv4: " + (v4 ?? "brak odpowiedzi") + "   |   IPv6: " + (v6 ?? "brak (nic nie wycieka albo brak IPv6)") + "   – Twój adres domowy w tym miejscu oznacza wyciek.";
         }
-        readonly WrapPanel lok = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        readonly WrapPanel mtu = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
 
         void Lokalizacje()
         {
             lok.Children.Clear(); var akt = Vpn.Aktywna;
             foreach (var n0 in Vpn.Lokalizacje)
             {
-                var n = n0; Border b = null;
-                b = Przycisk((n == akt ? "📍 " : "") + n, async () =>
+                var n = n0;
+                var b = Przycisk((n == akt ? "📍 " : "") + n, async () =>
                 {
                     if (n == Vpn.Aktywna && Vpn.Dziala) return;
-                    Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
-                    try { wynik.Text = await Vpn.Wybierz(n, pp); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                    try { Info(await Vpn.Wybierz(n, Postep)); } catch (Exception ex) { Info("❌ " + ex.Message); }
                     Lokalizacje();
-                });
-                b.Margin = new Thickness(0, 0, 8, 8);
-                if (n == akt) { b.Background = VelivoTlo.Zaznaczone; b.MouseLeave += (s, e) => b.Background = VelivoTlo.Zaznaczone; }
+                }, 13, n == akt);
+                b.ToolTip = "Kliknij – przełącz. Prawy przycisk – usuń z listy.";
                 b.MouseRightButtonUp += (s, e) => { if (n != Vpn.Aktywna && MessageBox.Show(this, "Usunąć lokalizację „" + n + "”?", "Velivo Privacy", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { Vpn.Usun(n); Lokalizacje(); } };
                 lok.Children.Add(b);
             }
-            if (lok.Children.Count == 0) lok.Children.Add(T("(brak – kliknij „✨ Utwórz darmowy VPN” albo „📄 Wczytaj plik .conf”)", 13, VelivoTlo.Szary));
+            if (lok.Children.Count == 0) lok.Children.Add(T("(brak – wybierz kraj albo „Darmowy WARP”)", 12, VelivoTlo.Szary));
             Mtu();
         }
 
@@ -134,134 +143,266 @@ namespace VelivoPrivacy
         void Mtu()
         {
             mtu.Children.Clear(); var akt = Vpn.Aktywna;
-            if (string.IsNullOrEmpty(akt) || !Vpn.Lokalizacje.Contains(akt)) return;
+            if (string.IsNullOrEmpty(akt) || !Vpn.Lokalizacje.Contains(akt)) { mtu.Children.Add(T("(brak lokalizacji)", 12, VelivoTlo.Szary)); return; }
             var ob = Vpn.Mtu(akt);
-            mtu.Children.Add(T("📏 MTU („" + akt + "”):", 14)); ((TextBlock)mtu.Children[0]).Margin = new Thickness(0, 7, 10, 0);
-            foreach (var (w, opis) in new (int?, string)[] { (1280, "1280 – najbezpieczniej"), (1380, "1380"), (1420, "1420 – najszybciej"), (null, "domyślne") })
+            foreach (var (w, opis, tip) in new (int?, string, string)[] { (1280, "1280", "Najbezpieczniej – hotele, sieci komórkowe, IPv6"), (1380, "1380", "Pośrednio"), (1420, "1420", "Najszybciej – standard WireGuard"), (null, "domyśl.", "Domyślne silnika WireGuard") })
             {
                 var b = Przycisk(opis, async () =>
                 {
                     if (w == Vpn.Mtu(akt)) return;
-                    Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
                     try
                     {
-                        wynik.Text = await Vpn.UstawMtu(akt, w, pp);
-                        if (Vpn.Dziala && await KillSwitch.Aktywny()) { var k = await KillSwitch.Zastosuj(); if (!k.ok) wynik.Text += "  ⚠ Kill Switch: " + k.tekst; }   // nowy tunel - odświeżenie
+                        Info(await Vpn.UstawMtu(akt, w, Postep));
+                        if (Vpn.Dziala && await KillSwitch.Aktywny()) { var k = await KillSwitch.Zastosuj(); if (!k.ok) Info(wynik.ToolTip + "  ⚠ Kill Switch: " + k.tekst); }   // nowy tunel - odświeżenie
                     }
-                    catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
+                    catch (Exception ex) { Info("❌ " + ex.Message); }
                     Mtu();
-                });
-                b.Margin = new Thickness(0, 0, 8, 8);
-                if (w == ob) { b.Background = VelivoTlo.Zaznaczone; b.MouseLeave += (s, e) => b.Background = VelivoTlo.Zaznaczone; }
+                }, 13, w == ob);
+                b.ToolTip = tip + " (lokalizacja „" + akt + "”)"; b.Margin = new Thickness(0, 0, 6, 0); ((TextBlock)b.Child).HorizontalAlignment = HorizontalAlignment.Center;
                 mtu.Children.Add(b);
             }
         }
 
+        void Postep(string t) => Dispatcher.Invoke(() => Info(t));
+
         internal static TextBlock T(string t, double r = 14, Brush k = null) => new TextBlock { Text = t, FontSize = r, Foreground = k ?? VelivoTlo.Tekst, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-        internal static Border Przycisk(string t, Action a)
+        internal static Border Przycisk(string t, Action a, double r = 14, bool wybrany = false)
         {
-            var b = new Border { Background = VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Hand, Child = T(t, 14) };
-            ((TextBlock)b.Child).Margin = new Thickness(0);
-            b.MouseEnter += (s, e) => b.Background = VelivoTlo.Najechane; b.MouseLeave += (s, e) => b.Background = VelivoTlo.Karta;
+            var tlo = wybrany ? VelivoTlo.Zaznaczone : VelivoTlo.Karta;
+            var b = new Border { Background = tlo, BorderBrush = wybrany ? Zielony : VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 6, 11, 6), Margin = new Thickness(0, 0, 6, 6), Cursor = System.Windows.Input.Cursors.Hand, Child = T(t, r) };
+            ((TextBlock)b.Child).Margin = new Thickness(0); ((TextBlock)b.Child).TextWrapping = TextWrapping.NoWrap; ((TextBlock)b.Child).TextTrimming = TextTrimming.CharacterEllipsis;
+            b.MouseEnter += (s, e) => b.Background = VelivoTlo.Najechane; b.MouseLeave += (s, e) => b.Background = tlo;
             b.MouseLeftButtonUp += (s, e) => a();
             return b;
+        }
+        static TextBox Pole() => new TextBox { FontSize = 14, Padding = new Thickness(5), Background = VelivoTlo.Pole, Foreground = VelivoTlo.Tekst, CaretBrush = VelivoTlo.Tekst, BorderBrush = VelivoTlo.Linia, Margin = new Thickness(0, 0, 0, 8) };
+        static Border Karta(string tytul, UIElement tresc, Thickness margines)
+        {
+            var d = new DockPanel(); var t = T(tytul, 16); t.FontWeight = FontWeights.Bold; DockPanel.SetDock(t, Dock.Top); d.Children.Add(t); d.Children.Add(tresc);
+            return new Border { Background = VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 12, 14, 12), Margin = margines, Child = d };
+        }
+        static CheckBox Pole(CheckBox c, string t, string tip) { c.Content = T(t, 14); ((TextBlock)c.Content).Margin = new Thickness(0); c.Foreground = VelivoTlo.Tekst; c.Margin = new Thickness(0, 0, 0, 9); c.ToolTip = tip; return c; }
+        static Grid Kafel(string tytul, TextBlock wartosc, TextBlock maly)
+        {
+            var g = new StackPanel(); g.Children.Add(T(tytul, 12, VelivoTlo.Szary)); ((TextBlock)g.Children[0]).Margin = new Thickness(0);
+            wartosc.FontSize = 22; wartosc.FontWeight = FontWeights.Bold; wartosc.Foreground = VelivoTlo.Tekst; wartosc.Text = "–"; g.Children.Add(wartosc);
+            maly.FontSize = 11; maly.Foreground = VelivoTlo.Szary; maly.TextWrapping = TextWrapping.Wrap; g.Children.Add(maly);
+            var k = new Grid(); k.Children.Add(new Border { Background = VelivoTlo.Pole, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 8, 10, 8), Child = g });
+            return k;
         }
 
         internal Okno()
         {
-            Title = "Velivo Privacy"; Width = 560; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; Background = VelivoTlo.Tlo(); WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Title = "Velivo Privacy"; Width = 1120; Height = 630; ResizeMode = ResizeMode.CanMinimize; Background = VelivoTlo.Tlo(); WindowStartupLocation = WindowStartupLocation.CenterScreen;
             try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "privacy.ico"))); } catch (Exception) { }
-            var p = new StackPanel { Margin = new Thickness(18) };
-            p.Children.Add(T("🛡 Velivo Privacy", 22));
-            p.Children.Add(T("Z wyboru: telewizja Velivo (Odtwarzacz, Velivo) przez Twojego pośrednika SOCKS5 – dostawca widzi adres pośrednika, nie Twój domowy. Reszta internetu bez zmian. Gdy ten program jest zamknięty, telewizja idzie zwykłym łączem.", 13, VelivoTlo.Szary));
-            p.Children.Add(T("Pośrednik (SOCKS5): host:port albo login:hasło@host:port", 13));
-            adres.Text = Posrednik.Adres ?? ""; adres.FontSize = 15; adres.Padding = new Thickness(6); adres.Background = VelivoTlo.Pole; adres.Foreground = VelivoTlo.Tekst; adres.CaretBrush = VelivoTlo.Tekst; adres.BorderBrush = VelivoTlo.Linia; adres.Margin = new Thickness(0, 0, 0, 10);
-            p.Children.Add(adres);
-            wl.Content = T("Telewizja przez pośrednika (włączone)", 14); ((TextBlock)wl.Content).Margin = new Thickness(0); wl.Foreground = VelivoTlo.Tekst; wl.IsChecked = Posrednik.Wlaczona; wl.Margin = new Thickness(0, 0, 0, 12);
-            p.Children.Add(wl);
-            p.Children.Add(T("🌍 Cały komputer (VPN)", 18));
-            p.Children.Add(T("Każdy program i Windows pod adresem VPN – w domu i poza nim. „✨ Utwórz darmowy VPN” – program sam zakłada darmowe połączenie Cloudflare WARP (bez opłat i e-maila). Albo wczytaj plik .conf (WireGuard) z innego VPN.", 13, VelivoTlo.Szary));
-            dom.Content = T("Sieć domowa wprost (NUCBOX, synchronizacja, drukarka)", 14); ((TextBlock)dom.Content).Margin = new Thickness(0); dom.Foreground = VelivoTlo.Tekst; dom.IsChecked = true; dom.Margin = new Thickness(0, 0, 0, 10);
-            p.Children.Add(dom);
-            var tvd = new CheckBox { Content = T("📺 Telewizja Velivo łączem domu, poza VPN (dostawca widzi adres domu jak u reszty domowników; reszta internetu ukryta). Odznaczone – telewizja też przez VPN.", 14), Foreground = VelivoTlo.Tekst, IsChecked = Vpn.TvDom, Margin = new Thickness(0, 0, 0, 10) };
-            ((TextBlock)tvd.Content).Margin = new Thickness(0);
-            tvd.Click += (s, e) => { Vpn.TvDom = tvd.IsChecked == true; wynik.Text = Vpn.Dziala ? "Zmiana zadziała po ponownym włączeniu VPN (Wyłącz → Włącz)." : "Zapisane."; };
-            p.Children.Add(tvd);
-            var rv = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-            rv.Children.Add(Przycisk("✨ Utwórz darmowy VPN", async () =>
+            Resources[typeof(ScrollBar)] = new Style(typeof(ScrollBar)) { Setters = { new Setter(Control.TemplateProperty, SzablonPaska()), new Setter(FrameworkElement.WidthProperty, 10.0) } };
+            var root = new Grid { Margin = new Thickness(18, 14, 18, 10) };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); root.RowDefinitions.Add(new RowDefinition()); root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // ---- pasek stanu
+            var pasek = new Grid();
+            pasek.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); pasek.ColumnDefinitions.Add(new ColumnDefinition()); pasek.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var tarcza = T("🛡", 26); tarcza.Margin = new Thickness(0, 0, 14, 0); tarcza.VerticalAlignment = VerticalAlignment.Center; pasek.Children.Add(tarcza);
+            var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(st, 1);
+            stan.FontSize = 20; stan.FontWeight = FontWeights.Bold; stan.TextTrimming = TextTrimming.CharacterEllipsis; st.Children.Add(stan);
+            stanMaly.FontSize = 13; stanMaly.Foreground = VelivoTlo.Szary; stanMaly.TextTrimming = TextTrimming.CharacterEllipsis; st.Children.Add(stanMaly);
+            pasek.Children.Add(st);
+            vpnBtn = Przycisk("🟢 Włącz VPN", async () =>
             {
-                Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
-                try { var w = await Vpn.Utworz(dom.IsChecked == true, pp); Lokalizacje(); wynik.Text = w.StartsWith("✅") ? await Vpn.Wlacz(pp) : w; } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
-            }));
-            rv.Children.Add(Przycisk("🌍 Kraje", () => new OknoKrajow(this, () => dom.IsChecked == true, t => { wynik.Text = t; Lokalizacje(); }).Show()));
-            rv.Children.Add(Przycisk("📄 Wczytaj plik .conf", () =>
-            {
-                var d = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard (*.conf)|*.conf" };
-                if (d.ShowDialog(this) == true) try { wynik.Text = Vpn.Wczytaj(d.FileName, dom.IsChecked == true); Lokalizacje(); } catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
-            }));
-            rv.Children.Add(vpnBtn = Przycisk("🟢 Włącz VPN", async () =>
-            {
-                Action<string> pp = t => Dispatcher.Invoke(() => wynik.Text = t);
                 try
                 {
                     if (Vpn.Dziala && await KillSwitch.Aktywny())
                     {
                         var d = MessageBox.Show(this, "Kill Switch jest włączony – po wyłączeniu VPN internet będzie ZABLOKOWANY.\n\nTak – wyłącz też Kill Switch (internet wróci na adres domu)\nNie – wyłącz tylko VPN (internet stanie, dopóki nie włączysz VPN)\nAnuluj – nic nie zmieniaj", "Velivo Privacy", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                         if (d == MessageBoxResult.Cancel) return;
-                        if (d == MessageBoxResult.Yes) { var k = await KillSwitch.Wylacz(); if (!k.ok) { wynik.Text = "❌ Nie udało się wyłączyć Kill Switcha: " + k.tekst; return; } }
+                        if (d == MessageBoxResult.Yes) { var k = await KillSwitch.Wylacz(); if (!k.ok) { Info("❌ Nie udało się wyłączyć Kill Switcha: " + k.tekst); return; } }
                     }
-                    wynik.Text = Vpn.Dziala ? await Vpn.Wylacz(pp) : await Vpn.Wlacz(pp);
-                    if (Vpn.Dziala && await KillSwitch.Aktywny()) { var k = await KillSwitch.Zastosuj(); if (!k.ok) wynik.Text += "  ⚠ Kill Switch: " + k.tekst; }   // nowy tunel - odświeżenie (adresy dostawcy, endpoint)
+                    Info(Vpn.Dziala ? await Vpn.Wylacz(Postep) : await Vpn.Wlacz(Postep));
+                    if (Vpn.Dziala && await KillSwitch.Aktywny()) { var k = await KillSwitch.Zastosuj(); if (!k.ok) Info(wynik.ToolTip + "  ⚠ Kill Switch: " + k.tekst); }   // nowy tunel - odświeżenie (adresy dostawcy, endpoint)
                 }
-                catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
-            }));
-            foreach (FrameworkElement x in rv.Children) x.Margin = new Thickness(0, 0, 8, 8);   // wąskie okno - przyciski przechodzą do drugiego wiersza
-            p.Children.Add(rv);
-            p.Children.Add(T("🗺 Lokalizacja VPN – kliknij, żeby przełączyć (prawy przycisk: usuń). Darmowy WARP = zawsze najbliższy kraj; wybór kraju i miasta – „🌍 Kraje” (Mullvad) albo plik .conf z VPN w danym kraju. Pod listą: MTU wybranej lokalizacji, a „🚀 Zmierz prędkość” porówna łącze z VPN i bez.", 13, VelivoTlo.Szary));
-            p.Children.Add(lok);
-            p.Children.Add(mtu);
-            Lokalizacje();
-            p.Children.Add(T("🧱 Kill Switch", 18));
-            p.Children.Add(T("Gdy VPN się zerwie, internet zostaje ZABLOKOWANY (nie przechodzi na Twój adres domowy). Wyjątki tylko: sieć domowa (jeśli zaznaczona wyżej), serwery dostawcy TV (jeśli zaznaczone) i zestawienie tunelu. Blokadę trzyma usługa Velivo Privacy – działa tylko, dopóki usługa działa: po restarcie Windows wraca kilka sekund po starcie, a zatrzymanie usługi albo odinstalowanie programu zawsze ją zdejmuje (nic nie zostaje w Windows).", 13, VelivoTlo.Szary));
-            ks.Content = T("Blokuj internet, gdy VPN nie działa", 14); ((TextBlock)ks.Content).Margin = new Thickness(0); ks.Foreground = VelivoTlo.Tekst; ks.Margin = new Thickness(0, 0, 0, 10);
-            ks.Click += async (s, e) => await PrzelaczKs();
-            p.Children.Add(ks);
-            var rk = new WrapPanel { Margin = new Thickness(0, 0, 0, 0) };
-            rk.Children.Add(Przycisk("🧪 Sprawdź wyciek", async () => { wynik.Text = "Sprawdzam adres IPv4 i IPv6…"; wynik.Text = await SprawdzWyciek(); }));
-            bool mierze = false;
-            rk.Children.Add(Przycisk("🚀 Zmierz prędkość", async () =>
+                catch (Exception ex) { Info("❌ " + ex.Message); }
+            }, 16);
+            vpnBtn.Padding = new Thickness(22, 10, 22, 10); vpnBtn.Margin = new Thickness(12, 0, 0, 0); vpnBtn.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(vpnBtn, 2); pasek.Children.Add(vpnBtn);
+            root.Children.Add(new Border { Background = VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 0, 0, 12), Child = pasek });
+
+            // ---- trzy kolumny
+            var kol = new Grid(); Grid.SetRow(kol, 1);
+            for (int i = 0; i < 3; i++) kol.ColumnDefinitions.Add(new ColumnDefinition());
+
+            // 1. Lokalizacja
+            var d1 = new DockPanel();
+            var dol = new StackPanel(); DockPanel.SetDock(dol, Dock.Bottom);
+            var tm = T("Moje lokalizacje", 13, VelivoTlo.Szary); tm.Margin = new Thickness(0, 8, 0, 4); dol.Children.Add(tm);
+            dol.Children.Add(new ScrollViewer { Content = lok, MaxHeight = 78, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            var rl = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            rl.Children.Add(Przycisk("✨ Darmowy WARP", async () =>
             {
-                if (mierze) return; mierze = true;
-                try { wynik.Text = await Predkosc.Zmierz(t => Dispatcher.Invoke(() => wynik.Text = t)); }
-                catch (Exception ex) { wynik.Text = "❌ " + ex.Message; }
-                finally { mierze = false; }
-            }));
-            rk.Children.Add(Przycisk("🆘 Odblokuj internet", async () => await Odblokuj()));
-            foreach (FrameworkElement x in rk.Children) x.Margin = new Thickness(0, 0, 8, 8);
-            p.Children.Add(rk);
-            ksStan.FontSize = 14; ksStan.TextWrapping = TextWrapping.Wrap; ksStan.Foreground = VelivoTlo.Tekst; ksStan.Margin = new Thickness(0, 0, 0, 10); p.Children.Add(ksStan);
-            _ = OdswiezKs();
-            var rz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            rz.Children.Add(Przycisk("💾 Zapisz", Zapisz));
-            rz.Children.Add(Przycisk("🔎 Sprawdź, co widzi dostawca", async () => { wynik.Text = "Sprawdzam…"; wynik.Text = await Posrednik.Sprawdz(adres.Text.Trim()); }));
-            p.Children.Add(rz);
-            wynik.Foreground = VelivoTlo.Tekst; wynik.TextWrapping = TextWrapping.Wrap; wynik.Margin = new Thickness(0, 0, 0, 10); p.Children.Add(wynik);
-            stan.FontSize = 15; stan.Margin = new Thickness(0, 0, 0, 6); p.Children.Add(stan);
-            ruch.Foreground = VelivoTlo.Szary; ruch.TextWrapping = TextWrapping.Wrap; p.Children.Add(ruch);
-            Content = p;
+                try { var w = await Vpn.Utworz(dom.IsChecked == true, Postep); Lokalizacje(); Info(w.StartsWith("✅") ? await Vpn.Wlacz(Postep) : w); } catch (Exception ex) { Info("❌ " + ex.Message); }
+            }, 13));
+            ((Border)rl.Children[0]).ToolTip = "Program sam zakłada darmowe połączenie Cloudflare WARP (bez opłat i e-maila) – zawsze najbliższy kraj.";
+            rl.Children.Add(Przycisk("📄 Plik .conf", () =>
+            {
+                var d = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard (*.conf)|*.conf" };
+                if (d.ShowDialog(this) == true) try { Info(Vpn.Wczytaj(d.FileName, dom.IsChecked == true)); Lokalizacje(); } catch (Exception ex) { Info("❌ " + ex.Message); }
+            }, 13));
+            ((Border)rl.Children[1]).ToolTip = "Plik WireGuard od dowolnego dostawcy VPN albo z własnego serwera.";
+            dol.Children.Add(rl);
+            d1.Children.Add(dol);
+            d1.Children.Add(kol1);
+            var k1 = Karta("🌍 Lokalizacja", d1, new Thickness(0, 0, 7, 0)); kol.Children.Add(k1);
+
+            // 2. Ochrona
+            var p2 = new StackPanel();
+            ks.Click += async (s, e) => await PrzelaczKs();
+            p2.Children.Add(Pole(ks, "Kill Switch – blokuj internet, gdy VPN padnie", "Gdy VPN się zerwie, internet zostaje zablokowany (nie przechodzi na adres domowy). Blokadę trzyma usługa Velivo Privacy – działa, dopóki usługa działa; restart Windows, zatrzymanie usługi i odinstalowanie zawsze ją zdejmują."));
+            ksStan.FontSize = 12; ksStan.Foreground = VelivoTlo.Szary; ksStan.TextWrapping = TextWrapping.Wrap; ksStan.Margin = new Thickness(24, -4, 0, 10); p2.Children.Add(ksStan);
+            dom.IsChecked = true;
+            p2.Children.Add(Pole(dom, "Sieć domowa wprost (NUCBOX, synchronizacja, drukarka)", "Urządzenia w domu (192.168.x, 10.x) poza VPN. Dotyczy lokalizacji dodawanych od teraz."));
+            tvd.IsChecked = Vpn.TvDom;
+            tvd.Click += (s, e) => { Vpn.TvDom = tvd.IsChecked == true; Info(Vpn.Dziala ? "Zmiana zadziała po ponownym włączeniu VPN (Wyłącz → Włącz)." : "Zapisane."); };
+            p2.Children.Add(Pole(tvd, "Telewizja Velivo łączem domu, poza VPN", "Dostawca telewizji widzi adres domu, jak u reszty domowników; reszta internetu ukryta. Odznaczone – telewizja też przez VPN."));
+            wl.IsChecked = Posrednik.Wlaczona;
+            p2.Children.Add(Pole(wl, "Telewizja przez pośrednika SOCKS5", "Tylko telewizja Velivo przez Twój serwer pośredniczący (SOCKS5): dostawca widzi adres pośrednika. Reszta internetu bez zmian. Program zamknięty – telewizja zwykłym łączem."));
+            adres.Text = Posrednik.Adres ?? ""; adres.FontSize = 14; adres.Padding = new Thickness(5); adres.Background = VelivoTlo.Pole; adres.Foreground = VelivoTlo.Tekst; adres.CaretBrush = VelivoTlo.Tekst; adres.BorderBrush = VelivoTlo.Linia; adres.Margin = new Thickness(24, 0, 0, 8);
+            adres.ToolTip = "host:port albo login:hasło@host:port"; p2.Children.Add(adres);
+            var rp = new WrapPanel { Margin = new Thickness(24, 0, 0, 0) };
+            rp.Children.Add(Przycisk("💾 Zapisz", Zapisz, 13));
+            rp.Children.Add(Przycisk("🔎 Co widzi dostawca", async () => { Info("Sprawdzam…"); Info(await Posrednik.Sprawdz(adres.Text.Trim())); }, 13));
+            p2.Children.Add(rp);
+            ruch.FontSize = 12; ruch.Foreground = VelivoTlo.Szary; ruch.TextWrapping = TextWrapping.Wrap; ruch.Margin = new Thickness(24, 2, 0, 0); p2.Children.Add(ruch);
+            var k2 = Karta("🧱 Ochrona", p2, new Thickness(7, 0, 7, 0)); Grid.SetColumn(k2, 1); kol.Children.Add(k2);
+
+            // 3. Prędkość i narzędzia
+            var d3 = new DockPanel();
+            var g3 = new StackPanel();
+            var kafle = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 8) };
+            var kv = Kafel("Przez VPN", vVpn, mVpn); kv.Margin = new Thickness(0, 0, 4, 0); kafle.Children.Add(kv);
+            var kd = Kafel("Bez VPN (zwykłe łącze)", vDom, mDom); kd.Margin = new Thickness(4, 0, 0, 0); kafle.Children.Add(kd);
+            g3.Children.Add(kafle);
+            var zm = Przycisk("🚀 Zmierz prędkość", async () =>
+            {
+                if (_zajety) return; _zajety = true;
+                try
+                {
+                    var (v, d) = await Predkosc.Zmierz(Postep);
+                    vVpn.Text = v.Mb; mVpn.Text = v.Opis; vDom.Text = d.Mb; mDom.Text = d.Opis; Info("Pomiar zakończony (Cloudflare, do 8 s i 200 MB na pomiar).");
+                }
+                catch (Exception ex) { Info("❌ " + ex.Message); }
+                finally { _zajety = false; }
+            });
+            zm.ToolTip = "Pobieranie i opóźnienie: przez VPN i zwykłym łączem – widać, ile zabiera VPN."; ((TextBlock)zm.Child).HorizontalAlignment = HorizontalAlignment.Center; zm.Margin = new Thickness(0, 0, 0, 10);
+            g3.Children.Add(zm);
+            var tmtu = T("📏 MTU (wielkość paczki w tunelu)", 13, VelivoTlo.Szary); tmtu.Margin = new Thickness(0, 0, 0, 4); tmtu.ToolTip = "Większe = szybciej, mniejsze = pewniej w trudnych sieciach. Zmiana przy włączonym VPN włącza go od nowa."; g3.Children.Add(tmtu);
+            g3.Children.Add(mtu);
+            var nz = new WrapPanel(); DockPanel.SetDock(nz, Dock.Bottom);
+            nz.Children.Add(Przycisk("🧪 Sprawdź wyciek", async () => { Info("Sprawdzam adres IPv4 i IPv6…"); Info(await SprawdzWyciek()); }, 13));
+            nz.Children.Add(Przycisk("🆘 Odblokuj internet", async () => await Odblokuj(), 13));
+            ((Border)nz.Children[1]).ToolTip = "Zdejmuje blokadę Kill Switcha (tylko filtry Velivo) – także, gdy usługa jest uszkodzona.";
+            d3.Children.Add(nz); d3.Children.Add(g3);
+            var k3 = Karta("🚀 Prędkość i narzędzia", d3, new Thickness(7, 0, 0, 0)); Grid.SetColumn(k3, 2); kol.Children.Add(k3);
+            root.Children.Add(kol);
+
+            // ---- komunikat
+            wynik.FontSize = 13; wynik.Foreground = VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D); wynik.TextTrimming = TextTrimming.CharacterEllipsis; wynik.Margin = new Thickness(4, 8, 4, 0); Grid.SetRow(wynik, 2);
+            root.Children.Add(wynik);
+            Content = root;
+
+            szukaj.TextChanged += (s, e) => Kraje();
+            Lokalizacje(); Kolumna1(); _ = OdswiezKs(); _ = WczytajKraje();
             var zegar = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             zegar.Tick += (s, e) => { Odswiez(); if (++_tik % 5 == 0) _ = OdswiezKs(); }; zegar.Start(); Odswiez();
             Closing += (s, e) => { e.Cancel = true; Hide(); };   // zamknięcie okna = program dalej przy zegarze (telewizja gra)
         }
 
+        // Thumb musi być właściwością Track, czego FrameworkElementFactory nie umie - szablon z tekstu (jak Echo Sync): cienki, ciemny pasek zamiast jasnego systemowego
+        static ControlTemplate SzablonPaska() => (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+            "<ControlTemplate TargetType='ScrollBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
+            "<Grid Background='Transparent'><Track x:Name='PART_Track' Orientation='{TemplateBinding Orientation}'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>" +
+            "<Border x:Name='k' CornerRadius='4' Background='#70FFFFFF' Margin='2'/><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='k' Property='Background' Value='#B0FFFFFF'/></Trigger></ControlTemplate.Triggers>" +
+            "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid>" +
+            "<ControlTemplate.Triggers><Trigger Property='Orientation' Value='Vertical'><Setter TargetName='PART_Track' Property='IsDirectionReversed' Value='True'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+
+        // 🌍 kolumna 1: bez konta Mullvad - pole numeru konta; z kontem - szukanie, kraje (przewijane w ramce) i miasta
+        void Kolumna1()
+        {
+            kol1.Children.Clear();
+            if (!Mullvad.MaKonto)
+            {
+                kol1.Children.Add(T("Wybór kraju i miasta daje Mullvad (płatny VPN na WireGuard, ok. 5 € miesięcznie, bez e-maila). Wpisz numer konta Mullvad (16 cyfr, mullvad.net → Konto) – ten komputer zajmie jedno z 5 urządzeń na koncie. Bez konta: „✨ Darmowy WARP” niżej (zawsze najbliższy kraj).", 13, VelivoTlo.Szary));
+                var konto = Pole(); kol1.Children.Add(konto);
+                kol1.Children.Add(Przycisk("💾 Zapisz konto Mullvad", async () =>
+                {
+                    if (_zajety) return; _zajety = true;
+                    try { Info(await Mullvad.Zaloguj(konto.Text, Postep)); if (Mullvad.MaKonto) { Kolumna1(); await WczytajKraje(); } }
+                    finally { _zajety = false; }
+                }, 13));
+                return;
+            }
+            var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            (szukaj.Parent as Panel)?.Children.Remove(szukaj); szukaj.ToolTip = "Szukaj kraju albo miasta"; g.Children.Add(szukaj);
+            var wy = Przycisk("👤", () =>
+            {
+                if (MessageBox.Show(this, "Konto Mullvad: " + Mullvad.Konto + "\n\nUsunąć zapisany numer konta i klucz z tego komputera?\nUrządzenie zostaje na koncie Mullvad – usuniesz je na mullvad.net (Konto → Urządzenia).", "Velivo Privacy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                Mullvad.Wyloguj(); Kolumna1();
+            }, 13);
+            wy.ToolTip = "Konto Mullvad " + Mullvad.Konto + " – kliknij, żeby wylogować"; wy.Margin = new Thickness(6, 0, 0, 8); Grid.SetColumn(wy, 1); g.Children.Add(wy);
+            kol1.Children.Add(g);
+            var lista = new StackPanel(); (kraje.Parent as Panel)?.Children.Remove(kraje); (miasta.Parent as Panel)?.Children.Remove(miasta);
+            lista.Children.Add(kraje); lista.Children.Add(miasta);
+            kol1.Children.Add(new ScrollViewer { Content = lista, Height = 210, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        }
+
+        async Task WczytajKraje()
+        {
+            if (!Mullvad.MaKonto) return;
+            try { _kraje = await Mullvad.Lista(); }
+            catch (Exception ex) { Info("❌ Lista krajów niedostępna: " + ex.Message + (await KillSwitch.Aktywny() && !Vpn.Dziala ? " (Kill Switch blokuje internet – włącz VPN)" : "")); }
+            Kraje();
+        }
+
+        void Kraje()
+        {
+            kraje.Children.Clear(); miasta.Children.Clear();
+            var f = szukaj.Text.Trim();
+            foreach (var k0 in _kraje.Where(x => f.Length == 0 || x.Nazwa.Contains(f, StringComparison.CurrentCultureIgnoreCase) || x.Miasta.Any(m => m.Nazwa.Contains(f, StringComparison.CurrentCultureIgnoreCase))))
+            {
+                var k = k0;
+                var b = Przycisk(k.Kod.ToUpperInvariant() + "  " + k.Nazwa, () => Miasta(k), 13, Vpn.Aktywna.StartsWith("Mullvad – " + k.Nazwa + ","));
+                b.ToolTip = k.Nazwa + " – " + string.Join(", ", k.Miasta.Select(m => m.Nazwa));
+                kraje.Children.Add(b);
+            }
+            if (_kraje.Count == 0) kraje.Children.Add(T("Pobieram listę krajów…", 12, VelivoTlo.Szary));
+        }
+
+        void Miasta(Mullvad.Kraj k)
+        {
+            miasta.Children.Clear();
+            if (k.Miasta.Count == 1) { _ = Polacz(k, k.Miasta[0]); return; }
+            var t = T("📍 " + k.Nazwa + " – miasto:", 13, VelivoTlo.Szary); t.Width = 300; miasta.Children.Add(t);
+            foreach (var m0 in k.Miasta) { var m = m0; miasta.Children.Add(Przycisk(m.Nazwa, async () => await Polacz(k, m), 13)); }
+        }
+
+        async Task Polacz(Mullvad.Kraj k, Mullvad.Miasto m)
+        {
+            if (_zajety) return; _zajety = true;
+            try
+            {
+                var w = await Mullvad.Polacz(k, m, dom.IsChecked == true, Postep);
+                if (Vpn.Dziala && await KillSwitch.Aktywny()) { var r = await KillSwitch.Zastosuj(); if (!r.ok) w += "  ⚠ Kill Switch: " + r.tekst; }
+                Info(w); Lokalizacje(); Kraje();
+            }
+            catch (Exception ex) { Info("❌ " + ex.Message); }
+            finally { _zajety = false; }
+        }
+
         void Zapisz()
         {
             var a = adres.Text.Trim();
-            if (a.Length > 0) try { Posrednik.Uri(a, out _); } catch (Exception) { wynik.Text = "❌ Nieprawidłowy adres – wpisz np. 1.2.3.4:1080"; return; }
+            if (a.Length > 0) try { Posrednik.Uri(a, out _); } catch (Exception) { Info("❌ Nieprawidłowy adres – wpisz np. 1.2.3.4:1080"); return; }
             Posrednik.Adres = a;
             bool on = wl.IsChecked == true && a.Length > 0; wl.IsChecked = on;
             Program.Znak(on); _tv = null;
-            wynik.Text = on ? "✅ Zapisane – telewizja Velivo idzie przez pośrednika. Przełącz kanał, żeby zadziałało od razu." : "Zapisane – telewizja Velivo idzie wprost (dostawca widzi adres domu).";
+            Info(on ? "✅ Zapisane – telewizja Velivo idzie przez pośrednika. Przełącz kanał, żeby zadziałało od razu." : "Zapisane – telewizja Velivo idzie wprost (dostawca widzi adres domu).");
         }
 
         bool? _tv;
@@ -271,9 +412,11 @@ namespace VelivoPrivacy
             bool v = Vpn.Dziala;
             bool tv = on || v && Vpn.TvDom; if (tv != _tv) { _tv = tv; Program.Znak(tv); }   // VPN: telewizja Velivo przez ten program, łączem domu
             ((TextBlock)vpnBtn.Child).Text = v ? "⚪ Wyłącz VPN" : "🟢 Włącz VPN";
-            stan.Text = (v ? "🟢 VPN włączony – cały komputer ukryty\n" : Vpn.MaConf ? "⚪ VPN wyłączony\n" : "⚪ VPN: brak pliku .conf\n") + (on ? "🟢 Włączone – dostawca nie widzi Twojego adresu" : tv ? "🟢 Telewizja Velivo łączem domu – dostawca widzi adres domu" : "⚪ Telewizja przez pośrednika: wyłączone");
-            stan.Foreground = on || v ? new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)) : VelivoTlo.Szary;
-            ruch.Text = "Przesłane przez pośrednika: " + (Interlocked.Read(ref Posrednik.Bajty) / 1048576.0).ToString("0.0") + " MB" + (Posrednik.Ostatni.Length > 0 ? "\nOstatnio: " + Posrednik.Ostatni : "");
+            stan.Text = v ? "🟢 VPN włączony – " + Vpn.Aktywna : Vpn.MaConf ? "⚪ VPN wyłączony – komputer pod adresem domu" : "⚪ VPN: wybierz kraj albo „Darmowy WARP”";
+            stan.Foreground = v ? Zielony : VelivoTlo.Tekst;
+            stanMaly.Text = (ks.IsChecked == true ? "Kill Switch: włączony" : "Kill Switch: wyłączony") + "  ·  Telewizja Velivo: " + (on ? "przez pośrednika" : tv ? "łączem domu" : v ? "przez VPN" : "zwykłym łączem")
+                + (vVpn.Text.Length > 1 ? "  ·  Ostatni pomiar: " + vVpn.Text + " przez VPN" : "");
+            ruch.Text = Posrednik.Wlaczona || Interlocked.Read(ref Posrednik.Bajty) > 0 ? "Przez pośrednika: " + (Interlocked.Read(ref Posrednik.Bajty) / 1048576.0).ToString("0.0") + " MB" + (Posrednik.Ostatni.Length > 0 ? " · " + Posrednik.Ostatni : "") : "";
         }
 
         internal void Pokaz() { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }

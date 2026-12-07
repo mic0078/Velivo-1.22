@@ -16,24 +16,28 @@ namespace VelivoPrivacy
         const string Serwer = "https://speed.cloudflare.com/__down?bytes=";
         const int Sekundy = 8; const long Limit = 200L * 1024 * 1024;
 
-        internal static async Task<string> Zmierz(Action<string> postep)
+        internal readonly struct Wynik { public readonly string Mb, Opis; public Wynik(string mb, string opis) { Mb = mb; Opis = opis; } }
+
+        // (przez VPN, bez VPN); VPN wyłączony - mierzone tylko zwykłe łącze
+        internal static async Task<(Wynik vpn, Wynik dom)> Zmierz(Action<string> postep)
         {
-            if (!Vpn.Dziala) { postep("Mierzę prędkość łącza (VPN wyłączony)…"); return "🏠 Łącze bez VPN: " + await Jeden(null); }
+            if (!Vpn.Dziala) { postep("Mierzę prędkość łącza (VPN wyłączony)…"); return (new Wynik("–", "VPN wyłączony"), await Jeden(null)); }
             postep("Mierzę prędkość przez VPN (do " + Sekundy + " s)…");
             var vpn = await Jeden(null);
-            string dom;
-            if (await KillSwitch.Aktywny()) dom = "nie mierzę – Kill Switch nie wypuszcza ruchu poza VPN (wyłącz VPN i zmierz, żeby porównać)";
+            vpn = new Wynik(vpn.Mb, vpn.Opis + " · " + Vpn.Aktywna + ", MTU " + (Vpn.Mtu(Vpn.Aktywna)?.ToString() ?? "domyślne"));
+            Wynik dom;
+            if (await KillSwitch.Aktywny()) dom = new Wynik("–", "Kill Switch nie wypuszcza ruchu poza VPN – wyłącz VPN i zmierz, żeby porównać");
             else
             {
                 var zr = Posrednik.AdresDomu();
                 postep("Mierzę prędkość zwykłym łączem, poza VPN (do " + Sekundy + " s)…");
-                dom = zr == null ? "brak zwykłej karty sieciowej z bramą" : await Jeden(zr);
+                dom = zr == null ? new Wynik("–", "brak zwykłej karty sieciowej z bramą") : await Jeden(zr);
             }
-            return "🔒 Przez VPN (" + Vpn.Aktywna + ", MTU " + (Vpn.Mtu(Vpn.Aktywna)?.ToString() ?? "domyślne") + "): " + vpn + "\n🏠 Bez VPN (zwykłe łącze): " + dom;
+            return (vpn, dom);
         }
 
         // zrodlo = null: zwykła droga Windows (przy włączonym VPN - tunel); adres karty: gniazdo przypięte do niej (poza tunelem)
-        static async Task<string> Jeden(IPAddress zrodlo)
+        static async Task<Wynik> Jeden(IPAddress zrodlo)
         {
             var h = new SocketsHttpHandler
             {
@@ -69,10 +73,10 @@ namespace VelivoPrivacy
                 }
                 try { await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Watek())); } catch (OperationCanceledException) { }   // 4 połączenia naraz, jak w testach prędkości
                 var sek = czas.Elapsed.TotalSeconds;
-                if (bajty == 0) return "nic nie przyszło";
-                return (bajty * 8 / 1e6 / sek).ToString("0") + " Mb/s, opóźnienie " + ping + " ms (" + (bajty / 1048576) + " MB w " + sek.ToString("0.0") + " s)";
+                if (bajty == 0) return new Wynik("–", "nic nie przyszło");
+                return new Wynik((bajty * 8 / 1e6 / sek).ToString("0") + " Mb/s", "opóźnienie " + ping + " ms · " + (bajty / 1048576) + " MB w " + sek.ToString("0.0") + " s");
             }
-            catch (Exception ex) { return "nie udało się – " + (ex.InnerException?.Message ?? ex.Message); }
+            catch (Exception ex) { return new Wynik("–", "nie udało się – " + (ex.InnerException?.Message ?? ex.Message)); }
         }
     }
 }

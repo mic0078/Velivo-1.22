@@ -10,10 +10,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using Velivo;
 
 namespace VelivoPrivacy
 {
@@ -114,113 +110,6 @@ namespace VelivoPrivacy
             try { Vpn.Wczytaj(tmp, dom, nazwa); } finally { File.Delete(tmp); }
             var w = await Vpn.Wybierz(string.Concat(nazwa.Where(c => !Path.GetInvalidFileNameChars().Contains(c))), postep);
             return Vpn.Dziala ? w : await Vpn.Wlacz(postep);
-        }
-    }
-
-    // 🌍 okno wyboru kraju i miasta (Mullvad) - kafelki bez przewijania, wyszukiwanie, numer konta przy pierwszym użyciu
-    internal sealed class OknoKrajow : Window
-    {
-        readonly WrapPanel kraje = new WrapPanel(), miasta = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        readonly TextBlock stan = Okno.T("", 13);
-        readonly TextBox szukaj = Pole();
-        List<Mullvad.Kraj> _lista = new List<Mullvad.Kraj>();
-        readonly Func<bool> _dom; readonly Action<string> _wynik;
-        bool _zajety;
-
-        static TextBox Pole() => new TextBox { FontSize = 15, Padding = new Thickness(6), Background = VelivoTlo.Pole, Foreground = VelivoTlo.Tekst, CaretBrush = VelivoTlo.Tekst, BorderBrush = VelivoTlo.Linia, Margin = new Thickness(0, 0, 0, 10) };
-
-        internal OknoKrajow(Window wlasciciel, Func<bool> dom, Action<string> wynik)
-        {
-            _dom = dom; _wynik = wynik; Owner = wlasciciel;
-            Title = "Velivo Privacy – kraje (Mullvad)"; Width = 680; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; Background = VelivoTlo.Tlo(); WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            Icon = wlasciciel?.Icon;
-            szukaj.TextChanged += (s, e) => Kafelki();
-            Pokaz();
-            Loaded += async (s, e) => await Wczytaj();
-        }
-
-        void Pokaz()
-        {
-            var p = new StackPanel { Margin = new Thickness(18) };
-            p.Children.Add(Okno.T("🌍 Wybierz kraj", 20));
-            if (!Mullvad.MaKonto)
-            {
-                p.Children.Add(Okno.T("Kraje dają serwery Mullvad (płatny VPN na WireGuard, ok. 5 € miesięcznie, bez e-maila). Wpisz numer konta Mullvad (16 cyfr, mullvad.net → Konto). Ten komputer zajmie jedno z 5 urządzeń na koncie.", 13, VelivoTlo.Szary));
-                var konto = Pole(); p.Children.Add(konto);
-                p.Children.Add(Okno.Przycisk("💾 Zapisz konto", async () =>
-                {
-                    if (_zajety) return; _zajety = true;
-                    try { var w = await Mullvad.Zaloguj(konto.Text, t => Dispatcher.Invoke(() => stan.Text = t)); stan.Text = w; if (Mullvad.MaKonto) { Pokaz(); await Wczytaj(); } }
-                    finally { _zajety = false; }
-                }));
-            }
-            else
-            {
-                p.Children.Add(Okno.T("Kliknij kraj, potem miasto – połączenie startuje od razu (Windows zapyta o zgodę). Wybrane miejsca zostają na liście lokalizacji w oknie głównym. Konto: " + Mullvad.Konto, 13, VelivoTlo.Szary));
-                p.Children.Add(Odlacz(szukaj));
-                p.Children.Add(Odlacz(kraje));
-                p.Children.Add(Odlacz(miasta));
-                var wy = Okno.Przycisk("Wyloguj konto Mullvad", () =>
-                {
-                    if (MessageBox.Show(this, "Usunąć zapisany numer konta i klucz z tego komputera?\nUrządzenie zostaje na koncie Mullvad – usuniesz je na mullvad.net (Konto → Urządzenia).", "Velivo Privacy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                    Mullvad.Wyloguj(); Pokaz();
-                });
-                wy.Margin = new Thickness(0, 12, 0, 0); wy.HorizontalAlignment = HorizontalAlignment.Left;
-                p.Children.Add(wy);
-            }
-            stan.Margin = new Thickness(0, 10, 0, 0); p.Children.Add(Odlacz(stan));
-            Content = p;
-        }
-
-        static UIElement Odlacz(FrameworkElement e) { (e.Parent as Panel)?.Children.Remove(e); return e; }   // ponowne zbudowanie okna (po zapisaniu / wylogowaniu konta) - element ma jednego rodzica
-
-        async Task Wczytaj()
-        {
-            if (!Mullvad.MaKonto) return;
-            stan.Text = "Pobieram listę krajów…";
-            try { _lista = await Mullvad.Lista(); stan.Text = _lista.Count + " krajów."; }
-            catch (Exception ex) { stan.Text = "❌ Lista krajów niedostępna: " + ex.Message + (await KillSwitch.Aktywny() && !Vpn.Dziala ? " (Kill Switch blokuje internet – włącz VPN)" : ""); }
-            Kafelki();
-        }
-
-        void Kafelki()
-        {
-            kraje.Children.Clear(); miasta.Children.Clear();
-            var f = szukaj.Text.Trim();
-            foreach (var k0 in _lista.Where(x => f.Length == 0 || x.Nazwa.Contains(f, StringComparison.CurrentCultureIgnoreCase) || x.Miasta.Any(m => m.Nazwa.Contains(f, StringComparison.CurrentCultureIgnoreCase))))
-            {
-                var k = k0;
-                var b = Okno.Przycisk(k.Kod.ToUpperInvariant() + "  " + k.Nazwa, () => Miasta(k));
-                ((TextBlock)b.Child).FontSize = 13; b.Padding = new Thickness(10, 5, 10, 5); b.Margin = new Thickness(0, 0, 6, 6);
-                kraje.Children.Add(b);
-            }
-        }
-
-        void Miasta(Mullvad.Kraj k)
-        {
-            miasta.Children.Clear();
-            if (k.Miasta.Count == 1) { _ = Polacz(k, k.Miasta[0]); return; }
-            miasta.Children.Add(Okno.T("📍 " + k.Nazwa + " – miasto:", 14)); ((TextBlock)miasta.Children[0]).Margin = new Thickness(0, 6, 10, 0);
-            foreach (var m0 in k.Miasta)
-            {
-                var m = m0;
-                var b = Okno.Przycisk(m.Nazwa, async () => await Polacz(k, m));
-                b.Margin = new Thickness(0, 0, 6, 6); miasta.Children.Add(b);
-            }
-        }
-
-        async Task Polacz(Mullvad.Kraj k, Mullvad.Miasto m)
-        {
-            if (_zajety) return; _zajety = true;
-            try
-            {
-                var w = await Mullvad.Polacz(k, m, _dom(), t => Dispatcher.Invoke(() => stan.Text = t));
-                if (Vpn.Dziala && await KillSwitch.Aktywny()) { var r = await KillSwitch.Zastosuj(); if (!r.ok) w += "  ⚠ Kill Switch: " + r.tekst; }
-                stan.Text = w; _wynik(w);
-                if (w.StartsWith("✅")) Close();
-            }
-            catch (Exception ex) { stan.Text = "❌ " + ex.Message; }
-            finally { _zajety = false; }
         }
     }
 }

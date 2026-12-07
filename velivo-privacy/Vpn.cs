@@ -139,10 +139,12 @@ namespace VelivoPrivacy
             throw new Exception("nie można znaleźć adresu " + host + " (filtr sieci operatora?)");
         }
 
-        static bool Admin(string exe, string arg)
+        static bool Admin(string exe, string arg) => AdminKod(exe, arg) == 0;
+        // kod wyjścia programu uruchomionego z prawami administratora; -1 = „Nie” w pytaniu Windows
+        static int AdminKod(string exe, string arg)
         {
-            try { using var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }); p.WaitForExit(120000); return p.ExitCode == 0; }
-            catch (System.ComponentModel.Win32Exception) { return false; }   // „Nie” w pytaniu Windows
+            try { using var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }); p.WaitForExit(120000); return p.HasExited ? p.ExitCode : -2; }
+            catch (System.ComponentModel.Win32Exception) { return -1; }
         }
 
         internal static async Task<string> Silnik(Action<string> postep)
@@ -306,7 +308,15 @@ namespace VelivoPrivacy
             var b = await Silnik(postep); if (b != null) return b;
             var tv = Lokalizacje.Contains(Aktywna) ? await Przygotuj() : "";
             postep("Włączam VPN (Windows zapyta o zgodę)…");
-            if (!await Task.Run(() => Admin(Wg, "/installtunnelservice \"" + Conf + "\""))) return "❌ VPN się nie włączył (brak zgody administratora albo zły plik).";
+            if (!File.Exists(Conf)) return "❌ Brak pliku tunelu (" + Conf + ") – wybierz lokalizację jeszcze raz.";
+            // jedno „Tak”: najpierw stary tunel „velivo” (gdy został po poprzednim włączeniu albo starszej wersji – inaczej WireGuard odmawia), potem nowy
+            var kod = await Task.Run(() => AdminKod(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\cmd.exe"), "/c \"\"" + Wg + "\" /uninstalltunnelservice " + Nazwa + " & \"" + Wg + "\" /installtunnelservice \"" + Conf + "\"\""));
+            if (kod == -1) return "❌ VPN się nie włączył – Windows nie dostał zgody administratora („Nie” w pytaniu).";
+            if (kod != 0 && !Dziala)
+            {
+                for (int i = 0; i < 6 && !Dziala; i++) await Task.Delay(500);
+                if (!Dziala) return "❌ WireGuard nie uruchomił tunelu (kod " + kod + (kod == -2 ? ", brak odpowiedzi w 2 min" : "") + "). Szczegóły: aplikacja WireGuard → Dziennik.";
+            }
             for (int i = 0; i < 20 && !Dziala; i++) await Task.Delay(500);
             return Dziala ? "✅ VPN włączony – cały komputer pod adresem VPN." + tv : "⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.";
         }

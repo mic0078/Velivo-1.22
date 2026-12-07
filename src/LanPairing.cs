@@ -388,18 +388,39 @@ namespace Velivo
         }
 
         // Pierwsze polaczenie: czyje USTAWIENIA zostaja. Zakladki, hasla i Szybki Dostep i tak sa laczone z obu.
+        // Trzy wybory (właściciel 2026-12-07): nowsze wygrywają (zalecane, jak dalsza synchronizacja), ten komputer albo drugi; okno w wyglądzie Velivo.
         void AskFirstSyncChoice(string otherDevice)
         {
-            var other = string.IsNullOrWhiteSpace(otherDevice) ? "drugiego komputera" : otherDevice.Trim();
-            var ans = MessageBox.Show(PairDialogOwner(),
-                L.T("Połączono z ") + other + L.T(".\n\nZakładki, hasła i Szybki Dostęp zostaną POŁĄCZONE z obu komputerów – nic nie zginie.\n\n") +
-                L.T("Ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):\n") +
-                L.T("• Tak – zachowaj ustawienia z TEGO komputera\n• Nie – przyjmij ustawienia z ") + other,
-                "Pierwsza synchronizacja", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            LoadLanChange();
+            var other = string.IsNullOrWhiteSpace(otherDevice) ? L.T("drugi komputer") : otherDevice.Trim();
+            int wybor = 0;   // 0 = nowsze wygrywają (także zamknięcie okna ✕), 1 = ten komputer, 2 = drugi komputer
+            var w = new Window { Title = L.T("Pierwsza synchronizacja"), Uid = "own-theme", Background = VelivoTlo.Tlo(), Foreground = VelivoTlo.Tekst, Width = 520, SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+            var owner = PairDialogOwner(); if (owner != null && owner.IsVisible) w.Owner = owner; else { w.WindowStartupLocation = WindowStartupLocation.CenterScreen; w.Topmost = true; }
+            var sp = new StackPanel { Margin = new Thickness(18) };
+            sp.Children.Add(new TextBlock { Text = L.T("Połączono z ") + other, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = VelivoTlo.Tekst, Margin = new Thickness(0, 0, 0, 8) });
+            sp.Children.Add(new TextBlock { Text = L.T("Zakładki, hasła i Szybki Dostęp łączą się z obu komputerów – nic nie zginie. Wybierz, skąd wziąć ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):"),
+                TextWrapping = TextWrapping.Wrap, Foreground = VelivoTlo.Szary, Margin = new Thickness(0, 0, 0, 12) });
+            void Opcja(int nr, string tytul, string opis, bool zalecane)
+            {
+                var tresc = new StackPanel();
+                tresc.Children.Add(new TextBlock { Text = tytul, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = VelivoTlo.Tekst });
+                tresc.Children.Add(new TextBlock { Text = opis, TextWrapping = TextWrapping.Wrap, Foreground = VelivoTlo.Szary, Margin = new Thickness(0, 2, 0, 0) });
+                var b = new Button { Content = tresc, Template = KomBtnTemplate, Background = zalecane ? VelivoTlo.Zaznaczone : VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia,
+                    BorderThickness = new Thickness(zalecane ? 1 : 0), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8),
+                    HorizontalContentAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand, IsDefault = zalecane };
+                b.Click += (s, e) => { wybor = nr; w.Close(); };
+                sp.Children.Add(b);
+            }
+            Opcja(0, L.T("✔ Nowsze wygrywają (zalecane)"), L.T("Zostają ustawienia z komputera, na którym ostatnio coś w nich zmieniano – jak przy każdej dalszej synchronizacji."), true);
+            Opcja(1, L.T("💻 Zachowaj z tego komputera"), L.T("Drugi komputer przyjmie ustawienia z tego."), false);
+            Opcja(2, L.T("📥 Weź z: ") + other, L.T("Ten komputer przyjmie ustawienia z drugiego."), false);
+            w.Content = sp;
+            w.SourceInitialized += (s, e) => { try { var h = new System.Windows.Interop.WindowInteropHelper(w).Handle; int on = 1; DwmSetWindowAttribute(h, 20, ref on, 4); } catch (Exception) { } };   // ciemny pasek tytułu do tapety
+            w.ShowDialog();
+            LoadLanChange();   // nowsze wygrywają: zostaje zapisany czas ostatniej zmiany ustawień (dalsza synchronizacja porównuje go z drugim komputerem)
             var fp = LanContentFingerprint();
-            if (ans == MessageBoxResult.Yes) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), fp);
-            else SaveLanChange(-1, fp);   // -1: kazde ustawienia z drugiego komputera beda "nowsze"
+            if (wybor == 1) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), fp);
+            else if (wybor == 2) SaveLanChange(-1, fp);   // -1: kazde ustawienia z drugiego komputera beda "nowsze"
             _lastLanFingerprint = "";   // StartLanSync zaraz wysle stan
         }
 

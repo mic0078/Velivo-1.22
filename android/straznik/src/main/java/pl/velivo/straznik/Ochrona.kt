@@ -30,8 +30,8 @@ class Ochrona : VpnService() {
 
     companion object {
         fun wlaczona(ctx: Context) = ctx.getSharedPreferences("straznik", Context.MODE_PRIVATE).getBoolean("linki", false)
-        fun start(ctx: Context) { if (wlaczona(ctx) && prepare(ctx) == null) ctx.startForegroundService(Intent(ctx, Ochrona::class.java)) }
-        fun stop(ctx: Context) = ctx.startService(Intent(ctx, Ochrona::class.java).setAction("stop"))
+        fun start(ctx: Context) { if (wlaczona(ctx) && !Vpn.wlaczony(ctx) && prepare(ctx) == null) ctx.startForegroundService(Intent(ctx, Ochrona::class.java)) }   // włączony VPN Strażnika zastępuje filtr (jeden VPN naraz)
+        fun stop(ctx: Context) { if (aktywna) runCatching { ctx.startService(Intent(ctx, Ochrona::class.java).setAction("stop")) } }   // tylko działający - bez uruchamiania usługi w tle (Android 8+ odmawia)
         @Volatile var aktywna = false
     }
 

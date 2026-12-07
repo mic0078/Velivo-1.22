@@ -20,7 +20,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
@@ -29,6 +29,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+// 🌍 VPN: oficjalna biblioteka WireGuard (GoBackend - tunel w aplikacji, bez roota); minSdk 26 ma java.time i strumienie, więc bez desugaringu
+dependencies { implementation("com.wireguard.android:tunnel:1.0.20230706") }
 
 // plik instalacyjny: Velivo-straznik-release.apk
 base { archivesName.set("Velivo-straznik") }

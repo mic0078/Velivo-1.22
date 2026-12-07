@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
+        android:name=".Aplikacja"
         android:label="Velivo Strażnik"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -32,9 +33,9 @@
         <service android:name=".Straz" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Ochrona telefonu: ostrzeganie o niebezpiecznych uprawnieniach aplikacji i fałszywych stronach" />
         </service>
+        <!-- 🌍 „Zawsze włączony VPN” Androida trafia do usługi WireGuard (z biblioteki); ta włącza wybrany tryb: VPN albo ochronę linków (Aplikacja → Vpn.przyStarcie) -->
         <!-- 🔗 ochrona linków: lokalny filtr nazw stron (DNS) - widzi tylko nazwę strony, nic nie wysyła -->
         <service android:name=".Ochrona" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="specialUse">
-            <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Lokalny filtr fałszywych stron (DNS) bez wysyłania danych" />
         </service>
         <receiver android:name=".Start" android:exported="true">

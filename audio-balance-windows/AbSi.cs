@@ -25,11 +25,11 @@ namespace Velivo
         public readonly System.Collections.Generic.Dictionary<string, double[]> Wiedza = new System.Collections.Generic.Dictionary<string, double[]>();
         static string Plik => System.IO.Path.Combine(App.DataDir, "si-nauka.json");
         long zapis;
-        public void Wczytaj() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double[]>>(System.IO.File.ReadAllText(Plik)); if (d != null) lock (Wiedza) foreach (var kv in d) if (kv.Value?.Length == 5) Wiedza[kv.Key] = kv.Value; } catch (Exception) { } }
+        public void Wczytaj() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double[]>>(System.IO.File.ReadAllText(Plik)); if (d != null) lock (Wiedza) foreach (var kv in d) if (kv.Value?.Length >= 5) Wiedza[kv.Key] = kv.Value.Length == 6 ? kv.Value : new[] { kv.Value[0], kv.Value[1], kv.Value[2], kv.Value[3], kv.Value[4], 0 }; } catch (Exception) { } }
         void Ucz(Rodzaj r)
         {
             var pr = Program; if (pr == null || r == Rodzaj.Brak) return;
-            lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) Wiedza[pr] = a = new double[5]; a[(int)r] += 0.1; }
+            lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) Wiedza[pr] = a = new double[6]; a[(int)r] += 0.1; }
             long t = Environment.TickCount64; if (t - zapis < 60000) return; zapis = t;
             try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
         }
@@ -54,7 +54,28 @@ namespace Velivo
             if (dziala || Wylaczona != null) return;
             dziala = true; th = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Audio Balance – SI" }; th.Start();
         }
-        public void Stop() { dziala = false; Teraz = Rodzaj.Brak; }
+        public void Stop() { dziala = false; Teraz = Rodzaj.Brak; var p = Proc; if (p != null) { p.SiAktywna = false; p.SiRodzaj = 0; } ostatni = null; }
+
+        // 🧠 krok B: SI steruje silnikiem (tylko gdy pewna ≥ 70 %, inaczej dawne działanie) i sprawdza efekt końcowy:
+        //    głośność mowy NA WYJŚCIU porównana z celem – powolna poprawka (ok. 1 dB na minutę mowy, najwyżej ±6 dB), zapamiętana dla programu
+        public AbProcessor Proc; string ostatni; double outP; int outN;
+        public const double MaxAdj = 6;
+        void Steruj()
+        {
+            var p = Proc; if (p == null) return;
+            var pr = Program;
+            if (pr != ostatni) { ostatni = pr; outN = 0; double[] a = null; if (pr != null) lock (Wiedza) Wiedza.TryGetValue(pr, out a); p.SiAdj = a == null ? 0 : (float)a[5]; }   // nowy program: od razu poprawka z nauki
+            p.SiRodzaj = Pewnosc >= 70 ? (int)Teraz : 0; p.SiAktywna = true;
+            if (Teraz != Rodzaj.Mowa || Pewnosc < 70 || p.Bypass || pr == null) return;
+            double outM = p.Out.Momentary; if (!(outM > -70)) return;
+            double pw = Math.Pow(10, (outM + 0.691) / 10); outP = outN == 0 ? pw : outP + (pw - outP) / 80; outN++;   // mowa na wyjściu liczona tak samo jak w silniku (moc, ok. 8 s mowy)
+            if (outN < 30) return;
+            double cel = p.EffTarget - p.SiAdj, err = cel - (10 * Math.Log10(outP) - 0.691);
+            if (double.IsNaN(err) || Math.Abs(err) > 10) return;   // poza zakresem – nie uczy
+            if (err > 0 && p.Profile != null && p.PoziomDb >= p.Profile.MaxBoost - 0.5) return;   // silnik już na granicy podgłaśniania – nauka nie narasta bez skutku
+            double adj = Math.Clamp(p.SiAdj + err * 0.0015, -MaxAdj, MaxAdj); p.SiAdj = (float)adj;
+            lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = adj;
+        }
         public void Bezpiecznik(string powod) { if (Wylaczona == null) { Wylaczona = powod; Stop(); } }
         public void Odblokuj() => Wylaczona = null;   // ponowne włączenie przełącznikiem przez użytkownika
         long spozOd; int spozN;
@@ -78,7 +99,7 @@ namespace Velivo
                 var (r, p) = Klasyfikuj(okno, rms, zcr);
                 glos[gi++ % glos.Length] = r; int n = 0; foreach (var g in glos) if (g == r) n++;
                 if (n >= 3 || Teraz == Rodzaj.Brak) { Teraz = r; Pewnosc = p; }   // większość z 0,5 s – bez migania
-                Ucz(Teraz); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
+                Ucz(Teraz); Steruj(); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
                 czasMs += sw.Elapsed.TotalMilliseconds; if (++czasN == 50)
                 {   // bezpiecznik co 5 s: >2 % rdzenia (2 ms na 100 ms)
                     if (czasMs / czasN > 2) Bezpiecznik("SI liczyła za długo (" + (czasMs / czasN).ToString("0.0") + " ms na 100 ms)");

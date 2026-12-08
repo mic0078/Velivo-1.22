@@ -323,7 +323,7 @@ namespace Velivo
             eng.Proc.Bypass = BezZmian;
             eng.OpozMost = (int.TryParse(Get("opoznienie-ms"), out var om) && (om == 10 || om == 20 || om == 30 || om == 50) ? om : 20) * AbProcessor.Fs / 1000;
             zakresMark?.Invoke();
-            if (Get("si") != "0") eng.Si.Start(); else eng.Si.Stop();   // 🧠 SI - domyślnie włączona (tylko pomiar)
+            eng.Si.Proc = eng.Proc; if (Get("si") != "0") eng.Si.Start(); else eng.Si.Stop();   // 🧠 SI - domyślnie włączona (tylko pomiar)
         }
         // 🎬/🔊 co poprawiać: tylko gdy gra odtwarzacz Velivo albo zawsze cały dźwięk Windows - w obu ten program i jego ustawienia
         volatile bool odtwGra; DateTime odtwAt = DateTime.MinValue;

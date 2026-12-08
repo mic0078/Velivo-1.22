@@ -163,6 +163,7 @@ namespace Velivo
             public string Peer { get; set; }       // kopia filmu z innego komputera (dysk tamtego komputera): jego id - gra przez siec
             public string RemoteId { get; set; }   // id filmu w bibliotece tamtego komputera
             public bool? Shared { get; set; }  // we wspolnej bibliotece; null = film z dysku sieciowego (NAS) wspolny, z dysku tego komputera prywatny
+            internal LibraryVideo Kopia() => (LibraryVideo)MemberwiseClone();   // same liczby i napisy - płytka kopia = pełna kopia
         }
 
         internal static bool IsShared(LibraryVideo v) { return WFolderze(v.Path) || (v.Shared ?? NetworkPath(v.Path) != null); }   // plik z folderu serwera - zawsze wspólny, nigdy prywatny
@@ -182,6 +183,7 @@ namespace Velivo
 
         // odczyt i zapis biblioteki po kolei (wątek okna i zapis w tle): odczyt w trakcie zapisu widział pół pliku - pusta lista zapisana z powrotem skasowałaby bibliotekę
         static readonly object LibraryLock = new object();
+        static (string plik, DateTime czas, long dl, string text, List<LibraryVideo> list) _libCache;   // ostatnio wczytana biblioteka (pod LibraryLock)
         List<LibraryVideo> LoadLibrary()
         {
             // plik zapisywany wlasnie przez inny program (np. synchronizacja) - ponow odczyt
@@ -190,9 +192,15 @@ namespace Velivo
                 {
                     try
                     {
-                        var text = File.Exists(LibraryFile) ? File.ReadAllText(LibraryFile) : null;
-                        var list = text != null ? ParseLibrary(text) : new List<LibraryVideo>();
-                        if (text != null) _libBase.AddOrUpdate(list, text);   // 🧩 stan z dysku dla tej listy - przy zapisie wiadomo, co zmienił ten program
+                        var fi = new FileInfo(LibraryFile);
+                        if (!fi.Exists) return new List<LibraryVideo>();
+                        // ⚡ plik bez zmian od ostatniego odczytu - kopia wczytanej listy zamiast czytania i analizy całego pliku (menu, Kanapa, Pilot, serwer filmów wołają to wiele razy)
+                        if (_libCache.list != null && _libCache.plik == fi.FullName && _libCache.czas == fi.LastWriteTimeUtc && _libCache.dl == fi.Length)
+                        { var kopia = _libCache.list.Select(v => v.Kopia()).ToList(); _libBase.AddOrUpdate(kopia, _libCache.text); return kopia; }
+                        var text = File.ReadAllText(LibraryFile);
+                        var list = ParseLibrary(text);
+                        _libBase.AddOrUpdate(list, text);   // 🧩 stan z dysku dla tej listy - przy zapisie wiadomo, co zmienił ten program
+                        _libCache = (fi.FullName, fi.LastWriteTimeUtc, fi.Length, text, list.Select(v => v.Kopia()).ToList());
                         return list;
                     }
                     catch (IOException) when (i < 40) { System.Threading.Thread.Sleep(25); }

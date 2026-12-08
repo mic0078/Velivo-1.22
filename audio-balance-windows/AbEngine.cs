@@ -97,7 +97,7 @@ namespace Velivo
         {
             RtThread();
             System.IO.MemoryMappedFiles.MemoryMappedFile mm = null; System.IO.MemoryMappedFiles.MemoryMappedViewAccessor v = null; System.Threading.EventWaitHandle ev = null;
-            var tmp = new float[2 * 4096]; long wyj = -1; long ostatni = 0; float pre = 1, post = 1;
+            var tmp = new float[2 * 4096]; long wyj = -1; long ostatni = 0, spozLog = 0; int spozBylo = -1, spozSuma = 0; float pre = 1, post = 1;
             try
             {
                 while (Running && Filtr)
@@ -133,6 +133,11 @@ namespace Velivo
                         AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, DelayMs);   // 🔗 wskaźniki dla Velivo (pamięć współdzielona)
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
                         wyj += n; v.Write(24, wyj);
+                    }
+                    if (Environment.TickCount64 - ostatni > 500)
+                    {   // 🔬 spóźnienia: filtr liczy kawałki, których Audio Balance nie zdążył przetworzyć (zastępczy oryginał) - do dziennika najwyżej raz na minutę
+                        int sp = v.ReadInt32(64); if (spozBylo >= 0 && sp > spozBylo) spozSuma += sp - spozBylo; spozBylo = sp;
+                        if (spozSuma > 0 && Environment.TickCount64 - spozLog > 60000) { spozLog = Environment.TickCount64; var t = "Velivo Sonic: Audio Balance nie zdążył przetworzyć dźwięku " + spozSuma + " raz(y) w ostatniej minucie – wstawiony oryginał w tej samej głośności"; System.Threading.Tasks.Task.Run(() => App.LogInfo(t)); spozSuma = 0; }
                     }
                     if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic, ") + czest / 1000 + L.T(" kHz)"); }
                 }

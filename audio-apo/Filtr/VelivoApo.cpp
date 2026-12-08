@@ -12,6 +12,7 @@
 #include <audiomediatype.h>
 #include <new>
 #include <stdio.h>
+#include <math.h>
 #include <stdarg.h>
 #include <sddl.h>
 
@@ -25,7 +26,8 @@ struct Most
     volatile LONGLONG filtrTik, abTik;                    // GetTickCount64 - znak życia obu stron
     volatile LONG abWlaczony, opoznienie;                 // Audio Balance przetwarza (1/0); opóźnienie w ramkach
     volatile LONGLONG wlasciciel;                         // który filtr (instancja) prowadzi most
-    BYTE zapas[128 - 64];
+    volatile LONG spoznienia;                             // ile razy Audio Balance nie zdążył (kawałek zastępczy) - Audio Balance zapisuje to w dzienniku
+    BYTE zapas[128 - 68];
 };
 #pragma pack(pop)
 static const UINT32 PIERSCIEN = 65536;   // ramek stereo w każdym pierścieniu (~1,4 s przy 48 kHz)
@@ -78,7 +80,7 @@ static bool JestFloat(const WAVEFORMATEX* f)
 
 class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects2
 {
-    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false;
+    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false, zastepczy = false; float gZast = 1.0f;
     HANDLE mapa = nullptr, zdarzenie = nullptr; Most* most = nullptr;
     void Otworz()
     {   // poza wątkiem dźwięku (LockForProcess): pamięć i zdarzenie dostępne dla Audio Balance użytkownika (także niższy poziom integralności)
@@ -194,15 +196,24 @@ private:
         LONG d = m->opoznienie; if (d < (LONG)n || d > (LONG)(PIERSCIEN / 2)) d = 1440;
         LONGLONG s = p + n - d; bool ab = m->abWlaczony && teraz - (ULONGLONG)m->abTik <= 500 && s >= 0;   // Audio Balance działa - dźwięk przetworzony, o stałe opóźnienie później
         if (!ab && (!opozniony || s < 0)) { opozniony = false; return false; }   // Audio Balance nie działa - bez opóźnienia, bez zmian
-        const float* zrodlo = ab && m->wyjscie >= s + n ? wyj : wej;   // nie zdążył / właśnie wyłączony - oryginał z tego samego miejsca
+        // nie zdążył = kawałek zastępczy: oryginał z tego samego miejsca w głośności przetworzonego (gZast) - bez skoku poziomu; powrót przenika się w 5 ms
+        bool gotowe = ab && m->wyjscie >= s + n; const float* zrodlo = gotowe ? wyj : wej;
+        if (!ab) gZast = 1.0f;
+        float g = ab && !gotowe ? gZast : 1.0f;
+        if (ab && !gotowe && !zastepczy) InterlockedIncrement(&m->spoznienia);
+        UINT32 pp = gotowe && zastepczy ? (n < 240 ? n : 240) : 0;   // powrót z zastępczego - przenikanie
         // 🔇 przejście bez trzasku: przy włączeniu/wyłączeniu Audio Balance dźwięk przenika się w jednym bloku (bez skoku o opóźnienie)
-        bool zmiana = ab != opozniony; opozniony = ab;
+        bool zmiana = ab != opozniony; opozniony = ab; zastepczy = ab && !gotowe;
+        double eW = 0, eP = 0;
         for (UINT32 i = 0; i < n; i++)
         {
-            UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); float l = zrodlo[2 * k], r = zrodlo[2 * k + 1];
+            UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); float l = zrodlo[2 * k] * g, r = zrodlo[2 * k + 1] * g;
+            if (gotowe) { float wl = wej[2 * k], wr = wej[2 * k + 1]; eW += (double)wl * wl + (double)wr * wr; eP += (double)l * l + (double)r * r;
+                if (i < pp) { float t = (i + 1.0f) / (pp + 1); l = wl * gZast * (1 - t) + l * t; r = wr * gZast * (1 - t) + r * t; } }
             if (zmiana) { float t = (i + 1.0f) / n; if (!ab) t = 1.0f - t; l = in[2 * i] * (1 - t) + l * t; r = in[2 * i + 1] * (1 - t) + r * t; }
             out[2 * i] = l; out[2 * i + 1] = r;
         }
+        if (gotowe && eW > 1e-7 * n) { float q = (float)sqrt(eP / eW); if (q > 16.0f) q = 16.0f; if (q < 0.01f) q = 0.01f; gZast += (q - gZast) * 0.3f; }   // stosunek przetworzony/oryginał - głośność kawałka zastępczego
         return true;
     }
     // proponowany format przyjmowany, gdy to float 32; inaczej - prośba o ten sam format jako float (silnik dźwięku sam przeliczy)

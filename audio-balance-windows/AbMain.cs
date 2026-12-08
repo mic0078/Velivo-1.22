@@ -496,6 +496,7 @@ namespace Velivo
             z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
             eng.Si.Wczytaj(); return p;
         }
+        static double SiCzas(double[] a) => a[1] + a[2] + a[3] + a[4];   // sekundy słuchania (bez poprawki i poziomu z nauki)
         static string SiProc(double[] a)
         {
             double s = a[1] + a[2] + a[3] + a[4]; if (s < 1) return L.T("jeszcze za mało");
@@ -511,9 +512,9 @@ namespace Velivo
             lock (si.Wiedza)
             {
                 if (pr != null) si.Wiedza.TryGetValue(pr, out a);
-                foreach (var kv in si.Wiedza.OrderByDescending(x => x.Value.Sum()).Take(4)) if (kv.Key != pr) inne.Add(kv.Key + " (" + Math.Round(kv.Value.Sum() / 60) + L.T(" min): ") + SiProc(kv.Value));
+                foreach (var kv in si.Wiedza.OrderByDescending(x => SiCzas(x.Value)).Take(4)) if (kv.Key != pr) inne.Add(kv.Key + " (" + Math.Round(SiCzas(kv.Value) / 60) + L.T(" min): ") + SiProc(kv.Value));
             }
-            siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(a.Sum() / 60) + L.T(" min: ") + SiProc(a));
+            siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(SiCzas(a) / 60) + L.T(" min: ") + SiProc(a));
             var pp = eng.Proc; double md = pp.SiMowaDb;
             siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB.";
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);

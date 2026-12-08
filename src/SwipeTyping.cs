@@ -215,6 +215,12 @@ namespace Velivo
             // stale zwroty pisane blednie razem albo bez polskich znakow: napewno -> na pewno, wogole -> w ogóle
             if (_phraseFix.TryGetValue(Fold(w), out var ph) && ph != w)
                 return char.IsUpper(typed[0]) ? char.ToUpperInvariant(ph[0]) + ph.Substring(1) : ph;
+            // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
+            if (Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
+            {
+                var cz = fq.Where(e => e.Word != w && e.Rank < 300).OrderBy(e => e.Rank).FirstOrDefault(); var sam = fq.FirstOrDefault(e => e.Word == w);
+                if (cz != null && (sam == null || sam.Rank > cz.Rank * 20)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
+            }
             // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian
             if (Full is Hunspell fullD && !main.Contains(w) && fullD.Known(w) && !NearCommon(w)) return null;   // rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
             // "nie" z czasownikiem osobno: niewiem -> nie wiem (sklejonego nie ma w slowniku, reszta to czeste slowo); tez bez polskich znakow (niemoge -> nie mogę)

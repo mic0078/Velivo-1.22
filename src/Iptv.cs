@@ -112,13 +112,15 @@ namespace Velivo
 
         static readonly Regex M3uAttr = new Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"", RegexOptions.Compiled);
 
-        internal static IptvPlaylist ParseM3u(string text)
+        internal static IptvPlaylist ParseM3u(string text) => ParseM3u((text ?? "").Split('\n'));
+        // 🧹 plik listy czytany wiersz po wierszu (File.ReadLines) - lista dostawcy z filmami ma dziesiątki MB, cały tekst naraz zajmował drugie tyle w pamięci
+        internal static IptvPlaylist ParseM3u(IEnumerable<string> lines)
         {
             var pl = new IptvPlaylist();
             IptvChannel pending = null;
             string group = null;
             var opts = new List<string>();
-            foreach (var raw in (text ?? "").Split('\n'))
+            foreach (var raw in lines)
             {
                 var line = raw.Trim().TrimStart('﻿');
                 if (line.Length == 0) continue;
@@ -309,8 +311,9 @@ namespace Velivo
                                 sub.Read();
                             }
                         }
-                        if (icons != null && !string.IsNullOrEmpty(icon)) { icons[id] = icon; foreach (var dn in dns) if (!icons.ContainsKey(dn)) icons[dn] = icon; }
-                        if (keep != null && (want.Contains(id) || dns.Any(dn => want.Contains(dn) || want.Contains(EpgKey(dn))))) keep.Add(id);
+                        bool moj = keep == null || want.Contains(id) || dns.Any(dn => want.Contains(dn) || want.Contains(EpgKey(dn)));
+                        if (keep != null && moj) keep.Add(id);
+                        if (icons != null && moj && !string.IsNullOrEmpty(icon)) { icons[id] = icon; foreach (var dn in dns) if (!icons.ContainsKey(dn)) icons[dn] = icon; }   // logo tylko kanałów z listy (plik programu ma tysiące kanałów z całego świata)
                         if (keepArch != null && (wantArch.Contains(id) || dns.Any(dn => wantArch.Contains(dn) || wantArch.Contains(EpgKey(dn))))) keepArch.Add(id);   // kanał z listy - jego program zostaje
                     }
                     else if (r.Name == "programme")
@@ -894,14 +897,14 @@ namespace Velivo
                 bool stale = src.Hours > 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - src.Updated > src.Hours * 3600 * 1000L;
                 try
                 {
-                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
+                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadLines(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; _knownPl = null; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
                     if (force || stale || !File.Exists(m3u))
                     {
                         count.Text = L.T("Wczytuję listę kanałów…");
                         await Task.Run(() => DownloadTo(src.Url, m3u));
-                        var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u)));
+                        var t = await Task.Run(() => ParseM3u(File.ReadLines(m3u)));
                         if (ver != loadVer) return;
-                        ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke();
+                        ApplyEpgMap(t); pl = t; _iptvPl = t; _knownPl = null; fillGroups(); fillList(); _iptvLoaded?.Invoke();
                     }
                     var epgUrl = !string.IsNullOrWhiteSpace(src.Epg) ? src.Epg : pl.EpgUrl;
                     if (string.IsNullOrWhiteSpace(epgUrl)) { _iptvEpg = null; _iptvIcons = null; fillList(); _iptvLoaded?.Invoke(); }
@@ -931,6 +934,7 @@ namespace Velivo
                         progress.Visibility = Visibility.Collapsed;
                         if (ver != loadVer) return;
                         _iptvEpg = e; _iptvIcons = ic; fillList(); _iptvLoaded?.Invoke();
+                        _ = Task.Run(PamiecOddaj);   // jak przy wczytaniu w tle - po dużym pliku programu TV oddajemy nieużywaną pamięć Windows
                     }
                     if (force || stale) { src.Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveIptv(st); }
                 }

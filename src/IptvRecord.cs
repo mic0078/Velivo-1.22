@@ -160,7 +160,7 @@ namespace Velivo
             if (_iptvPl != null) return _iptvPl;
             if (_knownPl != null) return _knownPl;   // raz na uruchomienie - duza lista nie spowalnia menu
             var src = IptvSt.Sources.FirstOrDefault(x => x.Id == IptvSt.Last) ?? IptvSt.Sources.FirstOrDefault(); var f = src != null ? IptvCache(src, ".m3u") : null;
-            if (f != null && File.Exists(f)) try { _knownPl = ParseM3u(File.ReadAllText(f)); ApplyEpgMap(_knownPl); return _knownPl; } catch (Exception) { }
+            if (f != null && File.Exists(f)) try { _knownPl = ParseM3u(File.ReadLines(f)); ApplyEpgMap(_knownPl); return _knownPl; } catch (Exception) { }
             return null;
         }
 
@@ -181,14 +181,14 @@ namespace Velivo
                     try
                     {
                         await Task.Run(() => DownloadTo(src.Url, m3u));
-                        var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u)));
+                        var t = await Task.Run(() => ParseM3u(File.ReadLines(m3u)));
                         var epgUrl = !string.IsNullOrWhiteSpace(src.Epg) ? src.Epg : t.EpgUrl;
                         if (!string.IsNullOrWhiteSpace(epgUrl)) await Task.Run(() => DownloadTo(epgUrl, epgFile));
-                        ApplyEpgMap(t); _iptvPl = t; _iptvEpg = null;
+                        ApplyEpgMap(t); _iptvPl = t; _knownPl = null; _iptvEpg = null;
                         src.Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveIptv(IptvSt);
                     }
                     catch (Exception ex) { App.LogError(ex); }   // bez sieci - zostaje to, co w pamieci podrecznej
-                if (_iptvPl == null && File.Exists(m3u)) { var t = _knownPl ?? await Task.Run(() => ParseM3u(File.ReadAllText(m3u))); ApplyEpgMap(t); if (_iptvPl == null) _iptvPl = t; }
+                if (_iptvPl == null && File.Exists(m3u)) { var t = _knownPl ?? await Task.Run(() => ParseM3u(File.ReadLines(m3u))); ApplyEpgMap(t); if (_iptvPl == null) _iptvPl = t; if (_knownPl == _iptvPl) _knownPl = null; }
                 if (_iptvEpg == null && File.Exists(epgFile))
                 {
                     var ic = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

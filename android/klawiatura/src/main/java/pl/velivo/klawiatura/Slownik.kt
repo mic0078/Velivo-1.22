@@ -199,13 +199,14 @@ object Slownik {
         if (w in polite) return if (typed[0] == typed[0].uppercaseChar()) null else polite(w)
         phraseFix[fold(w)]?.let { if (it != w) return cap(typed, it) }
         // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
-        if (lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
+        val moje = synchronized(ownFold) { ownFold[fold(w)] == w }   // słowo z Mojego słownika – zostaje jak jest
+        if (!moje && lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
             val prog = if (poprawne && foreign?.contains(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
             val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
             if (cz != null) return cap(typed, cz.word)
         }
         // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
-        kontekstSi(w, m)?.let { return cap(typed, it) }
+        if (!moje) kontekstSi(w, m)?.let { return cap(typed, it) }
         // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian; rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
         full?.let { if (w !in m && it.known(w) && !nearCommon(w, f)) return null }
         if (w.length >= 5 && w.startsWith("ni") && (w.startsWith("nie") || foldAll?.containsKey(fold(w)) == false)) {   // też bez „e” (tylko nieznane słowo - nikogo, nigdy zostają): niwiem -> nie wiem (nie „ni wiem”)

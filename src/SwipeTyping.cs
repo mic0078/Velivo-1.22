@@ -216,14 +216,15 @@ namespace Velivo
             if (_phraseFix.TryGetValue(Fold(w), out var ph) && ph != w)
                 return char.IsUpper(typed[0]) ? char.ToUpperInvariant(ph[0]) + ph.Substring(1) : ph;
             // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
-            if (Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
+            bool moje; lock (_ownFold) moje = _ownFold.TryGetValue(Fold(w), out var ow) && ow == w;   // słowo z Mojego słownika – zostaje jak jest
+            if (!moje && Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
             {
                 int prog = poprawne && !(Foreign is HashSet<string> fe1 && fe1.Contains(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
                 var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
                 if (cz != null) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
             }
             // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
-            if (KontekstSi(w) is string si) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(si[0]) + si.Substring(1) : si;
+            if (!moje && KontekstSi(w) is string si) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(si[0]) + si.Substring(1) : si;
             // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian
             if (Full is Hunspell fullD && !main.Contains(w) && fullD.Known(w) && !NearCommon(w)) return null;   // rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
             // "nie" z czasownikiem osobno: niewiem -> nie wiem (sklejonego nie ma w slowniku, reszta to czeste slowo); tez bez polskich znakow (niemoge -> nie mogę)

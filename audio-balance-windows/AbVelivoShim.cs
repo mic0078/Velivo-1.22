@@ -12,9 +12,9 @@ namespace Velivo
     {
         internal static AbMain Host; internal static bool AbPreNoSrc, AbPreApps;
         static AbProcessor AbProc => Host.Eng.Proc;
-        // Audio Balance for Windows po instalacji: ustawienia właściciela z 2026-12-08 („Delikatnie (równoległa)” + próg automatyczny: cel LUFS +6 dB) - symulacja całego silnika (cel −20, Normalnie, TV):
-        // dialog z tłem −21,0 ±0,1, muzyka po dialogach trzymana, wybuchy ±1,9 dB (obecne wcześniej 1,7), skok cichy→głośny jak wcześniej; bardzo ciche nagranie dociągnięte do celu
-        internal static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Peak, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 300, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -52, ExpanderRatio = 1.5f, AutoThreshold = true, AutoOffsetDb = 6 };
+        // Audio Balance for Windows po instalacji: wybór właściciela 2026-12-08 – „Film / kino” (RMS, próg automatyczny cel LUFS +6 dB, 3,5:1, 30/300 ms, kolano 10, +4 dB, Mix 100 %), siła Lekko, cel −20 LUFS
+        internal static DynParams AbPreStartDef() => DynParams.Film();
+        static string AbPreStartName => L.T("Film / kino");   // nazwa ustawienia pokazywana w panelu, dopóki użytkownik go nie zmieni
         const string AbQuietDef = "1";   // bardzo ciche nagrania domyślnie włączone (ustawienia właściciela 08.12)
         static string GetPref(string k) => Host.Get(k.StartsWith("ab-") ? k.Substring(3) : k);
         static void SetPref(string k, string v) => Host.Put(k.StartsWith("ab-") ? k.Substring(3) : k, v);

@@ -302,7 +302,7 @@ namespace Velivo
             Show(AbProc.Pre.Params); DrawCurve(AbProc.Pre.Params);
             manual = () => { if (!string.IsNullOrEmpty(GetPref("ab-kompresor-nazwa"))) SetName(null); };
             _abPreUi = (p, n) => { if (!_abPreSrcOwn) { Show(p); DrawCurve(p); } SetName(n); };   // ostatnio zbudowany panel (Unloaded nie zeruje - w Audio Balance for Windows panel bywa odpinany)
-            var lastName = GetPref("ab-kompresor-nazwa"); SetName(string.IsNullOrEmpty(lastName) ? null : lastName);
+            var lastName = GetPref("ab-kompresor-nazwa") ?? (string.IsNullOrWhiteSpace(GetPref("ab-kompresor")) ? AbPreStartName : null); SetName(string.IsNullOrEmpty(lastName) ? null : lastName);
             var tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             tm.Tick += (s, e) =>
             {

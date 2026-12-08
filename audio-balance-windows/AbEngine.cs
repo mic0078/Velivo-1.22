@@ -143,7 +143,7 @@ namespace Velivo
                     }
                     if (Environment.TickCount64 - ostatni > 500)
                     {   // 🔬 spóźnienia: filtr liczy kawałki, których Audio Balance nie zdążył przetworzyć (zastępczy oryginał) - do dziennika najwyżej raz na minutę
-                        int sp = v.ReadInt32(64); if (spozBylo >= 0 && sp > spozBylo) { spozSuma += sp - spozBylo; Si.Bezpiecznik("filtr Velivo Sonic się spóźnił"); } spozBylo = sp;
+                        int sp = v.ReadInt32(64); if (spozBylo >= 0 && sp > spozBylo) { spozSuma += sp - spozBylo; Si.Spoznienie(sp - spozBylo); } spozBylo = sp;
                         if (spozSuma > 0 && Environment.TickCount64 - spozLog > 60000) { spozLog = Environment.TickCount64; var t = "Velivo Sonic: Audio Balance nie zdążył przetworzyć dźwięku " + spozSuma + " raz(y) w ostatniej minucie – wstawiony oryginał w tej samej głośności"; System.Threading.Tasks.Task.Run(() => App.LogInfo(t)); spozSuma = 0; }
                     }
                     if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic, ") + czest / 1000 + L.T(" kHz)"); }

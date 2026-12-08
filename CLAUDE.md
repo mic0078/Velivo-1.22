@@ -60,7 +60,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
 * WŁASNY SILNIK (2026-12-08, właściciel): Velivo Sonic i silnik Audio Balance są nasze – z innych programów (AudioBalance, Dolby, Silero…) wyciągamy wnioski, ale budujemy własny kod, bez cudzych modeli i bibliotek dźwięku.
-* SI W AUDIO BALANCE (2026-12-08, właściciel): SI nie może zaburzać Velivo Sonic – liczy obok toru dźwięku (kopia próbek, osobny wątek, niski priorytet, pomija gdy nie nadąża), bezpiecznik: >2 % procesora albo spóźnienie filtra = SI wyłączona do końca sesji; model w paczce, bez pobierania, bez nowych uprawnień, nic nie wysyła – tak, by Microsoft Store przyjął.
+* SI W AUDIO BALANCE (2026-12-08, właściciel): SI nie może zaburzać Velivo Sonic – liczy obok toru dźwięku (kopia próbek, osobny wątek, niski priorytet, pomija gdy nie nadąża), bezpiecznik: >2 % procesora albo filtr spóźniony >5 razy w minucie = SI wyłączona do końca sesji; model w paczce, bez pobierania, bez nowych uprawnień, nic nie wysyła – tak, by Microsoft Store przyjął.
 
 ## Wnioski (pamięć 3–5 dni)
 
@@ -496,6 +496,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 * 2026-12-08: klawiatura „tez” → „tezę” zamiast „też” (właściciel, kilka razy): „tez” jest w pełnym słowniku (dopełniacz od teza), więc poprawka pomijała je jako poprawne, a spacja dokańczała do „tezę”. Teraz słowo bez polskich znaków, którego zapis litera po literze to bardzo częste słowo z polskimi znakami (ranga < 300), dostaje to słowo (też, już) – Windows i telefon. Poprawne-ale-rzadkie słowo obok bardzo częstego – zawsze sprawdzaj zamiennik bez ogonków.
 * 2026-12-08: właściciel chciał opóźnienie 10 / 20 / 30 / 50 ms, a ja dwa razy proponowałem 15 ms zamiast zrobić; właściciel: „nie proponuj mi czegoś, czego nie oferuję – ja wiem, co mówię”. Gdy właściciel podaje konkretne wartości – robię dokładnie je; ryzyko mówię jednym zdaniem, bez zamienników.
 * 2026-12-08: dodając próg nowej SI klawiatury, zamiana „bn = 2 → 4” złapała też istniejący ContextFix (zmiana bez prośby) – złapane w diffie, cofnięte. Zamiana skryptem – zawsze z numerem linii, potem `git diff | grep '^-'`.
+* 2026-12-08: bezpiecznik SI Audio Balance wyłączał SI po jednym spóźnieniu filtra (zrzut właściciela), a filtr spóźnia się czasem także bez SI – teraz >5 w minucie, przełącznik odblokowuje. Bezpiecznik ustawiaj na objaw, który powoduje TA funkcja, nie na zdarzenie, które bywa i bez niej.
 * 2026-12-01: pogubiłem foldery budowy – właściciel buduje 1.24 w `D:\Velivo 1.24 folder dla claude`, 1.23 w `D:\Velivo 1.23 folder dla claude`; ja podałem komendy klonowania na pulpit (ścieżka z „ą” – Android nie buduje), dwa razy, i zmieniałem szukanie Javy bez możliwości uruchomienia skryptu. Komendy budowy zawsze dla tych dwóch folderów; ścieżka z polskimi literami = Android nie zbuduje. Java do budowy: `C:\Users\andro\.jdks\jbr-21.0.11` (Adoptium 21.0.12 bez java.exe).
 
 ## Zrobione (pamięć)
@@ -575,7 +576,7 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-08: 🧠 SI klawiatury, krok 1 (bez internetu, Windows i telefon, `KontekstSi`/`kontekstSi`): poprawne słowo niepasujące do Twojego zdania zamieniane na sąsiada o jedną literę, który po poprzednim słowie pisałeś ≥ 5 razy (wkurwia minie → mnie); para już użyta zostaje. Stanowisko: minie→mnie, to minie bez zmian, tez→też, slow→słów. Na sprzęcie niesprawdzone.
 
-* 2026-12-08: 🧠 SI w Audio Balance for Windows, krok A – tylko pomiar, dźwięk bez zmian (`audio-balance-windows/AbSi.cs`, własny model bez plików z zewnątrz, cechy klasyczne): mowa / muzyka / efekty / cisza; widżet (trzecia linia), Podgląd (tekst + pasek 60 s), Ustawienia „SI rozpoznaje treść” (`si`, domyślnie wł.); kopia próbek w wątku dźwięku, liczenie w osobnym wątku co 100 ms, bezpiecznik (>2 ms na 100 ms albo spóźnienie filtra = wyłączona do końca sesji). Stanowisko: 6 sztucznych próbek poprawnie, ~0,2 ms; na prawdziwych filmach i Windows niesprawdzone.
+* 2026-12-08: 🧠 SI w Audio Balance for Windows, krok A – tylko pomiar, dźwięk bez zmian (`audio-balance-windows/AbSi.cs`, własny model bez plików z zewnątrz, cechy klasyczne): mowa / muzyka / efekty / cisza; widżet (trzecia linia), Podgląd (tekst + pasek 60 s), Ustawienia „SI rozpoznaje treść” (`si`, domyślnie wł.); kopia próbek w wątku dźwięku, liczenie w osobnym wątku co 100 ms, bezpiecznik (>2 ms na 100 ms albo filtr spóźniony >5 razy w minucie = wyłączona do końca sesji, przełącznik odblokowuje). Stanowisko: 6 sztucznych próbek poprawnie, ~0,2 ms; na prawdziwych filmach i Windows niesprawdzone.
 
 ## Na potem (pomysły właściciela)
 

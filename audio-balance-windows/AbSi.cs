@@ -42,6 +42,15 @@ namespace Velivo
         }
         public void Stop() { dziala = false; Teraz = Rodzaj.Brak; }
         public void Bezpiecznik(string powod) { if (Wylaczona == null) { Wylaczona = powod; Stop(); } }
+        public void Odblokuj() => Wylaczona = null;   // ponowne włączenie przełącznikiem przez użytkownika
+        long spozOd; int spozN;
+        // filtr spóźnia się czasem także bez SI (start, przełączanie, chwilowe obciążenie) - wyłącz dopiero, gdy z SI spóźnia się często: >5 razy w minucie
+        public void Spoznienie(int n)
+        {
+            if (!dziala) return; long t = Environment.TickCount64;
+            if (t - spozOd > 60000) { spozOd = t; spozN = 0; }
+            if ((spozN += n) > 5) Bezpiecznik("filtr Velivo Sonic spóźnił się " + spozN + " razy w minucie");
+        }
 
         void Petla()
         {

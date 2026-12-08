@@ -13,6 +13,7 @@ namespace Velivo
         // (kopia src/AudioBalanceDynamicsUi.cs dla programu samodzielnego - zmiany przenoś w obie strony)
         // 🎚 ustawienia kompresora: domyślne (ab-kompresor) + własne dla filmu / kanału (ab-kompresor-zrodla: nazwa źródła → ustawienia), stosowane przy starcie źródła
         static string _abPreSrc; static bool _abPreSrcTv, _abPreSrcOwn;
+        internal static string AbPreZrodlo => _abPreSrc;   // program samodzielny: co teraz gra (SI zapisuje naukę dla tego programu)
         static Dictionary<string, string> AbPreSrcLoad()
         {
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

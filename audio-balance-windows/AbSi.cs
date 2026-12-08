@@ -20,6 +20,20 @@ namespace Velivo
         public readonly byte[] Hist = new byte[600]; public int HistPos;   // ostatnie 60 s (co 100 ms) - pasek w oknie
         public static string Znak(Rodzaj r) => r switch { Rodzaj.Mowa => "🗣 " + L.T("mowa"), Rodzaj.Muzyka => "🎵 " + L.T("muzyka"), Rodzaj.Efekty => "💥 " + L.T("efekty"), Rodzaj.Cisza => "· · · " + L.T("cisza"), _ => "" };
         public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : "SI: " + Znak(Teraz) + " " + Pewnosc + " %";
+        // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie
+        public volatile string Program;   // ustawiane z okna (co gra)
+        public readonly System.Collections.Generic.Dictionary<string, double[]> Wiedza = new System.Collections.Generic.Dictionary<string, double[]>();
+        static string Plik => System.IO.Path.Combine(App.DataDir, "si-nauka.json");
+        long zapis;
+        public void Wczytaj() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double[]>>(System.IO.File.ReadAllText(Plik)); if (d != null) lock (Wiedza) foreach (var kv in d) if (kv.Value?.Length == 5) Wiedza[kv.Key] = kv.Value; } catch (Exception) { } }
+        void Ucz(Rodzaj r)
+        {
+            var pr = Program; if (pr == null || r == Rodzaj.Brak) return;
+            lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) Wiedza[pr] = a = new double[5]; a[(int)r] += 0.1; }
+            long t = Environment.TickCount64; if (t - zapis < 60000) return; zapis = t;
+            try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
+        }
+        public void Zapomnij() { lock (Wiedza) Wiedza.Clear(); try { System.IO.File.Delete(Plik); } catch (Exception) { } }
         readonly Rodzaj[] glos = new Rodzaj[5]; int gi;
 
         // wątek dźwięku: stereo 48 kHz → mono 16 kHz (średnia z 3), bez blokad i bez alokacji
@@ -64,7 +78,7 @@ namespace Velivo
                 var (r, p) = Klasyfikuj(okno, rms, zcr);
                 glos[gi++ % glos.Length] = r; int n = 0; foreach (var g in glos) if (g == r) n++;
                 if (n >= 3 || Teraz == Rodzaj.Brak) { Teraz = r; Pewnosc = p; }   // większość z 0,5 s – bez migania
-                Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
+                Ucz(Teraz); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
                 czasMs += sw.Elapsed.TotalMilliseconds; if (++czasN == 50)
                 {   // bezpiecznik co 5 s: >2 % rdzenia (2 ms na 100 ms)
                     if (czasMs / czasN > 2) Bezpiecznik("SI liczyła za długo (" + (czasMs / czasN).ToString("0.0") + " ms na 100 ms)");

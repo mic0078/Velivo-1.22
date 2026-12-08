@@ -470,7 +470,7 @@ namespace Velivo
             if (cp is Expander exq) { exq.Header = new TextBlock { Text = L.T("🎚 Kompresor wstępny"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg }; }
             comp.Children.Add(cp);
             var vst = new StackPanel(); vst.Children.Add(Head(L.T("🎛 Wtyczki VST3"))); vst.Children.Add(mw.VstPanel(win, Fg, Dim, (t, a2) => Mk(t, a2)));
-            var right = new StackPanel(); var c3 = Card(comp); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); c5.Margin = new Thickness(0); right.Children.Add(c5);
+            var right = new StackPanel(); var c3 = Card(comp); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); c5.Margin = new Thickness(0); right.Children.Add(c5); var c6 = Card(SiPanel()); c6.Margin = new Thickness(0, 10, 0, 0); right.Children.Add(c6);
             Grid.SetColumn(right, 1); cols.Children.Add(right);
             void Fill() { double free = right.ActualHeight - (left.ActualHeight - live.Extra); if (Math.Abs(free - live.Extra) > 2) live.Extra = free; }   // kolumny równej wysokości - bez pustego miejsca na dole
             right.SizeChanged += (s3, e3) => Fill(); left.SizeChanged += (s3, e3) => Fill();
@@ -484,9 +484,42 @@ namespace Velivo
             Status();
         }
 
+        // 🧠 panel SI: co słyszy teraz, czego się nauczyła o programach, jak reaguje
+        TextBlock siTeraz, siProg, siInne; long siOdsw;
+        UIElement SiPanel()
+        {
+            var p = new StackPanel(); p.Children.Add(Head(L.T("🧠 SI – co słyszy i czego się nauczyła")));
+            TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
+            siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
+            T(Dim, 11).Text = L.T("Jak reaguje: na razie tylko obserwuje i uczy się – dźwięk bez zmian. W następnym kroku: mowa → dialog trzymany na celu LUFS, muzyka → bez podciągania, efekty → szybkie ściszanie wybuchów.");
+            var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI nauczyła się o programach?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa zapamiętane statystyki SI dla wszystkich programów."));
+            z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
+            eng.Si.Wczytaj(); return p;
+        }
+        static string SiProc(double[] a)
+        {
+            double s = a[1] + a[2] + a[3] + a[4]; if (s < 1) return L.T("jeszcze za mało");
+            string P(int i, string n) => n + " " + Math.Round(100 * a[i] / s) + " %";
+            return P(2, "🗣 " + L.T("mowa")) + " · " + P(3, "🎵 " + L.T("muzyka")) + " · " + P(4, "💥 " + L.T("efekty")) + " · " + P(1, L.T("cisza"));
+        }
+        void SiTick()
+        {
+            var si = eng.Si; si.Program = MainWindow.AbPreZrodlo;
+            if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
+            siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
+            var pr = si.Program; double[] a = null; var inne = new List<string>();
+            lock (si.Wiedza)
+            {
+                if (pr != null) si.Wiedza.TryGetValue(pr, out a);
+                foreach (var kv in si.Wiedza.OrderByDescending(x => x.Value.Sum()).Take(4)) if (kv.Key != pr) inne.Add(kv.Key + " (" + Math.Round(kv.Value.Sum() / 60) + L.T(" min): ") + SiProc(kv.Value));
+            }
+            siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(a.Sum() / 60) + L.T(" min: ") + SiProc(a));
+            siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
+        }
+
         void Tick()
         {
-            widget?.Tick();
+            widget?.Tick(); SiTick();
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
             { var ic = AbIcon.Frame(eng.Running && eng.Gra && !eng.Proc.Bypass ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
             if (quietSrc != null && quietShown != MainWindow.AbQuietSrc) { quietShown = MainWindow.AbQuietSrc; var q0 = quietShown; quietSrc.IsEnabled = q0 != null; quietSrc.Content = q0 == null ? L.T("📌 Zapamiętaj dla programu (nic nie gra)") : L.T("📌 Zawsze dla: ") + q0; quietSrc.IsChecked = MainWindow.AbQuietFor(q0); }

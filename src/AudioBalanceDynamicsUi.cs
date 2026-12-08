@@ -28,7 +28,7 @@ namespace Velivo
         static bool? _abPreAnyOn;   // zapamiętane - AbWanted woła to nawet 50×/s; liczone od nowa po każdym zapisie ustawień
         internal static bool AbPreAnyOn { get { if (_abPreAnyOn == null) { bool any = AbPreDef().IsEnabled; if (!any) foreach (var v in AbPreSrcLoad().Values) if (DynParams.Load(v).IsEnabled) { any = true; break; } _abPreAnyOn = any; } return _abPreAnyOn.Value; } }
         // 🎚 kompresor domyślny: zapisany albo (czyste ustawienia) domyślny programu (AbPreStartDef: Velivo - z trybu Lekko / Normalnie / Noc, wyłączony; Audio Balance for Windows - ustawienia właściciela, włączony)
-        static DynParams AbPreDef() { var s = GetPref("ab-kompresor"); return string.IsNullOrWhiteSpace(s) ? AbPreStartDef() : DynParams.Load(s); }
+        internal static DynParams AbPreDef() { var s = GetPref("ab-kompresor"); return string.IsNullOrWhiteSpace(s) ? AbPreStartDef() : DynParams.Load(s); }
         static void AbPreSetDefault(DynParams p) { SetPref("ab-kompresor", p.Save()); _abPreAnyOn = null; }
         // 🎚 wybór trybu Lekko / Normalnie / Noc ustawia też kompresor (domyślny; własne ustawienia filmu / kanału zostają); otwarty panel pokazuje nowe wartości
         internal static Action<DynParams, string> _abPreUi;
@@ -41,10 +41,11 @@ namespace Velivo
         internal static void AbPreApplyFor(string src, bool tv)
         {
             _abPreSrc = string.IsNullOrWhiteSpace(src) ? null : src.Trim(); _abPreSrcTv = tv;
-            string own = null; _abPreSrcOwn = _abPreSrc != null && AbPreSrcLoad().TryGetValue(_abPreSrc, out own);
-            AbProc.Pre.Params = (_abPreSrcOwn ? DynParams.Load(own) : AbPreDef());
+            AbProc.Pre.Params = AbPreTeraz();
             AbProc.QuietOn = AbQuietGlobal || AbQuietFor(_abPreSrc);   // 🔈 bardzo ciche nagrania: wszędzie (włącznik) albo tylko dla zapamiętanych filmów / kanałów / programów
         }
+        // 🎚 kompresor, który obowiązuje teraz: własne ustawienia grającego filmu / kanału / programu albo domyślny (ustawia też _abPreSrcOwn)
+        internal static DynParams AbPreTeraz() { string own = null; _abPreSrcOwn = _abPreSrc != null && AbPreSrcLoad().TryGetValue(_abPreSrc, out own); return _abPreSrcOwn ? DynParams.Load(own) : AbPreDef(); }
         // 🔈 lista materiałów, które potrzebują „Bardzo ciche nagrania” (domyślnie wyłączone - włączane dla konkretnego filmu / kanału / programu)
         static bool AbWide => true;   // suwaki w dwóch kolumnach, niższe wskaźniki - ten sam wygląd w Velivo i w programie samodzielnym
         internal static bool AbQuietGlobal => (GetPref("ab-cichy") ?? AbQuietDef) == "1";   // domyślnie: Velivo wyłączone, Audio Balance for Windows włączone (AbQuietDef w każdym programie)

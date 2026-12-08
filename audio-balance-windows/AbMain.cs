@@ -30,6 +30,7 @@ namespace Velivo
         public AbMain(bool hidden)
         {
             try { if (File.Exists(SetFile)) set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }
+            MainWindow.Host = this;   // wspólny kod kompresora i bardzo cichych (Configure przy starcie) czyta ustawienia przez Host - musi być ustawiony przed Apply
             try { File.Delete(Path.Combine(App.DataDir, "lektor-wyjscie.txt")); } catch (Exception) { }   // dawna droga lektora z pominięciem kabla - przy filtrze lektor gra zwyczajnie
             Apply();
             BuildWindow(); widget = new AbWidget(this); BuildTray();
@@ -323,7 +324,7 @@ namespace Velivo
             p.EqOn = EqWl; p.SetEq(EqDb());
             p.QuietOn = MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : CichyDbDef;
             p.QuietBelow = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qp) ? qp : CichyProgDef;
-            var pre = Get("kompresor"); p.Pre.Params = string.IsNullOrWhiteSpace(pre) ? MainWindow.AbPreStartDef() : DynParams.Load(pre);   // ten sam domyślny co panel kompresora (bez okna - statyczny, działa już przy starcie)
+            p.Pre.Params = p == eng.Proc ? MainWindow.AbPreTeraz() : MainWindow.AbPreDef();   // dźwięk Windows: własne ustawienia grającego programu albo domyślny (zmiana innego ustawienia nie może ich kasować); plik - domyślny
         }
 
         TextBlock filtrTxt;
@@ -434,7 +435,7 @@ namespace Velivo
             var left = new StackPanel { Margin = new Thickness(0, 0, 10, 0) }; left.Children.Add(c1); left.Children.Add(lower);
             { var qc = Card(QuietPanel()); qc.Margin = new Thickness(0, 10, 0, 0); left.Children.Add(qc); } cols.Children.Add(left);
             // 🎚 kompresor wstępny i 🎛 VST3 z Velivo (ten sam kod)
-            MainWindow.Host = this; MainWindow.AbPreNoSrc = false; MainWindow.AbPreApps = true; var mw = new MainWindow();   // własne ustawienia kompresora dla programu, który gra (jak filmy i kanały w Velivo)
+            MainWindow.AbPreNoSrc = false; MainWindow.AbPreApps = true; var mw = new MainWindow();   // własne ustawienia kompresora dla programu, który gra (jak filmy i kanały w Velivo)
             var comp = new StackPanel(); var cp = mw.AbPrePanel(Fg, Dim, (t, a2) => Mk(t, a2));
             if (cp is Expander exq) { exq.Header = new TextBlock { Text = L.T("🎚 Kompresor wstępny"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg }; }
             comp.Children.Add(cp);

@@ -30,7 +30,7 @@ namespace Velivo
         {
             if (q.IsAddingCompleted) return;
             var c = new float[n]; for (int i = 0; i < n; i++) c[i] = buf[off + i];   // element po elemencie (NAudio może podać WaveBuffer)
-            if (q.TryAdd(c)) Interlocked.Add(ref Frames, n / 2);
+            try { if (q.TryAdd(c)) Interlocked.Add(ref Frames, n / 2); } catch (InvalidOperationException) { }   // nagranie właśnie zatrzymane (Dispose między sprawdzeniem a dodaniem) - wyjątek zatrzymałby wątek dźwięku
         }
         public void Dispose() { q.CompleteAdding(); th.Join(5000); }
     }

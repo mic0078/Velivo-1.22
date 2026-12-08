@@ -122,7 +122,7 @@ namespace Velivo
                     : L.T("źródło ") + AbEngine.Zrodlo(p).ToString("0.0") + " LUFS\n" + L.T("korekta ") + (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB = " + L.T("wyrównanie ") + p.GainDb.ToString("+0.0;-0.0;0.0") + (p.Pre.Params.IsEnabled ? L.T(", kompresor: podbicie ") + p.Pre.MakeupNowDb.ToString("+0.0;-0.0;0.0") + L.T(", ściszanie ") + Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0") : "") + "\n" + L.T("WYNIK (LUFS): ") + AbEngine.Wynik(p).ToString("0.0");
                 info.Text += "\n" + L.T("Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu");
             };
-            w.Closed += (s, e) => tm.Stop(); tm.Start(); w.Show();
+            var ten = w; w.Closed += (s, e) => { tm.Stop(); if (ReferenceEquals(w, ten)) w = null; }; tm.Start(); w.Show();   // zamknięty inaczej niż z menu (Alt+F4) - następne „pokaż” tworzy nowy, zamiast wołać Show na zamkniętym oknie (wyjątek)
         }
     }
 }

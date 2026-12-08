@@ -81,6 +81,7 @@ static bool JestFloat(const WAVEFORMATEX* f)
 class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects2
 {
     LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false, zastepczy = false; float gZast = 1.0f; LONG dPrev = 0;
+    ULONGLONG ostatni = 0; LONGLONG swiezeOd = 0; UINT32 cisza = 0;   // linia opóźniająca po ciszy: ostatnie wywołanie, od którego miejsca dane są nowe, ile ciszy już podano
     HANDLE mapa = nullptr, zdarzenie = nullptr; Most* most = nullptr;
     void Otworz()
     {   // poza wątkiem dźwięku (LockForProcess): pamięć i zdarzenie dostępne dla Audio Balance użytkownika (także niższy poziom integralności)
@@ -165,7 +166,12 @@ public:
     {
         if (nIn < 1 || nOut < 1) return;
         APO_CONNECTION_PROPERTY* we = ppIn[0]; APO_CONNECTION_PROPERTY* wy = ppOut[0];
-        if (we->u32BufferFlags == BUFFER_SILENT) { wy->u32ValidFrameCount = we->u32ValidFrameCount; wy->u32BufferFlags = BUFFER_SILENT; return; }
+        if (we->u32BufferFlags == BUFFER_SILENT)
+        {   // 🔇 cisza przy włączonym opóźnieniu: linia opóźniająca dostaje zera - koniec dźwięku dogrywa się do końca, a następny dźwięk nie zaczyna się starym ogonem
+            UINT32 nc = we->u32ValidFrameCount;
+            if (opozniony && Przez(nullptr, reinterpret_cast<float*>(wy->pBuffer), nc)) { wy->u32ValidFrameCount = nc; wy->u32BufferFlags = BUFFER_VALID; return; }
+            wy->u32ValidFrameCount = nc; wy->u32BufferFlags = BUFFER_SILENT; return;
+        }
         UINT32 n = we->u32ValidFrameCount; const float* in = reinterpret_cast<const float*>(we->pBuffer); float* out = reinterpret_cast<float*>(wy->pBuffer);
         if (Przez(in, out, n)) { wy->u32ValidFrameCount = n; wy->u32BufferFlags = BUFFER_VALID; return; }
         if (we->pBuffer != wy->pBuffer) CopyMemory(out, in, (size_t)n * kanaly * sizeof(float));   // bez Audio Balance - dźwięk bez zmian
@@ -183,6 +189,7 @@ public:
 
 private:
     // 🔗 przez Audio Balance (tylko stereo): wejście do pierścienia, wyjście sprzed „opoznienie” ramek - przetworzone, a gdy Audio Balance nie zdążył, oryginał z tego samego miejsca (stałe opóźnienie, bez skoków)
+    //    in == nullptr: cisza od Windows (BUFFER_SILENT) - do pierścienia idą zera, dopóki opóźniony dźwięk się nie dogra
     bool Przez(const float* in, float* out, UINT32 n)
     {
         Most* m = most; if (!m || kanaly != 2 || n == 0 || n > PIERSCIEN / 4) return false;
@@ -190,18 +197,22 @@ private:
         if (w != ja) { if (w != 0 && teraz - (ULONGLONG)m->filtrTik < 500) return false; if (InterlockedCompareExchange64(&m->wlasciciel, ja, w) != w) return false; }
         float* wej = reinterpret_cast<float*>(reinterpret_cast<BYTE*>(m) + sizeof(Most)); float* wyj = wej + PIERSCIEN * 2;
         LONGLONG p = m->wejscie;
-        for (UINT32 i = 0; i < n; i++) { UINT32 k = (UINT32)((p + i) & (PIERSCIEN - 1)); wej[2 * k] = in[2 * i]; wej[2 * k + 1] = in[2 * i + 1]; }
+        LONG d = m->opoznienie; if (d < (LONG)n || d > (LONG)(PIERSCIEN / 2)) d = 1440;
+        if (!in) { if (cisza >= (UINT32)d + n) return false; cisza += n; } else cisza = 0;   // cisza dłuższa niż opóźnienie - wszystko już dograne, dalej zwykła cisza Windows
+        // ⏸ przerwa (Windows zatrzymał dźwięk, filtr nie był wołany): ostatnie „d” ramek pierścienia to stary ogon sprzed przerwy - zera, a do „swiezeOd” dźwięk tylko z wejścia (bez starego wyjścia Audio Balance)
+        if (opozniony && ostatni != 0 && teraz - ostatni > 200) { for (LONG i = 1; i <= d; i++) { UINT32 k = (UINT32)((p - i) & (PIERSCIEN - 1)); wej[2 * k] = wej[2 * k + 1] = 0; } swiezeOd = p; }
+        ostatni = teraz;
+        for (UINT32 i = 0; i < n; i++) { UINT32 k = (UINT32)((p + i) & (PIERSCIEN - 1)); wej[2 * k] = in ? in[2 * i] : 0; wej[2 * k + 1] = in ? in[2 * i + 1] : 0; }
         m->czestotliwosc = (LONG)czest; m->kanaly = (LONG)kanaly; MemoryBarrier(); m->wejscie = p + n; m->filtrTik = (LONGLONG)teraz;
         if (zdarzenie) SetEvent(zdarzenie);
-        LONG d = m->opoznienie; if (d < (LONG)n || d > (LONG)(PIERSCIEN / 2)) d = 1440;
         LONGLONG s = p + n - d; bool ab = m->abWlaczony && teraz - (ULONGLONG)m->abTik <= 500 && s >= 0;   // Audio Balance działa - dźwięk przetworzony, o stałe opóźnienie później
         if (!ab && (!opozniony || s < 0)) { opozniony = false; return false; }   // Audio Balance nie działa - bez opóźnienia, bez zmian
         // nie zdążył = kawałek zastępczy: oryginał z tego samego miejsca w głośności przetworzonego (gZast) - bez skoku poziomu; powrót przenika się w 5 ms
         LONG dStare = dPrev; dPrev = d; bool zmD = ab && opozniony && dStare != 0 && dStare != d && p + n - dStare >= 0;   // zmiana opóźnienia w oknie Audio Balance - przenikanie ze starego miejsca w nowe
-        bool gotowe = ab && !zmD && m->wyjscie >= s + n; const float* zrodlo = gotowe ? wyj : wej;
+        bool gotowe = ab && !zmD && s >= swiezeOd && m->wyjscie >= s + n; const float* zrodlo = gotowe ? wyj : wej;
         if (!ab) gZast = 1.0f;
         float g = ab && !gotowe ? gZast : 1.0f;
-        if (ab && !gotowe && !zastepczy && !zmD) InterlockedIncrement(&m->spoznienia);
+        if (ab && !gotowe && !zastepczy && !zmD && in && s >= swiezeOd) InterlockedIncrement(&m->spoznienia);
         UINT32 pp = gotowe && zastepczy ? (n < 240 ? n : 240) : 0;   // powrót z zastępczego - przenikanie
         // 🔇 przejście bez trzasku: przy włączeniu/wyłączeniu Audio Balance dźwięk przenika się w jednym bloku (bez skoku o opóźnienie)
         bool zmiana = ab != opozniony; opozniony = ab; zastepczy = ab && !gotowe;
@@ -212,7 +223,7 @@ private:
             if (gotowe) { float wl = wej[2 * k], wr = wej[2 * k + 1]; eW += (double)wl * wl + (double)wr * wr; eP += (double)l * l + (double)r * r;
                 if (i < pp) { float t = (i + 1.0f) / (pp + 1); l = wl * gZast * (1 - t) + l * t; r = wr * gZast * (1 - t) + r * t; } }
             if (zmD) { UINT32 k2 = (UINT32)((p + n - dStare + i) & (PIERSCIEN - 1)); float t = (i + 1.0f) / n; l = wej[2 * k2] * g * (1 - t) + l * t; r = wej[2 * k2 + 1] * g * (1 - t) + r * t; }
-            if (zmiana) { float t = (i + 1.0f) / n; if (!ab) t = 1.0f - t; l = in[2 * i] * (1 - t) + l * t; r = in[2 * i + 1] * (1 - t) + r * t; }
+            if (zmiana) { float t = (i + 1.0f) / n; if (!ab) t = 1.0f - t; float il = in ? in[2 * i] : 0, ir = in ? in[2 * i + 1] : 0; l = il * (1 - t) + l * t; r = ir * (1 - t) + r * t; }
             out[2 * i] = l; out[2 * i + 1] = r;
         }
         if (gotowe && eW > 1e-7 * n) { float q = (float)sqrt(eP / eW); if (q > 16.0f) q = 16.0f; if (q < 0.01f) q = 0.01f; gZast += (q - gZast) * 0.3f; }   // stosunek przetworzony/oryginał - głośność kawałka zastępczego

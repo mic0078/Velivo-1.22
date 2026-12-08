@@ -48,7 +48,7 @@ namespace Velivo
 
         public static (string id, string name) DefaultOutput()
         {
-            try { var d = new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); return (d.ID, d.FriendlyName); } catch (Exception) { return (null, null); }
+            try { using var en = new MMDeviceEnumerator(); using var d = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); return (d.ID, d.FriendlyName); } catch (Exception) { return (null, null); }
         }
         // 🎮 która aplikacja gra teraz (najgłośniejsza sesja dźwięku na domyślnych głośnikach / słuchawkach) - do osobnych ustawień kompresora dla programu
         static readonly string[] NotApps = { "VelivoAudioBalance", "SnippingTool", "ScreenClippingHost", "ScreenSketch", "GameBar", "obs64", "ShareX", "audiodg", "SystemSounds" };
@@ -56,10 +56,10 @@ namespace Velivo
         {
             try
             {
-                using var dev = new MMDeviceEnumerator().GetDevice(devId); var ss = dev.AudioSessionManager.Sessions; string best = null; float bp = 0.003f;
+                using var en = new MMDeviceEnumerator(); using var dev = en.GetDevice(devId); var ss = dev.AudioSessionManager.Sessions; string best = null; float bp = 0.003f;   // co 2 s - obiekty COM zwalniane od razu, nie czekają na sprzątanie pamięci
                 for (int i = 0; i < ss.Count; i++)
                 {
-                    var x = ss[i]; float pk = x.AudioMeterInformation.MasterPeakValue; if (pk <= bp) continue;
+                    using var x = ss[i]; float pk = x.AudioMeterInformation.MasterPeakValue; if (pk <= bp) continue;
                     string n = null; try { n = System.Diagnostics.Process.GetProcessById((int)x.GetProcessID).ProcessName; } catch (Exception) { }
                     if (string.IsNullOrEmpty(n) || Array.Exists(NotApps, x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) continue;   // nagrywanie ekranu i dźwięki systemu to nie „program, który gra”
                     best = n; bp = pk;
@@ -74,10 +74,10 @@ namespace Velivo
         {
             try
             {
-                using var dev = new MMDeviceEnumerator().GetDevice(devId); var ss = dev.AudioSessionManager.Sessions;
+                using var en = new MMDeviceEnumerator(); using var dev = en.GetDevice(devId); var ss = dev.AudioSessionManager.Sessions;
                 for (int i = 0; i < ss.Count; i++)
                 {
-                    var x = ss[i]; if (x.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive || x.AudioMeterInformation.MasterPeakValue < 0.0003f) continue;
+                    using var x = ss[i]; if (x.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive || x.AudioMeterInformation.MasterPeakValue < 0.0003f) continue;
                     string n = null; try { n = System.Diagnostics.Process.GetProcessById((int)x.GetProcessID).ProcessName; } catch (Exception) { }
                     if (n != null && Array.Exists(Odtwarzacze, o => o.Equals(n, StringComparison.OrdinalIgnoreCase))) return true;
                 }
@@ -88,24 +88,24 @@ namespace Velivo
         // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
-        System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog;
+        System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog; volatile int mostGen;   // mostGen - numer bieżącego wątku mostu: stary wątek po ponownym starcie kończy się, zamiast przetwarzać razem z nowym
         public volatile int OpozMost = 1440;   // ⏱ opóźnienie dźwięku w ramkach (20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie
         bool StartFiltr()
         {
             Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();
-            mostTh = new System.Threading.Thread(Most) { IsBackground = true, Name = "Audio Balance – Velivo Sonic" }; mostTh.Start();
+            int gen = ++mostGen; mostTh = new System.Threading.Thread(() => Most(gen)) { IsBackground = true, Name = "Audio Balance – Velivo Sonic" }; mostTh.Start();
             lekTm = new System.Threading.Timer(_ => LekTick(), null, 0, 100);   // 🗣 łącze z lektorem i suwakiem głośności odtwarzacza Velivo
             App.LogInfo("Audio Balance: Velivo Sonic (APO)");
             return true;
         }
-        void Most()
+        void Most(int gen)
         {
             RtThread();
             System.IO.MemoryMappedFiles.MemoryMappedFile mm = null; System.IO.MemoryMappedFiles.MemoryMappedViewAccessor v = null; System.Threading.EventWaitHandle ev = null;
             var tmp = new float[2 * 4096]; long wyj = -1; long ostatni = 0, spozLog = 0; int spozBylo = -1, spozSuma = 0; float pre = 1, post = 1;
             try
             {
-                while (Running && Filtr)
+                while (Running && Filtr && gen == mostGen)
                 {
                     if (v == null)
                     {   // pamięć tworzy filtr, gdy Windows otworzy urządzenie (coś gra) - do tego czasu czekamy
@@ -125,8 +125,8 @@ namespace Velivo
                     v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
                     if (Environment.TickCount64 - tik > 1000) { FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
                     if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
-                    if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = wej; v.Write(24, wyj); }   // start albo przerwa - od bieżącego miejsca
-                    while (wyj < wej)
+                    if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = Math.Max(0, wej - OpozMost); v.Write(24, wyj); }   // start albo przerwa: od miejsca, które filtr zagra jako następne (wej - opóźnienie) - nigdy „gotowe” dla miejsc, których ten program nie przetworzył (stare dane w pierścieniu = trzask)
+                    while (wyj < wej && gen == mostGen)
                     {
                         int n = (int)Math.Min(4096, wej - wyj), k = (int)(wyj & (Pier - 1)), a = Math.Min(n, Pier - k);
                         v.ReadArray(128 + (long)k * 8, tmp, 0, a * 2); if (a < n) v.ReadArray(128, tmp, a * 2, (n - a) * 2);
@@ -148,7 +148,7 @@ namespace Velivo
                 }
             }
             catch (Exception ex) { App.LogError(ex); FiltrStan = L.T("błąd filtra: ") + ex.Message; }
-            finally { try { v?.Write(48, 0); } catch (Exception) { } try { v?.Dispose(); mm?.Dispose(); ev?.Dispose(); } catch (Exception) { } }
+            finally { try { if (gen == mostGen || !Running) v?.Write(48, 0); } catch (Exception) { } try { v?.Dispose(); mm?.Dispose(); ev?.Dispose(); } catch (Exception) { } }   // stary wątek (po ponownym starcie) nie wyłącza przetwarzania nowemu
         }
 
         public bool Start()
@@ -160,7 +160,7 @@ namespace Velivo
 
         public void Stop()
         {
-            Running = false; Filtr = false; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
+            Running = false; Filtr = false; mostGen++; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
             var lt = lekTm; lekTm = null; try { lt?.Dispose(); } catch (Exception) { } plVol = 1;
         }
         public void Dispose() => Stop();

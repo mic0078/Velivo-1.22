@@ -40,9 +40,9 @@ namespace VelivoSchowek
         static string Skrot(byte[] b) { using (var h = System.Security.Cryptography.SHA256.Create()) return Convert.ToBase64String(h.ComputeHash(b)); }
 
         // Ctrl+C na tym komputerze (wołane z wątku okna)
-        internal static void Nowy()
+        internal static void Nowy() => Ponow(NowyRaz, "schowek: ");
+        static void NowyRaz()
         {
-            try
             {
                 var d = Clipboard.GetDataObject(); if (d == null) return;
                 if (d.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || d.GetDataPresent("Clipboard Viewer Ignore")) return;   // hasło / prośba programu
@@ -61,7 +61,6 @@ namespace VelivoSchowek
                     Dodaj(new Wpis_ { Typ = "png", Tekst = "Obraz " + img.PixelWidth + "×" + img.PixelHeight, Zrodlo = Siec.MojaNazwa }, png, true);
                 }
             }
-            catch (Exception ex) { Log.Pisz("schowek: " + ex.Message); }   // schowek zajęty przez inny program - pomijam
         }
 
         static void Dodaj(Wpis_ w, byte[] png, bool wyslij)
@@ -113,15 +112,23 @@ namespace VelivoSchowek
         }
         internal static string Krotko(string t, int n) { t = (t ?? "").Replace("\r", " ").Replace("\n", " ").Trim(); return t.Length > n ? t.Substring(0, n) + "…" : t; }
 
-        internal static void DoSchowka(Wpis_ w)
+        // schowek Windows bywa chwilowo zajęty przez inny program (CLIPBRD_E_CANT_OPEN) – ponowienie w tle, do 8 razy co 150 ms, okno nie czeka
+        static bool Zajety(Exception ex) => ex is System.Runtime.InteropServices.COMException c && c.HResult == unchecked((int)0x800401D0);
+        static async void Ponow(Action a, string co)
         {
-            try
+            for (int i = 0; ; i++)
+                try { a(); return; }
+                catch (Exception ex) when (Zajety(ex) && i < 7) { await System.Threading.Tasks.Task.Delay(150); }
+                catch (Exception ex) { Log.Pisz(co + ex.Message); return; }
+        }
+        internal static void DoSchowka(Wpis_ w) => Ponow(() => DoSchowkaRaz(w), "do schowka: ");
+        static void DoSchowkaRaz(Wpis_ w)
+        {
             {
                 if (w.Typ == "png") { var p = Path.Combine(ObrazyDir, w.Plik); if (!File.Exists(p)) return; var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(p); bi.EndInit(); ostatni = Skrot(File.ReadAllBytes(p)); Clipboard.SetImage(bi); }
                 else if (w.Typ == "plik") { if (!File.Exists(w.Sciezka) && !Directory.Exists(w.Sciezka)) return; var l = new System.Collections.Specialized.StringCollection { w.Sciezka }; ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(w.Sciezka)); Clipboard.SetFileDropList(l); }   // Ctrl+V wkleja plik
                 else { ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(w.Tekst)); Clipboard.SetText(w.Tekst); }
             }
-            catch (Exception ex) { Log.Pisz("do schowka: " + ex.Message); }
         }
         internal static void Usun(Wpis_ w) { lock (zamek) Historia.Remove(w); if (w.Plik != null) try { File.Delete(Path.Combine(ObrazyDir, w.Plik)); } catch (Exception) { } Zapisz(); Zmiana?.Invoke(); }
         internal static void Przypnij(Wpis_ w) { w.Pin = !w.Pin; Zapisz(); Zmiana?.Invoke(); }

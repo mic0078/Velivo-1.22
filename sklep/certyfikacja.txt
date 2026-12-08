@@ -5,13 +5,5 @@ Polityka prywatności (Store listing → Privacy policy URL):
 ==== Velivo Echo Sync – Submission options → Notes for certification ====
 Removed the restricted capability unvirtualizedResources as requested. The app stores its data in the package's private AppData. runFullTrust is required because Velivo Echo Sync is a desktop (WPF) app that synchronizes user folders on local and network drives. No account or sign-in is needed. To test: click "+ New", choose a source and a target folder, then "Analyze" and "Synchronize".
 
-==== Velivo Audio Balance – Submission options → Notes for certification ====
-Velivo Audio Balance is a desktop (WPF) loudness normalizer (EBU R128 / ITU-R BS.1770) for all system audio. No account or sign-in is needed.
-- runFullTrust: desktop app using WASAPI audio.
-- Velivo Sonic is our own proprietary audio engine (an audio processing object, APO), designed and written by the publisher (MichAel) – not a third-party driver. It plays the role usually taken by a virtual audio cable, but works inside the Windows audio engine, so no extra virtual sound device or driver is installed, the user keeps their normal speakers as the default output, and the added delay is only 10–50 ms.
-- microphone: used only to receive audio from Velivo Sonic; no physical microphone is recorded. Audio is processed live in memory and never sent anywhere.
-- allowElevation: the APO is registered for the user's speakers only after the user clicks "Turn on Velivo Sonic" and accepts the Windows administrator (UAC) prompt; the app itself always runs unelevated. The APO can be removed from the app at any time and is removed by the bundled tool (VelivoApoInstalator.exe --usun-wszystkie).
-To test: start the app, click "Turn on Velivo Sonic" and accept UAC, then play any audio (e.g. a YouTube video in a browser); the meters and the "CHANGE" tile show the loudness correction. Without enabling the filter, the app shows the live levels of the default speakers.
-
-==== Restricted capability justification (allowElevation) – pole w Packages / Submission options ====
-Velivo Audio Balance installs Velivo Sonic – its own proprietary audio engine (audio processing object, APO), designed and written by the publisher MichAel – into the Windows audio engine so it can normalize loudness of all system audio. Registering an APO requires writing to HKLM (audio endpoint FxProperties and COM registration), which is only possible with administrator rights. Elevation is requested once, only after an explicit user click, via a separate helper (VelivoApoInstalator.exe); the main app never runs elevated. Support contact: (wpisz adres e-mail albo stronę).
+==== Velivo Audio Balance ====
+Wszystkie teksty (opis PL i EN, notatki dla testerów, uzasadnienie allowElevation): sklep/AudioBalance/do-wklejenia.txt

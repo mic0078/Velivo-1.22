@@ -1,0 +1,118 @@
+==== POLISH (Poland) ====
+
+[Description]
+Velivo Audio Balance wyrównuje głośność całego dźwięku Windows – filmy, seriale, telewizja w przeglądarce, YouTube, gry i muzyka grają równo, bez ciągłego sięgania po pokrętło.
+
+Działa jak w studiu dźwiękowym: pomiar głośności według standardu EBU R128 / ITU-R BS.1770, klasyczny kompresor i ochrona przed przesterowaniem. Ciche dialogi stają się wyraźne, głośne wybuchy i reklamy przestają zaskakiwać – a dynamika i detale zostają, bez „pompowania”.
+
+Velivo Sonic – własny silnik dźwięku Velivo, wpięty wprost w głośniki i słuchawki Windows. Nie wymaga wirtualnego kabla ani dodatkowego urządzenia dźwiękowego, głośniki zostają domyślnym wyjściem, a opóźnienie to tylko 10–50 ms.
+
+Możliwości:
+• Cel głośności do wyboru (zalecane −20 LUFS) i siła wyrównania: Lekko, Normalnie, Noc.
+• Kompresor z gotowymi zestawami i własnymi ustawieniami, także osobno dla każdego programu.
+• Korektor 10-pasmowy z 16 rodzajami brzmienia.
+• Podbicie bardzo cicho nagranych filmów.
+• Wtyczki VST3 w łańcuchu dźwięku.
+• Nagrywanie poprawionego dźwięku do pliku WAV.
+• Okrągły widżet na pulpicie w czterech kształtach – korekta i głośność na bieżąco.
+• Przycisk „Bez przetwarzania” do porównania z oryginałem.
+• Opóźnienie 10 / 20 / 30 / 50 ms – od mocnych do słabszych komputerów.
+• Start z Windows i praca w tle przy zegarze.
+
+Prywatność: dźwięk jest przetwarzany na bieżąco w pamięci komputera. Nic nie jest wysyłane do internetu, nie trzeba konta.
+
+[What's new]
+Pierwsze wydanie w Microsoft Store.
+
+[Product features - każda linia osobno]
+Równa głośność całego dźwięku Windows
+Pomiar według EBU R128 / ITU-R BS.1770
+Własny silnik Velivo Sonic – bez wirtualnego kabla
+Kompresor i korektor 10-pasmowy z 16 brzmieniami
+Wtyczki VST3
+Widżet na pulpicie
+Opóźnienie od 10 ms
+Bez konta, bez wysyłania danych do internetu
+
+[Short description]
+Równa głośność całego dźwięku Windows – filmy, gry, muzyka. Standard EBU R128, kompresor, korektor i własny silnik Velivo Sonic bez wirtualnego kabla.
+
+[Search terms - każde osobno]
+głośność
+normalizacja
+LUFS
+kompresor
+korektor
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+Velivo Audio Balance evens out the loudness of all Windows sound – movies, series, TV in the browser, YouTube, games and music play at a steady level, without constantly reaching for the volume knob.
+
+It works like a recording studio: loudness measured to the EBU R128 / ITU-R BS.1770 standard, a classic compressor and protection against clipping. Quiet dialogue becomes clear, loud explosions and adverts stop making you jump – while dynamics and detail stay intact, with no "pumping".
+
+Velivo Sonic – Velivo's own audio engine, plugged straight into your Windows speakers and headphones. No virtual audio cable and no extra sound device needed, your speakers stay the default output, and the added delay is only 10–50 ms.
+
+Features:
+• Choose your target loudness (−20 LUFS recommended) and leveling strength: Light, Normal, Night.
+• Compressor with ready presets and your own settings, even separately for each app.
+• 10-band equalizer with 16 sound styles.
+• Boost for very quietly recorded movies.
+• VST3 plug-ins in the audio chain.
+• Recording of the improved sound to a WAV file.
+• Round desktop widget in four shapes – live correction and loudness.
+• "No processing" button to compare with the original.
+• Delay of 10 / 20 / 30 / 50 ms – from powerful to slower PCs.
+• Starts with Windows and works in the background from the notification area.
+
+Privacy: audio is processed live in your computer's memory. Nothing is sent to the internet and no account is needed.
+
+[What's new]
+First Microsoft Store release.
+
+[Product features]
+Even loudness for all Windows sound
+Loudness measured to EBU R128 / ITU-R BS.1770
+Own Velivo Sonic engine – no virtual cable
+Compressor and 10-band equalizer with 16 sound styles
+VST3 plug-ins
+Desktop widget
+Delay from 10 ms
+No account, no data sent to the internet
+
+[Short description]
+Even loudness for all Windows sound – movies, games, music. EBU R128 standard, compressor, equalizer and Velivo's own Velivo Sonic engine with no virtual cable.
+
+[Search terms]
+loudness
+volume leveler
+LUFS
+compressor
+equalizer
+
+
+==== PARTNER CENTER – POZOSTAŁE POLA ====
+
+[Privacy policy URL]
+https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html   (najpierw sprawdź, czy strona się otwiera)
+
+[Category]
+Music  (albo: Utilities & tools)
+
+[Notes for certification – Submission options]
+Velivo Audio Balance is a desktop (WPF) loudness normalizer (EBU R128 / ITU-R BS.1770) for all Windows audio. No account or sign-in is needed.
+- Velivo Sonic is our own proprietary audio engine (an audio processing object, APO), designed and written by the publisher (MichAel) – not a third-party driver. It plays the role usually taken by a virtual audio cable, but works inside the Windows audio engine, so no extra virtual sound device or driver is installed, the user keeps their normal speakers as the default output, and the added delay is only 10–50 ms.
+- On first start the app asks once, through the Windows administrator (UAC) prompt, to plug Velivo Sonic into the speakers. If the user declines, the app keeps working with live level meters and the filter can be turned on later with the "Turn on Velivo Sonic" button. The main app itself always runs unelevated.
+- Velivo Sonic can be removed at any time in the app: Settings → "Remove Velivo Sonic" (asks first, Windows administrator prompt); Windows sound returns to how it was.
+- microphone: used only to receive audio from Velivo Sonic; no physical microphone is recorded. Audio is processed live in memory and never sent anywhere.
+To test: start the app and accept the UAC prompt, then play any audio (e.g. a YouTube video in a browser). The "CHANGE" tile and the desktop widget show the loudness correction; "No processing" (widget right-click menu or main window) passes the original sound for comparison.
+
+[Restricted capability justification – allowElevation]
+Velivo Audio Balance installs Velivo Sonic – its own proprietary audio engine (audio processing object, APO), designed and written by the publisher MichAel – into the Windows audio engine so it can normalize the loudness of all system audio. Registering an APO requires writing to HKLM (audio endpoint FxProperties and COM registration), which is only possible with administrator rights. Elevation is requested through a separate helper (VelivoApoInstalator.exe) – once on first start and afterwards only when the user clicks "Turn on Velivo Sonic" or "Remove Velivo Sonic"; the main app never runs elevated.
+
+[Support contact]
+(wpisz adres e-mail albo stronę wsparcia)
+
+[Screenshots – do zrobienia przez właściciela]
+Partner Center wymaga co najmniej 1 zrzutu ekranu (zalecane 4): główne okno Audio Balance, karta Kompresor, korektor z listą brzmień, widżet na pulpicie. Rozmiar 1920×1080 albo 1366×768, PNG.

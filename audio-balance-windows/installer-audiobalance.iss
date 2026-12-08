@@ -30,7 +30,9 @@ UninstallDisplayIcon={app}\VelivoAudioBalance.exe
 ShowLanguageDialog=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+; program zamyka sam instalator (PrepareToInstall) - okienko Windows „zamknij aplikacje” nie działało: Audio Balance przy zamknięciu okna chowa się do zasobnika
+CloseApplications=no
+RestartApplications=no
 
 [Languages]
 Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
@@ -49,6 +51,8 @@ en.FiltrInst=Plugging Velivo Sonic into speakers and headphones…
 pl.Auto=Uruchamiaj razem z Windows (w zasobniku)
 en.Auto=Start with Windows (in the tray)
 en.RunApp=Launch Velivo Audio Balance for Windows
+pl.AbZajety=Nie udało się zamknąć Velivo Audio Balance (najpewniej działa z prawami administratora). Zamknij go: prawy przycisk na ikonie przy zegarze → Zamknij, potem kliknij Wstecz i Dalej.
+en.AbZajety=Could not close Velivo Audio Balance (it probably runs as administrator). Close it: right-click the icon by the clock → Close, then click Back and Next.
 pl.UstTytul=Ustawienia dźwięku
 en.UstTytul=Sound settings
 pl.UstOpis=Na tym komputerze są już Twoje ustawienia Audio Balance.
@@ -139,8 +143,25 @@ begin
   end;
 end;
 
+// 🔚 zamykanie działającego Audio Balance: najpierw prośba (zdarzenie „VelivoAudioBalance.Zamknij” - program kończy się porządnie, nagranie zapisane), potem siłą
+const EVENT_MODIFY_STATE = $0002;
+function OpenEvent(Dostep: DWORD; Dziedzicz: BOOL; Nazwa: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Uchwyt: THandle): BOOL; external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Uchwyt: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+function AbDziala: Boolean;
+var Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq VelivoAudioBalance.exe" /NH | find /I "VelivoAudioBalance.exe" >nul', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+function AbCzekaj(Razy: Integer): Boolean;   // True = już nie działa
+var I: Integer;
+begin
+  for I := 1 to Razy do begin if not AbDziala then break; Sleep(100); end;
+  Result := not AbDziala;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var Code: Integer; Exe: String;
+var Code: Integer; Exe: String; Ev: THandle;
 begin
   Result := '';
 #ifdef WspolnyNet
@@ -149,10 +170,16 @@ begin
 #endif
   // aktualizacja: stara wersja sprząta po sobie („--aktualizacja”), potem program jest zamykany; Velivo Sonic przepuszcza dźwięk także w przerwie
   Exe := ExpandConstant('{app}\VelivoAudioBalance.exe');
-  if FileExists(Exe) then
+  if FileExists(Exe) then Exec(Exe, '--aktualizacja', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if AbDziala then
   begin
-    Exec(Exe, '--aktualizacja', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoAudioBalance.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Ev := OpenEvent(EVENT_MODIFY_STATE, False, 'VelivoAudioBalance.Zamknij');
+    if Ev <> 0 then begin SetEvent(Ev); CloseHandle(Ev); end;
+    if not AbCzekaj(30) then
+    begin
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoAudioBalance.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      if not AbCzekaj(30) then begin Result := CustomMessage('AbZajety'); exit; end;   // nie instalujemy na działający program (pliki w użyciu)
+    end;
   end;
   MoveAsideUninstallFiles;
 end;

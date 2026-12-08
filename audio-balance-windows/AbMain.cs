@@ -36,7 +36,8 @@ namespace Velivo
             BuildWindow(); widget = new AbWidget(this); BuildTray();
             if (Get("widzet") == "1") widget.Show();   // widżet wraca na pulpit po ponownym uruchomieniu
             showEv = new EventWaitHandle(false, EventResetMode.AutoReset, "VelivoAudioBalance.Pokaz");
-            new Thread(() => { while (showEv != null) { try { if (showEv.WaitOne(1000)) win.Dispatcher.BeginInvoke(new Action(Show)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
+            var zamknijEv = new EventWaitHandle(false, EventResetMode.AutoReset, "VelivoAudioBalance.Zamknij");   // 🔚 instalator (aktualizacja) prosi o zamknięcie - porządnie, nie do zasobnika
+            new Thread(() => { while (showEv != null) { try { int i = WaitHandle.WaitAny(new WaitHandle[] { showEv, zamknijEv }, 1000); if (i == 0) win.Dispatcher.BeginInvoke(new Action(Show)); else if (i == 1) { win.Dispatcher.BeginInvoke(new Action(Exit)); return; } } catch (Exception) { return; } } }) { IsBackground = true }.Start();
             if (Get("wlaczony") != "0") StartEngine();
             if ((!AbEngine.FiltrZainstalowany() || FiltrDoWpiecia()) && Get("filtr-odmowa") != "1" && FiltrInstalator != null) FiltrWlacz();   // 🎚 samo: Velivo Sonic (zgoda w oknie Windows - wybór użytkownika)
             if (!hidden || !eng.Running) Show();

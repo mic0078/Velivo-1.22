@@ -116,7 +116,7 @@ namespace Velivo
             {
                 int k0 = Math.Max(1, (int)(edges[b] * 2048 / 48000)), k1 = Math.Max(k0 + 1, (int)(edges[b + 1] * 2048 / 48000)); double mx = 0, mo = 0;
                 for (int k = k0; k < k1 && k < 1024; k++) { mx = Math.Max(mx, re[k] * re[k] + im[k] * im[k]); mo = Math.Max(mo, re2[k] * re2[k] + im2[k] * im2[k]); }
-                double v = eng.Running ? Math.Max(0, Math.Min(1, (20 * Math.Log10(2 * Math.Sqrt(mx) / 1024 + 1e-9) + 72) / 60)) : 0, vo = eng.Running ? Math.Max(0, Math.Min(1, (20 * Math.Log10(2 * Math.Sqrt(mo) / 1024 + 1e-9) + 72) / 60)) : 0;
+                bool dz = eng.Running && eng.Gra; double v = dz ? Math.Max(0, Math.Min(1, (20 * Math.Log10(2 * Math.Sqrt(mx) / 1024 + 1e-9) + 72) / 60)) : 0, vo = dz ? Math.Max(0, Math.Min(1, (20 * Math.Log10(2 * Math.Sqrt(mo) / 1024 + 1e-9) + 72) / 60)) : 0;
                 sm[b] = v > sm[b] ? v : Math.Max(v, sm[b] - 0.04); smO[b] = vo > smO[b] ? vo : Math.Max(vo, smO[b] - 0.04);
                 bars[b].Width = Math.Max(1, bw - 3); bars[b].Height = sm[b] * sh; Canvas.SetLeft(bars[b], GL + b * bw + 1.5); Canvas.SetTop(bars[b], GT + sh - sm[b] * sh);
                 peaks[b].Width = Math.Max(1, bw - 3); Canvas.SetLeft(peaks[b], GL + b * bw + 1.5); Canvas.SetTop(peaks[b], GT + sh - smO[b] * sh - 2); peaks[b].Visibility = smO[b] > 0.01 ? Visibility.Visible : Visibility.Hidden;
@@ -127,7 +127,7 @@ namespace Velivo
                 hLast = DateTime.UtcNow;
                 Array.Copy(hIn, 1, hIn, 0, HN - 1); Array.Copy(hG, 1, hG, 0, HN - 1); Array.Copy(hGr, 1, hGr, 0, HN - 1);
                 bool on = eng.Running && eng.Gra && p.Raw.ShortTerm > -69; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
-                hIn[HN - 1] = eng.Running ? Math.Max(-70, p.Raw.Momentary) : -70; hOut[HN - 1] = eng.Running ? Math.Max(-70, p.Out.Momentary) : -70;
+                hIn[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Raw.Momentary) : -70; hOut[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Out.Momentary) : -70;
                 double hw = hist.ActualWidth, hh = hist.ActualHeight, ph = hh - GB - GT, pw = hw - GL; double Y(double d) => GT + (-Math.Max(-60, Math.Min(0, d))) / 60 * ph;
                 var a1 = new PointCollection(HN); var a2 = new PointCollection(HN);
                 for (int i = 0; i < HN; i++) { double x = GL + i * pw / (HN - 1); a1.Add(new Point(x, Y(hIn[i]))); a2.Add(new Point(x, Y(hOut[i]))); }

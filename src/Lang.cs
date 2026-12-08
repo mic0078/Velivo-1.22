@@ -395,7 +395,7 @@ namespace Velivo
             { "Stopień ekspandera", "Expander ratio" },
             { "Jak mocno ściszać szum poniżej progu ciszy (1:1 – wcale).", "How strongly to lower noise below the noise floor (1:1 – not at all)." },
             { "Film / kino", "Film / cinema" },
-            { "Tylko szczyty: Peak, próg -20 dB, 4:1, Mix 60%.", "Peaks only: Peak, threshold -20 dB, 4:1, Mix 60%." },
+            { "Tylko szczyty, dialog nietknięty: Peak, próg -20 dB, 4:1, atak 10 ms, powrót 150 ms, podbicie +2 dB, Mix 60%.", "Peaks only, dialogue untouched: Peak, threshold -20 dB, 4:1, attack 10 ms, release 150 ms, make-up +2 dB, Mix 60%." },
             { "Ekstremalnie cicho nagrane filmy: RMS, próg -52 dB, 4:1, podbicie +22 dB, ekspander od -68 dB (szum nie rośnie). Wyrównanie LUFS dociąga potem do celu.", "Extremely quiet recordings: RMS, threshold -52 dB, 4:1, make-up +22 dB, expander from -68 dB (noise not boosted). LUFS levelling then pulls to the target." },
             { "Mocne wyrównanie: RMS, próg -42 dB, 6:1, podbicie +12 dB, ekspander od -50 dB.", "Strong levelling: RMS, threshold -42 dB, 6:1, makeup +12 dB, expander from -50 dB." },
             { "Dialog nietknięty, wybuchy i muzyka trzymane blisko niego: RMS, próg automatyczny (cel LUFS +6 dB), 3,5:1, powrót 300 ms, podbicie +4 dB.", "Dialogue untouched, explosions and music kept close to it: RMS, auto threshold (LUFS target +6 dB), 3.5:1, release 300 ms, make-up +4 dB." },

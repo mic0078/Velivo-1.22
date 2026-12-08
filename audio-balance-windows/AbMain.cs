@@ -89,8 +89,8 @@ namespace Velivo
             bw.Children.Add(Mk("OK", () => { res = tb.Text; w.Close(); })); bw.Children.Add(Mk(L.T("Anuluj"), () => w.Close())); p.Children.Add(bw);
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
-        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12): siła Lekko, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −32 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "light"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -32; const string EqDef = "1,2,0,-1,-1,0,1,2,3,3";
+        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12, zrzut): siła Normalnie, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
+        const string SilaDef = "normal"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "1,2,0,-1,-1,0,1,2,3,3";
         bool EqWl => (Get("eq") ?? "1") == "1";
         double[] EqDb() { var c = (Get("eq-db") ?? EqDef).Split(','); var g = new double[10]; for (int i = 0; i < 10 && i < c.Length; i++) double.TryParse(c[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g[i]); return g; }
         // 🎛 korektor 10 pasm (jak w Velivo): włącznik, suwaki ±12 dB, presety
@@ -413,7 +413,7 @@ namespace Velivo
             var sets = new StackPanel(); sets.Children.Add(Head(L.T("⚙ Ustawienia")));
             sets.Children.Add(Choice(L.T("Wyrównywanie"), new[] { ("off", L.T("Wył."), (string)null), ("auto", "Auto", L.T("Wyrównywanie odczuwalnej głośności.")), ("limit", L.T("Tylko szczyty"), L.T("Tylko ograniczanie głośnych szczytów.")) },
                 () => Get("profil") ?? "auto", v => { Put("profil", v); Apply(); }));
-            sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki (zalecane).")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu.")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? SilaDef, v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
+            sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? SilaDef, v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
             var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + " LUFS" + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });

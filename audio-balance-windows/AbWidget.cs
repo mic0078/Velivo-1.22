@@ -9,7 +9,7 @@ using System.Windows.Threading;
 
 namespace Velivo
 {
-    // 📌 widżet na pulpicie (makieta właściciela 2026-12-08, `dokumentacja/makieta-audiobalance-widzet.html`): okrągły - góra pierścienia = 0 dB, łuk w lewo = podgłaśnia, w prawo = ścisza;
+    // 📌 widżet na pulpicie (makieta właściciela 2026-12-08, `dokumentacja/makieta-audiobalance-widzet.html`): okrągły - góra pierścienia = 0 dB, łuk w prawo = podgłaśnia, w lewo = ścisza (właściciel);
     //    w środku korekta (dB) i wynik (LUFS); wielkość płynnie (Ctrl + kółko albo suwak w menu), kółko - przezroczystość, przeciąganie, menu, dwuklik = okno programu
     sealed class AbWidget
     {
@@ -65,7 +65,7 @@ namespace Velivo
             void Luk(double db, bool widac)
             {
                 luk.Visibility = widac ? Visibility.Visible : Visibility.Hidden; if (!widac) return;
-                double kat = Math.Max(-150, Math.Min(150, -db * 10)); if (Math.Abs(kat) < 0.6) kat = kat < 0 ? -0.6 : 0.6;   // + w lewo, − w prawo; 10° na dB; przy 0 – sama kropka
+                double kat = Math.Max(-150, Math.Min(150, db * 10)); if (Math.Abs(kat) < 0.6) kat = kat < 0 ? -0.6 : 0.6;   // + w prawo, − w lewo; 10° na dB; przy 0 – sama kropka
                 double rad = kat * Math.PI / 180; seg.Point = new Point(50 + 40 * Math.Sin(rad), 50 - 40 * Math.Cos(rad)); seg.SweepDirection = kat > 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
             }
             void Rozmiar(double ns)
@@ -73,12 +73,13 @@ namespace Velivo
                 ns = Math.Round(Math.Max(Min, Math.Min(Max, ns))); double d = (ns - w.Width) / 2; if (Math.Abs(d) < 0.01) return;
                 w.Left -= d; w.Top -= d; w.Width = w.Height = ns; m.Put("widzet-r", ns.ToString(CultureInfo.InvariantCulture));   // rośnie od środka, nie od rogu
             }
+            void Alfa(double v) { w.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, v)), 2); m.Put("widzet-alfa", w.Opacity.ToString(CultureInfo.InvariantCulture)); }   // 10–100 %
             // 🧲 przeciąganie z magnesem do innych widżetów Velivo i krawędzi ekranu; dwuklik - okno Audio Balance
             Velivo.WidzetMagnes.Podlacz(w, (l, t) => { m.Put("widzet-x", l.ToString(CultureInfo.InvariantCulture)); m.Put("widzet-y", t.ToString(CultureInfo.InvariantCulture)); }, m.ShowMain);
             w.MouseWheel += (s, e) =>
             {
                 if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) { Rozmiar(w.Width + e.Delta / 120.0 * 8); return; }   // Ctrl + kółko - wielkość
-                w.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.1 : -0.1))), 1); m.Put("widzet-alfa", w.Opacity.ToString(CultureInfo.InvariantCulture));
+                Alfa(w.Opacity + (e.Delta > 0 ? 0.05 : -0.05));
             };
             // menu w kolorach Velivo (nigdy domyślne podświetlenie Windows)
             var mt = new ControlTemplate(typeof(ContextMenu)); var mb = new FrameworkElementFactory(typeof(Border)); mb.SetValue(Border.BackgroundProperty, B(0x1C, 0x20, 0x30)); mb.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x66, 0x7C, 0x5C, 0xFF))); mb.SetValue(Border.BorderThicknessProperty, new Thickness(1)); mb.SetValue(Border.CornerRadiusProperty, new CornerRadius(8)); mb.SetValue(Border.PaddingProperty, new Thickness(4));
@@ -97,9 +98,15 @@ namespace Velivo
             sl.ValueChanged += (s, e) => Rozmiar(e.NewValue);
             var rh = new StackPanel { Orientation = Orientation.Horizontal }; rh.Children.Add(new TextBlock { Text = L.T("↔ Wielkość"), VerticalAlignment = VerticalAlignment.Center }); rh.Children.Add(sl);
             cm.Items.Add(new MenuItem { Header = rh, StaysOpenOnClick = true });
+            var al = new Slider { Minimum = 10, Maximum = 100, Width = 130, Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = B(0x2E, 0xD3, 0xC6), ToolTip = L.T("Przezroczystość widżetu 10–100 % – także kółko myszy na widżecie") };
+            if (AbStyl.Res.Contains(typeof(Slider))) al.Style = (Style)AbStyl.Res[typeof(Slider)];
+            var alT = new TextBlock { Width = 36, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right };
+            al.ValueChanged += (s, e) => { alT.Text = Math.Round(e.NewValue) + " %"; Alfa(e.NewValue / 100); };
+            var ah = new StackPanel { Orientation = Orientation.Horizontal }; ah.Children.Add(new TextBlock { Text = L.T("◐ Widoczność"), VerticalAlignment = VerticalAlignment.Center }); ah.Children.Add(al); ah.Children.Add(alT);
+            cm.Items.Add(new MenuItem { Header = ah, StaysOpenOnClick = true });
             cm.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(4, 3, 4, 3) });
             It(L.T("✕ Zamknij widżet z pulpitu"), Close);
-            cm.Opened += (s, e) => { byp.Header = m.Eng.Proc.Bypass ? L.T("⏻ Włącz przetwarzanie") : L.T("⏻ Bez przetwarzania"); top.Header = (w.Topmost ? "✔ " : "") + L.T("📌 Zawsze na wierzchu"); sl.Value = w.Width; };
+            cm.Opened += (s, e) => { byp.Header = m.Eng.Proc.Bypass ? L.T("⏻ Włącz przetwarzanie") : L.T("⏻ Bez przetwarzania"); top.Header = (w.Topmost ? "✔ " : "") + L.T("📌 Zawsze na wierzchu"); sl.Value = w.Width; al.Value = Math.Round(w.Opacity * 100); };
             var info = new TextBlock(); w.ContextMenu = cm; w.ToolTip = info;
             var tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             int k = 0;

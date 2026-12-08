@@ -67,6 +67,8 @@ namespace Velivo
             { "Auto (zalecane)", "Auto (recommended)" },
             { "Bez przetwarzania", "Bypass" },
             { "Start z Windows", "Start with Windows" },
+            { "◐ Widoczność", "◐ Opacity" },
+            { "Przezroczystość widżetu 10–100 % – także kółko myszy na widżecie", "Widget opacity 10–100 % – also mouse wheel on the widget" },
             { "Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu", "Drag to move · double-click – program window · mouse wheel – transparency · Ctrl + wheel – size · right click – menu" },
             { " (kompresor ", " (compressor " },
             { "korekta ", "correction " },

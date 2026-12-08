@@ -31,7 +31,7 @@
 <body>
 <div class="strona">
   <h1>Widżet Audio Balance – okrągły (makieta)</h1>
-  <p>Środek pierścienia (góra) = 0 dB. Łuk w lewo = Audio Balance podgłaśnia źródło (+), w prawo = ścisza (−), jak na Twoim nagraniu. Duża liczba – korekta w dB, mała – głośność wyniku w LUFS.</p>
+  <p>Środek pierścienia (góra) = 0 dB. Łuk w prawo = Audio Balance podgłaśnia źródło (+), w lewo = ścisza (−). Duża liczba – korekta w dB, mała – głośność wyniku w LUFS.</p>
   <div class="uklad">
     <div class="karta">
       <h2>Na żywo (symulacja dźwięku) i płynna wielkość</h2>
@@ -39,7 +39,7 @@
       <div class="suwak">Wielkość <input id="wlk" type="range" min="70" max="240" value="130"><span id="wlkT">130 px</span></div>
       <ul>
         <li>Wielkość płynnie: <b>Ctrl + kółko myszy</b> na widżecie albo suwak <b>Wielkość</b> w menu (prawy przycisk); zapamiętana.</li>
-        <li>Kółko myszy bez Ctrl – przezroczystość (jak dotąd). Przeciąganie, magnes, dwuklik – okno programu (jak dotąd).</li>
+        <li>Kółko myszy bez Ctrl – widoczność 10–100 % (co 5 %), też suwak w menu. Przeciąganie, magnes, dwuklik – okno programu (jak dotąd).</li>
         <li>Wszystko w środku (pierścień, liczby, poświata) rośnie razem z widżetem.</li>
       </ul>
     </div>
@@ -52,6 +52,7 @@
         <div>⏻ Bez przetwarzania</div>
         <div class="hov">✔ 📌 Zawsze na wierzchu</div>
         <div class="roz">↔ Wielkość <input type="range" min="70" max="240" value="130"></div>
+        <div class="roz">◐ Widoczność <input type="range" min="10" max="100" value="100"> 100 %</div>
         <hr><div>✕ Zamknij widżet z pulpitu</div>
       </div>
       <ul>
@@ -79,7 +80,7 @@ function widzet(r){
 function ustaw(s,db,lufs,stan){
   const luk=s.querySelector(".luk"), t=s.querySelector(".db"), l=s.querySelector(".lufs");
   if(stan){ luk.setAttribute("d",""); t.textContent=stan; t.setAttribute("y","54"); l.textContent=""; return; }
-  const kat=Math.max(-150,Math.min(150,-db*10))*Math.PI/180, a0=-Math.PI/2, R=40;   // + w lewo, − w prawo; 10° na dB
+  const kat=Math.max(-150,Math.min(150,db*10))*Math.PI/180, a0=-Math.PI/2, R=40;   // + w prawo, − w lewo; 10° na dB
   const x0=50+R*Math.cos(a0), y0=50+R*Math.sin(a0), x1=50+R*Math.cos(a0+kat), y1=50+R*Math.sin(a0+kat);
   luk.setAttribute("d",Math.abs(kat)<0.02?`M${x0-0.01} ${y0} L${x0+0.01} ${y0}`:`M${x0} ${y0} A${R} ${R} 0 ${Math.abs(kat)>Math.PI?1:0} ${kat>0?1:0} ${x1} ${y1}`);
   t.setAttribute("y","50"); t.textContent=(db>=0?"+":"")+db.toFixed(1)+" dB"; l.textContent=lufs.toFixed(1)+" LUFS";

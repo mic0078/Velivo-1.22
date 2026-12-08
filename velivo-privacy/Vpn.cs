@@ -216,6 +216,7 @@ namespace VelivoPrivacy
             return h.Take(30).ToArray();
         }
 
+        static string Polowki(string t) => Regex.Replace(t, @"(?im)^(\s*AllowedIPs\s*=)(.*)$", m => m.Groups[1].Value + Regex.Replace(Regex.Replace(m.Groups[2].Value, @"(?<![\d.])0\.0\.0\.0/0\b", "0.0.0.0/1, 128.0.0.0/1"), @"(?<![\w:])::/0\b", "::/1, 8000::/1"));   // te same adresy co 0/0, ale WireGuard nie włącza własnej blokady
         // lista AllowedIPs bez podanych adresów IPv4 i IPv6 (każdy zakres dzielony na połowy, aż adres zostanie poza nim)
         static UInt128 Num(byte[] b) { UInt128 v = 0; foreach (var x in b) v = (v << 8) | x; return v; }
         static string Txt(UInt128 v, int p, int bity)
@@ -298,11 +299,11 @@ namespace VelivoPrivacy
         static async Task<string> Przygotuj()
         {
             var t = File.ReadAllText(Path.Combine(Lok, Aktywna + ".conf"));
-            if (!TvDom) { File.WriteAllText(Conf, t); return ""; }
+            if (!TvDom) { File.WriteAllText(Conf, Polowki(t)); return ""; }   // 🏠 nigdy dokładnie 0/0 – inaczej WireGuard sam blokuje sieć domową (Schowek, Pilot, synchronizacja); blokadę poza tunelem robi Kill Switch Velivo
             var ipy = await IptvAdresy();
             var m = Regex.Match(t, @"(?im)^\s*AllowedIPs\s*=(.*)$");
-            if (m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy).Replace("0.0.0.0/0", "0.0.0.0/1, 128.0.0.0/1").Replace("::/0", "::/1, 8000::/1"));   // nigdy dokładnie 0/0 - inaczej WireGuard sam blokuje wszystko poza tunelem (także telewizję z łącza domu)
-            File.WriteAllText(Conf, t);
+            if (m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy));   // nigdy dokładnie 0/0 - inaczej WireGuard sam blokuje wszystko poza tunelem (także telewizję z łącza domu)
+            File.WriteAllText(Conf, Polowki(t));
             return ipy.Count > 0 ? " Telewizja od dostawcy – adres domu (" + ipy.Count + " serwerów)." : "";
         }
 

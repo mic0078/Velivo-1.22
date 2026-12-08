@@ -23,6 +23,7 @@ static class T {
   var bezT=Polityka.Zbuduj(k,0);
   Is(!bezT.Any(r=>r.Nazwa.StartsWith("tunel")),"brak interfejsu tunelu = brak zezwolenia (internet stoi)");
   var bezL=Polityka.Zbuduj(new Konfiguracja{Wlaczona=true,Lan=false},1);
-  Is(!bezL.Any(r=>r.Nazwa.StartsWith("sieć lokalna")||r.Nazwa.StartsWith("nazwy lokalne")),"bez „Sieć domowa wprost” brak wyjątków sieci lokalnej");
+  Is(bezL.Any(r=>r.Nazwa.StartsWith("sieć lokalna 192.168.0.0/16")&&r.Akcja==Akcja.Zezwol),"Kill Switch nigdy nie odcina sieci domowej (także bez „Sieć domowa wprost”)");
+  Is(bezL.Where(r=>r.Nazwa.StartsWith("sieć lokalna")).All(r=>r.Waga<Polityka.WDns),"sieć domowa pod blokadą DNS (wyciek DNS niemożliwy)");
   Console.WriteLine(bad==0?"WSZYSTKO OK":"BŁĘDÓW: "+bad); return bad;
  }}

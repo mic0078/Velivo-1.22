@@ -18,6 +18,26 @@ namespace VelivoPrivacy
         const string Wspolne = @"Software\Velivo\Wspolne";
         internal static void Znak(bool wl) { try { using var k = Registry.CurrentUser.CreateSubKey(Wspolne); k.SetValue("privacy", wl ? "1" : "0"); } catch (Exception) { } }
 
+        // 🚀 start z Windows: wybór użytkownika (domyślnie włączony) w HKCU\Software\Velivo Privacy, wpis Run zakłada i zdejmuje sam program (konto użytkownika, nie instalator
+        // z prawami administratora); wyłączenie w Menedżerze zadań (StartupApproved) też jest wyborem użytkownika - menu pokazuje prawdę
+        const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Zatw = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Nazwa = "VelivoPrivacy";
+        static bool WylaczonyWMenedzerze() { try { using var k = Registry.CurrentUser.OpenSubKey(Zatw); return k?.GetValue(Nazwa) is byte[] b && b.Length > 0 && (b[0] & 1) == 1; } catch (Exception) { return false; } }
+        internal static bool Autostart
+        {
+            get { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo Privacy"); return (k?.GetValue("autostart") as int? ?? 1) == 1 && !WylaczonyWMenedzerze(); } catch (Exception) { return true; } }
+            set
+            {
+                try { using var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo Privacy"); k.SetValue("autostart", value ? 1 : 0, RegistryValueKind.DWord); } catch (Exception) { }
+                try
+                {
+                    using var r = Registry.CurrentUser.CreateSubKey(Run);
+                    if (value) r.SetValue(Nazwa, "\"" + Environment.ProcessPath + "\" --zasobnik"); else r.DeleteValue(Nazwa, false);
+                    if (value) { using var z = Registry.CurrentUser.OpenSubKey(Zatw, true); z?.DeleteValue(Nazwa, false); }   // zdjęte „wyłączone” z Menedżera zadań - inaczej Windows dalej by go pomijał
+                }
+                catch (Exception) { }
+            }
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -33,14 +53,20 @@ namespace VelivoPrivacy
             if (!first) { try { EventWaitHandle.OpenExisting(@"Local\VelivoPrivacy.Pokaz").Set(); } catch (Exception) { } return; }
             try { Posrednik.Start(); } catch (Exception ex) { MessageBox.Show("Port " + Posrednik.Port + " jest zajęty – Velivo Privacy nie może działać.\n" + ex.Message, "Velivo Privacy"); return; }
             if (!Posrednik.Wlaczona) Znak(false);   // bez adresu pośrednika telewizja zawsze wprost (stary znacznik z próby)
+            Autostart = Autostart;   // wpis Run zgodny z wyborem (pierwszy start = włączony; ścieżka programu po aktualizacji / przeniesieniu)
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var okno = new Okno();
             var pokaz = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VelivoPrivacy.Pokaz");
             new Thread(() => { while (true) { pokaz.WaitOne(); app.Dispatcher.BeginInvoke(new Action(okno.Pokaz)); } }) { IsBackground = true }.Start();
             var ikona = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath), Text = "Velivo Privacy", Visible = true };
             ikona.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) okno.Pokaz(); };
-            var menu = new System.Windows.Forms.ContextMenuStrip();
+            var menu = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, ShowCheckMargin = true, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
             menu.Items.Add("Otwórz", null, (s, e) => okno.Pokaz());
+            var auto = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows") { ToolTipText = "Velivo Privacy startuje po włączeniu komputera jako ikona przy zegarze (VPN i Kill Switch działają bez tego – robi to usługa Windows)." };
+            auto.Click += (s, e) => { Autostart = !Autostart; auto.Checked = Autostart; };
+            menu.Opening += (s, e) => auto.Checked = Autostart;   // stan także po zmianie w Menedżerze zadań
+            menu.Items.Add(auto);
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add("Zamknij (telewizja Velivo wraca na zwykłe łącze; VPN i Kill Switch działają dalej)", null, (s, e) => { Znak(false); ikona.Visible = false; app.Shutdown(); });
             ikona.ContextMenuStrip = menu;
             if (!args.Contains("--zasobnik")) okno.Pokaz();

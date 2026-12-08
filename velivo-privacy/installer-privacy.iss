@@ -37,8 +37,6 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-pl.Auto=Uruchamiaj z Windows (ikona przy zegarze)
-en.Auto=Start with Windows (icon next to the clock)
 pl.RunApp=Uruchom Velivo Privacy
 en.RunApp=Launch Velivo Privacy
 pl.Odblokuj=Velivo Privacy - odblokuj internet
@@ -56,9 +54,6 @@ en.UsunAnul=Uninstall cancelled. The VPN and Kill Switch had already been turned
 pl.UsunDane=Usunąć też zapisane lokalizacje VPN (pliki .conf z kluczami) i ustawienia Velivo Privacy?%n%nNie – zostaną w %1 na wypadek ponownej instalacji.
 en.UsunDane=Also delete the saved VPN locations (.conf files with keys) and the Velivo Privacy settings?%n%nNo – they stay in %1 in case you reinstall.
 
-[Tasks]
-Name: "autostart"; Description: "{cm:Auto}"
-
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -68,7 +63,9 @@ Name: "{autoprograms}\{cm:Odblokuj}"; Filename: "{app}\VelivoPrivacy.exe"; Param
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoPrivacy.exe"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoPrivacy"; ValueData: """{app}\VelivoPrivacy.exe"" --zasobnik"; Tasks: autostart; Flags: uninsdeletevalue
+;; start z Windows zakłada i zdejmuje sam program (menu ikony przy zegarze, domyślnie włączony) - deinstalator tylko sprząta wpis i wybór
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "VelivoPrivacy"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Velivo Privacy"; ValueType: none; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\VelivoPrivacy.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser

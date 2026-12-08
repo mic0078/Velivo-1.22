@@ -314,6 +314,10 @@ namespace Velivo
         public volatile float SeedLevDb = float.NaN, FastMul = 1, TargetAdj = 0;
         public double FastMinDb;                    // najglebsze chwilowe sciszenie od ostatniego odczytu (reklamy)
         public void NewMedia() => newReq = true;   // z wątku okna - wykonane w wątku dźwięku przed kolejnym kawałkiem
+        // 🎬 trzymanie ustalonego poziomu (właściciel 2026-12-08: „ma maksymalnie trzymać się ustalonego LUFS”): w obrębie jednego programu cichszy fragment
+        //    (muzyka po dialogach) nie jest podciągany do poziomu dialogów; przez 30 s po zmianie programu (inna aplikacja, nowy film / kanał) - szybko jak dawniej
+        public void NewSource() => tvFree = 300;
+        volatile int tvFree;
 
         // przetwarza ramki stereo float w miejscu (bufor VLC → wyjście)
         // 🗣 lektor na ścieżce Velivo (bez limitu 99% odtwarzacza Windows): wmieszany PO przetwarzaniu filmu, film bez zmian;
@@ -352,7 +356,7 @@ namespace Velivo
         public void Process(float[] buf, int frames) { ProcessCore(buf, frames); MixLek(buf, frames); }
         void ProcessCore(float[] buf, int frames)
         {
-            if (newReq) { newReq = false; Reset(); Pre.Reset(); tvP = 0; tvQ = 0; noiseFl = -60; intC = -99; In.ResetIntegrated(); Out.ResetIntegrated(); Raw.ResetIntegrated(); levDb = float.IsNaN(SeedLevDb) ? 0 : Math.Max(-Profile.MaxCut, Math.Min(Profile.MaxBoost, SeedLevDb)); wantS = levDb; sinceStart = 0; }
+            if (newReq) { newReq = false; Reset(); Pre.Reset(); tvFree = 300; tvP = 0; tvQ = 0; noiseFl = -60; intC = -99; In.ResetIntegrated(); Out.ResetIntegrated(); Raw.ResetIntegrated(); levDb = float.IsNaN(SeedLevDb) ? 0 : Math.Max(-Profile.MaxCut, Math.Min(Profile.MaxBoost, SeedLevDb)); wantS = levDb; sinceStart = 0; }
             if (double.IsNaN(levDb) || double.IsNaN(grDb) || double.IsNaN(limG) || double.IsNaN(detP)) { Reset(); levDb = 0; }   // samonaprawa
             if (eqDirty) { lock (eqDb) for (int i = 0; i < 10; i++) eq[i] = AbBiquad.Peak(Fs, EqFreq[i], 1.41, eqDb[i]); eqDirty = false; }
             double Tg = Target;
@@ -457,7 +461,8 @@ namespace Velivo
                     {   // 📺 TV: poziom kanału z ostatniej minuty (bramka -10 LU, jak BS.1770) - nadąża za zmianą programu; cicha scena NIE podgłaśnia (falowanie),
                         //    głośniejsza scena (reklama) dalej szybko w dół
                         double lb = tvP < 0 ? tvP : double.NegativeInfinity; if (m15 > lb + 5) loudN++; else loudN = 0; bool loud = (scene || loudN > 5 * Fs) && m15 > lb; if (loud) scene = true;   // głośniejszy program niż średnia kanału (ponad 5 dB przez 5 s) - porównanie z poziomem kanału, nie z oknem 10 s   // głośna scena / reklama - nie wlicza się do średniej kanału
-                        if (n % 4800 == 0 && !loud && !LekHold) { double mo = In.Momentary; if (mo > -70 && (tvP >= 0 || mo > lb - 10)) { tvP = tvP >= 0 ? mo : mo > lb + 15 && ++tvUp > 50 ? tvP + (mo - tvP) / 50 : tvP + (Math.Min(mo, lb + 3) - tvP) / (sinceStart < Fs * 60 ? 150 : 300); tvQ = 0; if (!(mo > lb + 15)) tvUp = 0; } else if (tvP < 0 && mo > -70 && ++tvQ > 150) tvP -= 0.05; }   // średnia w dB z ok. 30 s: cisza i tło (-10 LU) pominięte, głośne fragmenty liczą się najwyżej +3 dB; 15 s bez treści ponad progiem (cichszy program) - poziom schodzi 0,5 dB/s
+                        if (n % 4800 == 0 && tvFree > 0) tvFree--;
+                        if (n % 4800 == 0 && !loud && !LekHold) { bool free = sinceStart < Fs * 60 || tvFree > 0; double mo = In.Momentary; if (mo > -70 && (tvP >= 0 || mo > lb - 10)) { tvP = tvP >= 0 ? mo : mo > lb + 15 && ++tvUp > 50 ? tvP + (mo - tvP) / 50 : tvP + (Math.Min(mo, lb + 3) - tvP) / (free ? 150 : mo < lb ? 1800 : 300); tvQ = 0; if (!(mo > lb + 15)) tvUp = 0; } else if (tvP < 0 && mo > -70 && ++tvQ > (free ? 150 : 1800)) tvP -= free ? 0.05 : 0.02; }   /* cichszy fragment tego samego programu: poziom schodzi dopiero po 3 min i powoli (0,2 dB/s); nowy program - szybko */   // średnia w dB z ok. 30 s: cisza i tło (-10 LU) pominięte, głośne fragmenty liczą się najwyżej +3 dB; nowy program: 15 s bez treści ponad progiem - poziom schodzi 0,5 dB/s
                         if (tvP < 0) basis = loud ? m15 : lb;
                     }
                     if (basis > double.NegativeInfinity && In.Momentary > bgGate && !LekHold)

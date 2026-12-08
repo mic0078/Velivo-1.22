@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System;
 using Velivo;
 using Xunit;
@@ -76,6 +76,27 @@ public class AudioBalanceTests
         }
         Assert.InRange(hit, 0, 0.3);              // ściszone w ułamku sekundy
         Assert.InRange(after / na, -24, -15);     // kilka sekund po reklamie program znowu w strefie celu (strefa komfortu ±3 dB)
+    }
+
+    // 2026-12-08: muzyka w tle po dialogach (12 dB ciszej, ten sam program) nie jest podciągana do poziomu dialogów - było +12 dB po ok. 70 s
+    [Fact]
+    public void MuzykaPoDialogachTrzymana()
+    {
+        var p = new AbProcessor { Profile = AbProfile.Balanced, Target = 0 }; var buf = new float[960]; var rnd = new Random(5); double g80 = 0, g160 = 0; int n80 = 0, n160 = 0;
+        for (int b = 0; b < 17000; b++)
+        {
+            double t0 = b * 0.01;
+            for (int k = 0; k < 480; k++)
+            {
+                double t = t0 + k / 48000.0, mus = 0.012 * Math.Sin(2 * Math.PI * 196 * t) + 0.008 * Math.Sin(2 * Math.PI * 294 * t);
+                double d = t < 80 && Math.Sin(2 * Math.PI * 3.2 * t) > -0.3 ? 0.05 * 1.7 * (rnd.NextDouble() * 2 - 1) : 0; buf[2 * k] = buf[2 * k + 1] = (float)(mus + d);
+            }
+            double ein = 0; for (int k = 0; k < 960; k++) ein += buf[k] * buf[k];
+            p.Process(buf, 480);
+            double eo = 0; for (int k = 0; k < 960; k++) eo += buf[k] * buf[k];
+            double g = 10 * Math.Log10(eo / ein); if (t0 > 70 && t0 < 80) { g80 += g; n80++; } else if (t0 > 150 && t0 < 160) { g160 += g; n160++; }
+        }
+        Assert.True(g160 / n160 - g80 / n80 < 2, "muzyka podciągnięta o " + (g160 / n160 - g80 / n80));
     }
 
     [Theory]

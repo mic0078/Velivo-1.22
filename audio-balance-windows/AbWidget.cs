@@ -35,8 +35,8 @@ namespace Velivo
 
         const double Min = 70, Max = 240;
         // 🔵 kształt (menu widżetu): C półkole (domyślny), B ścięty w 2/3, A ścięty nisko, D pełny okrąg
-        static readonly (string k, string n, double h)[] Ksztalty = { ("C", "Półkole (kopuła)", 52), ("B", "Ścięty w 2/3", 67), ("A", "Ścięty nisko", 80), ("D", "Pełny okrąg", 100) };
-        static double Wys(string k) { foreach (var x in Ksztalty) if (x.k == k) return x.h; return 52; }
+        static readonly (string k, string n, double h)[] Ksztalty = { ("A", "Ścięty nisko", 80), ("B", "Ścięty w 2/3", 67), ("C", "Półkole (kopuła)", 52), ("D", "Pełny okrąg", 100) };   // A domyślny (właściciel)
+        static double Wys(string k) { foreach (var x in Ksztalty) if (x.k == k) return x.h; return 80; }
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
         public void Show()
@@ -68,7 +68,11 @@ namespace Velivo
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
             var dbT = new TextBlock { Foreground = zielony, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
             var lfT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center };
-            var mid = new Grid { Width = 100, Height = Math.Min(100, cut) - 14 }; Canvas.SetTop(mid, 14); var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) }; sp.Children.Add(dbT); sp.Children.Add(lfT); mid.Children.Add(sp); c.Children.Add(mid);
+            // liczby zawsze w środku pierścienia i nad podstawą: największy prostokąt w kole (r 35) nad cięciem, tekst pomniejszany do niego (Viewbox) - każdy kształt, każda wielkość, każda długość liczby
+            double yb = Math.Min(cut - 3, 70), bw = 0, bh = 0, bt = 0;
+            for (double h = 10; h <= 44; h += 1) { double yt = yb - h, d = Math.Max(Math.Abs(yt - 50), Math.Abs(yb - 50)); if (d >= 35) continue; double wd = 2 * Math.Sqrt(35 * 35 - d * d); if (Math.Min(wd / 56, h / 30) > Math.Min(bw / 56, bh / 30)) { bw = wd; bh = h; bt = yt; } }
+            var sp = new StackPanel(); sp.Children.Add(dbT); sp.Children.Add(lfT);
+            var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             void Luk(double db, bool widac)
             {

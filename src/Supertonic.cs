@@ -63,7 +63,7 @@ namespace Velivo
             finally { _stDownloading = false; }
         }
 
-        TextToSpeech _stTts;
+        TextToSpeech _stTts; DateTime _stUzyty;   // ostatnie użycie modelu lektora (wczytanie albo kwestia)
         bool _stGpu;
         readonly Dictionary<string, Style> _stStyles = new Dictionary<string, Style>();
         readonly SemaphoreSlim _stLock = new SemaphoreSlim(1, 1);
@@ -81,19 +81,22 @@ namespace Velivo
                 if (Wariant.Odtwarzacz && (++_odtMin == 2 || _odtMin % 30 == 0)) PamiecLog();
                 if (Wariant.Odtwarzacz && _odtMin == 1 && _libVlc == null && VlcInstalled && !PlayerBusy) EnsureLibVlc();   // 🔥 odtwarzacz rozgrzany w tle (raz, minutę po starcie): pierwszy film / kanał startuje od razu   // 🔬 co zajmuje pamięć (po 2 min i co 30 min)
                 bool pauza = false; try { pauza = _playerMp != null && _playerMp.State == LibVLCSharp.Shared.VLCState.Paused; } catch (Exception) { }
+                // 📺 gra coś, ale lektor nic nie mówi od 5 min (TV, film bez napisów) - model (~400 MB poza stertą .NET) zwalniany; wraca sam przy pierwszej kwestii
+                if ((PlayerBusy || pauza) && _stTts != null && _piperDriven.Count == 0 && DateTime.UtcNow - _stUzyty > TimeSpan.FromMinutes(5)) { _odtPusto = 0; LektorZwolnij(); return; }
                 if (PlayerBusy || pauza || _piperDriven.Count > 0) { _odtPusto = 0; return; }   // gra film / TV albo czyta lektor stron   // gra film / TV - lektor potrzebny
                 if (++_odtPusto != 2) return;   // 2 minuty bez odtwarzania (także z otwartym oknem odtwarzacza, biblioteką, Kanapą) - raz, do następnego filmu; model lektora (~400 MB) wraca w tle przy włączeniu filmu
-                _ = Task.Run(async () =>
-                {
-                    if (!await _stLock.WaitAsync(0)) return;   // lektor właśnie mówi - nie teraz
-                    try { var t = _stTts; _stTts = null; _stStyles.Clear(); t?.Dispose(); }
-                    finally { _stLock.Release(); }
-                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
-                    try { SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch (Exception) { }
-                });
+                LektorZwolnij();
             };
             _odtLekko.Start();
         }
+        void LektorZwolnij() => _ = Task.Run(async () =>
+        {
+            if (!await _stLock.WaitAsync(0)) return;   // lektor właśnie mówi - nie teraz
+            try { var t = _stTts; _stTts = null; _stStyles.Clear(); t?.Dispose(); }
+            finally { _stLock.Release(); }
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            try { SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch (Exception) { }
+        });
 
         // 🧹 sprzątanie po dużym wczytaniu (program TV): pełne GC z ułożeniem dużych obiektów i oddanie nieużywanej pamięci Windows
         void PamiecOddaj()
@@ -131,7 +134,7 @@ namespace Velivo
                 try
                 {
                     if (_stTts != null) return;
-                    try { _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), true); _stGpu = true; }
+                    try { _stUzyty = DateTime.UtcNow; _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), true); _stGpu = true; }
                     catch (Exception ex) { App.LogError(ex); _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), false); _stGpu = false; }
                 }
                 catch (Exception ex) { App.LogError(ex); }
@@ -152,13 +155,13 @@ namespace Velivo
                 {
                     if (_stTts == null)
                     {
-                        try { _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), true); _stGpu = true; }
+                        try { _stUzyty = DateTime.UtcNow; _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), true); _stGpu = true; }
                         catch (Exception ex) { App.LogError(ex); _stTts = Helper.LoadTextToSpeech(SupertonicPath("onnx"), false); _stGpu = false; }   // brak DirectML - procesor
                     }
                     if (!_stStyles.TryGetValue(v.St, out var style))
                         _stStyles[v.St] = style = Helper.LoadVoiceStyle(new List<string> { SupertonicPath("voice_styles/" + v.St + ".json") });
                     float speed = (float)Math.Max(0.7, Math.Min(1.6, 1.05 * rate));
-                    var (wav, _) = _stTts.Call(line, v.Lang, style, steps > 0 ? steps : _stGpu ? 8 : 5, speed, 0.2f);   // kroki (Jakość w panelu lektora); samo: karta graficzna 8, procesor 5
+                    _stUzyty = DateTime.UtcNow; var (wav, _) = _stTts.Call(line, v.Lang, style, steps > 0 ? steps : _stGpu ? 8 : 5, speed, 0.2f);   // kroki (Jakość w panelu lektora); samo: karta graficzna 8, procesor 5
                     Directory.CreateDirectory(PiperOutDir);
                     var path = Path.Combine(PiperOutDir, "st-" + Guid.NewGuid().ToString("N") + ".wav");
                     int a = 0, b = wav.Length; while (a < b && Math.Abs(wav[a]) < 0.003f) a++; while (b > a && Math.Abs(wav[b - 1]) < 0.003f) b--;   // cisza na poczatku (~0,3 s) i na koncu - lektor startuje razem z napisem

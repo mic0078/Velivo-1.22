@@ -98,15 +98,15 @@ namespace Velivo
         void Tick()
         {
             if (Window.GetWindow(Root)?.WindowState == WindowState.Minimized) return;   // zminimalizowane okno nic nie rysuje
-            var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.ShortTerm > -69;   // w ciszy „–” zamiast mylących liczb
+            var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.ShortTerm > -69, proc = live && !p.Bypass;   // w ciszy „–” zamiast mylących liczb; „Bez przetwarzania” – bez korekty (dźwięk idzie bez zmian)
             double src = AbEngine.Zrodlo(p), outp = AbEngine.Wynik(p),   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = AbEngine.Korekta(p), gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
             Set(srcB, live ? (src + 60) / 60 : 0, live ? src.ToString("0.0") : "–");
-            Set(outB, live ? (outp + 60) / 60 : 0, live ? outp.ToString("0.0") : "–");
+            if (live && !proc) outp = src; Set(outB, live ? (outp + 60) / 60 : 0, live ? outp.ToString("0.0") : "–");
             // ZMIANA: od środka - w prawo podgłaśnia (turkus), w lewo ścisza (fiolet)
-            { double w = Math.Max(0, chgB.track.ActualWidth), half = w / 2, x = live ? Math.Max(-1, Math.Min(1, g / 15)) * half : 0;
+            { double w = Math.Max(0, chgB.track.ActualWidth), half = w / 2, x = proc ? Math.Max(-1, Math.Min(1, g / 15)) * half : 0;
               chgB.fill.Background = x >= 0 ? Teal : Violet; chgB.fill.Margin = new Thickness(x >= 0 ? half : half + x, 0, 0, 0); chgB.fill.Width = Math.Abs(x);
-              chgB.val.Text = live ? (Math.Abs(g) < 0.05 ? "±0,0" : g.ToString("+0.0;-0.0")) : "–"; chgB.val.Foreground = x >= 0 ? Teal : Violet; }
-            Set(grB, live && gr < 0 ? -gr / 24 : 0, live && p.Pre.Params.IsEnabled ? gr.ToString("0.0") : "–");
+              chgB.val.Text = proc ? (Math.Abs(g) < 0.05 ? "±0,0" : g.ToString("+0.0;-0.0")) : "–"; chgB.val.Foreground = x >= 0 ? Teal : Violet; }
+            Set(grB, proc && gr < 0 ? -gr / 24 : 0, proc && p.Pre.Params.IsEnabled ? gr.ToString("0.0") : "–");
             // widmo: ostatnie 2048 próbek oryginału i wyniku, okno Hanna, FFT
             int pos = p.ScopePos;
             for (int i = 0; i < 2048; i++) { double w = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / 2047); int k = (pos - 2048 + i) & 65535; re[i] = p.Scope[k] * w; im[i] = 0; re2[i] = p.ScopeOut[k] * w; im2[i] = 0; }
@@ -126,7 +126,7 @@ namespace Velivo
             {
                 hLast = DateTime.UtcNow;
                 Array.Copy(hIn, 1, hIn, 0, HN - 1); Array.Copy(hG, 1, hG, 0, HN - 1); Array.Copy(hGr, 1, hGr, 0, HN - 1);
-                bool on = eng.Running && eng.Gra && p.Raw.ShortTerm > -69; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
+                bool on = eng.Running && eng.Gra && p.Raw.ShortTerm > -69 && !p.Bypass; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
                 hIn[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Raw.Momentary) : -70; hOut[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Out.Momentary) : -70;
                 double hw = hist.ActualWidth, hh = hist.ActualHeight, ph = hh - GB - GT, pw = hw - GL; double Y(double d) => GT + (-Math.Max(-60, Math.Min(0, d))) / 60 * ph;
                 var a1 = new PointCollection(HN); var a2 = new PointCollection(HN);

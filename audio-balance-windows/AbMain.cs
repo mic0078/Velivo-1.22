@@ -452,7 +452,7 @@ namespace Velivo
             byp.Click += (s, e) => { Put("obejscie", byp.IsChecked == true ? "1" : "0"); Apply(); };
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
             auto.Click += (s, e) => Autostart = auto.IsChecked == true;
-            var si = new CheckBox { Content = L.T("SI rozpoznaje treść"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(16, 0, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę – na razie tylko pokazuje, dźwięk bez zmian.") };
+            var si = new CheckBox { Content = L.T("SI rozpoznaje treść"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(16, 0, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).") };
             si.Click += (s, e) => { Put("si", si.IsChecked == true ? "1" : "0"); eng.Si.Odblokuj(); Apply(); };
             var chk = new WrapPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
@@ -485,13 +485,13 @@ namespace Velivo
         }
 
         // 🧠 panel SI: co słyszy teraz, czego się nauczyła o programach, jak reaguje
-        TextBlock siTeraz, siProg, siInne; long siOdsw;
+        TextBlock siTeraz, siProg, siInne, siReak; long siOdsw;
         UIElement SiPanel()
         {
             var p = new StackPanel(); p.Children.Add(Head(L.T("🧠 SI – co słyszy i czego się nauczyła")));
             TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
-            T(Dim, 11).Text = L.T("Jak reaguje: na razie tylko obserwuje i uczy się – dźwięk bez zmian. W następnym kroku: mowa → dialog trzymany na celu LUFS, muzyka → bez podciągania, efekty → szybkie ściszanie wybuchów.");
+            siReak = T(Dim, 11);
             var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI nauczyła się o programach?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa zapamiętane statystyki SI dla wszystkich programów."));
             z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
             eng.Si.Wczytaj(); return p;
@@ -514,6 +514,8 @@ namespace Velivo
                 foreach (var kv in si.Wiedza.OrderByDescending(x => x.Value.Sum()).Take(4)) if (kv.Key != pr) inne.Add(kv.Key + " (" + Math.Round(kv.Value.Sum() / 60) + L.T(" min): ") + SiProc(kv.Value));
             }
             siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(a.Sum() / 60) + L.T(" min: ") + SiProc(a));
+            var pp = eng.Proc; double md = pp.SiMowaDb;
+            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB.";
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
         }
 

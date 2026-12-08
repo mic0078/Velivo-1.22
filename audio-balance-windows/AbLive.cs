@@ -56,7 +56,7 @@ namespace Velivo
             }
             Root.Children.Add(spec);
             // 🧠 SI (makieta): co słychać teraz i pasek ostatnich 60 s (zielony mowa, fiolet muzyka, pomarańcz efekty, szary cisza)
-            siTxt = new TextBlock { Foreground = dim, FontSize = 11, Margin = new Thickness(0, 8, 0, 3), ToolTip = L.T("SI rozpoznaje treść na tym komputerze (nic nie wysyła). Na razie tylko pokazuje – dźwięk bez zmian.") };
+            siTxt = new TextBlock { Foreground = dim, FontSize = 11, Margin = new Thickness(0, 8, 0, 3), ToolTip = L.T("SI rozpoznaje treść na tym komputerze (nic nie wysyła) i według tego prowadzi głośność.") };
             siBar = new Canvas { Height = 8, Background = Well, ClipToBounds = true };
             for (int i = 0; i < siR.Length; i++) { siR[i] = new Rectangle(); siBar.Children.Add(siR[i]); }
             Root.Children.Add(siTxt); Root.Children.Add(siBar);

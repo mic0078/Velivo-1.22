@@ -346,6 +346,7 @@ namespace Velivo
         {
             p.Profile = AbProfile.ByName(Get("profil") ?? "auto", Get("sila") ?? SilaDef);
             p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
+            if (p == eng.Proc && eng.Si.CelDla(eng.Si.Program) is float pc) p.Target = pc;   // 👤 Twój cel zapamiętany dla tego programu / filmu / kanału
             p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0;
             p.Volume = 1; p.CeilingDb = -1; p.FilmLong = false;   // dźwięk Windows jak kanał TV - poziom z ostatnich ok. 30 s (zmiana programu, reklamy)
             p.EqOn = EqWl; p.SetEq(EqDb());
@@ -445,7 +446,7 @@ namespace Velivo
             var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + " LUFS" + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });
             var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
-            tgt.SelectionChanged += (s, e) => { if (tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); } };
+            tgt.SelectionChanged += (s, e) => { if (tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.ZapamietajCel(eng.Si.Program, (float)it.Tag); Apply(); } };   // 👤 SI pamięta Twój cel dla tego, co teraz gra
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               g.Children.Add(new TextBlock { Text = L.T("Cel (LUFS)"), Foreground = Dim, VerticalAlignment = VerticalAlignment.Center }); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }
             var byp = new CheckBox { Content = L.T("Bez przetwarzania"), Foreground = Fg, IsChecked = Get("obejscie") == "1", Margin = new Thickness(0, 0, 16, 0), ToolTip = L.T("Dźwięk bez zmian – do porównania.") };
@@ -492,9 +493,9 @@ namespace Velivo
             TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
             siReak = T(Dim, 11); siNauka = T(Dim, 11);
-            var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI nauczyła się o programach?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa zapamiętane statystyki SI dla wszystkich programów."));
+            var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI się nauczyła (programy, filmy, kanały, rozpoznawanie, Twoje cele)?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa całą naukę SI: statystyki, model rozpoznawania i Twoje cele dla programów."));
             z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
-            eng.Si.Wczytaj(); return p;
+            eng.Si.Wczytaj(); eng.Si.WczytajCele(); return p;
         }
         static double SiCzas(double[] a) => a[1] + a[2] + a[3] + a[4];   // sekundy słuchania (bez poprawki i poziomu z nauki)
         static string SiProc(double[] a)
@@ -505,7 +506,8 @@ namespace Velivo
         }
         void SiTick()
         {
-            var si = eng.Si; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
+            var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
+            if (si.Program != bylo) eng.Proc.Target = si.CelDla(si.Program) ?? (float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cg) ? cg : CelDef);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
             siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
             var pr = si.Program; double[] a = null; var inne = new List<string>();
@@ -516,7 +518,7 @@ namespace Velivo
             }
             siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(SiCzas(a) / 60) + L.T(" min: ") + SiProc(a));
             var pp = eng.Proc; double md = pp.SiMowaDb;
-            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB.";
+            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB." + (si.CelDla(si.Program) is float tc ? L.T(" Twój cel dla tego: ") + tc.ToString("0") + " LUFS." : "") + L.T(" Działa od pewności ") + si.Prog + " %.";
             siNauka.Text = si.Probki == 0 ? L.T("Nauka rozpoznawania: czeka na film z napisami w Odtwarzaczu Velivo (napis = ktoś mówi).") : L.T("Nauka rozpoznawania z napisów: ") + si.Probki + L.T(" próbek · trafność: model ") + (double.IsNaN(si.TrafModel) ? "–" : (100 * si.TrafModel).ToString("0") + " %") + L.T(", reguły ") + (double.IsNaN(si.TrafReguly) ? "–" : (100 * si.TrafReguly).ToString("0") + " %") + L.T(" · rozpoznaje: ") + (si.ModelLepszy ? L.T("nauczony model") : L.T("reguły (model jeszcze się uczy)"));
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
         }

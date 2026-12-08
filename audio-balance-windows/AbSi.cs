@@ -33,7 +33,13 @@ namespace Velivo
             long t = Environment.TickCount64; if (t - zapis < 60000) return; zapis = t;
             try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
         }
-        public void Zapomnij() { lock (Wiedza) Wiedza.Clear(); try { System.IO.File.Delete(Plik); } catch (Exception) { } }
+        // 👤 Twoje zmiany (krok 4): Cel (LUFS) ustawiony w trakcie programu / filmu / kanału – SI go pamięta i stosuje, gdy ten znowu gra; pozostałe dostają cel ogólny
+        public readonly System.Collections.Generic.Dictionary<string, float> Cele = new System.Collections.Generic.Dictionary<string, float>();
+        static string PlikCeli => System.IO.Path.Combine(App.DataDir, "si-cele.json");
+        public void WczytajCele() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, float>>(System.IO.File.ReadAllText(PlikCeli)); if (d != null) lock (Cele) foreach (var kv in d) Cele[kv.Key] = kv.Value; } catch (Exception) { } }
+        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
+        public float? CelDla(string pr) { if (pr == null) return null; lock (Cele) return Cele.TryGetValue(pr, out var c) ? c : null; }
+        public void Zapomnij() { lock (Cele) Cele.Clear(); try { System.IO.File.Delete(PlikCeli); System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); try { System.IO.File.Delete(Plik); } catch (Exception) { } }
         readonly Rodzaj[] glos = new Rodzaj[5]; int gi;
 
         // wątek dźwięku: stereo 48 kHz → mono 16 kHz (średnia z 3), bez blokad i bez alokacji
@@ -65,8 +71,8 @@ namespace Velivo
             var p = Proc; if (p == null) return;
             var pr = Program;
             if (pr != ostatni) { ostatni = pr; outN = 0; double[] a = null; if (pr != null) lock (Wiedza) Wiedza.TryGetValue(pr, out a); p.SiAdj = a == null ? 0 : (float)a[5]; }   // nowy program: od razu poprawka z nauki
-            p.SiRodzaj = Pewnosc >= 70 ? (int)Teraz : 0; p.SiAktywna = true;
-            if (Teraz != Rodzaj.Mowa || Pewnosc < 70 || p.Bypass || pr == null) return;
+            p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
+            if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || pr == null) return;
             double outM = p.Out.Momentary; if (!(outM > -70)) return;
             double pw = Math.Pow(10, (outM + 0.691) / 10); outP = outN == 0 ? pw : outP + (pw - outP) / 80; outN++;   // mowa na wyjściu liczona tak samo jak w silniku (moc, ok. 8 s mowy)
             if (outN < 30) return;
@@ -157,6 +163,14 @@ namespace Velivo
         // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,
         //    a trafność modelu i reguł liczona na tych samych odpowiedziach, ZANIM model się na nich uczy (uczciwy pomiar); model zastępuje reguły dopiero, gdy jest lepszy
         public readonly double[] W = new double[NC]; public long Probki; public double TrafModel = double.NaN, TrafReguly = double.NaN;
+        // 🎯 próg pewności z pomiaru (krok 3): trafność decyzji z napisami w przedziałach pewności 50–54 … 95–99 %; próg = najniższa pewność, od której SI myli się najwyżej w 5 % (≥ 300 próbek), inaczej 70
+        public readonly double[] Ok = new double[10], Ile = new double[10]; public volatile int Prog = 70;
+        void ProgLicz()
+        {
+            double ok = 0, il = 0; int p = 70;
+            for (int b = 9; b >= 0; b--) { ok += Ok[b]; il += Ile[b]; if (il >= 300 && ok / il >= 0.95) p = 50 + 5 * b; else if (il >= 300) break; }
+            Prog = Math.Clamp(p, 55, 90);
+        }
         public bool ModelLepszy => Probki >= 3000 && TrafModel > TrafReguly + 0.02;
         static string PlikModelu => System.IO.Path.Combine(App.DataDir, "si-model.json");
         public double MowaModel(double[] F) { double z = 0; for (int k = 0; k < NC; k++) z += W[k] * F[k]; return 1 / (1 + Math.Exp(-z)); }
@@ -165,13 +179,14 @@ namespace Velivo
             double pm = MowaModel(F), pr = MowaRegula(F), y = mowa ? 1 : 0;
             double tm = (pm >= 0.5) == mowa ? 1 : 0, tr = (pr >= 0.5) == mowa ? 1 : 0;
             TrafModel = double.IsNaN(TrafModel) ? tm : TrafModel + (tm - TrafModel) / 2000; TrafReguly = double.IsNaN(TrafReguly) ? tr : TrafReguly + (tr - TrafReguly) / 2000;   // ostatnie ok. 200 s z napisami
+            double pu = ModelLepszy ? pm : pr; int bin = Math.Min(9, (int)((Math.Abs(pu - 0.5) * 2 * 49) / 5)); Ile[bin]++; if ((pu >= 0.5) == mowa) Ok[bin]++; if (Probki % 100 == 0) ProgLicz();   // trafność decyzji, której SI naprawdę używa
             for (int k = 0; k < NC; k++) W[k] += 0.05 * ((y - pm) * F[k] - 0.0005 * W[k]);
             Probki++;
         }
-        public void ZapiszModel() { try { var d = new double[NC + 3]; Array.Copy(W, d, NC); d[NC] = Probki; d[NC + 1] = double.IsNaN(TrafModel) ? -1 : TrafModel; d[NC + 2] = double.IsNaN(TrafReguly) ? -1 : TrafReguly; System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikModelu, System.Text.Json.JsonSerializer.Serialize(d)); } catch (Exception) { } }
+        public void ZapiszModel() { try { var d = new double[NC + 23]; Array.Copy(W, d, NC); Array.Copy(Ok, 0, d, NC + 3, 10); Array.Copy(Ile, 0, d, NC + 13, 10); d[NC] = Probki; d[NC + 1] = double.IsNaN(TrafModel) ? -1 : TrafModel; d[NC + 2] = double.IsNaN(TrafReguly) ? -1 : TrafReguly; System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikModelu, System.Text.Json.JsonSerializer.Serialize(d)); } catch (Exception) { } }
         public void WczytajModel()
         {
-            try { var d = System.Text.Json.JsonSerializer.Deserialize<double[]>(System.IO.File.ReadAllText(PlikModelu)); if (d?.Length == NC + 3) { Array.Copy(d, W, NC); Probki = (long)d[NC]; TrafModel = d[NC + 1] < 0 ? double.NaN : d[NC + 1]; TrafReguly = d[NC + 2] < 0 ? double.NaN : d[NC + 2]; } }
+            try { var d = System.Text.Json.JsonSerializer.Deserialize<double[]>(System.IO.File.ReadAllText(PlikModelu)); if (d != null && d.Length >= NC + 3) { Array.Copy(d, W, NC); if (d.Length == NC + 23) { Array.Copy(d, NC + 3, Ok, 0, 10); Array.Copy(d, NC + 13, Ile, 0, 10); ProgLicz(); } Probki = (long)d[NC]; TrafModel = d[NC + 1] < 0 ? double.NaN : d[NC + 1]; TrafReguly = d[NC + 2] < 0 ? double.NaN : d[NC + 2]; } }
             catch (Exception) { }
         }
         // napis z Odtwarzacza Velivo (pamięć współdzielona): 1 napis na ekranie, 0 brak napisu, -1 brak danych; ważny 1 s

@@ -18,9 +18,11 @@ static class T {
   Is(p.Where(r=>r.Nazwa.StartsWith("IPTV")).Count()==1&&p.Where(r=>r.Nazwa.StartsWith("IPTV")).All(r=>r.Prefiks==32&&!r.V6),"IPTV: tylko adres z listy");
   Is(p.Where(r=>r.Nazwa.StartsWith("zestawienie")).All(r=>r.Protokol==17&&r.Port==2408&&r.Adres!=null),"zestawienie tunelu: tylko UDP do adresu i portu WARP");
   Is(p.Any(r=>r.Nazwa.StartsWith("zestawienie")&&r.V6),"endpoint IPv6 w warstwie v6");
+  Is(p.Where(r=>r.Nazwa.StartsWith("nazwy lokalne")).All(r=>r.Akcja==Akcja.Zezwol&&r.Waga>Polityka.WDns&&r.Adres!=null&&(r.Port==5353||r.Port==5355)),"LLMNR i mDNS tylko w sieci lokalnej, przed blokadą DNS (dyski sieciowe po nazwie)");
+  Is(!p.Any(r=>r.Akcja==Akcja.Zezwol&&r.Port==53&&r.Waga>Polityka.WDns),"DNS 53 obok tunelu dalej zablokowany");
   var bezT=Polityka.Zbuduj(k,0);
   Is(!bezT.Any(r=>r.Nazwa.StartsWith("tunel")),"brak interfejsu tunelu = brak zezwolenia (internet stoi)");
   var bezL=Polityka.Zbuduj(new Konfiguracja{Wlaczona=true,Lan=false},1);
-  Is(!bezL.Any(r=>r.Nazwa.StartsWith("sieć lokalna")),"bez „Sieć domowa wprost” brak wyjątków sieci lokalnej");
+  Is(!bezL.Any(r=>r.Nazwa.StartsWith("sieć lokalna")||r.Nazwa.StartsWith("nazwy lokalne")),"bez „Sieć domowa wprost” brak wyjątków sieci lokalnej");
   Console.WriteLine(bad==0?"WSZYSTKO OK":"BŁĘDÓW: "+bad); return bad;
  }}

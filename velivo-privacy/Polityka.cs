@@ -33,7 +33,7 @@ namespace VelivoPrivacy
 
     internal static class Polityka
     {
-        internal const ulong WLoop = 100, WTunel = 90, WZestaw = 80, WDns = 70, WIptv = 60, WLan = 50, WBlok = 10;
+        internal const ulong WLoop = 100, WTunel = 90, WZestaw = 80, WNazwy = 75, WDns = 70, WIptv = 60, WLan = 50, WBlok = 10;
         internal static readonly ushort[] PortyDns = { 53, 853, 5353, 5355 };   // DNS, DoT, mDNS, LLMNR - poza tunelem nigdy
 
         static byte[] B(string ip) => IPAddress.Parse(ip).GetAddressBytes();
@@ -63,6 +63,10 @@ namespace VelivoPrivacy
                     l.Add(new Regula { Nazwa = "DNS poza tunelem " + p + (v6 ? " v6" : " v4"), Akcja = Akcja.Blokuj, V6 = v6, Waga = WDns, Port = p });
             foreach (var ip in k.Iptv.Where(x => IPAddress.TryParse(x, out _)))
                 l.Add(new Regula { Nazwa = "IPTV " + ip, Akcja = Akcja.Zezwol, V6 = B(ip).Length == 16, Waga = WIptv, Adres = B(ip), Prefiks = B(ip).Length * 8 });   // tylko adres dostawcy (bez warunku programu - identyfikator programu w WFP potrafi zawieść i odciąć TV)
+            if (k.Lan)   // nazwy komputerów w domu (\\NUCBOX, dyski sieciowe): LLMNR i mDNS tylko w sieci lokalnej - przed blokadą DNS; DNS 53 do routera dalej zablokowany (zapytania o strony szłyby obok VPN)
+                foreach (var s in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4", "fe80::/10", "fc00::/7", "ff00::/8" })
+                    foreach (var p in new ushort[] { 5353, 5355 })
+                    { var a = s.Split('/'); var b = B(a[0]); l.Add(new Regula { Nazwa = "nazwy lokalne " + p + " " + s, Akcja = Akcja.Zezwol, V6 = b.Length == 16, Waga = WNazwy, Adres = b, Prefiks = int.Parse(a[1]), Port = p, Protokol = 17 }); }
             if (k.Lan)
             {
                 foreach (var s in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4", "255.255.255.255/32" })

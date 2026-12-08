@@ -19,6 +19,10 @@ using System.Windows.Media;
 
 namespace Velivo
 {
+    // 🔇 Windows: pakiet UDP odbity od zamkniętego portu (ICMP) przerywa następny odbiór błędem 10054 - przy rozgłoszeniach i szukaniu /24 setki wyjątków
+    // (procesor) albo koniec odbioru; wyłączone jak w każdym programie sieciowym (SIO_UDP_CONNRESET)
+    internal static class UdpCisza { internal static UdpClient BezResetu(this UdpClient u) { try { u.Client.IOControl(-1744830452, new byte[4], null); } catch (Exception) { } return u; } }
+
     // 💬 Komunikator Velivo w sieci domowej - bez internetu i bez serwera (port LAN 41919), ten sam protokol co Komunikator.kt w telefonie:
     //  * szukanie: UDP "p2p-who" -> "p2p-here",
     //  * kontakt: TCP "p2p-pair" - ECDH P-256, ten sam 6-cyfrowy kod na obu ekranach, zgoda odbiorcy,
@@ -382,7 +386,7 @@ namespace Velivo
         void KomStopOld() { try { _komUdpOld?.Dispose(); } catch (Exception) { } try { _komTcpOld?.Stop(); } catch (Exception) { } _komUdpOld = null; _komTcpOld = null; }   // port 41919 dla synchronizacji LAN
         (UdpClient, TcpListener) KomListen(int port, CancellationToken token)
         {
-            var u = new UdpClient(AddressFamily.InterNetwork);
+            var u = new UdpClient(AddressFamily.InterNetwork).BezResetu();
             u.Client.ExclusiveAddressUse = false;
             u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             u.Client.Bind(new IPEndPoint(IPAddress.Any, port));
@@ -394,7 +398,7 @@ namespace Velivo
                     try { var r = await u.ReceiveAsync(token); if (r.Buffer.Length < 60000) KomUdp(r.Buffer, r.RemoteEndPoint); }
                     catch (OperationCanceledException) { break; }
                     catch (ObjectDisposedException) { break; }
-                    catch (Exception) { }
+                    catch (Exception) { try { await Task.Delay(20, token); } catch (Exception) { break; } }   // nieznany błąd - bez kręcenia się w kółko
                 }
             });
             var t = new TcpListener(IPAddress.Any, port);

@@ -379,7 +379,7 @@ namespace VelivoSchowek
                 foreach (var (ja, brama) in karty)
                     try
                     {
-                        var u = new UdpClient(new IPEndPoint(ja, 0)); klienci.Add(u);
+                        var u = new UdpClient(new IPEndPoint(ja, 0)); try { u.Client.IOControl(-1744830452, new byte[4], null); } catch (Exception) { } klienci.Add(u);
                         foreach (var s in st)
                         {
                             var req = Encoding.ASCII.GetBytes("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + s + "\r\n\r\n");

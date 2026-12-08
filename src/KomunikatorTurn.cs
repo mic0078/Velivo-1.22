@@ -182,7 +182,7 @@ namespace Velivo
                     if (method == 0x003)
                     {   // Allocate: port UDP na komputerze; adres przekaźnika - w sieci domowej (dla domowników i innych urządzeń poza domem)
                         if (udp != null) { await Send(TurnError(method, m.Tid, 437, "Allocation Mismatch", false)); continue; }
-                        udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0)); expires = DateTime.UtcNow.AddMinutes(10);
+                        udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0)).BezResetu(); expires = DateTime.UtcNow.AddMinutes(10);
                         var u = udp;
                         _ = Task.Run(async () =>
                         {

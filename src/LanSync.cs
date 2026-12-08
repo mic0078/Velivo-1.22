@@ -462,7 +462,7 @@ namespace Velivo
             try
             {
                 if (hasKey) InitializeLanKeys();
-                _lanRx = new UdpClient(AddressFamily.InterNetwork);
+                _lanRx = new UdpClient(AddressFamily.InterNetwork).BezResetu();
                 _lanRx.Client.ExclusiveAddressUse = false;
                 _lanRx.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 _lanRx.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
@@ -694,7 +694,7 @@ namespace Velivo
             try
             {
                 InitializeLanKeys(); _lanLegacyNoKeyMode = false;
-                var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); _lanLok = u;
+                var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)).BezResetu(); _lanLok = u;
                 _lanTx ??= new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };   // odpowiedzi wprost do komputerów i telefonu
                 int lokPort = ((IPEndPoint)u.Client.LocalEndPoint).Port; _lanLokZnak = null; _lanKomputeryCzas = default;   // lista komputerów od nowa z pliku prowadzącego
                 void Ogłoś() { var z = Environment.ProcessId + "|" + lokPort + "|" + (_vlcPilotState != null ? "1" : "0"); if (z != _lanLokZnak) { if (_lanLokZnak != null) _pilotClients.Clear(); _lanLokZnak = z; VelivoWspolne.Put(LanLokKlucz(Wariant.Pid), z); } }   // odtwarzacz otwarty/zamknięty: telefon zapisze się od nowa przy najbliższym pakiecie (do 3 s) - bez dwóch stanów naraz

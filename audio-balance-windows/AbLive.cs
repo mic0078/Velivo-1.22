@@ -98,7 +98,7 @@ namespace Velivo
         void Tick()
         {
             if (Window.GetWindow(Root)?.WindowState == WindowState.Minimized) return;   // zminimalizowane okno nic nie rysuje
-            var p = eng.Proc; bool live = eng.Running && p.Raw.ShortTerm > -69;   // w ciszy „–” zamiast mylących liczb
+            var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.ShortTerm > -69;   // w ciszy „–” zamiast mylących liczb
             double src = AbEngine.Zrodlo(p), outp = AbEngine.Wynik(p),   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = AbEngine.Korekta(p), gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
             Set(srcB, live ? (src + 60) / 60 : 0, live ? src.ToString("0.0") : "–");
             Set(outB, live ? (outp + 60) / 60 : 0, live ? outp.ToString("0.0") : "–");
@@ -126,7 +126,7 @@ namespace Velivo
             {
                 hLast = DateTime.UtcNow;
                 Array.Copy(hIn, 1, hIn, 0, HN - 1); Array.Copy(hG, 1, hG, 0, HN - 1); Array.Copy(hGr, 1, hGr, 0, HN - 1);
-                bool on = eng.Running && p.Raw.ShortTerm > -69; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
+                bool on = eng.Running && eng.Gra && p.Raw.ShortTerm > -69; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
                 hIn[HN - 1] = eng.Running ? Math.Max(-70, p.Raw.Momentary) : -70; hOut[HN - 1] = eng.Running ? Math.Max(-70, p.Out.Momentary) : -70;
                 double hw = hist.ActualWidth, hh = hist.ActualHeight, ph = hh - GB - GT, pw = hw - GL; double Y(double d) => GT + (-Math.Max(-60, Math.Min(0, d))) / 60 * ph;
                 var a1 = new PointCollection(HN); var a2 = new PointCollection(HN);

@@ -22,7 +22,7 @@ namespace Velivo
         public void Tick()
         {
             if (++tk % 10 != 0) return;
-            var p = m.Eng.Proc; bool on = m.Eng.Running && p.Raw.ShortTerm > -69;
+            var p = m.Eng.Proc; bool on = m.Eng.Running && m.Eng.Gra && p.Raw.ShortTerm > -69;
             string sub = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : on ? (AbEngine.Korekta(p) >= 0 ? "▲+" : "▼") + AbEngine.Korekta(p).ToString("0") : L.T("cisza");
             try { System.IO.Directory.CreateDirectory(MonDir); System.IO.File.WriteAllText(System.IO.Path.Combine(MonDir, "ab-stan.txt"), (on ? AbEngine.Wynik(p).ToString("0.0", CultureInfo.InvariantCulture) : "-") + "\t" + sub + "\t" + (on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0", CultureInfo.InvariantCulture) : "0") + "\t" + (on ? p.GainDb.ToString("0.0", CultureInfo.InvariantCulture) : "0")); } catch (Exception) { }   // pola: wynik LUFS, podpis, kompresor (dB ≤ 0), podgłaśnianie/ściszanie (dB) - jak wykres pracy w oknie
             bool wMon = false;
@@ -111,7 +111,7 @@ namespace Velivo
             int k = 0;
             tm.Tick += (s, e) =>
             {
-                var p = m.Eng.Proc; bool on = m.Eng.Running && !p.Bypass && p.Raw.ShortTerm > -69;
+                var p = m.Eng.Proc; bool on = m.Eng.Running && m.Eng.Gra && !p.Bypass && p.Raw.ShortTerm > -69;
                 disp += ((on ? AbEngine.Korekta(p) : 0) - disp) * 0.15;   // płynny ruch łuku (jak na nagraniu)
                 string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : !on ? L.T("Cisza") : null;
                 Luk(disp, stan == null);

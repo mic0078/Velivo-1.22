@@ -21,6 +21,7 @@ namespace Velivo
         public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Params.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
         public int DelayMs => !Running ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
+        public volatile bool Gra;   // dźwięk teraz płynie przez filtr (gdy Windows nic nie gra, pomiary stoją na ostatniej wartości - wskaźniki pokazują wtedy ciszę)
         volatile float plVol = 1; System.Threading.Timer lekTm;   // plVol - suwak głośności odtwarzacza Velivo (film przychodzi w pełnej głośności)
         // 🗣 łącze z lektorem Velivo: (1) znak „lektor czyta” (zdarzenie Windows ustawiane przez Velivo) → zamrożenie pomiaru programu, przytrzymane 0,8 s po kwestii;
         // (2) dla Velivo: ile ten program teraz podgłaśnia i jaki ma cel - lektor gra o tyle ciszej / głośniej, żeby po przetwarzaniu każdy głos (jest ich wiele)
@@ -123,7 +124,7 @@ namespace Velivo
                     int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);
                     bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass;
                     v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
-                    if (Environment.TickCount64 - tik > 1000) { FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
+                    if (Environment.TickCount64 - tik > 1000) { Gra = false; FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
                     if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
                     if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = Math.Max(0, wej - OpozMost); v.Write(24, wyj); }   // start albo przerwa: od miejsca, które filtr zagra jako następne (wej - opóźnienie) - nigdy „gotowe” dla miejsc, których ten program nie przetworzył (stare dane w pierścieniu = trzask)
                     while (wyj < wej && gen == mostGen)
@@ -133,7 +134,7 @@ namespace Velivo
                         // 🔊 suwak odtwarzacza Velivo: przed pomiarem odwrócony (pełny poziom filmu), po wyrównaniu zastosowany (płynnie, bez trzasku)
                         float pv = plVol, pT = 1 / Math.Max(0.05f, pv);
                         for (int i = 0; i < n * 2; i += 2) { pre += (pT - pre) * 0.001f; tmp[i] *= pre; tmp[i + 1] *= pre; }
-                        Proc.Process(tmp, n); Rec?.Add(tmp, 0, n * 2);
+                        Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
                         for (int i = 0; i < n * 2; i += 2) { post += (pv - post) * 0.001f; tmp[i] *= post; tmp[i + 1] *= post; }
                         AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, DelayMs);   // 🔗 wskaźniki dla Velivo (pamięć współdzielona)
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
@@ -160,7 +161,7 @@ namespace Velivo
 
         public void Stop()
         {
-            Running = false; Filtr = false; mostGen++; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
+            Running = false; Filtr = false; Gra = false; mostGen++; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
             var lt = lekTm; lekTm = null; try { lt?.Dispose(); } catch (Exception) { } plVol = 1;
         }
         public void Dispose() => Stop();

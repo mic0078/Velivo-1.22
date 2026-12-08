@@ -93,6 +93,24 @@ namespace Velivo
         // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12, zrzut): siła Normalnie, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
         const string SilaDef = "normal"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "1,2,0,-1,-1,0,1,2,3,3";
         bool EqWl => (Get("eq") ?? "1") == "1";
+        // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Muzyka (EqDef)
+        static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
+            ("plasko", L.T("Płasko"), new double[10]),
+            ("muzyka", L.T("Muzyka"), new double[] { 1, 2, 0, -1, -1, 0, 1, 2, 3, 3 }),
+            ("dialogi", L.T("Dialogi"), new double[] { -4, -3, -1, 0, 2, 4, 4, 2, 0, -1 }),
+            ("mowa", L.T("Wiadomości / mowa"), new double[] { -6, -5, -3, -1, 1, 3, 4, 3, 0, -2 }),
+            ("kino", L.T("Kino"), new double[] { 4, 3, 1, 0, -1, 0, 1, 2, 2, 1 }),
+            ("noc", L.T("Noc (mniej basu, czytelny głos)"), new double[] { -4, -3, -2, -1, 0, 2, 3, 2, 0, -2 }),
+            ("bas", L.T("Bas"), new double[] { 6, 5, 3, 1, 0, 0, 0, 0, 0, 0 }),
+            ("mniej-basu", L.T("Mniej basu"), new double[] { -6, -5, -3, -1, 0, 0, 0, 0, 0, 0 }),
+            ("soprany", L.T("Więcej sopranów"), new double[] { 0, 0, 0, 0, 0, 1, 2, 3, 4, 4 }),
+            ("rock", L.T("Rock"), new double[] { 4, 3, 1, -1, -2, -1, 1, 3, 4, 4 }),
+            ("pop", L.T("Pop"), new double[] { -1, 1, 3, 4, 2, 0, -1, 0, 1, 2 }),
+            ("klasyczna", L.T("Klasyczna"), new double[] { 2, 1, 0, 0, 0, 0, -1, 0, 2, 3 }),
+            ("jazz", L.T("Jazz"), new double[] { 3, 2, 1, 2, -1, -1, 0, 1, 2, 3 }),
+            ("elektronika", L.T("Elektronika"), new double[] { 5, 4, 1, 0, -2, 1, 0, 2, 4, 5 }),
+            ("laptop", L.T("Głośniki laptopa"), new double[] { -6, -4, -1, 1, 2, 2, 3, 2, 1, 0 }),
+            ("sluchawki", L.T("Słuchawki"), new double[] { 2, 1, 0, 0, -1, 0, 1, 1, 0, -1 }) };
         double[] EqDb() { var c = (Get("eq-db") ?? EqDef).Split(','); var g = new double[10]; for (int i = 0; i < 10 && i < c.Length; i++) double.TryParse(c[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g[i]); return g; }
         // 🎛 korektor 10 pasm (jak w Velivo): włącznik, suwaki ±12 dB, presety
         FrameworkElement EqPanel()
@@ -100,7 +118,7 @@ namespace Velivo
             var p = new StackPanel();
             var on = new CheckBox { Style = AbStyl.Sw, IsChecked = EqWl, ToolTip = L.T("Korektor włączony") };
             on.Click += (s, e) => { Put("eq", on.IsChecked == true ? "1" : "0"); eng.Proc.EqOn = on.IsChecked == true; }; p.Children.Add(Head(L.T("🎛 Korektor (EQ)"), on));
-            var grid = new Grid(); var cur = EqDb(); var sl = new Slider[10];
+            var grid = new Grid(); var cur = EqDb(); var sl = new Slider[10]; bool eqSet = false; ComboBox rodz = null;
             for (int i = 0; i < 10; i++)
             {
                 grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -109,13 +127,20 @@ namespace Velivo
                 var vt = T(cur[i].ToString("+0;-0;0"), 10, Fg); vt.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(vt); var sli = sl[i]; sli.ValueChanged += (s2, e2) => vt.Text = sli.Value.ToString("+0;-0;0");
                 sp.Children.Add(sl[i]); var lab = T(fq >= 1000 ? (fq / 1000) + "k" : fq.ToString(), 10, Dim); lab.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(lab);
                 Grid.SetColumn(sp, i); grid.Children.Add(sp);
-                sl[i].ValueChanged += (s, e) => { var g = sl.Select(x => x.Value).ToArray(); eng.Proc.SetEq(g); Put("eq-db", string.Join(",", g.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))); };
+                sl[i].ValueChanged += (s, e) => { var g = sl.Select(x => x.Value).ToArray(); eng.Proc.SetEq(g); Put("eq-db", string.Join(",", g.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))); if (!eqSet && rodz != null) { Put("eq-nazwa", ""); rodz.SelectedIndex = -1; } };   // suwak ruszony ręcznie - własne brzmienie
             }
             p.Children.Add(grid);
-            var pr = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            foreach (var (nm, g) in new[] { (L.T("Płasko"), new double[10]), (L.T("Dialogi"), new double[] { -4, -3, -1, 0, 2, 4, 4, 2, 0, -1 }), (L.T("Bas"), new double[] { 6, 5, 3, 1, 0, 0, 0, 0, 0, 0 }), (L.T("Muzyka"), new double[] { 3, 2, 0, -1, -1, 0, 1, 2, 3, 3 }) })
-            { var gg = g; pr.Children.Add(Mk(nm, () => { for (int i = 0; i < 10; i++) sl[i].Value = gg[i]; })); }
-            p.Children.Add(pr); return p;
+            // 🎚 rodzaje brzmienia - jedna lista (okno nie rośnie); wybór zapamiętany, ręczny suwak = „własne”
+            rodz = new ComboBox { Margin = new Thickness(0, 6, 0, 0), ToolTip = L.T("Rodzaj brzmienia – ustawia wszystkie suwaki korektora. Ręczna zmiana suwaka = własne brzmienie.") };
+            foreach (var (k, nm, g) in EqRodzaje) rodz.Items.Add(new ComboBoxItem { Content = nm, Tag = k });
+            var nz = Get("eq-nazwa") ?? (Get("eq-db") == null ? "muzyka" : "");
+            rodz.SelectedItem = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == nz);
+            rodz.SelectionChanged += (s, e) =>
+            {
+                if (!(rodz.SelectedItem is ComboBoxItem it)) return; var r = EqRodzaje.First(x => x.k == (string)it.Tag);
+                eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = r.g[i]; eqSet = false; Put("eq-nazwa", r.k);
+            };
+            p.Children.Add(rodz); return p;
         }
         // 🎵 poprawianie własnych plików (dla muzyka): WAV / MP3 / FLAC / M4A → „(Audio Balance).wav” 32-bit 48 kHz, te same ustawienia co dźwięk Windows
         Window filesWin; AbOdsluch od; Dictionary<string, string> lastSnap; readonly Stack<Dictionary<string, string>> hist = new Stack<Dictionary<string, string>>(); bool undoing;
@@ -235,7 +260,7 @@ namespace Velivo
             p.Children.Add(row);
             return p;
         }
-        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-wlasne" };
+        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
         void SaveSettingsFile()
         {
             var d = new Microsoft.Win32.SaveFileDialog { Filter = L.T("Ustawienia Audio Balance") + "|*.vab.json", FileName = L.T("Moje poprawki") + ".vab.json" };
@@ -545,7 +570,7 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony" };
         internal static void UstawieniaDomyslne()
         {
             try

@@ -12,7 +12,7 @@ namespace Velivo
     {
         internal static AbMain Host; internal static bool AbPreNoSrc, AbPreApps;
         static AbProcessor AbProc => Host.Eng.Proc;
-        // Audio Balance for Windows po instalacji: wybór właściciela 2026-12-08 (zrzut) – „Delikatnie (równoległa)”: Peak, próg -20 dB, 4:1, 10/150 ms, kolano 6, +2 dB, Mix 60 %, ekspander -52/1,5, bez progu automatycznego
+        // Audio Balance for Windows po instalacji: wybór właściciela 2026-12-08 (zrzut) – „Delikatnie (równoległa)”: RMS, próg -20 dB, 4:1, 10/150 ms, kolano 6, +2 dB, Mix 60 %, ekspander -52/1,5, bez progu automatycznego
         internal static DynParams AbPreStartDef() => DynParams.Parallel();
         static string AbPreStartName => L.T("Delikatnie (równoległa)");   // nazwa ustawienia pokazywana w panelu, dopóki użytkownik go nie zmieni
         const string AbQuietDef = "1";   // bardzo ciche nagrania domyślnie włączone (ustawienia właściciela 08.12)

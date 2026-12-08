@@ -40,7 +40,7 @@ namespace Velivo
                 AttackMs = new[] { 30f, 25, 20 }[k], ReleaseMs = new[] { 600f, 750, 900 }[k], KneeDb = new[] { 8f, 10, 12 }[k], MakeupGainDb = 0, MixPercent = 100,
                 ExpanderThresholdDb = new[] { -60f, -60, -58 }[k], ExpanderRatio = new[] { 1f, 1.2f, 1.3f }[k] };
         }
-        public static DynParams Parallel() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Peak, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 150, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60 };
+        public static DynParams Parallel() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 150, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60 };
 
         // zapis w ustawieniach Velivo: jedna linia, kropka dziesiętna
         public string Save()

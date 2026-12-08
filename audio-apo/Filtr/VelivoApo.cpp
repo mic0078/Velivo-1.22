@@ -80,7 +80,7 @@ static bool JestFloat(const WAVEFORMATEX* f)
 
 class VelivoApo : public IAudioProcessingObject, public IAudioProcessingObjectRT, public IAudioProcessingObjectConfiguration, public IAudioSystemEffects2
 {
-    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false, zastepczy = false; float gZast = 1.0f;
+    LONG ref = 1; UINT32 kanaly = 2, czest = 48000; bool zablokowany = false, opozniony = false, zastepczy = false; float gZast = 1.0f; LONG dPrev = 0;
     HANDLE mapa = nullptr, zdarzenie = nullptr; Most* most = nullptr;
     void Otworz()
     {   // poza wątkiem dźwięku (LockForProcess): pamięć i zdarzenie dostępne dla Audio Balance użytkownika (także niższy poziom integralności)
@@ -197,10 +197,11 @@ private:
         LONGLONG s = p + n - d; bool ab = m->abWlaczony && teraz - (ULONGLONG)m->abTik <= 500 && s >= 0;   // Audio Balance działa - dźwięk przetworzony, o stałe opóźnienie później
         if (!ab && (!opozniony || s < 0)) { opozniony = false; return false; }   // Audio Balance nie działa - bez opóźnienia, bez zmian
         // nie zdążył = kawałek zastępczy: oryginał z tego samego miejsca w głośności przetworzonego (gZast) - bez skoku poziomu; powrót przenika się w 5 ms
-        bool gotowe = ab && m->wyjscie >= s + n; const float* zrodlo = gotowe ? wyj : wej;
+        LONG dStare = dPrev; dPrev = d; bool zmD = ab && opozniony && dStare != 0 && dStare != d && p + n - dStare >= 0;   // zmiana opóźnienia w oknie Audio Balance - przenikanie ze starego miejsca w nowe
+        bool gotowe = ab && !zmD && m->wyjscie >= s + n; const float* zrodlo = gotowe ? wyj : wej;
         if (!ab) gZast = 1.0f;
         float g = ab && !gotowe ? gZast : 1.0f;
-        if (ab && !gotowe && !zastepczy) InterlockedIncrement(&m->spoznienia);
+        if (ab && !gotowe && !zastepczy && !zmD) InterlockedIncrement(&m->spoznienia);
         UINT32 pp = gotowe && zastepczy ? (n < 240 ? n : 240) : 0;   // powrót z zastępczego - przenikanie
         // 🔇 przejście bez trzasku: przy włączeniu/wyłączeniu Audio Balance dźwięk przenika się w jednym bloku (bez skoku o opóźnienie)
         bool zmiana = ab != opozniony; opozniony = ab; zastepczy = ab && !gotowe;
@@ -210,6 +211,7 @@ private:
             UINT32 k = (UINT32)((s + i) & (PIERSCIEN - 1)); float l = zrodlo[2 * k] * g, r = zrodlo[2 * k + 1] * g;
             if (gotowe) { float wl = wej[2 * k], wr = wej[2 * k + 1]; eW += (double)wl * wl + (double)wr * wr; eP += (double)l * l + (double)r * r;
                 if (i < pp) { float t = (i + 1.0f) / (pp + 1); l = wl * gZast * (1 - t) + l * t; r = wr * gZast * (1 - t) + r * t; } }
+            if (zmD) { UINT32 k2 = (UINT32)((p + n - dStare + i) & (PIERSCIEN - 1)); float t = (i + 1.0f) / n; l = wej[2 * k2] * g * (1 - t) + l * t; r = wej[2 * k2 + 1] * g * (1 - t) + r * t; }
             if (zmiana) { float t = (i + 1.0f) / n; if (!ab) t = 1.0f - t; l = in[2 * i] * (1 - t) + l * t; r = in[2 * i + 1] * (1 - t) + r * t; }
             out[2 * i] = l; out[2 * i + 1] = r;
         }

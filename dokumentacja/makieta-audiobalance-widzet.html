@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widżet Audio Balance</title>
+<style>
+  :root { --tlo:#0d1117; --karta:rgba(14,18,28,.72); --tekst:#e8eaf2; --dim:#8a90a8; --luk:#5aa9ff; --zielony:#3fcb5a; --tor:rgba(255,255,255,.13); }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; color:var(--tekst);
+         background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%); min-height:100vh; }
+  .strona { max-width:1120px; margin:0 auto; padding:24px 16px; }
+  h1 { font-size:20px; margin:0 0 4px; } p { margin:0 0 16px; color:#c9cde0; font-size:14px; }
+  .uklad { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:760px){ .uklad{ grid-template-columns:1fr; } }
+  .karta { background:var(--karta); border-radius:14px; padding:16px; }
+  .karta h2 { font-size:14px; margin:0 0 12px; color:#c9cde0; font-weight:600; }
+  .scena { height:300px; display:flex; align-items:center; justify-content:center; border-radius:10px;
+           background:#1b2333 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%23202a3c'/%3E%3Crect width='20' height='20' fill='%231b2333'/%3E%3Crect x='20' y='20' width='20' height='20' fill='%231b2333'/%3E%3C/svg%3E"); }
+  .suwak { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:13px; color:var(--dim); }
+  .suwak input { flex:1; accent-color:#7c5cff; }
+  .stany { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .stan { text-align:center; font-size:12px; color:var(--dim); }
+  .menu { background:#1c2030; border:1px solid rgba(124,92,255,.4); border-radius:8px; padding:4px; font-size:13px; width:270px; margin-top:12px; }
+  .menu div { padding:6px 10px; border-radius:5px; } .menu .hov { background:rgba(124,92,255,.35); }
+  .menu .roz { display:flex; align-items:center; gap:8px; } .menu input { flex:1; accent-color:#7c5cff; }
+  .menu hr { border:0; border-top:1px solid rgba(255,255,255,.1); margin:4px 0; }
+  ul { margin:8px 0 0 18px; padding:0; font-size:13px; color:#c9cde0; } li { margin:3px 0; }
+</style>
+</head>
+<body>
+<div class="strona">
+  <h1>Widżet Audio Balance – okrągły (makieta)</h1>
+  <p>Środek pierścienia (góra) = 0 dB. Łuk w lewo = Audio Balance podgłaśnia źródło (+), w prawo = ścisza (−), jak na Twoim nagraniu. Duża liczba – korekta w dB, mała – głośność wyniku w LUFS.</p>
+  <div class="uklad">
+    <div class="karta">
+      <h2>Na żywo (symulacja dźwięku) i płynna wielkość</h2>
+      <div class="scena"><div id="zywy"></div></div>
+      <div class="suwak">Wielkość <input id="wlk" type="range" min="70" max="240" value="130"><span id="wlkT">130 px</span></div>
+      <ul>
+        <li>Wielkość płynnie: <b>Ctrl + kółko myszy</b> na widżecie albo suwak <b>Wielkość</b> w menu (prawy przycisk); zapamiętana.</li>
+        <li>Kółko myszy bez Ctrl – przezroczystość (jak dotąd). Przeciąganie, magnes, dwuklik – okno programu (jak dotąd).</li>
+        <li>Wszystko w środku (pierścień, liczby, poświata) rośnie razem z widżetem.</li>
+      </ul>
+    </div>
+    <div class="karta">
+      <h2>Stany</h2>
+      <div class="stany" id="stany"></div>
+      <h2 style="margin-top:16px">Menu (prawy przycisk)</h2>
+      <div class="menu">
+        <div>🎚 Otwórz Audio Balance</div>
+        <div>⏻ Bez przetwarzania</div>
+        <div class="hov">✔ 📌 Zawsze na wierzchu</div>
+        <div class="roz">↔ Wielkość <input type="range" min="70" max="240" value="130"></div>
+        <hr><div>✕ Zamknij widżet z pulpitu</div>
+      </div>
+      <ul>
+        <li>Podpowiedź po najechaniu: źródło w LUFS, korekta, wynik, kompresor.</li>
+        <li>Tło widżetu – tapeta Velivo (gradient), pierścień i liczby jak na nagraniu.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+function widzet(r){
+  const ns="http://www.w3.org/2000/svg", s=document.createElementNS(ns,"svg");
+  s.setAttribute("viewBox","0 0 100 100"); s.style.overflow="visible";
+  s.innerHTML=`<defs><linearGradient id="g${Math.random().toString(36).slice(2)}" x1="0" y1="0" x2="1" y2="1"></linearGradient>
+  <filter id="poswiata" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="tapeta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E3A5F"/><stop offset=".6" stop-color="#4B2A6B"/><stop offset="1" stop-color="#24553F"/></linearGradient></defs>
+  <circle cx="50" cy="50" r="49" fill="url(#tapeta)" stroke="rgba(124,92,255,.45)" stroke-width=".8"/>
+  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--tor)" stroke-width="5"/>
+  <path class="luk" fill="none" stroke="var(--luk)" stroke-width="5" stroke-linecap="round" filter="url(#poswiata)"/>
+  <text class="db" x="50" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="var(--zielony)"></text>
+  <text class="lufs" x="50" y="64" text-anchor="middle" font-size="8" fill="#9aa3c0"></text>`;
+  r.appendChild(s); return s;
+}
+function ustaw(s,db,lufs,stan){
+  const luk=s.querySelector(".luk"), t=s.querySelector(".db"), l=s.querySelector(".lufs");
+  if(stan){ luk.setAttribute("d",""); t.textContent=stan; t.setAttribute("y","54"); l.textContent=""; return; }
+  const kat=Math.max(-150,Math.min(150,-db*10))*Math.PI/180, a0=-Math.PI/2, R=40;   // + w lewo, − w prawo; 10° na dB
+  const x0=50+R*Math.cos(a0), y0=50+R*Math.sin(a0), x1=50+R*Math.cos(a0+kat), y1=50+R*Math.sin(a0+kat);
+  luk.setAttribute("d",Math.abs(kat)<0.02?`M${x0-0.01} ${y0} L${x0+0.01} ${y0}`:`M${x0} ${y0} A${R} ${R} 0 ${Math.abs(kat)>Math.PI?1:0} ${kat>0?1:0} ${x1} ${y1}`);
+  t.setAttribute("y","50"); t.textContent=(db>=0?"+":"")+db.toFixed(1)+" dB"; l.textContent=lufs.toFixed(1)+" LUFS";
+}
+const zyw=document.getElementById("zywy"), sz=widzet(zyw);
+function wlk(v){ zyw.style.width=zyw.style.height=v+"px"; document.getElementById("wlkT").textContent=v+" px"; }
+document.getElementById("wlk").oninput=e=>wlk(+e.target.value); wlk(130);
+let t=0, db=0, cel=0;
+setInterval(()=>{ t++; if(t%14==0) cel=(Math.random()*7-3.5); db+=(cel-db)*0.15; ustaw(sz,db,-18+db*0.08,null); },50);
+const st=document.getElementById("stany");
+[["Podgłaśnia",3.2,-18.4],["Ścisza",-4.1,-18.1],["Cisza",0,0,"Cisza"],["Wyłączone",0,0,"wył."]].forEach(([n,d,lf,s])=>{
+  const b=document.createElement("div"); b.className="stan"; const w=document.createElement("div"); w.style.width=w.style.height="96px"; w.style.margin="0 auto 6px";
+  b.appendChild(w); b.append(n); st.appendChild(b); ustaw(widzet(w),d,lf,s); });
+</script>
+</body>
+</html>

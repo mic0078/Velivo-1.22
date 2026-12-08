@@ -84,7 +84,8 @@ namespace Velivo
         // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
-        System.Threading.Thread mostTh; const int Pier = 65536, OpozMost = 1440; bool mostLog;
+        System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog;
+        public volatile int OpozMost = 1440;   // ⏱ opóźnienie dźwięku w ramkach (20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie
         bool StartFiltr()
         {
             Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();

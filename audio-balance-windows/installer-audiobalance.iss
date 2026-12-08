@@ -51,8 +51,8 @@ en.FiltrInst=Plugging Velivo Sonic into speakers and headphones…
 pl.Auto=Uruchamiaj razem z Windows (w zasobniku)
 en.Auto=Start with Windows (in the tray)
 en.RunApp=Launch Velivo Audio Balance for Windows
-pl.AbZajety=Nie udało się zamknąć Velivo Audio Balance (najpewniej działa z prawami administratora). Zamknij go: prawy przycisk na ikonie przy zegarze → Zamknij, potem kliknij Wstecz i Dalej.
-en.AbZajety=Could not close Velivo Audio Balance (it probably runs as administrator). Close it: right-click the icon by the clock → Close, then click Back and Next.
+pl.AbZajety=Nie udało się zamknąć Velivo Audio Balance. Zamknij go: prawy przycisk na ikonie przy zegarze → Zamknij (albo Menedżer zadań → VelivoAudioBalance → Zakończ zadanie), potem kliknij Wstecz i Dalej.
+en.AbZajety=Could not close Velivo Audio Balance. Close it: right-click the icon by the clock → Close (or Task Manager → VelivoAudioBalance → End task), then click Back and Next.
 pl.UstTytul=Ustawienia dźwięku
 en.UstTytul=Sound settings
 pl.UstOpis=Na tym komputerze są już Twoje ustawienia Audio Balance.
@@ -151,7 +151,8 @@ function CloseHandle(Uchwyt: THandle): BOOL; external 'CloseHandle@kernel32.dll 
 function AbDziala: Boolean;
 var Code: Integer;
 begin
-  Result := Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq VelivoAudioBalance.exe" /NH | find /I "VelivoAudioBalance.exe" >nul', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  // tylko procesy tego użytkownika - Audio Balance na innym koncie Windows (np. drugie konto) nie trzyma plików tej instalacji
+  Result := Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq VelivoAudioBalance.exe" /FI "USERNAME eq ' + GetUserNameString + '" /NH | find /I "VelivoAudioBalance.exe" >nul', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
 end;
 function AbCzekaj(Razy: Integer): Boolean;   // True = już nie działa
 var I: Integer;
@@ -177,7 +178,9 @@ begin
     if Ev <> 0 then begin SetEvent(Ev); CloseHandle(Ev); end;
     if not AbCzekaj(30) then
     begin
-      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoAudioBalance.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoAudioBalance.exe /FI "USERNAME eq ' + GetUserNameString + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      if not AbCzekaj(30) then   // działa z prawami administratora - zamknięcie też z nimi (jedno „Tak” w oknie Windows)
+        ShellExec('runas', ExpandConstant('{sys}\taskkill.exe'), '/F /IM VelivoAudioBalance.exe /FI "USERNAME eq ' + GetUserNameString + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
       if not AbCzekaj(30) then begin Result := CustomMessage('AbZajety'); exit; end;   // nie instalujemy na działający program (pliki w użyciu)
     end;
   end;

@@ -90,7 +90,7 @@ namespace Velivo
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
         System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog; volatile int mostGen;   // mostGen - numer bieżącego wątku mostu: stary wątek po ponownym starcie kończy się, zamiast przetwarzać razem z nowym
-        public volatile int OpozMost = 1440;   // ⏱ opóźnienie dźwięku w ramkach (20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie
+        public volatile int OpozMost = 1440;   // ⏱ opóźnienie dźwięku w ramkach (10 / 20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie
         bool StartFiltr()
         {
             Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();

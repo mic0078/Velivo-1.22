@@ -12,8 +12,8 @@ namespace Velivo
     {
         internal static AbMain Host; internal static bool AbPreNoSrc, AbPreApps;
         static AbProcessor AbProc => Host.Eng.Proc;
-        // Audio Balance for Windows po instalacji: kompresor włączony, ustawienia sprawdzone przez właściciela 2026-12-08 (równoległa, RMS: próg -20, 4:1, atak 10 ms, powrót 150 ms, kolano 6, podbicie +2, Mix 60 %, ekspander -52 / 1,5:1)
-        static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 150, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -52, ExpanderRatio = 1.5f, AutoOffsetDb = 6 };
+        // Audio Balance for Windows po instalacji: kompresor włączony, ustawienia sprawdzone przez właściciela 2026-12-08 (równoległa, RMS: próg -20, 4:1, atak 10 ms, powrót 300 ms – zrównoważony także dla muzyki, kolano 6, podbicie +2, Mix 60 %, ekspander -52 / 1,5:1)
+        static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 300, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -52, ExpanderRatio = 1.5f, AutoOffsetDb = 6 };
         static string GetPref(string k) => Host.Get(k.StartsWith("ab-") ? k.Substring(3) : k);
         static void SetPref(string k, string v) => Host.Put(k.StartsWith("ab-") ? k.Substring(3) : k, v);
         static bool AbFlowing() => Host.Eng.Running && !AbProc.Bypass;

@@ -75,6 +75,8 @@ namespace VelivoSchowek
         static void Wyslij(Wpis_ w, byte[] png)
         {
             foreach (var u in Siec.WSieci.ToList())
+            {
+                lock (odmowa) if (odmowa.TryGetValue(u.Id, out var od) && DateTime.UtcNow - od < TimeSpan.FromMinutes(10)) continue;   // ogłasza się, ale nie przyjmuje (telefon z wyłączonym ekranem) – nie co chwilę
                 try
                 {
                     using (var c = Siec.Polacz(u))
@@ -84,8 +86,10 @@ namespace VelivoSchowek
                         Siec.OdbierzJson(s);
                     }
                 }
-                catch (Exception ex) { Log.Pisz("schowek do " + u.Nazwa + ": " + ex.Message); }
+                catch (Exception ex) { lock (odmowa) odmowa[u.Id] = DateTime.UtcNow; Log.Pisz("schowek do " + u.Nazwa + ": " + ex.Message + " – następna próba za 10 min"); }
+            }
         }
+        static readonly Dictionary<string, DateTime> odmowa = new Dictionary<string, DateTime>();
 
         // przyszło od mojego komputera (wątek sieci)
         internal static void Przyszlo(Dictionary<string, object> m)

@@ -194,14 +194,15 @@ object Slownik {
         if (lang == "en") enFix[w]?.let { return if (it[0] == 'I') it else cap(typed, it) }   // 🇬🇧 skróty z apostrofem (dont -> don't, im -> I'm)
         if (!poprawne) synchronized(myFix) { myFix[w] }?.let { return cap(typed, it) }
         if (w !in m && runCatching { useCount?.invoke(w) ?: 0 }.getOrDefault(0) >= 3) return null   // często pisane przez użytkownika (nazwisko, miejsce, termin) - zostaje
-        if (lang == "pl" && foreign?.contains(w) == true && !poprawne) return null   // angielskie słowo - bez zmian
+        if (lang == "pl" && foreign?.contains(w) == true && !poprawne && foldAll?.get(fold(w))?.any { it.word != w && it.rank < 2000 } != true) return null   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
         if (w == "ze") return null
         if (w in polite) return if (typed[0] == typed[0].uppercaseChar()) null else polite(w)
         phraseFix[fold(w)]?.let { if (it != w) return cap(typed, it) }
         // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
         if (lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
-            val cz = fq.filter { it.word != w && it.rank < 300 }.minByOrNull { it.rank }; val sam = fq.firstOrNull { it.word == w }
-            if (cz != null && (sam == null || sam.rank > cz.rank * 20)) return cap(typed, cz.word)
+            val prog = if (poprawne && foreign?.contains(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
+            val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
+            if (cz != null) return cap(typed, cz.word)
         }
         // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian; rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
         full?.let { if (w !in m && it.known(w) && !nearCommon(w, f)) return null }
@@ -216,7 +217,7 @@ object Slownik {
         if (split && w.length >= 4 && !anyRank && foldAll?.containsKey(w.map(::baseKey).joinToString("")) != true && full?.known(w) != true) {   // poprawne słowo (przycięcia) - nie rozdzielać
             // sklejone dwa znane słowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
             val all = foldAll; var sp: String? = null; var sk = Int.MAX_VALUE
-            for (i in 1..minOf(4, w.length - 2)) {   // najczęstsza para: jakto -> jak to (nie „ja kto”)
+            for (i in 1..minOf(6, w.length - 2)) {   // najczęstsza para: jakto -> jak to (nie „ja kto”)
                 val l = all?.get(fold(w.substring(0, i)))?.filter { it.rank < 300 }?.minByOrNull { it.rank } ?: continue
                 val r = all[fold(w.substring(i))]?.filter { it.rank < (if (w.length - i < 3) 300 else 120000) }?.minByOrNull(::score) ?: continue   // robiac - nie „robi ac”
                 if (l.rank + r.rank < sk) { sk = l.rank + r.rank; sp = l.word + " " + r.word }

@@ -209,7 +209,7 @@ namespace Velivo
             bool poprawne = main.Contains(w) || Full is Hunspell fullP && fullP.Known(w);   // poprawne słowo (taka, moja, wola, kanapa) nigdy nie zmieniane przez zapamiętaną poprawkę
             lock (_myFix) if (!poprawne && _myFix.TryGetValue(w, out var mf)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(mf[0]) + mf.Substring(1) : mf;   // Twoja poprawka (skasowane i wpisane od nowa)
             if (Lang == "en" && _enFix.TryGetValue(w, out var ef)) return char.IsUpper(typed[0]) && ef[0] != 'I' ? char.ToUpperInvariant(ef[0]) + ef.Substring(1) : ef;
-            if (Lang == "pl" && Foreign is HashSet<string> fe0 && fe0.Contains(w) && !poprawne) return null;   // angielskie słowo - bez zmian
+            if (Lang == "pl" && Foreign is HashSet<string> fe0 && fe0.Contains(w) && !poprawne && !(_foldAll != null && _foldAll.TryGetValue(Fold(w), out var fp) && fp.Any(e => e.Word != w && e.Rank < 2000))) return null;   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
             if (w == "ze") return null;
             if (_polite.Contains(w)) return typed[0] == char.ToUpperInvariant(typed[0]) ? null : Polite(w);   // ty -> Ty   // ze / że - rozstrzyga nastepne slowo (ZeAsZe): ze mną, że to
             // stale zwroty pisane blednie razem albo bez polskich znakow: napewno -> na pewno, wogole -> w ogóle
@@ -218,8 +218,9 @@ namespace Velivo
             // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
             if (Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
             {
-                var cz = fq.Where(e => e.Word != w && e.Rank < 300).OrderBy(e => e.Rank).FirstOrDefault(); var sam = fq.FirstOrDefault(e => e.Word == w);
-                if (cz != null && (sam == null || sam.Rank > cz.Rank * 20)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
+                int prog = poprawne && !(Foreign is HashSet<string> fe1 && fe1.Contains(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
+                var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
+                if (cz != null) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
             }
             // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian
             if (Full is Hunspell fullD && !main.Contains(w) && fullD.Known(w) && !NearCommon(w)) return null;   // rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
@@ -242,7 +243,7 @@ namespace Velivo
             if (split && w.Length >= 4 && !anyRank && _foldAll != null && !_foldAll.ContainsKey(Fold(w)) && !(Full is Hunspell fk && fk.Known(w)))   // poprawne słowo z pełnego słownika (przycięcia) - nie rozdzielać na „przy cięcia”
             {   // sklejone dwa znane slowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
                 string sp = null; int sk = int.MaxValue;
-                for (int i = 1; i <= Math.Min(4, w.Length - 2); i++)   // najczestsza para: jakto -> jak to (nie "ja kto")
+                for (int i = 1; i <= Math.Min(6, w.Length - 2); i++)   // najczestsza para: jakto -> jak to (nie "ja kto")
                 {
                     if (!_foldAll.TryGetValue(Fold(w.Substring(0, i)), out var ll) || !_foldAll.TryGetValue(Fold(w.Substring(i)), out var rl)) continue;
                     var le = ll.Where(e => e.Rank < 300).OrderBy(e => e.Rank).FirstOrDefault(); var re = rl.Where(e => e.Rank < (w.Length - i < 3 ? 300 : 120000)).OrderBy(Score).FirstOrDefault();   // robiac - nie "robi ac"

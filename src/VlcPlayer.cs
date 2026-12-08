@@ -2595,6 +2595,7 @@ namespace Velivo
                         })));
                     }
                 }
+                if (AbWinActive) { int ns = -1; try { if (lc.Cues.Count > 0 && mp.IsPlaying) ns = CueAt(lc.Cues, mp.Time) >= 0 ? 1 : 0; } catch (Exception) { } AbNapis(ns); }   // 🎓 napis dla SI Audio Balance
                 if (_settings.VlcLector && !muted) LectorTick(lc, mp, () => (int)vol.Value);
             };
             lectorTimer.Start();

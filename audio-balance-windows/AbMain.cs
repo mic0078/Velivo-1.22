@@ -485,13 +485,13 @@ namespace Velivo
         }
 
         // 🧠 panel SI: co słyszy teraz, czego się nauczyła o programach, jak reaguje
-        TextBlock siTeraz, siProg, siInne, siReak; long siOdsw;
+        TextBlock siTeraz, siProg, siInne, siReak, siNauka; long siOdsw;
         UIElement SiPanel()
         {
             var p = new StackPanel(); p.Children.Add(Head(L.T("🧠 SI – co słyszy i czego się nauczyła")));
             TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
-            siReak = T(Dim, 11);
+            siReak = T(Dim, 11); siNauka = T(Dim, 11);
             var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI nauczyła się o programach?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa zapamiętane statystyki SI dla wszystkich programów."));
             z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
             eng.Si.Wczytaj(); return p;
@@ -517,6 +517,7 @@ namespace Velivo
             siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(SiCzas(a) / 60) + L.T(" min: ") + SiProc(a));
             var pp = eng.Proc; double md = pp.SiMowaDb;
             siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB.";
+            siNauka.Text = si.Probki == 0 ? L.T("Nauka rozpoznawania: czeka na film z napisami w Odtwarzaczu Velivo (napis = ktoś mówi).") : L.T("Nauka rozpoznawania z napisów: ") + si.Probki + L.T(" próbek · trafność: model ") + (double.IsNaN(si.TrafModel) ? "–" : (100 * si.TrafModel).ToString("0") + " %") + L.T(", reguły ") + (double.IsNaN(si.TrafReguly) ? "–" : (100 * si.TrafReguly).ToString("0") + " %") + L.T(" · rozpoznaje: ") + (si.ModelLepszy ? L.T("nauczony model") : L.T("reguły (model jeszcze się uczy)"));
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
         }
 

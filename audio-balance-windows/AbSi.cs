@@ -14,7 +14,7 @@ namespace Velivo
         public enum Rodzaj { Brak, Cisza, Mowa, Muzyka, Efekty }
         const int R = 32768, Okno = 24000, Ramka = 320;   // 16 kHz: pierścień ~2 s, okno 1,5 s, ramka 20 ms
         readonly float[] pier = new float[R]; long zap; float acc; int dz;   // zap - ile próbek zapisano (pisze tylko wątek dźwięku)
-        readonly float[] okno = new float[Okno]; readonly double[] rms = new double[Okno / Ramka], zcr = new double[Okno / Ramka];
+        readonly float[] okno = new float[Okno]; readonly double[] F = new double[NC]; readonly double[] rms = new double[Okno / Ramka], zcr = new double[Okno / Ramka];
         Thread th; volatile bool dziala; double czasMs; int czasN;
         public volatile Rodzaj Teraz = Rodzaj.Brak; public volatile int Pewnosc; public volatile string Wylaczona;   // Wylaczona - powód zadziałania bezpiecznika
         public readonly byte[] Hist = new byte[600]; public int HistPos;   // ostatnie 60 s (co 100 ms) - pasek w oknie
@@ -52,9 +52,9 @@ namespace Velivo
         public void Start()
         {
             if (dziala || Wylaczona != null) return;
-            dziala = true; th = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Audio Balance – SI" }; th.Start();
+            WczytajModel(); dziala = true; th = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Audio Balance – SI" }; th.Start();
         }
-        public void Stop() { dziala = false; Teraz = Rodzaj.Brak; var p = Proc; if (p != null) { p.SiAktywna = false; p.SiRodzaj = 0; } ostatni = null; }
+        public void Stop() { if (dziala) ZapiszModel(); dziala = false; Teraz = Rodzaj.Brak; var p = Proc; if (p != null) { p.SiAktywna = false; p.SiRodzaj = 0; } ostatni = null; }
 
         // 🧠 krok B: SI steruje silnikiem (tylko gdy pewna ≥ 70 %, inaczej dawne działanie) i sprawdza efekt końcowy:
         //    głośność mowy NA WYJŚCIU porównana z celem – powolna poprawka (ok. 1 dB na minutę mowy, najwyżej ±6 dB), zapamiętana dla programu
@@ -96,7 +96,13 @@ namespace Velivo
                 long z = Volatile.Read(ref zap); if (z < Okno) continue;
                 sw.Restart();
                 for (int i = 0; i < Okno; i++) okno[i] = pier[(z - Okno + i) & (R - 1)];
-                var (r, p) = Klasyfikuj(okno, rms, zcr);
+                Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out _, out var sk);
+                if (!ok) { r = Rodzaj.Cisza; p = 100; }
+                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, sk);
+                {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
+                    int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
+                    if (z1 + z0 == napisH.Length && ok && (z1 >= 11 || z0 == napisH.Length)) { Naucz(F, z1 >= 11); if (Probki % 600 == 0) ZapiszModel(); }
+                }
                 glos[gi++ % glos.Length] = r; int n = 0; foreach (var g in glos) if (g == r) n++;
                 if (n >= 3 || Teraz == Rodzaj.Brak) { Teraz = r; Pewnosc = p; }   // większość z 0,5 s – bez migania
                 Ucz(Teraz); Steruj(); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
@@ -108,8 +114,10 @@ namespace Velivo
             }
         }
 
-        // czysta funkcja (testy): okno 1,5 s mono 16 kHz → rodzaj i pewność 0–100
-        public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
+        // cechy okna 1,5 s (mono 16 kHz): F[0] = 1 (stała), F[1] udział cichych ramek (pauzy mowy), F[2] zmienność ZCR (głoski dźwięczne/bezdźwięczne),
+        // F[3] średni ZCR, F[4] zmienność głośności ramek (modulacja sylab), F[5] skok energii; db – poziom okna, skok – szczyt ponad średnią (dB)
+        public const int NC = 6;
+        public static bool Cechy(float[] x, double[] rms, double[] zcr, double[] F, out double db, out double skok)
         {
             int nr = x.Length / Ramka; double sr = 0, mx = 0;
             for (int f = 0; f < nr; f++)
@@ -118,19 +126,60 @@ namespace Velivo
                 for (int i = 0; i < Ramka; i++) { double v = x[o + i]; e += v * v; if (i > 0 && (x[o + i - 1] >= 0) != (v >= 0)) zc++; }
                 rms[f] = Math.Sqrt(e / Ramka); zcr[f] = zc / (double)Ramka; sr += rms[f]; if (rms[f] > mx) mx = rms[f];
             }
-            double sred = sr / nr, db = 20 * Math.Log10(sred + 1e-9);
-            if (db < -55) return (Rodzaj.Cisza, 100);
-            int cich = 0; double zs = 0, zq = 0, zn = 0;
+            double sred = sr / nr; db = 20 * Math.Log10(sred + 1e-9); skok = 20 * Math.Log10(mx / (sred + 1e-9) + 1e-9);
+            if (db < -55) return false;
+            int cich = 0; double zs = 0, zq = 0, zn = 0, ls = 0, lq = 0;
             for (int f = 0; f < nr; f++)
             {
                 if (rms[f] < 0.5 * sred) cich++;
                 if (rms[f] > 0.1 * sred) { zs += zcr[f]; zq += zcr[f] * zcr[f]; zn++; }   // ZCR tylko z ramek z dźwiękiem
+                double l = 20 * Math.Log10(rms[f] + 1e-9) - db; ls += l; lq += l * l;
             }
-            double ler = cich / (double)nr, zsd = zn > 1 ? Math.Sqrt(Math.Max(0, zq / zn - (zs / zn) * (zs / zn))) : 0;
-            double skok = 20 * Math.Log10(mx / (sred + 1e-9) + 1e-9);
-            double mowa = 0.5 * Math.Clamp((ler - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((zsd - 0.02) / 0.06, 0, 1);
-            if (skok > 9 && ler > 0.5 && mowa < 0.6) return (Rodzaj.Efekty, (int)Math.Clamp((skok - 9) * 15 + 50, 50, 99));
-            return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + mowa * 49)) : (Rodzaj.Muzyka, (int)(99 - mowa * 98));
+            double zm = zn > 0 ? zs / zn : 0;
+            F[0] = 1; F[1] = cich / (double)nr; F[2] = zn > 1 ? Math.Sqrt(Math.Max(0, zq / zn - zm * zm)) * 10 : 0; F[3] = zm * 5;
+            F[4] = Math.Sqrt(Math.Max(0, lq / nr - (ls / nr) * (ls / nr))) / 15; F[5] = Math.Min(2, skok / 15);
+            return true;
+        }
+        // reguły (start, zanim model się nauczy): prawdopodobieństwo mowy 0–1
+        public static double MowaRegula(double[] F) => 0.5 * Math.Clamp((F[1] - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((F[2] / 10 - 0.02) / 0.06, 0, 1);
+        static (Rodzaj, int) Decyzja(double mowa, double[] F, double skok)
+        {
+            if (skok > 9 && F[1] > 0.5 && mowa < 0.6) return (Rodzaj.Efekty, (int)Math.Clamp((skok - 9) * 15 + 50, 50, 99));
+            return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + (mowa - 0.5) * 98)) : (Rodzaj.Muzyka, (int)(50 + (0.5 - mowa) * 98));
+        }
+        // czysta funkcja (testy, stanowisko): same reguły
+        public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
+        {
+            var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out _, out var sk)) return (Rodzaj.Cisza, 100);
+            return Decyzja(MowaRegula(F), F, sk);
+        }
+
+        // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,
+        //    a trafność modelu i reguł liczona na tych samych odpowiedziach, ZANIM model się na nich uczy (uczciwy pomiar); model zastępuje reguły dopiero, gdy jest lepszy
+        public readonly double[] W = new double[NC]; public long Probki; public double TrafModel = double.NaN, TrafReguly = double.NaN;
+        public bool ModelLepszy => Probki >= 3000 && TrafModel > TrafReguly + 0.02;
+        static string PlikModelu => System.IO.Path.Combine(App.DataDir, "si-model.json");
+        public double MowaModel(double[] F) { double z = 0; for (int k = 0; k < NC; k++) z += W[k] * F[k]; return 1 / (1 + Math.Exp(-z)); }
+        public void Naucz(double[] F, bool mowa)
+        {
+            double pm = MowaModel(F), pr = MowaRegula(F), y = mowa ? 1 : 0;
+            double tm = (pm >= 0.5) == mowa ? 1 : 0, tr = (pr >= 0.5) == mowa ? 1 : 0;
+            TrafModel = double.IsNaN(TrafModel) ? tm : TrafModel + (tm - TrafModel) / 2000; TrafReguly = double.IsNaN(TrafReguly) ? tr : TrafReguly + (tr - TrafReguly) / 2000;   // ostatnie ok. 200 s z napisami
+            for (int k = 0; k < NC; k++) W[k] += 0.05 * ((y - pm) * F[k] - 0.0005 * W[k]);
+            Probki++;
+        }
+        public void ZapiszModel() { try { var d = new double[NC + 3]; Array.Copy(W, d, NC); d[NC] = Probki; d[NC + 1] = double.IsNaN(TrafModel) ? -1 : TrafModel; d[NC + 2] = double.IsNaN(TrafReguly) ? -1 : TrafReguly; System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikModelu, System.Text.Json.JsonSerializer.Serialize(d)); } catch (Exception) { } }
+        public void WczytajModel()
+        {
+            try { var d = System.Text.Json.JsonSerializer.Deserialize<double[]>(System.IO.File.ReadAllText(PlikModelu)); if (d?.Length == NC + 3) { Array.Copy(d, W, NC); Probki = (long)d[NC]; TrafModel = d[NC + 1] < 0 ? double.NaN : d[NC + 1]; TrafReguly = d[NC + 2] < 0 ? double.NaN : d[NC + 2]; } }
+            catch (Exception) { }
+        }
+        // napis z Odtwarzacza Velivo (pamięć współdzielona): 1 napis na ekranie, 0 brak napisu, -1 brak danych; ważny 1 s
+        System.IO.MemoryMappedFiles.MemoryMappedViewAccessor napisV; readonly sbyte[] napisH = new sbyte[15]; int napisI;
+        int Napis()
+        {
+            try { napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 16).CreateViewAccessor(); return Environment.TickCount64 - napisV.ReadInt64(8) > 1000 ? -1 : napisV.ReadInt32(0); }
+            catch (Exception) { return -1; }
         }
     }
 }

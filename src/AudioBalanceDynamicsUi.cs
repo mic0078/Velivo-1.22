@@ -27,8 +27,8 @@ namespace Velivo
         // czy kompresor może być potrzebny (domyślnie albo dla któregoś filmu / kanału) - wtedy dźwięk idzie przez procesor Velivo
         static bool? _abPreAnyOn;   // zapamiętane - AbWanted woła to nawet 50×/s; liczone od nowa po każdym zapisie ustawień
         internal static bool AbPreAnyOn { get { if (_abPreAnyOn == null) { bool any = AbPreDef().IsEnabled; if (!any) foreach (var v in AbPreSrcLoad().Values) if (DynParams.Load(v).IsEnabled) { any = true; break; } _abPreAnyOn = any; } return _abPreAnyOn.Value; } }
-        // 🎚 kompresor domyślny: zapisany albo (czyste ustawienia) ten z wybranego trybu Lekko / Normalnie / Noc; włączony od razu tylko w Audio Balance for Windows
-        static DynParams AbPreDef() { var s = GetPref("ab-kompresor"); return string.IsNullOrWhiteSpace(s) ? DynParams.ForSila(GetPref("ab-sila") ?? "normal", AbPreDefOn) : DynParams.Load(s); }
+        // 🎚 kompresor domyślny: zapisany albo (czyste ustawienia) domyślny programu (AbPreStartDef: Velivo - z trybu Lekko / Normalnie / Noc, wyłączony; Audio Balance for Windows - ustawienia właściciela, włączony)
+        static DynParams AbPreDef() { var s = GetPref("ab-kompresor"); return string.IsNullOrWhiteSpace(s) ? AbPreStartDef() : DynParams.Load(s); }
         static void AbPreSetDefault(DynParams p) { SetPref("ab-kompresor", p.Save()); _abPreAnyOn = null; }
         // 🎚 wybór trybu Lekko / Normalnie / Noc ustawia też kompresor (domyślny; własne ustawienia filmu / kanału zostają); otwarty panel pokazuje nowe wartości
         internal static Action<DynParams, string> _abPreUi;

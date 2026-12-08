@@ -424,6 +424,7 @@ namespace Velivo
             var chk = new WrapPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); sets.Children.Add(chk);
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("20", "20 ms", L.T("Najszybciej. Na słabszym komputerze częściej kawałek bez przetwarzania.")), ("30", "30 ms", L.T("Zalecane – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "30", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
+            { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
             var lower = new Grid(); lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) }); lower.ColumnDefinitions.Add(new ColumnDefinition());
             var c2 = Card(sets); c2.Margin = new Thickness(0, 0, 10, 0); var c4 = Card(EqPanel()); c4.Margin = new Thickness(0); Grid.SetColumn(c4, 1);
             lower.Children.Add(c2); lower.Children.Add(c4);
@@ -536,6 +537,30 @@ namespace Velivo
         }
         void Show() { Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
         static void Open(string url) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { } }
+
+        // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
+        //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony" };
+        internal static void UstawieniaDomyslne()
+        {
+            try
+            {
+                var d = File.Exists(SetFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
+                foreach (var k in KluczeDzwieku) d.Remove(k);
+                Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(d));
+                var vf = Path.Combine(App.DataDir, "vst3.json");
+                if (File.Exists(vf) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(vf)) is System.Text.Json.Nodes.JsonObject o) { o["Active"] = false; File.WriteAllText(vf, o.ToJsonString()); }
+                App.LogInfo("Przywrócono ustawienia domyślne dźwięku");
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+        void PrzywrocDomyslne()
+        {
+            if (MessageBox.Show(win, L.T("Przywrócić wszystkie ustawienia dźwięku do domyślnych (jak po instalacji)?\n\nZostają: Twoje zapisane zestawy kompresora, lista wtyczek VST3 (wyłączone), widżet i start z Windows. Program uruchomi się ponownie – dźwięk gra dalej."), "Velivo Audio Balance", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            UstawieniaDomyslne(); try { set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }   // zamykany program zapisuje już tylko to, co zostało (widżet, foldery)
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath ?? "", "--restart") { UseShellExecute = false }); } catch (Exception ex) { App.LogError(ex); return; }
+            Exit();   // nowe okno pokazuje domyślne wartości we wszystkich panelach
+        }
 
         bool exiting;
         void Exit()

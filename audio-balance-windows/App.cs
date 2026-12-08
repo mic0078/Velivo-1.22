@@ -40,8 +40,11 @@ namespace Velivo
                 { k.SetValue("Nazwa", "Velivo Audio Balance for Windows"); k.SetValue("Exe", Environment.ProcessPath ?? ""); k.SetValue("Wersja", typeof(App).Assembly.GetName().Version?.ToString() ?? ""); k.SetValue("Dane", DataDir); }
             }
             catch (Exception) { }
+            if (Array.Exists(args, a => a == "--domyslne")) { AbMain.UstawieniaDomyslne(); return; }   // instalator: „przywróć ustawienia domyślne” (program zamknięty)
             if (Array.Exists(args, a => a == "--aktualizacja")) return;   // stary instalator woła to przed aktualizacją - przy filtrze nie ma czego przywracać   // budowa/aktualizacja: głośniki na czas przerwy, nowa wersja kieruje z powrotem
             using var one = new Mutex(true, "VelivoAudioBalance.Jeden", out bool first);
+            if (!first && Array.Exists(args, a => a == "--restart"))   // ↺ po przywróceniu domyślnych: poprzednia kopia właśnie się zamyka - czekamy na nią do 10 s
+                for (int i = 0; i < 100 && !first; i++) { try { first = one.WaitOne(100); } catch (AbandonedMutexException) { first = true; } }
             if (!first) { AbMain.SignalShow(); return; }   // drugie uruchomienie - pokaż okno działającej kopii
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Velivo.SuwakRolka.Wlacz();   // kółko myszy na każdym suwaku (jak w Velivo)

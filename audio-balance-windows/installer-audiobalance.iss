@@ -49,6 +49,16 @@ en.FiltrInst=Plugging Velivo Sonic into speakers and headphones…
 pl.Auto=Uruchamiaj razem z Windows (w zasobniku)
 en.Auto=Start with Windows (in the tray)
 en.RunApp=Launch Velivo Audio Balance for Windows
+pl.UstTytul=Ustawienia dźwięku
+en.UstTytul=Sound settings
+pl.UstOpis=Na tym komputerze są już Twoje ustawienia Audio Balance.
+en.UstOpis=Your Audio Balance settings are already on this computer.
+pl.UstPytanie=Co zrobić z ustawieniami dźwięku po aktualizacji?
+en.UstPytanie=What should happen to the sound settings after the update?
+pl.UstZachowaj=Zachowaj moje ustawienia (zalecane)
+en.UstZachowaj=Keep my settings (recommended)
+pl.UstDomyslne=Przywróć ustawienia domyślne (zapisane zestawy kompresora, wtyczki VST3 i widżet zostają)
+en.UstDomyslne=Restore default settings (saved compressor presets, VST3 plugins and widget are kept)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
@@ -147,10 +157,32 @@ begin
   MoveAsideUninstallFiles;
 end;
 
+// ↺ aktualizacja: zachować ustawienia dźwięku czy przywrócić domyślne (strona tylko, gdy ustawienia już są; cicha instalacja - zachowuje)
+var UstStrona: TInputOptionWizardPage;
+function SaUstawienia: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{localappdata}\Velivo\Audio Balance for Windows\ustawienia.json')) or FileExists(ExpandConstant('{userappdata}\Velivo Audio Balance for Windows\ustawienia.json'));
+end;
+
+procedure InitializeWizard;
+begin
+  UstStrona := CreateInputOptionPage(wpSelectTasks, CustomMessage('UstTytul'), CustomMessage('UstOpis'), CustomMessage('UstPytanie'), True, False);
+  UstStrona.Add(CustomMessage('UstZachowaj'));
+  UstStrona.Add(CustomMessage('UstDomyslne'));
+  UstStrona.SelectedValueIndex := 0;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (UstStrona <> nil) and (PageID = UstStrona.ID) and not SaUstawienia;
+end;
+
 // 🎚 Velivo Sonic we wszystkie prawdziwe wyjścia (instalator filtra jako administrator; instalacja Audio Balance jest bez uprawnień)
 procedure CurStepChanged(CurStep: TSetupStep);
 var Code: Integer;
 begin
+  if (CurStep = ssPostInstall) and not WizardSilent and (UstStrona <> nil) and (UstStrona.SelectedValueIndex = 1) and SaUstawienia then
+    Exec(ExpandConstant('{app}\VelivoAudioBalance.exe'), '--domyslne', '', SW_HIDE, ewWaitUntilTerminated, Code);   // ten sam kod co przycisk w programie
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('filtr') and FileExists(ExpandConstant('{app}\VelivoApoInstalator.exe')) then
   begin
     WizardForm.StatusLabel.Caption := CustomMessage('FiltrInst');

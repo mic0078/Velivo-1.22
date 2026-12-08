@@ -553,6 +553,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-07: 🎬/🔊 Audio Balance for Windows – przełącznik „Tylko odtwarzacz / Cały dźwięk Windows” na górze okna (wariant A z `dokumentacja/makieta-audiobalance-zakres.html`) i w menu ikony przy zegarze: `zakres` = media → ten program (jego ustawienia) poprawia dźwięk tylko, gdy odtwarzacz Velivo ma otwarty strumień dźwięku (`OdtwarzaczGra`, 5 s zapasu), poza tym filtr przepuszcza bez zmian; w czasie filmu poprawia też inne dźwięki (filtr nie rozdziela programów). Na razie tylko budowa Audio Balance (właściciel: pakiet później). Niesprawdzone na Windows.
 
+* 2026-12-08: 🎚 Audio Balance for Windows – opóźnienie 20 / 30 / 50 ms (wybór pod „Start z Windows”, `opoznienie-ms`, filtr przenika się przy zmianie) i okrągły widżet wg makiety `dokumentacja/makieta-audiobalance-widzet.html` (zaakceptowanej przez właściciela, kolory Velivo): góra = 0 dB, łuk w lewo podgłaśnia / w prawo ścisza (korekta LUFS + kompresor), wynik LUFS pod spodem, wielkość 70–240 px płynnie (Ctrl + kółko, suwak w menu, `widzet-r`), menu w kolorach Velivo. Kompilacja OK; na Windows niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Widżet Audio Balance</title>
 <style>
-  :root { --tlo:#0d1117; --karta:rgba(14,18,28,.72); --tekst:#e8eaf2; --dim:#8a90a8; --luk:#5aa9ff; --zielony:#3fcb5a; --tor:rgba(255,255,255,.13); }
+  :root { --tlo:#0d1117; --karta:rgba(14,18,28,.72); --tekst:#e8eaf2; --dim:#8a90a8; --luk:url(#lukG); --zielony:#4ade80; --tor:rgba(255,255,255,.13); }
   * { box-sizing:border-box; }
   body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; color:var(--tekst);
          background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%); min-height:100vh; }
@@ -56,7 +56,7 @@
       </div>
       <ul>
         <li>Podpowiedź po najechaniu: źródło w LUFS, korekta, wynik, kompresor.</li>
-        <li>Tło widżetu – tapeta Velivo (gradient), pierścień i liczby jak na nagraniu.</li>
+        <li>Tło widżetu – tapeta Velivo (gradient), pierścień jak na nagraniu, kolory Velivo (łuk turkus → fiolet, liczba zielona).</li>
       </ul>
     </div>
   </div>
@@ -66,7 +66,8 @@ function widzet(r){
   const ns="http://www.w3.org/2000/svg", s=document.createElementNS(ns,"svg");
   s.setAttribute("viewBox","0 0 100 100"); s.style.overflow="visible";
   s.innerHTML=`<defs><linearGradient id="g${Math.random().toString(36).slice(2)}" x1="0" y1="0" x2="1" y2="1"></linearGradient>
-  <filter id="poswiata" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="poswiata" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="1.6" flood-color="#2ED3C6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="lukG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2ED3C6"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient>
   <linearGradient id="tapeta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E3A5F"/><stop offset=".6" stop-color="#4B2A6B"/><stop offset="1" stop-color="#24553F"/></linearGradient></defs>
   <circle cx="50" cy="50" r="49" fill="url(#tapeta)" stroke="rgba(124,92,255,.45)" stroke-width=".8"/>
   <circle cx="50" cy="50" r="40" fill="none" stroke="var(--tor)" stroke-width="5"/>

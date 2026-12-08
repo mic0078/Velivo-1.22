@@ -221,7 +221,10 @@ class Glowna : Activity() {
         tresc.addView(karta().apply { addView(napis(t("Kill Switch (robi go Android)", "Kill Switch (done by Android)"), 13f, SZARY))
             val z = Vpn.zawsze(c); val b = Vpn.blokada(c)
             addView(wiersz(if (z == true) ZIEL else ZOLT, t("Zawsze włączony VPN: ", "Always-on VPN: ") + (if (z == null) t("nie wiadomo", "unknown") else if (z) t("tak", "yes") else t("nie", "no")), if (z == true) "" else t("VPN wraca sam po restarcie i zerwaniu", "the VPN comes back by itself after restarts")))
-            addView(wiersz(if (b == true) ZIEL else ZOLT, t("Blokuj połączenia bez VPN: ", "Block connections without VPN: ") + (if (b == null) t("nie wiadomo", "unknown") else if (b) t("tak", "yes") else t("nie", "no")), if (b == true) "" else t("włącz, żeby przy zerwaniu VPN internet stanął", "turn on so the internet stops when the VPN drops")))
+            // „Blokuj połączenia bez VPN” Android odcina też sieć domową (trasy poza tunelem) - Pilot, Schowek, synchronizacja, drukarka milkną; ograniczenie Androida, tak samo w WireGuard i Mullvad
+            addView(wiersz(if (b == true) ZOLT else ZIEL, t("Blokuj połączenia bez VPN: ", "Block connections without VPN: ") + (if (b == null) t("nie wiadomo", "unknown") else if (b) t("tak", "yes") else t("nie (zalecane)", "no (recommended)")),
+                if (b == true) t("Android odcina wtedy też sieć domową – Pilot, Schowek, synchronizacja z komputerem i drukarka nie działają. Wyłącz tę opcję.", "Android then also cuts the home network – Pilot, Clipboard, sync and printer stop. Turn it off.")
+                else t("Bez niej sieć domowa działa. Zerwanie połączenia z serwerem VPN i tak nie odsłania adresu – ruch zostaje w tunelu, a „Zawsze włączony” sam przywraca VPN.", "The home network works. A dropped VPN server does not leak – traffic stays in the tunnel and Always-on restores the VPN.")))
             if (z == null || b == null) addView(napis(t("Android nie podaje tego stanu tej aplikacji – sprawdź w ustawieniach.", "Android does not tell this app – check in settings."), 12f, SZARY))
             addView(przycisk(t("Otwórz ustawienia VPN Androida", "Open Android VPN settings"), true) { runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } })
         })

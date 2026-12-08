@@ -34,6 +34,7 @@
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="allowElevation" />   <!-- jedno „Tak” administratora przy wpinaniu filtra Velivo Sonic (VelivoApoInstalator.exe) -->
     <DeviceCapability Name="microphone" />   <!-- odbiór dźwięku z filtra Velivo Sonic (WASAPI) -->
   </Capabilities>
 </Package>

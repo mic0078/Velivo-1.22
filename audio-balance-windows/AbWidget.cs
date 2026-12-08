@@ -79,7 +79,7 @@ namespace Velivo
             void Rozmiar(double ns)
             {
                 ns = Math.Round(Math.Max(Min, Math.Min(Max, ns))); double d = (ns - w.Width) / 2; if (Math.Abs(d) < 0.01) return;
-                w.Left -= d; w.Top -= 2 * d * cut / 100; w.Width = ns; w.Height = ns * cut / 100;   // rośnie w górę i na boki - podstawa zostaje na miejscu m.Put("widzet-r", ns.ToString(CultureInfo.InvariantCulture));   // rośnie od środka, nie od rogu
+                w.Left -= d; w.Top -= 2 * d * cut / 100; w.Width = ns; w.Height = ns * cut / 100; m.Put("widzet-r", ns.ToString(CultureInfo.InvariantCulture));   // rośnie w górę i na boki - podstawa zostaje na miejscu
             }
             void Alfa(double v) { w.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, v)), 2); m.Put("widzet-alfa", w.Opacity.ToString(CultureInfo.InvariantCulture)); }   // 10–100 %
             // 🧲 przeciąganie z magnesem do innych widżetów Velivo i krawędzi ekranu; dwuklik - okno Audio Balance

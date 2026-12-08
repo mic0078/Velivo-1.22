@@ -33,6 +33,8 @@ Velivo ma być lekkie, szybkie i dyskretne. Odpowiadaj po polsku, krótko. Mów,
 * PODRĘCZNIK TYLKO NA ŻĄDANIE (2026-12-01, właściciel): instrukcje i opisy krok po kroku tworzę dopiero, gdy właściciel napisze „podręcznik”; inaczej odpowiedź krótka.
 * Oszczędność (2026-11-15, właściciel): poprawki najkrótszą drogą – bez zbędnego czytania, długich odpowiedzi i powtórek; nie zjadaj niepotrzebnie tokenów.
 
+* ZAŁOŻENIA PROGRAMÓW (2026-12-08, właściciel): Odtwarzacz, Przeglądarka i Audio Balance – „jak rakieta” (reakcja od razu, wczytywanie zawsze w tle, nic nie blokuje okna); Velivo Privacy – cicho w tle, delikatnie; Velivo Procesor – silniki AI/SI analizują system na bieżąco i ulepszają go bez obciążania, stabilność przede wszystkim; Echo Sync – działa (potwierdzone, przeszedł Microsoft Store).
+
 ## Bezwzględne zasady rozwoju (2026-11-25, właściciel)
 
 1. Zero błędów – kod poprawny, stabilny, odporny na wyjątki.

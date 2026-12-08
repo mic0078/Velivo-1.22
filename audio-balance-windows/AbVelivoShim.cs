@@ -12,9 +12,10 @@ namespace Velivo
     {
         internal static AbMain Host; internal static bool AbPreNoSrc, AbPreApps;
         static AbProcessor AbProc => Host.Eng.Proc;
-        // Audio Balance for Windows po instalacji: kompresor włączony, jak najbardziej stabilny (właściciel 2026-12-08: bez pompowania, bez nagłego ściskania i podgłaśniania) - pomiar na stanowisku
-        // (film: dialog z pauzami i wybuchy, muzyka: stopa na tle) wobec ustawień właściciela 10/150 ms 4:1: pompowanie przy muzyce 0,57 → 0,20 dB, największy skok w 50 ms 3,2 → 2,0 dB, wybuch nad dialogiem 12,6 → 13,3 dB (bez kompresora 15,6)
-        internal static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 2.5f, AttackMs = 30, ReleaseMs = 600, KneeDb = 12, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -58, ExpanderRatio = 1.2f, AutoOffsetDb = 6 };
+        // Audio Balance for Windows po instalacji: ustawienia właściciela z 2026-12-08 („Delikatnie (równoległa)” + próg automatyczny: cel LUFS +6 dB) - symulacja całego silnika (cel −20, Normalnie, TV):
+        // dialog z tłem −21,0 ±0,1, muzyka po dialogach trzymana, wybuchy ±1,9 dB (obecne wcześniej 1,7), skok cichy→głośny jak wcześniej; bardzo ciche nagranie dociągnięte do celu
+        internal static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Peak, ThresholdDb = -20, Ratio = 4, AttackMs = 10, ReleaseMs = 300, KneeDb = 6, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -52, ExpanderRatio = 1.5f, AutoThreshold = true, AutoOffsetDb = 6 };
+        const string AbQuietDef = "1";   // bardzo ciche nagrania domyślnie włączone (ustawienia właściciela 08.12)
         static string GetPref(string k) => Host.Get(k.StartsWith("ab-") ? k.Substring(3) : k);
         static void SetPref(string k, string v) => Host.Put(k.StartsWith("ab-") ? k.Substring(3) : k, v);
         static bool AbFlowing() => Host.Eng.Running && !AbProc.Bypass;

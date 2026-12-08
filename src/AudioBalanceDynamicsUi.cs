@@ -47,7 +47,7 @@ namespace Velivo
         }
         // 🔈 lista materiałów, które potrzebują „Bardzo ciche nagrania” (domyślnie wyłączone - włączane dla konkretnego filmu / kanału / programu)
         static bool AbWide => true;   // suwaki w dwóch kolumnach, niższe wskaźniki - ten sam wygląd w Velivo i w programie samodzielnym
-        internal static bool AbQuietGlobal => GetPref("ab-cichy") == "1";
+        internal static bool AbQuietGlobal => (GetPref("ab-cichy") ?? AbQuietDef) == "1";   // domyślnie: Velivo wyłączone, Audio Balance for Windows włączone (AbQuietDef w każdym programie)
         internal static string AbQuietSrc => _abPreSrc;
         internal static bool AbQuietFor(string src) => src != null && ("\n" + (GetPref("ab-cichy-zrodla") ?? "") + "\n").Contains("\n" + src + "\n", StringComparison.OrdinalIgnoreCase);
         internal static void AbQuietSet(string src, bool on)

@@ -227,6 +227,7 @@ namespace Velivo
 
     public partial class MainWindow
     {
+        const string AbQuietDef = "0";   // bardzo ciche nagrania w Velivo domyślnie wyłączone (Audio Balance for Windows: włączone)
         // jeden procesor na cale Velivo - widget i ustawienia steruja nim, nie tworza wlasnego
         internal static readonly AbProcessor AbProc = new AbProcessor();
         // dźwięk naprawdę płynie (nowe próbki w ostatnich 2 s) - pauza / koniec / zatrzymanie = wskaźniki na zero, nie ostatnia chwila

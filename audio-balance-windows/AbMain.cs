@@ -88,12 +88,15 @@ namespace Velivo
             bw.Children.Add(Mk("OK", () => { res = tb.Text; w.Close(); })); bw.Children.Add(Mk(L.T("Anuluj"), () => w.Close())); p.Children.Add(bw);
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
-        double[] EqDb() { var c = (Get("eq-db") ?? "").Split(','); var g = new double[10]; for (int i = 0; i < 10 && i < c.Length; i++) double.TryParse(c[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g[i]); return g; }
+        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (ustawienia właściciela z 08.12, sprawdzone symulacją): cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −32 LUFS); kompresor – MainWindow.AbPreStartDef
+        const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -32; const string EqDef = "1,2,0,-1,-1,0,1,2,3,3";
+        bool EqWl => (Get("eq") ?? "1") == "1";
+        double[] EqDb() { var c = (Get("eq-db") ?? EqDef).Split(','); var g = new double[10]; for (int i = 0; i < 10 && i < c.Length; i++) double.TryParse(c[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g[i]); return g; }
         // 🎛 korektor 10 pasm (jak w Velivo): włącznik, suwaki ±12 dB, presety
         FrameworkElement EqPanel()
         {
             var p = new StackPanel();
-            var on = new CheckBox { Style = AbStyl.Sw, IsChecked = Get("eq") == "1", ToolTip = L.T("Korektor włączony") };
+            var on = new CheckBox { Style = AbStyl.Sw, IsChecked = EqWl, ToolTip = L.T("Korektor włączony") };
             on.Click += (s, e) => { Put("eq", on.IsChecked == true ? "1" : "0"); eng.Proc.EqOn = on.IsChecked == true; }; p.Children.Add(Head(L.T("🎛 Korektor (EQ)"), on));
             var grid = new Grid(); var cur = EqDb(); var sl = new Slider[10];
             for (int i = 0; i < 10; i++)
@@ -258,14 +261,14 @@ namespace Velivo
         FrameworkElement QuietPanel()
         {
             var p = new StackPanel();
-            var on = new CheckBox { Style = AbStyl.Sw, IsChecked = Get("cichy") == "1", ToolTip = L.T("Wszędzie – dla każdego programu (domyślnie wyłączone)") };
+            var on = new CheckBox { Style = AbStyl.Sw, IsChecked = MainWindow.AbQuietGlobal, ToolTip = L.T("Wszędzie – dla każdego programu") };
             on.Click += (s, e) => { Put("cichy", on.IsChecked == true ? "1" : "0"); eng.Proc.QuietOn = MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); };
             p.Children.Add(Head(L.T("🔈 Bardzo ciche nagrania"), on));
             p.Children.Add(T(L.T("Podciąga skrajnie cicho nagrane filmy do normalnej głośności – razem z wyrównaniem LUFS. Działa tylko, gdy całe nagranie jest dużo ciszej niż cel; limiter pilnuje szczytów."), 11, Dim));
             var g = new Grid { Margin = new Thickness(0, 4, 0, 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = L.T("Dodatkowe podbicie"), Foreground = Dim, VerticalAlignment = VerticalAlignment.Center });
-            double v0 = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var q) ? Math.Min(12, q) : 12;
+            double v0 = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var q) ? Math.Min(12, q) : CichyDbDef;
             var sl = new Slider { Minimum = 0, Maximum = 12, Value = v0, TickFrequency = 1, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(sl, 1);
             var val = new TextBlock { Text = L.T("do +") + v0.ToString("0") + " dB", Foreground = Fg, VerticalAlignment = VerticalAlignment.Center };
             var pill = new Border { Background = BtnBg, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 12, 0), Child = val }; Grid.SetColumn(pill, 2);
@@ -276,7 +279,7 @@ namespace Velivo
             var g2 = new Grid { Margin = new Thickness(0, 4, 0, 0) };
             g2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) }); g2.ColumnDefinitions.Add(new ColumnDefinition()); g2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g2.Children.Add(new TextBlock { Text = L.T("Bardzo ciche, gdy"), Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, ToolTip = L.T("Nagranie (poziom z ostatnich ok. 30 s) cichsze niż ten próg dostaje dodatkowe podbicie. Wyżej = częściej, niżej = tylko skrajnie ciche.") });
-            double b0 = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qb) ? qb : -35;
+            double b0 = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qb) ? qb : CichyProgDef;
             var sl2 = new Slider { Minimum = -60, Maximum = -25, Value = b0, TickFrequency = 1, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(sl2, 1);
             var val2 = new TextBlock { Text = L.T("poniżej ") + b0.ToString("0") + " LUFS", Foreground = Fg, VerticalAlignment = VerticalAlignment.Center };
             var pill2 = new Border { Background = BtnBg, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 12, 0), Child = val2 }; Grid.SetColumn(pill2, 2);
@@ -314,12 +317,12 @@ namespace Velivo
         internal void Configure(AbProcessor p)
         {
             p.Profile = AbProfile.ByName(Get("profil") ?? "auto", Get("sila") ?? "normal");
-            p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 0f;
+            p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
             p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0;
             p.Volume = 1; p.CeilingDb = -1; p.FilmLong = false;   // dźwięk Windows jak kanał TV - poziom z ostatnich ok. 30 s (zmiana programu, reklamy)
-            p.EqOn = Get("eq") == "1"; p.SetEq(EqDb());
-            p.QuietOn = Get("cichy") == "1" || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : 12;
-            p.QuietBelow = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qp) ? qp : -35;
+            p.EqOn = EqWl; p.SetEq(EqDb());
+            p.QuietOn = MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : CichyDbDef;
+            p.QuietBelow = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qp) ? qp : CichyProgDef;
             var pre = Get("kompresor"); p.Pre.Params = string.IsNullOrWhiteSpace(pre) ? MainWindow.AbPreStartDef() : DynParams.Load(pre);   // ten sam domyślny co panel kompresora (bez okna - statyczny, działa już przy starcie)
         }
 
@@ -412,8 +415,8 @@ namespace Velivo
             sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? "normal", v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
             var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
-            foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? L.T("Auto (zalecane)") : v.ToString("0") + " LUFS", Tag = v });
-            var cur = Get("cel") ?? "0"; tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
+            foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + " LUFS" + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });
+            var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
             tgt.SelectionChanged += (s, e) => { if (tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); } };
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               g.Children.Add(new TextBlock { Text = L.T("Cel (LUFS)"), Foreground = Dim, VerticalAlignment = VerticalAlignment.Center }); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }

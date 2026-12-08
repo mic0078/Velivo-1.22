@@ -60,7 +60,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
 * WŁASNY SILNIK (2026-12-08, właściciel): Velivo Sonic i silnik Audio Balance są nasze – z innych programów (AudioBalance, Dolby, Silero…) wyciągamy wnioski, ale budujemy własny kod, bez cudzych modeli i bibliotek dźwięku.
-* SI W AUDIO BALANCE (2026-12-08, właściciel): SI nie może zaburzać Velivo Sonic – liczy obok toru dźwięku (kopia próbek, osobny wątek, niski priorytet, pomija gdy nie nadąża), bezpiecznik: >2 % procesora albo filtr spóźniony >5 razy w minucie = SI wyłączona do końca sesji; model w paczce, bez pobierania, bez nowych uprawnień, nic nie wysyła – tak, by Microsoft Store przyjął.
+* SI W AUDIO BALANCE (2026-12-08, właściciel): SI nie może zaburzać Velivo Sonic – liczy obok toru dźwięku (kopia próbek, osobny wątek, niski priorytet, pomija gdy nie nadąża), bezpiecznik: >2 % procesora albo filtr spóźniony >5 razy w minucie = SI wyłączona do końca sesji; model w paczce, bez pobierania, bez nowych uprawnień, nic nie wysyła – tak, by Microsoft Store przyjął. Cel LUFS (BS.1770 / EBU R128) jest nadrzędny: SI tylko pomaga go trafić (rozpoznanie, z czego mierzyć, poprawka ±6 dB z wyjścia), nigdy go nie zastępuje (właściciel: „trzymać się LUFS”).
 
 ## Wnioski (pamięć 3–5 dni)
 

@@ -59,6 +59,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 * APK ZAWSZE W WYDANIACH (właściciel 2026-12-01): każda budowa aplikacji Android (także pojedyncza, np. `-Straznik`) kopiuje gotowe APK do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania\android` – tylko kopia/podmiana, nic nie usuwa (`zbuduj-wszystko.ps1`). Nowa aplikacja = od razu w tej kopii.
 * KOLEJNOŚĆ TESTÓW (właściciel 2026-11-25): po zmianie najpierw budowa i test samego zmienionego programu (np. `.\zbuduj-procesor.ps1`, `.\zbuduj-kopia.ps1`, `.\zbuduj-wszystko.ps1 -Tylko Odtwarzacz`), dopiero po teście pełny pakiet. Zawsze podawaj najpierw polecenie dla pojedynczego programu.
 
+* WŁASNY SILNIK (2026-12-08, właściciel): Velivo Sonic i silnik Audio Balance są nasze – z innych programów (AudioBalance, Dolby, Silero…) wyciągamy wnioski, ale budujemy własny kod, bez cudzych modeli i bibliotek dźwięku.
 * SI W AUDIO BALANCE (2026-12-08, właściciel): SI nie może zaburzać Velivo Sonic – liczy obok toru dźwięku (kopia próbek, osobny wątek, niski priorytet, pomija gdy nie nadąża), bezpiecznik: >2 % procesora albo spóźnienie filtra = SI wyłączona do końca sesji; model w paczce, bez pobierania, bez nowych uprawnień, nic nie wysyła – tak, by Microsoft Store przyjął.
 
 ## Wnioski (pamięć 3–5 dni)

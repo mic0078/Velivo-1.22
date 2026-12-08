@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widżet Audio Balance – otwarty pierścień</title>
+<style>
+:root{--t:#2ED3C6;--f:#7C5CFF;--z:#4ADE80;--y:#FACC15;--tx:#E6E8F0;--dim:#9AA3C0}
+body{margin:0;min-height:100vh;background:linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F);font-family:"Segoe UI",sans-serif;color:var(--tx);padding:24px 16px;box-sizing:border-box}
+h1{font-size:20px;margin:0 0 4px}p{color:var(--dim);margin:0 0 20px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:22px}
+.card{background:rgba(20,22,34,.72);border:1px solid rgba(124,92,255,.35);border-radius:14px;padding:16px;width:290px}
+.card h2{font-size:15px;margin:0 0 4px}.card .d{font-size:12px;color:var(--dim);margin-bottom:10px;min-height:32px}
+.st{display:flex;gap:10px;justify-content:center}
+svg{display:block}
+.lab{font-size:11px;color:var(--dim);text-align:center;margin-top:4px}
+</style></head><body>
+<h1>Widżet i kółko w oknie – otwarty pierścień</h1>
+<p>Każdy wariant w trzech stanach: podgłaśnia (zielone dB, łuk w prawo), ścisza (żółte dB, łuk w lewo), cisza. Ten sam wygląd na pulpicie i w oknie programu (w miejscu dzisiejszego kółka, bez zmiany wielkości okna).</p>
+<div class="row" id="r"></div>
+<script>
+const V=[
+ {n:"A – 270° (przerwa na dole)",d:"Jak wskaźnik prędkości: 0 dB na górze, zakres ±13,5 dB.",sw:270},
+ {n:"B – 240° (podkowa)",d:"Szersza przerwa na dole, liczby wyżej, bardziej zwarty.",sw:240},
+ {n:"C – 300° (prawie okrąg)",d:"Mała przerwa na dole – najbliżej dzisiejszego widżetu.",sw:300}];
+const S=[{db:+1.7,l:"-16,1 LUFS"},{db:-2.8,l:"-21,0 LUFS"},{db:null,l:""}];
+function pt(a,r){const t=(a-90)*Math.PI/180;return[50+r*Math.cos(t),50+r*Math.sin(t)]}
+function arc(a0,a1,r){const[x0,y0]=pt(a0,r),[x1,y1]=pt(a1,r);const big=Math.abs(a1-a0)>180?1:0,sw=a1>a0?1:0;return`M${x0} ${y0} A${r} ${r} 0 ${big} ${sw} ${x1} ${y1}`}
+function w(v,s){const h=v.sw/2,r=38;let k=s.db==null?0:Math.max(-h,Math.min(h,s.db*10));
+ const val=s.db==null?`<text x="50" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#4ADE80">Cisza</text>`:
+ `<text x="50" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="${s.db<0?'#FACC15':'#4ADE80'}">${s.db>0?'+':''}${s.db.toFixed(1).replace('.',',')} dB</text><text x="50" y="63" text-anchor="middle" font-size="7.5" fill="#9AA3C0">${s.l}</text>`;
+ const lk=s.db==null||Math.abs(k)<.6?'':`<path d="${arc(0,k,r)}" stroke="url(#g)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#b)"/>`;
+ return`<svg width="84" height="84" viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="0" stop-color="#2ED3C6"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="1.2" result="x"/><feMerge><feMergeNode in="x"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="t" cx="30%" cy="25%"><stop offset="0" stop-color="#2a3f63"/><stop offset=".6" stop-color="#3b2a57"/><stop offset="1" stop-color="#23463a"/></radialGradient></defs>
+ <circle cx="50" cy="50" r="49" fill="url(#t)" stroke="rgba(124,92,255,.45)" stroke-width=".8"/>
+ <path d="${arc(-h,h,r)}" stroke="rgba(255,255,255,.14)" stroke-width="5" fill="none" stroke-linecap="round"/>
+ <line x1="50" y1="9" x2="50" y2="14" stroke="rgba(255,255,255,.5)" stroke-width="1"/>${lk}${val}</svg>`}
+document.getElementById('r').innerHTML=V.map(v=>`<div class="card"><h2>${v.n}</h2><div class="d">${v.d}</div><div class="st">${S.map(s=>`<div>${w(v,s)}<div class="lab">${s.db==null?'cisza':s.db>0?'podgłaśnia':'ścisza'}</div></div>`).join('')}</div></div>`).join('');
+</script></body></html>

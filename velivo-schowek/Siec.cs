@@ -119,7 +119,7 @@ namespace VelivoSchowek
 
         internal static void Start(Func<List<Dictionary<string, object>>> moje, Action<TcpClient> obsluz)
         {
-            try { udp = new UdpClient(new IPEndPoint(IPAddress.Any, Port)) { EnableBroadcast = true }; udp.Client.IOControl(-1744830452, new byte[4], null); } catch (Exception ex) { Log.Pisz("UDP: " + ex.Message); }
+            try { udp = new UdpClient(new IPEndPoint(IPAddress.Any, Port)) { EnableBroadcast = true }; } catch (Exception ex) { Log.Pisz("UDP: " + ex.Message); }
             if (udp != null) new Thread(() =>
             {
                 while (true)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -42,7 +42,7 @@ namespace Velivo
             hd.Children.Add(ttl); hd.Children.Add(hr);   // tytuł zawsze cały, opis skracany (pełny w podpowiedzi)
             Root.Children.Add(hd); Root.Children.Add(tiles);
             srcB = Bar(L.T("ŹRÓDŁO (LUFS)"), Red, L.T("Głośność dźwięku, który gra Windows (LUFS, przed poprawą)."));
-            chgB = Bar(L.T("ZMIANA (dB)"), Teal, L.T("Ile Audio Balance teraz podgłaśnia (w prawo) albo ścisza (w lewo), dB."));
+            chgB = Bar(L.T("ZMIANA (dB)"), Teal, L.T("Ile Audio Balance teraz zmienia dźwięk – w prawo podgłaśnia, w lewo ścisza (dB): wyrównanie razem z kompresorem (podbicie i ściszanie), czyli prawdziwa różnica między wynikiem a źródłem."));
             outB = Bar(L.T("WYNIK (LUFS)"), Green, L.T("Głośność po poprawie – to słyszysz (LUFS)."));
             grB = Bar(L.T("KOMPRESOR (dB)"), Gold, L.T("Ile kompresor wstępny teraz ścisza głośne fragmenty (dB)."));
             spec = new Canvas { Height = 96, Background = Well, ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) };
@@ -99,7 +99,7 @@ namespace Velivo
         {
             if (Window.GetWindow(Root)?.WindowState == WindowState.Minimized) return;   // zminimalizowane okno nic nie rysuje
             var p = eng.Proc; bool live = eng.Running && p.Raw.ShortTerm > -69;   // w ciszy „–” zamiast mylących liczb
-            double src = p.Raw.Gated10 > -70 ? p.Raw.Gated10 : p.Raw.ShortTerm, outp = p.Out.Gated10 > -70 ? p.Out.Gated10 : p.Out.ShortTerm,   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = p.GainDb, gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
+            double src = AbEngine.Zrodlo(p), outp = AbEngine.Wynik(p),   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = AbEngine.Korekta(p), gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
             Set(srcB, live ? (src + 60) / 60 : 0, live ? src.ToString("0.0") : "–");
             Set(outB, live ? (outp + 60) / 60 : 0, live ? outp.ToString("0.0") : "–");
             // ZMIANA: od środka - w prawo podgłaśnia (turkus), w lewo ścisza (fiolet)

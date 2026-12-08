@@ -202,7 +202,7 @@ namespace Velivo
             { "Wskaźniki głośności, widmo i wykres z 30 s.", "Loudness meters, spectrum and 30 s graph." },
             { "Wyrównywanie, kompresor, poziom docelowy.", "Levelling, compressor, target level." },
             { "Głośność dźwięku, który gra Windows (LUFS, przed poprawą).", "Loudness of what Windows plays (LUFS, before processing)." },
-            { "Ile Audio Balance teraz podgłaśnia (w prawo) albo ścisza (w lewo), dB.", "How much Audio Balance boosts (right) or lowers (left) now, dB." },
+            { "Ile Audio Balance teraz zmienia dźwięk – w prawo podgłaśnia, w lewo ścisza (dB): wyrównanie razem z kompresorem (podbicie i ściszanie), czyli prawdziwa różnica między wynikiem a źródłem.", "How much Audio Balance changes the sound now – right boosts, left lowers (dB): leveling together with the compressor (makeup and reduction), i.e. the real difference between result and source." },
             { "Głośność po poprawie – to słyszysz (LUFS).", "Loudness after processing – what you hear (LUFS)." },
             { "Ile kompresor wstępny teraz ścisza głośne fragmenty (dB).", "How much the pre-compressor lowers loud parts now (dB)." },
             { "Widmo – słupki: dźwięk oryginalny, kreski: po poprawie", "Spectrum – bars: original, marks: processed" },

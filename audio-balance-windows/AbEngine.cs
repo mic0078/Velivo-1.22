@@ -15,6 +15,10 @@ namespace Velivo
         static AbProcessor MkProc() { var p = new AbProcessor(); p.Pre.KeepLevel = true; return p; }
         public volatile AbRecorder Rec;   // ⏺ nagrywanie wyjścia (WAV)
         // ⏱ ile dźwięk spóźnia się przez ten program (filtr, wtyczki VST3) - Velivo przesuwa o tyle dźwięk filmu, żeby obraz był równo z głosem
+        // 📏 jedna prawda dla okna, widżetu i Velivo Monitor: wynik (LUFS z 10 s, jak kafelek WYNIK) i cała zmiana dźwięku (wyrównanie + podbicie i ściszanie kompresora)
+        public static double Wynik(AbProcessor p) => p.Out.Gated10 > -70 ? p.Out.Gated10 : p.Out.ShortTerm;
+        public static double Zrodlo(AbProcessor p) => p.Raw.Gated10 > -70 ? p.Raw.Gated10 : p.Raw.ShortTerm;
+        public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Params.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
         public int DelayMs => !Running ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         volatile float plVol = 1; System.Threading.Timer lekTm;   // plVol - suwak głośności odtwarzacza Velivo (film przychodzi w pełnej głośności)

@@ -1,7 +1,8 @@
 package pl.velivo.straznik
 
 import android.content.Context
-import android.provider.Settings
+import android.net.VpnService
+import android.os.Build
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -13,6 +14,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.Collator
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 // 🌍 VPN Velivo Strażnika (WireGuard, oficjalna biblioteka): darmowy Cloudflare WARP albo serwery Mullvad (kraj i miasto), MTU na lokalizację,
@@ -88,9 +90,19 @@ object Vpn {
         return "⚪ " + Tekst.t("VPN wyłączony", "VPN off")
     }
 
-    // ---------- 🔒 Kill Switch: ustawienie Androida (odczyt, gdy system pozwala; null = nie wiadomo) ----------
-    fun zawsze(c: Context): Boolean? = runCatching { Settings.Secure.getString(c.contentResolver, "always_on_vpn_app") }.getOrNull()?.let { it == c.packageName }
-    fun blokada(c: Context): Boolean? = runCatching { Settings.Secure.getInt(c.contentResolver, "always_on_vpn_lockdown") == 1 }.getOrNull()
+    // ---------- 🔒 Kill Switch: ustawienie Androida ----------
+    // Android 10+ nie daje aplikacjom czytać ustawień systemu (Settings.Secure zwraca puste albo stare), ale mówi to samo działającej usłudze VPN tej aplikacji
+    // (isAlwaysOn / isLockdownEnabled) - pytamy usługę WireGuard albo filtr linków; nic nie działa = null (stan pokaże się po włączeniu VPN)
+    private fun usluga(): VpnService? {
+        Ochrona.inst?.let { return it }
+        return runCatching {
+            val f = GoBackend::class.java.getDeclaredField("vpnService").apply { isAccessible = true }.get(null) ?: return null
+            if (f.javaClass.getDeclaredMethod("isDone").apply { isAccessible = true }.invoke(f) != true) return null
+            f.javaClass.getDeclaredMethod("get", Long::class.javaPrimitiveType, TimeUnit::class.java).apply { isAccessible = true }.invoke(f, 0L, TimeUnit.MILLISECONDS) as? VpnService
+        }.getOrNull()
+    }
+    fun zawsze(): Boolean? = if (Build.VERSION.SDK_INT >= 29) runCatching { usluga()?.isAlwaysOn }.getOrNull() else null
+    fun blokada(): Boolean? = if (Build.VERSION.SDK_INT >= 29) runCatching { usluga()?.isLockdownEnabled }.getOrNull() else null
 
     // ---------- połączenia (z DoH Cloudflare, gdy filtr operatora nie zna adresu - jak na Windows) ----------
     private fun http(url: String, metoda: String = "GET", body: String? = null, typ: String = "application/json", naglowki: Map<String, String> = emptyMap()): Pair<Int, String> {

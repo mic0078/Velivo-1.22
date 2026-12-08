@@ -33,6 +33,7 @@ class Ochrona : VpnService() {
         fun start(ctx: Context) { if (wlaczona(ctx) && !Vpn.wlaczony(ctx) && prepare(ctx) == null) ctx.startForegroundService(Intent(ctx, Ochrona::class.java)) }   // włączony VPN Strażnika zastępuje filtr (jeden VPN naraz)
         fun stop(ctx: Context) { if (aktywna) runCatching { ctx.startService(Intent(ctx, Ochrona::class.java).setAction("stop")) } }   // tylko działający - bez uruchamiania usługi w tle (Android 8+ odmawia)
         @Volatile var aktywna = false
+        @Volatile var inst: Ochrona? = null   // działający filtr - Vpn pyta go o „Zawsze włączony” i blokadę Androida
     }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
@@ -50,7 +51,7 @@ class Ochrona : VpnService() {
         val b = Builder().setSession("Velivo Strażnik").addAddress("10.111.0.1", 32).addDnsServer("10.111.0.2").addRoute("10.111.0.2", 32).setBlocking(true)
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
         tun = b.establish() ?: return
-        dziala = true; aktywna = true
+        dziala = true; aktywna = true; inst = this
         Thread({ petla() }, "Strażnik DNS").start()
     }
 
@@ -114,7 +115,7 @@ class Ochrona : VpnService() {
         Ostrzezenie.powiadom(this, Tekst.t("Zablokowałem fałszywą stronę", "Blocked a fake site"), "$nazwa – $powod", nazwa, powod)
     }
 
-    private fun zamknij() { dziala = false; aktywna = false; runCatching { tun?.close() }; tun = null }
+    private fun zamknij() { dziala = false; aktywna = false; inst = null; runCatching { tun?.close() }; tun = null }
     override fun onRevoke() { zamknij(); stopSelf() }
     override fun onDestroy() { zamknij(); pula.shutdownNow(); super.onDestroy() }
 }

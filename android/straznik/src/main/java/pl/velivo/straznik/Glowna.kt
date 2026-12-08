@@ -177,7 +177,7 @@ class Glowna : Activity() {
             addView(napis(if (wl) "$akt · " + t("cały ruch telefonu ukryty", "all phone traffic hidden") else if (akt.isEmpty()) t("wybierz lokalizację niżej", "pick a location below") else akt, 13f, SZARY).apply { gravity = Gravity.CENTER })
             addView(przycisk(if (wl) t("Wyłącz VPN", "Turn VPN off") else t("Włącz VPN", "Turn VPN on"), !wl) {
                 if (!wl) zVpn { Vpn.wlacz(c) }
-                else if (Vpn.blokada(c) == true) android.app.AlertDialog.Builder(c).setMessage(t("W Androidzie włączone jest „Blokuj połączenia bez VPN” – po wyłączeniu VPN internet stanie, dopóki go nie włączysz albo nie wyłączysz blokady.", "“Block connections without VPN” is on – the internet will stop until you turn the VPN back on or turn the block off."))
+                else if (Vpn.blokada() == true) android.app.AlertDialog.Builder(c).setMessage(t("W Androidzie włączone jest „Blokuj połączenia bez VPN” – po wyłączeniu VPN internet stanie, dopóki go nie włączysz albo nie wyłączysz blokady.", "“Block connections without VPN” is on – the internet will stop until you turn the VPN back on or turn the block off."))
                     .setPositiveButton(t("Wyłącz", "Turn off")) { _, _ -> wTle { Vpn.wylacz(c) } }.setNegativeButton(t("Anuluj", "Cancel"), null).show()
                 else wTle { Vpn.wylacz(c) } })
             if (vpnInfo.isNotEmpty()) addView(napis(vpnInfo, 13f, if (vpnInfo.startsWith("❌")) CZER else ZOLT).apply { setPadding(0, dp(8), 0, 0); gravity = Gravity.CENTER })
@@ -215,17 +215,17 @@ class Glowna : Activity() {
                 if (v) t("Zmierzone przez VPN. Bez VPN – wyłącz VPN i zmierz, żeby porównać.", "Measured through the VPN. Turn it off and measure to compare.") else t("Zmierzone bez VPN.", "Measured without VPN.") } })
             if (akt.isNotEmpty() && akt in Vpn.lokalizacje(c)) { val m = Vpn.mtu(c, akt)
                 addView(napis("MTU – " + t("większe = szybciej, mniejsze = pewniej w słabych sieciach", "bigger = faster, smaller = safer on weak networks"), 12f, SZARY).apply { setPadding(0, dp(10), 0, dp(6)) })
-                addView(rzad(4, listOf(1280, 1380, 1420, null).map { w -> chip(w?.toString() ?: t("domyśl.", "default"), w == m) { if (w != Vpn.mtu(c, akt)) wTle { Vpn.ustawMtu(c, akt, w) } } })) }
+                addView(rzad(4, listOf(1280, 1380, 1420, null).map { w -> chip(w?.toString() ?: "auto", w == m) { if (w != Vpn.mtu(c, akt)) wTle { Vpn.ustawMtu(c, akt, w) } } })) }
         })
         // 5. Kill Switch
         tresc.addView(karta().apply { addView(napis(t("Kill Switch (robi go Android)", "Kill Switch (done by Android)"), 13f, SZARY))
-            val z = Vpn.zawsze(c); val b = Vpn.blokada(c)
-            addView(wiersz(if (z == true) ZIEL else ZOLT, t("Zawsze włączony VPN: ", "Always-on VPN: ") + (if (z == null) t("nie wiadomo", "unknown") else if (z) t("tak", "yes") else t("nie", "no")), if (z == true) "" else t("VPN wraca sam po restarcie i zerwaniu", "the VPN comes back by itself after restarts")))
+            val z = Vpn.zawsze(); val b = Vpn.blokada()
+            addView(wiersz(if (z == null) SZARY else if (z) ZIEL else ZOLT, t("Zawsze włączony VPN: ", "Always-on VPN: ") + (if (z == null) "–" else if (z) t("tak", "yes") else t("nie", "no")), if (z == true) t("VPN wraca sam po restarcie telefonu i zamknięciu aplikacji", "the VPN comes back by itself after restarts") else if (z == false) t("włącz – VPN wróci sam po restarcie telefonu", "turn on – the VPN comes back after restarts") else ""))
             // „Blokuj połączenia bez VPN” Android odcina też sieć domową (trasy poza tunelem) - Pilot, Schowek, synchronizacja, drukarka milkną; ograniczenie Androida, tak samo w WireGuard i Mullvad
-            addView(wiersz(if (b == true) ZOLT else ZIEL, t("Blokuj połączenia bez VPN: ", "Block connections without VPN: ") + (if (b == null) t("nie wiadomo", "unknown") else if (b) t("tak", "yes") else t("nie (zalecane)", "no (recommended)")),
+            addView(wiersz(if (b == null) SZARY else if (b) ZOLT else ZIEL, t("Blokuj połączenia bez VPN: ", "Block connections without VPN: ") + (if (b == null) "–" else if (b) t("tak", "yes") else t("nie (zalecane)", "no (recommended)")),
                 if (b == true) t("Android odcina wtedy też sieć domową – Pilot, Schowek, synchronizacja z komputerem i drukarka nie działają. Wyłącz tę opcję.", "Android then also cuts the home network – Pilot, Clipboard, sync and printer stop. Turn it off.")
-                else t("Bez niej sieć domowa działa. Zerwanie połączenia z serwerem VPN i tak nie odsłania adresu – ruch zostaje w tunelu, a „Zawsze włączony” sam przywraca VPN.", "The home network works. A dropped VPN server does not leak – traffic stays in the tunnel and Always-on restores the VPN.")))
-            if (z == null || b == null) addView(napis(t("Android nie podaje tego stanu tej aplikacji – sprawdź w ustawieniach.", "Android does not tell this app – check in settings."), 12f, SZARY))
+                else if (b == null) "" else t("Bez niej sieć domowa działa. Zerwanie połączenia z serwerem VPN i tak nie odsłania adresu – ruch zostaje w tunelu, a „Zawsze włączony” sam przywraca VPN.", "The home network works. A dropped VPN server does not leak – traffic stays in the tunnel and Always-on restores the VPN.")))
+            if (z == null || b == null) addView(napis(if (Build.VERSION.SDK_INT < 29) t("Ten Android nie podaje aplikacjom tego stanu – sprawdź w ustawieniach.", "This Android does not tell apps – check in settings.") else t("Android podaje ten stan tylko działającej ochronie – włącz VPN albo ochronę linków, a pokaże się tutaj.", "Android tells only a running VPN – turn the VPN or link protection on."), 12f, SZARY))
             addView(przycisk(t("Otwórz ustawienia VPN Androida", "Open Android VPN settings"), true) { runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } })
         })
         tresc.addView(napis(t("Ochrona linków przy włączonym VPN: nazwy stron sprawdza DNS Quad9 (blokuje złośliwe strony) w tunelu – listy Strażnika (CERT Polska, URLhaus) działają, gdy VPN jest wyłączony.", "Link protection with the VPN on: Quad9 DNS in the tunnel blocks malicious sites – the Guard's lists work when the VPN is off."), 12f, SZARY))

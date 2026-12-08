@@ -1,0 +1,8 @@
+<Project>
+  <!-- autor i prawa autorskie w każdym programie Velivo (właściwości pliku .exe/.dll) -->
+  <PropertyGroup>
+    <Authors>MichAel</Authors>
+    <Company>MichAel</Company>
+    <Copyright>© 2026 MichAel. Wszelkie prawa zastrzeżone.</Copyright>
+  </PropertyGroup>
+</Project>

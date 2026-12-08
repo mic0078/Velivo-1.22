@@ -15,6 +15,7 @@ AppName={#AppName}
 AppVersion={#AppVer}
 AppVerName={#AppName} {#AppVer} By MichAel
 AppPublisher=MichAel
+AppCopyright=© 2026 MichAel. Wszelkie prawa zastrzeżone.
 DefaultDirName={localappdata}\Programs\Velivo Audio Balance for Windows
 UsePreviousAppDir=no
 DisableDirPage=yes

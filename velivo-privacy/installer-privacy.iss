@@ -14,6 +14,7 @@ AppName={#AppName}
 AppVersion={#AppVer}
 AppVerName={#AppName} {#AppVer} By MichAel
 AppPublisher=MichAel
+AppCopyright=© 2026 MichAel. Wszelkie prawa zastrzeżone.
 DefaultDirName={autopf}\Velivo Privacy
 DisableDirPage=yes
 DisableProgramGroupPage=yes

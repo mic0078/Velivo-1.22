@@ -78,6 +78,7 @@ AppVerName={#AppName} Premium {#AppVer} By MichAel
 AppVerName={#AppName} {#AppVer} By MichAel
 #endif
 AppPublisher=MichAel
+AppCopyright=© 2026 MichAel. Wszelkie prawa zastrzeżone.
 DefaultDirName={localappdata}\Programs\{#AppName}
 UsePreviousAppDir=no
 DefaultGroupName={#AppName}

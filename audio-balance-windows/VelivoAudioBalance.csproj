@@ -16,7 +16,6 @@
     <AssemblyName>VelivoAudioBalance</AssemblyName>
     <Product>Velivo Audio Balance for Windows</Product>
     <AssemblyTitle>Velivo Audio Balance for Windows</AssemblyTitle>
-    <Company>andro</Company>
     <RootNamespace>Velivo</RootNamespace>
     <ApplicationIcon>audiobalance.ico</ApplicationIcon>
     <Version>1.24</Version>

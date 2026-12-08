@@ -24,7 +24,6 @@
     <Product>Velivo</Product>
     <AssemblyTitle>Velivo Browser</AssemblyTitle>
     <AssemblyTitle Condition="'$(Wariant)' != ''">Velivo $(Wariant)</AssemblyTitle>
-    <Company>andro</Company>
     <RootNamespace>Velivo</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationIcon Condition="'$(Wariant)' == 'Odtwarzacz'">odtwarzacz.ico</ApplicationIcon>

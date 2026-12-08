@@ -13,7 +13,6 @@
     <AssemblyName>VelivoKomunikator</AssemblyName>
     <Product>Velivo Komunikator</Product>
     <AssemblyTitle>Velivo Komunikator</AssemblyTitle>
-    <Company>andro</Company>
     <RootNamespace>Velivo</RootNamespace>
     <ApplicationIcon>..\src\komunikator.ico</ApplicationIcon>
     <Version>1.24</Version>

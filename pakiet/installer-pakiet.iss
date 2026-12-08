@@ -14,6 +14,7 @@ AppName=Velivo – pakiet
 AppVersion={#AppVer}
 AppVerName=Velivo {#AppVer} – pakiet By MichAel
 AppPublisher=MichAel
+AppCopyright=© 2026 MichAel. Wszelkie prawa zastrzeżone.
 DefaultDirName={localappdata}\Programs\Velivo Pakiet
 DisableDirPage=yes
 DisableProgramGroupPage=yes

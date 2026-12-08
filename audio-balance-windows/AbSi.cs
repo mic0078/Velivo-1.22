@@ -29,7 +29,7 @@ namespace Velivo
         void Ucz(Rodzaj r)
         {
             var pr = Program; if (pr == null || r == Rodzaj.Brak) return;
-            lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) Wiedza[pr] = a = new double[6]; a[(int)r] += 0.1; }
+            lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) { if (Wiedza.Count >= 500) Wiedza.Remove(System.Linq.Enumerable.First(System.Linq.Enumerable.OrderBy(Wiedza, kv => kv.Value[1] + kv.Value[2] + kv.Value[3] + kv.Value[4])).Key); Wiedza[pr] = a = new double[6]; } a[(int)r] += 0.1; }   // najwyżej 500 filmów / kanałów / programów – najkrócej słuchane wypadają
             long t = Environment.TickCount64; if (t - zapis < 60000) return; zapis = t;
             try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
         }
@@ -178,8 +178,20 @@ namespace Velivo
         System.IO.MemoryMappedFiles.MemoryMappedViewAccessor napisV; readonly sbyte[] napisH = new sbyte[15]; int napisI;
         int Napis()
         {
-            try { napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 16).CreateViewAccessor(); return Environment.TickCount64 - napisV.ReadInt64(8) > 1000 ? -1 : napisV.ReadInt32(0); }
+            try { napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor(); return Environment.TickCount64 - napisV.ReadInt64(8) > 1000 ? -1 : napisV.ReadInt32(0); }
             catch (Exception) { return -1; }
+        }
+        // 🎓 co gra w Odtwarzaczu Velivo (film / kanał) – nauka osobno dla każdego; null, gdy brak świeżej wiadomości
+        readonly char[] tytC = new char[200];
+        public string Tytul()
+        {
+            try
+            {
+                napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor();
+                if (Environment.TickCount64 - napisV.ReadInt64(8) > 2000) return null;
+                int n = Math.Clamp(napisV.ReadInt32(16), 0, 200); if (n == 0) return null; napisV.ReadArray(20, tytC, 0, n); return new string(tytC, 0, n);
+            }
+            catch (Exception) { return null; }
         }
     }
 }

@@ -293,11 +293,17 @@ namespace Velivo
             f = Math.Max(0, Math.Min(1.25, f));
             try { _abVolV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Glosnosc", 16).CreateViewAccessor(); _abVolV.Write(0, (float)f); _abVolV.Write(8, Environment.TickCount64); } catch (Exception) { }
         }
-        // 🎓 dla SI Audio Balance for Windows: czy teraz na ekranie jest napis (1), nie ma (0), brak napisów / nie gra (-1) – SI uczy się na tym rozpoznawać mowę
+        // 🎓 dla SI Audio Balance for Windows: czy teraz na ekranie jest napis (1), nie ma (0), brak napisów / nie gra (-1) – SI uczy się na tym rozpoznawać mowę; i co gra (film / kanał)
         static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abNapisV;
-        internal static void AbNapis(int stan)
+        internal static void AbNapis(int stan, string tytul)
         {
-            try { _abNapisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 16).CreateViewAccessor(); _abNapisV.Write(0, stan); _abNapisV.Write(8, Environment.TickCount64); } catch (Exception) { }
+            try
+            {
+                _abNapisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor();
+                var c = (tytul ?? "").ToCharArray(); int n = Math.Min(c.Length, 200);   // 🎓 tytuł filmu / kanału – SI uczy się osobno dla każdego
+                _abNapisV.Write(0, stan); _abNapisV.Write(16, n); _abNapisV.WriteArray(20, c, 0, n); _abNapisV.Write(8, Environment.TickCount64);
+            }
+            catch (Exception) { }
         }
         internal static void LektorZnak(bool czyta)
         {

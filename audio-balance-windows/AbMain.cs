@@ -505,7 +505,7 @@ namespace Velivo
         }
         void SiTick()
         {
-            var si = eng.Si; si.Program = MainWindow.AbPreZrodlo;
+            var si = eng.Si; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
             siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
             var pr = si.Program; double[] a = null; var inne = new List<string>();

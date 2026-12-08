@@ -270,7 +270,7 @@ namespace MojSync
                     log("Przeniesiono zadania z dawnego Echo Sync (" + stary + ") do " + AppDir + ".");
                 }
                 // stary wpis startu z Windows i sam stary program (tylko gdy jego dane są już tutaj)
-                if (File.Exists(Path.Combine(AppDir, "zadania.xml")))
+                if (File.Exists(Path.Combine(AppDir, "zadania.xml")) && !Velivo.StartZWindows.Spakowany)   // 🛍 wersja ze sklepu nie usuwa innych programów
                 {
                     using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
                         if ((k?.GetValue("MojSynchronizator") as string ?? "").IndexOf("EchoSync.exe", StringComparison.OrdinalIgnoreCase) >= 0) { k.DeleteValue("MojSynchronizator", false); log("Usunięto start z Windows dawnego Echo Sync."); }

@@ -170,7 +170,7 @@ namespace Velivo
             { "Poziom dźwięku teraz – na prawo od żółtej linii kompresor ścisza, na lewo od turkusowej – ekspander", "Sound level now – right of the yellow line the compressor reduces, left of the turquoise line – expander" },
             { "Próg kompresora – przy progu automatycznym przesuwa się z poziomem filmu", "Compressor threshold – with automatic threshold it moves with the film level" },
             { "Próg ciszy (ekspander) – dopasowuje się do poziomu filmu", "Silence threshold (expander) – adapts to the film level" },
-            { "Dialog nietknięty, wybuchy i muzyka trzymane blisko niego: RMS, próg automatyczny (średnia +3 dB), 6:1, powrót 400 ms, podbicie +4 dB.", "Dialogue untouched, explosions and music kept close to it: RMS, auto threshold (average +3 dB), 6:1, release 400 ms, make-up +4 dB." },
+            { "Dialog nietknięty, wybuchy i muzyka trzymane blisko niego: RMS, próg automatyczny (cel LUFS +6 dB), 3,5:1, powrót 300 ms, podbicie +4 dB.", "Dialogue untouched, explosions and music kept close to it: RMS, auto threshold (LUFS target +6 dB), 3.5:1, release 300 ms, make-up +4 dB." },
             { "Program: ", "App: " },
             { "Własne ustawienia dla tego programu", "Own settings for this app" },
             { "📋 Zapisane dla programów…", "📋 Saved for apps…" },

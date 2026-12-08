@@ -79,11 +79,11 @@ function widzet(r){
 }
 function ustaw(s,db,lufs,stan){
   const luk=s.querySelector(".luk"), t=s.querySelector(".db"), l=s.querySelector(".lufs");
-  if(stan){ luk.setAttribute("d",""); t.textContent=stan; t.setAttribute("y","54"); l.textContent=""; return; }
+  if(stan){ luk.setAttribute("d",""); t.textContent=stan; t.setAttribute("fill","var(--zielony)"); t.setAttribute("y","54"); l.textContent=""; return; }
   const kat=Math.max(-150,Math.min(150,db*10))*Math.PI/180, a0=-Math.PI/2, R=40;   // + w prawo, − w lewo; 10° na dB
   const x0=50+R*Math.cos(a0), y0=50+R*Math.sin(a0), x1=50+R*Math.cos(a0+kat), y1=50+R*Math.sin(a0+kat);
   luk.setAttribute("d",Math.abs(kat)<0.02?`M${x0-0.01} ${y0} L${x0+0.01} ${y0}`:`M${x0} ${y0} A${R} ${R} 0 ${Math.abs(kat)>Math.PI?1:0} ${kat>0?1:0} ${x1} ${y1}`);
-  t.setAttribute("y","50"); t.textContent=(db>=0?"+":"")+db.toFixed(1)+" dB"; l.textContent=lufs.toFixed(1)+" LUFS";
+  t.setAttribute("y","50"); const r1=Math.round(db*10)/10+0; t.textContent=(r1>=0?"+":"")+r1.toFixed(1)+" dB"; t.setAttribute("fill",r1<0?"#facc15":"var(--zielony)"); l.textContent=lufs.toFixed(1)+" LUFS";
 }
 const zyw=document.getElementById("zywy"), sz=widzet(zyw);
 function wlk(v){ zyw.style.width=zyw.style.height=v+"px"; document.getElementById("wlkT").textContent=v+" px"; }

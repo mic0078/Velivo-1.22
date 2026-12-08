@@ -58,7 +58,8 @@ namespace Velivo
             var luk = new Path { Data = new PathGeometry(new[] { fig }), Stroke = new LinearGradientBrush(Color.FromRgb(0x2E, 0xD3, 0xC6), Color.FromRgb(0x7C, 0x5C, 0xFF), 0), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x2E, 0xD3, 0xC6), BlurRadius = 7, ShadowDepth = 0, Opacity = 0.9 } };
             c.Children.Add(luk);
-            var dbT = new TextBlock { Foreground = B(0x4A, 0xDE, 0x80), FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+            var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
+            var dbT = new TextBlock { Foreground = zielony, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
             var lfT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center };
             var mid = new Grid { Width = 100, Height = 100 }; var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) }; sp.Children.Add(dbT); sp.Children.Add(lfT); mid.Children.Add(sp); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
@@ -117,8 +118,8 @@ namespace Velivo
                 string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : !on ? L.T("Cisza") : null;
                 Luk(disp, stan == null);
                 if (++k % 4 != 0) return;
-                if (stan != null) { dbT.Text = stan; lfT.Text = ""; lfT.Visibility = Visibility.Collapsed; }
-                else { dbT.Text = (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB"; lfT.Text = p.Out.ShortTerm.ToString("0.0") + " LUFS"; lfT.Visibility = Visibility.Visible; }
+                if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; lfT.Text = ""; lfT.Visibility = Visibility.Collapsed; }
+                else { double r1 = Math.Round(disp, 1) + 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; lfT.Text = p.Out.ShortTerm.ToString("0.0") + " LUFS"; lfT.Visibility = Visibility.Visible; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
                 info.Text = !m.Eng.Running ? L.T("zatrzymany") : p.Bypass ? L.T("bez przetwarzania") : !on ? L.T("cisza")
                     : L.T("źródło ") + p.Raw.ShortTerm.ToString("0.0") + " LUFS\n" + L.T("korekta ") + (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB" + (p.Pre.Params.IsEnabled ? L.T(" (kompresor ") + Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0") + " dB)" : "") + "\n" + L.T("WYNIK (LUFS): ") + p.Out.ShortTerm.ToString("0.0");
                 info.Text += "\n" + L.T("Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu");

@@ -154,14 +154,30 @@ namespace Velivo
         }
 
         // lista kanalow bez otwierania telewizji: wczytana albo z pamieci podrecznej ostatniego zrodla
-        IptvPlaylist _knownPl;
+        // ⚡ wczytywana raz, w tle (_plWczyt) - start, menu i TV nie czekaja na duza liste dostawcy, a kilka miejsc naraz nie czyta pliku drugi raz
+        IptvPlaylist _knownPl; Task<IptvPlaylist> _plWczyt;
+        Task<IptvPlaylist> KnownPlaylistAsync()
+        {
+            if (_iptvPl != null) return Task.FromResult(_iptvPl);
+            if (_knownPl != null) return Task.FromResult(_knownPl);
+            if (_plWczyt == null)
+            {
+                var src = IptvSt.Sources.FirstOrDefault(x => x.Id == IptvSt.Last) ?? IptvSt.Sources.FirstOrDefault(); var f = src != null ? IptvCache(src, ".m3u") : null;
+                if (f == null || !File.Exists(f)) return Task.FromResult<IptvPlaylist>(null);
+                _plWczyt = Task.Run(() => { try { return ParseM3u(File.ReadLines(f)); } catch (Exception ex) { App.LogError(ex); return null; } });
+                _plWczyt.ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => { _plWczyt = null; if (t.Result != null && _iptvPl == null && _knownPl == null) { ApplyEpgMap(t.Result); _knownPl = t.Result; } })), TaskScheduler.Default);
+            }
+            var w = _plWczyt; return w.ContinueWith(_ => _iptvPl ?? _knownPl ?? w.Result, TaskScheduler.Default);
+        }
+        // gotowa lista albo null (bez czekania) - menu i podpowiedzi; wczytanie rusza w tle
+        IptvPlaylist KnownPlaylistNow() { if (_iptvPl == null && _knownPl == null) _ = KnownPlaylistAsync(); return _iptvPl ?? _knownPl; }
         IptvPlaylist KnownPlaylist()
         {
             if (_iptvPl != null) return _iptvPl;
-            if (_knownPl != null) return _knownPl;   // raz na uruchomienie - duza lista nie spowalnia menu
-            var src = IptvSt.Sources.FirstOrDefault(x => x.Id == IptvSt.Last) ?? IptvSt.Sources.FirstOrDefault(); var f = src != null ? IptvCache(src, ".m3u") : null;
-            if (f != null && File.Exists(f)) try { _knownPl = ParseM3u(File.ReadLines(f)); ApplyEpgMap(_knownPl); return _knownPl; } catch (Exception) { }
-            return null;
+            if (_knownPl != null) return _knownPl;
+            var w = KnownPlaylistAsync(); var pl = w.IsCompleted ? w.Result : w.GetAwaiter().GetResult();   // rzadko: czynność, która naprawdę potrzebuje listy, zanim tło skończyło
+            if (pl != null && _iptvPl == null && _knownPl == null) { ApplyEpgMap(pl); _knownPl = pl; }
+            return _iptvPl ?? _knownPl ?? pl;
         }
 
         // kanal wlaczony bez okna TV (z menu odtwarzacza, harmonogramu): lista i program TV z pamieci podrecznej w tle, bez pobierania z sieci
@@ -188,7 +204,7 @@ namespace Velivo
                         src.Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveIptv(IptvSt);
                     }
                     catch (Exception ex) { App.LogError(ex); }   // bez sieci - zostaje to, co w pamieci podrecznej
-                if (_iptvPl == null && File.Exists(m3u)) { var t = _knownPl ?? await Task.Run(() => ParseM3u(File.ReadLines(m3u))); ApplyEpgMap(t); if (_iptvPl == null) _iptvPl = t; if (_knownPl == _iptvPl) _knownPl = null; }
+                if (_iptvPl == null && File.Exists(m3u)) { var t = await KnownPlaylistAsync(); if (t != null) { ApplyEpgMap(t); if (_iptvPl == null) _iptvPl = t; if (_knownPl == _iptvPl) _knownPl = null; } }
                 if (_iptvEpg == null && File.Exists(epgFile))
                 {
                     var ic = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

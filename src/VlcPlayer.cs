@@ -111,9 +111,10 @@ namespace Velivo
 
         // 📺 na gornym pasku: od razu ostatni kanal w odtwarzaczu (w swojej grupie), przegladarka do zasobnika - jak ▶;
         // okno listy kanalow tylko przy pierwszym uruchomieniu (brak listy / nic jeszcze nie ogladane)
-        void StartTv()
+        async void StartTv()
         {
-            var pl = KnownPlaylist();
+            IptvPlaylist pl; try { pl = await KnownPlaylistAsync(); } catch (Exception ex) { App.LogError(ex); pl = null; }   // okno nie stoi, gdy duża lista dopiero się wczytuje
+            if (pl != null && _iptvPl == null && _knownPl == null) { ApplyEpgMap(pl); _knownPl = pl; }
             var last = pl == null ? null : IptvSt.Recent.Select(u => pl.Channels.FirstOrDefault(c => c.Url == u)).FirstOrDefault(c => c != null);
             if (last == null || !EnsureLibVlc()) { ShowIptv(this); return; }
             var cur = _vlcWin != null && _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
@@ -4363,7 +4364,7 @@ namespace Velivo
                     foreach (var v0 in LoadLibrary().Where(v => v.Peer == null && v.Last > 0 && v.Path != path && FilmPlayable(v.Path)).OrderByDescending(v => v.Last).Take(20))
                     { var v = v0; var mi = new MenuItem { Header = ShownTitle(v, MetaFor(v.Path)) }; mi.Click += (q, w2) => PlayVideos(new[] { v.Path }, 0); rf.Items.Add(mi); }
                     var rt = new MenuItem { Header = L.T("🕘 Ostatnio oglądane TV") };
-                    var kpl = IptvInstalled && IptvSt.Recent.Any(u => u != path && !_iptvPlaying.ContainsKey(u)) ? KnownPlaylist() : _iptvPl;   // TV jeszcze nie otwierana - kanaly z pamieci podrecznej
+                    var kpl = IptvInstalled && IptvSt.Recent.Any(u => u != path && !_iptvPlaying.ContainsKey(u)) ? KnownPlaylistNow() : _iptvPl;   // TV jeszcze nie otwierana (bez czekania - lista wczytuje się w tle) - kanaly z pamieci podrecznej
                     foreach (var c0 in IptvSt.Recent.Where(u => u != path).Select(u => _iptvPlaying.TryGetValue(u, out var c1) ? c1 : kpl?.Channels.FirstOrDefault(x => x.Url == u)).Where(c => c != null).Take(20))
                     { var c = c0; var mi = new MenuItem { Header = c.Name }; mi.Click += (q, w2) => PlayChannelInGroup(c, kpl); rt.Items.Add(mi); }
                     if (rt.Items.Count > 0) cm.Items.Add(rt);

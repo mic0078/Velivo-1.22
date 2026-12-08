@@ -222,6 +222,8 @@ namespace Velivo
                 var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
                 if (cz != null) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
             }
+            // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
+            if (KontekstSi(w) is string si) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(si[0]) + si.Substring(1) : si;
             // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian
             if (Full is Hunspell fullD && !main.Contains(w) && fullD.Known(w) && !NearCommon(w)) return null;   // rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
             // "nie" z czasownikiem osobno: niewiem -> nie wiem (sklejonego nie ma w slowniku, reszta to czeste slowo); tez bez polskich znakow (niemoge -> nie mogę)
@@ -723,6 +725,20 @@ namespace Velivo
         }
 
         static int PairCount(string k) { lock (_pairs) return _pairs.TryGetValue(k, out var c) ? c : 0; }
+        static string KontekstSi(string w)
+        {
+            var p = Prev?.ToLowerInvariant(); if (string.IsNullOrEmpty(p) || w.Length < 2 || _main == null || PairCount(p + " " + w) > 0) return null;   // tak już pisałeś - zostaje
+            string best = null; int bn = 4;   // najmniej 5 razy tak pisałeś
+            void Sp(string v) { if (v == w || !_main.Contains(v)) return; int n = PairCount(p + " " + v); if (n > bn) { bn = n; best = v; } }
+            const string lit = "aąbcćdeęfghijklłmnńoóprsśtuwyzźż";
+            for (int i = 0; i <= w.Length; i++)
+            {
+                if (i < w.Length) Sp(w.Remove(i, 1));   // litera za dużo (minie → mnie)
+                foreach (var c in lit) { Sp(w.Insert(i, c.ToString())); if (i < w.Length && c != w[i]) Sp(w.Substring(0, i) + c + w.Substring(i + 1)); }   // litery brak albo pomylona
+                if (i + 1 < w.Length) Sp(w.Substring(0, i) + w[i + 1] + w[i] + w.Substring(i + 2));   // zamienione miejscami
+            }
+            return best;
+        }
 
         // kontekst z Twojego pisania: po tym slowie zwykle piszesz inne, bardzo podobne (to pewni -> to pewnie) - po co najmniej 3 razach
         static readonly HashSet<string> _zbyt = new HashSet<string> { "mała", "duża", "droga", "długa", "krótka", "gruba", "cienka", "ciężka", "lekka", "wysoka", "niska", "szeroka", "wąska", "ciepła", "zimna", "gorąca", "młoda", "stara", "wolna", "szybka", "głośna", "cicha", "jasna", "ciemna", "słaba", "mocna", "tania", "bogata", "biedna", "daleka", "bliska", "późna", "wczesna", "ostra", "słodka", "kwaśna", "pełna", "pusta", "trudna", "łatwa", "dobra", "zła", "ładna", "brzydka", "mądra", "głupia", "grzeczna", "miła", "chuda", "wielka" };   // „za mała” = zbyt mała - bez zmiany

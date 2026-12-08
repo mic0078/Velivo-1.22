@@ -204,6 +204,8 @@ object Slownik {
             val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
             if (cz != null) return cap(typed, cz.word)
         }
+        // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
+        kontekstSi(w, m)?.let { return cap(typed, it) }
         // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian; rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
         full?.let { if (w !in m && it.known(w) && !nearCommon(w, f)) return null }
         if (w.length >= 5 && w.startsWith("ni") && (w.startsWith("nie") || foldAll?.containsKey(fold(w)) == false)) {   // też bez „e” (tylko nieznane słowo - nikogo, nigdy zostają): niwiem -> nie wiem (nie „ni wiem”)
@@ -532,6 +534,20 @@ object Slownik {
     }
 
     private val pairs = HashMap<String, Int>()
+    private fun kontekstSi(w: String, m: Set<String>): String? {
+        val p = prev?.lowercase(); if (p.isNullOrEmpty() || w.length < 2) return null
+        fun pc(k: String) = synchronized(pairs) { pairs[k] ?: 0 }
+        if (pc("$p $w") > 0) return null   // tak już pisałeś - zostaje
+        var best: String? = null; var bn = 4   // najmniej 5 razy tak pisałeś
+        fun sp(v: String) { if (v == w || v !in m) return; val n = pc("$p $v"); if (n > bn) { bn = n; best = v } }
+        val lit = "aąbcćdeęfghijklłmnńoóprsśtuwyzźż"
+        for (i in 0..w.length) {
+            if (i < w.length) sp(w.removeRange(i, i + 1))   // litera za dużo (minie → mnie)
+            for (c in lit) { sp(w.substring(0, i) + c + w.substring(i)); if (i < w.length && c != w[i]) sp(w.substring(0, i) + c + w.substring(i + 1)) }   // litery brak albo pomylona
+            if (i + 1 < w.length) sp(w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2))   // zamienione miejscami
+        }
+        return best
+    }
     fun learnPair(prev: String?, word: String?) {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return
         val k = prev.lowercase() + " " + word.lowercase()

@@ -14,7 +14,7 @@ namespace Velivo
         static AbProcessor AbProc => Host.Eng.Proc;
         // Audio Balance for Windows po instalacji: kompresor włączony, jak najbardziej stabilny (właściciel 2026-12-08: bez pompowania, bez nagłego ściskania i podgłaśniania) - pomiar na stanowisku
         // (film: dialog z pauzami i wybuchy, muzyka: stopa na tle) wobec ustawień właściciela 10/150 ms 4:1: pompowanie przy muzyce 0,57 → 0,20 dB, największy skok w 50 ms 3,2 → 2,0 dB, wybuch nad dialogiem 12,6 → 13,3 dB (bez kompresora 15,6)
-        static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 2.5f, AttackMs = 30, ReleaseMs = 600, KneeDb = 12, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -58, ExpanderRatio = 1.2f, AutoOffsetDb = 6 };
+        internal static DynParams AbPreStartDef() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -20, Ratio = 2.5f, AttackMs = 30, ReleaseMs = 600, KneeDb = 12, MakeupGainDb = 2, MixPercent = 60, ExpanderThresholdDb = -58, ExpanderRatio = 1.2f, AutoOffsetDb = 6 };
         static string GetPref(string k) => Host.Get(k.StartsWith("ab-") ? k.Substring(3) : k);
         static void SetPref(string k, string v) => Host.Put(k.StartsWith("ab-") ? k.Substring(3) : k, v);
         static bool AbFlowing() => Host.Eng.Running && !AbProc.Bypass;

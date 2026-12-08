@@ -12,6 +12,7 @@ namespace Velivo
     sealed class AbEngine : IDisposable
     {
         public readonly AbProcessor Proc = MkProc();
+        public readonly AbSi Si = new AbSi();   // 🧠 SI - tylko kopia próbek, liczy obok toru dźwięku
         static AbProcessor MkProc() { var p = new AbProcessor(); p.Pre.KeepLevel = true; return p; }
         public volatile AbRecorder Rec;   // ⏺ nagrywanie wyjścia (WAV)
         // ⏱ ile dźwięk spóźnia się przez ten program (filtr, wtyczki VST3) - Velivo przesuwa o tyle dźwięk filmu, żeby obraz był równo z głosem
@@ -134,7 +135,7 @@ namespace Velivo
                         // 🔊 suwak odtwarzacza Velivo: przed pomiarem odwrócony (pełny poziom filmu), po wyrównaniu zastosowany (płynnie, bez trzasku)
                         float pv = plVol, pT = 1 / Math.Max(0.05f, pv);
                         for (int i = 0; i < n * 2; i += 2) { pre += (pT - pre) * 0.001f; tmp[i] *= pre; tmp[i + 1] *= pre; }
-                        Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
+                        Si.Wrzuc(tmp, n); Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
                         for (int i = 0; i < n * 2; i += 2) { post += (pv - post) * 0.001f; tmp[i] *= post; tmp[i + 1] *= post; }
                         AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, DelayMs);   // 🔗 wskaźniki dla Velivo (pamięć współdzielona)
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
@@ -142,7 +143,7 @@ namespace Velivo
                     }
                     if (Environment.TickCount64 - ostatni > 500)
                     {   // 🔬 spóźnienia: filtr liczy kawałki, których Audio Balance nie zdążył przetworzyć (zastępczy oryginał) - do dziennika najwyżej raz na minutę
-                        int sp = v.ReadInt32(64); if (spozBylo >= 0 && sp > spozBylo) spozSuma += sp - spozBylo; spozBylo = sp;
+                        int sp = v.ReadInt32(64); if (spozBylo >= 0 && sp > spozBylo) { spozSuma += sp - spozBylo; Si.Bezpiecznik("filtr Velivo Sonic się spóźnił"); } spozBylo = sp;
                         if (spozSuma > 0 && Environment.TickCount64 - spozLog > 60000) { spozLog = Environment.TickCount64; var t = "Velivo Sonic: Audio Balance nie zdążył przetworzyć dźwięku " + spozSuma + " raz(y) w ostatniej minucie – wstawiony oryginał w tej samej głośności"; System.Threading.Tasks.Task.Run(() => App.LogInfo(t)); spozSuma = 0; }
                     }
                     if (Environment.TickCount64 - ostatni > 500) { ostatni = Environment.TickCount64; FiltrStan = L.T("✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic, ") + czest / 1000 + L.T(" kHz)"); }

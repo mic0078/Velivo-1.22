@@ -21,6 +21,8 @@ namespace Velivo
 
         // paski
         (Border fill, TextBlock val, Grid track) srcB, chgB, outB, grB;
+        TextBlock siTxt; Canvas siBar; readonly Rectangle[] siR = new Rectangle[120];
+        static readonly Brush[] SiKol = { Brushes.Transparent, new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x60)), new SolidColorBrush(Color.FromRgb(0x22, 0xAA, 0x88)), new SolidColorBrush(Color.FromRgb(0xAA, 0x66, 0xCC)), new SolidColorBrush(Color.FromRgb(0xDD, 0x88, 0x44)) };
         Canvas spec, hist; const int NB = 28; readonly Rectangle[] bars = new Rectangle[NB], peaks = new Rectangle[NB]; readonly double[] sm = new double[NB], smO = new double[NB];
         readonly double[] edges = new double[NB + 1]; readonly double[] re = new double[2048], im = new double[2048], re2 = new double[2048], im2 = new double[2048];
         Polyline plIn, plOut; Line tgt; TextBlock tgtTxt; readonly TextBlock[] scale = new TextBlock[4], times = new TextBlock[4]; readonly Line[] gridH = new Line[4], gridV = new Line[2];
@@ -53,6 +55,11 @@ namespace Velivo
                 spec.Children.Add(bars[b]); spec.Children.Add(peaks[b]);
             }
             Root.Children.Add(spec);
+            // 🧠 SI (makieta): co słychać teraz i pasek ostatnich 60 s (zielony mowa, fiolet muzyka, pomarańcz efekty, szary cisza)
+            siTxt = new TextBlock { Foreground = dim, FontSize = 11, Margin = new Thickness(0, 8, 0, 3), ToolTip = L.T("SI rozpoznaje treść na tym komputerze (nic nie wysyła). Na razie tylko pokazuje – dźwięk bez zmian.") };
+            siBar = new Canvas { Height = 8, Background = Well, ClipToBounds = true };
+            for (int i = 0; i < siR.Length; i++) { siR[i] = new Rectangle(); siBar.Children.Add(siR[i]); }
+            Root.Children.Add(siTxt); Root.Children.Add(siBar);
             // 📈 pasek pracy (makieta): turkus – Audio Balance (LUFS) podgłaśnia ↑ / ścisza ↓, żółty – kompresor ścisza głośne fragmenty; ta sama oś czasu
             var leg = new WrapPanel { Margin = new Thickness(GL, 8, 0, 4) };
             leg.Children.Add(new TextBlock { Text = "■ ", Foreground = Teal, FontSize = 11 }); leg.Children.Add(new TextBlock { Text = L.T("Audio Balance (LUFS): podgłaśnia ↑ / ścisza ↓"), Foreground = dim, FontSize = 10, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });
@@ -98,6 +105,11 @@ namespace Velivo
         void Tick()
         {
             if (Window.GetWindow(Root)?.WindowState == WindowState.Minimized) return;   // zminimalizowane okno nic nie rysuje
+            {   // 🧠 SI: tekst i pasek 60 s (120 kresek po 0,5 s)
+                var si = eng.Si; siTxt.Text = si.Opis.Length > 0 ? "🧠 " + si.Opis : L.T("🧠 SI wyłączona albo nic nie gra");
+                double wd = siBar.ActualWidth / siR.Length; int hp = si.HistPos;
+                for (int i = 0; i < siR.Length; i++) { int j = (hp + i * 5) % si.Hist.Length; siR[i].Width = Math.Max(0, wd - 0.5); siR[i].Height = 8; Canvas.SetLeft(siR[i], i * wd); siR[i].Fill = SiKol[Math.Min(4, (int)si.Hist[j])]; }
+            }
             var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.ShortTerm > -69, proc = live && !p.Bypass;   // w ciszy „–” zamiast mylących liczb; „Bez przetwarzania” – bez korekty (dźwięk idzie bez zmian)
             double src = AbEngine.Zrodlo(p), outp = AbEngine.Wynik(p),   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = AbEngine.Korekta(p), gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
             Set(srcB, live ? (src + 60) / 60 : 0, live ? src.ToString("0.0") : "–");

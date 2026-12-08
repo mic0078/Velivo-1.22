@@ -574,6 +574,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-08: 🧠 SI klawiatury, krok 1 (bez internetu, Windows i telefon, `KontekstSi`/`kontekstSi`): poprawne słowo niepasujące do Twojego zdania zamieniane na sąsiada o jedną literę, który po poprzednim słowie pisałeś ≥ 5 razy (wkurwia minie → mnie); para już użyta zostaje. Stanowisko: minie→mnie, to minie bez zmian, tez→też, slow→słów. Na sprzęcie niesprawdzone.
 
+* 2026-12-08: 🧠 SI w Audio Balance for Windows, krok A – tylko pomiar, dźwięk bez zmian (`audio-balance-windows/AbSi.cs`, własny model bez plików z zewnątrz, cechy klasyczne): mowa / muzyka / efekty / cisza; widżet (trzecia linia), Podgląd (tekst + pasek 60 s), Ustawienia „SI rozpoznaje treść” (`si`, domyślnie wł.); kopia próbek w wątku dźwięku, liczenie w osobnym wątku co 100 ms, bezpiecznik (>2 ms na 100 ms albo spóźnienie filtra = wyłączona do końca sesji). Stanowisko: 6 sztucznych próbek poprawnie, ~0,2 ms; na prawdziwych filmach i Windows niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

@@ -91,7 +91,7 @@ namespace Velivo
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
         // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12, zrzut): siła Normalnie, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "3,2,0,-1,-1,0,1,2,3,3";
+        const string SilaDef = "normal"; const float CelDef = 0; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "3,2,0,-1,-1,0,1,2,3,3";
         bool EqWl => (Get("eq") ?? "1") == "1";
         // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Muzyka (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu

@@ -1,6 +1,6 @@
 # Velivo – moduły i ich możliwości (szczegółowo)
 
-**Autor:** MichAel, z pomocą Claude · **Stan:** 2026-11-30 · **Wersje:** 1.22 (każdy program z wbudowanym .NET) i 1.23 (wspólny .NET 10, mniejsze instalatory)
+**Autor:** MichAel · **Stan:** 2026-11-30 · **Wersje:** 1.22 (każdy program z wbudowanym .NET) i 1.23 (wspólny .NET 10, mniejsze instalatory)
 
 Velivo to zestaw prywatnych programów na Windows i Androida, które działają razem, ale każdy da się zainstalować osobno. Wspólne zasady wszystkich modułów:
 

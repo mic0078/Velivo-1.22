@@ -449,7 +449,7 @@ namespace Velivo
             {
                 try
                 {
-                    // programy na Chromium / WebView2 (WhatsApp, Discord, aplikacja Claude) buduja drzewo dostepnosci dopiero
+                    // programy na Chromium / WebView2 (WhatsApp, Discord) buduja drzewo dostepnosci dopiero
                     // przy pierwszym pytaniu - jesli za pierwszym razem nie ma pola, pytamy jeszcze raz chwile pozniej
                     var el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y)));
                     if (el == null) { System.Threading.Thread.Sleep(250); if (auto && !tenSam()) return; el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y))); }

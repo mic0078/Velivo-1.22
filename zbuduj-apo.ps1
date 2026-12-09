@@ -27,7 +27,7 @@ if (-not $vs) {
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 $src = Join-Path $repo 'audio-apo\Filtr'
 cmd /c "call `"$vcvars`" >nul && cd /d `"$src`" && rc /nologo VelivoApo.rc && cl /nologo /utf-8 /O2 /EHsc /LD /MT /W3 /DUNICODE /D_UNICODE VelivoApo.cpp VelivoApo.res /link /DEF:VelivoApo.def ole32.lib advapi32.lib /OUT:`"$out\VelivoApo.dll`""
-if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja filtra nie powiodla sie - wklej Claude'owi bledy powyzej." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
+if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja filtra nie powiodla sie - przyslij bledy powyzej." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Remove-Item (Join-Path $src '*.obj'), (Join-Path $src '*.res'), (Join-Path $out '*.exp'), (Join-Path $out '*.lib') -ErrorAction SilentlyContinue
 Write-Host "2/2 Instalator proby..." -ForegroundColor Cyan
 dotnet build audio-apo\Instalator\VelivoApoInstalator.csproj -c Release -o $out

@@ -1,5 +1,5 @@
 VELIVO – MODUŁY I CO POTRAFIĄ (w skrócie)
-Autor: MichAel, z pomocą Claude. Stan: 2026-11-30.
+Autor: MichAel. Stan: 2026-11-30.
 
 WINDOWS
 - Velivo (pełne) – wszystko w jednym: przeglądarka, odtwarzacz filmów i TV, komunikator, klawiatura, synchronizacja między komputerami.

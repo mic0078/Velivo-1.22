@@ -13,11 +13,8 @@ POLSKI
 5. Program jest udostępniany „tak jak jest”, bez gwarancji. Autor nie odpowiada za szkody
    wynikłe z jego używania.
 6. Autorstwo: pomysł, projekt, wymagania, decyzje, testy i kierowanie całym projektem Velivo
-   (w tym silnikiem dźwięku „Velivo Sonic by MichAel”) – MichAel. Kod powstawał z pomocą
-   sztucznej inteligencji Claude (firmy Anthropic) jako narzędzia, pod kierunkiem i na
-   polecenie autora. Wszystkie prawa do Velivo należą do autora. Anthropic nie jest
-   współautorem ani współwłaścicielem Velivo i nie popiera ani nie sygnuje tego programu;
-   „Claude” i „Anthropic” są znakami Anthropic.
+   (w tym silnikiem dźwięku „Velivo Sonic by MichAel”) – MichAel. Wszystkie prawa do Velivo
+   należą do autora.
 7. Elementy innych autorów dołączone do Velivo (np. biblioteki) podlegają własnym
    licencjom – lista w pliku THIRD-PARTY-NOTICES.md.
 
@@ -34,10 +31,7 @@ ENGLISH
 5. The program is provided "as is", without warranty. The author is not liable for any
    damage resulting from its use.
 6. Authorship: the idea, design, requirements, decisions, testing and direction of the whole
-   Velivo project (including the "Velivo Sonic by MichAel" sound engine) – MichAel. The code
-   was written with the help of the Claude artificial intelligence (by Anthropic) as a tool,
-   under the author's direction and instructions. All rights to Velivo belong to the author.
-   Anthropic is not a co-author or co-owner of Velivo and does not endorse or sponsor this
-   program; "Claude" and "Anthropic" are trademarks of Anthropic.
+   Velivo project (including the "Velivo Sonic by MichAel" sound engine) – MichAel. All rights
+   to Velivo belong to the author.
 7. Third-party components included with Velivo (e.g. libraries) are subject to their own
    licenses – listed in THIRD-PARTY-NOTICES.md.

@@ -138,7 +138,7 @@ public:
         r->clsid = CLSID_VelivoApo;
         r->Flags = (APO_FLAG)(APO_FLAG_INPLACE | APO_FLAG_SAMPLESPERFRAME_MUST_MATCH | APO_FLAG_FRAMESPERSECOND_MUST_MATCH | APO_FLAG_BITSPERSAMPLE_MUST_MATCH);
         wcscpy_s(r->szFriendlyName, L"Velivo Sonic by MichAel");
-        wcscpy_s(r->szCopyrightInfo, L"MichAel, z pomocą Claude");
+        wcscpy_s(r->szCopyrightInfo, L"MichAel");
         r->u32MajorVersion = 1; r->u32MinorVersion = 0;
         r->u32MinInputConnections = 1; r->u32MaxInputConnections = 1; r->u32MinOutputConnections = 1; r->u32MaxOutputConnections = 1;
         r->u32MaxInstances = 0xFFFFFFFF; r->u32NumAPOInterfaces = 1; r->iidAPOInterfaceList[0] = __uuidof(IAudioProcessingObject);

@@ -1,6 +1,6 @@
 # Velivo – podział na pakiety (propozycja do upublicznienia)
 
-**Autor:** MichAel, z pomocą Claude · **Stan:** 2026-11-30 · **Status:** propozycja do decyzji właściciela (ceny przykładowe)
+**Autor:** MichAel · **Stan:** 2026-11-30 · **Status:** propozycja do decyzji właściciela (ceny przykładowe)
 
 Trzy pakiety, jeden kod (jak dziś `Edycja.cs`: Premium / Podstawowa). Zasada: **Free jest naprawdę przydatne** (przyciąga ludzi i buduje zaufanie), a **płatne daje to, co kosztuje pracę i robi różnicę**: dźwięk, AI, lektor, serwery, wygoda na TV.
 

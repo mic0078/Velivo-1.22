@@ -1,6 +1,6 @@
 # Velivo – podręcznik obsługi wszystkich modułów
 
-**Autor:** MichAel, z pomocą Claude · **Stan:** 2026-11-30
+**Autor:** MichAel · **Stan:** 2026-11-30
 
 Ten podręcznik mówi przy każdym module: **do czego służy**, **jak zacząć**, **jak używać na co dzień**, **jakie ma możliwości** i **co zrobić, gdy coś nie działa**. Szczegółowe instrukcje dwóch największych części są osobno:
 

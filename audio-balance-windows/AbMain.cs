@@ -160,20 +160,50 @@ namespace Velivo
                 var g = k.StartsWith("u:") ? (Wlasne().TryGetValue(k.Substring(2), out var w) ? w : null) : EqRodzaje.First(x => x.k == k).g; if (g == null) return;
                 eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Put("eq-nazwa", k); usun.IsEnabled = k.StartsWith("u:");
             };
-            var zap = Mk(L.T("💾 Zapisz jako…"), () =>
+            var zap = Mk("💾", () =>
             {
                 var n = Ask(L.T("Nazwa brzmienia:"), L.T("Moje brzmienie"), win)?.Replace("|", " ").Replace(";", " ").Trim(); if (string.IsNullOrEmpty(n)) return;
                 var d = Wlasne(); d[n] = sl.Select(x => x.Value).ToArray(); ZapiszWlasne(d); Put("eq-nazwa", "u:" + n); Lista("u:" + n);
-            }, L.T("Zapisuje obecne ustawienie suwaków jako Twoje brzmienie – pojawi się na liście ze znakiem ★."));
-            usun = Mk(L.T("🗑 Usuń"), () =>
+            }, L.T("Zapisz jako… – obecne ustawienie suwaków jako Twoje brzmienie (na liście ze znakiem ★)."));
+            usun = Mk("🗑", () =>
             {
                 if (!(rodz.SelectedItem is ComboBoxItem it) || !((string)it.Tag).StartsWith("u:")) return; var n = ((string)it.Tag).Substring(2);
                 if (MessageBox.Show(win, L.T("Usunąć brzmienie „") + n + "”?", "Velivo Audio Balance", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 var d = Wlasne(); d.Remove(n); ZapiszWlasne(d); Put("eq-nazwa", ""); Lista("");
-            }, L.T("Usuwa wybrane Twoje brzmienie z listy (suwaki zostają)."));
+            }, L.T("Usuń – wybrane Twoje brzmienie z listy (suwaki zostają)."));
             Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "muzyka" : ""));
-            var przy = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) }; zap.Margin = usun.Margin = new Thickness(0, 0, 6, 0); przy.Children.Add(zap); przy.Children.Add(usun);
-            p.Children.Add(rodz); p.Children.Add(przy); return p;
+            p.Children.Add(rodz);
+            // ⚡ szybkie brzmienia jednym kliknięciem; ★ Moje = kolejne Twoje zapisane brzmienie
+            var szyb = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) }; var kaf = new List<(Button b, string k)>();
+            foreach (var (k, nm) in new[] { ("muzyka", L.T("Muzyka")), ("kino", L.T("Kino")), ("dialogi", L.T("Dialogi")), ("noc", L.T("Noc")), ("u:", L.T("★ Moje")) })
+            {
+                var kk = k; var b = Mk(nm, () =>
+                {
+                    var cel = kk;
+                    if (kk == "u:") { var m = Wlasne().Keys.OrderBy(x => x).ToList(); if (m.Count == 0) { MessageBox.Show(win, L.T("Nie masz jeszcze swoich brzmień – ustaw suwaki i kliknij „💾” (Zapisz jako…)."), "Velivo Audio Balance"); return; } var teraz = Get("eq-nazwa") ?? ""; int i = m.FindIndex(x => "u:" + x == teraz); cel = "u:" + m[(i + 1) % m.Count]; }
+                    rodz.SelectedItem = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == cel);
+                }, kk == "u:" ? L.T("Twoje zapisane brzmienia – każde kliknięcie przełącza na kolejne.") : null);
+                b.Margin = new Thickness(0, 0, 5, 5); b.Padding = new Thickness(9, 4, 9, 4); kaf.Add((b, kk)); szyb.Children.Add(b);
+            }
+            foreach (var b in new[] { zap, usun }) { b.Margin = new Thickness(0, 0, 5, 5); b.Padding = new Thickness(8, 4, 8, 4); szyb.Children.Add(b); }   // 💾 / 🗑 w tym samym rzędzie - karta nie rośnie
+            void Kafle() { var t = Get("eq-nazwa") ?? ""; foreach (var (b, k) in kaf) b.Background = (k == "u:" ? t.StartsWith("u:") : k == t) ? Acc : BtnBg; }
+            rodz.SelectionChanged += (s, e) => Kafle(); Kafle(); p.Children.Add(szyb);
+            // 📈 krzywa brzmienia: kształt korektora od basu do sopranów, zmienia się z suwakami; wypełnia resztę karty (okno nie rośnie)
+            var kr = new Canvas { MinHeight = 40, Background = new SolidColorBrush(Color.FromRgb(0x16, 0x1A, 0x25)), ClipToBounds = true, Margin = new Thickness(0, 4, 0, 0), ToolTip = L.T("Krzywa brzmienia: nad linią przerywaną – podbite, pod nią – ścięte.") };
+            var zero = new System.Windows.Shapes.Line { Stroke = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x57)), StrokeDashArray = new DoubleCollection { 3, 3 } };
+            var lin = new System.Windows.Shapes.Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), StrokeThickness = 2.2, StrokeLineJoin = PenLineJoin.Round };
+            var lb = T(L.T("bas"), 9, Dim); var ls = T(L.T("soprany"), 9, Dim);
+            kr.Children.Add(zero); kr.Children.Add(lin); kr.Children.Add(lb); kr.Children.Add(ls);
+            void Krzywa()
+            {
+                double w = kr.ActualWidth, h = kr.ActualHeight; if (w < 10 || h < 10) return; double sr = (h - 12) / 2, sk = sr / 12;
+                zero.X1 = 0; zero.X2 = w; zero.Y1 = zero.Y2 = sr + 2; var pts = new PointCollection();
+                for (int i = 0; i < 10; i++) pts.Add(new Point(8 + i * (w - 16) / 9, sr + 2 - sl[i].Value * sk)); lin.Points = pts;
+                Canvas.SetLeft(lb, 4); Canvas.SetTop(lb, h - 13); Canvas.SetRight(ls, 4); Canvas.SetTop(ls, h - 13);
+            }
+            kr.SizeChanged += (s, e) => Krzywa(); foreach (var x in sl) x.ValueChanged += (s, e) => Krzywa();
+            var o = new Grid(); o.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); o.RowDefinitions.Add(new RowDefinition());
+            o.Children.Add(p); Grid.SetRow(kr, 1); o.Children.Add(kr); return o;
         }
         // 🎵 poprawianie własnych plików (dla muzyka): WAV / MP3 / FLAC / M4A → „(Audio Balance).wav” 32-bit 48 kHz, te same ustawienia co dźwięk Windows
         Window filesWin; AbOdsluch od; Dictionary<string, string> lastSnap; readonly Stack<Dictionary<string, string>> hist = new Stack<Dictionary<string, string>>(); bool undoing;

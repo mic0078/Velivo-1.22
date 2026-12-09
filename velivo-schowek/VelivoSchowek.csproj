@@ -16,9 +16,11 @@
     <ApplicationIcon>schowek.ico</ApplicationIcon>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- pakiet do Microsoft Store: start z Windows przez zadanie pakietu (src/StartZWindows.cs) -->
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" />   <!-- API Windows (zadanie startowe pakietu MSIX) w .NET Framework -->
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />

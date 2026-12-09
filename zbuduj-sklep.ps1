@@ -1,10 +1,10 @@
-﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance)
+﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance, Schowek)
 # Wynik: build\sklep\<Program>\Velivo-<Program>-<wersja>.msix - ten plik wysyłasz w Partner Center (sklep sam go podpisuje).
 # Tożsamość pakietu (Partner Center → Product management → Product identity) w sklep\<Program>\tozsamosc.txt:
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -21,7 +21,8 @@ $wersja = '1.24.{0}.0' -f [int][math]::Floor(((Get-Date) - [datetime]'2026-01-01
 $cel = "build\sklep\$Program"; $pliki = "$cel\pliki"
 if (Test-Path $pliki) { Remove-Item $pliki -Recurse -Force }
 Write-Host "1/3 Budowa $Program..." -ForegroundColor Cyan
-if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }   # .NET Framework 4.8 jest w każdym Windows 10/11
+if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }
+elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
 if ($Program -eq 'AudioBalance') {   # 🎚 silnik Velivo Sonic w pakiecie - program wpina go przyciskiem „Włącz Velivo Sonic” (jedno „Tak” administratora)

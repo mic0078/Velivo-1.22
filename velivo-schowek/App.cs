@@ -51,7 +51,7 @@ namespace VelivoSchowek
                 }
                 if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoSchowek.Pokaz")) ev.Set(); } catch (Exception) { } return; }
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--zasobnik")); app.Startup += (s, e) => o.Start(); app.Run();
+                var o = new Okno(args.Contains("--zasobnik") || Velivo.StartZWindows.ZAutostartu()); app.Startup += (s, e) => o.Start(); app.Run();   // ze sklepu: start z Windows (zadanie pakietu) też przy zegarze, bez okna
             }
         }
         // 🛡 zapora Windows: ten program przyjmuje połączenia od moich komputerów (jedno „Tak” przy instalacji)

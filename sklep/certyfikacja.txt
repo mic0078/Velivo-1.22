@@ -7,3 +7,6 @@ Removed the restricted capability unvirtualizedResources as requested. The app s
 
 ==== Velivo Audio Balance ====
 Wszystkie teksty (opis PL i EN, notatki dla testerów, uzasadnienie allowElevation): sklep/AudioBalance/do-wklejenia.txt
+
+==== Velivo Schowek ====
+Wszystkie teksty (opis PL i EN, notatki dla testerów): sklep/Schowek/do-wklejenia.txt, kroki: sklep/Schowek/instrukcja-sklep.md

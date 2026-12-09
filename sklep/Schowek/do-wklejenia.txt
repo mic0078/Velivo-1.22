@@ -1,0 +1,103 @@
+==== POLISH (Poland) ====
+
+[Description]
+Velivo Schowek łączy Twoje komputery i telefon w jedną całość: wspólne foldery i wspólny schowek – bez kabli, bez kont i bez ustawiania portów.
+
+Wspólne foldery:
+• Wskazujesz folder raz – jego zawartość jest taka sama na każdym Twoim komputerze. Nowy, zmieniony albo usunięty plik dochodzi sam.
+• Duże pliki idą kawałkami, przerwane przesyłanie wznawia się od miejsca przerwania, a plik pojawia się dopiero cały i sprawdzony.
+• Nic nie ginie: usunięte i nadpisane pliki trafiają do Kosza Velivo na 30 dni, a zmiana na dwóch komputerach naraz zostawia obie wersje.
+
+Wspólny schowek:
+• Kopiujesz (Ctrl+C) na jednym komputerze – wklejasz (Ctrl+V) na drugim. Tekst i obrazy.
+• Hasła są pomijane – menedżery haseł oznaczają je, a Velivo Schowek ich nie przesyła.
+
+Telefon z Androidem (aplikacja Velivo Schowek – wkrótce w Google Play):
+• Dostęp z telefonu do wspólnego folderu na komputerze – wysyłanie i odbieranie plików bez kabla.
+• Wspólny schowek także z telefonem.
+
+W domu i poza domem:
+• W domu urządzenia znajdują się same w sieci Wi-Fi/kablowej.
+• Poza domem łączą się przez Twój router (program sam prosi router o otwarcie portu – UPnP). Wystarczy wpisać nazwę domu (np. adres DDNS), gdy router nie pozwala otwierać portów.
+
+Dołączanie bez kodów: nowe urządzenie samo znajduje Twój komputer, a Ty potwierdzasz „Tak”.
+
+Prywatność: dane idą wprost między Twoimi urządzeniami, zaszyfrowane kluczem z dołączenia. Bez serwera pośredniczącego, bez konta, bez zbierania danych.
+
+[What's new]
+Pierwsze wydanie w Microsoft Store.
+
+[Product features - każda linia osobno]
+Wspólne foldery na wszystkich Twoich komputerach
+Wspólny schowek: tekst i obrazy (hasła pomijane)
+Pliki między telefonem a komputerem bez kabla
+Działa w domu i poza domem
+Kosz Velivo – usunięte i nadpisane pliki przez 30 dni
+Dołączanie urządzeń bez kodów
+Szyfrowanie, bez konta i bez serwera pośredniczącego
+
+[Short description]
+Wspólne foldery i wspólny schowek Twoich komputerów i telefonu – w domu i poza domem, szyfrowane, bez konta i bez ustawiania portów.
+
+[Search terms - każde osobno]
+schowek
+synchronizacja folderów
+przesyłanie plików
+telefon komputer
+kopiuj wklej
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+Velivo Schowek ("clipboard" in Polish) joins your computers and phone into one: shared folders and a shared clipboard – no cables, no accounts and no port setup.
+
+Shared folders:
+• Choose a folder once – its contents are the same on every computer of yours. New, changed or deleted files arrive by themselves.
+• Large files travel in pieces, an interrupted transfer resumes where it stopped, and a file appears only when it is complete and verified.
+• Nothing gets lost: deleted and overwritten files go to the Velivo Bin for 30 days, and a change made on two computers at once keeps both versions.
+
+Shared clipboard:
+• Copy (Ctrl+C) on one computer – paste (Ctrl+V) on another. Text and images.
+• Passwords are skipped – password managers mark them and Velivo Schowek does not send them.
+
+Android phone (Velivo Schowek app – coming soon to Google Play):
+• Access the shared folder on your computer from your phone – send and receive files without a cable.
+• Shared clipboard with your phone too.
+
+At home and away:
+• At home, devices find each other on your Wi-Fi/wired network.
+• Away from home they connect through your own router (the app asks the router to open a port – UPnP). If your router does not allow it, just enter your home name (e.g. a DDNS address).
+
+Adding devices without codes: a new device finds your computer by itself and you confirm with "Yes".
+
+Privacy: data goes directly between your devices, encrypted with the key from adding the device. No relay server, no account, no data collection.
+
+[What's new]
+First release in the Microsoft Store.
+
+[Product features - one per line]
+Shared folders on all your computers
+Shared clipboard: text and images (passwords skipped)
+Files between phone and computer without a cable
+Works at home and away from home
+Velivo Bin – deleted and overwritten files kept for 30 days
+Adding devices without codes
+Encrypted, no account, no relay server
+
+[Short description]
+Shared folders and a shared clipboard for your computers and phone – at home and away, encrypted, with no account and no port setup.
+
+[Search terms - one each]
+clipboard sync
+folder sync
+file transfer
+phone to PC
+copy paste
+
+
+==== Submission options → Notes for certification ====
+Velivo Schowek is a desktop (WPF, .NET Framework 4.8) app that synchronizes folders and the clipboard between the user's own devices. runFullTrust is required because it is a classic desktop app.
+Network: it listens on TCP and UDP port 41914 on the local network (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and connects directly to the user's own devices. There is no server of ours and no account. To work away from home it asks the user's own router to forward one port (41941–41949) via UPnP; if the router does not support UPnP, nothing is changed.
+Testing on a single computer: the app starts at the tray icon (left click opens the window). The "Folders" and "Clipboard" features need a second Windows PC (or the Android app) on the same network: install the app on both, accept "Yes" on the first PC when the second one asks to join, then add a shared folder and copy text with Ctrl+C on one PC – it can be pasted on the other.
+Data is stored only on the device (package-private AppData). Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

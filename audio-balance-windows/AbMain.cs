@@ -161,6 +161,20 @@ namespace Velivo
                 if (budowa || !(rodz.SelectedItem is ComboBoxItem it)) return; var k = (string)it.Tag;
                 var g = k.StartsWith("u:") ? (Wlasne().TryGetValue(k.Substring(2), out var w) ? w : null) : EqRodzaje.First(x => x.k == k).g; if (g == null) return;
                 eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Put("eq-nazwa", k); usun.IsEnabled = k.StartsWith("u:");
+                if (!eqAutoTrwa) SiEqZapamietaj(k);   // 👤 Twój wybór – Velivo Sonic zapamiętuje go dla tego, co teraz gra
+            };
+            // 🎚 Velivo Sonic przełącza brzmienie samo (Twój wcześniejszy wybór): płynnie w ok. 1 s, potem suwaki i lista
+            eqAuto = k =>
+            {
+                var g = k.StartsWith("u:") ? (Wlasne().TryGetValue(k.Substring(2), out var w) ? w : null) : EqRodzaje.FirstOrDefault(x => x.k == k).g; if (g == null) return;
+                var od = sl.Select(x => x.Value).ToArray(); int krok = 0; var tm2 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+                tm2.Tick += (s, e) =>
+                {
+                    krok++; double f = Math.Min(1, krok / 20.0); eng.Proc.SetEq(od.Select((v, i) => v + (g[i] - v) * f).ToArray());
+                    if (f < 1) return; tm2.Stop();
+                    eqAutoTrwa = true; var it = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == k); if (it != null) rodz.SelectedItem = it; eqAutoTrwa = false;
+                };
+                tm2.Start();
             };
             var zap = Mk("💾", () =>
             {
@@ -579,8 +593,26 @@ namespace Velivo
             return P(2, "🗣 " + L.T("mowa")) + " · " + P(3, "🎵 " + L.T("muzyka")) + " · " + P(4, "💥 " + L.T("efekty")) + " · " + P(1, L.T("cisza"));
         }
         System.Windows.Documents.Run celSi;
+        // 🎚 Velivo Sonic: Twoje brzmienie korektora dla programu i rodzaju treści (mowa / muzyka / efekty) – klucz „program|rodzaj”
+        Action<string> eqAuto; bool eqAutoTrwa; AbSi.Rodzaj siEqR = AbSi.Rodzaj.Brak; long siEqOd;
+        Dictionary<string, string> SiEq() { try { return JsonSerializer.Deserialize<Dictionary<string, string>>(Get("si-eq") ?? "{}") ?? new(); } catch (Exception) { return new(); } }
+        void SiEqZapamietaj(string k)
+        {
+            var si = eng.Si; var r = si.Teraz; if (si.Program == null || si.Pewnosc < si.Prog || r == AbSi.Rodzaj.Brak || r == AbSi.Rodzaj.Cisza) return;
+            var d = SiEq(); d[si.Program + "|" + r] = k; Put("si-eq", JsonSerializer.Serialize(d)); si.Brzmienie = null;
+        }
+        void SiEqSteruj()
+        {   // ta sama treść stale ≥ 10 s + Twój zapamiętany wybór dla niej = płynne przełączenie (bez przeskakiwania co chwilę)
+            var si = eng.Si; var r = si.Pewnosc >= si.Prog ? si.Teraz : AbSi.Rodzaj.Brak; long t = Environment.TickCount64;
+            if (r != siEqR) { siEqR = r; siEqOd = t; return; }
+            if (eqAuto == null || !EqWl || r == AbSi.Rodzaj.Brak || r == AbSi.Rodzaj.Cisza || si.Program == null || t - siEqOd < 10000 || !eng.Proc.SiAktywna) return;
+            if (!SiEq().TryGetValue(si.Program + "|" + r, out var k) || k == Get("eq-nazwa")) return;
+            si.Brzmienie = k.StartsWith("u:") ? "★ " + k.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == k).n ?? k;
+            App.LogInfo("Velivo Sonic: brzmienie „" + si.Brzmienie + "” dla treści " + r + " (Twój wybór)"); eqAuto(k);
+        }
         void SiTick()
         {
+            SiEqSteruj();
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
             var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał

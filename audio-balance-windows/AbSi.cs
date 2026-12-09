@@ -30,9 +30,10 @@ namespace Velivo
                     Rodzaj.Mowa => L.T("dialog prowadzi cel"), Rodzaj.Muzyka => L.T("muzyka bez podciągania po dialogach"),
                     Rodzaj.Efekty => L.T("efekty ściszane 2× szybciej"), _ => L.T("cisza – wzmocnienie stoi")
                 };
-                return Opis + " → " + co + (p != null && Math.Abs(p.SiAdj) >= 0.1 ? L.T(" · poprawka celu ") + p.SiAdj.ToString("+0.0;-0.0") + L.T(" dB dla tego profilu") : "") + (Oszczednie ? L.T(" · Velivo Sonic obciążony – SI liczy rzadziej") : "");
+                return Opis + " → " + co + (p != null && Math.Abs(p.SiAdj) >= 0.1 ? L.T(" · poprawka celu ") + p.SiAdj.ToString("+0.0;-0.0") + L.T(" dB dla tego profilu") : "") + (Brzmienie != null ? L.T(" · brzmienie: ") + Brzmienie + L.T(" (Twój wybór)") : "") + (Oszczednie ? L.T(" · Velivo Sonic obciążony – SI liczy rzadziej") : "");
             }
         }
+        public volatile string Brzmienie;   // 🎚 brzmienie korektora przełączone przez Velivo Sonic (Twój wybór dla tej treści)
         public bool Oszczednie => spozN >= 2 && Environment.TickCount64 - spozOd < 60000;   // 🎚 filtr spóźnia się – SI ustępuje mu miejsca
         public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : "SI: " + Znak(Teraz) + " " + Pewnosc + " %";
         // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie

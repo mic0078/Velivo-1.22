@@ -4,125 +4,281 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Velivo – prywatnie, lekko, razem</title>
-<meta name="description" content="Velivo – autorski ekosystem programów MichAel: synchronizacja, dźwięk z SI, komunikacja i wymiana plików. Bez kont, bez cudzych serwerów, szyfrowane.">
+<meta name="description" content="Velivo – autorski ekosystem programów MichAel: przeglądarka, odtwarzacz z telewizją, prywatny komunikator zamiast WhatsApp, Audio Balance z silnikiem Velivo Sonic i SI, synchronizacja i wymiana plików. Wszystko synchronizuje się w sieci domowej, a na życzenie przez internet. Bez kont, bez cudzych serwerów, szyfrowane.">
 <link rel="icon" href="img/velivo.png">
 <style>
-/* Velivo – strona. Ceny i odnośniki zmieniasz w jednym miejscu: sekcja CENNIK i PROGRAMY niżej (szukaj „CENA” i „LINK”). */
+/* Velivo – strona. Ceny: szukaj „CENA” (atrybuty data-pl-c / data-en-c: miesiąc|rok|dożywotnio). Teksty: polski w znaczniku, angielski w data-en. */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;color:#E8EAF2;background:#1E3A5F linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F);min-height:100vh}
+body{margin:0;font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;color:#E8EAF2;background:#1E3A5F linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F);min-height:100vh;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 .w{max-width:1180px;margin:0 auto;padding:0 20px}
-nav{display:flex;align-items:center;gap:22px;padding:16px 0;flex-wrap:wrap}
+.blob{position:fixed;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.28;z-index:-1;animation:plyn 22s ease-in-out infinite alternate}
+.b1{background:#7C5CFF;top:-140px;left:-120px}.b2{background:#2ED3C6;bottom:-180px;right:-140px;animation-delay:-8s}
+@keyframes plyn{to{transform:translate(120px,80px) scale(1.15)}}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:22px;padding:14px 0;backdrop-filter:blur(10px)}
 nav .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
 nav .logo img{width:32px;height:32px}
-nav .m{display:flex;gap:20px;color:#B9C0DA}
-nav .m a:hover{color:#fff}
+nav .m{display:flex;gap:20px;color:#B9C0DA}nav .m a:hover{color:#fff}
 nav .lang{margin-left:auto;display:flex;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden}
 nav .lang button{background:none;border:0;color:#B9C0DA;padding:6px 12px;font:inherit;cursor:pointer}
 nav .lang button.on{background:#7C5CFF;color:#fff}
-.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:48px 0 56px}
-h1{font-size:46px;line-height:1.1;margin:0 0 14px}
-h1 em{font-style:normal;background:linear-gradient(90deg,#2ED3C6,#7C5CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:#C4CAE0;font-size:18px}
-.by{margin-top:8px;color:#9AA3C0}
-.btn{display:inline-flex;align-items:center;gap:8px;margin:22px 10px 0 0;background:#0f1117;border:1px solid #444;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;font-size:15px}
-.btn:hover{border-color:#7C5CFF}
-.btn.p{background:#7C5CFF;border-color:#7C5CFF}.btn.p:hover{background:#8f74ff}
-.btn.off{opacity:.55;cursor:default}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:40px 0 40px}
+h1{font-size:48px;line-height:1.08;margin:0 0 14px}
+.gr{background:linear-gradient(90deg,#2ED3C6,#7C5CFF,#2ED3C6);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:lsn 6s linear infinite}
+@keyframes lsn{to{background-position:200% center}}
+.sub{color:#C4CAE0;font-size:18px}.by{margin-top:8px;color:#9AA3C0}
+.btn{display:inline-flex;align-items:center;gap:8px;margin:22px 10px 0 0;background:#0f1117;border:1px solid #444;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;font-size:15px;transition:transform .2s,border-color .2s}
+.btn:hover{transform:translateY(-2px);border-color:#7C5CFF}
+.btn.p{background:#7C5CFF;border-color:#7C5CFF}
+.btn.off{opacity:.55;cursor:default;transform:none}
 .glass{background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:24px}
 .wid{display:flex;flex-direction:column;align-items:center;text-align:center;color:#B9C0DA}
-.ring{width:230px;height:125px;border-radius:230px 230px 0 0;background:radial-gradient(circle at 50% 100%,#3b2a6b,#241b46);border:8px solid rgba(124,92,255,.45);border-bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12px;margin-bottom:14px}
-.ring b{font-size:34px;color:#4ADE80;line-height:1}.ring span{color:#E8EAF2;font-weight:600}
-h2{font-size:30px;margin:40px 0 18px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.card{background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px;display:flex;flex-direction:column;transition:border-color .2s}
-.card:hover{border-color:rgba(124,92,255,.6)}
-.card img{width:48px;height:48px}
-.card h3{margin:12px 0 6px;font-size:17px}
-.card p{margin:0;color:#B9C0DA;font-size:14px;flex:1}
-.tag{margin-top:12px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;align-self:flex-start}
+.ring{position:relative;width:240px;height:130px;margin-bottom:12px}
+.ring svg{position:absolute;inset:0}
+.ring .t{position:absolute;left:0;right:0;bottom:6px}
+.ring b{display:block;font-size:34px;color:#4ADE80;line-height:1}
+.ring span{color:#E8EAF2;font-weight:600}
+#luk{transition:stroke-dashoffset 1s ease}
+h2{font-size:32px;margin:56px 0 18px}
+h2 small{display:block;font-size:16px;font-weight:400;color:#B9C0DA;margin-top:4px}
+/* razem: sieć domowa */
+.razem{display:grid;grid-template-columns:1fr 1.1fr;gap:30px;align-items:center}
+.siec{position:relative;height:330px}
+.siec svg{position:absolute;inset:0;width:100%;height:100%}
+.siec .wz{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#C4CAE0}
+.siec .wz img{width:44px;height:44px;padding:6px;border-radius:12px;background:rgba(15,18,30,.7);border:1px solid rgba(255,255,255,.1)}
+.siec .dom{width:96px!important;height:96px!important;border-radius:50%!important;padding:18px!important;background:radial-gradient(circle,#4B2A6B,#1E3A5F)!important;box-shadow:0 0 0 8px rgba(124,92,255,.15);animation:puls 3s ease-in-out infinite}
+.lin{stroke:rgba(124,92,255,.35);stroke-width:2}
+.pak{fill:#2ED3C6}
+.razem ul{margin:0;padding:0;list-style:none}
+.razem li{padding:9px 0 9px 32px;position:relative;border-bottom:1px solid rgba(255,255,255,.06);color:#D6DAEA}
+.razem li b{color:#fff}
+.razem li:before{content:"⇄";position:absolute;left:4px;top:8px;color:#2ED3C6;font-weight:700}
+.trzy{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.trzy div{padding:16px;border-radius:14px;background:rgba(255,255,255,.05)}.trzy b{display:block;margin-bottom:4px}.trzy span{color:#B9C0DA;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.mini{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:16px 10px;border-radius:14px;background:rgba(15,18,30,.5);border:1px solid rgba(255,255,255,.07);transition:transform .25s,border-color .25s}
+.mini:hover{transform:translateY(-4px);border-color:rgba(124,92,255,.7)}
+.mini img{width:46px;height:46px;transition:transform .4s}.mini:hover img{transform:rotate(-8deg) scale(1.1)}
+.mini b{font-size:14px}
+.tag{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px}
 .ms{background:#0b5cff}.free{background:rgba(74,222,128,.15);color:#4ADE80}.pro{background:rgba(124,92,255,.25);color:#C4B5FD}.soon{background:rgba(250,204,21,.16);color:#FACC15}
+.prog{display:grid;grid-template-columns:300px 1fr;gap:28px;align-items:start;padding:26px;margin:18px 0;border-radius:18px;background:rgba(15,18,30,.5);border:1px solid rgba(255,255,255,.07)}
+.prog.alt{grid-template-columns:1fr 300px}.prog.alt .vis{order:2}
+.vis{height:200px;border-radius:14px;background:rgba(0,0,0,.25);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.prog h3{display:flex;align-items:center;gap:12px;margin:0 0 4px;font-size:24px}.prog h3 img{width:40px;height:40px}
+.prog .lead{color:#C4CAE0;margin:0 0 12px}
+.prog ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.prog li{position:relative;padding-left:20px;color:#D6DAEA;font-size:14.5px}
+.prog li:before{content:"";position:absolute;left:2px;top:8px;width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#2ED3C6,#7C5CFF)}
+.wsp{margin-top:14px;padding:10px 14px;border-radius:10px;background:rgba(46,211,198,.08);border:1px solid rgba(46,211,198,.2);font-size:14px;color:#C4CAE0}
+.wsp b{color:#2ED3C6}
+.pc2{display:flex;align-items:center;gap:26px;font-size:46px}
+.dots{position:relative;width:110px;height:10px}
+.dots i{position:absolute;top:0;width:10px;height:10px;border-radius:50%;background:#2ED3C6;animation:leci 1.8s linear infinite;opacity:0}
+.dots i:nth-child(2){animation-delay:.6s;background:#7C5CFF}.dots i:nth-child(3){animation-delay:1.2s}
+@keyframes leci{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:100px;opacity:0}}
+.dots.wst i{animation-direction:reverse}
+.eq{display:flex;align-items:flex-end;gap:5px;height:110px}
+.eq i{width:12px;border-radius:4px;background:linear-gradient(#7C5CFF,#2ED3C6);animation:sk 1.1s ease-in-out infinite alternate}
+@keyframes sk{from{height:18%}to{height:100%}}
+.chat{display:flex;flex-direction:column;gap:8px;width:230px}
+.chat div{padding:8px 12px;border-radius:12px;font-size:13px;max-width:82%;opacity:0;animation:wch 6s infinite}
+.chat .a{background:#2b3142;align-self:flex-start}.chat .b{background:#7C5CFF;align-self:flex-end;animation-delay:1.2s}.chat .c{background:#2b3142;align-self:flex-start;animation-delay:2.4s}
+@keyframes wch{0%{opacity:0;transform:translateY(8px)}10%,85%{opacity:1;transform:none}100%{opacity:0}}
+.tv{width:220px;height:130px;border-radius:10px;border:3px solid #3a4157;background:linear-gradient(120deg,#1E3A5F,#4B2A6B,#24553F);background-size:300% 300%;animation:tvp 8s ease infinite;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px}
+.tv span{background:rgba(0,0,0,.6);padding:2px 8px;border-radius:4px;font-size:12px}
+@keyframes tvp{50%{background-position:100% 50%}}
+.kb{display:grid;grid-template-columns:repeat(8,22px);gap:5px}
+.kb i{height:22px;border-radius:5px;background:#2b3142;animation:kl 2.4s infinite}
+@keyframes kl{0%,100%{background:#2b3142}8%{background:#7C5CFF}}
+.gauge{width:150px;height:150px;border-radius:50%;background:conic-gradient(#4ADE80 0 30%,#FACC15 30% 70%,#F87171 70% 100%);display:flex;align-items:center;justify-content:center;animation:obr 6s linear infinite}
+.gauge div{width:112px;height:112px;border-radius:50%;background:#161a25;display:flex;align-items:center;justify-content:center;font-size:30px;animation:obr 6s linear infinite reverse}
+@keyframes obr{to{transform:rotate(360deg)}}
+.shield{font-size:80px;animation:puls 2.4s ease-in-out infinite}
+@keyframes puls{50%{transform:scale(1.08);filter:drop-shadow(0 0 18px #2ED3C6)}}
+.spin{width:110px;height:110px;animation:obr 4s linear infinite}
+.bens{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ben{background:rgba(15,18,30,.5);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:16px}
+.ben b{display:block;font-size:16px;margin-bottom:4px}.ben span{color:#B9C0DA;font-size:14px}
+.okres{display:inline-flex;background:rgba(15,18,30,.55);border-radius:10px;padding:4px;margin-bottom:18px;flex-wrap:wrap}
+.okres button{background:none;border:0;color:#B9C0DA;padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
+.okres button.on{background:#7C5CFF;color:#fff}
 .price{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.pc{position:relative;background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:22px;display:flex;flex-direction:column}
-.pc h3{margin:0 0 6px}.pr{font-size:32px;font-weight:700}.pr small{font-size:13px;color:#9AA3C0;font-weight:400}
-.pc ul{padding-left:18px;color:#C4CAE0;line-height:1.8;flex:1}
-.best{border:2px solid #7C5CFF}
+.pcd{position:relative;background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:22px;display:flex;flex-direction:column}
+.pcd h3{margin:0 0 6px}.pr{font-size:32px;font-weight:700}.pr small{font-size:13px;color:#9AA3C0;font-weight:400}
+.pcd ul{padding-left:18px;color:#C4CAE0;line-height:1.8;flex:1}
+.best{border:2px solid #7C5CFF;animation:sw 3s ease-in-out infinite}
+@keyframes sw{50%{box-shadow:0 0 28px rgba(124,92,255,.45)}}
 .badge{position:absolute;top:-12px;right:18px;background:#7C5CFF;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
 .note{color:#9AA3C0;font-size:13px;margin-top:12px}
-.why{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:50px 0}
-.why div{padding:18px;border-radius:14px;background:rgba(255,255,255,.05)}
-.why b{display:block;font-size:20px;margin-bottom:6px}.why span{color:#B9C0DA;font-size:14px}
-.okres{display:inline-flex;background:rgba(15,18,30,.55);border-radius:10px;padding:4px;margin-bottom:18px;flex-wrap:wrap}.okres button{background:none;border:0;color:#B9C0DA;padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}.okres button.on{background:#7C5CFF;color:#fff}
-.bens{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.ben{background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px}.ben b{display:block;font-size:17px;margin-bottom:6px}.ben span{color:#B9C0DA;font-size:14px}
-@media (max-width:960px){.bens{grid-template-columns:repeat(2,1fr)}}@media (max-width:560px){.bens{grid-template-columns:1fr}}
-footer{padding:26px 0 40px;color:#9AA3C0;display:flex;flex-wrap:wrap;gap:20px;border-top:1px solid rgba(255,255,255,.08)}
+footer{margin-top:60px;padding:26px 0 40px;color:#9AA3C0;display:flex;flex-wrap:wrap;gap:20px;border-top:1px solid rgba(255,255,255,.08)}
 footer a:hover{color:#fff}
-@media (max-width:960px){.grid,.why{grid-template-columns:repeat(2,1fr)}.price{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
-@media (max-width:560px){.grid,.why{grid-template-columns:1fr}h1{font-size:34px}nav .m{display:none}}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+@media (max-width:980px){.grid{grid-template-columns:repeat(3,1fr)}.bens{grid-template-columns:repeat(2,1fr)}.price,.trzy{grid-template-columns:1fr}.hero,.razem,.prog,.prog.alt{grid-template-columns:1fr}.prog.alt .vis{order:0}}
+@media (max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}.bens{grid-template-columns:1fr}.prog ul{grid-template-columns:1fr}h1{font-size:34px}nav .m{display:none}.siec{height:280px}}
+@media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
 </head>
 <body>
+<div class="blob b1"></div><div class="blob b2"></div>
 <div class="w">
 <nav>
   <a class="logo" href="#"><img src="img/velivo.png" alt="">Velivo</a>
-  <div class="m"><a href="#programy" data-en="Apps">Programy</a><a href="#cennik" data-en="Pricing">Cennik</a><a href="#dlaczego" data-en="Why Velivo">Dlaczego Velivo</a><a href="polityka-prywatnosci.html" data-en="Privacy">Prywatność</a></div>
+  <div class="m"><a href="#razem" data-en="Together">Razem</a><a href="#programy" data-en="Apps">Programy</a><a href="#cennik" data-en="Pricing">Cennik</a><a href="polityka-prywatnosci.html" data-en="Privacy">Prywatność</a></div>
   <div class="lang"><button id="bpl" onclick="jezyk('pl')">PL</button><button id="ben" onclick="jezyk('en')">EN</button></div>
 </nav>
 
 <section class="hero">
-  <div>
-    <h1><span data-en="Your computer and phone.">Twój komputer i telefon.</span><br><em data-en="Private. Light. Together.">Prywatnie. Lekko. Razem.</em></h1>
-    <div class="sub" data-en="The Velivo ecosystem – sync, sound, communication and file sharing. No accounts, no third-party servers, encrypted.">Ekosystem programów Velivo – synchronizacja, dźwięk, komunikacja i wymiana plików. Bez kont, bez cudzych serwerów, szyfrowane.</div>
+  <div class="rv">
+    <h1><span data-en="Your computers and phone.">Twoje komputery i telefon.</span><br><span class="gr" data-en="Private. Light. Together.">Prywatnie. Lekko. Razem.</span></h1>
+    <div class="sub" data-en="Velivo is a family of apps that work together: a browser, a player with TV, a private messenger instead of WhatsApp, sound with AI, sync and file sharing. Everything syncs on your home network – and over the internet when you want it. No accounts, no third-party servers, encrypted.">Velivo to rodzina programów, które pracują razem: przeglądarka, odtwarzacz z telewizją, prywatny komunikator zamiast WhatsApp, dźwięk z SI, synchronizacja i wymiana plików. Wszystko synchronizuje się w sieci domowej – a gdy chcesz, także przez internet. Bez kont, bez cudzych serwerów, szyfrowane.</div>
     <div class="by" data-en="An original project by MichAel">Autorski projekt – MichAel</div>
-    <a class="btn" href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener">🛍 <span data-en="Get it from Microsoft Store">Pobierz z Microsoft Store</span></a><a class="btn p" href="#programy" data-en="See all apps">Zobacz wszystkie programy</a>
+    <a class="btn" href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener">🛍 <span data-en="Get it from Microsoft Store">Pobierz z Microsoft Store</span></a><a class="btn p" href="#razem" data-en="How it works together">Jak to działa razem</a>
   </div>
-  <div class="glass wid"><div class="ring"><b>+0,8 dB</b><span data-en="🗣 speech">🗣 mowa</span></div><span data-en="Velivo Sonic – an original sound engine with AI">Velivo Sonic – autorski silnik dźwięku z SI</span></div>
+  <div class="glass wid rv">
+    <div class="ring"><svg viewBox="0 0 240 130"><path d="M20 125 A100 100 0 0 1 220 125" fill="none" stroke="rgba(124,92,255,.25)" stroke-width="12" stroke-linecap="round"/><path id="luk" d="M120 25 A100 100 0 0 1 220 125" fill="none" stroke="#2ED3C6" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="70"/></svg>
+      <div class="t"><b id="db">+0,8 dB</b><span id="si" data-en="🗣 speech">🗣 mowa</span></div></div>
+    <span data-en="Velivo Sonic – an original sound engine with AI">Velivo Sonic – autorski silnik dźwięku z SI</span>
+  </div>
 </section>
 
-<h2 id="programy" data-en="All apps">Wszystkie programy</h2>
-<!-- PROGRAMY: tag ms = Microsoft Store, free = za darmo, pro = Premium, soon = wkrótce; LINK pobierania – plik w folderze pliki/ na serwerze -->
-<div class="grid">
-  <a class="card" href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener"><img src="img/echosync.png" alt=""><h3>Velivo Echo Sync</h3><p data-en="Folder sync and mirror copies – local, external and network drives. Nothing disappears without your consent.">Synchronizacja i kopie lustrzane folderów – dyski lokalne, zewnętrzne i sieciowe. Nic nie znika bez Twojej zgody.</p><span class="tag ms" data-en="Microsoft Store · free">Microsoft Store · za darmo</span></a>
-  <div class="card"><img src="img/schowek.png" alt=""><h3>Velivo Schowek</h3><p data-en="Shared folders and a shared clipboard for your computers and phone – at home and away.">Wspólne foldery i wspólny schowek komputerów i telefonu – w domu i poza domem.</p><span class="tag free" data-en="Free · soon in Microsoft Store">Za darmo · wkrótce w sklepie</span></div>
-  <div class="card"><img src="img/przegladarka.png" alt=""><h3 data-en="Velivo Browser">Velivo Przeglądarka</h3><p data-en="Fast and light, with fraud protection, a reader and sync between your devices.">Szybka i lekka, z ochroną przed oszustwami, czytnikiem i synchronizacją między urządzeniami.</p><span class="tag free" data-en="Free">Za darmo</span></div>
-  <div class="card"><img src="img/klawiatura.png" alt=""><h3 data-en="Velivo Keyboard">Velivo Klawiatura</h3><p data-en="Polish autocorrect for Windows and phone that learns from your writing.">Polska autokorekta na Windows i telefon, która uczy się z Twojego pisania.</p><span class="tag free" data-en="Free">Za darmo</span></div>
-  <div class="card"><img src="img/komunikator.png" alt=""><h3 data-en="Velivo Messenger">Velivo Komunikator</h3><p data-en="Messages, files, video calls, remote help and braille – encrypted, through your own servers.">Wiadomości, pliki, rozmowy wideo, pomoc zdalna i Brajl – szyfrowane, przez Twoje własne serwery.</p><span class="tag free" data-en="Free">Za darmo</span></div>
-  <div class="card"><img src="img/velivo.png" alt=""><h3 data-en="Velivo for Android">Velivo na Androida</h3><p data-en="Browser, keyboard, Messenger, Schowek and the phone Guardian.">Przeglądarka, klawiatura, Komunikator, Schowek i Strażnik telefonu.</p><span class="tag soon" data-en="Soon on Google Play">Wkrótce w Google Play</span></div>
-  <div class="card"><img src="img/audiobalance.png" alt=""><h3>Velivo Audio Balance</h3><p data-en="Even loudness (LUFS) for films, music and ads – the Velivo Sonic engine and AI that hears speech, music and effects.">Równa głośność (LUFS) filmów, muzyki i reklam – silnik Velivo Sonic i SI, która słyszy mowę, muzykę i efekty.</p><span class="tag pro">Premium</span></div>
-  <div class="card"><img src="img/odtwarzacz.png" alt=""><h3 data-en="Velivo Player">Velivo Odtwarzacz</h3><p data-en="Films and TV, a Jellyfin library, a narrator reading subtitles and a phone remote.">Filmy i telewizja, biblioteka z Jellyfin, lektor czytający napisy i pilot w telefonie.</p><span class="tag pro">Premium</span></div>
-  <div class="card"><img src="img/procesor.png" alt=""><h3 data-en="Velivo Processor">Velivo Procesor</h3><p data-en="AI picks the CPU and graphics mode – quiet during films, full power in games.">SI dobiera tryb procesora i karty graficznej – cisza przy filmie, pełna moc w grze.</p><span class="tag pro">Premium</span></div>
-  <div class="card"><img src="img/privacy.png" alt=""><h3>Velivo Privacy</h3><p data-en="VPN, a Kill Switch that never cuts your home network, and blocking of Windows telemetry.">VPN, Kill Switch, który nie odcina sieci domowej, i blokada telemetrii Windows.</p><span class="tag pro">Premium</span></div>
-  <div class="card"><img src="img/kopia.png" alt=""><h3 data-en="Velivo Backup">Velivo Kopia</h3><p data-en="Backup of all Velivo data on a schedule, restore of any chosen day.">Kopia wszystkich danych Velivo według harmonogramu, przywracanie wybranego dnia.</p><span class="tag pro">Premium</span></div>
-  <div class="card"><img src="img/centrum.png" alt=""><h3 data-en="Velivo Center">Velivo Centrum</h3><p data-en="All Velivo apps in one place: start, status and updates.">Wszystkie programy Velivo w jednym miejscu: start, stan i aktualizacje.</p><span class="tag free" data-en="Free">Za darmo</span></div>
+<!-- RAZEM: synchronizacja i współpraca wszystkich programów -->
+<h2 id="razem" class="rv" data-en="One family – everything works together<small>Every Velivo app syncs on your home network by itself, and over the internet when you choose. The apps know each other and help each other.</small>">Jedna rodzina – wszystko pracuje razem<small>Każdy program Velivo synchronizuje się sam w sieci domowej, a na Twoje życzenie także przez internet. Programy znają się nawzajem i sobie pomagają.</small></h2>
+<div class="razem rv">
+  <div class="glass siec" id="siec">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="linie"></svg>
+    <div class="wz" style="left:50%;top:50%"><img class="dom" src="img/velivo.png" alt=""><span data-en="your home">Twój dom</span></div>
+    <div class="wz" style="left:14%;top:18%"><img src="img/przegladarka.png" alt=""><span data-en="Browser">Przeglądarka</span></div>
+    <div class="wz" style="left:50%;top:10%"><img src="img/komunikator.png" alt=""><span data-en="Messenger">Komunikator</span></div>
+    <div class="wz" style="left:86%;top:18%"><img src="img/schowek.png" alt=""><span>Schowek</span></div>
+    <div class="wz" style="left:88%;top:62%"><img src="img/odtwarzacz.png" alt=""><span data-en="Player">Odtwarzacz</span></div>
+    <div class="wz" style="left:66%;top:88%"><img src="img/audiobalance.png" alt=""><span>Audio Balance</span></div>
+    <div class="wz" style="left:34%;top:88%"><img src="img/klawiatura.png" alt=""><span data-en="Keyboard">Klawiatura</span></div>
+    <div class="wz" style="left:12%;top:62%"><img src="img/kopia.png" alt=""><span data-en="Backup">Kopia</span></div>
+  </div>
+  <div>
+    <ul>
+      <li data-en="<b>Browser</b> – bookmarks, passwords, Quick Access, sticky notes and settings on every computer and phone.">  <b>Przeglądarka</b> – zakładki, hasła, Szybki Dostęp, karteczki i ustawienia na każdym komputerze i telefonie.</li>
+      <li data-en="<b>Messenger</b> – at home it talks over the local network, even without internet; away – through your own server.">  <b>Komunikator</b> – w domu rozmawia przez sieć domową, nawet bez internetu; poza domem – przez Twój własny serwer.</li>
+      <li data-en="<b>Schowek</b> – shared folders and Ctrl+C / Ctrl+V between computers and the phone.">  <b>Schowek</b> – wspólne foldery i Ctrl+C / Ctrl+V między komputerami i telefonem.</li>
+      <li data-en="<b>Player</b> – library and watching progress on every computer, phone remote, „play on” another computer.">  <b>Odtwarzacz</b> – biblioteka i postęp oglądania na każdym komputerze, pilot w telefonie, „odtwórz na” innym komputerze.</li>
+      <li data-en="<b>Audio Balance + Player</b> – the AI learns from subtitles and the narrator is set to your film's sound.">  <b>Audio Balance + Odtwarzacz</b> – SI uczy się z napisów, a lektor dopasowuje się do dźwięku filmu.</li>
+      <li data-en="<b>Keyboard</b> – your dictionary and learning on Windows and the phone.">  <b>Klawiatura</b> – Twój słownik i nauka na Windows i w telefonie.</li>
+      <li data-en="<b>Backup and Center</b> – one backup and one place for all Velivo apps.">  <b>Kopia i Centrum</b> – jedna kopia i jedno miejsce dla wszystkich programów Velivo.</li>
+    </ul>
+  </div>
+</div>
+<div class="trzy rv">
+  <div><b data-en="🏠 Home network – by itself">🏠 Sieć domowa – samo</b><span data-en="Devices find each other on Wi-Fi or cable and sync straight away. Adding a device: it asks, you confirm with “Yes”.">Urządzenia same znajdują się w Wi-Fi i w kablu i od razu się synchronizują. Nowe urządzenie: prosi, a Ty potwierdzasz „Tak”.</span></div>
+  <div><b data-en="🌍 Internet – when you want">🌍 Internet – gdy chcesz</b><span data-en="Turn it on and your devices connect from anywhere – through your router and your own server, never through ours.">Włączasz, a urządzenia łączą się z każdego miejsca – przez Twój router i Twój serwer, nigdy przez nasz.</span></div>
+  <div><b data-en="🔒 Always encrypted">🔒 Zawsze szyfrowane</b><span data-en="Everything travels encrypted with keys that only your devices know. No account, no cloud.">Wszystko idzie zaszyfrowane kluczami, które znają tylko Twoje urządzenia. Bez konta, bez chmury.</span></div>
 </div>
 
-<h2 id="cennik" data-en="Pricing">Cennik</h2>
-<!-- CENA: ceny w atrybutach data-c (format: miesiąc|rok|dożywotnio; pl = zł, en = £) – zmieniasz tylko tam -->
-<div class="okres"><button data-o="0" data-en="Monthly">Miesięcznie</button><button data-o="1" data-en="Yearly – 2 months free">Rocznie – 2 miesiące gratis</button><button data-o="2" data-en="Lifetime">Dożywotnio</button></div>
-<div class="price">
-  <div class="pc"><h3 data-en="Free">Za darmo</h3><div class="pr" data-en="£0">0 zł</div>
-    <ul><li>Echo Sync</li><li>Schowek</li><li data-en="Browser">Przeglądarka</li><li data-en="Keyboard">Klawiatura</li><li data-en="Messenger">Komunikator</li><li data-en="Center and Android apps">Centrum i aplikacje na Androida</li></ul>
+<h2 id="programy" class="rv" data-en="All apps<small>Each one works on its own – together they work even better.</small>">Wszystkie programy<small>Każdy działa sam – razem działają jeszcze lepiej.</small></h2>
+<div class="grid rv">
+  <a class="mini" href="#p-komunikator"><img src="img/komunikator.png" alt=""><b data-en="Messenger">Komunikator</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-echo"><img src="img/echosync.png" alt=""><b>Echo Sync</b><span class="tag ms">Microsoft Store</span></a>
+  <a class="mini" href="#p-schowek"><img src="img/schowek.png" alt=""><b>Schowek</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-przegladarka"><img src="img/przegladarka.png" alt=""><b data-en="Browser">Przeglądarka</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-klawiatura"><img src="img/klawiatura.png" alt=""><b data-en="Keyboard">Klawiatura</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-audio"><img src="img/audiobalance.png" alt=""><b>Audio Balance</b><span class="tag pro">Premium</span></a>
+  <a class="mini" href="#p-odtwarzacz"><img src="img/odtwarzacz.png" alt=""><b data-en="Player">Odtwarzacz</b><span class="tag pro">Premium</span></a>
+  <a class="mini" href="#p-procesor"><img src="img/procesor.png" alt=""><b data-en="Processor">Procesor</b><span class="tag pro">Premium</span></a>
+  <a class="mini" href="#p-privacy"><img src="img/privacy.png" alt=""><b>Privacy</b><span class="tag pro">Premium</span></a>
+  <a class="mini" href="#p-kopia"><img src="img/kopia.png" alt=""><b data-en="Backup">Kopia</b><span class="tag pro">Premium</span></a>
+  <a class="mini" href="#p-narzedzia"><img src="img/centrum.png" alt=""><b data-en="Center">Centrum</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-narzedzia"><img src="img/firewall.png" alt=""><b>Firewall</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-narzedzia"><img src="img/monitor.png" alt=""><b>Monitor</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-narzedzia"><img src="img/kursory.png" alt=""><b data-en="Cursors">Kursory</b><span class="tag free" data-en="Free">Za darmo</span></a>
+  <a class="mini" href="#p-android"><img src="img/velivo.png" alt=""><b>Android</b><span class="tag soon" data-en="Soon on Google Play">Wkrótce w Google Play</span></a>
+</div>
+
+<!-- SZCZEGÓŁY PROGRAMÓW (opis z kodu programów) -->
+<section class="prog rv" id="p-komunikator"><div class="vis"><div class="chat"><div class="a" data-en="Hi! Sending the photos 📷">Cześć! Wysyłam zdjęcia 📷</div><div class="b" data-en="Got them ✓✓ – encrypted 🔒">Doszły ✓✓ – szyfrowane 🔒</div><div class="c" data-en="Video call? 📹">Rozmowa wideo? 📹</div></div></div>
+<div><h3><img src="img/komunikator.png" alt=""><span data-en="Velivo Messenger">Velivo Komunikator</span></h3><p class="lead" data-en="A completely private messenger instead of WhatsApp and others. Messages, files and calls go between your people only – at home over your network, away through your own server. Nobody else reads, stores or analyses them.">Totalnie prywatny komunikator zamiast WhatsApp i innych. Wiadomości, pliki i rozmowy idą tylko między Twoimi ludźmi – w domu przez Twoją sieć, poza domem przez Twój własny serwer. Nikt inny ich nie czyta, nie przechowuje i nie analizuje.</p>
+<ul><li data-en="End-to-end encryption – keys only on your devices">Szyfrowanie od nadawcy do odbiorcy – klucze tylko na Twoich urządzeniach</li><li data-en="No company server: your computer is the server">Bez serwera firmy: serwerem jest Twój komputer</li><li data-en="Messages, photos, files of any size, voice messages">Wiadomości, zdjęcia, pliki dowolnej wielkości, głosówki</li><li data-en="Voice and video calls, groups">Rozmowy głosowe i wideo, grupy</li><li data-en="Remote help: show your screen and let someone help">Pomoc zdalna: pokaż ekran i daj się poprowadzić</li><li data-en="Live captions in calls, braille typing">Napisy na żywo w rozmowie, pisanie brajlem</li><li data-en="Mailbox on the server – delivered when the person comes online">Skrzynka na serwerze – doręczy, gdy osoba się pojawi</li><li data-en="Several of your servers stand in for each other">Kilka Twoich serwerów zastępuje się nawzajem</li><li data-en="Read receipts, reactions, replies, chat bubbles">Potwierdzenia, reakcje, odpowiedzi, bąbelki rozmów</li><li data-en="Admin panel with hardware keys">Panel administratora z kluczami sprzętowymi</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> the Browser and Keyboard on the phone (one messenger in all of them), Schowek (files), Player (sending films).">  <b>🔗 Współpracuje z:</b> Przeglądarką i Klawiaturą w telefonie (jeden komunikator we wszystkich), Schowkiem (pliki), Odtwarzaczem (wysyłanie filmów).</div></div></section>
+
+<section class="prog alt rv" id="p-audio"><div class="vis"><div class="eq"><i style="animation-delay:-.1s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.9s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i><i style="animation-delay:-.7s"></i></div></div>
+<div><h3><img src="img/audiobalance.png" alt="">Velivo Audio Balance</h3><p class="lead" data-en="Studio sound for the whole of Windows – films, music, ads and games at the same loudness, with our own Velivo Sonic engine and AI that hears what is playing.">Studyjny dźwięk całego Windows – filmy, muzyka, reklamy i gry równo głośno, z własnym silnikiem Velivo Sonic i SI, która słyszy, co gra.</p>
+<ul><li data-en="Velivo Sonic – own engine, no virtual cable">Velivo Sonic – własny silnik, bez wirtualnego kabla</li><li data-en="LUFS to broadcast standards (BS.1770 / EBU R128)">LUFS według norm nadawczych (BS.1770 / EBU R128)</li><li data-en="AI hears speech, music, effects and silence">SI słyszy mowę, muzykę, efekty i ciszę</li><li data-en="Learns every app, film and channel">Uczy się każdego programu, filmu i kanału</li><li data-en="Fully editable compressor – threshold, ratio, attack, release, knee, parallel mix, expander, RMS/Peak">Kompresor do pełnej edycji – próg, stopień, atak, powrót, kolano, miks równoległy, ekspander, RMS/Peak</li><li data-en="Your chain of VST3 plugins">Twój łańcuch wtyczek VST3</li><li data-en="10-band equaliser with ready sounds, your own and a curve">Korektor 10 pasm z brzmieniami, Twoimi własnymi i krzywą</li><li data-en="Poorly mixed Polish dubbing is no longer a problem – the AI finds the quiet voice under loud music and effects and brings it up to the target">Źle nagrany polski dubbing to już nie problem – SI znajduje cichy głos pod głośną muzyką i efektami i wyciąga go do celu</li><li data-en="Clear dialogue, Night mode, very quiet recordings">Wyraźne dialogi, tryb Noc, bardzo ciche nagrania</li><li data-en="True Peak limiter – never distorts">Limiter True Peak – nigdy nie przesterowuje</li><li data-en="Spectrum, graphs, round desktop widget">Widmo, wykresy, okrągły widżet na pulpicie</li><li data-en="Fixing and recording music files">Poprawianie i nagrywanie plików muzycznych</li><li data-en="Delay 10–50 ms, low CPU">Opóźnienie 10–50 ms, mało procesora</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> the Player – subtitles teach the AI what speech is, the title gives each film and channel its own memory, and the narrator is set to the film's sound.">  <b>🔗 Współpracuje z:</b> Odtwarzaczem – napisy uczą SI, czym jest mowa, tytuł daje każdemu filmowi i kanałowi własną pamięć, a lektor dopasowuje się do dźwięku filmu.</div></div></section>
+
+<section class="prog rv" id="p-schowek"><div class="vis"><div class="pc2">💻<div class="dots wst"><i></i><i></i><i></i></div>📱</div></div>
+<div><h3><img src="img/schowek.png" alt="">Velivo Schowek</h3><p class="lead" data-en="Your computers and phone as one: shared folders and a shared clipboard – no cables, no accounts, no port setup. Windows cannot do this – Velivo can.">Twoje komputery i telefon jako jedność: wspólne foldery i wspólny schowek – bez kabli, kont i ustawiania portów. Windows tego nie potrafi – Velivo tak.</p>
+<ul><li data-en="Shared folders on all your computers">Wspólne foldery na wszystkich komputerach</li><li data-en="Ctrl+C here – Ctrl+V there, text and images">Ctrl+C tu – Ctrl+V tam, tekst i obrazy</li><li data-en="Phone access to a folder on the computer">Dostęp z telefonu do folderu na komputerze</li><li data-en="Works at home and away (UPnP, home name)">W domu i poza domem (UPnP, nazwa domu)</li><li data-en="No size limit, resumes interrupted transfers">Bez limitu wielkości, wznawia przerwane</li><li data-en="Velivo Bin – 30 days for deleted files">Kosz Velivo – 30 dni na usunięte pliki</li><li data-en="Passwords are never sent">Hasła nigdy nie są wysyłane</li><li data-en="Adding devices without codes – just “Yes”">Dołączanie bez kodów – wystarczy „Tak”</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> other Velivo apps – it uses the home address and server port they already know, so there is nothing to set up.">  <b>🔗 Współpracuje z:</b> innymi programami Velivo – korzysta z adresu domu i portu serwera, które one już znają, więc nic nie trzeba ustawiać.</div></div></section>
+
+<section class="prog alt rv" id="p-echo"><div class="vis"><div class="pc2">💻<div class="dots"><i></i><i></i><i></i></div>🗄️</div></div>
+<div><h3><img src="img/echosync.png" alt="">Velivo Echo Sync</h3><p class="lead" data-en="Folder sync and mirror copies on local, external and network drives – already in the Microsoft Store.">Synchronizacja i kopie lustrzane folderów na dyskach lokalnych, zewnętrznych i sieciowych – już w Microsoft Store.</p>
+<ul><li data-en="One-way, the other way or both ways">W jedną stronę, w drugą albo w obie</li><li data-en="Mirror copy of a folder">Kopia lustrzana folderu</li><li data-en="Several targets in one task">Kilka miejsc docelowych w jednym zadaniu</li><li data-en="Asks before deleting anything">Pyta, zanim cokolwiek usunie</li><li data-en="Archive of deleted and overwritten files">Archiwum usuniętych i nadpisanych plików</li><li data-en="Preview of changes before syncing">Podgląd zmian przed synchronizacją</li><li data-en="Automatic after changes or every N minutes">Samo po zmianach albo co N minut</li><li data-en="Copy / Move with progress and graphs">Kopiuj / Przenieś z postępem i wykresami</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> network drives at home and the Velivo Center.">  <b>🔗 Współpracuje z:</b> dyskami sieciowymi w domu i Velivo Centrum.</div></div></section>
+
+<section class="prog rv" id="p-przegladarka"><div class="vis"><svg class="spin" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#2b3142" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="url(#g1)" stroke-width="10" stroke-linecap="round" stroke-dasharray="80 200"/><defs><linearGradient id="g1"><stop offset="0" stop-color="#2ED3C6"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient></defs></svg></div>
+<div><h3><img src="img/przegladarka.png" alt=""><span data-en="Velivo Browser">Velivo Przeglądarka</span></h3><p class="lead" data-en="Fast and light – protects you from fraud, reads pages aloud and keeps everything in sync between your computers and phone.">Szybka i lekka – chroni przed oszustwami, czyta strony na głos i trzyma wszystko w zgodzie między Twoimi komputerami i telefonem.</p>
+<ul><li data-en="Ad and tracker blocking">Blokowanie reklam i śledzenia</li><li data-en="Fraud and fake-site protection">Ochrona przed oszustwami i podróbkami stron</li><li data-en="Banking mode with a password vault">Tryb bankowy z sejfem haseł</li><li data-en="Reader and reading aloud with natural voices">Czytnik i czytanie na głos naturalnymi głosami</li><li data-en="Quick Access, sticky notes, PDF">Szybki Dostęp, karteczki, PDF</li><li data-en="Tab groups, sleeping tabs, split view">Grupy kart, usypianie kart, widok podzielony</li><li data-en="Downloading videos from pages">Pobieranie filmów ze stron</li><li data-en="Profiles and extensions">Profile i dodatki</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> other computers and the phone (bookmarks, passwords, Quick Access, notes), the Player (films open in the player) and the Messenger.">  <b>🔗 Współpracuje z:</b> innymi komputerami i telefonem (zakładki, hasła, Szybki Dostęp, karteczki), Odtwarzaczem (filmy otwierają się w odtwarzaczu) i Komunikatorem.</div></div></section>
+
+<section class="prog alt rv" id="p-odtwarzacz"><div class="vis"><div class="tv"><span data-en="▶ film · 📺 TV · 🗣 narrator">▶ film · 📺 TV · 🗣 lektor</span></div></div>
+<div><h3><img src="img/odtwarzacz.png" alt=""><span data-en="Velivo Player">Velivo Odtwarzacz</span></h3><p class="lead" data-en="Films and TV in one place – plays everything and reads subtitles aloud with an AI narrator.">Filmy i telewizja w jednym miejscu – odtwarza wszystko i czyta napisy na głos lektorem SI.</p>
+<ul><li data-en="Plays every format (own codecs)">Odtwarza każdy format (własne kodeki)</li><li data-en="TV with a programme guide and recording">Telewizja z programem TV i nagrywaniem</li><li data-en="Film library and Jellyfin">Biblioteka filmów i Jellyfin</li><li data-en="AI narrator reading subtitles">Lektor SI czytający napisy</li><li data-en="Couch mode with a game controller">Kanapa ze sterowaniem padem</li><li data-en="Phone remote">Pilot w telefonie</li><li data-en="Picture-in-picture window">Okienko na wierzchu (PiP)</li><li data-en="Subtitles downloaded automatically">Napisy pobierane automatycznie</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> other computers (library, watching progress, “play on”, watch together), the phone (remote, films), Audio Balance (even sound, AI learning from subtitles).">  <b>🔗 Współpracuje z:</b> innymi komputerami (biblioteka, postęp oglądania, „odtwórz na”, oglądaj razem), telefonem (pilot, filmy), Audio Balance (równy dźwięk, nauka SI z napisów).</div></div></section>
+
+<section class="prog rv" id="p-klawiatura"><div class="vis"><div class="kb"><i></i><i style="animation-delay:.3s"></i><i style="animation-delay:.6s"></i><i style="animation-delay:.9s"></i><i style="animation-delay:1.2s"></i><i style="animation-delay:1.5s"></i><i style="animation-delay:1.8s"></i><i style="animation-delay:2.1s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.75s"></i><i style="animation-delay:1.05s"></i><i style="animation-delay:1.35s"></i><i style="animation-delay:1.65s"></i><i style="animation-delay:1.95s"></i><i style="animation-delay:2.25s"></i></div></div>
+<div><h3><img src="img/klawiatura.png" alt=""><span data-en="Velivo Keyboard">Velivo Klawiatura</span></h3><p class="lead" data-en="Polish autocorrect for Windows and Android that learns how you write.">Polska autokorekta na Windows i Androida, która uczy się, jak piszesz.</p>
+<ul><li data-en="Full Polish dictionary">Pełny słownik polski</li><li data-en="Fixes typos and missing Polish letters">Poprawia literówki i brak polskich liter</li><li data-en="AI from the context of your sentences">SI z kontekstu Twoich zdań</li><li data-en="My dictionary and remembered corrections">Mój słownik i zapamiętane poprawki</li><li data-en="Encrypted learning, on the device only">Nauka zaszyfrowana, tylko na urządzeniu</li><li data-en="Swipe typing and an on-screen keyboard">Pisanie gestem i klawiatura ekranowa</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> the Messenger and Browser (corrects every message), and the same rules on Windows and the phone.">  <b>🔗 Współpracuje z:</b> Komunikatorem i Przeglądarką (poprawia każdą wiadomość), te same reguły na Windows i w telefonie.</div></div></section>
+
+<section class="prog alt rv" id="p-procesor"><div class="vis"><div class="gauge"><div>⚙</div></div></div>
+<div><h3><img src="img/procesor.png" alt=""><span data-en="Velivo Processor">Velivo Procesor</span></h3><p class="lead" data-en="Quiet when you watch, full power when you work or play – the AI decides for you.">Cicho, gdy oglądasz, pełna moc, gdy pracujesz albo grasz – SI decyduje za Ciebie.</p>
+<ul><li data-en="Quiet, Balanced, Turbo and Auto modes">Tryby Cichy, Zrównoważony, Turbo i Auto</li><li data-en="AI learns which apps need power">SI uczy się, który program potrzebuje mocy</li><li data-en="AMD (RyzenAdj) and Intel">AMD (RyzenAdj) i Intel</li><li data-en="NVIDIA graphics with a temperature limit">Karta NVIDIA z granicą temperatury</li><li data-en="Game mode, background apps calmed">Tryb gry, programy w tle uspokojone</li><li data-en="Temperature straight from the processor">Temperatura wprost z procesora</li><li data-en="Icon with load colour and disk LED">Ikona z kolorem obciążenia i diodą dysku</li><li data-en="Windows settings restored on close">Ustawienia Windows wracają po zamknięciu</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> other Velivo apps – during a game backups and server clean-ups wait, during a film the computer stays quiet.">  <b>🔗 Współpracuje z:</b> innymi programami Velivo – w czasie gry kopie i porządki serwera czekają, przy filmie komputer jest cichy.</div></div></section>
+
+<section class="prog rv" id="p-privacy"><div class="vis"><div class="shield">🛡️</div></div>
+<div><h3><img src="img/privacy.png" alt="">Velivo Privacy</h3><p class="lead" data-en="A VPN that protects you outside – and never cuts your home network, so all Velivo apps keep working.">VPN, który chroni Cię na zewnątrz – i nigdy nie odcina sieci domowej, więc wszystkie programy Velivo dalej działają.</p>
+<ul><li data-en="WireGuard VPN: free WARP or Mullvad countries">VPN WireGuard: darmowy WARP albo kraje Mullvad</li><li data-en="Kill Switch that keeps your home network">Kill Switch, który zostawia sieć domową</li><li data-en="Blocks Windows telemetry">Blokada telemetrii Windows</li><li data-en="Speed test and MTU per location">Pomiar prędkości i MTU na lokalizację</li><li data-en="TV through your home connection">Telewizja łączem domu</li><li data-en="Clean uninstall, internet always works">Czyste odinstalowanie, internet zawsze działa</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> Schowek, Messenger, remote and sync – they keep working at home with the VPN on; the Player can use your home connection for TV.">  <b>🔗 Współpracuje z:</b> Schowkiem, Komunikatorem, pilotem i synchronizacją – w domu działają przy włączonym VPN; Odtwarzacz może grać telewizję łączem domu.</div></div></section>
+
+<section class="prog alt rv" id="p-kopia"><div class="vis"><svg class="spin" viewBox="0 0 100 100"><path d="M50 12 A38 38 0 1 1 15 35" fill="none" stroke="#2ED3C6" stroke-width="8" stroke-linecap="round"/><path d="M8 26 L15 37 L26 30" fill="none" stroke="#2ED3C6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div><h3><img src="img/kopia.png" alt=""><span data-en="Velivo Backup">Velivo Kopia</span></h3><p class="lead" data-en="Data and settings of all Velivo apps safe on a schedule.">Dane i ustawienia wszystkich programów Velivo bezpieczne według harmonogramu.</p>
+<ul><li data-en="Automatic backup: day and time">Kopia sama: dzień i godzina</li><li data-en="Incremental – fast and small">Przyrostowa – szybka i mała</li><li data-en="Restore any chosen day">Przywracanie wybranego dnia</li><li data-en="Backup before every update">Kopia przed każdą aktualizacją</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> every Velivo app – a new app is included in the backup by itself.">  <b>🔗 Współpracuje z:</b> każdym programem Velivo – nowy program trafia do kopii sam.</div></div></section>
+
+<section class="prog rv" id="p-narzedzia"><div class="vis"><div class="pc2" style="font-size:40px">🧩 🛡 📈 🖱</div></div>
+<div><h3><img src="img/centrum.png" alt=""><span data-en="Center, Firewall, Monitor, Cursors">Centrum, Firewall, Monitor, Kursory</span></h3><p class="lead" data-en="Free tools that complete the family.">Darmowe narzędzia, które dopełniają rodzinę.</p>
+<ul><li data-en="Center: all apps under one V icon">Centrum: wszystkie programy pod jedną ikoną V</li><li data-en="Center: clean-up, backup, Windows privacy">Centrum: porządki, kopia, prywatność Windows</li><li data-en="Firewall: block an app's internet in one click">Firewall: blokada internetu programu jednym kliknięciem</li><li data-en="Monitor: network and CPU on the taskbar">Monitor: sieć i procesor na pasku zadań</li><li data-en="Monitor: widget with the last minute graph">Monitor: widżet z wykresem ostatniej minuty</li><li data-en="Cursors: animated Velivo cursors">Kursory: animowane kursory w stylu Velivo</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> the Center sees every installed Velivo app and gathers their icons by the clock.">  <b>🔗 Współpracuje z:</b> Centrum widzi każdy zainstalowany program Velivo i zbiera ich ikony przy zegarze.</div></div></section>
+
+<section class="prog alt rv" id="p-android"><div class="vis"><div class="pc2">📱<div class="dots"><i></i><i></i><i></i></div>💻</div></div>
+<div><h3><img src="img/velivo.png" alt=""><span data-en="Velivo for Android">Velivo na Androida</span></h3><p class="lead" data-en="The same family on your phone – soon on Google Play.">Ta sama rodzina w telefonie – wkrótce w Google Play.</p>
+<ul><li data-en="Browser with films, TV and a remote">Przeglądarka z filmami, TV i pilotem</li><li data-en="Keyboard with Polish autocorrect">Klawiatura z polską autokorektą</li><li data-en="Messenger with bubbles and calls">Komunikator z bąbelkami i rozmowami</li><li data-en="Schowek – files and clipboard with the PC">Schowek – pliki i schowek z komputerem</li><li data-en="Guardian: is the phone original, link protection">Strażnik: czy telefon jest oryginalny, ochrona linków</li><li data-en="Guardian: VPN in the phone">Strażnik: VPN w telefonie</li></ul>
+<div class="wsp" data-en="<b>🔗 Works with:</b> your computers – everything from the sections above, on the phone too.">  <b>🔗 Współpracuje z:</b> Twoimi komputerami – wszystko z sekcji wyżej, także w telefonie.</div></div></section>
+
+<h2 id="cennik" class="rv" data-en="Pricing">Cennik</h2>
+<!-- CENA: ceny w atrybutach data-pl-c / data-en-c (format: miesiąc|rok|dożywotnio) -->
+<div class="okres rv"><button data-o="0" data-en="Monthly">Miesięcznie</button><button data-o="1" data-en="Yearly – 2 months free">Rocznie – 2 miesiące gratis</button><button data-o="2" data-en="Lifetime">Dożywotnio</button></div>
+<div class="price rv">
+  <div class="pcd"><h3 data-en="Free">Za darmo</h3><div class="pr" data-en="£0">0 zł</div>
+    <ul><li data-en="Messenger">Komunikator</li><li>Echo Sync, Schowek</li><li data-en="Browser, Keyboard">Przeglądarka, Klawiatura</li><li data-en="Center, Firewall, Monitor, Cursors">Centrum, Firewall, Monitor, Kursory</li><li data-en="Android apps">Aplikacje na Androida</li></ul>
     <a class="btn" href="#programy" data-en="Download">Pobierz</a></div>
-  <div class="pc"><h3 data-en="Single app">Pojedynczy program</h3><div class="pr"><span class="cena" data-pl-c="9,99 zł|79 zł|129 zł" data-en-c="£1.99|£15.90|£25"></span> <small class="na"></small></div>
+  <div class="pcd"><h3 data-en="Single app">Pojedynczy program</h3><div class="pr"><span class="cena" data-pl-c="9,99 zł|79 zł|129 zł" data-en-c="£1.99|£15.90|£25"></span> <small class="na"></small></div>
     <ul><li>Audio Balance</li><li data-en="Player">Odtwarzacz</li><li data-en="Processor">Procesor</li><li>Privacy</li><li data-en="Backup">Kopia</li><li data-en="all updates included">wszystkie aktualizacje w cenie</li></ul>
     <span class="btn off" data-en="Coming soon">Wkrótce</span></div>
-  <div class="pc best"><div class="badge" data-en="Best value">Najkorzystniej</div><h3>Velivo Premium</h3><div class="pr"><span class="cena" data-pl-c="12,99 zł|129 zł|299 zł" data-en-c="£2.49|£24.90|£59"></span> <small class="na"></small></div>
+  <div class="pcd best"><div class="badge" data-en="Best value">Najkorzystniej</div><h3>Velivo Premium</h3><div class="pr"><span class="cena" data-pl-c="12,99 zł|129 zł|299 zł" data-en-c="£2.49|£24.90|£59"></span> <small class="na"></small></div>
     <ul><li data-en="all Premium apps">wszystkie programy Premium</li><li data-en="one installer for everything">jeden instalator na wszystko</li><li data-en="apps that know and help each other">programy znają się i współpracują</li><li data-en="up to 5 home computers">do 5 komputerów w domu</li><li data-en="new Premium apps included">nowe programy Premium w cenie</li></ul>
     <span class="btn p off" data-en="Coming soon">Wkrótce</span></div>
 </div>
 <div class="note" data-en="Subscription: cancel any time, the apps keep your settings. Lifetime: pay once, use forever. No account needed.">Subskrypcja: rezygnujesz w każdej chwili, programy zachowują ustawienia. Dożywotnio: płacisz raz, używasz zawsze. Bez zakładania konta.</div>
 
-<h2 id="lepsze" data-en="Why Velivo Audio Balance">Dlaczego Velivo Audio Balance</h2>
-<div class="bens"><div class="ben"><b data-en="🎚 Everything at the same loudness">🎚 Równa głośność wszystkiego</b><span data-en="Films, music, ads and games play equally loud – no more reaching for the remote or the slider.">Film, muzyka, reklama i gra grają tak samo głośno – nie sięgasz co chwilę po pilota ani suwak.</span></div><div class="ben"><b data-en="🗣 You hear every word">🗣 Słychać każde słowo</b><span data-en="The AI recognises speech and sets the volume by the dialogue – quiet dialogue next to explosions stays audible and explosions don't deafen.">SI rozpoznaje mowę i prowadzi głośność według dialogu – cichy dialog obok wybuchów jest słyszalny, a wybuchy nie ogłuszają.</span></div><div class="ben"><b data-en="🧠 Learns from you">🧠 Uczy się Ciebie</b><span data-en="Remembers every app, film and channel and the target you choose – next time it starts right away.">Pamięta każdy program, film i kanał oraz cel, który ustawisz – następnym razem zaczyna od razu dobrze.</span></div><div class="ben"><b data-en="🔊 Own Velivo Sonic engine">🔊 Własny silnik Velivo Sonic</b><span data-en="All Windows sound goes through the authored engine, with no virtual cable and no extra devices – clean and with low delay.">Dźwięk całego Windows idzie przez autorski silnik, bez wirtualnego kabla i bez dodatkowych urządzeń – czysto i z małym opóźnieniem.</span></div><div class="ben"><b data-en="🎚 Fully editable compressor">🎚 Kompresor do pełnej edycji</b><span data-en="Threshold, ratio, attack, release, knee, makeup, parallel mix, expander, RMS or Peak detection – ready presets, your own saved settings and separate settings for every app.">Próg, stopień, atak, powrót, kolano, podbicie, miks równoległy, ekspander, wykrywanie RMS lub Peak – gotowe zestawy, Twoje zapisane ustawienia i osobne dla każdego programu.</span></div><div class="ben"><b data-en="🔌 Your VST3 plugins">🔌 Twoje wtyczki VST3</b><span data-en="Build your own chain of VST3 plugins – they work before Audio Balance, on the sound of all of Windows.">Zbuduj własny łańcuch wtyczek VST3 – działają przed Audio Balance, na dźwięku całego Windows.</span></div><div class="ben"><b data-en="📏 Like a studio">📏 Jak w studiu</b><span data-en="Loudness measured in LUFS to broadcast standards (BS.1770 / EBU R128) and a True Peak limiter – the sound never distorts.">Głośność mierzona w LUFS według norm nadawczych (BS.1770 / EBU R128) i limiter True Peak – dźwięk nigdy nie przesterowuje.</span></div><div class="ben"><b data-en="📊 You see everything">📊 Wszystko widać</b><span data-en="Spectrum, a 30-second graph, source, change and result in LUFS and the AI strip – you see exactly what happens to the sound.">Widmo, wykres 30 sekund, źródło, zmiana i wynik w LUFS oraz pasek SI – widzisz dokładnie, co dzieje się z dźwiękiem.</span></div><div class="ben"><b data-en="🎵 Music files">🎵 Pliki muzyczne</b><span data-en="Fix the loudness of your WAV, MP3, FLAC and M4A files with the same settings, and record what you hear.">Popraw głośność plików WAV, MP3, FLAC i M4A tymi samymi ustawieniami i nagrywaj to, co słyszysz.</span></div><div class="ben"><b data-en="🎛 Sound your way">🎛 Brzmienie pod Ciebie</b><span data-en="An equaliser with ready sounds (Music, Cinema, Dialogue, Night) and your own – one click away.">Korektor z gotowymi brzmieniami (Muzyka, Kino, Dialogi, Noc) i Twoimi własnymi – jednym kliknięciem.</span></div><div class="ben"><b data-en="🌙 Calm at night">🌙 Spokojnie w nocy</b><span data-en="Night mode and quiet recordings brought up to normal – you wake nobody and still hear everything.">Tryb Noc i ciche nagrania podciągnięte do normalnej głośności – nikogo nie budzisz, a wszystko słyszysz.</span></div><div class="ben"><b data-en="🪶 Light and discreet">🪶 Lekko i dyskretnie</b><span data-en="Works in the background by the clock, low CPU; the AI runs beside the sound and never slows it down.">Pracuje w tle przy zegarze, mało procesora; SI liczy obok dźwięku i nigdy go nie spowalnia.</span></div></div>
-<div class="note" data-en="Studio sound engine with AI – an original project by MichAel.">Studyjny silnik dźwięku z SI – autorski projekt MichAel.</div>
-
-<h2 id="dlaczego" data-en="Why Velivo">Dlaczego Velivo</h2>
-<div class="why" style="margin-top:0">
-  <div><b data-en="🔒 Private">🔒 Prywatnie</b><span data-en="Your data stays on your devices. No accounts and no data collection.">Dane zostają na Twoich urządzeniach. Bez kont i bez zbierania danych.</span></div>
-  <div><b data-en="🪶 Light">🪶 Lekko</b><span data-en="Little memory and CPU – works in the background without getting in the way.">Mało pamięci i procesora – działa w tle i nie przeszkadza.</span></div>
-  <div><b data-en="🔗 Together">🔗 Razem</b><span data-en="The apps know each other and connect by themselves – zero setup.">Programy znają się nawzajem i same się łączą – zero konfiguracji.</span></div>
-  <div><b data-en="🇬🇧 Polish and English">🇵🇱 Po polsku</b><span data-en="Polish and English, written for everyone.">Po polsku i po angielsku, napisane dla każdego.</span></div>
+<h2 id="dlaczego" class="rv" data-en="Why Velivo">Dlaczego Velivo</h2>
+<div class="bens rv">
+  <div class="ben"><b data-en="🔒 Private">🔒 Prywatnie</b><span data-en="Your data stays on your devices. No accounts, no data collection, encryption.">Dane zostają na Twoich urządzeniach. Bez kont, bez zbierania danych, szyfrowanie.</span></div>
+  <div class="ben"><b data-en="🪶 Light">🪶 Lekko</b><span data-en="Little memory and CPU – works in the background without getting in the way.">Mało pamięci i procesora – działa w tle i nie przeszkadza.</span></div>
+  <div class="ben"><b data-en="🔗 Together">🔗 Razem</b><span data-en="The apps know each other and sync by themselves – at home and, if you want, over the internet.">Programy znają się i same się synchronizują – w domu, a gdy chcesz, przez internet.</span></div>
+  <div class="ben"><b data-en="🇬🇧 Polish and English">🇵🇱 Po polsku</b><span data-en="Polish and English, written for everyone.">Po polsku i po angielsku, napisane dla każdego.</span></div>
 </div>
 
 <footer>
@@ -132,22 +288,35 @@ footer a:hover{color:#fff}
 </footer>
 </div>
 <script>
-// PL / EN: tekst polski w znaczniku, angielski w data-en; wybór zapamiętany (gdy przeglądarka pozwala)
+// PL / EN: polski tekst w znaczniku, angielski w data-en; wybór zapamiętany (gdy przeglądarka pozwala)
 document.querySelectorAll('[data-en]').forEach(function(e){e.dataset.pl=e.innerHTML;});
-function jezyk(l){
-  document.querySelectorAll('[data-en]').forEach(function(e){e.innerHTML=l==='en'?e.dataset.en:e.dataset.pl;});
-  document.documentElement.lang=l;document.getElementById('bpl').className=l==='pl'?'on':'';document.getElementById('ben').className=l==='en'?'on':'';
-  try{localStorage.setItem('velivo-lang',l);}catch(e){}
-  if(typeof ceny==='function')ceny();
-}
 var okres=1;
 function ceny(){var l=document.documentElement.lang,na=l==='en'?['/ month','/ year','lifetime licence']:['/ miesiąc','/ rok','licencja dożywotnia'];
   document.querySelectorAll('.cena').forEach(function(e){e.textContent=e.getAttribute(l==='en'?'data-en-c':'data-pl-c').split('|')[okres];});
   document.querySelectorAll('.na').forEach(function(e){e.textContent=na[okres];});
   document.querySelectorAll('.okres button').forEach(function(b){b.className=+b.dataset.o===okres?'on':'';});}
 document.querySelectorAll('.okres button').forEach(function(b){b.onclick=function(){okres=+b.dataset.o;ceny();};});
+function jezyk(l){
+  document.querySelectorAll('[data-en]').forEach(function(e){e.innerHTML=l==='en'?e.dataset.en:e.dataset.pl;});
+  document.documentElement.lang=l;document.getElementById('bpl').className=l==='pl'?'on':'';document.getElementById('ben').className=l==='en'?'on':'';
+  try{localStorage.setItem('velivo-lang',l);}catch(e){}
+  ceny();
+}
 var z=null;try{z=localStorage.getItem('velivo-lang');}catch(e){}
 jezyk(z||((navigator.language||'pl').toLowerCase().indexOf('pl')===0?'pl':'en'));
+// pojawianie się sekcji przy przewijaniu
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(w){w.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target);}});},{threshold:.1});document.querySelectorAll('.rv').forEach(function(e){io.observe(e);});}
+else document.querySelectorAll('.rv').forEach(function(e){e.classList.add('in');});
+// sieć domowa: linie od domu do programów i biegnące po nich pakiety
+(function(){var s=document.getElementById('linie'),ns='http://www.w3.org/2000/svg',pt=[[14,18],[50,10],[86,18],[88,62],[66,88],[34,88],[12,62]];
+  pt.forEach(function(p,i){var l=document.createElementNS(ns,'line');l.setAttribute('x1',50);l.setAttribute('y1',50);l.setAttribute('x2',p[0]);l.setAttribute('y2',p[1]);l.setAttribute('class','lin');l.setAttribute('vector-effect','non-scaling-stroke');s.appendChild(l);
+    var c=document.createElementNS(ns,'circle');c.setAttribute('r',1.1);c.setAttribute('class','pak');var a=document.createElementNS(ns,'animateMotion');a.setAttribute('dur',(2.2+i*.3)+'s');a.setAttribute('repeatCount','indefinite');a.setAttribute('path',(i%2?'M50 50 L':'M'+p[0]+' '+p[1]+' L')+(i%2?p[0]+' '+p[1]:'50 50'));c.appendChild(a);s.appendChild(c);});})();
+// żywy widżet: łuk i liczba dB jak w programie (pokaz)
+var st=[[0.8,'mowa','speech',8],[-2.1,'muzyka','music',-21],[-4.6,'efekty','effects',-46],[1.4,'mowa','speech',14]],k=0;
+setInterval(function(){k=(k+1)%st.length;var s=st[k],l=document.documentElement.lang;
+  var d=document.getElementById('db');d.textContent=(s[0]>0?'+':'')+s[0].toFixed(1).replace('.',l==='en'?'.':',')+' dB';d.style.color=s[0]<0?'#FACC15':'#4ADE80';
+  var si=document.getElementById('si'),ik={mowa:'🗣 ',muzyka:'🎵 ',efekty:'💥 '}[s[1]];si.dataset.pl=ik+s[1];si.dataset.en=ik+s[2];si.textContent=l==='en'?si.dataset.en:si.dataset.pl;
+  var luk=document.getElementById('luk');luk.setAttribute('d',s[0]>=0?'M120 25 A100 100 0 0 1 220 125':'M120 25 A100 100 0 0 0 20 125');luk.style.strokeDashoffset=100-Math.min(50,Math.abs(s[3])*3);},2600);
 </script>
 </body>
 </html>

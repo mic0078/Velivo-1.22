@@ -2700,7 +2700,7 @@ class KomunikatorOkno(private val a: Activity, private val k: Komunikator, priva
                 setTextColor(Color.rgb(0x8B, 0x5C, 0xF6))
                 paint.shader = android.graphics.LinearGradient(0f, 0f, paint.measureText("Velivo"), 0f, Color.rgb(0xA7, 0x8B, 0xFA), Color.rgb(0x3B, 0x82, 0xF6), android.graphics.Shader.TileMode.CLAMP)
             })
-            addView(TextView(a).apply { text = t("Komunikator", "Messenger") + " · By MichAel"; textSize = 12f; setTextColor(dim); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            addView(TextView(a).apply { text = t("Komunikator", "Messenger") + " · © 2026 MichAel"; textSize = 12f; setTextColor(dim); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         }
         lateinit var bell: TextView
         fun bellLabel() { bell.text = if (k.background) "🔔" else "🔕"; bell.contentDescription = t("Wiadomości, gdy Velivo zamknięte: ", "Messages while Velivo is closed: ") + (if (k.background) t("wł.", "on") else t("wył.", "off")); bell.tooltipText = bell.contentDescription }

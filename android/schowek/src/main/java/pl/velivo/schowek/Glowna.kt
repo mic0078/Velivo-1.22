@@ -51,6 +51,7 @@ class Glowna : Activity() {
                 layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(10) } })
             addView(napis("Velivo Schowek", 20f, gruby = true))
         })
+        kol.addView(napis("© 2026 MichAel", 11f, Color.parseColor("#A9A3CC")))
         kol.addView(napis(Tekst.t("Pliki między telefonem a Twoimi komputerami – w domu i przez internet, szyfrowane.", "Files between your phone and your computers – at home and over the internet, encrypted."), 13f, Color.parseColor("#A9A3CC")).apply { setPadding(0, dp(6), 0, dp(8)) })
         stan = napis("", 13f, Color.parseColor("#FCD34D")).apply { setPadding(0, 0, 0, dp(4)) }; kol.addView(stan)
         kol.addView(napis(Tekst.t("Moje komputery", "My computers"), 13f, Color.parseColor("#A9A3CC")).apply { setPadding(0, dp(8), 0, 0) })

@@ -265,6 +265,7 @@ class Glowna : Activity() {
         if (!pm.isIgnoringBatteryOptimizations(packageName)) tresc.addView(przycisk("🔋 " + t("Nie usypiaj Strażnika (ważne na Oppo, Xiaomi, Huawei)", "Don't put the Guard to sleep (important on Oppo, Xiaomi, Huawei)"), true) {
             runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } })
         tresc.addView(przycisk("🔒 " + t("Żeby ochrona była zawsze: VPN → Velivo Strażnik → Zawsze włączony", "To keep it always on: VPN → Velivo Strażnik → Always-on")) { runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } })
+        tresc.addView(napis("Velivo Strażnik · © 2026 MichAel", 11f).apply { setPadding(0, dp(14), 0, 0) })
     }
 
     @Deprecated("Activity API")

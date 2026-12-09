@@ -107,9 +107,12 @@ namespace VelivoSklep
         async void Wysylka(bool buduj)
         {
             if (pracuje) return;
+            log.Clear();
+            if (wybrany == null) { Log("Najpierw kliknij po lewej program."); return; }
             var id = Produkt(wybrany); var api = Api();
-            if (id == null || api == null) { _ = Odswiez(); return; }
-            pracuje = true; log.Clear();
+            if (id == null) { Log("❗ " + wybrany + " nie ma jeszcze nazwy w Microsoft Store – otwieram Przewodnik: zrób kroki 4 i 5 (rezerwacja nazwy i tożsamość), potem wróć tutaj."); Przewodnik(); return; }
+            if (api == null && !buduj) { Log("❗ Brak konta Partner Center – otwieram Przewodnik: kroki 2 i 3."); Przewodnik(); return; }
+            pracuje = true;
             try
             {
                 if (buduj)
@@ -120,6 +123,7 @@ namespace VelivoSklep
                 }
                 var pk = Paczka(wybrany) ?? throw new Exception("Brak gotowej paczki – kliknij „Zbuduj i wyślij”.");
                 Log("Paczka: " + Path.GetFileName(pk));
+                if (api == null) { Log("✅ Paczka zbudowana. ❗ Do wysłania brakuje konta Partner Center – kliknij „🧭 Przewodnik”, kroki 2 i 3, potem „📦 Wyślij gotową paczkę”."); return; }
                 var n = notatka.Text; await api.WyslijPaczke(id, pk, n, s => Dispatcher.Invoke(() => Log(s)));
             }
             catch (Exception e) { Log("❌ " + e.Message); }

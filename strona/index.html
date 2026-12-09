@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velivo – prywatnie, lekko, razem</title>
+<meta name="description" content="Velivo – autorski ekosystem programów MichAel: synchronizacja, dźwięk z SI, komunikacja i wymiana plików. Bez kont, bez cudzych serwerów, szyfrowane.">
+<link rel="icon" href="img/velivo.png">
+<style>
+/* Velivo – strona. Ceny i odnośniki zmieniasz w jednym miejscu: sekcja CENNIK i PROGRAMY niżej (szukaj „CENA” i „LINK”). */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;color:#E8EAF2;background:#1E3A5F linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F);min-height:100vh}
+a{color:inherit;text-decoration:none}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;gap:22px;padding:16px 0;flex-wrap:wrap}
+nav .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+nav .logo img{width:32px;height:32px}
+nav .m{display:flex;gap:20px;color:#B9C0DA}
+nav .m a:hover{color:#fff}
+nav .lang{margin-left:auto;display:flex;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden}
+nav .lang button{background:none;border:0;color:#B9C0DA;padding:6px 12px;font:inherit;cursor:pointer}
+nav .lang button.on{background:#7C5CFF;color:#fff}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:48px 0 56px}
+h1{font-size:46px;line-height:1.1;margin:0 0 14px}
+h1 em{font-style:normal;background:linear-gradient(90deg,#2ED3C6,#7C5CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#C4CAE0;font-size:18px}
+.by{margin-top:8px;color:#9AA3C0}
+.btn{display:inline-flex;align-items:center;gap:8px;margin:22px 10px 0 0;background:#0f1117;border:1px solid #444;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;font-size:15px}
+.btn:hover{border-color:#7C5CFF}
+.btn.p{background:#7C5CFF;border-color:#7C5CFF}.btn.p:hover{background:#8f74ff}
+.btn.off{opacity:.55;cursor:default}
+.glass{background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:24px}
+.wid{display:flex;flex-direction:column;align-items:center;text-align:center;color:#B9C0DA}
+.ring{width:230px;height:125px;border-radius:230px 230px 0 0;background:radial-gradient(circle at 50% 100%,#3b2a6b,#241b46);border:8px solid rgba(124,92,255,.45);border-bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12px;margin-bottom:14px}
+.ring b{font-size:34px;color:#4ADE80;line-height:1}.ring span{color:#E8EAF2;font-weight:600}
+h2{font-size:30px;margin:40px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px;display:flex;flex-direction:column;transition:border-color .2s}
+.card:hover{border-color:rgba(124,92,255,.6)}
+.card img{width:48px;height:48px}
+.card h3{margin:12px 0 6px;font-size:17px}
+.card p{margin:0;color:#B9C0DA;font-size:14px;flex:1}
+.tag{margin-top:12px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;align-self:flex-start}
+.ms{background:#0b5cff}.free{background:rgba(74,222,128,.15);color:#4ADE80}.pro{background:rgba(124,92,255,.25);color:#C4B5FD}.soon{background:rgba(250,204,21,.16);color:#FACC15}
+.price{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pc{position:relative;background:rgba(15,18,30,.55);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:22px;display:flex;flex-direction:column}
+.pc h3{margin:0 0 6px}.pr{font-size:32px;font-weight:700}.pr small{font-size:13px;color:#9AA3C0;font-weight:400}
+.pc ul{padding-left:18px;color:#C4CAE0;line-height:1.8;flex:1}
+.best{border:2px solid #7C5CFF}
+.badge{position:absolute;top:-12px;right:18px;background:#7C5CFF;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.note{color:#9AA3C0;font-size:13px;margin-top:12px}
+.why{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:50px 0}
+.why div{padding:18px;border-radius:14px;background:rgba(255,255,255,.05)}
+.why b{display:block;font-size:20px;margin-bottom:6px}.why span{color:#B9C0DA;font-size:14px}
+footer{padding:26px 0 40px;color:#9AA3C0;display:flex;flex-wrap:wrap;gap:20px;border-top:1px solid rgba(255,255,255,.08)}
+footer a:hover{color:#fff}
+@media (max-width:960px){.grid,.why{grid-template-columns:repeat(2,1fr)}.price{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
+@media (max-width:560px){.grid,.why{grid-template-columns:1fr}h1{font-size:34px}nav .m{display:none}}
+</style>
+</head>
+<body>
+<div class="w">
+<nav>
+  <a class="logo" href="#"><img src="img/velivo.png" alt="">Velivo</a>
+  <div class="m"><a href="#programy" data-en="Apps">Programy</a><a href="#cennik" data-en="Pricing">Cennik</a><a href="#dlaczego" data-en="Why Velivo">Dlaczego Velivo</a><a href="polityka-prywatnosci.html" data-en="Privacy">Prywatność</a></div>
+  <div class="lang"><button id="bpl" onclick="lang('pl')">PL</button><button id="ben" onclick="lang('en')">EN</button></div>
+</nav>
+
+<section class="hero">
+  <div>
+    <h1><span data-en="Your computer and phone.">Twój komputer i telefon.</span><br><em data-en="Private. Light. Together.">Prywatnie. Lekko. Razem.</em></h1>
+    <div class="sub" data-en="The Velivo ecosystem – sync, sound, communication and file sharing. No accounts, no third-party servers, encrypted.">Ekosystem programów Velivo – synchronizacja, dźwięk, komunikacja i wymiana plików. Bez kont, bez cudzych serwerów, szyfrowane.</div>
+    <div class="by" data-en="An original project by MichAel">Autorski projekt – MichAel</div>
+    <a class="btn" href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener">🛍 <span data-en="Get it from Microsoft Store">Pobierz z Microsoft Store</span></a><a class="btn p" href="#programy" data-en="See all apps">Zobacz wszystkie programy</a>
+  </div>
+  <div class="glass wid"><div class="ring"><b>+0,8 dB</b><span data-en="🗣 speech">🗣 mowa</span></div><span data-en="Velivo Sonic – an original sound engine with AI">Velivo Sonic – autorski silnik dźwięku z SI</span></div>
+</section>
+
+<h2 id="programy" data-en="All apps">Wszystkie programy</h2>
+<!-- PROGRAMY: tag ms = Microsoft Store, free = za darmo, pro = Premium, soon = wkrótce; LINK pobierania – plik w folderze pliki/ na serwerze -->
+<div class="grid">
+  <a class="card" href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener"><img src="img/echosync.png" alt=""><h3>Velivo Echo Sync</h3><p data-en="Folder sync and mirror copies – local, external and network drives. Nothing disappears without your consent.">Synchronizacja i kopie lustrzane folderów – dyski lokalne, zewnętrzne i sieciowe. Nic nie znika bez Twojej zgody.</p><span class="tag ms" data-en="Microsoft Store · free">Microsoft Store · za darmo</span></a>
+  <div class="card"><img src="img/schowek.png" alt=""><h3>Velivo Schowek</h3><p data-en="Shared folders and a shared clipboard for your computers and phone – at home and away.">Wspólne foldery i wspólny schowek komputerów i telefonu – w domu i poza domem.</p><span class="tag free" data-en="Free · soon in Microsoft Store">Za darmo · wkrótce w sklepie</span></div>
+  <div class="card"><img src="img/przegladarka.png" alt=""><h3 data-en="Velivo Browser">Velivo Przeglądarka</h3><p data-en="Fast and light, with fraud protection, a reader and sync between your devices.">Szybka i lekka, z ochroną przed oszustwami, czytnikiem i synchronizacją między urządzeniami.</p><span class="tag free" data-en="Free">Za darmo</span></div>
+  <div class="card"><img src="img/klawiatura.png" alt=""><h3 data-en="Velivo Keyboard">Velivo Klawiatura</h3><p data-en="Polish autocorrect for Windows and phone that learns from your writing.">Polska autokorekta na Windows i telefon, która uczy się z Twojego pisania.</p><span class="tag free" data-en="Free">Za darmo</span></div>
+  <div class="card"><img src="img/komunikator.png" alt=""><h3 data-en="Velivo Messenger">Velivo Komunikator</h3><p data-en="Messages, files, video calls, remote help and braille – encrypted, through your own servers.">Wiadomości, pliki, rozmowy wideo, pomoc zdalna i Brajl – szyfrowane, przez Twoje własne serwery.</p><span class="tag free" data-en="Free">Za darmo</span></div>
+  <div class="card"><img src="img/velivo.png" alt=""><h3 data-en="Velivo for Android">Velivo na Androida</h3><p data-en="Browser, keyboard, Messenger, Schowek and the phone Guardian.">Przeglądarka, klawiatura, Komunikator, Schowek i Strażnik telefonu.</p><span class="tag soon" data-en="Soon on Google Play">Wkrótce w Google Play</span></div>
+  <div class="card"><img src="img/audiobalance.png" alt=""><h3>Velivo Audio Balance</h3><p data-en="Even loudness (LUFS) for films, music and ads – the Velivo Sonic engine and AI that hears speech, music and effects.">Równa głośność (LUFS) filmów, muzyki i reklam – silnik Velivo Sonic i SI, która słyszy mowę, muzykę i efekty.</p><span class="tag pro">Premium</span></div>
+  <div class="card"><img src="img/odtwarzacz.png" alt=""><h3 data-en="Velivo Player">Velivo Odtwarzacz</h3><p data-en="Films and TV, a Jellyfin library, a narrator reading subtitles and a phone remote.">Filmy i telewizja, biblioteka z Jellyfin, lektor czytający napisy i pilot w telefonie.</p><span class="tag pro">Premium</span></div>
+  <div class="card"><img src="img/procesor.png" alt=""><h3 data-en="Velivo Processor">Velivo Procesor</h3><p data-en="AI picks the CPU and graphics mode – quiet during films, full power in games.">SI dobiera tryb procesora i karty graficznej – cisza przy filmie, pełna moc w grze.</p><span class="tag pro">Premium</span></div>
+  <div class="card"><img src="img/privacy.png" alt=""><h3>Velivo Privacy</h3><p data-en="VPN, a Kill Switch that never cuts your home network, and blocking of Windows telemetry.">VPN, Kill Switch, który nie odcina sieci domowej, i blokada telemetrii Windows.</p><span class="tag pro">Premium</span></div>
+  <div class="card"><img src="img/kopia.png" alt=""><h3 data-en="Velivo Backup">Velivo Kopia</h3><p data-en="Backup of all Velivo data on a schedule, restore of any chosen day.">Kopia wszystkich danych Velivo według harmonogramu, przywracanie wybranego dnia.</p><span class="tag pro">Premium</span></div>
+  <div class="card"><img src="img/centrum.png" alt=""><h3 data-en="Velivo Center">Velivo Centrum</h3><p data-en="All Velivo apps in one place: start, status and updates.">Wszystkie programy Velivo w jednym miejscu: start, stan i aktualizacje.</p><span class="tag free" data-en="Free">Za darmo</span></div>
+</div>
+
+<h2 id="cennik" data-en="Pricing">Cennik</h2>
+<!-- CENA: zmieniaj tylko liczby w trzech kartach poniżej -->
+<div class="price">
+  <div class="pc"><h3 data-en="Free">Za darmo</h3><div class="pr" data-en="£0">0 zł</div>
+    <ul><li>Echo Sync</li><li>Schowek</li><li data-en="Browser">Przeglądarka</li><li data-en="Keyboard">Klawiatura</li><li data-en="Messenger">Komunikator</li><li data-en="Center and Android apps">Centrum i aplikacje na Androida</li></ul>
+    <a class="btn" href="#programy" data-en="Download">Pobierz</a></div>
+  <div class="pc"><h3 data-en="Single app">Pojedynczy program</h3><div class="pr"><span data-en="from £8">od 39 zł</span> <small data-en="lifetime licence">licencja dożywotnia</small></div>
+    <ul><li>Audio Balance</li><li data-en="Player">Odtwarzacz</li><li data-en="Processor">Procesor</li><li>Privacy</li><li data-en="Backup">Kopia</li><li data-en="all 1.x updates included">wszystkie aktualizacje wersji 1.x w cenie</li></ul>
+    <span class="btn off" data-en="Coming soon">Wkrótce</span></div>
+  <div class="pc best"><div class="badge" data-en="Best value">Najkorzystniej</div><h3>Velivo Premium</h3><div class="pr"><span data-en="£30">149 zł</span> <small data-en="lifetime licence">licencja dożywotnia</small></div>
+    <ul><li data-en="all Premium apps">wszystkie programy Premium</li><li data-en="one installer for everything">jeden instalator na wszystko</li><li data-en="apps that know and help each other">programy znają się i współpracują</li><li data-en="up to 5 home computers">do 5 komputerów w domu</li><li data-en="no subscription">bez subskrypcji</li></ul>
+    <span class="btn p off" data-en="Coming soon">Wkrótce</span></div>
+</div>
+<div class="note" data-en="Pay once, use for life. No subscription, no account.">Płacisz raz, używasz zawsze. Bez subskrypcji i bez konta.</div>
+
+<h2 id="dlaczego" data-en="Why Velivo">Dlaczego Velivo</h2>
+<div class="why" style="margin-top:0">
+  <div><b data-en="🔒 Private">🔒 Prywatnie</b><span data-en="Your data stays on your devices. No accounts and no data collection.">Dane zostają na Twoich urządzeniach. Bez kont i bez zbierania danych.</span></div>
+  <div><b data-en="🪶 Light">🪶 Lekko</b><span data-en="Little memory and CPU – works in the background without getting in the way.">Mało pamięci i procesora – działa w tle i nie przeszkadza.</span></div>
+  <div><b data-en="🔗 Together">🔗 Razem</b><span data-en="The apps know each other and connect by themselves – zero setup.">Programy znają się nawzajem i same się łączą – zero konfiguracji.</span></div>
+  <div><b data-en="🇬🇧 Polish and English">🇵🇱 Po polsku</b><span data-en="Polish and English, written for everyone.">Po polsku i po angielsku, napisane dla każdego.</span></div>
+</div>
+
+<footer>
+  <span>© 2026 MichAel · Velivo</span>
+  <a href="polityka-prywatnosci.html" data-en="Privacy policy">Polityka prywatności</a>
+  <a href="https://apps.microsoft.com/detail/9NWS4TCQBSFX" target="_blank" rel="noopener">Microsoft Store</a>
+</footer>
+</div>
+<script>
+// PL / EN: tekst polski w znaczniku, angielski w data-en; wybór zapamiętany (gdy przeglądarka pozwala)
+document.querySelectorAll('[data-en]').forEach(function(e){e.dataset.pl=e.innerHTML;});
+function lang(l){
+  document.querySelectorAll('[data-en]').forEach(function(e){e.innerHTML=l==='en'?e.dataset.en:e.dataset.pl;});
+  document.documentElement.lang=l;document.getElementById('bpl').className=l==='pl'?'on':'';document.getElementById('ben').className=l==='en'?'on':'';
+  try{localStorage.setItem('velivo-lang',l);}catch(e){}
+}
+var z=null;try{z=localStorage.getItem('velivo-lang');}catch(e){}
+lang(z||((navigator.language||'pl').toLowerCase().indexOf('pl')===0?'pl':'en'));
+</script>
+</body>
+</html>

@@ -53,6 +53,7 @@ h2{font-size:30px;margin:40px 0 18px}
 .why{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:50px 0}
 .why div{padding:18px;border-radius:14px;background:rgba(255,255,255,.05)}
 .why b{display:block;font-size:20px;margin-bottom:6px}.why span{color:#B9C0DA;font-size:14px}
+.okres{display:inline-flex;background:rgba(15,18,30,.55);border-radius:10px;padding:4px;margin-bottom:18px;flex-wrap:wrap}.okres button{background:none;border:0;color:#B9C0DA;padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}.okres button.on{background:#7C5CFF;color:#fff}
 footer{padding:26px 0 40px;color:#9AA3C0;display:flex;flex-wrap:wrap;gap:20px;border-top:1px solid rgba(255,255,255,.08)}
 footer a:hover{color:#fff}
 @media (max-width:960px){.grid,.why{grid-template-columns:repeat(2,1fr)}.price{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
@@ -64,7 +65,7 @@ footer a:hover{color:#fff}
 <nav>
   <a class="logo" href="#"><img src="img/velivo.png" alt="">Velivo</a>
   <div class="m"><a href="#programy" data-en="Apps">Programy</a><a href="#cennik" data-en="Pricing">Cennik</a><a href="#dlaczego" data-en="Why Velivo">Dlaczego Velivo</a><a href="polityka-prywatnosci.html" data-en="Privacy">Prywatność</a></div>
-  <div class="lang"><button id="bpl" onclick="lang('pl')">PL</button><button id="ben" onclick="lang('en')">EN</button></div>
+  <div class="lang"><button id="bpl" onclick="jezyk('pl')">PL</button><button id="ben" onclick="jezyk('en')">EN</button></div>
 </nav>
 
 <section class="hero">
@@ -95,19 +96,20 @@ footer a:hover{color:#fff}
 </div>
 
 <h2 id="cennik" data-en="Pricing">Cennik</h2>
-<!-- CENA: zmieniaj tylko liczby w trzech kartach poniżej -->
+<!-- CENA: ceny w atrybutach data-c (format: miesiąc|rok|dożywotnio; pl = zł, en = £) – zmieniasz tylko tam -->
+<div class="okres"><button data-o="0" data-en="Monthly">Miesięcznie</button><button data-o="1" data-en="Yearly – 2 months free">Rocznie – 2 miesiące gratis</button><button data-o="2" data-en="Lifetime">Dożywotnio</button></div>
 <div class="price">
   <div class="pc"><h3 data-en="Free">Za darmo</h3><div class="pr" data-en="£0">0 zł</div>
     <ul><li>Echo Sync</li><li>Schowek</li><li data-en="Browser">Przeglądarka</li><li data-en="Keyboard">Klawiatura</li><li data-en="Messenger">Komunikator</li><li data-en="Center and Android apps">Centrum i aplikacje na Androida</li></ul>
     <a class="btn" href="#programy" data-en="Download">Pobierz</a></div>
-  <div class="pc"><h3 data-en="Single app">Pojedynczy program</h3><div class="pr"><span data-en="from £8">od 39 zł</span> <small data-en="lifetime licence">licencja dożywotnia</small></div>
-    <ul><li>Audio Balance</li><li data-en="Player">Odtwarzacz</li><li data-en="Processor">Procesor</li><li>Privacy</li><li data-en="Backup">Kopia</li><li data-en="all 1.x updates included">wszystkie aktualizacje wersji 1.x w cenie</li></ul>
+  <div class="pc"><h3 data-en="Single app">Pojedynczy program</h3><div class="pr"><span class="cena" data-pl-c="4,99 zł|49 zł|99 zł" data-en-c="£0.99|£9.90|£19"></span> <small class="na"></small></div>
+    <ul><li>Audio Balance</li><li data-en="Player">Odtwarzacz</li><li data-en="Processor">Procesor</li><li>Privacy</li><li data-en="Backup">Kopia</li><li data-en="all updates included">wszystkie aktualizacje w cenie</li></ul>
     <span class="btn off" data-en="Coming soon">Wkrótce</span></div>
-  <div class="pc best"><div class="badge" data-en="Best value">Najkorzystniej</div><h3>Velivo Premium</h3><div class="pr"><span data-en="£30">149 zł</span> <small data-en="lifetime licence">licencja dożywotnia</small></div>
-    <ul><li data-en="all Premium apps">wszystkie programy Premium</li><li data-en="one installer for everything">jeden instalator na wszystko</li><li data-en="apps that know and help each other">programy znają się i współpracują</li><li data-en="up to 5 home computers">do 5 komputerów w domu</li><li data-en="no subscription">bez subskrypcji</li></ul>
+  <div class="pc best"><div class="badge" data-en="Best value">Najkorzystniej</div><h3>Velivo Premium</h3><div class="pr"><span class="cena" data-pl-c="12,99 zł|129 zł|299 zł" data-en-c="£2.49|£24.90|£59"></span> <small class="na"></small></div>
+    <ul><li data-en="all Premium apps">wszystkie programy Premium</li><li data-en="one installer for everything">jeden instalator na wszystko</li><li data-en="apps that know and help each other">programy znają się i współpracują</li><li data-en="up to 5 home computers">do 5 komputerów w domu</li><li data-en="new Premium apps included">nowe programy Premium w cenie</li></ul>
     <span class="btn p off" data-en="Coming soon">Wkrótce</span></div>
 </div>
-<div class="note" data-en="Pay once, use for life. No subscription, no account.">Płacisz raz, używasz zawsze. Bez subskrypcji i bez konta.</div>
+<div class="note" data-en="Subscription: cancel any time, the apps keep your settings. Lifetime: pay once, use forever. No account needed.">Subskrypcja: rezygnujesz w każdej chwili, programy zachowują ustawienia. Dożywotnio: płacisz raz, używasz zawsze. Bez zakładania konta.</div>
 
 <h2 id="dlaczego" data-en="Why Velivo">Dlaczego Velivo</h2>
 <div class="why" style="margin-top:0">
@@ -126,13 +128,20 @@ footer a:hover{color:#fff}
 <script>
 // PL / EN: tekst polski w znaczniku, angielski w data-en; wybór zapamiętany (gdy przeglądarka pozwala)
 document.querySelectorAll('[data-en]').forEach(function(e){e.dataset.pl=e.innerHTML;});
-function lang(l){
+function jezyk(l){
   document.querySelectorAll('[data-en]').forEach(function(e){e.innerHTML=l==='en'?e.dataset.en:e.dataset.pl;});
   document.documentElement.lang=l;document.getElementById('bpl').className=l==='pl'?'on':'';document.getElementById('ben').className=l==='en'?'on':'';
   try{localStorage.setItem('velivo-lang',l);}catch(e){}
+  if(typeof ceny==='function')ceny();
 }
+var okres=1;
+function ceny(){var l=document.documentElement.lang,na=l==='en'?['/ month','/ year','lifetime licence']:['/ miesiąc','/ rok','licencja dożywotnia'];
+  document.querySelectorAll('.cena').forEach(function(e){e.textContent=e.getAttribute(l==='en'?'data-en-c':'data-pl-c').split('|')[okres];});
+  document.querySelectorAll('.na').forEach(function(e){e.textContent=na[okres];});
+  document.querySelectorAll('.okres button').forEach(function(b){b.className=+b.dataset.o===okres?'on':'';});}
+document.querySelectorAll('.okres button').forEach(function(b){b.onclick=function(){okres=+b.dataset.o;ceny();};});
 var z=null;try{z=localStorage.getItem('velivo-lang');}catch(e){}
-lang(z||((navigator.language||'pl').toLowerCase().indexOf('pl')===0?'pl':'en'));
+jezyk(z||((navigator.language||'pl').toLowerCase().indexOf('pl')===0?'pl':'en'));
 </script>
 </body>
 </html>

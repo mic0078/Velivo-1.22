@@ -196,12 +196,13 @@ namespace VelivoSklep
             var id = Produkt(p);
             Krok("4", "Zarezerwuj nazwę programu (raz)", $"W Partner Center: Apps and games → „+ New product” → „MSIX or PWA app” → nazwa „Velivo {p}” → „Check availability” → „Reserve product name”." + (id != null ? $" Już zrobione – numer w sklepie: {id}." : ""), id != null,
                 Przycisk("🌐 Otwórz Apps and games", () => Otworz("https://partner.microsoft.com/dashboard/apps-and-games/overview")));
-            var nName = new TextBox { Text = Wart("Name") ?? "" }; var nPub = new TextBox { Text = Wart("Publisher") ?? "" }; var nPn = new TextBox { Text = Wart("PublisherName") ?? "" }; var nId = new TextBox { Text = id ?? "" };
+            var nName = new TextBox { Text = Wart("Name") ?? "" }; string Inny(string k) => Directory.GetFiles(Path.Combine(repo ?? "", "sklep"), "tozsamosc.txt", SearchOption.AllDirectories).SelectMany(File.ReadAllLines).Select(l => l.Split('=', 2)).Where(x => x.Length == 2 && x[0].Trim() == k).Select(x => x[1].Trim()).FirstOrDefault();   // wydawca ten sam dla wszystkich moich programów
+            var nPub = new TextBox { Text = Wart("Publisher") ?? Inny("Publisher") ?? "" }; var nPn = new TextBox { Text = Wart("PublisherName") ?? Inny("PublisherName") ?? "" }; var nId = new TextBox { Text = id ?? "" };
             foreach (var t in new[] { nName, nPub, nPn, nId }) { Pole(t); t.Width = 300; t.Margin = new Thickness(0, 2, 10, 6); }
             var zap = T("", 12);
             var pola = new StackPanel(); void Para(string n, TextBox t) { var r = new StackPanel { Orientation = Orientation.Horizontal }; r.Children.Add(new TextBlock { Text = n, Width = 210, Foreground = VelivoTlo.Tekst, VerticalAlignment = VerticalAlignment.Center }); r.Children.Add(t); pola.Children.Add(r); }
             Para("Package/Identity/Name", nName); Para("Package/Identity/Publisher (CN=…)", nPub); Para("PublisherDisplayName", nPn); Para("Store ID (np. 9NWS4TCQBSFX)", nId);
-            Krok("5", "Przepisz tożsamość programu", "W programie w Partner Center: Product management → Product identity. Przepisz cztery wartości poniżej i kliknij „Zapisz” – Velivo Sklep sam zapisze je do budowy paczki.", Wart("Name") != null && id != null,
+            Krok("5", "Przepisz tożsamość programu", "Najpierw krok 4 (bez niego nie ma tych wartości). Potem w Partner Center przy programie: Product management → Product identity. Package/Identity/Name to nazwa techniczna BEZ SPACJI, np. MichAel0078.VelivoAudioBalance – przepisz dokładnie z tej strony. Wydawca jest wpisany sam (ten sam co Echo Sync). Store ID to 12 znaków z tej samej strony. Potem „Zapisz”.", Wart("Name") != null && id != null,
                 pola, Przycisk("🌐 Otwórz Product identity", () => Otworz(id != null ? "https://partner.microsoft.com/dashboard/products/" + id + "/identity" : "https://partner.microsoft.com/dashboard/apps-and-games/overview")),
                 Przycisk("💾 Zapisz", () =>
                 {
@@ -232,7 +233,7 @@ namespace VelivoSklep
         static Border Przycisk(string s, Action a, bool glowny = false)
         {
             var tlo = glowny ? VelivoTlo.K(0xFF, 0x00, 0x8C, 0x96) : VelivoTlo.K(0xFF, 0x2A, 0x2F, 0x55);
-            var b = new Border { Child = new TextBlock { Text = s, Foreground = VelivoTlo.Tekst, FontWeight = glowny ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap }, Background = tlo, CornerRadius = new CornerRadius(7), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 4, 8, 4), Cursor = Cursors.Hand };
+            var b = new Border { Child = new TextBlock { Text = s, Foreground = VelivoTlo.Tekst, FontWeight = glowny ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap }, Background = tlo, CornerRadius = new CornerRadius(7), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 4, 8, 4), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Top };
             b.MouseEnter += (o, e) => { if (b.Background != VelivoTlo.Zaznaczone) b.Background = VelivoTlo.Najechane; };
             b.MouseLeave += (o, e) => { if (b.Background == VelivoTlo.Najechane) b.Background = tlo; };
             b.MouseLeftButtonUp += (o, e) => a();

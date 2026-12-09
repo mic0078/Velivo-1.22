@@ -102,9 +102,9 @@ namespace Velivo
                 long z = Volatile.Read(ref zap); if (z < Okno) continue;
                 sw.Restart();
                 for (int i = 0; i < Okno; i++) okno[i] = pier[(z - Okno + i) & (R - 1)];
-                Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out _, out var sk);
+                Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
                 if (!ok) { r = Rodzaj.Cisza; p = 100; }
-                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, sk);
+                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka, db);
                 {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
                     int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
                     if (z1 + z0 == napisH.Length && ok && (z1 >= 11 || z0 == napisH.Length)) { Naucz(F, z1 >= 11); if (Probki % 600 == 0) ZapiszModel(); }
@@ -148,16 +148,24 @@ namespace Velivo
         }
         // reguły (start, zanim model się nauczy): prawdopodobieństwo mowy 0–1
         public static double MowaRegula(double[] F) => 0.5 * Math.Clamp((F[1] - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((F[2] / 10 - 0.02) / 0.06, 0, 1);
-        static (Rodzaj, int) Decyzja(double mowa, double[] F, double skok)
+        // 💥 efekty (symulacja 2026-12-09: 66 % → 96 % na 12 scenach, mowa i muzyka bez zmian): szczyt ponad medianą okna z szumem (wybuch, strzał – także na tle muzyki i na brzegu okna),
+        // szum ciągły (deszcz, silnik), cichy ogon szumu; mowa tylko z rytmem sylab (≥ 4 przejścia głoska dźwięczna ↔ szumowa) – wybuch na tle muzyki to nie mowa
+        static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr, double db)
         {
-            if (skok > 9 && F[1] > 0.5 && mowa < 0.6) return (Rodzaj.Efekty, (int)Math.Clamp((skok - 9) * 15 + 50, 50, 99));
+            int przejscia = 0; bool? st = null;
+            for (int f = 0; f < nr; f++) { if (rms[f] < 0.02) continue; bool sz = zcr[f] > 0.15; if (st != null && sz != st) przejscia++; st = sz; }
+            if (przejscia < 4) mowa = Math.Min(mowa, 0.45);
+            var srt = new double[nr]; Array.Copy(rms, srt, nr); Array.Sort(srt); double med = srt[nr / 2]; int fm = 0; for (int f = 1; f < nr; f++) if (rms[f] > rms[fm]) fm = f;
+            double szczyt = 20 * Math.Log10((rms[fm] + 1e-9) / (med + 1e-9));
+            if (mowa < 0.6 && szczyt > 8 && zcr[fm] > 0.15) return (Rodzaj.Efekty, (int)Math.Clamp(50 + (szczyt - 8) * 6, 50, 99));
+            if (mowa < 0.5 && F[3] > 1.5 && (F[2] < 0.8 || db < -30)) return (Rodzaj.Efekty, F[2] < 0.8 ? 70 : 60);
             return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + (mowa - 0.5) * 98)) : (Rodzaj.Muzyka, (int)(50 + (0.5 - mowa) * 98));
         }
         // czysta funkcja (testy, stanowisko): same reguły
         public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
         {
-            var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out _, out var sk)) return (Rodzaj.Cisza, 100);
-            return Decyzja(MowaRegula(F), F, sk);
+            var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out var db, out _)) return (Rodzaj.Cisza, 100);
+            return Decyzja(MowaRegula(F), F, rms, zcr, x.Length / Ramka, db);
         }
 
         // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,

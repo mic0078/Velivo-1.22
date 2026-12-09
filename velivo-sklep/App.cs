@@ -123,7 +123,12 @@ namespace VelivoSklep
                 }
                 var pk = Paczka(wybrany) ?? throw new Exception("Brak gotowej paczki – kliknij „Zbuduj i wyślij”.");
                 Log("Paczka: " + Path.GetFileName(pk));
-                if (api == null) { Log("✅ Paczka zbudowana. ❗ Do wysłania brakuje konta Partner Center – kliknij „🧭 Przewodnik”, kroki 2 i 3, potem „📦 Wyślij gotową paczkę”."); return; }
+                if (api == null)
+                {   // bez konta API: paczka zaznaczona w Eksploratorze + strona programu w Partner Center → Start update → Packages → przeciągnij plik → Save → Submit
+                    Log("✅ Paczka zbudowana. Otwieram folder z paczką i Partner Center: Start update → Packages → przeciągnij zaznaczony plik → Save → Submit for certification.");
+                    try { Process.Start("explorer.exe", "/select,\"" + pk + "\""); } catch { }
+                    Otworz("https://partner.microsoft.com/dashboard/products/" + id + "/overview"); return;
+                }
                 var n = notatka.Text; await api.WyslijPaczke(id, pk, n, s => Dispatcher.Invoke(() => Log(s)));
             }
             catch (Exception e) { Log("❌ " + e.Message); }

@@ -323,7 +323,7 @@ namespace Velivo
             p.Children.Add(row);
             return p;
         }
-        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
+        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "przestrzen", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
         void SaveSettingsFile()
         {
             var d = new Microsoft.Win32.SaveFileDialog { Filter = L.T("Ustawienia Audio Balance") + "|*.vab.json", FileName = L.T("Moje poprawki") + ".vab.json" };
@@ -410,7 +410,7 @@ namespace Velivo
             p.Profile = AbProfile.ByName(Get("profil") ?? "auto", Get("sila") ?? SilaDef);
             p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
             if (p == eng.Proc && eng.Si.CelDla(eng.Si.Program) is float pc) p.Target = pc;   // 👤 Twój cel zapamiętany dla tego programu / filmu / kanału
-            p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0;
+            p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0; p.Przestrzen = Get("przestrzen") == "1";
             p.Volume = 1; p.CeilingDb = -1; p.FilmLong = false;   // dźwięk Windows jak kanał TV - poziom z ostatnich ok. 30 s (zmiana programu, reklamy)
             p.EqOn = EqWl; p.SetEq(EqDb());
             p.QuietOn = MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : CichyDbDef;
@@ -505,7 +505,7 @@ namespace Velivo
             sets.Children.Add(Choice(L.T("Wyrównywanie"), new[] { ("off", L.T("Wył."), (string)null), ("auto", "Auto", L.T("Wyrównywanie odczuwalnej głośności.")), ("limit", L.T("Tylko szczyty"), L.T("Tylko ograniczanie głośnych szczytów.")) },
                 () => Get("profil") ?? "auto", v => { Put("profil", v); Apply(); }));
             sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? SilaDef, v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
-            sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
+            sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")), ("3", "Auto (SI)", L.T("SI delikatnie wyciąga dialog (najwyżej +3 dB) tylko wtedy, gdy słyszy mowę na szerokim tle muzyki lub efektów. Czysta mowa i piosenki bez zmian.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
             var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + " LUFS" + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });
             var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
@@ -518,7 +518,9 @@ namespace Velivo
             auto.Click += (s, e) => Autostart = auto.IsChecked == true;
             var si = new CheckBox { Content = L.T("SI rozpoznaje treść"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(16, 0, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).") };
             si.Click += (s, e) => { Put("si", si.IsChecked == true ? "1" : "0"); eng.Si.Odblokuj(); Apply(); };
-            var chk = new WrapPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);
+            var chk = new WrapPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); chk.Children.Add(si);
+            var prz = new CheckBox { Content = L.T("🎧 Przestrzeń (słuchawki)"), Foreground = Fg, IsChecked = Get("przestrzen") == "1", Margin = new Thickness(0, 0, 16, 0), ToolTip = L.T("Na słuchawkach dźwięk brzmi jak z głośników przed Tobą, a nie z wnętrza głowy: do każdego ucha trochę basu z drugiej strony (−12 dB, 0,3 ms). Na głośnikach wyłącz.") };
+            prz.Click += (s, e) => { Put("przestrzen", prz.IsChecked == true ? "1" : "0"); eng.Proc.Przestrzen = prz.IsChecked == true; }; chk.Children.Add(prz); sets.Children.Add(chk);
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
             { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
@@ -687,7 +689,7 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony", "si" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "przestrzen", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony", "si" };
         internal static void UstawieniaDomyslne()
         {
             try

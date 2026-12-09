@@ -242,7 +242,7 @@ namespace Velivo
         public bool QuietOn, QuietNoise; public double QuietMaxDb = 15, QuietNow, QuietBelow = double.NaN, QuietLevel = double.NegativeInfinity;   /* QuietBelow: od jakiego poziomu nagrania (LUFS) uznać je za bardzo ciche - NaN = cel −12 (dawniej na stałe); QuietLevel - zmierzony poziom nagrania */ double noiseFl = -60; int nfN;   // 🔈 bardzo ciche nagrania: włączone, ile najwięcej ponad limit trybu, ile teraz
         public bool NoVst;   // poprawianie pliku (osobny obiekt) - bez wtyczek VST3, które gra właśnie dźwięk Windows
         public volatile bool Bypass;          // ⏻ jeden przycisk: całe przetwarzanie wyłączone (ustawienia zostają)
-        public volatile int Dialog;           // 🗣 wyraźne dialogi: 0 wył., 1 średnio (do +4 dB), 2 mocno (do +8 dB)
+        public volatile int Dialog; public volatile bool Przestrzen; static readonly double CfA = Math.Exp(-2 * Math.PI * 700 / 48000.0); double cfL, cfR, cfG; readonly double[] cfBL = new double[16], cfBR = new double[16]; int cfP;           // 🗣 wyraźne dialogi: 0 wył., 1 średnio (do +4 dB), 2 mocno (do +8 dB)
         public double DialogDb;               // bieżące podbicie mowy (widżet)
         // dialogi: mowa jest zwykle w środku stereo (L+R) w paśmie 250–4000 Hz; gdy przykrywa ją reszta (muzyka, efekty, szerokie stereo),
         // pasmo mowy ze środka jest równolegle podbijane - reszta dźwięku i jej dynamika zostają bez zmian
@@ -306,7 +306,7 @@ namespace Velivo
         {
             In.ResetWindows(); Out.ResetWindows(); Raw.ResetWindows(); tpIn.Reset(); tpOut.Reset();
             Array.Clear(dL, 0, Dl); Array.Clear(dR, 0, Dl); for (int i = 0; i < La; i++) mins[i] = 1;
-            minRunSum = La; limG = 1; dPos = 0; mPos = 0; dqH = dqT = 0; n = 0; detP = 0; grDb = 0; fastDb = 0; dHp.Reset(); dLp.Reset(); dS = dM = dSide = dG = 0; aHp.Reset(); aLp.Reset(); sHp.Reset(); sLp.Reset(); aP = sS = sA = 0; kHp.Reset(); kLp.Reset(); kP = 0; LekDb = 0; lekHold = 0;
+            minRunSum = La; limG = 1; dPos = 0; mPos = 0; dqH = dqT = 0; n = 0; detP = 0; grDb = 0; fastDb = 0; dHp.Reset(); dLp.Reset(); dS = dM = dSide = dG = 0; cfL = cfR = 0; Array.Clear(cfBL); Array.Clear(cfBR); aHp.Reset(); aLp.Reset(); sHp.Reset(); sLp.Reset(); aP = sS = sA = 0; kHp.Reset(); kLp.Reset(); kP = 0; LekDb = 0; lekHold = 0;
             foreach (var b in eq) b?.Reset();
         }
         volatile bool newReq;
@@ -376,7 +376,7 @@ namespace Velivo
             double upS = pr == null ? 0 : pr.UpDbS / Fs, dnS = pr == null ? 0 : pr.DownDbS / Fs;
             double aC = pr == null ? 0 : Math.Exp(-1000.0 / (pr.AttackMs * Fs)), rC = pr == null ? 0 : Math.Exp(-1000.0 / (pr.ReleaseMs * Fs)), detC = Math.Exp(-1000.0 / (10.0 * Fs));
             double relLim = Math.Exp(-1000.0 / (80.0 * Fs));
-            int dlg = Dialog; double dMax = dlg == 2 ? 8 : dlg == 1 ? 4 : 0;
+            int dlg = Dialog; double dMax = dlg == 2 ? 8 : dlg == 1 ? 4 : dlg == 3 ? (SiAktywna && SiRodzaj == 2 ? 3 : 0) : 0;   // 3 = Auto (SI): najwyżej +3 dB, tylko gdy SI słyszy mowę
             double eC = Math.Exp(-1000.0 / (50.0 * Fs)), dAtt = Math.Exp(-1000.0 / (80.0 * Fs)), dRel = Math.Exp(-1000.0 / (400.0 * Fs));
             var preP = Pre.Params; bool preOn = preP.IsEnabled;
             bool abOn = !(pr == null && !eqOn && dlg == 0 && !preOn);   // Audio Balance coś robi (wyrównywanie, korektor, dialogi albo kompresor)
@@ -439,10 +439,15 @@ namespace Velivo
                     dS = spc * spc + eC * (dS - spc * spc); dM = m * m + eC * (dM - m * m); dSide = sd * sd + eC * (dSide - sd * sd);
                     double all = dM + dSide, share = dS / (all + 1e-15);   // udział mowy (środek, pasmo mowy) w całym dźwięku
                     double want = all < 1e-7 || share < 0.25 ? 0 : dMax * Math.Max(0, Math.Min(1, (0.8 - share) / 0.45));   // brak mowy / mowa wyraźna = 0, mowa przykryta = więcej
+                    if (dlg == 3 && dSide < 0.08 * all) want = 0;   // Auto (SI): tylko przy szerokim tle (muzyka/efekty po bokach) - czysta mowa i wąskie nagrania bez zmian
                     dG = want > dG ? want + dAtt * (dG - want) : want + dRel * (dG - want);
                     double add = Math.Exp(dG * 0.11512925464970228) - 1; l += add * spc; r += add * spc; DialogDb = dG;
                 }
                 else DialogDb = 0;
+                {   // 🎧 przestrzeń na słuchawkach: do każdego ucha −12 dB dźwięku z drugiej strony, poniżej 700 Hz, 0,3 ms później (jak głośniki w pokoju); włączanie i wyłączanie płynne
+                    cfL = (1 - CfA) * l + CfA * cfL; cfR = (1 - CfA) * r + CfA * cfR; cfBL[cfP] = cfL; cfBR[cfP] = cfR; int q = (cfP + 2) & 15; cfP = (cfP + 1) & 15;
+                    cfG += ((Przestrzen ? 0.2512 : 0) - cfG) * 0.0005; if (cfG > 1e-4) { l += cfG * cfBR[q]; r += cfG * cfBL[q]; }
+                }
                 double p = In.Push(l, r);
                 if (++nfN >= 4800) { nfN = 0; double mo0 = In.Momentary; if (mo0 > -90) noiseFl = mo0 < noiseFl ? noiseFl + (mo0 - noiseFl) * 0.3 : Math.Min(mo0, noiseFl + 0.01); }   // 🔇 szum tła: najcichsze chwile nagrania co 0,1 s, także w przerwach (w dół szybko, w górę 0,1 dB/s)
                 double g = 0;

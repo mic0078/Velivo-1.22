@@ -67,12 +67,11 @@ namespace Velivo
             c.Children.Add(luk);
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
             var dbT = new TextBlock { Foreground = zielony, FontSize = 20, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
-            var lfT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center };
             // liczby zawsze w środku pierścienia i nad podstawą: największy prostokąt w kole (r 35) nad cięciem, tekst pomniejszany do niego (Viewbox) - każdy kształt, każda wielkość, każda długość liczby
             double yb = Math.Min(cut - 3, 70), bw = 0, bh = 0, bt = 0;
             for (double h = 10; h <= 44; h += 1) { double yt = yb - h, d = Math.Max(Math.Abs(yt - 50), Math.Abs(yb - 50)); if (d >= 35) continue; double wd = 2 * Math.Sqrt(35 * 35 - d * d); if (Math.Min(wd / 56, h / 30) > Math.Min(bw / 56, bh / 30)) { bw = wd; bh = h; bt = yt; } }
-            var siT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center };
-            var sp = new StackPanel(); sp.Children.Add(dbT); sp.Children.Add(lfT); sp.Children.Add(siT);
+            var siT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var sp = new StackPanel(); sp.Children.Add(dbT); sp.Children.Add(siT);   // pod dB tylko to, co rozpoznaje SI (wynik LUFS w podpowiedzi) - większe, czytelne
             var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             void Luk(double db, bool widac)
@@ -127,12 +126,12 @@ namespace Velivo
             tm.Tick += (s, e) =>
             {
                 var p = m.Eng.Proc; bool on = m.Eng.Running && m.Eng.Gra && !p.Bypass && p.Raw.ShortTerm > -69;
-                disp += ((on ? AbEngine.Korekta(p) : 0) - disp) * 0.15;   // płynny ruch łuku (jak na nagraniu)
+                disp += ((on ? AbEngine.Korekta(p) : 0) - disp) * 0.35;   // płynny ruch łuku - szybciej (ok. 0,15 s), jak kafelek ZMIANA
                 string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : !on ? L.T("Cisza") : null;
                 Luk(disp, stan == null);
-                if (++k % 4 != 0) return;
-                if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; lfT.Text = ""; lfT.Visibility = Visibility.Collapsed; siT.Visibility = Visibility.Collapsed; }
-                else { double r1 = Math.Round(disp, 1) + 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; lfT.Text = AbEngine.Wynik(p).ToString("0.0") + " LUFS"; lfT.Visibility = Visibility.Visible; siT.Text = AbSi.Znak(m.Eng.Si.Teraz); siT.Visibility = siT.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
+                if (++k % 2 != 0) return;   // liczba co 0,1 s
+                if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; siT.Visibility = Visibility.Collapsed; }
+                else { double r1 = Math.Round(AbEngine.Korekta(p), 1) + 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; siT.Text = AbSi.Znak(m.Eng.Si.Teraz); siT.Visibility = siT.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
                 info.Text = !m.Eng.Running ? L.T("zatrzymany") : p.Bypass ? L.T("bez przetwarzania") : !on ? L.T("cisza")
                     : L.T("źródło ") + AbEngine.Zrodlo(p).ToString("0.0") + " LUFS\n" + L.T("korekta ") + (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB = " + L.T("wyrównanie ") + p.GainDb.ToString("+0.0;-0.0;0.0") + (p.Pre.Params.IsEnabled ? L.T(", kompresor: podbicie ") + p.Pre.MakeupNowDb.ToString("+0.0;-0.0;0.0") + L.T(", ściszanie ") + Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0") : "") + "\n" + L.T("WYNIK (LUFS): ") + AbEngine.Wynik(p).ToString("0.0") + (m.Eng.Si.Opis.Length > 0 ? "\n" + m.Eng.Si.Opis : "");
                 info.Text += "\n" + L.T("Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu");

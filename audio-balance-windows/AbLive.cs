@@ -59,7 +59,12 @@ namespace Velivo
             siTxt = new TextBlock { Foreground = dim, FontSize = 11, Margin = new Thickness(0, 8, 0, 3), ToolTip = L.T("SI rozpoznaje treść na tym komputerze (nic nie wysyła) i według tego prowadzi głośność.") };
             siBar = new Canvas { Height = 8, Background = Well, ClipToBounds = true };
             for (int i = 0; i < siR.Length; i++) { siR[i] = new Rectangle(); siBar.Children.Add(siR[i]); }
-            Root.Children.Add(siTxt); Root.Children.Add(siBar);
+            // 🎨 opis kolorów paska SI w tym samym wierszu, po prawej (okno nie rośnie)
+            var siRow = new DockPanel { Margin = siTxt.Margin }; siTxt.Margin = new Thickness(0);
+            var siLeg = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(siLeg, Dock.Right);
+            foreach (var (k, n) in new[] { (2, L.T("mowa")), (3, L.T("muzyka")), (4, L.T("efekty")), (1, L.T("cisza")) })
+            { siLeg.Children.Add(new Rectangle { Width = 9, Height = 9, Fill = SiKol[k], RadiusX = 2, RadiusY = 2, Margin = new Thickness(8, 0, 3, 0) }); siLeg.Children.Add(new TextBlock { Text = n, Foreground = dim, FontSize = 10 }); }
+            siRow.Children.Add(siLeg); siRow.Children.Add(siTxt); Root.Children.Add(siRow); Root.Children.Add(siBar);
             // 📈 pasek pracy (makieta): turkus – Audio Balance (LUFS) podgłaśnia ↑ / ścisza ↓, żółty – kompresor ścisza głośne fragmenty; ta sama oś czasu
             var leg = new WrapPanel { Margin = new Thickness(GL, 8, 0, 4) };
             leg.Children.Add(new TextBlock { Text = "■ ", Foreground = Teal, FontSize = 11 }); leg.Children.Add(new TextBlock { Text = L.T("Audio Balance (LUFS): podgłaśnia ↑ / ścisza ↓"), Foreground = dim, FontSize = 10, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });

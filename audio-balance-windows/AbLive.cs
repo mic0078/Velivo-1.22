@@ -156,7 +156,7 @@ namespace Velivo
                   for (int k = 0; k < 3; k++) { Canvas.SetLeft(wScale[k], 0); Canvas.SetTop(wScale[k], W(24 - 24 * k) - 7); } }
                 plIn.Points = a1; plOut.Points = a2; tgt.X1 = GL; tgt.X2 = hw; tgt.Y1 = tgt.Y2 = Y(p.EffTarget);
                 // podpis celu (zielony) i skala dB - wiadomo, co pokazuje wykres
-                tgtTxt.Text = L.T("cel ") + p.EffTarget.ToString("0.0") + " LUFS"; Canvas.SetRight(tgtTxt, 4); Canvas.SetTop(tgtTxt, Math.Max(0, Y(p.EffTarget) - 16));
+                tgtTxt.Text = L.T("cel ") + p.EffTarget.ToString("0.0") + " LUFS" + (p.SiAktywna && Math.Abs(p.SiAdj) >= 0.1 ? L.T(" (w tym SI ") + p.SiAdj.ToString("+0.0;-0.0") + " dB)" : ""); Canvas.SetRight(tgtTxt, 4); Canvas.SetTop(tgtTxt, Math.Max(0, Y(p.EffTarget) - 16));
                 for (int k = 0; k < 4; k++) { double y = Y(-20 * k); Canvas.SetLeft(scale[k], 0); Canvas.SetTop(scale[k], y - 7); gridH[k].X1 = GL; gridH[k].X2 = hw; gridH[k].Y1 = gridH[k].Y2 = y; }
                 for (int k = 0; k < 2; k++) { double x = GL + pw * (k + 1) / 3; gridV[k].X1 = gridV[k].X2 = x; gridV[k].Y1 = GT; gridV[k].Y2 = GT + ph; }
                 for (int k = 0; k < 4; k++) { double x = GL + pw * k / 3; Canvas.SetLeft(times[k], k == 0 ? GL : k == 3 ? hw - 30 : x - 14); Canvas.SetTop(times[k], hh - GB + 1); }   // podziałka czasu: -30 s … teraz

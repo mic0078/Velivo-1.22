@@ -68,7 +68,7 @@ namespace Velivo
         public const double MaxAdj = 6;
         void Steruj()
         {
-            var p = Proc; if (p == null) return;
+            var p = Proc; if (p == null || !dziala) return;   // wyłączona w trakcie liczenia – nie włącza się z powrotem
             var pr = Program;
             if (pr != ostatni) { ostatni = pr; outN = 0; double[] a = null; if (pr != null) lock (Wiedza) Wiedza.TryGetValue(pr, out a); p.SiAdj = a == null ? 0 : (float)a[5]; }   // nowy program: od razu poprawka z nauki
             p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
@@ -118,6 +118,7 @@ namespace Velivo
                     czasMs = 0; czasN = 0;
                 }
             }
+            Teraz = Rodzaj.Brak; var q = Proc; if (q != null) { q.SiAktywna = false; q.SiRodzaj = 0; }   // po zatrzymaniu SI zawsze dawne działanie (bez wyścigu z ostatnim przebiegiem)
         }
 
         // cechy okna 1,5 s (mono 16 kHz): F[0] = 1 (stała), F[1] udział cichych ramek (pauzy mowy), F[2] zmienność ZCR (głoski dźwięczne/bezdźwięczne),

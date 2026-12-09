@@ -111,7 +111,7 @@ namespace Velivo
         {
             if (Window.GetWindow(Root)?.WindowState == WindowState.Minimized) return;   // zminimalizowane okno nic nie rysuje
             {   // 🧠 SI: tekst i pasek 60 s (120 kresek po 0,5 s)
-                var si = eng.Si; siTxt.Text = si.Opis.Length > 0 ? "🧠 " + si.Opis : L.T("🧠 SI wyłączona albo nic nie gra");
+                var si = eng.Si; siTxt.Text = si.Opis.Length > 0 ? "🧠 " + si.Dzialanie : L.T("🧠 SI wyłączona albo nic nie gra");
                 double wd = siBar.ActualWidth / siR.Length; int hp = si.HistPos;
                 for (int i = 0; i < siR.Length; i++) { int j = (hp + i * 5) % si.Hist.Length; siR[i].Width = Math.Max(0, wd - 0.5); siR[i].Height = 8; Canvas.SetLeft(siR[i], i * wd); siR[i].Fill = SiKol[Math.Min(4, (int)si.Hist[j])]; }
             }

@@ -19,6 +19,21 @@ namespace Velivo
         public volatile Rodzaj Teraz = Rodzaj.Brak; public volatile int Pewnosc; public volatile string Wylaczona;   // Wylaczona - powód zadziałania bezpiecznika
         public readonly byte[] Hist = new byte[600]; public int HistPos;   // ostatnie 60 s (co 100 ms) - pasek w oknie
         public static string Znak(Rodzaj r) => r switch { Rodzaj.Mowa => "🗣 " + L.T("mowa"), Rodzaj.Muzyka => "🎵 " + L.T("muzyka"), Rodzaj.Efekty => "💥 " + L.T("efekty"), Rodzaj.Cisza => "· · · " + L.T("cisza"), _ => "" };
+        // 👁 co SI robi teraz z Velivo Sonic – pełne zdanie do okna (widżet ma krótkie Opis)
+        public string Dzialanie
+        {
+            get
+            {
+                if (Wylaczona != null || Teraz == Rodzaj.Brak) return Opis;
+                var p = Proc; string co = Pewnosc < Prog ? L.T("niepewna – Velivo Sonic działa jak bez SI") : Teraz switch
+                {
+                    Rodzaj.Mowa => L.T("dialog prowadzi cel"), Rodzaj.Muzyka => L.T("muzyka bez podciągania po dialogach"),
+                    Rodzaj.Efekty => L.T("efekty ściszane 2× szybciej"), _ => L.T("cisza – wzmocnienie stoi")
+                };
+                return Opis + " → " + co + (p != null && Math.Abs(p.SiAdj) >= 0.1 ? L.T(" · poprawka celu ") + p.SiAdj.ToString("+0.0;-0.0") + L.T(" dB dla tego profilu") : "") + (Oszczednie ? L.T(" · Velivo Sonic obciążony – SI liczy rzadziej") : "");
+            }
+        }
+        public bool Oszczednie => spozN >= 2 && Environment.TickCount64 - spozOd < 60000;   // 🎚 filtr spóźnia się – SI ustępuje mu miejsca
         public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : "SI: " + Znak(Teraz) + " " + Pewnosc + " %";
         // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie
         public volatile string Program;   // ustawiane z okna (co gra)
@@ -114,7 +129,7 @@ namespace Velivo
             var sw = new Stopwatch();
             while (dziala)
             {
-                Thread.Sleep(100);
+                Thread.Sleep(Oszczednie ? 250 : 100);   // Velivo Sonic ma pierwszeństwo: przy spóźnieniach filtra SI liczy rzadziej
                 long z = Volatile.Read(ref zap); if (z < Okno) continue;
                 sw.Restart();
                 for (int i = 0; i < Okno; i++) okno[i] = pier[(z - Okno + i) & (R - 1)];

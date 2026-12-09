@@ -37,7 +37,7 @@ namespace Velivo
         public readonly System.Collections.Generic.Dictionary<string, float> Cele = new System.Collections.Generic.Dictionary<string, float>();
         static string PlikCeli => System.IO.Path.Combine(App.DataDir, "si-cele.json");
         public void WczytajCele() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, float>>(System.IO.File.ReadAllText(PlikCeli)); if (d != null) lock (Cele) foreach (var kv in d) Cele[kv.Key] = kv.Value; } catch (Exception) { } }
-        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; if (pr == ostatni && Proc != null) Proc.SiAdj = 0;   /* 👤 ręcznie ustawiony cel wygrywa: poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu */ string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
+        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; zerujDla = pr; var p0 = Proc; if (p0 != null && !dziala) p0.SiAdj = 0;   /* 👤 ręcznie ustawiony cel wygrywa: poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu */ string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
         public float? CelDla(string pr) { if (pr == null) return null; lock (Cele) return Cele.TryGetValue(pr, out var c) ? c : null; }
         public void Zapomnij() { lock (Cele) Cele.Clear(); try { System.IO.File.Delete(PlikCeli); System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); try { System.IO.File.Delete(Plik); } catch (Exception) { } }
         readonly Rodzaj[] glos = new Rodzaj[5]; int gi;
@@ -64,12 +64,14 @@ namespace Velivo
 
         // 🧠 krok B: SI steruje silnikiem (tylko gdy pewna ≥ 70 %, inaczej dawne działanie) i sprawdza efekt końcowy:
         //    głośność mowy NA WYJŚCIU porównana z celem – powolna poprawka (ok. 1 dB na minutę mowy, najwyżej ±6 dB), zapamiętana dla programu
-        public AbProcessor Proc; string ostatni; double outP; int outN;
+        public AbProcessor Proc; string ostatni; volatile string zerujDla;   // zerujDla: Twój cel zmieniony w oknie – poprawkę SI zeruje sam wątek SI (bez wyścigu z nauką)
+        double outP; int outN;
         public const double MaxAdj = 6;
         void Steruj()
         {
             var p = Proc; if (p == null || !dziala) return;   // wyłączona w trakcie liczenia – nie włącza się z powrotem
             var pr = Program;
+            var z = zerujDla; if (z != null && z == pr) { zerujDla = null; p.SiAdj = 0; outN = 0; }
             if (pr != ostatni) { ostatni = pr; outN = 0; double[] a = null; if (pr != null) lock (Wiedza) Wiedza.TryGetValue(pr, out a); p.SiAdj = a == null ? 0 : (float)a[5]; }   // nowy program: od razu poprawka z nauki
             p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
             if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || pr == null) return;

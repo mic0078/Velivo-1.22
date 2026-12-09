@@ -37,7 +37,7 @@ namespace VelivoSklep
             var lewa = new StackPanel { Margin = new Thickness(14) };
             lewa.Children.Add(T("🛍 Velivo Sklep", 20, true)); lewa.Children.Add(T("Programy w Microsoft Store", 12, false, VelivoTlo.Szary));
             lista.Margin = new Thickness(0, 12, 0, 12); lewa.Children.Add(lista);
-            lewa.Children.Add(konto); lewa.Children.Add(Przycisk("🔑 Konto Partner Center", UstawKonto));
+            lewa.Children.Add(Przycisk("🧭 Przewodnik krok po kroku", Przewodnik, true)); lewa.Children.Add(konto); lewa.Children.Add(Przycisk("🔑 Konto Partner Center", UstawKonto));
             g.Children.Add(Karta(lewa, new Thickness(10)));
 
             var prawa = new DockPanel { Margin = new Thickness(0, 10, 10, 10) };
@@ -163,6 +163,58 @@ namespace VelivoSklep
                 w.Close(); PokazKonto(); _ = Odswiez();
             }, true));
             w.Content = s; w.ShowDialog();
+        }
+
+        // 🧭 przewodnik: od logowania do Partner Center do programu widocznego w Microsoft Store; ✓ sprawdzane przez program, gdzie się da
+        void Przewodnik()
+        {
+            var p = wybrany ?? "EchoSync";
+            var w = new Window { Title = "Przewodnik – Velivo " + p + " w Microsoft Store", Width = 1120, Height = 630, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = VelivoTlo.Tlo(), Foreground = VelivoTlo.Tekst };
+            var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; var s = new StackPanel { Margin = new Thickness(14) }; sv.Content = s;
+            var f = Path.Combine(repo ?? "", "sklep", p, "tozsamosc.txt");
+            string Wart(string k) => File.Exists(f) ? File.ReadAllLines(f).Select(l => l.Split('=', 2)).Where(x => x.Length == 2 && x[0].Trim() == k).Select(x => x[1].Trim()).FirstOrDefault() : null;
+            void Krok(string nr, string tytul, string opis, bool? gotowe, params UIElement[] el)
+            {
+                var k = new StackPanel(); var t = T((gotowe == true ? "✅ " : "⬜ ") + nr + ". " + tytul, 15, true); k.Children.Add(t); k.Children.Add(T(opis, 12, false, VelivoTlo.Szary));
+                var r = new WrapPanel(); foreach (var e in el) r.Children.Add(e); k.Children.Add(r); s.Children.Add(Karta(k, new Thickness(0, 0, 0, 8)));
+            }
+            var test = T("", 12);
+            Krok("1", "Zaloguj się do Partner Center", "Otwórz Partner Center i zaloguj się swoim kontem Microsoft (tym samym, na którym jest Velivo Echo Sync).", null,
+                Przycisk("🌐 Otwórz Partner Center", () => Otworz("https://partner.microsoft.com/dashboard/home")));
+            Krok("2", "Dostęp dla Velivo Sklep (raz)", "W Partner Center: ⚙ (prawy górny róg) → Account settings → User management → zakładka „Microsoft Entra applications” → „Create Microsoft Entra application”. Nazwa: Velivo Sklep, rola: Manager → Save. Potem otwórz tę aplikację → „Add new key” i NIE zamykaj strony – za chwilę skopiujesz trzy wartości.", Konto() != null,
+                Przycisk("🌐 Otwórz User management", () => Otworz("https://partner.microsoft.com/dashboard/account/v3/usermanagement")));
+            Krok("3", "Wpisz trzy wartości i sprawdź połączenie", "Skopiuj z tej strony: Tenant ID, Client ID i Key (klucz widać tylko raz). Wklej je w „Konto Partner Center”, potem „Sprawdź połączenie”.", Konto() != null,
+                Przycisk("🔑 Konto Partner Center", UstawKonto), Przycisk("🔌 Sprawdź połączenie", async () =>
+                {
+                    var a = Api(); if (a == null) { test.Text = "Najpierw wpisz konto."; return; }
+                    test.Text = "Sprawdzam…"; try { await a.Test(); test.Text = "✅ Połączono z Partner Center."; test.Foreground = Brushes.LightGreen; } catch (Exception e) { test.Text = "❌ " + e.Message; test.Foreground = Brushes.Salmon; }
+                }), test);
+            var id = Produkt(p);
+            Krok("4", "Zarezerwuj nazwę programu (raz)", $"W Partner Center: Apps and games → „+ New product” → „MSIX or PWA app” → nazwa „Velivo {p}” → „Check availability” → „Reserve product name”." + (id != null ? $" Już zrobione – numer w sklepie: {id}." : ""), id != null,
+                Przycisk("🌐 Otwórz Apps and games", () => Otworz("https://partner.microsoft.com/dashboard/apps-and-games/overview")));
+            var nName = new TextBox { Text = Wart("Name") ?? "" }; var nPub = new TextBox { Text = Wart("Publisher") ?? "" }; var nPn = new TextBox { Text = Wart("PublisherName") ?? "" }; var nId = new TextBox { Text = id ?? "" };
+            foreach (var t in new[] { nName, nPub, nPn, nId }) { Pole(t); t.Width = 300; t.Margin = new Thickness(0, 2, 10, 6); }
+            var zap = T("", 12);
+            var pola = new StackPanel(); void Para(string n, TextBox t) { var r = new StackPanel { Orientation = Orientation.Horizontal }; r.Children.Add(new TextBlock { Text = n, Width = 210, Foreground = VelivoTlo.Tekst, VerticalAlignment = VerticalAlignment.Center }); r.Children.Add(t); pola.Children.Add(r); }
+            Para("Package/Identity/Name", nName); Para("Package/Identity/Publisher (CN=…)", nPub); Para("PublisherDisplayName", nPn); Para("Store ID (np. 9NWS4TCQBSFX)", nId);
+            Krok("5", "Przepisz tożsamość programu", "W programie w Partner Center: Product management → Product identity. Przepisz cztery wartości poniżej i kliknij „Zapisz” – Velivo Sklep sam zapisze je do budowy paczki.", Wart("Name") != null && id != null,
+                pola, Przycisk("🌐 Otwórz Product identity", () => Otworz(id != null ? "https://partner.microsoft.com/dashboard/products/" + id + "/identity" : "https://partner.microsoft.com/dashboard/apps-and-games/overview")),
+                Przycisk("💾 Zapisz", () =>
+                {
+                    if (repo == null) return;
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(nName.Text.Trim(), "^[-.A-Za-z0-9]+$") || !nPub.Text.Trim().StartsWith("CN=") || nPn.Text.Trim() == "" || !System.Text.RegularExpressions.Regex.IsMatch(nId.Text.Trim(), "^[0-9A-Z]{12}$"))
+                    { zap.Text = "❌ Sprawdź wartości: Name (litery, cyfry, kropka), Publisher zaczyna się od CN=, Store ID ma 12 znaków."; zap.Foreground = Brushes.Salmon; return; }
+                    File.WriteAllText(f, $"Name={nName.Text.Trim()}\r\nPublisher={nPub.Text.Trim()}\r\nPublisherName={nPn.Text.Trim()}\r\nProduktId={nId.Text.Trim()}\r\n", new UTF8Encoding(false));
+                    zap.Text = "✅ Zapisane."; zap.Foreground = Brushes.LightGreen; Programy();
+                }), zap);
+            var teksty = Path.Combine(repo ?? "", "sklep", p, "do-wklejenia.txt");
+            Krok("6", "Strona programu w sklepie (pierwszy raz)", "W Partner Center przy programie „Start submission”: Pricing and availability → Free; Properties → kategoria (np. Utilities & tools), Age ratings → ankieta (wszystko „Nie”); Store listings → język polski i angielski: opis, zrzuty ekranu (min. 1, najlepiej 1920×1080). Gotowe teksty są w pliku poniżej – kopiuj i wklejaj. Przy kolejnych wersjach ten krok odpada.", null,
+                Przycisk("📄 Otwórz teksty do wklejenia", () => { if (File.Exists(teksty)) Otworz(teksty); }));
+            Krok("7", "Wyślij paczkę", "Velivo Sklep zbuduje paczkę, wgra ją do zgłoszenia i wyśle do certyfikacji. Przy pierwszym razie najpierw zapisz krok 6 w Partner Center (Save), potem kliknij tutaj.", null,
+                Przycisk("🚀 Zbuduj i wyślij", () => { w.Close(); Wysylka(true); }, true));
+            Krok("8", "Certyfikacja i sklep", "Microsoft sprawdza program (zwykle do 3 dni) – wynik przyjdzie e-mailem. Po zatwierdzeniu program jest w Microsoft Store w ciągu ok. 2 godzin. Stan widać w głównym oknie („Odśwież stan”).", null,
+                Przycisk("🛍 Pokaż w Microsoft Store", () => { if (id != null) Otworz("ms-windows-store://pdp/?productid=" + id); }));
+            w.Content = sv; w.ShowDialog(); PokazKonto(); _ = Odswiez();
         }
 
         void Log(string s) { log.AppendText($"{DateTime.Now:HH:mm:ss} {s}\n"); log.ScrollToEnd(); }

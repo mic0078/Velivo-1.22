@@ -17,6 +17,8 @@ namespace VelivoSklep
         readonly string tenant, klient, klucz; string token; DateTime tokenDo;
         public Api(string tenant, string klient, string klucz) { this.tenant = tenant; this.klient = klient; this.klucz = klucz; }
 
+        public async Task Test() => await Token();
+
         async Task<string> Token()
         {
             if (token != null && DateTime.UtcNow < tokenDo) return token;

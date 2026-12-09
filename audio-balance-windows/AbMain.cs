@@ -18,7 +18,9 @@ namespace Velivo
         Dictionary<string, string> set = new Dictionary<string, string>();
         internal AbEngine Eng => eng;
         internal string Get(string k) => set.TryGetValue(k, out var v) ? v : null;
-        internal void Put(string k, string v) { set[k] = v; try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
+        // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
+        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? Get("eq-nazwa") ?? "eq" : "bez-eq"); }
+        internal void Put(string k, string v) { set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
         Window win; System.Windows.Forms.NotifyIcon tray; DispatcherTimer tm; EventWaitHandle showEv;
@@ -386,6 +388,7 @@ namespace Velivo
             eng.Proc.Bypass = BezZmian;
             eng.OpozMost = (int.TryParse(Get("opoznienie-ms"), out var om) && (om == 10 || om == 20 || om == 30 || om == 50) ? om : 20) * AbProcessor.Fs / 1000;
             zakresMark?.Invoke();
+            ProfilSi();
             eng.Si.Proc = eng.Proc; if (Get("si") != "0") eng.Si.Start(); else eng.Si.Stop();   // 🧠 SI - domyślnie włączona (tylko pomiar)
         }
         // 🎬/🔊 co poprawiać: tylko gdy gra odtwarzacz Velivo albo zawsze cały dźwięk Windows - w obu ten program i jego ustawienia

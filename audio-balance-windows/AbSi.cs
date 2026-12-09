@@ -22,24 +22,31 @@ namespace Velivo
         public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : "SI: " + Znak(Teraz) + " " + Pewnosc + " %";
         // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie
         public volatile string Program;   // ustawiane z okna (co gra)
+        public volatile string Profil = "";   // 👤 Twój profil i siła (np. film/night) – SI uczy się osobno dla każdego profilu, nie na sztywno
+        // poprawka SI (dB) osobno dla programu i profilu: klucz „program|profil”
+        public readonly System.Collections.Generic.Dictionary<string, double> Poprawki = new System.Collections.Generic.Dictionary<string, double>();
+        static string PlikPoprawek => System.IO.Path.Combine(App.DataDir, "si-poprawki.json");
+        void ZapiszPoprawki() { try { string j; lock (Poprawki) j = System.Text.Json.JsonSerializer.Serialize(Poprawki); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikPoprawek, j); } catch (Exception) { } }
         public readonly System.Collections.Generic.Dictionary<string, double[]> Wiedza = new System.Collections.Generic.Dictionary<string, double[]>();
         static string Plik => System.IO.Path.Combine(App.DataDir, "si-nauka.json");
         long zapis;
-        public void Wczytaj() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double[]>>(System.IO.File.ReadAllText(Plik)); if (d != null) lock (Wiedza) foreach (var kv in d) if (kv.Value?.Length >= 5) Wiedza[kv.Key] = kv.Value.Length == 6 ? kv.Value : new[] { kv.Value[0], kv.Value[1], kv.Value[2], kv.Value[3], kv.Value[4], 0 }; } catch (Exception) { } }
+        public void Wczytaj() { try { var pp = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double>>(System.IO.File.ReadAllText(PlikPoprawek)); if (pp != null) lock (Poprawki) foreach (var kv in pp) Poprawki[kv.Key] = kv.Value; } catch (Exception) { }
+            try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, double[]>>(System.IO.File.ReadAllText(Plik)); if (d != null) lock (Wiedza) foreach (var kv in d) if (kv.Value?.Length >= 5) Wiedza[kv.Key] = kv.Value.Length == 6 ? kv.Value : new[] { kv.Value[0], kv.Value[1], kv.Value[2], kv.Value[3], kv.Value[4], 0 }; } catch (Exception) { } }
         void Ucz(Rodzaj r)
         {
             var pr = Program; if (pr == null || r == Rodzaj.Brak) return;
             lock (Wiedza) { if (!Wiedza.TryGetValue(pr, out var a)) { if (Wiedza.Count >= 500) Wiedza.Remove(System.Linq.Enumerable.First(System.Linq.Enumerable.OrderBy(Wiedza, kv => kv.Value[1] + kv.Value[2] + kv.Value[3] + kv.Value[4])).Key); Wiedza[pr] = a = new double[6]; } a[(int)r] += 0.1; }   // najwyżej 500 filmów / kanałów / programów – najkrócej słuchane wypadają
             long t = Environment.TickCount64; if (t - zapis < 60000) return; zapis = t;
             try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
+            ZapiszPoprawki();
         }
         // 👤 Twoje zmiany (krok 4): Cel (LUFS) ustawiony w trakcie programu / filmu / kanału – SI go pamięta i stosuje, gdy ten znowu gra; pozostałe dostają cel ogólny
         public readonly System.Collections.Generic.Dictionary<string, float> Cele = new System.Collections.Generic.Dictionary<string, float>();
         static string PlikCeli => System.IO.Path.Combine(App.DataDir, "si-cele.json");
         public void WczytajCele() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, float>>(System.IO.File.ReadAllText(PlikCeli)); if (d != null) lock (Cele) foreach (var kv in d) Cele[kv.Key] = kv.Value; } catch (Exception) { } }
-        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; zerujDla = pr; var p0 = Proc; if (p0 != null && !dziala) p0.SiAdj = 0;   /* 👤 ręcznie ustawiony cel wygrywa: poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu */ string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
+        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; lock (Poprawki) foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(Poprawki.Keys, k => k.StartsWith(pr + "|")))) Poprawki.Remove(k); ZapiszPoprawki(); zerujDla = pr; var p0 = Proc; if (p0 != null && !dziala) p0.SiAdj = 0;   /* 👤 ręcznie ustawiony cel wygrywa: poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu */ string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
         public float? CelDla(string pr) { if (pr == null) return null; lock (Cele) return Cele.TryGetValue(pr, out var c) ? c : null; }
-        public void Zapomnij() { lock (Cele) Cele.Clear(); try { System.IO.File.Delete(PlikCeli); System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); try { System.IO.File.Delete(Plik); } catch (Exception) { } }
+        public void Zapomnij() { lock (Cele) Cele.Clear(); try { System.IO.File.Delete(PlikCeli); System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); lock (Poprawki) Poprawki.Clear(); try { System.IO.File.Delete(PlikPoprawek); System.IO.File.Delete(Plik); } catch (Exception) { } }
         readonly Rodzaj[] glos = new Rodzaj[5]; int gi;
 
         // wątek dźwięku: stereo 48 kHz → mono 16 kHz (średnia z 3), bez blokad i bez alokacji
@@ -72,7 +79,13 @@ namespace Velivo
             var p = Proc; if (p == null || !dziala) return;   // wyłączona w trakcie liczenia – nie włącza się z powrotem
             var pr = Program;
             var z = zerujDla; if (z != null && z == pr) { zerujDla = null; p.SiAdj = 0; outN = 0; }
-            if (pr != ostatni) { ostatni = pr; outN = 0; double[] a = null; if (pr != null) lock (Wiedza) Wiedza.TryGetValue(pr, out a); p.SiAdj = a == null ? 0 : (float)a[5]; }   // nowy program: od razu poprawka z nauki
+            var klucz = pr == null ? null : pr + "|" + Profil;   // program i Twój profil: zmiana profilu = poprawka nauczona dla tego profilu (nowy profil od zera)
+            if (klucz != ostatni)
+            {
+                ostatni = klucz; outN = 0; double v = 0;
+                if (klucz != null) lock (Poprawki) if (!Poprawki.TryGetValue(klucz, out v)) { double[] a = null; lock (Wiedza) Wiedza.TryGetValue(pr, out a); v = a != null && !System.Linq.Enumerable.Any(Poprawki.Keys, k => k.StartsWith(pr + "|")) ? a[5] : 0; }   // dawna nauka (bez profilu) – raz, dla pierwszego profilu
+                p.SiAdj = (float)v;
+            }
             p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
             if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || pr == null) return;
             double outM = p.Out.Momentary; if (!(outM > -70)) return;
@@ -83,6 +96,7 @@ namespace Velivo
             if (err > 0 && p.Profile != null && p.PoziomDb >= p.Profile.MaxBoost - 0.5) return;   // silnik już na granicy podgłaśniania – nauka nie narasta bez skutku
             double adj = Math.Clamp(p.SiAdj + err * 0.0015, -MaxAdj, MaxAdj); p.SiAdj = (float)adj;
             lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = adj;
+            lock (Poprawki) Poprawki[klucz] = adj;
         }
         public void Bezpiecznik(string powod) { if (Wylaczona == null) { Wylaczona = powod; Stop(); } }
         public void Odblokuj() => Wylaczona = null;   // ponowne włączenie przełącznikiem przez użytkownika

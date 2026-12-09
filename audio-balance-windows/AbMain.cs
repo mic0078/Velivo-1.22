@@ -470,8 +470,16 @@ namespace Velivo
             var comp = new StackPanel(); var cp = mw.AbPrePanel(Fg, Dim, (t, a2) => Mk(t, a2));
             if (cp is Expander exq) { exq.Header = new TextBlock { Text = L.T("🎚 Kompresor wstępny"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg }; }
             comp.Children.Add(cp);
-            var vst = new StackPanel(); vst.Children.Add(Head(L.T("🎛 Wtyczki VST3"))); vst.Children.Add(mw.VstPanel(win, Fg, Dim, (t, a2) => Mk(t, a2)));
-            var right = new StackPanel(); var c3 = Card(comp); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); c5.Margin = new Thickness(0); right.Children.Add(c5); var c6 = Card(SiPanel()); c6.Margin = new Thickness(0, 10, 0, 0); right.Children.Add(c6);
+            // 🗂 Wtyczki VST3 i SI w jednej karcie z zakładkami (okno mieści się bez przewijania), wybrana zakładka zapamiętana
+            var vstBody = mw.VstPanel(win, Fg, Dim, (t, a2) => Mk(t, a2)); var siBody = (StackPanel)SiPanel(); siBody.Children.RemoveAt(0);
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+            Button tV = null, tS = null;
+            tV = Mk(L.T("🎛 Wtyczki VST3"), () => Tab(false), L.T("Twoje wtyczki VST3 przed Audio Balance.")); tS = Mk(L.T("🧠 SI"), () => Tab(true), L.T("Co SI słyszy, czego się nauczyła i jak reaguje."));
+            void Tab(bool si) { Put("zakladka", si ? "si" : "vst"); vstBody.Visibility = si ? Visibility.Collapsed : Visibility.Visible; siBody.Visibility = si ? Visibility.Visible : Visibility.Collapsed; tV.Background = si ? Brushes.Transparent : Acc; tS.Background = si ? Acc : Brushes.Transparent; }
+            foreach (var b in new[] { tV, tS }) { b.Margin = new Thickness(0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; tabs.Children.Add(b); }
+            var vst = new StackPanel(); vst.Children.Add(new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10), Child = tabs });
+            vst.Children.Add(vstBody); vst.Children.Add(siBody); Tab(Get("zakladka") == "si");
+            var right = new StackPanel(); var c3 = Card(comp); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); c5.Margin = new Thickness(0); right.Children.Add(c5);
             Grid.SetColumn(right, 1); cols.Children.Add(right);
             void Fill() { double free = right.ActualHeight - (left.ActualHeight - live.Extra); if (Math.Abs(free - live.Extra) > 2) live.Extra = free; }   // kolumny równej wysokości - bez pustego miejsca na dole
             right.SizeChanged += (s3, e3) => Fill(); left.SizeChanged += (s3, e3) => Fill();

@@ -84,7 +84,7 @@ namespace Velivo
             { "Normalnie", "Normal" },
             { " (zalecane)", " (recommended)" },
             { "Bez przetwarzania", "Bypass" },
-            { "mowa", "speech" }, { "cisza", "silence" }, { "muzyka", "music" }, { "efekty", "effects" },
+            { "mowa", "speech" }, { "🧠 SI", "🧠 AI" }, { "Twoje wtyczki VST3 przed Audio Balance.", "Your VST3 plugins before Audio Balance." }, { "Co SI słyszy, czego się nauczyła i jak reaguje.", "What the AI hears, what it learned and how it reacts." }, { "cisza", "silence" }, { "muzyka", "music" }, { "efekty", "effects" },
             { "SI wyłączona (bezpiecznik): ", "AI off (safety): " },
             { "SI rozpoznaje treść", "AI recognises content" },
             { "Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).", "On this computer, sends nothing. Recognises speech, music, effects and silence and steers loudness by it (only when confident)." },

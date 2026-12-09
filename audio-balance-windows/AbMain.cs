@@ -91,12 +91,12 @@ namespace Velivo
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
         // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12, zrzut): siła Normalnie, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "1,2,0,-1,-1,0,1,2,3,3";
+        const string SilaDef = "normal"; const float CelDef = -20; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "3,2,0,-1,-1,0,1,2,3,3";
         bool EqWl => (Get("eq") ?? "1") == "1";
         // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Muzyka (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
             ("plasko", L.T("Płasko"), new double[10]),
-            ("muzyka", L.T("Muzyka"), new double[] { 1, 2, 0, -1, -1, 0, 1, 2, 3, 3 }),
+            ("muzyka", L.T("Muzyka"), new double[] { 3, 2, 0, -1, -1, 0, 1, 2, 3, 3 }),
             ("dialogi", L.T("Dialogi"), new double[] { -4, -3, -1, 0, 2, 4, 4, 2, 0, -1 }),
             ("mowa", L.T("Wiadomości / mowa"), new double[] { -6, -5, -3, -1, 1, 3, 4, 3, 0, -2 }),
             ("kino", L.T("Kino"), new double[] { 4, 3, 1, 0, -1, 0, 1, 2, 2, 1 }),
@@ -132,15 +132,48 @@ namespace Velivo
             p.Children.Add(grid);
             // 🎚 rodzaje brzmienia - jedna lista (okno nie rośnie); wybór zapamiętany, ręczny suwak = „własne”
             rodz = new ComboBox { Margin = new Thickness(0, 6, 0, 0), ToolTip = L.T("Rodzaj brzmienia – ustawia wszystkie suwaki korektora. Ręczna zmiana suwaka = własne brzmienie.") };
-            foreach (var (k, nm, g) in EqRodzaje) rodz.Items.Add(new ComboBoxItem { Content = nm, Tag = k });
-            var nz = Get("eq-nazwa") ?? (Get("eq-db") == null ? "muzyka" : "");
-            rodz.SelectedItem = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == nz);
+            // 💾 własne brzmienia użytkownika (eq-wlasne: „nazwa|dB,dB,…” rozdzielone „;”) – na liście pod wbudowanymi
+            Dictionary<string, double[]> Wlasne()
+            {
+                var d = new Dictionary<string, double[]>();
+                foreach (var w in (Get("eq-wlasne") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var c = w.Split('|'); if (c.Length != 2) continue; var v = c[1].Split(','); if (v.Length != 10) continue; var g = new double[10];
+                    for (int i = 0; i < 10; i++) double.TryParse(v[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g[i]);
+                    d[c[0]] = g;
+                }
+                return d;
+            }
+            void ZapiszWlasne(Dictionary<string, double[]> d) => Put("eq-wlasne", string.Join(";", d.Select(x => x.Key + "|" + string.Join(",", x.Value.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))));
+            Button usun = null; bool budowa = false;
+            void Lista(string wybor)
+            {
+                budowa = true; rodz.Items.Clear();
+                foreach (var (k, nm, g) in EqRodzaje) rodz.Items.Add(new ComboBoxItem { Content = nm, Tag = k });
+                foreach (var n in Wlasne().Keys.OrderBy(x => x)) rodz.Items.Add(new ComboBoxItem { Content = "★ " + n, Tag = "u:" + n });
+                rodz.SelectedItem = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == wybor);
+                usun.IsEnabled = wybor != null && wybor.StartsWith("u:"); budowa = false;
+            }
             rodz.SelectionChanged += (s, e) =>
             {
-                if (!(rodz.SelectedItem is ComboBoxItem it)) return; var r = EqRodzaje.First(x => x.k == (string)it.Tag);
-                eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = r.g[i]; eqSet = false; Put("eq-nazwa", r.k);
+                if (budowa || !(rodz.SelectedItem is ComboBoxItem it)) return; var k = (string)it.Tag;
+                var g = k.StartsWith("u:") ? (Wlasne().TryGetValue(k.Substring(2), out var w) ? w : null) : EqRodzaje.First(x => x.k == k).g; if (g == null) return;
+                eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Put("eq-nazwa", k); usun.IsEnabled = k.StartsWith("u:");
             };
-            p.Children.Add(rodz); return p;
+            var zap = Mk(L.T("💾 Zapisz jako…"), () =>
+            {
+                var n = Ask(L.T("Nazwa brzmienia:"), L.T("Moje brzmienie"), win)?.Replace("|", " ").Replace(";", " ").Trim(); if (string.IsNullOrEmpty(n)) return;
+                var d = Wlasne(); d[n] = sl.Select(x => x.Value).ToArray(); ZapiszWlasne(d); Put("eq-nazwa", "u:" + n); Lista("u:" + n);
+            }, L.T("Zapisuje obecne ustawienie suwaków jako Twoje brzmienie – pojawi się na liście ze znakiem ★."));
+            usun = Mk(L.T("🗑 Usuń"), () =>
+            {
+                if (!(rodz.SelectedItem is ComboBoxItem it) || !((string)it.Tag).StartsWith("u:")) return; var n = ((string)it.Tag).Substring(2);
+                if (MessageBox.Show(win, L.T("Usunąć brzmienie „") + n + "”?", "Velivo Audio Balance", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                var d = Wlasne(); d.Remove(n); ZapiszWlasne(d); Put("eq-nazwa", ""); Lista("");
+            }, L.T("Usuwa wybrane Twoje brzmienie z listy (suwaki zostają)."));
+            Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "muzyka" : ""));
+            var przy = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) }; zap.Margin = usun.Margin = new Thickness(0, 0, 6, 0); przy.Children.Add(zap); przy.Children.Add(usun);
+            p.Children.Add(rodz); p.Children.Add(przy); return p;
         }
         // 🎵 poprawianie własnych plików (dla muzyka): WAV / MP3 / FLAC / M4A → „(Audio Balance).wav” 32-bit 48 kHz, te same ustawienia co dźwięk Windows
         Window filesWin; AbOdsluch od; Dictionary<string, string> lastSnap; readonly Stack<Dictionary<string, string>> hist = new Stack<Dictionary<string, string>>(); bool undoing;

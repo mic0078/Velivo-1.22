@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Sklep: wysyłanie nowych wersji programów do Microsoft Store (Microsoft Store submission API) - narzędzie właściciela -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoSklep</AssemblyName>
+    <Product>Velivo Sklep</Product>
+    <RootNamespace>VelivoSklep</RootNamespace>
+    <Version>1.24</Version>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+  </ItemGroup>
+</Project>

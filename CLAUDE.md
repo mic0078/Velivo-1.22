@@ -594,6 +594,8 @@ Claude zapamiętuje do 3 dni wstecz, a nawet 5 dni, jeśli użytkownik nie był 
 
 * 2026-12-09: 🎚 Audio Balance for Windows – właściciel: „działa idealnie” (SI z rozpoznawaniem efektów, cel ręczny wygrywa nad poprawką SI, korekta SI widoczna pod Celem i na wykresie, korektor z szybkimi brzmieniami i krzywą, widżet szybszy). Nie ruszać brzmienia bez prośby.
 
+* 2026-12-09: 🛍 Velivo Sklep (`velivo-sklep/`, C# WPF, właściciel: „okna Microsoft mnie wkurzają, chcę po polsku”) – własne okno do wysyłania nowych wersji do Microsoft Store przez Microsoft Store submission API: konto Partner Center (Tenant ID, Client ID, klucz – DPAPI w `%LOCALAPPDATA%\Velivo\Sklep\konto.dat`), programy z `sklep\*\tozsamosc.txt` (`ProduktId=`), „Zbuduj i wyślij” = zbuduj-sklep.ps1 + nowe zgłoszenie + podmiana paczki + certyfikacja; zgłoszenia w certyfikacji nie kasuje. Kompilacja OK; API niesprawdzone (konto właściciela). Bez wzmianek o Claude (właściciel powtórzył 09.12).
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

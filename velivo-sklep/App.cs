@@ -15,7 +15,15 @@ namespace VelivoSklep
 {
     static class Start
     {
-        [STAThread] static void Main() { var a = new Application(); a.Run(new Okno()); }
+        [STAThread]
+        static void Main()
+        {   // jedna kopia: drugie uruchomienie pokazuje okno pierwszej i kończy się
+            var pokaz = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Sklep.Pokaz", out bool pierwszy);
+            if (!pierwszy) { pokaz.Set(); return; }
+            var a = new Application(); var o = new Okno();
+            new System.Threading.Thread(() => { while (pokaz.WaitOne()) o.Dispatcher.BeginInvoke(new Action(() => { if (o.WindowState == WindowState.Minimized) o.WindowState = WindowState.Normal; o.Show(); o.Activate(); })); }) { IsBackground = true }.Start();
+            a.Run(o);
+        }
     }
 
     // okno 16:9: programy z tozsamosc.txt (ProduktId) po lewej, stan i wysyłka po prawej

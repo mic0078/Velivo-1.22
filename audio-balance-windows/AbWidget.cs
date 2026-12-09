@@ -66,12 +66,12 @@ namespace Velivo
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x2E, 0xD3, 0xC6), BlurRadius = 7, ShadowDepth = 0, Opacity = 0.9 } };
             c.Children.Add(luk);
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
-            var dbT = new TextBlock { Foreground = zielony, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
-            var lfT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center };
+            var dbT = new TextBlock { Foreground = zielony, FontSize = 20, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+            var lfT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center };
             // liczby zawsze w środku pierścienia i nad podstawą: największy prostokąt w kole (r 35) nad cięciem, tekst pomniejszany do niego (Viewbox) - każdy kształt, każda wielkość, każda długość liczby
             double yb = Math.Min(cut - 3, 70), bw = 0, bh = 0, bt = 0;
             for (double h = 10; h <= 44; h += 1) { double yt = yb - h, d = Math.Max(Math.Abs(yt - 50), Math.Abs(yb - 50)); if (d >= 35) continue; double wd = 2 * Math.Sqrt(35 * 35 - d * d); if (Math.Min(wd / 56, h / 30) > Math.Min(bw / 56, bh / 30)) { bw = wd; bh = h; bt = yt; } }
-            var siT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 7, HorizontalAlignment = HorizontalAlignment.Center };
+            var siT = new TextBlock { Foreground = B(0x9A, 0xA3, 0xC0), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center };
             var sp = new StackPanel(); sp.Children.Add(dbT); sp.Children.Add(lfT); sp.Children.Add(siT);
             var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };

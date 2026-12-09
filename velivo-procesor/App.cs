@@ -99,13 +99,20 @@ namespace VelivoProcesor
         readonly double[] hCpu = new double[120], hTemp = new double[120], hRd = new double[120], hWr = new double[120]; readonly int[] hTryb = new int[120], hPb = new int[120]; readonly bool[] hAuto = new bool[120]; int hPos;
 
         public Okno(bool zasobnik) { ukryty = zasobnik; }
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern uint RegisterWindowMessage(string n);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ChangeWindowMessageFilter(uint msg, uint flag);
 
         public void Start()
         {
             if (s.Get("autostart-ustawiony") == null) { if (!Program.Autostart) Program.Autostart = true; s.Put("autostart-ustawiony", 1); }   // domyślnie start z Windows (wyłączenie w oknie zostaje)
             Zbuduj();
+            // 🖥 start z Windows jako administrator: Windows (UIPI) blokuje wtedy komunikat „pasek zadań gotowy” - ikona dodana przed paskiem nigdy się nie pojawiała; przepuszczony = ikona dodaje się sama
+            try { ChangeWindowMessageFilter(RegisterWindowMessage("TaskbarCreated"), 1); } catch (Exception) { }
             tray = new System.Windows.Forms.NotifyIcon { Icon = Ikona(), Visible = true, Text = "Velivo Procesor" };
             tray.MouseClick += (a, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
+            // pasek zadań zajęty przy logowaniu (dodanie ikony po cichu odrzucone, bez komunikatu „gotowy”) - ikona dodawana jeszcze raz po 15 s i po minucie
+            int ponow = 0; var tp = new System.Windows.Forms.Timer { Interval = 15000 };
+            tp.Tick += (a, e) => { try { tray.Visible = false; tray.Visible = true; } catch (Exception) { } if (++ponow == 1) tp.Interval = 45000; else tp.Dispose(); }; tp.Start();
             tray.ContextMenuStrip = MenuZasobnik();
             Velivo.CentrumZasobnik.Podlacz(tray, false);   // własna ikona przy zegarze zawsze (tryb i temperatura widać od razu), menu także z Centrum
             var es = new System.Security.AccessControl.EventWaitHandleSecurity(); es.AddAccessRule(new System.Security.AccessControl.EventWaitHandleAccessRule(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.AuthenticatedUserSid, null), System.Security.AccessControl.EventWaitHandleRights.Synchronize | System.Security.AccessControl.EventWaitHandleRights.Modify, System.Security.AccessControl.AccessControlType.Allow));

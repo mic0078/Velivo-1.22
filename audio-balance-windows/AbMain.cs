@@ -519,7 +519,7 @@ namespace Velivo
             byp.Click += (s, e) => { Put("obejscie", byp.IsChecked == true ? "1" : "0"); Apply(); };
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
             auto.Click += (s, e) => Autostart = auto.IsChecked == true;
-            var si = new CheckBox { Content = L.T("SI rozpoznaje treść"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(16, 0, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).") };
+            var si = new CheckBox { Content = L.T("Velivo Sonic – inteligentne sterowanie (SI)"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(16, 0, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).") };
             si.Click += (s, e) => { Put("si", si.IsChecked == true ? "1" : "0"); eng.Si.Odblokuj(); Apply(); };
             var chk = new WrapPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
@@ -540,7 +540,7 @@ namespace Velivo
             var vstBody = mw.VstPanel(win, Fg, Dim, (t, a2) => Mk(t, a2)); var siBody = (StackPanel)SiPanel(); siBody.Children.RemoveAt(0);
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
             Button tV = null, tS = null;
-            tV = Mk(L.T("🎛 Wtyczki VST3"), () => Tab(false), L.T("Twoje wtyczki VST3 przed Audio Balance.")); tS = Mk(L.T("🧠 SI"), () => Tab(true), L.T("Co SI słyszy, czego się nauczyła i jak reaguje."));
+            tV = Mk(L.T("🎛 Wtyczki VST3"), () => Tab(false), L.T("Twoje wtyczki VST3 przed Audio Balance.")); tS = Mk(L.T("🧠 Velivo Sonic SI"), () => Tab(true), L.T("Co SI słyszy, czego się nauczyła i jak reaguje."));
             void Tab(bool si) { Put("zakladka", si ? "si" : "vst"); vstBody.Visibility = si ? Visibility.Collapsed : Visibility.Visible; siBody.Visibility = si ? Visibility.Visible : Visibility.Collapsed; tV.Background = si ? Brushes.Transparent : Acc; tS.Background = si ? Acc : Brushes.Transparent; }
             foreach (var b in new[] { tV, tS }) { b.Margin = new Thickness(0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; tabs.Children.Add(b); }
             var vst = new StackPanel(); vst.Children.Add(new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10), Child = tabs });
@@ -563,7 +563,7 @@ namespace Velivo
         TextBlock siTeraz, siProg, siInne, siReak, siNauka; long siOdsw;
         UIElement SiPanel()
         {
-            var p = new StackPanel(); p.Children.Add(Head(L.T("🧠 SI – co słyszy i czego się nauczyła")));
+            var p = new StackPanel(); p.Children.Add(Head(L.T("🎚 Velivo Sonic – co słyszy i czego się nauczył")));
             TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
             siReak = T(Dim, 11); siNauka = T(Dim, 11);

@@ -82,11 +82,11 @@ namespace VelivoSklep
             foreach (var d in Directory.GetDirectories(Path.Combine(repo, "sklep")).Select(Path.GetFileName).Where(n => File.Exists(Path.Combine(repo, "sklep", n, "AppxManifest.xml"))))
             {
                 var id = Produkt(d); var n = d;
-                var b = Przycisk(d + "\n" + (id != null ? "Microsoft Store: " + id : "brak ProduktId w tozsamosc.txt"), () => { wybrany = n; Programy(); _ = Odswiez(); });
+                var b = Przycisk(d + "\n" + (id != null ? "✓ w Microsoft Store" : "jeszcze nie w sklepie"), () => { wybrany = n; Programy(); _ = Odswiez(); });
                 b.HorizontalAlignment = HorizontalAlignment.Stretch; if (d == wybrany) b.Background = VelivoTlo.Zaznaczone;
                 lista.Children.Add(b);
             }
-            if (wybrany == null && lista.Children.Count > 0) { wybrany = Directory.GetDirectories(Path.Combine(repo, "sklep")).Select(Path.GetFileName).FirstOrDefault(n => Produkt(n) != null); if (wybrany != null) { Programy(); _ = Odswiez(); } }
+            if (wybrany == null) { tytul.Text = "Wybierz program po lewej"; stan.Text = "Programy bez numeru w sklepie dodasz przez 🧭 Przewodnik krok po kroku."; }
         }
 
         string Paczka(string p) => repo == null ? null : new DirectoryInfo(Path.Combine(repo, "build", "sklep", p)).Exists
@@ -97,7 +97,7 @@ namespace VelivoSklep
             tytul.Text = "Velivo " + wybrany; var pk = Paczka(wybrany);
             var dysk = pk != null ? $"Na dysku: {Path.GetFileName(pk)} ({File.GetLastWriteTime(pk):d.MM HH:mm})" : "Na dysku: brak paczki – kliknij „Zbuduj i wyślij”";
             var id = Produkt(wybrany); var api = Api();
-            if (id == null) { stan.Text = "Ten program nie ma jeszcze nazwy w sklepie (dopisz ProduktId= w sklep\\" + wybrany + "\\tozsamosc.txt).\n" + dysk; return; }
+            if (id == null) { stan.Text = "Tego programu nie ma jeszcze w Microsoft Store – kliknij „🧭 Przewodnik krok po kroku” (kroki 4–7).\n" + dysk; return; }
             if (api == null) { stan.Text = "Wpisz konto Partner Center (przycisk po lewej).\n" + dysk; return; }
             stan.Text = "Sprawdzam stan w sklepie…\n" + dysk;
             try { stan.Text = "Microsoft Store: " + await api.Stan(id) + "\n" + dysk; }
@@ -168,7 +168,7 @@ namespace VelivoSklep
         // 🧭 przewodnik: od logowania do Partner Center do programu widocznego w Microsoft Store; ✓ sprawdzane przez program, gdzie się da
         void Przewodnik()
         {
-            var p = wybrany ?? "EchoSync";
+            if (wybrany == null) { stan.Text = "Najpierw kliknij po lewej program, który chcesz wysłać do sklepu."; return; } var p = wybrany;
             var w = new Window { Title = "Przewodnik – Velivo " + p + " w Microsoft Store", Width = 1120, Height = 630, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = VelivoTlo.Tlo(), Foreground = VelivoTlo.Tekst };
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; var s = new StackPanel { Margin = new Thickness(14) }; sv.Content = s;
             var f = Path.Combine(repo ?? "", "sklep", p, "tozsamosc.txt");

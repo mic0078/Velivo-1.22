@@ -88,6 +88,22 @@ namespace Velivo
             return false;
         }
         // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
+        // 🎚 filtr naprawdę wpięty w jakiekolwiek aktywne wyjście dźwięku (po „Wypnij” rejestracja filtra zostaje, a urządzenia są już bez niego)
+        public static bool FiltrWpiety()
+        {
+            try
+            {
+                using var r = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"); if (r == null) return false;
+                foreach (var k in r.GetSubKeyNames())
+                {
+                    using var d = r.OpenSubKey(k); if (!(d?.GetValue("DeviceState") is int st) || st != 1) continue;
+                    using var fx = d.OpenSubKey("FxProperties"); if (fx == null) continue;
+                    foreach (var n in fx.GetValueNames()) if (string.Equals(fx.GetValue(n) as string, "{373FF687-DF27-456F-8B4A-D4CB287AD4D1}", StringComparison.OrdinalIgnoreCase)) return true;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
         public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
         public volatile bool Filtr; public volatile string FiltrStan = "";
         System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog; volatile int mostGen;   // mostGen - numer bieżącego wątku mostu: stary wątek po ponownym starcie kończy się, zamiast przetwarzać razem z nowym

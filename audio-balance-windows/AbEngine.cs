@@ -90,7 +90,7 @@ namespace Velivo
             return false;
         }
         // 🎚 Velivo Sonic (APO) wpięty w prawdziwe głośniki: cały dźwięk Windows przychodzi przez wspólną pamięć - bez przekierowania urządzeń
-        // 🎚 filtr naprawdę wpięty w jakiekolwiek aktywne wyjście dźwięku (po „Wypnij” rejestracja filtra zostaje, a urządzenia są już bez niego)
+        // 🎚 filtr naprawdę wpięty w jakiekolwiek aktywne wyjście dźwięku (rejestracja filtra bywa, a urządzenia mogą być już bez niego – np. po zmianie sterownika)
         public static bool FiltrWpiety()
         {
             try

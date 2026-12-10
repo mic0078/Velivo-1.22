@@ -436,7 +436,7 @@ namespace Velivo
         }
 
         TextBlock filtrTxt;
-        TextBlock status, velivoTxt; AbLive live; Border setupBox; FrameworkElement filtrUsun, filtrWlacz2;
+        TextBlock status, velivoTxt; AbLive live; Border setupBox;
         // własny wygląd przycisku: tekst zawsze czytelny (zwykły szablon Windows robi biały przycisk po najechaniu)
         static readonly ControlTemplate BtnTpl = MkTpl();
         static ControlTemplate MkTpl()
@@ -539,8 +539,6 @@ namespace Velivo
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
             { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
-            { var fu = filtrUsun = Mk(L.T("↩ Wypnij Velivo Sonic"), FiltrWypnij, L.T("Usuwa filtr Velivo Sonic z głośników i słuchawek – dźwięk Windows jak przed wpięciem (z pytaniem, okno administratora Windows).")); fu.Margin = new Thickness(104, 2, 0, 0); fu.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(fu);
-              var fw2 = filtrWlacz2 = Mk(L.T("🎚 Włącz Velivo Sonic (zalecane)"), () => FiltrWlacz(), L.T("Wpina Velivo Sonic we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.")); fw2.Margin = fu.Margin; fw2.HorizontalAlignment = HorizontalAlignment.Left; fw2.Visibility = Visibility.Collapsed; sets.Children.Add(fw2); }   // po wypięciu w tym samym miejscu „Włącz”
             var lower = new Grid(); lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) }); lower.ColumnDefinitions.Add(new ColumnDefinition());
             var c2 = Card(sets); c2.Margin = new Thickness(0, 0, 10, 0); var c4 = Card(EqPanel()); c4.Margin = new Thickness(0); Grid.SetColumn(c4, 1);
             lower.Children.Add(c2); lower.Children.Add(c4);
@@ -646,7 +644,7 @@ namespace Velivo
         void Status()
         {
             bool wpiety = AbEngine.FiltrZainstalowany() && AbEngine.FiltrWpiety();
-            setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible; if (filtrUsun != null) { filtrUsun.Visibility = wpiety ? Visibility.Visible : Visibility.Collapsed; filtrWlacz2.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible; }   // wypięty = „Włącz Velivo Sonic” na górze, bez „Wypnij”
+            setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
             if (!wpiety) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz Velivo Sonic” (niżej)"); status.Foreground = Bad; }
             else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
             else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }
@@ -738,13 +736,6 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); }
         }
         // ↩ wypięcie filtra z programu (wersja ze sklepu nie ma deinstalatora, który by to zrobił) - jak deinstalator: instalator filtra --usun-wszystkie
-        void FiltrWypnij()
-        {
-            var f = FiltrInstalator; if (f == null) return;
-            if (MessageBox.Show(win, L.T("Wypiąć Velivo Sonic ze wszystkich głośników i słuchawek?\n\nDźwięk Windows wróci do stanu sprzed wpięcia, a Audio Balance przestanie go poprawiać. Włączysz go ponownie przyciskiem „Włącz Velivo Sonic”."), "Velivo Audio Balance", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            try { var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--usun-wszystkie") { UseShellExecute = true, Verb = "runas" }); Put("filtr-odmowa", "1"); System.Threading.Tasks.Task.Run(() => p?.WaitForExit()).ContinueWith(_ => win.Dispatcher.BeginInvoke(new Action(Status))); }
-            catch (Exception) { }   // odmowa w oknie Windows - nic się nie zmienia
-        }
         void PrzywrocDomyslne()
         {
             if (MessageBox.Show(win, L.T("Przywrócić wszystkie ustawienia dźwięku do domyślnych (jak po instalacji)?\n\nZostają: Twoje zapisane zestawy kompresora, lista wtyczek VST3 (wyłączone), widżet i start z Windows. Program uruchomi się ponownie – dźwięk gra dalej."), "Velivo Audio Balance", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;

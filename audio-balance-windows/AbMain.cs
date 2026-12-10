@@ -19,7 +19,7 @@ namespace Velivo
         internal AbEngine Eng => eng;
         internal string Get(string k) => set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
-        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? Get("eq-nazwa") ?? "eq" : "bez-eq"); }
+        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq"); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
         internal void Put(string k, string v) { set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
@@ -160,7 +160,7 @@ namespace Velivo
             {
                 if (budowa || !(rodz.SelectedItem is ComboBoxItem it)) return; var k = (string)it.Tag;
                 var g = k.StartsWith("u:") ? (Wlasne().TryGetValue(k.Substring(2), out var w) ? w : null) : EqRodzaje.First(x => x.k == k).g; if (g == null) return;
-                eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Put("eq-nazwa", k); usun.IsEnabled = k.StartsWith("u:");
+                eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; if (!eqAutoTrwa) eqProfil = k; Put("eq-nazwa", k); usun.IsEnabled = k.StartsWith("u:");
                 if (!eqAutoTrwa) SiEqZapamietaj(k);   // 👤 Twój wybór – Velivo Sonic zapamiętuje go dla tego, co teraz gra
             };
             // 🎚 Velivo Sonic przełącza brzmienie samo (Twój wcześniejszy wybór): płynnie w ok. 1 s, potem suwaki i lista
@@ -171,7 +171,7 @@ namespace Velivo
                 tm2.Tick += (s, e) =>
                 {
                     krok++; double f = Math.Min(1, krok / 20.0); eng.Proc.SetEq(od.Select((v, i) => v + (g[i] - v) * f).ToArray());
-                    if (f < 1) return; tm2.Stop();
+                    if (f < 1) return; tm2.Stop(); eqJedzie = null;
                     eqAutoTrwa = true; var it = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == k); if (it != null) rodz.SelectedItem = it; eqAutoTrwa = false;
                 };
                 tm2.Start();
@@ -592,7 +592,7 @@ namespace Velivo
         }
         System.Windows.Documents.Run celSi;
         // 🎚 Velivo Sonic: Twoje brzmienie korektora dla programu i rodzaju treści (mowa / muzyka / efekty) – klucz „program|rodzaj”
-        Action<string> eqAuto; bool eqAutoTrwa; AbSi.Rodzaj siEqR = AbSi.Rodzaj.Brak; long siEqOd;
+        Action<string> eqAuto; bool eqAutoTrwa; string eqJedzie, eqProfil; AbSi.Rodzaj siEqR = AbSi.Rodzaj.Brak; long siEqOd;   // eqJedzie: przejście w toku (bez ponownego startu co odświeżenie)
         Dictionary<string, string> SiEq() { try { return JsonSerializer.Deserialize<Dictionary<string, string>>(Get("si-eq") ?? "{}") ?? new(); } catch (Exception) { return new(); } }
         void SiEqZapamietaj(string k)
         {
@@ -604,7 +604,8 @@ namespace Velivo
             var si = eng.Si; var r = si.Pewnosc >= si.Prog ? si.Teraz : AbSi.Rodzaj.Brak; long t = Environment.TickCount64;
             if (r != siEqR) { siEqR = r; siEqOd = t; return; }
             if (eqAuto == null || !EqWl || r == AbSi.Rodzaj.Brak || r == AbSi.Rodzaj.Cisza || si.Program == null || t - siEqOd < 10000 || !eng.Proc.SiAktywna) return;
-            if (!SiEq().TryGetValue(si.Program + "|" + r, out var k) || k == Get("eq-nazwa")) return;
+            if (!SiEq().TryGetValue(si.Program + "|" + r, out var k) || k == Get("eq-nazwa") || k == eqJedzie) return;
+            eqJedzie = k;
             si.Brzmienie = k.StartsWith("u:") ? "★ " + k.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == k).n ?? k;
             App.LogInfo("Velivo Sonic: brzmienie „" + si.Brzmienie + "” dla treści " + r + " (Twój wybór)"); eqAuto(k);
         }

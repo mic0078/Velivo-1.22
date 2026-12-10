@@ -88,19 +88,19 @@ namespace Velivo
         // 🧠 krok B: SI steruje silnikiem (tylko gdy pewna ≥ 70 %, inaczej dawne działanie) i sprawdza efekt końcowy:
         //    głośność mowy NA WYJŚCIU porównana z celem – powolna poprawka (ok. 1 dB na minutę mowy, najwyżej ±6 dB), zapamiętana dla programu
         public AbProcessor Proc; string ostatni; volatile string zerujDla;   // zerujDla: Twój cel zmieniony w oknie – poprawkę SI zeruje sam wątek SI (bez wyścigu z nauką)
-        double outP; int outN;
+        double outP, nauka; int outN;   // nauka: poprawka liczona w trakcie programu – zapisywana, ale stosowana dopiero od następnego razu (głośność w trakcie filmu stoi na celu LUFS)
         public const double MaxAdj = 6;
         void Steruj()
         {
             var p = Proc; if (p == null || !dziala) return;   // wyłączona w trakcie liczenia – nie włącza się z powrotem
             var pr = Program;
-            var z = zerujDla; if (z != null && z == pr) { zerujDla = null; p.SiAdj = 0; outN = 0; }
+            var z = zerujDla; if (z != null && z == pr) { zerujDla = null; p.SiAdj = 0; nauka = 0; outN = 0; }
             var klucz = pr == null ? null : pr + "|" + Profil;   // program i Twój profil: zmiana profilu = poprawka nauczona dla tego profilu (nowy profil od zera)
             if (klucz != ostatni)
             {
                 ostatni = klucz; outN = 0; double v = 0;
                 if (klucz != null) lock (Poprawki) if (!Poprawki.TryGetValue(klucz, out v)) { double[] a = null; lock (Wiedza) Wiedza.TryGetValue(pr, out a); v = a != null && !System.Linq.Enumerable.Any(Poprawki.Keys, k => k.StartsWith(pr + "|")) ? a[5] : 0; }   // dawna nauka (bez profilu) – raz, dla pierwszego profilu
-                p.SiAdj = (float)v;
+                p.SiAdj = (float)v; nauka = v;
             }
             p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
             if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || pr == null) return;
@@ -110,7 +110,7 @@ namespace Velivo
             double cel = p.EffTarget - p.SiAdj, err = cel - (10 * Math.Log10(outP) - 0.691);
             if (double.IsNaN(err) || Math.Abs(err) > 10) return;   // poza zakresem – nie uczy
             if (err > 0 && p.Profile != null && p.PoziomDb >= p.Profile.MaxBoost - 0.5) return;   // silnik już na granicy podgłaśniania – nauka nie narasta bez skutku
-            double adj = Math.Clamp(p.SiAdj + err * 0.0015, -MaxAdj, MaxAdj); p.SiAdj = (float)adj;
+            double adj = Math.Clamp(nauka + (p.SiAdj + err - nauka) * 0.0015, -MaxAdj, MaxAdj); nauka = adj;   // ocena potrzebnej poprawki bez pętli na wyjściu; p.SiAdj w trakcie programu się nie zmienia
             lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = adj;
             lock (Poprawki) Poprawki[klucz] = adj;
         }

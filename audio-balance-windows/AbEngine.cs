@@ -23,7 +23,8 @@ namespace Velivo
         public int DelayMs => !Running ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         public volatile bool Gra;   // dźwięk teraz płynie przez filtr (gdy Windows nic nie gra, pomiary stoją na ostatniej wartości - wskaźniki pokazują wtedy ciszę)
-        volatile float plVol = 1; System.Threading.Timer lekTm;   // plVol - suwak głośności odtwarzacza Velivo (film przychodzi w pełnej głośności)
+        volatile float plVol = 1; public volatile float SesVol = 1;   // SesVol - mikser Windows dla grającego programu (ścisza PRZED filtrem); odtwarzacz Velivo (VLC) ustawia swój suwak właśnie tam - min(), żeby nie odwracać dwa razy
+         System.Threading.Timer lekTm;   // plVol - suwak głośności odtwarzacza Velivo (film przychodzi w pełnej głośności)
         // 🗣 łącze z lektorem Velivo: (1) znak „lektor czyta” (zdarzenie Windows ustawiane przez Velivo) → zamrożenie pomiaru programu, przytrzymane 0,8 s po kwestii;
         // (2) dla Velivo: ile ten program teraz podgłaśnia i jaki ma cel - lektor gra o tyle ciszej / głośniej, żeby po przetwarzaniu każdy głos (jest ich wiele)
         // wychodził tak samo głośno względem celu, niezależnie od filmu
@@ -54,8 +55,9 @@ namespace Velivo
         }
         // 🎮 która aplikacja gra teraz (najgłośniejsza sesja dźwięku na domyślnych głośnikach / słuchawkach) - do osobnych ustawień kompresora dla programu
         static readonly string[] NotApps = { "VelivoAudioBalance", "SnippingTool", "ScreenClippingHost", "ScreenSketch", "GameBar", "obs64", "ShareX", "audiodg", "SystemSounds" };
-        public static string PlayingApp(string devId)
+        public static string PlayingApp(string devId, out float glosnosc)
         {
+            glosnosc = 1;
             try
             {
                 using var en = new MMDeviceEnumerator(); using var dev = en.GetDevice(devId); var ss = dev.AudioSessionManager.Sessions; string best = null; float bp = 0.003f;   // co 2 s - obiekty COM zwalniane od razu, nie czekają na sprzątanie pamięci
@@ -64,7 +66,7 @@ namespace Velivo
                     using var x = ss[i]; float pk = x.AudioMeterInformation.MasterPeakValue; if (pk <= bp) continue;
                     string n = null; try { n = System.Diagnostics.Process.GetProcessById((int)x.GetProcessID).ProcessName; } catch (Exception) { }
                     if (string.IsNullOrEmpty(n) || Array.Exists(NotApps, x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) continue;   // nagrywanie ekranu i dźwięki systemu to nie „program, który gra”
-                    best = n; bp = pk;
+                    best = n; bp = pk; try { var sv = x.SimpleAudioVolume; glosnosc = sv.Mute ? 0 : sv.Volume; } catch (Exception) { glosnosc = 1; }   // 🔊 suwak tego programu w mikserze Windows (działa PRZED filtrem)
                 }
                 return best;
             }
@@ -149,7 +151,8 @@ namespace Velivo
                         int n = (int)Math.Min(4096, wej - wyj), k = (int)(wyj & (Pier - 1)), a = Math.Min(n, Pier - k);
                         v.ReadArray(128 + (long)k * 8, tmp, 0, a * 2); if (a < n) v.ReadArray(128, tmp, a * 2, (n - a) * 2);
                         // 🔊 suwak odtwarzacza Velivo: przed pomiarem odwrócony (pełny poziom filmu), po wyrównaniu zastosowany (płynnie, bez trzasku)
-                        float pv = plVol, pT = 1 / Math.Max(0.05f, pv);
+                        float pv = Math.Min(plVol, SesVol), pT = 1 / Math.Max(0.05f, pv);   // prawdziwe źródło: przed pomiarem cofnięte ściszenie (odtwarzacz Velivo i mikser Windows), Twoja głośność wraca po wyrównaniu
+                       
                         for (int i = 0; i < n * 2; i += 2) { pre += (pT - pre) * 0.001f; tmp[i] *= pre; tmp[i + 1] *= pre; }
                         Si.Wrzuc(tmp, n); Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
                         for (int i = 0; i < n * 2; i += 2) { post += (pv - post) * 0.001f; tmp[i] *= post; tmp[i + 1] *= post; }

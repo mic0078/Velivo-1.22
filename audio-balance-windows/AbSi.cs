@@ -185,13 +185,14 @@ namespace Velivo
         // szum ciągły (deszcz, silnik), cichy ogon szumu; mowa tylko z rytmem sylab (≥ 4 przejścia głoska dźwięczna ↔ szumowa) – wybuch na tle muzyki to nie mowa
         static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr, double db)
         {
-            int przejscia = 0; bool? st = null;
-            for (int f = 0; f < nr; f++) { if (rms[f] < 0.02) continue; bool sz = zcr[f] > 0.15; if (st != null && sz != st) przejscia++; st = sz; }
+            double sred = 0; for (int f = 0; f < nr; f++) sred += rms[f]; sred /= Math.Max(1, nr);
+            int przejscia = 0; bool? st = null;   // próg względny (część średniej okna), nie bezwzględny – cichy dubbing / cicho nagrany film też ma sylaby
+            for (int f = 0; f < nr; f++) { if (rms[f] < 0.3 * sred) continue; bool sz = zcr[f] > 0.15; if (st != null && sz != st) przejscia++; st = sz; }
             if (przejscia < 4) mowa = Math.Min(mowa, 0.45);
             var srt = new double[nr]; Array.Copy(rms, srt, nr); Array.Sort(srt); double med = srt[nr / 2]; int fm = 0; for (int f = 1; f < nr; f++) if (rms[f] > rms[fm]) fm = f;
             double szczyt = 20 * Math.Log10((rms[fm] + 1e-9) / (med + 1e-9));
             if (mowa < 0.6 && szczyt > 8 && zcr[fm] > 0.15) return (Rodzaj.Efekty, (int)Math.Clamp(50 + (szczyt - 8) * 6, 50, 99));
-            if (mowa < 0.5 && F[3] > 1.5 && (F[2] < 0.8 || db < -30)) return (Rodzaj.Efekty, F[2] < 0.8 ? 70 : 60);
+            if (mowa < 0.5 && F[3] > 1.5 && F[2] < 0.8) return (Rodzaj.Efekty, 70);   // szum ciągły; bez progu głośności – cichy film to nie efekty
             return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + (mowa - 0.5) * 98)) : (Rodzaj.Muzyka, (int)(50 + (0.5 - mowa) * 98));
         }
         // czysta funkcja (testy, stanowisko): same reguły

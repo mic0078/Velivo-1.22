@@ -44,8 +44,34 @@ object MojSerwer {
             override fun getAcceptedIssuers() = arrayOf<X509Certificate>()
         }
         val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
-        val raw = Socket(); raw.connect(InetSocketAddress(host, port), 10000); raw.soTimeout = 30000
-        return (ctx.socketFactory.createSocket(raw, host, port, true) as SSLSocket).apply { startHandshake() }
+        fun przez(h: String, czas: Int, czytaj: Int): SSLSocket {
+            val raw = Socket()
+            try { raw.connect(InetSocketAddress(h, port), czas); raw.soTimeout = czytaj; return (ctx.socketFactory.createSocket(raw, h, port, true) as SSLSocket).apply { startHandshake(); soTimeout = 30000 } }
+            catch (e: Exception) { runCatching { raw.close() }; throw e }
+        }
+        if (fp != null) lan[fp]?.let { l -> try { return przez(l, 1500, 30000) } catch (_: Exception) { lan.remove(fp) } }   // 🏠 w domu wprost na adres serwera w sieci domowej
+        try { return przez(host, 10000, 30000) } catch (e: Exception) {
+            if (fp == null) throw e
+            val l = szukaj(fp) { ip -> runCatching { przez(ip, 400, 2000).close() }.isSuccess } ?: throw e   // adres domu niedostępny (router, VPN) - serwer szukany w sieci domowej po odcisku certyfikatu
+            lan[fp] = l; return przez(l, 3000, 30000)
+        }
+    }
+    // 🏠 serwer w sieci domowej: zapamiętany po odcisku certyfikatu (ten sam serwer pod adresem domu i w domu); w domu bez routera i VPN-ów
+    private val lan = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun szukaj(fp: String, jest: (String) -> Boolean): String? {
+        val moje = runCatching { java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()) }.getOrDefault(emptyList())
+            .filter { runCatching { it.isUp && !it.isLoopback && !it.isVirtual && !it.name.startsWith("tun") }.getOrDefault(false) }
+            .flatMap { java.util.Collections.list(it.inetAddresses) }.filterIsInstance<java.net.Inet4Address>().filter { it.isSiteLocalAddress }
+        if (moje.isEmpty()) return null
+        val wynik = java.util.concurrent.atomic.AtomicReference<String?>()
+        val pula = java.util.concurrent.Executors.newFixedThreadPool(48)
+        try {
+            for (a in moje) { val b = a.address.map { it.toInt() and 255 }
+                for (i in 1..254) { if (i == b[3]) continue; val ip = "${b[0]}.${b[1]}.${b[2]}.$i"
+                    pula.execute { if (wynik.get() == null && jest(ip)) wynik.compareAndSet(null, ip) } } }
+            pula.shutdown(); pula.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
+        } finally { pula.shutdownNow() }
+        return wynik.get()
     }
     private fun head(s: Srv, method: String, path: String): String {
         val ts = (System.currentTimeMillis() / 1000).toString()

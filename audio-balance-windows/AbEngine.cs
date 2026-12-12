@@ -19,7 +19,7 @@ namespace Velivo
         // 📏 jedna prawda dla okna, widżetu i Velivo Monitor: wynik (LUFS z 10 s, jak kafelek WYNIK) i cała zmiana dźwięku (wyrównanie + podbicie i ściszanie kompresora)
         public static double Wynik(AbProcessor p) => p.Out.Gated10 > -70 ? p.Out.Gated10 : p.Out.ShortTerm;
         public static double Zrodlo(AbProcessor p) => p.Raw.Gated10 > -70 ? p.Raw.Gated10 : p.Raw.ShortTerm;
-        public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Params.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
+        public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Teraz.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
         public int DelayMs => !Running || TylkoOdtw ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         public volatile bool Gra;   // dźwięk teraz płynie przez filtr (gdy Windows nic nie gra, pomiary stoją na ostatniej wartości - wskaźniki pokazują wtedy ciszę)
@@ -39,14 +39,14 @@ namespace Velivo
                 Proc.Pre.Hold = Proc.LekHold = Environment.TickCount64 - lekAt < 800;   // lektor czyta (+0,8 s): kompresor, pomiar poziomu i wyrównanie stoją - głos lektora nie jest liczony jako dźwięk filmu
                 try { glosV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Glosnosc", 16).CreateViewAccessor(); float gv = glosV.ReadSingle(0); long ga = glosV.ReadInt64(8); plVol = ga != 0 && Environment.TickCount64 - ga < 3000 && gv >= 0 && gv <= 1.25f ? gv : 1; } catch (Exception) { plVol = 1; }   // 🔊 suwak odtwarzacza Velivo - po wyrównaniu (świeży do 3 s, potem 1)
                 if (laczeV == null) { lacze = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.AudioBalance.Lacze", 16); laczeV = lacze.CreateViewAccessor(); }
-                laczeV.Write(0, Proc.Bypass ? 0f : Proc.Pre.MakeupNowDb * (Proc.Pre.Params.IsEnabled ? 1 : 0) + (float)Proc.GainDb); laczeV.Write(4, (float)Proc.EffTarget); laczeV.Write(8, Environment.TickCount64);
+                laczeV.Write(0, Proc.Bypass ? 0f : Proc.Pre.MakeupNowDb * (Proc.Pre.Teraz.IsEnabled ? 1 : 0) + (float)Proc.GainDb); laczeV.Write(4, (float)Proc.EffTarget); laczeV.Write(8, Environment.TickCount64);
             }
             catch (Exception) { }
         }
         void LekTick()
         {
             if (lekTm == null || !System.Threading.Monitor.TryEnter(this)) return;
-            try { LekPoll(); } finally { System.Threading.Monitor.Exit(this); }
+            try { LekPoll(); Auto.Tick(Proc, (AbSi.Rodzaj)Proc.SiRodzaj, Proc.SiAktywna && Proc.SiRodzaj != 0, Gra); } catch (Exception ex) { App.LogError(ex); } finally { System.Threading.Monitor.Exit(this); }
         }
 
         public static (string id, string name) DefaultOutput()
@@ -161,6 +161,7 @@ namespace Velivo
         //    (Proc: LUFS, kompresor, korektor, VST3, Velivo Sonic SI) go przetwarza i oddaje od razu; filtr Velivo Sonic przepuszcza wtedy cały dźwięk Windows bez zmian.
         //    TRYB B „Cały dźwięk Windows”: ten wątek tylko odpowiada „nie przetwarzam” (odtwarzacz gra bez zmian, całość przetwarza filtr) - zawsze jeden tor, nigdy dwa naraz.
         //    Pamięć: [0] liczba ramek (Velivo), [4] tryb A gotowy (1), [8] znak życia, [16] wynik (1 = przetworzone), od 32 próbki float stereo.
+        public readonly AbAuto Auto = new AbAuto();   // 🤖 FULL AUTO - jeden kontroler nad silnikiem (ten sam dla trybu A i B)
         public volatile bool TylkoOdtw; readonly object procLock = new object(); System.Threading.Thread odtwTh;
         public const int OdtwMax = 48000;
         void Odtw(int gen)

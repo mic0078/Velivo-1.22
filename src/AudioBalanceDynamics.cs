@@ -71,6 +71,9 @@ namespace Velivo
         readonly double fs;
         volatile DynParams prm = new DynParams();
         public DynParams Params { get => prm; set => prm = (value ?? new DynParams()).Clamped(); }
+        volatile DynParams auto;   // 🤖 FULL AUTO: ustawienia kompresora od autopilota (pierwszeństwo przed Twoimi; null - MANUAL, Twoje ustawienia nietknięte)
+        public DynParams Auto { get => auto; set => auto = value?.Clamped(); }
+        public DynParams Teraz => auto ?? prm;   // te, które teraz pracują - dźwięk i wskaźniki z jednego miejsca
         public volatile float CurrentGainReductionDb;   // obecna redukcja (dB, ≤ 0; ujemna też przy ekspanderze) - miernik w oknie
         public volatile float InputDb = -120, OutputDb = -120;   // poziom wykrywania na wejściu i wynik po kompresji (dB) - kropka na wykresie i mierniki
         public volatile float EffExpanderDb = -52;   // próg ciszy w tej chwili (dopasowany do filmu)
@@ -107,7 +110,7 @@ namespace Velivo
         // bufor przeplatany (stereo L/P) albo mono, przetwarzany w miejscu
         public void Process(Span<float> buffer, int channels)
         {
-            var p = prm; if (!p.IsEnabled || channels < 1) return;
+            var p = Teraz; if (!p.IsEnabled || channels < 1) return;
             int frames = buffer.Length / channels;
             for (int f = 0; f < frames; f++)
             {

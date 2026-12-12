@@ -239,6 +239,7 @@ namespace Velivo
         public volatile float CeilingDb = -1;   // limiter True Peak (dBTP)
         public volatile float Volume = 1;       // głośność odtwarzacza (VLC) - liniowo
         public volatile bool EqOn;
+        public volatile float AutoQuiet = -1;   // 🤖 FULL AUTO: podbicie bardzo cichych nagrań ustalone przez autopilota (dB, 0 = wcale); -1 - Twoje ustawienie „Bardzo ciche nagrania”
         public bool QuietOn, QuietNoise; public double QuietMaxDb = 15, QuietNow, QuietBelow = double.NaN, QuietLevel = double.NegativeInfinity;   /* QuietBelow: od jakiego poziomu nagrania (LUFS) uznać je za bardzo ciche - NaN = cel −12 (dawniej na stałe); QuietLevel - zmierzony poziom nagrania */ double noiseFl = -60; int nfN;   // 🔈 bardzo ciche nagrania: włączone, ile najwięcej ponad limit trybu, ile teraz
         public bool NoVst;   // poprawianie pliku (osobny obiekt) - bez wtyczek VST3, które gra właśnie dźwięk Windows
         public volatile bool Bypass;          // ⏻ jeden przycisk: całe przetwarzanie wyłączone (ustawienia zostają)
@@ -311,7 +312,7 @@ namespace Velivo
         }
         volatile bool newReq;
         // 🧠 nauka (AbLearn): poziom startowy, mnoznik szybkiego sciszania i przesuniecie celu dla tego zrodla - ustawiane przed NewMedia
-        public volatile float SeedLevDb = float.NaN, FastMul = 1, TargetAdj = 0;
+        public volatile float SeedLevDb = float.NaN, FastMul = 1, TargetAdj = 0, AutoTarget = 0;   /* AutoTarget - 🤖 FULL AUTO: przesunięcie celu dla dobrze zrealizowanego materiału (0 w MANUAL) */
         public double FastMinDb;                    // najglebsze chwilowe sciszenie od ostatniego odczytu (reklamy)
         public void NewMedia() => newReq = true;   // z wątku okna - wykonane w wątku dźwięku przed kolejnym kawałkiem
         // 🎬 trzymanie ustalonego poziomu (właściciel 2026-12-08: „ma maksymalnie trzymać się ustalonego LUFS”): w obrębie jednego programu cichszy fragment
@@ -368,7 +369,7 @@ namespace Velivo
             if (eqDirty) { lock (eqDb) for (int i = 0; i < 10; i++) eq[i] = AbBiquad.Peak(Fs, EqFreq[i], 1.41, eqDb[i]); eqDirty = false; }
             double Tg = Target;
             if (Tg >= -0.5) Tg = -23;   // Auto = -23 LUFS (EBU R128): stały punkt odniesienia - ciche w górę, głośne w dół, bez stałego podbijania całości
-            Tg += TargetAdj; if (SiAktywna) Tg += SiAdj; EffTarget = Tg; bool si = SiAktywna; int siR = si ? SiRodzaj : 0; var pr = Profile; Pre.AutoTargetDb = float.NaN; Pre.RefDb = pr != null ? (float)Tg : float.NaN;   /* 🎚 próg automatyczny kompresora liczony od celu LUFS (stały), nie od ruchomej średniej filmu - konsultacja GPT/Gemini 2026-11-24 */   /* kompresor stoi PO wyrównaniu LUFS - nie goni już celu (dublował pracę: dialog 7 dB ponad cel, wybuch równy dialogowi) */
+            Tg += TargetAdj + AutoTarget; if (SiAktywna) Tg += SiAdj; EffTarget = Tg; bool si = SiAktywna; int siR = si ? SiRodzaj : 0; var pr = Profile; Pre.AutoTargetDb = float.NaN; Pre.RefDb = pr != null ? (float)Tg : float.NaN;   /* 🎚 próg automatyczny kompresora liczony od celu LUFS (stały), nie od ruchomej średniej filmu - konsultacja GPT/Gemini 2026-11-24 */   /* kompresor stoi PO wyrównaniu LUFS - nie goni już celu (dublował pracę: dialog 7 dB ponad cel, wybuch równy dialogowi) */
             // tło: fragment ponad 22 dB cichszy niż średnia tego filmu (szum, ambient, pauza) nie jest podbijany - regulator czeka (raz na bufor)
             double bgGate = pr == null ? -99 : Tg + pr.Gate, film = !FilmLong && tvP < 0 ? tvP : In.Integrated;   /* TV: tło liczone od poziomu kanału z ostatnich ok. 30 s */ if (pr != null && film > -70) bgGate = Math.Max(bgGate, film - 22); double qB = double.IsNaN(QuietBelow) ? Tg - 12 : QuietBelow; QuietLevel = film; if (pr != null && QuietOn && film > -70 && film < qB) bgGate = Math.Min(bgGate, film - 10);   /* 🔈 skrajnie ciche nagranie: bramka tła od poziomu samego nagrania - inaczej przy celu -14 całość (-46) była „tłem” i nic nie podciągało */ bool eqOn = EqOn; double ceil = Math.Pow(10, CeilingDb / 20), vol = Volume;
             if (double.IsNaN(vol) || vol < 0) vol = 1; else if (vol > 2) vol = 2;
@@ -378,7 +379,7 @@ namespace Velivo
             double relLim = Math.Exp(-1000.0 / (80.0 * Fs));
             int dlg = Dialog; double dMax = dlg == 2 ? 8 : dlg == 1 ? 4 : 0;
             double eC = Math.Exp(-1000.0 / (50.0 * Fs)), dAtt = Math.Exp(-1000.0 / (80.0 * Fs)), dRel = Math.Exp(-1000.0 / (400.0 * Fs));
-            var preP = Pre.Params; bool preOn = preP.IsEnabled;
+            var preP = Pre.Teraz; bool preOn = preP.IsEnabled;
             bool abOn = !(pr == null && !eqOn && dlg == 0 && !preOn);   // Audio Balance coś robi (wyrównywanie, korektor, dialogi albo kompresor)
             LekPath = !Bypass && abOn;
             float[] raw = null;   // oryginał filmu sprzed wtyczek VST3 - do wskaźników „źródło” i widma
@@ -482,7 +483,7 @@ namespace Velivo
                     {
                         bool fl = pr.Name == "auto-normal" && (FilmLong || tvP < 0); double dz = fl ? 1 : pr.Dead, am = fl ? 1 : pr.Amount;   // film w Normal: cała różnica, strefa ±1 dB (stabilne dzięki pomiarowi z całego filmu); TV - jak dotąd
                         double dev = Tg - basis; dev = Math.Sign(dev) * Math.Max(0, Math.Abs(dev) - dz);   // strefa komfortu wokół punktu odniesienia = głośność prawidłowa, bez zmian
-                        double xb = QuietOn && film > -70 && film < qB ? Math.Min(Math.Min(12, QuietMaxDb), Math.Max(0, Tg - film - pr.MaxBoost)) : 0;   /* najwyżej +12 dB ponad limit trybu - +24 wyciągało szum */   // tyle ponad limit trybu, ile brakuje do celu (dawniej Tg−12−film: przy progu z ustawień mogło wyjść 0)
+                        float qa = AutoQuiet; double xb = (qa >= 0 ? qa > 0 : QuietOn && film < qB) && film > -70 ? Math.Min(Math.Min(12, qa >= 0 ? qa : QuietMaxDb), Math.Max(0, Tg - film - pr.MaxBoost)) : 0;   /* najwyżej +12 dB ponad limit trybu - +24 wyciągało szum */   // tyle ponad limit trybu, ile brakuje do celu (dawniej Tg−12−film: przy progu z ustawień mogło wyjść 0)
                         QuietNoise = false;   // 🔈 bez „bezpiecznika szumu”: liczył szum z najcichszych chwil nagrania i po kilkudziesięciu sekundach zjeżdżał z podbiciem do 0 (działało chwilę i przestawało); tło i tak nie jest podbijane (bramka 10 dB pod poziomem nagrania), szum wycisza ekspander kompresora
                         double want = Math.Max(-pr.MaxCut, Math.Min(pr.MaxBoost + xb, am * dev)); QuietNow = Math.Max(0, want - pr.MaxBoost);
                         if (pr.LimitOnly) want = Math.Min(0, want);

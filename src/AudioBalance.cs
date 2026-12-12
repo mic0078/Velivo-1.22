@@ -16,6 +16,50 @@ namespace Velivo
     // wyrównywanie, kompresor, limiter True Peak, korektor) → wyjście Windows (waveOut). Bez drugiego dekodowania i drugiego odtwarzacza.
     // Synchronizacja: VLC podaje dla każdego kawałka czas odtworzenia (pts w zegarze libVLC); kawałek trafia do karty dźwiękowej tak,
     // żeby zabrzmiał w tej chwili (kolejka w karcie + wyprzedzenie limitera), spóźnione są pomijane, a wcześniejsze czekają.
+    // 🎬 Audio Balance for Windows w trybie A („Tylko odtwarzacz”): kawałek filmu (pełny poziom, przed głośnością) idzie do tamtego programu przez pamięć
+    //    współdzieloną i wraca przetworzony jego silnikiem (LUFS, kompresor, korektor, VST3, Velivo Sonic SI - jedne ustawienia), głośność odtwarzacza stosowana tutaj;
+    //    w trybie B albo gdy tamten program nie odpowiada - false (dźwięk jak dotąd). Przejście między torami przenika się 20 ms (bez trzasku).
+    sealed class AbZdalnie
+    {
+        System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _v; EventWaitHandle _zad, _got; long _probaAt; bool _bylo; double _vS = 1, _ratio = 1; float[] _raw = new float[0];
+        const int Max = 48000, Fade = 960;
+        public bool Przetworz(float[] d, int n, AbProcessor p)
+        {
+            bool ok = false;
+            if (n > 0 && n <= Max && MainWindow.AbWinActive)
+                try
+                {
+                    if (_v == null && Environment.TickCount64 - _probaAt > 2000)
+                    {
+                        _probaAt = Environment.TickCount64;
+                        _v = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Odtw").CreateViewAccessor();
+                        _zad = EventWaitHandle.OpenExisting(@"Local\Velivo.AudioBalance.OdtwZadanie"); _got = EventWaitHandle.OpenExisting(@"Local\Velivo.AudioBalance.OdtwGotowe");
+                    }
+                    if (_v != null && _v.ReadInt32(4) == 1 && Environment.TickCount64 - _v.ReadInt64(8) < 1500)
+                    {
+                        if (_raw.Length < n * 2) _raw = new float[n * 2];
+                        Array.Copy(d, _raw, n * 2);
+                        _got.WaitOne(0); _v.Write(0, n); _v.WriteArray(32, d, 0, n * 2); _zad.Set();
+                        if (_got.WaitOne(250) && _v.ReadInt32(16) == 1) { _v.ReadArray(32, d, 0, n * 2); ok = true; }
+                        else Array.Copy(_raw, d, n * 2);
+                    }
+                }
+                catch (Exception) { try { _v?.Dispose(); _zad?.Dispose(); _got?.Dispose(); } catch (Exception) { } _v = null; _zad = null; _got = null; }   // starsze Audio Balance for Windows albo zamknięte - jak dotąd
+            if (ok != _bylo)
+            {   // przejście tor lokalny ↔ Audio Balance for Windows: przenikanie (oba stany mają ten sam poziom filmu - bez skoku)
+                if (!ok) { _bylo = false; int m = Math.Min(Fade, n); for (int i = 0; i < m; i++) { float g = (float)(_ratio + (1 - _ratio) * (i + 1) / m); d[2 * i] *= g; d[2 * i + 1] *= g; } return false; }   // z poziomu przetworzonego płynnie do oryginału
+                int k = Math.Min(Fade, n); for (int i = 0; i < k; i++) { float f = (i + 1) / (float)k; d[2 * i] = _raw[2 * i] * (1 - f) + d[2 * i] * f; d[2 * i + 1] = _raw[2 * i + 1] * (1 - f) + d[2 * i + 1] * f; }
+                _bylo = true;
+            }
+            if (!ok) return false;
+            double sr = 1e-12, so = 1e-12; for (int i = 0; i < n * 2; i++) { sr += _raw[i] * (double)_raw[i]; so += d[i] * (double)d[i]; }
+            if (sr > 1e-7) _ratio = Math.Clamp(Math.Sqrt(so / sr), 0.1, 10);   // stosunek poziomu - do przenikania przy powrocie na tor lokalny
+            double vol = p.Volume, kV = 1 - Math.Exp(-1.0 / (0.08 * AbProcessor.Fs));   // głośność odtwarzacza po przetwarzaniu (wygładzona ok. 80 ms, jak w silniku)
+            for (int i = 0; i < n; i++) { _vS += (vol - _vS) * kV; d[2 * i] = (float)(d[2 * i] * _vS); d[2 * i + 1] = (float)(d[2 * i + 1] * _vS); }
+            Interlocked.Add(ref p.Frames, n); p.Active = true;
+            return true;
+        }
+    }
     sealed class AbOutput : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)] struct WaveFormat { public ushort Tag, Channels; public uint Rate, BytesPerSec; public ushort Align, Bits, Size; }
@@ -179,7 +223,7 @@ namespace Velivo
                     else
                     {
                         long pBefore = Interlocked.Read(ref Proc.Frames);
-                        Proc.Process(c.Data, c.Frames);
+                        if (!_zdalnie.Przetworz(c.Data, c.Frames, Proc)) Proc.Process(c.Data, c.Frames);   // 🎬 tryb „Tylko odtwarzacz” Audio Balance for Windows: ten sam silnik i Twoje ustawienia stamtąd
                         lock (_segs) { _segs[_segI & 511] = new Seg { W = _written, P = pBefore, N = c.Frames }; _segI++; }
                         WriteFrames(c.Data, c.Frames, ref pcm);
                     }
@@ -196,6 +240,7 @@ namespace Velivo
             }
         }
 
+        readonly AbZdalnie _zdalnie = new AbZdalnie();
         // jeden bufor karty: probki (albo cisza, gdy data == null); karta gra bufory po kolei bez przerw
         void WriteFrames(float[] data, int frames, ref short[] pcm)
         {

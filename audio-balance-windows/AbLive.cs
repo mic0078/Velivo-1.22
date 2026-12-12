@@ -115,7 +115,7 @@ namespace Velivo
                 double wd = siBar.ActualWidth / siR.Length; int hp = si.HistPos;
                 for (int i = 0; i < siR.Length; i++) { int j = (hp + i * 5) % si.Hist.Length; siR[i].Width = Math.Max(0, wd - 0.5); siR[i].Height = 8; Canvas.SetLeft(siR[i], i * wd); siR[i].Fill = SiKol[Math.Min(4, (int)si.Hist[j])]; }
             }
-            var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.ShortTerm > -69, proc = live && !p.Bypass;   // w ciszy „–” zamiast mylących liczb; „Bez przetwarzania” – bez korekty (dźwięk idzie bez zmian)
+            var p = eng.Proc; bool live = eng.Running && eng.Gra && p.Raw.Momentary > -60, proc = eng.Aktywny;   // w ciszy „–” zamiast mylących liczb; „Bez przetwarzania” – bez korekty (dźwięk idzie bez zmian)
             double src = AbEngine.Zrodlo(p), outp = AbEngine.Wynik(p),   /* poziom z 10 s (jak w Velivo) - to, co trzyma wyrównanie; 3 s skakało z każdą sceną */ g = AbEngine.Korekta(p), gr = p.Pre.Params.IsEnabled ? p.Pre.CurrentGainReductionDb : 0;
             Set(srcB, live ? (src + 60) / 60 : 0, live ? src.ToString("0.0") : "–");
             if (live && !proc) outp = src; Set(outB, live ? (outp + 60) / 60 : 0, live ? outp.ToString("0.0") : "–");
@@ -143,7 +143,7 @@ namespace Velivo
             {
                 hLast = DateTime.UtcNow;
                 Array.Copy(hIn, 1, hIn, 0, HN - 1); Array.Copy(hG, 1, hG, 0, HN - 1); Array.Copy(hGr, 1, hGr, 0, HN - 1);
-                bool on = eng.Running && eng.Gra && p.Raw.ShortTerm > -69 && !p.Bypass; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
+                bool on = eng.Aktywny; hG[HN - 1] = on ? p.GainDb : 0; hGr[HN - 1] = on && p.Pre.Params.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb) : 0; Array.Copy(hOut, 1, hOut, 0, HN - 1);
                 hIn[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Raw.Momentary) : -70; hOut[HN - 1] = on || eng.Gra ? Math.Max(-70, p.Out.Momentary) : -70;
                 double hw = hist.ActualWidth, hh = hist.ActualHeight, ph = hh - GB - GT, pw = hw - GL; double Y(double d) => GT + (-Math.Max(-60, Math.Min(0, d))) / 60 * ph;
                 var a1 = new PointCollection(HN); var a2 = new PointCollection(HN);

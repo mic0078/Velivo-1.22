@@ -74,6 +74,32 @@ namespace Velivo
             }
             catch (Exception) { Put("filtr-odmowa", "1"); Status(); status.Text = L.T("● Filtr Velivo nie został włączony (odmowa w oknie Windows) – możesz go włączyć przyciskiem niżej"); status.Foreground = Dim; }
         }
+        // 🗑 Velivo Sonic wypięty ze wszystkich głośników (ten sam pomocnik co przy wpinaniu, jedno „Tak” administratora) - także wersja ze sklepu, której odinstalowanie filtra nie usuwa
+        void FiltrUsun()
+        {
+            var f = FiltrInstalator; if (f == null) return;
+            if (!Pytaj(L.T("Usunąć Velivo Sonic?"), L.T("Velivo Sonic zostanie wypięty ze wszystkich głośników i słuchawek. Dźwięk Windows wróci do stanu sprzed instalacji, a Audio Balance przestanie go poprawiać.\n\nWindows zapyta raz o zgodę administratora. Włączysz go z powrotem przyciskiem „Włącz Velivo Sonic”."), L.T("🗑 Usuń"))) return;
+            try
+            {
+                var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--usun-wszystkie") { UseShellExecute = true, Verb = "runas" });
+                status.Text = L.T("● Usuwam Velivo Sonic…"); status.Foreground = Dim;
+                System.Threading.Tasks.Task.Run(() => p?.WaitForExit()).ContinueWith(_ => win.Dispatcher.BeginInvoke(new Action(() => { Put("filtr-odmowa", "1"); App.LogInfo("Velivo Sonic usunięty z głośników"); eng.Stop(); StartEngine(); })));   // bez samoczynnego wpinania przy następnym starcie
+            }
+            catch (Exception) { Status(); }   // odmowa w oknie Windows - nic się nie zmienia
+        }
+        // pytanie w oknie Velivo (zamiast szarego okna Windows): tytuł, opis, przycisk czynności i Anuluj
+        bool Pytaj(string tytul, string tekst, string ok)
+        {
+            var w = new Window { Title = "Velivo Audio Balance", Owner = win, Topmost = win?.Topmost == true, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var p = new StackPanel { Margin = new Thickness(18), MaxWidth = 440 };
+            p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+            p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
+            bool res = false; var bw = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var bn = Mk(L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 8, 0); bw.Children.Add(bn);
+            var by = Mk(ok, () => { res = true; w.Close(); }); Grozny(by); bw.Children.Add(by); p.Children.Add(bw);
+            w.Content = p; w.ShowDialog(); return res;
+        }
+        static void Grozny(Button b) { b.Background = new SolidColorBrush(Color.FromRgb(0x5A, 0x2A, 0x34)); if (b.Content is TextBlock t) t.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xD7, 0xDC)); }   // czynność nieodwracalna - przygaszona czerwień
         void StartEngine()
         {
             eng.Start();
@@ -437,7 +463,7 @@ namespace Velivo
             p.Pre.Params = p == eng.Proc ? MainWindow.AbPreTeraz() : MainWindow.AbPreDef();   // dźwięk Windows: własne ustawienia grającego programu albo domyślny (zmiana innego ustawienia nie może ich kasować); plik - domyślny
         }
 
-        TextBlock filtrTxt;
+        TextBlock filtrTxt, sonicSt; Button sonicUsun;
         TextBlock status, velivoTxt; AbLive live; Border setupBox;
         // własny wygląd przycisku: tekst zawsze czytelny (zwykły szablon Windows robi biały przycisk po najechaniu)
         static readonly ControlTemplate BtnTpl = MkTpl();
@@ -540,6 +566,15 @@ namespace Velivo
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
             { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
+            {   // 🗑 Velivo Sonic: stan i usunięcie (w obu wersjach - ze sklepu i z instalatora)
+                var sep = new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 14, 0, 10) }; sets.Children.Add(sep);
+                var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var lb = new TextBlock { Text = "Velivo Sonic", Foreground = Dim, VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(lb);
+                sonicSt = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }; Grid.SetColumn(sonicSt, 1); g.Children.Add(sonicSt);
+                var ub = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(ub); ub.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(ub, 2); g.Children.Add(ub); sonicUsun = ub;
+                sets.Children.Add(g);
+                sets.Children.Add(new TextBlock { Text = L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją."), Foreground = Dim, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(104, 4, 0, 0) });
+            }
             var lower = new Grid(); lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) }); lower.ColumnDefinitions.Add(new ColumnDefinition());
             var c2 = Card(sets); c2.Margin = new Thickness(0, 0, 10, 0); var c4 = Card(EqPanel()); c4.Margin = new Thickness(0); Grid.SetColumn(c4, 1);
             lower.Children.Add(c2); lower.Children.Add(c4);
@@ -647,6 +682,7 @@ namespace Velivo
         {
             bool wpiety = AbEngine.FiltrZainstalowany() && AbEngine.FiltrWpiety();
             setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
+            if (sonicSt != null) { sonicSt.Text = wpiety ? L.T("● wpięty w głośniki") : L.T("● niewpięty"); sonicSt.Foreground = wpiety ? Ok : Dim; sonicUsun.IsEnabled = wpiety && FiltrInstalator != null; }
             if (!wpiety) { status.Text = L.T("● Velivo Sonic nie jest wpięty – kliknij, aby włączyć"); status.ToolTip = status.Text; status.Foreground = Ostrz; }
             else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
             else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }

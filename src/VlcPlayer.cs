@@ -137,6 +137,30 @@ namespace Velivo
             }
         }
         internal static string ChannelsName(uint ch) { return ch == 1 ? "mono" : ch == 2 ? "stereo" : ch == 6 ? "5.1" : ch == 8 ? "7.1" : ch + "ch"; }
+        // ⓘ jakość tego, co teraz gra (pasek informacji): obraz - rozdzielczość, kodek, klatki, przepływność; dźwięk - kodek, kanały, częstotliwość
+        static string JakoscStrumienia(LibVLCSharp.Shared.MediaPlayer mp)
+        {
+            try
+            {
+                var md = mp?.Media; if (md == null) return "";
+                var tr = md.Tracks; uint w = 0, h = 0; mp.Size(0, ref w, ref h);
+                var v = tr.FirstOrDefault(x => x.TrackType == TrackType.Video); int aId = mp.AudioTrack;
+                var a = tr.FirstOrDefault(x => x.TrackType == TrackType.Audio && x.Id == aId); if (a.TrackType != TrackType.Audio) a = tr.FirstOrDefault(x => x.TrackType == TrackType.Audio);
+                if (h == 0 && v.TrackType == TrackType.Video) { w = v.Data.Video.Width; h = v.Data.Video.Height; }
+                var obraz = new List<string>();
+                if (h > 0) obraz.Add((h >= 2000 ? "4K" : h >= 1000 ? "FHD" : h >= 700 ? "HD" : "SD") + " " + w + "×" + h);
+                if (v.TrackType == TrackType.Video)
+                {
+                    obraz.Add(CodecName(v.Codec));
+                    if (v.Data.Video.FrameRateDen > 0) obraz.Add((v.Data.Video.FrameRateNum / (double)v.Data.Video.FrameRateDen).ToString("0.##") + L.T(" kl/s"));
+                }
+                double kbps = Math.Max(0, md.Statistics.DemuxBitrate) * 8000;
+                if (kbps > 0) obraz.Add(kbps >= 1000 ? (kbps / 1000).ToString("0.0") + " Mb/s" : kbps.ToString("0") + " kb/s");
+                var dzwiek = a.TrackType == TrackType.Audio ? CodecName(a.Codec) + " · " + ChannelsName(a.Data.Audio.Channels) + " · " + (a.Data.Audio.Rate / 1000.0).ToString("0.#") + " kHz" : "";
+                return string.Join("    ", new[] { obraz.Count > 0 ? "🎞 " + string.Join(" · ", obraz.Where(x => x.Length > 0)) : "", dzwiek.Length > 0 ? "🔊 " + dzwiek : "" }.Where(x => x.Length > 0));
+            }
+            catch (Exception) { return ""; }
+        }
 
         // ---------- biblioteka ----------
 
@@ -2792,6 +2816,7 @@ namespace Velivo
                         var left = TimeSpan.FromMilliseconds((len - pos) / Math.Max(0.1, mp.Rate));
                         infoText.Children.Add(ft(FormatTime(pos) + " / " + FormatTime(len) + L.T("  ·  zostało ") + FormatTime((long)left.TotalMilliseconds) + L.T("  ·  koniec o ") + DateTime.Now.Add(left).ToString("HH:mm"), 13.5, FontWeights.Normal, Brushes.Silver));
                     }
+                    { var jq = JakoscStrumienia(mp); if (jq.Length > 0) infoText.Children.Add(ft(jq, 12.5, FontWeights.Normal, Brushes.Silver)); }   // ⓘ jakość obrazu i dźwięku filmu
                     var extra = new List<string>();
                     if (lc.Cues.Count > 0 && lc.File != null) extra.Add(L.T("💬 napisy: ") + System.IO.Path.GetFileName(lc.File));
                     if (_settings.VlcLector && lc.Cues.Count > 0) extra.Add(L.T("🗣 lektor włączony"));
@@ -2821,6 +2846,7 @@ namespace Velivo
                     infoText.Children.Add(tb(meta, 12.5, FontWeights.Normal, Brushes.Silver));
                     if (roomy && !string.IsNullOrEmpty(p0.Desc)) { var d = tb(p0.Desc, 13.5, FontWeights.Normal, Brushes.Gainsboro); d.MaxHeight = 58 * infoK; d.TextTrimming = TextTrimming.WordEllipsis; infoText.Children.Add(d); }
                 }
+                { var jq = JakoscStrumienia(mp); if (jq.Length > 0) infoText.Children.Add(tb(jq, 12.5, FontWeights.Normal, Brushes.Silver)); }   // ⓘ jakość obrazu i dźwięku kanału
                 if (nx != null) infoText.Children.Add(tb("⏭ " + L.T("Następnie: ") + nx.Start.ToString("HH:mm") + "  " + nx.Title, 13.5, FontWeights.SemiBold, Brushes.LightSkyBlue));
                 infoLogo.Source = null;
                 var logo = !string.IsNullOrEmpty(ch.Logo) ? ch.Logo : ByChannel(_iptvIcons, ch);

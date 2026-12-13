@@ -22,7 +22,7 @@ namespace Velivo
             { "● Velivo Sonic działa", "● Velivo Sonic is running" },
             { "● Velivo Sonic nie jest wpięty – kliknij, aby włączyć", "● Velivo Sonic is not attached – click to enable" },
             { "Usunąć Velivo Sonic?", "Remove Velivo Sonic?" },
-            { "Velivo Sonic zostanie wypięty ze wszystkich głośników i słuchawek. Dźwięk Windows wróci do stanu sprzed instalacji, a Audio Balance przestanie go poprawiać.\n\nWindows zapyta raz o zgodę administratora. Włączysz go z powrotem przyciskiem „Włącz Velivo Sonic”.", "Velivo Sonic will be detached from all speakers and headphones. Windows sound returns to how it was before installation, and Audio Balance stops improving it.\n\nWindows will ask once for administrator approval. You can turn it back on with the "Turn on Velivo Sonic" button." },
+            { "Velivo Sonic zostanie wypięty ze wszystkich głośników i słuchawek. Dźwięk Windows wróci do stanu sprzed instalacji, a Audio Balance przestanie go poprawiać.\n\nWindows zapyta raz o zgodę administratora. Włączysz go z powrotem przyciskiem „Włącz Velivo Sonic”.", "Velivo Sonic will be detached from all speakers and headphones. Windows sound returns to how it was before installation, and Audio Balance stops improving it.\n\nWindows will ask once for administrator approval. You can turn it back on with the \"Turn on Velivo Sonic\" button." },
             { "🗑 Usuń", "🗑 Remove" },
             { "● Usuwam Velivo Sonic…", "● Removing Velivo Sonic…" },
             { "🗑 Usuń Velivo Sonic", "🗑 Remove Velivo Sonic" },

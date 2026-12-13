@@ -566,15 +566,7 @@ namespace Velivo
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
             { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
-            {   // 🗑 Velivo Sonic: stan i usunięcie (w obu wersjach - ze sklepu i z instalatora)
-                var sep = new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 14, 0, 10) }; sets.Children.Add(sep);
-                var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var lb = new TextBlock { Text = "Velivo Sonic", Foreground = Dim, VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(lb);
-                sonicSt = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }; Grid.SetColumn(sonicSt, 1); g.Children.Add(sonicSt);
-                var ub = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(ub); ub.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(ub, 2); g.Children.Add(ub); sonicUsun = ub;
-                sets.Children.Add(g);
-                sets.Children.Add(new TextBlock { Text = L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją."), Foreground = Dim, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(104, 4, 0, 0) });
-            }
+
             var lower = new Grid(); lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) }); lower.ColumnDefinitions.Add(new ColumnDefinition());
             var c2 = Card(sets); c2.Margin = new Thickness(0, 0, 10, 0); var c4 = Card(EqPanel()); c4.Margin = new Thickness(0); Grid.SetColumn(c4, 1);
             lower.Children.Add(c2); lower.Children.Add(c4);
@@ -617,7 +609,12 @@ namespace Velivo
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
             siReak = T(Dim, 11); siNauka = T(Dim, 11);
             var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI się nauczyła (programy, filmy, kanały, rozpoznawanie, Twoje cele)?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa całą naukę SI: statystyki, model rozpoznawania i Twoje cele dla programów."));
-            z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
+            {   // 🗑 obok nauki: stan Velivo Sonic i usunięcie go z głośników (w obu wersjach - ze sklepu i z instalatora)
+                var r = new StackPanel { Orientation = Orientation.Horizontal }; z.Margin = new Thickness(0, 0, 16, 0); r.Children.Add(z);
+                sonicSt = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }; r.Children.Add(sonicSt);
+                var ub = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(ub); r.Children.Add(ub); sonicUsun = ub;
+                p.Children.Add(r);
+            }
             eng.Si.Wczytaj(); eng.Si.WczytajCele(); return p;
         }
         static double SiCzas(double[] a) => a[1] + a[2] + a[3] + a[4];   // sekundy słuchania (bez poprawki i poziomu z nauki)

@@ -5,7 +5,7 @@
    ```
    Name=… (Package/Identity/Name)
    Publisher=CN=… (Package/Identity/Publisher – ten sam co Echo Sync)
-   PublisherName=MichAel 0078
+   PublisherName=Velivo Labs - MichAel
    ```
 3. Zbuduj pakiet (PowerShell w `D:\Velivo 1.24 folder dla claude`): `.\zbuduj-sklep.ps1 -Program Schowek`
    → `build\sklep\Schowek\Velivo-Schowek-1.24.N.0.msix` (kopia w `Velivo-wydania\Sklep\Schowek`).

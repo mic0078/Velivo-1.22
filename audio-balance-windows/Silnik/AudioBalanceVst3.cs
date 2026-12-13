@@ -349,10 +349,11 @@ namespace Velivo
 
         // ---- łańcuch (wspólny dla procesora dźwięku i okna) ----
         public static volatile Plugin[] Chain = Array.Empty<Plugin>();
+        public static volatile bool Zablokowane;   // ⭐ wersja ze sklepu bez Premium - łańcuch zapisany, ale nie działa
         public static volatile bool Active;                 // łańcuch włączony (działa przed Audio Balance)
         public static readonly object Lock = new object();  // blok dźwięku vs zmiana łańcucha w oknie
-        public static int Latency { get { int s = 0; if (Active) foreach (var p in Chain) if (p.On) s += p.Latency; return s; } }
-        public static bool Ready { get { if (!Active) return false; foreach (var p in Chain) if (p.On) return true; return false; } }   // aktywne i choć jedna wtyczka włączona (bez LINQ - wątek dźwięku)
+        public static int Latency { get { int s = 0; if (Active && !Zablokowane) foreach (var p in Chain) if (p.On) s += p.Latency; return s; } }
+        public static bool Ready { get { if (!Active || Zablokowane) return false; foreach (var p in Chain) if (p.On) return true; return false; } }   // aktywne i choć jedna wtyczka włączona (bez LINQ - wątek dźwięku)
         static readonly float[] bl = new float[MaxBlock], br = new float[MaxBlock];
 
         // wątek dźwięku: buf przeplatany stereo; true = przetworzone przez wtyczki

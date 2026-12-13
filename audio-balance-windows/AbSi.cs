@@ -35,7 +35,7 @@ namespace Velivo
         }
         public volatile string Brzmienie;   // 🎚 brzmienie korektora przełączone przez Velivo Sonic (Twój wybór dla tej treści)
         public bool Oszczednie => spozN >= 2 && Environment.TickCount64 - spozOd < 60000;   // 🎚 filtr spóźnia się – SI ustępuje mu miejsca
-        public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : "SI: " + Znak(Teraz) + " " + Pewnosc + " %";
+        public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : L.T("SI: ") + Znak(Teraz) + " " + Pewnosc + " %";
         // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie
         public volatile string Program;   // ustawiane z okna (co gra)
         public volatile string Profil = "";   // 👤 Twój profil i siła (np. film/night) – SI uczy się osobno dla każdego profilu, nie na sztywno

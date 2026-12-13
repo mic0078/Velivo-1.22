@@ -1,7 +1,7 @@
 ==== POLISH (Poland) ====
 
 [Description]
-Velivo Schowek łączy Twoje komputery i telefon w jedną całość: wspólne foldery i wspólny schowek – bez kabli, bez kont i bez ustawiania portów.
+Velivo Clipboard (Velivo Schowek) łączy Twoje komputery i telefon w jedną całość: wspólne foldery i wspólny schowek – bez kabli, bez kont i bez ustawiania portów.
 
 Wspólne foldery:
 • Wskazujesz folder raz – jego zawartość jest taka sama na każdym Twoim komputerze. Nowy, zmieniony albo usunięty plik dochodzi sam.
@@ -23,6 +23,8 @@ W domu i poza domem:
 Dołączanie bez kodów: nowe urządzenie samo znajduje Twój komputer, a Ty potwierdzasz „Tak”.
 
 Prywatność: dane idą wprost między Twoimi urządzeniami, zaszyfrowane kluczem z dołączenia. Bez serwera pośredniczącego, bez konta, bez zbierania danych.
+
+Język: polski i angielski – program wybiera go sam według języka Windows.
 
 [What's new]
 Pierwsze wydanie w Microsoft Store.
@@ -73,6 +75,8 @@ Adding devices without codes: a new device finds your computer by itself and you
 
 Privacy: data goes directly between your devices, encrypted with the key from adding the device. No relay server, no account, no data collection.
 
+Language: English and Polish – chosen automatically from your Windows language.
+
 [What's new]
 First release in the Microsoft Store.
 
@@ -97,7 +101,7 @@ copy paste
 
 
 ==== Submission options → Notes for certification ====
-Velivo Clipboard (Polish name: Velivo Schowek) is a desktop (WPF, .NET Framework 4.8) app that synchronizes folders and the clipboard between the user's own devices. runFullTrust is required because it is a classic desktop app.
+Velivo Clipboard is a desktop (WPF, .NET Framework 4.8) app that synchronizes folders and the clipboard between the user's own devices. runFullTrust is required because it is a classic desktop app.
 Network: it listens on TCP and UDP port 41914 on the local network (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and connects directly to the user's own devices. There is no server of ours and no account. To work away from home it asks the user's own router to forward one port (41941–41949) via UPnP; if the router does not support UPnP, nothing is changed.
 Testing on a single computer: the app starts at the tray icon (left click opens the window). The "Folders" and "Clipboard" features need a second Windows PC (or the Android app) on the same network: install the app on both, accept "Yes" on the first PC when the second one asks to join, then add a shared folder and copy text with Ctrl+C on one PC – it can be pasted on the other.
 Data is stored only on the device (package-private AppData). Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

@@ -1,7 +1,6 @@
 # Velivo Schowek – zgłoszenie do Microsoft Store (krok po kroku)
 
-1. **Partner Center → Apps and games → + New product → MSIX or PWA app** → nazwa **Velivo Schowek** → Reserve.
-   Potem w tym programie: **Product management → Product identity / Manage app names → Reserve another name** → **Velivo Clipboard** (nazwa angielska – paczka ma obie: polski Windows pokazuje „Velivo Schowek”, angielski „Velivo Clipboard”; obie muszą być zarezerwowane, inaczej sklep odrzuci paczkę).
+1. **Partner Center → Apps and games → + New product → MSIX or PWA app** → nazwa **Velivo Clipboard** → Reserve (jedna nazwa dla obu języków; program sam jest po polsku i angielsku).
 2. W nowym programie: **Product identity** → przepisz do pliku `sklep\Schowek\tozsamosc.txt`:
    ```
    Name=… (Package/Identity/Name)
@@ -15,7 +14,7 @@
    - **Properties:** kategoria *Productivity* (albo *Utilities & tools*), Privacy policy URL: `https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html`.
    - **Age ratings:** ankieta IARC – brak treści dla dorosłych, program wymienia pliki tylko między urządzeniami użytkownika (nie jest czatem z obcymi).
    - **Packages:** wgraj plik `.msix` z kroku 3.
-   - **Store listings:** Polski (pl-PL) – nazwa **Velivo Schowek**, English (en-US) – nazwa **Velivo Clipboard**; teksty z `do-wklejenia.txt`, grafiki z folderu `obrazy-sklep` (pl-… dla polskiego, en-… dla angielskiego), zrzuty ekranu (min. 1, najlepiej 4: okno z folderami, schowek, telefon, ustawienia), logo 300×300 z `Assets` w razie potrzeby.
+   - **Store listings:** Polski (pl-PL) i English (en-US), w obu nazwa **Velivo Clipboard**; teksty z `do-wklejenia.txt`, grafiki z folderu `obrazy-sklep`, zrzuty ekranu (min. 1, najlepiej 4: okno z folderami, schowek, telefon, ustawienia), logo 300×300 z `Assets` w razie potrzeby.
    - **Submission options → Notes for certification:** blok „Notes for certification” z `do-wklejenia.txt`.
 5. **Submit to the Store.** Certyfikacja trwa zwykle 1–3 dni robocze.
 

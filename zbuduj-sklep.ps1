@@ -40,15 +40,6 @@ $m = $m.Replace('{NAZWA}', [Security.SecurityElement]::Escape($t['Name'])).Repla
 Write-Host "3/3 Pakiet MSIX..." -ForegroundColor Cyan
 $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if (-not $makeappx) { throw "Brak makeappx.exe (Windows SDK). Zainstaluj: winget install Microsoft.WindowsSDK.10.0.26100" }
-if (Test-Path "sklep\$Program\Strings") {   # nazwa i opis programu po polsku i angielsku (ms-resource w manifeście) - resources.pri z Strings\<język>\Resources.resw
-    Copy-Item "sklep\$Program\Strings" "$pliki\Strings" -Recurse -Force
-    $makepri = Join-Path $makeappx.DirectoryName 'makepri.exe'
-    & $makepri createconfig /cf "$cel\priconfig.xml" /dq pl-PL /pv 10.0.0 /o
-    if ($LASTEXITCODE -ne 0) { throw "makepri createconfig nie powiódł się – komunikat powyżej." }
-    & $makepri new /pr $pliki /cf "$cel\priconfig.xml" /mn "$pliki\AppxManifest.xml" /of "$pliki\resources.pri" /o
-    if ($LASTEXITCODE -ne 0) { throw "makepri nie utworzył resources.pri – komunikat powyżej." }
-    Remove-Item "$pliki\Strings" -Recurse -Force
-}
 $msix = "$cel\Velivo-$Program-$wersja.msix"
 & $makeappx.FullName pack /d $pliki /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx nie spakował pakietu – komunikat powyżej." }

@@ -34,6 +34,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Kopia
+en.Skrot=Velivo Backup
 pl.Auto=Uruchamiaj z Windows (kopia robi się sama wg harmonogramu)
 en.Auto=Start with Windows (backups run on schedule)
 pl.RunApp=Uruchom Velivo Kopia
@@ -45,9 +47,15 @@ Name: "autostart"; Description: "{cm:Auto}"
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Kopia.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Kopia.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Backup.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Backup.lnk"; Languages: pl
+
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKopia.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKopia.exe"
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoKopia.exe"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoKopia.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

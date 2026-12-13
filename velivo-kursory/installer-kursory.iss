@@ -35,6 +35,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Kursory
+en.Skrot=Velivo Cursors
 pl.Auto=Ikona przy zegarze po starcie Windows (wielkość, włącz / przywróć)
 en.Auto=Tray icon after Windows starts (size, on / restore)
 pl.Zastosuj=Od razu włącz kursory Velivo
@@ -49,9 +51,15 @@ Name: "autostart"; Description: "{cm:Auto}"
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Kursory.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Kursory.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Cursors.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Cursors.lnk"; Languages: pl
+
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKursory.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKursory.exe"
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoKursory.exe"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoKursory.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

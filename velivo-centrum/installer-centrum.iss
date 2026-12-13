@@ -34,6 +34,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Centrum
+en.Skrot=Velivo Center
 pl.OdinstNazwa=Odinstaluj Velivo
 en.OdinstNazwa=Uninstall Velivo
 pl.Auto=Uruchamiaj z Windows
@@ -50,6 +52,10 @@ Name: "autostart"; Description: "{cm:Auto}"
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Centrum.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Centrum.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Center.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Center.lnk"; Languages: pl
 ; skrót w drugim języku (instalacja w innym języku niż poprzednio)
 Type: files; Name: "{autodesktop}\Odinstaluj Velivo.lnk"; Languages: en
 Type: files; Name: "{autoprograms}\Odinstaluj Velivo.lnk"; Languages: en
@@ -57,8 +63,8 @@ Type: files; Name: "{autodesktop}\Uninstall Velivo.lnk"; Languages: pl
 Type: files; Name: "{autoprograms}\Uninstall Velivo.lnk"; Languages: pl
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoCentrum.exe"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoCentrum.exe"
 ; 🗑 deinstalator Velivo (wybór programów, kopia danych, porządki) - w Centrum, bez skryptu PowerShell
 Name: "{autodesktop}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 Name: "{autoprograms}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"

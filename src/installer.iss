@@ -7,6 +7,7 @@
 #ifdef Odtwarzacz
   #define Wariant
   #define AppName "Velivo Odtwarzacz"
+  #define AppNameEn "Velivo Player"
   #define Exe "VelivoOdtwarzacz.exe"
   #define Pid "VelivoOdtwarzacz"
   #define Ikona "odtwarzacz.ico"
@@ -16,6 +17,7 @@
 #elif defined(Serwer)
   #define Wariant
   #define AppName "Velivo Serwer filmów"
+  #define AppNameEn "Velivo Movie Server"
   #define Exe "VelivoSerwer.exe"
   #define Pid "VelivoSerwer"
   #define Ikona "serwer.ico"
@@ -25,6 +27,7 @@
 #elif defined(Klawiatura)
   #define Wariant
   #define AppName "Velivo Klawiatura"
+  #define AppNameEn "Velivo Keyboard"
   #define Exe "VelivoKlawiatura.exe"
   #define Pid "VelivoKlawiatura"
   #define Ikona "klawiatura.ico"
@@ -34,6 +37,7 @@
 #elif defined(Przegladarka)
   #define Wariant
   #define AppName "Velivo Przeglądarka"
+  #define AppNameEn "Velivo Browser"
   #define Exe "VelivoPrzegladarka.exe"
   #define Pid "VelivoPrzegladarka"
   #define Ikona "przegladarka.ico"
@@ -42,6 +46,7 @@
   #define OutName "Velivo-Przegladarka-Setup-" + AppVer
 #else
   #define AppName "Velivo"
+  #define AppNameEn "Velivo"
   #define Exe "Velivo.exe"
   #define Pid "Velivo"
   #define Ikona "app.ico"
@@ -101,8 +106,10 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot={#AppName}
+en.Skrot={#AppNameEn}
 pl.KomNazwa=Komunikator Velivo
-en.KomNazwa=Velivo Messenger
+en.KomNazwa=Messenger Velivo
 pl.VelivoRunning=Velivo nadal działa (prawdopodobnie uruchomione jako administrator) i instalator nie może go zamknąć. Zamknij Velivo: ikona przy zegarze → Zakończ (albo Menedżer zadań → Velivo → Zakończ zadanie), potem uruchom instalację ponownie.
 en.VelivoRunning=Velivo is still running (probably started as administrator) and the installer cannot close it. Close Velivo: tray icon → Exit (or Task Manager → Velivo → End task), then run the installation again.
 pl.DesktopIcon=Skrót na pulpicie
@@ -120,7 +127,7 @@ pl.VideoPlayerUnpack=Nie udało się rozpakować odtwarzacza filmów – Velivo 
 en.VideoPlayerUnpack=Could not unpack the video player – Velivo works without it. Run the installer again to retry.
 en.DesktopIcon=Desktop shortcut
 en.ObceKonto=Started as administrator – Velivo will be installed for the account: %1 (not for the account you are working on, if another account’s password was entered).%n%nEach account has its own Velivo. Start the installer with a normal double-click, without “Run as administrator”.%n%nInstall anyway for the account %1?
-en.MessengerIcon=Velivo Messenger desktop shortcut
+en.MessengerIcon=Messenger Velivo desktop shortcut
 pl.Network=Sieć:
 en.Network=Network:
 pl.Firewall=Otwórz porty Velivo w zaporze Windows (polecane) – bez tego rozmowy, pliki i serwer nie działają przez internet ani między komputerami. Windows zapyta raz – kliknij „Tak”.
@@ -186,11 +193,17 @@ Name: "videoplayer\iptv"; Description: "{cm:Iptv}"; Flags: unchecked
 #endif
 
 [InstallDelete]
+#if AppName != AppNameEn
+Type: files; Name: "{autoprograms}\{#AppName}.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\{#AppName}.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\{#AppNameEn}.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\{#AppNameEn}.lnk"; Languages: pl
+#endif
 #ifndef Wariant
 Type: files; Name: "{autoprograms}\Komunikator Velivo.lnk"; Languages: en
 Type: files; Name: "{autodesktop}\Komunikator Velivo.lnk"; Languages: en
-Type: files; Name: "{autoprograms}\Velivo Messenger.lnk"; Languages: pl
-Type: files; Name: "{autodesktop}\Velivo Messenger.lnk"; Languages: pl
+Type: files; Name: "{autoprograms}\Messenger Velivo.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Messenger Velivo.lnk"; Languages: pl
 #endif
 #ifndef Pelny
 ; wspolny .NET (1.23): WSZYSTKIE biblioteki i pliki uruchomieniowe poprzedniej wersji z wbudowanym .NET (~400 plikow System.*, WPF, hostfxr) -
@@ -237,8 +250,8 @@ Source: "{srcexe}"; DestDir: "{app}"; DestName: "Velivo-instalator.exe"; Flags: 
 Source: "{#Ikona}"; DestDir: "{app}"; DestName: "ikona-programu.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"; Tasks: desktopicon
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"; Tasks: desktopicon
 #ifndef Wariant
 ; 💬 sam komunikator - wlasna ikona i osobny identyfikator (po przypieciu wlasna ikona na pasku zadan)
 Name: "{autoprograms}\{cm:KomNazwa}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"

@@ -36,6 +36,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Procesor
+en.Skrot=Velivo Processor
 pl.Auto=Uruchamiaj z Windows
 en.Auto=Start with Windows
 pl.RunApp=Uruchom Velivo Procesor
@@ -50,12 +52,16 @@ Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "PawnIO\*,RyzenAdj\*"; Flags:
 Source: "{#SrcDir}\PawnIO\*"; DestDir: "{app}\PawnIO"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 [InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Procesor.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Procesor.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Processor.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Processor.lnk"; Languages: pl
 ; RyzenAdj z poprzednich wersji (sterownik WinRing0 blokowany przez Defender) - usuwany; plik uruchomionego sterownika usuwa program po jego zatrzymaniu
 Type: filesandordirs; Name: "{app}\RyzenAdj"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoProcesor.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoProcesor.exe"
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoProcesor.exe"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoProcesor.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

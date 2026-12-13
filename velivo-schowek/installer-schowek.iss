@@ -36,6 +36,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Schowek
+en.Skrot=Velivo Clipboard
 pl.Auto=Uruchamiaj z Windows (foldery i schowek synchronizują się w tle)
 en.Auto=Start with Windows (folders and clipboard sync in the background)
 pl.Zapora=Otwórz Velivo Schowek w zaporze Windows (polecane) – bez tego inne komputery nie dostaną plików z tego. Windows zapyta raz – kliknij „Tak”.
@@ -59,9 +61,15 @@ Name: "menu"; Description: "{cm:Menu}"
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Schowek.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Schowek.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Clipboard.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Clipboard.lnk"; Languages: pl
+
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoSchowek.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoSchowek.exe"
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoSchowek.exe"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoSchowek.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

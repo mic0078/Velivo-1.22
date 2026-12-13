@@ -37,6 +37,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.Skrot=Velivo Komunikator
+en.Skrot=Velivo Messenger
 pl.DesktopIcon=Skrót na pulpicie
 pl.Auto=Uruchamiaj razem z Windows (w tle, ikona przy zegarze)
 en.Auto=Start with Windows (in the background, tray icon)
@@ -59,6 +61,10 @@ Name: "autostart"; Description: "{cm:Auto}"
 
 #ifdef WspolnyNet
 [InstallDelete]
+Type: files; Name: "{autoprograms}\Velivo Komunikator.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Velivo Komunikator.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Messenger.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Messenger.lnk"; Languages: pl
 ; wspolny .NET (1.23): wszystkie biblioteki poprzedniej wersji z wbudowanym .NET - stare kopie obok programu blokowaly start
 Type: files; Name: "{app}\*.dll"
 Type: files; Name: "{app}\*.json"
@@ -71,8 +77,8 @@ Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 
 [Icons]
 ; własna ikona i osobny identyfikator - po przypięciu własny przycisk na pasku zadań
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKomunikator.exe"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.KomunikatorApp"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKomunikator.exe"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.KomunikatorApp"; Tasks: desktopicon
+Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoKomunikator.exe"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.KomunikatorApp"
+Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoKomunikator.exe"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.KomunikatorApp"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

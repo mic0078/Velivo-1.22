@@ -156,7 +156,7 @@ namespace VelivoProcesor
             {   // 🧠 regulacja na bieżąco (co sekundę): karta ma tyle zegara, ile program teraz potrzebuje - nic nie jest ustawiane na stałe
                 uz.Enqueue(Math.Max(0, Math.Max(st.Uzycie, st.Wideo))); while (uz.Count > 2) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;   // dekodowanie filmu/TV też liczy się jako praca karty
                 var zap = AppGet(s, Prog); double sufit = !string.IsNullOrEmpty(zap) && zap != "auto" ? Cel(s, zap, st.ZegarMax) : 0; if (sufit <= 0) sufit = st.ZegarMax;   // zapamiętany profil programu = najwyżej tyle
-                string dop = sufit < st.ZegarMax ? Tr(", najwyżej ") + Nazwa_(zap) + " dla " + Prog : "";
+                string dop = sufit < st.ZegarMax ? Tr(", najwyżej ") + Nazwa_(zap) + Tr(" dla ") + Prog : "";
                 if (s.Get("gpu-z-procesorem", "1") == "1" && (s.Obecny == Tryb.Cichy || bateria)) { double c6 = Cel(s, "cichy", st.ZegarMax); if (c6 < sufit) { sufit = c6; dop = bateria ? Tr(", na baterii – jak 🌙 Cichy") : Tr(", procesor w trybie Cichy – karta też"); } }   // 🔗 karta razem z procesorem
                 double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15), tc = s.GetD("gpu-temp", 80), dolT = Math.Min(dol, Math.Round(st.ZegarMax * 0.1 / 15) * 15);   // granica temperatury ważniejsza niż płynność: przy przegrzaniu schodzę poniżej zwykłego minimum
                 if (Prog != ostProg) { ostProg = Prog; prace = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio

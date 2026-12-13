@@ -115,6 +115,15 @@ namespace Velivo
             { "menu Start", "Start menu" },
             { "Menu Start…", "Start menu…" },
             { "Program Files…", "Program Files…" },
+            { "Velivo Kopia", "Velivo Backup" },
+            { "Velivo Procesor", "Velivo Processor" },
+            { "Velivo Kursory", "Velivo Cursors" },
+            { "Velivo Schowek", "Velivo Clipboard" },
+            { "Velivo Centrum", "Velivo Center" },
+            { "Velivo Odtwarzacz", "Velivo Player" },
+            { "Velivo Klawiatura", "Velivo Keyboard" },
+            { "Velivo Przeglądarka", "Velivo Browser" },
+            { "Velivo Komunikator", "Velivo Messenger" },
         };
     }
 }

@@ -204,7 +204,7 @@ namespace MojSync
             Liczniki.Zywe();
             float x, y = 0;
             if (rodzaj == RodzajWykresu.Siec) { x = Liczniki.SiecPobieranie; y = Liczniki.SiecWysylanie; opis = "↓ " + Liczba(x) + " · ↑ " + Liczba(y) + " Mb/s"; }
-            else if (rodzaj == RodzajWykresu.Dysk) { x = Liczniki.DyskOdczyt; y = Liczniki.DyskZapis; opis = "odczyt " + Liczba(x) + Tr(" · zapis ") + Liczba(y) + " MB/s"; }
+            else if (rodzaj == RodzajWykresu.Dysk) { x = Liczniki.DyskOdczyt; y = Liczniki.DyskZapis; opis = Tr("odczyt ") + Liczba(x) + Tr(" · zapis ") + Liczba(y) + " MB/s"; }
             else { x = Liczniki.Cpu; opis = x.ToString("0") + " %"; }
             pos = (pos + 1) % a.Length; a[pos] = x; b[pos] = y;
             InvalidateVisual();

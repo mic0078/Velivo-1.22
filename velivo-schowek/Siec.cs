@@ -96,8 +96,8 @@ namespace VelivoSchowek
         internal static void WyslijJson(Stream s, object o) => Wyslij(s, Gzip(Encoding.UTF8.GetBytes(Json.Serialize(o))));
         internal static byte[] Odbierz(Stream s, int max = 80 << 20)
         {
-            var l = Czytaj(s, 4); int n = BitConverter.ToInt32(l, 0); if (n <= 0 || n > max) throw new IOException("zła ramka");
-            var b = Czytaj(s, n); var k = Velivo.Rdzen.Sesja.Dla(s); return (k != null ? Velivo.Rdzen.Sesja.Odszyfruj(k, b, n) : Odszyfruj(b, n)) ?? throw new IOException("nie od mojego urządzenia");
+            var l = Czytaj(s, 4); int n = BitConverter.ToInt32(l, 0); if (n <= 0 || n > max) throw new IOException(Tr("zła ramka"));
+            var b = Czytaj(s, n); var k = Velivo.Rdzen.Sesja.Dla(s); return (k != null ? Velivo.Rdzen.Sesja.Odszyfruj(k, b, n) : Odszyfruj(b, n)) ?? throw new IOException(Tr("nie od mojego urządzenia"));
         }
         internal static Dictionary<string, object> OdbierzJson(Stream s, int max = 80 << 20) => Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Ungzip(Odbierz(s, max))));
         static byte[] Czytaj(Stream s, int n) { var b = new byte[n]; int o = 0; while (o < n) { int r = s.Read(b, o, n - o); if (r <= 0) throw new EndOfStreamException(); o += r; } return b; }

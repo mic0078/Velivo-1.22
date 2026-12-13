@@ -329,7 +329,7 @@ namespace VelivoMonitor
                     sp.Children.Add(b); return (b, big, small);
                 }
                 var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni, 1.3); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);
-                var k1 = Kaf(Tr("SIEĆ"), lD, lU); var k2 = Kaf("PROCESOR", lG); var k3 = Kaf(Tr("DŹWIĘK"), Zero(64, 14), lGr, lA);
+                var k1 = Kaf(Tr("SIEĆ"), lD, lU); var k2 = Kaf(Tr("PROCESOR"), lG); var k3 = Kaf(Tr("DŹWIĘK"), Zero(64, 14), lGr, lA);
                 wUpd = () =>
                 {
                     k1.b.Visibility = k2.b.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; k3.b.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;

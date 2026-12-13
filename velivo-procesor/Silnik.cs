@@ -332,7 +332,7 @@ namespace VelivoProcesor
             public string Prog { get; set; } public string TrybOpis { get; set; } public double Sr { get; set; } public double Szczyt { get; set; } public double Karta { get; set; } public int N { get; set; }
             public int Prio { get; set; } public bool StudioOn { get; set; } public bool BezPbOn { get; set; } public bool Zawsze;
             public string SrT => Sr.ToString("0") + " %"; public string SzczytT => Szczyt.ToString("0") + " %"; public string KartaT => Karta.ToString("0") + " %"; public string CzasT => Czas(N);
-            public string PrioT => Prio > 0 ? Tr("⬆ Wysoki") : Prio < 0 ? Tr("⬇ Niski") : "–"; public string StudioT => StudioOn ? Tr("🎚 tak") : "–"; public string PbT => BezPbOn ? "nie" : "tak";
+            public string PrioT => Prio > 0 ? Tr("⬆ Wysoki") : Prio < 0 ? Tr("⬇ Niski") : "–"; public string StudioT => StudioOn ? Tr("🎚 tak") : "–"; public string PbT => BezPbOn ? Tr("nie") : Tr("tak");
         }
         public List<ProgInfo> ProgramyDane()
         {

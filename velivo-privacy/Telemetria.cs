@@ -92,10 +92,10 @@ namespace VelivoPrivacy
                 if (Start(s) is not int st) continue;   // usługi nie ma w tym Windows
                 if (st != 4) Sc("config " + s + " start= disabled");
                 try { using var c = new ServiceController(s); if (c.Status != ServiceControllerStatus.Stopped) { c.Stop(); c.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(15)); } } catch (Exception) { }
-                if (Start(s) != 4) bl.Add("usługa " + s + " nie dała się wyłączyć");
+                if (Start(s) != 4) bl.Add(Tr("usługa ") + s + Tr(" nie dała się wyłączyć"));
             }
             foreach (var t in Zadania)
-                if (ZadanieWlaczone(t) == true && Schtasks("/change /tn \"" + t + "\" /disable") != 0) bl.Add("zadanie " + t.Split('\\').Last());
+                if (ZadanieWlaczone(t) == true && Schtasks("/change /tn \"" + t + "\" /disable") != 0) bl.Add(Tr("zadanie ") + t.Split('\\').Last());
             return string.Join("; ", bl);
         }
 
@@ -104,7 +104,7 @@ namespace VelivoPrivacy
         {
             if (!File.Exists(Plik)) return "";
             var bl = new List<string>();
-            JsonObject j; try { j = JsonNode.Parse(File.ReadAllText(Plik)) as JsonObject; } catch (Exception ex) { return "plik stanu sprzed blokady jest uszkodzony: " + ex.Message; }
+            JsonObject j; try { j = JsonNode.Parse(File.ReadAllText(Plik)) as JsonObject; } catch (Exception ex) { return Tr("plik stanu sprzed blokady jest uszkodzony: ") + ex.Message; }
             foreach (var x in j?["rejestr"]?.AsArray() ?? new JsonArray())
             {
                 string kl = (string)x["k"], n = (string)x["n"]; var v = (int?)x["v"];
@@ -119,11 +119,11 @@ namespace VelivoPrivacy
             {
                 string s = (string)x["n"]; var st = (int?)x["start"]; if (st == null || Start(s) == null) continue;
                 Sc("config " + s + " start= " + (st == 2 ? ((int?)x["opozn"] == 1 ? "delayed-auto" : "auto") : st == 3 ? "demand" : st == 4 ? "disabled" : st == 1 ? "system" : "boot"));
-                if (Start(s) != st) bl.Add("usługa " + s);
+                if (Start(s) != st) bl.Add(Tr("usługa ") + s);
                 else if (st == 2) try { using var c = new ServiceController(s); if (c.Status == ServiceControllerStatus.Stopped) c.Start(); } catch (Exception) { }
             }
             foreach (var x in j?["zadania"]?.AsArray() ?? new JsonArray())
-                if ((bool?)x["wl"] == true && ZadanieWlaczone((string)x["n"]) == false && Schtasks("/change /tn \"" + (string)x["n"] + "\" /enable") != 0) bl.Add("zadanie " + ((string)x["n"]).Split('\\').Last());
+                if ((bool?)x["wl"] == true && ZadanieWlaczone((string)x["n"]) == false && Schtasks("/change /tn \"" + (string)x["n"] + "\" /enable") != 0) bl.Add(Tr("zadanie ") + ((string)x["n"]).Split('\\').Last());
             if (bl.Count == 0) try { File.Delete(Plik); } catch (Exception) { }   // przy błędzie stan zostaje - następna próba przywróci resztę
             return string.Join("; ", bl);
         }

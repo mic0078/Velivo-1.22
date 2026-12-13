@@ -136,8 +136,8 @@ namespace MojSync
             if (usunL || usunP)
             {
                 var lista = new List<string>();
-                if (usunL) lista.Add("LEWY:   " + lewy);
-                if (usunP) lista.Add("PRAWY:  " + prawy);
+                if (usunL) lista.Add(Tr("LEWY:   ") + lewy);
+                if (usunP) lista.Add(Tr("PRAWY:  ") + prawy);
                 bool trwale = rbT.IsChecked == true;
                 if (Dlg.Pytaj(this, Tr("Na pewno usunąć z dysku poniższe foldery razem z ich całą zawartością?\n\n") + string.Join("\n", lista) + "\n\n" +
                         (trwale ? Tr("To jest USUWANIE TRWAŁE – bez możliwości cofnięcia.") : Tr("Trafią do Kosza Windows – da się je stamtąd przywrócić.")),
@@ -183,7 +183,7 @@ namespace MojSync
         {
             var wynik = new DecyzjaZnikniete();
             if (!IsVisible) ShowFromTray();
-            var o = Dlg.Nowe(this, "Velivo Echo Sync – po drugiej stronie coś skasowano", 920, 640, true); o.MinWidth = 760; o.MinHeight = 460;
+            var o = Dlg.Nowe(this, Tr("Velivo Echo Sync – po drugiej stronie coś skasowano"), 920, 640, true); o.MinWidth = 760; o.MinHeight = 460;
             var dp = new DockPanel { Margin = new Thickness(16) };
             var nag = S.Txt(lista.Count + (lista.Count == 1 ? Tr(" pozycja zniknęła") : lista.Count < 5 ? Tr(" pozycje zniknęły") : Tr(" pozycji zniknęło")) + Tr(" po drugiej stronie – zadanie „") + t.Name + "”.\n" +
                             Tr("Były przy poprzedniej synchronizacji, teraz ich nie ma. Ktoś je skasował."), 15, S.Uwaga, true, true);
@@ -246,7 +246,7 @@ namespace MojSync
                             (przywracaj ? Tr("Od teraz wszystko, co zniknie po drugiej stronie, będzie automatycznie PRZYWRACANE – bez pytania.")
                                         : Tr("Od teraz każde usunięcie po drugiej stronie będzie automatycznie PRZYJMOWANE (kasowanie także u siebie, z kopią w _SyncArchive) – bez pytania.")) +
                             Tr("\n\nDecyzję możesz w każdej chwili wycofać w ustawieniach zadania (link „Stała decyzja” obok przycisku Zapisz)."),
-                            "Velivo Echo Sync – zapamiętać decyzję?", new[] { Tr("Tak, zapamiętaj"), Tr("Nie, tylko teraz") }, 1, 1) == 0)
+                            Tr("Velivo Echo Sync – zapamiętać decyzję?"), new[] { Tr("Tak, zapamiętaj"), Tr("Nie, tylko teraz") }, 1, 1) == 0)
                     {
                         oryginal.StalaDecyzjaZnikniete = przywracaj ? "przywroc" : "usun";
                         SaveConfig();
@@ -310,7 +310,7 @@ namespace MojSync
                     {
                         string rel = plik.Substring(korzen.Length).TrimStart('\\');
                         if (DaSieOdzyskac(t, rel)) { try { File.Delete(plik); } catch (Exception) { } }
-                        else { uratowane++; log?.Invoke("  URATOWANE: " + rel + Tr(" - ostatnia kopia zniknęła w trakcie decyzji, plik leży w ") + Engine.PendingDir); }
+                        else { uratowane++; log?.Invoke(Tr("  URATOWANE: ") + rel + Tr(" - ostatnia kopia zniknęła w trakcie decyzji, plik leży w ") + Engine.PendingDir); }
                     }
                     foreach (string d in Directory.GetDirectories(korzen, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length))
                         try { if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d); } catch (Exception) { }
@@ -356,17 +356,17 @@ namespace MojSync
                 foreach (var p in Archiwum.Spis(t))
                 {
                     int wiek = (int)(DateTime.Now - p.Kiedy).TotalDays;
-                    paczki.Add(new WierszPaczki { P = p, Chk = new CheckBox(), Kiedy = p.Kiedy.ToString("dd.MM.yyyy HH:mm"), Wiek = wiek <= 0 ? Tr("dziś") : wiek + (wiek == 1 ? Tr(" dzień") : " dni"), Plikow = p.Plikow.ToString(), Rozmiar = FmtSize(p.Bajtow), Folder = p.Sciezka, Kolor = S.Tekst, Waga = FontWeights.Normal });
+                    paczki.Add(new WierszPaczki { P = p, Chk = new CheckBox(), Kiedy = p.Kiedy.ToString("dd.MM.yyyy HH:mm"), Wiek = wiek <= 0 ? Tr("dziś") : wiek + (wiek == 1 ? Tr(" dzień") : Tr(" dni")), Plikow = p.Plikow.ToString(), Rozmiar = FmtSize(p.Bajtow), Folder = p.Sciezka, Kolor = S.Tekst, Waga = FontWeights.Normal });
                 }
                 lv.ItemsSource = null; lv.ItemsSource = paczki;
-                razem.Text = paczki.Count == 0 ? Tr("Archiwum jest puste – nic nie zajmuje miejsca.") : Tr("Razem: ") + paczki.Count + " paczek, " + paczki.Sum(p => p.P.Plikow) + Tr(" plików, ") + FmtSize(paczki.Sum(p => p.P.Bajtow));
+                razem.Text = paczki.Count == 0 ? Tr("Archiwum jest puste – nic nie zajmuje miejsca.") : Tr("Razem: ") + paczki.Count + Tr(" paczek, ") + paczki.Sum(p => p.P.Plikow) + Tr(" plików, ") + FmtSize(paczki.Sum(p => p.P.Bajtow));
             };
             odswiez();
 
             Action<List<PaczkaArchiwum>, string> kasuj = (lista, co) =>
             {
                 if (lista.Count == 0) { Dlg.Info(o, Tr("Nic nie zaznaczono.")); return; }
-                if (Dlg.Pytaj(o, Tr("Usunąć ") + co + "?\n\n" + lista.Count + " paczek, " + lista.Sum(p => p.Plikow) + Tr(" plików, ") + FmtSize(lista.Sum(p => p.Bajtow)) +
+                if (Dlg.Pytaj(o, Tr("Usunąć ") + co + "?\n\n" + lista.Count + Tr(" paczek, ") + lista.Sum(p => p.Plikow) + Tr(" plików, ") + FmtSize(lista.Sum(p => p.Bajtow)) +
                         Tr("\n\nTo jest KASOWANIE TRWAŁE i nieodwracalne.\nPo nim nie da się już cofnąć decyzji objętych tymi paczkami."), Tr("Czyszczenie archiwum"), new[] { Tr("Usuń trwale"), Tr("Anuluj") }, 1, 1, S.Zle) != 0) return;
                 o.Cursor = Cursors.Wait;
                 int n = Archiwum.Usun(lista, AppendLog, out long zwolnione);

@@ -98,7 +98,7 @@ namespace VelivoSchowek
                 ostatni = Skrot(png ?? System.Text.Encoding.UTF8.GetBytes(tekst));   // nasz wpis do schowka Windows nie wraca jako „nowy”
                 Dodaj(new Wpis_ { Typ = typ, Tekst = tekst, Zrodlo = kto }, png, false);
                 if (Ustawienia.OdRazu) DoSchowka(Historia[0]);
-                if (Ustawienia.Dymki) Dymek?.Invoke("📋 Z " + kto + ": " + (typ == "png" ? tekst.ToLowerInvariant() : Krotko(tekst, 60)), Ustawienia.OdRazu ? Tr("Już w schowku – Ctrl+V") : Tr("W historii – kliknij, aby wkleić"));
+                if (Ustawienia.Dymki) Dymek?.Invoke(Tr("📋 Z ") + kto + ": " + (typ == "png" ? tekst.ToLowerInvariant() : Krotko(tekst, 60)), Ustawienia.OdRazu ? Tr("Już w schowku – Ctrl+V") : Tr("W historii – kliknij, aby wkleić"));
             }));
         }
         // 📋 plik od mojego komputera (kopiuj na moje urządzenia) - wpis w historii, w schowku jako plik, dymek
@@ -108,7 +108,7 @@ namespace VelivoSchowek
             ostatni = Skrot(System.Text.Encoding.UTF8.GetBytes(sciezka));
             Dodaj(w, null, false);
             if (Ustawienia.OdRazu) DoSchowka(w);
-            Dymek?.Invoke("📄 Z " + kto + ": " + Path.GetFileName(sciezka.TrimEnd('\\')), (Ustawienia.OdRazu ? Tr("Już w schowku – Ctrl+V wkleja plik · ") : "") + Tr("zapisany w Pobrane\\Velivo Schowek"));
+            Dymek?.Invoke(Tr("📄 Z ") + kto + ": " + Path.GetFileName(sciezka.TrimEnd('\\')), (Ustawienia.OdRazu ? Tr("Już w schowku – Ctrl+V wkleja plik · ") : "") + Tr("zapisany w Pobrane\\Velivo Schowek"));
         }
         internal static string Krotko(string t, int n) { t = (t ?? "").Replace("\r", " ").Replace("\n", " ").Trim(); return t.Length > n ? t.Substring(0, n) + "…" : t; }
 

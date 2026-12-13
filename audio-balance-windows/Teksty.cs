@@ -276,6 +276,11 @@ namespace Velivo
             { "działa", "working" },
             { "zatrzymany", "stopped" },
                         { "Pokaż", "Show" },
-                                                                    };
+                                                                        { "filtr Velivo Sonic spóźnił się ", "Velivo Sonic filter was late " },
+            { " razy w minucie", " times per minute" },
+            { "SI liczyła za długo (", "AI took too long (" },
+            { " ms na 100 ms)", " ms per 100 ms)" },
+            { "Anuluj", "Cancel" },
+        };
     }
 }

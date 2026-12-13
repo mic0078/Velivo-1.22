@@ -371,7 +371,7 @@ namespace MojSync
             int razem = cfg.Tasks.Sum(x => x.CzekaDecyzji), zadan = cfg.Tasks.Count(x => x.CzekaDecyzji > 0);
             btnDecyzjeLista.Content = Tr("❗ Decyzje do podjęcia") + (razem > 0 ? " (" + razem + ")" : "");
             btnDecyzjeLista.Visibility = razem > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (razem > 0) lblDecyzji.Text = Tr("❗ Po drugiej stronie skasowano ") + razem + " pozycji" + (zadan > 1 ? " w " + zadan + " zadaniach" : "") + Tr(" – czekam na Twoją decyzję: przywrócić czy usunąć też u siebie?");
+            if (razem > 0) lblDecyzji.Text = Tr("❗ Po drugiej stronie skasowano ") + razem + Tr(" pozycji") + (zadan > 1 ? Tr(" w ") + zadan + Tr(" zadaniach") : "") + Tr(" – czekam na Twoją decyzję: przywrócić czy usunąć też u siebie?");
             panelDecyzji.BeginAnimation(HeightProperty, new DoubleAnimation(razem > 0 ? 50 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase() });
             OdswiezListeZadan();
         }
@@ -455,7 +455,7 @@ namespace MojSync
                             if (niedostepneLog.TryRemove(t.KluczStanu, out _)) engine.Log("\"" + t.Name + Tr("\" – foldery znowu dostępne, synchronizuję."));
                         }
                         var sw = Stopwatch.StartNew();
-                        engine.Log("=== " + (execute ? "SYNCHRONIZACJA" : "ANALIZA") + ": " + t.Name + "  [" + t.Left + "  " +
+                        engine.Log("=== " + (execute ? Tr("SYNCHRONIZACJA") : Tr("ANALIZA")) + ": " + t.Name + "  [" + t.Left + "  " +
                                    (t.Direction == SyncDirection.LeftToRight ? "→" : t.Direction == SyncDirection.RightToLeft ? "←" : "⇄") +
                                    "  " + t.Right + "]" + (t.Mirror && t.Direction != SyncDirection.TwoWay ? "  LUSTRO" : ""));
                         try
@@ -506,9 +506,9 @@ namespace MojSync
                                 // stała decyzja zadania (zapamiętana w oknie decyzji): od razu, bez okna i bez powiadomienia
                                 DecyzjaZnikniete stala = null;
                                 if (oryginal.StalaDecyzjaZnikniete == "przywroc")
-                                { stala = new DecyzjaZnikniete { Przywroc = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: PRZYWRÓĆ – stosuję bez pytania (") + znikniete.Count + " pozycji)."); }
+                                { stala = new DecyzjaZnikniete { Przywroc = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: PRZYWRÓĆ – stosuję bez pytania (") + znikniete.Count + Tr(" pozycji).")); }
                                 else if (oryginal.StalaDecyzjaZnikniete == "usun")
-                                { stala = new DecyzjaZnikniete { Usun = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: USUŃ TAKŻE – stosuję bez pytania (") + znikniete.Count + " pozycji)."); }
+                                { stala = new DecyzjaZnikniete { Usun = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: USUŃ TAKŻE – stosuję bez pytania (") + znikniete.Count + Tr(" pozycji).")); }
 
                                 if (stala == null && !interactive)
                                 {
@@ -519,7 +519,7 @@ namespace MojSync
                                         zadanieZDecyzja = oryginal;
                                         oryginal.CzekaDecyzji = ile;
                                         OdswiezPasekDecyzji();
-                                        Dymek("Velivo Echo Sync – potrzebna decyzja", Tr("Po drugiej stronie skasowano ") + ile + Tr(" pozycji w zadaniu „") + tt.Name + Tr("”. Kliknij tutaj, żeby zdecydować: przywrócić czy usunąć też u siebie."), System.Windows.Forms.ToolTipIcon.Warning, 15000);
+                                        Dymek(Tr("Velivo Echo Sync – potrzebna decyzja"), Tr("Po drugiej stronie skasowano ") + ile + Tr(" pozycji w zadaniu „") + tt.Name + Tr("”. Kliknij tutaj, żeby zdecydować: przywrócić czy usunąć też u siebie."), System.Windows.Forms.ToolTipIcon.Warning, 15000);
                                     });
                                 }
                                 else
@@ -542,7 +542,7 @@ namespace MojSync
                                         acts.RemoveAll(a => a.Rel == z.Rel && (a.Type == ActionType.Copy || a.Type == ActionType.CreateDir));
                                         acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = z.UsunPoPrawej, Rel = z.Rel, Size = z.Size, Reason = Tr("przyjęte usunięcie z drugiej strony"), TaskName = tt.Name, ZawszeDoArchiwum = true });
                                     }
-                                    if (d.Przywroc.Count > 0) engine.Log(Tr("  Przywracam ") + d.Przywroc.Count + " pozycji.");
+                                    if (d.Przywroc.Count > 0) engine.Log(Tr("  Przywracam ") + d.Przywroc.Count + Tr(" pozycji."));
                                     if (d.Usun.Count > 0) engine.Log(Tr("  Przyjmuję ") + d.Usun.Count + Tr(" usunięć z drugiej strony."));
                                     if (d.Przywroc.Count == 0 && d.Usun.Count == 0) engine.Log(Tr("  Decyzja odłożona - zapytam znowu przy następnej synchronizacji."));
                                     int zostalo = znikniete.Count - d.Przywroc.Count - d.Usun.Count;
@@ -554,7 +554,7 @@ namespace MojSync
                             if (glowny && znikniete.Count == 0 && execute && oryginal.CzekaDecyzji != 0)
                             {
                                 int urat = SprzatnijSchowek(t, s => engine.Log(s));
-                                if (urat > 0) Ui(() => Dymek("Velivo Echo Sync – plik uratowany", urat + Tr(" plik(ów) przetrwało tylko w ") + Engine.PendingDir + Tr(" - ostatnia kopia zniknęła w trakcie decyzji."), System.Windows.Forms.ToolTipIcon.Warning, 15000));
+                                if (urat > 0) Ui(() => Dymek(Tr("Velivo Echo Sync – plik uratowany"), urat + Tr(" plik(ów) przetrwało tylko w ") + Engine.PendingDir + Tr(" - ostatnia kopia zniknęła w trakcie decyzji."), System.Windows.Forms.ToolTipIcon.Warning, 15000));
                                 Ui(() => { oryginal.CzekaDecyzji = 0; OdswiezPasekDecyzji(); });   // sprawa zamknięta
                             }
 
@@ -603,7 +603,7 @@ namespace MojSync
                             {
                                 fullActs[ti] = obrazPo;
                                 if (!background && !multi)   // przy wielu zadaniach drzewa się dokleja - nie mieszamy
-                                { var pokaz = obrazPo; Ui(() => { ShowActions(tt, pokaz, false); lblSummary.Text = "WYKONANO: " + lblSummary.Text; }); }
+                                { var pokaz = obrazPo; Ui(() => { ShowActions(tt, pokaz, false); lblSummary.Text = Tr("WYKONANO: ") + lblSummary.Text; }); }
                             }
 
                             // pamięć skanu pokazuje stan SPRZED kopiowania - nanosimy wykonane akcje (przy błędach/pominięciach: pełny skan następnym razem)
@@ -670,7 +670,7 @@ namespace MojSync
                             Rt(tasks[ti]).ManualSyncAt = DateTime.Now;
                             watchersDirty = true; lastEdit = DateTime.MinValue;
                             if (tasks[ti].IntervalMinutes > 0 || tasks[ti].WatchChanges)
-                                AppendLog(Tr("Automatyka zadania \"") + tasks[ti].Name + Tr("\" została uruchomiona.") + (results[ti].StartsWith("OK") ? "" : "  (mimo " + results[ti] + Tr(" – te pliki spróbuje skopiować przy następnej zmianie)")));
+                                AppendLog(Tr("Automatyka zadania \"") + tasks[ti].Name + Tr("\" została uruchomiona.") + (results[ti].StartsWith("OK") ? "" : Tr("  (mimo ") + WynikTr(results[ti]) + Tr(" – te pliki spróbuje skopiować przy następnej zmianie)")));
                         }
                     }
                     if (changedCfg) { SaveConfig(); UpdateInfo(); }
@@ -743,7 +743,7 @@ namespace MojSync
             AppendLog(Tr("⚠ UWAGA \"") + t.Name + Tr("\": te same pliki (") + common + Tr(") są kopiowane w każdej synchronizacji. Zwykle oznacza to, że po drugiej stronie działa inny program ") +
                       Tr("(własny mechanizm zapisu/synchronizacji bez porządnej obserwacji zmian), który co chwilę nadpisuje te pliki starszą wersją. Reakcja na zmiany w tym zadaniu jest teraz ") +
                       Tr("wygaszona na ") + minut + Tr(" min, żeby nie kopiować bez końca – „Synchronizuj” ręcznie zadziała normalnie. Przykłady: ") + string.Join("; ", example));
-            Dymek("Velivo Echo Sync – zapętlona synchronizacja", "„" + t.Name + "”: " + common + Tr(" plików jest kopiowanych w kółko – inny program cofa zmiany. Automatyka zwolni tempo. Szczegóły w Dzienniku."), System.Windows.Forms.ToolTipIcon.Warning, 8000);
+            Dymek(Tr("Velivo Echo Sync – zapętlona synchronizacja"), "„" + t.Name + "”: " + common + Tr(" plików jest kopiowanych w kółko – inny program cofa zmiany. Automatyka zwolni tempo. Szczegóły w Dzienniku."), System.Windows.Forms.ToolTipIcon.Warning, 8000);
         }
 
         // ================================================================== zamykanie

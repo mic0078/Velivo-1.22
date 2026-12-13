@@ -150,7 +150,7 @@ namespace VelivoCentrum
             try { using (var pr = Process.Start(new ProcessStartInfo(a.Exe, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" + dalej) { UseShellExecute = false })) pr.WaitForExit(); }
             catch (Exception ex) { zapisz(Tr("   błąd: ") + ex.Message); return; }
             for (int i = 0; i < 120 && Jest(); i++) Thread.Sleep(1000);   // deinstalator Inno działa dalej ze swojej kopii w TEMP - czekam, aż wpis zniknie (do 2 min)
-            zapisz(Jest() ? Tr("   nie skończył w 2 min – sprawdź w Ustawienia → Aplikacje") : "   gotowe");
+            zapisz(Jest() ? Tr("   nie skończył w 2 min – sprawdź w Ustawienia → Aplikacje") : Tr("   gotowe"));
         }
 
         // 🧹 tylko resztki Velivo, których program już nie istnieje

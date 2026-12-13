@@ -14,7 +14,7 @@ namespace Velivo
             { "dane są", "data present" },
             { "dane są (program usunięty)", "data present (program removed)" },
             { "Ustawienia systemu", "System settings" },
-            { "które programy Velivo startują z Windows, przypięte w Centrum, ustawienia kopii", "which Velivo programs start with Windows, pinned in Centre, backup settings" },
+            { "które programy Velivo startują z Windows, przypięte w Centrum, ustawienia kopii", "which Velivo programs start with Windows, pinned in Center, backup settings" },
             { "💾 Otwórz Velivo Kopia", "💾 Open Velivo Backup" },
             { "＋ Zrób kopię teraz", "＋ Back up now" },
             { "✕ Zamknij Velivo Kopia", "✕ Close Velivo Backup" },
@@ -70,7 +70,7 @@ namespace Velivo
             { "⚙ Co dzieje się przy przywracaniu", "⚙ What happens when restoring" },
             { "• dane i ustawienia zaznaczonych programów wracają z kopii; ścieżki starego konta (inna nazwa użytkownika) zamieniane same", "• data and settings of the selected programs come back from the backup; old account paths (different user name) are replaced automatically" },
             { "• start z Windows – te same programy Velivo co na starym komputerze (tylko zainstalowane tutaj)", "• start with Windows – the same Velivo programs as on the old computer (only those installed here)" },
-            { "• przypięte w Centrum i ustawienia kopii – jak były", "• pinned in Centre and backup settings – as they were" },
+            { "• przypięte w Centrum i ustawienia kopii – jak były", "• pinned in Center and backup settings – as they were" },
             { "• hasła stron, rozmowy, słownik, konta – gdy podasz hasło albo klucz przeniesienia", "• website passwords, chats, dictionary, accounts – when you give the transfer password or key" },
             { "Nie przenoszę: planu zasilania i limitów BIOS starego komputera, numeru urządzenia w sieci domowej, pamięci podręcznej. Sterowanie mocą w Velivo Procesor (zadanie z uprawnieniami, sterownik PawnIO na AMD) włączasz jednym „Tak” w Velivo Procesor – jak po każdej instalacji. Po przywróceniu najlepiej uruchomić komputer ponownie.", "Not transferred: the old computer's power plan and BIOS limits, the home network device number, cache. Power control in Velivo Processor (elevated task, PawnIO driver on AMD) is enabled with one “Yes” in Velivo Processor – as after every installation. Restarting the computer after restoring is best." },
             { "W folderze ", "In folder " },
@@ -123,6 +123,11 @@ namespace Velivo
             { "wczyta się przy odświeżeniu listy", "loads when the list is refreshed" },
             { "zakładki, hasła, ustawienia, narzędzia", "bookmarks, passwords, settings, tools" },
             { "zapisy pracy programu", "program activity records" },
+            { "Velivo Kopia", "Velivo Backup" },
+            { "Velivo Procesor", "Velivo Processor" },
+            { "Velivo Kursory", "Velivo Cursors" },
+            { "Velivo Schowek", "Velivo Clipboard" },
+            { "Velivo Centrum", "Velivo Center" },
         };
     }
 }

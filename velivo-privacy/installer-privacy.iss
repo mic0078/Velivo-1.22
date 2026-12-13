@@ -72,6 +72,9 @@ Root: HKCU; Subkey: "Software\Velivo Privacy"; ValueType: none; Flags: uninsdele
 [Run]
 Filename: "{app}\VelivoPrivacy.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
+[UninstallDelete]
+Type: files; Name: "{app}\language.txt"
+
 [Code]
 // przed podmianą plików: okno programu zamknięte, usługa zatrzymana (jej blokada znika razem z nią - wraca po instalacji)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -90,6 +93,7 @@ var Code: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
+    SaveStringToFile(ExpandConstant('{app}\language.txt'), ActiveLanguage, False);   // język usługi ochrony (działa jako SYSTEM – nie widzi wyboru użytkownika)
     if not Exec(ExpandConstant('{app}\VelivoPrivacy.exe'), '--zainstaluj', '', SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
     if Code <> 0 then SuppressibleMsgBox(FmtMessage(CustomMessage('UslugaBlad'), [IntToStr(Code)]), mbInformation, MB_OK, IDOK);
   end;

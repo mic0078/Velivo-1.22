@@ -43,6 +43,15 @@ namespace Velivo
             { "Nie udało się: ", "Failed: " },
             { "✔ Kursory Velivo są włączone (", "✔ Velivo cursors are on (" },
             { "Teraz: kursory Windows.", "Now: Windows cursors." },
+            { "Velivo Kopia", "Velivo Backup" },
+            { "Velivo Procesor", "Velivo Processor" },
+            { "Velivo Kursory", "Velivo Cursors" },
+            { "Velivo Schowek", "Velivo Clipboard" },
+            { "Velivo Centrum", "Velivo Center" },
+            { "Velivo Odtwarzacz", "Velivo Player" },
+            { "Velivo Klawiatura", "Velivo Keyboard" },
+            { "Velivo Przeglądarka", "Velivo Browser" },
+            { "Velivo Komunikator", "Velivo Messenger" },
         };
     }
 }

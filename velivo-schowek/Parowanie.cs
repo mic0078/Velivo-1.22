@@ -49,21 +49,21 @@ namespace VelivoSchowek
                     using (var ja = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 })
                     using (var c = new System.Net.Sockets.TcpClient())
                     {
-                        if (!c.ConnectAsync(cel, Siec.Port).Wait(5000)) throw new Exception("komputer " + cel + Tr(" nie odpowiada"));
+                        if (!c.ConnectAsync(cel, Siec.Port).Wait(5000)) throw new Exception(Tr("komputer ") + cel + Tr(" nie odpowiada"));
                         c.ReceiveTimeout = 200000; var s = c.GetStream();
                         var zap = Encoding.UTF8.GetBytes(Siec.Json.Serialize(new Dictionary<string, object> { ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["pub"] = Convert.ToBase64String(ja.PublicKey.ToByteArray()) }));
                         var w = Encoding.ASCII.GetBytes("VSJ1").Concat(new[] { (byte)(zap.Length >> 8), (byte)zap.Length }).Concat(zap).ToArray(); s.Write(w, 0, w.Length); s.Flush();
                         Wyslana = true;
                         Wynik?.Invoke(Tr("Prośba wysłana – kliknij „Tak” na drugim komputerze (okienko „Velivo – prośba o dołączenie”)."), true);
-                        byte[] Czytaj(int n) { var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) throw new Exception("połączenie przerwane"); o += r; } return b; }
-                        int dl = BitConverter.ToInt32(Czytaj(4), 0); if (dl <= 0 || dl > 65536) throw new Exception("zła odpowiedź");
+                        byte[] Czytaj(int n) { var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) throw new Exception(Tr("połączenie przerwane")); o += r; } return b; }
+                        int dl = BitConverter.ToInt32(Czytaj(4), 0); if (dl <= 0 || dl > 65536) throw new Exception(Tr("zła odpowiedź"));
                         var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Czytaj(dl)));
                         if (!(m["ok"] is bool ok && ok)) blad = m.TryGetValue("e", out var e) ? e as string : "odmowa";
                         else
                         {
                             sekret = ja.DeriveKeyMaterial(ECDiffieHellmanCngPublicKey.FromByteArray(Convert.FromBase64String(m["pub"] as string), CngKeyBlobFormat.EccPublicBlob));
                             var key = Odszyfruj(m["c"] as string, m["iv"] as string, m["mac"] as string); sekret = null;
-                            if (key == null) throw new Exception("klucz nieprawidłowy");
+                            if (key == null) throw new Exception(Tr("klucz nieprawidłowy"));
                             Siec.ZapiszWlasny(key);
                             Wynik?.Invoke(Tr("✓ Ten komputer dołączył do Twoich urządzeń Velivo (") + (m["n"] as string) + Tr("). Wspólne foldery i schowek działają."), true); return;
                         }

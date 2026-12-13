@@ -273,7 +273,7 @@ namespace MojSync
             if (col == sortColumn) sortDesc = !sortDesc;
             else { sortColumn = col; sortDesc = col == 2 || col == 3 || col == 4; }   // rozmiar i daty: od największych/najnowszych
             var gv = (GridView)lvActions.View;
-            string[] nazwy = { "Akcja", "Ścieżka", "Rozmiar", "Data w źródle", "Data w celu", "Powód" };
+            string[] nazwy = { Tr("Akcja"), Tr("Ścieżka"), Tr("Rozmiar"), Tr("Data w źródle"), Tr("Data w celu"), Tr("Powód") };
             for (int i = 0; i < gv.Columns.Count; i++) gv.Columns[i].Header = nazwy[i] + (i == col ? (sortDesc ? " ▼" : " ▲") : "");
             RenderForest();
         }
@@ -475,7 +475,7 @@ namespace MojSync
             ComputeSize(root);
             RenderForest();
             string s = (append ? "[" + t.Name + "] " : "") + Summary(acts);
-            if (acts.Count > MaxRows) s += Tr("   (pokazano pierwsze ") + MaxRows + " pozycji)";
+            if (acts.Count > MaxRows) s += Tr("   (pokazano pierwsze ") + MaxRows + Tr(" pozycji)");
             lblSummary.Text = s;
             pasekSummary.Background = Brushes.Transparent;   // świeża analiza/synchronizacja - bez bursztynowego paska historii
         }

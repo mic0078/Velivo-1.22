@@ -85,9 +85,9 @@ namespace VelivoSchowek
                 if (fol == null || Foldery.Wstrzymane || !Directory.Exists(fol.Sciezka)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("wspólny folder jest niedostępny na tym komputerze (usunięty, wstrzymany albo odłączony dysk)") }); return; }
             }
             var baza = Path.GetFullPath(fol != null ? fol.Sciezka : Odbior).TrimEnd('\\');
-            if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = "zła nazwa" }); return; }
+            if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("zła nazwa") }); return; }
             var dst = Path.GetFullPath(Path.Combine(baza, rel.Replace('/', '\\')));
-            if (!dst.StartsWith(baza + "\\", StringComparison.OrdinalIgnoreCase)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = "zła nazwa" }); return; }
+            if (!dst.StartsWith(baza + "\\", StringComparison.OrdinalIgnoreCase)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("zła nazwa") }); return; }
             try { var dr = new DriveInfo(Path.GetPathRoot(baza)); if (dr.AvailableFreeSpace - size < (2L << 30)) { Siec.WyslijJson(s, new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("za mało miejsca na ") + dr.Name }); return; } } catch (Exception) { }
             Directory.CreateDirectory(Path.GetDirectoryName(dst));
             if (m.TryGetValue("pierwszy", out var pw) && pw is bool b1 && b1 && rel.IndexOf('/') < 0) { int i = 2; var d0 = dst; while (File.Exists(dst)) dst = Path.Combine(Path.GetDirectoryName(d0), Path.GetFileNameWithoutExtension(d0) + " (" + i++ + ")" + Path.GetExtension(d0)); }
@@ -104,7 +104,7 @@ namespace VelivoSchowek
             }
             catch (Exception ex) { try { File.Delete(tmp); } catch (Exception) { } Log.Pisz("odbiór " + rel + " od " + kto + ": " + ex.Message); throw; }
             finally { Foldery.Trwa.TryRemove(key, out _); Foldery.Pracuje = !Foldery.Trwa.IsEmpty; }
-            if (fol != null) { Foldery.Popchnij(); Foldery.Dymek?.Invoke("📄 Z " + kto + ": " + Path.GetFileName(dst), Tr("zapisany we wspólnym folderze „") + fol.Nazwa + Tr("” – trafi też na Twoje inne komputery")); return; }
+            if (fol != null) { Foldery.Popchnij(); Foldery.Dymek?.Invoke(Tr("📄 Z ") + kto + ": " + Path.GetFileName(dst), Tr("zapisany we wspólnym folderze „") + fol.Nazwa + Tr("” – trafi też na Twoje inne komputery")); return; }
             // folder: jeden wpis (pierwszy poziom), plik: wpis z tym plikiem
             var gora = rel.IndexOf('/') >= 0 ? Path.Combine(Odbior, rel.Substring(0, rel.IndexOf('/'))) : dst;
             Application.Current.Dispatcher.BeginInvoke(new Action(() => Schowek.PrzyszedlPlik(gora, kto, size)));

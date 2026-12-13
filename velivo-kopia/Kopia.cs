@@ -83,9 +83,9 @@ namespace VelivoKopia
         static bool Uruchom(string args, Window owner)
         {
             var exe = Silnik();
-            if (exe == null) { if (owner != null) MessageBox.Show(owner, Tr("Kopię robi i przywraca Velivo, a nie znalazłem go na tym komputerze (pełne Velivo, Przeglądarka, Odtwarzacz albo Klawiatura). Zainstaluj najpierw pakiet Velivo."), "Velivo Kopia"); return false; }
+            if (exe == null) { if (owner != null) MessageBox.Show(owner, Tr("Kopię robi i przywraca Velivo, a nie znalazłem go na tym komputerze (pełne Velivo, Przeglądarka, Odtwarzacz albo Klawiatura). Zainstaluj najpierw pakiet Velivo."), Tr("Velivo Kopia")); return false; }
             try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); return true; }
-            catch (Exception ex) { if (owner != null) MessageBox.Show(owner, Tr("Nie udało się uruchomić ") + Path.GetFileName(exe) + ": " + ex.Message, "Velivo Kopia"); return false; }
+            catch (Exception ex) { if (owner != null) MessageBox.Show(owner, Tr("Nie udało się uruchomić ") + Path.GetFileName(exe) + ": " + ex.Message, Tr("Velivo Kopia")); return false; }
         }
 
         // ---------- moduły w kopii ----------
@@ -151,7 +151,7 @@ namespace VelivoKopia
         {
             if (KopiaSkladniki.Get("kopia-start-ustawiony") == null) { StartZWindows.Ustaw("VelivoKopia", "\"" + System.Reflection.Assembly.GetEntryAssembly().Location + "\" --zasobnik"); KopiaSkladniki.Set("kopia-start-ustawiony", "1"); }   // kopia sama wymaga programu przy zegarze
             Zbuduj();
-            tray = new System.Windows.Forms.NotifyIcon { Text = "Velivo Kopia", Visible = true };
+            tray = new System.Windows.Forms.NotifyIcon { Text = Tr("Velivo Kopia"), Visible = true };
             try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetEntryAssembly().Location); } catch (Exception) { tray.Icon = System.Drawing.SystemIcons.Application; }
             tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
             var m = new System.Windows.Forms.ContextMenuStrip();
@@ -217,7 +217,7 @@ namespace VelivoKopia
 
         void Zbuduj()
         {
-            win = new Window { Title = "Velivo Kopia", Width = 820, Height = Math.Min(900, SystemParameters.WorkArea.Height - 40), MinWidth = 560, Background = Win, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = Tr("Velivo Kopia"), Width = 820, Height = Math.Min(900, SystemParameters.WorkArea.Height - 40), MinWidth = 560, Background = Win, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kopia.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = zostaje przy zegarze (kopia sama); całkiem - menu ikony
             var dock = new DockPanel();
@@ -225,7 +225,7 @@ namespace VelivoKopia
             var head = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
             var logo = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Background = Grad, Child = new TextBlock { Text = "V", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             head.Children.Add(logo);
-            var title = T("Velivo Kopia", 17, Fg, FontWeights.SemiBold); title.Margin = new Thickness(10, 0, 0, 0); title.VerticalAlignment = VerticalAlignment.Center;
+            var title = T(Tr("Velivo Kopia"), 17, Fg, FontWeights.SemiBold); title.Margin = new Thickness(10, 0, 0, 0); title.VerticalAlignment = VerticalAlignment.Center;
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             tabKopia = Zakladka(Tr("💾 Zrób kopię"), () => Przelacz(true)); tabPrzywroc = Zakladka(Tr("♻ Przywróć"), () => Przelacz(false));
             tabs.Children.Add(tabKopia); tabs.Children.Add(tabPrzywroc); DockPanel.SetDock(tabs, Dock.Right); head.Children.Add(tabs); head.Children.Add(title);
@@ -350,7 +350,7 @@ namespace VelivoKopia
                 bool ok = p[0] == "gotowe"; long len = 0; try { len = new FileInfo(p.ElementAtOrDefault(1) ?? "").Length; } catch (Exception) { }
                 stan.Text = ok ? Tr("✅ Kopia gotowa: ") + Path.GetFileName(p[1]) + " · " + p.ElementAtOrDefault(2) + Tr(" plików · ") + Mb(len) : Tr("❌ Nie udało się: ") + p.ElementAtOrDefault(1);
                 stan.Foreground = ok ? Ok : Hot;
-                if (cicho && !ok) try { tray.ShowBalloonTip(8000, "Velivo Kopia", Tr("Kopia sama nie udała się: ") + p.ElementAtOrDefault(1), System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { }
+                if (cicho && !ok) try { tray.ShowBalloonTip(8000, Tr("Velivo Kopia"), Tr("Kopia sama nie udała się: ") + p.ElementAtOrDefault(1), System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { }
                 OdswiezPlan(); OdswiezKopie();
             };
             poll.Start();
@@ -399,7 +399,7 @@ namespace VelivoKopia
         void Przywroc(string zip)
         {
             if (Silnik() == null) { Uruchom("", win); return; }
-            if (MessageBox.Show(win, Tr("Zamknąć wszystkie programy Velivo i przywrócić kopię\n") + Path.GetFileName(zip) + Tr("?\n\nVelivo zapyta jeszcze o potwierdzenie i – dla kopii z innego komputera – o hasło albo klucz przeniesienia. Po przywróceniu najlepiej uruchomić komputer ponownie."), "Velivo Kopia", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(win, Tr("Zamknąć wszystkie programy Velivo i przywrócić kopię\n") + Path.GetFileName(zip) + Tr("?\n\nVelivo zapyta jeszcze o potwierdzenie i – dla kopii z innego komputera – o hasło albo klucz przeniesienia. Po przywróceniu najlepiej uruchomić komputer ponownie."), Tr("Velivo Kopia"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             stan.Foreground = Dim; stan.Text = Tr("Zamykam programy Velivo…");
             Task.Run(() =>
             {

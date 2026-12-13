@@ -30,7 +30,7 @@ namespace VelivoProcesor
         void OknoAi()
         {
             if (aiWin != null) { aiWin.Activate(); return; }
-            aiWin = new Window { Title = "Velivo Procesor – jak myśli AI", Width = 880, Height = 780, MinWidth = 640, MinHeight = 520, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterScreen, Icon = win.Icon };
+            aiWin = new Window { Title = Tr("Velivo Procesor – jak myśli AI"), Width = 880, Height = 780, MinWidth = 640, MinHeight = 520, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterScreen, Icon = win.Icon };
             var root = new Grid { Margin = new Thickness(14) };
             for (int i = 0; i < 4; i++) root.RowDefinitions.Add(new RowDefinition { Height = i == 3 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             void Wiersz(UIElement e, int r) { Grid.SetRow(e, r); root.Children.Add(e); }
@@ -74,7 +74,7 @@ namespace VelivoProcesor
             var b2 = Btn(Tr("↺ Wyzeruj trafność"), () => { s.ZerujTrafnosc(); aiOdswiez(); }, Tr("Głosy zaczynają z równą trafnością")); b2.Margin = new Thickness(6, 0, 0, 0);
             var b3 = Btn(Tr("🧹 Wyzeruj całą naukę"), () =>
             {
-                if (MessageBox.Show(aiWin, Tr("Wyzerować całą naukę Velivo Procesor?\n\nZnika: wszystkie zapamiętane programy (oceny trybów i profile obciążenia), wzorzec dnia, trafność głosów, model SI i nauczone zegary karty.\n\nZostają Twoje ustawienia: „zawsze ten tryb”, priorytety, Studio, „bez ProBalance”, profile karty."), "Velivo Procesor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(aiWin, Tr("Wyzerować całą naukę Velivo Procesor?\n\nZnika: wszystkie zapamiętane programy (oceny trybów i profile obciążenia), wzorzec dnia, trafność głosów, model SI i nauczone zegary karty.\n\nZostają Twoje ustawienia: „zawsze ten tryb”, priorytety, Studio, „bez ProBalance”, profile karty."), Tr("Velivo Procesor"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 s.WyzerujNauke(); sig = null; aiOdswiez();
             }, Tr("Wszystko, czego program się nauczył – od zera (Twoje ustawienia zostają)")); b3.Margin = new Thickness(6, 0, 0, 0);
             DockPanel.SetDock(b3, Dock.Right); DockPanel.SetDock(b2, Dock.Right); DockPanel.SetDock(b1, Dock.Right); narz.Children.Add(b3); narz.Children.Add(b2); narz.Children.Add(b1);
@@ -115,13 +115,13 @@ namespace VelivoProcesor
                 Lin("🧪", a.Proba != null ? Tr("sprawdza cichszy tryb: ") + a.Proba : Tr("próba cichszego trybu – teraz nie"), a.Proba != null ? Zolty : Dim);
                 Lin("⚖", "ProBalance: " + pb.Opis, Dim);
                 Lin("🎮", TrybGry.Wlaczony ? Tr("tryb gry: ") + TrybGry.Gra + Tr(" – tło spokojniej") + (TrybGry.SzukanieWstrzymane ? Tr(", indeksowanie wstrzymane") : "") : Tr("tryb gry – nie ma gry na pełnym ekranie"), TrybGry.Wlaczony ? Zielony : Dim);
-                if (Nv.Jest) Lin("🎛", "karta: " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : ""), Dim);
+                if (Nv.Jest) Lin("🎛", Tr("karta: ") + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : ""), Dim);
                 prz.Text = Tr("Teraz: ") + a.Teraz.ToString("0") + Tr(" % · za 5 s: ") + a.Przew.ToString("0") + " %" + (a.Pora >= 0 ? Tr("\nO tej porze (") + DateTime.Now.ToString("ddd HH") + Tr(":00) zwykle: ") + a.Pora.ToString("0") + " %" : Tr("\nWzorzec tej pory – jeszcze się uczy"));
                 dzien.Children.Clear(); int dt = (int)DateTime.Now.DayOfWeek; double kolW = Math.Max(240, dzien.ActualWidth) / 24;
                 for (int h = 0; h < 24; h++)
                 {
                     var r = new Rectangle { Width = Math.Max(2, kolW - 2), Height = Math.Max(2, Math.Min(100, a.Tydz[dt, h]) / 100 * 40), Fill = h == DateTime.Now.Hour ? Tq : Vi, RadiusX = 2, RadiusY = 2 };
-                    r.ToolTip = h.ToString("00") + ":00–" + h.ToString("00") + Tr(":59 – zwykle ") + a.Tydz[dt, h].ToString("0") + Tr(" % obciążenia procesora") + (h == DateTime.Now.Hour ? " (teraz)" : "");   // najechanie - godzina i wartość
+                    r.ToolTip = h.ToString("00") + ":00–" + h.ToString("00") + Tr(":59 – zwykle ") + a.Tydz[dt, h].ToString("0") + Tr(" % obciążenia procesora") + (h == DateTime.Now.Hour ? Tr(" (teraz)") : "");   // najechanie - godzina i wartość
                     Canvas.SetLeft(r, h * kolW); Canvas.SetTop(r, 42 - r.Height); dzien.Children.Add(r);
                     if (h % 6 == 0 || h == 23) { var g0 = T(h + ":00", 9.5, h == DateTime.Now.Hour ? Tq : Dim); g0.TextWrapping = TextWrapping.NoWrap; g0.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(g0, Math.Max(0, Math.Min(h * kolW, dzien.ActualWidth - g0.DesiredSize.Width))); Canvas.SetTop(g0, 44); dzien.Children.Add(g0); }   // godziny pod słupkami
                 }
@@ -141,7 +141,7 @@ namespace VelivoProcesor
                 Func<AiRow, IComparable> key = sortK == "prog" ? r => r.Prog.ToLowerInvariant() : sortK == "c" ? r => r.Qs[0] : sortK == "z" ? r => r.Qs[1] : sortK == "t" ? r => r.Qs[2] : sortK == "w" ? r => r.Wyb : sortK == "o" ? r => r.Ost : (Func<AiRow, IComparable>)(r => r.Nn);
                 var lst = (malej ? rows.OrderByDescending(key) : rows.OrderBy(key)).ToList();
                 lv.ItemsSource = lst;
-                tyt.Text = Tr("🎓 Nauka skutków – programy (") + lst.Count + (q.Length > 0 ? " z " + a.Programy.Count : "") + ")";
+                tyt.Text = Tr("🎓 Nauka skutków – programy (") + lst.Count + (q.Length > 0 ? Tr(" z ") + a.Programy.Count : "") + ")";
                 foreach (var r0 in lst) if (zazn.Contains(r0.Prog)) lv.SelectedItems.Add(r0);
             };
             aiWin.Closed += (o, e) => { aiWin = null; aiOdswiez = null; };

@@ -20,7 +20,7 @@
   </Resources>
   <Applications>
     <Application Id="VelivoEchoSync" Executable="VelivoEchoSync.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Velivo Echo Sync" Description="Synchronizacja i kopie lustrzane folderów – dyski lokalne i sieciowe" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="Velivo Echo Sync" Description="Folder sync and mirror copies – local and network drives" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>

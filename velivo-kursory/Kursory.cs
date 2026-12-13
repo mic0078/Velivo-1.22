@@ -263,7 +263,7 @@ namespace VelivoKursory
         static void SetAuto(bool on) => Velivo.StartZWindows.Ustaw("VelivoKursory", on ? "\"" + Application.ExecutablePath + "\" --zasobnik" : null);
         public Zasobnik(System.Threading.EventWaitHandle pokaz, bool otworz)
         {
-            tray = new NotifyIcon { Text = "Velivo Kursory", Visible = true };
+            tray = new NotifyIcon { Text = Tr("Velivo Kursory"), Visible = true };
             try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { tray.Icon = SystemIcons.Application; }
             var m = new ContextMenuStrip();
             m.Items.Add(Tr("🖱 Ustawienia kursorów…"), null, (s, e) => Pokaz());
@@ -307,10 +307,10 @@ namespace VelivoKursory
 
         public Okno()
         {
-            Text = "Velivo Kursory"; BackColor = Bg; ForeColor = Fg; Font = new Font("Segoe UI", 10f); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
+            Text = Tr("Velivo Kursory"); BackColor = Bg; ForeColor = Fg; Font = new Font("Segoe UI", 10f); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
             ClientSize = new Size(640, 470); StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
-            Controls.Add(new Label { Text = "Velivo Kursory", Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(18, 14) });
+            Controls.Add(new Label { Text = Tr("Velivo Kursory"), Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(18, 14) });
             Controls.Add(new Label { Text = Tr("Kursory myszy w stylu Velivo – strzałka z falą wody w środku, trzy kreski przy czekaniu, łącze i „niedostępne” z animacją. Windows je pamięta: program nie musi działać w tle."), ForeColor = Dim, Location = new Point(20, 50), Size = new Size(600, 40) });
             var siatka = new FlowLayoutPanel { Location = new Point(18, 92), Size = new Size(606, 250), BackColor = Color.Transparent };
             Controls.Add(siatka);

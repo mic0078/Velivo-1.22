@@ -195,8 +195,8 @@ namespace VelivoProcesor
             get
             {
                 var s = Ost; if (!Dziala) return ""; if (s == null) return Tr("AMD: brak odczytu");
-                return "AMD: " + Math.Max(s.Slow, 0).ToString("0.0") + Tr(" W (długotrwale ") + Math.Max(s.Stapm, 0).ToString("0.0") + " z " + s.StapmL.ToString("0") + " W) · "
-                    + (ogr.Length > 0 ? "hamuje: " + ogr : Tr("procesor ma zapas")) + (kalibracjaUwaga.Length > 0 ? " · " + kalibracjaUwaga : "") + (nadpisane ? Tr(" · ⚠ limity nadpisuje BIOS albo inny program") : "");
+                return "AMD: " + Math.Max(s.Slow, 0).ToString("0.0") + Tr(" W (długotrwale ") + Math.Max(s.Stapm, 0).ToString("0.0") + Tr(" z ") + s.StapmL.ToString("0") + " W) · "
+                    + (ogr.Length > 0 ? Tr("hamuje: ") + ogr : Tr("procesor ma zapas")) + (kalibracjaUwaga.Length > 0 ? " · " + kalibracjaUwaga : "") + (nadpisane ? Tr(" · ⚠ limity nadpisuje BIOS albo inny program") : "");
             }
         }
 

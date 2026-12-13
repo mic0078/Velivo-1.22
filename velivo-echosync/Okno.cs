@@ -136,7 +136,7 @@ namespace MojSync
             var r1 = new WrapPanel();
             foreach (var b in new[] { S.Btn(Tr("➕ Nowe"), () => AddTask(new SyncTask { SubFolder = true }), Tr("Nowe zadanie synchronizacji"), true),
                                       btnDuplikuj = S.Btn(Tr("Duplikuj"), DuplicateTask, Tr("Kopia zaznaczonego zadania z tymi samymi ustawieniami")),
-                                      btnUsunZadanie = S.Btn("Usuń", DeleteTask, Tr("Usuwa zadanie z listy (foldery na dysku zostają, chyba że wybierzesz inaczej)")),
+                                      btnUsunZadanie = S.Btn(Tr("Usuń"), DeleteTask, Tr("Usuwa zadanie z listy (foldery na dysku zostają, chyba że wybierzesz inaczej)")),
                                       btnTaskUp = S.Btn("▲", () => MoveTask(-1), Tr("Przesuń zadanie wyżej")),
                                       btnTaskDown = S.Btn("▼", () => MoveTask(1), Tr("Przesuń zadanie niżej")) })
             { b.Margin = new Thickness(0, 0, 6, 6); r1.Children.Add(b); }
@@ -598,7 +598,7 @@ namespace MojSync
             OdswiezWiersz(t);
             Zaznacz(t);
             UpdateEditorState();
-            AppendLog((wasNew ? "Dodano" : "Zapisano") + Tr(" zadanie \"") + t.Name + "\"" + (t.Enabled && (t.IntervalMinutes > 0 || t.WatchChanges) ? Tr(" – automatyka aktywna") : ""));
+            AppendLog((wasNew ? Tr("Dodano zadanie \"") : Tr("Zapisano zadanie \"")) + t.Name + "\"" + (t.Enabled && (t.IntervalMinutes > 0 || t.WatchChanges) ? Tr(" – automatyka aktywna") : ""));
             SetStatus(Tr("Zapisano zadanie \"") + t.Name + "\".");
             return true;
         }
@@ -644,7 +644,7 @@ namespace MojSync
             lblInfo.Text = s;
         }
 
-        static string Kiedy(DateTime d) => d.Date == DateTime.Today ? Tr("dziś ") + d.ToString("HH:mm") : d.Date == DateTime.Today.AddDays(-1) ? "wczoraj " + d.ToString("HH:mm") : d.ToString("dd.MM.yyyy HH:mm");
+        static string Kiedy(DateTime d) => d.Date == DateTime.Today ? Tr("dziś ") + d.ToString("HH:mm") : d.Date == DateTime.Today.AddDays(-1) ? Tr("wczoraj ") + d.ToString("HH:mm") : d.ToString("dd.MM.yyyy HH:mm");
 
         void LoadEditor()
         {
@@ -716,9 +716,9 @@ namespace MojSync
             // LEWY to źródło, PRAWY to cel - przy „Prawy → Lewy” role się odwracają („Zamień miejscami” nie zmienia kierunku)
             int n = cele.Count + 1;
             string Cel(string strona) => n > 1 && !twoWay ? " – " + n + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? " foldery" : Tr(" folderów")) : Tr(" – folder ") + strona;
-            lblLewyTytul.Text = kier == 0 ? Tr("ŹRÓDŁO") : kier == 1 ? (n > 1 ? "CELE" : "CEL") : Tr("Folder LEWY");
+            lblLewyTytul.Text = kier == 0 ? Tr("ŹRÓDŁO") : kier == 1 ? (n > 1 ? Tr("CELE") : Tr("CEL")) : Tr("Folder LEWY");
             lblLewyOpis.Text = kier == 0 ? Tr(" – folder lewy") : kier == 1 ? Cel("lewy") : "";
-            lblPrawyTytul.Text = kier == 0 ? (n > 1 ? "CELE" : "CEL") : kier == 1 ? Tr("ŹRÓDŁO") : Tr("Folder PRAWY");
+            lblPrawyTytul.Text = kier == 0 ? (n > 1 ? Tr("CELE") : Tr("CEL")) : kier == 1 ? Tr("ŹRÓDŁO") : Tr("Folder PRAWY");
             lblPrawyOpis.Text = kier == 0 ? Cel("prawy") : kier == 1 ? Tr(" – folder prawy") : "";
             UpdateTargetLabel();
         }
@@ -814,7 +814,7 @@ namespace MojSync
             if (c == null || c.Unsaved) return;
             AddTask(new SyncTask
             {
-                Name = c.Name + " (kopia)", Left = c.Left, Right = c.Right, Direction = c.Direction,
+                Name = c.Name + Tr(" (kopia)"), Left = c.Left, Right = c.Right, Direction = c.Direction,
                 Mirror = c.Mirror, DeleteMode = c.DeleteMode, Excludes = c.Excludes, TylkoZawierajace = c.TylkoZawierajace, Cele = c.Cele, Enabled = c.Enabled,
                 IntervalMinutes = c.IntervalMinutes, WatchChanges = c.WatchChanges, WatchDelaySeconds = c.WatchDelaySeconds, SubFolder = c.SubFolder,
                 ZachowajPoprzednieWersje = c.ZachowajPoprzednieWersje, ArchiwumDni = c.ArchiwumDni

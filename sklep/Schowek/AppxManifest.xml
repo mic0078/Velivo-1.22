@@ -21,7 +21,7 @@
   </Resources>
   <Applications>
     <Application Id="VelivoSchowek" Executable="VelivoSchowek.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Velivo Schowek" Description="Wspólne foldery i wspólny schowek komputerów i telefonu – w domu i poza domem" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="Velivo Schowek" Description="Shared folders and a shared clipboard for computers and phone – at home and away" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>

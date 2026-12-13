@@ -62,7 +62,7 @@ namespace VelivoPrivacy
             ikona.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) okno.Pokaz(); };
             var menu = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, ShowCheckMargin = true, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
             menu.Items.Add(Tr("Otwórz"), null, (s, e) => okno.Pokaz());
-            var auto = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { ToolTipText = "Velivo Privacy startuje po włączeniu komputera jako ikona przy zegarze (VPN i Kill Switch działają bez tego – robi to usługa Windows)." };
+            var auto = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { ToolTipText = Tr("Velivo Privacy startuje po włączeniu komputera jako ikona przy zegarze (VPN i Kill Switch działają bez tego – robi to usługa Windows).") };
             auto.Click += (s, e) => { Autostart = !Autostart; auto.Checked = Autostart; };
             menu.Opening += (s, e) => auto.Checked = Autostart;   // stan także po zmianie w Menedżerze zadań
             menu.Items.Add(auto);

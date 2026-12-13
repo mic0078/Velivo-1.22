@@ -61,7 +61,7 @@ namespace VelivoProcesor
             if (amd) return;
             var v = Czytaj("ioctl_read_msr", 0x64F); if (!v.HasValue) { Hamuje = null; return; }
             var l = new System.Collections.Generic.List<string>(); foreach (var (b, o) in Powody) if ((v.Value >> b & 1) != 0) l.Add(o);
-            Hamuje = l.Count == 0 ? Tr("procesor ma zapas") : "hamuje: " + string.Join(", ", l);
+            Hamuje = l.Count == 0 ? Tr("procesor ma zapas") : Tr("hamuje: ") + string.Join(", ", l);
         }
 
         // -1 = brak odczytu

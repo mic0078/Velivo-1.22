@@ -35,7 +35,7 @@ namespace Velivo
 
         const double Min = 70, Max = 240;
         // 🔵 kształt (menu widżetu): C półkole (domyślny), B ścięty w 2/3, A ścięty nisko, D pełny okrąg
-        static readonly (string k, string n, double h)[] Ksztalty = { ("A", "Ścięty nisko", 80), ("B", "Ścięty w 2/3", 67), ("C", "Półkole (kopuła)", 52), ("D", "Pełny okrąg", 100) };   // A domyślny (właściciel)
+        static readonly (string k, string n, double h)[] Ksztalty = { ("A", L.T("Ścięty nisko"), 80), ("B", L.T("Ścięty w 2/3"), 67), ("C", L.T("Półkole (kopuła)"), 52), ("D", L.T("Pełny okrąg"), 100) };   // A domyślny (właściciel)
         static double Wys(string k) { foreach (var x in Ksztalty) if (x.k == k) return x.h; return 80; }
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 

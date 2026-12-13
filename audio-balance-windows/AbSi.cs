@@ -122,7 +122,7 @@ namespace Velivo
         {
             if (!dziala) return; long t = Environment.TickCount64;
             if (t - spozOd > 60000) { spozOd = t; spozN = 0; }
-            if ((spozN += n) > 5) Bezpiecznik("filtr Velivo Sonic spóźnił się " + spozN + " razy w minucie");
+            if ((spozN += n) > 5) Bezpiecznik(L.T("filtr Velivo Sonic spóźnił się ") + spozN + L.T(" razy w minucie"));
         }
 
         void Petla()
@@ -146,7 +146,7 @@ namespace Velivo
                 Ucz(Teraz); Steruj(); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
                 czasMs += sw.Elapsed.TotalMilliseconds; if (++czasN == 50)
                 {   // bezpiecznik co 5 s: >2 % rdzenia (2 ms na 100 ms)
-                    if (czasMs / czasN > 2) Bezpiecznik("SI liczyła za długo (" + (czasMs / czasN).ToString("0.0") + " ms na 100 ms)");
+                    if (czasMs / czasN > 2) Bezpiecznik(L.T("SI liczyła za długo (") + (czasMs / czasN).ToString("0.0") + L.T(" ms na 100 ms)"));
                     czasMs = 0; czasN = 0;
                 }
             }

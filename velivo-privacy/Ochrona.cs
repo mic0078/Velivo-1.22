@@ -159,8 +159,8 @@ namespace VelivoPrivacy
                     var k = new Konfiguracja { Wlaczona = true, Lan = (bool?)j["lan"] ?? false, Tunel = (string)j["tunel"] ?? "velivo" };
                     foreach (var x in j["endpointy"]?.AsArray() ?? new JsonArray()) k.Endpointy.Add((string)x);
                     foreach (var x in j["iptv"]?.AsArray() ?? new JsonArray()) k.Iptv.Add((string)x);
-                    if (k.Tunel.Length == 0 || k.Tunel.Length > 64) return Stan("nieprawidłowa nazwa tunelu");
-                    if (LuidTunelu(k.Tunel) == 0) return Stan("tunel „" + k.Tunel + "” nie działa - najpierw włącz VPN (inaczej internet stanąłby od razu)");
+                    if (k.Tunel.Length == 0 || k.Tunel.Length > 64) return Stan(Tr("nieprawidłowa nazwa tunelu"));
+                    if (LuidTunelu(k.Tunel) == 0) return Stan(Tr("tunel „") + k.Tunel + Tr("” nie działa - najpierw włącz VPN (inaczej internet stanąłby od razu)"));
                     lock (L) { _k = k; Zapisz(); }
                     Zastosuj(); return Stan();
                 }
@@ -176,7 +176,7 @@ namespace VelivoPrivacy
                     Log("telemetria " + (b ? "zablokowana" : "przywrócona") + (w.Length > 0 ? " – nie udało się: " + w : ""));
                     var o = Stan(); o["teleBlad"] = w; return o;
                 }
-                return Stan("nieznane polecenie");
+                return Stan(Tr("nieznane polecenie"));
             }
             catch (Exception ex) { Log("polecenie: " + ex.Message); return Stan(ex.Message); }
         }
@@ -193,7 +193,7 @@ namespace VelivoPrivacy
                 using var r = new StreamReader(p, new UTF8Encoding(false), false, 65536, true);
                 return JsonNode.Parse(await r.ReadLineAsync(cts.Token) ?? "{}") as JsonObject;
             }
-            catch (Exception ex) { return new JsonObject { ["ok"] = false, ["blad"] = ex is System.TimeoutException || ex is OperationCanceledException ? "usługa ochrony nie odpowiada" : ex.Message, ["brak"] = true }; }
+            catch (Exception ex) { return new JsonObject { ["ok"] = false, ["blad"] = ex is System.TimeoutException || ex is OperationCanceledException ? Tr("usługa ochrony nie odpowiada") : ex.Message, ["brak"] = true }; }
         }
 
         internal static bool UslugaJest()
@@ -305,7 +305,7 @@ namespace VelivoPrivacy
 
             int zost = -1;
             try { Wfp.Usun(); zost = Wfp.Policz(); } catch (Exception ex) { Raport("   filtry: " + ex.Message); }
-            Raport(Tr("3/6 Filtry blokady Velivo w Windows: ") + (zost == 0 ? "brak" : zost < 0 ? Tr("NIE udało się sprawdzić") : Tr("ZOSTAŁO ") + zost));
+            Raport(Tr("3/6 Filtry blokady Velivo w Windows: ") + (zost == 0 ? Tr("brak") : zost < 0 ? Tr("NIE udało się sprawdzić") : Tr("ZOSTAŁO ") + zost));
             if (zost != 0 && kod == 0) kod = 11;
 
             if (File.Exists(Wg) && Jest(Tunel)) Uruchom(Wg, "/uninstalltunnelservice " + Vpn.Nazwa);   // tylko gdy jest - inaczej wireguard.exe pokazuje okienko błędu

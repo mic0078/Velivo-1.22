@@ -50,7 +50,7 @@ namespace VelivoPrivacy
         [DllImport(Dll)] static extern uint FwpmFilterDestroyEnumHandle0(IntPtr engine, IntPtr h);
         [DllImport(Dll)] static extern void FwpmFreeMemory0(ref IntPtr p);
 
-        static void Ok(uint rc, string co) { if (rc != 0) throw new InvalidOperationException(co + ": błąd WFP 0x" + rc.ToString("X8")); }
+        static void Ok(uint rc, string co) { if (rc != 0) throw new InvalidOperationException(Tr(co) + Tr(": błąd WFP 0x") + rc.ToString("X8")); }
 
         sealed class Pamiec : IDisposable
         {
@@ -98,7 +98,7 @@ namespace VelivoPrivacy
                 Weight = new Value { Type = 4, V = (ulong)(long)m.U64(r.Waga) }, Action = new Act { Type = r.Akcja == Akcja.Blokuj ? 0x1001u : 0x1002u }
             };
             f.Conds = Warunki(m, r, out f.NumCond);
-            Ok(FwpmFilterAdd0(e, ref f, IntPtr.Zero, out _), "filtr „" + r.Nazwa + "” (" + nr + ")");
+            Ok(FwpmFilterAdd0(e, ref f, IntPtr.Zero, out _), Tr("filtr „") + r.Nazwa + "” (" + nr + ")");
         }
 
         // wszystkie filtry Velivo (także trwałe i startowe ze starszej wersji) - po nazwie

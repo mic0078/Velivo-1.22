@@ -126,7 +126,7 @@ namespace VelivoSchowek
             try
             {
                 var f = Path.GetFullPath(p).TrimEnd('\\');
-                if (f.Length <= 2) return Tr("Wybrano cały dysk ") + f + "\\ – wybierz folder na nim (⋯ → Zmień miejsce), np. " + f + "\\Velivo Wspólne.";
+                if (f.Length <= 2) return Tr("Wybrano cały dysk ") + f + Tr("\\ – wybierz folder na nim (⋯ → Zmień miejsce), np. ") + f + Tr("\\Velivo Wspólne.");
                 foreach (var sp in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile })
                     if (string.Equals(f, Environment.GetFolderPath(sp).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return Tr("Folder ") + f + Tr(" jest systemowy – wybierz inny (⋯ → Zmień miejsce).");
             }
@@ -140,9 +140,9 @@ namespace VelivoSchowek
         }
         static string Pelna(Folder f, string rel)
         {
-            if (string.IsNullOrEmpty(rel) || rel.Contains("..") || Path.IsPathRooted(rel)) throw new IOException("zła ścieżka");
+            if (string.IsNullOrEmpty(rel) || rel.Contains("..") || Path.IsPathRooted(rel)) throw new IOException(Tr("zła ścieżka"));
             var root = Path.GetFullPath(f.Sciezka).TrimEnd('\\') + "\\"; var p = Path.GetFullPath(Path.Combine(root, rel.Replace('/', '\\')));
-            if (!p.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("zła ścieżka"); return p;
+            if (!p.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException(Tr("zła ścieżka")); return p;
         }
 
         // przegląd folderu: nowe / zmienione (SHA-256) / usunięte (wpis „usunięty” z treścią, którą miał); true = coś się zmieniło
@@ -308,7 +308,7 @@ namespace VelivoSchowek
                             lock (Zamek) { idx.Remove(l.P); var fi = new FileInfo(dst); idx[kopia] = new Wpis { P = kopia, H = l.H, S = fi.Length, M = fi.LastWriteTimeUtc.Ticks, T = DateTime.UtcNow.Ticks }; }
                             if (Pobierz(f, u, r, r.P)) { zm = true; pobrane++; bajty += r.S; }
                             Dymek?.Invoke("⚠ " + Path.GetFileName(r.P) + Tr(" zmieniony na 2 komputerach"), Tr("Zostały obie wersje: nowsza z ") + u.Nazwa + Tr(" i Twoja jako „") + Path.GetFileName(kopia) + "”.");
-                            Zdarzenie(f, r.P, r.S, Siec.MojaNazwa + " i " + u.Nazwa, "konflikt", Tr("zmieniony na 2 komputerach – obie wersje zostały"));
+                            Zdarzenie(f, r.P, r.S, Siec.MojaNazwa + Tr(" i ") + u.Nazwa, "konflikt", Tr("zmieniony na 2 komputerach – obie wersje zostały"));
                         }
                     }
                     catch (Exception ex) { Log.Pisz(f.Nazwa + "/" + r.P + ": " + ex.Message); }
@@ -318,7 +318,7 @@ namespace VelivoSchowek
             if (pobrane > 0)
             {
                 var czas = DateTime.Now - start;
-                Dymek?.Invoke(Tr("✅ Zsynchronizowane – ") + f.Nazwa, (pobrane == 1 ? Tr("1 plik") : pobrane + Tr(" plików")) + " (" + Wielkosc(bajty) + ") z " + string.Join(", ", od) + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
+                Dymek?.Invoke(Tr("✅ Zsynchronizowane – ") + f.Nazwa, (pobrane == 1 ? Tr("1 plik") : pobrane + Tr(" plików")) + " (" + Wielkosc(bajty) + Tr(") z ") + string.Join(", ", od) + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
             }
         }
         // 🪞 cel lustra: dokładnie jak źródło - nowe i zmienione ze źródła, przeniesione u siebie (ta sama suma), czego nie ma w źródle - do Kosza; zmiana zrobiona tutaj - cofnięta (wersja w Koszu)
@@ -328,7 +328,7 @@ namespace VelivoSchowek
             if (u == null) return;   // źródło wyłączone - kopia zostaje, dogoni po jego powrocie
             Dictionary<string, Wpis> R;
             try { R = SpisOd(u, f.Id); Problemy.TryRemove("pol|" + f.Id + "|" + u.Id, out _); }
-            catch (BrakZrodla) { Ostrzez(f, u, "na " + u.Nazwa + Tr(" nie ma folderu „") + f.Nazwa + Tr("” (dysk odłączony?)")); return; }
+            catch (BrakZrodla) { Ostrzez(f, u, Tr("na ") + u.Nazwa + Tr(" nie ma folderu „") + f.Nazwa + Tr("” (dysk odłączony?)")); return; }
             catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = Tr("Nie mogę połączyć się ze źródłem ") + u.Nazwa + " (" + ex.Message + ")."; return; }
             if (R == null) return;
             var idx = Indeks(f); var zrodlo = R.Values.Where(r => !r.D && !Pomin(r.P)).ToList();
@@ -369,8 +369,8 @@ namespace VelivoSchowek
             if (nowe + zmienione + kosz + cofniete.Count > 0)
             {
                 var czas = DateTime.Now - start; var cz = new List<string>();
-                if (nowe > 0) cz.Add(nowe + (nowe == 1 ? " nowy" : " nowe")); if (zmienione + cofniete.Count > 0) cz.Add((zmienione + cofniete.Count) + " zmienione"); if (kosz > 0) cz.Add(kosz + Tr(" do Kosza"));
-                Dymek?.Invoke(Tr("🪞 Zaktualizowano zgodnie ze źródłem"), f.Nazwa + " (z " + u.Nazwa + "): " + string.Join(", ", cz) + (kosz >= 100 ? Tr(" – usunięte w źródle, w Koszu 30 dni") : "") + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
+                if (nowe > 0) cz.Add(nowe + (nowe == 1 ? Tr(" nowy") : Tr(" nowe"))); if (zmienione + cofniete.Count > 0) cz.Add((zmienione + cofniete.Count) + Tr(" zmienione")); if (kosz > 0) cz.Add(kosz + Tr(" do Kosza"));
+                Dymek?.Invoke(Tr("🪞 Zaktualizowano zgodnie ze źródłem"), f.Nazwa + Tr(" (z ") + u.Nazwa + "): " + string.Join(", ", cz) + (kosz >= 100 ? Tr(" – usunięte w źródle, w Koszu 30 dni") : "") + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
             }
         }
         static void Ostrzez(Folder f, Siec.Urz u, string co)

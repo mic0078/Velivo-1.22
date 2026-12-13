@@ -212,12 +212,12 @@ namespace MojSync
             Cursor = Cursors.Wait;
             try { foreach (var f in new DirectoryInfo(src).EnumerateFiles("*", SearchOption.AllDirectories)) { totalBytes += f.Length; totalFiles++; } } catch (Exception) { }
             Cursor = null;
-            if (rbMove.IsChecked == true && Dlg.Pytaj(this, Tr("PRZENIEŚĆ ") + totalFiles + Tr(" plików (") + Fmt(totalBytes) + ")?\n\nZ:  " + src + "\nDo:  " + dst + Tr("\n\nPo skopiowaniu pliki zostaną usunięte ze źródła."), Title, new[] { Tr("Przenieś"), Tr("Anuluj") }, 1, 1, S.Uwaga) != 0) return;
+            if (rbMove.IsChecked == true && Dlg.Pytaj(this, Tr("PRZENIEŚĆ ") + totalFiles + Tr(" plików (") + Fmt(totalBytes) + ")?\n\n" + Tr("Z:  ") + src + "\n" + Tr("Do:  ") + dst + Tr("\n\nPo skopiowaniu pliki zostaną usunięte ze źródła."), Title, new[] { Tr("Przenieś"), Tr("Anuluj") }, 1, 1, S.Uwaga) != 0) return;
 
             string args = BuildArgs();
             txtLog.Clear();
             Log("robocopy " + args); Log("");
-            mainLog("=== " + (rbMove.IsChecked == true ? "PRZENOSZENIE" : "KOPIOWANIE") + " (robocopy): " + src + "  →  " + dst);
+            mainLog("=== " + (rbMove.IsChecked == true ? Tr("PRZENOSZENIE") : Tr("KOPIOWANIE")) + " (robocopy): " + src + "  →  " + dst);
             SetRunning(true);
             bar.Value = 0;
             cancelled = false;

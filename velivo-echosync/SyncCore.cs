@@ -140,7 +140,7 @@ namespace MojSync
         public static string OpisOkresu(int dni)
         {
             int i = Array.IndexOf(DNI, dni);
-            return i >= 0 ? NAZWY_DNI[i] : "po " + dni + " dniach";
+            return i >= 0 ? NAZWY_DNI[i] : Tr("po ") + dni + Tr(" dniach");
         }
 
         // Foldery _SyncArchive obu stron zadania (bez duplikatow, gdy sciezki sie pokrywaja).
@@ -222,7 +222,7 @@ namespace MojSync
                 }
                 catch (Exception ex)
                 {
-                    if (log != null) log("  Nie udalo sie usunac " + p.Sciezka + ": " + ex.Message);
+                    if (log != null) log(Tr("  Nie udało się usunąć ") + p.Sciezka + ": " + ex.Message);
                 }
             }
             return n;
@@ -238,7 +238,7 @@ namespace MojSync
             long zwolnione;
             int n = Usun(stare, log, out zwolnione);
             if (n > 0 && log != null)
-                log("  Archiwum: usunieto " + n + " paczek starszych niz " + dni + " dni (" + Okno.FmtSize(zwolnione) + ")");
+                log(Tr("  Archiwum: usunięto ") + n + Tr(" paczek starszych niż ") + dni + Tr(" dni (") + Okno.FmtSize(zwolnione) + ")");
             return n;
         }
     }
@@ -348,7 +348,7 @@ namespace MojSync
                 case ActionType.Copy: return Tr("Kopiuj ") + arrow;
                 case ActionType.CreateDir: return Tr("Utwórz folder ") + arrow;
                 case ActionType.Same: return Tr("= Bez zmian");
-                default: return Tr("Usuń ") + (ToRight ? "(prawy)" : "(lewy)");
+                default: return Tr("Usuń ") + (ToRight ? Tr("(prawy)") : Tr("(lewy)"));
             }
         }
     }

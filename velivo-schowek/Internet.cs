@@ -45,9 +45,9 @@ namespace VelivoSchowek
         static string Czemu()
         {
             var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
-            l.Add(vp == 0 ? "Velivo na tym komputerze nie podało sprawdzonego portu serwera – zaktualizuj Velivo i w oknie 🌍 Rozmowy poza domem kliknij „Zapisz i sprawdź”" : Tr("port serwera Velivo ") + vp + Tr(" nie przekazał połączenia – zaktualizuj Velivo na tym komputerze"));
+            l.Add(vp == 0 ? Tr("Velivo na tym komputerze nie podało sprawdzonego portu serwera – zaktualizuj Velivo i w oknie 🌍 Rozmowy poza domem kliknij „Zapisz i sprawdź”") : Tr("port serwera Velivo ") + vp + Tr(" nie przekazał połączenia – zaktualizuj Velivo na tym komputerze"));
             var stare = Siec.Stare.Select(u => u.Nazwa).ToList(); var zPortem = Siec.Urzadzenia.Values.Where(x => (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).Select(x => x.Nazwa).ToList();
-            l.Add(stare.Count > 0 ? "przez " + string.Join(", ", stare) + Tr(" się nie da – ma starszą wersję Schowka, zaktualizuj") : zPortem.Count > 0 ? "przez " + string.Join(", ", zPortem) + Tr(" nie przeszło – zaktualizuj tam Schowek") : Tr("żaden mój komputer w domu nie ma otwartego portu"));
+            l.Add(stare.Count > 0 ? Tr("przez ") + string.Join(", ", stare) + Tr(" się nie da – ma starszą wersję Schowka, zaktualizuj") : zPortem.Count > 0 ? Tr("przez ") + string.Join(", ", zPortem) + Tr(" nie przeszło – zaktualizuj tam Schowek") : Tr("żaden mój komputer w domu nie ma otwartego portu"));
             return Tr("\nDrogi automatyczne: ") + string.Join("; ", l) + ".";
         }
         static (bool ok, string tekst) SprawdzWprost(string wpis)
@@ -372,7 +372,7 @@ namespace VelivoSchowek
                 if (gw == null) continue;
                 foreach (var a in pr.UnicastAddresses) if (a.Address.AddressFamily == AddressFamily.InterNetwork) karty.Add((a.Address, gw));
             }
-            pytano = karty.Count == 0 ? Tr("brak karty sieciowej z bramą") : string.Join(", ", karty.Select(k => k.Ja + " → brama " + k.Brama));
+            pytano = karty.Count == 0 ? Tr("brak karty sieciowej z bramą") : string.Join(", ", karty.Select(k => k.Ja + Tr(" → brama ") + k.Brama));
             var klienci = new List<UdpClient>();
             try
             {

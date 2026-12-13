@@ -57,7 +57,7 @@ namespace VelivoCentrum
         {
             if (kon != null) { if (kon.WindowState == WindowState.Minimized) kon.WindowState = WindowState.Normal; kon.Activate(); return; }
             var wa = SystemParameters.WorkArea;
-            kon = new Window { Title = "Velivo Centrum – porządki i kopia", Width = Math.Min(1240, wa.Width - 40), Height = Math.Min(760, wa.Height - 40), WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, Icon = IconOf(ExePath) };
+            kon = new Window { Title = Tr("Velivo Centrum – porządki i kopia"), Width = Math.Min(1240, wa.Width - 40), Height = Math.Min(760, wa.Height - 40), WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, Icon = IconOf(ExePath) };
             kon.Closed += (s, e) => kon = null;
             var grid = new Grid { Margin = new Thickness(16) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
@@ -153,7 +153,7 @@ namespace VelivoCentrum
                 clean.IsEnabled = false; sum.Text = Tr("Czyszczę…");
                 var (wolne, zostalo) = await Task.Run(() => Czysc(wyb.Select(p => (p.S, p.C)).ToList()));
                 foreach (var p in zamk) if (p.Exe != null) Uruchom(p);
-                MessageBox.Show(kon, Tr("Zwolniono ") + Mb(wolne) + "." + (zostalo > 0 ? "\n\n" + zostalo + Tr(" plików nie dało się usunąć (używa ich działający program albo Windows). Spróbuj ponownie po zamknięciu programów.") : ""), "Velivo Centrum", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(kon, Tr("Zwolniono ") + Mb(wolne) + "." + (zostalo > 0 ? "\n\n" + zostalo + Tr(" plików nie dało się usunąć (używa ich działający program albo Windows). Spróbuj ponownie po zamknięciu programów.") : ""), Tr("Velivo Centrum"), MessageBoxButton.OK, MessageBoxImage.Information);
                 wczytaj();
             };
             wczytaj();
@@ -305,25 +305,25 @@ namespace VelivoCentrum
         // usuwanie: pełna kopia razem z przyrostami, które z niej wychodzą (bez niej nie dałyby się przywrócić)
         bool UsunKopie(List<string> wyb)
         {
-            if (wyb.Count == 0) { MessageBox.Show(kon, Tr("Zaznacz kopię na liście."), "Velivo Centrum"); return false; }
+            if (wyb.Count == 0) { MessageBox.Show(kon, Tr("Zaznacz kopię na liście."), Tr("Velivo Centrum")); return false; }
             var all = Directory.GetFiles(KopieDir, Prefix + "*.zip").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList();
             var del = new HashSet<string>(wyb, StringComparer.OrdinalIgnoreCase);
             foreach (var f in wyb.Where(x => !Przyrost(x)))
                 foreach (var g in all.SkipWhile(x => !string.Equals(x, f, StringComparison.OrdinalIgnoreCase)).Skip(1).TakeWhile(Przyrost)) del.Add(g);
             long sz = del.Sum(Len);
-            if (MessageBox.Show(kon, Tr("Usunąć ") + del.Count + Tr(" kopii (") + Mb(sz) + ")?" + (del.Count > wyb.Count ? Tr("\n\nRazem z przyrostowymi, które wychodzą z usuwanej pełnej – bez niej nie dałyby się przywrócić.") : ""), "Velivo Centrum", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
+            if (MessageBox.Show(kon, Tr("Usunąć ") + del.Count + Tr(" kopii (") + Mb(sz) + ")?" + (del.Count > wyb.Count ? Tr("\n\nRazem z przyrostowymi, które wychodzą z usuwanej pełnej – bez niej nie dałyby się przywrócić.") : ""), Tr("Velivo Centrum"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
             int bl = 0; foreach (var f in del) try { File.Delete(f); } catch (Exception) { bl++; }
-            if (bl > 0) MessageBox.Show(kon, bl + Tr(" kopii nie dało się usunąć (otwarte w innym programie?)."), "Velivo Centrum");
+            if (bl > 0) MessageBox.Show(kon, bl + Tr(" kopii nie dało się usunąć (otwarte w innym programie?)."), Tr("Velivo Centrum"));
             return true;
         }
 
         // przywracanie: pełna + przyrosty do wybranej; Velivo przywraca przy starcie (zanim otworzy pliki) - wszystkie programy Velivo zamknięte
         void Przywroc(List<string> wyb)
         {
-            if (wyb.Count != 1) { MessageBox.Show(kon, Tr("Zaznacz jedną kopię do przywrócenia."), "Velivo Centrum"); return; }
+            if (wyb.Count != 1) { MessageBox.Show(kon, Tr("Zaznacz jedną kopię do przywrócenia."), Tr("Velivo Centrum")); return; }
             var chosen = wyb[0];
-            if (VelivoExe() == null) { MessageBox.Show(kon, Tr("Przywraca Velivo, a nie znalazłem żadnego programu Velivo – zainstaluj najpierw Velivo (instalator jest w kopii, folder _Instalator)."), "Velivo Centrum"); return; }
-            if (MessageBox.Show(kon, Tr("Zamknąć wszystkie programy Velivo i przywrócić kopię ") + Path.GetFileName(chosen) + Tr("?\n\nVelivo zapyta jeszcze o potwierdzenie i – dla kopii z innego komputera – o hasło albo klucz sprzętowy przeniesienia. Pozostałe programy uruchomisz potem przyciskiem „Uruchom wszystkie”."), "Velivo Centrum", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (VelivoExe() == null) { MessageBox.Show(kon, Tr("Przywraca Velivo, a nie znalazłem żadnego programu Velivo – zainstaluj najpierw Velivo (instalator jest w kopii, folder _Instalator)."), Tr("Velivo Centrum")); return; }
+            if (MessageBox.Show(kon, Tr("Zamknąć wszystkie programy Velivo i przywrócić kopię ") + Path.GetFileName(chosen) + Tr("?\n\nVelivo zapyta jeszcze o potwierdzenie i – dla kopii z innego komputera – o hasło albo klucz sprzętowy przeniesienia. Pozostałe programy uruchomisz potem przyciskiem „Uruchom wszystkie”."), Tr("Velivo Centrum"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             foreach (var p in All) { p.Exe = FindExe(p); if (p.Exe != null && Running(p)) Shut(p); }
             Velivo("--przywroc \"" + chosen + "\"");
         }
@@ -333,9 +333,9 @@ namespace VelivoCentrum
         Prog Velivo(string args)
         {
             var p = VelivoExe();
-            if (p == null) { MessageBox.Show(kon, Tr("Nie znalazłem żadnego programu Velivo (pełne, Przeglądarka, Odtwarzacz, Klawiatura)."), "Velivo Centrum"); return null; }
+            if (p == null) { MessageBox.Show(kon, Tr("Nie znalazłem żadnego programu Velivo (pełne, Przeglądarka, Odtwarzacz, Klawiatura)."), Tr("Velivo Centrum")); return null; }
             try { Process.Start(new ProcessStartInfo(p.Exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(p.Exe) }); return p; }
-            catch (Exception ex) { MessageBox.Show(kon, Tr("Nie udało się uruchomić ") + p.Name + ": " + ex.Message, "Velivo Centrum"); return null; }
+            catch (Exception ex) { MessageBox.Show(kon, Tr("Nie udało się uruchomić ") + p.Name + ": " + ex.Message, Tr("Velivo Centrum")); return null; }
         }
 
         // ---------- ✕ zamykanie: wybrane programy i procesy pomocnicze ----------
@@ -359,7 +359,7 @@ namespace VelivoCentrum
             var w = new Window { Title = Tr("Zamknij programy Velivo"), Width = 380, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, Topmost = true, Icon = IconOf(ExePath) };
             var sp = new StackPanel { Margin = new Thickness(14) };
             sp.Children.Add(Txt(Tr("Zaznacz, co zamknąć. Działające są zaznaczone."), 12, Dim));
-            sp.Children.Add(Txt("PROGRAMY", 11, Dim)); ((TextBlock)sp.Children[1]).Margin = new Thickness(0, 8, 0, 2);
+            sp.Children.Add(Txt(Tr("PROGRAMY"), 11, Dim)); ((TextBlock)sp.Children[1]).Margin = new Thickness(0, 8, 0, 2);
             var progs = new List<(CheckBox, Prog)>();
             foreach (var p in All)
             {
@@ -374,11 +374,11 @@ namespace VelivoCentrum
             foreach (var (g, n) in new[] { ("strony", Tr("Silnik stron (WebView2 Velivo)")), ("lektor", Tr("Lektor (Piper, Python XTTS)")), ("pobieranie", Tr("Pobieranie (ffmpeg, yt-dlp)")) })
             {
                 var ps = Pomocnicze(g); int c = ps.Count; foreach (var x in ps) x.Dispose();
-                var cb = Box(c > 0, n + (c > 0 ? "   (" + c + (c == 1 ? " proces)" : " procesy)") : Tr("   – brak"))); cb.IsEnabled = c > 0;
+                var cb = Box(c > 0, n + (c > 0 ? "   (" + c + (c == 1 ? Tr(" proces)") : Tr(" procesy)")) : Tr("   – brak"))); cb.IsEnabled = c > 0;
                 helpers.Add((cb, g)); sp.Children.Add(cb);
             }
             sp.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 8, 0, 6) });
-            var self = Box(false, "Velivo Centrum (ta lista przy zegarze)"); sp.Children.Add(self);
+            var self = Box(false, Tr("Velivo Centrum (ta lista przy zegarze)")); sp.Children.Add(self);
             var row = new UniformGridLite(Btn(Tr("Zaznacz wszystko"), () => { foreach (var (cb, _) in progs) if (cb.IsEnabled) cb.IsChecked = true; foreach (var (cb, _) in helpers) if (cb.IsEnabled) cb.IsChecked = true; }),
                 Btn(Tr("Zamknij zaznaczone"), () =>
                 {

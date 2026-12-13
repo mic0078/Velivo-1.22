@@ -140,7 +140,7 @@ namespace VelivoCentrum
         public void Prywatnosc()
         {
             if (prywWin != null) { if (prywWin.WindowState == WindowState.Minimized) prywWin.WindowState = WindowState.Normal; prywWin.Activate(); return; }
-            var w = prywWin = new Window { Title = "Velivo Centrum – prywatność", Width = 780, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanMinimize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, Icon = IconOf(ExePath) };
+            var w = prywWin = new Window { Title = Tr("Velivo Centrum – prywatność"), Width = 780, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanMinimize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, Icon = IconOf(ExePath) };
             w.Closed += (s, e) => prywWin = null;
             var root = new StackPanel { Margin = new Thickness(16) };
             root.Children.Add(Txt(Tr("🔒 Prywatność – śledzenie przez Microsoft"), 17, null, true));
@@ -174,9 +174,9 @@ namespace VelivoCentrum
                 tiles.Children.Clear(); rows.Children.Clear();
                 var z = Zablokowane; var stany = PrywLista.Select(p => (p, s: p.Stan())).ToList();
                 int jest = stany.Count(x => x.s != null), zab = stany.Count(x => x.s == true); var wr = stany.Where(x => x.s == false && z.Contains(x.p.Id)).Select(x => x.p).ToList();
-                tiles.Children.Add(Tile(zab + " z " + jest, zab == jest ? OnFg : Fg, "zablokowane"));
+                tiles.Children.Add(Tile(zab + Tr(" z ") + jest, zab == jest ? OnFg : Fg, "zablokowane"));
                 tiles.Children.Add(wr.Count > 0 ? Tile(wr.Count.ToString(), Warn, Tr("wróciło (np. po aktualizacji Windows) – zablokuj znowu"), () => Zmien(wr, true)) : Tile("0", Dim, Tr("nic nie wróciło")));
-                tiles.Children.Add(Tile(NazwaWindows, Fg, Tr("najniższy możliwy poziom danych: ") + (ZeroMozliwe ? Tr("„wyłączone”") : "„wymagane”")));
+                tiles.Children.Add(Tile(NazwaWindows, Fg, Tr("najniższy możliwy poziom danych: ") + (ZeroMozliwe ? Tr("„wyłączone”") : Tr("„wymagane”"))));
                 foreach (var (p, s) in stany)
                 {
                     var row = new DockPanel { LastChildFill = true };
@@ -197,7 +197,7 @@ namespace VelivoCentrum
             btns.Children.Add(Btn(Tr("🔒 Zablokuj wszystko"), () => Zmien(PrywLista.Where(p => p.Stan() == false), true), Accent));
             btns.Children.Add(Btn(Tr("↺ Przywróć ustawienia Windows"), () =>
             {
-                if (MessageBox.Show(w, Tr("Przywrócić wszystkie ustawienia prywatności do domyślnych ustawień Windows?\n\nWindows znów będzie wysyłać dane diagnostyczne, pokazywać wyniki Bing w Start itd."), "Velivo Centrum", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (MessageBox.Show(w, Tr("Przywrócić wszystkie ustawienia prywatności do domyślnych ustawień Windows?\n\nWindows znów będzie wysyłać dane diagnostyczne, pokazywać wyniki Bing w Start itd."), Tr("Velivo Centrum"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                     Zmien(PrywLista.Where(p => p.Stan() == true || Zablokowane.Contains(p.Id)), false);
             }));
             btns.Children.Add(Btn(Tr("🔄 Sprawdź teraz"), () => { fill(); info.Foreground = Dim; info.Text = Tr("Sprawdzone ") + DateTime.Now.ToString("HH:mm:ss") + "."; }));

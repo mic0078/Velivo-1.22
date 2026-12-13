@@ -2623,6 +2623,7 @@ namespace Velivo
             { "Przesuń niżej", "Move down" },
             { "Usuń z ulubionych", "Remove from favourites" },
             { "Ulubione kanały", "Favourite channels" },
+            { "jeszcze {0} min", "{0} min left" },
             { "Moje serwery", "My servers" },
             { "✍ Poprawiaj pisanie zwykłą klawiaturą", "✍ Correct typing on the regular keyboard" },
             { "Brak opisu – „🔎 Wyszukaj informacje” pobierze opis, obsadę i plakat.", "No description – “🔎 Search for information” will get the description, cast and poster." },

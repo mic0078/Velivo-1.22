@@ -1582,6 +1582,17 @@ namespace Velivo
             if (films) opts.Add((2, L.T("Sortuj: ostatnio oglądany na górze")));
             foreach (var (n, h) in opts) { var mi = FavItem(menu, h, () => { SetPref("sort-" + k, n.ToString()); if (pop[0] != null) pop[0].IsOpen = false; reopen(); }); mi.IsCheckable = true; mi.IsChecked = FavSort(k) == n; }
         }
+        // co teraz leci na kanale i ile zostało (program TV); bez programu - pusto
+        string TerazNaKanale(IptvChannel c)
+        {
+            try
+            {
+                if (_iptvEpg == null) return "";
+                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return "";
+                return "▶ " + p.Title + " · " + string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes)));
+            }
+            catch (Exception) { return ""; }
+        }
         // ⭐ ulubione kanały TV
         void ShowFavChannels(FrameworkElement anchor)
         {
@@ -1594,7 +1605,7 @@ namespace Velivo
             void Move(string url, int d) { var l = IptvSt.Fav; int i = l.IndexOf(url), j2 = i + d; if (i < 0 || j2 < 0 || j2 >= l.Count) return; (l[i], l[j2]) = (l[j2], l[i]); SaveIptv(IptvSt); pop[0].IsOpen = false; Reopen(); }
             var rows = favs.Select((c, i) => { var url = c.Url; int i0 = i; var logo = c.Logo; return new FavRow
             {
-                Title = c.Name, Sub = string.IsNullOrEmpty(c.Group) ? "" : "📺 " + c.Group, Tip = c.Name, ImgAsync = () => GetLogo(logo),
+                Title = c.Name, Sub = TerazNaKanale(c), Tip = c.Name, ImgAsync = () => GetLogo(logo),
                 Play = () => { foreach (var x in favs) _iptvPlaying[x.Url] = x; PlayVideos(favs.Select(x => x.Url).ToArray(), i0); },
                 Menu = cm =>
                 {
@@ -1605,6 +1616,7 @@ namespace Velivo
                 }
             }; }).ToList();
             pop[0] = FavPopup(anchor, "⭐ " + L.T("Ulubione kanały"), L.T("Brak ulubionych kanałów – na kanale kliknij ⭐ albo prawy przycisk → Dodaj do ulubionych"), rows, m => FavSortItems(m, "ulubione-tv", false, pop, Reopen), 44, 32);
+            if (_iptvEpg == null) LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { if (pop[0]?.IsOpen == true && _iptvEpg != null) { pop[0].IsOpen = false; Reopen(); } })));   // program TV wczytany - „co teraz leci” od razu
         }
         // ⭐ ulubione filmy (playlista „⭐ Ulubione”)
         void ShowFavFilms(FrameworkElement anchor)
@@ -4121,7 +4133,7 @@ namespace Velivo
                 }
                 var rows = order.Select(c => { var ch = c; return new FavRow
                 {
-                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + (string.IsNullOrEmpty(ch.Group) ? "" : "📺 " + ch.Group), Tip = ch.Name, ImgAsync = () => GetLogo(ch.Logo),
+                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + TerazNaKanale(ch), Tip = ch.Name, ImgAsync = () => GetLogo(ch.Logo),
                     Play = () => chGo(ch),
                     Menu = cm =>
                     {
@@ -4133,6 +4145,7 @@ namespace Velivo
                     }
                 }; }).ToList();
                 pop[0] = FavPopup(chAnchor, "🕘 " + L.T("Ostatnio oglądane kanały"), L.T("Historia jest pusta – przełącz kanał"), rows, Sort, 44, 32);
+                if (_iptvEpg == null) LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { if (pop[0]?.IsOpen == true && _iptvEpg != null) { pop[0].IsOpen = false; showChHist(); } })));   // program TV wczytany - „co teraz leci” od razu
             };
             chHistBtn.Click += (s, e) => { chAnchor = chHistBtn; showChHist(); };
             // prawy przycisk na przełączniku: 20 ostatnich z drugiej strony – przy filmie kanały, przy TV filmy (szybki powrót)

@@ -30,3 +30,7 @@ velivo-echosync/obj/
 # filtr APO - pliki pośrednie linkera (powstają przy każdej budowie)
 audio-apo/Filtr/*.exp
 audio-apo/Filtr/*.lib
+
+# pliki kompilacji każdego modułu (bin/obj) – nigdy w repozytorium
+bin/
+obj/

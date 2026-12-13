@@ -1563,7 +1563,7 @@ namespace Velivo
                 txt.Children.Add(new TextBlock { Text = r.Title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (!string.IsNullOrEmpty(r.Sub) || !string.IsNullOrEmpty(r.Czas)) txt.Children.Add(FavSubLine(r.Sub, r.Czas));
                 var dp = new DockPanel(); DockPanel.SetDock(img, Dock.Left); dp.Children.Add(img); dp.Children.Add(txt);
-                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = r.Tip };
+                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = new TextBlock { Text = r.Tip, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 } };
                 row.MouseEnter += (q, w2) => row.Background = new SolidColorBrush(Color.FromArgb(0x40, 0x3B, 0x82, 0xF6));
                 row.MouseLeave += (q, w2) => row.Background = Brushes.Transparent;
                 var play = r.Play; row.MouseLeftButtonUp += (q, w2) => { pop.IsOpen = false; play(); };
@@ -1613,15 +1613,18 @@ namespace Velivo
             foreach (var (n, h) in opts) { var mi = FavItem(menu, h, () => { SetPref("sort-" + k, n.ToString()); if (pop[0] != null) pop[0].IsOpen = false; reopen(); }); mi.IsCheckable = true; mi.IsChecked = FavSort(k) == n; }
         }
         // co teraz leci na kanale i ile zostało (program TV); bez programu - pusto
-        (string Co, string Czas) TerazNaKanale(IptvChannel c)
+        (string Co, string Czas, string Tip) TerazNaKanale(IptvChannel c)
         {
             try
             {
-                if (_iptvEpg == null) return ("", "");
-                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return ("", "");
-                return ("▶ " + p.Title, string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes))));
+                if (_iptvEpg == null) return ("", "", c.Name);
+                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return ("", "", c.Name);
+                var czas = string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes)));
+                var tip = c.Name + "\n▶ " + p.Title + (string.IsNullOrEmpty(p.Sub) ? "" : " – " + p.Sub) + "\n" + p.Start.ToString("HH:mm") + "–" + p.Stop.ToString("HH:mm") + " · " + czas
+                    + (string.IsNullOrWhiteSpace(p.Desc) ? "" : "\n\n" + (p.Desc.Length > 600 ? p.Desc.Substring(0, 600) + "…" : p.Desc));
+                return ("▶ " + p.Title, czas, tip);
             }
-            catch (Exception) { return ("", ""); }
+            catch (Exception) { return ("", "", c.Name); }
         }
         // ⭐ ulubione kanały TV
         void ShowFavChannels(FrameworkElement anchor)
@@ -1635,7 +1638,7 @@ namespace Velivo
             void Move(string url, int d) { var l = IptvSt.Fav; int i = l.IndexOf(url), j2 = i + d; if (i < 0 || j2 < 0 || j2 >= l.Count) return; (l[i], l[j2]) = (l[j2], l[i]); SaveIptv(IptvSt); pop[0].IsOpen = false; Reopen(); }
             var rows = favs.Select((c, i) => { var url = c.Url; int i0 = i; var logo = c.Logo; var tz = TerazNaKanale(c); return new FavRow
             {
-                Title = c.Name, Sub = tz.Co, Czas = tz.Czas, Tip = c.Name, ImgAsync = () => GetLogo(logo),
+                Title = c.Name, Sub = tz.Co, Czas = tz.Czas, Tip = tz.Tip, ImgAsync = () => GetLogo(logo),
                 Play = () => { foreach (var x in favs) _iptvPlaying[x.Url] = x; PlayVideos(favs.Select(x => x.Url).ToArray(), i0); },
                 Menu = cm =>
                 {
@@ -4163,7 +4166,7 @@ namespace Velivo
                 }
                 var rows = order.Select(c => { var ch = c; var tz = TerazNaKanale(ch); return new FavRow
                 {
-                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + tz.Co, Czas = tz.Czas, Tip = ch.Name, ImgAsync = () => GetLogo(ch.Logo),
+                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + tz.Co, Czas = tz.Czas, Tip = tz.Tip, ImgAsync = () => GetLogo(ch.Logo),
                     Play = () => chGo(ch),
                     Menu = cm =>
                     {

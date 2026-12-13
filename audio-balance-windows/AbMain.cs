@@ -399,25 +399,27 @@ namespace Velivo
         void Apply()
         {
             Configure(eng.Proc);
-            eng.Proc.Bypass = BezZmian;
+            eng.Proc.Bypass = BezZmian; eng.TylkoOdtw = TylkoOdtwarzacz;   // 🎬 tryb wybiera tor: A - dźwięk odtwarzacza Velivo przez ten silnik, filtr przepuszcza resztę; B - cały dźwięk Windows przez filtr
             eng.OpozMost = (int.TryParse(Get("opoznienie-ms"), out var om) && (om == 10 || om == 20 || om == 30 || om == 50) ? om : 20) * AbProcessor.Fs / 1000;
             zakresMark?.Invoke();
             ProfilSi();
-            eng.Si.Proc = eng.Proc; if (Get("si") != "0") eng.Si.Start(); else eng.Si.Stop();   // 🧠 SI - domyślnie włączona (tylko pomiar)
+            eng.Auto.On = FullAuto; eng.Si.Proc = eng.Proc; if (Get("si") != "0" || FullAuto) eng.Si.Start(); else eng.Si.Stop();   // FULL AUTO potrzebuje rozpoznania treści (SI)   // 🧠 SI - domyślnie włączona (tylko pomiar)
         }
         // 🎬/🔊 co poprawiać: tylko gdy gra odtwarzacz Velivo albo zawsze cały dźwięk Windows - w obu ten program i jego ustawienia
-        volatile bool odtwGra; DateTime odtwAt = DateTime.MinValue;
-        bool BezZmian => Get("obejscie") == "1" || TylkoOdtwarzacz && !odtwGra;   // jedno źródło: „Bez przetwarzania” albo tylko odtwarzacz, który teraz nie gra
+        bool BezZmian => Get("obejscie") == "1";   // „Bez przetwarzania”; zakres (tryb A/B) wybiera tor, nie wyłącza przetwarzania
         bool TylkoOdtwarzacz => Get("zakres") == "media";
+        bool FullAuto => Get("full-auto") == "1";   // 🤖 FULL AUTO / MANUAL - ten sam wybór w trybie A i B (jeden silnik)
         Action zakresMark;
         void Zakres(bool media) { Put("zakres", media ? "media" : "all"); App.LogInfo("Co poprawiać: " + (media ? "tylko odtwarzacz Velivo" : "cały dźwięk Windows")); Apply(); }
         UIElement ZakresPrzelacznik()
         {
             var seg = new StackPanel { Orientation = Orientation.Horizontal };
-            var bm = Mk(L.T("🎬 Tylko odtwarzacz"), () => Zakres(true), L.T("Audio Balance poprawia dźwięk tylko wtedy, gdy w odtwarzaczu Velivo gra film albo TV. Poza tym dźwięk Windows gra bez zmian."));
+            var bm = Mk(L.T("🎬 Tylko odtwarzacz"), () => Zakres(true), L.T("Audio Balance poprawia tylko dźwięk odtwarzacza Velivo (film, TV). Inne programy Windows grają bez zmian."));
             var ba = Mk(L.T("🔊 Cały dźwięk Windows"), () => Zakres(false), L.T("Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy."));
-            foreach (var b in new[] { bm, ba }) { b.Margin = new Thickness(0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; seg.Children.Add(b); }
-            zakresMark = () => { bool m = TylkoOdtwarzacz; bm.Background = m ? Acc : Brushes.Transparent; ba.Background = m ? Brushes.Transparent : Acc; };
+            var fa = Mk(L.T("🤖 FULL AUTO"), () => { Put("full-auto", "1"); eng.Auto.Reset(); Apply(); }, L.T("Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu - w obu trybach. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL."));
+            var fm = Mk(L.T("🎛 MANUAL"), () => { Put("full-auto", "0"); Apply(); }, L.T("Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd."));
+            foreach (var b in new[] { bm, ba, fa, fm }) { b.Margin = new Thickness(b == fa ? 12 : 0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; seg.Children.Add(b); }
+            zakresMark = () => { bool m = TylkoOdtwarzacz, a = FullAuto; bm.Background = m ? Acc : Brushes.Transparent; ba.Background = m ? Brushes.Transparent : Acc; fa.Background = a ? Acc : Brushes.Transparent; fm.Background = a ? Brushes.Transparent : Acc; };
             zakresMark();
             return new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Child = seg };
         }
@@ -635,9 +637,9 @@ namespace Velivo
         {
             widget?.Tick(); SiTick();
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
-            { var ic = AbIcon.Frame(eng.Running && eng.Gra && !eng.Proc.Bypass ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
+            { var ic = AbIcon.Frame(eng.Aktywny ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
             if (quietSrc != null && quietShown != MainWindow.AbQuietSrc) { quietShown = MainWindow.AbQuietSrc; var q0 = quietShown; quietSrc.IsEnabled = q0 != null; quietSrc.Content = q0 == null ? L.T("📌 Zapamiętaj dla programu (nic nie gra)") : L.T("📌 Zawsze dla: ") + q0; quietSrc.IsChecked = MainWindow.AbQuietFor(q0); }
-            if (quietNow != null && win.IsVisible) { var qn = eng.Running && eng.Gra && eng.Proc.QuietOn && eng.Proc.Raw.ShortTerm > -69 ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? L.T("nagranie: ") + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
+            if (quietNow != null && win.IsVisible) { var qn = eng.Aktywny && eng.Proc.QuietOn ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? L.T("nagranie: ") + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
             Odswiez();   // także w zasobniku - znak „przetwarzam” dla Velivo (grający program sprawdzany w tle, co 2 s)
         }
 
@@ -660,7 +662,6 @@ namespace Velivo
                 devAt = DateTime.UtcNow; devBusy = true;
                 // program zmienia się dopiero, gdy gra najgłośniej ~8 s - dwa programy naraz nie przełączają ustawień co 2 s (falowanie)
                 System.Threading.Tasks.Task.Run(() => { try { var (d, _) = AbEngine.DefaultOutput(); velivoOn = VelivoRunning();
-                    if (d != null) { if (AbEngine.OdtwarzaczGra(d)) odtwAt = DateTime.UtcNow; bool g = (DateTime.UtcNow - odtwAt).TotalSeconds < 5; if (g != odtwGra) { odtwGra = g; App.LogInfo("Odtwarzacz Velivo: " + (g ? "gra – poprawiam" : "nie gra – dźwięk bez zmian")); } }   // 🎬 5 s zapasu - krótka pauza nie przełącza; przetwarzanie ustawia Tick (BezZmian)
                     if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d, out var sesV); eng.SesVol = app != null ? Math.Clamp(sesV, 0f, 1f) : 1f; if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; eng.Proc.NewSource(); win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false)));   /* nowy program - 30 s szybkiego dopasowania poziomu */ } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
             }
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
@@ -669,12 +670,12 @@ namespace Velivo
             if (proc && busyMx == null) busyMx = new Mutex(true, "VelivoAudioBalance.Przetwarza");
             if (proc && eng.DelayMs != delayShown) { delayShown = eng.DelayMs; try { File.WriteAllText(Path.Combine(App.DataDir, "opoznienie-ms.txt"), delayShown.ToString()); } catch (Exception ex) { App.LogError(ex); } }   // dla Velivo: obraz równo z dźwiękiem
             else if (!proc && busyMx != null) { try { busyMx.ReleaseMutex(); } catch (Exception) { } busyMx.Dispose(); busyMx = null; }
-            { var vt = TylkoOdtwarzacz ? (odtwGra ? L.T("🎬 W odtwarzaczu Velivo gra film albo TV – Audio Balance poprawia dźwięk (w tym czasie także inne dźwięki Windows, bo filtr nie rozdziela programów).") : L.T("🎬 Czekam na film albo TV w odtwarzaczu Velivo – do tego czasu dźwięk Windows gra bez zmian."))
+            { var vt = TylkoOdtwarzacz ? (eng.Gra ? L.T("🎬 Poprawiam tylko dźwięk odtwarzacza Velivo – inne programy Windows grają bez zmian.") : L.T("🎬 Czekam na film albo TV w odtwarzaczu Velivo – inne programy Windows grają bez zmian. Film, który już grał przed włączeniem tego trybu, włącz ponownie."))
                 : velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && !eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && !eng.Proc.Bypass && !TylkoOdtwarzacz && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
-              if (eng.Running) { var st = TylkoOdtwarzacz && !odtwGra ? L.T("● Tylko odtwarzacz – czekam na film albo TV") : "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; } } }
+              if (eng.Running) { var st = TylkoOdtwarzacz ? (eng.Gra ? L.T("✅ Tylko odtwarzacz – przetwarzam film") : L.T("● Tylko odtwarzacz – czekam na film albo TV")) : "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = st.StartsWith("✅") || eng.FiltrStan.StartsWith("✅") && !TylkoOdtwarzacz ? Ok : Dim; } } }
         }
         // 🔗 Velivo działa? (znak od Velivo) - wtedy jego Audio Balance czeka, a film w Velivo jest zgrany z opóźnieniem tego programu
         static bool VelivoRunning() { try { if (Mutex.TryOpenExisting(@"Local\VelivoAudioBalance.Velivo", out var m)) { m.Dispose(); return true; } } catch (UnauthorizedAccessException) { return true; } catch (Exception) { } return false; }

@@ -399,27 +399,27 @@ namespace Velivo
         void Apply()
         {
             Configure(eng.Proc);
-            eng.Proc.Bypass = BezZmian; eng.TylkoOdtw = TylkoOdtwarzacz;   // 🎬 tryb wybiera tor: A - dźwięk odtwarzacza Velivo przez ten silnik, filtr przepuszcza resztę; B - cały dźwięk Windows przez filtr
+            eng.Proc.Bypass = BezZmian;
             eng.OpozMost = (int.TryParse(Get("opoznienie-ms"), out var om) && (om == 10 || om == 20 || om == 30 || om == 50) ? om : 20) * AbProcessor.Fs / 1000;
             zakresMark?.Invoke();
             ProfilSi();
             eng.Auto.On = FullAuto; eng.Si.Proc = eng.Proc; if (Get("si") != "0" || FullAuto) eng.Si.Start(); else eng.Si.Stop();   // FULL AUTO potrzebuje rozpoznania treści (SI)   // 🧠 SI - domyślnie włączona (tylko pomiar)
         }
-        // 🎬/🔊 co poprawiać: tylko gdy gra odtwarzacz Velivo albo zawsze cały dźwięk Windows - w obu ten program i jego ustawienia
-        bool BezZmian => Get("obejscie") == "1";   // „Bez przetwarzania”; zakres (tryb A/B) wybiera tor, nie wyłącza przetwarzania
-        bool TylkoOdtwarzacz => Get("zakres") == "media";
+        // ⏸/▶ przetwarzanie całego dźwięku Windows (filtr Velivo Sonic) - włączone albo dźwięk bez zmian
+        bool BezZmian => Get("obejscie") == "1";
         bool FullAuto => Get("full-auto") == "1";   // 🤖 FULL AUTO / MANUAL - ten sam wybór w trybie A i B (jeden silnik)
         Action zakresMark;
-        void Zakres(bool media) { Put("zakres", media ? "media" : "all"); App.LogInfo("Co poprawiać: " + (media ? "tylko odtwarzacz Velivo" : "cały dźwięk Windows")); Apply(); }
+        void Przetwarzanie(bool on) { Put("obejscie", on ? "0" : "1"); App.LogInfo(on ? "Przetwarzanie włączone" : "Bez przetwarzania – dźwięk Windows bez zmian"); Apply(); }
         UIElement ZakresPrzelacznik()
         {
             var seg = new StackPanel { Orientation = Orientation.Horizontal };
-            var bm = Mk(L.T("🎬 Tylko odtwarzacz"), () => Zakres(true), L.T("Audio Balance poprawia tylko dźwięk odtwarzacza Velivo (film, TV). Inne programy Windows grają bez zmian."));
-            var ba = Mk(L.T("🔊 Cały dźwięk Windows"), () => Zakres(false), L.T("Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy."));
-            var fa = Mk(L.T("🤖 FULL AUTO"), () => { Put("full-auto", "1"); eng.Auto.Reset(); Apply(); }, L.T("Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu - w obu trybach. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL."));
+            var bm = Mk(L.T("⏸ Bez przetwarzania"), () => Przetwarzanie(false), L.T("Dźwięk Windows gra bez zmian – do porównania."));
+            var ba = Mk(L.T("▶ Przetwarzanie"), () => Przetwarzanie(true), L.T("Audio Balance poprawia cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy."));
+            var fa = Mk(L.T("🤖 FULL AUTO"), () => { Put("full-auto", "1"); eng.Auto.Reset(); Apply(); }, L.T("Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL."));
             var fm = Mk(L.T("🎛 MANUAL"), () => { Put("full-auto", "0"); Apply(); }, L.T("Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd."));
             foreach (var b in new[] { bm, ba, fa, fm }) { b.Margin = new Thickness(b == fa ? 12 : 0, 0, 3, 0); b.Padding = new Thickness(10, 4, 10, 4); b.FontWeight = FontWeights.SemiBold; seg.Children.Add(b); }
-            zakresMark = () => { bool m = TylkoOdtwarzacz, a = FullAuto; bm.Background = m ? Acc : Brushes.Transparent; ba.Background = m ? Brushes.Transparent : Acc; fa.Background = a ? Acc : Brushes.Transparent; fm.Background = a ? Brushes.Transparent : Acc; };
+            zakresMark = () => { bool z = BezZmian, a = FullAuto; bm.Background = z ? new SolidColorBrush(Color.FromRgb(0x5A, 0x62, 0x70)) : Brushes.Transparent; ba.Background = z ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(0x2E, 0x9F, 0x6E));
+                fa.Background = a ? Acc : Brushes.Transparent; fm.Background = a ? Brushes.Transparent : Acc; fa.Opacity = fm.Opacity = z ? 0.45 : 1; };   // bez przetwarzania FULL AUTO / MANUAL nic nie robią - przygaszone
             zakresMark();
             return new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Child = seg };
         }
@@ -472,6 +472,7 @@ namespace Velivo
             foreach (var (k, t, tip) in items) { var kk = k; var b = Mk(t, () => { pick(kk); Mark(); }, tip); b.Margin = new Thickness(0); b.Padding = new Thickness(9, 4, 9, 4); bs.Add((b, kk)); seg.Children.Add(b); }
             Mark(); return g;
         }
+        static readonly Brush Ostrz = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D));
         static readonly Brush Seg = new SolidColorBrush(Color.FromRgb(0x22, 0x26, 0x34));
         Grid Head(string text, UIElement right = null)
         {
@@ -501,8 +502,9 @@ namespace Velivo
             var tr = Mk(L.T("Do zasobnika"), () => win.Hide()); tr.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(tr);
             var ex = Mk(L.T("Zakończ"), Exit, L.T("Zamyka program – dźwięk Windows gra dalej, bez poprawek.")); ex.Margin = new Thickness(0); rightTop.Children.Add(ex);
             DockPanel.SetDock(rightTop, Dock.Right); top.Children.Add(rightTop);
-            status = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = 90, Margin = new Thickness(0, 0, 12, 0) };
+            status = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = 220, Margin = new Thickness(0, 0, 12, 0) };
             top.Children.Add(status);
+            status.Cursor = System.Windows.Input.Cursors.Hand; status.MouseLeftButtonUp += (s2, e2) => { if (!eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅")) FiltrWlacz(); };   // stan z czynnością: filtr niewpięty albo nie przekazuje dźwięku - kliknięcie wpina go
             root.Children.Add(top);
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
             filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij Velivo Sonic od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
@@ -530,13 +532,11 @@ namespace Velivo
             tgt.SelectionChanged += (s, e) => { if (tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.ZapamietajCel(eng.Si.Program, (float)it.Tag); Apply(); } };   // 👤 SI pamięta Twój cel dla tego, co teraz gra
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               var cl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, LineHeight = 13 }; cl.Inlines.Add(new System.Windows.Documents.Run(L.T("Cel (LUFS)"))); celSi = new System.Windows.Documents.Run { Foreground = Acc, FontSize = 10 }; cl.Inlines.Add(celSi); g.Children.Add(cl); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }   // 🧠 pod nazwą: ile SI teraz koryguje (okno nie rośnie)
-            var byp = new CheckBox { Content = L.T("Bez przetwarzania"), Foreground = Fg, IsChecked = Get("obejscie") == "1", Margin = new Thickness(0, 0, 16, 0), ToolTip = L.T("Dźwięk bez zmian – do porównania.") };
-            byp.Click += (s, e) => { Put("obejscie", byp.IsChecked == true ? "1" : "0"); Apply(); };
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
             auto.Click += (s, e) => Autostart = auto.IsChecked == true;
             var si = new CheckBox { Content = L.T("🧠 SI steruje dźwiękiem"), Foreground = Fg, IsChecked = Get("si") != "0", Margin = new Thickness(0, 2, 0, 0), ToolTip = L.T("Na tym komputerze, nic nie wysyła. Rozpoznaje mowę, muzykę, efekty i ciszę i według tego prowadzi głośność (tylko gdy jest pewna).") };
             si.Click += (s, e) => { Put("si", si.IsChecked == true ? "1" : "0"); eng.Si.Odblokuj(); Apply(); };
-            var chk = new StackPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(byp); chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);   // każdy przełącznik w swoim wierszu – nic nie jest ucięte
+            var chk = new StackPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);   // każdy przełącznik w swoim wierszu – nic nie jest ucięte
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
             { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
@@ -647,7 +647,7 @@ namespace Velivo
         {
             bool wpiety = AbEngine.FiltrZainstalowany() && AbEngine.FiltrWpiety();
             setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
-            if (!wpiety) { status.Text = L.T("● Filtr Velivo nie jest włączony – kliknij „Włącz Velivo Sonic” (niżej)"); status.Foreground = Bad; }
+            if (!wpiety) { status.Text = L.T("● Velivo Sonic nie jest wpięty – kliknij, aby włączyć"); status.ToolTip = status.Text; status.Foreground = Ostrz; }
             else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
             else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }
             Odswiez();
@@ -670,12 +670,15 @@ namespace Velivo
             if (proc && busyMx == null) busyMx = new Mutex(true, "VelivoAudioBalance.Przetwarza");
             if (proc && eng.DelayMs != delayShown) { delayShown = eng.DelayMs; try { File.WriteAllText(Path.Combine(App.DataDir, "opoznienie-ms.txt"), delayShown.ToString()); } catch (Exception ex) { App.LogError(ex); } }   // dla Velivo: obraz równo z dźwiękiem
             else if (!proc && busyMx != null) { try { busyMx.ReleaseMutex(); } catch (Exception) { } busyMx.Dispose(); busyMx = null; }
-            { var vt = TylkoOdtwarzacz ? (eng.Gra ? L.T("🎬 Poprawiam tylko dźwięk odtwarzacza Velivo – inne programy Windows grają bez zmian.") : L.T("🎬 Czekam na film albo TV w odtwarzaczu Velivo – inne programy Windows grają bez zmian. Film, który już grał przed włączeniem tego trybu, włącz ponownie."))
-                : velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
+            { var vt = velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && !eng.Proc.Bypass && !TylkoOdtwarzacz && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && !eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
-              if (eng.Running) { var st = TylkoOdtwarzacz ? (eng.Gra ? L.T("✅ Tylko odtwarzacz – przetwarzam film") : L.T("● Tylko odtwarzacz – czekam na film albo TV")) : "● " + eng.FiltrStan; if (status.Text != st) { status.Text = st; status.ToolTip = st; status.Foreground = st.StartsWith("✅") || eng.FiltrStan.StartsWith("✅") && !TylkoOdtwarzacz ? Ok : Dim; } } }
+              if (eng.Running && AbEngine.FiltrWpiety())
+              {   // stan słowami: przetwarza (z wynikiem LUFS), bez zmian albo powód, czemu filtr jeszcze nie przekazuje dźwięku
+                bool ok = eng.FiltrStan.StartsWith("✅"); double w = AbEngine.Wynik(eng.Proc);
+                var st = eng.Proc.Bypass ? L.T("● Dźwięk Windows bez zmian") : ok ? L.T("● Velivo Sonic działa") + (eng.Aktywny && w > -70 ? " · " + w.ToString("0") + " LUFS" : "") : "● " + eng.FiltrStan;
+                if (status.Text != st) { status.Text = st; status.ToolTip = ok && !eng.Proc.Bypass ? eng.FiltrStan : st; status.Foreground = eng.Proc.Bypass ? Dim : ok ? Ok : Ostrz; } } }
         }
         // 🔗 Velivo działa? (znak od Velivo) - wtedy jego Audio Balance czeka, a film w Velivo jest zgrany z opóźnieniem tego programu
         static bool VelivoRunning() { try { if (Mutex.TryOpenExisting(@"Local\VelivoAudioBalance.Velivo", out var m)) { m.Dispose(); return true; } } catch (UnauthorizedAccessException) { return true; } catch (Exception) { } return false; }
@@ -692,9 +695,8 @@ namespace Velivo
             var m = new System.Windows.Forms.ContextMenuStrip();
             m.Items.Add(L.T("Pokaż"), null, (s, e) => Show());
             m.Items.Add(L.T("📌 Widżet na pulpicie (wł./wył.)"), null, (s, e) => win.Dispatcher.Invoke(widget.Toggle));
-            var zm = new System.Windows.Forms.ToolStripMenuItem(L.T("🎬 Tylko odtwarzacz"), null, (s, e) => win.Dispatcher.Invoke(() => Zakres(true)));
-            var za = new System.Windows.Forms.ToolStripMenuItem(L.T("🔊 Cały dźwięk Windows"), null, (s, e) => win.Dispatcher.Invoke(() => Zakres(false)));
-            m.Items.Add(zm); m.Items.Add(za); m.Opening += (s, e) => { zm.Checked = TylkoOdtwarzacz; za.Checked = !TylkoOdtwarzacz; };   // ✓ przy tym, co teraz obowiązuje
+            var zm = new System.Windows.Forms.ToolStripMenuItem(L.T("⏸ Bez przetwarzania"), null, (s, e) => win.Dispatcher.Invoke(() => Przetwarzanie(BezZmian)));
+            m.Items.Add(zm); m.Opening += (s, e) => zm.Checked = BezZmian;   // ✓ gdy dźwięk Windows gra bez zmian
             m.Items.Add(L.T("✕ Zamknij ") + "Velivo Audio Balance", null, (s, e) => win.Dispatcher.Invoke(Exit));
             tray.ContextMenuStrip = m; tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) win.Dispatcher.Invoke(Show); };
             // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu
@@ -721,7 +723,7 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "zakres", "wlaczony", "si" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "wlaczony", "si" };
         internal static void UstawieniaDomyslne()
         {
             try

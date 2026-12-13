@@ -20,7 +20,7 @@ namespace Velivo
         public static double Wynik(AbProcessor p) => p.Out.Gated10 > -70 ? p.Out.Gated10 : p.Out.ShortTerm;
         public static double Zrodlo(AbProcessor p) => p.Raw.Gated10 > -70 ? p.Raw.Gated10 : p.Raw.ShortTerm;
         public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Teraz.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
-        public int DelayMs => !Running || TylkoOdtw ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
+        public int DelayMs => !Running ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         public volatile bool Gra;   // dźwięk teraz płynie przez filtr (gdy Windows nic nie gra, pomiary stoją na ostatniej wartości - wskaźniki pokazują wtedy ciszę)
         volatile float plVol = 1; public volatile float SesVol = 1;   // SesVol - mikser Windows dla grającego programu (ścisza PRZED filtrem); odtwarzacz Velivo (VLC) ustawia swój suwak właśnie tam - min(), żeby nie odwracać dwa razy
@@ -97,7 +97,6 @@ namespace Velivo
         {
             Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();
             int gen = ++mostGen; mostTh = new System.Threading.Thread(() => Most(gen)) { IsBackground = true, Name = "Audio Balance – Velivo Sonic" }; mostTh.Start();
-            odtwTh = new System.Threading.Thread(() => Odtw(gen)) { IsBackground = true, Name = "Audio Balance – odtwarzacz Velivo" }; odtwTh.Start();
             lekTm = new System.Threading.Timer(_ => LekTick(), null, 0, 100);   // 🗣 łącze z lektorem i suwakiem głośności odtwarzacza Velivo
             App.LogInfo("Audio Balance: Velivo Sonic (APO)");
             return true;
@@ -125,9 +124,8 @@ namespace Velivo
                     }
                     ev.WaitOne(20);
                     int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);
-                    bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass && !TylkoOdtw;
+                    bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass;
                     v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
-                    if (TylkoOdtw) { FiltrStan = L.T("🎬 tylko odtwarzacz Velivo – inne programy bez zmian"); wyj = -1; continue; }
                     if (Environment.TickCount64 - tik > 1000) { Gra = false; FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
                     if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
                     if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = Math.Max(0, wej - OpozMost); v.Write(24, wyj); }   // start albo przerwa: od miejsca, które filtr zagra jako następne (wej - opóźnienie) - nigdy „gotowe” dla miejsc, których ten program nie przetworzył (stare dane w pierścieniu = trzask)
@@ -139,7 +137,7 @@ namespace Velivo
                         float pv = Math.Min(plVol, SesVol), pT = 1 / Math.Max(0.05f, pv);   // prawdziwe źródło: przed pomiarem cofnięte ściszenie (odtwarzacz Velivo i mikser Windows), Twoja głośność wraca po wyrównaniu
                        
                         for (int i = 0; i < n * 2; i += 2) { pre += (pT - pre) * 0.001f; tmp[i] *= pre; tmp[i + 1] *= pre; }
-                        Si.Wrzuc(tmp, n); lock (procLock) Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
+                        Si.Wrzuc(tmp, n); Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
                         for (int i = 0; i < n * 2; i += 2) { post += (pv - post) * 0.001f; tmp[i] *= post; tmp[i + 1] *= post; }
                         AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, DelayMs);   // 🔗 wskaźniki dla Velivo (pamięć współdzielona)
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);
@@ -157,41 +155,8 @@ namespace Velivo
             finally { try { if (gen == mostGen || !Running) v?.Write(48, 0); } catch (Exception) { } try { v?.Dispose(); mm?.Dispose(); ev?.Dispose(); } catch (Exception) { } }   // stary wątek (po ponownym starcie) nie wyłącza przetwarzania nowemu
         }
 
-        // 🎬 TRYB A „Tylko odtwarzacz”: odtwarzacz Velivo oddaje swój dźwięk (pełny poziom, przed głośnością) przez pamięć współdzieloną, ten sam silnik
-        //    (Proc: LUFS, kompresor, korektor, VST3, Velivo Sonic SI) go przetwarza i oddaje od razu; filtr Velivo Sonic przepuszcza wtedy cały dźwięk Windows bez zmian.
-        //    TRYB B „Cały dźwięk Windows”: ten wątek tylko odpowiada „nie przetwarzam” (odtwarzacz gra bez zmian, całość przetwarza filtr) - zawsze jeden tor, nigdy dwa naraz.
-        //    Pamięć: [0] liczba ramek (Velivo), [4] tryb A gotowy (1), [8] znak życia, [16] wynik (1 = przetworzone), od 32 próbki float stereo.
-        public readonly AbAuto Auto = new AbAuto();   // 🤖 FULL AUTO - jeden kontroler nad silnikiem (ten sam dla trybu A i B)
-        public volatile bool TylkoOdtw; readonly object procLock = new object(); System.Threading.Thread odtwTh;
-        public const int OdtwMax = 48000;
-        void Odtw(int gen)
-        {
-            RtThread();
-            System.IO.MemoryMappedFiles.MemoryMappedFile mm = null; System.IO.MemoryMappedFiles.MemoryMappedViewAccessor v = null; System.Threading.EventWaitHandle zad = null, got = null;
-            var buf = new float[2 * OdtwMax]; long ostatni = 0;
-            try
-            {
-                mm = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.AudioBalance.Odtw", 32 + OdtwMax * 8); v = mm.CreateViewAccessor();
-                zad = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.AudioBalance.OdtwZadanie");
-                got = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.AudioBalance.OdtwGotowe");
-                while (Running && gen == mostGen)
-                {
-                    v.Write(4, TylkoOdtw ? 1 : 0); v.Write(8, Environment.TickCount64);
-                    if (!zad.WaitOne(100)) { if (TylkoOdtw && Environment.TickCount64 - ostatni > 1000) Gra = false; continue; }   // film nie gra (pauza, koniec) - wskaźniki wracają do ciszy
-                    int n = Math.Clamp(v.ReadInt32(0), 0, OdtwMax); bool rob = TylkoOdtw && !Proc.Bypass && n > 0;
-                    if (rob)
-                    {
-                        v.ReadArray(32, buf, 0, n * 2);
-                        Si.Wrzuc(buf, n); lock (procLock) Proc.Process(buf, n); Gra = true; ostatni = Environment.TickCount64; Rec?.Add(buf, 0, n * 2);
-                        AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, 0);
-                        v.WriteArray(32, buf, 0, n * 2);
-                    }
-                    v.Write(16, rob ? 1 : 0); got.Set();
-                }
-            }
-            catch (Exception ex) { App.LogError(ex); }
-            finally { try { v?.Write(4, 0); } catch (Exception) { } try { v?.Dispose(); mm?.Dispose(); zad?.Dispose(); got?.Dispose(); } catch (Exception) { } }
-        }
+        // 🤖 FULL AUTO - jeden kontroler nad silnikiem
+        public readonly AbAuto Auto = new AbAuto();
         // 📊 jedno źródło dla widżetu, kafelków, wykresu i ikony: wybrany tor naprawdę przetwarza i teraz słychać dźwięk (ostatnie 0,4 s ponad ciszą)
         public bool Aktywny => Running && Gra && !Proc.Bypass && Proc.Raw.Momentary > -60;
 
@@ -204,7 +169,7 @@ namespace Velivo
 
         public void Stop()
         {
-            Running = false; Filtr = false; Gra = false; mostGen++; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { } var ot = odtwTh; odtwTh = null; try { ot?.Join(500); } catch (Exception) { }
+            Running = false; Filtr = false; Gra = false; mostGen++; var mt = mostTh; mostTh = null; try { mt?.Join(500); } catch (Exception) { }
             var lt = lekTm; lekTm = null; try { lt?.Dispose(); } catch (Exception) { } plVol = 1;
         }
         public void Dispose() => Stop();

@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-
 namespace Velivo
 {
     // teksty programu Velivo Audio Balance for Windows: polski (w kodzie) i angielski (Windows w innym języku) - własne, niezależne od Velivo
@@ -7,20 +6,23 @@ namespace Velivo
     {
         public static string T(string pl) => Tr(pl);
     }
-
     // język jak w innych programach Velivo (src/Jezyk.cs: wspólny wybór, instalator, Windows)
     static partial class Jezyk
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
             { " · filtr: ", " · filter: " },
-            { "🎬 Tylko odtwarzacz", "🎬 Player only" },
-            { "🔊 Cały dźwięk Windows", "🔊 All Windows sound" },
-            { "Audio Balance poprawia tylko dźwięk odtwarzacza Velivo (film, TV). Inne programy Windows grają bez zmian.", "Audio Balance corrects sound only while a film or TV plays in the Velivo player. Otherwise Windows sound plays unchanged." },
-            { "Poprawiany jest cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.", "All Windows sound is corrected: browser, player, games, other programs." },
-            { "🤖 FULL AUTO", "🤖 FULL AUTO" }, { "🎛 MANUAL", "🎛 MANUAL" }, { "Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu - w obu trybach. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL.", "The engine sets loudness (LUFS), compressor and quiet-recording boost for every film by itself – in both modes. Your manual settings are kept and return in MANUAL." }, { "Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd.", "Your settings: LUFS target, compressor, equaliser, very quiet recordings – exactly as before." }, { "🤖 FULL AUTO: słucham materiału…", "🤖 FULL AUTO: listening to the material…" }, { "głośny głos nad cichym tłem – ściszam tylko głos, tło podciąga regulator", "loud voice over a quiet bed – only the voice is reduced, the leveller lifts the bed" }, { "duża dynamika – kompresuję wybuchy ponad dialogiem", "wide dynamics – compressing explosions above the dialogue" }, { "dobry miks – Twoje brzmienie bez zmian", "good mix – your sound unchanged" }, { ", poziom filmu zostaje", ", film level kept" }, { "🤖 FULL AUTO: ", "🤖 FULL AUTO: " }, { " · cichy film: +", " · quiet film: +" }, { "mowa ", "speech " }, { ", tło ", ", bed " }, { ", szum ", ", noise " }, { "🎬 tylko odtwarzacz Velivo – inne programy bez zmian", "🎬 Velivo player only – other apps unchanged" }, { "✅ Tylko odtwarzacz – przetwarzam film", "✅ Player only – processing the film" }, { "🎬 Poprawiam tylko dźwięk odtwarzacza Velivo – inne programy Windows grają bez zmian.", "🎬 Processing only the Velivo player – other Windows apps play unchanged." },
-            { "🎬 Czekam na film albo TV w odtwarzaczu Velivo – inne programy Windows grają bez zmian. Film, który już grał przed włączeniem tego trybu, włącz ponownie.", "🎬 Waiting for a film or TV in the Velivo player – other Windows apps play unchanged. Restart a film that was already playing before this mode was switched on." },
-            { "● Tylko odtwarzacz – czekam na film albo TV", "● Player only – waiting for a film or TV" },
+
+
+            { "⏸ Bez przetwarzania", "⏸ No processing" },
+            { "▶ Przetwarzanie", "▶ Processing" },
+            { "Dźwięk Windows gra bez zmian – do porównania.", "Windows sound plays unchanged – for comparison." },
+            { "Audio Balance poprawia cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.", "Audio Balance improves all Windows sound: browser, player, games, other apps." },
+            { "● Dźwięk Windows bez zmian", "● Windows sound unchanged" },
+            { "● Velivo Sonic działa", "● Velivo Sonic is running" },
+            { "● Velivo Sonic nie jest wpięty – kliknij, aby włączyć", "● Velivo Sonic is not attached – click to enable" },
+            { "🤖 FULL AUTO", "🤖 FULL AUTO" }, { "🎛 MANUAL", "🎛 MANUAL" }, { "Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL.", "The engine sets loudness (LUFS), compressor and quiet-recording boost for every film by itself. Your manual settings are kept and return in MANUAL." }, { "Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd.", "Your settings: LUFS target, compressor, equaliser, very quiet recordings – exactly as before." }, { "🤖 FULL AUTO: słucham materiału…", "🤖 FULL AUTO: listening to the material…" }, { "głośny głos nad cichym tłem – ściszam tylko głos, tło podciąga regulator", "loud voice over a quiet bed – only the voice is reduced, the leveller lifts the bed" }, { "duża dynamika – kompresuję wybuchy ponad dialogiem", "wide dynamics – compressing explosions above the dialogue" }, { "dobry miks – Twoje brzmienie bez zmian", "good mix – your sound unchanged" }, { ", poziom filmu zostaje", ", film level kept" }, { "🤖 FULL AUTO: ", "🤖 FULL AUTO: " }, { " · cichy film: +", " · quiet film: +" }, { "mowa ", "speech " }, { ", tło ", ", bed " }, { ", szum ", ", noise " },
+
             { " · filtr jeszcze nic nie zapisał (Windows go nie wczytał)", " · the filter has not logged anything yet (Windows did not load it)" },
             { "Velivo Sonic działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)", "Velivo Sonic works, but Audio Balance cannot access its memory (permissions)" },
             { "🎚 Zalecane: Velivo Sonic – wpina się w Twoje głośniki i słuchawki, cały dźwięk Windows przechodzi przez Audio Balance, bez przełączania urządzeń. Gdy Audio Balance jest wyłączone, dźwięk gra bez zmian (nigdy cisza).", "🎚 Recommended: Velivo Sonic – it plugs into your speakers and headphones, all Windows sound goes through Audio Balance without switching devices. When Audio Balance is off, sound plays unchanged (never silence)." },
@@ -39,7 +41,6 @@ namespace Velivo
             { "✅ cały dźwięk Windows przez Audio Balance (Velivo Sonic, ", "✅ all Windows sound through Audio Balance (Velivo Sonic, " },
             { " kHz)", " kHz)" },
             { "błąd filtra: ", "filter error: " },
-            { "● Filtr Velivo nie jest włączony – kliknij „Włącz Velivo Sonic” (niżej)", "● Velivo Sonic is not on – click „Turn on Velivo Sonic” (below)" },
             { "🎚 Włącz Velivo Sonic (zalecane)", "🎚 Turn on Velivo Sonic (recommended)" },
             { "Wpina Velivo Sonic we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.", "Plugs Velivo Sonic into all speakers and headphones. Windows asks once for administrator consent." },
             { "● Brak instalatora Velivo Sonic (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem", "● Velivo Sonic installer (VelivoApoInstalator.exe) is missing – install Velivo Audio Balance with the filter" },
@@ -79,7 +80,6 @@ namespace Velivo
             { "Lekko", "Light" },
             { "Normalnie", "Normal" },
             { " (zalecane)", " (recommended)" },
-            { "Bez przetwarzania", "Bypass" },
             { "niepewna – Velivo Sonic działa jak bez SI", "unsure – Velivo Sonic works as without AI" }, { "dialog prowadzi cel", "dialogue leads the target" }, { "muzyka bez podciągania po dialogach", "music not lifted after dialogue" }, { "efekty ściszane 2× szybciej", "effects lowered 2× faster" }, { "cisza – wzmocnienie stoi", "silence – gain holds" }, { " · poprawka celu ", " · target correction " }, { " dB dla tego profilu", " dB for this profile" }, { " · Velivo Sonic obciążony – SI liczy rzadziej", " · Velivo Sonic busy – AI computes less often" }, { " · brzmienie: ", " · sound: " }, { " (Twój wybór)", " (your choice)" }, { "mowa", "speech" }, { "SI koryguje Twój cel o ", "AI adjusts your target by " }, { " dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ", " dB (from measuring dialogue at the output) – now in effect: " }, { " LUFS. Ręczna zmiana celu zeruje tę poprawkę.", " LUFS. Changing the target by hand resets this correction." }, { " (w tym SI ", " (incl. AI " }, { "★ Moje", "★ Mine" }, { "Nie masz jeszcze swoich brzmień – ustaw suwaki i kliknij „💾” (Zapisz jako…).", "You have no sounds of your own yet – set the sliders and click “💾” (Save as…)." }, { "Twoje zapisane brzmienia – każde kliknięcie przełącza na kolejne.", "Your saved sounds – each click switches to the next one." }, { "Krzywa brzmienia: nad linią przerywaną – podbite, pod nią – ścięte.", "Sound curve: above the dashed line – boosted, below – cut." }, { "bas", "bass" }, { "soprany", "treble" }, { "Nazwa brzmienia:", "Sound name:" }, { "Moje brzmienie", "My sound" }, { "Usunąć brzmienie „", "Delete sound “" }, { "Zapisz jako… – obecne ustawienie suwaków jako Twoje brzmienie (na liście ze znakiem ★).", "Save as… – the current slider settings as your sound (in the list with ★)." }, { "Usuń – wybrane Twoje brzmienie z listy (suwaki zostają).", "Delete – the selected sound of yours from the list (sliders stay)." }, { "🧠 Velivo Sonic SI", "🧠 Velivo Sonic AI" }, { "Twoje wtyczki VST3 przed Audio Balance.", "Your VST3 plugins before Audio Balance." }, { "Co SI słyszy, czego się nauczyła i jak reaguje.", "What the AI hears, what it learned and how it reacts." }, { "cisza", "silence" }, { "muzyka", "music" }, { "efekty", "effects" },
             { "SI wyłączona (bezpiecznik): ", "AI off (safety): " },
             { "🧠 SI steruje dźwiękiem", "🧠 AI controls the sound" },
@@ -130,7 +130,6 @@ namespace Velivo
             { "Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.", "Default – fast. If the computer can't keep up, choose 30 ms." },
             { "Optymalne – zapas na chwilowe obciążenie komputera.", "Optimal – headroom for momentary computer load." },
             { "Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.", "Most headroom – for a slower computer. The Velivo player shifts the picture itself." },
-            { "Dźwięk bez zmian – do porównania.", "Sound unchanged – for comparison." },
             { "🎚 Kompresor wstępny", "🎚 Pre-compressor" },
             { "🎛 Wtyczki VST3", "🎛 VST3 plug-ins" },
             { "Automatyczne podbicie", "Auto make-up" },
@@ -156,7 +155,6 @@ namespace Velivo
             { "✕ Zamknij widżet z pulpitu", "✕ Close desktop widget" },
             { "bez przetwarzania", "bypass" },
             { "źródło ", "source " },
-           
             { "📌 Widżet", "📌 Widget" },
             { "Mały widżet z animowanymi słupkami na pulpicie (wł./wył.).", "Small desktop widget with animated bars (on/off)." },
             { "⏺ Nagrywaj", "⏺ Record" },

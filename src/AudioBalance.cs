@@ -16,61 +16,6 @@ namespace Velivo
     // wyrównywanie, kompresor, limiter True Peak, korektor) → wyjście Windows (waveOut). Bez drugiego dekodowania i drugiego odtwarzacza.
     // Synchronizacja: VLC podaje dla każdego kawałka czas odtworzenia (pts w zegarze libVLC); kawałek trafia do karty dźwiękowej tak,
     // żeby zabrzmiał w tej chwili (kolejka w karcie + wyprzedzenie limitera), spóźnione są pomijane, a wcześniejsze czekają.
-    // 🎬 Audio Balance for Windows w trybie A („Tylko odtwarzacz”): kawałek filmu (pełny poziom, przed głośnością) idzie do tamtego programu przez pamięć
-    //    współdzieloną i wraca przetworzony jego silnikiem (LUFS, kompresor, korektor, VST3, Velivo Sonic SI - jedne ustawienia), głośność odtwarzacza stosowana tutaj;
-    //    w trybie B albo gdy tamten program nie odpowiada - false (dźwięk jak dotąd). Przejście między torami przenika się 20 ms (bez trzasku).
-    sealed class AbZdalnie
-    {
-        System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _v; EventWaitHandle _zad, _got; long _probaAt; bool _bylo; double _vS = 1, _ratio = 1; float[] _raw = new float[0];
-        const int Max = 48000, Fade = 960;
-        // tryb A włączony w Audio Balance for Windows (program działa, odpowiada i przetwarza tylko odtwarzacz) - wtedy film idzie torem VLC
-        public static bool TrybA()
-        {
-            try
-            {
-                if (!MainWindow.AbWinActive) return false;
-                using var mm = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Odtw"); using var v = mm.CreateViewAccessor(0, 16);
-                return v.ReadInt32(4) == 1 && Environment.TickCount64 - v.ReadInt64(8) < 1500;
-            }
-            catch (Exception) { return false; }   // Audio Balance for Windows nie działa albo starsza wersja - film prosto do Windows jak dotąd
-        }
-        public bool Przetworz(float[] d, int n, AbProcessor p)
-        {
-            bool ok = false;
-            if (n > 0 && n <= Max && MainWindow.AbWinActive)
-                try
-                {
-                    if (_v == null && Environment.TickCount64 - _probaAt > 2000)
-                    {
-                        _probaAt = Environment.TickCount64;
-                        _v = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Odtw").CreateViewAccessor();
-                        _zad = EventWaitHandle.OpenExisting(@"Local\Velivo.AudioBalance.OdtwZadanie"); _got = EventWaitHandle.OpenExisting(@"Local\Velivo.AudioBalance.OdtwGotowe");
-                    }
-                    if (_v != null && _v.ReadInt32(4) == 1 && Environment.TickCount64 - _v.ReadInt64(8) < 1500)
-                    {
-                        if (_raw.Length < n * 2) _raw = new float[n * 2];
-                        Array.Copy(d, _raw, n * 2);
-                        _got.WaitOne(0); _v.Write(0, n); _v.WriteArray(32, d, 0, n * 2); _zad.Set();
-                        if (_got.WaitOne(250) && _v.ReadInt32(16) == 1) { _v.ReadArray(32, d, 0, n * 2); ok = true; }
-                        else Array.Copy(_raw, d, n * 2);
-                    }
-                }
-                catch (Exception) { try { _v?.Dispose(); _zad?.Dispose(); _got?.Dispose(); } catch (Exception) { } _v = null; _zad = null; _got = null; }   // starsze Audio Balance for Windows albo zamknięte - jak dotąd
-            if (ok != _bylo)
-            {   // przejście tor lokalny ↔ Audio Balance for Windows: przenikanie (oba stany mają ten sam poziom filmu - bez skoku)
-                if (!ok) { _bylo = false; int m = Math.Min(Fade, n); for (int i = 0; i < m; i++) { float g = (float)(_ratio + (1 - _ratio) * (i + 1) / m); d[2 * i] *= g; d[2 * i + 1] *= g; } return false; }   // z poziomu przetworzonego płynnie do oryginału
-                int k = Math.Min(Fade, n); for (int i = 0; i < k; i++) { float f = (i + 1) / (float)k; d[2 * i] = _raw[2 * i] * (1 - f) + d[2 * i] * f; d[2 * i + 1] = _raw[2 * i + 1] * (1 - f) + d[2 * i + 1] * f; }
-                _bylo = true;
-            }
-            if (!ok) return false;
-            double sr = 1e-12, so = 1e-12; for (int i = 0; i < n * 2; i++) { sr += _raw[i] * (double)_raw[i]; so += d[i] * (double)d[i]; }
-            if (sr > 1e-7) _ratio = Math.Clamp(Math.Sqrt(so / sr), 0.1, 10);   // stosunek poziomu - do przenikania przy powrocie na tor lokalny
-            double vol = p.Volume, kV = 1 - Math.Exp(-1.0 / (0.08 * AbProcessor.Fs));   // głośność odtwarzacza po przetwarzaniu (wygładzona ok. 80 ms, jak w silniku)
-            for (int i = 0; i < n; i++) { _vS += (vol - _vS) * kV; d[2 * i] = (float)(d[2 * i] * _vS); d[2 * i + 1] = (float)(d[2 * i + 1] * _vS); }
-            Interlocked.Add(ref p.Frames, n); p.Active = true;
-            return true;
-        }
-    }
     sealed class AbOutput : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)] struct WaveFormat { public ushort Tag, Channels; public uint Rate, BytesPerSec; public ushort Align, Bits, Size; }
@@ -234,7 +179,7 @@ namespace Velivo
                     else
                     {
                         long pBefore = Interlocked.Read(ref Proc.Frames);
-                        if (!_zdalnie.Przetworz(c.Data, c.Frames, Proc)) Proc.Process(c.Data, c.Frames);   // 🎬 tryb „Tylko odtwarzacz” Audio Balance for Windows: ten sam silnik i Twoje ustawienia stamtąd
+                        Proc.Process(c.Data, c.Frames);
                         lock (_segs) { _segs[_segI & 511] = new Seg { W = _written, P = pBefore, N = c.Frames }; _segI++; }
                         WriteFrames(c.Data, c.Frames, ref pcm);
                     }
@@ -251,7 +196,6 @@ namespace Velivo
             }
         }
 
-        readonly AbZdalnie _zdalnie = new AbZdalnie();
         // jeden bufor karty: probki (albo cisza, gdy data == null); karta gra bufory po kolei bez przerw
         void WriteFrames(float[] data, int frames, ref short[] pcm)
         {
@@ -303,7 +247,7 @@ namespace Velivo
         static string AbProfileName => GetPref("ab-profil") ?? "auto";   // domyślnie (właściciel): Audio Balance włączony - Auto Level, Normal, dialogi wył., cel Auto -23 LUFS, nauka wł.
         static bool AbEqOn => GetPref("ab-eq") == "1";
         static int AbDialog => int.TryParse(GetPref("ab-dialogi"), out var d) ? d : 0;
-        static bool AbBypass => GetPref("ab-wylacz") == "1" || AbWinActive || _abTransport;
+        static bool AbBypass => GetPref("ab-wylacz") == "1" || AbWinActive;
         // 🔊 Velivo Audio Balance for Windows już przetwarza cały dźwięk Windows (znak: nazwany mutex, gdy działa i przetwarza) - Velivo nie poprawia drugi raz; sprawdzane najwyżej co 2 s
         // 🔗 widok pracy Audio Balance for Windows (AbWidok): osobny obiekt tylko do wyświetlania - wykresy Velivo pokazują, co robi program samodzielny
         static readonly AbProcessor AbExtProc = new AbProcessor(); static bool _abExtLive, _abExtPro, _abExtByp;
@@ -321,7 +265,7 @@ namespace Velivo
                 if ((DateTime.UtcNow - _abWinAt).TotalSeconds < 2) return _abWinOn;
                 _abWinAt = DateTime.UtcNow; bool now = false;
                 try { if (System.Threading.Mutex.TryOpenExisting("VelivoAudioBalance.Przetwarza", out var m)) { m.Dispose(); now = true; } } catch (Exception) { now = true; }   // brak dostępu = istnieje
-                if (now != _abWinOn) { _abWinOn = now; AbProc.Bypass = GetPref("ab-wylacz") == "1" || now || _abTransport; }
+                if (now != _abWinOn) { _abWinOn = now; AbProc.Bypass = GetPref("ab-wylacz") == "1" || now; }
                 _abWinMs = 0;
                 if (now) try { var f = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Audio Balance for Windows", "opoznienie-ms.txt"); if (!System.IO.File.Exists(f)) f = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Velivo Audio Balance for Windows", "opoznienie-ms.txt");   /* 🧩 wspólny folder Velivo; starsze Audio Balance - stare miejsce */ if (System.IO.File.Exists(f) && int.TryParse(System.IO.File.ReadAllText(f).Trim(), out var ms)) _abWinMs = Math.Max(0, Math.Min(1000, ms)); } catch (Exception) { }
                 return _abWinOn;
@@ -366,8 +310,7 @@ namespace Velivo
             try { _lekEv ??= new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\Velivo.Lektor.Czyta"); if (czyta) _lekEv.Set(); else _lekEv.Reset(); } catch (Exception) { }
         }
         internal static readonly bool AbPreNoSrc = false, AbPreApps = false;   // panel kompresora wspólny z programem samodzielnym: w Velivo ustawienia są dla filmów i kanałów
-        internal static bool AbWanted => AbZdalnie.TrybA();   // 🎚 własny polepszacz odtwarzacza usunięty (właściciel 2026-11-22): film gra prosto do Windows; tor VLC tylko w trybie A Audio Balance for Windows („Tylko odtwarzacz”) - jako droga filmu do tamtego silnika
-        static volatile bool _abTransport;   // tor VLC tylko jako droga do Audio Balance for Windows - tutaj nic nie jest przetwarzane (żadnych osobnych ustawień odtwarzacza)
+        internal static bool AbWanted => false;   // 🎚 stary polepszacz w odtwarzaczu usunięty (właściciel 2026-11-22): film gra prosto do Windows, dźwięk poprawia Velivo Audio Balance for Windows
 
         static void AbLoadSettings()
         {
@@ -405,7 +348,7 @@ namespace Velivo
             AbDetach();
             var o = new AbOutput(AbProc, _libVlc);
             if (!o.Open(GetPref("ab-wyjscie"))) { App.LogError(new Exception("Audio Balance: wyjście dźwięku Windows (waveOut) nie otworzyło się – zwykły dźwięk VLC")); return false; }
-            _abOut = o; _abTransport = true; AbProc.Bypass = true;
+            _abOut = o;
             // kazdy odtwarzacz rozmawia tylko ze swoim wyjsciem - stary (zamykany w tle) nie wpisze dzwieku do nowego
             _abPlay = (d, s, c, p) => { if (_abOut == o) o.Play(s, c, p); };
             _abPause = (d, p) => { if (_abOut == o) o.Pause(); };
@@ -421,7 +364,7 @@ namespace Velivo
         }
 
         // nowy film zawsze startuje bez pauzy: VLC nie woła „wznów” dla nowego materiału, a pauza z poprzedniego (koniec filmu, pytanie o wznowienie) zostawała - cisza
-        void AbDetach() { AbLearnEnd(); VstSave(); var o = _abOut; _abOut = null; o?.Dispose(); _abTransport = false; }
+        void AbDetach() { AbLearnEnd(); VstSave(); var o = _abOut; _abOut = null; o?.Dispose(); }
         // 🧩 wymiana danych z Audio Balance for Windows: co teraz gra (kanał / film) - we wspólnym folderze %LOCALAPPDATA%\Velivo;
         // tamten program trzyma ustawienia dla tego kanału / filmu zamiast dla całego odtwarzacza
         internal static string TerazGraFile => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "teraz-gra.txt");

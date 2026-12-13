@@ -48,6 +48,7 @@ if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny fol
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
     Copy-Item $msix $dst -Force
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | Copy-Item -Destination $dst -Force
+    if (Test-Path "sklep\$Program\obrazy-sklep") { Copy-Item "sklep\$Program\obrazy-sklep" $dst -Recurse -Force }   # logo i grafiki do Store listings
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }
 if (-not $Wyslij) { Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages (albo uruchom z -Wyslij)." -ForegroundColor Green; return }

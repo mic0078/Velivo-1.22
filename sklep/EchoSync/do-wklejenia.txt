@@ -29,8 +29,7 @@ Velivo Echo Sync należy do rodziny programów Velivo – lekkich, prywatnych ap
 
 [What's new]
 • Pełna wersja angielska – program sam wybiera język według Windows.
-• Odświeżony wygląd okna i nowe logo w barwach Velivo.
-• Poprawki stabilności i szybkości.
+• Nowe logo w barwach Velivo.
 
 [Product features - każda linia osobno]
 Synchronizacja jednokierunkowa i dwukierunkowa
@@ -84,8 +83,7 @@ Velivo Echo Sync is part of the Velivo family – lightweight, private apps for 
 
 [What's new]
 • Full English version – the app picks its language from Windows.
-• Refreshed window design and a new logo in Velivo colors.
-• Stability and speed improvements.
+• New logo in Velivo colors.
 
 [Product features]
 One-way and two-way synchronization

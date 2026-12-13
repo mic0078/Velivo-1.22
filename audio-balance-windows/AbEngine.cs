@@ -117,7 +117,7 @@ namespace Velivo
                         {   // słowami, co jest nie tak: filtr nie wczytany przez Windows (brak pamięci) czy brak dostępu do niej
                             try { v?.Dispose(); mm?.Dispose(); } catch (Exception) { } v = null; mm = null;
                             FiltrStan = ex is UnauthorizedAccessException ? L.T("Velivo Sonic działa, ale Audio Balance nie ma dostępu do jego pamięci (uprawnienia)") : L.T("Windows nie przekazuje dźwięku do Velivo Sonic – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany");
-                            try { var dz = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "APO", "filtr.log"); var ost = System.IO.File.Exists(dz) ? System.IO.File.ReadLines(dz).LastOrDefault(x => x.Trim().Length > 0) : null; FiltrStan += ost != null ? L.T(" · filtr: ") + ost : L.T(" · filtr jeszcze nic nie zapisał (Windows go nie wczytał)"); } catch (Exception) { }   // 🔬 co zapisał filtr
+                            try { var dz = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Velivo", "APO", "filtr.log"); var ost = System.IO.File.Exists(dz) ? System.IO.File.ReadLines(dz).LastOrDefault(x => x.Trim().Length > 0) : null; FiltrStan += ost != null ? L.T(" · filtr: ") + (En && ost.Length > 19 ? ost.Substring(0, 19) : ost) : L.T(" · filtr jeszcze nic nie zapisał (Windows go nie wczytał)"); } catch (Exception) { }   // 🔬 co zapisał filtr
                             if (!mostLog) { mostLog = true; App.LogInfo("Filtr Velivo: brak mostu – " + ex.GetType().Name + ": " + ex.Message); }
                             System.Threading.Thread.Sleep(1000); continue;
                         }

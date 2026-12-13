@@ -23,8 +23,14 @@ Możliwości:
 
 Prywatność: wszystko zostaje na Twoich dyskach. Program nie wysyła danych do internetu i nie wymaga konta.
 
+Język: polski i angielski – program wybiera go sam według języka Windows.
+
+Velivo Echo Sync należy do rodziny programów Velivo – lekkich, prywatnych aplikacji dla Windows i Androida, które działają bez chmury i bez reklam.
+
 [What's new]
-Pierwsze wydanie w Microsoft Store.
+• Pełna wersja angielska – program sam wybiera język według Windows.
+• Odświeżony wygląd okna i nowe logo w barwach Velivo.
+• Poprawki stabilności i szybkości.
 
 [Product features - każda linia osobno]
 Synchronizacja jednokierunkowa i dwukierunkowa
@@ -34,6 +40,7 @@ Dyski lokalne, zewnętrzne i sieciowe
 Archiwum usuniętych i nadpisanych plików
 Podgląd zmian przed synchronizacją
 Bez konta, bez wysyłania danych do internetu
+Po polsku i po angielsku
 
 [Short description]
 Synchronizacja i kopie lustrzane folderów na dyskach lokalnych, zewnętrznych i sieciowych. Działa w tle i nigdy nie kasuje niczego bez Twojej decyzji.
@@ -71,8 +78,14 @@ Features:
 
 Privacy: everything stays on your drives. The app sends no data to the internet and needs no account.
 
+Language: English and Polish – chosen automatically from your Windows language.
+
+Velivo Echo Sync is part of the Velivo family – lightweight, private apps for Windows and Android that work without the cloud and without ads.
+
 [What's new]
-First Microsoft Store release.
+• Full English version – the app picks its language from Windows.
+• Refreshed window design and a new logo in Velivo colors.
+• Stability and speed improvements.
 
 [Product features]
 One-way and two-way synchronization
@@ -82,6 +95,7 @@ Local, external and network drives
 Archive of deleted and overwritten files
 Change preview before syncing
 No account, no data sent to the internet
+English and Polish
 
 [Short description]
 Folder sync and mirror copies on local, external and network drives. Works in the background and never deletes anything without your decision.

@@ -1543,7 +1543,7 @@ namespace Velivo
         }
 
         // ⭐ ulubione (kanały i filmy) w wyglądzie 🕘 historii: wiersz z obrazkiem, tytułem i opisem; klik - odtwórz, prawy przycisk - menu wiersza + sortowanie
-        sealed class FavRow { public string Title, Sub, Tip; public ImageSource Img; public Func<System.Threading.Tasks.Task<ImageSource>> ImgAsync; public Action Play; public Action<ContextMenu> Menu; }
+        sealed class FavRow { public string Title, Sub, Czas, Tip; public ImageSource Img; public Func<System.Threading.Tasks.Task<ImageSource>> ImgAsync; public Action Play; public Action<ContextMenu> Menu; }
         System.Windows.Controls.Primitives.Popup FavPopup(FrameworkElement anchor, string title, string empty, List<FavRow> list, Action<ItemsControl> sortItems, double imgW, double imgH)
         {
             var pop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false, AllowsTransparency = true };
@@ -1561,7 +1561,7 @@ namespace Velivo
                 if (r.Img == null && r.ImgAsync != null) { var ia = r.ImgAsync; Dispatcher.BeginInvoke(new Action(async () => { try { img.Source = await ia(); } catch (Exception) { } })); }
                 var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 txt.Children.Add(new TextBlock { Text = r.Title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                if (!string.IsNullOrEmpty(r.Sub)) txt.Children.Add(new TextBlock { Text = r.Sub, Foreground = Brushes.Silver, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+                if (!string.IsNullOrEmpty(r.Sub) || !string.IsNullOrEmpty(r.Czas)) txt.Children.Add(FavSubLine(r.Sub, r.Czas));
                 var dp = new DockPanel(); DockPanel.SetDock(img, Dock.Left); dp.Children.Add(img); dp.Children.Add(txt);
                 var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = r.Tip };
                 row.MouseEnter += (q, w2) => row.Background = new SolidColorBrush(Color.FromArgb(0x40, 0x3B, 0x82, 0xF6));
@@ -1573,6 +1573,36 @@ namespace Velivo
             pop.IsOpen = true;
             return pop;
         }
+        // drugi wiersz pozycji: tekst przewija się powoli, gdy się nie mieści; czas (pozostało) stoi z prawej, w delikatnym kolorze
+        static FrameworkElement FavSubLine(string sub, string czas)
+        {
+            var dp = new DockPanel { LastChildFill = true };
+            if (!string.IsNullOrEmpty(czas))
+            {
+                var t = new TextBlock { Text = czas, Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0xC8, 0xB4)), FontSize = 12, Margin = new Thickness(8, 0, 0, 0) };
+                DockPanel.SetDock(t, Dock.Right); dp.Children.Add(t);
+            }
+            var tb = new TextBlock { Text = sub ?? "", Foreground = Brushes.Silver, FontSize = 12 };
+            var cv = new Canvas { ClipToBounds = true, Height = 16 };
+            cv.Children.Add(tb);
+            void Run()
+            {
+                tb.BeginAnimation(Canvas.LeftProperty, null); Canvas.SetLeft(tb, 0);
+                tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                double over = tb.DesiredSize.Width - cv.ActualWidth; if (over <= 2 || cv.ActualWidth <= 0) return;
+                var sec = Math.Max(2, over / 25);   // ok. 25 px na sekundę
+                var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+                a.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteDoubleKeyFrame(0, TimeSpan.Zero));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(1.5)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(-over, TimeSpan.FromSeconds(1.5 + sec)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(-over, TimeSpan.FromSeconds(3 + sec)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(3 + 2 * sec)));
+                tb.BeginAnimation(Canvas.LeftProperty, a);
+            }
+            cv.SizeChanged += (q, w2) => Run();
+            dp.Children.Add(cv);
+            return dp;
+        }
         static MenuItem FavItem(ItemsControl m, string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (q, w2) => a(); m.Items.Add(mi); return mi; }
         // sortowanie zapamiętane: 0 - A–Z, 1 - moja kolejność (przesuwanie w górę / w dół), 2 - ostatnio oglądany (tylko filmy)
         static int FavSort(string k) => int.TryParse(GetPref("sort-" + k), out var n) ? n : 0;
@@ -1583,15 +1613,15 @@ namespace Velivo
             foreach (var (n, h) in opts) { var mi = FavItem(menu, h, () => { SetPref("sort-" + k, n.ToString()); if (pop[0] != null) pop[0].IsOpen = false; reopen(); }); mi.IsCheckable = true; mi.IsChecked = FavSort(k) == n; }
         }
         // co teraz leci na kanale i ile zostało (program TV); bez programu - pusto
-        string TerazNaKanale(IptvChannel c)
+        (string Co, string Czas) TerazNaKanale(IptvChannel c)
         {
             try
             {
-                if (_iptvEpg == null) return "";
-                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return "";
-                return "▶ " + p.Title + " · " + string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes)));
+                if (_iptvEpg == null) return ("", "");
+                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return ("", "");
+                return ("▶ " + p.Title, string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes))));
             }
-            catch (Exception) { return ""; }
+            catch (Exception) { return ("", ""); }
         }
         // ⭐ ulubione kanały TV
         void ShowFavChannels(FrameworkElement anchor)
@@ -1603,9 +1633,9 @@ namespace Velivo
             var pop = new System.Windows.Controls.Primitives.Popup[1];
             void Reopen() => ShowFavChannels(anchor);
             void Move(string url, int d) { var l = IptvSt.Fav; int i = l.IndexOf(url), j2 = i + d; if (i < 0 || j2 < 0 || j2 >= l.Count) return; (l[i], l[j2]) = (l[j2], l[i]); SaveIptv(IptvSt); pop[0].IsOpen = false; Reopen(); }
-            var rows = favs.Select((c, i) => { var url = c.Url; int i0 = i; var logo = c.Logo; return new FavRow
+            var rows = favs.Select((c, i) => { var url = c.Url; int i0 = i; var logo = c.Logo; var tz = TerazNaKanale(c); return new FavRow
             {
-                Title = c.Name, Sub = TerazNaKanale(c), Tip = c.Name, ImgAsync = () => GetLogo(logo),
+                Title = c.Name, Sub = tz.Co, Czas = tz.Czas, Tip = c.Name, ImgAsync = () => GetLogo(logo),
                 Play = () => { foreach (var x in favs) _iptvPlaying[x.Url] = x; PlayVideos(favs.Select(x => x.Url).ToArray(), i0); },
                 Menu = cm =>
                 {
@@ -4131,9 +4161,9 @@ namespace Velivo
                     foreach (var (n0, h) in new[] { (0, L.T("Sortuj: A–Z")), (1, L.T("Sortuj: ostatnio oglądany na górze")) })
                     { var n1 = n0; var mi = FavItem(m, h, () => { SetPref("sort-historia-tv", n1.ToString()); pop[0].IsOpen = false; showChHist(); }); mi.IsCheckable = true; mi.IsChecked = (recent ? 1 : 0) == n1; }
                 }
-                var rows = order.Select(c => { var ch = c; return new FavRow
+                var rows = order.Select(c => { var ch = c; var tz = TerazNaKanale(ch); return new FavRow
                 {
-                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + TerazNaKanale(ch), Tip = ch.Name, ImgAsync = () => GetLogo(ch.Logo),
+                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + tz.Co, Czas = tz.Czas, Tip = ch.Name, ImgAsync = () => GetLogo(ch.Logo),
                     Play = () => chGo(ch),
                     Menu = cm =>
                     {

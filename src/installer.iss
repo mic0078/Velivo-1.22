@@ -101,6 +101,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.KomNazwa=Komunikator Velivo
+en.KomNazwa=Velivo Messenger
 pl.VelivoRunning=Velivo nadal działa (prawdopodobnie uruchomione jako administrator) i instalator nie może go zamknąć. Zamknij Velivo: ikona przy zegarze → Zakończ (albo Menedżer zadań → Velivo → Zakończ zadanie), potem uruchom instalację ponownie.
 en.VelivoRunning=Velivo is still running (probably started as administrator) and the installer cannot close it. Close Velivo: tray icon → Exit (or Task Manager → Velivo → End task), then run the installation again.
 pl.DesktopIcon=Skrót na pulpicie
@@ -184,6 +186,12 @@ Name: "videoplayer\iptv"; Description: "{cm:Iptv}"; Flags: unchecked
 #endif
 
 [InstallDelete]
+#ifndef Wariant
+Type: files; Name: "{autoprograms}\Komunikator Velivo.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Komunikator Velivo.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Velivo Messenger.lnk"; Languages: pl
+Type: files; Name: "{autodesktop}\Velivo Messenger.lnk"; Languages: pl
+#endif
 #ifndef Pelny
 ; wspolny .NET (1.23): WSZYSTKIE biblioteki i pliki uruchomieniowe poprzedniej wersji z wbudowanym .NET (~400 plikow System.*, WPF, hostfxr) -
 ; stare kopie obok programu wygrywaly ze wspolnym .NET i program nie startowal (2026-11-18). Program kopiuje swoje pliki od nowa;
@@ -233,12 +241,13 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"; Tasks: desktopicon
 #ifndef Wariant
 ; 💬 sam komunikator - wlasna ikona i osobny identyfikator (po przypieciu wlasna ikona na pasku zadan)
-Name: "{autoprograms}\Komunikator {#AppName}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"
-Name: "{autodesktop}\Komunikator {#AppName}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"; Tasks: komunikatoricon
+Name: "{autoprograms}\{cm:KomNazwa}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"
+Name: "{autodesktop}\{cm:KomNazwa}"; Filename: "{app}\{#Exe}"; Parameters: "--komunikator"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.Komunikator"; Tasks: komunikatoricon
 ; skróty „Velivo Odtwarzacz” i „Velivo Klawiatura” robią tylko samodzielne programy - ta sama nazwa nadpisywała skrót
 #endif
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; 🧩 spis programów Velivo - każdy program wie o innych (przed instalacją i po deinstalacji); deinstalator wykreśla tylko siebie
 Root: HKCU; Subkey: "Software\Velivo\Programy\{#Pid}"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\{#Exe}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\{#Pid}"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

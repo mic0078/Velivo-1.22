@@ -50,6 +50,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoMonitor.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoMonitor.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoMonitor"; ValueData: """{app}\VelivoMonitor.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "VelivoMonitor"; Flags: uninsdeletevalue
 

@@ -35,30 +35,30 @@ namespace VelivoKursory
         static string Ust => Path.Combine(Dir, "rozmiar.txt");
         static string Kopia => Path.Combine(Dir, "poprzednie.txt");
         internal static readonly int[] Rozmiary = { 24, 28, 32, 40, 48, 64, 96 };
-        internal static readonly string[] Opisy = { "24 px – mała", "28 px – trochę mniejsza", "32 px – normalna (jak Windows)", "40 px – trochę większa", "48 px – duża", "64 px – bardzo duża", "96 px – największa (słaby wzrok)" };   // ten sam wybór w oknie, przy zegarze i w Centrum
+        internal static readonly string[] Opisy = { Tr("24 px – mała"), Tr("28 px – trochę mniejsza"), Tr("32 px – normalna (jak Windows)"), Tr("40 px – trochę większa"), Tr("48 px – duża"), Tr("64 px – bardzo duża"), Tr("96 px – największa (słaby wzrok)") };   // ten sam wybór w oknie, przy zegarze i w Centrum
         internal static int Rozmiar() { try { int n = int.Parse(File.ReadAllText(Ust).Trim()); return Rozmiary.Contains(n) ? n : 32; } catch (Exception) { return 32; } }
 
         // rodzaj kursora: nazwa w rejestrze Windows (Panel sterowania\Kursory), podpis, punkt aktywny (w skali 32), liczba klatek
         internal sealed class Rodzaj { public string Rej, Nazwa; public float Hx, Hy; public int Klatki = 1; public string Plik; }
         internal static readonly Rodzaj[] Wszystkie =
         {
-            new Rodzaj { Rej = "Arrow", Nazwa = "Strzałka", Hx = 4, Hy = 2, Klatki = 16, Plik = "strzalka" },
-            new Rodzaj { Rej = "Hand", Nazwa = "Łącze", Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
-            new Rodzaj { Rej = "IBeam", Nazwa = "Tekst", Hx = 16, Hy = 16, Plik = "tekst" },
-            new Rodzaj { Rej = "Wait", Nazwa = "Czekanie", Hx = 16, Hy = 16, Klatki = 16, Plik = "czekanie" },
-            new Rodzaj { Rej = "AppStarting", Nazwa = "Praca w tle", Hx = 4, Hy = 2, Klatki = 16, Plik = "praca" },
-            new Rodzaj { Rej = "SizeAll", Nazwa = "Przesuń", Hx = 16, Hy = 16, Plik = "przesun" },
-            new Rodzaj { Rej = "SizeWE", Nazwa = "Rozmiar ↔", Hx = 16, Hy = 16, Plik = "poziomo" },
-            new Rodzaj { Rej = "SizeNS", Nazwa = "Rozmiar ↕", Hx = 16, Hy = 16, Plik = "pionowo" },
-            new Rodzaj { Rej = "SizeNWSE", Nazwa = "Rozmiar ⤡", Hx = 16, Hy = 16, Plik = "skos1" },
-            new Rodzaj { Rej = "SizeNESW", Nazwa = "Rozmiar ⤢", Hx = 16, Hy = 16, Plik = "skos2" },
-            new Rodzaj { Rej = "No", Nazwa = "Niedostępne", Hx = 16, Hy = 16, Klatki = 10, Plik = "niedostepne" },
-            new Rodzaj { Rej = "Crosshair", Nazwa = "Precyzja", Hx = 16, Hy = 16, Plik = "krzyz" },
-            new Rodzaj { Rej = "Help", Nazwa = "Pomoc", Hx = 4, Hy = 2, Plik = "pomoc" },
-            new Rodzaj { Rej = "UpArrow", Nazwa = "Wybór", Hx = 16, Hy = 3, Plik = "gora" },
-            new Rodzaj { Rej = "NWPen", Nazwa = "Pismo", Hx = 4, Hy = 28, Plik = "pioro" },
-            new Rodzaj { Rej = "Pin", Nazwa = "Miejsce", Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
-            new Rodzaj { Rej = "Person", Nazwa = "Osoba", Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
+            new Rodzaj { Rej = "Arrow", Nazwa = Tr("Strzałka"), Hx = 4, Hy = 2, Klatki = 16, Plik = "strzalka" },
+            new Rodzaj { Rej = "Hand", Nazwa = Tr("Łącze"), Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
+            new Rodzaj { Rej = "IBeam", Nazwa = Tr("Tekst"), Hx = 16, Hy = 16, Plik = "tekst" },
+            new Rodzaj { Rej = "Wait", Nazwa = Tr("Czekanie"), Hx = 16, Hy = 16, Klatki = 16, Plik = "czekanie" },
+            new Rodzaj { Rej = "AppStarting", Nazwa = Tr("Praca w tle"), Hx = 4, Hy = 2, Klatki = 16, Plik = "praca" },
+            new Rodzaj { Rej = "SizeAll", Nazwa = Tr("Przesuń"), Hx = 16, Hy = 16, Plik = "przesun" },
+            new Rodzaj { Rej = "SizeWE", Nazwa = Tr("Rozmiar ↔"), Hx = 16, Hy = 16, Plik = "poziomo" },
+            new Rodzaj { Rej = "SizeNS", Nazwa = Tr("Rozmiar ↕"), Hx = 16, Hy = 16, Plik = "pionowo" },
+            new Rodzaj { Rej = "SizeNWSE", Nazwa = Tr("Rozmiar ⤡"), Hx = 16, Hy = 16, Plik = "skos1" },
+            new Rodzaj { Rej = "SizeNESW", Nazwa = Tr("Rozmiar ⤢"), Hx = 16, Hy = 16, Plik = "skos2" },
+            new Rodzaj { Rej = "No", Nazwa = Tr("Niedostępne"), Hx = 16, Hy = 16, Klatki = 10, Plik = "niedostepne" },
+            new Rodzaj { Rej = "Crosshair", Nazwa = Tr("Precyzja"), Hx = 16, Hy = 16, Plik = "krzyz" },
+            new Rodzaj { Rej = "Help", Nazwa = Tr("Pomoc"), Hx = 4, Hy = 2, Plik = "pomoc" },
+            new Rodzaj { Rej = "UpArrow", Nazwa = Tr("Wybór"), Hx = 16, Hy = 3, Plik = "gora" },
+            new Rodzaj { Rej = "NWPen", Nazwa = Tr("Pismo"), Hx = 4, Hy = 28, Plik = "pioro" },
+            new Rodzaj { Rej = "Pin", Nazwa = Tr("Miejsce"), Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
+            new Rodzaj { Rej = "Person", Nazwa = Tr("Osoba"), Hx = 13, Hy = 3, Klatki = 8, Plik = "lacze" },
         };
 
         static readonly Color Fiolet = Color.FromArgb(0x7C, 0x3A, 0xED), Turkus = Color.FromArgb(0x22, 0xB8, 0xD8), Czerwony = Color.FromArgb(0xF8, 0x71, 0x71);
@@ -266,15 +266,15 @@ namespace VelivoKursory
             tray = new NotifyIcon { Text = "Velivo Kursory", Visible = true };
             try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { tray.Icon = SystemIcons.Application; }
             var m = new ContextMenuStrip();
-            m.Items.Add("🖱 Ustawienia kursorów…", null, (s, e) => Pokaz());
-            var wl = new ToolStripMenuItem("Wielkość kursorów"); m.Items.Add(wl);
+            m.Items.Add(Tr("🖱 Ustawienia kursorów…"), null, (s, e) => Pokaz());
+            var wl = new ToolStripMenuItem(Tr("Wielkość kursorów")); m.Items.Add(wl);
             var opis = Kursory.Opisy;
             for (int i = 0; i < Kursory.Rozmiary.Length; i++) { int px = Kursory.Rozmiary[i]; var it = new ToolStripMenuItem(opis[i]); it.Click += (s, e) => { Kursory.Zastosuj(px); okno?.Stan(); }; wl.DropDownItems.Add(it); }
             var wlacz = new ToolStripMenuItem(); wlacz.Click += (s, e) => { if (Kursory.Wlaczone()) Kursory.Przywroc(); else Kursory.Zastosuj(Kursory.Rozmiar()); okno?.Stan(); }; m.Items.Add(wlacz);
-            var auto = new ToolStripMenuItem("Uruchamiaj z Windows") { CheckOnClick = true }; auto.Click += (s, e) => SetAuto(auto.Checked); m.Items.Add(auto);
+            var auto = new ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { CheckOnClick = true }; auto.Click += (s, e) => SetAuto(auto.Checked); m.Items.Add(auto);
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("✕ Zamknij Velivo Kursory (kursory zostają)", null, (s, e) => { tray.Visible = false; ExitThread(); });
-            m.Opening += (s, e) => { bool on = Kursory.Wlaczone(); wlacz.Text = on ? "↺ Przywróć kursory Windows" : "✔ Włącz kursory Velivo"; auto.Checked = Auto();
+            m.Items.Add(Tr("✕ Zamknij Velivo Kursory (kursory zostają)"), null, (s, e) => { tray.Visible = false; ExitThread(); });
+            m.Opening += (s, e) => { bool on = Kursory.Wlaczone(); wlacz.Text = on ? Tr("↺ Przywróć kursory Windows") : Tr("✔ Włącz kursory Velivo"); auto.Checked = Auto();
                 foreach (ToolStripMenuItem it in wl.DropDownItems) it.Checked = on && it.Text.StartsWith(Kursory.Rozmiar() + " "); };
             tray.ContextMenuStrip = m;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Pokaz(); };
@@ -311,7 +311,7 @@ namespace VelivoKursory
             ClientSize = new Size(640, 470); StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
             Controls.Add(new Label { Text = "Velivo Kursory", Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(18, 14) });
-            Controls.Add(new Label { Text = "Kursory myszy w stylu Velivo – strzałka z falą wody w środku, trzy kreski przy czekaniu, łącze i „niedostępne” z animacją. Windows je pamięta: program nie musi działać w tle.", ForeColor = Dim, Location = new Point(20, 50), Size = new Size(600, 40) });
+            Controls.Add(new Label { Text = Tr("Kursory myszy w stylu Velivo – strzałka z falą wody w środku, trzy kreski przy czekaniu, łącze i „niedostępne” z animacją. Windows je pamięta: program nie musi działać w tle."), ForeColor = Dim, Location = new Point(20, 50), Size = new Size(600, 40) });
             var siatka = new FlowLayoutPanel { Location = new Point(18, 92), Size = new Size(606, 250), BackColor = Color.Transparent };
             Controls.Add(siatka);
             foreach (var r in Kursory.Wszystkie.Where(x => x.Rej != "Pin" && x.Rej != "Person"))
@@ -322,17 +322,17 @@ namespace VelivoKursory
                 var kl = Enumerable.Range(0, r.Klatki).Select(f => Kursory.Klatka(r, 48, f)).ToArray(); pb.Image = kl[0];
                 podglad.Add((pb, r, kl)); siatka.Controls.Add(p);
             }
-            Controls.Add(new Label { Text = "Wielkość:", AutoSize = true, Location = new Point(20, 355) });
+            Controls.Add(new Label { Text = Tr("Wielkość:"), AutoSize = true, Location = new Point(20, 355) });
             var wielkosc = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(96, 351), Width = 260, BackColor = Karta, ForeColor = Fg, FlatStyle = FlatStyle.Flat };
             wielkosc.Items.AddRange(Kursory.Opisy); wielkosc.SelectedIndex = Math.Max(0, Array.IndexOf(Kursory.Rozmiary, Kursory.Rozmiar()));
             Controls.Add(wielkosc);
             Button B(string t, int x, Color c) { var b = new Button { Text = t, Location = new Point(x, 388), Size = new Size(t.Length * 8 + 40, 36), FlatStyle = FlatStyle.Flat, BackColor = c, ForeColor = Fg, Cursor = Cursors.Hand }; b.FlatAppearance.BorderSize = 0; Controls.Add(b); return b; }
-            var tak = B("✔ Zastosuj kursory Velivo", 20, Akcent);
-            var nie = B("↺ Przywróć kursory Windows", 270, Karta);
+            var tak = B(Tr("✔ Zastosuj kursory Velivo"), 20, Akcent);
+            var nie = B(Tr("↺ Przywróć kursory Windows"), 270, Karta);
             stan = new Label { ForeColor = Dim, Location = new Point(20, 434), Size = new Size(600, 24) };
             Controls.Add(stan); Stan();
-            tak.Click += (s, e) => { try { Kursory.Zastosuj(Kursory.Rozmiary[Math.Max(0, wielkosc.SelectedIndex)]); Stan(); } catch (Exception ex) { stan.Text = "Nie udało się: " + ex.Message; } };
-            nie.Click += (s, e) => { try { Kursory.Przywroc(); Stan(); } catch (Exception ex) { stan.Text = "Nie udało się: " + ex.Message; } };
+            tak.Click += (s, e) => { try { Kursory.Zastosuj(Kursory.Rozmiary[Math.Max(0, wielkosc.SelectedIndex)]); Stan(); } catch (Exception ex) { stan.Text = Tr("Nie udało się: ") + ex.Message; } };
+            nie.Click += (s, e) => { try { Kursory.Przywroc(); Stan(); } catch (Exception ex) { stan.Text = Tr("Nie udało się: ") + ex.Message; } };
             var tm = new Timer { Interval = 90 };
             tm.Tick += (s, e) => { klatka++; foreach (var p in podglad) if (p.Kl.Length > 1) p.Pb.Image = p.Kl[klatka % p.Kl.Length]; };
             tm.Start(); FormClosed += (s, e) => tm.Stop();
@@ -341,6 +341,6 @@ namespace VelivoKursory
         }
         // 🎨 tapeta Velivo (jak inne moduły)
         protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg3, 45f) { InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Bg, Bg2, Bg3 }, Positions = new[] { 0f, 0.6f, 1f } } }) e.Graphics.FillRectangle(br, ClientRectangle); }
-        internal void Stan() => stan.Text = Kursory.Wlaczone() ? "✔ Kursory Velivo są włączone (" + Kursory.Rozmiar() + " px)." : "Teraz: kursory Windows.";
+        internal void Stan() => stan.Text = Kursory.Wlaczone() ? Tr("✔ Kursory Velivo są włączone (") + Kursory.Rozmiar() + " px)." : Tr("Teraz: kursory Windows.");
     }
 }

@@ -65,11 +65,11 @@ namespace VelivoPrivacy
         internal static async Task<string> Zaloguj(string konto, Action<string> postep)
         {
             konto = new string((konto ?? "").Where(char.IsDigit).ToArray());
-            if (konto.Length != 16) return "❌ Numer konta Mullvad ma 16 cyfr (znajdziesz go na mullvad.net → Konto).";
+            if (konto.Length != 16) return Tr("❌ Numer konta Mullvad ma 16 cyfr (znajdziesz go na mullvad.net → Konto).");
             var b = await Vpn.Silnik(postep); if (b != null) return b;
-            postep("Rejestruję klucz tego komputera na koncie Mullvad…");
+            postep(Tr("Rejestruję klucz tego komputera na koncie Mullvad…"));
             var priv = await Task.Run(() => Vpn.Uruchom("genkey")); var pub = await Task.Run(() => Vpn.Uruchom("pubkey", priv + "\n"));
-            if (priv.Length < 40 || pub.Length < 40) return "❌ Nie udało się utworzyć klucza VPN.";
+            if (priv.Length < 40 || pub.Length < 40) return Tr("❌ Nie udało się utworzyć klucza VPN.");
             using var h = Vpn.Klient(TimeSpan.FromSeconds(30));
             string adres = null, blad = "";
             try
@@ -83,25 +83,25 @@ namespace VelivoPrivacy
                 try
                 {
                     var r = await h.PostAsync(Api + "/auth/v1/token", new StringContent(new JsonObject { ["account_number"] = konto }.ToJsonString(), Encoding.UTF8, "application/json"));
-                    if (!r.IsSuccessStatusCode) return "❌ Mullvad nie przyjął numeru konta (" + (int)r.StatusCode + ") – sprawdź numer i czy konto ma opłacony czas.";
+                    if (!r.IsSuccessStatusCode) return Tr("❌ Mullvad nie przyjął numeru konta (") + (int)r.StatusCode + Tr(") – sprawdź numer i czy konto ma opłacony czas.");
                     var tok = (string)JsonNode.Parse(await r.Content.ReadAsStringAsync())?["access_token"];
                     var req = new HttpRequestMessage(HttpMethod.Post, Api + "/accounts/v1/devices") { Content = new StringContent(new JsonObject { ["pubkey"] = pub, ["hijack_dns"] = false }.ToJsonString(), Encoding.UTF8, "application/json") };
                     req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + tok);
                     var d = await h.SendAsync(req); var t = await d.Content.ReadAsStringAsync();
-                    if (!d.IsSuccessStatusCode) return t.Contains("MAX_DEVICES", StringComparison.OrdinalIgnoreCase) ? "❌ Na koncie Mullvad jest już 5 urządzeń – usuń jedno na mullvad.net (Konto → Urządzenia) i spróbuj ponownie." : "❌ Mullvad odmówił dodania tego komputera (" + (int)d.StatusCode + "). " + blad;
+                    if (!d.IsSuccessStatusCode) return t.Contains("MAX_DEVICES", StringComparison.OrdinalIgnoreCase) ? Tr("❌ Na koncie Mullvad jest już 5 urządzeń – usuń jedno na mullvad.net (Konto → Urządzenia) i spróbuj ponownie.") : Tr("❌ Mullvad odmówił dodania tego komputera (") + (int)d.StatusCode + "). " + blad;
                     var o = JsonNode.Parse(t);
                     adres = (string)o?["ipv4_address"] + ((string)o?["ipv6_address"] is string v6 ? "," + v6 : "");
                 }
-                catch (Exception ex) { return "❌ Brak połączenia z Mullvad: " + ex.Message + (blad.Length > 0 ? " (" + blad + ")" : ""); }
-            if (string.IsNullOrWhiteSpace(adres) || !adres.Contains('/')) return "❌ Mullvad nie podał adresu w tunelu – spróbuj ponownie.";
+                catch (Exception ex) { return Tr("❌ Brak połączenia z Mullvad: ") + ex.Message + (blad.Length > 0 ? " (" + blad + ")" : ""); }
+            if (string.IsNullOrWhiteSpace(adres) || !adres.Contains('/')) return Tr("❌ Mullvad nie podał adresu w tunelu – spróbuj ponownie.");
             Zapisz(new JsonObject { ["konto"] = konto, ["prywatny"] = priv, ["adres"] = adres });
-            return "✅ Konto Mullvad zapisane – wybierz kraj.";
+            return Tr("✅ Konto Mullvad zapisane – wybierz kraj.");
         }
 
         // lokalizacja „Mullvad – kraj, miasto” (losowy serwer w mieście - rozkład obciążenia) i od razu połączenie
         internal static async Task<string> Polacz(Kraj k, Miasto m, bool dom, Action<string> postep)
         {
-            var d = Dane(); if (d == null) return "❌ Najpierw wpisz numer konta Mullvad.";
+            var d = Dane(); if (d == null) return Tr("❌ Najpierw wpisz numer konta Mullvad.");
             var s = m.Serwery[Random.Shared.Next(m.Serwery.Count)];
             var adres = string.Join(", ", ((string)d["adres"]).Split(',').Select(x => x.Trim()).Where(x => x.Length > 0));
             var conf = "[Interface]\nPrivateKey = " + (string)d["prywatny"] + "\nAddress = " + adres + "\nDNS = 10.64.0.1\n\n[Peer]\nPublicKey = " + s.Klucz + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + s.Ip + ":51820\nPersistentKeepalive = 25\n";

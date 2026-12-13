@@ -50,6 +50,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKopia.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKopia.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; spis programów Velivo - Velivo Centrum znajduje program po tym wpisie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKopia"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoKopia.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKopia"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

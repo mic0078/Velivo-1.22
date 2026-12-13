@@ -126,9 +126,9 @@ namespace VelivoSchowek
             try
             {
                 var f = Path.GetFullPath(p).TrimEnd('\\');
-                if (f.Length <= 2) return "Wybrano cały dysk " + f + "\\ – wybierz folder na nim (⋯ → Zmień miejsce), np. " + f + "\\Velivo Wspólne.";
+                if (f.Length <= 2) return Tr("Wybrano cały dysk ") + f + "\\ – wybierz folder na nim (⋯ → Zmień miejsce), np. " + f + "\\Velivo Wspólne.";
                 foreach (var sp in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile })
-                    if (string.Equals(f, Environment.GetFolderPath(sp).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "Folder " + f + " jest systemowy – wybierz inny (⋯ → Zmień miejsce).";
+                    if (string.Equals(f, Environment.GetFolderPath(sp).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return Tr("Folder ") + f + Tr(" jest systemowy – wybierz inny (⋯ → Zmień miejsce).");
             }
             catch (Exception) { }
             return null;
@@ -148,7 +148,7 @@ namespace VelivoSchowek
         // przegląd folderu: nowe / zmienione (SHA-256) / usunięte (wpis „usunięty” z treścią, którą miał); true = coś się zmieniło
         internal static bool Skanuj(Folder f)
         {
-            if (!Directory.Exists(f.Sciezka)) { Problemy[f.Id] = "Nie ma folderu " + f.Sciezka; return false; }
+            if (!Directory.Exists(f.Sciezka)) { Problemy[f.Id] = Tr("Nie ma folderu ") + f.Sciezka; return false; }
             if (NiedozwolonyRoot(f.Sciezka) is string zly) { Problemy[f.Id] = zly; return false; }
             Problemy.TryRemove(f.Id, out _);
             var idx = Indeks(f); bool zm = false; var jest = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -274,7 +274,7 @@ namespace VelivoSchowek
             {
                 Dictionary<string, Wpis> R;
                 try { R = SpisOd(u, f.Id); Problemy.TryRemove("pol|" + f.Id + "|" + u.Id, out _); }
-                catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = "Nie mogę połączyć się z " + u.Nazwa + " (" + ex.Message + ") – sprawdź, czy Velivo Schowek ma zgodę w zaporze Windows na " + u.Nazwa + "."; continue; }   // widoczne, nie tylko w dzienniku
+                catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = Tr("Nie mogę połączyć się z ") + u.Nazwa + " (" + ex.Message + Tr(") – sprawdź, czy Velivo Schowek ma zgodę w zaporze Windows na ") + u.Nazwa + "."; continue; }   // widoczne, nie tylko w dzienniku
                 if (R == null) continue;
                 foreach (var r in R.Values.OrderBy(x => x.S))
                 {
@@ -286,7 +286,7 @@ namespace VelivoSchowek
                         if (r.D)
                         {   // usunięty na tamtym komputerze: usuwam, gdy mam tę samą treść (moja zmiana po usunięciu - zostaje i wróci do niego)
                             if (l != null && !l.D && l.H == r.H && !Aktualny(f, l)) { Ponow = true; continue; }   // plik na dysku zmienił się od ostatniego przeglądu (np. podmieniony nowym) - najpierw przegląd, nigdy kosz według starego spisu
-                            if (l != null && !l.D && l.H == r.H) { DoKosza(f, l.P, "usunięty na " + u.Nazwa); lock (Zamek) { l.D = true; l.T = DateTime.UtcNow.Ticks; } zm = true; Zdarzenie(f, r.P, l.S, u.Nazwa, "kosz", "usunięty na " + u.Nazwa + " – w Koszu 30 dni"); }
+                            if (l != null && !l.D && l.H == r.H) { DoKosza(f, l.P, Tr("usunięty na ") + u.Nazwa); lock (Zamek) { l.D = true; l.T = DateTime.UtcNow.Ticks; } zm = true; Zdarzenie(f, r.P, l.S, u.Nazwa, "kosz", Tr("usunięty na ") + u.Nazwa + Tr(" – w Koszu 30 dni")); }
                             continue;
                         }
                         if (l == null || l.D)
@@ -307,8 +307,8 @@ namespace VelivoSchowek
                             var src = Pelna(f, l.P); var dst = Pelna(f, kopia); Directory.CreateDirectory(Path.GetDirectoryName(dst)); File.Move(src, dst);
                             lock (Zamek) { idx.Remove(l.P); var fi = new FileInfo(dst); idx[kopia] = new Wpis { P = kopia, H = l.H, S = fi.Length, M = fi.LastWriteTimeUtc.Ticks, T = DateTime.UtcNow.Ticks }; }
                             if (Pobierz(f, u, r, r.P)) { zm = true; pobrane++; bajty += r.S; }
-                            Dymek?.Invoke("⚠ " + Path.GetFileName(r.P) + " zmieniony na 2 komputerach", "Zostały obie wersje: nowsza z " + u.Nazwa + " i Twoja jako „" + Path.GetFileName(kopia) + "”.");
-                            Zdarzenie(f, r.P, r.S, Siec.MojaNazwa + " i " + u.Nazwa, "konflikt", "zmieniony na 2 komputerach – obie wersje zostały");
+                            Dymek?.Invoke("⚠ " + Path.GetFileName(r.P) + Tr(" zmieniony na 2 komputerach"), Tr("Zostały obie wersje: nowsza z ") + u.Nazwa + Tr(" i Twoja jako „") + Path.GetFileName(kopia) + "”.");
+                            Zdarzenie(f, r.P, r.S, Siec.MojaNazwa + " i " + u.Nazwa, "konflikt", Tr("zmieniony na 2 komputerach – obie wersje zostały"));
                         }
                     }
                     catch (Exception ex) { Log.Pisz(f.Nazwa + "/" + r.P + ": " + ex.Message); }
@@ -318,7 +318,7 @@ namespace VelivoSchowek
             if (pobrane > 0)
             {
                 var czas = DateTime.Now - start;
-                Dymek?.Invoke("✅ Zsynchronizowane – " + f.Nazwa, (pobrane == 1 ? "1 plik" : pobrane + " plików") + " (" + Wielkosc(bajty) + ") z " + string.Join(", ", od) + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
+                Dymek?.Invoke(Tr("✅ Zsynchronizowane – ") + f.Nazwa, (pobrane == 1 ? Tr("1 plik") : pobrane + Tr(" plików")) + " (" + Wielkosc(bajty) + ") z " + string.Join(", ", od) + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
             }
         }
         // 🪞 cel lustra: dokładnie jak źródło - nowe i zmienione ze źródła, przeniesione u siebie (ta sama suma), czego nie ma w źródle - do Kosza; zmiana zrobiona tutaj - cofnięta (wersja w Koszu)
@@ -328,12 +328,12 @@ namespace VelivoSchowek
             if (u == null) return;   // źródło wyłączone - kopia zostaje, dogoni po jego powrocie
             Dictionary<string, Wpis> R;
             try { R = SpisOd(u, f.Id); Problemy.TryRemove("pol|" + f.Id + "|" + u.Id, out _); }
-            catch (BrakZrodla) { Ostrzez(f, u, "na " + u.Nazwa + " nie ma folderu „" + f.Nazwa + "” (dysk odłączony?)"); return; }
-            catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = "Nie mogę połączyć się ze źródłem " + u.Nazwa + " (" + ex.Message + ")."; return; }
+            catch (BrakZrodla) { Ostrzez(f, u, "na " + u.Nazwa + Tr(" nie ma folderu „") + f.Nazwa + Tr("” (dysk odłączony?)")); return; }
+            catch (Exception ex) { Log.Pisz(u.Nazwa + " spis: " + ex.Message); Problemy["pol|" + f.Id + "|" + u.Id] = Tr("Nie mogę połączyć się ze źródłem ") + u.Nazwa + " (" + ex.Message + ")."; return; }
             if (R == null) return;
             var idx = Indeks(f); var zrodlo = R.Values.Where(r => !r.D && !Pomin(r.P)).ToList();
             List<Wpis> moje; lock (Zamek) moje = idx.Values.Where(w => !w.D).ToList();
-            if (zrodlo.Count == 0 && moje.Count > 0) { Ostrzez(f, u, "folder „" + f.Nazwa + "” na " + u.Nazwa + " jest pusty"); return; }   // pusty dysk zamiast prawdziwego - nie kasuję kopii
+            if (zrodlo.Count == 0 && moje.Count > 0) { Ostrzez(f, u, Tr("folder „") + f.Nazwa + Tr("” na ") + u.Nazwa + Tr(" jest pusty")); return; }   // pusty dysk zamiast prawdziwego - nie kasuję kopii
             lock (ostrzezone) ostrzezone.Remove(f.Id); Problemy.TryRemove("lustro|" + f.Id, out _);
             int nowe = 0, zmienione = 0, kosz = 0; var cofniete = new List<string>(); var start = DateTime.Now; bool zm = false;
             var wR = new Dictionary<string, Wpis>(StringComparer.OrdinalIgnoreCase); foreach (var r in zrodlo) wR[r.P] = r;
@@ -350,7 +350,7 @@ namespace VelivoSchowek
                     {
                         var dst = Pelna(f, r.P); Directory.CreateDirectory(Path.GetDirectoryName(dst)); File.Move(Pelna(f, m.P), dst);
                         lock (Zamek) { m.D = true; m.T = DateTime.UtcNow.Ticks; var fi = new FileInfo(dst); idx[r.P] = new Wpis { P = r.P, H = r.H, B = r.H, S = fi.Length, M = fi.LastWriteTimeUtc.Ticks, T = DateTime.UtcNow.Ticks }; }
-                        zm = true; zmienione++; Zdarzenie(f, r.P, r.S, u.Nazwa, "ok", "przeniesiony jak w źródle (" + m.P + " → " + r.P + ")"); continue;
+                        zm = true; zmienione++; Zdarzenie(f, r.P, r.S, u.Nazwa, "ok", Tr("przeniesiony jak w źródle (") + m.P + " → " + r.P + ")"); continue;
                     }
                     bool tutaj = l != null && !l.D && l.B != null && l.H != l.B;   // zmieniony na tym komputerze - lustro cofa
                     bool byl = l != null && !l.D;
@@ -361,23 +361,23 @@ namespace VelivoSchowek
             // czego nie ma w źródle - do Kosza tego komputera
             lock (Zamek) moje = idx.Values.Where(w => !w.D && !wR.ContainsKey(w.P)).ToList();
             foreach (var w in moje)
-                try { DoKosza(f, w.P, "nie ma go w źródle (" + u.Nazwa + ")"); lock (Zamek) { w.D = true; w.T = DateTime.UtcNow.Ticks; } zm = true; kosz++; Zdarzenie(f, w.P, w.S, u.Nazwa, "kosz", "nie ma go w źródle – w Koszu 30 dni"); }
-                catch (Exception ex) { Log.Pisz(f.Nazwa + "/" + w.P + " do kosza: " + ex.Message); }
+                try { DoKosza(f, w.P, Tr("nie ma go w źródle (") + u.Nazwa + ")"); lock (Zamek) { w.D = true; w.T = DateTime.UtcNow.Ticks; } zm = true; kosz++; Zdarzenie(f, w.P, w.S, u.Nazwa, "kosz", Tr("nie ma go w źródle – w Koszu 30 dni")); }
+                catch (Exception ex) { Log.Pisz(f.Nazwa + "/" + w.P + Tr(" do kosza: ") + ex.Message); }
             if (zm) { ZapiszIndeks(f); f.Wersja = DateTime.UtcNow.Ticks; }
             f.Ostatnio = DateTime.UtcNow.Ticks; Zapisz();
-            foreach (var c in cofniete.Take(3)) Dymek?.Invoke("↩ Zmiana w kopii cofnięta", "„" + Path.GetFileName(c) + "” zmieniony na tym komputerze – lustro przywróciło wersję z " + u.Nazwa + ". Twoja wersja jest w Koszu.");
+            foreach (var c in cofniete.Take(3)) Dymek?.Invoke(Tr("↩ Zmiana w kopii cofnięta"), "„" + Path.GetFileName(c) + Tr("” zmieniony na tym komputerze – lustro przywróciło wersję z ") + u.Nazwa + Tr(". Twoja wersja jest w Koszu."));
             if (nowe + zmienione + kosz + cofniete.Count > 0)
             {
                 var czas = DateTime.Now - start; var cz = new List<string>();
-                if (nowe > 0) cz.Add(nowe + (nowe == 1 ? " nowy" : " nowe")); if (zmienione + cofniete.Count > 0) cz.Add((zmienione + cofniete.Count) + " zmienione"); if (kosz > 0) cz.Add(kosz + " do Kosza");
-                Dymek?.Invoke("🪞 Zaktualizowano zgodnie ze źródłem", f.Nazwa + " (z " + u.Nazwa + "): " + string.Join(", ", cz) + (kosz >= 100 ? " – usunięte w źródle, w Koszu 30 dni" : "") + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
+                if (nowe > 0) cz.Add(nowe + (nowe == 1 ? " nowy" : " nowe")); if (zmienione + cofniete.Count > 0) cz.Add((zmienione + cofniete.Count) + " zmienione"); if (kosz > 0) cz.Add(kosz + Tr(" do Kosza"));
+                Dymek?.Invoke(Tr("🪞 Zaktualizowano zgodnie ze źródłem"), f.Nazwa + " (z " + u.Nazwa + "): " + string.Join(", ", cz) + (kosz >= 100 ? Tr(" – usunięte w źródle, w Koszu 30 dni") : "") + " · " + (czas.TotalMinutes >= 1 ? (int)czas.TotalMinutes + " min " : "") + czas.Seconds + " s");
             }
         }
         static void Ostrzez(Folder f, Siec.Urz u, string co)
         {
-            Problemy["lustro|" + f.Id] = "Źródło niedostępne – " + co + ". Lustro wstrzymane, kopia zostaje.";
+            Problemy["lustro|" + f.Id] = Tr("Źródło niedostępne – ") + co + Tr(". Lustro wstrzymane, kopia zostaje.");
             bool nowe; lock (ostrzezone) nowe = ostrzezone.Add(f.Id);
-            if (nowe) Dymek?.Invoke("⚠ Źródło puste albo niedostępne – lustro wstrzymane", u.Nazwa + ": " + co + ". Kopia zostaje bez zmian.");
+            if (nowe) Dymek?.Invoke(Tr("⚠ Źródło puste albo niedostępne – lustro wstrzymane"), u.Nazwa + ": " + co + Tr(". Kopia zostaje bez zmian."));
         }
         static string NazwaKonfliktu(string p, string kto, long m)
         {
@@ -389,7 +389,7 @@ namespace VelivoSchowek
         static bool Pobierz(Folder f, Siec.Urz u, Wpis r, string cel)
         {
             var dst = Pelna(f, cel);
-            try { var dr = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(f.Sciezka))); if (dr.AvailableFreeSpace - r.S < (2L << 30)) { Problemy["miejsce|" + f.Id] = "Brakuje " + Wielkosc(r.S + (2L << 30) - dr.AvailableFreeSpace) + " na " + dr.Name + " – pobieranie wstrzymane (zostawiam 2 GB wolnego)."; Dymek?.Invoke("💽 Za mało miejsca na " + dr.Name, Problemy["miejsce|" + f.Id]); return false; } }
+            try { var dr = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(f.Sciezka))); if (dr.AvailableFreeSpace - r.S < (2L << 30)) { Problemy["miejsce|" + f.Id] = Tr("Brakuje ") + Wielkosc(r.S + (2L << 30) - dr.AvailableFreeSpace) + " na " + dr.Name + Tr(" – pobieranie wstrzymane (zostawiam 2 GB wolnego)."); Dymek?.Invoke(Tr("💽 Za mało miejsca na ") + dr.Name, Problemy["miejsce|" + f.Id]); return false; } }
             catch (Exception) { }
             Problemy.TryRemove("miejsce|" + f.Id, out _);
             var tmpDir = Path.Combine(Path.GetFullPath(f.Sciezka), ".velivo-tmp");
@@ -444,18 +444,18 @@ namespace VelivoSchowek
         // 🪞 przyjęcie lustra: co dojdzie ze źródła i co pójdzie do Kosza (tego nie ma w źródle)
         internal static string PodsumowanieLustra(Folder f, Siec.Urz u)
         {
-            var R = SpisOd(u, f.Id) ?? throw new IOException(u.Nazwa + " nie udostępnia już tego folderu");
+            var R = SpisOd(u, f.Id) ?? throw new IOException(u.Nazwa + Tr(" nie udostępnia już tego folderu"));
             var idx = Indeks(f); if (Directory.Exists(f.Sciezka)) Skanuj(f);
             int nowe = 0, inne = 0, kosz; long b = 0;
             foreach (var r in R.Values.Where(x => !x.D)) { Wpis l; lock (Zamek) idx.TryGetValue(r.P, out l); if (l == null || l.D) { nowe++; b += r.S; } else if (l.H != r.H) { inne++; b += r.S; } }
             lock (Zamek) kosz = idx.Values.Count(x => !x.D && !(R.TryGetValue(x.P, out var r3) && !r3.D));
-            return "Źródło: " + u.Nazwa + " (prawda). Ten folder będzie jego dokładną kopią.\n\nDojdzie ze źródła: " + nowe + " plików" + (inne > 0 ? ", zmieni się " + inne : "") + " (" + Wielkosc(b) + ").\n" +
-                (kosz > 0 ? "Do Kosza tego komputera (nie ma ich w źródle): " + kosz + " plików – 30 dni, można przywrócić.\n" : "Nic nie pójdzie do Kosza.\n");
+            return Tr("Źródło: ") + u.Nazwa + Tr(" (prawda). Ten folder będzie jego dokładną kopią.\n\nDojdzie ze źródła: ") + nowe + Tr(" plików") + (inne > 0 ? Tr(", zmieni się ") + inne : "") + " (" + Wielkosc(b) + ").\n" +
+                (kosz > 0 ? Tr("Do Kosza tego komputera (nie ma ich w źródle): ") + kosz + Tr(" plików – 30 dni, można przywrócić.\n") : Tr("Nic nie pójdzie do Kosza.\n"));
         }
         // 🤝 pierwsze łączenie: co się stanie - nic nie jest kasowane
         internal static string Podsumowanie(Folder f, Siec.Urz u)
         {
-            var R = SpisOd(u, f.Id) ?? throw new IOException(u.Nazwa + " nie udostępnia już tego folderu");
+            var R = SpisOd(u, f.Id) ?? throw new IOException(u.Nazwa + Tr(" nie udostępnia już tego folderu"));
             var idx = Indeks(f); if (Directory.Exists(f.Sciezka)) Skanuj(f);
             int nowe = 0, rozne = 0, takie = 0; long b = 0;
             foreach (var r in R.Values.Where(x => !x.D))
@@ -464,8 +464,8 @@ namespace VelivoSchowek
                 if (l == null || l.D) { nowe++; b += r.S; } else if (l.H == r.H) takie++; else rozne++;
             }
             int moje; lock (Zamek) moje = idx.Values.Count(x => !x.D && !R.ContainsKey(x.P));
-            return "Dojdzie z " + u.Nazwa + ": " + nowe + " plików (" + Wielkosc(b) + ").\n" + (moje > 0 ? "Twoje pliki, których tam nie ma, pójdą do pozostałych komputerów: " + moje + ".\n" : "") +
-                (takie > 0 ? "Takie same po obu stronach (bez przesyłania): " + takie + ".\n" : "") + (rozne > 0 ? "Różne o tej samej nazwie: " + rozne + " – zostaną obie wersje.\n" : "") + "\nNic nie zostanie usunięte.";
+            return Tr("Dojdzie z ") + u.Nazwa + ": " + nowe + Tr(" plików (") + Wielkosc(b) + ").\n" + (moje > 0 ? Tr("Twoje pliki, których tam nie ma, pójdą do pozostałych komputerów: ") + moje + ".\n" : "") +
+                (takie > 0 ? Tr("Takie same po obu stronach (bez przesyłania): ") + takie + ".\n" : "") + (rozne > 0 ? Tr("Różne o tej samej nazwie: ") + rozne + Tr(" – zostaną obie wersje.\n") : "") + Tr("\nNic nie zostanie usunięte.");
         }
     }
 }

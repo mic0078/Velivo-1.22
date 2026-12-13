@@ -16,7 +16,7 @@ namespace MojSync
 
     public class SyncTask
     {
-        public string Name = "Nowe zadanie";
+        public string Name = Tr("Nowe zadanie");
         public string Left = "";
         public string Right = "";
         public SyncDirection Direction = SyncDirection.LeftToRight;
@@ -39,7 +39,7 @@ namespace MojSync
 
         public override string ToString()
         {
-            return (Unsaved ? "✱ " : "") + (Enabled ? "" : "[wył.] ") + (AutoOn ? "" : "[ręcznie] ") + Name +
+            return (Unsaved ? "✱ " : "") + (Enabled ? "" : Tr("[wył.] ")) + (AutoOn ? "" : Tr("[ręcznie] ")) + Name +
                    (IntervalMinutes > 0 ? "  ⏱" + IntervalMinutes + "m" : "") +
                    (WatchChanges ? "  ⚡" + (WatchDelaySeconds >= 60 ? (WatchDelaySeconds / 60) + "m" : WatchDelaySeconds + "s") : "") +
                    (CzekaDecyzji > 0 ? "  ❗" + CzekaDecyzji : "") +
@@ -134,8 +134,8 @@ namespace MojSync
     public static class Archiwum
     {
         public static readonly int[] DNI = { 0, 7, 14, 30, 60, 90, 180, 365 };
-        public static readonly string[] NAZWY_DNI = { "nigdy – trzymaj wszystko", "po 7 dniach", "po 14 dniach",
-            "po 30 dniach", "po 60 dniach", "po 90 dniach", "po pół roku", "po roku" };
+        public static readonly string[] NAZWY_DNI = { Tr("nigdy – trzymaj wszystko"), Tr("po 7 dniach"), Tr("po 14 dniach"),
+            Tr("po 30 dniach"), Tr("po 60 dniach"), Tr("po 90 dniach"), Tr("po pół roku"), Tr("po roku") };
 
         public static string OpisOkresu(int dni)
         {
@@ -267,25 +267,25 @@ namespace MojSync
                 {
                     File.Copy(Path.Combine(stary, "zadania.xml"), Path.Combine(AppDir, "zadania.xml"));
                     foreach (string sub in new[] { "migawki", "historia", "logi" }) KopiujFolder(Path.Combine(stary, sub), Path.Combine(AppDir, sub));
-                    log("Przeniesiono zadania z dawnego Echo Sync (" + stary + ") do " + AppDir + ".");
+                    log(Tr("Przeniesiono zadania z dawnego Echo Sync (") + stary + Tr(") do ") + AppDir + ".");
                 }
                 // stary wpis startu z Windows i sam stary program (tylko gdy jego dane są już tutaj)
                 if (File.Exists(Path.Combine(AppDir, "zadania.xml")) && !Velivo.StartZWindows.Spakowany)   // 🛍 wersja ze sklepu nie usuwa innych programów
                 {
                     using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
-                        if ((k?.GetValue("MojSynchronizator") as string ?? "").IndexOf("EchoSync.exe", StringComparison.OrdinalIgnoreCase) >= 0) { k.DeleteValue("MojSynchronizator", false); log("Usunięto start z Windows dawnego Echo Sync."); }
+                        if ((k?.GetValue("MojSynchronizator") as string ?? "").IndexOf("EchoSync.exe", StringComparison.OrdinalIgnoreCase) >= 0) { k.DeleteValue("MojSynchronizator", false); log(Tr("Usunięto start z Windows dawnego Echo Sync.")); }
                     foreach (string d in stare.Distinct(StringComparer.OrdinalIgnoreCase))
                     {
                         string unins = Path.Combine(d, "unins000.exe");
                         if (File.Exists(unins) && File.Exists(Path.Combine(d, "EchoSync.exe")))
                         {
                             Process.Start(new ProcessStartInfo(unins, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = false, WorkingDirectory = d });
-                            log("Odinstalowuję dawny Echo Sync 2.4 (" + d + ") – zadania zostały tutaj.");
+                            log(Tr("Odinstalowuję dawny Echo Sync 2.4 (") + d + Tr(") – zadania zostały tutaj."));
                         }
                     }
                 }
             }
-            catch (Exception ex) { log("Przenoszenie z dawnego Echo Sync: " + ex.Message); }
+            catch (Exception ex) { log(Tr("Przenoszenie z dawnego Echo Sync: ") + ex.Message); }
         }
 
         static void KopiujFolder(string z, string doF)
@@ -305,7 +305,7 @@ namespace MojSync
                     using (var fs = File.OpenRead(FilePath))
                         return (Config)new XmlSerializer(typeof(Config)).Deserialize(fs);
             }
-            catch (Exception ex) { System.Windows.MessageBox.Show("Nie udało się wczytać zadania.xml:\n" + ex.Message, "Velivo Echo Sync"); }
+            catch (Exception ex) { System.Windows.MessageBox.Show(Tr("Nie udało się wczytać zadania.xml:\n") + ex.Message, "Velivo Echo Sync"); }
             return new Config();
         }
 
@@ -345,10 +345,10 @@ namespace MojSync
             string arrow = ToRight ? "→" : "←";
             switch (Type)
             {
-                case ActionType.Copy: return "Kopiuj " + arrow;
-                case ActionType.CreateDir: return "Utwórz folder " + arrow;
-                case ActionType.Same: return "= Bez zmian";
-                default: return "Usuń " + (ToRight ? "(prawy)" : "(lewy)");
+                case ActionType.Copy: return Tr("Kopiuj ") + arrow;
+                case ActionType.CreateDir: return Tr("Utwórz folder ") + arrow;
+                case ActionType.Same: return Tr("= Bez zmian");
+                default: return Tr("Usuń ") + (ToRight ? "(prawy)" : "(lewy)");
             }
         }
     }
@@ -527,7 +527,7 @@ namespace MojSync
                 catch (Exception ex)
                 {
                     if (rel.Length == 0) throw;
-                    Log("  BŁĄD odczytu: " + full + " – " + ex.Message);
+                    Log(Tr("  BŁĄD odczytu: ") + full + " – " + ex.Message);
                     continue;
                 }
                 foreach (var fi in items)
@@ -541,7 +541,7 @@ namespace MojSync
                     {
                         if ((fi.Attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            Log("  Pominięto dowiązanie (junction/symlink): " + fi.FullName);
+                            Log(Tr("  Pominięto dowiązanie (junction/symlink): ") + fi.FullName);
                             continue;
                         }
                         map[r] = new Entry { IsDir = true };
@@ -552,7 +552,7 @@ namespace MojSync
                         if (!Pasuje(fi.Name)) continue;
                         map[r] = new Entry { Size = ((FileInfo)fi).Length, Time = fi.LastWriteTimeUtc };
                     }
-                    if (++n % 500 == 0) Status("Skanowanie " + root + ": " + n + " elementów...");
+                    if (++n % 500 == 0) Status(Tr("Skanowanie ") + root + ": " + n + Tr(" elementów..."));
                 }
             }
             if (incl.Count > 0)
@@ -638,27 +638,27 @@ namespace MojSync
         public List<SyncAction> Analyze(SyncTask t, HashSet<string> onlyTop = null, Dictionary<string, Entry> baseL = null, Dictionary<string, Entry> baseR = null)
         {
             string L = Norm(t.Left), R = Norm(t.Right);
-            if (L.Length == 0 || R.Length == 0) throw new Exception("Nie podano obu folderów.");
-            if (L.Equals(R, StringComparison.OrdinalIgnoreCase)) throw new Exception("Foldery są identyczne.");
+            if (L.Length == 0 || R.Length == 0) throw new Exception(Tr("Nie podano obu folderów."));
+            if (L.Equals(R, StringComparison.OrdinalIgnoreCase)) throw new Exception(Tr("Foldery są identyczne."));
             if (R.StartsWith(L + "\\", StringComparison.OrdinalIgnoreCase) || L.StartsWith(R + "\\", StringComparison.OrdinalIgnoreCase))
-                throw new Exception("Jeden folder znajduje się wewnątrz drugiego.");
+                throw new Exception(Tr("Jeden folder znajduje się wewnątrz drugiego."));
 
             bool needL = t.Direction != SyncDirection.RightToLeft;
             bool needR = t.Direction != SyncDirection.LeftToRight;
             if (t.TargetMayBeMissing && t.Direction == SyncDirection.TwoWay) needR = false;   // podfolder powstanie przy kopiowaniu
-            if (needL && !Directory.Exists(L)) throw new Exception("Folder lewy jest niedostępny: " + L);
-            if (needR && !Directory.Exists(R)) throw new Exception("Folder prawy jest niedostępny: " + R);
+            if (needL && !Directory.Exists(L)) throw new Exception(Tr("Folder lewy jest niedostępny: ") + L);
+            if (needR && !Directory.Exists(R)) throw new Exception(Tr("Folder prawy jest niedostępny: ") + R);
 
             BuildExcludes(t.Excludes);
             incl = SyncTask.Lista(t.TylkoZawierajace);
             bool szybki = onlyTop != null && onlyTop.Count > 0 && baseL != null && baseR != null;
-            Status("Skanowanie: " + L);
+            Status(Tr("Skanowanie: ") + L);
             var lm = szybki ? ScanMerge(L, onlyTop, baseL) : Scan(L);
-            Status("Skanowanie: " + R);
+            Status(Tr("Skanowanie: ") + R);
             var rm = szybki ? ScanMerge(R, onlyTop, baseR) : Scan(R);
             LastLeftScan = lm; LastRightScan = rm;
-            Log("  Lewy: " + lm.Count + " elementów, prawy: " + rm.Count + " elementów" +
-                (szybki ? "  [szybki skan: " + onlyTop.Count + " zmienionych folderów, reszta z pamięci]" : ""));
+            Log(Tr("  Lewy: ") + lm.Count + Tr(" elementów, prawy: ") + rm.Count + Tr(" elementów") +
+                (szybki ? Tr("  [szybki skan: ") + onlyTop.Count + Tr(" zmienionych folderów, reszta z pamięci]") : ""));
 
             var acts = new List<SyncAction>();
 
@@ -667,26 +667,26 @@ namespace MojSync
                 foreach (var kv in lm)
                 {
                     Entry r;
-                    if (!rm.TryGetValue(kv.Key, out r)) acts.Add(Add(kv.Value, kv.Key, true, "brak po prawej"));
-                    else if (kv.Value.IsDir != r.IsDir) Log("  KONFLIKT (plik/folder): " + kv.Key + " – pominięto");
+                    if (!rm.TryGetValue(kv.Key, out r)) acts.Add(Add(kv.Value, kv.Key, true, Tr("brak po prawej")));
+                    else if (kv.Value.IsDir != r.IsDir) Log(Tr("  KONFLIKT (plik/folder): ") + kv.Key + Tr(" – pominięto"));
                     else if (!r.IsDir && !Differ(kv.Value, r)) acts.Add(SameAct(kv.Value, kv.Key, true, "identyczne"));
                     else if (!r.IsDir)
                     {
                         string leftPath = Path.Combine(L, kv.Key);
                         string rightPath = Path.Combine(R, kv.Key);
                         if (kv.Value.Size == r.Size && SameContent(leftPath, rightPath))
-                            acts.Add(SameAct(kv.Value, kv.Key, true, "identyczne dane (różna data)"));
-                        else if (Newer(kv.Value, r)) acts.Add(Add(kv.Value, kv.Key, true, "nowszy po lewej"));
-                        else if (Newer(r, kv.Value)) acts.Add(Add(r, kv.Key, false, "nowszy po prawej"));
+                            acts.Add(SameAct(kv.Value, kv.Key, true, Tr("identyczne dane (różna data)")));
+                        else if (Newer(kv.Value, r)) acts.Add(Add(kv.Value, kv.Key, true, Tr("nowszy po lewej")));
+                        else if (Newer(r, kv.Value)) acts.Add(Add(r, kv.Key, false, Tr("nowszy po prawej")));
                         else
                         {
-                            Log("  KONFLIKT (ta sama data, inny rozmiar): " + kv.Key + " – pominięto");
-                            acts.Add(SameAct(kv.Value, kv.Key, true, "KONFLIKT – ta sama data, inny rozmiar (pominięto)"));
+                            Log(Tr("  KONFLIKT (ta sama data, inny rozmiar): ") + kv.Key + Tr(" – pominięto"));
+                            acts.Add(SameAct(kv.Value, kv.Key, true, Tr("KONFLIKT – ta sama data, inny rozmiar (pominięto)")));
                         }
                     }
                 }
                 foreach (var kv in rm)
-                    if (!lm.ContainsKey(kv.Key)) acts.Add(Add(kv.Value, kv.Key, false, "brak po lewej"));
+                    if (!lm.ContainsKey(kv.Key)) acts.Add(Add(kv.Value, kv.Key, false, Tr("brak po lewej")));
 
                 // Usunięcia: coś było w migawce, jest tylko po jednej stronie -> ktoś to skasował
                 // po drugiej. Takich pozycji NIE kopiujemy z powrotem bez pytania - wyjmujemy je
@@ -703,7 +703,7 @@ namespace MojSync
                         Znikniete.Add(new ZnikloPoDrugiejStronie {
                             Rel = key, IsDir = e.IsDir, Size = e.Size, ZnikloWCelu = wL,
                             UsunPoPrawej = wP, DoDecyzji = true,     // zostało po prawej -> przyjęcie usunięcia = skasuj po prawej
-                            Opis = wL ? "skasowane po prawej stronie" : "skasowane po lewej stronie" });
+                            Opis = wL ? Tr("skasowane po prawej stronie") : Tr("skasowane po lewej stronie") });
                     }
                     if (doDecyzji.Count > 0)
                         acts.RemoveAll(a => a.Type == ActionType.Copy || a.Type == ActionType.CreateDir
@@ -717,24 +717,24 @@ namespace MojSync
                 var dst = toRight ? rm : lm;
 
                 if (t.Mirror && src.Count == 0 && dst.Count > 0)
-                    throw new Exception("Źródło jest PUSTE, a cel nie – kopia lustrzana przerwana dla bezpieczeństwa " +
-                                        "(czy dysk sieciowy na pewno jest podłączony?).");
+                    throw new Exception(Tr("Źródło jest PUSTE, a cel nie – kopia lustrzana przerwana dla bezpieczeństwa ") +
+                                        Tr("(czy dysk sieciowy na pewno jest podłączony?)."));
 
                 var deleted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var kv in src)
                 {
                     Entry d;
                     var s = kv.Value;
-                    if (!dst.TryGetValue(kv.Key, out d)) acts.Add(Add(s, kv.Key, toRight, "brak w celu"));
+                    if (!dst.TryGetValue(kv.Key, out d)) acts.Add(Add(s, kv.Key, toRight, Tr("brak w celu")));
                     else if (s.IsDir != d.IsDir)
                     {
                         if (t.Mirror)
                         {
-                            acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = toRight, Rel = kv.Key, Size = d.Size, Reason = "zmiana plik/folder" });
+                            acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = toRight, Rel = kv.Key, Size = d.Size, Reason = Tr("zmiana plik/folder") });
                             deleted.Add(kv.Key);
-                            acts.Add(Add(s, kv.Key, toRight, "zmiana plik/folder"));
+                            acts.Add(Add(s, kv.Key, toRight, Tr("zmiana plik/folder")));
                         }
-                        else Log("  KONFLIKT (plik/folder): " + kv.Key + " – pominięto");
+                        else Log(Tr("  KONFLIKT (plik/folder): ") + kv.Key + Tr(" – pominięto"));
                     }
                     else if (!s.IsDir && !Differ(s, d)) acts.Add(SameAct(s, kv.Key, toRight, "identyczne"));
                     else if (!s.IsDir)
@@ -742,13 +742,13 @@ namespace MojSync
                         string sourcePath = Path.Combine(toRight ? L : R, kv.Key);
                         string targetPath = Path.Combine(toRight ? R : L, kv.Key);
                         if (s.Size == d.Size && SameContent(sourcePath, targetPath))
-                            acts.Add(SameAct(s, kv.Key, toRight, "identyczne dane (różna data)"));
-                        else if (Newer(s, d)) acts.Add(Add(s, kv.Key, toRight, "nowszy w źródle"));
-                        else if (t.Mirror) acts.Add(Add(s, kv.Key, toRight, Newer(d, s) ? "cel nowszy – nadpisanie (lustro)" : "inny rozmiar"));
+                            acts.Add(SameAct(s, kv.Key, toRight, Tr("identyczne dane (różna data)")));
+                        else if (Newer(s, d)) acts.Add(Add(s, kv.Key, toRight, Tr("nowszy w źródle")));
+                        else if (t.Mirror) acts.Add(Add(s, kv.Key, toRight, Newer(d, s) ? Tr("cel nowszy – nadpisanie (lustro)") : Tr("inny rozmiar")));
                         else
                         {
-                            Log("  Pominięto (cel nowszy lub inny rozmiar): " + kv.Key);
-                            acts.Add(SameAct(s, kv.Key, toRight, "pominięto – w celu nowszy/inny (bez lustra)"));
+                            Log(Tr("  Pominięto (cel nowszy lub inny rozmiar): ") + kv.Key);
+                            acts.Add(SameAct(s, kv.Key, toRight, Tr("pominięto – w celu nowszy/inny (bez lustra)")));
                         }
                     }
                 }
@@ -760,7 +760,7 @@ namespace MojSync
                         if (AncestorIn(key, deleted)) continue;
                         var d = dst[key];
                         if (d.IsDir && incl.Count > 0) continue;   // filtr nazw: folder w celu może mieć też inne pliki - kasujemy tylko pasujące pliki, pojedynczo
-                        acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = toRight, Rel = key, Size = d.Size, Reason = "brak w źródle" });
+                        acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = toRight, Rel = key, Size = d.Size, Reason = Tr("brak w źródle") });
                         if (d.IsDir) deleted.Add(key);
                     }
 
@@ -771,7 +771,7 @@ namespace MojSync
                     if (Migawka != null && Migawka.Count > 0)
                     {
                         int przywr = Migawka.Count(key => !dst.ContainsKey(key) && src.ContainsKey(key));
-                        if (przywr > 0) Log("  W celu zniknęło " + przywr + " pozycji - lustro odtwarza je ze źródła (źródło nietknięte).");
+                        if (przywr > 0) Log(Tr("  W celu zniknęło ") + przywr + Tr(" pozycji - lustro odtwarza je ze źródła (źródło nietknięte)."));
                     }
                 }
             }
@@ -823,14 +823,14 @@ namespace MojSync
                     switch (a.Type)
                     {
                         case ActionType.Delete:
-                            Status("Usuwanie (" + n + "/" + total + "): " + a.Rel);
+                            Status(Tr("Usuwanie (") + n + "/" + total + "): " + a.Rel);
                             DoDelete(dstRoot, a.Rel, a.ZawszeDoArchiwum ? DeleteMode.Archive : t.DeleteMode, stamp);
                             break;
                         case ActionType.CreateDir:
                             Directory.CreateDirectory(Path.Combine(dstRoot, a.Rel));
                             break;
                         case ActionType.Copy:
-                            Status("Kopiowanie (" + n + "/" + total + "): " + a.Rel);
+                            Status(Tr("Kopiowanie (") + n + "/" + total + "): " + a.Rel);
                             // Nadpisanie niszczy poprzednia wersje bezpowrotnie - a wlasnie zly
                             // kierunek synchronizacji jest najkosztowniejsza pomylka. Odkladamy
                             // wiec stara wersje do _SyncArchive, zanim zapiszemy nowa.
@@ -853,12 +853,12 @@ namespace MojSync
                         // plik zniknął lub został podmieniony w trakcie przez inny program – to nie błąd kopiowania,
                         // następna synchronizacja dokończy
                         Interlocked.Increment(ref skipC);
-                        Log("  POMINIĘTO (zmieniony/usunięty w trakcie przez inny program): " + a.Rel);
+                        Log(Tr("  POMINIĘTO (zmieniony/usunięty w trakcie przez inny program): ") + a.Rel);
                     }
                     else
                     {
                         Interlocked.Increment(ref errC);
-                        Log("  BŁĄD: " + a.Describe() + " " + a.Rel + " – " + ex.Message);
+                        Log(Tr("  BŁĄD: ") + a.Describe() + " " + a.Rel + " – " + ex.Message);
                     }
                 }
             };
@@ -905,8 +905,8 @@ namespace MojSync
             if (bajtowSkopiowano > 0)
             {
                 double sek = Math.Max(0.05, swTransfer.Elapsed.TotalSeconds);
-                Log("  Transfer: " + FormatBytes(bajtowSkopiowano) + " w " + swTransfer.Elapsed.ToString(@"mm\:ss\.f") +
-                    "  (średnio " + FormatSpeed(bajtowSkopiowano / sek) + ")");
+                Log(Tr("  Transfer: ") + FormatBytes(bajtowSkopiowano) + " w " + swTransfer.Elapsed.ToString(@"mm\:ss\.f") +
+                    Tr("  (średnio ") + FormatSpeed(bajtowSkopiowano / sek) + ")");
             }
 
             ok = okC; err = errC; LastSkipped = skipC;

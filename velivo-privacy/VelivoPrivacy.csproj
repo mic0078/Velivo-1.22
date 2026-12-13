@@ -16,6 +16,7 @@
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
     <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />

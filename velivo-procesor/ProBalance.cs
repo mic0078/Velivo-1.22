@@ -105,8 +105,8 @@ namespace VelivoProcesor
             foreach (var id in procs.Keys.Where(i => !zywe.Contains(i)).ToList()) { if (procs[id].H != IntPtr.Zero) CloseHandle(procs[id].H); procs.Remove(id); }
             var ob = procs.Values.Where(x => x.Obnizony).ToList(); var nazwy = ob.Select(x => x.Name).Distinct().ToList();
             Liczba = nazwy.Count;
-            Opis = !wlaczony ? "wyłączony" : nazwy.Count == 0 ? "czuwa – nic nie przeszkadza"
-                : "w tle uspokojone: " + string.Join(", ", nazwy.Take(4)) + (nazwy.Count > 4 ? " i " + (nazwy.Count - 4) + " inne" : "") + (ob.Any(x => x.Eco) ? " (tryb wydajności Windows + niższy priorytet)" : " (niższy priorytet)");
+            Opis = !wlaczony ? Tr("wyłączony") : nazwy.Count == 0 ? Tr("czuwa – nic nie przeszkadza")
+                : Tr("w tle uspokojone: ") + string.Join(", ", nazwy.Take(4)) + (nazwy.Count > 4 ? " i " + (nazwy.Count - 4) + " inne" : "") + (ob.Any(x => x.Eco) ? Tr(" (tryb wydajności Windows + niższy priorytet)") : Tr(" (niższy priorytet)"));
         }
 
         // 🍃 programy teraz uspokojone (tryb wydajności / niższy priorytet) - znaczek w oknie „Jak myśli AI”

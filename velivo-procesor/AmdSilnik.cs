@@ -85,23 +85,23 @@ namespace VelivoProcesor
             {
                 int e = Marshal.GetLastWin32Error(); dev = IntPtr.Zero;
                 if ((e == 2 || e == 3) && instaluj && !instalowany && Silnik.Admin()) { instalowany = true; Powod = Instaluj(dir); if (Powod.Length == 0) return Otworz(false); return false; }
-                Powod = e == 5 ? "brak uprawnień administratora" : e == 2 || e == 3 ? "sterownik PawnIO nie jest zainstalowany" + (Powod.Length > 0 ? " – " + Powod : "") : "PawnIO: błąd " + e;
+                Powod = e == 5 ? Tr("brak uprawnień administratora") : e == 2 || e == 3 ? Tr("sterownik PawnIO nie jest zainstalowany") + (Powod.Length > 0 ? " – " + Powod : "") : Tr("PawnIO: błąd ") + e;
                 return false;
             }
             try
             {
                 var blob = File.ReadAllBytes(Path.Combine(dir, "RyzenSMU.bin"));
-                if (!DeviceIoControl(dev, IoLoad, blob, (uint)blob.Length, null, 0, out _, IntPtr.Zero)) { Powod = "PawnIO: moduł RyzenSMU nie wczytał się – procesor AMD nieobsługiwany (błąd " + Marshal.GetLastWin32Error() + ")"; Zamknij(); return false; }
+                if (!DeviceIoControl(dev, IoLoad, blob, (uint)blob.Length, null, 0, out _, IntPtr.Zero)) { Powod = Tr("PawnIO: moduł RyzenSMU nie wczytał się – procesor AMD nieobsługiwany (błąd ") + Marshal.GetLastWin32Error() + ")"; Zamknij(); return false; }
                 var cn = Wykonaj("ioctl_get_code_name", new ulong[0], 1);
                 rodzina = cn == null ? -1 : (int)cn[0];
                 // limity mocy (STAPM, chwilowa, średnia, temperatura) mają procesory przenośne: Renoir/Lucienne/Cezanne, Rembrandt…HawkPoint, Strix/Krackan
                 if (rodzina == 1 || rodzina == 13 || rodzina == 22) { mp1Cmd = 0x3B10528; mp1Rsp = 0x3B10564; mp1Arg = 0x3B10998; }
                 else if (rodzina == 10 || rodzina == 12 || rodzina == 19 || rodzina == 23 || rodzina == 24 || rodzina == 25 || rodzina == 30) { mp1Cmd = 0x3B10528; mp1Rsp = 0x3B10578; mp1Arg = 0x3B10998; }
                 else if (rodzina >= 31 && rodzina <= 34) { mp1Cmd = 0x3B10928; mp1Rsp = 0x3B10978; mp1Arg = 0x3B10998; }
-                else { Powod = "ten procesor AMD (rodzina " + rodzina + ") nie ma limitów mocy STAPM – zostają ustawienia producenta"; Zamknij(); return false; }
+                else { Powod = Tr("ten procesor AMD (rodzina ") + rodzina + Tr(") nie ma limitów mocy STAPM – zostają ustawienia producenta"); Zamknij(); return false; }
                 var t = Wykonaj("ioctl_resolve_pm_table", new ulong[0], 2);
                 uint hi = t == null ? 0 : (uint)(t[0] >> 16);
-                if (!(hi == 0x37 || hi == 0x3F || hi == 0x40 || hi == 0x45 || hi == 0x4C || hi == 0x5D || hi == 0x65)) { Powod = "nieznana tabela pomiarów procesora (0x" + (t == null ? 0 : t[0]).ToString("X") + ") – zostają ustawienia producenta"; Zamknij(); return false; }
+                if (!(hi == 0x37 || hi == 0x3F || hi == 0x40 || hi == 0x45 || hi == 0x4C || hi == 0x5D || hi == 0x65)) { Powod = Tr("nieznana tabela pomiarów procesora (0x") + (t == null ? 0 : t[0]).ToString("X") + Tr(") – zostają ustawienia producenta"); Zamknij(); return false; }
                 return true;
             }
             catch (Exception ex) { Powod = "PawnIO: " + ex.Message; Zamknij(); return false; }
@@ -111,18 +111,18 @@ namespace VelivoProcesor
         internal static string Instaluj(string dir)   // też dla temperatury procesora (PawnTemp)
         {
             var setup = Path.Combine(dir, "PawnIO_setup.exe");
-            if (!File.Exists(setup)) return "brak instalatora PawnIO w folderze programu";
+            if (!File.Exists(setup)) return Tr("brak instalatora PawnIO w folderze programu");
             int kod = -1;
             foreach (var arg in new[] { "-install -silent", "" })
                 try
                 {
                     using (var p = Process.Start(new ProcessStartInfo(setup, arg) { UseShellExecute = false, CreateNoWindow = arg.Length > 0 }))
-                    { if (!p.WaitForExit(arg.Length > 0 ? 120000 : 600000)) return "instalator PawnIO nie skończył"; kod = p.ExitCode; }
+                    { if (!p.WaitForExit(arg.Length > 0 ? 120000 : 600000)) return Tr("instalator PawnIO nie skończył"); kod = p.ExitCode; }
                     var h = CreateFile(@"\\?\GLOBALROOT\Device\PawnIO", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                     if (h != new IntPtr(-1)) { CloseHandle(h); return ""; }
                 }
-                catch (Exception ex) { return "instalator PawnIO: " + ex.Message; }
-            return "instalacja PawnIO nie udała się (kod " + kod + ")";
+                catch (Exception ex) { return Tr("instalator PawnIO: ") + ex.Message; }
+            return Tr("instalacja PawnIO nie udała się (kod ") + kod + ")";
         }
         // 🧹 sterowniki starego RyzenAdj z folderu Velivo (WinRing0 - zgłaszany przez Defender, inpoutx64) - zatrzymane i wyrejestrowane, folder usunięty
         static bool sprzatniete;
@@ -152,11 +152,11 @@ namespace VelivoProcesor
             {
                 try
                 {
-                    if (dev == IntPtr.Zero || Wykonaj("ioctl_update_pm_table", new ulong[0], 0) == null) { Powod = "PawnIO nie odpowiada"; return null; }
+                    if (dev == IntPtr.Zero || Wykonaj("ioctl_update_pm_table", new ulong[0], 0) == null) { Powod = Tr("PawnIO nie odpowiada"); return null; }
                     var q = Wykonaj("ioctl_read_pm_table", new ulong[0], 9);
-                    if (q == null) { Powod = "PawnIO: brak tabeli pomiarów"; return null; }
+                    if (q == null) { Powod = Tr("PawnIO: brak tabeli pomiarów"); return null; }
                     double F(int i) => BitConverter.ToSingle(BitConverter.GetBytes(q[i / 2]), (i % 2) * 4);
-                    if (!(F(0) > 0)) { Powod = "PawnIO: pusta tabela pomiarów"; return null; }
+                    if (!(F(0) > 0)) { Powod = Tr("PawnIO: pusta tabela pomiarów"); return null; }
                     Powod = "";
                     return new Stan { StapmL = F(0), Stapm = F(1), FastL = F(2), Fast = F(3), SlowL = F(4), Slow = F(5), TdcL = F(8), Tdc = F(9), EdcL = F(12), Edc = F(13), TempL = F(16), Temp = F(17) };
                 }
@@ -182,10 +182,10 @@ namespace VelivoProcesor
         string ogr = "", ogrBylo; int ogrN;
         void Hist(Stan s)
         {
-            string teraz = s.TempL > 0 && s.Temp >= s.TempL - 1 ? "temperatura (" + s.TempL.ToString("0") + " °C)"
-                : s.EdcL > 0 && s.Edc >= s.EdcL * 0.97 ? "prąd szczytowy (EDC)" : s.TdcL > 0 && s.Tdc >= s.TdcL * 0.97 ? "prąd ciągły (TDC)"
-                : s.FastL > 0 && s.Fast >= s.FastL * 0.97 ? "moc chwilowa (" + s.FastL.ToString("0") + " W)" : s.SlowL > 0 && s.Slow >= s.SlowL * 0.97 ? "moc średnia (" + s.SlowL.ToString("0") + " W)"
-                : s.StapmL > 0 && s.Stapm >= s.StapmL * 0.97 ? "moc długotrwała (" + s.StapmL.ToString("0") + " W)" : "";
+            string teraz = s.TempL > 0 && s.Temp >= s.TempL - 1 ? Tr("temperatura (") + s.TempL.ToString("0") + " °C)"
+                : s.EdcL > 0 && s.Edc >= s.EdcL * 0.97 ? Tr("prąd szczytowy (EDC)") : s.TdcL > 0 && s.Tdc >= s.TdcL * 0.97 ? Tr("prąd ciągły (TDC)")
+                : s.FastL > 0 && s.Fast >= s.FastL * 0.97 ? Tr("moc chwilowa (") + s.FastL.ToString("0") + " W)" : s.SlowL > 0 && s.Slow >= s.SlowL * 0.97 ? Tr("moc średnia (") + s.SlowL.ToString("0") + " W)"
+                : s.StapmL > 0 && s.Stapm >= s.StapmL * 0.97 ? Tr("moc długotrwała (") + s.StapmL.ToString("0") + " W)" : "";
             ogrN = teraz == ogrBylo ? ogrN + 1 : 1; ogrBylo = teraz;
             if (ogrN >= 2) ogr = teraz;
             tempSr = tempSr <= 0 ? s.Temp : tempSr + (s.Temp - tempSr) / 6;   // średnia z ok. 1 min
@@ -194,9 +194,9 @@ namespace VelivoProcesor
         {
             get
             {
-                var s = Ost; if (!Dziala) return ""; if (s == null) return "AMD: brak odczytu";
-                return "AMD: " + Math.Max(s.Slow, 0).ToString("0.0") + " W (długotrwale " + Math.Max(s.Stapm, 0).ToString("0.0") + " z " + s.StapmL.ToString("0") + " W) · "
-                    + (ogr.Length > 0 ? "hamuje: " + ogr : "procesor ma zapas") + (kalibracjaUwaga.Length > 0 ? " · " + kalibracjaUwaga : "") + (nadpisane ? " · ⚠ limity nadpisuje BIOS albo inny program" : "");
+                var s = Ost; if (!Dziala) return ""; if (s == null) return Tr("AMD: brak odczytu");
+                return "AMD: " + Math.Max(s.Slow, 0).ToString("0.0") + Tr(" W (długotrwale ") + Math.Max(s.Stapm, 0).ToString("0.0") + " z " + s.StapmL.ToString("0") + " W) · "
+                    + (ogr.Length > 0 ? "hamuje: " + ogr : Tr("procesor ma zapas")) + (kalibracjaUwaga.Length > 0 ? " · " + kalibracjaUwaga : "") + (nadpisane ? Tr(" · ⚠ limity nadpisuje BIOS albo inny program") : "");
             }
         }
 
@@ -226,8 +226,8 @@ namespace VelivoProcesor
             {   // ta sama sesja Windows po zmianach Velivo - wartości z pliku
                 FStapm = P("stapm"); FFast = P("fast"); FSlow = P("slow"); FTctl = P("tctl"); Skalibrowany = true; ustawione = zmienione;   // limity są jeszcze zmienione przez Velivo (np. po awarii programu) - przywracanie wie, że ma co cofnąć
             }
-            else if (s != null) kalibracjaUwaga = "uruchom komputer ponownie, aby Velivo odczytało fabryczne limity (teraz są ustawione przez starszą wersję)";
-            if (Skalibrowany && (FFast < FSlow || FSlow < FStapm * 0.5 || FTctl < 50 || FTctl > 105)) { Skalibrowany = false; kalibracjaUwaga = "nietypowe limity fabryczne – nie zmieniam mocy"; }
+            else if (s != null) kalibracjaUwaga = Tr("uruchom komputer ponownie, aby Velivo odczytało fabryczne limity (teraz są ustawione przez starszą wersję)");
+            if (Skalibrowany && (FFast < FSlow || FSlow < FStapm * 0.5 || FTctl < 50 || FTctl > 105)) { Skalibrowany = false; kalibracjaUwaga = Tr("nietypowe limity fabryczne – nie zmieniam mocy"); }
             if (Skalibrowany)
             {
                 double M(string k, double f) { double v = Math.Max(P("m" + k), P(k)); return v > 0 && v <= f * 2.5 ? Math.Max(v, f) : f; }   // najwyższe: zapisane „najwyższe”, poprzednio odczytane z BIOS (np. „Performance” przed przestawieniem na „Balance”) i bieżące; bzdurna wartość - bez niej
@@ -251,7 +251,7 @@ namespace VelivoProcesor
             }
             catch (Exception) { }
         }
-        public string Fabryczne => Skalibrowany ? "BIOS teraz: długotrwała " + FStapm.ToString("0") + " W, średnia " + FSlow.ToString("0") + " W, chwilowa " + FFast.ToString("0") + " W, temperatura " + FTctl.ToString("0") + " °C · najwyższe z BIOS tego komputera (Zrównoważony; Turbo ponad nie): średnia " + MSlow.ToString("0") + " W, chwilowa " + MFast.ToString("0") + " W, temperatura " + MTctl.ToString("0") + " °C" : kalibracjaUwaga;
+        public string Fabryczne => Skalibrowany ? Tr("BIOS teraz: długotrwała ") + FStapm.ToString("0") + Tr(" W, średnia ") + FSlow.ToString("0") + Tr(" W, chwilowa ") + FFast.ToString("0") + Tr(" W, temperatura ") + FTctl.ToString("0") + Tr(" °C · najwyższe z BIOS tego komputera (Zrównoważony; Turbo ponad nie): średnia ") + MSlow.ToString("0") + Tr(" W, chwilowa ") + MFast.ToString("0") + Tr(" W, temperatura ") + MTctl.ToString("0") + " °C" : kalibracjaUwaga;
 
         // ---------- poziomy ----------
         // Cichy: moc długotrwała fabryczna, bez szpilek (chwilowa = średnia = długotrwała), granica temperatury −5 °C - procesor sam łagodnie zwalnia;
@@ -284,7 +284,7 @@ namespace VelivoProcesor
             var c = Cel(t); if (!wymus && ustawione && c == zadane) return;
             bool ok = Wyslij(c);
             if (ok) { zadane = c; przyjete = c; sprawdz = true; ustawione = true; Zapisz(true); blad = 0; Blad = ""; }
-            else if (++blad >= 3) { Dziala = false; Blad = "PawnIO przestał odpowiadać – moc AMD jak ustawił producent, reszta sterowania działa."; }
+            else if (++blad >= 3) { Dziala = false; Blad = Tr("PawnIO przestał odpowiadać – moc AMD jak ustawił producent, reszta sterowania działa."); }
         }
         bool Wyslij((double Stapm, double Fast, double Slow, double Tctl) c)
         {

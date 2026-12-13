@@ -59,6 +59,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoFirewall.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoFirewall.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; spis programów Velivo - Velivo Centrum znajduje program po tym wpisie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoFirewall"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoFirewall.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoFirewall"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

@@ -21,17 +21,17 @@ namespace VelivoPrivacy
         // (przez VPN, bez VPN); VPN wyłączony - mierzone tylko zwykłe łącze
         internal static async Task<(Wynik vpn, Wynik dom)> Zmierz(Action<string> postep)
         {
-            if (!Vpn.Dziala) { postep("Mierzę prędkość łącza (VPN wyłączony)…"); return (new Wynik("–", "VPN wyłączony"), await Jeden(null)); }
-            postep("Mierzę prędkość przez VPN (do " + Sekundy + " s)…");
+            if (!Vpn.Dziala) { postep(Tr("Mierzę prędkość łącza (VPN wyłączony)…")); return (new Wynik("–", Tr("VPN wyłączony")), await Jeden(null)); }
+            postep(Tr("Mierzę prędkość przez VPN (do ") + Sekundy + " s)…");
             var vpn = await Jeden(null);
-            vpn = new Wynik(vpn.Mb, vpn.Opis + " · " + Vpn.Aktywna + ", MTU " + (Vpn.Mtu(Vpn.Aktywna)?.ToString() ?? "domyślne"));
+            vpn = new Wynik(vpn.Mb, vpn.Opis + " · " + Vpn.Aktywna + ", MTU " + (Vpn.Mtu(Vpn.Aktywna)?.ToString() ?? Tr("domyślne")));
             Wynik dom;
-            if (await KillSwitch.Aktywny()) dom = new Wynik("–", "Kill Switch nie wypuszcza ruchu poza VPN – wyłącz VPN i zmierz, żeby porównać");
+            if (await KillSwitch.Aktywny()) dom = new Wynik("–", Tr("Kill Switch nie wypuszcza ruchu poza VPN – wyłącz VPN i zmierz, żeby porównać"));
             else
             {
                 var zr = Posrednik.AdresDomu();
-                postep("Mierzę prędkość zwykłym łączem, poza VPN (do " + Sekundy + " s)…");
-                dom = zr == null ? new Wynik("–", "brak zwykłej karty sieciowej z bramą") : await Jeden(zr);
+                postep(Tr("Mierzę prędkość zwykłym łączem, poza VPN (do ") + Sekundy + " s)…");
+                dom = zr == null ? new Wynik("–", Tr("brak zwykłej karty sieciowej z bramą")) : await Jeden(zr);
             }
             return (vpn, dom);
         }
@@ -55,7 +55,7 @@ namespace VelivoPrivacy
                     string P(string k) => t.Split('\n').Select(l => l.Split('=', 2)).Where(x => x.Length == 2 && x[0] == k).Select(x => x[1].Trim()).FirstOrDefault() ?? "";
                     return new Wynik(P("ip"), P("loc"));
                 }
-                catch (Exception ex) { return new Wynik("–", "brak odpowiedzi – " + (ex.InnerException?.Message ?? ex.Message)); }
+                catch (Exception ex) { return new Wynik("–", Tr("brak odpowiedzi – ") + (ex.InnerException?.Message ?? ex.Message)); }
             }
         }
 
@@ -97,10 +97,10 @@ namespace VelivoPrivacy
                 }
                 try { await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Watek())); } catch (OperationCanceledException) { }   // 4 połączenia naraz, jak w testach prędkości
                 var sek = czas.Elapsed.TotalSeconds;
-                if (bajty == 0) return new Wynik("–", "nic nie przyszło");
-                return new Wynik((bajty * 8 / 1e6 / sek).ToString("0") + " Mb/s", "opóźnienie " + ping + " ms · " + (bajty / 1048576) + " MB w " + sek.ToString("0.0") + " s");
+                if (bajty == 0) return new Wynik("–", Tr("nic nie przyszło"));
+                return new Wynik((bajty * 8 / 1e6 / sek).ToString("0") + " Mb/s", Tr("opóźnienie ") + ping + " ms · " + (bajty / 1048576) + Tr(" MB w ") + sek.ToString("0.0") + " s");
             }
-            catch (Exception ex) { return new Wynik("–", "nie udało się – " + (ex.InnerException?.Message ?? ex.Message)); }
+            catch (Exception ex) { return new Wynik("–", Tr("nie udało się – ") + (ex.InnerException?.Message ?? ex.Message)); }
         }
     }
 }

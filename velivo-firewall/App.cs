@@ -101,13 +101,13 @@ namespace VelivoFirewall
                 using (var p = Process.Start(new ProcessStartInfo(ExePath, "--wykonaj \"" + f + "\"") { UseShellExecute = true, Verb = "runas" }))
                 {
                     p.WaitForExit(120000);
-                    if (!p.HasExited) return "Zmiana trwa za długo – sprawdź stan za chwilę.";
+                    if (!p.HasExited) return Tr("Zmiana trwa za długo – sprawdź stan za chwilę.");
                     int bledy = Math.Min(p.ExitCode, sciezki.Count); ok = sciezki.Count - bledy;
-                    return bledy == 0 ? null : bledy + " z " + sciezki.Count + " nie udało się zmienić.";
+                    return bledy == 0 ? null : bledy + " z " + sciezki.Count + Tr(" nie udało się zmienić.");
                 }
             }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "Bez zgody administratora nic nie zmieniono."; }
-            catch (Exception ex) { return "Nie udało się: " + ex.Message; }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return Tr("Bez zgody administratora nic nie zmieniono."); }
+            catch (Exception ex) { return Tr("Nie udało się: ") + ex.Message; }
             finally { try { File.Delete(f); } catch (Exception) { } }
         }
         static int Wykonaj(string plik)
@@ -118,7 +118,7 @@ namespace VelivoFirewall
         {
             blad = null; int ok = 0;
             Dictionary<string, Zapora.Bl> jest;
-            try { jest = Zapora.Blokady(); } catch (Exception ex) { blad = "Zapora Windows nie odpowiada: " + ex.GetBaseException().Message; return 0; }
+            try { jest = Zapora.Blokady(); } catch (Exception ex) { blad = Tr("Zapora Windows nie odpowiada: ") + ex.GetBaseException().Message; return 0; }
             var zap = Zapora.Zapisane();
             foreach (var p in sciezki)
             {
@@ -128,7 +128,7 @@ namespace VelivoFirewall
             Zapora.Zapisz(zap);
             // wynik z zapory, nie z braku wyjątku: liczą się tylko programy, które teraz naprawdę są (nie)zablokowane
             try { var po = Zapora.Blokady(); ok = sciezki.Count(p => (po.TryGetValue(Zapora.Norm(p), out var b) && b.Blokuje) == blokuj); } catch (Exception) { }
-            if (ok < sciezki.Count) blad = (sciezki.Count - ok) + " z " + sciezki.Count + " nie udało się zmienić" + (blad != null ? " (" + blad + ")" : "") + ".";
+            if (ok < sciezki.Count) blad = (sciezki.Count - ok) + " z " + sciezki.Count + Tr(" nie udało się zmienić") + (blad != null ? " (" + blad + ")" : "") + ".";
             return ok;
         }
         static void Przywroc()
@@ -192,10 +192,10 @@ namespace VelivoFirewall
             tray = new System.Windows.Forms.NotifyIcon { Icon = Ikona(), Visible = true, Text = "Velivo Firewall" };
             tray.MouseClick += (a, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
             var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 9.5f) };   // kolory Velivo, nie domyślne podświetlenie Windows
-            m.Items.Add("🛡 Pokaż Velivo Firewall", null, (a, e) => Pokaz());
-            m.Items.Add("🧱 Otwórz Zaporę Windows", null, (a, e) => Uruchom("wf.msc"));
+            m.Items.Add(Tr("🛡 Pokaż Velivo Firewall"), null, (a, e) => Pokaz());
+            m.Items.Add(Tr("🧱 Otwórz Zaporę Windows"), null, (a, e) => Uruchom("wf.msc"));
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            m.Items.Add("Zakończ (blokady zostają w Zaporze Windows)", null, (a, e) => Koniec());
+            m.Items.Add(Tr("Zakończ (blokady zostają w Zaporze Windows)"), null, (a, e) => Koniec());
             tray.ContextMenuStrip = m;
             Velivo.CentrumZasobnik.Podlacz(tray);
             Program.Zakoncz = Koniec;
@@ -222,14 +222,14 @@ namespace VelivoFirewall
             foreach (var g in l.GroupBy(x => x.Z))
             {
                 var sc = g.SelectMany(x => Zapora.Rozwiaz(x.P)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                if (sc.Count == 0) { Dymek("⚠ Nie znaleziono programu .exe", string.Join(", ", g.Select(x => Path.GetFileName(x.P))), Bad); continue; }
+                if (sc.Count == 0) { Dymek(Tr("⚠ Nie znaleziono programu .exe"), string.Join(", ", g.Select(x => Path.GetFileName(x.P))), Bad); continue; }
                 zajety = true; int ok = 0;
                 var err = await Task.Run(() => Program.Zmien(sc, g.Key, out ok)); zajety = false;
                 if (g.Key) DodajReczne(sc);
                 Odswiez();
-                var co = sc.Count == 1 ? Path.GetFileName(sc[0]) : sc.Count + " programów";
+                var co = sc.Count == 1 ? Path.GetFileName(sc[0]) : sc.Count + Tr(" programów");
                 int n = blokady.Count(kv => kv.Value.Blokuje);
-                if (err == null) Dymek(g.Key ? "🚫 Zablokowano internet: " + co : "✓ Odblokowano internet: " + co, "Zablokowanych programów: " + n, g.Key ? Bad : Ok);
+                if (err == null) Dymek(g.Key ? Tr("🚫 Zablokowano internet: ") + co : Tr("✓ Odblokowano internet: ") + co, Tr("Zablokowanych programów: ") + n, g.Key ? Bad : Ok);
                 else Dymek("⚠ " + co, err, Bad);
             }
         }
@@ -258,16 +258,16 @@ namespace VelivoFirewall
 
         void Skanuj()
         {
-            if (zajety) return; zajety = true; tStatus.Foreground = Dim; tStatus.Text = "Szukam programów na komputerze…";
+            if (zajety) return; zajety = true; tStatus.Foreground = Dim; tStatus.Text = Tr("Szukam programów na komputerze…");
             var t = new Thread(() =>
             {
                 List<Program_> l = null; string err = null;
-                try { l = Skan.Wszystkie(s => win.Dispatcher.BeginInvoke(new Action(() => tStatus.Text = "Szukam programów: " + s))); } catch (Exception ex) { err = ex.Message; }
+                try { l = Skan.Wszystkie(s => win.Dispatcher.BeginInvoke(new Action(() => tStatus.Text = Tr("Szukam programów: ") + s))); } catch (Exception ex) { err = ex.Message; }
                 win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     zajety = false;
                     if (l != null) { programy = l; Zapisz(ListaPlik, l.Select(p => p.Sciezka + "\t" + p.Nazwa.Replace('\t', ' ') + "\t" + p.Zrodlo)); }
-                    Odswiez(); tStatus.Foreground = err == null ? Ok : Bad; tStatus.Text = err == null ? "✓ Znaleziono " + programy.Count + " programów." : "Nie udało się przeszukać: " + err;
+                    Odswiez(); tStatus.Foreground = err == null ? Ok : Bad; tStatus.Text = err == null ? Tr("✓ Znaleziono ") + programy.Count + Tr(" programów.") : Tr("Nie udało się przeszukać: ") + err;
                 }));
             }) { IsBackground = true };
             t.SetApartmentState(ApartmentState.STA); t.Start();   // skróty .lnk (WScript.Shell)
@@ -282,7 +282,7 @@ namespace VelivoFirewall
             foreach (var p in Zbior(RecznePlik)) { var k = Zapora.Norm(p); if (!d.ContainsKey(k) && File.Exists(p)) d[k] = new Wiersz { Sciezka = p, Nazwa = Skan.Opis(p, null), Zrodlo = "dodany ręcznie" }; }
             foreach (var kv in blokady)   // każda blokada widoczna, także programu spoza listy
             {
-                if (!d.TryGetValue(kv.Key, out var w)) { var sp = kv.Value.Sciezka; d[kv.Key] = w = new Wiersz { Sciezka = sp, Nazwa = File.Exists(sp) ? Skan.Opis(sp, null) : Path.GetFileName(sp) + " (pliku już nie ma)", Zrodlo = "blokada w zaporze" }; }
+                if (!d.TryGetValue(kv.Key, out var w)) { var sp = kv.Value.Sciezka; d[kv.Key] = w = new Wiersz { Sciezka = sp, Nazwa = File.Exists(sp) ? Skan.Opis(sp, null) : Path.GetFileName(sp) + Tr(" (pliku już nie ma)"), Zrodlo = Tr("blokada w zaporze") }; }
                 w.Zabl = kv.Value.Blokuje; w.Stara = kv.Value.Nazwy.Any(n => n.StartsWith("BLOCKED_"));
             }
             return d.Values.ToList();
@@ -295,18 +295,18 @@ namespace VelivoFirewall
                 .ContinueWith(t => win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     blokady = t.Result.Item1; var st = t.Result.Item2;
-                    Kafel(kZap, st.Dziala ? "Włączona" : "Nie działa", st.Dziala ? Ok : Bad, st.Opis);
+                    Kafel(kZap, st.Dziala ? Tr("Włączona") : Tr("Nie działa"), st.Dziala ? Ok : Bad, st.Opis);
                     int n = blokady.Count(kv => kv.Value.Blokuje);
                     var zn = Zapora.Zapisane().Where(p => File.Exists(p) && !(blokady.TryGetValue(Zapora.Norm(p), out var b) && b.Blokuje)).ToList();
-                    if (zn.Count > 0) Kafel(kBlok, n + " · " + zn.Count + " zniknęło", Bad, "zniknęły blokady (reset zapory, nowy komputer, zmiana poza Velivo) – kliknij, aby zablokować znowu", () => Zmien(zn, true));
-                    else Kafel(kBlok, n.ToString(), n > 0 ? Bad : Dim, "zablokowanych programów");
-                    Kafel(kProg, Wiersze().Count.ToString(), Fg, "programów na liście" + (Skanowano > DateTime.MinValue.AddYears(1) ? " · szukano " + Kiedy(Skanowano) : ""));
+                    if (zn.Count > 0) Kafel(kBlok, n + " · " + zn.Count + Tr(" zniknęło"), Bad, Tr("zniknęły blokady (reset zapory, nowy komputer, zmiana poza Velivo) – kliknij, aby zablokować znowu"), () => Zmien(zn, true));
+                    else Kafel(kBlok, n.ToString(), n > 0 ? Bad : Dim, Tr("zablokowanych programów"));
+                    Kafel(kProg, Wiersze().Count.ToString(), Fg, Tr("programów na liście") + (Skanowano > DateTime.MinValue.AddYears(1) ? Tr(" · szukano ") + Kiedy(Skanowano) : ""));
                     admin.Visibility = Zapora.Admin() ? Visibility.Collapsed : Visibility.Visible;
                     Lista();
-                    if (t.Result.Item3 != null) { tStatus.Foreground = Bad; tStatus.Text = "Zapora Windows nie odpowiada: " + t.Result.Item3; }
+                    if (t.Result.Item3 != null) { tStatus.Foreground = Bad; tStatus.Text = Tr("Zapora Windows nie odpowiada: ") + t.Result.Item3; }
                 })));
         }
-        static string Kiedy(DateTime d) { var x = DateTime.Now - d; return x.TotalHours < 1 ? "przed chwilą" : x.TotalDays < 1 ? (int)x.TotalHours + " godz. temu" : (int)x.TotalDays + " dni temu"; }
+        static string Kiedy(DateTime d) { var x = DateTime.Now - d; return x.TotalHours < 1 ? Tr("przed chwilą") : x.TotalDays < 1 ? (int)x.TotalHours + Tr(" godz. temu") : (int)x.TotalDays + Tr(" dni temu"); }
 
         void Lista()
         {
@@ -341,7 +341,7 @@ namespace VelivoFirewall
             var g = Kolumny(); g.Margin = new Thickness(0, 5, 0, 5);
             var knob = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Brushes.White, HorizontalAlignment = x.Zabl ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(2, 0, 2, 0) };
             var sw = new Border { Width = 34, Height = 18, CornerRadius = new CornerRadius(9), Background = x.Zabl ? Red : Off, Child = knob, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = x.Zabl ? "Kliknij – przywróć internet temu programowi" : "Kliknij – zablokuj internet temu programowi" };
+                ToolTip = x.Zabl ? Tr("Kliknij – przywróć internet temu programowi") : Tr("Kliknij – zablokuj internet temu programowi") };
             sw.MouseLeftButtonDown += (a, e) => e.Handled = true;
             sw.MouseLeftButtonUp += (a, e) => { e.Handled = true; Zmien(new List<string> { x.Sciezka }, !x.Zabl); };
             Kol(g, sw, 0);
@@ -349,21 +349,21 @@ namespace VelivoFirewall
             var img = new Image { Width = 16, Height = 16, Margin = new Thickness(0, 0, 7, 0), Tag = x.Sciezka }; if (ikony.TryGetValue(x.Sciezka, out var ic)) img.Source = ic;
             nm.Children.Add(img);
             var tn = new TextBlock { Foreground = Fg, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }; tn.Inlines.Add(new System.Windows.Documents.Run(x.Nazwa));
-            if (x.Zrodlo == "dodany ręcznie" || x.Stara) tn.Inlines.Add(new System.Windows.Documents.Run(x.Stara ? "  (stary skrypt)" : "  (dodany ręcznie)") { Foreground = Dim, FontSize = 11 });
-            nm.Children.Add(tn); nm.ToolTip = x.Nazwa + "\nSkąd na liście: " + x.Zrodlo + (x.Stara ? "\nBlokada z dawnego skryptu FirewallManager (reguła BLOCKED_…) – działa tak samo; odblokowanie usuwa ją." : "");
+            if (x.Zrodlo == "dodany ręcznie" || x.Stara) tn.Inlines.Add(new System.Windows.Documents.Run(x.Stara ? Tr("  (stary skrypt)") : Tr("  (dodany ręcznie)")) { Foreground = Dim, FontSize = 11 });
+            nm.Children.Add(tn); nm.ToolTip = x.Nazwa + Tr("\nSkąd na liście: ") + Tr(x.Zrodlo) + (x.Stara ? Tr("\nBlokada z dawnego skryptu FirewallManager (reguła BLOCKED_…) – działa tak samo; odblokowanie usuwa ją.") : "");
             Kol(g, nm, 1);
             Kol(g, new TextBlock { Text = Path.GetFileName(x.Sciezka), Foreground = Fg, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, 2);
             var pill = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Background = x.Zabl ? PillB : PillA,
-                Child = new TextBlock { Text = x.Zabl ? "🚫 bez internetu" : "✓ ma internet", Foreground = x.Zabl ? Bad : Ok, FontSize = 11.5, FontWeight = FontWeights.SemiBold } };
+                Child = new TextBlock { Text = x.Zabl ? Tr("🚫 bez internetu") : Tr("✓ ma internet"), Foreground = x.Zabl ? Bad : Ok, FontSize = 11.5, FontWeight = FontWeights.SemiBold } };
             Kol(g, pill, 3);
             Kol(g, new TextBlock { Text = Path.GetDirectoryName(x.Sciezka) + "\\", Foreground = Dim, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = x.Sciezka }, 4);
             // prawy przycisk: folder, ścieżka, usuń z listy
             var cm = Menu_();
             void Mi(string h, Action a) { var i = new MenuItem { Header = h, Style = PozycjaMenu() }; i.Click += (o, e) => a(); cm.Items.Add(i); }
-            Mi(x.Zabl ? "✓ Przywróć internet" : "🚫 Zablokuj internet", () => Zmien(new List<string> { x.Sciezka }, !x.Zabl));
-            Mi("📂 Otwórz folder programu", () => Uruchom("explorer.exe", "/select,\"" + x.Sciezka + "\""));
-            Mi("📋 Kopiuj ścieżkę", () => { try { Clipboard.SetText(x.Sciezka); } catch (Exception) { } });
-            if (!x.Zabl) Mi("🙈 Usuń z listy (nie blokuje – tylko chowa)", () => { var u = Zbior(UkrytePlik); u.Add(x.Sciezka); Zapisz(UkrytePlik, u); var r = Zbior(RecznePlik); r.Remove(x.Sciezka); Zapisz(RecznePlik, r); Lista(); });
+            Mi(x.Zabl ? Tr("✓ Przywróć internet") : Tr("🚫 Zablokuj internet"), () => Zmien(new List<string> { x.Sciezka }, !x.Zabl));
+            Mi(Tr("📂 Otwórz folder programu"), () => Uruchom("explorer.exe", "/select,\"" + x.Sciezka + "\""));
+            Mi(Tr("📋 Kopiuj ścieżkę"), () => { try { Clipboard.SetText(x.Sciezka); } catch (Exception) { } });
+            if (!x.Zabl) Mi(Tr("🙈 Usuń z listy (nie blokuje – tylko chowa)"), () => { var u = Zbior(UkrytePlik); u.Add(x.Sciezka); Zapisz(UkrytePlik, u); var r = Zbior(RecznePlik); r.Remove(x.Sciezka); Zapisz(RecznePlik, r); Lista(); });
             g.ContextMenu = cm; g.Background = Brushes.Transparent;
             return g;
         }
@@ -392,11 +392,11 @@ namespace VelivoFirewall
         async void Zmien(List<string> sc, bool blokuj)
         {
             if (zajety || sc.Count == 0) return; zajety = true;
-            tStatus.Foreground = Dim; tStatus.Text = (blokuj ? "Blokuję" : "Przywracam internet") + "… " + (Zapora.Admin() ? "" : "(Windows zapyta o zgodę administratora)");
+            tStatus.Foreground = Dim; tStatus.Text = (blokuj ? Tr("Blokuję") : Tr("Przywracam internet")) + "… " + (Zapora.Admin() ? "" : Tr("(Windows zapyta o zgodę administratora)"));
             int ok = 0; var err = await Task.Run(() => Program.Zmien(sc, blokuj, out ok)); zajety = false;
-            var co = sc.Count == 1 ? Path.GetFileName(sc[0]) : sc.Count + " programów";
+            var co = sc.Count == 1 ? Path.GetFileName(sc[0]) : sc.Count + Tr(" programów");
             tStatus.Foreground = err == null ? Ok : Bad;
-            tStatus.Text = err ?? (blokuj ? "✓ Zablokowano internet: " + co : "✓ Przywrócono internet: " + co) + " – stan poniżej odczytany z Zapory Windows.";
+            tStatus.Text = err ?? (blokuj ? Tr("✓ Zablokowano internet: ") + co : Tr("✓ Przywrócono internet: ") + co) + Tr(" – stan poniżej odczytany z Zapory Windows.");
             Odswiez();
         }
 
@@ -458,49 +458,49 @@ namespace VelivoFirewall
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie = do zasobnika (jak inne programy Velivo)
             var dock = new DockPanel { Margin = new Thickness(16) };
             var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top); dock.Children.Add(top);
-            top.Children.Add(Txt("🛡 Velivo Firewall – dostęp programów do internetu", 18, null, true));
-            top.Children.Add(Txt("Lista programów na komputerze i czy mogą łączyć się z internetem. Zablokowany program nie wyśle ani nie odbierze nic przez sieć (reguła Zapory Windows dla tego jednego pliku, oba kierunki). Stan odczytany z Zapory Windows.", 12, Dim));
+            top.Children.Add(Txt(Tr("🛡 Velivo Firewall – dostęp programów do internetu"), 18, null, true));
+            top.Children.Add(Txt(Tr("Lista programów na komputerze i czy mogą łączyć się z internetem. Zablokowany program nie wyśle ani nie odbierze nic przez sieć (reguła Zapory Windows dla tego jednego pliku, oba kierunki). Stan odczytany z Zapory Windows."), 12, Dim));
             admin = new Border { Background = B(0x1D, 0x1A, 0x10), BorderBrush = B(0x5A, 0x4A, 0x1A), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
-            var ad = new DockPanel(); var adB = Btn("🔑 Zgódź się raz", Program.ZadanieUtworz, Accent, "Velivo Firewall będzie startować z Windows z uprawnieniami administratora (zadanie Windows) – bez pytania przy każdej zmianie"); adB.Margin = new Thickness(8, 0, 0, 0);
-            DockPanel.SetDock(adB, Dock.Right); ad.Children.Add(adB); ad.Children.Add(Txt("🔑 Zmiany w Zaporze Windows wymagają zgody administratora – teraz Windows zapyta przy każdej zmianie. Jedno „Tak” wystarczy na zawsze.", 12, B(0xE8, 0xD9, 0xA8)));
+            var ad = new DockPanel(); var adB = Btn(Tr("🔑 Zgódź się raz"), Program.ZadanieUtworz, Accent, Tr("Velivo Firewall będzie startować z Windows z uprawnieniami administratora (zadanie Windows) – bez pytania przy każdej zmianie")); adB.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(adB, Dock.Right); ad.Children.Add(adB); ad.Children.Add(Txt(Tr("🔑 Zmiany w Zaporze Windows wymagają zgody administratora – teraz Windows zapyta przy każdej zmianie. Jedno „Tak” wystarczy na zawsze."), 12, B(0xE8, 0xD9, 0xA8)));
             admin.Child = ad; top.Children.Add(admin);
             var tiles = new UniformGrid { Columns = 3, Margin = new Thickness(0, 10, -8, 10) }; kZap = NowyKafel(); kBlok = NowyKafel(); kProg = NowyKafel();
             tiles.Children.Add(kZap); tiles.Children.Add(kBlok); tiles.Children.Add(kProg); top.Children.Add(tiles);
-            Kafel(kZap, "…", Dim, "sprawdzam Zaporę Windows"); Kafel(kBlok, "…", Dim, "zablokowanych programów"); Kafel(kProg, "…", Dim, "programów na liście");
+            Kafel(kZap, "…", Dim, Tr("sprawdzam Zaporę Windows")); Kafel(kBlok, "…", Dim, Tr("zablokowanych programów")); Kafel(kProg, "…", Dim, Tr("programów na liście"));
             // szukanie i filtr
             var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             chips = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(chips, Dock.Right);
-            foreach (var (k, n, tip) in new[] { ("all", "Wszystkie", "Wszystkie programy"), ("z", "🚫 Zablokowane", "Tylko programy bez internetu"), ("i", "✓ Z internetem", "Tylko programy, które mają internet") })
+            foreach (var (k, n, tip) in new[] { ("all", Tr("Wszystkie"), Tr("Wszystkie programy")), ("z", Tr("🚫 Zablokowane"), Tr("Tylko programy bez internetu")), ("i", Tr("✓ Z internetem"), Tr("Tylko programy, które mają internet")) })
             {
                 var c = new Border { Tag = k, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, Background = Hover, ToolTip = tip, Child = Txt(n, 12), VerticalAlignment = VerticalAlignment.Center };
                 c.MouseLeftButtonUp += (a, e) => { filtr = k; Lista(); }; chips.Children.Add(c);
             }
             bar.Children.Add(chips);
-            szukaj = new TextBox { Background = Field, Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(8, 6, 8, 6), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Szukaj programu, pliku albo ścieżki" };
-            var hint = Txt("🔍 Szukaj programu, pliku albo ścieżki…", 13, Dim); hint.IsHitTestVisible = false; hint.Margin = new Thickness(11, 7, 0, 0);
+            szukaj = new TextBox { Background = Field, Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(8, 6, 8, 6), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Tr("Szukaj programu, pliku albo ścieżki") };
+            var hint = Txt(Tr("🔍 Szukaj programu, pliku albo ścieżki…"), 13, Dim); hint.IsHitTestVisible = false; hint.Margin = new Thickness(11, 7, 0, 0);
             szukaj.TextChanged += (a, e) => { hint.Visibility = szukaj.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Lista(); };
             var sg = new Grid(); sg.Children.Add(szukaj); sg.Children.Add(hint); bar.Children.Add(sg);
             top.Children.Add(bar);
             // przyciski i stan na dole
             var foot = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(foot, Dock.Bottom); dock.Children.Add(foot);
             var btns = new WrapPanel();
-            btns.Children.Add(Btn("🚫 Zablokuj zaznaczone", () => Zmien(Zaznaczone(), true), RedBg, "Zaznaczone programy nie będą mieć internetu"));
-            btns.Children.Add(Btn("✓ Odblokuj zaznaczone", () => Zmien(Zaznaczone(), false), GreenBg, "Zaznaczone programy znów mają internet"));
-            btns.Children.Add(Btn("📁 Zablokuj folder…", ZablokujFolder, null, "Wszystkie programy (.exe) w wybranym folderze i jego podfolderach"));
-            btns.Children.Add(Btn("➕ Zablokuj program spoza listy…", DodajPlik, null, "Wybierz plik .exe albo skrót – trafi na listę i zostanie zablokowany (np. program przenośny)"));
-            btns.Children.Add(Btn("🔄 Przeskanuj", Skanuj, null, "Szukaj programów od nowa (zainstalowane, menu Start, Program Files)"));
-            var wiecej = Btn("⋯ Więcej", () => { }, Accent, "Odblokuj wszystkie, start z Windows, Zapora Windows");
+            btns.Children.Add(Btn(Tr("🚫 Zablokuj zaznaczone"), () => Zmien(Zaznaczone(), true), RedBg, Tr("Zaznaczone programy nie będą mieć internetu")));
+            btns.Children.Add(Btn(Tr("✓ Odblokuj zaznaczone"), () => Zmien(Zaznaczone(), false), GreenBg, Tr("Zaznaczone programy znów mają internet")));
+            btns.Children.Add(Btn(Tr("📁 Zablokuj folder…"), ZablokujFolder, null, Tr("Wszystkie programy (.exe) w wybranym folderze i jego podfolderach")));
+            btns.Children.Add(Btn(Tr("➕ Zablokuj program spoza listy…"), DodajPlik, null, Tr("Wybierz plik .exe albo skrót – trafi na listę i zostanie zablokowany (np. program przenośny)")));
+            btns.Children.Add(Btn(Tr("🔄 Przeskanuj"), Skanuj, null, Tr("Szukaj programów od nowa (zainstalowane, menu Start, Program Files)")));
+            var wiecej = Btn(Tr("⋯ Więcej"), () => { }, Accent, Tr("Odblokuj wszystkie, start z Windows, Zapora Windows"));
             wiecej.Click += (a, e) => MenuWiecej(wiecej); btns.Children.Add(wiecej);
             foot.Children.Add(btns);
-            tStatus = Txt("Kliknij przełącznik albo zaznacz kilka (Ctrl / Shift) i użyj przycisków. Prawy przycisk na wierszu: otwórz folder, kopiuj ścieżkę, usuń z listy.", 12, Dim);
+            tStatus = Txt(Tr("Kliknij przełącznik albo zaznacz kilka (Ctrl / Shift) i użyj przycisków. Prawy przycisk na wierszu: otwórz folder, kopiuj ścieżkę, usuń z listy."), 12, Dim);
             foot.Children.Add(tStatus);
             // nagłówek kolumn (klik = sortowanie) i lista
             var mid = new DockPanel();
             var head = Kolumny(); head.Margin = new Thickness(8, 0, 8, 4); DockPanel.SetDock(head, Dock.Top);
             int ci = 0;
-            foreach (var (n, k) in new[] { ("Blokada", ""), ("Program", "nazwa"), ("Plik", "plik"), ("Stan", "stan"), ("Ścieżka", "sciezka") })
+            foreach (var (n, k) in new[] { (Tr("Blokada"), ""), (Tr("Program"), "nazwa"), (Tr("Plik"), "plik"), (Tr("Stan"), "stan"), (Tr("Ścieżka"), "sciezka") })
             {
-                var h = Txt(n, 12, Dim, true); if (k != "") { h.Cursor = Cursors.Hand; h.ToolTip = "Kliknij – sortuj"; h.MouseLeftButtonUp += (a, e) => { sortMalejaco = sort == k && !sortMalejaco; sort = k; Lista(); }; }
+                var h = Txt(n, 12, Dim, true); if (k != "") { h.Cursor = Cursors.Hand; h.ToolTip = Tr("Kliknij – sortuj"); h.MouseLeftButtonUp += (a, e) => { sortMalejaco = sort == k && !sortMalejaco; sort = k; Lista(); }; }
                 Kol(head, h, ci++);
             }
             mid.Children.Add(head);
@@ -523,38 +523,38 @@ namespace VelivoFirewall
         {
             var cm = Menu_(); cm.PlacementTarget = b; cm.Placement = PlacementMode.Top;
             void Mi(string h, Action a, bool? chk = null) { var i = new MenuItem { Header = (chk == true ? "✓ " : chk == false ? "    " : "") + h, Style = PozycjaMenu() }; i.Click += (o, e) => a(); cm.Items.Add(i); }
-            Mi("✓ Odblokuj WSZYSTKIE programy…", () =>
+            Mi(Tr("✓ Odblokuj WSZYSTKIE programy…"), () =>
             {
                 var l = blokady.Where(kv => kv.Value.Blokuje).Select(kv => kv.Value.Sciezka).ToList();
-                if (l.Count == 0) { tStatus.Foreground = Dim; tStatus.Text = "Nie ma zablokowanych programów."; return; }
-                if (MessageBox.Show(win, "Przywrócić internet wszystkim " + l.Count + " zablokowanym programom?", "Velivo Firewall", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Zmien(l, false);
+                if (l.Count == 0) { tStatus.Foreground = Dim; tStatus.Text = Tr("Nie ma zablokowanych programów."); return; }
+                if (MessageBox.Show(win, Tr("Przywrócić internet wszystkim ") + l.Count + Tr(" zablokowanym programom?"), "Velivo Firewall", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Zmien(l, false);
             });
             cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
-            Mi("Uruchamiaj z Windows", () => { Program.Autostart = !Program.Autostart; }, Program.Autostart);
-            if (!Zapora.Admin()) Mi("🔑 Zgoda administratora na zawsze (bez pytania przy każdej zmianie)", Program.ZadanieUtworz);
+            Mi(Tr("Uruchamiaj z Windows"), () => { Program.Autostart = !Program.Autostart; }, Program.Autostart);
+            if (!Zapora.Admin()) Mi(Tr("🔑 Zgoda administratora na zawsze (bez pytania przy każdej zmianie)"), Program.ZadanieUtworz);
             cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
-            Mi("🧱 Otwórz Zaporę Windows (zaawansowane)", () => Uruchom("wf.msc"));
-            Mi("📂 Folder danych Velivo Firewall", () => { Directory.CreateDirectory(Zapora.Dir); Uruchom(Zapora.Dir); });
+            Mi(Tr("🧱 Otwórz Zaporę Windows (zaawansowane)"), () => Uruchom("wf.msc"));
+            Mi(Tr("📂 Folder danych Velivo Firewall"), () => { Directory.CreateDirectory(Zapora.Dir); Uruchom(Zapora.Dir); });
             cm.IsOpen = true;
         }
 
         void ZablokujFolder()
         {
-            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Folder – wszystkie programy (.exe) w nim i w podfolderach stracą internet" })
+            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = Tr("Folder – wszystkie programy (.exe) w nim i w podfolderach stracą internet") })
             {
                 if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
                 var l = Zapora.Rozwiaz(d.SelectedPath);
-                if (l.Count == 0) { tStatus.Foreground = Bad; tStatus.Text = "W tym folderze nie ma programów .exe."; return; }
-                if (MessageBox.Show(win, "Zablokować internet " + l.Count + " programom z folderu:\n" + d.SelectedPath + "?", "Velivo Firewall", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (l.Count == 0) { tStatus.Foreground = Bad; tStatus.Text = Tr("W tym folderze nie ma programów .exe."); return; }
+                if (MessageBox.Show(win, Tr("Zablokować internet ") + l.Count + Tr(" programom z folderu:\n") + d.SelectedPath + "?", "Velivo Firewall", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 DodajReczne(l); Zmien(l, true);
             }
         }
         void DodajPlik()
         {
-            var d = new Microsoft.Win32.OpenFileDialog { Filter = "Programy i skróty (*.exe;*.lnk)|*.exe;*.lnk", Multiselect = true, Title = "Wybierz program do zablokowania", DereferenceLinks = false };
+            var d = new Microsoft.Win32.OpenFileDialog { Filter = Tr("Programy i skróty (*.exe;*.lnk)|*.exe;*.lnk"), Multiselect = true, Title = Tr("Wybierz program do zablokowania"), DereferenceLinks = false };
             if (d.ShowDialog(win) != true) return;
             var l = d.FileNames.SelectMany(Zapora.Rozwiaz).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (l.Count == 0) { tStatus.Foreground = Bad; tStatus.Text = "Nie znaleziono programu .exe (skrót bez celu?)."; return; }
+            if (l.Count == 0) { tStatus.Foreground = Bad; tStatus.Text = Tr("Nie znaleziono programu .exe (skrót bez celu?)."); return; }
             DodajReczne(l); Zmien(l, true);
         }
     }

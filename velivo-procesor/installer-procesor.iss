@@ -58,6 +58,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoProcesor.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoProcesor.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; spis programów Velivo - Velivo Centrum znajduje program po tym wpisie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoProcesor"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoProcesor.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoProcesor"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

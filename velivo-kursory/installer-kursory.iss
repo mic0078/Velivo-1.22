@@ -54,6 +54,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKursory.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKursory.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKursory"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoKursory.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKursory"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoKursory"; ValueData: """{app}\VelivoKursory.exe"" --zasobnik"; Tasks: autostart; Flags: uninsdeletevalue

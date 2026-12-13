@@ -64,6 +64,7 @@ Name: "{autoprograms}\{cm:Odblokuj}"; Filename: "{app}\VelivoPrivacy.exe"; Param
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoPrivacy.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ;; start z Windows zakłada i zdejmuje sam program (menu ikony przy zegarze, domyślnie włączony) - deinstalator tylko sprząta wpis i wybór
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "VelivoPrivacy"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Velivo Privacy"; ValueType: none; Flags: uninsdeletekey

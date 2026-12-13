@@ -12,11 +12,32 @@ namespace Velivo
     {
         public static bool En { get; private set; }
 
-        // ustawienie: "auto" (jezyk Windows), "pl", "en"
+        // wspólny wybór języka wszystkich programów Velivo (HKCU\Software\Velivo\Wspolne\jezyk): odczyt (v = null) albo zapis
+        static string WspolnyJezyk(string v)
+        {
+            try
+            {
+                using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Wspolne"))
+                {
+                    if (v == null) return (r?.GetValue("jezyk") as string)?.Trim().ToLowerInvariant();
+                    if ((r.GetValue("jezyk") as string) != v) r.SetValue("jezyk", v);
+                }
+            }
+            catch (Exception) { }
+            return v;
+        }
+
+        // ustawienie: "auto" (wspólny wybór Velivo, potem język instalatora, potem Windows), "pl", "en"
         public static void Init(string setting)
         {
             setting = (setting ?? "auto").Trim().ToLowerInvariant();
             // "automatycznie": najpierw jezyk wybrany w instalatorze (language.txt obok programu), potem jezyk Windows
+            if (setting == "pl" || setting == "en") WspolnyJezyk(setting);
+            if (setting == "auto")
+            {
+                var w = WspolnyJezyk(null);
+                if (w == "pl" || w == "en") setting = w;
+            }
             if (setting == "auto")
             {
                 try

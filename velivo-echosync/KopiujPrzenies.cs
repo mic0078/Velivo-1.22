@@ -33,7 +33,7 @@ namespace MojSync
         public KopiujPrzenies(Action<string> mainLog)
         {
             this.mainLog = mainLog ?? delegate { };
-            Title = "Kopiuj / Przenieś – Velivo Echo Sync";
+            Title = Tr("Kopiuj / Przenieś – Velivo Echo Sync");
             S.Okno(this);
             var wa = SystemParameters.WorkArea;
             Width = Math.Min(980, wa.Width); Height = Math.Min(760, wa.Height); MinWidth = 780; MinHeight = 600;
@@ -57,38 +57,38 @@ namespace MojSync
             WrapPanel Rzad(params UIElement[] e) { var w = new WrapPanel(); foreach (var x in e) w.Children.Add(x); return w; }
 
             txtSrc = S.Pole_(); txtDst = S.Pole_();
-            Wiersz("Źródło:", txtSrc, Wybierz(txtSrc));
-            Wiersz("Cel:", txtDst, Wybierz(txtDst));
-            chkSub = S.Chk("Utwórz podfolder źródła w celu", "Tworzy w celu podfolder o nazwie folderu źródłowego."); chkSub.IsChecked = true;
+            Wiersz(Tr("Źródło:"), txtSrc, Wybierz(txtSrc));
+            Wiersz(Tr("Cel:"), txtDst, Wybierz(txtDst));
+            chkSub = S.Chk(Tr("Utwórz podfolder źródła w celu"), Tr("Tworzy w celu podfolder o nazwie folderu źródłowego.")); chkSub.IsChecked = true;
             lblTarget = S.Txt("", 12.5, S.Nieb); lblTarget.Margin = new Thickness(14, 0, 0, 0);
             Wiersz("", Rzad(chkSub, lblTarget));
-            rbCopy = S.Rad("Kopiuj (źródło zostaje bez zmian)", "op"); rbCopy.IsChecked = true; rbCopy.Margin = new Thickness(0, 0, 20, 0);
-            rbMove = S.Rad("Przenieś (usuń pliki ze źródła po skopiowaniu)", "op"); rbMove.Foreground = S.Zle; rbMove.Margin = new Thickness(0);
-            Wiersz("Operacja:", Rzad(rbCopy, rbMove));
-            chkXO = S.Chk("Nie nadpisuj nowszych plików w celu"); chkXO.IsChecked = true; chkXO.Margin = new Thickness(0, 0, 20, 0);
-            chkEmpty = S.Chk("Kopiuj też puste foldery"); chkEmpty.IsChecked = true;
-            Wiersz("Opcje:", Rzad(chkXO, chkEmpty));
-            chkZ = S.Chk("Wznawiaj przerwane pliki", "Tryb wznowienia jest przydatny dla dużych plików i połączeń sieciowych, ale może spowolnić małe pliki.");
+            rbCopy = S.Rad(Tr("Kopiuj (źródło zostaje bez zmian)"), "op"); rbCopy.IsChecked = true; rbCopy.Margin = new Thickness(0, 0, 20, 0);
+            rbMove = S.Rad(Tr("Przenieś (usuń pliki ze źródła po skopiowaniu)"), "op"); rbMove.Foreground = S.Zle; rbMove.Margin = new Thickness(0);
+            Wiersz(Tr("Operacja:"), Rzad(rbCopy, rbMove));
+            chkXO = S.Chk(Tr("Nie nadpisuj nowszych plików w celu")); chkXO.IsChecked = true; chkXO.Margin = new Thickness(0, 0, 20, 0);
+            chkEmpty = S.Chk(Tr("Kopiuj też puste foldery")); chkEmpty.IsChecked = true;
+            Wiersz(Tr("Opcje:"), Rzad(chkXO, chkEmpty));
+            chkZ = S.Chk(Tr("Wznawiaj przerwane pliki"), Tr("Tryb wznowienia jest przydatny dla dużych plików i połączeń sieciowych, ale może spowolnić małe pliki."));
             Wiersz("", chkZ);
-            chkB = S.Chk(IsAdmin ? "Tryb kopii zapasowej" : "Tryb kopii zapasowej (wymaga administratora)", "Kopiuje także pliki zablokowane i bez uprawnień."); chkB.IsEnabled = IsAdmin;
+            chkB = S.Chk(IsAdmin ? Tr("Tryb kopii zapasowej") : Tr("Tryb kopii zapasowej (wymaga administratora)"), Tr("Kopiuje także pliki zablokowane i bez uprawnień.")); chkB.IsEnabled = IsAdmin;
             Wiersz("", chkB);
-            numThreads = Liczba("8", "Ile plików kopiować naraz (1–32)"); numRetry = Liczba("2", "Ile razy ponawiać plik, którego nie udało się skopiować (0–20)");
-            txtExcl = S.Pole_("Thumbs.db desktop.ini", "Pliki pomijane – oddzielone spacją albo średnikiem"); txtExcl.Width = 200;
-            Wiersz("Wydajność:", Rzad(S.Txt("Wątki:", 13, S.Szary), numThreads, Odst(S.Txt("Ponowienia:", 13, S.Szary)), numRetry, Odst(S.Txt("Wyklucz:", 13, S.Szary)), txtExcl));
-            btnStart = S.Btn("▶ Start", Start, null, true); btnStart.MinWidth = 110;
-            btnCancel = S.Btn("■ Przerwij", Cancel); btnCancel.IsEnabled = false; btnCancel.Margin = new Thickness(8, 0, 8, 0);
-            var btnCmd = S.Btn("Kopiuj polecenie", () =>
+            numThreads = Liczba("8", Tr("Ile plików kopiować naraz (1–32)")); numRetry = Liczba("2", Tr("Ile razy ponawiać plik, którego nie udało się skopiować (0–20)"));
+            txtExcl = S.Pole_("Thumbs.db desktop.ini", Tr("Pliki pomijane – oddzielone spacją albo średnikiem")); txtExcl.Width = 200;
+            Wiersz(Tr("Wydajność:"), Rzad(S.Txt(Tr("Wątki:"), 13, S.Szary), numThreads, Odst(S.Txt(Tr("Ponowienia:"), 13, S.Szary)), numRetry, Odst(S.Txt(Tr("Wyklucz:"), 13, S.Szary)), txtExcl));
+            btnStart = S.Btn(Tr("▶ Start"), Start, null, true); btnStart.MinWidth = 110;
+            btnCancel = S.Btn(Tr("■ Przerwij"), Cancel); btnCancel.IsEnabled = false; btnCancel.Margin = new Thickness(8, 0, 8, 0);
+            var btnCmd = S.Btn(Tr("Kopiuj polecenie"), () =>
             {
-                try { Clipboard.SetText("robocopy " + BuildArgs()); lblStatus.Text = "Polecenie skopiowane do schowka."; }
-                catch (Exception ex) { lblStatus.Text = "Nie można skopiować polecenia: " + ex.Message; }
-            }, "Kopiuje do schowka polecenie robocopy z tymi ustawieniami");
+                try { Clipboard.SetText("robocopy " + BuildArgs()); lblStatus.Text = Tr("Polecenie skopiowane do schowka."); }
+                catch (Exception ex) { lblStatus.Text = Tr("Nie można skopiować polecenia: ") + ex.Message; }
+            }, Tr("Kopiuje do schowka polecenie robocopy z tymi ustawieniami"));
             Wiersz("", Rzad(btnStart, btnCancel, btnCmd));
             var karta = S.KartaB(g); DockPanel.SetDock(karta, Dock.Top); dp.Children.Add(karta);
 
             var st = new StackPanel { Margin = new Thickness(0, 10, 0, 8) };
             lblCmd = new TextBlock { FontFamily = S.Mono, FontSize = 11.5, Foreground = S.Szary, TextWrapping = TextWrapping.Wrap };
             bar = new Postep { Margin = new Thickness(0, 8, 0, 0) };
-            lblStatus = S.Txt("Wybierz źródło i cel, potem kliknij Start.", 13, S.Tekst); lblStatus.Margin = new Thickness(0, 6, 0, 0);
+            lblStatus = S.Txt(Tr("Wybierz źródło i cel, potem kliknij Start."), 13, S.Tekst); lblStatus.Margin = new Thickness(0, 6, 0, 0);
             st.Children.Add(lblCmd); st.Children.Add(bar); st.Children.Add(lblStatus);
             DockPanel.SetDock(st, Dock.Top); dp.Children.Add(st);
             txtLog = new TextBox { IsReadOnly = true, FontFamily = S.Mono, FontSize = 12, TextWrapping = TextWrapping.NoWrap, AcceptsReturn = true, VerticalContentAlignment = VerticalAlignment.Top };
@@ -104,7 +104,7 @@ namespace MojSync
             {
                 if (proc != null && !proc.HasExited)
                 {
-                    if (Dlg.Pytaj(this, "Operacja trwa. Przerwać i zamknąć okno?", Title, new[] { "Przerwij i zamknij", "Anuluj" }, 1, 1) != 0) { e.Cancel = true; return; }
+                    if (Dlg.Pytaj(this, Tr("Operacja trwa. Przerwać i zamknąć okno?"), Title, new[] { Tr("Przerwij i zamknij"), Tr("Anuluj") }, 1, 1) != 0) { e.Cancel = true; return; }
                     Cancel();
                 }
             };
@@ -123,7 +123,7 @@ namespace MojSync
 
         Button Wybierz(TextBox target)
         {
-            var b = S.Btn("📂 Wybierz…", () =>
+            var b = S.Btn(Tr("📂 Wybierz…"), () =>
             {
                 using (var d = new System.Windows.Forms.FolderBrowserDialog { ShowNewFolderButton = true })
                 {
@@ -173,16 +173,16 @@ namespace MojSync
         void UpdatePreview()
         {
             if (lblTarget == null || lblCmd == null) return;
-            lblTarget.Text = txtDst.Text.Trim().Length > 0 ? "Pliki trafią do:  " + DstPath() : "";
+            lblTarget.Text = txtDst.Text.Trim().Length > 0 ? Tr("Pliki trafią do:  ") + DstPath() : "";
             lblCmd.Text = txtSrc.Text.Trim().Length > 0 && txtDst.Text.Trim().Length > 0 ? "robocopy " + BuildArgs() : "";
         }
 
         // robocopy wypisuje nazwy akcji i podsumowanie po angielsku – tłumaczymy na czytelny dziennik
         static readonly string[][] Pl = {
-            new[] { "*EXTRA File", "Dodatkowy w celu" }, new[] { "*EXTRA Dir", "Dodatkowy folder" }, new[] { "New File", "Nowy plik" }, new[] { "New Dir", "Nowy folder" }, new[] { "Newer", "Nowszy" },
-            new[] { "Older", "Starszy" }, new[] { "Changed", "Zmieniony" }, new[] { "Modified", "Zmieniony" }, new[] { "Tweaked", "Poprawiony" }, new[] { "Same", "Ten sam" }, new[] { "Mismatch", "Niezgodny" },
-            new[] { "Total", "Razem" }, new[] { "Copied", "Skopiowano" }, new[] { "Skipped", "Pominięto" }, new[] { "FAILED", "BŁĘDY" }, new[] { "Extras", "Dodatkowe" }, new[] { "Dirs :", "Foldery :" },
-            new[] { "Files :", "Pliki :" }, new[] { "Bytes :", "Bajty :" }, new[] { "Times :", "Czas :" }, new[] { "Speed :", "Szybkość :" }, new[] { "Ended :", "Koniec :" }, new[] { "Bytes/sec.", "bajtów/s" },
+            new[] { "*EXTRA File", Tr("Dodatkowy w celu") }, new[] { "*EXTRA Dir", Tr("Dodatkowy folder") }, new[] { "New File", Tr("Nowy plik") }, new[] { "New Dir", Tr("Nowy folder") }, new[] { "Newer", Tr("Nowszy") },
+            new[] { "Older", Tr("Starszy") }, new[] { "Changed", Tr("Zmieniony") }, new[] { "Modified", Tr("Zmieniony") }, new[] { "Tweaked", Tr("Poprawiony") }, new[] { "Same", Tr("Ten sam") }, new[] { "Mismatch", Tr("Niezgodny") },
+            new[] { "Total", Tr("Razem") }, new[] { "Copied", Tr("Skopiowano") }, new[] { "Skipped", "Pominięto" }, new[] { "FAILED", Tr("BŁĘDY") }, new[] { "Extras", Tr("Dodatkowe") }, new[] { "Dirs :", Tr("Foldery :") },
+            new[] { "Files :", Tr("Pliki :") }, new[] { "Bytes :", Tr("Bajty :") }, new[] { "Times :", Tr("Czas :") }, new[] { "Speed :", Tr("Szybkość :") }, new[] { "Ended :", Tr("Koniec :") }, new[] { "Bytes/sec.", Tr("bajtów/s") },
             new[] { "MegaBytes/min.", "MB/min" }
         };
         static string Translate(string s) { foreach (var p in Pl) s = s.Replace(p[0], p[1]); return s; }
@@ -203,16 +203,16 @@ namespace MojSync
         void Start()
         {
             string src = SrcPath(), dst = DstPath();
-            if (src.Length == 0 || txtDst.Text.Trim().Length == 0) { Dlg.Info(this, "Podaj źródło i cel.", Title); return; }
-            if (!Directory.Exists(src)) { Dlg.Info(this, "Folder źródłowy nie istnieje lub jest niedostępny:\n" + src, Title); return; }
-            if (dst.Equals(src, StringComparison.OrdinalIgnoreCase) || dst.StartsWith(src + "\\", StringComparison.OrdinalIgnoreCase)) { Dlg.Info(this, "Cel nie może być tym samym folderem co źródło ani leżeć w jego środku.", Title); return; }
+            if (src.Length == 0 || txtDst.Text.Trim().Length == 0) { Dlg.Info(this, Tr("Podaj źródło i cel."), Title); return; }
+            if (!Directory.Exists(src)) { Dlg.Info(this, Tr("Folder źródłowy nie istnieje lub jest niedostępny:\n") + src, Title); return; }
+            if (dst.Equals(src, StringComparison.OrdinalIgnoreCase) || dst.StartsWith(src + "\\", StringComparison.OrdinalIgnoreCase)) { Dlg.Info(this, Tr("Cel nie może być tym samym folderem co źródło ani leżeć w jego środku."), Title); return; }
 
             // szybkie policzenie źródła – do paska postępu i potwierdzenia
             long totalBytes = 0; int totalFiles = 0;
             Cursor = Cursors.Wait;
             try { foreach (var f in new DirectoryInfo(src).EnumerateFiles("*", SearchOption.AllDirectories)) { totalBytes += f.Length; totalFiles++; } } catch (Exception) { }
             Cursor = null;
-            if (rbMove.IsChecked == true && Dlg.Pytaj(this, "PRZENIEŚĆ " + totalFiles + " plików (" + Fmt(totalBytes) + ")?\n\nZ:  " + src + "\nDo:  " + dst + "\n\nPo skopiowaniu pliki zostaną usunięte ze źródła.", Title, new[] { "Przenieś", "Anuluj" }, 1, 1, S.Uwaga) != 0) return;
+            if (rbMove.IsChecked == true && Dlg.Pytaj(this, Tr("PRZENIEŚĆ ") + totalFiles + Tr(" plików (") + Fmt(totalBytes) + ")?\n\nZ:  " + src + "\nDo:  " + dst + Tr("\n\nPo skopiowaniu pliki zostaną usunięte ze źródła."), Title, new[] { Tr("Przenieś"), Tr("Anuluj") }, 1, 1, S.Uwaga) != 0) return;
 
             string args = BuildArgs();
             txtLog.Clear();
@@ -221,7 +221,7 @@ namespace MojSync
             SetRunning(true);
             bar.Value = 0;
             cancelled = false;
-            string opName = rbMove.IsChecked == true ? "Przenoszenie" : "Kopiowanie";
+            string opName = rbMove.IsChecked == true ? Tr("Przenoszenie") : Tr("Kopiowanie");
             var sw = Stopwatch.StartNew();
             new Thread(() =>
             {
@@ -239,7 +239,7 @@ namespace MojSync
                         if (line.Trim().Length == 0) continue;
                         if (line.TrimStart().StartsWith("----")) { inSummary = true; continue; }
                         if (inSummary) { summary.Add(line); continue; }
-                        if (rxErr.IsMatch(line)) { errors++; string l = line.Trim(); Ui(() => { Log("BŁĄD: " + l); mainLog("  BŁĄD (robocopy): " + l); }); continue; }
+                        if (rxErr.IsMatch(line)) { errors++; string l = line.Trim(); Ui(() => { Log("BŁĄD: " + l); mainLog(Tr("  BŁĄD (robocopy): ") + l); }); continue; }
                         var m = rxFile.Match(line);
                         if (m.Success)
                         {
@@ -254,7 +254,7 @@ namespace MojSync
                                 Ui(() =>
                                 {
                                     bar.Value = (int)Math.Min(1000, totalBytes > 0 ? d * 1000 / totalBytes : 0);
-                                    lblStatus.Text = opName + ": " + f + " / " + totalFiles + " plików, " + Fmt(d) + " / " + Fmt(totalBytes) + "   " + (sw.Elapsed.TotalSeconds > 1 ? Fmt((long)(d / sw.Elapsed.TotalSeconds)) + "/s" : "");
+                                    lblStatus.Text = opName + ": " + f + " / " + totalFiles + Tr(" plików, ") + Fmt(d) + " / " + Fmt(totalBytes) + "   " + (sw.Elapsed.TotalSeconds > 1 ? Fmt((long)(d / sw.Elapsed.TotalSeconds)) + "/s" : "");
                                 });
                             }
                         }
@@ -263,20 +263,20 @@ namespace MojSync
                     proc.WaitForExit();
                     exit = proc.ExitCode;
                 }
-                catch (Exception ex) { string msg = ex.Message; Ui(() => Log("Nie udało się uruchomić robocopy: " + msg)); }
+                catch (Exception ex) { string msg = ex.Message; Ui(() => Log(Tr("Nie udało się uruchomić robocopy: ") + msg)); }
                 long elapsedMs = sw.ElapsedMilliseconds;
                 Ui(() =>
                 {
                     Log("");
                     foreach (var s in summary) Log(s);
                     bool ok = exit >= 0 && exit < 8 && !cancelled;   // kody wyjścia robocopy: 0–7 = sukces (bitowo), 8+ = błędy
-                    string res = cancelled ? "Przerwano." : exit < 0 ? "Błąd uruchomienia." : exit == 0 ? "Nic do zrobienia – cel jest aktualny."
-                               : exit < 8 ? "Zakończono pomyślnie" + ((exit & 4) != 0 ? " (w celu są dodatkowe pliki, których nie ma w źródle)" : "") + "."
-                               : "Zakończono z błędami (kod " + exit + ") – zobacz dziennik poniżej.";
-                    lblStatus.Text = res + "   Plików: " + files + ", " + Fmt(done) + ", czas " + TimeSpan.FromMilliseconds(elapsedMs).ToString(@"hh\:mm\:ss");
+                    string res = cancelled ? Tr("Przerwano.") : exit < 0 ? Tr("Błąd uruchomienia.") : exit == 0 ? Tr("Nic do zrobienia – cel jest aktualny.")
+                               : exit < 8 ? Tr("Zakończono pomyślnie") + ((exit & 4) != 0 ? Tr(" (w celu są dodatkowe pliki, których nie ma w źródle)") : "") + "."
+                               : Tr("Zakończono z błędami (kod ") + exit + Tr(") – zobacz dziennik poniżej.");
+                    lblStatus.Text = res + Tr("   Plików: ") + files + ", " + Fmt(done) + Tr(", czas ") + TimeSpan.FromMilliseconds(elapsedMs).ToString(@"hh\:mm\:ss");
                     lblStatus.Foreground = ok ? S.Ok : S.Zle;
                     if (ok) bar.Value = 1000;
-                    mainLog("  " + res + " Plików: " + files + ", " + Fmt(done) + ", błędów: " + errors + ", kod robocopy: " + exit);
+                    mainLog("  " + res + Tr(" Plików: ") + files + ", " + Fmt(done) + Tr(", błędów: ") + errors + Tr(", kod robocopy: ") + exit);
                     SetRunning(false);
                     proc = null;
                 });

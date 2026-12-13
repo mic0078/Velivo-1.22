@@ -297,15 +297,15 @@ namespace VelivoPrivacy
             try { File.WriteAllText(_raport, "Velivo Privacy – odinstalowanie " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + Environment.NewLine); } catch (Exception) { }
             int kod = 0;
             foreach (var p in Process.GetProcessesByName("VelivoPrivacy")) if (p.Id != Environment.ProcessId) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
-            Raport("1/6 Okno programu zamknięte (nic nie włączy ochrony w trakcie usuwania).");
+            Raport(Tr("1/6 Okno programu zamknięte (nic nie włączy ochrony w trakcie usuwania)."));
 
             bool u = Usun(OchronaUsluga.Nazwa);
-            Raport("2/6 Usługa ochrony (Kill Switch): " + (u ? "usunięta – jej filtry zniknęły razem z nią" : "NIE dała się usunąć"));
+            Raport(Tr("2/6 Usługa ochrony (Kill Switch): ") + (u ? Tr("usunięta – jej filtry zniknęły razem z nią") : Tr("NIE dała się usunąć")));
             if (!u) kod = 10;
 
             int zost = -1;
             try { Wfp.Usun(); zost = Wfp.Policz(); } catch (Exception ex) { Raport("   filtry: " + ex.Message); }
-            Raport("3/6 Filtry blokady Velivo w Windows: " + (zost == 0 ? "brak" : zost < 0 ? "NIE udało się sprawdzić" : "ZOSTAŁO " + zost));
+            Raport(Tr("3/6 Filtry blokady Velivo w Windows: ") + (zost == 0 ? "brak" : zost < 0 ? Tr("NIE udało się sprawdzić") : Tr("ZOSTAŁO ") + zost));
             if (zost != 0 && kod == 0) kod = 11;
 
             if (File.Exists(Wg) && Jest(Tunel)) Uruchom(Wg, "/uninstalltunnelservice " + Vpn.Nazwa);   // tylko gdy jest - inaczej wireguard.exe pokazuje okienko błędu
@@ -322,22 +322,22 @@ namespace VelivoPrivacy
             {
                 if (File.Exists(Wg) && Jest("WireGuardManager")) Uruchom(Wg, "/uninstallmanagerservice");
                 Uruchom("msiexec.exe", "/x " + msi + " /qn /norestart", 180000);
-                Raport("4/6 WireGuard: " + (WireGuardKod() == null ? "odinstalowany (razem ze sterownikiem)" : "NIE odinstalował się – usuń go w Ustawieniach → Aplikacje (nie blokuje internetu)"));
+                Raport(Tr("4/6 WireGuard: ") + (WireGuardKod() == null ? Tr("odinstalowany (razem ze sterownikiem)") : Tr("NIE odinstalował się – usuń go w Ustawieniach → Aplikacje (nie blokuje internetu)")));
             }
-            else Raport("4/6 WireGuard: " + (msi == null ? "nie jest zainstalowany" : inne ? "zostaje (są inne tunele WireGuard)" : "zostaje (masz w nim własne połączenia)"));
+            else Raport(Tr("4/6 WireGuard: ") + (msi == null ? Tr("nie jest zainstalowany") : inne ? Tr("zostaje (są inne tunele WireGuard)") : Tr("zostaje (masz w nim własne połączenia)")));
 
             for (int i = 0; i < 30 && TunelJest(); i++) Thread.Sleep(500);
             bool t = !TunelJest();
-            Raport("5/6 Tunel VPN „" + Vpn.Nazwa + "”: " + (t ? "usunięty (Windows wraca do zwykłego łącza i DNS)" : "NIE zniknął"));
+            Raport(Tr("5/6 Tunel VPN „") + Vpn.Nazwa + "”: " + (t ? Tr("usunięty (Windows wraca do zwykłego łącza i DNS)") : Tr("NIE zniknął")));
             if (!t && kod == 0) kod = 12;
 
-            if (Telemetria.Wlaczona) { var w = Telemetria.Przywroc(); Raport("   Telemetria Windows: " + (w.Length == 0 ? "przywrócona do stanu sprzed blokady" : "częściowo przywrócona – nie udało się: " + w)); }
+            if (Telemetria.Wlaczona) { var w = Telemetria.Przywroc(); Raport(Tr("   Telemetria Windows: ") + (w.Length == 0 ? Tr("przywrócona do stanu sprzed blokady") : Tr("częściowo przywrócona – nie udało się: ") + w)); }
             try { Directory.Delete(Ochrona.Dir, true); } catch (Exception) { }
             Uruchom("ipconfig", "/flushdns");
             bool net = false; try { using var c = new System.Net.Sockets.TcpClient(); net = c.ConnectAsync("1.1.1.1", 443).Wait(5000) && c.Connected; } catch (Exception) { }
             bool dns = false; try { dns = System.Net.Dns.GetHostAddresses("www.microsoft.com").Length > 0; } catch (Exception) { }
-            Raport("6/6 Internet: " + (net ? "działa" : "nie odpowiada") + ", nazwy stron (DNS): " + (dns ? "działają" : "nie działają") + (net && dns ? "" : " – BRAK INTERNETU: Velivo Privacy nie zostawił już nic w Windows; sprawdź kabel / Wi-Fi albo uruchom komputer ponownie"));
-            Raport(kod == 0 ? "Gotowe – z Windows usunięto wszystko, co założył Velivo Privacy." : "PRZERWANE (kod " + kod + ") – program zostaje, żeby można było zdjąć blokadę („Velivo Privacy – odblokuj internet” w menu Start) i spróbować ponownie.");
+            Raport(Tr("6/6 Internet: ") + (net ? Tr("działa") : Tr("nie odpowiada")) + Tr(", nazwy stron (DNS): ") + (dns ? Tr("działają") : Tr("nie działają")) + (net && dns ? "" : Tr(" – BRAK INTERNETU: Velivo Privacy nie zostawił już nic w Windows; sprawdź kabel / Wi-Fi albo uruchom komputer ponownie")));
+            Raport(kod == 0 ? Tr("Gotowe – z Windows usunięto wszystko, co założył Velivo Privacy.") : Tr("PRZERWANE (kod ") + kod + Tr(") – program zostaje, żeby można było zdjąć blokadę („Velivo Privacy – odblokuj internet” w menu Start) i spróbować ponownie."));
             return kod;
         }
 

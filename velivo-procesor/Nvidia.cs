@@ -39,12 +39,12 @@ namespace VelivoProcesor
             if (proba) return Jest; proba = true;
             try
             {
-                int e = nvmlInit_v2(); if (e != 0) { Brak = "sterownik NVIDIA nie odpowiada (kod " + e + ")"; return false; }
-                if (nvmlDeviceGetHandleByIndex_v2(0, out h) != 0) { h = IntPtr.Zero; Brak = "brak karty NVIDIA"; return false; }
+                int e = nvmlInit_v2(); if (e != 0) { Brak = Tr("sterownik NVIDIA nie odpowiada (kod ") + e + ")"; return false; }
+                if (nvmlDeviceGetHandleByIndex_v2(0, out h) != 0) { h = IntPtr.Zero; Brak = Tr("brak karty NVIDIA"); return false; }
                 var b = new byte[96]; if (nvmlDeviceGetName(h, b, 96) == 0) Nazwa = Encoding.ASCII.GetString(b).TrimEnd('\0');
                 return true;
             }
-            catch (DllNotFoundException) { Brak = "brak karty NVIDIA albo jej sterownika"; }
+            catch (DllNotFoundException) { Brak = Tr("brak karty NVIDIA albo jej sterownika"); }
             catch (Exception ex) { Brak = ex.Message; }
             h = IntPtr.Zero; return false;
         }
@@ -78,10 +78,10 @@ namespace VelivoProcesor
         {
             if (!Otworz()) return Brak;
             int e; try { e = nvmlDeviceSetPowerManagementLimit(h, (uint)Math.Round(w * 1000)); } catch (Exception ex) { return ex.Message; }
-            return e == 3 ? "ta karta nie pozwala zmieniać limitu mocy (laptopy zwykle mają go zablokowanego przez producenta)" : Powod(e);
+            return e == 3 ? Tr("ta karta nie pozwala zmieniać limitu mocy (laptopy zwykle mają go zablokowanego przez producenta)") : Powod(e);
         }
 
-        static string Powod(int e) => e == 0 ? "" : e == 3 ? "ta karta na to nie pozwala" : e == 4 ? "potrzebna zgoda administratora" : e == 2 ? "wartość poza zakresem karty" : "sterownik odmówił (kod " + e + ")";
+        static string Powod(int e) => e == 0 ? "" : e == 3 ? Tr("ta karta na to nie pozwala") : e == 4 ? Tr("potrzebna zgoda administratora") : e == 2 ? Tr("wartość poza zakresem karty") : Tr("sterownik odmówił (kod ") + e + ")";
 
         // 🌙 limit zegara rdzenia (jak „limit zegara GPU” w innych programach) - działa też na laptopach, gdzie limit mocy jest zablokowany; mhz <= 0 = bez limitu
         public static string UstawZegar(double mhz)
@@ -98,8 +98,8 @@ namespace VelivoProcesor
         }
 
         // 🎛 profile karty: limit zegara jako część zegara maksymalnego; „wlasny” = suwak; Auto - zapamiętany profil programu albo obciążenie karty
-        public static readonly (string Key, string Nazwa, double Czesc)[] Profile = { ("cichy", "🌙 Cichy", 0.6), ("zrownowazony", "⚖ Zrównoważony", 0.8), ("wydajny", "🚀 Wydajny", 0), ("wlasny", "✋ Własny", -1), ("auto", "🧠 Auto", -1) };
-        public static string Nazwa_(string k) { foreach (var p in Profile) if (p.Key == k) return p.Nazwa; return "Bez limitu"; }
+        public static readonly (string Key, string Nazwa, double Czesc)[] Profile = { ("cichy", Tr("🌙 Cichy"), 0.6), ("zrownowazony", Tr("⚖ Zrównoważony"), 0.8), ("wydajny", Tr("🚀 Wydajny"), 0), ("wlasny", Tr("✋ Własny"), -1), ("auto", Tr("🧠 Auto"), -1) };
+        public static string Nazwa_(string k) { foreach (var p in Profile) if (p.Key == k) return p.Nazwa; return Tr("Bez limitu"); }
         public static string Profil(Silnik s) => s.Get("gpu-profil") ?? (double.TryParse(s.Get("gpu-zegar-mhz"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var z) && z > 0 ? "wlasny" : "wydajny");
         public static string Biezacy, Teraz = "", Powod_ = "", Blad = "", Prog = "";   // do okna: profil w użyciu, dlaczego (Auto), błąd ustawiania, ostatni program (bez Velivo Procesor)
         static readonly Queue<double> uz = new Queue<double>(); public static double AutoMhz; static int tick; static double ustawione = -2;
@@ -149,36 +149,36 @@ namespace VelivoProcesor
             if (!Otworz()) return;
             var st = Odczyt(); Ost = st; HZeg[HPos] = Math.Max(0, st.Zegar); HTemp[HPos] = Math.Max(0, st.Temp); HMoc[HPos] = Math.Max(0, st.Moc); HPos = (HPos + 1) % HN; if (HIle < HN) HIle++;
             if (nauczZm && ++zapisS >= 60) { zapisS = 0; nauczZm = false; var l = new List<string>(); foreach (var kv in Naucz(s)) l.Add(kv.Key + "=" + kv.Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)); s.Put("gpu-naucz", string.Join("|", l)); }   // zapis najwyżej co minutę
-            var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin()) { Teraz = Nazwa_(k) + (Silnik.Admin() || k == "wydajny" ? "" : " – nie działa: potrzebna zgoda administratora (🔑)"); Powod_ = ""; return; }   // bez uprawnień nic nie jest ustawiane - mówimy to wprost   // nic nie ustawiałem - nie ruszam (inny program może sterować)
+            var k = Profil(s); if (k == "wydajny" && ustawione == -2 && string.IsNullOrEmpty(s.Get("gpu-limit-w")) || !Silnik.Admin()) { Teraz = Nazwa_(k) + (Silnik.Admin() || k == "wydajny" ? "" : Tr(" – nie działa: potrzebna zgoda administratora (🔑)")); Powod_ = ""; return; }   // bez uprawnień nic nie jest ustawiane - mówimy to wprost   // nic nie ustawiałem - nie ruszam (inny program może sterować)
             if (st.ZegarMax <= 0) return;
             double cel;
             if (k == "auto")
             {   // 🧠 regulacja na bieżąco (co sekundę): karta ma tyle zegara, ile program teraz potrzebuje - nic nie jest ustawiane na stałe
                 uz.Enqueue(Math.Max(0, Math.Max(st.Uzycie, st.Wideo))); while (uz.Count > 2) uz.Dequeue(); double sr = 0; foreach (var v in uz) sr += v; sr /= uz.Count;   // dekodowanie filmu/TV też liczy się jako praca karty
                 var zap = AppGet(s, Prog); double sufit = !string.IsNullOrEmpty(zap) && zap != "auto" ? Cel(s, zap, st.ZegarMax) : 0; if (sufit <= 0) sufit = st.ZegarMax;   // zapamiętany profil programu = najwyżej tyle
-                string dop = sufit < st.ZegarMax ? ", najwyżej " + Nazwa_(zap) + " dla " + Prog : "";
-                if (s.Get("gpu-z-procesorem", "1") == "1" && (s.Obecny == Tryb.Cichy || bateria)) { double c6 = Cel(s, "cichy", st.ZegarMax); if (c6 < sufit) { sufit = c6; dop = bateria ? ", na baterii – jak 🌙 Cichy" : ", procesor w trybie Cichy – karta też"; } }   // 🔗 karta razem z procesorem
+                string dop = sufit < st.ZegarMax ? Tr(", najwyżej ") + Nazwa_(zap) + " dla " + Prog : "";
+                if (s.Get("gpu-z-procesorem", "1") == "1" && (s.Obecny == Tryb.Cichy || bateria)) { double c6 = Cel(s, "cichy", st.ZegarMax); if (c6 < sufit) { sufit = c6; dop = bateria ? Tr(", na baterii – jak 🌙 Cichy") : Tr(", procesor w trybie Cichy – karta też"); } }   // 🔗 karta razem z procesorem
                 double dol = Math.Min(sufit, Math.Round(st.ZegarMax * 0.4 / 15) * 15), tc = s.GetD("gpu-temp", 80), dolT = Math.Min(dol, Math.Round(st.ZegarMax * 0.1 / 15) * 15);   // granica temperatury ważniejsza niż płynność: przy przegrzaniu schodzę poniżej zwykłego minimum
                 if (Prog != ostProg) { ostProg = Prog; prace = 0; var nz = Nauczone(s, Prog); if (nz > 0) { AutoMhz = nz; } }   // 🧠 inny program - start od zegara, którego potrzebował ostatnio
                 if (AutoMhz <= 0) AutoMhz = sufit;
                 double przed = AutoMhz;
                 bool cpuGardlo = s.Get("gpu-z-procesorem", "1") == "1" && s.Obecny == Tryb.Turbo && cpu > 80 && sr < 70;   // 🔗 wspólny budżet: procesor jest wąskim gardłem, karta ma zapas - oddaje ciepło (jedno chłodzenie w laptopie); odwrotnie robi Procesor („program obciąża kartę”)
-                if (sr < 10) { AutoMhz = dol; Powod_ = "karta odpoczywa (" + sr.ToString("0") + " %)"; }   // 💤 spoczynek - od razu najniżej, bez schodzenia co sekundę
-                else if (cpuGardlo) { AutoMhz = Math.Max(Math.Min(AutoMhz, dol), AutoMhz - 90); Powod_ = "procesor potrzebuje mocy (" + cpu.ToString("0") + " %), karta ma zapas (" + sr.ToString("0") + " %) – oddaję chłodzenie procesorowi"; }
-                else if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = "karta ponad " + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + " °C) – zwalniam, wentylator ciszej"; }
-                else if (sr >= 85 && st.Temp >= tc - 1) Powod_ = "karta przy " + tc.ToString("0") + " °C – nie przyspieszam (" + sr.ToString("0") + " %)";
-                else if (sr >= 95) { AutoMhz += st.ZegarMax * 0.15; Powod_ = "program potrzebuje mocy (" + sr.ToString("0") + " %) – przyspieszam"; }
-                else if (sr >= 85) { AutoMhz += 60; Powod_ = "karta prawie pełna (" + sr.ToString("0") + " %) – dodaję"; }
-                else if (sr < 65) { AutoMhz = Math.Max(Math.Min(AutoMhz, dol), AutoMhz - 30); Powod_ = "karta ma zapas (" + sr.ToString("0") + " %) – zwalniam, chłodniej"; }
-                else Powod_ = "w sam raz (" + sr.ToString("0") + " %)";
+                if (sr < 10) { AutoMhz = dol; Powod_ = Tr("karta odpoczywa (") + sr.ToString("0") + " %)"; }   // 💤 spoczynek - od razu najniżej, bez schodzenia co sekundę
+                else if (cpuGardlo) { AutoMhz = Math.Max(Math.Min(AutoMhz, dol), AutoMhz - 90); Powod_ = Tr("procesor potrzebuje mocy (") + cpu.ToString("0") + Tr(" %), karta ma zapas (") + sr.ToString("0") + Tr(" %) – oddaję chłodzenie procesorowi"); }
+                else if (st.Temp >= tc + 1) { AutoMhz -= st.Temp >= tc + 4 ? 90 : 45; Powod_ = Tr("karta ponad ") + tc.ToString("0") + " °C (" + st.Temp.ToString("0") + Tr(" °C) – zwalniam, wentylator ciszej"); }
+                else if (sr >= 85 && st.Temp >= tc - 1) Powod_ = Tr("karta przy ") + tc.ToString("0") + Tr(" °C – nie przyspieszam (") + sr.ToString("0") + " %)";
+                else if (sr >= 95) { AutoMhz += st.ZegarMax * 0.15; Powod_ = Tr("program potrzebuje mocy (") + sr.ToString("0") + Tr(" %) – przyspieszam"); }
+                else if (sr >= 85) { AutoMhz += 60; Powod_ = Tr("karta prawie pełna (") + sr.ToString("0") + Tr(" %) – dodaję"); }
+                else if (sr < 65) { AutoMhz = Math.Max(Math.Min(AutoMhz, dol), AutoMhz - 30); Powod_ = Tr("karta ma zapas (") + sr.ToString("0") + Tr(" %) – zwalniam, chłodniej"); }
+                else Powod_ = Tr("w sam raz (") + sr.ToString("0") + " %)";
                 AutoMhz = Math.Max(st.Temp >= tc + 1 || przed < dol ? dolT : dol, Math.Min(sufit, Math.Round(AutoMhz / 15) * 15));   // poniżej zwykłego minimum tylko przez temperaturę - wraca w górę, gdy karta ostygnie i potrzebuje mocy
                 ponad = st.Zegar > 0 && AutoMhz < st.ZegarMax && st.Zegar > AutoMhz + 100 ? ponad + 1 : 0;
-                if (ponad >= 10) Powod_ += " – UWAGA: karta nie trzyma limitu (" + st.Zegar.ToString("0") + " MHz zamiast najwyżej " + AutoMhz.ToString("0") + " MHz)";
+                if (ponad >= 10) Powod_ += Tr(" – UWAGA: karta nie trzyma limitu (") + st.Zegar.ToString("0") + Tr(" MHz zamiast najwyżej ") + AutoMhz.ToString("0") + " MHz)";
                 Powod_ += dop;
                 prace = sr >= 50 ? prace + 1 : 0;   // sekundy z rzędu, gdy program naprawdę obciąża kartę
                 if (prace >= 60 && prace % 10 == 0 && !string.IsNullOrEmpty(Prog) && dop.Length == 0)   // 🧠 nauka tylko przy pracy karty (gra, film) od minuty - zwykłe okna nie trafiają na listę
                 { var d = Naucz(s); d[Prog] = d.TryGetValue(Prog, out var o) ? Math.Round((o * 0.8 + AutoMhz * 0.2) / 15) * 15 : AutoMhz; nauczZm = true; }
-                cel = AutoMhz >= st.ZegarMax ? 0 : AutoMhz; Biezacy = null; Teraz = "🧠 Auto – " + (cel > 0 ? AutoMhz.ToString("0") + " MHz" : "pełna moc");
+                cel = AutoMhz >= st.ZegarMax ? 0 : AutoMhz; Biezacy = null; Teraz = Tr("🧠 Auto – ") + (cel > 0 ? AutoMhz.ToString("0") + " MHz" : Tr("pełna moc"));
             }
             else { Biezacy = k; Teraz = Nazwa_(k); Powod_ = ""; uz.Clear(); AutoMhz = 0; ostProg = null; cel = Cel(s, k, st.ZegarMax); }
             tick++; double tc0 = s.GetD("gpu-temp", 80);

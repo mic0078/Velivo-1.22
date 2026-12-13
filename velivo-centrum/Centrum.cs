@@ -48,23 +48,23 @@ namespace VelivoCentrum
     {
         static readonly Prog[] Znane =
         {
-            new Prog("VelivoOdtwarzacz", "Velivo Odtwarzacz", "filmy, TV, Kanapa", "VelivoOdtwarzacz", "Velivo Odtwarzacz"),
-            new Prog("Velivo", "Velivo", "przeglądarka, filmy, komunikator", "Velivo", "Velivo"),
+            new Prog("VelivoOdtwarzacz", "Velivo Odtwarzacz", Tr("filmy, TV, Kanapa"), "VelivoOdtwarzacz", "Velivo Odtwarzacz"),
+            new Prog("Velivo", "Velivo", Tr("przeglądarka, filmy, komunikator"), "Velivo", "Velivo"),
             // 🧩 moduły pełnego Velivo - każdy widoczny osobno jak dawniej osobne programy (start prosto w moduł)
-            new Prog("Velivo", "Velivo Odtwarzacz", "filmy i TV – w Velivo", "Velivo", "Velivo", "--odtwarzacz", "VelivoOdtwarzacz"),
-            new Prog("Velivo", "Komunikator Velivo", "wiadomości i rozmowy – w Velivo", "Velivo", "Velivo", "--komunikator", "VelivoKomunikator"),
-            new Prog("Velivo", "Velivo Klawiatura", "klawiatura ekranowa – w Velivo", "Velivo", "Velivo", "--klawiatura", "VelivoKlawiatura"),
-            new Prog("VelivoPrzegladarka", "Velivo Przeglądarka", "strony internetowe", "VelivoPrzegladarka", "Velivo Przeglądarka"),
-            new Prog("VelivoSerwer", "Velivo Serwer filmów", "biblioteka filmów dla Twoich komputerów", "VelivoSerwer", "Velivo Serwer filmów"),
-            new Prog("VelivoKomunikator", "Velivo Komunikator", "wiadomości i rozmowy", "VelivoKomunikator", "Velivo Komunikator"),
-            new Prog("VelivoAudioBalance", "Audio Balance", "wyrównywanie dźwięku Windows", "VelivoAudioBalance", "Velivo Audio Balance for Windows"),
-            new Prog("VelivoMonitor", "Velivo Monitor", "sieć i procesor", "VelivoMonitor", "Velivo Monitor"),
-            new Prog("VelivoKlawiatura", "Velivo Klawiatura", "klawiatura ekranowa i poprawianie pisania", "VelivoKlawiatura", "Velivo Klawiatura"),
-            new Prog("VelivoKursory", "Velivo Kursory", "kursory myszy w stylu Velivo", "VelivoKursory", "Velivo Kursory"),
-            new Prog("VelivoProcesor", "Velivo Procesor", "inteligentne zarządzanie procesorem", "VelivoProcesor", "Velivo Procesor"),
-            new Prog("VelivoFirewall", "Velivo Firewall", "dostęp programów do internetu", "VelivoFirewall", "Velivo Firewall"),
-            new Prog("VelivoKopia", "Velivo Kopia", "kopia i przywracanie wszystkich programów", "VelivoKopia", "Velivo Kopia"),
-            new Prog("VelivoEchoSync", "Velivo Echo Sync", "synchronizacja i kopie lustrzane folderów", "VelivoEchoSync", "Velivo Echo Sync"),
+            new Prog("Velivo", "Velivo Odtwarzacz", Tr("filmy i TV – w Velivo"), "Velivo", "Velivo", "--odtwarzacz", "VelivoOdtwarzacz"),
+            new Prog("Velivo", Tr("Komunikator Velivo"), Tr("wiadomości i rozmowy – w Velivo"), "Velivo", "Velivo", "--komunikator", "VelivoKomunikator"),
+            new Prog("Velivo", "Velivo Klawiatura", Tr("klawiatura ekranowa – w Velivo"), "Velivo", "Velivo", "--klawiatura", "VelivoKlawiatura"),
+            new Prog("VelivoPrzegladarka", "Velivo Przeglądarka", Tr("strony internetowe"), "VelivoPrzegladarka", "Velivo Przeglądarka"),
+            new Prog("VelivoSerwer", "Velivo Serwer filmów", Tr("biblioteka filmów dla Twoich komputerów"), "VelivoSerwer", "Velivo Serwer filmów"),
+            new Prog("VelivoKomunikator", "Velivo Komunikator", Tr("wiadomości i rozmowy"), "VelivoKomunikator", "Velivo Komunikator"),
+            new Prog("VelivoAudioBalance", "Audio Balance", Tr("wyrównywanie dźwięku Windows"), "VelivoAudioBalance", "Velivo Audio Balance for Windows"),
+            new Prog("VelivoMonitor", "Velivo Monitor", Tr("sieć i procesor"), "VelivoMonitor", "Velivo Monitor"),
+            new Prog("VelivoKlawiatura", "Velivo Klawiatura", Tr("klawiatura ekranowa i poprawianie pisania"), "VelivoKlawiatura", "Velivo Klawiatura"),
+            new Prog("VelivoKursory", "Velivo Kursory", Tr("kursory myszy w stylu Velivo"), "VelivoKursory", "Velivo Kursory"),
+            new Prog("VelivoProcesor", "Velivo Procesor", Tr("inteligentne zarządzanie procesorem"), "VelivoProcesor", "Velivo Procesor"),
+            new Prog("VelivoFirewall", "Velivo Firewall", Tr("dostęp programów do internetu"), "VelivoFirewall", "Velivo Firewall"),
+            new Prog("VelivoKopia", "Velivo Kopia", Tr("kopia i przywracanie wszystkich programów"), "VelivoKopia", "Velivo Kopia"),
+            new Prog("VelivoEchoSync", "Velivo Echo Sync", Tr("synchronizacja i kopie lustrzane folderów"), "VelivoEchoSync", "Velivo Echo Sync"),
         };
         // 🧩 nowy moduł Velivo, którego ta wersja Centrum jeszcze nie zna - z jego wpisu w spisie programów (instalator każdego modułu go zakłada)
         static readonly Dictionary<string, Prog> Inne = new Dictionary<string, Prog>(StringComparer.OrdinalIgnoreCase);
@@ -77,7 +77,7 @@ namespace VelivoCentrum
                     using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy"))
                         if (k != null) foreach (var pid in k.GetSubKeyNames())
                             if (!Znane.Any(z => z.Pid.Equals(pid, StringComparison.OrdinalIgnoreCase)) && !Inne.ContainsKey(pid))
-                                using (var e = k.OpenSubKey(pid)) { var n = e?.GetValue("Nazwa") as string ?? pid; Inne[pid] = new Prog(pid, n, "program Velivo", pid, n); }
+                                using (var e = k.OpenSubKey(pid)) { var n = e?.GetValue("Nazwa") as string ?? pid; Inne[pid] = new Prog(pid, n, Tr("program Velivo"), pid, n); }
                 }
                 catch (Exception) { }
                 return Znane.Concat(Inne.Values);
@@ -101,13 +101,13 @@ namespace VelivoCentrum
         // na żywo: poziom z Audio Balance (pamięć współdzielona), procesor dla Monitora
         static string Live(Prog p, bool on)
         {
-            if (!on) return File.Exists(p.Exe ?? "") ? "kliknij, aby uruchomić" : p.Desc;
+            if (!on) return File.Exists(p.Exe ?? "") ? Tr("kliknij, aby uruchomić") : p.Desc;
             if (p.Pid == "VelivoAudioBalance")
-                try { using (var m = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Wynik")) using (var v = m.CreateViewAccessor()) { if ((long)GetTickCount64() - v.ReadInt64(8) < 3000) { float l = v.ReadSingle(0); if (l > -70 && l < 0) return l.ToString("0.0") + " LUFS · przetwarza"; } } } catch (Exception) { }
+                try { using (var m = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.AudioBalance.Wynik")) using (var v = m.CreateViewAccessor()) { if ((long)GetTickCount64() - v.ReadInt64(8) < 3000) { float l = v.ReadSingle(0); if (l > -70 && l < 0) return l.ToString("0.0") + Tr(" LUFS · przetwarza"); } } } catch (Exception) { }
             if (p.Pid == "VelivoProcesor")   // tryb, temperatura i obciążenie z Velivo Procesor (pamięć współdzielona)
                 try { using (var m = System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\Velivo.Procesor.Stan")) using (var v = m.CreateViewAccessor()) { if ((long)GetTickCount64() - v.ReadInt64(8) < 3000) { int n = v.ReadInt32(0); if (n > 0 && n <= 400) { var b = new byte[n]; v.ReadArray(16, b, 0, n); return System.Text.Encoding.UTF8.GetString(b); } } } } catch (Exception) { }
-            if (p.Pid == "VelivoMonitor" && cpu >= 0) return "procesor " + cpu.ToString("0") + " %";
-            if (p.Pid == "VelivoKursory") return "włączone · " + KursoryPx() + " px";
+            if (p.Pid == "VelivoMonitor" && cpu >= 0) return Tr("procesor ") + cpu.ToString("0") + " %";
+            if (p.Pid == "VelivoKursory") return Tr("włączone · ") + KursoryPx() + " px";
             return p.Desc;
         }
         [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
@@ -142,12 +142,12 @@ namespace VelivoCentrum
             head.Children.Add(logo); head.Children.Add(count); var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center }; name.Inlines.Add(new System.Windows.Documents.Run("Velivo") { Foreground = Fg, FontSize = 14, FontWeight = FontWeights.SemiBold }); name.Inlines.Add(new System.Windows.Documents.Run("  by MichAel") { Foreground = Dim, FontSize = 11 }); head.Children.Add(name);
             list = new StackPanel();
             Button B(string t, Action a) { var b = new Button { Content = t, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(6), Foreground = Fg, Background = Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon() }; b.Click += (s, e) => a(); return b; }
-            var foot = new UniformGridLite(B("Uruchom wszystkie", StartAll), B("Zamknij…", () => { win.Hide(); ZamknijWybor(); }));
-            var konB = B("🧹 Porządki i kopia…", () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
-            var odiB = B("🗑 Odinstaluj Velivo…", () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);
-            var prB = B("🔒 Prywatność…", () => { win.Hide(); Prywatnosc(); }); prB.Margin = new Thickness(3, 6, 3, 0);
-            prB.ToolTip = "Co Windows wysyła do Microsoftu – sprawdź i wyłącz śledzenie (telemetria, reklamy, Bing, Copilot)";
-            odiB.ToolTip = "Wybierz programy Velivo do usunięcia – z kopią danych przed usunięciem i porządkami po";
+            var foot = new UniformGridLite(B(Tr("Uruchom wszystkie"), StartAll), B(Tr("Zamknij…"), () => { win.Hide(); ZamknijWybor(); }));
+            var konB = B(Tr("🧹 Porządki i kopia…"), () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
+            var odiB = B(Tr("🗑 Odinstaluj Velivo…"), () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);
+            var prB = B(Tr("🔒 Prywatność…"), () => { win.Hide(); Prywatnosc(); }); prB.Margin = new Thickness(3, 6, 3, 0);
+            prB.ToolTip = Tr("Co Windows wysyła do Microsoftu – sprawdź i wyłącz śledzenie (telemetria, reklamy, Bing, Copilot)");
+            odiB.ToolTip = Tr("Wybierz programy Velivo do usunięcia – z kopią danych przed usunięciem i porządkami po");
             var root = new StackPanel(); root.Children.Add(head); root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 6) }); root.Children.Add(list);
             root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(prB); root.Children.Add(odiB);
             win = new Window { Title = "Velivo Centrum", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
@@ -184,11 +184,11 @@ namespace VelivoCentrum
                 bool run = Running(p); if (!p.Modul) { n++; if (run) on++; }
                 var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                 var bd = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Child = row, Background = Brushes.Transparent,
-                    ToolTip = run ? "Kliknij – otwórz · prawy przycisk – menu" : "Kliknij – uruchom" };
+                    ToolTip = run ? Tr("Kliknij – otwórz · prawy przycisk – menu") : Tr("Kliknij – uruchom") };
                 bd.MouseEnter += (s, e) => bd.Background = Hover; bd.MouseLeave += (s, e) => bd.Background = Brushes.Transparent;
                 var img = new Image { Width = 30, Height = 30, Source = IconOf(ModIco(p) ?? p.Exe), Margin = new Thickness(0, 0, 10, 0) };
                 var st = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 2, 7, 2), VerticalAlignment = VerticalAlignment.Center, Background = run ? OnBg : Line,
-                    Child = new TextBlock { Text = run ? "działa" : "wyłączony", FontSize = 11, Foreground = run ? OnFg : Dim } };
+                    Child = new TextBlock { Text = run ? Tr("działa") : Tr("wyłączony"), FontSize = 11, Foreground = run ? OnFg : Dim } };
                 var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 txt.Children.Add(new TextBlock { Text = p.Name, Foreground = Fg, FontSize = 13 });
                 txt.Children.Add(new TextBlock { Text = Live(p, run), Foreground = Dim, FontSize = 11 });
@@ -198,29 +198,29 @@ namespace VelivoCentrum
                 bd.MouseLeftButtonUp += (s, e) => { Open(pp); win.Hide(); };
                 var cm = new ContextMenu();
                 void Mi(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (s, e) => a(); cm.Items.Add(mi); }
-                Mi(run ? "▶ Otwórz " + p.Name : "▶ Uruchom " + p.Name, () => { Open(pp); win.Hide(); });
+                Mi(run ? Tr("▶ Otwórz ") + p.Name : Tr("▶ Uruchom ") + p.Name, () => { Open(pp); win.Hide(); });
                 if (p.Pid == "VelivoKursory")
                 {   // 🖱 wielkość kursorów prosto z Centrum, przywrócenie kursorów Windows
-                    var wl = new MenuItem { Header = "Wielkość kursorów" }; cm.Items.Add(wl);
-                    foreach (var (px, t) in new[] { ("24", "24 px – mała"), ("28", "28 px – trochę mniejsza"), ("32", "32 px – normalna (jak Windows)"), ("40", "40 px – trochę większa"), ("48", "48 px – duża"), ("64", "64 px – bardzo duża"), ("96", "96 px – największa") })
+                    var wl = new MenuItem { Header = Tr("Wielkość kursorów") }; cm.Items.Add(wl);
+                    foreach (var (px, t) in new[] { ("24", Tr("24 px – mała")), ("28", Tr("28 px – trochę mniejsza")), ("32", Tr("32 px – normalna (jak Windows)")), ("40", Tr("40 px – trochę większa")), ("48", Tr("48 px – duża")), ("64", Tr("64 px – bardzo duża")), ("96", Tr("96 px – największa")) })
                     { var mi = new MenuItem { Header = t, IsCheckable = true, IsChecked = run && KursoryPx() == px }; mi.Click += (s, e) => { KursoryRun(pp, "--zastosuj " + px); Fill(); }; wl.Items.Add(mi); }
-                    if (!run) Mi("✔ Włącz kursory Velivo", () => { KursoryRun(pp, "--zastosuj"); Fill(); });
-                    else Mi("↺ Przywróć kursory Windows", () => { KursoryRun(pp, "--przywroc"); Fill(); });
+                    if (!run) Mi(Tr("✔ Włącz kursory Velivo"), () => { KursoryRun(pp, "--zastosuj"); Fill(); });
+                    else Mi(Tr("↺ Przywróć kursory Windows"), () => { KursoryRun(pp, "--przywroc"); Fill(); });
                 }
-                else if (run) Mi("✕ Zamknij " + (p.Modul ? "Velivo" : p.Name), () => Close(pp));
+                else if (run) Mi(Tr("✕ Zamknij ") + (p.Modul ? "Velivo" : p.Name), () => Close(pp));
                 // prawy przycisk: oryginalne menu programu (to samo co przy jego ikonie przy zegarze); starsza wersja programu bez tej możliwości - menu powyżej
                 bd.MouseRightButtonUp += (s, e) => { if (run && !pp.Modul && pp.Pid != "VelivoKursory" && ProgMenu(pp)) { e.Handled = true; win.Hide(); } else { cm.PlacementTarget = bd; cm.IsOpen = true; e.Handled = true; } };
                 // 📌 pokazywać też przy zegarze (obok Centrum) - zapamiętane dla programu
                 bool pin = Pinned(pp);
                 var pinB = new TextBlock { Text = pin ? "\uE718" : "\uE77A", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14, Foreground = pin ? new SolidColorBrush(Color.FromRgb(0xFA, 0xCC, 0x15)) : Dim, Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent,   // pinezka: żółta = też przy zegarze, szara przekreślona = tylko w Centrum
-                    ToolTip = pin ? "Pokazywany też przy zegarze – kliknij, aby tylko w Centrum" : "Tylko w Centrum – kliknij, aby pokazywać też przy zegarze" };
+                    ToolTip = pin ? Tr("Pokazywany też przy zegarze – kliknij, aby tylko w Centrum") : Tr("Tylko w Centrum – kliknij, aby pokazywać też przy zegarze") };
                 pinB.MouseLeftButtonUp += (s, e) => { SetPinned(pp, !Pinned(pp)); e.Handled = true; Fill(); };
                 if (!p.Modul) { DockPanel.SetDock(pinB, Dock.Right); row.Children.Insert(2, pinB); }   // moduł ma ikonę przy zegarze razem z Velivo
                 bd.Tag = cm;
                 list.Children.Add(bd);
             }
-            if (n == 0) list.Children.Add(new TextBlock { Text = "Nie znaleziono zainstalowanych programów Velivo.", Foreground = Dim, Margin = new Thickness(6), TextWrapping = TextWrapping.Wrap });
-            count.Text = on + " z " + n + " działa";
+            if (n == 0) list.Children.Add(new TextBlock { Text = Tr("Nie znaleziono zainstalowanych programów Velivo."), Foreground = Dim, Margin = new Thickness(6), TextWrapping = TextWrapping.Wrap });
+            count.Text = on + " z " + n + Tr(" działa");
         }
 
         // 📌 „też przy zegarze” - program czyta to sam (HKCU\Software\Velivo\Centrum\<proces>)
@@ -233,7 +233,7 @@ namespace VelivoCentrum
         static void Open(Prog p) { try { Process.Start(new ProcessStartInfo(p.Exe, p.Args ?? "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(p.Exe) }); } catch (Exception) { } }
         static void Close(Prog p)
         {
-            if (MessageBox.Show("Zamknąć " + p.Name + "?", "Velivo Centrum", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(Tr("Zamknąć ") + p.Name + "?", "Velivo Centrum", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             Shut(p);
         }
         static void Shut(Prog p)
@@ -263,11 +263,11 @@ namespace VelivoCentrum
             tray = new System.Windows.Forms.NotifyIcon { Text = "Velivo – wszystkie programy", Visible = true };
             try { IkonyStanu(); tray.Icon = ikBaza; } catch (Exception) { }
             var tm = new System.Windows.Forms.ContextMenuStrip();
-            tm.Items.Add("Pokaż programy Velivo", null, (s, e) => ShowList());
-            var auto = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows") { CheckOnClick = true };
+            tm.Items.Add(Tr("Pokaż programy Velivo"), null, (s, e) => ShowList());
+            var auto = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { CheckOnClick = true };
             tm.Opening += (s, e) => auto.Checked = AutoOn(); auto.Click += (s, e) => SetAuto(auto.Checked); tm.Items.Add(auto);
             tm.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            tm.Items.Add("Zakończ Velivo Centrum (ikony programów wrócą)", null, (s, e) => { tray.Visible = false; tray.Dispose(); Application.Current.Shutdown(); });
+            tm.Items.Add(Tr("Zakończ Velivo Centrum (ikony programów wrócą)"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Application.Current.Shutdown(); });
             tray.ContextMenuStrip = tm;
             tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) { if (win.IsVisible) win.Hide(); else ShowList(); } };
             var ev = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Centrum.Pokaz");
@@ -282,7 +282,7 @@ namespace VelivoCentrum
             {
                 tp.Interval = TimeSpan.FromHours(6);
                 var wr = Wrocilo(); if (wr.Count == 0) return;
-                tray.BalloonTipTitle = "Velivo Centrum – prywatność"; tray.BalloonTipText = "Windows włączył znowu: " + string.Join(", ", wr.Select(x => x.Nazwa)) + ". Kliknij, aby zobaczyć i zablokować.";
+                tray.BalloonTipTitle = "Velivo Centrum – prywatność"; tray.BalloonTipText = Tr("Windows włączył znowu: ") + string.Join(", ", wr.Select(x => x.Nazwa)) + Tr(". Kliknij, aby zobaczyć i zablokować.");
                 tray.ShowBalloonTip(10000);
             };
             tray.BalloonTipClicked += (s, e) => Prywatnosc();

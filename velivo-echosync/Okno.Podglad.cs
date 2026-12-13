@@ -45,18 +45,18 @@ namespace MojSync
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             var nar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            btnDeleteFiles = S.Btn("🗑 Usuń wybrane pliki", DeleteSelectedFiles, "Usuwa pliki zaznaczone na liście (Ctrl/Shift + klik = wiele, Delete = usuń).\nDziała zgodnie z ustawieniem „Usuwane pliki” zadania."); btnDeleteFiles.IsEnabled = false;
+            btnDeleteFiles = S.Btn(Tr("🗑 Usuń wybrane pliki"), DeleteSelectedFiles, Tr("Usuwa pliki zaznaczone na liście (Ctrl/Shift + klik = wiele, Delete = usuń).\nDziała zgodnie z ustawieniem „Usuwane pliki” zadania.")); btnDeleteFiles.IsEnabled = false;
             DockPanel.SetDock(btnDeleteFiles, Dock.Right); nar.Children.Add(btnDeleteFiles);
             lblSelection = S.Txt("", 12, S.Szary); lblSelection.Margin = new Thickness(10, 0, 10, 0); DockPanel.SetDock(lblSelection, Dock.Right); nar.Children.Add(lblSelection);
-            txtSearchTree = S.Pole_("", "Szukaj pliku lub folderu po nazwie. Lista zawęża się z każdą literą,\nEnter = następne dopasowanie (rozwija foldery po drodze)."); txtSearchTree.Width = 220;
-            var szuk = Podpowiedz(txtSearchTree, "🔍 Szukaj pliku lub folderu…"); DockPanel.SetDock(szuk, Dock.Left); nar.Children.Add(szuk);
-            var bZnajdz = S.Btn("Znajdź", FindNextInTree, "Następne dopasowanie"); bZnajdz.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(bZnajdz, Dock.Left); nar.Children.Add(bZnajdz);
+            txtSearchTree = S.Pole_("", Tr("Szukaj pliku lub folderu po nazwie. Lista zawęża się z każdą literą,\nEnter = następne dopasowanie (rozwija foldery po drodze).")); txtSearchTree.Width = 220;
+            var szuk = Podpowiedz(txtSearchTree, Tr("🔍 Szukaj pliku lub folderu…")); DockPanel.SetDock(szuk, Dock.Left); nar.Children.Add(szuk);
+            var bZnajdz = S.Btn(Tr("Znajdź"), FindNextInTree, Tr("Następne dopasowanie")); bZnajdz.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(bZnajdz, Dock.Left); nar.Children.Add(bZnajdz);
             lblSearchInfo = S.Txt("", 12, S.Szary); lblSearchInfo.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(lblSearchInfo, Dock.Left); nar.Children.Add(lblSearchInfo);
-            chkShowSame = S.Chk("Pokaż pliki bez zmian", "Pokazuje także pliki, które są już takie same po obu stronach"); chkShowSame.IsChecked = true; chkShowSame.Margin = new Thickness(14, 0, 0, 0);
+            chkShowSame = S.Chk(Tr("Pokaż pliki bez zmian"), Tr("Pokazuje także pliki, które są już takie same po obu stronach")); chkShowSame.IsChecked = true; chkShowSame.Margin = new Thickness(14, 0, 0, 0);
             chkShowSame.Click += delegate { RerenderActions(); };
             DockPanel.SetDock(chkShowSame, Dock.Left); nar.Children.Add(chkShowSame);
-            var bRoz = S.Btn("▼ Rozwiń", ExpandAllFolders, "Rozwiń wszystkie foldery"); bRoz.Margin = new Thickness(14, 0, 0, 0); bRoz.Padding = new Thickness(9, 4, 9, 4);
-            var bZwi = S.Btn("▶ Zwiń", CollapseAllFolders, "Zwiń wszystkie foldery"); bZwi.Margin = new Thickness(6, 0, 0, 0); bZwi.Padding = new Thickness(9, 4, 9, 4);
+            var bRoz = S.Btn(Tr("▼ Rozwiń"), ExpandAllFolders, Tr("Rozwiń wszystkie foldery")); bRoz.Margin = new Thickness(14, 0, 0, 0); bRoz.Padding = new Thickness(9, 4, 9, 4);
+            var bZwi = S.Btn(Tr("▶ Zwiń"), CollapseAllFolders, Tr("Zwiń wszystkie foldery")); bZwi.Margin = new Thickness(6, 0, 0, 0); bZwi.Padding = new Thickness(9, 4, 9, 4);
             DockPanel.SetDock(bRoz, Dock.Left); DockPanel.SetDock(bZwi, Dock.Left); nar.Children.Add(bRoz); nar.Children.Add(bZwi);
             nar.Children.Add(new FrameworkElement());
             g.Children.Add(nar);
@@ -68,10 +68,10 @@ namespace MojSync
             lvActions = S.Tabela(); lvActions.SelectionMode = SelectionMode.Extended;
             VirtualizingPanel.SetIsVirtualizing(lvActions, true); VirtualizingPanel.SetVirtualizationMode(lvActions, VirtualizationMode.Recycling);
             var gv = new GridView();
-            foreach (var k in new[] { S.Kolumna("Akcja", "Akcja", 150), S.Kolumna("Ścieżka", "Nazwa", 420), S.Kolumna("Rozmiar", "Rozmiar", 90, true), S.Kolumna("Data w źródle", "Zrodlo", 140), S.Kolumna("Data w celu", "Cel", 140), S.Kolumna("Powód", "Powod", 300) }) gv.Columns.Add(k);
+            foreach (var k in new[] { S.Kolumna(Tr("Akcja"), "Akcja", 150), S.Kolumna(Tr("Ścieżka"), "Nazwa", 420), S.Kolumna(Tr("Rozmiar"), "Rozmiar", 90, true), S.Kolumna(Tr("Data w źródle"), "Zrodlo", 140), S.Kolumna(Tr("Data w celu"), "Cel", 140), S.Kolumna(Tr("Powód"), "Powod", 300) }) gv.Columns.Add(k);
             lvActions.View = gv;
             lvActions.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, e) => { if (e.OriginalSource is GridViewColumnHeader h && h.Column != null) SortActions(gv.Columns.IndexOf(h.Column)); }));
-            lvActions.ToolTip = "Kliknij dwukrotnie folder, aby go zwinąć/rozwinąć, plik – aby pokazać go w Eksploratorze.\nMożna zaznaczyć cały folder i usunąć jego zawartość z dysku.";
+            lvActions.ToolTip = Tr("Kliknij dwukrotnie folder, aby go zwinąć/rozwinąć, plik – aby pokazać go w Eksploratorze.\nMożna zaznaczyć cały folder i usunąć jego zawartość z dysku.");
             ToolTipService.SetInitialShowDelay(lvActions, 1500);
             lvActions.MouseDoubleClick += (s, e) =>
             {
@@ -83,7 +83,7 @@ namespace MojSync
             lvActions.SelectionChanged += delegate { selTimer.Stop(); selTimer.Start(); };
             lvActions.KeyDown += (s, e) => { if (e.Key == Key.Delete && btnDeleteFiles.IsEnabled) { e.Handled = true; DeleteSelectedFiles(); } };
             var cm = new ContextMenu();
-            foreach (var (t, a) in new (string, Action)[] { ("📂 Pokaż w Eksploratorze", OpenSelectedInExplorer), ("▼ Rozwiń wszystkie foldery", ExpandAllFolders), ("▶ Zwiń wszystkie foldery", CollapseAllFolders), ("🗑 Usuń wybrane pliki…", DeleteSelectedFiles) })
+            foreach (var (t, a) in new (string, Action)[] { (Tr("📂 Pokaż w Eksploratorze"), OpenSelectedInExplorer), (Tr("▼ Rozwiń wszystkie foldery"), ExpandAllFolders), (Tr("▶ Zwiń wszystkie foldery"), CollapseAllFolders), (Tr("🗑 Usuń wybrane pliki…"), DeleteSelectedFiles) })
             { var mi = new MenuItem { Header = t }; mi.Click += delegate { a(); }; cm.Items.Add(mi); }
             lvActions.ContextMenu = cm;
             Grid.SetRow(lvActions, 2); g.Children.Add(lvActions);
@@ -94,7 +94,7 @@ namespace MojSync
                 searchDirty = true;
                 treeFilter = txtSearchTree.Text.Trim();   // filtr na żywo (jak w Eksploratorze), Enter/„Znajdź” skacze po dopasowaniach
                 RenderForest();
-                lblSearchInfo.Text = treeFilter.Length == 0 ? "" : filterVisible == null || filterVisible.Count == 0 ? "Brak wyników" : "";
+                lblSearchInfo.Text = treeFilter.Length == 0 ? "" : filterVisible == null || filterVisible.Count == 0 ? Tr("Brak wyników") : "";
             };
             return g;
         }
@@ -125,9 +125,9 @@ namespace MojSync
             var st = new Style(typeof(ListBoxItem)); st.Setters.Add(new Setter(Control.TemplateProperty, t)); lb.ItemContainerStyle = st;
             lb.KeyDown += (s, e) => { if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { KopiujLog(lb.SelectedItems.Cast<WierszLogu>()); e.Handled = true; } };
             var cm = new ContextMenu();
-            var m1 = new MenuItem { Header = "📋 Kopiuj zaznaczone" }; m1.Click += delegate { KopiujLog(lb.SelectedItems.Cast<WierszLogu>()); };
-            var m2 = new MenuItem { Header = "📋 Kopiuj cały dziennik z okna" }; m2.Click += delegate { KopiujLog(log); };
-            var m3 = new MenuItem { Header = "📂 Otwórz folder dzienników (pełna historia)" }; m3.Click += delegate { try { var d = Path.Combine(Config.AppDir, "logi"); Directory.CreateDirectory(d); Process.Start("explorer.exe", "\"" + d + "\""); } catch (Exception) { } };
+            var m1 = new MenuItem { Header = Tr("📋 Kopiuj zaznaczone") }; m1.Click += delegate { KopiujLog(lb.SelectedItems.Cast<WierszLogu>()); };
+            var m2 = new MenuItem { Header = Tr("📋 Kopiuj cały dziennik z okna") }; m2.Click += delegate { KopiujLog(log); };
+            var m3 = new MenuItem { Header = Tr("📂 Otwórz folder dzienników (pełna historia)") }; m3.Click += delegate { try { var d = Path.Combine(Config.AppDir, "logi"); Directory.CreateDirectory(d); Process.Start("explorer.exe", "\"" + d + "\""); } catch (Exception) { } };
             cm.Items.Add(m1); cm.Items.Add(m2); cm.Items.Add(m3); lb.ContextMenu = cm;
             return lb;
         }
@@ -135,7 +135,7 @@ namespace MojSync
         void KopiujLog(IEnumerable<WierszLogu> w)
         {
             var sb = new StringBuilder(); foreach (var x in w) sb.AppendLine((x.Czas + "  " + x.Tresc).TrimStart());
-            if (sb.Length > 0) try { Clipboard.SetText(sb.ToString()); SetStatus("Skopiowano do schowka."); } catch (Exception) { }
+            if (sb.Length > 0) try { Clipboard.SetText(sb.ToString()); SetStatus(Tr("Skopiowano do schowka.")); } catch (Exception) { }
         }
 
         // bezpieczne z każdego wątku
@@ -150,7 +150,7 @@ namespace MojSync
             var wiersze = new List<string>(); var file = new StringBuilder();
             while (logQueue.TryDequeue(out var line)) { file.AppendLine(line); wiersze.Add(line.Substring(11)); }   // w oknie bez daty: „HH:mm:ss  wiadomość”
             int n = wiersze.Count, ile = Math.Min(n, 3000);
-            if (n > ile) Wstaw("", "  ... (" + (n - ile) + " wpisów pominiętych w oknie – pełna lista w pliku dziennika)");
+            if (n > ile) Wstaw("", "  ... (" + (n - ile) + Tr(" wpisów pominiętych w oknie – pełna lista w pliku dziennika)"));
             for (int k = n - ile; k < n; k++)
             {
                 string czas = wiersze[k].Substring(0, 8), tresc = wiersze[k].Substring(8);
@@ -187,13 +187,13 @@ namespace MojSync
             bold = false; string m = tresc.TrimStart();
             if (m.StartsWith("===")) { bold = true; k = S.Nieb; return; }
             if (m.StartsWith("⚠")) { bold = true; k = S.Uwaga; return; }
-            if (m.IndexOf("BŁĄD", StringComparison.Ordinal) >= 0) { k = S.Zle; return; }
-            if (m.StartsWith("Kopiuj →")) { k = S.Nieb; return; }
-            if (m.StartsWith("Kopiuj ←")) { k = KKopiujL; return; }
-            if (m.StartsWith("Usuń") || m.StartsWith("URATOWANE")) { k = S.Zle; return; }
-            if (m.StartsWith("Zakończono:")) { bold = true; k = m.IndexOf("0 błędów", StringComparison.Ordinal) >= 0 ? S.Ok : S.Uwaga; return; }
-            if (m.StartsWith("Zaplanowano") || m.StartsWith("Obserwuję zmiany") || m.StartsWith("Zapisano zadanie") || m.StartsWith("Automatyka") || m.StartsWith("Program uruchomiony") ||
-                m.StartsWith("Skanowanie") || m.StartsWith("Pominięto") || m.StartsWith("Brak zmian") || m.StartsWith("Do skopiowania") || m.StartsWith("Lewy:") || m.StartsWith("..."))
+            if (m.IndexOf(Tr("BŁĄD"), StringComparison.Ordinal) >= 0) { k = S.Zle; return; }
+            if (m.StartsWith(Tr("Kopiuj →"))) { k = S.Nieb; return; }
+            if (m.StartsWith(Tr("Kopiuj ←"))) { k = KKopiujL; return; }
+            if (m.StartsWith(Tr("Usuń")) || m.StartsWith("URATOWANE")) { k = S.Zle; return; }
+            if (m.StartsWith(Tr("Zakończono:"))) { bold = true; k = m.IndexOf(Tr("0 błędów"), StringComparison.Ordinal) >= 0 ? S.Ok : S.Uwaga; return; }
+            if (m.StartsWith(Tr("Zaplanowano")) || m.StartsWith(Tr("Obserwuję zmiany")) || m.StartsWith(Tr("Zapisano zadanie")) || m.StartsWith(Tr("Automatyka")) || m.StartsWith(Tr("Program uruchomiony")) ||
+                m.StartsWith(Tr("Skanowanie")) || m.StartsWith(Tr("Pominięto")) || m.StartsWith(Tr("Brak zmian")) || m.StartsWith(Tr("Do skopiowania")) || m.StartsWith(Tr("Lewy:")) || m.StartsWith("..."))
             { k = S.Szary; return; }
             k = KZwykly;
         }
@@ -210,8 +210,8 @@ namespace MojSync
         static string Summary(List<SyncAction> acts)
         {
             var copies = acts.Where(a => a.Type == ActionType.Copy).ToList();
-            return "Do skopiowania: " + copies.Count + " plików (" + FmtSize(copies.Sum(a => a.Size)) + "), nowych folderów: " + acts.Count(a => a.Type == ActionType.CreateDir) +
-                   ", do usunięcia: " + acts.Count(a => a.Type == ActionType.Delete) + ", bez zmian: " + acts.Count(a => a.Type == ActionType.Same);
+            return Tr("Do skopiowania: ") + copies.Count + Tr(" plików (") + FmtSize(copies.Sum(a => a.Size)) + Tr("), nowych folderów: ") + acts.Count(a => a.Type == ActionType.CreateDir) +
+                   Tr(", do usunięcia: ") + acts.Count(a => a.Type == ActionType.Delete) + Tr(", bez zmian: ") + acts.Count(a => a.Type == ActionType.Same);
         }
 
         static string FmtTime(DateTime? utc) => utc.HasValue ? utc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "";
@@ -241,18 +241,18 @@ namespace MojSync
             WyczyscPodglad();
             if (t == null || t.Unsaved) return;
             string f = HistoryFile(t.Name);
-            if (!File.Exists(f)) { lblSummary.Text = "Brak zapisanych zmian dla tego zadania – kliknij „Analizuj”, aby zobaczyć, co zostanie zsynchronizowane."; return; }
+            if (!File.Exists(f)) { lblSummary.Text = Tr("Brak zapisanych zmian dla tego zadania – kliknij „Analizuj”, aby zobaczyć, co zostanie zsynchronizowane."); return; }
             try
             {
                 List<SyncAction> acts;
                 using (var fs = File.OpenRead(f)) acts = (List<SyncAction>)new XmlSerializer(typeof(List<SyncAction>)).Deserialize(fs);
                 ShowActions(t, acts, false);
                 // zapis PRZESZŁOŚCI, nie bieżący stan folderów - wyraźny bursztynowy pasek i instrukcja wprost
-                lblSummary.Text = "HISTORIA – tak wyglądało OSTATNIE WYKONANIE (" + File.GetLastWriteTime(f).ToString("dd.MM.yyyy HH:mm:ss") + "): " + lblSummary.Text +
-                                  "   •   To NIE jest bieżący stan – kliknij „Analizuj”.   •   dwuklik = pokaż w Eksploratorze";
+                lblSummary.Text = Tr("HISTORIA – tak wyglądało OSTATNIE WYKONANIE (") + File.GetLastWriteTime(f).ToString("dd.MM.yyyy HH:mm:ss") + "): " + lblSummary.Text +
+                                  Tr("   •   To NIE jest bieżący stan – kliknij „Analizuj”.   •   dwuklik = pokaż w Eksploratorze");
                 pasekSummary.Background = S.Bursztyn;
             }
-            catch (Exception ex) { lblSummary.Text = "Nie można wczytać historii: " + ex.Message; }
+            catch (Exception ex) { lblSummary.Text = Tr("Nie można wczytać historii: ") + ex.Message; }
         }
 
         // ---------- drzewo podglądu
@@ -313,7 +313,7 @@ namespace MojSync
             string term = txtSearchTree.Text.Trim();
             if (term.Length == 0) { lblSearchInfo.Text = ""; return; }
             if (searchDirty) { searchMatches.Clear(); foreach (var r in treeForest) CollectMatches(r, term, searchMatches); searchIndex = -1; searchDirty = false; }
-            if (searchMatches.Count == 0) { lblSearchInfo.Text = "Brak wyników"; return; }
+            if (searchMatches.Count == 0) { lblSearchInfo.Text = Tr("Brak wyników"); return; }
             searchIndex = (searchIndex + 1) % searchMatches.Count;
             GoToNode(searchMatches[searchIndex]);
             lblSearchInfo.Text = (searchIndex + 1) + " / " + searchMatches.Count;
@@ -438,7 +438,7 @@ namespace MojSync
             var w = new WierszAkcji
             {
                 Node = node,
-                Akcja = node.Action != null ? node.Action.Describe() : node.IsTaskHeader ? "📦 Zadanie" : "",
+                Akcja = node.Action != null ? node.Action.Describe() : node.IsTaskHeader ? Tr("📦 Zadanie") : "",
                 Nazwa = new string(' ', depth * 4) + (node.IsFolder ? (filterVisible == null && collapsedKeys.Contains(node.Key) ? "▶ " : "▼ ") + "📁 " : "") + (node.IsTaskHeader ? "[" + node.Name + "]" : node.Name),
                 Rozmiar = node.IsFolder ? (node.IsTaskHeader ? "" : FmtSize(node.Size)) : a != null && (a.Type == ActionType.Copy || a.Type == ActionType.Same) ? FmtSize(a.Size) : "",
                 Zrodlo = a != null ? FmtTime(a.SrcTime) : "",
@@ -475,7 +475,7 @@ namespace MojSync
             ComputeSize(root);
             RenderForest();
             string s = (append ? "[" + t.Name + "] " : "") + Summary(acts);
-            if (acts.Count > MaxRows) s += "   (pokazano pierwsze " + MaxRows + " pozycji)";
+            if (acts.Count > MaxRows) s += Tr("   (pokazano pierwsze ") + MaxRows + " pozycji)";
             lblSummary.Text = s;
             pasekSummary.Background = Brushes.Transparent;   // świeża analiza/synchronizacja - bez bursztynowego paska historii
         }
@@ -492,8 +492,8 @@ namespace MojSync
             if (lvActions == null) return;
             int n = lvActions.SelectedItems.Count;
             btnDeleteFiles.IsEnabled = n > 0 && !busy && editing != null && !editing.Unsaved;
-            btnDeleteFiles.Content = n > 0 ? "🗑 Usuń wybrane pliki (" + n + ")" : "🗑 Usuń wybrane pliki";
-            lblSelection.Text = n == 0 ? "" : "Zaznaczono: " + n + (n == 1 ? " element" : n < 5 ? " elementy" : " elementów") + "  ·  " + FmtSize(SelectedActions().Sum(a => a.Size));
+            btnDeleteFiles.Content = n > 0 ? Tr("🗑 Usuń wybrane pliki (") + n + ")" : Tr("🗑 Usuń wybrane pliki");
+            lblSelection.Text = n == 0 ? "" : Tr("Zaznaczono: ") + n + (n == 1 ? " element" : n < 5 ? " elementy" : Tr(" elementów")) + "  ·  " + FmtSize(SelectedActions().Sum(a => a.Size));
         }
 
         void OpenSelectedInExplorer()
@@ -511,7 +511,7 @@ namespace MojSync
                 }
                 catch (Exception) { }
             }
-            SetStatus("Ten element już nie istnieje.");
+            SetStatus(Tr("Ten element już nie istnieje."));
         }
 
         void RunDeleteFiles(SyncTask t, List<SyncAction> acts, HashSet<string> chosen, string sideText)
@@ -527,7 +527,7 @@ namespace MojSync
             jobs = jobs.Where(j => !dirs.Any(d => Path.Combine(j.Item1, j.Item2).StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase))).ToList();
 
             SetBusy(true, false);
-            AppendLog("=== USUWANIE WYBRANYCH (" + jobs.Count + ", strona: " + sideText + "): " + t.Name);
+            AppendLog(Tr("=== USUWANIE WYBRANYCH (") + jobs.Count + Tr(", strona: ") + sideText + "): " + t.Name);
             var mode = t.DeleteMode;
             new Thread(() =>
             {
@@ -538,11 +538,11 @@ namespace MojSync
                     i++; string full = Path.Combine(j.Item1, j.Item2); int idx = i;
                     try
                     {
-                        Ui(() => { SetStatus("Usuwanie (" + idx + "/" + jobs.Count + "): " + j.Item2); progress.Value = idx * 1000 / Math.Max(1, jobs.Count); });
+                        Ui(() => { SetStatus(Tr("Usuwanie (") + idx + "/" + jobs.Count + "): " + j.Item2); progress.Value = idx * 1000 / Math.Max(1, jobs.Count); });
                         Engine.DoDelete(j.Item1, j.Item2, mode, stamp);
-                        okN++; AppendLog("  Usunięto: " + full);
+                        okN++; AppendLog(Tr("  Usunięto: ") + full);
                     }
-                    catch (Exception ex) { errN++; AppendLog("  BŁĄD usuwania: " + full + " – " + ex.Message); }
+                    catch (Exception ex) { errN++; AppendLog(Tr("  BŁĄD usuwania: ") + full + " – " + ex.Message); }
                 }
                 int okF = okN, errF = errN;
                 Ui(() =>
@@ -553,8 +553,8 @@ namespace MojSync
                     widoczne = zostaje; lvActions.ItemsSource = zostaje;
                     SetBusy(false);
                     progress.Value = 1000;
-                    AppendLog("  Zakończono: usunięto " + okF + ", błędów " + errF);
-                    SetStatus(errF == 0 ? "Usunięto " + okF + " elementów. Kliknij „Analizuj”, aby odświeżyć listę." : "Usunięto " + okF + ", błędów: " + errF + " – zobacz Dziennik.");
+                    AppendLog(Tr("  Zakończono: usunięto ") + okF + Tr(", błędów ") + errF);
+                    SetStatus(errF == 0 ? Tr("Usunięto ") + okF + Tr(" elementów. Kliknij „Analizuj”, aby odświeżyć listę.") : Tr("Usunięto ") + okF + Tr(", błędów: ") + errF + Tr(" – zobacz Dziennik."));
                     UpdateSelectionInfo();
                 });
             }) { IsBackground = true }.Start();

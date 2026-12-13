@@ -1,13 +1,16 @@
 ﻿using System.Collections.Generic;
-using System.Globalization;
 
 namespace Velivo
 {
     // teksty programu Velivo Audio Balance for Windows: polski (w kodzie) i angielski (Windows w innym języku) - własne, niezależne od Velivo
     static class L
     {
-        static readonly bool En = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "pl";
-        public static string T(string pl) => En && Ang.TryGetValue(pl, out var en) ? en : pl;
+        public static string T(string pl) => Tr(pl);
+    }
+
+    // język jak w innych programach Velivo (src/Jezyk.cs: wspólny wybór, instalator, Windows)
+    static partial class Jezyk
+    {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
             { " · filtr: ", " · filter: " },

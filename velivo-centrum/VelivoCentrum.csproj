@@ -24,6 +24,7 @@
   <ItemGroup>
     <Content Include="centrum.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\pakiet\odinstaluj.ico" Link="odinstaluj.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
     <Compile Include="..\src\KopiaSkladniki.cs" Link="KopiaSkladniki.cs" />

@@ -24,7 +24,7 @@ namespace MojSync
     {
         int mode; bool praca, hover; double faza; TimeSpan ost;
         public event Action Klik;
-        public Strzalka() { Cursor = Cursors.Hand; Height = 46; ToolTip = "Kliknij, aby zmienić kierunek synchronizacji"; }
+        public Strzalka() { Cursor = Cursors.Hand; Height = 46; ToolTip = Tr("Kliknij, aby zmienić kierunek synchronizacji"); }
         public int Mode { get => mode; set { mode = value; InvalidateVisual(); } }
         public bool Praca
         {
@@ -78,7 +78,7 @@ namespace MojSync
                 }
                 g.Pop();
             }
-            var ft = Rys.Napis(this, praca ? "Pracuję…" : "Zmień", 13, Brushes.White, true);
+            var ft = Rys.Napis(this, praca ? Tr("Pracuję…") : Tr("Zmień"), 13, Brushes.White, true);
             g.DrawText(ft, new Point(x0 + (w - ft.Width) / 2, my - ft.Height / 2));
         }
     }
@@ -190,9 +190,9 @@ namespace MojSync
         public Wykres(RodzajWykresu r)
         {
             rodzaj = r; Height = 54; Margin = new Thickness(3, 0, 3, 0);
-            ToolTip = r == RodzajWykresu.Procesor ? "Użycie procesora – ostatnie 60 sekund"
-                : r == RodzajWykresu.Dysk ? "Dyski: odczyt (zielony) i zapis (żółty) – ostatnie 60 sekund"
-                : "Sieć: pobieranie (niebieski) i wysyłanie (różowy) – ostatnie 60 sekund";
+            ToolTip = r == RodzajWykresu.Procesor ? Tr("Użycie procesora – ostatnie 60 sekund")
+                : r == RodzajWykresu.Dysk ? Tr("Dyski: odczyt (zielony) i zapis (żółty) – ostatnie 60 sekund")
+                : Tr("Sieć: pobieranie (niebieski) i wysyłanie (różowy) – ostatnie 60 sekund");
             tik.Tick += delegate { Probka(); };
             tik.Start();
         }
@@ -204,7 +204,7 @@ namespace MojSync
             Liczniki.Zywe();
             float x, y = 0;
             if (rodzaj == RodzajWykresu.Siec) { x = Liczniki.SiecPobieranie; y = Liczniki.SiecWysylanie; opis = "↓ " + Liczba(x) + " · ↑ " + Liczba(y) + " Mb/s"; }
-            else if (rodzaj == RodzajWykresu.Dysk) { x = Liczniki.DyskOdczyt; y = Liczniki.DyskZapis; opis = "odczyt " + Liczba(x) + " · zapis " + Liczba(y) + " MB/s"; }
+            else if (rodzaj == RodzajWykresu.Dysk) { x = Liczniki.DyskOdczyt; y = Liczniki.DyskZapis; opis = "odczyt " + Liczba(x) + Tr(" · zapis ") + Liczba(y) + " MB/s"; }
             else { x = Liczniki.Cpu; opis = x.ToString("0") + " %"; }
             pos = (pos + 1) % a.Length; a[pos] = x; b[pos] = y;
             InvalidateVisual();
@@ -218,7 +218,7 @@ namespace MojSync
         {
             double w = ActualWidth, h = ActualHeight; if (w < 20) return;
             g.DrawRoundedRectangle(S.Pole, new Pen(Ramka, 1), new Rect(0.5, 0.5, w - 1, h - 1), 7, 7);
-            var ty = Rys.Napis(this, rodzaj == RodzajWykresu.Procesor ? "Procesor" : rodzaj == RodzajWykresu.Dysk ? "Dysk" : "Sieć", 11, S.Szary);
+            var ty = Rys.Napis(this, rodzaj == RodzajWykresu.Procesor ? Tr("Procesor") : rodzaj == RodzajWykresu.Dysk ? Tr("Dysk") : Tr("Sieć"), 11, S.Szary);
             g.DrawText(ty, new Point(7, 3));
             var op = Rys.Napis(this, opis, 11, S.Tekst, true); op.MaxTextWidth = Math.Max(10, w - ty.Width - 20); op.MaxLineCount = 1; op.Trimming = TextTrimming.CharacterEllipsis; op.TextAlignment = TextAlignment.Right;
             g.DrawText(op, new Point(w - 7 - op.MaxTextWidth, 3));

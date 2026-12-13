@@ -17,7 +17,7 @@ namespace VelivoPrivacy
         internal static async Task<(bool ok, string tekst)> Zastosuj(IEnumerable<string> dodatkowe = null)
         {
             var ep = await Vpn.Endpointy(Vpn.Conf); if (dodatkowe != null) ep.AddRange(dodatkowe);
-            if (ep.Count == 0) return (false, "w pliku VPN nie ma adresu serwera (Endpoint) – Kill Switch nie mógłby zestawić tunelu");
+            if (ep.Count == 0) return (false, Tr("w pliku VPN nie ma adresu serwera (Endpoint) – Kill Switch nie mógłby zestawić tunelu"));
             var ip = await Vpn.IptvAdresy();
             var req = new JsonObject
             {
@@ -54,10 +54,10 @@ namespace VelivoPrivacy
         // opis stanu słowami, dla okna (z jednego zapytania o stan usługi)
         internal static (string tekst, bool dziala) Opis(JsonObject s)
         {
-            if ((bool?)s?["brak"] == true) return (Ochrona.UslugaJest() ? "⚪ Kill Switch: usługa nie odpowiada" : "⚪ Kill Switch: wyłączony (usługa nie jest zainstalowana)", false);
-            if ((bool?)s?["wlaczona"] != true) return ("⚪ Kill Switch: wyłączony", false);
-            if (!string.IsNullOrEmpty((string)s?["blad"])) return ("🔴 Kill Switch: błąd – " + (string)s["blad"], true);
-            return ((bool?)s?["tunel"] == true ? "🟢 Kill Switch włączony – internet idzie tylko przez VPN (" + (int?)s["filtry"] + " filtrów)" : "🔴 Kill Switch: VPN nie działa – internet zablokowany, czekam na tunel", true);
+            if ((bool?)s?["brak"] == true) return (Ochrona.UslugaJest() ? Tr("⚪ Kill Switch: usługa nie odpowiada") : Tr("⚪ Kill Switch: wyłączony (usługa nie jest zainstalowana)"), false);
+            if ((bool?)s?["wlaczona"] != true) return (Tr("⚪ Kill Switch: wyłączony"), false);
+            if (!string.IsNullOrEmpty((string)s?["blad"])) return (Tr("🔴 Kill Switch: błąd – ") + (string)s["blad"], true);
+            return ((bool?)s?["tunel"] == true ? Tr("🟢 Kill Switch włączony – internet idzie tylko przez VPN (") + (int?)s["filtry"] + Tr(" filtrów)") : Tr("🔴 Kill Switch: VPN nie działa – internet zablokowany, czekam na tunel"), true);
         }
     }
 }

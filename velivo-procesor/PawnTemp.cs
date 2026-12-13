@@ -32,19 +32,19 @@ namespace VelivoProcesor
         bool Otworz()
         {
             if ((DateTime.UtcNow - probaAt).TotalSeconds < 60) return false; probaAt = DateTime.UtcNow;   // nieudana próba - następna za minutę
-            if (!Silnik.Admin()) { Powod = "temperatura z procesora wymaga uprawnień administratora"; return false; }
+            if (!Silnik.Admin()) { Powod = Tr("temperatura z procesora wymaga uprawnień administratora"); return false; }
             dev = CreateFile(@"\\?\GLOBALROOT\Device\PawnIO", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             if (dev == new IntPtr(-1))
             {
                 int e = Marshal.GetLastWin32Error(); dev = IntPtr.Zero;
                 if ((e == 2 || e == 3) && !instalowany) { instalowany = true; Powod = AmdSilnik.Instaluj(dir); if (Powod.Length == 0) { probaAt = DateTime.MinValue; return Otworz(); } }
-                else Powod = "PawnIO: błąd " + e;
+                else Powod = Tr("PawnIO: błąd ") + e;
                 return false;
             }
             try
             {
                 var blob = File.ReadAllBytes(Path.Combine(dir, Modul(amd)));
-                if (!DeviceIoControl(dev, IoLoad, blob, (uint)blob.Length, null, 0, out _, IntPtr.Zero)) { Powod = "PawnIO: moduł " + Modul(amd) + " nie wczytał się – procesor nieobsługiwany (błąd " + Marshal.GetLastWin32Error() + ")"; Zamknij(); return false; }
+                if (!DeviceIoControl(dev, IoLoad, blob, (uint)blob.Length, null, 0, out _, IntPtr.Zero)) { Powod = Tr("PawnIO: moduł ") + Modul(amd) + Tr(" nie wczytał się – procesor nieobsługiwany (błąd ") + Marshal.GetLastWin32Error() + ")"; Zamknij(); return false; }
                 if (!amd) { var t = Czytaj("ioctl_read_msr", 0x1A2); tjMax = t.HasValue ? (int)((t.Value >> 16) & 0xFF) : 0; if (tjMax < 60 || tjMax > 125) tjMax = 100; }   // brak odczytu - typowe TjMax Intela
                 Powod = ""; return true;
             }
@@ -54,14 +54,14 @@ namespace VelivoProcesor
 
         // 🔥 Intel: co hamuje procesor (MSR_CORE_PERF_LIMIT_REASONS 0x64F – jak ThrottleStop); null = procesor / moduł nie podaje (wtedy nic nie pokazujemy)
         public string Hamuje;
-        static readonly (int Bit, string Opis)[] Powody = { (1, "temperatura"), (0, "PROCHOT – płyta zgłasza przegrzanie"), (5, "średnia temperatura"), (6, "zasilanie na płycie (VR) – temperatura"), (7, "zasilanie na płycie (VR) – prąd"),
-            (8, "prąd procesora (EDP)"), (10, "limit mocy długotrwałej (PL1)"), (11, "limit mocy chwilowej (PL2)"), (12, "najwyższe turbo dla tylu rdzeni") };
+        static readonly (int Bit, string Opis)[] Powody = { (1, "temperatura"), (0, Tr("PROCHOT – płyta zgłasza przegrzanie")), (5, Tr("średnia temperatura")), (6, Tr("zasilanie na płycie (VR) – temperatura")), (7, Tr("zasilanie na płycie (VR) – prąd")),
+            (8, Tr("prąd procesora (EDP)")), (10, Tr("limit mocy długotrwałej (PL1)")), (11, Tr("limit mocy chwilowej (PL2)")), (12, Tr("najwyższe turbo dla tylu rdzeni")) };
         void CzytajHamulce()
         {
             if (amd) return;
             var v = Czytaj("ioctl_read_msr", 0x64F); if (!v.HasValue) { Hamuje = null; return; }
             var l = new System.Collections.Generic.List<string>(); foreach (var (b, o) in Powody) if ((v.Value >> b & 1) != 0) l.Add(o);
-            Hamuje = l.Count == 0 ? "procesor ma zapas" : "hamuje: " + string.Join(", ", l);
+            Hamuje = l.Count == 0 ? Tr("procesor ma zapas") : "hamuje: " + string.Join(", ", l);
         }
 
         // -1 = brak odczytu

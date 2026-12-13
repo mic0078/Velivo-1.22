@@ -34,6 +34,8 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+pl.OdinstNazwa=Odinstaluj Velivo
+en.OdinstNazwa=Uninstall Velivo
 pl.Auto=Uruchamiaj z Windows
 en.Auto=Start with Windows
 pl.RunApp=Uruchom Velivo Centrum
@@ -47,14 +49,22 @@ Name: "autostart"; Description: "{cm:Auto}"
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; skrót w drugim języku (instalacja w innym języku niż poprzednio)
+Type: files; Name: "{autodesktop}\Odinstaluj Velivo.lnk"; Languages: en
+Type: files; Name: "{autoprograms}\Odinstaluj Velivo.lnk"; Languages: en
+Type: files; Name: "{autodesktop}\Uninstall Velivo.lnk"; Languages: pl
+Type: files; Name: "{autoprograms}\Uninstall Velivo.lnk"; Languages: pl
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoCentrum.exe"
 ; 🗑 deinstalator Velivo (wybór programów, kopia danych, porządki) - w Centrum, bez skryptu PowerShell
-Name: "{autodesktop}\Odinstaluj Velivo"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
-Name: "{autoprograms}\Odinstaluj Velivo"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
+Name: "{autodesktop}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
+Name: "{autoprograms}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoCentrum"; ValueData: """{app}\VelivoCentrum.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "VelivoCentrum"; Flags: uninsdeletevalue
 

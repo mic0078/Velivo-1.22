@@ -39,7 +39,7 @@ namespace VelivoSchowek
                     try
                     {
                         var n = Path.GetFileName(args[1]); var w = Directory.Exists(Foldery.KoszDir) ? Directory.GetFiles(Foldery.KoszDir, n, SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTime).ToList() : new List<string>();
-                        if (w.Count == 0) MessageBox.Show("W Koszu Velivo nie ma poprzednich wersji pliku „" + n + "” (trzymane 30 dni, tylko z wspólnych folderów).", "Velivo Schowek");
+                        if (w.Count == 0) MessageBox.Show(Tr("W Koszu Velivo nie ma poprzednich wersji pliku „") + n + Tr("” (trzymane 30 dni, tylko z wspólnych folderów)."), "Velivo Schowek");
                         else Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + w[0] + "\"") { UseShellExecute = true });
                     }
                     catch (Exception) { }
@@ -96,11 +96,11 @@ namespace VelivoSchowek
             new Thread(() => { while (evk.WaitOne()) Kopiuj.Wykonaj(); }) { IsBackground = true }.Start();
             Foldery.Dymek = (t, d) => win.Dispatcher.BeginInvoke(new Action(() => { if (Ustawienia.Dymki) Dymek(t, d); }));
             Schowek.Dymek = (t, d) => Dymek(t, d); Schowek.Zmiana = () => win.Dispatcher.BeginInvoke(new Action(ListaSchowka));
-            Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? "🔗 Dołączanie" : "🔗 Dołączanie – nie udało się", t); if (hD != null) hD.Text = t; }));
+            Parowanie.Wynik = (t, ok) => win.Dispatcher.BeginInvoke(new Action(() => { Dymek(ok ? Tr("🔗 Dołączanie") : Tr("🔗 Dołączanie – nie udało się"), t); if (hD != null) hD.Text = t; }));
             Parowanie.Prosba = (n, skad, odp) => win.Dispatcher.BeginInvoke(new Action(() =>
             {   // 📱 prośba o dołączenie - na wierzchu (pytanie do właściciela nie może zginąć pod innymi oknami)
                 Pokaz(); var w0 = new Window { Topmost = true, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Width = 0, Height = 0, AllowsTransparency = true, Background = System.Windows.Media.Brushes.Transparent }; w0.Show();
-                var r = MessageBox.Show(w0, "📱 " + n + " prosi o dołączenie do Twoich urządzeń Velivo – " + skad + ".\n\nTak – urządzenie będzie zaufane: pliki, schowek i synchronizacja zadziałają same, w domu i przez internet.\nNie – nic nie zostanie wysłane.\n\nZatwierdzić?", "Velivo – prośba o dołączenie", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var r = MessageBox.Show(w0, "📱 " + n + Tr(" prosi o dołączenie do Twoich urządzeń Velivo – ") + skad + Tr(".\n\nTak – urządzenie będzie zaufane: pliki, schowek i synchronizacja zadziałają same, w domu i przez internet.\nNie – nic nie zostanie wysłane.\n\nZatwierdzić?"), "Velivo – prośba o dołączenie", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 w0.Close(); odp(r == MessageBoxResult.Yes);
             }));
             Siec.PoZmianie = (u, f) => Foldery.Popchnij();
@@ -144,8 +144,8 @@ namespace VelivoSchowek
             if (ic != ostIk) { tray.Icon = ic; ostIk = ic; }
             if (tik % 4 == 0) Postep();   // co 0,5 s
             if (++tik % 8 == 0) { tray.Text = Stan().Item1.Length > 60 ? Stan().Item1.Substring(0, 60) : Stan().Item1; if (win.IsVisible) Odswiez();
-                foreach (var u in Siec.Stare) if (stare.Add(u.Id)) Dymek("⚠ " + u.Nazwa + " ma starszą wersję Velivo Schowek", "Zainstaluj nową wersję na " + u.Nazwa + " – do tego czasu foldery i schowek z nim nie działają (nowe szyfrowanie: klucz jednorazowy na każde połączenie).");
-                foreach (var z in Foldery.Zaproszenia()) if (zgloszone.Add(z.Id)) Dymek("📨 " + z.Od.Nazwa + (JestLustrem(z.Od, z.Id) ? " udostępnia lustro „" : " udostępnia folder „") + z.Nazwa + "”", "Kliknij, aby wybrać, gdzie ma być na tym komputerze.");   // raz na folder, także przy schowanym oknie
+                foreach (var u in Siec.Stare) if (stare.Add(u.Id)) Dymek("⚠ " + u.Nazwa + Tr(" ma starszą wersję Velivo Schowek"), Tr("Zainstaluj nową wersję na ") + u.Nazwa + Tr(" – do tego czasu foldery i schowek z nim nie działają (nowe szyfrowanie: klucz jednorazowy na każde połączenie)."));
+                foreach (var z in Foldery.Zaproszenia()) if (zgloszone.Add(z.Id)) Dymek("📨 " + z.Od.Nazwa + (JestLustrem(z.Od, z.Id) ? Tr(" udostępnia lustro „") : Tr(" udostępnia folder „")) + z.Nazwa + "”", Tr("Kliknij, aby wybrać, gdzie ma być na tym komputerze."));   // raz na folder, także przy schowanym oknie
             }   // co 1 s
         }
         int tik; readonly HashSet<string> stare = new HashSet<string>();
@@ -166,44 +166,44 @@ namespace VelivoSchowek
                 var tlo = pTlo = new Border { Height = 5, CornerRadius = new CornerRadius(3), Background = Line, Margin = new Thickness(0, 6, 0, 4), Child = pPas };
                 var dp = new DockPanel(); dp.Children.Add(pIk); dp.Children.Add(new StackPanel { Children = { pT1, tlo, pT2 } });
                 pW = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 360, SizeToContent = SizeToContent.Height, ShowActivated = false,
-                    Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(13, 10, 13, 10), Child = dp, Cursor = Cursors.Hand, ToolTip = "Kliknij – otwórz Velivo Schowek" } };
+                    Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(13, 10, 13, 10), Child = dp, Cursor = Cursors.Hand, ToolTip = Tr("Kliknij – otwórz Velivo Schowek") } };
                 pW.MouseLeftButtonUp += (a, e) => Pokaz();
                 pW.SizeChanged += (a, e) => { var wa = SystemParameters.WorkArea; pW.Left = wa.Right - pW.ActualWidth - 12; pW.Top = wa.Bottom - pW.ActualHeight - 12; };
                 pW.Show();
             }
             var t0 = tr.OrderBy(x => x.Start).First(); var co = Path.GetFileName((t0.P ?? "").TrimEnd('/', '\\'));
             pIk.Text = wys && pob ? "⇅" : wys ? "📤" : "📥";
-            pT1.Text = (wys && pob ? "Wysyłam i pobieram pliki" : wys ? "Wysyłam pliki" : "Pobieram pliki") + " – " + (r > 0 ? z * 100 / r : 0) + " %";
-            pT2.Text = co + (t0.Wysylam ? " → " : " ← ") + t0.Kto + (tr.Count > 1 ? " i " + (tr.Count - 1) + " więcej" : "") + " · " + Foldery.Wielkosc(z) + " z " + Foldery.Wielkosc(r) + (pMbs > 0.05 ? " · " + pMbs.ToString("0.0") + " MB/s" : "");
+            pT1.Text = (wys && pob ? Tr("Wysyłam i pobieram pliki") : wys ? Tr("Wysyłam pliki") : Tr("Pobieram pliki")) + " – " + (r > 0 ? z * 100 / r : 0) + " %";
+            pT2.Text = co + (t0.Wysylam ? " → " : " ← ") + t0.Kto + (tr.Count > 1 ? " i " + (tr.Count - 1) + Tr(" więcej") : "") + " · " + Foldery.Wielkosc(z) + " z " + Foldery.Wielkosc(r) + (pMbs > 0.05 ? " · " + pMbs.ToString("0.0") + " MB/s" : "");
             pPas.Width = pTlo.ActualWidth * (r > 0 ? (double)z / r : 0);
         }
         // stan słowami (tytuł, opis, kolor)
         (string, string, Brush) Stan()
         {
-            if (!Siec.MaKlucz) return ("Velivo Schowek · komputery niesparowane", "Sparuj ten komputer z pozostałymi (przycisk poniżej) – bez tego nic nie przechodzi.", Bad);
-            if (Foldery.Wstrzymane) return ("Velivo Schowek · wstrzymane", "Synchronizacja wstrzymana – kliknij „Wznów”.", Dim);
+            if (!Siec.MaKlucz) return ("Velivo Schowek · komputery niesparowane", Tr("Sparuj ten komputer z pozostałymi (przycisk poniżej) – bez tego nic nie przechodzi."), Bad);
+            if (Foldery.Wstrzymane) return ("Velivo Schowek · wstrzymane", Tr("Synchronizacja wstrzymana – kliknij „Wznów”."), Dim);
             var st = Siec.Stare.Select(u => u.Nazwa).ToList();
-            if (st.Count > 0) return ("Velivo Schowek · zaktualizuj: " + string.Join(", ", st), "Na " + string.Join(", ", st) + " jest starsza wersja Velivo Schowek – zainstaluj nową, wtedy foldery i schowek znowu przejdą (nowe szyfrowanie).", Warn);
+            if (st.Count > 0) return ("Velivo Schowek · zaktualizuj: " + string.Join(", ", st), Tr("Na ") + string.Join(", ", st) + Tr(" jest starsza wersja Velivo Schowek – zainstaluj nową, wtedy foldery i schowek znowu przejdą (nowe szyfrowanie)."), Warn);
             var tr = Foldery.Trwa.Values.ToList();
             if (tr.Count > 0) { long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione); return ("Synchronizuję – " + tr.Count + (tr.Count == 1 ? " plik" : " pliki") + ", " + Foldery.Wielkosc(r), (r > 0 ? (z * 100 / r) + " %" : "") + " · " + string.Join(", ", tr.Select(x => (x.Wysylam ? "do " : "z ") + x.Kto).Distinct()), Blue); }
             if (!Foldery.Problemy.IsEmpty) return ("Velivo Schowek · wymaga uwagi", Foldery.Problemy.Values.First(), Bad);
-            int n = Siec.WSieci.Count(); return ("Velivo Schowek · zsynchronizowane", n == 0 ? "Inne moje komputery: żaden nie jest teraz w sieci." : "Moje komputery w sieci: " + string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)), Ok);
+            int n = Siec.WSieci.Count(); return ("Velivo Schowek · zsynchronizowane", n == 0 ? Tr("Inne moje komputery: żaden nie jest teraz w sieci.") : Tr("Moje komputery w sieci: ") + string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)), Ok);
         }
 
         System.Windows.Forms.ContextMenuStrip Menu()
         {
             var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, ShowCheckMargin = true, Font = new System.Drawing.Font("Segoe UI", 9.5f) };   // ✓ widać, co włączone
             var st = new System.Windows.Forms.ToolStripMenuItem("Velivo Schowek") { Enabled = false }; m.Items.Add(st); m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            m.Items.Add("📋 Historia schowka…", null, (a, e) => { Pokaz(); zakladki.SelectedIndex = 1; });
-            m.Items.Add("📁 Otwórz wspólny folder", null, (a, e) => { Folder f; lock (Foldery.Zamek) f = Foldery.Lista.FirstOrDefault(); if (f != null) Uruchom(f.Sciezka); else Pokaz(); });
-            m.Items.Add("🪟 Otwórz okno", null, (a, e) => Pokaz()); m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            var ws = new System.Windows.Forms.ToolStripMenuItem("Wspólny schowek z moimi urządzeniami"); ws.Click += (a, e) => Ustawienia.Wspolny = !Ustawienia.Wspolny; m.Items.Add(ws);
-            var pa = new System.Windows.Forms.ToolStripMenuItem("⏸ Wstrzymaj synchronizację"); pa.Click += (a, e) => { Foldery.Wstrzymane = !Foldery.Wstrzymane; if (!Foldery.Wstrzymane) Foldery.Popchnij(); }; m.Items.Add(pa);
-            m.Items.Add("🗑 Kosz (usunięte i poprzednie wersje – 30 dni)", null, (a, e) => { Directory.CreateDirectory(Foldery.KoszDir); Uruchom(Foldery.KoszDir); });
+            m.Items.Add(Tr("📋 Historia schowka…"), null, (a, e) => { Pokaz(); zakladki.SelectedIndex = 1; });
+            m.Items.Add(Tr("📁 Otwórz wspólny folder"), null, (a, e) => { Folder f; lock (Foldery.Zamek) f = Foldery.Lista.FirstOrDefault(); if (f != null) Uruchom(f.Sciezka); else Pokaz(); });
+            m.Items.Add(Tr("🪟 Otwórz okno"), null, (a, e) => Pokaz()); m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            var ws = new System.Windows.Forms.ToolStripMenuItem(Tr("Wspólny schowek z moimi urządzeniami")); ws.Click += (a, e) => Ustawienia.Wspolny = !Ustawienia.Wspolny; m.Items.Add(ws);
+            var pa = new System.Windows.Forms.ToolStripMenuItem(Tr("⏸ Wstrzymaj synchronizację")); pa.Click += (a, e) => { Foldery.Wstrzymane = !Foldery.Wstrzymane; if (!Foldery.Wstrzymane) Foldery.Popchnij(); }; m.Items.Add(pa);
+            m.Items.Add(Tr("🗑 Kosz (usunięte i poprzednie wersje – 30 dni)"), null, (a, e) => { Directory.CreateDirectory(Foldery.KoszDir); Uruchom(Foldery.KoszDir); });
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            var au = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows"); au.Click += (a, e) => Program.Autostart = !Program.Autostart; m.Items.Add(au);
-            m.Items.Add("✕ Zamknij Velivo Schowek", null, (a, e) => Koniec());
-            m.Opening += (a, e) => { st.Text = Stan().Item1 + " · " + (Siec.WSieci.Count() + 1) + " komputery"; ws.Checked = Ustawienia.Wspolny; pa.Text = Foldery.Wstrzymane ? "▶ Wznów synchronizację" : "⏸ Wstrzymaj synchronizację"; au.Checked = Program.Autostart; };
+            var au = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")); au.Click += (a, e) => Program.Autostart = !Program.Autostart; m.Items.Add(au);
+            m.Items.Add(Tr("✕ Zamknij Velivo Schowek"), null, (a, e) => Koniec());
+            m.Opening += (a, e) => { st.Text = Stan().Item1 + " · " + (Siec.WSieci.Count() + 1) + " komputery"; ws.Checked = Ustawienia.Wspolny; pa.Text = Foldery.Wstrzymane ? Tr("▶ Wznów synchronizację") : Tr("⏸ Wstrzymaj synchronizację"); au.Checked = Program.Autostart; };
             return m;
         }
         static void Uruchom(string f) { try { Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); } catch (Exception) { } }
@@ -291,8 +291,8 @@ namespace VelivoSchowek
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
             var root = new DockPanel { Margin = new Thickness(16) };
             var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
-            top.Children.Add(Txt("📋 Velivo Schowek – moje komputery razem", 18, null, true));
-            top.Children.Add(Txt("Wspólne foldery (te same pliki na każdym moim komputerze) i wspólny schowek (Ctrl+C tu – Ctrl+V tam). Tylko moje sparowane komputery, wszystko szyfrowane. W domu i poza domem (przez internet).", 12, Dim));
+            top.Children.Add(Txt(Tr("📋 Velivo Schowek – moje komputery razem"), 18, null, true));
+            top.Children.Add(Txt(Tr("Wspólne foldery (te same pliki na każdym moim komputerze) i wspólny schowek (Ctrl+C tu – Ctrl+V tam). Tylko moje sparowane komputery, wszystko szyfrowane. W domu i poza domem (przez internet)."), 12, Dim));
             // hero: stan z animacją (kręcący się pierścień, płynący pasek)
             hT = Txt("", 15.5, Fg, true); hD = Txt("", 12, Dim);
             var ring = new System.Windows.Shapes.Ellipse { Width = 34, Height = 34, StrokeThickness = 4, Stroke = new LinearGradientBrush(Color.FromRgb(0x7B, 0x3F, 0xE4), Color.FromRgb(0x22, 0xB8, 0xD8), 45), StrokeDashArray = new DoubleCollection { 6, 3 }, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform() };
@@ -314,8 +314,8 @@ namespace VelivoSchowek
             //    pod nią postęp dla każdego komputera i „✓ skopiowano”; upuszczenie działa w całym oknie, kliknięcie = wybór plików
             strefaIk = new TextBlock { FontSize = 28, HorizontalAlignment = HorizontalAlignment.Center }; strefaT1 = Txt("", 14.5, Fg, true); strefaT1.TextAlignment = TextAlignment.Center; strefaT2 = Txt("", 12, Dim); strefaT2.TextAlignment = TextAlignment.Center;
             ramka = new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 4, 3 }, Stroke = B(0x3A, 0x42, 0x52), Fill = Field };
-            var sg = new Grid { Cursor = Cursors.Hand, ToolTip = "Kliknij – wybierz pliki" }; sg.Children.Add(ramka); sg.Children.Add(new StackPanel { Margin = new Thickness(12, 12, 12, 12), Children = { strefaIk, strefaT1, strefaT2 } });
-            sg.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki do wspólnego folderu" }; if (d.ShowDialog(win) == true) Wyslij(d.FileNames); };
+            var sg = new Grid { Cursor = Cursors.Hand, ToolTip = Tr("Kliknij – wybierz pliki") }; sg.Children.Add(ramka); sg.Children.Add(new StackPanel { Margin = new Thickness(12, 12, 12, 12), Children = { strefaIk, strefaT1, strefaT2 } });
+            sg.MouseLeftButtonUp += (a, e) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = Tr("Pliki do wspólnego folderu") }; if (d.ShowDialog(win) == true) Wyslij(d.FileNames); };
             top.Children.Add(sg); kopie = new StackPanel { Margin = new Thickness(0, 4, 0, 8) }; top.Children.Add(kopie);
             Strefa(null);
             win.AllowDrop = true;
@@ -325,9 +325,9 @@ namespace VelivoSchowek
             // 📨 zaproszenia nad zakładkami - widoczne na każdej zakładce
             zapr = new StackPanel(); top.Children.Add(zapr);
             zakladki = new TabControl { Background = Bg, BorderThickness = new Thickness(0), Margin = new Thickness(0, 6, 0, 0), ItemContainerStyle = StylZakladki() };
-            zakladki.Items.Add(new TabItem { Header = "📁 Wspólne foldery", Content = ZakFoldery() });
-            zakladki.Items.Add(new TabItem { Header = "📋 Schowek", Content = ZakSchowek() });
-            zakladki.Items.Add(new TabItem { Header = "⚙ Ustawienia", Content = ZakUstawienia() });
+            zakladki.Items.Add(new TabItem { Header = Tr("📁 Wspólne foldery"), Content = ZakFoldery() });
+            zakladki.Items.Add(new TabItem { Header = Tr("📋 Schowek"), Content = ZakSchowek() });
+            zakladki.Items.Add(new TabItem { Header = Tr("⚙ Ustawienia"), Content = ZakUstawienia() });
             root.Children.Add(zakladki);
             win.Content = root;
         }
@@ -336,19 +336,19 @@ namespace VelivoSchowek
         {
             var d = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
             var btn = new WrapPanel(); DockPanel.SetDock(btn, Dock.Bottom); d.Children.Add(btn);
-            btn.Children.Add(Btn("➕ Dodaj wspólny folder…", DodajFolder, Accent, "Wybierz folder (może mieć już pliki) – pojawi się na moich pozostałych komputerach"));
-            btn.Children.Add(Btn("📂 Zmień miejsce na tym komputerze", () => { var f = Wybrany(); if (f != null) ZmienMiejsce(f); }, null, "Zaznaczony folder w inne miejsce na tym komputerze (zawartość łączona – nic nie jest usuwane)"));
-            btn.Children.Add(Btn("✕ Przestań udostępniać (pliki zostają)", () => { var f = Wybrany(); if (f != null) Przestan(f); }, null, "Zaznaczony folder przestaje się synchronizować na tym komputerze – pliki zostają na dysku"));
-            btn.Children.Add(Btn("📁 Otwórz", () => { var f = Wybrany(); if (f != null) Uruchom(f.Sciezka); }, null, "Otwórz zaznaczony folder w Eksploratorze (albo dwuklik na wierszu)"));
-            btn.Children.Add(Btn("🗑 Kosz (30 dni)", () => { Directory.CreateDirectory(Foldery.KoszDir); Uruchom(Foldery.KoszDir); }, null, "Usunięte i poprzednie wersje plików – przywrócisz, przenosząc z powrotem"));
-            btn.Children.Add(Btn("⏸ Wstrzymaj / ▶ Wznów", () => { Foldery.Wstrzymane = !Foldery.Wstrzymane; if (!Foldery.Wstrzymane) Foldery.Popchnij(); Odswiez(); }));
-            btn.Children.Add(Btn("🔄 Sprawdź teraz", () => { Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie(), true); }));
+            btn.Children.Add(Btn(Tr("➕ Dodaj wspólny folder…"), DodajFolder, Accent, Tr("Wybierz folder (może mieć już pliki) – pojawi się na moich pozostałych komputerach")));
+            btn.Children.Add(Btn(Tr("📂 Zmień miejsce na tym komputerze"), () => { var f = Wybrany(); if (f != null) ZmienMiejsce(f); }, null, Tr("Zaznaczony folder w inne miejsce na tym komputerze (zawartość łączona – nic nie jest usuwane)")));
+            btn.Children.Add(Btn(Tr("✕ Przestań udostępniać (pliki zostają)"), () => { var f = Wybrany(); if (f != null) Przestan(f); }, null, Tr("Zaznaczony folder przestaje się synchronizować na tym komputerze – pliki zostają na dysku")));
+            btn.Children.Add(Btn(Tr("📁 Otwórz"), () => { var f = Wybrany(); if (f != null) Uruchom(f.Sciezka); }, null, Tr("Otwórz zaznaczony folder w Eksploratorze (albo dwuklik na wierszu)")));
+            btn.Children.Add(Btn(Tr("🗑 Kosz (30 dni)"), () => { Directory.CreateDirectory(Foldery.KoszDir); Uruchom(Foldery.KoszDir); }, null, Tr("Usunięte i poprzednie wersje plików – przywrócisz, przenosząc z powrotem")));
+            btn.Children.Add(Btn(Tr("⏸ Wstrzymaj / ▶ Wznów"), () => { Foldery.Wstrzymane = !Foldery.Wstrzymane; if (!Foldery.Wstrzymane) Foldery.Popchnij(); Odswiez(); }));
+            btn.Children.Add(Btn(Tr("🔄 Sprawdź teraz"), () => { Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie(), true); }));
             var sp = new StackPanel();
-            var hd = new DockPanel { Margin = new Thickness(10, 0, 10, 4) }; var hr = Txt("na tym komputerze · stan", 11.5, Dim, true); DockPanel.SetDock(hr, Dock.Right); hd.Children.Add(hr); hd.Children.Add(Txt("Folder", 11.5, Dim, true)); sp.Children.Add(hd);
+            var hd = new DockPanel { Margin = new Thickness(10, 0, 10, 4) }; var hr = Txt(Tr("na tym komputerze · stan"), 11.5, Dim, true); DockPanel.SetDock(hr, Dock.Right); hd.Children.Add(hr); hd.Children.Add(Txt(Tr("Folder"), 11.5, Dim, true)); sp.Children.Add(hd);
             foldery = new StackPanel(); sp.Children.Add(foldery);
-            sp.Children.Add(Txt("Folder, który już ma pliki: Velivo łączy zawartość – niczego nie kasuje. Brakujące pliki dochodzą w obie strony; ten sam plik (ta sama suma) – nic się nie dzieje; ta sama nazwa, inna zawartość – zostają obie wersje („plik (NUCBOX …).jpg”). Na każdym komputerze sam wybierasz miejsce albo „nie na tym komputerze”. Kliknij wiersz – zaznacz, dwuklik – otwórz.", 11.5, Dim));
+            sp.Children.Add(Txt(Tr("Folder, który już ma pliki: Velivo łączy zawartość – niczego nie kasuje. Brakujące pliki dochodzą w obie strony; ten sam plik (ta sama suma) – nic się nie dzieje; ta sama nazwa, inna zawartość – zostają obie wersje („plik (NUCBOX …).jpg”). Na każdym komputerze sam wybierasz miejsce albo „nie na tym komputerze”. Kliknij wiersz – zaznacz, dwuklik – otwórz."), 11.5, Dim));
             sp.Children.Add(new Border { Height = 10 });
-            sp.Children.Add(Txt("📄 Pliki – w drodze i ostatnio", 13.5, Fg, true)); transfery = new StackPanel(); sp.Children.Add(transfery);
+            sp.Children.Add(Txt(Tr("📄 Pliki – w drodze i ostatnio"), 13.5, Fg, true)); transfery = new StackPanel(); sp.Children.Add(transfery);
             d.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             return d;
         }
@@ -357,14 +357,14 @@ namespace VelivoSchowek
             var d = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
             var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) }; DockPanel.SetDock(bar, Dock.Top); d.Children.Add(bar);
             var ch = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(ch, Dock.Right); bar.Children.Add(ch);
-            foreach (var (k, n) in new[] { ("all", "Wszystko"), ("t", "Tekst"), ("png", "Obrazy"), ("plik", "Pliki") })
+            foreach (var (k, n) in new[] { ("all", Tr("Wszystko")), ("t", Tr("Tekst")), ("png", Tr("Obrazy")), ("plik", Tr("Pliki")) })
             { var c = new Border { Tag = k, CornerRadius = new CornerRadius(13), Padding = new Thickness(11, 4, 11, 4), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand, Background = Hover, Child = Txt(n, 12) }; c.MouseLeftButtonUp += (a, e) => { filtr = k; foreach (Border x in ch.Children) x.Background = (string)x.Tag == filtr ? Accent : Hover; ListaSchowka(); }; ch.Children.Add(c); }
             ((Border)ch.Children[0]).Background = Accent;
-            szukaj = new TextBox { Background = Field, Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(8, 5, 8, 5), ToolTip = "Szukaj w historii" }; szukaj.TextChanged += (a, e) => ListaSchowka(); bar.Children.Add(szukaj);
+            szukaj = new TextBox { Background = Field, Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(8, 5, 8, 5), ToolTip = Tr("Szukaj w historii") }; szukaj.TextChanged += (a, e) => ListaSchowka(); bar.Children.Add(szukaj);
             var foot = new WrapPanel(); DockPanel.SetDock(foot, Dock.Bottom); d.Children.Add(foot);
-            foot.Children.Add(Btn("📤 Kopiuj na moje urządzenia…", () => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Pliki na moje pozostałe komputery (Pobrane\\Velivo Schowek i ich schowek)" }; if (d.ShowDialog(win) == true) foreach (var f in d.FileNames) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } }, Accent, "Plik trafia do Pobranych na moich komputerach i do ich schowka – Ctrl+V wkleja go"));
-            foot.Children.Add(Txt("Kliknij – trafia do schowka (Ctrl+V) · 📌 – zostaje na stałe · Ctrl+Shift+V – szybki wybór przy kursorze   ", 11.5, Dim));
-            foot.Children.Add(Btn("🧹 Wyczyść historię (bez przypiętych)", () => { if (MessageBox.Show(win, "Wyczyścić historię schowka na tym komputerze (przypięte zostają)?", "Velivo Schowek", MessageBoxButton.YesNo) == MessageBoxResult.Yes) Schowek.Wyczysc(); }));
+            foot.Children.Add(Btn(Tr("📤 Kopiuj na moje urządzenia…"), () => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = Tr("Pliki na moje pozostałe komputery (Pobrane\\Velivo Schowek i ich schowek)") }; if (d.ShowDialog(win) == true) foreach (var f in d.FileNames) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } }, Accent, Tr("Plik trafia do Pobranych na moich komputerach i do ich schowka – Ctrl+V wkleja go")));
+            foot.Children.Add(Txt(Tr("Kliknij – trafia do schowka (Ctrl+V) · 📌 – zostaje na stałe · Ctrl+Shift+V – szybki wybór przy kursorze   "), 11.5, Dim));
+            foot.Children.Add(Btn(Tr("🧹 Wyczyść historię (bez przypiętych)"), () => { if (MessageBox.Show(win, Tr("Wyczyścić historię schowka na tym komputerze (przypięte zostają)?"), "Velivo Schowek", MessageBoxButton.YesNo) == MessageBoxResult.Yes) Schowek.Wyczysc(); }));
             schLista = new StackPanel(); d.Children.Add(new ScrollViewer { Content = schLista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             ListaSchowka(); return d;
         }
@@ -374,28 +374,28 @@ namespace VelivoSchowek
         {
             // zwarta karta: jedna linia ze stanem (lista folderów musi być widoczna), adres domu i szczegóły pod przyciskiem
             var sp = new StackPanel(); var gora = new DockPanel();
-            var rozwin = Btn("⚙ Adres domu i szczegóły", null, null, "Pokaż / schowaj adres domu, „Zapisz i sprawdź” i powód, gdy coś nie działa"); rozwin.Padding = new Thickness(10, 3, 10, 3); rozwin.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(rozwin, Dock.Right); gora.Children.Add(rozwin);
-            var tyt = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = "🌍 Poza domem:  ", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Każdy komputer w domu sam otwiera sobie port w routerze (41941–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta." }; DockPanel.SetDock(tyt, Dock.Left); gora.Children.Add(tyt);
+            var rozwin = Btn(Tr("⚙ Adres domu i szczegóły"), null, null, Tr("Pokaż / schowaj adres domu, „Zapisz i sprawdź” i powód, gdy coś nie działa")); rozwin.Padding = new Thickness(10, 3, 10, 3); rozwin.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(rozwin, Dock.Right); gora.Children.Add(rozwin);
+            var tyt = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = Tr("🌍 Poza domem:  "), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Każdy komputer w domu sam otwiera sobie port w routerze (41941–41949). Laptop poza domem łączy się sam – adresy dostał, gdy był w domu. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.") }; DockPanel.SetDock(tyt, Dock.Left); gora.Children.Add(tyt);
             netT = Txt("", 12, Fg); netT.TextWrapping = TextWrapping.NoWrap; netT.TextTrimming = TextTrimming.CharacterEllipsis; netT.VerticalAlignment = VerticalAlignment.Center; gora.Children.Add(netT); sp.Children.Add(gora);
             var szcz = new StackPanel { Visibility = Visibility.Collapsed }; sp.Children.Add(szcz);
             rozwin.Click += (a, e) => szcz.Visibility = szcz.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt("Adres domu (nazwa):  ", 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
-            var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = "Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera." };
+            var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt(Tr("Adres domu (nazwa):  "), 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
+            var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = Tr("Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera.") };
             var wynik = Txt("", 12, Dim); Button zap = null;
             async void ZapiszDom()
             {
                 var t = dom.Text; var cz = Internet.Czysty(t);
-                if (cz == null) { wynik.Text = "❌ „" + t + "” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."; wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
+                if (cz == null) { wynik.Text = "❌ „" + t + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."); wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
                 Internet.Dom = cz; dom.Text = cz; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie());
-                wynik.Text = "Sprawdzam…"; wynik.Foreground = Dim; zap.IsEnabled = false;
-                try { var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); wynik.Text = "Zapisano. " + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad; }
-                catch (Exception ex) { wynik.Text = "Zapisano. ❌ Nie udało się sprawdzić: " + ex.Message; wynik.Foreground = Bad; }
+                wynik.Text = Tr("Sprawdzam…"); wynik.Foreground = Dim; zap.IsEnabled = false;
+                try { var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); wynik.Text = Tr("Zapisano. ") + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad; }
+                catch (Exception ex) { wynik.Text = Tr("Zapisano. ❌ Nie udało się sprawdzić: ") + ex.Message; wynik.Foreground = Bad; }
                 finally { zap.IsEnabled = true; }
             }
-            zap = Btn("💾 Zapisz i sprawdź", ZapiszDom, Accent, "Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera"); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
+            zap = Btn(Tr("💾 Zapisz i sprawdź"), ZapiszDom, Accent, Tr("Zapisuje nazwę domu i sprawdza, czy przez nią z internetu dochodzi się do tego komputera")); dom.KeyDown += (a, e) => { if (e.Key == Key.Enter) ZapiszDom(); };
             zap.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(zap, Dock.Right); domP.Children.Add(zap); domP.Children.Add(dom); domP.HorizontalAlignment = HorizontalAlignment.Left; szcz.Children.Add(domP); szcz.Children.Add(wynik);
             domL.ToolTip = dom.ToolTip;
-            if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = "Sprawdzam zapisany adres…"; var t0 = dom.Text; try { var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(t0)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; } catch (Exception ex) { wynik.Text = "❌ Nie udało się sprawdzić: " + ex.Message; wynik.Foreground = Bad; } };   // po otwarciu okna - wynik bez klikania
+            if (dom.Text.Trim().Length > 0) sp.Loaded += async (a, e) => { if (wynik.Text.Length > 0) return; wynik.Text = Tr("Sprawdzam zapisany adres…"); var t0 = dom.Text; try { var (ok0, tx0) = await Task.Run(() => Internet.Sprawdz(t0)); wynik.Text = tx0; wynik.Foreground = ok0 ? Ok : tx0.StartsWith("⚠") ? Warn : Bad; } catch (Exception ex) { wynik.Text = Tr("❌ Nie udało się sprawdzić: ") + ex.Message; wynik.Foreground = Bad; } };   // po otwarciu okna - wynik bez klikania
             return new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8), Child = sp };
         }
         UIElement ZakUstawienia()
@@ -403,25 +403,25 @@ namespace VelivoSchowek
             var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             // przełączniki jak w makiecie (niebieski = włączone)
             CheckBox Cb(string t, string opis, Func<bool> get, Action<bool> set) { var c = new CheckBox { IsChecked = get(), Foreground = Fg, Margin = new Thickness(0, 8, 0, 0), Template = Przelacznik(), Cursor = Cursors.Hand, Content = new StackPanel { Children = { Txt(t, 13), Txt(opis, 11.5, Dim) } } }; c.Click += (a, e) => set(c.IsChecked == true); sp.Children.Add(c); return c; }
-            Cb("Wspólny schowek z moimi komputerami", "Ctrl+C tutaj – wpis w historii pozostałych komputerów; obcy nigdy.", () => Ustawienia.Wspolny, v => Ustawienia.Wspolny = v);
-            Cb("Od razu w schowku Windows na drugim komputerze", "Wyłączone – wpis tylko w historii, wklejasz z okna albo Ctrl+Shift+V.", () => Ustawienia.OdRazu, v => Ustawienia.OdRazu = v);
-            Cb("Obrazy też", "Zrzuty ekranu i skopiowane obrazy (PNG).", () => Ustawienia.Obrazy, v => Ustawienia.Obrazy = v);
-            Cb("Dymki przy zegarze", "Zakończona synchronizacja, przyszło ze schowka, konflikt, brak miejsca.", () => Ustawienia.Dymki, v => Ustawienia.Dymki = v);
-            Cb("Uruchamiaj z Windows", "Działa w tle przy zegarze.", () => Program.Autostart, v => Program.Autostart = v);
-            var ph = Cb("Pomijaj hasła", "Z menedżerów haseł i pól hasła (Windows je oznacza) – nie trafiają do historii ani do innych komputerów. Zawsze włączone.", () => true, v => { }); ph.IsEnabled = false;
+            Cb(Tr("Wspólny schowek z moimi komputerami"), Tr("Ctrl+C tutaj – wpis w historii pozostałych komputerów; obcy nigdy."), () => Ustawienia.Wspolny, v => Ustawienia.Wspolny = v);
+            Cb(Tr("Od razu w schowku Windows na drugim komputerze"), Tr("Wyłączone – wpis tylko w historii, wklejasz z okna albo Ctrl+Shift+V."), () => Ustawienia.OdRazu, v => Ustawienia.OdRazu = v);
+            Cb(Tr("Obrazy też"), Tr("Zrzuty ekranu i skopiowane obrazy (PNG)."), () => Ustawienia.Obrazy, v => Ustawienia.Obrazy = v);
+            Cb(Tr("Dymki przy zegarze"), Tr("Zakończona synchronizacja, przyszło ze schowka, konflikt, brak miejsca."), () => Ustawienia.Dymki, v => Ustawienia.Dymki = v);
+            Cb(Tr("Uruchamiaj z Windows"), Tr("Działa w tle przy zegarze."), () => Program.Autostart, v => Program.Autostart = v);
+            var ph = Cb(Tr("Pomijaj hasła"), Tr("Z menedżerów haseł i pól hasła (Windows je oznacza) – nie trafiają do historii ani do innych komputerów. Zawsze włączone."), () => true, v => { }); ph.IsEnabled = false;
             // 🌍 poza domem: stan routera słowami (odświeżany razem z oknem) i nazwa domu (opcjonalna - gdy dom zmieni adres IP)
-            sp.Children.Add(Txt("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek.", 12, Dim));
-            sp.Children.Add(Txt("\n🔗 Parowanie komputerów", 13.5, Fg, true));
-            sp.Children.Add(Txt("Nowy komputer albo telefon w domowym Wi-Fi sam prosi o dołączenie – na komputerze, który już jest w grupie, klikasz tylko „Tak”. Bez kodów.", 11.5, Dim));
+            sp.Children.Add(Txt(Tr("🗓 Historia schowka: 30 dni · 📌 przypięte zawsze · 🧹 czyszczenie w zakładce Schowek."), 12, Dim));
+            sp.Children.Add(Txt(Tr("\n🔗 Parowanie komputerów"), 13.5, Fg, true));
+            sp.Children.Add(Txt(Tr("Nowy komputer albo telefon w domowym Wi-Fi sam prosi o dołączenie – na komputerze, który już jest w grupie, klikasz tylko „Tak”. Bez kodów."), 11.5, Dim));
             var pw = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            pw.Children.Add(Btn("➕ Dołącz do moich komputerów", () => Parowanie.Dolacz(), Accent)); sp.Children.Add(pw);
-            sp.Children.Add(Txt("Dziennik: " + Path.Combine(Log.Dir, "dziennik.log"), 11.5, Dim));
+            pw.Children.Add(Btn(Tr("➕ Dołącz do moich komputerów"), () => Parowanie.Dolacz(), Accent)); sp.Children.Add(pw);
+            sp.Children.Add(Txt(Tr("Dziennik: ") + Path.Combine(Log.Dir, "dziennik.log"), 11.5, Dim));
             return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
 
         void Odswiez()
         {
-            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = "Ten komputer: " + Internet.Stan + (ile > 0 ? " · przez internet połączone: " + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; netT.ToolTip = netT.Text; }
+            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = Tr("Ten komputer: ") + Internet.Stan + (ile > 0 ? Tr(" · przez internet połączone: ") + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; netT.ToolTip = netT.Text; }
             var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -441,20 +441,20 @@ namespace VelivoSchowek
                     urz.Children.Add(Chip("🖥 " + u.Nazwa, "", Ok, on ? 1 : 0.6, u.Nazwa));
                 }
             }
-            if (chipy.TryGetValue(Siec.MojaNazwa, out var ja)) { var wys = tr.Where(x => x.Wysylam).ToList(); var pob = tr.Where(x => !x.Wysylam).ToList(); ja.Text = !Siec.MaKlucz ? "niesparowany" : pob.Count > 0 ? "⬇ pobiera" : wys.Count > 0 ? "⬆ wysyła" : "✓ działa"; ja.Foreground = !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok; }
+            if (chipy.TryGetValue(Siec.MojaNazwa, out var ja)) { var wys = tr.Where(x => x.Wysylam).ToList(); var pob = tr.Where(x => !x.Wysylam).ToList(); ja.Text = !Siec.MaKlucz ? Tr("niesparowany") : pob.Count > 0 ? Tr("⬇ pobiera") : wys.Count > 0 ? Tr("⬆ wysyła") : Tr("✓ działa"); ja.Foreground = !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok; }
             foreach (var u in lista)
                 if (chipy.TryGetValue(u.Nazwa, out var tb))
                 {
                     bool on = (DateTime.UtcNow - u.Widziany).TotalSeconds < 50; var tu = tr.Where(x => x.Kto == u.Nazwa).ToList(); long rr = tu.Sum(x => x.Rozmiar), zz = tu.Sum(x => x.Zrobione);
-                    tb.Text = !on ? "wyłączony – dostanie zmiany po włączeniu" : tu.Count > 0 ? (tu[0].Wysylam ? "⬇ pobiera " : "⬆ wysyła ") + (rr > 0 ? zz * 100 / rr : 0) + " %" : "✓ aktualny"; if (on && u.PrzezInternet) tb.Text += " · 🌍 przez internet"; tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
-                    if (u.W < Siec.Wersja && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50) { tb.Text = "⚠ starsza wersja – zaktualizuj Schowek"; tb.Foreground = Bad; }
+                    tb.Text = !on ? Tr("wyłączony – dostanie zmiany po włączeniu") : tu.Count > 0 ? (tu[0].Wysylam ? Tr("⬇ pobiera ") : Tr("⬆ wysyła ")) + (rr > 0 ? zz * 100 / rr : 0) + " %" : Tr("✓ aktualny"); if (on && u.PrzezInternet) tb.Text += Tr(" · 🌍 przez internet"); tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
+                    if (u.W < Siec.Wersja && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50) { tb.Text = Tr("⚠ starsza wersja – zaktualizuj Schowek"); tb.Foreground = Bad; }
                 }
             // parowanie (przyciski przebudowywane tylko przy zmianie - inaczej kliknięcie w trakcie przebudowy ginie)
             var sP = Siec.MaKlucz + "|" + Siec.Urzadzenia.IsEmpty; if (sP != sigP) { sigP = sP; parBox.Children.Clear();
             if (!Siec.MaKlucz || Siec.Urzadzenia.IsEmpty)   // niesparowany albo nie widać żadnego mojego komputera - parowanie na wierzchu
             {
-                parBox.Children.Add(Btn("➕ Dołącz do moich komputerów", () => { Parowanie.Dolacz(); hD.Text = "Szukam mojego komputera w sieci domowej…"; }, Accent, "Komputer sam znajdzie drugi w sieci domowej i poprosi o dołączenie – tam klikasz „Tak”"));
-                parBox.Children.Add(Txt(Siec.MaKlucz ? "   Nie widzę żadnego mojego komputera – włącz na nim Velivo Schowek." : "   Na drugim komputerze pojawi się prośba – kliknij „Tak”. Bez kodów.", 11.5, Dim));
+                parBox.Children.Add(Btn(Tr("➕ Dołącz do moich komputerów"), () => { Parowanie.Dolacz(); hD.Text = Tr("Szukam mojego komputera w sieci domowej…"); }, Accent, Tr("Komputer sam znajdzie drugi w sieci domowej i poprosi o dołączenie – tam klikasz „Tak”")));
+                parBox.Children.Add(Txt(Siec.MaKlucz ? Tr("   Nie widzę żadnego mojego komputera – włącz na nim Velivo Schowek.") : Tr("   Na drugim komputerze pojawi się prośba – kliknij „Tak”. Bez kodów."), 11.5, Dim));
             }
             }
             // zaproszenia
@@ -463,8 +463,8 @@ namespace VelivoSchowek
             foreach (var (id, n, od) in zl)
             {
                 var row = new DockPanel(); var bp = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(bp, Dock.Right);
-                bp.Children.Add(Btn("📂 Przyjmij – wybierz miejsce…", () => Przyjmij(id, n, od), Accent)); bp.Children.Add(Btn("Nie na tym komputerze", () => { Foldery.Odrzuc(id); Odswiez(); }));
-                row.Children.Add(bp); row.Children.Add(Txt(JestLustrem(od, id) ? "📨 " + od.Nazwa + " udostępnia lustro „" + n + "” – tu będzie jego kopia" : "📨 " + od.Nazwa + " udostępnia folder „" + n + "”", 13, Warn, true));
+                bp.Children.Add(Btn(Tr("📂 Przyjmij – wybierz miejsce…"), () => Przyjmij(id, n, od), Accent)); bp.Children.Add(Btn(Tr("Nie na tym komputerze"), () => { Foldery.Odrzuc(id); Odswiez(); }));
+                row.Children.Add(bp); row.Children.Add(Txt(JestLustrem(od, id) ? "📨 " + od.Nazwa + Tr(" udostępnia lustro „") + n + Tr("” – tu będzie jego kopia") : "📨 " + od.Nazwa + Tr(" udostępnia folder „") + n + "”", 13, Warn, true));
                 zapr.Children.Add(new Border { Background = B(0x1D, 0x1A, 0x10), BorderBrush = B(0x5A, 0x4A, 0x1A), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 2), Margin = new Thickness(0, 0, 0, 6), Child = row });
             }
             }
@@ -472,7 +472,7 @@ namespace VelivoSchowek
             List<Folder> fl; lock (Foldery.Zamek) fl = Foldery.Lista.ToList();
             var sF = string.Join("|", fl.Select(f => { Foldery.Problemy.TryGetValue(f.Id, out var a1); Foldery.Problemy.TryGetValue("miejsce|" + f.Id, out var a2); a2 += string.Concat(Foldery.Problemy.Where(kv => kv.Key.StartsWith("pol|" + f.Id + "|")).Select(kv => kv.Value)); var i1 = Foldery.Indeks(f); int c1; lock (Foldery.Zamek) c1 = i1.Count; Foldery.Problemy.TryGetValue("lustro|" + f.Id, out var a3); return f.Id + f.Sciezka + f.Wstrzymany + a1 + a2 + a3 + f.Zrodlo + f.Ostatnio / TimeSpan.TicksPerMinute + Siec.WSieci.Any(u => u.Id == f.Zrodlo) + c1 + tr.Count(x => x.Folder == f.Nazwa) + string.Join(",", Siec.WSieci.Where(u => u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa)); })) + zapr.Children.Count + wybranyId + string.Concat(tr.Select(x => x.Folder + (x.Rozmiar > 0 ? x.Zrobione * 20 / x.Rozmiar : 0)));
             if (sF != sigF) { sigF = sF; foldery.Children.Clear();
-            if (fl.Count == 0 && zapr.Children.Count == 0) foldery.Children.Add(Txt("Nie ma jeszcze wspólnego folderu. Kliknij „➕ Dodaj wspólny folder…” – może to być folder, który już ma pliki.", 12.5, Dim));
+            if (fl.Count == 0 && zapr.Children.Count == 0) foldery.Children.Add(Txt(Tr("Nie ma jeszcze wspólnego folderu. Kliknij „➕ Dodaj wspólny folder…” – może to być folder, który już ma pliki."), 12.5, Dim));
             foreach (var f in fl)
             {
                 var idx = Foldery.Indeks(f); int n; long b; lock (Foldery.Zamek) { n = idx.Values.Count(x => !x.D); b = idx.Values.Where(x => !x.D).Sum(x => x.S); }
@@ -481,48 +481,48 @@ namespace VelivoSchowek
                 if (pr == null) pr = Foldery.Problemy.Where(kv => kv.Key.StartsWith("pol|" + f.Id + "|")).Select(kv => kv.Value).FirstOrDefault();
                 if (pr == null) Foldery.Problemy.TryGetValue("lustro|" + f.Id, out pr);
                 var zrU = f.Lustro && !f.JestemZrodlem ? Siec.Urzadzenia.Values.FirstOrDefault(u => u.Id == f.Zrodlo) : null; bool zrOn = zrU != null && (DateTime.UtcNow - zrU.Widziany).TotalSeconds < 50;
-                var stan = f.Wstrzymany ? ("⏸ wstrzymany", Dim) : pr != null ? ("⚠ " + pr, Bad) : pm != null ? ("💽 " + pm, Bad) : tf.Count > 0 ? ("⬇ " + (tf.Sum(x => x.Rozmiar) > 0 ? tf.Sum(x => x.Zrobione) * 100 / tf.Sum(x => x.Rozmiar) : 0) + " %", Blue)
-                    : f.JestemZrodlem ? ("✓ źródło – obserwuję", Ok) : f.Lustro && !zrOn ? ("⏸ źródło wyłączone – kopia " + (f.Ostatnio > 0 ? "z " + Kiedy(new DateTime(f.Ostatnio, DateTimeKind.Utc).ToLocalTime()) : "jeszcze niepobrana"), Warn) : ("✓ aktualny", Ok);
+                var stan = f.Wstrzymany ? (Tr("⏸ wstrzymany"), Dim) : pr != null ? ("⚠ " + pr, Bad) : pm != null ? ("💽 " + pm, Bad) : tf.Count > 0 ? ("⬇ " + (tf.Sum(x => x.Rozmiar) > 0 ? tf.Sum(x => x.Zrobione) * 100 / tf.Sum(x => x.Rozmiar) : 0) + " %", Blue)
+                    : f.JestemZrodlem ? (Tr("✓ źródło – obserwuję"), Ok) : f.Lustro && !zrOn ? (Tr("⏸ źródło wyłączone – kopia ") + (f.Ostatnio > 0 ? "z " + Kiedy(new DateTime(f.Ostatnio, DateTimeKind.Utc).ToLocalTime()) : Tr("jeszcze niepobrana")), Warn) : (Tr("✓ aktualny"), Ok);
                 var row = new DockPanel();
                 var pr2 = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Dim, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420 }; pr2.Inlines.Add(f.Sciezka + " · "); pr2.Inlines.Add(new System.Windows.Documents.Run(stan.Item1) { Foreground = stan.Item2, FontWeight = FontWeights.SemiBold });
                 DockPanel.SetDock(pr2, Dock.Right); row.Children.Add(pr2);
                 var nm = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; nm.Inlines.Add(new System.Windows.Documents.Run((f.Lustro ? "🪞 " : "📁 ") + f.Nazwa) { FontWeight = FontWeights.SemiBold, Foreground = Fg });
                 if (f.Lustro)
                 {   // „lustro z NUCBOX → ten komputer, LAPTOP”
-                    string N(string id) => id == Siec.MojeId ? "ten komputer" : Siec.Urzadzenia.TryGetValue(id, out var uu) ? uu.Nazwa : "?";
-                    var cel = new List<string>(); if (!f.JestemZrodlem) cel.Add("ten komputer"); cel.AddRange(Siec.WSieci.Where(u => u.Id != f.Zrodlo && u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa));
-                    nm.Inlines.Add(new System.Windows.Documents.Run("  · lustro z ") { Foreground = Dim, FontSize = 12 }); nm.Inlines.Add(new System.Windows.Documents.Run(N(f.Zrodlo)) { FontWeight = FontWeights.SemiBold, Foreground = Fg, FontSize = 12 });
-                    nm.Inlines.Add(new System.Windows.Documents.Run(" → ") { Foreground = B(0x22, 0xB8, 0xD8), FontSize = 13 }); nm.Inlines.Add(new System.Windows.Documents.Run(cel.Count > 0 ? string.Join(", ", cel) : "cele teraz poza siecią") { Foreground = Fg, FontSize = 12 });
-                    nm.Inlines.Add(new System.Windows.Documents.Run(" · " + n + " plików, " + Foldery.Wielkosc(b)) { Foreground = Dim, FontSize = 12 });
+                    string N(string id) => id == Siec.MojeId ? Tr("ten komputer") : Siec.Urzadzenia.TryGetValue(id, out var uu) ? uu.Nazwa : "?";
+                    var cel = new List<string>(); if (!f.JestemZrodlem) cel.Add(Tr("ten komputer")); cel.AddRange(Siec.WSieci.Where(u => u.Id != f.Zrodlo && u.Foldery.Any(y => y["id"] as string == f.Id)).Select(u => u.Nazwa));
+                    nm.Inlines.Add(new System.Windows.Documents.Run(Tr("  · lustro z ")) { Foreground = Dim, FontSize = 12 }); nm.Inlines.Add(new System.Windows.Documents.Run(N(f.Zrodlo)) { FontWeight = FontWeights.SemiBold, Foreground = Fg, FontSize = 12 });
+                    nm.Inlines.Add(new System.Windows.Documents.Run(" → ") { Foreground = B(0x22, 0xB8, 0xD8), FontSize = 13 }); nm.Inlines.Add(new System.Windows.Documents.Run(cel.Count > 0 ? string.Join(", ", cel) : Tr("cele teraz poza siecią")) { Foreground = Fg, FontSize = 12 });
+                    nm.Inlines.Add(new System.Windows.Documents.Run(" · " + n + Tr(" plików, ") + Foldery.Wielkosc(b)) { Foreground = Dim, FontSize = 12 });
                 }
-                else nm.Inlines.Add(new System.Windows.Documents.Run("  · 🔁 w obie strony · " + (kto.Count + 1) + (kto.Count == 0 ? " komputer (inne teraz poza siecią)" : " komputery: " + Siec.MojaNazwa + ", " + string.Join(", ", kto)) + " · " + n + " plików, " + Foldery.Wielkosc(b)) { Foreground = Dim, FontSize = 12 });
+                else nm.Inlines.Add(new System.Windows.Documents.Run(Tr("  · 🔁 w obie strony · ") + (kto.Count + 1) + (kto.Count == 0 ? Tr(" komputer (inne teraz poza siecią)") : " komputery: " + Siec.MojaNazwa + ", " + string.Join(", ", kto)) + " · " + n + Tr(" plików, ") + Foldery.Wielkosc(b)) { Foreground = Dim, FontSize = 12 });
                 row.Children.Add(nm);
                 var fid = f.Id; var bd = new Border { Background = fid == wybranyId ? B(0x22, 0x30, 0x4A) : Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 9, 10, 9), Margin = new Thickness(0, 0, 0, 6), Child = row, Cursor = Cursors.Hand, ToolTip = pr ?? pm ?? f.Sciezka };
                 bd.MouseLeftButtonUp += (a, e) => { wybranyId = fid; sigF = null; Odswiez(); };
                 bd.MouseLeftButtonDown += (a, e) => { if (e.ClickCount == 2) Uruchom(f.Sciezka); };
                 var cm = Menu_(); void Mi(string h, Action ac) { var mi = new MenuItem { Header = h, Style = PozycjaMenu() }; mi.Click += (o, e) => ac(); cm.Items.Add(mi); }
-                Mi("📁 Otwórz", () => Uruchom(f.Sciezka)); Mi(f.Wstrzymany ? "▶ Wznów ten folder" : "⏸ Wstrzymaj ten folder", () => { f.Wstrzymany = !f.Wstrzymany; Foldery.Zapisz(); Foldery.Popchnij(); sigF = null; Odswiez(); });
-                Mi("🗑 Kosz (30 dni)", () => { var k = Path.Combine(Foldery.KoszDir, f.Nazwa); Directory.CreateDirectory(k); Uruchom(k); });
-                if (f.Lustro && !f.JestemZrodlem) Mi("🪞 Zamień kierunek – ten komputer źródłem…", () => Kierunek(f, Siec.MojeId));
-                if (f.Lustro) Mi("🔁 Zrób z tego wspólny folder (w obie strony)…", () => Kierunek(f, null)); else Mi("🪞 Zrób lustro – ten komputer źródłem…", () => Kierunek(f, Siec.MojeId));
-                Mi("📂 Zmień miejsce na tym komputerze…", () => ZmienMiejsce(f)); Mi("✕ Przestań udostępniać (pliki zostają)", () => Przestan(f)); bd.ContextMenu = cm;
+                Mi(Tr("📁 Otwórz"), () => Uruchom(f.Sciezka)); Mi(f.Wstrzymany ? Tr("▶ Wznów ten folder") : Tr("⏸ Wstrzymaj ten folder"), () => { f.Wstrzymany = !f.Wstrzymany; Foldery.Zapisz(); Foldery.Popchnij(); sigF = null; Odswiez(); });
+                Mi(Tr("🗑 Kosz (30 dni)"), () => { var k = Path.Combine(Foldery.KoszDir, f.Nazwa); Directory.CreateDirectory(k); Uruchom(k); });
+                if (f.Lustro && !f.JestemZrodlem) Mi(Tr("🪞 Zamień kierunek – ten komputer źródłem…"), () => Kierunek(f, Siec.MojeId));
+                if (f.Lustro) Mi(Tr("🔁 Zrób z tego wspólny folder (w obie strony)…"), () => Kierunek(f, null)); else Mi(Tr("🪞 Zrób lustro – ten komputer źródłem…"), () => Kierunek(f, Siec.MojeId));
+                Mi(Tr("📂 Zmień miejsce na tym komputerze…"), () => ZmienMiejsce(f)); Mi(Tr("✕ Przestań udostępniać (pliki zostają)"), () => Przestan(f)); bd.ContextMenu = cm;
                 foldery.Children.Add(bd);
             }
             }
             // 📄 tabela plików jak w makiecie: w drodze (z paskiem) i ostatnie - Plik | Wielkość | Zmieniony | Skąd | Stan
             transfery.Children.Clear();
-            transfery.Children.Add(Rzad(Txt("Plik", 11.5, Dim, true), Txt("Wielkość", 11.5, Dim, true), Txt("Zmieniony", 11.5, Dim, true), Txt("Skąd", 11.5, Dim, true), Txt("Stan", 11.5, Dim, true), false));
+            transfery.Children.Add(Rzad(Txt(Tr("Plik"), 11.5, Dim, true), Txt(Tr("Wielkość"), 11.5, Dim, true), Txt(Tr("Zmieniony"), 11.5, Dim, true), Txt(Tr("Skąd"), 11.5, Dim, true), Txt(Tr("Stan"), 11.5, Dim, true), false));
             foreach (var x in tr)
             {
                 var pct = x.Rozmiar > 0 ? x.Zrobione * 100 / x.Rozmiar : 0;
-                var st = new StackPanel(); st.Children.Add(Pill((x.Wysylam ? "⬆ wysyłam do " : "⬇ pobieram z ") + x.Kto + " " + pct + " %", B(0x1E, 0x2A, 0x4A), Blue));
+                var st = new StackPanel(); st.Children.Add(Pill((x.Wysylam ? Tr("⬆ wysyłam do ") : Tr("⬇ pobieram z ")) + x.Kto + " " + pct + " %", B(0x1E, 0x2A, 0x4A), Blue));
                 st.Children.Add(new Border { Height = 5, Width = 140, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = Field, Margin = new Thickness(0, 3, 0, 0), Child = new Border { Height = 5, Width = 140 * pct / 100.0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = B(0x38, 0xBD, 0xF8) } });
                 transfery.Children.Add(Rzad(Txt(Ikona(x.P) + " " + x.P, 12.5), Txt(Foldery.Wielkosc(x.Rozmiar), 12.5), Txt("teraz", 12.5), Txt(x.Wysylam ? Siec.MojaNazwa : x.Kto, 12.5), st, true));
             }
             foreach (var zd in Foldery.Ostatnie.Reverse().Take(15))
                 transfery.Children.Add(Rzad(Txt(Ikona(zd.Plik) + " " + zd.Plik, 12.5), Txt(Foldery.Wielkosc(zd.Rozmiar), 12.5), Txt(Kiedy(zd.Czas), 12.5), Txt(zd.Skad, 12.5),
-                    zd.Stan == "konflikt" ? Pill("⚠ zmieniony na 2 komputerach – obie wersje zostały", B(0x3A, 0x2E, 0x10), Warn) : zd.Stan == "kosz" ? Pill("🗑 usunięty – w Koszu 30 dni", B(0x23, 0x2A, 0x37), Dim) : Pill("✓ wszędzie", B(0x14, 0x32, 0x1F), Ok), true));
-            if (tr.Count == 0 && Foldery.Ostatnie.IsEmpty) transfery.Children.Add(Txt("Jeszcze nic nie przesłano – wrzuć plik do wspólnego folderu.", 12, Dim));
+                    zd.Stan == "konflikt" ? Pill(Tr("⚠ zmieniony na 2 komputerach – obie wersje zostały"), B(0x3A, 0x2E, 0x10), Warn) : zd.Stan == "kosz" ? Pill(Tr("🗑 usunięty – w Koszu 30 dni"), B(0x23, 0x2A, 0x37), Dim) : Pill(Tr("✓ wszędzie"), B(0x14, 0x32, 0x1F), Ok), true));
+            if (tr.Count == 0 && Foldery.Ostatnie.IsEmpty) transfery.Children.Add(Txt(Tr("Jeszcze nic nie przesłano – wrzuć plik do wspólnego folderu."), 12, Dim));
 
         }
         TextBlock strefaIk, strefaT1, strefaT2; System.Windows.Shapes.Rectangle ramka; StackPanel kopie;
@@ -531,24 +531,24 @@ namespace VelivoSchowek
         List<Folder> Docelowe() { lock (Foldery.Zamek) return Foldery.Lista.Where(f => !f.Wstrzymany && Directory.Exists(f.Sciezka) && (!f.Lustro || f.JestemZrodlem)).ToList(); }   // kopia lustra (cel) - nie: lustro cofnęłoby plik do Kosza
         void Strefa(string[] pl)
         {
-            var fl = Docelowe(); var cel = fl.Count == 1 ? "do wspólnego folderu „" + fl[0].Nazwa + "”" : fl.Count > 1 ? "do wspólnego folderu (zapytam, do którego – są " + fl.Count + ")" : "na moje komputery (Pobrane\\Velivo Schowek) – nie ma jeszcze wspólnego folderu";
+            var fl = Docelowe(); var cel = fl.Count == 1 ? Tr("do wspólnego folderu „") + fl[0].Nazwa + "”" : fl.Count > 1 ? Tr("do wspólnego folderu (zapytam, do którego – są ") + fl.Count + ")" : Tr("na moje komputery (Pobrane\\Velivo Schowek) – nie ma jeszcze wspólnego folderu");
             if (pl != null)
             {
                 long b = 0; int n = 0; foreach (var p in pl) try { if (Directory.Exists(p)) foreach (var f in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories)) { n++; b += new FileInfo(f).Length; } else { n++; b += new FileInfo(p).Length; } } catch (Exception) { }
-                strefaIk.Text = "📥"; strefaT1.Text = "Puść – skopiuję " + cel; strefaT2.Text = n + (n == 1 ? " plik" : n < 5 ? " pliki" : " plików") + " · " + Foldery.Wielkosc(b); strefaT2.Foreground = B(0xBF, 0xEF, 0xFF);
+                strefaIk.Text = "📥"; strefaT1.Text = Tr("Puść – skopiuję ") + cel; strefaT2.Text = n + (n == 1 ? " plik" : n < 5 ? " pliki" : Tr(" plików")) + " · " + Foldery.Wielkosc(b); strefaT2.Foreground = B(0xBF, 0xEF, 0xFF);
                 ramka.Stroke = B(0x22, 0xB8, 0xD8); ramka.Fill = B(0x14, 0x2A, 0x33); return;
             }
             bool leci = Foldery.Trwa.Values.Any(x => x.Folder == "Schowek" && x.Wysylam);
-            strefaIk.Text = "📤"; strefaT1.Text = leci ? "Przeciągnij kolejne – dołączą do kolejki" : "Przeciągnij tutaj pliki lub foldery";
+            strefaIk.Text = "📤"; strefaT1.Text = leci ? Tr("Przeciągnij kolejne – dołączą do kolejki") : Tr("Przeciągnij tutaj pliki lub foldery");
             var kto = Siec.WSieci.Select(u => u.Nazwa).ToList();
-            strefaT2.Text = "skopiuję " + cel + (fl.Count > 0 ? " – trafią na: " + (kto.Count > 0 ? string.Join(", ", kto) : "moje komputery, gdy się włączą") : "") + " · albo kliknij, aby wybrać"; strefaT2.Foreground = Dim;
+            strefaT2.Text = Tr("skopiuję ") + cel + (fl.Count > 0 ? Tr(" – trafią na: ") + (kto.Count > 0 ? string.Join(", ", kto) : Tr("moje komputery, gdy się włączą")) : "") + Tr(" · albo kliknij, aby wybrać"); strefaT2.Foreground = Dim;
             ramka.Stroke = B(0x3A, 0x42, 0x52); ramka.Fill = Field;
         }
         void Wyslij(string[] pl)
         {
             var fl = Docelowe();
-            if (fl.Count == 0) { if (!Siec.WSieci.Any()) { Dymek("⚠ Nie skopiowano", "Nie ma wspólnego folderu, a żaden z moich komputerów nie jest teraz w sieci."); return; } foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } return; }
-            var cel = fl.Count == 1 ? fl[0] : WybierzFolder(fl, pl.Length == 1 ? Path.GetFileName(pl[0].TrimEnd('\\')) : pl.Length + " elementów");
+            if (fl.Count == 0) { if (!Siec.WSieci.Any()) { Dymek(Tr("⚠ Nie skopiowano"), Tr("Nie ma wspólnego folderu, a żaden z moich komputerów nie jest teraz w sieci.")); return; } foreach (var f in pl) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } return; }
+            var cel = fl.Count == 1 ? fl[0] : WybierzFolder(fl, pl.Length == 1 ? Path.GetFileName(pl[0].TrimEnd('\\')) : pl.Length + Tr(" elementów"));
             if (cel == null) return;
             Task.Run(() => DoFolderu(cel, pl));
         }
@@ -556,9 +556,9 @@ namespace VelivoSchowek
         Folder WybierzFolder(List<Folder> fl, string co)
         {
             Folder wyb = null; var w = new Window { Title = "Velivo Schowek", SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = win, Background = Bg, ShowInTaskbar = false };
-            var sp = new StackPanel { Margin = new Thickness(16), MinWidth = 380 }; sp.Children.Add(Txt("📁 Do którego wspólnego folderu?", 15, Fg, true)); sp.Children.Add(Txt(co, 12, Dim)); sp.Children.Add(new Border { Height = 8 });
+            var sp = new StackPanel { Margin = new Thickness(16), MinWidth = 380 }; sp.Children.Add(Txt(Tr("📁 Do którego wspólnego folderu?"), 15, Fg, true)); sp.Children.Add(Txt(co, 12, Dim)); sp.Children.Add(new Border { Height = 8 });
             foreach (var f in fl) { var ff = f; var b = Btn("📁 " + f.Nazwa + "   ·   " + f.Sciezka, () => { wyb = ff; w.Close(); }); b.HorizontalContentAlignment = HorizontalAlignment.Left; sp.Children.Add(b); }
-            sp.Children.Add(Btn("Anuluj", () => w.Close())); w.Content = sp; w.ShowDialog(); return wyb;
+            sp.Children.Add(Btn(Tr("Anuluj"), () => w.Close())); w.Content = sp; w.ShowDialog(); return wyb;
         }
         // kopia do wspólnego folderu z postępem (wiersz pod strefą); synchronizacja zaniesie ją na moje komputery
         void DoFolderu(Folder f, string[] pl)
@@ -587,10 +587,10 @@ namespace VelivoSchowek
                     finally { Foldery.Trwa.TryRemove(key, out _); Foldery.Pracuje = !Foldery.Trwa.IsEmpty; }
                     ok.Add(nazwa); Kopiuj.Gotowe.Enqueue(Tuple.Create(nazwa, "„" + f.Nazwa + "”", true));
                 }
-                catch (Exception ex) { Log.Pisz("do folderu " + f.Nazwa + ": " + ex.Message); Kopiuj.Gotowe.Enqueue(Tuple.Create(nazwa, "„" + f.Nazwa + "” – " + ex.Message, false)); }
+                catch (Exception ex) { Log.Pisz(Tr("do folderu ") + f.Nazwa + ": " + ex.Message); Kopiuj.Gotowe.Enqueue(Tuple.Create(nazwa, "„" + f.Nazwa + "” – " + ex.Message, false)); }
             }
             Foldery.Popchnij();
-            if (ok.Count > 0) win.Dispatcher.BeginInvoke(new Action(() => Dymek("✅ Skopiowano do „" + f.Nazwa + "”", string.Join(", ", ok.Take(3)) + (ok.Count > 3 ? " i " + (ok.Count - 3) + " więcej" : "") + " – synchronizacja zaniesie na: " + (Siec.WSieci.Any() ? string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)) : "moje komputery, gdy się włączą"))));
+            if (ok.Count > 0) win.Dispatcher.BeginInvoke(new Action(() => Dymek(Tr("✅ Skopiowano do „") + f.Nazwa + "”", string.Join(", ", ok.Take(3)) + (ok.Count > 3 ? " i " + (ok.Count - 3) + Tr(" więcej") : "") + Tr(" – synchronizacja zaniesie na: ") + (Siec.WSieci.Any() ? string.Join(", ", Siec.WSieci.Select(u => u.Nazwa)) : Tr("moje komputery, gdy się włączą")))));
         }
         // postęp kopiowania pod strefą: każdy plik → każdy komputer, potem „✓ skopiowano”
         void Kopie()
@@ -605,21 +605,21 @@ namespace VelivoSchowek
                 sp.Children.Add(new Border { Width = 150, Height = 5, CornerRadius = new CornerRadius(3), Background = Field, Margin = new Thickness(0, 3, 0, 0), Child = new Border { Width = 150 * pct / 100.0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3), Background = B(0x38, 0xBD, 0xF8) } });
                 kopie.Children.Add(R(Ikona(x.P) + " " + x.P + " → " + x.Kto, sp));
             }
-            foreach (var g in Kopiuj.Gotowe.Reverse().Take(4)) kopie.Children.Add(R(Ikona(g.Item1) + " " + g.Item1 + " → " + g.Item2, Txt(g.Item3 ? "✓ skopiowano" : "⚠ nie udało się", 12.5, g.Item3 ? Ok : Bad)));
+            foreach (var g in Kopiuj.Gotowe.Reverse().Take(4)) kopie.Children.Add(R(Ikona(g.Item1) + " " + g.Item1 + " → " + g.Item2, Txt(g.Item3 ? Tr("✓ skopiowano") : Tr("⚠ nie udało się"), 12.5, g.Item3 ? Ok : Bad)));
         }
         string sigP, sigZ, sigF; Border kStan, kPliki, kDroga; readonly HashSet<string> zgloszone = new HashSet<string>();
         long ostZ; DateTime ostT = DateTime.Now; double predkosc;   // bajty/s - średnia krocząca
         static void KafelTxt(Border k, string big, Brush c, string small) { k.Child = new StackPanel { Children = { Txt(big, 17, c, true), Txt(small, 11.5, Dim) } }; }
         void Kafelki()
         {
-            var (t, d, c) = Stan(); KafelTxt(kStan, t.Replace("Velivo Schowek · ", "").Replace("Synchronizuję – ", "Synchronizuję: "), c, d);
+            var (t, d, c) = Stan(); KafelTxt(kStan, t.Replace("Velivo Schowek · ", "").Replace("Synchronizuję – ", Tr("Synchronizuję: ")), c, d);
             List<Folder> fl; lock (Foldery.Zamek) fl = Foldery.Lista.ToList(); int n = 0; long b = 0; var dyski = new SortedDictionary<string, long>();
             foreach (var f in fl) { var i = Foldery.Indeks(f); lock (Foldery.Zamek) { n += i.Values.Count(x => !x.D); b += i.Values.Where(x => !x.D).Sum(x => x.S); } try { var r = Path.GetPathRoot(Path.GetFullPath(f.Sciezka)); if (!dyski.ContainsKey(r)) dyski[r] = new DriveInfo(r).AvailableFreeSpace; } catch (Exception) { } }
-            KafelTxt(kPliki, n.ToString("N0") + " plików · " + Foldery.Wielkosc(b), Fg, fl.Count + (fl.Count == 1 ? " wspólny folder" : " wspólne foldery") + (dyski.Count > 0 ? " · wolne: " + string.Join(", ", dyski.Select(x => x.Key.TrimEnd('\\') + " " + Foldery.Wielkosc(x.Value))) : ""));
+            KafelTxt(kPliki, n.ToString("N0") + Tr(" plików · ") + Foldery.Wielkosc(b), Fg, fl.Count + (fl.Count == 1 ? Tr(" wspólny folder") : Tr(" wspólne foldery")) + (dyski.Count > 0 ? Tr(" · wolne: ") + string.Join(", ", dyski.Select(x => x.Key.TrimEnd('\\') + " " + Foldery.Wielkosc(x.Value))) : ""));
             var tr = Foldery.Trwa.Values.ToList(); long z = tr.Sum(x => x.Zrobione), r2 = tr.Sum(x => x.Rozmiar); var dt = (DateTime.Now - ostT).TotalSeconds;
             if (dt >= 1) { var v = Math.Max(0, (z - ostZ) / dt); predkosc = tr.Count == 0 ? 0 : predkosc <= 0 ? v : predkosc * 0.7 + v * 0.3; ostZ = z; ostT = DateTime.Now; }
-            if (tr.Count == 0) KafelTxt(kDroga, "Nic w drodze", Dim, Foldery.Ostatnie.Count > 0 ? "ostatnio: " + Foldery.Ostatnie.Reverse().First().Plik + " (" + Foldery.Ostatnie.Reverse().First().Czas.ToString("HH:mm") + ")" : "pliki i schowek przesyłane od razu po zmianie");
-            else { var eta = predkosc > 1 ? TimeSpan.FromSeconds((r2 - z) / predkosc) : TimeSpan.Zero; KafelTxt(kDroga, tr.Count + " w drodze", Blue, Foldery.Wielkosc(r2 - z) + " zostało · " + (predkosc > 1 ? Foldery.Wielkosc((long)predkosc) + "/s · ok. " + (eta.TotalMinutes >= 1 ? (int)eta.TotalMinutes + " min" : (int)eta.TotalSeconds + " s") : "liczę prędkość…")); }
+            if (tr.Count == 0) KafelTxt(kDroga, Tr("Nic w drodze"), Dim, Foldery.Ostatnie.Count > 0 ? "ostatnio: " + Foldery.Ostatnie.Reverse().First().Plik + " (" + Foldery.Ostatnie.Reverse().First().Czas.ToString("HH:mm") + ")" : Tr("pliki i schowek przesyłane od razu po zmianie"));
+            else { var eta = predkosc > 1 ? TimeSpan.FromSeconds((r2 - z) / predkosc) : TimeSpan.Zero; KafelTxt(kDroga, tr.Count + Tr(" w drodze"), Blue, Foldery.Wielkosc(r2 - z) + Tr(" zostało · ") + (predkosc > 1 ? Foldery.Wielkosc((long)predkosc) + "/s · ok. " + (eta.TotalMinutes >= 1 ? (int)eta.TotalMinutes + " min" : (int)eta.TotalSeconds + " s") : Tr("liczę prędkość…"))); }
         }
         static Grid Rzad(UIElement a, UIElement b, UIElement c, UIElement d, UIElement e, bool linia)
         {
@@ -631,7 +631,7 @@ namespace VelivoSchowek
         }
         static Border Pill(string t, Brush bg, Brush fg) => new Border { Background = bg, CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 4), Child = new TextBlock { Text = t, Foreground = fg, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis } };
         static string Ikona(string p) { var e = Path.GetExtension(p).ToLowerInvariant(); return e == ".iso" || e == ".zip" || e == ".7z" || e == ".rar" ? "📦" : e == ".jpg" || e == ".png" || e == ".jpeg" || e == ".gif" || e == ".heic" ? "🖼" : e == ".txt" || e == ".md" ? "📝" : e == ".song" || e == ".wav" || e == ".mp3" || e == ".flac" ? "🎛" : e == ".mp4" || e == ".mkv" ? "🎞" : "📄"; }
-        static string Kiedy(DateTime d) { var x = DateTime.Now - d; return x.TotalMinutes < 1 ? "przed chwilą" : x.TotalHours < 1 ? (int)x.TotalMinutes + " min temu" : d.Date == DateTime.Today ? "dziś " + d.ToString("HH:mm") : d.ToString("d MMM HH:mm"); }
+        static string Kiedy(DateTime d) { var x = DateTime.Now - d; return x.TotalMinutes < 1 ? Tr("przed chwilą") : x.TotalHours < 1 ? (int)x.TotalMinutes + Tr(" min temu") : d.Date == DateTime.Today ? Tr("dziś ") + d.ToString("HH:mm") : d.ToString("d MMM HH:mm"); }
         string sigU; readonly Dictionary<string, TextBlock> chipy = new Dictionary<string, TextBlock>();
         Border Chip(string t, string d, Brush c, double op, string klucz)
         {
@@ -650,13 +650,13 @@ namespace VelivoSchowek
         string wybranyId;
         Folder Wybrany()
         {
-            lock (Foldery.Zamek) { var f = Foldery.Lista.FirstOrDefault(x => x.Id == wybranyId) ?? (Foldery.Lista.Count == 1 ? Foldery.Lista[0] : null); if (f == null) MessageBox.Show(win, "Najpierw kliknij folder na liście.", "Velivo Schowek"); return f; }
+            lock (Foldery.Zamek) { var f = Foldery.Lista.FirstOrDefault(x => x.Id == wybranyId) ?? (Foldery.Lista.Count == 1 ? Foldery.Lista[0] : null); if (f == null) MessageBox.Show(win, Tr("Najpierw kliknij folder na liście."), "Velivo Schowek"); return f; }
         }
         // 🪞 kierunek: ten komputer źródłem albo wspólny folder - na wszystkich (nowszy kierunek wygrywa); pytanie, bo cele dostaną dokładną kopię
         void Kierunek(Folder f, string zrodlo)
         {
-            var pyt = zrodlo == null ? "„" + f.Nazwa + "” ma być wspólnym folderem (zmiany w obie strony na każdym komputerze)?\n\nNic nie zostanie usunięte – brakujące pliki dojdą w obie strony."
-                : "Ten komputer (" + Siec.MojaNazwa + ") ma być źródłem lustra „" + f.Nazwa + "”?\n\nPozostałe komputery staną się dokładną kopią tego folderu: to, czego tu nie ma, pójdzie u nich do Kosza (30 dni), a ich zmiany zostaną cofnięte do wersji stąd.";
+            var pyt = zrodlo == null ? "„" + f.Nazwa + Tr("” ma być wspólnym folderem (zmiany w obie strony na każdym komputerze)?\n\nNic nie zostanie usunięte – brakujące pliki dojdą w obie strony.")
+                : Tr("Ten komputer (") + Siec.MojaNazwa + Tr(") ma być źródłem lustra „") + f.Nazwa + Tr("”?\n\nPozostałe komputery staną się dokładną kopią tego folderu: to, czego tu nie ma, pójdzie u nich do Kosza (30 dni), a ich zmiany zostaną cofnięte do wersji stąd.");
             if (MessageBox.Show(win, pyt, "Velivo Schowek", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             lock (Foldery.Zamek) { f.Zrodlo = zrodlo; f.ZrodloOd = DateTime.UtcNow.Ticks; f.Cele = null; f.Wersja = DateTime.UtcNow.Ticks; }
             Foldery.Zapisz(); Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); sigF = null; Odswiez();
@@ -664,7 +664,7 @@ namespace VelivoSchowek
         void ZmienMiejsce(Folder f) { var p = WybierzMiejsce(f.Nazwa); if (p != null) { f.Sciezka = p; Foldery.ZapomnijIndeks(f); Foldery.Problemy.TryRemove(f.Id, out _); Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); sigF = null; Odswiez(); } }
         void Przestan(Folder f)
         {
-            if (MessageBox.Show(win, "Przestać synchronizować folder „" + f.Nazwa + "” na tym komputerze?\n\nPliki zostają na dysku, pozostałe komputery dalej mają swoje kopie.", "Velivo Schowek", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(win, Tr("Przestać synchronizować folder „") + f.Nazwa + Tr("” na tym komputerze?\n\nPliki zostają na dysku, pozostałe komputery dalej mają swoje kopie."), "Velivo Schowek", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             lock (Foldery.Zamek) Foldery.Lista.Remove(f); Foldery.Odrzuc(f.Id); Foldery.ZapomnijIndeks(f); Foldery.Zapisz(); Obserwuj(); sigF = null; Odswiez();
         }
 
@@ -673,18 +673,18 @@ namespace VelivoSchowek
         {
             var w = new Window { Title = "Velivo Schowek – nowy folder", SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = win, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13, ShowInTaskbar = false };
             var sp = new StackPanel { Margin = new Thickness(16), Width = 540 };
-            sp.Children.Add(Txt("📁 Nowy folder w Velivo Schowek", 16, Fg, true)); sp.Children.Add(Txt("Wybierz, jak folder ma działać. Możesz to zmienić później (prawy przycisk na folderze).", 12, Dim));
+            sp.Children.Add(Txt(Tr("📁 Nowy folder w Velivo Schowek"), 16, Fg, true)); sp.Children.Add(Txt(Tr("Wybierz, jak folder ma działać. Możesz to zmienić później (prawy przycisk na folderze)."), 12, Dim));
             bool lustro = false; string sciezka = null;
             Border Opcja(string t, string o) { var b = new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 9, 11, 9), Margin = new Thickness(0, 6, 0, 0), Cursor = Cursors.Hand, Child = new StackPanel { Children = { Txt(t, 13.5, Fg, true), Txt(o, 12, Dim) } } }; sp.Children.Add(b); return b; }
-            var oW = Opcja("🔁 Wspólny folder", "Te same pliki na każdym komputerze – zmiany w obie strony.");
-            var oL = Opcja("🪞 Lustro (kopia lustrzana)", "Ten komputer to źródło (prawda). Cele są jego dokładną kopią: nowe i zmienione pliki dochodzą same, a to, czego nie ma w źródle, idzie do Kosza celu (30 dni).");
+            var oW = Opcja(Tr("🔁 Wspólny folder"), Tr("Te same pliki na każdym komputerze – zmiany w obie strony."));
+            var oL = Opcja(Tr("🪞 Lustro (kopia lustrzana)"), Tr("Ten komputer to źródło (prawda). Cele są jego dokładną kopią: nowe i zmienione pliki dochodzą same, a to, czego nie ma w źródle, idzie do Kosza celu (30 dni)."));
             var karta = new StackPanel(); sp.Children.Add(new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, 10, 0, 0), Child = karta });
             Grid Pole(string etykieta, UIElement c) { var g = new Grid { Margin = new Thickness(0, 5, 0, 0) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) }); g.ColumnDefinitions.Add(new ColumnDefinition()); var l = Txt(etykieta, 12.5, Dim); l.VerticalAlignment = VerticalAlignment.Top; l.Margin = new Thickness(0, 5, 0, 0); g.Children.Add(l); Grid.SetColumn(c as FrameworkElement, 1); g.Children.Add(c); karta.Children.Add(g); return g; }
-            var sciezkaT = Txt("(wybierz folder)", 13, Fg); sciezkaT.TextWrapping = TextWrapping.NoWrap; sciezkaT.TextTrimming = TextTrimming.CharacterEllipsis;   // bez TextBox - bez systemowej ramki po najechaniu
-            var wyb = Btn("Wybierz…", () => { using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Folder, który ma być na moich komputerach (może mieć już pliki)" }) { if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return; if (Foldery.NiedozwolonyRoot(d.SelectedPath) is string zly) { MessageBox.Show(w, zly.Replace(" (⋯ → Zmień miejsce)", ""), "Velivo Schowek"); return; } sciezka = d.SelectedPath; sciezkaT.Text = sciezka; } });
+            var sciezkaT = Txt(Tr("(wybierz folder)"), 13, Fg); sciezkaT.TextWrapping = TextWrapping.NoWrap; sciezkaT.TextTrimming = TextTrimming.CharacterEllipsis;   // bez TextBox - bez systemowej ramki po najechaniu
+            var wyb = Btn(Tr("Wybierz…"), () => { using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = Tr("Folder, który ma być na moich komputerach (może mieć już pliki)") }) { if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return; if (Foldery.NiedozwolonyRoot(d.SelectedPath) is string zly) { MessageBox.Show(w, zly.Replace(" (⋯ → Zmień miejsce)", ""), "Velivo Schowek"); return; } sciezka = d.SelectedPath; sciezkaT.Text = sciezka; } });
             wyb.Margin = new Thickness(6, 0, 0, 0); var dp = new DockPanel(); DockPanel.SetDock(wyb, Dock.Right); dp.Children.Add(wyb); dp.Children.Add(new Border { Background = Field, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 4, 6, 4), Child = sciezkaT });
-            var pFolder = Pole("Folder", dp);
-            var pZr = Pole("Źródło (prawda)", new Border { Background = Field, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 4, 6, 4), Child = Txt("🖥 " + Siec.MojaNazwa + " (ten komputer)", 13) });
+            var pFolder = Pole(Tr("Folder"), dp);
+            var pZr = Pole(Tr("Źródło (prawda)"), new Border { Background = Field, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 4, 6, 4), Child = Txt("🖥 " + Siec.MojaNazwa + Tr(" (ten komputer)"), 13) });
             // cele: moje komputery ze stanem słowami; własne pole zaznaczenia (bez szablonu Windows)
             var cele = new StackPanel(); var wybrane = new HashSet<string>();
             foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId).OrderBy(x => x.Nazwa))
@@ -693,31 +693,31 @@ namespace VelivoSchowek
                 var znak = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 8, 0), Child = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = B(0x01, 0x12, 0x22) } };
                 void Rysuj() { bool z = wybrane.Contains(id); znak.Background = z ? B(0x22, 0xB8, 0xD8) : Brushes.Transparent; znak.BorderBrush = z ? B(0x22, 0xB8, 0xD8) : Dim; ((TextBlock)znak.Child).Text = z ? "✓" : ""; }
                 Rysuj();
-                var opis = Txt(!on ? "wyłączony – dostanie po włączeniu" : u.PrzezInternet ? "teraz poza domem – dostanie przez internet" : "miejsce wybierze na swoim komputerze", 11.5, Dim); opis.HorizontalAlignment = HorizontalAlignment.Right;
+                var opis = Txt(!on ? Tr("wyłączony – dostanie po włączeniu") : u.PrzezInternet ? Tr("teraz poza domem – dostanie przez internet") : Tr("miejsce wybierze na swoim komputerze"), 11.5, Dim); opis.HorizontalAlignment = HorizontalAlignment.Right;
                 var rz = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Background = Brushes.Transparent, Cursor = Cursors.Hand }; DockPanel.SetDock(znak, Dock.Left); rz.Children.Add(znak); DockPanel.SetDock(opis, Dock.Right); rz.Children.Add(opis); rz.Children.Add(Txt("🖥 " + u.Nazwa, 13));
                 rz.MouseLeftButtonUp += (a, e) => { if (!wybrane.Remove(id)) wybrane.Add(id); Rysuj(); };
                 rz.MouseEnter += (a, e) => rz.Background = Hover; rz.MouseLeave += (a, e) => rz.Background = Brushes.Transparent;
                 cele.Children.Add(rz);
             }
-            if (cele.Children.Count == 0) cele.Children.Add(Txt("Nie znam jeszcze innych moich komputerów – sparuj je (⚙ Ustawienia). Lustro dostanie każdy mój komputer.", 12, Dim));
-            var pCele = Pole("Cele (kopie)", cele);
+            if (cele.Children.Count == 0) cele.Children.Add(Txt(Tr("Nie znam jeszcze innych moich komputerów – sparuj je (⚙ Ustawienia). Lustro dostanie każdy mój komputer."), 12, Dim));
+            var pCele = Pole(Tr("Cele (kopie)"), cele);
             var przyciski = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) }; sp.Children.Add(przyciski);
             Button utworz = null;
             void Pokaz_() { oL.Background = lustro ? Velivo.VelivoTlo.Zaznaczone : Brushes.Transparent; oL.BorderBrush = lustro ? B(0x6E, 0x61, 0xC9) : Line; oW.Background = !lustro ? Velivo.VelivoTlo.Zaznaczone : Brushes.Transparent; oW.BorderBrush = !lustro ? B(0x6E, 0x61, 0xC9) : Line;
-                pZr.Visibility = pCele.Visibility = lustro ? Visibility.Visible : Visibility.Collapsed; ((TextBlock)pFolder.Children[0]).Text = lustro ? "Folder źródła" : "Folder"; if (utworz != null) utworz.Content = lustro ? "🪞 Utwórz lustro" : "📁 Utwórz wspólny folder"; }
+                pZr.Visibility = pCele.Visibility = lustro ? Visibility.Visible : Visibility.Collapsed; ((TextBlock)pFolder.Children[0]).Text = lustro ? Tr("Folder źródła") : Tr("Folder"); if (utworz != null) utworz.Content = lustro ? Tr("🪞 Utwórz lustro") : Tr("📁 Utwórz wspólny folder"); }
             oW.MouseLeftButtonUp += (a, e) => { lustro = false; Pokaz_(); }; oL.MouseLeftButtonUp += (a, e) => { lustro = true; Pokaz_(); };
             foreach (var (o, l_) in new[] { (oW, false), (oL, true) }) { var oo = o; var ll = l_; oo.MouseEnter += (a, e) => { if (lustro != ll) oo.Background = Hover; }; oo.MouseLeave += (a, e) => Pokaz_(); }   // najechanie: kolor Velivo, nie biały Windows
             utworz = Btn("", () =>
             {
-                if (sciezka == null) { MessageBox.Show(w, "Najpierw wybierz folder (przycisk „Wybierz…”).", "Velivo Schowek"); return; }
+                if (sciezka == null) { MessageBox.Show(w, Tr("Najpierw wybierz folder (przycisk „Wybierz…”)."), "Velivo Schowek"); return; }
                 var f = new Folder { Id = Guid.NewGuid().ToString("N"), Nazwa = Path.GetFileName(sciezka.TrimEnd('\\')), Sciezka = sciezka, ZrodloOd = DateTime.UtcNow.Ticks };
                 if (lustro) { f.Zrodlo = Siec.MojeId; f.Cele = wybrane.Count > 0 ? wybrane.ToList() : null; }
-                lock (Foldery.Zamek) { if (Foldery.Lista.Any(x => string.Equals(x.Sciezka, f.Sciezka, StringComparison.OrdinalIgnoreCase))) { MessageBox.Show(w, "Ten folder już jest w Velivo Schowek.", "Velivo Schowek"); return; } Foldery.Lista.Add(f); }
+                lock (Foldery.Zamek) { if (Foldery.Lista.Any(x => string.Equals(x.Sciezka, f.Sciezka, StringComparison.OrdinalIgnoreCase))) { MessageBox.Show(w, Tr("Ten folder już jest w Velivo Schowek."), "Velivo Schowek"); return; } Foldery.Lista.Add(f); }
                 w.Close();
                 Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); Odswiez();
-                Dymek(lustro ? "🪞 Lustro „" + f.Nazwa + "” utworzone" : "📁 Folder „" + f.Nazwa + "” jest wspólny", lustro ? "Ten komputer jest źródłem. Na wybranych komputerach pojawi się pytanie, gdzie zapisać kopię." : "Na moich pozostałych komputerach pojawi się pytanie, gdzie go zapisać.");
+                Dymek(lustro ? Tr("🪞 Lustro „") + f.Nazwa + Tr("” utworzone") : Tr("📁 Folder „") + f.Nazwa + Tr("” jest wspólny"), lustro ? Tr("Ten komputer jest źródłem. Na wybranych komputerach pojawi się pytanie, gdzie zapisać kopię.") : Tr("Na moich pozostałych komputerach pojawi się pytanie, gdzie go zapisać."));
             }, Accent);
-            przyciski.Children.Add(utworz); przyciski.Children.Add(Btn("Anuluj", () => w.Close()));
+            przyciski.Children.Add(utworz); przyciski.Children.Add(Btn(Tr("Anuluj"), () => w.Close()));
             Pokaz_(); w.Content = sp; w.ShowDialog();
         }
         static bool JestLustrem(Siec.Urz u, string id) => u.Foldery.Any(x => x["id"] as string == id && x.TryGetValue("z", out var z) && z is string);
@@ -727,16 +727,16 @@ namespace VelivoSchowek
             var path = WybierzMiejsce(n); if (path == null) return;
             var d0 = od.Foldery.FirstOrDefault(x => x["id"] as string == id); var zr = d0 != null && d0.TryGetValue("z", out var z0) ? z0 as string : null;
             var f = new Folder { Id = id, Nazwa = n, Sciezka = path, Zrodlo = zr, ZrodloOd = d0 != null && d0.TryGetValue("zt", out var zt0) && zt0 != null ? Convert.ToInt64(zt0) : 0 };
-            hD.Text = "Liczę, co się stanie…";
-            string pods; try { pods = await Task.Run(() => f.Lustro ? Foldery.PodsumowanieLustra(f, od) : Foldery.Podsumowanie(f, od)); } catch (Exception ex) { Foldery.ZapomnijIndeks(f); MessageBox.Show(win, "Nie udało się sprawdzić folderu na " + od.Nazwa + ": " + ex.Message, "Velivo Schowek"); return; }
-            if (MessageBox.Show(win, (f.Lustro ? "Lustro „" : "Folder „") + n + "” → " + path + "\n\n" + pods + "\n\n" + (f.Lustro ? "Zrobić tu kopię lustrzaną?" : "Połączyć?"), "Velivo Schowek", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { Foldery.ZapomnijIndeks(f); return; }
+            hD.Text = Tr("Liczę, co się stanie…");
+            string pods; try { pods = await Task.Run(() => f.Lustro ? Foldery.PodsumowanieLustra(f, od) : Foldery.Podsumowanie(f, od)); } catch (Exception ex) { Foldery.ZapomnijIndeks(f); MessageBox.Show(win, Tr("Nie udało się sprawdzić folderu na ") + od.Nazwa + ": " + ex.Message, "Velivo Schowek"); return; }
+            if (MessageBox.Show(win, (f.Lustro ? Tr("Lustro „") : Tr("Folder „")) + n + "” → " + path + "\n\n" + pods + "\n\n" + (f.Lustro ? Tr("Zrobić tu kopię lustrzaną?") : Tr("Połączyć?")), "Velivo Schowek", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) { Foldery.ZapomnijIndeks(f); return; }
             lock (Foldery.Zamek) Foldery.Lista.Add(f); Foldery.Zapisz(); Obserwuj(); Foldery.Popchnij(); Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie()); Odswiez();
         }
 
         // 📂 miejsce folderu z innego komputera: wybierasz, GDZIE (np. D:\\) - powstaje D:\\<nazwa>; wybrany folder o tej nazwie (z plikami) - zawartość łączona
         string WybierzMiejsce(string n)
         {
-            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Gdzie ma być folder „" + n + "” na tym komputerze? Wybierz miejsce (np. D:\\) – powstanie w nim folder „" + n + "”. Możesz też wskazać istniejący folder o tej nazwie – zawartość zostanie połączona." })
+            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = Tr("Gdzie ma być folder „") + n + Tr("” na tym komputerze? Wybierz miejsce (np. D:\\) – powstanie w nim folder „") + n + Tr("”. Możesz też wskazać istniejący folder o tej nazwie – zawartość zostanie połączona.") })
             {
                 if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
                 var p = d.SelectedPath.TrimEnd('\\'); if (p.Length <= 2) p += "\\";
@@ -753,7 +753,7 @@ namespace VelivoSchowek
             if (filtr != "all") l = l.Where(x => x.Typ == filtr);
             if (q.Length > 0) l = l.Where(x => (x.Tekst ?? "").IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0);
             foreach (var w in l.Take(200)) schLista.Children.Add(Wiersz(w, true));
-            if (schLista.Children.Count == 0) schLista.Children.Add(Txt("Pusto – skopiuj coś (Ctrl+C) na tym albo innym moim komputerze.", 12.5, Dim));
+            if (schLista.Children.Count == 0) schLista.Children.Add(Txt(Tr("Pusto – skopiuj coś (Ctrl+C) na tym albo innym moim komputerze."), 12.5, Dim));
         }
         FrameworkElement Wiersz(Wpis_ w, bool pelny, Action po = null)
         {
@@ -763,20 +763,20 @@ namespace VelivoSchowek
             DockPanel.SetDock(ic, Dock.Left); row.Children.Add(ic);
             if (pelny)
             {
-                var pin = new TextBlock { Text = w.Pin ? "📌" : "📍", Opacity = w.Pin ? 1 : 0.35, FontSize = 15, Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = w.Pin ? "Odepnij" : "Przypnij – zostaje na stałe" };
+                var pin = new TextBlock { Text = w.Pin ? "📌" : "📍", Opacity = w.Pin ? 1 : 0.35, FontSize = 15, Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = w.Pin ? Tr("Odepnij") : Tr("Przypnij – zostaje na stałe") };
                 pin.MouseLeftButtonUp += (a, e) => { e.Handled = true; Schowek.Przypnij(w); }; DockPanel.SetDock(pin, Dock.Right); row.Children.Add(pin);
-                var del = new TextBlock { Text = "✕", Foreground = Dim, FontSize = 13, Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Usuń z historii" };
+                var del = new TextBlock { Text = "✕", Foreground = Dim, FontSize = 13, Cursor = Cursors.Hand, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Usuń z historii") };
                 del.MouseLeftButtonUp += (a, e) => { e.Handled = true; Schowek.Usun(w); }; DockPanel.SetDock(del, Dock.Right); row.Children.Add(del);
             }
             var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             t.Children.Add(new TextBlock { Text = Schowek.Krotko(w.Tekst, pelny ? 120 : 45), Foreground = Fg, TextTrimming = TextTrimming.CharacterEllipsis });
             var wiek = DateTime.UtcNow - new DateTime(w.Czas, DateTimeKind.Utc);
-            var sub = new TextBlock { FontSize = 11, Foreground = Dim }; sub.Inlines.Add(wiek.TotalMinutes < 1 ? "przed chwilą  " : wiek.TotalHours < 1 ? (int)wiek.TotalMinutes + " min temu  " : wiek.TotalDays < 1 ? (int)wiek.TotalHours + " godz. temu  " : new DateTime(w.Czas, DateTimeKind.Utc).ToLocalTime().ToString("d MMM HH:mm") + "  ");
+            var sub = new TextBlock { FontSize = 11, Foreground = Dim }; sub.Inlines.Add(wiek.TotalMinutes < 1 ? Tr("przed chwilą  ") : wiek.TotalHours < 1 ? (int)wiek.TotalMinutes + Tr(" min temu  ") : wiek.TotalDays < 1 ? (int)wiek.TotalHours + Tr(" godz. temu  ") : new DateTime(w.Czas, DateTimeKind.Utc).ToLocalTime().ToString("d MMM HH:mm") + "  ");
             sub.Inlines.Add(new System.Windows.Documents.Run(" " + w.Zrodlo + " ") { Background = B(0x22, 0x30, 0x4A), Foreground = Blue }); t.Children.Add(sub);
             row.Children.Add(t);
-            var bd = new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 6), Child = row, Cursor = Cursors.Hand, ToolTip = w.Typ == "png" ? "Kliknij – obraz do schowka" : w.Tekst.Length > 400 ? w.Tekst.Substring(0, 400) + "…" : w.Tekst };
+            var bd = new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 6), Child = row, Cursor = Cursors.Hand, ToolTip = w.Typ == "png" ? Tr("Kliknij – obraz do schowka") : w.Tekst.Length > 400 ? w.Tekst.Substring(0, 400) + "…" : w.Tekst };
             bd.MouseEnter += (a, e) => bd.Background = Hover; bd.MouseLeave += (a, e) => bd.Background = Card;
-            bd.MouseLeftButtonUp += (a, e) => { Schowek.DoSchowka(w); if (po != null) po(); else hD.Text = "✓ W schowku – Ctrl+V"; };
+            bd.MouseLeftButtonUp += (a, e) => { Schowek.DoSchowka(w); if (po != null) po(); else hD.Text = Tr("✓ W schowku – Ctrl+V"); };
             return bd;
         }
         // ⌨ Ctrl+Shift+V: ostatnie wpisy przy kursorze; wybór = do schowka i wklejenie w poprzednim oknie
@@ -789,7 +789,7 @@ namespace VelivoSchowek
             szybki?.Close(); var cel = GetForegroundWindow();
             var sp = new StackPanel(); int i = 0;
             var lista = Schowek.Historia.OrderByDescending(x => x.Pin).ThenByDescending(x => x.Czas).Take(9).ToList();
-            if (lista.Count == 0) sp.Children.Add(Txt("Historia schowka jest pusta.", 12.5, Dim));
+            if (lista.Count == 0) sp.Children.Add(Txt(Tr("Historia schowka jest pusta."), 12.5, Dim));
             var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
                 Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Child = sp } };
             szybki = w;
@@ -808,11 +808,11 @@ namespace VelivoSchowek
             try
             {
                 Foldery.Wczytaj(); List<Folder> l = Foldery.Lista.Where(x => Directory.Exists(x.Sciezka)).ToList();
-                if (l.Count == 0) { MessageBox.Show("Nie ma jeszcze wspólnego folderu – otwórz Velivo Schowek i dodaj go.", "Velivo Schowek"); Application.Current.Shutdown(); return; }
+                if (l.Count == 0) { MessageBox.Show(Tr("Nie ma jeszcze wspólnego folderu – otwórz Velivo Schowek i dodaj go."), "Velivo Schowek"); Application.Current.Shutdown(); return; }
                 var f = l[0];
                 if (l.Count > 1)
                 {   // kilka folderów - wybór
-                    var sp = new StackPanel { Margin = new Thickness(14) }; sp.Children.Add(Txt("Do którego wspólnego folderu?", 14, null, true)); Folder wyb = null; Window w = null;
+                    var sp = new StackPanel { Margin = new Thickness(14) }; sp.Children.Add(Txt(Tr("Do którego wspólnego folderu?"), 14, null, true)); Folder wyb = null; Window w = null;
                     foreach (var x in l) { var xx = x; sp.Children.Add(Btn("📁 " + x.Nazwa + "   (" + x.Sciezka + ")", () => { wyb = xx; w.Close(); })); }
                     w = new Window { Title = "Velivo Schowek", SizeToContent = SizeToContent.WidthAndHeight, Background = Bg, Content = sp, WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true };
                     w.ShowDialog(); if (wyb == null) { Application.Current.Shutdown(); return; } f = wyb;
@@ -820,9 +820,9 @@ namespace VelivoSchowek
                 var nazwa = Path.GetFileName(src.TrimEnd('\\')); var dst = Path.Combine(f.Sciezka, nazwa); int i = 2;
                 while (File.Exists(dst) || Directory.Exists(dst)) dst = Path.Combine(f.Sciezka, Path.GetFileNameWithoutExtension(nazwa) + " (" + i++ + ")" + Path.GetExtension(nazwa));
                 if (Directory.Exists(src)) KopiujFolder(src, dst); else File.Copy(src, dst);
-                MessageBox.Show("✓ „" + nazwa + "” jest w folderze „" + f.Nazwa + "” – pójdzie na moje pozostałe komputery.", "Velivo Schowek");
+                MessageBox.Show("✓ „" + nazwa + Tr("” jest w folderze „") + f.Nazwa + Tr("” – pójdzie na moje pozostałe komputery."), "Velivo Schowek");
             }
-            catch (Exception ex) { MessageBox.Show("Nie udało się skopiować: " + ex.Message, "Velivo Schowek"); }
+            catch (Exception ex) { MessageBox.Show(Tr("Nie udało się skopiować: ") + ex.Message, "Velivo Schowek"); }
             Application.Current.Shutdown();
         }
         static void KopiujFolder(string s, string d) { Directory.CreateDirectory(d); foreach (var f in Directory.GetFiles(s)) File.Copy(f, Path.Combine(d, Path.GetFileName(f))); foreach (var k in Directory.GetDirectories(s)) KopiujFolder(k, Path.Combine(d, Path.GetFileName(k))); }

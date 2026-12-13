@@ -44,17 +44,17 @@ namespace VelivoSchowek
                 {
                     tu.Clear(); var znak = Pakiet(new Dictionary<string, object> { ["t"] = "szukam", ["id"] = Siec.MojeId });
                     for (int i = 0; i < 8 && !tu.Values.Any(v => v.K); i++) { Siec.WyslijJawny(znak); System.Threading.Thread.Sleep(700); }
-                    if (tu.IsEmpty) { if (!cicho) Wynik?.Invoke("Nie widzę w sieci domowej żadnego komputera z Velivo Schowek. Włącz Schowek na drugim komputerze i kliknij jeszcze raz.", false); return; }
+                    if (tu.IsEmpty) { if (!cicho) Wynik?.Invoke(Tr("Nie widzę w sieci domowej żadnego komputera z Velivo Schowek. Włącz Schowek na drugim komputerze i kliknij jeszcze raz."), false); return; }
                     var cel = tu.Values.OrderByDescending(v => v.K).First().Ip; string blad = null;
                     using (var ja = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 })
                     using (var c = new System.Net.Sockets.TcpClient())
                     {
-                        if (!c.ConnectAsync(cel, Siec.Port).Wait(5000)) throw new Exception("komputer " + cel + " nie odpowiada");
+                        if (!c.ConnectAsync(cel, Siec.Port).Wait(5000)) throw new Exception("komputer " + cel + Tr(" nie odpowiada"));
                         c.ReceiveTimeout = 200000; var s = c.GetStream();
                         var zap = Encoding.UTF8.GetBytes(Siec.Json.Serialize(new Dictionary<string, object> { ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["pub"] = Convert.ToBase64String(ja.PublicKey.ToByteArray()) }));
                         var w = Encoding.ASCII.GetBytes("VSJ1").Concat(new[] { (byte)(zap.Length >> 8), (byte)zap.Length }).Concat(zap).ToArray(); s.Write(w, 0, w.Length); s.Flush();
                         Wyslana = true;
-                        Wynik?.Invoke("Prośba wysłana – kliknij „Tak” na drugim komputerze (okienko „Velivo – prośba o dołączenie”).", true);
+                        Wynik?.Invoke(Tr("Prośba wysłana – kliknij „Tak” na drugim komputerze (okienko „Velivo – prośba o dołączenie”)."), true);
                         byte[] Czytaj(int n) { var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) throw new Exception("połączenie przerwane"); o += r; } return b; }
                         int dl = BitConverter.ToInt32(Czytaj(4), 0); if (dl <= 0 || dl > 65536) throw new Exception("zła odpowiedź");
                         var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(Czytaj(dl)));
@@ -65,12 +65,12 @@ namespace VelivoSchowek
                             var key = Odszyfruj(m["c"] as string, m["iv"] as string, m["mac"] as string); sekret = null;
                             if (key == null) throw new Exception("klucz nieprawidłowy");
                             Siec.ZapiszWlasny(key);
-                            Wynik?.Invoke("✓ Ten komputer dołączył do Twoich urządzeń Velivo (" + (m["n"] as string) + "). Wspólne foldery i schowek działają.", true); return;
+                            Wynik?.Invoke(Tr("✓ Ten komputer dołączył do Twoich urządzeń Velivo (") + (m["n"] as string) + Tr("). Wspólne foldery i schowek działają."), true); return;
                         }
                     }
-                    Wynik?.Invoke("Nie udało się dołączyć: " + blad, false);
+                    Wynik?.Invoke(Tr("Nie udało się dołączyć: ") + blad, false);
                 }
-                catch (Exception ex) { Log.Pisz("dołączam: " + ex.Message); if (!cicho) Wynik?.Invoke("Nie udało się dołączyć: " + ex.Message, false); }
+                catch (Exception ex) { Log.Pisz("dołączam: " + ex.Message); if (!cicho) Wynik?.Invoke(Tr("Nie udało się dołączyć: ") + ex.Message, false); }
                 finally { dolaczam = false; }
             }) { IsBackground = true }.Start();
         }
@@ -101,14 +101,14 @@ namespace VelivoSchowek
                 var b = new byte[n]; for (int o = 0; o < n;) { int r = s.Read(b, o, n - o); if (r <= 0) return; o += r; }
                 var m = Siec.Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(b));
                 var nazwa = (m.TryGetValue("n", out var nn) ? nn as string : null) ?? "?"; if (nazwa.Length > 60) nazwa = nazwa.Substring(0, 60);
-                if (Prosba == null) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = "Schowek jeszcze się uruchamia" }); return; }
-                if ((DateTime.UtcNow - ostatniaProsba).TotalSeconds < 5) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = "spróbuj za chwilę" }); return; }   // bez zalewania okienkami
+                if (Prosba == null) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("Schowek jeszcze się uruchamia") }); return; }
+                if ((DateTime.UtcNow - ostatniaProsba).TotalSeconds < 5) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = Tr("spróbuj za chwilę") }); return; }   // bez zalewania okienkami
                 ostatniaProsba = DateTime.UtcNow;
                 bool? zgoda = null; var gotowe = new System.Threading.ManualResetEventSlim();
                 var lokalny = skad.StartsWith("192.168.") || skad.StartsWith("10.") || skad.StartsWith("172.") || skad == "127.0.0.1";
-                Prosba(nazwa, lokalny && skad != "127.0.0.1" ? "z sieci domowej (" + skad + ")" : "z internetu (przez serwer Velivo)", ok => { zgoda = ok; gotowe.Set(); });
+                Prosba(nazwa, lokalny && skad != "127.0.0.1" ? Tr("z sieci domowej (") + skad + ")" : Tr("z internetu (przez serwer Velivo)"), ok => { zgoda = ok; gotowe.Set(); });
                 c.ReceiveTimeout = 0; gotowe.Wait(TimeSpan.FromMinutes(3));
-                if (zgoda != true) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = zgoda == false ? "właściciel odrzucił prośbę" : "nikt nie zatwierdził prośby (3 min)" }); Log.Pisz("dołączenie " + nazwa + " (" + skad + "): " + (zgoda == false ? "odrzucone" : "bez odpowiedzi")); return; }
+                if (zgoda != true) { Odp(new Dictionary<string, object> { ["ok"] = false, ["e"] = zgoda == false ? Tr("właściciel odrzucił prośbę") : Tr("nikt nie zatwierdził prośby (3 min)") }); Log.Pisz("dołączenie " + nazwa + " (" + skad + "): " + (zgoda == false ? "odrzucone" : "bez odpowiedzi")); return; }
                 if (Siec.KluczGrupy == null) Siec.ZapiszWlasny(Convert.ToBase64String(Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()));   // pierwszy komputer - nowa grupa
                 using (var ja2 = new ECDiffieHellmanCng(256) { KeyDerivationFunction = ECDiffieHellmanKeyDerivationFunction.Hash, HashAlgorithm = CngAlgorithm.Sha256 })
                 {
@@ -117,7 +117,7 @@ namespace VelivoSchowek
                     Odp(new Dictionary<string, object> { ["ok"] = true, ["pub"] = Convert.ToBase64String(ja2.PublicKey.ToByteArray()), ["c"] = cc, ["iv"] = iv, ["mac"] = mac, ["id"] = Siec.MojeId, ["n"] = Siec.MojaNazwa, ["wan"] = Internet.MojeAdresy() });
                 }
                 Log.Pisz("dołączenie " + nazwa + " (" + skad + "): zatwierdzone");
-                Wynik?.Invoke("✓ " + nazwa + " dołączył do Twoich urządzeń Velivo.", true);
+                Wynik?.Invoke("✓ " + nazwa + Tr(" dołączył do Twoich urządzeń Velivo."), true);
             }
             catch (Exception ex) { Log.Pisz("dołączenie (" + skad + "): " + ex.Message); }
         }

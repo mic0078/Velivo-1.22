@@ -190,7 +190,7 @@ namespace VelivoSchowek
             }
             var c = new TcpClient { NoDelay = true, ReceiveTimeout = 30000, SendTimeout = 30000 };
             var ar = c.BeginConnect(u.Ip, Port, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(4000)) { c.Close(); throw new IOException(u.Nazwa + " nie odpowiada"); }
+            if (!ar.AsyncWaitHandle.WaitOne(4000)) { c.Close(); throw new IOException(u.Nazwa + Tr(" nie odpowiada")); }
             c.EndConnect(ar);
             try { Velivo.Rdzen.Sesja.Klient(c.GetStream(), kMac); } catch (Exception) { c.Close(); throw; }   // 🔐 klucze jednorazowe tego połączenia
             return c;

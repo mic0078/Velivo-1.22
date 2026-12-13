@@ -150,7 +150,7 @@ namespace VelivoProcesor
             }
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD
             double ta = AmdE != null ? AmdE.Krok() : -1;   // także ponowna próba, gdy PawnIO nie odpowiadał   // 🔥 AMD: telemetria silnika (co 1 s z biblioteki; z programu co 10 s)
-            if (ta > 0) { tempOst = ta; TempZrodlo = "z procesora (PawnIO)"; }
+            if (ta > 0) { tempOst = ta; TempZrodlo = Tr("z procesora (PawnIO)"); }
             else if (++tempTick % 3 == 1) tempOst = Temperatura();   // co 3 s
             p.Temp = tempOst;
             try
@@ -197,18 +197,18 @@ namespace VelivoProcesor
                     if (z >= 2)
                     {   // czujnik płyty: sprawdzam, czy w ogóle się zmienia
                         if (Math.Abs(t - acpiOst) >= 0.5) { acpiOst = t; acpiZmiana = DateTime.UtcNow; }
-                        if ((DateTime.UtcNow - acpiZmiana).TotalMinutes > 10) { TempZrodlo = "brak – czujnik płyty stoi w miejscu (nie mierzy procesora)"; return -1; }
+                        if ((DateTime.UtcNow - acpiZmiana).TotalMinutes > 10) { TempZrodlo = Tr("brak – czujnik płyty stoi w miejscu (nie mierzy procesora)"); return -1; }
                     }
                     tempZr = z; return t;
                 }
                 if (tempZr >= 0) { tempZr = -1; z = -1; continue; }   // wybrane źródło przestało działać - szukam od nowa
             }
-            tempZr = -1; tempSzukaj = DateTime.UtcNow.AddMinutes(1); TempZrodlo = "brak czujnika (szukam co minutę)"; return -1;
+            tempZr = -1; tempSzukaj = DateTime.UtcNow.AddMinutes(1); TempZrodlo = Tr("brak czujnika (szukam co minutę)"); return -1;
         }
         double TempAmd()
         {
             var t = AmdDziala ? AmdE.Ost?.Temp ?? -1 : TempE != null ? TempE.Temp() : -1;   // odczyt silnika AMD / rejestry procesora
-            if (t > 0) TempZrodlo = "z procesora (PawnIO)";
+            if (t > 0) TempZrodlo = Tr("z procesora (PawnIO)");
             return t > 0 ? t : -1;
         }
         double TempLhm()
@@ -227,7 +227,7 @@ namespace VelivoProcesor
                             else rdzen = Math.Max(rdzen, v);
                         }
                         double best = pakiet > 0 ? pakiet : rdzen;
-                        if (best > 0) { TempZrodlo = "z procesora (" + (ns.Contains("Libre") ? "LibreHardwareMonitor" : "OpenHardwareMonitor") + ")"; return best; }
+                        if (best > 0) { TempZrodlo = Tr("z procesora (") + (ns.Contains("Libre") ? "LibreHardwareMonitor" : "OpenHardwareMonitor") + ")"; return best; }
                     }
                 }
                 catch (Exception) { }
@@ -249,7 +249,7 @@ namespace VelivoProcesor
                     else if (n.StartsWith("Core", StringComparison.OrdinalIgnoreCase) || n.StartsWith("CPU Core", StringComparison.OrdinalIgnoreCase)) rdzen = Math.Max(rdzen, v);
                 }
                 double best = pakiet > 0 ? pakiet : rdzen;
-                if (best > 0) { TempZrodlo = "z procesora (LibreHardwareMonitor – serwer WWW)"; return best; }
+                if (best > 0) { TempZrodlo = Tr("z procesora (LibreHardwareMonitor – serwer WWW)"); return best; }
             }
             catch (Exception) { }
             return -1;
@@ -259,7 +259,7 @@ namespace VelivoProcesor
             try
             {
                 using (var s = new System.Management.ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
-                    foreach (System.Management.ManagementObject o in s.Get()) { double t = Convert.ToDouble(o["CurrentTemperature"]) / 10 - 273.15; if (t > 0 && t < 120) { TempZrodlo = "czujnik płyty (ACPI)"; return t; } }
+                    foreach (System.Management.ManagementObject o in s.Get()) { double t = Convert.ToDouble(o["CurrentTemperature"]) / 10 - 273.15; if (t > 0 && t < 120) { TempZrodlo = Tr("czujnik płyty (ACPI)"); return t; } }
             }
             catch (Exception) { }
             return -1;
@@ -267,7 +267,7 @@ namespace VelivoProcesor
         double TempAcpiPdh()
         {
             double tz = Tablica(cTz, false) * tzMnoznik / 10 - 273.15;   // bez uprawnień: strefy ACPI z liczników Windows
-            if (tz > 10 && tz < 120) { TempZrodlo = "czujnik płyty (ACPI)"; return tz; }
+            if (tz > 10 && tz < 120) { TempZrodlo = Tr("czujnik płyty (ACPI)"); return tz; }
             return -1;
         }
 
@@ -332,7 +332,7 @@ namespace VelivoProcesor
             public string Prog { get; set; } public string TrybOpis { get; set; } public double Sr { get; set; } public double Szczyt { get; set; } public double Karta { get; set; } public int N { get; set; }
             public int Prio { get; set; } public bool StudioOn { get; set; } public bool BezPbOn { get; set; } public bool Zawsze;
             public string SrT => Sr.ToString("0") + " %"; public string SzczytT => Szczyt.ToString("0") + " %"; public string KartaT => Karta.ToString("0") + " %"; public string CzasT => Czas(N);
-            public string PrioT => Prio > 0 ? "⬆ Wysoki" : Prio < 0 ? "⬇ Niski" : "–"; public string StudioT => StudioOn ? "🎚 tak" : "–"; public string PbT => BezPbOn ? "nie" : "tak";
+            public string PrioT => Prio > 0 ? Tr("⬆ Wysoki") : Prio < 0 ? Tr("⬇ Niski") : "–"; public string StudioT => StudioOn ? Tr("🎚 tak") : "–"; public string PbT => BezPbOn ? "nie" : "tak";
         }
         public List<ProgInfo> ProgramyDane()
         {
@@ -353,7 +353,7 @@ namespace VelivoProcesor
         // wymagania programu: średnia i szczyt (program, który często skacze do pełnej mocy - kompilacja, eksport - dostaje Turbo zawczasu, bez przycięć)
         static Tryb Wyuczony((double Cpu, double Gpu, int N, double Szczyt) v) => v.Gpu > 70 && v.Cpu < 50 ? Tryb.Zrownowazony : v.Cpu > 55 || v.Szczyt > 85 && v.Cpu > 30 ? Tryb.Turbo : v.Cpu < 12 && v.Szczyt < 40 ? Tryb.Cichy : Tryb.Zrownowazony;
         static string Czas(int n) => n >= 3600 ? (n / 3600) + " h" : Math.Max(1, n / 60) + " min";
-        public static string Nazwa(Tryb t) => t == Tryb.Cichy ? "Cichy" : t == Tryb.Turbo ? "Turbo" : "Zrównoważony";
+        public static string Nazwa(Tryb t) => t == Tryb.Cichy ? Tr("Cichy") : t == Tryb.Turbo ? "Turbo" : Tr("Zrównoważony");
 
         // 🤖 nauka skutków (wniosek z Q-learningu CPU Manager v40, lżej): dla każdego programu ocena trybów z tego, co tryb dał - cisza bez przycięć = nagroda,
         // przycięcie (procesor albo rdzeń programu pełny) w słabszym trybie = kara, Turbo przy małym obciążeniu lub cieple = kara; Twój ręczny wybór przy programie = silna nagroda.
@@ -381,7 +381,7 @@ namespace VelivoProcesor
         string probaProg; DateTime probaDo; Tryb probaTryb;
         Tryb Probuj(Pomiar p, Tryb chce, ref string why)
         {
-            if (probaProg != null && (probaProg != p.Program || DateTime.UtcNow > probaDo || p.Lag)) { if (p.Lag && probaProg == p.Program) why += " (próba cichszego przerwana – przycięcie)"; probaProg = null; }
+            if (probaProg != null && (probaProg != p.Program || DateTime.UtcNow > probaDo || p.Lag)) { if (p.Lag && probaProg == p.Program) why += Tr(" (próba cichszego przerwana – przycięcie)"); probaProg = null; }
             if (probaProg == null && chce > Tryb.Cichy && !p.Lag && p.Zlecona < 50 && p.Cpu < ProgWysoki - 10 && !string.IsNullOrEmpty(p.Program))
                 lock (programy)
                 {
@@ -390,7 +390,7 @@ namespace VelivoProcesor
                     { probaProg = p.Program; probaTryb = cich; probaDo = DateTime.UtcNow.AddSeconds(60); probaOst[p.Program] = DateTime.UtcNow; }
                 }
             if (probaProg == null) return chce;
-            why = (p.Program ?? "") + " – 🧪 sprawdzam, czy wystarczy " + Nazwa(probaTryb) + " (cicho i chłodniej; przy przycięciu od razu wracam).";
+            why = (p.Program ?? "") + Tr(" – 🧪 sprawdzam, czy wystarczy ") + Nazwa(probaTryb) + Tr(" (cicho i chłodniej; przy przycięciu od razu wracam).");
             return probaTryb;
         }
         // ocena skutku trybu t w tej sekundzie: cisza bez przycięć +, przycięcie w słabszym trybie −, Turbo bez potrzeby −, ciepło − (nauka skutków i SI)
@@ -447,11 +447,11 @@ namespace VelivoProcesor
             if (!podglad) Ucz(p);
             StudioCzynne(p);
             if (Get("tryb") == "pauza" || Get("tryb") == "windows") UczSiPrzerwa();
-            if (Get("tryb") == "pauza") { Dlaczego = "Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance i tryb gry dalej pilnują, żeby programom w tle nic nie przeszkadzało). Wybierz tryb, aby znów sterował."; return Obecny; }
-            if (Get("tryb") == "windows") { Dlaczego = "Steruje Windows (ustawienia domyślne) – Velivo Procesor tylko pokazuje pomiary."; return Obecny; }
+            if (Get("tryb") == "pauza") { Dlaczego = Tr("Wstrzymany – steruje inny program. Velivo Procesor tylko mierzy i pokazuje (ProBalance i tryb gry dalej pilnują, żeby programom w tle nic nie przeszkadzało). Wybierz tryb, aby znów sterował."); return Obecny; }
+            if (Get("tryb") == "windows") { Dlaczego = Tr("Steruje Windows (ustawienia domyślne) – Velivo Procesor tylko pokazuje pomiary."); return Obecny; }
             if (Get("tryb") != trybOst) { trybOst = Get("tryb"); trybOd = DateTime.UtcNow; }
             // ręczny wybór uczy tylko przez 2 min po kliknięciu (decyzja przy tym programie) - „zawsze Cichy” na cały dzień nie zapisuje Cichego wszystkim programom
-            if (!Auto) { UczSi(p); var r = Get("tryb") == "cichy" ? Tryb.Cichy : Get("tryb") == "turbo" ? Tryb.Turbo : Tryb.Zrownowazony; if ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !podglad) Ocen(p, r, true); Dlaczego = "Wybrany ręcznie." + ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !string.IsNullOrEmpty(p.Program) ? " AI zapamiętuje ten wybór dla " + p.Program + "." : ""); return Ustal(r); }
+            if (!Auto) { UczSi(p); var r = Get("tryb") == "cichy" ? Tryb.Cichy : Get("tryb") == "turbo" ? Tryb.Turbo : Tryb.Zrownowazony; if ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !podglad) Ocen(p, r, true); Dlaczego = Tr("Wybrany ręcznie.") + ((DateTime.UtcNow - trybOd).TotalMinutes < 2 && !string.IsNullOrEmpty(p.Program) ? Tr(" AI zapamiętuje ten wybór dla ") + p.Program + "." : ""); return Ustal(r); }
             if (!podglad) Ocen(p, Obecny, false);
             if (p.Temp > 0) { tempHist.Enqueue(p.Temp); while (tempHist.Count > 10) tempHist.Dequeue(); }
             double trend = tempHist.Count >= 5 ? (tempHist.Last() - tempHist.First()) / (tempHist.Count - 1) : 0;   // °C na sekundę
@@ -469,47 +469,47 @@ namespace VelivoProcesor
             {   // 🔥 przy dużej pracy (budowa, eksport) gorący procesor zwalnia tylko do Zrównoważonego - Cichy dławił ją wielokrotnie (właściciel musiał włączać Turbo ręcznie)
                 goraco = true; bool praca = p.Cpu > ProgWysoki;
                 chce = praca ? Tryb.Zrownowazony : Tryb.Cichy;
-                why = "Procesor gorący (" + p.Temp.ToString("0") + " °C" + (trend > 0.3 ? ", rośnie" : "") + ") – " + (praca ? "duża praca, więc bez Turbo, ale bez dławienia do Cichego." : "zwalniam, zanim wentylator przyspieszy.");
+                why = Tr("Procesor gorący (") + p.Temp.ToString("0") + " °C" + (trend > 0.3 ? Tr(", rośnie") : "") + ") – " + (praca ? Tr("duża praca, więc bez Turbo, ale bez dławienia do Cichego.") : Tr("zwalniam, zanim wentylator przyspieszy."));
             }
             // 2. „zawsze ten tryb”: program działa (na wierzchu albo w tle - np. Studio One gra, a Ty jesteś w innym oknie) - jego tryb, bez względu na obciążenie i baterię
-            else if (ZawszeDla(p, out var rr, out var rn)) { gpuBound = false; reczny = true; chce = rr; why = rn + " działa – ustawiony na stałe: " + Nazwa(rr) + "."; }
+            else if (ZawszeDla(p, out var rr, out var rn)) { gpuBound = false; reczny = true; chce = rr; why = rn + Tr(" działa – ustawiony na stałe: ") + Nazwa(rr) + "."; }
             // 3. wczytywanie (dysk pracuje, procesor też) - krótko pełna moc
-            else if (kopiuje && p.Cpu > 30) { chce = Tryb.Turbo; why = "Wczytywanie (dysk " + p.DyskMBs.ToString("0") + " MB/s, procesor " + p.Cpu.ToString("0") + " %) – pełna moc, żeby szybciej skończyć."; }
+            else if (kopiuje && p.Cpu > 30) { chce = Tryb.Turbo; why = Tr("Wczytywanie (dysk ") + p.DyskMBs.ToString("0") + Tr(" MB/s, procesor ") + p.Cpu.ToString("0") + Tr(" %) – pełna moc, żeby szybciej skończyć."); }
             // 3. gra obciąża kartę, procesor nie: procesor mniej mocy, karta chłodniej i wyższy zegar (wyjście po 3 s - stabilnie)
             else if (p.Gpu > 75 && p.Cpu < 50 || gpuBound && p.Gpu > 60 && (gpuWyjscieN = p.Cpu > 50 ? gpuWyjscieN + 1 : 0) < 3)
-            { gpuBound = true; chce = Tryb.Zrownowazony; why = "Program obciąża kartę graficzną (" + p.Gpu.ToString("0") + " %), procesor tylko " + p.Cpu.ToString("0") + " % – procesor nie potrzebuje więcej mocy, karta ma chłodniej."; }
+            { gpuBound = true; chce = Tryb.Zrownowazony; why = Tr("Program obciąża kartę graficzną (") + p.Gpu.ToString("0") + Tr(" %), procesor tylko ") + p.Cpu.ToString("0") + Tr(" % – procesor nie potrzebuje więcej mocy, karta ma chłodniej."); }
             // 4. duże obciążenie - od razu w górę (pół sekundy wystarczy, bez przycięć)
-            else if (wysokoN >= 1) { gpuBound = false; chce = Tryb.Turbo; why = "Duże obciążenie (" + p.Cpu.ToString("0") + " %) – pełna moc od razu."; }
+            else if (wysokoN >= 1) { gpuBound = false; chce = Tryb.Turbo; why = Tr("Duże obciążenie (") + p.Cpu.ToString("0") + Tr(" %) – pełna moc od razu."); }
             // 5. 🤖 głosowanie: nauka skutków (Q), profil programu, przewidywanie obciążenia, pora dnia - wagi z trafności
             else if (glos != null) { gpuBound = false; ZAi = true; chce = glos.Value; why = GlosOpis(p.Program, chce); chce = Probuj(p, chce, ref why); }
             // 5. ręcznie przypisany / wyuczony program
-            else if (ZnanyProgram(p.Program, out var v) && v.N >= 30 && Wyuczony(v) != Tryb.Cichy) { gpuBound = false; chce = Wyuczony(v); why = p.Program + " – zapamiętany: zwykle " + v.Cpu.ToString("0") + " %, szczyt " + v.Szczyt.ToString("0") + " % procesora → " + Nazwa(chce) + "."; }
+            else if (ZnanyProgram(p.Program, out var v) && v.N >= 30 && Wyuczony(v) != Tryb.Cichy) { gpuBound = false; chce = Wyuczony(v); why = p.Program + Tr(" – zapamiętany: zwykle ") + v.Cpu.ToString("0") + Tr(" %, szczyt ") + v.Szczyt.ToString("0") + Tr(" % procesora → ") + Nazwa(chce) + "."; }
             // 6. spoczynek (dłużej) - cicho; o porze, gdy zwykle pracujesz ciężko, zostaje zapas
-            else if (niskoN >= 8) { gpuBound = false; bool zwykle = godzN[DateTime.Now.Hour] > 120 && godziny[DateTime.Now.Hour] > 40; chce = zwykle ? Tryb.Zrownowazony : Tryb.Cichy; why = zwykle ? "Spokój, ale o tej porze zwykle pracujesz ciężko – zostawiam zapas mocy." : "Spoczynek (" + p.Cpu.ToString("0") + " %) – cicho i oszczędnie, zegar do " + CichyGhz.ToString("0.0", Inv) + " GHz."; }
-            else { gpuBound = false; chce = Tryb.Zrownowazony; why = "Zwykła praca (" + p.Cpu.ToString("0") + " %)."; }
+            else if (niskoN >= 8) { gpuBound = false; bool zwykle = godzN[DateTime.Now.Hour] > 120 && godziny[DateTime.Now.Hour] > 40; chce = zwykle ? Tryb.Zrownowazony : Tryb.Cichy; why = zwykle ? Tr("Spokój, ale o tej porze zwykle pracujesz ciężko – zostawiam zapas mocy.") : Tr("Spoczynek (") + p.Cpu.ToString("0") + Tr(" %) – cicho i oszczędnie, zegar do ") + CichyGhz.ToString("0.0", Inv) + " GHz."; }
+            else { gpuBound = false; chce = Tryb.Zrownowazony; why = Tr("Zwykła praca (") + p.Cpu.ToString("0") + " %)."; }
             // kopiowanie i instalacja: nie zwalniam do Cichego (małe pliki i skanowanie antywirusa potrzebują procesora), ale bez Turbo - mało ciepła
             // dysk w tle (Windows Update, Defender) nie odbiera ciszy programowi, który zwykle potrzebuje Cichego (np. film) - tylko instalacja tak
             bool cichyProgram = (Oceniony(p.Program, out var oc0) && oc0 == Tryb.Cichy) || (ZnanyProgram(p.Program, out var v0) && v0.N >= 30 && Wyuczony(v0) == Tryb.Cichy);
             if (!goraco && !reczny && chce == Tryb.Cichy && (kopiuje && !cichyProgram || instalator != null))
-            { chce = Tryb.Zrownowazony; why = instalator != null ? "Instalacja (" + instalator + ") – nie zwalniam do Cichego, żeby nie szarpała." : "Kopiowanie (dysk " + p.DyskMBs.ToString("0") + " MB/s) – nie zwalniam do Cichego."; }
-            if (!reczny && p.Bateria && chce == Tryb.Turbo && !(p.Temp < 0 && wysokoN > 3)) { chce = Tryb.Zrownowazony; why += " Na baterii bez Turbo."; }
+            { chce = Tryb.Zrownowazony; why = instalator != null ? Tr("Instalacja (") + instalator + Tr(") – nie zwalniam do Cichego, żeby nie szarpała.") : Tr("Kopiowanie (dysk ") + p.DyskMBs.ToString("0") + Tr(" MB/s) – nie zwalniam do Cichego."); }
+            if (!reczny && p.Bateria && chce == Tryb.Turbo && !(p.Temp < 0 && wysokoN > 3)) { chce = Tryb.Zrownowazony; why += Tr(" Na baterii bez Turbo."); }
 
             // 🎮 grafika w procesorze (AMD - np. NUCBOX, Intel): grafika i rdzenie dzielą jeden budżet mocy układu - gdy grafika pracuje (gra, film), bez Cichego (cały układ ma pełny budżet; podział robi sam procesor)
             if (!goraco && !reczny && Apu && chce == Tryb.Cichy && (p.Gpu > 40 || p.GpuWideo > 40))
-            { chce = Tryb.Zrownowazony; why = "Grafika w procesorze pracuje (" + Math.Max(p.Gpu, p.GpuWideo).ToString("0") + " %) – pełny budżet mocy dla całego układu (grafika i rdzenie dzielą moc)."; }
+            { chce = Tryb.Zrownowazony; why = Tr("Grafika w procesorze pracuje (") + Math.Max(p.Gpu, p.GpuWideo).ToString("0") + Tr(" %) – pełny budżet mocy dla całego układu (grafika i rdzenie dzielą moc)."); }
             // 🚀 uruchamianie / przełączenie programu i pełny rdzeń: nigdy Cichy - otwieranie programu potrzebuje zegara (było: OpenOffice startował na 1,4 GHz, bo zwykle nic nie robi)
             if (p.Program != poprzedniNaWierzchu) { poprzedniNaWierzchu = p.Program; startDo = DateTime.UtcNow.AddSeconds(6); }
             bool startuje = DateTime.UtcNow < startDo, rdzenPelny = p.ProgCpu > 80, zlecona = p.Zlecona > 50;
             if (!goraco && !reczny && chce == Tryb.Cichy && (startuje || rdzenPelny || zlecona))
-            { chce = Tryb.Zrownowazony; why = zlecona && !rdzenPelny ? "Twoja praca uruchomiona z okna (budowa, kompilacja…) zajmuje rdzeń w " + p.Zlecona.ToString("0") + " % – bez Cichego, żeby szybciej skończyła." : rdzenPelny ? (p.Program + " w pełni obciąża rdzeń – bez Cichego, żeby nie zamulało.") : (p.Program + " – uruchamianie / przełączenie, chwilę pełny zegar, potem " + Nazwa(Tryb.Cichy) + "."); }
+            { chce = Tryb.Zrownowazony; why = zlecona && !rdzenPelny ? Tr("Twoja praca uruchomiona z okna (budowa, kompilacja…) zajmuje rdzeń w ") + p.Zlecona.ToString("0") + Tr(" % – bez Cichego, żeby szybciej skończyła.") : rdzenPelny ? (p.Program + Tr(" w pełni obciąża rdzeń – bez Cichego, żeby nie zamulało.")) : (p.Program + Tr(" – uruchamianie / przełączenie, chwilę pełny zegar, potem ") + Nazwa(Tryb.Cichy) + "."); }
             // ⏳ przerwa przed powrotem do Cichego (jak cooldown w CPU Manager v40): po wyjściu z Cichego przez 20 s nie wraca - koniec skakania Cichy ↔ Zrównoważony
             if (Obecny == Tryb.Cichy && chce != Tryb.Cichy) wyjscieCichy = DateTime.UtcNow;
-            if (chce == Tryb.Cichy && Obecny != Tryb.Cichy && !goraco && !reczny && (DateTime.UtcNow - wyjscieCichy).TotalSeconds < 20) { Dlaczego = why + " (Cichy za chwilę – przerwa po ostatniej zmianie, bez skakania)"; return Obecny; }
+            if (chce == Tryb.Cichy && Obecny != Tryb.Cichy && !goraco && !reczny && (DateTime.UtcNow - wyjscieCichy).TotalSeconds < 20) { Dlaczego = why + Tr(" (Cichy za chwilę – przerwa po ostatniej zmianie, bez skakania)"); return Obecny; }
             // w dół powoli: Turbo → Zrównoważony po 3 s, Zrównoważony → Cichy po 8 s; w górę od razu
             if (chce < Obecny && p.Temp < TempLimit)
             {
                 double wait = Obecny == Tryb.Turbo ? (turboPowrot ? 15 : 3) : 8;   // Turbo wróciło w ciągu 30 s - trzymane 15 s (bez skakania Zrównoważony ↔ Turbo)
-                if ((DateTime.UtcNow - ostZmiana).TotalSeconds < wait && !(p.Temp >= TempLimit)) { Dlaczego = why + " (zmiana za chwilę – bez skakania trybów)"; return Obecny; }
+                if ((DateTime.UtcNow - ostZmiana).TotalSeconds < wait && !(p.Temp >= TempLimit)) { Dlaczego = why + Tr(" (zmiana za chwilę – bez skakania trybów)"); return Obecny; }
             }
             // samodostrajanie: w Cichym procesor ciągle pełny = za późno w górę (próg niżej); w Turbo ciągle mało = za łatwo (próg wyżej)
             if (Obecny == Tryb.Cichy && p.Cpu > 95) { if (++przycieciaN > 20) { ProgWysoki = Math.Max(50, ProgWysoki - 2); przycieciaN = 0; } } else przycieciaN = 0;
@@ -539,7 +539,7 @@ namespace VelivoProcesor
                             && !n.Equals("TrustedInstaller", StringComparison.OrdinalIgnoreCase) && !n.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase)) ins = n;
                     }
                     catch (Exception) { }
-            dzialajace = d; instalator = ins ?? (msi >= 2 ? "Instalator Windows" : null);
+            dzialajace = d; instalator = ins ?? (msi >= 2 ? Tr("Instalator Windows") : null);
         }
         bool ZawszeDla(Pomiar p, out Tryb t, out string nazwa)
         {
@@ -570,7 +570,7 @@ namespace VelivoProcesor
         // pusty pulpit → po minucie „Ekran wyłączony – cicho” → ekran się włączał, 2026-11-24 NUCBOX). Przy zgaszonym ekranie tryb zostaje do jego włączenia (oprócz przegrzania).
         Tryb Ustal(Tryb t) { bool st = StudioProg != null; if (st && t == Tryb.Cichy) t = Tryb.Zrownowazony;   // Studio: niski zegar przy dźwięku = trzaski
             if (EkranWyl && !goracoTeraz && (t != Obecny || st != studioZast || !zastosowany)) {   // także po wybudzeniu komputera w nocy (PoWybudzeniu kasuje „zastosowany”) - plan od nowa dopiero przy włączonym ekranie
-                Dlaczego += " (ekran wyłączony – zmiana trybu po jego włączeniu, inaczej Windows zapaliłby ekran)"; return Obecny; }
+                Dlaczego += Tr(" (ekran wyłączony – zmiana trybu po jego włączeniu, inaczej Windows zapaliłby ekran)"); return Obecny; }
             if (t != Obecny || !zastosowany || st != studioZast) { if (t != Obecny) ostZmiana = DateTime.UtcNow; Obecny = t; studioZast = st; Zastosuj(t); } return t; }
 
         // ---------- sterowanie ----------
@@ -668,8 +668,8 @@ namespace VelivoProcesor
             try { var s = Aktywny(); e = PowerRestoreIndividualDefaultPowerScheme(ref s); PowerSetActiveScheme(IntPtr.Zero, ref s); File.Delete(KopiaFile); oryg.Clear(); } catch (Exception) { }
             try { AmdE?.Przywroc(); } catch (Exception) { }
             zastosowany = false;
-            return e == 0 ? "Plan zasilania Windows przywrócony do ustawień domyślnych. Velivo Procesor nie steruje (wybierz tryb, aby znów sterował)." + (AmdDziala ? " Moc AMD: fabryczne limity przywrócone." : "")
-                : "Nie udało się przywrócić planu zasilania (kod " + e + ").";
+            return e == 0 ? Tr("Plan zasilania Windows przywrócony do ustawień domyślnych. Velivo Procesor nie steruje (wybierz tryb, aby znów sterował).") + (AmdDziala ? Tr(" Moc AMD: fabryczne limity przywrócone.") : "")
+                : Tr("Nie udało się przywrócić planu zasilania (kod ") + e + ").";
         }
 
         void Zastosuj(Tryb t)
@@ -706,11 +706,11 @@ namespace VelivoProcesor
                 PowerSetActiveScheme(IntPtr.Zero, ref s); wymus = false;
                 Zapamietaj(s, w.Select(x => (x.Item1, x.Item2)));   // ⚠ do wykrywania obcych zmian
                 lock (zapisy) { foreach (var (g, va, vd) in w) zapisy[g] = (va, vd); zapisyZmiana = true; }   // ↺ co Velivo zmieniło (przywracanie transakcyjne)
-                if (err != 0) Blad = "Windows nie przyjął części ustawień zasilania (kod " + err + ").";
+                if (err != 0) Blad = Tr("Windows nie przyjął części ustawień zasilania (kod ") + err + ").";
                 // 🛟 awaria: 3 razy z rzędu Windows odrzuca ustawienia - przestaję sterować (ustawienia Windows), zamiast próbować na siłę
                 bladZasilN = err != 0 ? bladZasilN + 1 : 0;
                 if (bladZasilN >= 3) { bladZasilN = 0; Put("tryb", "windows"); PrzywrocWindows();   // tylko to, co zmieniło Velivo (przywracanie transakcyjne)
-                     Blad = "Windows 3 razy odrzucił ustawienia zasilania – Velivo przestało sterować, działa zarządzanie Windows. Wybierz tryb, aby spróbować znowu."; return; }
+                     Blad = Tr("Windows 3 razy odrzucił ustawienia zasilania – Velivo przestało sterować, działa zarządzanie Windows. Wybierz tryb, aby spróbować znowu."); return; }
             }
             catch (Exception ex) { Blad = ex.Message; }
             if (AmdDziala) { AmdE.Ustaw(t, wymusAmd); wymusAmd = false; if (AmdE.Blad.Length > 0) Blad = AmdE.Blad; }   // 🔥 budżet mocy i temperatury AMD (od fabrycznych)

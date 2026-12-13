@@ -35,6 +35,7 @@
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Jezyk.cs" />
     <!-- testy bezpieczenstwa (testy/Velivo.Tests) wywoluja wewnetrzne funkcje programu -->
     <InternalsVisibleTo Include="Velivo.Tests" />
   </ItemGroup>

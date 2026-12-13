@@ -170,7 +170,7 @@ namespace VelivoProcesor
             {
                 if (mmf == null) mmf = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Procesor.Stan", 512);
                 string tryb = s.Get("tryb", "auto");
-                string t = (tryb == "pauza" ? "wstrzymany" : tryb == "windows" ? "ustawienia Windows" : (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %";
+                string t = (tryb == "pauza" ? "wstrzymany" : tryb == "windows" ? Tr("ustawienia Windows") : (tryb == "auto" ? Tr("Auto · ") : "") + Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %";
                 var b = System.Text.Encoding.UTF8.GetBytes(t); if (b.Length > 400) Array.Resize(ref b, 400);
                 using (var v = mmf.CreateViewAccessor()) { v.Write(0, b.Length); v.WriteArray(16, b, 0, b.Length); v.Write(8, (long)GetTickCount64()); }
             }
@@ -210,27 +210,27 @@ namespace VelivoProcesor
             var m = new System.Windows.Forms.ContextMenuStrip();
             var stan = new System.Windows.Forms.ToolStripMenuItem("Velivo Procesor") { Enabled = false }; m.Items.Add(stan);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            foreach (var (k, n) in new[] { ("auto", "🧠 Auto – sam wybiera"), ("cichy", "🌙 Cichy"), ("zrownowazony", "⚖ Zrównoważony"), ("turbo", "🚀 Turbo"), ("pauza", "⏸ Wstrzymaj (steruje inny program)") })
+            foreach (var (k, n) in new[] { ("auto", Tr("🧠 Auto – sam wybiera")), ("cichy", Tr("🌙 Cichy")), ("zrownowazony", Tr("⚖ Zrównoważony")), ("turbo", Tr("🚀 Turbo")), ("pauza", Tr("⏸ Wstrzymaj (steruje inny program)")) })
             { var it = new System.Windows.Forms.ToolStripMenuItem(n); it.Click += (a, e) => Wybierz(k); it.Tag = k; m.Items.Add(it); }
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            var pbIt = new System.Windows.Forms.ToolStripMenuItem("⚖ ProBalance – programy w tle nie przycinają"); pbIt.Click += (a, e) => PbUstaw(s.Get("probalance", "1") != "1"); m.Items.Add(pbIt);
-            var grIt = new System.Windows.Forms.ToolStripMenuItem("🎮 Tryb gry – w trakcie gry system spokojniej") { ToolTipText = "Gra na pełnym ekranie: programy w tle w trybie wydajności 🍃 i z niższym priorytetem, indeksowanie Windows wstrzymane, kopia i porządki Serwera filmów czekają – po grze wszystko wraca" };
+            var pbIt = new System.Windows.Forms.ToolStripMenuItem(Tr("⚖ ProBalance – programy w tle nie przycinają")); pbIt.Click += (a, e) => PbUstaw(s.Get("probalance", "1") != "1"); m.Items.Add(pbIt);
+            var grIt = new System.Windows.Forms.ToolStripMenuItem(Tr("🎮 Tryb gry – w trakcie gry system spokojniej")) { ToolTipText = Tr("Gra na pełnym ekranie: programy w tle w trybie wydajności 🍃 i z niższym priorytetem, indeksowanie Windows wstrzymane, kopia i porządki Serwera filmów czekają – po grze wszystko wraca") };
             grIt.Click += (a, e) => s.Put("tryb-gry", s.Get("tryb-gry", "1") == "1" ? "0" : "1"); m.Items.Add(grIt);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            var wiIt = new System.Windows.Forms.ToolStripMenuItem("📈 Widżet z wykresem na pulpicie") { ToolTipText = "Wykres „Ostatnie 2 minuty” w małym okienku na pulpicie – przeciągnij, gdzie chcesz; prawy przycisk na widżecie – ustawienia" };
+            var wiIt = new System.Windows.Forms.ToolStripMenuItem(Tr("📈 Widżet z wykresem na pulpicie")) { ToolTipText = Tr("Wykres „Ostatnie 2 minuty” w małym okienku na pulpicie – przeciągnij, gdzie chcesz; prawy przycisk na widżecie – ustawienia") };
             wiIt.Click += (a, e) => Widzet("cpu", !WidzetWidac("cpu")); m.Items.Add(wiIt);
-            var wgIt = new System.Windows.Forms.ToolStripMenuItem("📈 Widżet z wykresem karty graficznej") { ToolTipText = "Wykres „Ostatnie 5 minut” karty (zegar, temperatura, pobór mocy) w małym okienku na pulpicie" };
+            var wgIt = new System.Windows.Forms.ToolStripMenuItem(Tr("📈 Widżet z wykresem karty graficznej")) { ToolTipText = Tr("Wykres „Ostatnie 5 minut” karty (zegar, temperatura, pobór mocy) w małym okienku na pulpicie") };
             wgIt.Click += (a, e) => Widzet("gpu", !WidzetWidac("gpu")); m.Items.Add(wgIt);
-            m.Items.Add("🪟 Otwórz okno", null, (a, e) => Pokaz());
-            m.Items.Add("🤖 Jak myśli AI", null, (a, e) => OknoAi());
-            m.Items.Add("↺ Przywróć ustawienia domyślne Windows", null, (a, e) => Domyslne());
-            m.Items.Add("✕ Zamknij Velivo Procesor (ustawienia Windows wracają)", null, (a, e) => Koniec(true));
+            m.Items.Add(Tr("🪟 Otwórz okno"), null, (a, e) => Pokaz());
+            m.Items.Add(Tr("🤖 Jak myśli AI"), null, (a, e) => OknoAi());
+            m.Items.Add(Tr("↺ Przywróć ustawienia domyślne Windows"), null, (a, e) => Domyslne());
+            m.Items.Add(Tr("✕ Zamknij Velivo Procesor (ustawienia Windows wracają)"), null, (a, e) => Koniec(true));
             m.Opening += (a, e) =>
             {
-                stan.Text = "Velivo Procesor · " + (s.Get("tryb") == "pauza" ? "wstrzymany" : s.Get("tryb") == "windows" ? "ustawienia Windows" : (s.Auto ? "Auto · " : "") + Silnik.Nazwa(s.Obecny)) + (ost.Temp > 0 ? " · " + ost.Temp.ToString("0") + " °C" : "");
+                stan.Text = "Velivo Procesor · " + (s.Get("tryb") == "pauza" ? "wstrzymany" : s.Get("tryb") == "windows" ? Tr("ustawienia Windows") : (s.Auto ? Tr("Auto · ") : "") + Silnik.Nazwa(s.Obecny)) + (ost.Temp > 0 ? " · " + ost.Temp.ToString("0") + " °C" : "");
                 foreach (var it in m.Items.OfType<System.Windows.Forms.ToolStripMenuItem>()) if (it.Tag is string k) it.Checked = s.Get("tryb", "auto") == k;
                 pbIt.Checked = s.Get("probalance", "1") == "1"; wiIt.Checked = WidzetWidac("cpu"); wgIt.Checked = WidzetWidac("gpu"); wgIt.Visible = Nv.Otworz();   // wykres karty - tylko NVIDIA (historia z biblioteki karty)
-                grIt.Checked = s.Get("tryb-gry", "1") == "1"; grIt.Text = "🎮 Tryb gry – w trakcie gry system spokojniej" + (TrybGry.Wlaczony ? " (teraz: " + TrybGry.Gra + ")" : "");
+                grIt.Checked = s.Get("tryb-gry", "1") == "1"; grIt.Text = Tr("🎮 Tryb gry – w trakcie gry system spokojniej") + (TrybGry.Wlaczony ? " (teraz: " + TrybGry.Gra + ")" : "");
             };
             return m;
         }
@@ -240,7 +240,7 @@ namespace VelivoProcesor
         void PbUstaw(bool on) { s.Put("probalance", on ? "1" : "0"); if (pbBox != null) pbBox.IsChecked = on; Odswiez(); }
         void Domyslne()
         {
-            if (MessageBox.Show(win.IsVisible ? win : null, "Przywrócić plan zasilania Windows do ustawień domyślnych?\n\nVelivo Procesor przestanie sterować procesorem, dopóki nie wybierzesz trybu.", "Velivo Procesor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(win.IsVisible ? win : null, Tr("Przywrócić plan zasilania Windows do ustawień domyślnych?\n\nVelivo Procesor przestanie sterować procesorem, dopóki nie wybierzesz trybu."), "Velivo Procesor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             var r = s.DomyslneWindows(); tInfo.Text = r; Odswiez();
         }
         void Koniec(bool zamknij)
@@ -280,15 +280,15 @@ namespace VelivoProcesor
             var root = new StackPanel { Margin = new Thickness(10) };
             var head = new DockPanel { Margin = new Thickness(4, 0, 4, 6) };
             tStan = T("", 13, Ok); DockPanel.SetDock(tStan, Dock.Right); head.Children.Add(tStan);
-            head.Children.Add(T("⚙ Velivo Procesor", 18, Fg, FontWeights.SemiBold));
+            head.Children.Add(T(Tr("⚙ Velivo Procesor"), 18, Fg, FontWeights.SemiBold));
             root.Children.Add(head);
             tSub = T("", 11, Dim); root.Children.Add(tSub);
             // kafelki pomiarów
             var k = new Kafelki(5); root.Children.Add(k.Panel);
-            tCpu = k.Add("PROCESOR"); tGpu = k.Add("KARTA GRAFICZNA"); { var kg = (Border)((FrameworkElement)tGpu.Parent).Parent; kg.Cursor = Cursors.Hand; kg.ToolTip = "Kliknij: karta graficzna – szczegóły (każda karta), profile i limity (karty NVIDIA)"; kg.MouseLeftButtonUp += (a, e) => OknoGpu(); } tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add("DYSK (I/O)");
+            tCpu = k.Add("PROCESOR"); tGpu = k.Add(Tr("KARTA GRAFICZNA")); { var kg = (Border)((FrameworkElement)tGpu.Parent).Parent; kg.Cursor = Cursors.Hand; kg.ToolTip = Tr("Kliknij: karta graficzna – szczegóły (każda karta), profile i limity (karty NVIDIA)"); kg.MouseLeftButtonUp += (a, e) => OknoGpu(); } tTemp = k.Add("TEMPERATURA"); tGhz = k.Add("ZEGAR"); tDysk = k.Add(Tr("DYSK (I/O)"));
             // tryby
             var tr = new Grid { Margin = new Thickness(0, 4, 0, 0) }; for (int i = 0; i < 6; i++) tr.ColumnDefinitions.Add(new ColumnDefinition());
-            var opisy = new[] { ("auto", "🧠", "Auto", "sam wybiera"), ("cichy", "🌙", "Cichy", "do " + s.CichyGhz.ToString("0.0") + " GHz"), ("zrownowazony", "⚖", "Zrównoważony", "zwykła praca"), ("turbo", "🚀", "Turbo", "pełna moc"), ("pauza", "⏸", "Wstrzymaj", "steruje inny program"), ("windows", "↺", "Windows", "ustawienia domyślne") };
+            var opisy = new[] { ("auto", "🧠", "Auto", Tr("sam wybiera")), ("cichy", "🌙", Tr("Cichy"), "do " + s.CichyGhz.ToString("0.0") + " GHz"), ("zrownowazony", "⚖", Tr("Zrównoważony"), Tr("zwykła praca")), ("turbo", "🚀", "Turbo", Tr("pełna moc")), ("pauza", "⏸", Tr("Wstrzymaj"), Tr("steruje inny program")), ("windows", "↺", "Windows", Tr("ustawienia domyślne")) };
             for (int i = 0; i < 6; i++)
             {
                 var (key, ic, n, o) = opisy[i]; var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
@@ -296,19 +296,19 @@ namespace VelivoProcesor
                 sp.Children.Add(new TextBlock { Text = n, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Fg, FontWeight = FontWeights.SemiBold });
                 var to = new TextBlock { Text = o, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Dim }; sp.Children.Add(to); if (key == "cichy") tCichy = to;
                 var b = Box(sp); b.Cursor = Cursors.Hand; b.Padding = new Thickness(6, 10, 6, 10); kafle[i] = b;
-                b.ToolTip = key == "pauza" ? "Velivo nie zmienia zasilania procesora – zostaje to, co ustawił inny program (Armoury Crate, Vantage…). ProBalance i tryb gry dalej uspokajają programy w tle. Wybierz tryb, aby znów sterował zasilaniem." : key == "auto" ? "Program sam wybiera tryb: temperatura, wczytywanie, obciążenie, gry na karcie graficznej, zapamiętane programy, spoczynek" : key == "windows" ? "Przywraca plan zasilania Windows do ustawień domyślnych; Velivo przestaje sterować zasilaniem (ProBalance i tryb gry działają dalej)" : "Zawsze ten tryb";
+                b.ToolTip = key == "pauza" ? "Velivo nie zmienia zasilania procesora – zostaje to, co ustawił inny program (Armoury Crate, Vantage…). ProBalance i tryb gry dalej uspokajają programy w tle. Wybierz tryb, aby znów sterował zasilaniem." : key == "auto" ? Tr("Program sam wybiera tryb: temperatura, wczytywanie, obciążenie, gry na karcie graficznej, zapamiętane programy, spoczynek") : key == "windows" ? Tr("Przywraca plan zasilania Windows do ustawień domyślnych; Velivo przestaje sterować zasilaniem (ProBalance i tryb gry działają dalej)") : Tr("Zawsze ten tryb");
                 b.MouseLeftButtonUp += (a, e) => { if (key == "windows") Domyslne(); else Wybierz(key); };
                 Grid.SetColumn(b, i); tr.Children.Add(b);
             }
             root.Children.Add(tr);
             // ⚠ inny program też steruje procesorem / obce zmiany ustawień (makieta-procesor-konflikty.html) - widoczne tylko przy konflikcie
             warn = new Border { Background = B(0x2A, 0x1A, 0x1F), BorderBrush = B(0x5B, 0x2A, 0x33), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(4), Visibility = Visibility.Collapsed };
-            var ws = new StackPanel(); ws.Children.Add(T("⚠ Inny program też steruje procesorem", 13, Warn, FontWeights.SemiBold));
+            var ws = new StackPanel(); ws.Children.Add(T(Tr("⚠ Inny program też steruje procesorem"), 13, Warn, FontWeights.SemiBold));
             DockPanel WRow(out TextBlock t, out StackPanel bp) { var d = new DockPanel { Margin = new Thickness(0, 4, 0, 0) }; bp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(bp, Dock.Right); d.Children.Add(bp); t = T("", 12, Fg); t.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(t); return d; }
             var r1 = WRow(out tWarn1, out warnRow1); var r2 = WRow(out tWarn2, out warnRow2); ws.Children.Add(r1); ws.Children.Add(r2);
-            warnRow1.Children.Add(Btn("⏸ Wstrzymaj Velivo", () => Wybierz("pauza"), "Velivo przestaje sterować – steruje tamten program"));
-            warnRow1.Children.Add(Btn("Nie pokazuj dla tego programu", () => { if (warnProg == null) return; s.Put("konflikty-cisza", ((s.Get("konflikty-cisza") ?? "") + "|" + warnProg).Trim('|')); Odswiez(); }, "Ostrzeżenie o tym programie znika (Ustawienia – „Pokaż znowu”)"));
-            warnRow2.Children.Add(Btn("Co to znaczy?", () => MessageBox.Show(win, "Inny program (np. narzędzie producenta laptopa) zmienia te same ustawienia zasilania, które ustawia Velivo Procesor. Gdy oba sterują naraz, nadpisują się nawzajem: zegar skacze, wentylator raz cicho, raz głośno.\n\nVelivo nie zapisuje ich w kółko (bez walki). Wyłącz sterowanie w tamtym programie albo wstrzymaj Velivo Procesor (⏸).", "Velivo Procesor", MessageBoxButton.OK, MessageBoxImage.Information)));
+            warnRow1.Children.Add(Btn(Tr("⏸ Wstrzymaj Velivo"), () => Wybierz("pauza"), "Velivo przestaje sterować – steruje tamten program"));
+            warnRow1.Children.Add(Btn(Tr("Nie pokazuj dla tego programu"), () => { if (warnProg == null) return; s.Put("konflikty-cisza", ((s.Get("konflikty-cisza") ?? "") + "|" + warnProg).Trim('|')); Odswiez(); }, Tr("Ostrzeżenie o tym programie znika (Ustawienia – „Pokaż znowu”)")));
+            warnRow2.Children.Add(Btn(Tr("Co to znaczy?"), () => MessageBox.Show(win, Tr("Inny program (np. narzędzie producenta laptopa) zmienia te same ustawienia zasilania, które ustawia Velivo Procesor. Gdy oba sterują naraz, nadpisują się nawzajem: zegar skacze, wentylator raz cicho, raz głośno.\n\nVelivo nie zapisuje ich w kółko (bez walki). Wyłącz sterowanie w tamtym programie albo wstrzymaj Velivo Procesor (⏸)."), "Velivo Procesor", MessageBoxButton.OK, MessageBoxImage.Information)));
             foreach (Button bb in warnRow1.Children.OfType<Button>().Concat(warnRow2.Children.OfType<Button>())) bb.Margin = new Thickness(6, 0, 0, 0);
             warn.Child = ws; root.Children.Add(warn);
             var why = new Border { Background = B(0x0E, 0x21, 0x40), BorderBrush = B(0x1E, 0x3A, 0x66), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(4) };
@@ -316,26 +316,26 @@ namespace VelivoProcesor
             // 🤖 wejście do okna AI - duży przycisk w pasku decyzji (makieta-velivo-procesor-4.html), własny wygląd i podświetlenie
             var ai = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(10, 0, 0, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
                 Background = new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x06, 0xB6, 0xD4), 0), BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = "🤖 Jak myśli AI", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 13 }, ToolTip = "Głosy, przewidywanie, nauka programów – co i dlaczego wybiera Auto" };
+                Child = new TextBlock { Text = Tr("🤖 Jak myśli AI"), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 13 }, ToolTip = Tr("Głosy, przewidywanie, nauka programów – co i dlaczego wybiera Auto") };
             ai.MouseEnter += (a, e) => ai.BorderBrush = Brushes.White; ai.MouseLeave += (a, e) => ai.BorderBrush = Brushes.Transparent; ai.MouseLeftButtonUp += (a, e) => OknoAi();
             why.Padding = new Thickness(12, 6, 6, 6); var wd = new DockPanel(); DockPanel.SetDock(ai, Dock.Right); wd.Children.Add(ai); wd.Children.Add(tWhy); why.Child = wd; root.Children.Add(why);
             // wykres i programy
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition());
-            var gw = new StackPanel(); gw.Children.Add(T("📈 Ostatnie 2 minuty", 13, Fg, FontWeights.SemiBold)); wykres = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; gw.Children.Add(wykres);
+            var gw = new StackPanel(); gw.Children.Add(T(Tr("📈 Ostatnie 2 minuty"), 13, Fg, FontWeights.SemiBold)); wykres = new Canvas { Height = 142, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 4), Background = Brushes.Transparent }; gw.Children.Add(wykres);
             wykres.MouseMove += (a, e) => { wykresKursor = e.GetPosition(wykres).X; RysujWykres(); }; wykres.MouseLeave += (a, e) => { wykresKursor = -1; RysujWykres(); };
             gw.Children.Add(Legenda());
             var bw = Box(gw); Grid.SetColumn(bw, 0); g.Children.Add(bw);
             var gp = new StackPanel(); var gh = new DockPanel();
-            tAll = T("⤢ Wszystkie", 12, Tq); tAll.Cursor = Cursors.Hand; tAll.ToolTip = "Pełna lista programów – sortowanie i szukanie"; tAll.MouseLeftButtonUp += (a, e) => Wszystkie();
+            tAll = T(Tr("⤢ Wszystkie"), 12, Tq); tAll.Cursor = Cursors.Hand; tAll.ToolTip = Tr("Pełna lista programów – sortowanie i szukanie"); tAll.MouseLeftButtonUp += (a, e) => Wszystkie();
             DockPanel.SetDock(tAll, Dock.Right); gh.Children.Add(tAll);
-            gh.Children.Add(T("🎮 Programy (zapamiętane)", 13, Fg, FontWeights.SemiBold)); gp.Children.Add(gh);
+            gh.Children.Add(T(Tr("🎮 Programy (zapamiętane)"), 13, Fg, FontWeights.SemiBold)); gp.Children.Add(gh);
             lista = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
             var sv = new ScrollViewer { Content = new Border { BorderBrush = Sep, BorderThickness = new Thickness(0, 1, 0, 0), Child = lista }, Height = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             sv.Height = 112; sv.MouseDoubleClick += (a, e) => Wszystkie(); gp.Children.Add(sv);
-            gp.Children.Add(T("śr. / szczyt – sam program, % jednego rdzenia · 🎚 Studio · ⬆⬇ priorytet · ⚖✕ bez ProBalance · prawy przycisk – ustawienia", 11, Dim)); var bp = Box(gp); Grid.SetColumn(bp, 1); g.Children.Add(bp);
+            gp.Children.Add(T(Tr("śr. / szczyt – sam program, % jednego rdzenia · 🎚 Studio · ⬆⬇ priorytet · ⚖✕ bez ProBalance · prawy przycisk – ustawienia"), 11, Dim)); var bp = Box(gp); Grid.SetColumn(bp, 1); g.Children.Add(bp);
             root.Children.Add(g);
             // ustawienia
-            var us = new StackPanel(); us.Children.Add(T("⚙ Ustawienia", 13, Fg, FontWeights.SemiBold));
+            var us = new StackPanel(); us.Children.Add(T(Tr("⚙ Ustawienia"), 13, Fg, FontWeights.SemiBold));
             // dwie kolumny z grupami (makieta-velivo-procesor-4.html): Działanie | Granice
             var sg = new Grid(); sg.ColumnDefinitions.Add(new ColumnDefinition()); sg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) }); sg.ColumnDefinitions.Add(new ColumnDefinition()); us.Children.Add(sg);
             var miejsca = new Dictionary<string, (int R, int C, int Span)> { ["g1"] = (0, 0, 3), ["auto"] = (1, 0, 1), ["pbBox"] = (1, 2, 1), ["tPb"] = (2, 2, 1), ["kOst"] = (3, 0, 1), ["kSuw"] = (3, 2, 1), ["cisza"] = (4, 0, 3), ["ciszaB"] = (5, 0, 3), ["g2"] = (6, 0, 3), ["s1"] = (7, 0, 1), ["s2"] = (7, 2, 1), ["dd"] = (8, 0, 1) };
@@ -343,39 +343,39 @@ namespace VelivoProcesor
             int suwN = 0;
             void Siatka(UIElement e, string k = null) { k = k ?? (++suwN == 1 ? "s1" : "s2"); var m = miejsca[k]; Grid.SetRow(e, m.R); Grid.SetColumn(e, m.C); Grid.SetColumnSpan(e, m.Span); sg.Children.Add(e); }
             TextBlock Grupa(string t) { var x = T(t, 10.5, Dim); x.Margin = new Thickness(0, 8, 0, 0); return x; }
-            Siatka(Grupa("DZIAŁANIE"), "g1"); Siatka(Grupa("GRANICE"), "g2");
-            var auto = new CheckBox { Content = "Start z Windows", Foreground = Fg, IsChecked = Program.Autostart, Margin = new Thickness(0, 6, 0, 0) };
+            Siatka(Grupa(Tr("DZIAŁANIE")), "g1"); Siatka(Grupa("GRANICE"), "g2");
+            var auto = new CheckBox { Content = Tr("Start z Windows"), Foreground = Fg, IsChecked = Program.Autostart, Margin = new Thickness(0, 6, 0, 0) };
             auto.Click += (a, e) => Program.Autostart = auto.IsChecked == true; Siatka(auto, "auto");
-            pbBox = new CheckBox { Content = "⚖ ProBalance – tło nie przycina", Foreground = Fg, IsChecked = s.Get("probalance", "1") == "1", Margin = new Thickness(0, 6, 0, 0),
-                ToolTip = "Gdy procesor jest mocno zajęty, program w tle, który zjada dużo procesora, dostaje na chwilę niższy priorytet. Wraca sam, gdy się uspokoi albo przejdziesz do niego. System, dźwięk i programy Velivo – nigdy." };
+            pbBox = new CheckBox { Content = Tr("⚖ ProBalance – tło nie przycina"), Foreground = Fg, IsChecked = s.Get("probalance", "1") == "1", Margin = new Thickness(0, 6, 0, 0),
+                ToolTip = Tr("Gdy procesor jest mocno zajęty, program w tle, który zjada dużo procesora, dostaje na chwilę niższy priorytet. Wraca sam, gdy się uspokoi albo przejdziesz do niego. System, dźwięk i programy Velivo – nigdy.") };
             pbBox.Click += (a, e) => PbUstaw(pbBox.IsChecked == true); Siatka(pbBox, "pbBox");
             tPb = T("", 11, Dim); tPb.Margin = new Thickness(22, 0, 0, 0); Siatka(tPb, "tPb");
             // ⚠ inne programy sterujące procesorem
-            var kOst = new CheckBox { ToolTip = "Armoury Crate, Lenovo Vantage, MSI Center, Dell, Omen, Ryzen Controller, UXTU, ThrottleStop, Intel XTU, Process Lasso, CPU Manager – dwa programy naraz nadpisują sobie ustawienia", Content = "⚠ Ostrzegaj o innych programach", Foreground = Fg, IsChecked = s.Get("konflikty-ostrzegaj", "1") == "1", Margin = new Thickness(0, 6, 0, 0) };
+            var kOst = new CheckBox { ToolTip = Tr("Armoury Crate, Lenovo Vantage, MSI Center, Dell, Omen, Ryzen Controller, UXTU, ThrottleStop, Intel XTU, Process Lasso, CPU Manager – dwa programy naraz nadpisują sobie ustawienia"), Content = Tr("⚠ Ostrzegaj o innych programach"), Foreground = Fg, IsChecked = s.Get("konflikty-ostrzegaj", "1") == "1", Margin = new Thickness(0, 6, 0, 0) };
             ((CheckBox)kOst).Content = new TextBlock { Text = (string)kOst.Content, TextWrapping = TextWrapping.Wrap, Foreground = Fg };
             kOst.Click += (a, e) => { s.Put("konflikty-ostrzegaj", kOst.IsChecked == true ? "1" : "0"); warnSig = null; Odswiez(); }; Siatka(kOst, "kOst");
-            var kSuw = new CheckBox { Content = "🎚 Suwak „Tryb zasilania” Windows 11", Foreground = Fg, IsChecked = s.Get("suwak-w11", "1") == "1", Margin = new Thickness(0, 6, 0, 0),
-                ToolTip = "Gdy steruje Velivo: suwak „Tryb zasilania” Windows 11 na „Zrównoważony” (po zamknięciu wraca jak był). Suwak Windows 11 zmienia oszczędzanie i boost niezależnie od planu – przy „Najlepsza wydajność” tryb Cichy nie byłby cichy" };
+            var kSuw = new CheckBox { Content = Tr("🎚 Suwak „Tryb zasilania” Windows 11"), Foreground = Fg, IsChecked = s.Get("suwak-w11", "1") == "1", Margin = new Thickness(0, 6, 0, 0),
+                ToolTip = Tr("Gdy steruje Velivo: suwak „Tryb zasilania” Windows 11 na „Zrównoważony” (po zamknięciu wraca jak był). Suwak Windows 11 zmienia oszczędzanie i boost niezależnie od planu – przy „Najlepsza wydajność” tryb Cichy nie byłby cichy") };
             kSuw.Click += (a, e) => { s.Put("suwak-w11", kSuw.IsChecked == true ? "1" : "0"); var t1 = s.Get("tryb", "auto"); s.SuwakW11(kSuw.IsChecked == true && t1 != "pauza" && t1 != "windows"); }; Siatka(kSuw, "kSuw");
             var cisza = T("", 11, Dim); cisza.Margin = new Thickness(22, 2, 0, 0); Siatka(cisza, "cisza");
-            var ciszaB = Btn("Pokaż znowu wszystkie ostrzeżenia", () => { s.Put("konflikty-cisza", ""); cisza.Text = ""; warnSig = null; Odswiez(); }); ciszaB.HorizontalAlignment = HorizontalAlignment.Left; ciszaB.Margin = new Thickness(22, 2, 0, 0); Siatka(ciszaB, "ciszaB");
-            void CiszaPokaz() { var c = (s.Get("konflikty-cisza") ?? "").Trim('|'); cisza.Text = c.Length > 0 ? "Wyciszone ostrzeżenia: " + c.Replace("|", ", ") : ""; ciszaB.Visibility = c.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
+            var ciszaB = Btn(Tr("Pokaż znowu wszystkie ostrzeżenia"), () => { s.Put("konflikty-cisza", ""); cisza.Text = ""; warnSig = null; Odswiez(); }); ciszaB.HorizontalAlignment = HorizontalAlignment.Left; ciszaB.Margin = new Thickness(22, 2, 0, 0); Siatka(ciszaB, "ciszaB");
+            void CiszaPokaz() { var c = (s.Get("konflikty-cisza") ?? "").Trim('|'); cisza.Text = c.Length > 0 ? Tr("Wyciszone ostrzeżenia: ") + c.Replace("|", ", ") : ""; ciszaB.Visibility = c.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
             CiszaPokaz(); win.Activated += (a, e) => CiszaPokaz();
             // 💡 dioda dysku przy zegarze: który dysk (albo wyłączona)
-            var dd = new DockPanel { Margin = new Thickness(0, 6, 0, 0), ToolTip = "Czerwona kropka na ikonie przy zegarze mruga, gdy dysk czyta albo zapisuje (jak dioda w obudowie)" };
-            var dl = T("💡 Dioda dysku", 12, Fg); dl.Width = 120; DockPanel.SetDock(dl, Dock.Left); dd.Children.Add(dl);
+            var dd = new DockPanel { Margin = new Thickness(0, 6, 0, 0), ToolTip = Tr("Czerwona kropka na ikonie przy zegarze mruga, gdy dysk czyta albo zapisuje (jak dioda w obudowie)") };
+            var dl = T(Tr("💡 Dioda dysku"), 12, Fg); dl.Width = 120; DockPanel.SetDock(dl, Dock.Left); dd.Children.Add(dl);
             var dc = new ComboBox { Width = 160, HorizontalAlignment = HorizontalAlignment.Left };
-            var opcje = new List<(string Klucz, string Nazwa)> { ("*", "Wszystkie dyski") };
+            var opcje = new List<(string Klucz, string Nazwa)> { ("*", Tr("Wszystkie dyski")) };
             foreach (var di in System.IO.DriveInfo.GetDrives()) { try { if (di.DriveType == System.IO.DriveType.Fixed || di.DriveType == System.IO.DriveType.Removable) opcje.Add((di.Name.Substring(0, 2), di.Name.Substring(0, 2) + (di.IsReady && di.VolumeLabel.Length > 0 ? " " + di.VolumeLabel : ""))); } catch (Exception) { } }
-            opcje.Add(("", "Wyłączona"));
+            opcje.Add(("", Tr("Wyłączona")));
             foreach (var o in opcje) dc.Items.Add(o.Nazwa);
             dc.SelectedIndex = Math.Max(0, opcje.FindIndex(o => o.Klucz == s.Get("dioda", "*")));
             dc.SelectionChanged += (a, e) => { var k = opcje[Math.Max(0, dc.SelectedIndex)].Klucz; s.Put("dioda", k); dioda.Dysk(k); };
             dd.Children.Add(dc); Siatka(dd, "dd");
-            Siatka(Suwak("🌙 Najniższy zegar", "cichy-ghz", 0.6, Math.Max(1.0, s.BazaMhz / 1000), 1.4, 0.1, v => v.ToString("0.0") + " GHz", "Cichy stoi na nim, inne tryby nie schodzą niżej. Także poniżej zegara bazowego – mniej ciepła i hałasu w spoczynku"));
-            Siatka(Suwak("🌡 Temperatura graniczna", "temp-limit", 70, 98, 90, 1, v => v.ToString("0") + " °C", s.AmdE != null ? "AMD: przy tej temperaturze procesor sam zwalnia (Turbo – dokładnie ta; Zrównoważony najwyżej fabryczna; Cichy 5 °C niżej). Procesor przyjmuje najwyżej swoje maksimum" : "Powyżej – Cichy. Program zwalnia też wcześniej, gdy temperatura szybko rośnie"));
-            bAdmin = Btn(s.AmdE != null ? "🔑 Włącz sterowanie mocą AMD i odczyt temperatury (jedno „Tak” administratora)" : "🔑 Włącz odczyt temperatury z procesora (jedno „Tak” administratora)", Program.ZadanieUtworz,
-                "Odczyt czujników (i moc AMD przez PawnIO) wymaga uprawnień administratora. Program będzie startował z Windows przez zadanie z najwyższymi uprawnieniami – bez pytania przy każdym starcie.");
+            Siatka(Suwak(Tr("🌙 Najniższy zegar"), "cichy-ghz", 0.6, Math.Max(1.0, s.BazaMhz / 1000), 1.4, 0.1, v => v.ToString("0.0") + " GHz", Tr("Cichy stoi na nim, inne tryby nie schodzą niżej. Także poniżej zegara bazowego – mniej ciepła i hałasu w spoczynku")));
+            Siatka(Suwak(Tr("🌡 Temperatura graniczna"), "temp-limit", 70, 98, 90, 1, v => v.ToString("0") + " °C", s.AmdE != null ? Tr("AMD: przy tej temperaturze procesor sam zwalnia (Turbo – dokładnie ta; Zrównoważony najwyżej fabryczna; Cichy 5 °C niżej). Procesor przyjmuje najwyżej swoje maksimum") : Tr("Powyżej – Cichy. Program zwalnia też wcześniej, gdy temperatura szybko rośnie")));
+            bAdmin = Btn(s.AmdE != null ? Tr("🔑 Włącz sterowanie mocą AMD i odczyt temperatury (jedno „Tak” administratora)") : Tr("🔑 Włącz odczyt temperatury z procesora (jedno „Tak” administratora)"), Program.ZadanieUtworz,
+                Tr("Odczyt czujników (i moc AMD przez PawnIO) wymaga uprawnień administratora. Program będzie startował z Windows przez zadanie z najwyższymi uprawnieniami – bez pytania przy każdym starcie."));
             bAdmin.HorizontalAlignment = HorizontalAlignment.Left; bAdmin.Visibility = Visibility.Collapsed; us.Children.Add(bAdmin);
             tInfo = T("", 12, Warn); us.Children.Add(tInfo);
             root.Children.Add(Box(us));
@@ -400,36 +400,36 @@ namespace VelivoProcesor
             tCpu.Text = p.Cpu.ToString("0") + " %"; tGpu.Text = p.Gpu >= 0 ? p.Gpu.ToString("0") + " %" : "–";
             var nv = Nv.Ost; var kgL = (TextBlock)((StackPanel)tGpu.Parent).Children[0];   // 🎮 karta NVIDIA: temperatura i profil na kafelku (ostatni odczyt z pętli pomiarów)
             if (nv == null && ++gpuTempN % 5 == 1) gpuTempInne = GpuWin.Temp();   // inna karta (AMD, Intel, w procesorze) - temperatura z Windows co 5 s
-            if (nv == null) { if (gpuTempInne > 0) tGpu.Text += " · " + gpuTempInne.ToString("0") + "°"; kgL.Text = GpuWin.Apu ? "GRAFIKA W PROCESORZE" : "KARTA GRAFICZNA"; }
-            if (nv != null && nv.Temp >= 0) { tGpu.Text += " · " + nv.Temp.ToString("0") + "°"; kgL.Text = "KARTA · " + (Nv.Teraz.Length > 0 ? Nv.Teraz : "–"); ((Border)((StackPanel)tGpu.Parent).Parent).ToolTip = "Karta " + Nv.Nazwa + ": użycie, temperatura; " + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + "\nKliknij: szczegóły, profile, wykres"; }
+            if (nv == null) { if (gpuTempInne > 0) tGpu.Text += " · " + gpuTempInne.ToString("0") + "°"; kgL.Text = GpuWin.Apu ? Tr("GRAFIKA W PROCESORZE") : Tr("KARTA GRAFICZNA"); }
+            if (nv != null && nv.Temp >= 0) { tGpu.Text += " · " + nv.Temp.ToString("0") + "°"; kgL.Text = Tr("KARTA · ") + (Nv.Teraz.Length > 0 ? Nv.Teraz : "–"); ((Border)((StackPanel)tGpu.Parent).Parent).ToolTip = Tr("Karta ") + Nv.Nazwa + Tr(": użycie, temperatura; ") + Nv.Teraz + (Nv.Powod_.Length > 0 ? " – " + Nv.Powod_ : "") + Tr("\nKliknij: szczegóły, profile, wykres"); }
             tTemp.Text = p.Temp > 0 ? p.Temp.ToString("0") + " °C" : "–"; tTemp.Foreground = p.Temp >= s.TempLimit ? Hot : p.Temp >= s.TempLimit - 15 ? Warn : Fg;
-            tTemp.ToolTip = p.Temp > 0 ? "Źródło: " + s.TempZrodlo : "Temperatura nieznana – w Ustawieniach „🔑 Włącz odczyt temperatury” (czujniki wymagają uprawnień administratora) albo uruchom LibreHardwareMonitor";
+            tTemp.ToolTip = p.Temp > 0 ? Tr("Źródło: ") + s.TempZrodlo : Tr("Temperatura nieznana – w Ustawieniach „🔑 Włącz odczyt temperatury” (czujniki wymagają uprawnień administratora) albo uruchom LibreHardwareMonitor");
             tGhz.Text = p.Ghz > 0 ? p.Ghz.ToString("0.00") + " GHz" : "–";
             // 💽 dysk: odczyt + zapis wszystkich dysków (MB/s) - ten sam pomiar, którym Auto wykrywa wczytywanie i kopiowanie
             tDysk.Text = p.DyskMBs.ToString(p.DyskMBs < 10 ? "0.0" : "0") + " MB/s"; tDysk.Foreground = p.DyskMBs > 15 || p.DyskKol >= 2 ? Warn : Fg;
-            tDysk.ToolTip = "Odczyt i zapis wszystkich dysków: " + p.DyskMBs.ToString("0.0") + " MB/s · kolejka operacji: " + p.DyskKol.ToString("0.#") + " · zajętość: " + p.Dysk.ToString("0") + " %\nŻółte – dysk pracuje (ponad 15 MB/s albo 2+ operacje w kolejce): Auto nie zwalnia wtedy do Cichego.";
+            tDysk.ToolTip = Tr("Odczyt i zapis wszystkich dysków: ") + p.DyskMBs.ToString("0.0") + Tr(" MB/s · kolejka operacji: ") + p.DyskKol.ToString("0.#") + Tr(" · zajętość: ") + p.Dysk.ToString("0") + Tr(" %\nŻółte – dysk pracuje (ponad 15 MB/s albo 2+ operacje w kolejce): Auto nie zwalnia wtedy do Cichego.");
             bool studio = s.StudioProg != null && tryb != "windows";
-            tStan.Text = (tryb == "pauza" ? "⏸ wstrzymany" : tryb == "windows" ? "● ustawienia Windows" : "● " + (tryb == "auto" ? "Auto · " : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? " · bateria" : "")) + (TrybGry.Wlaczony ? " · 🎮 tryb gry" : "");
-            tStan.ToolTip = TrybGry.Wlaczony ? "🎮 Tryb gry: " + TrybGry.Gra + " na pełnym ekranie – programy w tle spokojniej (🍃)" + (TrybGry.SzukanieWstrzymane ? ", indeksowanie Windows wstrzymane" : Silnik.Admin() ? "" : ", indeksowanie Windows działa dalej (wstrzymanie wymaga zgody administratora)") + ", kopia i porządki czekają do końca gry" : null;   // tylko to, co naprawdę zrobione
-            tWhy.Text = "💡 " + s.Dlaczego + (s.Auto && s.Get("tryb") == "auto" ? (s.ZAi ? " · decyduje: AI" : " · decyduje: zasady" + (s.Glosow < 2 ? " (AI jeszcze się uczy – " + s.Glosow + " z 4 głosów)" : "")) : "") + (studio ? " 🎚 Studio (" + s.StudioProg + ", " + Silnik.Nazwa(s.Obecny) + "): wszystkie rdzenie czuwają, zegar od razu w górę" + (s.Obecny == Tryb.Turbo ? ", stale pełny zegar" : " (bez stałego pełnego zegara – chłodniej i ciszej)") + ", priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca." : "") + (s.Blad.Length > 0 ? "  ⚠ " + s.Blad : "");
-            tSub.Text = "  " + s.ProcesorNazwa + (s.Hybrydowy ? " · rdzenie wydajne + oszczędne (sterowane oba rodzaje)" : "") + (s.BazaMhz > 0 ? " · zegar bazowy " + (s.BazaMhz / 1000).ToString("0.0") + " GHz" : "") + (s.Amd ? (s.AmdDziala ? " · moc AMD: PawnIO ✓" : s.AmdE == null ? " · moc AMD: brak modułu PawnIO" : Silnik.Admin() ? " · moc AMD: PawnIO nie odpowiada – próbuję co minutę" + (s.AmdE?.Powod.Length > 0 ? " (" + s.AmdE.Powod + ")" : "") : " · moc AMD: wymaga zgody administratora") : "")
-                + " · temperatura: " + (p.Temp > 0 ? s.TempZrodlo + " ✓" : "brak") + (s.AmdDziala ? "\n  🔥 " + s.AmdE.Opis : s.TempE?.Hamuje != null ? "\n  🔥 Intel: " + s.TempE.Hamuje : "");
-            tSub.ToolTip = s.AmdDziala ? "Silnik AMD: " + s.AmdE.Fabryczne + ". Cichy – bez skoków mocy i granica temperatury 5 °C niżej; Zrównoważony – moc długotrwała do fabrycznej średniej (sam zmniejsza, gdy gorąco); Turbo – na maxa: moc bez praktycznego limitu (co najmniej 45 W, procesor sam przycina do swojego maksimum), granica temperatury z suwaka „Temperatura graniczna”. Prąd zawsze fabryczny (chroni procesor i zasilanie)." : null;
-            bAdmin.Visibility = !Silnik.Admin() && petlaN > 5 && (p.Temp <= 0 || s.TempZrodlo.StartsWith("czujnik płyty") || s.AmdE != null && !s.AmdDziala) ? Visibility.Visible : Visibility.Collapsed;
+            tStan.Text = (tryb == "pauza" ? Tr("⏸ wstrzymany") : tryb == "windows" ? Tr("● ustawienia Windows") : "● " + (tryb == "auto" ? Tr("Auto · ") : "") + Silnik.Nazwa(s.Obecny) + (studio ? " · 🎚 Studio" : "") + (p.Bateria ? Tr(" · bateria") : "")) + (TrybGry.Wlaczony ? Tr(" · 🎮 tryb gry") : "");
+            tStan.ToolTip = TrybGry.Wlaczony ? Tr("🎮 Tryb gry: ") + TrybGry.Gra + Tr(" na pełnym ekranie – programy w tle spokojniej (🍃)") + (TrybGry.SzukanieWstrzymane ? Tr(", indeksowanie Windows wstrzymane") : Silnik.Admin() ? "" : Tr(", indeksowanie Windows działa dalej (wstrzymanie wymaga zgody administratora)")) + Tr(", kopia i porządki czekają do końca gry") : null;   // tylko to, co naprawdę zrobione
+            tWhy.Text = "💡 " + s.Dlaczego + (s.Auto && s.Get("tryb") == "auto" ? (s.ZAi ? Tr(" · decyduje: AI") : Tr(" · decyduje: zasady") + (s.Glosow < 2 ? Tr(" (AI jeszcze się uczy – ") + s.Glosow + Tr(" z 4 głosów)") : "")) : "") + (studio ? " 🎚 Studio (" + s.StudioProg + ", " + Silnik.Nazwa(s.Obecny) + Tr("): wszystkie rdzenie czuwają, zegar od razu w górę") + (s.Obecny == Tryb.Turbo ? Tr(", stale pełny zegar") : Tr(" (bez stałego pełnego zegara – chłodniej i ciszej)")) + Tr(", priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca.") : "") + (s.Blad.Length > 0 ? "  ⚠ " + s.Blad : "");
+            tSub.Text = "  " + s.ProcesorNazwa + (s.Hybrydowy ? Tr(" · rdzenie wydajne + oszczędne (sterowane oba rodzaje)") : "") + (s.BazaMhz > 0 ? Tr(" · zegar bazowy ") + (s.BazaMhz / 1000).ToString("0.0") + " GHz" : "") + (s.Amd ? (s.AmdDziala ? Tr(" · moc AMD: PawnIO ✓") : s.AmdE == null ? Tr(" · moc AMD: brak modułu PawnIO") : Silnik.Admin() ? Tr(" · moc AMD: PawnIO nie odpowiada – próbuję co minutę") + (s.AmdE?.Powod.Length > 0 ? " (" + s.AmdE.Powod + ")" : "") : Tr(" · moc AMD: wymaga zgody administratora")) : "")
+                + Tr(" · temperatura: ") + (p.Temp > 0 ? s.TempZrodlo + " ✓" : "brak") + (s.AmdDziala ? "\n  🔥 " + s.AmdE.Opis : s.TempE?.Hamuje != null ? "\n  🔥 Intel: " + s.TempE.Hamuje : "");
+            tSub.ToolTip = s.AmdDziala ? Tr("Silnik AMD: ") + s.AmdE.Fabryczne + Tr(". Cichy – bez skoków mocy i granica temperatury 5 °C niżej; Zrównoważony – moc długotrwała do fabrycznej średniej (sam zmniejsza, gdy gorąco); Turbo – na maxa: moc bez praktycznego limitu (co najmniej 45 W, procesor sam przycina do swojego maksimum), granica temperatury z suwaka „Temperatura graniczna”. Prąd zawsze fabryczny (chroni procesor i zasilanie).") : null;
+            bAdmin.Visibility = !Silnik.Admin() && petlaN > 5 && (p.Temp <= 0 || s.TempZrodlo.StartsWith(Tr("czujnik płyty")) || s.AmdE != null && !s.AmdDziala) ? Visibility.Visible : Visibility.Collapsed;
             var keys = new[] { "auto", "cichy", "zrownowazony", "turbo", "pauza", "windows" };
             for (int i = 0; i < 6; i++)
             {
                 bool wyb = keys[i] == tryb, teraz = tryb == "auto" && i - 1 == (int)s.Obecny;
                 kafle[i].Background = wyb ? (keys[i] == "pauza" ? B(0x3A, 0x2A, 0x0A) : On) : Card; kafle[i].BorderBrush = wyb ? (keys[i] == "pauza" ? Warn : Vi) : teraz ? Tq : Line; kafle[i].BorderThickness = new Thickness(wyb || teraz ? 2 : 1);
             }
-            tPb.Text = s.Get("probalance", "1") == "1" ? "ProBalance: " + (pb.Opis.Length > 0 ? pb.Opis : "czuwa") : "ProBalance wyłączony";
+            tPb.Text = s.Get("probalance", "1") == "1" ? "ProBalance: " + (pb.Opis.Length > 0 ? pb.Opis : "czuwa") : Tr("ProBalance wyłączony");
             // ⚠ konflikty (co 5 s: lista procesów i odczyt ustawień - lekkie)
             if (petlaN % 5 == 0 || warnSig == null)
             {
                 var inne = s.Get("konflikty-ostrzegaj", "1") == "1" ? s.InneSterujace() : new List<string>(); int obce = s.ObceZmiany();
                 warnProg = inne.FirstOrDefault();
-                tWarn1.Text = inne.Count > 0 ? "Działa " + string.Join(", ", inne) + " – ustawia własne profile mocy. Dwa programy naraz nadpisują sobie ustawienia (skoki zegara, wentylator)." : "";
-                tWarn2.Text = obce >= 3 ? "Ustawienia zasilania zmienił ktoś inny " + obce + " razy w ostatniej minucie – nie zapisuję ich w kółko (bez walki)." : "";
+                tWarn1.Text = inne.Count > 0 ? Tr("Działa ") + string.Join(", ", inne) + Tr(" – ustawia własne profile mocy. Dwa programy naraz nadpisują sobie ustawienia (skoki zegara, wentylator).") : "";
+                tWarn2.Text = obce >= 3 ? Tr("Ustawienia zasilania zmienił ktoś inny ") + obce + Tr(" razy w ostatniej minucie – nie zapisuję ich w kółko (bez walki).") : "";
                 ((FrameworkElement)tWarn1.Parent).Visibility = inne.Count > 0 && tryb != "pauza" ? Visibility.Visible : Visibility.Collapsed;
                 ((FrameworkElement)tWarn2.Parent).Visibility = obce >= 3 && tryb != "pauza" ? Visibility.Visible : Visibility.Collapsed;
                 warn.Visibility = (inne.Count > 0 || obce >= 3) && tryb != "pauza" && tryb != "windows" ? Visibility.Visible : Visibility.Collapsed; warnSig = "";
@@ -439,12 +439,12 @@ namespace VelivoProcesor
             if (!win.IsVisible) return;   // schowane okno nie rysuje (bez pracy w tle)
             Rysuj(wykres, wykresKursor);
             var pr = s.ProgramyDane().OrderByDescending(x => x.Zawsze || x.StudioOn || x.Prio != 0).ThenByDescending(x => x.N).ToList();
-            tAll.Text = "⤢ Wszystkie (" + pr.Count + ")";
+            tAll.Text = Tr("⤢ Wszystkie (") + pr.Count + ")";
             var sig = string.Join("|", pr.Take(30).Select(x => x.Prog + x.TrybOpis + x.Sr.ToString("0") + x.Szczyt.ToString("0") + x.Prio + x.StudioOn + x.BezPbOn));
             if (sig != listaSig && !menuOtwarte)
             {
                 listaSig = sig; lista.Children.Clear();
-                if (pr.Count == 0) lista.Children.Add(T("Program uczy się – po kilku minutach pracy pojawią się tu Twoje programy.", 12, Dim));
+                if (pr.Count == 0) lista.Children.Add(T(Tr("Program uczy się – po kilku minutach pracy pojawią się tu Twoje programy."), 12, Dim));
                 foreach (var x in pr.Take(30)) lista.Children.Add(Wiersz(x));
             }
             if (wszWin != null && wszWin.IsVisible && !wszWin.IsMouseOver && !menuOtwarte && petlaN % 5 == 0) WszystkieOdswiez();
@@ -457,14 +457,14 @@ namespace VelivoProcesor
         {
             var d = new DockPanel { Background = x.Prog == wybrany ? Sel : Brushes.Transparent, LastChildFill = true };
             var pas = new Border { Width = 3, Background = x.Prog == wybrany ? Vi : Brushes.Transparent }; DockPanel.SetDock(pas, Dock.Left); d.Children.Add(pas);
-            var opis = x.Zawsze ? x.TrybOpis.Replace(" (zawsze)", "") + " · zawsze" : x.TrybOpis + (x.N > 0 ? " · " + x.Sr.ToString("0") + " % / " + x.Szczyt.ToString("0") + " %" : "");
+            var opis = x.Zawsze ? x.TrybOpis.Replace(" (zawsze)", "") + Tr(" · zawsze") : x.TrybOpis + (x.N > 0 ? " · " + x.Sr.ToString("0") + " % / " + x.Szczyt.ToString("0") + " %" : "");
             var o = new TextBlock { Text = opis, FontSize = 12, Foreground = Dim, Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(o, Dock.Right); d.Children.Add(o);
             var nz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 0) };
             nz.Children.Add(new TextBlock { Text = x.Prog, FontSize = 12, Foreground = Fg, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170, VerticalAlignment = VerticalAlignment.Center });
             void Ik(string t, string tip) => nz.Children.Add(new TextBlock { Text = t, FontSize = 12, Foreground = Fg, Margin = new Thickness(5, 0, 0, 0), ToolTip = tip, VerticalAlignment = VerticalAlignment.Center });
-            if (x.StudioOn) Ik("🎚", "Tryb Studio – muzyka i nagrywanie bez trzasków");
-            if (x.Prio > 0) Ik("⬆", "Priorytet Wysoki"); else if (x.Prio < 0) Ik("⬇", "Priorytet Niski");
-            if (x.BezPbOn) Ik("⚖✕", "ProBalance nie uspokaja tego programu");
+            if (x.StudioOn) Ik("🎚", Tr("Tryb Studio – muzyka i nagrywanie bez trzasków"));
+            if (x.Prio > 0) Ik("⬆", Tr("Priorytet Wysoki")); else if (x.Prio < 0) Ik("⬇", Tr("Priorytet Niski"));
+            if (x.BezPbOn) Ik("⚖✕", Tr("ProBalance nie uspokaja tego programu"));
             d.Children.Add(nz);
             var b = new Border { Child = d, BorderBrush = Sep, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 4, 0, 4), CornerRadius = new CornerRadius(4) };
             b.MouseEnter += (a, e) => { if (x.Prog != wybrany) d.Background = Hov; };
@@ -482,34 +482,34 @@ namespace VelivoProcesor
             cm.Opened += (a, e) => menuOtwarte = true;
             cm.Closed += (a, e) => { menuOtwarte = false; wybrany = null; listaSig = ""; Odswiez(); };
             void Zmien(Action a) { a(); s.ZapiszNauke(); listaSig = ""; Odswiez(); WszystkieOdswiez(); }
-            cm.Items.Add(new MenuItem { Header = progi.Count > 1 ? "Zaznaczone programy: " + progi.Count : prog, IsEnabled = false });
+            cm.Items.Add(new MenuItem { Header = progi.Count > 1 ? Tr("Zaznaczone programy: ") + progi.Count : prog, IsEnabled = false });
             cm.Items.Add(new Separator());
             bool z = s.Reczne.TryGetValue(prog, out var rt);
-            var mt = new MenuItem { Header = "Tryb" };
+            var mt = new MenuItem { Header = Tr("Tryb") };
             bool stp; lock (s.Studio) stp = s.Studio.Contains(prog);
             foreach (Tryb t in Enum.GetValues(typeof(Tryb)))
             {
-                var tt = t; var mi = new MenuItem { Header = "Zawsze: " + Silnik.Nazwa(t) + (stp && t == Tryb.Turbo ? " – miks, dużo wtyczek" : stp && t == Tryb.Zrownowazony ? " – nagrywanie, ciszej" : ""), IsChecked = z && rt == t };
-                if (stp && t == Tryb.Cichy) { mi.IsEnabled = false; mi.Header = "Zawsze: Cichy – niedostępny w trybie Studio (trzaski)"; }
+                var tt = t; var mi = new MenuItem { Header = Tr("Zawsze: ") + Silnik.Nazwa(t) + (stp && t == Tryb.Turbo ? Tr(" – miks, dużo wtyczek") : stp && t == Tryb.Zrownowazony ? Tr(" – nagrywanie, ciszej") : ""), IsChecked = z && rt == t };
+                if (stp && t == Tryb.Cichy) { mi.IsEnabled = false; mi.Header = Tr("Zawsze: Cichy – niedostępny w trybie Studio (trzaski)"); }
                 mi.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) if (!(tt == Tryb.Cichy && s.Studio.Contains(g))) s.Reczne[g] = tt; }); mt.Items.Add(mi);
             }
-            var ml = new MenuItem { Header = "Ucz się sam", IsChecked = !z, IsEnabled = !stp, ToolTip = stp ? "W trybie Studio tryb jest stały – najpierw wyłącz Studio" : null }; ml.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) if (!s.Studio.Contains(g)) s.Reczne.Remove(g); }); mt.Items.Add(ml);
+            var ml = new MenuItem { Header = Tr("Ucz się sam"), IsChecked = !z, IsEnabled = !stp, ToolTip = stp ? Tr("W trybie Studio tryb jest stały – najpierw wyłącz Studio") : null }; ml.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) if (!s.Studio.Contains(g)) s.Reczne.Remove(g); }); mt.Items.Add(ml);
             cm.Items.Add(mt);
             int pr = s.PriorytetDla(prog);   // obowiązujący (w Studio bez wyboru - Wysoki)
-            var mp = new MenuItem { Header = "Priorytet" };
-            foreach (var (v, n) in new[] { (1, "⬆ Wysoki"), (0, "Normalny (bez zmian)"), (-1, "⬇ Niski") })
+            var mp = new MenuItem { Header = Tr("Priorytet") };
+            foreach (var (v, n) in new[] { (1, Tr("⬆ Wysoki")), (0, Tr("Normalny (bez zmian)")), (-1, Tr("⬇ Niski")) })
             { var mi = new MenuItem { Header = n + (v == 1 && stp && !s.Priorytet.ContainsKey(prog) ? " (Studio)" : ""), IsChecked = pr == v }; mi.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) { if (v == 0 && !s.Studio.Contains(g)) s.Priorytet.Remove(g); else s.Priorytet[g] = v; } }); mp.Items.Add(mi); }   // Normalny w Studio zapisany wprost (inaczej Studio daje Wysoki)
             cm.Items.Add(mp);
             cm.Items.Add(new Separator());
             bool st; lock (s.Studio) st = s.Studio.Contains(prog);
-            var ms = new MenuItem { Header = "🎚 Tryb Studio (muzyka, nagrywanie, bez trzasków)", IsChecked = st, ToolTip = "Gdy program działa: Turbo albo Zrównoważony (menu Tryb), wszystkie rdzenie czuwają, zegar od razu w górę, priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca." };
+            var ms = new MenuItem { Header = Tr("🎚 Tryb Studio (muzyka, nagrywanie, bez trzasków)"), IsChecked = st, ToolTip = Tr("Gdy program działa: Turbo albo Zrównoważony (menu Tryb), wszystkie rdzenie czuwają, zegar od razu w górę, priorytet Wysoki, komputer nie zaśnie. Po zamknięciu programu wszystko wraca.") };
             ms.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) { if (st) s.Studio.Remove(g); else { s.Studio.Add(g); if (!(s.Reczne.TryGetValue(g, out var r0) && r0 == Tryb.Zrownowazony)) s.Reczne[g] = Tryb.Turbo; } } });   // Studio: domyślnie Turbo, można zmienić na Zrównoważony
             cm.Items.Add(ms);
             bool bp = s.BezPbDla(prog);
-            var mb = new MenuItem { Header = "⚖ Nie uspokajaj w ProBalance", IsChecked = bp }; mb.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) { if (bp) s.BezPb.Remove(g); else s.BezPb.Add(g); } });
+            var mb = new MenuItem { Header = Tr("⚖ Nie uspokajaj w ProBalance"), IsChecked = bp }; mb.Click += (a, e) => Zmien(() => { lock (s.Studio) foreach (var g in progi) { if (bp) s.BezPb.Remove(g); else s.BezPb.Add(g); } });
             cm.Items.Add(mb);
             cm.Items.Add(new Separator());
-            var mz = new MenuItem { Header = progi.Count > 1 ? "🗑 Zapomnij zaznaczone (" + progi.Count + ")" : "🗑 Zapomnij program", ToolTip = "Usuwa to, czego program się nauczył, i wszystkie ustawienia tego programu" };
+            var mz = new MenuItem { Header = progi.Count > 1 ? Tr("🗑 Zapomnij zaznaczone (") + progi.Count + ")" : Tr("🗑 Zapomnij program"), ToolTip = Tr("Usuwa to, czego program się nauczył, i wszystkie ustawienia tego programu") };
             mz.Click += (a, e) => { foreach (var g in progi) s.Zapomnij(g); listaSig = ""; Odswiez(); WszystkieOdswiez(); };
             cm.Items.Add(mz);
             return cm;
@@ -524,12 +524,12 @@ namespace VelivoProcesor
             wszWin.Closing += (a, e) => { e.Cancel = true; wszWin.Hide(); };
             var root = new DockPanel { Margin = new Thickness(10) };
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var h = T("klik w nagłówek – sortowanie · prawy przycisk – ustawienia programu", 11, Dim); h.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(h, Dock.Right); top.Children.Add(h);
-            wszSzukaj = new TextBox { Width = 260, Background = Card, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), ToolTip = "🔍 Szukaj programu" };
+            var h = T(Tr("klik w nagłówek – sortowanie · prawy przycisk – ustawienia programu"), 11, Dim); h.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(h, Dock.Right); top.Children.Add(h);
+            wszSzukaj = new TextBox { Width = 260, Background = Card, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), ToolTip = Tr("🔍 Szukaj programu") };
             wszSzukaj.TextChanged += (a, e) => WszystkieOdswiez(); top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { T("🔍 ", 13, Fg), wszSzukaj } });
             DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
             var gv = new GridView { ColumnHeaderContainerStyle = NaglowekStyl() };
-            foreach (var (n, prop, sort, wid) in new[] { ("Program", "Prog", "Prog", 170.0), ("Tryb", "TrybOpis", "TrybOpis", 150), ("Średnio", "SrT", "Sr", 65), ("Szczyt", "SzczytT", "Szczyt", 65), ("Karta", "KartaT", "Karta", 55), ("Czas pracy", "CzasT", "N", 80), ("Priorytet", "PrioT", "Prio", 85), ("Studio", "StudioT", "StudioOn", 60), ("ProBalance", "PbT", "BezPbOn", 80) })
+            foreach (var (n, prop, sort, wid) in new[] { (Tr("Program"), "Prog", "Prog", 170.0), (Tr("Tryb"), "TrybOpis", "TrybOpis", 150), (Tr("Średnio"), "SrT", "Sr", 65), (Tr("Szczyt"), "SzczytT", "Szczyt", 65), (Tr("Karta"), "KartaT", "Karta", 55), (Tr("Czas pracy"), "CzasT", "N", 80), (Tr("Priorytet"), "PrioT", "Prio", 85), ("Studio", "StudioT", "StudioOn", 60), ("ProBalance", "PbT", "BezPbOn", 80) })
             {
                 var hd = new GridViewColumnHeader { Content = n, Tag = sort }; hd.Click += (a, e) => Sortuj((string)hd.Tag);
                 gv.Columns.Add(new GridViewColumn { Header = hd, DisplayMemberBinding = new System.Windows.Data.Binding(prop), Width = wid });
@@ -601,10 +601,10 @@ namespace VelivoProcesor
                 win.Dispatcher.BeginInvoke(new Action(() => { try { tray.ShowBalloonTip(10000, tytul, tekst, System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { } }));
             }
             gorCpu = p.Temp > 0 && p.Temp >= s.TempLimit - 2 ? gorCpu + 1 : 0;
-            if (gorCpu >= 300) Dymek(ref dymCpu, "Procesor gorący od 5 minut", "Procesor ma " + p.Temp.ToString("0") + " °C (granica " + s.TempLimit.ToString("0") + " °C), mimo zwalniania. Sprawdź wentylację – otwory wentylacyjne, kurz, laptop na miękkim podłożu.");
+            if (gorCpu >= 300) Dymek(ref dymCpu, Tr("Procesor gorący od 5 minut"), Tr("Procesor ma ") + p.Temp.ToString("0") + Tr(" °C (granica ") + s.TempLimit.ToString("0") + Tr(" °C), mimo zwalniania. Sprawdź wentylację – otwory wentylacyjne, kurz, laptop na miękkim podłożu."));
             var nv = Nv.Ost; double gr = Nv.Profil(s) == "auto" ? s.GetD("gpu-temp", 80) + 3 : 87;
             gorGpu = nv != null && nv.Temp >= gr ? gorGpu + 1 : 0;
-            if (gorGpu >= 300) Dymek(ref dymGpu, "Karta graficzna gorąca od 5 minut", "Karta ma " + nv.Temp.ToString("0") + " °C" + (Nv.Profil(s) == "auto" ? " – powyżej Twojej granicy " + s.GetD("gpu-temp", 80).ToString("0") + " °C, choć Auto zwalnia" : "") + ". Sprawdź wentylację albo wybierz niższą granicę w oknie karty.");
+            if (gorGpu >= 300) Dymek(ref dymGpu, Tr("Karta graficzna gorąca od 5 minut"), Tr("Karta ma ") + nv.Temp.ToString("0") + " °C" + (Nv.Profil(s) == "auto" ? Tr(" – powyżej Twojej granicy ") + s.GetD("gpu-temp", 80).ToString("0") + Tr(" °C, choć Auto zwalnia") : "") + Tr(". Sprawdź wentylację albo wybierz niższą granicę w oknie karty."));
         }
 
         // makieta-procesor-wykres-2min.html: osie (lewa % procesora, prawa °C), siatka, oś czasu; liczby tylko po najechaniu kursorem
@@ -613,7 +613,7 @@ namespace VelivoProcesor
         TextBlock Legenda()
         {
             var lg = T("", 11, Dim);
-            foreach (var (t, c) in new (string, Brush)[] { ("procesor: ", null), ("Cichy", Zielony), (" / ", null), ("Zrównoważony", Zolty), (" / ", null), ("Turbo", Czerwony), (" · ", null), ("tryb Auto", Vi), (" · ", null), ("temperatura", Warn), (" · ", null), ("ProBalance", Ok), (" · ", null), ("odczyt", B(0x38, 0xBD, 0xF8)), (" / ", null), ("zapis dysku", B(0xF4, 0x72, 0xB6)), (" · najedź kursorem – wartości", null) })   // krótko - miejsce na pasek dysku bez powiększania okna
+            foreach (var (t, c) in new (string, Brush)[] { ("procesor: ", null), (Tr("Cichy"), Zielony), (" / ", null), (Tr("Zrównoważony"), Zolty), (" / ", null), ("Turbo", Czerwony), (" · ", null), (Tr("tryb Auto"), Vi), (" · ", null), ("temperatura", Warn), (" · ", null), ("ProBalance", Ok), (" · ", null), ("odczyt", B(0x38, 0xBD, 0xF8)), (" / ", null), (Tr("zapis dysku"), B(0xF4, 0x72, 0xB6)), (Tr(" · najedź kursorem – wartości"), null) })   // krótko - miejsce na pasek dysku bez powiększania okna
                 lg.Inlines.Add(c == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = c });
             return lg;
         }
@@ -629,7 +629,7 @@ namespace VelivoProcesor
             var siatka = B(0x20, 0x28, 0x38);
             osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); } osie = false;
             cv.Children.Add(new Line { X1 = x0 + w / 2, X2 = x0 + w / 2, Y1 = y0, Y2 = y0 + h, Stroke = siatka });
-            Os("−2 min", x0, d0 + dH + 10, 1); Os("−1 min", x0 + w / 2, d0 + dH + 10, 0); Os("teraz", x0 + w, d0 + dH + 10, -1);
+            Os(Tr("−2 min"), x0, d0 + dH + 10, 1); Os("−1 min", x0 + w / 2, d0 + dH + 10, 0); Os("teraz", x0 + w, d0 + dH + 10, -1);
             // 💽 dysk: odczyt w górę, zapis w dół od środka paska, każdy własną skalą (największy z 2 minut)
             Brush cR = B(0x38, 0xBD, 0xF8), cW = B(0xF4, 0x72, 0xB6);
             double mr = Math.Max(1, hRd.Max()), mw = Math.Max(1, hWr.Max());
@@ -680,9 +680,9 @@ namespace VelivoProcesor
             tb.Inlines.Add(new System.Windows.Documents.Run(sek == 0 ? "teraz" : "−" + (sek / 60) + ":" + (sek % 60).ToString("00") + " min") { Foreground = Dim, FontWeight = FontWeights.Normal });
             Wiersz(KolorTrybu(hTryb[jh]), "procesor " + hCpu[jh].ToString("0") + " %");
             if (hTemp[jh] > 0) Wiersz(Warn, hTemp[jh].ToString("0") + " °C");
-            Wiersz(cR, "odczyt dysku " + hRd[jh].ToString(hRd[jh] < 10 ? "0.0" : "0") + " MB/s"); Wiersz(cW, "zapis dysku " + hWr[jh].ToString(hWr[jh] < 10 ? "0.0" : "0") + " MB/s");
+            Wiersz(cR, Tr("odczyt dysku ") + hRd[jh].ToString(hRd[jh] < 10 ? "0.0" : "0") + " MB/s"); Wiersz(cW, Tr("zapis dysku ") + hWr[jh].ToString(hWr[jh] < 10 ? "0.0" : "0") + " MB/s");
             Wiersz(Vi, "tryb " + Silnik.Nazwa((Tryb)hTryb[jh]) + (hAuto[jh] ? " (Auto)" : ""));
-            if (hi > 0 && hPb[jh] > hPb[(hPos + hi - 1) % n]) Wiersz(Ok, "ProBalance uspokoił program w tle");
+            if (hi > 0 && hPb[jh] > hPb[(hPos + hi - 1) % n]) Wiersz(Ok, Tr("ProBalance uspokoił program w tle"));
             var bx = new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 4), Child = tb };
             bx.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             if (mini) { InfoMini(cv, bx, xk); return; }
@@ -737,13 +737,13 @@ namespace VelivoProcesor
                 w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;
                 bx.MouseWheel += (a, e) => { w.Opacity = Math.Round(Math.Max(0.25, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.05 : -0.05))), 2); s.Put(p + "-przezr", w.Opacity.ToString(ci)); e.Handled = true; };
                 var cm = new ContextMenu();   // podpowiedź w menu, nie jako dymek nad wykresem (mrugał przy każdym ruchu myszki)
-                cm.Items.Add(new MenuItem { Header = "Przeciągnij – przesuń (przykleja się) · rolka – przezroczystość · dwuklik – " + (k == "gpu" ? "okno karty" : "okno programu"), IsEnabled = false });
+                cm.Items.Add(new MenuItem { Header = Tr("Przeciągnij – przesuń (przykleja się) · rolka – przezroczystość · dwuklik – ") + (k == "gpu" ? Tr("okno karty") : Tr("okno programu")), IsEnabled = false });
                 cm.Items.Add(new Separator());
                 MenuItem Mi(string h, Action a2) { var i = new MenuItem { Header = h }; i.Click += (o, e) => a2(); cm.Items.Add(i); return i; }
-                var top = Mi("Zawsze na wierzchu", () => { w.Topmost = !w.Topmost; s.Put(p + "-wierzch", w.Topmost ? "1" : "0"); }); top.IsCheckable = true;
+                var top = Mi(Tr("Zawsze na wierzchu"), () => { w.Topmost = !w.Topmost; s.Put(p + "-wierzch", w.Topmost ? "1" : "0"); }); top.IsCheckable = true;
                 cm.Opened += (o, e) => top.IsChecked = w.Topmost;
-                if (k == "gpu") Mi("🎮 Otwórz okno karty graficznej", OknoGpu); else Mi("🪟 Otwórz okno Velivo Procesor", Pokaz);
-                Mi("✕ Schowaj widżet", () => Widzet(k, false));
+                if (k == "gpu") Mi(Tr("🎮 Otwórz okno karty graficznej"), OknoGpu); else Mi(Tr("🪟 Otwórz okno Velivo Procesor"), Pokaz);
+                Mi(Tr("✕ Schowaj widżet"), () => Widzet(k, false));
                 bx.ContextMenu = cm;
             }
             wd.W.Show(); wd.Rys();

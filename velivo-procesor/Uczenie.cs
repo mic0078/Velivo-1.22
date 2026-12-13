@@ -11,7 +11,7 @@ namespace VelivoProcesor
     sealed partial class Silnik
     {
         const int GQ = 0, GProg = 1, GTrend = 2, GPora = 3, GSi = 4, GLiczba = 5;
-        static readonly string[] GNazwy = { "nauka skutków", "profil programu", "przewidywanie", "pora dnia", "SI (LinUCB)" };
+        static readonly string[] GNazwy = { Tr("nauka skutków"), Tr("profil programu"), "przewidywanie", Tr("pora dnia"), Tr("SI (LinUCB)") };
         readonly double[] trafnosc = { 0.6, 0.6, 0.5, 0.4, 0.6 };
         readonly int[] ostGlos = { -1, -1, -1, -1, -1 };
         // 🧠 SI (Si.cs): bandyta kontekstowy LinUCB - głosuje po 5 min nauki; uczy się co sekundę skutkiem trybu, który działał w poprzedniej sekundzie
@@ -38,7 +38,7 @@ namespace VelivoProcesor
         {
             var za = "";
             for (int i = 0; i < GLiczba; i++) if (ostGlos[i] == (int)w) za += (za.Length > 0 ? ", " : "") + GNazwy[i] + " " + (trafnosc[i] * 100).ToString("0") + "%";
-            return (string.IsNullOrEmpty(prog) ? "" : prog + " – ") + "głosowanie: " + Nazwa(w) + " (" + za + "; przewiduję " + ostPrz.ToString("0") + " %).";
+            return (string.IsNullOrEmpty(prog) ? "" : prog + " – ") + Tr("głosowanie: ") + Nazwa(w) + " (" + za + Tr("; przewiduję ") + ostPrz.ToString("0") + " %).";
         }
         // próg z histerezą (jak termostat): zmiana głosu dopiero 4 punkty za progiem - obciążenie krążące wokół progu nie przełącza trybu co chwilę
         int Prog(double cpu, int bylo)

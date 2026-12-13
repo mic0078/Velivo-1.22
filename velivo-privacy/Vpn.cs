@@ -44,7 +44,7 @@ namespace VelivoPrivacy
         internal static string Wczytaj(string plik, bool dom, string nazwa = null)
         {
             var t = File.ReadAllText(plik);
-            if (!t.Contains("[Interface]") || !t.Contains("[Peer]")) return "❌ To nie jest plik WireGuard (.conf z [Interface] i [Peer]).";
+            if (!t.Contains("[Interface]") || !t.Contains("[Peer]")) return Tr("❌ To nie jest plik WireGuard (.conf z [Interface] i [Peer]).");
             if (dom)
             {   // sieć domowa wprost, ale DNS dostawcy w adresie prywatnym (np. Mullvad 10.64.0.1) zostaje w tunelu - inaczej nazwy stron przestałyby działać
                 var dns = Regex.Match(t, @"(?im)^\s*DNS\s*=(.*)$");
@@ -55,7 +55,7 @@ namespace VelivoPrivacy
             Directory.CreateDirectory(Lok); File.WriteAllText(Path.Combine(Lok, nazwa + ".conf"), t);
             File.WriteAllText(Path.Combine(Lok, nazwa + ".lan"), dom ? "1" : "0");   // „Sieć domowa wprost” tej lokalizacji - Kill Switch zachowuje tę samą decyzję
             Ustaw(nazwa);
-            return "✅ Wczytano lokalizację: " + nazwa + (dom ? " (sieć domowa wprost)" : " (wszystko przez VPN, także sieć domowa)");
+            return Tr("✅ Wczytano lokalizację: ") + nazwa + (dom ? Tr(" (sieć domowa wprost)") : Tr(" (wszystko przez VPN, także sieć domowa)"));
         }
         static void Ustaw(string nazwa) { File.Copy(Path.Combine(Lok, nazwa + ".conf"), Conf, true); File.WriteAllText(Path.Combine(Dir, "aktywna.txt"), nazwa); }
 
@@ -64,10 +64,10 @@ namespace VelivoPrivacy
         {
             bool byl = Dziala;
             var nowe = await Endpointy(Path.Combine(Lok, nazwa + ".conf"));
-            if (await KillSwitch.Aktywny() && !(await KillSwitch.Zastosuj(nowe)).ok) return "❌ Kill Switch: nie udało się przygotować połączenia z nową lokalizacją – lokalizacji nie zmieniam (internet zostaje zablokowany tylko, gdy VPN padnie).";   // nowy serwer WARP musi być dozwolony ZANIM stary tunel zniknie
+            if (await KillSwitch.Aktywny() && !(await KillSwitch.Zastosuj(nowe)).ok) return Tr("❌ Kill Switch: nie udało się przygotować połączenia z nową lokalizacją – lokalizacji nie zmieniam (internet zostaje zablokowany tylko, gdy VPN padnie).");   // nowy serwer WARP musi być dozwolony ZANIM stary tunel zniknie
             if (byl) await Wylacz(postep);
             Ustaw(nazwa);
-            return byl ? await Wlacz(postep) : "Wybrano: " + nazwa + " – kliknij „🟢 Włącz VPN”.";
+            return byl ? await Wlacz(postep) : Tr("Wybrano: ") + nazwa + Tr(" – kliknij „🟢 Włącz VPN”.");
         }
         internal static void Usun(string nazwa) { File.Delete(Path.Combine(Lok, nazwa + ".conf")); File.Delete(Path.Combine(Lok, nazwa + ".lan")); }
         // 📏 MTU lokalizacji: wielkość paczki w tunelu. 1420 - standard WireGuard (najszybciej), 1280 - najbezpieczniej (hotele, sieci komórkowe, IPv6); null = domyślne silnika
@@ -82,12 +82,12 @@ namespace VelivoPrivacy
             var t = Regex.Replace(File.ReadAllText(f), @"(?im)^[ \t]*MTU[ \t]*=.*(\r?\n)?", "");
             if (mtu != null) t = new Regex(@"(?im)^[ \t]*\[Interface\][ \t]*(?=\r?$)").Replace(t, m => m.Value + "\nMTU = " + mtu, 1);
             File.WriteAllText(f, t);
-            var opis = "MTU " + (mtu?.ToString() ?? "domyślne");
-            if (nazwa != Aktywna) return "✅ " + opis + " zapisane dla „" + nazwa + "”.";
-            if (!Dziala) { Ustaw(nazwa); return "✅ " + opis + " zapisane – zadziała po włączeniu VPN."; }
+            var opis = "MTU " + (mtu?.ToString() ?? Tr("domyślne"));
+            if (nazwa != Aktywna) return "✅ " + opis + Tr(" zapisane dla „") + nazwa + "”.";
+            if (!Dziala) { Ustaw(nazwa); return "✅ " + opis + Tr(" zapisane – zadziała po włączeniu VPN."); }
             await Wylacz(postep); Ustaw(nazwa);
             var w = await Wlacz(postep);
-            return w.StartsWith("✅") ? "✅ " + opis + " – VPN włączony od nowa. Zmierz prędkość, żeby porównać." : w;
+            return w.StartsWith("✅") ? "✅ " + opis + Tr(" – VPN włączony od nowa. Zmierz prędkość, żeby porównać.") : w;
         }
         static bool Prywatny(System.Net.IPAddress a) { var b = a.GetAddressBytes(); return b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] <= 31; }
         internal static bool LanAktywnej() { try { return File.ReadAllText(Path.Combine(Lok, Aktywna + ".lan")).Trim() != "0"; } catch (Exception) { return true; } }   // starsze lokalizacje: sieć domowa wprost (domyślnie)
@@ -140,7 +140,7 @@ namespace VelivoPrivacy
                     if (l.Length > 0) return l;
                 }
                 catch (Exception) { }
-            throw new Exception("nie można znaleźć adresu " + host + " (filtr sieci operatora?)");
+            throw new Exception(Tr("nie można znaleźć adresu ") + host + Tr(" (filtr sieci operatora?)"));
         }
 
         static bool Admin(string exe, string arg) => AdminKod(exe, arg) == 0;
@@ -154,13 +154,13 @@ namespace VelivoPrivacy
         internal static async Task<string> Silnik(Action<string> postep)
         {
             if (File.Exists(Wg)) return null;
-            postep("Pobieram silnik WireGuard (raz, ok. 3 MB)…");
+            postep(Tr("Pobieram silnik WireGuard (raz, ok. 3 MB)…"));
             var msi = Path.Combine(Path.GetTempPath(), "wireguard-velivo.msi");
             using (var h = Klient(TimeSpan.FromMinutes(5))) File.WriteAllBytes(msi, await h.GetByteArrayAsync("https://download.wireguard.com/windows-client/wireguard-amd64-0.5.3.msi"));
-            postep("Instaluję silnik WireGuard (Windows zapyta o zgodę)…");
+            postep(Tr("Instaluję silnik WireGuard (Windows zapyta o zgodę)…"));
             var ok = await Task.Run(() => Admin("msiexec.exe", "/i \"" + msi + "\" /qn DO_NOT_LAUNCH=1"));
             if (ok && File.Exists(Wg)) try { Directory.CreateDirectory(Dir); File.WriteAllText(ZnakWireGuard, DateTime.Now.ToString("yyyy-MM-dd HH:mm")); } catch (Exception) { }
-            return ok && File.Exists(Wg) ? null : "❌ Silnik WireGuard się nie zainstalował (brak zgody administratora?).";
+            return ok && File.Exists(Wg) ? null : Tr("❌ Silnik WireGuard się nie zainstalował (brak zgody administratora?).");
         }
 
         static string WgCli => Path.Combine(Path.GetDirectoryName(Wg), "wg.exe");
@@ -174,18 +174,18 @@ namespace VelivoPrivacy
         // ✨ darmowy VPN: Velivo samo zakłada darmowe konto Cloudflare WARP (bez e-maila i opłat) i tworzy plik WireGuard - strony i dostawcy widzą adres Cloudflare
         internal static async Task<string> Utworz(bool dom, Action<string> postep)
         {
-            if (await KillSwitch.Aktywny()) return "❌ Kill Switch jest włączony – nie wpuszcza połączenia z Cloudflare. Wyłącz go na czas tworzenia nowego VPN, potem włącz od nowa.";
+            if (await KillSwitch.Aktywny()) return Tr("❌ Kill Switch jest włączony – nie wpuszcza połączenia z Cloudflare. Wyłącz go na czas tworzenia nowego VPN, potem włącz od nowa.");
             var b = await Silnik(postep); if (b != null) return b;
-            postep("Tworzę darmowy VPN (Cloudflare WARP)…");
+            postep(Tr("Tworzę darmowy VPN (Cloudflare WARP)…"));
             var priv = await Task.Run(() => Uruchom("genkey")); var pub = await Task.Run(() => Uruchom("pubkey", priv + "\n"));
-            if (priv.Length < 40 || pub.Length < 40) return "❌ Nie udało się utworzyć klucza VPN.";
+            if (priv.Length < 40 || pub.Length < 40) return Tr("❌ Nie udało się utworzyć klucza VPN.");
             using var h = Klient(TimeSpan.FromSeconds(30));
             h.DefaultRequestHeaders.TryAddWithoutValidation("CF-Client-Version", "a-6.11-2223");
             h.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "okhttp/3.12.1");
             var cia = "{\"key\":\"" + pub + "\",\"install_id\":\"\",\"fcm_token\":\"\",\"tos\":\"" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "\",\"model\":\"PC\",\"type\":\"Android\",\"locale\":\"pl_PL\"}";
             var r = await h.PostAsync("https://api.cloudflareclient.com/v0a2158/reg", new StringContent(cia, System.Text.Encoding.UTF8, "application/json"));
             var odp = await r.Content.ReadAsStringAsync();
-            if (!r.IsSuccessStatusCode) return "❌ Cloudflare odmówił (" + (int)r.StatusCode + ") – spróbuj za chwilę.";
+            if (!r.IsSuccessStatusCode) return Tr("❌ Cloudflare odmówił (") + (int)r.StatusCode + Tr(") – spróbuj za chwilę.");
             using var j = System.Text.Json.JsonDocument.Parse(odp);
             var c = j.RootElement.GetProperty("config"); var peer = c.GetProperty("peers")[0]; var ad = c.GetProperty("interface").GetProperty("addresses");
             var ep = peer.GetProperty("endpoint").GetProperty("host").GetString(); var hp = ep.Split(':');   // adres VPN jako IP - WireGuard nie pyta wtedy filtrowanego DNS
@@ -198,7 +198,7 @@ namespace VelivoPrivacy
                 + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = " + ep + "\nPersistentKeepalive = 25\n";
             var tmp = Path.Combine(Path.GetTempPath(), "velivo-warp.conf"); File.WriteAllText(tmp, conf);
             try { Wczytaj(tmp, dom, "Cloudflare WARP (najbliższy kraj)"); } finally { File.Delete(tmp); }
-            return "✅ Darmowy VPN utworzony (Cloudflare WARP).";
+            return Tr("✅ Darmowy VPN utworzony (Cloudflare WARP).");
         }
 
         // 📺 dostawca telewizji widzi adres domu (ten sam co u reszty domowników) - jego serwery wyjęte z VPN; reszta internetu ukryta
@@ -304,39 +304,39 @@ namespace VelivoPrivacy
             var m = Regex.Match(t, @"(?im)^\s*AllowedIPs\s*=(.*)$");
             if (m.Success) t = t.Replace(m.Value, "AllowedIPs = " + Bez(m.Groups[1].Value, ipy));   // nigdy dokładnie 0/0 - inaczej WireGuard sam blokuje wszystko poza tunelem (także telewizję z łącza domu)
             File.WriteAllText(Conf, Polowki(t));
-            return ipy.Count > 0 ? " Telewizja od dostawcy – adres domu (" + ipy.Count + " serwerów)." : "";
+            return ipy.Count > 0 ? Tr(" Telewizja od dostawcy – adres domu (") + ipy.Count + Tr(" serwerów).") : "";
         }
 
         internal static async Task<string> Wlacz(Action<string> postep)
         {
-            if (!MaConf) return "❌ Najpierw wczytaj plik .conf.";
+            if (!MaConf) return Tr("❌ Najpierw wczytaj plik .conf.");
             var b = await Silnik(postep); if (b != null) return b;
             var tv = Lokalizacje.Contains(Aktywna) ? await Przygotuj() : "";
-            postep("Włączam VPN (Windows zapyta o zgodę)…");
-            if (!File.Exists(Conf)) return "❌ Brak pliku tunelu (" + Conf + ") – wybierz lokalizację jeszcze raz.";
+            postep(Tr("Włączam VPN (Windows zapyta o zgodę)…"));
+            if (!File.Exists(Conf)) return Tr("❌ Brak pliku tunelu (") + Conf + Tr(") – wybierz lokalizację jeszcze raz.");
             var st = StanTunelu();
-            if (st == System.ServiceProcess.ServiceControllerStatus.Running) { for (int i = 0; i < 20 && !KartaJest; i++) await Task.Delay(500); return "✅ VPN już działa."; }
+            if (st == System.ServiceProcess.ServiceControllerStatus.Running) { for (int i = 0; i < 20 && !KartaJest; i++) await Task.Delay(500); return Tr("✅ VPN już działa."); }
             // wireguard.exe pokazuje okienko błędu przy każdej odmowie - wołany tylko wtedy, gdy ma co zrobić: stary, zatrzymany tunel usuwany razem z założeniem nowego (jedno „Tak”)
             var inst = "/installtunnelservice \"" + Conf + "\"";
             var kod = await Task.Run(() => st == null ? AdminKod(Wg, inst)
                 : AdminKod(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\cmd.exe"), "/c \"\"" + Wg + "\" /uninstalltunnelservice " + Nazwa + " & \"" + Wg + "\" " + inst + "\""));
-            if (kod == -1) return "❌ VPN się nie włączył – Windows nie dostał zgody administratora („Nie” w pytaniu).";
+            if (kod == -1) return Tr("❌ VPN się nie włączył – Windows nie dostał zgody administratora („Nie” w pytaniu).");
             if (kod != 0 && !Dziala)
             {
                 for (int i = 0; i < 6 && !Dziala; i++) await Task.Delay(500);
-                if (!Dziala) return "❌ WireGuard nie uruchomił tunelu (kod " + kod + (kod == -2 ? ", brak odpowiedzi w 2 min" : "") + "). Szczegóły: aplikacja WireGuard → Dziennik.";
+                if (!Dziala) return Tr("❌ WireGuard nie uruchomił tunelu (kod ") + kod + (kod == -2 ? Tr(", brak odpowiedzi w 2 min") : "") + Tr("). Szczegóły: aplikacja WireGuard → Dziennik.");
             }
             for (int i = 0; i < 20 && !KartaJest; i++) await Task.Delay(500);
-            return KartaJest ? "✅ VPN włączony – cały komputer pod adresem VPN." + tv : "⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.";
+            return KartaJest ? Tr("✅ VPN włączony – cały komputer pod adresem VPN.") + tv : Tr("⚠ Tunel uruchomiony, ale połączenie jeszcze nie wstało – sprawdź za chwilę.");
         }
 
         internal static async Task<string> Wylacz(Action<string> postep)
         {
-            if (!File.Exists(Wg) || StanTunelu() == null) return "VPN nie był włączony.";   // bez tunelu wireguard.exe pokazałby okienko „usługa nie istnieje”
-            postep("Wyłączam VPN (Windows zapyta o zgodę)…");
+            if (!File.Exists(Wg) || StanTunelu() == null) return Tr("VPN nie był włączony.");   // bez tunelu wireguard.exe pokazałby okienko „usługa nie istnieje”
+            postep(Tr("Wyłączam VPN (Windows zapyta o zgodę)…"));
             await Task.Run(() => Admin(Wg, "/uninstalltunnelservice " + Nazwa));
             for (int i = 0; i < 20 && StanTunelu() != null; i++) await Task.Delay(250);
-            return Dziala ? "❌ VPN dalej działa – brak zgody administratora?" : "⚪ VPN wyłączony – komputer pod adresem domu.";
+            return Dziala ? Tr("❌ VPN dalej działa – brak zgody administratora?") : Tr("⚪ VPN wyłączony – komputer pod adresem domu.");
         }
     }
 }

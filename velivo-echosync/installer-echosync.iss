@@ -53,6 +53,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoEchoSync.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoEchoSync.exe"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; spis programów Velivo - Velivo Centrum znajduje program po tym wpisie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoEchoSync"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoEchoSync.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoEchoSync"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

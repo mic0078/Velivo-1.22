@@ -116,8 +116,8 @@ namespace VelivoMonitor
         {
             bool light = false;
             try { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"); light = (k?.GetValue("SystemUsesLightTheme") as int?) == 1; } catch (Exception) { }
-            bar = new Window { Title = "Velivo Monitor – pasek", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), ShowInTaskbar = false, Topmost = true, Width = BarW(), Height = 40, Content = BarContent(light),   /* stała szerokość - napis nie skacze */
-                ToolTip = "Velivo Monitor – przeciągnij w lewo/prawo, aby przesunąć; prawy przycisk – menu" };
+            bar = new Window { Title = Tr("Velivo Monitor – pasek"), WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), ShowInTaskbar = false, Topmost = true, Width = BarW(), Height = 40, Content = BarContent(light),   /* stała szerokość - napis nie skacze */
+                ToolTip = Tr("Velivo Monitor – przeciągnij w lewo/prawo, aby przesunąć; prawy przycisk – menu") };
             bar.ContextMenu = Menu();
             int dragX = 0; double dragOff = 0; bool drag = false;   // przesuwanie wzdłuż paska: zapamiętany odstęp od zegara
             bar.MouseLeftButtonDown += (s, e) => { drag = true; dragX = System.Windows.Forms.Cursor.Position.X; dragOff = GetD("pasek-odstep", 0); bar.CaptureMouse(); };
@@ -168,7 +168,7 @@ namespace VelivoMonitor
             var abV = BarAb ? Visibility.Visible : Visibility.Collapsed;
             if (bAbCol.Visibility != abV) { bAbCol.Visibility = abV; bar.Width = BarW(); }   // Audio Balance włączony / wyłączony - pasek dopasowuje szerokość
             if (BarAb) { bAb.Text = abOut == "-" ? "– dB" : abOut + " dB"; bAbSub.Text = abSub; }
-            bar.ToolTip = (off ? "Internet WYŁĄCZONY (sieć domowa działa)\n" : "Internet włączony\n") +  "Przeciągnij w lewo/prawo, aby przesunąć; prawy przycisk – menu";
+            bar.ToolTip = (off ? Tr("Internet WYŁĄCZONY (sieć domowa działa)\n") : Tr("Internet włączony\n")) +  Tr("Przeciągnij w lewo/prawo, aby przesunąć; prawy przycisk – menu");
         }
         // 💡 strzałki świecą jak diody LED: błyskają, gdy płyną dane (im więcej, tym częściej); internet - ↑ żółta, ↓ zielona; internet wyłączony (sama sieć domowa) - fioletowe
         void LedTick()
@@ -222,10 +222,10 @@ namespace VelivoMonitor
             wSep = new Border { Height = 1, Background = Velivo.VelivoTlo.Linia, Margin = new Thickness(0, 3, 0, 3) };
             var st = new StackPanel(); st.Children.Add(row1); st.Children.Add(wSep); st.Children.Add(row2);
             wStyl = Get("widzet-styl", "0"); UIElement tresc = wStyl == "0" ? st : AltWidget(wStyl);   // 🧩 wygląd z menu: obecny albo A–D (makieta-monitor-widzet-2.html)
-            wid = new Window { Title = "Velivo Monitor – widżet", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, SizeToContent = wStyl == "0" ? SizeToContent.Height : SizeToContent.WidthAndHeight, Width = wStyl == "0" ? GW + 16 : double.NaN,
+            wid = new Window { Title = Tr("Velivo Monitor – widżet"), WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, SizeToContent = wStyl == "0" ? SizeToContent.Height : SizeToContent.WidthAndHeight, Width = wStyl == "0" ? GW + 16 : double.NaN,
                 Topmost = Get("widzet-wierzch", "1") == "1", WindowStartupLocation = WindowStartupLocation.Manual, Opacity = Math.Round(Math.Max(0.1, Math.Min(1, GetD("widzet-alfa", 0.9))), 1),
                 Content = new Border { Background = Velivo.VelivoTlo.Tlo(), BorderBrush = Velivo.VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = wStyl == "0" ? new Thickness(7, 4, 7, 4) : new Thickness(8, 6, 8, 6), Child = tresc },
-                ToolTip = "Górny wiersz: wysyłanie (żółte), pobieranie (zielone), procesor – wykres z ostatniej minuty.\nDolny wiersz: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i zmiana; widać go, gdy Audio Balance działa.\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu" };
+                ToolTip = Tr("Górny wiersz: wysyłanie (żółte), pobieranie (zielone), procesor – wykres z ostatniej minuty.\nDolny wiersz: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i zmiana; widać go, gdy Audio Balance działa.\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu") };
             double x = GetD("widzet-x", SystemParameters.WorkArea.Right - 220), y = GetD("widzet-y", SystemParameters.WorkArea.Top + 20);
             if (x < SystemParameters.VirtualScreenLeft || x > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40 || y < SystemParameters.VirtualScreenTop || y > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 30)
             { x = SystemParameters.WorkArea.Right - 220; y = SystemParameters.WorkArea.Top + 20; }   // odłączony drugi monitor - widżet wraca na główny ekran
@@ -263,8 +263,8 @@ namespace VelivoMonitor
             bool abW = abOk && Get("ab-osobno", "0") != "1" && Get("wykres", "oba") != "net", netW = !abW || Get("wykres", "oba") != "ab";   // który wykres: internet i procesor / Audio Balance / oba
             wNetRow.Visibility = netW ? Visibility.Visible : Visibility.Collapsed; wAbRow.Visibility = abW ? Visibility.Visible : Visibility.Collapsed; wSep.Visibility = netW && abW ? Visibility.Visible : Visibility.Collapsed;
             if (abOk) { wAb.Text = abOut == "-" ? "– dB" : abOut + " dB"; wAbSub.Text = abSub; wAb.Visibility = wAbSub.Visibility = Pok("ab") ? Visibility.Visible : Visibility.Hidden; }   // liczby wg wyboru, wykres pracy zawsze
-            wid.ToolTip = (off ? "Internet WYŁĄCZONY – działa tylko sieć domowa (fioletowe strzałki).\n" : "") + "Wysyłanie ↑ / pobieranie ↓ – teraz; największe z ostatniej minuty: ↑ " + Short(maxUp) + "B/s, ↓ " + Short(maxDown) + "B/s.\n"
-                + (abOk ? "Dolny wiersz: Velivo Audio Balance – wynik (LUFS) i zmiana; wykres jak w oknie Audio Balance: turkus – podgłaśnia ↑ / ścisza ↓, żółty – kompresor ścisza głośne fragmenty (±24 dB od linii 0).\n" : "") + "Przeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu";
+            wid.ToolTip = (off ? Tr("Internet WYŁĄCZONY – działa tylko sieć domowa (fioletowe strzałki).\n") : "") + Tr("Wysyłanie ↑ / pobieranie ↓ – teraz; największe z ostatniej minuty: ↑ ") + Short(maxUp) + "B/s, ↓ " + Short(maxDown) + "B/s.\n"
+                + (abOk ? Tr("Dolny wiersz: Velivo Audio Balance – wynik (LUFS) i zmiana; wykres jak w oknie Audio Balance: turkus – podgłaśnia ↑ / ścisza ↓, żółty – kompresor ścisza głośne fragmenty (±24 dB od linii 0).\n") : "") + Tr("Przeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu");
         }
         // ---------- 🧩 inne wyglądy widżetu: A tabelka, B kafelki, C jedna linia, D paski (te same dane, liczby po polsku z jednostkami) ----------
         string wStyl = "0"; Action wUpd;
@@ -305,7 +305,7 @@ namespace VelivoMonitor
             string AbT() => abOut == "-" || abOut == null ? "cisza" : abOut.Replace('.', ',') + " LUFS";
             string AbPelny(string sep) => AbT() == "cisza" && (abSub ?? "").Trim() == "cisza" ? "cisza" : AbT() + sep + abSub;   // „cisza cisza” - raz
             Brush Dn() => Internet.Wylaczony() ? fi : zl; Brush Up0() => Internet.Wylaczony() ? fi : zo;
-            const string tip = "Sieć: ↓ pobieranie (zielone), ↑ wysyłanie (żółte) – fioletowe, gdy internet wyłączony.\nProcesor: taktowanie i użycie.\nDźwięk: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i ile podgłaśnia ▲ / ścisza ▼ (gdy działa).\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu (Wygląd widżetu).";
+            string tip = Tr("Sieć: ↓ pobieranie (zielone), ↑ wysyłanie (żółte) – fioletowe, gdy internet wyłączony.\nProcesor: taktowanie i użycie.\nDźwięk: Velivo Audio Balance – głośność po wyrównaniu (LUFS) i ile podgłaśnia ▲ / ścisza ▼ (gdy działa).\nPrzeciągnij – przesuń · kółko myszy – przezroczystość · prawy przycisk – menu (Wygląd widżetu).");
             if (styl == "c")
             {   // C - jedna linia, same liczby
                 var t = T(Brushes.White, 12.5); t.ToolTip = tip;
@@ -329,7 +329,7 @@ namespace VelivoMonitor
                     sp.Children.Add(b); return (b, big, small);
                 }
                 var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni, 1.3); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);
-                var k1 = Kaf("SIEĆ", lD, lU); var k2 = Kaf("PROCESOR", lG); var k3 = Kaf("DŹWIĘK", Zero(64, 14), lGr, lA);
+                var k1 = Kaf(Tr("SIEĆ"), lD, lU); var k2 = Kaf("PROCESOR", lG); var k3 = Kaf(Tr("DŹWIĘK"), Zero(64, 14), lGr, lA);
                 wUpd = () =>
                 {
                     k1.b.Visibility = k2.b.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; k3.b.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;
@@ -363,9 +363,9 @@ namespace VelivoMonitor
             if (styl == "a")
             {
                 var lD = Pole(Al(0xB0, zl)); var lU = Pole(Al(0xB0, zo)); var lG = Linia(ni); var lGr = Pole(Al(0x66, zo), zo); var lA = Pole(Al(0x40, tu), tu);
-                var rN = Wiersz("Sieć", Wyk(60, 22, lD, lU)); rN.val.Children.Add(vD); rN.val.Children.Add(vU);
-                var rC = Wiersz("Procesor", Wyk(60, 16, lG)); rC.val.Children.Add(vC);
-                var rA = Wiersz("Dźwięk", Wyk(60, 16, Zero(60, 16), lGr, lA)); rA.val.Children.Add(vA);
+                var rN = Wiersz(Tr("Sieć"), Wyk(60, 22, lD, lU)); rN.val.Children.Add(vD); rN.val.Children.Add(vU);
+                var rC = Wiersz(Tr("Procesor"), Wyk(60, 16, lG)); rC.val.Children.Add(vC);
+                var rA = Wiersz(Tr("Dźwięk"), Wyk(60, 16, Zero(60, 16), lGr, lA)); rA.val.Children.Add(vA);
                 foreach (var r in new[] { rN, rC }) foreach (var e in r.el) e.Margin = new Thickness(e.Margin.Left, 1, e.Margin.Right, 3);
                 wUpd = () =>
                 {
@@ -377,9 +377,9 @@ namespace VelivoMonitor
             else
             {   // D - paski „ile teraz”: procesor % · pobieranie względem największego z minuty · głośność -40..-10 LUFS
                 var pC = Pasek(new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x06, 0xB6, 0xD4), 0)); var pN = Pasek(zl); var pA = Pasek(tu);
-                var rC = Wiersz("Procesor", pC.tlo); rC.val.Children.Add(vC);
-                var rN = Wiersz("Sieć", pN.tlo); var nl = new StackPanel { Orientation = Orientation.Horizontal }; vU.Margin = new Thickness(6, 0, 0, 0); nl.Children.Add(vD); nl.Children.Add(vU); rN.val.Children.Add(nl);
-                var rA = Wiersz("Dźwięk", pA.tlo); rA.val.Children.Add(vA);
+                var rC = Wiersz(Tr("Procesor"), pC.tlo); rC.val.Children.Add(vC);
+                var rN = Wiersz(Tr("Sieć"), pN.tlo); var nl = new StackPanel { Orientation = Orientation.Horizontal }; vU.Margin = new Thickness(6, 0, 0, 0); nl.Children.Add(vD); nl.Children.Add(vU); rN.val.Children.Add(nl);
+                var rA = Wiersz(Tr("Dźwięk"), pA.tlo); rA.val.Children.Add(vA);
                 wUpd = () =>
                 {
                     foreach (var e in rN.el.Concat(rC.el)) e.Visibility = NetW() ? Visibility.Visible : Visibility.Collapsed; foreach (var e in rA.el) e.Visibility = AbW() ? Visibility.Visible : Visibility.Collapsed;
@@ -446,7 +446,7 @@ namespace VelivoMonitor
                 if (iconH != IntPtr.Zero) DestroyIcon(iconH);   // stara ikona - bez wycieku uchwytów (co sekundę nowa)
                 iconH = nh;
             }
-            tray.Text = "Velivo Monitor – procesor " + Cpu.ToString("0") + " %, " + GhzText;
+            tray.Text = Tr("Velivo Monitor – procesor ") + Cpu.ToString("0") + " %, " + GhzText;
         }
 
         // ---------- menu (zasobnik, pasek, widżet) ----------
@@ -456,38 +456,38 @@ namespace VelivoMonitor
             var cm = new ContextMenu();
             MenuItem It(string h, Action a, Func<bool> chk = null) { var mi = new MenuItem { Header = h, IsCheckable = chk != null }; mi.Click += (s, e) => a(); cm.Items.Add(mi); if (chk != null) cm.Opened += (s, e) => mi.IsChecked = chk(); return mi; }
             // ⚙ Velivo Procesor - z jego własną ikoną (tylko gdy zainstalowany); uruchomienie pliku pokazuje okno działającego programu (także tego z uprawnieniami)
-            var proc = It("Otwórz Velivo Procesor", () => { var e = ProcesorExe(); if (e != null) try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e) { UseShellExecute = true }); } catch (Exception) { } });
-            proc.ToolTip = "Okno Velivo Procesor: tryb, temperatura, karta graficzna, nauka AI";
+            var proc = It(Tr("Otwórz Velivo Procesor"), () => { var e = ProcesorExe(); if (e != null) try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e) { UseShellExecute = true }); } catch (Exception) { } });
+            proc.ToolTip = Tr("Okno Velivo Procesor: tryb, temperatura, karta graficzna, nauka AI");
             cm.Opened += (s, e) => { var ex = ProcesorExe(); proc.Visibility = ex != null ? Visibility.Visible : Visibility.Collapsed; if (ex != null && proc.Header is string) try   // ikona w miejscu emoji przy innych pozycjach (ten sam odstęp od napisu)
                 {
                     using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(ex))
                     {
                         var hp = new StackPanel { Orientation = Orientation.Horizontal };
                         hp.Children.Add(new Image { Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromWidthAndHeight(16, 16)) });
-                        hp.Children.Add(new TextBlock { Text = "Otwórz Velivo Procesor", VerticalAlignment = VerticalAlignment.Center }); proc.Header = hp;
+                        hp.Children.Add(new TextBlock { Text = Tr("Otwórz Velivo Procesor"), VerticalAlignment = VerticalAlignment.Center }); proc.Header = hp;
                     }
                 }
                 catch (Exception) { } };
-            var ab = It("🎚 Otwórz Audio Balance", OtworzAb); cm.Opened += (s, e) => ab.Visibility = AbDziala() ? Visibility.Visible : Visibility.Collapsed;   // tylko gdy Audio Balance działa
-            It("📊 Menedżer zadań Windows", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch (Exception) { } });
+            var ab = It(Tr("🎚 Otwórz Audio Balance"), OtworzAb); cm.Opened += (s, e) => ab.Visibility = AbDziala() ? Visibility.Visible : Visibility.Collapsed;   // tylko gdy Audio Balance działa
+            It(Tr("📊 Menedżer zadań Windows"), () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); } catch (Exception) { } });
             cm.Items.Add(new Separator());
-            It("Widżet na pulpicie", ToggleWidget, () => wid != null);
-            It("Widżet zawsze na wierzchu", ToggleTop, () => Get("widzet-wierzch", "1") == "1");
-            It("Na pasku zadań", ToggleBar, () => bar != null);
-            var pok = new MenuItem { Header = "Pokazuj liczby (pasek i widżet)", ToolTip = "Na pasku zadań i w widżecie – wykresy w widżecie widać zawsze" }; cm.Items.Add(pok);
-            foreach (var (k, h) in new[] { ("up", "↑ Wysyłanie"), ("down", "↓ Pobieranie"), ("ghz", "Taktowanie procesora (GHz)"), ("cpu", "Użycie procesora (%)"), ("ab", "Audio Balance (głośność, gdy działa)") })
+            It(Tr("Widżet na pulpicie"), ToggleWidget, () => wid != null);
+            It(Tr("Widżet zawsze na wierzchu"), ToggleTop, () => Get("widzet-wierzch", "1") == "1");
+            It(Tr("Na pasku zadań"), ToggleBar, () => bar != null);
+            var pok = new MenuItem { Header = Tr("Pokazuj liczby (pasek i widżet)"), ToolTip = Tr("Na pasku zadań i w widżecie – wykresy w widżecie widać zawsze") }; cm.Items.Add(pok);
+            foreach (var (k, h) in new[] { ("up", Tr("↑ Wysyłanie")), ("down", Tr("↓ Pobieranie")), ("ghz", Tr("Taktowanie procesora (GHz)")), ("cpu", Tr("Użycie procesora (%)")), ("ab", Tr("Audio Balance (głośność, gdy działa)")) })
             { var mi = new MenuItem { Header = h, IsCheckable = true }; mi.Click += (s, e) => BarPokaz(k); cm.Opened += (s, e) => mi.IsChecked = Pok(k); pok.Items.Add(mi); }
-            var wyk = new MenuItem { Header = "Wykres w widżecie" }; cm.Items.Add(wyk);
-            foreach (var (k, h) in new[] { ("net", "Internet i procesor"), ("ab", "Audio Balance"), ("oba", "Oba") })
+            var wyk = new MenuItem { Header = Tr("Wykres w widżecie") }; cm.Items.Add(wyk);
+            foreach (var (k, h) in new[] { ("net", Tr("Internet i procesor")), ("ab", "Audio Balance"), ("oba", Tr("Oba")) })
             { var mi = new MenuItem { Header = h, IsCheckable = true }; mi.Click += (s, e) => { Put("wykres", k); if (wid != null) WidgetText(); }; cm.Opened += (s, e) => mi.IsChecked = Get("wykres", "oba") == k; wyk.Items.Add(mi); }
-            var wyg = new MenuItem { Header = "Wygląd widżetu" }; cm.Items.Add(wyg);
-            foreach (var (k, h) in new[] { ("0", "Podstawowy – wykres pod liczbami"), ("a", "A – Tabelka"), ("b", "B – Trzy kafelki"), ("c", "C – Jedna linia"), ("d", "D – Paski") })
+            var wyg = new MenuItem { Header = Tr("Wygląd widżetu") }; cm.Items.Add(wyg);
+            foreach (var (k, h) in new[] { ("0", Tr("Podstawowy – wykres pod liczbami")), ("a", Tr("A – Tabelka")), ("b", Tr("B – Trzy kafelki")), ("c", Tr("C – Jedna linia")), ("d", Tr("D – Paski")) })
             { var mi = new MenuItem { Header = h, IsCheckable = true }; mi.Click += (s, e) => { Put("widzet-styl", k); if (wid != null) { wid.Close(); wid = null; BuildWidget(); } }; cm.Opened += (s, e) => mi.IsChecked = Get("widzet-styl", "0") == k; wyg.Items.Add(mi); }
-            It("Osobny widżet Audio Balance", () => { Put("ab-osobno", Get("ab-osobno", "0") == "1" ? "0" : "1"); if (wid != null) WidgetText(); }, () => Get("ab-osobno", "0") == "1").ToolTip = "Audio Balance pokazuje swój własny widżet (włączony w Audio Balance → 📌 Widżet), a Monitor tylko internet i procesor";
-            It("🌐 Internet wyłączony (sieć domowa działa)", ToggleNet, Internet.Wylaczony);
-            It("Uruchamiaj z Windows", ToggleAuto, AutoOn);
+            It(Tr("Osobny widżet Audio Balance"), () => { Put("ab-osobno", Get("ab-osobno", "0") == "1" ? "0" : "1"); if (wid != null) WidgetText(); }, () => Get("ab-osobno", "0") == "1").ToolTip = Tr("Audio Balance pokazuje swój własny widżet (włączony w Audio Balance → 📌 Widżet), a Monitor tylko internet i procesor");
+            It(Tr("🌐 Internet wyłączony (sieć domowa działa)"), ToggleNet, Internet.Wylaczony);
+            It(Tr("Uruchamiaj z Windows"), ToggleAuto, AutoOn);
             cm.Items.Add(new Separator());
-            It("✕ Zamknij Velivo Monitor", Quit);
+            It(Tr("✕ Zamknij Velivo Monitor"), Quit);
             return cm;
         }
         // 🎚 okno Velivo Audio Balance - sygnał „pokaż” do działającego programu
@@ -508,11 +508,11 @@ namespace VelivoMonitor
             bool off = !Internet.Wylaczony(true);
             try { File.Delete(Internet.Wynik); } catch (Exception) { }
             try { using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ExePath, off ? "--internet-wyl" : "--internet-wl") { UseShellExecute = true, Verb = "runas" })) p?.WaitForExit(15000); }
-            catch (Exception ex) { MessageBox.Show("Zmiana nie została wykonana – brak zgody administratora (okienko Windows „Tak / Nie”).\n" + ex.Message, "Velivo Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            catch (Exception ex) { MessageBox.Show(Tr("Zmiana nie została wykonana – brak zgody administratora (okienko Windows „Tak / Nie”).\n") + ex.Message, "Velivo Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
             string res = null; try { res = File.ReadAllText(Internet.Wynik); } catch (Exception) { }
             bool now = Internet.Wylaczony(true);
             if (res == null || res.StartsWith("BŁĄD") || now != off)
-                MessageBox.Show((off ? "Nie udało się wyłączyć internetu." : "Nie udało się włączyć internetu.") + "\nWynik zmiany zapory: " + (res ?? "brak (program z prawami administratora się nie uruchomił albo zablokował go antywirus)"), "Velivo Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show((off ? Tr("Nie udało się wyłączyć internetu.") : Tr("Nie udało się włączyć internetu.")) + Tr("\nWynik zmiany zapory: ") + (res ?? Tr("brak (program z prawami administratora się nie uruchomił albo zablokował go antywirus)")), "Velivo Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         bool AutoOn() => Velivo.StartZWindows.Wlaczony("VelivoMonitor");
         void ToggleAuto() => Velivo.StartZWindows.Ustaw("VelivoMonitor", AutoOn() ? null : "\"" + ExePath + "\"");
@@ -526,13 +526,13 @@ namespace VelivoMonitor
             try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(ExePath); } catch (Exception) { }
             var tm = new System.Windows.Forms.ContextMenuStrip();
             void Add(string h, Action a, Func<bool> chk = null) { var it = new System.Windows.Forms.ToolStripMenuItem(h); it.Click += (s, e) => a(); if (chk != null) tm.Opening += (s, e) => it.Checked = chk(); tm.Items.Add(it); }
-            Add("Widżet na pulpicie", ToggleWidget, () => wid != null);
-            Add("Widżet zawsze na wierzchu", ToggleTop, () => Get("widzet-wierzch", "1") == "1");
-            Add("Na pasku zadań", ToggleBar, () => bar != null);
-            Add("🌐 Internet wyłączony (sieć domowa działa)", ToggleNet, Internet.Wylaczony);
-            Add("Uruchamiaj z Windows", ToggleAuto, AutoOn);
+            Add(Tr("Widżet na pulpicie"), ToggleWidget, () => wid != null);
+            Add(Tr("Widżet zawsze na wierzchu"), ToggleTop, () => Get("widzet-wierzch", "1") == "1");
+            Add(Tr("Na pasku zadań"), ToggleBar, () => bar != null);
+            Add(Tr("🌐 Internet wyłączony (sieć domowa działa)"), ToggleNet, Internet.Wylaczony);
+            Add(Tr("Uruchamiaj z Windows"), ToggleAuto, AutoOn);
             tm.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            Add("✕ Zamknij Velivo Monitor", Quit);
+            Add(Tr("✕ Zamknij Velivo Monitor"), Quit);
             tray.ContextMenuStrip = tm;
             // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu
             Velivo.CentrumZasobnik.Podlacz(tray);
@@ -609,7 +609,7 @@ namespace VelivoMonitor
                     }
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Znak));
                     File.WriteAllLines(Znak, new[] { Boot.Ticks.ToString() }.Concat(ifs.Select(i => i.ToString())));
-                    if (ifs.Count == 0) errs.Add("nie znaleziono karty sieciowej z bramą (routerem)");
+                    if (ifs.Count == 0) errs.Add(Tr("nie znaleziono karty sieciowej z bramą (routerem)"));
                 }
                 else try { File.Delete(Znak); } catch (Exception) { }
                 // dawna próba przez zaporę Windows - sprzątanie reguł, jeśli zostały

@@ -131,8 +131,8 @@ namespace VelivoPrivacy
         {
             async Task<string> ip(HttpMessageHandler h) { using var c = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(15) }; return (await c.GetStringAsync("https://api.ipify.org")).Trim(); }
             string dom; try { dom = await ip(Handler("")); } catch (Exception) { dom = "?"; }
-            try { var p = await ip(Handler(adres)); return p == dom ? ("⚠ Pośrednik działa, ale dostawca dalej widzi adres domu: ") + p : ("✅ Dostawca zobaczy adres pośrednika: ") + p + (" (dom: ") + dom + ")"; }
-            catch (Exception ex) { return ("❌ Pośrednik nie odpowiada: ") + (ex.InnerException?.Message ?? ex.Message); }
+            try { var p = await ip(Handler(adres)); return p == dom ? (Tr("⚠ Pośrednik działa, ale dostawca dalej widzi adres domu: ")) + p : (Tr("✅ Dostawca zobaczy adres pośrednika: ")) + p + (" (dom: ") + dom + ")"; }
+            catch (Exception ex) { return (Tr("❌ Pośrednik nie odpowiada: ")) + (ex.InnerException?.Message ?? ex.Message); }
         }
     }
 }

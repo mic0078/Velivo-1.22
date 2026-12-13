@@ -63,10 +63,10 @@ namespace VelivoFirewall
                 var wyl = new List<string>(); bool terazWyl = false;
                 foreach (var (b, n) in new[] { (1, "domenowa"), (2, "prywatna"), (4, "publiczna") })
                     if (!(Get(pol, "FirewallEnabled", b) is bool on && on)) { wyl.Add(n); if ((teraz & b) != 0) terazWyl = true; }
-                if (terazWyl) return (false, "WYŁĄCZONA w używanej sieci (" + string.Join(", ", wyl) + ") – blokady NIE działają");
-                return (true, wyl.Count == 0 ? "Zapora Windows włączona – blokady działają" : "Włączona w używanej sieci (wyłączona: " + string.Join(", ", wyl) + ")");
+                if (terazWyl) return (false, Tr("WYŁĄCZONA w używanej sieci (") + string.Join(", ", wyl) + Tr(") – blokady NIE działają"));
+                return (true, wyl.Count == 0 ? Tr("Zapora Windows włączona – blokady działają") : Tr("Włączona w używanej sieci (wyłączona: ") + string.Join(", ", wyl) + ")");
             }
-            catch (Exception ex) { return (false, "Zapora Windows nie odpowiada (" + ex.GetBaseException().Message + ") – blokady NIE działają"); }
+            catch (Exception ex) { return (false, Tr("Zapora Windows nie odpowiada (") + ex.GetBaseException().Message + Tr(") – blokady NIE działają")); }
         }
 
         // wymaga uprawnień administratora
@@ -181,7 +181,7 @@ namespace VelivoFirewall
             var wyn = new Dictionary<string, Program_>();
             void Dodaj(string exe, string nazwa, string zr) { if (string.IsNullOrEmpty(exe) || !File.Exists(exe) || Systemowy(exe)) return; var k = Zapora.Norm(exe); if (!wyn.ContainsKey(k)) wyn[k] = new Program_ { Sciezka = exe, Nazwa = nazwa ?? Opis(exe, null), Zrodlo = zr }; }
             // 1. zainstalowane programy (rejestr)
-            postep?.Invoke("Zainstalowane programy…");
+            postep?.Invoke(Tr("Zainstalowane programy…"));
             foreach (var (h, v, p) in new[] { (RegistryHive.LocalMachine, RegistryView.Registry64, ""), (RegistryHive.LocalMachine, RegistryView.Registry32, ""), (RegistryHive.CurrentUser, RegistryView.Default, "") })
             {
                 try
@@ -206,7 +206,7 @@ namespace VelivoFirewall
                 catch (Exception) { }
             }
             // 2. menu Start
-            postep?.Invoke("Menu Start…");
+            postep?.Invoke(Tr("Menu Start…"));
             foreach (var sm in new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) })
             {
                 try
@@ -214,13 +214,13 @@ namespace VelivoFirewall
                     foreach (var l in Directory.EnumerateFiles(sm, "*.lnk", SearchOption.AllDirectories))
                     {
                         var t = Cel(l); if (t == null || !t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || Pomin(t)) continue;
-                        Dodaj(t, Path.GetFileNameWithoutExtension(l), "menu Start");
+                        Dodaj(t, Path.GetFileNameWithoutExtension(l), Tr("menu Start"));
                     }
                 }
                 catch (Exception) { }
             }
             // 3. Program Files - zapasowo (programy bez wpisu w rejestrze i bez skrótu)
-            postep?.Invoke("Program Files…");
+            postep?.Invoke(Tr("Program Files…"));
             foreach (var pf in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }.Distinct())
             {
                 try

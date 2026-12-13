@@ -75,6 +75,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\VelivoKomunikator.exe"; Icon
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoKomunikator.exe"; IconFilename: "{app}\komunikator.ico"; AppUserModelID: "Velivo.KomunikatorApp"; Tasks: desktopicon
 
 [Registry]
+Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 ; 🧩 spis programów Velivo - każdy program wie o innych (przed instalacją i po deinstalacji); deinstalator wykreśla tylko siebie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKomunikator"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoKomunikator.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoKomunikator"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

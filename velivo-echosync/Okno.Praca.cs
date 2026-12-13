@@ -26,22 +26,22 @@ namespace MojSync
         {
             if (autoMode) return;
             var menu = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
-            var miShow = new System.Windows.Forms.ToolStripMenuItem("Pokaż okno", null, delegate { ShowFromTray(); }); miShow.Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold);
+            var miShow = new System.Windows.Forms.ToolStripMenuItem(Tr("Pokaż okno"), null, delegate { ShowFromTray(); }); miShow.Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold);
             menu.Items.Add(miShow);
-            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Kopiuj / Przenieś...", null, delegate { ShowFromTray(); OpenRobo(); }));
-            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Synchronizuj wszystkie teraz", null, delegate { foreach (var t in cfg.Tasks.Where(x => x.Enabled && !x.Unsaved)) Enqueue(t, "ręcznie z ikony przy zegarze"); }));
-            miPause = new System.Windows.Forms.ToolStripMenuItem("Wstrzymaj automatykę wszystkich zadań", null, delegate
+            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Tr("Kopiuj / Przenieś..."), null, delegate { ShowFromTray(); OpenRobo(); }));
+            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Tr("Synchronizuj wszystkie teraz"), null, delegate { foreach (var t in cfg.Tasks.Where(x => x.Enabled && !x.Unsaved)) Enqueue(t, Tr("ręcznie z ikony przy zegarze")); }));
+            miPause = new System.Windows.Forms.ToolStripMenuItem(Tr("Wstrzymaj automatykę wszystkich zadań"), null, delegate
             {
                 bool on = !cfg.Tasks.Any(x => x.AutoOn);   // żadne nie ma - wznów wszystkie; jakieś ma - wstrzymaj wszystkie
                 foreach (var x in cfg.Tasks) x.AutoOn = on;
                 SaveConfig(); watchersDirty = true; lastEdit = DateTime.MinValue;
-                AppendLog("Automatyka wszystkich zadań " + (on ? "włączona" : "wstrzymana"));
+                AppendLog(Tr("Automatyka wszystkich zadań ") + (on ? Tr("włączona") : Tr("wstrzymana")));
                 OdswiezListeZadan(); loading = true; chkAutomation.IsChecked = Current?.AutoOn == true; loading = false;
             });
-            menu.Opening += delegate { miPause.Text = cfg.Tasks.Any(x => x.AutoOn) ? "Wstrzymaj automatykę wszystkich zadań" : "Wznów automatykę wszystkich zadań"; };
+            menu.Opening += delegate { miPause.Text = cfg.Tasks.Any(x => x.AutoOn) ? Tr("Wstrzymaj automatykę wszystkich zadań") : Tr("Wznów automatykę wszystkich zadań"); };
             menu.Items.Add(miPause);
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Zamknij program", null, delegate { reallyExit = true; Close(); }));
+            menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Tr("Zamknij program"), null, delegate { reallyExit = true; Close(); }));
 
             trayIdle = new System.Drawing.Icon(Program.Ikona(), System.Windows.Forms.SystemInformation.SmallIconSize);
             tray = new System.Windows.Forms.NotifyIcon { Icon = trayIdle, Text = "Velivo Echo Sync", ContextMenuStrip = menu, Visible = true };
@@ -162,7 +162,7 @@ namespace MojSync
             if (pending.Contains(t) || running.Contains(t)) return;
             pending.Add(t);
             if (fromWatch) pendingFromWatch.Add(t);
-            AppendLog("Zaplanowano \"" + t.Name + "\" (" + reason + ")");
+            AppendLog(Tr("Zaplanowano \"") + t.Name + "\" (" + reason + ")");
             if (!busy) StartPending();
         }
 
@@ -180,7 +180,7 @@ namespace MojSync
         {
             DateTime now = DateTime.Now;
             if (watchersDirty && (now - lastEdit).TotalSeconds > 3) { watchersDirty = false; SyncWatchers(); }
-            if (!cfg.Tasks.Any(x => x.AutoOn)) { TrayText(busy ? "synchronizacja..." : "automatyka wstrzymana"); return; }
+            if (!cfg.Tasks.Any(x => x.AutoOn)) { TrayText(busy ? "synchronizacja..." : Tr("automatyka wstrzymana")); return; }
 
             DateTime? nearest = null;
             foreach (var t in cfg.Tasks.ToList())
@@ -209,12 +209,12 @@ namespace MojSync
                             if (ucichlo || czekaZaDlugo) { rt.Dirty = false; rt.DirtySince = DateTime.MinValue; fire = true; ponaglenie = !ucichlo; }
                         }
                     }
-                    if (fire) Enqueue(t, ponaglenie ? "wykryto zmiany, w źródle wciąż coś się dzieje - nie czekam dłużej niż " + NazwaCiszy(cisza * 3)
-                                                    : "wykryto zmiany, cisza " + NazwaCiszy(cisza), fromWatch: true);
+                    if (fire) Enqueue(t, ponaglenie ? Tr("wykryto zmiany, w źródle wciąż coś się dzieje - nie czekam dłużej niż ") + NazwaCiszy(cisza * 3)
+                                                    : Tr("wykryto zmiany, cisza ") + NazwaCiszy(cisza), fromWatch: true);
                 }
             }
             UpdateInfo();
-            TrayText(busy ? "synchronizacja..." : nearest.HasValue ? "następna: " + nearest.Value.ToString("HH:mm") : "bezczynny");
+            TrayText(busy ? "synchronizacja..." : nearest.HasValue ? Tr("następna: ") + nearest.Value.ToString("HH:mm") : "bezczynny");
             StartPending();
         }
 
@@ -254,7 +254,7 @@ namespace MojSync
                     {
                         // brakujący podfolder celu przy dwukierunkowej – obserwuj tylko źródło, powstanie przy synchronizacji
                         if (t.TargetMayBeMissing && t.Direction == SyncDirection.TwoWay && p == Engine.Norm(t.Right)) { paths.Remove(p); continue; }
-                        throw new DirectoryNotFoundException("niedostępny: " + p);
+                        throw new DirectoryNotFoundException(Tr("niedostępny: ") + p);
                     }
                     var w = new FileSystemWatcher(p) { IncludeSubdirectories = true, InternalBufferSize = 64 * 1024, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
                     FileSystemEventHandler h = (s, e) => OnFsEvent(rt, e.FullPath);
@@ -262,7 +262,7 @@ namespace MojSync
                     w.Renamed += (s, e) => OnFsEvent(rt, e.FullPath);
                     w.Error += (s, e) => Ui(() =>
                     {
-                        AppendLog("Obserwator \"" + t.Name + "\" zgłosił błąd (" + e.GetException().Message + ") – ponowne podłączenie za 30 s");
+                        AppendLog(Tr("Obserwator \"") + t.Name + Tr("\" zgłosił błąd (") + e.GetException().Message + Tr(") – ponowne podłączenie za 30 s"));
                         DisposeWatchers(rt);
                         rt.RetryAt = DateTime.Now.AddSeconds(30);
                         // przerwa w obserwacji = nie wiadomo, co umknęło - następny przebieg musi być pełny
@@ -272,7 +272,7 @@ namespace MojSync
                     rt.Watchers.Add(w);
                 }
                 rt.WatchFailMsg = null;   // udało się - następna awaria znowu trafi do dziennika od razu
-                AppendLog("Obserwuję zmiany: \"" + t.Name + "\" (" + string.Join(", ", paths) + ")");
+                AppendLog(Tr("Obserwuję zmiany: \"") + t.Name + "\" (" + string.Join(", ", paths) + ")");
                 // pełna synchronizacja na start / po ponownym podłączeniu – łapie zmiany z czasu bez obserwacji (pomijana tuż po ręcznej synchronizacji)
                 if ((DateTime.Now - rt.ManualSyncAt).TotalSeconds > 60)
                     lock (rt) { if (!rt.Dirty) rt.DirtySince = DateTime.Now; rt.Dirty = true; rt.LastEvent = DateTime.Now; rt.FullRescanNeeded = true; }
@@ -286,7 +286,7 @@ namespace MojSync
                 if (rt.WatchFailMsg != ex.Message || (DateTime.Now - rt.WatchFailLogAt).TotalMinutes >= 60)
                 {
                     rt.WatchFailMsg = ex.Message; rt.WatchFailLogAt = DateTime.Now;
-                    AppendLog("Nie można obserwować \"" + t.Name + "\": " + ex.Message + " – ponawiam po cichu co 60 s (następny wpis najwcześniej za godzinę)");
+                    AppendLog(Tr("Nie można obserwować \"") + t.Name + "\": " + ex.Message + Tr(" – ponawiam po cichu co 60 s (następny wpis najwcześniej za godzinę)"));
                 }
             }
         }
@@ -330,7 +330,7 @@ namespace MojSync
             if (editing == null) return;
             if (dirty)
             {
-                if (Dlg.Pytaj(this, "Najpierw trzeba zapisać zmiany w zadaniu. Zapisać teraz?", "Niezapisane zmiany", new[] { "💾 Zapisz", "Anuluj" }, 0, 1) != 0) return;
+                if (Dlg.Pytaj(this, Tr("Najpierw trzeba zapisać zmiany w zadaniu. Zapisać teraz?"), Tr("Niezapisane zmiany"), new[] { Tr("💾 Zapisz"), Tr("Anuluj") }, 0, 1) != 0) return;
                 if (!SaveEditor()) return;
             }
             StartWork(new List<SyncTask> { editing }, execute, true, false);
@@ -342,7 +342,7 @@ namespace MojSync
                      : cfg.Tasks.Where(x => x.Name.Equals(autoTaskName, StringComparison.OrdinalIgnoreCase)).ToList();
             if (list.Count == 0)
             {
-                AppendLog("Brak zadań do uruchomienia (" + (autoTaskName ?? "wszystkie włączone") + ").");
+                AppendLog(Tr("Brak zadań do uruchomienia (") + (autoTaskName ?? Tr("wszystkie włączone")) + ").");
                 exitCode = 2; reallyExit = true; Close();
                 return;
             }
@@ -369,9 +369,9 @@ namespace MojSync
         void OdswiezPasekDecyzji()
         {
             int razem = cfg.Tasks.Sum(x => x.CzekaDecyzji), zadan = cfg.Tasks.Count(x => x.CzekaDecyzji > 0);
-            btnDecyzjeLista.Content = "❗ Decyzje do podjęcia" + (razem > 0 ? " (" + razem + ")" : "");
+            btnDecyzjeLista.Content = Tr("❗ Decyzje do podjęcia") + (razem > 0 ? " (" + razem + ")" : "");
             btnDecyzjeLista.Visibility = razem > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (razem > 0) lblDecyzji.Text = "❗ Po drugiej stronie skasowano " + razem + " pozycji" + (zadan > 1 ? " w " + zadan + " zadaniach" : "") + " – czekam na Twoją decyzję: przywrócić czy usunąć też u siebie?";
+            if (razem > 0) lblDecyzji.Text = Tr("❗ Po drugiej stronie skasowano ") + razem + " pozycji" + (zadan > 1 ? " w " + zadan + " zadaniach" : "") + Tr(" – czekam na Twoją decyzję: przywrócić czy usunąć też u siebie?");
             panelDecyzji.BeginAnimation(HeightProperty, new DoubleAnimation(razem > 0 ? 50 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase() });
             OdswiezListeZadan();
         }
@@ -380,8 +380,8 @@ namespace MojSync
         void OtworzDecyzje()
         {
             var z = cfg.Tasks.FirstOrDefault(x => x.CzekaDecyzji > 0);
-            if (z == null) { Dlg.Info(this, "Nie ma teraz żadnych decyzji do podjęcia."); return; }
-            if (busy) { Dlg.Info(this, "Trwa synchronizacja – spróbuj za chwilę."); return; }
+            if (z == null) { Dlg.Info(this, Tr("Nie ma teraz żadnych decyzji do podjęcia.")); return; }
+            if (busy) { Dlg.Info(this, Tr("Trwa synchronizacja – spróbuj za chwilę.")); return; }
             txtSearchTasks.Text = "";   // zadanie mogło być schowane przez filtr
             Zaznacz(z); LoadEditor();
             StartWork(new List<SyncTask> { z }, true, true, false);
@@ -427,7 +427,7 @@ namespace MojSync
                         if (results[ti] != null) { wyniki.Add(results[ti]); results[ti] = null; }   // wynik poprzedniego celu
                         var t = snapshots[ti][ci];
                         bool glowny = ci == 0;   // dodatkowe cele: pełny skan, bez pamięci szybkiego skanu
-                        celStatus = snapshots[ti].Count > 1 ? "Cel " + (ci + 1) + " z " + snapshots[ti].Count + " – " : "";
+                        celStatus = snapshots[ti].Count > 1 ? Tr("Cel ") + (ci + 1) + " z " + snapshots[ti].Count + " – " : "";
                         // t to KOPIA (Resolved klonuje); stan widoczny dla człowieka trafia na oryginał z cfg.Tasks
                         var oryginal = tasks[ti];
                         var rt = taskRuntimes[ti];
@@ -448,11 +448,11 @@ namespace MojSync
                                 if (!niedostepneLog.TryGetValue(t.KluczStanu, out var ost) || (DateTime.Now - ost).TotalMinutes >= 60)
                                 {
                                     niedostepneLog[t.KluczStanu] = DateTime.Now;
-                                    engine.Log("Pomijam \"" + t.Name + "\" – folder niedostępny: " + brak + " (wyłączony komputer / odłączony dysk). Wrócę, gdy się pojawi.");
+                                    engine.Log(Tr("Pomijam \"") + t.Name + Tr("\" – folder niedostępny: ") + brak + Tr(" (wyłączony komputer / odłączony dysk). Wrócę, gdy się pojawi."));
                                 }
                                 continue;
                             }
-                            if (niedostepneLog.TryRemove(t.KluczStanu, out _)) engine.Log("\"" + t.Name + "\" – foldery znowu dostępne, synchronizuję.");
+                            if (niedostepneLog.TryRemove(t.KluczStanu, out _)) engine.Log("\"" + t.Name + Tr("\" – foldery znowu dostępne, synchronizuję."));
                         }
                         var sw = Stopwatch.StartNew();
                         engine.Log("=== " + (execute ? "SYNCHRONIZACJA" : "ANALIZA") + ": " + t.Name + "  [" + t.Left + "  " +
@@ -500,26 +500,26 @@ namespace MojSync
                                 var czekaja = new HashSet<string>(znikniete.Select(z => z.Rel), StringComparer.OrdinalIgnoreCase);
                                 acts.RemoveAll(a => czekaja.Contains(a.Rel) && (a.Type == ActionType.Copy || a.Type == ActionType.CreateDir));
                                 ZabezpieczNaCzasDecyzji(t, znikniete, s => engine.Log(s));
-                                foreach (var z in znikniete.Take(10)) engine.Log("  ZNIKNĘŁO PO DRUGIEJ STRONIE: " + z.Rel + "  (" + z.Opis + ")");
-                                if (znikniete.Count > 10) engine.Log("  ... i " + (znikniete.Count - 10) + " więcej");
+                                foreach (var z in znikniete.Take(10)) engine.Log(Tr("  ZNIKNĘŁO PO DRUGIEJ STRONIE: ") + z.Rel + "  (" + z.Opis + ")");
+                                if (znikniete.Count > 10) engine.Log("  ... i " + (znikniete.Count - 10) + Tr(" więcej"));
 
                                 // stała decyzja zadania (zapamiętana w oknie decyzji): od razu, bez okna i bez powiadomienia
                                 DecyzjaZnikniete stala = null;
                                 if (oryginal.StalaDecyzjaZnikniete == "przywroc")
-                                { stala = new DecyzjaZnikniete { Przywroc = znikniete.ToList() }; engine.Log("  Stała decyzja zadania: PRZYWRÓĆ – stosuję bez pytania (" + znikniete.Count + " pozycji)."); }
+                                { stala = new DecyzjaZnikniete { Przywroc = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: PRZYWRÓĆ – stosuję bez pytania (") + znikniete.Count + " pozycji)."); }
                                 else if (oryginal.StalaDecyzjaZnikniete == "usun")
-                                { stala = new DecyzjaZnikniete { Usun = znikniete.ToList() }; engine.Log("  Stała decyzja zadania: USUŃ TAKŻE – stosuję bez pytania (" + znikniete.Count + " pozycji)."); }
+                                { stala = new DecyzjaZnikniete { Usun = znikniete.ToList() }; engine.Log(Tr("  Stała decyzja zadania: USUŃ TAKŻE – stosuję bez pytania (") + znikniete.Count + " pozycji)."); }
 
                                 if (stala == null && !interactive)
                                 {
-                                    engine.Log("  Wykryto " + znikniete.Count + " usunięć po drugiej stronie - czekam na Twoją decyzję. Kliknij powiadomienie albo „Synchronizuj” przy tym zadaniu.");
+                                    engine.Log(Tr("  Wykryto ") + znikniete.Count + Tr(" usunięć po drugiej stronie - czekam na Twoją decyzję. Kliknij powiadomienie albo „Synchronizuj” przy tym zadaniu."));
                                     int ile = znikniete.Count;
                                     Ui(() =>
                                     {
                                         zadanieZDecyzja = oryginal;
                                         oryginal.CzekaDecyzji = ile;
                                         OdswiezPasekDecyzji();
-                                        Dymek("Velivo Echo Sync – potrzebna decyzja", "Po drugiej stronie skasowano " + ile + " pozycji w zadaniu „" + tt.Name + "”. Kliknij tutaj, żeby zdecydować: przywrócić czy usunąć też u siebie.", System.Windows.Forms.ToolTipIcon.Warning, 15000);
+                                        Dymek("Velivo Echo Sync – potrzebna decyzja", Tr("Po drugiej stronie skasowano ") + ile + Tr(" pozycji w zadaniu „") + tt.Name + Tr("”. Kliknij tutaj, żeby zdecydować: przywrócić czy usunąć też u siebie."), System.Windows.Forms.ToolTipIcon.Warning, 15000);
                                     });
                                 }
                                 else
@@ -531,20 +531,20 @@ namespace MojSync
                                     foreach (var z in d.Przywroc)
                                     {
                                         if (acts.Any(a => a.Rel == z.Rel && (a.Type == ActionType.Copy || a.Type == ActionType.CreateDir))) continue;
-                                        acts.Add(new SyncAction { Type = z.IsDir ? ActionType.CreateDir : ActionType.Copy, ToRight = !z.UsunPoPrawej, Rel = z.Rel, Size = z.Size, Reason = "przywrócone na życzenie", TaskName = tt.Name });
+                                        acts.Add(new SyncAction { Type = z.IsDir ? ActionType.CreateDir : ActionType.Copy, ToRight = !z.UsunPoPrawej, Rel = z.Rel, Size = z.Size, Reason = Tr("przywrócone na życzenie"), TaskName = tt.Name });
                                     }
                                     // USUŃ TAKŻE: kasujemy po stronie, która plik jeszcze ma (i wycofujemy kopiowanie tej samej pozycji)
                                     foreach (var z in d.Usun)
                                     {
                                         // bezpiecznik: przy synchronizacji w jedną stronę kasować wolno tylko w CELU, nigdy w źródle
                                         if (tt.Direction != SyncDirection.TwoWay && z.UsunPoPrawej != (tt.Direction == SyncDirection.LeftToRight))
-                                        { engine.Log("  Pominięto (źródło nie jest kasowane): " + z.Rel); continue; }
+                                        { engine.Log(Tr("  Pominięto (źródło nie jest kasowane): ") + z.Rel); continue; }
                                         acts.RemoveAll(a => a.Rel == z.Rel && (a.Type == ActionType.Copy || a.Type == ActionType.CreateDir));
-                                        acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = z.UsunPoPrawej, Rel = z.Rel, Size = z.Size, Reason = "przyjęte usunięcie z drugiej strony", TaskName = tt.Name, ZawszeDoArchiwum = true });
+                                        acts.Add(new SyncAction { Type = ActionType.Delete, ToRight = z.UsunPoPrawej, Rel = z.Rel, Size = z.Size, Reason = Tr("przyjęte usunięcie z drugiej strony"), TaskName = tt.Name, ZawszeDoArchiwum = true });
                                     }
-                                    if (d.Przywroc.Count > 0) engine.Log("  Przywracam " + d.Przywroc.Count + " pozycji.");
-                                    if (d.Usun.Count > 0) engine.Log("  Przyjmuję " + d.Usun.Count + " usunięć z drugiej strony.");
-                                    if (d.Przywroc.Count == 0 && d.Usun.Count == 0) engine.Log("  Decyzja odłożona - zapytam znowu przy następnej synchronizacji.");
+                                    if (d.Przywroc.Count > 0) engine.Log(Tr("  Przywracam ") + d.Przywroc.Count + " pozycji.");
+                                    if (d.Usun.Count > 0) engine.Log(Tr("  Przyjmuję ") + d.Usun.Count + Tr(" usunięć z drugiej strony."));
+                                    if (d.Przywroc.Count == 0 && d.Usun.Count == 0) engine.Log(Tr("  Decyzja odłożona - zapytam znowu przy następnej synchronizacji."));
                                     int zostalo = znikniete.Count - d.Przywroc.Count - d.Usun.Count;
                                     if (zostalo == 0) SprzatnijSchowek(t, s => engine.Log(s));   // decyzja podjęta
                                     Ui(() => { oryginal.CzekaDecyzji = zostalo; OdswiezPasekDecyzji(); });
@@ -554,23 +554,23 @@ namespace MojSync
                             if (glowny && znikniete.Count == 0 && execute && oryginal.CzekaDecyzji != 0)
                             {
                                 int urat = SprzatnijSchowek(t, s => engine.Log(s));
-                                if (urat > 0) Ui(() => Dymek("Velivo Echo Sync – plik uratowany", urat + " plik(ów) przetrwało tylko w " + Engine.PendingDir + " - ostatnia kopia zniknęła w trakcie decyzji.", System.Windows.Forms.ToolTipIcon.Warning, 15000));
+                                if (urat > 0) Ui(() => Dymek("Velivo Echo Sync – plik uratowany", urat + Tr(" plik(ów) przetrwało tylko w ") + Engine.PendingDir + Tr(" - ostatnia kopia zniknęła w trakcie decyzji."), System.Windows.Forms.ToolTipIcon.Warning, 15000));
                                 Ui(() => { oryginal.CzekaDecyzji = 0; OdswiezPasekDecyzji(); });   // sprawa zamknięta
                             }
 
-                            if (!execute) { engine.Log("  (analiza – nic nie zmieniono)"); continue; }
+                            if (!execute) { engine.Log(Tr("  (analiza – nic nie zmieniono)")); continue; }
                             if (acts.All(a => a.Type == ActionType.Same))
                             {
                                 int czeka = znikniete.Count(z => z.DoDecyzji);
-                                if (czeka > 0) { engine.Log("  Poza tym nic do zrobienia – ale " + czeka + " usunięć czeka na Twoją decyzję."); results[ti] = "OK, czeka decyzji: " + czeka; }
+                                if (czeka > 0) { engine.Log(Tr("  Poza tym nic do zrobienia – ale ") + czeka + Tr(" usunięć czeka na Twoją decyzję.")); results[ti] = "OK, czeka decyzji: " + czeka; }
                                 else
                                 {
-                                    engine.Log("  Brak zmian – foldery zsynchronizowane.");
+                                    engine.Log(Tr("  Brak zmian – foldery zsynchronizowane."));
                                     results[ti] = "OK, brak zmian";
                                     SaveHistory(t.KluczStanu, acts);   // historia = aktualny obraz, nie stary „brak w celu”
                                 }
                                 if (engine.StanPoSynchronizacji != null) Migawki.Zapisz(t.KluczStanu, engine.StanPoSynchronizacji);
-                                if (t.ArchiwumDni > 0) try { Archiwum.Sprzataj(t, t.ArchiwumDni, s => engine.Log(s)); } catch (Exception ex) { engine.Log("  BŁĄD sprzątania archiwum: " + ex.Message); }
+                                if (t.ArchiwumDni > 0) try { Archiwum.Sprzataj(t, t.ArchiwumDni, s => engine.Log(s)); } catch (Exception ex) { engine.Log(Tr("  BŁĄD sprzątania archiwum: ") + ex.Message); }
                                 continue;
                             }
 
@@ -581,23 +581,23 @@ namespace MojSync
                                 Dispatcher.Invoke(new Action(() =>
                                 {
                                     UstawPodglad(true);
-                                    dr = Dlg.Pytaj(this, "Zadanie „" + t.Name + "”\n\n" + Summary(acts) + "\n\nUsuwane pliki: " +
-                                        (t.DeleteMode == DeleteMode.Archive ? "przeniesione do _SyncArchive" : t.DeleteMode == DeleteMode.RecycleBin ? "do Kosza" : "USUNIĘTE TRWALE") +
-                                        "\n\nKontynuować?", "Potwierdź usuwanie", new[] { "Kontynuuj", "Anuluj" }, 1, 1, S.Uwaga);
+                                    dr = Dlg.Pytaj(this, Tr("Zadanie „") + t.Name + "”\n\n" + Summary(acts) + Tr("\n\nUsuwane pliki: ") +
+                                        (t.DeleteMode == DeleteMode.Archive ? Tr("przeniesione do _SyncArchive") : t.DeleteMode == DeleteMode.RecycleBin ? Tr("do Kosza") : Tr("USUNIĘTE TRWALE")) +
+                                        Tr("\n\nKontynuować?"), Tr("Potwierdź usuwanie"), new[] { Tr("Kontynuuj"), Tr("Anuluj") }, 1, 1, S.Uwaga);
                                     UstawPodglad(false);
                                 }));
-                                if (dr != 0) { engine.Log("  Anulowano przez użytkownika."); continue; }
+                                if (dr != 0) { engine.Log(Tr("  Anulowano przez użytkownika.")); continue; }
                             }
 
                             engine.Execute(t, acts.Where(a => a.Type != ActionType.Same).ToList(), out int ok, out int err);
                             totalErr += err;
                             int skipped = engine.LastSkipped;
-                            engine.Log("  Zakończono: " + ok + " OK, " + err + " błędów" + (skipped > 0 ? ", pominiętych (zmienione w trakcie): " + skipped : "") + ", czas " + sw.Elapsed.ToString(@"hh\:mm\:ss"));
+                            engine.Log(Tr("  Zakończono: ") + ok + " OK, " + err + Tr(" błędów") + (skipped > 0 ? Tr(", pominiętych (zmienione w trakcie): ") + skipped : "") + Tr(", czas ") + sw.Elapsed.ToString(@"hh\:mm\:ss"));
                             // obraz PO wykonaniu idzie do historii i na ekran (inaczej „brak po prawej” przy plikach, które są na miejscu);
                             // przy błędach lub pominięciach nie wiadomo, co weszło - zostaje surowy zapis akcji
                             List<SyncAction> obrazPo = null;
                             if (err == 0 && engine.LastSkipped == 0)
-                                obrazPo = acts.Select(a => a.Type == ActionType.Same ? a : new SyncAction { Type = a.Type, ToRight = a.ToRight, Rel = a.Rel, Size = a.Size, TaskName = a.TaskName, Reason = "✓ wykonano – " + a.Reason }).ToList();
+                                obrazPo = acts.Select(a => a.Type == ActionType.Same ? a : new SyncAction { Type = a.Type, ToRight = a.ToRight, Rel = a.Rel, Size = a.Size, TaskName = a.TaskName, Reason = Tr("✓ wykonano – ") + a.Reason }).ToList();
                             SaveHistory(t.KluczStanu, obrazPo ?? acts.Where(a => a.Type != ActionType.Same).ToList());
                             if (obrazPo != null && glowny)
                             {
@@ -628,7 +628,7 @@ namespace MojSync
                                 }
                             }
                             // archiwum rośnie z każdym usunięciem i nadpisaniem - stare paczki znikają po udanym przebiegu (gdy ustawiono czas życia)
-                            if (t.ArchiwumDni > 0) try { Archiwum.Sprzataj(t, t.ArchiwumDni, s => engine.Log(s)); } catch (Exception ex) { engine.Log("  BŁĄD sprzątania archiwum: " + ex.Message); }
+                            if (t.ArchiwumDni > 0) try { Archiwum.Sprzataj(t, t.ArchiwumDni, s => engine.Log(s)); } catch (Exception ex) { engine.Log(Tr("  BŁĄD sprzątania archiwum: ") + ex.Message); }
                             results[ti] = err == 0 ? "OK, zmian: " + ok + (skipped > 0 ? " (pominięto " + skipped + ")" : "") : "błędów: " + err + " z " + (ok + err);
 
                             // migawka nowego stanu - dopiero po niej program odróżnia „ktoś to skasował” od „to jest nowe”
@@ -641,7 +641,7 @@ namespace MojSync
                             if (glowny) copiedSets[ti] = new HashSet<string>(acts.Where(a => a.Type == ActionType.Copy).Select(a => (a.ToRight ? ">" : "<") + a.Rel), StringComparer.OrdinalIgnoreCase);
                         }
                         catch (OperationCanceledException) { engine.Log("  PRZERWANO."); totalErr++; results[ti] = "przerwano"; }
-                        catch (Exception ex) { engine.Log("  BŁĄD: " + ex.Message); totalErr++; results[ti] = "BŁĄD: " + ex.Message; if (glowny) lock (rt) rt.FullRescanNeeded = true; }
+                        catch (Exception ex) { engine.Log(Tr("  BŁĄD: ") + ex.Message); totalErr++; results[ti] = "BŁĄD: " + ex.Message; if (glowny) lock (rt) rt.FullRescanNeeded = true; }
                     }
                     if (results[ti] != null) wyniki.Add(results[ti]);
                     results[ti] = Zlacz(wyniki, snapshots[ti].Count);
@@ -663,14 +663,14 @@ namespace MojSync
                         // pierwsza ręczna synchronizacja uzbraja automatykę (potwierdza kierunek i foldery); pojedynczy plik nie do skopiowania tego nie podważa
                         bool porownanieDoszlo = results[ti].StartsWith("OK") || results[ti].StartsWith("błędów");
                         if (!background && !porownanieDoszlo && !tasks[ti].AutoArmed && (tasks[ti].IntervalMinutes > 0 || tasks[ti].WatchChanges))
-                            AppendLog("Automatyka zadania \"" + tasks[ti].Name + "\" NIE została uruchomiona – synchronizacja nie doszła do skutku (" + results[ti] + "). Popraw foldery i kliknij „Synchronizuj” jeszcze raz.");
+                            AppendLog(Tr("Automatyka zadania \"") + tasks[ti].Name + Tr("\" NIE została uruchomiona – synchronizacja nie doszła do skutku (") + WynikTr(results[ti]) + Tr("). Popraw foldery i kliknij „Synchronizuj” jeszcze raz."));
                         if (!background && porownanieDoszlo && !tasks[ti].AutoArmed)
                         {
                             tasks[ti].AutoArmed = true;
                             Rt(tasks[ti]).ManualSyncAt = DateTime.Now;
                             watchersDirty = true; lastEdit = DateTime.MinValue;
                             if (tasks[ti].IntervalMinutes > 0 || tasks[ti].WatchChanges)
-                                AppendLog("Automatyka zadania \"" + tasks[ti].Name + "\" została uruchomiona." + (results[ti].StartsWith("OK") ? "" : "  (mimo " + results[ti] + " – te pliki spróbuje skopiować przy następnej zmianie)"));
+                                AppendLog(Tr("Automatyka zadania \"") + tasks[ti].Name + Tr("\" została uruchomiona.") + (results[ti].StartsWith("OK") ? "" : "  (mimo " + results[ti] + Tr(" – te pliki spróbuje skopiować przy następnej zmianie)")));
                         }
                     }
                     if (changedCfg) { SaveConfig(); UpdateInfo(); }
@@ -680,7 +680,7 @@ namespace MojSync
                         int idx = tasks.IndexOf(editing);
                         if (idx >= 0 && fullActs[idx] != null) ShowActions(editing, fullActs[idx], false); else ShowHistory(editing);
                     }
-                    if (!background && execute && tasks.Count == 1 && results[0] == "OK, brak zmian") lblSummary.Text = "Brak nowych zmian – foldery są zsynchronizowane.   " + lblSummary.Text;
+                    if (!background && execute && tasks.Count == 1 && results[0] == "OK, brak zmian") lblSummary.Text = Tr("Brak nowych zmian – foldery są zsynchronizowane.   ") + lblSummary.Text;
                     foreach (var t in tasks)
                     {
                         var rt = Rt(t);
@@ -689,10 +689,10 @@ namespace MojSync
                     }
                     running.Clear();
                     OdswiezListeZadan();   // kropka „w trakcie” znika
-                    if (background && totalErr > 0) Dymek("Velivo Echo Sync", "Synchronizacja zakończona z błędami – kliknij, aby zobaczyć dziennik.", System.Windows.Forms.ToolTipIcon.Warning, 5000);
+                    if (background && totalErr > 0) Dymek("Velivo Echo Sync", Tr("Synchronizacja zakończona z błędami – kliknij, aby zobaczyć dziennik."), System.Windows.Forms.ToolTipIcon.Warning, 5000);
                     SetBusy(false);
                     progress.Value = execute ? 1000 : 0;
-                    SetStatus(engine.Cancel ? "Przerwano." : totalErr > 0 ? "Zakończono z błędami – zobacz Dziennik." : "Zakończono pomyślnie.");
+                    SetStatus(engine.Cancel ? Tr("Przerwano.") : totalErr > 0 ? Tr("Zakończono z błędami – zobacz Dziennik.") : Tr("Zakończono pomyślnie."));
                     if (exitAfter) { exitCode = totalErr > 0 ? 1 : 0; reallyExit = true; Close(); }
                     else Dispatcher.BeginInvoke(new Action(StartPending));
                 });
@@ -701,6 +701,15 @@ namespace MojSync
         }
 
         // wynik zadania z kilkoma celami: najpierw problem (błąd, przerwanie, decyzja), potem zmiany, na końcu „brak zmian”
+        // wynik zadania zostaje po polsku w danych (porównania), na ekranie – w języku programu
+        internal static string WynikTr(string r)
+        {
+            if (!En || string.IsNullOrEmpty(r)) return r;
+            foreach (var (pl, en) in new[] { ("OK, brak zmian", "OK, no changes"), ("OK, czeka decyzji: ", "OK, waiting for decision: "), ("OK, zmian: ", "OK, changes: "), ("błędów: ", "errors: "), (" (pominięto ", " (skipped "), (" (celów: ", " (targets: "), (", pominięto: ", ", skipped: "), ("przerwano", "stopped"), ("BŁĄD: ", "ERROR: ") })
+                r = r.Replace(pl, en);
+            return r.Replace(" z ", " of ");
+        }
+
         static string Zlacz(List<string> w, int celow)
         {
             if (w.Count == 0) return null;
@@ -731,10 +740,10 @@ namespace MojSync
             if ((now - st.Warned).TotalHours < 1) return;   // ostrzeżenie najwyżej raz na godzinę
             st.Warned = now;
             var example = copied.Where(k => prev.Contains(k)).Take(3).Select(k => (k[0] == '>' ? "→ " : "← ") + k.Substring(1)).ToList();
-            AppendLog("⚠ UWAGA \"" + t.Name + "\": te same pliki (" + common + ") są kopiowane w każdej synchronizacji. Zwykle oznacza to, że po drugiej stronie działa inny program " +
-                      "(własny mechanizm zapisu/synchronizacji bez porządnej obserwacji zmian), który co chwilę nadpisuje te pliki starszą wersją. Reakcja na zmiany w tym zadaniu jest teraz " +
-                      "wygaszona na " + minut + " min, żeby nie kopiować bez końca – „Synchronizuj” ręcznie zadziała normalnie. Przykłady: " + string.Join("; ", example));
-            Dymek("Velivo Echo Sync – zapętlona synchronizacja", "„" + t.Name + "”: " + common + " plików jest kopiowanych w kółko – inny program cofa zmiany. Automatyka zwolni tempo. Szczegóły w Dzienniku.", System.Windows.Forms.ToolTipIcon.Warning, 8000);
+            AppendLog(Tr("⚠ UWAGA \"") + t.Name + Tr("\": te same pliki (") + common + Tr(") są kopiowane w każdej synchronizacji. Zwykle oznacza to, że po drugiej stronie działa inny program ") +
+                      Tr("(własny mechanizm zapisu/synchronizacji bez porządnej obserwacji zmian), który co chwilę nadpisuje te pliki starszą wersją. Reakcja na zmiany w tym zadaniu jest teraz ") +
+                      Tr("wygaszona na ") + minut + Tr(" min, żeby nie kopiować bez końca – „Synchronizuj” ręcznie zadziała normalnie. Przykłady: ") + string.Join("; ", example));
+            Dymek("Velivo Echo Sync – zapętlona synchronizacja", "„" + t.Name + "”: " + common + Tr(" plików jest kopiowanych w kółko – inny program cofa zmiany. Automatyka zwolni tempo. Szczegóły w Dzienniku."), System.Windows.Forms.ToolTipIcon.Warning, 8000);
         }
 
         // ================================================================== zamykanie
@@ -745,13 +754,13 @@ namespace MojSync
             {
                 e.Cancel = true;
                 HideToTray();
-                if (!trayHintShown) { trayHintShown = true; Dymek("Velivo Echo Sync", "Program działa dalej w tle. Zamkniesz go z menu ikony przy zegarze.", System.Windows.Forms.ToolTipIcon.Info, 3000); }
+                if (!trayHintShown) { trayHintShown = true; Dymek("Velivo Echo Sync", Tr("Program działa dalej w tle. Zamkniesz go z menu ikony przy zegarze."), System.Windows.Forms.ToolTipIcon.Info, 3000); }
                 return;
             }
             if (busy && !autoMode)
             {
                 if (IsVisible == false) Show();
-                if (Dlg.Pytaj(this, "Trwa synchronizacja. Przerwać i zamknąć?", "Zamknij", new[] { "Przerwij i zamknij", "Anuluj" }, 1, 1) != 0) { e.Cancel = true; reallyExit = false; return; }
+                if (Dlg.Pytaj(this, Tr("Trwa synchronizacja. Przerwać i zamknąć?"), Tr("Zamknij"), new[] { Tr("Przerwij i zamknij"), Tr("Anuluj") }, 1, 1) != 0) { e.Cancel = true; reallyExit = false; return; }
                 engine.Cancel = true;
             }
             scheduler.Stop(); animTimer.Stop(); logoTimer.Stop();

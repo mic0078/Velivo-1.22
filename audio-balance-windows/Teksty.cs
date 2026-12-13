@@ -27,7 +27,7 @@ namespace Velivo
             { "● Usuwam Velivo Sonic…", "● Removing Velivo Sonic…" },
             { "🗑 Usuń Velivo Sonic", "🗑 Remove Velivo Sonic" },
             { "Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.", "Detaches the engine from Windows speakers – sound returns to how it was before installation." },
-            { "● wpięty w głośniki", "● attached to speakers" },
+            { "● wpięty", "● attached" },
             { "● niewpięty", "● not attached" },
             { "🤖 FULL AUTO", "🤖 FULL AUTO" }, { "🎛 MANUAL", "🎛 MANUAL" }, { "Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL.", "The engine sets loudness (LUFS), compressor and quiet-recording boost for every film by itself. Your manual settings are kept and return in MANUAL." }, { "Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd.", "Your settings: LUFS target, compressor, equaliser, very quiet recordings – exactly as before." }, { "🤖 FULL AUTO: słucham materiału…", "🤖 FULL AUTO: listening to the material…" }, { "głośny głos nad cichym tłem – ściszam tylko głos, tło podciąga regulator", "loud voice over a quiet bed – only the voice is reduced, the leveller lifts the bed" }, { "duża dynamika – kompresuję wybuchy ponad dialogiem", "wide dynamics – compressing explosions above the dialogue" }, { "dobry miks – Twoje brzmienie bez zmian", "good mix – your sound unchanged" }, { ", poziom filmu zostaje", ", film level kept" }, { "🤖 FULL AUTO: ", "🤖 FULL AUTO: " }, { " · cichy film: +", " · quiet film: +" }, { "mowa ", "speech " }, { ", tło ", ", bed " }, { ", szum ", ", noise " },
 

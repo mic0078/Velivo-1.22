@@ -183,6 +183,7 @@ namespace Velivo
             { "Premium nie jest jeszcze dostępne w Microsoft Store – spróbuj później.", "Premium is not available in Microsoft Store yet – please try later." },
             { "Brak połączenia z Microsoft Store – sprawdź internet i spróbuj jeszcze raz.", "No connection to Microsoft Store – check your internet and try again." },
             { "Microsoft Store nie zrealizował zakupu – spróbuj jeszcze raz.", "Microsoft Store did not complete the purchase – please try again." },
+            { "nic nie gra – korekta 0,0 dB", "nothing playing – correction 0.0 dB" },
             { "🤖 FULL AUTO", "🤖 FULL AUTO" }, { "🎛 MANUAL", "🎛 MANUAL" }, { "Silnik sam dobiera głośność (LUFS), kompresor i podbicie cichych nagrań do każdego filmu. Twoje ręczne ustawienia zostają zapisane i wracają w MANUAL.", "The engine sets loudness (LUFS), compressor and quiet-recording boost for every film by itself. Your manual settings are kept and return in MANUAL." }, { "Twoje ustawienia: cel LUFS, kompresor, korektor, bardzo ciche nagrania - dokładnie jak dotąd.", "Your settings: LUFS target, compressor, equaliser, very quiet recordings – exactly as before." }, { "🤖 FULL AUTO: słucham materiału…", "🤖 FULL AUTO: listening to the material…" }, { "głośny głos nad cichym tłem – ściszam tylko głos, tło podciąga regulator", "loud voice over a quiet bed – only the voice is reduced, the leveller lifts the bed" }, { "duża dynamika – kompresuję wybuchy ponad dialogiem", "wide dynamics – compressing explosions above the dialogue" }, { "dobry miks – Twoje brzmienie bez zmian", "good mix – your sound unchanged" }, { ", poziom filmu zostaje", ", film level kept" }, { "🤖 FULL AUTO: ", "🤖 FULL AUTO: " }, { " · cichy film: +", " · quiet film: +" }, { "mowa ", "speech " }, { ", tło ", ", bed " }, { ", szum ", ", noise " },
 
             { " · filtr jeszcze nic nie zapisał (Windows go nie wczytał)", " · the filter has not logged anything yet (Windows did not load it)" },
@@ -286,7 +287,6 @@ namespace Velivo
             { "korekta ", "correction " },
             { "Wielkość widżetu – także Ctrl + kółko myszy na widżecie", "Widget size – also Ctrl + mouse wheel on the widget" },
             { "↔ Wielkość", "↔ Size" },
-            { "Cisza", "Silence" },
             { "Opóźnienie", "Delay" },
             { "Najszybciej – do mocnego komputera.", "Fastest – for a powerful computer." },
             { "Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.", "Default – fast. If the computer can't keep up, choose 30 ms." },

@@ -23,7 +23,7 @@ namespace Velivo
         {
             if (++tk % 10 != 0) return;
             var p = m.Eng.Proc; bool on = m.Eng.Aktywny;
-            string sub = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : on ? (AbEngine.Korekta(p) >= 0 ? "▲+" : "▼") + AbEngine.Korekta(p).ToString("0") : L.T("cisza");
+            string sub = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : on ? (AbEngine.Korekta(p) >= 0 ? "▲+" : "▼") + AbEngine.Korekta(p).ToString("0") : "0";
             try { System.IO.Directory.CreateDirectory(MonDir); System.IO.File.WriteAllText(System.IO.Path.Combine(MonDir, "ab-stan.txt"), (on ? AbEngine.Wynik(p).ToString("0.0", CultureInfo.InvariantCulture) : "-") + "\t" + sub + "\t" + (on && p.Pre.Teraz.IsEnabled ? Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0", CultureInfo.InvariantCulture) : "0") + "\t" + (on ? p.GainDb.ToString("0.0", CultureInfo.InvariantCulture) : "0")); } catch (Exception) { }   // pola: wynik LUFS, podpis, kompresor (dB ≤ 0), podgłaśnianie/ściszanie (dB) - jak wykres pracy w oknie
             bool wMon = false;
             try { var z = System.IO.Path.Combine(MonDir, "ab-w-monitorze.txt"); wMon = System.IO.File.Exists(z) && (DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(z)).TotalSeconds < 4; } catch (Exception) { }
@@ -127,12 +127,12 @@ namespace Velivo
             {
                 var p = m.Eng.Proc; bool on = m.Eng.Aktywny;
                 disp += ((on ? AbEngine.Korekta(p) : 0) - disp) * 0.35;   // płynny ruch łuku - szybciej (ok. 0,15 s), jak kafelek ZMIANA
-                string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : !on ? L.T("Cisza") : null;
+                string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : null;   // nic nie gra - 0,0 dB (nie ma czego poprawiać), nie napis
                 Luk(disp, stan == null);
                 if (++k % 2 != 0) return;   // liczba co 0,1 s
                 if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; siT.Visibility = Visibility.Collapsed; }
-                else { double r1 = Math.Round(AbEngine.Korekta(p), 1) + 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; siT.Text = AbSi.Znak(m.Eng.Si.Teraz); siT.Visibility = siT.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
-                info.Text = !m.Eng.Running ? L.T("zatrzymany") : p.Bypass ? L.T("bez przetwarzania") : !on ? L.T("cisza")
+                else { double r1 = on ? Math.Round(AbEngine.Korekta(p), 1) + 0.0 : 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; siT.Text = on && m.Eng.Si.Teraz != AbSi.Rodzaj.Cisza ? AbSi.Znak(m.Eng.Si.Teraz) : ""; siT.Visibility = siT.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
+                info.Text = !m.Eng.Running ? L.T("zatrzymany") : p.Bypass ? L.T("bez przetwarzania") : !on ? L.T("nic nie gra – korekta 0,0 dB")
                     : L.T("źródło ") + AbEngine.Zrodlo(p).ToString("0.0") + " LUFS\n" + L.T("korekta ") + (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB = " + L.T("wyrównanie ") + p.GainDb.ToString("+0.0;-0.0;0.0") + (p.Pre.Teraz.IsEnabled ? L.T(", kompresor: podbicie ") + p.Pre.MakeupNowDb.ToString("+0.0;-0.0;0.0") + L.T(", ściszanie ") + Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0") : "") + "\n" + L.T("WYNIK (LUFS): ") + AbEngine.Wynik(p).ToString("0.0") + (m.Eng.Si.Opis.Length > 0 ? "\n" + m.Eng.Si.Opis : "");
                 info.Text += "\n" + L.T("Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu");
             };

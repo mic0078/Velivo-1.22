@@ -14,7 +14,10 @@ function Materialy {
     if (-not $Wydania -or -not (Test-Path (Split-Path $Wydania -Qualifier))) { Write-Host "Brak dysku folderu wydań ($Wydania) – materiały nie skopiowane." -ForegroundColor Yellow; return }
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | Copy-Item -Destination $dst -Force
-    if (Test-Path "sklep\$Program\obrazy-sklep") { Copy-Item "sklep\$Program\obrazy-sklep" $dst -Recurse -Force }   # logo, grafiki i zrzuty ekranu
+    if (Test-Path "sklep\$Program\obrazy-sklep") {   # logo, grafiki i zrzuty ekranu – zawartość do obrazy-sklep (Copy-Item samego folderu przy istniejącym celu zagnieżdża go: obrazy-sklep\obrazy-sklep)
+        Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $cel = Join-Path "$dst\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $cel) -Force | Out-Null; Copy-Item $_.FullName $cel -Force }
+        if (Test-Path "$dst\obrazy-sklep\obrazy-sklep") { Remove-Item "$dst\obrazy-sklep\obrazy-sklep" -Recurse -Force }   # sprzątanie po dawnym zagnieżdżeniu
+    }
     Write-Host "Opisy i obrazy: $dst" -ForegroundColor Green
 }
 if ($Materialy) { Materialy; return }

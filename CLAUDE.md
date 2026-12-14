@@ -70,7 +70,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 ## Wnioski (zasady z błędów – skrót; szczegóły w historii git CLAUDE.md)
 
 **Kod i wysyłka**
-* Komentarz `//` tylko na końcu CAŁEJ linii, nigdy w podmienianym kawałku (sed/skrypt) – 12+ razy schował kod. Po każdej zmianie: `git diff -U0 | grep "^+" | grep -E "//[^\"]*;\s*[a-zA-Z(]"` i czytanie każdego trafienia do końca.
+* Komentarz `//` tylko na końcu CAŁEJ linii, nigdy w podmienianym kawałku (sed/skrypt) – 14+ razy schował kod (2026-12-14: nagłówki LibreLinkUp za komentarzem = błąd logowania 401). Po każdej zmianie sprawdzenie, które łapie też kod z cudzysłowami: `grep -nE "//" pliki | grep -vE "^[^:]+:[0-9]+:\s*//" | sed -E 's/^([^:]+:[0-9]+):.*\/\/(.*)$/\1 \/\/\2/' | grep -E ";\s*[A-Za-z_]+(\.|\(| =|\[)"` (pusty wynik = dobrze) i czytanie każdego trafienia do końca.
 * Wysyłka tylko po `grep -q "Build succeeded"` (nie w łańcuchu `&&` z grep zwracającym sukces). Kompilacja w kontenerze: `dotnet build <proj> -p:EnableWindowsTargeting=true` (SDK 10); Android: kotlinc kontrolny w `/tmp/claude-0/kc`. Net48 (Echo Sync) – bez rozszerzeń WinRT (`await` na operacjach Windows).
 * Przed wysyłką stare testy zmienianego modułu (klawiatura: PisanieFlowTests, stanowisko `/tmp/claude-0/ktc`), nie tylko nowe przykłady. Nowe napisy: `grep -c '{ "klucz",' src/Lang.cs` = 1 (test SlownikTests).
 * Pola statyczne z innego pliku partial – właściwość `=>`, nie inicjator. Kod wołany z konstruktora/startu – sprawdź, co już istnieje (MainWindow.Host). Zmienna lokalna – grep nazwy w funkcji. Liczby z pomiarów przed JSON – bez ∞/NaN. `async void` zawsze w try/catch; kontrolki czytaj przed Task.Run.

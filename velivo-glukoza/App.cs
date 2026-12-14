@@ -232,7 +232,7 @@ namespace VelivoGlukoza
             var sr = new WrapPanel(); sr.Children.Add(statusB); sr.Children.Add(tb);
             progTxt = Txt("", 12.5, Dim); progTxt.Margin = new Thickness(0, 10, 0, 0); nastTxt = Txt("", 12.5, Dim);
             tytulStan = Txt("", 12, Dim); bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
-            aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 2); aktTxt.TextWrapping = TextWrapping.NoWrap; aktTxt.TextTrimming = TextTrimming.CharacterEllipsis; DockPanel.SetDock(aktTxt, Dock.Bottom);   // insulina aktywna – jedna linijka pod wykresem (lewa kolumna się mieści) aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();
+            aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 2); aktTxt.TextWrapping = TextWrapping.NoWrap; aktTxt.TextTrimming = TextTrimming.CharacterEllipsis; DockPanel.SetDock(aktTxt, Dock.Bottom); aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();   // insulina aktywna – jedna linijka pod wykresem (lewa kolumna się mieści)
             var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
             lew.Children.Add(Karta(teraz)); lew.Children.Add(new Border { Height = 12 });
             stat = new Grid(); for (int i = 0; i < 2; i++) stat.ColumnDefinitions.Add(new ColumnDefinition()); for (int i = 0; i < 3; i++) stat.RowDefinitions.Add(new RowDefinition());

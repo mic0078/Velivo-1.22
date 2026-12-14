@@ -27,7 +27,7 @@ namespace VelivoGlukoza
         {
             var r = (HttpWebRequest)WebRequest.Create(api + sciezka);
             r.Method = metoda; r.Timeout = 20000; r.ReadWriteTimeout = 20000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            r.ContentType = "application/json"; r.Accept = "application/json"; r.UserAgent = "Mozilla/5.0 (Windows NT; Windows NT 10.0; pl-PL) WindowsPowerShell/5.1"; r.Headers["cache-control"] = "no-cache"; r.Headers["product"] = "llu.ios"; r.Headers["version"] = "4.16.0";   // identyfikator jak w działającym Glucose Monitor (PowerShell) – bez niego 403 r.Headers["product"] = Produkt; r.Headers["version"] = Wersja;
+            r.ContentType = "application/json"; r.Accept = "application/json"; r.UserAgent = "Mozilla/5.0 (Windows NT; Windows NT 10.0; pl-PL) WindowsPowerShell/5.1"; r.Headers["cache-control"] = "no-cache"; r.Headers["product"] = Produkt; r.Headers["version"] = Wersja;   // identyfikator jak w działającym Glucose Monitor (PowerShell) – bez nagłówków product/version LibreLinkUp odrzuca logowanie (401)
             if (auth && token != null) r.Headers["Authorization"] = "Bearer " + token;
             if (auth && kontoHash != null && !bezKonta) r.Headers["account-id"] = kontoHash;
             if (cialo != null) { var b = Encoding.UTF8.GetBytes(cialo); r.ContentLength = b.Length; using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length); }

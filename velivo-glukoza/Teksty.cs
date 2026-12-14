@@ -10,6 +10,12 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { " o ", " at " },
+            { ": od jutra", ": from tomorrow" },
+            { ": pominięta", ": skipped" },
+            { ": przyjęta", ": taken" },
+            { ": ustawione", ": set" },
+            { ": wyłączone", ": off" },
             { "Zły e-mail albo hasło LibreLinkUp", "Wrong LibreLinkUp e-mail or password" },
             { "LibreLinkUp odrzucił logowanie (", "LibreLinkUp rejected the login (" },
             { "LibreLinkUp: za dużo przekierowań regionu", "LibreLinkUp: too many region redirects" },
@@ -286,8 +292,6 @@ namespace Velivo
             { " z ", " at " },
             { "). Zapisać kolejną dawkę insuliny długiej?", "). Save another long-acting dose?" },
             { ": czeka na potwierdzenie", ": waiting for confirmation" },
-            { ": przyjęta – wpis ", ": taken – entry " },
-            { ": załatwione ✓", ": done ✓" },
             { "Godziny przyjmowania (np. 8 i 20 – każda dawka potwierdzana osobno)", "Times to take it (e.g. 8 and 20 – each dose confirmed separately)" },
             { "Np. insulina rano i wieczorem", "E.g. insulin in the morning and evening" },
             { "Pomiń tę dawkę", "Skip this dose" },
@@ -313,9 +317,6 @@ namespace Velivo
             { "📡 Sensor kończy pracę o ", "📡 The sensor ends at " },
             { " – przygotuj nowy", " – get a new one ready" },
             { "📡 Sensor kończy pracę jutro o ", "📡 The sensor ends tomorrow at " },
-            { ": już wpisana o ", ": already entered at " },
-            { ") – przypomnienie nie zadzwoni", ") – the reminder will not ring" },
-            { "Wpis tej insuliny od 30 minut przed do 2 godzin po godzinie dawki liczy się jako ta dawka. Wpis z pomyłki usuniesz 🗑 w okienku „＋ Wpis” albo w Historii → Dziennik.", "An entry of this insulin from 30 minutes before to 2 hours after the dose time counts as that dose. Delete a mistaken entry with 🗑 in the \"＋ Entry\" window or in History → Log." },
         };
     }
 }

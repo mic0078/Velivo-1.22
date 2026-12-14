@@ -305,8 +305,10 @@ namespace VelivoGlukoza
         static List<TimeSpan> Godziny(Przyp p) => (p.Godz ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => Godzina(x, out var g) ? g : TimeSpan.MinValue).Where(g => g >= TimeSpan.Zero).Distinct().OrderBy(g => g).ToList();
         static string GodzTekst(Przyp p) => string.Join(", ", Godziny(p).Select(g => new DateTime(g.Ticks).ToString("HH:mm")));
         static string Klucz(DateTime occ) => occ.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-        static bool Zrobione(Przyp p, DateTime occ) { var z = (p.Zrobione ?? "").Split(';'); return z.Contains(Klucz(occ)) || z.Contains(occ.ToString("yyyy-MM-dd")); }   // dawny zapis: sama data = cały dzień
-        static void Zrob(Przyp p, DateTime occ) { var gr = DateTime.Today.AddDays(-3).ToString("yyyy-MM-dd"); p.Zrobione = string.Join(";", (p.Zrobione ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Where(x => string.CompareOrdinal(x, gr) >= 0).Concat(new[] { Klucz(occ) }).Distinct()); }
+        // stan dawki: „rrrr-mm-dd gg:mm|p|gg:mm” = przyjęta (o której), „…|s” = pominięta, „…|u” = godzina dodana, gdy już minęła (od jutra); tylko przycisk w przypomnieniu potwierdza przyjęcie
+        static string[] Stan(Przyp p, DateTime occ) { foreach (var x in (p.Zrobione ?? "").Split(';')) { var a = x.Split('|'); if (a[0] == Klucz(occ) || a[0] == occ.ToString("yyyy-MM-dd")) return a; } return null; }   // dawny zapis: sama data = cały dzień
+        static bool Zrobione(Przyp p, DateTime occ) => Stan(p, occ) != null;
+        static void Zrob(Przyp p, DateTime occ, string jak) { var gr = DateTime.Today.AddDays(-3).ToString("yyyy-MM-dd"); p.Zrobione = string.Join(";", (p.Zrobione ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Where(x => string.CompareOrdinal(x, gr) >= 0 && x.Split('|')[0] != Klucz(occ)).Concat(new[] { Klucz(occ) + "|" + jak + (jak == "p" ? "|" + DateTime.Now.ToString("HH:mm") : "") })); }
         static DateTime Odlozone(Przyp p, DateTime occ) { foreach (var x in (p.Odlozone ?? "").Split(';')) { var a = x.Split('|'); if (a.Length == 2 && a[0] == Klucz(occ) && DateTime.TryParse(a[1], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return d; } return DateTime.MinValue; }
         static void Odloz(Przyp p, DateTime occ, DateTime doKiedy) => p.Odlozone = Klucz(occ) + "|" + doKiedy.ToString("s", CultureInfo.InvariantCulture);
         static IEnumerable<DateTime> DawkiDzis(Przyp p) => Dzis(p, DateTime.Today) ? Godziny(p).Select(g => DateTime.Today + g) : Enumerable.Empty<DateTime>();
@@ -314,25 +316,21 @@ namespace VelivoGlukoza
         static string Ikona(string r) => r == "szybka" || r == "dluga" ? "💉" : r == "lek" ? "💊" : r == "glukometr" ? "📟" : r == "sensor" ? "📡" : "⏰";
         static string RodzajTekst(string r) => r == "szybka" ? T("insulina szybka") : r == "dluga" ? T("insulina długa") : r == "lek" ? T("lek") : r == "glukometr" ? T("pomiar glukometrem") : r == "sensor" ? T("wymiana sensora") : T("inne");
         static double? Jednostki(string s) { var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"\d+([.,]\d+)?"); return m.Success && Liczba(m.Value, out var v) ? v : (double?)null; }
-        // wpis tej insuliny od 30 min przed do 2 h po godzinie dawki = ta dawka już przyjęta (właściciel: wcześniejszy wpis nie może wyciszyć przypomnienia; przed podwójną dawką chroni pytanie przy „Przyjęte”)
-        static Wpis JuzWpisana(Przyp p, DateTime occ) => (p.Rodzaj == "dluga" || p.Rodzaj == "szybka") ? Wpisy.Wszystkie.Where(x => x.Rodzaj == p.Rodzaj && (x.Ts - occ).TotalMinutes >= -30 && (x.Ts - occ).TotalHours <= 2 && (string.IsNullOrWhiteSpace(p.Nazwa) || string.Equals(x.Nazwa, p.Nazwa.Trim(), StringComparison.OrdinalIgnoreCase))).OrderBy(x => Math.Abs((x.Ts - occ).TotalMinutes)).FirstOrDefault() : null;
         // insulina długa podana w ostatnich 8 godzinach – pytanie przed drugą dawką (dwie dawki na dobę, np. 08:00 i 20:00, nie są blokowane)
         static Wpis NiedawnaDluga(DateTime ts) => Wpisy.Wszystkie.Where(x => x.Rodzaj == "dluga" && Math.Abs((x.Ts - ts).TotalHours) < 8).OrderByDescending(x => x.Ts).FirstOrDefault();
 
         // co 15 s z zegara programu: dawki z dzisiaj, których godzina minęła, nie są potwierdzone ani odłożone (także te, które przypadły, gdy komputer był wyłączony)
         void PrzypSprawdz()
         {
-            if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15)) return; przypSpr = DateTime.Now; bool zmiana = false;
+            if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15)) return; przypSpr = DateTime.Now;
             foreach (var p in Przypomnienia().ToList())
                 foreach (var occ in DawkiDzis(p))
                 {
                     string k = p.Id + "|" + Klucz(occ);
                     if (!p.Wl || DateTime.Now < occ || Zrobione(p, occ)) { if (przypOkna.TryGetValue(k, out var o0) && (!p.Wl || Zrobione(p, occ))) o0.Close(); continue; }
-                    if (JuzWpisana(p, occ) != null) { Zrob(p, occ); zmiana = true; if (przypOkna.TryGetValue(k, out var o1)) o1.Close(); continue; }
                     if (DateTime.Now < Odlozone(p, occ)) continue;
                     if (!przypDzwonek.TryGetValue(k, out var ost) || DateTime.Now - ost >= TimeSpan.FromMinutes(Math.Max(1, p.Powtorz))) { przypDzwonek[k] = DateTime.Now; PrzypOkno(p, occ, DateTime.Now - occ > TimeSpan.FromMinutes(30)); }
                 }
-            if (zmiana) { ZapiszPrzyp(); PrzypOdswiez(); }
         }
 
         // okienko przypomnienia na wierzchu przy zegarze + dźwięk; bez reakcji powtórka co „Powtarzaj co” minut, widżet miga
@@ -353,17 +351,17 @@ namespace VelivoGlukoza
             void Zamknij(Action a) { a(); ZapiszPrzyp(); przypOkna.Remove(k); przypDzwonek.Remove(k); w.Close(); WidzetPokaz(); PrzypOdswiez(); }
             pr.Children.Add(Przycisk(T("✓ Przyjęte"), () =>
             {
-                if (p.Rodzaj == "glukometr") { Zamknij(() => Zrob(p, occ)); NowyWpis("glukometr"); return; }
+                if (p.Rodzaj == "glukometr") { Zamknij(() => Zrob(p, occ, "p")); NowyWpis("glukometr"); return; }
                 if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga")
                 {
                     if (p.Rodzaj == "dluga" && NiedawnaDluga(DateTime.Now) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                     if (Jednostki(p.Dawka) is double j && j > 0) { Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Now, Rodzaj = p.Rodzaj, Nazwa = p.Nazwa, Wart = j, Notatka = T("z przypomnienia") }); Pokazuj(); if (hist != null) HistPokaz(); }
-                    else { Zamknij(() => Zrob(p, occ)); NowyWpis(p.Rodzaj, p.Nazwa); return; }
+                    else { Zamknij(() => Zrob(p, occ, "p")); NowyWpis(p.Rodzaj, p.Nazwa); return; }
                 }
-                Zamknij(() => Zrob(p, occ));
+                Zamknij(() => Zrob(p, occ, "p"));
             }, false, T("Zapisuje przyjęcie (insulina od razu trafia na wykres)"), Zielony, ZielonyH));
             pr.Children.Add(Przycisk(T("⏱ Za ") + p.Powtorz + T(" min"), () => Zamknij(() => Odloz(p, occ, DateTime.Now.AddMinutes(p.Powtorz)))));
-            pr.Children.Add(Przycisk(T("Pomiń tę dawkę"), () => Zamknij(() => Zrob(p, occ))));
+            pr.Children.Add(Przycisk(T("Pomiń tę dawkę"), () => Zamknij(() => Zrob(p, occ, "s"))));
             sp.Children.Add(pr); w.Content = sp;
             w.Closed += (s, e) => { przypOkna.Remove(k); WidzetPokaz(); };   // zamknięte krzyżykiem = przypomni znowu po czasie powtórki
             przypOkna[k] = w; w.Show(); WidzetPokaz();
@@ -404,11 +402,16 @@ namespace VelivoGlukoza
                 var t = Txt(string.Join("\n", Godziny(p).Select(x => new DateTime(x.Ticks).ToString("HH:mm"))), Godziny(p).Count > 1 ? 16 : 20, p.Wl ? Fg : Dim, true); t.Width = 70; t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Left); r.Children.Add(t);
                 var o = new StackPanel(); o.Children.Add(Txt(Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 14, p.Wl ? Fg : Dim, true));
                 var podp = new TextBlock { FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap }; podp.Inlines.Add(RodzajTekst(p.Rodzaj) + " · " + (p.CoDni > 0 ? T("co ") + p.CoDni + T(" dni") : p.Dni == "1111111" ? T("codziennie") : p.Dni == "1111100" ? T("dni robocze") : T("wybrane dni")));
-                foreach (var occ in DawkiDzis(p))   // stan każdej dzisiejszej dawki osobno, z podaniem, który wpis został uznany
+                foreach (var occ in DawkiDzis(p))   // stan każdej dzisiejszej dawki: ustawione → czeka na potwierdzenie → przyjęta / pominięta
                 {
-                    if (JuzWpisana(p, occ) is Wpis jw) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + (occ > DateTime.Now ? T(": już wpisana o ") + jw.Ts.ToString("HH:mm") + " (" + jw.Nazwa + " " + Jedn2(jw.Wart) + T(") – przypomnienie nie zadzwoni") : T(": przyjęta – wpis ") + jw.Nazwa + " " + Jedn2(jw.Wart) + T(" z ") + jw.Ts.ToString("HH:mm")) + " ✓") { Foreground = Ok, ToolTip = T("Wpis tej insuliny od 30 minut przed do 2 godzin po godzinie dawki liczy się jako ta dawka. Wpis z pomyłki usuniesz 🗑 w okienku „＋ Wpis” albo w Historii → Dziennik.") });
-                    else if (Zrobione(p, occ)) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + T(": załatwione ✓")) { Foreground = Ok });
-                    else if (occ <= DateTime.Now && p.Wl) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + T(": czeka na potwierdzenie")) { Foreground = Hi });
+                    var st = Stan(p, occ); string tx; Brush k;
+                    if (st != null && st.Length > 1 && st[1] == "p") { tx = T(": przyjęta") + (st.Length > 2 ? T(" o ") + st[2] : "") + " ✓"; k = Ok; }
+                    else if (st != null && st.Length > 1 && st[1] == "s") { tx = T(": pominięta"); k = Dim; }
+                    else if (st != null) { tx = T(": od jutra"); k = Dim; }
+                    else if (!p.Wl) { tx = T(": wyłączone"); k = Dim; }
+                    else if (occ > DateTime.Now) { tx = T(": ustawione"); k = Fg; }
+                    else { tx = T(": czeka na potwierdzenie"); k = Hi; }
+                    podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + t) { Foreground = k });
                 }
                 o.Children.Add(podp); r.Children.Add(o); lst.Children.Add(row);
             }
@@ -474,7 +477,7 @@ namespace VelivoGlukoza
                 if (p.CoDni > 0) { if (!int.TryParse(coDni.Text.Trim(), out var n) || n < 1 || n > 365) { blad.Text = T("Wpisz liczbę dni, np. 14"); return; } if (n != p.CoDni) p.Start = DateTime.Today.ToString("yyyy-MM-dd"); p.CoDni = n; p.Start ??= DateTime.Today.ToString("yyyy-MM-dd"); }
                 p.Godz = GodzTekst(p).Replace(" ", ""); p.Nazwa = nazwa.Text.Trim(); p.Dawka = dawka.Text.Trim(); p.Odlozone = null;
                 var stare = Godziny(new Przyp { Godz = przypGodzStare });
-                foreach (var occ in DawkiDzis(p)) if (occ <= DateTime.Now && !stare.Contains(occ.TimeOfDay)) Zrob(p, occ);   // nowo dodana godzina, która dziś już minęła – od jutra (bez fałszywego „nie potwierdzone”); czekające dawki zostają
+                foreach (var occ in DawkiDzis(p)) if (occ <= DateTime.Now && !stare.Contains(occ.TimeOfDay)) Zrob(p, occ, "u");   // nowo dodana godzina, która dziś już minęła – od jutra (bez fałszywego „nie potwierdzone”); czekające dawki zostają
                 if (!Przypomnienia().Contains(p)) Przypomnienia().Add(p);
                 ZapiszPrzyp(); przypWyb = null; PrzypOdswiez();
             }, true));

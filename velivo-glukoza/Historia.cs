@@ -137,7 +137,21 @@ namespace VelivoGlukoza
             foreach (var o in p) kos[(o.Ts.Hour * 60 + o.Ts.Minute) / 30].Add(o.Mg);
             var w = new double[48][];
             for (int i = 0; i < 48; i++) { var l = kos[(i + 47) % 48].Concat(kos[i]).Concat(kos[(i + 1) % 48]).OrderBy(x => x).ToList(); if (l.Count >= 5) w[i] = new[] { Pct(l, .05), Pct(l, .1), Pct(l, .25), Pct(l, .5), Pct(l, .75), Pct(l, .9), Pct(l, .95) }; }
-            return w;
+            var g = new double[48][];   // wygładzenie 1-2-1 z sąsiednimi półgodzinami (mniej poszarpane pasma przy krótkim okresie)
+            for (int i = 0; i < 48; i++) { if (w[i] == null) continue; var a = w[(i + 47) % 48] ?? w[i]; var b = w[(i + 1) % 48] ?? w[i]; g[i] = new double[7]; for (int k = 0; k < 7; k++) g[i][k] = (a[k] + 2 * w[i][k] + b[k]) / 4; }
+            return g;
+        }
+
+        // gładka krzywa przez punkty (Catmull-Rom → Bézier), jak linia wykresu głównego
+        static void Bez(PathFigure f, IList<Point> o)
+        {
+            for (int i = 0; i < o.Count - 1; i++) { Point a = o[Math.Max(0, i - 1)], b = o[i], d = o[i + 1], e = o[Math.Min(o.Count - 1, i + 2)]; f.Segments.Add(new BezierSegment(new Point(b.X + (d.X - a.X) / 6, b.Y + (d.Y - a.Y) / 6), new Point(d.X - (e.X - b.X) / 6, d.Y - (e.Y - b.Y) / 6), d, true)); }
+        }
+        static string SvgBez(IList<Point> o)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < o.Count - 1; i++) { Point a = o[Math.Max(0, i - 1)], b = o[i], d = o[i + 1], e = o[Math.Min(o.Count - 1, i + 2)]; sb.Append(" C").Append(F1(b.X + (d.X - a.X) / 6)).Append(' ').Append(F1(b.Y + (d.Y - a.Y) / 6)).Append(' ').Append(F1(d.X - (e.X - b.X) / 6)).Append(' ').Append(F1(d.Y - (e.Y - b.Y) / 6)).Append(' ').Append(F1(d.X)).Append(' ').Append(F1(d.Y)); }
+            return sb.ToString();
         }
 
         static void Agp(Canvas c, List<Dane.Odczyt> p)
@@ -154,11 +168,12 @@ namespace VelivoGlukoza
             {
                 if (pr[i] == null) { i++; continue; }
                 int j = i; while (j < 48 && pr[j] != null) j++;
-                void Pasmo(int a, int b, Color k) { var pg = new Polygon { Fill = new SolidColorBrush(k) }; for (int q = i; q < j; q++) pg.Points.Add(new Point(X(q), Y(pr[q][b]))); for (int q = j - 1; q >= i; q--) pg.Points.Add(new Point(X(q), Y(pr[q][a]))); c.Children.Add(pg); }
+                List<Point> Lin(int k) { var l = new List<Point>(); for (int q = i; q < j; q++) l.Add(new Point(X(q), Y(pr[q][k]))); return l; }
+                void Pasmo(int a, int b, Color k) { var gora = Lin(b); var dol = Lin(a); dol.Reverse(); var f = new PathFigure { StartPoint = gora[0], IsClosed = true }; Bez(f, gora); f.Segments.Add(new LineSegment(dol[0], true)); Bez(f, dol); c.Children.Add(new System.Windows.Shapes.Path { Data = new PathGeometry(new[] { f }), Fill = new SolidColorBrush(k) }); }
                 Pasmo(0, 6, Color.FromArgb(0x30, 0x7C, 0x5C, 0xFF)); Pasmo(2, 4, Color.FromArgb(0x55, 0x2E, 0xD3, 0xC6));
-                var m = new Polyline { Stroke = lb, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round };
-                for (int q = i; q < j; q++) m.Points.Add(new Point(X(q), Y(pr[q][3])));
-                c.Children.Add(new Polyline { Points = m.Points.Clone(), Stroke = lb, StrokeThickness = 8, Opacity = 0.75, StrokeLineJoin = PenLineJoin.Round, Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 } }); c.Children.Add(m);
+                var med = Lin(3); var mf = new PathFigure { StartPoint = med[0] }; Bez(mf, med); var mg = new PathGeometry(new[] { mf }); mg.Freeze();
+                c.Children.Add(new System.Windows.Shapes.Path { Data = mg, Stroke = lb, StrokeThickness = 8, Opacity = 0.75, StrokeLineJoin = PenLineJoin.Round, Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 } });
+                c.Children.Add(new System.Windows.Shapes.Path { Data = mg, Stroke = lb, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
                 i = j;
             }
         }
@@ -474,9 +489,10 @@ namespace VelivoGlukoza
             {
                 if (pr[i] == null) { i++; continue; }
                 int j = i; while (j < 48 && pr[j] != null) j++;
-                void Pasmo(int a, int b, string k) { sb.Append("<polygon fill=\"").Append(k).Append("\" fill-opacity=\".8\" points=\""); for (int q = i; q < j; q++) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][b]))).Append(' '); for (int q = j - 1; q >= i; q--) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][a]))).Append(' '); sb.Append("\"/>"); }
+                List<Point> Lin(int k) { var l = new List<Point>(); for (int q = i; q < j; q++) l.Add(new Point(X(q), Y(pr[q][k]))); return l; }
+                void Pasmo(int a, int b, string k) { var gora = Lin(b); var dol = Lin(a); dol.Reverse(); sb.Append("<path fill=\"").Append(k).Append("\" fill-opacity=\".8\" d=\"M").Append(F1(gora[0].X)).Append(' ').Append(F1(gora[0].Y)).Append(SvgBez(gora)).Append(" L").Append(F1(dol[0].X)).Append(' ').Append(F1(dol[0].Y)).Append(SvgBez(dol)).Append("Z\"/>"); }
                 Pasmo(1, 5, "#D3E3E8"); Pasmo(2, 4, "#9FBCC6");
-                sb.Append("<polyline fill=\"none\" stroke=\"").Append(RTeal).Append("\" stroke-width=\"2.4\" points=\""); for (int q = i; q < j; q++) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][3]))).Append(' '); sb.Append("\"/>");
+                var med = Lin(3); sb.Append("<path fill=\"none\" stroke=\"").Append(RTeal).Append("\" stroke-width=\"2.4\" d=\"M").Append(F1(med[0].X)).Append(' ').Append(F1(med[0].Y)).Append(SvgBez(med)).Append("\"/>");
                 i = j;
             }
             return sb.Append("</svg>").ToString();

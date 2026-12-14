@@ -92,8 +92,9 @@ namespace Velivo
             public Dictionary<string, long> Watched { get; set; } = new Dictionary<string, long>();   // kanal -> kiedy ostatnio ogladany (unix ms)
             public int Buffer { get; set; } = 1;
             public int MaxConn { get; set; }           // ile polaczen naraz pozwala dostawca (0 = nie podano - ostrzegaj przy dwoch)
-            public int RecBefore { get; set; } = 2;    // zapas nagrywania: minut przed poczatkiem audycji
-            public int RecAfter { get; set; } = 10;    // i po jej koncu (audycje sie przeciagaja)
+            public int RecBefore { get; set; }    // zapas nagrywania: minut przed poczatkiem audycji (domyślnie 0 – właściciel 14.12: zapas wpisuje użytkownik)
+            public int RecAfter { get; set; }    // i po jej koncu
+            public bool Zapas0 { get; set; }    // dawne domyślne 2 / 10 min zamienione raz na 0 / 0
             public bool WatchFromRec { get; set; }   // ogladanie nagrywanego kanalu z pliku nagrania (jedno polaczenie, pauza i cofanie) - opcja
             public bool PauseKeep { get; set; }   // pauza trzyma polaczenie z dostawca (domyslnie: po 5 min pauzy zwolnione - komputer nie liczy sie jako ogladajace urzadzenie)  // zapas bufora kanalow na zywo (s); 1 = jak VLC
             public bool InfoOnMove { get; set; } = true;   // pasek informacji pokazuje sie przy ruchu myszy (inaczej tylko klawisz I)
@@ -404,6 +405,7 @@ namespace Velivo
                 if (File.Exists(IptvStateFile))
                 {
                     var st = JsonSerializer.Deserialize<IptvState>(File.ReadAllText(IptvStateFile)) ?? new IptvState();
+                    if (!st.Zapas0) { st.Zapas0 = true; if (st.RecBefore == 2 && st.RecAfter == 10) { st.RecBefore = 0; st.RecAfter = 0; } SaveIptv(st); }   // właściciel: zapas domyślnie 0 (wpisany ręcznie inny zostaje)
                     if (!st.Odsw3d) { st.Odsw3d = true; foreach (var x in st.Sources) if (x.Hours == 12) x.Hours = 72; SaveIptv(st); }   // właściciel: domyślnie co 3 dni (wybrane inne wartości zostają)
                     return BezVtv(st);
                 }

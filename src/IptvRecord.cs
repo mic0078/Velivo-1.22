@@ -529,6 +529,9 @@ namespace Velivo
                 endTb = new TextBox { Text = LocalOf(job.Stop).ToString("HH:mm"), Width = 60, Padding = new Thickness(4), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = L.T("Godzina, o której nagranie ma się skończyć (np. 13:45)") };
                 DockPanel.SetDock(endTb, Dock.Right); r.Children.Add(endTb); r.Children.Add(new TextBlock { Text = L.T("Zakończ nagrywanie o godzinie"), VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(r);
+                var kch = KnownPlaylist()?.Channels?.FirstOrDefault(c => c.Url == job.Url); var kp = kch == null ? null : EpgAt(EpgFor(_iptvEpg, kch), LocalOf(job.Start).AddMinutes(1));
+                DateTime? koniecAud = kp != null && kp.Title == job.Title ? kp.Stop : (DateTime?)null; var koniec0 = LocalOf(job.Stop);   // koniec audycji z programu TV; bez programu – obecny koniec nagrania
+                after.TextChanged += (s0, e0) => { if (int.TryParse(after.Text.Trim(), out var a1)) { a1 = Math.Max(0, Math.Min(240, a1)); endTb.Text = (koniecAud?.AddMinutes(a1) ?? koniec0.AddMinutes(a1 - IptvSt.RecAfter)).ToString("HH:mm"); } };   // zapas „po” od razu przesuwa koniec trwającego nagrania
             }
             var ok = new Button { Content = L.T("Zapisz"), IsDefault = true, Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 0, 8, 0) };
             var cancel = new Button { Content = L.T("Anuluj"), IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };

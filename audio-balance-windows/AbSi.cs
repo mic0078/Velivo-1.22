@@ -246,10 +246,11 @@ namespace Velivo
             catch (Exception) { }
         }
         // napis z Odtwarzacza Velivo (pamięć współdzielona): 1 napis na ekranie, 0 brak napisu, -1 brak danych; ważny 1 s
-        System.IO.MemoryMappedFiles.MemoryMappedViewAccessor napisV; readonly sbyte[] napisH = new sbyte[15]; int napisI;
+        System.IO.MemoryMappedFiles.MemoryMappedViewAccessor napisV; System.IO.MemoryMappedFiles.MemoryMappedFile napisF;   // uchwyt trzymany: bez niego Windows kasuje nazwę po sprzątaniu pamięci .NET i Odtwarzacz pisze do innej kopii
+        void NapisOtworz() { if (napisV != null) return; napisF = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512); napisV = napisF.CreateViewAccessor(); } readonly sbyte[] napisH = new sbyte[15]; int napisI;
         int Napis()
         {
-            try { napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor(); return Environment.TickCount64 - napisV.ReadInt64(8) > 1000 ? -1 : napisV.ReadInt32(0); }
+            try { NapisOtworz(); return Environment.TickCount64 - napisV.ReadInt64(8) > 1000 ? -1 : napisV.ReadInt32(0); }
             catch (Exception) { return -1; }
         }
         // 🎓 co gra w Odtwarzaczu Velivo (film / kanał) – nauka osobno dla każdego; null, gdy brak świeżej wiadomości
@@ -258,7 +259,7 @@ namespace Velivo
         {
             try
             {
-                napisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor();
+                NapisOtworz();
                 if (Environment.TickCount64 - napisV.ReadInt64(8) > 2000) return null;
                 int n = Math.Clamp(napisV.ReadInt32(16), 0, 200); if (n == 0) return null; napisV.ReadArray(20, tytC, 0, n); return new string(tytC, 0, n);
             }

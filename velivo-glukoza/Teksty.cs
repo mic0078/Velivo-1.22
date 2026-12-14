@@ -302,6 +302,18 @@ namespace Velivo
             { "Sprawdź telefon z aplikacją LibreLink, sensor i internet. Alarmy nisko/wysoko czekają na nowy odczyt.", "Check the phone with the LibreLink app, the sensor and the internet. Low/high alarms wait for a new reading." },
             { "przed chwilą", "just now" },
             { " min temu", " min ago" },
+            { "Ile dni działa Twój sensor: FreeStyle Libre 2 i Libre 3 – 14 dni, Libre 2 Plus i Libre 3 Plus – 15 dni (sprawdź na opakowaniu)", "How many days your sensor works: FreeStyle Libre 2 and Libre 3 – 14 days, Libre 2 Plus and Libre 3 Plus – 15 days (check the box)" },
+            { "Sensor", "Sensor" },
+            { "15 dni", "15 days" },
+            { "Dane sensora pojawią się po pierwszym odczycie", "Sensor data will appear after the first reading" },
+            { "Sensor zakończył pracę ", "Sensor ended at " },
+            { " – załóż nowy", " – apply a new one" },
+            { "Dzień ", "Day " },
+            { " · do ", " · until " },
+            { " dni ", " days " },
+            { "📡 Sensor kończy pracę o ", "📡 The sensor ends at " },
+            { " – przygotuj nowy", " – get a new one ready" },
+            { "📡 Sensor kończy pracę jutro o ", "📡 The sensor ends tomorrow at " },
         };
     }
 }

@@ -90,7 +90,7 @@ namespace VelivoGlukoza
                 var w = await Task.Run(() => libre.Pobierz(email, has));
                 if (w != null)
                 {
-                    ost = w; ostAt = DateTime.Now;
+                    ost = w; ostAt = DateTime.Now; if (w.SensorStart is DateTime ss && Dane.Get("sensor-start") != ss.ToString("s")) Dane.Put("sensor-start", ss.ToString("s"));
                     if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
                     Alarm();
                 }
@@ -208,7 +208,7 @@ namespace VelivoGlukoza
         }
 
         // ---------- główne okno (16:9) ----------
-        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan, aktTxt; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
+        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan, aktTxt, sensorTxt; Border sensorPasek; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
         void Pokaz()
         {
             if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
@@ -247,6 +247,11 @@ namespace VelivoGlukoza
             co.LostKeyboardFocus += (s, e) => co.Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture);
             co.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
             Wiersz(T("Odświeżanie (sekundy)"), co);
+            var sw = new Border(); void SWyb() => sw.Child = Wybor(new[] { T("14 dni"), T("15 dni") }, SensorDniPracy == 15 ? 1 : 0, i => { Dane.Put("sensor-dni", i == 1 ? "15" : "14"); SWyb(); SensorPokaz(); }); SWyb();
+            sw.ToolTip = T("Ile dni działa Twój sensor: FreeStyle Libre 2 i Libre 3 – 14 dni, Libre 2 Plus i Libre 3 Plus – 15 dni (sprawdź na opakowaniu)");
+            Wiersz(T("Sensor"), sw);
+            sensorPasek = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = Ok }; var tor = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Seg, Margin = new Thickness(0, 2, 0, 3), Child = sensorPasek };   // wąski pasek: ile z czasu pracy sensora minęło
+            sensorTxt = Txt("", 11.5, Dim); ust.Children.Add(tor); ust.Children.Add(sensorTxt);
             lew.Children.Add(Karta(ust, new Thickness(14, 10, 14, 10)));
             g.Children.Add(lew);
             // prawa kolumna: wykres + przyciski
@@ -295,11 +300,11 @@ namespace VelivoGlukoza
                 progTxt.Text = st ? T("Sprawdź telefon z aplikacją LibreLink, sensor i internet. Alarmy nisko/wysoko czekają na nowy odczyt.") : tempo is double t3 ? T("Prognoza: ok. ") + Fmt(Math.Max(40, Math.Min(400, mg + t3 * 15))) + " " + Jedn + T(" za 15 min") : "";
             }
             else { wartosc.Text = "–"; wartosc.Foreground = Dim; strz.Text = ""; czasTxt.Text = T("Czekam na pierwszy odczyt…"); statusTxt.Text = ""; statusB.Background = Brushes.Transparent; trendTxt.Text = ""; progTxt.Text = ""; }
-            AktywnaPokaz(); Statystyki(); Rysuj(); Licznik();
+            AktywnaPokaz(); SensorPokaz(); Statystyki(); Rysuj(); Licznik();
         }
         void Licznik()
         {
-            StaryAlarm();
+            StaryAlarm(); SensorAlarm();
             if (nastTxt != null) nastTxt.Text = T("Następny odczyt za ") + Math.Max(0, (int)(nastepny - DateTime.Now).TotalSeconds) + " s";
             if (czasTxt != null && CzasOdczytu is DateTime c) { var w = DateTime.Now - c; czasTxt.Text = T("Odczyt z ") + c.ToString("HH:mm") + " (" + (w.TotalMinutes < 1 ? T("przed chwilą") : (int)w.TotalMinutes + T(" min temu")) + ")"; czasTxt.Foreground = Stary ? Hi : Dim; }   // wiek odczytu – jak w dawnym Glucose Monitor
         }

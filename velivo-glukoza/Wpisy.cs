@@ -481,5 +481,29 @@ namespace VelivoGlukoza
             pr.Children.Add(Przycisk(T("Anuluj"), () => { przypWyb = null; przyp = null; PrzypOdswiez(); }));
             ed.Children.Add(pr);
         }
+
+        // 📡 sensor: dzień pracy i czas do końca (data uruchomienia z LibreLinkUp, długość pracy 14 albo 15 dni – ustawia użytkownik); powiadomienie dobę i godzinę przed końcem
+        DateTime? SensorStart => DateTime.TryParse(Dane.Get("sensor-start"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateTime?)null;
+        static int SensorDniPracy => Dane.Get("sensor-dni") == "15" ? 15 : 14;
+        void SensorPokaz()
+        {
+            if (sensorTxt == null) return;
+            if (SensorStart is not DateTime st) { sensorTxt.Text = T("Dane sensora pojawią się po pierwszym odczycie"); if (sensorPasek?.Parent is Border tb0) tb0.Visibility = Visibility.Collapsed; return; }
+            var koniec = st.AddDays(SensorDniPracy); var zost = koniec - DateTime.Now; int dzien = Math.Max(1, (int)Math.Floor((DateTime.Now - st).TotalDays) + 1);
+            sensorTxt.Text = zost <= TimeSpan.Zero ? T("Sensor zakończył pracę ") + koniec.ToString("dd.MM HH:mm") + T(" – załóż nowy")
+                : T("Dzień ") + Math.Min(dzien, SensorDniPracy) + T(" z ") + SensorDniPracy + T(" · do ") + koniec.ToString("dd.MM HH:mm") + " (" + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min") + ")";
+            var k = zost <= TimeSpan.FromHours(2) ? Bad : zost <= TimeSpan.FromDays(1) ? Hi : Ok; sensorTxt.Foreground = k == Ok ? Dim : k;
+            if (sensorPasek?.Parent is Border tor) { tor.Visibility = Visibility.Visible; sensorPasek.Background = k; sensorPasek.Width = Math.Max(0, tor.ActualWidth > 0 ? tor.ActualWidth : 290) * Math.Max(0, Math.Min(1, (DateTime.Now - st).TotalDays / SensorDniPracy)); if (tor.ActualWidth == 0) tor.Loaded += (s, e) => SensorPokaz(); }
+        }
+        DateTime sensorOdsw;
+        void SensorAlarm()
+        {
+            if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz();
+            if (SensorStart is not DateTime st) return;
+            var zost = st.AddDays(SensorDniPracy) - DateTime.Now; string id = st.ToString("s");
+            void Raz(string klucz, string tekst) { if (Dane.Get(klucz) == id) return; Dane.Put(klucz, id); if (Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Asterisk.Play(); tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", tekst, System.Windows.Forms.ToolTipIcon.Info); }
+            if (zost <= TimeSpan.FromHours(1) && zost > TimeSpan.FromHours(-12)) Raz("sensor-pow1h", T("📡 Sensor kończy pracę o ") + st.AddDays(SensorDniPracy).ToString("HH:mm") + T(" – przygotuj nowy"));
+            else if (zost <= TimeSpan.FromDays(1) && zost > TimeSpan.FromHours(1)) Raz("sensor-pow24h", T("📡 Sensor kończy pracę jutro o ") + st.AddDays(SensorDniPracy).ToString("HH:mm") + T(" – przygotuj nowy"));
+        }
     }
 }

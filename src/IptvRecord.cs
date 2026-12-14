@@ -504,7 +504,7 @@ namespace Velivo
         }
 
         // zapas nagrywania wpisany recznie - nieduze okienko
-        void RecMarginDialog(Window owner)
+        void RecMarginDialog(Window owner, string recUrl = null)
         {
             var w = new Window { Title = L.T("⏱ Zapas nagrywania"), Width = 360, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, Owner = owner != null && owner.IsVisible ? owner : null, Topmost = owner?.Topmost ?? false, WindowStartupLocation = owner != null && owner.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen };
             var sp = new StackPanel { Margin = new Thickness(16) };
@@ -520,6 +520,16 @@ namespace Velivo
             };
             var before = row(L.T("Przed początkiem audycji"), IptvSt.RecBefore);
             var after = row(L.T("Po końcu audycji"), IptvSt.RecAfter);
+            var job = recUrl == null ? null : IptvSt.Jobs.FirstOrDefault(j => j.Kind == "rec" && j.Url == recUrl && _recording.ContainsKey(j.Id));   // ⏺ trwające nagranie tego kanału
+            TextBox endTb = null;
+            if (job != null)
+            {
+                sp.Children.Add(new TextBlock { Text = L.T("Trwające nagranie: ") + job.Channel + (string.IsNullOrEmpty(job.Title) ? "" : " – " + job.Title), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6) });
+                var r = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+                endTb = new TextBox { Text = LocalOf(job.Stop).ToString("HH:mm"), Width = 60, Padding = new Thickness(4), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = L.T("Godzina, o której nagranie ma się skończyć (np. 13:45)") };
+                DockPanel.SetDock(endTb, Dock.Right); r.Children.Add(endTb); r.Children.Add(new TextBlock { Text = L.T("Zakończ nagrywanie o godzinie"), VerticalAlignment = VerticalAlignment.Center });
+                sp.Children.Add(r);
+            }
             var ok = new Button { Content = L.T("Zapisz"), IsDefault = true, Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 0, 8, 0) };
             var cancel = new Button { Content = L.T("Anuluj"), IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
             var br = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
@@ -528,8 +538,14 @@ namespace Velivo
             {
                 if (int.TryParse(before.Text.Trim(), out var b0)) IptvSt.RecBefore = Math.Max(0, Math.Min(60, b0));
                 if (int.TryParse(after.Text.Trim(), out var a0)) IptvSt.RecAfter = Math.Max(0, Math.Min(240, a0));
+                if (job != null && TimeSpan.TryParse(endTb.Text.Trim(), System.Globalization.CultureInfo.InvariantCulture, out var ts) && ts >= TimeSpan.Zero && ts < TimeSpan.FromDays(1))
+                {
+                    var end = DateTime.Today + ts; if (end <= DateTime.Now) end = end.AddDays(1);   // godzina już minęła - jutro (nagranie przez północ)
+                    job.Stop = UnixMs(end); _iptvJobsChanged?.Invoke(); ShowToast(L.T("⏺ Nagranie skończy się o ") + end.ToString("HH:mm") + " – " + job.Channel, null);
+                }
                 SaveIptv(IptvSt); w.Close();
             };
+            cancel.Click += (s, e) => w.Close();   // okno zwykłe (nie modalne) - IsCancel samo go nie zamyka
             w.Content = sp; w.Show(); before.Focus(); before.SelectAll();
         }
 

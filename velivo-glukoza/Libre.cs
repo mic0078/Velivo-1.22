@@ -21,18 +21,26 @@ namespace VelivoGlukoza
 
         internal sealed class Wynik { public double? Mg; public int Trend; public DateTime? Czas; public List<Dane.Odczyt> Wykres = new List<Dane.Odczyt>(); }
 
-        static Libre() { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
+        static Libre() { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; ServicePointManager.Expect100Continue = false; }   // bez „Expect: 100-continue” – jak PowerShell (serwer odrzucał logowanie kodem 403)
 
         Dictionary<string, object> Zapytanie(string metoda, string sciezka, string cialo = null, bool auth = true, bool bezKonta = false)
         {
             var r = (HttpWebRequest)WebRequest.Create(api + sciezka);
             r.Method = metoda; r.Timeout = 20000; r.ReadWriteTimeout = 20000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            r.ContentType = "application/json"; r.Headers["cache-control"] = "no-cache"; r.Headers["product"] = Produkt; r.Headers["version"] = Wersja;
+            r.ContentType = "application/json"; r.Accept = "application/json"; r.UserAgent = "Mozilla/5.0 (Windows NT; Windows NT 10.0; pl-PL) WindowsPowerShell/5.1"; r.Headers["cache-control"] = "no-cache";   // identyfikator jak w działającym Glucose Monitor (PowerShell) – bez niego 403 r.Headers["product"] = Produkt; r.Headers["version"] = Wersja;
             if (auth && token != null) r.Headers["Authorization"] = "Bearer " + token;
             if (auth && kontoHash != null && !bezKonta) r.Headers["account-id"] = kontoHash;
             if (cialo != null) { var b = Encoding.UTF8.GetBytes(cialo); r.ContentLength = b.Length; using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length); }
-            using (var odp = (HttpWebResponse)r.GetResponse()) using (var sr = new StreamReader(odp.GetResponseStream(), Encoding.UTF8))
-                return Dane.Json.Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+            try
+            {
+                using (var odp = (HttpWebResponse)r.GetResponse()) using (var sr = new StreamReader(odp.GetResponseStream(), Encoding.UTF8))
+                    return Dane.Json.Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+            }
+            catch (WebException ex) when (ex.Response is HttpWebResponse he)
+            {
+                try { using (var sr = new StreamReader(he.GetResponseStream(), Encoding.UTF8)) { var t = sr.ReadToEnd(); Dane.Log(metoda + " " + sciezka + " → " + (int)he.StatusCode + " " + (t.Length > 400 ? t.Substring(0, 400) : t)); } } catch (Exception) { }   // dokładny powód odmowy serwera w dzienniku
+                throw;
+            }
         }
         static Dictionary<string, object> D(object o) => o as Dictionary<string, object>;
         static object P(object o, string k) => D(o) != null && D(o).TryGetValue(k, out var v) ? v : null;

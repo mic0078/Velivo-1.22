@@ -101,9 +101,21 @@ namespace VelivoGlukoza
         }
 
         // ---------- alarmy: dymek + dźwięk, powtórka co 15 min, dopóki wartość jest poza progiem ----------
+        // ⌛ odczyt starszy niż 15 min (sensor bez łączności, telefon wyłączony, brak internetu): wartość szara, bez alarmów nisko/wysoko na starej wartości
+        DateTime? CzasOdczytu => ost == null ? (DateTime?)null : ost.Czas ?? ostAt;
+        bool Stary => CzasOdczytu is DateTime c && DateTime.Now - c > TimeSpan.FromMinutes(15);
+        bool staryPokazany; DateTime staryAlarm;
+        void StaryAlarm()
+        {
+            if (Stary != staryPokazany) { staryPokazany = Stary; Pokazuj(); }
+            if (!Stary || DateTime.Now - staryAlarm < TimeSpan.FromMinutes(60) || CzasOdczytu is not DateTime c || DateTime.Now - c < TimeSpan.FromMinutes(20)) return;
+            staryAlarm = DateTime.Now;   // jedno powiadomienie, powtórka co godzinę, dopóki nie ma nowych odczytów
+            tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", T("⌛ Brak nowego odczytu glukozy od ") + (int)(DateTime.Now - c).TotalMinutes + T(" min – sprawdź telefon z aplikacją LibreLink, sensor i internet"), System.Windows.Forms.ToolTipIcon.Warning);
+        }
+
         void Alarm()
         {
-            if (ost?.Mg is not double mg) return; double m = Mmol(mg);
+            if (ost?.Mg is not double mg || Stary) return; double m = Mmol(mg);
             string a = m < Nisko ? "nisko" : m > Wysoko ? "wysoko" : null;
             if (a == null) { alarmByl = null; return; }
             if (a == alarmByl && DateTime.Now - alarmAt < TimeSpan.FromMinutes(15)) return;
@@ -153,7 +165,7 @@ namespace VelivoGlukoza
             if (ost?.Mg is not double mg) return;
             try
             {
-                double m = Mmol(mg); var (c1, c2) = m < 3.9 ? (System.Drawing.Color.FromArgb(255, 80, 40), System.Drawing.Color.FromArgb(180, 0, 0)) : m <= 10 ? (System.Drawing.Color.FromArgb(60, 200, 80), System.Drawing.Color.FromArgb(0, 120, 40)) : m <= 13.9 ? (System.Drawing.Color.FromArgb(255, 180, 0), System.Drawing.Color.FromArgb(180, 100, 0)) : (System.Drawing.Color.FromArgb(255, 60, 60), System.Drawing.Color.FromArgb(160, 0, 0));
+                double m = Mmol(mg); var (c1, c2) = Stary ? (System.Drawing.Color.FromArgb(140, 140, 150), System.Drawing.Color.FromArgb(80, 80, 90)) : m < 3.9 ? (System.Drawing.Color.FromArgb(255, 80, 40), System.Drawing.Color.FromArgb(180, 0, 0)) : m <= 10 ? (System.Drawing.Color.FromArgb(60, 200, 80), System.Drawing.Color.FromArgb(0, 120, 40)) : m <= 13.9 ? (System.Drawing.Color.FromArgb(255, 180, 0), System.Drawing.Color.FromArgb(180, 100, 0)) : (System.Drawing.Color.FromArgb(255, 60, 60), System.Drawing.Color.FromArgb(160, 0, 0));
                 string t = MgDl ? Math.Round(mg).ToString() : Math.Round(m, 1).ToString("0.0", CultureInfo.InvariantCulture); int tr = Tempo(wykres) is double tt ? TrendZ(tt) : ost.Trend;
                 using var bmp = new System.Drawing.Bitmap(32, 32);
                 using (var g = System.Drawing.Graphics.FromImage(bmp))
@@ -275,17 +287,22 @@ namespace VelivoGlukoza
             bladTxt.Text = libre.Blad ?? ""; win.Title = "Velivo Glucose Monitor" + (libre.Pacjent is string p && p.Length > 0 ? " – " + p : "");
             if (ost?.Mg is double mg)
             {
-                var c = Kolor(mg); var tempo = Tempo(wykres); int tr = tempo is double tt ? TrendZ(tt) : ost.Trend;
+                bool st = Stary; var c = st ? Dim : Kolor(mg); var tempo = st ? null : Tempo(wykres); int tr = st ? 0 : tempo is double tt ? TrendZ(tt) : ost.Trend;
                 wartosc.Text = Fmt(mg); wartosc.Foreground = c; strz.Text = Strzalka(tr); strz.Foreground = c; jedn.Text = Jedn;
-                czasTxt.Text = T("Odczyt z ") + (ost.Czas ?? ostAt).ToString("HH:mm");
-                statusTxt.Text = "● " + Status(mg); statusTxt.Foreground = c; statusB.Background = new SolidColorBrush(Color.FromArgb(0x26, ((SolidColorBrush)c).Color.R, ((SolidColorBrush)c).Color.G, ((SolidColorBrush)c).Color.B));
-                trendTxt.Text = TrendTekst(tr) + (tempo is double t2 ? " · " + (t2 >= 0 ? "+" : "") + (MgDl ? Math.Round(t2 * 5).ToString() : Math.Round(Mmol(t2 * 5), 1).ToString("0.0", CultureInfo.InvariantCulture)) + T(" / 5 min") : "");
-                progTxt.Text = tempo is double t3 ? T("Prognoza: ok. ") + Fmt(Math.Max(40, Math.Min(400, mg + t3 * 15))) + " " + Jedn + T(" za 15 min") : "";
+                statusTxt.Text = "● " + (st ? T("Brak nowego odczytu") : Status(mg)); statusTxt.Foreground = c; statusB.Background = new SolidColorBrush(Color.FromArgb(0x26, ((SolidColorBrush)c).Color.R, ((SolidColorBrush)c).Color.G, ((SolidColorBrush)c).Color.B));
+                trendTxt.Text = TrendTekst(tr) + (tempo is double t2 ? " · " + (t2 >= 0 ? "+" : "") + (MgDl ? Math.Round(t2 * 5).ToString() : Math.Round(Mmol(t2 * 5), 1).ToString("0.0", Kul)) + T(" / 5 min") : "");
+                if (st) { statusTxt.Foreground = Hi; statusB.Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFC, 0xD3, 0x4D)); trendTxt.Text = T("ostatnia wartość, nieaktualna"); }
+                progTxt.Text = st ? T("Sprawdź telefon z aplikacją LibreLink, sensor i internet. Alarmy nisko/wysoko czekają na nowy odczyt.") : tempo is double t3 ? T("Prognoza: ok. ") + Fmt(Math.Max(40, Math.Min(400, mg + t3 * 15))) + " " + Jedn + T(" za 15 min") : "";
             }
             else { wartosc.Text = "–"; wartosc.Foreground = Dim; strz.Text = ""; czasTxt.Text = T("Czekam na pierwszy odczyt…"); statusTxt.Text = ""; statusB.Background = Brushes.Transparent; trendTxt.Text = ""; progTxt.Text = ""; }
             AktywnaPokaz(); Statystyki(); Rysuj(); Licznik();
         }
-        void Licznik() { if (nastTxt != null) nastTxt.Text = T("Następny odczyt za ") + Math.Max(0, (int)(nastepny - DateTime.Now).TotalSeconds) + " s"; }
+        void Licznik()
+        {
+            StaryAlarm();
+            if (nastTxt != null) nastTxt.Text = T("Następny odczyt za ") + Math.Max(0, (int)(nastepny - DateTime.Now).TotalSeconds) + " s";
+            if (czasTxt != null && CzasOdczytu is DateTime c) { var w = DateTime.Now - c; czasTxt.Text = T("Odczyt z ") + c.ToString("HH:mm") + " (" + (w.TotalMinutes < 1 ? T("przed chwilą") : (int)w.TotalMinutes + T(" min temu")) + ")"; czasTxt.Foreground = Stary ? Hi : Dim; }   // wiek odczytu – jak w dawnym Glucose Monitor
+        }
 
         void Statystyki()
         {
@@ -345,9 +362,9 @@ namespace VelivoGlukoza
         void WidzetPokaz()
         {
             if (wid == null || wW == null) return;
-            if (ost?.Mg is double mg) { var c = Kolor(mg); int tr = Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
+            if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
-            bool alarm = (ost?.Mg is double m2 && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko)) || PrzypominaTeraz;   // przy alarmie liczba miga
+            bool alarm = (ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko)) || PrzypominaTeraz;   // przy alarmie liczba miga
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
             else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }
         }

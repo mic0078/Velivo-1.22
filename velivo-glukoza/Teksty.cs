@@ -295,6 +295,13 @@ namespace Velivo
             { "Usuń tę godzinę", "Remove this time" },
             { "Wpisz godzinę, np. 22 albo 22:30", "Enter the time, e.g. 22 or 22:30" },
             { "＋ kolejna godzina", "＋ another time" },
+            { "⌛ Brak nowego odczytu glukozy od ", "⌛ No new glucose reading for " },
+            { " min – sprawdź telefon z aplikacją LibreLink, sensor i internet", " min – check the phone with the LibreLink app, the sensor and the internet" },
+            { "Brak nowego odczytu", "No new reading" },
+            { "ostatnia wartość, nieaktualna", "last value, out of date" },
+            { "Sprawdź telefon z aplikacją LibreLink, sensor i internet. Alarmy nisko/wysoko czekają na nowy odczyt.", "Check the phone with the LibreLink app, the sensor and the internet. Low/high alarms wait for a new reading." },
+            { "przed chwilą", "just now" },
+            { " min temu", " min ago" },
         };
     }
 }

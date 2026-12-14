@@ -10,6 +10,11 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "przyjęta", "taken" },
+            { "pominięta", "skipped" },
+            { "od jutra", "from tomorrow" },
+            { "ustawione", "set" },
+            { "czeka na potwierdzenie", "waiting for confirmation" },
             { "⏰ Twoje przypomnienie (ustawione przez Ciebie) czeka na potwierdzenie – okienko jest przy zegarze. To nie jest alarm.", "⏰ Your reminder (set by you) is waiting for confirmation – the window is next to the clock. This is not an alarm." },
             { " o ", " at " },
             { ": od jutra", ": from tomorrow" },

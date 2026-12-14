@@ -1420,6 +1420,8 @@ namespace Velivo
         internal static readonly Dictionary<string, string> PlayerIcons = new Dictionary<string, string>
         {
             { "prev", "M6,6H8V18H6M9.5,12L18,6V18Z" },
+            { "dzw-wczesniej", "M1,12L6,7V10H11V14H6V17Z M19,3H21V17.5A3.5,3.5 0 1 1 19,14.3Z M21,3L24,4.5V8.5L21,7Z" },   // ⏪♪ przesunięcie dźwięku: strzałka w lewo + nuta
+            { "dzw-pozniej", "M23,12L18,7V10H13V14H18V17Z M6,3H8V14.3A3.5,3.5 0 1 0 8,17.5Z M8,3L11,4.5V8.5L8,7Z" },   // ♪⏩ nuta + strzałka w prawo
             { "next", "M16,18H18V6H16M6,18L14.5,12L6,6Z" },
             { "play", "M8,5.14V19.14L19,12.14Z" },
             { "pause", "M14,19H18V5H14M6,19H10V5H6Z" },
@@ -1947,7 +1949,7 @@ namespace Velivo
             right.Children.Add(grp(L.T("Nagrywanie"), new UIElement[] { qRec, qRecStop, qRecSet, qRecDir }));
             right.Children.Add(grp(L.T("Film"), new UIElement[] { lib, qLists }));
             // 🔊 przesunięcie dźwięku względem obrazu (jak J / K w VLC) - soundbar, Bluetooth, HDMI; prawy przycisk: wyrównaj teraz
-            var aEarly = textBtn("🔊−", ""); var aLate = textBtn("🔊+", ""); aEarly.FontSize = aLate.FontSize = 13;
+            var aEarly = glyphBtn("dzw-wczesniej", ""); var aLate = glyphBtn("dzw-pozniej", "");   // nuta ze strzałką (wariant A) - nie myli się z głośnością
             right.Children.Add(grp(L.T("Obraz i dźwięk"), new UIElement[] { tools, pipBtn, mini, full, mute, vol, volText, aEarly, aLate }));
             var favGrp = grp(L.T("Ulubione"), new UIElement[] { fav, qFavTv, qFavFilm }); right.Children.Add(favGrp);
             right.Children.Add(grp(L.T("Widok"), new UIElement[] { qInfo, qBarTime, qInfoSet }));

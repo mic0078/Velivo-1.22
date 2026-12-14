@@ -4,7 +4,7 @@
 Program, jakiego brakowało w Windows. Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
 
 Glukoza zawsze na oku:
-• Aktualny odczyt co minutę (odświeżanie ustawiasz sam, od 30 sekund), strzałka trendu i prognoza na 15 minut.
+• Aktualny odczyt nawet co 30 sekund (odświeżanie ustawiasz sam), strzałka trendu i prognoza na 15 minut.
 • Ikona przy zegarze pokazuje bieżącą wartość w kolorze zakresu: zielony – w normie, żółty – wysoko, czerwony – nisko.
 • Widżet na pulpicie – zmieniasz jego wielkość i przezroczystość.
 • Alarmy przy niskiej i wysokiej glukozie (progi ustawiasz sam): dźwięk i powiadomienie, powtarzane co 15 minut.
@@ -30,7 +30,7 @@ Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytn
 Pierwsze wydanie w Microsoft Store.
 
 [Product features - każda linia osobno]
-Odczyt glukozy co minutę z trendem i prognozą na 15 minut
+Odczyt glukozy nawet co 30 sekund z trendem i prognozą na 15 minut
 Wartość przy zegarze w kolorze zakresu i widżet na pulpicie
 Alarmy przy niskiej i wysokiej glukozie
 Historia z 90 dni: wykres, czas w normie, eHbA1c, zmienność
@@ -40,7 +40,7 @@ Zapis do CSV i HTML, kopia zapasowa historii
 Bez serwera pośredniczącego, dane tylko na Twoim komputerze
 
 [Short description]
-Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt co minutę, alarmy, widżet, historia 90 dni i raport PDF dla lekarza.
+Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt nawet co 30 sekund, alarmy, widżet, historia 90 dni i raport PDF dla lekarza.
 
 [Search terms - każde osobno]
 glukoza
@@ -56,7 +56,7 @@ CGM
 The app Windows was missing. Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
 
 Your glucose at a glance:
-• The current reading every minute (you set the refresh, from 30 seconds), a trend arrow and a 15-minute forecast.
+• The current reading as often as every 30 seconds (you set the refresh), a trend arrow and a 15-minute forecast.
 • The tray icon shows the current value in its range colour: green – in range, yellow – high, red – low.
 • A desktop widget – you choose its size and transparency.
 • Low and high glucose alarms (you set the thresholds): a sound and a notification, repeated every 15 minutes.
@@ -82,7 +82,7 @@ Important: Velivo Glucose Monitor is not a medical device and does not replace t
 First release in the Microsoft Store.
 
 [Product features - one per line]
-Glucose reading every minute with trend and 15-minute forecast
+Glucose readings as often as every 30 seconds with trend and 15-minute forecast
 Value in the tray in its range colour and a desktop widget
 Low and high glucose alarms
 90-day history: chart, time in range, eHbA1c, variability
@@ -92,7 +92,7 @@ Export to CSV and HTML, history backup
 No relay server, data stays on your computer
 
 [Short description]
-Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: a reading every minute, alarms, widget, 90-day history and a PDF report for your doctor.
+Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: readings as often as every 30 seconds, alarms, widget, 90-day history and a PDF report for your doctor.
 
 [Search terms - one each]
 glucose

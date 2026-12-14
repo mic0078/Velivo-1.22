@@ -323,7 +323,7 @@ namespace VelivoGlukoza
         void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
-        TextBlock wW, wS, wJ, wP;
+        TextBlock wW, wS, wJ; Canvas wP; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
         void Widzet()
         {
             Dane.Put("widzet", "1");
@@ -337,8 +337,9 @@ namespace VelivoGlukoza
             var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 } };
             r.Children.Add(wW); r.Children.Add(wS); r.Children.Add(wJ);
             var vb = new Viewbox { Width = 88, Height = 26, Child = r }; Canvas.SetLeft(vb, 6); Canvas.SetTop(vb, 5); c.Children.Add(vb);
-            wP = new TextBlock { Text = "⏰", FontSize = 7, Visibility = Visibility.Collapsed, Foreground = new LinearGradientBrush(Color.FromRgb(0x9B, 0x82, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0), ToolTip = T("Przypomnienie czeka na potwierdzenie") };   // przypomnienie: mała ikona nad jednostką
-            Canvas.SetTop(wP, 0.5); c.Children.Add(wP);
+            wPl = new Polyline { StrokeThickness = 0.7, StrokeLineJoin = PenLineJoin.Round, Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0xD2, 0x4A)) };
+            wP = new Canvas { Width = 18, Height = 7, Visibility = Visibility.Collapsed, ClipToBounds = true }; wP.Children.Add(wPl);   // przypomnienie: mała żywa linia jak monitor w szpitalu, nad jednostką
+            Canvas.SetTop(wP, 1.5); c.Children.Add(wP);
             wid.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             wid.ToolTip = T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
             Velivo.WidzetMagnes.Podlacz(wid, (l, t) => { Dane.PutNum("widzet-x", l); Dane.PutNum("widzet-y", t); }, Pokaz);
@@ -372,14 +373,27 @@ namespace VelivoGlukoza
             if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
-            if (wP != null && wJ.IsLoaded) Canvas.SetLeft(wP, Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 3.5)));   // nad środkiem jednostki
+            if (wP != null && wJ.IsLoaded) Canvas.SetLeft(wP, Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 9)));   // nad środkiem jednostki
             if (wP != null && PrzypominaTeraz != (wP.Visibility == Visibility.Visible))   // przypomnienie: ikona nad jednostką miga delikatnie
             {
-                if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wP.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.95, 0.25, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }); }
-                else { wP.BeginAnimation(UIElement.OpacityProperty, null); wP.Visibility = Visibility.Collapsed; }
+                if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wPt ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(50), System.Windows.Threading.DispatcherPriority.Background, (s, e) => PulsKlatka(), Dispatcher); wPt.Start(); }
+                else { wPt?.Stop(); wP.Visibility = Visibility.Collapsed; }
             }
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
             else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }
+        }
+
+        void PulsKlatka()   // linia pulsu płynie w lewo; kolor faluje żółty ↔ czerwony
+        {
+            wPf += 0.05; var pts = new PointCollection(); double y0 = 4.2;
+            for (int x = 0; x <= 36; x++)
+            {
+                double t = (x / 2.0 + wPf * 12) % 18, y = y0 + 0.35 * Math.Sin(wPf * 3 + x * 0.6);   // delikatne falowanie linii
+                if (t > 6 && t < 7) y -= 3.6 * (t - 6); else if (t >= 7 && t < 8) y = y0 - 3.6 + 6.4 * (t - 7); else if (t >= 8 && t < 9) y = y0 + 2.8 - 2.8 * (t - 8);   // uderzenie serca
+                pts.Add(new Point(x / 2.0, Math.Max(0.4, Math.Min(6.6, y))));
+            }
+            wPl.Points = pts; double m = (Math.Sin(wPf * 2) + 1) / 2;
+            ((SolidColorBrush)wPl.Stroke).Color = Color.FromRgb(0xFF, (byte)(0xD2 - 0x9A * m), (byte)(0x4A - 0x10 * m));
         }
 
         // ---------- pierwsze uruchomienie: język, jednostka, konto LibreLinkUp ----------

@@ -10,7 +10,6 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
-            { "Przypomnienie czeka na potwierdzenie", "Reminder waiting for confirmation" },
             { " o ", " at " },
             { ": od jutra", ": from tomorrow" },
             { ": pominięta", ": skipped" },

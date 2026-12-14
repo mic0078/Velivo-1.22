@@ -232,8 +232,8 @@ namespace VelivoGlukoza
             var sr = new WrapPanel(); sr.Children.Add(statusB); sr.Children.Add(tb);
             progTxt = Txt("", 12.5, Dim); progTxt.Margin = new Thickness(0, 10, 0, 0); nastTxt = Txt("", 12.5, Dim);
             tytulStan = Txt("", 12, Dim); bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
-            aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 0); aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();
-            var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, aktTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
+            aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 2); aktTxt.TextWrapping = TextWrapping.NoWrap; aktTxt.TextTrimming = TextTrimming.CharacterEllipsis; DockPanel.SetDock(aktTxt, Dock.Bottom);   // insulina aktywna – jedna linijka pod wykresem (lewa kolumna się mieści) aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();
+            var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
             lew.Children.Add(Karta(teraz)); lew.Children.Add(new Border { Height = 12 });
             stat = new Grid(); for (int i = 0; i < 2; i++) stat.ColumnDefinitions.Add(new ColumnDefinition()); for (int i = 0; i < 3; i++) stat.RowDefinitions.Add(new RowDefinition());
             lew.Children.Add(Karta(stat)); lew.Children.Add(new Border { Height = 12 });
@@ -268,7 +268,7 @@ namespace VelivoGlukoza
             DockPanel.SetDock(zak, Dock.Right); gora.Children.Add(zak); gora.Children.Add(Txt(T("Ostatnie godziny"), 16, Fg, true));
             wyk = new Canvas { ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) }; wyk.SizeChanged += (s, e) => Rysuj();
             var leg = Txt(T("Kolor linii: zielony – w normie (3,9–10,0) · żółty – wysoko · czerwony – nisko · ┅ prognoza 15 min · najedź myszą – wartość i godzina"), 12, Dim); DockPanel.SetDock(leg, Dock.Bottom);
-            var wd = new DockPanel(); DockPanel.SetDock(gora, Dock.Top); wd.Children.Add(gora); wd.Children.Add(leg); wd.Children.Add(wyk);
+            var wd = new DockPanel(); DockPanel.SetDock(gora, Dock.Top); wd.Children.Add(gora); wd.Children.Add(leg); wd.Children.Add(aktTxt); wd.Children.Add(wyk);
             pr.Children.Add(Karta(wd, new Thickness(14, 12, 14, 10)));
             g.Children.Add(pr);
             win.Content = g;

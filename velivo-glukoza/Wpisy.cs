@@ -84,16 +84,17 @@ namespace VelivoGlukoza
         // w oknie głównym: insulina szybka aktywna (suma) i insulina długa – do kiedy działa
         void AktywnaPokaz()
         {
-            if (aktTxt == null) return; var teraz = DateTime.Now; var l = Wpisy.Wszystkie.Where(Wpisy.Insulina).ToList(); var sb = new List<string>();
+            if (aktTxt == null) return; var teraz = DateTime.Now; var l = Wpisy.Wszystkie.Where(Wpisy.Insulina).ToList(); aktTxt.Inlines.Clear();
+            void Dodaj(string t, Brush k) { if (aktTxt.Inlines.Count > 0) aktTxt.Inlines.Add(new System.Windows.Documents.Run("   ·   ") { Foreground = Dim }); aktTxt.Inlines.Add(new System.Windows.Documents.Run(t) { Foreground = k }); }
             double ios = 0; DateTime koniec = teraz;
             foreach (var w in l.Where(x => x.Rodzaj == "szybka")) { var (td, tp) = Dzialanie(w.Nazwa, w.Rodzaj); double h = (teraz - w.Ts).TotalHours; if (h < 0 || h >= td) continue; ios += w.Wart * Pozostalo(h, td, tp); if (w.Ts.AddHours(td) > koniec) koniec = w.Ts.AddHours(td); }
-            if (ios >= 0.05) sb.Add(T("💉 Insulina szybka aktywna: ") + ios.ToString("0.0", Kul) + T(" j. · działa do ") + koniec.ToString("HH:mm"));
+            if (ios >= 0.05) Dodaj(T("💉 Insulina szybka aktywna: ") + ios.ToString("0.0", Kul) + T(" j. · działa do ") + koniec.ToString("HH:mm"), KSzybka);
             if (l.Where(x => x.Rodzaj == "dluga").OrderByDescending(x => x.Ts).FirstOrDefault() is Wpis d)
             {
                 var (td, tp) = Dzialanie(d.Nazwa, d.Rodzaj); var k = d.Ts.AddHours(td);
-                if (k > teraz) sb.Add("💉 " + d.Nazwa + T(" działa do ") + (k.Date == teraz.Date ? k.ToString("HH:mm") : k.Date == teraz.Date.AddDays(1) ? T("jutra ") + k.ToString("HH:mm") : k.ToString("dd.MM HH:mm")) + T(" (zostało ok. ") + Math.Round(100 * Pozostalo((teraz - d.Ts).TotalHours, td, tp)) + " %)");
+                if (k > teraz) Dodaj("💉 " + d.Nazwa + T(" działa do ") + (k.Date == teraz.Date ? k.ToString("HH:mm") : k.Date == teraz.Date.AddDays(1) ? T("jutra ") + k.ToString("HH:mm") : k.ToString("dd.MM HH:mm")) + T(" (zostało ok. ") + Math.Round(100 * Pozostalo((teraz - d.Ts).TotalHours, td, tp)) + " %)", KDluga);
             }
-            aktTxt.Text = string.Join("\n", sb); aktTxt.Visibility = sb.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            aktTxt.Visibility = aktTxt.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // ⚙ czas działania insulin – tabela wartości orientacyjnych do zmiany na własne (ustala lekarz / doświadczenie)

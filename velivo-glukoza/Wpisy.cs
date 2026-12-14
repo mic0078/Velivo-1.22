@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace VelivoGlukoza
+{
+    // 💉 wpisy użytkownika: insulina szybka / długa i pomiar glukometrem (makieta zaakceptowana 2026-12-14) – na wykresie, w dzienniku, raporcie i CSV; 90 dni jak historia
+    sealed class Wpis { public string Id, Rodzaj, Nazwa, Notatka; public DateTime Ts; public double Wart, Wart2, Wart3; }   // Rodzaj: szybka | dluga | glukometr | waga | cisnienie; Wart: jednostki / mg/dL / kg / skurczowe; Wart2 rozkurczowe, Wart3 tętno
+
+    static class Wpisy
+    {
+        static string Plik => System.IO.Path.Combine(Dane.Dir, "wpisy.json");
+        static List<Wpis> lista;
+        internal static readonly string[] Szybkie = { "NovoRapid", "Fiasp", "Humalog", "Lyumjev", "Apidra", "Admelog", "Actrapid", "Humulin R", "Insuman Rapid", "Gensulin R" };
+        internal static readonly string[] Dlugie = { "Lantus", "Toujeo", "Abasaglar", "Semglee", "Levemir", "Tresiba", "Insulatard", "Humulin N", "Insuman Basal" };
+
+        internal static List<Wpis> Wszystkie { get { if (lista == null) Wczytaj(); lock (lista) return lista.ToList(); } }
+        static void Wczytaj()
+        {
+            lista = new List<Wpis>();
+            try
+            {
+                if (!File.Exists(Plik)) return;
+                foreach (var d in Dane.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(Plik)) ?? new List<Dictionary<string, object>>()) if (Z(d) is Wpis w) lista.Add(w);
+            }
+            catch (Exception ex) { Dane.Log("wpisy: " + ex.Message); }
+        }
+        internal static Wpis Z(Dictionary<string, object> d)
+        {
+            try
+            {
+                if (!DateTime.TryParseExact(d["ts"] as string, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ts)) return null;
+                return new Wpis { Id = d.TryGetValue("id", out var i) ? i as string : Guid.NewGuid().ToString("N"), Ts = ts, Rodzaj = d["rodzaj"] as string, Nazwa = d.TryGetValue("nazwa", out var n) ? n as string : "", Notatka = d.TryGetValue("notatka", out var o) ? o as string : "", Wart = Convert.ToDouble(d["wart"], CultureInfo.InvariantCulture), Wart2 = d.TryGetValue("wart2", out var w2) && w2 != null ? Convert.ToDouble(w2, CultureInfo.InvariantCulture) : 0, Wart3 = d.TryGetValue("wart3", out var w3) && w3 != null ? Convert.ToDouble(w3, CultureInfo.InvariantCulture) : 0 };
+            }
+            catch (Exception) { return null; }
+        }
+        internal static Dictionary<string, object> Do(Wpis w) => new Dictionary<string, object> { ["id"] = w.Id, ["ts"] = w.Ts.ToString("yyyy-MM-ddTHH:mm:ss"), ["rodzaj"] = w.Rodzaj, ["nazwa"] = w.Nazwa ?? "", ["notatka"] = w.Notatka ?? "", ["wart"] = Math.Round(w.Wart, 1), ["wart2"] = Math.Round(w.Wart2, 1), ["wart3"] = Math.Round(w.Wart3, 1) };
+        static void Zapisz()
+        {
+            try { string t; lock (lista) t = Dane.Json.Serialize(lista.OrderBy(x => x.Ts).Select(Do).ToList()); File.WriteAllText(Plik + ".tmp", t, new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(Plik + ".tmp", Plik, null); else File.Move(Plik + ".tmp", Plik); }
+            catch (Exception ex) { Dane.Log("zapis wpisów: " + ex.Message); }
+        }
+        internal static void Dodaj(Wpis w) { if (lista == null) Wczytaj(); lock (lista) { if (lista.Any(x => x.Id == w.Id)) return; lista.Add(w); } Zapisz(); }
+        internal static int Dolacz(IEnumerable<Wpis> nowe) { if (lista == null) Wczytaj(); int n = 0; lock (lista) foreach (var w in nowe) if (w.Ts > DateTime.Now.AddDays(-Dane.DniHistorii) && !lista.Any(x => x.Id == w.Id || (x.Ts == w.Ts && x.Rodzaj == w.Rodzaj))) { lista.Add(w); n++; } if (n > 0) Zapisz(); return n; }
+        internal static void Usun(Wpis w) { if (lista == null) Wczytaj(); lock (lista) lista.RemoveAll(x => x.Id == w.Id); Zapisz(); }
+        internal static void Przytnij() { if (lista == null) Wczytaj(); int n; lock (lista) n = lista.RemoveAll(x => x.Ts < DateTime.Now.AddDays(-Dane.DniHistorii)); if (n > 0) Zapisz(); }
+        internal static bool Insulina(Wpis w) => w.Rodzaj == "szybka" || w.Rodzaj == "dluga";
+    }
+
+    sealed partial class App
+    {
+        static readonly Brush KSzybka = B(0xFB, 0x92, 0x3C), KDluga = B(0x60, 0xA5, 0xFA), KGluk = B(0xE8, 0x79, 0xF9), Zielony = B(0x2E, 0x7D, 0x4F), ZielonyH = B(0x38, 0x95, 0x5E);
+        static string Jedn2(double j) => j.ToString("0.#", Kul) + T(" j.");
+        static string RodzajWpisu(Wpis w) => w.Rodzaj == "szybka" ? T("💉 insulina szybka") : w.Rodzaj == "dluga" ? T("💉 insulina długa") : w.Rodzaj == "glukometr" ? T("📟 glukometr") : w.Rodzaj == "waga" ? T("⚖ waga") : T("❤ ciśnienie");
+        static Brush KolorWpisu(Wpis w) => w.Rodzaj == "szybka" ? KSzybka : w.Rodzaj == "dluga" ? KDluga : w.Rodzaj == "glukometr" ? KGluk : Fg;
+        static string OpisWpisu(Wpis w) => w.Rodzaj == "glukometr" ? T("Glukometr: ") + Fmt(w.Wart) + " " + Jedn : w.Rodzaj == "waga" ? T("Waga: ") + w.Wart.ToString("0.0", Kul) + " kg" : w.Rodzaj == "cisnienie" ? T("Ciśnienie: ") + w.Wart.ToString("0") + "/" + w.Wart2.ToString("0") + " mmHg" + (w.Wart3 > 0 ? T(", tętno ") + w.Wart3.ToString("0") : "") : (w.Nazwa ?? "") + " " + Jedn2(w.Wart);
+
+        // znaczniki wpisów na wykresie: ▼ insulina szybka, ■ insulina długa (przy osi czasu, z dawką), ◯ glukometr na swojej wartości
+        static void ZnacznikiWpisow(Canvas c, DateTime od, DateTime doT, Func<DateTime, double> X, Func<double, double> Y, double dol, Action<Wpis> usun)
+        {
+            foreach (var w in Wpisy.Wszystkie.Where(x => x.Ts >= od && x.Ts <= doT && (Wpisy.Insulina(x) || x.Rodzaj == "glukometr")))   // waga i ciśnienie – w dzienniku i raporcie (inna skala niż glukoza)
+            {
+                double x = X(w.Ts); FrameworkElement el; string tip = (w.Rodzaj == "szybka" ? T("💉 Insulina szybka: ") : w.Rodzaj == "dluga" ? T("💉 Insulina długa: ") : "") + OpisWpisu(w) + " · " + w.Ts.ToString("HH:mm") + (string.IsNullOrEmpty(w.Notatka) ? "" : "\n" + w.Notatka) + "\n" + T("prawy przycisk – usuń");
+                if (w.Rodzaj == "glukometr")
+                {
+                    el = new Ellipse { Width = 13, Height = 13, Fill = Brushes.White, Stroke = KGluk, StrokeThickness = 3 }; Canvas.SetLeft(el, x - 6.5); Canvas.SetTop(el, Y(w.Wart) - 6.5);
+                    var t = Txt(Fmt(w.Wart), 11.5, KGluk, true); t.IsHitTestVisible = false; Canvas.SetLeft(t, x + 9); Canvas.SetTop(t, Y(w.Wart) - 18); c.Children.Add(t);
+                }
+                else
+                {
+                    var k = w.Rodzaj == "szybka" ? KSzybka : KDluga;
+                    el = w.Rodzaj == "szybka" ? new Polygon { Points = new PointCollection { new Point(0, 0), new Point(16, 0), new Point(8, 15) }, Fill = k } : (FrameworkElement)new Rectangle { Width = 15, Height = 15, RadiusX = 3, RadiusY = 3, Fill = k };
+                    Canvas.SetLeft(el, x - (w.Rodzaj == "szybka" ? 8 : 7.5)); Canvas.SetTop(el, dol - 17);
+                    var t = Txt(Jedn2(w.Wart) + " · " + w.Ts.ToString("HH:mm"), 11.5, k, true); t.IsHitTestVisible = false; t.Width = 90; t.TextAlignment = TextAlignment.Center; Canvas.SetLeft(t, x - 45); Canvas.SetTop(t, dol - 34); c.Children.Add(t);
+                }
+                el.Cursor = Cursors.Hand; el.ToolTip = tip; var ww = w;
+                if (usun != null) el.MouseRightButtonUp += (s, e) => { e.Handled = true; usun(ww); };
+                c.Children.Add(el);
+            }
+        }
+
+        void UsunWpis(Wpis w)
+        {
+            if (MessageBox.Show(T("Usunąć wpis: ") + OpisWpisu(w) + " · " + w.Ts.ToString("dd.MM HH:mm") + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            Wpisy.Usun(w); Rysuj(); if (hist != null) HistPokaz();
+        }
+
+        static Border Chip(string t, bool on, Action a)
+        {
+            var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5, 10, 6), Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, Background = on ? B(0x4C, 0x38, 0x8C) : Seg, Child = Txt(t, 12.5, on ? Brushes.White : Fg) };
+            if (!on) { b.MouseEnter += (s, e) => b.Background = BtnH; b.MouseLeave += (s, e) => b.Background = Seg; }
+            b.MouseLeftButtonUp += (s, e) => a(); return b;
+        }
+        static TextBox Pole(string v, double w) => new TextBox { Text = v ?? "", Width = w, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(7, 5, 7, 5), FontSize = 14 };
+        static bool Godzina(string s, out TimeSpan t) => TimeSpan.TryParseExact(s.Trim().Replace('.', ':'), new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out t) && t < TimeSpan.FromDays(1);
+        static bool Liczba(string s, out double v) => double.TryParse(s.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+
+        // ＋ Nowy wpis: rodzaj, insulina z listy (pamięta ostatnią), dawka / wynik, godzina (dziś albo wczoraj), notatka
+        void NowyWpis(string rodzaj = null, string nazwa = null, double? dawka = null)
+        {
+            var w = new Window { Title = T("Nowy wpis") + " – Velivo Glucose Monitor", Owner = win != null && win.IsVisible ? win : null, WindowStartupLocation = win != null && win.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
+            try { w.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
+            string rodz = rodzaj ?? Dane.Get("wpis-rodzaj") ?? "szybka", wyb = nazwa; bool wczoraj = false;
+            var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16), Width = 640 };
+            var rh = new Border(); var lista = new WrapPanel(); var inna = Pole("", 160); inna.Visibility = Visibility.Collapsed;
+            var dawk = Pole(dawka is double dd ? dd.ToString("0.#", CultureInfo.InvariantCulture) : "", 80); var dawkL = Txt("", 11.5, Dim); var jL = Txt("", 13, Dim);
+            var rozkW = Pole("", 60); var tetno = Pole("", 60); var rozk = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom }; rozk.Children.Add(rozkW); var tl = Txt(T("  tętno "), 12.5, Dim); tl.VerticalAlignment = VerticalAlignment.Center; rozk.Children.Add(tl); rozk.Children.Add(tetno);
+            var godz = Pole(DateTime.Now.ToString("HH:mm"), 70); var dzien = new Border(); var not = Pole("", 260); var blad = Txt("", 12.5, Hi);
+            void Pokaz()
+            {
+                var rr = new[] { "szybka", "dluga", "glukometr", "waga", "cisnienie" };
+                rh.Child = Wybor(new[] { T("💉 Insulina szybka"), T("💉 Insulina długa"), T("📟 Glukometr"), T("⚖ Waga"), T("❤ Ciśnienie") }, Array.IndexOf(rr, rodz), i => { rodz = rr[i]; wyb = null; dawk.Text = rozkW.Text = tetno.Text = ""; blad.Text = ""; Pokaz(); });
+                lista.Children.Clear(); bool ins = Wpisy.Insulina(new Wpis { Rodzaj = rodz });
+                rozk.Visibility = rodz == "cisnienie" ? Visibility.Visible : Visibility.Collapsed;
+                if (ins)
+                {
+                    var znane = rodz == "szybka" ? Wpisy.Szybkie : Wpisy.Dlugie; wyb ??= Dane.Get("wpis-" + rodz + "-nazwa") ?? znane[0];
+                    bool wlasna = !znane.Contains(wyb);
+                    foreach (var n in znane) { var nn = n; lista.Children.Add(Chip(n, n == wyb && !wlasna, () => { wyb = nn; Pokaz(); })); }
+                    lista.Children.Add(Chip(T("＋ inna…"), wlasna, () => { wyb = inna.Text.Trim().Length > 0 ? inna.Text.Trim() : " "; Pokaz(); inna.Focus(); }));
+                    inna.Visibility = wlasna ? Visibility.Visible : Visibility.Collapsed; if (wlasna && inna.Text.Trim().Length == 0 && wyb.Trim().Length > 0) inna.Text = wyb;
+                }
+                else inna.Visibility = Visibility.Collapsed;
+                lista.Visibility = ins ? Visibility.Visible : Visibility.Collapsed;
+                if (rodz == "dluga" && dawka == null && dawk.Text.Trim().Length == 0 && Dane.Get("wpis-dluga-dawka") is string sd) dawk.Text = sd;   // insulina długa – stała dawka podpowiadana (ostatnio zapisana)
+                dawkL.Text = ins ? T("Dawka (jednostki)") : rodz == "glukometr" ? T("Wynik glukometru (") + Jedn + ")" : rodz == "waga" ? T("Waga (kg)") : T("Ciśnienie skurczowe / rozkurczowe (mmHg)"); jL.Text = ins ? T(" j.") : rodz == "glukometr" ? " " + Jedn : rodz == "waga" ? " kg" : " /";
+                dzien.Child = Wybor(new[] { T("dziś"), T("wczoraj") }, wczoraj ? 1 : 0, i => { wczoraj = i == 1; Pokaz(); });
+            }
+            sp.Children.Add(Txt(T("＋ Nowy wpis"), 16, Fg, true)); rh.Margin = new Thickness(0, 10, 0, 6); sp.Children.Add(rh);
+            sp.Children.Add(lista); sp.Children.Add(inna);
+            var r = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            StackPanel Kol(UIElement l, params UIElement[] e) { var s = new StackPanel { Margin = new Thickness(0, 0, 16, 6) }; s.Children.Add(l); var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) }; foreach (var x in e) { if (x is FrameworkElement f) f.VerticalAlignment = VerticalAlignment.Center; h.Children.Add(x); } s.Children.Add(h); return s; }
+            r.Children.Add(Kol(dawkL, dawk, jL, rozk)); r.Children.Add(Kol(Txt(T("Godzina"), 11.5, Dim), godz, new Border { Width = 8 }, dzien)); r.Children.Add(Kol(Txt(T("Notatka (opcjonalnie)"), 11.5, Dim), not));
+            sp.Children.Add(r); blad.Margin = new Thickness(0, 4, 0, 0); sp.Children.Add(blad);
+            var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            void Zapisz()
+            {
+                bool ok = Liczba(dawk.Text, out var v) && v > 0 && (rodz == "glukometr" ? (MgDl ? v <= 600 : v <= 33) : rodz == "waga" ? v >= 2 && v <= 400 : rodz == "cisnienie" ? v >= 50 && v <= 300 : v <= 300);
+                if (!ok) { blad.Text = rodz == "glukometr" ? T("Wpisz wynik glukometru, np. 6,1") : rodz == "waga" ? T("Wpisz wagę w kg, np. 78,5") : rodz == "cisnienie" ? T("Wpisz ciśnienie, np. 125 / 80") : T("Wpisz dawkę w jednostkach, np. 6"); dawk.Focus(); return; }
+                double v2 = 0, v3 = 0;
+                if (rodz == "cisnienie" && (!Liczba(rozkW.Text, out v2) || v2 < 30 || v2 >= v)) { blad.Text = T("Wpisz ciśnienie rozkurczowe (niższe), np. 80"); rozkW.Focus(); return; }
+                if (rodz == "cisnienie" && tetno.Text.Trim().Length > 0 && (!Liczba(tetno.Text, out v3) || v3 < 20 || v3 > 250)) { blad.Text = T("Tętno – np. 72 (albo zostaw puste)"); tetno.Focus(); return; }
+                if (!Godzina(godz.Text, out var g)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
+                var ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + g; if (ts > DateTime.Now.AddMinutes(5)) { blad.Text = T("Ta godzina jeszcze nie minęła – wybierz „wczoraj” albo popraw godzinę"); return; }
+                bool ins2 = rodz == "szybka" || rodz == "dluga"; string n = !ins2 ? "" : (inna.Visibility == Visibility.Visible ? inna.Text.Trim() : wyb);
+                if (ins2 && string.IsNullOrWhiteSpace(n)) { blad.Text = T("Wpisz nazwę insuliny"); inna.Focus(); return; }
+                if (rodz == "dluga" && Wpisy.Wszystkie.FirstOrDefault(x => x.Rodzaj == "dluga" && x.Ts.Date == ts.Date) is Wpis byl && MessageBox.Show(w, (byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać drugą dawkę insuliny długiej tego dnia?")), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = ts, Rodzaj = rodz, Nazwa = n, Notatka = not.Text.Trim(), Wart = rodz == "glukometr" ? (MgDl ? v : v * 18.018) : v, Wart2 = v2, Wart3 = v3 });
+                Dane.Put("wpis-rodzaj", rodz); if (ins2) Dane.Put("wpis-" + rodz + "-nazwa", n); if (rodz == "dluga") Dane.Put("wpis-dluga-dawka", v.ToString("0.#", CultureInfo.InvariantCulture));
+                w.Close(); Rysuj(); if (hist != null) HistPokaz(); PrzypOdswiez();
+            }
+            przy.Children.Add(Przycisk(T("Zapisz"), Zapisz, true)); przy.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
+            sp.Children.Add(przy);
+            var ostP = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };   // ostatnie wpisy – 🗑 usuwa pomyłkę
+            void Ostatnie()
+            {
+                ostP.Children.Clear(); var l = Wpisy.Wszystkie.OrderByDescending(x => x.Ts).Take(6).ToList(); if (l.Count == 0) return;
+                ostP.Children.Add(Txt(T("Ostatnie wpisy"), 11.5, Dim));
+                foreach (var x in l)
+                {
+                    var xx = x; var r2 = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+                    var k = Przycisk("🗑", () => { UsunWpis(xx); Ostatnie(); }, false, T("Usuń ten wpis (pomyłka)")); k.Padding = new Thickness(8, 3, 8, 3); k.Margin = new Thickness(0); DockPanel.SetDock(k, Dock.Right); r2.Children.Add(k);
+                    var tt = Txt(x.Ts.ToString("dd.MM HH:mm") + "   " + OpisWpisu(x) + (string.IsNullOrEmpty(x.Notatka) ? "" : " · " + x.Notatka), 12.5, KolorWpisu(x)); tt.VerticalAlignment = VerticalAlignment.Center; r2.Children.Add(tt); ostP.Children.Add(r2);
+                }
+            }
+            Ostatnie(); sp.Children.Add(ostP);
+            w.Content = sp; Pokaz();
+            w.KeyDown += (s, e) => { if (e.Key == Key.Enter) Zapisz(); else if (e.Key == Key.Escape) w.Close(); };
+            w.Loaded += (s, e) => dawk.Focus(); w.ShowDialog();
+        }
+
+        // ---------- ⏰ przypomnienia o lekach i insulinie ----------
+        sealed class Przyp { public string Id, Rodzaj, Nazwa, Dawka, Godz, Dni = "1111111", Start; public int CoDni, Powtorz = 10; public bool Wl = true; public string Zrobione, Odlozone; }   // Dni: Pn..Nd; CoDni > 0 = co N dni od Start; Zrobione = data potwierdzenia/pominięcia; Odlozone = do kiedy
+        static string PlikPrzyp => System.IO.Path.Combine(Dane.Dir, "przypomnienia.json");
+        List<Przyp> przyp; readonly Dictionary<string, Window> przypOkna = new Dictionary<string, Window>(); readonly Dictionary<string, DateTime> przypDzwonek = new Dictionary<string, DateTime>(); DateTime przypSpr; Window przypWin;
+        internal bool PrzypominaTeraz => przypOkna.Count > 0;
+
+        List<Przyp> Przypomnienia()
+        {
+            if (przyp != null) return przyp;
+            przyp = new List<Przyp>();
+            try
+            {
+                if (File.Exists(PlikPrzyp)) foreach (var d in Dane.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(PlikPrzyp)) ?? new List<Dictionary<string, object>>())
+                    {
+                        string S(string k) => d.TryGetValue(k, out var v) ? v as string : null; int I(string k, int def) => d.TryGetValue(k, out var v) && v != null ? Convert.ToInt32(v) : def;
+                        przyp.Add(new Przyp { Id = S("id") ?? Guid.NewGuid().ToString("N"), Rodzaj = S("rodzaj") ?? "lek", Nazwa = S("nazwa") ?? "", Dawka = S("dawka") ?? "", Godz = S("godz") ?? "08:00", Dni = S("dni") ?? "1111111", Start = S("start"), CoDni = I("coDni", 0), Powtorz = I("powtorz", 10), Wl = !d.TryGetValue("wl", out var wl) || !(wl is bool b) || b, Zrobione = S("zrobione"), Odlozone = S("odlozone") });
+                    }
+            }
+            catch (Exception ex) { Dane.Log("przypomnienia: " + ex.Message); }
+            return przyp;
+        }
+        void ZapiszPrzyp()
+        {
+            try
+            {
+                var t = Dane.Json.Serialize(przyp.Select(p => new Dictionary<string, object> { ["id"] = p.Id, ["rodzaj"] = p.Rodzaj, ["nazwa"] = p.Nazwa, ["dawka"] = p.Dawka, ["godz"] = p.Godz, ["dni"] = p.Dni, ["start"] = p.Start, ["coDni"] = p.CoDni, ["powtorz"] = p.Powtorz, ["wl"] = p.Wl, ["zrobione"] = p.Zrobione, ["odlozone"] = p.Odlozone }).ToList());
+                File.WriteAllText(PlikPrzyp + ".tmp", t, new UTF8Encoding(false)); if (File.Exists(PlikPrzyp)) File.Replace(PlikPrzyp + ".tmp", PlikPrzyp, null); else File.Move(PlikPrzyp + ".tmp", PlikPrzyp);
+            }
+            catch (Exception ex) { Dane.Log("zapis przypomnień: " + ex.Message); }
+        }
+        static bool Dzis(Przyp p, DateTime d)
+        {
+            if (p.CoDni > 0) return DateTime.TryParseExact(p.Start, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s) && d.Date >= s && (d.Date - s).Days % p.CoDni == 0;
+            int i = ((int)d.DayOfWeek + 6) % 7; return p.Dni.Length == 7 && p.Dni[i] == '1';   // Pn = 0
+        }
+        static DateTime? Nastepne(Przyp p) { for (int k = 0; k < 400; k++) { var d = DateTime.Today.AddDays(k); if (Dzis(p, d) && Godzina(p.Godz, out var g) && (k > 0 || p.Zrobione != DateTime.Today.ToString("yyyy-MM-dd"))) return d + g; } return null; }
+        static string Ikona(string r) => r == "szybka" || r == "dluga" ? "💉" : r == "lek" ? "💊" : r == "glukometr" ? "📟" : r == "sensor" ? "📡" : "⏰";
+        static string RodzajTekst(string r) => r == "szybka" ? T("insulina szybka") : r == "dluga" ? T("insulina długa") : r == "lek" ? T("lek") : r == "glukometr" ? T("pomiar glukometrem") : r == "sensor" ? T("wymiana sensora") : T("inne");
+        static double? Jednostki(string s) { var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"\d+([.,]\d+)?"); return m.Success && Liczba(m.Value, out var v) ? v : (double?)null; }
+        // insulina długa tego dnia już wpisana (ręcznie albo „Przyjęte”) – przypomnienie nie dzwoni (ochrona przed podwójną dawką)
+        static Wpis JuzDluga(Przyp p) => p.Rodzaj == "dluga" ? Wpisy.Wszystkie.FirstOrDefault(x => x.Rodzaj == "dluga" && x.Ts.Date == DateTime.Today && (string.IsNullOrEmpty(p.Nazwa) || string.Equals(x.Nazwa, p.Nazwa, StringComparison.OrdinalIgnoreCase))) : null;
+
+        // co 15 s z zegara programu: przypomnienia, których czas minął dziś i nie są potwierdzone ani odłożone (także te, które przypadły, gdy komputer był wyłączony)
+        void PrzypSprawdz()
+        {
+            if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15)) return; przypSpr = DateTime.Now;
+            string dzis = DateTime.Today.ToString("yyyy-MM-dd");
+            foreach (var p in Przypomnienia().ToList())
+            {
+                if (!p.Wl || !Dzis(p, DateTime.Today) || !Godzina(p.Godz, out var g) || DateTime.Now < DateTime.Today + g || p.Zrobione == dzis) { if (przypOkna.TryGetValue(p.Id, out var o0) && (p.Zrobione == dzis || !p.Wl)) { o0.Close(); } continue; }
+                if (JuzDluga(p) != null) { p.Zrobione = dzis; ZapiszPrzyp(); if (przypOkna.TryGetValue(p.Id, out var o1)) o1.Close(); PrzypOdswiez(); continue; }
+                if (DateTime.TryParse(p.Odlozone, CultureInfo.InvariantCulture, DateTimeStyles.None, out var odl) && DateTime.Now < odl) continue;
+                if (!przypDzwonek.TryGetValue(p.Id, out var ost) || DateTime.Now - ost >= TimeSpan.FromMinutes(Math.Max(1, p.Powtorz))) { przypDzwonek[p.Id] = DateTime.Now; PrzypOkno(p, DateTime.Now - (DateTime.Today + g) > TimeSpan.FromMinutes(30)); }
+            }
+        }
+
+        // okienko przypomnienia na wierzchu przy zegarze + dźwięk; bez reakcji powtórka co „Powtarzaj co” minut, widżet miga
+        void PrzypOkno(Przyp p, bool spoznione)
+        {
+            if (Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Exclamation.Play();
+            if (przypOkna.TryGetValue(p.Id, out var jest)) { jest.Topmost = false; jest.Topmost = true; jest.Activate(); WidzetPokaz(); return; }
+            var wa = SystemParameters.WorkArea;
+            var w = new Window { Title = T("Przypomnienie") + " – Velivo Glucose Monitor", Width = 420, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.ToolWindow, ResizeMode = ResizeMode.NoResize, Topmost = true, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = wa.Right - 440, Top = wa.Bottom - 230 - 20 * przypOkna.Count };
+            var sp = new StackPanel { Margin = new Thickness(16, 12, 16, 14) };
+            var g = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Txt("⏰", 30); ik.Margin = new Thickness(0, 0, 12, 0); g.Children.Add(ik);
+            var op = new StackPanel(); op.Children.Add(Txt(p.Godz + " · " + Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 17, Fg, true));
+            op.Children.Add(Txt(RodzajTekst(p.Rodzaj) + (ost?.Mg is double mg ? T(" · glukoza teraz ") + Fmt(mg) + " " + Jedn : ""), 12.5, Dim));
+            if (spoznione) op.Children.Add(Txt(T("Nie potwierdzone – przypomnienie z ") + p.Godz, 12.5, Hi));
+            g.Children.Add(op); sp.Children.Add(g);
+            var pr = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+            void Zamknij(Action a) { a(); ZapiszPrzyp(); przypOkna.Remove(p.Id); przypDzwonek.Remove(p.Id); w.Close(); WidzetPokaz(); PrzypOdswiez(); }
+            pr.Children.Add(Przycisk(T("✓ Przyjęte"), () =>
+            {
+                if (p.Rodzaj == "glukometr") { Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd")); NowyWpis("glukometr"); return; }
+                if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga")
+                {
+                    if (p.Rodzaj == "dluga" && Wpisy.Wszystkie.FirstOrDefault(x => x.Rodzaj == "dluga" && x.Ts.Date == DateTime.Today) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać drugą dawkę insuliny długiej tego dnia?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                    if (Jednostki(p.Dawka) is double j && j > 0) { Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Now, Rodzaj = p.Rodzaj, Nazwa = p.Nazwa, Wart = j, Notatka = T("z przypomnienia") }); Rysuj(); if (hist != null) HistPokaz(); }
+                    else { Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd")); NowyWpis(p.Rodzaj, p.Nazwa); return; }
+                }
+                Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd"));
+            }, false, T("Zapisuje przyjęcie (insulina od razu trafia na wykres)"), Zielony, ZielonyH));
+            pr.Children.Add(Przycisk(T("⏱ Za ") + p.Powtorz + T(" min"), () => Zamknij(() => p.Odlozone = DateTime.Now.AddMinutes(p.Powtorz).ToString("s", CultureInfo.InvariantCulture))));
+            pr.Children.Add(Przycisk(T("Pomiń dziś"), () => Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd"))));
+            sp.Children.Add(pr); w.Content = sp;
+            w.Closed += (s, e) => { przypOkna.Remove(p.Id); WidzetPokaz(); };   // zamknięte krzyżykiem = przypomni znowu po czasie powtórki
+            przypOkna[p.Id] = w; w.Show(); WidzetPokaz();
+        }
+
+        // ⏰ okno listy przypomnień (16:9): po lewej lista, po prawej edycja zaznaczonego
+        Przyp przypWyb;
+        void Przypomnienia_Okno()
+        {
+            if (przypWin != null) { przypWin.Activate(); return; }
+            var wa = SystemParameters.WorkArea;
+            przypWin = new Window { Title = T("Przypomnienia") + " – Velivo Glucose Monitor", Width = Math.Min(1120, wa.Width - 20), Height = Math.Min(630, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            try { przypWin.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
+            przypWin.Closed += (s, e) => { przypWin = null; przypWyb = null; };
+            PrzypOdswiez(); przypWin.Show();
+        }
+        void PrzypOdswiez()
+        {
+            if (przypWin == null) return;
+            var g = new Grid { Margin = new Thickness(14) }; g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(430) });
+            // lista
+            var l = new DockPanel(); var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 10) }; DockPanel.SetDock(gora, Dock.Top);
+            var dod = Przycisk(T("＋ Dodaj przypomnienie"), () => { przypWyb = new Przyp { Id = Guid.NewGuid().ToString("N"), Rodzaj = "dluga", Nazwa = Dane.Get("wpis-dluga-nazwa") ?? "Lantus", Godz = "22:00", Start = DateTime.Today.ToString("yyyy-MM-dd") }; PrzypOdswiez(); }, false, null, Zielony, ZielonyH); dod.Margin = new Thickness(0);
+            DockPanel.SetDock(dod, Dock.Right); gora.Children.Add(dod); gora.Children.Add(Txt(T("⏰ Przypomnienia"), 16, Fg, true)); l.Children.Add(gora);
+            var op = Txt(T("O podanej godzinie program pokaże okienko przy zegarze z dźwiękiem i będzie przypominać, dopóki nie klikniesz „Przyjęte”. Działa, gdy program jest uruchomiony – nie zastępuje przypomnień w telefonie."), 12, Dim); op.Margin = new Thickness(0, 8, 0, 0); DockPanel.SetDock(op, Dock.Bottom); l.Children.Add(op);
+            var lst = new StackPanel(); string dzis = DateTime.Today.ToString("yyyy-MM-dd");
+            foreach (var p in Przypomnienia().OrderBy(x => x.Godz))
+            {
+                var pp = p; var r = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                var row = new Border { Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Background = p == przypWyb ? B(0x4C, 0x38, 0x8C) : Brushes.Transparent, Cursor = Cursors.Hand, Child = r };
+                if (p != przypWyb) { row.MouseEnter += (s, e) => row.Background = BtnH; row.MouseLeave += (s, e) => row.Background = Brushes.Transparent; }
+                row.MouseLeftButtonUp += (s, e) => { przypWyb = pp; PrzypOdswiez(); };
+                var sw = Przelacznik(p.Wl, v => { pp.Wl = v; ZapiszPrzyp(); PrzypOdswiez(); }); DockPanel.SetDock(sw, Dock.Right); r.Children.Add(sw);
+                var dni = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }; DockPanel.SetDock(dni, Dock.Right);
+                if (p.CoDni > 0) dni.Children.Add(Txt(T("następne: ") + (Nastepne(p)?.ToString("dd.MM") ?? "–"), 12, Dim));
+                else { var nz = DniNazwy(); for (int i = 0; i < 7; i++) dni.Children.Add(new Border { Width = 24, Height = 22, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 3, 0), Background = p.Dni[i] == '1' ? Acc : Seg, Child = new TextBlock { Text = nz[i], FontSize = 10.5, Foreground = p.Dni[i] == '1' ? Brushes.White : Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }); }
+                r.Children.Add(dni);
+                var t = Txt(p.Godz, 20, p.Wl ? Fg : Dim, true); t.Width = 70; t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Left); r.Children.Add(t);
+                var o = new StackPanel(); o.Children.Add(Txt(Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 14, p.Wl ? Fg : Dim, true));
+                var podp = new TextBlock { FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap }; podp.Inlines.Add(RodzajTekst(p.Rodzaj) + " · " + (p.CoDni > 0 ? T("co ") + p.CoDni + T(" dni") : p.Dni == "1111111" ? T("codziennie") : p.Dni == "1111100" ? T("dni robocze") : T("wybrane dni")));
+                if (JuzDluga(p) is Wpis jd) podp.Inlines.Add(new System.Windows.Documents.Run(T(" · dziś przyjęta ") + jd.Ts.ToString("HH:mm") + " ✓") { Foreground = Ok }); else if (p.Zrobione == dzis) podp.Inlines.Add(new System.Windows.Documents.Run(T(" · dziś załatwione ✓")) { Foreground = Ok });
+                o.Children.Add(podp); r.Children.Add(o); lst.Children.Add(row);
+            }
+            if (lst.Children.Count == 0) lst.Children.Add(Txt(T("Nie masz jeszcze przypomnień. Kliknij „＋ Dodaj przypomnienie”."), 13, Dim));
+            l.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = lst });
+            g.Children.Add(Karta(l, new Thickness(14, 12, 14, 10)));
+            // edycja
+            var ed = new StackPanel();
+            if (przypWyb == null) ed.Children.Add(Txt(T("Kliknij przypomnienie na liście, żeby je zmienić, albo dodaj nowe."), 13, Dim));
+            else PrzypEdycja(ed, przypWyb);
+            var ek = Karta(ed, new Thickness(16, 12, 16, 12)); ek.Margin = new Thickness(12, 0, 0, 0); Grid.SetColumn(ek, 1); g.Children.Add(ek);
+            przypWin.Content = g;
+        }
+        static string[] DniNazwy() => new[] { T("Pn"), T("Wt"), T("Śr"), T("Cz"), T("Pt"), T("So"), T("Nd") };
+        static Border Przelacznik(bool on, Action<bool> zmien)
+        {
+            var kolko = new Ellipse { Width = 14, Height = 14, Fill = Brushes.White, HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(3) };
+            var b = new Border { Width = 38, Height = 20, CornerRadius = new CornerRadius(10), Background = on ? Acc : B(0x3A, 0x3F, 0x55), Child = kolko, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = on ? T("Włączone – kliknij, aby wyłączyć") : T("Wyłączone – kliknij, aby włączyć") };
+            b.MouseLeftButtonUp += (s, e) => { e.Handled = true; zmien(!on); }; return b;
+        }
+        void PrzypEdycja(StackPanel ed, Przyp p)
+        {
+            bool nowe = !Przypomnienia().Contains(p);
+            ed.Children.Add(Txt(nowe ? T("Nowe przypomnienie") : T("Zmiana przypomnienia"), 15, Fg, true));
+            var rodzaje = new[] { "dluga", "szybka", "lek", "glukometr", "sensor", "inne" };
+            var rw = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var r in rodzaje) { var rr = r; rw.Children.Add(Chip(Ikona(r) + " " + RodzajTekst(r), p.Rodzaj == r, () => { if (p.Rodzaj != rr && (rr == "szybka" || rr == "dluga")) p.Nazwa = Dane.Get("wpis-" + rr + "-nazwa") ?? (rr == "szybka" ? Wpisy.Szybkie[0] : Wpisy.Dlugie[0]); else if (p.Rodzaj != rr) p.Nazwa = rr == "sensor" ? T("Wymiana sensora") : rr == "glukometr" ? T("Pomiar glukometrem") : ""; p.Rodzaj = rr; PrzypOdswiez(); })); }
+            ed.Children.Add(rw);
+            TextBox Wiersz(string n, string v, double w) { ed.Children.Add(Txt(n, 11.5, Dim)); var t = Pole(v, w); t.Margin = new Thickness(0, 3, 0, 8); t.HorizontalAlignment = HorizontalAlignment.Left; ed.Children.Add(t); return t; }
+            var nazwa = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Insulina (nazwa)") : T("Nazwa (np. Metformina)"), p.Nazwa, 380);
+            if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga") { var lw = new WrapPanel { Margin = new Thickness(0, -4, 0, 6) }; foreach (var n in p.Rodzaj == "szybka" ? Wpisy.Szybkie : Wpisy.Dlugie) { var nn = n; lw.Children.Add(Chip(n, nazwa.Text == n, () => { p.Nazwa = nn; nazwa.Text = nn; PrzypOdswiez(); })); } ed.Children.Add(lw); }
+            var dawka = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Dawka (np. 18 j.) – „Przyjęte” zapisze ją na wykresie") : T("Dawka / opis (opcjonalnie)"), p.Dawka, 180);
+            var godz = Wiersz(T("Godzina"), p.Godz, 80);
+            nazwa.TextChanged += (s, e) => p.Nazwa = nazwa.Text; dawka.TextChanged += (s, e) => p.Dawka = dawka.Text;   // wpisany tekst przetrwa kliknięcie dnia / rodzaju (okno buduje się od nowa)
+            godz.TextChanged += (s, e) => { if (Godzina(godz.Text, out var gg)) p.Godz = new DateTime(gg.Ticks).ToString("HH:mm"); };
+            ed.Children.Add(Txt(T("Kiedy"), 11.5, Dim));
+            var dniW = new WrapPanel { Margin = new Thickness(0, 3, 0, 8) }; var nz = DniNazwy();
+            var coDni = Pole(p.CoDni > 0 ? p.CoDni.ToString() : "14", 50);
+            coDni.TextChanged += (s, e) => { if (int.TryParse(coDni.Text.Trim(), out var n) && n >= 1 && n <= 365 && p.CoDni > 0) p.CoDni = n; };
+            if (p.CoDni == 0) for (int i = 0; i < 7; i++) { int ii = i; dniW.Children.Add(Chip(nz[i], p.Dni[i] == '1', () => { var a = p.Dni.ToCharArray(); a[ii] = a[ii] == '1' ? '0' : '1'; if (a.Contains('1')) p.Dni = new string(a); PrzypOdswiez(); })); }
+            dniW.Children.Add(Chip(p.CoDni > 0 ? T("co N dni ✓") : T("co N dni"), p.CoDni > 0, () => { p.CoDni = p.CoDni > 0 ? 0 : 14; p.Start ??= DateTime.Today.ToString("yyyy-MM-dd"); PrzypOdswiez(); }));
+            if (p.CoDni > 0) { var h = new StackPanel { Orientation = Orientation.Horizontal }; h.Children.Add(Txt(T("co "), 13, Fg)); h.Children.Add(coDni); h.Children.Add(Txt(T(" dni, od dziś"), 13, Fg)); dniW.Children.Add(h); }
+            ed.Children.Add(dniW);
+            ed.Children.Add(Txt(T("Powtarzaj, dopóki nie potwierdzę, co"), 11.5, Dim)); var pw = new Border { Margin = new Thickness(0, 3, 0, 10), HorizontalAlignment = HorizontalAlignment.Left };
+            int[] op = { 5, 10, 15, 30 }; pw.Child = Wybor(op.Select(x => x + " min").ToArray(), Array.IndexOf(op, p.Powtorz), i => { p.Powtorz = op[i]; PrzypOdswiez(); }); ed.Children.Add(pw);
+            var blad = Txt("", 12.5, Hi); ed.Children.Add(blad);
+            var pr = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            pr.Children.Add(Przycisk(T("Zapisz"), () =>
+            {
+                if (!Godzina(godz.Text, out var g)) { blad.Text = T("Wpisz godzinę, np. 22:00"); return; }
+                if (string.IsNullOrWhiteSpace(nazwa.Text)) { blad.Text = T("Wpisz nazwę"); return; }
+                if (p.CoDni > 0) { if (!int.TryParse(coDni.Text.Trim(), out var n) || n < 1 || n > 365) { blad.Text = T("Wpisz liczbę dni, np. 14"); return; } if (n != p.CoDni) p.Start = DateTime.Today.ToString("yyyy-MM-dd"); p.CoDni = n; p.Start ??= DateTime.Today.ToString("yyyy-MM-dd"); }
+                var ng = new DateTime(g.Ticks).ToString("HH:mm"); if (ng != p.Godz && p.Zrobione != DateTime.Today.ToString("yyyy-MM-dd")) przypDzwonek.Remove(p.Id);
+                p.Godz = ng; p.Nazwa = nazwa.Text.Trim(); p.Dawka = dawka.Text.Trim(); p.Odlozone = null;
+                if (!Przypomnienia().Contains(p)) { if (DateTime.Today + g <= DateTime.Now) p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd"); Przypomnienia().Add(p); }   // nowe na godzinę, która dziś minęła – od jutra (bez fałszywego „nie potwierdzone”)
+                ZapiszPrzyp(); przypWyb = null; PrzypOdswiez();
+            }, true));
+            if (!nowe) pr.Children.Add(Przycisk(T("🗑 Usuń"), () => { if (MessageBox.Show(przypWin, T("Usunąć przypomnienie: ") + p.Godz + " " + p.Nazwa + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return; Przypomnienia().Remove(p); if (przypOkna.TryGetValue(p.Id, out var o)) o.Close(); ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); }));
+            pr.Children.Add(Przycisk(T("Anuluj"), () => { przypWyb = null; przyp = null; PrzypOdswiez(); }));
+            ed.Children.Add(pr);
+        }
+    }
+}

@@ -48,13 +48,13 @@ namespace VelivoGlukoza
         }
 
         // 📈 wykres glukozy (okno główne i historia): linia w kolorze zakresu z poświatą, wypełnienie, przerwy w danych, punkt „teraz”, prognoza, wartość po najechaniu
-        static void Wykres(Canvas c, List<Dane.Odczyt> dane, DateTime od, DateTime doT, double? tempo)
+        static void Wykres(Canvas c, List<Dane.Odczyt> dane, DateTime od, DateTime doT, double? tempo, Action<Wpis> usun = null)
         {
             c.Children.Clear(); if (c.ActualWidth < 80 || c.ActualHeight < 60) return;
             c.Background = Brushes.Transparent;
             double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 6, Bm = 22;
             var p = dane.Where(x => x.Ts >= od && x.Ts <= doT && x.Mg > 10).OrderBy(x => x.Ts).ToList();
-            var (lo, hi) = Skala(p.Select(x => x.Mg));
+            var (lo, hi) = Skala(p.Select(x => x.Mg).Concat(Wpisy.Wszystkie.Where(x => x.Rodzaj == "glukometr" && x.Ts >= od && x.Ts <= doT).Select(x => x.Wart)));   // skala obejmuje też pomiary glukometrem
             var Y = Tlo(c, lo, hi, L, R, Gr, Bm);
             double X(DateTime t) => L + (t - od).TotalMinutes / (doT - od).TotalMinutes * (W - L - R);
             OsCzasu(c, od, doT, X, Gr, Bm);
@@ -104,6 +104,7 @@ namespace VelivoGlukoza
             var kres = new Line { Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), IsHitTestVisible = false, Visibility = Visibility.Hidden };
             var pk = new Ellipse { Width = 10, Height = 10, Stroke = Brushes.White, StrokeThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Hidden };
             var dt = Txt("", 12.5, Fg); var dym = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x20, 0x30)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 4, 9, 5), Child = dt, IsHitTestVisible = false, Visibility = Visibility.Hidden };
+            ZnacznikiWpisow(c, od, doT, X, Y, H - Bm, usun);
             c.Children.Add(kres); c.Children.Add(pk); c.Children.Add(dym);
             bool dni = (doT - od).TotalHours > 26;
             if (!(c.Tag is Action<Point>)) { c.MouseMove += (s, e) => (c.Tag as Action<Point>)?.Invoke(e.GetPosition(c)); c.MouseLeave += (s, e) => (c.Tag as Action<Point>)?.Invoke(new Point(-1, -1)); }

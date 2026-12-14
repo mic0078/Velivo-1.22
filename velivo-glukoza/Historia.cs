@@ -15,7 +15,7 @@ using System.Windows.Shapes;
 namespace VelivoGlukoza
 {
     // wiersz dziennika odczytów (publiczny – wiązanie WPF)
-    public sealed class PozDziennika { public string Data { get; set; } public string Godz { get; set; } public string Wart { get; set; } public string Strz { get; set; } public string Stan { get; set; } public Brush Kol { get; set; } }
+    public sealed class PozDziennika { public string Data { get; set; } public string Godz { get; set; } public string Wart { get; set; } public string Strz { get; set; } public string Stan { get; set; } public Brush Kol { get; set; } public string Kosz { get; set; } public object W { get; set; } public DateTime Ts { get; set; } }   // W = wpis użytkownika (insulina, glukometr, waga, ciśnienie) – można go usunąć 🗑
 
     // 📈 Historia i raporty (makieta: dokumentacja/makieta-glucose.html, część 3–4): jedno okno z zakładkami, okres 1–90 dni, raport dla lekarza
     sealed partial class App
@@ -93,7 +93,7 @@ namespace VelivoGlukoza
             else
             {
                 var cv = new Canvas { ClipToBounds = true }; var doW = doT > DateTime.Now ? DateTime.Now.AddMinutes(20) : doT;
-                if (histTab == 0) { cv.SizeChanged += (s, e) => Wykres(cv, p, od, doW, null); opis = T("Kolor linii: zielony – w normie · żółty – wysoko · czerwony – nisko · najedź myszą – wartość i godzina"); }
+                if (histTab == 0) { cv.SizeChanged += (s, e) => Wykres(cv, p, od, doW, null, UsunWpis); opis = T("Kolor linii: zielony – w normie · żółty – wysoko · czerwony – nisko · najedź myszą – wartość i godzina"); }
                 else if (histTab == 1) { cv.SizeChanged += (s, e) => Agp(cv, p); opis = T("Wszystkie dni okresu nałożone na jedną dobę · linia – mediana · ciemniejsze pasmo – połowa odczytów (25–75 %) · jasne – 90 % odczytów (5–95 %)"); }
                 else { cv.SizeChanged += (s, e) => Slupki(cv, p); opis = T("Średnia glukoza w każdej godzinie doby z całego okresu · kreska – zakres od 10 do 90 % odczytów · najedź myszą na słupek – szczegóły"); }
                 w = cv;
@@ -211,9 +211,13 @@ namespace VelivoGlukoza
             foreach (var o in p.OrderByDescending(x => x.Ts))
             {
                 if (krok > 0 && byl is DateTime b && (b - o.Ts).TotalMinutes < krok - 1) continue; byl = o.Ts;
-                lista.Add(new PozDziennika { Data = o.Ts.ToString("ddd d.MM.yyyy", Kul), Godz = o.Ts.ToString("HH:mm"), Wart = Fmt(o.Mg) + " " + Jedn, Strz = Strzalka(o.Trend), Stan = Status(o.Mg), Kol = Kolor(o.Mg) });
+                lista.Add(new PozDziennika { Ts = o.Ts, Data = o.Ts.ToString("ddd d.MM.yyyy", Kul), Godz = o.Ts.ToString("HH:mm"), Wart = Fmt(o.Mg) + " " + Jedn, Strz = Strzalka(o.Trend), Stan = Status(o.Mg), Kol = Kolor(o.Mg), Kosz = "" });
             }
-            var lt = Txt(lista.Count + T(" odczytów"), 13, Dim); lt.VerticalAlignment = VerticalAlignment.Center; gora.Children.Add(lt); d.Children.Add(gora);
+            var (od, doT) = HistOkres();
+            foreach (var w in Wpisy.Wszystkie.Where(x => x.Ts >= od && x.Ts < doT))   // wpisy użytkownika – zawsze wszystkie, z 🗑 do usunięcia pomyłki
+                lista.Add(new PozDziennika { Ts = w.Ts, W = w, Data = w.Ts.ToString("ddd d.MM.yyyy", Kul), Godz = w.Ts.ToString("HH:mm"), Wart = OpisWpisu(w), Strz = "", Stan = RodzajWpisu(w) + (string.IsNullOrEmpty(w.Notatka) ? "" : " · " + w.Notatka), Kol = KolorWpisu(w), Kosz = "🗑" });
+            lista = lista.OrderByDescending(x => x.Ts).ToList();
+            var lt = Txt(lista.Count(x => x.W == null) + T(" odczytów") + (lista.Any(x => x.W != null) ? " · " + lista.Count(x => x.W != null) + T(" wpisów") : ""), 13, Dim); lt.VerticalAlignment = VerticalAlignment.Center; gora.Children.Add(lt); d.Children.Add(gora);
             FrameworkElementFactory Kol(string sciezka, double szer, bool kolor, bool gruby = false)
             {
                 var t = new FrameworkElementFactory(typeof(TextBlock)); t.SetBinding(TextBlock.TextProperty, new Binding(sciezka)); t.SetValue(FrameworkElement.WidthProperty, szer); t.SetValue(TextBlock.FontSizeProperty, 13.0);
@@ -221,13 +225,14 @@ namespace VelivoGlukoza
                 if (gruby) t.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold); return t;
             }
             var nag = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 4) };
-            foreach (var (n, s) in new[] { (T("Data"), 150.0), (T("Godzina"), 80.0), (T("Wartość"), 130.0), (T("Trend"), 60.0), (T("Stan"), 160.0) }) { var t = Txt(n, 11.5, Dim); t.Width = s; nag.Children.Add(t); }
+            foreach (var (n, s) in new[] { (T("Data"), 150.0), (T("Godzina"), 80.0), (T("Wartość"), 130.0), (T("Trend"), 60.0), (T("Stan"), 260.0), ("", 30.0) }) { var t = Txt(n, 11.5, Dim); t.Width = s; nag.Children.Add(t); }
             DockPanel.SetDock(nag, Dock.Top); d.Children.Add(nag);
             var wiersz = new FrameworkElementFactory(typeof(Border)); wiersz.SetValue(Border.PaddingProperty, new Thickness(10, 5, 0, 5)); wiersz.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255))); wiersz.SetValue(Border.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
             var sp = new FrameworkElementFactory(typeof(StackPanel)); sp.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
-            sp.AppendChild(Kol("Data", 150, false)); sp.AppendChild(Kol("Godz", 80, false)); sp.AppendChild(Kol("Wart", 130, true, true)); sp.AppendChild(Kol("Strz", 60, true)); sp.AppendChild(Kol("Stan", 160, true));
+            sp.AppendChild(Kol("Data", 150, false)); sp.AppendChild(Kol("Godz", 80, false)); sp.AppendChild(Kol("Wart", 130, true, true)); sp.AppendChild(Kol("Strz", 60, true)); sp.AppendChild(Kol("Stan", 260, true)); var kosz = Kol("Kosz", 30, false); kosz.SetValue(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand); kosz.SetValue(FrameworkElement.TagProperty, "usun"); kosz.SetValue(FrameworkElement.ToolTipProperty, T("Usuń ten wpis (pomyłka)")); sp.AppendChild(kosz);
             wiersz.AppendChild(sp);
             var ic = new ItemsControl { ItemTemplate = new DataTemplate { VisualTree = wiersz }, ItemsSource = lista, ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel))) };
+            ic.MouseLeftButtonUp += (s, e) => { if (e.OriginalSource is TextBlock tb && tb.Tag as string == "usun" && tb.DataContext is PozDziennika pd && pd.W is Wpis w) UsunWpis(w); };
             VirtualizingPanel.SetIsVirtualizing(ic, true); VirtualizingPanel.SetVirtualizationMode(ic, VirtualizationMode.Recycling);
             var sv = new FrameworkElementFactory(typeof(ScrollViewer)); sv.SetValue(ScrollViewer.CanContentScrollProperty, true); sv.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto); sv.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
             ic.Template = new ControlTemplate(typeof(ItemsControl)) { VisualTree = sv };
@@ -247,7 +252,7 @@ namespace VelivoGlukoza
             string f = dlg.FileName;
             try
             {
-                if (typ == "csv") await Task.Run(() => File.WriteAllText(f, Csv(p), new UTF8Encoding(true)));
+                if (typ == "csv") { var wp = Wpisy.Wszystkie.Where(x => x.Ts >= od && x.Ts < doT).ToList(); await Task.Run(() => File.WriteAllText(f, Csv(p, wp), new UTF8Encoding(true))); }
                 else
                 {
                     string html = Raport(p, od, doT, osoba, en);
@@ -268,9 +273,11 @@ namespace VelivoGlukoza
         }
         static void Otworz(string f) { try { if (f.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) Process.Start("explorer.exe", "/select,\"" + f + "\""); else Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); } catch (Exception ex) { Dane.Log("otwieranie: " + ex.Message); } }
 
-        static string Csv(List<Dane.Odczyt> p)
+        static string Csv(List<Dane.Odczyt> p, List<Wpis> wp)
         {
             var sb = new StringBuilder(); sb.Append(T("Data;Godzina;mmol/L;mg/dL;Trend")).Append("\r\n");
+            void Wp(Wpis w) => sb.Append(w.Ts.ToString("yyyy-MM-dd")).Append(';').Append(w.Ts.ToString("HH:mm")).Append(';').Append(RodzajWpisu(w).Substring(2).Trim()).Append(';').Append((w.Nazwa ?? "").Replace(';', ',')).Append(';').Append(OpisWpisu(w).Replace(';', ',')).Append(';').Append((w.Notatka ?? "").Replace(';', ',')).Append("\r\n");
+            if (wp.Count > 0) { sb.Append("\r\n").Append(T("Wpisy;;;;;")).Append("\r\n").Append(T("Data;Godzina;Rodzaj;Nazwa;Wartość;Notatka")).Append("\r\n"); foreach (var w in wp.OrderBy(x => x.Ts)) Wp(w); sb.Append("\r\n").Append(T("Odczyty;;;;")).Append("\r\n").Append(T("Data;Godzina;mmol/L;mg/dL;Trend")).Append("\r\n"); }
             foreach (var o in p) sb.Append(o.Ts.ToString("yyyy-MM-dd")).Append(';').Append(o.Ts.ToString("HH:mm")).Append(';').Append(Mmol(o.Mg).ToString("0.0", Kul)).Append(';').Append(Math.Round(o.Mg).ToString(CultureInfo.InvariantCulture)).Append(';').Append(Strzalka(o.Trend)).Append("\r\n");
             return sb.ToString();
         }
@@ -281,7 +288,8 @@ namespace VelivoGlukoza
             if (!File.Exists(Dane.PlikHist)) { MessageBox.Show(T("Historia jest jeszcze pusta – nie ma czego zapisać."), "Velivo Glucose Monitor"); return; }
             var d = new Microsoft.Win32.SaveFileDialog { Title = T("Zapisz kopię zapasową historii"), FileName = "glucose_backup_" + DateTime.Now.ToString("yyyyMMdd") + ".jsonl", Filter = "JSONL|*.jsonl", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (d.ShowDialog() != true) return;
-            try { File.Copy(Dane.PlikHist, d.FileName, true); tray?.ShowBalloonTip(5000, "Velivo Glucose Monitor", T("Kopia historii zapisana: ") + d.FileName, System.Windows.Forms.ToolTipIcon.Info); }
+            try { File.Copy(Dane.PlikHist, d.FileName, true); var wl = Wpisy.Wszystkie; if (wl.Count > 0) File.AppendAllLines(d.FileName, wl.Select(x => Dane.Json.Serialize(new Dictionary<string, object> { ["wpis"] = Wpisy.Do(x) })), new UTF8Encoding(false));   // wpisy (insulina, glukometr, waga, ciśnienie) w tym samym pliku – dawny program je pomija
+ tray?.ShowBalloonTip(5000, "Velivo Glucose Monitor", T("Kopia historii zapisana: ") + d.FileName, System.Windows.Forms.ToolTipIcon.Info); }
             catch (Exception ex) { Dane.Log("kopia historii: " + ex.Message); MessageBox.Show(T("Nie udało się zapisać: ") + ex.Message, "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
         async void PrzywrocHistorie()
@@ -290,7 +298,7 @@ namespace VelivoGlukoza
             if (d.ShowDialog() != true) return;
             try
             {
-                string f = d.FileName; int n = await Task.Run(() => Dane.DopiszHistorie(Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii), f)));   // tylko ostatnie 90 dni - starsze i tak by zniknęły
+                string f = d.FileName; int n = await Task.Run(() => Dane.DopiszHistorie(Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii), f)) + Wpisy.Dolacz(File.ReadLines(f).Where(l => l.StartsWith("{\"wpis\"", StringComparison.Ordinal)).Select(l => { try { return Wpisy.Z(Dane.Json.Deserialize<Dictionary<string, Dictionary<string, object>>>(l)["wpis"]); } catch (Exception) { return null; } }).Where(x => x != null).ToList()));   // tylko ostatnie 90 dni - starsze i tak by zniknęły
                 wykres = Dane.Historia(TimeSpan.FromHours(24)); Pokazuj(); if (hist != null) { histWsz = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); HistPokaz(); }
                 MessageBox.Show(n > 0 ? T("Przywrócono odczytów: ") + n : T("Wszystkie odczyty z tej kopii są już w historii."), "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -370,6 +378,23 @@ namespace VelivoGlukoza
             sb.Append("<div class=sec><h3>").Append(E(L("Wzorzec dobowy (AGP)", "Daily pattern (AGP)"))).Append("</h3><div class=pn>").Append(SvgGodziny(p)).Append(Lg((RTeal, L("Średnia godzinowa", "Hourly average"), false), (RPas, L("Norma", "Target"), false), ("#E8F3EB;border:1px solid #6E9A86", L("Słupki: zakres min–max w godzinie", "Bars: min–max range per hour"), false))).Append("</div></div>");
             sb.Append("<div class=sec><h3>").Append(E(L("Średnie stężenie glukozy (przedziały 3 h)", "Average glucose (3-hour intervals)"))).Append("</h3><div class=pn>").Append(Svg3h(p)).Append(Lg((RPas, norma.Replace(L("Norma", "Target"), L("W normie", "In range")), false), (RLo, L("Poniżej normy", "Below range"), true), (RHi, L("Powyżej normy", "Above range"), true))).Append("</div></div>");
             sb.Append("<div class=sec><h3>").Append(E(L("Wzorzec dobowy glukozy (percentyle)", "Daily glucose pattern (percentiles)"))).Append("</h3><div class=pn>").Append(SvgPercentyle(p)).Append(Lg(("#D3E3E8", L("Percentyl 10–90", "Percentile 10–90"), false), ("#9FBCC6", L("Percentyl 25–75 (IQR)", "Percentile 25–75 (IQR)"), false), (RTeal, L("Mediana (percentyl 50)", "Median (50th percentile)"), false))).Append("</div></div>");
+            var wp = Wpisy.Wszystkie.Where(x => x.Ts >= od && x.Ts < doT).ToList();
+            if (wp.Count > 0)
+            {
+                sb.Append("<div class=sec><h3>").Append(E(L("Dzienniczek: insulina, glukometr, waga i ciśnienie", "Diary: insulin, meter, weight and blood pressure"))).Append("</h3><div class=pn><table style=\"width:100%;border-collapse:collapse;font-size:11.5px\"><tr style=\"color:#4a5a63;text-align:left\">");
+                foreach (var h in new[] { L("Dzień", "Day"), L("Insulina szybka", "Rapid insulin"), L("Insulina długa", "Long-acting insulin"), L("Glukometr", "Meter"), L("Waga", "Weight"), L("Ciśnienie", "Blood pressure") }) sb.Append("<th style=\"padding:4px 6px;border-bottom:1px solid #C9DDE3\">").Append(E(h)).Append("</th>");
+                sb.Append("</tr>");
+                foreach (var dz in wp.GroupBy(x => x.Ts.Date).OrderByDescending(x => x.Key))
+                {
+                    string Ins(string r) { var l = dz.Where(x => x.Rodzaj == r).OrderBy(x => x.Ts).ToList(); return l.Count == 0 ? "–" : string.Join(", ", l.Select(x => x.Ts.ToString("HH:mm") + " " + x.Wart.ToString("0.#", Kul))) + (l.Count > 1 ? " (" + L("razem ", "total ") + l.Sum(x => x.Wart).ToString("0.#", Kul) + ")" : "") + L(" j.", " U"); }
+                    string Lst(string r, Func<Wpis, string> f) { var l = dz.Where(x => x.Rodzaj == r).OrderBy(x => x.Ts).ToList(); return l.Count == 0 ? "–" : string.Join(", ", l.Select(x => x.Ts.ToString("HH:mm") + " " + f(x))); }
+                    sb.Append("<tr>");
+                    foreach (var c in new[] { dz.Key.ToString("ddd dd.MM", Kul), Ins("szybka"), Ins("dluga"), Lst("glukometr", x => Fmt(x.Wart)), Lst("waga", x => x.Wart.ToString("0.0", Kul) + " kg"), Lst("cisnienie", x => x.Wart.ToString("0") + "/" + x.Wart2.ToString("0") + (x.Wart3 > 0 ? " (" + x.Wart3.ToString("0") + ")" : "")) })
+                        sb.Append("<td style=\"padding:4px 6px;border-bottom:1px solid #e3ecef;vertical-align:top\">").Append(E(c)).Append("</td>");
+                    sb.Append("</tr>");
+                }
+                sb.Append("</table><div style=\"font-size:10.5px;color:#4a5a63;margin-top:4px\">").Append(E(L("Wpisy wprowadzone ręcznie przez pacjenta w programie. Glukometr w ", "Entries made manually by the patient in the app. Meter in ") + J + L(", ciśnienie w mmHg (w nawiasie tętno).", ", blood pressure in mmHg (pulse in brackets)."))).Append("</div></div></div>");
+            }
             sb.Append("<div class=sec><h3>").Append(E(L("Analiza kliniczna", "Clinical analysis"))).Append("</h3><div class=\"pn an\">").Append(Analiza(p, s, dni, en)).Append("</div></div>");
             sb.Append("<div class=ft>Velivo Glucose Monitor • ").Append(E(teraz.ToString("dd.MM.yyyy HH:mm"))).Append(string.IsNullOrEmpty(osoba) ? "" : " • " + E(osoba)).Append("</div></body></html>");
             return sb.ToString();

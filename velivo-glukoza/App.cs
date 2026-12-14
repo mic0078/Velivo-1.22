@@ -77,7 +77,7 @@ namespace VelivoGlukoza
         {
             zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             DateTime porzadki = DateTime.MinValue;
-            zegar.Tick += (s, e) => { if (DateTime.Now.Date != porzadki) { porzadki = DateTime.Now.Date; Task.Run(Dane.Przytnij); } if (DateTime.Now >= nastepny && !pobiera) Odswiez(); else Licznik(); };   // porządki historii przy starcie i raz na dobę
+            zegar.Tick += (s, e) => { if (DateTime.Now.Date != porzadki) { porzadki = DateTime.Now.Date; Task.Run(() => { Dane.Przytnij(); Wpisy.Przytnij(); }); } PrzypSprawdz(); if (DateTime.Now >= nastepny && !pobiera) Odswiez(); else Licznik(); };   // porządki historii przy starcie i raz na dobę
             zegar.Start(); Odswiez();
         }
 
@@ -176,10 +176,11 @@ namespace VelivoGlukoza
         // ---------- kontrolki w stylu Velivo ----------
         static TextBlock Txt(string t, double s = 13, Brush c = null, bool b = false) => new TextBlock { Text = t, FontSize = s, Foreground = c ?? Fg, FontWeight = b ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
         static Border Karta(UIElement c, Thickness? p = null) => new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = p ?? new Thickness(16, 12, 16, 12), Child = c };
-        static Border Przycisk(string t, Action a, bool akcent = false, string tip = null)
+        static Border Przycisk(string t, Action a, bool akcent = false, string tip = null, Brush tlo = null, Brush tloH = null)
         {
-            var b = new Border { Background = akcent ? Acc : Btn, CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Child = Txt(t, 13, Brushes.White), ToolTip = tip };
-            b.MouseEnter += (s, e) => b.Background = akcent ? AccH : BtnH; b.MouseLeave += (s, e) => b.Background = akcent ? Acc : Btn;
+            tlo ??= akcent ? Acc : Btn; tloH ??= akcent ? AccH : BtnH;
+            var b = new Border { Background = tlo, CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Child = Txt(t, 13, Brushes.White), ToolTip = tip };
+            b.MouseEnter += (s, e) => b.Background = tloH; b.MouseLeave += (s, e) => b.Background = tlo;
             b.MouseLeftButtonUp += (s, e) => a(); return b;
         }
         static Border Wybor(string[] opcje, int wybrana, Action<int> zmien)   // segmenty (PL / EN, mmol/L / mg/dL, 3 h / 12 h…)
@@ -240,6 +241,8 @@ namespace VelivoGlukoza
             var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);
             przy.Children.Add(Przycisk(T("📌 Widżet"), () => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } }, false, T("Pokaż albo schowaj widżet na pulpicie")));
             przy.Children.Add(Przycisk(T("📈 Historia i raporty"), Historia, true, T("Wykres z wielu dni, profil dobowy, średnie godzinowe, dziennik odczytów i raport dla lekarza (PDF, HTML, CSV)")));
+            przy.Children.Add(Przycisk(T("＋ Wpis"), () => NowyWpis(), false, T("Insulina szybka lub długa, pomiar glukometrem, waga, ciśnienie – pojawia się na wykresie i w dzienniku"), Zielony, ZielonyH));
+            przy.Children.Add(Przycisk(T("⏰ Przypomnienia"), Przypomnienia_Okno, false, T("Przypomnienia o insulinie, lekach, pomiarach i wymianie sensora")));
             przy.Children.Add(Przycisk(T("↻ Odśwież"), Odswiez, false, T("Pobierz odczyt teraz (zwykle co minutę sam)")));
             przy.Children.Add(Przycisk(T("👤 Konto"), () => { if (MessageBox.Show(win, T("Wylogować z LibreLinkUp na tym komputerze? Program poprosi o e-mail i hasło."), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) { Dane.Haslo = null; win.Hide(); wid?.Close(); wid = null; zegar?.Stop(); Powitanie(); } }, false, T("Zmień konto LibreLinkUp")));
             pr.Children.Add(przy);
@@ -294,7 +297,7 @@ namespace VelivoGlukoza
             Pole(2, 0, T("W normie (TIR)"), Math.Round(tir) + " %", tir >= 70 ? Ok : Hi); Pole(2, 1, T("Zmienność (CV)"), Math.Round(100 * sd / avg) + " %", sd / avg <= 0.36 ? Fg : Hi);
         }
 
-        void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres)); }
+        void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
         TextBlock wW, wS, wJ;
@@ -343,7 +346,7 @@ namespace VelivoGlukoza
             if (wid == null || wW == null) return;
             if (ost?.Mg is double mg) { var c = Kolor(mg); int tr = Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
-            bool alarm = ost?.Mg is double m2 && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
+            bool alarm = (ost?.Mg is double m2 && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko)) || PrzypominaTeraz;   // przy alarmie liczba miga
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
             else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }
         }

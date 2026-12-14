@@ -282,11 +282,11 @@ namespace VelivoSchowek
         }
         static Border Kafel() => new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
 
-        TabControl zakladki; Border hero; TextBlock hT, hD; Border pasek, pasekTlo; FrameworkElement kolko; StackPanel foldery, transfery, zapr, schLista; UniformGrid urz; ScrollViewer urzSv; TextBlock urzSum, urzWiecej; TextBox urzSzukaj; string urzSumSig; TextBox szukaj; WrapPanel parBox; string filtr = "all";
+        TabControl zakladki; Border hero; TextBlock hT, hD; Border pasek, pasekTlo; FrameworkElement kolko; StackPanel foldery, transfery, zapr, schLista; UniformGrid urz; ScrollViewer urzSv; TextBlock urzWiecej; WrapPanel urzSum; TextBox urzSzukaj; string urzSumSig; TextBox szukaj; WrapPanel parBox; string filtr = "all";
         void Zbuduj()
         {
             var wa = SystemParameters.WorkArea;
-            win = new Window { Title = Tr("Velivo Schowek"), Width = Math.Min(900, wa.Width - 40), Height = Math.Min(760, wa.Height - 40), MinWidth = 600, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
+            win = new Window { Title = Tr("Velivo Schowek"), Width = Math.Min(964, wa.Width - 20), Height = Math.Min(890, wa.Height - 20), MinWidth = 600, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
             try { using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(Program.ExePath)) win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
             var root = new DockPanel { Margin = new Thickness(16) };
@@ -307,7 +307,7 @@ namespace VelivoSchowek
             var hd = new DockPanel(); DockPanel.SetDock(ring, Dock.Left); hd.Children.Add(ring); hd.Children.Add(hs);
             hero = new Border { Background = Card, CornerRadius = new CornerRadius(9), Padding = new Thickness(12), Margin = new Thickness(0, 10, 0, 8), Child = hd }; top.Children.Add(hero);
             // 💻 moje urządzenia (wariant A z makiety): licznik, siatka kafelków - widać 2 rzędy, reszta przewijana kółkiem w ramce; ten komputer i przesyłające na początku
-            urzSum = Txt("", 13, Fg, true); urzSum.VerticalAlignment = VerticalAlignment.Center;
+            urzSum = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             urzSzukaj = new TextBox { Width = 190, Visibility = Visibility.Collapsed, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), ToolTip = Tr("🔍 Szukaj urządzenia po nazwie") };
             urzSzukaj.TextChanged += (s, e) => { sigU = null; Odswiez(); };
             var uh = new DockPanel { Margin = new Thickness(0, 0, 0, 6) }; DockPanel.SetDock(urzSzukaj, Dock.Right); uh.Children.Add(urzSzukaj); uh.Children.Add(urzSum);
@@ -316,7 +316,7 @@ namespace VelivoSchowek
             urzSv.SizeChanged += (s, e) => { int k = Math.Max(3, (int)(urzSv.ActualWidth / 200)); if (urz.Columns != k) urz.Columns = k; UrzWiecej(); };
             urzSv.ScrollChanged += (s, e) => UrzWiecej();
             urzWiecej = Txt("", 11, Dim); urzWiecej.Visibility = Visibility.Collapsed; urzWiecej.Cursor = System.Windows.Input.Cursors.Hand; urzWiecej.MouseLeftButtonUp += (s, e) => urzSv.ScrollToVerticalOffset(urzSv.VerticalOffset + KafelH + 8);
-            top.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 0, 8), Children = { uh, urzSv, urzWiecej } });
+            top.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x99, 0x0F, 0x12, 0x23)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10, 4, 6), Margin = new Thickness(0, 0, 0, 8), Child = new StackPanel { Children = { uh, urzSv, urzWiecej } } });   // ramka jak w makiecie
             parBox = new WrapPanel(); top.Children.Add(parBox);
             // 📊 kafelki jak w makiecie: stan, pliki i miejsce, w drodze (prędkość, czas do końca)
             var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg); top.Children.Add(KartaInternet());
@@ -451,10 +451,10 @@ namespace VelivoSchowek
                 UrzWiecej();
             }
             { int on0 = lista.Count(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50), tx0 = lista.Count(u => tr.Any(x => x.Kto == u.Nazwa)), off0 = lista.Count - on0; var ss = (lista.Count + 1) + "|" + on0 + "|" + tx0;
-              if (ss != urzSumSig) { urzSumSig = ss; urzSum.Inlines.Clear(); urzSum.Inlines.Add(new System.Windows.Documents.Run(Tr("💻 Moje urządzenia: ") + (lista.Count + 1) + "     "));
-                urzSum.Inlines.Add(new System.Windows.Documents.Run("● " + Tr("działa ") + (on0 + 1) + "     ") { Foreground = Ok, FontWeight = FontWeights.Normal });
-                if (tx0 > 0) urzSum.Inlines.Add(new System.Windows.Documents.Run("⇅ " + Tr("przesyła ") + tx0 + "     ") { Foreground = Blue, FontWeight = FontWeights.Normal });
-                if (off0 > 0) urzSum.Inlines.Add(new System.Windows.Documents.Run("○ " + Tr("wyłączone ") + off0) { Foreground = Dim, FontWeight = FontWeights.Normal }); } }
+              if (ss != urzSumSig) { urzSumSig = ss; urzSum.Children.Clear(); var hh = Txt(Tr("💻 Moje urządzenia: ") + (lista.Count + 1), 14, Fg, true); hh.Margin = new Thickness(0, 0, 14, 0); hh.VerticalAlignment = VerticalAlignment.Center; urzSum.Children.Add(hh);
+                urzSum.Children.Add(Pastylka("● " + Tr("działa ") + (on0 + 1), Ok));
+                if (tx0 > 0) urzSum.Children.Add(Pastylka("⇅ " + Tr("przesyła ") + tx0, Blue));
+                if (off0 > 0) urzSum.Children.Add(Pastylka("○ " + Tr("wyłączone ") + off0, Dim)); } }
             if (chipy.TryGetValue(Siec.MojaNazwa, out var ja)) { var wys = tr.Where(x => x.Wysylam).ToList(); var pob = tr.Where(x => !x.Wysylam).ToList(); ja.Text = !Siec.MaKlucz ? Tr("niesparowany") : pob.Count > 0 ? Tr("⬇ pobiera") : wys.Count > 0 ? Tr("⬆ wysyła") : Tr("✓ działa"); ja.Foreground = !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok; KafelStan(Siec.MojaNazwa, !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok, tr.Count > 0, r > 0 ? (int)(z * 100 / r) : 0); }
             foreach (var u in lista)
                 if (chipy.TryGetValue(u.Nazwa, out var tb))
@@ -661,6 +661,7 @@ namespace VelivoSchowek
             var b = new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 5), Margin = new Thickness(0, 0, 8, 8), Height = KafelH, Opacity = op, BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Child = new StackPanel { Children = { nz, sub, p } } };
             kafle[klucz] = (b, k, a, z, p); return b;
         }
+        static Border Pastylka(string t, Brush c) => new Border { Background = B(0x22, 0x28, 0x3A), CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Child = Txt(t, 12, c) };
         // kafelek: kolor kropki jak stan, przesyłanie = niebieska ramka i pasek postępu
         void KafelStan(string klucz, Brush c, bool ruch, int pct)
         {

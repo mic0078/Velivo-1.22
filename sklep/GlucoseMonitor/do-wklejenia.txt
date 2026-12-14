@@ -18,6 +18,13 @@ Historia i raporty:
 • Raport dla lekarza w PDF (po polsku albo angielsku): karty wyników, wykresy, profil dobowy, średnie 3-godzinne i automatyczna analiza z zaleceniami. Do tego zapis w HTML i CSV (Excel).
 • Kopia zapasowa historii i przywracanie jednym kliknięciem.
 
+Dzienniczek i przypomnienia:
+• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z godziną, na wykresie i w raporcie; pomyłkę usuniesz jednym kliknięciem.
+• Insulina aktywna: ile insuliny jeszcze działa i do kiedy – z wartości orientacyjnych, które zmieniasz na swoje.
+• Przypomnienia o insulinie i lekach: kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz.
+• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni wcześniej, dzień wcześniej i w dniu końca.
+• Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości.
+
 Prywatność: e-mail i hasło do LibreLinkUp są zaszyfrowane na Twoim komputerze (Windows DPAPI) i trafiają tylko do LibreLinkUp. Historia zostaje na Twoim komputerze. Program nie ma własnego serwera, nie ma konta Velivo i nie zbiera żadnych danych.
 
 Język: polski i angielski – przełącznik w programie.
@@ -36,6 +43,9 @@ Alarmy przy niskiej i wysokiej glukozie
 Historia z 90 dni: wykres, czas w normie, eHbA1c, zmienność
 Profil dobowy (AGP) i średnie godzinowe
 Raport dla lekarza w PDF z analizą i zaleceniami
+Dzienniczek: insulina, glukometr, waga, ciśnienie – na wykresie
+Przypomnienia o insulinie i lekach z potwierdzeniem przyjęcia
+Insulina aktywna i czas do końca pracy sensora
 Zapis do CSV i HTML, kopia zapasowa historii
 Bez serwera pośredniczącego, dane tylko na Twoim komputerze
 
@@ -70,6 +80,13 @@ History and reports:
 • A PDF report for your doctor (in English or Polish): result cards, charts, daily profile, 3-hour averages and an automatic analysis with recommendations. Plus export to HTML and CSV (Excel).
 • History backup and restore with one click.
 
+Diary and reminders:
+• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with time, on the chart and in the report; delete a mistake with one click.
+• Active insulin: how much insulin is still working and until when – from indicative values that you change to your own.
+• Insulin and medicine reminders: several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm.
+• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before, a day before and on the last day.
+• A reading older than 15 minutes is marked – no alarms on an outdated value.
+
 Privacy: your LibreLinkUp e-mail and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp. Your history stays on your computer. The app has no server of its own, no Velivo account and collects no data.
 
 Language: English and Polish – switch inside the app.
@@ -88,6 +105,9 @@ Low and high glucose alarms
 90-day history: chart, time in range, eHbA1c, variability
 Daily profile (AGP) and hourly averages
 PDF report for your doctor with analysis and recommendations
+Diary: insulin, glucometer, weight, blood pressure – on the chart
+Insulin and medicine reminders with confirmation
+Active insulin and time left on the sensor
 Export to CSV and HTML, history backup
 No relay server, data stays on your computer
 

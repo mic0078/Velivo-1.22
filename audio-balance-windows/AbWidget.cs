@@ -61,8 +61,9 @@ namespace Velivo
             Point Pk(double deg) { double rr = deg * Math.PI / 180; return new Point(50 + 40 * Math.Sin(rr), 50 - 40 * Math.Cos(rr)); }
             var torF = new PathFigure { StartPoint = Pk(-lim), IsClosed = false, IsFilled = false }; torF.Segments.Add(new ArcSegment(Pk(lim), new Size(40, 40), 0, lim > 90, SweepDirection.Clockwise, true));
             c.Children.Add(new Path { Data = new PathGeometry(new[] { torF }), Stroke = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            var lukG = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(50, 10) };   // od środka (ciemniejszy fiolet) do końca łuku (jasny turkus) – w prawo i w lewo tak samo
             var seg = new ArcSegment { Size = new Size(40, 40) }; var fig = new PathFigure { StartPoint = new Point(50, 10), IsClosed = false, IsFilled = false }; fig.Segments.Add(seg);
-            var luk = new Path { Data = new PathGeometry(new[] { fig }), Stroke = new LinearGradientBrush(Color.FromRgb(0x2E, 0xD3, 0xC6), Color.FromRgb(0x7C, 0x5C, 0xFF), 0), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            var luk = new Path { Data = new PathGeometry(new[] { fig }), Stroke = lukG, StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x2E, 0xD3, 0xC6), BlurRadius = 7, ShadowDepth = 0, Opacity = 0.9 } };
             c.Children.Add(luk);
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
@@ -81,7 +82,7 @@ namespace Velivo
             {
                 luk.Visibility = widac ? Visibility.Visible : Visibility.Hidden; if (!widac) return;
                 double kat = Math.Max(-lim, Math.Min(lim, db * 10)); if (Math.Abs(kat) < 0.6) kat = kat < 0 ? -0.6 : 0.6;   // + w prawo, − w lewo; 10° na dB; przy 0 – sama kropka
-                double rad = kat * Math.PI / 180; seg.Point = new Point(50 + 40 * Math.Sin(rad), 50 - 40 * Math.Cos(rad)); seg.SweepDirection = kat > 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
+                double rad = kat * Math.PI / 180; seg.Point = new Point(50 + 40 * Math.Sin(rad), 50 - 40 * Math.Cos(rad)); seg.SweepDirection = kat > 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise; lukG.EndPoint = seg.Point;
             }
             void Rozmiar(double ns)
             {

@@ -1,12 +1,23 @@
 ﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance, Schowek)
+# Same opisy i obrazy (bez budowy): .\zbuduj-sklep.ps1 -Program Schowek -Materialy
 # Wynik: build\sklep\<Program>\Velivo-<Program>-<wersja>.msix - ten plik wysyłasz w Partner Center (sklep sam go podpisuje).
 # Tożsamość pakietu (Partner Center → Product management → Product identity) w sklep\<Program>\tozsamosc.txt:
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+
+# opisy i obrazy do Store listings -> Velivo-wydania\Sklep\<Program> (przy -Materialy same one, bez budowy paczki)
+function Materialy {
+    if (-not $Wydania -or -not (Test-Path (Split-Path $Wydania -Qualifier))) { Write-Host "Brak dysku folderu wydań ($Wydania) – materiały nie skopiowane." -ForegroundColor Yellow; return }
+    $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
+    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | Copy-Item -Destination $dst -Force
+    if (Test-Path "sklep\$Program\obrazy-sklep") { Copy-Item "sklep\$Program\obrazy-sklep" $dst -Recurse -Force }   # logo, grafiki i zrzuty ekranu
+    Write-Host "Opisy i obrazy: $dst" -ForegroundColor Green
+}
+if ($Materialy) { Materialy; return }
 
 $plik = "sklep\$Program\tozsamosc.txt"
 if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }
@@ -47,10 +58,9 @@ Write-Host "Gotowe: $msix" -ForegroundColor Green
 if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny folder każdej aplikacji do sklepu: pakiet + opis
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
     Copy-Item $msix $dst -Force
-    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | Copy-Item -Destination $dst -Force
-    if (Test-Path "sklep\$Program\obrazy-sklep") { Copy-Item "sklep\$Program\obrazy-sklep" $dst -Recurse -Force }   # logo i grafiki do Store listings
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }
+Materialy
 if (-not $Wyslij) { Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages (albo uruchom z -Wyslij)." -ForegroundColor Green; return }
 
 # wysyłka: oficjalne Microsoft Store CLI (msstore); logowanie raz: msstore reconfigure (dane z Partner Center → Account settings → User management → Azure AD applications)

@@ -323,7 +323,7 @@ namespace VelivoGlukoza
         void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
-        TextBlock wW, wS, wJ;
+        TextBlock wW, wS, wJ, wP;
         void Widzet()
         {
             Dane.Put("widzet", "1");
@@ -337,6 +337,8 @@ namespace VelivoGlukoza
             var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 } };
             r.Children.Add(wW); r.Children.Add(wS); r.Children.Add(wJ);
             var vb = new Viewbox { Width = 88, Height = 26, Child = r }; Canvas.SetLeft(vb, 6); Canvas.SetTop(vb, 5); c.Children.Add(vb);
+            wP = new TextBlock { Text = "⏰", FontSize = 7, Visibility = Visibility.Collapsed, Foreground = new LinearGradientBrush(Color.FromRgb(0x9B, 0x82, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0), ToolTip = T("Przypomnienie czeka na potwierdzenie") };   // przypomnienie: mała ikona nad jednostką
+            Canvas.SetTop(wP, 0.5); c.Children.Add(wP);
             wid.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             wid.ToolTip = T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
             Velivo.WidzetMagnes.Podlacz(wid, (l, t) => { Dane.PutNum("widzet-x", l); Dane.PutNum("widzet-y", t); }, Pokaz);
@@ -369,7 +371,13 @@ namespace VelivoGlukoza
             if (wid == null || wW == null) return;
             if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
-            bool alarm = (ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko)) || PrzypominaTeraz;   // przy alarmie liczba miga
+            bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
+            if (wP != null && wJ.IsLoaded) Canvas.SetLeft(wP, Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 3.5)));   // nad środkiem jednostki
+            if (wP != null && PrzypominaTeraz != (wP.Visibility == Visibility.Visible))   // przypomnienie: ikona nad jednostką miga delikatnie
+            {
+                if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wP.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.95, 0.25, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }); }
+                else { wP.BeginAnimation(UIElement.OpacityProperty, null); wP.Visibility = Visibility.Collapsed; }
+            }
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
             else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }
         }

@@ -1,7 +1,7 @@
 ==== POLISH (Poland) ====
 
 [Description]
-Program, jakiego brakowało w Windows. Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
+Program, jakiego brakowało w Windows. Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows, a do tego prowadzi dzienniczek cukrzyka: insulina, glukometr, waga, ciśnienie i przypomnienia o lekach – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
 
 Glukoza zawsze na oku:
 • Aktualny odczyt nawet co 30 sekund (odświeżanie ustawiasz sam), strzałka trendu i prognoza na 15 minut.
@@ -34,7 +34,13 @@ Wymagania: konto LibreLinkUp połączone z osobą noszącą sensor FreeStyle Lib
 Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytnika, aplikacji producenta sensora ani porady lekarza. Nie podejmuj decyzji o leczeniu wyłącznie na podstawie tego programu. Program nie jest powiązany z firmą Abbott; FreeStyle Libre, LibreLink i LibreLinkUp są znakami towarowymi Abbott.
 
 [What's new]
-Pierwsze wydanie w Microsoft Store.
+Nowe w tej wersji:
+• Dzienniczek: insulina szybka i długa, pomiar glukometrem, waga i ciśnienie – na wykresie, w dzienniku i w raporcie dla lekarza.
+• Insulina aktywna – ile jeszcze działa i do kiedy.
+• Przypomnienia o insulinie i lekach – dawka liczy się dopiero po potwierdzeniu „Przyjęte”.
+• Sensor: dzień pracy, czas do końca i powiadomienie 2 dni, dzień i w dniu końca; rozpoznaje sensor 15-dniowy.
+• Widżet: spokojny znak przypomnienia i znak końca pracy sensora.
+• Odczyt starszy niż 15 minut oznaczony – bez alarmów na nieaktualnej wartości.
 
 [Product features - każda linia osobno]
 Odczyt glukozy nawet co 30 sekund z trendem i prognozą na 15 minut
@@ -50,7 +56,7 @@ Zapis do CSV i HTML, kopia zapasowa historii
 Bez serwera pośredniczącego, dane tylko na Twoim komputerze
 
 [Short description]
-Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt nawet co 30 sekund, alarmy, widżet, historia 90 dni i raport PDF dla lekarza.
+Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt nawet co 30 sekund, alarmy, widżet, dzienniczek z insuliną, przypomnienia o lekach, historia 90 dni i raport PDF dla lekarza.
 
 [Search terms - każde osobno]
 glukoza
@@ -63,7 +69,7 @@ CGM
 ==== ENGLISH (United States) ====
 
 [Description]
-The app Windows was missing. Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
+The app Windows was missing. Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop, and keeps a diabetes diary too: insulin, glucometer, weight, blood pressure and medicine reminders – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
 
 Your glucose at a glance:
 • The current reading as often as every 30 seconds (you set the refresh), a trend arrow and a 15-minute forecast.
@@ -96,7 +102,13 @@ Requirements: a LibreLinkUp account connected to the person wearing the FreeStyl
 Important: Velivo Glucose Monitor is not a medical device and does not replace the reader, the sensor manufacturer's app or medical advice. Do not make treatment decisions based solely on this app. The app is not affiliated with Abbott; FreeStyle Libre, LibreLink and LibreLinkUp are trademarks of Abbott.
 
 [What's new]
-First release in the Microsoft Store.
+New in this version:
+• Diary: rapid and long-acting insulin, glucometer readings, weight and blood pressure – on the chart, in the log and in the doctor report.
+• Active insulin – how much is still working and until when.
+• Insulin and medicine reminders – a dose counts only after you confirm “Taken”.
+• Sensor: day of wear, time left and notices 2 days, 1 day before and on the last day; recognises 15-day sensors.
+• Widget: a calm reminder sign and a sensor-ending sign.
+• A reading older than 15 minutes is marked – no alarms on an outdated value.
 
 [Product features - one per line]
 Glucose readings as often as every 30 seconds with trend and 15-minute forecast
@@ -112,7 +124,7 @@ Export to CSV and HTML, history backup
 No relay server, data stays on your computer
 
 [Short description]
-Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: readings as often as every 30 seconds, alarms, widget, 90-day history and a PDF report for your doctor.
+Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: readings as often as every 30 seconds, alarms, widget, insulin diary, medicine reminders, 90-day history and a PDF report for your doctor.
 
 [Search terms - one each]
 glucose

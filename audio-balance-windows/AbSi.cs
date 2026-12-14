@@ -12,6 +12,7 @@ namespace Velivo
     public sealed class AbSi
     {
         public enum Rodzaj { Brak, Cisza, Mowa, Muzyka, Efekty }
+        double poziom = -100;   // typowy poziom tego, co gra (dBFS) - odniesienie dla ciszy
         const int R = 32768, Okno = 24000, Ramka = 320;   // 16 kHz: pierścień ~2 s, okno 1,5 s, ramka 20 ms
         readonly float[] pier = new float[R]; long zap; float acc; int dz;   // zap - ile próbek zapisano (pisze tylko wątek dźwięku)
         readonly float[] okno = new float[Okno]; readonly double[] F = new double[NC]; readonly double[] rms = new double[Okno / Ramka], zcr = new double[Okno / Ramka];
@@ -135,7 +136,8 @@ namespace Velivo
                 sw.Restart();
                 for (int i = 0; i < Okno; i++) okno[i] = pier[(z - Okno + i) & (R - 1)];
                 Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
-                if (!ok) { r = Rodzaj.Cisza; p = 100; }
+                if (ok) poziom = poziom < -90 ? db : poziom + (db - poziom) * (db > poziom ? 0.05 : 0.002);   // poziom tego filmu: rośnie w ok. 2 s, opada powoli (przerwy go nie zaniżają)
+                if (!ok || db < poziom - 25) { r = Rodzaj.Cisza; p = 100; }   // cisza = dużo ciszej niż ten film (nie stały próg - bardzo cicho nagrany film to nie cisza)
                 else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka, db);
                 {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
                     int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
@@ -166,7 +168,7 @@ namespace Velivo
                 rms[f] = Math.Sqrt(e / Ramka); zcr[f] = zc / (double)Ramka; sr += rms[f]; if (rms[f] > mx) mx = rms[f];
             }
             double sred = sr / nr; db = 20 * Math.Log10(sred + 1e-9); skok = 20 * Math.Log10(mx / (sred + 1e-9) + 1e-9);
-            if (db < -55) return false;
+            if (db < -75) return false;   // cyfrowa cisza; cichy fragment względem filmu ocenia pętla SI (próg względny)
             int cich = 0; double zs = 0, zq = 0, zn = 0, ls = 0, lq = 0;
             for (int f = 0; f < nr; f++)
             {

@@ -142,7 +142,7 @@ namespace Velivo
             { "📊 Średnie godzinowe", "📊 Hourly averages" },
             { "📓 Dziennik", "📓 Log" },
             { "🕒 Profil dobowy (AGP)", "🕒 Daily profile (AGP)" },
-            { "🩺 Raport dla lekarza (PDF)", "🩺 Report for your doctor (PDF)" },
+            { "📄 Raport dla lekarza (PDF)", "📄 Report for your doctor (PDF)" },
             { "Odświeżanie (sekundy)", "Refresh (seconds)" },
             { "Co ile sekund pobierać odczyt z LibreLinkUp (najmniej 30; sensor podaje nowy odczyt co minutę)", "How often to fetch a reading from LibreLinkUp, in seconds (at least 30; the sensor gives a new reading every minute)" },
             { "Dane pacjenta do raportu", "Patient data for the report" },

@@ -1,11 +1,11 @@
-﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance, Schowek)
+﻿# Pakiet MSIX do Microsoft Store: .\zbuduj-sklep.ps1 -Program EchoSync   (albo AudioBalance, Schowek, GlucoseMonitor)
 # Same opisy i obrazy (bez budowy): .\zbuduj-sklep.ps1 -Program Schowek -Materialy
 # Wynik: build\sklep\<Program>\Velivo-<Program>-<wersja>.msix - ten plik wysyłasz w Partner Center (sklep sam go podpisuje).
 # Tożsamość pakietu (Partner Center → Product management → Product identity) w sklep\<Program>\tozsamosc.txt:
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -33,6 +33,7 @@ $cel = "build\sklep\$Program"; $pliki = "$cel\pliki"
 if (Test-Path $pliki) { Remove-Item $pliki -Recurse -Force }
 Write-Host "1/3 Budowa $Program..." -ForegroundColor Cyan
 if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }
+elseif ($Program -eq 'GlucoseMonitor') { dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }

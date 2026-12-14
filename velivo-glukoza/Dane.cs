@@ -89,10 +89,27 @@ namespace VelivoGlukoza
                 if (znane == null) { znane = new HashSet<string>(); foreach (var o in Historia(TimeSpan.FromDays(3650))) znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm")); }
                 var sb = new StringBuilder(); int n = 0;
                 foreach (var o in l.OrderBy(x => x.Ts)) if (znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm"))) { n++; sb.Append("{\"ts\":\"" + o.Ts.ToString("yyyy-MM-ddTHH:mm:ss") + "\",\"mgdl\":" + Math.Round(o.Mg, 1).ToString(CultureInfo.InvariantCulture) + ",\"trend\":" + o.Trend + "}\n"); }
-                if (sb.Length > 0) File.AppendAllText(PlikHist, sb.ToString(), new UTF8Encoding(false));
+                if (sb.Length > 0) lock (Zamek) File.AppendAllText(PlikHist, sb.ToString(), new UTF8Encoding(false));
                 return n;
             }
             catch (Exception ex) { Log("historia: " + ex.Message); return 0; }
+        }
+        // 🗓 historia tylko z ostatnich 90 dni: starsze odczyty usuwane przy starcie i raz na dobę (plik nie rośnie bez końca)
+        internal const int DniHistorii = 90; static readonly object Zamek = new object();   // dopisywanie i porządki nigdy naraz
+        internal static void Przytnij()
+        {
+            try
+            {
+                lock (Zamek)
+                {
+                if (!File.Exists(PlikHist)) return; var gr = DateTime.Now.AddDays(-DniHistorii).ToString("yyyy-MM-ddTHH:mm:ss"); var zost = new List<string>(); int usun = 0;
+                foreach (var l in File.ReadLines(PlikHist)) { int i = l.IndexOf("\"ts\":\"", StringComparison.Ordinal); if (i >= 0 && l.Length >= i + 25 && string.CompareOrdinal(l, i + 6, gr, 0, 19) < 0) usun++; else if (l.Length > 0) zost.Add(l); }
+                if (usun == 0) return;
+                File.WriteAllLines(PlikHist + ".tmp", zost, new UTF8Encoding(false)); File.Replace(PlikHist + ".tmp", PlikHist, null);
+                Log("historia: usunięto " + usun + " odczytów starszych niż " + DniHistorii + " dni");
+                }
+            }
+            catch (Exception ex) { Log("historia (porządki): " + ex.Message); }
         }
         internal static List<Odczyt> Historia(TimeSpan ile, string plik = null)
         {

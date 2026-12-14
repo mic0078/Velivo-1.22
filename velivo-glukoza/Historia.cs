@@ -31,7 +31,7 @@ namespace VelivoGlukoza
             try { hist.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
             hist.Closed += (s, e) => { hist = null; histWsz = null; };
             histKoniec = DateTime.Today.AddDays(1); HistPokaz(); hist.Show();
-            try { var l = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(3660))); if (hist == null) return; histWsz = l; HistPokaz(); }
+            try { var l = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); if (hist == null) return; histWsz = l; HistPokaz(); }
             catch (Exception ex) { Dane.Log("historia: " + ex.Message); }
         }
 
@@ -49,11 +49,12 @@ namespace VelivoGlukoza
             var eks = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(eks, Dock.Right);
             eks.Children.Add(Przycisk(T("⬇ CSV"), () => Eksport("csv"), false, T("Odczyty z wybranego okresu do pliku CSV (Excel)")));
             eks.Children.Add(Przycisk(T("⬇ HTML"), () => Eksport("html"), false, T("Raport z wybranego okresu do otwarcia w przeglądarce")));
-            var pdf = Przycisk(T("🩺 Raport dla lekarza (PDF)"), () => Eksport("pdf"), true, T("Podsumowanie, wykres, profil dobowy, średnie godzinowe i dni z wybranego okresu – gotowe do wydruku")); pdf.Margin = new Thickness(0); eks.Children.Add(pdf);
+            var pdf = Przycisk(T("📄 Raport dla lekarza (PDF)"), () => Eksport("pdf"), true, T("Podsumowanie, wykres, profil dobowy, średnie godzinowe i dni z wybranego okresu – gotowe do wydruku")); pdf.Margin = new Thickness(0); eks.Children.Add(pdf);
             gora.Children.Add(eks);
             var lewo = new StackPanel { Orientation = Orientation.Horizontal };
             lewo.Children.Add(Wybor(new[] { T("1 dzień"), T("7 dni"), T("14 dni"), T("30 dni"), T("90 dni") }, Array.IndexOf(HistOpcje, histDni), i => { histDni = HistOpcje[i]; histKoniec = DateTime.Today.AddDays(1); HistPokaz(); }));
-            var wstecz = Przycisk("◀", () => { histKoniec = histKoniec.AddDays(-histDni); HistPokaz(); }, false, T("Wcześniejszy okres")); wstecz.Margin = new Thickness(12, 0, 6, 0);
+            bool poczatek = od <= DateTime.Today.AddDays(-Dane.DniHistorii);   // historia sięga 90 dni wstecz
+            var wstecz = Przycisk("◀", () => { if (histKoniec.AddDays(-histDni) > DateTime.Today.AddDays(1 - Dane.DniHistorii)) { histKoniec = histKoniec.AddDays(-histDni); HistPokaz(); } }, false, T("Wcześniejszy okres")); wstecz.Opacity = poczatek ? 0.35 : 1; wstecz.Margin = new Thickness(12, 0, 6, 0);
             bool koniec = histKoniec >= DateTime.Today.AddDays(1);
             var dalej = Przycisk("▶", () => { if (histKoniec < DateTime.Today.AddDays(1)) { histKoniec = histKoniec.AddDays(histDni); if (histKoniec > DateTime.Today.AddDays(1)) histKoniec = DateTime.Today.AddDays(1); HistPokaz(); } }, false, T("Późniejszy okres")); dalej.Opacity = koniec ? 0.35 : 1;
             var okres = Txt(histDni == 1 ? od.ToString("dddd, d MMMM yyyy", Kul) : od.ToString("d.MM", Kul) + " – " + doT.AddDays(-1).ToString("d.MM.yyyy", Kul), 14, Fg, true); okres.VerticalAlignment = VerticalAlignment.Center; okres.Margin = new Thickness(4, 0, 10, 0);
@@ -147,7 +148,7 @@ namespace VelivoGlukoza
             if (wsz.Count == 0) { var t = Txt(T("Za mało odczytów na profil dobowy"), 13, Dim); Canvas.SetLeft(t, 12); Canvas.SetTop(t, 10); c.Children.Add(t); return; }
             var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[0], x[6] }));
             var Y = Tlo(c, lo, hi, L, R, Gr, Bm); double X(int i) => L + (i + 0.5) / 48 * (W - L - R);
-            for (int h = 0; h <= 24; h += 3) { double x = L + h / 24.0 * (W - L - R); c.Children.Add(new Line { X1 = x, X2 = x, Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x10, 255, 255, 255)) }); var tb = Txt(h.ToString("00") + ":00", 11, Dim); tb.Width = 50; tb.TextAlignment = TextAlignment.Center; Canvas.SetLeft(tb, x - 25); Canvas.SetTop(tb, H - Bm + 4); c.Children.Add(tb); }
+            for (int h = 0; h <= 24; h += 3) { double x = L + h / 24.0 * (W - L - R); c.Children.Add(new Line { X1 = x, X2 = x, Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x10, 255, 255, 255)) }); var tb = Txt(h.ToString("00") + ":00", 11, Dim); tb.Width = 50; tb.TextAlignment = h == 24 ? TextAlignment.Right : h == 0 ? TextAlignment.Left : TextAlignment.Center; Canvas.SetLeft(tb, h == 24 ? x - 50 : h == 0 ? x : x - 25); Canvas.SetTop(tb, H - Bm + 4); c.Children.Add(tb); }
             var lb = Pedzel(Y, lo, hi);
             for (int i = 0; i < 48;)
             {
@@ -273,8 +274,8 @@ namespace VelivoGlukoza
             if (d.ShowDialog() != true) return;
             try
             {
-                string f = d.FileName; int n = await Task.Run(() => Dane.DopiszHistorie(Dane.Historia(TimeSpan.FromDays(36500), f)));
-                wykres = Dane.Historia(TimeSpan.FromHours(24)); Pokazuj(); if (hist != null) { histWsz = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(3660))); HistPokaz(); }
+                string f = d.FileName; int n = await Task.Run(() => Dane.DopiszHistorie(Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii), f)));   // tylko ostatnie 90 dni - starsze i tak by zniknęły
+                wykres = Dane.Historia(TimeSpan.FromHours(24)); Pokazuj(); if (hist != null) { histWsz = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); HistPokaz(); }
                 MessageBox.Show(n > 0 ? T("Przywrócono odczytów: ") + n : T("Wszystkie odczyty z tej kopii są już w historii."), "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex) { Dane.Log("przywracanie historii: " + ex.Message); MessageBox.Show(T("Nie udało się wczytać kopii: ") + ex.Message, "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); }

@@ -1,0 +1,111 @@
+==== POLISH (Poland) ====
+
+[Description]
+Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows – samodzielny program, bez dodatkowego serwera. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
+
+Glukoza zawsze na oku:
+• Aktualny odczyt co minutę (odświeżanie ustawiasz sam, od 30 sekund), strzałka trendu i prognoza na 15 minut.
+• Ikona przy zegarze pokazuje bieżącą wartość w kolorze zakresu: zielony – w normie, żółty – wysoko, czerwony – nisko.
+• Widżet na pulpicie – zmieniasz jego wielkość i przezroczystość.
+• Alarmy przy niskiej i wysokiej glukozie (progi ustawiasz sam): dźwięk i powiadomienie, powtarzane co 15 minut.
+• Wykres ostatnich 3, 6, 12 lub 24 godzin – linia w kolorze zakresu, wartość i godzina po najechaniu myszą.
+
+Historia i raporty:
+• Historia z ostatnich 90 dni – wykres dowolnego okresu (1, 7, 14, 30, 90 dni).
+• Statystyki: średnia, min, max, czas w normie (TIR), nisko, wysoko, eHbA1c, SD, zmienność (CV).
+• Profil dobowy (AGP) – wszystkie dni nałożone na jedną dobę: mediana i pasma 25–75 % oraz 5–95 %.
+• Średnie godzinowe i dziennik odczytów.
+• Raport dla lekarza w PDF (po polsku albo angielsku): karty wyników, wykresy, profil dobowy, średnie 3-godzinne i automatyczna analiza z zaleceniami. Do tego zapis w HTML i CSV (Excel).
+• Kopia zapasowa historii i przywracanie jednym kliknięciem.
+
+Prywatność: e-mail i hasło do LibreLinkUp są zaszyfrowane na Twoim komputerze (Windows DPAPI) i trafiają tylko do LibreLinkUp. Historia zostaje na Twoim komputerze. Program nie ma własnego serwera, nie ma konta Velivo i nie zbiera żadnych danych.
+
+Język: polski i angielski – przełącznik w programie.
+
+Wymagania: konto LibreLinkUp połączone z osobą noszącą sensor FreeStyle Libre (zaproszenie z aplikacji LibreLink).
+
+Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytnika, aplikacji producenta sensora ani porady lekarza. Nie podejmuj decyzji o leczeniu wyłącznie na podstawie tego programu. Program nie jest powiązany z firmą Abbott; FreeStyle Libre, LibreLink i LibreLinkUp są znakami towarowymi Abbott.
+
+[What's new]
+Pierwsze wydanie w Microsoft Store.
+
+[Product features - każda linia osobno]
+Odczyt glukozy co minutę z trendem i prognozą na 15 minut
+Wartość przy zegarze w kolorze zakresu i widżet na pulpicie
+Alarmy przy niskiej i wysokiej glukozie
+Historia z 90 dni: wykres, czas w normie, eHbA1c, zmienność
+Profil dobowy (AGP) i średnie godzinowe
+Raport dla lekarza w PDF z analizą i zaleceniami
+Zapis do CSV i HTML, kopia zapasowa historii
+Bez serwera pośredniczącego, dane tylko na Twoim komputerze
+
+[Short description]
+Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt co minutę, alarmy, widżet, historia 90 dni i raport PDF dla lekarza.
+
+[Search terms - każde osobno]
+glukoza
+cukrzyca
+FreeStyle Libre
+LibreLinkUp
+CGM
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop – a standalone app with no extra server. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
+
+Your glucose at a glance:
+• The current reading every minute (you set the refresh, from 30 seconds), a trend arrow and a 15-minute forecast.
+• The tray icon shows the current value in its range colour: green – in range, yellow – high, red – low.
+• A desktop widget – you choose its size and transparency.
+• Low and high glucose alarms (you set the thresholds): a sound and a notification, repeated every 15 minutes.
+• A chart of the last 3, 6, 12 or 24 hours – the line is coloured by range, hover to see the value and time.
+
+History and reports:
+• History of the last 90 days – a chart for any period (1, 7, 14, 30, 90 days).
+• Statistics: average, min, max, time in range (TIR), low, high, eHbA1c, SD, variability (CV).
+• Daily profile (AGP) – all days overlaid on one day: median and 25–75 % and 5–95 % bands.
+• Hourly averages and a reading log.
+• A PDF report for your doctor (in English or Polish): result cards, charts, daily profile, 3-hour averages and an automatic analysis with recommendations. Plus export to HTML and CSV (Excel).
+• History backup and restore with one click.
+
+Privacy: your LibreLinkUp e-mail and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp. Your history stays on your computer. The app has no server of its own, no Velivo account and collects no data.
+
+Language: English and Polish – switch inside the app.
+
+Requirements: a LibreLinkUp account connected to the person wearing the FreeStyle Libre sensor (invitation from the LibreLink app).
+
+Important: Velivo Glucose Monitor is not a medical device and does not replace the reader, the sensor manufacturer's app or medical advice. Do not make treatment decisions based solely on this app. The app is not affiliated with Abbott; FreeStyle Libre, LibreLink and LibreLinkUp are trademarks of Abbott.
+
+[What's new]
+First release in the Microsoft Store.
+
+[Product features - one per line]
+Glucose reading every minute with trend and 15-minute forecast
+Value in the tray in its range colour and a desktop widget
+Low and high glucose alarms
+90-day history: chart, time in range, eHbA1c, variability
+Daily profile (AGP) and hourly averages
+PDF report for your doctor with analysis and recommendations
+Export to CSV and HTML, history backup
+No relay server, data stays on your computer
+
+[Short description]
+Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: a reading every minute, alarms, widget, 90-day history and a PDF report for your doctor.
+
+[Search terms - one each]
+glucose
+diabetes
+FreeStyle Libre
+LibreLinkUp
+CGM
+
+
+==== Submission options → Notes for certification ====
+Velivo Glucose Monitor is a desktop (WPF, .NET Framework 4.8) app. runFullTrust is required because it is a classic desktop app (tray icon, desktop widget, startup task).
+Network: the app connects only to the LibreLinkUp API of Abbott (https://api-eu.libreview.io and the regional api-*.libreview.io host it redirects to) to sign in and download glucose readings. There is no server of ours and no Velivo account.
+Testing: the app needs a LibreLinkUp account that follows a FreeStyle Libre sensor. Test account: [WPISZ TU e-mail i hasło konta testowego LibreLinkUp]. Without an account the app shows its sign-in window (language, unit, e-mail, password).
+After signing in: the main window shows the current reading and a chart; "History and reports" opens history, AGP, hourly averages, the log and the PDF report (the PDF is printed by Microsoft Edge, which is part of Windows). The tray icon (left click) opens the window; its menu has the widget, backup and restore.
+Data is stored only on the device (package-private AppData): settings, the encrypted password (DPAPI) and the last 90 days of readings. The app is not a medical device; this is stated in the description.
+Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

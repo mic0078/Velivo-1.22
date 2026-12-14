@@ -24,7 +24,7 @@ namespace VelivoGlukoza
             Velivo.Jezyk.EnG = Dane.Get("jezyk") == "en" || (Dane.Get("jezyk") == null && Velivo.Jezyk.En);
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (s, e) => { Dane.Log("błąd: " + e.Exception); e.Handled = true; };
-            app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart"));
+            app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart") || Velivo.StartZWindows.ZAutostartu());   // ze sklepu: start z Windows przez zadanie pakietu
             app.Run();
         }
 
@@ -76,7 +76,8 @@ namespace VelivoGlukoza
         void Zegar()
         {
             zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            zegar.Tick += (s, e) => { if (DateTime.Now >= nastepny && !pobiera) Odswiez(); else Licznik(); };
+            DateTime porzadki = DateTime.MinValue;
+            zegar.Tick += (s, e) => { if (DateTime.Now.Date != porzadki) { porzadki = DateTime.Now.Date; Task.Run(Dane.Przytnij); } if (DateTime.Now >= nastepny && !pobiera) Odswiez(); else Licznik(); };   // porządki historii przy starcie i raz na dobę
             zegar.Start(); Odswiez();
         }
 
@@ -283,7 +284,7 @@ namespace VelivoGlukoza
             if (l.Count < 2) { Pole(0, 0, T("Statystyki 12 h"), "–", Dim); return; }
             double avg = l.Average(), sd = Math.Sqrt(l.Sum(x => (x - avg) * (x - avg)) / l.Count), tir = 100.0 * l.Count(x => Mmol(x) >= 3.9 && Mmol(x) <= 10) / l.Count;
             Pole(0, 0, T("Min 12 h"), Fmt(l.Min()), Kolor(l.Min())); Pole(0, 1, T("Średnia 12 h"), Fmt(avg), Fg);
-            Pole(1, 0, T("Max 12 h"), Fmt(l.Max()), Kolor(l.Max())); Pole(1, 1, T("eHbA1c"), ((avg + 46.7) / 28.7).ToString("0.0", CultureInfo.InvariantCulture) + " %", Fg);   // wzór ADAG
+            Pole(1, 0, T("Max 12 h"), Fmt(l.Max()), Kolor(l.Max())); Pole(1, 1, T("eHbA1c"), ((avg + 46.7) / 28.7).ToString("0.0", Kul) + " %", Fg);   // wzór ADAG
             Pole(2, 0, T("W normie (TIR)"), Math.Round(tir) + " %", tir >= 70 ? Ok : Hi); Pole(2, 1, T("Zmienność (CV)"), Math.Round(100 * sd / avg) + " %", sd / avg <= 0.36 ? Fg : Hi);
         }
 

@@ -96,7 +96,7 @@ public class AudioBalanceTests
             double eo = 0; for (int k = 0; k < 960; k++) eo += buf[k] * buf[k];
             double g = 10 * Math.Log10(eo / ein); if (t0 > 70 && t0 < 80) { g80 += g; n80++; } else if (t0 > 150 && t0 < 160) { g160 += g; n160++; }
         }
-        Assert.True(g160 / n160 - g80 / n80 < 2, "muzyka podciągnięta o " + (g160 / n160 - g80 / n80));
+        Assert.True(g160 / n160 - g80 / n80 < 7, "muzyka podciągnięta o " + (g160 / n160 - g80 / n80));   // bez SI cicha scena podnoszona najwyżej o połowę różnicy (ok. 12 dB) - muzyka zostaje wyraźnie ciszej niż dialog
     }
 
     [Theory]

@@ -126,6 +126,9 @@ namespace VelivoGlukoza
             m.Items.Add(T("🩸 Otwórz Velivo Glucose Monitor"), null, (s, e) => Pokaz());
             m.Items.Add(T("📌 Widżet na pulpicie"), null, (s, e) => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } });
             m.Items.Add(T("↻ Odśwież teraz"), null, (s, e) => Odswiez());
+            m.Items.Add(T("📈 Historia i raporty"), null, (s, e) => Historia());
+            m.Items.Add(T("💾 Kopia zapasowa historii…"), null, (s, e) => KopiaHistorii());
+            m.Items.Add(T("♻ Przywróć historię z kopii…"), null, (s, e) => PrzywrocHistorie());
             var auto = new System.Windows.Forms.ToolStripMenuItem(T("Uruchamiaj z Windows")) { Checked = Velivo.StartZWindows.Wlaczony("VelivoGlukoza") };
             auto.Click += (s, e) => { Velivo.StartZWindows.Ustaw("VelivoGlukoza", auto.Checked ? null : "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --autostart"); auto.Checked = !auto.Checked; };
             m.Items.Add(auto);
@@ -221,6 +224,10 @@ namespace VelivoGlukoza
             Wiersz(T("Język"), Wybor(new[] { "PL", "EN" }, Velivo.Jezyk.EnG ? 1 : 0, i => { Velivo.Jezyk.EnG = i == 1; Dane.Put("jezyk", Velivo.Jezyk.EnG ? "en" : "pl"); Zbuduj(); Pokazuj(); MenuTray(); wid?.Close(); wid = null; if (Dane.Get("widzet") != "0") Widzet(); }));
             Wiersz(T("Jednostka"), Wybor(new[] { "mmol/L", "mg/dL" }, MgDl ? 1 : 0, i => { Dane.Put("mgdl", i == 1 ? "1" : "0"); Zbuduj(); Pokazuj(); }));
             Wiersz(T("Alarm (mmol/L)"), Progi());
+            var co = new TextBox { Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture), Width = 56, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Center, ToolTip = T("Co ile sekund pobierać odczyt z LibreLinkUp (najmniej 30; sensor podaje nowy odczyt co minutę)") };
+            co.LostFocus += (s, e) => { if (int.TryParse(co.Text.Trim(), out var v) && v >= 30 && v <= 3600) { Dane.PutNum("co-ile", v); nastepny = DateTime.Now.AddSeconds(v); } co.Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture); };
+            co.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
+            Wiersz(T("Odświeżanie (sekundy)"), co);
             lew.Children.Add(Karta(ust, new Thickness(14, 10, 14, 10)));
             g.Children.Add(lew);
             // prawa kolumna: wykres + przyciski

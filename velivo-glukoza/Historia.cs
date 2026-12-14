@@ -129,13 +129,13 @@ namespace VelivoGlukoza
             return lb;
         }
 
-        // profil dobowy: 48 półgodzin, percentyle 5/25/50/75/95 (z sąsiednimi półgodzinami – gładko)
+        // profil dobowy: 48 półgodzin, percentyle 5/10/25/50/75/90/95 (z sąsiednimi półgodzinami – gładko)
         static double[][] Profil(List<Dane.Odczyt> p)
         {
             var kos = Enumerable.Range(0, 48).Select(_ => new List<double>()).ToArray();
             foreach (var o in p) kos[(o.Ts.Hour * 60 + o.Ts.Minute) / 30].Add(o.Mg);
             var w = new double[48][];
-            for (int i = 0; i < 48; i++) { var l = kos[(i + 47) % 48].Concat(kos[i]).Concat(kos[(i + 1) % 48]).OrderBy(x => x).ToList(); if (l.Count >= 5) w[i] = new[] { Pct(l, .05), Pct(l, .25), Pct(l, .5), Pct(l, .75), Pct(l, .95) }; }
+            for (int i = 0; i < 48; i++) { var l = kos[(i + 47) % 48].Concat(kos[i]).Concat(kos[(i + 1) % 48]).OrderBy(x => x).ToList(); if (l.Count >= 5) w[i] = new[] { Pct(l, .05), Pct(l, .1), Pct(l, .25), Pct(l, .5), Pct(l, .75), Pct(l, .9), Pct(l, .95) }; }
             return w;
         }
 
@@ -145,7 +145,7 @@ namespace VelivoGlukoza
             double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 6, Bm = 22;
             var pr = Profil(p); var wsz = pr.Where(x => x != null).ToList();
             if (wsz.Count == 0) { var t = Txt(T("Za mało odczytów na profil dobowy"), 13, Dim); Canvas.SetLeft(t, 12); Canvas.SetTop(t, 10); c.Children.Add(t); return; }
-            var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[0], x[4] }));
+            var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[0], x[6] }));
             var Y = Tlo(c, lo, hi, L, R, Gr, Bm); double X(int i) => L + (i + 0.5) / 48 * (W - L - R);
             for (int h = 0; h <= 24; h += 3) { double x = L + h / 24.0 * (W - L - R); c.Children.Add(new Line { X1 = x, X2 = x, Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x10, 255, 255, 255)) }); var tb = Txt(h.ToString("00") + ":00", 11, Dim); tb.Width = 50; tb.TextAlignment = TextAlignment.Center; Canvas.SetLeft(tb, x - 25); Canvas.SetTop(tb, H - Bm + 4); c.Children.Add(tb); }
             var lb = Pedzel(Y, lo, hi);
@@ -154,9 +154,9 @@ namespace VelivoGlukoza
                 if (pr[i] == null) { i++; continue; }
                 int j = i; while (j < 48 && pr[j] != null) j++;
                 void Pasmo(int a, int b, Color k) { var pg = new Polygon { Fill = new SolidColorBrush(k) }; for (int q = i; q < j; q++) pg.Points.Add(new Point(X(q), Y(pr[q][b]))); for (int q = j - 1; q >= i; q--) pg.Points.Add(new Point(X(q), Y(pr[q][a]))); c.Children.Add(pg); }
-                Pasmo(0, 4, Color.FromArgb(0x30, 0x7C, 0x5C, 0xFF)); Pasmo(1, 3, Color.FromArgb(0x55, 0x2E, 0xD3, 0xC6));
+                Pasmo(0, 6, Color.FromArgb(0x30, 0x7C, 0x5C, 0xFF)); Pasmo(2, 4, Color.FromArgb(0x55, 0x2E, 0xD3, 0xC6));
                 var m = new Polyline { Stroke = lb, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 9, Opacity = 0.5, Color = Color.FromRgb(0x2E, 0xD3, 0xC6) } };
-                for (int q = i; q < j; q++) m.Points.Add(new Point(X(q), Y(pr[q][2]))); c.Children.Add(m);
+                for (int q = i; q < j; q++) m.Points.Add(new Point(X(q), Y(pr[q][3]))); c.Children.Add(m);
                 i = j;
             }
         }
@@ -223,6 +223,8 @@ namespace VelivoGlukoza
             if (histWsz == null) return;
             var (od, doT) = HistOkres(); var p = histWsz.Where(x => x.Ts >= od && x.Ts < doT && x.Mg > 10).ToList();
             if (p.Count < 2) { HistInfo(T("Brak odczytów w tym okresie – nie ma czego zapisać"), Hi); return; }
+            string osoba = null; bool en = Velivo.Jezyk.EnG;
+            if (typ != "csv") { var dp = DanePacjenta(); if (dp == null) return; (osoba, en) = dp.Value; }
             var dlg = new Microsoft.Win32.SaveFileDialog { FileName = T("glukoza ") + od.ToString("yyyy-MM-dd") + (histDni > 1 ? "_" + doT.AddDays(-1).ToString("yyyy-MM-dd") : "") + "." + typ, Filter = typ.ToUpperInvariant() + "|*." + typ, InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (dlg.ShowDialog(hist) != true) return;
             string f = dlg.FileName;
@@ -231,7 +233,7 @@ namespace VelivoGlukoza
                 if (typ == "csv") await Task.Run(() => File.WriteAllText(f, Csv(p), new UTF8Encoding(true)));
                 else
                 {
-                    string html = Raport(p, od, doT);
+                    string html = Raport(p, od, doT, osoba, en);
                     if (typ == "html") File.WriteAllText(f, html, new UTF8Encoding(false));
                     else
                     {
@@ -256,6 +258,28 @@ namespace VelivoGlukoza
             return sb.ToString();
         }
 
+        // 💾 kopia zapasowa historii (ten sam plik .jsonl co dawny Glucose Monitor) i przywracanie – łączy z obecną historią, bez powtórek
+        void KopiaHistorii()
+        {
+            if (!File.Exists(Dane.PlikHist)) { MessageBox.Show(T("Historia jest jeszcze pusta – nie ma czego zapisać."), "Velivo Glucose Monitor"); return; }
+            var d = new Microsoft.Win32.SaveFileDialog { Title = T("Zapisz kopię zapasową historii"), FileName = "glucose_backup_" + DateTime.Now.ToString("yyyyMMdd") + ".jsonl", Filter = "JSONL|*.jsonl", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+            if (d.ShowDialog() != true) return;
+            try { File.Copy(Dane.PlikHist, d.FileName, true); tray?.ShowBalloonTip(5000, "Velivo Glucose Monitor", T("Kopia historii zapisana: ") + d.FileName, System.Windows.Forms.ToolTipIcon.Info); }
+            catch (Exception ex) { Dane.Log("kopia historii: " + ex.Message); MessageBox.Show(T("Nie udało się zapisać: ") + ex.Message, "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+        async void PrzywrocHistorie()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = T("Wybierz kopię zapasową historii"), Filter = "JSONL|*.jsonl|" + T("Wszystkie pliki") + "|*.*" };
+            if (d.ShowDialog() != true) return;
+            try
+            {
+                string f = d.FileName; int n = await Task.Run(() => Dane.DopiszHistorie(Dane.Historia(TimeSpan.FromDays(36500), f)));
+                wykres = Dane.Historia(TimeSpan.FromHours(24)); Pokazuj(); if (hist != null) { histWsz = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(3660))); HistPokaz(); }
+                MessageBox.Show(n > 0 ? T("Przywrócono odczytów: ") + n : T("Wszystkie odczyty z tej kopii są już w historii."), "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex) { Dane.Log("przywracanie historii: " + ex.Message); MessageBox.Show(T("Nie udało się wczytać kopii: ") + ex.Message, "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+
         static bool Pdf(string html, string f)
         {
             string edge = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) }
@@ -269,72 +293,188 @@ namespace VelivoGlukoza
             return File.Exists(f) && new FileInfo(f).Length > 0;
         }
 
-        // 🩺 raport dla lekarza: jasny, do druku A4 – podsumowanie, czas w zakresach, wykres, profil dobowy, średnie godzinowe, dni
-        string Raport(List<Dane.Odczyt> p, DateTime od, DateTime doT)
+        // 🩺 raport dla lekarza (wzór: raport PDF dawnego Glucose Monitor): dane pacjenta, karty wyników, historia, wzorzec dobowy, średnie 3 h, percentyle, analiza kliniczna
+        (string osoba, bool en)? DanePacjenta()
         {
-            var s = Sta.Z(p); var iv = CultureInfo.InvariantCulture; string E(string t) => System.Net.WebUtility.HtmlEncode(t);
+            var w = new Window { Title = T("Dane pacjenta do raportu"), Owner = hist, WindowStartupLocation = WindowStartupLocation.CenterOwner, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
+            var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18), Width = 340 };
+            sp.Children.Add(Txt(T("Dane pacjenta do raportu"), 16, Fg, true));
+            var op = Txt(T("Imię i nazwisko pojawią się w nagłówku raportu (można zostawić puste)."), 12, Dim); op.Margin = new Thickness(0, 4, 0, 14); sp.Children.Add(op);
+            var cz = (libre.Pacjent ?? "").Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+            TextBox Pole(string n, string v) { sp.Children.Add(Txt(n, 11.5, Dim)); var t = new TextBox { Text = v ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 3, 0, 10), FontSize = 14 }; sp.Children.Add(t); return t; }
+            var im = Pole(T("Imię"), Dane.Get("raport-imie") ?? (cz.Length > 0 ? cz[0] : ""));
+            var na = Pole(T("Nazwisko"), Dane.Get("raport-nazwisko") ?? (cz.Length > 1 ? cz[1] : ""));
+            bool en = Velivo.Jezyk.EnG; var jw = new Border();
+            void Jez() => jw.Child = Wybor(new[] { "PL", "EN" }, en ? 1 : 0, i => { en = i == 1; Jez(); });
+            Jez(); var jr = new DockPanel { Margin = new Thickness(0, 2, 0, 18) }; DockPanel.SetDock(jw, Dock.Right); jr.Children.Add(jw); var jt = Txt(T("Język raportu"), 12.5, Dim); jt.VerticalAlignment = VerticalAlignment.Center; jr.Children.Add(jt); sp.Children.Add(jr);
+            bool ok = false; var przy = new StackPanel { Orientation = Orientation.Horizontal };
+            przy.Children.Add(Przycisk(T("Utwórz raport"), () => { ok = true; w.Close(); }, true)); przy.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
+            sp.Children.Add(przy); w.Content = sp;
+            w.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Enter) { ok = true; w.Close(); } else if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
+            w.Loaded += (s, e) => im.Focus(); w.ShowDialog();
+            if (!ok) return null;
+            Dane.Put("raport-imie", im.Text.Trim()); Dane.Put("raport-nazwisko", na.Text.Trim());
+            return ((im.Text.Trim() + " " + na.Text.Trim()).Trim(), en);
+        }
+
+        string Raport(List<Dane.Odczyt> p, DateTime od, DateTime doT, string osoba, bool en)
+        {
+            bool byl = Velivo.Jezyk.EnG; Velivo.Jezyk.EnG = en;   // liczby, daty i jednostki w języku raportu
+            try { return RaportHtml(p, od, doT, osoba, en); } finally { Velivo.Jezyk.EnG = byl; }
+        }
+
+        const string RTeal = "#0B3D4C", RPas = "#BFE3C5", RLo = "#B3261E", RHi = "#8A5A00";
+        static string F1(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+        string RaportHtml(List<Dane.Odczyt> p, DateTime od, DateTime doT, string osoba, bool en)
+        {
+            string L(string pl, string an) => en ? an : pl; string E(string t) => System.Net.WebUtility.HtmlEncode(t);
+            var s = Sta.Z(p); string J = Jedn; string P(double v) => v.ToString("0.#", Kul) + "%";
+            int dni = (int)Math.Round((doT - od).TotalDays); var teraz = DateTime.Now;
             var sb = new StringBuilder();
-            sb.Append("<!doctype html><html lang=\"").Append(Velivo.Jezyk.EnG ? "en" : "pl").Append("\"><meta charset=\"utf-8\"><title>").Append(E(T("Raport glukozy"))).Append("</title><style>");
-            sb.Append("@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Arial,sans-serif;color:#1d2233;margin:0;font-size:12px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:18px 0 6px;color:#4B2A6B}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #7C5CFF;padding-bottom:8px}.m{color:#5b6178}");
-            sb.Append(".g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.k{border:1px solid #dde0ea;border-radius:8px;padding:6px 8px}.k b{display:block;font-size:17px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e4e6ee;padding:3px 5px;text-align:center}th{color:#5b6178;font-weight:600}.bar{display:flex;height:22px;border-radius:6px;overflow:hidden}.bar div{color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}svg{width:100%;height:auto}.st{page-break-inside:avoid}</style><body>");
-            sb.Append("<div class=top><div><h1>").Append(E(T("Raport glukozy"))).Append("</h1><div class=m>Velivo Glucose Monitor · LibreLinkUp</div></div><div style=\"text-align:right\"><b>").Append(E(libre.Pacjent ?? "")).Append("</b><div class=m>")
-              .Append(E(od.ToString("d.MM.yyyy", Kul) + " – " + doT.AddDays(-1).ToString("d.MM.yyyy", Kul) + " · " + T("dni: ") + histDni + " · " + Jedn)).Append("</div><div class=m>").Append(E(T("utworzono ") + DateTime.Now.ToString("d.MM.yyyy HH:mm", Kul))).Append("</div></div></div>");
-            sb.Append("<h2>").Append(E(T("Podsumowanie"))).Append("</h2><div class=g>");
-            void K(string n, string v) => sb.Append("<div class=k>").Append(E(n)).Append("<b>").Append(E(v)).Append("</b></div>");
-            K(T("Średnia"), Fmt(s.Avg) + " " + Jedn); K(T("eHbA1c"), s.Hba.ToString("0.0", Kul) + " %"); K(T("W normie (3,9–10,0)"), Pr(s.Tir)); K(T("Zmienność (CV)"), Pr(s.Cv)); K(T("SD"), Fmt(s.Sd));
-            K(T("Min"), Fmt(s.Min)); K(T("Max"), Fmt(s.Max)); K(T("Nisko (< 3,9)"), Pr(s.Low + s.VLow)); K(T("Wysoko (> 10,0)"), Pr(s.High + s.VHigh)); K(T("Odczytów"), s.N.ToString(Kul));
-            sb.Append("</div><h2>").Append(E(T("Czas w zakresach"))).Append("</h2><div class=bar>");
-            foreach (var (v, k, n) in new[] { (s.VLow, "#b91c3c", T("bardzo nisko")), (s.Low, "#ef4444", T("nisko")), (s.Tir, "#22a55b", T("w normie")), (s.High, "#e0a800", T("wysoko")), (s.VHigh, "#d9480f", T("bardzo wysoko")) })
-                if (v > 0.05) sb.Append("<div style=\"width:").Append(v.ToString("0.##", iv)).Append("%;background:").Append(k).Append("\" title=\"").Append(E(n)).Append("\">").Append(v >= 6 ? E(Pr(v)) : "").Append("</div>");
-            sb.Append("</div><div class=m style=\"margin-top:4px\">").Append(E(T("bardzo nisko < 3,0 · nisko 3,0–3,9 · w normie 3,9–10,0 · wysoko 10,0–13,9 · bardzo wysoko > 13,9 mmol/L · cele: w normie > 70 %, nisko < 4 %"))).Append("</div>");
-            sb.Append("<div class=st><h2>").Append(E(T("Glukoza w okresie"))).Append("</h2>").Append(SvgOkres(p, od, doT)).Append("</div>");
-            sb.Append("<div class=st><h2>").Append(E(T("Profil dobowy (AGP)"))).Append("</h2>").Append(SvgAgp(p)).Append("<div class=m>").Append(E(T("linia – mediana · ciemniejsze pasmo – 25–75 % · jasne – 5–95 % odczytów"))).Append("</div></div>");
-            sb.Append("<div class=st><h2>").Append(E(T("Średnie godzinowe"))).Append("</h2><table><tr>");
-            for (int h = 0; h < 24; h++) sb.Append("<th>").Append(h.ToString("00")).Append("</th>");
-            sb.Append("</tr><tr>");
-            for (int h = 0; h < 24; h++) { var l = p.Where(x => x.Ts.Hour == h).ToList(); sb.Append("<td>").Append(l.Count > 0 ? E(Fmt(l.Average(x => x.Mg))) : "–").Append("</td>"); }
-            sb.Append("</tr></table></div><div class=st><h2>").Append(E(T("Dni"))).Append("</h2><table><tr><th>").Append(E(T("Dzień"))).Append("</th><th>").Append(E(T("Średnia"))).Append("</th><th>Min</th><th>Max</th><th>").Append(E(T("W normie"))).Append("</th><th>").Append(E(T("Nisko"))).Append("</th><th>").Append(E(T("Odczytów"))).Append("</th></tr>");
-            foreach (var d in p.GroupBy(x => x.Ts.Date).OrderByDescending(x => x.Key)) { var ds = Sta.Z(d.ToList()); sb.Append("<tr><td>").Append(E(d.Key.ToString("ddd d.MM.yyyy", Kul))).Append("</td><td>").Append(E(Fmt(ds.Avg))).Append("</td><td>").Append(E(Fmt(ds.Min))).Append("</td><td>").Append(E(Fmt(ds.Max))).Append("</td><td>").Append(Pr(ds.Tir)).Append("</td><td>").Append(Pr(ds.Low + ds.VLow)).Append("</td><td>").Append(ds.N).Append("</td></tr>"); }
-            sb.Append("</table></div><p class=m style=\"margin-top:16px\">").Append(E(T("Raport informacyjny z odczytów LibreLinkUp – nie zastępuje porady lekarza. eHbA1c to szacunek ze średniej glukozy (wzór ADAG), nie wynik badania krwi."))).Append("</p></body></html>");
+            sb.Append("<!doctype html><html lang=\"").Append(en ? "en" : "pl").Append("\"><meta charset=\"utf-8\"><title>").Append(E(L("Raport glikemii", "Glycemic report"))).Append("</title><style>");
+            sb.Append("@page{size:A4;margin:12mm}body{font-family:'Segoe UI',Arial,sans-serif;color:#1d2a33;margin:0;font-size:12.5px}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid ").Append(RTeal).Append(";padding-bottom:10px}");
+            sb.Append(".t{font-size:24px;font-weight:700;color:").Append(RTeal).Append("}.st{color:#4a5a63}.r{text-align:right;color:#4a5a63;font-size:11.5px;line-height:1.6}.pt{background:#E3EEF1;border-left:4px solid ").Append(RTeal).Append(";border-radius:4px;padding:10px 14px;margin:14px 0}.nm{font-size:17px;font-weight:700;color:").Append(RTeal).Append("}");
+            sb.Append(".g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k{border:1px solid #C9DDE3;border-radius:6px;text-align:center;padding:8px 4px}.k .n{font-size:10.5px;color:#4a5a63;text-transform:uppercase;letter-spacing:.5px}.k .v{font-size:19px;font-weight:700;color:").Append(RTeal).Append("}.k .u{font-size:11.5px;color:#4a5a63;font-weight:400}");
+            sb.Append("h3{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:").Append(RTeal).Append(";border-bottom:1px solid #C9DDE3;padding-bottom:4px;margin:18px 0 8px}.pn{background:#F0F5F7;border:1px solid #C9DDE3;border-radius:6px;padding:8px 10px}.sec{page-break-inside:avoid}svg{width:100%;height:auto;display:block}");
+            sb.Append(".lg{display:flex;gap:18px;font-size:11px;color:#4a5a63;margin-top:4px;flex-wrap:wrap}.lg i{display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:middle;border-radius:2px}.an p{margin:0 0 8px;line-height:1.55}.an ul{margin:0 0 8px 20px;padding:0}.ft{margin-top:14px;border-top:1px solid #C9DDE3;padding-top:6px;text-align:center;color:#8a99a3;font-size:10.5px}</style><body>");
+            sb.Append("<div class=hd><div><div class=t>Velivo Glucose Monitor</div><div class=st>").Append(E(L("Raport glikemii", "Glycemic report"))).Append("</div></div><div class=r>")
+              .Append(E(L("Wygenerowano: ", "Generated: ") + teraz.ToString("dd.MM.yyyy HH:mm"))).Append("<br>").Append(E(L("Okres: ", "Period: ") + od.ToString("dd.MM.yyyy") + " – " + doT.AddDays(-1).ToString("dd.MM.yyyy"))).Append("<br>")
+              .Append(E(dni + L(" dni • ", " days • ") + s.N + L(" odczytów", " readings"))).Append("</div></div>");
+            sb.Append("<div class=pt><div class=nm>").Append(E(string.IsNullOrEmpty(osoba) ? "—" : osoba)).Append("</div><div class=st>").Append(E(L("Jednostka: ", "Unit: ") + J + " • " + L("Norma: ", "Target range: ") + Os(MgN) + " – " + Os(MgW) + " " + J)).Append("</div></div>");
+            sb.Append("<div class=g>");
+            void K(string n, string v, string u, string kol = null) => sb.Append("<div class=k><div class=n>").Append(E(n)).Append("</div><div class=v").Append(kol != null ? " style=\"color:" + kol + "\"" : "").Append(">").Append(E(v)).Append(u.Length > 0 ? " <span class=u>" + E(u) + "</span>" : "").Append("</div></div>");
+            K(L("Średnia", "Average"), Fmt(s.Avg), J); K(L("TIR w normie", "Time in range"), P(s.Tir), "", s.Tir >= 70 ? "#2E7D4F" : RHi); K("eHbA1c", P(s.Hba), ""); K("CV%", P(s.Cv), "", s.Cv < 36 ? "#2E7D4F" : RHi);
+            K("Min", Fmt(s.Min), J, s.Min < MgN ? RLo : null); K("Max", Fmt(s.Max), J, s.Max > MgW ? RHi : null); K("SD", Fmt(s.Sd), J); K(L("Odczyty", "Readings"), s.N.ToString(Kul), "");
+            sb.Append("</div>");
+            string Lg(params (string kol, string txt, bool kropka)[] el) { var b = new StringBuilder("<div class=lg>"); foreach (var x in el) b.Append("<span><i style=\"background:").Append(x.kol).Append(x.kropka ? ";border-radius:50%;width:9px;height:9px" : "").Append("\"></i>").Append(E(x.txt)).Append("</span>"); return b.Append("</div>").ToString(); }
+            string norma = L("Norma (", "Target (") + Os(MgN) + "–" + Os(MgW) + " " + J + ")";
+            sb.Append("<div class=sec><h3>").Append(E(L("Historia glukozy", "Glucose history"))).Append("</h3><div class=pn>").Append(SvgHistoria(p, od, doT)).Append(Lg((RTeal, L("Odczyty glukozy", "Glucose readings"), false), (RPas, norma, false), (RLo, L("Hipoglikemia", "Hypoglycemia"), true), (RHi, L("Hiperglikemia", "Hyperglycemia"), true))).Append("</div></div>");
+            sb.Append("<div class=sec><h3>").Append(E(L("Wzorzec dobowy (AGP)", "Daily pattern (AGP)"))).Append("</h3><div class=pn>").Append(SvgGodziny(p)).Append(Lg((RTeal, L("Średnia godzinowa", "Hourly average"), false), (RPas, L("Norma", "Target"), false), ("#E8F3EB;border:1px solid #6E9A86", L("Słupki: zakres min–max w godzinie", "Bars: min–max range per hour"), false))).Append("</div></div>");
+            sb.Append("<div class=sec><h3>").Append(E(L("Średnie stężenie glukozy (przedziały 3 h)", "Average glucose (3-hour intervals)"))).Append("</h3><div class=pn>").Append(Svg3h(p)).Append(Lg((RPas, norma.Replace(L("Norma", "Target"), L("W normie", "In range")), false), (RLo, L("Poniżej normy", "Below range"), true), (RHi, L("Powyżej normy", "Above range"), true))).Append("</div></div>");
+            sb.Append("<div class=sec><h3>").Append(E(L("Wzorzec dobowy glukozy (percentyle)", "Daily glucose pattern (percentiles)"))).Append("</h3><div class=pn>").Append(SvgPercentyle(p)).Append(Lg(("#D3E3E8", L("Percentyl 10–90", "Percentile 10–90"), false), ("#9FBCC6", L("Percentyl 25–75 (IQR)", "Percentile 25–75 (IQR)"), false), (RTeal, L("Mediana (percentyl 50)", "Median (50th percentile)"), false))).Append("</div></div>");
+            sb.Append("<div class=sec><h3>").Append(E(L("Analiza kliniczna", "Clinical analysis"))).Append("</h3><div class=\"pn an\">").Append(Analiza(p, s, dni, en)).Append("</div></div>");
+            sb.Append("<div class=ft>Velivo Glucose Monitor • ").Append(E(teraz.ToString("dd.MM.yyyy HH:mm"))).Append(string.IsNullOrEmpty(osoba) ? "" : " • " + E(osoba)).Append("</div></body></html>");
             return sb.ToString();
         }
 
-        // wykresy do raportu (SVG, jasne tło)
-        static void SvgTlo(StringBuilder sb, double lo, double hi, Func<double, double> Y, double W, double L, double R)
+        // analiza kliniczna – te same progi i zdania co raport dawnego Glucose Monitor (PL / EN)
+        static string Analiza(List<Dane.Odczyt> p, Sta s, int dni, bool en)
         {
-            string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-            void Pas(double a, double b, string k) { double y1 = Y(Math.Min(b, hi)), y2 = Y(Math.Max(a, lo)); if (y2 - y1 > 0.5) sb.Append("<rect x=\"").Append(F(L)).Append("\" y=\"").Append(F(y1)).Append("\" width=\"").Append(F(W - L - R)).Append("\" height=\"").Append(F(y2 - y1)).Append("\" fill=\"").Append(k).Append("\"/>"); }
-            Pas(lo, MgN, "#fde8ea"); Pas(MgN, MgW, "#e6f6ec"); Pas(MgW, MgBW, "#fdf5dc"); Pas(MgBW, hi, "#fde8ea");
-            foreach (var v in new[] { MgN, MgW }) sb.Append("<line x1=\"").Append(F(L)).Append("\" x2=\"").Append(F(W - R)).Append("\" y1=\"").Append(F(Y(v))).Append("\" y2=\"").Append(F(Y(v))).Append("\" stroke=\"#22a55b\" stroke-dasharray=\"4 3\"/><text x=\"").Append(F(L - 4)).Append("\" y=\"").Append(F(Y(v) + 4)).Append("\" text-anchor=\"end\" font-size=\"11\" fill=\"#22a55b\">").Append(Os(v)).Append("</text>");
+            string L(string pl, string an) => en ? an : pl; string P(double v) => v.ToString("0.#", Kul) + "%"; string B(string t) => "<strong>" + System.Net.WebUtility.HtmlEncode(t) + "</strong>";
+            string J = Jedn; double tir = Math.Round(s.Tir, 1), tbr = Math.Round(s.Low + s.VLow, 1), tbrV = Math.Round(s.VLow, 1), tar = Math.Round(s.High + s.VHigh, 1), tarV = Math.Round(s.VHigh, 1), cv = Math.Round(s.Cv, 1), hba = Math.Round(s.Hba, 1);
+            double? Godz(params int[] h) { var l = p.Where(x => h.Contains(x.Ts.Hour)).ToList(); return l.Count > 3 ? l.Average(x => x.Mg) : (double?)null; }
+            double? czczo = Godz(5, 6, 7), noc = Godz(0, 1, 2, 3, 4), posilek = Godz(8, 9, 12, 13, 18, 19);
+            var sb = new StringBuilder();
+            string ctrl = tir >= 70 ? L("dobra", "good") : tir >= 50 ? L("umiarkowana, wymagająca optymalizacji", "moderate, requiring optimization") : L("niewystarczająca, wymagająca weryfikacji leczenia", "suboptimal, requiring significant therapeutic review");
+            string hbc = hba < 7 ? L("w granicach zalecanego celu terapeutycznego (<7,0%)", "within the recommended target (<7.0%)") : hba < 8 ? L("nieznacznie powyżej zalecanego celu", "slightly above the recommended target") : hba < 9 ? L("powyżej celu terapeutycznego — wymaga uwagi", "above target — requires attention") : L("znacznie powyżej celu — zalecana pilna weryfikacja leczenia", "significantly above target — immediate therapeutic review recommended");
+            string Esc(string t) => System.Net.WebUtility.HtmlEncode(t);
+            sb.Append("<p>").Append(en
+                ? "The analysis covers " + B(dni + " days") + " of continuous glucose monitoring comprising " + B(s.N + " readings") + ". Mean glucose was " + B(Fmt(s.Avg) + " " + J) + ", corresponding to an estimated HbA1c of " + B(P(hba)) + ", which is " + Esc(hbc) + ". Overall glycemic control is " + B(ctrl) + "; time in range (TIR) was " + B(P(tir)) + " (recommended target ≥70%)."
+                : "Analiza obejmuje " + B(dni + " dni") + " ciągłego monitorowania glikemii, łącznie " + B(s.N + " odczytów") + ". Średnia glikemia wyniosła " + B(Fmt(s.Avg) + " " + J) + ", co odpowiada szacowanemu HbA1c " + B(P(hba)) + " — " + Esc(hbc) + ". Ogólna kontrola glikemii jest " + B(ctrl) + "; czas w zakresie docelowym (TIR) wyniósł " + B(P(tir)) + " (zalecany cel ≥70%).").Append("</p>");
+            string hypo = tbr < 1 ? L("Hipoglikemia była nieistotna (" + P(tbr) + " odczytów poniżej zakresu docelowego).", "Hypoglycemia was negligible (" + P(tbr) + " of readings below target range).")
+                : tbr < 4 ? L("Odnotowano nieznaczną hipoglikemię (" + P(tbr) + " poniżej zakresu; zalecany cel <4%). Wskazana dalsza redukcja.", "Minor hypoglycemia was observed (" + P(tbr) + " of readings below target; recommended <4%). Further reduction is advisable.")
+                : L("Odnotowano klinicznie istotną hipoglikemię: ", "Clinically significant hypoglycemia was recorded: ") + P(tbr) + L(" czasu poniżej zakresu", " of time below target") + (tbrV > 1 ? L(", w tym ", ", including ") + P(tbrV) + L(" w zakresie bardzo niskim (<", " in the very low range (<") + Os(3.0 * 18.018) + " " + J + ")" : "") + L(" — wymagana pilna weryfikacja leczenia.", " — urgent therapeutic adjustment recommended.");
+            string hyper = tar < 10 ? L("Hiperglikemia była minimalna (" + P(tar) + " powyżej zakresu docelowego).", "Hyperglycemia was minimal (" + P(tar) + " above target).")
+                : tar < 25 ? L("Odnotowano umiarkowaną hiperglikemię (" + P(tar) + " czasu powyżej zakresu); wskazana optymalizacja terapii.", "Moderate hyperglycemia was present (" + P(tar) + " of time above target); therapy optimisation is advisable.")
+                : L("Stwierdzono istotną hiperglikemię: ", "Significant hyperglycemia was recorded: ") + P(tar) + L(" czasu powyżej zakresu", " of time above target") + (tarV > 5 ? L(", w tym ", ", including ") + P(tarV) + L(" w zakresie bardzo wysokim (>", " in the very high range (>") + Os(MgBW) + " " + J + ")" : "") + L(" — należy rozważyć intensyfikację leczenia.", " — intensification of treatment should be considered.");
+            sb.Append("<p>").Append(Esc(hypo + " " + hyper)).Append("</p>");
+            string cva = cv < 27 ? L("bardzo dobrą stabilnością glikemii", "excellent glycemic stability") : cv < 36 ? L("akceptowalną stabilnością glikemii", "acceptable glycemic stability") : L("podwyższoną zmiennością glikemii", "elevated glycemic variability");
+            cva += " (CV = " + P(cv) + L("; cel <36%)", "; target <36%)") + (cv >= 36 ? L(" — niezależnie zwiększa ryzyko sercowo-naczyniowe i może wiązać się z nierozpoznanymi epizodami hipoglikemii", " — this independently increases cardiovascular risk and may reflect undetected hypoglycemia") : "");
+            var p3 = new StringBuilder(L("Odchylenie standardowe wyniosło ", "Standard deviation was ") + B(Fmt(s.Sd) + " " + J) + L(". Profil cechował się ", ". The profile demonstrates ") + Esc(cva) + ".");
+            if (czczo is double f) p3.Append(L(" Średnia glikemia na czczo (05:00–08:00): ", " Mean fasting glucose (05:00–08:00): ")).Append(B(Fmt(f) + " " + J)).Append('.');
+            if (noc is double n) p3.Append(L(" Średnia glikemia nocna (00:00–05:00): ", " Nocturnal average (00:00–05:00): ")).Append(B(Fmt(n) + " " + J)).Append(Esc(n < MgN ? L(" — ryzyko hipoglikemii nocnej", " — nocturnal hypoglycemia risk") : n > MgW ? L(" — hiperglikemia nocna", " — nocturnal hyperglycemia") : L(" — w zakresie docelowym", " — within target"))).Append('.');
+            if (posilek is double pp) p3.Append(L(" Średnia poposiłkowa: ", " Postprandial average: ")).Append(B(Fmt(pp) + " " + J)).Append('.');
+            sb.Append("<p>").Append(p3).Append("</p>");
+            var z = new List<string>();
+            if (tir < 70) z.Add(L("Weryfikacja i optymalizacja leczenia w celu poprawy TIR (aktualnie " + P(tir) + ", cel ≥70%)", "Review therapy to improve Time in Range (current " + P(tir) + " vs target ≥70%)"));
+            if (tbr >= 4) z.Add(L("Analiza i redukcja ryzyka hipoglikemii — rozważenie korekty dawek insuliny/dawki podstawowej (TBR " + P(tbr) + ", cel <4%)", "Investigate hypoglycemia — consider adjusting insulin doses/basal rates (TBR " + P(tbr) + ", target <4%)"));
+            if (tbrV > 1) z.Add(L("Zarejestrowano epizody bardzo niskiej glikemii (" + P(tbrV) + ") — pilna weryfikacja strategii prewencji hipoglikemii", "Very low glucose episodes recorded (" + P(tbrV) + ") — urgent hypoglycemia prevention strategy review"));
+            if (tar >= 25) z.Add(L("Istotna hiperglikemia (" + P(tar) + " TAR) — rozważenie intensyfikacji leczenia", "Significant hyperglycemia (" + P(tar) + " TAR) — consider treatment intensification"));
+            if (cv >= 36) z.Add(L("Wysoka zmienność glikemii (CV " + P(cv) + ") — analiza składu posiłków, aktywności fizycznej i harmonogramu podawania insuliny", "High variability (CV " + P(cv) + ") — review meal composition, activity patterns and insulin timing"));
+            if (noc is double n1 && n1 < MgN) z.Add(L("Ryzyko hipoglikemii nocnej — weryfikacja dawki insuliny podstawowej i węglowodanów przed snem", "Nocturnal hypoglycemia risk — review bedtime insulin and pre-sleep carbohydrate intake"));
+            if (noc is double n2 && n2 > MgW) z.Add(L("Hiperglikemia nocna — rozważenie korekty dawki insuliny podstawowej lub zarządzania kolacją", "Nocturnal hyperglycemia — consider adjusting basal insulin or evening meal management"));
+            if (z.Count == 0) z.Add(L("Kontynuacja aktualnego leczenia — parametry glikemii mieszczą się w granicach zalecanych lub są bliskie celom terapeutycznym", "Continue current therapy — glycemic parameters are within or close to recommended targets"));
+            sb.Append("<p style=\"margin-bottom:4px\"><strong>").Append(L("Zalecenia kliniczne:", "Clinical recommendations:")).Append("</strong></p><ul>");
+            foreach (var x in z) sb.Append("<li>").Append(Esc(x)).Append("</li>");
+            sb.Append("</ul><p style=\"font-size:10.5px;color:#8a99a3;font-style:italic;margin:8px 0 0\">").Append(Esc(L("Niniejsza analiza została wygenerowana automatycznie przez program Velivo Glucose Monitor na podstawie danych CGM. Ma charakter pomocniczy i nie zastępuje oceny klinicznej lekarza.", "This analysis was generated automatically by Velivo Glucose Monitor from CGM data. It is a decision-support aid and does not replace a physician's clinical judgment."))).Append("</p>");
+            return sb.ToString();
         }
 
-        static string SvgOkres(List<Dane.Odczyt> p, DateTime od, DateTime doT)
+        // wykresy raportu (SVG): wspólna oś z siatką, opisem jednostki i pasem normy
+        static (StringBuilder sb, Func<double, double> Y) SvgOs(double lo, double hi, double H)
         {
-            const double W = 1000, H = 260, L = 40, R = 8, Gr = 6, Bm = 20; string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-            var (lo, hi) = Skala(p.Select(x => x.Mg)); double Y(double mg) => Gr + (H - Bm - Gr) * (1 - (Math.Max(lo, Math.Min(hi, mg)) - lo) / (hi - lo)); double X(DateTime t) => L + (t - od).TotalMinutes / (doT - od).TotalMinutes * (W - L - R);
-            var sb = new StringBuilder("<svg viewBox=\"0 0 1000 260\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"Segoe UI,Arial\">"); SvgTlo(sb, lo, hi, Y, W, L, R);
-            double h = (doT - od).TotalHours;
-            if (h <= 26) { for (int g = 0; g <= 24; g += 3) { var x = X(od.AddHours(g)); sb.Append("<text x=\"").Append(F(x)).Append("\" y=\"").Append(F(H - 5)).Append("\" text-anchor=\"middle\" font-size=\"11\" fill=\"#5b6178\">").Append(g.ToString("00")).Append(":00</text>"); } }
-            else { int k = (int)Math.Ceiling(h / 24 / 10); for (var t = od.Date; t <= doT; t = t.AddDays(k)) { var x = X(t); sb.Append("<line x1=\"").Append(F(x)).Append("\" x2=\"").Append(F(x)).Append("\" y1=\"").Append(F(Gr)).Append("\" y2=\"").Append(F(H - Bm)).Append("\" stroke=\"#e4e6ee\"/><text x=\"").Append(F(x)).Append("\" y=\"").Append(F(H - 5)).Append("\" text-anchor=\"middle\" font-size=\"11\" fill=\"#5b6178\">").Append(t.ToString("d.MM")).Append("</text>"); } }
-            DateTime? pop = null; bool start = true; sb.Append("<path fill=\"none\" stroke=\"#5b4bd6\" stroke-width=\"1.6\" stroke-linejoin=\"round\" d=\"");
-            foreach (var o in p) { if (pop is DateTime pp && (o.Ts - pp).TotalMinutes > 35) start = true; sb.Append(start ? "M" : "L").Append(F(X(o.Ts))).Append(' ').Append(F(Y(o.Mg))).Append(' '); start = false; pop = o.Ts; }
-            return sb.Append("\"/></svg>").ToString();
+            const double W = 1000, L = 52, R = 12, Gr = 22, Bm = 24;
+            double Y(double mg) => Gr + (H - Bm - Gr) * (1 - (Math.Max(lo, Math.Min(hi, mg)) - lo) / (hi - lo));
+            var sb = new StringBuilder("<svg viewBox=\"0 0 1000 " + F1(H) + "\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"Segoe UI,Arial\" font-size=\"11\" fill=\"#4a5a63\">");
+            sb.Append("<text x=\"").Append(F1(L - 44)).Append("\" y=\"12\">").Append(Jedn).Append("</text>");
+            sb.Append("<rect x=\"").Append(F1(L)).Append("\" y=\"").Append(F1(Y(MgW))).Append("\" width=\"").Append(F1(W - L - R)).Append("\" height=\"").Append(F1(Y(MgN) - Y(MgW))).Append("\" fill=\"").Append(RPas).Append("\" opacity=\".85\"/>");
+            double krok = MgDl ? 50 : 2 * 18.018;
+            for (double v = Math.Ceiling(lo / krok) * krok; v <= hi; v += krok) sb.Append("<line x1=\"").Append(F1(L)).Append("\" x2=\"").Append(F1(W - R)).Append("\" y1=\"").Append(F1(Y(v))).Append("\" y2=\"").Append(F1(Y(v))).Append("\" stroke=\"#dfe7ea\"/><text x=\"").Append(F1(L - 6)).Append("\" y=\"").Append(F1(Y(v) + 4)).Append("\" text-anchor=\"end\">").Append(MgDl ? Math.Round(v).ToString(CultureInfo.InvariantCulture) : Mmol(v).ToString("0.0", Kul)).Append("</text>");
+            sb.Append("<line x1=\"").Append(F1(L)).Append("\" x2=\"").Append(F1(W - R)).Append("\" y1=\"").Append(F1(H - Bm)).Append("\" y2=\"").Append(F1(H - Bm)).Append("\" stroke=\"#4a5a63\"/>");
+            return (sb, Y);
+        }
+        static double SvgX(double u) => 52 + u * (1000 - 52 - 12);
+        static void SvgEt(StringBuilder sb, double x, double H, string t) => sb.Append("<text x=\"").Append(F1(x)).Append("\" y=\"").Append(F1(H - 7)).Append("\" text-anchor=\"middle\">").Append(t).Append("</text>");
+
+        static string SvgHistoria(List<Dane.Odczyt> p, DateTime od, DateTime doT)
+        {
+            const double H = 250; var (lo, hi) = Skala(p.Select(x => x.Mg)); var (sb, Y) = SvgOs(lo, hi, H);
+            double X(DateTime t) => SvgX((t - od).TotalMinutes / (doT - od).TotalMinutes); double h = (doT - od).TotalHours;
+            if (h <= 26) for (int g = 0; g <= 24; g += 3) SvgEt(sb, X(od.AddHours(g)), H, g.ToString("00") + ":00");
+            else { int k = (int)Math.Ceiling(h / 24 / 16); for (var t = od.Date; t < doT; t = t.AddDays(k)) SvgEt(sb, X(t), H, t.ToString("dd.MM")); }
+            DateTime? pop = null; bool start = true; sb.Append("<path fill=\"none\" stroke=\"").Append(RTeal).Append("\" stroke-width=\"1.3\" stroke-linejoin=\"round\" d=\"");
+            foreach (var o in p) { if (pop is DateTime pp && (o.Ts - pp).TotalMinutes > 35) start = true; sb.Append(start ? "M" : "L").Append(F1(X(o.Ts))).Append(' ').Append(F1(Y(o.Mg))).Append(' '); start = false; pop = o.Ts; }
+            sb.Append("\"/>");
+            foreach (var o in p) if (o.Mg < MgN || o.Mg > MgW) sb.Append("<circle cx=\"").Append(F1(X(o.Ts))).Append("\" cy=\"").Append(F1(Y(o.Mg))).Append("\" r=\"2.6\" fill=\"").Append(o.Mg < MgN ? RLo : RHi).Append("\"/>");
+            return sb.Append("</svg>").ToString();
         }
 
-        static string SvgAgp(List<Dane.Odczyt> p)
+        static string SvgGodziny(List<Dane.Odczyt> p)
         {
-            const double W = 1000, H = 240, L = 40, R = 8, Gr = 6, Bm = 20; string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-            var pr = Profil(p); var wsz = pr.Where(x => x != null).ToList(); if (wsz.Count == 0) return "<p>" + System.Net.WebUtility.HtmlEncode(T("Za mało odczytów na profil dobowy")) + "</p>";
-            var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[0], x[4] })); double Y(double mg) => Gr + (H - Bm - Gr) * (1 - (Math.Max(lo, Math.Min(hi, mg)) - lo) / (hi - lo)); double X(int i) => L + (i + 0.5) / 48 * (W - L - R);
-            var sb = new StringBuilder("<svg viewBox=\"0 0 1000 240\" xmlns=\"http://www.w3.org/2000/svg\" font-family=\"Segoe UI,Arial\">"); SvgTlo(sb, lo, hi, Y, W, L, R);
-            for (int g = 0; g <= 24; g += 3) sb.Append("<text x=\"").Append(F(L + g / 24.0 * (W - L - R))).Append("\" y=\"").Append(F(H - 5)).Append("\" text-anchor=\"middle\" font-size=\"11\" fill=\"#5b6178\">").Append(g.ToString("00")).Append(":00</text>");
+            const double H = 230; var g = Enumerable.Range(0, 24).Select(h => p.Where(x => x.Ts.Hour == h).Select(x => x.Mg).ToList()).ToArray();
+            var (lo, hi) = Skala(g.Where(x => x.Count > 0).SelectMany(x => new[] { x.Min(), x.Max() })); var (sb, Y) = SvgOs(lo, hi, H); double kol = (1000 - 64) / 24.0;
+            for (int h = 0; h < 24; h += 3) SvgEt(sb, SvgX(h / 24.0), H, h + "h");
+            var sr = new StringBuilder();
+            for (int h = 0; h < 24; h++)
+            {
+                if (g[h].Count == 0) continue; double xc = SvgX((h + 0.5) / 24), y1 = Y(g[h].Max()), y2 = Y(g[h].Min());
+                sb.Append("<rect x=\"").Append(F1(xc - kol * 0.28)).Append("\" y=\"").Append(F1(y1)).Append("\" width=\"").Append(F1(kol * 0.56)).Append("\" height=\"").Append(F1(Math.Max(1, y2 - y1))).Append("\" fill=\"#E8F3EB\" fill-opacity=\".75\" stroke=\"#6E9A86\"/>");
+                sr.Append(sr.Length == 0 ? "M" : "L").Append(F1(xc)).Append(' ').Append(F1(Y(g[h].Average()))).Append(' ');
+            }
+            sb.Append("<path fill=\"none\" stroke=\"").Append(RTeal).Append("\" stroke-width=\"2\" d=\"").Append(sr).Append("\"/>");
+            for (int h = 0; h < 24; h++) if (g[h].Count > 0) sb.Append("<circle cx=\"").Append(F1(SvgX((h + 0.5) / 24))).Append("\" cy=\"").Append(F1(Y(g[h].Average()))).Append("\" r=\"3\" fill=\"").Append(RTeal).Append("\"/>");
+            return sb.Append("</svg>").ToString();
+        }
+
+        static string Svg3h(List<Dane.Odczyt> p)
+        {
+            const double H = 230; var g = Enumerable.Range(0, 8).Select(i => p.Where(x => x.Ts.Hour / 3 == i).Select(x => x.Mg).ToList()).ToArray();
+            var sr = g.Where(x => x.Count > 0).Select(x => x.Average()).ToList(); if (sr.Count == 0) return "";
+            var (lo, hi) = Skala(sr); var (sb, Y) = SvgOs(lo, hi, H); double kol = (1000 - 64) / 8.0;
+            for (int i = 0; i <= 8; i++) SvgEt(sb, SvgX(i / 8.0), H, (i * 3) + ":00");
+            for (int i = 0; i < 8; i++)
+            {
+                if (g[i].Count == 0) continue; double a = g[i].Average(), xc = SvgX((i + 0.5) / 8), y = Y(a);
+                string f = a < MgN ? "#F3C7C3" : a > MgW ? "#F2DFB8" : RPas, k = a < MgN ? RLo : a > MgW ? RHi : "#2E7D4F";
+                sb.Append("<rect x=\"").Append(F1(xc - kol * 0.3)).Append("\" y=\"").Append(F1(y)).Append("\" width=\"").Append(F1(kol * 0.6)).Append("\" height=\"").Append(F1(H - 24 - y)).Append("\" rx=\"3\" fill=\"").Append(f).Append("\" stroke=\"").Append(k).Append("\"/>");
+                sb.Append("<text x=\"").Append(F1(xc)).Append("\" y=\"").Append(F1(y - 6)).Append("\" text-anchor=\"middle\" font-weight=\"700\" font-size=\"12\" fill=\"#1d2a33\">").Append(Fmt(a)).Append("</text>");
+            }
+            return sb.Append("</svg>").ToString();
+        }
+
+        static string SvgPercentyle(List<Dane.Odczyt> p)
+        {
+            const double H = 220; var pr = Profil(p); var wsz = pr.Where(x => x != null).ToList(); if (wsz.Count == 0) return "<p>" + System.Net.WebUtility.HtmlEncode(T("Za mało odczytów na profil dobowy")) + "</p>";
+            var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[1], x[5] })); var (sb, Y) = SvgOs(lo, hi, H); double X(int i) => SvgX((i + 0.5) / 48);
+            for (int h = 0; h <= 24; h += 3) SvgEt(sb, SvgX(h / 24.0), H, h.ToString("00") + ":00");
             for (int i = 0; i < 48;)
             {
                 if (pr[i] == null) { i++; continue; }
                 int j = i; while (j < 48 && pr[j] != null) j++;
-                void Pasmo(int a, int b, string k) { sb.Append("<polygon fill=\"").Append(k).Append("\" points=\""); for (int q = i; q < j; q++) sb.Append(F(X(q))).Append(',').Append(F(Y(pr[q][b]))).Append(' '); for (int q = j - 1; q >= i; q--) sb.Append(F(X(q))).Append(',').Append(F(Y(pr[q][a]))).Append(' '); sb.Append("\"/>"); }
-                Pasmo(0, 4, "rgba(124,92,255,.18)"); Pasmo(1, 3, "rgba(46,211,198,.40)");
-                sb.Append("<polyline fill=\"none\" stroke=\"#3b2fa8\" stroke-width=\"2.4\" points=\""); for (int q = i; q < j; q++) sb.Append(F(X(q))).Append(',').Append(F(Y(pr[q][2]))).Append(' '); sb.Append("\"/>");
+                void Pasmo(int a, int b, string k) { sb.Append("<polygon fill=\"").Append(k).Append("\" fill-opacity=\".8\" points=\""); for (int q = i; q < j; q++) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][b]))).Append(' '); for (int q = j - 1; q >= i; q--) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][a]))).Append(' '); sb.Append("\"/>"); }
+                Pasmo(1, 5, "#D3E3E8"); Pasmo(2, 4, "#9FBCC6");
+                sb.Append("<polyline fill=\"none\" stroke=\"").Append(RTeal).Append("\" stroke-width=\"2.4\" points=\""); for (int q = i; q < j; q++) sb.Append(F1(X(q))).Append(',').Append(F1(Y(pr[q][3]))).Append(' '); sb.Append("\"/>");
                 i = j;
             }
             return sb.Append("</svg>").ToString();

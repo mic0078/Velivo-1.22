@@ -63,6 +63,7 @@ namespace VelivoGlukoza
                         case "Password": jawne = v; break;
                         case "AlertLow": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var lo) || double.TryParse(v, out lo)) lock (u) u["alarm-nisko"] = lo.ToString(CultureInfo.InvariantCulture); break;
                         case "AlertHigh": if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var hi) || double.TryParse(v, out hi)) lock (u) u["alarm-wysoko"] = hi.ToString(CultureInfo.InvariantCulture); break;
+                        case "Interval": if (int.TryParse(v, out var co) && co >= 30) lock (u) u["co-ile"] = co.ToString(CultureInfo.InvariantCulture); break;
                         case "LangEn": lock (u) u["jezyk"] = v.Equals("True", StringComparison.OrdinalIgnoreCase) ? "en" : "pl"; break;
                         case "UseMgDl": lock (u) u["mgdl"] = v.Equals("True", StringComparison.OrdinalIgnoreCase) ? "1" : "0"; break;
                     }
@@ -81,24 +82,25 @@ namespace VelivoGlukoza
         // 📈 historia: jedna linia JSON na odczyt (ten sam format co Glucose Monitor) – ts lokalny, mg/dL, trend
         internal struct Odczyt { public DateTime Ts; public double Mg; public int Trend; }
         static HashSet<string> znane;
-        internal static void DopiszHistorie(IEnumerable<Odczyt> l)
+        internal static int DopiszHistorie(IEnumerable<Odczyt> l)
         {
             try
             {
                 if (znane == null) { znane = new HashSet<string>(); foreach (var o in Historia(TimeSpan.FromDays(3650))) znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm")); }
-                var sb = new StringBuilder();
-                foreach (var o in l.OrderBy(x => x.Ts)) if (znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm"))) sb.Append("{\"ts\":\"" + o.Ts.ToString("yyyy-MM-ddTHH:mm:ss") + "\",\"mgdl\":" + Math.Round(o.Mg, 1).ToString(CultureInfo.InvariantCulture) + ",\"trend\":" + o.Trend + "}\n");
+                var sb = new StringBuilder(); int n = 0;
+                foreach (var o in l.OrderBy(x => x.Ts)) if (znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm"))) { n++; sb.Append("{\"ts\":\"" + o.Ts.ToString("yyyy-MM-ddTHH:mm:ss") + "\",\"mgdl\":" + Math.Round(o.Mg, 1).ToString(CultureInfo.InvariantCulture) + ",\"trend\":" + o.Trend + "}\n"); }
                 if (sb.Length > 0) File.AppendAllText(PlikHist, sb.ToString(), new UTF8Encoding(false));
+                return n;
             }
-            catch (Exception ex) { Log("historia: " + ex.Message); }
+            catch (Exception ex) { Log("historia: " + ex.Message); return 0; }
         }
-        internal static List<Odczyt> Historia(TimeSpan ile)
+        internal static List<Odczyt> Historia(TimeSpan ile, string plik = null)
         {
             var w = new List<Odczyt>(); var od = DateTime.Now - ile;
             try
             {
-                if (!File.Exists(PlikHist)) return w;
-                foreach (var l in File.ReadLines(PlikHist))
+                plik ??= PlikHist; if (!File.Exists(plik)) return w;
+                foreach (var l in File.ReadLines(plik))
                     try
                     {
                         if (l.Length < 10) continue; var d = Json.Deserialize<Dictionary<string, object>>(l);

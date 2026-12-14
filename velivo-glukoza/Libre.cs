@@ -19,7 +19,7 @@ namespace VelivoGlukoza
         internal DateTime PrzerwaDo = DateTime.MinValue; string sensorLog;
         internal string Blad, Pacjent;
 
-        internal sealed class Wynik { public double? Mg; public int Trend; public DateTime? Czas; public DateTime? SensorStart; public List<Dane.Odczyt> Wykres = new List<Dane.Odczyt>(); }
+        internal sealed class Wynik { public double? Mg; public int Trend; public DateTime? Czas; public DateTime? SensorStart; public string SensorSn; public int? SensorTyp; public List<Dane.Odczyt> Wykres = new List<Dane.Odczyt>(); }
 
         static Libre() { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; ServicePointManager.Expect100Continue = false; }   // bez „Expect: 100-continue” – jak PowerShell (serwer odrzucał logowanie kodem 403)
 
@@ -98,6 +98,7 @@ namespace VelivoGlukoza
                 // 📡 sensor: data uruchomienia „a” (sekundy od 1970) z connection.sensor albo ostatniego z activeSensors – z niej czas do końca pracy
                 var sen = P(P(data, "connection"), "sensor") ?? ((P(data, "activeSensors") as ArrayList)?.Cast<object>().LastOrDefault() is object asn ? P(asn, "sensor") : null);
                 if (P(sen, "a") is object a) try { var sek = Convert.ToInt64(a, CultureInfo.InvariantCulture); if (sek > 1_500_000_000) w.SensorStart = DateTimeOffset.FromUnixTimeSeconds(sek).LocalDateTime; } catch (Exception) { }
+                w.SensorSn = P(sen, "sn") as string; if (P(sen, "pt") is object pt) try { w.SensorTyp = Convert.ToInt32(pt, CultureInfo.InvariantCulture); } catch (Exception) { }
                 if (D(sen) is Dictionary<string, object> sd && sensorLog != (P(sen, "sn") as string ?? "?")) { sensorLog = P(sen, "sn") as string ?? "?"; Dane.Log("sensor: " + string.Join(", ", sd.Select(x => x.Key + "=" + x.Value))); }   // raz na sensor – do sprawdzenia, co podaje LibreLinkUp
                 Blad = null; return w;
             }

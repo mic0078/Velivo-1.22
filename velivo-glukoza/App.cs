@@ -91,6 +91,7 @@ namespace VelivoGlukoza
                 if (w != null)
                 {
                     ost = w; ostAt = DateTime.Now; if (w.SensorStart is DateTime ss && Dane.Get("sensor-start") != ss.ToString("s")) Dane.Put("sensor-start", ss.ToString("s"));
+                    if (w.SensorSn != null && Dane.Get("sensor-sn") != w.SensorSn) { Dane.Put("sensor-sn", w.SensorSn); if (w.SensorTyp == 3) Dane.Put("sensor-dni", "15"); }   // nowy sensor: typ 3 = FreeStyle Libre 2 Plus / 3 Plus – 15 dni (sprawdzone u właściciela); inne typy – wybór ręczny, który można zmienić
                     if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
                     Alarm();
                 }

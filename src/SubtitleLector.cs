@@ -196,7 +196,7 @@ namespace Velivo
             public string EmbPath, EmbName; public int EmbSpu = int.MinValue;   // 🗣 film bez pliku napisów: napisy wbudowane (ścieżka wybrana w odtwarzaczu)   // 🗣 powód ciszy lektora pokazany raz (brak napisów / głos nie przeczytał)
             public int Ducked = -1;   // glosnosc filmu przed sciszeniem
             public Dictionary<int, string> Ready = new Dictionary<int, string>();   // gotowe nagrania kwestii (caly film liczony w tle, zapis przy filmie)
-            public int RenderGen; public bool Rendering; public string RenderKey; public Action<string> Osd; public bool BuildNow;   // RenderGen++ = zatrzymaj liczenie (nowe napisy, inny glos, zamkniecie)
+            public int RenderGen; public bool Rendering; public string RenderKey, RenderOsdKey; public int RenderOsdPct = -1; public Action<string> Osd; public bool BuildNow;   // RenderGen++ = zatrzymaj liczenie (nowe napisy, inny glos, zamkniecie)
         }
 
         // syntezuje kwestie: Piper (jezyk zgodny z napisami, jesli jest taki glos), inaczej glos Windows
@@ -279,8 +279,8 @@ namespace Velivo
                 if (gen != lc.RenderGen) return;
                 lc.Ready = found; lc.RenderKey = key;
                 if (loadOnly) { if (found.Count > 0) lc.Osd?.Invoke(L.T("🗣 Lektor: używam gotowych nagrań tego filmu – ") + found.Count + " / " + lc.Cues.Count); return; }
-                lc.Osd?.Invoke(L.T("🗣 Lektor: przygotowuję cały film w tle – gotowe ") + found.Count + " / " + lc.Cues.Count);
-                int fails = 0, moveFails = 0; var lastOsd = DateTime.UtcNow;   // postep co 10% albo co minute (wolny glos - XTTS)
+                if (lc.RenderOsdKey != key) { lc.RenderOsdKey = key; lc.RenderOsdPct = lc.Cues.Count > 0 ? found.Count * 5 / lc.Cues.Count : 0; lc.Osd?.Invoke(L.T("🗣 Lektor: przygotowuję cały film w tle – gotowe ") + found.Count + " / " + lc.Cues.Count); }   // start budowy: raz na film (wznowienie po przewinięciu / pauzie - bez komunikatu)
+                int fails = 0, moveFails = 0;
                 while (gen == lc.RenderGen)
                 {
                     int from = Math.Max(0, lc.LastSpoken + 1), idx = -1;
@@ -299,7 +299,7 @@ namespace Velivo
                     }
                     fails = 0;
                     var dst = Path.Combine(dir, idx + ".wav");
-                    try { System.IO.File.Move(tmp, dst, true); lc.Ready[idx] = dst; int n = lc.Ready.Count, all = lc.Cues.Count; if (all > 0 && (n * 10 / all != (n - 1) * 10 / all || (DateTime.UtcNow - lastOsd).TotalSeconds > 60)) lastOsd = DateTime.UtcNow; else continue; lc.Osd?.Invoke(L.T("🗣 Lektor: przygotowuję cały film w tle – gotowe ") + n + " / " + all); }   // postęp na ekranie co 10%
+                    try { System.IO.File.Move(tmp, dst, true); lc.Ready[idx] = dst; int n = lc.Ready.Count, all = lc.Cues.Count; if (all > 0 && n < all && n * 5 / all > lc.RenderOsdPct) lc.RenderOsdPct = n * 5 / all; else continue; lc.Osd?.Invoke(L.T("🗣 Lektor: przygotowuję cały film w tle – gotowe ") + n + " / " + all); }   // postęp na ekranie co 20% (raz na każdy próg)
                     catch (Exception ex)
                     {
                         if (File.Exists(dst)) { lc.Ready[idx] = dst; try { File.Delete(tmp); } catch (Exception) { } }   // nagranie juz jest (wlasnie grane albo zrobione przez drugi program Velivo z tym samym filmem - Move to podmiana w calosci) - zostaje

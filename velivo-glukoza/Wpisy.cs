@@ -324,7 +324,7 @@ namespace VelivoGlukoza
         {
             if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15)) return; przypSpr = DateTime.Now;
             foreach (var p in Przypomnienia().ToList())
-                foreach (var occ in DawkiDzis(p))
+                foreach (var occ in p == przypWyb ? Enumerable.Empty<DateTime>() : DawkiDzis(p))   // przypomnienie w trakcie zmiany nie dzwoni (wpisywane godziny nie są jeszcze zapisane)
                 {
                     string k = p.Id + "|" + Klucz(occ);
                     if (!p.Wl || DateTime.Now < occ || Zrobione(p, occ)) { if (przypOkna.TryGetValue(k, out var o0) && (!p.Wl || Zrobione(p, occ))) o0.Close(); continue; }

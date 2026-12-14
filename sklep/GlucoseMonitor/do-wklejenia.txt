@@ -1,7 +1,7 @@
 ==== POLISH (Poland) ====
 
 [Description]
-Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
+Program, jakiego brakowało w Windows. Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
 
 Glukoza zawsze na oku:
 • Aktualny odczyt co minutę (odświeżanie ustawiasz sam, od 30 sekund), strzałka trendu i prognoza na 15 minut.
@@ -53,7 +53,7 @@ CGM
 ==== ENGLISH (United States) ====
 
 [Description]
-Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
+The app Windows was missing. Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
 
 Your glucose at a glance:
 • The current reading every minute (you set the refresh, from 30 seconds), a trend arrow and a 15-minute forecast.

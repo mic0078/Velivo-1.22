@@ -287,19 +287,19 @@ namespace Velivo
             catch (Exception) { _abLacze = null; return false; }   // starsze Audio Balance for Windows - bez łącza, lektor jak dotąd
         }
         // 🔊 głośność odtwarzacza dla Audio Balance for Windows (pamięć współdzielona: współczynnik + czas) - stosowana tam po wyrównaniu, tylko do filmu (lektor gra osobno)
-        static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abVolV;
+        static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abVolV; static System.IO.MemoryMappedFiles.MemoryMappedFile _abVolF;   // uchwyt trzymany: bez niego Windows kasuje nazwę po sprzątaniu pamięci .NET i łącze się rozpada
         internal static void AbPlayerVol(double f)
         {
             f = Math.Max(0, Math.Min(1.25, f));
-            try { _abVolV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Glosnosc", 16).CreateViewAccessor(); _abVolV.Write(0, (float)f); _abVolV.Write(8, Environment.TickCount64); } catch (Exception) { }
+            try { if (_abVolV == null) { _abVolF = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Glosnosc", 16); _abVolV = _abVolF.CreateViewAccessor(); } _abVolV.Write(0, (float)f); _abVolV.Write(8, Environment.TickCount64); } catch (Exception) { }
         }
         // 🎓 dla SI Audio Balance for Windows: czy teraz na ekranie jest napis (1), nie ma (0), brak napisów / nie gra (-1) – SI uczy się na tym rozpoznawać mowę; i co gra (film / kanał)
-        static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abNapisV;
+        static System.IO.MemoryMappedFiles.MemoryMappedViewAccessor _abNapisV; static System.IO.MemoryMappedFiles.MemoryMappedFile _abNapisF;   // uchwyt trzymany (jak wyżej)
         internal static void AbNapis(int stan, string tytul)
         {
             try
             {
-                _abNapisV ??= System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512).CreateViewAccessor();
+                if (_abNapisV == null) { _abNapisF = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(@"Local\Velivo.Odtwarzacz.Napis", 512); _abNapisV = _abNapisF.CreateViewAccessor(); }
                 var c = (tytul ?? "").ToCharArray(); int n = Math.Min(c.Length, 200);   // 🎓 tytuł filmu / kanału – SI uczy się osobno dla każdego
                 _abNapisV.Write(0, stan); _abNapisV.Write(16, n); _abNapisV.WriteArray(20, c, 0, n); _abNapisV.Write(8, Environment.TickCount64);
             }

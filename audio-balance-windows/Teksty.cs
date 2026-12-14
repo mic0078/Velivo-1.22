@@ -381,7 +381,7 @@ namespace Velivo
             { "Dodatkowe podbicie", "Extra boost" },
             { "Bardzo ciche, gdy", "Very quiet when" },
             { "poniżej ", "below " },
-            { "nagranie: ", "recording: " },
+            { "nagranie: ", "recording: " }, { "dialog: ", "dialogue: " },
             { "Zmierzony poziom tego, co teraz gra (ostatnie ok. 30 s)", "Measured level of what is playing now (last ~30 s)" },
             { "Nagranie (poziom z ostatnich ok. 30 s) cichsze niż ten próg dostaje dodatkowe podbicie. Wyżej = częściej, niżej = tylko skrajnie ciche.", "A recording (level over the last ~30 s) quieter than this threshold gets the extra boost. Higher = more often, lower = only extremely quiet." },
             { "do +", "up to +" },

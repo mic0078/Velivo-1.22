@@ -1828,7 +1828,7 @@ namespace Velivo
             var sleep = glyphBtn("moon", L.T("Ekran i wyłącznik czasowy – zgaś ekran (film gra dalej) albo zatrzymaj po czasie")); sleep.Width = double.NaN; sleep.MinWidth = 40; sleep.Padding = new Thickness(8, 0, 8, 0);
             var pipBtn = glyphBtn("pip", L.T("Obraz w obrazie (PiP) – podgląd drugiego kanału TV"));
             var vol = new Slider { Minimum = 0, Maximum = 125, Value = 100, Width = 110, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true, Style = ModernSliderStyle("#22C55E"), Cursor = Cursors.Hand, ToolTip = L.T("Głośność (↑ ↓, kółko myszy)") };   // zielona - inna niż pasek postępu
-            var volText = new TextBlock { Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Width = 44, Margin = new Thickness(6, 0, 8, 0), Text = "100%" };
+            var volText = new TextBlock { Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Width = 44, Margin = new Thickness(6, 0, 2, 0), Text = "100%" };
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             // telewizja na zywo: zamiast -10 s / +10 s / predkosci - powrot po ostatnio przelaczanych kanalach (pamiec 20)
             var chBack = glyphBtn("chback", L.T("Poprzedni kanał – cofa po kolei po kanałach, które przełączałeś"));
@@ -1949,8 +1949,9 @@ namespace Velivo
             right.Children.Add(grp(L.T("Nagrywanie"), new UIElement[] { qRec, qRecStop, qRecSet, qRecDir }));
             right.Children.Add(grp(L.T("Film"), new UIElement[] { lib, qLists }));
             // 🔊 przesunięcie dźwięku względem obrazu (jak J / K w VLC) - soundbar, Bluetooth, HDMI; prawy przycisk: wyrównaj teraz
-            var aEarly = glyphBtn("dzw-wczesniej", ""); var aLate = glyphBtn("dzw-pozniej", "");   // nuta ze strzałką (wariant A) - nie myli się z głośnością
-            right.Children.Add(grp(L.T("Obraz i dźwięk"), new UIElement[] { tools, pipBtn, mini, full, mute, vol, volText, aEarly, aLate }));
+            var aEarly = glyphBtn("dzw-wczesniej", ""); var aLate = glyphBtn("dzw-pozniej", ""); aEarly.Width = aLate.Width = double.NaN; aEarly.MinWidth = aLate.MinWidth = 30; aEarly.Padding = aLate.Padding = new Thickness(3, 0, 3, 0);   // nuta ze strzałką (wariant A) - nie myli się z głośnością; węższe przyciski = miejsce na wartość
+            var aVal = new TextBlock { FontSize = 11, Foreground = Brushes.Silver, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, MinWidth = 42, Text = "0 ms" };   // obecne przesunięcie dźwięku między nutami
+            right.Children.Add(grp(L.T("Obraz i dźwięk"), new UIElement[] { tools, pipBtn, mini, full, mute, vol, volText, aEarly, aVal, aLate }));
             var favGrp = grp(L.T("Ulubione"), new UIElement[] { fav, qFavTv, qFavFilm }); right.Children.Add(favGrp);
             right.Children.Add(grp(L.T("Widok"), new UIElement[] { qInfo, qBarTime, qInfoSet }));
             // przełącznik TV ↔ Filmy - niebieski, osobno na końcu (zawsze widać, jak przejść na drugą stronę)
@@ -2722,6 +2723,7 @@ namespace Velivo
                 var now = "\n" + aDelayText() + "\n" + L.T("Prawy przycisk: wyrównaj teraz (R) i wróć do 0 ms");
                 aEarly.ToolTip = L.T("Dźwięk wcześniej o 50 ms (J) – gdy głos jest spóźniony względem ust") + now;
                 aLate.ToolTip = L.T("Dźwięk później o 50 ms (K) – gdy głos wyprzedza obraz") + now;
+                aVal.Text = (aDelayMs > 0 ? "+" : "") + aDelayMs + " ms"; aVal.Foreground = aDelayMs == 0 ? Brushes.Silver : new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)); aVal.ToolTip = aDelayText() + "\n" + L.T("Prawy przycisk: wyrównaj teraz (R) i wróć do 0 ms");
             };
             Action<int> setADelay = ms =>
             {

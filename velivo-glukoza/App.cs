@@ -196,7 +196,7 @@ namespace VelivoGlukoza
         }
 
         // ---------- główne okno (16:9) ----------
-        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
+        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan, aktTxt; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
         void Pokaz()
         {
             if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
@@ -220,7 +220,8 @@ namespace VelivoGlukoza
             var sr = new WrapPanel(); sr.Children.Add(statusB); sr.Children.Add(tb);
             progTxt = Txt("", 12.5, Dim); progTxt.Margin = new Thickness(0, 10, 0, 0); nastTxt = Txt("", 12.5, Dim);
             tytulStan = Txt("", 12, Dim); bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
-            var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
+            aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 0); aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();
+            var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, aktTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
             lew.Children.Add(Karta(teraz)); lew.Children.Add(new Border { Height = 12 });
             stat = new Grid(); for (int i = 0; i < 2; i++) stat.ColumnDefinitions.Add(new ColumnDefinition()); for (int i = 0; i < 3; i++) stat.RowDefinitions.Add(new RowDefinition());
             lew.Children.Add(Karta(stat)); lew.Children.Add(new Border { Height = 12 });
@@ -282,7 +283,7 @@ namespace VelivoGlukoza
                 progTxt.Text = tempo is double t3 ? T("Prognoza: ok. ") + Fmt(Math.Max(40, Math.Min(400, mg + t3 * 15))) + " " + Jedn + T(" za 15 min") : "";
             }
             else { wartosc.Text = "–"; wartosc.Foreground = Dim; strz.Text = ""; czasTxt.Text = T("Czekam na pierwszy odczyt…"); statusTxt.Text = ""; statusB.Background = Brushes.Transparent; trendTxt.Text = ""; progTxt.Text = ""; }
-            Statystyki(); Rysuj(); Licznik();
+            AktywnaPokaz(); Statystyki(); Rysuj(); Licznik();
         }
         void Licznik() { if (nastTxt != null) nastTxt.Text = T("Następny odczyt za ") + Math.Max(0, (int)(nastepny - DateTime.Now).TotalSeconds) + " s"; }
 

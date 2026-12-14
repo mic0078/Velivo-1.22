@@ -55,8 +55,85 @@ namespace VelivoGlukoza
         internal static bool Insulina(Wpis w) => w.Rodzaj == "szybka" || w.Rodzaj == "dluga";
     }
 
+    static class Rozsz { internal static T Tap<T>(this T o, Action<T> a) { a(o); return o; } }
+
     sealed partial class App
     {
+        // ⏳ czas działania insuliny: wartości orientacyjne z ChPL (średnie), każdą użytkownik zmienia na swoją; szczyt 0 = bez wyraźnego szczytu (insuliny bazowe)
+        internal static readonly Dictionary<string, (double td, double tp)> DzialanieDomyslne = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["NovoRapid"] = (4, 1.25), ["Humalog"] = (4, 1.25), ["Apidra"] = (4, 1.25), ["Admelog"] = (4, 1.25),
+            ["Fiasp"] = (3.5, 1), ["Lyumjev"] = (3.5, 1),
+            ["Actrapid"] = (7, 2.5), ["Humulin R"] = (7, 2.5), ["Insuman Rapid"] = (7, 2.5), ["Gensulin R"] = (7, 2.5),
+            ["Lantus"] = (24, 0), ["Abasaglar"] = (24, 0), ["Semglee"] = (24, 0), ["Toujeo"] = (30, 0), ["Levemir"] = (18, 0), ["Tresiba"] = (42, 0),
+            ["Insulatard"] = (14, 6), ["Humulin N"] = (14, 6), ["Insuman Basal"] = (14, 6),
+        };
+        static (double td, double tp) Dzialanie(string nazwa, string rodzaj)
+        {
+            if (Dane.Get("dzialanie-" + (nazwa ?? "").ToLowerInvariant()) is string z && z.Split(';') is var a && a.Length == 2 && Liczba(a[0], out var td) && Liczba(a[1], out var tp) && td > 0) return (td, tp);
+            return DzialanieDomyslne.TryGetValue(nazwa ?? "", out var d) ? d : rodzaj == "dluga" ? (24, 0) : (4, 1.25);
+        }
+        // część dawki, która jeszcze działa po t godzinach: krzywa wykładnicza z szczytem (jak w pompach i Loop), bez szczytu – równomiernie
+        static double Pozostalo(double t, double td, double tp)
+        {
+            if (t <= 0) return 1; if (t >= td) return 0;
+            if (tp <= 0 || tp >= td / 2) return 1 - t / td;
+            double tau = tp * (1 - tp / td) / (1 - 2 * tp / td), a = 2 * tau / td, S = 1 / (1 - a + (1 + a) * Math.Exp(-td / tau));
+            return Math.Max(0, Math.Min(1, 1 - S * (1 - a) * ((t * t / (tau * td * (1 - a)) - t / tau - 1) * Math.Exp(-t / tau) + 1)));
+        }
+        // w oknie głównym: insulina szybka aktywna (suma) i insulina długa – do kiedy działa
+        void AktywnaPokaz()
+        {
+            if (aktTxt == null) return; var teraz = DateTime.Now; var l = Wpisy.Wszystkie.Where(Wpisy.Insulina).ToList(); var sb = new List<string>();
+            double ios = 0; DateTime koniec = teraz;
+            foreach (var w in l.Where(x => x.Rodzaj == "szybka")) { var (td, tp) = Dzialanie(w.Nazwa, w.Rodzaj); double h = (teraz - w.Ts).TotalHours; if (h < 0 || h >= td) continue; ios += w.Wart * Pozostalo(h, td, tp); if (w.Ts.AddHours(td) > koniec) koniec = w.Ts.AddHours(td); }
+            if (ios >= 0.05) sb.Add(T("💉 Insulina szybka aktywna: ") + ios.ToString("0.0", Kul) + T(" j. · działa do ") + koniec.ToString("HH:mm"));
+            if (l.Where(x => x.Rodzaj == "dluga").OrderByDescending(x => x.Ts).FirstOrDefault() is Wpis d)
+            {
+                var (td, tp) = Dzialanie(d.Nazwa, d.Rodzaj); var k = d.Ts.AddHours(td);
+                if (k > teraz) sb.Add("💉 " + d.Nazwa + T(" działa do ") + (k.Date == teraz.Date ? k.ToString("HH:mm") : k.Date == teraz.Date.AddDays(1) ? T("jutra ") + k.ToString("HH:mm") : k.ToString("dd.MM HH:mm")) + T(" (zostało ok. ") + Math.Round(100 * Pozostalo((teraz - d.Ts).TotalHours, td, tp)) + " %)");
+            }
+            aktTxt.Text = string.Join("\n", sb); aktTxt.Visibility = sb.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ⚙ czas działania insulin – tabela wartości orientacyjnych do zmiany na własne (ustala lekarz / doświadczenie)
+        void CzasDzialania()
+        {
+            var w = new Window { Title = T("Czas działania insulin") + " – Velivo Glucose Monitor", Owner = win != null && win.IsVisible ? win : null, WindowStartupLocation = win != null && win.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
+            var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16), Width = 620 };
+            sp.Children.Add(Txt(T("⏳ Czas działania insulin"), 16, Fg, true));
+            var op = Txt(T("Na start wartości orientacyjne (średnie z charakterystyk produktów). Działanie zależy od dawki, miejsca wstrzyknięcia i organizmu – wpisz swoje, np. ustalone z lekarzem. Program tylko szacuje, ile insuliny jeszcze działa – to nie jest zalecenie dawkowania."), 12, Dim); op.Margin = new Thickness(0, 4, 0, 10); sp.Children.Add(op);
+            var nag = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var (t, s) in new[] { (T("Insulina"), 200.0), (T("Działa łącznie (h)"), 140.0), (T("Najmocniej po (h)"), 140.0), ("", 120.0) }) { var tb = Txt(t, 11.5, Dim); tb.Width = s; nag.Children.Add(tb); } sp.Children.Add(nag);
+            var pola = new List<(string n, TextBox a, TextBox b)>();
+            var nazwy = DzialanieDomyslne.Keys.Concat(Wpisy.Wszystkie.Where(Wpisy.Insulina).Select(x => x.Nazwa)).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var lista = new StackPanel();
+            foreach (var n in nazwy)
+            {
+                var (td, tp) = Dzialanie(n, Wpisy.Dlugie.Contains(n) ? "dluga" : "szybka"); var r = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+                var nt = Txt(n, 13, Fg); nt.Width = 200; nt.VerticalAlignment = VerticalAlignment.Center; r.Children.Add(nt);
+                var a = Pole(td.ToString("0.#", Kul), 70); a.Margin = new Thickness(0, 0, 70, 0); var b = Pole(tp > 0 ? tp.ToString("0.#", Kul) : "", 70); b.Margin = new Thickness(0, 0, 70, 0); r.Children.Add(a); r.Children.Add(b);
+                var uw = Txt(tp > 0 ? "" : n.Equals("Levemir", StringComparison.OrdinalIgnoreCase) ? T("zależy od dawki: ok. 12–24 h") : T("bez wyraźnego szczytu"), 11.5, Dim); uw.VerticalAlignment = VerticalAlignment.Center; r.Children.Add(uw);
+                lista.Children.Add(r); pola.Add((n, a, b));
+            }
+            sp.Children.Add(new ScrollViewer { Content = lista, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            var blad = Txt("", 12.5, Hi); blad.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(blad);
+            var pr = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            pr.Children.Add(Przycisk(T("Zapisz"), () =>
+            {
+                foreach (var (n, a, b) in pola)
+                {
+                    if (!Liczba(a.Text, out var td) || td < 1 || td > 72) { blad.Text = n + T(": czas działania 1–72 h"); a.Focus(); return; }
+                    double tp = 0; if (b.Text.Trim().Length > 0 && (!Liczba(b.Text, out tp) || tp < 0 || tp >= td / 2)) { blad.Text = n + T(": szczyt musi być krótszy niż połowa czasu działania (albo puste – bez szczytu)"); b.Focus(); return; }
+                    var dom = DzialanieDomyslne.TryGetValue(n, out var d) ? d : (Wpisy.Dlugie.Contains(n) ? (24, 0) : (4, 1.25));
+                    Dane.Put("dzialanie-" + n.ToLowerInvariant(), Math.Abs(td - dom.td) < 0.01 && Math.Abs(tp - dom.tp) < 0.01 ? null : td.ToString(CultureInfo.InvariantCulture) + ";" + tp.ToString(CultureInfo.InvariantCulture));
+                }
+                w.Close(); Pokazuj(); if (hist != null) HistPokaz();
+            }, true));
+            pr.Children.Add(Przycisk(T("Wartości orientacyjne"), () => { foreach (var (n, a, b) in pola) { var d = DzialanieDomyslne.TryGetValue(n, out var x) ? x : (Wpisy.Dlugie.Contains(n) ? (24, 0) : (4, 1.25)); a.Text = d.Item1.ToString("0.#", Kul); b.Text = d.Item2 > 0 ? d.Item2.ToString("0.#", Kul) : ""; } }, false, T("Przywraca średnie wartości z charakterystyk produktów")));
+            pr.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
+            sp.Children.Add(pr); w.Content = sp; w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); }; w.ShowDialog();
+        }
+
         static readonly Brush KSzybka = B(0xFB, 0x92, 0x3C), KDluga = B(0x60, 0xA5, 0xFA), KGluk = B(0xE8, 0x79, 0xF9), Zielony = B(0x2E, 0x7D, 0x4F), ZielonyH = B(0x38, 0x95, 0x5E);
         static string Jedn2(double j) => j.ToString("0.#", Kul) + T(" j.");
         static string RodzajWpisu(Wpis w) => w.Rodzaj == "szybka" ? T("💉 insulina szybka") : w.Rodzaj == "dluga" ? T("💉 insulina długa") : w.Rodzaj == "glukometr" ? T("📟 glukometr") : w.Rodzaj == "waga" ? T("⚖ waga") : T("❤ ciśnienie");
@@ -76,7 +153,9 @@ namespace VelivoGlukoza
                 }
                 else
                 {
-                    var k = w.Rodzaj == "szybka" ? KSzybka : KDluga;
+                    var k = w.Rodzaj == "szybka" ? KSzybka : KDluga; var (td, _) = Dzialanie(w.Nazwa, w.Rodzaj);
+                    double xk = Math.Min(X(doT), X(w.Ts.AddHours(td)));   // malejący pasek działania: od podania do końca działania (wg ustawień)
+                    if (xk - x > 2) { var c1 = ((SolidColorBrush)k).Color; c.Children.Add(new Rectangle { Width = xk - x, Height = 4, RadiusX = 2, RadiusY = 2, IsHitTestVisible = false, Fill = new LinearGradientBrush(Color.FromArgb(0xC0, c1.R, c1.G, c1.B), Color.FromArgb(0x14, c1.R, c1.G, c1.B), 0) }.Tap(r => { Canvas.SetLeft(r, x); Canvas.SetTop(r, dol - 3); })); }
                     el = w.Rodzaj == "szybka" ? new Polygon { Points = new PointCollection { new Point(0, 0), new Point(16, 0), new Point(8, 15) }, Fill = k } : (FrameworkElement)new Rectangle { Width = 15, Height = 15, RadiusX = 3, RadiusY = 3, Fill = k };
                     Canvas.SetLeft(el, x - (w.Rodzaj == "szybka" ? 8 : 7.5)); Canvas.SetTop(el, dol - 17);
                     var t = Txt(Jedn2(w.Wart) + " · " + w.Ts.ToString("HH:mm"), 11.5, k, true); t.IsHitTestVisible = false; t.Width = 90; t.TextAlignment = TextAlignment.Center; Canvas.SetLeft(t, x - 45); Canvas.SetTop(t, dol - 34); c.Children.Add(t);
@@ -90,7 +169,7 @@ namespace VelivoGlukoza
         void UsunWpis(Wpis w)
         {
             if (MessageBox.Show(T("Usunąć wpis: ") + OpisWpisu(w) + " · " + w.Ts.ToString("dd.MM HH:mm") + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            Wpisy.Usun(w); Rysuj(); if (hist != null) HistPokaz();
+            Wpisy.Usun(w); Pokazuj(); if (hist != null) HistPokaz();
         }
 
         static Border Chip(string t, bool on, Action a)
@@ -136,6 +215,7 @@ namespace VelivoGlukoza
             }
             sp.Children.Add(Txt(T("＋ Nowy wpis"), 16, Fg, true)); rh.Margin = new Thickness(0, 10, 0, 6); sp.Children.Add(rh);
             sp.Children.Add(lista); sp.Children.Add(inna);
+            var cz = Przycisk(T("⏳ Czas działania insulin…"), CzasDzialania, false, T("Ile godzin działa każda insulina – wartości orientacyjne, możesz wpisać swoje")); cz.HorizontalAlignment = HorizontalAlignment.Left; cz.Padding = new Thickness(10, 4, 10, 4); cz.Margin = new Thickness(0, 2, 0, 4); sp.Children.Add(cz);
             var r = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             StackPanel Kol(UIElement l, params UIElement[] e) { var s = new StackPanel { Margin = new Thickness(0, 0, 16, 6) }; s.Children.Add(l); var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) }; foreach (var x in e) { if (x is FrameworkElement f) f.VerticalAlignment = VerticalAlignment.Center; h.Children.Add(x); } s.Children.Add(h); return s; }
             r.Children.Add(Kol(dawkL, dawk, jL, rozk)); r.Children.Add(Kol(Txt(T("Godzina"), 11.5, Dim), godz, new Border { Width = 8 }, dzien)); r.Children.Add(Kol(Txt(T("Notatka (opcjonalnie)"), 11.5, Dim), not));
@@ -155,7 +235,7 @@ namespace VelivoGlukoza
                 if (rodz == "dluga" && Wpisy.Wszystkie.FirstOrDefault(x => x.Rodzaj == "dluga" && x.Ts.Date == ts.Date) is Wpis byl && MessageBox.Show(w, (byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać drugą dawkę insuliny długiej tego dnia?")), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = ts, Rodzaj = rodz, Nazwa = n, Notatka = not.Text.Trim(), Wart = rodz == "glukometr" ? (MgDl ? v : v * 18.018) : v, Wart2 = v2, Wart3 = v3 });
                 Dane.Put("wpis-rodzaj", rodz); if (ins2) Dane.Put("wpis-" + rodz + "-nazwa", n); if (rodz == "dluga") Dane.Put("wpis-dluga-dawka", v.ToString("0.#", CultureInfo.InvariantCulture));
-                w.Close(); Rysuj(); if (hist != null) HistPokaz(); PrzypOdswiez();
+                w.Close(); Pokazuj(); if (hist != null) HistPokaz(); PrzypOdswiez();
             }
             przy.Children.Add(Przycisk(T("Zapisz"), Zapisz, true)); przy.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
             sp.Children.Add(przy);
@@ -254,7 +334,7 @@ namespace VelivoGlukoza
                 if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga")
                 {
                     if (p.Rodzaj == "dluga" && Wpisy.Wszystkie.FirstOrDefault(x => x.Rodzaj == "dluga" && x.Ts.Date == DateTime.Today) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać drugą dawkę insuliny długiej tego dnia?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-                    if (Jednostki(p.Dawka) is double j && j > 0) { Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Now, Rodzaj = p.Rodzaj, Nazwa = p.Nazwa, Wart = j, Notatka = T("z przypomnienia") }); Rysuj(); if (hist != null) HistPokaz(); }
+                    if (Jednostki(p.Dawka) is double j && j > 0) { Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Now, Rodzaj = p.Rodzaj, Nazwa = p.Nazwa, Wart = j, Notatka = T("z przypomnienia") }); Pokazuj(); if (hist != null) HistPokaz(); }
                     else { Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd")); NowyWpis(p.Rodzaj, p.Nazwa); return; }
                 }
                 Zamknij(() => p.Zrobione = DateTime.Today.ToString("yyyy-MM-dd"));

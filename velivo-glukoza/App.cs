@@ -226,7 +226,8 @@ namespace VelivoGlukoza
             Wiersz(T("Jednostka"), Wybor(new[] { "mmol/L", "mg/dL" }, MgDl ? 1 : 0, i => { Dane.Put("mgdl", i == 1 ? "1" : "0"); Zbuduj(); Pokazuj(); }));
             Wiersz(T("Alarm (mmol/L)"), Progi());
             var co = new TextBox { Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture), Width = 56, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Center, ToolTip = T("Co ile sekund pobierać odczyt z LibreLinkUp (najmniej 30; sensor podaje nowy odczyt co minutę)") };
-            co.LostFocus += (s, e) => { if (int.TryParse(co.Text.Trim(), out var v) && v >= 30 && v <= 3600) { Dane.PutNum("co-ile", v); nastepny = DateTime.Now.AddSeconds(v); } co.Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture); };
+            co.TextChanged += (s, e) => { if (int.TryParse(co.Text.Trim(), out var v) && v >= 30 && v <= 3600 && v != (int)Dane.Num("co-ile", 60)) { Dane.PutNum("co-ile", v); nastepny = DateTime.Now.AddSeconds(v); } };   // zapis od razu: przyciski okna nie zabierają kursora z pola
+            co.LostKeyboardFocus += (s, e) => co.Text = Math.Max(30, Dane.Num("co-ile", 60)).ToString(CultureInfo.InvariantCulture);
             co.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
             Wiersz(T("Odświeżanie (sekundy)"), co);
             lew.Children.Add(Karta(ust, new Thickness(14, 10, 14, 10)));
@@ -251,8 +252,10 @@ namespace VelivoGlukoza
         UIElement Progi()
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            TextBox Pole(string k, double v) { var t = new TextBox { Text = v.ToString("0.0", CultureInfo.InvariantCulture), Width = 44, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Center };
-                t.LostFocus += (s, e) => { if (double.TryParse(t.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 1 && d < 30) Dane.PutNum(k, Math.Round(d, 1)); else t.Text = Dane.Num(k, v).ToString("0.0", CultureInfo.InvariantCulture); }; return t; }
+            TextBox Pole(string k, double v) { var t = new TextBox { Text = v.ToString("0.0", Kul), Width = 44, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Center };
+                t.TextChanged += (s, e) => { if (double.TryParse(t.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 1 && d < 30) Dane.PutNum(k, Math.Round(d, 1)); };   // zapis od razu, jak odświeżanie
+                t.LostKeyboardFocus += (s, e) => t.Text = Dane.Num(k, v).ToString("0.0", Kul);
+                t.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); }; return t; }
             sp.Children.Add(Txt("↓ ", 12.5, Bad)); sp.Children.Add(Pole("alarm-nisko", Nisko)); sp.Children.Add(Txt("   ↑ ", 12.5, Hi)); sp.Children.Add(Pole("alarm-wysoko", Wysoko));
             sp.ToolTip = T("Alarm (dźwięk i dymek przy zegarze), gdy glukoza spadnie poniżej albo wzrośnie powyżej tych wartości; powtarzany co 15 min"); return sp;
         }

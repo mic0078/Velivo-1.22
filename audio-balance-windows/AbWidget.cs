@@ -34,9 +34,9 @@ namespace Velivo
         public void Close() { var x = w; w = null; x?.Close(); m.Put("widzet", "0"); }
 
         const double Min = 70, Max = 240;
-        // 🔵 kształt (menu widżetu): C półkole (domyślny), B ścięty w 2/3, A ścięty nisko, D pełny okrąg
-        static readonly (string k, string n, double h)[] Ksztalty = { ("A", L.T("Ścięty nisko"), 80), ("B", L.T("Ścięty w 2/3"), 67), ("C", L.T("Półkole (kopuła)"), 52), ("D", L.T("Pełny okrąg"), 100) };   // A domyślny (właściciel)
-        static double Wys(string k) { foreach (var x in Ksztalty) if (x.k == k) return x.h; return 80; }
+        // 🔵 kształt (menu widżetu): A ramka – sama liczba dB, przezroczyste tło (domyślny, właściciel 14.12), B ścięty w 2/3, C półkole, D pełny okrąg
+        static readonly (string k, string n, double h)[] Ksztalty = { ("A", L.T("Ramka – sama liczba"), 38), ("B", L.T("Ścięty w 2/3"), 67), ("C", L.T("Półkole (kopuła)"), 52), ("D", L.T("Pełny okrąg"), 100) };   // A domyślny (właściciel)
+        static double Wys(string k) { foreach (var x in Ksztalty) if (x.k == k) return x.h; return 38; }
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
 
         public void Show()
@@ -55,17 +55,19 @@ namespace Velivo
             // rysunek 100 × 100 w Viewbox - pierścień, poświata i liczby rosną razem z widżetem
             var c = new Canvas { Width = 100, Height = cut, ClipToBounds = true };
             double lim = cut >= 100 ? 150 : Math.Min(150, Math.Acos(Math.Max(-1, Math.Min(1, (54 - cut) / 40))) * 180 / Math.PI);   // łuk korekty kończy się nad prostą podstawą
+            bool mini = cut == Wys("A");   // ▭ ramka – sama liczba: bez pierścienia i łuku
+            if (mini) c.Children.Add(new System.Windows.Shapes.Rectangle { Width = 98, Height = cut - 2, RadiusX = 9, RadiusY = 9, StrokeThickness = 1.6, Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Stroke = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0), Margin = new Thickness(1) });   // tło 1/255: niewidoczne, a widżet da się chwycić myszą
             Geometry tlo = new EllipseGeometry(new Point(50, 50), 49, 49);
             if (cut < 100) tlo = Geometry.Combine(tlo, new RectangleGeometry(new Rect(0, 0, 100, cut)), GeometryCombineMode.Intersect, null);
-            c.Children.Add(new Path { Data = tlo, Fill = Velivo.VelivoTlo.Tlo(), Stroke = new SolidColorBrush(Color.FromArgb(0x73, 0x7C, 0x5C, 0xFF)), StrokeThickness = 0.8 });
+            if (!mini) c.Children.Add(new Path { Data = tlo, Fill = Velivo.VelivoTlo.Tlo(), Stroke = new SolidColorBrush(Color.FromArgb(0x73, 0x7C, 0x5C, 0xFF)), StrokeThickness = 0.8 });
             Point Pk(double deg) { double rr = deg * Math.PI / 180; return new Point(50 + 40 * Math.Sin(rr), 50 - 40 * Math.Cos(rr)); }
             var torF = new PathFigure { StartPoint = Pk(-lim), IsClosed = false, IsFilled = false }; torF.Segments.Add(new ArcSegment(Pk(lim), new Size(40, 40), 0, lim > 90, SweepDirection.Clockwise, true));
-            c.Children.Add(new Path { Data = new PathGeometry(new[] { torF }), Stroke = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            if (!mini) c.Children.Add(new Path { Data = new PathGeometry(new[] { torF }), Stroke = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
             var lukG = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(50, 10) };   // od środka (ciemniejszy fiolet) do końca łuku (jasny turkus) – w prawo i w lewo tak samo
             var seg = new ArcSegment { Size = new Size(40, 40) }; var fig = new PathFigure { StartPoint = new Point(50, 10), IsClosed = false, IsFilled = false }; fig.Segments.Add(seg);
             var luk = new Path { Data = new PathGeometry(new[] { fig }), Stroke = lukG, StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x2E, 0xD3, 0xC6), BlurRadius = 7, ShadowDepth = 0, Opacity = 0.9 } };
-            c.Children.Add(luk);
+            if (!mini) c.Children.Add(luk);
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
             var dbT = new TextBlock { Foreground = zielony, FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom };
             var dbJ = new TextBlock { Text = " dB", Foreground = zielony, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };   // jednostka mniejsza - liczba może być większa
@@ -76,11 +78,12 @@ namespace Velivo
             wzor.Children.Add(new TextBlock { Text = "-88.8", FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom }); wzor.Children.Add(new TextBlock { Text = " dB", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) });
             var liczba = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; liczba.Children.Add(dbT); liczba.Children.Add(dbJ);
             var sp = new Grid(); sp.Children.Add(wzor); sp.Children.Add(liczba);
+            if (mini) { bw = 88; bh = cut - 12; bt = 6; liczba.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 }; }   // cień: liczba czytelna na jasnym i ciemnym pulpicie
             var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             void Luk(double db, bool widac)
             {
-                luk.Visibility = widac ? Visibility.Visible : Visibility.Hidden; if (!widac) return;
+                luk.Visibility = widac ? Visibility.Visible : Visibility.Hidden; if (!widac || mini) return;
                 double kat = Math.Max(-lim, Math.Min(lim, db * 10)); if (Math.Abs(kat) < 0.6) kat = kat < 0 ? -0.6 : 0.6;   // + w prawo, − w lewo; 10° na dB; przy 0 – sama kropka
                 double rad = kat * Math.PI / 180; seg.Point = new Point(50 + 40 * Math.Sin(rad), 50 - 40 * Math.Cos(rad)); seg.SweepDirection = kat > 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise; lukG.EndPoint = seg.Point;
             }

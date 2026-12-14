@@ -222,7 +222,7 @@ namespace Velivo
             { "◔ Kształt: ", "◔ Shape: " },
             { "Półkole (kopuła)", "Half circle (dome)" },
             { "Ścięty w 2/3", "Cut at 2/3" },
-            { "Ścięty nisko", "Cut low" },
+            { "Ramka – sama liczba", "Frame – number only" },
             { "Pełny okrąg", "Full circle" },
             { "Wiadomości / mowa", "News / speech" },
             { "Kino", "Cinema" },

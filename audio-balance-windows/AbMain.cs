@@ -566,7 +566,7 @@ namespace Velivo
 
         void BuildWindow()
         {
-            win = new Window { Title = "Velivo Audio Balance for Windows " + typeof(App).Assembly.GetName().Version?.ToString(2) + " By MichAel", Width = Math.Min(1280, SystemParameters.WorkArea.Width - 40), MinWidth = 1000, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanResize, Background = Bg, Foreground = Fg, WindowStartupLocation = WindowStartupLocation.CenterScreen, FontFamily = new FontFamily("Segoe UI") };
+            win = new Window { Title = "Velivo Audio Balance for Windows " + typeof(App).Assembly.GetName().Version?.ToString(2) + " By MichAel", Width = Math.Min(1300, SystemParameters.WorkArea.Width - 20), MinWidth = 1000, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanResize, Background = Bg, Foreground = Fg, WindowStartupLocation = WindowStartupLocation.CenterScreen, FontFamily = new FontFamily("Segoe UI") };
             win.Resources.MergedDictionaries.Add(AbStyl.Res);
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/audiobalance.ico")); } catch (Exception) { }
             var root = new StackPanel { Margin = new Thickness(14, 10, 14, 12) };
@@ -586,7 +586,7 @@ namespace Velivo
             var tr = Mk(L.T("Do zasobnika"), () => win.Hide()); tr.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(tr);
             var ex = Mk(L.T("Zakończ"), Exit, L.T("Zamyka program – dźwięk Windows gra dalej, bez poprawek.")); ex.Margin = new Thickness(0); rightTop.Children.Add(ex);
             DockPanel.SetDock(rightTop, Dock.Right); top.Children.Add(rightTop);
-            status = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = 220, Margin = new Thickness(0, 0, 12, 0) };
+            status = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = 270, Margin = new Thickness(0, 0, 12, 0) };
             top.Children.Add(status);
             status.Cursor = System.Windows.Input.Cursors.Hand; status.MouseLeftButtonUp += (s2, e2) => { if (!eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅")) FiltrWlacz(); };   // stan z czynnością: filtr niewpięty albo nie przekazuje dźwięku - kliknięcie wpina go
             root.Children.Add(top);

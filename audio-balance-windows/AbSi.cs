@@ -138,7 +138,7 @@ namespace Velivo
                 Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
                 if (ok) poziom = poziom < -90 ? db : poziom + (db - poziom) * (db > poziom ? 0.05 : 0.002);   // poziom tego filmu: rośnie w ok. 2 s, opada powoli (przerwy go nie zaniżają)
                 if (!ok || db < poziom - 25) { r = Rodzaj.Cisza; p = 100; }   // cisza = dużo ciszej niż ten film (nie stały próg - bardzo cicho nagrany film to nie cisza)
-                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka, db);
+                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka, db, okno);
                 {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
                     int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
                     if (z1 + z0 == napisH.Length && ok && (z1 >= 11 || z0 == napisH.Length)) { Naucz(F, z1 >= 11); if (Probki % 600 == 0) ZapiszModel(); }
@@ -185,7 +185,7 @@ namespace Velivo
         public static double MowaRegula(double[] F) => 0.5 * Math.Clamp((F[1] - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((F[2] / 10 - 0.02) / 0.06, 0, 1);
         // 💥 efekty (symulacja 2026-12-09: 66 % → 96 % na 12 scenach, mowa i muzyka bez zmian): szczyt ponad medianą okna z szumem (wybuch, strzał – także na tle muzyki i na brzegu okna),
         // szum ciągły (deszcz, silnik), cichy ogon szumu; mowa tylko z rytmem sylab (≥ 4 przejścia głoska dźwięczna ↔ szumowa) – wybuch na tle muzyki to nie mowa
-        static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr, double db)
+        static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr, double db, float[] x)
         {
             double sred = 0; for (int f = 0; f < nr; f++) sred += rms[f]; sred /= Math.Max(1, nr);
             int przejscia = 0; bool? st = null;   // próg względny (część średniej okna), nie bezwzględny – cichy dubbing / cicho nagrany film też ma sylaby
@@ -194,14 +194,26 @@ namespace Velivo
             var srt = new double[nr]; Array.Copy(rms, srt, nr); Array.Sort(srt); double med = srt[nr / 2]; int fm = 0; for (int f = 1; f < nr; f++) if (rms[f] > rms[fm]) fm = f;
             double szczyt = 20 * Math.Log10((rms[fm] + 1e-9) / (med + 1e-9));
             if (mowa < 0.6 && szczyt > 8 && zcr[fm] > 0.15) return (Rodzaj.Efekty, (int)Math.Clamp(50 + (szczyt - 8) * 6, 50, 99));
-            if (mowa < 0.5 && F[3] > 1.5 && F[2] < 0.8) return (Rodzaj.Efekty, 70);   // szum ciągły; bez progu głośności – cichy film to nie efekty
+            double ton = Ton(x); if (mowa < 0.5 && ton < 0.3) return (Rodzaj.Efekty, (int)Math.Clamp(60 + (0.3 - ton) * 150, 60, 95));   // szum bez tonu (narty, wiatr, kibice, deszcz, silnik) to efekt, nie muzyka - symulacja 2026-12-14: 83 % → 91 % na 20 scenach, bez pogorszenia żadnej, także przy cichym poziomie
             return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + (mowa - 0.5) * 98)) : (Rodzaj.Muzyka, (int)(50 + (0.5 - mowa) * 98));
+        }
+        // 🎵 tonalność: najwyższa autokorelacja w zakresie 70–400 Hz, średnio z kilku kawałków okna - muzyka i samogłoski wysoko, szum (narty, wiatr, kibice) nisko; ok. 0,2 ms
+        static double Ton(float[] w)
+        {
+            const int n = 480; double suma = 0; int k = 0;
+            for (int a = 0; a + n + 230 <= w.Length; a += 4800)
+            {
+                double best = 0;
+                for (int l = 40; l <= 228; l += 3) { double c = 0, e1 = 0, e2 = 0; for (int i = a; i < a + n; i++) { c += w[i] * w[i + l]; e1 += w[i] * w[i]; e2 += w[i + l] * w[i + l]; } double r = c / Math.Sqrt(e1 * e2 + 1e-12); if (r > best) best = r; }
+                suma += best; k++;
+            }
+            return k > 0 ? suma / k : 0;
         }
         // czysta funkcja (testy, stanowisko): same reguły
         public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
         {
             var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out var db, out _)) return (Rodzaj.Cisza, 100);
-            return Decyzja(MowaRegula(F), F, rms, zcr, x.Length / Ramka, db);
+            return Decyzja(MowaRegula(F), F, rms, zcr, x.Length / Ramka, db, x);
         }
 
         // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,

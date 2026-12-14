@@ -66,13 +66,16 @@ namespace Velivo
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x2E, 0xD3, 0xC6), BlurRadius = 7, ShadowDepth = 0, Opacity = 0.9 } };
             c.Children.Add(luk);
             var zielony = B(0x4A, 0xDE, 0x80); var zolty = B(0xFA, 0xCC, 0x15);
-            var dbT = new TextBlock { Foreground = zielony, FontSize = 20, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
-            // liczby zawsze w środku pierścienia i nad podstawą: największy prostokąt w kole (r 35) nad cięciem, tekst pomniejszany do niego (Viewbox) - każdy kształt, każda wielkość, każda długość liczby
+            var dbT = new TextBlock { Foreground = zielony, FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom };
+            var dbJ = new TextBlock { Text = " dB", Foreground = zielony, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };   // jednostka mniejsza - liczba może być większa
+            // liczba dB zawsze w środku pierścienia i nad podstawą: największy prostokąt (proporcje jednej linii) w kole (r 35) nad cięciem, tekst powiększany / pomniejszany do niego (Viewbox) - każdy kształt, każda wielkość, każda długość liczby
             double yb = Math.Min(cut - 3, 70), bw = 0, bh = 0, bt = 0;
-            for (double h = 10; h <= 44; h += 1) { double yt = yb - h, d = Math.Max(Math.Abs(yt - 50), Math.Abs(yb - 50)); if (d >= 35) continue; double wd = 2 * Math.Sqrt(35 * 35 - d * d); if (Math.Min(wd / 56, h / 30) > Math.Min(bw / 56, bh / 30)) { bw = wd; bh = h; bt = yt; } }
-            var wzor = new TextBlock { Text = "-88.8 dB", FontSize = 20, FontWeight = FontWeights.Bold, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center };   // niewidoczny wzór najszerszej liczby - stała wielkość liczby dB (Viewbox nie zmienia skali przy krótszej liczbie)
-            var sp = new Grid(); sp.Children.Add(wzor); sp.Children.Add(dbT);
-            var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
+            for (double h = 10; h <= 44; h += 1) { double yt = yb - h, d = Math.Max(Math.Abs(yt - 50), Math.Abs(yb - 50)); if (d >= 35) continue; double wd = 2 * Math.Sqrt(35 * 35 - d * d); if (Math.Min(wd / 70, h / 27) > Math.Min(bw / 70, bh / 27)) { bw = wd; bh = h; bt = yt; } }
+            var wzor = new StackPanel { Orientation = Orientation.Horizontal, Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center };   // niewidoczny wzór najszerszej liczby - stała wielkość liczby dB (Viewbox nie zmienia skali przy krótszej liczbie)
+            wzor.Children.Add(new TextBlock { Text = "-88.8", FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom }); wzor.Children.Add(new TextBlock { Text = " dB", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) });
+            var liczba = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; liczba.Children.Add(dbT); liczba.Children.Add(dbJ);
+            var sp = new Grid(); sp.Children.Add(wzor); sp.Children.Add(liczba);
+            var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             void Luk(double db, bool widac)
             {
@@ -130,8 +133,8 @@ namespace Velivo
                 string stan = !m.Eng.Running ? L.T("stop") : p.Bypass ? L.T("wył.") : null;   // nic nie gra - 0,0 dB (nie ma czego poprawiać), nie napis
                 Luk(disp, stan == null);
                 if (++k % 2 != 0) return;   // liczba co 0,1 s
-                if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; }
-                else { double r1 = on ? Math.Round(AbEngine.Korekta(p), 1) + 0.0 : 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0") + " dB"; dbT.Foreground = r1 < 0 ? zolty : zielony; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
+                if (stan != null) { dbT.Text = stan; dbT.Foreground = zielony; dbJ.Visibility = Visibility.Collapsed; }
+                else { double r1 = on ? Math.Round(AbEngine.Korekta(p), 1) + 0.0 : 0.0; dbT.Text = (r1 >= 0 ? "+" : "") + r1.ToString("0.0"); dbT.Foreground = dbJ.Foreground = r1 < 0 ? zolty : zielony; dbJ.Visibility = Visibility.Visible; }   // ścisza - żółty, podgłaśnia - zielony (jak wykres pracy w oknie)
                 info.Text = !m.Eng.Running ? L.T("zatrzymany") : p.Bypass ? L.T("bez przetwarzania") : !on ? L.T("nic nie gra – korekta 0,0 dB")
                     : L.T("źródło ") + AbEngine.Zrodlo(p).ToString("0.0") + " LUFS\n" + L.T("korekta ") + (disp >= 0 ? "+" : "") + disp.ToString("0.0") + " dB = " + L.T("wyrównanie ") + p.GainDb.ToString("+0.0;-0.0;0.0") + (p.Pre.Teraz.IsEnabled ? L.T(", kompresor: podbicie ") + p.Pre.MakeupNowDb.ToString("+0.0;-0.0;0.0") + L.T(", ściszanie ") + Math.Min(0, p.Pre.CurrentGainReductionDb).ToString("0.0") : "") + "\n" + L.T("WYNIK (LUFS): ") + AbEngine.Wynik(p).ToString("0.0") + (m.Eng.Si.Opis.Length > 0 ? "\n" + m.Eng.Si.Opis : "");
                 info.Text += "\n" + L.T("Przeciągnij, aby przesunąć · dwuklik – okno programu · kółko myszy – przezroczystość · Ctrl + kółko – wielkość · prawy przycisk – menu");

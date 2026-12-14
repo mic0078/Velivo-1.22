@@ -610,10 +610,10 @@ namespace Velivo
                 () => Get("profil") ?? "auto", v => { Put("profil", v); Apply(); }));
             sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? SilaDef, v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
-            var tgt = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
+            var tgt = celCombo = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + " LUFS" + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });
             var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
-            tgt.SelectionChanged += (s, e) => { if (tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.ZapamietajCel(eng.Si.Program, (float)it.Tag); Apply(); } };   // 👤 SI pamięta Twój cel dla tego, co teraz gra
+            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.ZapamietajCel(eng.Si.Program, (float)it.Tag); Apply(); } };   // 👤 SI pamięta Twój cel dla tego, co teraz gra
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               var cl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, LineHeight = 13 }; cl.Inlines.Add(new System.Windows.Documents.Run(L.T("Cel (LUFS)"))); celSi = new System.Windows.Documents.Run { Foreground = Acc, FontSize = 10 }; cl.Inlines.Add(celSi); g.Children.Add(cl); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }   // 🧠 pod nazwą: ile SI teraz koryguje (okno nie rośnie)
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
@@ -700,8 +700,18 @@ namespace Velivo
             si.Brzmienie = k.StartsWith("u:") ? "★ " + k.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == k).n ?? k;
             App.LogInfo("Velivo Sonic: brzmienie „" + si.Brzmienie + "” dla treści " + r + " (Twój wybór)"); eqAuto(k);
         }
+        ComboBox celCombo; bool celUst;
+        // 🎯 lista „Cel” pokazuje cel, który naprawdę działa (także zapamiętany dla programu / filmu / kanału), bez zapisywania go od nowa
+        void CelPokaz()
+        {
+            if (celCombo == null) return; var t = eng.Proc.Target;
+            if (celCombo.SelectedItem is ComboBoxItem c && (float)c.Tag == t) return;
+            var it = celCombo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (float)i.Tag == t); if (it == null) return;
+            celUst = true; try { celCombo.SelectedItem = it; } finally { celUst = false; }
+        }
         void SiTick()
         {
+            CelPokaz();
             SiEqSteruj();
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
@@ -821,6 +831,7 @@ namespace Velivo
             {
                 var d = File.Exists(SetFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
                 foreach (var k in KluczeDzwieku) d.Remove(k);
+                if (File.Exists(AbSi.PlikCeli)) File.Delete(AbSi.PlikCeli);   // 🎯 cele zapamiętane dla programów / filmów / kanałów też wracają do domyślnego
                 Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(d));
                 var vf = Path.Combine(App.DataDir, "vst3.json");
                 if (File.Exists(vf) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(vf)) is System.Text.Json.Nodes.JsonObject o) { o["Active"] = false; File.WriteAllText(vf, o.ToJsonString()); }

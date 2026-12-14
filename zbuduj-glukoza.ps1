@@ -8,6 +8,9 @@ Set-Location $repo
 Write-Host "1/3 Najnowsze zmiany (git pull)..." -ForegroundColor Cyan
 $galaz = (git rev-parse --abbrev-ref HEAD).Trim()
 git pull origin $galaz
+Write-Host "Testy obliczen (godziny dawek, insulina aktywna, sensor, zakresy)..." -ForegroundColor Cyan
+dotnet test testy\Glukoza.Tests\Glukoza.Tests.csproj -c Release
+if ($LASTEXITCODE -ne 0) { Write-Host "Testy nie przeszly - instalator nie powstanie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Write-Host "2/3 Kompilacja Velivo Glucose Monitor..." -ForegroundColor Cyan
 Remove-Item -Recurse -Force build\glukoza -ErrorAction SilentlyContinue
 dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o build\glukoza   # .NET Framework 4.8 (jest w Windows) - bez dołączania .NET, program ma kilkaset KB

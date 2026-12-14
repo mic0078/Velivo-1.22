@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using static VelivoGlukoza.Logika;
 
 namespace VelivoGlukoza
 {
@@ -35,11 +36,10 @@ namespace VelivoGlukoza
         static bool MgDl => Dane.Get("mgdl") == "1";
         static double Nisko => Dane.Num("alarm-nisko", 3.9);   // progi alarmu w mmol/L (jak Glucose Monitor)
         static double Wysoko => Dane.Num("alarm-wysoko", 13.9);
-        static double Mmol(double mg) => mg / 18.018;
         static string Fmt(double mg) => MgDl ? Math.Round(mg).ToString(CultureInfo.InvariantCulture) : Math.Round(Mmol(mg), 1).ToString("0.0", Velivo.Jezyk.EnG ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL"));
         static string Jedn => MgDl ? "mg/dL" : "mmol/L";
-        static Brush Kolor(double mg) { var m = Mmol(mg); return m < 3.9 ? Bad : m <= 10.0 ? Ok : m <= 13.9 ? Hi : Bad; }   // zakresy jak Glucose Monitor: < 3,9 nisko, ≤ 10 norma, ≤ 13,9 wysoko
-        static string Status(double mg) { var m = Mmol(mg); return m < 3.0 ? T("BARDZO NISKO!") : m < 3.9 ? T("Nisko") : m <= 10.0 ? T("W normie") : m <= 13.9 ? T("Wysoko") : T("BARDZO WYSOKO!"); }
+        static Brush Kolor(double mg) { var z = Strefa(mg); return z == 2 ? Ok : z == 3 ? Hi : Bad; }   // zakresy jak Glucose Monitor: < 3,9 nisko, ≤ 10 norma, ≤ 13,9 wysoko
+        static string Status(double mg) => new[] { T("BARDZO NISKO!"), T("Nisko"), T("W normie"), T("Wysoko"), T("BARDZO WYSOKO!") }[Strefa(mg)];
         static string Strzalka(int t) => t switch { 1 => "↓↓", 2 => "↓", 6 => "↘", 3 => "→", 4 => "↗", 7 => "↑", 5 => "↑↑", _ => "" };
         static string TrendTekst(int t) => t switch { 1 => T("Szybki spadek"), 2 => T("Spadek"), 6 => T("Delikatny spadek"), 3 => T("Stabilnie"), 4 => T("Delikatny wzrost"), 7 => T("Wzrost"), 5 => T("Szybki wzrost"), _ => "" };
 
@@ -91,7 +91,7 @@ namespace VelivoGlukoza
                 if (w != null)
                 {
                     ost = w; ostAt = DateTime.Now; if (w.SensorStart is DateTime ss && Dane.Get("sensor-start") != ss.ToString("s")) Dane.Put("sensor-start", ss.ToString("s"));
-                    if (w.SensorSn != null && Dane.Get("sensor-sn") != w.SensorSn) { Dane.Put("sensor-sn", w.SensorSn); if (w.SensorTyp == 3) Dane.Put("sensor-dni", "15"); }   // nowy sensor: typ 3 = FreeStyle Libre 2 Plus – 15 dni (sprawdzone u właściciela); inne typy – wybór ręczny, który można zmienić
+                    if (w.SensorSn != null && Dane.Get("sensor-sn") != w.SensorSn) { Dane.Put("sensor-sn", w.SensorSn); if (SensorDniDlaTypu(w.SensorTyp) is int sd && sd > 0) Dane.Put("sensor-dni", sd.ToString(CultureInfo.InvariantCulture)); }   // nowy sensor: typ 3 = FreeStyle Libre 2 Plus – 15 dni (sprawdzone u właściciela); inne typy – wybór ręczny, który można zmienić
                     if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
                     Alarm();
                 }
@@ -104,7 +104,7 @@ namespace VelivoGlukoza
         // ---------- alarmy: dymek + dźwięk, powtórka co 15 min, dopóki wartość jest poza progiem ----------
         // ⌛ odczyt starszy niż 15 min (sensor bez łączności, telefon wyłączony, brak internetu): wartość szara, bez alarmów nisko/wysoko na starej wartości
         DateTime? CzasOdczytu => ost == null ? (DateTime?)null : ost.Czas ?? ostAt;
-        bool Stary => CzasOdczytu is DateTime c && DateTime.Now - c > TimeSpan.FromMinutes(15);
+        bool Stary => Logika.Stary(CzasOdczytu, DateTime.Now);
         bool staryPokazany; DateTime staryAlarm;
         void StaryAlarm()
         {
@@ -166,8 +166,8 @@ namespace VelivoGlukoza
             if (ost?.Mg is not double mg) return;
             try
             {
-                double m = Mmol(mg); var (c1, c2) = Stary ? (System.Drawing.Color.FromArgb(140, 140, 150), System.Drawing.Color.FromArgb(80, 80, 90)) : m < 3.9 ? (System.Drawing.Color.FromArgb(255, 80, 40), System.Drawing.Color.FromArgb(180, 0, 0)) : m <= 10 ? (System.Drawing.Color.FromArgb(60, 200, 80), System.Drawing.Color.FromArgb(0, 120, 40)) : m <= 13.9 ? (System.Drawing.Color.FromArgb(255, 180, 0), System.Drawing.Color.FromArgb(180, 100, 0)) : (System.Drawing.Color.FromArgb(255, 60, 60), System.Drawing.Color.FromArgb(160, 0, 0));
-                string t = MgDl ? Math.Round(mg).ToString() : Math.Round(m, 1).ToString("0.0", CultureInfo.InvariantCulture); int tr = Tempo(wykres) is double tt ? TrendZ(tt) : ost.Trend;
+                int z = Strefa(mg); var (c1, c2) = Stary ? (System.Drawing.Color.FromArgb(140, 140, 150), System.Drawing.Color.FromArgb(80, 80, 90)) : z <= 1 ? (System.Drawing.Color.FromArgb(255, 80, 40), System.Drawing.Color.FromArgb(180, 0, 0)) : z == 2 ? (System.Drawing.Color.FromArgb(60, 200, 80), System.Drawing.Color.FromArgb(0, 120, 40)) : z == 3 ? (System.Drawing.Color.FromArgb(255, 180, 0), System.Drawing.Color.FromArgb(180, 100, 0)) : (System.Drawing.Color.FromArgb(255, 60, 60), System.Drawing.Color.FromArgb(160, 0, 0));
+                string t = MgDl ? Math.Round(mg).ToString() : Math.Round(Mmol(mg), 1).ToString("0.0", CultureInfo.InvariantCulture); int tr = Tempo(wykres) is double tt ? TrendZ(tt) : ost.Trend;
                 using var bmp = new System.Drawing.Bitmap(32, 32);
                 using (var g = System.Drawing.Graphics.FromImage(bmp))
                 {
@@ -324,7 +324,7 @@ namespace VelivoGlukoza
         void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
-        TextBlock wW, wS, wJ; Canvas wP; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
+        TextBlock wW, wS, wJ; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
         void Widzet()
         {
             Dane.Put("widzet", "1");
@@ -341,6 +341,10 @@ namespace VelivoGlukoza
             wPl = new Polyline { StrokeThickness = 0.7, StrokeLineJoin = PenLineJoin.Round, Stroke = new SolidColorBrush(Color.FromRgb(0x9B, 0x82, 0xFF)) };
             wP = new Canvas { Width = 18, Height = 7, Visibility = Visibility.Collapsed, ClipToBounds = true }; wP.Children.Add(wPl);   // przypomnienie: mała żywa linia jak monitor w szpitalu, nad jednostką
             Canvas.SetTop(wP, 1.5); c.Children.Add(wP);
+            wC = new Canvas { Width = 7, Height = 7, Visibility = Visibility.Collapsed };   // 📡 sensor kończy pracę: mały krążek sensora (jak Libre) w lewym górnym rogu, miga
+            wC.Children.Add(new Ellipse { Width = 7, Height = 7, StrokeThickness = 0.9, Stroke = Brushes.White, Fill = new RadialGradientBrush(Color.FromRgb(0xFF, 0xB3, 0x47), Color.FromRgb(0xE0, 0x5A, 0x2B)) });
+            var srd = new Ellipse { Width = 2.2, Height = 2.2, Fill = Brushes.White }; Canvas.SetLeft(srd, 2.4); Canvas.SetTop(srd, 2.4); wC.Children.Add(srd);
+            Canvas.SetLeft(wC, 4); Canvas.SetTop(wC, 3); c.Children.Add(wC);
             wid.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             wid.ToolTip = T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
             Velivo.WidzetMagnes.Podlacz(wid, (l, t) => { Dane.PutNum("widzet-x", l); Dane.PutNum("widzet-y", t); }, Pokaz);
@@ -374,11 +378,18 @@ namespace VelivoGlukoza
             if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
+            int se = SensorStart is DateTime sst ? SensorEtap(sst, SensorDniPracy, DateTime.Now) : 0;
+            if (wC != null && (se > 0) != (wC.Visibility == Visibility.Visible))
+            {
+                if (se > 0) { wC.Visibility = Visibility.Visible; wC.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.25, TimeSpan.FromSeconds(1.2)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }); }
+                else { wC.BeginAnimation(UIElement.OpacityProperty, null); wC.Visibility = Visibility.Collapsed; }
+            }
+            if (wid != null && !PrzypominaTeraz) wid.ToolTip = se > 0 && SensorStart is DateTime sk ? T("📡 Sensor kończy pracę ") + SensorKoniec(sk, SensorDniPracy).ToString("dd.MM HH:mm") + T(" – przygotuj nowy") : T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
             if (wP != null && wJ.IsLoaded) Canvas.SetLeft(wP, Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 9)));   // nad środkiem jednostki
             if (wP != null && PrzypominaTeraz != (wP.Visibility == Visibility.Visible))   // przypomnienie: ikona nad jednostką miga delikatnie
             {
                 if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wid.ToolTip = T("⏰ Twoje przypomnienie (ustawione przez Ciebie) czeka na potwierdzenie – okienko jest przy zegarze. To nie jest alarm."); wPt ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(50), System.Windows.Threading.DispatcherPriority.Background, (s, e) => PulsKlatka(), Dispatcher); wPt.Start(); }
-                else { wPt?.Stop(); wP.Visibility = Visibility.Collapsed; wid.ToolTip = T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu"); }
+                else { wPt?.Stop(); wP.Visibility = Visibility.Collapsed; }
             }
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
             else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }

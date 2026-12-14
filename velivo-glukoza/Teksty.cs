@@ -10,6 +10,14 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { " – załóż nowy, odczyty nie przychodzą", " – put on a new one, readings are not coming in" },
+            { "Sensor kończy pracę dziś o ", "Sensor ends today at " },
+            { "Sensor kończy pracę jutro o ", "Sensor ends tomorrow at " },
+            { "Sensor kończy pracę za 2 dni – ", "Sensor ends in 2 days – " },
+            { "Ten komunikat nie wróci – następny przy kolejnym etapie (dzień wcześniej, w dniu końca)", "This message will not come back – the next one at the next stage (a day before, on the last day)" },
+            { "Zostało: ", "Left: " },
+            { "✓ Wiem, OK", "✓ Got it, OK" },
+            { "📡 Sensor kończy pracę ", "📡 Sensor ends " },
             { "przyjęta", "taken" },
             { "pominięta", "skipped" },
             { "od jutra", "from tomorrow" },
@@ -320,9 +328,7 @@ namespace Velivo
             { "Dzień ", "Day " },
             { " · do ", " · until " },
             { " dni ", " days " },
-            { "📡 Sensor kończy pracę o ", "📡 The sensor ends at " },
             { " – przygotuj nowy", " – get a new one ready" },
-            { "📡 Sensor kończy pracę jutro o ", "📡 The sensor ends tomorrow at " },
         };
     }
 }

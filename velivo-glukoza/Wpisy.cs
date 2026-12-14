@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using static VelivoGlukoza.Logika;
 
 namespace VelivoGlukoza
 {
@@ -59,27 +60,10 @@ namespace VelivoGlukoza
 
     sealed partial class App
     {
-        // ⏳ czas działania insuliny: wartości orientacyjne z ChPL (średnie), każdą użytkownik zmienia na swoją; szczyt 0 = bez wyraźnego szczytu (insuliny bazowe)
-        internal static readonly Dictionary<string, (double td, double tp)> DzialanieDomyslne = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["NovoRapid"] = (4, 1.25), ["Humalog"] = (4, 1.25), ["Apidra"] = (4, 1.25), ["Admelog"] = (4, 1.25),
-            ["Fiasp"] = (3.5, 1), ["Lyumjev"] = (3.5, 1),
-            ["Actrapid"] = (7, 2.5), ["Humulin R"] = (7, 2.5), ["Insuman Rapid"] = (7, 2.5), ["Gensulin R"] = (7, 2.5),
-            ["Lantus"] = (24, 0), ["Abasaglar"] = (24, 0), ["Semglee"] = (24, 0), ["Toujeo"] = (30, 0), ["Levemir"] = (18, 0), ["Tresiba"] = (42, 0),
-            ["Insulatard"] = (14, 6), ["Humulin N"] = (14, 6), ["Insuman Basal"] = (14, 6),
-        };
         static (double td, double tp) Dzialanie(string nazwa, string rodzaj)
         {
             if (Dane.Get("dzialanie-" + (nazwa ?? "").ToLowerInvariant()) is string z && z.Split(';') is var a && a.Length == 2 && Liczba(a[0], out var td) && Liczba(a[1], out var tp) && td > 0) return (td, tp);
-            return DzialanieDomyslne.TryGetValue(nazwa ?? "", out var d) ? d : rodzaj == "dluga" ? (24, 0) : (4, 1.25);
-        }
-        // część dawki, która jeszcze działa po t godzinach: krzywa wykładnicza z szczytem (jak w pompach i Loop), bez szczytu – równomiernie
-        static double Pozostalo(double t, double td, double tp)
-        {
-            if (t <= 0) return 1; if (t >= td) return 0;
-            if (tp <= 0 || tp >= td / 2) return 1 - t / td;
-            double tau = tp * (1 - tp / td) / (1 - 2 * tp / td), a = 2 * tau / td, S = 1 / (1 - a + (1 + a) * Math.Exp(-td / tau));
-            return Math.Max(0, Math.Min(1, 1 - S * (1 - a) * ((t * t / (tau * td * (1 - a)) - t / tau - 1) * Math.Exp(-t / tau) + 1)));
+            return Logika.Domyslne(nazwa, rodzaj);
         }
         // w oknie głównym: insulina szybka aktywna (suma) i insulina długa – do kiedy działa
         void AktywnaPokaz()
@@ -125,12 +109,12 @@ namespace VelivoGlukoza
                 {
                     if (!Liczba(a.Text, out var td) || td < 1 || td > 72) { blad.Text = n + T(": czas działania 1–72 h"); a.Focus(); return; }
                     double tp = 0; if (b.Text.Trim().Length > 0 && (!Liczba(b.Text, out tp) || tp < 0 || tp >= td / 2)) { blad.Text = n + T(": szczyt musi być krótszy niż połowa czasu działania (albo puste – bez szczytu)"); b.Focus(); return; }
-                    var dom = DzialanieDomyslne.TryGetValue(n, out var d) ? d : (Wpisy.Dlugie.Contains(n) ? (24, 0) : (4, 1.25));
+                    var dom = Domyslne(n, Wpisy.Dlugie.Contains(n) ? "dluga" : "szybka");
                     Dane.Put("dzialanie-" + n.ToLowerInvariant(), Math.Abs(td - dom.td) < 0.01 && Math.Abs(tp - dom.tp) < 0.01 ? null : td.ToString(CultureInfo.InvariantCulture) + ";" + tp.ToString(CultureInfo.InvariantCulture));
                 }
                 w.Close(); Pokazuj(); if (hist != null) HistPokaz();
             }, true));
-            pr.Children.Add(Przycisk(T("Wartości orientacyjne"), () => { foreach (var (n, a, b) in pola) { var d = DzialanieDomyslne.TryGetValue(n, out var x) ? x : (Wpisy.Dlugie.Contains(n) ? (24, 0) : (4, 1.25)); a.Text = d.Item1.ToString("0.#", Kul); b.Text = d.Item2 > 0 ? d.Item2.ToString("0.#", Kul) : ""; } }, false, T("Przywraca średnie wartości z charakterystyk produktów")));
+            pr.Children.Add(Przycisk(T("Wartości orientacyjne"), () => { foreach (var (n, a, b) in pola) { var d = Domyslne(n, Wpisy.Dlugie.Contains(n) ? "dluga" : "szybka"); a.Text = d.Item1.ToString("0.#", Kul); b.Text = d.Item2 > 0 ? d.Item2.ToString("0.#", Kul) : ""; } }, false, T("Przywraca średnie wartości z charakterystyk produktów")));
             pr.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
             sp.Children.Add(pr); w.Content = sp; w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); }; w.ShowDialog();
         }
@@ -193,14 +177,6 @@ namespace VelivoGlukoza
             b.MouseLeftButtonUp += (s, e) => a(); return b;
         }
         static TextBox Pole(string v, double w) => new TextBox { Text = v ?? "", Width = w, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(7, 5, 7, 5), FontSize = 14 };
-        // godzina: „23” = 23:00, „8” = 08:00, „2330” / „23.30” / „23:30” = 23:30
-        static bool Godzina(string s, out TimeSpan t)
-        {
-            s = (s ?? "").Trim().Replace('.', ':').Replace(',', ':'); t = TimeSpan.Zero;
-            if (s.Length > 0 && s.Length <= 2 && int.TryParse(s, out var h)) { if (h > 23) return false; t = TimeSpan.FromHours(h); return true; }
-            if (s.Length >= 3 && s.Length <= 4 && s.All(char.IsDigit)) s = s.Substring(0, s.Length - 2) + ":" + s.Substring(s.Length - 2);
-            return TimeSpan.TryParseExact(s, new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out t) && t < TimeSpan.FromDays(1);
-        }
         static void PoprawGodzine(TextBox t) => t.LostKeyboardFocus += (s, e) => { if (Godzina(t.Text, out var g)) t.Text = new DateTime(g.Ticks).ToString("HH:mm"); };
         static bool Liczba(string s, out double v) => double.TryParse(s.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
 
@@ -309,19 +285,13 @@ namespace VelivoGlukoza
             }
             catch (Exception ex) { Dane.Log("zapis przypomnień: " + ex.Message); }
         }
-        static bool Dzis(Przyp p, DateTime d)
-        {
-            if (p.CoDni > 0) return DateTime.TryParseExact(p.Start, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s) && d.Date >= s && (d.Date - s).Days % p.CoDni == 0;
-            int i = ((int)d.DayOfWeek + 6) % 7; return p.Dni.Length == 7 && p.Dni[i] == '1';   // Pn = 0
-        }
+        static bool Dzis(Przyp p, DateTime d) => Logika.Dzis(p.Dni, p.Start, p.CoDni, d);
         // godziny przypomnienia (jedno przypomnienie może mieć kilka, np. Levemir 08:00 i 20:00); każda dawka potwierdzana osobno
-        static List<TimeSpan> Godziny(Przyp p) => (p.Godz ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => Godzina(x, out var g) ? g : TimeSpan.MinValue).Where(g => g >= TimeSpan.Zero).Distinct().OrderBy(g => g).ToList();
+        static List<TimeSpan> Godziny(Przyp p) => Logika.Godziny(p.Godz);
         static string GodzTekst(Przyp p) => string.Join(", ", Godziny(p).Select(g => new DateTime(g.Ticks).ToString("HH:mm")));
-        static string Klucz(DateTime occ) => occ.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-        // stan dawki: „rrrr-mm-dd gg:mm|p|gg:mm” = przyjęta (o której), „…|s” = pominięta, „…|u” = godzina dodana, gdy już minęła (od jutra); tylko przycisk w przypomnieniu potwierdza przyjęcie
-        static string[] Stan(Przyp p, DateTime occ) { foreach (var x in (p.Zrobione ?? "").Split(';')) { var a = x.Split('|'); if (a[0] == Klucz(occ) || a[0] == occ.ToString("yyyy-MM-dd")) return a; } return null; }   // dawny zapis: sama data = cały dzień
+        static string[] Stan(Przyp p, DateTime occ) => Logika.Stan(p.Zrobione, occ);
         static bool Zrobione(Przyp p, DateTime occ) => Stan(p, occ) != null;
-        static void Zrob(Przyp p, DateTime occ, string jak) { var gr = DateTime.Today.AddDays(-3).ToString("yyyy-MM-dd"); p.Zrobione = string.Join(";", (p.Zrobione ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Where(x => string.CompareOrdinal(x, gr) >= 0 && x.Split('|')[0] != Klucz(occ)).Concat(new[] { Klucz(occ) + "|" + jak + (jak == "p" ? "|" + DateTime.Now.ToString("HH:mm") : "") })); }
+        static void Zrob(Przyp p, DateTime occ, string jak) => p.Zrobione = Logika.Zrob(p.Zrobione, occ, jak, DateTime.Now);
         static DateTime Odlozone(Przyp p, DateTime occ) { foreach (var x in (p.Odlozone ?? "").Split(';')) { var a = x.Split('|'); if (a.Length == 2 && a[0] == Klucz(occ) && DateTime.TryParse(a[1], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return d; } return DateTime.MinValue; }
         static void Odloz(Przyp p, DateTime occ, DateTime doKiedy) => p.Odlozone = Klucz(occ) + "|" + doKiedy.ToString("s", CultureInfo.InvariantCulture);
         static IEnumerable<DateTime> DawkiDzis(Przyp p) => Dzis(p, DateTime.Today) ? Godziny(p).Select(g => DateTime.Today + g) : Enumerable.Empty<DateTime>();
@@ -506,21 +476,38 @@ namespace VelivoGlukoza
         {
             if (sensorTxt == null) return;
             if (SensorStart is not DateTime st) { sensorTxt.Text = T("Dane sensora pojawią się po pierwszym odczycie"); if (sensorPasek?.Parent is Border tb0) tb0.Visibility = Visibility.Collapsed; return; }
-            var koniec = st.AddDays(SensorDniPracy); var zost = koniec - DateTime.Now; int dzien = Math.Max(1, (int)Math.Floor((DateTime.Now - st).TotalDays) + 1);
+            var koniec = SensorKoniec(st, SensorDniPracy); var zost = koniec - DateTime.Now; int dzien = SensorDzien(st, SensorDniPracy, DateTime.Now);
             sensorTxt.Text = zost <= TimeSpan.Zero ? T("Sensor zakończył pracę ") + koniec.ToString("dd.MM HH:mm") + T(" – załóż nowy")
-                : T("Dzień ") + Math.Min(dzien, SensorDniPracy) + T(" z ") + SensorDniPracy + T(" · do ") + koniec.ToString("dd.MM HH:mm") + " (" + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min") + ")";
+                : T("Dzień ") + dzien + T(" z ") + SensorDniPracy + T(" · do ") + koniec.ToString("dd.MM HH:mm") + " (" + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min") + ")";
             var k = zost <= TimeSpan.FromHours(2) ? Bad : zost <= TimeSpan.FromDays(1) ? Hi : Ok; sensorTxt.Foreground = k == Ok ? Dim : k;
             if (sensorPasek?.Parent is Border tor) { tor.Visibility = Visibility.Visible; sensorPasek.Background = k; sensorPasek.Width = Math.Max(0, tor.ActualWidth > 0 ? tor.ActualWidth : 290) * Math.Max(0, Math.Min(1, (DateTime.Now - st).TotalDays / SensorDniPracy)); if (tor.ActualWidth == 0) tor.Loaded += (s, e) => SensorPokaz(); }
         }
         DateTime sensorOdsw;
+        // 📡 koniec pracy sensora: okienko 2 dni wcześniej, dzień wcześniej, w dniu końca i po końcu – każde wraca co godzinę, dopóki użytkownik nie kliknie „Wiem, OK”
+        Window sensorOkno; DateTime sensorZamkniete;
         void SensorAlarm()
         {
-            if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz();
+            if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz(); WidzetPokaz();
             if (SensorStart is not DateTime st) return;
-            var zost = st.AddDays(SensorDniPracy) - DateTime.Now; string id = st.ToString("s");
-            void Raz(string klucz, string tekst) { if (Dane.Get(klucz) == id) return; Dane.Put(klucz, id); if (Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Asterisk.Play(); tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", tekst, System.Windows.Forms.ToolTipIcon.Info); }
-            if (zost <= TimeSpan.FromHours(1) && zost > TimeSpan.FromHours(-12)) Raz("sensor-pow1h", T("📡 Sensor kończy pracę o ") + st.AddDays(SensorDniPracy).ToString("HH:mm") + T(" – przygotuj nowy"));
-            else if (zost <= TimeSpan.FromDays(1) && zost > TimeSpan.FromHours(1)) Raz("sensor-pow24h", T("📡 Sensor kończy pracę jutro o ") + st.AddDays(SensorDniPracy).ToString("HH:mm") + T(" – przygotuj nowy"));
+            int etap = SensorEtap(st, SensorDniPracy, DateTime.Now); string id = st.ToString("s") + "|" + SensorDniPracy + "|" + etap;
+            if (etap == 0 || Dane.Get("sensor-wiem") == id || sensorOkno != null || DateTime.Now - sensorZamkniete < TimeSpan.FromHours(1)) return;
+            var koniec = SensorKoniec(st, SensorDniPracy); var zost = koniec - DateTime.Now;
+            string tekst = etap == 4 ? T("Sensor zakończył pracę ") + koniec.ToString("dd.MM HH:mm") + T(" – załóż nowy, odczyty nie przychodzą")
+                : etap == 3 ? T("Sensor kończy pracę dziś o ") + koniec.ToString("HH:mm") + T(" – załóż nowy")
+                : (etap == 2 ? T("Sensor kończy pracę jutro o ") : T("Sensor kończy pracę za 2 dni – ")) + koniec.ToString(etap == 2 ? "HH:mm" : "dd.MM HH:mm") + T(" – przygotuj nowy");
+            if (Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Asterisk.Play();
+            var wa = SystemParameters.WorkArea;
+            var w = new Window { Title = T("Sensor") + " – Velivo Glucose Monitor", Width = 420, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.ToolWindow, ResizeMode = ResizeMode.NoResize, Topmost = true, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = wa.Right - 440, Top = wa.Bottom - 400 };
+            var sp = new StackPanel { Margin = new Thickness(16, 12, 16, 14) };
+            var g = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Txt("📡", 28); ik.Margin = new Thickness(0, 0, 12, 0); g.Children.Add(ik);
+            var op = new StackPanel(); op.Children.Add(Txt(tekst, 15, etap >= 3 ? Bad : Hi, true)); ((TextBlock)op.Children[0]).TextWrapping = TextWrapping.Wrap; ((TextBlock)op.Children[0]).MaxWidth = 330;
+            if (etap < 4) op.Children.Add(Txt(T("Zostało: ") + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min"), 12.5, Dim));
+            g.Children.Add(op); sp.Children.Add(g);
+            var pr = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+            pr.Children.Add(Przycisk(T("✓ Wiem, OK"), () => { Dane.Put("sensor-wiem", id); w.Close(); }, false, T("Ten komunikat nie wróci – następny przy kolejnym etapie (dzień wcześniej, w dniu końca)"), Zielony, ZielonyH));
+            sp.Children.Add(pr); w.Content = sp;
+            w.Closed += (s, e) => { sensorOkno = null; if (Dane.Get("sensor-wiem") != id) sensorZamkniete = DateTime.Now; };   // zamknięte krzyżykiem = wróci za godzinę
+            sensorOkno = w; w.Show();
         }
     }
 }

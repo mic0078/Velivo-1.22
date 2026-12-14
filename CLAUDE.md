@@ -207,6 +207,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-09: 🛍 Velivo Sklep (`velivo-sklep/`, C# WPF, właściciel: „okna Microsoft mnie wkurzają, chcę po polsku”) – własne okno do wysyłania nowych wersji do Microsoft Store przez Microsoft Store submission API: konto Partner Center (Tenant ID, Client ID, klucz – DPAPI w `%LOCALAPPDATA%\Velivo\Sklep\konto.dat`), programy z `sklep\*\tozsamosc.txt` (`ProduktId=`), „Zbuduj i wyślij” = zbuduj-sklep.ps1 + nowe zgłoszenie + podmiana paczki + certyfikacja; zgłoszenia w certyfikacji nie kasuje. Kompilacja OK; API niesprawdzone (konto właściciela). Bez wzmianek o Claude (właściciel powtórzył 09.12).
 
+* 2026-12-14: 🛍 Velivo Schowek („Velivo Clipboard”, Store ID 9NGNXXJTQCSH) PRZESZEDŁ certyfikację Microsoft Store – drugi program w sklepie po Echo Sync (właściciel). Następny: Audio Balance (9NZ692M44HDN, darmowy + Premium).
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

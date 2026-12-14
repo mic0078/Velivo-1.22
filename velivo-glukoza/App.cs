@@ -13,7 +13,7 @@ using System.Windows.Threading;
 namespace VelivoGlukoza
 {
     // 🩸 Velivo Glucose Monitor (makieta: dokumentacja/makieta-glucose.html): okno 16:9, widżet na pulpicie, ikona przy zegarze, alarmy
-    sealed class App : Application
+    sealed partial class App : Application
     {
         [STAThread]
         static void Main(string[] args)
@@ -227,13 +227,14 @@ namespace VelivoGlukoza
             var pr = new DockPanel(); Grid.SetColumn(pr, 1);
             var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);
             przy.Children.Add(Przycisk(T("📌 Widżet"), () => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } }, false, T("Pokaż albo schowaj widżet na pulpicie")));
+            przy.Children.Add(Przycisk(T("📈 Historia i raporty"), Historia, true, T("Wykres z wielu dni, profil dobowy, średnie godzinowe, dziennik odczytów i raport dla lekarza (PDF, HTML, CSV)")));
             przy.Children.Add(Przycisk(T("↻ Odśwież"), Odswiez, false, T("Pobierz odczyt teraz (zwykle co minutę sam)")));
             przy.Children.Add(Przycisk(T("👤 Konto"), () => { if (MessageBox.Show(win, T("Wylogować z LibreLinkUp na tym komputerze? Program poprosi o e-mail i hasło."), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) { Dane.Haslo = null; win.Hide(); wid?.Close(); wid = null; zegar?.Stop(); Powitanie(); } }, false, T("Zmień konto LibreLinkUp")));
             pr.Children.Add(przy);
             var gora = new DockPanel(); var zak = Wybor(new[] { "3 h", "6 h", "12 h", "24 h" }, Array.IndexOf(new[] { 3, 6, 12, 24 }, zakresH), i => { zakresH = new[] { 3, 6, 12, 24 }[i]; Zbuduj(); Pokazuj(); });
             DockPanel.SetDock(zak, Dock.Right); gora.Children.Add(zak); gora.Children.Add(Txt(T("Ostatnie godziny"), 16, Fg, true));
             wyk = new Canvas { ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) }; wyk.SizeChanged += (s, e) => Rysuj();
-            var leg = Txt(T("▬ zakres docelowy 3,9–10,0 · żółte – wysoko · czerwone – nisko · ┅ prognoza 15 min"), 12, Dim); DockPanel.SetDock(leg, Dock.Bottom);
+            var leg = Txt(T("Kolor linii: zielony – w normie (3,9–10,0) · żółty – wysoko · czerwony – nisko · ┅ prognoza 15 min · najedź myszą – wartość i godzina"), 12, Dim); DockPanel.SetDock(leg, Dock.Bottom);
             var wd = new DockPanel(); DockPanel.SetDock(gora, Dock.Top); wd.Children.Add(gora); wd.Children.Add(leg); wd.Children.Add(wyk);
             pr.Children.Add(Karta(wd, new Thickness(14, 12, 14, 10)));
             g.Children.Add(pr);
@@ -279,24 +280,7 @@ namespace VelivoGlukoza
             Pole(2, 0, T("W normie (TIR)"), Math.Round(tir) + " %", tir >= 70 ? Ok : Hi); Pole(2, 1, T("Zmienność (CV)"), Math.Round(100 * sd / avg) + " %", sd / avg <= 0.36 ? Fg : Hi);
         }
 
-        // wykres: strefy (nisko / norma / wysoko), linia z gradientem Velivo, prognoza 15 min przerywana
-        void Rysuj()
-        {
-            if (wyk == null || wyk.ActualWidth < 50) return; wyk.Children.Clear();
-            double W = wyk.ActualWidth, H = wyk.ActualHeight, L = 34, Bm = 22, max = 20 * 18.018; var do_ = DateTime.Now.AddMinutes(20); var od = do_.AddHours(-zakresH);
-            double X(DateTime t) => L + (t - od).TotalMinutes / (do_ - od).TotalMinutes * (W - L - 6); double Y(double mg) => (H - Bm) * (1 - Math.Min(mg, max) / max);
-            void Strefa(double a, double b, Color c) { var r = new Rectangle { Width = W - L - 6, Height = Math.Max(0, Y(a) - Y(b)), Fill = new SolidColorBrush(c) }; Canvas.SetLeft(r, L); Canvas.SetTop(r, Y(b)); wyk.Children.Add(r); }
-            Strefa(0, 3.9 * 18.018, Color.FromArgb(0x1E, 0xF8, 0x71, 0x71)); Strefa(3.9 * 18.018, 10 * 18.018, Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80)); Strefa(10 * 18.018, max, Color.FromArgb(0x12, 0xFC, 0xD3, 0x4D));
-            foreach (var g in new[] { 3.9, 10.0 }) { var y = Y(g * 18.018); wyk.Children.Add(new Line { X1 = L, X2 = W - 6, Y1 = y, Y2 = y, Stroke = Line, StrokeDashArray = new DoubleCollection { 4, 4 } }); var t = Txt(MgDl ? Math.Round(g * 18.018).ToString() : g.ToString("0.0", Velivo.Jezyk.EnG ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL")), 11, Dim); Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 8); wyk.Children.Add(t); }
-            int krok = zakresH <= 3 ? 1 : zakresH <= 6 ? 1 : zakresH <= 12 ? 2 : 4;
-            for (var h = new DateTime(od.Year, od.Month, od.Day, od.Hour, 0, 0).AddHours(1); h < do_; h = h.AddHours(1)) if (h.Hour % krok == 0) { var t = Txt(h.ToString("HH:mm"), 11, Dim); Canvas.SetLeft(t, X(h) - 15); Canvas.SetTop(t, H - Bm + 4); wyk.Children.Add(t); }
-            var p = wykres.Where(x => x.Ts >= od).ToList(); if (p.Count < 2) return;
-            var pl = new Polyline { StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Stroke = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0) };
-            DateTime? pop = null; foreach (var o in p) { if (pop is DateTime pp && (o.Ts - pp).TotalMinutes > 20) { wyk.Children.Add(pl); pl = new Polyline { StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Stroke = pl.Stroke }; } pl.Points.Add(new Point(X(o.Ts), Y(o.Mg))); pop = o.Ts; }   // przerwa > 20 min = linia przerwana (brak danych)
-            wyk.Children.Add(pl);
-            var ostp = p[p.Count - 1]; var kr = new Ellipse { Width = 10, Height = 10, Fill = Kolor(ostp.Mg) }; Canvas.SetLeft(kr, X(ostp.Ts) - 5); Canvas.SetTop(kr, Y(ostp.Mg) - 5); wyk.Children.Add(kr);
-            if (Tempo(wykres) is double tt) wyk.Children.Add(new Line { X1 = X(ostp.Ts), Y1 = Y(ostp.Mg), X2 = X(ostp.Ts.AddMinutes(15)), Y2 = Y(Math.Max(40, Math.Min(400, ostp.Mg + tt * 15))), Stroke = Brushes.White, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 2, 2 } });
-        }
+        void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres)); }
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
         TextBlock wW, wS, wJ;

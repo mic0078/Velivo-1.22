@@ -483,7 +483,7 @@ namespace Velivo
             eng.OpozMost = (int.TryParse(Get("opoznienie-ms"), out var om) && (om == 10 || om == 20 || om == 30 || om == 50) ? om : 20) * AbProcessor.Fs / 1000;
             zakresMark?.Invoke();
             ProfilSi();
-            eng.Auto.On = FullAuto; eng.Si.Proc = eng.Proc; if ((Get("si") != "0" || FullAuto) && AbPremium.Ma) eng.Si.Start(); else eng.Si.Stop();   // FULL AUTO potrzebuje rozpoznania treści (SI)   // 🧠 SI - domyślnie włączona (tylko pomiar)
+            eng.Auto.On = FullAuto; eng.Si.Proc = eng.Proc; if (Get("si") != "0" && AbPremium.Ma) eng.Si.Start(); else eng.Si.Stop();   // SI tylko, gdy zaznaczone „SI steruje dźwiękiem” - FULL AUTO działa wtedy bez rozpoznania treści (poziom z całości)   // 🧠 SI - domyślnie włączona (tylko pomiar)
         }
         // ⏸/▶ przetwarzanie całego dźwięku Windows (filtr Velivo Sonic) - włączone albo dźwięk bez zmian
         bool BezZmian => Get("obejscie") == "1";

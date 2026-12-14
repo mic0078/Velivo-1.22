@@ -214,6 +214,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 ## Na potem (pomysły właściciela)
 
+* PRZYPOMNIEĆ przy wysyłce Velivo Glucose Monitor do Microsoft Store (właściciel 2026-12-14): wpisać konto testowe LibreLinkUp w notatkach dla certyfikacji (`sklep/GlucoseMonitor/do-wklejenia.txt`, miejsce [WPISZ TU …]; właściciel ma 3 konta – osobne, nie jego własne) i scalić do `main` (polityka prywatności z Glucose Monitor publikuje się z main).
+
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.
 
 * Do zrobienia (2026-10-24, właściciel): Filmy z Jellyfin – gdy serwer niedostępny, pokazywać zapamiętaną bibliotekę i odświeżać w tle. (2026-10-25 zrobione: kopia zapasowa z Google Drive, przypięte, wyciszenie, znikające, kod bezpieczeństwa, szukanie, szkic, lokalizacja, głosówki 1,5×, litery zamiast kropek, „Mój adres” na Windows.)

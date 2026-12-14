@@ -7,10 +7,12 @@ Wspólne foldery:
 • Wskazujesz folder raz – jego zawartość jest taka sama na każdym Twoim komputerze. Nowy, zmieniony albo usunięty plik dochodzi sam.
 • Duże pliki idą kawałkami, przerwane przesyłanie wznawia się od miejsca przerwania, a plik pojawia się dopiero cały i sprawdzony.
 • Nic nie ginie: usunięte i nadpisane pliki trafiają do Kosza Velivo na 30 dni, a zmiana na dwóch komputerach naraz zostawia obie wersje.
+• Wyłączony komputer niczego nie traci – po włączeniu sam pobiera wszystkie zmiany we wspólnych folderach.
 
 Wspólny schowek:
 • Kopiujesz (Ctrl+C) na jednym komputerze – wklejasz (Ctrl+V) na drugim. Tekst i obrazy.
 • Hasła są pomijane – menedżery haseł oznaczają je, a Velivo Schowek ich nie przesyła.
+• Działa w czasie rzeczywistym: skopiowane trafia do każdego urządzenia, które jest w tej chwili włączone. To celowe – schowek jest „na teraz”, a nadrabianie po włączeniu dotyczy wspólnych folderów.
 
 Telefon z Androidem (aplikacja Velivo Schowek – wkrótce w Google Play):
 • Dostęp z telefonu do wspólnego folderu na komputerze – wysyłanie i odbieranie plików bez kabla.
@@ -31,7 +33,8 @@ Pierwsze wydanie w Microsoft Store.
 
 [Product features - każda linia osobno]
 Wspólne foldery na wszystkich Twoich komputerach
-Wspólny schowek: tekst i obrazy (hasła pomijane)
+Wspólny schowek w czasie rzeczywistym: tekst i obrazy (hasła pomijane)
+Wyłączony komputer po włączeniu sam dostaje wszystkie zmiany w folderach
 Pliki między telefonem a komputerem bez kabla
 Działa w domu i poza domem
 Kosz Velivo – usunięte i nadpisane pliki przez 30 dni
@@ -58,10 +61,12 @@ Shared folders:
 • Choose a folder once – its contents are the same on every computer of yours. New, changed or deleted files arrive by themselves.
 • Large files travel in pieces, an interrupted transfer resumes where it stopped, and a file appears only when it is complete and verified.
 • Nothing gets lost: deleted and overwritten files go to the Velivo Bin for 30 days, and a change made on two computers at once keeps both versions.
+• A computer that was off misses nothing – once it is on, it fetches all changes in the shared folders by itself.
 
 Shared clipboard:
 • Copy (Ctrl+C) on one computer – paste (Ctrl+V) on another. Text and images.
 • Passwords are skipped – password managers mark them and Velivo Clipboard does not send them.
+• Works in real time: what you copy reaches every device that is on at that moment. This is by design – the clipboard is for “right now”, while catching up after a device is turned on applies to shared folders.
 
 Android phone (Velivo Clipboard app – coming soon to Google Play):
 • Access the shared folder on your computer from your phone – send and receive files without a cable.
@@ -82,7 +87,8 @@ First release in the Microsoft Store.
 
 [Product features - one per line]
 Shared folders on all your computers
-Shared clipboard: text and images (passwords skipped)
+Real-time shared clipboard: text and images (passwords skipped)
+A computer that was off gets all folder changes once it is on
 Files between phone and computer without a cable
 Works at home and away from home
 Velivo Bin – deleted and overwritten files kept for 30 days

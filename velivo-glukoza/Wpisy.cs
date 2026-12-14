@@ -456,7 +456,7 @@ namespace VelivoGlukoza
                 if (surowe.Count > 1) { var x = Przycisk("✕", () => { pola.RemoveAt(ii); Zbierz(); PrzypOdswiez(); }, false, T("Usuń tę godzinę")); x.Padding = new Thickness(8, 3, 8, 3); x.Margin = new Thickness(4, 0, 0, 0); h.Children.Add(x); }
                 gw.Children.Add(h);
             }
-            var plus = Przycisk(T("＋ kolejna godzina"), () => { Zbierz(); p.Godz = (p.Godz ?? "") + ","; PrzypOdswiez(); }, false, T("Np. insulina rano i wieczorem")); plus.Padding = new Thickness(10, 4, 10, 4); gw.Children.Add(plus);
+            var plus = Przycisk(T("＋ kolejna godzina"), () => { Zbierz(); var gs = Godziny(p); var nowa = TimeSpan.FromHours(8); if (gs.Count > 0) { var luki = gs.Select((g, n) => (g, d: (n + 1 < gs.Count ? gs[n + 1] : gs[0] + TimeSpan.FromDays(1)) - g)).OrderByDescending(x => x.d).First(); nowa = TimeSpan.FromMinutes(Math.Round((luki.g + TimeSpan.FromTicks(luki.d.Ticks / 2)).TotalMinutes / 15) * 15 % 1440); } p.Godz = string.Join(",", new[] { p.Godz, new DateTime(nowa.Ticks).ToString("HH:mm") }.Where(x => !string.IsNullOrEmpty(x))); PrzypOdswiez(); }, false, T("Dodaje kolejną porę dnia w połowie najdłuższej przerwy (np. 8:00 → 20:00) – zmień ją na swoją")); plus.Padding = new Thickness(10, 4, 10, 4); gw.Children.Add(plus);
             ed.Children.Add(gw);
             ed.Children.Add(Txt(T("Kiedy"), 11.5, Dim));
             var dniW = new WrapPanel { Margin = new Thickness(0, 3, 0, 8) }; var nz = DniNazwy();

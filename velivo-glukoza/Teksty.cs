@@ -293,7 +293,7 @@ namespace Velivo
             { "). Zapisać kolejną dawkę insuliny długiej?", "). Save another long-acting dose?" },
             { ": czeka na potwierdzenie", ": waiting for confirmation" },
             { "Godziny przyjmowania (np. 8 i 20 – każda dawka potwierdzana osobno)", "Times to take it (e.g. 8 and 20 – each dose confirmed separately)" },
-            { "Np. insulina rano i wieczorem", "E.g. insulin in the morning and evening" },
+            { "Dodaje kolejną porę dnia w połowie najdłuższej przerwy (np. 8:00 → 20:00) – zmień ją na swoją", "Adds another time of day in the middle of the longest gap (e.g. 8:00 → 20:00) – change it to yours" },
             { "Pomiń tę dawkę", "Skip this dose" },
             { "Usuń tę godzinę", "Remove this time" },
             { "Wpisz godzinę, np. 22 albo 22:30", "Enter the time, e.g. 22 or 22:30" },

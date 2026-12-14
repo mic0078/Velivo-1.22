@@ -366,11 +366,15 @@ namespace VelivoGlukoza
                 var p = new StackPanel(); p.Children.Add(Txt(T("3. Konto LibreLinkUp"), 17, Fg, true));
                 var op = Txt(T("To samo konto co w aplikacji LibreLink / LibreLinkUp. Hasło zostaje zaszyfrowane na tym komputerze (Windows DPAPI) i służy tylko do logowania w LibreLinkUp."), 12.5, Dim); op.Margin = new Thickness(0, 6, 0, 10); p.Children.Add(op);
                 p.Children.Add(Txt(T("E-mail"), 11.5, Dim)); var em = new TextBox { Text = Dane.Get("email") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 3, 0, 10), FontSize = 14 }; p.Children.Add(em);
-                p.Children.Add(Txt(T("Hasło"), 11.5, Dim)); var pw = new PasswordBox { Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 3, 0, 12), FontSize = 14 }; p.Children.Add(pw);
+                p.Children.Add(Txt(T("Hasło"), 11.5, Dim)); var pw = new PasswordBox { Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 40, 6), FontSize = 14 };
+                var jawne = new TextBox { Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 40, 6), FontSize = 14, Visibility = Visibility.Collapsed };   // 👁 podgląd hasła - to samo pole widoczne jako tekst
+                var oko = new Border { Width = 32, HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Background = Brushes.Transparent, Child = Txt("👁", 15, Dim), ToolTip = T("Pokaż / ukryj hasło") }; ((TextBlock)oko.Child).VerticalAlignment = VerticalAlignment.Center; ((TextBlock)oko.Child).HorizontalAlignment = HorizontalAlignment.Center;
+                oko.MouseLeftButtonUp += (a, e) => { bool pokaz = jawne.Visibility != Visibility.Visible; if (pokaz) jawne.Text = pw.Password; else pw.Password = jawne.Text; jawne.Visibility = pokaz ? Visibility.Visible : Visibility.Collapsed; pw.Visibility = pokaz ? Visibility.Collapsed : Visibility.Visible; ((TextBlock)oko.Child).Foreground = pokaz ? Tq : Dim; };
+                p.Children.Add(new Grid { Margin = new Thickness(0, 3, 0, 12), Children = { pw, jawne, oko } });
                 var info = Txt("", 12.5, Hi); var przy = new StackPanel { Orientation = Orientation.Horizontal };
                 Border zal = null; zal = Przycisk(T("Zaloguj i zacznij"), async () =>
                 {
-                    string e1 = em.Text.Trim(), h1 = pw.Password; if (e1.Length < 3 || h1.Length == 0) { info.Text = T("Wpisz e-mail i hasło LibreLinkUp."); return; }
+                    string e1 = em.Text.Trim(), h1 = jawne.Visibility == Visibility.Visible ? jawne.Text : pw.Password; if (e1.Length < 3 || h1.Length == 0) { info.Text = T("Wpisz e-mail i hasło LibreLinkUp."); return; }
                     info.Text = T("Łączę z LibreLinkUp…"); info.Foreground = Dim; zal.IsEnabled = false;
                     var test = new Libre(); bool ok = await Task.Run(() => { try { return test.Zaloguj(e1, h1); } catch (Exception ex) { test.Blad = T("Brak połączenia z LibreLinkUp – ") + ex.Message; return false; } });
                     zal.IsEnabled = true;

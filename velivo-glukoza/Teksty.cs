@@ -77,6 +77,7 @@ namespace Velivo
             { "To samo konto co w aplikacji LibreLink / LibreLinkUp. Hasło zostaje zaszyfrowane na tym komputerze (Windows DPAPI) i służy tylko do logowania w LibreLinkUp.", "The same account as in the LibreLink / LibreLinkUp app. The password is encrypted on this computer (Windows DPAPI) and is used only to sign in to LibreLinkUp." },
             { "E-mail", "E-mail" },
             { "Hasło", "Password" },
+            { "Pokaż / ukryj hasło", "Show / hide password" },
             { "Zaloguj i zacznij", "Sign in and start" },
             { "Wpisz e-mail i hasło LibreLinkUp.", "Enter your LibreLinkUp e-mail and password." },
             { "Łączę z LibreLinkUp…", "Connecting to LibreLinkUp…" },

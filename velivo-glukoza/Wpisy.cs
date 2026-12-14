@@ -238,7 +238,7 @@ namespace VelivoGlukoza
                 if (rodz == "cisnienie" && (!Liczba(rozkW.Text, out v2) || v2 < 30 || v2 >= v)) { blad.Text = T("Wpisz ciśnienie rozkurczowe (niższe), np. 80"); rozkW.Focus(); return; }
                 if (rodz == "cisnienie" && tetno.Text.Trim().Length > 0 && (!Liczba(tetno.Text, out v3) || v3 < 20 || v3 > 250)) { blad.Text = T("Tętno – np. 72 (albo zostaw puste)"); tetno.Focus(); return; }
                 if (!Godzina(godz.Text, out var g)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
-                var ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + g; if (ts > DateTime.Now.AddMinutes(5)) { blad.Text = T("Ta godzina jeszcze nie minęła – wybierz „wczoraj” albo popraw godzinę"); return; }
+                var ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + g; if (ts > DateTime.Now.AddHours(3)) { blad.Text = T("Ta godzina jest za ponad 3 godziny – wybierz „wczoraj” albo popraw godzinę"); return; }   // dawkę za chwilę (np. 23:00 wpisaną o 22:50) można zapisać od razu
                 bool ins2 = rodz == "szybka" || rodz == "dluga"; string n = !ins2 ? "" : (inna.Visibility == Visibility.Visible ? inna.Text.Trim() : wyb);
                 if (ins2 && string.IsNullOrWhiteSpace(n)) { blad.Text = T("Wpisz nazwę insuliny"); inna.Focus(); return; }
                 if (rodz == "dluga" && NiedawnaDluga(ts) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;

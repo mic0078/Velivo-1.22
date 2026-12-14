@@ -201,7 +201,7 @@ namespace Velivo
             { "Przypomnienie", "Reminder" },
             { "Pt", "Fr" },
             { "So", "Sa" },
-            { "Ta godzina jeszcze nie minęła – wybierz „wczoraj” albo popraw godzinę", "This time has not come yet – choose \"yesterday\" or correct the time" },
+            { "Ta godzina jest za ponad 3 godziny – wybierz „wczoraj” albo popraw godzinę", "This time is more than 3 hours ahead – choose \"yesterday\" or correct the time" },
             { "Tętno – np. 72 (albo zostaw puste)", "Pulse – e.g. 72 (or leave empty)" },
             { "Usunąć przypomnienie: ", "Delete reminder: " },
             { "Usunąć wpis: ", "Delete entry: " },

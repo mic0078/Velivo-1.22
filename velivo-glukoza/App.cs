@@ -1,0 +1,388 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace VelivoGlukoza
+{
+    // 🩸 Velivo Glucose Monitor (makieta: dokumentacja/makieta-glucose.html): okno 16:9, widżet na pulpicie, ikona przy zegarze, alarmy
+    sealed class App : Application
+    {
+        [STAThread]
+        static void Main(string[] args)
+        {
+            using var one = new System.Threading.Mutex(true, @"Local\VelivoGlukoza", out bool first);
+            if (!first) { try { using var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\VelivoGlukoza.Pokaz"); ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie - pokaż okno działającego
+            Dane.Wczytaj();
+            Velivo.Jezyk.EnG = Dane.Get("jezyk") == "en" || (Dane.Get("jezyk") == null && Velivo.Jezyk.En);
+            var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.DispatcherUnhandledException += (s, e) => { Dane.Log("błąd: " + e.Exception); e.Handled = true; };
+            app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart"));
+            app.Run();
+        }
+
+        // ---------- kolory i liczby ----------
+        static readonly Brush Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary, Card = Velivo.VelivoTlo.Karta, Field = Velivo.VelivoTlo.Pole, Line = Velivo.VelivoTlo.Linia;
+        static Brush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
+        static readonly Brush Ok = B(0x4A, 0xDE, 0x80), Hi = B(0xFC, 0xD3, 0x4D), Bad = B(0xF8, 0x71, 0x71), Acc = B(0x7C, 0x5C, 0xFF), Tq = B(0x2E, 0xD3, 0xC6), Seg = B(0x22, 0x28, 0x3A), Btn = B(0x2A, 0x2F, 0x45), BtnH = B(0x3A, 0x40, 0x5C), AccH = B(0x95, 0x7A, 0xFF);
+        static bool MgDl => Dane.Get("mgdl") == "1";
+        static double Nisko => Dane.Num("alarm-nisko", 3.9);   // progi alarmu w mmol/L (jak Glucose Monitor)
+        static double Wysoko => Dane.Num("alarm-wysoko", 13.9);
+        static double Mmol(double mg) => mg / 18.018;
+        static string Fmt(double mg) => MgDl ? Math.Round(mg).ToString(CultureInfo.InvariantCulture) : Math.Round(Mmol(mg), 1).ToString("0.0", Velivo.Jezyk.EnG ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL"));
+        static string Jedn => MgDl ? "mg/dL" : "mmol/L";
+        static Brush Kolor(double mg) { var m = Mmol(mg); return m < 3.9 ? Bad : m <= 10.0 ? Ok : m <= 13.9 ? Hi : Bad; }   // zakresy jak Glucose Monitor: < 3,9 nisko, ≤ 10 norma, ≤ 13,9 wysoko
+        static string Status(double mg) { var m = Mmol(mg); return m < 3.0 ? T("BARDZO NISKO!") : m < 3.9 ? T("Nisko") : m <= 10.0 ? T("W normie") : m <= 13.9 ? T("Wysoko") : T("BARDZO WYSOKO!"); }
+        static string Strzalka(int t) => t switch { 1 => "↓↓", 2 => "↓", 6 => "↘", 3 => "→", 4 => "↗", 7 => "↑", 5 => "↑↑", _ => "" };
+        static string TrendTekst(int t) => t switch { 1 => T("Szybki spadek"), 2 => T("Spadek"), 6 => T("Delikatny spadek"), 3 => T("Stabilnie"), 4 => T("Delikatny wzrost"), 7 => T("Wzrost"), 5 => T("Szybki wzrost"), _ => "" };
+
+        // trend z ostatnich odczytów: ważona regresja liniowa (jak Glucose Monitor / xDrip) – mg/dL na minutę
+        static double? Tempo(List<Dane.Odczyt> l)
+        {
+            var p = l.Where(x => x.Mg > 10).Skip(Math.Max(0, l.Count - 10)).ToList(); if (p.Count < 3) return null;
+            var t0 = p[0].Ts; var t = p.Select(x => (x.Ts - t0).TotalMinutes).ToArray(); double tm = t[t.Length - 1];
+            var w = t.Select(x => Math.Exp(-0.0866 * (tm - x))).ToArray(); double ws = w.Sum(), mt = 0, mm = 0;
+            for (int i = 0; i < p.Count; i++) { mt += w[i] / ws * t[i]; mm += w[i] / ws * p[i].Mg; }
+            double num = 0, den = 0; for (int i = 0; i < p.Count; i++) { num += w[i] * (t[i] - mt) * (p[i].Mg - mm); den += w[i] * (t[i] - mt) * (t[i] - mt); }
+            return den < 0.001 ? 0 : num / den;
+        }
+        static int TrendZ(double s) => s < -2.0 ? 1 : s < -1.2 ? 2 : s < -0.5 ? 6 : s <= 0.5 ? 3 : s <= 1.2 ? 4 : s <= 2.0 ? 7 : 5;
+
+        // ---------- stan ----------
+        readonly Libre libre = new Libre();
+        Libre.Wynik ost; DateTime ostAt; List<Dane.Odczyt> wykres = new List<Dane.Odczyt>();
+        Window win, wid; System.Windows.Forms.NotifyIcon tray; DispatcherTimer zegar; DateTime nastepny; bool pobiera;
+        string alarmByl; DateTime alarmAt;
+
+        void Start(bool autostart)
+        {
+            wykres = Dane.Historia(TimeSpan.FromHours(24));
+            Tray();
+            var ev = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\VelivoGlukoza.Pokaz");
+            System.Threading.ThreadPool.RegisterWaitForSingleObject(ev, (o, t) => Dispatcher.BeginInvoke(new Action(Pokaz)), null, -1, false);
+            if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
+            if (Dane.Get("widzet") != "0") Widzet();
+            if (!autostart) Pokaz();
+            Zegar();
+        }
+
+        void Zegar()
+        {
+            zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            zegar.Tick += (s, e) => { if (DateTime.Now >= nastepny && !pobiera) Odswiez(); else Licznik(); };
+            zegar.Start(); Odswiez();
+        }
+
+        async void Odswiez()
+        {
+            if (pobiera) return; pobiera = true; nastepny = DateTime.Now.AddSeconds(Math.Max(30, Dane.Num("co-ile", 60)));
+            try
+            {
+                string email = Dane.Get("email"), has = Dane.Haslo;
+                var w = await Task.Run(() => libre.Pobierz(email, has));
+                if (w != null)
+                {
+                    ost = w; ostAt = DateTime.Now;
+                    if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
+                    Alarm();
+                }
+            }
+            catch (Exception ex) { Dane.Log("odświeżanie: " + ex); }
+            finally { pobiera = false; }
+            Pokazuj();
+        }
+
+        // ---------- alarmy: dymek + dźwięk, powtórka co 15 min, dopóki wartość jest poza progiem ----------
+        void Alarm()
+        {
+            if (ost?.Mg is not double mg) return; double m = Mmol(mg);
+            string a = m < Nisko ? "nisko" : m > Wysoko ? "wysoko" : null;
+            if (a == null) { alarmByl = null; return; }
+            if (a == alarmByl && DateTime.Now - alarmAt < TimeSpan.FromMinutes(15)) return;
+            alarmByl = a; alarmAt = DateTime.Now;
+            if (Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Hand.Play();
+            tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", (a == "nisko" ? T("⚠ Nisko: ") : T("⚠ Wysoko: ")) + Fmt(mg) + " " + Jedn + " " + Strzalka(ost.Trend), System.Windows.Forms.ToolTipIcon.Warning);
+        }
+
+        // ---------- ikona przy zegarze: wartość w kolorze zakresu ----------
+        System.Drawing.Icon ikona; [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+        void Tray()
+        {
+            tray = new System.Windows.Forms.NotifyIcon { Text = "Velivo Glucose Monitor", Visible = true };
+            try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch (Exception) { }
+            tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
+            MenuTray(); Velivo.CentrumZasobnik.Podlacz(tray);
+        }
+        void MenuTray()
+        {
+            var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new MenuRys(), ShowImageMargin = false, BackColor = System.Drawing.Color.FromArgb(0x1C, 0x20, 0x30), ForeColor = System.Drawing.Color.FromArgb(0xE8, 0xEA, 0xF2) };
+            m.Items.Add(T("🩸 Otwórz Velivo Glucose Monitor"), null, (s, e) => Pokaz());
+            m.Items.Add(T("📌 Widżet na pulpicie"), null, (s, e) => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } });
+            m.Items.Add(T("↻ Odśwież teraz"), null, (s, e) => Odswiez());
+            var auto = new System.Windows.Forms.ToolStripMenuItem(T("Uruchamiaj z Windows")) { Checked = Velivo.StartZWindows.Wlaczony("VelivoGlukoza") };
+            auto.Click += (s, e) => { Velivo.StartZWindows.Ustaw("VelivoGlukoza", auto.Checked ? null : "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --autostart"); auto.Checked = !auto.Checked; };
+            m.Items.Add(auto);
+            m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            m.Items.Add(T("✕ Zamknij Velivo Glucose Monitor"), null, (s, e) => { tray.Visible = false; Shutdown(); });
+            tray.ContextMenuStrip = m;
+        }
+        sealed class MenuRys : System.Windows.Forms.ToolStripProfessionalRenderer   // menu w kolorach Velivo (nigdy domyślne podświetlenie Windows)
+        {
+            protected override void OnRenderMenuItemBackground(System.Windows.Forms.ToolStripItemRenderEventArgs e) { using var b = new System.Drawing.SolidBrush(e.Item.Selected ? System.Drawing.Color.FromArgb(0x4C, 0x38, 0x8C) : System.Drawing.Color.FromArgb(0x1C, 0x20, 0x30)); e.Graphics.FillRectangle(b, new System.Drawing.Rectangle(System.Drawing.Point.Empty, e.Item.Size)); }
+            protected override void OnRenderToolStripBackground(System.Windows.Forms.ToolStripRenderEventArgs e) { using var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x1C, 0x20, 0x30)); e.Graphics.FillRectangle(b, e.AffectedBounds); }
+            protected override void OnRenderToolStripBorder(System.Windows.Forms.ToolStripRenderEventArgs e) { using var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(0x55, 0x7C, 0x5C, 0xFF)); e.Graphics.DrawRectangle(p, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1); }
+            protected override void OnRenderItemText(System.Windows.Forms.ToolStripItemTextRenderEventArgs e) { e.TextColor = System.Drawing.Color.FromArgb(0xE8, 0xEA, 0xF2); base.OnRenderItemText(e); }
+        }
+        // zaokrąglony kafelek w kolorze zakresu, biała wartość i strzałka trendu w rogu (jak Glucose Monitor)
+        void TrayIkona()
+        {
+            if (ost?.Mg is not double mg) return;
+            try
+            {
+                double m = Mmol(mg); var (c1, c2) = m < 3.9 ? (System.Drawing.Color.FromArgb(255, 80, 40), System.Drawing.Color.FromArgb(180, 0, 0)) : m <= 10 ? (System.Drawing.Color.FromArgb(60, 200, 80), System.Drawing.Color.FromArgb(0, 120, 40)) : m <= 13.9 ? (System.Drawing.Color.FromArgb(255, 180, 0), System.Drawing.Color.FromArgb(180, 100, 0)) : (System.Drawing.Color.FromArgb(255, 60, 60), System.Drawing.Color.FromArgb(160, 0, 0));
+                string t = MgDl ? Math.Round(mg).ToString() : Math.Round(m, 1).ToString("0.0", CultureInfo.InvariantCulture); int tr = Tempo(wykres) is double tt ? TrendZ(tt) : ost.Trend;
+                using var bmp = new System.Drawing.Bitmap(32, 32);
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(System.Drawing.Color.Transparent);
+                    using (var p = new System.Drawing.Drawing2D.GraphicsPath()) using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new System.Drawing.PointF(0, 0), new System.Drawing.PointF(0, 32), c1, c2))
+                    { p.AddArc(0, 0, 12, 12, 180, 90); p.AddArc(20, 0, 12, 12, 270, 90); p.AddArc(20, 20, 12, 12, 0, 90); p.AddArc(0, 20, 12, 12, 90, 90); p.CloseFigure(); g.FillPath(br, p); }
+                    using var sf = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Center, LineAlignment = System.Drawing.StringAlignment.Center };
+                    using (var f = new System.Drawing.Font("Segoe UI", t.Length >= 4 ? 10f : 13f, System.Drawing.FontStyle.Bold)) g.DrawString(t, f, System.Drawing.Brushes.White, new System.Drawing.RectangleF(0, 1, 32, 26), sf);
+                    var a = tr == 3 ? "" : Strzalka(tr);
+                    if (a.Length > 0) using (var fa = new System.Drawing.Font("Segoe UI", 7f, System.Drawing.FontStyle.Bold)) using (var sr = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Far, LineAlignment = System.Drawing.StringAlignment.Far }) g.DrawString(a, fa, System.Drawing.Brushes.White, new System.Drawing.RectangleF(0, 0, 31, 31), sr);
+                }
+                var h = bmp.GetHicon(); var stara = ikona; ikona = System.Drawing.Icon.FromHandle(h); tray.Icon = ikona;
+                if (stara != null) { DestroyIcon(stara.Handle); stara.Dispose(); }
+            }
+            catch (Exception ex) { Dane.Log("ikona: " + ex.Message); }
+            var tip = "Velivo Glucose Monitor – " + Fmt(mg) + " " + Jedn + " " + Strzalka(ost.Trend); tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+        }
+
+        // ---------- kontrolki w stylu Velivo ----------
+        static TextBlock Txt(string t, double s = 13, Brush c = null, bool b = false) => new TextBlock { Text = t, FontSize = s, Foreground = c ?? Fg, FontWeight = b ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
+        static Border Karta(UIElement c, Thickness? p = null) => new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = p ?? new Thickness(16, 12, 16, 12), Child = c };
+        static Border Przycisk(string t, Action a, bool akcent = false, string tip = null)
+        {
+            var b = new Border { Background = akcent ? Acc : Btn, CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Child = Txt(t, 13, Brushes.White), ToolTip = tip };
+            b.MouseEnter += (s, e) => b.Background = akcent ? AccH : BtnH; b.MouseLeave += (s, e) => b.Background = akcent ? Acc : Btn;
+            b.MouseLeftButtonUp += (s, e) => a(); return b;
+        }
+        static Border Wybor(string[] opcje, int wybrana, Action<int> zmien)   // segmenty (PL / EN, mmol/L / mg/dL, 3 h / 12 h…)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            for (int i = 0; i < opcje.Length; i++)
+            {
+                int k = i; var s = new Border { CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 4, 11, 5), Cursor = Cursors.Hand, Background = i == wybrana ? Acc : Brushes.Transparent, Child = Txt(opcje[i], 12.5, i == wybrana ? Brushes.White : Dim) };
+                if (i != wybrana) { s.MouseEnter += (a, e) => s.Background = BtnH; s.MouseLeave += (a, e) => s.Background = Brushes.Transparent; }
+                s.MouseLeftButtonUp += (a, e) => zmien(k); sp.Children.Add(s);
+            }
+            return new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Child = sp };
+        }
+
+        // ---------- główne okno (16:9) ----------
+        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
+        void Pokaz()
+        {
+            if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
+            if (win != null) { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); return; }
+            var wa = SystemParameters.WorkArea;
+            win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1120, wa.Width - 20), Height = Math.Min(630, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
+            win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do zasobnika; program kończy menu ikony
+            Zbuduj(); win.Show(); Pokazuj();
+        }
+        void Zbuduj()
+        {
+            var g = new Grid { Margin = new Thickness(14) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            // lewa kolumna: teraz, statystyki 12 h, ustawienia
+            var lew = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+            czasTxt = Txt("", 12.5, Dim); wartosc = Txt("–", 64, Fg, true); wartosc.FontFamily = new FontFamily("Segoe UI Semibold"); wartosc.TextWrapping = TextWrapping.NoWrap;
+            strz = Txt("", 36); strz.Margin = new Thickness(10, 0, 8, 0); strz.VerticalAlignment = VerticalAlignment.Center; jedn = Txt(Jedn, 13, Dim); jedn.VerticalAlignment = VerticalAlignment.Bottom; jedn.Margin = new Thickness(0, 0, 0, 14);
+            var wr = new StackPanel { Orientation = Orientation.Horizontal }; wr.Children.Add(wartosc); wr.Children.Add(strz); wr.Children.Add(jedn);
+            statusTxt = Txt("", 12.5); statusB = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 8, 0), Child = statusTxt };
+            trendTxt = Txt("", 12.5); var tb = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 4, 10, 5), Background = Seg, Child = trendTxt };
+            var sr = new WrapPanel(); sr.Children.Add(statusB); sr.Children.Add(tb);
+            progTxt = Txt("", 12.5, Dim); progTxt.Margin = new Thickness(0, 10, 0, 0); nastTxt = Txt("", 12.5, Dim);
+            tytulStan = Txt("", 12, Dim); bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
+            var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
+            lew.Children.Add(Karta(teraz)); lew.Children.Add(new Border { Height = 12 });
+            stat = new Grid(); for (int i = 0; i < 2; i++) stat.ColumnDefinitions.Add(new ColumnDefinition()); for (int i = 0; i < 3; i++) stat.RowDefinitions.Add(new RowDefinition());
+            lew.Children.Add(Karta(stat)); lew.Children.Add(new Border { Height = 12 });
+            var ust = new StackPanel();
+            void Wiersz(string n, UIElement c) { var d = new DockPanel { Margin = new Thickness(0, 3, 0, 3) }; DockPanel.SetDock(c, Dock.Right); d.Children.Add(c); var l = Txt(n, 12, Dim); l.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(l); ust.Children.Add(d); }
+            Wiersz(T("Język"), Wybor(new[] { "PL", "EN" }, Velivo.Jezyk.EnG ? 1 : 0, i => { Velivo.Jezyk.EnG = i == 1; Dane.Put("jezyk", Velivo.Jezyk.EnG ? "en" : "pl"); Zbuduj(); Pokazuj(); MenuTray(); wid?.Close(); wid = null; if (Dane.Get("widzet") != "0") Widzet(); }));
+            Wiersz(T("Jednostka"), Wybor(new[] { "mmol/L", "mg/dL" }, MgDl ? 1 : 0, i => { Dane.Put("mgdl", i == 1 ? "1" : "0"); Zbuduj(); Pokazuj(); }));
+            Wiersz(T("Alarm (mmol/L)"), Progi());
+            lew.Children.Add(Karta(ust, new Thickness(14, 10, 14, 10)));
+            g.Children.Add(lew);
+            // prawa kolumna: wykres + przyciski
+            var pr = new DockPanel(); Grid.SetColumn(pr, 1);
+            var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);
+            przy.Children.Add(Przycisk(T("📌 Widżet"), () => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } }, false, T("Pokaż albo schowaj widżet na pulpicie")));
+            przy.Children.Add(Przycisk(T("↻ Odśwież"), Odswiez, false, T("Pobierz odczyt teraz (zwykle co minutę sam)")));
+            przy.Children.Add(Przycisk(T("👤 Konto"), () => { if (MessageBox.Show(win, T("Wylogować z LibreLinkUp na tym komputerze? Program poprosi o e-mail i hasło."), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) { Dane.Haslo = null; win.Hide(); wid?.Close(); wid = null; zegar?.Stop(); Powitanie(); } }, false, T("Zmień konto LibreLinkUp")));
+            pr.Children.Add(przy);
+            var gora = new DockPanel(); var zak = Wybor(new[] { "3 h", "6 h", "12 h", "24 h" }, Array.IndexOf(new[] { 3, 6, 12, 24 }, zakresH), i => { zakresH = new[] { 3, 6, 12, 24 }[i]; Zbuduj(); Pokazuj(); });
+            DockPanel.SetDock(zak, Dock.Right); gora.Children.Add(zak); gora.Children.Add(Txt(T("Ostatnie godziny"), 16, Fg, true));
+            wyk = new Canvas { ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) }; wyk.SizeChanged += (s, e) => Rysuj();
+            var leg = Txt(T("▬ zakres docelowy 3,9–10,0 · żółte – wysoko · czerwone – nisko · ┅ prognoza 15 min"), 12, Dim); DockPanel.SetDock(leg, Dock.Bottom);
+            var wd = new DockPanel(); DockPanel.SetDock(gora, Dock.Top); wd.Children.Add(gora); wd.Children.Add(leg); wd.Children.Add(wyk);
+            pr.Children.Add(Karta(wd, new Thickness(14, 12, 14, 10)));
+            g.Children.Add(pr);
+            win.Content = g;
+        }
+        UIElement Progi()
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            TextBox Pole(string k, double v) { var t = new TextBox { Text = v.ToString("0.0", CultureInfo.InvariantCulture), Width = 44, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(4, 2, 4, 2), TextAlignment = TextAlignment.Center };
+                t.LostFocus += (s, e) => { if (double.TryParse(t.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 1 && d < 30) Dane.PutNum(k, Math.Round(d, 1)); else t.Text = Dane.Num(k, v).ToString("0.0", CultureInfo.InvariantCulture); }; return t; }
+            sp.Children.Add(Txt("↓ ", 12.5, Bad)); sp.Children.Add(Pole("alarm-nisko", Nisko)); sp.Children.Add(Txt("   ↑ ", 12.5, Hi)); sp.Children.Add(Pole("alarm-wysoko", Wysoko));
+            sp.ToolTip = T("Alarm (dźwięk i dymek przy zegarze), gdy glukoza spadnie poniżej albo wzrośnie powyżej tych wartości; powtarzany co 15 min"); return sp;
+        }
+
+        // odświeżenie widoku po nowym odczycie (okno, widżet, ikona)
+        void Pokazuj()
+        {
+            TrayIkona(); WidzetPokaz();
+            if (win == null || wartosc == null) return;
+            bladTxt.Text = libre.Blad ?? ""; win.Title = "Velivo Glucose Monitor" + (libre.Pacjent is string p && p.Length > 0 ? " – " + p : "");
+            if (ost?.Mg is double mg)
+            {
+                var c = Kolor(mg); var tempo = Tempo(wykres); int tr = tempo is double tt ? TrendZ(tt) : ost.Trend;
+                wartosc.Text = Fmt(mg); wartosc.Foreground = c; strz.Text = Strzalka(tr); strz.Foreground = c; jedn.Text = Jedn;
+                czasTxt.Text = T("Odczyt z ") + (ost.Czas ?? ostAt).ToString("HH:mm");
+                statusTxt.Text = "● " + Status(mg); statusTxt.Foreground = c; statusB.Background = new SolidColorBrush(Color.FromArgb(0x26, ((SolidColorBrush)c).Color.R, ((SolidColorBrush)c).Color.G, ((SolidColorBrush)c).Color.B));
+                trendTxt.Text = TrendTekst(tr) + (tempo is double t2 ? " · " + (t2 >= 0 ? "+" : "") + (MgDl ? Math.Round(t2 * 5).ToString() : Math.Round(Mmol(t2 * 5), 1).ToString("0.0", CultureInfo.InvariantCulture)) + T(" / 5 min") : "");
+                progTxt.Text = tempo is double t3 ? T("Prognoza: ok. ") + Fmt(Math.Max(40, Math.Min(400, mg + t3 * 15))) + " " + Jedn + T(" za 15 min") : "";
+            }
+            else { wartosc.Text = "–"; wartosc.Foreground = Dim; strz.Text = ""; czasTxt.Text = T("Czekam na pierwszy odczyt…"); statusTxt.Text = ""; statusB.Background = Brushes.Transparent; trendTxt.Text = ""; progTxt.Text = ""; }
+            Statystyki(); Rysuj(); Licznik();
+        }
+        void Licznik() { if (nastTxt != null) nastTxt.Text = T("Następny odczyt za ") + Math.Max(0, (int)(nastepny - DateTime.Now).TotalSeconds) + " s"; }
+
+        void Statystyki()
+        {
+            stat.Children.Clear(); var l = wykres.Where(x => x.Ts > DateTime.Now.AddHours(-12)).Select(x => x.Mg).ToList();
+            void Pole(int r, int c, string n, string v, Brush b) { var s = new StackPanel { Margin = new Thickness(0, 2, 0, 4) }; s.Children.Add(Txt(n, 11.5, Dim)); s.Children.Add(Txt(v, 20, b, true)); Grid.SetRow(s, r); Grid.SetColumn(s, c); stat.Children.Add(s); }
+            if (l.Count < 2) { Pole(0, 0, T("Statystyki 12 h"), "–", Dim); return; }
+            double avg = l.Average(), sd = Math.Sqrt(l.Sum(x => (x - avg) * (x - avg)) / l.Count), tir = 100.0 * l.Count(x => Mmol(x) >= 3.9 && Mmol(x) <= 10) / l.Count;
+            Pole(0, 0, T("Min 12 h"), Fmt(l.Min()), Kolor(l.Min())); Pole(0, 1, T("Średnia 12 h"), Fmt(avg), Fg);
+            Pole(1, 0, T("Max 12 h"), Fmt(l.Max()), Kolor(l.Max())); Pole(1, 1, T("eHbA1c"), ((avg + 46.7) / 28.7).ToString("0.0", CultureInfo.InvariantCulture) + " %", Fg);   // wzór ADAG
+            Pole(2, 0, T("W normie (TIR)"), Math.Round(tir) + " %", tir >= 70 ? Ok : Hi); Pole(2, 1, T("Zmienność (CV)"), Math.Round(100 * sd / avg) + " %", sd / avg <= 0.36 ? Fg : Hi);
+        }
+
+        // wykres: strefy (nisko / norma / wysoko), linia z gradientem Velivo, prognoza 15 min przerywana
+        void Rysuj()
+        {
+            if (wyk == null || wyk.ActualWidth < 50) return; wyk.Children.Clear();
+            double W = wyk.ActualWidth, H = wyk.ActualHeight, L = 34, Bm = 22, max = 20 * 18.018; var do_ = DateTime.Now.AddMinutes(20); var od = do_.AddHours(-zakresH);
+            double X(DateTime t) => L + (t - od).TotalMinutes / (do_ - od).TotalMinutes * (W - L - 6); double Y(double mg) => (H - Bm) * (1 - Math.Min(mg, max) / max);
+            void Strefa(double a, double b, Color c) { var r = new Rectangle { Width = W - L - 6, Height = Math.Max(0, Y(a) - Y(b)), Fill = new SolidColorBrush(c) }; Canvas.SetLeft(r, L); Canvas.SetTop(r, Y(b)); wyk.Children.Add(r); }
+            Strefa(0, 3.9 * 18.018, Color.FromArgb(0x1E, 0xF8, 0x71, 0x71)); Strefa(3.9 * 18.018, 10 * 18.018, Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80)); Strefa(10 * 18.018, max, Color.FromArgb(0x12, 0xFC, 0xD3, 0x4D));
+            foreach (var g in new[] { 3.9, 10.0 }) { var y = Y(g * 18.018); wyk.Children.Add(new Line { X1 = L, X2 = W - 6, Y1 = y, Y2 = y, Stroke = Line, StrokeDashArray = new DoubleCollection { 4, 4 } }); var t = Txt(MgDl ? Math.Round(g * 18.018).ToString() : g.ToString("0.0", Velivo.Jezyk.EnG ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL")), 11, Dim); Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 8); wyk.Children.Add(t); }
+            int krok = zakresH <= 3 ? 1 : zakresH <= 6 ? 1 : zakresH <= 12 ? 2 : 4;
+            for (var h = new DateTime(od.Year, od.Month, od.Day, od.Hour, 0, 0).AddHours(1); h < do_; h = h.AddHours(1)) if (h.Hour % krok == 0) { var t = Txt(h.ToString("HH:mm"), 11, Dim); Canvas.SetLeft(t, X(h) - 15); Canvas.SetTop(t, H - Bm + 4); wyk.Children.Add(t); }
+            var p = wykres.Where(x => x.Ts >= od).ToList(); if (p.Count < 2) return;
+            var pl = new Polyline { StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Stroke = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0) };
+            DateTime? pop = null; foreach (var o in p) { if (pop is DateTime pp && (o.Ts - pp).TotalMinutes > 20) { wyk.Children.Add(pl); pl = new Polyline { StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Stroke = pl.Stroke }; } pl.Points.Add(new Point(X(o.Ts), Y(o.Mg))); pop = o.Ts; }   // przerwa > 20 min = linia przerwana (brak danych)
+            wyk.Children.Add(pl);
+            var ostp = p[p.Count - 1]; var kr = new Ellipse { Width = 10, Height = 10, Fill = Kolor(ostp.Mg) }; Canvas.SetLeft(kr, X(ostp.Ts) - 5); Canvas.SetTop(kr, Y(ostp.Mg) - 5); wyk.Children.Add(kr);
+            if (Tempo(wykres) is double tt) wyk.Children.Add(new Line { X1 = X(ostp.Ts), Y1 = Y(ostp.Mg), X2 = X(ostp.Ts.AddMinutes(15)), Y2 = Y(Math.Max(40, Math.Min(400, ostp.Mg + tt * 15))), Stroke = Brushes.White, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 2, 2 } });
+        }
+
+        // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
+        TextBlock wW, wS, wJ;
+        void Widzet()
+        {
+            Dane.Put("widzet", "1");
+            double S = Math.Max(90, Math.Min(320, Dane.Num("widzet-r", 150)));
+            wid = new Window { Title = "Velivo Glucose Monitor – " + T("widżet"), Width = S, Height = S * 0.36, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = Dane.Get("widzet-top") != "0", Opacity = Math.Max(0.1, Math.Min(1, Dane.Num("widzet-alfa", 1))) };
+            var wa = SystemParameters.WorkArea; wid.Left = Dane.Num("widzet-x", wa.Right - S - 20); wid.Top = Dane.Num("widzet-y", wa.Top + 20);
+            if (wid.Left < SystemParameters.VirtualScreenLeft || wid.Left > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40 || wid.Top < SystemParameters.VirtualScreenTop || wid.Top > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40) { wid.Left = wa.Right - S - 20; wid.Top = wa.Top + 20; }   // odłączony monitor - widżet wraca na główny ekran
+            var c = new Canvas { Width = 100, Height = 36 };
+            c.Children.Add(new Rectangle { Width = 98, Height = 34, RadiusX = 9, RadiusY = 9, StrokeThickness = 1.6, Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Stroke = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0), Margin = new Thickness(1) });   // tło 1/255: niewidoczne, a widżet da się chwycić myszą
+            wW = new TextBlock { FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom, Text = "–", Foreground = Dim }; wS = new TextBlock { FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(4, 0, 3, 1), VerticalAlignment = VerticalAlignment.Bottom }; wJ = new TextBlock { FontSize = 9, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 3), VerticalAlignment = VerticalAlignment.Bottom };
+            var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 } };
+            r.Children.Add(wW); r.Children.Add(wS); r.Children.Add(wJ);
+            var vb = new Viewbox { Width = 88, Height = 26, Child = r }; Canvas.SetLeft(vb, 6); Canvas.SetTop(vb, 5); c.Children.Add(vb);
+            wid.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
+            wid.ToolTip = T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
+            Velivo.WidzetMagnes.Podlacz(wid, (l, t) => { Dane.PutNum("widzet-x", l); Dane.PutNum("widzet-y", t); }, Pokaz);
+            void Rozmiar(double n) { n = Math.Round(Math.Max(90, Math.Min(320, n))); double d = (n - wid.Width) / 2; wid.Left -= d; wid.Top -= d * 0.36; wid.Width = n; wid.Height = n * 0.36; Dane.PutNum("widzet-r", n); }
+            void Alfa(double v) { wid.Opacity = Math.Round(Math.Max(0.1, Math.Min(1, v)), 2); Dane.PutNum("widzet-alfa", wid.Opacity); }
+            wid.MouseWheel += (s, e) => { if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) Rozmiar(wid.Width + e.Delta / 120.0 * 10); else Alfa(wid.Opacity + (e.Delta > 0 ? 0.05 : -0.05)); };
+            wid.ContextMenu = MenuWidzetu(Rozmiar, Alfa);
+            wid.Show(); WidzetPokaz();
+        }
+        ContextMenu MenuWidzetu(Action<double> rozmiar, Action<double> alfa)
+        {
+            var mt = new ControlTemplate(typeof(ContextMenu)); var mb = new FrameworkElementFactory(typeof(Border)); mb.SetValue(Border.BackgroundProperty, B(0x1C, 0x20, 0x30)); mb.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x66, 0x7C, 0x5C, 0xFF))); mb.SetValue(Border.BorderThicknessProperty, new Thickness(1)); mb.SetValue(Border.CornerRadiusProperty, new CornerRadius(8)); mb.SetValue(Border.PaddingProperty, new Thickness(4));
+            mb.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter))); mt.VisualTree = mb;
+            var it = new ControlTemplate(typeof(MenuItem)); var ib = new FrameworkElementFactory(typeof(Border), "bd"); ib.SetValue(Border.CornerRadiusProperty, new CornerRadius(5)); ib.SetValue(Border.PaddingProperty, new Thickness(10, 6, 14, 6)); ib.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var ic = new FrameworkElementFactory(typeof(ContentPresenter)); ic.SetValue(ContentPresenter.ContentSourceProperty, "Header"); ib.AppendChild(ic); it.VisualTree = ib;
+            var hv = new Trigger { Property = MenuItem.IsHighlightedProperty, Value = true }; hv.Setters.Add(new Setter(Border.BackgroundProperty, B(0x4C, 0x38, 0x8C), "bd")); it.Triggers.Add(hv);
+            var ist = new Style(typeof(MenuItem)); ist.Setters.Add(new Setter(Control.TemplateProperty, it)); ist.Setters.Add(new Setter(Control.ForegroundProperty, B(0xE8, 0xEA, 0xF2))); ist.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
+            var cm = new ContextMenu { Template = mt, HasDropShadow = true }; cm.Resources.Add(typeof(MenuItem), ist);
+            void It(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (s, e) => a(); cm.Items.Add(mi); }
+            It(T("🩸 Otwórz Velivo Glucose Monitor"), Pokaz);
+            It((wid.Topmost ? "✔ " : "    ") + T("📌 Zawsze na wierzchu"), () => { wid.Topmost = !wid.Topmost; Dane.Put("widzet-top", wid.Topmost ? "1" : "0"); wid.ContextMenu = MenuWidzetu(rozmiar, alfa); });
+            Slider Suwak(double min, double max, double v, Action<double> f) { var s = new Slider { Minimum = min, Maximum = max, Value = v, Width = 130, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; s.ValueChanged += (a, e) => f(e.NewValue); return s; }
+            var w1 = new StackPanel { Orientation = Orientation.Horizontal }; w1.Children.Add(new TextBlock { Text = T("↔ Wielkość"), Width = 92, VerticalAlignment = VerticalAlignment.Center }); w1.Children.Add(Suwak(90, 320, wid.Width, rozmiar)); cm.Items.Add(new MenuItem { Header = w1, StaysOpenOnClick = true });
+            var w2 = new StackPanel { Orientation = Orientation.Horizontal }; w2.Children.Add(new TextBlock { Text = T("◐ Widoczność"), Width = 92, VerticalAlignment = VerticalAlignment.Center }); w2.Children.Add(Suwak(0.1, 1, wid.Opacity, alfa)); cm.Items.Add(new MenuItem { Header = w2, StaysOpenOnClick = true });
+            It(T("✕ Zamknij widżet z pulpitu"), () => { wid.Close(); wid = null; Dane.Put("widzet", "0"); });
+            return cm;
+        }
+        void WidzetPokaz()
+        {
+            if (wid == null || wW == null) return;
+            if (ost?.Mg is double mg) { var c = Kolor(mg); int tr = Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
+            else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
+            bool alarm = ost?.Mg is double m2 && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
+            if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }
+            else if (!alarm && wW.Tag != null) { wW.BeginAnimation(UIElement.OpacityProperty, null); wW.Tag = null; }
+        }
+
+        // ---------- pierwsze uruchomienie: język, jednostka, konto LibreLinkUp ----------
+        void Powitanie()
+        {
+            var w = new Window { Title = "Velivo Glucose Monitor", Width = 820, Height = 460, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            try { w.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
+            void Buduj()
+            {
+                var g = new Grid { Margin = new Thickness(20) }; g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
+                var l = new StackPanel();
+                l.Children.Add(Txt(T("1. Język"), 17, Fg, true)); var j = Wybor(new[] { "Polski", "English" }, Velivo.Jezyk.EnG ? 1 : 0, i => { Velivo.Jezyk.EnG = i == 1; Dane.Put("jezyk", Velivo.Jezyk.EnG ? "en" : "pl"); MenuTray(); Buduj(); }); j.Margin = new Thickness(0, 10, 0, 6); l.Children.Add(j);
+                l.Children.Add(Txt(T("Zmienisz go później w oknie programu (PL / EN)."), 12.5, Dim));
+                var t2 = Txt(T("2. Jednostka"), 17, Fg, true); t2.Margin = new Thickness(0, 22, 0, 0); l.Children.Add(t2); var u = Wybor(new[] { "mmol/L", "mg/dL" }, MgDl ? 1 : 0, i => { Dane.Put("mgdl", i == 1 ? "1" : "0"); Buduj(); }); u.Margin = new Thickness(0, 10, 0, 0); l.Children.Add(u);
+                var lk = Karta(l, new Thickness(18)); lk.Margin = new Thickness(0, 0, 20, 0); g.Children.Add(lk);
+                var p = new StackPanel(); p.Children.Add(Txt(T("3. Konto LibreLinkUp"), 17, Fg, true));
+                var op = Txt(T("To samo konto co w aplikacji LibreLink / LibreLinkUp. Hasło zostaje zaszyfrowane na tym komputerze (Windows DPAPI) i służy tylko do logowania w LibreLinkUp."), 12.5, Dim); op.Margin = new Thickness(0, 6, 0, 10); p.Children.Add(op);
+                p.Children.Add(Txt(T("E-mail"), 11.5, Dim)); var em = new TextBox { Text = Dane.Get("email") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 3, 0, 10), FontSize = 14 }; p.Children.Add(em);
+                p.Children.Add(Txt(T("Hasło"), 11.5, Dim)); var pw = new PasswordBox { Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 3, 0, 12), FontSize = 14 }; p.Children.Add(pw);
+                var info = Txt("", 12.5, Hi); var przy = new StackPanel { Orientation = Orientation.Horizontal };
+                Border zal = null; zal = Przycisk(T("Zaloguj i zacznij"), async () =>
+                {
+                    string e1 = em.Text.Trim(), h1 = pw.Password; if (e1.Length < 3 || h1.Length == 0) { info.Text = T("Wpisz e-mail i hasło LibreLinkUp."); return; }
+                    info.Text = T("Łączę z LibreLinkUp…"); info.Foreground = Dim; zal.IsEnabled = false;
+                    var test = new Libre(); bool ok = await Task.Run(() => { try { return test.Zaloguj(e1, h1); } catch (Exception ex) { test.Blad = T("Brak połączenia z LibreLinkUp – ") + ex.Message; return false; } });
+                    zal.IsEnabled = true;
+                    if (!ok) { info.Text = test.Blad; info.Foreground = Hi; return; }
+                    Dane.Put("email", e1); Dane.Haslo = h1; w.Close();
+                    if (Dane.Get("widzet") != "0") Widzet(); Pokaz(); if (zegar == null) Zegar(); else { zegar.Start(); Odswiez(); }
+                }, true);
+                przy.Children.Add(zal); p.Children.Add(przy); info.Margin = new Thickness(0, 10, 0, 0); p.Children.Add(info);
+                var pk = Karta(p, new Thickness(18)); Grid.SetColumn(pk, 1); g.Children.Add(pk);
+                w.Content = g;
+            }
+            Buduj(); w.Show(); w.Activate();
+        }
+    }
+}

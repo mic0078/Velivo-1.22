@@ -210,6 +210,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-14: 🛍 Velivo Schowek („Velivo Clipboard”, Store ID 9NGNXXJTQCSH) PRZESZEDŁ certyfikację Microsoft Store – drugi program w sklepie po Echo Sync (właściciel). Następny: Audio Balance (9NZ692M44HDN, darmowy + Premium).
 
+* 2026-12-14: 🩸 Velivo Glucose Monitor (`velivo-glukoza/`, .NET 4.8 WPF, `.\zbuduj-glukoza.ps1`, instalator `Velivo-GlucoseMonitor-Setup-1.24.exe`, makieta `dokumentacja/makieta-glucose.html`) – następca Glucose Monitor właściciela (repo `mic0078/GlucoseMonitor`, PowerShell): LibreLinkUp (te same adresy, region, account-id, 429 = przerwa 10 min), hasło DPAPI, dane w `%LOCALAPPDATA%\Velivo\Glucose Monitor` (historia w tym samym formacie jsonl), przy pierwszym starcie przenosi konto, progi, język i historię z `C:\Glucose`; krok 1: okno 16:9, widżet (ramka Velivo, wielkość / widoczność), ikona przy zegarze (kafelek w kolorze zakresu jak dawniej), alarmy, PL/EN przełącznikiem w programie. Krok 2: historia, AGP, średnie, dziennik, raporty PDF/HTML/CSV. Później Microsoft Store. Kompilacja OK; na Windows i Inno niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * 2026-10-28: CHUWI jako zapas przekazuje wiadomości (właściciel) – po poprawkach 0aeb8b7 (porty 41920–41929), a368c4c (przedstawianie serwerów od nowa, nowy port), 6cd0f75 (serwer, który działa, zamiast pierwszego z listy). Która z nich rozstrzygnęła – niesprawdzone (brak dziennika). Do potwierdzenia: Ryzen jako zapas.

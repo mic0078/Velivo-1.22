@@ -2623,6 +2623,8 @@ namespace Velivo
             { "Przesuń niżej", "Move down" },
             { "Usuń z ulubionych", "Remove from favourites" },
             { "Ulubione kanały", "Favourite channels" },
+            { "Domyślne", "Default" },
+            { "Ustawienia kompresora jak po instalacji programu.", "Compressor settings as after installing the app." },
             { "jeszcze {0} min", "{0} min left" },
             { "Moje serwery", "My servers" },
             { "✍ Poprawiaj pisanie zwykłą klawiaturą", "✍ Correct typing on the regular keyboard" },

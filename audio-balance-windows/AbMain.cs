@@ -172,10 +172,10 @@ namespace Velivo
             bw.Children.Add(Mk("OK", () => { res = tb.Text; w.Close(); })); bw.Children.Add(Mk(L.T("Anuluj"), () => w.Close())); p.Children.Add(bw);
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
-        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 08.12, zrzut): siła Normalnie, cel −20 LUFS, korektor włączony, bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = 0; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "3,2,0,-1,-1,0,1,2,3,3";
-        bool EqWl => (Get("eq") ?? "1") == "1";
-        // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Muzyka (EqDef)
+        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS, korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
+        const string SilaDef = "normal"; const float CelDef = -18; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "0,0,0,0,0,0,0,0,0,0";
+        bool EqWl => (Get("eq") ?? "0") == "1";
+        // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Płasko (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
             ("plasko", L.T("Płasko"), new double[10]),
             ("muzyka", L.T("Muzyka"), new double[] { 3, 2, 0, -1, -1, 0, 1, 2, 3, 3 }),
@@ -267,7 +267,7 @@ namespace Velivo
                 if (MessageBox.Show(win, L.T("Usunąć brzmienie „") + n + "”?", "Velivo Audio Balance", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 var d = Wlasne(); d.Remove(n); ZapiszWlasne(d); Put("eq-nazwa", ""); Lista("");
             }, L.T("Usuń – wybrane Twoje brzmienie z listy (suwaki zostają)."));
-            Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "muzyka" : ""));
+            Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "plasko" : ""));
             p.Children.Add(rodz);
             // ⚡ szybkie brzmienia jednym kliknięciem; ★ Moje = kolejne Twoje zapisane brzmienie
             var szyb = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) }; var kaf = new List<(Button b, string k)>();

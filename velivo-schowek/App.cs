@@ -282,7 +282,7 @@ namespace VelivoSchowek
         }
         static Border Kafel() => new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 8, 0) };
 
-        TabControl zakladki; Border hero; TextBlock hT, hD; Border pasek, pasekTlo; FrameworkElement kolko; StackPanel urz, foldery, transfery, zapr, schLista; TextBox szukaj; WrapPanel parBox; string filtr = "all";
+        TabControl zakladki; Border hero; TextBlock hT, hD; Border pasek, pasekTlo; FrameworkElement kolko; StackPanel foldery, transfery, zapr, schLista; UniformGrid urz; ScrollViewer urzSv; TextBlock urzSum, urzWiecej; TextBox urzSzukaj; string urzSumSig; TextBox szukaj; WrapPanel parBox; string filtr = "all";
         void Zbuduj()
         {
             var wa = SystemParameters.WorkArea;
@@ -306,7 +306,17 @@ namespace VelivoSchowek
             var hs = new StackPanel(); hs.Children.Add(hT); hs.Children.Add(hD); hs.Children.Add(pasekTlo);
             var hd = new DockPanel(); DockPanel.SetDock(ring, Dock.Left); hd.Children.Add(ring); hd.Children.Add(hs);
             hero = new Border { Background = Card, CornerRadius = new CornerRadius(9), Padding = new Thickness(12), Margin = new Thickness(0, 10, 0, 8), Child = hd }; top.Children.Add(hero);
-            urz = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) }; top.Children.Add(new ScrollViewer { Content = urz, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+            // 💻 moje urządzenia (wariant A z makiety): licznik, siatka kafelków - widać 2 rzędy, reszta przewijana kółkiem w ramce; ten komputer i przesyłające na początku
+            urzSum = Txt("", 13, Fg, true); urzSum.VerticalAlignment = VerticalAlignment.Center;
+            urzSzukaj = new TextBox { Width = 190, Visibility = Visibility.Collapsed, Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), ToolTip = Tr("🔍 Szukaj urządzenia po nazwie") };
+            urzSzukaj.TextChanged += (s, e) => { sigU = null; Odswiez(); };
+            var uh = new DockPanel { Margin = new Thickness(0, 0, 0, 6) }; DockPanel.SetDock(urzSzukaj, Dock.Right); uh.Children.Add(urzSzukaj); uh.Children.Add(urzSum);
+            urz = new UniformGrid { Columns = 5 };
+            urzSv = new ScrollViewer { Content = urz, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, MaxHeight = 2 * (KafelH + 8) };
+            urzSv.SizeChanged += (s, e) => { int k = Math.Max(3, (int)(urzSv.ActualWidth / 200)); if (urz.Columns != k) urz.Columns = k; UrzWiecej(); };
+            urzSv.ScrollChanged += (s, e) => UrzWiecej();
+            urzWiecej = Txt("", 11, Dim); urzWiecej.Visibility = Visibility.Collapsed; urzWiecej.Cursor = System.Windows.Input.Cursors.Hand; urzWiecej.MouseLeftButtonUp += (s, e) => urzSv.ScrollToVerticalOffset(urzSv.VerticalOffset + KafelH + 8);
+            top.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 0, 8), Children = { uh, urzSv, urzWiecej } });
             parBox = new WrapPanel(); top.Children.Add(parBox);
             // 📊 kafelki jak w makiecie: stan, pliki i miejsce, w drodze (prędkość, czas do końca)
             var kg = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -8, 8) }; kStan = Kafel(); kPliki = Kafel(); kDroga = Kafel(); kg.Children.Add(kStan); kg.Children.Add(kPliki); kg.Children.Add(kDroga); top.Children.Add(kg); top.Children.Add(KartaInternet());
@@ -432,22 +442,27 @@ namespace VelivoSchowek
             var sU = string.Join("|", lista.Select(u => u.Nazwa + ((DateTime.UtcNow - u.Widziany).TotalSeconds < 50) + tr.Any(x => x.Kto == u.Nazwa) + tr.Where(x => x.Kto == u.Nazwa).Select(x => x.Wysylam).FirstOrDefault())) + Siec.MaKlucz;
             if (sU != sigU)
             {
-                sigU = sU; urz.Children.Clear(); chipy.Clear();
+                sigU = sU; urz.Children.Clear(); chipy.Clear(); kafle.Clear();
+                urzSzukaj.Visibility = lista.Count + 1 > 10 ? Visibility.Visible : Visibility.Collapsed; var fz = urzSzukaj.Visibility == Visibility.Visible ? urzSzukaj.Text.Trim() : "";
                 urz.Children.Add(Chip("💻 " + Siec.MojaNazwa + Tr(" (ten)"), "", Ok, 1, Siec.MojaNazwa));
-                foreach (var u in lista)
-                {
-                    bool on = (DateTime.UtcNow - u.Widziany).TotalSeconds < 50; var tu = tr.Where(x => x.Kto == u.Nazwa).ToList();
-                    urz.Children.Add(Lacznik(on && tu.Count > 0, tu.Count > 0 && !tu[0].Wysylam));
-                    urz.Children.Add(Chip("🖥 " + u.Nazwa, "", Ok, on ? 1 : 0.6, u.Nazwa));
-                }
+                foreach (var u in lista.Where(u => fz.Length == 0 || u.Nazwa.IndexOf(fz, StringComparison.OrdinalIgnoreCase) >= 0)
+                                       .OrderBy(u => (DateTime.UtcNow - u.Widziany).TotalSeconds >= 50 ? 2 : tr.Any(x => x.Kto == u.Nazwa) ? 0 : 1).ThenBy(u => u.Nazwa))   // przesyłające, działające, wyłączone
+                    urz.Children.Add(Chip("🖥 " + u.Nazwa, "", Ok, (DateTime.UtcNow - u.Widziany).TotalSeconds < 50 ? 1 : 0.55, u.Nazwa));
+                UrzWiecej();
             }
-            if (chipy.TryGetValue(Siec.MojaNazwa, out var ja)) { var wys = tr.Where(x => x.Wysylam).ToList(); var pob = tr.Where(x => !x.Wysylam).ToList(); ja.Text = !Siec.MaKlucz ? Tr("niesparowany") : pob.Count > 0 ? Tr("⬇ pobiera") : wys.Count > 0 ? Tr("⬆ wysyła") : Tr("✓ działa"); ja.Foreground = !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok; }
+            { int on0 = lista.Count(u => (DateTime.UtcNow - u.Widziany).TotalSeconds < 50), tx0 = lista.Count(u => tr.Any(x => x.Kto == u.Nazwa)), off0 = lista.Count - on0; var ss = (lista.Count + 1) + "|" + on0 + "|" + tx0;
+              if (ss != urzSumSig) { urzSumSig = ss; urzSum.Inlines.Clear(); urzSum.Inlines.Add(new System.Windows.Documents.Run(Tr("💻 Moje urządzenia: ") + (lista.Count + 1) + "     "));
+                urzSum.Inlines.Add(new System.Windows.Documents.Run("● " + Tr("działa ") + (on0 + 1) + "     ") { Foreground = Ok, FontWeight = FontWeights.Normal });
+                if (tx0 > 0) urzSum.Inlines.Add(new System.Windows.Documents.Run("⇅ " + Tr("przesyła ") + tx0 + "     ") { Foreground = Blue, FontWeight = FontWeights.Normal });
+                if (off0 > 0) urzSum.Inlines.Add(new System.Windows.Documents.Run("○ " + Tr("wyłączone ") + off0) { Foreground = Dim, FontWeight = FontWeights.Normal }); } }
+            if (chipy.TryGetValue(Siec.MojaNazwa, out var ja)) { var wys = tr.Where(x => x.Wysylam).ToList(); var pob = tr.Where(x => !x.Wysylam).ToList(); ja.Text = !Siec.MaKlucz ? Tr("niesparowany") : pob.Count > 0 ? Tr("⬇ pobiera") : wys.Count > 0 ? Tr("⬆ wysyła") : Tr("✓ działa"); ja.Foreground = !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok; KafelStan(Siec.MojaNazwa, !Siec.MaKlucz ? Bad : tr.Count > 0 ? Blue : Ok, tr.Count > 0, r > 0 ? (int)(z * 100 / r) : 0); }
             foreach (var u in lista)
                 if (chipy.TryGetValue(u.Nazwa, out var tb))
                 {
                     bool on = (DateTime.UtcNow - u.Widziany).TotalSeconds < 50; var tu = tr.Where(x => x.Kto == u.Nazwa).ToList(); long rr = tu.Sum(x => x.Rozmiar), zz = tu.Sum(x => x.Zrobione);
                     tb.Text = !on ? Tr("wyłączony – dostanie zmiany po włączeniu") : tu.Count > 0 ? (tu[0].Wysylam ? Tr("⬇ pobiera ") : Tr("⬆ wysyła ")) + (rr > 0 ? zz * 100 / rr : 0) + " %" : Tr("✓ aktualny"); if (on && u.PrzezInternet) tb.Text += Tr(" · 🌍 przez internet"); tb.Foreground = !on ? Dim : tu.Count > 0 ? Blue : Ok;
                     if (u.W < Siec.Wersja && (DateTime.UtcNow - u.Widziany).TotalSeconds < 50) { tb.Text = Tr("⚠ starsza wersja – zaktualizuj Schowek"); tb.Foreground = Bad; }
+                    KafelStan(u.Nazwa, tb.Foreground, on && tu.Count > 0, rr > 0 ? (int)(zz * 100 / rr) : 0);
                 }
             // parowanie (przyciski przebudowywane tylko przy zmianie - inaczej kliknięcie w trakcie przebudowy ginie)
             var sP = Siec.MaKlucz + "|" + Siec.Urzadzenia.IsEmpty; if (sP != sigP) { sigP = sP; parBox.Children.Clear();
@@ -633,18 +648,32 @@ namespace VelivoSchowek
         static string Ikona(string p) { var e = Path.GetExtension(p).ToLowerInvariant(); return e == ".iso" || e == ".zip" || e == ".7z" || e == ".rar" ? "📦" : e == ".jpg" || e == ".png" || e == ".jpeg" || e == ".gif" || e == ".heic" ? "🖼" : e == ".txt" || e == ".md" ? "📝" : e == ".song" || e == ".wav" || e == ".mp3" || e == ".flac" ? "🎛" : e == ".mp4" || e == ".mkv" ? "🎞" : "📄"; }
         static string Kiedy(DateTime d) { var x = DateTime.Now - d; return x.TotalMinutes < 1 ? Tr("przed chwilą") : x.TotalHours < 1 ? (int)x.TotalMinutes + Tr(" min temu") : d.Date == DateTime.Today ? Tr("dziś ") + d.ToString("HH:mm") : d.ToString("d MMM HH:mm"); }
         string sigU; readonly Dictionary<string, TextBlock> chipy = new Dictionary<string, TextBlock>();
+        const double KafelH = 54;
+        readonly Dictionary<string, (Border B, System.Windows.Shapes.Ellipse K, ColumnDefinition A, ColumnDefinition Z, Grid P)> kafle = new Dictionary<string, (Border, System.Windows.Shapes.Ellipse, ColumnDefinition, ColumnDefinition, Grid)>();
         Border Chip(string t, string d, Brush c, double op, string klucz)
         {
-            var sub = Txt(d, 11, c); sub.TextWrapping = TextWrapping.NoWrap; chipy[klucz] = sub;
-            var tt = Txt(t, 12.5, Fg, true); tt.TextWrapping = TextWrapping.NoWrap;
-            return new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 7), Opacity = op, MinWidth = 110, Child = new StackPanel { Children = { tt, sub } } };
+            var sub = Txt(d, 11, c); sub.TextWrapping = TextWrapping.NoWrap; sub.TextTrimming = TextTrimming.CharacterEllipsis; chipy[klucz] = sub;
+            var tt = Txt(t, 12.5, Fg, true); tt.TextWrapping = TextWrapping.NoWrap; tt.TextTrimming = TextTrimming.CharacterEllipsis; tt.ToolTip = t;
+            var k = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = c, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            var nz = new DockPanel(); DockPanel.SetDock(k, Dock.Left); nz.Children.Add(k); nz.Children.Add(tt);
+            var a = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) }; var z = new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star) };
+            var p = new Grid { Height = 3, Margin = new Thickness(0, 4, 0, 0), Background = Field, Visibility = Visibility.Hidden }; p.ColumnDefinitions.Add(a); p.ColumnDefinitions.Add(z); p.Children.Add(new Border { Background = Blue, CornerRadius = new CornerRadius(1.5) });
+            var b = new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 5), Margin = new Thickness(0, 0, 8, 8), Height = KafelH, Opacity = op, BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Child = new StackPanel { Children = { nz, sub, p } } };
+            kafle[klucz] = (b, k, a, z, p); return b;
         }
-        // linia między komputerami: w trakcie przesyłania biegnące kropki (w stronę pobierającego)
-        static FrameworkElement Lacznik(bool ruch, bool doMnie)
+        // kafelek: kolor kropki jak stan, przesyłanie = niebieska ramka i pasek postępu
+        void KafelStan(string klucz, Brush c, bool ruch, int pct)
         {
-            var l = new System.Windows.Shapes.Line { X1 = 0, X2 = 56, Y1 = 1, Y2 = 1, StrokeThickness = 2.5, Stroke = ruch ? B(0x38, 0xBD, 0xF8) : B(0x2A, 0x32, 0x40), StrokeDashArray = new DoubleCollection { 2, 2 }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0), Width = 56, Height = 3 };
-            if (ruch) l.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, new DoubleAnimation(0, doMnie ? 4 : -4, TimeSpan.FromSeconds(0.35)) { RepeatBehavior = RepeatBehavior.Forever });
-            return l;
+            if (!kafle.TryGetValue(klucz, out var x)) return;
+            x.K.Fill = c; x.B.BorderBrush = ruch ? Blue : Brushes.Transparent; x.P.Visibility = ruch ? Visibility.Visible : Visibility.Hidden;
+            pct = Math.Max(0, Math.Min(100, pct)); x.A.Width = new GridLength(pct, GridUnitType.Star); x.Z.Width = new GridLength(100 - pct, GridUnitType.Star);
+        }
+        // „▼ jeszcze N” pod ramką, gdy część urządzeń jest niżej (przewijanie kółkiem)
+        void UrzWiecej()
+        {
+            int n = urz.Children.Count, k = Math.Max(1, urz.Columns), rows = (n + k - 1) / k; double rh = rows > 0 ? urzSv.ExtentHeight / rows : 0;
+            int widac = rh > 0 ? Math.Min(n, (int)Math.Ceiling((urzSv.VerticalOffset + urzSv.ViewportHeight - 1) / rh) * k) : n, r = n - widac;
+            urzWiecej.Text = r > 0 ? "▼ " + Tr("jeszcze ") + r + Tr(" – przewiń kółkiem myszy") : ""; urzWiecej.Visibility = r > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         string wybranyId;

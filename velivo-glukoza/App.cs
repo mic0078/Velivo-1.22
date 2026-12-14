@@ -208,7 +208,7 @@ namespace VelivoGlukoza
         }
 
         // ---------- główne okno (16:9) ----------
-        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, tytulStan, aktTxt, sensorTxt; Border sensorPasek; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
+        TextBlock wartosc, strz, jedn, czasTxt, statusTxt, trendTxt, progTxt, nastTxt, bladTxt, aktTxt, sensorTxt; Border sensorPasek; Border statusB; Grid stat; Canvas wyk; int zakresH = 12;
         void Pokaz()
         {
             if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
@@ -231,7 +231,7 @@ namespace VelivoGlukoza
             trendTxt = Txt("", 12.5); var tb = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 4, 10, 5), Background = Seg, Child = trendTxt };
             var sr = new WrapPanel(); sr.Children.Add(statusB); sr.Children.Add(tb);
             progTxt = Txt("", 12.5, Dim); progTxt.Margin = new Thickness(0, 10, 0, 0); nastTxt = Txt("", 12.5, Dim);
-            tytulStan = Txt("", 12, Dim); bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
+            bladTxt = Txt("", 12.5, Hi); bladTxt.Margin = new Thickness(0, 6, 0, 0);
             aktTxt = Txt("", 12.5, Fg); aktTxt.Margin = new Thickness(0, 6, 0, 2); aktTxt.TextWrapping = TextWrapping.NoWrap; aktTxt.TextTrimming = TextTrimming.CharacterEllipsis; DockPanel.SetDock(aktTxt, Dock.Bottom); aktTxt.Cursor = Cursors.Hand; aktTxt.ToolTip = T("Szacunek z czasu działania insuliny – kliknij, aby zobaczyć i zmienić ustawienia"); aktTxt.MouseLeftButtonUp += (s, e) => CzasDzialania();   // insulina aktywna – jedna linijka pod wykresem (lewa kolumna się mieści)
             var teraz = new StackPanel(); foreach (var x in new UIElement[] { czasTxt, wr, sr, progTxt, nastTxt, bladTxt }) teraz.Children.Add(x);
             lew.Children.Add(Karta(teraz)); lew.Children.Add(new Border { Height = 12 });

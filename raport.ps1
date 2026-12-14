@@ -1,4 +1,4 @@
-﻿# Raport dla pomocy (Claude): błędy wszystkich programów Velivo, dziennik odtwarzacza, awarie Windows i działające programy - jeden plik na pulpicie.
+﻿# Raport dla pomocy: błędy wszystkich programów Velivo, dziennik odtwarzacza, awarie Windows i działające programy - jeden plik na pulpicie.
 # Użycie: PowerShell w folderze repozytorium ->  .\raport.ps1
 $ErrorActionPreference = 'SilentlyContinue'
 $out = Join-Path ([Environment]::GetFolderPath('Desktop')) 'raport-velivo.txt'

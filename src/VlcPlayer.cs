@@ -4106,7 +4106,7 @@ namespace Velivo
                 foreach (var n0 in new[] { 1, 2, 3, 4, 5 }) { var n = n0; var mi = new MenuItem { Header = n + (n == 1 ? L.T(" połączenie") : n < 5 ? L.T(" połączenia") : L.T(" połączeń")), IsCheckable = true, IsChecked = IptvSt.MaxConn == n }; mi.Click += (q, w2) => { IptvSt.MaxConn = n; SaveIptv(IptvSt); updQuick(); }; cm.Items.Add(mi); }
                 cm.IsOpen = true;
             };
-            qRecSet.Click += (s, e) => RecMarginDialog(Window.GetWindow(overlay) ?? win);
+            qRecSet.Click += (s, e) => RecMarginDialog(Window.GetWindow(overlay) ?? win, qTvCh()?.Url);   // trwa nagranie tego kanału - w okienku też godzina końca
             qTv.Click += (s, e) => ShowIptv(Window.GetWindow(overlay) ?? win);
             swap.Click += (s, e) => { if (swapTv) ShowIptv(Window.GetWindow(overlay) ?? win); else ShowVideoLibrary(Window.GetWindow(overlay) ?? win); };
             qGuide.Click += (s, e) => ShowEpgGuide(Window.GetWindow(overlay) ?? win, qTvCh()?.LiveUrl ?? qTvCh()?.Url);
@@ -4373,6 +4373,7 @@ namespace Velivo
             });
 
             WatchMenus();
+            overlay.PreviewMouseDown += (s, e) => { if (!toolsPop.IsOpen || tools.IsMouseOver) return; toolsPop.IsOpen = false; if (!controls.IsMouseOver) e.Handled = true; };   // ⚙ otwarte: klik w obraz (osobne okno nad filmem) tylko je zamyka, bez pauzy
             // mysz na obrazie: klik = pauza, dwuklik = pelny ekran, kolko = glosnosc, ruch = pokaz pasek (pelny ekran)
             overlay.MouseLeftButtonDown += (s, e) =>
             {

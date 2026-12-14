@@ -406,7 +406,7 @@ namespace VelivoGlukoza
                 var podp = new TextBlock { FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap }; podp.Inlines.Add(RodzajTekst(p.Rodzaj) + " · " + (p.CoDni > 0 ? T("co ") + p.CoDni + T(" dni") : p.Dni == "1111111" ? T("codziennie") : p.Dni == "1111100" ? T("dni robocze") : T("wybrane dni")));
                 foreach (var occ in DawkiDzis(p))   // stan każdej dzisiejszej dawki osobno, z podaniem, który wpis został uznany
                 {
-                    if (JuzWpisana(p, occ) is Wpis jw) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + T(": przyjęta – wpis ") + jw.Nazwa + " " + Jedn2(jw.Wart) + T(" z ") + jw.Ts.ToString("HH:mm") + " ✓") { Foreground = Ok });
+                    if (JuzWpisana(p, occ) is Wpis jw) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + (occ > DateTime.Now ? T(": już wpisana o ") + jw.Ts.ToString("HH:mm") + " (" + jw.Nazwa + " " + Jedn2(jw.Wart) + T(") – przypomnienie nie zadzwoni") : T(": przyjęta – wpis ") + jw.Nazwa + " " + Jedn2(jw.Wart) + T(" z ") + jw.Ts.ToString("HH:mm")) + " ✓") { Foreground = Ok, ToolTip = T("Wpis tej insuliny w ciągu 2 godzin od godziny dawki liczy się jako ta dawka (ochrona przed podwójną dawką). Wpis z pomyłki usuniesz 🗑 w okienku „＋ Wpis” albo w Historii → Dziennik.") });
                     else if (Zrobione(p, occ)) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + T(": załatwione ✓")) { Foreground = Ok });
                     else if (occ <= DateTime.Now && p.Wl) podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + T(": czeka na potwierdzenie")) { Foreground = Hi });
                 }

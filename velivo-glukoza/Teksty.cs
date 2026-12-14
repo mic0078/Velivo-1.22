@@ -313,6 +313,9 @@ namespace Velivo
             { "📡 Sensor kończy pracę o ", "📡 The sensor ends at " },
             { " – przygotuj nowy", " – get a new one ready" },
             { "📡 Sensor kończy pracę jutro o ", "📡 The sensor ends tomorrow at " },
+            { ": już wpisana o ", ": already entered at " },
+            { ") – przypomnienie nie zadzwoni", ") – the reminder will not ring" },
+            { "Wpis tej insuliny w ciągu 2 godzin od godziny dawki liczy się jako ta dawka (ochrona przed podwójną dawką). Wpis z pomyłki usuniesz 🗑 w okienku „＋ Wpis” albo w Historii → Dziennik.", "An entry of this insulin within 2 hours of the dose time counts as that dose (protection against a double dose). Delete a mistaken entry with 🗑 in the \"＋ Entry\" window or in History → Log." },
         };
     }
 }

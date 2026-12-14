@@ -130,8 +130,11 @@ namespace VelivoGlukoza
             m.Items.Add(T("📈 Historia i raporty"), null, (s, e) => Historia());
             m.Items.Add(T("💾 Kopia zapasowa historii…"), null, (s, e) => KopiaHistorii());
             m.Items.Add(T("♻ Przywróć historię z kopii…"), null, (s, e) => PrzywrocHistorie());
-            var auto = new System.Windows.Forms.ToolStripMenuItem(T("Uruchamiaj z Windows")) { Checked = Velivo.StartZWindows.Wlaczony("VelivoGlukoza") };
-            auto.Click += (s, e) => { Velivo.StartZWindows.Ustaw("VelivoGlukoza", auto.Checked ? null : "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --autostart"); auto.Checked = !auto.Checked; };
+            var auto = new System.Windows.Forms.ToolStripMenuItem();
+            void AutoTekst() => auto.Text = (Velivo.StartZWindows.Wlaczony("VelivoGlukoza") ? "✓  " : "      ") + T("Uruchamiaj z Windows");   // ✓ w tekście - menu bez marginesu nie rysuje znacznika; stan zawsze odczytany z Windows
+            AutoTekst();
+            auto.Click += (s, e) => { Velivo.StartZWindows.Ustaw("VelivoGlukoza", Velivo.StartZWindows.Wlaczony("VelivoGlukoza") ? null : "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --autostart"); AutoTekst(); };
+            m.Opening += (s, e) => AutoTekst();
             m.Items.Add(auto);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             m.Items.Add(T("✕ Zamknij Velivo Glucose Monitor"), null, (s, e) => { tray.Visible = false; Shutdown(); });

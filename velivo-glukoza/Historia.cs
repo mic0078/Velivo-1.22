@@ -156,8 +156,9 @@ namespace VelivoGlukoza
                 int j = i; while (j < 48 && pr[j] != null) j++;
                 void Pasmo(int a, int b, Color k) { var pg = new Polygon { Fill = new SolidColorBrush(k) }; for (int q = i; q < j; q++) pg.Points.Add(new Point(X(q), Y(pr[q][b]))); for (int q = j - 1; q >= i; q--) pg.Points.Add(new Point(X(q), Y(pr[q][a]))); c.Children.Add(pg); }
                 Pasmo(0, 6, Color.FromArgb(0x30, 0x7C, 0x5C, 0xFF)); Pasmo(2, 4, Color.FromArgb(0x55, 0x2E, 0xD3, 0xC6));
-                var m = new Polyline { Stroke = lb, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round, Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 9, Opacity = 0.5, Color = Color.FromRgb(0x2E, 0xD3, 0xC6) } };
-                for (int q = i; q < j; q++) m.Points.Add(new Point(X(q), Y(pr[q][3]))); c.Children.Add(m);
+                var m = new Polyline { Stroke = lb, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round };
+                for (int q = i; q < j; q++) m.Points.Add(new Point(X(q), Y(pr[q][3])));
+                c.Children.Add(new Polyline { Points = m.Points.Clone(), Stroke = lb, StrokeThickness = 8, Opacity = 0.75, StrokeLineJoin = PenLineJoin.Round, Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 } }); c.Children.Add(m);
                 i = j;
             }
         }

@@ -85,7 +85,9 @@ namespace VelivoGlukoza
                 }
                 pole.Segments.Add(new LineSegment(new Point(o[o.Count - 1].X, H - Bm), false));
                 c.Children.Add(new Path { Data = new PathGeometry(new[] { pole }), Fill = wyp, IsHitTestVisible = false });
-                c.Children.Add(new Path { Data = new PathGeometry(new[] { lin }), Stroke = lb, StrokeThickness = 2.6, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false, Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 9, Opacity = 0.55, Color = Color.FromRgb(0x2E, 0xD3, 0xC6) } });
+                var geo = new PathGeometry(new[] { lin }); geo.Freeze();
+                c.Children.Add(new Path { Data = geo, Stroke = lb, StrokeThickness = 7, Opacity = 0.75, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false, Effect = new BlurEffect { Radius = 10 } });   // poświata w kolorze zakresu (rozmyta kopia linii)
+                c.Children.Add(new Path { Data = geo, Stroke = lb, StrokeThickness = 2.6, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false });
             }
 
             // ostatni odczyt: kropka z poświatą, wartość obok; prognoza 15 min

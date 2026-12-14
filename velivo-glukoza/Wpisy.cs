@@ -411,7 +411,7 @@ namespace VelivoGlukoza
                     else if (!p.Wl) { tx = T(": wyłączone"); k = Dim; }
                     else if (occ > DateTime.Now) { tx = T(": ustawione"); k = Fg; }
                     else { tx = T(": czeka na potwierdzenie"); k = Hi; }
-                    podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + t) { Foreground = k });
+                    podp.Inlines.Add(new System.Windows.Documents.Run("\n" + occ.ToString("HH:mm") + tx) { Foreground = k });
                 }
                 o.Children.Add(podp); r.Children.Add(o); lst.Children.Add(row);
             }

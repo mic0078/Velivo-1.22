@@ -124,7 +124,7 @@ namespace VelivoGlukoza
         void MenuTray()
         {
             var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new MenuRys(), ShowImageMargin = false, BackColor = System.Drawing.Color.FromArgb(0x1C, 0x20, 0x30), ForeColor = System.Drawing.Color.FromArgb(0xE8, 0xEA, 0xF2) };
-            m.Items.Add(T("🩸 Otwórz Velivo Glucose Monitor"), null, (s, e) => Pokaz());
+            m.Items.Add(T("💧 Otwórz Velivo Glucose Monitor"), null, (s, e) => Pokaz());
             m.Items.Add(T("📌 Widżet na pulpicie"), null, (s, e) => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } });
             m.Items.Add(T("↻ Odśwież teraz"), null, (s, e) => Odswiez());
             m.Items.Add(T("📈 Historia i raporty"), null, (s, e) => Historia());
@@ -330,7 +330,7 @@ namespace VelivoGlukoza
             var ist = new Style(typeof(MenuItem)); ist.Setters.Add(new Setter(Control.TemplateProperty, it)); ist.Setters.Add(new Setter(Control.ForegroundProperty, B(0xE8, 0xEA, 0xF2))); ist.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
             var cm = new ContextMenu { Template = mt, HasDropShadow = true }; cm.Resources.Add(typeof(MenuItem), ist);
             void It(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (s, e) => a(); cm.Items.Add(mi); }
-            It(T("🩸 Otwórz Velivo Glucose Monitor"), Pokaz);
+            It(T("💧 Otwórz Velivo Glucose Monitor"), Pokaz);
             It((wid.Topmost ? "✔ " : "    ") + T("📌 Zawsze na wierzchu"), () => { wid.Topmost = !wid.Topmost; Dane.Put("widzet-top", wid.Topmost ? "1" : "0"); wid.ContextMenu = MenuWidzetu(rozmiar, alfa); });
             Slider Suwak(double min, double max, double v, Action<double> f) { var s = new Slider { Minimum = min, Maximum = max, Value = v, Width = 130, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; s.ValueChanged += (a, e) => f(e.NewValue); return s; }
             var w1 = new StackPanel { Orientation = Orientation.Horizontal }; w1.Children.Add(new TextBlock { Text = T("↔ Wielkość"), Width = 92, VerticalAlignment = VerticalAlignment.Center }); w1.Children.Add(Suwak(90, 320, wid.Width, rozmiar)); cm.Items.Add(new MenuItem { Header = w1, StaysOpenOnClick = true });

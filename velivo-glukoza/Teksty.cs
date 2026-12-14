@@ -33,7 +33,7 @@ namespace Velivo
             { "Szybki wzrost", "Rapidly rising" },
             { "⚠ Nisko: ", "⚠ Low: " },
             { "⚠ Wysoko: ", "⚠ High: " },
-            { "🩸 Otwórz Velivo Glucose Monitor", "🩸 Open Velivo Glucose Monitor" },
+            { "💧 Otwórz Velivo Glucose Monitor", "💧 Open Velivo Glucose Monitor" },
             { "📌 Widżet na pulpicie", "📌 Desktop widget" },
             { "↻ Odśwież teraz", "↻ Refresh now" },
             { "Uruchamiaj z Windows", "Start with Windows" },

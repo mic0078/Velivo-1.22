@@ -6,7 +6,7 @@ Mój pomiar – Intel Core i7-10750H z kartą NVIDIA, procesor obciążony w ok.
 • Zwykła, zrównoważona praca: zegar 3,17 GHz, procesor 53 °C, wentylator przyspiesza przy każdym otwarciu programu i długo zwalnia.
 • Velivo Procesor (Auto): zegar 1,40 GHz, procesor 48 °C, wentylator prawie niesłyszalny.
 Ta sama praca – ponad dwa razy niższy zegar, chłodniej i ciszej. Kiedy praca naprawdę rośnie, Velivo od razu daje pełną moc.
-Działa idealnie także z kartą NVIDIA – na moim laptopie z GeForce RTX 3070 Laptop Velivo prowadzi kartę razem z procesorem: gry płynne, wentylator spokojny.
+Działa idealnie także z kartami graficznymi NVIDIA (również w laptopach) – na moim laptopie z GeForce RTX 3070 Laptop Velivo prowadzi kartę razem z procesorem: gry płynne, wentylator spokojny.
 
 Tyle prądu, ile naprawdę potrzebujesz. Velivo Procesor to inteligentne zarządzanie energią procesora i karty graficznej – cicho, wydajnie i dynamicznie, a nie „na sztywno”, jak robi to Windows.
 
@@ -75,7 +75,7 @@ My own measurement – Intel Core i7-10750H with NVIDIA graphics, processor at a
 • Ordinary balanced operation: clock 3.17 GHz, processor 53 °C, the fan speeds up every time a program opens and slows down slowly.
 • Velivo Procesor (Auto): clock 1.40 GHz, processor 48 °C, the fan barely audible.
 The same work – less than half the clock speed, cooler and quieter. When the work really grows, Velivo gives full power at once.
-Works just as well with NVIDIA graphics – on my laptop with a GeForce RTX 3070 Laptop GPU, Velivo controls the graphics card together with the processor: games run smoothly and the fan stays calm.
+Works just as well with NVIDIA graphics cards (laptops included) – on my laptop with a GeForce RTX 3070 Laptop GPU, Velivo controls the graphics card together with the processor: games run smoothly and the fan stays calm.
 
 Only as much power as you really need. Velivo Procesor is smart power management for your processor and graphics card – quiet, efficient and dynamic, instead of the fixed settings Windows uses.
 

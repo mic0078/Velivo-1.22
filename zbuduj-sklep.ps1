@@ -5,7 +5,7 @@
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor', 'Procesor')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -37,9 +37,15 @@ if (Test-Path $pliki) { Remove-Item $pliki -Recurse -Force }
 Write-Host "1/3 Budowa $Program..." -ForegroundColor Cyan
 if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.csproj -c Release -o $pliki }
 elseif ($Program -eq 'GlucoseMonitor') { dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o $pliki }   # .NET Framework 4.8
+elseif ($Program -eq 'Procesor') { dotnet build velivo-procesor\VelivoProcesor.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
+if ($Program -eq 'Procesor') {   # ⚡ PawnIO (podpisany sterownik: moc AMD, temperatura procesora) – program instaluje go dopiero po „Tak” administratora; bez niego działa plan zasilania i karta NVIDIA
+    $pw = Join-Path $PSScriptRoot 'build\dodatki\PawnIO'
+    if (-not (Test-Path (Join-Path $pw 'PawnIO_setup.exe'))) { Write-Host "Brak PawnIO w build\dodatki – uruchom najpierw .\zbuduj-procesor.ps1 (pobiera go); pakiet powstanie bez sterowania moca AMD" -ForegroundColor Yellow }
+    else { Copy-Item -Recurse -Force $pw (Join-Path $pliki 'PawnIO') }
+}
 if ($Program -eq 'AudioBalance') {   # 🎚 silnik Velivo Sonic w pakiecie - program wpina go przyciskiem „Włącz Velivo Sonic” (jedno „Tak” administratora)
     & "$PSScriptRoot\zbuduj-apo.ps1"
     if (-not (Test-Path "$PSScriptRoot\build\apo\VelivoApo.dll")) { throw "Brak filtra Velivo Sonic (zbuduj-apo.ps1 nie powiódł się)." }

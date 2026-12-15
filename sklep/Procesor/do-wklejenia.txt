@@ -1,0 +1,105 @@
+==== POLISH (Poland) ====
+
+[Description]
+Tyle prądu, ile naprawdę potrzebujesz. Velivo Procesor to inteligentne zarządzanie energią procesora i karty graficznej – cicho, wydajnie i dynamicznie, a nie „na sztywno”, jak robi to Windows.
+
+Skąd się wziął: po zakupie małego komputera NUCBOX M5 Plus wentylator był za głośny – przy komponowaniu muzyki i przy oglądaniu filmów. Windows nie rozpoznawał dobrze tego sprzętu i trzymał procesor na wysokich obrotach bez potrzeby. Velivo Procesor powstał po to, żeby komputer pracował skutecznie, kiedy trzeba, i w ciszy, kiedy wystarczy mniej.
+
+Jak działa:
+• Sam wybiera tryb pracy co sekundę – według rzeczywistego obciążenia, a nie według sztywnych ustawień: cicho, zrównoważony, wydajny.
+• Przewiduje temperaturę z jej wzrostu i reaguje wcześniej, zanim wentylator przyspieszy.
+• Uczy się Twoich programów – pamięta, ile mocy naprawdę potrzebuje każdy z nich.
+• Procesory Intel (także z rdzeniami wydajnymi i oszczędnymi) i AMD Ryzen.
+• Karty NVIDIA – także w laptopach: profile Cichy / Zrównoważony / Wydajny / Auto, docelowa temperatura, wspólne działanie z procesorem.
+• Tryb gry – gdy grasz na pełnym ekranie, programy w tle ustępują miejsca.
+• Wykres ostatnich minut: obciążenie, temperatura, dysk – z wartościami po najechaniu.
+
+Bezpieczny: wie, co sam zmienił, i przywraca ustawienia Windows po wyłączeniu. Ustawienie zmienione przez Ciebie albo inny program zostaje. Nie obciąża komputera pomiarami.
+
+Dla procesorów AMD i odczytu temperatury program może doinstalować podpisany sterownik PawnIO – tylko po Twojej zgodzie (okno administratora Windows). Bez niego działa sterowanie planem zasilania i kartą NVIDIA.
+
+Prywatność: wszystko działa na Twoim komputerze. Bez konta, bez internetu, bez zbierania danych.
+
+Język: polski i angielski.
+
+[What's new]
+Pierwsze wydanie w Microsoft Store.
+
+[Product features - każda linia osobno]
+Tyle mocy, ile naprawdę potrzeba – cicho i wydajnie
+Dynamiczny wybór trybu co sekundę według obciążenia
+Przewidywanie temperatury – wentylator spokojniejszy
+Intel i AMD Ryzen, także rdzenie wydajne i oszczędne
+Karty NVIDIA, także w laptopach – profile i tryb Auto
+Nauka mocy dla każdego programu
+Tryb gry na pełnym ekranie
+Przywraca ustawienia Windows po wyłączeniu
+Bez konta, bez internetu, bez zbierania danych
+
+[Short description]
+Inteligentne zarządzanie energią procesora i karty NVIDIA: tyle prądu, ile naprawdę trzeba – ciszej przy pracy, muzyce i filmach.
+
+[Search terms - każde osobno]
+procesor
+zasilanie
+wentylator
+cisza
+NVIDIA
+Ryzen
+
+==== ENGLISH (United States) ====
+
+[Description]
+Only as much power as you really need. Velivo Procesor is smart power management for your processor and graphics card – quiet, efficient and dynamic, instead of the fixed settings Windows uses.
+
+How it started: after buying a small NUCBOX M5 Plus computer, its fan was too loud – while composing music and watching films. Windows did not recognise the hardware well and kept the processor running high for no reason. Velivo Procesor was made so the computer works hard when it has to, and stays quiet when less is enough.
+
+How it works:
+• Picks the working mode every second – from the real load, not from fixed settings: quiet, balanced, performance.
+• Predicts temperature from how fast it rises and reacts before the fan speeds up.
+• Learns your apps – it remembers how much power each one really needs.
+• Intel processors (including performance and efficiency cores) and AMD Ryzen.
+• NVIDIA graphics – laptops too: Quiet / Balanced / Performance / Auto profiles, a target temperature, working together with the processor.
+• Game mode – when you play full screen, background apps step aside.
+• A chart of the last minutes: load, temperature, disk – with values on hover.
+
+Safe: it knows what it changed and restores Windows settings when you turn it off. A setting you or another app changed stays as it is. It does not load the computer with measurements.
+
+For AMD processors and temperature readings the app can install the signed PawnIO driver – only with your consent (Windows administrator prompt). Without it, power plan and NVIDIA control still work.
+
+Privacy: everything runs on your computer. No account, no internet, no data collection.
+
+Language: English and Polish.
+
+[What's new]
+First release in the Microsoft Store.
+
+[Product features - one per line]
+Only as much power as you really need – quiet and efficient
+Dynamic mode choice every second, based on the real load
+Temperature prediction – a calmer fan
+Intel and AMD Ryzen, including performance and efficiency cores
+NVIDIA graphics, laptops too – profiles and Auto mode
+Learns the power each app needs
+Full-screen game mode
+Restores Windows settings when turned off
+No account, no internet, no data collection
+
+[Short description]
+Smart power management for your processor and NVIDIA graphics: only as much power as you really need – quieter for work, music and films.
+
+[Search terms - one each]
+processor
+power
+fan
+quiet
+NVIDIA
+Ryzen
+
+==== Submission options → Notes for certification ====
+Velivo Procesor is a WPF desktop app (.NET Framework 4.8). It changes the Windows power plan settings of the current computer according to load and temperature, and controls NVIDIA GPU clocks through NVIDIA's NVML library (part of the NVIDIA driver). No account and no internet connection are needed.
+Optional: for AMD processors and CPU temperature the app offers to install the signed PawnIO driver (https://pawnio.eu) – only after the user clicks the button and confirms the Windows administrator prompt; the app works without it.
+
+==== runFullTrust / allowElevation – Why do you need it ====
+Velivo Procesor is a classic Win32 desktop application (WPF, .NET Framework 4.8) packaged as MSIX. runFullTrust is required because it is a standard desktop program: it shows a tray icon, starts with Windows through the package StartupTask (the user can turn it off), and changes the power plan of the current computer with the Windows power API.
+allowElevation is used only when the user chooses to enable full control: the app then asks for the Windows administrator prompt to read CPU sensors and, on AMD processors, to set power limits through the signed PawnIO driver. Without elevation the app still works with the power plan and NVIDIA settings. The app restores all Windows settings it changed when it is turned off or uninstalled.

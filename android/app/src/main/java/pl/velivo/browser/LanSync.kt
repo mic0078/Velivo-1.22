@@ -121,6 +121,8 @@ class LanSync(
     fun syncNow() = Thread { runCatching { hello() } }.start()
 
     private var derivedFor: String? = null
+    // 🏠 dowód dla Velivo Serwer filmów: to urządzenie jest sparowane w sieci domowej (ten sam klucz co Pilot) - logowanie bez hasła
+    fun dowodSerwera(odcisk: String): String? { deriveKeys(); val a = authKey ?: return null; return hmac(a, ("velivo-serwer|" + odcisk).toByteArray(Charsets.UTF_8)).joinToString("") { "%02X".format(it) } }
 
     // PBKDF2 250 000 razy (jak na Windows) - liczone tylko, gdy klucz się zmienił, nie przy każdym powrocie do aplikacji.
     private fun deriveKeys() {

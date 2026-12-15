@@ -110,6 +110,21 @@ object MojSerwer {
         return s
     }
 
+    // 🏠 serwer w sieci domowej bez wpisywania: szukany na porcie 41940 (TLS), logowanie dowodem z klucza sieci domowej (sparowane urządzenie);
+    //    zapisany pod adresem domu, gdy serwer go zna (działa też poza domem), inaczej pod adresem w sieci domowej
+    fun loginLan(pw: Passwords, dowod: (String) -> String?, device: String): Srv? {
+        val ip = szukaj("") { h -> runCatching { Socket().use { it.connect(InetSocketAddress(h, 41940), 400) } }.isSuccess } ?: return null
+        var fp: String? = null
+        get(ip, 41940, null, "GET /ping HTTP/1.1\r\nHost: $ip\r\n") { fp = it }
+        val f = fp ?: return null; val proof = dowod(f) ?: return null
+        val j = JSONObject(String(get(ip, 41940, f, "GET /pair?lan=$proof&name=${java.net.URLEncoder.encode(device, "UTF-8")} HTTP/1.1\r\nHost: $ip\r\n"), Charsets.UTF_8))
+        val dom = j.optString("dom").trim()
+        val s = Srv(j.getString("name") + (j.optString("user").let { u -> if (u.isNotEmpty()) " · $u" else "" }), if (dom.isNotEmpty()) dom else ip, 41940, j.getString("id"), j.getString("key"), f)
+        lan[f] = ip   // w domu od razu wprost
+        save(pw, list(pw).filter { it.name != s.name } + s)
+        return s
+    }
+
     fun films(s: Srv): List<Film> {
         val a = JSONArray(String(bytes(s, "/lib"), Charsets.UTF_8))
         return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->

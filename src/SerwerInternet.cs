@@ -28,6 +28,19 @@ namespace Velivo
         sealed class NetDevice { public string Id { get; set; } public string Name { get; set; } public string Key { get; set; } public long Seen { get; set; } public bool Lan { get; set; } public string UserId { get; set; } }
         // 👥 użytkownicy jak w Jellyfin (makieta-serwer-uzytkownicy.html): imię + hasło, dostęp do folderów (puste = wszystkie), administrator.
         // Administrator ogląda na bibliotece serwera (jak dotąd); pozostali mają własny postęp, obejrzane i ulubione (serwer-uzytkownicy-stan.json).
+        // 🏠 dowód z klucza sieci domowej (ten sam co synchronizacja i Pilot): HMAC(klucz uwierzytelniania grupy, „velivo-serwer|” + odcisk certyfikatu) → właściciel serwera
+        NetUser SerwerDowodLan(string dowod, string odcisk)
+        {
+            try
+            {
+                var k = AppSettings.KluczZDysku(DataDir); if (!AppSettings.IsLanSyncKeyStrong(k)) return null;
+                var auth = DeriveLanKeyMaterial(k.Trim()).AsSpan(32, 32).ToArray();
+                var ok = Convert.ToHexString(HMACSHA256.HashData(auth, Encoding.UTF8.GetBytes("velivo-serwer|" + odcisk)));
+                if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes((dowod ?? "").ToUpperInvariant()), Encoding.ASCII.GetBytes(ok))) return null;
+                lock (NetUsers()) return _netUsers.FirstOrDefault(u => u.Admin);
+            }
+            catch (Exception ex) { App.LogError(ex); return null; }
+        }
         internal sealed class NetUser { public string Id { get; set; } public string Name { get; set; } public string Pass { get; set; } public List<string> Folders { get; set; } public bool Admin { get; set; } public long Seen { get; set; } }
         sealed class UserFilm { public long P { get; set; } public long L { get; set; } public bool D { get; set; } public long W { get; set; } public bool F { get; set; } }
         static string NetUsersFile => Path.Combine(DataDir, "serwer-uzytkownicy.bin");
@@ -184,11 +197,12 @@ namespace Velivo
                                 var dowod = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(u.Pass ?? "-"), Encoding.UTF8.GetBytes(fpS)));
                                 if (!string.IsNullOrEmpty(u.Pass) && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(pr.ToUpperInvariant()), Encoding.ASCII.GetBytes(dowod))) { kto = u; break; }
                             }
+                        if (kto == null && q.TryGetValue("lan", out var lp)) kto = SerwerDowodLan(lp, fpS);   // 🏠 moje urządzenie (sparowane w sieci domowej, klucz jak Pilot) - bez hasła, jako właściciel
                         if (kto == null) { Zle(); await HttpOdp(ssl, 403, "text/plain", null); return; }
                         var nm = q.TryGetValue("name", out var nn) ? nn : "?"; if (nm.Length > 60) nm = nm.Substring(0, 60);
                         var d = new NetDevice { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)), Name = nm, Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), Seen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), UserId = kto.Id };
                         lock (NetDevs()) _netDevs.Add(d); NetDevsSave();
-                        await HttpOdp(ssl, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(new { id = d.Id, key = d.Key, name = Environment.MachineName, user = kto.Name })); return;
+                        await HttpOdp(ssl, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(new { id = d.Id, key = d.Key, name = Environment.MachineName, user = kto.Name, dom = VelivoWspolne.Get("Dom") ?? "" })   // 🌍 adres domu - telefon sparowany w domu łączy się nim także poza domem); return;
                     }
                     // podpis urządzenia
                     NetDevice dev; lock (NetDevs()) dev = h.TryGetValue("X-Dev", out var di) ? _netDevs.FirstOrDefault(x => x.Id == di) : null;

@@ -2583,7 +2583,12 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     // 🎞 Mój serwer filmów (Velivo Serwer filmów) - w domu i przez internet: Kontynuuj, Ulubione, wszystkie; ✓ obejrzane i ❤ ulubione
     private fun showMojSerwer() {
         val srv = MojSerwer.list(passwords); MojSerwer.servers = srv
-        if (srv.isEmpty()) return mojSerwerLogin { showMojSerwer() }
+        if (srv.isEmpty()) {   // 🏠 najpierw sam: serwer w sieci domowej, bez hasła (telefon sparowany z komputerami); nie znalazł - okno logowania
+            toast(getString(R.string.ms_szukam))
+            Thread { val r = runCatching { MojSerwer.loginLan(passwords, { lan.dowodSerwera(it) }, android.os.Build.MODEL) }.getOrNull()
+                runOnUiThread { if (r != null) showMojSerwer() else mojSerwerLogin { showMojSerwer() } } }.start()
+            return
+        }
         val idx = prefs.getInt("ms-wybrany", 0).coerceIn(0, srv.size - 1); val s = srv[idx]
         var mode = prefs.getInt("ms-widok", 2)   // 0 kontynuuj, 1 ulubione, 2 wszystkie
         var films = listOf<MojSerwer.Film>()

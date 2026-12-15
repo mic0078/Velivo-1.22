@@ -53,6 +53,7 @@ namespace Velivo
             int cores = Environment.ProcessorCount;
             var byKind = new Dictionary<string, double[]>();   // nazwa -> [procent, MB, liczba]
             var seen = new HashSet<int>();
+            var prio = new Dictionary<string, string>();
             double total = 0, mem = 0;
             foreach (var kv in procs)
             {
@@ -68,6 +69,8 @@ namespace Velivo
                         double[] a; if (!byKind.TryGetValue(kv.Value, out a)) byKind[kv.Value] = a = new double[3];
                         a[0] += pct; a[1] += mb; a[2]++;
                         total += pct; mem += mb;
+                        if (!prio.ContainsKey(kv.Value))   // ustawienia menedzera procesora (np. skrypt PowerShell): priorytet i dozwolone rdzenie
+                            try { prio[kv.Value] = p.PriorityClass + " · " + BitCount((long)p.ProcessorAffinity) + "/" + cores; } catch (Exception) { }
                     }
                 }
                 catch (Exception) { }   // proces wlasnie sie zamknal
@@ -79,10 +82,13 @@ namespace Velivo
                 + procs.Select(p => p.Key).Distinct().Count() + (L.En ? " processes" : " procesów")
                 + "\n" + (L.En ? "Your processor: " : "Twój procesor: ") + cores + (L.En ? " logical cores (100% = all)" : " rdzeni logicznych (100% = wszystkie)");
             foreach (var kv in byKind.OrderByDescending(k => k.Value[0]))
-                tip += "\n  " + kv.Key + (kv.Value[2] > 1 ? " ×" + kv.Value[2] : "") + ": " + kv.Value[0].ToString("0.0") + "% · " + Math.Round(kv.Value[1]) + " MB";
+                tip += "\n  " + kv.Key + (kv.Value[2] > 1 ? " ×" + kv.Value[2] : "") + ": " + kv.Value[0].ToString("0.0") + "% · " + Math.Round(kv.Value[1]) + " MB"
+                    + (prio.ContainsKey(kv.Key) ? (L.En ? " · priority " : " · priorytet ") + prio[kv.Key] + (L.En ? " cores" : " rdzeni") : "");
             tip += "\n" + (L.En ? "Click: open Windows Task Manager" : "Kliknij: otwórz Menedżer zadań Windows");
             CpuBtn.ToolTip = tip;
         }
+
+        internal static int BitCount(long mask) { int n = 0; while (mask != 0) { n += (int)(mask & 1); mask = (long)((ulong)mask >> 1); } return n; }
 
         static string KindName(CoreWebView2ProcessKind k)
         {

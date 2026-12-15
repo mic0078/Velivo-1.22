@@ -264,7 +264,7 @@ A **pinned tab** is not closed by the ↓ gesture (just like it has no close but
 - **Right-click "+" or an empty spot on the tab bar:** new tab, new private tab, reopen closed tab, **Tab sets** (open a saved one / save current), **Tab groups** (expand / collapse), tab search.
 - **◫ Split screen:** right-click a tab → "Show side by side (split screen)" – two tabs next to each other, drag the middle bar; clicking the other page makes it active. Leave with "Close split screen" or by closing one of the tabs.
 - **💤 Sleeping tabs** (Settings → Tabs, off by default): a tab you haven't viewed for a while goes to sleep – less memory and CPU; it wakes on click. The viewed, pinned or playing tab never sleeps.
-- **⚙ CPU meter** (Settings → Tabs, off by default): the toolbar shows how much CPU Velivo uses together with its page engine (tabs, graphics, audio). Hover for a breakdown by engine part, memory and your processor's core count (100% = all cores). Click opens Windows Task Manager.
+- **⚙ CPU meter** (Settings → Tabs, off by default): the toolbar shows how much CPU Velivo uses together with its page engine (tabs, graphics, audio). Hover for a breakdown by engine part, memory and your processor's core count (100% = all cores). Each part also shows its priority and allowed cores – what your CPU manager (e.g. a PowerShell script) sets. Click opens Windows Task Manager.
 - **Private tabs (🕶):** save nothing, don't sync and don't go to history.
 - **After a restart** your tabs, groups and pinned tabs come back. You can turn this off in settings.
 

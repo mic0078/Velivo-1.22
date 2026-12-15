@@ -202,7 +202,7 @@ namespace Velivo
                         var nm = q.TryGetValue("name", out var nn) ? nn : "?"; if (nm.Length > 60) nm = nm.Substring(0, 60);
                         var d = new NetDevice { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)), Name = nm, Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), Seen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), UserId = kto.Id };
                         lock (NetDevs()) _netDevs.Add(d); NetDevsSave();
-                        await HttpOdp(ssl, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(new { id = d.Id, key = d.Key, name = Environment.MachineName, user = kto.Name, dom = VelivoWspolne.Get("Dom") ?? "" })   // 🌍 adres domu - telefon sparowany w domu łączy się nim także poza domem); return;
+                        await HttpOdp(ssl, 200, "application/json", JsonSerializer.SerializeToUtf8Bytes(new { id = d.Id, key = d.Key, name = Environment.MachineName, user = kto.Name, dom = VelivoWspolne.Get("Dom") ?? "" })); return;   // 🌍 adres domu - telefon sparowany w domu łączy się nim także poza domem
                     }
                     // podpis urządzenia
                     NetDevice dev; lock (NetDevs()) dev = h.TryGetValue("X-Dev", out var di) ? _netDevs.FirstOrDefault(x => x.Id == di) : null;

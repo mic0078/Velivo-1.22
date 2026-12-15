@@ -950,11 +950,11 @@ namespace Velivo
             else if (pkt.t == "pilot")   // 🎮 Velivo Pilot z telefonu (Pilot.cs) - tylko sparowane, zaszyfrowane
             {
                 if (PilotLokDalej(buffer, remote, pkt.id)) return;   // film gra w Odtwarzaczu obok - Pilot do niego
-                if (!Edycja.Premium) return;   // 💎 Pilot - Premium (telefon pokaże, że komputer nie odpowiada)
                 if (_lanLegacyNoKeyMode) return;
                 try { pilot = DecryptLanBlob<LanPilotCmd>(pkt); }
                 catch (Exception) { return; }
                 if (pilot == null) return;
+                if (!Edycja.Premium) { var ph = pkt.id; var ep = remote; await Dispatcher.InvokeAsync(() => PilotBezPremium(ph, ep)); return; }   // 💎 Pilot - Premium: telefon dostaje powód słowami zamiast „niedostępny"
             }
             else if (pkt.t == "tab")
             {

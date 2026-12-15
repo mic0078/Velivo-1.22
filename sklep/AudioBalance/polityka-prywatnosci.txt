@@ -4,6 +4,9 @@ Privacy Policy – Velivo Audio Balance
 Publisher: Velivo Labs - MichAel
 Effective date: 15 December 2026
 
+About Velivo Labs
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 26 years. Because of my health, I now create software as a hobby, not as a business: I started writing the programs I needed myself, and Velivo grew into a family of apps – Velivo Glucose Monitor, Velivo Echo Sync, Velivo Clipboard, Velivo Audio Balance and others. They all follow the same rule: your data belongs to you and stays on your own devices.
+
 1. Summary
 Velivo Audio Balance does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Your data stays on your own devices.
 
@@ -37,6 +40,9 @@ Questions about privacy: through the Velivo project page on GitHub (github.com/m
 Polityka prywatności – Velivo Audio Balance
 Wydawca: Velivo Labs - MichAel
 Obowiązuje od: 15 grudnia 2026
+
+O Velivo Labs
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 26 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy jako hobby, nie dla zarobku: zacząłem pisać programy, których sam potrzebowałem, i tak powstała rodzina aplikacji Velivo – Velivo Glucose Monitor, Velivo Echo Sync, Velivo Schowek, Velivo Audio Balance i inne. Wszystkie mają tę samą zasadę: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
 
 1. W skrócie
 Velivo Audio Balance nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Twoje dane zostają na Twoich urządzeniach.

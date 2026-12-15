@@ -14,6 +14,17 @@ Jak działa:
 • Tryb gry – gdy grasz na pełnym ekranie, programy w tle ustępują miejsca.
 • Wykres ostatnich minut: obciążenie, temperatura, dysk – z wartościami po najechaniu.
 
+Konkretnie – co robi inaczej niż Windows:
+Plan zasilania Windows to kilka wartości ustawionych raz, na zawsze, dla każdego komputera tak samo. Velivo Procesor zmienia je co sekundę, według tego, co dzieje się teraz:
+• Najwyższy i najniższy stan procesora (%) oraz górny limit zegara – w trybie Cichy zegar stoi nisko i nie skacze bez potrzeby.
+• Turbo Boost – wyłączony w trybie Cichy (to on najczęściej podkręca wentylator na kilka sekund), włączony tylko wtedy, gdy praca naprawdę go wymaga.
+• Preferencja energii procesora (EPP) – osobno dla trybów: cicho, zrównoważenie, pełna moc.
+• Rdzenie wydajne i oszczędne (Intel) sterowane osobno.
+• Progi i czasy reakcji procesora oraz parkowanie rdzeni – szybka reakcja na krótkie skoki bez wchodzenia na pełną moc.
+• AMD Ryzen (przez PawnIO): limity mocy długotrwałej (STAPM), średniej i chwilowej – zawsze w granicach fabrycznych; limitów prądu (TDC/EDC) program nigdy nie zmienia.
+• Karta NVIDIA (przez bibliotekę NVML ze sterownika NVIDIA): górny zegar i limit mocy według użycia i docelowej temperatury.
+Efekt: procesor nie pracuje na wysokim zegarze, kiedy nic tego nie wymaga – mniej ciepła, spokojniejszy wentylator, mniejszy pobór prądu.
+
 Bezpieczny: wie, co sam zmienił, i przywraca ustawienia Windows po wyłączeniu. Ustawienie zmienione przez Ciebie albo inny program zostaje. Nie obciąża komputera pomiarami.
 
 Dla procesorów AMD i odczytu temperatury program może doinstalować podpisany sterownik PawnIO – tylko po Twojej zgodzie (okno administratora Windows). Bez niego działa sterowanie planem zasilania i kartą NVIDIA.
@@ -62,6 +73,17 @@ How it works:
 • NVIDIA graphics – laptops too: Quiet / Balanced / Performance / Auto profiles, a target temperature, working together with the processor.
 • Game mode – when you play full screen, background apps step aside.
 • A chart of the last minutes: load, temperature, disk – with values on hover.
+
+Specifically – what it does differently from Windows:
+A Windows power plan is a handful of values set once, forever, the same for every computer. Velivo Procesor changes them every second, according to what is happening right now:
+• Maximum and minimum processor state (%) and the clock ceiling – in Quiet mode the clock stays low and does not jump for no reason.
+• Turbo Boost – off in Quiet mode (it is what most often spins the fan up for a few seconds), on only when the work really needs it.
+• Processor energy preference (EPP) – separately for quiet, balanced and full power.
+• Performance and efficiency cores (Intel) controlled separately.
+• Processor response thresholds and times, and core parking – a quick reaction to short spikes without going to full power.
+• AMD Ryzen (via PawnIO): long-term (STAPM), average and short-term power limits – always within factory values; current limits (TDC/EDC) are never changed.
+• NVIDIA graphics (via NVIDIA's NVML library from the NVIDIA driver): clock ceiling and power limit according to usage and a target temperature.
+Result: the processor does not run at a high clock when nothing needs it – less heat, a calmer fan, lower power draw.
 
 Safe: it knows what it changed and restores Windows settings when you turn it off. A setting you or another app changed stays as it is. It does not load the computer with measurements.
 

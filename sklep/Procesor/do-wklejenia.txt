@@ -6,6 +6,7 @@ Mój pomiar – Intel Core i7-10750H z kartą NVIDIA, procesor obciążony w ok.
 • Zwykła, zrównoważona praca: zegar 3,17 GHz, procesor 53 °C, wentylator przyspiesza przy każdym otwarciu programu i długo zwalnia.
 • Velivo Procesor (Auto): zegar 1,40 GHz, procesor 48 °C, wentylator prawie niesłyszalny.
 Ta sama praca – ponad dwa razy niższy zegar, chłodniej i ciszej. Kiedy praca naprawdę rośnie, Velivo od razu daje pełną moc.
+Działa idealnie także z kartą NVIDIA – na moim laptopie z GeForce RTX 3070 Laptop Velivo prowadzi kartę razem z procesorem: gry płynne, wentylator spokojny.
 
 Tyle prądu, ile naprawdę potrzebujesz. Velivo Procesor to inteligentne zarządzanie energią procesora i karty graficznej – cicho, wydajnie i dynamicznie, a nie „na sztywno”, jak robi to Windows.
 
@@ -74,6 +75,7 @@ My own measurement – Intel Core i7-10750H with NVIDIA graphics, processor at a
 • Ordinary balanced operation: clock 3.17 GHz, processor 53 °C, the fan speeds up every time a program opens and slows down slowly.
 • Velivo Procesor (Auto): clock 1.40 GHz, processor 48 °C, the fan barely audible.
 The same work – less than half the clock speed, cooler and quieter. When the work really grows, Velivo gives full power at once.
+Works just as well with NVIDIA graphics – on my laptop with a GeForce RTX 3070 Laptop GPU, Velivo controls the graphics card together with the processor: games run smoothly and the fan stays calm.
 
 Only as much power as you really need. Velivo Procesor is smart power management for your processor and graphics card – quiet, efficient and dynamic, instead of the fixed settings Windows uses.
 
@@ -141,6 +143,7 @@ Optional: for AMD processors and CPU temperature the app offers to install the s
 Measured result (author's laptop: Intel Core i7-10750H + NVIDIA, Windows 11, same light work, CPU load 8–10 %, 4-minute average from Windows performance counters):
 - Ordinary balanced power plan: average clock 3.17 GHz, CPU 53 °C, fan speeds up on every app launch.
 - Velivo Procesor (Auto): average clock 1.40 GHz, CPU 48 °C, fan almost silent.
+NVIDIA GPU (author's laptop, GeForce RTX 3070 Laptop): GPU clock and power limit controlled together with the CPU – games stay smooth and the fan stays calm.
 Same work, less than half the clock speed. When real load appears (e.g. opening a large app), the engine raises the clock within about 1 second; when the load ends, it returns to low clocks after a 20-second pause, so it does not jump back and forth.
 
 What it changes, concretely (standard Windows power settings, changed every second instead of once):

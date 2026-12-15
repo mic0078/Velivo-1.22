@@ -20,11 +20,11 @@ if (-not $BezAndroida) { Krok "Aplikacje Android (przegladarka, odtwarzacz, klaw
 # 📁 każda wersja w swoim folderze: moduły na .NET z Windows (Monitor, Kursory, Centrum, Procesor, Firewall, Kopia, Schowek, Echo Sync) są te same w obu
 $ins = Join-Path $repo 'build\instalator'; $wyd = Join-Path $repo 'build\wydanie'
 Remove-Item -Recurse -Force $wyd -ErrorAction SilentlyContinue
-Remove-Item (Join-Path $ins 'Velivo-TV-Setup-*.exe'), (Join-Path $ins 'Velivo-Privacy-Setup-*.exe') -Force -ErrorAction SilentlyContinue   # Velivo TV wycofane, Velivo Privacy - osobna aplikacja (zbuduj-privacy.ps1, build\privacy-instalator): stare instalatory z dawnych budów nie trafiają do wydań 1.24
+Remove-Item (Join-Path $ins 'Velivo-TV-Setup-*.exe') -Force -ErrorAction SilentlyContinue   # Velivo TV wycofane - stare instalatory z dawnych budów nie trafiają do wydań
 foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) {
     $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
     Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Copy-Item -Destination $d
-    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek|EchoSync)-' } | Copy-Item -Destination $d }
+    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|Schowek|EchoSync|GlucoseMonitor|Privacy)-' } | Copy-Item -Destination $d }
 }
 if (-not $BezAndroida) { $da = Join-Path $wyd 'android'; New-Item -ItemType Directory -Force $da | Out-Null; Copy-Item (Join-Path $repo 'build\android\*.apk') $da -ErrorAction SilentlyContinue }   # aplikacje na telefon - osobny folder (jak we wspólnym folderze właściciela)
 # 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione

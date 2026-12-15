@@ -60,6 +60,8 @@ pl.CProc=Velivo Procesor (cicho, wydajnie – sam dobiera moc procesora)
 en.CProc=Velivo Processor (quiet, efficient – adjusts CPU power itself)
 pl.CFire=Velivo Firewall (które programy mają internet – blokada jednym kliknięciem)
 en.CFire=Velivo Firewall (which programs have internet – block with one click)
+pl.CPriv=Velivo Privacy (VPN, ochrona prywatności – instalacja z prawami administratora)
+en.CPriv=Velivo Privacy (VPN, privacy protection – installed with administrator rights)
 pl.CCen=Velivo Centrum (wszystkie programy w jednym miejscu i „Odinstaluj Velivo” – zawsze)
 en.CCen=Velivo Centre (all programs in one place and “Uninstall Velivo” – always)
 pl.CKop=Velivo Kopia (kopia i przywracanie wszystkich programów, kopia sama)
@@ -102,6 +104,7 @@ Name: "monitor"; Description: "{cm:CMon}"; Types: pelny typowy osobno
 Name: "kursory"; Description: "{cm:CKur}"; Types: pelny
 Name: "procesor"; Description: "{cm:CProc}"; Types: pelny typowy osobno
 Name: "firewall"; Description: "{cm:CFire}"; Types: pelny
+Name: "privacy"; Description: "{cm:CPriv}"; Types: pelny
 Name: "centrum"; Description: "{cm:CCen}"; Types: pelny typowy osobno; Flags: fixed
 Name: "kopia"; Description: "{cm:CKop}"; Types: pelny typowy osobno
 Name: "schowek"; Description: "{cm:CSch}"; Types: pelny typowy osobno
@@ -124,6 +127,7 @@ Source: "{#Src}Velivo-Monitor-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: mo
 Source: "{#Src}Velivo-Kursory-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: kursory; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Procesor-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: procesor; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Firewall-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: firewall; Flags: deleteafterinstall
+Source: "{#Src}Velivo-Privacy-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: privacy; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Centrum-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: centrum; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Kopia-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: kopia; Flags: deleteafterinstall
 Source: "{#Src}Velivo-Schowek-Setup-{#Fw}.exe"; DestDir: "{tmp}"; Components: schowek; Flags: deleteafterinstall
@@ -155,6 +159,8 @@ Filename: "{tmp}\Velivo-Monitor-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG
 Filename: "{tmp}\Velivo-Kursory-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Kursory.log"" /TASKS=""zastosuj,autostart"""; StatusMsg: "{cm:Inst,Kursory}"; Components: kursory
 Filename: "{tmp}\Velivo-Procesor-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Procesor.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Procesor}"; Components: procesor
 Filename: "{tmp}\Velivo-Firewall-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Firewall.log"" /TASKS=""autostart,menu"""; StatusMsg: "{cm:Inst,Firewall}"; Components: firewall
+; Velivo Privacy wymaga praw administratora - shellexec: Windows zapyta (UAC), pakiet sam działa bez nich
+Filename: "{tmp}\Velivo-Privacy-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "{cm:Inst,Privacy}"; Components: privacy; Flags: shellexec waituntilterminated
 Filename: "{tmp}\Velivo-Centrum-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Centrum.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Centrum}"; Components: centrum
 Filename: "{tmp}\Velivo-Kopia-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Kopia.log"" /TASKS=""autostart"""; StatusMsg: "{cm:Inst,Kopia}"; Components: kopia
 Filename: "{tmp}\Velivo-Schowek-Setup-{#Fw}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Schowek.log"" /TASKS=""autostart,zapora"""; StatusMsg: "{cm:Inst,Schowek}"; Components: schowek
@@ -261,6 +267,7 @@ begin
   if Installed('{5B8E2F14-3C7A-4D91-A6E0-VELIVOKURSOR}') then S := S + ',kursory';
   if Installed('{6D2B9F41-8C3A-4E75-A0D1-VELIVOPROCES}') then S := S + ',procesor';
   if Installed('{2C9E4A71-5D3B-4F82-B6C4-VELIVOFIREWL}') then S := S + ',firewall';
+  if RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{75E3EA8A-1C64-4943-A647-2B186B8744AB}_is1') then S := S + ',privacy';   // Velivo Privacy instaluje się dla całego komputera (HKLM)
   if Installed('{8B4D2F63-AE5C-4A97-C2F3-VELIVOCENTR1}') then S := S + ',centrum';
   if Installed('{3E7A9C15-B2D4-4F68-9E01-VELIVOKOPIA1}') then S := S + ',kopia';
   if Installed('{4F1A7C93-2B6E-4D58-9A13-VELIVOSCHOWK}') then S := S + ',schowek';

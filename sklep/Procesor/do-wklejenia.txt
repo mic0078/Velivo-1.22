@@ -1,6 +1,12 @@
 ==== POLISH (Poland) ====
 
 [Description]
+Ten sam laptop. To samo zadanie. Dwie różne liczby.
+Mój pomiar – Intel Core i7-10750H z kartą NVIDIA, procesor obciążony w ok. 8–10 %:
+• Zwykła, zrównoważona praca: zegar 3,17 GHz, procesor 53 °C, wentylator przyspiesza przy każdym otwarciu programu i długo zwalnia.
+• Velivo Procesor (Auto): zegar 1,40 GHz, procesor 48 °C, wentylator prawie niesłyszalny.
+Ta sama praca – ponad dwa razy niższy zegar, chłodniej i ciszej. Kiedy praca naprawdę rośnie, Velivo od razu daje pełną moc.
+
 Tyle prądu, ile naprawdę potrzebujesz. Velivo Procesor to inteligentne zarządzanie energią procesora i karty graficznej – cicho, wydajnie i dynamicznie, a nie „na sztywno”, jak robi to Windows.
 
 Skąd się wziął: rok temu kupiłem mały komputer NUCBOX M5 Plus i jego wentylator był za głośny – przy komponowaniu muzyki i przy oglądaniu filmów. Windows nie rozpoznawał dobrze tego sprzętu, a jego ustawienia oszczędzania energii są zbyt proste – ogólne, takie same dla każdego komputera. Chciałem, żeby komputer pracował skutecznie, kiedy komponuję, i w ciszy, kiedy oglądam film – bez zbędnej pracy wentylatora. Długo walczyłem o prosty, ale skuteczny algorytm i tak powstał Velivo Procesor: komputer bierze tyle prądu, ile naprawdę potrzebuje, a karta graficzna dostosowuje się razem z procesorem – także w laptopach. Dziś moje komputery pracują na najwyższych obrotach, kiedy mają pracować, i na najniższych, kiedy wystarczy – bez hałasu i bez zbędnego poboru prądu.
@@ -61,6 +67,12 @@ Ryzen
 ==== ENGLISH (United States) ====
 
 [Description]
+Same laptop. Same task. Two different numbers.
+My own measurement – Intel Core i7-10750H with NVIDIA graphics, processor at about 8–10 % load:
+• Ordinary balanced operation: clock 3.17 GHz, processor 53 °C, the fan speeds up every time a program opens and slows down slowly.
+• Velivo Procesor (Auto): clock 1.40 GHz, processor 48 °C, the fan barely audible.
+The same work – less than half the clock speed, cooler and quieter. When the work really grows, Velivo gives full power at once.
+
 Only as much power as you really need. Velivo Procesor is smart power management for your processor and graphics card – quiet, efficient and dynamic, instead of the fixed settings Windows uses.
 
 How it started: a year ago I bought a small NUCBOX M5 Plus computer and its fan was too loud – while composing music and watching films. Windows did not recognise the hardware well, and its power-saving settings are too simple – general, the same for every computer. I wanted the computer to work hard when I compose and stay quiet when I watch a film – without the fan running for no reason. I spent a long time on a simple but effective algorithm, and that is how Velivo Procesor was born: the computer takes only as much power as it really needs, and the graphics card adapts together with the processor – laptops too. Today my computers run at full speed when they have work to do, and at the lowest speed when that is enough – without noise and without wasting power.

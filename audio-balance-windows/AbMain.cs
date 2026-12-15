@@ -709,8 +709,21 @@ namespace Velivo
             var it = celCombo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (float)i.Tag == t); if (it == null) return;
             celUst = true; try { celCombo.SelectedItem = it; } finally { celUst = false; }
         }
+        // 📉 diagnostyka: duże ściszenie w krótkim czasie trafia do dziennika z powodem (SI, cel, kompresor) - przyczyna widoczna bez zgadywania
+        readonly Queue<(long T, double K)> sciszHist = new Queue<(long, double)>(); long sciszOst, sciszLog;
+        void SciszenieLog()
+        {
+            long t = Environment.TickCount64; if (t - sciszOst < 500) return; sciszOst = t;
+            var p = eng.Proc; double k = AbEngine.Korekta(p); if (double.IsNaN(k) || double.IsInfinity(k)) return;
+            sciszHist.Enqueue((t, k)); while (sciszHist.Count > 0 && t - sciszHist.Peek().T > 15000) sciszHist.Dequeue();
+            double mx = sciszHist.Max(x => x.K);
+            if (mx - k < 8 || t - sciszLog < 120000) return; sciszLog = t;
+            App.LogInfo("📉 Ściszenie o " + (mx - k).ToString("0.0") + " dB w 15 s (korekta " + mx.ToString("+0.0;-0.0") + " → " + k.ToString("+0.0;-0.0") + " dB) – SI: " + (p.SiAktywna ? eng.Si.Opis : "wyłączona") + ", SI cel " + p.SiAdj.ToString("+0.0;-0.0") + " dB, cel " + p.EffTarget.ToString("0.0") + " LUFS, kompresor " + (p.Pre.Teraz.IsEnabled ? p.Pre.CurrentGainReductionDb.ToString("0.0") + " dB" : "wył.") + ", program: " + (eng.Si.Program ?? "–"));
+        }
+
         void SiTick()
         {
+            SciszenieLog();
             CelPokaz();
             SiEqSteruj();
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";

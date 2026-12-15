@@ -138,7 +138,7 @@ namespace Velivo
                 Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
                 if (ok) poziom = poziom < -90 ? db : poziom + (db - poziom) * (db > poziom ? 0.05 : 0.002);   // poziom tego filmu: rośnie w ok. 2 s, opada powoli (przerwy go nie zaniżają)
                 if (!ok || db < poziom - 25) { r = Rodzaj.Cisza; p = 100; }   // cisza = dużo ciszej niż ten film (nie stały próg - bardzo cicho nagrany film to nie cisza)
-                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka, db, okno);
+                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), rms, zcr, okno.Length / Ramka, okno);
                 {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
                     int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
                     if (z1 + z0 == napisH.Length && ok && (z1 >= 11 || z0 == napisH.Length)) { Naucz(F, z1 >= 11); if (Probki % 600 == 0) ZapiszModel(); }
@@ -185,7 +185,7 @@ namespace Velivo
         public static double MowaRegula(double[] F) => 0.5 * Math.Clamp((F[1] - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((F[2] / 10 - 0.02) / 0.06, 0, 1);
         // 💥 efekty (symulacja 2026-12-09: 66 % → 96 % na 12 scenach, mowa i muzyka bez zmian): szczyt ponad medianą okna z szumem (wybuch, strzał – także na tle muzyki i na brzegu okna),
         // szum ciągły (deszcz, silnik), cichy ogon szumu; mowa tylko z rytmem sylab (≥ 4 przejścia głoska dźwięczna ↔ szumowa) – wybuch na tle muzyki to nie mowa
-        static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr, double db, float[] x)
+        static (Rodzaj, int) Decyzja(double mowa, double[] rms, double[] zcr, int nr, float[] x)
         {
             double sred = 0; for (int f = 0; f < nr; f++) sred += rms[f]; sred /= Math.Max(1, nr);
             int przejscia = 0; bool? st = null;   // próg względny (część średniej okna), nie bezwzględny – cichy dubbing / cicho nagrany film też ma sylaby
@@ -213,7 +213,7 @@ namespace Velivo
         public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
         {
             var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out var db, out _)) return (Rodzaj.Cisza, 100);
-            return Decyzja(MowaRegula(F), F, rms, zcr, x.Length / Ramka, db, x);
+            return Decyzja(MowaRegula(F), rms, zcr, x.Length / Ramka, x);
         }
 
         // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,

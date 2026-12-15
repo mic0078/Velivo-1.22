@@ -128,7 +128,7 @@ namespace VelivoCentrum
             zapisz(Tr("Pełna kopia danych – robi ją ") + silnik.Name + "…"); stan(Tr("💾 Robię kopię danych…"), null);
             try { Process.Start(new ProcessStartInfo(silnik.Exe, "--kopia pelna") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(silnik.Exe) }); }
             catch (Exception ex) { zapisz(Tr("Nie udało się uruchomić ") + silnik.Name + ": " + ex.Message); return false; }
-            var start = DateTime.Now; var ost = DateTime.Now;
+            var ost = DateTime.Now;
             while (true)
             {
                 Thread.Sleep(500);

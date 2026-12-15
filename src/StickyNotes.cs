@@ -38,7 +38,7 @@ namespace Velivo
         internal static int NoteDue(string text, DateTime today, string repeat = null)
         {
             // powtarzanie: kolejny termin od daty z tresci co N dni / miesiecy / lat (17.10 + co 7 dni -> 24.10, 31.10...)
-            int every = 0; char unit = 'd';
+            int every; char unit = 'd';
             if (!string.IsNullOrEmpty(repeat) && repeat.Length > 1 && int.TryParse(repeat.Substring(0, repeat.Length - 1), out every) && every > 0) unit = repeat[repeat.Length - 1]; else every = 0;
             Func<DateTime, DateTime> next = dt => unit == 'm' ? dt.AddMonths(every) : unit == 'y' ? dt.AddYears(every) : dt.AddDays(every);
             if (string.IsNullOrEmpty(text)) return 0;

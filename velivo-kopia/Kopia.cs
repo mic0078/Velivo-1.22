@@ -35,7 +35,7 @@ namespace VelivoKopia
 
     sealed class Okno
     {
-        static readonly Brush Bg = B(0x0B, 0x0E, 0x14), Win = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
+        static readonly Brush Win = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
             Ok = B(0x4A, 0xDE, 0x80), Warn = B(0xF5, 0xB5, 0x44), Hot = B(0xF8, 0x71, 0x71), InfoBg = B(0x0E, 0x21, 0x40), InfoLine = B(0x1E, 0x3A, 0x66), InfoFg = B(0xCF, 0xE3, 0xFF), Field = Velivo.VelivoTlo.Pole;
         static readonly Brush Grad = new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x22, 0xB8, 0xD8), 45), TabOn = new LinearGradientBrush(Color.FromRgb(0x2E, 0x1A, 0x4D), Color.FromRgb(0x0B, 0x3C, 0x48), 45);
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }

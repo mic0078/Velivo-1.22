@@ -718,9 +718,10 @@ namespace Velivo
             sciszHist.Enqueue((t, k)); while (sciszHist.Count > 0 && t - sciszHist.Peek().T > 15000) sciszHist.Dequeue();
             double mx = sciszHist.Max(x => x.K);
             if (mx - k < 8 || t - sciszLog < 120000) return; sciszLog = t;
-            App.LogInfo("📉 Ściszenie o " + (mx - k).ToString("0.0") + " dB w 15 s (korekta " + mx.ToString("+0.0;-0.0") + " → " + k.ToString("+0.0;-0.0") + " dB) – SI: " + (p.SiAktywna ? eng.Si.Opis : "wyłączona") + ", SI cel " + p.SiAdj.ToString("+0.0;-0.0") + " dB, cel " + p.EffTarget.ToString("0.0") + " LUFS, kompresor " + (p.Pre.Teraz.IsEnabled ? p.Pre.CurrentGainReductionDb.ToString("0.0") + " dB" : "wył.") + ", program: " + (eng.Si.Program ?? "–"));
+            App.LogInfo("📉 Ściszenie o " + (mx - k).ToString("0.0") + " dB w 15 s (korekta " + mx.ToString("+0.0;-0.0") + " → " + k.ToString("+0.0;-0.0") + " dB) – wejście " + L3(p.In.ShortTerm) + " LUFS, wyjście " + L3(p.Out.ShortTerm) + " LUFS – SI: " + (p.SiAktywna ? eng.Si.Opis : "wyłączona") + ", SI cel " + p.SiAdj.ToString("+0.0;-0.0") + " dB, cel " + p.EffTarget.ToString("0.0") + " LUFS, kompresor " + (p.Pre.Teraz.IsEnabled ? p.Pre.CurrentGainReductionDb.ToString("0.0") + " dB" : "wył.") + ", program: " + (eng.Si.Program ?? "–"));
         }
 
+        static string L3(double v) => double.IsInfinity(v) || double.IsNaN(v) ? "–" : v.ToString("0.0");
         void SiTick()
         {
             SciszenieLog();

@@ -31,7 +31,7 @@ Plan zasilania Windows to kilka wartości ustawionych raz, na zawsze, dla każde
 • Karta NVIDIA (przez bibliotekę NVML ze sterownika NVIDIA): górny zegar i limit mocy według użycia i docelowej temperatury.
 Efekt: procesor nie pracuje na wysokim zegarze, kiedy nic tego nie wymaga – mniej ciepła, spokojniejszy wentylator, mniejszy pobór prądu.
 
-Autorski silnik: algorytm Velivo Procesor (decyzje co sekundę, przewidywanie temperatury, nauka programów, AI) to mój własny pomysł – powstał wtedy, przy głośnym NUCBOX M5 Plus, najpierw jako mój program CPU Manager (40 wersji, sprawdzanych na moich komputerach), z którego wyrósł ten silnik – napisany od zera, nie kopia żadnego innego programu. Podpisany sterownik PawnIO (namazso) służy wyłącznie jako dostęp do sprzętu AMD; o tym, co i kiedy zmienić, decyduje silnik Velivo. © 2026 Velivo Labs - MichAel.
+Autorski silnik: algorytm Velivo Procesor (decyzje co sekundę, przewidywanie temperatury, nauka programów, AI) to mój własny pomysł – powstał wtedy, przy głośnym NUCBOX M5 Plus, najpierw jako mój program CPU Manager (40 wersji, sprawdzanych na moich komputerach), z którego wyrósł ten silnik – napisany od zera, nie kopia żadnego innego programu. Podpisany sterownik PawnIO (namazso) służy wyłącznie jako dostęp do sprzętu AMD; o tym, co i kiedy zmienić, decyduje silnik Velivo. © 2026 Velivo Labs - MichAel. Silnik jest zastrzeżony – nie wolno go wykorzystywać bez wiedzy i zgody autora.
 
 Bezpieczny: wie, co sam zmienił, i przywraca ustawienia Windows po wyłączeniu. Ustawienie zmienione przez Ciebie albo inny program zostaje. Nie obciąża komputera pomiarami.
 
@@ -99,7 +99,7 @@ A Windows power plan is a handful of values set once, forever, the same for ever
 • NVIDIA graphics (via NVIDIA's NVML library from the NVIDIA driver): clock ceiling and power limit according to usage and a target temperature.
 Result: the processor does not run at a high clock when nothing needs it – less heat, a calmer fan, lower power draw.
 
-Our own engine: the Velivo Procesor algorithm (decisions every second, temperature prediction, learning your apps, AI) is my own idea – it was born back then, with the noisy NUCBOX M5 Plus, first as my program CPU Manager (40 versions, tested on my own computers), from which this engine grew – written from scratch, not a copy of any other program. The signed PawnIO driver (namazso) is used only as access to AMD hardware; the Velivo engine decides what to change and when. © 2026 Velivo Labs - MichAel.
+Our own engine: the Velivo Procesor algorithm (decisions every second, temperature prediction, learning your apps, AI) is my own idea – it was born back then, with the noisy NUCBOX M5 Plus, first as my program CPU Manager (40 versions, tested on my own computers), from which this engine grew – written from scratch, not a copy of any other program. The signed PawnIO driver (namazso) is used only as access to AMD hardware; the Velivo engine decides what to change and when. © 2026 Velivo Labs - MichAel. The engine is reserved – it may not be used without the author's knowledge and permission.
 
 Safe: it knows what it changed and restores Windows settings when you turn it off. A setting you or another app changed stays as it is. It does not load the computer with measurements.
 

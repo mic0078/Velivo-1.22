@@ -13,7 +13,7 @@
     <Product>Velivo Glucose Monitor</Product>
     <AssemblyTitle>Velivo Glucose Monitor</AssemblyTitle>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 MichAel</Copyright>
+    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
     <RootNamespace>VelivoGlukoza</RootNamespace>
     <ApplicationIcon>glukoza.ico</ApplicationIcon>
     <Version>1.24</Version>

@@ -10,6 +10,8 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoKopia</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
     <Product>Velivo Kopia</Product>
     <AssemblyTitle>Velivo Kopia</AssemblyTitle>
     <RootNamespace>VelivoKopia</RootNamespace>

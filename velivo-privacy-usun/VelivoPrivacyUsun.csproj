@@ -6,6 +6,8 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Velivo-Privacy-Usun</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
     <RootNamespace>VelivoPrivacyUsun</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>1.24</Version>

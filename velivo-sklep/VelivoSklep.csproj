@@ -7,6 +7,8 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoSklep</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
     <Product>Velivo Sklep</Product>
     <RootNamespace>VelivoSklep</RootNamespace>
     <Version>1.24</Version>

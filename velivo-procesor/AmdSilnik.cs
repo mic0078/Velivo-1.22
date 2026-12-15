@@ -41,7 +41,7 @@ namespace VelivoProcesor
             var inB = new byte[32 + we.Length * 8]; var nb = System.Text.Encoding.ASCII.GetBytes(fn); Array.Copy(nb, inB, Math.Min(31, nb.Length));
             for (int i = 0; i < we.Length; i++) BitConverter.GetBytes(we[i]).CopyTo(inB, 32 + i * 8);
             var outB = new byte[Math.Max(8, wyN * 8)];
-            bool mam = false;
+            bool mam;
             try { mam = pci.WaitOne(2000); } catch (AbandonedMutexException) { mam = true; }
             try { if (!DeviceIoControl(dev, IoExec, inB, (uint)inB.Length, outB, (uint)(wyN * 8), out _, IntPtr.Zero)) return null; }
             finally { if (mam) pci.ReleaseMutex(); }

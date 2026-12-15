@@ -28,6 +28,8 @@ namespace VelivoProcesor
             if (args.Contains("--zadanie")) { Zadanie(); return; }   // uruchomione jako administrator tylko po to
             // 🔑 jest zadanie z uprawnieniami (sterowanie mocą AMD, czujniki), a ta kopia ruszyła bez nich (zwykły start z Windows / skrót - po instalacji wraca) - uruchamiam zadanie;
             //    gdy w 10 s nie ruszy (wyłączone, usunięte) - ta kopia działa dalej jak dotąd
+            if (args.Contains("--czekaj"))   // pakiet ze sklepu: kopia z uprawnieniami czeka, aż zwykła się zamknie
+                for (int i = 0; i < 40; i++) { bool jest; try { jest = Mutex.TryOpenExisting(@"Local\VelivoProcesor", out var m0); m0?.Dispose(); } catch (UnauthorizedAccessException) { jest = true; } if (!jest) break; Thread.Sleep(250); }
             if (!Silnik.Admin() && ZadanieJest())
                 try
                 {
@@ -68,11 +70,17 @@ namespace VelivoProcesor
         }
         internal static bool ZadanieJest()
         {
+            if (Velivo.StartZWindows.Spakowany) return false;   // pakiet ze sklepu: bez zadania z najwyższymi uprawnieniami (program z pakietu startuje przez zadanie startowe pakietu)
             try { using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", "/query /tn \"Velivo Procesor\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })) { p.StandardOutput.ReadToEnd(); p.WaitForExit(5000); return p.ExitCode == 0; } }
             catch (Exception) { return false; }
         }
         internal static void ZadanieUtworz()
         {
+            if (Velivo.StartZWindows.Spakowany)   // pakiet ze sklepu: jedno „Tak” = ta sesja z uprawnieniami (allowElevation); po ponownym uruchomieniu Windows – znowu przyciskiem
+            {
+                try { if (Process.Start(new ProcessStartInfo(ExePath, "--czekaj") { UseShellExecute = true, Verb = "runas" }) != null) Zakoncz?.Invoke(); } catch (Exception) { }   // „Nie” w oknie Windows - nic
+                return;
+            }
             try { Process.Start(new ProcessStartInfo(ExePath, "--zadanie") { UseShellExecute = true, Verb = "runas" })?.WaitForExit(15000); } catch (Exception) { return; }   // „Nie” w oknie Windows - nic
             if (!ZadanieJest()) return;
             // ta kopia się kończy, a za 2 s zadanie uruchamia program z uprawnieniami (wcześniej druga kopia zobaczyłaby tę i od razu się zamknęła)
@@ -624,7 +632,7 @@ namespace VelivoProcesor
             cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
             double x0 = mini ? 22 : 42, y0 = mini ? 5 : 9, h = mini ? 58 : 74, dH = mini ? 24 : 30; double w = W - x0 - (mini ? 28 : 32), d0 = y0 + h + (mini ? 5 : 8), dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
             double X(int i) => x0 + w * i / (n - 1);
-            bool osie = false;   // widżet: tylko liczby osi po lewej i prawej (bez czasu i podpisów)
+            bool osie;   // widżet: tylko liczby osi po lewej i prawej (bez czasu i podpisów)
             TextBlock Os(string t, double x, double y, int wyr) { var b = T(t, mini ? 8.5 : 9.5, Dim); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, wyr < 0 ? x - b.DesiredSize.Width : wyr == 0 ? x - b.DesiredSize.Width / 2 : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini || osie) cv.Children.Add(b); return b; }
             var siatka = B(0x20, 0x28, 0x38);
             osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; cv.Children.Add(new Line { X1 = x0, X2 = x0 + w, Y1 = y, Y2 = y, Stroke = siatka }); Os((100 - k * 25).ToString(), x0 - 4, y, -1); Os((100 - k * 25) + "°", x0 + w + 4, y, 1); } osie = false;

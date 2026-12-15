@@ -157,7 +157,7 @@ namespace VelivoProcesor
             double W = cv.ActualWidth; if (W <= 0) return; cv.Children.Clear();
             double x0 = mini ? 22 : 30, y0 = mini ? 5 : 6, h = mini ? 86 : 118; double w = W - x0 - (mini ? 30 : 46); int n = Math.Min(Nv.HIle, Nv.HN);
             double zmax = Math.Max(1000, Math.Ceiling((Nv.Ost?.ZegarMax > 0 ? Nv.Ost.ZegarMax : 2000) / 100) * 100), zmin = 300;
-            bool osie = false;   // widżet: tylko liczby osi po lewej i prawej
+            bool osie;   // widżet: tylko liczby osi po lewej i prawej
             TextBlock Napis(string t, Brush c, double x, double y, bool prawo = false, double size = 10, bool gr = false) { var b = T(t, mini ? 8.5 : size, c, gr ? FontWeights.SemiBold : FontWeights.Normal); b.TextWrapping = TextWrapping.NoWrap; b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(b, prawo ? x - b.DesiredSize.Width : x); Canvas.SetTop(b, y - b.DesiredSize.Height / 2); if (!mini || osie) cv.Children.Add(b); return b; }
             void Kreska(double xa, double ya, double xb, double yb) => cv.Children.Add(new System.Windows.Shapes.Line { X1 = xa, Y1 = ya, X2 = xb, Y2 = yb, Stroke = B(0x20, 0x28, 0x38), StrokeThickness = 1 });
             osie = true; for (int k = 0; k <= 4; k++) { double y = y0 + k * h / 4; Kreska(x0, y, x0 + w, y); Napis((100 - k * 25).ToString(), Dim, x0 - 4, y, true); Napis((zmax - k * (zmax - zmin) / 4).ToString("0"), Dim, x0 + w + 4, y); } osie = false;

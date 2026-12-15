@@ -224,7 +224,7 @@
     <string name="wake_exact">Zezwól Velivo na „Alarmy i przypomnienia”, żeby pobudka była co do minuty</string>
     <string name="menu_media">Filmy i TV</string>
     <string name="tv">Telewizja</string>
-    <string name="jf_library">Biblioteka</string>
+    <string name="jf_library">Jellyfin</string>
     <string name="my_films">Moje filmy</string>
     <string name="player_error">Nie udało się odtworzyć – sprawdź połączenie albo listę</string>
     <string name="player_pip">Obraz w obrazie</string>

@@ -995,7 +995,7 @@ namespace Velivo
             // filmy wspolnej biblioteki ze wszystkich wlaczonych Velivo naraz
             Action loadPeers = async () =>
             {
-                var peers = SendTargets();
+                var peers = SendTargets(); peers.RemoveAll(p => p.Device?.StartsWith("📱", StringComparison.Ordinal) == true);   // 📱 telefon nie jest serwerem filmów
                 if (peers.Count == 0) { peerItems.Clear(); peersOff = 0; fill(); return; }
                 count.Text = L.T("Wczytuję wspólną bibliotekę…");
                 var got = await System.Threading.Tasks.Task.WhenAll(peers.Select(p => RequestLibrary(p)));

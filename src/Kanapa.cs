@@ -387,7 +387,7 @@ namespace Velivo
                         var fol = SerwerFolderyZPliku();   // 🎞 serwer na tym samym komputerze - wprost z dysku, bez sieci
                         var tu = fol.Count == 0 ? new List<LibraryVideo>() : LoadLibrary().Where(v => File.Exists(v.Path) && fol.Any(d => v.Path.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
                             .GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).Select(gg => gg.OrderByDescending(v => v.Last).First()).OrderBy(Tytul, StringComparer.CurrentCultureIgnoreCase).ToList();
-                        if (got == null) { peers = SendTargets(); peers.AddRange(NetPeers(peers));
+                        if (got == null) { peers = SendTargets(); peers.RemoveAll(p => p.Device?.StartsWith("📱", StringComparison.Ordinal) == true); peers.AddRange(NetPeers(peers));   // 📱 telefon nie jest serwerem filmów - nie pytamy go o listę (było: „nie odpowiada” przy działającym telefonie)
                         box.Children.Clear();
                         if (peers.Count == 0 && tu.Count == 0) { box.Children.Add(new TextBlock { Text = L.T("Nie widać żadnego Twojego serwera filmów. Włącz Velivo Serwer filmów (albo Velivo) na drugim komputerze – musi być sparowany i w tym samym profilu."), FontSize = 18, Foreground = KnDim, TextWrapping = TextWrapping.Wrap }); return; }
                         box.Children.Add(new TextBlock { Text = L.T("Szukam filmów na: ") + string.Join(", ", peers.Select(p => p.Device).Distinct(StringComparer.OrdinalIgnoreCase)) + "…", FontSize = 18, Foreground = KnDim });

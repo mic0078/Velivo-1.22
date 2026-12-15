@@ -1644,7 +1644,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         }
         if (BuildConfig.ODTWARZACZ) {   // 🎬 tylko filmy i telewizja
             section(R.string.menu_media, listOf(
-                Triple("📺", R.string.tv, 30), Triple("🎬", R.string.jf_library, 31), Triple("🗄", R.string.ms_title, 45), Triple("🎞", R.string.my_films, 32),
+                Triple("📺", R.string.tv, 30), Triple("🗄", R.string.ms_title, 45), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
                 Triple("🎮", R.string.pilot, 44), Triple("🌙", R.string.sleep_title, 35), Triple("📱", R.string.phone_videos, 38)))
             section(R.string.menu_settings, listOf(
                 Triple("💻", R.string.lan_sync, 13), Triple("🌓", R.string.theme, 11), Triple("🌐", R.string.language, 22), Triple("▶", R.string.default_player, 37)))
@@ -1663,7 +1663,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             Triple(if (tts?.isSpeaking == true) "⏹" else "🔊", if (tts?.isSpeaking == true) R.string.stop_reading else R.string.read_aloud, 19),
             Triple("🎯", R.string.hide_element, 20), Triple("➕", R.string.add_bookmark, 3), Triple("✍", R.string.fill_password, 15)))
         section(R.string.menu_media, listOf(
-            Triple("📺", R.string.tv, 30), Triple("🎬", R.string.jf_library, 31), Triple("🗄", R.string.ms_title, 45), Triple("🎞", R.string.my_films, 32),
+            Triple("📺", R.string.tv, 30), Triple("🗄", R.string.ms_title, 45), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
             Triple("🎵", R.string.yt_my_songs, 33), Triple("⭐", R.string.yt_add, 34), Triple("🌙", R.string.sleep_title, 35), Triple("🎮", R.string.pilot, 44)))
         section(R.string.menu_mine, listOf(
             Triple("🔖", R.string.bookmarks, 4), Triple("🕘", R.string.history, 5), Triple("🔑", R.string.passwords, 9),
@@ -2646,14 +2646,20 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             AlertDialog.Builder(this).setSingleChoiceItems(names.toTypedArray(), mode) { d, i -> mode = i; prefs.edit().putInt("ms-widok", i).apply(); d.dismiss(); scr.setRows(shown().map { row(it) }, title()) }.show()
         }
         scr.addButton("⟳", R.string.reload) { load() }
+        // 🗄 wybór serwera (może być ich wiele, np. 20) - na wierzchu, nie w ⚙; inny serwer = ekran od nowa z jego filmami
+        fun wybierz(i: Int) { prefs.edit().putInt("ms-wybrany", i).apply(); scr.dlg.dismiss(); showMojSerwer() }
+        if (srv.size > 1) scr.addButton("🗄", R.string.ms_pick) {
+            val kol = srv.indices.sortedBy { srv[it].name.lowercase() }
+            AlertDialog.Builder(this).setTitle(R.string.ms_pick).setSingleChoiceItems(kol.map { "🗄 " + srv[it].name }.toTypedArray(), kol.indexOf(idx)) { d, k -> d.dismiss(); if (kol[k] != idx) wybierz(kol[k]) }.show()
+        }
         scr.addButton("⚙", R.string.ms_settings) {
             val opts = srv.map { (if (it == s) "● " else "") + it.name + " (" + it.host + ")" } + ("🔍 " + getString(R.string.ms_find_home)) + ("➕ " + getString(R.string.ms_add)) + ("🗑 " + getString(R.string.ms_forget))
             AlertDialog.Builder(this).setItems(opts.toTypedArray()) { _, i ->
                 when {
-                    i < srv.size -> { prefs.edit().putInt("ms-wybrany", i).apply(); load(); scr.setRows(emptyList(), getString(R.string.tv_loading)) }
+                    i < srv.size -> if (i != idx) wybierz(i)
                     i == srv.size -> mojSerwerSzukaj { ok -> if (ok) showMojSerwer() else toast(getString(R.string.ms_none_home)) }
                     i == srv.size + 1 -> mojSerwerLogin { showMojSerwer() }
-                    else -> { MojSerwer.save(passwords, srv.filter { it != s }); toast(getString(R.string.ms_forgot)) }
+                    else -> { MojSerwer.save(passwords, srv.filter { it != s }); toast(getString(R.string.ms_forgot)); prefs.edit().putInt("ms-wybrany", 0).apply(); scr.dlg.dismiss(); showMojSerwer() }
                 }
             }.show()
         }

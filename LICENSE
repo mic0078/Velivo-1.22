@@ -15,8 +15,9 @@ POLSKI
 6. Autorstwo: pomysł, projekt, wymagania, decyzje, testy i kierowanie całym projektem Velivo
    (w tym autorskimi silnikami: dźwięku „Velivo Sonic” i sterowania procesorem „Velivo Procesor”)
    – MichAel, Velivo Labs. Wszystkie prawa do Velivo należą do autora. Silniki Velivo Sonic
-   i Velivo Procesor (algorytmy, sposób działania i kod) są zastrzeżone: nie wolno ich
-   wykorzystywać, kopiować ani odtwarzać w innych programach bez wiedzy i pisemnej zgody autora.
+   i Velivo Procesor (kod źródłowy, programy, ustawienia, dokumentacja i nazwy) są zastrzeżone:
+   bez wiedzy i pisemnej zgody autora nie wolno ich wykorzystywać, kopiować, przenosić do innych
+   programów, przerabiać ani rozpowszechniać. Opis silników: dokumentacja/silniki-velivo.md.
 7. Elementy innych autorów dołączone do Velivo (np. biblioteki) podlegają własnym
    licencjom – lista w pliku THIRD-PARTY-NOTICES.md.
 
@@ -35,8 +36,9 @@ ENGLISH
 6. Authorship: the idea, design, requirements, decisions, testing and direction of the whole
    Velivo project (including the original engines: the "Velivo Sonic" sound engine and the
    "Velivo Procesor" processor control engine) – MichAel, Velivo Labs. All rights to Velivo belong
-   to the author. The Velivo Sonic and Velivo Procesor engines (algorithms, method of operation
-   and code) are reserved: they may not be used, copied or reproduced in other programs without
-   the author's knowledge and written permission.
+   to the author. The Velivo Sonic and Velivo Procesor engines (source code, programs, settings,
+   documentation and names) are reserved: without the author's knowledge and written permission
+   they may not be used, copied, moved into other programs, modified or distributed. Engine
+   description: dokumentacja/silniki-velivo.md.
 7. Third-party components included with Velivo (e.g. libraries) are subject to their own
    licenses – listed in THIRD-PARTY-NOTICES.md.

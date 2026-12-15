@@ -138,6 +138,23 @@ Ryzen
 Velivo Procesor is a WPF desktop app (.NET Framework 4.8). It changes the Windows power plan settings of the current computer according to load and temperature, and controls NVIDIA GPU clocks through NVIDIA's NVML library (part of the NVIDIA driver). No account and no internet connection are needed.
 Optional: for AMD processors and CPU temperature the app offers to install the signed PawnIO driver (https://pawnio.eu) – only after the user clicks the button and confirms the Windows administrator prompt; the app works without it.
 
+Measured result (author's laptop: Intel Core i7-10750H + NVIDIA, Windows 11, same light work, CPU load 8–10 %, 4-minute average from Windows performance counters):
+- Ordinary balanced power plan: average clock 3.17 GHz, CPU 53 °C, fan speeds up on every app launch.
+- Velivo Procesor (Auto): average clock 1.40 GHz, CPU 48 °C, fan almost silent.
+Same work, less than half the clock speed. When real load appears (e.g. opening a large app), the engine raises the clock within about 1 second; when the load ends, it returns to low clocks after a 20-second pause, so it does not jump back and forth.
+
+What it changes, concretely (standard Windows power settings, changed every second instead of once):
+- Maximum and minimum processor state (%) and the processor frequency cap.
+- Processor performance boost mode (Turbo Boost) – off in Quiet mode, on only when the load needs it.
+- Energy Performance Preference (EPP), separately per mode.
+- Performance and efficiency cores (Intel hybrid CPUs) separately.
+- Processor increase/decrease thresholds and times, core parking.
+- NVIDIA GPU (NVML): clock cap and power limit by use and target temperature.
+- AMD Ryzen (only with PawnIO, user's choice): STAPM / fast / slow power limits.
+Every value the app changed is saved before the change and restored when the app is turned off or uninstalled; a setting changed later by the user or another program is left untouched.
+
+How to test: install, open the app from the tray icon, watch the "Last 2 minutes" chart and the CPU clock tile while the computer is idle, then open a large application – the clock rises, then returns to low after the load ends.
+
 ==== runFullTrust / allowElevation – Why do you need it ====
 Velivo Procesor is a classic Win32 desktop application (WPF, .NET Framework 4.8) packaged as MSIX. runFullTrust is required because it is a standard desktop program: it shows a tray icon, starts with Windows through the package StartupTask (the user can turn it off), and changes the power plan of the current computer with the Windows power API.
 allowElevation is used only when the user chooses to enable full control: the app then asks for the Windows administrator prompt to read CPU sensors and, on AMD processors, to set power limits through the signed PawnIO driver. Without elevation the app still works with the power plan and NVIDIA settings. The app restores all Windows settings it changed when it is turned off or uninstalled.

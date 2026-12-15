@@ -456,6 +456,7 @@ namespace Velivo
             if (_settings == null || !_settings.LanSync) { KomStartWar(); return; }   // 💬 komunikator dziala i bez synchronizacji
             if (!LanLeadTake()) { KomStartWar(false); return; }   // 🧩 sieć domową na tym komputerze prowadzi już inny program Velivo (Odtwarzacz / Przeglądarka / pełne) - przejmiemy po jego zamknięciu
             KomStopOld(); KomStartWar(false);   // 💬 komunikator na własnym porcie; 41919 zajmie synchronizacja (pakiety komunikatora przekazuje dalej)
+            var kluczDysk = AppSettings.KluczZDysku(DataDir); if (AppSettings.IsLanSyncKeyStrong(kluczDysk)) _settings.LanSyncKey = kluczDysk;   // 🔑 przejmując sieć domową – klucz z dysku (parowanie mógł zrobić inny program Velivo, np. Serwer filmów, który potem oddał sieć Odtwarzaczowi)
             bool hasKey = AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey);
             _lanLegacyNoKeyMode = !hasKey;
             _lanCts = new CancellationTokenSource();
@@ -669,7 +670,7 @@ namespace Velivo
             if (_lanLeadWait == null)
             {
                 _lanLeadWait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };   // przejęcie do 15 s po zamknięciu prowadzącego
-                _lanLeadWait.Tick += (s, e) => { if (_lanLead == null && _settings != null && _settings.LanSync && !LanFilmyObok()) StartLanSync(); };
+                _lanLeadWait.Tick += (s, e) => { if (_lanLead == null && _settings != null && _settings.LanSync && !LanFilmyObok()) StartLanSync(); else LanLokStart(); };   // 🔑 co 15 s także odbiór od prowadzącego – po parowaniu zrobionym w innym programie Velivo
             }
             _lanLeadWait.Start();
             LanLokStart();
@@ -690,6 +691,7 @@ namespace Velivo
         static string LanLokKlucz(string pid) => "lan-lok-" + pid;
         void LanLokStart()
         {
+            if (_lanLok == null && _settings != null && !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) { var k = AppSettings.KluczZDysku(DataDir); if (AppSettings.IsLanSyncKeyStrong(k)) _settings.LanSyncKey = k; }   // 🔑 klucz z parowania w programie prowadzącym sieć (np. Przeglądarka) – bez niego Odtwarzacz nie odbierał Pilota
             if (Wariant.Pelne || Wariant.Klawiatura || _lanLok != null || _lanRx != null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) return;
             try
             {

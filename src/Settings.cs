@@ -130,6 +130,13 @@ namespace Velivo
         static string FilePath(string dir) { return Path.Combine(dir, "ustawienia.txt"); }
         static string LanSyncKeyPath(string dir) { return Path.Combine(dir, "lan-sync-key.dpapi"); }
 
+        // 🔑 klucz grupy zapisany na dysku (wspólny dla wszystkich programów Velivo na tym komputerze); null, gdy brak
+        public static string KluczZDysku(string dir)
+        {
+            try { var p = LanSyncKeyPath(dir); return File.Exists(p) ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(p), LanSyncKeyEntropy, DataProtectionScope.CurrentUser)) : null; }
+            catch (Exception ex) { App.LogError(ex); return null; }
+        }
+
         public static bool IsLanSyncKeyStrong(string key)
         {
             return !string.IsNullOrWhiteSpace(key) && Encoding.UTF8.GetByteCount(key.Trim()) >= 24;
@@ -137,12 +144,8 @@ namespace Velivo
 
         static void SaveLanSyncKey(string dir, string key)
         {
+            if (string.IsNullOrEmpty(key)) return;   // 🔑 pusty klucz w pamięci programu nigdy nie kasuje klucza z dysku – programy Velivo dzielą jeden plik, a parował może inny program
             var path = LanSyncKeyPath(dir);
-            if (string.IsNullOrEmpty(key))
-            {
-                if (File.Exists(path)) File.Delete(path);
-                return;
-            }
             Directory.CreateDirectory(dir);
             var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(key), LanSyncKeyEntropy, DataProtectionScope.CurrentUser);
             File.WriteAllBytes(path, encrypted);
@@ -318,6 +321,7 @@ namespace Velivo
         {
             Func<bool, string> B = x => x ? "1" : "0";
             Directory.CreateDirectory(dir);
+            var dysk = KluczZDysku(dir); if (IsLanSyncKeyStrong(dysk) && !IsLanSyncKeyStrong(LanSyncKey)) LanSyncKey = dysk;   // 🔑 klucz z parowania w innym programie Velivo – przejęty, nie nadpisany
             SaveLanSyncKey(dir, LanSyncKey);
             var lines = new[]
             {

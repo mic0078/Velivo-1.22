@@ -196,7 +196,7 @@ namespace Velivo
                     AutoThreshold = autoThr.IsChecked == true, AutoOffsetDb = (float)rows["aoff"].Value,
                     MakeupGainDb = (float)rows["mk"].Value, MixPercent = (float)rows["mix"].Value, ExpanderThresholdDb = (float)rows["et"].Value, ExpanderRatio = (float)rows["er"].Value
                 };
-                AbProc.Pre.Params = p; if (_abPreSrcOwn && _abPreSrc != null) { var d = AbPreSrcLoad(); d[_abPreSrc] = p.Save(); AbPreSrcSave(d); } else AbPreSetDefault(p); DrawCurve(p); rows["thr"].IsEnabled = !p.AutoThreshold;
+                AbProc.Pre.Params = p; if (_abPreSrc != null) { var d = AbPreSrcLoad(); d[_abPreSrc] = p.Save(); AbPreSrcSave(d); if (!_abPreSrcOwn) { _abPreSrcOwn = true; SrcUi(); } } else AbPreSetDefault(p);   // 👤 zmiana, gdy coś gra = ustawienia tego filmu / kanału / programu (właściciel 2026-12-15); nic nie gra = domyślne DrawCurve(p); rows["thr"].IsEnabled = !p.AutoThreshold;
                 if (p.IsEnabled && !was) AbNeedsRestartHint();
             }
             on.Click += (s, e) => Apply(); autoThr.Click += (s, e) => { Apply(); manual?.Invoke(); }; auto.Click += (s, e) => { Apply(); manual?.Invoke(); }; mode.SelectionChanged += (s, e) => { if (!loading) { Apply(); manual?.Invoke(); } };

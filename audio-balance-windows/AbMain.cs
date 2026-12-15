@@ -20,7 +20,35 @@ namespace Velivo
         internal string Get(string k) => set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
         void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq"); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
-        internal void Put(string k, string v) { set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
+        internal void Put(string k, string v) { set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); ZrZapamietaj(k); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(ZrDoPliku())); } catch (Exception ex) { App.LogError(ex); } }
+        // 👤 ustawienia dźwięku osobno dla każdego filmu / kanału / programu (właściciel 2026-12-15): siła, korektor, bardzo ciche nagrania – zmiana, gdy coś gra, zapamiętana dla tego źródła (zrodla.json);
+        //    przy zmianie źródła: jego ustawienia albo ogólne (te z ustawienia.json); kompresor i cel LUFS – osobno, tym samym kluczem (AbPreApplyFor, si-cele.json)
+        static readonly string[] ZrK = { "sila", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog" };
+        static string ZrPlik => Path.Combine(App.DataDir, "zrodla.json");
+        Dictionary<string, Dictionary<string, string>> zr; Dictionary<string, string> zrOgolne; string zrAkt; bool zrWlasne, zrLaduje; readonly List<Action> zrUi = new List<Action>();
+        Dictionary<string, Dictionary<string, string>> ZrWczytaj() { if (zr != null) return zr; try { zr = File.Exists(ZrPlik) ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(ZrPlik)) : null; } catch (Exception ex) { App.LogError(ex); } return zr ??= new Dictionary<string, Dictionary<string, string>>(); }
+        Dictionary<string, string> ZrTeraz() { var d = new Dictionary<string, string>(); foreach (var k in ZrK) d[k] = Get(k); return d; }
+        void ZrUstaw(Dictionary<string, string> d) { foreach (var k in ZrK) { if (d != null && d.TryGetValue(k, out var v) && v != null) set[k] = v; else set.Remove(k); } }
+        Dictionary<string, string> ZrDoPliku() { if (!zrWlasne || zrOgolne == null) return set; var c = new Dictionary<string, string>(set); foreach (var k in ZrK) { if (zrOgolne.TryGetValue(k, out var v) && v != null) c[k] = v; else c.Remove(k); } return c; }   // ustawienia.json zawsze z ogólnymi
+        void ZrZapamietaj(string k)
+        {
+            if (zrLaduje || zrAkt == null || Array.IndexOf(ZrK, k) < 0) return;
+            var d = ZrWczytaj(); d[zrAkt] = ZrTeraz(); zrWlasne = true;
+            try { File.WriteAllText(ZrPlik, JsonSerializer.Serialize(d)); } catch (Exception ex) { App.LogError(ex); }
+        }
+        void ZrZmiana(string src)
+        {
+            zrLaduje = true;
+            try
+            {
+                if (zrWlasne && zrOgolne != null) ZrUstaw(zrOgolne);   // poprzedni film miał własne – wracają ogólne
+                zrOgolne = ZrTeraz(); zrWlasne = false; zrAkt = src;
+                if (src != null && ZrWczytaj().TryGetValue(src, out var w)) { ZrUstaw(w); zrWlasne = true; Toast(L.T("👤 Przywrócone Twoje ustawienia dźwięku dla: ") + src); try { tray?.ShowBalloonTip(3000, "Velivo Audio Balance", L.T("👤 Przywrócone Twoje ustawienia dźwięku dla: ") + src, System.Windows.Forms.ToolTipIcon.Info); } catch (Exception) { } }
+                ProfilSi(); Apply(); foreach (var u in zrUi) u();
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            finally { zrLaduje = false; }
+        }
 
         readonly AbEngine eng = new AbEngine();
         Window win; System.Windows.Forms.NotifyIcon tray; DispatcherTimer tm; EventWaitHandle showEv;
@@ -228,6 +256,7 @@ namespace Velivo
             }
             void ZapiszWlasne(Dictionary<string, double[]> d) => Put("eq-wlasne", string.Join(";", d.Select(x => x.Key + "|" + string.Join(",", x.Value.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))))));
             Button usun = null; bool budowa = false;
+            zrUi.Add(() => { on.IsChecked = EqWl; var g0 = EqDb(); eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g0[i]; eqSet = false; if (usun != null) Lista(Get("eq-nazwa")); });   // 👤 inny film / kanał - jego korektor
             void Lista(string wybor)
             {
                 budowa = true; rodz.Items.Clear();
@@ -472,6 +501,7 @@ namespace Velivo
             quietLvl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, MinWidth = 92, ToolTip = L.T("Zmierzony poziom tego, co teraz gra (ostatnie ok. 30 s)") }; Grid.SetColumn(quietLvl, 3);
             sl2.ValueChanged += (s, e) => { val2.Text = L.T("poniżej ") + sl2.Value.ToString("0") + " LUFS"; Put("cichy-prog", sl2.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); };
             g2.Children.Add(sl2); g2.Children.Add(pill2); g2.Children.Add(quietLvl); p.Children.Add(g2);
+            zrUi.Add(() => { on.IsChecked = MainWindow.AbQuietGlobal; sl.Value = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var q1) ? Math.Min(12, q1) : CichyDbDef; sl2.Value = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var q2) ? q2 : CichyProgDef; });   // 👤 inny film / kanał
             quietSrc = new CheckBox { Foreground = Fg, Margin = new Thickness(0, 6, 0, 0), ToolTip = L.T("Zapamiętane tylko dla tego programu – włączy się samo, gdy znów zagra.") };
             quietSrc.Click += (s, e) => MainWindow.AbQuietSet(MainWindow.AbQuietSrc, quietSrc.IsChecked == true); p.Children.Add(quietSrc);
             return p;
@@ -552,7 +582,7 @@ namespace Velivo
             var bs = new List<(Button b, string k)>();
             void Mark() { foreach (var (b, k) in bs) b.Background = k == cur() ? Acc : Brushes.Transparent; }
             foreach (var (k, t, tip) in items) { var kk = k; var b = Mk(t, () => { pick(kk); Mark(); }, tip); b.Margin = new Thickness(0); b.Padding = new Thickness(9, 4, 9, 4); bs.Add((b, kk)); seg.Children.Add(b); }
-            Mark(); return g;
+            Mark(); zrUi.Add(Mark); return g;
         }
         static readonly Brush Ostrz = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D));
         static readonly Brush Seg = new SolidColorBrush(Color.FromRgb(0x22, 0x26, 0x34));
@@ -729,7 +759,8 @@ namespace Velivo
             SiEqSteruj();
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
-            var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
+            var si = eng.Si; string bylo = si.Program; var zrp = appNow; var ty = zrp != null && zrp.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zrp;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
+            if (si.Program != bylo) { MainWindow.AbPreApplyFor(si.Program, ty != null && ty.StartsWith("📺")); ZrZmiana(si.Program); }   // 👤 nowy film / kanał / program: jego kompresor, siła, korektor, bardzo ciche
             if (si.Program != bylo) eng.Proc.Target = si.CelDla(si.Program) ?? (float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cg) ? cg : CelDef);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
             siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
@@ -776,7 +807,7 @@ namespace Velivo
                 devAt = DateTime.UtcNow; devBusy = true;
                 // program zmienia się dopiero, gdy gra najgłośniej ~8 s - dwa programy naraz nie przełączają ustawień co 2 s (falowanie)
                 System.Threading.Tasks.Task.Run(() => { try { var (d, _) = AbEngine.DefaultOutput(); velivoOn = VelivoRunning();
-                    if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d, out var sesV); eng.SesVol = app != null ? Math.Clamp(sesV, 0f, 1f) : 1f; if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; eng.Proc.NewSource(); win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false)));   /* nowy program - 30 s szybkiego dopasowania poziomu */ } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
+                    if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d, out var sesV); eng.SesVol = app != null ? Math.Clamp(sesV, 0f, 1f) : 1f; if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; eng.Proc.NewSource();   /* nowy program - 30 s szybkiego dopasowania poziomu */ } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
             }
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
             if ((DateTime.UtcNow - premAt).TotalSeconds >= 60) { premAt = DateTime.UtcNow; PremiumKontrola(); }   // ⭐ koniec próby w trakcie pracy

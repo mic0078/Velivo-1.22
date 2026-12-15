@@ -15,6 +15,7 @@ namespace Velivo
 
 
             { "⏸ Bez przetwarzania", "⏸ No processing" },
+            { "👤 Przywrócone Twoje ustawienia dźwięku dla: ", "👤 Your sound settings restored for: " },
             { "▶ Przetwarzanie", "▶ Processing" },
             { "Dźwięk Windows gra bez zmian – do porównania.", "Windows sound plays unchanged – for comparison." },
             { "Audio Balance poprawia cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.", "Audio Balance improves all Windows sound: browser, player, games, other apps." },

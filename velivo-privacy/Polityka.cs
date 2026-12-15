@@ -37,7 +37,6 @@ namespace VelivoPrivacy
         internal static readonly ushort[] PortyDns = { 53, 853, 5353, 5355 };   // DNS, DoT, mDNS, LLMNR - poza tunelem nigdy
 
         static byte[] B(string ip) => IPAddress.Parse(ip).GetAddressBytes();
-        static Regula R(string n, Akcja a, bool v6, ulong w) => new Regula { Nazwa = n, Akcja = a, V6 = v6, Waga = w };
 
         // pełna polityka (filtry w sesji dynamicznej usługi - bez filtrów trwałych i startowych)
         internal static List<Regula> Zbuduj(Konfiguracja k, ulong luid)

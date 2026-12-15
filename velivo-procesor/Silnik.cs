@@ -118,12 +118,12 @@ namespace VelivoProcesor
         double Tablica(IntPtr c, bool suma)
         {
             if (c == IntPtr.Zero) return -1;
-            int size = 0; PdhGetFormattedCounterArray(c, 0x200, ref size, out var n, IntPtr.Zero);
+            int size = 0; PdhGetFormattedCounterArray(c, 0x200, ref size, out _, IntPtr.Zero);
             if (size <= 0) return -1;
             var buf = Marshal.AllocHGlobal(size);
             try
             {
-                if (PdhGetFormattedCounterArray(c, 0x200, ref size, out n, buf) != 0) return -1;
+                if (PdhGetFormattedCounterArray(c, 0x200, ref size, out int n, buf) != 0) return -1;
                 double sum = 0, mx = -1; int step = IntPtr.Size + 16;   // PDH_FMT_COUNTERVALUE_ITEM: wskaźnik nazwy + {status, (wyrównanie), double}
                 for (int i = 0; i < n; i++) { double v = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buf, i * step + IntPtr.Size + 8)); sum += v; mx = Math.Max(mx, v); }
                 return suma ? Math.Min(100, sum) : mx;

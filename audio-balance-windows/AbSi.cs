@@ -212,7 +212,7 @@ namespace Velivo
         // czysta funkcja (testy, stanowisko): same reguły
         public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
         {
-            var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out var db, out _)) return (Rodzaj.Cisza, 100);
+            var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out _, out _)) return (Rodzaj.Cisza, 100);
             return Decyzja(MowaRegula(F), rms, zcr, x.Length / Ramka, x);
         }
 

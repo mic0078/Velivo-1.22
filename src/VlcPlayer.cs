@@ -184,6 +184,8 @@ namespace Velivo
             public int? LDuck { get; set; }
             public string LVoice { get; set; }
             public int? LSteps { get; set; }   // jakosc glosu Supertonic lektora tego filmu
+            public bool? LOn { get; set; }   // lektor włączony / wyłączony w tym filmie
+            public int? ADelay { get; set; }   // przesunięcie dźwięku tego filmu (ms; J/K, nuty ze strzałkami)
             public string Peer { get; set; }       // kopia filmu z innego komputera (dysk tamtego komputera): jego id - gra przez siec
             public string RemoteId { get; set; }   // id filmu w bibliotece tamtego komputera
             public bool? Shared { get; set; }  // we wspolnej bibliotece; null = film z dysku sieciowego (NAS) wspolny, z dysku tego komputera prywatny
@@ -2569,6 +2571,7 @@ namespace Velivo
                 lekLoading = true; ldRow.Item2.Value = current?.LDuck ?? defDuck; lekLoading = false;
                 stSl.Value = current?.LSteps ?? defSteps;
                 settingVoice = true; _settings.VlcLectorVoice = current?.LVoice ?? defVoice; selectVoice(_settings.VlcLectorVoice); settingVoice = false;
+                if (current?.LOn is bool lon) _settings.VlcLector = lon;   // lektor wł./wył. zapamiętany dla tego filmu
                 vol.Value = current?.Vol ?? defVol;
                 mpVol(muted ? 0 : (int)vol.Value);   // takze gdy suwak juz stal na tej wartosci (bez zdarzenia zmiany)
                 filmPrefsTimer.Stop();
@@ -2582,6 +2585,7 @@ namespace Velivo
             lectorOn.Click += (s, e) =>
             {
                 _settings.VlcLector = lectorOn.IsChecked == true;
+                if (current != null) { current.LOn = _settings.VlcLector; filmPrefsChanged(); }   // zapamiętane dla tego filmu
                 if (_settings.VlcLector) SupertonicWarm();
                 if (!_settings.VlcLector) LectorStopVoice(lc, mp);
                 showLector(); saveLector();
@@ -2714,7 +2718,8 @@ namespace Velivo
             tvJeden.Start(); win.Closed += (s0, e0) => tvJeden.Stop();
             bool userStopped = false; long lastTvTime = -1; DateTime lastTvProgress = DateTime.Now; int tvRetries = 0;
             DateTime dFixed = DateTime.MinValue;   // ⏱ zapis zmierzonej różnicy dźwięku do vlc.log
-            int aDelayMs = 0;   // zawsze od 0 - ręczne przesunięcie J/K tylko do zamknięcia odtwarzacza (zapamiętane dawało stałe opóźnienie na każdym kanale)
+            int aDelayMs = 0;   // film z biblioteki - zapamiętane dla tego filmu (ADelay); TV - od 0, ręczne J/K do zamknięcia odtwarzacza (wspólne dawało stałe opóźnienie na każdym kanale)
+            bool aDelayFilm = false;   // obecne przesunięcie pochodzi z filmu - przy przejściu na TV wraca do 0
             int extMs = 0;   // 🔊 Audio Balance for Windows spóźnia cały dźwięk Windows - VLC gra dźwięk o tyle wcześniej
             Action applyADelay = () => { try { mp.SetAudioDelay((aDelayMs - extMs) * 1000L); } catch (Exception) { } };
             Func<string> aDelayText = () => L.T("Dźwięk: ") + (aDelayMs > 0 ? "+" : "") + aDelayMs + " ms" + (aDelayMs > 0 ? L.T("  (później)") : aDelayMs < 0 ? L.T("  (wcześniej)") : "");
@@ -2728,6 +2733,7 @@ namespace Velivo
             Action<int> setADelay = ms =>
             {
                 aDelayMs = Math.Max(-5000, Math.Min(5000, ms));
+                if (current != null) { current.ADelay = aDelayMs; filmPrefsChanged(); }   // zapamiętane dla tego filmu
                 applyADelay();
                 aDelayTips(); showOsd(aDelayText());
             };
@@ -3292,6 +3298,9 @@ namespace Velivo
                     lc.EmbPath = lc.Cues.Count == 0 && tv == null ? path : null; lc.EmbName = name; lc.EmbSpu = int.MinValue;   // 🗣 brak pliku napisów - lektor czyta napisy wbudowane w film (ścieżka wybrana w menu Napisy; zegar lektora)
                 }
                 applyFilmPrefs();
+                if (current != null) { aDelayMs = current.ADelay ?? 0; aDelayFilm = true; aDelayTips(); }   // przesunięcie dźwięku tego filmu (ustawia się przy starcie odtwarzania)
+                if (current != null && (current.Vol != null || current.LVol != null || current.LRate != null || current.LDuck != null || current.LVoice != null || current.LSteps != null || current.LOn != null || current.ADelay != null)) showOsd(L.T("🎬 Twoje ustawienia tego filmu przywrócone (głośność, lektor, dźwięk)"));   // krótka informacja - film pamięta, co ustawiłeś
+                else if (aDelayFilm) { aDelayMs = 0; aDelayFilm = false; aDelayTips(); }
                 miniTitle.Text = name;
                 // nagrywany kanal (opcja): obraz z pliku nagrania - jedno polaczenie z dostawca, pauza i cofanie
                 curRecFile = tv != null && IptvSt.WatchFromRec ? RecFileFor(path) : null;

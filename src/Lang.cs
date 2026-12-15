@@ -2730,6 +2730,7 @@ namespace Velivo
             { "bez ściszania", "no lowering" },
             { "Lektor – czyta napisy na głos (Piper / głos Windows)", "Narrator – reads subtitles aloud (Piper / Windows voice)" },
             { "Lektor: wyłączony", "Narrator: off" },
+            { "🎬 Twoje ustawienia tego filmu przywrócone (głośność, lektor, dźwięk)", "🎬 Your settings for this film restored (volume, narrator, sound)" },
             { "Lektor: czyta napisy ", "Narrator: reading subtitles " },
             { "Lektor: brak napisów obok filmu – wczytaj je w menu Napisy", "Narrator: no subtitles next to the video – load them from the Subtitles menu" },
             { "Tryb mini – małe okienko na wierzchu (jak dla YouTube)", "Mini mode – small always-on-top window (like for YouTube)" },

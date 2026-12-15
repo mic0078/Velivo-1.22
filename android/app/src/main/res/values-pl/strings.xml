@@ -590,4 +590,5 @@
     <string name="autodl_warn">Strona %1$s chce pobrać plik „%2$s”, choć nic nie kliknięto. Tak oszuści podsuwają „PDF” albo „program antywirusowy” po fałszywym alarmie. Jeśli to nie Ty chciałaś pobrać plik – nie pobieraj.</string>
     <string name="scare_title">⚠ Fałszywy alarm – oszustwo</string>
     <string name="scare_warn">Strona %1$s straszy wirusem albo zainfekowanym telefonem. To oszustwo: strona internetowa nie potrafi sprawdzić telefonu. Twój telefon jest w porządku. Niczego nie pobieraj, nie instaluj i nie dzwoń pod podane numery.</string>
+    <string name="film_prefs_back">🎬 Twoje ustawienia tego filmu przywrócone</string>
 </resources>

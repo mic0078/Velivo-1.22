@@ -590,4 +590,5 @@
     <string name="autodl_warn">%1$s wants to download „%2$s” although nothing was tapped. Scammers push a “PDF” or an “antivirus” this way after a fake alert. If you did not want this file – don\'t download it.</string>
     <string name="scare_title">⚠ Fake alert – scam</string>
     <string name="scare_warn">%1$s claims your phone has a virus or is infected. It is a scam: a web page cannot check your phone. Your phone is fine. Don\'t download or install anything and don\'t call any numbers shown.</string>
+    <string name="film_prefs_back">🎬 Your settings for this film restored</string>
 </resources>

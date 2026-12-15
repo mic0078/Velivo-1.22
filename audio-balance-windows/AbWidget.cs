@@ -59,7 +59,7 @@ namespace Velivo
             if (mini) c.Children.Add(new System.Windows.Shapes.Rectangle { Width = 98, Height = cut - 2, RadiusX = 9, RadiusY = 9, StrokeThickness = 1.6, Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Stroke = new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0), Margin = new Thickness(1) });   // tło 1/255: niewidoczne, a widżet da się chwycić myszą
             Geometry tlo = new EllipseGeometry(new Point(50, 50), 49, 49);
             if (cut < 100) tlo = Geometry.Combine(tlo, new RectangleGeometry(new Rect(0, 0, 100, cut)), GeometryCombineMode.Intersect, null);
-            if (!mini) c.Children.Add(new Path { Data = tlo, Fill = Velivo.VelivoTlo.Tlo(), Stroke = new SolidColorBrush(Color.FromArgb(0x73, 0x7C, 0x5C, 0xFF)), StrokeThickness = 0.8 });
+            if (!mini) c.Children.Add(new Path { Data = tlo, Fill = Velivo.VelivoTlo.WidzetTlo, Stroke = Velivo.VelivoTlo.WidzetRamka, StrokeThickness = 1.2 });   // 🪟 przezroczysty jak widżet liczb
             Point Pk(double deg) { double rr = deg * Math.PI / 180; return new Point(50 + 40 * Math.Sin(rr), 50 - 40 * Math.Cos(rr)); }
             var torF = new PathFigure { StartPoint = Pk(-lim), IsClosed = false, IsFilled = false }; torF.Segments.Add(new ArcSegment(Pk(lim), new Size(40, 40), 0, lim > 90, SweepDirection.Clockwise, true));
             if (!mini) c.Children.Add(new Path { Data = new PathGeometry(new[] { torF }), Stroke = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
@@ -78,7 +78,8 @@ namespace Velivo
             wzor.Children.Add(new TextBlock { Text = "-88.8", FontSize = 20, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom }); wzor.Children.Add(new TextBlock { Text = " dB", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) });
             var liczba = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; liczba.Children.Add(dbT); liczba.Children.Add(dbJ);
             var sp = new Grid(); sp.Children.Add(wzor); sp.Children.Add(liczba);
-            if (mini) { bw = 88; bh = cut - 12; bt = 6; liczba.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 }; }   // cień: liczba czytelna na jasnym i ciemnym pulpicie
+            if (mini) { bw = 88; bh = cut - 12; bt = 6; }
+            liczba.Effect = Velivo.VelivoTlo.WidzetCien();   // cień: liczba czytelna na jasnym i ciemnym pulpicie (każdy kształt jest przezroczysty)
             var mid = new Viewbox { Width = bw, Height = bh, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Child = sp }; Canvas.SetLeft(mid, 50 - bw / 2); Canvas.SetTop(mid, bt); c.Children.Add(mid);
             w.Content = new Viewbox { Child = c, Stretch = Stretch.Uniform };
             void Luk(double db, bool widac)

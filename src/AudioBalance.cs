@@ -904,7 +904,7 @@ namespace Velivo
             System.Windows.Documents.Typography.SetNumeralAlignment(delta, FontNumeralAlignment.Tabular); System.Windows.Documents.Typography.SetNumeralAlignment(orig, FontNumeralAlignment.Tabular);
             var numsAt = DateTime.MinValue;
             if (onlyV) { top.Visibility = Visibility.Collapsed; bottom.Visibility = Visibility.Collapsed; g.Margin = new Thickness(4); }
-            w.Content = new Border { Background = Velivo.VelivoTlo.Tlo(0xD8), CornerRadius = new CornerRadius(10), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x7C, 0x5C, 0xFF)), BorderThickness = new Thickness(1), Child = g,
+            g.Effect = Velivo.VelivoTlo.WidzetCien(); w.Content = new Border { Background = Velivo.VelivoTlo.WidzetTlo, CornerRadius = new CornerRadius(10), BorderBrush = Velivo.VelivoTlo.WidzetRamka, BorderThickness = new Thickness(1.6), Child = g,
 };
             // 🧲 przeciąganie z magnesem do innych widżetów Velivo; klik w menu (prawy przycisk) przychodzi tu z okienka menu - nie przeciągamy
             WidzetMagnes.Podlacz(w, (l, t) => { SetPref(key + "-x", l.ToString(System.Globalization.CultureInfo.InvariantCulture)); SetPref(key + "-y", t.ToString(System.Globalization.CultureInfo.InvariantCulture)); }, ShowAudioMonitor,

@@ -730,7 +730,7 @@ namespace VelivoProcesor
                 wd = new Wid(); widzety[k] = wd;
                 wd.Rys = () => { if (k == "gpu") RysujGpu(cv, kur, true); else Rysuj(cv, kur, true); };
                 cv.MouseMove += (a, e) => { kur = e.GetPosition(cv).X; wd.Rys(); }; cv.MouseLeave += (a, e) => { kur = -1; wd.Rys(); }; cv.SizeChanged += (a, e) => wd.Rys();
-                var bx = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(0, 3, 0, 3), Child = sp };
+                sp.Effect = Velivo.VelivoTlo.WidzetCien(); var bx = new Border { Background = Velivo.VelivoTlo.WidzetTlo, BorderBrush = Velivo.VelivoTlo.WidzetRamka, BorderThickness = new Thickness(1.6), CornerRadius = new CornerRadius(9), Padding = new Thickness(0, 3, 0, 3), Child = sp };   // 🪟 przezroczysty
                 var ci = System.Globalization.CultureInfo.InvariantCulture;
                 bool okX = double.TryParse(s.Get(p + "-x"), System.Globalization.NumberStyles.Float, ci, out var x), okY = double.TryParse(s.Get(p + "-y"), System.Globalization.NumberStyles.Float, ci, out var y);
                 var wa = SystemParameters.WorkArea;

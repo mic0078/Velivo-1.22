@@ -214,6 +214,7 @@ namespace Velivo
                     if (!SilentStart) AskDefaultBrowserOnce();
                     EnsureFileTypes();
                     StartSleepTabs();
+                    UpdateCpuMeter();
                     TabScroller.ContextMenu = BuildTabStripMenu();   // prawy przycisk na pustym pasku kart
                     NewTabBtn.ContextMenu = BuildTabStripMenu();     // i na "+" (zwykle klikniecie: nowa karta)
                     if (SilentStart) StartSilently();

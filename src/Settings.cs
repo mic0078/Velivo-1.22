@@ -40,6 +40,7 @@ namespace Velivo
         public int Connections = 8;            // polaczen na jeden plik w menedzerze pobierania (1-16)
         public int DefaultZoom = 100;          // domyslne powiekszenie stron w %
         public bool DarkPages = false;         // tryb ciemny stron
+        public bool ShowCpuMeter = false;      // wskaznik procesora Velivo i silnika na pasku (domyslnie wylaczony)
         public int SleepTabsMin = 0;          // usypiaj nieuzywane karty po tylu minutach (0 = wylaczone, domyslnie)
         public bool LinksInSameTab = true;     // linki otwierane przez strone w nowej karcie (target=_blank) -> w tej samej karcie
         public bool RestoreTabs = false;       // przywracaj karty po ponownym uruchomieniu
@@ -189,6 +190,7 @@ namespace Velivo
                         case "dark": s.DarkPages = b; break;
                         case "restore": s.RestoreTabs = b; break;
                         case "sameTab": s.LinksInSameTab = b; break;
+                        case "cpuMeter": s.ShowCpuMeter = b; break;
                         case "sleepTabs": { int n; if (int.TryParse(v, out n) && n >= 0) s.SleepTabsMin = n; } break;
                         case "fullLists": s.FullFilterLists = b; break;
                         case "sejfLogins": s.SejfLogins = b; break;
@@ -304,7 +306,7 @@ namespace Velivo
                 "history=" + B(SaveHistory), "clearOnExit=" + B(ClearOnExit), "passwords=" + B(SavePasswords),
                 "autofill=" + B(Autofill), "smartscreen=" + B(SmartScreen), "ubol=" + B(UbolLite), "audioGuardOn=" + B(AudioGuard), "tray=" + B(StayInTray), "askedDefault=" + B(AskedDefaultBrowser), "readerTheme=" + (ReaderTheme ?? "light"), "readerNight=" + ReaderNight, "readerFont=" + ReaderFont, "readerSize=" + (ReaderSize ?? ""), "audioOut=" + (AudioOut ?? ""), "antiPhishing=" + B(AntiPhishing), "httpsFirst=" + B(HttpsFirst), "safePay=" + B(SafePayments), "askDownload=" + B(AskDownload), "lastDlDir=" + (LastDownloadDir ?? ""),
                 "popups=" + B(BlockThirdPartyPopups), "cookieReject=" + B(AutoRejectCookies), "uiStyle=" + (UiStyle ?? "modern"), "winTheme=" + (WindowTheme ?? "light"), "nightStrength=" + NightStrength, "pageFade=" + PageFade, "pageEntrance=" + (PageEntrance ?? "blur"), "pageEntranceMs=" + PageEntranceMs, "pageMemory=" + B(PageMemory), "darkPatterns=" + B(DarkPatterns), "privacyReceipt=" + B(PrivacyReceipt), "gestures=" + B(MouseGestures), "keyboard=" + B(ScreenKeyboard), "pipBtn=" + B(PipButton), "videoDlBtn=" + B(VideoDownloadButton), "player=" + B(VideoPlayer), "playerAuto=" + B(PlayerAutoplay), "playerResume=" + B(PlayerResume), "playerLoop=" + B(PlayerLoop), "playerSalt=" + (PlayerSalt ?? ""), "torrents=" + B(Torrents), "torrentDir=" + (TorrentDir ?? ""), "torrentDown=" + TorrentDownKb, "torrentUp=" + TorrentUpKb, "torrentRatio=" + TorrentRatio.ToString(System.Globalization.CultureInfo.InvariantCulture), "torrentSeed=" + TorrentSeedMin, "torrentPeers=" + TorrentPeers, "videoDir=" + (VideoDir ?? ""), "floatBounds=" + (FloatBounds ?? ""), "floatOpacity=" + FloatOpacity, "floatTop=" + B(FloatTopmost), "vlcTop=" + B(VlcTopmost), "vlcLector=" + B(VlcLector), "vlcLectorVoice=" + (VlcLectorVoice ?? ""), "vlcSharedName=" + (VlcSharedName ?? ""), "vlcLocalName=" + (VlcLocalName ?? ""), "vlcVolume=" + VlcVolume, "vlcShowSubs=" + B(VlcShowSubs), "vlcLectorVol=" + VlcLectorVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorRate=" + VlcLectorRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorDuck=" + VlcLectorDuck, "vlcSpu=" + (VlcSpu ?? ""), "vlcAudio=" + (VlcAudio ?? ""), "cacheDir=" + (CacheDir ?? ""), "cleanJunk=" + B(CleanJunkOnStart), "speedUp=" + B(SpeedUp), "cacheMb=" + CacheMb, "connections=" + Connections, "zoom=" + DefaultZoom, "dark=" + B(DarkPages),
-                "restore=" + B(RestoreTabs), "sameTab=" + B(LinksInSameTab), "sleepTabs=" + SleepTabsMin, "fullLists=" + B(FullFilterLists), "sejfLogins=" + B(SejfLogins), "quickAccessTab=" + B(QuickAccessNewTab), "readRate=" + ReadRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "readVoice=" + (ReadVoice ?? ""), "readVolume=" + ReadVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "nightLight=" + B(NightLight), "theme=" + (Theme ?? "jasny"), "language=" + (Language ?? "auto"),
+                "restore=" + B(RestoreTabs), "sameTab=" + B(LinksInSameTab), "sleepTabs=" + SleepTabsMin, "cpuMeter=" + B(ShowCpuMeter), "fullLists=" + B(FullFilterLists), "sejfLogins=" + B(SejfLogins), "quickAccessTab=" + B(QuickAccessNewTab), "readRate=" + ReadRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "readVoice=" + (ReadVoice ?? ""), "readVolume=" + ReadVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "nightLight=" + B(NightLight), "theme=" + (Theme ?? "jasny"), "language=" + (Language ?? "auto"),
                 "lanSync=" + B(LanSync),
                 "lanSyncSilent=" + B(LanSyncSilent),
                 "toolbarCompact=" + B(ToolbarAlwaysCompact),
@@ -506,6 +508,8 @@ namespace Velivo
             foreach (var m in sleepOpts) sleepBox.Items.Add(m == 0 ? L.T("Wyłączone") : m < 60 ? L.T("po ") + m + " min" : L.T("po ") + (m / 60) + " h");
             sleepBox.SelectedIndex = Math.Max(0, Array.IndexOf(sleepOpts, s.SleepTabsMin));
             root.Children.Add(sleepBox);
+            var cpuMeter = Check(L.T("Pokazuj na pasku, ile procesora zużywa Velivo"), L.T("Wskaźnik ⚙ liczy Velivo razem z silnikiem stron (karty, grafika, dźwięk) i pokazuje, na ilu rdzeniach pracuje. Pomiar tylko na tym komputerze."), s.ShowCpuMeter);
+            root.Children.Add(cpuMeter);
 
             root.Children.Add(Header(L.T("Wyszukiwanie i start")));
             var kwBtn = SmallButton(L.T("Skróty wyszukiwania (np. „yt koty”)…"), () => EditSearchKeywords(win));
@@ -969,6 +973,7 @@ namespace Velivo
                 if (oldNight != s.NightLight) { UpdateDarkButton(); darkChanged = true; }
                 s.ToolbarAlwaysCompact = compactBar.IsChecked == true;
                 s.RestoreTabs = restore.IsChecked == true; s.LinksInSameTab = sameTab.IsChecked == true; s.SleepTabsMin = sleepOpts[Math.Max(0, sleepBox.SelectedIndex)];
+                s.ShowCpuMeter = cpuMeter.IsChecked == true; UpdateCpuMeter();
                 if (quickAccess.IsEnabled) s.QuickAccessNewTab = quickAccess.IsChecked == true;
                 s.ReadVoice = (string)((ComboBoxItem)voice.SelectedItem).Tag;
                 s.ReadRate = (double)((ComboBoxItem)rate.SelectedItem).Tag;

@@ -132,6 +132,8 @@
                     ToolTip="Więcej narzędzi" Click="OverflowBtn_Click"/>
             <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" x:Name="KeyBtn" Content="&#xE8D7;" Visibility="Collapsed" Width="Auto" MinWidth="40" Padding="8,0"
                     Foreground="#047857" Background="#D1FAE5" Click="KeyBtn_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="CpuBtn" Content="⚙ 0%" Visibility="Collapsed" Width="Auto" MinWidth="58" Height="34" Padding="10,0"
+                    FontSize="14" FontWeight="SemiBold" Foreground="#0F766E" Background="#CCFBF1" Margin="4,0" ToolTip="Procesor" Click="CpuBtn_Click"/>
             <Button DockPanel.Dock="Right" x:Name="ZoomBtn" Content="100%" Visibility="Collapsed" Width="Auto" MinWidth="58" Height="34" Padding="10,0"
                     FontSize="14" FontWeight="SemiBold" Foreground="#5B3FD0" Background="#E4DDFB" Margin="4,0" Click="ZoomBtn_Click"/>
             <TextBox x:Name="Address" Margin="8,7" Padding="10,2" FontSize="15" VerticalContentAlignment="Center"

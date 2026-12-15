@@ -223,7 +223,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 ## Na potem (pomysły właściciela)
 
-* WSZYSTKO BEZPŁATNE (właściciel 2026-12-15): Velivo, Odtwarzacz, Przeglądarka, Serwer filmów i Audio Balance (także w Microsoft Store, `AbPremium.Platne = false`) – bez próby i licencji. Wersje płatne później, osobno dla każdego programu: każda płatna wersja z własnym folderem i własną licencją; gotowe instalatory płatne tylko do `Velivo-wydania\Platne\<Program>` (folder założony przez właściciela 2026-12-15), nigdy do `1.24` / `1.24-NET`.
+* WSZYSTKO BEZPŁATNE (właściciel 2026-12-15): Velivo, Odtwarzacz, Przeglądarka, Serwer filmów i Audio Balance (także w Microsoft Store, `AbPremium.Platne = false`) – bez próby i licencji. Wersje płatne później, osobno dla każdego programu: każda płatna wersja z własnym folderem i własną licencją; gotowe instalatory płatne tylko do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania-z licencjami\<Program>` (folder właściciela, 2026-12-15), nigdy do `1.24` / `1.24-NET`.
 
 * PRZYPOMNIEĆ przy wysyłce Velivo Glucose Monitor do Microsoft Store (właściciel 2026-12-14): wpisać konto testowe LibreLinkUp w notatkach dla certyfikacji (`sklep/GlucoseMonitor/do-wklejenia.txt`, miejsce [WPISZ TU …]; właściciel ma 3 konta – osobne, nie jego własne) i scalić do `main` (polityka prywatności z Glucose Monitor publikuje się z main).
 

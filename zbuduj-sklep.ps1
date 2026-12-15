@@ -5,7 +5,7 @@
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor', 'Procesor')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor', 'Procesor', 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -21,6 +21,7 @@ function Materialy {
     Write-Host "Opisy i obrazy: $dst" -ForegroundColor Green
 }
 if ($Materialy) { Materialy; return }
+if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
 
 $plik = "sklep\$Program\tozsamosc.txt"
 if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }

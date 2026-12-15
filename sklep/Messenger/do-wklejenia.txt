@@ -1,0 +1,53 @@
+==== WERSJA WSTĘPNA (TEST) – przed wysyłką: tożsamość z Partner Center, prawdziwe zrzuty okna, sprawdzenie zasad sklepu ====
+
+==== POLISH (Poland) ====
+
+[Description]
+Prywatny komunikator bez cudzych serwerów. Wiadomości, pliki, głosówki i rozmowy wideo – szyfrowane od nadawcy do odbiorcy.
+
+• Szyfrowanie end-to-end – klucze tylko na Twoich urządzeniach
+• Twój serwer domowy – bez serwerów obcych firm
+• Pliki i głosówki – jak w znanych komunikatorach
+• Rozmowy wideo – w domu i poza domem
+• Pomoc zdalna – pokaż ekran i pomóż bliskim
+• Bąbelki rozmów – rozmowa zawsze pod ręką
+
+Prywatność: bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze.
+Język: polski i angielski. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Prywatny komunikator bez cudzych serwerów – wiadomości, pliki, głosówki i rozmowy wideo – szyfrowane od nadawcy do odbiorcy.
+
+[Product features - każda linia osobno]
+Szyfrowanie end-to-end – klucze tylko na Twoich urządzeniach
+Twój serwer domowy – bez serwerów obcych firm
+Pliki i głosówki – jak w znanych komunikatorach
+Rozmowy wideo – w domu i poza domem
+Pomoc zdalna – pokaż ekran i pomóż bliskim
+Bąbelki rozmów – rozmowa zawsze pod ręką
+
+==== ENGLISH (United States) ====
+
+[Description]
+A private messenger without anyone else's servers. Messages, files, voice notes and video calls – end-to-end encrypted.
+
+• End-to-end encryption – keys only on your devices
+• Your home server – no third-party servers
+• Files and voice notes – like in popular messengers
+• Video calls – at home and away
+• Remote help – share your screen and help family
+• Chat bubbles – your chat always at hand
+
+Privacy: no account, no ads, no tracking – your data stays on your computer.
+Language: English and Polish. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+A private messenger without anyone else's servers – messages, files, voice notes and video calls – end-to-end encrypted.
+
+[Product features - one per line]
+End-to-end encryption – keys only on your devices
+Your home server – no third-party servers
+Files and voice notes – like in popular messengers
+Video calls – at home and away
+Remote help – share your screen and help family
+Chat bubbles – your chat always at hand

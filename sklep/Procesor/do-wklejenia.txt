@@ -27,7 +27,7 @@ Plan zasilania Windows to kilka wartości ustawionych raz, na zawsze, dla każde
 • Preferencja energii procesora (EPP) – osobno dla trybów: cicho, zrównoważenie, pełna moc.
 • Rdzenie wydajne i oszczędne (Intel) sterowane osobno.
 • Progi i czasy reakcji procesora oraz parkowanie rdzeni – szybka reakcja na krótkie skoki bez wchodzenia na pełną moc.
-• AMD Ryzen (przez PawnIO): limity mocy długotrwałej (STAPM), średniej i chwilowej – zawsze w granicach fabrycznych; limitów prądu (TDC/EDC) program nigdy nie zmienia.
+• AMD Ryzen (przez PawnIO): limity mocy długotrwałej (STAPM), średniej i chwilowej – w trybach Cichy i Zrównoważony w granicach fabrycznych, w trybie Turbo wyżej (procesor sam przyjmuje tyle, ile pozwala jego sprzęt); limitów prądu (TDC/EDC) program nigdy nie zmienia, a granicę temperatury ustawiasz sam.
 • Karta NVIDIA (przez bibliotekę NVML ze sterownika NVIDIA): górny zegar i limit mocy według użycia i docelowej temperatury.
 Efekt: procesor nie pracuje na wysokim zegarze, kiedy nic tego nie wymaga – mniej ciepła, spokojniejszy wentylator, mniejszy pobór prądu.
 
@@ -95,7 +95,7 @@ A Windows power plan is a handful of values set once, forever, the same for ever
 • Processor energy preference (EPP) – separately for quiet, balanced and full power.
 • Performance and efficiency cores (Intel) controlled separately.
 • Processor response thresholds and times, and core parking – a quick reaction to short spikes without going to full power.
-• AMD Ryzen (via PawnIO): long-term (STAPM), average and short-term power limits – always within factory values; current limits (TDC/EDC) are never changed.
+• AMD Ryzen (via PawnIO): long-term (STAPM), average and short-term power limits – within factory values in Quiet and Balanced modes, higher in Turbo mode (the processor itself accepts only what its hardware allows); current limits (TDC/EDC) are never changed, and you set the temperature limit yourself.
 • NVIDIA graphics (via NVIDIA's NVML library from the NVIDIA driver): clock ceiling and power limit according to usage and a target temperature.
 Result: the processor does not run at a high clock when nothing needs it – less heat, a calmer fan, lower power draw.
 

@@ -58,20 +58,22 @@ object MojSerwer {
     }
     // 🏠 serwer w sieci domowej: zapamiętany po odcisku certyfikatu (ten sam serwer pod adresem domu i w domu); w domu bez routera i VPN-ów
     private val lan = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private fun szukaj(fp: String, jest: (String) -> Boolean): String? {
+    private fun szukaj(fp: String, jest: (String) -> Boolean): String? = szukajWiele(jest, true).firstOrNull()
+    // wszystkie adresy w sieci domowej, dla których jest(ip) (pierwszy = koniec szukania, gdy jeden wystarczy)
+    private fun szukajWiele(jest: (String) -> Boolean, jeden: Boolean = false): List<String> {
         val moje = runCatching { java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()) }.getOrDefault(emptyList())
             .filter { runCatching { it.isUp && !it.isLoopback && !it.isVirtual && !it.name.startsWith("tun") }.getOrDefault(false) }
             .flatMap { java.util.Collections.list(it.inetAddresses) }.filterIsInstance<java.net.Inet4Address>().filter { it.isSiteLocalAddress }
-        if (moje.isEmpty()) return null
-        val wynik = java.util.concurrent.atomic.AtomicReference<String?>()
+        if (moje.isEmpty()) return emptyList()
+        val wynik = java.util.concurrent.ConcurrentLinkedQueue<String>()
         val pula = java.util.concurrent.Executors.newFixedThreadPool(48)
         try {
             for (a in moje) { val b = a.address.map { it.toInt() and 255 }
                 for (i in 1..254) { if (i == b[3]) continue; val ip = "${b[0]}.${b[1]}.${b[2]}.$i"
-                    pula.execute { if (wynik.get() == null && jest(ip)) wynik.compareAndSet(null, ip) } } }
+                    pula.execute { if ((!jeden || wynik.isEmpty()) && jest(ip)) wynik.add(ip) } } }
             pula.shutdown(); pula.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
         } finally { pula.shutdownNow() }
-        return wynik.get()
+        return wynik.toList().sortedBy { it.substringAfterLast('.').toIntOrNull() ?: 0 }
     }
     private fun head(s: Srv, method: String, path: String): String {
         val ts = (System.currentTimeMillis() / 1000).toString()
@@ -110,19 +112,22 @@ object MojSerwer {
         return s
     }
 
-    // 🏠 serwer w sieci domowej bez wpisywania: szukany na porcie 41940 (TLS), logowanie dowodem z klucza sieci domowej (sparowane urządzenie);
+    // 🏠 serwery w sieci domowej bez wpisywania: każdy komputer z Velivo Serwer filmów (port 41940, TLS), logowanie dowodem z klucza sieci domowej
+    //    (sparowane urządzenie); kilka serwerów (np. NUCBOX i komputer z Jellyfin) - każdy osobno, wybór po nazwie komputera;
     //    zapisany pod adresem domu, gdy serwer go zna (działa też poza domem), inaczej pod adresem w sieci domowej
-    fun loginLan(pw: Passwords, dowod: (String) -> String?, device: String): Srv? {
-        val ip = szukaj("") { h -> runCatching { Socket().use { it.connect(InetSocketAddress(h, 41940), 400) } }.isSuccess } ?: return null
-        var fp: String? = null
-        get(ip, 41940, null, "GET /ping HTTP/1.1\r\nHost: $ip\r\n") { fp = it }
-        val f = fp ?: return null; val proof = dowod(f) ?: return null
-        val j = JSONObject(String(get(ip, 41940, f, "GET /pair?lan=$proof&name=${java.net.URLEncoder.encode(device, "UTF-8")} HTTP/1.1\r\nHost: $ip\r\n"), Charsets.UTF_8))
-        val dom = j.optString("dom").trim()
-        val s = Srv(j.getString("name") + (j.optString("user").let { u -> if (u.isNotEmpty()) " · $u" else "" }), if (dom.isNotEmpty()) dom else ip, 41940, j.getString("id"), j.getString("key"), f)
-        lan[f] = ip   // w domu od razu wprost
-        save(pw, list(pw).filter { it.name != s.name } + s)
-        return s
+    fun loginLan(pw: Passwords, dowod: (String) -> String?, device: String): List<Srv> {
+        val ips = szukajWiele({ h -> runCatching { Socket().use { it.connect(InetSocketAddress(h, 41940), 400) } }.isSuccess })
+        val nowe = ips.mapNotNull { ip -> runCatching {
+            var fp: String? = null
+            get(ip, 41940, null, "GET /ping HTTP/1.1\r\nHost: $ip\r\n") { fp = it }
+            val f = fp ?: return@runCatching null; val proof = dowod(f) ?: return@runCatching null
+            val j = JSONObject(String(get(ip, 41940, f, "GET /pair?lan=$proof&name=${java.net.URLEncoder.encode(device, "UTF-8")} HTTP/1.1\r\nHost: $ip\r\n"), Charsets.UTF_8))
+            val dom = j.optString("dom").trim()
+            lan[f] = ip   // w domu od razu wprost
+            Srv(j.getString("name") + (j.optString("user").let { u -> if (u.isNotEmpty()) " · $u" else "" }), if (dom.isNotEmpty()) dom else ip, 41940, j.getString("id"), j.getString("key"), f)
+        }.getOrNull() }
+        if (nowe.isNotEmpty()) save(pw, list(pw).filter { s -> nowe.none { it.name == s.name || it.fp == s.fp } } + nowe)
+        return nowe
     }
 
     fun films(s: Srv): List<Film> {

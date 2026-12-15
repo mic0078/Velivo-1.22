@@ -591,4 +591,7 @@
     <string name="scare_title">⚠ Fałszywy alarm – oszustwo</string>
     <string name="scare_warn">Strona %1$s straszy wirusem albo zainfekowanym telefonem. To oszustwo: strona internetowa nie potrafi sprawdzić telefonu. Twój telefon jest w porządku. Niczego nie pobieraj, nie instaluj i nie dzwoń pod podane numery.</string>
     <string name="film_prefs_back">🎬 Twoje ustawienia tego filmu przywrócone</string>
+    <string name="ms_pick">Który serwer filmów?</string>
+    <string name="ms_find_home">Znajdź moje serwery w domu</string>
+    <string name="ms_none_home">Nie znalazłem Twojego serwera filmów w domu – czy telefon jest w domowym Wi-Fi?</string>
 </resources>

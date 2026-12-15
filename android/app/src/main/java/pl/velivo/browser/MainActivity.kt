@@ -2581,12 +2581,22 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     }
 
     // 🎞 Mój serwer filmów (Velivo Serwer filmów) - w domu i przez internet: Kontynuuj, Ulubione, wszystkie; ✓ obejrzane i ❤ ulubione
+    // 🏠 wszystkie moje serwery filmów w domu (np. NUCBOX i komputer z Jellyfin) - kilka: wybór po nazwie komputera
+    private fun mojSerwerSzukaj(done: (Boolean) -> Unit) {
+        toast(getString(R.string.ms_szukam))
+        Thread { val r = runCatching { MojSerwer.loginLan(passwords, { lan.dowodSerwera(it) }, android.os.Build.MODEL) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (r.size < 2) { if (r.size == 1) prefs.edit().putInt("ms-wybrany", MojSerwer.list(passwords).indexOfFirst { it.fp == r[0].fp }.coerceAtLeast(0)).apply(); done(r.isNotEmpty()); return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle(R.string.ms_pick).setItems(r.map { "🗄 " + it.name }.toTypedArray()) { _, i ->
+                    prefs.edit().putInt("ms-wybrany", MojSerwer.list(passwords).indexOfFirst { it.fp == r[i].fp }.coerceAtLeast(0)).apply(); done(true) }
+                    .setOnCancelListener { done(true) }.show()
+            } }.start()
+    }
+
     private fun showMojSerwer() {
         val srv = MojSerwer.list(passwords); MojSerwer.servers = srv
         if (srv.isEmpty()) {   // 🏠 najpierw sam: serwer w sieci domowej, bez hasła (telefon sparowany z komputerami); nie znalazł - okno logowania
-            toast(getString(R.string.ms_szukam))
-            Thread { val r = runCatching { MojSerwer.loginLan(passwords, { lan.dowodSerwera(it) }, android.os.Build.MODEL) }.getOrNull()
-                runOnUiThread { if (r != null) showMojSerwer() else mojSerwerLogin { showMojSerwer() } } }.start()
+            mojSerwerSzukaj { ok -> if (ok) showMojSerwer() else mojSerwerLogin { showMojSerwer() } }
             return
         }
         val idx = prefs.getInt("ms-wybrany", 0).coerceIn(0, srv.size - 1); val s = srv[idx]
@@ -2637,11 +2647,12 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         }
         scr.addButton("⟳", R.string.reload) { load() }
         scr.addButton("⚙", R.string.ms_settings) {
-            val opts = srv.map { (if (it == s) "● " else "") + it.name + " (" + it.host + ")" } + ("➕ " + getString(R.string.ms_add)) + ("🗑 " + getString(R.string.ms_forget))
+            val opts = srv.map { (if (it == s) "● " else "") + it.name + " (" + it.host + ")" } + ("🔍 " + getString(R.string.ms_find_home)) + ("➕ " + getString(R.string.ms_add)) + ("🗑 " + getString(R.string.ms_forget))
             AlertDialog.Builder(this).setItems(opts.toTypedArray()) { _, i ->
                 when {
                     i < srv.size -> { prefs.edit().putInt("ms-wybrany", i).apply(); load(); scr.setRows(emptyList(), getString(R.string.tv_loading)) }
-                    i == srv.size -> mojSerwerLogin { showMojSerwer() }
+                    i == srv.size -> mojSerwerSzukaj { ok -> if (ok) showMojSerwer() else toast(getString(R.string.ms_none_home)) }
+                    i == srv.size + 1 -> mojSerwerLogin { showMojSerwer() }
                     else -> { MojSerwer.save(passwords, srv.filter { it != s }); toast(getString(R.string.ms_forgot)) }
                 }
             }.show()

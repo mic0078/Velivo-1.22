@@ -591,4 +591,7 @@
     <string name="scare_title">⚠ Fake alert – scam</string>
     <string name="scare_warn">%1$s claims your phone has a virus or is infected. It is a scam: a web page cannot check your phone. Your phone is fine. Don\'t download or install anything and don\'t call any numbers shown.</string>
     <string name="film_prefs_back">🎬 Your settings for this film restored</string>
+    <string name="ms_pick">Which film server?</string>
+    <string name="ms_find_home">Find my servers at home</string>
+    <string name="ms_none_home">No film server of yours found at home – are you on home Wi-Fi?</string>
 </resources>

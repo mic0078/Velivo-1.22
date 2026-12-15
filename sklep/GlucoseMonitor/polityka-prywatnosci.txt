@@ -1,0 +1,68 @@
+==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
+
+Privacy Policy – Velivo Glucose Monitor
+Publisher: Velivo Labs - MichAel
+Effective date: 15 December 2026
+
+1. Summary
+Velivo Glucose Monitor does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Your data stays on your own devices.
+
+2. Information the app processes
+• The app signs in to the LibreLinkUp service (Abbott) with your own LibreLinkUp account to download your glucose readings and sensor information.
+• Your e-mail address and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp.
+• Readings, your diary entries (insulin, glucometer, weight, blood pressure), reminders and reports are stored only on your computer. Reading history is kept for up to 90 days.
+• A doctor report (PDF) is created only when you ask for it, and is saved where you choose.
+App settings are stored only on your computer, in your Windows user profile.
+
+3. Information shared with third parties
+The app exchanges data only with LibreLinkUp (Abbott), at your request, to download your readings. Abbott's own privacy policy applies to the LibreLinkUp service. Velivo does not receive a copy of any of your data.
+
+4. Data security
+Your LibreLinkUp e-mail and password are encrypted with Windows DPAPI and can be read only by your Windows user account. The connection to LibreLinkUp uses HTTPS.
+
+5. Your choices
+You can delete all data at any time by uninstalling the app; the uninstaller offers to remove the app's data. You can sign out of LibreLinkUp and delete any diary entry in the app.
+
+6. Children
+The app is not directed at children under 13 and does not knowingly collect information from them.
+
+7. Changes
+If this policy changes, the new version will be published with the app update.
+
+8. Contact
+Questions about privacy: through the Velivo project page on GitHub (github.com/mic0078/Velivo-1.22) or the support contact listed in the Microsoft Store.
+
+
+==== POLSKI ====
+
+Polityka prywatności – Velivo Glucose Monitor
+Wydawca: Velivo Labs - MichAel
+Obowiązuje od: 15 grudnia 2026
+
+1. W skrócie
+Velivo Glucose Monitor nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Twoje dane zostają na Twoich urządzeniach.
+
+2. Jakie dane przetwarza program
+• Program loguje się do usługi LibreLinkUp (Abbott) Twoim kontem LibreLinkUp, aby pobrać odczyty glukozy i dane sensora.
+• E-mail i hasło są zaszyfrowane na komputerze (Windows DPAPI) i wysyłane tylko do LibreLinkUp.
+• Odczyty, wpisy dzienniczka (insulina, glukometr, waga, ciśnienie), przypomnienia i raporty są zapisywane tylko na Twoim komputerze. Historia odczytów do 90 dni.
+• Raport dla lekarza (PDF) powstaje tylko na Twoje polecenie i zapisuje się tam, gdzie wskażesz.
+Ustawienia programu są zapisywane tylko na Twoim komputerze, w profilu użytkownika Windows.
+
+3. Udostępnianie danych innym
+Program wymienia dane tylko z LibreLinkUp (Abbott), na Twoje polecenie, aby pobrać odczyty. Usługę LibreLinkUp obejmuje polityka prywatności firmy Abbott. Velivo nie otrzymuje kopii żadnych Twoich danych.
+
+4. Bezpieczeństwo
+E-mail i hasło LibreLinkUp są szyfrowane Windows DPAPI – odczyta je tylko Twoje konto Windows. Połączenie z LibreLinkUp jest szyfrowane (HTTPS).
+
+5. Twoje wybory
+Wszystkie dane usuniesz, odinstalowując program – deinstalator pyta o usunięcie danych. W programie możesz wylogować się z LibreLinkUp i usunąć każdy wpis dzienniczka.
+
+6. Dzieci
+Program nie jest przeznaczony dla dzieci poniżej 13 lat i świadomie nie zbiera ich danych.
+
+7. Zmiany
+Nowa wersja polityki zostanie opublikowana razem z aktualizacją programu.
+
+8. Kontakt
+Pytania o prywatność: przez stronę projektu Velivo na GitHubie (github.com/mic0078/Velivo-1.22) albo kontakt pomocy podany w Microsoft Store.

@@ -119,6 +119,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 * `zbuduj.ps1 -Tylko X` i `zbuduj-audiobalance.ps1` budują JEDNĄ wersję – zawsze dwie linie (z `-WspolnyNet` = 1.24 i bez = 1.24-NET); całość `zbuduj-komplet.ps1`; APK `zbuduj-wszystko.ps1`. Przed podaniem komendy sprawdź w skrypcie, co powstanie; skrypt nie może przełączać gałęzi.
 * Polecenia dla PowerShell (nie cmd). Foldery budowy tylko `D:\Velivo 1.24 folder dla claude`; ścieżka z polskimi literami = Android nie zbuduje; Java `C:\Users\andro\.jdks\jbr-21.0.11`. Przed radą usunięcia folderu – `git worktree list` / plik `.git`. Numer wersji APK = minuty od 2020 (płytkie pobranie gita).
 * Plik do `#include` w Inno zaczynaj nagłówkiem sekcji; Inno nie kompiluje się w kontenerze – mów „nie uruchomiłem”.
+* Instalator nigdy nie czeka bez limitu na starą wersję programu (2026-12-15, Audio Balance stał minuty: `Exec(... ewWaitUntilTerminated)` na starym exe, który nie znał polecenia i otwierał okno) – stary exe tylko `ewNoWait` + krótki limit; kopia przed aktualizacją: 15 s bez śladu = starsza wersja, instalacja dalej bez pytania.
 * Rada „uruchom jako administrator” psuje aktualizację; instalacja z hasłem administratora innego konta trafia na tamto konto.
 
 **Klawiatura**

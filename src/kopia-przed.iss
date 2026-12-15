@@ -34,6 +34,7 @@ begin
   while (Cisza < 180) and (Razem < 2400) do   // bez postępu najwyżej 90 s, razem najwyżej 20 min
   begin
     Sleep(500); Cisza := Cisza + 1; Razem := Razem + 1;
+    if (Ost = '') and (Razem >= 30) and not FileExists(F) then begin Result := CustomMessage('KopiaNieOdp'); exit; end;   // 15 s bez śladu kopii: działająca starsza wersja nie przyjęła polecenia - nie czekamy 90 s
     if LoadStringFromFile(F, S) then
     begin
       if Copy(S, 1, 6) = 'gotowe' then exit;
@@ -50,5 +51,6 @@ var R: String;
 begin
   Result := '';
   R := KopiaPrzedAktualizacja;
+  if R = CustomMessage('KopiaNieOdp') then exit;   // starsza wersja Velivo nie umie zrobić kopii - pytanie nic by nie dało, instalacja idzie dalej (następna aktualizacja zrobi kopię nowym silnikiem)
   if (R <> '') and (SuppressibleMsgBox(FmtMessage(CustomMessage('KopiaBlad'), [R]), mbConfirmation, MB_YESNO, IDYES) <> IDYES) then Result := FmtMessage(CustomMessage('KopiaBlad'), [R]);
 end;

@@ -173,7 +173,7 @@ begin
 #endif
   // aktualizacja: stara wersja sprząta po sobie („--aktualizacja”), potem program jest zamykany; Velivo Sonic przepuszcza dźwięk także w przerwie
   Exe := ExpandConstant('{app}\VelivoAudioBalance.exe');
-  if FileExists(Exe) then Exec(Exe, '--aktualizacja', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if FileExists(Exe) then begin Exec(Exe, '--aktualizacja', '', SW_HIDE, ewNoWait, Code); Sleep(2000); end;   // bez czekania na koniec: starsza wersja nie zna „--aktualizacja” i otwierała okno - instalator stał, aż ktoś je zamknie; działający program zamyka kod niżej
   if AbDziala then
   begin
     Ev := OpenEvent(EVENT_MODIFY_STATE, False, 'VelivoAudioBalance.Zamknij');

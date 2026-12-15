@@ -13,7 +13,7 @@ Set-Location $PSScriptRoot
 function Materialy {
     if (-not $Wydania -or -not (Test-Path (Split-Path $Wydania -Qualifier))) { Write-Host "Brak dysku folderu wydań ($Wydania) – materiały nie skopiowane." -ForegroundColor Yellow; return }
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
-    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt | ForEach-Object { Copy-Item $_.FullName $dst -Force; (Get-Item (Join-Path $dst $_.Name)).LastWriteTime = Get-Date }
+    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $dst -Force; (Get-Item (Join-Path $dst $_.Name)).LastWriteTime = Get-Date }
     if (Test-Path "sklep\$Program\obrazy-sklep") {   # logo, grafiki i zrzuty ekranu – zawartość do obrazy-sklep (Copy-Item samego folderu przy istniejącym celu zagnieżdża go: obrazy-sklep\obrazy-sklep)
         Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $cel = Join-Path "$dst\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $cel) -Force | Out-Null; Copy-Item $_.FullName $cel -Force; (Get-Item $cel).LastWriteTime = Get-Date }   # data kopiowania - w folderze widać, że to świeże pliki
         if (Test-Path "$dst\obrazy-sklep\obrazy-sklep") { Remove-Item "$dst\obrazy-sklep\obrazy-sklep" -Recurse -Force }   # sprzątanie po dawnym zagnieżdżeniu

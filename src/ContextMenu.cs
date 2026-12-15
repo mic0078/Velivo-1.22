@@ -146,11 +146,10 @@ namespace Velivo
                         pip.CustomItemSelected += (a, b) => Dispatcher.InvokeAsync(async () => await StartPictureInPicture(tabForBlock));
                         add(pip);
                     }
-                    var tabForMobile = _current;
                     bool mobileNow = IsMobileSite(pageUrl);
                     var mob = _env.CreateContextMenuItem(MenuText(mobileNow ? L.T("🖥 Wróć do wersji komputerowej tej strony") : L.T("📱 Pokaż wersję telefonu tej strony")),
                         GlyphIcon(mobileNow ? "\uE7F4" : "\uE8EA"), CoreWebView2ContextMenuItemKind.Command);
-                    mob.CustomItemSelected += (a, b) => Dispatcher.InvokeAsync(() => SetMobileSite(tabForMobile, pageUrl, !mobileNow));
+                    mob.CustomItemSelected += (a, b) => Dispatcher.InvokeAsync(() => SetMobileSite(pageUrl, !mobileNow));
                     add(mob);
                     // tryb tej strony wprost: jasny / ciemny / nocny (jak przycisk na pasku)
                     var pm = CurrentPageMode();
@@ -194,8 +193,8 @@ namespace Velivo
                 if (Core != null && IsYoutubeLikeHost(MediaHost(Core.Source)))
                 {   // ▶ YouTube w odtwarzaczu Velivo - z Audio Balance, lektorem i VST3
                     var ytPlay = _env.CreateContextMenuItem(MenuText(L.T("▶ Odtwórz w Velivo")), GlyphIcon("\uE768"), CoreWebView2ContextMenuItemKind.Command);
-                    string ytUrl = Core.Source, ytTitle = Core.DocumentTitle;
-                    ytPlay.CustomItemSelected += (a, b) => Dispatcher.InvokeAsync(() => _ = PlayYtInVelivoAsync(ytUrl, ytTitle));
+                    string ytUrl = Core.Source;
+                    ytPlay.CustomItemSelected += (a, b) => Dispatcher.InvokeAsync(() => _ = PlayYtInVelivoAsync(ytUrl));
                     add(ytPlay);
                 }
                 var tools = _env.CreateContextMenuItem(MenuText(L.T("Narzędzia Velivo")), GlyphIcon("\uE90F"), CoreWebView2ContextMenuItemKind.Submenu);

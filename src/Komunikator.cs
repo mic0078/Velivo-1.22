@@ -881,7 +881,7 @@ namespace Velivo
             if (c.IsGroup) { m.Ok = true; KomGroupOut(c, m.Text, m.Mid); }   // 👥 do każdego z grupy osobno (jego kluczem)
             KomSave();
             if (c.IsGroup) return;
-            if (KomFirstUrl(m.Text) is string url) _ = KomPreviewThenDeliver(c, m, url); else KomDeliver(c, m);
+            KomDeliver(c, m);   // 🔗 bez podglądu linku (właściciel: samo łącze, bez zbędnych grafik) - wiadomość od razu
         }
 
         // 🛡 jak na telefonie (Ochrona.kt): link podrabiający znaną firmę albo prośba o kod BLIK, dane karty, kod z SMS-a - najczęstsze oszustwa na starszych osobach
@@ -895,15 +895,6 @@ namespace Velivo
             return KomScamAsks.Any(t.Contains) ? "💡 " + L.T("Prośba o kod, dane karty albo dopłatę? Zanim cokolwiek zrobisz, zadzwoń do tej osoby i upewnij się.") : null;
         }
 
-        // 🔗 podgląd linku jak w Signal: tytuł i opis strony pobiera nadawca i wysyła zaszyfrowane razem z wiadomością (odbiorca i pośrednik nie łączą się ze stroną)
-        static readonly System.Text.RegularExpressions.Regex KomUrlRx = new System.Text.RegularExpressions.Regex(@"(https?://|www\.)[^\s<>""]+[^\s<>"".,;:!?)\]]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        static string KomFirstUrl(string text) { var m = KomUrlRx.Match(text ?? ""); return !m.Success ? null : m.Value.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + m.Value : m.Value; }
-        async Task KomPreviewThenDeliver(KomContact c, KomMsg m, string url)
-        {
-            await Task.CompletedTask;   // 🔗 bez podglądu linku (właściciel: samo łącze, bez zbędnych grafik) - wiadomość od razu
-            KomDeliver(c, m);
-        }
-        static readonly System.Net.Http.HttpClient KomHttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(5) };
 
         // 👥 grupy (jak w Signal: bez serwera grup) - wiadomość do każdego członka osobno, z nazwą i składem grupy; u odbiorcy grupa tworzy się sama
         const string KomGroupTag = "\u0001velivo-grupa\n";
@@ -1998,7 +1989,7 @@ namespace Velivo
                         if (last.Mine) tb.Inlines.Add(new System.Windows.Documents.InlineUIContainer(KomStateIcon(KomState(last), pal.Dim, 12, new Thickness(0, 0, 4, -2))) { BaselineAlignment = BaselineAlignment.Center });
                         tb.Inlines.Add(new System.Windows.Documents.Run(KomOneLine(last.Text)) { FontSize = 12, Foreground = new SolidColorBrush(pal.Dim) });
                     }
-                    var pic = KomAvatarEl(c, on, 44, pal); pic.Margin = new Thickness(0, 0, 10, 0);   // 🖼 zdjęcie albo litera (zielona obwódka - w sieci)
+                    var pic = KomAvatarEl(c, on, 44); pic.Margin = new Thickness(0, 0, 10, 0);   // 🖼 zdjęcie albo litera (zielona obwódka - w sieci)
                     // po prawej: czas ostatniej wiadomości i zielone kółko z liczbą nieprzeczytanych (jak w WhatsApp)
                     var side = new StackPanel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                     if (last != null) side.Children.Add(new TextBlock { Text = KomWhen(last.Ts), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, Foreground = un > 0 ? green : new SolidColorBrush(pal.Dim) });
@@ -2073,7 +2064,7 @@ namespace Velivo
                 else
                 {
                     bool on = KomOnline(c.Id);
-                    var hav = KomAvatarEl(c, on, 36, pal); headPic.Content = hav;   // 🖼 zdjęcie profilowe rozmówcy (bez zdjęcia - litera)
+                    var hav = KomAvatarEl(c, on, 36); headPic.Content = hav;   // 🖼 zdjęcie profilowe rozmówcy (bez zdjęcia - litera)
                     header.Inlines.Add(new System.Windows.Documents.Run(c.Name));
                     headSub.Visibility = Visibility.Visible;
                     var dev = c.Own && !string.IsNullOrEmpty(c.Device) && c.Device != c.Name ? c.Device : "";   // urządzenie - tylko w podpowiedzi (pod nazwą sam stan, jak w WhatsApp)
@@ -2622,7 +2613,7 @@ namespace Velivo
 
         // 🖼 zdjęcie kontaktu albo kółko z pierwszą literą w stałym kolorze (jak w WhatsApp / Signal); zielona obwódka - w sieci
         static readonly Color[] KomAvatarColors = { Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x25, 0x63, 0xEB), Color.FromRgb(0x05, 0x96, 0x69), Color.FromRgb(0xD9, 0x77, 0x06), Color.FromRgb(0xDB, 0x27, 0x77), Color.FromRgb(0x08, 0x91, 0xB2), Color.FromRgb(0xDC, 0x26, 0x26), Color.FromRgb(0x65, 0xA3, 0x0D) };
-        Border KomAvatarEl(KomContact c, bool on, double size, KomPal pal)
+        Border KomAvatarEl(KomContact c, bool on, double size)
         {
             var b = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderThickness = new Thickness(2), BorderBrush = on ? new SolidColorBrush(Color.FromRgb(0x22, 0xC5, 0x5E)) : Brushes.Transparent };
             if (KomPhoto(c.Id) is string ph && KomAvatar(ph) is ImageSource av) b.Background = new ImageBrush(av) { Stretch = Stretch.UniformToFill };

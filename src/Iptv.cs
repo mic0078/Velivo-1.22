@@ -1143,7 +1143,7 @@ namespace Velivo
                 add(L.T("📅 Przypisz program TV…"), () => { if (AssignEpg(r.Ch, win)) { fillList(); fillEpg(); if (_iptvPl != null) ApplyEpgMap(_iptvPl); _iptvEpg = null; LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { fillList(); fillEpg(); }))); } }, r != null && _iptvEpg != null);   // w pamięci tylko kanały z listy - program nowo przypisanego doczytany w tle
                 menu.Items.Add(new Separator());
                 if (r != null && IsRecording(r.Ch.Url)) add(L.T("⏹ Zatrzymaj nagrywanie"), () => StopRecording(r.Ch.Url), true);
-                else add(L.T("⏺ Nagrywaj teraz"), () => RecordNow(r.Ch, win), r != null);
+                else add(L.T("⏺ Nagrywaj teraz"), () => RecordNow(r.Ch), r != null);
                 add(L.T("⏺ Zaplanuj nagrywanie…"), () => ScheduleDialog(r.Ch, win), r != null);
                 add(L.T("📅 Zaplanowane…"), () => ShowJobs(win), true);
                 add(L.T("🎞 Nagrania…"), () => ShowRecordings(win), true);
@@ -1164,7 +1164,7 @@ namespace Velivo
             DockPanel.SetDock(buttons, Dock.Right); bar.Children.Add(buttons);
             buttons.Children.Add(SmallButton(L.T("▶ Oglądaj"), play));
             buttons.Children.Add(SmallButton(L.T("⭐ Ulubiony"), toggleFav));
-            buttons.Children.Add(SmallButton(L.T("⏺ Nagrywaj"), () => { var r = list.SelectedItem as TvRow; if (r == null) return; if (IsRecording(r.Ch.Url)) StopRecording(r.Ch.Url); else RecordNow(r.Ch, win); }));
+            buttons.Children.Add(SmallButton(L.T("⏺ Nagrywaj"), () => { var r = list.SelectedItem as TvRow; if (r == null) return; if (IsRecording(r.Ch.Url)) StopRecording(r.Ch.Url); else RecordNow(r.Ch); }));
             buttons.Children.Add(SmallButton(L.T("📅 Zaplanowane"), () => ShowJobs(win)));
             buttons.Children.Add(SmallButton(L.T("📅 Program TV"), () => ShowEpgGuide(win, (list.SelectedItem as TvRow)?.Ch.Url)));
             buttons.Children.Add(SmallButton(L.T("🎞 Nagrania"), () => ShowRecordings(win)));

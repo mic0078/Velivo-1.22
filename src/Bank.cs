@@ -535,7 +535,7 @@ namespace Velivo
             sp.Children.Add(pass);
             var err = new TextBlock { Foreground = Brushes.Firebrick, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 340 };
             sp.Children.Add(err);
-            var ok = BankButtons(sp, w, L.T("Otwórz hasłem"));
+            var ok = BankButtons(sp, L.T("Otwórz hasłem"));
             bool result = false, busy = false;
             var hmacSalt = string.IsNullOrEmpty(c.HmacSalt) ? null : Convert.FromBase64String(c.HmacSalt);
 
@@ -689,7 +689,7 @@ namespace Velivo
                 b.Click += (s, e) => { chosen = slug; w.Close(); };
                 sp.Children.Add(b);
             }
-            BankButtons(sp, w, L.T("Anuluj")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Anuluj")).Click += (s, e) => w.Close();
             w.ShowDialog();
             return chosen;
         }
@@ -710,7 +710,7 @@ namespace Velivo
             sp.Children.Add(name);
             sp.Children.Add(new TextBlock { Text = L.T("Każdy profil ma własne hasło lub klucz, osobne logowania w bankach i osobne karty, banki, sklepy i notatki."), TextWrapping = TextWrapping.Wrap, MaxWidth = 340, Foreground = Brushes.Gray, Margin = new Thickness(0, 6, 0, 0) });
             string owner = null;
-            BankButtons(sp, w, L.T("Dalej")).Click += (s, e) => { if (!string.IsNullOrWhiteSpace(name.Text)) { owner = name.Text.Trim(); w.Close(); } };
+            BankButtons(sp, L.T("Dalej")).Click += (s, e) => { if (!string.IsNullOrWhiteSpace(name.Text)) { owner = name.Text.Trim(); w.Close(); } };
             name.Focus();
             w.ShowDialog();
             if (owner == null) return;
@@ -847,7 +847,7 @@ namespace Velivo
             };
             refresh();
 
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             bool saved = false;
             ok.Click += (s, e) =>
             {
@@ -1009,7 +1009,7 @@ namespace Velivo
             upd.Click += (a, b) => { int i = list.SelectedIndex; if (i < 0) { err.Text = L.T("Zaznacz kartę na liście."); return; } var k = read(); if (k == null) return; cards[i] = k; fillList(); };
             del.Click += (a, b) => { int i = list.SelectedIndex; if (i < 0) return; cards.RemoveAt(i); clearForm(); list.SelectedIndex = -1; fillList(); };
             newBtn.Click += (a, b) => { list.SelectedIndex = -1; clearForm(); };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 // wpisane, a niezapisane dane: zaznaczona karta -> zmiana, brak zaznaczenia -> nowa karta
@@ -1192,7 +1192,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
             sp.Children.Add(show);
             show.Checked += (a, b) => { foreach (var x in boxes) { x.Item1.Visibility = Visibility.Collapsed; x.Item2.Visibility = Visibility.Visible; } };
             show.Unchecked += (a, b) => { foreach (var x in boxes) { x.Item1.Visibility = Visibility.Visible; x.Item2.Visibility = Visibility.Collapsed; } };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 var cc = LoadBank(); if (cc == null || _bankKey == null) { w.Close(); return; }
@@ -1322,7 +1322,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
             sp.Children.Add(addr);
             var err = new TextBlock { Foreground = Brushes.Firebrick };
             sp.Children.Add(err);
-            var ok = BankButtons(sp, w, L.T("➕ Dodaj"));
+            var ok = BankButtons(sp, L.T("➕ Dodaj"));
             ok.Click += (s, e) =>
             {
                 string u = (addr.Text ?? "").Trim();
@@ -1373,7 +1373,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
         // Strona z listy bankowej otwarta w ZWYKLEJ karcie -> przypomnienie (raz na strone w tej sesji)
         void CheckBankSiteInNormalTab(BrowserTab tab, string url)
         {
-            CheckBankLookalike(tab, url);
+            CheckBankLookalike(url);
             if (tab != null && tab.Bank) { OfferBankFill(tab); return; }   // karta bankowa: asystent wypelniania danymi z bazy
             try
             {
@@ -2452,7 +2452,7 @@ draw();
                 };
                 sp.Children.Add(fromSheet);
             }
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 // wpisane, a niezapisane dane: zaznaczona pozycja -> zmiana, brak zaznaczenia -> nowa
@@ -2568,7 +2568,7 @@ draw();
                 ShowToast(L.T("📋 Skopiowano – schowek wyczyści się za 30 s"), null);
                 ClearClipboardLater(t);
             };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (s, e) =>
             {
                 // wpisana, a nie dodana notatka - dodajemy ja (albo zmieniamy zaznaczona) przy zapisie
@@ -2731,7 +2731,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
                 wrap.Children.Add(cell);
             }
             sp.Children.Add(wrap);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             ShowBankTool(w, "chars");
         }
 
@@ -2778,7 +2778,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
             }
             if (list.Items.Count == 0) list.Items.Add(L.T("(pusto)"));
             sp.Children.Add(list);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             w.ShowDialog();
         }
 
@@ -2849,7 +2849,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
             var copy = new Button { Content = L.T("📋 Kopiuj treść"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
             copy.Click += (s, e) => { var t = detail.Text ?? ""; if (t.Length == 0) return; try { Clipboard.SetText(t); } catch (Exception) { return; } ShowToast(L.T("📋 Skopiowano – schowek wyczyści się za 30 s"), null); ClearClipboardLater(t); };
             sp.Children.Add(copy);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             run(); q.Focus();
             ShowBankTool(w, "search");
         }
@@ -3124,7 +3124,7 @@ if(user){set(user,d.u);n++;}if(pw){set(pw,d.p);n++;}
             return d[a.Length, b.Length];
         }
 
-        void CheckBankLookalike(BrowserTab tab, string url)
+        void CheckBankLookalike(string url)
         {
             try
             {
@@ -3257,7 +3257,7 @@ if(user){set(user,d.u);n++;}if(pw){set(pw,d.p);n++;}
             return w;
         }
 
-        static Button BankButtons(StackPanel sp, Window w, string okText)
+        static Button BankButtons(StackPanel sp, string okText)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             var ok = new Button { Content = okText, IsDefault = true, MinWidth = 90, Padding = new Thickness(10, 4, 10, 4) };

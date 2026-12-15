@@ -71,7 +71,7 @@ namespace Velivo
                 WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
                 Topmost = true, ShowInTaskbar = false, ShowActivated = false, Width = S + 16, Height = S + 24, Title = "Velivo – " + c.Name
             };
-            var face = KomAvatarEl(c, KomOnline(c.Id), S, pal);   // zdjęcie albo litera, zielona obwódka - w sieci
+            var face = KomAvatarEl(c, KomOnline(c.Id), S);   // zdjęcie albo litera, zielona obwódka - w sieci
             face.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, Opacity = 0.45, ShadowDepth = 2 };
             var badgeT = new TextBlock { Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var badge = new Border { Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), CornerRadius = new CornerRadius(11), MinWidth = 22, Height = 22, Padding = new Thickness(5, 0, 5, 0),
@@ -120,7 +120,7 @@ namespace Velivo
             // zielona obwódka (w sieci) - co 30 s od nowa
             var tm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             bool lastOn = KomOnline(c.Id);
-            tm.Tick += (s, e) => { bool on = KomOnline(c.Id); if (on == lastOn) return; lastOn = on; var f2 = KomAvatarEl(c, on, S, pal); f2.Effect = face.Effect; grid.Children.Remove(face); face = f2; grid.Children.Insert(0, face); };
+            tm.Tick += (s, e) => { bool on = KomOnline(c.Id); if (on == lastOn) return; lastOn = on; var f2 = KomAvatarEl(c, on, S); f2.Effect = face.Effect; grid.Children.Remove(face); face = f2; grid.Children.Insert(0, face); };
             tm.Start();
             w.Closed += (s, e) => { tm.Stop(); _komBubbles.Remove(c.Id); _komBubbleSeen.Remove(c.Id); };
             _komBubbles[c.Id] = w; _komBubbleSeen[c.Id] = _komUnread.TryGetValue(c.Id, out var u0) ? u0 : 0;

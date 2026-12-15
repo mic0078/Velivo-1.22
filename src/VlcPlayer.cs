@@ -574,7 +574,7 @@ namespace Velivo
 
         // Odswiezenie z Jellyfin (przycisk 🔄 i samo co interwal): dane filmow, nowe filmy do biblioteki, raport niedostepnych;
         // askOwner != null - od razu pytanie o filmy usuniete z Jellyfin. Zwraca tekst dymka.
-        async System.Threading.Tasks.Task<string> JellyfinRefreshAsync(JellyfinConf jc, bool shared, bool tvView, Window askOwner)
+        async System.Threading.Tasks.Task<string> JellyfinRefreshAsync(JellyfinConf jc, bool tvView, Window askOwner)
         {
             var syncMsg = await System.Threading.Tasks.Task.Run(() => SyncJellyfin(jc, _ => { }));
             if (tvView || !File.Exists(JellyfinFilesFile)) return syncMsg;
@@ -1285,7 +1285,7 @@ namespace Velivo
                 var jc = LoadJellyfinConf();
                 if (jc == null || string.IsNullOrEmpty(jc.Url)) return;
                 ShowToast(L.T("🔄 Pobieram dane z Jellyfin…"), null);
-                try { ShowToast(await JellyfinRefreshAsync(jc, _libSharedView, _libTvView, win), null); fill(); }
+                try { ShowToast(await JellyfinRefreshAsync(jc, _libTvView, win), null); fill(); }
                 catch (Exception ex) { App.LogError(ex); ShowToast(L.T("⚠ Jellyfin: ") + ex.Message, null); }   // serwer wylaczony - zostaje lokalna baza
             }));
             buttons.Children.Add(SmallButton(L.T("🎞 Jellyfin…"), () => ShowJellyfinDialog(win)));
@@ -2668,7 +2668,7 @@ namespace Velivo
                     }
                 }
                 if (AbWinActive) { int ns = -1; try { if (lc.Cues.Count > 0 && mp.IsPlaying) ns = CueAt(lc.Cues, mp.Time) >= 0 ? 1 : 0; } catch (Exception) { } var nn = PilotNowName(); AbNapis(ns, nn.Name.Length == 0 ? "" : (nn.Kind == "tv" ? "📺 " : "🎬 ") + nn.Name); }   // 🎓 napis i tytuł dla SI Audio Balance
-                if (_settings.VlcLector && !muted) LectorTick(lc, mp, () => (int)vol.Value);
+                if (_settings.VlcLector && !muted) LectorTick(lc, mp);
             };
             lectorTimer.Start();
             // pamietanie napisow i sciezki dzwieku: dla tego filmu (biblioteka) i jako ostatni wybor dla kolejnych filmow
@@ -3159,7 +3159,7 @@ namespace Velivo
                             SaveIptv(IptvSt); _iptvJobsChanged?.Invoke(); showChannelsRefresh();
                         }, true);
                         if (IsRecording(ch.Url)) radd(L.T("⏹ Zatrzymaj nagrywanie"), () => { StopRecording(ch.Url); showChannelsRefresh(); }, true);
-                        else radd(L.T("⏺ Nagrywaj w tle"), () => RecordNow(ch, win), true);
+                        else radd(L.T("⏺ Nagrywaj w tle"), () => RecordNow(ch), true);
                         radd(L.T("⧉ Pokaż w PiP (podgląd)"), () => pipShow?.Invoke(ch), ch.Url != curUrl);
                         radd(L.T("✏ Edytuj kanał (nazwa, ikona)…"), () => EditChannel(ch, Window.GetWindow(overlay) ?? win, () => { showChannelsRefresh(); showInfo(false); }), true);
                         radd(L.T("📅 Program TV kanału"), () => ShowEpgGuide(Window.GetWindow(overlay) ?? win, ch.Url), true);
@@ -4021,7 +4021,7 @@ namespace Velivo
             var qTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             qTimer.Tick += (s, e) => updQuick(); qTimer.Start(); win.Closed += (s, e) => qTimer.Stop();
             mp.Playing += (s, e) => Dispatcher.BeginInvoke(guard(updQuick));
-            qRec.Click += (s, e) => { var c = qTvCh(); if (c != null) { RecordNow(c, win); updQuick(); } };
+            qRec.Click += (s, e) => { var c = qTvCh(); if (c != null) { RecordNow(c); updQuick(); } };
             qRecStop.Click += (s, e) =>
             {   // biezacy kanal, jedyne nagranie albo wybor z listy (gdy nagrywa sie kilka)
                 var c = qTvCh(); var recAll = IptvSt.Jobs.Where(x => x.Kind == "rec" && _recording.ContainsKey(x.Id)).ToList();
@@ -4497,7 +4497,7 @@ namespace Velivo
                     cm.Items.Add(RecMarginMenu());
                     var tvCh = _iptvPlaying[path];
                     if (IsRecording(path)) add(L.T("⏹ Zatrzymaj nagrywanie"), () => StopRecording(path), true);
-                    else add(L.T("⏺ Nagrywaj ten kanał"), () => RecordNow(tvCh, win), true);
+                    else add(L.T("⏺ Nagrywaj ten kanał"), () => RecordNow(tvCh), true);
                 }
                 if (path != null && !remote && file)
                 {

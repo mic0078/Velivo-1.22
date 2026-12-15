@@ -397,7 +397,7 @@ namespace Velivo
         }
 
         // co ~120 ms: nowa kwestia na ekranie -> czytamy ja (wolny lektor = pomijamy zalegle, czytamy biezaca)
-        async void LectorTick(Lector lc, LibVLCSharp.Shared.MediaPlayer mp, Func<int> volume)
+        async void LectorTick(Lector lc, LibVLCSharp.Shared.MediaPlayer mp)
         {
             if (lc.Cues.Count == 0)
             {   // 🗣 lektor włączony, a nie ma czego czytać - powód na ekranie raz na film (zamiast ciszy)

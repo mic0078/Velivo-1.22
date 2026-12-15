@@ -108,7 +108,7 @@ for line in sys.stdin:
             }
         }
 
-        async Task<bool> EnsureXttsAsync(PiperVoice v)
+        async Task<bool> EnsureXttsAsync()
         {
             if (XttsInstalled()) return true;
             if (_xtDownloading) { ShowToast(L.T("🔊 Trwa pobieranie głosu – chwilę…"), null); return false; }
@@ -191,7 +191,7 @@ for line in sys.stdin:
             _xtProc = null;
         }
 
-        async Task<string> XttsSynthesizeAsync(PiperVoice v, string text, double rate)
+        async Task<string> XttsSynthesizeAsync(PiperVoice v, string text)
         {
             var line = (text ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
             if (line.Length == 0 || !XttsInstalled()) return null;

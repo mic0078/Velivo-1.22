@@ -681,7 +681,7 @@ namespace Velivo
                 _jellyfinSyncing = true;
                 try
                 {
-                    var msg = await JellyfinRefreshAsync(c, false, false, null);
+                    var msg = await JellyfinRefreshAsync(c, false, null);
                     _libRefresh?.Invoke();
                     if (PendingRemovedFromJellyfin().Count > 0) ShowJellyfinRemoved();
                     else if (msg.StartsWith("🎬")) ShowToast(msg, null);

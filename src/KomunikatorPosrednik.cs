@@ -221,7 +221,7 @@ namespace Velivo
             lock (l) return l.Where(x => (string)x["mid"] != null).Select(x => ((string)x["mid"], KomCanon.Sha(x))).ToList();
         }
         // różnica w skrzynce u odbiorcy: prośba o listę (mid, skrót) do serwera, odpowiedź porównywana wiadomość po wiadomości
-        void KomFpAsk(string peer, IEnumerable<string> tos, IPAddress addr) => KomSrvReply(new JsonObject { ["t"] = "p2p-fpreq", ["id"] = _komId, ["tos"] = new JsonArray(tos.Select(x => (JsonNode)x).ToArray()) }, addr);
+        void KomFpAsk(IEnumerable<string> tos, IPAddress addr) => KomSrvReply(new JsonObject { ["t"] = "p2p-fpreq", ["id"] = _komId, ["tos"] = new JsonArray(tos.Select(x => (JsonNode)x).ToArray()) }, addr);
         void KomFpIn(string from, JsonNode p, IPAddress addr)
         {
             if ((string)p["t"] == "p2p-fpreq" && p["tos"] is JsonArray tos)
@@ -289,7 +289,7 @@ namespace Velivo
             var tp = si["fpPer"] as JsonObject; var diff = new List<string>(); var diffTo = new List<string>();
             foreach (var k in per.Select(x => x.Key).Union(tp?.Select(x => x.Key) ?? Enumerable.Empty<string>()).Distinct())
             { var a = (string)per[k] ?? "0/0/-"; var b = (string)tp?[k] ?? "0/0/-"; if (a != b) diffTo.Add(k); if (a != b) diff.Add((KomContactById(k)?.Name ?? k.Substring(0, 6)) + " tu " + a + ", tam " + b); }
-            if (diffTo.Count > 0) KomFpAsk(peer, diffTo, addr);
+            if (diffTo.Count > 0) KomFpAsk(diffTo, addr);
             KomDiag("PORÓWNANIE", "skrzynka", mine + " ≠ " + theirs, KomSrvTag(_komId), KomSrvTag(peer), "SKRZYNKA RÓŻNA od 3 min – tu " + m + " wiad. / " + f + " plików, tam " + (int?)si["fpM"] + " / " + (int?)si["fpF"] + "; różnice (wiad./pliki/odcisk): " + string.Join("; ", diff));
         }
         // 🗄 historia zdarzeń (dziennik przyjęć i doręczeń) - osobno od skrzynki: skrzynka = co teraz czeka, historia = wszystko, co się wydarzyło
@@ -1948,7 +1948,7 @@ namespace Velivo
             return b;
         }
         // 📬 Centrum serwera (pełne okno): skrzynka, osoby, dziennik skrzynki, błędy Velivo, informacje techniczne - tabele z sortowaniem (klik w nagłówek) i szukaniem
-        Button KomBoxButton(Window owner)
+        Button KomBoxButton()
         {
             var b = new Button { Content = "🛠 " + L.T("Panel administratora…"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
                 ToolTip = L.T("Wszystko o moich serwerach: stan, sterowanie, skrzynka, osoby, dzienniki, błędy") };
@@ -2863,7 +2863,7 @@ namespace Velivo
             var grid = new StackPanel { Margin = new Thickness(16), Children = {
                 on, _komRelaySummary,
                 new TextBlock { Text = L.T("Serwer przekazuje Twoje rozmowy, gdy Ty albo Twoje kontakty jesteście poza domem (dane komórkowe, inny kraj). Działa sam – nic nie trzeba ustawiać."), TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Opacity = 0.8 },
-                KomServerContactsButton(owner), KomBoxButton(owner), KomRegisterButton(), more, ok } };
+                KomServerContactsButton(owner), KomBoxButton(), KomRegisterButton(), more, ok } };
             var d = new Window { Title = L.T("🌍 Rozmowy poza domem"), SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = grid };
             KomStyle(d);
             KomRelayStatus();

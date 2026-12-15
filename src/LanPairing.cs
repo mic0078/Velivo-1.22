@@ -453,7 +453,7 @@ namespace Velivo
             if (_lanTx == null) return;
             var data = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(pkt));
             if (data.Length > 60000) return;
-            foreach (var target in LanTargets(pkt.t))
+            foreach (var target in LanTargets())
             {
                 try { _lanTx.Send(data, data.Length, new IPEndPoint(target, LanPort)); }
                 catch (Exception) { }

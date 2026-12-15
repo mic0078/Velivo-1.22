@@ -141,11 +141,11 @@ namespace Velivo
             _mostIn = _most.StandardInput.BaseStream;
             _mostOut = _most.StandardOutput.BaseStream;
             var proc = _most; var output = _mostOut;
-            Task.Run(() => ReadMost(proc, output));
+            Task.Run(() => ReadMost(output));
             return true;
         }
 
-        void ReadMost(Process proc, Stream output)
+        void ReadMost(Stream output)
         {
             try
             {

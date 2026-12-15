@@ -1263,7 +1263,7 @@ namespace Velivo
                     LanLog(L.T("Nie wysłano pakietu LAN: przekracza limit UDP (") + data.Length.ToString("N0") + " B).");
                     return;
                 }
-                foreach (var target in LanTargets(pkt.t))
+                foreach (var target in LanTargets())
                     _ = _lanTx.SendAsync(data, data.Length, new IPEndPoint(target, LanPort));
                 LanSlowly(_lanTx, data, LanSweep(pkt.t), LanPort);
                 _lanPacketsTx++;
@@ -1686,7 +1686,7 @@ namespace Velivo
         // rozgłoszenie + bezpośrednio: znane komputery (ostatnie 10 min) i - przy parowaniu oraz co 10 min przy „hello” (nie w trakcie odtwarzania) - każdy adres sieci /24.
         // Router bywa nie przepuszcza rozgłoszeń między Wi-Fi a kablem (HP na Wi-Fi 5G nie słyszał Ryzena na kablu) - pakiet wprost do adresu dochodzi.
         DateTime _lanSweepAt;
-        List<IPAddress> LanTargets(string t)
+        List<IPAddress> LanTargets()
         {
             var list = LanBroadcastTargets();
             try { foreach (var p in _lanPeers.Values.ToList()) if (DateTime.UtcNow - p.LastSeenUtc < TimeSpan.FromMinutes(10) && IPAddress.TryParse(p.Address, out var pa) && !list.Contains(pa)) list.Add(pa); } catch (Exception) { }   // lista zmieniana w innym wątku - bez niej tylko rozgłoszenie

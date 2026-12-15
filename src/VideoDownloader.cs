@@ -99,14 +99,14 @@ namespace Velivo
             ok.Click += (s, e) => { mode = best.IsChecked == true ? "best" : simple.IsChecked == true ? "simple" : m4a.IsChecked == true ? "m4a" : "mp3"; w.Close(); };
             w.ShowDialog();
             if (mode == null) return;
-            if (mode == "play") { _ = PlayYtInVelivoAsync(pageUrl, title); return; }
+            if (mode == "play") { _ = PlayYtInVelivoAsync(pageUrl); return; }
             if (folder != _settings.VideoDir) { _settings.VideoDir = folder; try { _settings.Save(DataDir); } catch (Exception) { } }
             _ = StartYtDlpAsync(pageUrl, mode, title, folder);
         }
 
         // ▶ YouTube w odtwarzaczu Velivo (Audio Balance, lektor, VST3): yt-dlp podaje adresy obrazu i dźwięku (do 1080p), VLC łączy je przy odtwarzaniu
         internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _ytAudio = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
-        async Task PlayYtInVelivoAsync(string pageUrl, string title)
+        async Task PlayYtInVelivoAsync(string pageUrl)
         {
             if (!await EnsureYtDlpAsync()) return;
             ShowToast(L.T("▶ Otwieram w odtwarzaczu Velivo…"), null);

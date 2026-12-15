@@ -362,7 +362,7 @@ namespace Velivo
             _ = Dispatcher.BeginInvoke(new Action(() =>
             {
                 string msg; bool ok = true;
-                try { msg = KomAdmRun(op, (string)c["arg"]); }
+                try { msg = KomAdmRun(op); }
                 catch (Exception ex) { ok = false; msg = ex.Message; }
                 if (msg == null) { ok = false; msg = "nieznane polecenie"; }
                 KomAdmLog(ok ? "WYKONANE" : "BŁĄD", cid, op, KomSrvTag(from), KomSrvTag(_komId), msg);
@@ -370,7 +370,7 @@ namespace Velivo
             }));
         }
         // wykonanie u siebie (wątek okna) - zwraca opis wyniku słowami
-        string KomAdmRun(string op, string arg)
+        string KomAdmRun(string op)
         {
             switch (op)
             {

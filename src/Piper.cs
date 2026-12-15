@@ -121,7 +121,7 @@ namespace Velivo
         async Task<bool> EnsurePiperAsync(PiperVoice v)
         {
             if (v.St != null) return await EnsureSupertonicAsync(v);
-            if (v.Xt != null) return await EnsureXttsAsync(v);
+            if (v.Xt != null) return await EnsureXttsAsync();
             if (PiperVoiceInstalled(v)) return true;
             if (_piperDownloading) { ShowToast(L.T("🔊 Trwa pobieranie głosu – chwilę…"), null); return false; }
             _piperDownloading = true;
@@ -200,7 +200,7 @@ namespace Velivo
         async Task<string> PiperSynthesizeAsync(PiperVoice v, string text, double rate, int steps = -1)
         {
             if (v.St != null) return await SupertonicSynthesizeAsync(v, text, rate, steps < 0 ? _settings.SupertonicSteps : steps);   // -1 = czytanie stron
-            if (v.Xt != null) return await XttsSynthesizeAsync(v, text, rate);
+            if (v.Xt != null) return await XttsSynthesizeAsync(v, text);
             int slot = steps < 0 ? 1 : 0;   // -1 = czytanie stron - własny proces, nie czeka na lektora
             var plock = _piperLocks[slot];
             if (slot == 0) await EngineWait(plock); else await plock.WaitAsync();
@@ -274,7 +274,7 @@ namespace Velivo
             try { await core.ExecuteScriptAsync("window.__velivoRead && window.__velivoRead.setExternal(" + (ok ? "true" : "false") + ")"); }
             catch (Exception) { return false; }
             if (!ok) return false;
-            if (!_piperDriven.Contains(core)) { _piperDriven.Add(core); _ = PiperDriveLoop(core, v); }
+            if (!_piperDriven.Contains(core)) { _piperDriven.Add(core); _ = PiperDriveLoop(core); }
             return true;
         }
 
@@ -288,7 +288,7 @@ namespace Velivo
             return JsonDocument.Parse(str).RootElement.Clone();
         }
 
-        async Task PiperDriveLoop(CoreWebView2 core, PiperVoice voice)
+        async Task PiperDriveLoop(CoreWebView2 core)
         {
             string cachedText = null; Task<string> cachedWav = null; PiperVoice cachedVoice = null;
             int idle = 0;

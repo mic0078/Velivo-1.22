@@ -469,7 +469,7 @@ namespace Velivo
             IptvTick();
         }
 
-        void RecordNow(IptvChannel ch, Window owner)
+        void RecordNow(IptvChannel ch)
         {
             if (!PremiumOk(L.T("⏺ Nagrywanie TV"))) return;
             // do konca audycji, ktora teraz leci (z zapasem); bez programu TV - 4 godziny

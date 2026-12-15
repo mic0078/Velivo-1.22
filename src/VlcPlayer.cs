@@ -4314,7 +4314,6 @@ namespace Velivo
                 var sur = new MenuItem { Header = L.T("Dźwięk 5.1 bez miksowania do stereo (zestaw kina domowego)"), IsCheckable = true, IsChecked = Surround51 };
                 sur.Click += (a, b) => { SetPref("dzwiek-51", sur.IsChecked ? "1" : "0"); restartPlayer(); };   // zmiana wyjscia dzwieku - odtwarzacz od nowa w tym samym miejscu
                 cm.Items.Add(sur);
-                if (Edycja.Premium)   // 💎 normalizacja i Audio Monitor - Premium
                 {
                     // stan od razu widac (ptaszek) i jednym kliknieciem wl./wyl. - ten sam przelacznik co ⏻ w widzecie
                     // 🎚 INTELIGENTNA NORMALIZACJA: włącz/wyłącz, tryb, intensywność i stan na żywo (wszystko działa od razu na dźwięk)
@@ -4515,7 +4514,6 @@ namespace Velivo
                                 savePos();
                                 var v = current != null ? current : new LibraryVideo { Path = path, Title = System.IO.Path.GetFileNameWithoutExtension(path) };
                                 v.Pos = mp.Time; v.Done = false;
-                                if (together && !PremiumOk(L.T("👥 Oglądaj razem"))) return;
                                 if (together) mp.Stop();   // oba komputery startuja razem z tego miejsca
                                 PlayFilmOn(v, p, together);
                             };

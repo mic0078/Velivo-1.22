@@ -14,6 +14,7 @@ namespace Velivo
         const int DniProby = 7;
         static Func<string, string> get; static Action<string, string> put;
         internal static volatile bool Kupione;
+        internal const bool Platne = false;   // ⭐ właściciel 2026-12-15: na razie wszystko bezpłatne (także w Microsoft Store) – wersje płatne później, osobno dla każdego programu; true = próba 7 dni i zakup w sklepie
         internal static bool Sklep => StartZWindows.Spakowany;
 
         internal static void Init(Func<string, string> g, Action<string, string> p)
@@ -29,13 +30,13 @@ namespace Velivo
                 return Math.Clamp(DniProby - (int)Math.Floor((DateTime.UtcNow - s).TotalDays), 0, DniProby);
             }
         }
-        internal static bool Ma => !Sklep || Kupione || DniZostalo > 0;
-        internal static bool Proba => Sklep && !Kupione && DniZostalo > 0;
+        internal static bool Ma => !Platne || !Sklep || Kupione || DniZostalo > 0;
+        internal static bool Proba => Platne && Sklep && !Kupione && DniZostalo > 0;
 
         // licencja z Microsoft Store (zakup, zwrot); bez połączenia zostaje ostatni znany stan
         internal static async Task Sprawdz()
         {
-            if (!Sklep) return;
+            if (!Platne || !Sklep) return;
             try
             {
                 var lic = await Windows.Services.Store.StoreContext.GetDefault().GetAppLicenseAsync();

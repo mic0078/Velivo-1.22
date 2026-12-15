@@ -23,7 +23,6 @@ namespace Velivo
         internal void ShowKanapa(string start = null)   // start: zakładka na wejście (np. "serwer" z przycisku Serwer w odtwarzaczu)
         {
             if (!Wariant.MaFilmy) { if (!Wariant.Odtworz()) ShowToast(L.T("Kanapa jest w programie Velivo Odtwarzacz – zainstaluj go, a otworzy się stąd."), null); return; }   // 🧩 Przeglądarka
-            if (!PremiumOk(L.T("🛋 Kanapa"))) return;
             if (_kanapa != null) { _kanapa.Activate(); if (start != null) _kanapaIdz?.Invoke(start); return; }
             var w = new Window
             {

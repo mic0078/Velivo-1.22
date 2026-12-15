@@ -282,7 +282,6 @@ namespace Velivo
         void PlayFilmOn(LibraryVideo v, LanPeerInfo peer, bool together)
         {
             if (NetIdx(peer.Id) != null) return;   // serwer przez internet nie odtwarza na sobie
-            if (together && !PremiumOk(L.T("👥 Oglądaj razem"))) return;
             // 🎞 film z serwera Jellyfin (pliku nie ma na tym komputerze) - drugi komputer bierze go z Jellyfin; wcześniej nic się nie działo
             var jf = File.Exists(v.Path) ? null : JellyfinStreamUrl(v.Path);
             if (!File.Exists(v.Path) && jf == null) { ShowToast(L.T("🎬 Nie ma tego filmu na tym komputerze ani w Jellyfin"), null); return; }
@@ -449,7 +448,6 @@ namespace Velivo
         // wybrany film z biblioteki drugiego komputera: prosimy o strumien (klucz powstaje dopiero teraz, na ten jeden film)
         void WantRemoteFilm(LanPeerInfo peer, LanFilmItem item, bool together)
         {
-            if (together && !PremiumOk(L.T("👥 Oglądaj razem"))) return;
             if (NetIdx(peer.Id) is int ni)   // 🌍 przez internet: film przez lokalnego pośrednika (szyfrowane połączenie z serwerem)
             {
                 if (together) { ShowToast(L.T("Oglądanie razem działa tylko w sieci domowej."), null); return; }

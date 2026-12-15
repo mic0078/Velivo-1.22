@@ -5,7 +5,6 @@ using System.Windows.Media;
 
 namespace Velivo
 {
-    static class Edycja { public const bool Premium = true; }   // program samodzielny: wtyczki VST3 zawsze dostępne
 
     // to, czego panel kompresora z Velivo (Silnik/AudioBalanceDynamicsUi.cs) potrzebuje od okna Velivo - tu z ustawień i silnika programu samodzielnego
     public partial class MainWindow

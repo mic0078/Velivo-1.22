@@ -21,7 +21,7 @@ namespace Velivo
         // onlyIfActive: start odtwarzacza - wtyczki wczytywane tylko, gdy łańcuch jest aktywny (wyłączony VST3 nie ładuje obcych bibliotek)
         static void VstLoad(bool onlyIfActive = false)
         {
-            if (_vstLoaded || !Edycja.Premium) return;   // 💎 VST3 - Premium (bezpłatne Velivo nie wczytuje wtyczek)
+            if (_vstLoaded) return;
             VstConf c = null;
             try { if (System.IO.File.Exists(VstFile)) c = JsonSerializer.Deserialize<VstConf>(System.IO.File.ReadAllText(VstFile)); } catch (Exception ex) { App.LogError(ex); }
             if (c == null) { _vstLoaded = true; return; }

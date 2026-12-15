@@ -32,9 +32,8 @@ WYGODA
 • Start z Windows i praca w tle przy zegarze.
 • Po polsku i po angielsku – program sam wybiera język według Windows.
 
-ZA DARMO I PREMIUM
-Za darmo: wyrównywanie głośności LUFS z Velivo Sonic, wybór celu i siły, widżet, przełącznik „Bez przetwarzania”.
-Premium (jednorazowy zakup, bez subskrypcji): FULL AUTO i SI, kompresor i wtyczki VST3, korektor i bardzo ciche nagrania, nagrywanie i poprawianie plików. Przez pierwsze 7 dni Premium działa za darmo.
+ZA DARMO
+Cały program jest bezpłatny: wyrównywanie głośności LUFS z Velivo Sonic, FULL AUTO i SI, kompresor i wtyczki VST3, korektor, bardzo ciche nagrania, nagrywanie i poprawianie plików, widżet.
 
 PRYWATNOŚĆ
 Dźwięk jest przetwarzany na bieżąco w pamięci komputera. Nic nie jest wysyłane do internetu, nie trzeba konta, SI uczy się tylko na Twoim komputerze.
@@ -103,9 +102,8 @@ CONVENIENCE
 • Starts with Windows and works in the background from the notification area.
 • English and Polish – chosen automatically from your Windows language.
 
-FREE AND PREMIUM
-Free: LUFS loudness levelling with Velivo Sonic, target and strength choice, widget, "No processing" switch.
-Premium (one-time purchase, no subscription): FULL AUTO and AI, compressor and VST3 plug-ins, equalizer and very quiet recordings, recording and processing files. Premium is free for the first 7 days.
+FREE
+The whole app is free: LUFS loudness levelling with Velivo Sonic, FULL AUTO and AI, compressor and VST3 plug-ins, equalizer, very quiet recordings, recording and processing files, widget.
 
 PRIVACY
 Audio is processed live in your computer's memory. Nothing is sent to the internet, no account is needed, and the AI learns only on your computer.
@@ -145,10 +143,6 @@ sound normalizer
 [Pricing and availability]
 Program: Free (za darmo).
 
-[Add-on – Premium (Manage add-ons → Create add-on)]
-Typ: Durable (trwały), Product ID: premium (dokładnie tak – program go szuka), okres: Forever, cena wg Twojej decyzji.
-Nazwa i opis dodatku: „Velivo Audio Balance Premium” – FULL AUTO i SI, kompresor i VST3, korektor i bardzo ciche nagrania, nagrywanie i pliki.
-
 [Privacy policy URL]
 https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html   (najpierw sprawdź, czy strona się otwiera)
 
@@ -162,7 +156,7 @@ Velivo Audio Balance is a desktop (WPF) loudness normalizer (EBU R128 / ITU-R BS
 - Velivo Sonic can be removed from all speakers at any time in the app: main window, next to the "Velivo Sonic AI" tab → "Remove Velivo Sonic" (asks first, then one Windows administrator prompt); Windows sound returns to how it was. Uninstalling the app from the Store does not run code, so this button is the way to detach the engine.
 - The built-in AI (speech / music / effects recognition) runs locally on the CPU in a separate low-priority thread; no model is downloaded and nothing is sent anywhere.
 - Audio is processed live in memory and never sent anywhere.
-Premium: the app is free; a one-time durable add-on (Product ID "premium") unlocks FULL AUTO, AI, compressor, VST3, equalizer, very quiet recordings, recording and file processing. All Premium features work for 7 days after first start, so testers can see everything.
+The app is completely free – no add-ons, no in-app purchases.
 To test: start the app and accept the UAC prompt, then play any audio (e.g. a YouTube video in a browser). The "CHANGE" tile and the desktop widget show the loudness correction; the "No processing / Processing" switch at the top of the main window passes the original sound for comparison.
 
 [Restricted capability justification – allowElevation]

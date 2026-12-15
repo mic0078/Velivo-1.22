@@ -112,7 +112,7 @@ namespace Velivo
             {
                 premTxt.Text = AbPremium.Proba ? string.Format(L.T("⭐ Premium – próba: zostało {0} dni"), AbPremium.DniZostalo) : "";
                 premTxt.Visibility = premTxt.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                premBtn.Visibility = AbPremium.Sklep && !AbPremium.Kupione ? Visibility.Visible : Visibility.Collapsed;
+                premBtn.Visibility = AbPremium.Platne && AbPremium.Sklep && !AbPremium.Kupione ? Visibility.Visible : Visibility.Collapsed;
             }
             foreach (var z in zamki) z.Visibility = ma ? Visibility.Collapsed : Visibility.Visible;
             if (ma != premOst) { premOst = ma; if (!ma && eng.Rec != null) ToggleRec(); Apply(); }
@@ -132,7 +132,7 @@ namespace Velivo
         // okno zakupu: co daje Premium i zakup w Microsoft Store
         void PremiumOkno()
         {
-            if (!AbPremium.Sklep) return;
+            if (!AbPremium.Platne || !AbPremium.Sklep) return;
             var w = new Window { Title = "Velivo Audio Balance Premium", Owner = win, Topmost = win?.Topmost == true, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var p = new StackPanel { Margin = new Thickness(18), MaxWidth = 480 };
             p.Children.Add(new TextBlock { Text = "⭐ Velivo Audio Balance Premium", Foreground = Fg, FontSize = 16, FontWeight = FontWeights.SemiBold });

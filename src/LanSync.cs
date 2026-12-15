@@ -954,7 +954,6 @@ namespace Velivo
                 try { pilot = DecryptLanBlob<LanPilotCmd>(pkt); }
                 catch (Exception) { return; }
                 if (pilot == null) return;
-                if (!Edycja.Premium) { var ph = pkt.id; var ep = remote; await Dispatcher.InvokeAsync(() => PilotBezPremium(ph, ep)); return; }   // 💎 Pilot - Premium: telefon dostaje powód słowami zamiast „niedostępny"
             }
             else if (pkt.t == "tab")
             {

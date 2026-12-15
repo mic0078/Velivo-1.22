@@ -402,7 +402,6 @@ namespace Velivo
         {
             if (AbWinOkno()) return;
             ShowToast(L.T("🎚 Zainstaluj Velivo Audio Balance for Windows (pakiet Velivo) – on poprawia dźwięk filmów"), null); return;
-            if (!Edycja.Premium) { ShowToast(L.T("💎 Audio Balance i Audio Monitor są w Velivo Premium"), null); return; }
             if (_abWin != null) { _abWin.Show(); if (_abWin.WindowState == WindowState.Minimized) _abWin.WindowState = WindowState.Normal; _abWin.Activate(); _abTimer?.Start(); return; }
             AbLoadSettings();
             var bg = Velivo.VelivoTlo.Tlo(); var fg = AbFg; var dim = AbDim;
@@ -878,7 +877,6 @@ namespace Velivo
         internal void ShowAbDesk(bool onlyV = false)
         {
             return;   // 🎚 stary widżet usunięty - widżet ma Velivo Audio Balance for Windows (stare ustawienie nie otwiera ich przy starcie)
-            if (!Edycja.Premium) return;   // 💎 widżety Audio Balance - Premium
             if (AbWindowsZainstalowany()) { _abDesk?.Close(); _abDeskV?.Close(); return; }   // jest Velivo Audio Balance for Windows - na pulpicie tylko jego nowy widżet (bez starego „V” obok)
             var cur0 = onlyV ? _abDeskV : _abDesk;
             if (cur0 != null) { cur0.Show(); cur0.Activate(); return; }

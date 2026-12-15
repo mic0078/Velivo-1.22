@@ -547,7 +547,7 @@ namespace Velivo
             ownBtn.HorizontalAlignment = HorizontalAlignment.Left; ownBtn.Margin = new Thickness(0, 0, 0, 4);
             ownBtn.ToolTip = L.T("Wybierz nagranie WAV 6–30 s czystej mowy (bez muzyki i szumu) – XTTS będzie czytać tym głosem. Tylko własny głos albo za zgodą osoby.");
             root.Children.Add(ownBtn);
-            var recBtn = SmallButton(L.T("🎤 Nagraj mój głos (mikrofon)…"), () => { if (PremiumOk(L.T("🎤 Mój głos (XTTS)"))) RecordXttsOwnVoice(win); });
+            var recBtn = SmallButton(L.T("🎤 Nagraj mój głos (mikrofon)…"), () => RecordXttsOwnVoice(win));
             recBtn.HorizontalAlignment = HorizontalAlignment.Left; recBtn.Margin = new Thickness(0, 0, 0, 4);
             recBtn.ToolTip = L.T("Nagraj 15–30 s swojego głosu prosto w Velivo – XTTS będzie nim czytać. Czytaj pokazany tekst spokojnie, w cichym pokoju.");
             root.Children.Add(recBtn);

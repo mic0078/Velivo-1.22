@@ -274,12 +274,19 @@ namespace VelivoGlukoza
         }
         static void Otworz(string f) { try { if (f.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) Process.Start("explorer.exe", "/select,\"" + f + "\""); else Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); } catch (Exception ex) { Dane.Log("otwieranie: " + ex.Message); } }
 
+        // CSV: każda komórka w cudzysłowie - spacja („Waga (kg)”, „insulina szybka”) ani średnik nie rozbijają kolumn (LibreOffice dzieli też po spacji)
+        internal static string CsvWiersz(params string[] k) => string.Join(";", k.Select(x => "\"" + (x ?? "").Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"")) + "\r\n";
         static string Csv(List<Dane.Odczyt> p, List<Wpis> wp)
         {
-            var sb = new StringBuilder(); sb.Append(T("Data;Godzina;mmol/L;mg/dL;Trend")).Append("\r\n");
-            void Wp(Wpis w) => sb.Append(w.Ts.ToString("yyyy-MM-dd")).Append(';').Append(w.Ts.ToString("HH:mm")).Append(';').Append(RodzajWpisu(w).Substring(2).Trim()).Append(';').Append((w.Nazwa ?? "").Replace(';', ',')).Append(';').Append(OpisWpisu(w).Replace(';', ',')).Append(';').Append((w.Notatka ?? "").Replace(';', ',')).Append("\r\n");
-            if (wp.Count > 0) { sb.Append("\r\n").Append(T("Wpisy;;;;;")).Append("\r\n").Append(T("Data;Godzina;Rodzaj;Nazwa;Wartość;Notatka")).Append("\r\n"); foreach (var w in wp.OrderBy(x => x.Ts)) Wp(w); sb.Append("\r\n").Append(T("Odczyty;;;;")).Append("\r\n").Append(T("Data;Godzina;mmol/L;mg/dL;Trend")).Append("\r\n"); }
-            foreach (var o in p) sb.Append(o.Ts.ToString("yyyy-MM-dd")).Append(';').Append(o.Ts.ToString("HH:mm")).Append(';').Append(Mmol(o.Mg).ToString("0.0", Kul)).Append(';').Append(Math.Round(o.Mg).ToString(CultureInfo.InvariantCulture)).Append(';').Append(Strzalka(o.Trend)).Append("\r\n");
+            var sb = new StringBuilder(); string[] Kol(string t) => T(t).Split(';');
+            if (wp.Count > 0)
+            {
+                sb.Append(CsvWiersz(T("Wpisy"))).Append(CsvWiersz(Kol("Data;Godzina;Rodzaj;Nazwa;Wartość;Notatka")));
+                foreach (var w in wp.OrderBy(x => x.Ts)) sb.Append(CsvWiersz(w.Ts.ToString("yyyy-MM-dd"), w.Ts.ToString("HH:mm"), RodzajWpisu(w).Substring(2).Trim(), w.Nazwa, OpisWpisu(w), w.Notatka));
+                sb.Append("\r\n").Append(CsvWiersz(T("Odczyty")));
+            }
+            sb.Append(CsvWiersz(Kol("Data;Godzina;mmol/L;mg/dL;Trend")));
+            foreach (var o in p) sb.Append(CsvWiersz(o.Ts.ToString("yyyy-MM-dd"), o.Ts.ToString("HH:mm"), Mmol(o.Mg).ToString("0.0", Kul), Math.Round(o.Mg).ToString(CultureInfo.InvariantCulture), Strzalka(o.Trend)));
             return sb.ToString();
         }
 

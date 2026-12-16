@@ -175,11 +175,11 @@ namespace VelivoGlukoza
             var d = new Microsoft.Win32.SaveFileDialog { Title = T("Zapisz wagę i ciśnienie"), FileName = T("waga i ciśnienie ") + DateTime.Now.ToString("yyyy-MM-dd") + ".csv", Filter = "CSV|*.csv", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
             if (d.ShowDialog(wc) != true) return;
             var sb = new StringBuilder(); var ci = CultureInfo.InvariantCulture;
-            sb.AppendLine(T("Data;Godzina;Rodzaj;Waga (kg);Skurczowe;Rozkurczowe;Tętno;Notatka"));
+            sb.Append(CsvWiersz(T("Data;Godzina;Rodzaj;Waga (kg);Skurczowe;Rozkurczowe;Tętno;Notatka").Split(';')));
             foreach (var w in wag.Concat(cis).OrderBy(x => x.Ts))
-                sb.AppendLine(string.Join(";", w.Ts.ToString("yyyy-MM-dd", ci), w.Ts.ToString("HH:mm", ci), w.Rodzaj == "waga" ? T("waga") : T("ciśnienie"),
-                    w.Rodzaj == "waga" ? w.Wart.ToString("0.0", ci) : "", w.Rodzaj == "cisnienie" ? w.Wart.ToString("0", ci) : "", w.Rodzaj == "cisnienie" ? w.Wart2.ToString("0", ci) : "",
-                    w.Rodzaj == "cisnienie" && w.Wart3 > 0 ? w.Wart3.ToString("0", ci) : "", (w.Notatka ?? "").Replace(";", ",").Replace("\n", " ")));
+                sb.Append(CsvWiersz(w.Ts.ToString("yyyy-MM-dd", ci), w.Ts.ToString("HH:mm", ci), w.Rodzaj == "waga" ? T("waga") : T("ciśnienie"),
+                    w.Rodzaj == "waga" ? w.Wart.ToString("0.0", Kul) : "", w.Rodzaj == "cisnienie" ? w.Wart.ToString("0", ci) : "", w.Rodzaj == "cisnienie" ? w.Wart2.ToString("0", ci) : "",
+                    w.Rodzaj == "cisnienie" && w.Wart3 > 0 ? w.Wart3.ToString("0", ci) : "", w.Notatka));
             try { File.WriteAllText(d.FileName, sb.ToString(), new UTF8Encoding(true)); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.IO.Path.GetDirectoryName(d.FileName)) { UseShellExecute = true }); }
             catch (Exception ex) { MessageBox.Show(wc, T("Nie udało się zapisać pliku: ") + ex.Message, "Velivo Glucose Monitor", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }

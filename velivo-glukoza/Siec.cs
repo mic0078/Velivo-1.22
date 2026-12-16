@@ -17,12 +17,15 @@ namespace VelivoGlukoza
     // Tylko komputery sparowane kluczem sieci domowej Velivo (ten sam co Pilot i synchronizacja), TCP 41950 w sieci domowej,
     // obie strony dowodzą znajomości klucza (wyzwanie HMAC), dane szyfrowane AES-256 + HMAC; brak klucza = nic nie robi.
     // Wymiana godzinami: wysyłam, ile odczytów mam w każdej godzinie 90 dni, drugi odsyła tylko godziny, w których ma ich więcej.
-    // W wersji ze sklepu Microsoft wyłączone (program w pakiecie bez nasłuchu w sieci) - sprawdzane przy starcie, nie stałą budowy (VELIVO_SKLEP jest w każdej budowie).
+    // Także w wersji ze sklepu Microsoft (jak Velivo Schowek, który przeszedł certyfikację): klucz Velivo albo klucz z parowania w Velivo Schowek.
     static class Siec
     {
         internal const int Port = 41950;
-        static byte[] kAuth, kAes, kMac; static DateTime kluczZ;
-        static readonly string PlikKlucza = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Dane", "lan-sync-key.dpapi");
+        static byte[] kAuth, kAes, kMac; static DateTime kluczZ; static string kluczPlik;
+        // klucz grupy: z parowania sieci domowej Velivo, a bez Velivo - z parowania w Velivo Schowek (ta sama grupa moich komputerów)
+        static readonly (string plik, string entropia)[] Klucze = {
+            (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Dane", "lan-sync-key.dpapi"), "Velivo.LanSyncKey.v1"),
+            (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Schowek", "klucz.dpapi"), "Velivo.Schowek.Klucz.v1") };
         internal static event Action Uzupelniono;   // nowe odczyty z innego komputera - okno odświeża wykres
         static readonly HashSet<string> Rozmowcy = new HashSet<string>();
         // 🏠 lustro (wpisy, przypomnienia, usunięte): paczka i scalenie w wątku okna (ustawia App)
@@ -30,20 +33,22 @@ namespace VelivoGlukoza
         static readonly AutoResetEvent zmiana = new AutoResetEvent(false);
         internal static void Zmiana() => zmiana.Set();   // zmiana u mnie - wyślij moim komputerom od razu (po 3 s, zbiera kilka zmian naraz)
 
-        // klucz sieci domowej Velivo (zapisany przez Velivo / Odtwarzacz przy parowaniu, DPAPI konta) - ponownie z dysku po zmianie pliku
+        // klucz grupy moich komputerów (DPAPI konta) - ponownie z dysku po zmianie pliku; brak = wymiana nic nie robi
         static bool Klucz()
         {
-            try
-            {
-                if (!File.Exists(PlikKlucza)) { kAuth = null; return false; }
-                var t = File.GetLastWriteTimeUtc(PlikKlucza); if (kAuth != null && t == kluczZ) return true;
-                var k = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(PlikKlucza), Encoding.UTF8.GetBytes("Velivo.LanSyncKey.v1"), DataProtectionScope.CurrentUser)).Trim();
-                if (Encoding.UTF8.GetByteCount(k) < 24) { kAuth = null; return false; }
-                byte[] m; using (var d = new Rfc2898DeriveBytes(k, Encoding.UTF8.GetBytes("Velivo LAN sync v1"), 250000, HashAlgorithmName.SHA256)) m = d.GetBytes(64);
-                byte[] H(string s) { using (var h = new HMACSHA256(m)) return h.ComputeHash(Encoding.UTF8.GetBytes(s)); }
-                kAuth = H("glukoza-auth"); kAes = H("glukoza-aes"); kMac = H("glukoza-mac"); kluczZ = t; return true;
-            }
-            catch (Exception ex) { Dane.Log("sieć: klucz - " + ex.Message); kAuth = null; return false; }
+            foreach (var (plik, ent) in Klucze)
+                try
+                {
+                    if (!File.Exists(plik)) continue;
+                    var t = File.GetLastWriteTimeUtc(plik); if (kAuth != null && t == kluczZ && plik == kluczPlik) return true;
+                    var k = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(plik), Encoding.UTF8.GetBytes(ent), DataProtectionScope.CurrentUser)).Trim();
+                    if (Encoding.UTF8.GetByteCount(k) < 24) continue;
+                    byte[] m; using (var d = new Rfc2898DeriveBytes(k, Encoding.UTF8.GetBytes("Velivo LAN sync v1"), 250000, HashAlgorithmName.SHA256)) m = d.GetBytes(64);
+                    byte[] H(string s) { using (var h = new HMACSHA256(m)) return h.ComputeHash(Encoding.UTF8.GetBytes(s)); }
+                    kAuth = H("glukoza-auth"); kAes = H("glukoza-aes"); kMac = H("glukoza-mac"); kluczZ = t; kluczPlik = plik; return true;
+                }
+                catch (Exception ex) { Dane.Log("sieć: klucz - " + ex.Message); }
+            kAuth = null; return false;
         }
 
         static byte[] Hm(byte[] k, params byte[][] cz) { using (var h = new HMACSHA256(k)) { foreach (var c in cz) h.TransformBlock(c, 0, c.Length, null, 0); h.TransformFinalBlock(new byte[0], 0, 0); return h.Hash; } }
@@ -80,13 +85,10 @@ namespace VelivoGlukoza
         static Dictionary<string, int> Godziny(List<Dane.Odczyt> l) => l.GroupBy(x => x.Ts.ToString("yyyy-MM-ddTHH", CultureInfo.InvariantCulture)).ToDictionary(g => g.Key, g => g.Count());
         static List<Dane.Odczyt> Moje() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1));
 
-        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int len, StringBuilder name);
-        static bool ZeSklepu() { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE (zwykła instalacja)
 
         // --- serwer: odpowiada sparowanym komputerom ---
         internal static void Start()
         {
-            if (ZeSklepu()) return;
             new Thread(() =>
             {
                 TcpListener l = null;

@@ -71,6 +71,21 @@ namespace VelivoGlukoza
             if (Dane.Get("widzet") != "0") Widzet();
             if (!autostart) Pokaz();
             Zegar();
+#if !VELIVO_SKLEP
+            Siec.Uzupelniono += () => Dispatcher.BeginInvoke(new Action(PoUzupelnieniu)); Siec.Start();   // 🏠 moje komputery uzupełniają sobie historię
+#endif
+        }
+
+        // nowe odczyty spoza zwykłego odczytu (dziennik LibreLinkUp, inny mój komputer): wykres 24 h i otwarta historia od nowa z pliku
+        async void PoUzupelnieniu()
+        {
+            try
+            {
+                var d = await Task.Run(() => Dane.Historia(TimeSpan.FromHours(24)));
+                wykres = wykres.Concat(d.Where(x => !wykres.Any(y => Math.Abs((y.Ts - x.Ts).TotalMinutes) < 1))).OrderBy(x => x.Ts).ToList(); Rysuj();
+                if (hist != null) { var l = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); if (hist != null) { histWsz = l; HistPokaz(); } }
+            }
+            catch (Exception ex) { Dane.Log("uzupełnianie: " + ex.Message); }
         }
 
         void Zegar()
@@ -98,12 +113,7 @@ namespace VelivoGlukoza
                     {
                         dziennikNast = DateTime.Now.AddHours(1);
                         var dz = await Task.Run(() => libre.Dziennik());
-                        if (dz != null && dz.Count > 0 && await Task.Run(() => Dane.DopiszHistorie(dz)) > 0)
-                        {
-                            var nowe = dz.Where(x => x.Ts > DateTime.Now.AddHours(-24) && !wykres.Any(y => Math.Abs((y.Ts - x.Ts).TotalMinutes) < 1)).ToList();
-                            if (nowe.Count > 0) { wykres = wykres.Concat(nowe).OrderBy(x => x.Ts).ToList(); Rysuj(); }
-                            if (hist != null) { var l = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); if (hist != null) { histWsz = l; HistPokaz(); } }
-                        }
+                        if (dz != null && dz.Count > 0 && await Task.Run(() => Dane.DopiszHistorie(dz)) > 0) PoUzupelnieniu();
                     }
                 }
             }

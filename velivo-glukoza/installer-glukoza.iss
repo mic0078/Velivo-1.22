@@ -40,9 +40,12 @@ pl.Auto=Uruchamiaj z Windows (ikona przy zegarze i widżet)
 en.Auto=Start with Windows (tray icon and widget)
 pl.RunApp=Otwórz Velivo Glucose Monitor
 en.RunApp=Open Velivo Glucose Monitor
+pl.Firewall=Pozwól moim komputerom uzupełniać sobie historię odczytów w sieci domowej (zapora Windows – kliknij „Tak”)
+en.Firewall=Let my computers fill in each other's reading history on the home network (Windows Firewall – click "Yes")
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Auto}"
+Name: "firewall"; Description: "{cm:Firewall}"
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -78,6 +81,14 @@ begin
     Sleep(300);
   end;
   Sleep(300);
+end;
+
+// 🛡 zapora: odczyty tylko dla moich sparowanych komputerów (klucz Velivo) - jedno „Tak” przy instalacji
+procedure CurStepChanged(CurStep: TSetupStep);
+var ResultCode: Integer;
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('firewall') then
+    ShellExec('runas', ExpandConstant('{cmd}'), '/c "netsh advfirewall firewall delete rule name="VelivoGlukoza.exe - Velivo" & netsh advfirewall firewall add rule name="VelivoGlukoza.exe - Velivo" dir=in action=allow program="' + ExpandConstant('{app}\VelivoGlukoza.exe') + '" protocol=TCP localport=41950 enable=yes profile=any"', '', SW_HIDE, ewNoWait, ResultCode);
 end;
 
 #define OdFoldery "Glucose Monitor"

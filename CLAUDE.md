@@ -101,7 +101,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 **Sieć i serwery**
 * Moje serwery = jedna całość: każdy obsługuje każdego użytkownika w imieniu serwera, który ten zna (alias), także przy wyłączonym; wiedza infrastruktury wszystkimi drogami (dom i łącze serwerów), natychmiast po zmianie, zegar tylko jako zapas. Nie pytaj o to – rób.
 * Serwer wybieraj „ten, który działa” (nie `FirstOrDefault`). Tunel/plik tym samym adresem i portem co żywe połączenie. Pakiet przekazany (fwd, 127.0.0.1) ≠ adres nadawcy.
-* Porty: 41916 Pilot TCP, 41917 filmy, 41918 komunikator, 41919 dom/synchronizacja/Szybki Dostęp (TCP i UDP), 41920–41929 pośrednik (41917–41919 zabronione dla serwera), 41930 API, 41940 Serwer filmów, 41941–41949 Schowek. Zmiana portu = stary dalej działa; serwer pamięta dawne porty (UPnP).
+* Porty: 41916 Pilot TCP, 41917 filmy, 41918 komunikator, 41919 dom/synchronizacja/Szybki Dostęp (TCP i UDP), 41920–41929 pośrednik (41917–41919 zabronione dla serwera), 41930 API, 41940 Serwer filmów, 41941–41949 Schowek, 41950 Glucose Monitor (wymiana historii między moimi komputerami). Zmiana portu = stary dalej działa; serwer pamięta dawne porty (UPnP).
 * Nie polegaj na samych rozgłoszeniach (też wprost i /24, nie co minutę – psuło TV). Odbite UDP: SIO_UDP_CONNRESET.
 * Kill Switch / VPN: zawsze cała droga ruchu w domu (LLMNR/mDNS, wagi WFP, reguły WireGuard 0/0 → połówki); nigdy sterowników sieci bez sprawdzonego odinstalowania (sesja dynamiczna WFP). Android „Blokuj połączenia bez VPN” odcina sieć domową – ograniczenie systemu.
 * „W domu nie działa, na hotspocie tak” – najpierw filtry operatora/routera (DNS, przyspieszenie sprzętowe GL.iNet psuje hairpin – używać programowego).

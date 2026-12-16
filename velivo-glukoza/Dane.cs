@@ -84,7 +84,7 @@ namespace VelivoGlukoza
         static HashSet<string> znane;
         internal static int DopiszHistorie(IEnumerable<Odczyt> l)
         {
-            try
+            lock (Zamek) try   // całość pod blokadą: odczyt, dziennik LibreLinkUp i inne komputery dopisują z różnych wątków
             {
                 if (znane == null) { znane = new HashSet<string>(); foreach (var o in Historia(TimeSpan.FromDays(3650))) znane.Add(o.Ts.ToString("yyyy-MM-ddTHH:mm")); }
                 var sb = new StringBuilder(); int n = 0;

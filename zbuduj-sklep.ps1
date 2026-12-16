@@ -19,6 +19,23 @@ function Materialy {
         if (Test-Path "$dst\obrazy-sklep\obrazy-sklep") { Remove-Item "$dst\obrazy-sklep\obrazy-sklep" -Recurse -Force }   # sprzątanie po dawnym zagnieżdżeniu
     }
     Write-Host "Opisy i obrazy: $dst" -ForegroundColor Green
+    WersjaDoSklepu
+}
+
+# 📦 „Velivo wersje do sklepu\<Program>” (właściciel 2026-12-16: „zawsze jak powiem wersja do sklepu – tu aktualne”): po każdej budowie dla sklepu
+#    ostatnia paczka .msix (starsze usunięte – tylko aktualna), instalator .exe programu z 1.24, opisy i obrazy
+function WersjaDoSklepu {
+    if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy') { return }   # same materiały wstępne (test) - to jeszcze nie wersja do sklepu
+    $arch = Join-Path (Split-Path $Wydania -Parent) "Velivo wersje do sklepu\$Program"; New-Item -ItemType Directory "$arch\obrazy-sklep" -Force | Out-Null
+    $src = Join-Path $Wydania "Sklep\$Program"
+    $m = Get-ChildItem "$src\*.msix" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($m) { Get-ChildItem "$arch\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne $m.Name | Remove-Item -Force; Copy-Item $m.FullName $arch -Force }
+    else { Write-Host "Brak paczki .msix w $src – zbuduj ją: .\zbuduj-sklep.ps1 -Program $Program" -ForegroundColor Yellow }
+    $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$Program*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
+    Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $arch -Force }
+    if (Test-Path "sklep\$Program\obrazy-sklep") { Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $c = Join-Path "$arch\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $c) -Force | Out-Null; Copy-Item $_.FullName $c -Force } }
+    Write-Host "Wersja do sklepu (aktualna): $arch" -ForegroundColor Green
 }
 if ($Materialy) { Materialy; return }
 if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }

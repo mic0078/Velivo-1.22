@@ -71,6 +71,7 @@ namespace VelivoGlukoza
             if (Dane.Get("widzet") != "0") Widzet();
             if (!autostart) Pokaz();
             Zegar();
+            Siec.Pakiet = () => (string)Dispatcher.Invoke(new Func<string>(LustroPakiet)); Siec.Scal = j => (bool)Dispatcher.Invoke(new Func<bool>(() => LustroScal(j)));
             Siec.Uzupelniono += () => Dispatcher.BeginInvoke(new Action(PoUzupelnieniu)); Siec.Start();   // 🏠 moje komputery uzupełniają sobie historię
         }
 

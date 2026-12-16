@@ -53,13 +53,22 @@ namespace VelivoGlukoza
         // stan dawki: „rrrr-mm-dd gg:mm|p|gg:mm” = przyjęta (o której), „…|s” = pominięta, „…|u” = godzina dodana, gdy już minęła (od jutra); dawny zapis: sama data = cały dzień
         internal static string[] Stan(string zrobione, DateTime occ) { foreach (var x in (zrobione ?? "").Split(';')) { var a = x.Split('|'); if (a[0] == Klucz(occ) || a[0] == occ.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) return a; } return null; }
         // zapis stanu dawki: zastępuje poprzedni dla tej godziny, starsze niż 3 dni usuwa
+        // 🏠 lustro: potwierdzenia dawek z dwóch komputerów razem (każda dawka raz - pierwszy zapis wygrywa), ostatnie 3 dni jak w Zrob
+        internal static string ZrobScal(string a, string b, DateTime teraz)
+        {
+            var gr = teraz.Date.AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); var klucze = new HashSet<string>(); var wyn = new List<string>();
+            foreach (var x in (a ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Concat((b ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)))
+                if (string.CompareOrdinal(x, gr) >= 0 && klucze.Add(x.Split('|')[0])) wyn.Add(x);
+            return wyn.Count == 0 ? null : string.Join(";", wyn.OrderBy(x => x, StringComparer.Ordinal));
+        }
         internal static string Zrob(string zrobione, DateTime occ, string jak, DateTime teraz) { var gr = teraz.Date.AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); return string.Join(";", (zrobione ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Where(x => string.CompareOrdinal(x, gr) >= 0 && x.Split('|')[0] != Klucz(occ)).Concat(new[] { Klucz(occ) + "|" + jak + (jak == "p" ? "|" + teraz.ToString("HH:mm", CultureInfo.InvariantCulture) : "") })); }
 
         // 📡 sensor: koniec pracy i dzień pracy (1..dni)
         internal static DateTime SensorKoniec(DateTime start, int dni) => start.AddDays(dni);
         internal static int SensorDzien(DateTime start, int dni, DateTime teraz) => Math.Min(dni, Math.Max(1, (int)Math.Floor((teraz - start).TotalDays) + 1));
-        // etap powiadomienia o końcu pracy: 0 brak, 1 za ≤ 2 dni, 2 za ≤ 1 dzień, 3 w dniu końca (albo ≤ 12 h), 4 sensor już nie działa
-        internal static int SensorEtap(DateTime start, int dni, DateTime teraz) { var k = SensorKoniec(start, dni); var z = k - teraz; return z <= TimeSpan.Zero ? 4 : k.Date == teraz.Date || z <= TimeSpan.FromHours(12) ? 3 : z <= TimeSpan.FromDays(1) ? 2 : z <= TimeSpan.FromDays(2) ? 1 : 0; }
+        // etap powiadomienia o końcu pracy, dniami kalendarza (właściciel: 2 dni wcześniej, dzień wcześniej i tego samego dnia):
+        // 0 brak, 1 dwa dni przed dniem końca, 2 dzień przed, 3 w dniu końca (albo ≤ 12 h do końca), 4 sensor już nie działa
+        internal static int SensorEtap(DateTime start, int dni, DateTime teraz) { var k = SensorKoniec(start, dni); var z = k - teraz; int d = (k.Date - teraz.Date).Days; return z <= TimeSpan.Zero ? 4 : d <= 0 || z <= TimeSpan.FromHours(12) ? 3 : d == 1 ? 2 : d == 2 ? 1 : 0; }
         internal static int SensorDniDlaTypu(int? typ) => typ == 3 ? 15 : 0;   // 3 = FreeStyle Libre 2 Plus (15 dni, sprawdzone u właściciela); 0 = nieznany – wybór ręczny
     }
 }

@@ -49,9 +49,20 @@ namespace VelivoGlukoza
             try { string t; lock (lista) t = Dane.Json.Serialize(lista.OrderBy(x => x.Ts).Select(Do).ToList()); File.WriteAllText(Plik + ".tmp", t, new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(Plik + ".tmp", Plik, null); else File.Move(Plik + ".tmp", Plik); }
             catch (Exception ex) { Dane.Log("zapis wpisów: " + ex.Message); }
         }
-        internal static void Dodaj(Wpis w) { if (lista == null) Wczytaj(); lock (lista) { if (lista.Any(x => x.Id == w.Id)) return; lista.Add(w); } Zapisz(); }
+        internal static void Dodaj(Wpis w) { if (lista == null) Wczytaj(); lock (lista) { if (lista.Any(x => x.Id == w.Id)) return; lista.Add(w); } Zapisz(); Siec.Zmiana(); }
         internal static int Dolacz(IEnumerable<Wpis> nowe) { if (lista == null) Wczytaj(); int n = 0; lock (lista) foreach (var w in nowe) if (!Stary(w) && !lista.Any(x => x.Id == w.Id || (x.Ts == w.Ts && x.Rodzaj == w.Rodzaj))) { lista.Add(w); n++; } if (n > 0) Zapisz(); return n; }
-        internal static void Usun(Wpis w) { if (lista == null) Wczytaj(); lock (lista) lista.RemoveAll(x => x.Id == w.Id); Zapisz(); }
+        internal static void Usun(Wpis w) { if (lista == null) Wczytaj(); lock (lista) lista.RemoveAll(x => x.Id == w.Id); Zapisz(); Lustro.Usun("w:" + w.Id); }   // usunięty znika też na moich komputerach
+        // 🏠 lustro: wpisy z innego komputera (bez usuniętych) i usunięcia stamtąd; true = coś się zmieniło
+        internal static bool Scal(List<Wpis> obce, Func<string, bool> usuniety)
+        {
+            if (lista == null) Wczytaj(); bool zm = false;
+            lock (lista)
+            {
+                zm |= lista.RemoveAll(x => usuniety("w:" + x.Id)) > 0;
+                foreach (var w in obce) if (!Stary(w) && !usuniety("w:" + w.Id) && !lista.Any(x => x.Id == w.Id || (x.Ts == w.Ts && x.Rodzaj == w.Rodzaj))) { lista.Add(w); zm = true; }
+            }
+            if (zm) Zapisz(); return zm;
+        }
         // porządki 90 dni: insulina i glukometr jak odczyty glukozy; waga i ciśnienie zostają (wykresy roku i całości, mało danych)
         static bool Stary(Wpis x) => x.Ts < DateTime.Now.AddDays(-Dane.DniHistorii) && x.Rodzaj != "waga" && x.Rodzaj != "cisnienie";
         internal static void Przytnij() { if (lista == null) Wczytaj(); int n; lock (lista) n = lista.RemoveAll(Stary); if (n > 0) Zapisz(); }
@@ -259,7 +270,7 @@ namespace VelivoGlukoza
         }
 
         // ---------- ⏰ przypomnienia o lekach i insulinie ----------
-        sealed class Przyp { public string Id, Rodzaj, Nazwa, Dawka, Godz, Dni = "1111111", Start; public int CoDni, Powtorz = 10; public bool Wl = true; public string Zrobione, Odlozone; }   // Godz: jedna albo kilka godzin „08:00,20:00”; Dni: Pn..Nd; CoDni > 0 = co N dni od Start; Zrobione: potwierdzone dawki „rrrr-mm-dd gg:mm;…”; Odlozone: „dawka|do kiedy”
+        sealed class Przyp { public string Id, Rodzaj, Nazwa, Dawka, Godz, Dni = "1111111", Start; public int CoDni, Powtorz = 10; public bool Wl = true; public string Zrobione, Odlozone, Zm; }   // Godz: jedna albo kilka godzin „08:00,20:00”; Dni: Pn..Nd; CoDni > 0 = co N dni od Start; Zrobione: potwierdzone dawki „rrrr-mm-dd gg:mm;…”; Odlozone: „dawka|do kiedy”
         static string PlikPrzyp => System.IO.Path.Combine(Dane.Dir, "przypomnienia.json");
         List<Przyp> przyp; readonly Dictionary<string, Window> przypOkna = new Dictionary<string, Window>(); readonly Dictionary<string, DateTime> przypDzwonek = new Dictionary<string, DateTime>(); DateTime przypSpr; Window przypWin;
         internal bool PrzypominaTeraz => przypOkna.Count > 0;
@@ -272,19 +283,30 @@ namespace VelivoGlukoza
             {
                 if (File.Exists(PlikPrzyp)) foreach (var d in Dane.Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(PlikPrzyp)) ?? new List<Dictionary<string, object>>())
                     {
-                        string S(string k) => d.TryGetValue(k, out var v) ? v as string : null; int I(string k, int def) => d.TryGetValue(k, out var v) && v != null ? Convert.ToInt32(v) : def;
-                        przyp.Add(new Przyp { Id = S("id") ?? Guid.NewGuid().ToString("N"), Rodzaj = S("rodzaj") ?? "lek", Nazwa = S("nazwa") ?? "", Dawka = S("dawka") ?? "", Godz = S("godz") ?? "08:00", Dni = S("dni") ?? "1111111", Start = S("start"), CoDni = I("coDni", 0), Powtorz = I("powtorz", 10), Wl = !d.TryGetValue("wl", out var wl) || !(wl is bool b) || b, Zrobione = S("zrobione"), Odlozone = S("odlozone") });
+                        { var p0 = PrzypZ(d); przyp.Add(p0); przypSyg[p0.Id] = PrzypSyg(p0); }   // wczytane - bez nowego czasu zmiany
                     }
             }
             catch (Exception ex) { Dane.Log("przypomnienia: " + ex.Message); }
             return przyp;
         }
+        static Przyp PrzypZ(Dictionary<string, object> d)
+        {
+            string S(string k) => d.TryGetValue(k, out var v) ? v as string : null; int I(string k, int def) => d.TryGetValue(k, out var v) && v != null ? Convert.ToInt32(v) : def;
+            return new Przyp { Id = S("id") ?? Guid.NewGuid().ToString("N"), Rodzaj = S("rodzaj") ?? "lek", Nazwa = S("nazwa") ?? "", Dawka = S("dawka") ?? "", Godz = S("godz") ?? "08:00", Dni = S("dni") ?? "1111111", Start = S("start"), CoDni = I("coDni", 0), Powtorz = I("powtorz", 10), Wl = !d.TryGetValue("wl", out var wl) || !(wl is bool b) || b, Zrobione = S("zrobione"), Odlozone = S("odlozone"), Zm = S("zm") };
+        }
+        static Dictionary<string, object> PrzypDo(Przyp p) => new Dictionary<string, object> { ["id"] = p.Id, ["rodzaj"] = p.Rodzaj, ["nazwa"] = p.Nazwa, ["dawka"] = p.Dawka, ["godz"] = p.Godz, ["dni"] = p.Dni, ["start"] = p.Start, ["coDni"] = p.CoDni, ["powtorz"] = p.Powtorz, ["wl"] = p.Wl, ["zrobione"] = p.Zrobione, ["odlozone"] = p.Odlozone, ["zm"] = p.Zm };
+        // ustawienia przypomnienia (bez stanu dawek) - zmiana = nowy czas zmiany „zm” (lustro: nowsza zmiana wygrywa)
+        static string PrzypSyg(Przyp p) => string.Join("|", p.Rodzaj, p.Nazwa, p.Dawka, p.Godz, p.Dni, p.Start, p.CoDni, p.Powtorz, p.Wl);
+        readonly Dictionary<string, string> przypSyg = new Dictionary<string, string>();
+
         void ZapiszPrzyp()
         {
             try
             {
-                var t = Dane.Json.Serialize(przyp.Select(p => new Dictionary<string, object> { ["id"] = p.Id, ["rodzaj"] = p.Rodzaj, ["nazwa"] = p.Nazwa, ["dawka"] = p.Dawka, ["godz"] = p.Godz, ["dni"] = p.Dni, ["start"] = p.Start, ["coDni"] = p.CoDni, ["powtorz"] = p.Powtorz, ["wl"] = p.Wl, ["zrobione"] = p.Zrobione, ["odlozone"] = p.Odlozone }).ToList());
+                foreach (var p in przyp) { var sg = PrzypSyg(p); if (!przypSyg.TryGetValue(p.Id, out var o) || o != sg) { p.Zm = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture); przypSyg[p.Id] = sg; } }
+                var t = Dane.Json.Serialize(przyp.Select(PrzypDo).ToList());
                 File.WriteAllText(PlikPrzyp + ".tmp", t, new UTF8Encoding(false)); if (File.Exists(PlikPrzyp)) File.Replace(PlikPrzyp + ".tmp", PlikPrzyp, null); else File.Move(PlikPrzyp + ".tmp", PlikPrzyp);
+                Siec.Zmiana();   // 🏠 lustro: zmiana od razu do moich komputerów
             }
             catch (Exception ex) { Dane.Log("zapis przypomnień: " + ex.Message); }
         }
@@ -467,7 +489,7 @@ namespace VelivoGlukoza
                 if (!Przypomnienia().Contains(p)) Przypomnienia().Add(p);
                 ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj();
             }, true));
-            if (!nowe) pr.Children.Add(Przycisk(T("🗑 Usuń"), () => { if (MessageBox.Show(przypWin, T("Usunąć przypomnienie: ") + GodzTekst(p) + " " + p.Nazwa + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return; Przypomnienia().Remove(p); foreach (var kk in przypOkna.Keys.Where(x => x.StartsWith(p.Id + "|")).ToList()) przypOkna[kk].Close(); ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj(); }));
+            if (!nowe) pr.Children.Add(Przycisk(T("🗑 Usuń"), () => { if (MessageBox.Show(przypWin, T("Usunąć przypomnienie: ") + GodzTekst(p) + " " + p.Nazwa + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return; Przypomnienia().Remove(p); Lustro.Usun("p:" + p.Id); foreach (var kk in przypOkna.Keys.Where(x => x.StartsWith(p.Id + "|")).ToList()) przypOkna[kk].Close(); ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj(); }));
             pr.Children.Add(Przycisk(T("Anuluj"), () => { przypWyb = null; przyp = null; PrzypOdswiez(); }));
             ed.Children.Add(pr);
         }

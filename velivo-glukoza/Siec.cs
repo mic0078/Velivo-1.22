@@ -25,6 +25,10 @@ namespace VelivoGlukoza
         static readonly string PlikKlucza = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Dane", "lan-sync-key.dpapi");
         internal static event Action Uzupelniono;   // nowe odczyty z innego komputera - okno odświeża wykres
         static readonly HashSet<string> Rozmowcy = new HashSet<string>();
+        // 🏠 lustro (wpisy, przypomnienia, usunięte): paczka i scalenie w wątku okna (ustawia App)
+        internal static Func<string> Pakiet; internal static Func<string, bool> Scal;
+        static readonly AutoResetEvent zmiana = new AutoResetEvent(false);
+        internal static void Zmiana() => zmiana.Set();   // zmiana u mnie - wyślij moim komputerom od razu (po 3 s, zbiera kilka zmian naraz)
 
         // klucz sieci domowej Velivo (zapisany przez Velivo / Odtwarzacz przy parowaniu, DPAPI konta) - ponownie z dysku po zmianie pliku
         static bool Klucz()
@@ -93,7 +97,16 @@ namespace VelivoGlukoza
                     try { var c = l.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Obsluz(c)); }
                     catch (Exception ex) { Dane.Log("sieć: " + ex.Message); Thread.Sleep(1000); }
             }) { IsBackground = true, Name = "Glukoza sieć" }.Start();
-            new Thread(() => { Thread.Sleep(60000); while (true) { try { Uzupelnij(); } catch (Exception ex) { Dane.Log("sieć: " + ex.Message); } Thread.Sleep(TimeSpan.FromMinutes(30)); } }) { IsBackground = true, Name = "Glukoza uzupełnianie", Priority = ThreadPriority.BelowNormal }.Start();
+            // pętla: cała sieć domowa minutę po starcie i co 30 min; znane komputery co 2 min i 3 s po każdej mojej zmianie
+            new Thread(() =>
+            {
+                Thread.Sleep(60000); var szukano = DateTime.MinValue;
+                while (true)
+                {
+                    try { bool cala = DateTime.Now - szukano > TimeSpan.FromMinutes(30); if (cala) szukano = DateTime.Now; Uzupelnij(cala); } catch (Exception ex) { Dane.Log("sieć: " + ex.Message); }
+                    if (zmiana.WaitOne(TimeSpan.FromMinutes(2))) Thread.Sleep(3000);
+                }
+            }) { IsBackground = true, Name = "Glukoza uzupełnianie", Priority = ThreadPriority.BelowNormal }.Start();
         }
 
         static void Obsluz(TcpClient c)
@@ -113,14 +126,20 @@ namespace VelivoGlukoza
                         if (!jego.TryGetValue(g.Key, out var n) || g.Count() > n)
                             foreach (var o in g) sb.Append(o.Ts.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)).Append(' ').Append(o.Mg.ToString("0.#", CultureInfo.InvariantCulture)).Append('\n');
                     Wyslij(s, Szyfruj(B(sb.ToString()), wiaz.Concat(B("odp")).ToArray()));
+                    // lustro: paczka drugiego komputera → scalam → odsyłam swoją (już scaloną); starsza wersja kończy rozmowę tutaj
+                    byte[] jp; try { jp = Czytaj(s); } catch (IOException) { return; }
+                    bool zm = Scal?.Invoke(Encoding.UTF8.GetString(Odszyfruj(jp, wiaz.Concat(B("dane-c")).ToArray()))) == true;
+                    Wyslij(s, Szyfruj(B(Pakiet?.Invoke() ?? "{}"), wiaz.Concat(B("dane-s")).ToArray()));
+                    if (zm) Dane.Log("sieć: lustro – zmiany od " + c.Client.RemoteEndPoint);
                 }
                 catch (Exception ex) { Dane.Log("sieć: rozmowa - " + ex.Message); }
         }
 
         // --- klient: pyta moje komputery o brakujące godziny (najpierw znane, potem cała sieć domowa /24) ---
-        static void Uzupelnij()
+        static void Uzupelnij(bool cala)
         {
             if (!Klucz()) return;
+            if (!cala) { string[] zn; lock (Rozmowcy) zn = Rozmowcy.ToArray(); if (zn.Length == 0) return; Rozmowa(zn); return; }
             var moje = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses).Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && Prywatny(a.Address)).Select(a => a.Address).ToList();
             var kandydaci = new HashSet<string>(); lock (Rozmowcy) kandydaci.UnionWith(Rozmowcy);
@@ -130,10 +149,14 @@ namespace VelivoGlukoza
             {
                 try { using (var t = new TcpClient()) if (t.ConnectAsync(ip, Port).Wait(300) && t.Connected) otwarte.Add(ip); } catch (Exception) { }
             });
+            Rozmowa(otwarte);
+        }
+        static void Rozmowa(IEnumerable<string> ips)
+        {
             int razem = 0;
-            foreach (var ip in otwarte)
-                try { int n = Zapytaj(ip); lock (Rozmowcy) Rozmowcy.Add(ip); if (n > 0) { razem += n; Dane.Log("sieć: uzupełniono " + n + " odczytów z " + ip); } }
-                catch (Exception ex) { Dane.Log("sieć: " + ip + " - " + ex.Message); }
+            foreach (var ip in ips)
+                try { int n = Zapytaj(ip); lock (Rozmowcy) { if (n >= 0) Rozmowcy.Add(ip); else Rozmowcy.Remove(ip); } if (n > 0) { razem += n; Dane.Log("sieć: uzupełniono " + n + " odczytów z " + ip); } }
+                catch (Exception ex) { lock (Rozmowcy) Rozmowcy.Remove(ip); Dane.Log("sieć: " + ip + " - " + ex.Message); }
             if (razem > 0) Uzupelniono?.Invoke();
         }
         static bool Prywatny(IPAddress a) { var b = a.GetAddressBytes(); return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168); }
@@ -142,12 +165,12 @@ namespace VelivoGlukoza
         {
             using (var c = new TcpClient())
             {
-                if (!c.ConnectAsync(ip, Port).Wait(3000)) return 0;
+                if (!c.ConnectAsync(ip, Port).Wait(3000)) return -1;
                 c.ReceiveTimeout = c.SendTimeout = 30000; var s = c.GetStream();
                 var nc = new byte[16]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(nc);
                 Wyslij(s, B("VGM1").Concat(nc).ToArray());
-                var o = Czytaj(s, 64); if (o.Length != 48) return 0;
-                var ns = o.Take(16).ToArray(); if (!Rowne(o.Skip(16).ToArray(), Hm(kAuth, B("S"), nc, ns))) return 0;   // drugi komputer nie zna mojego klucza
+                var o = Czytaj(s, 64); if (o.Length != 48) return -1;
+                var ns = o.Take(16).ToArray(); if (!Rowne(o.Skip(16).ToArray(), Hm(kAuth, B("S"), nc, ns))) return -1;   // drugi komputer nie zna mojego klucza
                 Wyslij(s, Hm(kAuth, B("C"), nc, ns));
                 var wiaz = nc.Concat(ns).ToArray();
                 var moje = Moje();
@@ -160,7 +183,14 @@ namespace VelivoGlukoza
                     if (p.Length == 2 && DateTime.TryParseExact(p[0], "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) && t > gr && t <= DateTime.Now.AddMinutes(5)
                         && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var mg) && mg >= 20 && mg <= 600) nowe.Add(new Dane.Odczyt { Ts = t, Mg = mg });
                 }
-                return nowe.Count > 0 ? Dane.DopiszHistorie(nowe) : 0;
+                int n = nowe.Count > 0 ? Dane.DopiszHistorie(nowe) : 0;
+                // lustro: moja paczka → jego scalona; zmiany od niego scalam u siebie
+                if (Pakiet != null)
+                {
+                    Wyslij(s, Szyfruj(B(Pakiet()), wiaz.Concat(B("dane-c")).ToArray()));
+                    if (Scal(Encoding.UTF8.GetString(Odszyfruj(Czytaj(s), wiaz.Concat(B("dane-s")).ToArray())))) Dane.Log("sieć: lustro – zmiany z " + ip);
+                }
+                return n;
             }
         }
     }

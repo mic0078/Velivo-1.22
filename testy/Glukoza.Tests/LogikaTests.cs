@@ -145,10 +145,12 @@ namespace Glukoza.Tests
     {
         static readonly DateTime Start = new DateTime(2026, 12, 3, 19, 13, 0);   // koniec (15 dni): 18.12 19:13
         [Theory]
-        [InlineData(2026, 12, 16, 12, 0, 0)]   // ponad 2 dni
-        [InlineData(2026, 12, 16, 19, 14, 1)]  // ≤ 2 dni
-        [InlineData(2026, 12, 17, 19, 14, 2)]  // ≤ 1 dzień
+        [InlineData(2026, 12, 15, 23, 59, 0)]  // 3 dni przed dniem końca
+        [InlineData(2026, 12, 16, 0, 1, 1)]    // 2 dni przed (dniem kalendarza, nie 48 h)
+        [InlineData(2026, 12, 16, 12, 0, 1)]
+        [InlineData(2026, 12, 17, 8, 0, 2)]    // dzień przed
         [InlineData(2026, 12, 18, 0, 5, 3)]    // dzień końca
+        [InlineData(2026, 12, 17, 23, 0, 2)]   // późny wieczór dzień przed (20 h do końca)
         [InlineData(2026, 12, 18, 19, 14, 4)]  // po końcu
         public void Etapy(int r, int m, int d, int h, int min, int etap) => Assert.Equal(etap, VelivoGlukoza.Logika.SensorEtap(Start, 15, new DateTime(r, m, d, h, min, 0)));
     }

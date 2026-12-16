@@ -58,7 +58,7 @@ namespace VelivoGlukoza
         // ---------- stan ----------
         readonly Libre libre = new Libre();
         Libre.Wynik ost; DateTime ostAt; List<Dane.Odczyt> wykres = new List<Dane.Odczyt>();
-        Window win, wid; System.Windows.Forms.NotifyIcon tray; DispatcherTimer zegar; DateTime nastepny; bool pobiera;
+        Window win, wid; System.Windows.Forms.NotifyIcon tray; DispatcherTimer zegar; DateTime nastepny, dziennikNast; bool pobiera;
         string alarmByl; DateTime alarmAt;
 
         void Start(bool autostart)
@@ -94,6 +94,17 @@ namespace VelivoGlukoza
                     if (w.SensorSn != null && Dane.Get("sensor-sn") != w.SensorSn) { Dane.Put("sensor-sn", w.SensorSn); if (SensorDniDlaTypu(w.SensorTyp) is int sd && sd > 0) Dane.Put("sensor-dni", sd.ToString(CultureInfo.InvariantCulture)); }   // nowy sensor: typ 3 = FreeStyle Libre 2 Plus – 15 dni (sprawdzone u właściciela); inne typy – wybór ręczny, który można zmienić
                     if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
                     Alarm();
+                    if (DateTime.Now >= dziennikNast)   // 📒 dziennik LibreLinkUp przy starcie i co godzinę - brakujące pomiary starsze niż 12 h
+                    {
+                        dziennikNast = DateTime.Now.AddHours(1);
+                        var dz = await Task.Run(() => libre.Dziennik());
+                        if (dz != null && dz.Count > 0 && await Task.Run(() => Dane.DopiszHistorie(dz)) > 0)
+                        {
+                            var nowe = dz.Where(x => x.Ts > DateTime.Now.AddHours(-24) && !wykres.Any(y => Math.Abs((y.Ts - x.Ts).TotalMinutes) < 1)).ToList();
+                            if (nowe.Count > 0) { wykres = wykres.Concat(nowe).OrderBy(x => x.Ts).ToList(); Rysuj(); }
+                            if (hist != null) { var l = await Task.Run(() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1))); if (hist != null) { histWsz = l; HistPokaz(); } }
+                        }
+                    }
                 }
             }
             catch (Exception ex) { Dane.Log("odświeżanie: " + ex); }

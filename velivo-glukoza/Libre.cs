@@ -78,6 +78,22 @@ namespace VelivoGlukoza
             return false;
         }
 
+        // 📒 dziennik LibreLinkUp (logbook): pomiary ze skanów i alarmów z ostatnich tygodni - uzupełnia historię starszą niż 12 h wykresu
+        //    (komputer wyłączony dłużej); null = nie udało się (sesja i błąd jak przy odczycie - bez osobnego logowania)
+        internal List<Dane.Odczyt> Dziennik()
+        {
+            try
+            {
+                if (token == null || pacjent == null || DateTime.Now < PrzerwaDo) return null;
+                var r = Zapytanie("GET", "/llu/connections/" + pacjent + "/logbook");
+                if (Status(r) != 0) return null;
+                var l = new List<Dane.Odczyt>();
+                if (P(r, "data") is ArrayList a) foreach (var p in a) if (Mg(p) is double m && Czas(p) is DateTime c) l.Add(new Dane.Odczyt { Ts = c, Mg = m });
+                return l;
+            }
+            catch (Exception ex) { Dane.Log("logbook: " + ex.Message); return null; }
+        }
+
         // odczyt: bieżąca wartość + wykres z ostatnich godzin; null = brak danych (powód w Blad)
         internal Wynik Pobierz(string email, string haslo)
         {

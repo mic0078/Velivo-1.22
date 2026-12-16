@@ -236,7 +236,7 @@ namespace VelivoGlukoza
             if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
             if (win != null) { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); return; }
             var wa = SystemParameters.WorkArea;
-            win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1120, wa.Width - 20), Height = Math.Min(690, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1180, wa.Width - 20), Height = Math.Min(690, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do zasobnika; program kończy menu ikony
             Zbuduj(); win.Show(); Pokazuj();
@@ -278,7 +278,7 @@ namespace VelivoGlukoza
             g.Children.Add(lew);
             // prawa kolumna: wykres + przyciski
             var pr = new DockPanel(); Grid.SetColumn(pr, 1);
-            var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);
+            var przy = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);   // węższe okno - przyciski w drugim rzędzie, nic nie ucięte
             przy.Children.Add(Przycisk(T("📌 Widżet"), () => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } }, false, T("Pokaż albo schowaj widżet na pulpicie")));
             przy.Children.Add(Przycisk(T("📈 Historia i raporty"), Historia, true, T("Wykres z wielu dni, profil dobowy, średnie godzinowe, dziennik odczytów i raport dla lekarza (PDF, HTML, CSV)")));
             przy.Children.Add(Przycisk(T("⚖❤ Waga i ciśnienie"), WagaCisnienie, false, T("Wykresy wagi i ciśnienia z ostatnimi pomiarami, zmianą i średnią")));

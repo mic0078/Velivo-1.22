@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
@@ -150,6 +151,9 @@ namespace VelivoGlukoza
             var dt = Txt("", 12.5, Fg); var dym = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x20, 0x30)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 4, 8, 4), Child = dt, IsHitTestVisible = false, Visibility = Visibility.Hidden };
             c.Children.Add(kres); c.Children.Add(dym);
             if (!(c.Tag is Action<Point>)) { c.MouseMove += (s, e) => (c.Tag as Action<Point>)?.Invoke(e.GetPosition(c)); c.MouseLeave += (s, e) => (c.Tag as Action<Point>)?.Invoke(new Point(-1, -1)); }
+            Wpis Blisko(Point m) { var q0 = m.X < L || m.X > W - R ? null : wsz.OrderBy(w => Math.Abs(X(w.Ts) - m.X)).FirstOrDefault(); return q0 != null && Math.Abs(X(q0.Ts) - m.X) <= 30 ? q0 : null; }
+            c.DataContext = new Func<Point, Wpis>(Blisko);   // ✏ klik w pomiar = popraw albo usuń (pomyłka przy wpisywaniu)
+            if (c.Cursor == null) { c.Cursor = Cursors.Hand; c.MouseLeftButtonUp += (s, e) => { if ((c.DataContext as Func<Point, Wpis>)?.Invoke(e.GetPosition(c)) is Wpis q1) EdytujWpis(q1, wc); }; }
             c.Tag = new Action<Point>(m =>
             {
                 var q = m.X < L || m.X > W - R ? null : wsz.OrderBy(w => Math.Abs(X(w.Ts) - m.X)).FirstOrDefault();
@@ -158,6 +162,7 @@ namespace VelivoGlukoza
                 dt.Inlines.Clear(); dt.Inlines.Add(new System.Windows.Documents.Run(q.Ts.ToString("ddd d.MM.yyyy HH:mm", Kul) + "   ") { Foreground = Dim });
                 if (strefy) { dt.Inlines.Add(new System.Windows.Documents.Run(q.Wart.ToString("0") + "/" + q.Wart2.ToString("0") + " mmHg") { FontWeight = FontWeights.SemiBold, Foreground = CisKolor(CisStrefa(q.Wart, q.Wart2)) }); if (q.Wart3 > 0) dt.Inlines.Add(new System.Windows.Documents.Run(T("  tętno ") + q.Wart3.ToString("0")) { Foreground = KTetno }); }
                 else dt.Inlines.Add(new System.Windows.Documents.Run(q.Wart.ToString("0.0", Kul) + jedn) { FontWeight = FontWeights.SemiBold, Foreground = KWaga });
+                dt.Inlines.Add(new System.Windows.Documents.Run(T("   · kliknij – popraw / usuń")) { Foreground = Dim, FontSize = 11 });
                 dym.Measure(new Size(500, 60)); double dw = dym.DesiredSize.Width;
                 Canvas.SetLeft(dym, x + 12 + dw > W - R ? x - 12 - dw : x + 12); Canvas.SetTop(dym, Gr + 2);
                 kres.Visibility = dym.Visibility = Visibility.Visible;

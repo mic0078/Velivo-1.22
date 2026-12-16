@@ -10,6 +10,13 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "   · kliknij – popraw / usuń", "   · click – edit / delete" },
+            { "Kliknij – potwierdź, pomiń albo zmień przypomnienie", "Click – confirm, skip or change the reminder" },
+            { "Popraw wpis", "Edit entry" },
+            { "Wpisz datę, np. 16.12.2026", "Enter the date, e.g. 16.12.2026" },
+            { "✏ Popraw wpis", "✏ Edit entry" },
+            { "✏ Zmień albo usuń przypomnienie", "✏ Change or delete reminder" },
+
             { " · najwięcej ", " · most " },
             { "Brak pomiarów w tym okresie", "No measurements in this period" },
             { "Brak pomiarów w tym okresie – dodaj przyciskiem ＋ Wpis.", "No measurements in this period – add one with ＋ Entry." },

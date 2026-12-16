@@ -19,10 +19,12 @@ Historia i raporty:
 • Kopia zapasowa historii i przywracanie jednym kliknięciem.
 
 Dzienniczek i przypomnienia:
-• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z godziną, na wykresie i w raporcie; pomyłkę usuniesz jednym kliknięciem.
+• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z godziną, na wykresie i w raporcie; pomyłkę poprawisz albo usuniesz, klikając wpis na wykresie (wartość, data, godzina).
+• Waga i ciśnienie w osobnym oknie: wykresy zmian (7 dni, 30 dni, 90 dni, rok, całość), ostatni pomiar, zmiana i średnia, ciśnienie na tle stref wg wytycznych ESC/ESH (informacja, nie diagnoza), zapis do CSV.
 • Insulina aktywna: ile insuliny jeszcze działa i do kiedy – z wartości orientacyjnych, które zmieniasz na swoje.
-• Przypomnienia o insulinie i lekach: kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz.
-• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni wcześniej, dzień wcześniej i w dniu końca.
+• Przypomnienia o insulinie i lekach: kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz; przypomnienie na wykresie (⏰) kliknięciem potwierdzisz, pominiesz albo zmienisz.
+• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni przed dniem końca, dzień przed i w dniu końca, a na widżecie migający znak sensora, który gaśnie po „Wiem, OK”.
+• Luka w historii (komputer był wyłączony): ostatnie 12 godzin uzupełnia się samo z LibreLinkUp, starsze pomiary – z dziennika LibreLinkUp (skany i alarmy).
 • Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości.
 
 Prywatność: e-mail i hasło do LibreLinkUp są zaszyfrowane na Twoim komputerze (Windows DPAPI) i trafiają tylko do LibreLinkUp. Historia zostaje na Twoim komputerze. Program nie ma własnego serwera, nie ma konta Velivo i nie zbiera żadnych danych.
@@ -35,6 +37,10 @@ Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytn
 
 [What's new]
 Nowe w tej wersji:
+• Okno „Waga i ciśnienie”: wykresy zmian, ostatni pomiar, zmiana i średnia, strefy ciśnienia ESC/ESH, CSV.
+• Poprawianie i usuwanie wpisów kliknięciem na wykresie; przypomnienie ⏰ na wykresie – potwierdź, pomiń albo zmień.
+• Uzupełnianie luk w historii z dziennika LibreLinkUp.
+• Przezroczysty widżet.
 • Dzienniczek: insulina szybka i długa, pomiar glukometrem, waga i ciśnienie – na wykresie, w dzienniku i w raporcie dla lekarza.
 • Insulina aktywna – ile jeszcze działa i do kiedy.
 • Przypomnienia o insulinie i lekach – dawka liczy się dopiero po potwierdzeniu „Przyjęte”.
@@ -50,6 +56,8 @@ Historia z 90 dni: wykres, czas w normie, eHbA1c, zmienność
 Profil dobowy (AGP) i średnie godzinowe
 Raport dla lekarza w PDF z analizą i zaleceniami
 Dzienniczek: insulina, glukometr, waga, ciśnienie – na wykresie
+Waga i ciśnienie: wykresy zmian, średnia i strefy ciśnienia
+Poprawianie i usuwanie wpisów kliknięciem na wykresie
 Przypomnienia o insulinie i lekach z potwierdzeniem przyjęcia
 Insulina aktywna i czas do końca pracy sensora
 Zapis do CSV i HTML, kopia zapasowa historii
@@ -87,10 +95,12 @@ History and reports:
 • History backup and restore with one click.
 
 Diary and reminders:
-• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with time, on the chart and in the report; delete a mistake with one click.
+• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with time, on the chart and in the report; fix or delete a mistake by clicking the entry on the chart (value, date, time).
+• Weight and blood pressure in their own window: charts of changes (7 days, 30 days, 90 days, a year, all), latest measurement, change and average, blood pressure against zones per ESC/ESH guidelines (for information, not a diagnosis), export to CSV.
 • Active insulin: how much insulin is still working and until when – from indicative values that you change to your own.
-• Insulin and medicine reminders: several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm.
-• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before, a day before and on the last day.
+• Insulin and medicine reminders: several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm; click a reminder (⏰) on the chart to confirm, skip or change it.
+• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before the last day, the day before and on the last day, plus a blinking sensor sign on the widget that goes out after “Got it, OK”.
+• Gaps in history (computer was off): the last 12 hours fill in automatically from LibreLinkUp, older measurements from the LibreLinkUp logbook (scans and alarms).
 • A reading older than 15 minutes is marked – no alarms on an outdated value.
 
 Privacy: your LibreLinkUp e-mail and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp. Your history stays on your computer. The app has no server of its own, no Velivo account and collects no data.
@@ -103,6 +113,10 @@ Important: Velivo Glucose Monitor is not a medical device and does not replace t
 
 [What's new]
 New in this version:
+• “Weight and blood pressure” window: charts of changes, latest measurement, change and average, ESC/ESH blood pressure zones, CSV.
+• Fix and delete entries by clicking them on the chart; a reminder ⏰ on the chart – confirm, skip or change.
+• Gaps in history filled in from the LibreLinkUp logbook.
+• Transparent widget.
 • Diary: rapid and long-acting insulin, glucometer readings, weight and blood pressure – on the chart, in the log and in the doctor report.
 • Active insulin – how much is still working and until when.
 • Insulin and medicine reminders – a dose counts only after you confirm “Taken”.
@@ -118,6 +132,8 @@ Low and high glucose alarms
 Daily profile (AGP) and hourly averages
 PDF report for your doctor with analysis and recommendations
 Diary: insulin, glucometer, weight, blood pressure – on the chart
+Weight and blood pressure: charts of changes, average and pressure zones
+Fix and delete entries by clicking them on the chart
 Insulin and medicine reminders with confirmation
 Active insulin and time left on the sensor
 Export to CSV and HTML, history backup
@@ -138,6 +154,6 @@ CGM
 Velivo Glucose Monitor is a desktop (WPF, .NET Framework 4.8) app. runFullTrust is required because it is a classic desktop app (tray icon, desktop widget, startup task).
 Network: the app connects only to the LibreLinkUp API of Abbott (https://api-eu.libreview.io and the regional api-*.libreview.io host it redirects to) to sign in and download glucose readings. There is no server of ours and no Velivo account.
 Testing: the app needs a LibreLinkUp account that follows a FreeStyle Libre sensor. Test account: [WPISZ TU e-mail i hasło konta testowego LibreLinkUp]. Without an account the app shows its sign-in window (language, unit, e-mail, password).
-After signing in: the main window shows the current reading and a chart; "History and reports" opens history, AGP, hourly averages, the log and the PDF report (the PDF is printed by Microsoft Edge, which is part of Windows). The tray icon (left click) opens the window; its menu has the widget, backup and restore.
-Data is stored only on the device (package-private AppData): settings, the encrypted password (DPAPI) and the last 90 days of readings. The app is not a medical device; this is stated in the description.
+After signing in: the main window shows the current reading and a chart; "History and reports" opens history, AGP, hourly averages, the log and the PDF report; "Weight and blood pressure" opens the weight and blood pressure charts (the PDF is printed by Microsoft Edge, which is part of Windows). The tray icon (left click) opens the window; its menu has the widget, backup and restore.
+Data is stored only on the device (package-private AppData): settings, the encrypted password (DPAPI), the last 90 days of readings and the user's diary entries (weight and blood pressure are kept longer for the yearly chart). The app is not a medical device; this is stated in the description.
 Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

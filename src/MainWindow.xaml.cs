@@ -60,6 +60,7 @@ namespace Velivo
             public string AcctChecked;   // tryb bankowy: ostatnio sprawdzony numer rachunku (straznik przelewu - raz na numer)
             public string BankAsked;     // strona bankowa (domena), o ktora juz zapytano w tej karcie            // karta trybu bankowego (osobny profil; Private=true, zeby nic nie zapisywac)
             public bool Pinned;
+            public string LastUrl;       // ostatnia strona karty (otwarcie od nowa po awarii silnika)
             public DateTime LastShown = DateTime.UtcNow;   // ostatnio ogladana - do usypiania nieuzywanych kart
             public bool InPip;           // film tej karty gra w okienku "obraz w obrazie"
             public bool Mobile;          // strona w wersji telefonu
@@ -191,8 +192,7 @@ namespace Velivo
                     // smieci sprzatamy tylko, gdy nie dziala inne okno przegladarki (jego silnik trzyma te pliki)
                     if (System.Diagnostics.Process.GetProcessesByName("Velivo").Length <= 1) CleanJunkAtStartup();
                     if (!Wariant.Klawiatura)   // ⌨ sama klawiatura nie wyświetla stron - bez silnika stron (mniej pamięci, działa i bez WebView2)
-                        _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, WebViewProfil),
-                            new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = BrowserArguments() });
+                        _env = await NowySilnik();
                     LoadBookmarks();
                     if (Wariant.MaFilmy) StartJellyfinAutoSync();   // 🧩 Przeglądarka nie pobiera biblioteki filmów
                     _ = VoiceUpdateCheckAsync(null);
@@ -467,6 +467,43 @@ namespace Velivo
             InitView(tab, url, pending, deferral);
         }
 
+        // silnik stron (jeden dla kart i okienek) - przy starcie, po złym stanie i po awarii procesu przeglądarki
+        System.Threading.Tasks.Task<CoreWebView2Environment> NowySilnik() => CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, WebViewProfil),
+            new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = BrowserArguments() });
+
+        // 💥 awaria silnika WebView2: strona (proces karty) - ta karta od nowa; cały proces przeglądarki (np. aktualizacja WebView2 w tle,
+        // sterownik karty graficznej) - wszystkie karty martwe: nowy silnik i każda karta otwarta na tej samej stronie (było: błąd co minutę)
+        bool _silnikOdNowa;
+        async void KartaPadla(BrowserTab tab, CoreWebView2ProcessFailedKind kind)
+        {
+            try
+            {
+                if (kind == CoreWebView2ProcessFailedKind.RenderProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                {
+                    App.LogError(new Exception("Karta: proces strony padł (" + kind + ") – strona wczytana od nowa"));
+                    try { tab.View.CoreWebView2?.Reload(); } catch (Exception) { }
+                    return;
+                }
+                if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited || _silnikOdNowa) return;
+                _silnikOdNowa = true;
+                App.LogError(new Exception("Silnik przeglądarki WebView2 padł – nowy silnik, karty otwarte od nowa: " + _tabs.Count));
+                await System.Threading.Tasks.Task.Delay(800);   // stary proces kończy pracę
+                _env = await NowySilnik();
+                foreach (var t in _tabs.ToList())
+                {
+                    var stary = t.View; int i = Host.Children.IndexOf(stary);
+                    t.View = new WebView2();
+                    if (i >= 0) { Host.Children.RemoveAt(i); Host.Children.Insert(i, t.View); } else Host.Children.Add(t.View);
+                    t.View.Visibility = stary.Visibility; Grid.SetColumn(t.View, Grid.GetColumn(stary));   // ten sam układ (podział ekranu)
+                    var kt = t; t.View.GotFocus += (s, e) => FocusSplitPane(kt);
+                    try { stary.Dispose(); } catch (Exception) { }
+                    InitView(t, t.LastUrl ?? t.StartUrl, null, null);
+                }
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            finally { _silnikOdNowa = false; }
+        }
+
         async void InitView(BrowserTab tab, string url, CoreWebView2NewWindowRequestedEventArgs pending, CoreWebView2Deferral deferral)
         {
             bool envRenewed = false;
@@ -489,7 +526,7 @@ namespace Velivo
                         await System.Threading.Tasks.Task.Delay(attempt == 1 ? 300 : 1500);
                         // silnik przeglądarki padł (np. aktualizacja WebView2 w tle) - stare środowisko już nie otworzy karty: nowe, z tymi samymi ustawieniami
                         envRenewed = true;
-                        try { _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, WebViewProfil), new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = BrowserArguments() }); } catch (Exception ex2) { App.LogError(ex2); }
+                        try { _env = await NowySilnik(); } catch (Exception ex2) { App.LogError(ex2); }
                     }
                 }
             }
@@ -502,6 +539,8 @@ namespace Velivo
             }
             var core = tab.View.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
+            core.ProcessFailed += (s, a) => KartaPadla(tab, a.ProcessFailedKind);
+            core.SourceChanged += (s, a) => { try { tab.LastUrl = core.Source; } catch (Exception) { } };   // strona do ponownego otwarcia po awarii silnika
             if (tab.Bank)
             {
                 await BankAfterInit(core);

@@ -260,6 +260,7 @@ namespace VelivoGlukoza
             var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; DockPanel.SetDock(przy, Dock.Bottom);
             przy.Children.Add(Przycisk(T("📌 Widżet"), () => { if (wid == null) Widzet(); else { wid.Close(); wid = null; Dane.Put("widzet", "0"); } }, false, T("Pokaż albo schowaj widżet na pulpicie")));
             przy.Children.Add(Przycisk(T("📈 Historia i raporty"), Historia, true, T("Wykres z wielu dni, profil dobowy, średnie godzinowe, dziennik odczytów i raport dla lekarza (PDF, HTML, CSV)")));
+            przy.Children.Add(Przycisk(T("⚖❤ Waga i ciśnienie"), WagaCisnienie, false, T("Wykresy wagi i ciśnienia z ostatnimi pomiarami, zmianą i średnią")));
             przy.Children.Add(Przycisk(T("＋ Wpis"), () => NowyWpis(), false, T("Insulina szybka lub długa, pomiar glukometrem, waga, ciśnienie – pojawia się na wykresie i w dzienniku"), Zielony, ZielonyH));
             przy.Children.Add(Przycisk(T("⏰ Przypomnienia"), Przypomnienia_Okno, false, T("Przypomnienia o insulinie, lekach, pomiarach i wymianie sensora")));
             przy.Children.Add(Przycisk(T("↻ Odśwież"), Odswiez, false, T("Pobierz odczyt teraz (zwykle co minutę sam)")));

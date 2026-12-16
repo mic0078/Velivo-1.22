@@ -50,9 +50,11 @@ namespace VelivoGlukoza
             catch (Exception ex) { Dane.Log("zapis wpisów: " + ex.Message); }
         }
         internal static void Dodaj(Wpis w) { if (lista == null) Wczytaj(); lock (lista) { if (lista.Any(x => x.Id == w.Id)) return; lista.Add(w); } Zapisz(); }
-        internal static int Dolacz(IEnumerable<Wpis> nowe) { if (lista == null) Wczytaj(); int n = 0; lock (lista) foreach (var w in nowe) if (w.Ts > DateTime.Now.AddDays(-Dane.DniHistorii) && !lista.Any(x => x.Id == w.Id || (x.Ts == w.Ts && x.Rodzaj == w.Rodzaj))) { lista.Add(w); n++; } if (n > 0) Zapisz(); return n; }
+        internal static int Dolacz(IEnumerable<Wpis> nowe) { if (lista == null) Wczytaj(); int n = 0; lock (lista) foreach (var w in nowe) if (!Stary(w) && !lista.Any(x => x.Id == w.Id || (x.Ts == w.Ts && x.Rodzaj == w.Rodzaj))) { lista.Add(w); n++; } if (n > 0) Zapisz(); return n; }
         internal static void Usun(Wpis w) { if (lista == null) Wczytaj(); lock (lista) lista.RemoveAll(x => x.Id == w.Id); Zapisz(); }
-        internal static void Przytnij() { if (lista == null) Wczytaj(); int n; lock (lista) n = lista.RemoveAll(x => x.Ts < DateTime.Now.AddDays(-Dane.DniHistorii)); if (n > 0) Zapisz(); }
+        // porządki 90 dni: insulina i glukometr jak odczyty glukozy; waga i ciśnienie zostają (wykresy roku i całości, mało danych)
+        static bool Stary(Wpis x) => x.Ts < DateTime.Now.AddDays(-Dane.DniHistorii) && x.Rodzaj != "waga" && x.Rodzaj != "cisnienie";
+        internal static void Przytnij() { if (lista == null) Wczytaj(); int n; lock (lista) n = lista.RemoveAll(Stary); if (n > 0) Zapisz(); }
         internal static bool Insulina(Wpis w) => w.Rodzaj == "szybka" || w.Rodzaj == "dluga";
     }
 
@@ -167,7 +169,7 @@ namespace VelivoGlukoza
         void UsunWpis(Wpis w)
         {
             if (MessageBox.Show(T("Usunąć wpis: ") + OpisWpisu(w) + " · " + w.Ts.ToString("dd.MM HH:mm") + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            Wpisy.Usun(w); Pokazuj(); if (hist != null) HistPokaz();
+            Wpisy.Usun(w); Pokazuj(); if (hist != null) HistPokaz(); WcPokaz();
         }
 
         static Border Chip(string t, bool on, Action a)
@@ -183,7 +185,8 @@ namespace VelivoGlukoza
         // ＋ Nowy wpis: rodzaj, insulina z listy (pamięta ostatnią), dawka / wynik, godzina (dziś albo wczoraj), notatka
         void NowyWpis(string rodzaj = null, string nazwa = null, double? dawka = null)
         {
-            var w = new Window { Title = T("Nowy wpis") + " – Velivo Glucose Monitor", Owner = win != null && win.IsVisible ? win : null, WindowStartupLocation = win != null && win.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
+            var wl = wc != null && wc.IsActive ? wc : win != null && win.IsVisible ? win : null;   // z okna Waga i ciśnienie - nad nim
+            var w = new Window { Title = T("Nowy wpis") + " – Velivo Glucose Monitor", Owner = wl, WindowStartupLocation = wl != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
             try { w.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
             string rodz = rodzaj ?? Dane.Get("wpis-rodzaj") ?? "szybka", wyb = nazwa; bool wczoraj = false;
             var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16), Width = 640 };
@@ -233,7 +236,7 @@ namespace VelivoGlukoza
                 if (rodz == "dluga" && NiedawnaDluga(ts) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = ts, Rodzaj = rodz, Nazwa = n, Notatka = not.Text.Trim(), Wart = rodz == "glukometr" ? (MgDl ? v : v * 18.018) : v, Wart2 = v2, Wart3 = v3 });
                 Dane.Put("wpis-rodzaj", rodz); if (ins2) Dane.Put("wpis-" + rodz + "-nazwa", n); if (rodz == "dluga") Dane.Put("wpis-dluga-dawka", v.ToString("0.#", CultureInfo.InvariantCulture));
-                w.Close(); Pokazuj(); if (hist != null) HistPokaz(); PrzypOdswiez();
+                w.Close(); Pokazuj(); if (hist != null) HistPokaz(); WcPokaz(); PrzypOdswiez();
             }
             przy.Children.Add(Przycisk(T("Zapisz"), Zapisz, true)); przy.Children.Add(Przycisk(T("Anuluj"), () => w.Close()));
             sp.Children.Add(przy);

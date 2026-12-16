@@ -1,4 +1,3 @@
-#if !VELIVO_SKLEP
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,7 +17,7 @@ namespace VelivoGlukoza
     // Tylko komputery sparowane kluczem sieci domowej Velivo (ten sam co Pilot i synchronizacja), TCP 41950 w sieci domowej,
     // obie strony dowodzą znajomości klucza (wyzwanie HMAC), dane szyfrowane AES-256 + HMAC; brak klucza = nic nie robi.
     // Wymiana godzinami: wysyłam, ile odczytów mam w każdej godzinie 90 dni, drugi odsyła tylko godziny, w których ma ich więcej.
-    // W wersji ze sklepu Microsoft wyłączone (program w pakiecie bez nasłuchu w sieci).
+    // W wersji ze sklepu Microsoft wyłączone (program w pakiecie bez nasłuchu w sieci) - sprawdzane przy starcie, nie stałą budowy (VELIVO_SKLEP jest w każdej budowie).
     static class Siec
     {
         internal const int Port = 41950;
@@ -77,9 +76,13 @@ namespace VelivoGlukoza
         static Dictionary<string, int> Godziny(List<Dane.Odczyt> l) => l.GroupBy(x => x.Ts.ToString("yyyy-MM-ddTHH", CultureInfo.InvariantCulture)).ToDictionary(g => g.Key, g => g.Count());
         static List<Dane.Odczyt> Moje() => Dane.Historia(TimeSpan.FromDays(Dane.DniHistorii + 1));
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int len, StringBuilder name);
+        static bool ZeSklepu() { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE (zwykła instalacja)
+
         // --- serwer: odpowiada sparowanym komputerom ---
         internal static void Start()
         {
+            if (ZeSklepu()) return;
             new Thread(() =>
             {
                 TcpListener l = null;
@@ -162,4 +165,3 @@ namespace VelivoGlukoza
         }
     }
 }
-#endif

@@ -71,9 +71,7 @@ namespace VelivoGlukoza
             if (Dane.Get("widzet") != "0") Widzet();
             if (!autostart) Pokaz();
             Zegar();
-#if !VELIVO_SKLEP
             Siec.Uzupelniono += () => Dispatcher.BeginInvoke(new Action(PoUzupelnieniu)); Siec.Start();   // 🏠 moje komputery uzupełniają sobie historię
-#endif
         }
 
         // nowe odczyty spoza zwykłego odczytu (dziennik LibreLinkUp, inny mój komputer): wykres 24 h i otwarta historia od nowa z pliku

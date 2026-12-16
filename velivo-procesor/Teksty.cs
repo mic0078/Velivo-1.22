@@ -7,6 +7,21 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "🖥 Ikony pulpitu", "🖥 Desktop icons" },
+            { "Położenie i wielkość ikon na pulpicie – zapis co 10 minut (gdy się zmienią) i przywrócenie po bałaganie, np. po awarii karty graficznej", "Position and size of desktop icons – saved every 10 minutes (when they change) and restored after a mess, e.g. after a graphics driver crash" },
+            { "📌 Zapamiętaj układ teraz", "📌 Save layout now" },
+            { "Na pulpicie nie widać ikon – nic nie zapisano.", "No icons visible on the desktop – nothing saved." },
+            { "Zapamiętano układ ikon: ", "Icon layout saved: " },
+            { "(brak zapisanych układów)", "(no saved layouts)" },
+            { "Przywróć układ z ", "Restore layout from " },
+            { " ikon", " icons" },
+            { "Nie udało się odczytać pulpitu Windows: ", "Could not read the Windows desktop: " },
+            { "Ikony pulpitu", "Desktop icons" },
+            { "Na pulpicie jest włączone „Autorozmieszczanie ikon” – Windows sam je układa. Wyłącz je: prawy przycisk na pulpicie → Widok → Autorozmieszczanie ikon, potem przywróć jeszcze raz.", "“Auto arrange icons” is on – Windows arranges them itself. Turn it off: right-click the desktop → View → Auto arrange icons, then restore again." },
+            { "Przywrócono położenie ikon: ", "Icon positions restored: " },
+            { " (nie ma już na pulpicie: ", " (no longer on the desktop: " },
+            { "\nUwaga: układ zapisano przy innej rozdzielczości ekranu (", "\nNote: the layout was saved at a different screen resolution (" },
+
             { "brak uprawnień administratora", "no administrator rights" },
             { "sterownik PawnIO nie jest zainstalowany", "PawnIO driver is not installed" },
             { "PawnIO: błąd ", "PawnIO: error " },

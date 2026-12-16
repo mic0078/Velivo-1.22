@@ -136,6 +136,10 @@ namespace VelivoProcesor
             var dt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
             dt.Tick += (a, e) => { try { var ic = dioda.Krok(ost.Cpu, System.Windows.Forms.SystemInformation.SmallIconSize.Width); if (ic != null && tray.Visible) tray.Icon = ic; } catch (Exception) { } };
             dt.Start();
+            // 🖥 układ ikon pulpitu: zapis 1 min po starcie i co 10 min, tylko gdy się zmienił (do przywrócenia po awarii ekranu)
+            var pu = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            pu.Tick += (a, e) => { pu.Interval = TimeSpan.FromMinutes(10); try { Pulpit.Zapamietaj(false); } catch (Exception) { } };
+            pu.Start();
             new Thread(Petla) { IsBackground = true, Name = "Velivo Procesor", Priority = ThreadPriority.AboveNormal }.Start();
             foreach (var k in new[] { "cpu", "gpu" }) if (s.Get(WidKlucz(k)) == "1" && (k != "gpu" || Nv.Otworz())) Widzet(k, true);   // 📈 widżety wracają po ponownym uruchomieniu
             if (!ukryty) Pokaz();
@@ -229,6 +233,22 @@ namespace VelivoProcesor
             wiIt.Click += (a, e) => Widzet("cpu", !WidzetWidac("cpu")); m.Items.Add(wiIt);
             var wgIt = new System.Windows.Forms.ToolStripMenuItem(Tr("📈 Widżet z wykresem karty graficznej")) { ToolTipText = Tr("Wykres „Ostatnie 5 minut” karty (zegar, temperatura, pobór mocy) w małym okienku na pulpicie") };
             wgIt.Click += (a, e) => Widzet("gpu", !WidzetWidac("gpu")); m.Items.Add(wgIt);
+            var puIt = new System.Windows.Forms.ToolStripMenuItem(Tr("🖥 Ikony pulpitu")) { ToolTipText = Tr("Położenie i wielkość ikon na pulpicie – zapis co 10 minut (gdy się zmienią) i przywrócenie po bałaganie, np. po awarii karty graficznej") };
+            puIt.DropDownItems.Add("…");   // menu wypełniane przy otwarciu (zapisane układy)
+            puIt.DropDownOpening += (a, e) =>
+            {
+                puIt.DropDownItems.Clear();
+                puIt.DropDownItems.Add(Tr("📌 Zapamiętaj układ teraz"), null, (a2, e2) => PulpitAkcja(() => { var n = Pulpit.Zapamietaj(true); return n == null ? Tr("Na pulpicie nie widać ikon – nic nie zapisano.") : Tr("Zapamiętano układ ikon: ") + n; }));
+                var l = Pulpit.Lista();
+                if (l.Count == 0) puIt.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem(Tr("(brak zapisanych układów)")) { Enabled = false });
+                else puIt.DropDownItems.Add(new System.Windows.Forms.ToolStripSeparator());
+                foreach (var u in l)
+                {
+                    var uu = u;
+                    puIt.DropDownItems.Add((u.Reczny ? "📌 " : "↺ ") + Tr("Przywróć układ z ") + u.Czas.ToString("dd.MM HH:mm") + " · " + u.Ikony.Count + Tr(" ikon"), null, (a2, e2) => PulpitAkcja(() => Pulpit.Przywroc(uu)));
+                }
+            };
+            m.Items.Add(puIt);
             m.Items.Add(Tr("🪟 Otwórz okno"), null, (a, e) => Pokaz());
             m.Items.Add(Tr("🤖 Jak myśli AI"), null, (a, e) => OknoAi());
             m.Items.Add(Tr("↺ Przywróć ustawienia domyślne Windows"), null, (a, e) => Domyslne());
@@ -716,6 +736,13 @@ namespace VelivoProcesor
         }
         static string WidKlucz(string k) => k == "cpu" ? "widzet" : "widzet-" + k;
         bool WidzetWidac(string k) => widzety.TryGetValue(k, out var x) && x.W.IsVisible;
+        // czynność na ikonach pulpitu z wynikiem słowami (dymek przy zegarze); błąd - powód, nie cisza
+        void PulpitAkcja(Func<string> f)
+        {
+            string w; try { w = f(); } catch (Exception ex) { w = Tr("Nie udało się odczytać pulpitu Windows: ") + ex.Message; }
+            try { tray.ShowBalloonTip(6000, Tr("Ikony pulpitu"), w, System.Windows.Forms.ToolTipIcon.Info); } catch (Exception) { }
+        }
+
         void WidzetyRysuj() { foreach (var x in widzety.Values) if (x.W.IsVisible) x.Rys(); }
         void Widzet(string k, bool on)
         {

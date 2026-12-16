@@ -113,7 +113,7 @@ namespace VelivoGlukoza
         {
             c.Children.Clear(); if (c.ActualWidth < 80 || c.ActualHeight < 50) return;
             c.Background = Brushes.Transparent;
-            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 6, Bm = 20;
+            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 40, Gr = 6, Bm = 20;
             double V(Wpis w, int p) => p == 1 ? w.Wart : p == 2 ? w.Wart2 : w.Wart3;
             var wart = serie.SelectMany(s => s.l.Select(w => V(w, s.pole))).ToList();
             if (wart.Count == 0) { var t = Txt(T("Brak pomiarów w tym okresie"), 13, Dim); Canvas.SetLeft(t, 12); Canvas.SetTop(t, 10); c.Children.Add(t); c.Tag = null; return; }
@@ -133,6 +133,7 @@ namespace VelivoGlukoza
                 double v = lo + (hi - lo) * i / 3, y = Y(v);
                 c.Children.Add(new Line { X1 = L, X2 = W - R, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)), IsHitTestVisible = false });
                 var t = Txt(v.ToString(hi - lo < 10 ? "0.0" : "0", Kul), 11, Dim); t.IsHitTestVisible = false; Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 8); c.Children.Add(t);
+                var t2 = Txt(t.Text, 11, Dim); t2.IsHitTestVisible = false; Canvas.SetLeft(t2, W - R + 6); Canvas.SetTop(t2, y - 8); c.Children.Add(t2);   // także po prawej - przy najnowszym pomiarze
             }
             double dni = (doT - od).TotalDays; int krok = Math.Max(1, (int)Math.Ceiling(dni / 7));
             for (var d = od.Date; d < doT; d = d.AddDays(krok)) { if (d < od) continue; var t = Txt(d.ToString(dni > 400 ? "MM.yyyy" : "d.MM", Kul), 11, Dim); t.IsHitTestVisible = false; Canvas.SetLeft(t, Math.Min(W - R - 40, X(d))); Canvas.SetTop(t, H - Bm + 3); c.Children.Add(t); }

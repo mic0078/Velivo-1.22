@@ -158,7 +158,7 @@ namespace VelivoGlukoza
         static void Agp(Canvas c, List<Dane.Odczyt> p)
         {
             c.Children.Clear(); if (c.ActualWidth < 80 || c.ActualHeight < 60) return;
-            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 6, Bm = 22;
+            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 38, Gr = 6, Bm = 22;
             var pr = Profil(p); var wsz = pr.Where(x => x != null).ToList();
             if (wsz.Count == 0) { var t = Txt(T("Za mało odczytów na profil dobowy"), 13, Dim); Canvas.SetLeft(t, 12); Canvas.SetTop(t, 10); c.Children.Add(t); return; }
             var (lo, hi) = Skala(wsz.SelectMany(x => new[] { x[0], x[6] }));
@@ -183,7 +183,7 @@ namespace VelivoGlukoza
         static void Slupki(Canvas c, List<Dane.Odczyt> p)
         {
             c.Children.Clear(); if (c.ActualWidth < 80 || c.ActualHeight < 60) return;
-            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 18, Bm = 22;
+            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 38, Gr = 18, Bm = 22;
             var g = Enumerable.Range(0, 24).Select(h => p.Where(x => x.Ts.Hour == h).Select(x => x.Mg).OrderBy(x => x).ToList()).ToArray();
             if (g.All(x => x.Count == 0)) { var t = Txt(T("Brak odczytów w tym okresie"), 13, Dim); Canvas.SetLeft(t, 12); Canvas.SetTop(t, 10); c.Children.Add(t); return; }
             var (lo, hi) = Skala(g.Where(x => x.Count > 0).SelectMany(x => new[] { Pct(x, .1), Pct(x, .9) }));

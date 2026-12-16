@@ -32,7 +32,7 @@ namespace VelivoGlukoza
             double Y(double mg) => Gr + (H - Bm - Gr) * (1 - (Math.Max(lo, Math.Min(hi, mg)) - lo) / (hi - lo));
             void Pas(double a, double b, Color k) { double y1 = Y(Math.Min(b, hi)), y2 = Y(Math.Max(a, lo)); if (y2 - y1 < 0.5) return; var r = new Rectangle { Width = W - L - R, Height = y2 - y1, Fill = new SolidColorBrush(k), IsHitTestVisible = false }; Canvas.SetLeft(r, L); Canvas.SetTop(r, y1); c.Children.Add(r); }
             Pas(lo, MgN, A(0x24, Bad)); Pas(MgN, MgW, A(0x1C, Ok)); Pas(MgW, MgBW, A(0x16, Hi)); Pas(MgBW, hi, A(0x1C, Bad));
-            void Opis(double mg, Brush k, bool kres) { var y = Y(mg); c.Children.Add(new Line { X1 = L, X2 = W - R, Y1 = y, Y2 = y, Stroke = kres ? new SolidColorBrush(A(0x90, k)) : new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), StrokeThickness = 1, StrokeDashArray = kres ? new DoubleCollection { 4, 4 } : null, IsHitTestVisible = false }); var t = Txt(Os(mg), 11, k); t.IsHitTestVisible = false; t.Width = L - 6; t.TextAlignment = TextAlignment.Right; Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 8); c.Children.Add(t); }
+            void Opis(double mg, Brush k, bool kres) { var y = Y(mg); c.Children.Add(new Line { X1 = L, X2 = W - R, Y1 = y, Y2 = y, Stroke = kres ? new SolidColorBrush(A(0x90, k)) : new SolidColorBrush(Color.FromArgb(0x14, 255, 255, 255)), StrokeThickness = 1, StrokeDashArray = kres ? new DoubleCollection { 4, 4 } : null, IsHitTestVisible = false }); var t = Txt(Os(mg), 11, k); t.IsHitTestVisible = false; t.Width = L - 6; t.TextAlignment = TextAlignment.Right; Canvas.SetLeft(t, 0); Canvas.SetTop(t, y - 8); c.Children.Add(t); var t2 = Txt(Os(mg), 11, k); t2.IsHitTestVisible = false; Canvas.SetLeft(t2, W - R + 6); Canvas.SetTop(t2, y - 8); c.Children.Add(t2); }   // wartości po obu stronach - najnowszy pomiar jest przy prawej krawędzi
             double krok = MgDl ? 50 : 2 * 18.018;
             for (double v = Math.Ceiling(lo / krok) * krok; v < hi; v += krok) if (Math.Abs(v - MgN) > krok * 0.3 && Math.Abs(v - MgW) > krok * 0.3) Opis(v, Dim, false);
             Opis(MgN, Ok, true); Opis(MgW, Ok, true);
@@ -53,7 +53,7 @@ namespace VelivoGlukoza
         {
             c.Children.Clear(); if (c.ActualWidth < 80 || c.ActualHeight < 60) return;
             c.Background = Brushes.Transparent;
-            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 10, Gr = 6, Bm = 22;
+            double W = c.ActualWidth, H = c.ActualHeight, L = 38, R = 38, Gr = 6, Bm = 22;
             var p = dane.Where(x => x.Ts >= od && x.Ts <= doT && x.Mg > 10).OrderBy(x => x.Ts).ToList();
             var (lo, hi) = Skala(p.Select(x => x.Mg).Concat(Wpisy.Wszystkie.Where(x => x.Rodzaj == "glukometr" && x.Ts >= od && x.Ts <= doT).Select(x => x.Wart)));   // skala obejmuje też pomiary glukometrem
             var Y = Tlo(c, lo, hi, L, R, Gr, Bm);

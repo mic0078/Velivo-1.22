@@ -400,6 +400,7 @@ namespace VelivoGlukoza
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
             int se = SensorStart is DateTime sst ? SensorEtap(sst, SensorDniPracy, DateTime.Now) : 0;
+            if (se > 0 && Dane.Get("sensor-wiem") == SensorWiemId((DateTime)SensorStart, se)) se = 0;   // „Wiem, OK” - nie miga do następnego etapu
             if (wC != null && (se > 0) != (wC.Visibility == Visibility.Visible))
             {
                 if (se > 0) { wC.Visibility = Visibility.Visible; wC.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.25, TimeSpan.FromSeconds(1.2)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }); }

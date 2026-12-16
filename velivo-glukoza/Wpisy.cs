@@ -556,11 +556,13 @@ namespace VelivoGlukoza
         DateTime sensorOdsw;
         // 📡 koniec pracy sensora: okienko 2 dni wcześniej, dzień wcześniej, w dniu końca i po końcu – każde wraca co godzinę, dopóki użytkownik nie kliknie „Wiem, OK”
         Window sensorOkno; DateTime sensorZamkniete;
+        // potwierdzony etap końca sensora („Wiem, OK”) - okienko nie wraca, krążek na widżecie gaśnie; następny etap znowu
+        string SensorWiemId(DateTime st, int etap) => st.ToString("s") + "|" + SensorDniPracy + "|" + etap;
         void SensorAlarm()
         {
             if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz(); WidzetPokaz();
             if (SensorStart is not DateTime st) return;
-            int etap = SensorEtap(st, SensorDniPracy, DateTime.Now); string id = st.ToString("s") + "|" + SensorDniPracy + "|" + etap;
+            int etap = SensorEtap(st, SensorDniPracy, DateTime.Now); string id = SensorWiemId(st, etap);
             if (etap == 0 || Dane.Get("sensor-wiem") == id || sensorOkno != null || DateTime.Now - sensorZamkniete < TimeSpan.FromHours(1)) return;
             var koniec = SensorKoniec(st, SensorDniPracy); var zost = koniec - DateTime.Now;
             string tekst = etap == 4 ? T("Sensor zakończył pracę ") + koniec.ToString("dd.MM HH:mm") + T(" – załóż nowy, odczyty nie przychodzą")
@@ -575,7 +577,7 @@ namespace VelivoGlukoza
             if (etap < 4) op.Children.Add(Txt(T("Zostało: ") + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min"), 12.5, Dim));
             g.Children.Add(op); sp.Children.Add(g);
             var pr = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-            pr.Children.Add(Przycisk(T("✓ Wiem, OK"), () => { Dane.Put("sensor-wiem", id); w.Close(); }, false, T("Ten komunikat nie wróci – następny przy kolejnym etapie (dzień wcześniej, w dniu końca)"), Zielony, ZielonyH));
+            pr.Children.Add(Przycisk(T("✓ Wiem, OK"), () => { Dane.Put("sensor-wiem", id); w.Close(); WidzetPokaz(); }, false, T("Ten komunikat nie wróci – następny przy kolejnym etapie (dzień wcześniej, w dniu końca)"), Zielony, ZielonyH));
             sp.Children.Add(pr); w.Content = sp;
             w.Closed += (s, e) => { sensorOkno = null; if (Dane.Get("sensor-wiem") != id) sensorZamkniete = DateTime.Now; };   // zamknięte krzyżykiem = wróci za godzinę
             sensorOkno = w; w.Show();

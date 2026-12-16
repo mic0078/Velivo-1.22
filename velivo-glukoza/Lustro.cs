@@ -49,7 +49,7 @@ namespace VelivoGlukoza
         string LustroPakiet()
         {
             Dictionary<string, string> u; lock (Lustro.Usuniete()) u = new Dictionary<string, string>(Lustro.Usuniete());
-            return Dane.Json.Serialize(new Dictionary<string, object> { ["w"] = Wpisy.Wszystkie.Select(Wpisy.Do).ToList(), ["p"] = Przypomnienia().Select(PrzypDo).ToList(), ["u"] = u });
+            return Dane.Json.Serialize(new Dictionary<string, object> { ["w"] = Wpisy.Wszystkie.Select(Wpisy.Do).ToList(), ["p"] = Przypomnienia().Select(PrzypDo).ToList(), ["u"] = u, ["sw"] = Dane.Get("sensor-wiem") });
         }
 
         // scalenie paczki z drugiego komputera; true = coś się zmieniło (okna odświeżone)
@@ -74,6 +74,9 @@ namespace VelivoGlukoza
                     if (string.CompareOrdinal(o.Odlozone ?? "", m.Odlozone ?? "") > 0) { m.Odlozone = o.Odlozone; zp = true; }
                 }
             if (zp) { ZapiszPrzyp(); PrzypOdswiez(); }
+            // „Wiem, OK” końca sensora z drugiego komputera: nowszy sensor albo późniejszy etap (napis „start|dni|etap” rośnie razem z nimi)
+            if (d.TryGetValue("sw", out var swo) && swo is string sw && string.CompareOrdinal(sw, Dane.Get("sensor-wiem") ?? "") > 0)
+            { Dane.Put("sensor-wiem", sw); if (sensorOkno != null && SensorStart is DateTime st && SensorWiemId(st, Logika.SensorEtap(st, SensorDniPracy, DateTime.Now)) == sw) sensorOkno.Close(); WidzetPokaz(); }
             if (zm || zp) { Pokazuj(); if (hist != null) HistPokaz(); WcPokaz(); Rysuj(); }
             return zm || zp;
         }

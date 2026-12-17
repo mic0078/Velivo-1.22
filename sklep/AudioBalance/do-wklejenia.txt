@@ -182,7 +182,7 @@ Polish (zrzut-pl-*):
 4 kompresor – (jak na obrazie)
 5 ustawienia – (jak na obrazie)
 6 pasek-si – Widzisz, co słyszy SI: mowa, muzyka, efekty i cisza na żywo; FULL AUTO zmienia dźwięk tylko, gdy trzeba
-7 nauka-si – SI uczy się każdego programu osobno, z napisów, tylko na Twoim komputerze
+7 nauka-si – SI uczy się każdego programu osobno, z napisów, tylko na Twoim komputerze (nazwy programów fikcyjne)
 English (zrzut-en-*):
 1 okno – Even loudness for all Windows sound
 2 pomiar – (as on the image)
@@ -190,3 +190,4 @@ English (zrzut-en-*):
 4 kompresor – (as on the image)
 5 ustawienia – (as on the image)
 6 pasek-si – See what the AI hears: speech, music, effects and silence live; FULL AUTO changes the sound only when needed
+7 nauka-si – The AI learns every app separately, from subtitles, only on your PC (app names are fictional)

@@ -28,6 +28,9 @@ Prywatność: dane idą wprost między Twoimi urządzeniami, zaszyfrowane klucze
 
 Język: polski i angielski – program wybiera go sam według języka Windows.
 
+O AUTORZE
+Programy Velivo tworzę sam – Velivo Labs, MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Schowek łączy moje komputery i telefon, bym nie musiał przenosić plików pendrivem ani wysyłać ich sobie mailem.
+
 [What's new]
 Pierwsze wydanie w Microsoft Store.
 
@@ -81,6 +84,9 @@ Adding devices without codes: a new device finds your computer by itself and you
 Privacy: data goes directly between your devices, encrypted with the key from adding the device. No relay server, no account, no data collection.
 
 Language: English and Polish – chosen automatically from your Windows language.
+
+ABOUT THE AUTHOR
+I build the Velivo apps myself – Velivo Labs, MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Clipboard – it connects my computers and phone so I never have to carry files on a USB stick or email them to myself.
 
 [What's new]
 First release in the Microsoft Store.

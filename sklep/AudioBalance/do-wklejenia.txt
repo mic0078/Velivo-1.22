@@ -186,5 +186,6 @@ Velivo Audio Balance is a classic desktop (Win32/WPF) app: it exchanges audio wi
 1:1 App tile icon (300×300): velivo-audiobalance-ikona-300x300.png
 16:9 Super hero art (1920×1080): velivo-audiobalance-hero-1920x1080.png
 
-[Screenshots – do zrobienia przez właściciela]
-Co najmniej 1, zalecane 4–6, 1920×1080 PNG: główne okno (FULL AUTO, kafelki ŹRÓDŁO / ZMIANA / WYNIK), korektor z krzywą, kompresor, panel SI, widżet na pulpicie przy filmie. Po polsku dla Polish, po angielsku dla English.
+[Screenshots – folder obrazy-sklep\zrzuty, 1920×1080]
+Polish: zrzut-pl-1 … zrzut-pl-8, English: zrzut-en-1 … zrzut-en-8 (w tej kolejności):
+1 okno · 2 pomiar LUFS / True Peak / LRA · 3 SI rozpoznaje · 4 kompresor · 5 ustawienia i korektor · 6 SI pamięta programy · 7 nauka z napisów · 8 normy i LRA

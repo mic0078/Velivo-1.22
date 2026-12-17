@@ -27,6 +27,9 @@ Język: polski i angielski – program wybiera go sam według języka Windows.
 
 Velivo Echo Sync należy do rodziny programów Velivo – lekkich, prywatnych aplikacji dla Windows i Androida, które działają bez chmury i bez reklam.
 
+O AUTORZE
+Programy Velivo tworzę sam – Velivo Labs, MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Echo Sync pilnuje moich nagrań, projektów i kopii – na dysku, pendrivie i w sieci domowej.
+
 [What's new]
 • Pełna wersja angielska – program sam wybiera język według Windows.
 • Nowe logo w barwach Velivo.
@@ -80,6 +83,9 @@ Privacy: everything stays on your drives. The app sends no data to the internet 
 Language: English and Polish – chosen automatically from your Windows language.
 
 Velivo Echo Sync is part of the Velivo family – lightweight, private apps for Windows and Android that work without the cloud and without ads.
+
+ABOUT THE AUTHOR
+I build the Velivo apps myself – Velivo Labs, MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Echo Sync – it looks after my recordings, projects and backups – on disks, USB sticks and my home network.
 
 [What's new]
 • Full English version – the app picks its language from Windows.

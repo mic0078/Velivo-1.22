@@ -74,7 +74,23 @@ namespace Velivo
         }
         public static double Lufs(double meanSq) => meanSq <= 1e-20 ? double.NegativeInfinity : -0.691 + 10 * Math.Log10(meanSq);
         public void ResetWindows() { shelf.Reset(); hp.Reset(); Array.Clear(blocks, 0, 30); nBlocks = 0; bi = 0; acc = 0; accN = 0; momN = 0; momI = 0; Momentary = ShortTerm = Median = Fast = Gated10 = Median15 = double.NegativeInfinity; }
-        public void ResetIntegrated() { Array.Clear(hCnt, 0, hCnt.Length); Array.Clear(hSum, 0, hSum.Length); }
+        public void ResetIntegrated() { Array.Clear(hCnt, 0, hCnt.Length); Array.Clear(hSum, 0, hSum.Length); Array.Clear(stCnt, 0, stCnt.Length); Array.Clear(stSum, 0, stSum.Length); }
+        // 📏 Loudness Range (EBU Tech 3342) - tylko pomiar, dźwięku nie zmienia: głośność 3 s co 100 ms, bramka -70 LUFS i -20 LU, LRA = 95. - 10. percentyl
+        readonly long[] stCnt = new long[1000]; readonly double[] stSum = new double[1000];
+        public double Lra
+        {
+            get
+            {
+                long n = 0; double s = 0;
+                for (int b = 0; b < 1000; b++) { n += stCnt[b]; s += stSum[b]; }
+                if (n < 100) return double.NaN;   // mniej niż 10 s dźwięku - bez wyniku
+                double gate = Lufs(s / n) - 20; int b0 = Math.Max(0, (int)Math.Ceiling((gate + 70) * 10 - 0.5)); n = 0;
+                for (int b = b0; b < 1000; b++) n += stCnt[b];
+                if (n < 10) return double.NaN;
+                double P(double q) { long k = (long)Math.Ceiling(q * n), c = 0; for (int b = b0; b < 1000; b++) { c += stCnt[b]; if (c >= k) return b / 10.0 - 70; } return 29.9; }
+                return Math.Max(0, P(0.95) - P(0.10));
+            }
+        }
         // jedna ramka stereo; zwraca chwilową moc K (do detektora kompresora)
         public double Push(double l, double r)
         {
@@ -103,6 +119,7 @@ namespace Velivo
                     { int c2 = 0; for (int k = 0; k < Math.Min(momN, 15); k++) { double v = mom[(momI - 1 - k + 200) % 100]; if (v > MedianGate) sortBuf[c2++] = v; }
                       if (c2 >= 8) { Array.Sort(sortBuf, 0, c2); Median15 = sortBuf[c2 / 2]; } else Median15 = double.NegativeInfinity; }   // pauza dłuższa niż pół okna - bez wyniku (cisza nie przełącza sceny)
                 }
+                if (nBlocks >= 30 && ShortTerm > -70) { int b = (int)Math.Round((Math.Min(ShortTerm, 29.9) + 70) * 10); if (b >= 0 && b < 1000) { stCnt[b]++; stSum[b] += s / 30; } }   // LRA: pełne okna 3 s
                 if (nBlocks >= 4 && Momentary > -70) { int b = (int)Math.Round((Math.Min(Momentary, 29.9) + 70) * 10); if (b >= 0 && b < 1000) { hCnt[b]++; hSum[b] += m / 4; } }   // bloki 400 ms co 100 ms (75% zakładki)
             }
             return p;

@@ -20,7 +20,7 @@ namespace Velivo
         readonly DispatcherTimer tm = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(40) };
 
         // paski
-        (Border fill, TextBlock val, Grid track) srcB, chgB, outB, grB;
+        (Border fill, TextBlock val, Grid track) srcB, chgB, outB, grB, lraB;
         TextBlock siTxt; Canvas siBar; readonly Rectangle[] siR = new Rectangle[120];
         static readonly Brush[] SiKol = { Brushes.Transparent, new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x60)), new SolidColorBrush(Color.FromRgb(0x22, 0xAA, 0x88)), new SolidColorBrush(Color.FromRgb(0xAA, 0x66, 0xCC)), new SolidColorBrush(Color.FromRgb(0xDD, 0x88, 0x44)) };
         Canvas spec, hist; const int NB = 28; readonly Rectangle[] bars = new Rectangle[NB], peaks = new Rectangle[NB]; readonly double[] sm = new double[NB], smO = new double[NB];
@@ -47,6 +47,7 @@ namespace Velivo
             chgB = Bar(L.T("ZMIANA (dB)"), Teal, L.T("Ile Audio Balance teraz zmienia dźwięk – w prawo podgłaśnia, w lewo ścisza (dB): wyrównanie razem z kompresorem (podbicie i ściszanie), czyli prawdziwa różnica między wynikiem a źródłem."));
             outB = Bar(L.T("WYNIK (LUFS)"), Green, L.T("Głośność po poprawie – to słyszysz (LUFS)."));
             grB = Bar(L.T("KOMPRESOR (dB)"), Gold, L.T("Ile kompresor wstępny teraz ścisza głośne fragmenty (dB)."));
+            lraB = Bar(L.T("DYNAMIKA (LRA)"), Violet, L.T("Loudness Range (EBU Tech 3342) – jak bardzo różnią się ciche i głośne fragmenty źródła, w LU, od początku filmu / programu. Tylko pomiar, dźwięku nie zmienia: poniżej 5 – wyrównana, 5–12 – umiarkowana, powyżej 12 – duża."));
             spec = new Canvas { Height = 96, Background = Well, ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) };
             for (int b = 0; b < NB; b++)
             {
@@ -92,7 +93,7 @@ namespace Velivo
             Root.IsVisibleChanged += (s, a) => { if (Root.IsVisible) tm.Start(); else tm.Stop(); };   // tylko gdy Podgląd na ekranie
         }
 
-        readonly System.Windows.Controls.Primitives.UniformGrid tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4 };
+        readonly System.Windows.Controls.Primitives.UniformGrid tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 5 };
         // kafelek: nazwa, duża liczba, cienki pasek (makieta)
         (Border, TextBlock, Grid) Bar(string name, Brush color, string tip)
         {
@@ -102,7 +103,7 @@ namespace Velivo
             var track = new Grid { Height = 5, Background = Track };
             var fill = new Border { Background = color, CornerRadius = new CornerRadius(2.5), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             track.Children.Add(fill); p.Children.Add(track);
-            tiles.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(0x22, 0x26, 0x34)), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 8, 10, 10), Margin = new Thickness(0, 0, tiles.Children.Count < 3 ? 8 : 0, 0), Child = p, ToolTip = tip });
+            tiles.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(0x22, 0x26, 0x34)), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 8, 10, 10), Margin = new Thickness(0, 0, tiles.Children.Count < 4 ? 8 : 0, 0), Child = p, ToolTip = tip });
             return (fill, val, track);
         }
         static void Set((Border fill, TextBlock val, Grid track) b, double frac, string txt) { b.fill.Width = Math.Max(0, Math.Min(1, frac)) * Math.Max(0, b.track.ActualWidth); b.val.Text = txt; }
@@ -124,6 +125,8 @@ namespace Velivo
               chgB.fill.Background = x >= 0 ? Teal : Violet; chgB.fill.Margin = new Thickness(x >= 0 ? half : half + x, 0, 0, 0); chgB.fill.Width = Math.Abs(x);
               chgB.val.Text = proc ? (Math.Abs(g) < 0.05 ? "±0,0" : g.ToString("+0.0;-0.0")) : "–"; chgB.val.Foreground = x >= 0 ? Teal : Violet; }
             Set(grB, proc && gr < 0 ? -gr / 24 : 0, proc && p.Pre.Teraz.IsEnabled ? gr.ToString("0.0") : "–");
+            { double lr = p.Raw.Lra; bool ok = !double.IsNaN(lr); Set(lraB, ok ? lr / 25 : 0, ok ? lr.ToString("0.0") : "–");   // pomiar od początku źródła - zostaje także w ciszy
+              ((TextBlock)((StackPanel)lraB.track.Parent).Children[0]).Text = L.T("DYNAMIKA (LRA)") + (!ok ? "" : lr < 5 ? L.T(" · wyrównana") : lr <= 12 ? L.T(" · umiarkowana") : L.T(" · duża")); }
             // widmo: ostatnie 2048 próbek oryginału i wyniku, okno Hanna, FFT
             int pos = p.ScopePos;
             for (int i = 0; i < 2048; i++) { double w = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / 2047); int k = (pos - 2048 + i) & 65535; re[i] = p.Scope[k] * w; im[i] = 0; re2[i] = p.ScopeOut[k] * w; im2[i] = 0; }

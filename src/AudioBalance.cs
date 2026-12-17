@@ -437,10 +437,10 @@ namespace Velivo
             var vuLeg = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
             vuLeg.Children.Add(T(L.T("◀ podgłośnione   "), 10, AbCyan)); vuLeg.Children.Add(T(L.T("puste V = bez zmiany   "), 10, dim)); vuLeg.Children.Add(T(L.T("ściszone ▶"), 10, AbViolet));
             root.Children.Add(vuLeg);
-            var nums = new Grid { Margin = new Thickness(0, 4, 0, 0) }; var vals = new TextBlock[4];
-            var names = new[] { L.T("Chwilowa"), L.T("3 s"), L.T("Całość"), "True Peak" };
-            var tips = new[] { L.T("Momentary LUFS – ostatnie 400 ms"), L.T("Short-term LUFS – ostatnie 3 s"), L.T("Integrated LUFS – od początku filmu/kanału (z bramkami BS.1770)"), L.T("Najwyższy szczyt między próbkami z ostatniej sekundy (dBTP)") };
-            for (int i = 0; i < 4; i++)
+            var nums = new Grid { Margin = new Thickness(0, 4, 0, 0) }; var vals = new TextBlock[5];
+            var names = new[] { L.T("Chwilowa"), L.T("3 s"), L.T("Całość"), "True Peak", L.T("Dynamika (LRA)") };
+            var tips = new[] { L.T("Momentary LUFS – ostatnie 400 ms"), L.T("Short-term LUFS – ostatnie 3 s"), L.T("Integrated LUFS – od początku filmu/kanału (z bramkami BS.1770)"), L.T("Najwyższy szczyt między próbkami z ostatniej sekundy (dBTP)"), L.T("Loudness Range (EBU Tech 3342) źródła, w LU – tylko pomiar: poniżej 5 wyrównana, 5–12 umiarkowana, powyżej 12 duża dynamika") };
+            for (int i = 0; i < 5; i++)
             {
                 nums.ColumnDefinitions.Add(new ColumnDefinition());
                 var sp = new StackPanel { ToolTip = tips[i] }; sp.Children.Add(T(names[i], 10, dim)); vals[i] = T("–", 15, fg, FontWeights.SemiBold); System.Windows.Documents.Typography.SetNumeralAlignment(vals[i], FontNumeralAlignment.Tabular); sp.Children.Add(vals[i]);
@@ -725,7 +725,7 @@ namespace Velivo
                         sumV[1].Foreground = !okd || Math.Abs(dd) < 0.25 ? fg : dd > 0 ? AbCyan : AbViolet;
                         sumV[2].Text = F(so);
                     }
-                    vals[0].Text = F(AbV.Out.Momentary); vals[1].Text = F(AbV.Out.ShortTerm); vals[2].Text = F(AbV.Out.Integrated); vals[3].Text = F(AbV.PeakOutDb);
+                    vals[0].Text = F(AbV.Out.Momentary); vals[1].Text = F(AbV.Out.ShortTerm); vals[2].Text = F(AbV.Out.Integrated); vals[3].Text = F(AbV.PeakOutDb); { double lr = AbV.Raw.Lra; vals[4].Text = !live || double.IsNaN(lr) ? "–" : lr.ToString("0.0") + " LU"; }
                     vals[3].Foreground = live && AbV.PeakOutDb > -1.05 ? Brushes.Gold : fg;
                 }
                 if ((DateTime.UtcNow - hLast).TotalMilliseconds >= 100)
@@ -766,8 +766,8 @@ namespace Velivo
             win.Show(); _abTimer.Start();
         }
 
-        static readonly float[] AbTargets = { 0, -14, -16, -18, -20, -23, -24 };   // 0 = Auto (średnia źródła)
-        static string AbTargetLabel(float v) => v == 0 ? L.T("Auto – inteligentnie (odniesienie -23 LUFS, zalecane)") : v.ToString("0") + " LUFS" + (v == -14 ? L.T(" – głośno (serwisy muzyczne)") : v == -16 ? L.T(" – głośniej") : v == -18 ? L.T(" – zalecane do filmów") : v == -23 ? L.T(" – EBU R128 (telewizja)") : v == -24 ? L.T(" – ATSC A/85 (cicho)") : "");
+        static readonly float[] AbTargets = { 0, -14, -16, -18, -20, -23, -24, -27 };   // 0 = Auto (średnia źródła)
+        static string AbTargetLabel(float v) => v == 0 ? L.T("Auto – inteligentnie (odniesienie -23 LUFS, zalecane)") : v.ToString("0") + " LUFS" + (v == -14 ? L.T(" – głośno (serwisy muzyczne)") : v == -16 ? L.T(" – głośniej") : v == -18 ? L.T(" – zalecane do filmów") : v == -23 ? L.T(" – EBU R128 (telewizja)") : v == -24 ? L.T(" – ATSC A/85 (cicho)") : v == -20 ? " – Velivo" : v == -27 ? L.T(" – Netflix (dialogi)") : "");
         static string AbProfileTip(string p) => p == "auto" ? L.T("Auto Level – wyrównywanie odczuwalnej głośności.") : p == "limit" ? L.T("Limit Only – ograniczanie głośnych szczytów bez podbijania cichych fragmentów.") : L.T("Wył. – oryginalny dźwięk bez ingerencji.");
 
         internal void AbSetBypass(bool on)

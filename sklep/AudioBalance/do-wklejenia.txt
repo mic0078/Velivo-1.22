@@ -40,6 +40,9 @@ Wyrównywanie głośności LUFS z Velivo Sonic, FULL AUTO i SI, kompresor i wtyc
 PRYWATNOŚĆ
 Dźwięk jest przetwarzany na bieżąco w pamięci komputera. Nic nie jest wysyłane do internetu, nie trzeba konta, SI uczy się tylko na Twoim komputerze.
 
+O AUTORZE
+Od 28 lat tworzę muzykę – buduję własne brzmienia i kompozycje. Zaczynałem na Atari ST z programem Cubase i stamtąd wzięła się moja pasja do dźwięku. Velivo Audio Balance nie powstał przypadkiem: to program, którego sam potrzebowałem, zbudowany przez kogoś, kto słyszy różnicę.
+
 Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnych aplikacji dla Windows i Androida, które działają bez chmury i bez reklam.
 
 [What's new]
@@ -112,6 +115,9 @@ LUFS loudness levelling with Velivo Sonic, FULL AUTO and AI, compressor and VST3
 
 PRIVACY
 Audio is processed live in your computer's memory. Nothing is sent to the internet, no account is needed, and the AI learns only on your computer.
+
+ABOUT THE AUTHOR
+I have been making music for 28 years – designing my own sounds and compositions. I started on the Atari ST with Cubase, and that is where my passion for sound began. Velivo Audio Balance is no accident: it is the app I needed myself, built by someone who hears the difference.
 
 Velivo Audio Balance is part of the Velivo family – lightweight, private apps for Windows and Android that work without the cloud and without ads.
 

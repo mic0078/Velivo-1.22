@@ -130,6 +130,7 @@ namespace Velivo
         {
             _startUrls = startUrls ?? new string[0];
             InitializeComponent();
+            VelivoTlo.Podpis(this);   // ✍ podpis autora
             Title = AppTitleLabel;
             _settings = AppSettings.Load(DataDir);
             Prywatnosc.Dom = this; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(_settings.LanSyncKey));   // 🏠 telewizja przez mój dom: klucz z parowania dla serwera (także w samym Komunikatorze)

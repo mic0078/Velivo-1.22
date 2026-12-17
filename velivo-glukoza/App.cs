@@ -236,6 +236,7 @@ namespace VelivoGlukoza
             if (win != null) { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); return; }
             var wa = SystemParameters.WorkArea;
             win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1180, wa.Width - 20), Height = Math.Min(720, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do zasobnika; program kończy menu ikony
             Zbuduj(); win.Show(); Pokazuj();

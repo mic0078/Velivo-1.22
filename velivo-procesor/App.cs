@@ -302,6 +302,7 @@ namespace VelivoProcesor
         void Zbuduj()
         {
             win = new Window { Title = Tr("Velivo Procesor"), Width = Math.Min(s.GetD("okno-w", 800), SystemParameters.WorkArea.Width), Height = Math.Min(s.GetD("okno-h", 820), SystemParameters.WorkArea.Height), MinWidth = 560, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { win.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "procesor.ico"))); } catch (Exception) { }
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
             win.Closing += (a, e) => { if (win.WindowState == WindowState.Normal) { s.Put("okno-w", Math.Round(win.Width)); s.Put("okno-h", Math.Round(win.Height)); } };   // rozmiar zapamiętany przy chowaniu (domyślnie mieści wszystko: 800 × 820)   // ✕ chowa do zasobnika - program steruje dalej

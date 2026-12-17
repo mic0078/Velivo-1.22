@@ -218,6 +218,7 @@ namespace VelivoKopia
         void Zbuduj()
         {
             win = new Window { Title = Tr("Velivo Kopia"), Width = 820, Height = Math.Min(900, SystemParameters.WorkArea.Height - 40), MinWidth = 560, Background = Win, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kopia.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = zostaje przy zegarze (kopia sama); całkiem - menu ikony
             var dock = new DockPanel();

@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoApoInstalator</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel. Autorski silnik dźwięku Velivo Sonic.</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel. Autorski silnik dźwięku Velivo Sonic.</Copyright>
     <RootNamespace>VelivoApo</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PlatformTarget>x64</PlatformTarget>   <!-- 64 bity: rejestr usługi dźwięku Windows (bez przekierowania WOW6432Node) i wgląd w audiodg.exe -->

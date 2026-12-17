@@ -30,7 +30,7 @@ namespace Velivo
                 Background = new RadialGradientBrush(Color.FromRgb(0x1D, 0x2B, 0x4D), Color.FromRgb(0x0B, 0x0F, 0x17)) { Center = new Point(0.8, 0), GradientOrigin = new Point(0.8, 0), RadiusX = 1.1, RadiusY = 1.0 },
                 Foreground = KnFg, FontFamily = new FontFamily("Segoe UI"),
             };
-            _kanapa = w;
+            _kanapa = w; VelivoTlo.Podpis(w);   // ✍ podpis autora
             var root = new DockPanel { Margin = new Thickness(48, 30, 48, 24) };
             // góra: logo, zakładki, zegar
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 22) }; DockPanel.SetDock(top, Dock.Top);

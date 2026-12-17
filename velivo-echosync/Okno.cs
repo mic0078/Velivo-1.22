@@ -63,6 +63,7 @@ namespace MojSync
             if (!cfg.AutomationEnabled) { foreach (var t0 in cfg.Tasks) t0.AutoOn = false; cfg.AutomationEnabled = true; }   // dawna wspólna „wstrzymana” -> każde zadanie osobno
 
             Title = "Velivo Echo Sync";
+            Velivo.VelivoTlo.Podpis(this);   // ✍ podpis autora
             S.Okno(this);
             var wa = SystemParameters.WorkArea;   // okno od razu tak duże, żeby wszystko było widać (ale nie większe niż ekran)
             Width = Math.Min(1380, wa.Width); Height = Math.Min(900, wa.Height); MinWidth = 980; MinHeight = 660;

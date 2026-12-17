@@ -12,7 +12,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>VelivoKomunikator</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
     <Product>Velivo Komunikator</Product>
     <AssemblyTitle>Velivo Komunikator</AssemblyTitle>
     <RootNamespace>Velivo</RootNamespace>
@@ -31,6 +31,7 @@
     <Compile Include="..\src\Lang.cs" />
     <Compile Include="..\src\WindowTheme.cs" />
     <Compile Include="..\src\VelivoData.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" />
     <Compile Include="..\src\VelivoBledy.cs" />
     <Compile Include="..\src\CentrumZasobnik.cs" />
   </ItemGroup>

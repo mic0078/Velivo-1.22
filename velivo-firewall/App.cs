@@ -454,6 +454,7 @@ namespace VelivoFirewall
         {
             var wa = SystemParameters.WorkArea;
             win = new Window { Title = "Velivo Firewall", Width = Math.Min(1000, wa.Width - 40), Height = Math.Min(720, wa.Height - 40), MinWidth = 640, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { win.Icon = Imaging.CreateBitmapSourceFromHIcon(Ikona().Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie = do zasobnika (jak inne programy Velivo)
             var dock = new DockPanel { Margin = new Thickness(16) };

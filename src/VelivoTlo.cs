@@ -16,5 +16,22 @@ namespace Velivo
         internal static readonly Brush WidzetTlo = K(0x01, 0, 0, 0);
         internal static readonly Brush WidzetRamka = Zamroz(new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0));
         internal static System.Windows.Media.Effects.Effect WidzetCien() => new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 0.9 };
+        // ✍ podpis autora (właściciel 2026-12-17) w głównym oknie każdego programu: mały, delikatny, w prawym dolnym rogu, nad treścią,
+        // nie przechwytuje myszy; pilnuje się także po podmianie zawartości okna (Content = nowy widok)
+        internal static string PodpisTekst => "© " + System.DateTime.Now.Year + " Velivo Labs by MichAel";   // rok z zegara Windows (ustawiany z internetu)
+        internal static void Podpis(System.Windows.Window w)
+        {
+            void Owin()
+            {
+                if (!(w.Content is System.Windows.UIElement c) || (c is System.Windows.Controls.Grid g0 && Equals(g0.Tag, "podpis"))) return;
+                w.Content = null;   // element ma jednego rodzica
+                var g = new System.Windows.Controls.Grid { Tag = "podpis" }; g.Children.Add(c);
+                g.Children.Add(new System.Windows.Controls.TextBlock { Text = PodpisTekst, FontSize = 10, Foreground = K(0x70, 0xFF, 0xFF, 0xFF), IsHitTestVisible = false,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = System.Windows.VerticalAlignment.Bottom, Margin = new System.Windows.Thickness(0, 0, 10, 3) });
+                w.Content = g;
+            }
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.ContentControl.ContentProperty, typeof(System.Windows.Window)).AddValueChanged(w, (s, e) => Owin());
+            Owin();
+        }
     }
 }

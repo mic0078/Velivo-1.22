@@ -288,6 +288,7 @@ namespace VelivoPrivacy
         internal Okno()
         {
             Title = "Velivo Privacy"; Width = 1120; Height = 630; ResizeMode = ResizeMode.CanMinimize; Background = VelivoTlo.Tlo(); WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Velivo.VelivoTlo.Podpis(this);   // ✍ podpis autora
             try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "privacy.ico"))); } catch (Exception) { }
             Resources[typeof(ScrollBar)] = new Style(typeof(ScrollBar)) { Setters = { new Setter(Control.TemplateProperty, SzablonPaska()), new Setter(FrameworkElement.WidthProperty, 10.0) } };
             var root = new Grid { Margin = new Thickness(18, 14, 18, 10) };

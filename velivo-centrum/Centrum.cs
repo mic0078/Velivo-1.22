@@ -152,6 +152,7 @@ namespace VelivoCentrum
             root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(prB); root.Children.Add(odiB);
             win = new Window { Title = Tr("Velivo Centrum"), WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
                 Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10), Child = root } };
+            global::Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             win.Deactivated += (s, e) => win.Hide();   // klik obok - lista się chowa
             win.KeyDown += (s, e) => { if (e.Key == Key.Escape) win.Hide(); };
         }

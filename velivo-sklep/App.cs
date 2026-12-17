@@ -40,6 +40,7 @@ namespace VelivoSklep
         public Okno()
         {
             Title = "Velivo Sklep"; Width = 1120; Height = 630; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Velivo.VelivoTlo.Podpis(this);   // ✍ podpis autora
             Background = VelivoTlo.Tlo(); Foreground = VelivoTlo.Tekst; FontFamily = new FontFamily("Segoe UI");
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) }); g.ColumnDefinitions.Add(new ColumnDefinition());
             var lewa = new StackPanel { Margin = new Thickness(14) };

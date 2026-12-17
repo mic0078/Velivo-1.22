@@ -287,6 +287,7 @@ namespace VelivoSchowek
         {
             var wa = SystemParameters.WorkArea;
             win = new Window { Title = Tr("Velivo Schowek"), Width = Math.Min(964, wa.Width - 20), Height = Math.Min(890, wa.Height - 20), MinWidth = 600, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), FontSize = 13 };
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(Program.ExePath)) win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(ic.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (a, e) => { e.Cancel = true; win.Hide(); };
             var root = new DockPanel { Margin = new Thickness(16) };

@@ -11,7 +11,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoCentrum</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
     <Product>Velivo Centrum</Product>
     <AssemblyTitle>Velivo Centrum</AssemblyTitle>
     <RootNamespace>VelivoCentrum</RootNamespace>

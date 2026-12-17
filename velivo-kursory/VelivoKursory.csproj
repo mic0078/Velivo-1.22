@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoKursory</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
     <Product>Velivo Kursory</Product>
     <AssemblyTitle>Velivo Kursory</AssemblyTitle>
     <RootNamespace>VelivoKursory</RootNamespace>

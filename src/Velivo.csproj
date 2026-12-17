@@ -19,7 +19,7 @@
     <DefineConstants Condition="'$(Wariant)' == 'Serwer'">$(DefineConstants);WARIANT_SERWER</DefineConstants>
     <AssemblyName>Velivo</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
     <!-- budowa kilku programów naraz (zbuduj.ps1): każdy we własnym folderze roboczym poza src - pliki z obj i bin nigdy w kompilacji -->
     <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
     <AssemblyName Condition="'$(Wariant)' != ''">Velivo$(Wariant)</AssemblyName>

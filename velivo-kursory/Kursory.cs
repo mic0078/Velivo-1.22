@@ -340,7 +340,9 @@ namespace VelivoKursory
             DoubleBuffered = true; ResizeRedraw = true;
         }
         // 🎨 tapeta Velivo (jak inne moduły)
-        protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg3, 45f) { InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Bg, Bg2, Bg3 }, Positions = new[] { 0f, 0.6f, 1f } } }) e.Graphics.FillRectangle(br, ClientRectangle); }
+        protected override void OnPaintBackground(PaintEventArgs e) { using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Bg, Bg3, 45f) { InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = new[] { Bg, Bg2, Bg3 }, Positions = new[] { 0f, 0.6f, 1f } } }) e.Graphics.FillRectangle(br, ClientRectangle);
+            using (var f = new System.Drawing.Font("Segoe UI", 7.5f)) using (var t = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF)))   // ✍ podpis autora w prawym dolnym rogu
+            { var p = "© " + System.DateTime.Now.Year + " Velivo Labs by MichAel"; var r = e.Graphics.MeasureString(p, f); e.Graphics.DrawString(p, f, t, ClientSize.Width - r.Width - 8, ClientSize.Height - r.Height - 3); } }
         internal void Stan() => stan.Text = Kursory.Wlaczone() ? Tr("✔ Kursory Velivo są włączone (") + Kursory.Rozmiar() + " px)." : Tr("Teraz: kursory Windows.");
     }
 }

@@ -1833,6 +1833,7 @@ namespace Velivo
             }
             var w = new Window { Icon = KomWindowIcon(), Title = L.T("Komunikator Velivo") + " By MichAel", Width = 760, Height = 560, MinWidth = 480, MinHeight = 320, WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = true, Uid = "own-theme",
                 TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo() };   // 🔢 licznik nieprzeczytanych na ikonie paska zadań
+            VelivoTlo.Podpis(w);   // ✍ podpis autora
             if (IsVisible) w.Owner = null;
             var root = new Grid { Margin = new Thickness(8) };
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });

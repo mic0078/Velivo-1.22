@@ -13,7 +13,7 @@
     <Product>Velivo Procesor</Product>
     <AssemblyTitle>Velivo Procesor</AssemblyTitle>
     <Company>Velivo Labs - MichAel</Company>
-    <Copyright>© 2026 Velivo Labs - MichAel. Autorski silnik Velivo Procesor.</Copyright>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel. Autorski silnik Velivo Procesor.</Copyright>
     <RootNamespace>VelivoProcesor</RootNamespace>
     <ApplicationIcon>procesor.ico</ApplicationIcon>
     <Version>1.24</Version>

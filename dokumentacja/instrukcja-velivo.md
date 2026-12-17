@@ -268,6 +268,18 @@ Szczegóły na telefonie: [instrukcja-telefon.md – Komunikator](instrukcja-tel
 - **🎵 Popraw pliki…** – poprawia utwory i zapisuje obok oryginału, z odsłuchem przed zapisem.
 - **📌 Widżet** – mały wskaźnik na pulpicie. **Do zasobnika** chowa okno, a dźwięk dalej jest przetwarzany.
 
+**Zdjęcia – co widać / Screenshots – what you see**
+
+![Pasek SI i FULL AUTO / AI bar and FULL AUTO](zdjecia/audiobalance-pasek-si.png)
+
+- **PL:** Wiersz **Velivo Sonic · SI** – co SI słyszy teraz i z jaką pewnością (np. „muzyka 61 %”). Gdy pewność jest poniżej progu, napis mówi „niepewna – Velivo Sonic działa jak bez SI”: dźwięk nie jest zmieniany na podstawie zgadywania. Wiersz **🤖 FULL AUTO** – co silnik robi z filmem (np. „dobry miks – Twoje brzmienie bez zmian”, „cichy film: +2 dB”). Kolorowy pasek to ostatnie sekundy: 🟩 mowa, 🟪 muzyka, 🟧 efekty, ⬛ cisza. Pod spodem: **Audio Balance (LUFS)** wzmacnia ↑ / ścisza ↓, **Kompresor** ścisza głośne fragmenty.
+- **EN:** The **Velivo Sonic · AI** line shows what the AI hears now and how sure it is (e.g. "music 61 %"). Below the confidence threshold it says "unsure – Velivo Sonic works as without AI": nothing is changed on a guess. The **🤖 FULL AUTO** line says what the engine does with the film (e.g. "good mix – your sound unchanged", "quiet film: +2 dB"). The coloured strip is the last seconds: 🟩 speech, 🟪 music, 🟧 effects, ⬛ silence. Below: **Audio Balance (LUFS)** boosts ↑ / attenuates ↓, **Compressor** lowers loud parts.
+
+![Panel Velivo Sonic SI / Velivo Sonic AI panel](zdjecia/audiobalance-panel-si.png)
+
+- **PL:** Zakładka **Velivo Sonic SI** (obok **Wtyczki VST3**). „● wpięty” – silnik działa w dźwięku Windows; **Usuń Velivo Sonic** go wypina. **Teraz – SI** – bieżące rozpoznanie. **Inne programy** – czego SI nauczyła się o każdym programie (czas słuchania i udział mowy, muzyki, efektów, ciszy). **Jak reaguje** – mowa → dialog trzymany na celu, cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie; obok poprawka z nauki dla programu i próg pewności (90 %). **Nauka rozpoznawania z napisów** – liczba próbek i trafność modelu oraz reguł (uczy się na filmach z napisami w Odtwarzaczu Velivo). **🗑 Zapomnij naukę** – usuwa wszystko, czego SI się nauczyła.
+- **EN:** The **Velivo Sonic AI** tab (next to **VST3 plugins**). "● attached" – the engine runs in Windows sound; **Remove Velivo Sonic** detaches it. **Now – AI** – current recognition. **Other apps** – what the AI learned about each app (listening time and share of speech, music, effects, silence). **How it reacts** – speech → dialogue held at the target, silence → gain holds, music after dialogue → not raised, effects → faster lowering; plus the learned correction for the app and the confidence threshold (90 %). **Recognition learning from subtitles** – sample count and accuracy of the model and the rules (it learns from films with subtitles in Velivo Player). **🗑 Forget learning** – erases everything the AI has learned.
+
 **Gdy coś nie działa**
 - **Żółty napis pod nagłówkiem:** kliknij go. Wpina Velivo Sonic od nowa. Napis pokazuje też ostatni wpis dziennika silnika (co zrobił Windows).
 - **„głośniki mają X kanały / częstotliwość Y Hz”:** ustaw w Windows: Dźwięk → urządzenie → Właściwości → Zaawansowane → **2 kanały, 48000 Hz**.

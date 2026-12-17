@@ -174,5 +174,19 @@ Velivo Audio Balance is a classic desktop (Win32/WPF) app: it exchanges audio wi
 1:1 App tile icon (300×300): velivo-audiobalance-ikona-300x300.png
 16:9 Super hero art (1920×1080): velivo-audiobalance-hero-1920x1080.png
 
-[Screenshots – do zrobienia przez właściciela]
-Co najmniej 1, zalecane 4–6, 1920×1080 PNG: główne okno (FULL AUTO, kafelki ŹRÓDŁO / ZMIANA / WYNIK), korektor z krzywą, kompresor, panel SI, widżet na pulpicie przy filmie. Po polsku dla Polish, po angielsku dla English.
+[Screenshots – folder obrazy-sklep\zrzuty, 1920×1080 PNG; opis do pola „Caption” w Partner Center]
+Polish (zrzut-pl-*):
+1 okno – Równa głośność całego dźwięku Windows
+2 pomiar – (jak na obrazie)
+3 si – SI rozpoznaje mowę, muzykę i efekty
+4 kompresor – (jak na obrazie)
+5 ustawienia – (jak na obrazie)
+6 pasek-si – Widzisz, co słyszy SI: mowa, muzyka, efekty i cisza na żywo; FULL AUTO zmienia dźwięk tylko, gdy trzeba
+7 nauka-si – SI uczy się każdego programu osobno, z napisów, tylko na Twoim komputerze
+English (zrzut-en-*):
+1 okno – Even loudness for all Windows sound
+2 pomiar – (as on the image)
+3 si – AI recognises speech, music and effects
+4 kompresor – (as on the image)
+5 ustawienia – (as on the image)
+6 pasek-si – See what the AI hears: speech, music, effects and silence live; FULL AUTO changes the sound only when needed

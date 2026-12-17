@@ -47,7 +47,7 @@ namespace Velivo
             chgB = Bar(L.T("ZMIANA (dB)"), Teal, L.T("Ile Audio Balance teraz zmienia dźwięk – w prawo podgłaśnia, w lewo ścisza (dB): wyrównanie razem z kompresorem (podbicie i ściszanie), czyli prawdziwa różnica między wynikiem a źródłem."));
             outB = Bar(L.T("WYNIK (LUFS)"), Green, L.T("Głośność po poprawie – to słyszysz (LUFS)."));
             grB = Bar(L.T("KOMPRESOR (dB)"), Gold, L.T("Ile kompresor wstępny teraz ścisza głośne fragmenty (dB)."));
-            lraB = Bar(L.T("DYNAMIKA (LRA)"), Violet, L.T("Loudness Range (EBU Tech 3342) – jak bardzo różnią się ciche i głośne fragmenty źródła, w LU, od początku filmu / programu. Tylko pomiar, dźwięku nie zmienia: poniżej 5 – wyrównana, 5–12 – umiarkowana, powyżej 12 – duża."));
+            lraB = Bar(L.T("LRA (LU)"), Violet, L.T("Loudness Range (EBU Tech 3342) – jak bardzo różnią się ciche i głośne fragmenty źródła, w LU, od początku filmu / programu. Tylko pomiar, dźwięku nie zmienia: poniżej 5 – wyrównana, 5–12 – umiarkowana, powyżej 12 – duża."));
             spec = new Canvas { Height = 96, Background = Well, ClipToBounds = true, Margin = new Thickness(0, 10, 0, 0) };
             for (int b = 0; b < NB; b++)
             {
@@ -126,7 +126,7 @@ namespace Velivo
               chgB.val.Text = proc ? (Math.Abs(g) < 0.05 ? "±0,0" : g.ToString("+0.0;-0.0")) : "–"; chgB.val.Foreground = x >= 0 ? Teal : Violet; }
             Set(grB, proc && gr < 0 ? -gr / 24 : 0, proc && p.Pre.Teraz.IsEnabled ? gr.ToString("0.0") : "–");
             { double lr = p.Raw.Lra; bool ok = !double.IsNaN(lr); Set(lraB, ok ? lr / 25 : 0, ok ? lr.ToString("0.0") : "–");   // pomiar od początku źródła - zostaje także w ciszy
-              ((TextBlock)((StackPanel)lraB.track.Parent).Children[0]).Text = L.T("DYNAMIKA (LRA)") + (!ok ? "" : lr < 5 ? L.T(" · wyrównana") : lr <= 12 ? L.T(" · umiarkowana") : L.T(" · duża")); }
+              ((TextBlock)((StackPanel)lraB.track.Parent).Children[0]).Text = L.T("LRA (LU)") + (!ok ? "" : lr < 5 ? L.T(" · mała") : lr <= 12 ? L.T(" · średnia") : L.T(" · duża")); }
             // widmo: ostatnie 2048 próbek oryginału i wyniku, okno Hanna, FFT
             int pos = p.ScopePos;
             for (int i = 0; i < 2048; i++) { double w = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / 2047); int k = (pos - 2048 + i) & 65535; re[i] = p.Scope[k] * w; im[i] = 0; re2[i] = p.ScopeOut[k] * w; im2[i] = 0; }

@@ -7,6 +7,8 @@ Ciche dialogi wreszcie słychać – także w filmach z polskim dubbingiem, gdzi
 
 JAK W STUDIU
 • Pomiar głośności według standardów EBU R128 i ITU-R BS.1770 (LUFS) – tych samych, których używa telewizja i serwisy filmowe.
+• Gotowe cele według norm: EBU R128 (−23), ATSC A/85 (−24 LKFS), Netflix – dialogi (−27), streaming (−14) i Velivo (−20).
+• Pomiar dynamiki LRA (EBU Tech 3342) – widzisz, czy film ma dużą, umiarkowaną czy wyrównaną dynamikę; sam pomiar, dźwięku nie zmienia.
 • Klasyczny kompresor (RMS albo Peak, miękkie kolano, ekspander, kompresja równoległa) i limiter True Peak – nic nie przesteruje.
 • Korektor 10-pasmowy z 16 gotowymi brzmieniami i krzywą na żywo.
 • Wtyczki VST3 w łańcuchu dźwięku – Twoje ustawienia zostają nietknięte.
@@ -46,6 +48,7 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
 Pomiar według EBU R128 / ITU-R BS.1770 (LUFS)
+Pomiar dynamiki LRA (EBU Tech 3342) i cele EBU R128, ATSC A/85, Netflix
 FULL AUTO – sam dobiera kompresor i podbicie do filmu
 SI rozpoznaje mowę, muzykę i efekty
 Wyraźne dialogi, także w polskim dubbingu
@@ -77,6 +80,8 @@ Quiet dialogue becomes clear – even in dubbed films, where voices often get lo
 
 LIKE A STUDIO
 • Loudness measured to the EBU R128 and ITU-R BS.1770 (LUFS) standards – the same ones used by broadcasters and streaming services.
+• Ready-made targets by standard: EBU R128 (−23), ATSC A/85 (−24 LKFS), Netflix dialogue (−27), streaming (−14) and Velivo (−20).
+• Loudness Range (LRA, EBU Tech 3342) – see whether a film has wide, moderate or flat dynamics; measurement only, it does not change the sound.
 • A classic compressor (RMS or Peak, soft knee, expander, parallel compression) and a True Peak limiter – nothing clips.
 • 10-band equalizer with 16 ready sound styles and a live curve.
 • VST3 plug-ins in the audio chain – your settings stay untouched.
@@ -116,6 +121,7 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 [Product features]
 Even loudness for all Windows sound
 Loudness measured to EBU R128 / ITU-R BS.1770 (LUFS)
+Loudness Range (LRA, EBU Tech 3342) and EBU R128, ATSC A/85, Netflix targets
 FULL AUTO – sets compressor and boost for each film
 AI recognises speech, music and effects
 Clear dialogue, even in dubbed films

@@ -32,8 +32,8 @@ WYGODA
 • Start z Windows i praca w tle przy zegarze.
 • Po polsku i po angielsku – program sam wybiera język według Windows.
 
-ZA DARMO
-Cały program jest bezpłatny: wyrównywanie głośności LUFS z Velivo Sonic, FULL AUTO i SI, kompresor i wtyczki VST3, korektor, bardzo ciche nagrania, nagrywanie i poprawianie plików, widżet.
+WSZYSTKO W JEDNYM PROGRAMIE
+Wyrównywanie głośności LUFS z Velivo Sonic, FULL AUTO i SI, kompresor i wtyczki VST3, korektor, bardzo ciche nagrania, nagrywanie i poprawianie plików, widżet.
 
 PRYWATNOŚĆ
 Dźwięk jest przetwarzany na bieżąco w pamięci komputera. Nic nie jest wysyłane do internetu, nie trzeba konta, SI uczy się tylko na Twoim komputerze.
@@ -102,8 +102,8 @@ CONVENIENCE
 • Starts with Windows and works in the background from the notification area.
 • English and Polish – chosen automatically from your Windows language.
 
-FREE
-The whole app is free: LUFS loudness levelling with Velivo Sonic, FULL AUTO and AI, compressor and VST3 plug-ins, equalizer, very quiet recordings, recording and processing files, widget.
+ALL IN ONE APP
+LUFS loudness levelling with Velivo Sonic, FULL AUTO and AI, compressor and VST3 plug-ins, equalizer, very quiet recordings, recording and processing files, widget.
 
 PRIVACY
 Audio is processed live in your computer's memory. Nothing is sent to the internet, no account is needed, and the AI learns only on your computer.

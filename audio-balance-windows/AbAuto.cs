@@ -40,11 +40,15 @@ namespace Velivo
             double dial = nS >= 5 ? S : Lc, gap = nS >= 5 && nB >= 5 ? S - B : 0, dyn = P - dial, cel = p.EffTarget - (p.SiAktywna ? p.SiAdj : 0) - p.AutoTarget;   // cel bez własnego przesunięcia FULL AUTO; poprawka SI tylko, gdy SI działa (wyłączona nie wchodzi do celu)
 
             // stan docelowy (pierwszeństwo: głośny lektor > duża dynamika > dobry miks); przerwy między kwestiami w filmie są zwykle 15–25 dB ciszej niż mowa
-            string chce = gap > 28 ? "lektor" : dyn > 14 ? "dynamika" : "dobry";
+            // 📏 LRA źródła (EBU Tech 3342, od ok. 1 min materiału): duża dynamika (> 15 LU, kino) - wybuchy łapane już od 10 dB nad dialogiem;
+            //    materiał wyrównany (< 5 LU, reklama, pop) - kompresor wstępny o połowę słabszy (nie ściska drugi raz ściśniętego)
+            double lra = nL >= 60 ? p.Raw.Lra : double.NaN; bool lraDuza = lra > 15, lraMala = lra < 5;
+            string chce = gap > 28 ? "lektor" : dyn > (lraDuza ? 10 : 14) ? "dynamika" : "dobry";
             if (chce != stan) { if (chce == kand) kandN++; else { kand = chce; kandN = 1; } if (kandN >= 5) { stan = chce; kandN = 0; } } else kandN = 0;
 
             // punkt wyjścia = domyślny kompresor programu („Delikatnie (równoległa)” z Peak, wybór właściciela 14.12); odejście tylko przy rozpoznanym problemie
             var b = MainWindow.AbPreStartDef(); det = b.DetectionMode; float tThr = b.ThresholdDb, tRatio = b.Ratio, tMix = b.MixPercent, tMk = b.MakeupGainDb; att = b.AttackMs; rel = b.ReleaseMs; knee = b.KneeDb;
+            if (stan == "dobry" && lraMala) tMix = Math.Min(tMix, 30);
             if (stan != "dobry") det = DynDetection.Rms;   // lektor i wybuchy - wartości dobrane dla RMS
             if (stan == "lektor") { tThr = (float)(cel - 6); tRatio = 2.5f; tMix = 100; tMk = 3; att = 30; rel = 500; knee = 10; }   // kompresor stoi za wyrównaniem LUFS (głos już przy celu): tylko głos ponad celem, automatyczne podbicie oddaje to całości - tło słychać lepiej
             else if (stan == "dynamika") { tThr = (float)(cel + 3); tRatio = 4; tMix = 100; tMk = 0; att = 5; rel = 300; knee = 6; }   // wybuchy i krzyki ponad dialogiem
@@ -66,7 +70,7 @@ namespace Velivo
                 : stan == "dynamika" ? L.T("duża dynamika – kompresuję wybuchy ponad dialogiem")
                 : L.T("dobry miks – Twoje brzmienie bez zmian") + (Math.Abs(tgt) >= 0.5f ? L.T(", poziom filmu zostaje") : "");
             Opis = L.T("🤖 FULL AUTO: ") + co2 + (quiet >= 0.5f ? L.T(" · cichy film: +") + quiet.ToString("0") + " dB" : "")
-                + " · " + L.T("mowa ") + (nS >= 5 ? S.ToString("0") : "–") + L.T(", tło ") + (nB >= 5 ? B.ToString("0") : "–") + L.T(", szum ") + N.ToString("0") + " LUFS";
+                + " · " + L.T("mowa ") + (nS >= 5 ? S.ToString("0") : "–") + L.T(", tło ") + (nB >= 5 ? B.ToString("0") : "–") + L.T(", szum ") + N.ToString("0") + " LUFS" + (double.IsNaN(lra) ? "" : " · LRA " + lra.ToString("0"));
         }
         static float Krok(float v, float t, float max) => v + Math.Clamp(t - v, -max, max);
         void Zastosuj(AbProcessor p)

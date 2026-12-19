@@ -106,6 +106,7 @@ namespace VelivoGlukoza
                 {
                     ost = w; ostAt = DateTime.Now; if (w.SensorStart is DateTime ss && Dane.Get("sensor-start") != ss.ToString("s")) Dane.Put("sensor-start", ss.ToString("s"));
                     if (w.SensorSn != null && Dane.Get("sensor-sn") != w.SensorSn) { Dane.Put("sensor-sn", w.SensorSn); if (SensorDniDlaTypu(w.SensorTyp) is int sd && sd > 0) Dane.Put("sensor-dni", sd.ToString(CultureInfo.InvariantCulture)); }   // nowy sensor: typ 3 = FreeStyle Libre 2 Plus – 15 dni (sprawdzone u właściciela); inne typy – wybór ręczny, który można zmienić
+                    if (w.SensorSn != null && w.SensorStart is DateTime sst0) SensorWpis(w.SensorSn, sst0);   // 📡 start sensora na wykresie
                     if (w.Wykres.Count > 0) { await Task.Run(() => Dane.DopiszHistorie(w.Wykres)); var od = w.Wykres[0].Ts; wykres = wykres.Where(x => x.Ts < od).Concat(w.Wykres).Where(x => x.Ts > DateTime.Now.AddHours(-24)).ToList(); }
                     Alarm();
                     if (DateTime.Now >= dziennikNast)   // 📒 dziennik LibreLinkUp przy starcie i co godzinę - brakujące pomiary starsze niż 12 h

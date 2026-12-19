@@ -410,6 +410,7 @@ namespace Velivo
                                     { "ŹRÓDŁO (LUFS)", "SOURCE (LUFS)" },
             { "ZMIANA (dB)", "CHANGE (dB)" },
             { "LRA (LU)", "LRA (LU)" },
+            { " – wróci sama za ", " – back by itself in " },
             { " · mała", " · low" },
             { " · średnia", " · medium" },
             { " · duża", " · high" },

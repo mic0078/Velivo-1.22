@@ -37,7 +37,9 @@ Wymagania: konto LibreLinkUp połączone z osobą noszącą sensor FreeStyle Lib
 Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytnika, aplikacji producenta sensora ani porady lekarza. Nie podejmuj decyzji o leczeniu wyłącznie na podstawie tego programu. Program nie jest powiązany z firmą Abbott; FreeStyle Libre, LibreLink i LibreLinkUp są znakami towarowymi Abbott.
 
 O AUTORZE
-Programy Velivo tworzę sam – Velivo Labs, MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Glucose Monitor powstał z codziennej potrzeby: chciałem widzieć glukozę na pulpicie przy pracy, bez sięgania po telefon.
+Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Glucose Monitor powstał z codziennej potrzeby: chciałem widzieć glukozę na pulpicie przy pracy, bez sięgania po telefon.
+
+© 2026 Velivo Labs - MichAel
 
 [What's new]
 Nowe w tej wersji:
@@ -119,7 +121,9 @@ Requirements: a LibreLinkUp account connected to the person wearing the FreeStyl
 Important: Velivo Glucose Monitor is not a medical device and does not replace the reader, the sensor manufacturer's app or medical advice. Do not make treatment decisions based solely on this app. The app is not affiliated with Abbott; FreeStyle Libre, LibreLink and LibreLinkUp are trademarks of Abbott.
 
 ABOUT THE AUTHOR
-I build the Velivo apps myself – Velivo Labs, MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Glucose Monitor – it grew out of a daily need: I wanted to see glucose on my desktop while working, without reaching for the phone.
+I build the Velivo apps myself – Velivo Labs - MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Glucose Monitor – it grew out of a daily need: I wanted to see glucose on my desktop while working, without reaching for the phone.
+
+© 2026 Velivo Labs - MichAel
 
 [What's new]
 New in this version:

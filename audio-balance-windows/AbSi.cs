@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading;
 
 namespace Velivo
@@ -7,7 +6,7 @@ namespace Velivo
     // 🧠 SI Audio Balance (krok A – tylko pomiar, dźwięk bez zmian): co słychać – mowa, muzyka, efekty, cisza.
     // Nigdy nie zaburza Velivo Sonic: wątek dźwięku tylko odkłada kopię (mono, 16 kHz) do pierścienia bez blokad; SI liczy we własnym wątku
     // o niskim priorytecie co 100 ms z ostatnich 1,5 s; nie nadąża – bierze najnowsze. Bezpiecznik: średnio >2 % jednego rdzenia
-    // albo spóźnienie filtra = SI wyłączona do końca sesji. Cechy klasyczne (bez modelu): udział cichych ramek (pauzy mowy),
+    // albo spóźnienie filtra = SI odpoczywa 2, 4, 8, 15, potem 30 min i wraca sama (właściciel 2026-12-19: nie może zostać wyłączona do ręcznego włączenia). Cechy klasyczne (bez modelu): udział cichych ramek (pauzy mowy),
     // zmienność ZCR (głoski dźwięczne/bezdźwięczne), skoki energii (efekty).
     public sealed class AbSi
     {
@@ -16,7 +15,10 @@ namespace Velivo
         const int R = 32768, Okno = 24000, Ramka = 320;   // 16 kHz: pierścień ~2 s, okno 1,5 s, ramka 20 ms
         readonly float[] pier = new float[R]; long zap; float acc; int dz;   // zap - ile próbek zapisano (pisze tylko wątek dźwięku)
         readonly float[] okno = new float[Okno]; readonly double[] F = new double[NC]; readonly double[] rms = new double[Okno / Ramka], zcr = new double[Okno / Ramka];
-        Thread th; volatile bool dziala; double czasMs; int czasN;
+        Thread th; volatile bool dziala, chce; double czasMs; int czasN; long startT, wracaO; int razy; Timer powrot;
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr h, out long c, out long e, out long k, out long u);
+        static double CzasCpuMs() => GetThreadTimes(GetCurrentThread(), out _, out _, out var k, out var u) ? (k + u) / 10000.0 : 0;   // czas procesora tego wątku - bez czekania w kolejce (zajęty komputer nie zawyża pomiaru)
         public volatile Rodzaj Teraz = Rodzaj.Brak; public volatile int Pewnosc; public volatile string Wylaczona;   // Wylaczona - powód zadziałania bezpiecznika
         public readonly byte[] Hist = new byte[600]; public int HistPos;   // ostatnie 60 s (co 100 ms) - pasek w oknie
         public static string Znak(Rodzaj r) => r switch { Rodzaj.Mowa => "🗣 " + L.T("mowa"), Rodzaj.Muzyka => "🎵 " + L.T("muzyka"), Rodzaj.Efekty => "💥 " + L.T("efekty"), Rodzaj.Cisza => "· · · " + L.T("cisza"), _ => "" };
@@ -36,7 +38,7 @@ namespace Velivo
         }
         public volatile string Brzmienie;   // 🎚 brzmienie korektora przełączone przez Velivo Sonic (Twój wybór dla tej treści)
         public bool Oszczednie => spozN >= 2 && Environment.TickCount64 - spozOd < 60000;   // 🎚 filtr spóźnia się – SI ustępuje mu miejsca
-        public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona : Teraz == Rodzaj.Brak ? "" : L.T("SI: ") + Znak(Teraz) + " " + Pewnosc + " %";
+        public string Opis => Wylaczona != null ? L.T("SI wyłączona (bezpiecznik): ") + Wylaczona + L.T(" – wróci sama za ") + Math.Max(1, (int)Math.Ceiling((wracaO - Environment.TickCount64) / 60000.0)) + " min" : Teraz == Rodzaj.Brak ? "" : L.T("SI: ") + Znak(Teraz) + " " + Pewnosc + " %";
         // 🧠 nauka: ile czasu każdego rodzaju w każdym programie (sekundy, zapisywane co minutę) - panel „SI” pokazuje, co SI wie o programie
         public volatile string Program;   // ustawiane z okna (co gra)
         public volatile string Profil = "";   // 👤 Twój profil i siła (np. film/night) – SI uczy się osobno dla każdego profilu, nie na sztywno
@@ -81,10 +83,11 @@ namespace Velivo
 
         public void Start()
         {
-            if (dziala || Wylaczona != null) return;
-            WczytajModel(); dziala = true; th = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Audio Balance – SI" }; th.Start();
+            chce = true; if (dziala || Wylaczona != null) return;
+            WczytajModel(); dziala = true; startT = Environment.TickCount64; czasMs = 0; czasN = 0; th = new Thread(Petla) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Audio Balance – SI" }; th.Start();
         }
-        public void Stop() { if (dziala) ZapiszModel(); dziala = false; Teraz = Rodzaj.Brak; var p = Proc; if (p != null) { p.SiAktywna = false; p.SiRodzaj = 0; } ostatni = null; }
+        public void Stop() { chce = false; Zatrzymaj(); }   // wyłączona przez Ciebie - bez powrotu
+        void Zatrzymaj() { if (dziala) ZapiszModel(); dziala = false; Teraz = Rodzaj.Brak; var p = Proc; if (p != null) { p.SiAktywna = false; p.SiRodzaj = 0; } ostatni = null; }
 
         // 🧠 krok B: SI steruje silnikiem (tylko gdy pewna ≥ 70 %, inaczej dawne działanie) i sprawdza efekt końcowy:
         //    głośność mowy NA WYJŚCIU porównana z celem – powolna poprawka (ok. 1 dB na minutę mowy, najwyżej ±6 dB), zapamiętana dla programu
@@ -115,25 +118,32 @@ namespace Velivo
             lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = adj;
             lock (Poprawki) Poprawki[klucz] = adj;
         }
-        public void Bezpiecznik(string powod) { if (Wylaczona == null) { Wylaczona = powod; Stop(); } }
-        public void Odblokuj() => Wylaczona = null;   // ponowne włączenie przełącznikiem przez użytkownika
+        // 🛡 bezpiecznik: SI odpoczywa i wraca sama, jeśli jest włączona (2, 4, 8, 15, potem co 30 min); po godzinie spokojnej pracy liczy od nowa
+        public void Bezpiecznik(string powod)
+        {
+            if (Wylaczona != null) return;
+            if (Environment.TickCount64 - startT > 3600000) razy = 0;
+            int min = razy < 3 ? 2 << razy : razy == 3 ? 15 : 30; razy++;
+            wracaO = Environment.TickCount64 + min * 60000L; Wylaczona = powod; Zatrzymaj();
+            powrot?.Dispose(); powrot = new Timer(_ => { Wylaczona = null; if (chce) Start(); }, null, min * 60000, Timeout.Infinite);
+        }
+        public void Odblokuj() { powrot?.Dispose(); powrot = null; Wylaczona = null; razy = 0; }   // ponowne włączenie przełącznikiem przez użytkownika
         long spozOd; int spozN;
         // filtr spóźnia się czasem także bez SI (start, przełączanie, chwilowe obciążenie) - wyłącz dopiero, gdy z SI spóźnia się często: >5 razy w minucie
         public void Spoznienie(int n)
         {
-            if (!dziala) return; long t = Environment.TickCount64;
+            if (!dziala) return; long t = Environment.TickCount64; if (t - startT < 60000) return;   // pierwsza minuta po starcie (start Windows, wczytywanie filmu) - spóźnienia nie od SI
             if (t - spozOd > 60000) { spozOd = t; spozN = 0; }
             if ((spozN += n) > 5) Bezpiecznik(L.T("filtr Velivo Sonic spóźnił się ") + spozN + L.T(" razy w minucie"));
         }
 
         void Petla()
         {
-            var sw = new Stopwatch();
             while (dziala)
             {
                 Thread.Sleep(Oszczednie ? 250 : 100);   // Velivo Sonic ma pierwszeństwo: przy spóźnieniach filtra SI liczy rzadziej
                 long z = Volatile.Read(ref zap); if (z < Okno) continue;
-                sw.Restart();
+                double cpu0 = CzasCpuMs();
                 for (int i = 0; i < Okno; i++) okno[i] = pier[(z - Okno + i) & (R - 1)];
                 Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
                 if (ok) poziom = poziom < -90 ? db : poziom + (db - poziom) * (db > poziom ? 0.05 : 0.002);   // poziom tego filmu: rośnie w ok. 2 s, opada powoli (przerwy go nie zaniżają)
@@ -146,7 +156,7 @@ namespace Velivo
                 glos[gi++ % glos.Length] = r; int n = 0; foreach (var g in glos) if (g == r) n++;
                 if (n >= 3 || Teraz == Rodzaj.Brak) { Teraz = r; Pewnosc = p; }   // większość z 0,5 s – bez migania
                 Ucz(Teraz); Steruj(); Hist[HistPos] = (byte)Teraz; HistPos = (HistPos + 1) % Hist.Length;
-                czasMs += sw.Elapsed.TotalMilliseconds; if (++czasN == 50)
+                czasMs += CzasCpuMs() - cpu0; if (++czasN == 50)
                 {   // bezpiecznik co 5 s: >2 % rdzenia (2 ms na 100 ms)
                     if (czasMs / czasN > 2) Bezpiecznik(L.T("SI liczyła za długo (") + (czasMs / czasN).ToString("0.0") + L.T(" ms na 100 ms)"));
                     czasMs = 0; czasN = 0;

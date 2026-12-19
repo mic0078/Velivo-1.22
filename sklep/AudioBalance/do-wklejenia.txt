@@ -45,6 +45,8 @@ Od 28 lat tworzę muzykę – buduję własne brzmienia i kompozycje. Zaczynałe
 
 Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnych aplikacji dla Windows i Androida, które działają bez chmury i bez reklam.
 
+© 2026 Velivo Labs - MichAel
+
 [What's new]
 (pierwsze zgłoszenie – zostaw puste)
 
@@ -120,6 +122,8 @@ ABOUT THE AUTHOR
 I have been making music for 28 years – designing my own sounds and compositions. I started on the Atari ST with Cubase, and that is where my passion for sound began. Velivo Audio Balance is no accident: it is the app I needed myself, built by someone who hears the difference.
 
 Velivo Audio Balance is part of the Velivo family – lightweight, private apps for Windows and Android that work without the cloud and without ads.
+
+© 2026 Velivo Labs - MichAel
 
 [What's new]
 (first submission – leave empty)

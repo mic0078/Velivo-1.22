@@ -143,7 +143,7 @@ namespace VelivoGlukoza
         {
             foreach (var w in Wpisy.Wszystkie.Where(x => x.Ts >= od && x.Ts <= doT && (Wpisy.Insulina(x) || x.Rodzaj == "glukometr" || x.Rodzaj == "sensor")))   // waga i ciśnienie – w dzienniku i raporcie (inna skala niż glukoza)
             {
-                double x = X(w.Ts); FrameworkElement el; string tip = (w.Rodzaj == "szybka" ? T("💉 Insulina szybka: ") : w.Rodzaj == "dluga" ? T("💉 Insulina długa: ") : "") + OpisWpisu(w) + " · " + w.Ts.ToString("HH:mm") + (string.IsNullOrEmpty(w.Notatka) ? "" : "\n" + w.Notatka) + "\n" + T("prawy przycisk – usuń");
+                double x = X(w.Ts); FrameworkElement el; string tip = (w.Rodzaj == "szybka" ? T("💉 Insulina szybka: ") : w.Rodzaj == "dluga" ? T("💉 Insulina długa: ") : "") + OpisWpisu(w) + " · " + w.Ts.ToString("HH:mm") + (string.IsNullOrEmpty(w.Notatka) ? "" : "\n" + w.Notatka) + "\n" + T("kliknij – popraw albo usuń");
                 if (w.Rodzaj == "sensor")
                 {   // 📡 start nowego sensora / awaria: pionowa linia przez cały wykres i napis u góry
                     var k = KolorWpisu(w); c.Children.Add(new Line { X1 = x, X2 = x, Y1 = 0, Y2 = dol, Stroke = k, StrokeThickness = 1.6, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false });
@@ -176,7 +176,7 @@ namespace VelivoGlukoza
                         {
                             var occ = d + g; if (occ < od || occ > doT || (p.Start != null && DateTime.TryParse(p.Start, out var st0) && occ < st0)) continue;
                             var st = Stan(p, occ); bool przy = st != null && st.Length > 1 && st[1] == "p", pom = st != null && !przy;
-                            var k = przy ? Ok : pom ? Dim : occ > DateTime.Now ? (Brush)B(0x9B, 0x82, 0xFF) : Hi;
+                            var k = przy ? Ok : pom ? Dim : Hi;   // żółty – ustawione / czeka, zielony – przyjęte, szary – pominięte
                             string stan = przy ? T("przyjęta") + (st.Length > 2 ? T(" o ") + st[2] : "") + " ✓" : pom ? (st.Length > 1 && st[1] == "s" ? T("pominięta") : T("od jutra")) : occ > DateTime.Now ? T("ustawione") : T("czeka na potwierdzenie");
                             double x = X(occ), y = dol - 52;
                             var el = new Ellipse { Width = 11, Height = 11, Fill = przy ? k : Brushes.Transparent, Stroke = k, StrokeThickness = 2, Cursor = Cursors.Hand, ToolTip = "⏰ " + p.Nazwa + (string.IsNullOrEmpty(p.Dawka) ? "" : " " + p.Dawka) + " · " + occ.ToString("HH:mm") + "\n" + stan };
@@ -299,7 +299,7 @@ namespace VelivoGlukoza
                 {
                     if (!Godzina(godz.Text, out var gs)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
                     Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + gs, Rodzaj = "sensor", Nazwa = wyb == "start" ? "start" : "awaria", Notatka = not.Text.Trim() });
-                    Dane.Put("wpis-rodzaj", rodz); w.Close(); Pokazuj(); if (hist != null) HistPokaz(); return;
+                    Dane.Put("wpis-rodzaj", rodz); w.Close(); Pokazuj(); if (hist != null) HistPokaz(); SensorPokaz(); WidzetPokaz(); return;
                 }
                 bool ok = Liczba(dawk.Text, out var v) && v > 0 && (rodz == "glukometr" ? (MgDl ? v <= 600 : v <= 33) : rodz == "waga" ? v >= 2 && v <= 400 : rodz == "cisnienie" ? v >= 50 && v <= 300 : v <= 300);
                 if (!ok) { blad.Text = rodz == "glukometr" ? T("Wpisz wynik glukometru, np. 6,1") : rodz == "waga" ? T("Wpisz wagę w kg, np. 78,5") : rodz == "cisnienie" ? T("Wpisz ciśnienie, np. 125 / 80") : T("Wpisz dawkę w jednostkach, np. 6"); dawk.Focus(); return; }
@@ -411,6 +411,7 @@ namespace VelivoGlukoza
         void PrzypOkno(Przyp p, DateTime occ, bool spoznione, bool zWykresu = false)   // zWykresu: kliknięte ⏰ na wykresie - bez dźwięku, dawka z godziną przypomnienia
         {
             if (!zWykresu && Dane.Get("alarm-dzwiek") != "0") System.Media.SystemSounds.Exclamation.Play();
+            Przyp P0() => Przypomnienia().FirstOrDefault(x => x.Id == p.Id) ?? p;   // zawsze bieżące przypomnienie z listy (po „Anuluj” albo lustrze lista jest wczytana od nowa)
             string k = p.Id + "|" + Klucz(occ), godz = occ.ToString("HH:mm");
             if (przypOkna.TryGetValue(k, out var jest)) { jest.Topmost = false; jest.Topmost = true; jest.Activate(); WidzetPokaz(); return; }
             var wa = SystemParameters.WorkArea;
@@ -419,24 +420,26 @@ namespace VelivoGlukoza
             var g = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Txt("⏰", 30); ik.Margin = new Thickness(0, 0, 12, 0); g.Children.Add(ik);
             var op = new StackPanel(); op.Children.Add(Txt(godz + " · " + Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 17, Fg, true));
             op.Children.Add(Txt(RodzajTekst(p.Rodzaj) + (ost?.Mg is double mg ? T(" · glukoza teraz ") + Fmt(mg) + " " + Jedn : ""), 12.5, Dim));
-            if (spoznione) op.Children.Add(Txt(T("Nie potwierdzone – przypomnienie z ") + godz, 12.5, Hi));
+            var stn = Stan(P0(), occ);   // stan dawki z bieżącej listy: przyjęta / pominięta / czeka
+            if (stn != null && stn.Length > 1 && stn[1] == "p") op.Children.Add(Txt(T("✓ Przyjęta") + (stn.Length > 2 ? T(" o ") + stn[2] : ""), 12.5, Ok));
+            else if (stn != null) op.Children.Add(Txt(stn.Length > 1 && stn[1] == "s" ? T("Pominięta") : T("Od jutra"), 12.5, Dim));
+            else if (spoznione) op.Children.Add(Txt(T("Nie potwierdzone – przypomnienie z ") + godz, 12.5, Hi));
             g.Children.Add(op); sp.Children.Add(g);
             var pr = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-            Przyp P() => Przypomnienia().FirstOrDefault(x => x.Id == p.Id) ?? p;   // zawsze bieżące przypomnienie z listy (po „Anuluj” albo lustrze lista jest wczytana od nowa - zapis do starej kopii przepadał)
             void Zamknij(Action a) { a(); ZapiszPrzyp(); przypOkna.Remove(k); przypDzwonek.Remove(k); w.Close(); WidzetPokaz(); PrzypOdswiez(); Rysuj(); }
             pr.Children.Add(Przycisk(T("✓ Przyjęte"), () =>
             {
-                if (p.Rodzaj == "glukometr") { Zamknij(() => Zrob(P(), occ, "p")); NowyWpis("glukometr"); return; }
+                if (p.Rodzaj == "glukometr") { Zamknij(() => Zrob(P0(), occ, "p")); NowyWpis("glukometr"); return; }
                 if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga")
                 {
                     if (p.Rodzaj == "dluga" && NiedawnaDluga(zWykresu && occ < DateTime.Now ? occ : DateTime.Now) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                     if (Jednostki(p.Dawka) is double j && j > 0) { Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = zWykresu && occ < DateTime.Now ? occ : DateTime.Now, Rodzaj = p.Rodzaj, Nazwa = p.Nazwa, Wart = j, Notatka = T("z przypomnienia") }); Pokazuj(); if (hist != null) HistPokaz(); }
-                    else { Zamknij(() => Zrob(P(), occ, "p")); NowyWpis(p.Rodzaj, p.Nazwa); return; }
+                    else { Zamknij(() => Zrob(P0(), occ, "p")); NowyWpis(p.Rodzaj, p.Nazwa); return; }
                 }
-                Zamknij(() => Zrob(P(), occ, "p"));
+                Zamknij(() => Zrob(P0(), occ, "p"));
             }, false, T("Zapisuje przyjęcie (insulina od razu trafia na wykres)"), Zielony, ZielonyH));
-            pr.Children.Add(Przycisk(T("⏱ Za ") + p.Powtorz + T(" min"), () => Zamknij(() => Odloz(P(), occ, DateTime.Now.AddMinutes(p.Powtorz)))));
-            pr.Children.Add(Przycisk(T("Pomiń tę dawkę"), () => Zamknij(() => Zrob(P(), occ, "s"))));
+            pr.Children.Add(Przycisk(T("⏱ Za ") + p.Powtorz + T(" min"), () => Zamknij(() => Odloz(P0(), occ, DateTime.Now.AddMinutes(p.Powtorz)))));
+            pr.Children.Add(Przycisk(T("Pomiń tę dawkę"), () => Zamknij(() => Zrob(P0(), occ, "s"))));
             if (zWykresu) pr.Children.Add(Przycisk(T("✏ Zmień albo usuń przypomnienie"), () => { w.Close(); przypOkna.Remove(k); Przypomnienia_Okno(); przypWyb = p; PrzypOdswiez(); }));
             sp.Children.Add(pr); w.Content = sp;
             w.Closed += (s, e) => { przypOkna.Remove(k); WidzetPokaz(); };   // zamknięte krzyżykiem = przypomni znowu po czasie powtórki
@@ -565,10 +568,20 @@ namespace VelivoGlukoza
         // 📡 sensor: dzień pracy i czas do końca (data uruchomienia z LibreLinkUp, długość pracy 14 albo 15 dni – ustawia użytkownik); powiadomienie dobę i godzinę przed końcem
         DateTime? SensorStart => DateTime.TryParse(Dane.Get("sensor-start"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateTime?)null;
         static int SensorDniPracy => Dane.Get("sensor-dni") == "15" ? 15 : 14;
+        // ⚠ awaria sensora (Twój wpis, np. odkleił się): od niej do założenia nowego odliczanie końca pracy i jego powiadomienia stoją
+        DateTime? SensorAwaria
+        {
+            get
+            {
+                var a = Wpisy.Wszystkie.Where(x => x.Rodzaj == "sensor").OrderBy(x => x.Ts).LastOrDefault();
+                return a != null && a.Nazwa == "awaria" && (SensorStart is not DateTime st || a.Ts > st) ? a.Ts : (DateTime?)null;
+            }
+        }
         void SensorPokaz()
         {
             if (sensorTxt == null) return;
             if (SensorStart is not DateTime st) { sensorTxt.Text = T("Dane sensora pojawią się po pierwszym odczycie"); if (sensorPasek?.Parent is Border tb0) tb0.Visibility = Visibility.Collapsed; return; }
+            if (SensorAwaria is DateTime aw) { sensorTxt.Text = T("⚠ Awaria sensora od ") + aw.ToString("dd.MM HH:mm") + T(" – czekam na nowy sensor"); sensorTxt.Foreground = Bad; if (sensorPasek?.Parent is Border tb1) tb1.Visibility = Visibility.Collapsed; return; }
             var koniec = SensorKoniec(st, SensorDniPracy); var zost = koniec - DateTime.Now; int dzien = SensorDzien(st, SensorDniPracy, DateTime.Now);
             sensorTxt.Text = zost <= TimeSpan.Zero ? T("Sensor zakończył pracę ") + koniec.ToString("dd.MM HH:mm") + T(" – załóż nowy")
                 : T("Dzień ") + dzien + T(" z ") + SensorDniPracy + T(" · do ") + koniec.ToString("dd.MM HH:mm") + " (" + (zost.TotalDays >= 1 ? (int)zost.TotalDays + T(" dni ") + zost.Hours + " h" : zost.Hours + " h " + zost.Minutes + " min") + ")";
@@ -591,7 +604,7 @@ namespace VelivoGlukoza
         void SensorAlarm()
         {
             if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz(); WidzetPokaz();
-            if (SensorStart is not DateTime st) return;
+            if (SensorStart is not DateTime st || SensorAwaria != null) return;   // po awarii – bez powiadomień o końcu pracy
             int etap = SensorEtap(st, SensorDniPracy, DateTime.Now); string id = SensorWiemId(st, etap);
             if (etap == 0 || Dane.Get("sensor-wiem") == id || sensorOkno != null || DateTime.Now - sensorZamkniete < TimeSpan.FromHours(1)) return;
             var koniec = SensorKoniec(st, SensorDniPracy); var zost = koniec - DateTime.Now;

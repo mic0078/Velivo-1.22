@@ -401,7 +401,7 @@ namespace VelivoGlukoza
             if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
-            int se = SensorStart is DateTime sst ? SensorEtap(sst, SensorDniPracy, DateTime.Now) : 0;
+            int se = SensorStart is DateTime sst && SensorAwaria == null ? SensorEtap(sst, SensorDniPracy, DateTime.Now) : 0;
             if (se > 0 && Dane.Get("sensor-wiem") == SensorWiemId((DateTime)SensorStart, se)) se = 0;   // „Wiem, OK” - nie miga do następnego etapu
             if (wC != null && (se > 0) != (wC.Visibility == Visibility.Visible))
             {

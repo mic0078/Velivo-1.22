@@ -303,6 +303,7 @@ namespace Velivo
             { "lek", "medicine" },
             { "następne: ", "next: " },
             { "pomiar glukometrem", "meter reading" },
+            { "awaria sensora", "sensor failure" },
             { "kliknij – popraw albo usuń", "click – edit or delete" },
             { " – czekam na nowy sensor", " – waiting for a new sensor" },
             { "⚠ Awaria sensora od ", "⚠ Sensor failure since " },

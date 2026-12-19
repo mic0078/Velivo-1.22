@@ -398,7 +398,8 @@ namespace VelivoGlukoza
         void WidzetPokaz()
         {
             if (wid == null || wW == null) return;
-            if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
+            if (Stary && SensorAwaria != null) { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora"); wW.Foreground = wJ.Foreground = Bad; }   // po Twoim wpisie awarii, bez nowych odczytów – nie stara wartość
+            else if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga
             int se = SensorStart is DateTime sst && SensorAwaria == null ? SensorEtap(sst, SensorDniPracy, DateTime.Now) : 0;

@@ -337,10 +337,11 @@ namespace Velivo
         // 🎬 trzymanie ustalonego poziomu (właściciel 2026-12-08: „ma maksymalnie trzymać się ustalonego LUFS”): w obrębie jednego programu cichszy fragment
         //    (muzyka po dialogach) nie jest podciągany do poziomu dialogów; przez 30 s po zmianie programu (inna aplikacja, nowy film / kanał) - szybko jak dawniej
         public void NewSource() { tvFree = 300; siNowe = true; }
+        public void NewLra() => lraNowe = true;   // 📏 nowy film w tym samym Odtwarzaczu: tylko LRA od zera (głośność i regulator bez zmian)
         // 🧠 SI (Audio Balance for Windows, krok B): rodzaj dźwięku z AbSi (0 – brak/niepewne, 1 cisza, 2 mowa, 3 muzyka, 4 efekty) i poprawka z nauki;
         //    SiAktywna = false (Velivo, SI wyłączona) → dokładnie dawne działanie
         public volatile bool SiAktywna; public volatile int SiRodzaj; public volatile float SiAdj;
-        double siMowaP; int siMowaN; volatile bool siNowe;
+        double siMowaP; int siMowaN; volatile bool siNowe, lraNowe;
         public double PoziomDb => levDb;   // powolne wyrównanie (dB) – SI nie uczy się ponad granicę podgłaśniania
         public double SiMowaDb => siMowaN >= 30 ? 10 * Math.Log10(siMowaP + 1e-15) - 0.691 : double.NaN;   // poziom samej mowy (LUFS) – do panelu
         volatile int tvFree;
@@ -383,6 +384,7 @@ namespace Velivo
         void ProcessCore(float[] buf, int frames)
         {
             if (siNowe || newReq) { siNowe = false; siMowaP = 0; siMowaN = 0; Raw.ResetLra(); }
+            if (lraNowe) { lraNowe = false; Raw.ResetLra(); }
             if (newReq) { newReq = false; Reset(); Pre.Reset(); tvFree = 300; tvP = 0; tvQ = 0; tvQr = 0; noiseFl = -60; intC = -99; In.ResetIntegrated(); Out.ResetIntegrated(); Raw.ResetIntegrated(); levDb = float.IsNaN(SeedLevDb) ? 0 : Math.Max(-Profile.MaxCut, Math.Min(Profile.MaxBoost, SeedLevDb)); wantS = levDb; sinceStart = 0; }
             if (double.IsNaN(levDb) || double.IsNaN(grDb) || double.IsNaN(limG) || double.IsNaN(detP)) { Reset(); levDb = 0; }   // samonaprawa
             if (eqDirty) { lock (eqDb) for (int i = 0; i < 10; i++) eq[i] = AbBiquad.Peak(Fs, EqFreq[i], 1.41, eqDb[i]); eqDirty = false; }

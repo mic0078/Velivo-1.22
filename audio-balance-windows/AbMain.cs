@@ -519,7 +519,7 @@ namespace Velivo
             Vst3.Zablokowane = !AbPremium.Ma;
         }
 
-        TextBlock filtrTxt, sonicSt; Button sonicUsun;
+        TextBlock filtrTxt, sonicSt; Button sonicUsun; string lraTytul;
         TextBlock status, velivoTxt; AbLive live; Border setupBox;
         // własny wygląd przycisku: tekst zawsze czytelny (zwykły szablon Windows robi biały przycisk po najechaniu)
         static readonly ControlTemplate BtnTpl = MkTpl();
@@ -731,6 +731,7 @@ namespace Velivo
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
             var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
+            if (ty != null && ty != lraTytul) { if (lraTytul != null) eng.Proc.NewLra(); lraTytul = ty; }   // 📏 inny film / kanał w Odtwarzaczu: LRA od zera (pauza i brak tytułu nie zerują)
             if (si.Program != bylo) eng.Proc.Target = si.CelDla(si.Program) ?? (float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cg) ? cg : CelDef);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
             siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");

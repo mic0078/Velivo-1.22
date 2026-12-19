@@ -42,7 +42,7 @@ namespace Velivo
             // stan docelowy (pierwszeństwo: głośny lektor > duża dynamika > dobry miks); przerwy między kwestiami w filmie są zwykle 15–25 dB ciszej niż mowa
             // 📏 LRA źródła (EBU Tech 3342, od ok. 1 min materiału): duża dynamika (> 15 LU, kino) - wybuchy łapane już od 10 dB nad dialogiem;
             //    materiał wyrównany (< 5 LU, reklama, pop) - kompresor wstępny o połowę słabszy (nie ściska drugi raz ściśniętego)
-            double lra = nL >= 60 ? p.Raw.Lra : double.NaN; bool lraDuza = lra > 15, lraMala = lra < 5;
+            double lra = p.Raw.LraSek >= 60 ? p.Raw.Lra : double.NaN; bool lraDuza = lra > 15, lraMala = lra < 5;   // LRA dopiero po minucie dźwięku tego programu
             string chce = gap > 28 ? "lektor" : dyn > (lraDuza ? 10 : 14) ? "dynamika" : "dobry";
             if (chce != stan) { if (chce == kand) kandN++; else { kand = chce; kandN = 1; } if (kandN >= 5) { stan = chce; kandN = 0; } } else kandN = 0;
 

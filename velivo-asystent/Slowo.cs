@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace VelivoAsystent
+{
+    // 🎙 słowo „Velivo” Twoim głosem: model mowy go nie zna, więc program uczy się wzoru z kilku nagrań (widmo mel, porównanie DTW).
+    // Działa w tle tylko na odcinkach z głosem (cisza nic nie liczy), nic nie wysyła; wzory w %LOCALAPPDATA%\Velivo\Asystent\velivo-wzor.bin.
+    static class Slowo
+    {
+        internal const int Hz = 16000;
+        const int Ramka = 400, Krok = 160, Fft = 512, Pasma = 24;
+        static readonly string Plik = Path.Combine(Mowa.Folder, "velivo-wzor.bin");
+        internal static List<float[][]> Wzory = new List<float[][]>();
+        internal static double Prog;
+        internal static bool Gotowe => Wzory.Count >= 3 && Prog > 0;
+
+        // cechy: log-energia w 24 pasmach mel co 10 ms, bez średniej (głośność i mikrofon nie zmieniają wyniku)
+        internal static float[][] Cechy(short[] p)
+        {
+            int n = (p.Length - Ramka) / Krok + 1; if (n < 5) return null;
+            var w = new float[n][]; var re = new double[Fft]; var im = new double[Fft];
+            var sr = new double[Pasma];
+            for (int i = 0; i < n; i++)
+            {
+                Array.Clear(re, 0, Fft); Array.Clear(im, 0, Fft);
+                for (int k = 0; k < Ramka; k++) re[k] = p[i * Krok + k] / 32768.0 * (0.54 - 0.46 * Math.Cos(2 * Math.PI * k / (Ramka - 1)));
+                FftL(re, im);
+                var f = new float[Pasma];
+                for (int b = 0; b < Pasma; b++)
+                {
+                    double s = 0; int a = Mel[b], c = Mel[b + 1], d = Mel[b + 2];
+                    for (int k = a; k < d; k++) { double wg = k < c ? (k - a + 1.0) / (c - a + 1) : (d - k) / (double)(d - c); s += wg * (re[k] * re[k] + im[k] * im[k]); }
+                    f[b] = (float)Math.Log(s + 1e-10); sr[b] += f[b];
+                }
+                w[i] = f;
+            }
+            for (int b = 0; b < Pasma; b++) { float m = (float)(sr[b] / n); for (int i = 0; i < n; i++) w[i][b] -= m; }
+            return w;
+        }
+
+        static readonly int[] Mel = PasmaMel();
+        static int[] PasmaMel()
+        {
+            double m(double hz) => 2595 * Math.Log10(1 + hz / 700);
+            double h(double me) => 700 * (Math.Pow(10, me / 2595) - 1);
+            var r = new int[Pasma + 2]; double lo = m(100), hi = m(7000);
+            for (int i = 0; i < r.Length; i++) r[i] = (int)Math.Floor(h(lo + (hi - lo) * i / (Pasma + 1)) * Fft / Hz);
+            for (int i = 1; i < r.Length; i++) if (r[i] <= r[i - 1]) r[i] = r[i - 1] + 1;   // wąskie pasma na dole - co najmniej jeden prążek
+            return r;
+        }
+
+        static void FftL(double[] re, double[] im)
+        {
+            int n = re.Length;
+            for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; (j & b) != 0; b >>= 1) j ^= b; j ^= b; if (i < j) { var t = re[i]; re[i] = re[j]; re[j] = t; } }
+            for (int len = 2; len <= n; len <<= 1)
+            {
+                double a = -2 * Math.PI / len, wr = Math.Cos(a), wi = Math.Sin(a);
+                for (int i = 0; i < n; i += len)
+                {
+                    double cr = 1, ci = 0;
+                    for (int k = 0; k < len / 2; k++)
+                    {
+                        int u = i + k, v = u + len / 2;
+                        double tr = re[v] * cr - im[v] * ci, ti = re[v] * ci + im[v] * cr;
+                        re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti;
+                        double nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+                    }
+                }
+            }
+        }
+
+        // DTW: średni koszt ścieżki (odległość euklidesowa ramek); różne tempo mówienia nie przeszkadza
+        internal static double Dtw(float[][] a, float[][] b)
+        {
+            int n = a.Length, m = b.Length;
+            if (n > 2 * m || m > 2 * n) return double.MaxValue;   // dwa razy dłuższe/krótsze - to nie to słowo
+            var prev = new double[m + 1]; var cur = new double[m + 1]; var pl = new int[m + 1]; var cl = new int[m + 1];
+            for (int j = 1; j <= m; j++) prev[j] = double.MaxValue;
+            for (int i = 1; i <= n; i++)
+            {
+                cur[0] = double.MaxValue;
+                for (int j = 1; j <= m; j++)
+                {
+                    double d = 0; var x = a[i - 1]; var y = b[j - 1];
+                    for (int k = 0; k < Pasma; k++) { double t = x[k] - y[k]; d += t * t; }
+                    d = Math.Sqrt(d);
+                    double best = prev[j - 1]; int bl = pl[j - 1];
+                    if (prev[j] < best) { best = prev[j]; bl = pl[j]; }
+                    if (cur[j - 1] < best) { best = cur[j - 1]; bl = cl[j - 1]; }
+                    cur[j] = best + d; cl[j] = bl + 1;
+                }
+                var t1 = prev; prev = cur; cur = t1; var t2 = pl; pl = cl; cl = t2;
+            }
+            return prev[m] / Math.Max(1, pl[m]);
+        }
+
+        internal static double Najblizej(float[][] c)
+        {
+            double r = double.MaxValue;
+            foreach (var w in Wzory) r = Math.Min(r, Dtw(c, w));
+            return r;
+        }
+
+        // próg z nagrań: nagrania tego samego słowa są do siebie podobne - wzór przyjmuje to, co bliżej niż najdalsza para nagrań z zapasem 35 % (pomiar: inne słowa ≥ 2,5 × dalej)
+        internal static void Naucz(List<float[][]> nagrania)
+        {
+            double max = 0;
+            for (int i = 0; i < nagrania.Count; i++) for (int j = i + 1; j < nagrania.Count; j++) max = Math.Max(max, Dtw(nagrania[i], nagrania[j]));
+            Wzory = nagrania; Prog = max * 1.35; Zapisz();
+        }
+
+        internal static void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(Plik); } catch (Exception) { } }
+
+        static void Zapisz()
+        {
+            try
+            {
+                Directory.CreateDirectory(Mowa.Folder);
+                using (var w = new BinaryWriter(File.Create(Plik)))
+                {
+                    w.Write(1); w.Write(Prog); w.Write(Wzory.Count);
+                    foreach (var z in Wzory) { w.Write(z.Length); foreach (var f in z) foreach (var v in f) w.Write(v); }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        internal static void Wczytaj()
+        {
+            try
+            {
+                if (!File.Exists(Plik)) return;
+                using (var r = new BinaryReader(File.OpenRead(Plik)))
+                {
+                    if (r.ReadInt32() != 1) return;
+                    double p = r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();
+                    for (int i = 0; i < n; i++) { int k = r.ReadInt32(); var z = new float[k][]; for (int j = 0; j < k; j++) { z[j] = new float[Pasma]; for (int b = 0; b < Pasma; b++) z[j][b] = r.ReadSingle(); } l.Add(z); }
+                    Wzory = l; Prog = p;
+                }
+            }
+            catch (Exception) { Wzory = new List<float[][]>(); Prog = 0; }
+        }
+    }
+}

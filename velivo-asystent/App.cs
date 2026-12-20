@@ -171,7 +171,7 @@ namespace VelivoAsystent
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
             // kolejność i 12 kafelków jak w makiecie
-            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera program pocztowy Windows"), () => Otworz("mailto:", T("Poczta"))));
+            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Czyta na głos nowe listy: od kogo i temat (konto raz w Ustawieniach)"), Poczta));
             kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
             kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
@@ -204,17 +204,21 @@ namespace VelivoAsystent
             var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
             var sp = new StackPanel { Margin = new Thickness(22) };
             sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
+            var kol = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };   // dwie kolumny przycisków - okno 16:9 bez przewijania
+            sp.Children.Add(kol);
             Button auto = null;
             auto = Szeroki((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"), () => { PrzelaczAutostart(); Napisy(); auto.Content = (Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"); });
-            sp.Children.Add(auto);
-            sp.Children.Add(Szeroki("🎙 " + T("Naucz słowo „Velivo” (Twój głos)"), () => { o.Close(); Nauka(); }));
+            kol.Children.Add(auto);
+            kol.Children.Add(Szeroki("🎙 " + T("Naucz słowo „Velivo” (Twój głos)"), () => { o.Close(); Nauka(); }));
             Button wtle = null;
             wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
-            sp.Children.Add(wtle);
-            sp.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
-            sp.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
-            sp.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
-            sp.Children.Add(Szeroki(T("Zamknij"), o.Close));
+            kol.Children.Add(wtle);
+            kol.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
+            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontoPoczty()?.adres ?? T("nie ustawiona – ustaw")), () => { o.Close(); UstawPoczte(); }));
+            kol.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
+            kol.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
+            kol.Children.Add(Szeroki(T("Zamknij"), o.Close));
+            foreach (FrameworkElement b in kol.Children) b.Margin = new Thickness(0, 0, 12, 10);
             o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
             o.ShowDialog();
         }

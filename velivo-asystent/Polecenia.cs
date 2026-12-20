@@ -144,6 +144,23 @@ namespace VelivoAsystent
 
         static string NazwaCzytajacego() { var c = Czyta; return c.StartsWith("st:") ? "Velivo " + c.Substring(3) : c.Substring(4).Replace("Microsoft ", "").Replace(" Desktop", ""); }
 
+        // 🔍 lupa Windows sterowana głosem: „lupa” włącza, „większa” / „mniejsza” powiększa (Win + / Win −), „zamknij lupę” wyłącza (Win + Esc)
+        void Lupa(string t)
+        {
+            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
+            bool dziala = System.Diagnostics.Process.GetProcessesByName("Magnify").Length > 0;
+            byte klaw = Ma("większ", "bigger") ? (byte)0xBB : Ma("mniejsz", "smaller") ? (byte)0xBD : Ma("zamknij", "wyłącz", "close") ? (byte)0x1B : (byte)0;
+            if (klaw == 0 || (!dziala && klaw != 0x1B))
+            {
+                if (!dziala) { Dymek(T("Włączam lupę. Powiedz: większa albo mniejsza."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); }
+                if (klaw == 0 || klaw == 0x1B) return;
+                System.Threading.Tasks.Task.Delay(1500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => Lupa(t))));   // świeżo włączona lupa - powiększenie po chwili
+                return;
+            }
+            if (!dziala) return;
+            keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
+        }
+
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
         void Wykonaj(string t, string pelny)
         {
@@ -173,13 +190,13 @@ namespace VelivoAsystent
                 return;
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
-            if (Ma("poczt", "mail")) { Dymek(T("Otwieram pocztę."), false, true); Otworz("mailto:", T("Poczta")); return; }
+            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "open")) { Dymek(T("Otwieram pocztę."), false, true); Otworz("mailto:", T("Poczta")); } else Poczta(); return; }
             if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
             if (tv || film) { FilmTv(pelny, tv, film); return; }
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
             if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
-            if (Ma("lup", "magnifier")) { Dymek(T("Włączam lupę."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); return; }
+            if (Ma("lup", "magnifier", "większ", "mniejsz", "bigger", "smaller")) { Lupa(t); return; }
             if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }

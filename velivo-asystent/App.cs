@@ -15,7 +15,7 @@ namespace VelivoAsystent
     {
         const string RunNazwa = "VelivoAsystent";
         static readonly string Exe = Process.GetCurrentProcess().MainModule.FileName;
-        Window win; System.Windows.Forms.NotifyIcon tray; ScaleTransform skala; double powieksz = 1;
+        Window win; System.Windows.Forms.NotifyIcon tray; ScaleTransform skala; TextBlock proc; double powieksz = 1;
 
         [STAThread]
         static void Main(string[] args)
@@ -108,24 +108,28 @@ namespace VelivoAsystent
 
         void Zbuduj()
         {
-            win = new Window { Title = "Velivo Asystent", Width = 1120, Height = 630, MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = "Velivo Asystent", Width = Math.Min(1280, SystemParameters.WorkArea.Width * 0.96), Height = Math.Min(720, SystemParameters.WorkArea.Height * 0.96), MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(IkonaB().Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
             win.KeyDown += (s, e) => { if (e.Key == Key.Escape) win.Hide(); };
 
             var g = new Grid { Margin = new Thickness(18) };
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.9, GridUnitType.Star) });
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.15, GridUnitType.Star) });
 
             var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
             var prawe = new StackPanel { Orientation = Orientation.Horizontal };
             prawe.Children.Add(Maly("A−", T("Mniejsze kafelki"), () => Powieksz(-0.25)));
             prawe.Children.Add(Maly("A+", T("Większe kafelki (do 300 %)"), () => Powieksz(0.25)));
+            proc = new TextBlock { FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) };
+            prawe.Children.Add(proc);
+            var kontr = Maly("◐ " + T("kontrast"), T("Wysoki kontrast Windows – otwiera ustawienia kontrastu"), () => Otworz("ms-settings:easeofaccess-highcontrast", T("kontrast"))); kontr.Width = double.NaN; kontr.Padding = new Thickness(12, 0, 12, 0);
+            prawe.Children.Add(kontr);
             DockPanel.SetDock(prawe, Dock.Right); gora.Children.Add(prawe);
-            var tyt = new StackPanel();
+            var tyt = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             tyt.Children.Add(new TextBlock { Text = T("🗣 Velivo Asystent"), FontSize = 26, FontWeight = FontWeights.SemiBold });
-            tyt.Children.Add(new TextBlock { Text = T("Windows dla słabo widzących · duże kafelki, czytanie na głos"), FontSize = 15, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            tyt.Children.Add(new TextBlock { Text = T(" · Windows dla słabo widzących · mówisz – asystent robi"), FontSize = 15, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 5), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
             gora.Children.Add(tyt);
             g.Children.Add(gora);
 
@@ -134,20 +138,36 @@ namespace VelivoAsystent
             srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
             srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.58, GridUnitType.Star) });
             var mik = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            mik.Children.Add(new Border { Width = 96, Height = 96, CornerRadius = new CornerRadius(48), Background = Velivo.VelivoTlo.K(0x55, 0x7C, 0x5C, 0xFF), BorderBrush = Velivo.VelivoTlo.WidzetRamka, BorderThickness = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "🎤", FontSize = 44, FontFamily = new FontFamily("Segoe UI Emoji"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
-            mik.Children.Add(new TextBlock { Text = T("Rozpoznawanie mowy – NIE ZAIMPLEMENTOWANE"), FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 4) });
-            mik.Children.Add(new TextBlock { Text = T("Następny krok: polski model mowy na tym komputerze, bez chmury."), FontSize = 14, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            var kolo = new Border { Width = 90, Height = 90, CornerRadius = new CornerRadius(45), Background = Velivo.VelivoTlo.K(0xFF, 0x6A, 0x4A, 0xC8), Child = new TextBlock { Text = "🎤", FontSize = 40, FontFamily = new FontFamily("Segoe UI Emoji"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            mik.Children.Add(new Border { Width = 118, Height = 118, CornerRadius = new CornerRadius(59), Background = Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF), HorizontalAlignment = HorizontalAlignment.Center, Child = kolo });   // poświata jak w makiecie
+            mik.Children.Add(new TextBlock { Text = T("Rozpoznawanie mowy – NIE ZAIMPLEMENTOWANE"), FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+            var paski = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 34, Margin = new Thickness(0, 8, 0, 0), Opacity = 0.35 };   // poziom głosu - przygaszony, dopóki mowa nie działa
+            foreach (var h in new[] { 12, 22, 32, 18, 26, 14 }) paski.Children.Add(new Border { Width = 7, Height = h, CornerRadius = new CornerRadius(3), Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom, Background = Velivo.VelivoTlo.K(0xFF, 0x2E, 0xD3, 0xC6) });
+            mik.Children.Add(paski);
             var lewa = Karta(T("🎤 Komendy głosem"), mik); lewa.Margin = new Thickness(0, 0, 12, 0); srodek.Children.Add(lewa);
-            var rozm = Karta(T("💬 Co mówisz i co robi asystent"), new TextBlock { Text = T("Tu pojawi się rozmowa z asystentem: Twoje polecenie i odpowiedź, czytana na głos."), FontSize = 16, TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            var dymki = new StackPanel();   // dymki jak w makiecie: polecenie po prawej (fiolet), odpowiedź po lewej (ciemna)
+            dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 440, Child = new TextBlock { Text = T("Tu pojawi się rozmowa z asystentem: Twoje polecenie i odpowiedź, czytana na głos."), FontSize = 17, TextWrapping = TextWrapping.Wrap } });
+            dymki.Children.Add(new TextBlock { Text = T("Następny krok: polski model mowy na tym komputerze, bez chmury."), FontSize = 14, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            var rozm = Karta(T("💬 Co mówisz i co robi asystent"), dymki);
             Grid.SetColumn(rozm, 1); srodek.Children.Add(rozm);
             Grid.SetRow(srodek, 1); g.Children.Add(srodek);
 
             var kaf = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
             KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera
-            skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala;
-            kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
-            kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
+            // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
+            // kolejność i 12 kafelków jak w makiecie; Przypomnienia, Zadzwoń, Pomoc mówią wprost, że jeszcze ich nie ma
+            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera program pocztowy Windows"), () => Otworz("mailto:", T("Poczta"))));
+            kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
+            kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("🎵", T("Muzyka"), T("Otwiera Velivo Odtwarzacz (gra też pliki muzyczne)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("💬", T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
+            kaf.Children.Add(Kafel("📖", T("Czytaj ekran"), T("Narrator Windows czyta to, co na ekranie (Ctrl + Win + Enter wyłącza)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe")));
+            kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
+            kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Przypomnienia"))));
+            kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Zadzwoń"))));
+            kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Pomoc"))));
             kaf.Children.Add(Kafel("⚙", T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
             var sv = new ScrollViewer { Content = kaf, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             var kk = Karta(T("🔲 Duże kafelki – kliknij albo strzałki i Enter"), sv);
@@ -160,7 +180,7 @@ namespace VelivoAsystent
 
         void Powieksz(double o)
         {
-            powieksz = Math.Max(1, Math.Min(3, powieksz + o)); skala.ScaleX = skala.ScaleY = powieksz;
+            powieksz = Math.Max(1, Math.Min(3, powieksz + o)); skala.ScaleX = skala.ScaleY = powieksz; proc.Text = Math.Round(powieksz * 100) + " %";
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Asystent")) r.SetValue("powieksz", powieksz.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (Exception) { }
         }
 
@@ -190,6 +210,15 @@ namespace VelivoAsystent
             try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) }); }
             catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
         }
+
+        // adres powłoki Windows (mailto:, ms-settings:) - program domyślny użytkownika
+        void Otworz(string uri, string nazwa)
+        {
+            try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
+            catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
+        }
+
+        void Brak(string nazwa) => MessageBox.Show(win, nazwa + T(" – jeszcze nie zaimplementowane (następne kroki Velivo Asystenta)."), "Velivo Asystent", MessageBoxButton.OK, MessageBoxImage.Information);
 
         void Komunikat(string t) => MessageBox.Show(win, t, "Velivo Asystent", MessageBoxButton.OK, MessageBoxImage.Warning);
 
@@ -222,9 +251,9 @@ namespace VelivoAsystent
         static Button Kafel(string ikona, string nazwa, string podp, Action akcja)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = ikona, FontSize = 40, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji") });
+            sp.Children.Add(new TextBlock { Text = ikona, FontSize = 34, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji") });
             sp.Children.Add(new TextBlock { Text = nazwa, FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-            var b = new Button { Content = sp, Width = 180, Height = 140, Margin = new Thickness(0, 0, 12, 12), Template = Szablon(14), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
+            var b = new Button { Content = sp, Width = 160, Height = 110, Margin = new Thickness(0, 0, 12, 10), Template = Szablon(14), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
             b.Click += (s, e) => akcja();
             return b;
         }

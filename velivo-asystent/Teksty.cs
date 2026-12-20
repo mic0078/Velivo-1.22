@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+
+namespace VelivoAsystent
+{
+    // 🌐 teksty angielskie (polskie w kodzie); przełącznik PL / EN w programie, domyślnie wspólny wybór Velivo (HKCU\Software\Velivo\Wspolne\jezyk)
+    static class Jezyk
+    {
+        internal static bool En;
+        internal static string T(string pl) => En && pl != null && Ang.TryGetValue(pl, out var en) ? en : pl;
+
+        internal static void Ustal()
+        {
+            string v = null;
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) v = r?.GetValue("jezyk") as string; } catch (System.Exception) { }
+            if (v != "pl" && v != "en") try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne")) v = (r?.GetValue("jezyk") as string)?.Trim().ToLowerInvariant(); } catch (System.Exception) { }
+            En = v == "en" || (v != "pl" && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "pl");
+        }
+
+        internal static void Zapisz(bool en)
+        {
+            En = en;
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Asystent")) r.SetValue("jezyk", en ? "en" : "pl"); } catch (System.Exception) { }
+        }
+
+        static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
+        {
+            { "🗣 Velivo Asystent", "🗣 Velivo Assistant" },
+            { "Windows dla słabo widzących · duże kafelki, czytanie na głos", "Windows for the visually impaired · large tiles, reading aloud" },
+            { "🎤 Komendy głosem", "🎤 Voice commands" },
+            { "Rozpoznawanie mowy jeszcze NIE ZAIMPLEMENTOWANE – następny krok: polski model mowy działający na komputerze, bez chmury (najpierw pomiar trafności i obciążenia).", "Speech recognition NOT IMPLEMENTED yet – next step: a speech model that runs on this computer, without the cloud (accuracy and load measured first)." },
+            { "🔲 Duże kafelki – kliknij albo strzałki i Enter", "🔲 Large tiles – click, or use the arrow keys and Enter" },
+            { "Lupa", "Magnifier" },
+            { "Mniejsze kafelki", "Smaller tiles" },
+            { "Większe kafelki (do 300 %)", "Larger tiles (up to 300 %)" },
+            { "Filmy", "Movies" },
+            { "Cukier", "Glucose" },
+            { "Ustawienia", "Settings" },
+            { "Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)", "Magnifies the screen around the cursor (Windows Magnifier; Win + Esc closes it)" },
+            { "Otwiera Velivo Odtwarzacz (filmy i kanały TV)", "Opens Velivo Player (movies and TV channels)" },
+            { "Otwiera Velivo Glucose Monitor", "Opens Velivo Glucose Monitor" },
+            { "Język, start z Windows", "Language, start with Windows" },
+            { "Nie znaleziono programu: ", "Program not found: " },
+            { " – zainstaluj go z pakietu Velivo.", " – install it from the Velivo package." },
+            { "Nie udało się otworzyć: ", "Could not open: " },
+            { "Uruchamiaj z Windows", "Start with Windows" },
+            { "Otwórz", "Open" },
+            { "Zamknij Velivo Asystent", "Close Velivo Assistant" },
+            { "Język", "Language" },
+            { "⚙ Ustawienia", "⚙ Settings" },
+            { "Zamknij", "Close" },
+            { "Velivo Asystent – czeka", "Velivo Assistant – waiting" },
+            { "Velivo Asystent – czeka (kliknij, aby otworzyć)", "Velivo Assistant – waiting (click to open)" },
+        };
+    }
+}

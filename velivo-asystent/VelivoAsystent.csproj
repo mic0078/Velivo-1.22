@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Asystent: Windows dla słabo widzących – ikona przy zegarze, duże kafelki, (krok 2) komendy głosem po słowie „Velivo”. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoAsystent</AssemblyName>
+    <Product>Velivo Asystent</Product>
+    <AssemblyTitle>Velivo Asystent</AssemblyTitle>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <RootNamespace>VelivoAsystent</RootNamespace>
+    <ApplicationIcon>asystent.ico</ApplicationIcon>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="asystent.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

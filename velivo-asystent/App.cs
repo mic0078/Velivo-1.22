@@ -171,7 +171,7 @@ namespace VelivoAsystent
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
             // kolejność i 12 kafelków jak w makiecie
-            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Czyta na głos nowe listy: od kogo i temat (konto raz w Ustawieniach)"), Poczta));
+            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera najnowszy list: od kogo, temat i treść dużymi literami, czytane na głos (konto raz w Ustawieniach)"), () => OknoListu(0)));
             kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
             kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));

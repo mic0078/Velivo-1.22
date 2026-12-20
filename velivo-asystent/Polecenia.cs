@@ -190,13 +190,19 @@ namespace VelivoAsystent
                 return;
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
-            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "open")) { Dymek(T("Otwieram pocztę."), false, true); Otworz("mailto:", T("Poczta")); } else Poczta(); return; }
+            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "pokaż", "open", "show", "ostatni", "last")) OknoListu(0); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
             if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
             if (tv || film) { FilmTv(pelny, tv, film); return; }
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
             if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
             if (Ma("lup", "magnifier", "większ", "mniejsz", "bigger", "smaller")) { Lupa(t); return; }
+            if (listWin != null && listWin.IsVisible && listTeraz != null)   // otwarty list: czytaj go, starszy / nowszy
+            {
+                if (Ma("czytaj", "read")) { Powiedz(T("Od: ") + listTeraz.Od + ". " + T("Temat: ") + listTeraz.Temat + ". " + listTeraz.Tresc); return; }
+                if (Ma("starszy", "older")) { OknoListu(listTeraz.Nr - 1); return; }
+                if (Ma("nowszy", "newer")) { OknoListu(listTeraz.Nr + 1); return; }
+            }
             if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }

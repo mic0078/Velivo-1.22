@@ -502,7 +502,7 @@ namespace VelivoGlukoza
             var sp = new StackPanel { Margin = new Thickness(16, 12, 16, 14) };
             var g = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Txt("⏰", 30); ik.Margin = new Thickness(0, 0, 12, 0); g.Children.Add(ik);
             var op = new StackPanel(); op.Children.Add(Txt(godz + " · " + Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim(), 17, Fg, true));
-            op.Children.Add(Txt(RodzajTekst(p.Rodzaj) + (ost?.Mg is double mg ? T(" · glukoza teraz ") + Fmt(mg) + " " + Jedn : ""), 12.5, Dim));
+            op.Children.Add(Txt(RodzajTekst(p.Rodzaj) + (ost?.Mg is double mg && !Stary ? T(" · glukoza teraz ") + Fmt(mg) + " " + Jedn : ""), 12.5, Dim));
             var stn = Stan(P0(), occ);   // stan dawki z bieżącej listy: przyjęta / pominięta / czeka
             if (stn != null && stn.Length > 1 && stn[1] == "p") op.Children.Add(Txt(T("✓ Przyjęta") + (stn.Length > 2 ? T(" o ") + stn[2] : ""), 12.5, Ok));
             else if (stn != null) op.Children.Add(Txt(stn.Length > 1 && stn[1] == "s" ? T("Pominięta") : T("Od jutra"), 12.5, Dim));

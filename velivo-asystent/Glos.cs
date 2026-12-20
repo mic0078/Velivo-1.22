@@ -67,12 +67,14 @@ namespace VelivoAsystent
         }
 
         // true = mówi głosem Velivo; false = głosu Velivo jeszcze nie ma (wołający mówi głosem Windows)
+        static int wersja;   // każde nowe mówienie i Stop() unieważnia poprzednie czytanie (długi tekst przerywa się od razu)
+
+        // długi tekst zdanie po zdaniu: następne zdanie liczy się, gdy poprzednie gra - bez przerw i bez czekania na cały tekst
         internal static bool Powiedz(string tekst, bool en, string st)
         {
             if (!Jest(st)) { Pobierz(st); return false; }
-            var linia = (tekst ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim(); if (linia.Length == 0) return true;
-            if (char.IsLetterOrDigit(linia[linia.Length - 1])) linia += ".";   // bez kropki model ucina ostatnie słowo (jak w Velivo)
-            Stop();
+            var zdania = Zdania(tekst); if (zdania.Count == 0) return true;
+            Stop(); int moja = ++wersja;
             Task.Run(async () =>
             {
                 await jeden.WaitAsync().ConfigureAwait(false);
@@ -80,19 +82,44 @@ namespace VelivoAsystent
                 {
                     if (tts == null) tts = Helper.LoadTextToSpeech(Sciezka("onnx"), false);
                     if (!style.TryGetValue(st, out var styl)) style[st] = styl = Helper.LoadVoiceStyle(new List<string> { Sciezka("voice_styles/" + st + ".json") });
-                    var (wav, _) = tts.Call(linia, en ? "en" : "pl", styl, 5, 1.05f, 0.2f);   // 5 kroków - procesor, jak Velivo bez karty
-                    var bajty = new byte[wav.Length * 4]; Buffer.BlockCopy(wav, 0, bajty, 0, bajty.Length);
-                    var w = new WaveOutEvent();
-                    w.Init(new RawSourceWaveStream(new MemoryStream(bajty), WaveFormat.CreateIeeeFloatWaveFormat(tts.SampleRate, 1)));
-                    w.PlaybackStopped += (s, e) => { Mowi = false; Zmiana?.Invoke(); try { w.Dispose(); } catch (Exception) { } };
-                    wyj = w; Mowi = true; Zmiana?.Invoke(); w.Play();
+                    float[] Licz(string z) => tts.Call(z, en ? "en" : "pl", styl, 5, 1.05f, 0.2f).wav;   // 5 kroków - procesor, jak Velivo bez karty
+                    var nast = Task.Run(() => Licz(zdania[0]));
+                    for (int k = 0; k < zdania.Count && moja == wersja; k++)
+                    {
+                        var wav = await nast.ConfigureAwait(false);
+                        if (k + 1 < zdania.Count) { var z = zdania[k + 1]; nast = Task.Run(() => Licz(z)); }
+                        if (moja != wersja) break;
+                        var bajty = new byte[wav.Length * 4]; Buffer.BlockCopy(wav, 0, bajty, 0, bajty.Length);
+                        var koniec = new SemaphoreSlim(0, 1);
+                        using (var w = new WaveOutEvent())
+                        {
+                            w.Init(new RawSourceWaveStream(new MemoryStream(bajty), WaveFormat.CreateIeeeFloatWaveFormat(tts.SampleRate, 1)));
+                            w.PlaybackStopped += (s, e) => koniec.Release();
+                            wyj = w; Mowi = true; Zmiana?.Invoke(); w.Play();
+                            await koniec.WaitAsync().ConfigureAwait(false);
+                        }
+                    }
                 }
-                catch (Exception ex) { Mowi = false; tts = null; Mowa.Dziennik("głos Velivo: " + ex.Message); Zmiana?.Invoke(); }
-                finally { jeden.Release(); }
+                catch (Exception ex) { tts = null; Mowa.Dziennik("głos Velivo: " + ex.Message); }
+                finally { Mowi = false; Zmiana?.Invoke(); jeden.Release(); }
             });
             return true;
         }
 
-        internal static void Stop() { try { wyj?.Stop(); } catch (Exception) { } }
+        // zdania do ~250 znaków (dłuższe dzielone na przecinkach / odstępach); bez kropki na końcu model ucina ostatnie słowo (jak w Velivo)
+        static List<string> Zdania(string tekst)
+        {
+            var l = new List<string>();
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches((tekst ?? "").Replace('\r', ' ').Replace('\n', ' '), @"[^.!?…]+[.!?…]*"))
+            {
+                var z = m.Value.Trim();
+                while (z.Length > 250) { int c = z.LastIndexOfAny(new[] { ',', ';', ' ' }, 250); if (c < 80) c = 250; l.Add(z.Substring(0, c).Trim()); z = z.Substring(c).TrimStart(',', ';', ' '); }
+                if (z.Length > 0) l.Add(z);
+            }
+            for (int i = 0; i < l.Count; i++) if (char.IsLetterOrDigit(l[i][l[i].Length - 1])) l[i] += ".";
+            return l;
+        }
+
+        internal static void Stop() { wersja++; try { wyj?.Stop(); } catch (Exception) { } }
     }
 }

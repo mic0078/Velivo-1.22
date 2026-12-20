@@ -175,7 +175,7 @@ namespace VelivoAsystent
             kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
             kaf.Children.Add(Kafel("🎵", T("Muzyka"), T("Otwiera Velivo Odtwarzacz (gra też pliki muzyczne)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
             kaf.Children.Add(Kafel("💬", T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
-            kaf.Children.Add(Kafel("📖", T("Czytaj ekran"), T("Narrator Windows czyta to, co na ekranie (Ctrl + Win + Enter wyłącza)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe")));
+            kaf.Children.Add(Kafel("📖", T("Czytaj"), T("Czyta głosem Velivo zaznaczony tekst albo tekst pod myszą (z każdego okna: Ctrl + Alt + R)"), CzytajTekst));
             kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
             kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
             kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Zadzwoń"))));

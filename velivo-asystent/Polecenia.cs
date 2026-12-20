@@ -31,6 +31,7 @@ namespace VelivoAsystent
                 Otworz(); System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
+            CzytajStart();
             Mowa.Start(); if (Czyta.StartsWith("st:")) Glos.Pobierz(Czyta.Substring(3));   // głos Velivo pobiera się sam w tle (raz), gdy go jeszcze nie ma
         }
 
@@ -164,7 +165,8 @@ namespace VelivoAsystent
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
             if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
             if (Ma("lup", "magnifier")) { Dymek(T("Włączam lupę."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); return; }
-            if (Ma("czytaj", "ekran", "read", "screen")) { Dymek(T("Włączam czytanie ekranu."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
+            if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
+            if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
             if (Ma("zadzwo", "call")) { Dymek(T("Tego jeszcze nie umiem – to następne kroki Velivo Asystenta."), false, true); return; }
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”

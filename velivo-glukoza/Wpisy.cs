@@ -533,7 +533,7 @@ namespace VelivoGlukoza
             for (int i = 0; i < surowe.Count; i++)
             {
                 int ii = i; var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 4) };
-                var tb = Pole(surowe[i], 70); PoprawGodzine(tb); tb.TextChanged += (s, e) => Zbierz(); pola.Add(tb); h.Children.Add(tb);
+                var tb = Pole(surowe[i], 70); PoprawGodzine(tb); tb.TextChanged += (s, e) => Zbierz(); pola.Add(tb); h.Children.Add(GodzPole(tb));
                 if (surowe.Count > 1) { var x = Przycisk("✕", () => { pola.RemoveAt(ii); Zbierz(); PrzypOdswiez(); }, false, T("Usuń tę godzinę")); x.Padding = new Thickness(8, 3, 8, 3); x.Margin = new Thickness(4, 0, 0, 0); h.Children.Add(x); }
                 gw.Children.Add(h);
             }

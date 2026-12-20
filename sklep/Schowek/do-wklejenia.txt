@@ -34,7 +34,8 @@ Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów At
 © 2026 Velivo Labs - MichAel
 
 [What's new]
-Pierwsze wydanie w Microsoft Store.
+Poprawka: skopiowany tekst znów trafia na Twoje pozostałe urządzenia przez cały czas pracy programu (wcześniej po pewnym czasie przestawał).
+Na dole okna widać, gdy skrót Ctrl+Shift+V zajmuje inny program.
 
 [Product features - każda linia osobno]
 Wspólne foldery na wszystkich Twoich komputerach
@@ -93,7 +94,8 @@ I build the Velivo apps myself – Velivo Labs - MichAel. I have been programmin
 © 2026 Velivo Labs - MichAel
 
 [What's new]
-First release in the Microsoft Store.
+Fix: copied text reaches your other devices again for as long as the app runs (before, it stopped after a while).
+The bottom of the window shows when another program has taken the Ctrl+Shift+V shortcut.
 
 [Product features - one per line]
 Shared folders on all your computers

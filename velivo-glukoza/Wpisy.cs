@@ -299,7 +299,7 @@ namespace VelivoGlukoza
                 {
                     if (!Godzina(godz.Text, out var gs)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
                     Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + gs, Rodzaj = "sensor", Nazwa = wyb == "start" ? "start" : "awaria", Notatka = not.Text.Trim() });
-                    Dane.Put("wpis-rodzaj", rodz); w.Close(); Pokazuj(); if (hist != null) HistPokaz(); SensorPokaz(); WidzetPokaz(); return;
+                    Dane.Put("wpis-rodzaj", rodz); w.Close(); Pokazuj(); if (hist != null) HistPokaz(); SensorPokaz(); WidzetPokaz(); TrayIkona(); return;
                 }
                 bool ok = Liczba(dawk.Text, out var v) && v > 0 && (rodz == "glukometr" ? (MgDl ? v <= 600 : v <= 33) : rodz == "waga" ? v >= 2 && v <= 400 : rodz == "cisnienie" ? v >= 50 && v <= 300 : v <= 300);
                 if (!ok) { blad.Text = rodz == "glukometr" ? T("Wpisz wynik glukometru, np. 6,1") : rodz == "waga" ? T("Wpisz wagę w kg, np. 78,5") : rodz == "cisnienie" ? T("Wpisz ciśnienie, np. 125 / 80") : T("Wpisz dawkę w jednostkach, np. 6"); dawk.Focus(); return; }
@@ -568,6 +568,8 @@ namespace VelivoGlukoza
         // 📡 sensor: dzień pracy i czas do końca (data uruchomienia z LibreLinkUp, długość pracy 14 albo 15 dni – ustawia użytkownik); powiadomienie dobę i godzinę przed końcem
         DateTime? SensorStart => DateTime.TryParse(Dane.Get("sensor-start"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateTime?)null;
         static int SensorDniPracy => Dane.Get("sensor-dni") == "15" ? 15 : 14;
+        // 📡 stan sensora dla widżetu i ikony przy zegarze, gdy nie ma świeżego odczytu: "awaria" (Twój wpis) albo "rozgrzewa" (nowy sensor, pierwsza godzina); null – zwykły odczyt
+        string SensorBezOdczytu => !Stary ? null : SensorAwaria != null ? "awaria" : SensorStart is DateTime s0 && DateTime.Now - s0 < TimeSpan.FromMinutes(60) && DateTime.Now >= s0 ? "rozgrzewa" : null;
         // ⚠ awaria sensora (Twój wpis, np. odkleił się): od niej do założenia nowego odliczanie końca pracy i jego powiadomienia stoją
         DateTime? SensorAwaria
         {

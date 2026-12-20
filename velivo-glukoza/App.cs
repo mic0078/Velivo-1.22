@@ -184,6 +184,28 @@ namespace VelivoGlukoza
         // zaokrąglony kafelek w kolorze zakresu, biała wartość i strzałka trendu w rogu (jak Glucose Monitor)
         void TrayIkona()
         {
+            var sbo = SensorBezOdczytu;
+            if (sbo != null)
+            {   // ⚠ awaria / ⌛ nowy sensor się rozgrzewa – kafelek ze znakiem zamiast starej wartości
+                try
+                {
+                    bool aw = sbo == "awaria"; using var bmp = new System.Drawing.Bitmap(32, 32);
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                    {
+                        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(System.Drawing.Color.Transparent);
+                        using (var p = new System.Drawing.Drawing2D.GraphicsPath()) using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new System.Drawing.PointF(0, 0), new System.Drawing.PointF(0, 32), aw ? System.Drawing.Color.FromArgb(255, 80, 40) : System.Drawing.Color.FromArgb(46, 211, 198), aw ? System.Drawing.Color.FromArgb(180, 0, 0) : System.Drawing.Color.FromArgb(20, 120, 115)))
+                        { p.AddArc(0, 0, 12, 12, 180, 90); p.AddArc(20, 0, 12, 12, 270, 90); p.AddArc(20, 20, 12, 12, 0, 90); p.AddArc(0, 20, 12, 12, 90, 90); p.CloseFigure(); g.FillPath(br, p); }
+                        if (aw) { using var pt = new System.Drawing.Drawing2D.GraphicsPath(); pt.AddPolygon(new[] { new System.Drawing.PointF(16, 4), new System.Drawing.PointF(28, 27), new System.Drawing.PointF(4, 27) }); g.FillPath(System.Drawing.Brushes.White, pt);
+                                  using var pr = new System.Drawing.Pen(System.Drawing.Color.FromArgb(200, 0, 0), 3f); using var bk = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(200, 0, 0)); g.DrawLine(pr, 16, 11, 16, 19); g.FillEllipse(bk, 14.4f, 21.2f, 3.2f, 3.2f); }
+                        else { using var pw = new System.Drawing.Pen(System.Drawing.Color.White, 2.4f); g.DrawEllipse(pw, 6, 6, 20, 20); g.DrawLine(pw, 16, 16, 16, 10); g.DrawLine(pw, 16, 16, 21, 18); }
+                    }
+                    var h = bmp.GetHicon(); var stara = ikona; ikona = System.Drawing.Icon.FromHandle(h); tray.Icon = ikona;
+                    if (stara != null) { DestroyIcon(stara.Handle); stara.Dispose(); }
+                }
+                catch (Exception ex) { Dane.Log("ikona: " + ex.Message); }
+                var tip0 = "Velivo Glucose Monitor – " + (sbo == "awaria" ? T("awaria sensora") : T("nowy sensor – rozgrzewa się")); tray.Text = tip0.Length > 63 ? tip0.Substring(0, 63) : tip0;
+                return;
+            }
             if (ost?.Mg is not double mg) return;
             try
             {
@@ -398,7 +420,9 @@ namespace VelivoGlukoza
         void WidzetPokaz()
         {
             if (wid == null || wW == null) return;
-            if (Stary && SensorAwaria != null) { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora"); wW.Foreground = wJ.Foreground = Bad; }   // po Twoim wpisie awarii, bez nowych odczytów – nie stara wartość
+            var sbo = SensorBezOdczytu;   // bez świeżego odczytu: awaria albo rozgrzewanie nowego sensora – zamiast starej wartości
+            if (sbo == "awaria") { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora"); wW.Foreground = wJ.Foreground = Bad; }
+            else if (sbo == "rozgrzewa") { wW.Text = "⌛"; wS.Text = ""; wJ.Text = T("nowy sensor"); wW.Foreground = wJ.Foreground = Tq; }
             else if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
             bool alarm = ost?.Mg is double m2 && !Stary && (Mmol(m2) < Nisko || Mmol(m2) > Wysoko);   // przy alarmie liczba miga

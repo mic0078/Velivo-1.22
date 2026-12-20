@@ -484,7 +484,7 @@ namespace VelivoGlukoza
                         && (wsz ??= Wpisy.Wszystkie).FirstOrDefault(w => w.Rodzaj == p.Rodzaj && w.Ts >= occ.AddMinutes(-60) && w.Ts <= DateTime.Now) is Wpis wz)
                     { p.Zrobione = Logika.Zrob(p.Zrobione, occ, "p", wz.Ts); zrob = true; }   // ✓ pomiar już wpisany (też na innym komputerze) – przypomnienie wykonane samo
                     if (!p.Wl || DateTime.Now < occ || Zrobione(p, occ)) { if (przypOkna.TryGetValue(k, out var o0) && (!p.Wl || Zrobione(p, occ))) o0.Close(); continue; }
-                    if (DateTime.Now < Odlozone(p, occ)) continue;
+                    if (DateTime.Now < Odlozone(p, occ)) { if (przypOkna.TryGetValue(k, out var o1)) o1.Close(); continue; }   // odłożone (też na innym komputerze) – okienko i znak w widżecie znikają do tej pory
                     if (!przypDzwonek.TryGetValue(k, out var ost) || DateTime.Now - ost >= TimeSpan.FromMinutes(Math.Max(1, p.Powtorz))) { przypDzwonek[k] = DateTime.Now; PrzypOkno(p, occ, DateTime.Now - occ > TimeSpan.FromMinutes(30)); }
                 }
             if (zrob) { ZapiszPrzyp(); PrzypOdswiez(); Rysuj(); WcPokaz(); WidzetPokaz(); }

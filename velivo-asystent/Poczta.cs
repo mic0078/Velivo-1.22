@@ -219,7 +219,7 @@ namespace VelivoAsystent
         {
           try
           {
-            if (KontaPoczty().Count == 0) { Dymek(T("Najpierw podaj konto poczty – otwieram ustawienia poczty."), false, true); UstawPoczte(); return; }
+            if (KontaPoczty().Count == 0) { OtworzPoczte(); return; }   // bez konta z hasłem: poczta w przeglądarce
             Dymek(T("Sprawdzam pocztę…"), false, false);
             var konta = KontaPoczty();
             var wyn = await Task.Run(() => konta.Select(k => (k, w: Imap(k, (P, ile) => NoweNaglowki(P, 5)))).ToList());

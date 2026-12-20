@@ -42,6 +42,7 @@ namespace VelivoAsystent
         {
             try
             {
+                if (await CzytajPoczte(true)) return;   // otwarty list w Gmailu / Outlook.com - nadawca, temat i treść
                 var t = await Zaznaczony();
                 if (string.IsNullOrWhiteSpace(t)) t = await PodMysza();
                 if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie widzę tekstu – zaznacz tekst myszą albo najedź na niego i powiedz „przeczytaj” (albo Ctrl + Alt + R)."), false, true); return; }

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -171,7 +172,7 @@ namespace VelivoAsystent
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
             // kolejność i 12 kafelków jak w makiecie
-            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera najnowszy list: od kogo, temat i treść dużymi literami, czytane na głos (konto raz w Ustawieniach)"), () => OknoListu(0)));
+            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera Twoją pocztę w przeglądarce – otwarty list przeczyta, gdy powiesz: przeczytaj"), () => OtworzPoczte()));
             kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
             kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
@@ -214,7 +215,7 @@ namespace VelivoAsystent
             wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
             kol.Children.Add(wtle);
             kol.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
-            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontaPoczty().Count switch { 0 => T("nie ustawiona – ustaw"), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }), () => { o.Close(); UstawPoczte(); }));
+            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }), () => { o.Close(); WybierzPoczte(); }));
             kol.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
             kol.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
             kol.Children.Add(Szeroki(T("Zamknij"), o.Close));

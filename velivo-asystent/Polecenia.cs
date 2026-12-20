@@ -177,6 +177,7 @@ namespace VelivoAsystent
             bool oCukier = Ma("cukier", "cukru", "glukoz", "sugar", "glucose");   // „jaki mam dziś cukier” to pytanie o cukier, nie o datę
             if (!oCukier && Ma("godzin", "time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
             if (!oCukier && Ma("dzień", "data", "dzisiaj", "date", "today")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
+            if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
             if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
@@ -190,7 +191,7 @@ namespace VelivoAsystent
                 return;
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
-            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "pokaż", "open", "show", "ostatni", "last")) OknoListu(0); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
+            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "pokaż", "open", "show", "ostatni", "last")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
             if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
             if (tv || film) { FilmTv(pelny, tv, film); return; }

@@ -19,11 +19,12 @@ Historia i raporty:
 • Kopia zapasowa historii i przywracanie jednym kliknięciem.
 
 Dzienniczek i przypomnienia:
-• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z godziną, na wykresie i w raporcie; pomyłkę poprawisz albo usuniesz, klikając wpis na wykresie (wartość, data, godzina).
+• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z dowolną datą i godziną (mały kalendarz i zegar do ustawienia myszą, także pomiary sprzed miesięcy), na wykresie i w raporcie; pomyłkę poprawisz albo usuniesz, klikając wpis na wykresie (wartość, data, godzina).
 • Waga i ciśnienie w osobnym oknie: wykresy zmian (7 dni, 30 dni, 90 dni, rok, całość), ostatni pomiar, zmiana i średnia, ciśnienie na tle stref wg wytycznych ESC/ESH (informacja, nie diagnoza), zapis do CSV.
 • Insulina aktywna: ile insuliny jeszcze działa i do kiedy – z wartości orientacyjnych, które zmieniasz na swoje.
-• Przypomnienia o insulinie i lekach: kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz; przypomnienie na wykresie (⏰) kliknięciem potwierdzisz, pominiesz albo zmienisz.
-• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni przed dniem końca, dzień przed i w dniu końca, a na widżecie migający znak sensora, który gaśnie po „Wiem, OK”.
+• Przypomnienia: insulina, leki, pomiar glukometrem, pomiar ciśnienia, ważenie, wymiana sensora i inne – kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz; „Już zrobione” – gdy pomiar wpisałeś na innym komputerze; przypomnienie o pomiarze otwiera okienko wpisu.
+• Pasek przypomnień na wykresie: ikona rodzaju (💉 💊 ❤ ⚖ 📟 📡) w kolorze stanu – zielona przyjęte, żółta ustawione, czerwona spóźnione, szara pominięte; najechanie pokazuje, co to za przypomnienie (kilka o tej samej porze – wszystkie naraz), kliknięcie – potwierdź, pomiń albo zmień. W oknie głównym „Najbliższe przypomnienia”, a na widżecie mała ikona czekającego przypomnienia.
+• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni przed dniem końca, dzień przed i w dniu końca, a na widżecie migający znak sensora, który gaśnie po „Wiem, OK”. Awarię (sensor odkleił się, błąd) zaznaczysz jednym kliknięciem – na wykresie, widżecie i przy zegarze widać ⚠ zamiast starej wartości, bez zbędnych powiadomień; nowy sensor program rozpoznaje sam (linia „nowy sensor” na wykresie) i wraca do zwykłej pracy.
 • Luka w historii (komputer był wyłączony): ostatnie 12 godzin uzupełnia się samo z LibreLinkUp, starsze pomiary – z dziennika LibreLinkUp (skany i alarmy).
 • Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości.
 • Kilka Twoich komputerów jak lustro: historia odczytów, wpisy, usunięcia i przypomnienia wymieniają się same w sieci domowej, kilka sekund po zmianie – tylko między komputerami sparowanymi w Velivo albo Velivo Schowek, szyfrowane. Luka na jednym komputerze uzupełnia się z drugiego.
@@ -43,17 +44,14 @@ Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów At
 
 [What's new]
 Nowe w tej wersji:
-• Okno „Waga i ciśnienie”: wykresy zmian, ostatni pomiar, zmiana i średnia, strefy ciśnienia ESC/ESH, CSV.
-• Poprawianie i usuwanie wpisów kliknięciem na wykresie; przypomnienie ⏰ na wykresie – potwierdź, pomiń albo zmień.
-• Uzupełnianie luk w historii z dziennika LibreLinkUp.
-• Przezroczysty widżet.
-• Twoje komputery jak lustro: historia, wpisy i przypomnienia wymieniają się same w sieci domowej (sparowane w Velivo albo Velivo Schowek).
-• Dzienniczek: insulina szybka i długa, pomiar glukometrem, waga i ciśnienie – na wykresie, w dzienniku i w raporcie dla lekarza.
-• Insulina aktywna – ile jeszcze działa i do kiedy.
-• Przypomnienia o insulinie i lekach – dawka liczy się dopiero po potwierdzeniu „Przyjęte”.
-• Sensor: dzień pracy, czas do końca i powiadomienie 2 dni, dzień i w dniu końca; rozpoznaje sensor 15-dniowy.
-• Widżet: spokojny znak przypomnienia i znak końca pracy sensora.
-• Odczyt starszy niż 15 minut oznaczony – bez alarmów na nieaktualnej wartości.
+• Przypomnienia także o pomiarze ciśnienia, ważeniu, glukometrze i wymianie sensora; przypomnienie o pomiarze otwiera okienko wpisu.
+• Pasek przypomnień na wykresie: ikona rodzaju w kolorze stanu, opis po najechaniu, kilka o tej samej porze obok siebie.
+• „Najbliższe przypomnienia” w oknie głównym; na widżecie ikona czekającego przypomnienia.
+• „Już zrobione” – gdy pomiar wpisałeś na innym komputerze.
+• Wpisy z dowolną datą: mały kalendarz i zegar do ustawienia myszą (także stare pomiary wagi i ciśnienia).
+• Awaria sensora: ⚠ na wykresie, widżecie i przy zegarze, bez zbędnych powiadomień; nowy sensor rozpoznany sam.
+• Wykresy krótkich zakresów (3, 6, 12 godzin) pokazują wszystkie wpisy.
+• Poprawione tłumaczenie angielskie.
 
 [Product features - każda linia osobno]
 Odczyt glukozy nawet co 30 sekund z trendem i prognozą na 15 minut
@@ -65,7 +63,9 @@ Raport dla lekarza w PDF z analizą i zaleceniami
 Dzienniczek: insulina, glukometr, waga, ciśnienie – na wykresie
 Waga i ciśnienie: wykresy zmian, średnia i strefy ciśnienia
 Poprawianie i usuwanie wpisów kliknięciem na wykresie
-Przypomnienia o insulinie i lekach z potwierdzeniem przyjęcia
+Przypomnienia: insulina, leki, ciśnienie, waga, sensor – z potwierdzeniem
+Pasek przypomnień na wykresie z ikoną rodzaju i stanem
+Awaria sensora jednym kliknięciem, nowy sensor rozpoznany sam
 Insulina aktywna i czas do końca pracy sensora
 Zapis do CSV i HTML, kopia zapasowa historii
 Kilka moich komputerów jak lustro – wymiana w sieci domowej, szyfrowana
@@ -103,11 +103,12 @@ History and reports:
 • History backup and restore with one click.
 
 Diary and reminders:
-• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with time, on the chart and in the report; fix or delete a mistake by clicking the entry on the chart (value, date, time).
+• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with any date and time (a small calendar and a clock you set with the mouse, also for measurements from months ago), on the chart and in the report; fix or delete a mistake by clicking the entry on the chart (value, date, time).
 • Weight and blood pressure in their own window: charts of changes (7 days, 30 days, 90 days, a year, all), latest measurement, change and average, blood pressure against zones per ESC/ESH guidelines (for information, not a diagnosis), export to CSV.
 • Active insulin: how much insulin is still working and until when – from indicative values that you change to your own.
-• Insulin and medicine reminders: several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm; click a reminder (⏰) on the chart to confirm, skip or change it.
-• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before the last day, the day before and on the last day, plus a blinking sensor sign on the widget that goes out after “Got it, OK”.
+• Reminders: insulin, medicines, glucometer reading, blood pressure, weighing, sensor change and others – several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm; “Already done” – when you entered the measurement on another computer; a measurement reminder opens the entry window.
+• Reminder strip on the chart: an icon of the kind (💉 💊 ❤ ⚖ 📟 📡) in the colour of its state – green taken, yellow set, red late, grey skipped; hover shows what the reminder is (several at the same time – all at once), click to confirm, skip or change. “Upcoming reminders” in the main window, and a small icon of a waiting reminder on the widget.
+• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before the last day, the day before and on the last day, plus a blinking sensor sign on the widget that goes out after “Got it, OK”. Mark a failure (sensor fell off, error) with one click – the chart, widget and tray show ⚠ instead of the old value, with no needless notifications; a new sensor is recognised automatically (a “new sensor” line on the chart) and the app returns to normal.
 • Gaps in history (computer was off): the last 12 hours fill in automatically from LibreLinkUp, older measurements from the LibreLinkUp logbook (scans and alarms).
 • A reading older than 15 minutes is marked – no alarms on an outdated value.
 • Several of your computers as a mirror: reading history, entries, deletions and reminders sync by themselves on your home network a few seconds after a change – only between computers paired in Velivo or Velivo Clipboard, encrypted. A gap on one computer is filled in from the other.
@@ -127,17 +128,14 @@ I build the Velivo apps myself – Velivo Labs - MichAel. I have been programmin
 
 [What's new]
 New in this version:
-• “Weight and blood pressure” window: charts of changes, latest measurement, change and average, ESC/ESH blood pressure zones, CSV.
-• Fix and delete entries by clicking them on the chart; a reminder ⏰ on the chart – confirm, skip or change.
-• Gaps in history filled in from the LibreLinkUp logbook.
-• Transparent widget.
-• Your computers as a mirror: history, entries and reminders sync by themselves on your home network (paired in Velivo or Velivo Clipboard).
-• Diary: rapid and long-acting insulin, glucometer readings, weight and blood pressure – on the chart, in the log and in the doctor report.
-• Active insulin – how much is still working and until when.
-• Insulin and medicine reminders – a dose counts only after you confirm “Taken”.
-• Sensor: day of wear, time left and notices 2 days, 1 day before and on the last day; recognises 15-day sensors.
-• Widget: a calm reminder sign and a sensor-ending sign.
-• A reading older than 15 minutes is marked – no alarms on an outdated value.
+• Reminders also for blood pressure, weighing, glucometer and sensor change; a measurement reminder opens the entry window.
+• Reminder strip on the chart: kind icon in the colour of its state, description on hover, several at the same time side by side.
+• “Upcoming reminders” in the main window; a waiting-reminder icon on the widget.
+• “Already done” – when you entered the measurement on another computer.
+• Entries with any date: a small calendar and a clock you set with the mouse (also old weight and blood pressure readings).
+• Sensor failure: ⚠ on the chart, widget and tray, no needless notifications; a new sensor recognised automatically.
+• Short chart ranges (3, 6, 12 hours) show all entries.
+• Improved English translation.
 
 [Product features - one per line]
 Glucose readings as often as every 30 seconds with trend and 15-minute forecast
@@ -149,7 +147,9 @@ PDF report for your doctor with analysis and recommendations
 Diary: insulin, glucometer, weight, blood pressure – on the chart
 Weight and blood pressure: charts of changes, average and pressure zones
 Fix and delete entries by clicking them on the chart
-Insulin and medicine reminders with confirmation
+Reminders: insulin, medicines, blood pressure, weight, sensor – with confirmation
+Reminder strip on the chart with kind icon and state
+Sensor failure in one click, new sensor recognised automatically
 Active insulin and time left on the sensor
 Export to CSV and HTML, history backup
 Several of my computers as a mirror – home network sync, encrypted

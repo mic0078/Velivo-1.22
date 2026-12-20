@@ -300,6 +300,8 @@ namespace Velivo
             { "insulina szybka", "rapid insulin" },
             { "lek", "medicine" },
             { "pomiar glukometrem", "meter reading" },
+            { "Pomiar był już zrobiony (np. wpisany na innym komputerze) – bez nowego wpisu", "The reading was already taken (e.g. entered on another computer) – no new entry" },
+            { "✓ Już zrobione", "✓ Already done" },
             { "następne: ", "next: " },
             { "czeka na potwierdzenie (spóźnione)", "waiting for confirmation (late)" },
             { "odłożone do ", "snoozed until " },

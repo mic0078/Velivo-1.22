@@ -352,7 +352,7 @@ namespace VelivoGlukoza
         // ---------- ⏰ przypomnienia o lekach i insulinie ----------
         sealed class Przyp { public string Id, Rodzaj, Nazwa, Dawka, Godz, Dni = "1111111", Start; public int CoDni, Powtorz = 10; public bool Wl = true; public string Zrobione, Odlozone, Zm; }   // Godz: jedna albo kilka godzin „08:00,20:00”; Dni: Pn..Nd; CoDni > 0 = co N dni od Start; Zrobione: potwierdzone dawki „rrrr-mm-dd gg:mm;…”; Odlozone: „dawka|do kiedy”
         static string PlikPrzyp => System.IO.Path.Combine(Dane.Dir, "przypomnienia.json");
-        List<Przyp> przyp; readonly Dictionary<string, Window> przypOkna = new Dictionary<string, Window>(); readonly Dictionary<string, DateTime> przypDzwonek = new Dictionary<string, DateTime>(); DateTime przypSpr; Window przypWin;
+        List<Przyp> przyp; readonly Dictionary<string, Window> przypOkna = new Dictionary<string, Window>(); readonly Dictionary<string, DateTime> przypDzwonek = new Dictionary<string, DateTime>(); DateTime przypSpr; Window przypWin; readonly DateTime przypStart = DateTime.Now;
         internal bool PrzypominaTeraz => przypOkna.Count > 0;
 
         List<Przyp> Przypomnienia()
@@ -410,15 +410,20 @@ namespace VelivoGlukoza
         // co 15 s z zegara programu: dawki z dzisiaj, których godzina minęła, nie są potwierdzone ani odłożone (także te, które przypadły, gdy komputer był wyłączony)
         void PrzypSprawdz()
         {
-            if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15)) return; przypSpr = DateTime.Now;
+            if (DateTime.Now - przypSpr < TimeSpan.FromSeconds(15) || DateTime.Now - przypStart < TimeSpan.FromSeconds(90)) return; przypSpr = DateTime.Now;   // 90 s po starcie: lustro zdąży przynieść to, co zrobione na innym komputerze
+            List<Wpis> wsz = null; bool zrob = false;
             foreach (var p in Przypomnienia().ToList())
                 foreach (var occ in p == przypWyb ? Enumerable.Empty<DateTime>() : DawkiDzis(p))   // przypomnienie w trakcie zmiany nie dzwoni (wpisywane godziny nie są jeszcze zapisane)
                 {
                     string k = p.Id + "|" + Klucz(occ);
+                    if (p.Wl && occ <= DateTime.Now && (p.Rodzaj == "glukometr" || p.Rodzaj == "cisnienie" || p.Rodzaj == "waga") && !Zrobione(p, occ)
+                        && (wsz ??= Wpisy.Wszystkie).FirstOrDefault(w => w.Rodzaj == p.Rodzaj && w.Ts >= occ.AddMinutes(-60) && w.Ts <= DateTime.Now) is Wpis wz)
+                    { p.Zrobione = Logika.Zrob(p.Zrobione, occ, "p", wz.Ts); zrob = true; }   // ✓ pomiar już wpisany (też na innym komputerze) – przypomnienie wykonane samo
                     if (!p.Wl || DateTime.Now < occ || Zrobione(p, occ)) { if (przypOkna.TryGetValue(k, out var o0) && (!p.Wl || Zrobione(p, occ))) o0.Close(); continue; }
                     if (DateTime.Now < Odlozone(p, occ)) continue;
                     if (!przypDzwonek.TryGetValue(k, out var ost) || DateTime.Now - ost >= TimeSpan.FromMinutes(Math.Max(1, p.Powtorz))) { przypDzwonek[k] = DateTime.Now; PrzypOkno(p, occ, DateTime.Now - occ > TimeSpan.FromMinutes(30)); }
                 }
+            if (zrob) { ZapiszPrzyp(); PrzypOdswiez(); Rysuj(); WcPokaz(); WidzetPokaz(); }
         }
 
         // okienko przypomnienia na wierzchu przy zegarze + dźwięk; bez reakcji powtórka co „Powtarzaj co” minut, widżet miga
@@ -453,6 +458,7 @@ namespace VelivoGlukoza
                 Zamknij(() => Zrob(P0(), occ, "p"));
             }, false, T("Zapisuje przyjęcie (insulina od razu trafia na wykres)"), Zielony, ZielonyH));
             pr.Children.Add(Przycisk(T("⏱ Za ") + p.Powtorz + T(" min"), () => Zamknij(() => Odloz(P0(), occ, DateTime.Now.AddMinutes(p.Powtorz)))));
+            if (p.Rodzaj == "glukometr" || p.Rodzaj == "cisnienie" || p.Rodzaj == "waga") pr.Children.Add(Przycisk(T("✓ Już zrobione"), () => Zamknij(() => Zrob(P0(), occ, "p")), false, T("Pomiar był już zrobiony (np. wpisany na innym komputerze) – bez nowego wpisu")));
             pr.Children.Add(Przycisk(T("Pomiń tę dawkę"), () => Zamknij(() => Zrob(P0(), occ, "s"))));
             if (zWykresu) pr.Children.Add(Przycisk(T("✏ Zmień albo usuń przypomnienie"), () => { w.Close(); przypOkna.Remove(k); Przypomnienia_Okno(); przypWyb = p; PrzypOdswiez(); }));
             sp.Children.Add(pr); w.Content = sp;

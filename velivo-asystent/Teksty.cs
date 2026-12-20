@@ -30,6 +30,8 @@ namespace VelivoAsystent
             { "💬 Co mówisz i co robi asystent", "💬 What you say and what the assistant does" },
             { "🔲 Duże kafelki – kliknij albo strzałki i Enter", "🔲 Large tiles – click, or use the arrow keys and Enter" },
             { "Lupa", "Magnifier" },
+            { "Usłyszałem: ", "I heard: " },
+            { "Nie mam pewności. Czy chodziło o: ", "I am not sure. Did you mean: " },
             { "Otwieram telewizję.", "Opening TV." },
             { "Odtwarzacz Velivo nie odpowiada – zaktualizuj Velivo albo Velivo Odtwarzacz do najnowszej wersji.", "Velivo Player is not responding – update Velivo or Velivo Player to the latest version." },
             { "Uruchamiam odtwarzacz…", "Starting the player…" },

@@ -53,15 +53,17 @@ namespace VelivoAsystent
                 .Select(a => (t: a[0], n: a[1], s: double.Parse(a[2], CultureInfo.InvariantCulture))).ToList();
             if (tv && wyn.Any(x => x.t == "tv")) wyn = wyn.Where(x => x.t == "tv").ToList();   // powiedział „kanał” - najpierw kanały
             else if (film && wyn.Any(x => x.t == "film")) wyn = wyn.Where(x => x.t == "film").ToList();
+            Mowa.Dziennik("film/kanał: usłyszałem „" + pelny + "”, szukam „" + q + "”: " + (wyn.Count == 0 ? "nic" : string.Join(", ", wyn.Select(x => x.n + " " + x.s.ToString("0.00", CultureInfo.InvariantCulture)))));
             if (wyn.Count == 0) { Dymek(T("Nie znalazłem: ") + q + T(". Otwieram odtwarzacz – wybierz z listy."), false, true); Uruchom(exe, "Velivo Odtwarzacz"); return; }
-            if (wyn.Count == 1 || (wyn[0].s >= 0.95 && wyn[0].s - wyn[1].s >= 0.04)) { Graj(wyn[0].t, wyn[0].n); return; }
-            wybor = wyn.Select(x => (x.t, x.n)).ToList();
+            bool pewne = wyn[0].s >= 0.6;   // poniżej - model mowy mógł zapisać tytuł inaczej: pokazuje najbliższe do wyboru
+            if (pewne && (wyn.Count == 1 || (wyn[0].s >= 0.95 && wyn[0].s - wyn[1].s >= 0.04))) { Graj(wyn[0].t, wyn[0].n); return; }
+            wybor = wyn.Take(pewne ? 6 : 4).Select(x => (x.t, x.n)).ToList();
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = T("Który? Kliknij albo powiedz numer:"), FontSize = 18, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
+            sp.Children.Add(new TextBlock { Text = (pewne ? "" : T("Usłyszałem: ") + q + ". ") + T("Który? Kliknij albo powiedz numer:"), TextWrapping = TextWrapping.Wrap, FontSize = 18, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
             for (int i = 0; i < wybor.Count; i++) { var x = wybor[i]; var b = Szeroki((i + 1) + ". " + (x.t == "tv" ? "📺 " : "🎬 ") + x.n, () => { wybor = null; Graj(x.t, x.n); }); b.Height = 44; sp.Children.Add(b); }
             dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });
             dymkiSv?.ScrollToEnd();
-            Powiedz(T("Znalazłem kilka. ") + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + ". " + T("Który?"));
+            Powiedz((pewne ? T("Znalazłem kilka. ") : T("Nie mam pewności. Czy chodziło o: ")) + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + ". " + T("Który?"));
         }
 
         void Graj(string t, string n)

@@ -45,8 +45,8 @@ namespace Velivo
             {
                 var q = Norm(a[1]); if (q.Length == 0) return "";
                 var wyn = new List<(string t, string n, double s)>();
-                foreach (var c in KnownPlaylist()?.Channels ?? new List<IptvChannel>()) { var s = Podobne(q, Norm(c.Name)); if (s >= 0.6) wyn.Add(("tv", c.Name, s)); }
-                foreach (var v in PilotBiblioteka()) { var n = ShownTitle(v, MetaFor(v.Path)); var s = Podobne(q, Norm(n)); if (s >= 0.6) wyn.Add(("film", n, s)); }
+                foreach (var c in KnownPlaylist()?.Channels ?? new List<IptvChannel>()) { var s = Podobne(q, Norm(c.Name)); if (s >= 0.45) wyn.Add(("tv", c.Name, s)); }
+                foreach (var v in PilotBiblioteka()) { var n = ShownTitle(v, MetaFor(v.Path)); var s = Podobne(q, Norm(n)); if (s >= 0.45) wyn.Add(("film", n, s)); }   // od 0,45 - Asystent pyta „czy chodziło o…”, gdy nic pewnego
                 return string.Join("\u001e", wyn.OrderByDescending(x => x.s).GroupBy(x => x.t + x.n).Select(g => g.First()).Take(6)
                     .Select(x => x.t + "\u001f" + x.n + "\u001f" + x.s.ToString("0.00", CultureInfo.InvariantCulture)));
             }
@@ -92,6 +92,15 @@ namespace Velivo
             }
             return string.Join(" ", w);
         }
+        // brzmienie zamiast pisowni: model mowy zapisuje tytuł tak, jak go słyszy („matriks” = „Matrix”, „szerlok” = „Sherlock”, „dżoker” = „Joker”)
+        static string Fon(string w)
+        {
+            var b = new StringBuilder(w.Replace("dz", "j").Replace("sch", "s").Replace("sh", "s").Replace("sz", "s").Replace("cz", "c").Replace("ch", "h").Replace("ph", "f").Replace("th", "t")
+                .Replace("ck", "k").Replace("qu", "kw").Replace("x", "ks").Replace("w", "v").Replace("y", "i").Replace("j", "i").Replace("rz", "z").Replace("q", "k"));
+            for (int i = b.Length - 1; i > 0; i--) if (b[i] == b[i - 1]) b.Remove(i, 1);   // podwójne litery jak pojedyncze
+            return b.ToString();
+        }
+
         static double Podobne(string q, string n)
         {
             if (n.Length == 0) return 0;
@@ -99,7 +108,7 @@ namespace Velivo
             if (q == bez || q == n) return 1;
             if ((" " + n + " ").Contains(" " + q + " ")) return 0.9 + 0.1 * q.Length / n.Length;
             var nw = n.Split(' '); var qw = q.Split(' '); double suma = 0;
-            foreach (var w in qw) suma += nw.Max(x => 1 - Lev(w, x) / (double)Math.Max(w.Length, x.Length));
+            foreach (var w in qw) { var fw = Fon(w); suma += nw.Max(x => { var fx = Fon(x); return 1 - Lev(fw, fx) / (double)Math.Max(1, Math.Max(fw.Length, fx.Length)); }); }
             return suma / qw.Length * 0.9;   // podobne, ale nie dokładne - zawsze niżej niż trafienie słowo w słowo
         }
     }

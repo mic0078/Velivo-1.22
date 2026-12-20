@@ -107,8 +107,14 @@ namespace Velivo
             var bez = string.Join(" ", n.Split(' ').Where(x => !Dodatki.Contains(x))); if (bez.Length == 0) bez = n;
             if (q == bez || q == n) return 1;
             if ((" " + n + " ").Contains(" " + q + " ")) return 0.9 + 0.1 * q.Length / n.Length;
-            var nw = n.Split(' '); var qw = q.Split(' '); double suma = 0;
+            var nw = n.Split(' '); var qw = q.Split(' ').Where(x => x.Length > 1 || char.IsDigit(x[0])).ToArray(); if (qw.Length == 0) qw = q.Split(' ');   // „o”, „w” - wtrącenia modelu mowy
+            double suma = 0;
             foreach (var w in qw) { var fw = Fon(w); suma += nw.Max(x => { var fx = Fon(x); return 1 - Lev(fw, fx) / (double)Math.Max(1, Math.Max(fw.Length, fx.Length)); }); }
+            // model mowy dzieli i skleja słowa inaczej („amator” → „o matur”): całość bez odstępów porównana z 1–3 kolejnymi słowami nazwy
+            var fq = Fon(q.Replace(" ", "")); double razem = 0;
+            for (int i = 0; i < nw.Length; i++) for (int k = 1; k <= 3 && i + k <= nw.Length; k++)
+            { var fx = Fon(string.Concat(nw.Skip(i).Take(k))); razem = Math.Max(razem, 1 - Lev(fq, fx) / (double)Math.Max(1, Math.Max(fq.Length, fx.Length))); }
+            suma = Math.Max(suma, razem * qw.Length);
             return suma / qw.Length * 0.9;   // podobne, ale nie dokładne - zawsze niżej niż trafienie słowo w słowo
         }
     }

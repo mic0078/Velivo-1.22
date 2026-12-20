@@ -27,11 +27,16 @@ namespace VelivoAsystent
             ("Interia Poczta", "https://poczta.interia.pl"), ("iCloud Mail", "https://www.icloud.com/mail"), ("Yahoo Mail", "https://mail.yahoo.com"),
         };
 
-        // „otwórz pocztę”, kafelek 📧: konto z hasłem = własne okno dużymi literami; inaczej skrzynka w przeglądarce (wybrana raz, `poczta-www`)
+        // „otwórz pocztę”, kafelek 📧: konto z hasłem = własne okno dużymi literami; inaczej (albo gdy serwer go nie wpuścił) skrzynka w przeglądarce (wybrana raz, `poczta-www`)
         void OtworzPoczte()
         {
             if (KontaPoczty().Count > 0) { OknoListu(0); return; }
-            var url = Ust("poczta-www");
+            PocztaWPrzegladarce(null);
+        }
+
+        void PocztaWPrzegladarce(string adres)
+        {
+            var url = Ust("poczta-www") ?? PocztaWww(adres);
             if (url == null) { WybierzPoczte(); return; }
             Dymek(T("Otwieram pocztę. Gdy otworzysz list, powiedz: przeczytaj. Następny list: powiedz następny."), false, true);
             Otworz(url, T("Poczta"));

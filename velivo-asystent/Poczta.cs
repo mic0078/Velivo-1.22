@@ -225,7 +225,7 @@ namespace VelivoAsystent
             var wyn = await Task.Run(() => konta.Select(k => (k, w: Imap(k, (P, ile) => NoweNaglowki(P, 5)))).ToList());
             var bledy = wyn.Where(x => x.w.blad != null).Select(x => x.k.Adres + ": " + x.w.blad).ToList();
             bledy.ForEach(b => Mowa.Dziennik("poczta: " + b));
-            if (bledy.Count == konta.Count) { Dymek(T("Nie udało się sprawdzić poczty: ") + string.Join("; ", bledy), false, true); return; }
+            if (bledy.Count == konta.Count) { PocztaWPrzegladarce(konta[0].Adres); return; }   // żadne konto z hasłem nie działa - poczta w przeglądarce
             var l = wyn.Where(x => x.w.blad == null).SelectMany(x => x.w.wynik.Select(n => (n.od, n.temat, konto: x.k.Adres))).Take(5).ToList();
             var bl = bledy.Count > 0 ? " " + T("Nie udało się sprawdzić: ") + string.Join(", ", wyn.Where(x => x.w.blad != null).Select(x => x.k.Adres)) + "." : "";
             if (l.Count == 0) { Dymek(T("Nie masz nowych listów.") + bl, false, true); return; }
@@ -382,7 +382,7 @@ namespace VelivoAsystent
             if (listKonto >= konta.Count) listKonto = 0;
             var konto = konta[listKonto];
             var (l, blad) = await Task.Run(() => Pobierz(konto, nr));
-            if (blad != null) { Dymek(konto.Adres + " – " + T("nie udało się sprawdzić poczty: ") + blad, false, true); if (konta.Count == 1) return; }
+            if (blad != null) { Mowa.Dziennik("list: " + konto.Adres + " – " + blad); if (konta.Count == 1) { PocztaWPrzegladarce(konto.Adres); return; } }   // serwer nie wpuścił (np. Gmail bez hasła aplikacji) - poczta w przeglądarce
             else if (l == null) { Dymek(konto.Adres + " – " + T("skrzynka odbiorcza jest pusta."), false, true); if (konta.Count == 1) return; }
             if (l == null) l = new List_ { Od = "", Temat = konto.Adres, Data = "", Tresc = blad ?? T("Skrzynka odbiorcza jest pusta.") };
             listTeraz = l;

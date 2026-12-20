@@ -101,24 +101,29 @@ namespace VelivoAsystent
         }
 
         // mikrofon otwarty tylko, gdy potrzebny: nasłuch w tle (gdy są wzory słowa), słuchanie polecenia albo nauka
+        // mikrofon nigdy nie jest zamykany z wątku, który odbiera z niego dźwięk, ani pod blokadą, której ten wątek potrzebuje
+        // (tak nauka stawała po 2 nagraniach - zamknięcie czekało na wątek mikrofonu, a ten na blokadę); stary mikrofon zamyka wątek z puli
         static void Mikrofon()
         {
-            bool trzeba = Teraz != Stan.Czeka || (WTle && Slowo.Gotowe);
+            WaveInEvent stary = null;
             lock (blok)
             {
+                bool trzeba = Teraz != Stan.Czeka || (WTle && Slowo.Gotowe);
                 if (trzeba && mik == null)
                 {
+                    WaveInEvent w = null;
                     try
                     {
-                        mik = new WaveInEvent { WaveFormat = new WaveFormat(Slowo.Hz, 16, 1), BufferMilliseconds = 50 };
-                        mik.DataAvailable += (s, e) => Dane(e.Buffer, e.BytesRecorded);
-                        mik.RecordingStopped += (s, e) => { if (e.Exception != null) Info?.Invoke(Tr("Mikrofon przestał działać: ") + e.Exception.Message); };
-                        mik.StartRecording();
+                        w = new WaveInEvent { WaveFormat = new WaveFormat(Slowo.Hz, 16, 1), BufferMilliseconds = 50 };
+                        w.DataAvailable += (s, e) => { if (ReferenceEquals(w, mik)) Dane(e.Buffer, e.BytesRecorded); };   // dane z zamykanego mikrofonu pomijane
+                        w.RecordingStopped += (s, e) => { if (e.Exception != null) Info?.Invoke(Tr("Mikrofon przestał działać: ") + e.Exception.Message); };
+                        mik = w; w.StartRecording();
                     }
-                    catch (Exception ex) { mik?.Dispose(); mik = null; Info?.Invoke(Tr("Brak mikrofonu: ") + ex.Message + Tr(" – podłącz mikrofon i zezwól na niego w Ustawieniach Windows (Prywatność → Mikrofon).")); }
+                    catch (Exception ex) { mik = null; stary = w; Info?.Invoke(Tr("Brak mikrofonu: ") + ex.Message + Tr(" – podłącz mikrofon i zezwól na niego w Ustawieniach Windows (Prywatność → Mikrofon).")); }
                 }
-                else if (!trzeba && mik != null) { try { mik.StopRecording(); } catch (Exception) { } mik.Dispose(); mik = null; }
+                else if (!trzeba && mik != null) { stary = mik; mik = null; }
             }
+            if (stary != null) Task.Run(() => { try { stary.StopRecording(); } catch (Exception) { } try { stary.Dispose(); } catch (Exception) { } });
         }
 
         internal static void Sluchaj()
@@ -176,7 +181,7 @@ namespace VelivoAsystent
                     if (++cisza >= 30) { wSeg = false; Odcinek(Seg.ToArray(), st); }   // 0,3 s ciszy = koniec słowa
                 }
                 Przed.AddRange(ramka); if (Przed.Count > 1600) Przed.RemoveRange(0, Przed.Count - 1600);   // 0,1 s przed głosem
-                if (wSeg && Seg.Count > Slowo.Hz * 2) { wSeg = false; if (st == Stan.Uczy) Nagranie?.Invoke(null); }   // > 2 s to nie jedno słowo
+                if (wSeg && Seg.Count > Slowo.Hz * 2) { wSeg = false; if (st == Stan.Uczy) { Dziennik("nauka: dłużej niż 2 s – szum albo kilka słów"); Nagranie?.Invoke(null); } }   // > 2 s to nie jedno słowo
             }
         }
 
@@ -185,16 +190,19 @@ namespace VelivoAsystent
             double dl = seg.Length / (double)Slowo.Hz;
             if (st == Stan.Uczy)
             {
-                lock (blok) Teraz = Stan.Czeka;
+                lock (blok) { if (Teraz != Stan.Uczy) return; Teraz = Stan.Czeka; }   // jedno nagranie na jedno „Nagraj”
                 Mikrofon();
+                Dziennik("nauka: nagranie " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s" + (dl < 0.35 ? " – za krótkie" : ""));
                 Nagranie?.Invoke(dl < 0.35 ? null : Slowo.Cechy(seg));
                 return;
             }
             if (dl < 0.35 || !Slowo.Gotowe) return;
             Task.Run(() =>   // porównanie poza wątkiem mikrofonu
             {
-                var c = Slowo.Cechy(seg);
-                if (c != null && Slowo.Najblizej(c) <= Slowo.Prog) Obudzony?.Invoke();
+                var c = Slowo.Cechy(seg); if (c == null) return;
+                double d = Slowo.Najblizej(c); bool budzi = d <= Slowo.Prog;
+                Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
+                if (budzi) Obudzony?.Invoke();
             });
         }
 
@@ -221,5 +229,17 @@ namespace VelivoAsystent
         }
 
         static string Tr(string s) => Jezyk.T(s);
+
+        // 📓 dziennik.log w folderze Asystenta (do 200 KB): odległości słowa od wzoru - żeby przy „nie reaguje” wiedzieć, czy słyszy i jak blisko jest
+        internal static void Dziennik(string t)
+        {
+            try
+            {
+                var f = Path.Combine(Folder, "dziennik.log"); Directory.CreateDirectory(Folder);
+                if (File.Exists(f) && new FileInfo(f).Length > 200_000) File.Delete(f);
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + t + Environment.NewLine);
+            }
+            catch (Exception) { }
+        }
     }
 }

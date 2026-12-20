@@ -109,6 +109,7 @@ namespace VelivoAsystent
             double max = 0;
             for (int i = 0; i < nagrania.Count; i++) for (int j = i + 1; j < nagrania.Count; j++) max = Math.Max(max, Dtw(nagrania[i], nagrania[j]));
             Wzory = nagrania; Prog = max * 1.35; Zapisz();
+            Mowa.Dziennik("nauka: wzór z " + nagrania.Count + " nagrań, próg " + Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         internal static void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(Plik); } catch (Exception) { } }

@@ -150,6 +150,7 @@ namespace VelivoGlukoza
             // po najechaniu: najbliższy pomiar – data, godzina, wartości
             var wsz = serie[0].l; var kres = new Line { Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)), IsHitTestVisible = false, Visibility = Visibility.Hidden };
             var dt = Txt("", 12.5, Fg); var dym = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x20, 0x30)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 4, 8, 4), Child = dt, IsHitTestVisible = false, Visibility = Visibility.Hidden };
+            PasekPrzypomnien(c, od, doT, X, H - Bm - 12, x => x.Rodzaj == (strefy ? "cisnienie" : "waga"));   // ⏰ przypomnienia o pomiarze – w tym samym pasku co na wykresie glukozy
             c.Children.Add(kres); c.Children.Add(dym);
             if (!(c.Tag is Action<Point>)) { c.MouseMove += (s, e) => (c.Tag as Action<Point>)?.Invoke(e.GetPosition(c)); c.MouseLeave += (s, e) => (c.Tag as Action<Point>)?.Invoke(new Point(-1, -1)); }
             Wpis Blisko(Point m) { var q0 = m.X < L || m.X > W - R ? null : wsz.OrderBy(w => Math.Abs(X(w.Ts) - m.X)).FirstOrDefault(); return q0 != null && Math.Abs(X(q0.Ts) - m.X) <= 30 ? q0 : null; }

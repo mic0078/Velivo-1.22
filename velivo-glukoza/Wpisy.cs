@@ -513,7 +513,7 @@ namespace VelivoGlukoza
             if (zWykresu) pr.Children.Add(Przycisk(T("✏ Zmień albo usuń przypomnienie"), () => { w.Close(); przypOkna.Remove(k); Przypomnienia_Okno(); przypWyb = p; PrzypOdswiez(); }));
             sp.Children.Add(pr); w.Content = sp;
             w.Closed += (s, e) => { przypOkna.Remove(k); WidzetPokaz(); };   // zamknięte krzyżykiem = przypomni znowu po czasie powtórki
-            przypOkna[k] = w; w.Show(); WidzetPokaz();
+            w.Tag = p; przypOkna[k] = w; w.Show(); WidzetPokaz();   // Tag: przypomnienie - widżet pokazuje ikonę jego rodzaju
         }
 
         // ⏰ okno listy przypomnień (16:9): po lewej lista, po prawej edycja zaznaczonego

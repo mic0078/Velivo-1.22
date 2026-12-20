@@ -370,7 +370,7 @@ namespace VelivoGlukoza
         void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddHours(Math.Max(1 / 3.0, zakresH / 4.0)); Wykres(wyk, wykres, DateTime.Now.AddMinutes(20).AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }   // ⏰ ćwierć zakresu w przód – dzisiejsze przypomnienia widać, zanim nadejdą
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
-        TextBlock wW, wS, wJ; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
+        TextBlock wW, wS, wJ, wI; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
         void Widzet()
         {
             Dane.Put("widzet", "1");
@@ -387,6 +387,7 @@ namespace VelivoGlukoza
             wPl = new Polyline { StrokeThickness = 0.7, StrokeLineJoin = PenLineJoin.Round, Stroke = new SolidColorBrush(Color.FromRgb(0x9B, 0x82, 0xFF)) };
             wP = new Canvas { Width = 18, Height = 7, Visibility = Visibility.Collapsed, ClipToBounds = true }; wP.Children.Add(wPl);   // przypomnienie: mała żywa linia jak monitor w szpitalu, nad jednostką
             Canvas.SetTop(wP, 1.5); c.Children.Add(wP);
+            wI = new TextBlock { FontSize = 6.5, Foreground = wPl.Stroke, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; Canvas.SetTop(wI, -0.5); c.Children.Add(wI);   // ikona rodzaju czekającego przypomnienia (💉 💊 ❤ ⚖ …) przed linią pulsu
             wC = new Canvas { Width = 7, Height = 7, Visibility = Visibility.Collapsed };   // 📡 sensor kończy pracę: mały krążek sensora (jak Libre) w lewym górnym rogu, miga
             wC.Children.Add(new Ellipse { Width = 7, Height = 7, StrokeThickness = 0.9, Stroke = Brushes.White, Fill = new RadialGradientBrush(Color.FromRgb(0xFF, 0xB3, 0x47), Color.FromRgb(0xE0, 0x5A, 0x2B)) });
             var srd = new Ellipse { Width = 2.2, Height = 2.2, Fill = Brushes.White }; Canvas.SetLeft(srd, 2.4); Canvas.SetTop(srd, 2.4); wC.Children.Add(srd);
@@ -435,10 +436,17 @@ namespace VelivoGlukoza
                 else { wC.BeginAnimation(UIElement.OpacityProperty, null); wC.Visibility = Visibility.Collapsed; }
             }
             if (wid != null && !PrzypominaTeraz) wid.ToolTip = se > 0 && SensorStart is DateTime sk ? T("📡 Sensor kończy pracę ") + SensorKoniec(sk, SensorDniPracy).ToString("dd.MM HH:mm") + T(" – przygotuj nowy") : T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
-            if (wP != null && wJ.IsLoaded) Canvas.SetLeft(wP, Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 9)));   // nad środkiem jednostki
+            if (wP != null && wJ.IsLoaded) { var px = Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 9)); Canvas.SetLeft(wP, px); }   // nad środkiem jednostki
+            if (wI != null)
+            {
+                var czeka = przypOkna.Values.Select(o => o.Tag as Przyp).Where(p => p != null).ToList();
+                wI.Text = string.Concat(czeka.Select(p => Ikona(p.Rodzaj)).Distinct().Take(2)); wI.Visibility = czeka.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                Canvas.SetLeft(wI, Math.Max(0, (double.IsNaN(Canvas.GetLeft(wP)) ? 41 : Canvas.GetLeft(wP)) - 8 * Math.Max(1, wI.Text.Length / 2)));   // przed linią pulsu
+                if (czeka.Count > 0) wid.ToolTip = string.Join("\n", czeka.Select(p => Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim())) + "\n" + T("Twoje przypomnienie (ustawione przez Ciebie) czeka na potwierdzenie – okienko jest przy zegarze. To nie jest alarm.");
+            }
             if (wP != null && PrzypominaTeraz != (wP.Visibility == Visibility.Visible))   // przypomnienie: ikona nad jednostką miga delikatnie
             {
-                if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wid.ToolTip = T("⏰ Twoje przypomnienie (ustawione przez Ciebie) czeka na potwierdzenie – okienko jest przy zegarze. To nie jest alarm."); wPt ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(50), System.Windows.Threading.DispatcherPriority.Background, (s, e) => PulsKlatka(), Dispatcher); wPt.Start(); }
+                if (PrzypominaTeraz) { wP.Visibility = Visibility.Visible; wPt ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(50), System.Windows.Threading.DispatcherPriority.Background, (s, e) => PulsKlatka(), Dispatcher); wPt.Start(); }
                 else { wPt?.Stop(); wP.Visibility = Visibility.Collapsed; }
             }
             if (alarm && wW.Tag == null) { var an = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.6)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; wW.BeginAnimation(UIElement.OpacityProperty, an); wW.Tag = an; }

@@ -214,7 +214,7 @@ namespace VelivoAsystent
             wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
             kol.Children.Add(wtle);
             kol.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
-            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontoPoczty()?.adres ?? T("nie ustawiona – ustaw")), () => { o.Close(); UstawPoczte(); }));
+            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontaPoczty().Count switch { 0 => T("nie ustawiona – ustaw"), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }), () => { o.Close(); UstawPoczte(); }));
             kol.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
             kol.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
             kol.Children.Add(Szeroki(T("Zamknij"), o.Close));

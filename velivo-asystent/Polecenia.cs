@@ -200,7 +200,8 @@ namespace VelivoAsystent
             if (listWin != null && listWin.IsVisible && listTeraz != null)   // otwarty list: czytaj go, starszy / nowszy
             {
                 if (Ma("czytaj", "read")) { Powiedz(T("Od: ") + listTeraz.Od + ". " + T("Temat: ") + listTeraz.Temat + ". " + listTeraz.Tresc); return; }
-                if (Ma("starszy", "older")) { OknoListu(listTeraz.Nr - 1); return; }
+                if (Ma("starszy", "older")) { if (listTeraz.Nr > 1) OknoListu(listTeraz.Nr - 1); return; }
+                if (Ma("konto", "skrzynk", "account", "inbox")) { listKonto++; OknoListu(0); return; }   // kilka kont: następna skrzynka
                 if (Ma("nowszy", "newer")) { OknoListu(listTeraz.Nr + 1); return; }
             }
             if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }

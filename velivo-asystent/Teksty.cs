@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace VelivoAsystent
 {
@@ -40,8 +40,6 @@ namespace VelivoAsystent
             { "Otwórz w poczcie", "Open in mail" },
             { "(list bez treści tekstowej)", "(email without text)" },
             { "Powiedz: przeczytaj, żebym przeczytał treść.", "Say: read – and I will read the text." },
-            { "📧 Poczta – konto", "📧 Mail – account" },
-            { "Asystent czyta tylko, od kogo jest nowy list i jaki ma temat – niczego nie zmienia. Gmail: zamiast zwykłego hasła wpisz „hasło aplikacji” (Konto Google → Bezpieczeństwo). Hasło jest zaszyfrowane na tym komputerze.", "The assistant only reads who a new email is from and its subject – it changes nothing. Gmail: instead of your normal password enter an “app password” (Google Account → Security). The password is encrypted on this computer." },
             { "Adres e-mail", "Email address" },
             { "Hasło", "Password" },
             { "Serwer poczty (uzupełnia się sam)", "Mail server (fills in by itself)" },
@@ -56,7 +54,6 @@ namespace VelivoAsystent
             { "Nowe listy: ", "New emails: " },
             { "Od: ", "From: " },
             { "Temat: ", "Subject: " },
-            { "brak konta", "no account" },
             { "serwer ", "server " },
             { " nie odpowiada", " is not responding" },
             { "serwer nie przyjął adresu lub hasła (Gmail: potrzebne hasło aplikacji)", "the server did not accept the address or password (Gmail: an app password is needed)" },
@@ -213,6 +210,30 @@ namespace VelivoAsystent
             { "Otwórz", "Open" },
             { "Zamknij Velivo Asystent", "Close Velivo Assistant" },
             { "Język", "Language" },
+            { " konta", " accounts" },
+            { "Asystent tylko czyta listy – niczego nie zmienia ani nie wysyła. Hasło jest zaszyfrowane na tym komputerze.", "The Assistant only reads mail – it changes and sends nothing. The password is encrypted on this computer." },
+            { "Gmail: zamiast zwykłego hasła wpisz „hasło aplikacji” (Konto Google → Bezpieczeństwo → Hasła do aplikacji).", "Gmail: instead of your normal password enter an “app password” (Google Account → Security → App passwords)." },
+            { "Inne konto…", "Other account…" },
+            { "Kliknij konto znalezione na tym komputerze – adres i serwer wpiszą się same, podaj tylko hasło. Konta spoza tej listy wpisz z prawej.", "Click an account found on this computer – address and server fill in by themselves, just enter the password. Enter accounts not on the list on the right." },
+            { "Kliknij – adres i serwer wpiszą się same, podaj hasło", "Click – address and server fill in by themselves, enter the password" },
+            { "Kliknij, aby zmienić hasło lub serwer", "Click to change the password or server" },
+            { "Konto, którego nie ma na liście – wpisz adres, hasło i serwer", "An account not on the list – enter address, password and server" },
+            { "Nie udało się sprawdzić: ", "Could not check: " },
+            { "Nowe konto", "New account" },
+            { "Outlook.com / Hotmail: Microsoft nie wpuszcza programów samym hasłem – logowanie przez przeglądarkę NIE ZAIMPLEMENTOWANE w Asystencie. Konto może nie działać.", "Outlook.com / Hotmail: Microsoft does not let programs in with a password alone – browser sign-in is NOT IMPLEMENTED in the Assistant. The account may not work." },
+            { "Pokaż najnowszy list z tej skrzynki", "Show the newest email in this inbox" },
+            { "Twoje konta w Asystencie", "Your accounts in the Assistant" },
+            { "Usunąć z Asystenta konto ", "Remove from the Assistant the account " },
+            { "Usuń to konto z Asystenta", "Remove this account from the Assistant" },
+            { "Wpisz adres e-mail.", "Enter an email address." },
+            { "Zmień konto", "Edit account" },
+            { "Znalezione na tym komputerze", "Found on this computer" },
+            { "jeszcze żadnego", "none yet" },
+            { "konto Microsoft w Windows", "Microsoft account in Windows" },
+            { "nie udało się sprawdzić poczty: ", "could not check mail: " },
+            { "nie znalazłem kont w Outlooku, Thunderbirdzie ani w Windows – wpisz konto z prawej", "no accounts found in Outlook, Thunderbird or Windows – enter one on the right" },
+            { "skrzynka odbiorcza jest pusta.", "the inbox is empty." },
+            { "📧 Poczta – konta", "📧 Mail – accounts" },
             { "⚙ Ustawienia", "⚙ Settings" },
             { "Zamknij", "Close" },
         };

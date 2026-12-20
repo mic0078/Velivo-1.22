@@ -44,7 +44,7 @@ namespace VelivoGlukoza
         {
             double H = c.ActualHeight, h = (doT - od).TotalHours;
             void Kres(DateTime t, string s) { var x = X(t); c.Children.Add(new Line { X1 = x, X2 = x, Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x10, 255, 255, 255)), IsHitTestVisible = false }); var tb = Txt(s, 11, Dim); tb.IsHitTestVisible = false; tb.Width = 70; tb.TextAlignment = TextAlignment.Center; Canvas.SetLeft(tb, x - 35); Canvas.SetTop(tb, H - Bm + 4); c.Children.Add(tb); }
-            if (h <= 26) { int k = h <= 6.5 ? 1 : h <= 13 ? 2 : 4; for (var t = new DateTime(od.Year, od.Month, od.Day, od.Hour, 0, 0).AddHours(1); t < doT; t = t.AddHours(1)) if (t.Hour % k == 0) Kres(t, t.ToString("HH:mm")); }
+            if (h <= 32) { int k = h <= 6.5 ? 1 : h <= 16 ? 2 : 4; for (var t = new DateTime(od.Year, od.Month, od.Day, od.Hour, 0, 0).AddHours(1); t < doT; t = t.AddHours(1)) if (t.Hour % k == 0) Kres(t, t.ToString("HH:mm")); }   // do 32 h godziny (24 h + ćwierć w przód), dłużej – dni
             else { int k = (int)Math.Ceiling(h / 24 / 8); for (var t = od.Date.AddDays(1); t < doT; t = t.AddDays(1)) if ((t - od.Date).Days % k == 0) Kres(t, t.ToString(h <= 24 * 8 ? "ddd d.MM" : "d.MM", Kul)); }
         }
 
@@ -108,7 +108,7 @@ namespace VelivoGlukoza
             var dt = Txt("", 12.5, Fg); var dym = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x20, 0x30)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 4, 9, 5), Child = dt, IsHitTestVisible = false, Visibility = Visibility.Hidden };
             ZnacznikiWpisow(c, od, doT, X, Y, H - Bm, usun);
             c.Children.Add(kres); c.Children.Add(pk); c.Children.Add(dym);
-            bool dni = (doT - od).TotalHours > 26;
+            bool dni = (doT - od).TotalHours > 32;
             if (!(c.Tag is Action<Point>)) { c.MouseMove += (s, e) => (c.Tag as Action<Point>)?.Invoke(e.GetPosition(c)); c.MouseLeave += (s, e) => (c.Tag as Action<Point>)?.Invoke(new Point(-1, -1)); }
             c.Tag = new Action<Point>(m =>
             {

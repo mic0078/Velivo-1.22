@@ -10,13 +10,14 @@ using Velivo.SupertonicTts;
 
 namespace VelivoAsystent
 {
-    // 🔊 głos Velivo (Supertonic F1, ten sam co czytnik Velivo) - model we wspólnym folderze danych Velivo (Velivo, Odtwarzacz i Asystent pobierają go raz);
+    // 🔊 głos Velivo (Supertonic F1–F5 / M1–M5, te same co czytnik Velivo; domyślnie F1) - model we wspólnym folderze danych Velivo (Velivo, Odtwarzacz i Asystent pobierają go raz);
     // gdy go jeszcze nie ma: pobiera się sam w tle, a do tego czasu odpowiada głos Windows
     static class Glos
     {
         const string Baza = "https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46/";   // wersja przypięta jak w Velivo
-        static readonly string[] Pliki = { "onnx/duration_predictor.onnx", "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx", "onnx/tts.json", "onnx/unicode_indexer.json", "voice_styles/F1.json" };
-        static TextToSpeech tts; static Style styl; static WaveOutEvent wyj; static bool pobiera;
+        static readonly string[] Model = { "onnx/duration_predictor.onnx", "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx", "onnx/tts.json", "onnx/unicode_indexer.json" };
+        internal static readonly string[] Glosy = { "F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5" };   // te same głosy co w Velivo
+        static TextToSpeech tts; static readonly Dictionary<string, Style> style = new Dictionary<string, Style>(); static WaveOutEvent wyj; static bool pobiera;
         static readonly SemaphoreSlim jeden = new SemaphoreSlim(1, 1);
         internal static volatile bool Mowi;
         internal static event Action Zmiana;
@@ -30,11 +31,13 @@ namespace VelivoAsystent
             return Path.Combine(lad, "Velivo", "Dane");
         }
         static string Sciezka(string rel) => Path.Combine(FolderDanych(), "Supertonic", rel.Replace('/', Path.DirectorySeparatorChar));
-        internal static bool Jest => Pliki.All(f => File.Exists(Sciezka(f)));
+        static string[] Pliki(string st) => Model.Concat(new[] { "voice_styles/" + st + ".json" }).ToArray();
+        internal static bool Jest(string st) => Pliki(st).All(f => File.Exists(Sciezka(f)));
 
-        internal static void Pobierz()
+        // model raz (~400 MB) i styl wybranego głosu (mały plik) - pobiera tylko to, czego brakuje
+        internal static void Pobierz(string st)
         {
-            if (Jest || pobiera) return; pobiera = true;
+            if (Jest(st) || pobiera) return; pobiera = true;
             Task.Run(async () =>
             {
                 try
@@ -43,7 +46,7 @@ namespace VelivoAsystent
                     using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
                     {
                         h.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo");
-                        foreach (var rel in Pliki)
+                        foreach (var rel in Pliki(st))
                         {
                             var cel = Sciezka(rel); if (File.Exists(cel)) continue;
                             Directory.CreateDirectory(Path.GetDirectoryName(cel));
@@ -56,7 +59,7 @@ namespace VelivoAsystent
                             File.Move(tmp, cel);
                         }
                     }
-                    Mowa.Dziennik("głos Velivo pobrany");
+                    Mowa.Dziennik("głos Velivo " + st + " pobrany");
                 }
                 catch (Exception ex) { Mowa.Dziennik("głos Velivo: pobieranie nieudane – " + ex.Message + " (do tego czasu głos Windows)"); }
                 finally { pobiera = false; }
@@ -64,9 +67,9 @@ namespace VelivoAsystent
         }
 
         // true = mówi głosem Velivo; false = głosu Velivo jeszcze nie ma (wołający mówi głosem Windows)
-        internal static bool Powiedz(string tekst, bool en)
+        internal static bool Powiedz(string tekst, bool en, string st)
         {
-            if (!Jest) { Pobierz(); return false; }
+            if (!Jest(st)) { Pobierz(st); return false; }
             var linia = (tekst ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim(); if (linia.Length == 0) return true;
             if (char.IsLetterOrDigit(linia[linia.Length - 1])) linia += ".";   // bez kropki model ucina ostatnie słowo (jak w Velivo)
             Stop();
@@ -76,7 +79,7 @@ namespace VelivoAsystent
                 try
                 {
                     if (tts == null) tts = Helper.LoadTextToSpeech(Sciezka("onnx"), false);
-                    if (styl == null) styl = Helper.LoadVoiceStyle(new List<string> { Sciezka("voice_styles/F1.json") });
+                    if (!style.TryGetValue(st, out var styl)) style[st] = styl = Helper.LoadVoiceStyle(new List<string> { Sciezka("voice_styles/" + st + ".json") });
                     var (wav, _) = tts.Call(linia, en ? "en" : "pl", styl, 5, 1.05f, 0.2f);   // 5 kroków - procesor, jak Velivo bez karty
                     var bajty = new byte[wav.Length * 4]; Buffer.BlockCopy(wav, 0, bajty, 0, bajty.Length);
                     var w = new WaveOutEvent();

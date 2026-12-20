@@ -199,7 +199,7 @@ namespace VelivoAsystent
         // ⚙ ustawienia w okienku Velivo: język i start z Windows (to samo co w menu ikony)
         void Ustawienia()
         {
-            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 924, Height = 520, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
+            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
             var sp = new StackPanel { Margin = new Thickness(22) };
             sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
             Button auto = null;
@@ -209,6 +209,7 @@ namespace VelivoAsystent
             Button wtle = null;
             wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
             sp.Children.Add(wtle);
+            sp.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
             sp.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
             sp.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
             sp.Children.Add(Szeroki(T("Zamknij"), o.Close));

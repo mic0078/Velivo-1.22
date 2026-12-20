@@ -18,7 +18,8 @@ Włączasz film, a Audio Balance sam słucha materiału i dobiera kompresor, eks
 • dobrze nagrany film zostawia w spokoju,
 • głośnego lektora nad cichym tłem ścisza, a tło podciąga,
 • wybuchy i krzyki ponad dialogiem przycisza,
-• bardzo cicho nagrany film podbija – ale tylko tyle, żeby nie podgłośnić szumu.
+• bardzo cicho nagrany film podbija – ale tylko tyle, żeby nie podgłośnić szumu,
+• dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”.
 W trybie MANUAL wszystko ustawiasz sam: cel LUFS, siłę wyrównania (Lekko / Normalnie / Noc), kompresor, korektor.
 
 VELIVO SONIC – WŁASNY SILNIK DŹWIĘKU
@@ -48,7 +49,8 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 © 2026 Velivo Labs - MichAel
 
 [What's new]
-(pierwsze zgłoszenie – zostaw puste)
+(pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
+Nowe: dźwięk powiadomienia Windows nie przycisza już filmu ani muzyki – Audio Balance rozpoznaje go i przepuszcza bez zmian.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -56,6 +58,7 @@ Pomiar według EBU R128 / ITU-R BS.1770 (LUFS)
 Pomiar dynamiki LRA (EBU Tech 3342) i cele EBU R128, ATSC A/85, Netflix
 FULL AUTO – sam dobiera kompresor i podbicie do filmu
 SI rozpoznaje mowę, muzykę i efekty
+Powiadomienia Windows nie przyciszają filmu
 Wyraźne dialogi, także w polskim dubbingu
 Autorski silnik Velivo Sonic – bez VB-CABLE i bez dodatkowego sterownika
 Kompresor, korektor 10-pasmowy i wtyczki VST3
@@ -96,7 +99,8 @@ Start a film and Audio Balance listens to the material and chooses the compresso
 • a well-mixed film is left alone,
 • a loud narrator over a quiet background is brought down and the background brought up,
 • explosions and shouting above the dialogue are tamed,
-• a very quietly recorded film is boosted – but only as far as the noise allows.
+• a very quietly recorded film is boosted – but only as far as the noise allows,
+• a Windows notification sound passes through untouched – the film does not duck at every “ding”.
 In MANUAL mode you set everything yourself: LUFS target, leveling strength (Light / Normal / Night), compressor, equalizer.
 
 VELIVO SONIC – OUR OWN AUDIO ENGINE
@@ -126,7 +130,8 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 © 2026 Velivo Labs - MichAel
 
 [What's new]
-(first submission – leave empty)
+(first submission – leave empty; for an update paste:)
+New: a Windows notification sound no longer ducks your film or music – Audio Balance recognises it and lets it through untouched.
 
 [Product features]
 Even loudness for all Windows sound
@@ -134,6 +139,7 @@ Loudness measured to EBU R128 / ITU-R BS.1770 (LUFS)
 Loudness Range (LRA, EBU Tech 3342) and EBU R128, ATSC A/85, Netflix targets
 FULL AUTO – sets compressor and boost for each film
 AI recognises speech, music and effects
+Windows notification sounds do not duck your film
 Clear dialogue, even in dubbed films
 Own Velivo Sonic engine – no VB-CABLE, no extra driver
 Compressor, 10-band equalizer and VST3 plug-ins

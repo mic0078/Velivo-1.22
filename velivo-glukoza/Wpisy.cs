@@ -192,7 +192,7 @@ namespace VelivoGlukoza
                         var k = przy ? Ok : pom ? Dim : odl ? Tq : po ? Bad : Hi;
                         string stan = przy ? T("przyjęta") + (st.Length > 2 ? T(" o ") + st[2] : "") + " ✓" : pom ? (st.Length > 1 && st[1] == "s" ? T("pominięta") : T("od jutra")) : odl ? T("odłożone do ") + Odlozone(p, occ).ToString("HH:mm") : po ? T("czeka na potwierdzenie (spóźnione)") : T("ustawione");
                         double x = X(occ);
-                        var el = new Grid { Width = 18, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = "⏰ " + (p.Nazwa + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + "\n" + stan + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
+                        var el = new Grid { Width = 18, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = "⏰ " + (NazwaP(p) + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + "\n" + stan + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
                         el.Children.Add(new TextBlock { Text = "⏰", FontSize = 13, Foreground = k, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // budzik w kolorze stanu, opis tylko po najechaniu
                         if (pom) el.Children.Add(new Line { X1 = 3, Y1 = 15, X2 = 15, Y2 = 3, Stroke = k, StrokeThickness = 1.6 });
                         var pp = p; var oc = occ; el.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; app.PrzypOkno(pp, oc, oc < DateTime.Now, true); };
@@ -237,7 +237,7 @@ namespace VelivoGlukoza
                 var gz = Txt((dzis ? "" : o.Date == DateTime.Today.AddDays(1) ? T("jutro ") : o.ToString("ddd ", KulturaDat)) + o.ToString("HH:mm"), 13.5, sp ? Bad : Fg, true); gz.MinWidth = 48; gz.Margin = new Thickness(0, 0, 10, 0); gz.TextWrapping = TextWrapping.NoWrap; DockPanel.SetDock(gz, Dock.Left); r.Children.Add(gz);
                 string za = "";
                 if (!sp && pierwsze) { var z = o - teraz; za = z.TotalHours >= 1 ? T("za ") + (int)z.TotalHours + " h " + z.Minutes + " min" : T("za ") + Math.Max(1, (int)Math.Ceiling(z.TotalMinutes)) + " min"; pierwsze = false; }
-                var nz = Txt(Ikona(p.Rodzaj) + " " + ((string.IsNullOrWhiteSpace(p.Nazwa) ? p.Dawka : p.Nazwa) ?? "") + (sp ? T(" · czeka!") : ""), 13, sp ? Bad : Fg); nz.TextWrapping = TextWrapping.NoWrap; nz.TextTrimming = TextTrimming.CharacterEllipsis; nz.VerticalAlignment = VerticalAlignment.Center;
+                var nz = Txt(Ikona(p.Rodzaj) + " " + ((string.IsNullOrWhiteSpace(p.Nazwa) ? p.Dawka : NazwaP(p)) ?? "") + (sp ? T(" · czeka!") : ""), 13, sp ? Bad : Fg); nz.TextWrapping = TextWrapping.NoWrap; nz.TextTrimming = TextTrimming.CharacterEllipsis; nz.VerticalAlignment = VerticalAlignment.Center;
                 if (za.Length > 0) { var zt = Txt(za, 11.5, Dim); zt.Margin = new Thickness(8, 0, 0, 0); zt.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(zt, Dock.Right); r.Children.Add(zt); }
                 r.Children.Add(nz);
                 var pp = p; var oo = o; r.MouseEnter += (s, e) => r.Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)); r.MouseLeave += (s, e) => r.Background = Brushes.Transparent;
@@ -447,6 +447,10 @@ namespace VelivoGlukoza
         static void Odloz(Przyp p, DateTime occ, DateTime doKiedy) => p.Odlozone = Klucz(occ) + "|" + doKiedy.ToString("s", CultureInfo.InvariantCulture);
         static IEnumerable<DateTime> DawkiDzis(Przyp p) => Dzis(p, DateTime.Today) ? Godziny(p).Select(g => DateTime.Today + g) : Enumerable.Empty<DateTime>();
         static DateTime? Nastepne(Przyp p) { for (int k = 0; k < 400; k++) { var d = DateTime.Today.AddDays(k); if (!Dzis(p, d)) continue; foreach (var g in Godziny(p)) if (d + g > DateTime.Now || (k == 0 && !Zrobione(p, d + g))) return d + g; } return null; }
+        // nazwy domyślne przypomnień zapisane zawsze po polsku, pokazywane w języku programu (Twoje nazwy, np. Munjaro – bez zmian)
+        static readonly string[] NazwyDomyslne = { "Wymiana sensora", "Pomiar glukometrem", "Pomiar ciśnienia", "Ważenie" };
+        static string DomyslnaPL(string n) => NazwyDomyslne.FirstOrDefault(d => Velivo.Jezyk.Jest(d, n?.Trim()));
+        static string NazwaP(Przyp p) => DomyslnaPL(p.Nazwa) is string d ? T(d) : p.Nazwa;
         static string Ikona(string r) => r == "cisnienie" ? "❤" : r == "waga" ? "⚖" : r == "szybka" || r == "dluga" ? "💉" : r == "lek" ? "💊" : r == "glukometr" ? "📟" : r == "sensor" ? "📡" : "⏰";
         static string RodzajTekst(string r) => r == "cisnienie" ? T("pomiar ciśnienia") : r == "waga" ? T("ważenie") : r == "szybka" ? T("insulina szybka") : r == "dluga" ? T("insulina długa") : r == "lek" ? T("lek") : r == "glukometr" ? T("pomiar glukometrem") : r == "sensor" ? T("wymiana sensora") : T("inne");
         static double? Jednostki(string s) { var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"\d+([.,]\d+)?"); return m.Success && Liczba(m.Value, out var v) ? v : (double?)null; }
@@ -483,7 +487,7 @@ namespace VelivoGlukoza
             var w = new Window { Title = T("Przypomnienie") + " – Velivo Glucose Monitor", Width = 420, SizeToContent = SizeToContent.Height, WindowStyle = WindowStyle.ToolWindow, ResizeMode = ResizeMode.NoResize, Topmost = true, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = wa.Right - 440, Top = wa.Bottom - 230 - 20 * przypOkna.Count };
             var sp = new StackPanel { Margin = new Thickness(16, 12, 16, 14) };
             var g = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Txt("⏰", 30); ik.Margin = new Thickness(0, 0, 12, 0); g.Children.Add(ik);
-            var op = new StackPanel(); op.Children.Add(Txt(godz + " · " + Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 17, Fg, true));
+            var op = new StackPanel(); op.Children.Add(Txt(godz + " · " + Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim(), 17, Fg, true));
             op.Children.Add(Txt(RodzajTekst(p.Rodzaj) + (ost?.Mg is double mg ? T(" · glukoza teraz ") + Fmt(mg) + " " + Jedn : ""), 12.5, Dim));
             var stn = Stan(P0(), occ);   // stan dawki z bieżącej listy: przyjęta / pominięta / czeka
             if (stn != null && stn.Length > 1 && stn[1] == "p") op.Children.Add(Txt(T("✓ Przyjęta") + (stn.Length > 2 ? T(" o ") + stn[2] : ""), 12.5, Ok));
@@ -545,7 +549,7 @@ namespace VelivoGlukoza
                 else { var nz = DniNazwy(); for (int i = 0; i < 7; i++) dni.Children.Add(new Border { Width = 24, Height = 22, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 3, 0), Background = p.Dni[i] == '1' ? Acc : Seg, Child = new TextBlock { Text = nz[i], FontSize = 10.5, Foreground = p.Dni[i] == '1' ? Brushes.White : Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }); }
                 r.Children.Add(dni);
                 var t = Txt(string.Join("\n", Godziny(p).Select(x => new DateTime(x.Ticks).ToString("HH:mm"))), Godziny(p).Count > 1 ? 16 : 20, p.Wl ? Fg : Dim, true); t.Width = 70; t.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(t, Dock.Left); r.Children.Add(t);
-                var o = new StackPanel(); o.Children.Add(Txt(Ikona(p.Rodzaj) + " " + (p.Nazwa + " " + p.Dawka).Trim(), 14, p.Wl ? Fg : Dim, true));
+                var o = new StackPanel(); o.Children.Add(Txt(Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim(), 14, p.Wl ? Fg : Dim, true));
                 var podp = new TextBlock { FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap }; podp.Inlines.Add(RodzajTekst(p.Rodzaj) + " · " + (p.CoDni > 0 ? T("co ") + p.CoDni + T(" dni") : p.Dni == "1111111" ? T("codziennie") : p.Dni == "1111100" ? T("dni robocze") : T("wybrane dni")));
                 foreach (var occ in DawkiDzis(p))   // stan każdej dzisiejszej dawki: ustawione → czeka na potwierdzenie → przyjęta / pominięta
                 {
@@ -584,10 +588,10 @@ namespace VelivoGlukoza
             var rodzaje = new[] { "dluga", "szybka", "lek", "glukometr", "cisnienie", "waga", "sensor", "inne" };
             var rw = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             string NazwaDomyslna(string rr) => rr == "szybka" || rr == "dluga" ? Dane.Get("wpis-" + rr + "-nazwa") ?? (rr == "szybka" ? Wpisy.Szybkie[0] : Wpisy.Dlugie[0]) : rr == "sensor" ? T("Wymiana sensora") : rr == "glukometr" ? T("Pomiar glukometrem") : rr == "cisnienie" ? T("Pomiar ciśnienia") : rr == "waga" ? T("Ważenie") : "";
-            foreach (var r in rodzaje) { var rr = r; rw.Children.Add(Chip(Ikona(r) + " " + RodzajTekst(r), p.Rodzaj == r, () => { if (p.Rodzaj != rr && (string.IsNullOrWhiteSpace(p.Nazwa) || p.Nazwa == NazwaDomyslna(p.Rodzaj) || rr == "szybka" || rr == "dluga")) p.Nazwa = NazwaDomyslna(rr); p.Rodzaj = rr; PrzypOdswiez(); })); }   // Twoja nazwa (np. Munjaro) zostaje przy zmianie rodzaju – podmieniana tylko nazwa domyślna
+            foreach (var r in rodzaje) { var rr = r; rw.Children.Add(Chip(Ikona(r) + " " + RodzajTekst(r), p.Rodzaj == r, () => { if (p.Rodzaj != rr && (string.IsNullOrWhiteSpace(p.Nazwa) || DomyslnaPL(p.Nazwa) != null || rr == "szybka" || rr == "dluga")) p.Nazwa = NazwaDomyslna(rr); p.Rodzaj = rr; PrzypOdswiez(); })); }   // Twoja nazwa (np. Munjaro) zostaje przy zmianie rodzaju – podmieniana tylko nazwa domyślna
             ed.Children.Add(rw);
             TextBox Wiersz(string n, string v, double w) { ed.Children.Add(Txt(n, 11.5, Dim)); var t = Pole(v, w); t.Margin = new Thickness(0, 3, 0, 5); t.HorizontalAlignment = HorizontalAlignment.Left; ed.Children.Add(t); return t; }
-            var nazwa = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Insulina (nazwa)") : T("Nazwa (np. Metformina)"), p.Nazwa, 380);
+            var nazwa = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Insulina (nazwa)") : T("Nazwa (np. Metformina)"), NazwaP(p), 380);
             if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga") { var lw = new WrapPanel { Margin = new Thickness(0, -4, 0, 6) }; foreach (var n in p.Rodzaj == "szybka" ? Wpisy.Szybkie : Wpisy.Dlugie) { var nn = n; lw.Children.Add(Chip(n, nazwa.Text == n, () => { p.Nazwa = nn; nazwa.Text = nn; PrzypOdswiez(); })); } ed.Children.Add(lw); }
             var dawka = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Dawka (np. 18 j.) – „Przyjęte” zapisze ją na wykresie") : T("Dawka / opis (opcjonalnie)"), p.Dawka, 180);
             nazwa.TextChanged += (s, e) => p.Nazwa = nazwa.Text; dawka.TextChanged += (s, e) => p.Dawka = dawka.Text;   // wpisany tekst przetrwa kliknięcie dnia / rodzaju (okno buduje się od nowa)
@@ -621,13 +625,13 @@ namespace VelivoGlukoza
                 Zbierz(); if (pola.Any(x => !Godzina(x.Text, out _)) || Godziny(p).Count == 0) { blad.Text = T("Wpisz godzinę, np. 22 albo 22:30"); return; }
                 if (string.IsNullOrWhiteSpace(nazwa.Text)) { blad.Text = T("Wpisz nazwę"); return; }
                 if (p.CoDni > 0) { if (!int.TryParse(coDni.Text.Trim(), out var n) || n < 1 || n > 365) { blad.Text = T("Wpisz liczbę dni, np. 14"); return; } if (n != p.CoDni) p.Start = DateTime.Today.ToString("yyyy-MM-dd"); p.CoDni = n; p.Start ??= DateTime.Today.ToString("yyyy-MM-dd"); }
-                p.Godz = GodzTekst(p).Replace(" ", ""); p.Nazwa = nazwa.Text.Trim(); p.Dawka = dawka.Text.Trim(); p.Odlozone = null;
+                p.Godz = GodzTekst(p).Replace(" ", ""); p.Nazwa = DomyslnaPL(nazwa.Text) ?? nazwa.Text.Trim(); p.Dawka = dawka.Text.Trim(); p.Odlozone = null;
                 var stare = Godziny(new Przyp { Godz = przypGodzStare });
                 foreach (var occ in DawkiDzis(p)) if (occ <= DateTime.Now && !stare.Contains(occ.TimeOfDay)) Zrob(p, occ, "u");   // nowo dodana godzina, która dziś już minęła – od jutra (bez fałszywego „nie potwierdzone”); czekające dawki zostają
                 if (!Przypomnienia().Contains(p)) Przypomnienia().Add(p);
                 ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj();
             }, true));
-            if (!nowe) pr.Children.Add(Przycisk(T("🗑 Usuń"), () => { if (MessageBox.Show(przypWin, T("Usunąć przypomnienie: ") + GodzTekst(p) + " " + p.Nazwa + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return; Przypomnienia().Remove(p); Lustro.Usun("p:" + p.Id); foreach (var kk in przypOkna.Keys.Where(x => x.StartsWith(p.Id + "|")).ToList()) przypOkna[kk].Close(); ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj(); }));
+            if (!nowe) pr.Children.Add(Przycisk(T("🗑 Usuń"), () => { if (MessageBox.Show(przypWin, T("Usunąć przypomnienie: ") + GodzTekst(p) + " " + NazwaP(p) + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return; Przypomnienia().Remove(p); Lustro.Usun("p:" + p.Id); foreach (var kk in przypOkna.Keys.Where(x => x.StartsWith(p.Id + "|")).ToList()) przypOkna[kk].Close(); ZapiszPrzyp(); przypWyb = null; PrzypOdswiez(); Rysuj(); }));
             pr.Children.Add(Przycisk(T("Anuluj"), () => { przypWyb = null; przyp = null; PrzypOdswiez(); }));
             pr.Children.Add(blad); ed.Children.Add(pr);
         }

@@ -7,6 +7,7 @@ namespace Velivo
     {
         internal static bool EnG;
         internal static string T(string pl) => EnG && pl != null && Ang.TryGetValue(pl, out var en) ? en : pl;
+        internal static bool Jest(string pl, string tekst) => tekst == pl || (Ang.TryGetValue(pl, out var en) && en == tekst);   // tekst to „pl” po polsku albo po angielsku
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {

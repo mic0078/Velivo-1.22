@@ -282,7 +282,7 @@ namespace VelivoGlukoza
             if (wp.Count > 0)
             {
                 sb.Append(CsvWiersz(T("Wpisy"))).Append(CsvWiersz(Kol("Data;Godzina;Rodzaj;Nazwa;Wartość;Notatka")));
-                foreach (var w in wp.OrderBy(x => x.Ts)) sb.Append(CsvWiersz(w.Ts.ToString("yyyy-MM-dd"), w.Ts.ToString("HH:mm"), RodzajWpisu(w).Substring(2).Trim(), w.Nazwa, OpisWpisu(w), w.Notatka));
+                foreach (var w in wp.OrderBy(x => x.Ts)) sb.Append(CsvWiersz(w.Ts.ToString("yyyy-MM-dd"), w.Ts.ToString("HH:mm"), RodzajWpisu(w).Substring(2).Trim(), w.Rodzaj == "sensor" ? "" : w.Nazwa, OpisWpisu(w), w.Notatka));
                 sb.Append("\r\n").Append(CsvWiersz(T("Odczyty")));
             }
             sb.Append(CsvWiersz(Kol("Data;Godzina;mmol/L;mg/dL;Trend")));

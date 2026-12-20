@@ -258,7 +258,7 @@ namespace VelivoGlukoza
             if (Dane.Get("email") == null || Dane.Haslo == null) { Powitanie(); return; }
             if (win != null) { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); return; }
             var wa = SystemParameters.WorkArea;
-            win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1180, wa.Width - 20), Height = Math.Min(720, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = "Velivo Glucose Monitor", Width = Math.Min(1180, wa.Width - 20), Height = Math.Min(830, wa.Height - 20), MinWidth = 900, MinHeight = 520, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
             Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do zasobnika; program kończy menu ikony
@@ -298,6 +298,7 @@ namespace VelivoGlukoza
             sensorPasek = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = Ok }; var tor = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Seg, Margin = new Thickness(0, 2, 0, 3), Child = sensorPasek };   // wąski pasek: ile z czasu pracy sensora minęło
             sensorTxt = Txt("", 11.5, Dim); ust.Children.Add(tor); ust.Children.Add(sensorTxt);
             lew.Children.Add(Karta(ust, new Thickness(14, 10, 14, 10)));
+            najbl = new StackPanel(); lew.Children.Add(new Border { Height = 12 }); lew.Children.Add(Karta(najbl, new Thickness(14, 10, 14, 10))); NajblizszePokaz();   // ⏰ najbliższe przypomnienia
             g.Children.Add(lew);
             // prawa kolumna: wykres + przyciski
             var pr = new DockPanel(); Grid.SetColumn(pr, 1);

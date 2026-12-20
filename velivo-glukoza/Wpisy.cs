@@ -200,6 +200,52 @@ namespace VelivoGlukoza
                     }
         }
 
+        // ⏰ okienko „Najbliższe przypomnienia” w lewej kolumnie (makieta 2026-12-20): spóźnione niepotwierdzone na górze (czerwone), potem 4 najbliższe
+        //    nadchodzące (żółte – dziś, fioletowe – kolejne dni), przy pierwszym „za X h Y min”; klik – okienko przypomnienia, „wszystkie ›” – okno Przypomnienia
+        StackPanel najbl;
+        void NajblizszePokaz()
+        {
+            if (najbl == null) return;
+            najbl.Children.Clear(); var teraz = DateTime.Now;
+            var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var wsz = Txt(T("wszystkie ›"), 11.5, Dim); wsz.Cursor = Cursors.Hand; wsz.MouseLeftButtonUp += (s, e) => Przypomnienia_Okno(); wsz.MouseEnter += (s, e) => wsz.Foreground = Fg; wsz.MouseLeave += (s, e) => wsz.Foreground = Dim;
+            DockPanel.SetDock(wsz, Dock.Right); gora.Children.Add(wsz); gora.Children.Add(Txt(T("⏰ Najbliższe przypomnienia"), 12.5, Dim)); najbl.Children.Add(gora);
+            var spoz = new List<(Przyp p, DateTime o)>(); var nadch = new List<(Przyp p, DateTime o)>();
+            foreach (var p in Przypomnienia().Where(x => x.Wl))
+                for (int dz = 0; dz < 8; dz++)
+                {
+                    var d = DateTime.Today.AddDays(dz); if (!Dzis(p, d)) continue;
+                    foreach (var g in Godziny(p))
+                    {
+                        var occ = d + g; if (p.Start != null && DateTime.TryParse(p.Start, out var st0) && occ < st0) continue;
+                        if (occ > teraz) nadch.Add((p, occ));
+                        else if (dz == 0 && !Zrobione(p, occ) && Odlozone(p, occ) <= teraz) spoz.Add((p, occ));
+                    }
+                }
+            var lista = spoz.OrderBy(x => x.o).Concat(nadch.OrderBy(x => x.o).Take(4)).ToList();
+            if (lista.Count == 0)
+            {
+                var r0 = new StackPanel { Orientation = Orientation.Horizontal }; var t0 = Txt(T("Brak ustawionych przypomnień"), 12.5, Dim); t0.VerticalAlignment = VerticalAlignment.Center; t0.Margin = new Thickness(0, 0, 10, 0); r0.Children.Add(t0);
+                r0.Children.Add(Chip(T("＋ Dodaj"), false, () => Przypomnienia_Okno())); najbl.Children.Add(r0); return;
+            }
+            bool pierwsze = true;
+            foreach (var (p, o) in lista)
+            {
+                bool sp = o <= teraz, dzis = o.Date == DateTime.Today; var k = sp ? Bad : dzis ? Hi : Acc;
+                var r = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
+                var kr = new Ellipse { Width = 8, Height = 8, Fill = k, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(kr, Dock.Left); r.Children.Add(kr);
+                var gz = Txt((dzis ? "" : o.Date == DateTime.Today.AddDays(1) ? T("jutro ") : o.ToString("ddd ", KulturaDat)) + o.ToString("HH:mm"), 13.5, sp ? Bad : Fg, true); gz.MinWidth = 48; gz.Margin = new Thickness(0, 0, 10, 0); gz.TextWrapping = TextWrapping.NoWrap; DockPanel.SetDock(gz, Dock.Left); r.Children.Add(gz);
+                string za = "";
+                if (!sp && pierwsze) { var z = o - teraz; za = z.TotalHours >= 1 ? T("za ") + (int)z.TotalHours + " h " + z.Minutes + " min" : T("za ") + Math.Max(1, (int)Math.Ceiling(z.TotalMinutes)) + " min"; pierwsze = false; }
+                var nz = Txt(Ikona(p.Rodzaj) + " " + ((string.IsNullOrWhiteSpace(p.Nazwa) ? p.Dawka : p.Nazwa) ?? "") + (sp ? T(" · czeka!") : ""), 13, sp ? Bad : Fg); nz.TextWrapping = TextWrapping.NoWrap; nz.TextTrimming = TextTrimming.CharacterEllipsis; nz.VerticalAlignment = VerticalAlignment.Center;
+                if (za.Length > 0) { var zt = Txt(za, 11.5, Dim); zt.Margin = new Thickness(8, 0, 0, 0); zt.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(zt, Dock.Right); r.Children.Add(zt); }
+                r.Children.Add(nz);
+                var pp = p; var oo = o; r.MouseEnter += (s, e) => r.Background = new SolidColorBrush(Color.FromArgb(0x18, 255, 255, 255)); r.MouseLeave += (s, e) => r.Background = Brushes.Transparent;
+                r.MouseLeftButtonUp += (s, e) => PrzypOkno(pp, oo, oo < DateTime.Now, true);
+                najbl.Children.Add(r);
+            }
+        }
+
         void UsunWpis(Wpis w)
         {
             if (MessageBox.Show(T("Usunąć wpis: ") + OpisWpisu(w) + " · " + w.Ts.ToString("dd.MM HH:mm") + "?", "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -479,7 +525,7 @@ namespace VelivoGlukoza
         }
         void PrzypOdswiez()
         {
-            if (przypWin == null) return;
+            NajblizszePokaz(); if (przypWin == null) return;
             var g = new Grid { Margin = new Thickness(14) }; g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(430) });
             // lista
             var l = new DockPanel(); var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 10) }; DockPanel.SetDock(gora, Dock.Top);
@@ -626,7 +672,7 @@ namespace VelivoGlukoza
         string SensorWiemId(DateTime st, int etap) => st.ToString("s") + "|" + SensorDniPracy + "|" + etap;
         void SensorAlarm()
         {
-            if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz(); WidzetPokaz();
+            if (DateTime.Now - sensorOdsw < TimeSpan.FromMinutes(1)) return; sensorOdsw = DateTime.Now; SensorPokaz(); WidzetPokaz(); NajblizszePokaz();
             if (SensorStart is not DateTime st || SensorAwaria != null) return;   // po awarii – bez powiadomień o końcu pracy
             int etap = SensorEtap(st, SensorDniPracy, DateTime.Now); string id = SensorWiemId(st, etap);
             if (etap == 0 || Dane.Get("sensor-wiem") == id || sensorOkno != null || DateTime.Now - sensorZamkniete < TimeSpan.FromHours(1)) return;

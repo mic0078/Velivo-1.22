@@ -24,7 +24,7 @@ namespace VelivoAsystent
             Mowa.Info += t => Dispatcher.BeginInvoke(new Action(() => { info = t; PokazStan(); }));
             Mowa.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
-            Mowa.Uslyszal += t => Dispatcher.BeginInvoke(new Action(() => Wykonaj(t)));
+            Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => Wykonaj(t, p)));
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
@@ -139,10 +139,12 @@ namespace VelivoAsystent
         static string NazwaCzytajacego() { var c = Czyta; return c.StartsWith("st:") ? "Velivo " + c.Substring(3) : c.Substring(4).Replace("Microsoft ", "").Replace(" Desktop", ""); }
 
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
-        void Wykonaj(string t)
+        void Wykonaj(string t, string pelny)
         {
+            if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
             if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
-            Dymek(t, true, false);
+            Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
+            if (WybierzNumer(t)) return;
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
             if (Ma("pomoc", "help")) { Pomoc(); return; }
@@ -157,14 +159,16 @@ namespace VelivoAsystent
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
             if (Ma("poczt", "mail")) { Dymek(T("Otwieram pocztę."), false, true); Otworz("mailto:", T("Poczta")); return; }
             if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
-            if (Ma("film", "kino", "movie")) { Dymek(T("Otwieram filmy."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
+            bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
+            if (tv || film) { FilmTv(pelny, tv, film); return; }
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
             if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
             if (Ma("lup", "magnifier")) { Dymek(T("Włączam lupę."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { Dymek(T("Włączam czytanie ekranu."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
             if (Ma("zadzwo", "call")) { Dymek(T("Tego jeszcze nie umiem – to następne kroki Velivo Asystenta."), false, true); return; }
-            Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, filmy, poczta, lupa."), false, true);
+            if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
+            Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek

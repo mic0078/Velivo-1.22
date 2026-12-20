@@ -17,15 +17,15 @@ namespace VelivoAsystent
         internal enum Stan { Czeka, Slucha, Uczy }
         internal static Stan Teraz { get; private set; } = Stan.Czeka;
         internal static bool WTle;   // nasłuch słowa „Velivo” w tle (ustawienie)
-        internal static event Action<string> Uslyszal;   // tekst polecenia (pusty = nic nie zrozumiał)
+        internal static event Action<string, string> Uslyszal;   // polecenie (słowa poleceń) i pełny tekst (tytuł filmu, nazwa kanału); puste = nic nie zrozumiał
         internal static event Action<string> Czesciowo;   // to, co słyszy w trakcie
         internal static event Action Obudzony;   // wykryto „Velivo”
         internal static event Action<float[][]> Nagranie;   // nauka: jedno nagranie słowa (null = za krótkie / za długie)
         internal static event Action<string> Info;   // stan modelu i mikrofonu słowami
         internal static event Action Zmiana;
 
-        static WaveInEvent mik; static Model model; static VoskRecognizer rec; static bool modelLaduje;
-        static DateTime koniecSluchania, ostatniGlos; static bool mowil;
+        static WaveInEvent mik; static Model model; static VoskRecognizer rec, recPelny; static bool modelLaduje; static string zebrane = "", zebranePelne = "";
+        static DateTime koniecSluchania, ostatniGlos, ciszaPoBudzeniu; static bool mowil;
         static readonly object blok = new object();
 
         static string Url => Jezyk.En ? "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" : "https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip";
@@ -33,8 +33,8 @@ namespace VelivoAsystent
         internal static bool ModelJest => model != null;
 
         // słowa poleceń - model szuka tylko ich (lepsza trafność niż pełna mowa); nieznane słowa model pomija
-        static readonly string[] SlowaPl = "poczta pocztę maila mail internet strona cukier cukru glukoza glukozy film filmy filmów kino muzyka muzykę rozmowy komunikator czytaj przeczytaj ekran lupa lupę przypomnienia zadzwoń pomoc pomocy ustawienia włącz otwórz wyłącz zamknij komputer stop tak nie jaki jaką mam".Split(' ');
-        static readonly string[] SlowaEn = "mail email internet browser sugar glucose movie movies film music chats messenger read screen magnifier reminders call help settings open turn off shut down computer stop yes no what is my".Split(' ');
+        static readonly string[] SlowaPl = "kanał telewizja telewizję tv tvn tvp polsat puść jeden dwa trzy cztery pięć sześć pierwszy drugi trzeci czwarty piąty szósty poczta pocztę maila mail internet strona cukier cukru glukoza glukozy film filmy filmów kino muzyka muzykę rozmowy komunikator czytaj przeczytaj ekran lupa lupę przypomnienia zadzwoń pomoc pomocy ustawienia włącz otwórz wyłącz zamknij komputer stop tak nie jaki jaką mam".Split(' ');
+        static readonly string[] SlowaEn = "channel tv play one two three four five six first second third fourth fifth sixth mail email internet browser sugar glucose movie movies film music chats messenger read screen magnifier reminders call help settings open turn off shut down computer stop yes no what is my".Split(' ');
 
         internal static void Start()
         {
@@ -131,7 +131,8 @@ namespace VelivoAsystent
             if (model == null) { Info?.Invoke(modelLaduje ? Tr("Chwila – model mowy jeszcze się wczytuje.") : Tr("Model mowy niedostępny – uruchom Asystenta ponownie.")); return; }
             lock (blok)
             {
-                rec?.Dispose();
+                rec?.Dispose(); recPelny?.Dispose(); zebrane = ""; zebranePelne = "";
+                recPelny = new VoskRecognizer(model, Slowo.Hz);   // pełny słownik - tytuły i nazwy kanałów spoza słów poleceń
                 rec = new VoskRecognizer(model, Slowo.Hz, "[\"" + string.Join("\", \"", Jezyk.En ? SlowaEn : SlowaPl) + "\", \"[unk]\"]");   // każde słowo osobno - dowolna kolejność
                 koniecSluchania = DateTime.UtcNow.AddSeconds(7); mowil = false; ostatniGlos = DateTime.UtcNow;
                 Teraz = Stan.Slucha;
@@ -150,12 +151,12 @@ namespace VelivoAsystent
 
         internal static void Stop()
         {
-            lock (blok) { Teraz = Stan.Czeka; rec?.Dispose(); rec = null; }
+            lock (blok) { Teraz = Stan.Czeka; rec?.Dispose(); rec = null; recPelny?.Dispose(); recPelny = null; }
             Mikrofon(); Zmiana?.Invoke();
         }
 
         // 🔊 odcinki z głosem: poziom ramki 10 ms względem szumu tła (śledzonego powoli); głos = 10 dB nad tłem
-        static double tlo = -60; static bool wSeg; static int cisza;
+        static double tlo = -60; static bool wSeg, segPoCiszy; static int cisza, ciszaPrzed;
         static readonly List<short> Seg = new List<short>(), Przed = new List<short>();
 
         static void Dane(byte[] b, int n)
@@ -172,10 +173,10 @@ namespace VelivoAsystent
                 var ramka = new short[160]; Array.Copy(p, i, ramka, 0, 160);
                 if (glos)
                 {
-                    if (!wSeg) { wSeg = true; Seg.Clear(); Seg.AddRange(Przed); }
-                    Seg.AddRange(ramka); cisza = 0;
+                    if (!wSeg) { wSeg = true; segPoCiszy = ciszaPrzed >= 50; Seg.Clear(); Seg.AddRange(Przed); }   // słowo po co najmniej 0,5 s ciszy - nie wycięte z ciągłej mowy (telewizor)
+                    Seg.AddRange(ramka); cisza = 0; ciszaPrzed = 0;
                 }
-                else if (wSeg)
+                else if (++ciszaPrzed > 0 && wSeg)
                 {
                     Seg.AddRange(ramka);
                     if (++cisza >= 30) { wSeg = false; Odcinek(Seg.ToArray(), st); }   // 0,3 s ciszy = koniec słowa
@@ -196,30 +197,36 @@ namespace VelivoAsystent
                 Nagranie?.Invoke(dl < 0.35 ? null : Slowo.Cechy(seg));
                 return;
             }
-            if (dl < 0.35 || !Slowo.Gotowe) return;
+            if (dl < 0.35 || !Slowo.Gotowe || !segPoCiszy) return;
             Task.Run(() =>   // porównanie poza wątkiem mikrofonu
             {
                 var c = Slowo.Cechy(seg); if (c == null) return;
-                double d = Slowo.Najblizej(c); bool budzi = d <= Slowo.Prog;
+                double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu;
+                if (budzi) ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10);   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo)
                 Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
                 if (budzi) Obudzony?.Invoke();
             });
         }
 
+        // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
         static void Polecenie(byte[] b, int n, short[] p)
         {
-            string tekst = null; bool koniec = false;
+            string tekst = null, pelny = null; bool koniec = false;
             lock (blok)
             {
                 if (rec == null) return;
                 double s = 0; foreach (var v in p) s += v * (double)v;
                 if (10 * Math.Log10(s / Math.Max(1, p.Length) / (32768.0 * 32768) + 1e-12) > tlo + 10) { mowil = true; ostatniGlos = DateTime.UtcNow; }
-                if (rec.AcceptWaveform(b, n)) { tekst = Tekst(rec.Result()); if (tekst.Length > 0) koniec = true; }
-                else { var cz = Tekst(rec.PartialResult(), "partial"); if (cz.Length > 0) Czesciowo?.Invoke(cz); }
-                if (!koniec && (DateTime.UtcNow > koniecSluchania || (mowil && (DateTime.UtcNow - ostatniGlos).TotalSeconds > 1.5))) { tekst = Tekst(rec.FinalResult()); koniec = true; }
-                if (koniec) { rec.Dispose(); rec = null; Teraz = Stan.Czeka; }
+                if (rec.AcceptWaveform(b, n)) zebrane = (zebrane + " " + Tekst(rec.Result())).Trim();
+                if (recPelny.AcceptWaveform(b, n)) zebranePelne = (zebranePelne + " " + Tekst(recPelny.Result())).Trim();
+                else { var cz = (zebranePelne + " " + Tekst(recPelny.PartialResult(), "partial")).Trim(); if (cz.Length > 0) Czesciowo?.Invoke(cz); }
+                if (DateTime.UtcNow > koniecSluchania || (mowil && (DateTime.UtcNow - ostatniGlos).TotalSeconds > 1.2))
+                {
+                    tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
+                    rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
+                }
             }
-            if (koniec) { Mikrofon(); Zmiana?.Invoke(); Uslyszal?.Invoke(tekst); }
+            if (koniec) { Mikrofon(); Zmiana?.Invoke(); Uslyszal?.Invoke(tekst, pelny); }
         }
 
         static string Tekst(string json, string klucz = "text")

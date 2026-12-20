@@ -57,6 +57,15 @@ namespace Velivo
             }
         }
 
+        // filmy jak w Kanapie: wybrana biblioteka, każdy film raz (Pilot i polecenia Velivo Asystenta)
+        List<LibraryVideo> PilotBiblioteka()
+        {
+            var recD = TvRecDirs(); int bib = WybranaBib();
+            return LoadLibrary().Where(v => !string.IsNullOrEmpty(v.Path) && WBibliotece(v, bib, recD))
+                .GroupBy(v => { var m = MetaFor(v.Path); return !string.IsNullOrEmpty(m?.Id) ? "j:" + m.Id : "t:" + ShownTitle(v, m).ToLowerInvariant() + "|" + (m?.Year ?? 0); })
+                .Select(g => g.OrderByDescending(v => v.Last).ThenBy(v => v.Peer != null).First()).ToList();
+        }
+
         // listy dla Pilota: te same dane co Kanapa (kanały ze znanej listy TV, biblioteka bez powtórek), po 100 pozycji (jeden pakiet UDP)
         const string PilotFavList = "⭐ Ulubione";
         List<IptvChannel> _pilotTv = new List<IptvChannel>();
@@ -191,10 +200,7 @@ namespace Velivo
                 if (page > 0 && fkey == _pilotFilmsKey) { groups = _pilotFilmGroups; total = _pilotFilms.Count; }   // kolejne strony - lista już policzona (komputer nie liczy całej biblioteki dla każdej strony)
                 else
                 {
-                    var recD = TvRecDirs(); int bib = WybranaBib();
-                    var lib = LoadLibrary().Where(v => !string.IsNullOrEmpty(v.Path) && WBibliotece(v, bib, recD))   // ta sama biblioteka co w Kanapie
-                        .GroupBy(v => { var m = MetaFor(v.Path); return !string.IsNullOrEmpty(m?.Id) ? "j:" + m.Id : "t:" + ShownTitle(v, m).ToLowerInvariant() + "|" + (m?.Year ?? 0); })
-                        .Select(g => g.OrderByDescending(v => v.Last).ThenBy(v => v.Peer != null).First()).ToList();   // jeden film raz (jak Kanapa)
+                    var lib = PilotBiblioteka();
                     groups = lib.SelectMany(v => MetaFor(v.Path)?.Genres ?? new List<string>()).Distinct().OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList();
                     IEnumerable<LibraryVideo> sel = lib;
                     if (cmd.v == "cont") sel = lib.Where(v => v.Pos > 0 && !v.Done && v.Last > 0).OrderByDescending(v => v.Last);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace VelivoAsystent
 {
@@ -96,19 +97,29 @@ namespace VelivoAsystent
             return prev[m] / Math.Max(1, pl[m]);
         }
 
-        internal static double Najblizej(float[][] c)
+        // budzi tylko, gdy dźwięk ma długość podobną do nagrań (0,7–1,5 ×) i pasuje do co najmniej 2 z nich (jedno przypadkowe podobieństwo nie wystarcza)
+        // - zwraca drugą najmniejszą odległość (porównywaną z progiem) albo „za krótko/za długo”
+        internal static double Odleglosc(float[][] c)
         {
-            double r = double.MaxValue;
-            foreach (var w in Wzory) r = Math.Min(r, Dtw(c, w));
-            return r;
+            if (Wzory.Count == 0) return double.MaxValue;
+            double sr = 0; foreach (var w in Wzory) sr += w.Length; sr /= Wzory.Count;
+            if (c.Length < sr * 0.7 || c.Length > sr * 1.5) return double.MaxValue;
+            var d = Wzory.Select(w => Dtw(c, w)).OrderBy(x => x).ToList();
+            return d.Count > 1 ? d[1] : d[0];
         }
 
-        // próg z nagrań: nagrania tego samego słowa są do siebie podobne - wzór przyjmuje to, co bliżej niż najdalsza para nagrań z zapasem 35 % (pomiar: inne słowa ≥ 2,5 × dalej)
-        internal static void Naucz(List<float[][]> nagrania)
+        // próg z nagrań: nagrania tego samego słowa są do siebie podobne - wzór przyjmuje to, co bliżej niż najdalsza para nagrań z zapasem 15 %
+        // (było 35 % i jedno trafienie - właściciel 2026-12-20: budził się sam, bez słowa); liczony przy każdym wczytaniu, więc dawne wzory dostają nowy próg bez ponownej nauki
+        static double ProgZ(List<float[][]> n)
         {
             double max = 0;
-            for (int i = 0; i < nagrania.Count; i++) for (int j = i + 1; j < nagrania.Count; j++) max = Math.Max(max, Dtw(nagrania[i], nagrania[j]));
-            Wzory = nagrania; Prog = max * 1.35; Zapisz();
+            for (int i = 0; i < n.Count; i++) for (int j = i + 1; j < n.Count; j++) max = Math.Max(max, Dtw(n[i], n[j]));
+            return max * 1.15;
+        }
+
+        internal static void Naucz(List<float[][]> nagrania)
+        {
+            Wzory = nagrania; Prog = ProgZ(nagrania); Zapisz();
             Mowa.Dziennik("nauka: wzór z " + nagrania.Count + " nagrań, próg " + Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
@@ -138,7 +149,7 @@ namespace VelivoAsystent
                     if (r.ReadInt32() != 1) return;
                     double p = r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();
                     for (int i = 0; i < n; i++) { int k = r.ReadInt32(); var z = new float[k][]; for (int j = 0; j < k; j++) { z[j] = new float[Pasma]; for (int b = 0; b < Pasma; b++) z[j][b] = r.ReadSingle(); } l.Add(z); }
-                    Wzory = l; Prog = p;
+                    Wzory = l; Prog = ProgZ(l);
                 }
             }
             catch (Exception) { Wzory = new List<float[][]>(); Prog = 0; }

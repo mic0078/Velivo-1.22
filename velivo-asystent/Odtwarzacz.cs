@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using static VelivoAsystent.Jezyk;
+
+namespace VelivoAsystent
+{
+    // 🎬📺 film i kanał głosem: Asystent pyta działający Odtwarzacz / Velivo (potok „Velivo.Odtwarzacz.Asystent”, tylko ten komputer) o pasujące nazwy
+    // z jego biblioteki i listy kanałów; jedno pewne trafienie = gra od razu, kilka = lista do wyboru (kliknij albo powiedz numer)
+    partial class App
+    {
+        List<(string t, string n)> wybor;
+
+        static string Odtwarzacz(string linia)
+        {
+            try
+            {
+                using (var p = new NamedPipeClientStream(".", "Velivo.Odtwarzacz.Asystent", PipeDirection.InOut))
+                {
+                    p.Connect(1500);
+                    var w = new StreamWriter(p, new UTF8Encoding(false)) { AutoFlush = true }; var r = new StreamReader(p, new UTF8Encoding(false));
+                    w.WriteLine(linia); return r.ReadLine() ?? "";
+                }
+            }
+            catch (Exception) { return null; }   // nie działa żaden program Velivo z odtwarzaczem (albo starsza wersja bez poleceń Asystenta)
+        }
+
+        static readonly string[] Wypelniacze = { "velivo", "włącz", "puść", "otwórz", "film", "filmy", "filmów", "kino", "kanał", "kanały", "telewizja", "telewizję", "play", "open", "movie", "movies", "channel", "the" };
+
+        void FilmTv(string pelny, bool tv, bool film, bool ponownie = false)
+        {
+            var q = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !Wypelniacze.Contains(x.ToLowerInvariant())));
+            var exe = Program("VelivoOdtwarzacz") ?? Program("Velivo");
+            if (q.Length == 0) { Dymek(tv ? T("Otwieram telewizję.") : T("Otwieram filmy."), false, true); Uruchom(exe, "Velivo Odtwarzacz"); return; }
+            var odp = Odtwarzacz("szukaj\u001f" + q);
+            if (odp == null)
+            {
+                if (ponownie || exe == null) { Dymek(T("Odtwarzacz Velivo nie odpowiada – zaktualizuj Velivo albo Velivo Odtwarzacz do najnowszej wersji."), false, true); return; }
+                Dymek(T("Uruchamiam odtwarzacz…"), false, false); Uruchom(exe, "Velivo Odtwarzacz");
+                var t0 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) }; t0.Tick += (s, e) => { t0.Stop(); FilmTv(pelny, tv, film, true); }; t0.Start();
+                return;
+            }
+            var wyn = odp.Split(new[] { '\u001e' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('\u001f')).Where(a => a.Length == 3)
+                .Select(a => (t: a[0], n: a[1], s: double.Parse(a[2], CultureInfo.InvariantCulture))).ToList();
+            if (tv && wyn.Any(x => x.t == "tv")) wyn = wyn.Where(x => x.t == "tv").ToList();   // powiedział „kanał” - najpierw kanały
+            else if (film && wyn.Any(x => x.t == "film")) wyn = wyn.Where(x => x.t == "film").ToList();
+            if (wyn.Count == 0) { Dymek(T("Nie znalazłem: ") + q + T(". Otwieram odtwarzacz – wybierz z listy."), false, true); Uruchom(exe, "Velivo Odtwarzacz"); return; }
+            if (wyn.Count == 1 || (wyn[0].s >= 0.95 && wyn[0].s - wyn[1].s >= 0.04)) { Graj(wyn[0].t, wyn[0].n); return; }
+            wybor = wyn.Select(x => (x.t, x.n)).ToList();
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = T("Który? Kliknij albo powiedz numer:"), FontSize = 18, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
+            for (int i = 0; i < wybor.Count; i++) { var x = wybor[i]; var b = Szeroki((i + 1) + ". " + (x.t == "tv" ? "📺 " : "🎬 ") + x.n, () => { wybor = null; Graj(x.t, x.n); }); b.Height = 44; sp.Children.Add(b); }
+            dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });
+            dymkiSv?.ScrollToEnd();
+            Powiedz(T("Znalazłem kilka. ") + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + ". " + T("Który?"));
+        }
+
+        void Graj(string t, string n)
+        {
+            var odp = Odtwarzacz("graj\u001f" + t + "\u001f" + n);
+            Dymek(odp == "ok" ? (t == "tv" ? T("Włączam kanał ") : T("Włączam film ")) + n + "." : T("Nie udało się włączyć: ") + n + ".", false, true);
+        }
+
+        // numer z listy wyboru: „dwa”, „drugi”, „2”
+        bool WybierzNumer(string t)
+        {
+            if (wybor == null) return false;
+            var slowa = new[] { new[] { "jeden", "pierwszy", "one", "first", "1" }, new[] { "dwa", "drugi", "two", "second", "2" }, new[] { "trzy", "trzeci", "three", "third", "3" }, new[] { "cztery", "czwarty", "four", "fourth", "4" }, new[] { "pięć", "piąty", "five", "fifth", "5" }, new[] { "sześć", "szósty", "six", "sixth", "6" } };
+            var w = t.ToLowerInvariant().Split(' ');
+            for (int i = 0; i < slowa.Length && i < wybor.Count; i++)
+                if (w.Any(x => slowa[i].Contains(x))) { var x = wybor[i]; wybor = null; Graj(x.t, x.n); return true; }
+            return false;
+        }
+    }
+}

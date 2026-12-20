@@ -228,6 +228,7 @@ namespace Velivo
                         if (_startUrls.Length > 0 && !_odtwStartFilm) App.LogInfo("Odtwarzacz: nie odtworzono przy starcie – " + (VlcInstalled ? "nieznany typ pliku" : "brak silnika odtwarzacza (vlc)") + ": " + string.Join(" | ", _startUrls));   // strona - przeglądarka domyślna (AddTab przekierowuje)
                     }
                     StartInstanceServer(); // linki z innych programow -> nowe karty w tym oknie
+                    StartAsystentPotok();   // 🗣 Velivo Asystent: kanał / film głosem (tylko ten komputer)
                     StartLanSync();
                     if (!SilentStart && Wariant.MaKarty) AskDefaultBrowserOnce();
                     EnsureFileTypes();

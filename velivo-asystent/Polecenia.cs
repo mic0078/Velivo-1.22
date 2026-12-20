@@ -101,7 +101,9 @@ namespace VelivoAsystent
             if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
             Dymek(t, true, false);
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (Ma("stop") || t == T("nie")) { Dymek(T("Dobrze."), false, true); return; }
+            if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
+            if (Ma("pomoc", "help")) { Pomoc(); return; }
+            if (Ma("przypomn", "remind")) { Dymek(Przypomnienia(), false, true); return; }
             if ((Ma("komputer") && Ma("wyłącz", "zamknij")) || (Ma("computer") && Ma("turn off", "shut down")))
             {
                 Dymek(T("Wyłączyć komputer? Potwierdź w okienku."), false, true);
@@ -118,16 +120,16 @@ namespace VelivoAsystent
             if (Ma("lup", "magnifier")) { Dymek(T("Włączam lupę."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { Dymek(T("Włączam czytanie ekranu."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
-            if (Ma("przypomn", "remind", "zadzwo", "call", "pomoc", "help")) { Dymek(T("Tego jeszcze nie umiem – to następne kroki Velivo Asystenta."), false, true); return; }
+            if (Ma("zadzwo", "call")) { Dymek(T("Tego jeszcze nie umiem – to następne kroki Velivo Asystenta."), false, true); return; }
             Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, filmy, poczta, lupa."), false, true);
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
-        static string Cukier()
+        string Cukier()
         {
             try
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Glucose Monitor");
+                var dir = FolderGlukozy();
                 var plik = Path.Combine(dir, "history.jsonl");
                 if (!File.Exists(plik)) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
                 string ost = null; using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { string l; while ((l = r.ReadLine()) != null) if (l.Contains("\"mgdl\"")) ost = l; }

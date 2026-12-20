@@ -21,6 +21,8 @@ Stan: 2026-11-04. Kod: `src/KomunikatorApi.cs`. Na serwerach jeszcze nie sprawdz
 | `GET /api/polecenie?serwer=<id\|*>&op=<op>[&arg=…]` | polecenie dla jednego albo wszystkich serwerów – ta sama droga co panel (podpisane kluczem serwera, `p2p-admcmd`, dziennik `adm.log`); wynik: `/api/dziennik` |
 | `GET /api/dziennik` | ostatnie 200 wpisów dziennika operacji administratora |
 | `GET /api/konta` | konta (id, imię, numer, założone, w sieci) – bez PIN-u |
+| `GET /api/kontakty` | osoby z rozmów (id, nazwa), bez grup – np. Velivo Asystent wybiera, komu wysłać prośbę o pomoc |
+| `GET /api/wyslij?do=<id>&tekst=<wiadomość>` | wiadomość do osoby tą samą drogą co z okna rozmowy (szyfrowanie, skrzynka serwera) |
 | `GET /api/konto/usun?id=<id>` | usuwa konto, skrzynkę i osobę na wszystkich moich serwerach (jak panel) – zapis w dzienniku |
 | `GET /api/klucze` | klucze sprzętowe administratora (nazwa, id) |
 

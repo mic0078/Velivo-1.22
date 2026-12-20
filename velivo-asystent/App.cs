@@ -116,7 +116,7 @@ namespace VelivoAsystent
             win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno
             {
                 if (e.Key == Key.Space) { e.Handled = true; Mowa.Sluchaj(); }
-                else if (e.Key == Key.Escape) { e.Handled = true; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
+                else if (e.Key == Key.Escape) { e.Handled = true; if (OdwolajPomoc()) return; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
             };
 
             var g = new Grid { Margin = new Thickness(18) };
@@ -168,7 +168,7 @@ namespace VelivoAsystent
             KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
-            // kolejność i 12 kafelków jak w makiecie; Przypomnienia, Zadzwoń, Pomoc mówią wprost, że jeszcze ich nie ma
+            // kolejność i 12 kafelków jak w makiecie; Zadzwoń mówi wprost, że jeszcze go nie ma
             kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera program pocztowy Windows"), () => Otworz("mailto:", T("Poczta"))));
             kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
@@ -177,9 +177,9 @@ namespace VelivoAsystent
             kaf.Children.Add(Kafel("💬", T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
             kaf.Children.Add(Kafel("📖", T("Czytaj ekran"), T("Narrator Windows czyta to, co na ekranie (Ctrl + Win + Enter wyłącza)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe")));
             kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
-            kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Przypomnienia"))));
+            kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
             kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Zadzwoń"))));
-            kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Pomoc"))));
+            kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Wysyła prośbę o pomoc wybranej osobie przez Velivo Komunikator (5 s na odwołanie – Esc)"), Pomoc));
             kaf.Children.Add(Kafel("⚙", T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
             var sv = new ScrollViewer { Content = kaf, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             var kk = Karta(T("🔲 Duże kafelki – kliknij albo strzałki i Enter"), sv);
@@ -199,7 +199,7 @@ namespace VelivoAsystent
         // ⚙ ustawienia w okienku Velivo: język i start z Windows (to samo co w menu ikony)
         void Ustawienia()
         {
-            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 640, Height = 430, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
+            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 924, Height = 520, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
             var sp = new StackPanel { Margin = new Thickness(22) };
             sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
             Button auto = null;
@@ -209,6 +209,7 @@ namespace VelivoAsystent
             Button wtle = null;
             wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
             sp.Children.Add(wtle);
+            sp.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
             sp.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
             sp.Children.Add(Szeroki(T("Zamknij"), o.Close));
             o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };

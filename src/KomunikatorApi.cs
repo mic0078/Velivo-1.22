@@ -133,7 +133,7 @@ namespace Velivo
             switch (path)
             {
                 case "/api": case "/api/pomoc":
-                    return new JsonObject { ["api"] = "Velivo – serwer " + Environment.MachineName, ["zapytania"] = new JsonArray("GET /api/stan", "GET /api/serwery", "GET /api/polecenia", "GET /api/polecenie?serwer=<id|*>&op=<czynność>[&arg=…]", "GET /api/dziennik", "GET /api/konta", "GET /api/konto/usun?id=<id konta>", "GET /api/klucze", "GET /api/wyzwanie (bez klucza API)", "GET /api/zaloguj?id=&authData=&clientData=&sig= (bez klucza API)") };
+                    return new JsonObject { ["api"] = "Velivo – serwer " + Environment.MachineName, ["zapytania"] = new JsonArray("GET /api/stan", "GET /api/serwery", "GET /api/polecenia", "GET /api/polecenie?serwer=<id|*>&op=<czynność>[&arg=…]", "GET /api/dziennik", "GET /api/konta", "GET /api/konto/usun?id=<id konta>", "GET /api/klucze", "GET /api/kontakty", "GET /api/wyslij?do=<id kontaktu>&tekst=<wiadomość>", "GET /api/wyzwanie (bez klucza API)", "GET /api/zaloguj?id=&authData=&clientData=&sig= (bez klucza API)") };
                 case "/api/stan": return KomSrvInfoNow();
                 case "/api/serwery":
                     var a = new JsonArray();
@@ -155,6 +155,14 @@ namespace Velivo
                     KomAccounts().Remove(id); _komStore.TryRemove(id, out _); try { Directory.Delete(KomBoxDir(id), true); } catch (Exception) { } KomForget(id, true); KomSave();
                     KomAdmLog("API", Guid.NewGuid().ToString("N"), "konto-usun", "API", KomSrvTag(_komId), "usunięto konto " + id.Substring(0, Math.Min(6, id.Length)) + " na wszystkich moich serwerach");
                     return new JsonObject { ["usuniete"] = true, ["id"] = id };
+                case "/api/kontakty":   // 🆘 osoby z rozmów (bez grup) - np. dla Velivo Asystenta (wybór, komu wysłać prośbę o pomoc)
+                    return new JsonArray(_komContacts.Where(c => !c.IsGroup).Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["nazwa"] = c.Name }).ToArray());
+                case "/api/wyslij":   // ✉ wiadomość do osoby jak wpisana w oknie rozmowy (ta sama droga, szyfrowanie i skrzynka serwera)
+                    var kto = _komContacts.FirstOrDefault(c => !c.IsGroup && c.Id == q.GetValueOrDefault("do")); var tekst = q.GetValueOrDefault("tekst")?.Trim();
+                    if (kto == null) { code = 404; return new JsonObject { ["blad"] = "nie ma takiej osoby – lista: /api/kontakty" }; }
+                    if (string.IsNullOrEmpty(tekst)) { code = 400; return new JsonObject { ["blad"] = "pusta wiadomość" }; }
+                    KomSend(kto, tekst); KomSave(); _komRefresh?.Invoke();
+                    return new JsonObject { ["wyslane"] = true, ["do"] = kto.Name };
                 case "/api/klucze": return new JsonArray(KomHwKeys().Select(k => (JsonNode)new JsonObject { ["nazwa"] = k.Name, ["id"] = KomB64uOut(Convert.FromBase64String(k.Id)) }).ToArray());
                 case "/api/dziennik":
                     var f = Path.Combine(DataDir, "adm.log");

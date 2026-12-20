@@ -25,6 +25,7 @@
     <PackageReference Include="Vosk" Version="0.3.38" />   <!-- rozpoznawanie mowy na komputerze, bez chmury (Apache 2.0) -->
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />   <!-- mikrofon -->
     <Reference Include="System.Speech" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
@@ -32,6 +33,7 @@
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\velivo-glukoza\Logika.cs" Link="Logika.cs" />   <!-- dni i godziny przypomnień - ta sama logika co Glucose Monitor -->
   </ItemGroup>
   <ItemGroup>
     <Content Include="asystent.ico" CopyToOutputDirectory="PreserveNewest" />

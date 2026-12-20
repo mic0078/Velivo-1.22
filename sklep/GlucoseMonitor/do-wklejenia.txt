@@ -26,7 +26,7 @@ Dzienniczek i przypomnienia:
 • Pasek przypomnień na wykresie: ikona rodzaju (💉 💊 ❤ ⚖ 📟 📡) w kolorze stanu – zielona przyjęte, żółta ustawione, czerwona spóźnione, szara pominięte; najechanie pokazuje, co to za przypomnienie (kilka o tej samej porze – wszystkie naraz), kliknięcie – potwierdź, pomiń albo zmień. W oknie głównym „Najbliższe przypomnienia”, a na widżecie mała ikona czekającego przypomnienia.
 • Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni przed dniem końca, dzień przed i w dniu końca, a na widżecie migający znak sensora, który gaśnie po „Wiem, OK”. Awarię (sensor odkleił się, błąd) zaznaczysz jednym kliknięciem – na wykresie, widżecie i przy zegarze widać ⚠ zamiast starej wartości, bez zbędnych powiadomień; nowy sensor program rozpoznaje sam (linia „nowy sensor” na wykresie) i wraca do zwykłej pracy.
 • Luka w historii (komputer był wyłączony): ostatnie 12 godzin uzupełnia się samo z LibreLinkUp, starsze pomiary – z dziennika LibreLinkUp (skany i alarmy).
-• Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości.
+• Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości; widżet i ikona przy zegarze pokazują wtedy ⚠ (awaria sensora lub brak połączenia).
 • Kilka Twoich komputerów jak lustro: historia odczytów, wpisy, usunięcia i przypomnienia wymieniają się same w sieci domowej, kilka sekund po zmianie – tylko między komputerami sparowanymi w Velivo albo Velivo Schowek, szyfrowane. Luka na jednym komputerze uzupełnia się z drugiego.
 
 Prywatność: e-mail i hasło do LibreLinkUp są zaszyfrowane na Twoim komputerze (Windows DPAPI) i trafiają tylko do LibreLinkUp. Historia zostaje na Twoich komputerach – wymieniają się nią tylko w sieci domowej, szyfrowane. Program nie ma własnego serwera, nie ma konta Velivo i nie zbiera żadnych danych.
@@ -50,6 +50,8 @@ Nowe w tej wersji:
 • „Już zrobione” – gdy pomiar wpisałeś na innym komputerze.
 • Wpisy z dowolną datą: mały kalendarz i zegar do ustawienia myszą (także stare pomiary wagi i ciśnienia).
 • Awaria sensora: ⚠ na wykresie, widżecie i przy zegarze, bez zbędnych powiadomień; nowy sensor rozpoznany sam.
+• Brak aktualnego odczytu: widżet pokazuje ⚠ „brak sensora” zamiast starej wartości.
+• Przypomnienie przyjęte, pominięte albo odłożone na jednym komputerze znika też na pozostałych.
 • Wykresy krótkich zakresów (3, 6, 12 godzin) pokazują wszystkie wpisy.
 • Poprawione tłumaczenie angielskie.
 
@@ -110,7 +112,7 @@ Diary and reminders:
 • Reminder strip on the chart: an icon of the kind (💉 💊 ❤ ⚖ 📟 📡) in the colour of its state – green taken, yellow set, red late, grey skipped; hover shows what the reminder is (several at the same time – all at once), click to confirm, skip or change. “Upcoming reminders” in the main window, and a small icon of a waiting reminder on the widget.
 • Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before the last day, the day before and on the last day, plus a blinking sensor sign on the widget that goes out after “Got it, OK”. Mark a failure (sensor fell off, error) with one click – the chart, widget and tray show ⚠ instead of the old value, with no needless notifications; a new sensor is recognised automatically (a “new sensor” line on the chart) and the app returns to normal.
 • Gaps in history (computer was off): the last 12 hours fill in automatically from LibreLinkUp, older measurements from the LibreLinkUp logbook (scans and alarms).
-• A reading older than 15 minutes is marked – no alarms on an outdated value.
+• A reading older than 15 minutes is marked – no alarms on an outdated value; the widget and tray then show ⚠ (sensor failure or no connection).
 • Several of your computers as a mirror: reading history, entries, deletions and reminders sync by themselves on your home network a few seconds after a change – only between computers paired in Velivo or Velivo Clipboard, encrypted. A gap on one computer is filled in from the other.
 
 Privacy: your LibreLinkUp e-mail and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp. Your history stays on your computers – they exchange it only on your home network, encrypted. The app has no server of its own, no Velivo account and collects no data.
@@ -134,6 +136,8 @@ New in this version:
 • “Already done” – when you entered the measurement on another computer.
 • Entries with any date: a small calendar and a clock you set with the mouse (also old weight and blood pressure readings).
 • Sensor failure: ⚠ on the chart, widget and tray, no needless notifications; a new sensor recognised automatically.
+• No current reading: the widget shows ⚠ “no sensor” instead of an old value.
+• A reminder taken, skipped or snoozed on one computer disappears on the others too.
 • Short chart ranges (3, 6, 12 hours) show all entries.
 • Improved English translation.
 

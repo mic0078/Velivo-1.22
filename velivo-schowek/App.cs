@@ -76,7 +76,7 @@ namespace VelivoSchowek
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
         static readonly Brush Bg = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Field = Velivo.VelivoTlo.Pole, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
             Accent = B(0x6A, 0x3B, 0xE0), Hover = Velivo.VelivoTlo.Najechane, Ok = B(0x86, 0xEF, 0xAC), Bad = B(0xFC, 0xA5, 0xA5), Blue = B(0x9C, 0xC3, 0xFF), Warn = B(0xFC, 0xD3, 0x4D);
-        readonly bool ukryty; Window win; System.Windows.Forms.NotifyIcon tray;
+        readonly bool ukryty; Window win; System.Windows.Forms.NotifyIcon tray; Nasluch nas;   // nas: pole trzyma nasłuch przy życiu – bez niego odśmiecacz usuwa okno nasłuchu i schowek przestaje działać (pomyłka 15.12)
         System.Drawing.Icon[] klatki; System.Drawing.Icon ikBaza, ikOk, ikPauza, ikBlad; int klatka; DateTime gotoweDo; bool bylaPraca;
         public Okno(bool zasobnik) { ukryty = zasobnik; }
 
@@ -107,7 +107,7 @@ namespace VelivoSchowek
             Siec.Start(Foldery.Ogloszenie, c => Foldery.Obsluz(c, Schowek.Przyszlo));
             if (!Siec.MaKlucz) new Thread(() => { Thread.Sleep(3000); for (int i = 0; i < 60 && !Siec.MaKlucz && !Parowanie.Wyslana; i++) { Parowanie.Dolacz(true); Thread.Sleep(45000 + new Random().Next(30000)); } }) { IsBackground = true }.Start();   // co minutę przez godzinę, aż drugi komputer się pojawi (dwa włączone naraz - jeden szuka, gdy drugi też szuka)   // 🔗 nowy komputer w domu sam prosi mój komputer o dołączenie
             Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
-            _ = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
+            nas = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) }; t.Tick += (a, e) => Tick(); t.Start();
             if (!ukryty) Pokaz();
         }
@@ -374,7 +374,7 @@ namespace VelivoSchowek
             szukaj = new TextBox { Background = Field, Foreground = Fg, CaretBrush = Fg, BorderBrush = Line, Padding = new Thickness(8, 5, 8, 5), ToolTip = Tr("Szukaj w historii") }; szukaj.TextChanged += (a, e) => ListaSchowka(); bar.Children.Add(szukaj);
             var foot = new WrapPanel(); DockPanel.SetDock(foot, Dock.Bottom); d.Children.Add(foot);
             foot.Children.Add(Btn(Tr("📤 Kopiuj na moje urządzenia…"), () => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = Tr("Pliki na moje pozostałe komputery (Pobrane\\Velivo Schowek i ich schowek)") }; if (d.ShowDialog(win) == true) foreach (var f in d.FileNames) { var ff = f; Task.Run(() => Kopiuj.Wyslij(ff)); } }, Accent, Tr("Plik trafia do Pobranych na moich komputerach i do ich schowka – Ctrl+V wkleja go")));
-            foot.Children.Add(Txt(Tr("Kliknij – trafia do schowka (Ctrl+V) · 📌 – zostaje na stałe · Ctrl+Shift+V – szybki wybór przy kursorze   "), 11.5, Dim));
+            foot.Children.Add(Txt(Tr("Kliknij – trafia do schowka (Ctrl+V) · 📌 – zostaje na stałe · Ctrl+Shift+V – szybki wybór przy kursorze   ") + (nas != null && !nas.SkrotOk ? Tr("(Ctrl+Shift+V zajęty przez inny program)") : ""), 11.5, Dim));
             foot.Children.Add(Btn(Tr("🧹 Wyczyść historię (bez przypiętych)"), () => { if (MessageBox.Show(win, Tr("Wyczyścić historię schowka na tym komputerze (przypięte zostają)?"), Tr("Velivo Schowek"), MessageBoxButton.YesNo) == MessageBoxResult.Yes) Schowek.Wyczysc(); }));
             schLista = new StackPanel(); d.Children.Add(new ScrollViewer { Content = schLista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             ListaSchowka(); return d;

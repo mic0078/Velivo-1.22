@@ -85,6 +85,7 @@ namespace Velivo
             { "Wspólny schowek z moimi komputerami", "Shared clipboard with my computers" },
             { "Ctrl+C tutaj – wpis w historii pozostałych komputerów; obcy nigdy.", "Ctrl+C here – an entry in the history of my other computers; strangers never." },
             { "Od razu w schowku Windows na drugim komputerze", "Immediately in the Windows clipboard on the other computer" },
+            { "(Ctrl+Shift+V zajęty przez inny program)", "(Ctrl+Shift+V taken by another program)" },
             { "Wyłączone – wpis tylko w historii, wklejasz z okna albo Ctrl+Shift+V.", "Off – entry only in history, paste from the window or Ctrl+Shift+V." },
             { "Obrazy też", "Images too" },
             { "Zrzuty ekranu i skopiowane obrazy (PNG).", "Screenshots and copied images (PNG)." },

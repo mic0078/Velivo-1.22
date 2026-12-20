@@ -218,6 +218,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-09: 🎚 Audio Balance for Windows – właściciel: „działa idealnie” (SI z rozpoznawaniem efektów, cel ręczny wygrywa nad poprawką SI, korekta SI widoczna pod Celem i na wykresie, korektor z szybkimi brzmieniami i krzywą, widżet szybszy). Nie ruszać brzmienia bez prośby.
 
+* 2026-12-20: 🔔 Audio Balance for Windows – powiadomienia Windows nie przyciszają filmu: wątek co 15 ms sprawdza sesję „Dźwięki systemowe” (`AbEngine.Powiadomienia`), gdy gra (+0,3 s, najwyżej 5 s) – `AbProcessor.Powiadomienie` / `Pre.Zamroz`: wyrównanie, szybkie ściszanie, kompresory i pomiar stoją, ogranicznik działa, SI się nie uczy; Velivo nie ustawia (bez zmian). Symulacja: przyciszenie 7,6–11,2 dB → 0. Potwierdzone przez właściciela („działa, głośność filmu się nie zmieniała”).
+
 * 2026-12-09: 🛍 Velivo Sklep (`velivo-sklep/`, C# WPF, właściciel: „okna Microsoft mnie wkurzają, chcę po polsku”) – własne okno do wysyłania nowych wersji do Microsoft Store przez Microsoft Store submission API: konto Partner Center (Tenant ID, Client ID, klucz – DPAPI w `%LOCALAPPDATA%\Velivo\Sklep\konto.dat`), programy z `sklep\*\tozsamosc.txt` (`ProduktId=`), „Zbuduj i wyślij” = zbuduj-sklep.ps1 + nowe zgłoszenie + podmiana paczki + certyfikacja; zgłoszenia w certyfikacji nie kasuje. Kompilacja OK; API niesprawdzone (konto właściciela). Bez wzmianek o Claude (właściciel powtórzył 09.12).
 
 * 2026-12-14: 🛍 Velivo Schowek („Velivo Clipboard”, Store ID 9NGNXXJTQCSH) PRZESZEDŁ certyfikację Microsoft Store – drugi program w sklepie po Echo Sync (właściciel). Następny: Audio Balance (9NZ692M44HDN, darmowy + Premium).

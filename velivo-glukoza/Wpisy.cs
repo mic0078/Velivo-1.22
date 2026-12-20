@@ -183,6 +183,7 @@ namespace VelivoGlukoza
             var pas = new Rectangle { Width = Math.Max(0, X(doT) - X(od)), Height = 18, RadiusX = 4, RadiusY = 4, Fill = new SolidColorBrush(Color.FromArgb(0x0E, 255, 255, 255)), IsHitTestVisible = false };
             Canvas.SetLeft(pas, X(od)); Canvas.SetTop(pas, y - 9); c.Children.Add(pas);
             var zn = Txt("⏰", 10.5, Dim); zn.ToolTip = T("Przypomnienia"); Canvas.SetLeft(zn, X(od) - 19); Canvas.SetTop(zn, y - 8); c.Children.Add(zn);   // znak paska na lewym marginesie, poza wykresem
+            var znaki = new List<(double x, Przyp p, DateTime occ, Brush k, bool pom, string opis)>();
             for (var d = od.Date; d <= doT.Date; d = d.AddDays(1))
                 foreach (var p in lista.Where(x => Dzis(x, d)))
                     foreach (var g in Godziny(p))
@@ -191,13 +192,26 @@ namespace VelivoGlukoza
                         var st = Stan(p, occ); bool przy = st != null && st.Length > 1 && st[1] == "p", pom = st != null && !przy, odl = !przy && !pom && Odlozone(p, occ) > DateTime.Now, po = !przy && !pom && !odl && occ <= DateTime.Now;
                         var k = przy ? Ok : pom ? Dim : odl ? Tq : po ? Bad : Hi;
                         string stan = przy ? T("przyjęta") + (st.Length > 2 ? T(" o ") + st[2] : "") + " ✓" : pom ? (st.Length > 1 && st[1] == "s" ? T("pominięta") : T("od jutra")) : odl ? T("odłożone do ") + Odlozone(p, occ).ToString("HH:mm") : po ? T("czeka na potwierdzenie (spóźnione)") : T("ustawione");
-                        double x = X(occ);
-                        var el = new Grid { Width = 18, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + "\n" + stan + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
-                        el.Children.Add(new TextBlock { Text = Ikona(p.Rodzaj), FontSize = 13, Foreground = k, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // ikona rodzaju w kolorze stanu, opis tylko po najechaniu
-                        if (pom) el.Children.Add(new Line { X1 = 3, Y1 = 15, X2 = 15, Y2 = 3, Stroke = k, StrokeThickness = 1.6 });
-                        var pp = p; var oc = occ; el.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; app.PrzypOkno(pp, oc, oc < DateTime.Now, true); };
-                        Canvas.SetLeft(el, x - 9); Canvas.SetTop(el, y - 9); c.Children.Add(el);
+                        znaki.Add((X(occ), p, occ, k, pom, Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + " – " + stan));
                     }
+            // przypomnienia o tej samej porze (bliżej niż szerokość ikony) - obok siebie, każde klikalne osobno; najechanie pokazuje wszystkie z grupy
+            znaki.Sort((a, b) => a.x.CompareTo(b.x));
+            for (int a = 0; a < znaki.Count;)
+            {
+                int e = a + 1; while (e < znaki.Count && znaki[e].x - znaki[e - 1].x < 16) e++;
+                var gr = znaki.GetRange(a, e - a); double srodek = gr.Average(z => z.x);
+                var tip = string.Join("\n", gr.Select(z => z.opis)) + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie");
+                for (int n = 0; n < gr.Count; n++)
+                {
+                    var z = gr[n];
+                    var el = new Grid { Width = 16, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
+                    el.Children.Add(new TextBlock { Text = Ikona(z.p.Rodzaj), FontSize = 13, Foreground = z.k, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // ikona rodzaju w kolorze stanu, opis tylko po najechaniu
+                    if (z.pom) el.Children.Add(new Line { X1 = 2, Y1 = 15, X2 = 14, Y2 = 3, Stroke = z.k, StrokeThickness = 1.6 });
+                    var pp = z.p; var oc = z.occ; el.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; app.PrzypOkno(pp, oc, oc < DateTime.Now, true); };
+                    Canvas.SetLeft(el, srodek - gr.Count * 8 + n * 16); Canvas.SetTop(el, y - 9); c.Children.Add(el);
+                }
+                a = e;
+            }
         }
 
         // ⏰ okienko „Najbliższe przypomnienia” w lewej kolumnie (makieta 2026-12-20): spóźnione niepotwierdzone na górze (czerwone), potem 4 najbliższe

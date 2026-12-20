@@ -370,7 +370,7 @@ namespace VelivoGlukoza
         void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddHours(Math.Max(1 / 3.0, zakresH / 4.0)); Wykres(wyk, wykres, DateTime.Now.AddMinutes(20).AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }   // ⏰ ćwierć zakresu w przód – dzisiejsze przypomnienia widać, zanim nadejdą
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
-        TextBlock wW, wS, wJ, wI; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
+        TextBlock wW, wS, wJ; StackPanel wI; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)
         void Widzet()
         {
             Dane.Put("widzet", "1");
@@ -387,7 +387,7 @@ namespace VelivoGlukoza
             wPl = new Polyline { StrokeThickness = 0.7, StrokeLineJoin = PenLineJoin.Round, Stroke = new SolidColorBrush(Color.FromRgb(0x9B, 0x82, 0xFF)) };
             wP = new Canvas { Width = 18, Height = 7, Visibility = Visibility.Collapsed, ClipToBounds = true }; wP.Children.Add(wPl);   // przypomnienie: mała żywa linia jak monitor w szpitalu, nad jednostką
             Canvas.SetTop(wP, 1.5); c.Children.Add(wP);
-            wI = new TextBlock { FontSize = 6.5, Foreground = wPl.Stroke, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; Canvas.SetTop(wI, -0.5); c.Children.Add(wI);   // ikona rodzaju czekającego przypomnienia (💉 💊 ❤ ⚖ …) przed linią pulsu
+            wI = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; Canvas.SetTop(wI, -0.5); c.Children.Add(wI);   // ikony rodzajów czekających przypomnień (💉 💊 ❤ ⚖ …) przed linią pulsu, każda miga osobno
             wC = new Canvas { Width = 7, Height = 7, Visibility = Visibility.Collapsed };   // 📡 sensor kończy pracę: mały krążek sensora (jak Libre) w lewym górnym rogu, miga
             wC.Children.Add(new Ellipse { Width = 7, Height = 7, StrokeThickness = 0.9, Stroke = Brushes.White, Fill = new RadialGradientBrush(Color.FromRgb(0xFF, 0xB3, 0x47), Color.FromRgb(0xE0, 0x5A, 0x2B)) });
             var srd = new Ellipse { Width = 2.2, Height = 2.2, Fill = Brushes.White }; Canvas.SetLeft(srd, 2.4); Canvas.SetTop(srd, 2.4); wC.Children.Add(srd);
@@ -440,8 +440,19 @@ namespace VelivoGlukoza
             if (wI != null)
             {
                 var czeka = przypOkna.Values.Select(o => o.Tag as Przyp).Where(p => p != null).ToList();
-                wI.Text = string.Concat(czeka.Select(p => Ikona(p.Rodzaj)).Distinct().Take(2)); wI.Visibility = czeka.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                Canvas.SetLeft(wI, Math.Max(0, (double.IsNaN(Canvas.GetLeft(wP)) ? 41 : Canvas.GetLeft(wP)) - 8 * Math.Max(1, wI.Text.Length / 2)));   // przed linią pulsu
+                var ik = czeka.Select(p => Ikona(p.Rodzaj)).Distinct().Take(3).ToList();
+                if (!ik.SequenceEqual(wI.Children.OfType<TextBlock>().Select(t => t.Text)))   // tylko przy zmianie - animacje trwają nieprzerwane
+                {
+                    wI.Children.Clear();
+                    for (int n = 0; n < ik.Count; n++)
+                    {
+                        var t = new TextBlock { Text = ik[n], FontSize = 6.5, Foreground = wPl.Stroke, Margin = new Thickness(0, 0, 1, 0) };
+                        t.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(0.8 + 0.35 * n)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });   // każda ikona we własnym rytmie
+                        wI.Children.Add(t);
+                    }
+                }
+                wI.Visibility = ik.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                Canvas.SetLeft(wI, Math.Max(0, (double.IsNaN(Canvas.GetLeft(wP)) ? 41 : Canvas.GetLeft(wP)) - 8 * ik.Count));   // przed linią pulsu
                 if (czeka.Count > 0) wid.ToolTip = string.Join("\n", czeka.Select(p => Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim())) + "\n" + T("Twoje przypomnienie (ustawione przez Ciebie) czeka na potwierdzenie – okienko jest przy zegarze. To nie jest alarm.");
             }
             if (wP != null && PrzypominaTeraz != (wP.Visibility == Visibility.Visible))   // przypomnienie: ikona nad jednostką miga delikatnie

@@ -174,7 +174,7 @@ namespace VelivoGlukoza
         }
 
         // ⏰ pasek przypomnień (propozycja zaakceptowana 2026-12-20): wąski pas przy dole wykresu, kropka o godzinie dawki w kolorze stanu –
-        //    budzik ⏰ w kolorze stanu: zielony przyjęte, żółty ustawione, czerwony po czasie bez potwierdzenia, szary przekreślony pominięte, turkus odłożone;
+        //    ikona rodzaju (💉 💊 ❤ ⚖ 📟 📡, inne ⏰) w kolorze stanu: zielony przyjęte, żółty ustawione, czerwony po czasie bez potwierdzenia, szary przekreślony pominięte, turkus odłożone;
         //    bez napisów (właściciel: „bez opisu, by nie śmiecić”) – najechanie pokazuje, co to za przypomnienie; kliknięcie – Przyjęte / Pomiń / Zmień
         static void PasekPrzypomnien(Canvas c, DateTime od, DateTime doT, Func<DateTime, double> X, double y, Func<Przyp, bool> ktore)
         {
@@ -182,7 +182,7 @@ namespace VelivoGlukoza
             var lista = app.Przypomnienia().Where(x => x.Wl && ktore(x)).ToList(); if (lista.Count == 0) return;
             var pas = new Rectangle { Width = Math.Max(0, X(doT) - X(od)), Height = 18, RadiusX = 4, RadiusY = 4, Fill = new SolidColorBrush(Color.FromArgb(0x0E, 255, 255, 255)), IsHitTestVisible = false };
             Canvas.SetLeft(pas, X(od)); Canvas.SetTop(pas, y - 9); c.Children.Add(pas);
-            var zn = Txt("⏰", 10.5, Dim); zn.IsHitTestVisible = false; Canvas.SetLeft(zn, X(od) + 3); Canvas.SetTop(zn, y - 8); c.Children.Add(zn);
+            var zn = Txt("⏰", 10.5, Dim); zn.ToolTip = T("Przypomnienia"); Canvas.SetLeft(zn, X(od) - 19); Canvas.SetTop(zn, y - 8); c.Children.Add(zn);   // znak paska na lewym marginesie, poza wykresem
             for (var d = od.Date; d <= doT.Date; d = d.AddDays(1))
                 foreach (var p in lista.Where(x => Dzis(x, d)))
                     foreach (var g in Godziny(p))
@@ -192,8 +192,8 @@ namespace VelivoGlukoza
                         var k = przy ? Ok : pom ? Dim : odl ? Tq : po ? Bad : Hi;
                         string stan = przy ? T("przyjęta") + (st.Length > 2 ? T(" o ") + st[2] : "") + " ✓" : pom ? (st.Length > 1 && st[1] == "s" ? T("pominięta") : T("od jutra")) : odl ? T("odłożone do ") + Odlozone(p, occ).ToString("HH:mm") : po ? T("czeka na potwierdzenie (spóźnione)") : T("ustawione");
                         double x = X(occ);
-                        var el = new Grid { Width = 18, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = "⏰ " + (NazwaP(p) + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + "\n" + stan + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
-                        el.Children.Add(new TextBlock { Text = "⏰", FontSize = 13, Foreground = k, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // budzik w kolorze stanu, opis tylko po najechaniu
+                        var el = new Grid { Width = 18, Height = 18, Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = Ikona(p.Rodzaj) + " " + (NazwaP(p) + " " + p.Dawka).Trim() + " · " + occ.ToString("dd.MM HH:mm") + "\n" + stan + "\n" + T("Kliknij – potwierdź, pomiń albo zmień przypomnienie") };
+                        el.Children.Add(new TextBlock { Text = Ikona(p.Rodzaj), FontSize = 13, Foreground = k, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // ikona rodzaju w kolorze stanu, opis tylko po najechaniu
                         if (pom) el.Children.Add(new Line { X1 = 3, Y1 = 15, X2 = 15, Y2 = 3, Stroke = k, StrokeThickness = 1.6 });
                         var pp = p; var oc = occ; el.MouseLeftButtonUp += (s2, e2) => { e2.Handled = true; app.PrzypOkno(pp, oc, oc < DateTime.Now, true); };
                         Canvas.SetLeft(el, x - 9); Canvas.SetTop(el, y - 9); c.Children.Add(el);

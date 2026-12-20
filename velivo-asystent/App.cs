@@ -115,7 +115,7 @@ namespace VelivoAsystent
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
             win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno
             {
-                if (e.Key == Key.Space) { e.Handled = true; Mowa.Sluchaj(); }
+                if (e.Key == Key.Space) { e.Handled = true; Glos.Stop(); glos?.SpeakAsyncCancelAll(); Mowa.Sluchaj(); }
                 else if (e.Key == Key.Escape) { e.Handled = true; if (OdwolajPomoc()) return; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
             };
 

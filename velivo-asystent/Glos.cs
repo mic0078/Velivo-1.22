@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using NAudio.Wave;
+using Velivo.SupertonicTts;
+
+namespace VelivoAsystent
+{
+    // 🔊 głos Velivo (Supertonic F1, ten sam co czytnik Velivo) - model we wspólnym folderze danych Velivo (Velivo, Odtwarzacz i Asystent pobierają go raz);
+    // gdy go jeszcze nie ma: pobiera się sam w tle, a do tego czasu odpowiada głos Windows
+    static class Glos
+    {
+        const string Baza = "https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46/";   // wersja przypięta jak w Velivo
+        static readonly string[] Pliki = { "onnx/duration_predictor.onnx", "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx", "onnx/tts.json", "onnx/unicode_indexer.json", "voice_styles/F1.json" };
+        static TextToSpeech tts; static Style styl; static WaveOutEvent wyj; static bool pobiera;
+        static readonly SemaphoreSlim jeden = new SemaphoreSlim(1, 1);
+        internal static volatile bool Mowi;
+        internal static event Action Zmiana;
+
+        // folder wspólnych danych Velivo jak VelivoData.Root: dawny folder, potem zapisany w spisie Velivo, potem obecny
+        internal static string FolderDanych()
+        {
+            var lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var stary = Path.Combine(lad, "Przegladarka"); if (Directory.Exists(stary)) return stary;
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo")) if (k?.GetValue("Dane") is string d && Directory.Exists(d)) return d; } catch (Exception) { }
+            return Path.Combine(lad, "Velivo", "Dane");
+        }
+        static string Sciezka(string rel) => Path.Combine(FolderDanych(), "Supertonic", rel.Replace('/', Path.DirectorySeparatorChar));
+        internal static bool Jest => Pliki.All(f => File.Exists(Sciezka(f)));
+
+        internal static void Pobierz()
+        {
+            if (Jest || pobiera) return; pobiera = true;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+                    using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
+                    {
+                        h.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo");
+                        foreach (var rel in Pliki)
+                        {
+                            var cel = Sciezka(rel); if (File.Exists(cel)) continue;
+                            Directory.CreateDirectory(Path.GetDirectoryName(cel));
+                            var tmp = cel + ".part";
+                            using (var odp = await h.GetAsync(Baza + rel + "?download=true", HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+                            {
+                                odp.EnsureSuccessStatusCode();
+                                using (var z = await odp.Content.ReadAsStreamAsync().ConfigureAwait(false)) using (var f = File.Create(tmp)) await z.CopyToAsync(f).ConfigureAwait(false);
+                            }
+                            File.Move(tmp, cel);
+                        }
+                    }
+                    Mowa.Dziennik("głos Velivo pobrany");
+                }
+                catch (Exception ex) { Mowa.Dziennik("głos Velivo: pobieranie nieudane – " + ex.Message + " (do tego czasu głos Windows)"); }
+                finally { pobiera = false; }
+            });
+        }
+
+        // true = mówi głosem Velivo; false = głosu Velivo jeszcze nie ma (wołający mówi głosem Windows)
+        internal static bool Powiedz(string tekst, bool en)
+        {
+            if (!Jest) { Pobierz(); return false; }
+            var linia = (tekst ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim(); if (linia.Length == 0) return true;
+            if (char.IsLetterOrDigit(linia[linia.Length - 1])) linia += ".";   // bez kropki model ucina ostatnie słowo (jak w Velivo)
+            Stop();
+            Task.Run(async () =>
+            {
+                await jeden.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (tts == null) tts = Helper.LoadTextToSpeech(Sciezka("onnx"), false);
+                    if (styl == null) styl = Helper.LoadVoiceStyle(new List<string> { Sciezka("voice_styles/F1.json") });
+                    var (wav, _) = tts.Call(linia, en ? "en" : "pl", styl, 5, 1.05f, 0.2f);   // 5 kroków - procesor, jak Velivo bez karty
+                    var bajty = new byte[wav.Length * 4]; Buffer.BlockCopy(wav, 0, bajty, 0, bajty.Length);
+                    var w = new WaveOutEvent();
+                    w.Init(new RawSourceWaveStream(new MemoryStream(bajty), WaveFormat.CreateIeeeFloatWaveFormat(tts.SampleRate, 1)));
+                    w.PlaybackStopped += (s, e) => { Mowi = false; Zmiana?.Invoke(); try { w.Dispose(); } catch (Exception) { } };
+                    wyj = w; Mowi = true; Zmiana?.Invoke(); w.Play();
+                }
+                catch (Exception ex) { Mowi = false; tts = null; Mowa.Dziennik("głos Velivo: " + ex.Message); Zmiana?.Invoke(); }
+                finally { jeden.Release(); }
+            });
+            return true;
+        }
+
+        internal static void Stop() { try { wyj?.Stop(); } catch (Exception) { } }
+    }
+}

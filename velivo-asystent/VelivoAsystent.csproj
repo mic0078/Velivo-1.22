@@ -23,7 +23,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Vosk" Version="0.3.38" />   <!-- rozpoznawanie mowy na komputerze, bez chmury (Apache 2.0) -->
-    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />   <!-- mikrofon -->
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />   <!-- mikrofon i odtwarzanie głosu -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />   <!-- głos Velivo (Supertonic) na procesorze - bez DirectML (+47 MB), krótkie odpowiedzi -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
     <Reference Include="System.Speech" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Net.Http" />
@@ -33,7 +35,8 @@
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
-    <Compile Include="..\velivo-glukoza\Logika.cs" Link="Logika.cs" />   <!-- dni i godziny przypomnień - ta sama logika co Glucose Monitor -->
+    <Compile Include="..\velivo-glukoza\Logika.cs" Link="Logika.cs" />
+    <Compile Include="..\src\SupertonicSilnik.cs" Link="SupertonicSilnik.cs" />   <!-- ten sam silnik głosu co lektor Velivo -->   <!-- dni i godziny przypomnień - ta sama logika co Glucose Monitor -->
   </ItemGroup>
   <ItemGroup>
     <Content Include="asystent.ico" CopyToOutputDirectory="PreserveNewest" />

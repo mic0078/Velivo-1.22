@@ -30,10 +30,11 @@ namespace VelivoAsystent
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
                 Otworz(); System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();
             }));
-            Mowa.Start();
+            Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
+            Mowa.Start(); Glos.Pobierz();   // głos Velivo pobiera się sam w tle (raz), gdy go jeszcze nie ma
         }
 
-        bool Mowi => glos != null && glos.State == SynthesizerState.Speaking;
+        bool Mowi => Glos.Mowi || (glos != null && glos.State == SynthesizerState.Speaking);
 
         // stan słowami w oknie i kolorem ikony przy zegarze
         void PokazStan()
@@ -76,11 +77,14 @@ namespace VelivoAsystent
             if (mow) Powiedz(tekst);
         }
 
-        // 🔊 odpowiedź na głos - głos Windows w języku programu (gdy go nie ma, tylko dymek); w trakcie mówienia słowo „Velivo” nie budzi
+        // 🔊 odpowiedź na głos - głos Velivo (Supertonic), a dopóki się nie pobierze - głos Windows w języku programu (gdy go nie ma, tylko dymek);
+        // w trakcie mówienia słowo „Velivo” nie budzi
         void Powiedz(string tekst)
         {
             try
             {
+                glos?.SpeakAsyncCancelAll();
+                if (Glos.Powiedz(Regex.Replace(tekst, @"[^\p{L}\p{N}\s.,:;!?%/–-]", ""), En)) return;
                 if (glos == null)
                 {
                     glos = new SpeechSynthesizer(); glos.SetOutputToDefaultAudioDevice();

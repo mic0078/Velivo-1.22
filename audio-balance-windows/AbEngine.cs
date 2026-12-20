@@ -98,9 +98,46 @@ namespace Velivo
             Filtr = true; Running = true; OutputName = L.T("Velivo Sonic (głośniki Windows)"); FiltrStan = L.T("czekam na dźwięk z Velivo Sonic…"); Proc.NewMedia();
             int gen = ++mostGen; mostTh = new System.Threading.Thread(() => Most(gen)) { IsBackground = true, Name = "Audio Balance – Velivo Sonic" }; mostTh.Start();
             lekTm = new System.Threading.Timer(_ => LekTick(), null, 0, 100);   // 🗣 łącze z lektorem i suwakiem głośności odtwarzacza Velivo
+            new System.Threading.Thread(() => Powiadomienia(gen)) { IsBackground = true, Priority = System.Threading.ThreadPriority.AboveNormal, Name = "Audio Balance – powiadomienia" }.Start();
             App.LogInfo("Audio Balance: Velivo Sonic (APO)");
             return true;
         }
+        // 🔔 powiadomienia Windows: sesja „Dźwięki systemowe” na domyślnych głośnikach sprawdzana co ok. 15 ms (sam miernik sesji, bez wyliczania wszystkich);
+        //    gra = silnik stoi (Proc.Powiadomienie) + 0,3 s ogona, najwyżej 5 s bez przerwy (dłuższy dźwięk systemu to już nie „dzyń”); lista sesji odświeżana co 2 s
+        void Powiadomienia(int gen)
+        {
+            NAudio.CoreAudioApi.MMDeviceEnumerator en = null; NAudio.CoreAudioApi.MMDevice dev = null; NAudio.CoreAudioApi.AudioSessionControl ses = null;
+            long odsw = 0, ost = 0, start = 0; bool bylo = false;
+            try
+            {
+                en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+                while (gen == mostGen)
+                {
+                    long t = Environment.TickCount64;
+                    if (t - odsw > 2000)
+                    {
+                        odsw = t; try { ses?.Dispose(); } catch (Exception) { } ses = null; try { dev?.Dispose(); } catch (Exception) { } dev = null;
+                        try
+                        {
+                            dev = en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia); var ss = dev.AudioSessionManager.Sessions;
+                            for (int i = 0; i < ss.Count; i++) { var x = ss[i]; if (ses == null && x.IsSystemSoundsSession) ses = x; else x.Dispose(); }
+                        }
+                        catch (Exception) { }
+                    }
+                    float pk = 0; try { if (ses != null) pk = ses.AudioMeterInformation.MasterPeakValue; } catch (Exception) { ses = null; }
+                    if (pk > 0.001f) { if (start == 0) start = t; ost = t; }
+                    else if (start != 0 && t - ost >= 300) start = 0;
+                    bool gra = start != 0 && t - start < 5000;
+                    Proc.Powiadomienie = gra;
+                    if (gra && !bylo) App.LogInfo("🔔 powiadomienie Windows – Audio Balance stoi (szczyt " + (20 * Math.Log10(pk)).ToString("0") + " dB)");
+                    bylo = gra;
+                    System.Threading.Thread.Sleep(15);
+                }
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            finally { Proc.Powiadomienie = false; try { ses?.Dispose(); dev?.Dispose(); en?.Dispose(); } catch (Exception) { } }
+        }
+
         void Most(int gen)
         {
             RtThread();
@@ -137,7 +174,7 @@ namespace Velivo
                         float pv = Math.Min(plVol, SesVol), pT = 1 / Math.Max(0.05f, pv);   // prawdziwe źródło: przed pomiarem cofnięte ściszenie (odtwarzacz Velivo i mikser Windows), Twoja głośność wraca po wyrównaniu
                        
                         for (int i = 0; i < n * 2; i += 2) { pre += (pT - pre) * 0.001f; tmp[i] *= pre; tmp[i + 1] *= pre; }
-                        Si.Wrzuc(tmp, n); Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);
+                        if (!Proc.Powiadomienie) Si.Wrzuc(tmp, n); Proc.Process(tmp, n); Gra = true; Rec?.Add(tmp, 0, n * 2);   // 🔔 SI nie uczy się na „dzyń”
                         for (int i = 0; i < n * 2; i += 2) { post += (pv - post) * 0.001f; tmp[i] *= post; tmp[i + 1] *= post; }
                         AbWidok.Write(Proc, Proc.Profile != null ? 1 : 0, DelayMs);   // 🔗 wskaźniki dla Velivo (pamięć współdzielona)
                         long o = 128 + (long)Pier * 8; v.WriteArray(o + (long)k * 8, tmp, 0, a * 2); if (a < n) v.WriteArray(o, tmp, a * 2, (n - a) * 2);

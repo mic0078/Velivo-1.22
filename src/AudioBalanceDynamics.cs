@@ -85,6 +85,7 @@ namespace Velivo
         // 🗣 lektor Velivo czyta kwestię (znak od Velivo): typowy poziom programu jest wtedy zamrożony - głos lektora nie jest „nowym, głośniejszym programem”,
         // więc film nie jest ściszany na czas kwestii ani podciągany po niej (bez pompowania); bezpiecznik zostaje, z większym zapasem
         public volatile bool Hold;
+        public volatile bool Zamroz;   // 🔔 powiadomienie Windows gra (Audio Balance for Windows): wzmocnienie stoi na ostatniej wartości, detektor i pomiar nie widzą „dzyń”
         bool fastLvl; double stP, fP; int hiN, loN, bigN, trk;   // 🔀 zmiana programu / kanału: moc z ok. 0,2 s i licznik „dłużej głośniej / ciszej niż typowy poziom” - szybkie przejście na nowy poziom
         double liftS, progP = double.NaN;   // progP - typowa MOC dźwięku (ta sama bramka co progDb) - do celu LUFS liczy się moc, nie średnia z dB
         int mtrN, progN; double progDb = double.NaN;   // progDb - typowy poziom filmu (dB, ok. 10 s, bez ciszy) dla progu automatycznego
@@ -125,6 +126,7 @@ namespace Velivo
         public void Frame(ref double l, ref double r, DynParams p)
         {
             if (double.IsNaN(env) || double.IsNaN(grDb) || double.IsInfinity(grDb)) Reset();   // samonaprawa
+            if (Zamroz && !double.IsNaN(mkS) && !double.IsNaN(mixS)) { double gz = Math.Exp((grDb + mkS) * 0.11512925464970228); l = l * (1 - mixS) + l * gz * mixS; r = r * (1 - mixS) + r * gz * mixS; return; }
             if (!ReferenceEquals(p, cp))
             {
                 cp = p; ca = Math.Exp(-1000.0 / (Math.Max(0.5, p.AttackMs) * fs)); cr = Math.Exp(-1000.0 / (Math.Max(10, p.ReleaseMs) * fs));

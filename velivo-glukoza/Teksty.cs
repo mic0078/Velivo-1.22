@@ -303,6 +303,7 @@ namespace Velivo
             { "lek", "medicine" },
             { "następne: ", "next: " },
             { "pomiar glukometrem", "meter reading" },
+            { "Data i godzina", "Date and time" },
             { "nowy sensor – rozgrzewa się", "new sensor – warming up" },
             { "nowy sensor", "new sensor" },
             { "awaria sensora", "sensor failure" },

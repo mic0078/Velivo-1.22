@@ -130,7 +130,7 @@ namespace VelivoGlukoza
         void StaryAlarm()
         {
             if (Stary != staryPokazany) { staryPokazany = Stary; Pokazuj(); }
-            if (!Stary || SensorBezOdczytu != null || DateTime.Now - staryAlarm < TimeSpan.FromMinutes(60) || CzasOdczytu is not DateTime c || DateTime.Now - c < TimeSpan.FromMinutes(20)) return;
+            if (!Stary || SensorAwaria != null || SensorBezOdczytu == "rozgrzewa" || DateTime.Now - staryAlarm < TimeSpan.FromMinutes(60) || CzasOdczytu is not DateTime c || DateTime.Now - c < TimeSpan.FromMinutes(20)) return;
             staryAlarm = DateTime.Now;   // jedno powiadomienie, powtórka co godzinę, dopóki nie ma nowych odczytów; przy zgłoszonej awarii i rozgrzewaniu nowego sensora - cisza (przyczyna znana)
             tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", T("⌛ Brak nowego odczytu glukozy od ") + (int)(DateTime.Now - c).TotalMinutes + T(" min – sprawdź telefon z aplikacją LibreLink, sensor i internet"), System.Windows.Forms.ToolTipIcon.Warning);
         }
@@ -203,7 +203,7 @@ namespace VelivoGlukoza
                     if (stara != null) { DestroyIcon(stara.Handle); stara.Dispose(); }
                 }
                 catch (Exception ex) { Dane.Log("ikona: " + ex.Message); }
-                var tip0 = "Velivo Glucose Monitor – " + (sbo == "awaria" ? T("awaria sensora") : T("nowy sensor – rozgrzewa się")); tray.Text = tip0.Length > 63 ? tip0.Substring(0, 63) : tip0;
+                var tip0 = "Velivo Glucose Monitor – " + (sbo == "awaria" ? T("awaria sensora lub brak połączenia") : T("nowy sensor – rozgrzewa się")); tray.Text = tip0.Length > 63 ? tip0.Substring(0, 63) : tip0;
                 return;
             }
             if (ost?.Mg is not double mg) return;
@@ -423,7 +423,7 @@ namespace VelivoGlukoza
         {
             if (wid == null || wW == null) return;
             var sbo = SensorBezOdczytu;   // bez świeżego odczytu: awaria albo rozgrzewanie nowego sensora – zamiast starej wartości
-            if (sbo == "awaria") { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora"); wW.Foreground = wJ.Foreground = Bad; }
+            if (sbo == "awaria") { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora lub brak połączenia"); wW.Foreground = wJ.Foreground = Bad; }
             else if (sbo == "rozgrzewa") { wW.Text = "⌛"; wS.Text = ""; wJ.Text = T("nowy sensor"); wW.Foreground = wJ.Foreground = Tq; }
             else if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }

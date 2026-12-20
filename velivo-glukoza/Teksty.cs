@@ -332,7 +332,7 @@ namespace Velivo
             { "Data i godzina", "Date and time" },
             { "nowy sensor – rozgrzewa się", "new sensor – warming up" },
             { "nowy sensor", "new sensor" },
-            { "awaria sensora", "sensor failure" },
+            { "awaria sensora lub brak połączenia", "sensor failure or no connection" },
             { "kliknij – popraw albo usuń", "click – edit or delete" },
             { " – czekam na nowy sensor", " – waiting for a new sensor" },
             { "⚠ Awaria sensora od ", "⚠ Sensor failure since " },

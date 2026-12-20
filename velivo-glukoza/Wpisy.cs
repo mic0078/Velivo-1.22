@@ -653,8 +653,8 @@ namespace VelivoGlukoza
         // 📡 sensor: dzień pracy i czas do końca (data uruchomienia z LibreLinkUp, długość pracy 14 albo 15 dni – ustawia użytkownik); powiadomienie dobę i godzinę przed końcem
         DateTime? SensorStart => DateTime.TryParse(Dane.Get("sensor-start"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateTime?)null;
         static int SensorDniPracy => Dane.Get("sensor-dni") == "15" ? 15 : 14;
-        // 📡 stan sensora dla widżetu i ikony przy zegarze, gdy nie ma świeżego odczytu: "awaria" (Twój wpis) albo "rozgrzewa" (nowy sensor, pierwsza godzina); null – zwykły odczyt
-        string SensorBezOdczytu => !Stary ? null : SensorAwaria != null ? "awaria" : SensorStart is DateTime s0 && DateTime.Now - s0 < TimeSpan.FromMinutes(60) && DateTime.Now >= s0 ? "rozgrzewa" : null;
+        // 📡 stan dla widżetu i ikony przy zegarze, gdy nie ma świeżego odczytu: "rozgrzewa" (nowy sensor, pierwsza godzina, bez Twojego wpisu awarii), inaczej "awaria" – awaria sensora lub brak połączenia; null – zwykły odczyt
+        string SensorBezOdczytu => !Stary ? null : SensorAwaria == null && SensorStart is DateTime s0 && DateTime.Now - s0 < TimeSpan.FromMinutes(60) && DateTime.Now >= s0 ? "rozgrzewa" : "awaria";
         // ⚠ awaria sensora (Twój wpis, np. odkleił się): od niej do założenia nowego odliczanie końca pracy i jego powiadomienia stoją
         DateTime? SensorAwaria
         {

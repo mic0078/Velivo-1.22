@@ -130,8 +130,8 @@ namespace VelivoGlukoza
         void StaryAlarm()
         {
             if (Stary != staryPokazany) { staryPokazany = Stary; Pokazuj(); }
-            if (!Stary || DateTime.Now - staryAlarm < TimeSpan.FromMinutes(60) || CzasOdczytu is not DateTime c || DateTime.Now - c < TimeSpan.FromMinutes(20)) return;
-            staryAlarm = DateTime.Now;   // jedno powiadomienie, powtórka co godzinę, dopóki nie ma nowych odczytów
+            if (!Stary || SensorBezOdczytu != null || DateTime.Now - staryAlarm < TimeSpan.FromMinutes(60) || CzasOdczytu is not DateTime c || DateTime.Now - c < TimeSpan.FromMinutes(20)) return;
+            staryAlarm = DateTime.Now;   // jedno powiadomienie, powtórka co godzinę, dopóki nie ma nowych odczytów; przy zgłoszonej awarii i rozgrzewaniu nowego sensora - cisza (przyczyna znana)
             tray?.ShowBalloonTip(10000, "Velivo Glucose Monitor", T("⌛ Brak nowego odczytu glukozy od ") + (int)(DateTime.Now - c).TotalMinutes + T(" min – sprawdź telefon z aplikacją LibreLink, sensor i internet"), System.Windows.Forms.ToolTipIcon.Warning);
         }
 

@@ -115,8 +115,8 @@ namespace VelivoAsystent
 
             var g = new Grid { Margin = new Thickness(18) };
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            g.RowDefinitions.Add(new RowDefinition());
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.15, GridUnitType.Star) });
 
             var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
             var prawe = new StackPanel { Orientation = Orientation.Horizontal };
@@ -129,8 +129,18 @@ namespace VelivoAsystent
             gora.Children.Add(tyt);
             g.Children.Add(gora);
 
-            var mowa = Karta(T("🎤 Komendy głosem"), new TextBlock { Text = T("Rozpoznawanie mowy jeszcze NIE ZAIMPLEMENTOWANE – następny krok: polski model mowy działający na komputerze, bez chmury (najpierw pomiar trafności i obciążenia)."), FontSize = 16, TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D) });
-            mowa.Margin = new Thickness(0, 0, 0, 12); Grid.SetRow(mowa, 1); g.Children.Add(mowa);
+            // 🎤 makieta: po lewej mikrofon i stan, po prawej rozmowa (co mówisz i co robi asystent)
+            var srodek = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
+            srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.58, GridUnitType.Star) });
+            var mik = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            mik.Children.Add(new Border { Width = 96, Height = 96, CornerRadius = new CornerRadius(48), Background = Velivo.VelivoTlo.K(0x55, 0x7C, 0x5C, 0xFF), BorderBrush = Velivo.VelivoTlo.WidzetRamka, BorderThickness = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Center, Child = new TextBlock { Text = "🎤", FontSize = 44, FontFamily = new FontFamily("Segoe UI Emoji"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            mik.Children.Add(new TextBlock { Text = T("Rozpoznawanie mowy – NIE ZAIMPLEMENTOWANE"), FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 4) });
+            mik.Children.Add(new TextBlock { Text = T("Następny krok: polski model mowy na tym komputerze, bez chmury."), FontSize = 14, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+            var lewa = Karta(T("🎤 Komendy głosem"), mik); lewa.Margin = new Thickness(0, 0, 12, 0); srodek.Children.Add(lewa);
+            var rozm = Karta(T("💬 Co mówisz i co robi asystent"), new TextBlock { Text = T("Tu pojawi się rozmowa z asystentem: Twoje polecenie i odpowiedź, czytana na głos."), FontSize = 16, TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            Grid.SetColumn(rozm, 1); srodek.Children.Add(rozm);
+            Grid.SetRow(srodek, 1); g.Children.Add(srodek);
 
             var kaf = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
             KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera

@@ -170,7 +170,7 @@ namespace VelivoGlukoza
                 if (usun != null && Application.Current is App ae) el.MouseLeftButtonUp += (s, e) => { e.Handled = true; if (ww.Rodzaj == "sensor") usun(ww); else ae.EdytujWpis(ww); };   // ✏ klik = popraw albo usuń
                 c.Children.Add(el);
             }
-            PasekPrzypomnien(c, od, doT, X, dol - 52, x => x.Rodzaj != "cisnienie" && x.Rodzaj != "waga");   // ciśnienie i waga – na wykresie Waga i ciśnienie
+            PasekPrzypomnien(c, od, doT, X, dol - 52, x => true);   // wszystkie Twoje przypomnienia (także ciśnienie i ważenie) – w pasku, osobno od wartości glukozy
         }
 
         // ⏰ pasek przypomnień (propozycja zaakceptowana 2026-12-20): wąski pas przy dole wykresu, kropka o godzinie dawki w kolorze stanu –

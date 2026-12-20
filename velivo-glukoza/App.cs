@@ -366,7 +366,7 @@ namespace VelivoGlukoza
             Pole(2, 0, T("W normie (TIR)"), Math.Round(tir) + " %", tir >= 70 ? Ok : Hi); Pole(2, 1, T("Zmienność (CV)"), Math.Round(100 * sd / avg) + " %", sd / avg <= 0.36 ? Fg : Hi);
         }
 
-        void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddMinutes(20); Wykres(wyk, wykres, doT.AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }
+        void Rysuj() { if (wyk == null) return; var doT = DateTime.Now.AddHours(Math.Max(1 / 3.0, zakresH / 4.0)); Wykres(wyk, wykres, DateTime.Now.AddMinutes(20).AddHours(-zakresH), doT, Tempo(wykres), UsunWpis); }   // ⏰ ćwierć zakresu w przód – dzisiejsze przypomnienia widać, zanim nadejdą
 
         // ---------- widżet: ramka Velivo, wartość + strzałka w kolorze zakresu; wielkość Ctrl + kółko, widoczność kółkiem ----------
         TextBlock wW, wS, wJ; Canvas wP, wC; Polyline wPl; System.Windows.Threading.DispatcherTimer wPt; double wPf;   // wP: żywa linia pulsu (przypomnienie)

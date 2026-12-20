@@ -60,6 +60,7 @@ namespace VelivoGlukoza
             double X(DateTime t) => L + (t - od).TotalMinutes / (doT - od).TotalMinutes * (W - L - R);
             OsCzasu(c, od, doT, X, Gr, Bm);
             bool teraz = doT > DateTime.Now && od < DateTime.Now;
+            if (teraz && X(doT) - X(DateTime.Now) > 4) { var fu = new Rectangle { Width = X(doT) - X(DateTime.Now), Height = H - Bm - Gr, Fill = new SolidColorBrush(Color.FromArgb(0x22, 0, 0, 0)), IsHitTestVisible = false }; Canvas.SetLeft(fu, X(DateTime.Now)); Canvas.SetTop(fu, Gr); c.Children.Add(fu); }   // przyszłość lekko przygaszona
             if (teraz) { var xn = X(DateTime.Now); c.Children.Add(new Line { X1 = xn, X2 = xn, Y1 = Gr, Y2 = H - Bm, Stroke = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)), StrokeDashArray = new DoubleCollection { 2, 3 }, IsHitTestVisible = false }); }
             if (p.Count == 0) { var t = Txt(T("Brak odczytów z sensora w tym okresie"), 13, Dim); Canvas.SetLeft(t, L + 12); Canvas.SetTop(t, Gr + 10); c.Children.Add(t); ZnacznikiWpisow(c, od, doT, X, Y, H - Bm, usun); c.Tag = null; return; }   // bez sensora wpisy (glukometr, insulina, przypomnienia, sensor) i tak na wykresie
 

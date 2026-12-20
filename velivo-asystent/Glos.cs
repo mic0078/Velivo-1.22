@@ -70,7 +70,7 @@ namespace VelivoAsystent
         static int wersja;   // każde nowe mówienie i Stop() unieważnia poprzednie czytanie (długi tekst przerywa się od razu)
 
         // długi tekst zdanie po zdaniu: następne zdanie liczy się, gdy poprzednie gra - bez przerw i bez czekania na cały tekst
-        internal static bool Powiedz(string tekst, bool en, string st)
+        internal static bool Powiedz(string tekst, bool en, string st, float tempo)
         {
             if (!Jest(st)) { Pobierz(st); return false; }
             var zdania = Zdania(tekst); if (zdania.Count == 0) return true;
@@ -82,7 +82,7 @@ namespace VelivoAsystent
                 {
                     if (tts == null) tts = Helper.LoadTextToSpeech(Sciezka("onnx"), false);
                     if (!style.TryGetValue(st, out var styl)) style[st] = styl = Helper.LoadVoiceStyle(new List<string> { Sciezka("voice_styles/" + st + ".json") });
-                    float[] Licz(string z) => tts.Call(z, en ? "en" : "pl", styl, 5, 1.05f, 0.2f).wav;   // 5 kroków - procesor, jak Velivo bez karty
+                    float[] Licz(string z) => tts.Call(z, en ? "en" : "pl", styl, 5, tempo, 0.2f).wav;   // 5 kroków - procesor, jak Velivo bez karty
                     var nast = Task.Run(() => Licz(zdania[0]));
                     for (int k = 0; k < zdania.Count && moja == wersja; k++)
                     {

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Velivo
 {
     // 🗣 polecenia Velivo Asystenta na tym komputerze (potok nazwany, tylko to konto): „szukaj” kanału albo filmu po tym, co powiedział użytkownik,
-    // i „graj” wybranego - ta sama lista kanałów i biblioteka co Pilot i Kanapa. Wiersz: pola oddzielone \u001f, wyniki \u001e.
+    // i „graj” wybranego - ta sama lista kanałów i biblioteka co Pilot i Kanapa; „pilot” = przycisk odtwarzacza, „stan” = co gra. Wiersz: pola oddzielone \u001f, wyniki \u001e.
     public partial class MainWindow
     {
         internal const string AsystentPotok = "Velivo.Odtwarzacz.Asystent";
@@ -65,6 +65,18 @@ namespace Velivo
                 _pilotResume = "wznow";   // głosem - bez pytania o wznowienie, od miejsca, gdzie skończyłeś
                 PlayVideos(new[] { v.Path }, 0);
                 return "ok";
+            }
+            if (a[0] == "pilot" && a.Length > 2)   // ⏯ te same czynności co przyciski odtwarzacza i Pilot (pauza, następny, głośność…); pusta odpowiedź = nic nie gra
+            {
+                if (_vlcPilotCmd == null) return "";
+                _vlcPilotCmd(a[1], a[2], a.Length > 3 && double.TryParse(a[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : 0);
+                return "ok";
+            }
+            if (a[0] == "stan")   // co gra: rodzaj, nazwa, stan, głośność, co teraz leci na kanale
+            {
+                if (!(_vlcPilotState?.Invoke() is Dictionary<string, object> d)) return "";
+                string S(string k) => d.TryGetValue(k, out var x) ? Convert.ToString(x, CultureInfo.InvariantCulture) ?? "" : "";
+                return string.Join("\u001f", S("kind"), S("name"), S("st"), S("vol"), S("now"));
             }
             return "";
         }

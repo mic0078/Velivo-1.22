@@ -72,6 +72,26 @@ namespace VelivoAsystent
             Dymek(odp == "ok" ? (t == "tv" ? T("Włączam kanał ") : T("Włączam film ")) + n + "." : T("Nie udało się włączyć: ") + n + ".", false, true);
         }
 
+        // ⏯ sterowanie tym, co gra w Odtwarzaczu: pauza / dalej, następny / poprzedni (kanał), głośniej / ciszej o 10 %, zatrzymaj, „co leci”
+        void Sterowanie(string t)
+        {
+            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
+            var stan = Odtwarzacz("stan");
+            if (stan == null) { Dymek(T("Odtwarzacz Velivo nie odpowiada – zaktualizuj Velivo albo Velivo Odtwarzacz do najnowszej wersji."), false, true); return; }
+            var a = stan.Split('\u001f');
+            if (a.Length < 5) { Dymek(T("Nic teraz nie gra – powiedz na przykład: kanał TVN albo film Szczęki."), false, true); return; }
+            string kind = a[0], name = a[1], st = a[2], teraz = a[4]; int.TryParse(a[3], out var vol);
+            void P(string op, double n = 0) => Odtwarzacz("pilot\u001f" + op + "\u001f\u001f" + n.ToString(CultureInfo.InvariantCulture));
+            if (Ma("leci", "what's on")) { Dymek((kind == "tv" ? T("Kanał ") : "") + name + (string.IsNullOrWhiteSpace(teraz) ? "" : T(". Teraz: ") + teraz) + ".", false, true); return; }
+            if (Ma("zatrzymaj")) { P("stop"); Dymek(T("Zatrzymane."), false, true); return; }
+            if (Ma("następny", "next")) { P("next"); return; }
+            if (Ma("poprzedni", "previous")) { P("prev"); return; }
+            if (Ma("głośniej", "louder")) { P("vol", Math.Min(125, vol + 10)); return; }
+            if (Ma("ciszej", "quieter")) { P("vol", Math.Max(0, vol - 10)); return; }
+            if (Ma("pauz", "pause")) { if (st == "play") P("play"); return; }
+            if (st != "play") P("play");   // dalej / wznów
+        }
+
         // numer z listy wyboru: „dwa”, „drugi”, „2”
         bool WybierzNumer(string t)
         {

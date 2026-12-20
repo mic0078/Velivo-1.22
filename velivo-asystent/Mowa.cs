@@ -33,8 +33,8 @@ namespace VelivoAsystent
         internal static bool ModelJest => model != null;
 
         // słowa poleceń - model szuka tylko ich (lepsza trafność niż pełna mowa); nieznane słowa model pomija
-        static readonly string[] SlowaPl = "kanał telewizja telewizję tv tvn tvp polsat puść jeden dwa trzy cztery pięć sześć pierwszy drugi trzeci czwarty piąty szósty poczta pocztę maila mail internet strona cukier cukru glukoza glukozy film filmy filmów kino muzyka muzykę rozmowy komunikator czytaj przeczytaj ekran narrator lupa lupę przypomnienia zadzwoń pomoc pomocy ustawienia włącz otwórz wyłącz zamknij komputer stop tak nie jaki jaką mam".Split(' ');
-        static readonly string[] SlowaEn = "narrator channel tv play one two three four five six first second third fourth fifth sixth mail email internet browser sugar glucose movie movies film music chats messenger read screen magnifier reminders call help settings open turn off shut down computer stop yes no what is my".Split(' ');
+        static readonly string[] SlowaPl = "kanał telewizja telewizję tv tvn tvp polsat puść jeden dwa trzy cztery pięć sześć pierwszy drugi trzeci czwarty piąty szósty poczta pocztę maila mail internet strona cukier cukru glukoza glukozy film filmy filmów kino muzyka muzykę rozmowy komunikator czytaj przeczytaj ekran narrator pauza pauzę dalej następny poprzedni głośniej ciszej zatrzymaj co leci która godzina jaki dzień data dzisiaj powtórz wolniej szybciej teraz lupa lupę przypomnienia zadzwoń pomoc pomocy ustawienia włącz otwórz wyłącz zamknij komputer stop tak nie jaki jaką mam".Split(' ');
+        static readonly string[] SlowaEn = "pause resume continue next previous louder quieter what's on time date today repeat slower faster narrator channel tv play one two three four five six first second third fourth fifth sixth mail email internet browser sugar glucose movie movies film music chats messenger read screen magnifier reminders call help settings open turn off shut down computer stop yes no what is my".Split(' ');
 
         internal static void Start()
         {

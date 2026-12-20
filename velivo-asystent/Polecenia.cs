@@ -80,14 +80,18 @@ namespace VelivoAsystent
 
         // 🔊 odpowiedź na głos - głos Velivo (Supertonic), a dopóki się nie pobierze - głos Windows w języku programu (gdy go nie ma, tylko dymek);
         // w trakcie mówienia słowo „Velivo” nie budzi
+        string ostatnio;
+        // tempo czytania 0,75–1,45 (głos Velivo; głos Windows – odpowiadająca szybkość), „wolniej” / „szybciej”, zapamiętane
+        static double Tempo { get { var t = Ust("tempo"); return t != null && double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 1.05; } }
+
         void Powiedz(string tekst)
         {
             try
             {
-                glos?.SpeakAsyncCancelAll(); Glos.Stop();
+                glos?.SpeakAsyncCancelAll(); Glos.Stop(); ostatnio = tekst;
                 var czysty = Regex.Replace(tekst, @"[^\p{L}\p{N}\s.,:;!?%/–-]", "");
                 var cz = Czyta;
-                if (cz.StartsWith("st:") && Glos.Powiedz(czysty, En, cz.Substring(3))) return;
+                if (cz.StartsWith("st:") && Glos.Powiedz(czysty, En, cz.Substring(3), (float)Tempo)) return;
                 if (glos == null)
                 {
                     glos = new SpeechSynthesizer(); glos.SetOutputToDefaultAudioDevice();
@@ -98,7 +102,7 @@ namespace VelivoAsystent
                 var v = (cz.StartsWith("win:") ? wsz.FirstOrDefault(x => x.VoiceInfo.Name == cz.Substring(4)) : null)   // wybrany głos Windows
                         ?? wsz.FirstOrDefault(x => x.VoiceInfo.Culture.TwoLetterISOLanguageName == (En ? "en" : "pl"));   // głos Velivo jeszcze się pobiera / wybrany zniknął
                 if (v == null) return;
-                glos.SelectVoice(v.VoiceInfo.Name); glos.SpeakAsync(czysty);
+                glos.SelectVoice(v.VoiceInfo.Name); glos.Rate = (int)Math.Round((Tempo - 1.05) * 10); glos.SpeakAsync(czysty);
             }
             catch (Exception) { }
         }
@@ -146,6 +150,16 @@ namespace VelivoAsystent
             if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
             Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
             if (WybierzNumer(t)) return;
+            if (Ma("powtórz", "repeat")) { if (ostatnio != null) Powiedz(ostatnio); return; }
+            if (Ma("wolniej", "szybciej", "slower", "faster"))
+            {
+                var nowe = Math.Max(0.75, Math.Min(1.45, Tempo + (Ma("wolniej", "slower") ? -0.1 : 0.1)));
+                Ust("tempo", nowe.ToString("0.00", CultureInfo.InvariantCulture)); Dymek(Ma("wolniej", "slower") ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej."), false, true); return;
+            }
+            bool oCukier = Ma("cukier", "cukru", "glukoz", "sugar", "glucose");   // „jaki mam dziś cukier” to pytanie o cukier, nie o datę
+            if (!oCukier && Ma("godzin", "time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
+            if (!oCukier && Ma("dzień", "data", "dzisiaj", "date", "today")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
+            if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
             if (Ma("pomoc", "help")) { Pomoc(); return; }

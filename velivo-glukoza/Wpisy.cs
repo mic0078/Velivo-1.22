@@ -171,7 +171,7 @@ namespace VelivoGlukoza
                 c.Children.Add(el);
             }            if (Application.Current is App app)   // przypomnienia: kropka ⏰ o ustawionej godzinie z opisem i stanem dawki
                 for (var d = od.Date; d <= doT.Date; d = d.AddDays(1))
-                    foreach (var p in app.Przypomnienia().Where(x => x.Wl && Dzis(x, d)))
+                    foreach (var p in app.Przypomnienia().Where(x => x.Wl && Dzis(x, d) && x.Rodzaj != "cisnienie" && x.Rodzaj != "waga"))   // ciśnienie i waga – nie na wykresie glukozy
                         foreach (var g in Godziny(p))
                         {
                             var occ = d + g; if (occ < od || occ > doT || (p.Start != null && DateTime.TryParse(p.Start, out var st0) && occ < st0)) continue;
@@ -393,8 +393,8 @@ namespace VelivoGlukoza
         static void Odloz(Przyp p, DateTime occ, DateTime doKiedy) => p.Odlozone = Klucz(occ) + "|" + doKiedy.ToString("s", CultureInfo.InvariantCulture);
         static IEnumerable<DateTime> DawkiDzis(Przyp p) => Dzis(p, DateTime.Today) ? Godziny(p).Select(g => DateTime.Today + g) : Enumerable.Empty<DateTime>();
         static DateTime? Nastepne(Przyp p) { for (int k = 0; k < 400; k++) { var d = DateTime.Today.AddDays(k); if (!Dzis(p, d)) continue; foreach (var g in Godziny(p)) if (d + g > DateTime.Now || (k == 0 && !Zrobione(p, d + g))) return d + g; } return null; }
-        static string Ikona(string r) => r == "szybka" || r == "dluga" ? "💉" : r == "lek" ? "💊" : r == "glukometr" ? "📟" : r == "sensor" ? "📡" : "⏰";
-        static string RodzajTekst(string r) => r == "szybka" ? T("insulina szybka") : r == "dluga" ? T("insulina długa") : r == "lek" ? T("lek") : r == "glukometr" ? T("pomiar glukometrem") : r == "sensor" ? T("wymiana sensora") : T("inne");
+        static string Ikona(string r) => r == "cisnienie" ? "❤" : r == "waga" ? "⚖" : r == "szybka" || r == "dluga" ? "💉" : r == "lek" ? "💊" : r == "glukometr" ? "📟" : r == "sensor" ? "📡" : "⏰";
+        static string RodzajTekst(string r) => r == "cisnienie" ? T("pomiar ciśnienia") : r == "waga" ? T("ważenie") : r == "szybka" ? T("insulina szybka") : r == "dluga" ? T("insulina długa") : r == "lek" ? T("lek") : r == "glukometr" ? T("pomiar glukometrem") : r == "sensor" ? T("wymiana sensora") : T("inne");
         static double? Jednostki(string s) { var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"\d+([.,]\d+)?"); return m.Success && Liczba(m.Value, out var v) ? v : (double?)null; }
         // insulina długa podana w ostatnich 8 godzinach – pytanie przed drugą dawką (dwie dawki na dobę, np. 08:00 i 20:00, nie są blokowane)
         static Wpis NiedawnaDluga(DateTime ts) => Wpisy.Wszystkie.Where(x => x.Rodzaj == "dluga" && Math.Abs((x.Ts - ts).TotalHours) < 8).OrderByDescending(x => x.Ts).FirstOrDefault();
@@ -433,9 +433,9 @@ namespace VelivoGlukoza
             g.Children.Add(op); sp.Children.Add(g);
             var pr = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
             void Zamknij(Action a) { a(); ZapiszPrzyp(); przypOkna.Remove(k); przypDzwonek.Remove(k); w.Close(); WidzetPokaz(); PrzypOdswiez(); Rysuj(); }
-            pr.Children.Add(Przycisk(T("✓ Przyjęte"), () =>
+            pr.Children.Add(Przycisk(p.Rodzaj == "glukometr" || p.Rodzaj == "cisnienie" || p.Rodzaj == "waga" ? T("✓ Wpisz pomiar") : T("✓ Przyjęte"), () =>
             {
-                if (p.Rodzaj == "glukometr") { Zamknij(() => Zrob(P0(), occ, "p")); NowyWpis("glukometr"); return; }
+                if (p.Rodzaj == "glukometr" || p.Rodzaj == "cisnienie" || p.Rodzaj == "waga") { var rp = p.Rodzaj; Zamknij(() => Zrob(P0(), occ, "p")); NowyWpis(rp); return; }   // pomiar: od razu okno wpisu, wynik na swoim wykresie
                 if (p.Rodzaj == "szybka" || p.Rodzaj == "dluga")
                 {
                     if (p.Rodzaj == "dluga" && NiedawnaDluga(zWykresu && occ < DateTime.Now ? occ : DateTime.Now) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
@@ -521,9 +521,10 @@ namespace VelivoGlukoza
         {
             bool nowe = !Przypomnienia().Contains(p);
             ed.Children.Add(Txt(nowe ? T("Nowe przypomnienie") : T("Zmiana przypomnienia"), 15, Fg, true));
-            var rodzaje = new[] { "dluga", "szybka", "lek", "glukometr", "sensor", "inne" };
+            var rodzaje = new[] { "dluga", "szybka", "lek", "glukometr", "cisnienie", "waga", "sensor", "inne" };
             var rw = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var r in rodzaje) { var rr = r; rw.Children.Add(Chip(Ikona(r) + " " + RodzajTekst(r), p.Rodzaj == r, () => { if (p.Rodzaj != rr && (rr == "szybka" || rr == "dluga")) p.Nazwa = Dane.Get("wpis-" + rr + "-nazwa") ?? (rr == "szybka" ? Wpisy.Szybkie[0] : Wpisy.Dlugie[0]); else if (p.Rodzaj != rr) p.Nazwa = rr == "sensor" ? T("Wymiana sensora") : rr == "glukometr" ? T("Pomiar glukometrem") : ""; p.Rodzaj = rr; PrzypOdswiez(); })); }
+            string NazwaDomyslna(string rr) => rr == "szybka" || rr == "dluga" ? Dane.Get("wpis-" + rr + "-nazwa") ?? (rr == "szybka" ? Wpisy.Szybkie[0] : Wpisy.Dlugie[0]) : rr == "sensor" ? T("Wymiana sensora") : rr == "glukometr" ? T("Pomiar glukometrem") : rr == "cisnienie" ? T("Pomiar ciśnienia") : rr == "waga" ? T("Ważenie") : "";
+            foreach (var r in rodzaje) { var rr = r; rw.Children.Add(Chip(Ikona(r) + " " + RodzajTekst(r), p.Rodzaj == r, () => { if (p.Rodzaj != rr && (string.IsNullOrWhiteSpace(p.Nazwa) || p.Nazwa == NazwaDomyslna(p.Rodzaj) || rr == "szybka" || rr == "dluga")) p.Nazwa = NazwaDomyslna(rr); p.Rodzaj = rr; PrzypOdswiez(); })); }   // Twoja nazwa (np. Munjaro) zostaje przy zmianie rodzaju – podmieniana tylko nazwa domyślna
             ed.Children.Add(rw);
             TextBox Wiersz(string n, string v, double w) { ed.Children.Add(Txt(n, 11.5, Dim)); var t = Pole(v, w); t.Margin = new Thickness(0, 3, 0, 8); t.HorizontalAlignment = HorizontalAlignment.Left; ed.Children.Add(t); return t; }
             var nazwa = Wiersz(p.Rodzaj == "szybka" || p.Rodzaj == "dluga" ? T("Insulina (nazwa)") : T("Nazwa (np. Metformina)"), p.Nazwa, 380);

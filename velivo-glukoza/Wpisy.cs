@@ -210,7 +210,7 @@ namespace VelivoGlukoza
             StackPanel Kol(string l, params UIElement[] e) { var k = new StackPanel { Margin = new Thickness(0, 0, 16, 6) }; k.Children.Add(Txt(l, 11.5, Dim)); var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) }; foreach (var x in e) h.Children.Add(x); k.Children.Add(h); return k; }
             r.Children.Add(cis ? Kol(T("Ciśnienie skurczowe / rozkurczowe (mmHg)"), wart, Txt(" / ", 13, Dim), w2, Txt(T("  tętno "), 12.5, Dim), w3)
                 : Kol(ins ? T("Dawka (jednostki)") : gl ? T("Wynik glukometru (") + Jedn + ")" : T("Waga (kg)"), wart));
-            r.Children.Add(Kol(T("Data"), data)); r.Children.Add(Kol(T("Godzina"), godz)); r.Children.Add(Kol(T("Notatka (opcjonalnie)"), not));
+            r.Children.Add(Kol(T("Data"), DataPole(data))); r.Children.Add(Kol(T("Godzina"), GodzPole(godz))); r.Children.Add(Kol(T("Notatka (opcjonalnie)"), not));
             sp.Children.Add(r);
             var blad = Txt("", 12.5, Bad); blad.TextWrapping = TextWrapping.Wrap; sp.Children.Add(blad);
             var pr = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
@@ -221,7 +221,7 @@ namespace VelivoGlukoza
                 double v2 = 0, v3 = 0;
                 if (cis && (!Liczba(w2.Text, out v2) || v2 < 30 || v2 >= v)) { blad.Text = T("Wpisz ciśnienie rozkurczowe (niższe), np. 80"); w2.Focus(); return; }
                 if (cis && w3.Text.Trim().Length > 0 && (!Liczba(w3.Text, out v3) || v3 < 20 || v3 > 250)) { blad.Text = T("Tętno – np. 72 (albo zostaw puste)"); w3.Focus(); return; }
-                if (!DateTime.TryParseExact(data.Text.Trim(), new[] { "d.M.yyyy", "dd.MM.yyyy", "d.MM.yyyy", "dd.M.yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) { blad.Text = T("Wpisz datę, np. 16.12.2026"); data.Focus(); return; }
+                if (!DataZ(data.Text, out var d)) { blad.Text = T("Wpisz datę, np. 16.12.2026"); data.Focus(); return; }
                 if (!Godzina(godz.Text, out var g)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
                 Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = d.Date + g, Rodzaj = w.Rodzaj, Nazwa = w.Nazwa, Notatka = not.Text.Trim(), Wart = gl ? (MgDl ? v : v * 18.018) : v, Wart2 = v2, Wart3 = v3 });
                 Wpisy.Usun(w); o.Close(); Pokazuj(); if (hist != null) HistPokaz(); WcPokaz();
@@ -245,18 +245,18 @@ namespace VelivoGlukoza
         static void PoprawGodzine(TextBox t) => t.LostKeyboardFocus += (s, e) => { if (Godzina(t.Text, out var g)) t.Text = new DateTime(g.Ticks).ToString("HH:mm"); };
         static bool Liczba(string s, out double v) => double.TryParse(s.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
 
-        // ＋ Nowy wpis: rodzaj, insulina z listy (pamięta ostatnią), dawka / wynik, godzina (dziś albo wczoraj), notatka
+        // ＋ Nowy wpis: rodzaj, insulina z listy (pamięta ostatnią), dawka / wynik, data i godzina (📅 kalendarz, 🕒 zegarek), notatka
         void NowyWpis(string rodzaj = null, string nazwa = null, double? dawka = null)
         {
             var wl = wc != null && wc.IsActive ? wc : win != null && win.IsVisible ? win : null;   // z okna Waga i ciśnienie - nad nim
             var w = new Window { Title = T("Nowy wpis") + " – Velivo Glucose Monitor", Owner = wl, WindowStartupLocation = wl != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Velivo.VelivoTlo.Tlo(), Foreground = Fg, FontFamily = new FontFamily("Segoe UI"), ShowInTaskbar = false };
             try { w.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "glukoza.ico"))); } catch (Exception) { }
-            string rodz = rodzaj ?? Dane.Get("wpis-rodzaj") ?? "szybka", wyb = nazwa; bool wczoraj = false;
+            string rodz = rodzaj ?? Dane.Get("wpis-rodzaj") ?? "szybka", wyb = nazwa;
             var sp = new StackPanel { Margin = new Thickness(20, 16, 20, 16), Width = 640 };
             var rh = new Border(); var lista = new WrapPanel(); var inna = Pole("", 160); inna.Visibility = Visibility.Collapsed;
             var dawk = Pole(dawka is double dd ? dd.ToString("0.#", CultureInfo.InvariantCulture) : "", 80); var dawkL = Txt("", 11.5, Dim); var jL = Txt("", 13, Dim);
             var rozkW = Pole("", 60); var tetno = Pole("", 60); var rozk = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom }; rozk.Children.Add(rozkW); var tl = Txt(T("  tętno "), 12.5, Dim); tl.VerticalAlignment = VerticalAlignment.Center; rozk.Children.Add(tl); rozk.Children.Add(tetno);
-            var godz = Pole(DateTime.Now.ToString("HH:mm"), 70); PoprawGodzine(godz); var dzien = new Border(); var data = Pole(DateTime.Today.ToString("dd.MM.yyyy"), 100); data.Margin = new Thickness(0, 0, 8, 0); var godzL = Txt(T("Godzina"), 11.5, Dim); var not = Pole("", 260); var blad = Txt("", 12.5, Hi);   // waga i ciśnienie – dowolna data (dawne pomiary)
+            var godz = Pole(DateTime.Now.ToString("HH:mm"), 70); PoprawGodzine(godz); var data = Pole(DateTime.Today.ToString("dd.MM.yyyy"), 100); var godzL = Txt(T("Data i godzina"), 11.5, Dim); var not = Pole("", 260); var blad = Txt("", 12.5, Hi);   // waga i ciśnienie – dowolna data (dawne pomiary)
             void Pokaz()
             {
                 var rr = new[] { "szybka", "dluga", "glukometr", "waga", "cisnienie", "sensor" };
@@ -281,17 +281,15 @@ namespace VelivoGlukoza
                     lista.Visibility = Visibility.Visible;
                 }
                 dawk.Visibility = dawkL.Visibility = jL.Visibility = rodz == "sensor" ? Visibility.Collapsed : Visibility.Visible;
-                bool dd2 = rodz == "waga" || rodz == "cisnienie"; data.Visibility = dd2 ? Visibility.Visible : Visibility.Collapsed; dzien.Visibility = dd2 ? Visibility.Collapsed : Visibility.Visible; godzL.Text = dd2 ? T("Data i godzina") : T("Godzina");
                 if (rodz == "dluga" && dawka == null && dawk.Text.Trim().Length == 0 && Dane.Get("wpis-dluga-dawka") is string sd) dawk.Text = sd;   // insulina długa – stała dawka podpowiadana (ostatnio zapisana)
                 dawkL.Text = ins ? T("Dawka (jednostki)") : rodz == "glukometr" ? T("Wynik glukometru (") + Jedn + ")" : rodz == "waga" ? T("Waga (kg)") : T("Ciśnienie skurczowe / rozkurczowe (mmHg)"); jL.Text = ins ? T(" j.") : rodz == "glukometr" ? " " + Jedn : rodz == "waga" ? " kg" : " /";
-                dzien.Child = Wybor(new[] { T("dziś"), T("wczoraj") }, wczoraj ? 1 : 0, i => { wczoraj = i == 1; Pokaz(); });
             }
             sp.Children.Add(Txt(T("＋ Nowy wpis"), 16, Fg, true)); rh.Margin = new Thickness(0, 10, 0, 6); sp.Children.Add(rh);
             sp.Children.Add(lista); sp.Children.Add(inna);
             var cz = Przycisk(T("⏳ Czas działania insulin…"), CzasDzialania, false, T("Ile godzin działa każda insulina – wartości orientacyjne, możesz wpisać swoje")); cz.HorizontalAlignment = HorizontalAlignment.Left; cz.Padding = new Thickness(10, 4, 10, 4); cz.Margin = new Thickness(0, 2, 0, 4); sp.Children.Add(cz);
             var r = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             StackPanel Kol(UIElement l, params UIElement[] e) { var s = new StackPanel { Margin = new Thickness(0, 0, 16, 6) }; s.Children.Add(l); var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) }; foreach (var x in e) { if (x is FrameworkElement f) f.VerticalAlignment = VerticalAlignment.Center; h.Children.Add(x); } s.Children.Add(h); return s; }
-            r.Children.Add(Kol(dawkL, dawk, jL, rozk)); r.Children.Add(Kol(godzL, data, godz, new Border { Width = 8 }, dzien)); r.Children.Add(Kol(Txt(T("Notatka (opcjonalnie)"), 11.5, Dim), not));
+            r.Children.Add(Kol(dawkL, dawk, jL, rozk)); r.Children.Add(Kol(godzL, DataPole(data), new Border { Width = 10 }, GodzPole(godz))); r.Children.Add(Kol(Txt(T("Notatka (opcjonalnie)"), 11.5, Dim), not));
             sp.Children.Add(r); blad.Margin = new Thickness(0, 4, 0, 0); sp.Children.Add(blad);
             var przy = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
             void Zapisz()
@@ -299,7 +297,8 @@ namespace VelivoGlukoza
                 if (rodz == "sensor")
                 {
                     if (!Godzina(godz.Text, out var gs)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
-                    Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + gs, Rodzaj = "sensor", Nazwa = wyb == "start" ? "start" : "awaria", Notatka = not.Text.Trim() });
+                    if (!DataZ(data.Text, out var ds) || ds.Year < 1990 || ds > DateTime.Today.AddDays(1)) { blad.Text = T("Wpisz datę, np. 16.12.2026"); data.Focus(); return; }
+                    Wpisy.Dodaj(new Wpis { Id = Guid.NewGuid().ToString("N"), Ts = ds.Date + gs, Rodzaj = "sensor", Nazwa = wyb == "start" ? "start" : "awaria", Notatka = not.Text.Trim() });
                     Dane.Put("wpis-rodzaj", rodz); w.Close(); Pokazuj(); if (hist != null) HistPokaz(); SensorPokaz(); WidzetPokaz(); TrayIkona(); return;
                 }
                 bool ok = Liczba(dawk.Text, out var v) && v > 0 && (rodz == "glukometr" ? (MgDl ? v <= 600 : v <= 33) : rodz == "waga" ? v >= 2 && v <= 400 : rodz == "cisnienie" ? v >= 50 && v <= 300 : v <= 300);
@@ -308,12 +307,8 @@ namespace VelivoGlukoza
                 if (rodz == "cisnienie" && (!Liczba(rozkW.Text, out v2) || v2 < 30 || v2 >= v)) { blad.Text = T("Wpisz ciśnienie rozkurczowe (niższe), np. 80"); rozkW.Focus(); return; }
                 if (rodz == "cisnienie" && tetno.Text.Trim().Length > 0 && (!Liczba(tetno.Text, out v3) || v3 < 20 || v3 > 250)) { blad.Text = T("Tętno – np. 72 (albo zostaw puste)"); tetno.Focus(); return; }
                 if (!Godzina(godz.Text, out var g)) { blad.Text = T("Wpisz godzinę, np. 22:15"); godz.Focus(); return; }
-                var ts = DateTime.Today.AddDays(wczoraj ? -1 : 0) + g;
-                if (rodz == "waga" || rodz == "cisnienie")
-                {   // dowolna data – także pomiary sprzed lat (wykres „Rok” / „Wszystko”)
-                    if (!DateTime.TryParseExact(data.Text.Trim(), new[] { "d.M.yyyy", "dd.MM.yyyy", "d.MM.yyyy", "dd.M.yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dd) || dd.Year < 1990 || dd > DateTime.Today.AddDays(1)) { blad.Text = T("Wpisz datę, np. 16.12.2026"); data.Focus(); return; }
-                    ts = dd.Date + g;
-                }   // dowolna godzina – także zaplanowana na później (właściciel)
+                if (!DataZ(data.Text, out var dd) || dd.Year < 1990 || dd > DateTime.Today.AddDays(1)) { blad.Text = T("Wpisz datę, np. 16.12.2026"); data.Focus(); return; }
+                var ts = dd.Date + g;   // dowolna data i godzina – także dawne pomiary i zaplanowane na później
                 bool ins2 = rodz == "szybka" || rodz == "dluga"; string n = !ins2 ? "" : (inna.Visibility == Visibility.Visible ? inna.Text.Trim() : wyb);
                 if (ins2 && string.IsNullOrWhiteSpace(n)) { blad.Text = T("Wpisz nazwę insuliny"); inna.Focus(); return; }
                 if (rodz == "dluga" && NiedawnaDluga(ts) is Wpis byl && MessageBox.Show(w, byl.Nazwa + T(" był już przyjęty ") + byl.Ts.ToString("HH:mm") + " (" + Jedn2(byl.Wart) + T("). Zapisać kolejną dawkę insuliny długiej?"), "Velivo Glucose Monitor", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;

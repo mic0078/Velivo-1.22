@@ -68,6 +68,7 @@ namespace VelivoAsystent
 
         void Graj(string t, string n)
         {
+            if (t.StartsWith("osoba:")) { DzwonOdp(Api("/api/dzwon?do=" + Uri.EscapeDataString(t.Substring(6)) + (wyborWideo ? "&wideo=1" : ""), out var bl), bl, false); return; }
             var odp = Odtwarzacz("graj\u001f" + t + "\u001f" + n);
             Dymek(odp == "ok" ? (t == "tv" ? T("Włączam kanał ") : T("Włączam film ")) + n + "." : T("Nie udało się włączyć: ") + n + ".", false, true);
         }

@@ -121,6 +121,34 @@ namespace VelivoAsystent
             o.ShowDialog();
         }
 
+        // 📞 „zadzwoń do mamy” / „zadzwoń wideo do Ani”: Velivo / Komunikator szuka osoby po imieniu (to samo dopasowanie co tytuły), kilka podobnych = wybór
+        bool wyborWideo;
+        void Zadzwon(string pelny, bool wideo)
+        {
+            var pomin = new[] { "zadzwoń", "zadzwon", "do", "wideo", "video", "przez", "call", "to", "with" };
+            var kto = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !pomin.Contains(x.ToLowerInvariant())));
+            if (kto.Length == 0) { Dymek(T("Powiedz: zadzwoń do – i imię, na przykład: zadzwoń do mamy."), false, true); return; }
+            wyborWideo = wideo;
+            DzwonOdp(Api("/api/dzwon?kto=" + Uri.EscapeDataString(kto) + (wideo ? "&wideo=1" : ""), out var blad), blad, true);
+        }
+
+        void DzwonOdp(string json, string blad, bool mozeWybor)
+        {
+            if (json == null) { Dymek(blad == "nie ma takiej osoby w rozmowach" ? T("Nie znalazłem tej osoby w rozmowach Velivo.") : T("Nie udało się zadzwonić: ") + blad, false, true); return; }
+            var m = Regex.Match(json, "\"dzwonie\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            if (m.Success) { Dymek(T("Dzwonię do: ") + Regex.Unescape(m.Groups[1].Value) + ".", false, true); return; }
+            if (!mozeWybor) return;
+            var osoby = Regex.Matches(json, "\"id\"\\s*:\\s*\"([^\"]*)\"\\s*,\\s*\"nazwa\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Cast<Match>().Select(x => ("osoba:" + x.Groups[1].Value, Regex.Unescape(x.Groups[2].Value))).ToList();
+            if (osoby.Count == 0) { Dymek(T("Nie znalazłem tej osoby w rozmowach Velivo."), false, true); return; }
+            wybor = osoby;
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = T("Do kogo? Kliknij albo powiedz numer:"), FontSize = 18, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
+            for (int i = 0; i < wybor.Count; i++) { var x = wybor[i]; var b = Szeroki((i + 1) + ". 👤 " + x.n, () => { wybor = null; Graj(x.t, x.n); }); b.Height = 44; sp.Children.Add(b); }
+            dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });
+            dymkiSv?.ScrollToEnd();
+            Powiedz(T("Do kogo? ") + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + ".");
+        }
+
         DispatcherTimer odliczanie;
 
         // 🆘 prośba o pomoc: 5 s na odwołanie (Esc albo „stop”), potem wiadomość przez Komunikator z godziną i - gdy jest - glukozą

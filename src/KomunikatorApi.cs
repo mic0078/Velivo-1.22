@@ -133,7 +133,7 @@ namespace Velivo
             switch (path)
             {
                 case "/api": case "/api/pomoc":
-                    return new JsonObject { ["api"] = "Velivo – serwer " + Environment.MachineName, ["zapytania"] = new JsonArray("GET /api/stan", "GET /api/serwery", "GET /api/polecenia", "GET /api/polecenie?serwer=<id|*>&op=<czynność>[&arg=…]", "GET /api/dziennik", "GET /api/konta", "GET /api/konto/usun?id=<id konta>", "GET /api/klucze", "GET /api/kontakty", "GET /api/wyslij?do=<id kontaktu>&tekst=<wiadomość>", "GET /api/wyzwanie (bez klucza API)", "GET /api/zaloguj?id=&authData=&clientData=&sig= (bez klucza API)") };
+                    return new JsonObject { ["api"] = "Velivo – serwer " + Environment.MachineName, ["zapytania"] = new JsonArray("GET /api/stan", "GET /api/serwery", "GET /api/polecenia", "GET /api/polecenie?serwer=<id|*>&op=<czynność>[&arg=…]", "GET /api/dziennik", "GET /api/konta", "GET /api/konto/usun?id=<id konta>", "GET /api/klucze", "GET /api/kontakty", "GET /api/wyslij?do=<id kontaktu>&tekst=<wiadomość>", "GET /api/dzwon?kto=<imię jak powiedziane>|do=<id>[&wideo=1]", "GET /api/wyzwanie (bez klucza API)", "GET /api/zaloguj?id=&authData=&clientData=&sig= (bez klucza API)") };
                 case "/api/stan": return KomSrvInfoNow();
                 case "/api/serwery":
                     var a = new JsonArray();
@@ -163,6 +163,19 @@ namespace Velivo
                     if (string.IsNullOrEmpty(tekst)) { code = 400; return new JsonObject { ["blad"] = "pusta wiadomość" }; }
                     KomSend(kto, tekst); KomSave(); _komRefresh?.Invoke();
                     return new JsonObject { ["wyslane"] = true, ["do"] = kto.Name };
+                case "/api/dzwon":   // 📞 rozmowa głosowa (albo wideo) z osobą - po id albo po imieniu powiedzianym do Velivo Asystenta (to samo okno rozmowy co z komunikatora)
+                    {
+                        var osoby = _komContacts.Where(c => !c.IsGroup).ToList(); KomContact cel = osoby.FirstOrDefault(c => c.Id == q.GetValueOrDefault("do"));
+                        if (cel == null && q.GetValueOrDefault("kto") is string imie && imie.Trim().Length > 0)
+                        {
+                            var nq = Dopasowanie.Norm(imie); var traf = osoby.Select(c => (c, s: Dopasowanie.Podobne(nq, Dopasowanie.Norm(c.Name)))).Where(x => x.s >= 0.6).OrderByDescending(x => x.s).ToList();
+                            if (traf.Count == 1 || (traf.Count > 1 && traf[0].s >= 0.95 && traf[0].s - traf[1].s >= 0.04)) cel = traf[0].c;
+                            else if (traf.Count > 1) return new JsonObject { ["kandydaci"] = new JsonArray(traf.Take(6).Select(x => (JsonNode)new JsonObject { ["id"] = x.c.Id, ["nazwa"] = x.c.Name }).ToArray()) };
+                        }
+                        if (cel == null) { code = 404; return new JsonObject { ["blad"] = "nie ma takiej osoby w rozmowach" }; }
+                        KomOpenCall(cel, true, q.GetValueOrDefault("wideo") != "1");
+                        return new JsonObject { ["dzwonie"] = cel.Name };
+                    }
                 case "/api/klucze": return new JsonArray(KomHwKeys().Select(k => (JsonNode)new JsonObject { ["nazwa"] = k.Name, ["id"] = KomB64uOut(Convert.FromBase64String(k.Id)) }).ToArray());
                 case "/api/dziennik":
                     var f = Path.Combine(DataDir, "adm.log");

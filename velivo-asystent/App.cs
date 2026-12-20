@@ -46,8 +46,8 @@ namespace VelivoAsystent
             if (!autostart) Otworz();
         }
 
-        // 🎨 ikona B: V z mikrofonem w ramce fiolet → turkus (makieta-velivo-asystent-ikona.html); poświata: fiolet = słucha, turkus = mówi
-        static D.Icon IkonaB(D.Color? poswiata = null)
+        // 🎨 ikona B: V z mikrofonem w ramce fiolet → turkus (makieta-velivo-asystent-ikona.html); poświata: fiolet = słucha, turkus = mówi; skreślona = nie słucha słowa „Velivo”
+        static D.Icon IkonaB(D.Color? poswiata = null, bool skreslona = false)
         {
             using (var bmp = new D.Bitmap(64, 64))
             {
@@ -65,6 +65,7 @@ namespace VelivoAsystent
                         if (poswiata is D.Color pc) using (var pp = new D.Pen(pc, 6)) g.DrawPath(pp, p);
                         g.DrawLines(v, new[] { new D.Point(13, 15), new D.Point(32, 52), new D.Point(51, 15) });
                         g.FillPath(D.Brushes.White, mik);
+                        if (skreslona) using (var kr = new D.Pen(D.Color.FromArgb(0xF8, 0x71, 0x71), 6) { StartCap = D.Drawing2D.LineCap.Round, EndCap = D.Drawing2D.LineCap.Round }) g.DrawLine(kr, 10, 54, 54, 10);
                     }
                 }
                 using (var mala = new D.Bitmap(bmp, 32, 32)) return D.Icon.FromHandle(mala.GetHicon());
@@ -87,6 +88,7 @@ namespace VelivoAsystent
             var auto = new System.Windows.Forms.ToolStripMenuItem((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓  " : "      ") + T("Uruchamiaj z Windows"));
             auto.Click += (s, e) => { PrzelaczAutostart(); Napisy(); };
             menu.Items.Add(auto);
+            menu.Items.Add((Mowa.WTle ? "🔇  " + T("Nie słuchaj słowa „Velivo”") : "🎤  " + T("Słuchaj słowa „Velivo”")), null, (s, e) => { Mowa.UstawWTle(!Mowa.WTle); Napisy(); PokazStan(); });   // wyciszenie: ikona skreślona, mikrofon zamknięty (Spacja dalej działa)
             menu.Items.Add(T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), null, (s, e) => ZmienJezyk());
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add(T("Zamknij Velivo Asystent"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Shutdown(); });
@@ -168,7 +170,7 @@ namespace VelivoAsystent
             KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
-            // kolejność i 12 kafelków jak w makiecie; Zadzwoń mówi wprost, że jeszcze go nie ma
+            // kolejność i 12 kafelków jak w makiecie
             kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera program pocztowy Windows"), () => Otworz("mailto:", T("Poczta"))));
             kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
             kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
@@ -178,7 +180,7 @@ namespace VelivoAsystent
             kaf.Children.Add(Kafel("📖", T("Czytaj"), T("Czyta głosem Velivo zaznaczony tekst albo tekst pod myszą (z każdego okna: Ctrl + Alt + R)"), CzytajTekst));
             kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
             kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
-            kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Jeszcze nie zaimplementowane"), () => Brak(T("Zadzwoń"))));
+            kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Rozmowa przez Velivo Komunikator – powiedz imię, na przykład: zadzwoń do mamy"), () => { Dymek(T("Powiedz: zadzwoń do – i imię, na przykład: zadzwoń do mamy."), false, false); Mowa.Sluchaj(); }));
             kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Wysyła prośbę o pomoc wybranej osobie przez Velivo Komunikator (5 s na odwołanie – Esc)"), Pomoc));
             kaf.Children.Add(Kafel("⚙", T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
             var sv = new ScrollViewer { Content = kaf, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -235,8 +237,6 @@ namespace VelivoAsystent
             try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
             catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
         }
-
-        void Brak(string nazwa) => MessageBox.Show(win, nazwa + T(" – jeszcze nie zaimplementowane (następne kroki Velivo Asystenta)."), "Velivo Asystent", MessageBoxButton.OK, MessageBoxImage.Information);
 
         void Komunikat(string t) => MessageBox.Show(win, t, "Velivo Asystent", MessageBoxButton.OK, MessageBoxImage.Warning);
 

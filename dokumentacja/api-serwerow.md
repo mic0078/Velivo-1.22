@@ -23,6 +23,7 @@ Stan: 2026-11-04. Kod: `src/KomunikatorApi.cs`. Na serwerach jeszcze nie sprawdz
 | `GET /api/konta` | konta (id, imię, numer, założone, w sieci) – bez PIN-u |
 | `GET /api/kontakty` | osoby z rozmów (id, nazwa), bez grup – np. Velivo Asystent wybiera, komu wysłać prośbę o pomoc |
 | `GET /api/wyslij?do=<id>&tekst=<wiadomość>` | wiadomość do osoby tą samą drogą co z okna rozmowy (szyfrowanie, skrzynka serwera) |
+| `GET /api/dzwon?kto=<imię>` albo `?do=<id>` (`&wideo=1`) | rozmowa głosowa (wideo) – po id albo po imieniu powiedzianym do Velivo Asystenta; kilka podobnych = lista `kandydaci` |
 | `GET /api/konto/usun?id=<id>` | usuwa konto, skrzynkę i osobę na wszystkich moich serwerach (jak panel) – zapis w dzienniku |
 | `GET /api/klucze` | klucze sprzętowe administratora (nazwa, id) |
 

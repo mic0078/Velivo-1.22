@@ -3114,16 +3114,6 @@ if(user){set(user,d.u);n++;}if(pw){set(pw,d.p);n++;}
             return string.Join(".", l.Skip(l.Length - n));
         }
 
-        static int Lev(string a, string b)
-        {
-            var d = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
-            for (int i = 1; i <= a.Length; i++) for (int j = 1; j <= b.Length; j++)
-                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            return d[a.Length, b.Length];
-        }
-
         void CheckBankLookalike(string url)
         {
             try
@@ -3142,7 +3132,7 @@ if(user){set(user,d.u);n++;}if(pw){set(pw,d.p);n++;}
                     var kh = HostOf(st.Url); if (kh == null) continue;
                     var kl = MainLabel(kh);
                     if (kl.Length < 4) continue;
-                    int dist = Lev(lab, kl);
+                    int dist = Dopasowanie.Lev(lab, kl);
                     bool similar = host.Contains(kl) || (kl.Length >= 5 && dist > 0 && dist <= 2);
                     if (!similar || !_bankLookWarned.Add(host)) continue;
                     MessageBox.Show(this, L.T("⚠ UWAGA: ta strona może podszywać się pod ") + st.Name + "!\n\n" +

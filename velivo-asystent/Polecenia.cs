@@ -55,12 +55,13 @@ namespace VelivoAsystent
             poswiata.Background = st == Mowa.Stan.Slucha ? Velivo.VelivoTlo.K(0x99, 0x7C, 0x5C, 0xFF) : Mowi ? Velivo.VelivoTlo.K(0x80, 0x2E, 0xD3, 0xC6) : Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF);
         }
 
-        System.Drawing.Color? ikonaKolor = System.Drawing.Color.Empty;
+        string ikonaStan;
         void D_Ikona(System.Drawing.Color? c)
         {
-            if (tray == null || ikonaKolor == c) return;
-            ikonaKolor = c; var stara = tray.Icon; tray.Icon = IkonaB(c); stara?.Dispose();
-            tray.Text = T(c == null ? "Velivo Asystent – czeka (kliknij, aby otworzyć)" : Mowa.Teraz == Mowa.Stan.Slucha ? "Velivo Asystent – słucha" : "Velivo Asystent – mówi");
+            bool skresl = c == null && !Mowa.WTle; var k = c?.ToArgb() + "|" + skresl;
+            if (tray == null || ikonaStan == k) return;
+            ikonaStan = k; var stara = tray.Icon; tray.Icon = IkonaB(c, skresl); stara?.Dispose();
+            tray.Text = T(skresl ? "Velivo Asystent – nie słucha słowa „Velivo” (Spacja działa)" : c == null ? "Velivo Asystent – czeka (kliknij, aby otworzyć)" : Mowa.Teraz == Mowa.Stan.Slucha ? "Velivo Asystent – słucha" : "Velivo Asystent – mówi");
         }
 
         void Dymek(string tekst, bool ja, bool mow)
@@ -182,7 +183,7 @@ namespace VelivoAsystent
             if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
-            if (Ma("zadzwo", "call")) { Dymek(T("Tego jeszcze nie umiem – to następne kroki Velivo Asystenta."), false, true); return; }
+            if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
             Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }

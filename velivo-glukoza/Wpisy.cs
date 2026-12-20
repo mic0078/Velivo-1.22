@@ -184,6 +184,11 @@ namespace VelivoGlukoza
             var pas = new Rectangle { Width = Math.Max(0, X(doT) - X(od)), Height = 18, RadiusX = 4, RadiusY = 4, Fill = new SolidColorBrush(Color.FromArgb(0x0E, 255, 255, 255)), IsHitTestVisible = false };
             Canvas.SetLeft(pas, X(od)); Canvas.SetTop(pas, y - 9); c.Children.Add(pas);
             var zn = Txt("⏰", 10.5, Dim); zn.IsHitTestVisible = false; Canvas.SetLeft(zn, X(od) + 3); Canvas.SetTop(zn, y - 8); c.Children.Add(zn);
+            if (doT >= DateTime.Now.AddMinutes(-5) && lista.Select(p => (p, n: Nastepne(p))).Where(q => q.n is DateTime nt && nt > DateTime.Now).OrderBy(q => q.n).FirstOrDefault() is var nx && nx.p != null)
+            {   // ⏰ następne przypomnienie – przy prawym końcu paska (to, co przed Tobą, nie mieści się jeszcze na osi czasu)
+                var nt = (DateTime)nx.n; var t = Txt(T("następne: ") + (string.IsNullOrWhiteSpace(nx.p.Nazwa) ? nx.p.Dawka : nx.p.Nazwa) + " · " + (nt.Date == DateTime.Today ? "" : nt.ToString("ddd ", KulturaDat)) + nt.ToString("HH:mm") + " →", 10.5, Hi);
+                t.TextWrapping = TextWrapping.NoWrap; t.IsHitTestVisible = false; t.Measure(new Size(400, 40)); Canvas.SetLeft(t, X(doT) - t.DesiredSize.Width - 4); Canvas.SetTop(t, y - 8); c.Children.Add(t);
+            }
             for (var d = od.Date; d <= doT.Date; d = d.AddDays(1))
                 foreach (var p in lista.Where(x => Dzis(x, d)))
                     foreach (var g in Godziny(p))

@@ -423,7 +423,7 @@ namespace VelivoGlukoza
         {
             if (wid == null || wW == null) return;
             var sbo = SensorBezOdczytu;   // bez świeżego odczytu: awaria albo rozgrzewanie nowego sensora – zamiast starej wartości
-            if (sbo == "awaria") { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("awaria sensora lub brak połączenia"); wW.Foreground = wJ.Foreground = Bad; }
+            if (sbo == "awaria") { wW.Text = "⚠"; wS.Text = ""; wJ.Text = T("brak sensora"); wid.ToolTip = T("awaria sensora lub brak połączenia"); wW.Foreground = wJ.Foreground = Bad; }
             else if (sbo == "rozgrzewa") { wW.Text = "⌛"; wS.Text = ""; wJ.Text = T("nowy sensor"); wW.Foreground = wJ.Foreground = Tq; }
             else if (ost?.Mg is double mg) { bool st = Stary; var c = st ? Dim : Kolor(mg); int tr = st ? 0 : Tempo(wykres) is double t ? TrendZ(t) : ost.Trend; wW.Text = Fmt(mg); wS.Text = st ? "⌛" : Strzalka(tr); wJ.Text = Jedn; wW.Foreground = wS.Foreground = wJ.Foreground = c; }
             else { wW.Text = "–"; wS.Text = ""; wJ.Text = Jedn; wW.Foreground = wJ.Foreground = Dim; }
@@ -435,7 +435,7 @@ namespace VelivoGlukoza
                 if (se > 0) { wC.Visibility = Visibility.Visible; wC.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.25, TimeSpan.FromSeconds(1.2)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }); }
                 else { wC.BeginAnimation(UIElement.OpacityProperty, null); wC.Visibility = Visibility.Collapsed; }
             }
-            if (wid != null && !PrzypominaTeraz) wid.ToolTip = se > 0 && SensorStart is DateTime sk ? T("📡 Sensor kończy pracę ") + SensorKoniec(sk, SensorDniPracy).ToString("dd.MM HH:mm") + T(" – przygotuj nowy") : T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
+            if (wid != null && !PrzypominaTeraz && sbo != "awaria") wid.ToolTip = se > 0 && SensorStart is DateTime sk ? T("📡 Sensor kończy pracę ") + SensorKoniec(sk, SensorDniPracy).ToString("dd.MM HH:mm") + T(" – przygotuj nowy") : T("Velivo Glucose Monitor – dwuklik: okno · Ctrl + kółko: wielkość · kółko: widoczność · prawy przycisk: menu");
             if (wP != null && wJ.IsLoaded) { var px = Math.Max(0, Math.Min(92, wJ.TranslatePoint(new Point(wJ.ActualWidth / 2, 0), (UIElement)wP.Parent).X - 9)); Canvas.SetLeft(wP, px); }   // nad środkiem jednostki
             if (wI != null)
             {

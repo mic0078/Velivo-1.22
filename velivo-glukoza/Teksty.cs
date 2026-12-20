@@ -333,6 +333,7 @@ namespace Velivo
             { "nowy sensor – rozgrzewa się", "new sensor – warming up" },
             { "nowy sensor", "new sensor" },
             { "awaria sensora lub brak połączenia", "sensor failure or no connection" },
+            { "brak sensora", "no sensor" },
             { "kliknij – popraw albo usuń", "click – edit or delete" },
             { " – czekam na nowy sensor", " – waiting for a new sensor" },
             { "⚠ Awaria sensora od ", "⚠ Sensor failure since " },

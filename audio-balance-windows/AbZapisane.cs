@@ -101,7 +101,7 @@ namespace Velivo
         static string Typ(string k) => k.StartsWith("📺") ? "kanal" : k.StartsWith("🎬") ? "film" : "program";
         static string Ikona(string k) => Typ(k) == "kanal" ? "📺" : Typ(k) == "film" ? "🎬" : "🎵";
         static string Nazwa(string k) => Typ(k) == "program" ? k : k.Substring(2).Trim();
-        static string TypTekst(string k) => Typ(k) == "kanal" ? L.T("Kanał TV · Odtwarzacz Velivo") : Typ(k) == "film" ? L.T("Film · Odtwarzacz Velivo") : L.T("Program");
+        static string TypTekst(string k) => Typ(k) == "kanal" ? L.T("Kanał TV · Odtwarzacz Velivo") : Typ(k) == "film" ? L.T("Film · Odtwarzacz Velivo") : L.T("Dźwięk · program");
 
         // wartość i jej opis (wpis albo ogólne; ogólne puste = domyślne programu)
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
@@ -155,7 +155,7 @@ namespace Velivo
             var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) }; DockPanel.SetDock(chips, Dock.Top); lewa.Children.Add(chips);
             var sortP = new DockPanel { Margin = new Thickness(0, 0, 0, 8) }; var sl0 = T(L.T("Sortuj:"), 12.5, Dim); sl0.VerticalAlignment = VerticalAlignment.Center; sl0.Margin = new Thickness(0, 0, 8, 0); DockPanel.SetDock(sl0, Dock.Left); sortP.Children.Add(sl0);
             var sortC = new ComboBox { ToolTip = L.T("Kolejność listy – to, co teraz gra, jest zawsze na górze. Wybór zapamiętany.") };
-            foreach (var (k, n) in new[] { ("ost", L.T("ostatnio grane")), ("nazwa", L.T("nazwa A–Z")), ("zmiany", L.T("najwięcej zmian")), ("rodzaj", L.T("rodzaj: filmy, kanały, programy")) }) sortC.Items.Add(new ComboBoxItem { Content = n, Tag = k });
+            foreach (var (k, n) in new[] { ("ost", L.T("ostatnio grane")), ("nazwa", L.T("nazwa A–Z")), ("zmiany", L.T("najwięcej zmian")), ("rodzaj", L.T("rodzaj: filmy, kanały, dźwięk")) }) sortC.Items.Add(new ComboBoxItem { Content = n, Tag = k });
             sortC.SelectedItem = sortC.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == sort) ?? sortC.Items[0];
             sortP.Children.Add(sortC); DockPanel.SetDock(sortP, Dock.Top); lewa.Children.Add(sortP);
             var dol = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(dol, Dock.Bottom); lewa.Children.Add(dol);
@@ -178,7 +178,7 @@ namespace Velivo
             {
                 chips.Children.Clear();
                 chips.Children.Add(Chip(L.T("Wszystkie ") + zapisane.Count, typF == null, () => { typF = null; Lewa(); }));
-                foreach (var (t, n) in new[] { ("film", L.T("🎬 Filmy ")), ("kanal", L.T("📺 Kanały ")), ("program", L.T("🎵 Programy ")) }) { var tt = t; chips.Children.Add(Chip(n + zapisane.Keys.Count(k => Typ(k) == tt), typF == tt, () => { typF = tt; Lewa(); })); }
+                foreach (var (t, n) in new[] { ("film", L.T("🎬 Filmy ")), ("kanal", L.T("📺 Kanały ")), ("program", L.T("🎵 Dźwięk ")) }) { var tt = t; chips.Children.Add(Chip(n + zapisane.Keys.Count(k => Typ(k) == tt), typF == tt, () => { typF = tt; Lewa(); })); }
                 lista.Children.Clear();
                 foreach (var kv in Widoczne())
                 {

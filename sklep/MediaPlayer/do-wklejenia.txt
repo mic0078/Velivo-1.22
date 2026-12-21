@@ -188,9 +188,21 @@ voice-over
 game controller
 TV guide
 
-==== ZRZUTY EKRANU – podpisy (Partner Center → Screenshots → Caption) ====
-zrzut-pl-2-kanapa.png: Kanapa – kino przy telewizorze: co leci teraz, Oglądaj dalej, ulubione kanały na żywo, obsługa kontrolerem
-zrzut-en-2-kanapa.png: Couch mode – a living-room cinema: what's on now, Continue watching, live favourite channels, controller ready
+==== ZRZUTY EKRANU – podpisy (Partner Center → Screenshots → Caption), folder obrazy-sklep\zrzuty, 1920×1080 ====
+POLSKI (zrzut-pl-…):
+1 odtwarzacz: Odtwarzacz – wszystko pod ręką: lektor, obraz w obrazie, ulubione, serwer, Kanapa
+2 kanapa: Kanapa – kino przy telewizorze: co leci teraz, Oglądaj dalej, ulubione kanały na żywo, obsługa kontrolerem
+3 telewizja: Telewizja IPTV – program TV, nagrywanie, archiwum, obraz w obrazie
+4 mini-lektor: Pracujesz, a film gra w rogu – tryb mini i lektor czytający napisy naturalnym głosem
+5 biblioteka: Biblioteka filmów – sortowanie, opisy, plakaty, ile obejrzane
+6 pilot: Pilot w telefonie z Androidem – film, telewizja i cały komputer z kanapy
+ENGLISH (zrzut-en-…):
+1 odtwarzacz: Player – everything at hand: reader, picture in picture, favourites, server, Couch mode
+2 kanapa: Couch mode – a living-room cinema: what's on now, Continue watching, live favourite channels, controller ready
+3 telewizja: IPTV – TV guide, recording, catch-up, picture in picture
+4 mini-lektor: Work while the film plays in the corner – mini mode and a reader with a natural voice
+5 biblioteka: Film library – sorting, descriptions, posters, watching progress
+6 pilot: Android phone remote – films, TV and the whole PC from the couch
 
 ==== NOTES FOR CERTIFICATION (Partner Center → Submission options → Additional Testing Information) ====
 Velivo Media Player and IPTV is a desktop (WPF, .NET) media player. No account or sign-in is needed.

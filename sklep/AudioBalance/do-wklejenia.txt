@@ -194,7 +194,7 @@ The app is completely free – no add-ons, no in-app purchases.
 To test: start the app, click "Download and install" in the Velivo Sonic window and accept the UAC prompt (the app restarts itself), then play any audio (e.g. a YouTube video in a browser). The "CHANGE" tile and the desktop widget show the loudness correction; the "No processing / Processing" switch at the top of the main window passes the original sound for comparison.
 
 [Restricted capability justification – runFullTrust]
-Velivo Audio Balance is a classic desktop (Win32/WPF) app: it exchanges audio with its own Velivo Sonic engine through shared memory, shows a notification-area icon and a desktop widget, and can host VST3 plug-ins. This requires full trust; it cannot run in the app container.
+Velivo Audio Balance is a classic Win32 desktop app (WPF, .NET) packaged as MSIX. Full trust is needed to: exchange live audio with its own Velivo Sonic audio engine (APO) through shared memory, show a notification-area icon and a desktop widget, load VST3 plug-ins chosen by the user, and start with Windows through the declared startup task. All audio is processed locally; nothing is sent anywhere.
 
 [Support contact]
 (wpisz adres e-mail albo stronę wsparcia)

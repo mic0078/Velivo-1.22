@@ -1,34 +1,35 @@
-==== WERSJA WSTĘPNA (TEST) – do sprawdzenia przed wysyłką (np. połączenia VPN, serwer domowy) ====
-
-==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
+==== ENGLISH – paste in Partner Center → Properties → Privacy policy → Provide privacy policy text ====
 
 Privacy Policy – Velivo Messenger
 Publisher: Velivo Labs - MichAel
-Effective date: 15 December 2026
+Effective date: 21 December 2026
 
 About Velivo Labs
-Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 26 years. Because of my health, I now create software out of passion, as a hobby, not as a business: I knew exactly what was missing, so I started writing the programs I needed myself – including a phone app for people with poor eyesight – and Velivo grew into a family of apps – Velivo Glucose Monitor, Velivo Messenger, Velivo Clipboard, Velivo Audio Balance and others. They all follow the same rule: your data belongs to you and stays on your own devices.
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 28 years. Because of my health, I now create software out of passion, as a hobby, not as a business – programs I need myself. Velivo grew into a family of apps (Velivo Glucose Monitor, Velivo Messenger, Velivo Clipboard, Velivo Audio Balance and others) with one rule: your data belongs to you and stays on your own devices.
 
 1. Summary
-Velivo Messenger does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Your data stays on your own devices.
+Velivo Messenger does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Velivo Labs never receives your messages, files, contacts or any other data.
 
-2. Information the app processes
-• End-to-end encryption – keys only on your devices
-• Your home server – no third-party servers
-• Files and voice notes – like in popular messengers
-• Video calls – at home and away
-• Remote help – share your screen and help family
-• Chat bubbles – your chat always at hand
-App settings are stored only on your computer, in your Windows user profile.
+2. Information the app processes and where it goes
+• Messages, files, voice notes, photos and videos you send – encrypted on your device and delivered only to the person you write to. At home they go directly over your home network.
+• Away from home they go through a computer you choose yourself – usually your own computer at home that acts as your server. Messages for people who are offline wait there, encrypted, until they connect, and are then deleted (you set how long, 7–365 days).
+• Video and voice calls – directly between the devices, or through your own home server when a direct connection is not possible. Never through Velivo Labs or third-party call servers.
+• Contacts – only people you add yourself (in your home network, or by sending them your own link). Stored on your devices and on your own server.
+• Your name and profile photo – shown to your contacts only.
+• Remote help – your screen is shared only during a call, only after you agree, and the other person can control it only after a second agreement; it stops when you end it.
+• Settings and chat history – stored only on your computer, in your Windows user profile.
 
-3. Information shared with third parties
-None. The app does not send any data to the internet, and Velivo does not receive a copy of any of your data.
+3. Connections to other services
+• api.ipify.org – to learn your home's public internet address, so your phone can reach your home server when you are away. Only the request itself is sent (no messages, no contacts).
+• Your home router (UPnP) – the app may ask your router to open its port, so that calls away from home work.
+• A location you choose to send opens a Google Maps link only if the recipient clicks it.
+No other services are contacted. There are no advertising, analytics or crash-reporting services.
 
 4. Data security
-The app works only on your computer and your drives. Nothing is sent to Velivo or anyone else.
+Messages and files are encrypted in transit between your devices – the keys stay on your devices. Waiting messages and an optional backup of your contacts and chats are kept only on the server you chose – your own computer, not Velivo Labs.
 
 5. Your choices
-You can delete all data at any time by uninstalling the app; the uninstaller offers to remove the app's data.
+You decide who becomes your contact and which computer is your server. You can delete a chat, a contact, or all data at any time; uninstalling the app removes it together with its data.
 
 6. Children
 The app is not directed at children under 13 and does not knowingly collect information from them.
@@ -42,33 +43,36 @@ Questions about privacy: through the Velivo project page on GitHub (github.com/m
 
 ==== POLSKI ====
 
-Polityka prywatności – Velivo Messenger
+Polityka prywatności – Velivo Messenger (Velivo Komunikator)
 Wydawca: Velivo Labs - MichAel
-Obowiązuje od: 15 grudnia 2026
+Obowiązuje od: 21 grudnia 2026
 
 O Velivo Labs
-Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 26 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku: wiedziałem, czego brakuje, więc zacząłem pisać programy, których sam potrzebowałem – także aplikację na telefon dla osób słabo widzących – i tak powstała rodzina aplikacji Velivo – Velivo Glucose Monitor, Velivo Messenger, Velivo Schowek, Velivo Audio Balance i inne. Wszystkie mają tę samą zasadę: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 28 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku – takie, których sam potrzebuję. Tak powstała rodzina aplikacji Velivo (Velivo Glucose Monitor, Velivo Komunikator, Velivo Schowek, Velivo Audio Balance i inne) z jedną zasadą: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
 
 1. W skrócie
-Velivo Messenger nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Twoje dane zostają na Twoich urządzeniach.
+Velivo Komunikator nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Velivo Labs nigdy nie dostaje Twoich wiadomości, plików, kontaktów ani żadnych innych danych.
 
-2. Jakie dane przetwarza program
-• Szyfrowanie end-to-end – klucze tylko na Twoich urządzeniach
-• Twój serwer domowy – bez serwerów obcych firm
-• Pliki i głosówki – jak w znanych komunikatorach
-• Rozmowy wideo – w domu i poza domem
-• Pomoc zdalna – pokaż ekran i pomóż bliskim
-• Bąbelki rozmów – rozmowa zawsze pod ręką
-Ustawienia programu są zapisywane tylko na Twoim komputerze, w profilu użytkownika Windows.
+2. Jakie dane przetwarza program i dokąd trafiają
+• Wiadomości, pliki, głosówki, zdjęcia i filmy, które wysyłasz – szyfrowane na Twoim urządzeniu i dostarczane tylko do osoby, do której piszesz. W domu idą prosto przez sieć domową.
+• Poza domem idą przez komputer, który sam wybierasz – zwykle Twój komputer w domu, który jest Twoim serwerem. Wiadomości dla osób niepołączonych czekają tam zaszyfrowane, aż się połączą, i są potem usuwane (czas ustawiasz sam: 7–365 dni).
+• Rozmowy wideo i głosowe – prosto między urządzeniami albo przez Twój serwer domowy, gdy bezpośrednie połączenie nie jest możliwe. Nigdy przez Velivo Labs ani cudze serwery rozmów.
+• Kontakty – tylko osoby, które sam dodasz (w sieci domowej albo wysyłając im swój link). Zapisane na Twoich urządzeniach i na Twoim serwerze.
+• Twoje imię i zdjęcie profilowe – widzą je tylko Twoje kontakty.
+• Pomoc zdalna – ekran jest udostępniany tylko w czasie rozmowy, tylko po Twojej zgodzie, a sterowanie dopiero po drugiej zgodzie; kończy się, gdy je zakończysz.
+• Ustawienia i historia rozmów – tylko na Twoim komputerze, w profilu użytkownika Windows.
 
-3. Udostępnianie danych innym
-Brak. Program nie wysyła żadnych danych do internetu, a Velivo nie otrzymuje kopii żadnych Twoich danych.
+3. Połączenia z innymi usługami
+• api.ipify.org – żeby poznać publiczny adres internetowy Twojego domu, dzięki czemu telefon poza domem trafi do Twojego serwera. Wysyłane jest tylko samo zapytanie (bez wiadomości i kontaktów).
+• Twój router domowy (UPnP) – program może poprosić router o otwarcie portu, żeby działały rozmowy poza domem.
+• Wysłana przez Ciebie lokalizacja otwiera link Google Maps tylko wtedy, gdy odbiorca go kliknie.
+Program nie łączy się z żadnymi innymi usługami. Nie ma usług reklamowych, analitycznych ani raportowania błędów.
 
 4. Bezpieczeństwo
-Program działa tylko na Twoim komputerze i Twoich dyskach. Nic nie jest wysyłane do Velivo ani nikomu innemu.
+Wiadomości i pliki są szyfrowane w drodze między Twoimi urządzeniami – klucze zostają na Twoich urządzeniach. Czekające wiadomości i kopia kontaktów i rozmów (gdy z niej korzystasz) są tylko na serwerze, który wybrałeś – na Twoim komputerze, nie u Velivo Labs.
 
 5. Twoje wybory
-Wszystkie dane usuniesz, odinstalowując program – deinstalator pyta o usunięcie danych.
+Ty decydujesz, kto zostaje Twoim kontaktem i który komputer jest Twoim serwerem. W każdej chwili możesz usunąć rozmowę, kontakt albo wszystkie dane; odinstalowanie programu usuwa go razem z danymi.
 
 6. Dzieci
 Program nie jest przeznaczony dla dzieci poniżej 13 lat i świadomie nie zbiera ich danych.

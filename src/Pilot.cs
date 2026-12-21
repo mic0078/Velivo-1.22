@@ -32,6 +32,12 @@ namespace Velivo
             {
                 try { PilotGuide(pkt.id, cmd); } catch (Exception ex) { App.LogError(ex); }
             }
+            else if (cmd.op == "media")   // 🎬 telefon otworzył Jellyfin - adres i klucz z tego komputera, sam (sparowany telefon)
+            {
+                LanPeerInfo p; try { _lanPeers.TryGetValue(pkt.id, out p); } catch (Exception) { p = null; }
+                if (p != null) SendMediaConfToPhone(p, true);
+                return;
+            }
             else if (cmd.to == _lanId && (cmd.op ?? "").StartsWith("pc-"))   // 🖱 sterowanie komputerem (mysz, pisanie, głośność, wyłącz…) - odtwarzacz nie musi być otwarty
             {
                 try { PilotPc(cmd, pkt.id); } catch (Exception ex) { App.LogError(ex); }

@@ -619,16 +619,18 @@ try { if (C.dark && window === window.top && /^https?:$/.test(location.protocol)
             }
         }
 
-        async void SendMediaConfToPhone(LanPeerInfo peer)
+        // samJf: telefon sam poprosił (otwarcie Jellyfin, sparowany - zaufany) - tylko Jellyfin, bez pytania i bez komunikatów
+        async void SendMediaConfToPhone(LanPeerInfo peer, bool samJf = false)
         {
             if (_lanTx == null || _lanEncryptionKey == null) return;
             var jc = LoadJellyfinConf();
-            var tv = MediaTvLists();
+            if (samJf && jc == null) return;
+            var tv = samJf ? new List<Dictionary<string, string>>() : MediaTvLists();
             if (jc == null && tv.Count == 0) { ShowToast(L.En ? "No Jellyfin or TV lists set up on this computer." : "Na tym komputerze nie ma ustawionego Jellyfin ani list TV.", null); return; }
             var ask = (L.En ? "Send to " : "Wysłać do ") + peer.Device + ":\n\n" + (jc != null ? "• Jellyfin (" + jc.Url + ")\n" : "") +
                       (tv.Count > 0 ? (L.En ? "• TV channel lists: " : "• listy kanałów TV: ") + tv.Count + "\n" : "") +
                       (L.En ? "\nThe addresses may contain your private keys – they go encrypted, only to this phone, which asks before saving." : "\nAdresy mogą zawierać Twoje prywatne klucze – idą zaszyfrowane, tylko do tego telefonu, który zapyta przed zapisem.");
-            if (MessageBox.Show(this, ask, "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (!samJf && MessageBox.Show(this, ask, "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             LanStatePacket Build()
             {
                 var payload = new Dictionary<string, object> { ["to"] = peer.Id };
@@ -647,6 +649,7 @@ try { if (C.dark && window === window.top && /^https?:$/.test(location.protocol)
                 pk = Build();
             }
             LanSend(pk);
+            if (samJf) return;
             ShowToast((L.En ? "🎬 Sent to " : "🎬 Wysłano do: ") + peer.Device, null);
             foreach (var d in big)   // telefon rozpoznaje nazwe Velivo-TV-*.m3u i dodaje liste do Telewizji
             {

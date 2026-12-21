@@ -606,4 +606,5 @@
     <string name="sc_app">Inna aplikacja…</string>
     <string name="sc_remove">Usuń skrót</string>
     <string name="mixed_empty">Nic tu jeszcze nie ma</string>
+    <string name="jf_from_pc">Pobieram ustawienia Jellyfin z komputera…</string>
 </resources>

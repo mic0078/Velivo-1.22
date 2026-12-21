@@ -2490,8 +2490,14 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // ---------- 🎬 Biblioteka (Jellyfin) ----------
     // 🏠 w sieci domowej - adres domowy od razu; 🌍 poza domem - adres internetowy po zgodzie (raz albo zawsze)
-    private fun showLibrary() {
-        val c = Jelly.conf(passwords) ?: return setupJellyfin { showLibrary() }
+    private fun showLibrary(czekal: Boolean = false) {
+        // 🎬 adres i klucz Jellyfin sam z komputera (sparowany telefon, Velivo / Odtwarzacz na komputerze) - bez wpisywania; przyjdą w tle
+        if (!czekal) startLan(true)   // jak Pilot - sieć domowa z komputerem
+        val prosba = !czekal && lan.sendPilot("*", "media")
+        val c = Jelly.conf(passwords) ?: run {
+            if (prosba) { toast(getString(R.string.jf_from_pc)); idle.postDelayed({ showLibrary(true) }, 4000); return }
+            return setupJellyfin { showLibrary() }
+        }
         Thread {
             val home = Jelly.homeReachable(c)
             runOnUiThread {
@@ -3034,6 +3040,17 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             else (if (home(u)) getString(R.string.media_home) else getString(R.string.media_net)) + ": " + runCatching { android.net.Uri.parse(u).host }.getOrNull().orEmpty()
         val cur = Jelly.conf(passwords)
         val jUrl = jf?.optString("url")?.trimEnd('/').orEmpty(); val jfKey = jf?.optString("key").orEmpty()
+        // 🎬 sam Jellyfin z komputera (telefon poprosił przy otwarciu) - zapis bez pytania; ten sam serwer i klucz - bez zmian (zostaje użytkownik i adres internetowy)
+        if ((tv?.length() ?: 0) == 0 && jUrl.isNotEmpty() && jfKey.isNotEmpty()) {
+            val u = Jelly.norm(jUrl)
+            when {
+                cur == null || cur.key != jfKey -> Jelly.save(passwords, Jelly.Conf(u, jfKey, ""))   // inny serwer albo klucz - użytkownik wybierze się sam (pierwszy z serwera)
+                Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u -> {}   // nic nowego
+                homeAddr(u) -> Jelly.save(passwords, Jelly.Conf(u, jfKey, cur.user, cur.net))   // ten sam serwer pod nowym adresem domowym
+                else -> Jelly.save(passwords, Jelly.Conf(cur.url, jfKey, cur.user, u))   // adres internetowy tego samego serwera
+            }
+            return
+        }
         // Jellyfin: adres domowy i internetowy tego samego serwera łączone same (🏠 + 🌍), bez pytania
         val jHome = home(jUrl)
         val homeUrl = if (jHome || cur == null || !home(cur.url)) jUrl else cur.url

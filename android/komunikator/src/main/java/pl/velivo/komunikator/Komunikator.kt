@@ -134,7 +134,8 @@ class Komunikator private constructor(private val ctx: Context, private val devi
 
     // ☁ kopia na moich serwerach (jak WhatsApp): kontakty z kluczami, rozmowy i ustawienia same idą na każdy mój serwer - najwyżej co 30 min po zmianie;
     // nowy / wyczyszczony telefon: ♻ Przywróć z serwera → właściciel serwera potwierdza „Tak” → wraca to samo konto, kontakty i rozmowy (bez kodów i haseł).
-    // Serwer to komputer właściciela - kopię może odczytać (jak serwer WhatsApp przy kopii bez szyfrowania); pliki z rozmów (zdjęcia, filmy) nie wchodzą.
+    // 🔐 kopia zaszyfrowana kluczem z numeru i PIN-u (PBKDF2, inna sól niż sprawdzian PIN-u na serwerze) - administrator serwera jej nie odczyta;
+    // bez numeru i PIN-u kopia nie idzie na serwer (wybór właściciela 2026-12-21). Pliki z rozmów (zdjęcia, filmy) nie wchodzą.
     @Volatile private var backupPlanned = false
     val serverBackupAt get() = prefs.getLong("kopia-serwer", 0L)
     private fun serverBackupSoon() {
@@ -149,14 +150,19 @@ class Komunikator private constructor(private val ctx: Context, private val devi
     private fun pinOf(login: String, pin: String) = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         .generateSecret(javax.crypto.spec.PBEKeySpec(pin.trim().toCharArray(), "velivo-pin\n$login".toByteArray(Charsets.UTF_8), 100000, 256)).encoded.joinToString("") { "%02x".format(it) }
     val loginNr get() = open(prefs.getString("login-nr", null)) ?: ""
+    private fun kopiaKey(login: String, pin: String) = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(javax.crypto.spec.PBEKeySpec(pin.trim().toCharArray(), "velivo-kopia\n$login".toByteArray(Charsets.UTF_8), 200000, 256)).encoded
+    private val KOPIA_PIN = "VELIVO-KOPIA-PIN1\n".toByteArray(Charsets.UTF_8)
+    val kopiaZPinem get() = prefs.getString("login-k", null) != null   // numer i PIN ustawione w tej wersji - kopia może iść na serwer
     fun setLogin(nr: String, pin: String): Boolean {
         if (nr.count { it.isDigit() } < 8 || pin.trim().length < 4) return false
-        val l = loginOf(nr); prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", l).putString("login-v", pinOf(l, pin)).apply()
+        val l = loginOf(nr); prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", l).putString("login-v", pinOf(l, pin)).putString("login-k", seal(b64(kopiaKey(l, pin)))).apply()
         Thread { serverBackup() }.start(); return true
     }
-    // wynik: liczba serwerów, które przyjęły kopię
+    // wynik: liczba serwerów, które przyjęły kopię; -1 - brak numeru i PIN-u (kopia nie idzie na serwer)
     fun serverBackup(): Int {
-        val data = runCatching { java.io.ByteArrayOutputStream().also { bo -> java.util.zip.GZIPOutputStream(bo).use { it.write(export().toByteArray(Charsets.UTF_8)) } }.toByteArray() }.getOrNull() ?: return 0
+        val kk = open(prefs.getString("login-k", null))?.let { unb64(it) }?.takeIf { it.size == 32 } ?: return -1
+        val data = runCatching { KOPIA_PIN + gcm(kk, java.io.ByteArrayOutputStream().also { bo -> java.util.zip.GZIPOutputStream(bo).use { it.write(export().toByteArray(Charsets.UTF_8)) } }.toByteArray()) }.getOrNull() ?: return 0
         val servers = synchronized(this) { contacts.filter { it.relay != null && !it.isGroup } }
         val ok = java.util.concurrent.atomic.AtomicInteger(); val left = java.util.concurrent.CountDownLatch(servers.size)
         servers.forEach { r -> Thread { try { runCatching { relayConnect(r, "backup")?.use { f ->
@@ -215,7 +221,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
                 val relay = Contact(r.optString("relay"), clean(r.optString("relayName")).ifEmpty { "Velivo" }, agree(kp, rPub, "velivo-prosba", myPub, rPub), "", clean(r.optString("relayName")), false, r.optString("relayAddr").takeIf { ':' in it } ?: hp)
                 if (relay.id.length != 32) continue
                 synchronized(this) { if (contact(relay.id) == null) contacts.add(relay) }
-                prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", lg).putString("login-v", pv).apply()
+                prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", lg).putString("login-v", pv).putString("login-k", seal(b64(kopiaKey(lg, pin)))).apply()
                 saveContacts(); announce(); main.post { onChange() }
                 Thread { serverBackup() }.start()
                 return "ok"
@@ -229,7 +235,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
     fun wipeServerData(): Int {
         val rs = synchronized(this) { contacts.filter { it.relay != null && !it.isGroup } }
         rs.forEach { hidden(it, WIPE) }
-        prefs.edit().remove("login-nr").remove("login-l").remove("login-v").remove("kopia-serwer").apply()
+        prefs.edit().remove("login-nr").remove("login-l").remove("login-v").remove("login-k").remove("kopia-serwer").apply()
         return rs.size
     }
     // 🔎 znajomy po numerze: pytanie do moich serwerów; znaleziony - oboje dostajecie siebie nawzajem (prośba o kontakt), nie - odpowiedź serwera w rozmowie z nim
@@ -258,9 +264,12 @@ class Komunikator private constructor(private val ctx: Context, private val devi
                 if (txt == "later") return if (pl) "Za dużo prób – spróbuj za godzinę" else "Too many tries – try again in an hour"
                 if (txt == "none") { none.add(hp); if (none.size == hosts.size) return if (lg.isNotEmpty()) (if (pl) "Serwer nie zna tego numeru – na starym telefonie ustaw numer i PIN (💾 Kopia i przywracanie) albo zostaw numer pusty i poproś właściciela serwera o potwierdzenie" else "The server does not know this number – set the number and PIN on the old phone (💾 Backup and restore) or leave the number empty and ask the server owner to confirm") else if (pl) "Na serwerze nie ma jeszcze kopii tego konta (stary telefon musiał mieć nowy Komunikator i choć raz połączyć się z serwerem)" else "The server has no backup of this account yet (the old phone needed the new Messenger and to connect to the server at least once)"; continue }
                 if (txt == "wait") continue
-                val json = runCatching { String(java.util.zip.GZIPInputStream(r.inputStream()).readBytes(), Charsets.UTF_8) }.getOrNull() ?: continue
+                val enc = r.size > KOPIA_PIN.size && r.copyOfRange(0, KOPIA_PIN.size).contentEquals(KOPIA_PIN)
+                if (enc && lg.isEmpty()) return if (pl) "Kopia jest zaszyfrowana – wpisz swój numer i PIN" else "The backup is encrypted – enter your number and PIN"
+                val gz = if (enc) runCatching { ungcm(kopiaKey(lg, pin), r.copyOfRange(KOPIA_PIN.size, r.size)) }.getOrNull() ?: return (if (pl) "Ten PIN nie otwiera kopii" else "This PIN does not open the backup") else r   // dawna kopia bez szyfrowania - jak dotąd
+                val json = runCatching { String(java.util.zip.GZIPInputStream(gz.inputStream()).readBytes(), Charsets.UTF_8) }.getOrNull() ?: continue
                 if (JSONObject(json).optString("cid").length != 32) continue
-                wipe(); import(json); if (lg.isNotEmpty()) prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", lg).putString("login-v", pv).apply()
+                wipe(); import(json); if (lg.isNotEmpty()) prefs.edit().putString("login-nr", seal(nr.trim())).putString("login-l", lg).putString("login-v", pv).putString("login-k", seal(b64(kopiaKey(lg, pin)))).apply()
                 listen(); announce(); serverBackupSoon()
                 return "ok"
             }
@@ -2522,19 +2531,19 @@ class KomunikatorOkno(private val a: Activity, private val k: Komunikator, priva
     private fun backupMenu() {
         val at = k.serverBackupAt
         val items = arrayOf("🔐 " + t("Numer i PIN do nowego telefonu: ", "Number and PIN for a new phone: ") + (k.loginNr.ifEmpty { t("nieustawione – stuknij", "not set – tap") }),
-            "☁ " + t("Kopia na moich serwerach: ", "Backup on my servers: ") + (if (at > 0) java.text.SimpleDateFormat("d.MM HH:mm", Locale.ROOT).format(java.util.Date(at)) + t(" (sama, co 30 min) – stuknij: teraz", " (automatic, every 30 min) – tap: now") else t("jeszcze nie – stuknij: teraz", "not yet – tap: now")),
+            "☁ " + t("Kopia na moich serwerach: ", "Backup on my servers: ") + (if (!k.kopiaZPinem) t("wymaga numeru i PIN-u (szyfrowana PIN-em)", "needs your number and PIN (encrypted with your PIN)") else if (at > 0) java.text.SimpleDateFormat("d.MM HH:mm", Locale.ROOT).format(java.util.Date(at)) + t(" (sama, co 30 min) – stuknij: teraz", " (automatic, every 30 min) – tap: now") else t("jeszcze nie – stuknij: teraz", "not yet – tap: now")),
             "♻ " + t("Przywróć z serwera (nowy albo wyczyszczony telefon)…", "Restore from the server (new or reset phone)…"),
             "💾 " + t("Zapisz kopię do pliku (telefon, Google Drive)…", "Save a backup file (phone, Google Drive)…"),
             "📥 " + t("Przywróć z pliku kopii…", "Restore from a backup file…"), "🗑 " + t("Usuń moje dane z serwerów…", "Delete my data from the servers…"), "ℹ " + t("Jak to działa?", "How does it work?"))
         // bez setMessage - Android przy tekście chowa listę (było puste okienko z samym opisem)
-        val info = t("Kontakty, rozmowy i ustawienia same idą na Twoje serwery. Nowy telefon: ♻ Przywróć z serwera – wpisz swój numer i PIN i wszystko wraca (bez numeru – właściciel serwera klika „Tak”). Zdjęcia i filmy z rozmów nie wchodzą do kopii.",
-                "Contacts, chats and settings go to your servers automatically. New phone: ♻ Restore from the server – enter your number and PIN and everything comes back (without a number – the server owner clicks “Yes”). Photos and videos from chats are not in the backup.")
+        val info = t("Kontakty, rozmowy i ustawienia same idą na Twoje serwery. Nowy telefon: ♻ Przywróć z serwera – wpisz swój numer i PIN i wszystko wraca. Kopia jest zaszyfrowana Twoim PIN-em – administrator serwera jej nie odczyta (im dłuższy PIN, tym bezpieczniej). Zdjęcia i filmy z rozmów nie wchodzą do kopii.",
+                "Contacts, chats and settings go to your servers automatically. New phone: ♻ Restore from the server – enter your number and PIN and everything comes back. The backup is encrypted with your PIN – the server administrator cannot read it (the longer the PIN, the safer). Photos and videos from chats are not in the backup.")
         Dlg().setTitle("💾 " + t("Kopia i przywracanie", "Backup and restore"))
             .setItems(items) { _, i ->
             when (i) {
                 0 -> loginSetup()
                 1 -> { Toast.makeText(a, t("☁ Wysyłam kopię…", "☁ Sending the backup…"), Toast.LENGTH_SHORT).show()
-                    Thread { val n = k.serverBackup(); a.runOnUiThread { Toast.makeText(a, if (n > 0) t("☁ Kopia na serwerach: ", "☁ Backup on servers: ") + n else t("☁ Żaden serwer nie przyjął kopii – serwer wyłączony albo bez nowego Velivo", "☁ No server took the backup – server off or without the new Velivo"), Toast.LENGTH_LONG).show() } }.start() }
+                    Thread { val n = k.serverBackup(); a.runOnUiThread { Toast.makeText(a, if (n == -1) t("🔐 Najpierw ustaw numer i PIN (pierwsza pozycja) – kopia na serwerze jest szyfrowana Twoim PIN-em", "🔐 Set your number and PIN first (first item) – the backup on the server is encrypted with your PIN") else if (n > 0) t("☁ Kopia na serwerach: ", "☁ Backup on servers: ") + n else t("☁ Żaden serwer nie przyjął kopii – serwer wyłączony albo bez nowego Velivo", "☁ No server took the backup – server off or without the new Velivo"), Toast.LENGTH_LONG).show() } }.start() }
                 2 -> restoreAccount()
                 3 -> password(true) { p -> backupPass = p
                     runCatching { a.startActivityForResult(android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/octet-stream")

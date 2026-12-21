@@ -157,20 +157,6 @@ namespace Velivo
             }
             catch (Exception ex) { App.LogError(ex); }
         }
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-        // ⏯ jeden przycisk: pauza / wznowienie w Odtwarzaczu Velivo, który ma otwarty film; gdy działa kilka programów Velivo z odtwarzaczem,
-        //    potok łączy z dowolnym – „pusta odpowiedź” = ten program nic nie gra, próba z następnym (do 4); żaden nie gra – klawisz multimediów Windows
-        async void OdtwarzajPauza()
-        {
-            try
-            {
-                string wyn = null;
-                for (int i = 0; i < 4 && wyn != "ok"; i++) { wyn = await System.Threading.Tasks.Task.Run(() => Odtwarzacz("pilot\u001fplay\u001f\u001f0")); if (wyn == null) break; if (wyn != "ok") await System.Threading.Tasks.Task.Delay(120); }
-                if (wyn != "ok") { keybd_event(0xB3, 0, 0, UIntPtr.Zero); keybd_event(0xB3, 0, 2, UIntPtr.Zero); }
-                App.LogInfo("⏯ Odtwarzaj / pauza: " + (wyn == "ok" ? "Odtwarzacz Velivo" : wyn == null ? "Velivo nie odpowiada – klawisz multimediów" : "w Velivo nic nie gra – klawisz multimediów"));
-            }
-            catch (Exception ex) { App.LogError(ex); }
-        }
 
         Window zapWin;
         void OknoZapisanych()
@@ -369,7 +355,6 @@ namespace Velivo
             var zap = Mk(L.T("＋ Zapisz to, co teraz gra"), () => { if (zrodlo == null) { MessageBox.Show(o, L.T("Nic teraz nie gra – włącz film, kanał albo muzykę."), "Velivo Audio Balance"); return; } ZapiszTerazGra(); if (zrodlo != null) { wyb = zrodlo; ogolne = false; } Calosc(); }, L.T("Wszystkie obecne ustawienia dźwięku zapisane dla filmu, kanału albo programu, który teraz gra."));
             dol.Children.Add(zap);
             dol.Children.Add(Mk(L.T("⚙ Ustawienia ogólne"), () => { ogolne = true; Calosc(); }, L.T("Ustawienia dla wszystkiego, co nie ma własnych.")));
-            dol.Children.Add(Mk(L.T("⏯ Odtwarzaj / pauza"), () => OdtwarzajPauza(), L.T("Jednym przyciskiem: zatrzymuje albo wznawia to, co gra – Odtwarzacz Velivo, a inne programy (muzyka, przeglądarka) klawiszem multimediów Windows.")));
             zapOdswiez = () => { if (wyb == null && zrodlo != null && zapisane.ContainsKey(zrodlo)) { wyb = zrodlo; ogolne = false; } Calosc(); };
             Calosc();
             o.Content = g; Pamietaj(o, "zapisane", true); o.Show();

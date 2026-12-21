@@ -562,8 +562,6 @@ namespace Velivo
             { "🤖 dobiera FULL AUTO", "🤖 FULL AUTO chooses" },
             { "Kliknij – ustawienia. Dźwięk z programu – odtwarzasz go w tym programie.", "Click – settings. Sound from an app – play it in that app." },
             { "Kliknij – ustawienia · dwuklik – odtwórz w Odtwarzaczu Velivo", "Click – settings · double-click – play in Velivo Player" },
-            { "⏯ Odtwarzaj / pauza", "⏯ Play / pause" },
-            { "Jednym przyciskiem: zatrzymuje albo wznawia to, co gra – Odtwarzacz Velivo, a inne programy (muzyka, przeglądarka) klawiszem multimediów Windows.", "One button: pauses or resumes what is playing – Velivo Player, other apps (music, browser) with the Windows media key." },
             { " – to dźwięk z programu. Włącz go w tym programie, a ustawienia wrócą same.", " – this is sound from an app. Start it in that app and the settings come back by themselves." },
             { "Odtwarzacz Velivo nie odpowiada – uruchom Velivo albo Velivo Odtwarzacz (najnowsza wersja).", "Velivo Player is not responding – start Velivo or Velivo Player (latest version)." },
             { "Nie znalazłem w Odtwarzaczu Velivo: ", "Not found in Velivo Player: " },

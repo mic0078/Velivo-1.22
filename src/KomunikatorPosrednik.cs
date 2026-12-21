@@ -1033,6 +1033,13 @@ namespace Velivo
             _komUpTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             _komUpTimer.Tick += (s, e) => KomUpCheck();
             _komUpTimer.Start();
+            // 📶 zmiana sieci (Wi-Fi ↔ dane komórkowe, inny hotspot): stare połączenie z serwerem jest martwe, a odczyt czekałby do 150 s - zamykamy je od razu i łączymy na nowo
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (s, e) => Dispatcher.BeginInvoke(new Action(async () =>
+            {
+                await Task.Delay(3000);   // nowa sieć dostaje adres po chwili
+                var u = _komUp; if (u != null) { _komUp = null; try { u.Fs.Dispose(); } catch (Exception) { } App.LogInfo("Komunikator: zmiana sieci – łączę z serwerem od nowa"); await Task.Delay(1500); }   // stary wątek połączenia kończy się po zamknięciu - dopiero wtedy nowe
+                KomUpCheck();
+            }));
             Dispatcher.BeginInvoke(new Action(KomUpCheck), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 

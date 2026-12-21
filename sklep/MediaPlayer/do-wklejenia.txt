@@ -28,8 +28,11 @@ Każdy z 16 przycisków kontrolera (A, B, X, Y, krzyżak, LB, RB, LT, RT, Menu, 
 TELEWIZJA IPTV
 Twoje własne listy kanałów (M3U) i program TV (EPG / XMLTV): co teraz leci i co następnie, ulubione, grupy, historia kanałów i powrót do poprzedniego. Archiwum – oglądanie od początku programu, gdy dostawca je udostępnia. Nagrywanie jednym kliknięciem albo z programu TV, z zapasem przed i po audycji – a w tym czasie możesz oglądać inny kanał. Obraz w obrazie (PiP): drugi kanał lub film w okienku, które przesuwasz i powiększasz; klik zamienia je z głównym obrazem. Program nie zawiera żadnych kanałów – wczytujesz listy od swojego dostawcy.
 
+JELLYFIN – PEŁNE POŁĄCZENIE
+Velivo łączy się z Twoim serwerem Jellyfin (także z kilkoma naraz) i gra oryginalny plik – bez przekodowania, w pełnej jakości, bo własne kodeki otworzą każdy format. Wystarczy adres (bez „http://”) i klucz API – klucz wczytasz nawet z pliku, jest zapisany zaszyfrowany. Opisy, plakaty, oceny, gatunki i obsada trafiają do własnej bazy Velivo, więc biblioteka działa także przy wyłączonym serwerze. Nowe filmy dopisują się same (co godzinę, co 6 godzin albo raz dziennie), a filmy usunięte z Jellyfin Velivo pokazuje do decyzji. Lektor czyta napisy filmu prosto z Jellyfin. Brakujący opis wyszukasz w sieci przez Jellyfin (TMDb, OMDb) – poprawka trafia też do Jellyfin. Film usuniesz z serwera z poziomu Velivo (klucz administratora). Ustawienia Jellyfin same przechodzą na Twoje inne komputery i do Pilota w telefonie – nic nie wpisujesz drugi raz.
+
 BIBLIOTEKA FILMÓW I SERWERY
-Biblioteka z plakatami, opisami, ocenami i gatunkami, „Oglądaj dalej”, ulubione, losowanie filmu. Jellyfin – także kilka serwerów naraz, z samym odświeżaniem biblioteki. Velivo Serwer filmów – Twoja biblioteka z domowego komputera także poza domem, połączenie szyfrowane. Filmy z innych Twoich komputerów w sieci domowej.
+Biblioteka z plakatami, opisami, ocenami i gatunkami, „Oglądaj dalej”, ulubione, losowanie filmu. Velivo Serwer filmów – Twoja biblioteka z domowego komputera także poza domem, połączenie szyfrowane. Filmy z innych Twoich komputerów w sieci domowej.
 
 OGLĄDANIE RAZEM NA DWÓCH KOMPUTERACH
 „Oglądaj razem z…”: film startuje jednocześnie na Twoim drugim komputerze w domu – pauza i przewijanie na jednym dzieje się też na drugim. „Odtwórz na…”: jednym kliknięciem wysyłasz film na drugi komputer, np. ten przy telewizorze. Biblioteka drugiego komputera jest widoczna tutaj – oglądasz bez kopiowania plików. Połączenie szyfrowane, tylko między Twoimi sparowanymi komputerami.
@@ -67,7 +70,7 @@ Nagrywanie kanałów z zapasem przed i po audycji, także z programu TV
 Obraz w obrazie (PiP) – drugi kanał lub film w przesuwanym okienku
 Oglądanie razem na dwóch komputerach – pauza i przewijanie na obu naraz; „Odtwórz na” drugim komputerze
 Pilot w telefonie z Androidem – sterowanie oraz listy filmów i kanałów
-Jellyfin – kilka serwerów naraz, biblioteka odświeża się sama
+Jellyfin – oryginalny plik bez przekodowania, kilka serwerów, opisy działają bez serwera, odświeża się samo
 Velivo Serwer filmów – Twoja biblioteka z domu także poza domem, szyfrowane połączenie
 Napisy z OpenSubtitles, przesuwanie G / H, samo wyrównanie rozjechanego dźwięku
 Idealnie współpracuje z Velivo Audio Balance – napisy uczą SI mowy, ustawienia dźwięku dla każdego filmu
@@ -116,8 +119,11 @@ Each of the 16 controller buttons (A, B, X, Y, D-pad, LB, RB, LT, RT, Menu, View
 IPTV
 Your own channel lists (M3U) and TV guide (EPG / XMLTV): now and next, favourites, groups, channel history and jump back. Catch-up – watch a programme from the start when your provider offers it. Record with one click or from the TV guide, with margins before and after – and watch another channel meanwhile. Picture in picture (PiP): a second channel or film in a window you can move and resize; click to swap it with the main picture. The app contains no channels – you load lists from your own provider.
 
+JELLYFIN – FULL CONNECTION
+Velivo connects to your Jellyfin server (even several at once) and plays the original file – no transcoding, full quality, because its own codecs open any format. All it needs is the address (no "http://") and an API key – you can even load the key from a file; it is stored encrypted. Descriptions, posters, ratings, genres and cast go into Velivo's own database, so the library works even when the server is off. New films are added by themselves (hourly, every 6 hours or daily), and films removed from Jellyfin are shown for your decision. The reader reads a film's subtitles straight from Jellyfin. Look up a missing description through Jellyfin (TMDb, OMDb) – the fix goes to Jellyfin too. Delete a film from the server from within Velivo (administrator key). Jellyfin settings pass by themselves to your other computers and to the phone remote – nothing to type twice.
+
 FILM LIBRARY AND SERVERS
-A library with posters, descriptions, ratings and genres, Continue watching, favourites, random pick. Jellyfin – even several servers at once, with automatic library refresh. Velivo Film Server – your library from your home PC also away from home, encrypted connection. Films from your other computers on the home network.
+A library with posters, descriptions, ratings and genres, Continue watching, favourites, random pick. Velivo Film Server – your library from your home PC also away from home, encrypted connection. Films from your other computers on the home network.
 
 WATCH TOGETHER ON TWO COMPUTERS
 "Watch together with…": the film starts at the same time on your second computer at home – pause and seek on one happen on the other too. "Play on…": send a film to another computer with one click, e.g. the one by the TV. The other computer's library is visible here – watch without copying files. Encrypted, only between your own paired computers.
@@ -155,7 +161,7 @@ Channel recording with margins before and after, also from the TV guide
 Picture in picture (PiP) – a second channel or film in a movable window
 Watch together on two computers – pause and seek on both at once; "Play on" another computer
 Android phone remote – control plus film and channel lists
-Jellyfin – several servers at once, the library refreshes by itself
+Jellyfin – original file without transcoding, several servers, descriptions work offline, refreshes by itself
 Velivo Film Server – your home library also away from home, encrypted connection
 Subtitles from OpenSubtitles, shift with G / H, drifting audio re-syncs by itself
 Works perfectly with Velivo Audio Balance – subtitles teach its AI speech, sound settings per film

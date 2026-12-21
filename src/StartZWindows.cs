@@ -16,7 +16,7 @@ namespace Velivo
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int dlugosc, char[] nazwa);
         internal static bool Spakowany { get { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE
 #if VELIVO_SKLEP
-        static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => Czekaj(Windows.ApplicationModel.StartupTask.GetAsync(nazwa));
+        static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => Czekaj(Windows.ApplicationModel.StartupTask.GetAsync(nazwa.Replace(" ", "")));   // TaskId bez spacji („Velivo Komunikator” → VelivoKomunikator)
         // wynik operacji Windows bez „await” - .NET Framework 4.8 (Echo Sync) potrzebowałby do niego dodatkowej biblioteki System.Runtime.WindowsRuntime
         static T Czekaj<T>(Windows.Foundation.IAsyncOperation<T> op)
         {

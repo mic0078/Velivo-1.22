@@ -25,20 +25,20 @@ function Materialy {
 # 📦 „Velivo wersje do sklepu\<Program>” (właściciel 2026-12-16: „zawsze jak powiem wersja do sklepu – tu aktualne”): po każdej budowie dla sklepu
 #    ostatnia paczka .msix (starsze usunięte – tylko aktualna), instalator .exe programu z 1.24, opisy i obrazy
 function WersjaDoSklepu {
-    if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy') { return }   # same materiały wstępne (test) - to jeszcze nie wersja do sklepu
+    if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Monitor', 'Privacy') { return }   # same materiały wstępne (test) - to jeszcze nie wersja do sklepu
     $arch = Join-Path (Split-Path $Wydania -Parent) "Velivo wersje do sklepu\$Program"; New-Item -ItemType Directory "$arch\obrazy-sklep" -Force | Out-Null
     $src = Join-Path $Wydania "Sklep\$Program"
     $m = Get-ChildItem "$src\*.msix" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     if ($m) { Get-ChildItem "$arch\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne $m.Name | Remove-Item -Force; Copy-Item $m.FullName $arch -Force }
     else { Write-Host "Brak paczki .msix w $src – zbuduj ją: .\zbuduj-sklep.ps1 -Program $Program" -ForegroundColor Yellow }
-    $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$Program*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$(if ($Program -eq 'Messenger') { 'Komunikator' } else { $Program })*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     if ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $arch -Force }
     if (Test-Path "sklep\$Program\obrazy-sklep") { Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $c = Join-Path "$arch\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $c) -Force | Out-Null; Copy-Item $_.FullName $c -Force } }
     Write-Host "Wersja do sklepu (aktualna): $arch" -ForegroundColor Green
 }
 if ($Materialy) { Materialy; return }
-if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
+if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
 
 $plik = "sklep\$Program\tozsamosc.txt"
 if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }
@@ -57,6 +57,7 @@ if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.cspro
 elseif ($Program -eq 'GlucoseMonitor') { dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Procesor') { dotnet build velivo-procesor\VelivoProcesor.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
+elseif ($Program -eq 'Messenger') { dotnet publish komunikator-windows\VelivoKomunikator.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET 10 dołączony, jak Audio Balance
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
 if ($Program -eq 'Procesor') {   # ⚡ PawnIO (podpisany sterownik: moc AMD, temperatura procesora) – program instaluje go dopiero po „Tak” administratora; bez niego działa plan zasilania i karta NVIDIA

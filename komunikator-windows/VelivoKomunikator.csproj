@@ -19,6 +19,7 @@
     <ApplicationIcon>..\src\komunikator.ico</ApplicationIcon>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- pakiet do Microsoft Store: start z Windows przez zadanie pakietu (src/StartZWindows.cs, sprawdzane w czasie działania) -->
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />

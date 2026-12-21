@@ -19,7 +19,7 @@ namespace Velivo
         [STAThread]
         static void Main(string[] args)
         {
-            bool silent = args.Contains("--autostart");
+            bool silent = args.Contains("--autostart") || StartZWindows.ZAutostartu();   // 🛍 wersja ze sklepu startuje z Windows bez parametru
             using var one = new Mutex(true, MutexName, out bool first);
             if (!first)
             {   // już działa - pokazuje swoje okno

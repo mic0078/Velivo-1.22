@@ -1586,7 +1586,7 @@ namespace Velivo
         DateTime _komFwAsked;
         void KomFirewallCheck()
         {
-            if (!_komRelayOn || DateTime.UtcNow - _komFwAsked < TimeSpan.FromHours(6)) return;
+            if (!_komRelayOn || DateTime.UtcNow - _komFwAsked < TimeSpan.FromHours(6) || StartZWindows.Spakowany) return;   // 🛍 wersja ze sklepu: reguły zapory zakłada Windows z paczki (sklep/Messenger/AppxManifest.xml) – bez pytania o administratora
             int port = _komRelayPort;
             _ = Task.Run(() =>
             {

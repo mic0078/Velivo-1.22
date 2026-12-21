@@ -160,3 +160,6 @@ Velivo Messenger is a private messenger that works between the user's own device
 [Screenshots – folder obrazy-sklep\zrzuty, 1920×1080]
 Polish: zrzut-pl-1 … zrzut-pl-5, English: zrzut-en-1 … zrzut-en-5 (w tej kolejności):
 1 rozmowy · 2 dodawanie znajomych · 3 rozmowy poza domem · 4 panel administratora · 5 funkcje
+
+[Restricted capability justification – runFullTrust]
+Velivo Messenger is a classic desktop app (WPF, .NET 10) packaged as MSIX. runFullTrust is required because it is a standard desktop program: it shows a notification-area icon, starts with Windows through the package StartupTask (the user can turn it off), shows video calls in WebView2, and acts as an optional home server for chats away from home – it listens on TCP/UDP 41918–41919 on the local network and TCP 41920–41929 (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and may ask the user's own router to open the port through UPnP. It connects only to the user's own devices and contacts; there is no server of ours and no account. The only outside request is to api.ipify.org to learn the home's public IP address. Messages and files are encrypted between the users' devices. The app does not request administrator rights. Data is stored only on the device (package-private AppData).

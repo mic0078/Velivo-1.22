@@ -11,14 +11,20 @@ Jedna wersja do wszystkiego (sklep, strona, media społecznościowe) – bez naz
 - **Bez chmury. Bez konta. Bez podglądania.**
 
 ### Krótka reklama
-Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcych firm? Zastanawiasz się, kto jeszcze może je czytać? Velivo Komunikator działa inaczej: Twoim serwerem jest Twój własny komputer w domu. Bez konta, bez chmury, bez reklam – rozmowy zostają u Ciebie i Twoich bliskich. Znajomych dodajesz sam: w domu jednym kliknięciem, a spoza domu wysyłając im swój link „Mój adres”. Proste jak znane komunikatory – i całkowicie prywatne.
+Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcych firm? Zastanawiasz się, kto jeszcze może je czytać? Velivo Komunikator działa inaczej: Twoim serwerem jest Twój własny komputer w domu. Bez konta, bez chmury, bez reklam – rozmowy zostają u Ciebie i Twoich bliskich. Znajomych dodajesz sam: w domu jednym kliknięciem, a spoza domu wysyłając im swój link „Mój adres”. Proste jak znane komunikatory – i całkowicie prywatne. Każda wiadomość jest szyfrowana, a serwerem może opiekować się zaufana osoba z rodziny – administrator z panelem zabezpieczonym kluczem sprzętowym albo hasłem.
 
 ### Zalety
 - 🔒 **Całkowicie prywatny** – rozmowy idą przez Twój komputer w domu, nie przez serwery obcych firm; Velivo Labs nigdy ich nie widzi.
 - 🏠 **W domu od razu** – bez zakładania konta, bez numeru telefonu, bez ustawiania.
 - 🌍 **Poza domem też** – Twój komputer w domu jest serwerem; program sam ustala adres domu i otwiera port w routerze, a gdy router tego nie umie – pokazuje, co zrobić.
 - 👥 **Ty decydujesz, kto pisze** – znajomych dodajesz sam (w domu albo linkiem „Mój adres”); obcy nie znajdą Cię w żadnej wyszukiwarce.
-- 🔐 **Szyfrowanie** – wiadomości i pliki szyfrowane od nadawcy do odbiorcy.
+- 🔐 **Szyfrowanie** – wiadomości, pliki i rozmowy szyfrowane od nadawcy do odbiorcy (AES-GCM); klucze tylko na Twoich urządzeniach. Serwerem jest Twój własny komputer – nie obca firma.
+- 👨‍👩‍👧 **Zaufany administrator w rodzinie** – jedna osoba (np. syn, córka, wnuk) opiekuje się serwerem dla całej rodziny: kontakty, konta, skrzynka, porządki – w jednym panelu.
+- 🔑 **Panel administratora pod kluczem** – wejście kluczem sprzętowym (FIDO2) albo hasłem; po 5 błędnych próbach blokada, każda czynność zapisana w dzienniku operacji, sesja sama wygasa po 15 minutach bez ruchu.
+- 🖧 **Kilka serwerów, jeden komunikator** – drugi komputer w domu może być zapasowym serwerem: gdy jeden się wyłączy, drugi przejmuje rozmowy, a wiadomości się nie gubią.
+- ☁ **Kopia na Twoich serwerach** – nowy albo wyczyszczony telefon odzyskuje kontakty i rozmowy z Twojego serwera, bez cudzej chmury.
+- ⏳ **Znikające wiadomości** – ustawiasz w rozmowie, po jakim czasie znikną u obu osób.
+- 🧩 **Prosty jak pilot** – instalujesz i rozmawiasz; wszystko, co program może zrobić sam (adres domu, port w routerze, klucze między urządzeniami), robi bez pytania.
 - 💬 **Wszystko, czego potrzebujesz** – wiadomości, zdjęcia, filmy, pliki, głosówki, wiadomości wideo, rozmowy głosowe i wideo, grupy.
 - 📬 **Skrzynka dla nieobecnych** – wiadomość czeka na Twoim serwerze, aż odbiorca się połączy.
 - ✅ **Stan wiadomości** – wysłana, dostarczona, przeczytana.
@@ -40,14 +46,20 @@ Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcyc
 - **No cloud. No account. No snooping.**
 
 ### Short ad
-Tired of messengers that keep your conversations on other companies' servers? Wondering who else might be reading them? Velivo Messenger works differently: your server is your own computer at home. No account, no cloud, no ads – your chats stay with you and your family. You add friends yourself: at home in one click, away from home by sending them your "My address" link. As simple as popular messengers – and completely private.
+Tired of messengers that keep your conversations on other companies' servers? Wondering who else might be reading them? Velivo Messenger works differently: your server is your own computer at home. No account, no cloud, no ads – your chats stay with you and your family. You add friends yourself: at home in one click, away from home by sending them your "My address" link. As simple as popular messengers – and completely private. Every message is encrypted, and a trusted family member can look after the server – an administrator whose panel is protected by a hardware security key or a password.
 
 ### Advantages
 - 🔒 **Completely private** – chats go through your own computer at home, not through other companies' servers; Velivo Labs never sees them.
 - 🏠 **At home right away** – no account, no phone number, no setup.
 - 🌍 **Away from home too** – your home computer is the server; the app finds your home address and opens the router port by itself, and shows what to do if the router cannot.
 - 👥 **You decide who can write to you** – you add friends yourself (at home or with your "My address" link); strangers cannot find you in any directory.
-- 🔐 **Encryption** – messages and files encrypted from sender to recipient.
+- 🔐 **Encryption** – messages, files and calls encrypted from sender to recipient (AES-GCM); keys only on your devices. The server is your own computer – not another company.
+- 👨‍👩‍👧 **A trusted administrator in the family** – one person (a son, daughter or grandchild) looks after the server for the whole family: contacts, accounts, mailbox, clean-up – in one panel.
+- 🔑 **Administrator panel under lock and key** – sign in with a hardware security key (FIDO2) or a password; locked after 5 wrong attempts, every action recorded in the operations log, the session ends by itself after 15 minutes of inactivity.
+- 🖧 **Several servers, one messenger** – a second computer at home can be a backup server: if one switches off, the other takes over and no messages are lost.
+- ☁ **Backup on your own servers** – a new or reset phone gets its contacts and chats back from your server, with no third-party cloud.
+- ⏳ **Disappearing messages** – set in a chat how long until messages disappear for both people.
+- 🧩 **As simple as a remote control** – install it and chat; everything the app can do by itself (home address, router port, keys between devices) it does without asking.
 - 💬 **Everything you need** – messages, photos, videos, files, voice notes, video messages, voice and video calls, groups.
 - 📬 **Mailbox for offline contacts** – the message waits on your server until they connect.
 - ✅ **Message status** – sent, delivered, read.

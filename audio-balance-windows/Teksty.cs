@@ -553,6 +553,13 @@ namespace Velivo
             { "📋 Zapisano ustawienia dla: ", "📋 Settings saved for: " },
             { "📺 Kanały ", "📺 Channels " },
             { "🔍 Szukaj po nazwie filmu, kanału albo programu", "🔍 Search by film, channel or app name" },
+            { "Tryb", "Mode" },
+            { "🤖 dobiera FULL AUTO · Twój zapisany: ", "🤖 FULL AUTO chooses · your saved: " },
+            { "Wykrywanie", "Detection" },
+            { "Peak (szczyty)", "Peak" },
+            { "RMS (dialogi, muzyka)", "RMS (dialogue, music)" },
+            { "Próg automatyczny", "Auto threshold" },
+            { "🤖 dobiera FULL AUTO", "🤖 FULL AUTO chooses" },
         };
     }
 }

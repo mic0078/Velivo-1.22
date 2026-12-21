@@ -24,7 +24,7 @@ namespace Velivo
     sealed partial class AbMain
     {
         static string PlikZapisanych => Path.Combine(App.DataDir, "zapisane-ustawienia.json");
-        static readonly string[] KluczeZrodla = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "eq-nazwa", "cichy", "kompresor", "kompresor-nazwa" };
+        static readonly string[] KluczeZrodla = { "full-auto", "profil", "sila", "dialogi", "cel", "eq", "eq-db", "eq-nazwa", "cichy", "kompresor", "kompresor-nazwa" };
         Dictionary<string, ZapisWpis> zapisane = new Dictionary<string, ZapisWpis>(StringComparer.OrdinalIgnoreCase);
         string zrodlo, wczytane;   // co gra (📺 kanał / 🎬 film z Odtwarzacza Velivo albo program) · wpis wczytany ręcznie („Wczytaj teraz”) do zmiany źródła
         bool odswiezanie, ogolneWymus;   // przestawianie suwaków po zmianie źródła nie jest „zmianą użytkownika” · zapis do ustawień ogólnych z okna
@@ -72,7 +72,7 @@ namespace Velivo
         }
         void Stosuj()
         {
-            Apply();
+            bool fa = eng.Auto.On; Apply(); if (eng.Auto.On && !fa) eng.Auto.Reset();   // 🤖 to źródło ma FULL AUTO, poprzednie MANUAL - FULL AUTO zaczyna od nowa (jak po kliknięciu)
             odswiezanie = true;
             try { foreach (var a in odswiez) a(); MainWindow._abPreUi?.Invoke(eng.Proc.Pre.Params, Get("kompresor-nazwa")); }
             catch (Exception ex) { App.LogError(ex); }
@@ -104,12 +104,13 @@ namespace Velivo
 
         // wartość i jej opis (wpis albo ogólne; ogólne puste = domyślne programu)
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
-        string Dom(string k) => k switch { "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
+        string Dom(string k) => k switch { "full-auto" => "0", "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
         bool Inne(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) && v != (Ogolne(k) ?? Dom(k));
         static string Cel(string v) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? (f >= -0.5 ? "Auto" : f.ToString("0", CultureInfo.CurrentCulture) + " LUFS") : "–";
         string Sila(ZapisWpis w) { var p = Wart(w, "profil"); return p == "off" ? L.T("wyrównywanie wył.") : p == "limit" ? L.T("tylko szczyty") : Wart(w, "sila") switch { "light" => L.T("Lekko"), "strong" => L.T("Noc"), _ => L.T("Normalnie") }; }
+        static string Tryb(string v) => v == "1" ? L.T("🤖 FULL AUTO") : L.T("🎛 MANUAL");
         static string Dialogi(string v) => v == "2" ? L.T("mocno") : v == "1" ? L.T("średnio") : L.T("wył.");
-        string Cichy(ZapisWpis w) => Wart(w, "cichy") == "1" ? L.T("wł. · +") + D(Wart(w, "cichy-db")) + L.T(" dB poniżej ") + D(Wart(w, "cichy-prog")) : L.T("wył.");
+        string Cichy(ZapisWpis w) => Wart(w, "full-auto") == "1" ? L.T("🤖 dobiera FULL AUTO") : Wart(w, "cichy") == "1" ? L.T("wł. · +") + D(Wart(w, "cichy-db")) + L.T(" dB poniżej ") + D(Wart(w, "cichy-prog")) : L.T("wył.");
         static string D(string v) => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d.ToString("0.#", CultureInfo.CurrentCulture) : "–";
         DynParams Komp(ZapisWpis w) { var s = Wart(w, "kompresor"); return string.IsNullOrWhiteSpace(s) ? MainWindow.AbPreStartDef() : DynParams.Load(s); }
         string EqNazwa(ZapisWpis w) { var n = Wart(w, "eq-nazwa") ?? ""; return n.StartsWith("u:") ? "★ " + n.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == n).n ?? L.T("własne"); }
@@ -221,6 +222,7 @@ namespace Velivo
                 bool pal = Akt == w && w != null && wyb == zrodlo; double siAdj = eng.Proc.SiAktywna ? eng.Proc.SiAdj : 0;
                 var glo = Tabela(L.T("🎯 Głośność"), new[]
                 {
+                    (L.T("Tryb"), Tryb(Wart(w, "full-auto")), Inne(w, "full-auto"), Tryb(Ogolne("full-auto") ?? "0")),
                     (L.T("Cel LUFS"), Cel(Wart(w, "cel")), Inne(w, "cel"), Cel(Ogolne("cel") ?? Dom("cel"))),
                     (L.T("Siła"), Sila(w), Inne(w, "sila") || Inne(w, "profil"), Sila(null)),
                     (L.T("Bardzo ciche nagrania"), Cichy(w), Inne(w, "cichy"), Cichy(null)),
@@ -228,16 +230,19 @@ namespace Velivo
                     (L.T("Poprawka SI (nauka)"), ogolne || pal ? (Math.Abs(siAdj) >= 0.05 ? siAdj.ToString("+0.0;-0.0", CultureInfo.CurrentCulture) + " dB" : "0 dB") : L.T("widać, gdy gra"), false, (string)null),
                     (L.T("Wtyczki VST3"), (Vst3.Active ? L.T("wł.") : L.T("wył.")) + L.T(" (wspólne)"), false, (string)null),
                 });
-                var kp2 = Komp(w); var ko = Komp(null);
+                var kp2 = Komp(w); var ko = Komp(null); bool auto = Wart(w, "full-auto") == "1";
                 string Pk(DynParams p) => p.ThresholdDb.ToString("0", CultureInfo.CurrentCulture) + " dB · " + p.Ratio.ToString("0.#", CultureInfo.CurrentCulture) + ":1";
                 var kom = Tabela(L.T("🎚 Kompresor"), new[]
                 {
-                    (L.T("Zestaw"), (kp2.IsEnabled ? "" : L.T("wył. · ")) + (Wart(w, "kompresor-nazwa") ?? L.T("Własny")), Inne(w, "kompresor") || Inne(w, "kompresor-nazwa"), Ogolne("kompresor-nazwa") ?? L.T("domyślny")),
+                    (L.T("Zestaw"), (auto ? L.T("🤖 dobiera FULL AUTO · Twój zapisany: ") : "") + (kp2.IsEnabled ? "" : L.T("wył. · ")) + (Wart(w, "kompresor-nazwa") ?? L.T("Własny")), Inne(w, "kompresor") || Inne(w, "kompresor-nazwa"), Ogolne("kompresor-nazwa") ?? L.T("domyślny")),
                     (L.T("Próg / stosunek"), (kp2.AutoThreshold ? L.T("auto · ") : "") + Pk(kp2), Inne(w, "kompresor") && (kp2.ThresholdDb != ko.ThresholdDb || kp2.Ratio != ko.Ratio), Pk(ko)),
                     (L.T("Atak / powrót"), kp2.AttackMs.ToString("0", CultureInfo.CurrentCulture) + " / " + kp2.ReleaseMs.ToString("0", CultureInfo.CurrentCulture) + " ms", Inne(w, "kompresor") && (kp2.AttackMs != ko.AttackMs || kp2.ReleaseMs != ko.ReleaseMs), ko.AttackMs.ToString("0") + " / " + ko.ReleaseMs.ToString("0") + " ms"),
                     (L.T("Kolano · podbicie"), kp2.KneeDb.ToString("0.#", CultureInfo.CurrentCulture) + " dB · " + kp2.MakeupGainDb.ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture) + " dB", Inne(w, "kompresor") && (kp2.KneeDb != ko.KneeDb || kp2.MakeupGainDb != ko.MakeupGainDb), ko.KneeDb.ToString("0.#") + " dB · " + ko.MakeupGainDb.ToString("+0.#;-0.#;0") + " dB"),
                     (L.T("Mix"), kp2.MixPercent.ToString("0", CultureInfo.CurrentCulture) + " %", Inne(w, "kompresor") && kp2.MixPercent != ko.MixPercent, ko.MixPercent.ToString("0") + " %"),
                     (L.T("Ekspander"), kp2.ExpanderThresholdDb.ToString("0", CultureInfo.CurrentCulture) + " dB · " + kp2.ExpanderRatio.ToString("0.#", CultureInfo.CurrentCulture) + ":1", Inne(w, "kompresor") && (kp2.ExpanderThresholdDb != ko.ExpanderThresholdDb || kp2.ExpanderRatio != ko.ExpanderRatio), ko.ExpanderThresholdDb.ToString("0") + " dB · " + ko.ExpanderRatio.ToString("0.#") + ":1"),
+                    (L.T("Wykrywanie"), kp2.DetectionMode == DynDetection.Peak ? L.T("Peak (szczyty)") : L.T("RMS (dialogi, muzyka)"), Inne(w, "kompresor") && kp2.DetectionMode != ko.DetectionMode, ko.DetectionMode == DynDetection.Peak ? L.T("Peak (szczyty)") : L.T("RMS (dialogi, muzyka)")),
+                    (L.T("Próg automatyczny"), kp2.AutoThreshold ? L.T("wł. · +") + kp2.AutoOffsetDb.ToString("0.#", CultureInfo.CurrentCulture) + " dB" : L.T("wył."), Inne(w, "kompresor") && (kp2.AutoThreshold != ko.AutoThreshold || kp2.AutoOffsetDb != ko.AutoOffsetDb), ko.AutoThreshold ? L.T("wł.") : L.T("wył.")),
+                    (L.T("Automatyczne podbicie"), kp2.AutoMakeup ? L.T("wł.") : L.T("wył."), Inne(w, "kompresor") && kp2.AutoMakeup != ko.AutoMakeup, ko.AutoMakeup ? L.T("wł.") : L.T("wył.")),
                 });
                 var c1 = Card(glo); c1.Margin = new Thickness(0, 0, 0, 10); tresc.Children.Add(c1);
                 var c2 = Card(kom); c2.Margin = new Thickness(0, 0, 0, 10); Grid.SetColumn(c2, 2); tresc.Children.Add(c2);

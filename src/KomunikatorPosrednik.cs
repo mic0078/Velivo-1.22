@@ -1429,7 +1429,8 @@ namespace Velivo
                     var res = await Task.Run(() => KomUpnpAsync(p2));
                     if (res.mapped) { _komRelayMoved = DateTime.UtcNow; mapped = true; note = ""; ext = res.ext ?? ext; _komRelayPort = p2; KomSave(); KomRelayStart(); KomAnnounce(); return; }
                 }
-            if (ext == null)
+            bool vpn = KomVpnOn();   // 🛡 VPN (Velivo Privacy, WARP, Mullvad): ipify i sprawdzenie „od środka” widzą adres VPN, nie domu
+            if (ext == null && !vpn)
                 try { using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(6) }) ext = (await http.GetStringAsync("https://api.ipify.org")).Trim(); }
                 catch (Exception) { }
             if (ext != null && !IPAddress.TryParse(ext, out _)) ext = null;
@@ -1446,17 +1447,19 @@ namespace Velivo
             if (!alt.mapped && _komRelayHost.Length > 0) { alt.mapped = await KomRelayProbe(_komRelayHost, KomRelayAltPort); _komRelayAltOther = _komProbeOther; }
             _komRelayAlt = alt.mapped; _komRelayUpnp = ext != null || mapped || note == "taken";   // router odpowiada na UPnP - umiemy sprawdzić przekierowanie
             // port główny: prawdziwy test z adresu domu (jak 443) - UPnP mówi tylko, co router zapamiętał, nie czy działa przekierowanie ręczne
-            var main = _komRelayHost.Length > 0 ? await KomRelayProbe(_komRelayHost, port) || await KomRelayProbe(_komRelayHost, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
+            var main = _komRelayHost.Length > 0 && !vpn ? await KomRelayProbe(_komRelayHost, port) || await KomRelayProbe(_komRelayHost, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
             // 📶 najlepszy dowód: urządzenie z internetu naprawdę połączyło się na ten port (sprawdzenie od środka przez router bywa fałszywe – właściciel 2026-12-21)
             bool zSieci = _komRelayNetAt != default && (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(15) || !_komRemote.IsEmpty);
             if (main == false && zSieci) main = true;
-            _komPortNiePotw = main == false;   // ⚠ w oknie Komunikatora: ostrzeżenie z czynnością (dla każdego, nie tylko w ustawieniach)
+            _komPortZle = main == false ? _komPortZle + 1 : 0;
+            _komPortNiePotw = _komPortZle >= 3 && (_komRelayNetAt == default || DateTime.UtcNow - _komRelayNetAt > TimeSpan.FromHours(24));   // bez migania: 3 nieudane sprawdzenia z rzędu i od doby nic z internetu // ⚠ w oknie Komunikatora: ostrzeżenie z czynnością (dla każdego, nie tylko w ustawieniach)
             // 🤝 wspólna pamięć modułów: sprawdzony port serwera, adres IP domu i nazwa domu (Schowek wchodzi z internetu przez ten port)
             if (main == true) { Velivo.VelivoWspolne.Put("SerwerPort", port.ToString()); Velivo.VelivoWspolne.Put("SerwerPortOd", DateTime.UtcNow.Ticks.ToString()); }
             if (ext != null) Velivo.VelivoWspolne.Put("IpDomu", ext);
             if (!_komRelayAuto && _komRelayDns.Length == 0 && _komRelayHost.Length > 0 && !IPAddress.TryParse(_komRelayHost, out _)) Velivo.VelivoWspolne.Put("Dom", _komRelayHost);
             _komRelayRouter = main == true ? L.T("Port ") + port + (zSieci ? L.T(": otwarty – urządzenia łączą się z internetu") : L.T(": otwarty – sprawdzone połączeniem z adresu domu"))
                 : main == false ? L.T("Port ") + port + L.T(": z internetu nie odpowiada – przekieruj w routerze TCP ") + port + L.T(" na ") + KomLanIp() + L.T(" i zezwól w zaporze")
+                : vpn && !zSieci ? L.T("Port ") + port + L.T(": włączony VPN – sprawdzę, gdy ktoś połączy się z internetu")
                 : mapped ? L.T("Router: port otwarty automatycznie") : (note == "taken" ? L.T("Router: port już przekierowany (ręcznie)") : L.T("Router nie otworzył portu sam – przekieruj go w routerze na ten komputer"));
             if (_komRelayAuto && ext != null && ext != _komRelayHost) { _komRelayHost = ext; KomSave(); KomAnnounce(); }   // nowy adres - urzadzenia w domu dostaja go od razu
             KomRelayStatus();
@@ -1535,7 +1538,17 @@ namespace Velivo
         // (nie np. panel routera na 443); router bez „pętli” do własnego adresu - wynik „nie wiadomo” (false), napis mówi, jak sprawdzić
         DateTime _komRelayAcceptAt;
         bool _komProbeOther, _komRelayAltOther;   // test portu: połączenie przyjął inny komputer w domu
-        DateTime _komRelayNetAt; bool _komPortNiePotw;   // ostatnie połączenie z adresu w internecie (nie z sieci domowej)
+        DateTime _komRelayNetAt; bool _komPortNiePotw; int _komPortZle;   // ostatnie połączenie z adresu w internecie (nie z sieci domowej)
+        // włączony tunel VPN na tym komputerze (WireGuard/Wintun, OpenVPN TAP, inne) - adres widziany z internetu to adres VPN
+        static bool KomVpnOn()
+        {
+            try
+            {
+                return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                    ((n.Description + " " + n.Name).IndexOf("WireGuard", StringComparison.OrdinalIgnoreCase) >= 0 || (n.Description + " " + n.Name).IndexOf("Wintun", StringComparison.OrdinalIgnoreCase) >= 0 || n.Description.IndexOf("TAP-Windows", StringComparison.OrdinalIgnoreCase) >= 0));
+            }
+            catch (Exception) { return false; }
+        }
         static bool KomZInternetu(TcpClient c)
         {
             try

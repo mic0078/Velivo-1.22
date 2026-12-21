@@ -1442,6 +1442,7 @@ namespace Velivo
             { "Wyślij pliki do telefonu lub komputera (sparowanego w sieci)", "Send files to a phone or computer (paired on the network)" },
             { "Najpierw sparuj telefon lub komputer (Synchronizacja LAN w ustawieniach)", "First pair a phone or computer (LAN sync in settings)" },
             { "📎 Wyślij pliki do…", "📎 Send files to…" },
+            { ": włączony VPN – sprawdzę, gdy ktoś połączy się z internetu", ": VPN is on – I will check when someone connects from the internet" },
             { "Router: port otwarty automatycznie", "Router: port opened automatically" },
             { "Router: port już przekierowany (ręcznie)", "Router: port already forwarded (manually)" },
             { "Router nie otworzył portu sam – przekieruj go w routerze na ten komputer", "The router did not open the port – forward it in the router to this computer" },

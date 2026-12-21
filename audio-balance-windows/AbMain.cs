@@ -629,7 +629,6 @@ namespace Velivo
             var chk = new StackPanel { Margin = new Thickness(104, 2, 0, 0) }; chk.Children.Add(auto); chk.Children.Add(si); sets.Children.Add(chk);   // każdy przełącznik w swoim wierszu – nic nie jest ucięte
             { var oc = Choice(L.T("Opóźnienie"), new[] { ("10", "10 ms", L.T("Najszybciej – do mocnego komputera.")), ("20", "20 ms", L.T("Domyślne – szybko. Gdy komputer nie nadąża, wybierz 30 ms.")), ("30", "30 ms", L.T("Optymalne – zapas na chwilowe obciążenie komputera.")), ("50", "50 ms", L.T("Najwięcej zapasu – do słabszego komputera. Odtwarzacz Velivo sam przesuwa obraz.")) },
                 () => Get("opoznienie-ms") ?? "20", v => { Put("opoznienie-ms", v); Apply(); }); oc.Margin = new Thickness(0, 8, 0, 0); sets.Children.Add(oc); }
-            { var rd = Mk(L.T("↺ Przywróć ustawienia domyślne"), PrzywrocDomyslne, L.T("Jednym kliknięciem wszystkie ustawienia dźwięku jak po instalacji (z pytaniem).")); rd.Margin = new Thickness(104, 2, 0, 0); rd.HorizontalAlignment = HorizontalAlignment.Left; sets.Children.Add(rd); }
 
             var lower = new Grid(); lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) }); lower.ColumnDefinitions.Add(new ColumnDefinition());
             var c2 = Card(sets); c2.Margin = new Thickness(0, 0, 10, 0); var c4 = Card(EqPanel()); Zamek(c4, L.T("🔒 Korektor – Premium"), L.T("Korektor 10-pasmowy z 16 brzmieniami")); c4.Margin = new Thickness(0); Grid.SetColumn(c4, 1);
@@ -655,6 +654,12 @@ namespace Velivo
             vst.Children.Add(naglowek);
             vst.Children.Add(vstBody); vst.Children.Add(siBody); Tab(Get("zakladka") == "si");
             var right = new StackPanel(); var c3 = Card(comp); Zamek(c3, L.T("🔒 Kompresor – Premium"), L.T("Kompresor jak w studiu i ustawienia dla programów")); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); Zamek(c5, L.T("🔒 Wtyczki VST3 i SI – Premium"), L.T("Twoje wtyczki VST3 i SI Velivo Sonic, która rozpoznaje mowę, muzykę i efekty")); c5.Margin = new Thickness(0); right.Children.Add(c5);
+            {   // ↺ dwa powroty do domyślnych (właściciel 2026-12-21): ogólne bez zapisanych / pełny reset razem z zapisanymi
+                var rw = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 10, 0, 0) };
+                var r2 = Mk(L.T("↺ Reset wszystkiego"), () => PrzywrocDomyslne(true), L.T("Wszystko jak po instalacji – także zapisane ustawienia filmów, kanałów i programów zostaną usunięte.")); Grozny(r2); r2.Margin = new Thickness(0, 0, 5, 0); rw.Children.Add(r2);
+                var r1 = Mk(L.T("↺ Domyślne (zapisane zostają)"), () => PrzywrocDomyslne(false), L.T("Korektor, suwaki i kompresor jak po instalacji. Zapisane ustawienia filmów, kanałów i programów zostają.")); r1.Margin = new Thickness(5, 0, 0, 0); rw.Children.Add(r1);
+                right.Children.Add(rw);
+            }
             Grid.SetColumn(right, 1); cols.Children.Add(right);
             void Fill() { double free = right.ActualHeight - (left.ActualHeight - live.Extra); if (Math.Abs(free - live.Extra) > 2) live.Extra = free; }   // kolumny równej wysokości - bez pustego miejsca na dole
             right.SizeChanged += (s3, e3) => Fill(); left.SizeChanged += (s3, e3) => Fill();
@@ -848,13 +853,13 @@ namespace Velivo
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
         static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si", "full-auto-zrodla" };
-        internal static void UstawieniaDomyslne()
+        internal static void UstawieniaDomyslne(bool zapisaneTez = true)
         {
             try
             {
                 var d = File.Exists(SetFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
                 foreach (var k in KluczeDzwieku) d.Remove(k);
-                if (File.Exists(PlikZapisanych)) File.Delete(PlikZapisanych);   // 📋 zapisane ustawienia filmów, kanałów i programów też wracają do domyślnych
+                if (zapisaneTez && File.Exists(PlikZapisanych)) File.Delete(PlikZapisanych);   // 📋 zapisane ustawienia filmów, kanałów i programów też wracają do domyślnych
                 Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(d));
                 var vf = Path.Combine(App.DataDir, "vst3.json");
                 if (File.Exists(vf) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(vf)) is System.Text.Json.Nodes.JsonObject o) { o["Active"] = false; File.WriteAllText(vf, o.ToJsonString()); }
@@ -863,10 +868,12 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); }
         }
         // ↩ wypięcie filtra z programu (wersja ze sklepu nie ma deinstalatora, który by to zrobił) - jak deinstalator: instalator filtra --usun-wszystkie
-        void PrzywrocDomyslne()
+        void PrzywrocDomyslne(bool zapisaneTez)
         {
-            if (MessageBox.Show(win, L.T("Przywrócić wszystkie ustawienia dźwięku do domyślnych (jak po instalacji)?\n\nZostają: Twoje zapisane zestawy kompresora, lista wtyczek VST3 (wyłączone), widżet i start z Windows. Program uruchomi się ponownie – dźwięk gra dalej."), "Velivo Audio Balance", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            UstawieniaDomyslne(); try { set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }   // zamykany program zapisuje już tylko to, co zostało (widżet, foldery)
+            if (!Pytaj(zapisaneTez ? L.T("Zresetować wszystko?") : L.T("Wczytać ustawienia domyślne?"),
+                (zapisaneTez ? L.T("Wszystkie ustawienia dźwięku jak po instalacji – zapisane ustawienia filmów, kanałów i programów zostaną usunięte.") : L.T("Korektor, suwaki i kompresor jak po instalacji. Zapisane ustawienia filmów, kanałów i programów zostają."))
+                + L.T(" Zostają: zestawy kompresora, lista wtyczek VST3 (wyłączone), widżet i start z Windows. Program uruchomi się ponownie – dźwięk gra dalej."), L.T("↺ Tak"))) return;
+            UstawieniaDomyslne(zapisaneTez); try { set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }   // zamykany program zapisuje już tylko to, co zostało (widżet, foldery)
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath ?? "", "--restart") { UseShellExecute = false }); } catch (Exception ex) { App.LogError(ex); return; }
             Exit();   // nowe okno pokazuje domyślne wartości we wszystkich panelach
         }

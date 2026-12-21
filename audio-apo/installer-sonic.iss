@@ -1,4 +1,4 @@
-; Instalator „Velivo Sonic” - sam silnik dźwięku (filtr APO) dla Velivo Audio Balance z Microsoft Store (paczka ze sklepu nie może instalować składników systemu).
+﻿; Instalator „Velivo Sonic” - sam silnik dźwięku (filtr APO) dla Velivo Audio Balance z Microsoft Store (paczka ze sklepu nie może instalować składników systemu).
 ; Zwykły instalator Audio Balance dalej instaluje filtr sam - ten jest tylko dla wersji ze sklepu. Kompilacja: ISCC.exe installer-sonic.iss (po zbuduj-apo.ps1)
 #define AppName "Velivo Sonic"
 #ifndef AppVer

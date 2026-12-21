@@ -653,7 +653,8 @@ namespace Velivo
             sonicUsun = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(sonicUsun); sonicUsun.VerticalAlignment = VerticalAlignment.Center; sonicUsun.Padding = new Thickness(10, 4, 10, 4); sonicUsun.Margin = new Thickness(0, 3, 0, 3);   /* ta sama wysokość co zakładki obok (ich ramka ma 3 px odstępu) */ naglowek.Children.Add(sonicUsun);
             vst.Children.Add(naglowek);
             vst.Children.Add(vstBody); vst.Children.Add(siBody); Tab(Get("zakladka") == "si");
-            var right = new StackPanel(); var c3 = Card(comp); Zamek(c3, L.T("🔒 Kompresor – Premium"), L.T("Kompresor jak w studiu i ustawienia dla programów")); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); Zamek(c5, L.T("🔒 Wtyczki VST3 i SI – Premium"), L.T("Twoje wtyczki VST3 i SI Velivo Sonic, która rozpoznaje mowę, muzykę i efekty")); c5.Margin = new Thickness(0); right.Children.Add(c5);
+            var right = new Grid(); foreach (var rh in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) right.RowDefinitions.Add(new RowDefinition { Height = rh });   // 📐 karta wtyczek / SI wypełnia, przyciski zawsze na dole – równo z lewą kolumną
+            var c3 = Card(comp); Zamek(c3, L.T("🔒 Kompresor – Premium"), L.T("Kompresor jak w studiu i ustawienia dla programów")); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); Zamek(c5, L.T("🔒 Wtyczki VST3 i SI – Premium"), L.T("Twoje wtyczki VST3 i SI Velivo Sonic, która rozpoznaje mowę, muzykę i efekty")); c5.Margin = new Thickness(0); Grid.SetRow(c5, 1); right.Children.Add(c5);
             {   // 📋 zapisane i domyślne – jedna linia (makieta właściciela 2026-12-21: wysoka karta nie mieściła się w oknie)
                 var zg = new Grid(); foreach (var sz in new[] { 1.25, 1, 1, 1 }) zg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(sz, GridUnitType.Star) });
                 var zBtn = new[] {
@@ -663,11 +664,11 @@ namespace Velivo
                     Mk(L.T("↺ Reset"), () => PrzywrocDomyslne(true), L.T("Wszystko jak po instalacji – także zapisane ustawienia filmów, kanałów i programów zostaną usunięte.")) };
                 Grozny(zBtn[3]);
                 for (int zi = 0; zi < 4; zi++) { zBtn[zi].Margin = new Thickness(zi == 0 ? 0 : 4, 0, zi == 3 ? 0 : 4, 0); Grid.SetColumn(zBtn[zi], zi); zg.Children.Add(zBtn[zi]); }
-                var cz = Card(zg); cz.Padding = new Thickness(10, 8, 10, 8); cz.Margin = new Thickness(0, 10, 0, 0); right.Children.Add(cz);
+                var cz = Card(zg); cz.Padding = new Thickness(10, 8, 10, 8); cz.Margin = new Thickness(0, 10, 0, 0); Grid.SetRow(cz, 2); right.Children.Add(cz);
             }
             Grid.SetColumn(right, 1); cols.Children.Add(right);
-            void Fill() { double free = right.ActualHeight - (left.ActualHeight - live.Extra); if (Math.Abs(free - live.Extra) > 2) live.Extra = free; }   // kolumny równej wysokości - bez pustego miejsca na dole
-            right.SizeChanged += (s3, e3) => Fill(); left.SizeChanged += (s3, e3) => Fill();
+            void Fill() { double free = right.DesiredSize.Height - (left.DesiredSize.Height - live.Extra); if (free > live.Extra + 2) live.Extra = free; }   // kolumny równej wysokości; tylko rośnie – przełączanie Wtyczki / SI nie przesuwa przycisków (właściciel 2026-12-21)
+            right.LayoutUpdated += (s3, e3) => Fill();
             root.Children.Add(cols);
             win.Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = SystemParameters.WorkArea.Height - 40 };
             // po pierwszym ułożeniu stała wysokość: przy SizeToContent każda zmiana liczby na wskaźnikach przeliczała układ całego okna (zacięcia przy przesuwaniu)

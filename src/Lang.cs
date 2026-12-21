@@ -3707,6 +3707,7 @@ namespace Velivo
             { "🗣 Lektor: pobieram dodatek FFmpeg do napisów wbudowanych w film (raz, ok. 140 MB)…", "🗣 Reader: downloading the FFmpeg add-on for subtitles embedded in the film (once, about 140 MB)…" },
             { "🗣 Lektor: FFmpeg gotowy – czytam napisy wbudowane w film", "🗣 Reader: FFmpeg ready – reading subtitles embedded in the film" },
             { "🗣 Lektor: nie udało się pobrać FFmpeg – sprawdź internet", "🗣 Reader: could not download FFmpeg – check the internet connection" },
+            { "🗣 Lektor: w tej wersji czyta napisy z pliku obok filmu (.srt) i z serwera – napisów wbudowanych w MKV nie odczyta", "🗣 Reader: this version reads subtitles from a file next to the film (.srt) and from the server – it cannot read subtitles embedded in MKV" },
             { "Windows blokuje sterowanie z telefonu, bo okno na wierzchu działa jako administrator: ", "Windows blocks control from the phone because the window on top runs as administrator: " },
             { ". Przełącz na inne okno (Alt+Tab) albo zamknij to okno.", ". Switch to another window (Alt+Tab) or close that window." },
             { " na tym komputerze nie ma odtwarzacza filmów. Zainstaluj Velivo Odtwarzacz albo pełne Velivo (albo odtwarzacz filmów w instalatorze Przeglądarki) i spróbuj ponownie.", " on this computer has no video player. Install Velivo Player or full Velivo (or the video player in the Browser installer) and try again." },

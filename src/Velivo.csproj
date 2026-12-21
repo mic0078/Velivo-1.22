@@ -14,6 +14,7 @@
     <DefineConstants Condition="'$(Podstawowa)' == 'true'">$(DefineConstants);PODSTAWOWA</DefineConstants>
     <!-- 🧩 osobne programy z tego samego kodu: dotnet publish -p:Wariant=Odtwarzacz | Przegladarka (bez = pełne Velivo Premium) -->
     <DefineConstants Condition="'$(Wariant)' == 'Odtwarzacz'">$(DefineConstants);WARIANT_ODTWARZACZ</DefineConstants>
+    <DefineConstants Condition="'$(Sklep)' == 'true'">$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- 🛍 tylko paczka do Microsoft Store (zbuduj-sklep.ps1 -Program MediaPlayer): start z Windows zadaniem pakietu -->
     <DefineConstants Condition="'$(Wariant)' == 'Przegladarka'">$(DefineConstants);WARIANT_PRZEGLADARKA</DefineConstants>
     <DefineConstants Condition="'$(Wariant)' == 'Klawiatura'">$(DefineConstants);WARIANT_KLAWIATURA</DefineConstants>
     <DefineConstants Condition="'$(Wariant)' == 'Serwer'">$(DefineConstants);WARIANT_SERWER</DefineConstants>

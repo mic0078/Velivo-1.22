@@ -35,6 +35,7 @@ namespace Velivo
             try
             {
                 {
+                    if (StartZWindows.Spakowany) return StartZWindows.Wlaczony(RunName) ? 0 : -1;   // 🛍 sklep: zadanie startowe pakietu (bez opóźnienia)
                     var v = StartZWindows.Polecenie(RunName);
                     if (string.IsNullOrEmpty(v) || !StartZWindows.Wlaczony(RunName)) return -1;   // wyłączony w Menedżerze zadań = nie startuje
                     var parts = new List<string>(v.Split(' '));

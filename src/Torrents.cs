@@ -39,6 +39,7 @@ namespace Velivo
         async Task<bool> EnsureAria2Async()
         {
             if (File.Exists(Aria2Path)) return true;
+            if (StartZWindows.Spakowany) return false;   // 🛍 wersja z Microsoft Store nie pobiera programów (.exe)
             if (MessageBox.Show(this, L.T("Do torrentów Velivo używa darmowego programu aria2 (ok. 2,5 MB, z serwisu GitHub).\n\nWażne: w torrentach Twój adres IP widzą inni uczestnicy wymiany. Jeśli chcesz pozostać anonimowy, użyj VPN.\n\nPobrać aria2 teraz? To jednorazowe."),
                 L.T("Torrenty"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
             var zip = Path.Combine(ToolsDir, "aria2.zip");

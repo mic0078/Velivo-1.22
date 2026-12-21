@@ -111,6 +111,7 @@ for line in sys.stdin:
         async Task<bool> EnsureXttsAsync()
         {
             if (XttsInstalled()) return true;
+            if (StartZWindows.Spakowany) return false;   // 🛍 sklep: bez pobierania Pythona i XTTS
             if (_xtDownloading) { ShowToast(L.T("🔊 Trwa pobieranie głosu – chwilę…"), null); return false; }
             bool nv = XttsHasNvidia();
             if (MessageBox.Show(L.T("Głos XTTS-v2 jest najbardziej naturalny, ale duży: pobierze się Python, PyTorch i model – razem ok. ") + (nv ? "6" : "3") + L.T(" GB (kilkanaście minut lub dłużej). Bez karty NVIDIA mówi wolno (lektor buduje się z wyprzedzeniem).\nLicencja modelu (CPML): tylko użytek niekomercyjny.\n\nPobrać teraz?"), "XTTS-v2", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
@@ -340,7 +341,7 @@ for line in sys.stdin:
         {
             if (_piperDownloading || _stDownloading || _xtDownloading) { MessageBox.Show(owner, L.T("🔊 Trwa pobieranie głosu – chwilę…"), "Velivo"); return; }
             var items = new System.Collections.Generic.List<(string name, long size, Action del)>();
-            if (VlcInstalled) items.Add((L.T("Odtwarzacz filmów i TV (VLC)"), DirSize(VlcDir), () => UninstallVlc(false)));
+            if (VlcInstalled && !StartZWindows.Spakowany) items.Add((L.T("Odtwarzacz filmów i TV (VLC)"), DirSize(VlcDir), () => UninstallVlc(false)));
             if (Directory.Exists(XttsRoot)) items.Add((L.T("XTTS-v2 (Python, PyTorch, model)"), DirSize(XttsRoot), () => { StopXttsProcess(); Directory.Delete(XttsRoot, true); }));
             if (Directory.Exists(SupertonicRoot)) items.Add((L.T("Supertonic (model i wszystkie głosy)"), DirSize(SupertonicRoot), () => { _stTts = null; _stStyles.Clear(); GC.Collect(); GC.WaitForPendingFinalizers(); Directory.Delete(SupertonicRoot, true); }));
             if (Directory.Exists(PiperRoot)) items.Add((L.T("Głosy Piper"), DirSize(PiperRoot), () => { StopPiperProcess(); Directory.Delete(PiperRoot, true); }));

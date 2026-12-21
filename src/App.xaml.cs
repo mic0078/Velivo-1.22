@@ -94,6 +94,7 @@ namespace Velivo
             var args = e.Args.ToList();
             // start z Windows (autostart): poczekaj ustawiony czas, zanim cokolwiek sie wczyta
             int autoDelay = Velivo.MainWindow.TakeAutostartArg(args);
+            if (autoDelay < 0 && StartZWindows.ZAutostartu()) { autoDelay = 0; Velivo.MainWindow.AutoStarted = true; }   // 🛍 sklep: start z Windows przez zadanie pakietu (bez argumentów)
             bool kbdOnly = args.Remove("--klawiatura");   // skrot "Velivo Klawiatura" (do przypiecia na pasku zadan): sama klawiatura ekranowa
             bool chatOnly = args.Remove("--komunikator");
             bool sofaOnly = args.Remove("--odtwarzacz");   // skrót „Velivo Odtwarzacz” na pulpicie: od razu okno główne odtwarzacza

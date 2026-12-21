@@ -1,34 +1,32 @@
-==== WERSJA WSTĘPNA (TEST) – do sprawdzenia przed wysyłką (np. połączenia VPN, serwer domowy) ====
-
 ==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
 
 Privacy Policy – Velivo Media Player and IPTV
 Publisher: Velivo Labs - MichAel
-Effective date: 15 December 2026
+Effective date: 21 December 2026
 
 About Velivo Labs
-Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 26 years. Because of my health, I now create software out of passion, as a hobby, not as a business: I knew exactly what was missing, so I started writing the programs I needed myself – including a phone app for people with poor eyesight – and Velivo grew into a family of apps – Velivo Glucose Monitor, Velivo Media Player and IPTV, Velivo Clipboard, Velivo Audio Balance and others. They all follow the same rule: your data belongs to you and stays on your own devices.
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 28 years. Because of my health, I now create software out of passion, as a hobby, not as a business: I knew exactly what was missing, so I started writing the programs I needed myself – including a phone app for people with poor eyesight – and Velivo grew into a family of apps – Velivo Glucose Monitor, Velivo Media Player and IPTV, Velivo Clipboard, Velivo Audio Balance and others. They all follow the same rule: your data belongs to you and stays on your own devices.
 
 1. Summary
 Velivo Media Player and IPTV does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Your data stays on your own devices.
 
 2. Information the app processes
-• Every format – built-in codecs, nothing to install
-• IPTV television – your channel lists and TV guide
-• Voice-over – reads subtitles aloud
-• Couch mode – big screen and game controller
-• Jellyfin – your home film server
-• Phone remote – control it from your phone
-App settings are stored only on your computer, in your Windows user profile.
+• Your films, music, channel lists (M3U), TV guide (EPG), recordings, library, favourites, subtitles and settings – stored only on your computer, in your Windows user profile. Channel list addresses (which may contain your provider's login) never leave your computer except to your own provider.
+• Phone remote – your own Android phone, paired with an encrypted key, talks to the player only on your home network.
 
-3. Information shared with third parties
-None. The app does not send any data to the internet, and Velivo does not receive a copy of any of your data.
+3. Connections to other services – only the ones you use
+• Your IPTV provider and TV guide address – the lists and streams you add yourself.
+• Your own Jellyfin server(s) and your own Velivo Film Server.
+• Hugging Face (huggingface.co) – the subtitle reader's voice model is downloaded once on first use; only the download request is sent.
+• Wikipedia / Wikidata – film descriptions and posters when you ask the app to look a film up; only the film title is sent.
+• OpenSubtitles (api.opensubtitles.com) – only when you download subtitles, with your own OpenSubtitles account.
+No data is sent to Velivo Labs. There are no advertising, analytics or crash-reporting services.
 
 4. Data security
-The app works only on your computer and your drives. Nothing is sent to Velivo or anyone else.
+Everything stays on your computer and your own devices. Pairing with your phone is encrypted (AES-GCM); connections to Velivo Film Server are encrypted (TLS).
 
 5. Your choices
-You can delete all data at any time by uninstalling the app; the uninstaller offers to remove the app's data.
+You can delete all data at any time by uninstalling the app – Windows removes it together with its data.
 
 6. Children
 The app is not directed at children under 13 and does not knowingly collect information from them.
@@ -44,31 +42,31 @@ Questions about privacy: through the Velivo project page on GitHub (github.com/m
 
 Polityka prywatności – Velivo Media Player and IPTV
 Wydawca: Velivo Labs - MichAel
-Obowiązuje od: 15 grudnia 2026
+Obowiązuje od: 21 grudnia 2026
 
 O Velivo Labs
-Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 26 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku: wiedziałem, czego brakuje, więc zacząłem pisać programy, których sam potrzebowałem – także aplikację na telefon dla osób słabo widzących – i tak powstała rodzina aplikacji Velivo – Velivo Glucose Monitor, Velivo Media Player and IPTV, Velivo Schowek, Velivo Audio Balance i inne. Wszystkie mają tę samą zasadę: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 28 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku: wiedziałem, czego brakuje, więc zacząłem pisać programy, których sam potrzebowałem – także aplikację na telefon dla osób słabo widzących – i tak powstała rodzina aplikacji Velivo – Velivo Glucose Monitor, Velivo Media Player and IPTV, Velivo Schowek, Velivo Audio Balance i inne. Wszystkie mają tę samą zasadę: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
 
 1. W skrócie
 Velivo Media Player and IPTV nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Twoje dane zostają na Twoich urządzeniach.
 
 2. Jakie dane przetwarza program
-• Każdy format – własne kodeki, bez instalowania
-• Telewizja IPTV – Twoje listy kanałów i program TV
-• Lektor – czyta napisy na głos, po polsku
-• Kanapa – duży ekran i kontroler
-• Jellyfin – Twój serwer filmów w domu
-• Pilot w telefonie – steruj z telefonu
-Ustawienia programu są zapisywane tylko na Twoim komputerze, w profilu użytkownika Windows.
+• Twoje filmy, muzyka, listy kanałów (M3U), program TV (EPG), nagrania, biblioteka, ulubione, napisy i ustawienia – zapisane tylko na Twoim komputerze, w profilu użytkownika Windows. Adresy list kanałów (mogą zawierać login u dostawcy) nie opuszczają komputera – trafiają tylko do Twojego dostawcy.
+• Pilot w telefonie – Twój własny telefon z Androidem, sparowany szyfrowanym kluczem, łączy się z odtwarzaczem tylko w Twojej sieci domowej.
 
-3. Udostępnianie danych innym
-Brak. Program nie wysyła żadnych danych do internetu, a Velivo nie otrzymuje kopii żadnych Twoich danych.
+3. Połączenia z innymi usługami – tylko te, których używasz
+• Twój dostawca IPTV i adres programu TV – listy i strumienie, które sam dodajesz.
+• Twój serwer (serwery) Jellyfin i Twój Velivo Serwer filmów.
+• Hugging Face (huggingface.co) – model głosu lektora pobierany raz przy pierwszym użyciu; wysyłane jest tylko samo zapytanie o plik.
+• Wikipedia / Wikidata – opisy i plakaty filmów, gdy poprosisz o wyszukanie informacji; wysyłany jest tylko tytuł filmu.
+• OpenSubtitles (api.opensubtitles.com) – tylko przy pobieraniu napisów, Twoim kontem OpenSubtitles.
+Nic nie trafia do Velivo Labs. Brak reklam, analityki i raportów błędów.
 
 4. Bezpieczeństwo
-Program działa tylko na Twoim komputerze i Twoich dyskach. Nic nie jest wysyłane do Velivo ani nikomu innemu.
+Wszystko zostaje na Twoim komputerze i Twoich urządzeniach. Parowanie z telefonem jest szyfrowane (AES-GCM), połączenie z Velivo Serwerem filmów – szyfrowane (TLS).
 
 5. Twoje wybory
-Wszystkie dane usuniesz, odinstalowując program – deinstalator pyta o usunięcie danych.
+Wszystkie dane usuniesz, odinstalowując program – Windows usuwa go razem z danymi.
 
 6. Dzieci
 Program nie jest przeznaczony dla dzieci poniżej 13 lat i świadomie nie zbiera ich danych.

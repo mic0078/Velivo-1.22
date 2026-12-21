@@ -14,7 +14,8 @@ namespace Velivo
         // 🛍 program z Microsoft Store (pakiet MSIX): start z Windows tylko przez zadanie startowe pakietu (desktop:StartupTask, TaskId = nazwa) -
         // wpis w Run nic by nie dał (program w pakiecie nie startuje z samej ścieżki). Zadanie jest tylko w programach budowanych do sklepu (VELIVO_SKLEP).
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int dlugosc, char[] nazwa);
-        internal static bool Spakowany { get { try { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; } catch (Exception) { return false; } } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE
+        static int _spakowany = -1;   // tożsamość pakietu nie zmienia się w trakcie działania - pytanie raz
+        internal static bool Spakowany { get { if (_spakowany < 0) { try { int n = 0; _spakowany = GetCurrentPackageFullName(ref n, null) != 15700 ? 1 : 0; } catch (Exception) { _spakowany = 0; } } return _spakowany == 1; } }   // 15700 = APPMODEL_ERROR_NO_PACKAGE
 #if VELIVO_SKLEP
         static Windows.ApplicationModel.StartupTask Zadanie(string nazwa) => Czekaj(Windows.ApplicationModel.StartupTask.GetAsync(nazwa.Replace(" ", "")));   // TaskId bez spacji („Velivo Komunikator” → VelivoKomunikator)
         // wynik operacji Windows bez „await” - .NET Framework 4.8 (Echo Sync) potrzebowałby do niego dodatkowej biblioteki System.Runtime.WindowsRuntime

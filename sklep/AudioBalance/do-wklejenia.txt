@@ -66,7 +66,7 @@ Powiadomienia Windows nie przyciszają filmu
 Zapisane ustawienia dla każdego filmu, kanału i programu
 Wyraźne dialogi, także w polskim dubbingu
 Gry i stare filmy – słychać mowę i dźwięki, których wcześniej nie było słychać
-Autorski silnik Velivo Sonic – bez VB-CABLE i bez dodatkowego sterownika
+Autorski silnik Velivo Sonic – bez VB-CABLE, instalowany osobno jednym instalatorem
 Kompresor, korektor 10-pasmowy i wtyczki VST3
 Widżet na pulpicie, opóźnienie od 10 ms
 Bez konta, bez wysyłania danych do internetu
@@ -153,7 +153,7 @@ Windows notification sounds do not duck your film
 Saved settings for every film, channel and program
 Clear dialogue, even in dubbed films
 Games and old films – hear speech and sounds you could not hear before
-Own Velivo Sonic engine – no VB-CABLE, no extra driver
+Own Velivo Sonic engine – no VB-CABLE, installed separately with one installer
 Compressor, 10-band equalizer and VST3 plug-ins
 Desktop widget, delay from 10 ms
 No account, no data sent to the internet
@@ -186,15 +186,12 @@ Music  (albo: Utilities & tools)
 [Notes for certification – Submission options]
 Velivo Audio Balance is a desktop (WPF) loudness normalizer (EBU R128 / ITU-R BS.1770) for all Windows audio. No account or sign-in is needed.
 - Velivo Sonic is our own proprietary audio engine (an audio processing object, APO), designed and written by the publisher (Velivo Labs - MichAel) – not a third-party driver. It plays the role usually taken by a virtual audio cable, but works inside the Windows audio engine, so no extra virtual sound device or driver is installed, the user keeps their normal speakers as the default output, and the added delay is only 10–50 ms.
-- On first start the app asks once, through the Windows administrator (UAC) prompt, to plug Velivo Sonic into the speakers. If the user declines, the app keeps working with live level meters and Velivo Sonic can be turned on later with the "Turn on Velivo Sonic" button. The main app itself always runs unelevated.
+- The Store package contains no driver and requests no elevation. Velivo Sonic is installed separately with its own signed-by-publisher installer (https://mic0078.github.io/Velivo-1.22/velivo-sonic.html); when it is missing, the app says so in words and opens that page only when the user clicks. Without Velivo Sonic the app keeps working with live level meters.
 - Velivo Sonic can be removed from all speakers at any time in the app: main window, next to the "Velivo Sonic AI" tab → "Remove Velivo Sonic" (asks first, then one Windows administrator prompt); Windows sound returns to how it was. Uninstalling the app from the Store does not run code, so this button is the way to detach the engine.
 - The built-in AI (speech / music / effects recognition) runs locally on the CPU in a separate low-priority thread; no model is downloaded and nothing is sent anywhere. A built-in safety switch pauses the AI for a few minutes if it ever uses more than 2% of one CPU core or delays the audio engine, then it resumes by itself – the sound is never interrupted.
 - Audio is processed live in memory and never sent anywhere.
 The app is completely free – no add-ons, no in-app purchases.
-To test: start the app and accept the UAC prompt, then play any audio (e.g. a YouTube video in a browser). The "CHANGE" tile and the desktop widget show the loudness correction; the "No processing / Processing" switch at the top of the main window passes the original sound for comparison.
-
-[Restricted capability justification – allowElevation]
-Velivo Audio Balance installs Velivo Sonic – its own proprietary audio engine (audio processing object, APO), designed and written by the publisher Velivo Labs - MichAel – into the Windows audio engine so it can normalize the loudness of all system audio. Registering an APO requires writing to HKLM (audio endpoint FxProperties and COM registration), which is only possible with administrator rights. Elevation is requested through a separate helper (VelivoApoInstalator.exe) – once on first start and afterwards only when the user clicks "Turn on Velivo Sonic" or "Remove Velivo Sonic"; the main app never runs elevated.
+To test: install Velivo Sonic from the page above (one UAC prompt), start the app, then play any audio (e.g. a YouTube video in a browser). The "CHANGE" tile and the desktop widget show the loudness correction; the "No processing / Processing" switch at the top of the main window passes the original sound for comparison.
 
 [Restricted capability justification – runFullTrust]
 Velivo Audio Balance is a classic desktop (Win32/WPF) app: it exchanges audio with its own Velivo Sonic engine through shared memory, shows a notification-area icon and a desktop widget, and can host VST3 plug-ins. This requires full trust; it cannot run in the app container.

@@ -22,7 +22,11 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 PrivilegesRequired=lowest
+#ifdef BezSonic
+OutputBaseFilename=Velivo-AudioBalance-Store-Edition-Setup-{#AppVer}
+#else
 OutputBaseFilename=Velivo-AudioBalance-for-Windows-Setup-{#AppVer}
+#endif
 Compression=lzma2/ultra
 SolidCompression=yes
 WizardStyle=modern
@@ -49,6 +53,8 @@ pl.FiltrGroup=Dźwięk Windows:
 en.FiltrGroup=Windows sound:
 pl.FiltrInst=Wpinam Velivo Sonic w głośniki i słuchawki…
 en.FiltrInst=Plugging Velivo Sonic into speakers and headphones…
+pl.SonicPobierz=Pobierz silnik Velivo Sonic (mic0078.github.io/Velivo-1.22/velivo-sonic.html) – bez niego Audio Balance tylko mierzy dźwięk
+en.SonicPobierz=Download the Velivo Sonic engine (mic0078.github.io/Velivo-1.22/velivo-sonic.html) – without it Audio Balance only measures sound
 pl.Auto=Uruchamiaj razem z Windows (w zasobniku)
 en.Auto=Start with Windows (in the tray)
 en.RunApp=Launch Velivo Audio Balance for Windows
@@ -67,7 +73,9 @@ en.UstDomyslne=Restore default settings (saved compressor presets, VST3 plugins 
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
+#ifndef BezSonic
 Name: "filtr"; Description: "{cm:Filtr}"; GroupDescription: "{cm:FiltrGroup}"
+#endif
 Name: "autostart"; Description: "{cm:Auto}"
 
 #ifdef WspolnyNet
@@ -88,12 +96,18 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoAudioBalance.exe"; AppU
 
 [Run]
 Filename: "{app}\VelivoAudioBalance.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
+#ifdef BezSonic
+; Store Edition: silnik Velivo Sonic osobno - strona pobierania z ostatniej strony instalatora (zaznaczone)
+Filename: "https://mic0078.github.io/Velivo-1.22/velivo-sonic.html"; Description: "{cm:SonicPobierz}"; Flags: shellexec postinstall nowait skipifsilent
+#endif
 ; instalacja cicha (pakiet Velivo): start od razu w zasobniku - dźwięk Windows od razu przez Audio Balance
 Filename: "{app}\VelivoAudioBalance.exe"; Parameters: "--zasobnik"; Flags: nowait; Tasks: autostart; Check: WizardSilent
 
 [UninstallRun]
 ; Velivo Sonic wypięty ze wszystkich głośników (ustawienia dźwięku jak przed wpięciem)
+#ifndef BezSonic
 Filename: "{app}\VelivoApoInstalator.exe"; Parameters: "--usun-wszystkie"; Verb: "runas"; Flags: shellexec waituntilterminated; RunOnceId: "UsunFiltr"
+#endif
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoAudioBalance.exe"; Flags: runhidden; RunOnceId: "ZamknijAudioBalance"
 
 [UninstallDelete]
@@ -215,11 +229,13 @@ var Code: Integer;
 begin
   if (CurStep = ssPostInstall) and not WizardSilent and (UstStrona <> nil) and (UstStrona.SelectedValueIndex = 1) and SaUstawienia then
     Exec(ExpandConstant('{app}\VelivoAudioBalance.exe'), '--domyslne', '', SW_HIDE, ewWaitUntilTerminated, Code);   // ten sam kod co przycisk w programie
+#ifndef BezSonic
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('filtr') and FileExists(ExpandConstant('{app}\VelivoApoInstalator.exe')) then
   begin
     WizardForm.StatusLabel.Caption := CustomMessage('FiltrInst');
     ShellExec('runas', ExpandConstant('{app}\VelivoApoInstalator.exe'), '--wszystkie', ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, Code);
   end;
+#endif
 end;
 
 #define OdFoldery "Audio Balance for Windows"

@@ -99,15 +99,15 @@ namespace Velivo
             catch (Exception) { Status(); }   // odmowa w oknie Windows - nic się nie zmienia
         }
         // pytanie w oknie Velivo (zamiast szarego okna Windows): tytuł, opis, przycisk czynności i Anuluj
-        bool Pytaj(string tytul, string tekst, string ok, Window wl = null)
+        bool Pytaj(string tytul, string tekst, string ok, Window wl = null, bool grozny = true, string nie = null)
         {
             var w = new Window { Title = "Velivo Audio Balance", Owner = wl ?? win, Topmost = (wl ?? win)?.Topmost == true, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var p = new StackPanel { Margin = new Thickness(18), MaxWidth = 440 };
             p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
             p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
             bool res = false; var bw = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, HorizontalAlignment = HorizontalAlignment.Right };   // oba przyciski tej samej wielkości
-            var bn = Mk(L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 4, 0); bw.Children.Add(bn);
-            var by = Mk(ok, () => { res = true; w.Close(); }); Grozny(by); by.Margin = new Thickness(4, 0, 0, 0); bw.Children.Add(by); p.Children.Add(bw);
+            var bn = Mk(nie ?? L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 4, 0); bw.Children.Add(bn);
+            var by = Mk(ok, () => { res = true; w.Close(); }); if (grozny) Grozny(by); by.Margin = new Thickness(4, 0, 0, 0); bw.Children.Add(by); p.Children.Add(bw);
             w.Content = p; w.ShowDialog(); return res;
         }
         static void Grozny(Button b) { b.Background = new SolidColorBrush(Color.FromRgb(0x5A, 0x2A, 0x34)); if (b.Content is TextBlock t) t.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xD7, 0xDC)); }   // czynność nieodwracalna - przygaszona czerwień
@@ -859,7 +859,18 @@ namespace Velivo
             Toast(L.T("✔ Zapisano: ") + Path.GetFileName(r.Path) + " (" + TimeSpan.FromSeconds(r.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss") + ")");
             try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + r.Path + "\""); } catch (Exception) { }
         }
-        void Show() { Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
+        void Show()
+        {
+            Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate();
+            // 🎚 Store Edition bez silnika: raz, przy pierwszym otwarciu okna - proste pytanie; dalej tylko napis w oknie (klik = strona pobierania)
+            if (FiltrInstalator == null && !AbEngine.FiltrZainstalowany() && Get("sonic-pytano") != "1")
+                win.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Put("sonic-pytano", "1");
+                    if (Pytaj(L.T("Audio Balance potrzebuje silnika Velivo Sonic"), L.T("Bez niego program tylko mierzy dźwięk. Kliknij „Pobierz”, uruchom pobrany plik i odpowiedz „Tak” w oknie Windows – potem uruchom Audio Balance ponownie."), L.T("Pobierz Velivo Sonic"), null, false, L.T("Później")))
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SonicStrona) { UseShellExecute = true }); } catch (Exception) { }
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic

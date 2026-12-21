@@ -313,7 +313,12 @@ namespace Velivo
                 if (ogolne) { przyc.Children.Add(Mk(L.T("📄 Kopiuj na inne…"), () => Kopiuj(null), L.T("Ustawienia ogólne jako własne dla wybranych filmów, kanałów i programów."))); return; }
                 var wcz = Mk(L.T("✓ Wczytaj teraz"), () => { wczytane = wyb == zrodlo ? null : wyb; if (!w.Wl && wyb == zrodlo) { w.Wl = true; ZapiszZapisane(); } Stosuj(); }, L.T("Te ustawienia działają od razu – do zmiany tego, co gra.")); wcz.Background = new SolidColorBrush(Color.FromRgb(0x2F, 0x8F, 0x5B));
                 przyc.Children.Add(wcz);
-                przyc.Children.Add(Mk(L.T("✏ Zmień w oknie Audio Balance"), () => { wczytane = wyb == zrodlo ? null : wyb; if (!w.Wl && wyb == zrodlo) { w.Wl = true; ZapiszZapisane(); } Stosuj(); Show(); }, L.T("Otwiera zwykłe suwaki – każda zmiana zapisuje się dla: ") + Nazwa(wyb)));
+                przyc.Children.Add(Mk(L.T("⭐ Ustaw jako domyślne"), () =>
+                {
+                    if (!Pytaj(L.T("Ustawić jako domyślne dla wszystkich?"), Nazwa(wyb) + L.T(" – jego ustawienia staną się ogólne: działają, gdy nic nie gra, i dla wszystkiego, co nie ma własnych ustawień. Zapisane dla innych zostają."), L.T("⭐ Ustaw"), o)) return;
+                    foreach (var k in KluczeZrodla) if (k != "full-auto") PutOgolne(k, Wart(w, k));
+                    PutOgolne("full-auto", Wart(w, "full-auto")); PutOgolne("full-auto-zrodla", Wart(w, "full-auto")); Stosuj(); Toast(L.T("⭐ Domyślne dla wszystkich: ") + Nazwa(wyb));
+                }, L.T("Ustawienia tego źródła stają się ogólne – dla wszystkiego, co nie ma własnych ustawień.")));
                 var por = Mk(roznice ? L.T("⇄ Pokaż wszystko") : L.T("⇄ Porównaj z ogólnymi"), () => { roznice = !roznice; Prawa(); }, L.T("Tylko to, co różni się od ustawień ogólnych.")); if (roznice) por.Background = Acc; przyc.Children.Add(por);
                 przyc.Children.Add(Mk(L.T("📄 Kopiuj na inne…"), () => Kopiuj(wyb), L.T("Te ustawienia także dla innych filmów, kanałów, programów albo jako ogólne.")));
                 var us = Mk(L.T("🗑 Usuń"), () =>
@@ -342,7 +347,7 @@ namespace Velivo
                 {
                     var src = zr == null ? KluczeZrodla.Where(k => Ogolne(k) != null).ToDictionary(k => k, k => Ogolne(k)) : new Dictionary<string, string>(zapisane[zr].U);
                     foreach (var (c, k) in boxy.Where(x => x.c.IsChecked == true))
-                        if (k == null) foreach (var kv in src) PutOgolne(kv.Key, kv.Value);
+                        if (k == null) { foreach (var kv in src) PutOgolne(kv.Key, kv.Value); if (src.TryGetValue("full-auto", out var fa)) PutOgolne("full-auto-zrodla", fa); }
                         else { var t = Wpis(k); foreach (var kv in src) t.U[kv.Key] = kv.Value; }
                     ZapiszZapisane(); d.Close(); Stosuj();
                 });

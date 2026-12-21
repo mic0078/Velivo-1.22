@@ -17,7 +17,7 @@ namespace Velivo
         static readonly string SetFile = Path.Combine(App.DataDir, "ustawienia.json");
         Dictionary<string, string> set = new Dictionary<string, string>();
         internal AbEngine Eng => eng;
-        internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : k == "full-auto" && wczytane == null && zrodlo != null && !zapisane.ContainsKey(zrodlo) ? "1" : Ogolne(k);   // 🤖 gra coś bez zapisanych ustawień = FULL AUTO (właściciel 2026-12-21)   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
+        internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : k == "full-auto" && wczytane == null && zrodlo != null && !zapisane.ContainsKey(zrodlo) ? Ogolne("full-auto-zrodla") ?? "1" : Ogolne(k);   // 🤖 gra coś bez zapisanych ustawień = FULL AUTO, chyba że „⭐ Ustaw jako domyślne” dało MANUAL (właściciel 2026-12-21)   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
         string Ogolne(string k) => set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
         void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq"); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
@@ -846,7 +846,7 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si", "full-auto-zrodla" };
         internal static void UstawieniaDomyslne()
         {
             try

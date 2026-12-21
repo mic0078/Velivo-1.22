@@ -156,3 +156,7 @@ no cloud
 
 ==== NOTES FOR CERTIFICATION (Partner Center → Submission options → Notes for certification) ====
 Velivo Messenger is a private messenger that works between the user's own devices. To test chat, install it on two Windows computers in the same network: each one shows the other under "➕ Add". On a single computer the app starts, shows the empty contact list with instructions, settings and "My address". No account or login is needed. The app listens on TCP/UDP 41918–41919 (home network) and TCP 41920–41929 (optional server for chats away from home); the firewall rules are declared in the package. No data is sent to the publisher.
+
+[Screenshots – folder obrazy-sklep\zrzuty, 1920×1080]
+Polish: zrzut-pl-1 … zrzut-pl-5, English: zrzut-en-1 … zrzut-en-5 (w tej kolejności):
+1 rozmowy · 2 dodawanie znajomych · 3 rozmowy poza domem · 4 panel administratora · 5 funkcje

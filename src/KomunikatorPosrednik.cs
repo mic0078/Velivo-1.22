@@ -2119,7 +2119,16 @@ namespace Velivo
         [ThreadStatic] static string _komNetPeer;   // obsługuję pakiet od mojego serwera przez internet (zaufany jak serwer w domu)
         readonly ConcurrentDictionary<string, KomRemoteConn> _komPeerLink = new ConcurrentDictionary<string, KomRemoteConn>();
         readonly ConcurrentDictionary<string, bool> _komPeerDial = new ConcurrentDictionary<string, bool>();
-        IEnumerable<KomContact> KomMyServers() => _komContacts.Where(c => !c.IsGroup && !string.IsNullOrEmpty(c.Relay) && c.Id != _komId && (KomIsMember(c.Id) || KomDomSrv(c.Id))).ToList();   // członkowie mojej infrastruktury (certyfikat), nie „moje urządzenie”
+        IEnumerable<KomContact> KomMyServers() => _komContacts.Where(c => !c.IsGroup && !string.IsNullOrEmpty(c.Relay) && c.Id != _komId && (KomIsMember(c.Id) || KomDomSrv(c.Id))).ToList();
+        // 🏷 nazwa serwera zapamiętana na stałe - dawny serwer bez kontaktu nie zostaje gołym skrótem identyfikatora
+        string KomSrvNazwa(string id)
+        {
+            var n = KomContactById(id)?.Name ?? (_komSrvInfo.TryGetValue(id, out var si) ? (string)si.Info?["name"] : null);
+            var zap = _komOpt["srvNames"] as JsonObject;
+            if (!string.IsNullOrEmpty(n)) { if ((string)zap?[id] != n) { if (zap == null) _komOpt["srvNames"] = zap = new JsonObject(); zap[id] = n; } return n; }   // zapis razem z najbliższym zapisem stanu (bez zapisu w trakcie budowy tabeli)
+            return (string)zap?[id] ?? L.T("dawny serwer ") + (id.Length > 8 ? id.Substring(0, 8) : id);
+        }
+        bool KomSrvMilczy(string id) => !_komSeenAt.TryGetValue(id, out var sd) || DateTime.Now - sd > TimeSpan.FromDays(30);   // 30 dni bez znaku życia (albo nigdy) - pewnie już nie używany   // członkowie mojej infrastruktury (certyfikat), nie „moje urządzenie”
         bool KomLanPeer(string id) => _komLanSeen.TryGetValue(id, out var ls) && DateTime.UtcNow - ls < TimeSpan.FromSeconds(100) && _komLanRelays.ContainsKey(id);
         void KomSrvNet(JsonNode p)
         {
@@ -2422,7 +2431,7 @@ namespace Velivo
                         var d = (string)cert["d"]; bool me = d == _komId; var cc = KomContactById(d);
                         var info = _komSrvInfo.TryGetValue(d, out var si) ? si : default;
                         string conn = me ? L.T("ten komputer") : KomLanPeer(d) ? L.T("● sieć domowa") : _komLinkOk.ContainsKey(d) ? L.T("● łącze przez internet – certyfikat sprawdzony") : L.T("○ brak połączenia");
-                        l.Add(new[] { me ? Environment.MachineName + L.T(" (ten)") : cc?.Name ?? Short(d), L.T("członek infrastruktury"), L.T("ważny od ") + DateTimeOffset.FromUnixTimeMilliseconds((long?)cert["at"] ?? 0).LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
+                        l.Add(new[] { me ? Environment.MachineName + L.T(" (ten)") : KomSrvNazwa(d), L.T("członek infrastruktury"), L.T("ważny od ") + DateTimeOffset.FromUnixTimeMilliseconds((long?)cert["at"] ?? 0).LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
                             conn, me ? KomBuild : (string)info.Info?["ver"] ?? "?", Short((string)cert["s"]), "m|" + d });
                     }
                     foreach (var r in _komCl.Revoked.Values) l.Add(new[] { Short((string)r["s"]), L.T("odłączony"), L.T("odwołany ") + DateTimeOffset.FromUnixTimeMilliseconds((long?)r["at"] ?? 0).LocalDateTime.ToString("yyyy-MM-dd HH:mm"), "-", "-", Short((string)r["s"]), "r|" });
@@ -2457,8 +2466,8 @@ namespace Velivo
             var tOps = Page(L.T("Dziennik operacji administratora: każde polecenie (kto, komu, kiedy) i wynik zwrócony przez serwer, który je wykonał. WYSŁANE → WYKONANE / BŁĄD / ODRZUCONE (zły podpis, nie mój serwer, starsze niż doba)."), tOpsT,
                 OpsButton("🛠 " + L.T("Polecenie dla wszystkich serwerów ▾"), L.T("Wykonują wszystkie moje serwery (także ten)"), () => new List<string> { "*" }));
             var tInfra = Page(L.T("Moje serwery tworzą jedną infrastrukturę: każdy ma własny klucz i certyfikat podpisany kluczem infrastruktury, sprawdzany przy każdym połączeniu. Serwer znajomego bez Twojego „Tak” nie dostaje żadnych danych. Odłączenie = nowy klucz dla pozostałych."), tInfraT,
-                Act("🤝 " + L.T("Dołącz zaznaczony serwer"), L.T("Zaznaczony serwer Velivo zostanie Twoim serwerem (na tamtym serwerze też potwierdź „Tak”)"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("k|"))) if (KomContactById(r[6].Substring(2)) is { } c) { if (_komOpt["srvNo"] is JsonArray no) foreach (var x in no.Where(x => (string)x == c.Id).ToList()) no.Remove(x); KomClApprove(c); } All(); }),
-                Act("⛔ " + L.T("Odłącz zaznaczony serwer"), L.T("Przestanie dostawać Twoje dane; pozostałe serwery dostaną nowy klucz"), () => { var ids = Sel(tInfraT).Where(r => r[6].StartsWith("m|") && r[6] != "m|" + _komId).Select(r => r[6].Substring(2)).ToList(); if (ids.Count == 0) { MessageBox.Show(w, L.T("Zaznacz serwer (członka) na liście."), "⛔"); return; } if (MessageBox.Show(w, L.T("Odłączyć od Twoich serwerów: ") + string.Join(", ", ids.Select(x => KomContactById(x)?.Name ?? x)) + "?", "⛔", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return; foreach (var x in ids) if (KomContactById(x) is { } c) KomClRevoke(c); All(); }),
+                Act("🤝 " + L.T("Dołącz zaznaczony serwer"), L.T("Zaznaczony serwer Velivo zostanie Twoim serwerem (na tamtym serwerze też potwierdź „Tak”)"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("k|"))) if (KomContactById(r[6].Substring(2)) is { } c) { foreach (var key in new[] { "srvNo", "clRevD" }) if (_komOpt[key] is JsonArray no) foreach (var x in no.Where(x => (string)x == c.Id).ToList()) no.Remove(x); KomClApprove(c); } All(); }),   // ponowne dołączenie zdejmuje też dawne odłączenie
+                Act("⛔ " + L.T("Odłącz zaznaczony serwer"), L.T("Przestanie dostawać Twoje dane; pozostałe serwery dostaną nowy klucz"), () => { var ids = Sel(tInfraT).Where(r => r[6].StartsWith("m|") && r[6] != "m|" + _komId).Select(r => r[6].Substring(2)).ToList(); if (ids.Count == 0) { MessageBox.Show(w, L.T("Zaznacz serwer (członka) na liście."), "⛔"); return; } if (MessageBox.Show(w, L.T("Odłączyć od Twoich serwerów: ") + string.Join(", ", ids.Select(KomSrvNazwa)) + "?", "⛔", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return; foreach (var x in ids) KomClRevoke(x, KomSrvNazwa(x)); All(); }),
                 Act("🔄 " + L.T("Wyślij stan infrastruktury teraz"), L.T("Od razu wymienia certyfikaty i odwołania z moimi serwerami (normalnie co 10 min)"), () => { KomClSyncNow(); KomPeerLinks(); }),
                 OpsButton("🛠 " + L.T("Polecenie dla zaznaczonych ▾"), L.T("Uruchom od nowa, włącz / wyłącz, porty, zapora, kolejki, synchronizacja – wykonuje zaznaczony serwer"), SelSrv),
                 OpsButton("🛠 " + L.T("Polecenie dla wszystkich ▾"), L.T("Wykonują wszystkie moje serwery (także ten)"), () => new List<string> { "*" }));
@@ -2532,8 +2541,15 @@ namespace Velivo
                 foreach (var kv in _komSrvInfo.Where(kv => kv.Key != _komId && DateTime.UtcNow - kv.Value.At < TimeSpan.FromMinutes(3)))
                     if (((string)kv.Value.Info["ver"] ?? "").Split(' ')[0] != KomBuild.Split(' ')[0] || ((string)kv.Value.Info["ver"] ?? "").Length > 0 && (string)kv.Value.Info["ver"] != KomBuild && false)
                         ps.Add(("🖥 " + L.T("Serwer ") + ((string)kv.Value.Info["name"] ?? "?") + L.T(" ma inną wersję Velivo (") + (string)kv.Value.Info["ver"] + L.T(") – zaktualizuj, by działały te same funkcje"), new (string, Action)[] { (L.T("Serwery"), () => tabs.SelectedIndex = 1) }));
-                foreach (var c in KomMyServers().Where(c => !KomLanPeer(c.Id) && !_komLinkOk.ContainsKey(c.Id)))
+                foreach (var c in KomMyServers().Where(c => !KomLanPeer(c.Id) && !_komLinkOk.ContainsKey(c.Id) && !(KomIsMember(c.Id) && KomSrvMilczy(c.Id))))
                     ps.Add(("🔗 " + L.T("Brak połączenia z moim serwerem ") + c.Name + L.T(" (ani w domu, ani przez internet) – wyłączony albo bez dostępu"), new (string, Action)[] { (L.T("Infrastruktura"), () => tabs.SelectedIndex = 7) }));
+                // 🗄 członek infrastruktury bez znaku życia od 30 dni (albo dawny, bez kontaktu) - pewnie już nieużywany: odłączenie jednym kliknięciem
+                List<string> stare; lock (_komClLock) stare = _komCl == null ? new List<string>() : _komCl.Certs.Values.Where(_komCl.Valid).Select(x => (string)x["d"]).Where(d => d != _komId && !KomLanPeer(d) && !_komLinkOk.ContainsKey(d) && KomSrvMilczy(d)).ToList();
+                foreach (var d in stare)
+                {
+                    var nm = KomSrvNazwa(d);
+                    ps.Add(("🗄 " + L.T("Serwer ") + nm + L.T(" nie łączy się od ponad 30 dni – jeśli już go nie używasz, odłącz go"), new (string, Action)[] { (L.T("Odłącz"), () => { if (MessageBox.Show(w, L.T("Odłączyć ") + nm + L.T(" od Twoich serwerów?\n\nPrzestanie dostawać Twoje dane; pozostałe serwery dostaną nowy klucz."), "⛔", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) KomClRevoke(d, nm); }) }));
+                }
                 foreach (var c in _komContacts.Where(x => !x.IsGroup && x.Id != _komId && !KomIsMember(x.Id) && !KomClMine(x.Id) && (_komOpt["srvNo"] as JsonArray)?.Any(n => (string)n == x.Id) != true && !KomDomSrv(x.Id) && _komSrvAt.TryGetValue(x.Id, out var sa) && sa != DateTime.MinValue && DateTime.UtcNow - sa < TimeSpan.FromMinutes(10)).ToList())   // obcy serwer (np. znajomego) - pytanie; moje z domu działają bez pytań
                 {
                     var cc = c;
@@ -2719,7 +2735,7 @@ namespace Velivo
             Ctx(tLog, ("🗑 " + L.T("Usuń zaznaczone wpisy"), Del), ("👤 " + L.T("Pokaż osobę"), () => { var n = (SelName(tLog, 2).Split("  ")[0]); tabs.SelectedIndex = 3; search.Text = n; }));
             Ctx(tErr, ("🗑 " + L.T("Usuń zaznaczone wpisy"), Del));
             Ctx(tInfraT, ("🤝 " + L.T("Dołącz jako mój serwer"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("k|"))) if (KomContactById(r[6].Substring(2)) is { } c) KomClApprove(c); All(); }),
-                ("⛔ " + L.T("Odłącz od moich serwerów"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("m|") && r[6] != "m|" + _komId)) if (KomContactById(r[6].Substring(2)) is { } c && MessageBox.Show(w, L.T("Odłączyć ") + c.Name + "?", "⛔", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) KomClRevoke(c); All(); }),
+                ("⛔ " + L.T("Odłącz od moich serwerów"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("m|") && r[6] != "m|" + _komId)) { var id = r[6].Substring(2); if (MessageBox.Show(w, L.T("Odłączyć ") + KomSrvNazwa(id) + "?", "⛔", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) KomClRevoke(id, KomSrvNazwa(id)); } All(); }),
                 ("🚫 " + L.T("To serwer znajomego – nie pytaj"), () => { foreach (var r in Sel(tInfraT).Where(r => r[6].StartsWith("k|"))) KomClAdd(_komOpt, "srvNo", r[6].Substring(2)); KomSave(); All(); }),
                 ("-", null), ("🔁 " + L.T("Uruchom serwer od nowa"), () => AdmDo(SelSrv(), "restart")), ("▶ " + L.T("Włącz serwer"), () => AdmDo(SelSrv(), "on")), ("⏹ " + L.T("Wyłącz serwer"), () => AdmDo(SelSrv(), "off")),
                 ("🔍 " + L.T("Sprawdź porty i router"), () => AdmDo(SelSrv(), "ports")), ("🛡 " + L.T("Otwórz zaporę Windows"), () => AdmDo(SelSrv(), "firewall")), ("📬 " + L.T("Wyślij ponownie kolejki (skrzynka)"), () => AdmDo(SelSrv(), "flush")),

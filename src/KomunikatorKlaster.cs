@@ -174,7 +174,8 @@ namespace Velivo
         void KomClSave() { _komOpt["klaster"] = _komCl.ToJson(true); KomSave(); }
         bool KomIsMember(string komId) { lock (_komClLock) return komId != _komId && _komCl?.CertOf(komId) != null; }
         // 🏠 mój serwer z domu (kontakt „moje urządzenie” z adresem serwera) - właściciel: „mają się widzieć, koniec kropka”: zaufany bez certyfikatu i bez pytań
-        bool KomDomSrv(string id) => id != _komId && KomContactById(id) is { IsGroup: false, Dom: true } c && !string.IsNullOrEmpty(c.Relay);
+        bool KomDomSrv(string id) => id != _komId && KomContactById(id) is { IsGroup: false, Dom: true } c && !string.IsNullOrEmpty(c.Relay) && !KomClOdl(id);
+        bool KomClOdl(string id) => (_komOpt["clRevD"] as JsonArray)?.Any(x => (string)x == id) == true;   // ⛔ odłączony przeze mnie - nie jest już moim serwerem (ostrzeżenia, zaufanie)
         bool KomClMine(string id) => _komOpt["clMine"] is JsonArray a && a.Any(x => (string)x == id);
         static void KomClAdd(JsonObject opt, string key, string id) { if (opt[key] is not JsonArray a) opt[key] = a = new JsonArray(); if (!a.Any(x => (string)x == id)) a.Add(id); }
         void KomClSend(KomContact c, JsonObject o) => KomDeliver(c, new KomMsg { Mine = true, Text = KomClTag + o.ToJsonString(), Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Mid = Guid.NewGuid().ToString("N") });
@@ -283,24 +284,25 @@ namespace Velivo
         }
 
         // ⛔ odłączenie serwera: odwołanie + nowy klucz infrastruktury dla pozostałych (odwołany nie wystawi już certyfikatu)
-        void KomClRevoke(KomContact c)
+        void KomClRevoke(KomContact c) => KomClRevoke(c.Id, c.Name);
+        void KomClRevoke(string id, string name)   // także dawny serwer bez kontaktu (usunięty kontakt, stara instalacja) - wcześniej nie dało się go odłączyć
         {
             KomCluster nw; JsonObject rev;
             lock (_komClLock)
             {
-                var cert = _komCl?.CertOf(c.Id); if (cert == null) return;
+                var cert = _komCl?.CertOf(id); if (cert == null) return;
                 rev = _komCl.Revoke((string)cert["s"]);
                 nw = KomCluster.Create();
                 foreach (var x in _komCl.Certs.Values.Where(_komCl.Valid).ToList()) nw.Issue(Convert.FromBase64String((string)x["p"]), (string)x["d"]);
                 var members = _komContacts.Where(x => _komCl.CertOf(x.Id) != null && x.Id != _komId).ToList();
                 _komCl = nw;
-                foreach (var m in members) KomClSend(m, new JsonObject { ["k"] = "rot", ["cl"] = nw.ToJson(true), ["rev"] = rev, ["d"] = c.Id });
+                foreach (var m in members) KomClSend(m, new JsonObject { ["k"] = "rot", ["cl"] = nw.ToJson(true), ["rev"] = rev, ["d"] = id });
             }
-            if (_komOpt["clMine"] is JsonArray a) foreach (var x in a.Where(x => (string)x == c.Id).ToList()) a.Remove(x);
-            KomClAdd(_komOpt, "srvNo", c.Id); KomClAdd(_komOpt, "clRevD", c.Id);
-            _komLinkOk.TryRemove(c.Id, out _);
-            if (_komPeerLink.TryRemove(c.Id, out var l)) try { l.Fs.Dispose(); } catch (Exception) { }
-            KomClSave(); App.LogInfo("Serwery: odłączono " + c.Name + " od moich serwerów");
+            if (_komOpt["clMine"] is JsonArray a) foreach (var x in a.Where(x => (string)x == id).ToList()) a.Remove(x);
+            KomClAdd(_komOpt, "srvNo", id); KomClAdd(_komOpt, "clRevD", id);
+            _komLinkOk.TryRemove(id, out _);
+            if (_komPeerLink.TryRemove(id, out var l)) try { l.Fs.Dispose(); } catch (Exception) { }
+            KomClSave(); App.LogInfo("Serwery: odłączono " + name + " od moich serwerów");
         }
     }
 }

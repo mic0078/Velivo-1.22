@@ -132,6 +132,44 @@ namespace Velivo
             w.Closing += (s, e) => Zapisz(); w.IsVisibleChanged += (s, e) => { if (!w.IsVisible) Zapisz(); };   // zamknięcie, ✕ do zasobnika, „Do zasobnika”
         }
 
+        // ▶ Odtwarzacz Velivo (ten sam potok co Velivo Asystent): „graj” filmu / kanału, „stan”, „pilot” – w tle, okno się nie zacina
+        static string Odtwarzacz(string linia)
+        {
+            try
+            {
+                using (var p = new System.IO.Pipes.NamedPipeClientStream(".", "Velivo.Odtwarzacz.Asystent", System.IO.Pipes.PipeDirection.InOut))
+                {
+                    p.Connect(1500);
+                    var w = new StreamWriter(p, new System.Text.UTF8Encoding(false)) { AutoFlush = true }; var r = new StreamReader(p, new System.Text.UTF8Encoding(false));
+                    w.WriteLine(linia); return r.ReadLine() ?? "";
+                }
+            }
+            catch (Exception) { return null; }   // Velivo / Odtwarzacz nie działa albo starsza wersja bez tych poleceń
+        }
+        async void Odtworz(string k, Window o)
+        {
+            try
+            {
+                if (Typ(k) == "program") { MessageBox.Show(o, Nazwa(k) + L.T(" – to dźwięk z programu. Włącz go w tym programie, a ustawienia wrócą same."), "Velivo Audio Balance"); return; }
+                var od = await System.Threading.Tasks.Task.Run(() => Odtwarzacz("graj\u001f" + (Typ(k) == "kanal" ? "tv" : "film") + "\u001f" + Nazwa(k)));
+                if (od == null) MessageBox.Show(o, L.T("Odtwarzacz Velivo nie odpowiada – uruchom Velivo albo Velivo Odtwarzacz (najnowsza wersja)."), "Velivo Audio Balance");
+                else if (od != "ok") MessageBox.Show(o, L.T("Nie znalazłem w Odtwarzaczu Velivo: ") + Nazwa(k) + L.T(" – mógł zniknąć z biblioteki albo z listy kanałów."), "Velivo Audio Balance");
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        // ⏯ jeden przycisk: gra Odtwarzacz Velivo – jego pauza / wznowienie; inaczej klawisz multimediów Windows (Spotify, przeglądarka, inne)
+        async void OdtwarzajPauza()
+        {
+            try
+            {
+                var st = await System.Threading.Tasks.Task.Run(() => Odtwarzacz("stan"));
+                if (st != null && st.Split('\u001f').Length >= 5) await System.Threading.Tasks.Task.Run(() => Odtwarzacz("pilot\u001fplay\u001f\u001f0"));
+                else { keybd_event(0xB3, 0, 0, UIntPtr.Zero); keybd_event(0xB3, 0, 2, UIntPtr.Zero); }
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+
         Window zapWin;
         void OknoZapisanych()
         {
@@ -194,6 +232,8 @@ namespace Velivo
                     b.MouseEnter += (s, e) => { if (!(k == wyb && !ogolne)) b.Background = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)); };
                     b.MouseLeave += (s, e) => { if (!(k == wyb && !ogolne)) b.Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)); };
                     b.MouseLeftButtonUp += (s, e) => { wyb = k; ogolne = false; Calosc(); };
+                    b.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2) { e.Handled = true; Odtworz(k, o); } };   // ▶ dwuklik – odtwarza ten film / kanał
+                    b.ToolTip = Typ(k) == "program" ? L.T("Kliknij – ustawienia. Dźwięk z programu – odtwarzasz go w tym programie.") : L.T("Kliknij – ustawienia · dwuklik – odtwórz w Odtwarzaczu Velivo");
                     lista.Children.Add(b);
                 }
                 if (lista.Children.Count == 0) { var p = T(zapisane.Count == 0 ? L.T("Jeszcze nic nie zapisano. Zmień ustawienie, gdy gra film, kanał albo muzyka – zapisze się samo dla niego. Albo kliknij „＋ Zapisz to, co teraz gra”.") : L.T("Nic nie pasuje do szukania."), 12.5, Dim); p.TextWrapping = TextWrapping.Wrap; p.Margin = new Thickness(6); lista.Children.Add(p); }
@@ -327,6 +367,7 @@ namespace Velivo
             var zap = Mk(L.T("＋ Zapisz to, co teraz gra"), () => { if (zrodlo == null) { MessageBox.Show(o, L.T("Nic teraz nie gra – włącz film, kanał albo muzykę."), "Velivo Audio Balance"); return; } ZapiszTerazGra(); if (zrodlo != null) { wyb = zrodlo; ogolne = false; } Calosc(); }, L.T("Wszystkie obecne ustawienia dźwięku zapisane dla filmu, kanału albo programu, który teraz gra."));
             dol.Children.Add(zap);
             dol.Children.Add(Mk(L.T("⚙ Ustawienia ogólne"), () => { ogolne = true; Calosc(); }, L.T("Ustawienia dla wszystkiego, co nie ma własnych.")));
+            dol.Children.Add(Mk(L.T("⏯ Odtwarzaj / pauza"), () => OdtwarzajPauza(), L.T("Jednym przyciskiem: zatrzymuje albo wznawia to, co gra – Odtwarzacz Velivo, a inne programy (muzyka, przeglądarka) klawiszem multimediów Windows.")));
             zapOdswiez = () => { if (wyb == null && zrodlo != null && zapisane.ContainsKey(zrodlo)) { wyb = zrodlo; ogolne = false; } Calosc(); };
             Calosc();
             o.Content = g; Pamietaj(o, "zapisane", true); o.Show();

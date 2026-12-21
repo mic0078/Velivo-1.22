@@ -654,17 +654,16 @@ namespace Velivo
             vst.Children.Add(naglowek);
             vst.Children.Add(vstBody); vst.Children.Add(siBody); Tab(Get("zakladka") == "si");
             var right = new StackPanel(); var c3 = Card(comp); Zamek(c3, L.T("🔒 Kompresor – Premium"), L.T("Kompresor jak w studiu i ustawienia dla programów")); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); Zamek(c5, L.T("🔒 Wtyczki VST3 i SI – Premium"), L.T("Twoje wtyczki VST3 i SI Velivo Sonic, która rozpoznaje mowę, muzykę i efekty")); c5.Margin = new Thickness(0); right.Children.Add(c5);
-            {   // 📋 Zapisane i domyślne – jedna karta (makieta właściciela 2026-12-21)
-                var zPan = new StackPanel(); zPan.Children.Add(Head(L.T("📋 Zapisane i domyślne")));
-                zPan.Children.Add(new TextBlock { Text = L.T("Ustawienia dla tego, co gra, lista zapisanych i powrót do domyślnych – w jednym miejscu."), Foreground = Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-                System.Windows.Controls.Primitives.UniformGrid Rzad(string tyt) { zPan.Children.Add(new TextBlock { Text = tyt, Foreground = Dim, FontSize = 11.5, Margin = new Thickness(0, 10, 0, 4) }); var g = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 }; zPan.Children.Add(g); return g; }
-                var r0 = Rzad(L.T("ZAPISANE USTAWIENIA"));
-                var z1 = Mk(L.T("💾 Zapisz dla tego, co gra"), ZapiszTerazGra, L.T("Wszystkie obecne ustawienia dźwięku zapisane dla filmu, kanału albo programu, który teraz gra – wrócą same, gdy znowu zagra.")); z1.Margin = new Thickness(0, 0, 5, 0); r0.Children.Add(z1);
-                var z2 = Mk(L.T("📋 Zapisane ustawienia…"), OknoZapisanych, L.T("Lista filmów, kanałów i programów z własnymi ustawieniami – z wszystkimi parametrami.")); z2.Margin = new Thickness(5, 0, 0, 0); r0.Children.Add(z2);
-                var rw = Rzad(L.T("DOMYŚLNE"));
-                var r2 = Mk(L.T("↺ Reset wszystkiego"), () => PrzywrocDomyslne(true), L.T("Wszystko jak po instalacji – także zapisane ustawienia filmów, kanałów i programów zostaną usunięte.")); Grozny(r2); r2.Margin = new Thickness(0, 0, 5, 0); rw.Children.Add(r2);
-                var r1 = Mk(L.T("↺ Domyślne (zapisane zostają)"), () => PrzywrocDomyslne(false), L.T("Korektor, suwaki i kompresor jak po instalacji. Zapisane ustawienia filmów, kanałów i programów zostają.")); r1.Margin = new Thickness(5, 0, 0, 0); rw.Children.Add(r1);
-                var cz = Card(zPan); cz.Margin = new Thickness(0, 10, 0, 0); right.Children.Add(cz);
+            {   // 📋 zapisane i domyślne – jedna linia (makieta właściciela 2026-12-21: wysoka karta nie mieściła się w oknie)
+                var zg = new Grid(); foreach (var sz in new[] { 1.25, 1, 1, 1 }) zg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(sz, GridUnitType.Star) });
+                var zBtn = new[] {
+                    Mk(L.T("💾 Zapisz to, co gra"), ZapiszTerazGra, L.T("Wszystkie obecne ustawienia dźwięku zapisane dla filmu, kanału albo programu, który teraz gra – wrócą same, gdy znowu zagra.")),
+                    Mk(L.T("📋 Zapisane…"), OknoZapisanych, L.T("Lista filmów, kanałów i programów z własnymi ustawieniami – z wszystkimi parametrami.")),
+                    Mk(L.T("↺ Domyślne"), () => PrzywrocDomyslne(false), L.T("Korektor, suwaki i kompresor jak po instalacji. Zapisane ustawienia filmów, kanałów i programów zostają.")),
+                    Mk(L.T("↺ Reset"), () => PrzywrocDomyslne(true), L.T("Wszystko jak po instalacji – także zapisane ustawienia filmów, kanałów i programów zostaną usunięte.")) };
+                Grozny(zBtn[3]);
+                for (int zi = 0; zi < 4; zi++) { zBtn[zi].Margin = new Thickness(zi == 0 ? 0 : 4, 0, zi == 3 ? 0 : 4, 0); Grid.SetColumn(zBtn[zi], zi); zg.Children.Add(zBtn[zi]); }
+                var cz = Card(zg); cz.Padding = new Thickness(10, 8, 10, 8); cz.Margin = new Thickness(0, 10, 0, 0); right.Children.Add(cz);
             }
             Grid.SetColumn(right, 1); cols.Children.Add(right);
             void Fill() { double free = right.ActualHeight - (left.ActualHeight - live.Extra); if (Math.Abs(free - live.Extra) > 2) live.Extra = free; }   // kolumny równej wysokości - bez pustego miejsca na dole

@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Velivo
 {
@@ -36,7 +37,7 @@ namespace Velivo
         // gdzie trafia Twoja zmiana: do grającego (albo wczytanego) źródła; ogólne – gdy nic nie gra, źródło ma wyłączone „Stosuj” albo zmieniasz ogólne z okna
         string ZapisDla() { if (ogolneWymus) return null; if (wczytane != null) return wczytane; return zrodlo != null && (!zapisane.TryGetValue(zrodlo, out var w) || w.Wl) ? zrodlo : null; }
         ZapisWpis Wpis(string k) { if (!zapisane.TryGetValue(k, out var w)) zapisane[k] = w = new ZapisWpis { Ost = DateTime.Now.ToString("s", CultureInfo.InvariantCulture) }; return w; }
-        void PutZrodlo(string zr, string k, string v) { Wpis(zr).U[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); ZapiszZapisane(); ZapStan(); zapOdswiez?.Invoke(); }
+        void PutZrodlo(string zr, string k, string v) { var w = Wpis(zr); bool bylAuto = Wart(w, "full-auto") == "1"; w.U[k] = v; if (k != "full-auto") w.U["full-auto"] = "0"; if (bylAuto && k != "full-auto") Dispatcher.CurrentDispatcher.BeginInvoke(new Action(Apply));   /* 🎛 własne ustawienie = MANUAL dla tego źródła (FULL AUTO nie nadpisze Twojego kompresora); bez własnych – tryb ogólny */ if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); ZapiszZapisane(); ZapStan(); zapOdswiez?.Invoke(); }
         void PutOgolne(string k, string v) { ogolneWymus = true; try { Put(k, v); } finally { ogolneWymus = false; } }
 
         void ZapisaneWczytaj()
@@ -94,7 +95,7 @@ namespace Velivo
         {
             if (zrodlo == null) { Toast(L.T("Nic teraz nie gra – włącz film, kanał albo muzykę.")); return; }
             var w = Wpis(zrodlo); foreach (var k in KluczeZrodla) if (!w.U.ContainsKey(k) && Get(k) is string v) w.U[k] = v;
-            w.Wl = true; ZapiszZapisane(); Stosuj(); Toast(L.T("📋 Zapisano ustawienia dla: ") + Nazwa(zrodlo));
+            w.U["full-auto"] = "0"; w.Wl = true; ZapiszZapisane(); Stosuj(); Toast(L.T("📋 Zapisano ustawienia dla: ") + Nazwa(zrodlo));
         }
 
         static string Typ(string k) => k.StartsWith("📺") ? "kanal" : k.StartsWith("🎬") ? "film" : "program";
@@ -115,6 +116,21 @@ namespace Velivo
         DynParams Komp(ZapisWpis w) { var s = Wart(w, "kompresor"); return string.IsNullOrWhiteSpace(s) ? MainWindow.AbPreStartDef() : DynParams.Load(s); }
         string EqNazwa(ZapisWpis w) { var n = Wart(w, "eq-nazwa") ?? ""; return n.StartsWith("u:") ? "★ " + n.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == n).n ?? L.T("własne"); }
         static double[] EqZ(string s) { var c = (s ?? "").Split(','); var g = new double[10]; for (int i = 0; i < 10 && i < c.Length; i++) double.TryParse(c[i], NumberStyles.Float, CultureInfo.InvariantCulture, out g[i]); return g; }
+
+        // 🪟 okna pamiętają położenie i wielkość (okno-<nazwa>: x;y;szer;wys); poza ekranem (inny monitor odłączony) – zwykłe miejsce
+        void Pamietaj(Window w, string n, bool rozmiar)
+        {
+            var z = (Ogolne("okno-" + n) ?? "").Split(';').Select(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : double.NaN).ToArray();
+            if (z.Length == 4 && !z.Any(double.IsNaN) && z[0] + Math.Min(z[2], 200) > SystemParameters.VirtualScreenLeft + 40 && z[0] < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40
+                && z[1] >= SystemParameters.VirtualScreenTop - 10 && z[1] < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40)
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = z[0]; w.Top = z[1];
+                if (rozmiar && z[2] >= 400 && z[3] >= 300) { w.SizeToContent = SizeToContent.Manual; w.Width = Math.Max(w.MinWidth, z[2]); w.Height = Math.Max(w.MinHeight, z[3]); }
+            }
+            void Zapisz() { if (!w.IsLoaded) return; var r = w.WindowState == WindowState.Normal ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : w.RestoreBounds; if (r.IsEmpty || double.IsNaN(r.Left)) return;
+                PutOgolne("okno-" + n, string.Join(";", new[] { r.Left, r.Top, r.Width, r.Height }.Select(d => Math.Round(d).ToString(CultureInfo.InvariantCulture)))); }
+            w.Closing += (s, e) => Zapisz(); w.IsVisibleChanged += (s, e) => { if (!w.IsVisible) Zapisz(); };   // zamknięcie, ✕ do zasobnika, „Do zasobnika”
+        }
 
         Window zapWin;
         void OknoZapisanych()
@@ -313,7 +329,7 @@ namespace Velivo
             dol.Children.Add(Mk(L.T("⚙ Ustawienia ogólne"), () => { ogolne = true; Calosc(); }, L.T("Ustawienia dla wszystkiego, co nie ma własnych.")));
             zapOdswiez = () => { if (wyb == null && zrodlo != null && zapisane.ContainsKey(zrodlo)) { wyb = zrodlo; ogolne = false; } Calosc(); };
             Calosc();
-            o.Content = g; o.Show();
+            o.Content = g; Pamietaj(o, "zapisane", true); o.Show();
         }
     }
 }

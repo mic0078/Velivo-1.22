@@ -175,7 +175,7 @@ namespace Velivo
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
         // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS, korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -18; const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "0,0,0,0,0,0,0,0,0,0";
+        const string SilaDef = "normal"; const float CelDef = -23;   /* po instalacji EBU R128 (właściciel 2026-12-21) */ const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "0,0,0,0,0,0,0,0,0,0";
         bool EqWl => (Get("eq") ?? "0") == "1";
         // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Płasko (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
@@ -312,7 +312,7 @@ namespace Velivo
             filesWin = new Window { Title = L.T("Velivo Audio Balance – popraw pliki"), Width = Math.Min(1100, SystemParameters.WorkArea.Width - 60), SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.CanMinimize, Background = Bg, Foreground = Fg, WindowStartupLocation = WindowStartupLocation.CenterScreen, FontFamily = new FontFamily("Segoe UI"), Icon = win.Icon };
             filesWin.Resources.MergedDictionaries.Add(AbStyl.Res);
             var c = Card(FilePanel()); c.Margin = new Thickness(14); filesWin.Content = c;
-            filesWin.Closed += (s, e) => { filesWin = null; od?.Dispose(); od = null; }; filesWin.Show();
+            filesWin.Closed += (s, e) => { filesWin = null; od?.Dispose(); od = null; }; Pamietaj(filesWin, "pliki", false); filesWin.Show();
         }
         FrameworkElement FilePanel()
         {
@@ -617,7 +617,7 @@ namespace Velivo
             sets.Children.Add(Choice(L.T("Siła wyrównania"), new[] { ("light", L.T("Lekko"), L.T("Wyrównuje głośność delikatnie – zostaje więcej naturalnej dynamiki.")), ("normal", L.T("Normalnie"), L.T("Wyrównuje głośność w zwykłym stopniu (zalecane).")), ("strong", L.T("Noc"), L.T("Wyrównuje głośność najmocniej – cichy szept i głośny wybuch prawie tak samo głośne.")) }, () => Get("sila") ?? SilaDef, v => { Put("sila", v); MainWindow.AbSilaKompresor(v); Apply(); }));   // tryb ustawia też kompresor
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
             var tgt = celCombo = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
-            foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24, -27 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + (v == -24 ? " LKFS" : " LUFS") + (v == -14 ? L.T(" – streaming") : v == CelDef ? " – Velivo" : v == -23 ? " – EBU R128" : v == -24 ? " – ATSC A/85" : v == -27 ? L.T(" – Netflix (dialogi)") : "") + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });   // 📏 profile standardów (nazwa = norma, liczba = cel)
+            foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24, -27 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + (v == -24 ? " LKFS" : " LUFS") + (v == -14 ? L.T(" – streaming") : v == -23 ? " – EBU R128" : v == -24 ? " – ATSC A/85" : v == -27 ? L.T(" – Netflix (dialogi)") : "") + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });   // 📏 profile standardów (nazwa = norma, liczba = cel)
             var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
             tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // 👤 cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
@@ -663,6 +663,7 @@ namespace Velivo
             // po pierwszym ułożeniu stała wysokość: przy SizeToContent każda zmiana liczby na wskaźnikach przeliczała układ całego okna (zacięcia przy przesuwaniu)
             win.ContentRendered += (s, e) => { if (win.SizeToContent != SizeToContent.Manual) { var h = win.ActualHeight; win.SizeToContent = SizeToContent.Manual; win.Height = h; } };
             win.Closing += (s, e) => { if (!exiting) { e.Cancel = true; win.Hide(); } };   // ✕ = do zasobnika (dźwięk dalej przetwarzany)
+            Pamietaj(win, "glowne", true);
             tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };   // 10×/s - ikona w zasobniku płynnie (jak w Velivo)
             tm.Tick += (s, e) => Tick(); tm.Start();
             Status();

@@ -22,6 +22,9 @@ Włączasz film, a Audio Balance sam słucha materiału i dobiera kompresor, eks
 • dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”.
 W trybie MANUAL wszystko ustawiasz sam: cel LUFS, siłę wyrównania (Lekko / Normalnie / Noc), kompresor, korektor.
 
+GRY I STARE FILMY – SŁYCHAĆ TO, CZEGO NIE BYŁO SŁYCHAĆ
+W grach z polskim dubbingiem mowa często ginęła pod wybuchami i muzyką – teraz słychać i dialogi, i dźwięki otoczenia. W starych filmach ciche, źle nagrane rozmowy stają się wyraźne, a nagłe głośne sceny nie zaskakują. Sprawdzone w wielu grach i filmach: kolosalna różnica w porównaniu z surowym dźwiękiem.
+
 VELIVO SONIC – WŁASNY SILNIK DŹWIĘKU
 Velivo Sonic to autorski silnik dźwięku Velivo Labs, napisany od podstaw przez autora programu (© 2026 Velivo Labs - MichAel), wpięty wprost w głośniki i słuchawki Windows. Nie używa VB-CABLE ani żadnego innego wirtualnego kabla audio i nie instaluje dodatkowego sterownika ani wirtualnego urządzenia dźwiękowego – Twoje głośniki zostają domyślnym wyjściem, a opóźnienie to tylko 10–50 ms (do wyboru). Wiele programów do wyrównywania głośności wymaga osobnej instalacji wirtualnego kabla – Velivo Audio Balance nie.
 
@@ -62,6 +65,7 @@ SI rozpoznaje mowę, muzykę i efekty
 Powiadomienia Windows nie przyciszają filmu
 Zapisane ustawienia dla każdego filmu, kanału i programu
 Wyraźne dialogi, także w polskim dubbingu
+Gry i stare filmy – słychać mowę i dźwięki, których wcześniej nie było słychać
 Autorski silnik Velivo Sonic – bez VB-CABLE i bez dodatkowego sterownika
 Kompresor, korektor 10-pasmowy i wtyczki VST3
 Widżet na pulpicie, opóźnienie od 10 ms
@@ -105,6 +109,9 @@ Start a film and Audio Balance listens to the material and chooses the compresso
 • a Windows notification sound passes through untouched – the film does not duck at every “ding”.
 In MANUAL mode you set everything yourself: LUFS target, leveling strength (Light / Normal / Night), compressor, equalizer.
 
+GAMES AND OLD FILMS – HEAR WHAT YOU COULD NOT HEAR BEFORE
+In dubbed games, speech used to drown under explosions and music – now you hear both the dialogue and the sounds around you. In old films, quiet, poorly recorded conversations become clear, and sudden loud scenes no longer startle you. Tested on many games and films: a huge difference compared with raw sound.
+
 VELIVO SONIC – OUR OWN AUDIO ENGINE
 Velivo Sonic is the own audio engine of Velivo Labs, written from scratch by the app's author (© 2026 Velivo Labs - MichAel) and plugged straight into your Windows speakers and headphones. It does not use VB-CABLE or any other virtual audio cable, and installs no extra driver or virtual sound device – your speakers stay the default output, and the added delay is only 10–50 ms (your choice). Many loudness apps need a separately installed virtual cable – Velivo Audio Balance does not.
 
@@ -145,6 +152,7 @@ AI recognises speech, music and effects
 Windows notification sounds do not duck your film
 Saved settings for every film, channel and program
 Clear dialogue, even in dubbed films
+Games and old films – hear speech and sounds you could not hear before
 Own Velivo Sonic engine – no VB-CABLE, no extra driver
 Compressor, 10-band equalizer and VST3 plug-ins
 Desktop widget, delay from 10 ms

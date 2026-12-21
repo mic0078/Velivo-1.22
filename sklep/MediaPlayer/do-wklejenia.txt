@@ -3,6 +3,16 @@
 [Description]
 Velivo Media Player and IPTV – filmy, muzyka i telewizja w jednym, wygodnym programie. Własne kodeki (otwiera prawie każdy plik bez instalowania czegokolwiek), lektor, który czyta napisy na głos naturalnym głosem, tryb Kanapa na duży ekran z pełną obsługą kontrolera, telewizja IPTV z programem TV i nagrywaniem oraz pilot w telefonie.
 
+UNIKATOWE – TEGO NIE MA W ZWYKŁYCH ODTWARZACZACH
+• Lektor przygotowuje cały film w tle i zapisuje gotowe nagrania – przy następnym oglądaniu czyta od razu, płynnie, z innego wyjścia dźwięku niż film.
+• Telewizja na żywo z pauzą i cofaniem: nagrywanie w tle i oglądanie z nagrania na jednym połączeniu z dostawcą.
+• Przełączenie na wybrany program o czasie – z programu TV, jednym kliknięciem.
+• Oglądanie razem na dwóch komputerach – pauza na jednym zatrzymuje oba.
+• Ekran gaśnie, a film gra dalej (słuchanie jak radio); po filmie program może wyłączyć komputer.
+• Pełna obsługa kontrolera Xbox z własnymi układami przycisków.
+• Opis i plakat zapisane obok filmu (.nfo i plakat, jak w Kodi / Jellyfin) – przenosisz folder, opis idzie z nim.
+• Film z dysku wyślesz jednym kliknięciem na swój serwer filmów – serwer sam go pobiera, ze wznawianiem po przerwie.
+
 FILMY W KAŻDYM FORMACIE
 MKV, MP4, AVI, WMV, MOV, TS, M2TS, FLV, VOB i wiele innych – na własnych kodekach (silnik VLC w programie). Nic nie doinstalowujesz, nie zależysz od kodeków Windows. Film pamięta miejsce, w którym skończyłeś, ścieżkę dźwięku i napisy.
 
@@ -29,6 +39,9 @@ Telefon z Androidem steruje odtwarzaczem na komputerze: pauza, przewijanie, gło
 
 IDEALNIE WSPÓŁPRACUJE Z VELIVO AUDIO BALANCE
 Z programem Velivo Audio Balance (osobno w Microsoft Store) Odtwarzacz tworzy jedną całość: podaje mu napisy, z których jego SI uczy się rozpoznawać mowę, oraz tytuł filmu lub kanału, dla którego Audio Balance zapamiętuje własne ustawienia dźwięku. Dialogi wyraźne, wybuchy i reklamy nie ogłuszają.
+
+WIĘCEJ MOŻLIWOŚCI
+Kolejka i playlisty, „Co dziś?”, nieobejrzane, nowe w bibliotece, losowanie filmu; Kanapa z wyborem osoby („Kto ogląda…”) na Twoim serwerze; szukanie po tytule, aktorze, kanale i programie; program TV na pełnym ekranie z opisami; ostatnio oglądane; zrzut klatki; tryb mini i film na wierzchu; samo odświeżenie kanału, gdy obraz stanie, i ponowne łączenie po utracie sygnału; licznik połączeń z dostawcą IPTV; przypisanie programu TV do kanału; własna nazwa i ikona kanału; wyszukiwanie opisu i plakatu filmu; wtyczki dźwięku VST3.
 
 WYGODA NA CO DZIEŃ
 Wyłącznik czasowy, zaplanowane włączenie filmu lub kanału o wybranej godzinie, okno zawsze na wierzchu, ostatnio oglądane filmy i kanały, pasek sterowania dopasowany do tego, co oglądasz (wysokość 100–160 % dla słabiej widzących), zegar i wykres sieci na pasku, start z Windows.
@@ -59,6 +72,9 @@ Velivo Serwer filmów – Twoja biblioteka z domu także poza domem, szyfrowane 
 Napisy z OpenSubtitles, przesuwanie G / H, samo wyrównanie rozjechanego dźwięku
 Idealnie współpracuje z Velivo Audio Balance – napisy uczą SI mowy, ustawienia dźwięku dla każdego filmu
 Wyłącznik czasowy i zaplanowane włączenie filmu lub kanału
+Lektor przygotowuje cały film w tle i pamięta gotowe nagrania – czyta od razu przy kolejnym oglądaniu
+Telewizja na żywo z pauzą i cofaniem – nagrywanie w tle, jedno połączenie z dostawcą
+Ekran gaśnie, a film gra dalej; po filmie wyłączenie komputera
 Bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze
 
 [Search terms - każde osobno]
@@ -74,6 +90,16 @@ odtwarzacz wideo
 
 [Description]
 Velivo Media Player and IPTV – films, music and TV in one comfortable app. Own codecs (opens almost any file without installing anything), a reader that reads subtitles aloud in a natural voice, Couch mode for the big screen with full game controller support, IPTV with TV guide and recording, and a phone remote.
+
+UNIQUE – NOT FOUND IN ORDINARY PLAYERS
+• The reader prepares the whole film in the background and saves the finished recordings – next time it reads at once, smoothly, through a different audio output than the film.
+• Live TV with pause and rewind: background recording and watching from the recording on a single provider connection.
+• Switch to a chosen programme on time – from the TV guide, with one click.
+• Watch together on two computers – pause on one stops both.
+• The screen turns off while the film keeps playing (listen like radio); after the film the app can shut down the PC.
+• Full Xbox controller support with your own button layouts.
+• Description and poster saved next to the film (.nfo and poster, like Kodi / Jellyfin) – move the folder and the description goes with it.
+• Send a film from your disk to your own film server with one click – the server downloads it itself, resuming after interruptions.
 
 FILMS IN ANY FORMAT
 MKV, MP4, AVI, WMV, MOV, TS, M2TS, FLV, VOB and many more – on its own codecs (the VLC engine is inside the app). Nothing to install, no dependence on Windows codecs. Each film remembers where you stopped, the audio track and subtitles.
@@ -101,6 +127,9 @@ An Android phone controls the player on your PC: pause, seek, volume, subtitles,
 
 WORKS PERFECTLY WITH VELIVO AUDIO BALANCE
 Together with Velivo Audio Balance (separately in Microsoft Store) the player works as one: it passes subtitles, from which Audio Balance's AI learns to recognise speech, and the film or channel title, for which Audio Balance remembers its own sound settings. Clear dialogue, explosions and adverts never deafen.
+
+MORE
+Queue and playlists, "What tonight?", unwatched, new in library, random pick; Couch mode with "Who is watching…" profiles on your server; search by title, actor, channel and programme; full-screen TV guide with descriptions; recently watched; frame snapshot; mini mode and always-on-top film; automatic channel refresh when the picture freezes and reconnect after signal loss; IPTV provider connection counter; assign a TV guide to a channel; your own channel name and icon; film description and poster lookup; VST3 audio plug-ins.
 
 EVERYDAY COMFORT
 Sleep timer, scheduled start of a film or channel at a chosen time, always-on-top window, recently watched films and channels, a control bar that fits what you watch (height 100–160 % for low vision), clock and network graph on the bar, start with Windows.
@@ -131,6 +160,9 @@ Velivo Film Server – your home library also away from home, encrypted connecti
 Subtitles from OpenSubtitles, shift with G / H, drifting audio re-syncs by itself
 Works perfectly with Velivo Audio Balance – subtitles teach its AI speech, sound settings per film
 Sleep timer and scheduled start of a film or channel
+The reader prepares the whole film in the background and keeps the recordings – reads at once next time
+Live TV with pause and rewind – background recording, a single provider connection
+The screen turns off while the film keeps playing; shut down the PC after the film
 No account, no ads, no tracking – your data stays on your computer
 
 [Search terms]

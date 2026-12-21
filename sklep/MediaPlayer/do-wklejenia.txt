@@ -8,7 +8,7 @@ UNIKATOWE – TEGO NIE MA W ZWYKŁYCH ODTWARZACZACH
 • Telewizja na żywo z pauzą i cofaniem: nagrywanie w tle i oglądanie z nagrania na jednym połączeniu z dostawcą.
 • Przełączenie na wybrany program o czasie – z programu TV, jednym kliknięciem.
 • Oglądanie razem na dwóch komputerach – pauza na jednym zatrzymuje oba.
-• Pracujesz, a w rogu ekranu leci film albo telewizja – tryb mini: małe okienko zawsze na wierzchu, które stawiasz tam, gdzie chcesz.
+• Pracujesz, a w rogu ekranu leci film albo telewizja – tryb mini: małe okienko zawsze na wierzchu, które stawiasz tam, gdzie chcesz, i płynnie powiększasz aż do pełnego ekranu. Pasek informacji pokazuje opis filmu, reżysera, czas do końca i dane techniczne (przepływność, dźwięk, np. AC3 5.1).
 • Ekran gaśnie, a film gra dalej (słuchanie jak radio); po filmie program może wyłączyć komputer.
 • Pełna obsługa kontrolera Xbox z własnymi układami przycisków.
 • Opis i plakat zapisane obok filmu (.nfo i plakat, jak w Kodi / Jellyfin) – przenosisz folder, opis idzie z nim.
@@ -102,7 +102,7 @@ UNIQUE – NOT FOUND IN ORDINARY PLAYERS
 • The reader prepares the whole film in the background and saves the finished recordings – next time it reads at once, smoothly, through a different audio output than the film.
 • Live TV with pause and rewind: background recording and watching from the recording on a single provider connection.
 • Switch to a chosen programme on time – from the TV guide, with one click.
-• Work while a film or TV plays in a corner of the screen – mini mode: a small always-on-top window you place wherever you like.
+• Work while a film or TV plays in a corner of the screen – mini mode: a small always-on-top window you place wherever you like and smoothly enlarge up to full screen. The info bar shows the film's description, director, time to the end and technical data (bitrate, audio, e.g. AC3 5.1).
 • Watch together on two computers – pause on one stops both.
 • The screen turns off while the film keeps playing (listen like radio); after the film the app can shut down the PC.
 • Full Xbox controller support with your own button layouts.

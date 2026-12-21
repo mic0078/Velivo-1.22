@@ -20,6 +20,17 @@ JAK W ZNANYCH KOMUNIKATORACH
 • pomoc zdalna – pokaż ekran i pomóż bliskim (tylko po zgodzie)
 • „Mój adres” – link dla osoby spoza domu: wyślij SMS-em albo e-mailem, a ona doda Cię jednym kliknięciem
 
+BEZPIECZEŃSTWO
+• Wiadomości, pliki i rozmowy szyfrowane od nadawcy do odbiorcy (AES-GCM) – klucze tylko na Twoich urządzeniach, a serwerem jest Twój własny komputer, nie obca firma.
+• Zaufany administrator w rodzinie – jedna osoba (np. syn, córka, wnuk) opiekuje się serwerem dla całej rodziny: kontakty, konta, skrzynka, porządki – w jednym panelu.
+• Panel administratora pod kluczem – wejście kluczem sprzętowym (FIDO2) albo hasłem; po 5 błędnych próbach blokada, każda czynność w dzienniku operacji, sesja kończy się sama po 15 minutach bez ruchu.
+• Kilka serwerów, jeden komunikator – drugi komputer w domu może być zapasowym serwerem: gdy jeden się wyłączy, drugi przejmuje rozmowy.
+• Kopia na Twoich serwerach – nowy albo wyczyszczony telefon odzyskuje kontakty i rozmowy z Twojego serwera, bez cudzej chmury.
+• Znikające wiadomości – po ustawionym czasie znikają u obu osób.
+
+PROSTY
+Instalujesz i rozmawiasz. Wszystko, co program może zrobić sam – adres domu, port w routerze, klucze między urządzeniami – robi bez pytania.
+
 PRYWATNOŚĆ
 Bez konta, bez chmury, bez reklam, bez śledzenia. Twoje rozmowy są na Twoich urządzeniach i na Twoim komputerze w domu – nigdy u Velivo Labs.
 
@@ -37,7 +48,12 @@ Prywatny komunikator z własnym serwerem w domu – wiadomości, pliki, głosów
 [Product features - każda linia osobno]
 Rozmowy w domu od razu – bez konta i ustawiania
 Poza domem przez Twój komputer w domu – bez cudzych serwerów
-Szyfrowanie od nadawcy do odbiorcy
+Szyfrowanie od nadawcy do odbiorcy (AES-GCM)
+Zaufany administrator w rodzinie
+Panel administratora z kluczem sprzętowym albo hasłem
+Zapasowy serwer – drugi komputer przejmuje rozmowy
+Kopia kontaktów i rozmów na Twoim serwerze
+Znikające wiadomości
 Wiadomości, pliki, zdjęcia i filmy
 Głosówki i wiadomości wideo
 Rozmowy głosowe i wideo
@@ -80,6 +96,17 @@ LIKE POPULAR MESSENGERS
 • remote help – share your screen and help family (only with consent)
 • "My address" – a link for someone away from home: send it by text message or e-mail and they add you in one click
 
+SECURITY
+• Messages, files and calls encrypted from sender to recipient (AES-GCM) – keys only on your devices, and the server is your own computer, not another company.
+• A trusted administrator in the family – one person (a son, daughter or grandchild) looks after the server for the whole family: contacts, accounts, mailbox, clean-up – in one panel.
+• Administrator panel under lock and key – sign in with a hardware security key (FIDO2) or a password; locked after 5 wrong attempts, every action in the operations log, the session ends by itself after 15 minutes of inactivity.
+• Several servers, one messenger – a second computer at home can be a backup server: if one switches off, the other takes over.
+• Backup on your own servers – a new or reset phone gets its contacts and chats back from your server, with no third-party cloud.
+• Disappearing messages – they disappear for both people after the time you set.
+
+SIMPLE
+Install it and chat. Everything the app can do by itself – home address, router port, keys between devices – it does without asking.
+
 PRIVACY
 No account, no cloud, no ads, no tracking. Your chats are on your devices and on your own computer at home – never with Velivo Labs.
 
@@ -97,7 +124,12 @@ A private messenger with your own server at home – messages, files, voice note
 [Product features]
 Chat at home right away – no account, no setup
 Away from home through your own computer – no third-party servers
-End-to-end encryption
+End-to-end encryption (AES-GCM)
+A trusted administrator in the family
+Administrator panel with a hardware key or password
+Backup server – a second computer takes over
+Backup of contacts and chats on your own server
+Disappearing messages
 Messages, files, photos and videos
 Voice notes and video messages
 Voice and video calls

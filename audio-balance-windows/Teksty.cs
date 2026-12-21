@@ -18,8 +18,6 @@ namespace Velivo
             { "▶ Przetwarzanie", "▶ Processing" },
             { "Dźwięk Windows gra bez zmian – do porównania.", "Windows sound plays unchanged – for comparison." },
             { "Audio Balance poprawia cały dźwięk Windows: przeglądarka, odtwarzacz, gry, inne programy.", "Audio Balance improves all Windows sound: browser, player, games, other apps." },
-            { "● Dźwięk Windows bez zmian", "● Windows sound unchanged" },
-            { "● Velivo Sonic działa", "● Velivo Sonic is running" },
             { "● Velivo Sonic nie jest wpięty – kliknij, aby włączyć", "● Velivo Sonic is not attached – click to enable" },
             { "Usunąć Velivo Sonic?", "Remove Velivo Sonic?" },
             { "Velivo Sonic zostanie wypięty ze wszystkich głośników i słuchawek. Dźwięk Windows wróci do stanu sprzed instalacji, a Audio Balance przestanie go poprawiać.\n\nWindows zapyta raz o zgodę administratora. Włączysz go z powrotem przyciskiem „Włącz Velivo Sonic”.", "Velivo Sonic will be detached from all speakers and headphones. Windows sound returns to how it was before installation, and Audio Balance stops improving it.\n\nWindows will ask once for administrator approval. You can turn it back on with the \"Turn on Velivo Sonic\" button." },

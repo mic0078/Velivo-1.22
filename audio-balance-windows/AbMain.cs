@@ -770,8 +770,9 @@ namespace Velivo
             setupBox.Visibility = wpiety ? Visibility.Collapsed : Visibility.Visible;
             if (sonicSt != null) { sonicSt.Text = wpiety ? L.T("● wpięty") : L.T("● niewpięty"); sonicSt.Foreground = wpiety ? Ok : Dim; sonicUsun.IsEnabled = wpiety && FiltrInstalator != null; }
             if (!wpiety) { status.Text = L.T("● Velivo Sonic nie jest wpięty – kliknij, aby włączyć"); status.ToolTip = status.Text; status.Foreground = Ostrz; }
-            else if (eng.Running && eng.Filtr) { status.Text = "● " + eng.FiltrStan; status.ToolTip = status.Text; status.Foreground = eng.FiltrStan.StartsWith("✅") ? Ok : Dim; }
+            else if (eng.Running && eng.Filtr) status.Text = "";   // działa – bez napisu (właściciel 2026-12-21); problem pokazuje Odswiez
             else { status.Text = L.T("● Zatrzymany"); status.Foreground = Bad; }
+            status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             Odswiez();
             if (tray != null) tray.Text = eng.Running ? "Velivo Audio Balance for Windows – " + L.T("działa") : "Velivo Audio Balance for Windows – " + L.T("zatrzymany");
         }
@@ -799,9 +800,9 @@ namespace Velivo
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
               if (eng.Running && AbEngine.FiltrWpiety())
               {   // stan słowami: przetwarza (z wynikiem LUFS), bez zmian albo powód, czemu filtr jeszcze nie przekazuje dźwięku
-                bool ok = eng.FiltrStan.StartsWith("✅"); double w = AbEngine.Wynik(eng.Proc);
-                var st = eng.Proc.Bypass ? L.T("● Dźwięk Windows bez zmian") : ok ? L.T("● Velivo Sonic działa") + (eng.Aktywny && w > -70 ? " · " + w.ToString("0") + " LUFS" : "") : "● " + eng.FiltrStan;
-                if (status.Text != st) { status.Text = st; status.ToolTip = ok && !eng.Proc.Bypass ? eng.FiltrStan : st; status.Foreground = eng.Proc.Bypass ? Dim : ok ? Ok : Ostrz; } } }
+                bool ok = eng.FiltrStan.StartsWith("✅");
+                var st = eng.Proc.Bypass || ok || eng.FiltrStan == L.T("Velivo Sonic gotowy – nic teraz nie gra") ? "" : "● " + eng.FiltrStan;   // 🔕 „działa” bez napisu – tylko problem (właściciel 2026-12-21)
+                if (status.Text != st) { status.Text = st; status.ToolTip = st.Length > 0 ? st : null; status.Foreground = Ostrz; status.Visibility = st.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } } }
         }
         // 🔗 Velivo działa? (znak od Velivo) - wtedy jego Audio Balance czeka, a film w Velivo jest zgrany z opóźnieniem tego programu
         static bool VelivoRunning() { try { if (Mutex.TryOpenExisting(@"Local\VelivoAudioBalance.Velivo", out var m)) { m.Dispose(); return true; } } catch (UnauthorizedAccessException) { return true; } catch (Exception) { } return false; }

@@ -1835,7 +1835,7 @@ namespace Velivo
                 TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo() };   // 🔢 licznik nieprzeczytanych na ikonie paska zadań
             VelivoTlo.Podpis(w);   // ✍ podpis autora
             if (IsVisible) w.Owner = null;
-            var root = new Grid { Margin = new Thickness(8) };
+            var root = new Grid { Margin = new Thickness(8, 8, 8, 18) };   // ✍ dół: miejsce na podpis – nie wchodzi na przycisk 🎤
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
             root.ColumnDefinitions.Add(new ColumnDefinition());

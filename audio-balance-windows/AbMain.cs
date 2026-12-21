@@ -893,15 +893,15 @@ namespace Velivo
             Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate();
             SonicSprawdz();
         }
-        // 🎚 Store Edition bez silnika: raz - proste pytanie (przy otwarciu okna i gdy silnik zniknie w trakcie, np. po odinstalowaniu); dalej napis w oknie (klik = pobierz i zainstaluj)
-        int sonicTik;
+        // 🎚 Store Edition bez silnika: przy każdym uruchomieniu (raz) - proste pytanie (przy otwarciu okna i gdy silnik zniknie w trakcie, np. po odinstalowaniu); dalej napis w oknie (klik = pobierz i zainstaluj)
+        int sonicTik; bool sonicPytano;   // raz na uruchomienie programu - póki silnika brak, pytanie wraca przy każdym starcie
         void SonicSprawdz()
         {
             if (!win.IsVisible) return;
-            if (FiltrInstalator == null && !AbEngine.FiltrZainstalowany() && Get("sonic-pytano") != "1")
+            if (FiltrInstalator == null && !AbEngine.FiltrZainstalowany() && !sonicPytano)
                 win.Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    Put("sonic-pytano", "1");
+                    sonicPytano = true;
                     if (Pytaj(L.T("Audio Balance potrzebuje silnika Velivo Sonic"), L.T("Bez niego program tylko mierzy dźwięk. Kliknij „Pobierz i zainstaluj” i odpowiedz „Tak” w oknie Windows – resztę program zrobi sam i uruchomi się od nowa.\n\nVelivo Sonic to autorski silnik dźwięku Velivo Labs – lekki (ok. 2 MB), bez wirtualnego kabla i dodatkowych urządzeń dźwięku. Jest bezpieczny: pobiera się z oficjalnego wydania Velivo, nie wysyła żadnych danych, a odinstalowanie przywraca dźwięk Windows sprzed instalacji. W każdej chwili, bez odinstalowywania, wrócisz do zwykłego dźwięku Windows przyciskiem „⏸ Bez przetwarzania”."), L.T("Pobierz i zainstaluj"), null, false, L.T("Później")))
                         SonicZainstaluj();
                 }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);

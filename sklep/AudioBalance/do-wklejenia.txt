@@ -32,6 +32,7 @@ WYGODA
 • Okrągły widżet na pulpicie (4 kształty) – korekta i głośność na bieżąco.
 • Przełącznik „Bez przetwarzania / Przetwarzanie” do porównania z oryginałem jednym kliknięciem.
 • Nagrywanie poprawionego dźwięku do pliku WAV i poprawianie gotowych plików muzycznych.
+• Zapisane ustawienia – osobne dla każdego filmu, kanału TV i programu: gdy znowu gra, wracają same; okno z listą, szukaniem, sortowaniem i porównaniem z ustawieniami ogólnymi, dwuklik włącza film lub kanał w Odtwarzaczu Velivo.
 • Start z Windows i praca w tle przy zegarze.
 • Po polsku i po angielsku – program sam wybiera język według Windows.
 
@@ -50,7 +51,7 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 
 [What's new]
 (pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
-Nowe: dźwięk powiadomienia Windows nie przycisza już filmu ani muzyki – Audio Balance rozpoznaje go i przepuszcza bez zmian.
+Nowe: Zapisane ustawienia – osobne dla każdego filmu, kanału TV i programu, wracają same, gdy znowu gra; okno z listą, szukaniem, sortowaniem i porównaniem. Cel po instalacji −23 LUFS (EBU R128), kompresor RMS. Okna pamiętają położenie i wielkość. Dźwięk powiadomienia Windows nie przycisza już filmu ani muzyki.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -59,6 +60,7 @@ Pomiar dynamiki LRA (EBU Tech 3342) i cele EBU R128, ATSC A/85, Netflix
 FULL AUTO – sam dobiera kompresor i podbicie do filmu
 SI rozpoznaje mowę, muzykę i efekty
 Powiadomienia Windows nie przyciszają filmu
+Zapisane ustawienia dla każdego filmu, kanału i programu
 Wyraźne dialogi, także w polskim dubbingu
 Autorski silnik Velivo Sonic – bez VB-CABLE i bez dodatkowego sterownika
 Kompresor, korektor 10-pasmowy i wtyczki VST3
@@ -113,6 +115,7 @@ CONVENIENCE
 • Round desktop widget (4 shapes) – live correction and loudness.
 • "No processing / Processing" switch to compare with the original in one click.
 • Record the improved sound to a WAV file and process existing music files.
+• Saved settings – separate for every film, TV channel and program: restored automatically when it plays again; a window with list, search, sorting and comparison with the general settings, double-click starts the film or channel in Velivo Player.
 • Starts with Windows and works in the background from the notification area.
 • English and Polish – chosen automatically from your Windows language.
 
@@ -131,7 +134,7 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 
 [What's new]
 (first submission – leave empty; for an update paste:)
-New: a Windows notification sound no longer ducks your film or music – Audio Balance recognises it and lets it through untouched.
+New: Saved settings – separate for every film, TV channel and program, restored automatically when it plays again; a window with list, search, sorting and comparison. Default target after install −23 LUFS (EBU R128), RMS compressor. Windows remember their position and size. A Windows notification sound no longer ducks your film or music.
 
 [Product features]
 Even loudness for all Windows sound
@@ -140,6 +143,7 @@ Loudness Range (LRA, EBU Tech 3342) and EBU R128, ATSC A/85, Netflix targets
 FULL AUTO – sets compressor and boost for each film
 AI recognises speech, music and effects
 Windows notification sounds do not duck your film
+Saved settings for every film, channel and program
 Clear dialogue, even in dubbed films
 Own Velivo Sonic engine – no VB-CABLE, no extra driver
 Compressor, 10-band equalizer and VST3 plug-ins

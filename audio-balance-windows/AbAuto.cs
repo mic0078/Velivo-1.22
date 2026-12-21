@@ -47,7 +47,7 @@ namespace Velivo
             if (chce != stan) { if (chce == kand) kandN++; else { kand = chce; kandN = 1; } if (kandN >= 5) { stan = chce; kandN = 0; } } else kandN = 0;
 
             // punkt wyjścia = domyślny kompresor programu („Delikatnie (równoległa)” z Peak, wybór właściciela 14.12); odejście tylko przy rozpoznanym problemie
-            var b = MainWindow.AbPreStartDef(); det = b.DetectionMode; float tThr = b.ThresholdDb, tRatio = b.Ratio, tMix = b.MixPercent, tMk = b.MakeupGainDb; att = b.AttackMs; rel = b.ReleaseMs; knee = b.KneeDb;
+            var b = MainWindow.AbPreStartDef(); det = DynDetection.Peak;   /* FULL AUTO jak dotąd: dobry miks – Peak (domyślne Twojego kompresora to od 21.12 RMS) */ float tThr = b.ThresholdDb, tRatio = b.Ratio, tMix = b.MixPercent, tMk = b.MakeupGainDb; att = b.AttackMs; rel = b.ReleaseMs; knee = b.KneeDb;
             if (stan == "dobry" && lraMala) tMix = Math.Min(tMix, 30);
             if (stan != "dobry") det = DynDetection.Rms;   // lektor i wybuchy - wartości dobrane dla RMS
             if (stan == "lektor") { tThr = (float)(cel - 6); tRatio = 2.5f; tMix = 100; tMk = 3; att = 30; rel = 500; knee = 10; }   // kompresor stoi za wyrównaniem LUFS (głos już przy celu): tylko głos ponad celem, automatyczne podbicie oddaje to całości - tło słychać lepiej

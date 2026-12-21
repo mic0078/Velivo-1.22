@@ -22,6 +22,7 @@ JAK W ZNANYCH KOMUNIKATORACH
 
 BEZPIECZEŃSTWO
 • Wiadomości, pliki i rozmowy szyfrowane od nadawcy do odbiorcy (AES-GCM) – klucze tylko na Twoich urządzeniach, a serwerem jest Twój własny komputer, nie obca firma.
+• Administrator nie czyta Waszych rozmów – każde dwie osoby mają własny klucz rozmowy, który ich urządzenia wymieniają między sobą; nie zna go ani serwer, ani administrator. Kopia kontaktów i rozmów na serwerze jest zaszyfrowana Twoim PIN-em.
 • Zaufany administrator w rodzinie – jedna osoba (np. syn, córka, wnuk) opiekuje się serwerem dla całej rodziny: kontakty, konta, skrzynka, porządki – w jednym panelu.
 • Panel administratora pod kluczem – wejście kluczem sprzętowym (FIDO2) albo hasłem; po 5 błędnych próbach blokada, każda czynność w dzienniku operacji, sesja kończy się sama po 15 minutach bez ruchu.
 • Kilka serwerów, jeden komunikator – drugi komputer w domu może być zapasowym serwerem: gdy jeden się wyłączy, drugi przejmuje rozmowy.
@@ -49,6 +50,7 @@ Prywatny komunikator z własnym serwerem w domu – wiadomości, pliki, głosów
 Rozmowy w domu od razu – bez konta i ustawiania
 Poza domem przez Twój komputer w domu – bez cudzych serwerów
 Szyfrowanie od nadawcy do odbiorcy (AES-GCM)
+Administrator nie czyta rozmów – własny klucz każdej pary
 Zaufany administrator w rodzinie
 Panel administratora z kluczem sprzętowym albo hasłem
 Zapasowy serwer – drugi komputer przejmuje rozmowy
@@ -98,6 +100,7 @@ LIKE POPULAR MESSENGERS
 
 SECURITY
 • Messages, files and calls encrypted from sender to recipient (AES-GCM) – keys only on your devices, and the server is your own computer, not another company.
+• The administrator cannot read your chats – every two people have their own chat key, exchanged directly between their devices; neither the server nor the administrator knows it. The backup of contacts and chats on the server is encrypted with your PIN.
 • A trusted administrator in the family – one person (a son, daughter or grandchild) looks after the server for the whole family: contacts, accounts, mailbox, clean-up – in one panel.
 • Administrator panel under lock and key – sign in with a hardware security key (FIDO2) or a password; locked after 5 wrong attempts, every action in the operations log, the session ends by itself after 15 minutes of inactivity.
 • Several servers, one messenger – a second computer at home can be a backup server: if one switches off, the other takes over.
@@ -125,6 +128,7 @@ A private messenger with your own server at home – messages, files, voice note
 Chat at home right away – no account, no setup
 Away from home through your own computer – no third-party servers
 End-to-end encryption (AES-GCM)
+The administrator cannot read chats – each pair has its own key
 A trusted administrator in the family
 Administrator panel with a hardware key or password
 Backup server – a second computer takes over

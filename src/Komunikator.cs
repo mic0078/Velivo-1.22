@@ -1853,6 +1853,11 @@ namespace Velivo
             var netText = new TextBlock { FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
             netState.Child = netText; DockPanel.SetDock(netState, Dock.Top);
             left.Children.Add(netState);
+            // ⚠ rozmowy poza domem nie potwierdzone (router nie przepuścił portu) - na wierzchu, z czynnością; dla osoby bez wiedzy o routerach (sklep)
+            var portWarn = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 0, 6), Background = new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x09)), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed,
+                Child = new TextBlock { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, FontSize = 12 } };
+            portWarn.MouseLeftButtonUp += (s0, e0) => KomRelayDialog(w);
+            DockPanel.SetDock(portWarn, Dock.Top); left.Children.Add(portWarn);
             left.Children.Add(leftButtons); left.Children.Add(list);
             root.Children.Add(left);
 
@@ -1969,7 +1974,7 @@ namespace Velivo
                 listSig = ls.ToString();
                 list.Items.Clear();
                 if (_komContacts.Count == 0)
-                    list.Items.Add(new ListBoxItem { IsEnabled = false, Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = L.T("Brak kontaktów. Kliknij „➕ Dodaj”, gdy drugie urządzenie ma otwarty komunikator Velivo w tej samej sieci.") } });
+                    list.Items.Add(new ListBoxItem { IsEnabled = false, Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = L.T("Brak kontaktów. Kliknij „➕ Dodaj”: w domu – drugie urządzenie z Komunikatorem Velivo w tej samej sieci; poza domem – wyślij komuś „📤 Mój adres” (SMS, e-mail, inny komunikator).") } });
                 foreach (var c in _komContacts.OrderByDescending(x => KomPinned(x.Id)).ThenByDescending(x => KomOnline(x.Id)).ThenByDescending(x => KomChat(x.Id).LastOrDefault()?.Ts ?? 0))   // 📌 przypięte, potem w sieci, potem czas
                 {
                     var last = KomChat(c.Id).LastOrDefault();
@@ -2048,6 +2053,9 @@ namespace Velivo
                 var srv = _komContacts.Where(x => x.Dom && !x.IsGroup && (_komSrvAt.TryGetValue(x.Id, out var sa) ? DateTime.UtcNow - sa < TimeSpan.FromDays(2) : !string.IsNullOrEmpty(x.Relay))).Select(x => (x.Name, on: KomOnline(x.Id))).ToList();
                 if (_komRelayListener != null) srv.Insert(0, (_lanDeviceName + L.T(" (ten komputer)"), true));
                 if (srv.Count > 0) netText.Text += "\n" + L.T("Serwery: ") + srv.Count(x => x.on) + L.T(" z ") + srv.Count + L.T(" działa");
+                bool pw = _komRelayOn && _komRelayListener != null && _komPortNiePotw;
+                portWarn.Visibility = pw ? Visibility.Visible : Visibility.Collapsed;
+                if (pw) { ((TextBlock)portWarn.Child).Text = L.T("⚠ Rozmowy poza domem mogą nie działać – router nie przepuścił portu ") + _komRelayPort + L.T(". W domu wszystko działa. Kliknij tutaj – pokażę, co zrobić."); portWarn.ToolTip = _komRelayRouter; }
                 netState.ToolTip = (away ? L.T("Wiadomości i pliki idą przez pośrednika w domu, zaszyfrowane") : L.T("Wiadomości i pliki idą prosto w sieci domowej"))
                     + (srv.Count > 0 ? "\n\n" + string.Join("\n", srv.Select(x => (x.on ? "✓ " : "✗ ") + x.Name + " – " + (x.on ? L.T("działa") : L.T("wyłączony")))) : "");
             }

@@ -1443,6 +1443,7 @@ namespace Velivo
             // 📶 najlepszy dowód: urządzenie z internetu naprawdę połączyło się na ten port (sprawdzenie od środka przez router bywa fałszywe – właściciel 2026-12-21)
             bool zSieci = _komRelayNetAt != default && (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(15) || !_komRemote.IsEmpty);
             if (main == false && zSieci) main = true;
+            _komPortNiePotw = main == false;   // ⚠ w oknie Komunikatora: ostrzeżenie z czynnością (dla każdego, nie tylko w ustawieniach)
             // 🤝 wspólna pamięć modułów: sprawdzony port serwera, adres IP domu i nazwa domu (Schowek wchodzi z internetu przez ten port)
             if (main == true) { Velivo.VelivoWspolne.Put("SerwerPort", port.ToString()); Velivo.VelivoWspolne.Put("SerwerPortOd", DateTime.UtcNow.Ticks.ToString()); }
             if (ext != null) Velivo.VelivoWspolne.Put("IpDomu", ext);
@@ -1527,7 +1528,7 @@ namespace Velivo
         // (nie np. panel routera na 443); router bez „pętli” do własnego adresu - wynik „nie wiadomo” (false), napis mówi, jak sprawdzić
         DateTime _komRelayAcceptAt;
         bool _komProbeOther, _komRelayAltOther;   // test portu: połączenie przyjął inny komputer w domu
-        DateTime _komRelayNetAt;   // ostatnie połączenie z adresu w internecie (nie z sieci domowej)
+        DateTime _komRelayNetAt; bool _komPortNiePotw;   // ostatnie połączenie z adresu w internecie (nie z sieci domowej)
         static bool KomZInternetu(TcpClient c)
         {
             try

@@ -21,6 +21,9 @@ Twoje własne listy kanałów (M3U) i program TV (EPG / XMLTV): co teraz leci i 
 BIBLIOTEKA FILMÓW I SERWERY
 Biblioteka z plakatami, opisami, ocenami i gatunkami, „Oglądaj dalej”, ulubione, losowanie filmu. Jellyfin – także kilka serwerów naraz, z samym odświeżaniem biblioteki. Velivo Serwer filmów – Twoja biblioteka z domowego komputera także poza domem, połączenie szyfrowane. Filmy z innych Twoich komputerów w sieci domowej.
 
+OGLĄDANIE RAZEM NA DWÓCH KOMPUTERACH
+„Oglądaj razem z…”: film startuje jednocześnie na Twoim drugim komputerze w domu – pauza i przewijanie na jednym dzieje się też na drugim. „Odtwórz na…”: jednym kliknięciem wysyłasz film na drugi komputer, np. ten przy telewizorze. Biblioteka drugiego komputera jest widoczna tutaj – oglądasz bez kopiowania plików. Połączenie szyfrowane, tylko między Twoimi sparowanymi komputerami.
+
 PILOT W TELEFONIE
 Telefon z Androidem steruje odtwarzaczem na komputerze: pauza, przewijanie, głośność, napisy, obraz, a do tego listy filmów i kanałów z ulubionymi, szukaniem i opisem – stuknięcie włącza film lub kanał na komputerze. Parowanie szyfrowane, tylko w Twojej sieci domowej. Aplikacja Velivo Odtwarzacz na Androida jest gotowa i wkrótce trafi do Google Play – jeśli chcesz ją już teraz, napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
 
@@ -28,7 +31,7 @@ IDEALNIE WSPÓŁPRACUJE Z VELIVO AUDIO BALANCE
 Z programem Velivo Audio Balance (osobno w Microsoft Store) Odtwarzacz tworzy jedną całość: podaje mu napisy, z których jego SI uczy się rozpoznawać mowę, oraz tytuł filmu lub kanału, dla którego Audio Balance zapamiętuje własne ustawienia dźwięku. Dialogi wyraźne, wybuchy i reklamy nie ogłuszają.
 
 WYGODA NA CO DZIEŃ
-Wyłącznik czasowy, zaplanowane włączenie filmu lub kanału o wybranej godzinie, ostatnio oglądane filmy i kanały, pasek sterowania dopasowany do tego, co oglądasz (wysokość 100–160 % dla słabiej widzących), zegar i wykres sieci na pasku, start z Windows.
+Wyłącznik czasowy, zaplanowane włączenie filmu lub kanału o wybranej godzinie, okno zawsze na wierzchu, ostatnio oglądane filmy i kanały, pasek sterowania dopasowany do tego, co oglądasz (wysokość 100–160 % dla słabiej widzących), zegar i wykres sieci na pasku, start z Windows.
 
 Prywatność: bez konta, bez reklam, bez śledzenia – listy kanałów, biblioteka i ustawienia zostają na Twoim komputerze.
 Język: polski i angielski. © 2026 Velivo Labs - MichAel
@@ -49,6 +52,7 @@ Telewizja IPTV z Twoich list M3U i program TV (EPG) – teraz, następnie, ulubi
 Archiwum TV – oglądanie od początku programu (gdy dostawca je udostępnia)
 Nagrywanie kanałów z zapasem przed i po audycji, także z programu TV
 Obraz w obrazie (PiP) – drugi kanał lub film w przesuwanym okienku
+Oglądanie razem na dwóch komputerach – pauza i przewijanie na obu naraz; „Odtwórz na” drugim komputerze
 Pilot w telefonie z Androidem – sterowanie oraz listy filmów i kanałów
 Jellyfin – kilka serwerów naraz, biblioteka odświeża się sama
 Velivo Serwer filmów – Twoja biblioteka z domu także poza domem, szyfrowane połączenie
@@ -89,6 +93,9 @@ Your own channel lists (M3U) and TV guide (EPG / XMLTV): now and next, favourite
 FILM LIBRARY AND SERVERS
 A library with posters, descriptions, ratings and genres, Continue watching, favourites, random pick. Jellyfin – even several servers at once, with automatic library refresh. Velivo Film Server – your library from your home PC also away from home, encrypted connection. Films from your other computers on the home network.
 
+WATCH TOGETHER ON TWO COMPUTERS
+"Watch together with…": the film starts at the same time on your second computer at home – pause and seek on one happen on the other too. "Play on…": send a film to another computer with one click, e.g. the one by the TV. The other computer's library is visible here – watch without copying files. Encrypted, only between your own paired computers.
+
 PHONE REMOTE
 An Android phone controls the player on your PC: pause, seek, volume, subtitles, picture – plus film and channel lists with favourites, search and descriptions; a tap starts the film or channel on the PC. Encrypted pairing, only on your home network. The Velivo Player app for Android is ready and will soon be on Google Play – if you want it now, write to the contact address android00034@hotmail.com and I will send you a download link.
 
@@ -96,7 +103,7 @@ WORKS PERFECTLY WITH VELIVO AUDIO BALANCE
 Together with Velivo Audio Balance (separately in Microsoft Store) the player works as one: it passes subtitles, from which Audio Balance's AI learns to recognise speech, and the film or channel title, for which Audio Balance remembers its own sound settings. Clear dialogue, explosions and adverts never deafen.
 
 EVERYDAY COMFORT
-Sleep timer, scheduled start of a film or channel at a chosen time, recently watched films and channels, a control bar that fits what you watch (height 100–160 % for low vision), clock and network graph on the bar, start with Windows.
+Sleep timer, scheduled start of a film or channel at a chosen time, always-on-top window, recently watched films and channels, a control bar that fits what you watch (height 100–160 % for low vision), clock and network graph on the bar, start with Windows.
 
 Privacy: no account, no ads, no tracking – channel lists, library and settings stay on your computer.
 Languages: Polish and English. © 2026 Velivo Labs - MichAel
@@ -117,6 +124,7 @@ IPTV from your own M3U lists and TV guide (EPG) – now, next, favourites, group
 TV catch-up – watch a programme from the start (when your provider offers it)
 Channel recording with margins before and after, also from the TV guide
 Picture in picture (PiP) – a second channel or film in a movable window
+Watch together on two computers – pause and seek on both at once; "Play on" another computer
 Android phone remote – control plus film and channel lists
 Jellyfin – several servers at once, the library refreshes by itself
 Velivo Film Server – your home library also away from home, encrypted connection

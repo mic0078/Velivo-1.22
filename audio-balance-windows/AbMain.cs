@@ -51,6 +51,7 @@ namespace Velivo
         }
 
         // 🎚 Velivo Sonic: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
+        const string SonicStrona = "https://mic0078.github.io/Velivo-1.22/velivo-sonic.html";   // instalator Velivo Sonic do pobrania (Store Edition)
         static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
         // 🎚 nowa wersja filtra obok programu (po aktualizacji) albo filtr jeszcze nic nie zapisał - wpięcie od nowa samo, raz na wersję
         static string FiltrObok => Path.Combine(AppContext.BaseDirectory, "VelivoApo.dll");
@@ -70,7 +71,12 @@ namespace Velivo
         void FiltrWlacz()
         {
             var f = FiltrInstalator; Put("filtr-proba", FiltrZnak());
-            if (f == null) { status.Text = L.T("● Brak instalatora Velivo Sonic (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem"); status.Foreground = Bad; return; }
+            if (f == null)
+            {   // 🎚 Store Edition (sklep): silnik Velivo Sonic osobnym instalatorem - strona pobierania od razu w przeglądarce
+                status.Text = L.T("● Brak silnika Velivo Sonic – otwieram stronę pobierania. Zainstaluj „Velivo Sonic” i uruchom Audio Balance ponownie"); status.Foreground = Bad;
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SonicStrona) { UseShellExecute = true }); } catch (Exception) { }
+                return;
+            }
             try
             {
                 var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--wszystkie") { UseShellExecute = true, Verb = "runas" });

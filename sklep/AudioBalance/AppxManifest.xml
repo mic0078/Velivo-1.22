@@ -34,6 +34,6 @@
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="allowElevation" />   <!-- jedno „Tak” administratora przy wpinaniu filtra Velivo Sonic (VelivoApoInstalator.exe) -->
+       <!-- jedno „Tak” administratora przy wpinaniu filtra Velivo Sonic (VelivoApoInstalator.exe) -->
   </Capabilities>
 </Package>

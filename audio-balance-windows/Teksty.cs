@@ -206,7 +206,7 @@ namespace Velivo
             { "błąd filtra: ", "filter error: " },
             { "🎚 Włącz Velivo Sonic (zalecane)", "🎚 Turn on Velivo Sonic (recommended)" },
             { "Wpina Velivo Sonic we wszystkie głośniki i słuchawki. Windows zapyta raz o zgodę administratora.", "Plugs Velivo Sonic into all speakers and headphones. Windows asks once for administrator consent." },
-            { "● Brak instalatora Velivo Sonic (VelivoApoInstalator.exe) – zainstaluj Velivo Audio Balance z filtrem", "● Velivo Sonic installer (VelivoApoInstalator.exe) is missing – install Velivo Audio Balance with the filter" },
+            { "● Brak silnika Velivo Sonic – otwieram stronę pobierania. Zainstaluj „Velivo Sonic” i uruchom Audio Balance ponownie", "● Velivo Sonic engine is missing – opening the download page. Install “Velivo Sonic” and start Audio Balance again" },
             { "● Wpinam Velivo Sonic…", "● Plugging in Velivo Sonic…" },
             { "● Filtr Velivo nie został włączony (odmowa w oknie Windows) – możesz go włączyć przyciskiem niżej", "● Velivo Sonic was not turned on (declined in the Windows prompt) – you can turn it on with the button below" },
                                     { "Kompresor sam mierzy typowy poziom dźwięku i ustawia próg ponad nim, a całość doprowadza do celu LUFS: bardzo cichy film podgłaśnia, głośny ścisza. Wyrównanie LUFS potem tylko dopracowuje.", "The compressor measures the typical sound level, sets the threshold above it and brings the whole to the LUFS target: a very quiet film is raised, a loud one lowered. LUFS levelling then only fine-tunes." },

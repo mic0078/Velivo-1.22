@@ -65,11 +65,7 @@ if ($Program -eq 'Procesor') {   # ⚡ PawnIO (podpisany sterownik: moc AMD, tem
     if (-not (Test-Path (Join-Path $pw 'PawnIO_setup.exe'))) { Write-Host "Brak PawnIO w build\dodatki – uruchom najpierw .\zbuduj-procesor.ps1 (pobiera go); pakiet powstanie bez sterowania moca AMD" -ForegroundColor Yellow }
     else { Copy-Item -Recurse -Force $pw (Join-Path $pliki 'PawnIO') }
 }
-if ($Program -eq 'AudioBalance') {   # 🎚 silnik Velivo Sonic w pakiecie - program wpina go przyciskiem „Włącz Velivo Sonic” (jedno „Tak” administratora)
-    & "$PSScriptRoot\zbuduj-apo.ps1"
-    if (-not (Test-Path "$PSScriptRoot\build\apo\VelivoApo.dll")) { throw "Brak filtra Velivo Sonic (zbuduj-apo.ps1 nie powiódł się)." }
-    Copy-Item "$PSScriptRoot\build\apo\VelivoApo.dll", "$PSScriptRoot\build\apo\VelivoApoInstalator.exe" $pliki -Force
-}
+# 🎚 Audio Balance ze sklepu bez silnika Velivo Sonic w paczce (bez praw administratora) - silnik osobnym instalatorem: .\zbuduj-sonic.ps1
 
 Write-Host "2/3 Manifest i ikony (wersja $wersja)..." -ForegroundColor Cyan
 Copy-Item "sklep\$Program\Assets" "$pliki\Assets" -Recurse -Force

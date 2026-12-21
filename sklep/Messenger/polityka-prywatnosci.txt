@@ -5,7 +5,7 @@ Publisher: Velivo Labs - MichAel
 Effective date: 21 December 2026
 
 About Velivo Labs
-Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 28 years. Because of my health, I now create software out of passion, as a hobby, not as a business – programs I need myself. Velivo grew into a family of apps (Velivo Glucose Monitor, Velivo Messenger, Velivo Clipboard, Velivo Audio Balance and others) with one rule: your data belongs to you and stays on your own devices.
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland. Because of my health, I now create software out of passion, as a hobby, not as a business – programs I need myself. Velivo grew into a family of apps (Velivo Glucose Monitor, Velivo Messenger, Velivo Clipboard, Velivo Audio Balance and others) with one rule: your data belongs to you and stays on your own devices.
 
 1. Summary
 Velivo Messenger does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Velivo Labs never receives your messages, files, contacts or any other data.
@@ -48,7 +48,7 @@ Wydawca: Velivo Labs - MichAel
 Obowiązuje od: 21 grudnia 2026
 
 O Velivo Labs
-Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 28 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku – takie, których sam potrzebuję. Tak powstała rodzina aplikacji Velivo (Velivo Glucose Monitor, Velivo Komunikator, Velivo Schowek, Velivo Audio Balance i inne) z jedną zasadą: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku – takie, których sam potrzebuję. Tak powstała rodzina aplikacji Velivo (Velivo Glucose Monitor, Velivo Komunikator, Velivo Schowek, Velivo Audio Balance i inne) z jedną zasadą: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
 
 1. W skrócie
 Velivo Komunikator nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Velivo Labs nigdy nie dostaje Twoich wiadomości, plików, kontaktów ani żadnych innych danych.

@@ -99,7 +99,7 @@ namespace Velivo
             var p = new StackPanel { Margin = new Thickness(18), MaxWidth = 440 };
             p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
             p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
-            bool res = false; var bw = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            bool res = false; var bw = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, HorizontalAlignment = HorizontalAlignment.Right };   // oba przyciski tej samej wielkości
             var bn = Mk(L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 8, 0); bw.Children.Add(bn);
             var by = Mk(ok, () => { res = true; w.Close(); }); Grozny(by); bw.Children.Add(by); p.Children.Add(bw);
             w.Content = p; w.ShowDialog(); return res;

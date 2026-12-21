@@ -32,7 +32,12 @@ function WersjaDoSklepu {
     if ($m) { Get-ChildItem "$arch\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne $m.Name | Remove-Item -Force; Copy-Item $m.FullName $arch -Force }
     else { Write-Host "Brak paczki .msix w $src – zbuduj ją: .\zbuduj-sklep.ps1 -Program $Program" -ForegroundColor Yellow }
     $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$(if ($Program -eq 'Messenger') { 'Komunikator' } else { $Program })*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-    if ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
+    if ($Program -eq 'AudioBalance') {   # 🎚 w sklepie Store Edition (bez silnika) - obok niej osobny instalator Velivo Sonic (porządek: wszystko do sklepu w jednym folderze)
+        $son = Join-Path $Wydania 'Velivo Sonic'
+        Get-ChildItem (Join-Path $arch 'Velivo-AudioBalance*Setup*.exe') -ErrorAction SilentlyContinue | Remove-Item -Force
+        foreach ($n in 'Velivo-AudioBalance-Store-Edition-Setup-1.24.exe', 'Velivo-Sonic-Setup-1.24.exe') { $p = Join-Path $son $n; if (Test-Path $p) { Copy-Item $p $arch -Force } else { Write-Host "Brak $n w $son – zbuduj: .\zbuduj-sonic.ps1" -ForegroundColor Yellow } }
+    }
+    elseif ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $arch -Force }
     if (Test-Path "sklep\$Program\obrazy-sklep") { Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $c = Join-Path "$arch\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $c) -Force | Out-Null; Copy-Item $_.FullName $c -Force } }
     Write-Host "Wersja do sklepu (aktualna): $arch" -ForegroundColor Green

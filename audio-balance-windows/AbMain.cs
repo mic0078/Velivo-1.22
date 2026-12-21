@@ -802,6 +802,7 @@ namespace Velivo
         void Tick()
         {
             widget?.Tick(); SiTick();
+            if (++sonicTik >= 50) { sonicTik = 0; if (eng.Filtr && !AbEngine.FiltrZainstalowany()) { Status(); SonicSprawdz(); } }   // co 5 s: silnik odinstalowany w trakcie pracy - widać od razu, nie dopiero po ponownym uruchomieniu
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
             { var ic = AbIcon.Frame(eng.Aktywny ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
             if (quietNow != null && win.IsVisible) { var qn = eng.Aktywny && eng.Proc.QuietOn ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? (eng.Proc.SiAktywna && !double.IsNaN(eng.Proc.SiMowaDb) ? L.T("dialog: ") : L.T("nagranie: ")) + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
@@ -890,7 +891,13 @@ namespace Velivo
         void Show()
         {
             Status(); win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate();
-            // 🎚 Store Edition bez silnika: raz, przy pierwszym otwarciu okna - proste pytanie; dalej tylko napis w oknie (klik = strona pobierania)
+            SonicSprawdz();
+        }
+        // 🎚 Store Edition bez silnika: raz - proste pytanie (przy otwarciu okna i gdy silnik zniknie w trakcie, np. po odinstalowaniu); dalej napis w oknie (klik = pobierz i zainstaluj)
+        int sonicTik;
+        void SonicSprawdz()
+        {
+            if (!win.IsVisible) return;
             if (FiltrInstalator == null && !AbEngine.FiltrZainstalowany() && Get("sonic-pytano") != "1")
                 win.Dispatcher.BeginInvoke(new Action(() =>
                 {

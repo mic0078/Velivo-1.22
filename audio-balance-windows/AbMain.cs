@@ -12,15 +12,16 @@ using System.Windows.Threading;
 namespace Velivo
 {
     // okno i zasobnik programu Velivo Audio Balance for Windows
-    sealed class AbMain : IDisposable
+    sealed partial class AbMain : IDisposable
     {
         static readonly string SetFile = Path.Combine(App.DataDir, "ustawienia.json");
         Dictionary<string, string> set = new Dictionary<string, string>();
         internal AbEngine Eng => eng;
-        internal string Get(string k) => set.TryGetValue(k, out var v) ? v : null;
+        internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : Ogolne(k);   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
+        string Ogolne(string k) => set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
         void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq"); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
-        internal void Put(string k, string v) { set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
+        internal void Put(string k, string v) { if (odswiezanie) return; if (KluczeZrodla.Contains(k) && !eqAutoTrwa && ZapisDla() is string zr) { PutZrodlo(zr, k, v); return; } set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
         Window win; System.Windows.Forms.NotifyIcon tray; DispatcherTimer tm; EventWaitHandle showEv;
@@ -32,6 +33,7 @@ namespace Velivo
         public AbMain(bool hidden)
         {
             try { if (File.Exists(SetFile)) set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }
+            ZapisaneWczytaj();   // 📋 zapisane ustawienia filmów, kanałów i programów (przy pierwszym starcie przenosi dawne cele SI, kompresor i bardzo ciche dla programów)
             AbPremium.Init(Get, Put);   // ⭐ przed Apply - ustawienia Premium zależą od licencji
             MainWindow.Host = this;   // wspólny kod kompresora i bardzo cichych (Configure przy starcie) czyta ustawienia przez Host - musi być ustawiony przed Apply
             try { File.Delete(Path.Combine(App.DataDir, "lektor-wyjscie.txt")); } catch (Exception) { }   // dawna droga lektora z pominięciem kabla - przy filtrze lektor gra zwyczajnie
@@ -91,9 +93,9 @@ namespace Velivo
             catch (Exception) { Status(); }   // odmowa w oknie Windows - nic się nie zmienia
         }
         // pytanie w oknie Velivo (zamiast szarego okna Windows): tytuł, opis, przycisk czynności i Anuluj
-        bool Pytaj(string tytul, string tekst, string ok)
+        bool Pytaj(string tytul, string tekst, string ok, Window wl = null)
         {
-            var w = new Window { Title = "Velivo Audio Balance", Owner = win, Topmost = win?.Topmost == true, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var w = new Window { Title = "Velivo Audio Balance", Owner = wl ?? win, Topmost = (wl ?? win)?.Topmost == true, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Background = Bg, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var p = new StackPanel { Margin = new Thickness(18), MaxWidth = 440 };
             p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
             p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
@@ -269,6 +271,7 @@ namespace Velivo
             }, L.T("Usuń – wybrane Twoje brzmienie z listy (suwaki zostają)."));
             Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "plasko" : ""));
             p.Children.Add(rodz);
+            odswiez.Add(() => { on.IsChecked = EqWl; var g = EqDb(); eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Lista(Get("eq-nazwa") ?? ""); });   // 📋 inne źródło / wczytane ustawienia
             // ⚡ szybkie brzmienia jednym kliknięciem; ★ Moje = kolejne Twoje zapisane brzmienie
             var szyb = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) }; var kaf = new List<(Button b, string k)>();
             foreach (var (k, nm) in new[] { ("muzyka", L.T("Muzyka")), ("kino", L.T("Kino")), ("dialogi", L.T("Dialogi")), ("noc", L.T("Noc")), ("u:", L.T("★ Moje")) })
@@ -419,7 +422,7 @@ namespace Velivo
             p.Children.Add(row);
             return p;
         }
-        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
+        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
         void SaveSettingsFile()
         {
             var d = new Microsoft.Win32.SaveFileDialog { Filter = L.T("Ustawienia Audio Balance") + "|*.vab.json", FileName = L.T("Moje poprawki") + ".vab.json" };
@@ -443,12 +446,13 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); Toast(ex.Message); }
         }
         // 🔈 bardzo ciche nagrania (makieta zatwierdzona): włącznik, suwak dodatkowego podbicia ponad limit wyrównania LUFS, ile teraz
-        TextBlock quietNow, quietLvl; CheckBox quietSrc; string quietShown = "\0";
+        TextBlock quietNow, quietLvl;
         FrameworkElement QuietPanel()
         {
             var p = new StackPanel();
             var on = new CheckBox { Style = AbStyl.Sw, IsChecked = MainWindow.AbQuietGlobal, ToolTip = L.T("Wszędzie – dla każdego programu") };
-            on.Click += (s, e) => { Put("cichy", on.IsChecked == true ? "1" : "0"); eng.Proc.QuietOn = MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc); };
+            on.Click += (s, e) => { Put("cichy", on.IsChecked == true ? "1" : "0"); eng.Proc.QuietOn = MainWindow.AbQuietGlobal; };
+            odswiez.Add(() => on.IsChecked = MainWindow.AbQuietGlobal);
             p.Children.Add(Head(L.T("🔈 Bardzo ciche nagrania"), on));
             p.Children.Add(T(L.T("Podciąga skrajnie cicho nagrane filmy do normalnej głośności – razem z wyrównaniem LUFS. Działa tylko, gdy całe nagranie jest dużo ciszej niż cel; limiter pilnuje szczytów."), 11, Dim));
             var g = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -472,8 +476,6 @@ namespace Velivo
             quietLvl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, MinWidth = 92, ToolTip = L.T("Zmierzony poziom tego, co teraz gra (ostatnie ok. 30 s)") }; Grid.SetColumn(quietLvl, 3);
             sl2.ValueChanged += (s, e) => { val2.Text = L.T("poniżej ") + sl2.Value.ToString("0") + " LUFS"; Put("cichy-prog", sl2.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); };
             g2.Children.Add(sl2); g2.Children.Add(pill2); g2.Children.Add(quietLvl); p.Children.Add(g2);
-            quietSrc = new CheckBox { Foreground = Fg, Margin = new Thickness(0, 6, 0, 0), ToolTip = L.T("Zapamiętane tylko dla tego programu – włączy się samo, gdy znów zagra.") };
-            quietSrc.Click += (s, e) => MainWindow.AbQuietSet(MainWindow.AbQuietSrc, quietSrc.IsChecked == true); p.Children.Add(quietSrc);
             return p;
         }
         void Apply()
@@ -508,11 +510,10 @@ namespace Velivo
         {
             p.Profile = AbProfile.ByName(Get("profil") ?? "auto", Get("sila") ?? SilaDef);
             p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
-            if (p == eng.Proc && eng.Si.CelDla(eng.Si.Program) is float pc) p.Target = pc;   // 👤 Twój cel zapamiętany dla tego programu / filmu / kanału
             p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0;
             p.Volume = 1; p.CeilingDb = -1; p.FilmLong = false;   // dźwięk Windows jak kanał TV - poziom z ostatnich ok. 30 s (zmiana programu, reklamy)
             p.EqOn = EqWl && AbPremium.Ma; p.SetEq(EqDb());
-            p.QuietOn = AbPremium.Ma && (MainWindow.AbQuietGlobal || MainWindow.AbQuietFor(MainWindow.AbQuietSrc)); p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : CichyDbDef;
+            p.QuietOn = AbPremium.Ma && MainWindow.AbQuietGlobal; p.QuietMaxDb = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qd) ? Math.Min(12, qd) : CichyDbDef;
             p.QuietBelow = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var qp) ? qp : CichyProgDef;
             p.Pre.Params = p == eng.Proc ? MainWindow.AbPreTeraz() : MainWindow.AbPreDef();   // dźwięk Windows: własne ustawienia grającego programu albo domyślny (zmiana innego ustawienia nie może ich kasować); plik - domyślny
             if (!AbPremium.Ma) { var bez = p.Pre.Params.Clone(); bez.IsEnabled = false; p.Pre.Params = bez; }   // ⭐ kompresor - Premium; Twoje ustawienia zostają zapisane
@@ -551,6 +552,7 @@ namespace Velivo
             Grid.SetColumn(box, 1); g.Children.Add(box);
             var bs = new List<(Button b, string k)>();
             void Mark() { foreach (var (b, k) in bs) b.Background = k == cur() ? Acc : Brushes.Transparent; }
+            odswiez.Add(Mark);   // 📋 inne źródło / wczytane ustawienia - zaznaczenie od nowa
             foreach (var (k, t, tip) in items) { var kk = k; var b = Mk(t, () => { pick(kk); Mark(); }, tip); b.Margin = new Thickness(0); b.Padding = new Thickness(9, 4, 9, 4); bs.Add((b, kk)); seg.Children.Add(b); }
             Mark(); return g;
         }
@@ -583,6 +585,7 @@ namespace Velivo
             var fb = Mk(L.T("🎵 Popraw pliki…"), () => { if (AbPremium.Ma) ShowFiles(); else PremiumOkno(); }, L.T("Osobne okno: poprawianie Twoich utworów (WAV, MP3, FLAC, M4A) i zapis na dysk.")); fb.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(fb);
             premTxt = new TextBlock { Foreground = Ostrz, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }; rightTop.Children.Add(premTxt);
             premBtn = Mk(L.T("⭐ Kup Premium"), PremiumOkno, L.T("FULL AUTO i SI, kompresor i VST3, korektor, bardzo ciche nagrania, nagrywanie i pliki – jednorazowy zakup w Microsoft Store.")); Zloty(premBtn); premBtn.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(premBtn);
+            var zb = Mk(L.T("📋 Zapisane"), OknoZapisanych, L.T("Zapisane ustawienia dla filmów, kanałów i programów – lista i wszystkie parametry.")); zb.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(zb);
             var wg = Mk(L.T("📌 Widżet"), () => widget.Toggle(), L.T("Mały widżet z animowanymi słupkami na pulpicie (wł./wył.).")); wg.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(wg);
             var tr = Mk(L.T("Do zasobnika"), () => win.Hide()); tr.Margin = new Thickness(0, 0, 6, 0); rightTop.Children.Add(tr);
             var ex = Mk(L.T("Zakończ"), Exit, L.T("Zamyka program – dźwięk Windows gra dalej, bez poprawek.")); ex.Margin = new Thickness(0); rightTop.Children.Add(ex);
@@ -592,6 +595,8 @@ namespace Velivo
             status.Cursor = System.Windows.Input.Cursors.Hand; status.MouseLeftButtonUp += (s2, e2) => { if (!eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅")) FiltrWlacz(); };   // stan z czynnością: filtr niewpięty albo nie przekazuje dźwięku - kliknięcie wpina go
             root.Children.Add(top);
             velivoTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed }; root.Children.Add(velivoTxt);
+            zapTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xD5, 0x4A)), FontSize = 12, Margin = new Thickness(0, 0, 0, 8), Cursor = System.Windows.Input.Cursors.Hand, TextWrapping = TextWrapping.Wrap, ToolTip = L.T("Kliknij – okno Zapisane ustawienia: lista filmów, kanałów i programów z własnymi ustawieniami.") };
+            zapTxt.MouseLeftButtonUp += (s2, e2) => OknoZapisanych(); root.Children.Add(zapTxt); ZapStan();   // 📋 dla czego zapisują się Twoje zmiany
             filtrTxt = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D)), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = L.T("Kliknij: wepnij Velivo Sonic od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)") }; root.Children.Add(filtrTxt);   // 🎚 stan filtra w całości (nagłówek jest ucinany)
             filtrTxt.MouseLeftButtonUp += (s2, e2) => FiltrWlacz();   // alarm z czynnością: kliknięcie wpina filtr od nowa
             // 🎚 Velivo Sonic jeszcze nie wpięty - jeden przycisk
@@ -614,7 +619,7 @@ namespace Velivo
             var tgt = celCombo = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24, -27 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + (v == -24 ? " LKFS" : " LUFS") + (v == -14 ? L.T(" – streaming") : v == CelDef ? " – Velivo" : v == -23 ? " – EBU R128" : v == -24 ? " – ATSC A/85" : v == -27 ? L.T(" – Netflix (dialogi)") : "") + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });   // 📏 profile standardów (nazwa = norma, liczba = cel)
             var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
-            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.ZapamietajCel(eng.Si.Program, (float)it.Tag); Apply(); } };   // 👤 SI pamięta Twój cel dla tego, co teraz gra
+            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // 👤 cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               var cl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, LineHeight = 13 }; cl.Inlines.Add(new System.Windows.Documents.Run(L.T("Cel (LUFS)"))); celSi = new System.Windows.Documents.Run { Foreground = Acc, FontSize = 10 }; cl.Inlines.Add(celSi); g.Children.Add(cl); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }   // 🧠 pod nazwą: ile SI teraz koryguje (okno nie rośnie)
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
@@ -632,7 +637,7 @@ namespace Velivo
             var left = new StackPanel { Margin = new Thickness(0, 0, 10, 0) }; left.Children.Add(c1); left.Children.Add(lower);
             { var qc = Card(QuietPanel()); Zamek(qc, L.T("🔒 Bardzo ciche nagrania – Premium"), L.T("Podbicie bardzo cicho nagranych filmów")); qc.Margin = new Thickness(0, 10, 0, 0); left.Children.Add(qc); } cols.Children.Add(left);
             // 🎚 kompresor wstępny i 🎛 VST3 z Velivo (ten sam kod)
-            MainWindow.AbPreNoSrc = false; MainWindow.AbPreApps = true; var mw = new MainWindow();   // własne ustawienia kompresora dla programu, który gra (jak filmy i kanały w Velivo)
+            MainWindow.AbPreNoSrc = true; MainWindow.AbPreApps = true; var mw = new MainWindow();   // własne ustawienia kompresora dla filmu / kanału / programu – w 📋 Zapisanych ustawieniach (jedno miejsce dla wszystkiego)
             var comp = new StackPanel(); var cp = mw.AbPrePanel(Fg, Dim, (t, a2) => Mk(t, a2));
             if (cp is Expander exq) { exq.Header = new TextBlock { Text = L.T("🎚 Kompresor wstępny"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg }; }
             comp.Children.Add(cp);
@@ -646,7 +651,7 @@ namespace Velivo
             var vst = new StackPanel(); var naglowek = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
             naglowek.Children.Add(new Border { Background = Seg, CornerRadius = new CornerRadius(9), Padding = new Thickness(3, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center, Child = tabs });
             sonicSt = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 10, 0) }; naglowek.Children.Add(sonicSt);   // 🗑 za zakładką SI: stan Velivo Sonic i usunięcie go z głośników (obie wersje - ze sklepu i z instalatora)
-            sonicUsun = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(sonicUsun); sonicUsun.VerticalAlignment = VerticalAlignment.Center; naglowek.Children.Add(sonicUsun);
+            sonicUsun = Mk(L.T("🗑 Usuń Velivo Sonic"), FiltrUsun, L.T("Wypina silnik z głośników Windows – dźwięk wraca jak przed instalacją.")); Grozny(sonicUsun); sonicUsun.VerticalAlignment = VerticalAlignment.Center; sonicUsun.Padding = new Thickness(10, 4, 10, 4); sonicUsun.Margin = new Thickness(0, 3, 0, 3);   /* ta sama wysokość co zakładki obok (ich ramka ma 3 px odstępu) */ naglowek.Children.Add(sonicUsun);
             vst.Children.Add(naglowek);
             vst.Children.Add(vstBody); vst.Children.Add(siBody); Tab(Get("zakladka") == "si");
             var right = new StackPanel(); var c3 = Card(comp); Zamek(c3, L.T("🔒 Kompresor – Premium"), L.T("Kompresor jak w studiu i ustawienia dla programów")); c3.Margin = new Thickness(0, 0, 0, 10); right.Children.Add(c3); var c5 = Card(vst); Zamek(c5, L.T("🔒 Wtyczki VST3 i SI – Premium"), L.T("Twoje wtyczki VST3 i SI Velivo Sonic, która rozpoznaje mowę, muzykę i efekty")); c5.Margin = new Thickness(0); right.Children.Add(c5);
@@ -671,9 +676,10 @@ namespace Velivo
             TextBlock T(Brush b, double sz = 12) { var t = new TextBlock { Foreground = b, FontSize = sz, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(t); return t; }
             siTeraz = T(Fg, 13); siProg = T(Fg); siInne = T(Dim, 11);
             siReak = T(Dim, 11); siNauka = T(Dim, 11);
-            var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI się nauczyła (programy, filmy, kanały, rozpoznawanie, Twoje cele)?"), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa całą naukę SI: statystyki, model rozpoznawania i Twoje cele dla programów."));
-            z.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(z);
-            eng.Si.Wczytaj(); eng.Si.WczytajCele(); return p;
+            var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI się nauczyła (programy, filmy, kanały, rozpoznawanie)? Twoje 📋 zapisane ustawienia zostają."), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa całą naukę SI: statystyki i model rozpoznawania. Twoje 📋 zapisane ustawienia zostają."));
+            var zw = new WrapPanel(); zw.Children.Add(Mk(L.T("💾 Zapisz dla tego, co gra"), ZapiszTerazGra, L.T("Wszystkie obecne ustawienia dźwięku zapisane dla filmu, kanału albo programu, który teraz gra – wrócą same, gdy znowu zagra.")));
+            zw.Children.Add(Mk(L.T("📋 Zapisane ustawienia…"), OknoZapisanych, L.T("Lista filmów, kanałów i programów z własnymi ustawieniami – z wszystkimi parametrami."))); zw.Children.Add(z); p.Children.Add(zw);
+            eng.Si.Wczytaj(); return p;
         }
         static double SiCzas(double[] a) => a[1] + a[2] + a[3] + a[4];   // sekundy słuchania (bez poprawki i poziomu z nauki)
         static string SiProc(double[] a)
@@ -732,7 +738,7 @@ namespace Velivo
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
             var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
             if (ty != null && ty != lraTytul) { if (lraTytul != null) eng.Proc.NewLra(); lraTytul = ty; }   // 📏 inny film / kanał w Odtwarzaczu: LRA od zera (pauza i brak tytułu nie zerują)
-            if (si.Program != bylo) eng.Proc.Target = si.CelDla(si.Program) ?? (float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cg) ? cg : CelDef);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
+            if (si.Program != bylo) ZrodloZmiana(si.Program);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
             siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
             var pr = si.Program; double[] a = null; var inne = new List<string>();
@@ -743,7 +749,7 @@ namespace Velivo
             }
             siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(SiCzas(a) / 60) + L.T(" min: ") + SiProc(a));
             var pp = eng.Proc; double md = pp.SiMowaDb;
-            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB." + (si.CelDla(si.Program) is float tc ? L.T(" Twój cel dla tego: ") + tc.ToString("0") + " LUFS." : "") + L.T(" Działa od pewności ") + si.Prog + " %.";
+            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB." + (Akt is { } ak && ak.U.TryGetValue("cel", out var tc) ? L.T(" Twój cel dla tego: ") + Cel(tc) + "." : "") + L.T(" Działa od pewności ") + si.Prog + " %.";
             siNauka.Text = si.Probki == 0 ? L.T("Nauka rozpoznawania: czeka na film z napisami w Odtwarzaczu Velivo (napis = ktoś mówi).") : L.T("Nauka rozpoznawania z napisów: ") + si.Probki + L.T(" próbek · trafność: model ") + (double.IsNaN(si.TrafModel) ? "–" : (100 * si.TrafModel).ToString("0") + " %") + L.T(", reguły ") + (double.IsNaN(si.TrafReguly) ? "–" : (100 * si.TrafReguly).ToString("0") + " %") + L.T(" · rozpoznaje: ") + (si.ModelLepszy ? L.T("nauczony model") : L.T("reguły (model jeszcze się uczy)"));
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
         }
@@ -753,7 +759,6 @@ namespace Velivo
             widget?.Tick(); SiTick();
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
             { var ic = AbIcon.Frame(eng.Aktywny ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
-            if (quietSrc != null && quietShown != MainWindow.AbQuietSrc) { quietShown = MainWindow.AbQuietSrc; var q0 = quietShown; quietSrc.IsEnabled = q0 != null; quietSrc.Content = q0 == null ? L.T("📌 Zapamiętaj dla programu (nic nie gra)") : L.T("📌 Zawsze dla: ") + q0; quietSrc.IsChecked = MainWindow.AbQuietFor(q0); }
             if (quietNow != null && win.IsVisible) { var qn = eng.Aktywny && eng.Proc.QuietOn ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? (eng.Proc.SiAktywna && !double.IsNaN(eng.Proc.SiMowaDb) ? L.T("dialog: ") : L.T("nagranie: ")) + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
             Odswiez();   // także w zasobniku - znak „przetwarzam” dla Velivo (grający program sprawdzany w tle, co 2 s)
         }
@@ -840,14 +845,14 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "cichy-zrodla", "kompresor", "kompresor-nazwa", "kompresor-zrodla", "opoznienie-ms", "wlaczony", "si" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si" };
         internal static void UstawieniaDomyslne()
         {
             try
             {
                 var d = File.Exists(SetFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
                 foreach (var k in KluczeDzwieku) d.Remove(k);
-                if (File.Exists(AbSi.PlikCeli)) File.Delete(AbSi.PlikCeli);   // 🎯 cele zapamiętane dla programów / filmów / kanałów też wracają do domyślnego
+                if (File.Exists(PlikZapisanych)) File.Delete(PlikZapisanych);   // 📋 zapisane ustawienia filmów, kanałów i programów też wracają do domyślnych
                 Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(d));
                 var vf = Path.Combine(App.DataDir, "vst3.json");
                 if (File.Exists(vf) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(vf)) is System.Text.Json.Nodes.JsonObject o) { o["Active"] = false; File.WriteAllText(vf, o.ToJsonString()); }

@@ -59,13 +59,9 @@ namespace Velivo
             try { string j; lock (Wiedza) j = System.Text.Json.JsonSerializer.Serialize(Wiedza); System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(Plik, j); } catch (Exception) { }
             ZapiszPoprawki();
         }
-        // 👤 Twoje zmiany (krok 4): Cel (LUFS) ustawiony w trakcie programu / filmu / kanału – SI go pamięta i stosuje, gdy ten znowu gra; pozostałe dostają cel ogólny
-        public readonly System.Collections.Generic.Dictionary<string, float> Cele = new System.Collections.Generic.Dictionary<string, float>();
-        internal static string PlikCeli => System.IO.Path.Combine(App.DataDir, "si-cele.json");
-        public void WczytajCele() { try { var d = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, float>>(System.IO.File.ReadAllText(PlikCeli)); if (d != null) lock (Cele) foreach (var kv in d) Cele[kv.Key] = kv.Value; } catch (Exception) { } }
-        public void ZapamietajCel(string pr, float cel) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; lock (Poprawki) foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(Poprawki.Keys, k => k.StartsWith(pr + "|")))) Poprawki.Remove(k); ZapiszPoprawki(); zerujDla = pr; var p0 = Proc; if (p0 != null && !dziala) p0.SiAdj = 0;   /* 👤 ręcznie ustawiony cel wygrywa: poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu */ string j; lock (Cele) { Cele[pr] = cel; j = System.Text.Json.JsonSerializer.Serialize(Cele); } try { System.IO.Directory.CreateDirectory(App.DataDir); System.IO.File.WriteAllText(PlikCeli, j); } catch (Exception) { } }
-        public float? CelDla(string pr) { if (pr == null) return null; lock (Cele) return Cele.TryGetValue(pr, out var c) ? c : null; }
-        public void Zapomnij() { lock (Cele) Cele.Clear(); try { System.IO.File.Delete(PlikCeli); System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); lock (Poprawki) Poprawki.Clear(); try { System.IO.File.Delete(PlikPoprawek); System.IO.File.Delete(Plik); } catch (Exception) { } }
+        // 👤 Cel (LUFS) zmieniony ręcznie dla tego, co gra (zapisuje go 📋 Zapisane ustawienia): poprawka SI dla tego źródła od zera, SI uczy się od nowa względem Twojego celu
+        public void CelZmieniony(string pr) { if (pr == null) return; lock (Wiedza) if (Wiedza.TryGetValue(pr, out var w)) w[5] = 0; lock (Poprawki) foreach (var k in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(Poprawki.Keys, k => k.StartsWith(pr + "|")))) Poprawki.Remove(k); ZapiszPoprawki(); zerujDla = pr; var p0 = Proc; if (p0 != null && !dziala) p0.SiAdj = 0; }
+        public void Zapomnij() { try { System.IO.File.Delete(PlikModelu); } catch (Exception) { } Array.Clear(W); Array.Clear(Ok); Array.Clear(Ile); Probki = 0; TrafModel = TrafReguly = double.NaN; Prog = 70; lock (Wiedza) Wiedza.Clear(); lock (Poprawki) Poprawki.Clear(); try { System.IO.File.Delete(PlikPoprawek); System.IO.File.Delete(Plik); } catch (Exception) { } }
         readonly Rodzaj[] glos = new Rodzaj[5]; int gi;
 
         // wątek dźwięku: stereo 48 kHz → mono 16 kHz (średnia z 3), bez blokad i bez alokacji

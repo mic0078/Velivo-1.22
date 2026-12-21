@@ -1,6 +1,6 @@
 # Velivo Komunikator – reklama i slogany (PL / EN)
 
-Uwaga do użycia: w Microsoft Store nie wymieniaj nazw innych komunikatorów (zasady sklepu o cudzych znakach towarowych) – tam wersja „bez nazw”. Wersja z nazwami – na stronę, Facebook, fora.
+Jedna wersja do wszystkiego (sklep, strona, media społecznościowe) – bez nazw innych komunikatorów.
 
 ## POLSKI
 
@@ -10,15 +10,8 @@ Uwaga do użycia: w Microsoft Store nie wymieniaj nazw innych komunikatorów (za
 - **Prywatnie – naprawdę prywatnie.**
 - **Bez chmury. Bez konta. Bez podglądania.**
 
-### Krótka reklama (wersja z nazwami – strona, media społecznościowe)
-Masz dość WhatsAppa i Messengera? Zastanawiasz się, kto jeszcze czyta Twoje wiadomości?
-
-**Velivo Komunikator** to komunikator, w którym rozmowy należą tylko do Ciebie. Nie ma tu cudzej chmury, konta ani reklam. Twoim serwerem jest Twój własny komputer w domu – to przez niego idą rozmowy, gdy Ty albo Twoi bliscy jesteście poza domem. Znajomych dodajesz sam: w domu jednym kliknięciem, a spoza domu wysyłając im swój link „Mój adres”.
-
-Proste jak znane komunikatory – i całkowicie prywatne.
-
-### Krótka reklama (wersja do sklepu – bez nazw)
-Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcych firm? Velivo Komunikator działa inaczej: Twoim serwerem jest Twój własny komputer w domu. Bez konta, bez chmury, bez reklam – rozmowy zostają u Ciebie i Twoich bliskich.
+### Krótka reklama
+Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcych firm? Zastanawiasz się, kto jeszcze może je czytać? Velivo Komunikator działa inaczej: Twoim serwerem jest Twój własny komputer w domu. Bez konta, bez chmury, bez reklam – rozmowy zostają u Ciebie i Twoich bliskich. Znajomych dodajesz sam: w domu jednym kliknięciem, a spoza domu wysyłając im swój link „Mój adres”. Proste jak znane komunikatory – i całkowicie prywatne.
 
 ### Zalety
 - 🔒 **Całkowicie prywatny** – rozmowy idą przez Twój komputer w domu, nie przez serwery obcych firm; Velivo Labs nigdy ich nie widzi.
@@ -46,15 +39,8 @@ Masz dość komunikatorów, które przechowują Twoje rozmowy na serwerach obcyc
 - **Private – truly private.**
 - **No cloud. No account. No snooping.**
 
-### Short ad (with names – website, social media)
-Tired of WhatsApp and Messenger? Wondering who else might be reading your messages?
-
-**Velivo Messenger** is a messenger where your conversations belong only to you. No third-party cloud, no account, no ads. Your server is your own computer at home – chats go through it when you or your family are away. You add friends yourself: at home in one click, away from home by sending them your "My address" link.
-
-As simple as popular messengers – and completely private.
-
-### Short ad (Store version – no names)
-Tired of messengers that keep your conversations on other companies' servers? Velivo Messenger works differently: your server is your own computer at home. No account, no cloud, no ads – your chats stay with you and your family.
+### Short ad
+Tired of messengers that keep your conversations on other companies' servers? Wondering who else might be reading them? Velivo Messenger works differently: your server is your own computer at home. No account, no cloud, no ads – your chats stay with you and your family. You add friends yourself: at home in one click, away from home by sending them your "My address" link. As simple as popular messengers – and completely private.
 
 ### Advantages
 - 🔒 **Completely private** – chats go through your own computer at home, not through other companies' servers; Velivo Labs never sees them.

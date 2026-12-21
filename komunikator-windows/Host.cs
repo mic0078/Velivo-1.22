@@ -53,7 +53,7 @@ namespace Velivo
         const bool KomSamodzielny = true;
         // Velivo na tym komputerze: rozmowy i serwer prowadzi Velivo (jak przed Komunikatorem) - Komunikator tylko je uruchamia / otwiera okno rozmów i kończy się
         // 🧩 programy równe (właściciel): Komunikator działa sam i NIGDY nie uruchamia Velivo; oddaje rozmowy tylko pełnemu Velivo, które JUŻ działa (nowe - znak KomVelivoMarkFile)
-        static bool KomOddany => KomVelivoExe != null && File.Exists(KomVelivoMarkFile) && VelivoDziala();
+        static bool KomOddany => KomVelivoExe != null && (StartZWindows.Spakowany || File.Exists(KomVelivoMarkFile)) && VelivoDziala();   // 🛍 wersja ze sklepu ma własny folder danych i znaku Velivo nie widzi – wystarcza działające Velivo (wybór właściciela 2026-12-21)
         static bool VelivoDziala() { var ps = Process.GetProcessesByName("Velivo"); foreach (var p in ps) p.Dispose(); return ps.Length > 0; }
         static void KomAppRun(bool silent)
         {

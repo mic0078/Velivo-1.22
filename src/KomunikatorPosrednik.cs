@@ -922,6 +922,11 @@ namespace Velivo
                 KomSendFrame(me, KomRelayHere());   // pośrednik jest w sieci
                 foreach (var kv in _komLanRelays) if (kv.Value?["relay"] != null && _komLanSeen.TryGetValue(kv.Key, out var ls) && DateTime.UtcNow - ls < TimeSpan.FromMinutes(10)) { var rh = kv.Value.DeepClone(); rh["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); rh["fwd"] = true; KomSendFrame(me, rh); }   // adresy innych pośredników w domu (np. CHUWI) - telefon zna je, gdy ten zgaśnie
                 KomStoreFlush(id, me, null);   // 📬 wiadomości, które czekały, aż się pojawi
+                if (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(1))
+                {   // 📶 urządzenie z internetu właśnie weszło - port na pewno otwarty, stan od razu (nie dopiero przy następnym sprawdzeniu)
+                    _komPortZle = 0; _komPortNiePotw = false;
+                    _komRelayRouter = L.T("Port ") + _komRelayPort + L.T(": otwarty – urządzenia łączą się z internetu");
+                }
                 await Dispatcher.InvokeAsync(() => { KomRelayStatus(); _komRefresh?.Invoke(); });
                 while (!token.IsCancellationRequested)
                 {
@@ -1450,7 +1455,7 @@ namespace Velivo
             var main = _komRelayHost.Length > 0 && !vpn ? await KomRelayProbe(_komRelayHost, port) || await KomRelayProbe(_komRelayHost, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
             // 📶 najlepszy dowód: urządzenie z internetu naprawdę połączyło się na ten port (sprawdzenie od środka przez router bywa fałszywe – właściciel 2026-12-21)
             bool zSieci = _komRelayNetAt != default && (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(15) || !_komRemote.IsEmpty);
-            if (main == false && zSieci) main = true;
+            if (zSieci) main = true;   // także przy VPN (bez sprawdzenia od środka)
             _komPortZle = main == false ? _komPortZle + 1 : 0;
             _komPortNiePotw = _komPortZle >= 3 && (_komRelayNetAt == default || DateTime.UtcNow - _komRelayNetAt > TimeSpan.FromHours(24));   // bez migania: 3 nieudane sprawdzenia z rzędu i od doby nic z internetu // ⚠ w oknie Komunikatora: ostrzeżenie z czynnością (dla każdego, nie tylko w ustawieniach)
             // 🤝 wspólna pamięć modułów: sprawdzony port serwera, adres IP domu i nazwa domu (Schowek wchodzi z internetu przez ten port)

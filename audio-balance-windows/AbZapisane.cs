@@ -158,14 +158,16 @@ namespace Velivo
             catch (Exception ex) { App.LogError(ex); }
         }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-        // ⏯ jeden przycisk: gra Odtwarzacz Velivo – jego pauza / wznowienie; inaczej klawisz multimediów Windows (Spotify, przeglądarka, inne)
+        // ⏯ jeden przycisk: pauza / wznowienie w Odtwarzaczu Velivo, który ma otwarty film; gdy działa kilka programów Velivo z odtwarzaczem,
+        //    potok łączy z dowolnym – „pusta odpowiedź” = ten program nic nie gra, próba z następnym (do 4); żaden nie gra – klawisz multimediów Windows
         async void OdtwarzajPauza()
         {
             try
             {
-                var st = await System.Threading.Tasks.Task.Run(() => Odtwarzacz("stan"));
-                if (st != null && st.Split('\u001f').Length >= 5) await System.Threading.Tasks.Task.Run(() => Odtwarzacz("pilot\u001fplay\u001f\u001f0"));
-                else { keybd_event(0xB3, 0, 0, UIntPtr.Zero); keybd_event(0xB3, 0, 2, UIntPtr.Zero); }
+                string wyn = null;
+                for (int i = 0; i < 4 && wyn != "ok"; i++) { wyn = await System.Threading.Tasks.Task.Run(() => Odtwarzacz("pilot\u001fplay\u001f\u001f0")); if (wyn == null) break; if (wyn != "ok") await System.Threading.Tasks.Task.Delay(120); }
+                if (wyn != "ok") { keybd_event(0xB3, 0, 0, UIntPtr.Zero); keybd_event(0xB3, 0, 2, UIntPtr.Zero); }
+                App.LogInfo("⏯ Odtwarzaj / pauza: " + (wyn == "ok" ? "Odtwarzacz Velivo" : wyn == null ? "Velivo nie odpowiada – klawisz multimediów" : "w Velivo nic nie gra – klawisz multimediów"));
             }
             catch (Exception ex) { App.LogError(ex); }
         }

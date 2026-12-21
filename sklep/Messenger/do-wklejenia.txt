@@ -38,6 +38,9 @@ Bez konta, bez chmury, bez reklam, bez śledzenia. Twoje rozmowy są na Twoich u
 O AUTORZE
 Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu; ze względu na zdrowie tworzę programy z pasji – takie, których sam potrzebuję. Komunikator powstał, bo chciałem rozmawiać z rodziną prywatnie, bez oddawania rozmów obcym firmom.
 
+WERSJA NA ANDROIDA
+Wersja na telefony z Androidem jest gotowa i wkrótce trafi do Google Play, jest kompatybilna z wersją na Windows. Jeśli chcesz ją już teraz – napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
+
 Język: polski i angielski. © 2026 Velivo Labs - MichAel
 
 [What's new]
@@ -115,6 +118,9 @@ No account, no cloud, no ads, no tracking. Your chats are on your devices and on
 
 ABOUT THE AUTHOR
 Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland; because of my health I now create software out of passion – programs I need myself. This messenger was born because I wanted to talk with my family privately, without handing our conversations to other companies.
+
+ANDROID VERSION
+The Android version is ready, coming soon to Google Play, and fully compatible with the Windows version. If you would like it now, write to android00034@hotmail.com and I will send you a download link.
 
 Language: English and Polish. © 2026 Velivo Labs - MichAel
 

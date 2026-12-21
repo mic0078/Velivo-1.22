@@ -100,8 +100,8 @@ namespace Velivo
             p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
             p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
             bool res = false; var bw = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, HorizontalAlignment = HorizontalAlignment.Right };   // oba przyciski tej samej wielkości
-            var bn = Mk(L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 8, 0); bw.Children.Add(bn);
-            var by = Mk(ok, () => { res = true; w.Close(); }); Grozny(by); bw.Children.Add(by); p.Children.Add(bw);
+            var bn = Mk(L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 4, 0); bw.Children.Add(bn);
+            var by = Mk(ok, () => { res = true; w.Close(); }); Grozny(by); by.Margin = new Thickness(4, 0, 0, 0); bw.Children.Add(by); p.Children.Add(bw);
             w.Content = p; w.ShowDialog(); return res;
         }
         static void Grozny(Button b) { b.Background = new SolidColorBrush(Color.FromRgb(0x5A, 0x2A, 0x34)); if (b.Content is TextBlock t) t.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xD7, 0xDC)); }   // czynność nieodwracalna - przygaszona czerwień

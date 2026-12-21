@@ -207,11 +207,11 @@ ENGLISH (zrzut-en-…):
 ==== NOTES FOR CERTIFICATION (Partner Center → Submission options → Additional Testing Information) ====
 Velivo Media Player and IPTV is a desktop (WPF, .NET) media player. No account or sign-in is needed.
 - Playback uses libVLC 3.0.24 (official VideoLAN NuGet package, LGPL 2.1), included in the package in the "vlc" folder; the app does not download or install any programs.
-- IPTV: the app contains no channels, streams or links of any kind. The user adds their own M3U playlist and optional XMLTV guide from their own provider (File → open, or a URL they enter). Recording saves the user's own stream to their Videos folder.
+- IPTV: the app contains no channels, streams or links of any kind. The user adds their own M3U playlist and optional XMLTV guide from their own provider (right-click → TV → Add channel list…, from a file or a URL they enter). Recording saves the user's own stream to their Videos folder.
 - The subtitle reader uses the Supertonic text-to-speech model (ONNX, runs locally in the app process). On first use the model (data only, no code) is downloaded once from Hugging Face; nothing else is sent.
 - Network: incoming ports 41916, 41917 and 41919 are used only on the home network for the user's own phone remote (Android) and for playing films between the user's own computers; pairing is encrypted (AES-GCM).
 - Optional: OpenSubtitles download uses the user's own OpenSubtitles account.
-To test: start the app, open any video file (File → Open, or "Open with" in Explorer) – it plays with the built-in codecs. Couch mode: press the Menu button on an Xbox controller or use the tray menu. An IPTV list can be tested with any public M3U playlist URL.
+To test: start the app, open any video file (right-click in the player → Open file…, or "Open with" in Explorer) – it plays with the built-in codecs. Couch mode: press the Menu button on an Xbox controller or use the tray menu. An IPTV list can be tested with any public M3U playlist URL.
 
 [Restricted capability justification – runFullTrust]
 Velivo Media Player and IPTV is a classic Win32 desktop app (WPF, .NET) packaged as MSIX. Full trust is needed to: play media through the bundled libVLC engine, read the Xbox controller (XInput), show a notification-area icon, open files from Explorer, accept the user's own phone remote on the home network, and start with Windows through the declared startup task. All data stays on the user's computer.

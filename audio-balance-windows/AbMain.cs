@@ -795,7 +795,7 @@ namespace Velivo
             else if (!proc && busyMx != null) { try { busyMx.ReleaseMutex(); } catch (Exception) { } busyMx.Dispose(); busyMx = null; }
             { var vt = velivoOn ? (proc ? L.T("🔗 Velivo Audio Balance wykryte – czeka, a ten program poprawia cały dźwięk (przeglądarka Velivo, odtwarzacz, inne programy); filmy w odtwarzaczu Velivo zgrane z obrazem, wskaźniki widać też w Velivo") : L.T("🔗 Velivo Audio Balance wykryte – poprawia dźwięk odtwarzacza Velivo samo (ten program teraz nie przetwarza całego dźwięku)")) : "";
               if (velivoTxt.Text != vt) { velivoTxt.Text = vt; velivoTxt.Visibility = vt.Length > 0 ? Visibility.Visible : Visibility.Collapsed; } }
-            { var ft = eng.Running && !eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
+            { var ft = eng.Running && !eng.Proc.Bypass && !eng.FiltrStan.StartsWith("✅") && eng.FiltrStan != L.T("Velivo Sonic gotowy – nic teraz nie gra") ? "🎚 " + eng.FiltrStan + L.T("  ▶ kliknij tutaj, aby wpiąć filtr od nowa") : "";   // pełny powód, gdy filtr jeszcze nie przekazuje dźwięku
               if (filtrTxt.Text != ft) { filtrTxt.Text = ft; filtrTxt.Visibility = ft.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
               if (eng.Running && AbEngine.FiltrWpiety())
               {   // stan słowami: przetwarza (z wynikiem LUFS), bez zmian albo powód, czemu filtr jeszcze nie przekazuje dźwięku

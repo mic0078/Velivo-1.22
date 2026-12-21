@@ -194,7 +194,6 @@ namespace Velivo
             { "Zamyka program – dźwięk Windows gra dalej, bez poprawek.", "Closes the program – Windows sound keeps playing, without corrections." },
             { "Kliknij: wepnij Velivo Sonic od nowa we wszystkie głośniki i słuchawki (jedno „Tak” w Windows, bez restartu)", "Click: wire Velivo Sonic again into all speakers and headphones (one “Yes” in Windows, no restart)" },
             { "  ▶ kliknij tutaj, aby wpiąć filtr od nowa", "  ▶ click here to wire the filter again" },
-            { "Windows nie przekazuje dźwięku do Velivo Sonic – włącz coś, co gra; jeśli gra, a ten napis zostaje, filtr nie jest wczytany", "Windows does not pass sound to Velivo Sonic – play something; if it plays and this stays, the filter is not loaded" },
             { "Velivo Sonic (głośniki Windows)", "Velivo Sonic (Windows speakers)" },
             { "czekam na dźwięk z Velivo Sonic…", "waiting for sound from Velivo Sonic…" },
                         { "Velivo Sonic gotowy – nic teraz nie gra", "Velivo Sonic ready – nothing is playing" },

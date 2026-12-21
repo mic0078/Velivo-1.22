@@ -1439,11 +1439,14 @@ namespace Velivo
                 try { using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(6) }) ext = (await http.GetStringAsync("https://api.ipify.org")).Trim(); }
                 catch (Exception) { }
             if (ext != null && !IPAddress.TryParse(ext, out _)) ext = null;
+            // 🛡 przy VPN prawdziwy adres domu: od routera (UPnP) albo zapamiętany, gdy VPN był wyłączony
+            if (ext != null) Velivo.VelivoWspolne.Put("IpDomuBezVpn", ext);
+            else if (vpn) { var z = Velivo.VelivoWspolne.Get("IpDomuBezVpn"); if (IPAddress.TryParse(z ?? "", out _) && !KomPrivateIp(z)) ext = z; }
             if (_komRelayAuto && !IPAddress.TryParse(_komRelayHost, out _)) _komRelayHost = ext ?? "";
             // wpisana nazwa (No-IP itp.) - czy naprawdę wskazuje na obecny adres domu
             _komRelayDns = "";
             if (!_komRelayAuto && _komRelayHost.Length > 0 && !IPAddress.TryParse(_komRelayHost, out _) && ext != null)
-                try { var ips = await System.Net.Dns.GetHostAddressesAsync(_komRelayHost); if (!ips.Any(a => a.ToString() == ext)) _komRelayDns = "⚠ " + _komRelayHost + L.T(" wskazuje na ") + (ips.Length > 0 ? ips[0].ToString() : "?") + L.T(", a adres domu to ") + ext + L.T(" – popraw nazwę u dostawcy (np. No-IP) albo zostaw pole puste"); }
+                try { var ips = await System.Net.Dns.GetHostAddressesAsync(_komRelayHost); if (!ips.Any(a => a.ToString() == ext)) _komRelayDns = "⚠ " + _komRelayHost + L.T(" wskazuje na ") + (ips.Length > 0 ? ips[0].ToString() : "?") + L.T(", a adres domu to ") + ext + (vpn ? L.T(" (program No-IP działa przez VPN?)") : "") + L.T(" – popraw nazwę u dostawcy (np. No-IP) albo zostaw pole puste"); }
                 catch (Exception) { _komRelayDns = "⚠ " + _komRelayHost + L.T(" – ta nazwa nie istnieje (sprawdź u dostawcy, np. No-IP) albo zostaw pole puste"); }   // pamiętana stara nazwa z ręcznego wpisu - nie pokazuj jej jako adresu domu
             // 🌍 zapasowe wejście przez port 443 (sieci blokujące nietypowe porty) - w routerze 443 -> port pośrednika na tym komputerze
             var alt = await Task.Run(() => KomUpnpAsync(KomRelayAltPort, port));
@@ -1452,7 +1455,9 @@ namespace Velivo
             if (!alt.mapped && _komRelayHost.Length > 0) { alt.mapped = await KomRelayProbe(_komRelayHost, KomRelayAltPort); _komRelayAltOther = _komProbeOther; }
             _komRelayAlt = alt.mapped; _komRelayUpnp = ext != null || mapped || note == "taken";   // router odpowiada na UPnP - umiemy sprawdzić przekierowanie
             // port główny: prawdziwy test z adresu domu (jak 443) - UPnP mówi tylko, co router zapamiętał, nie czy działa przekierowanie ręczne
-            var main = _komRelayHost.Length > 0 && !vpn ? await KomRelayProbe(_komRelayHost, port) || await KomRelayProbe(_komRelayHost, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
+            // przy VPN sprawdzenie idzie przez VPN na prawdziwy adres domu = naprawdę z internetu (nazwa domu mogła dostać adres VPN)
+            var cel = vpn ? ext ?? "" : _komRelayHost;
+            var main = cel.Length > 0 ? await KomRelayProbe(cel, port) || await KomRelayProbe(cel, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
             // 📶 najlepszy dowód: urządzenie z internetu naprawdę połączyło się na ten port (sprawdzenie od środka przez router bywa fałszywe – właściciel 2026-12-21)
             bool zSieci = _komRelayNetAt != default && (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(15) || !_komRemote.IsEmpty);
             if (zSieci) main = true;   // także przy VPN (bez sprawdzenia od środka)

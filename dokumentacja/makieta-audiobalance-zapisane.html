@@ -1,0 +1,90 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Zapisane ustawienia – makieta</title>
+<style>
+:root{--fg:#eef;--dim:#a9a3cc;--card:rgba(16,18,34,.62);--line:rgba(255,255,255,.12);--ok:#3fd68a;--hi:#ffd54a;--vio:#7c5cff;--tq:#2ec4c4}
+body{margin:0;font-family:"Segoe UI",sans-serif;color:var(--fg);background:#0c0c14}
+.okno{width:1280px;height:720px;margin:0;background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%);display:flex;flex-direction:column;box-sizing:border-box;padding:0}
+.tyt{height:34px;display:flex;align-items:center;padding:0 14px;font-size:13px;background:rgba(0,0,0,.25)}
+.tyt b{margin-left:8px}
+.gl{display:flex;gap:16px;padding:16px 18px;flex:1;min-height:0}
+.lewa{width:410px;display:flex;flex-direction:column;gap:10px}
+.karta{background:var(--card);border-radius:14px;padding:14px}
+h2{margin:0 0 4px;font-size:22px}
+.opis{font-size:12.5px;color:var(--dim)}
+.szuk{display:flex;gap:6px}
+.szuk input{flex:1;background:rgba(10,12,26,.65);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:7px 10px;font-size:13px}
+.chip{padding:5px 10px;border-radius:14px;background:rgba(255,255,255,.07);font-size:12.5px;white-space:nowrap}
+.chip.on{background:var(--vio)}
+.lista{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.poz{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13.5px}
+.poz.wyb{background:rgba(124,92,255,.35);outline:1.5px solid var(--hi)}
+.poz .ik{font-size:18px;width:24px;text-align:center}
+.poz .n{flex:1}.poz .n small{display:block;color:var(--dim);font-size:11.5px}
+.gra{font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:8px;padding:1px 6px}
+.ile{font-size:11px;color:var(--hi)}
+.prawa{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.naglowek{display:flex;align-items:center;gap:12px}
+.naglowek .duza{font-size:30px}
+.naglowek h3{margin:0;font-size:22px}.naglowek small{color:var(--dim);font-size:12.5px}
+.siatka{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 4px;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--dim);width:42%}
+.zm{color:var(--hi);font-weight:600}
+.og{color:var(--dim);font-size:11.5px}
+.kt{font-size:14px;font-weight:600;margin-bottom:6px}
+.eq{display:flex;align-items:flex-end;gap:7px;height:92px;padding:6px 2px 0;border-bottom:1px solid var(--line);position:relative}
+.eq .b{flex:1;display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--dim)}
+.eq .s{width:12px;border-radius:3px;background:linear-gradient(var(--tq),var(--vio))}
+.eq .z{position:absolute;left:0;right:0;top:52px;border-top:1px dashed rgba(255,255,255,.25)}
+.przyc{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:9px 14px;border-radius:10px;background:rgba(255,255,255,.09);font-size:13.5px}
+.btn.g{background:#2f8f5b}.btn.r{background:rgba(190,60,80,.55)}
+.przel{display:flex;align-items:center;gap:8px;font-size:13px}
+.tg{width:34px;height:18px;border-radius:9px;background:var(--vio);position:relative}.tg:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.stopka{font-size:11px;color:var(--dim);text-align:right;padding:0 18px 8px}
+</style>
+<div class="okno">
+ <div class="tyt">🔊<b>Zapisane ustawienia – Velivo Audio Balance</b></div>
+ <div class="gl">
+  <div class="lewa">
+   <div class="karta"><h2>📋 Zapisane ustawienia</h2>
+    <div class="opis">Twoje ustawienia dla każdego filmu, kanału i programu. Gdy znowu gra – wracają same. Żółte = inne niż ogólne.</div></div>
+   <div class="szuk"><input value="🔍 Szukaj…"></div>
+   <div class="szuk"><span class="chip on">Wszystkie 6</span><span class="chip">🎬 Filmy 3</span><span class="chip">📺 Kanały 2</span><span class="chip">🎵 Programy 1</span></div>
+   <div class="karta lista">
+    <div class="poz wyb"><span class="ik">🎬</span><span class="n">Day of Reckoning<small>ostatnio dziś 21:40 · 4 zmiany</small></span><span class="gra">▶ gra</span></div>
+    <div class="poz"><span class="ik">📺</span><span class="n">HBO2 FHD<small>wczoraj 22:10 · 2 zmiany</small></span><span class="ile">⚙</span></div>
+    <div class="poz"><span class="ik">📺</span><span class="n">EUROSPORT FHD<small>19.12 18:02 · 3 zmiany</small></span><span class="ile">⚙</span></div>
+    <div class="poz"><span class="ik">🎬</span><span class="n">Przeznaczenie (2014)<small>18.12 · 1 zmiana</small></span><span class="ile">⚙</span></div>
+    <div class="poz"><span class="ik">🎬</span><span class="n">Lalka (2026)<small>17.12 · 2 zmiany</small></span><span class="ile">⚙</span></div>
+    <div class="poz"><span class="ik">🎵</span><span class="n">Spotify<small>16.12 · 5 zmian</small></span><span class="ile">⚙</span></div>
+   </div>
+   <div class="przyc"><span class="btn">＋ Zapisz to, co teraz gra</span><span class="btn">⚙ Ustawienia ogólne</span></div>
+  </div>
+  <div class="prawa">
+   <div class="karta naglowek"><span class="duza">🎬</span><div style="flex:1"><h3>Day of Reckoning</h3><small>Film · Odtwarzacz Velivo · zapisane 21.12 21:38 · teraz gra – ustawienia działają</small></div>
+    <div class="przel"><span class="tg"></span>Stosuj, gdy gra</div></div>
+   <div class="siatka">
+    <div class="karta"><div class="kt">🎯 Głośność</div><table>
+     <tr><td>Cel LUFS</td><td class="zm">−18 LUFS <span class="og">ogólne −20</span></td></tr>
+     <tr><td>Siła</td><td class="zm">Film <span class="og">ogólne Normalnie</span></td></tr>
+     <tr><td>Bardzo ciche nagrania</td><td>wł. · +6 dB poniżej −36</td></tr>
+     <tr><td>Wyraźne dialogi</td><td class="zm">mocno <span class="og">ogólne wył.</span></td></tr>
+     <tr><td>Poprawka SI (nauka)</td><td>+0,2 dB</td></tr>
+     <tr><td>Wtyczki VST3</td><td>wył.</td></tr></table></div>
+    <div class="karta"><div class="kt">🎚 Kompresor</div><table>
+     <tr><td>Zestaw</td><td class="zm">Własny <span class="og">ogólne Delikatnie</span></td></tr>
+     <tr><td>Próg / stosunek</td><td class="zm">−24 dB · 3:1</td></tr>
+     <tr><td>Atak / powrót</td><td>10 / 150 ms</td></tr>
+     <tr><td>Kolano · podbicie</td><td>6 dB · +2 dB</td></tr>
+     <tr><td>Mix</td><td class="zm">70 % <span class="og">ogólne 60 %</span></td></tr>
+     <tr><td>Ekspander</td><td>−52 dB · 1,5:1</td></tr></table></div>
+    <div class="karta" style="grid-column:1 / span 2"><div class="kt">🎛 Korektor – <span class="zm">Kino</span> <span class="og">(ogólne: Muzyka)</span></div>
+     <div class="eq"><div class="z"></div>
+      <div class="b"><div class="s" style="height:62px"></div>31</div><div class="b"><div class="s" style="height:66px"></div>62</div><div class="b"><div class="s" style="height:58px"></div>125</div><div class="b"><div class="s" style="height:50px"></div>250</div><div class="b"><div class="s" style="height:46px"></div>500</div><div class="b"><div class="s" style="height:54px"></div>1k</div><div class="b"><div class="s" style="height:62px"></div>2k</div><div class="b"><div class="s" style="height:60px"></div>4k</div><div class="b"><div class="s" style="height:56px"></div>8k</div><div class="b"><div class="s" style="height:52px"></div>16k</div></div></div>
+   </div>
+   <div class="przyc"><span class="btn g">✓ Wczytaj teraz</span><span class="btn">✏ Zmień w oknie Audio Balance</span><span class="btn">⇄ Porównaj z ogólnymi</span><span class="btn">📄 Kopiuj na inne…</span><span class="btn r">🗑 Usuń</span></div>
+  </div>
+ </div>
+ <div class="stopka">© 2026 Velivo Labs by MichAel</div>
+</div></html>

@@ -1,0 +1,179 @@
+==== POLISH (Poland) ====
+
+[Description]
+Program, jakiego brakowało w Windows. Velivo Glucose Monitor pokazuje odczyty glukozy z sensora FreeStyle Libre prosto na pulpicie Windows, a do tego prowadzi dzienniczek cukrzyka: insulina, glukometr, waga, ciśnienie i przypomnienia o lekach – samodzielny program dla Windows: nie potrzebuje własnego serwera, przeglądarki ani dodatkowych usług, wystarczy go zainstalować i zalogować się kontem LibreLinkUp. Dane pobiera z usługi LibreLinkUp (to samo konto, którego używasz w aplikacji LibreLinkUp na telefonie).
+
+Glukoza zawsze na oku:
+• Aktualny odczyt nawet co 30 sekund (odświeżanie ustawiasz sam), strzałka trendu i prognoza na 15 minut.
+• Ikona przy zegarze pokazuje bieżącą wartość w kolorze zakresu: zielony – w normie, żółty – wysoko, czerwony – nisko.
+• Widżet na pulpicie – zmieniasz jego wielkość i przezroczystość.
+• Alarmy przy niskiej i wysokiej glukozie (progi ustawiasz sam): dźwięk i powiadomienie, powtarzane co 15 minut.
+• Wykres ostatnich 3, 6, 12 lub 24 godzin – linia w kolorze zakresu, wartość i godzina po najechaniu myszą.
+
+Historia i raporty:
+• Historia z ostatnich 90 dni – wykres dowolnego okresu (1, 7, 14, 30, 90 dni).
+• Statystyki: średnia, min, max, czas w normie (TIR), nisko, wysoko, eHbA1c, SD, zmienność (CV).
+• Profil dobowy (AGP) – wszystkie dni nałożone na jedną dobę: mediana i pasma 25–75 % oraz 5–95 %.
+• Średnie godzinowe i dziennik odczytów.
+• Raport dla lekarza w PDF (po polsku albo angielsku): karty wyników, wykresy, profil dobowy, średnie 3-godzinne i automatyczna analiza z zaleceniami. Do tego zapis w HTML i CSV (Excel).
+• Kopia zapasowa historii i przywracanie jednym kliknięciem.
+
+Dzienniczek i przypomnienia:
+• Wpisy: insulina szybka i długa (popularne insuliny do wyboru), pomiar glukometrem, waga i ciśnienie – z dowolną datą i godziną (mały kalendarz i zegar do ustawienia myszą, także pomiary sprzed miesięcy), na wykresie i w raporcie; pomyłkę poprawisz albo usuniesz, klikając wpis na wykresie (wartość, data, godzina).
+• Waga i ciśnienie w osobnym oknie: wykresy zmian (7 dni, 30 dni, 90 dni, rok, całość), ostatni pomiar, zmiana i średnia, ciśnienie na tle stref wg wytycznych ESC/ESH (informacja, nie diagnoza), zapis do CSV.
+• Insulina aktywna: ile insuliny jeszcze działa i do kiedy – z wartości orientacyjnych, które zmieniasz na swoje.
+• Przypomnienia: insulina, leki, pomiar glukometrem, pomiar ciśnienia, ważenie, wymiana sensora i inne – kilka godzin dziennie, wybrane dni albo co N dni; dawka liczy się dopiero po potwierdzeniu „Przyjęte” i od razu trafia na wykres; przypomina, dopóki nie potwierdzisz; „Już zrobione” – gdy pomiar wpisałeś na innym komputerze; przypomnienie o pomiarze otwiera okienko wpisu.
+• Pasek przypomnień na wykresie: ikona rodzaju (💉 💊 ❤ ⚖ 📟 📡) w kolorze stanu – zielona przyjęte, żółta ustawione, czerwona spóźnione, szara pominięte; najechanie pokazuje, co to za przypomnienie (kilka o tej samej porze – wszystkie naraz), kliknięcie – potwierdź, pomiń albo zmień. W oknie głównym „Najbliższe przypomnienia”, a na widżecie mała ikona czekającego przypomnienia.
+• Sensor: dzień pracy i czas do końca (rozpoznaje sensor 15-dniowy); okienko 2 dni przed dniem końca, dzień przed i w dniu końca, a na widżecie migający znak sensora, który gaśnie po „Wiem, OK”. Awarię (sensor odkleił się, błąd) zaznaczysz jednym kliknięciem – na wykresie, widżecie i przy zegarze widać ⚠ zamiast starej wartości, bez zbędnych powiadomień; nowy sensor program rozpoznaje sam (linia „nowy sensor” na wykresie) i wraca do zwykłej pracy.
+• Luka w historii (komputer był wyłączony): ostatnie 12 godzin uzupełnia się samo z LibreLinkUp, starsze pomiary – z dziennika LibreLinkUp (skany i alarmy).
+• Odczyt starszy niż 15 minut jest oznaczony – bez alarmów na nieaktualnej wartości; widżet i ikona przy zegarze pokazują wtedy ⚠ (awaria sensora lub brak połączenia).
+• Kilka Twoich komputerów jak lustro: historia odczytów, wpisy, usunięcia i przypomnienia wymieniają się same w sieci domowej, kilka sekund po zmianie – tylko między komputerami sparowanymi w Velivo albo Velivo Schowek, szyfrowane. Luka na jednym komputerze uzupełnia się z drugiego.
+
+Prywatność: e-mail i hasło do LibreLinkUp są zaszyfrowane na Twoim komputerze (Windows DPAPI) i trafiają tylko do LibreLinkUp. Historia zostaje na Twoich komputerach – wymieniają się nią tylko w sieci domowej, szyfrowane. Program nie ma własnego serwera, nie ma konta Velivo i nie zbiera żadnych danych.
+
+Język: polski i angielski – przełącznik w programie.
+
+Wymagania: konto LibreLinkUp połączone z osobą noszącą sensor FreeStyle Libre (zaproszenie z aplikacji LibreLink).
+
+Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytnika, aplikacji producenta sensora ani porady lekarza. Nie podejmuj decyzji o leczeniu wyłącznie na podstawie tego programu. Program nie jest powiązany z firmą Abbott; FreeStyle Libre, LibreLink i LibreLinkUp są znakami towarowymi Abbott.
+
+O AUTORZE
+Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Glucose Monitor powstał z codziennej potrzeby: chciałem widzieć glukozę na pulpicie przy pracy, bez sięgania po telefon.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+Nowe w tej wersji:
+• Przypomnienia także o pomiarze ciśnienia, ważeniu, glukometrze i wymianie sensora; przypomnienie o pomiarze otwiera okienko wpisu.
+• Pasek przypomnień na wykresie: ikona rodzaju w kolorze stanu, opis po najechaniu, kilka o tej samej porze obok siebie.
+• „Najbliższe przypomnienia” w oknie głównym; na widżecie ikona czekającego przypomnienia.
+• „Już zrobione” – gdy pomiar wpisałeś na innym komputerze.
+• Wpisy z dowolną datą: mały kalendarz i zegar do ustawienia myszą (także stare pomiary wagi i ciśnienia).
+• Awaria sensora: ⚠ na wykresie, widżecie i przy zegarze, bez zbędnych powiadomień; nowy sensor rozpoznany sam.
+• Brak aktualnego odczytu: widżet pokazuje ⚠ „brak sensora” zamiast starej wartości.
+• Przypomnienie przyjęte, pominięte albo odłożone na jednym komputerze znika też na pozostałych.
+• Wykresy krótkich zakresów (3, 6, 12 godzin) pokazują wszystkie wpisy.
+• Poprawione tłumaczenie angielskie.
+
+[Product features - każda linia osobno]
+Odczyt glukozy nawet co 30 sekund z trendem i prognozą na 15 minut
+Wartość przy zegarze w kolorze zakresu i widżet na pulpicie
+Alarmy przy niskiej i wysokiej glukozie
+Historia z 90 dni: wykres, czas w normie, eHbA1c, zmienność
+Profil dobowy (AGP) i średnie godzinowe
+Raport dla lekarza w PDF z analizą i zaleceniami
+Dzienniczek: insulina, glukometr, waga, ciśnienie – na wykresie
+Waga i ciśnienie: wykresy zmian, średnia i strefy ciśnienia
+Poprawianie i usuwanie wpisów kliknięciem na wykresie
+Przypomnienia: insulina, leki, ciśnienie, waga, sensor – z potwierdzeniem
+Pasek przypomnień na wykresie z ikoną rodzaju i stanem
+Awaria sensora jednym kliknięciem, nowy sensor rozpoznany sam
+Insulina aktywna i czas do końca pracy sensora
+Zapis do CSV i HTML, kopia zapasowa historii
+Kilka moich komputerów jak lustro – wymiana w sieci domowej, szyfrowana
+Bez serwera pośredniczącego, dane tylko na Twoich komputerach
+
+[Short description]
+Glukoza z sensora FreeStyle Libre (LibreLinkUp) na pulpicie Windows: odczyt nawet co 30 sekund, alarmy, widżet, dzienniczek z insuliną, przypomnienia o lekach, historia 90 dni i raport PDF dla lekarza.
+
+[Search terms - każde osobno]
+glukoza
+cukrzyca
+FreeStyle Libre
+LibreLinkUp
+CGM
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+The app Windows was missing. Velivo Glucose Monitor shows glucose readings from your FreeStyle Libre sensor right on your Windows desktop, and keeps a diabetes diary too: insulin, glucometer, weight, blood pressure and medicine reminders – a standalone Windows app: no server of your own, no browser and no extra services needed – just install it and sign in with your LibreLinkUp account. It reads data from the LibreLinkUp service (the same account you use in the LibreLinkUp phone app).
+
+Your glucose at a glance:
+• The current reading as often as every 30 seconds (you set the refresh), a trend arrow and a 15-minute forecast.
+• The tray icon shows the current value in its range colour: green – in range, yellow – high, red – low.
+• A desktop widget – you choose its size and transparency.
+• Low and high glucose alarms (you set the thresholds): a sound and a notification, repeated every 15 minutes.
+• A chart of the last 3, 6, 12 or 24 hours – the line is coloured by range, hover to see the value and time.
+
+History and reports:
+• History of the last 90 days – a chart for any period (1, 7, 14, 30, 90 days).
+• Statistics: average, min, max, time in range (TIR), low, high, eHbA1c, SD, variability (CV).
+• Daily profile (AGP) – all days overlaid on one day: median and 25–75 % and 5–95 % bands.
+• Hourly averages and a reading log.
+• A PDF report for your doctor (in English or Polish): result cards, charts, daily profile, 3-hour averages and an automatic analysis with recommendations. Plus export to HTML and CSV (Excel).
+• History backup and restore with one click.
+
+Diary and reminders:
+• Entries: rapid and long-acting insulin (popular insulins to choose from), glucometer reading, weight and blood pressure – with any date and time (a small calendar and a clock you set with the mouse, also for measurements from months ago), on the chart and in the report; fix or delete a mistake by clicking the entry on the chart (value, date, time).
+• Weight and blood pressure in their own window: charts of changes (7 days, 30 days, 90 days, a year, all), latest measurement, change and average, blood pressure against zones per ESC/ESH guidelines (for information, not a diagnosis), export to CSV.
+• Active insulin: how much insulin is still working and until when – from indicative values that you change to your own.
+• Reminders: insulin, medicines, glucometer reading, blood pressure, weighing, sensor change and others – several times a day, chosen days or every N days; a dose counts only after you confirm “Taken” and goes straight onto the chart; it keeps reminding you until you confirm; “Already done” – when you entered the measurement on another computer; a measurement reminder opens the entry window.
+• Reminder strip on the chart: an icon of the kind (💉 💊 ❤ ⚖ 📟 📡) in the colour of its state – green taken, yellow set, red late, grey skipped; hover shows what the reminder is (several at the same time – all at once), click to confirm, skip or change. “Upcoming reminders” in the main window, and a small icon of a waiting reminder on the widget.
+• Sensor: day of wear and time left (recognises 15-day sensors); a window 2 days before the last day, the day before and on the last day, plus a blinking sensor sign on the widget that goes out after “Got it, OK”. Mark a failure (sensor fell off, error) with one click – the chart, widget and tray show ⚠ instead of the old value, with no needless notifications; a new sensor is recognised automatically (a “new sensor” line on the chart) and the app returns to normal.
+• Gaps in history (computer was off): the last 12 hours fill in automatically from LibreLinkUp, older measurements from the LibreLinkUp logbook (scans and alarms).
+• A reading older than 15 minutes is marked – no alarms on an outdated value; the widget and tray then show ⚠ (sensor failure or no connection).
+• Several of your computers as a mirror: reading history, entries, deletions and reminders sync by themselves on your home network a few seconds after a change – only between computers paired in Velivo or Velivo Clipboard, encrypted. A gap on one computer is filled in from the other.
+
+Privacy: your LibreLinkUp e-mail and password are encrypted on your computer (Windows DPAPI) and are sent only to LibreLinkUp. Your history stays on your computers – they exchange it only on your home network, encrypted. The app has no server of its own, no Velivo account and collects no data.
+
+Language: English and Polish – switch inside the app.
+
+Requirements: a LibreLinkUp account connected to the person wearing the FreeStyle Libre sensor (invitation from the LibreLink app).
+
+Important: Velivo Glucose Monitor is not a medical device and does not replace the reader, the sensor manufacturer's app or medical advice. Do not make treatment decisions based solely on this app. The app is not affiliated with Abbott; FreeStyle Libre, LibreLink and LibreLinkUp are trademarks of Abbott.
+
+ABOUT THE AUTHOR
+I build the Velivo apps myself – Velivo Labs - MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Glucose Monitor – it grew out of a daily need: I wanted to see glucose on my desktop while working, without reaching for the phone.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+New in this version:
+• Reminders also for blood pressure, weighing, glucometer and sensor change; a measurement reminder opens the entry window.
+• Reminder strip on the chart: kind icon in the colour of its state, description on hover, several at the same time side by side.
+• “Upcoming reminders” in the main window; a waiting-reminder icon on the widget.
+• “Already done” – when you entered the measurement on another computer.
+• Entries with any date: a small calendar and a clock you set with the mouse (also old weight and blood pressure readings).
+• Sensor failure: ⚠ on the chart, widget and tray, no needless notifications; a new sensor recognised automatically.
+• No current reading: the widget shows ⚠ “no sensor” instead of an old value.
+• A reminder taken, skipped or snoozed on one computer disappears on the others too.
+• Short chart ranges (3, 6, 12 hours) show all entries.
+• Improved English translation.
+
+[Product features - one per line]
+Glucose readings as often as every 30 seconds with trend and 15-minute forecast
+Value in the tray in its range colour and a desktop widget
+Low and high glucose alarms
+90-day history: chart, time in range, eHbA1c, variability
+Daily profile (AGP) and hourly averages
+PDF report for your doctor with analysis and recommendations
+Diary: insulin, glucometer, weight, blood pressure – on the chart
+Weight and blood pressure: charts of changes, average and pressure zones
+Fix and delete entries by clicking them on the chart
+Reminders: insulin, medicines, blood pressure, weight, sensor – with confirmation
+Reminder strip on the chart with kind icon and state
+Sensor failure in one click, new sensor recognised automatically
+Active insulin and time left on the sensor
+Export to CSV and HTML, history backup
+Several of my computers as a mirror – home network sync, encrypted
+No relay server, data stays on your computers
+
+[Short description]
+Glucose from your FreeStyle Libre sensor (LibreLinkUp) on the Windows desktop: readings as often as every 30 seconds, alarms, widget, insulin diary, medicine reminders, 90-day history and a PDF report for your doctor.
+
+[Search terms - one each]
+glucose
+diabetes
+FreeStyle Libre
+LibreLinkUp
+CGM
+
+
+==== Submission options → Notes for certification ====
+Velivo Glucose Monitor is a desktop (WPF, .NET Framework 4.8) app. runFullTrust is required because it is a classic desktop app (tray icon, desktop widget, startup task).
+Network: the app connects only to the LibreLinkUp API of Abbott (https://api-eu.libreview.io and the regional api-*.libreview.io host it redirects to) to sign in and download glucose readings. There is no server of ours and no Velivo account. Optional home-network sync: TCP port 41950 on the local network only, only between the user's own computers that share a pairing key (from Velivo or Velivo Clipboard, the same mechanism as the certified Velivo Clipboard app); mutual HMAC challenge, AES-256 + HMAC-SHA256 encryption. Without a pairing key the app does not exchange anything.
+Testing: the app needs a LibreLinkUp account that follows a FreeStyle Libre sensor. Test account: [WPISZ TU e-mail i hasło konta testowego LibreLinkUp]. Without an account the app shows its sign-in window (language, unit, e-mail, password).
+After signing in: the main window shows the current reading and a chart; "History and reports" opens history, AGP, hourly averages, the log and the PDF report; "Weight and blood pressure" opens the weight and blood pressure charts (the PDF is printed by Microsoft Edge, which is part of Windows). The tray icon (left click) opens the window; its menu has the widget, backup and restore.
+Data is stored only on the device (package-private AppData): settings, the encrypted password (DPAPI), the last 90 days of readings and the user's diary entries (weight and blood pressure are kept longer for the yearly chart). The app is not a medical device; this is stated in the description.
+Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

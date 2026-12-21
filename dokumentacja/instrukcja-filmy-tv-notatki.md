@@ -23,7 +23,7 @@ Uzupełniać przy każdej nowej funkcji lub zmianie zachowania.
 - Skróty: spacja, ←/→, ↑/↓ głośność, F pełny ekran, M wycisz, I informacje, L lista, PgUp/PgDn kanał, F5 odśwież, G/H przesunięcie napisów, [ ] prędkość, P/N poprzedni/następny.
 
 ## 3. Menu pod prawym przyciskiem (odtwarzacz)
-- Grupy: odtwarzanie; TV (teraz/następnie, poprzedni/następny kanał, odśwież, nagrywanie, ⏮ od początku programu, ⏩ na żywo); otwórz plik, 🕘 ostatnio oglądane TV (20), 🕘 ostatnio oglądane filmy (20), biblioteka, kanały, program TV, ulubione, wyłącznik, ⧉ PiP, ⏰ zaplanuj włączenie, playlisty; napisy i lektor; widok; ⚙ Ustawienia (przezroczystość listy, pasek informacji, bufor kanałów, ⏱ zapas nagrywania…).
+- Grupy: odtwarzanie; TV (teraz/następnie, poprzedni/następny kanał, odśwież, nagrywanie, ⏮ od początku programu, ⏩ na żywo); otwórz plik, 🕘 ostatnio oglądane TV (20), 🕘 ostatnio oglądane filmy (20), 🕘 historia odtwarzacza (sortowanie A–Z / ostatni / najstarszy), biblioteka, kanały, program TV, ulubione, wyłącznik, ⧉ PiP, ⏰ zaplanuj włączenie, playlisty; napisy i lektor; widok; ⚙ Ustawienia (przezroczystość listy, pasek informacji, bufor kanałów, ⏱ zapas nagrywania…).
 - Kanał z „Ostatnio oglądane TV” gra w swojej grupie (PgUp/PgDn i lista po tej grupie).
 
 ## 4. Lista z lewej (L / kursor przy lewej krawędzi)
@@ -40,7 +40,7 @@ Uzupełniać przy każdej nowej funkcji lub zmianie zachowania.
 - Okno Telewizja: listy M3U, grupy, wyszukiwanie, sortowanie, program kanału, nagrania, zaplanowane.
 - Prawy przycisk na kanale: oglądaj, ulubione, ⧉ PiP, ✏ edytuj kanał (własna nazwa, ikona z pliku/adresu, przywróć oryginał – program TV dalej po nazwie z listy), kopiuj adres, przypisz program TV, nagrywanie.
 - Program TV wczytywany w tle z pamięci (także bez otwierania okna TV); pełny program TV (📅).
-- Bufor kanałów 1/3/5/10 s (przy przycięciach więcej) i opcje połączenia (oglądanie z nagrania, zwalnianie połączenia po 5 min pauzy) – klik w wykres sieci na pasku (zniknęły z menu kontekstowego).
+- Bufor kanałów: bez buforowania / 1 / 3 / 5 / 10 s (przy przycięciach więcej) i opcje połączenia (oglądanie z nagrania, zwalnianie połączenia po 5 min pauzy) – klik w wykres sieci na pasku (zniknęły z menu kontekstowego).
 
 ## 7. Archiwum TV (catch-up / timeshift)
 - Zielona kropka przy kanałach z archiwum (okno TV, lista w odtwarzaczu, pełny program TV), podpowiedź „Archiwum: N dni”.
@@ -119,3 +119,35 @@ Uzupełniać przy każdej nowej funkcji lub zmianie zachowania.
 - Android: Lektor.kt (SRT/VTT/ASS, Windows-1250, TTS com.google.android.tts gdy jest, ściszanie VLC do 35 %, tempo do 2x, kwestie co 150 ms); Jelly.subtitles (MediaStreams → /Videos/{id}/{ms}/Subtitles/{i}/Stream.srt), searchSubs/downloadSub (RemoteSearch/Subtitles); pełny opis po przytrzymaniu w bibliotece.
 - Windows, TV: strażnik dźwięku w tvWatch (co 2 s) - gdy obraz idzie (DecodedVideo rośnie), a PlayedAudioBuffers stoi 6 s: SetAudioTrack(-1)/(tr) bez przerwy w obrazie; nadal cisza po 16 s - _vlcLoad (najwyżej raz na minutę). Wpisy w vlc.log. Przyczyna gubienia dźwięku po dłuższym oglądaniu nieustalona (pomagało 🔄 Odśwież).
 - Filmy i TV poza domem: Windows KomSendMedia wysyła plik Velivo-Filmy-TV.json komunikatorem (KomSendFile, przez pośrednika poza domem); telefon (Komunikator.kt receiveFile) rozpoznaje nazwę, przekazuje do onMedia → receiveMediaConf(ask = przez internet). Jelly.Conf.net - adres internetowy; showLibrary: homeReachable (1,5 s) → adres domowy, inaczej pytanie (pref jf-net-ok = zawsze); Jelly.base(c) we wszystkich adresach Jellyfin.
+* 2026-10-25: przycisk 📌 na pasku odtwarzacza → 🕘 Historia (20 ostatnich, A–Z, `LoadLibrary().Last`); pełny ekran bez Topmost (okna Velivo nad filmem); 📌 tylko w menu.
+* 2026-10-25: usunięte z Jellyfin – trwały dymek (`ShowJellyfinRemoved`, timer co 10 min) z przyciskami Usuń z Velivo / Zostaw (`JellyfinRemovedDecide`); wcześniej dymek 7 s i decyzja tylko przy 🔄 Odśwież.
+* 2026-10-25: historia jako Popup (`ShowHistory`), grupowanie po `ShownTitle` (duplikaty ścieżek), menu: od początku (Pos=0), usuń z historii (Last=0, Pos=0, Done=false), usuń z biblioteki.
+* 2026-10-26: biblioteka i lista TV otwarte z odtwarzacza miały go za właściciela (Owner) – znikały razem z nim; teraz właściciel = okno Velivo. Odtworzenie z biblioteki: `LibAway` (Hide) zamiast Close, `LibBack` w Closed odtwarzacza.
+* 2026-10-26: okna z adresem (🌍 pośrednik, Jellyfin, lista TV) zapisują zmiany przy zamknięciu (✕), nie tylko przyciskiem.
+* 2026-10-26: usuwanie z biblioteki filmu z Jellyfin: Tak = `JellyfinDeleteAsync` (DELETE Items/{id}, X-Emby-Token), Nie = `JellyfinSkipAdd` (`jellyfin\pominiete.txt`, pomijane w `JellyfinAddNewAsync`). 2026-11-02: ręczne odświeżenie (askOwner) liczy pominięte dostępne pliki i pyta o przywrócenie (usuwa je z `pominiete.txt`).
+* 2026-10-26: VLC: zatrzymanie i włączenie przez kolejkę `vlcRun` (poza wątkiem okna, po kolei), `loadSeq` – gra tylko ostatni wybór; zapis miejsca `SaveProgress`/`LibWrite` (wątek „Velivo biblioteka”, `LibraryLock`); PiP bez zmian.
+* 2026-10-28: pasek odtwarzacza obcięty z prawej na CHUWI/TV (mała rozdzielczość, duże skalowanie) – rząd przycisków (`ctlRow`) zmniejszany `LayoutTransform`, gdy szerszy niż okno (`fitBar`); pełny ekran z `ResizeMode.NoResize` (okno bez ramki z ramką zmiany rozmiaru wychodziło poza ekran).
+* 2026-11-01: IPTV – strażnik synchronizacji po przycięciu (`tvWatch`, co 2 s, tylko TV na żywo): przycięcie = `mp.Buffering` < 100% albo wzrost `DemuxDiscontinuity`/`DemuxCorrupted`; po 6 s stabilizacji, gdy `LostPictures` rośnie ≥3 albo `LostAudioBuffers` ≥2 na 2 s przez 3 odczyty – ponowne włączenie ścieżki dźwięku (bez przerwy obrazu); dalej źle – jedno odświeżenie kanału (najwyżej co 2 min). Bez `audio_set_delay` (LibVLC nie podaje różnicy PTS). Komputer gubiący klatki także bez przycięć (`sSlow`) – strażnik nie działa. Bufor (`network-caching`) bez zmian – ustawienie IPTV.
+* 2026-11-01: „📺 Nagrane z TV” pokazuje tylko pliki nagrane przez Velivo (kanał – tytuł RRRR-MM-DD GG.MM.ts); zwykłe filmy w folderze nagrań zostają w zwykłej bibliotece (wcześniej znikały – pusta biblioteka).
+* 2026-11-01: pobieranie informacji z Jellyfin szybsze, szczególnie przez internet – lista filmów kompresowana, plakaty po 6 naraz.
+* 2026-11-01: ⭐ Ulubione kanały i ⭐ Ulubione filmy (przyciski na pasku odtwarzacza) wyglądają jak 🕘 Ostatnio oglądane: logo / plakat, opis, klik – odtwórz; prawy przycisk – Odtwórz, (filmy: od początku, Pokaż w folderze), Przesuń wyżej/niżej (przy „moja kolejność”), Usuń z ulubionych i sortowanie: A–Z, moja kolejność, (filmy:) ostatnio oglądany. Sortowanie zapamiętane.
+* 2026-11-01: między wykresem sieci a zegarem: ⏱ koniec filmu / audycji TV (z programu) i ile zostało oraz ● stan odbioru (Dobry / Słaby – utracone klatki w 10 s / Przerywa – bufor albo brak danych TV).
+* 2026-11-01: pasek odtwarzacza uporządkowany – napisy, lektor, ścieżka, proporcje i zrzut w rzędzie „Obraz i dźwięk” (`toolsRow`, ikona tune, `pasek-narzedzia`), przyciski drugiego trybu (TV/film) i nieczynne schowane w `updQuick` (co 2 s i przy starcie odtwarzania); wąskie okno (<820) chowa rząd, bibliotekę i historię.
+* 2026-11-01: przełącznik 🎬 Filmy / 📺 TV na początku prawej grupy paska (`swap`, stan w `updQuick`).
+* 2026-11-01: prawy przycisk na 🎬 Filmy / 📺 TV – historia drugiej strony (kanały: `showChHist` z `chAnchor`, filmy: `ShowHistory`).
+* 2026-11-01: ⭐ Kanały i ⭐ Filmy z podpisami w obu trybach; 📺 kanały po prawej tylko przy TV (przy filmie – przełącznik „📺 TV”).
+* 2026-11-01: laptopy z dwiema kartami graficznymi – Velivo przy starcie prosi Windows o mocną kartę (HKCU\Software\Microsoft\DirectX\UserGpuPreferences, GpuPreference=2), tylko gdy właściciel sam nic nie ustawił; działa od następnego uruchomienia. Wcześniej film/TV na słabszej karcie gubiły ~5 klatek/s.
+* 2026-11-01: pasek odtwarzacza jako Grid (`ctlRow`): pasek postępu w wierszu 0 przez obie kolumny (prawy margines do `streamInfo`, w `alignInfo`; przy REC / połączeniach tylko nad przyciskami), plakat/ocena/gatunek albo logo stacji za zegarem (`showBadge`), głośność zielona (`ModernSliderStyle(fill)`).
+* 2026-11-01: prawy przycisk na ⭐ Filmy – przewijana lista wszystkich filmów (plakaty w tle), na ⭐ Kanały – kanały grupy, która leci (albo ostatnio oglądanej).
+* 2026-11-01: klik w plakat / logo za zegarem – okienko: film (plakat, tytuł, rok, ★, wiek, gatunki, opis, reżyseria, obsada z Jellyfin), TV (program, godziny, kategorie, pełny opis, co potem).
+* 2026-11-01: pasek postępu – po kliknięciu suwak trzyma nowe miejsce do 4 s (VLC podaje jeszcze stary czas i suwak wracał – wyglądało, jakby klik nie zadziałał); puszczenie myszy poza paskiem nie zamraża suwaka.
+* 2026-11-01: lista filmów nad filmem: „🎬 Filmy na tym komputerze” i osobno „🌐 Wspólna biblioteka” (dyski sieciowe + filmy innych komputerów) – wcześniej razem, każdy film dwa razy; to samo w menu „📚 Wszystkie filmy”.
+* 2026-11-01: PiP – prawy przycisk: „ℹ Co teraz leci w podglądzie” (program TV z opisem) / „ℹ O filmie w podglądzie” – to samo okienko co klik w plakat (`showAbout`).
+* 2026-11-01: wznowienie filmu sprawdzane – gdy VLC zignoruje przewinięcie (pauza przy pytaniu, buforowanie, film z sieci), Velivo ponawia do 4 razy co 1,2 s (wcześniej film szedł od początku).
+* 2026-11-01: ↕ wysokość paska odtwarzacza (👁 → suwak 100–160 %, `pasek-wysokosc`): `applyBarHeight` skaluje wysokość przycisków, ikony (`_barIcon` – także podmieniane ⏸/▶), napisy, obrazki i suwak głośności od zapamiętanych wartości bazowych.
+
+* 2026-11-02: 🎞 Jellyfin jako serwer biblioteki: `JellyfinAddNewAsync` dodaje też pliki niedostępne lokalnie, gdy mają Id w bazie (`fromJf`); odtwarzanie – brak pliku → `JellyfinStreamUrl` (`/Videos/{id}/stream?static=true&api_key=…`, adres `_jfWorking` z `JellyfinReach`, inaczej `Url`); listy (Kontynuuj, ostatnio, boczna) – `FilmPlayable`. Klucz w adresie nie trafia do vlc.log (`VlcLogSafe` ucina zapytanie).
+* 2026-11-02: pasek odtwarzacza – przycisk ⏺ REC i „🔌 Połączenia z dostawcą” ucięte od góry: wiersz miał stałą wysokość 21 px, a przyciski z emoji są wyższe; teraz MinHeight 21 i bez pionowego odstępu w przyciskach.
+* 2026-11-02: pasek – większe ikony (BarIcon0 = 24 px zamiast 20, suwak wysokości od tej wielkości); górny wiersz krótko: „⏺ REC · do 15:00”, „🔌 2 / 3” tylko przy 2+ połączeniach albo limicie, dane strumienia „FHD · 6,4 Mb/s” (+ ⚠ utracone), szczegóły w podpowiedzi.
+
+* 2026-11-02: pasek odtwarzacza w grupach z podpisami (grp w VlcPlayer.cs), szybkie ikony przeniesione do grup, niebieski przełącznik Filmy ↔ TV na końcu.

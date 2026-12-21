@@ -1,0 +1,34 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stan wiadomości – makieta</title>
+<style>
+:root{--bg:#161b2b;--card:#1f2639;--txt:#e8ecf4;--dim:#9aa4bd}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 Segoe UI,system-ui,sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 4px}p{color:var(--dim);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;max-width:1000px}
+.c{background:var(--card);border-radius:12px;padding:14px}.c h2{font-size:15px;margin:0 0 10px}
+.b{background:#3b4fd8;border-radius:14px 14px 4px 14px;padding:8px 12px;margin:10px 0 0 auto;max-width:200px}
+.m{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:12px;color:#fff;margin-top:2px}
+.big{display:flex;gap:14px;align-items:center}.lg{font-size:13px;color:var(--dim)}
+</style></head><body>
+<h1>Stan wiadomości – ikona Velivo zamiast ptaszków</h1>
+<p>Kolory i kształt z ikony Velivo: zaokrąglone białe V, linie ruchu, fioletowo-niebiesko-turkusowe tło. Godzina zawsze biała.</p>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset=".5" stop-color="#4f7cf0"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>
+<symbol id="vv" viewBox="0 0 32 32"><path d="M11 8l6 15 6-15" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ln" viewBox="0 0 32 32"><g stroke-width="2.2" stroke-linecap="round" opacity=".75"><path d="M2 12h6"/><path d="M4 17h6"/><path d="M6 22h5"/></g></symbol>
+<symbol id="tile" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8"/></symbol>
+</defs></svg>
+<div class="grid">
+<div class="c"><h2>1. Czeka (serwer / brak sieci)</h2>
+<div class="big"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#vv" stroke="#c9d2ee" opacity=".55"/></svg><span class="lg">samo V, przygaszone</span></div>
+<div class="b">Cześć mamo<div class="m">19:41 <svg width="16" height="16" viewBox="0 0 32 32"><use href="#vv" stroke="#fff" opacity=".55"/></svg></div></div></div>
+<div class="c"><h2>2. Wysłana (w drodze)</h2>
+<div class="big"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#ln" stroke="#fff"/><use href="#vv" stroke="#fff"/></svg><span class="lg">białe V z liniami ruchu</span></div>
+<div class="b">Cześć mamo<div class="m">19:41 <svg width="16" height="16" viewBox="0 0 32 32"><use href="#ln" stroke="#fff"/><use href="#vv" stroke="#fff"/></svg></div></div></div>
+<div class="c"><h2>3A. Dostarczona – dwa V</h2><div class="big"><svg width="52" height="44" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><use href="#vv" x="8" stroke="#fff" width="32" height="32"/></svg><span class="lg">dwa białe V obok siebie (jak dwa ptaszki)</span></div><div class="b">Cześć mamo<div class="m">19:41 <svg width="20" height="16" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><use href="#vv" x="8" stroke="#fff" width="32" height="32"/></svg></div></div></div>
+<div class="c"><h2>3B. Dostarczona – V z kropką</h2><div class="big"><svg width="52" height="44" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><circle cx="33" cy="23" r="3.2" fill="#fff"/></svg><span class="lg">V i mała kropka: „jest u odbiorcy”</span></div><div class="b">Cześć mamo<div class="m">19:41 <svg width="20" height="16" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><circle cx="33" cy="23" r="3.2" fill="#fff"/></svg></div></div></div>
+<div class="c"><h2>4A. Przeczytana – dwa V turkusowe</h2><div class="big"><svg width="52" height="44" viewBox="0 0 40 32"><use href="#vv" stroke="#22d3ee" width="32" height="32"/><use href="#vv" x="8" stroke="#22d3ee" width="32" height="32"/></svg><span class="lg">jak 3A, kolor turkus z ikony Velivo</span></div><div class="b">Cześć mamo<div class="m">19:41 <svg width="20" height="16" viewBox="0 0 40 32"><use href="#vv" stroke="#22d3ee" width="32" height="32"/><use href="#vv" x="8" stroke="#22d3ee" width="32" height="32"/></svg></div></div></div>
+<div class="c"><h2>4B. Przeczytana – V z okiem</h2><div class="big"><svg width="52" height="44" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><g fill="none" stroke="#7df9ff" stroke-width="2"><path d="M24 25q6-6 12 0q-6 6-12 0z"/></g><circle cx="30" cy="25" r="1.8" fill="#7df9ff"/></svg><span class="lg">V i oko: „zobaczył”</span></div><div class="b">Cześć mamo<div class="m">19:41 <svg width="20" height="16" viewBox="0 0 40 32"><use href="#vv" stroke="#fff" width="32" height="32"/><g fill="none" stroke="#7df9ff" stroke-width="2"><path d="M24 25q6-6 12 0q-6 6-12 0z"/></g><circle cx="30" cy="25" r="1.8" fill="#7df9ff"/></svg></div></div></div>
+<div class="c"><h2>4C. Przeczytana – dwa V w kolorach ikony</h2><div class="big"><svg width="52" height="44" viewBox="0 0 40 32"><use href="#vv" stroke="url(#g)" width="32" height="32"/><use href="#vv" x="8" stroke="url(#g)" width="32" height="32"/></svg><span class="lg">fiolet→turkus jak logo</span></div><div class="b">Cześć mamo<div class="m">19:41 <svg width="20" height="16" viewBox="0 0 40 32"><use href="#vv" stroke="url(#g)" width="32" height="32"/><use href="#vv" x="8" stroke="url(#g)" width="32" height="32"/></svg></div></div></div>
+</div>
+<p style="margin-top:16px">Wybierz jedną z 3 (A/B) i jedną z 4 (A/B/C). Najechanie / stuknięcie: „Czeka na serwerze”, „Wysłana”, „Dostarczona”, „Przeczytana 19:43”. To samo na Windows i telefonie.</p>
+</body></html>

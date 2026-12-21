@@ -1,0 +1,10 @@
+<Project>
+  <!-- autor i prawa autorskie w każdym programie Velivo (właściwości pliku .exe/.dll) -->
+  <PropertyGroup>
+    <Authors>MichAel</Authors>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© 2026 Velivo Labs - MichAel. Wszelkie prawa zastrzeżone.</Copyright>
+    <!-- zero martwego kodu: każda budowa od razu pokazuje nieużywany kod (reguły w .editorconfig) -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

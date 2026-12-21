@@ -1,0 +1,70 @@
+==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
+
+Privacy Policy – Velivo Clipboard (Velivo Schowek)
+Publisher: Velivo Labs - MichAel
+Effective date: 15 December 2026
+
+About Velivo Labs
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland, and I have been composing music for 26 years. Because of my health, I now create software out of passion, as a hobby, not as a business: I knew exactly what was missing, so I started writing the programs I needed myself – including a phone app for people with poor eyesight – and Velivo grew into a family of apps – Velivo Glucose Monitor, Velivo Echo Sync, Velivo Clipboard, Velivo Audio Balance and others. They all follow the same rule: your data belongs to you and stays on your own devices.
+
+1. Summary
+Velivo Clipboard (Velivo Schowek) does not sell, rent or share your personal information. There is no Velivo account, no Velivo cloud, no advertising, no analytics and no tracking. Your data stays on your own devices.
+
+2. Information the app processes
+• The app shares folders and clipboard contents only between devices you have added and confirmed yourself (you confirm with “Yes” on your computer).
+• Data goes directly between your own devices – on your home network, or over the internet through a computer you own. No Velivo server is used.
+App settings are stored only on your computer, in your Windows user profile.
+
+3. Information shared with third parties
+None. Data is exchanged only between your own devices, and Velivo does not receive a copy of any of your data.
+
+4. Data security
+Connections between your devices are encrypted, and only devices you have confirmed can connect.
+
+5. Your choices
+You can delete all data at any time by uninstalling the app; the uninstaller offers to remove the app's data. You can disconnect any device in the app at any time.
+
+6. Children
+The app is not directed at children under 13 and does not knowingly collect information from them.
+
+7. Changes
+If this policy changes, the new version will be published with the app update.
+
+8. Contact
+Questions about privacy: through the Velivo project page on GitHub (github.com/mic0078/Velivo-1.22) or the support contact listed in the Microsoft Store.
+
+
+==== POLSKI ====
+
+Polityka prywatności – Velivo Clipboard (Velivo Schowek)
+Wydawca: Velivo Labs - MichAel
+Obowiązuje od: 15 grudnia 2026
+
+O Velivo Labs
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu, a od 26 lat komponuję muzykę. Ze względu na zdrowie tworzę teraz programy z pasji, jako hobby, nie dla zarobku: wiedziałem, czego brakuje, więc zacząłem pisać programy, których sam potrzebowałem – także aplikację na telefon dla osób słabo widzących – i tak powstała rodzina aplikacji Velivo – Velivo Glucose Monitor, Velivo Echo Sync, Velivo Schowek, Velivo Audio Balance i inne. Wszystkie mają tę samą zasadę: Twoje dane należą do Ciebie i zostają na Twoich urządzeniach.
+
+1. W skrócie
+Velivo Clipboard (Velivo Schowek) nie sprzedaje, nie wynajmuje i nie udostępnia Twoich danych osobowych. Nie ma konta Velivo, chmury Velivo, reklam, analityki ani śledzenia. Twoje dane zostają na Twoich urządzeniach.
+
+2. Jakie dane przetwarza program
+• Program udostępnia foldery i schowek tylko między urządzeniami, które sam dodałeś i potwierdziłeś („Tak” na Twoim komputerze).
+• Dane idą wprost między Twoimi urządzeniami – w sieci domowej albo przez internet przez Twój komputer. Program nie używa serwera Velivo.
+Ustawienia programu są zapisywane tylko na Twoim komputerze, w profilu użytkownika Windows.
+
+3. Udostępnianie danych innym
+Brak. Dane są wymieniane tylko między Twoimi urządzeniami, a Velivo nie otrzymuje kopii żadnych Twoich danych.
+
+4. Bezpieczeństwo
+Połączenia między Twoimi urządzeniami są szyfrowane i mogą się łączyć tylko urządzenia, które potwierdziłeś.
+
+5. Twoje wybory
+Wszystkie dane usuniesz, odinstalowując program – deinstalator pyta o usunięcie danych. W programie możesz w każdej chwili odłączyć dowolne urządzenie.
+
+6. Dzieci
+Program nie jest przeznaczony dla dzieci poniżej 13 lat i świadomie nie zbiera ich danych.
+
+7. Zmiany
+Nowa wersja polityki zostanie opublikowana razem z aktualizacją programu.
+
+8. Kontakt
+Pytania o prywatność: przez stronę projektu Velivo na GitHubie (github.com/mic0078/Velivo-1.22) albo kontakt pomocy podany w Microsoft Store.

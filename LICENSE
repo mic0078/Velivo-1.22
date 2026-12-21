@@ -1,9 +1,9 @@
-Velivo – Copyright (c) 2026 andro (github.com/mic0078). Wszelkie prawa zastrzeżone. / All rights reserved.
+Velivo – Copyright (c) 2026 Velivo Labs - MichAel (andro, github.com/mic0078). Wszelkie prawa zastrzeżone. / All rights reserved.
 
 POLSKI
 
 1. Program Velivo, jego kod źródłowy, wygląd, ikony, teksty i dokumentacja są utworem
-   chronionym prawem autorskim. Właścicielem wszystkich praw jest andro (github.com/mic0078).
+   chronionym prawem autorskim. Właścicielem wszystkich praw jest MichAel (andro, github.com/mic0078).
 2. Wolno: pobrać, zainstalować i bezpłatnie używać Velivo na własnych komputerach,
    także w celach zawodowych.
 3. Bez pisemnej zgody autora nie wolno: kopiować ani rozpowszechniać kodu źródłowego
@@ -12,11 +12,19 @@ POLSKI
 4. Nazwa „Velivo” i logo Velivo są oznaczeniami autora (zobacz TRADEMARKS.md).
 5. Program jest udostępniany „tak jak jest”, bez gwarancji. Autor nie odpowiada za szkody
    wynikłe z jego używania.
+6. Autorstwo: pomysł, projekt, wymagania, decyzje, testy i kierowanie całym projektem Velivo
+   (w tym autorskimi silnikami: dźwięku „Velivo Sonic” i sterowania procesorem „Velivo Procesor”)
+   – MichAel, Velivo Labs. Wszystkie prawa do Velivo należą do autora. Silniki Velivo Sonic
+   i Velivo Procesor (kod źródłowy, programy, ustawienia, dokumentacja i nazwy) są zastrzeżone:
+   bez wiedzy i pisemnej zgody autora nie wolno ich wykorzystywać, kopiować, przenosić do innych
+   programów, przerabiać ani rozpowszechniać. Opis silników: dokumentacja/silniki-velivo.md.
+7. Elementy innych autorów dołączone do Velivo (np. biblioteki) podlegają własnym
+   licencjom – lista w pliku THIRD-PARTY-NOTICES.md.
 
 ENGLISH
 
 1. The Velivo program, its source code, design, icons, texts and documentation are
-   copyrighted works. All rights belong to andro (github.com/mic0078).
+   copyrighted works. All rights belong to MichAel (andro, github.com/mic0078).
 2. You may download, install and use Velivo free of charge on your own computers,
    including for work.
 3. Without the author's written permission you may not copy or distribute the source code
@@ -25,3 +33,12 @@ ENGLISH
 4. The name "Velivo" and the Velivo logo are the author's marks (see TRADEMARKS.md).
 5. The program is provided "as is", without warranty. The author is not liable for any
    damage resulting from its use.
+6. Authorship: the idea, design, requirements, decisions, testing and direction of the whole
+   Velivo project (including the original engines: the "Velivo Sonic" sound engine and the
+   "Velivo Procesor" processor control engine) – MichAel, Velivo Labs. All rights to Velivo belong
+   to the author. The Velivo Sonic and Velivo Procesor engines (source code, programs, settings,
+   documentation and names) are reserved: without the author's knowledge and written permission
+   they may not be used, copied, moved into other programs, modified or distributed. Engine
+   description: dokumentacja/silniki-velivo.md.
+7. Third-party components included with Velivo (e.g. libraries) are subject to their own
+   licenses – listed in THIRD-PARTY-NOTICES.md.

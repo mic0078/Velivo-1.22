@@ -73,6 +73,9 @@ namespace Velivo
     if (t.length < 2 || dup(t)) continue;
     blocks.push({ el, text: t });
   }
+  // naglowki, zajawki i listy przed pierwszym prawdziwym akapitem (spis tresci, „najnowsze”, rubryki) - pomijane: czytanie od tytulu prosto do tresci
+  const first = blocks.findIndex(b => b.el.matches('p, blockquote, pre') && b.text.length >= 80);
+  if (first > 0) for (let i = first - 1; i >= 0; i--) if (blocks[i].el.tagName !== 'H1') blocks.splice(i, 1);
   let fallback = false;   // nie znaleziono akapitow - caly tekst bloku (awaryjnie, przegrywa z prawdziwa trescia)
   if (blocks.length === 0) { const t = (root.innerText || '').replace(/\s+/g, ' ').trim(); if (t) { blocks.push({ el: root, text: t }); fallback = true; } }
   const h1 = document.querySelector('h1');   // tytul na poczatek, jesli jest poza trescia
@@ -147,7 +150,7 @@ namespace Velivo
                     }
                 }
                 {
-                    var summary = LocalSummary(text, 4, title);
+                    var summary = LocalSummary(text, Math.Max(4, Math.Min(10, (text ?? "").Length / 1500)), title);   // 📌 konkrety: 4 zdania krótki tekst, do 10 przy długim artykule
 
                     var win = new Window
                     {
@@ -177,7 +180,12 @@ namespace Velivo
                     };
 
                     var view = new WebView2();
-                    var readSummaryBtn = SmallButton(L.T("Czytaj podsumowanie"), null);
+                    var readSummaryBtn = SmallButton(L.T("📌 Tylko konkrety"), null);
+                    readSummaryBtn.ToolTip = L.T("Czyta tylko najważniejsze zdania artykułu (ramka „W skrócie”) – bez wstępów i powtórzeń.");
+                    // 🗣 głos czytania - ten sam wybór co w Ustawieniach, zmiana od razu (zapamiętana)
+                    var voiceBox = new ComboBox { Width = 220, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("Głos czytania") };
+                    AddReadVoiceItems(voiceBox);
+                    voiceBox.SelectedItem = voiceBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (_settings.ReadVoice ?? "")) ?? voiceBox.Items[0];
                     if (summary.Length == 0) readSummaryBtn.Visibility = Visibility.Collapsed;   // bez streszczenia nie ma czego czytac
                     var readAllBtn = SmallButton(L.T("Czytaj całość"), null);
                     var stopBtn = SmallButton(L.T("Zatrzymaj"), null);
@@ -230,6 +238,7 @@ namespace Velivo
                     bar.Children.Add(volLabel);
                     bar.Children.Add(volume);
                     bar.Children.Add(volValue);
+                    bar.Children.Add(voiceBox);
                     bar.Children.Add(readSummaryBtn);
                     bar.Children.Add(readAllBtn);
                     bar.Children.Add(stopBtn);
@@ -245,7 +254,7 @@ namespace Velivo
                         view.Dispose();
                     };
 
-                    var readAllJs = "window.getSelection().removeAllRanges();window.__velivoRead && window.__velivoRead.start(false," + Num(_settings.ReadRate) + "," + JsonSerializer.Serialize(_settings.ReadVoice ?? "") + ")";
+                    Func<string> readAllJs = () => "window.getSelection().removeAllRanges();window.__velivoRead && window.__velivoRead.start(false," + Num(_settings.ReadRate) + "," + JsonSerializer.Serialize(ReadVoiceTag()) + ")";   // głos i tempo w chwili kliknięcia
                     win.Loaded += async (a, b) =>
                     {
                         try
@@ -266,6 +275,7 @@ namespace Velivo
                                 if (startPos > 0.02) { readPos = startPos; ShowToast(L.T("📖 Wracam do miejsca, w którym skończyłeś czytać"), null); }
                                 await view.CoreWebView2.ExecuteScriptAsync("try{ window.__velivoRead.volume(" + Num(_settings.ReadVolume) + "); }catch(e){}");
                                 await PreparePiperReading(view.CoreWebView2);
+                                try { if (view.CoreWebView2 == null) return; } catch (Exception) { return; }   // okno czytania zamkniete w trakcie pobierania glosu (XTTS - minuty)
                                 // klikniecie w tekst = czytaj od tego miejsca (przeciaganie/zaznaczanie i linki dzialaja jak zwykle)
                                 await view.CoreWebView2.ExecuteScriptAsync(@"(() => {
   if (window.__velivoClickRead) return; window.__velivoClickRead = true;
@@ -273,14 +283,20 @@ namespace Velivo
   document.addEventListener('click', e => {
     if (e.button !== 0 || (getSelection() && getSelection().toString().trim())) return;
     if (e.target.closest('a,button,input,textarea,select')) return;
-    window.__velivoRead && window.__velivoRead.startAt(e.clientX, e.clientY, " + Num(_settings.ReadRate) + ", " + JsonSerializer.Serialize(_settings.ReadVoice ?? "") + @");
+    window.__velivoRead && window.__velivoRead.startAt(e.clientX, e.clientY, " + Num(_settings.ReadRate) + ", window.__velivoVoice !== undefined ? window.__velivoVoice : " + JsonSerializer.Serialize(ReadVoiceTag()) + @");
   });
 })();");
-                                if (readAll) await view.CoreWebView2.ExecuteScriptAsync(readAllJs);
+                                if (readAll) await view.CoreWebView2.ExecuteScriptAsync(readAllJs());
                                 else await ReadSummaryInReader(view);
                             };
                             readSummaryBtn.Click += async (s3, e3) => await ReadSummaryInReader(view);
-                            readAllBtn.Click += async (s3, e3) => await view.CoreWebView2.ExecuteScriptAsync(readAllJs);
+                            readAllBtn.Click += async (s3, e3) => await view.CoreWebView2.ExecuteScriptAsync(readAllJs());
+                            voiceBox.SelectionChanged += async (s3, e3) =>
+                            {
+                                if (!(voiceBox.SelectedItem is ComboBoxItem vi)) return;
+                                _settings.ReadVoice = (string)vi.Tag; try { _settings.Save(DataDir); } catch (Exception) { }
+                                await ReadVoiceApply(view.CoreWebView2);   // od bieżącego zdania, także Windows ↔ Piper/Supertonic
+                            };
                             stopBtn.Click += async (s3, e3) => await view.CoreWebView2.ExecuteScriptAsync("window.__velivoRead && window.__velivoRead.stop()");
                         }
                         catch (Exception ex)
@@ -340,7 +356,7 @@ namespace Velivo
         async System.Threading.Tasks.Task ReadSummaryInReader(WebView2 view)
         {
             if (view == null || view.CoreWebView2 == null) return;
-            string js = "(function(){var el=document.getElementById('velivo-summary');if(!el||!window.__velivoRead)return 0;var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r);return window.__velivoRead.start(true," + Num(_settings.ReadRate) + "," + JsonSerializer.Serialize(_settings.ReadVoice ?? "") + ");})()";
+            string js = "(function(){var el=document.getElementById('velivo-summary');if(!el||!window.__velivoRead)return 0;var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r);return window.__velivoRead.start(true," + Num(_settings.ReadRate) + "," + JsonSerializer.Serialize(ReadVoiceTag()) + ");})()";
             await view.CoreWebView2.ExecuteScriptAsync(js);
         }
 

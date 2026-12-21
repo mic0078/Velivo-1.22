@@ -88,7 +88,17 @@ class PlayerActivity : Activity() {
     private var subDelay = 0L
     private fun subKey() = queue.getOrNull(index)?.key?.let { "napisy-przes-$it" }
     private fun applySubDelay() { runCatching { player.setSpuDelay(subDelay * 1000) }; lektor?.seeked() }
-    private fun lektorOn() = prefs.getBoolean("lektor", false)
+    // 🎬 Velivo Odtwarzacz (tylko ta aplikacja): ustawienia zmienione przy filmie zapamiętane dla tego filmu (lektor, jego głośności, ścieżka dźwięku i napisów)
+    private fun pf(n: String) = if (!BuildConfig.ODTWARZACZ || live) null else queue.getOrNull(index)?.key?.let { "fl-$n-$it" }
+    private fun lektorOn() = pf("lek")?.takeIf { prefs.contains(it) }?.let { prefs.getBoolean(it, false) } ?: prefs.getBoolean("lektor", false)
+    private fun lektorPut(on: Boolean) { prefs.edit().putBoolean("lektor", on).apply { pf("lek")?.let { putBoolean(it, on) } }.apply() }
+    private fun lv(key: String, def: Int) = pf(key)?.takeIf { prefs.contains(it) }?.let { prefs.getInt(it, def) } ?: prefs.getInt(key, def)
+    private var tracksPending = false
+    private fun tracksRestore() {
+        val a = pf("a")?.let { prefs.getString(it, null) }; val s = pf("s")?.let { prefs.getString(it, null) }
+        a?.let { n -> player.audioTracks?.firstOrNull { it.name == n }?.let { player.setAudioTrack(it.id) } }
+        s?.let { n -> player.spuTracks?.firstOrNull { it.name == n }?.let { player.setSpuTrack(it.id) } }
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
@@ -199,7 +209,7 @@ class PlayerActivity : Activity() {
         when (e.type) {
             MediaPlayer.Event.Buffering -> busy.visibility = if (e.buffering < 100f) View.VISIBLE else View.GONE
             MediaPlayer.Event.Playing -> { queue.getOrNull(index)?.let { c -> if (c.arch != null && c.ch != null) prefs.edit().putInt("tv-archiwum-" + Tv.archiveHost(c.ch.url), c.arch.variant).apply() }   // ta odmiana działa u dostawcy
-                if (resumeAt > 0) { player.setTime(resumeAt); resumeAt = 0 }; busy.visibility = View.GONE; ui.removeCallbacks(stuck); playBtn.text = "⏸"; updatePip(); poke() }
+                if (resumeAt > 0) { player.setTime(resumeAt); resumeAt = 0 }; if (tracksPending) { tracksPending = false; ui.postDelayed({ if (!gone) tracksRestore() }, 800) }; busy.visibility = View.GONE; ui.removeCallbacks(stuck); playBtn.text = "⏸"; updatePip(); poke() }
             MediaPlayer.Event.Paused -> { playBtn.text = "▶"; updatePip(); showControls(true) }
             MediaPlayer.Event.EndReached -> { val c = queue.getOrNull(index); if (c?.arch != null) archiveEnded(c) else if (!live) { savePos(true); next(1) } else load(index) }   // kanał się urwał - wznów
             MediaPlayer.Event.EncounteredError -> {
@@ -248,13 +258,13 @@ class PlayerActivity : Activity() {
         val ar = it.arch; val ach = it.ch
         if (ar != null && ach != null && ar.variant < 0) ar.variant = prefs.getInt("tv-archiwum-" + Tv.archiveHost(ach.url), 0)
         val archUrl = if (ar != null && ach != null) (Tv.catchupUrl(ach, ar.start, ar.stop, ar.variant) ?: Tv.catchupUrl(ach, ar.start, ar.stop, 0).also { ar.variant = 0 }) else null
-        val m = if (archUrl != null) Media(vlc, Uri.parse(archUrl)) else if (it.uri.startsWith("content://")) {
+        val m = if (archUrl != null) Media(vlc, Uri.parse(TvDom.owin(this, archUrl))) else if (it.uri.startsWith("content://")) {
             fd = contentResolver.openFileDescriptor(Uri.parse(it.uri), "r")
             Media(vlc, fd!!.fileDescriptor)
         } else {
             // Jellyfin: VLC nie wysyła własnych nagłówków - klucz w adresie (tylko w pamięci, nie w logach)
             val token = it.headers["X-Emby-Token"]
-            Media(vlc, Uri.parse(if (token != null) it.uri + (if ('?' in it.uri) "&" else "?") + "api_key=" + token else it.uri))
+            Media(vlc, Uri.parse(if (token != null) it.uri + (if ('?' in it.uri) "&" else "?") + "api_key=" + token + "&ApiKey=" + token else if (it.ch != null) TvDom.owin(this, it.uri) else it.uri))   // 🏠 kanał TV poza domem przez mój dom
         }
         m.addOption(":http-user-agent=$UA")
         if (isAudio(it.uri)) m.addOption(":audio-visual=goom")   // muzyka: kosmiczna wizualizacja VLC (Goom) zamiast czarnego ekranu
@@ -266,6 +276,8 @@ class PlayerActivity : Activity() {
         if (subDelay != 0L) applySubDelay()
         lektor?.stop(); lektor?.load("")
         if (lektorOn() && it.jellyId != null) lektorSubs(it, null)
+        tracksPending = listOf("a", "s", "lek", "lektor-film", "lektor-glos").any { n -> pf(n)?.let { k -> prefs.contains(k) } == true }
+        if (tracksPending) toast(getString(R.string.film_prefs_back))
         val pos = it.key?.let { k -> posPrefs.getFloat(k, 0f) } ?: 0f
         resumeAt = if (!live && pos > 15f) (pos * 1000).toLong() else 0L   // skok po starcie - bez komunikatów po drodze
         ui.removeCallbacks(stuck); ui.postDelayed(stuck, 25000)   // serwer nic nie przysyła - zwykle limit połączeń (TV gra na innym urządzeniu)
@@ -286,8 +298,13 @@ class PlayerActivity : Activity() {
         override fun run() { if (gone) return; savePos(); ui.postDelayed(this, 5000) }
     }
 
+    private var msAt = 0L
     private fun savePos(ended: Boolean = false) {
         if (live) return
+        queue.getOrNull(index)?.key?.takeIf { it.startsWith("ms-") }?.split('-', limit = 3)?.let { k ->   // 🎞 mój serwer: postęp na serwerze (co 30 s, koniec od razu)
+            val s = MojSerwer.servers.getOrNull(k[1].toIntOrNull() ?: -1)
+            if (s != null && player.length > 0 && (ended || System.currentTimeMillis() - msAt > 30000)) { msAt = System.currentTimeMillis(); MojSerwer.progress(s, k[2], if (ended) 0 else player.time, player.length, ended) }
+        }
         val it = queue.getOrNull(index) ?: return
         val k = it.key ?: return
         val d = player.length / 1000f; val t = player.time / 1000f
@@ -316,10 +333,10 @@ class PlayerActivity : Activity() {
         AlertDialog.Builder(this).setTitle(R.string.player_tracks).setItems(labels.toTypedArray()) { _, i ->
             val j = i - shift.size   // pozycje po przesunięciu napisów
             when {
-                i < a.size -> player.setAudioTrack(a[i].id)
-                i < a.size + s.size -> player.setSpuTrack(s[i - a.size].id)
+                i < a.size -> { player.setAudioTrack(a[i].id); pf("a")?.let { k -> prefs.edit().putString(k, a[i].name).apply() } }
+                i < a.size + s.size -> { player.setSpuTrack(s[i - a.size].id); pf("s")?.let { k -> prefs.edit().putString(k, s[i - a.size].name).apply() } }
                 shift.isNotEmpty() && i == a.size + s.size -> askSubDelay()
-                j == a.size + s.size -> { val on = !lektorOn(); prefs.edit().putBoolean("lektor", on).apply()
+                j == a.size + s.size -> { val on = !lektorOn(); lektorPut(on)
                     if (on && it != null) lektorSubs(it, null) else { lektor?.stop(); lektor?.load(""); toast(getString(R.string.lektor_stopped)) } }
                 j == a.size + s.size + 1 -> if (it != null) pickSubs(it)
                 j == a.size + s.size + 2 -> if (it != null) downloadSubs(it)
@@ -352,11 +369,11 @@ class PlayerActivity : Activity() {
         fun row(label: Int, key: String, def: Int, apply: (Int) -> Unit) {
             val t = TextView(this).apply { textSize = 15f }
             fun upd(v: Int) { t.text = getString(label) + ": " + v + " %" }
-            val v0 = prefs.getInt(key, def); upd(v0)
+            val v0 = lv(key, def); upd(v0)
             box.addView(t)
             box.addView(SeekBar(this).apply { max = 100; progress = v0; contentDescription = getString(label)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) { upd(p); prefs.edit().putInt(key, p).apply(); apply(p) } }
+                    override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) { upd(p); prefs.edit().putInt(key, p).apply { pf(key)?.let { putInt(it, p) } }.apply(); apply(p) } }
                     override fun onStartTrackingTouch(s: SeekBar) {}
                     override fun onStopTrackingTouch(s: SeekBar) {}
                 }) }, LinearLayout.LayoutParams(-1, dp(44)))
@@ -379,11 +396,11 @@ class PlayerActivity : Activity() {
                 val txt = r.getOrNull()
                 if (txt == null) { toast(getString(if (r.isFailure) R.string.lektor_error else R.string.lektor_no_subs)); return@post }
                 // głośność filmu podczas czytania i głośność lektora - osobno, z ustawień (🎚)
-                val l = lektor ?: Lektor(this) { d -> ui.post { if (!gone) runCatching { player.volume = if (d) prefs.getInt("lektor-film", 35) else 100 } } }.also { lektor = it; ui.post(lektorTick) }
-                l.volume = prefs.getInt("lektor-glos", 100) / 100f
+                val l = lektor ?: Lektor(this) { d -> ui.post { if (!gone) runCatching { player.volume = if (d) lv("lektor-film", 35) else 100 } } }.also { lektor = it; ui.post(lektorTick) }
+                l.volume = lv("lektor-glos", 100) / 100f
                 l.load(txt)
                 if (!l.loaded) { toast(getString(R.string.lektor_no_subs)); return@post }
-                prefs.edit().putBoolean("lektor", true).apply()
+                lektorPut(true)
                 toast(getString(R.string.lektor_ready))
             }
         }.start()

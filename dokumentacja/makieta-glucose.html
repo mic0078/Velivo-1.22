@@ -1,0 +1,118 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Velivo Glucose Monitor – makieta</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=block" rel="stylesheet">
+<style>
+:root{--ok:#4ADE80;--hi:#FCD34D;--vhi:#F87171;--lo:#F87171;--t:#E6E8F2;--d:#AEB4C8;--card:rgba(15,18,35,.62);--line:rgba(255,255,255,.12);--acc:#7C5CFF;--tq:#2ED3C6}
+body{margin:0;background:#0d0f16;font-family:"Segoe UI",sans-serif;color:var(--t);padding:24px}
+h1{font-family:Nunito;font-size:26px;margin:0 0 4px}h2{font-family:Nunito;font-size:20px;margin:34px 0 4px}p.o{color:var(--d);margin:0 0 12px;font-size:14px;max-width:1120px}
+.win{width:1120px;height:630px;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%);box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative;border:1px solid #333}
+.tb{height:34px;display:flex;align-items:center;padding:0 12px;gap:10px;background:rgba(0,0,0,.25);font-size:13px}.tb .x{margin-left:auto;color:var(--d);letter-spacing:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.seg{display:inline-flex;background:#22283a;border-radius:9px;padding:3px;gap:2px}.seg span{padding:5px 11px;border-radius:7px;font-size:12.5px;color:var(--d)}.seg span.on{background:var(--acc);color:#fff}
+.btn{display:inline-flex;align-items:center;gap:6px;background:#2a2f45;border-radius:9px;padding:7px 12px;font-size:13px}.btn.p{background:var(--acc)}
+.mut{color:var(--d);font-size:12.5px}.k{font-size:11.5px;color:var(--d)}.v{font-size:20px;font-weight:700}
+.row{display:flex;gap:12px}.col{display:flex;flex-direction:column;gap:12px}
+.desk{width:1120px;height:300px;border-radius:12px;position:relative;overflow:hidden;background:linear-gradient(160deg,#284866,#5d4a7a 55%,#2f5d4a)}
+.w{position:absolute;display:flex;align-items:baseline;gap:6px;font-weight:800;font-family:Nunito;text-shadow:0 1px 3px rgba(0,0,0,.85);padding:6px 16px 8px;border-radius:12px}
+.w::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;background:linear-gradient(90deg,#7C5CFF,#2ED3C6);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.w .n{font-size:34px}.w .a{font-size:24px}.w .u{font-size:13px;opacity:.9}
+.tabs{display:flex;gap:4px;padding:10px 14px 0}.tabs span{padding:8px 14px;border-radius:9px 9px 0 0;font-size:13.5px;color:var(--d);background:rgba(0,0,0,.18)}.tabs span.on{background:var(--card);color:#fff;font-weight:600}
+.li{display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:9px;background:#1b2133;margin-bottom:5px;border-left:4px solid var(--ok)}.li b{font-size:20px;width:58px}.li .t{margin-left:auto;color:var(--d);font-size:12.5px}
+.field{background:#141826;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;color:var(--t);margin:4px 0 12px}
+</style>
+<h1>Velivo Glucose Monitor – makieta (do akceptacji)</h1>
+<p class=o>Samodzielny program Velivo: własny instalator z wyborem języka, przełącznik PL / EN w programie, mmol/L i mg/dL, okna 16:9 w kolorach Velivo, widżet na pulpicie, ikona przy zegarze. Dane przykładowe. Przy pierwszym starcie przenosi konto i historię z dawnego Glucose Monitor (C:\Glucose).</p>
+
+<h2>1. Główne okno</h2>
+<div class=win id=main>
+ <div class=tb>🩸 <b>Velivo Glucose Monitor</b><span class=mut>· połączono z LibreLinkUp · odczyt sprzed 1 min</span><span class=x>— ▢ ✕</span></div>
+ <div class=row style="padding:14px;height:560px;box-sizing:border-box">
+  <div class=col style="width:330px">
+   <div class=card style="padding:16px 18px">
+    <div class=mut>Teraz · 20:04</div>
+    <div style="display:flex;align-items:baseline;gap:10px;margin:4px 0"><span style="font-family:Nunito;font-size:64px;font-weight:800;color:var(--ok);line-height:1">7,6</span><span style="font-size:36px;color:var(--ok)">→</span><span class=mut>mmol/L</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><span class=btn style="background:rgba(74,222,128,.15);color:var(--ok)">● W normie</span><span class=btn style="background:#22283a">Stabilnie · +0,4</span></div>
+    <div class=mut style="margin-top:10px">Prognoza: ok. <b style="color:#fff">7,7</b> za 15 min</div>
+    <div class=mut>Następny odczyt za 46 s</div>
+   </div>
+   <div class=card style="padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div><div class=k>Min 12 h</div><div class=v style="color:var(--ok)">4,4</div></div><div><div class=k>Średnia 12 h</div><div class=v>7,3</div></div>
+    <div><div class=k>Max 12 h</div><div class=v style="color:var(--hi)">11,8</div></div><div><div class=k>eHbA1c</div><div class=v>5,7 %</div></div>
+    <div><div class=k>W normie (TIR)</div><div class=v style="color:var(--ok)">94 %</div></div><div><div class=k>CV</div><div class=v>24 %</div></div>
+   </div>
+   <div class=card style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class=k>Język</span><span class=seg><span class=on>PL</span><span>EN</span></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class=k>Jednostka</span><span class=seg><span class=on>mmol/L</span><span>mg/dL</span></span></div>
+   </div>
+  </div>
+  <div class=col style="flex:1">
+   <div class=card style="flex:1;padding:12px 14px;position:relative">
+    <div style="display:flex;align-items:center;gap:10px"><b>Ostatnie godziny</b><span class=seg style="margin-left:auto"><span>3 h</span><span>6 h</span><span class=on>12 h</span><span>24 h</span></span></div>
+    <svg id=g12 width="100%" height="370" viewBox="0 0 720 370"></svg>
+    <div class=mut style="display:flex;gap:16px"><span>▬ zakres docelowy 3,9–10,0</span><span style="color:var(--hi)">▬ wysoko</span><span style="color:var(--lo)">▬ nisko</span><span>┅ prognoza</span></div>
+   </div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn p">📈 Historia i raporty</span><span class=btn>📓 Dziennik</span><span class=btn>🔔 Alarmy</span><span class=btn>📌 Widżet</span><span class=btn>⚙ Ustawienia</span><span class=btn style="margin-left:auto">↻ Odśwież</span></div>
+  </div>
+ </div>
+</div>
+
+<h2>2. Widżet na pulpicie (jak Audio Balance – ramka, sama wartość)</h2>
+<p class=o>Kolor liczby = zakres: zielony w normie, żółty wysoko, czerwony nisko (miga przy alarmie). Strzałka = trend. Wielkość Ctrl + kółko, widoczność kółkiem, zawsze na wierzchu, przeciąganie z magnesem. Dwuklik – główne okno.</p>
+<div class=desk>
+ <div class=w style="left:60px;top:60px;color:var(--ok)"><span class=n>7,6</span><span class=a>→</span><span class=u>mmol/L</span></div>
+ <div class=w style="left:330px;top:60px;color:var(--hi)"><span class=n>11,4</span><span class=a>↗</span><span class=u>mmol/L</span></div>
+ <div class=w style="left:620px;top:60px;color:var(--lo)"><span class=n>3,6</span><span class=a>↘</span><span class=u>mmol/L</span></div>
+ <div class=w style="left:860px;top:60px;color:var(--ok)"><span class=n>137</span><span class=a>→</span><span class=u>mg/dL</span></div>
+ <div style="position:absolute;left:60px;top:140px" class=mut>w normie</div><div style="position:absolute;left:330px;top:140px" class=mut>wysoko</div><div style="position:absolute;left:620px;top:140px" class=mut>nisko – alarm</div><div style="position:absolute;left:860px;top:140px" class=mut>w mg/dL</div>
+ <div class=w style="right:20px;bottom:56px;color:var(--ok)"><span class=n>7,6</span><span class=a>→</span><span class=u>mmol/L</span></div>
+ <div style="position:absolute;left:0;right:0;bottom:0;height:46px;background:rgba(20,22,30,.85);display:flex;align-items:center;justify-content:flex-end;padding-right:120px;gap:10px;font-size:13px"><span style="background:#2a2f45;border-radius:6px;padding:3px 7px;color:var(--ok);font-weight:700">🩸 7,6</span><span class=mut>20:05</span></div>
+</div>
+
+<h2>3. Historia i raporty – jedno okno z zakładkami (zamiast 5 osobnych)</h2>
+<div class=win>
+ <div class=tb>📈 <b>Historia i raporty</b><span class=x>— ▢ ✕</span></div>
+ <div class=tabs><span class=on>📈 Wykres</span><span>🕒 Profil dobowy (AGP)</span><span>📊 Średnie godzinowe</span><span>📓 Dziennik</span><span>🩺 Raport dla lekarza</span></div>
+ <div class=card style="margin:0 14px;border-top-left-radius:0;padding:12px 14px;height:520px;box-sizing:border-box">
+  <div style="display:flex;align-items:center;gap:10px"><span class=seg><span>1 dzień</span><span>7 dni</span><span class=on>14 dni</span><span>30 dni</span><span>90 dni</span></span><span class=btn>◀</span><span class=mut>1.12 – 14.12.2026</span><span class=btn>▶</span><span style="margin-left:auto" class=btn>⬇ CSV</span><span class=btn>⬇ PDF</span><span class=btn>⬇ HTML</span></div>
+  <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:12px 0">
+   <div><div class=k>Średnia</div><div class=v>6,8</div></div><div><div class=k>Min</div><div class=v style="color:var(--lo)">3,4</div></div><div><div class=k>Max</div><div class=v style="color:var(--hi)">12,7</div></div><div><div class=k>W normie</div><div class=v style="color:var(--ok)">92 %</div></div><div><div class=k>Nisko</div><div class=v>1 %</div></div><div><div class=k>eHbA1c</div><div class=v>5,6 %</div></div><div><div class=k>SD</div><div class=v>1,5</div></div><div><div class=k>CV</div><div class=v>22 %</div></div>
+  </div>
+  <svg id=hist width="100%" height="360" viewBox="0 0 1060 360"></svg>
+ </div>
+</div>
+
+<h2>4. Zakładki: profil dobowy, średnie godzinowe, dziennik</h2>
+<div class=row style="width:1120px">
+ <div class=card style="flex:1;padding:12px"><b>🕒 Profil dobowy (AGP)</b><div class=mut>mediana i pasma 25–75 % / 5–95 %, 14 dni</div><svg id=agp width="100%" height="220" viewBox="0 0 360 220"></svg></div>
+ <div class=card style="flex:1;padding:12px"><b>📊 Średnie godzinowe</b><div class=mut>co 3 godziny, 30 dni</div><svg id=bars width="100%" height="220" viewBox="0 0 360 220"></svg></div>
+ <div class=card style="flex:1;padding:12px"><b>📓 Dziennik</b><div class=mut style="margin-bottom:8px">co <span class=seg><span>wszystkie</span><span class=on>15 min</span><span>1 h</span></span></div>
+  <div class=li><b>7,6</b>→<span class=t>20:04</span></div><div class=li><b>7,2</b>→<span class=t>19:49</span></div><div class=li style="border-color:var(--hi)"><b>10,2</b>↗<span class=t>16:23</span></div><div class=li><b>6,0</b>↘<span class=t>17:22</span></div><div class=li style="border-color:var(--lo)"><b>3,6</b>↘<span class=t>06:10</span></div></div>
+</div>
+
+<h2>5. Pierwsze uruchomienie – język i konto LibreLinkUp</h2>
+<div class=win style="height:420px">
+ <div class=tb>🩸 <b>Velivo Glucose Monitor – witaj</b><span class=x>✕</span></div>
+ <div class=row style="padding:20px;gap:20px">
+  <div class=card style="flex:1;padding:18px"><b style="font-size:17px">1. Język</b><div style="margin:12px 0"><span class=seg><span class=on>Polski</span><span>English</span></span></div><div class=mut>Zmienisz go później w oknie programu (PL / EN). Instalator też pyta o język.</div>
+   <b style="font-size:17px;display:block;margin-top:20px">2. Jednostka</b><div style="margin:12px 0"><span class=seg><span class=on>mmol/L</span><span>mg/dL</span></span></div></div>
+  <div class=card style="flex:1.3;padding:18px"><b style="font-size:17px">3. Konto LibreLinkUp</b><div class=mut style="margin:6px 0 10px">To samo konto co w aplikacji LibreLink / LibreLinkUp. Hasło zostaje zaszyfrowane na tym komputerze (Windows DPAPI) i nigdzie nie jest wysyłane poza logowaniem do LibreLinkUp.</div>
+   <div class=k>E-mail</div><div class=field>anna@example.com</div><div class=k>Hasło</div><div class=field>••••••••</div>
+   <div style="display:flex;gap:10px"><span class="btn p">Zaloguj i zacznij</span><span class=btn>Mam już dane w C:\Glucose – przenieś</span></div></div>
+ </div>
+</div>
+<script>
+function line(id,w,h,pad,data,lo,hi,max,opts={}){const s=document.getElementById(id);const X=i=>pad+i*(w-2*pad)/(data.length-1),Y=v=>h-pad-(v/max)*(h-2*pad);let o='';
+o+=`<rect x="${pad}" y="${Y(hi)}" width="${w-2*pad}" height="${Y(lo)-Y(hi)}" fill="rgba(74,222,128,.10)"/>`;o+=`<rect x="${pad}" y="${Y(max)}" width="${w-2*pad}" height="${Y(hi)-Y(max)}" fill="rgba(252,211,77,.07)"/>`;o+=`<rect x="${pad}" y="${Y(lo)}" width="${w-2*pad}" height="${Y(0)-Y(lo)}" fill="rgba(248,113,113,.10)"/>`;
+for(const g of [lo,hi])o+=`<line x1="${pad}" x2="${w-pad}" y1="${Y(g)}" y2="${Y(g)}" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 4"/><text x="${pad-6}" y="${Y(g)+4}" fill="#AEB4C8" font-size="11" text-anchor="end">${String(g).replace('.',',')}</text>`;
+let p='';data.forEach((v,i)=>p+=(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1));o+=`<path d="${p}" fill="none" stroke="url(#gg${id})" stroke-width="3" stroke-linejoin="round"/>`;
+o=`<defs><linearGradient id="gg${id}" x1="0" x2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset="1" stop-color="#2ED3C6"/></linearGradient></defs>`+o;
+if(opts.pred){const n=data.length-1;o+=`<path d="M${X(n)},${Y(data[n])} L${X(n)+40},${Y(data[n]+.15)}" stroke="#fff" stroke-dasharray="4 4" stroke-width="2"/><circle cx="${X(n)}" cy="${Y(data[n])}" r="5" fill="#4ADE80"/>`}
+(opts.lab||[]).forEach((t,i,a)=>o+=`<text x="${pad+i*(w-2*pad)/(a.length-1)}" y="${h-pad+18}" fill="#AEB4C8" font-size="11" text-anchor="middle">${t}</text>`);s.innerHTML=o}
+const G=(i,c,w)=>Math.exp(-Math.pow((i-c)/w,2));let d=[];for(let i=0;i<144;i++)d.push(6.1+5.7*G(i,52,11)+3.4*G(i,104,10)-1.7*G(i,24,9)+.25*Math.sin(i/5)+1.5*(i/143)**3);
+line('g12',720,370,34,d,3.9,10,14,{pred:1,lab:['08:00','10:00','12:00','14:00','16:00','18:00','20:00']});
+let h=[];for(let i=0;i<336;i++){const t=i%24;h.push(5.8+3.8*G(t,9,1.6)+4.6*G(t,14,1.8)*(0.7+0.3*Math.sin(i/37))+3.2*G(t,19.5,1.7)-1.6*G(t,4,1.5)*(i%48<24?1:.4)+.3*Math.sin(i/3))}
+line('hist',1060,360,34,h,3.9,10,14,{lab:['1.12','3.12','5.12','7.12','9.12','11.12','14.12']});
+(function(){const s=document.getElementById('agp'),w=360,hh=220,p=26,X=i=>p+i*(w-2*p)/23,Y=v=>hh-p-(v/14)*(hh-2*p);let m=[],a=[],b=[],c=[],e=[];for(let i=0;i<24;i++){const v=6.2+Math.sin((i-6)/3.8)*1.2;m.push(v);a.push(v-1);b.push(v+1.1);c.push(v-2);e.push(v+2.6)}
+const band=(lo,hi,f)=>{let d='M'+X(0)+','+Y(hi[0]);hi.forEach((v,i)=>d+='L'+X(i)+','+Y(v));for(let i=23;i>=0;i--)d+='L'+X(i)+','+Y(lo[i]);return`<path d="${d}Z" fill="${f}"/>`};
+let o=`<rect x="${p}" y="${Y(10)}" width="${w-2*p}" height="${Y(3.9)-Y(10)}" fill="rgba(74,222,128,.08)"/>`+band(c,e,'rgba(124,92,255,.25)')+band(a,b,'rgba(46,211,198,.35)');let d='';m.forEach((v,i)=>d+=(i?'L':'M')+X(i)+','+Y(v));o+=`<path d="${d}" stroke="#fff" stroke-width="2.4" fill="none"/>`;['0','6','12','18','24'].forEach((t,i)=>o+=`<text x="${p+i*(w-2*p)/4}" y="${hh-6}" fill="#AEB4C8" font-size="10" text-anchor="middle">${t}:00</text>`);s.innerHTML=o})();
+(function(){const s=document.getElementById('bars'),v=[5.4,5.7,6.1,6.2,6.1,6.5,6.4,5.6];let o='';v.forEach((x,i)=>{const H=x/7.5*170;o+=`<rect x="${20+i*42}" y="${195-H}" width="30" height="${H}" rx="5" fill="url(#bg)"/><text x="${35+i*42}" y="${188-H}" fill="#fff" font-size="11" text-anchor="middle">${String(x).replace('.',',')}</text><text x="${35+i*42}" y="212" fill="#AEB4C8" font-size="10" text-anchor="middle">${String(i*3).padStart(2,'0')}:00</text>`});s.innerHTML='<defs><linearGradient id="bg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7C5CFF"/><stop offset="1" stop-color="#2ED3C6"/></linearGradient></defs>'+o})();
+</script>

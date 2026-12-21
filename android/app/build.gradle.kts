@@ -3,9 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// numer wersji rośnie sam z każdą zmianą (liczba zmian w git) - nowy plik instaluje się na starym jako aktualizacja,
+// numer wersji rośnie sam z każdą zmianą (czas ostatniej zmiany w git) - nowy plik instaluje się na starym jako aktualizacja,
 // z zachowaniem danych (ten sam klucz podpisu); tak samo w Google Play
-val zmiany = runCatching { providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt() }.getOrDefault(2)
+val zmiany = runCatching { ((providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() - 1577836800L) / 60).toInt() }.getOrDefault(2)   // minuty od 2020 do ostatniej zmiany - rośnie z każdą zmianą, niezależnie od tego, ile historii ma kopia (płytka kopia dawała ~50 = „starsza wersja”); zawsze więcej niż dawne liczby zmian
 
 android {
     namespace = "pl.velivo.browser"
@@ -15,7 +15,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = zmiany
-        versionName = "1.22.$zmiany"
+        versionName = "1.24.$zmiany"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // tylko telefony ARM - mniejszy plik (VLC ma kod natywny)
     }
     // Trzy wersje z jednego kodu:
@@ -29,18 +29,29 @@ android {
             applicationId = "pl.velivo.browser"
             buildConfigField("boolean", "PELNA", "true")
             buildConfigField("boolean", "YOUTUBE", "true")
+            buildConfigField("boolean", "ODTWARZACZ", "false")
+        }
+        // 🎬 Velivo Odtwarzacz - osobna aplikacja: filmy, telewizja, Jellyfin, filmy w telefonie i Pilot (ten sam kod co przeglądarka, bez kart i komunikatora)
+        create("odtwarzacz") {
+            dimension = "wersja"
+            applicationId = "pl.velivo.odtwarzacz"
+            buildConfigField("boolean", "PELNA", "true")
+            buildConfigField("boolean", "YOUTUBE", "false")
+            buildConfigField("boolean", "ODTWARZACZ", "true")
         }
         create("sklep") {
             dimension = "wersja"
             applicationId = "pl.velivo"
             buildConfigField("boolean", "PELNA", "false")
             buildConfigField("boolean", "YOUTUBE", "false")
+            buildConfigField("boolean", "ODTWARZACZ", "false")
         }
         create("sklepyt") {
             dimension = "wersja"
             applicationId = "pl.velivo"   // ten sam co "sklep" - do sklepu wysyłasz jedną z nich
             buildConfigField("boolean", "PELNA", "false")
             buildConfigField("boolean", "YOUTUBE", "true")
+            buildConfigField("boolean", "ODTWARZACZ", "false")
         }
     }
     buildFeatures { buildConfig = true }
@@ -57,7 +68,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     // Szybki Dostęp: ta sama strona co w Velivo na Windows - jedno źródło dla obu wersji
-    sourceSets["main"].assets.srcDirs("src/main/assets", "../../src/QuickAccessExtension/kod")
+    sourceSets["main"].assets.srcDirs("src/main/assets", "../../src/QuickAccessExtension/kod", "../../src/Rozmowa")
+    // 💬 komunikator - jedno wspólne źródło dla przeglądarki i klawiatury (android/komunikator)
+    sourceSets["main"].java.srcDirs("src/main/java", "../komunikator/src/main/java")
+    sourceSets["main"].res.srcDirs("src/main/res", "../komunikator/src/wspolne/res")   // 🖱 pomoc zdalna (wspólne)
 }
 
 // plik instalacyjny: Velivo-release.apk (zamiast app-release.apk)

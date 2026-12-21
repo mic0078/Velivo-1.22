@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -42,6 +42,7 @@ namespace Velivo
         string _quickAccessLanHash;
         string _quickAccessLanStamp;
         bool _quickAccessLanPreparing;
+        bool _qaPortZajetyLog;
 
         void StartQuickAccessLanListener(CancellationToken token)
         {
@@ -50,7 +51,14 @@ namespace Velivo
                 var listener = new TcpListener(IPAddress.Any, QuickAccessLanPort);
                 listener.Start();
                 _quickAccessLanListener = listener;
+                if (_qaPortZajetyLog) { _qaPortZajetyLog = false; LanLog(L.T("Port 41919 (TCP) wolny – Szybki Dostęp i pliki znowu się synchronizują.")); _qaDirty = true; }
                 _ = Task.Run(() => QuickAccessLanListenLoop(listener, token));
+            }
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse && !token.IsCancellationRequested)
+            {   // port trzyma jeszcze program Velivo, który właśnie oddaje sieć domową - ponów za 10 s zamiast błędu
+                if (_quickAccessLanListener == null && !_qaPortZajetyLog) { _qaPortZajetyLog = true; LanLog(L.T("Port 41919 (TCP) zajmuje inny program – Szybki Dostęp i pliki czekają, aż go odda.")); }
+                _quickAccessLanListener = null;
+                _ = Task.Delay(10000, token).ContinueWith(t => { if (!t.IsCanceled) Dispatcher.BeginInvoke(new Action(() => { if (!token.IsCancellationRequested && _quickAccessLanListener == null) StartQuickAccessLanListener(token); })); });
             }
             catch (Exception ex)
             {
@@ -114,17 +122,6 @@ namespace Velivo
             using (var hmac = new HMACSHA256(key)) return hmac.ComputeHash(data);
         }
 
-        static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, int count, CancellationToken token)
-        {
-            int offset = 0;
-            while (offset < count)
-            {
-                int read = await stream.ReadAsync(buffer, offset, count - offset, token);
-                if (read <= 0) return false;
-                offset += read;
-            }
-            return true;
-        }
 
         static string QuickAccessFilesStamp()
         {
@@ -255,7 +252,7 @@ namespace Velivo
             }
             catch (Exception ex)
             {
-                if (!token.IsCancellationRequested) App.LogError(ex);
+                if (!token.IsCancellationRequested && ex is not IOException && ex is not System.Net.Sockets.SocketException && ex is not OperationCanceledException) App.LogError(ex);   // telefon zasnął / nie odpowiedział w czasie / wyszedł z sieci - zwykłe zerwanie, nie błąd
             }
             finally
             {
@@ -370,7 +367,6 @@ namespace Velivo
                         Array.Clear(current, 0, current.Length);
                         current = await Task.Run(CreateQuickAccessArchive, token);
                         currentHash = Convert.ToHexString(SHA256.HashData(current));
-                        await Dispatcher.InvokeAsync(() => RefreshQuickAccessPages());
                     }
                     else CryptographicOperations.ZeroMemory(receivedArchive);
                     archive = current;
@@ -393,23 +389,13 @@ namespace Velivo
             }
             catch (Exception ex)
             {
-                if (!token.IsCancellationRequested) App.LogError(ex);
+                if (!token.IsCancellationRequested && ex is not IOException && ex is not System.Net.Sockets.SocketException && ex is not OperationCanceledException) App.LogError(ex);   // telefon zasnął / nie odpowiedział w czasie / wyszedł z sieci - zwykłe zerwanie, nie błąd
             }
             finally
             {
                 if (archive != null) CryptographicOperations.ZeroMemory(archive);
                 if (authenticationKey != null) CryptographicOperations.ZeroMemory(authenticationKey);
                 if (encryptionKey != null) CryptographicOperations.ZeroMemory(encryptionKey);
-            }
-        }
-
-        void RefreshQuickAccessPages()
-        {
-            foreach (var tab in _tabs)
-            {
-                var core = tab.View.CoreWebView2;
-                if (core != null && IsQuickAccessUrl(core.Source) && core.Source.IndexOf("/newtab.html", StringComparison.OrdinalIgnoreCase) >= 0)
-                    _ = core.ExecuteScriptAsync("location.reload()");
             }
         }
     }

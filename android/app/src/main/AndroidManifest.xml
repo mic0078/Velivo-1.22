@@ -4,14 +4,30 @@
     <permission android:name="pl.velivo.permission.KOMUNIKATOR" android:protectionLevel="signature" />
     <uses-permission android:name="pl.velivo.permission.KOMUNIKATOR" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 📹 rozmowa wideo w komunikatorze (kamera i mikrofon tylko w trakcie rozmowy) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- 🎨 Tapeta Velivo - tylko po wyborze w menu -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- 📍 lokalizacja w komunikatorze - tylko po wybraniu „Moja lokalizacja” -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.NFC" />   <!-- 🔑 klucz sprzętowy przyłożony do telefonu -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -22,7 +38,7 @@
     <!-- ⏰ pobudka: budzik o dokładnej godzinie (Android 14+: za zgodą użytkownika; wersja pełna ma dodatkowo USE_EXACT_ALARM) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- ⌨ klawiatura Velivo (osobna aplikacja) - menu otwiera jej ustawienia -->
-    <queries><package android:name="pl.velivo.klawiatura" /></queries>
+    <queries><package android:name="pl.velivo.klawiatura" /><package android:name="pl.velivo.komunikator" /><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -97,9 +113,21 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widzet_velivo" />
         </receiver>
-        <receiver android:name=".KomunikatorAkcja" android:exported="false" />
+        <!-- 💬 aplikacja Komunikator Velivo przejmuje stąd kontakty i rozmowy (tylko aplikacje Velivo - ten sam podpis) -->
+        <provider android:name=".KomunikatorDane" android:authorities="pl.velivo.browser.komunikator" android:exported="true"
+            android:permission="pl.velivo.permission.KOMUNIKATOR" />
+        <receiver android:name="pl.velivo.komunikator.KomunikatorAkcja" android:exported="false" />
+        <!-- 📋 wspólny schowek: tekst skopiowany na telefonie od klawiatury Velivo (tylko aplikacje Velivo) -->
+        <receiver android:name="pl.velivo.komunikator.KomunikatorSchowek" android:exported="true" android:permission="pl.velivo.permission.KOMUNIKATOR">
+            <intent-filter><action android:name="pl.velivo.komunikator.SCHOWEK" /></intent-filter>
+        </receiver>
         <!-- 💬 komunikator w domowym Wi-Fi: czeka na wiadomości, gdy aplikacja zamknięta (powiadomienia jak w innych komunikatorach) -->
-        <service android:name=".KomunikatorUsluga" android:exported="false" android:foregroundServiceType="specialUse">
+        <service android:name="pl.velivo.komunikator.SterowanieUsluga" android:exported="true" android:label="@string/ster_nazwa" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/sterowanie" />
+        </service>
+        <service android:name="pl.velivo.komunikator.EkranUsluga" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
+        <service android:name="pl.velivo.komunikator.KomunikatorUsluga" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Local network messenger: receives messages from devices on the home Wi-Fi without internet" />
         </service>
         <service

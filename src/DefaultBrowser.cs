@@ -18,10 +18,10 @@ namespace Velivo
     // Link otwarty z innego programu trafia jako nowa karta do juz dzialajacego okna (nazwany potok).
     public partial class MainWindow
     {
-        internal const string AppName = "Velivo";
-        const string ProgId = "VelivoHTML";
-        const string PdfProgId = "VelivoPDF";
-        const string VideoProgId = "VelivoVideo";
+        internal const string AppName = Wariant.Nazwa;   // osobny program = osobna kopia, osobny wpis przeglądarki
+        const string ProgId = Wariant.Pid + "HTML";
+        const string PdfProgId = Wariant.Pid + "PDF";
+        const string VideoProgId = Wariant.Pid + "Video";
         const string ClientKey = @"Software\Clients\StartMenuInternet\" + AppName;
 
         // ---------- jedno okno ----------
@@ -41,10 +41,12 @@ namespace Velivo
             }
         }
 
+        static Mutex _velivoMark;
         internal static bool TryBecomePrimary()
         {
             bool created;
             _instanceMutex = new Mutex(true, @"Local\" + InstanceKey, out created);
+            if (created && Wariant.MaFilmy) try { _velivoMark = new Mutex(false, @"Local\VelivoAudioBalance.Velivo"); } catch (Exception) { }   // 🔗 znak dla Audio Balance for Windows: Velivo działa (wykrywają się nawzajem)
             return created;
         }
 
@@ -96,7 +98,12 @@ namespace Velivo
         void OpenFromOutside(string[] urls)
         {
             if (urls.Length == 1 && urls[0] == "--klawiatura") { ShowScreenKeyboard(); return; }   // skrot "Velivo Klawiatura" - przegladarka zostaje, gdzie byla
-            if (urls.Length == 1 && urls[0] == "--komunikator") { ShowMessenger(); return; }   // skrot "Komunikator Velivo" - przegladarka zostaje, gdzie byla
+            if (urls.Length == 1 && urls[0] == "--komunikator") { ShowMessenger(); return; }
+            if (urls.Length == 1 && urls[0] == "--odtwarzacz") { if (Wariant.MaFilmy) OpenEmptyPlayer(); return; }   // skrót „Velivo Odtwarzacz” - okno główne odtwarzacza
+            if (urls.Length == 1 && urls[0] == "--porzadki") { ShowTidy(); return; }   // Velivo Centrum: porządki i kopia
+            if (urls.Length == 1 && urls[0] == "--kopia-zabezpiecz") { KopiaZabezpiecz(); return; }   // Velivo Centrum: hasło i klucze przeniesienia
+            if (urls.Length == 2 && urls[0] == "--przywroc") { PrzywrocKopie(urls[1], null); return; }   // Velivo Centrum: przywróć kopię
+            if (urls.Length == 2 && urls[0] == "--kopia") { KopiaZCentrum(urls[1] == "przyrost" ? true : urls[1] == "pelna" ? false : (bool?)null, false); return; }   // "auto" - wg ustawień (Velivo Kopia, kopia sama)   // Velivo Centrum: kopia w tle   // skrot "Komunikator Velivo" - przegladarka zostaje, gdzie byla
             // Velivo uruchomione ponownie, gdy gra juz tylko okienko z filmem: zamykamy je i startujemy pelne Velivo od nowa
             if (_mainClosed)
             {
@@ -115,6 +122,7 @@ namespace Velivo
             }
             // sam film (skojarzenie plikow, odtwarzacz "jak VLC"): tylko okno odtwarzacza - bez wyciagania przegladarki na wierzch
             if (OnlyVlcVideos(urls)) { foreach (var u in urls) OpenArg(u); return; }
+            if (!Wariant.MaKarty) { ShowFromTray(); return; }   // 🧩 Klawiatura / Odtwarzacz uruchomione ponownie (np. z Velivo Centrum): ich okno - nigdy karta przeglądarki
             if (_inTray) { ShowFromTray(); if (urls.Length == 0) return; }
             if (urls.Length == 0) AddTab(NewTabUrl);
             foreach (var u in urls) OpenArg(u);
@@ -191,7 +199,7 @@ namespace Velivo
                     using (var i = k.CreateSubKey("DefaultIcon")) i.SetValue("", exe + ",0");
                     using (var c = k.CreateSubKey(@"shell\open\command")) c.SetValue("", open);
                 }
-            var types = new[] { ".pdf" }.Concat(VideoExts).Concat(VlcInstalled ? VlcExtraExts : new string[0]).ToArray();
+            var types = (Wariant.MaKarty ? new[] { ".pdf" } : new string[0]).Concat(VideoExts).Concat(VlcInstalled ? VlcExtraExts : new string[0]).ToArray();
             // odtwarzacz filmow odinstalowany: AVI, WMV i inne znikaja z "Otworz za pomoca"
             if (!VlcInstalled)
                 using (var t = Registry.CurrentUser.OpenSubKey(appKey + @"\SupportedTypes", true))
@@ -222,11 +230,55 @@ namespace Velivo
         [System.Runtime.InteropServices.DllImport("shell32.dll")]
         static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
+        static bool DomyslnaSierota()
+        {
+            var cur = CurrentBrowserProgId();
+            if (string.IsNullOrEmpty(cur) || cur == ProgId || !cur.StartsWith("Velivo", StringComparison.Ordinal)) return false;
+            using (var c = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + cur + @"\shell\open\command"))
+            {
+                var cmd = c?.GetValue("") as string;
+                return string.IsNullOrEmpty(cmd) || !File.Exists(cmd.Trim().TrimStart('"').Split('"')[0]);
+            }
+        }
+
+        // 🧩 linki magnet: i pliki .torrent rejestruje instalator pełnego Velivo (jeden wpis w Windows); po jego odinstalowaniu
+        // (albo bez niego) Velivo Przeglądarka przejmuje je sama - wpis bez programu albo brak wpisu
+        static bool MagnetSierota()
+        {
+            using (var c = Registry.CurrentUser.OpenSubKey(@"Software\Classes\magnet\shell\open\command"))
+            {
+                var cmd = c?.GetValue("") as string;
+                if (string.IsNullOrEmpty(cmd)) return true;
+                var exe = cmd.StartsWith("\"") ? cmd.Substring(1, Math.Max(0, cmd.IndexOf('"', 1) - 1)) : cmd.Split(' ')[0];
+                return !File.Exists(exe);
+            }
+        }
+        static void RegisterMagnet(string exe)
+        {
+            string open = "\"" + exe + "\" \"%1\"";
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\magnet"))
+            {
+                k.SetValue("", "URL:Magnet Link"); k.SetValue("URL Protocol", "");
+                using (var i = k.CreateSubKey("DefaultIcon")) i.SetValue("", exe + ",0");
+                using (var c = k.CreateSubKey(@"shell\open\command")) c.SetValue("", open);
+            }
+            using (var t = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.torrent"))
+            {
+                var cur = t.GetValue("") as string;
+                bool dead = string.IsNullOrEmpty(cur);
+                if (!dead) using (var c = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + cur + @"\shell\open\command")) { var cmd = c?.GetValue("") as string; dead = string.IsNullOrEmpty(cmd) || !File.Exists(cmd.Trim('"').Split('"')[0]); }
+                if (dead) t.SetValue("", Wariant.Pid + "Torrent");
+            }
+        }
+
         static void EnsureFileTypes()
         {
+            if (Wariant.Klawiatura) return;   // ⌨ sama klawiatura nie otwiera plików (filmy, PDF, torrenty)
             Task.Run(() =>
             {
                 try { if (RegisterFileTypes(Process.GetCurrentProcess().MainModule.FileName)) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); }   // SHCNE_ASSOCCHANGED
+                catch (Exception ex) { App.LogError(ex); }
+                try { if (Wariant.Przegladarka && MagnetSierota()) { RegisterMagnet(Process.GetCurrentProcess().MainModule.FileName); SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); } }
                 catch (Exception ex) { App.LogError(ex); }
             });
         }
@@ -256,7 +308,10 @@ namespace Velivo
         // Pierwsze uruchomienie (takze po instalacji): jedno pytanie o domyslna przegladarke; potem tylko w Ustawieniach.
         void AskDefaultBrowserOnce()
         {
-            if (_settings.AskedDefaultBrowser) return;
+            // 🧩 przejście między programami (Przeglądarka ↔ pełne Velivo): domyślną był drugi program Velivo, którego już nie ma - pytamy raz, choć wspólne ustawienia mówią „już pytano”
+            bool sierota = DomyslnaSierota() && GetPref("domyslna-sierota-" + Wariant.Pid) != "1";
+            if (_settings.AskedDefaultBrowser && !sierota) return;
+            if (sierota) SetPref("domyslna-sierota-" + Wariant.Pid, "1");
             _settings.AskedDefaultBrowser = true;
             try { _settings.Save(DataDir); } catch (Exception) { }
             if (IsDefaultBrowser()) return;

@@ -71,7 +71,7 @@ namespace Velivo
             catch (Exception) { }
         }
 
-        void SetMobileSite(BrowserTab tab, string url, bool mobile)
+        void SetMobileSite(string url, bool mobile)
         {
             var site = SiteOf(url);
             if (site == null) return;

@@ -1,0 +1,171 @@
+==== POLISH (Poland) ====
+
+[Description]
+Prywatny komunikator z własnym serwerem w domu – bez cudzych serwerów, bez konta i bez reklam. Wiadomości, pliki, głosówki i rozmowy wideo, szyfrowane od nadawcy do odbiorcy.
+
+W DOMU – OD RAZU
+Zainstaluj Velivo Komunikator na komputerach w domu (na telefonie z Androidem – aplikacja Velivo Komunikator) i rozmawiaj od razu – bez zakładania konta, bez numeru telefonu, bez ustawiania. Wszystko idzie prosto przez Twoją sieć domową.
+
+POZA DOMEM – TWÓJ KOMPUTER JEST SERWEREM
+Gdy Ty albo Twoi bliscy jesteście poza domem (dane komórkowe, inny kraj), rozmowy idą przez Twój komputer w domu – nie przez serwery obcych firm. Program sam ustala adres domu i prosi router o otwarcie portu. Gdy router tego nie umie, Komunikator pokazuje na górze okna, co zrobić – jednym kliknięciem.
+
+JAK W ZNANYCH KOMUNIKATORACH
+• wiadomości, zdjęcia, filmy i pliki
+• głosówki i wiadomości wideo
+• rozmowy głosowe i wideo – w domu i poza domem
+• skrzynka dla nieobecnych – wiadomość czeka na Twoim serwerze, aż odbiorca się połączy
+• stan wiadomości: wysłana, dostarczona, przeczytana
+• grupy, przypięte rozmowy, wyciszanie, szukanie
+• bąbelki rozmów na pulpicie
+• pomoc zdalna – pokaż ekran i pomóż bliskim (tylko po zgodzie)
+• „Mój adres” – link dla osoby spoza domu: wyślij SMS-em albo e-mailem, a ona doda Cię jednym kliknięciem
+
+BEZPIECZEŃSTWO
+• Wiadomości, pliki i rozmowy szyfrowane od nadawcy do odbiorcy (AES-GCM) – klucze tylko na Twoich urządzeniach, a serwerem jest Twój własny komputer, nie obca firma.
+• Administrator nie czyta Waszych rozmów – każde dwie osoby mają własny klucz rozmowy, który ich urządzenia wymieniają między sobą; nie zna go ani serwer, ani administrator. Kopia kontaktów i rozmów na serwerze jest zaszyfrowana Twoim PIN-em.
+• Zaufany administrator w rodzinie – jedna osoba (np. syn, córka, wnuk) opiekuje się serwerem dla całej rodziny: kontakty, konta, skrzynka, porządki – w jednym panelu.
+• Panel administratora pod kluczem – wejście kluczem sprzętowym (FIDO2) albo hasłem; po 5 błędnych próbach blokada, każda czynność w dzienniku operacji, sesja kończy się sama po 15 minutach bez ruchu.
+• Kilka serwerów, jeden komunikator – drugi komputer w domu może być zapasowym serwerem: gdy jeden się wyłączy, drugi przejmuje rozmowy.
+• Kopia na Twoich serwerach – nowy albo wyczyszczony telefon odzyskuje kontakty i rozmowy z Twojego serwera, bez cudzej chmury.
+• Znikające wiadomości – po ustawionym czasie znikają u obu osób.
+
+PROSTY
+Instalujesz i rozmawiasz. Wszystko, co program może zrobić sam – adres domu, port w routerze, klucze między urządzeniami – robi bez pytania.
+
+PRYWATNOŚĆ
+Bez konta, bez chmury, bez reklam, bez śledzenia. Twoje rozmowy są na Twoich urządzeniach i na Twoim komputerze w domu – nigdy u Velivo Labs.
+
+O AUTORZE
+Velivo Labs to jednoosobowa pracownia MichAela. Prowadziłem firmę informatyczną w Opolu; ze względu na zdrowie tworzę programy z pasji – takie, których sam potrzebuję. Komunikator powstał, bo chciałem rozmawiać z rodziną prywatnie, bez oddawania rozmów obcym firmom.
+
+WERSJA NA ANDROIDA
+Wersja na telefony z Androidem jest gotowa i wkrótce trafi do Google Play, jest kompatybilna z wersją na Windows. Jeśli chcesz ją już teraz – napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
+
+Język: polski i angielski. © 2026 Velivo Labs - MichAel
+
+[What's new]
+(pierwsze zgłoszenie – zostaw puste)
+
+[Short description]
+Prywatny komunikator z własnym serwerem w domu – wiadomości, pliki, głosówki i rozmowy wideo, szyfrowane, bez konta, bez cudzych serwerów.
+
+[Product features - każda linia osobno]
+Rozmowy w domu od razu – bez konta i ustawiania
+Poza domem przez Twój komputer w domu – bez cudzych serwerów
+Szyfrowanie od nadawcy do odbiorcy (AES-GCM)
+Administrator nie czyta rozmów – własny klucz każdej pary
+Zaufany administrator w rodzinie
+Panel administratora z kluczem sprzętowym albo hasłem
+Zapasowy serwer – drugi komputer przejmuje rozmowy
+Kopia kontaktów i rozmów na Twoim serwerze
+Znikające wiadomości
+Wiadomości, pliki, zdjęcia i filmy
+Głosówki i wiadomości wideo
+Rozmowy głosowe i wideo
+Skrzynka dla nieobecnych na Twoim serwerze
+Grupy, przypięte i wyciszone rozmowy
+Bąbelki rozmów na pulpicie
+Pomoc zdalna – pokaż ekran bliskim
+„Mój adres” – zaproszenie jednym linkiem
+Bez konta, reklam i śledzenia
+Po polsku i po angielsku
+
+[Search terms - każde osobno]
+komunikator
+prywatny komunikator
+czat
+rozmowy wideo
+serwer domowy
+szyfrowanie
+bez chmury
+
+==== ENGLISH (United States) ====
+
+[Description]
+A private messenger with your own server at home – no third-party servers, no account and no ads. Messages, files, voice notes and video calls, end-to-end encrypted.
+
+AT HOME – RIGHT AWAY
+Install Velivo Messenger on the computers at home (on Android phones – the Velivo Messenger app) and start chatting right away – no account, no phone number, no setup. Everything goes directly over your home network.
+
+AWAY FROM HOME – YOUR COMPUTER IS THE SERVER
+When you or your family are away (mobile data, another country), chats go through your own computer at home – not through other companies' servers. The app finds your home address and asks your router to open its port by itself. If the router cannot, Velivo Messenger shows what to do at the top of the window – in one click.
+
+LIKE POPULAR MESSENGERS
+• messages, photos, videos and files
+• voice notes and video messages
+• voice and video calls – at home and away
+• mailbox for people who are offline – the message waits on your server until they connect
+• message status: sent, delivered, read
+• groups, pinned chats, mute, search
+• chat bubbles on the desktop
+• remote help – share your screen and help family (only with consent)
+• "My address" – a link for someone away from home: send it by text message or e-mail and they add you in one click
+
+SECURITY
+• Messages, files and calls encrypted from sender to recipient (AES-GCM) – keys only on your devices, and the server is your own computer, not another company.
+• The administrator cannot read your chats – every two people have their own chat key, exchanged directly between their devices; neither the server nor the administrator knows it. The backup of contacts and chats on the server is encrypted with your PIN.
+• A trusted administrator in the family – one person (a son, daughter or grandchild) looks after the server for the whole family: contacts, accounts, mailbox, clean-up – in one panel.
+• Administrator panel under lock and key – sign in with a hardware security key (FIDO2) or a password; locked after 5 wrong attempts, every action in the operations log, the session ends by itself after 15 minutes of inactivity.
+• Several servers, one messenger – a second computer at home can be a backup server: if one switches off, the other takes over.
+• Backup on your own servers – a new or reset phone gets its contacts and chats back from your server, with no third-party cloud.
+• Disappearing messages – they disappear for both people after the time you set.
+
+SIMPLE
+Install it and chat. Everything the app can do by itself – home address, router port, keys between devices – it does without asking.
+
+PRIVACY
+No account, no cloud, no ads, no tracking. Your chats are on your devices and on your own computer at home – never with Velivo Labs.
+
+ABOUT THE AUTHOR
+Velivo Labs is the one-person workshop of MichAel. I ran an IT company in Opole, Poland; because of my health I now create software out of passion – programs I need myself. This messenger was born because I wanted to talk with my family privately, without handing our conversations to other companies.
+
+ANDROID VERSION
+The Android version is ready, coming soon to Google Play, and fully compatible with the Windows version. If you would like it now, write to android00034@hotmail.com and I will send you a download link.
+
+Language: English and Polish. © 2026 Velivo Labs - MichAel
+
+[What's new]
+(first submission – leave empty)
+
+[Short description]
+A private messenger with your own server at home – messages, files, voice notes and video calls, encrypted, no account, no third-party servers.
+
+[Product features]
+Chat at home right away – no account, no setup
+Away from home through your own computer – no third-party servers
+End-to-end encryption (AES-GCM)
+The administrator cannot read chats – each pair has its own key
+A trusted administrator in the family
+Administrator panel with a hardware key or password
+Backup server – a second computer takes over
+Backup of contacts and chats on your own server
+Disappearing messages
+Messages, files, photos and videos
+Voice notes and video messages
+Voice and video calls
+Mailbox for offline contacts on your own server
+Groups, pinned and muted chats
+Chat bubbles on the desktop
+Remote help – share your screen with family
+"My address" – invite with one link
+No account, no ads, no tracking
+English and Polish
+
+[Search terms]
+messenger
+private messenger
+chat
+video calls
+home server
+encryption
+no cloud
+
+==== NOTES FOR CERTIFICATION (Partner Center → Submission options → Notes for certification) ====
+Velivo Messenger is a private messenger that works between the user's own devices. To test chat, install it on two Windows computers in the same network: each one shows the other under "➕ Add". On a single computer the app starts, shows the empty contact list with instructions, settings and "My address". No account or login is needed. The app listens on TCP/UDP 41918–41919 (home network) and TCP 41920–41929 (optional server for chats away from home); the firewall rules are declared in the package. No data is sent to the publisher.
+
+[Screenshots – folder obrazy-sklep\zrzuty, 1920×1080]
+Polish: zrzut-pl-1 … zrzut-pl-5, English: zrzut-en-1 … zrzut-en-5 (w tej kolejności):
+1 rozmowy · 2 dodawanie znajomych · 3 rozmowy poza domem · 4 panel administratora · 5 funkcje
+
+[Restricted capability justification – runFullTrust]
+Velivo Messenger is a classic desktop app (WPF, .NET 10) packaged as MSIX. runFullTrust is required because it is a standard desktop program: it shows a notification-area icon, starts with Windows through the package StartupTask (the user can turn it off), shows video calls in WebView2, and acts as an optional home server for chats away from home – it listens on TCP/UDP 41918–41919 on the local network and TCP 41920–41929 (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and may ask the user's own router to open the port through UPnP. It connects only to the user's own devices and contacts; there is no server of ours and no account. The only outside request is to api.ipify.org to learn the home's public IP address. Messages and files are encrypted between the users' devices. The app does not request administrator rights. Data is stored only on the device (package-private AppData).

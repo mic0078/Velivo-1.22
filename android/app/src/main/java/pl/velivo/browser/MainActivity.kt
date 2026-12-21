@@ -1,5 +1,6 @@
 package pl.velivo.browser
 
+import pl.velivo.komunikator.*
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -85,7 +86,22 @@ class MainActivity : Activity() {
     @Volatile private var blockedCount = 0
 
     private val home = "https://www.startpage.com/"
-    private val quickAccess by lazy { QuickAccess(this) }
+    private val quickAccess by lazy { QuickAccess(this).also { q -> q.onChange = { qaSendSoon() } } }
+    private val qaHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var qaSentHash = ""
+    // ⇄ Szybki Dostęp telefon → komputer: 3 s po ostatniej zmianie, tylko gdy dane inne niż ostatnio wysłane
+    private fun qaSendSoon() {
+        qaHandler.removeCallbacksAndMessages("qa")
+        qaHandler.postAtTime({
+            Thread {
+                runCatching {
+                    val zip = quickAccess.exportForComputer()
+                    val h = java.security.MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02x".format(it) }
+                    if (zip.isNotEmpty() && h != qaSentHash && lan.sendQuickAccess(zip) == "ok") qaSentHash = h
+                }
+            }.start()
+        }, "qa", android.os.SystemClock.uptimeMillis() + 3000)
+    }
     private val youtubeJs by lazy { assets.open("youtube.js").bufferedReader().use { it.readText() } }
     // bez zachęt „pobierz aplikację” (Startpage i inne) - ten sam skrypt co w Velivo na Windows
     private val noAppPromoJs by lazy { assets.open("velivo-bez-aplikacji.js").bufferedReader().use { it.readText() } }
@@ -94,6 +110,9 @@ class MainActivity : Activity() {
         setTheme(if (contrast) R.style.Velivo_Contrast else if (dark) R.style.Velivo_Dark else R.style.Velivo_Light)
         super.onCreate(savedInstanceState)
         catchCrashes()
+        // 💬 z aplikacją Komunikator Velivo ikona komunikatora przeglądarki znika (bez dwóch takich samych)
+        runCatching { packageManager.setComponentEnabledSetting(android.content.ComponentName(this, "pl.velivo.browser.KomunikatorStart"),
+            if (komApp) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, android.content.pm.PackageManager.DONT_KILL_APP) }
         Thread { runCatching { if (Tv.sources(passwords).isNotEmpty() || Jelly.conf(passwords) != null) Odswiezanie.plan(this) } }.start()   // nocne odświeżanie TV i biblioteki
         window.statusBarColor = BAR
         window.navigationBarColor = BAR
@@ -202,16 +221,26 @@ class MainActivity : Activity() {
         dropPrivateProfile() // resztki po poprzedniej sesji
         if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) sendSharedFile(intent)
         val link = intent?.dataString?.takeIf { intent?.action != Intent.ACTION_SEND }
+        if (BuildConfig.ODTWARZACZ) { playerHome(); return }   // 🎬 Velivo Odtwarzacz: zamiast kart strona startowa z filmami i TV
         if (!restoreTabs() && link == null) newTab(false, home)
         if (link != null) newTab(false, link)
     }
 
     // Kolory jak w Velivo na Windows; motyw: 0 = jak telefon, 1 = jasny, 2 = ciemny (domyślny), 3 = czarno-biały (wysoki kontrast).
     private val contrast by lazy { prefs.getInt("motyw", 2) == 3 }
+    // 4–12: kolorowe motywy jak w Velivo na Windows (Grafit, Granat, Nocny fiolet, Las, Ocean, Zachód słońca, Czerń OLED, Papier, Mgła): pasek, przyciski, tekst, pole
+    private val palettes = listOf(
+        arrayOf("#1F2328", "#2D333B", "#3B444F", "#E6EDF3", "#22272E"), arrayOf("#0B1A33", "#132A4D", "#1E3A66", "#E2E8F0", "#0E2140"),
+        arrayOf("#1E1033", "#2E1A4D", "#3E2766", "#EDE9FE", "#24143E"), arrayOf("#0F2A1D", "#17402C", "#215A3E", "#DCFCE7", "#123322"),
+        arrayOf("#062A33", "#0B3C48", "#145566", "#CFFAFE", "#08323D"), arrayOf("#3B1D2E", "#5A2A3D", "#7A3A50", "#FFE4E6", "#4A2333"),
+        arrayOf("#000000", "#0A0A0A", "#262626", "#F5F5F5", "#111111"), arrayOf("#EDE6D6", "#F8F3E7", "#E6DCC5", "#3B3326", "#FFFCF5"),
+        arrayOf("#D5DCE4", "#E8EDF2", "#CBD5E1", "#1E293B", "#FFFFFF"))
+    private val pal by lazy { palettes.getOrNull(prefs.getInt("motyw", 2) - 4) }
+    private fun pc(i: Int, def: Int) = pal?.let { Color.parseColor(it[i]) } ?: def
     private val dark by lazy {
         when (prefs.getInt("motyw", 2)) {   // domyślnie ciemny Velivo
-            1 -> false
-            2, 3 -> true
+            1, 11, 12 -> false
+            in 2..10 -> true
             else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
     }
@@ -224,12 +253,12 @@ class MainActivity : Activity() {
     // Kolory Velivo z ikony: fiolet -> turkus. Tła paskow i przyciskow w odcieniach fioletu Velivo (nie szare).
     private val BRAND1 by lazy { if (contrast) Color.BLACK else Color.parseColor("#6D3FDB") }
     private val BRAND2 by lazy { if (contrast) Color.WHITE else Color.parseColor("#2BA9D8") }
-    private val BAR by lazy { c("#EEE9FB", "#1B1733") }
-    private val TEXT by lazy { c("#2A2150", "#ECE8FF") }
-    private val FIELD by lazy { c("#FFFFFF", "#120F24") }
-    private val GRAY_BG by lazy { c("#E2DBF7", "#2A2450") }
+    private val BAR by lazy { pc(0, c("#EEE9FB", "#1B1733")) }
+    private val TEXT by lazy { pc(3, c("#2A2150", "#ECE8FF")) }
+    private val FIELD by lazy { pc(4, c("#FFFFFF", "#120F24")) }
+    private val GRAY_BG by lazy { pc(1, c("#E2DBF7", "#2A2450")) }
     private val BLUE by lazy { c("#4A2FB8", "#B3A6FF") }
-    private val BLUE_BG by lazy { c("#E4DDFB", "#2E2768") }
+    private val BLUE_BG by lazy { pc(2, c("#E4DDFB", "#2E2768")) }
     private val GREEN by lazy { c("#15803D", "#86EFAC") }
     private val GREEN_BG by lazy { c("#DCFCE7", "#14532D") }
     private val ORANGE by lazy { c("#C2410C", "#FDBA74") }
@@ -659,6 +688,9 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
         // Strony bez własnego ciemnego wyglądu przyciemniane automatycznie w trybie ciemnym.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(w.settings, true)
+        // 🔑 klucze sprzętowe (YubiKey USB/NFC) i klucze dostępu na stronach (WebAuthn) - jak w przeglądarce; bez tego strony nie dają wyboru klucza
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION))
+            WebSettingsCompat.setWebAuthenticationSupport(w.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER)
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, false)
         // Reklamy na YouTube: skrypt uruchamiany przed stroną (tylko na domenach YouTube).
         // wersje "pelna" i "sklepyt" - w ostrożnej wersji sklepowej bez skryptu YouTube
@@ -666,13 +698,19 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
             WebViewCompat.addDocumentStartJavaScript(w, youtubeJs, YOUTUBE_ORIGINS)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             runCatching { WebViewCompat.addDocumentStartJavaScript(w, noAppPromoJs, setOf("*")) }
+        // 🔑 logowanie kluczem sprzętowym na stronach (Google, Microsoft, bank) - Velivo samo rozmawia z kluczem; adres strony od WebView, nie od strony
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) runCatching {
+            WebViewCompat.addWebMessageListener(w, "VelivoKlucz", setOf("*")) { _, msg, origin, main, reply ->
+                pl.velivo.komunikator.KluczStrony.request(this, msg.data ?: "", origin.toString(), main) { reply.postMessage(it) } }
+            WebViewCompat.addDocumentStartJavaScript(w, pl.velivo.komunikator.KluczStrony.JS, setOf("*"))
+        }
         val quiet = priv || bank
         if (!quiet) w.addJavascriptInterface(PasswordBridge(w), "VelivoHasla")
         if (!quiet) quickAccess.attach(w)
         w.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 if (req.url.host == QuickAccess.HOST) return if (quiet) null else quickAccess.serve(req.url)
-                if (prefs.getBoolean("adblock", true) && !siteAllowed(pageHost[view]) && isBlocked(req.url)) {
+                if (prefs.getBoolean("adblock", true) && !siteAllowed(pageHost[view]) && pageHost[view]?.endsWith("youtube.com") != true && isBlocked(req.url)) {   // YouTube: reklamy usuwa youtube.js; zablokowane adresy reklam/statystyk odtwarzacz czekał do upływu czasu - film startował długo
                     blockedCount++
                     req.url.host?.let { h -> pageBlocked[view]?.merge(Ochrona.regDomain(h), 1, Int::plus) }
                     return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
@@ -695,7 +733,7 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
                 }
                 if (u.scheme != "http" && u.scheme != "https") return
                 val fake = if (host in protectionAllowed) null else Ochrona.checkLookalike(host, vaultDomains)
-                if (fake != null) { view.stopLoading(); warnLookalike(view, url, host, fake) }
+                if (fake != null) { view.stopLoading(); if (view === web()) warnLookalike(view, url, host, fake) }   // karta w tle (reklama, przekierowanie) - zatrzymana po cichu, bez okna nad komunikatorem
             }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val s = req.url.scheme ?: return false
@@ -732,6 +770,7 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
                 if (!quiet && !qa) addHistory(view.title ?: url, url)
                 if (bank) bankUsed = System.currentTimeMillis()
                 applyHidden(view, url)
+                if (!qa) for (ms in longArrayOf(800, 4000)) view.postDelayed({ if (view.url == url) checkScare(view, url) }, ms)
             }
         }
         // Przytrzymanie palca na reklamie / pustym polu (bez tekstu i linku) - Velivo samo proponuje usunięcie.
@@ -754,6 +793,7 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
         zoomDet.isQuickScaleEnabled = false   // podwójne stuknięcie i przeciągnięcie to zwykłe przewijanie, nie powiększanie
         w.setOnTouchListener { _, e ->
             if (e.action == android.view.MotionEvent.ACTION_DOWN) { touchX = e.x; touchY = e.y }
+            if (e.action == android.view.MotionEvent.ACTION_UP) lastTap = android.os.SystemClock.uptimeMillis()   // pobieranie bez stuknięcia = strona sama
             zoomDet.onTouchEvent(e)
             // w trybie pulpitu zostaje zwykłe powiększanie całej strony
             e.pointerCount > 1 && tabs.firstOrNull { it.web == w }?.desktop != true
@@ -785,6 +825,14 @@ window.__vSen=setInterval(function(){var c=document.querySelector('video');if(lo
             // aplikacja spoza Sklepu Play - najczęstszy sposób oszustów na przejęcie telefonu
             if (name.endsWith(".apk", true)) {
                 AlertDialog.Builder(this).setTitle(R.string.apk_title).setMessage(getString(R.string.apk_warn, Uri.parse(dUrl).host ?: ""))
+                    .setPositiveButton(R.string.apk_cancel, null)
+                    .setNegativeButton(R.string.apk_anyway) { _, _ -> startDownload(dUrl, ua, name, mime, quiet) }
+                    .show()
+                return@setDownloadListener
+            }
+            // strona sama zaczęła pobieranie (bez stuknięcia) - tak oszuści wciskają „PDF” po fałszywym alarmie o wirusie
+            if (android.os.SystemClock.uptimeMillis() - lastTap > 5000) {
+                AlertDialog.Builder(this).setTitle(R.string.autodl_title).setMessage(getString(R.string.autodl_warn, Uri.parse(dUrl).host ?: "", name))
                     .setPositiveButton(R.string.apk_cancel, null)
                     .setNegativeButton(R.string.apk_anyway) { _, _ -> startDownload(dUrl, ua, name, mime, quiet) }
                     .show()
@@ -882,6 +930,24 @@ window.__vZwin.observe(d.documentElement,{childList:true,subtree:true});zwin();}
                 view.loadUrl(url)
             }
             .show()
+    }
+
+    // 🦠 fałszywy alarm „telefon zainfekowany / wirus – pobierz, zainstaluj, wyczyść” (oszustwo z reklam): czerwone ostrzeżenie i powrót
+    @Volatile private var lastTap = 0L
+    private val scareShown = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val scareRx = Regex("(telefon|urządzeni|system|android|smartfon|phone|device)[^.!?\\n]{0,60}(zainfekowan|zawirusowan|wirus|infected|virus|malware|hacked|zhakowan)|(zainfekowan|zawirusowan|wirus|infected|virus|malware|zhakowan)[^.!?\\n]{0,60}(telefon|urządzeni|system|android|smartfon|phone|device)")
+    private val scareAct = Regex("pobierz|zainstaluj|usuń (teraz|wirus)|wyczyść|napraw|kliknij|download|install|remove now|clean|repair|scan now|skanuj")
+    private fun checkScare(view: WebView, url: String) {
+        val host = Uri.parse(url).host?.lowercase() ?: return
+        if (host in scareShown || host in protectionAllowed) return
+        view.evaluateJavascript("(function(){var b=document.body;return b?(b.innerText||'').slice(0,5000):''})()") { r ->
+            val t = runCatching { org.json.JSONTokener(r).nextValue() as? String }.getOrNull()?.lowercase() ?: return@evaluateJavascript
+            if (!scareRx.containsMatchIn(t) || !scareAct.containsMatchIn(t) || !scareShown.add(host)) return@evaluateJavascript
+            AlertDialog.Builder(this).setTitle(R.string.scare_title).setMessage(getString(R.string.scare_warn, host)).setCancelable(false)
+                .setPositiveButton(R.string.fake_back) { _, _ -> view.stopLoading(); if (view.canGoBack()) view.goBack() else view.loadUrl(home) }
+                .setNegativeButton(R.string.fake_trust) { _, _ -> prefs.edit().putStringSet("ochrona-dozwolone", protectionAllowed + host).apply() }
+                .show()
+        }
     }
 
     private fun askHttp(view: WebView, url: String, host: String) {
@@ -1451,16 +1517,22 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             42 -> pickP2pFiles()
             30 -> showTv()
             31 -> showLibrary()
+            45 -> showMojSerwer()
+            46 -> showContinueAll()
+            47 -> showFavAll()
+            48, 49 -> (prefs.getString("skrot-" + (id - 47), "") ?: "").let { a -> if (a.isEmpty() || !openShortcut(a)) pickShortcut(id - 47) }
             32 -> showMyFiles()
             33 -> showYtSongs()
             34 -> ytAddCurrent()
             35 -> askSleep()
+            44 -> { startLan(true); Pilot(this, lan, prefs, passwords).show() }   // 🎮 Velivo Pilot - sterowanie odtwarzaczem na komputerze
             36 -> askDefaultBrowser()
             37 -> AlertDialog.Builder(this).setTitle(R.string.default_player).setMessage(R.string.default_player_help)
                 .setPositiveButton(R.string.phone_videos) { _, _ -> showPhoneVideos() }.setNegativeButton(android.R.string.ok, null).show()
             38 -> showPhoneVideos()
             39 -> openKeyboardApp()
             40 -> showWallpaper()
+            43 -> getSharedPreferences("komunikator", MODE_PRIVATE).let { p -> pl.velivo.komunikator.Klucz.setup(this, p) { p.edit().putBoolean("blokada", true).apply() } }   // 🔐 klucz sprzętowy (wspólny z komunikatorem - klucz włącza też jego blokadę)
             23 -> showNotes()
             24 -> newNote()
             25 -> runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
@@ -1491,7 +1563,14 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         }
     }
 
-    private fun showMenu(@Suppress("UNUSED_PARAMETER") anchor: View) {
+    // 🎬 Velivo Odtwarzacz: ekran startowy = kafelki Filmy i TV (to samo menu co w przeglądarce, bez kart i stron)
+    private fun playerHome() {
+        chrome.forEach { it.visibility = View.GONE }; progress.visibility = View.GONE
+        pipBars = emptyList()
+        showMenu(frame, frame)
+    }
+
+    private fun showMenu(@Suppress("UNUSED_PARAMETER") anchor: View, embed: FrameLayout? = null) {
         val dlg = android.app.Dialog(this)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1508,13 +1587,13 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         head.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(40), dp(40)))
         head.addView(TextView(this).apply {
-            text = "Velivo"; textSize = 24f; setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(10), 0, 0, 0)
+            text = android.text.SpannableString(if (BuildConfig.ODTWARZACZ) "Velivo\n" + getString(R.string.app_name).removePrefix("Velivo ") else "Velivo\n© 2026 MichAel").apply { setSpan(android.text.style.RelativeSizeSpan(0.45f), 7, length, 0) }; textSize = 24f;   // autor pod nazwą setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(10), 0, 0, 0)
             // napis w gradiencie Velivo (fiolet -> turkus), jak pod ikona
             val w = paint.measureText("Velivo")
             if (contrast) setTextColor(Color.WHITE)
             else paint.shader = android.graphics.LinearGradient(dp(10).toFloat(), 0f, dp(10) + w, 0f, BRAND1, BRAND2, android.graphics.Shader.TileMode.CLAMP)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(TextView(this).apply {
+        if (!BuildConfig.ODTWARZACZ) head.addView(TextView(this).apply {
             text = "🛡 " + getString(R.string.blocked, blockedCount)
             textSize = 13f; setTextColor(GREEN); background = round(GREEN_BG); setPadding(dp(10), dp(5), dp(10), dp(5))
             // stuknięcie: panel prywatności tej strony
@@ -1523,7 +1602,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         })
         box.addView(head)
 
-        fun section(title: Int, items: List<Triple<String, Int, Int>>, toggles: Map<Int, Boolean> = emptyMap()) {
+        fun section(title: Int, items: List<Triple<String, Int, Int>>, toggles: Map<Int, Boolean> = emptyMap(), names: Map<Int, String> = emptyMap()) {
             box.addView(TextView(this).apply {
                 text = getString(title); textSize = 13f; setTextColor(c("#4F4380", "#A79FD0")); setPadding(dp(2), dp(14), 0, dp(6))
             })
@@ -1531,6 +1610,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             val grid = android.widget.GridLayout(this).apply { columnCount = if (uiScale >= 1.35f) 2 else 3 }
             for ((icon, label, id) in items) {
                 val on = toggles[id]
+                val empty = id in 48..49 && names[id] == null   // ＋ pusty kafelek skrótu - przerywana ramka
                 val primary = id == 1 || id == 14   // nowa karta, Szybki Dostep - gradient Velivo
                 val (fg, bg) = when {
                     primary -> Color.WHITE to BRAND1
@@ -1545,18 +1625,19 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = if (primary) brand(10) else round(bg)
+                    background = if (primary) brand(10) else if (empty) GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setStroke(dp(2), c("#8F8AC8", "#6F6AA8"), dp(6).toFloat(), dp(4).toFloat()) } else round(bg)
                     setPadding(dp(4), dp(10), dp(4), dp(10))
-                    contentDescription = getString(label)
-                    tooltipText = getString(label)
+                    contentDescription = names[id] ?: getString(label)
+                    tooltipText = names[id] ?: getString(label)
                     isClickable = true
                     foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60, 128, 128, 128)), null, round(Color.WHITE))
                     setOnClickListener { dlg.dismiss(); menuAction(id) }
+                    if (id in 48..49) setOnLongClickListener { dlg.dismiss(); pickShortcut(id - 47); true }
                 }
                 // jednakowe kafelki: ikona w stałym polu, napis zawsze w 2 liniach (dłuższy - mniejsza czcionka)
                 tile.addView(TextView(this).apply { text = icon; textSize = 24f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(34)))
                 tile.addView(TextView(this).apply {
-                    text = getString(label) + (if (on != null) " · " + getString(if (on) R.string.on else R.string.off) else "")
+                    text = (names[id] ?: getString(label)) + (if (on != null) " · " + getString(if (on) R.string.on else R.string.off) else "")
                     setTextColor(fg); gravity = Gravity.CENTER; setLines(2); ellipsize = TextUtils.TruncateAt.END
                     setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 }, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
@@ -1565,6 +1646,21 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                 ).apply { width = 0; height = dp(96); setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
             box.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (BuildConfig.ODTWARZACZ) {   // 🎬 tylko filmy i telewizja
+            section(R.string.menu_media, listOf(
+                Triple("📺", R.string.tv, 30), Triple("🗄", R.string.ms_title, 45), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
+                Triple("🎮", R.string.pilot, 44), Triple("🌙", R.string.sleep_title, 35), Triple("📱", R.string.phone_videos, 38),
+                Triple("▶", R.string.continue_all, 46), Triple("⭐", R.string.ms_fav, 47)))
+            val sk = (1..2).map { n -> shortcutOf(prefs.getString("skrot-$n", "") ?: "") }
+            section(R.string.menu_settings, listOf(
+                Triple("💻", R.string.lan_sync, 13), Triple("🌓", R.string.theme, 11), Triple("🌐", R.string.language, 22), Triple("▶", R.string.default_player, 37),
+                Triple(sk[0]?.first ?: "＋", R.string.shortcut_empty, 48), Triple(sk[1]?.first ?: "＋", R.string.shortcut_empty, 49)),
+                names = listOfNotNull(sk[0]?.let { 48 to it.second }, sk[1]?.let { 49 to it.second }).toMap())
+            val sv = ScrollView(this).apply { addView(box) }
+            embed?.removeAllViews(); embed?.addView(sv, FrameLayout.LayoutParams(-1, -1))
+            if (embed == null) { dlg.setContentView(PinchFrame(sv) { dlg.dismiss() }); dlg.window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); setLayout(-1, -2); setGravity(Gravity.BOTTOM) }; dlg.show() }
+            return
         }
         // po 3 w rzędzie, pełne rzędy: karty, ta strona, moje, ustawienia
         section(R.string.menu_tabs, listOf(
@@ -1576,8 +1672,8 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             Triple(if (tts?.isSpeaking == true) "⏹" else "🔊", if (tts?.isSpeaking == true) R.string.stop_reading else R.string.read_aloud, 19),
             Triple("🎯", R.string.hide_element, 20), Triple("➕", R.string.add_bookmark, 3), Triple("✍", R.string.fill_password, 15)))
         section(R.string.menu_media, listOf(
-            Triple("📺", R.string.tv, 30), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
-            Triple("🎵", R.string.yt_my_songs, 33), Triple("⭐", R.string.yt_add, 34), Triple("🌙", R.string.sleep_title, 35)))
+            Triple("📺", R.string.tv, 30), Triple("🗄", R.string.ms_title, 45), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
+            Triple("🎵", R.string.yt_my_songs, 33), Triple("⭐", R.string.yt_add, 34), Triple("🌙", R.string.sleep_title, 35), Triple("🎮", R.string.pilot, 44)))
         section(R.string.menu_mine, listOf(
             Triple("🔖", R.string.bookmarks, 4), Triple("🕘", R.string.history, 5), Triple("🔑", R.string.passwords, 9),
             Triple("🗒", R.string.notes, 23), Triple("📝", R.string.note_new, 24), Triple("📥", R.string.downloads, 25),
@@ -1585,7 +1681,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         section(R.string.menu_settings, listOf(
             Triple("🛡", R.string.adblock, 7), Triple("🎵", R.string.background_play, 12), Triple("🌓", R.string.theme, 11),
             Triple("💻", R.string.lan_sync, 13), Triple("🌐", R.string.language, 22), Triple("🧹", R.string.clear_history, 6),
-            Triple("🧭", R.string.default_browser, 36), Triple("▶", R.string.default_player, 37), Triple("📱", R.string.phone_videos, 38), Triple("⌨", R.string.kb_menu, 39), Triple("🎨", R.string.wallpaper, 40)),
+            Triple("🧭", R.string.default_browser, 36), Triple("▶", R.string.default_player, 37), Triple("📱", R.string.phone_videos, 38), Triple("⌨", R.string.kb_menu, 39), Triple("🎨", R.string.wallpaper, 40), Triple("🔐", R.string.hw_key, 43)),
             mapOf(7 to prefs.getBoolean("adblock", true), 12 to prefs.getBoolean("tlo", true)))
         // na samym dole menu też płaski pasek YouTube (przytrzymanie: wyłącznik czasowy i pobudka)
         box.addView(TextView(this).apply {
@@ -1990,7 +2086,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     private class MRow(val title: String, val sub: String, val image: String?, val headers: Map<String, String> = emptyMap(), var star: Boolean? = null, val tag: Any? = null)
 
     // małe obrazki (logo kanałów, plakaty): w tle, w pamięci podręcznej
-    private val imgCache = android.util.LruCache<String, Bitmap>(120)
+    internal val imgCache = android.util.LruCache<String, Bitmap>(300)   // wspólna z Pilotem - te same logo i plakaty nie są pobierane drugi raz
     private val imgPool by lazy { java.util.concurrent.Executors.newFixedThreadPool(3) }
     private fun loadImage(iv: ImageView, url: String?, headers: Map<String, String>) {
         iv.tag = url; iv.setImageDrawable(null)
@@ -1998,6 +2094,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         imgCache.get(url)?.let { iv.setImageBitmap(it); return }
         imgPool.execute {
             val bmp = runCatching {
+                if (url.startsWith("ms:")) return@runCatching url.substring(3).split('/', limit = 2).let { p -> MojSerwer.bytes(MojSerwer.servers[p[0].toInt()], "/p/" + p[1]) }.let { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }   // 🎞 plakat z mojego serwera (szyfrowane)
                 val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 10000
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
@@ -2340,7 +2437,12 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     }
 
     // 📲 Filmy i TV z komputera bez parowania: komputer pyta właściciela i pokazuje kod; telefon potem pyta o zapis
+    // 🏠 adres w sieci domowej (prywatny IP, .local) - inaczej 🌍 internet
+    private fun homeAddr(u: String) = runCatching { android.net.Uri.parse(u).host.orEmpty() }.getOrDefault("").let { h ->
+        h.startsWith("192.168.") || h.startsWith("10.") || Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(h) || h.startsWith("169.254.") || h.endsWith(".local") || h == "localhost" }
+    private var mediaAskTvAt = 0L   // 📲 prośba o Filmy i TV z ekranu Telewizji - przy odbiorze Jellyfin domyślnie odznaczony
     private fun askComputerMedia() {
+        mediaAskTvAt = System.currentTimeMillis()
         val temp = !prefs.getBoolean("lan", false)
         startLan(force = true)   // telefon bez synchronizacji (np. mamy) - sieć tylko na czas prośby
         lan.askMedia()
@@ -2356,7 +2458,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         is java.net.ConnectException -> "brak połączenia z serwerem"
         is javax.net.ssl.SSLException -> "błąd https"
         is SecurityException -> "brak dostępu do pliku – dodaj go ponownie"
-        is java.io.FileNotFoundException -> "nie ma pliku"
+        is java.io.FileNotFoundException -> if (e.message?.startsWith("404 ") == true) "serwer odpowiedział 404 na " + e.message!!.substring(4) else "nie ma pliku"
         else -> (e.message ?: e.javaClass.simpleName).take(80)
     }
 
@@ -2388,8 +2490,14 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // ---------- 🎬 Biblioteka (Jellyfin) ----------
     // 🏠 w sieci domowej - adres domowy od razu; 🌍 poza domem - adres internetowy po zgodzie (raz albo zawsze)
-    private fun showLibrary() {
-        val c = Jelly.conf(passwords) ?: return setupJellyfin { showLibrary() }
+    private fun showLibrary(czekal: Boolean = false) {
+        // 🎬 adres i klucz Jellyfin sam z komputera (sparowany telefon, Velivo / Odtwarzacz na komputerze) - bez wpisywania; przyjdą w tle
+        if (!czekal) startLan(true)   // jak Pilot - sieć domowa z komputerem
+        val prosba = !czekal && lan.sendPilot("*", "media")
+        val c = Jelly.conf(passwords) ?: run {
+            if (prosba) { toast(getString(R.string.jf_from_pc)); idle.postDelayed({ showLibrary(true) }, 4000); return }
+            return setupJellyfin { showLibrary() }
+        }
         Thread {
             val home = Jelly.homeReachable(c)
             runOnUiThread {
@@ -2406,9 +2514,24 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         }.start()
     }
 
+    // 🔁 zmiana sieci (Wi-Fi ↔ dane) przy otwartej bibliotece - wczytanie od nowa pod właściwym adresem (najwyżej co 3 s)
+    private var jfNetChanged: (() -> Unit)? = null
+    private var jfNetAt = 0L
+    private val jfNetCb by lazy {
+        object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) = jfNetPing()
+            override fun onLost(network: android.net.Network) = jfNetPing()
+        }.also { cb -> runCatching { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(cb) } }
+    }
+    private fun jfNetPing() {
+        val now = System.currentTimeMillis(); if (now - jfNetAt < 3000) return; jfNetAt = now
+        window.decorView.postDelayed({ jfNetChanged?.invoke() }, 1500)   // chwila na ustalenie się nowej sieci
+    }
+
     private fun openLibrary() {
+        jfNetCb
         val c = Jelly.conf(passwords) ?: return
-        val hdr = mapOf("X-Emby-Token" to c.key)
+        val hdr = mapOf("X-Emby-Token" to c.key, "Authorization" to "MediaBrowser Token=\"" + c.key + "\"")
         var mode = prefs.getInt("jf-widok2", 1)   // 0 oglądane dalej, 1 filmy (domyślnie - cała biblioteka od razu), 2 seriale
         var lib = listOf<Jelly.Item>(); var resume = listOf<Jelly.Item>()
         lateinit var scr: MediaScreen
@@ -2421,9 +2544,17 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         val names = listOf(getString(R.string.jf_resume), getString(R.string.jf_movies), getString(R.string.jf_series))
         fun count(m: Int) = when (m) { 0 -> resume.size; 1 -> lib.count { it.type != "Series" }; else -> lib.count { it.type == "Series" } }
         val titles = object : AbstractList<String>() { override val size = 3; override fun get(index: Int) = names[index] + " (" + count(index) + ")" }
-        fun item(it: Jelly.Item) = PlayerActivity.Item(if (it.series.isNotEmpty()) it.series + " – " + it.name else it.name, Jelly.stream(c, it.id), "jf-" + it.id, hdr, it.id)
-        scr = MediaScreen("🎬 " + getString(R.string.jf_library), "jf", listOf(getString(R.string.sort_az), getString(R.string.sort_newest), getString(R.string.jf_sort_year)),
-            sorter = { l, s -> when (s) { 0 -> l.sortedBy { it.title.lowercase() }; 1 -> l.sortedByDescending { (it.tag as Jelly.Item).added }; else -> l.sortedByDescending { (it.tag as Jelly.Item).year } } },
+        // ▶ kontynuacja: miejsce z Jellyfin (np. oglądane na komputerze), gdy telefon nie pamięta własnego
+        fun item(it: Jelly.Item): PlayerActivity.Item {
+            val pp = getSharedPreferences("filmy", MODE_PRIVATE)
+            if (it.posTicks > 0 && !pp.contains("jf-" + it.id)) pp.edit().putFloat("jf-" + it.id, it.posTicks / 10_000_000f).apply()
+            return PlayerActivity.Item(if (it.series.isNotEmpty()) it.series + " – " + it.name else it.name, Jelly.stream(c, it.id), "jf-" + it.id, hdr, it.id)
+        }
+        scr = MediaScreen("🎬 " + getString(R.string.jf_library), "jf", listOf(getString(R.string.sort_az), getString(R.string.sort_newest), getString(R.string.jf_sort_year), getString(R.string.jf_sort_last), getString(R.string.jf_sort_oldest)),
+            sorter = { l, s -> when (s) { 0 -> l.sortedBy { it.title.lowercase() }; 1 -> l.sortedByDescending { (it.tag as Jelly.Item).added }; 2 -> l.sortedByDescending { (it.tag as Jelly.Item).year }
+                // 🕘 ostatnio oglądane: tylko filmy już oglądane (najnowszy / najstarszy seans na górze)
+                3 -> l.filter { (it.tag as Jelly.Item).last.isNotEmpty() }.sortedByDescending { (it.tag as Jelly.Item).last }
+                else -> l.filter { (it.tag as Jelly.Item).last.isNotEmpty() }.sortedBy { (it.tag as Jelly.Item).last } } },
             onOpen = { r, shownRows ->
                 val it = r.tag as Jelly.Item
                 if (it.type == "Series") showEpisodes(c, it)
@@ -2445,21 +2576,135 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             val cache = Jelly.cached(this, passwords)
             if (cache != null) { lib = cache.first; resume = cache.second; scr.setRows(rows(), titles[mode]) } else scr.setRows(emptyList(), getString(R.string.tv_loading))
             Thread {
-                val ok = runCatching { Jelly.refresh(this, passwords, c).let { lib = it.first; resume = it.second } }.isSuccess
-                runOnUiThread { scr.setRows(rows(), titles[mode] + if (!ok && cache == null) " · " + getString(R.string.jf_error) else "") }
+                Jelly.decide(c, true)   // sieć mogła się zmienić (Wi-Fi ↔ dane) - adres i plakaty od nowa
+                val r = runCatching { Jelly.refresh(this, passwords, c).let { lib = it.first; resume = it.second } }
+                runOnUiThread {
+                    scr.setRows(rows(), titles[mode] + if (r.isFailure && cache == null) " · " + getString(R.string.jf_error) else "")
+                    // błąd widoczny także przy zapisanej liście (wcześniej stara lista bez słowa) - powód i adres serwera
+                    r.exceptionOrNull()?.let { e -> toast(getString(R.string.jf_refresh_fail, (if (Jelly.conf(passwords)?.user.isNullOrEmpty()) getString(R.string.jf_no_user) else tvErr(e)), runCatching { Uri.parse(Jelly.base(c)).host + ":" + Uri.parse(Jelly.base(c)).port }.getOrDefault(""))) }
+                }
             }.start()
         }
         scr.addButton("☰", R.string.tv_filter) {
             AlertDialog.Builder(this).setSingleChoiceItems(titles.toTypedArray(), mode) { d, i -> mode = i; prefs.edit().putInt("jf-widok2", i).apply(); d.dismiss(); scr.setRows(rows(), titles[mode]) }.show()
         }
         scr.addButton("⟳", R.string.reload) { load() }
+        jfNetChanged = { load() }   // przełączenie dom ↔ internet przy otwartej bibliotece, samo
         scr.addButton("⚙", R.string.jf_settings) { setupJellyfin { load() } }
         scr.show()
         load()
     }
 
+    // 🎞 Mój serwer filmów (Velivo Serwer filmów) - w domu i przez internet: Kontynuuj, Ulubione, wszystkie; ✓ obejrzane i ❤ ulubione
+    // 🏠 wszystkie moje serwery filmów w domu (np. NUCBOX i komputer z Jellyfin) - kilka: wybór po nazwie komputera
+    private fun mojSerwerSzukaj(done: (Boolean) -> Unit) {
+        toast(getString(R.string.ms_szukam))
+        Thread { val r = runCatching { MojSerwer.loginLan(passwords, { lan.dowodSerwera(it) }, android.os.Build.MODEL) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (r.size < 2) { if (r.size == 1) prefs.edit().putInt("ms-wybrany", MojSerwer.list(passwords).indexOfFirst { it.fp == r[0].fp }.coerceAtLeast(0)).apply(); done(r.isNotEmpty()); return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle(R.string.ms_pick).setItems(r.map { "🗄 " + it.name }.toTypedArray()) { _, i ->
+                    prefs.edit().putInt("ms-wybrany", MojSerwer.list(passwords).indexOfFirst { it.fp == r[i].fp }.coerceAtLeast(0)).apply(); done(true) }
+                    .setOnCancelListener { done(true) }.show()
+            } }.start()
+    }
+
+    private fun showMojSerwer() {
+        val srv = MojSerwer.list(passwords); MojSerwer.servers = srv
+        if (srv.isEmpty()) {   // 🏠 najpierw sam: serwer w sieci domowej, bez hasła (telefon sparowany z komputerami); nie znalazł - okno logowania
+            mojSerwerSzukaj { ok -> if (ok) showMojSerwer() else mojSerwerLogin { showMojSerwer() } }
+            return
+        }
+        val idx = prefs.getInt("ms-wybrany", 0).coerceIn(0, srv.size - 1); val s = srv[idx]
+        var mode = prefs.getInt("ms-widok", 2)   // 0 kontynuuj, 1 ulubione, 2 wszystkie
+        var films = listOf<MojSerwer.Film>()
+        lateinit var scr: MediaScreen
+        fun dur(ms: Long) = if (ms > 0) (ms / 60000).let { m -> if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" } else ""
+        fun row(f: MojSerwer.Film) = MRow((if (f.fav) "❤ " else "") + (if (f.done) "✓ " else "") + f.title,
+            listOf(if (f.year > 0) f.year.toString() else "", dur(f.len), if (f.pos > 0 && f.len > 0 && !f.done) "▶ " + (f.pos * 100 / f.len) + "%" else "").filter { it.isNotEmpty() }.joinToString(" · ") +
+                if (f.overview.isNotEmpty()) "\n" + f.overview else "", if (f.poster) "ms:$idx/${f.id}" else null, emptyMap(), tag = f)
+        fun shown() = when (mode) { 0 -> films.filter { it.pos > 0 && !it.done && it.len > 0 }.sortedByDescending { it.last }; 1 -> films.filter { it.fav }; else -> films }
+        val names = listOf(getString(R.string.ms_continue), getString(R.string.ms_fav), getString(R.string.ms_all))
+        fun title() = "● " + s.name + " · " + names[mode] + " (" + shown().size + ")"
+        fun item(f: MojSerwer.Film): PlayerActivity.Item {
+            val pp = getSharedPreferences("filmy", MODE_PRIVATE); val k = "ms-$idx-" + f.id
+            if (f.pos > 0 && !f.done) pp.edit().putFloat(k, f.pos / 1000f).apply() else pp.edit().remove(k).apply()   // miejsce z serwera (np. oglądane na komputerze)
+            return PlayerActivity.Item(f.title, MojSerwer.url(idx, f.id), k)
+        }
+        scr = MediaScreen("🗄 " + getString(R.string.ms_title), "ms", listOf(getString(R.string.sort_az), getString(R.string.jf_sort_year), getString(R.string.jf_sort_last)),
+            sorter = { l, so -> if (mode == 0) l else when (so) { 0 -> l.sortedBy { (it.tag as MojSerwer.Film).title.lowercase() }; 1 -> l.sortedByDescending { (it.tag as MojSerwer.Film).year }; else -> l.sortedByDescending { (it.tag as MojSerwer.Film).last } } },
+            onOpen = { r, rows -> val l = rows.map { it.tag as MojSerwer.Film }; play(l.map { item(it) }, l.indexOf(r.tag), false) },
+            onLong = { r ->   // przytrzymanie: opis, ❤, ✓, od początku
+                val f = r.tag as MojSerwer.Film; val isFav = f.fav
+                val body = TextView(this).apply { text = listOf(if (f.year > 0) f.year.toString() else "", dur(f.len), f.genres).filter { it.isNotEmpty() }.joinToString(" · ") + "\n\n" + f.overview.ifEmpty { "—" }; textSize = 16f; setPadding(dp(22), dp(8), dp(22), dp(8)); setTextIsSelectable(true) }
+                val acts = listOf(getString(R.string.jf_play), getString(R.string.ms_from_start), if (isFav) "❤ " + getString(R.string.ms_fav_remove) else "♡ " + getString(R.string.ms_fav_add), if (f.done) "↺ " + getString(R.string.ms_unwatched) else "✓ " + getString(R.string.ms_watched))
+                var ad: AlertDialog? = null
+                ad = AlertDialog.Builder(this).setTitle(f.title).setView(ScrollView(this).apply { addView(LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; addView(body)
+                    acts.forEachIndexed { i, a -> addView(TextView(this@MainActivity).apply { text = a; textSize = 17f; setPadding(dp(22), dp(12), dp(22), dp(12)); setOnClickListener {
+                        ad?.dismiss()
+                        when (i) {
+                            0 -> play(listOf(item(f)), 0, false)
+                            1 -> { f.pos = 0; play(listOf(item(f)), 0, false) }
+                            2 -> { f.fav = !isFav; MojSerwer.favourite(s, f.id, f.fav) }   // ❤ wspólne - zapisane na serwerze
+                            else -> { f.done = !f.done; f.pos = 0; MojSerwer.progress(s, f.id, 0, f.len, f.done, !f.done) }
+                        }
+                        scr.setRows(shown().map { row(it) }, title()) } }) } }) })
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            })
+        fun load() {
+            scr.setRows(emptyList(), getString(R.string.tv_loading))
+            Thread {
+                val r = runCatching { MojSerwer.films(s) }
+                runOnUiThread { r.getOrNull()?.let { films = it }; scr.setRows(shown().map { row(it) }, if (r.isFailure) getString(R.string.ms_error, s.host + ":" + s.port) else title()) }
+            }.start()
+        }
+        scr.addButton("☰", R.string.tv_filter) {
+            AlertDialog.Builder(this).setSingleChoiceItems(names.toTypedArray(), mode) { d, i -> mode = i; prefs.edit().putInt("ms-widok", i).apply(); d.dismiss(); scr.setRows(shown().map { row(it) }, title()) }.show()
+        }
+        scr.addButton("⟳", R.string.reload) { load() }
+        // 🗄 wybór serwera (może być ich wiele, np. 20) - na wierzchu, nie w ⚙; inny serwer = ekran od nowa z jego filmami
+        fun wybierz(i: Int) { prefs.edit().putInt("ms-wybrany", i).apply(); scr.dlg.dismiss(); showMojSerwer() }
+        if (srv.size > 1) scr.addButton("🗄", R.string.ms_pick) {
+            val kol = srv.indices.sortedBy { srv[it].name.lowercase() }
+            AlertDialog.Builder(this).setTitle(R.string.ms_pick).setSingleChoiceItems(kol.map { "🗄 " + srv[it].name }.toTypedArray(), kol.indexOf(idx)) { d, k -> d.dismiss(); if (kol[k] != idx) wybierz(kol[k]) }.show()
+        }
+        scr.addButton("⚙", R.string.ms_settings) {
+            val opts = srv.map { (if (it == s) "● " else "") + it.name + " (" + it.host + ")" } + ("🔍 " + getString(R.string.ms_find_home)) + ("➕ " + getString(R.string.ms_add)) + ("🗑 " + getString(R.string.ms_forget))
+            AlertDialog.Builder(this).setItems(opts.toTypedArray()) { _, i ->
+                when {
+                    i < srv.size -> if (i != idx) wybierz(i)
+                    i == srv.size -> mojSerwerSzukaj { ok -> if (ok) showMojSerwer() else toast(getString(R.string.ms_none_home)) }
+                    i == srv.size + 1 -> mojSerwerLogin { showMojSerwer() }
+                    else -> { MojSerwer.save(passwords, srv.filter { it != s }); toast(getString(R.string.ms_forgot)); prefs.edit().putInt("ms-wybrany", 0).apply(); scr.dlg.dismiss(); showMojSerwer() }
+                }
+            }.show()
+        }
+        scr.show()
+        load()
+    }
+
+    // logowanie do mojego serwera: adres (w domu albo adres domu z portem 41940) i hasło z okna Velivo Serwer filmów
+    private fun mojSerwerLogin(done: () -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        box.addView(TextView(this).apply { text = getString(R.string.ms_login_help); textSize = 14f })
+        val adr = EditText(this).apply { hint = "moj-dom.ddns.net:41940"; setSingleLine(); setText(MojSerwer.list(passwords).lastOrNull()?.let { it.host + ":" + it.port } ?: "") }
+        val pas = EditText(this).apply { hint = getString(R.string.ms_password); setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val usr = EditText(this).apply { hint = getString(R.string.ms_user); setSingleLine() }
+        box.addView(adr); box.addView(usr); box.addView(pas)
+        AlertDialog.Builder(this).setTitle("🗄 " + getString(R.string.ms_title)).setView(box)
+            .setPositiveButton(R.string.ms_connect) { _, _ ->
+                toast(getString(R.string.ms_connecting))
+                Thread {
+                    val r = runCatching { MojSerwer.login(passwords, adr.text.toString(), usr.text.toString(), pas.text.toString(), android.os.Build.MODEL) }
+                    runOnUiThread {
+                        r.onSuccess { prefs.edit().putInt("ms-wybrany", MojSerwer.list(passwords).indexOfFirst { s -> s.name == it.name }.coerceAtLeast(0)).apply(); done() }
+                        r.onFailure { e -> toast(if (e.message?.contains("403") == true) getString(R.string.ms_bad_pass2) else getString(R.string.ms_no_conn) + " " + (e.message ?: "")) }
+                    }
+                }.start()
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun showEpisodes(c: Jelly.Conf, series: Jelly.Item) {
-        val hdr = mapOf("X-Emby-Token" to c.key)
+        val hdr = mapOf("X-Emby-Token" to c.key, "Authorization" to "MediaBrowser Token=\"" + c.key + "\"")
         lateinit var scr: MediaScreen
         scr = MediaScreen("📺 " + series.name, "jf-odc", listOf(getString(R.string.tv_sort_list), getString(R.string.sort_az)),
             sorter = { l, s -> if (s == 1) l.sortedBy { it.title.lowercase() } else l },
@@ -2483,9 +2728,9 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             val found = Jelly.discover()
             runOnUiThread {
                 val cur = Jelly.conf(passwords)
-                val labels = found.map { "🎬 " + it.second + "\n" + it.first } + getString(R.string.jf_manual) +
+                val labels = found.map { "🎬 " + it.second + "\n" + it.first } + getString(R.string.jf_manual) + getString(R.string.jf_key_file) +
                     (if (cur != null) listOf("🌍 " + getString(R.string.jf_net_addr) + (if (cur.net.isNotEmpty()) "\n" + cur.net else ""), getString(R.string.jf_forget)) else emptyList())
-                AlertDialog.Builder(this).setTitle(if (found.isEmpty()) getString(R.string.jf_none_found) else getString(R.string.jf_settings))
+                AlertDialog.Builder(this).setTitle(if (found.isEmpty() && cur == null) getString(R.string.jf_none_found) else getString(R.string.jf_settings))
                     .setItems(labels.toTypedArray()) { _, i ->
                         when {
                             i < found.size -> jellyfinUser(found[i].first, done)
@@ -2499,7 +2744,20 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                                         jellyfinUser(u, done)
                                     }.setNegativeButton(android.R.string.cancel, null).show()
                             }
-                            cur != null && i == found.size + 1 -> {   // adres poza domem (internet), np. http://mojdom.ddns.net:8097
+                            i == found.size + 1 -> pickDocuments(arrayOf("text/plain"), false) { uris ->   // 📂 klucz API z pliku api.txt (jak na Windows) - bez przepisywania
+                                val text = uris.firstOrNull()?.let { u -> runCatching { contentResolver.openInputStream(u)!!.use { s -> String(s.readBytes().take(65536).toByteArray(), Charsets.UTF_8) } }.getOrNull() } ?: return@pickDocuments
+                                val key = Regex("\\b[0-9a-fA-F]{32}\\b").find(text)?.value?.lowercase()   // klucz Jellyfin: 32 znaki szesnastkowe
+                                if (key == null) { toast(getString(R.string.jf_key_none)); return@pickDocuments }
+                                // adresy z pliku: 🏠 domowy (192.168…) i 🌍 internetowy (poza domem, np. http://mojdom.ddns.net:8097) - oba naraz;
+                                // brak w pliku - obecny albo serwer znaleziony w sieci domowej
+                                val urls = Regex("https?://[^\\s\"'<>]+").findAll(text).map { it.value.trimEnd('/', ',', ';') }.toList()
+                                val fHome = urls.firstOrNull { homeAddr(it) }; val fNet = urls.firstOrNull { !homeAddr(it) }
+                                val url = (fHome ?: fNet ?: cur?.url ?: found.firstOrNull()?.first)?.trimEnd('/')
+                                if (url == null) { toast(getString(R.string.jf_key_no_url)); return@pickDocuments }
+                                Jelly.save(passwords, Jelly.Conf(url, key, "", if (fNet != null && fNet != url) fNet else cur?.net.orEmpty())); toast(getString(R.string.jf_key_loaded))
+                                setupJellyfinUser(); done()
+                            }
+                            cur != null && i == found.size + 2 -> {   // adres poza domem (internet), np. http://mojdom.ddns.net:8097
                                 val net = EditText(this).apply { setSingleLine(); setText(cur.net); hint = "http://mojdom.ddns.net:8097"; inputType = EditorInfo.TYPE_TEXT_VARIATION_URI }
                                 AlertDialog.Builder(this).setTitle("🌍 " + getString(R.string.jf_net_addr)).setMessage(R.string.jf_net_info)
                                     .setView(LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(net, LinearLayout.LayoutParams(-1, -2)) })
@@ -2666,6 +2924,79 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    // ⚙ skróty Androida w Odtwarzaczu (tylko telefon): ekran ustawień systemu albo inna aplikacja; zapis "skrot-1/2" = akcja albo "app:pakiet"
+    private val shortcutActions by lazy { listOf(
+        Triple("🔵", R.string.sc_bluetooth, android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), Triple("📡", R.string.sc_cast, android.provider.Settings.ACTION_CAST_SETTINGS),
+        Triple("🔊", R.string.sc_sound, android.provider.Settings.ACTION_SOUND_SETTINGS), Triple("📶", R.string.sc_wifi, android.provider.Settings.ACTION_WIFI_SETTINGS),
+        Triple("🌙", R.string.sc_dnd, "android.settings.ZEN_MODE_SETTINGS"), Triple("🔋", R.string.sc_battery, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+
+    private fun shortcutOf(a: String): Pair<String, String>? = when {
+        a.isEmpty() -> null
+        a.startsWith("app:") -> runCatching { "📲" to packageManager.getApplicationLabel(packageManager.getApplicationInfo(a.substring(4), 0)).toString() }.getOrNull()
+        else -> shortcutActions.firstOrNull { it.third == a }?.let { it.first to getString(it.second) }
+    }
+
+    private fun openShortcut(a: String): Boolean {
+        val i = (if (a.startsWith("app:")) packageManager.getLaunchIntentForPackage(a.substring(4)) else Intent(a)) ?: return false   // aplikacja odinstalowana - wybór od nowa
+        return runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    private fun pickShortcut(n: Int) {
+        val cur = prefs.getString("skrot-$n", "") ?: ""
+        val opts = shortcutActions.map { it.first + "  " + getString(it.second) } + ("📲  " + getString(R.string.sc_app)) + (if (cur.isNotEmpty()) listOf("✕  " + getString(R.string.sc_remove)) else emptyList())
+        fun save(v: String) { prefs.edit().putString("skrot-$n", v).apply(); playerHome() }
+        AlertDialog.Builder(this).setTitle(R.string.shortcut_title).setItems(opts.toTypedArray()) { _, i ->
+            when {
+                i < shortcutActions.size -> save(shortcutActions[i].third)
+                i == shortcutActions.size -> {
+                    val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                        .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }.filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+                    AlertDialog.Builder(this).setTitle(R.string.sc_app).setItems(apps.map { it.second }.toTypedArray()) { _, k -> save("app:" + apps[k].first) }.show()
+                }
+                else -> save("")
+            }
+        }.show()
+    }
+
+    // ▶ Oglądaj dalej - przerwane filmy z Moich filmów, Jellyfin (zapis z telefonu) i Mojego serwera w jednym miejscu
+    // ⭐ Ulubione - ulubione kanały TV i ulubione filmy Mojego serwera (te same co na komputerze)
+    private fun showContinueAll() = showMixed("▶ " + getString(R.string.continue_all), "dalej") { add ->
+        val pp = getSharedPreferences("filmy", MODE_PRIVATE)
+        val a = myFiles()
+        for (i in 0 until a.length()) a.getJSONObject(i).let { o -> val k = "moje-" + o.optString("u").hashCode(); val p = pp.getFloat(k, 0f)
+            if (p > 15f) add(MRow(o.optString("n"), "🎞 " + getString(R.string.my_films) + " · ▶ " + (p.toInt() / 60) + " min", null, tag = PlayerActivity.Item(o.optString("n"), o.optString("u"), k) to false)) }
+        Jelly.conf(passwords)?.let { c -> Jelly.decide(c, true); val hdr = mapOf("X-Emby-Token" to c.key, "Authorization" to "MediaBrowser Token=\"" + c.key + "\"")
+            Jelly.cached(this, passwords)?.second?.forEach { j -> if (j.posTicks > 0 && !pp.contains("jf-" + j.id)) pp.edit().putFloat("jf-" + j.id, j.posTicks / 10_000_000f).apply()
+                val t = if (j.series.isNotEmpty()) j.series + " – " + j.name else j.name
+                add(MRow(t, "🎬 Jellyfin" + if (j.ticks > 0) " · ▶ " + (j.posTicks * 100 / j.ticks) + "%" else "", Jelly.image(c, j.id), hdr, tag = PlayerActivity.Item(t, Jelly.stream(c, j.id), "jf-" + j.id, hdr, j.id) to false)) } }
+        msEach { idx, s, f -> if (f.pos > 0 && !f.done && f.len > 0) { val k = "ms-$idx-" + f.id; pp.edit().putFloat(k, f.pos / 1000f).apply()
+            add(MRow(f.title, "🗄 " + s.name + " · ▶ " + (f.pos * 100 / f.len) + "%", if (f.poster) "ms:$idx/${f.id}" else null, tag = PlayerActivity.Item(f.title, MojSerwer.url(idx, f.id), k) to false)) } }
+    }
+
+    private fun showFavAll() = showMixed("⭐ " + getString(R.string.ms_fav), "ulub") { add ->
+        val fav = tvFavs()
+        if (fav.isNotEmpty()) Tv.sources(passwords).forEach { src -> runCatching { Tv.channels(this, passwords, src, false) }.getOrDefault(emptyList()).filter { it.key in fav }
+            .forEach { ch -> add(MRow(ch.name, "📺 " + getString(R.string.tv), ch.logo.ifEmpty { null }, tag = PlayerActivity.Item(ch.name, ch.url, ch.key, ch = ch) to true)) } }
+        msEach { idx, s, f -> if (f.fav) add(MRow(f.title, "🗄 " + s.name, if (f.poster) "ms:$idx/${f.id}" else null, tag = PlayerActivity.Item(f.title, MojSerwer.url(idx, f.id), "ms-$idx-" + f.id) to false)) }
+    }
+
+    // każdy mój serwer filmów (w tle, każdy osobno - wyłączony nie blokuje reszty)
+    private fun msEach(each: (Int, MojSerwer.Srv, MojSerwer.Film) -> Unit) {
+        val srv = MojSerwer.list(passwords); MojSerwer.servers = srv
+        srv.forEachIndexed { idx, s -> runCatching { MojSerwer.films(s) }.getOrNull()?.forEach { each(idx, s, it) } }
+    }
+
+    private fun showMixed(title: String, key: String, fill: ((MRow) -> Unit) -> Unit) {
+        val scr = MediaScreen(title, key, listOf(getString(R.string.sort_az)), sorter = { l, _ -> l },
+            onOpen = { r, _ -> val (item, live) = r.tag as Pair<*, *>; play(listOf(item as PlayerActivity.Item), 0, live == true) })
+        scr.show(); scr.setRows(emptyList(), getString(R.string.tv_loading))
+        Thread {
+            val rows = java.util.Collections.synchronizedList(mutableListOf<MRow>())
+            runCatching { fill { rows.add(it) } }
+            runOnUiThread { scr.setRows(rows.toList(), if (rows.isEmpty()) getString(R.string.mixed_empty) else "") }
+        }.start()
+    }
+
     private fun showMyFiles() {
         lateinit var scr: MediaScreen
         fun rows(): List<MRow> { val a = myFiles(); return (0 until a.length()).map { a.getJSONObject(it) }.map { MRow(it.optString("n"), java.text.DateFormat.getDateInstance().format(java.util.Date(it.optLong("t"))), null, tag = it) } }
@@ -2701,15 +3032,47 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     // ustawienia z Velivo na komputerze (Jellyfin, listy TV) - zawsze z pytaniem
     // code: Filmy i TV bez parowania - ten sam kod musi być na komputerze; Jellyfin bez klucza - logowanie swoim użytkownikiem
     // ask = false - z komunikatora w sieci domowej (zaufanie jak w domu); przez internet i bez parowania - zawsze z pytaniem
-    private fun receiveMediaConf(dev: String, jf: org.json.JSONObject?, tv: org.json.JSONArray?, code: String? = null, ask: Boolean = true) {
-        val n = tv?.length() ?: 0
-        val text = getString(R.string.media_conf_ask, dev, if (jf != null) "Jellyfin" else "—", n) + if (code != null) "\n\n" + getString(R.string.media_share_code, code) else ""
+    private fun receiveMediaConf(dev: String, jf: org.json.JSONObject?, tv: org.json.JSONArray?, code: String? = null) {
+        // jedno okno: każda lista TV i Jellyfin osobno, z rodzajem adresu (🏠 sieć domowa / 🌍 internet / 💻 z komputera) - zapisane tylko zaznaczone
+        // (wcześniej prośba z ekranu Telewizji zapisywała też Jellyfin i od razu się z nim łączyła); pokazujemy tylko serwer, nigdy adres listy z tokenem
+        fun home(u: String) = homeAddr(u)
+        fun where(u: String) = if (u.startsWith("velivo-pc:")) getString(R.string.media_pc_file)
+            else (if (home(u)) getString(R.string.media_home) else getString(R.string.media_net)) + ": " + runCatching { android.net.Uri.parse(u).host }.getOrNull().orEmpty()
+        val cur = Jelly.conf(passwords)
+        val jUrl = jf?.optString("url")?.trimEnd('/').orEmpty(); val jfKey = jf?.optString("key").orEmpty()
+        // 🎬 sam Jellyfin z komputera (telefon poprosił przy otwarciu) - zapis bez pytania; ten sam serwer i klucz - bez zmian (zostaje użytkownik i adres internetowy)
+        if ((tv?.length() ?: 0) == 0 && jUrl.isNotEmpty() && jfKey.isNotEmpty()) {
+            val u = Jelly.norm(jUrl)
+            when {
+                cur == null || cur.key != jfKey -> Jelly.save(passwords, Jelly.Conf(u, jfKey, ""))   // inny serwer albo klucz - użytkownik wybierze się sam (pierwszy z serwera)
+                Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u -> {}   // nic nowego
+                homeAddr(u) -> Jelly.save(passwords, Jelly.Conf(u, jfKey, cur.user, cur.net))   // ten sam serwer pod nowym adresem domowym
+                else -> Jelly.save(passwords, Jelly.Conf(cur.url, jfKey, cur.user, u))   // adres internetowy tego samego serwera
+            }
+            return
+        }
+        // Jellyfin: adres domowy i internetowy tego samego serwera łączone same (🏠 + 🌍), bez pytania
+        val jHome = home(jUrl)
+        val homeUrl = if (jHome || cur == null || !home(cur.url)) jUrl else cur.url
+        val netUrl = if (jHome) cur?.net.orEmpty() else if (homeUrl != jUrl) jUrl else ""
+        val items = mutableListOf<Pair<String, Boolean>>()   // napis, domyślnie zaznaczone
+        val fromTv = System.currentTimeMillis() - mediaAskTvAt < 10 * 60 * 1000L   // prośba z ekranu Telewizji - Jellyfin domyślnie odznaczony
+        val tvN = tv?.length() ?: 0
+        for (i in 0 until tvN) tv!!.getJSONObject(i).let { o -> items.add("📺 " + o.optString("name").ifEmpty { "TV" } + "\n" + where(o.optString("url")) to true) }
+        if (jUrl.isNotEmpty()) items.add(getString(R.string.media_jf) + "\n" + where(homeUrl) + (if (netUrl.isNotEmpty() && netUrl != homeUrl) "\n+ " + where(netUrl) else "") to !fromTv)
+        if (items.isEmpty()) return
+        val pick = BooleanArray(items.size) { items[it].second }
         fun apply() {
-                val jfKey = jf?.optString("key").orEmpty()
-                if (jf != null && jfKey.isNotEmpty()) Jelly.save(passwords, Jelly.Conf(jf.optString("url"), jfKey, "", jf.optString("net").ifEmpty { Jelly.conf(passwords)?.net.orEmpty() }))
-                if (tv != null) {
+                val jfOn = jUrl.isNotEmpty() && pick[items.size - 1]
+                if (jfOn) {
+                    if (jfKey.isNotEmpty()) { Jelly.save(passwords, Jelly.Conf(homeUrl, jfKey, "", netUrl)); setupJellyfinUser() }
+                    else if (cur != null && homeUrl == cur.url) Jelly.save(passwords, Jelly.Conf(cur.url, cur.key, cur.user, netUrl.ifEmpty { cur.net }))   // ten sam serwer - tylko dołączony adres internetowy
+                    else jellyfinUser(jUrl) {}   // bez klucza - logowanie swoim użytkownikiem
+                }
+                if (tvN > 0 && (0 until tvN).any { pick[it] }) {
                     val list = Tv.sources(passwords)
-                    for (i in 0 until tv.length()) { val o = tv.getJSONObject(i); val u = o.optString("url"); val m3u = o.optString("m3u")
+                    for (i in 0 until tvN) { if (!pick[i]) continue
+                        val o = tv!!.getJSONObject(i); val u = o.optString("url"); val m3u = o.optString("m3u")
                         if (u.startsWith("velivo-pc:") && m3u.isNotEmpty()) {   // lista z pliku na komputerze - treść zapisana zaszyfrowana
                             val src = list.firstOrNull { it.url == u } ?: Tv.Source(java.util.UUID.randomUUID().toString().replace("-", "").take(12), o.optString("name").ifEmpty { "TV" }, u, o.optString("epg")).also { list.add(it) }
                             Tv.importText(this, passwords, src, m3u)
@@ -2717,11 +3080,26 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                             list.add(Tv.Source(java.util.UUID.randomUUID().toString().replace("-", "").take(12), o.optString("name").ifEmpty { "TV" }, u, o.optString("epg"))) }
                     Tv.saveSources(passwords, list)
                 }
-                toast(getString(R.string.media_conf_saved))
-                if (jf != null) { if (jfKey.isNotEmpty()) setupJellyfinUser() else jellyfinUser(jf.optString("url").trimEnd('/')) {} }
+                if (pick.any { it }) toast(getString(R.string.media_conf_saved))
         }
-        if (!ask) { apply(); return }
-        AlertDialog.Builder(this).setTitle(R.string.media_conf_title).setMessage(text)
+        // tytuł w kilku wierszach - kod do porównania z komputerem zawsze widoczny w całości
+        val title = TextView(this).apply { text = getString(R.string.media_pick_title, dev) + if (code != null) "\n" + getString(R.string.media_share_code, code) else ""; textSize = 18f; setPadding(dp(24), dp(20), dp(24), dp(4)) }
+        // czytelnie: krótkie objaśnienie, każda pozycja osobnym kafelkiem - pole zaznaczenia, pogrubiona nazwa, pod nią pełny adres (bez ucinania)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(8)) }
+        box.addView(TextView(this).apply { text = getString(R.string.media_pick_help); textSize = 14f; alpha = 0.85f; setPadding(0, 0, 0, dp(10)) })
+        items.forEachIndexed { i, (label, _) ->
+            val lines = label.split("\n")
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(10), dp(8), dp(10))
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.argb(0x30, 0x8B, 0x5C, 0xF6)) } }
+            val cb = android.widget.CheckBox(this).apply { isChecked = pick[i]; setOnCheckedChangeListener { _, on -> pick[i] = on } }
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, 0, 0) }
+            texts.addView(TextView(this).apply { text = lines[0]; textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+            if (lines.size > 1) texts.addView(TextView(this).apply { text = lines.drop(1).joinToString("\n"); textSize = 14f; alpha = 0.8f })
+            row.addView(cb); row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.setOnClickListener { cb.isChecked = !cb.isChecked }
+            box.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        }
+        AlertDialog.Builder(this).setCustomTitle(title).setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton(R.string.file_accept) { _, _ -> apply() }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
@@ -2951,17 +3329,20 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             onMedia = { dev, jf, tv -> receiveMediaConf(dev, jf, tv) },
             onMediaShared = { dev, code, jf, tv -> receiveMediaConf(dev, jf, tv, code) },
             tmpDir = cacheDir,
-            p2p = kom,
+            p2p = if (komApp) null else kom,   // 💬 z aplikacją Komunikator Velivo komunikator jest tam (własny port)
+            keyboard = { json ->   // 🔄 nauka klawiatury Velivo (osobna aplikacja) - przez jej dostawcę danych, tylko aplikacje Velivo
+                runCatching { contentResolver.call(Uri.parse("content://pl.velivo.klawiatura.komunikator"), if (json == null) "slownik" else "slownik-wgraj", json, null)?.getString("json") }.getOrNull()
+            },
+            hwKeys = { dev, arr -> val kp = getSharedPreferences("komunikator", MODE_PRIVATE)   // 🔑 klucze na moich komputerach (same nazwy)
+                if (dev != null && arr != null) pl.velivo.komunikator.Klucz.storeOthers(kp, dev, (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() })
+                org.json.JSONArray(pl.velivo.komunikator.Klucz.names(kp)) },
             saveFileFrom = { name, tmp, dev -> saveToDownloads(name, null, dev, tmp) },
             onQuickAccess = { dev, zip ->
-                runCatching { quickAccess.importFromComputer(zip) }.onSuccess {
-                    runOnUiThread {
-                        toast(getString(R.string.qa_received, dev))
-                        tabs.filter { QuickAccess.isQuickAccess(it.web.url) }.forEach { it.web.reload() }
-                    }
+                runCatching { quickAccess.importFromComputer(zip) }.onSuccess { changed ->   // strona sama scala z-sieci.json co 5 s - bez przeładowania (przeładowana zapisywała kopia.json i odsyłała ją w kółko: miganie)
+                    if (changed) runOnUiThread { toast(getString(R.string.qa_received, dev)) }
                 }
             },
-        )
+        ).also { l -> l.onInnyKlucz = { dev -> askPairAgain(dev) } }
     }
     private var multicastLock: WifiManager.MulticastLock? = null
 
@@ -2970,9 +3351,10 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         Komunikator.get(this) { prefs.getString("lan-nazwa", null)?.ifBlank { null } ?: LanSync.MODEL }.also { k ->
             k.openIntent = { id -> Intent(this, MainActivity::class.java).setAction(ACTION_MESSENGER).putExtra("czat", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) }
             k.udpOut = { d, t -> lan.sendRaw(d, t) }
+            Thread { runCatching { Jelly.conf(passwords)?.net?.let { n -> java.net.URI(n).host }?.let { h -> if (java.net.InetAddress.getAllByName(h).isNotEmpty()) k.homeName = h } } }.start()   // nazwa domu (No-IP) z adresu Jellyfin poza domem
             k.saveFile = { name, tmp, dev -> saveToDownloads(name, null, dev, tmp) }
             // 🎬 Filmy i TV z komunikatora: w domu od razu, przez internet - z pytaniem
-            k.onMedia = { dev, j, viaNet -> runCatching { receiveMediaConf(dev, j.optJSONObject("jellyfin"), j.optJSONArray("tv"), ask = viaNet) } }
+            k.onMedia = { dev, j, _ -> runCatching { receiveMediaConf(dev, j.optJSONObject("jellyfin"), j.optJSONArray("tv")) } }
             // klawiatura Velivo miała własny komunikator: przejmujemy kontakty i rozmowy (jeden komunikator w telefonie, bez dublowania)
             Thread {
                 runCatching {
@@ -2985,34 +3367,72 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         }
     }
     private val komOkno: KomunikatorOkno by lazy { KomunikatorOkno(this, kom) { pickP2pFiles() } }
+    // 💬 w telefonie jest aplikacja Komunikator Velivo - jedyny komunikator; przeglądarka ją tylko otwiera (rozmowy oddała jej sama)
+    private val komApp by lazy { BuildConfig.ODTWARZACZ || Komunikator.owner(this) != packageName }   // 🎬 Odtwarzacz nigdy nie prowadzi komunikatora
+    private fun openKomApp(action: String, id: String? = null) = runCatching {
+        startActivity(Intent(action).setPackage(Komunikator.APP).putExtra("czat", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
 
     // ikona „Komunikator Velivo” (alias tej aktywności)
     private fun fromMessengerIcon(i: Intent?) = i?.action == Intent.ACTION_MAIN && i.component?.className == "pl.velivo.browser.KomunikatorStart"
 
+    // 💬 wiadomości i 📹 rozmowy zawsze widoczne na ekranie (także zablokowanym): gdy Android to blokuje - prośba o włączenie (raz na uruchomienie)
+    private var alertsAsked = false   // raz na uruchomienie Velivo
+    private fun screenAlerts() {
+        if (alertsAsked) return
+        val nm = getSystemService(android.app.NotificationManager::class.java) ?: return
+        val off = !nm.areNotificationsEnabled()
+        val noFull = Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()
+        // oszczędzanie baterii usypia Velivo w tle - wiadomości dochodzą dopiero po otwarciu (mama nie widziała, że piszę)
+        val sleepy = getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == false
+        if (!off && !noFull && !sleepy) return
+        alertsAsked = true
+        AlertDialog.Builder(this).setTitle(R.string.kom_alerts_title).setMessage(R.string.kom_alerts_msg)
+            .setPositiveButton(R.string.kom_alerts_on) { _, _ ->
+                runCatching {
+                    startActivity(if (off) Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        else if (noFull) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                        else Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     // fromIcon: otwarte ikoną komunikatora - po zamknięciu komunikatora wracamy do ekranu telefonu, nie do przeglądarki
     private fun showMessenger(id: String? = null, fromIcon: Boolean = false) {
+        if (komApp && openKomApp("pl.velivo.komunikator.OTWORZ", id)) { if (fromIcon) moveTaskToBack(true); return }
         komOkno; startLan(force = true)
         komOkno.onClose = if (fromIcon) ({ moveTaskToBack(true); Unit }) else null
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)   // powiadomienia o nowych wiadomościach
+        else screenAlerts()
         id?.let { kom.contact(it) }?.let { komOkno.openChat(it) } ?: komOkno.show()
     }
 
     private fun pickP2pFiles() {
+        if (komApp && openKomApp("pl.velivo.komunikator.PLIKI")) return
         komOkno; startLan(force = true)
         runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_P2PFILE) }
     }
 
     // force: na chwilę także bez włączonej synchronizacji (prośba o Filmy i TV z telefonu bez parowania)
+    fun openLanSync() = unlock { showLanSync() }
+
     private fun startLan(force: Boolean = false) {
-        if (!force && !prefs.getBoolean("lan", false) && kom.contacts.isEmpty()) return   // z kontaktami komunikatora - odbiór wiadomości, gdy Velivo otwarte
+        // bez kontaktów i bez synchronizacji: sam komunikator nasłuchuje, póki Velivo otwarte - telefon widoczny w domowym Wi-Fi do dodania
+        if (komApp) { if (force || prefs.getBoolean("lan", false)) { multicastLock(); lan.start() }; return }   // 💬 komunikator w swojej aplikacji - tu tylko dom
+        if (!force && !prefs.getBoolean("lan", false) && kom.contacts.isEmpty()) { kom.listen(); return }
         komOkno   // okna pytań komunikatora (kontakt, plik, wiadomość) gotowe przed pierwszym pakietem
+        multicastLock()
+        KomunikatorUsluga.stop(this, kom)   // gniazda komunikatora wracają z usługi w tle do Velivo
+        kom.listen()   // własny port komunikatora (41918); starsze Velivo - przez synchronizację (41919)
+        lan.start()
+        if (kom.contacts.isNotEmpty()) kom.announce()   // kontakty dosyłają wiadomości z czasu, gdy Velivo było zamknięte
+    }
+
+    private fun multicastLock() {
         if (multicastLock == null) multicastLock = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
             .createMulticastLock("velivo-lan").apply { setReferenceCounted(false) }
         multicastLock?.acquire()
-        KomunikatorUsluga.stop(this, kom)   // gniazda komunikatora wracają z usługi w tle do Velivo
-        lan.start()
-        if (kom.contacts.isNotEmpty()) kom.announce()   // kontakty dosyłają wiadomości z czasu, gdy Velivo było zamknięte
     }
 
     private fun stopLan() {
@@ -3036,6 +3456,14 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // Udostępnij → Velivo: plik z galerii / menedżera plików idzie do komputera (komputer pyta o zgodę).
     // wysyłanie na komputer wymaga jednorazowego sparowania (bezpieczeństwo plików) - zamiast suchego „Nie sparowano” od razu można połączyć
+    // 🔑 komputer zmienił klucz synchronizacji, a telefon go nie dostał - jedno ponowne połączenie przywraca zakładki, hasła, Szybki Dostęp i karteczki
+    private fun askPairAgain(dev: String) {
+        if (isFinishing) return
+        AlertDialog.Builder(this).setTitle("🔑 " + getString(R.string.lan_sync)).setMessage(getString(R.string.lan_other_key_help, dev))
+            .setPositiveButton(R.string.lan_pair) { _, _ -> prefs.edit().putBoolean("lan", true).apply(); startLan(); lan.startPairing(); showPairingWait() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun askPairFirst() {
         AlertDialog.Builder(this).setTitle("💻 " + getString(R.string.lan_not_paired)).setMessage(R.string.lan_pair_first)
             .setPositiveButton(R.string.lan_pair) { _, _ -> prefs.edit().putBoolean("lan", true).apply(); startLan(); lan.startPairing(); showPairingWait() }
@@ -3059,7 +3487,15 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         val one = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
         @Suppress("DEPRECATION")
         val many = if (intent.action == Intent.ACTION_SEND_MULTIPLE) intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) else null
-        sendFiles(many ?: listOfNotNull(one))
+        val uris = many ?: listOfNotNull(one)
+        if (uris.isEmpty()) return
+        // kontakty komunikatora (w domu i przez internet) albo sparowany komputer
+        val cs = if (komApp) emptyList() else kom.contacts.toList()   // z aplikacją Komunikator - Udostępnij → Komunikator Velivo
+        if (cs.isEmpty()) { sendFiles(uris); return }
+        val labels = cs.map { "💬 " + it.name } + "💻 " + (if (java.util.Locale.getDefault().language == "pl") "Sparowany komputer" else "Paired computer")
+        AlertDialog.Builder(this).setTitle("📤 " + (if (java.util.Locale.getDefault().language == "pl") "Wyślij do…" else "Send to…")).setItems(labels.toTypedArray()) { _, i ->
+            if (i == cs.size) sendFiles(uris) else { startLan(force = true); komOkno.attachTo = cs[i]; komOkno.sendFiles(uris) }
+        }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     // pliki po kolei; komputer pyta o każdy i o miejsce zapisu
@@ -3102,18 +3538,15 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // Zakładki (Windows: "adres<TAB>tytuł") i hasła z komputera dopisywane do telefonu; nic nie jest usuwane.
     private fun applyLanState(dev: String, bookmarks: String?, pwds: String?) {
-        var added = 0
         bookmarks?.lines()?.reversed()?.forEach { line ->
             val parts = line.split('\t')
             val url = parts[0].trim()
             if (!url.startsWith("http") || list("zakladki").any { it.endsWith("\t" + url) }) return@forEach
             addTo("zakladki", parts.getOrNull(1)?.ifBlank { null } ?: url, url, 2000)
-            added++
         }
         val pcPasswords = pwds?.let { LanSync.parsePasswords(it) } ?: emptyList()
-        val pw = passwords.saveAll(pcPasswords)
+        passwords.saveAll(pcPasswords)   // po cichu - bez komunikatu przy każdej synchronizacji (przeszkadzał w pisaniu)
         prefs.edit().putString("lan-komputer", dev).putLong("lan-czas", System.currentTimeMillis()).apply()
-        if (added + pw > 0) toast(getString(R.string.lan_received, dev, added, pw))
         // co komputer już ma - tego telefon nie wysyła
         if (bookmarks != null && pwds != null) {
             val pcUrls = bookmarks.lines().map { it.split('\t')[0].trim() }.filter { it.startsWith("http") }.toSet()
@@ -3148,6 +3581,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             else -> getString(R.string.lan_waiting)
         }
         val qa = listOfNotNull(
+            lan.innyKluczOd?.let { getString(R.string.lan_other_key, it) },
             lan.tcpError?.let { getString(R.string.lan_tcp_error, it) },
             lan.qaStep.takeIf { it.isNotEmpty() }?.let { getString(R.string.quick_access) + ": " + it },
         ).joinToString("\n")
@@ -3221,6 +3655,9 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == Komunikator.REQ_SCREEN) { komOkno.screenResult(resultCode, data); return }   // 🖥 ekran w rozmowie
+        if (requestCode == Komunikator.REQ_PHOTO) { komOkno.cameraResult(resultCode == RESULT_OK); return }   // 📷 zdjęcie do rozmowy
+        if (requestCode == Komunikator.REQ_BACKUP) { komOkno.backupResult(data?.data.takeIf { resultCode == RESULT_OK }); return }   // 💾 kopia
         if ((requestCode == REQ_SENDFILE || requestCode == REQ_P2PFILE) && resultCode == RESULT_OK && data != null) {
             val l = ArrayList<Uri>(); data.clipData?.let { c -> for (i in 0 until c.itemCount) l.add(c.getItemAt(i).uri) } ?: data.data?.let { l.add(it) }
             if (requestCode == REQ_P2PFILE) { startLan(force = true); komOkno.sendFiles(l) } else sendFiles(l)
@@ -3264,7 +3701,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // --- Motyw ----------------------------------------------------------------
     private fun chooseTheme() {
-        val names = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark), getString(R.string.theme_contrast))
+        val names = arrayOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark), getString(R.string.theme_contrast)) + resources.getStringArray(R.array.theme_colors)
         AlertDialog.Builder(this)
             .setTitle(R.string.theme)
             .setSingleChoiceItems(names, prefs.getInt("motyw", 2)) { d, i ->
@@ -3276,7 +3713,15 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
 
     // --- Blokada odciskiem palca / PIN-em telefonu -----------------------------
     private fun unlock(onOk: () -> Unit) {
-        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) { toast(getString(R.string.no_lock)); onOk(); return }
+        // 🔐 klucz sprzętowy (gdy dodany): najpierw klucz; anulowanie - odcisk palca / PIN jak dotąd
+        val kp = getSharedPreferences("komunikator", MODE_PRIVATE)
+        if (pl.velivo.komunikator.Klucz.keys(kp).isEmpty()) unlockPin(onOk) else pl.velivo.komunikator.Klucz.unlock(this, kp) { ok -> if (ok) onOk() else unlockPin(onOk) }
+    }
+    private fun unlockPin(onOk: () -> Unit) {
+        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) {
+            // dodany klucz sprzętowy, a telefon bez blokady ekranu: anulowanie klucza nie otwiera
+            if (pl.velivo.komunikator.Klucz.keys(getSharedPreferences("komunikator", MODE_PRIVATE)).isNotEmpty()) { toast(getString(R.string.no_lock)); return }
+            toast(getString(R.string.no_lock)); onOk(); return }
         val b = BiometricPrompt.Builder(this).setTitle(getString(R.string.unlock))
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
         else setCredentialAllowed(b)
@@ -3321,6 +3766,8 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         android.util.Log.i("Velivo-PiP", "wznowione")
         super.onResume()
         PlaybackService.stop(this)
+        if (!komApp) { if (kom.contacts.isNotEmpty()) screenAlerts(); kom.wake() }   // wiadomości i rozmowy muszą być widoczne na ekranie; 🌍 po uśpieniu połączenie od nowa   // 🌍 po uśpieniu ekranu połączenie z pośrednikiem od nowa, gdy milczy
+        startLan()   // sieć domowa wraca po onPause (stopLan): synchronizacja, komunikator; usługa w tle oddaje port 41919
         lockBankIfIdle()
         idle.postDelayed(idleCheck, 30_000)
         pipCheck.removeCallbacks(pipTick); pipCheck.post(pipTick)
@@ -3387,9 +3834,12 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     override fun onPause() {
         android.util.Log.i("Velivo-PiP", "wstrzymane (w okienku: $isInPictureInPictureMode)")
         pipCheck.removeCallbacks(pipTick)
-        if (kom.contacts.isNotEmpty() && !kom.background) kom.bye()   // bez odbioru w tle - kontakty od razu widzą „poza siecią”
+        if (!komApp && kom.contacts.isNotEmpty() && !kom.background) kom.bye()   // bez odbioru w tle - kontakty od razu widzą „poza siecią”
         stopLan()
-        KomunikatorUsluga.start(this, kom)   // 💬 wiadomości z powiadomieniem także po zamknięciu Velivo
+        if (!komApp) {
+            if (kom.contacts.isEmpty()) kom.close()   // nowy telefon bez kontaktów - widoczny tylko, gdy Velivo otwarte
+            KomunikatorUsluga.start(this, kom)   // 💬 wiadomości z powiadomieniem także po zamknięciu Velivo
+        }
         idle.removeCallbacks(idleCheck)
         backgroundPlayback()
         saveTabs()

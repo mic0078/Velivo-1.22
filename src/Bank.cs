@@ -23,7 +23,6 @@ namespace Velivo
     //  - blokuje sie sam po 10 min bezczynnosci i po zamknieciu ostatniej karty bankowej.
     public partial class MainWindow
     {
-        const string BankRpId = "velivo.local";
         // Kilka profili bankowych (np. dla innego uzytkownika): kazdy ma wlasny plik, wlasne haslo/klucze,
         // wlasna zaszyfrowana baze i wlasny profil przegladarki (osobne logowania w bankach).
         string _bankProfile = "";   // "" = profil glowny (bank.json)
@@ -77,12 +76,6 @@ namespace Velivo
             return string.IsNullOrEmpty(slug) ? L.T("Główny") : slug;
         }
 
-        sealed class BankKey
-        {
-            public string Id { get; set; } public string X { get; set; } public string Y { get; set; } public string Name { get; set; }
-            public string WrapK { get; set; }   // czesc klucza kart zaszyfrowana sekretem z tego klucza sprzetowego (null = klucz tylko otwiera tryb)
-            public string WrapKp { get; set; }  // czesc z hasla (Kp) zaszyfrowana tym samym sekretem - sam klucz wystarcza do otwarcia
-        }
         sealed class BankConfig
         {
             public string Owner { get; set; }      // nazwa profilu bankowego (np. imie uzytkownika)
@@ -109,6 +102,7 @@ namespace Velivo
             public string WrapP { get; set; }      // czesc hasla klucza kart (Kp) zaszyfrowana kluczem z hasla
             public string WrapPK { get; set; }     // czesc z kluczy (Kk) zaszyfrowana Kp - samo haslo (zapasowo, bez klucza) tez otwiera
             public string HmacSalt { get; set; }   // sol dla sekretu z klucza sprzetowego (hmac-secret)
+            public long KeyTest { get; set; }      // 🧪 ostatni test kluczy (ms UTC) - przypomnienie co 3 miesiace
             public long Changed { get; set; }      // ostatnia zmiana DANYCH (ms UTC) - przy synchronizacji LAN wygrywa nowsza; dziennik sie nie liczy
             [System.Text.Json.Serialization.JsonIgnore] public string LoadedDataKey { get; set; }   // dane z chwili wczytania (LoadBank); null = nowy profil
         }
@@ -541,7 +535,7 @@ namespace Velivo
             sp.Children.Add(pass);
             var err = new TextBlock { Foreground = Brushes.Firebrick, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 340 };
             sp.Children.Add(err);
-            var ok = BankButtons(sp, w, L.T("Otwórz hasłem"));
+            var ok = BankButtons(sp, L.T("Otwórz hasłem"));
             bool result = false, busy = false;
             var hmacSalt = string.IsNullOrEmpty(c.HmacSalt) ? null : Convert.FromBase64String(c.HmacSalt);
 
@@ -557,6 +551,12 @@ namespace Velivo
             {
                 if (string.IsNullOrEmpty(c.HmacSalt)) c.HmacSalt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
                 AddBankLog(c, how, true);
+                if (c.UseKey && c.Keys?.Count > 0)
+                {   // 🧪 co 3 miesiace: sprawdz kazdy klucz (tez zapasowy) - awaria wychodzi teraz, nie w dniu, gdy klucz bedzie potrzebny
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    if (c.KeyTest == 0) c.KeyTest = now;
+                    else if (now - c.KeyTest > 90L * 86400000) ShowToast(L.T("🧪 Minęły 3 miesiące – sprawdź klucze sprzętowe (także zapasowy): prawy klik na 🏦 → Ustawienia → 🧪 Sprawdź klucze"), null);
+                }
                 // lista rozpoznawanych stron przeliczona na nowo (starsze wpisy znaly tylko dokladny adres)
                 if (_bankKey != null) try { c.SiteHosts = SiteHostsFor(LoadSealed<BankSite>(c.Sites)); } catch (Exception) { }
                 if (!SaveBank(c))
@@ -689,7 +689,7 @@ namespace Velivo
                 b.Click += (s, e) => { chosen = slug; w.Close(); };
                 sp.Children.Add(b);
             }
-            BankButtons(sp, w, L.T("Anuluj")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Anuluj")).Click += (s, e) => w.Close();
             w.ShowDialog();
             return chosen;
         }
@@ -710,7 +710,7 @@ namespace Velivo
             sp.Children.Add(name);
             sp.Children.Add(new TextBlock { Text = L.T("Każdy profil ma własne hasło lub klucz, osobne logowania w bankach i osobne karty, banki, sklepy i notatki."), TextWrapping = TextWrapping.Wrap, MaxWidth = 340, Foreground = Brushes.Gray, Margin = new Thickness(0, 6, 0, 0) });
             string owner = null;
-            BankButtons(sp, w, L.T("Dalej")).Click += (s, e) => { if (!string.IsNullOrWhiteSpace(name.Text)) { owner = name.Text.Trim(); w.Close(); } };
+            BankButtons(sp, L.T("Dalej")).Click += (s, e) => { if (!string.IsNullOrWhiteSpace(name.Text)) { owner = name.Text.Trim(); w.Close(); } };
             name.Focus();
             w.ShowDialog();
             if (owner == null) return;
@@ -776,20 +776,29 @@ namespace Velivo
             var keyPanel = new StackPanel { Margin = new Thickness(20, 0, 0, 0) };
             var presence = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 2, 0, 4) };
             var list = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 2, 0, 4) };
+            var rows = new StackPanel();   // każdy klucz osobno: 🗑 - wymiana zepsutego albo zgubionego (pozostałe działają dalej)
+            var keyName = new TextBox { Text = "", MinWidth = 140, Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("Nazwa nowego klucza (np. YubiKey, Titan) – przy wymianie widać, który usunąć") };
             var add = new Button { Content = L.T("➕ Dodaj klucz (włóż go i dotknij)"), Padding = new Thickness(10, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Left };
-            var clear = new Button { Content = L.T("Usuń wszystkie klucze"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
+            var test = new Button { Content = L.T("🧪 Sprawdź klucze"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0), ToolTip = L.T("Dotknij po kolei każdego klucza – Velivo pokaże, który działa") };
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            row.Children.Add(add); row.Children.Add(clear);
-            keyPanel.Children.Add(presence); keyPanel.Children.Add(list); keyPanel.Children.Add(row);
+            row.Children.Add(keyName); row.Children.Add(add); row.Children.Add(test);
+            keyPanel.Children.Add(presence); keyPanel.Children.Add(list); keyPanel.Children.Add(rows); keyPanel.Children.Add(row);
             sp.Children.Add(keyPanel);
-            Action refresh = () =>
+            Action refresh = null;
+            refresh = () =>
             {
                 keyPanel.IsEnabled = useKey.IsChecked == true;
                 keyPanel.Opacity = keyPanel.IsEnabled ? 1 : .5;
                 list.Text = keys.Count == 0 ? L.T("Nie dodano jeszcze żadnego klucza.")
-                    : (L.En ? "Registered keys: " : "Dodane klucze: ") + string.Join(", ", keys.Select(k => k.Name + (k.WrapK != null ? " 🔐" : ""))) +
-                      L.T("\n🔐 = klucz sam otwiera tryb i szyfruje bazę (hasło działa zapasowo)");
-                clear.IsEnabled = keys.Count > 0;
+                    : L.T("🔐 = klucz sam otwiera tryb i szyfruje bazę (hasło działa zapasowo)") + (keys.Count == 1 ? "\n⚠ " + L.T("Dodaj zapasowy klucz – gdy jeden się zepsuje albo zginie, drugi działa.") : "");
+                rows.Children.Clear();
+                foreach (var k in keys.ToList())
+                {
+                    var del = new Button { Content = "🗑", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("Usuń ten klucz (zepsuty albo zgubiony) – pozostałe działają dalej") };
+                    del.Click += (s2, e2) => { keys.Remove(k); if (keys.Count == 0) kk = null; refresh(); };
+                    rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1), Children = { del, new TextBlock { Text = (k.Name ?? "?") + (k.WrapK != null ? " 🔐" : ""), VerticalAlignment = VerticalAlignment.Center } } });
+                }
+                test.IsEnabled = keys.Count > 0;
             };
             useKey.Checked += (s, e) => refresh(); useKey.Unchecked += (s, e) => refresh();
             UpdateKeyPresence(presence, false);
@@ -802,7 +811,7 @@ namespace Velivo
                 {
                     var hwnd = new WindowInteropHelper(w).Handle;
                     var k = await Task.Run(() => WebAuthn.Register(hwnd, BankRpId, keys.Select(x => Convert.FromBase64String(x.Id)).ToList()));
-                    k.Name = (L.En ? "Key " : "Klucz ") + (keys.Count + 1);
+                    k.Name = (keyName.Text.Trim().Length > 0 ? keyName.Text.Trim() : (L.En ? "Key " : "Klucz ") + (keys.Count + 1)) + " · " + DateTime.Now.ToString("yyyy-MM-dd"); keyName.Text = "";
                     // drugie dotkniecie: sekret z klucza (hmac-secret) - z niego powstaje szyfr kart
                     err.Text = L.T("Dotknij klucza jeszcze raz – przygotowanie szyfrowania kart…");
                     byte[] hmac = null;
@@ -823,10 +832,22 @@ namespace Velivo
                 catch (Exception ex) { err.Text = ex.Message; }
                 finally { add.IsEnabled = true; }
             };
-            clear.Click += (s, e) => { keys.Clear(); kk = null; refresh(); };
+            test.Click += async (s, e) =>
+            {   // 🧪 każdy klucz osobno - wynik ✓ / ✗ przy nazwie
+                test.IsEnabled = false; var res = new List<string>(); var hwnd = new WindowInteropHelper(w).Handle;
+                foreach (var k in keys.ToList())
+                {
+                    err.Text = L.T("Dotknij teraz: ") + k.Name;
+                    bool good; try { good = (await Task.Run(() => WebAuthn.Verify(hwnd, BankRpId, new List<BankKey> { k }, null))).Key != null; } catch (Exception) { good = false; }
+                    res.Add((good ? "✓ " : "✗ ") + k.Name);
+                }
+                c.KeyTest = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                err.Text = string.Join("\n", res) + (res.Any(x => x.StartsWith("✗")) ? "\n" + L.T("Nie działający klucz usuń (🗑) i dodaj nowy zapasowy.") : "");
+                test.IsEnabled = true;
+            };
             refresh();
 
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             bool saved = false;
             ok.Click += (s, e) =>
             {
@@ -988,7 +1009,7 @@ namespace Velivo
             upd.Click += (a, b) => { int i = list.SelectedIndex; if (i < 0) { err.Text = L.T("Zaznacz kartę na liście."); return; } var k = read(); if (k == null) return; cards[i] = k; fillList(); };
             del.Click += (a, b) => { int i = list.SelectedIndex; if (i < 0) return; cards.RemoveAt(i); clearForm(); list.SelectedIndex = -1; fillList(); };
             newBtn.Click += (a, b) => { list.SelectedIndex = -1; clearForm(); };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 // wpisane, a niezapisane dane: zaznaczona karta -> zmiana, brak zaznaczenia -> nowa karta
@@ -1041,26 +1062,36 @@ namespace Velivo
             var core = _current != null && _current.Bank ? _current.View.CoreWebView2 : null;
             if (core == null || site == null) return;
             var data = JsonSerializer.Serialize(new { n = card.Number, e = card.Exp, h = card.Holder, c = card.Cvv ?? "", site });
-            try { await core.ExecuteScriptAsync(CardFillScript.Replace("__D__", data)); } catch (Exception) { }
-            ShowToast(string.IsNullOrEmpty(card.Cvv) ? L.T("💳 Wpisano dane karty – CVV wpisz sam") : L.T("💳 Wpisano dane karty"), null);
+            string r = "0";
+            try { r = await core.ExecuteScriptAsync(CardFillScript.Replace("__D__", data)); } catch (Exception ex) { App.LogError(ex); }
+            int.TryParse((r ?? "0").Trim('"'), out var nf);
+            ShowToast(nf <= 0 ? L.T("💳 Nie wpisano – nie znalazłem pól karty na tej stronie (kliknij 🧪 i przyślij opis formularza)")
+                : (L.En ? "💳 Card fields filled in: " : "💳 Wpisane pola karty: ") + nf + (string.IsNullOrEmpty(card.Cvv) ? L.T(" – CVV wpisz sam") : ""), null);
         }
 
-        const string CardFillScript = @"(function(d){try{
-if(d.site&&location.hostname.toLowerCase()!==String(d.site).toLowerCase())return;
+        // pola rozpoznawane po atrybutach ORAZ po podpisie obok (label / komórka tabeli – np. Worldpay: „Numer karty”, pole cardNoInput);
+        // listy wyboru (miesiąc / rok) – po wartości albo tekście opcji; zwraca liczbę wpisanych pól
+        const string CardFillScript = @"(function(d){var n=0;try{
+if(d.site&&location.hostname.toLowerCase()!==String(d.site).toLowerCase())return -1;
 var docs=[document];document.querySelectorAll('iframe').forEach(function(f){try{if(f.contentDocument)docs.push(f.contentDocument);}catch(x){}});
-function set(el,v){if(!el||!v)return;var p=Object.getPrototypeOf(el);var ds=Object.getOwnPropertyDescriptor(p,'value');if(ds&&ds.set)ds.set.call(el,v);else el.value=v;
-el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
+function fire(el){el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
+function set(el,v){if(!el||!v)return;
+if(el.tagName==='SELECT'){var t=String(v).replace(/^0+/,'');for(var i=0;i<el.options.length;i++){var o=el.options[i];var ov=String(o.value).replace(/^0+/,''),ot=String(o.text).trim().replace(/^0+/,'');
+if(ov===t||ot===t||(t.length===2&&(ov==='20'+t||ot==='20'+t))){el.selectedIndex=i;fire(el);n++;return;}}return;}
+var p=Object.getPrototypeOf(el);var ds=Object.getOwnPropertyDescriptor(p,'value');if(ds&&ds.set)ds.set.call(el,v);else el.value=v;fire(el);n++;}
 var mm=(d.e||'').split(/[\/\-. ]/)[0]||'',yy=(d.e||'').split(/[\/\-. ]/)[1]||'';
-function vis(el){var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&!el.disabled&&!el.readOnly;}   // tylko widoczne pola - ukryte nie zbieraja danych karty
-docs.forEach(function(doc){Array.prototype.slice.call(doc.querySelectorAll('input,select')).filter(vis).forEach(function(el){
-var a=((el.getAttribute('autocomplete')||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.getAttribute('placeholder')||'')+' '+(el.getAttribute('aria-label')||'')).toLowerCase();
-if(/cc-csc|cvv|cvc|csc|security.?code/.test(a)){set(el,d.c);return;}
-if(/cc-number|cardnumber|card-number|card_number|numer.?karty|ccnum/.test(a))set(el,d.n);
+function vis(el){var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&!el.disabled&&!el.readOnly;}
+function lab(el,doc){var t='';try{if(el.id){var l=doc.querySelector('label[for=""'+el.id+'""]');if(l)t+=' '+l.textContent;}var c=el.closest('label');if(c)t+=' '+c.textContent;
+var tr=el.closest('tr');if(tr){var td=tr.querySelector('td,th');if(td&&!td.contains(el))t+=' '+td.textContent;}}catch(x){}return t;}
+docs.forEach(function(doc){var expSel=0;Array.prototype.slice.call(doc.querySelectorAll('input,select')).filter(vis).forEach(function(el){
+var a=((el.getAttribute('autocomplete')||'')+' '+(el.name||'')+' '+(el.id||'')+' '+(el.getAttribute('placeholder')||'')+' '+(el.getAttribute('aria-label')||'')+' '+lab(el,doc)).toLowerCase();
+if(/cc-csc|cvv|cvc|csc|security.?code|zabezpiecz/.test(a)){set(el,d.c);return;}
+if(/cc-number|cardnumber|card-number|card_number|cardno|card.?num|numer.?karty|ccnum/.test(a))set(el,d.n);
 else if(/cc-exp-month|exp.?month|miesi/.test(a))set(el,mm);
 else if(/cc-exp-year|exp.?year|\brok\b/.test(a))set(el,el.maxLength==4?'20'+yy:yy);
-else if(/cc-exp|expir|wazn|ważn|mm.?\/.?yy|mm.?\/.?rr/.test(a))set(el,d.e);
+else if(/cc-exp|expir|wazn|ważn|mm.?\/.?yy|mm.?\/.?rr/.test(a)){if(el.tagName==='SELECT'){set(el,expSel++===0?mm:yy);}else set(el,d.e);}
 else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a))set(el,d.h);
-});});}catch(x){}})(__D__);";
+});});}catch(x){}return n;})(__D__);";
 
         // ---------- strony bankowe i sklepy ----------
         void FillBankSitesMenu(MenuItem parent, bool shop)
@@ -1161,7 +1192,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
             sp.Children.Add(show);
             show.Checked += (a, b) => { foreach (var x in boxes) { x.Item1.Visibility = Visibility.Collapsed; x.Item2.Visibility = Visibility.Visible; } };
             show.Unchecked += (a, b) => { foreach (var x in boxes) { x.Item1.Visibility = Visibility.Visible; x.Item2.Visibility = Visibility.Collapsed; } };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 var cc = LoadBank(); if (cc == null || _bankKey == null) { w.Close(); return; }
@@ -1236,8 +1267,15 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
         {
             var core = _current != null && _current.Bank ? _current.View.CoreWebView2 : null;
             if (core == null || host == null) return;
-            _ = core.ExecuteScriptAsync(LoginFillScript.Replace("__D__", JsonSerializer.Serialize(new { u = l.User, p = l.Pass, h = host })));
-            ShowToast(L.T("🔑 Wpisano dane logowania: ") + l.Label, null);
+            _ = BankFillRun(core, JsonSerializer.Serialize(new { u = l.User, p = l.Pass, h = host }), L.T("🔑 Wpisano dane logowania: ") + l.Label);
+        }
+        // wynik słowami - nigdy „wpisano”, gdy nic nie wpisało
+        async Task BankFillRun(Microsoft.Web.WebView2.Core.CoreWebView2 core, string data, string okText)
+        {
+            string r = "0";
+            try { r = await core.ExecuteScriptAsync(LoginFillScript.Replace("__D__", data)); } catch (Exception ex) { App.LogError(ex); }
+            int.TryParse((r ?? "0").Trim('"'), out var n);
+            ShowToast(n > 0 ? okText : n < 0 ? L.T("🔑 Nie wpisano – strona zmieniła adres, dane są zapisane dla innej strony") : L.T("🔑 Nie wpisano – nie znalazłem pól loginu ani hasła na tej stronie (kliknij 🧪 i przyślij opis formularza)"), null);
         }
 
         // Opis pol formularza (podpisy, numery, rodzaj) - BEZ wartosci; do wklejenia przy zglaszaniu problemu
@@ -1284,7 +1322,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
             sp.Children.Add(addr);
             var err = new TextBlock { Foreground = Brushes.Firebrick };
             sp.Children.Add(err);
-            var ok = BankButtons(sp, w, L.T("➕ Dodaj"));
+            var ok = BankButtons(sp, L.T("➕ Dodaj"));
             ok.Click += (s, e) =>
             {
                 string u = (addr.Text ?? "").Trim();
@@ -1335,7 +1373,7 @@ else if(/cc-name|cardholder|card-holder|holder|imi.+nazw|name.?on.?card/.test(a)
         // Strona z listy bankowej otwarta w ZWYKLEJ karcie -> przypomnienie (raz na strone w tej sesji)
         void CheckBankSiteInNormalTab(BrowserTab tab, string url)
         {
-            CheckBankLookalike(tab, url);
+            CheckBankLookalike(url);
             if (tab != null && tab.Bank) { OfferBankFill(tab); return; }   // karta bankowa: asystent wypelniania danymi z bazy
             try
             {
@@ -2414,7 +2452,7 @@ draw();
                 };
                 sp.Children.Add(fromSheet);
             }
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (a, b) =>
             {
                 // wpisane, a niezapisane dane: zaznaczona pozycja -> zmiana, brak zaznaczenia -> nowa
@@ -2530,7 +2568,7 @@ draw();
                 ShowToast(L.T("📋 Skopiowano – schowek wyczyści się za 30 s"), null);
                 ClearClipboardLater(t);
             };
-            var ok = BankButtons(sp, w, L.T("Zapisz"));
+            var ok = BankButtons(sp, L.T("Zapisz"));
             ok.Click += (s, e) =>
             {
                 // wpisana, a nie dodana notatka - dodajemy ja (albo zmieniamy zaznaczona) przy zapisie
@@ -2693,7 +2731,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
                 wrap.Children.Add(cell);
             }
             sp.Children.Add(wrap);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             ShowBankTool(w, "chars");
         }
 
@@ -2712,6 +2750,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
 
         void ClearClipboardLater(string t)
         {
+            ClipSecret = t;   // 📋 wspólny schowek: hasło nie idzie do innych urządzeń
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             timer.Tick += (a, b) => { timer.Stop(); try { if (Clipboard.ContainsText() && Clipboard.GetText() == t) Clipboard.Clear(); } catch (Exception) { } };
             timer.Start();
@@ -2739,7 +2778,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
             }
             if (list.Items.Count == 0) list.Items.Add(L.T("(pusto)"));
             sp.Children.Add(list);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             w.ShowDialog();
         }
 
@@ -2810,7 +2849,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
             var copy = new Button { Content = L.T("📋 Kopiuj treść"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
             copy.Click += (s, e) => { var t = detail.Text ?? ""; if (t.Length == 0) return; try { Clipboard.SetText(t); } catch (Exception) { return; } ShowToast(L.T("📋 Skopiowano – schowek wyczyści się za 30 s"), null); ClearClipboardLater(t); };
             sp.Children.Add(copy);
-            BankButtons(sp, w, L.T("Zamknij")).Click += (s, e) => w.Close();
+            BankButtons(sp, L.T("Zamknij")).Click += (s, e) => w.Close();
             run(); q.Focus();
             ShowBankTool(w, "search");
         }
@@ -2849,7 +2888,8 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
         // ---------- wpisanie loginu z notatki ----------
         void BankFillLoginMenu()
         {
-            if (_current == null || !_current.Bank || _bankKey == null) return;
+            if (_current == null || !_current.Bank) return;
+            if (_bankKey == null) { ShowToast(L.T("🔒 Sejf trybu bankowego jest zamknięty – odblokuj go i kliknij jeszcze raz"), null); return; }
             var c = LoadBank(); if (c == null) return;
             // najpierw konta zapisane w trybie bankowym dla tej strony: jedno - od razu, kilka - wybor
             var host = HostOf(_current.View.CoreWebView2 != null ? _current.View.CoreWebView2.Source : null);
@@ -2881,8 +2921,7 @@ Without the key and the password the data cannot be recovered. “Forgot passwor
                     var core = _current != null && _current.Bank ? _current.View.CoreWebView2 : null;
                     if (core == null) return;
                     var data = JsonSerializer.Serialize(new { u = user ?? "", p = pass ?? "", h = HostOf(core.Source) ?? "-" });
-                    try { await core.ExecuteScriptAsync(LoginFillScript.Replace("__D__", data)); } catch (Exception) { }
-                    ShowToast(L.T("🔑 Wpisano dane logowania z notatki"), null);
+                    await BankFillRun(core, data, L.T("🔑 Wpisano dane logowania z notatki"));
                 };
                 menu.Items.Add(mi);
             }
@@ -3037,8 +3076,8 @@ return d.diag?diag.join('\n'):d.count?String(cnt()):String(n);})(__D__);";
             else if (user == null && pass == null && lines.Count == 1) user = lines[0];
         }
 
-        const string LoginFillScript = @"(function(d){try{
-if(d.h&&location.hostname.toLowerCase()!==String(d.h).toLowerCase())return;
+        const string LoginFillScript = @"(function(d){var n=0;try{
+if(d.h&&location.hostname.toLowerCase()!==String(d.h).toLowerCase())return -1;
 var docs=[document];document.querySelectorAll('iframe').forEach(function(f){try{if(f.contentDocument)docs.push(f.contentDocument);}catch(x){}});
 function vis(el){var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&!el.disabled&&!el.readOnly;}
 function set(el,v){if(!el||!v)return;el.focus();var p=Object.getPrototypeOf(el);var ds=Object.getOwnPropertyDescriptor(p,'value');if(ds&&ds.set)ds.set.call(el,v);else el.value=v;
@@ -3054,8 +3093,8 @@ return /user|login|email|mail|klient|customer|nik|ident|id/.test(a);})[0];
 if(!user&&pw){var idx=ins.indexOf(pw);for(var i=idx-1;i>=0;i--){if(cand.indexOf(ins[i])>=0){user=ins[i];break;}}}
 if(!user&&!pw&&cand.length===1)user=cand[0];
 if(pw&&pw.maxLength>0&&String(d.p||'').length>pw.maxLength)pw=null;if(user&&user.maxLength>0&&String(d.u||'').length>user.maxLength)user=null;
-if(user)set(user,d.u);if(pw)set(pw,d.p);
-});}catch(x){}})(__D__);";
+if(user){set(user,d.u);n++;}if(pw){set(pw,d.p);n++;}
+});}catch(x){}return n;})(__D__);";
 
         // ---------- falszywe strony podszywajace sie pod Twoj bank / sklep ----------
         readonly HashSet<string> _bankLookWarned = new HashSet<string>();
@@ -3075,17 +3114,7 @@ if(user)set(user,d.u);if(pw)set(pw,d.p);
             return string.Join(".", l.Skip(l.Length - n));
         }
 
-        static int Lev(string a, string b)
-        {
-            var d = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
-            for (int i = 1; i <= a.Length; i++) for (int j = 1; j <= b.Length; j++)
-                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            return d[a.Length, b.Length];
-        }
-
-        void CheckBankLookalike(BrowserTab tab, string url)
+        void CheckBankLookalike(string url)
         {
             try
             {
@@ -3103,7 +3132,7 @@ if(user)set(user,d.u);if(pw)set(pw,d.p);
                     var kh = HostOf(st.Url); if (kh == null) continue;
                     var kl = MainLabel(kh);
                     if (kl.Length < 4) continue;
-                    int dist = Lev(lab, kl);
+                    int dist = Dopasowanie.Lev(lab, kl);
                     bool similar = host.Contains(kl) || (kl.Length >= 5 && dist > 0 && dist <= 2);
                     if (!similar || !_bankLookWarned.Add(host)) continue;
                     MessageBox.Show(this, L.T("⚠ UWAGA: ta strona może podszywać się pod ") + st.Name + "!\n\n" +
@@ -3218,7 +3247,7 @@ if(user)set(user,d.u);if(pw)set(pw,d.p);
             return w;
         }
 
-        static Button BankButtons(StackPanel sp, Window w, string okText)
+        static Button BankButtons(StackPanel sp, string okText)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             var ok = new Button { Content = okText, IsDefault = true, MinWidth = 90, Padding = new Thickness(10, 4, 10, 4) };
@@ -3226,192 +3255,6 @@ if(user)set(user,d.u);if(pw)set(pw,d.p);
             row.Children.Add(ok); row.Children.Add(cancel);
             sp.Children.Add(row);
             return ok;
-        }
-
-        // ======================================================================
-        //  Windows WebAuthn (webauthn.dll) - rejestracja klucza i sprawdzenie podpisu
-        // ======================================================================
-        static class WebAuthn
-        {
-            [StructLayout(LayoutKind.Sequential)] struct RpInfo { public uint Ver; public IntPtr Id; public IntPtr Name; public IntPtr Icon; }
-            [StructLayout(LayoutKind.Sequential)] struct UserInfo { public uint Ver; public uint CbId; public IntPtr PbId; public IntPtr Name; public IntPtr Icon; public IntPtr DisplayName; }
-            [StructLayout(LayoutKind.Sequential)] struct CoseParam { public uint Ver; public IntPtr Type; public int Alg; }
-            [StructLayout(LayoutKind.Sequential)] struct CoseParams { public uint Count; public IntPtr Items; }
-            [StructLayout(LayoutKind.Sequential)] struct ClientData { public uint Ver; public uint Cb; public IntPtr Pb; public IntPtr HashAlg; }
-            [StructLayout(LayoutKind.Sequential)] struct Credential { public uint Ver; public uint CbId; public IntPtr PbId; public IntPtr Type; }
-            [StructLayout(LayoutKind.Sequential)] struct Credentials { public uint Count; public IntPtr Items; }
-            [StructLayout(LayoutKind.Sequential)] struct Extensions { public uint Count; public IntPtr Items; }
-            [StructLayout(LayoutKind.Sequential)]
-            struct MakeOpts { public uint Ver; public uint Timeout; public Credentials Exclude; public Extensions Ext; public uint Attachment; public int RequireResident; public uint UserVerification; public uint Attestation; public uint Flags; }
-            // wersja 6 opcji: dochodza m.in. sole hmac-secret (sekret z klucza sprzetowego)
-            [StructLayout(LayoutKind.Sequential)]
-            struct GetOpts
-            {
-                public uint Ver; public uint Timeout; public Credentials Allow; public Extensions Ext; public uint Attachment; public uint UserVerification; public uint Flags;
-                public IntPtr U2fAppId; public IntPtr U2fAppIdUsed; public IntPtr CancellationId; public IntPtr AllowList;
-                public uint LargeBlobOp; public uint CbLargeBlob; public IntPtr PbLargeBlob; public IntPtr HmacSaltValues; public int InPrivate;
-            }
-            [StructLayout(LayoutKind.Sequential)] struct Extension { public IntPtr Id; public uint Cb; public IntPtr Pv; }
-            [StructLayout(LayoutKind.Sequential)] struct HmacSalt { public uint CbFirst; public IntPtr PbFirst; public uint CbSecond; public IntPtr PbSecond; }
-            [StructLayout(LayoutKind.Sequential)] struct HmacSaltValues { public IntPtr Global; public uint CredCount; public IntPtr CredList; }
-            [StructLayout(LayoutKind.Sequential)]
-            struct Attestation { public uint Ver; public IntPtr Format; public uint CbAuthData; public IntPtr PbAuthData; public uint CbAtt; public IntPtr PbAtt; public uint DecodeType; public IntPtr Decode; public uint CbAttObj; public IntPtr PbAttObj; public uint CbCredId; public IntPtr PbCredId; }
-            [StructLayout(LayoutKind.Sequential)]
-            struct Assertion
-            {
-                public uint Ver; public uint CbAuthData; public IntPtr PbAuthData; public uint CbSig; public IntPtr PbSig; public Credential Cred;
-                public uint CbUserId; public IntPtr PbUserId;
-                public Extensions Ext; public uint CbLargeBlob; public IntPtr PbLargeBlob; public uint LargeBlobStatus;   // od wersji 2
-                public IntPtr HmacSecret;                                                                                 // od wersji 3
-            }
-
-            [DllImport("webauthn.dll")] static extern int WebAuthNAuthenticatorMakeCredential(IntPtr hwnd, ref RpInfo rp, ref UserInfo user, ref CoseParams pubKeyParams, ref ClientData cd, ref MakeOpts opts, out IntPtr attestation);
-            [DllImport("webauthn.dll")] static extern int WebAuthNAuthenticatorGetAssertion(IntPtr hwnd, [MarshalAs(UnmanagedType.LPWStr)] string rpId, ref ClientData cd, ref GetOpts opts, out IntPtr assertion);
-            [DllImport("webauthn.dll")] static extern void WebAuthNFreeCredentialAttestation(IntPtr p);
-            [DllImport("webauthn.dll")] static extern void WebAuthNFreeAssertion(IntPtr p);
-            [DllImport("webauthn.dll")] static extern IntPtr WebAuthNGetErrorName(int hr);
-
-            const uint CrossPlatform = 2, UvDiscouraged = 3, AttestationNone = 1;
-
-            sealed class Mem : IDisposable
-            {
-                readonly List<IntPtr> _h = new List<IntPtr>();
-                public IntPtr Str(string s) { var p = Marshal.StringToHGlobalUni(s); _h.Add(p); return p; }
-                public IntPtr Bytes(byte[] b) { var p = Marshal.AllocHGlobal(Math.Max(1, b.Length)); Marshal.Copy(b, 0, p, b.Length); _h.Add(p); return p; }
-                public IntPtr Array<T>(IList<T> items) where T : struct
-                {
-                    int sz = Marshal.SizeOf<T>();
-                    var p = Marshal.AllocHGlobal(Math.Max(1, sz * items.Count)); _h.Add(p);
-                    for (int i = 0; i < items.Count; i++) Marshal.StructureToPtr(items[i], p + i * sz, false);
-                    return p;
-                }
-                public void Dispose() { foreach (var p in _h) Marshal.FreeHGlobal(p); }
-            }
-
-            static Exception Fail(int hr)
-            {
-                string name = "";
-                try { name = Marshal.PtrToStringUni(WebAuthNGetErrorName(hr)); } catch (Exception) { }
-                if (name == "NotAllowedError" || hr == unchecked((int)0x800704C7)) return new OperationCanceledException(L.T("Anulowano albo nie dotknięto klucza na czas."));
-                if (name == "InvalidStateError") return new InvalidOperationException(L.T("Ten klucz jest już dodany."));
-                return new InvalidOperationException(L.T("Klucz sprzętowy: błąd ") + (string.IsNullOrEmpty(name) ? "0x" + hr.ToString("X8") : name));
-            }
-
-            static byte[] ClientJson(string type, byte[] challenge)
-            {
-                string ch = Convert.ToBase64String(challenge).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-                return Encoding.UTF8.GetBytes("{\"type\":\"" + type + "\",\"challenge\":\"" + ch + "\",\"origin\":\"https://" + BankRpId + "\",\"crossOrigin\":false}");
-            }
-
-            static byte[] Read(IntPtr p, uint n) { var b = new byte[n]; if (n > 0) Marshal.Copy(p, b, 0, (int)n); return b; }
-
-            public static BankKey Register(IntPtr hwnd, string rpId, List<byte[]> exclude)
-            {
-                using (var m = new Mem())
-                {
-                    var rp = new RpInfo { Ver = 1, Id = m.Str(rpId), Name = m.Str("Velivo") };
-                    var uid = RandomNumberGenerator.GetBytes(16);
-                    var user = new UserInfo { Ver = 1, CbId = (uint)uid.Length, PbId = m.Bytes(uid), Name = m.Str("velivo-bank"), DisplayName = m.Str(L.T("Tryb bankowy Velivo")) };
-                    var cose = new[] { new CoseParam { Ver = 1, Type = m.Str("public-key"), Alg = -7 } };
-                    var cp = new CoseParams { Count = 1, Items = m.Array(cose) };
-                    var json = ClientJson("webauthn.create", RandomNumberGenerator.GetBytes(32));
-                    var cd = new ClientData { Ver = 1, Cb = (uint)json.Length, Pb = m.Bytes(json), HashAlg = m.Str("SHA-256") };
-                    var ex = exclude.Select(id => new Credential { Ver = 1, CbId = (uint)id.Length, PbId = m.Bytes(id), Type = m.Str("public-key") }).ToList();
-                    // rozszerzenie hmac-secret: klucz bedzie umial oddac sekret do szyfrowania kart
-                    var on = m.Bytes(BitConverter.GetBytes(1));
-                    var ext = new[] { new Extension { Id = m.Str("hmac-secret"), Cb = 4, Pv = on } };
-                    var opts = new MakeOpts
-                    {
-                        Ver = 1, Timeout = 60000, Exclude = new Credentials { Count = (uint)ex.Count, Items = ex.Count > 0 ? m.Array(ex) : IntPtr.Zero },
-                        Ext = new Extensions { Count = 1, Items = m.Array(ext) },
-                        Attachment = CrossPlatform, UserVerification = UvDiscouraged, Attestation = AttestationNone
-                    };
-                    IntPtr res;
-                    int hr = WebAuthNAuthenticatorMakeCredential(hwnd, ref rp, ref user, ref cp, ref cd, ref opts, out res);
-                    if (hr == unchecked((int)0x80070057)) { opts.Ext = new Extensions(); hr = WebAuthNAuthenticatorMakeCredential(hwnd, ref rp, ref user, ref cp, ref cd, ref opts, out res); }
-                    if (hr != 0) throw Fail(hr);
-                    try
-                    {
-                        var a = Marshal.PtrToStructure<Attestation>(res);
-                        var authData = Read(a.PbAuthData, a.CbAuthData);
-                        var credId = Read(a.PbCredId, a.CbCredId);
-                        byte[] x, y;
-                        if (!ParseEs256(authData, out x, out y)) throw new InvalidOperationException(L.T("Ten klucz nie obsługuje wymaganego podpisu (ES256)."));
-                        return new BankKey { Id = Convert.ToBase64String(credId), X = Convert.ToBase64String(x), Y = Convert.ToBase64String(y) };
-                    }
-                    finally { WebAuthNFreeCredentialAttestation(res); }
-                }
-            }
-
-            // Klucz publiczny P-256 z danych rejestracji (authData -> attestedCredentialData -> COSE).
-            static bool ParseEs256(byte[] ad, out byte[] x, out byte[] y)
-            {
-                x = y = null;
-                if (ad.Length < 55 || (ad[32] & 0x40) == 0) return false;   // brak danych klucza
-                int credLen = (ad[53] << 8) | ad[54];
-                int start = 55 + credLen;
-                for (int i = start; i + 35 <= ad.Length; i++)
-                {
-                    if (x == null && ad[i] == 0x21 && ad[i + 1] == 0x58 && ad[i + 2] == 0x20) { x = ad.Skip(i + 3).Take(32).ToArray(); i += 34; continue; }
-                    if (y == null && ad[i] == 0x22 && ad[i + 1] == 0x58 && ad[i + 2] == 0x20) { y = ad.Skip(i + 3).Take(32).ToArray(); i += 34; continue; }
-                }
-                return x != null && y != null && x.Length == 32 && y.Length == 32;
-            }
-
-            public sealed class VerifyResult { public BankKey Key; public byte[] Hmac; }
-
-            // Prosi o dotkniecie klucza i sprawdza podpis jednym z zarejestrowanych kluczy publicznych.
-            // Z sola (hmacSalt) prosi tez o sekret hmac-secret - wtedy Hmac = 32 bajty (null, gdy klucz/Windows nie umie).
-            public static VerifyResult Verify(IntPtr hwnd, string rpId, List<BankKey> keys, byte[] hmacSalt)
-            {
-                using (var m = new Mem())
-                {
-                    var challenge = RandomNumberGenerator.GetBytes(32);
-                    var json = ClientJson("webauthn.get", challenge);
-                    var cd = new ClientData { Ver = 1, Cb = (uint)json.Length, Pb = m.Bytes(json), HashAlg = m.Str("SHA-256") };
-                    var allow = keys.Select(k => { var id = Convert.FromBase64String(k.Id); return new Credential { Ver = 1, CbId = (uint)id.Length, PbId = m.Bytes(id), Type = m.Str("public-key") }; }).ToList();
-                    var opts = new GetOpts { Ver = 1, Timeout = 60000, Allow = new Credentials { Count = (uint)allow.Count, Items = m.Array(allow) }, Attachment = CrossPlatform, UserVerification = UvDiscouraged };
-                    if (hmacSalt != null && hmacSalt.Length == 32)
-                    {
-                        var g = new[] { new HmacSalt { CbFirst = 32, PbFirst = m.Bytes(hmacSalt) } };
-                        var vals = new[] { new HmacSaltValues { Global = m.Array(g) } };
-                        opts.Ver = 6; opts.HmacSaltValues = m.Array(vals);
-                    }
-                    IntPtr res;
-                    int hr = WebAuthNAuthenticatorGetAssertion(hwnd, rpId, ref cd, ref opts, out res);
-                    if (hr == unchecked((int)0x80070057) && opts.Ver == 6)
-                    {
-                        // starszy Windows nie zna wersji 6 - samo sprawdzenie klucza, bez sekretu
-                        opts.Ver = 1; opts.HmacSaltValues = IntPtr.Zero;
-                        hr = WebAuthNAuthenticatorGetAssertion(hwnd, rpId, ref cd, ref opts, out res);
-                    }
-                    if (hr != 0) throw Fail(hr);
-                    try
-                    {
-                        var a = Marshal.PtrToStructure<Assertion>(res);
-                        var authData = Read(a.PbAuthData, a.CbAuthData);
-                        var sig = Read(a.PbSig, a.CbSig);
-                        var credId = Convert.ToBase64String(Read(a.Cred.PbId, a.Cred.CbId));
-                        var key = keys.FirstOrDefault(k => k.Id == credId);
-                        var none = new VerifyResult();
-                        if (key == null || authData.Length < 37) return none;
-                        // podpis musi dotyczyc tej aplikacji i potwierdzac obecnosc (dotkniecie)
-                        if (!authData.Take(32).SequenceEqual(SHA256.HashData(Encoding.UTF8.GetBytes(rpId)))) return none;
-                        if ((authData[32] & 0x01) == 0) return none;
-                        var signed = authData.Concat(SHA256.HashData(json)).ToArray();
-                        using (var ec = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = Convert.FromBase64String(key.X), Y = Convert.FromBase64String(key.Y) } }))
-                            if (!ec.VerifyData(signed, sig, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) return none;
-                        byte[] hmac = null;
-                        if (opts.Ver == 6 && a.Ver >= 3 && a.HmacSecret != IntPtr.Zero)
-                        {
-                            var hs = Marshal.PtrToStructure<HmacSalt>(a.HmacSecret);
-                            if (hs.CbFirst == 32 && hs.PbFirst != IntPtr.Zero) hmac = Read(hs.PbFirst, hs.CbFirst);
-                        }
-                        return new VerifyResult { Key = key, Hmac = hmac };
-                    }
-                    finally { WebAuthNFreeAssertion(res); }
-                }
-            }
         }
     }
 }

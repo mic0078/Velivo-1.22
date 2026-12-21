@@ -1,0 +1,53 @@
+==== WERSJA WSTĘPNA (TEST) – przed wysyłką: tożsamość z Partner Center, prawdziwe zrzuty okna, sprawdzenie zasad sklepu ====
+
+==== POLISH (Poland) ====
+
+[Description]
+Twoja prywatność w sieci. VPN, Kill Switch i blokada telemetrii Windows – bez komplikacji.
+
+• VPN – Cloudflare WARP albo Mullvad
+• Kill Switch – bez VPN nic nie wycieka
+• Blokada telemetrii – dane diagnostyczne Windows wyłączone
+• Sieć domowa wprost – drukarka i dyski działają
+• Pomiar prędkości – przez VPN i bez
+• Cofnięcie zmian – wyłączenie przywraca to, co było
+
+Prywatność: bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze.
+Język: polski i angielski. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Twoja prywatność w sieci – vPN, Kill Switch i blokada telemetrii Windows – bez komplikacji.
+
+[Product features - każda linia osobno]
+VPN – Cloudflare WARP albo Mullvad
+Kill Switch – bez VPN nic nie wycieka
+Blokada telemetrii – dane diagnostyczne Windows wyłączone
+Sieć domowa wprost – drukarka i dyski działają
+Pomiar prędkości – przez VPN i bez
+Cofnięcie zmian – wyłączenie przywraca to, co było
+
+==== ENGLISH (United States) ====
+
+[Description]
+Your privacy online. VPN, Kill Switch and Windows telemetry blocking – without the hassle.
+
+• VPN – Cloudflare WARP or Mullvad
+• Kill Switch – nothing leaks without the VPN
+• Telemetry blocking – Windows diagnostic data off
+• Home network direct – printer and drives keep working
+• Speed test – with and without VPN
+• Undo – turning off restores everything
+
+Privacy: no account, no ads, no tracking – your data stays on your computer.
+Language: English and Polish. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Your privacy online – vPN, Kill Switch and Windows telemetry blocking – without the hassle.
+
+[Product features - one per line]
+VPN – Cloudflare WARP or Mullvad
+Kill Switch – nothing leaks without the VPN
+Telemetry blocking – Windows diagnostic data off
+Home network direct – printer and drives keep working
+Speed test – with and without VPN
+Undo – turning off restores everything

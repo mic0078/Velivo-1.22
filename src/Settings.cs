@@ -88,12 +88,17 @@ namespace Velivo
         public int FloatOpacity = 100;
         public bool VlcTopmost = false;
         public bool VlcLector = false;
-        public double VlcLectorVolume = 1.0;   // glosnosc lektora (0,1-1)
-        public double VlcLectorRate = 1.25;    // predkosc lektora
+        public int SupertonicSteps = 8;   // jakosc glosu Supertonic przy czytaniu stron: kroki 2-16, 0 = sam (karta 8, procesor 5)
+        public string VlcLectorDir = "";   // wlasny folder na nagrania lektora i pliki robocze glosu (np. ramdysk); pusty = Dane\lektor
+        public bool VlcLectorAutoBuild = true;   // lektor dla calego filmu liczony sam w tle (wylaczone = przycisk „Zbuduj lektora teraz”)
+        public bool VlcLectorQueue = true;   // lektor czyta wszystkie kwestie po kolei (kolejka), nawet z opóźnieniem
+        public int VlcLectorSteps = 8;    // jakosc glosu Supertonic lektora (osobno dla kazdego filmu)
+        public double VlcLectorVolume = 0.99;   // glosnosc lektora (0,1-0,99; przy 1,0 odtwarzacz Windows gra ciszej)
+        public double VlcLectorRate = 1.2;    // predkosc lektora
         public int VlcLectorDuck = 35;
         public string VlcSharedName = "";      // nazwa wspolnej biblioteki filmow (ta sama na sparowanych komputerach); "" = "Wspolna biblioteka"
         public string VlcLocalName = "";       // nazwa biblioteki tego komputera (nie synchronizuje sie); "" = nazwa komputera
-        public string VlcLectorVoice = "";     // glos lektora: "" = automatycznie, "piper:<id>", "win:<nazwa>"
+        public string VlcLectorVoice = "piper:st3-M1-pl";     // glos lektora (domyslnie Supertonic M1 polski): "" = automatycznie, "piper:<id>", "win:<nazwa>"
         public int VlcVolume = 100;
         public bool VlcShowSubs = true;        // napisy na obrazie (lektor czyta takze przy ukrytych)            // ostatnio uzywana glosnosc filmu (nowy film zaczyna od niej)         // glosnosc filmu podczas czytania (% zwyklej; 100 = bez sciszania)
         public string VlcSpu = "";             // odtwarzacz filmow: ostatnio wybrane napisy (nazwa sciezki, "-" = wylaczone)
@@ -125,6 +130,13 @@ namespace Velivo
         static string FilePath(string dir) { return Path.Combine(dir, "ustawienia.txt"); }
         static string LanSyncKeyPath(string dir) { return Path.Combine(dir, "lan-sync-key.dpapi"); }
 
+        // 🔑 klucz grupy zapisany na dysku (wspólny dla wszystkich programów Velivo na tym komputerze); null, gdy brak
+        public static string KluczZDysku(string dir)
+        {
+            try { var p = LanSyncKeyPath(dir); return File.Exists(p) ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(p), LanSyncKeyEntropy, DataProtectionScope.CurrentUser)) : null; }
+            catch (Exception ex) { App.LogError(ex); return null; }
+        }
+
         public static bool IsLanSyncKeyStrong(string key)
         {
             return !string.IsNullOrWhiteSpace(key) && Encoding.UTF8.GetByteCount(key.Trim()) >= 24;
@@ -132,12 +144,8 @@ namespace Velivo
 
         static void SaveLanSyncKey(string dir, string key)
         {
+            if (string.IsNullOrEmpty(key)) return;   // 🔑 pusty klucz w pamięci programu nigdy nie kasuje klucza z dysku – programy Velivo dzielą jeden plik, a parował może inny program
             var path = LanSyncKeyPath(dir);
-            if (string.IsNullOrEmpty(key))
-            {
-                if (File.Exists(path)) File.Delete(path);
-                return;
-            }
             Directory.CreateDirectory(dir);
             var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(key), LanSyncKeyEntropy, DataProtectionScope.CurrentUser);
             File.WriteAllBytes(path, encrypted);
@@ -153,6 +161,8 @@ namespace Velivo
             try
             {
                 if (File.Exists(path)) lines = File.ReadAllLines(path);
+                s._base = new Dictionary<string, string>();
+                foreach (var l in lines) { int j = l.IndexOf('='); if (j > 0) s._base[l.Substring(0, j)] = l.Substring(j + 1); }
                 foreach (var line in lines)
                 {
                     int i = line.IndexOf('=');
@@ -236,9 +246,14 @@ namespace Velivo
                         case "vlcLocalName": s.VlcLocalName = v; break;
                         case "vlcShowSubs": s.VlcShowSubs = b; break;
                         case "vlcVolume": { int d; if (int.TryParse(v, out d)) s.VlcVolume = Math.Max(0, Math.Min(125, d)); } break;
-                        case "vlcLectorVol": { double d; if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) s.VlcLectorVolume = Math.Max(0.1, Math.Min(1, d)); } break;
+                        case "vlcLectorDir": s.VlcLectorDir = v; break;
+                        case "vlcLectorAuto": s.VlcLectorAutoBuild = v != "0"; break;
+                        case "vlcLectorQueue": s.VlcLectorQueue = v != "0"; break;
+                        case "vlcLectorSteps": { int n; if (int.TryParse(v, out n)) s.VlcLectorSteps = n == 0 ? 0 : Math.Max(2, Math.Min(16, n)); } break;
+                        case "stSteps": { int n; if (int.TryParse(v, out n)) s.SupertonicSteps = n == 0 ? 0 : Math.Max(2, Math.Min(16, n)); } break;
+                        case "vlcLectorVol": { double d; if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) s.VlcLectorVolume = Math.Max(0.1, Math.Min(0.99, d)); } break;
                         case "vlcLectorRate": { double d; if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) s.VlcLectorRate = Math.Max(0.8, Math.Min(2, d)); } break;
-                        case "vlcLectorDuck": { int d; if (int.TryParse(v, out d)) s.VlcLectorDuck = Math.Max(0, Math.Min(100, d)); } break;
+                        case "vlcLectorDuck": { int d; if (int.TryParse(v, out d)) s.VlcLectorDuck = Math.Max(10, Math.Min(100, d)); } break;
                         case "vlcSpu": s.VlcSpu = v; break;
                         case "vlcAudio": s.VlcAudio = v; break;
                         case "floatOpacity": { int fo; if (int.TryParse(v, out fo)) s.FloatOpacity = Math.Max(15, Math.Min(100, fo)); } break;
@@ -285,6 +300,15 @@ namespace Velivo
                     SaveLanSyncKey(dir, legacyLanSyncKey);
                     s.LanSyncKey = legacyLanSyncKey;
                 }
+                else
+                {   // 📋 komputery sparowane wcześniej w Velivo Schowek (bez Velivo) - Velivo przejmuje tę samą grupę, bez parowania od nowa
+                    var sk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Schowek", "klucz.dpapi");
+                    if (File.Exists(sk))
+                    {
+                        var k = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(sk), Encoding.UTF8.GetBytes("Velivo.Schowek.Klucz.v1"), DataProtectionScope.CurrentUser)).Trim();
+                        if (IsLanSyncKeyStrong(k)) { SaveLanSyncKey(dir, k); s.LanSyncKey = k; }
+                    }
+                }
 
                 if (legacyLanSyncKey != null && File.Exists(path))
                     File.WriteAllLines(path, lines.Where(line => !line.StartsWith("lanSyncKey=", StringComparison.OrdinalIgnoreCase)));
@@ -297,19 +321,32 @@ namespace Velivo
         {
             Func<bool, string> B = x => x ? "1" : "0";
             Directory.CreateDirectory(dir);
+            var dysk = KluczZDysku(dir); if (IsLanSyncKeyStrong(dysk) && !IsLanSyncKeyStrong(LanSyncKey)) LanSyncKey = dysk;   // 🔑 klucz z parowania w innym programie Velivo – przejęty, nie nadpisany
             SaveLanSyncKey(dir, LanSyncKey);
-            File.WriteAllLines(FilePath(dir), new[]
+            var lines = new[]
             {
                 "search=" + Search, "home=" + Home, "dnt=" + B(SendDnt), "tracking=" + Tracking,
                 "history=" + B(SaveHistory), "clearOnExit=" + B(ClearOnExit), "passwords=" + B(SavePasswords),
                 "autofill=" + B(Autofill), "smartscreen=" + B(SmartScreen), "ubol=" + B(UbolLite), "audioGuardOn=" + B(AudioGuard), "tray=" + B(StayInTray), "askedDefault=" + B(AskedDefaultBrowser), "readerTheme=" + (ReaderTheme ?? "light"), "readerNight=" + ReaderNight, "readerFont=" + ReaderFont, "readerSize=" + (ReaderSize ?? ""), "audioOut=" + (AudioOut ?? ""), "antiPhishing=" + B(AntiPhishing), "httpsFirst=" + B(HttpsFirst), "safePay=" + B(SafePayments), "askDownload=" + B(AskDownload), "lastDlDir=" + (LastDownloadDir ?? ""),
-                "popups=" + B(BlockThirdPartyPopups), "cookieReject=" + B(AutoRejectCookies), "uiStyle=" + (UiStyle ?? "modern"), "winTheme=" + (WindowTheme ?? "light"), "nightStrength=" + NightStrength, "pageFade=" + PageFade, "pageEntrance=" + (PageEntrance ?? "blur"), "pageEntranceMs=" + PageEntranceMs, "pageMemory=" + B(PageMemory), "darkPatterns=" + B(DarkPatterns), "privacyReceipt=" + B(PrivacyReceipt), "gestures=" + B(MouseGestures), "keyboard=" + B(ScreenKeyboard), "pipBtn=" + B(PipButton), "videoDlBtn=" + B(VideoDownloadButton), "player=" + B(VideoPlayer), "playerAuto=" + B(PlayerAutoplay), "playerResume=" + B(PlayerResume), "playerLoop=" + B(PlayerLoop), "playerSalt=" + (PlayerSalt ?? ""), "torrents=" + B(Torrents), "torrentDir=" + (TorrentDir ?? ""), "torrentDown=" + TorrentDownKb, "torrentUp=" + TorrentUpKb, "torrentRatio=" + TorrentRatio.ToString(System.Globalization.CultureInfo.InvariantCulture), "torrentSeed=" + TorrentSeedMin, "torrentPeers=" + TorrentPeers, "videoDir=" + (VideoDir ?? ""), "floatBounds=" + (FloatBounds ?? ""), "floatOpacity=" + FloatOpacity, "floatTop=" + B(FloatTopmost), "vlcTop=" + B(VlcTopmost), "vlcLector=" + B(VlcLector), "vlcLectorVoice=" + (VlcLectorVoice ?? ""), "vlcSharedName=" + (VlcSharedName ?? ""), "vlcLocalName=" + (VlcLocalName ?? ""), "vlcVolume=" + VlcVolume, "vlcShowSubs=" + B(VlcShowSubs), "vlcLectorVol=" + VlcLectorVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorRate=" + VlcLectorRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorDuck=" + VlcLectorDuck, "vlcSpu=" + (VlcSpu ?? ""), "vlcAudio=" + (VlcAudio ?? ""), "cacheDir=" + (CacheDir ?? ""), "cleanJunk=" + B(CleanJunkOnStart), "speedUp=" + B(SpeedUp), "cacheMb=" + CacheMb, "connections=" + Connections, "zoom=" + DefaultZoom, "dark=" + B(DarkPages),
+                "popups=" + B(BlockThirdPartyPopups), "cookieReject=" + B(AutoRejectCookies), "uiStyle=" + (UiStyle ?? "modern"), "winTheme=" + (WindowTheme ?? "light"), "nightStrength=" + NightStrength, "pageFade=" + PageFade, "pageEntrance=" + (PageEntrance ?? "blur"), "pageEntranceMs=" + PageEntranceMs, "pageMemory=" + B(PageMemory), "darkPatterns=" + B(DarkPatterns), "privacyReceipt=" + B(PrivacyReceipt), "gestures=" + B(MouseGestures), "keyboard=" + B(ScreenKeyboard), "pipBtn=" + B(PipButton), "videoDlBtn=" + B(VideoDownloadButton), "player=" + B(VideoPlayer), "playerAuto=" + B(PlayerAutoplay), "playerResume=" + B(PlayerResume), "playerLoop=" + B(PlayerLoop), "playerSalt=" + (PlayerSalt ?? ""), "torrents=" + B(Torrents), "torrentDir=" + (TorrentDir ?? ""), "torrentDown=" + TorrentDownKb, "torrentUp=" + TorrentUpKb, "torrentRatio=" + TorrentRatio.ToString(System.Globalization.CultureInfo.InvariantCulture), "torrentSeed=" + TorrentSeedMin, "torrentPeers=" + TorrentPeers, "videoDir=" + (VideoDir ?? ""), "floatBounds=" + (FloatBounds ?? ""), "floatOpacity=" + FloatOpacity, "floatTop=" + B(FloatTopmost), "vlcTop=" + B(VlcTopmost), "vlcLector=" + B(VlcLector), "vlcLectorVoice=" + (VlcLectorVoice ?? ""), "vlcSharedName=" + (VlcSharedName ?? ""), "vlcLocalName=" + (VlcLocalName ?? ""), "vlcVolume=" + VlcVolume, "vlcShowSubs=" + B(VlcShowSubs), "stSteps=" + SupertonicSteps, "vlcLectorSteps=" + VlcLectorSteps, "vlcLectorQueue=" + (VlcLectorQueue ? "1" : "0"), "vlcLectorAuto=" + (VlcLectorAutoBuild ? "1" : "0"), "vlcLectorDir=" + (VlcLectorDir ?? ""), "vlcLectorVol=" + VlcLectorVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorRate=" + VlcLectorRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "vlcLectorDuck=" + VlcLectorDuck, "vlcSpu=" + (VlcSpu ?? ""), "vlcAudio=" + (VlcAudio ?? ""), "cacheDir=" + (CacheDir ?? ""), "cleanJunk=" + B(CleanJunkOnStart), "speedUp=" + B(SpeedUp), "cacheMb=" + CacheMb, "connections=" + Connections, "zoom=" + DefaultZoom, "dark=" + B(DarkPages),
                 "restore=" + B(RestoreTabs), "sameTab=" + B(LinksInSameTab), "sleepTabs=" + SleepTabsMin, "fullLists=" + B(FullFilterLists), "sejfLogins=" + B(SejfLogins), "quickAccessTab=" + B(QuickAccessNewTab), "readRate=" + ReadRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "readVoice=" + (ReadVoice ?? ""), "readVolume=" + ReadVolume.ToString(System.Globalization.CultureInfo.InvariantCulture), "nightLight=" + B(NightLight), "theme=" + (Theme ?? "jasny"), "language=" + (Language ?? "auto"),
                 "lanSync=" + B(LanSync),
                 "lanSyncSilent=" + B(LanSyncSilent),
                 "toolbarCompact=" + B(ToolbarAlwaysCompact),
-            });
+            };
+            // 🧩 inne programy Velivo (Odtwarzacz, Przeglądarka) zapisują ten sam plik - łączymy zamiast nadpisywać
+            var mine = lines.Select(l => { int i = l.IndexOf('='); return new KeyValuePair<string, string>(l.Substring(0, i), l.Substring(i + 1)); }).ToList();
+            var saved = VelivoData.MergeWrite(FilePath(dir), '=', mine, _base);
+            _base = saved;
+            if (mine.Any(kv => !saved.TryGetValue(kv.Key, out var v) || v != kv.Value))   // inny program zmienił coś w międzyczasie - bierzemy jego zmianę
+            {
+                var fresh = Load(dir);
+                foreach (var fi in typeof(AppSettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                    if (!fi.IsInitOnly) fi.SetValue(this, fi.GetValue(fresh));
+                _base = fresh._base;
+            }
         }
+        Dictionary<string, string> _base;   // ustawienia z dysku przy ostatnim odczycie / zapisie (co zmienił ten program)
     }
 
     public partial class MainWindow
@@ -352,6 +389,25 @@ namespace Velivo
                 includeHistoryFile);
         }
 
+        // lista głosów czytania na głos - Ustawienia i pasek czytnika (jedna lista)
+        void AddReadVoiceItems(ComboBox voice)
+        {
+            voice.Items.Add(new ComboBoxItem { Content = L.T("Automatycznie (język strony: polski/angielski)"), Tag = "" });
+            foreach (var vn in _voiceNames)
+            {
+                // wpis: nazwa|jezyk|lokalny(1/0)
+                var parts = vn.Split('|');
+                string name = parts[0], lang = parts.Length > 1 ? parts[1] : "", local = parts.Length > 2 ? parts[2] : "1";
+                string short_ = System.Text.RegularExpressions.Regex.Replace(name.Replace("Microsoft ", ""), @"\s*-\s*.*$", "");
+                string label = short_ + (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? L.T(" (angielski") : L.T(" (polski")) +
+                               (local == "0" ? L.T(", online – naturalny)") : ")");
+                voice.Items.Add(new ComboBoxItem { Content = label, Tag = name });
+            }
+            // naturalne glosy offline (Piper) - pobieraja sie przy pierwszym czytaniu
+            foreach (var pv in PiperVoices)
+                voice.Items.Add(new ComboBoxItem { Content = "★ " + L.T(pv.Label) + (PiperVoiceInstalled(pv) ? "" : pv.Xt != null ? L.T(" – pobierze kilka GB") : pv.St != null ? L.T(" – pobierze ok. 400 MB") : L.T(" – pobierze ok. 60 MB")), Tag = "piper:" + pv.Id });
+        }
+
         void Settings_Click(object sender, RoutedEventArgs e)
         {
             var s = _settings;
@@ -368,6 +424,7 @@ namespace Velivo
                 ResizeMode = ResizeMode.CanResize,
                 Background = Brushes.White
             };
+            if (!Wariant.MaKarty) { win.Owner = null; win.WindowStartupLocation = WindowStartupLocation.CenterScreen; win.Topmost = true; }   // 🧩 Odtwarzacz: okno przeglądarki schowane - Ustawienia nad Kanapą
             var root = new StackPanel { Margin = new Thickness(16) };
             Func<string, TextBlock> Header = t => new TextBlock { Text = t, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 12, 0, 4) };
             Func<string, string, bool, CheckBox> Check = (t, tip, v) => new CheckBox { Content = t, ToolTip = tip, IsChecked = v, Margin = new Thickness(0, 3, 0, 3) };
@@ -475,26 +532,33 @@ namespace Velivo
             root.Children.Add(new TextBlock { Text = L.T("Czytanie na głos – głos i prędkość:"), Margin = new Thickness(0, 6, 0, 2) });
             var voiceRow = new StackPanel { Orientation = Orientation.Horizontal };
             var voice = new ComboBox { Width = 340, Margin = new Thickness(0, 0, 8, 0) };
-            voice.Items.Add(new ComboBoxItem { Content = L.T("Automatycznie (język strony: polski/angielski)"), Tag = "" });
-            foreach (var vn in _voiceNames)
-            {
-                // wpis: nazwa|jezyk|lokalny(1/0)
-                var parts = vn.Split('|');
-                string name = parts[0], lang = parts.Length > 1 ? parts[1] : "", local = parts.Length > 2 ? parts[2] : "1";
-                string short_ = System.Text.RegularExpressions.Regex.Replace(name.Replace("Microsoft ", ""), @"\s*-\s*.*$", "");
-                string label = short_ + (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? L.T(" (angielski") : L.T(" (polski")) +
-                               (local == "0" ? L.T(", online – naturalny)") : ")");
-                voice.Items.Add(new ComboBoxItem { Content = label, Tag = name });
-            }
-            // naturalne glosy offline (Piper) - pobieraja sie przy pierwszym czytaniu
-            foreach (var pv in PiperVoices)
-                voice.Items.Add(new ComboBoxItem { Content = "★ " + L.T(pv.Label) + (PiperVoiceInstalled(pv) ? "" : L.T(" – pobierze ok. 60 MB")), Tag = "piper:" + pv.Id });
+            AddReadVoiceItems(voice);   // ta sama lista co w pasku czytnika
             voice.SelectedItem = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Cast<ComboBoxItem>(voice.Items), i => (string)i.Tag == (s.ReadVoice ?? "")) ?? voice.Items[0];
             var rate = new ComboBox { Width = 90 };
             foreach (var rv in ReadRates) { var it = new ComboBoxItem { Content = rv.ToString("0.##") + "×", Tag = rv }; rate.Items.Add(it); if (Math.Abs(rv - s.ReadRate) < 0.01) rate.SelectedItem = it; }
             if (rate.SelectedItem == null) rate.SelectedIndex = 1;
             voiceRow.Children.Add(voice); voiceRow.Children.Add(rate);
             root.Children.Add(voiceRow);
+            var cleanBtn = SmallButton(L.T("🧹 Usuń nieużywane głosy z dysku…"), () => CleanUnusedVoices(win, (string)((ComboBoxItem)voice.SelectedItem).Tag));
+            cleanBtn.HorizontalAlignment = HorizontalAlignment.Left; cleanBtn.Margin = new Thickness(0, 4, 0, 4);
+            cleanBtn.ToolTip = L.T("Pokazuje pobrane głosy (Piper, Supertonic, XTTS) z rozmiarem i usuwa te, których nie używa czytanie stron ani lektor filmów.");
+            root.Children.Add(cleanBtn);
+            var ownBtn = SmallButton(L.T("🎙 Mój głos dla XTTS…"), () => PickXttsOwnVoice(win));
+            ownBtn.HorizontalAlignment = HorizontalAlignment.Left; ownBtn.Margin = new Thickness(0, 0, 0, 4);
+            ownBtn.ToolTip = L.T("Wybierz nagranie WAV 6–30 s czystej mowy (bez muzyki i szumu) – XTTS będzie czytać tym głosem. Tylko własny głos albo za zgodą osoby.");
+            root.Children.Add(ownBtn);
+            var recBtn = SmallButton(L.T("🎤 Nagraj mój głos (mikrofon)…"), () => RecordXttsOwnVoice(win));
+            recBtn.HorizontalAlignment = HorizontalAlignment.Left; recBtn.Margin = new Thickness(0, 0, 0, 4);
+            recBtn.ToolTip = L.T("Nagraj 15–30 s swojego głosu prosto w Velivo – XTTS będzie nim czytać. Czytaj pokazany tekst spokojnie, w cichym pokoju.");
+            root.Children.Add(recBtn);
+            var updBtn = SmallButton(L.T("🔄 Aktualizacje głosów…"), () => _ = VoiceUpdateCheckAsync(win));
+            updBtn.HorizontalAlignment = HorizontalAlignment.Left; updBtn.Margin = new Thickness(0, 0, 0, 4);
+            updBtn.ToolTip = L.T("Sprawdza nowe wersje pobranych głosów (Piper, Supertonic, XTTS) i aktualizuje po Twojej zgodzie. Velivo sprawdza to też samo raz na dobę i powiadamia.");
+            root.Children.Add(updBtn);
+            var compBtn = SmallButton(L.T("🧩 Usuń składniki Velivo…"), () => RemoveComponents(win));
+            compBtn.HorizontalAlignment = HorizontalAlignment.Left; compBtn.Margin = new Thickness(0, 0, 0, 4);
+            compBtn.ToolTip = L.T("Wybierz, co usunąć z dysku (odtwarzacz filmów i TV, głosy, narzędzia pobierania, torrenty) – zostaje sama przeglądarka. Każdy składnik pobierze się ponownie, gdy go użyjesz.");
+            root.Children.Add(compBtn);
             var restore = Check(L.T("Po uruchomieniu przywracaj karty z poprzedniej sesji"), L.T("Karty prywatne nigdy nie są zapisywane. Zamkniętą kartę przywrócisz też skrótem Ctrl+Shift+T."), s.RestoreTabs);
             root.Children.Add(restore);
             var sameTab = Check(L.T("Otwieraj linki w tej samej karcie"), L.T("Linki, które strona chce otworzyć w nowej karcie, otwierają się w bieżącej - działa Wstecz i Dalej. Ctrl+klik dalej otwiera nową kartę. Wyłączone: jak w innych przeglądarkach."), s.LinksInSameTab);
@@ -717,6 +781,15 @@ namespace Velivo
             var playerResumeBox = Check(L.T("Wznawiaj od miejsca, w którym skończyłeś"), L.T("Miejsce w każdym filmie zapamiętywane tylko na tym komputerze."), s.PlayerResume);
             var playerLoopBox = Check(L.T("Powtarzaj film w kółko"), null, s.PlayerLoop);
             foreach (var pb in new[] { playerBox, playerAutoBox, playerResumeBox, playerLoopBox }) root.Children.Add(pb);
+            if (Wariant.Odtwarzacz)
+            {   // 🧩 Velivo Odtwarzacz: co otwiera ikona (pulpit, zasobnik); po starcie Windows zawsze tylko ikona w zasobniku
+                root.Children.Add(new TextBlock { Text = L.T("Ikona Velivo Odtwarzacza otwiera"), Margin = new Thickness(0, 6, 0, 2), ToolTip = L.T("Po starcie z Windows Odtwarzacz czeka tylko jako ikona w zasobniku – nic się nie otwiera.") });
+                var oBox = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
+                oBox.Items.Add(L.T("🎬 Okno odtwarzacza")); oBox.Items.Add(L.T("🛋 Kanapa (telewizor)"));
+                oBox.SelectedIndex = GetPref("odtw-otwiera") == "kanapa" ? 1 : 0;
+                oBox.SelectionChanged += (a, b) => SetPref("odtw-otwiera", oBox.SelectedIndex == 1 ? "kanapa" : "okno");
+                root.Children.Add(oBox);
+            }
             // odtwarzacz filmow (VLC): wznawianie filmu - pytanie albo stale ustawienie
             root.Children.Add(new TextBlock { Text = L.T("Odtwarzacz filmów (biblioteka): film oglądany wcześniej"), Margin = new Thickness(0, 6, 0, 2) });
             var resumeMode = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
@@ -729,6 +802,10 @@ namespace Velivo
             playerAssoc.HorizontalAlignment = HorizontalAlignment.Left; playerAssoc.Margin = new Thickness(0, 4, 0, 4);
             playerAssoc.ToolTip = L.T("Otwiera Aplikacje domyślne Windows na stronie Velivo – tam przy .mp4, .mkv, .pdf… wybierasz Velivo. Na jeden plik: prawy przycisk → Otwórz za pomocą → Velivo.");
             root.Children.Add(playerAssoc);
+            // 🎚 dźwięk filmów poprawia tylko Velivo Audio Balance for Windows (stary polepszacz w odtwarzaczu usunięty - właściciel 2026-11-22)
+            root.Children.Add(new TextBlock { Text = L.T("Dźwięk – wyrównywanie głośności, korektor i wyraźne dialogi robi Velivo Audio Balance for Windows (osobny program z pakietu Velivo)."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 2) });
+            var abOpen = SmallButton(L.T("🎚 Otwórz Audio Balance for Windows…"), () => ShowAudioMonitor());
+            abOpen.HorizontalAlignment = HorizontalAlignment.Left; root.Children.Add(abOpen);
 
             // ---------- torrenty: osobna strefa ----------
             root.Children.Add(Header(L.T("Torrenty")));
@@ -902,7 +979,7 @@ namespace Velivo
                 Margin = new Thickness(0, 4, 0, 4)
             });
             var pairLan = SmallButton(L.T("Sparuj urządzenie w sieci…"), () => BeginLanPairing());
-            pairLan.IsEnabled = s.LanSync && _lanTx != null;
+            pairLan.IsEnabled = s.LanSync;
             pairLan.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(pairLan);
             var recoveryRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
@@ -974,7 +1051,7 @@ namespace Velivo
                 s.ReadRate = (double)((ComboBoxItem)rate.SelectedItem).Tag;
                 // czytanie w toku - nowy glos / tempo / glosnosc od biezacego zdania
                 if (_readTab != null && _tabs.Contains(_readTab) && _readTab.View.CoreWebView2 != null)
-                    _ = _readTab.View.CoreWebView2.ExecuteScriptAsync("window.__velivoRead && window.__velivoRead.config(" + Num(s.ReadRate) + "," + System.Text.Json.JsonSerializer.Serialize(s.ReadVoice ?? "") + "," + Num(s.ReadVolume) + ")");
+                    _ = ReadVoiceApply(_readTab.View.CoreWebView2);
                 s.FullFilterLists = full.IsChecked == true;
                 s.LanSync = lanSync.IsChecked == true;
                 s.LanSyncSilent = lanSilent.IsChecked == true;
@@ -1065,6 +1142,9 @@ namespace Velivo
             var leftCol = new StackPanel();
             var rightCol = new StackPanel();
             int leftWeight = 0, rightWeight = 0;
+            // 🧩 każdy program pokazuje tylko swoje działy: Odtwarzacz - filmy, dane, profile i synchronizacja (parowanie telefonu / Pilota); Przeglądarka - bez filmów
+            var tylkoOdtw = new HashSet<string> { L.T("Odtwarzacz filmów"), L.T("Dane"), L.T("Profile użytkownika"), L.T("Synchronizacja E2E") };
+            sections = sections.Where(sec => Wariant.Odtwarzacz ? tylkoOdtw.Contains(sec.Item1) : Wariant.MaFilmy || sec.Item1 != L.T("Odtwarzacz filmów")).ToList();
             foreach (var sec in sections)
             {
                 var card = MakeCard(sec.Item1, sec.Item2);

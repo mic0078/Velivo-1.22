@@ -65,12 +65,15 @@ namespace Velivo
             public string pinned { get; set; }             // karty przypiete (adresy); null = starsza wersja bez tej funkcji
             public string banks { get; set; }              // wszystkie profile bankowe (plik -> zawartosc)
             public string bank { get; set; }               // tryb bankowy: haslo (skrot), klucze, karty zaszyfrowane; null = starsza wersja
+            public string jellyfin { get; set; }           // serwery Jellyfin (adres + klucz) - inny komputer pyta, czy dodać; null = starsza wersja albo brak
+            public Dictionary<string, long> stamps { get; set; }   // 🔄 czas zmiany każdego ustawienia osobno (jak Chrome); null = starsza wersja - wtedy całość wg „changed”
             public string bookmarksDeleted { get; set; }   // usuniete zakladki (url<TAB>czas), zeby usuniecie dzialalo na obu   // kiedy dane na nadawcy ostatnio zmienil uzytkownik (ms UTC); nowsze wygrywa
         }
 
         static readonly HashSet<string> LanSettingsBlockedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "lanSync",
+            "vlcLectorDir",   // folder lektora (np. RAM-dysk Z:) - ustawienie tego komputera, nie przychodzi z innego (synchronizacja kasowała go na NUCBOX)
             "askedDefault",
             "playerSalt",
             "audioOut",
@@ -90,7 +93,21 @@ namespace Velivo
         };
 
         const int LanPort = 41919;
-        string _lanId = Guid.NewGuid().ToString("N");
+        // 🧩 jeden stały identyfikator komputera (wszystkie programy Velivo, także po ponownym uruchomieniu) - telefon (Pilot) i inne komputery
+        //    wysyłają polecenia na identyfikator; losowany przy każdym starcie i inny w każdym programie odcinał „włącz film / kanał” z telefonu
+        string _lanId = StalyLanId();
+        static string StalyLanId()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo"))
+                {
+                    if (k.GetValue("LanId") is string id && id.Length == 32) return id;
+                    var nowy = Guid.NewGuid().ToString("N"); k.SetValue("LanId", nowy); return nowy;
+                }
+            }
+            catch (Exception) { return Guid.NewGuid().ToString("N"); }
+        }
         readonly string _lanDeviceName = Environment.MachineName;
         CancellationTokenSource _lanCts;
         UdpClient _lanRx;
@@ -260,8 +277,6 @@ namespace Velivo
         {
             var settings = SharedLanSettings(ReadTextOrEmpty(Path.Combine(DataDir, "ustawienia.txt")));
             var bookmarks = ReadTextOrEmpty(Path.Combine(DataDir, "zakladki.txt"));
-            var session = ReadTextOrEmpty(Path.Combine(DataDir, "sesja.txt"));
-            var sessionActive = ReadTextOrEmpty(Path.Combine(DataDir, "sesja.txt.aktywna"));
             var privacy = ReadTextOrEmpty(Path.Combine(DataDir, "prywatnosc.txt"));
             var profiles = ReadProfilesRegistry();
             var extensions = ReadTextOrEmpty(ExtensionsSyncListFile);
@@ -424,24 +439,31 @@ namespace Velivo
 
         void LanLog(string line)
         {
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => LanLog(line))); return; }   // wpis z tła (historia w tle)
             string msg = DateTime.Now.ToString("HH:mm:ss") + "  " + line;
             _lanLog.Add(msg);
             if (_lanLog.Count > 250) _lanLog.RemoveRange(0, _lanLog.Count - 250);
             RefreshLanDiagnosticsUi();
         }
 
+        // 🧩 Odtwarzacz / Przeglądarka nie mają komunikatora - nie zajmują jego portów (błąd 10048 co 15 s u drugiego programu)
+        void KomStartWar(bool old = true) { if (Wariant.MaKomunikator) KomStartOwn(old); }
+
         void StartLanSync()
         {
-            StopLanSync();
-            if (_settings == null || !_settings.LanSync) { KomStartOwn(); return; }   // 💬 komunikator dziala i bez synchronizacji
-            KomStopOwn();
+            if (Wariant.Klawiatura) return;   // ⌨ sama klawiatura nie uzywa sieci - nie zajmuje sieci domowej (prowadzi ja Przegladarka / Odtwarzacz / pelne Velivo)
+            StopLanSync(); KomVelivoProwadzi(); if (_komWKomunikatorze) KomPrzejmijPotem();
+            if (_settings == null || !_settings.LanSync) { KomStartWar(); return; }   // 💬 komunikator dziala i bez synchronizacji
+            if (!LanLeadTake()) { KomStartWar(false); return; }   // 🧩 sieć domową na tym komputerze prowadzi już inny program Velivo (Odtwarzacz / Przeglądarka / pełne) - przejmiemy po jego zamknięciu
+            KomStopOld(); KomStartWar(false);   // 💬 komunikator na własnym porcie; 41919 zajmie synchronizacja (pakiety komunikatora przekazuje dalej)
+            var kluczDysk = AppSettings.KluczZDysku(DataDir); if (AppSettings.IsLanSyncKeyStrong(kluczDysk)) _settings.LanSyncKey = kluczDysk;   // 🔑 przejmując sieć domową – klucz z dysku (parowanie mógł zrobić inny program Velivo, np. Serwer filmów, który potem oddał sieć Odtwarzaczowi)
             bool hasKey = AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey);
             _lanLegacyNoKeyMode = !hasKey;
             _lanCts = new CancellationTokenSource();
             try
             {
                 if (hasKey) InitializeLanKeys();
-                _lanRx = new UdpClient(AddressFamily.InterNetwork);
+                _lanRx = new UdpClient(AddressFamily.InterNetwork).BezResetu();
                 _lanRx.Client.ExclusiveAddressUse = false;
                 _lanRx.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 _lanRx.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
@@ -449,8 +471,9 @@ namespace Velivo
                 _lanTx = new UdpClient(AddressFamily.InterNetwork);
                 _lanTx.EnableBroadcast = true;
                 StartQuickAccessLanListener(_lanCts.Token);
+                LanFirewallCheck();
                 _ = Task.Run(() => LanListenLoop(_lanCts.Token));
-                KomLoad(); KomStartResend(); if (_komContacts.Count > 0) { KomAnnounce(); KomEnsureTray(); }
+                if (!KomOddany) { KomLoad(); KomStartResend(); if (_komContacts.Count > 0) { KomAnnounce(); KomEnsureTray(); } }
                 _lanStartedUtc = DateTime.UtcNow;
 
                 // dane wysylane po zmianie plikow (obserwator), a nie skanowanie co 2 s; zegar tylko przypomina "jestem"
@@ -460,6 +483,7 @@ namespace Velivo
                 _lanTick.Tick += (s, e) =>
                 {
                     if (_lanApplying) return;
+                    if (!Wariant.Pelne && ++_lanFilmyCheck % 3 == 0 && LanFilmyObok()) { StopLanSync(); LanOddajPorty(); LanLeadWait(); return; }   // 🧩 co 9 s: wystartował program, któremu ten oddaje sieć (LanFilmyObok)
                     ExpireLanPairings();
                     if (_lanLegacyNoKeyMode)
                     {
@@ -486,7 +510,33 @@ namespace Velivo
                     LanBroadcastAnnounce();
                 }
             }
-            catch (Exception ex) { _lanErrors++; App.LogError(ex); StopLanSync(); LanLog(L.T("Błąd startu LAN sync: ") + ex.Message); KomStartOwn(); }
+            catch (Exception ex) { _lanErrors++; App.LogError(ex); StopLanSync(); LanLog(L.T("Błąd startu LAN sync: ") + ex.Message); KomStartWar(); }
+        }
+
+        // 🛡 zapora Windows: program prowadzący sieć domową przyjmuje połączenia od moich komputerów (Szybki Dostęp, pliki, filmy, Pilot) -
+        // gdy reguły nie ma (instalacja bez zapory, inny plik programu, blokada z okienka Windows), program sam ją zakłada (jedno „Tak” Windows, najwyżej co 6 h)
+        DateTime _lanFwAsked;
+        void LanFirewallCheck()
+        {
+            if (DateTime.UtcNow - _lanFwAsked < TimeSpan.FromHours(6)) return;
+            _lanFwAsked = DateTime.UtcNow;
+            _ = Task.Run(() =>
+            {
+                if (KomFirewallOk(LanPort)) return;
+                LanLog(L.T("Zapora Windows blokuje Velivo w sieci domowej – otwieram ją. Windows zapyta o zgodę: kliknij „Tak”."));
+                var me = Environment.ProcessPath.Replace("'", "''"); var name = Path.GetFileName(me) + " - Velivo";   // ta sama nazwa co reguła instalatora
+                var ps = "$p='" + me + "'; Get-NetFirewallApplicationFilter -Program $p -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | Remove-NetFirewallRule; " +
+                         "Remove-NetFirewallRule -DisplayName '" + name + "' -ErrorAction SilentlyContinue; New-NetFirewallRule -DisplayName '" + name + "' -Direction Inbound -Program $p -Action Allow -Profile Any";
+                try
+                {
+                    using var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -WindowStyle Hidden -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(ps)))
+                        { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden });
+                    pr?.WaitForExit(60000);
+                }
+                catch (Exception) { }   // brak zgody - komunikat niżej
+                LanLog(KomFirewallOk(LanPort) ? L.T("Zapora Windows przepuszcza Velivo w sieci domowej.")
+                    : L.T("Zapora Windows nadal blokuje Velivo – inne komputery nie dostaną z tego Szybkiego Dostępu, plików ani filmów (zapytam ponownie za kilka godzin)."));
+            });
         }
 
         // --- wysylanie po zmianie: obserwator plikow danych i Szybkiego Dostepu ---
@@ -531,7 +581,7 @@ namespace Velivo
         // wysyla tylko to, co sie zmienilo; podczas ogladania (TV, film) czeka - obraz sie nie przycina
         void LanSendDirty()
         {
-            if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null || PlayerBusy) return;
+            if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null) return;   // zmiany wychodzą od razu także w trakcie filmu / TV (mały pakiet po zmianie; wcześniej czekały do końca oglądania - przeglądarki się nie zgrywały)
             if (_lanDirty) { _lanDirty = false; LanBroadcastState(false); }
             if (_qaDirty) { _qaDirty = false; BroadcastQuickAccessLan(); }
         }
@@ -545,8 +595,240 @@ namespace Velivo
             _lanDebounce = null;
         }
 
+        // 🧩 jeden program Velivo na komputerze prowadzi sieć domową (port 41919 z ReuseAddress słyszą wszystkie - bez tego podwójne odpowiedzi telefonom);
+        // pozostałe co minutę sprawdzają, czy prowadzący się zamknął, i przejmują
+        Mutex _lanLead; DispatcherTimer _lanLeadWait; int _lanFilmyCheck;
+        bool LanLeadTake()
+        {
+            if (LanFilmyObok()) { LanLeadWait(); return false; }   // synchronizację przeglądarek prowadzi Przeglądarka albo pełne Velivo
+            if (_lanLead != null) return true;
+            var m = new Mutex(false, @"Local\Velivo.SiecDomowa");
+            bool got;
+            try { got = m.WaitOne(0); } catch (AbandonedMutexException) { got = true; }
+            if (got) { _lanLead = m; _lanLeadWait?.Stop(); LanLokStop(); LanParujSluchaj(); return true; }
+            m.Dispose();
+            LanLeadWait();
+            return false;
+        }
+        // 🧩 programy Velivo są równe: sieć domową prowadzi ten, który wystartował pierwszy, drugi przejmuje po jego zamknięciu (żaden nie jest „główny”).
+        // Jedyny wyjątek wynika z możliwości: przeglądarki synchronizuje program z przeglądarką; Pilota obsługuje Odtwarzacz obok (PilotLokDalej).
+        // 🧩 kto oddaje sieć domową (synchronizację): przeglądarki synchronizuje program z przeglądarką - pełne Velivo, potem Przeglądarka;
+        // Odtwarzacz i Serwer filmów prowadzą tylko, gdy żadnej przeglądarki Velivo nie ma (Pilot z telefonu działa wtedy przez Velivo/Odtwarzacz)
+        static bool LanFilmyObok() => Wariant.Pelne ? false
+            : Wariant.Przegladarka ? ProcesDziala("Velivo")
+            : Wariant.Serwer ? ProcesDziala("Velivo") || ProcesDziala("VelivoPrzegladarka") || ProcesDziala("VelivoOdtwarzacz")
+            : ProcesDziala("Velivo") || ProcesDziala("VelivoPrzegladarka");
+        static bool ProcesDziala(string nazwa)
+        {
+            var ps = System.Diagnostics.Process.GetProcessesByName(nazwa);
+            foreach (var p in ps) p.Dispose();
+            return ps.Length > 0;
+        }
+        // 🤝 parowanie z dowolnego programu Velivo: nieprowadzący prosi prowadzącego (on ma gniazdo sieci domowej) o okno parowania
+        static readonly EventWaitHandle LanParuj = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Velivo.Paruj");
+        bool _lanParujWatek;
+        void LanParujSluchaj()
+        {
+            if (_lanParujWatek) return; _lanParujWatek = true;
+            new Thread(() => { while (true) { LanParuj.WaitOne(); if (_lanLead != null) Dispatcher.BeginInvoke(new Action(() => BeginLanPairing())); } }) { IsBackground = true, Name = "Velivo parowanie" }.Start();
+        }
+        // ustawienia z dysku (po synchronizacji) - w programie, który odebrał dane, i w pozostałych programach Velivo na tym komputerze
+        void LanWczytajUstawienia(bool oldFullLists)
+        {
+            _settings = AppSettings.Load(DataDir);
+            SetWindowTheme(_settings.WindowTheme);
+            ApplySettingsToAllTabs();
+            UpdateDarkButton();
+            ApplyBrowserTheme();
+            LoadSitePrivacyRules();
+            UpdatePrivacyButton();
+            // filtr reklam (ok. 100 tys. regul) przebudowujemy tylko, gdy zmienila sie lista filtrow - jak w Ustawieniach
+            if (oldFullLists != _settings.FullFilterLists) { if (_settings.FullFilterLists) StartFilterLists(); else _ = RebuildBlocker(); }
+            _ = ApplyExtensionsSyncListAsync();
+        }
+        // 🧩 sieć domową prowadzi inny program Velivo: co 3 s sprawdzam, czy zapisał dane z innych komputerów, i wczytuję je (zakładki, ustawienia)
+        DispatcherTimer _lanDane; string _lanDaneZnak;
+        void LanDaneSluchaj()
+        {
+            if (_lanDane != null) return;
+            _lanDaneZnak = VelivoWspolne.Get("dane-zmiana");
+            _lanDane = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _lanDane.Tick += (s, e) =>
+            {
+                LanKomputeryWczytaj();   // komputery w sieci od programu, który prowadzi sieć
+                var z = VelivoWspolne.Get("dane-zmiana"); if (z == _lanDaneZnak) return; _lanDaneZnak = z;
+                if (_lanLead != null || _settings == null) return;   // sam prowadzę - już wczytane
+                LoadBookmarks(); LanWczytajUstawienia(_settings.FullFilterLists);
+                if (_lanLok != null && AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) InitializeLanKeys();   // nowy klucz grupy po parowaniu - Pilot i filmy obok dalej się odczytują
+            };
+            _lanDane.Start();
+        }
+        void LanLeadWait()
+        {
+            LanDaneSluchaj();
+            if (_lanLeadWait == null || !_lanLeadWait.IsEnabled) LanLog(L.T("Sieć domową prowadzi inny program Velivo na tym komputerze – przejmę ją, gdy się zamknie."));
+            if (_lanLeadWait == null)
+            {
+                _lanLeadWait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };   // przejęcie do 15 s po zamknięciu prowadzącego
+                _lanLeadWait.Tick += (s, e) => { if (_lanLead == null && _settings != null && _settings.LanSync && !LanFilmyObok()) StartLanSync(); else LanLokStart(); };   // 🔑 co 15 s także odbiór od prowadzącego – po parowaniu zrobionym w innym programie Velivo
+            }
+            _lanLeadWait.Start();
+            LanLokStart();
+        }
+        // 🧩 porty Pilota (41916) i filmów w sieci (41917) wolne dla programu, który przejmuje sieć domową (trwające połączenia zostają)
+        void LanOddajPorty()
+        {
+            try { _pilotTcp?.Stop(); } catch (Exception) { }
+            _pilotTcp = null;
+            try { _filmServer?.Stop(); } catch (Exception) { }
+            _filmServer = null;
+        }
+        // 🧩 programy Velivo na jednym komputerze bez programu „głównego”: sieć domową (port 41919) prowadzi jeden - ten, który akurat działa
+        // (Przeglądarka, Odtwarzacz, Serwer filmów albo pełne Velivo). Pozostałe programy z filmami słuchają na 127.0.0.1, prowadzący podaje im
+        // listę komputerów (siec-komputery.json) i przekazuje ich pakiety: filmy (biblioteki, „Odtwórz na”, „Oglądaj razem”) i Pilota.
+        // Odpowiadają wprost (własne gniazdo wysyłania); prowadzący przestaje wtedy wysyłać stan Pilota telefonowi.
+        UdpClient _lanLok; DispatcherTimer _lanLokGra; string _lanLokZnak;
+        static string LanLokKlucz(string pid) => "lan-lok-" + pid;
+        void LanLokStart()
+        {
+            if (_lanLok == null && _settings != null && !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) { var k = AppSettings.KluczZDysku(DataDir); if (AppSettings.IsLanSyncKeyStrong(k)) _settings.LanSyncKey = k; }   // 🔑 klucz z parowania w programie prowadzącym sieć (np. Przeglądarka) – bez niego Odtwarzacz nie odbierał Pilota
+            if (Wariant.Pelne || Wariant.Klawiatura || _lanLok != null || _lanRx != null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey)) return;
+            try
+            {
+                InitializeLanKeys(); _lanLegacyNoKeyMode = false;
+                var u = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)).BezResetu(); _lanLok = u;
+                _lanTx ??= new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };   // odpowiedzi wprost do komputerów i telefonu
+                int lokPort = ((IPEndPoint)u.Client.LocalEndPoint).Port; _lanLokZnak = null; _lanKomputeryCzas = default;   // lista komputerów od nowa z pliku prowadzącego
+                void Ogłoś() { var z = Environment.ProcessId + "|" + lokPort + "|" + (_vlcPilotState != null ? "1" : "0"); if (z != _lanLokZnak) { if (_lanLokZnak != null) _pilotClients.Clear(); _lanLokZnak = z; VelivoWspolne.Put(LanLokKlucz(Wariant.Pid), z); } }   // odtwarzacz otwarty/zamknięty: telefon zapisze się od nowa przy najbliższym pakiecie (do 3 s) - bez dwóch stanów naraz
+                Ogłoś();
+                _lanLokGra = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; _lanLokGra.Tick += (s, e) => Ogłoś(); _lanLokGra.Start();   // zapis tylko przy zmianie
+                _ = Task.Run(async () =>
+                {
+                    while (_lanLok == u)
+                    {
+                        try
+                        {
+                            var r = await u.ReceiveAsync(); var b = r.Buffer; int nl = Array.IndexOf(b, (byte)'\n');
+                            if (nl < 0 || nl > 80) continue;
+                            var h = Encoding.ASCII.GetString(b, 0, nl).Split(' ');   // „VPL1 adres port”
+                            if (h.Length != 3 || h[0] != "VPL1" || !IPAddress.TryParse(h[1], out var ip) || !int.TryParse(h[2], out var port)) continue;
+                            await HandleLanPacketAsync(b.AsSpan(nl + 1).ToArray(), new IPEndPoint(ip, port), false);
+                        }
+                        catch (ObjectDisposedException) { return; }
+                        catch (Exception ex) { if (_lanLok != u) return; App.LogError(ex); }
+                    }
+                });
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+        void LanLokStop()
+        {
+            var u = _lanLok; if (u == null) return;
+            _lanLok = null; try { u.Dispose(); } catch (Exception) { }
+            _lanLokGra?.Stop(); _lanLokGra = null;
+            try { VelivoWspolne.Put(LanLokKlucz(Wariant.Pid), ""); } catch (Exception) { }
+            if (_lanRx == null) { try { _lanTx?.Dispose(); } catch (Exception) { } _lanTx = null; }
+        }
+        // port programu obok (0 = nie działa); gra = ma otwarty odtwarzacz; czy proces żyje - najwyżej co 5 s
+        readonly Dictionary<string, (int Pid, int Port, DateTime At)> _lanLokZywe = new Dictionary<string, (int, int, DateTime)>();
+        int LanLokPort(string pid, out bool gra)
+        {
+            gra = false;
+            var v = VelivoWspolne.Get(LanLokKlucz(pid))?.Split('|');
+            if (v == null || v.Length < 2 || !int.TryParse(v[0], out var p) || !int.TryParse(v[1], out var port)) return 0;
+            gra = v.Length > 2 && v[2] == "1";
+            lock (_lanLokZywe)
+            {
+                if (_lanLokZywe.TryGetValue(pid, out var z) && z.Pid == p && DateTime.UtcNow - z.At < TimeSpan.FromSeconds(5)) return z.Port == port ? port : 0;
+                int ok = 0;
+                try { using (var pr = System.Diagnostics.Process.GetProcessById(p)) if (!pr.HasExited && pr.ProcessName.Equals(pid, StringComparison.OrdinalIgnoreCase)) ok = port; } catch (Exception) { }
+                _lanLokZywe[pid] = (p, ok, DateTime.UtcNow);
+                return ok;
+            }
+        }
+        bool LanLokWyslij(int port, byte[] buffer, IPEndPoint remote)
+        {
+            if (port == 0 || _lanTx == null || remote == null) return false;
+            var head = Encoding.ASCII.GetBytes("VPL1 " + remote.Address + " " + remote.Port + "\n");
+            var b = new byte[head.Length + buffer.Length]; head.CopyTo(b, 0); buffer.CopyTo(b, head.Length);
+            try { _lanTx.Send(b, b.Length, new IPEndPoint(IPAddress.Loopback, port)); return true; } catch (Exception) { return false; }
+        }
+        // 🎮 Pilot: do programu, w którym gra film; gdy nigdzie nie gra - tu, jeśli ten program ma filmy, inaczej do Odtwarzacza (sterowanie Windows działa w każdym)
+        bool PilotLokDalej(byte[] buffer, IPEndPoint remote, string telefon)
+        {
+            if (_lanRx == null) return false;   // pakiet już przekazany do mnie
+            int port = LanLokPort("VelivoOdtwarzacz", out var tamGra);
+            if (port == 0 || (Wariant.MaFilmy && !(tamGra && _vlcPilotState == null))) return false;
+            try { _pilotTcp?.Stop(); } catch (Exception) { }
+            _pilotTcp = null;   // listy Pilota (TCP 41916) obsłuży Odtwarzacz
+            if (!LanLokWyslij(port, buffer, remote)) return false;
+            Dispatcher.BeginInvoke(new Action(() => _pilotClients.Remove(telefon)));   // stan wysyła teraz Odtwarzacz - ten program przestaje
+            return true;
+        }
+        // 🎬 filmy w sieci: prowadzący bez filmów (Przeglądarka) oddaje je Odtwarzaczowi, a gdy go nie ma - Serwerowi filmów;
+        // prowadzący z filmami (pełne Velivo) oddaje tylko odpowiedzi na prośby, których sam nie wysłał (zadał je Odtwarzacz / Serwer obok)
+        bool FilmLokDalej(byte[] buffer, IPEndPoint remote, LanFilmMsg odp = null)
+        {
+            if (_lanRx == null || (Wariant.MaFilmy && (odp == null || FilmMojaOdpowiedz(odp)))) return false;
+            foreach (var pid in new[] { "VelivoOdtwarzacz", "VelivoSerwer" })
+            {
+                if (pid == Wariant.Pid) continue;
+                int port = LanLokPort(pid, out _); if (port == 0) continue;
+                if (!Wariant.MaFilmy) { try { _filmServer?.Stop(); } catch (Exception) { } _filmServer = null; }   // port filmów 41917 dla programu z filmami
+                if (LanLokWyslij(port, buffer, remote)) return true;
+            }
+            return false;
+        }
+        // odpowiedź na moją prośbę (albo nie odpowiedź) - zostaje tu
+        bool FilmMojaOdpowiedz(LanFilmMsg m)
+        {
+            try
+            {
+                switch (m.kind)
+                {
+                    case "lib": return m.req == null || _libRequests.ContainsKey(m.req);
+                    case "folders": return m.items == null || m.req == null || _folderOdp.ContainsKey(m.req);
+                    case "upst": case "upok": return m.req == null || _wysylki.ContainsKey(m.req);
+                    default: return true;
+                }
+            }
+            catch (Exception) { return true; }   // lista zmieniana w tej chwili - zostaje tu
+        }
+        // lista komputerów w sieci domowej dla programów obok (prowadzący zapisuje, pozostałe czytają) - „Odtwórz na”, biblioteki innych komputerów, „Wyślij do”
+        static string LanKomputeryPlik => Path.Combine(DataDir, "siec-komputery.json");
+        static readonly JsonSerializerOptions LanKomputeryJson = new JsonSerializerOptions { IncludeFields = true };
+        DateTime _lanKomputeryZapis, _lanKomputeryCzas;
+        void LanKomputeryZapisz(bool teraz)
+        {
+            if (_lanRx == null || (!teraz && DateTime.UtcNow - _lanKomputeryZapis < TimeSpan.FromSeconds(10))) return;
+            _lanKomputeryZapis = DateTime.UtcNow;
+            List<LanPeerInfo> lista; try { lista = _lanPeers.Values.ToList(); } catch (Exception) { return; }
+            _ = Task.Run(() => { try { VelivoData.SafeWrite(LanKomputeryPlik, JsonSerializer.Serialize(lista, LanKomputeryJson)); } catch (Exception) { } });
+        }
+        void LanKomputeryWczytaj()
+        {
+            if (_lanRx != null) return;   // sam prowadzę - lista z sieci
+            try
+            {
+                var f = LanKomputeryPlik; if (!File.Exists(f)) return;
+                var t = File.GetLastWriteTimeUtc(f); if (t == _lanKomputeryCzas) return; _lanKomputeryCzas = t;
+                var lista = JsonSerializer.Deserialize<List<LanPeerInfo>>(File.ReadAllText(f), LanKomputeryJson);
+                if (lista == null) return;
+                _lanPeers.Clear(); foreach (var p in lista) if (p?.Id != null && p.Id != _lanId) _lanPeers[p.Id] = p;
+            }
+            catch (Exception) { }
+        }
+        void LanLeadFree()
+        {
+            if (_lanLead == null) return;
+            try { _lanLead.ReleaseMutex(); } catch (Exception) { }
+            _lanLead.Dispose(); _lanLead = null;
+        }
+
         void StopLanSync()
         {
+            LanLokStop();   // pośrednik lokalny (127.0.0.1) - wraca w LanLeadWait, gdy dalej nie prowadzę sieci
+            LanLeadFree();
             StopLanWatch();
             try { _lanTick?.Stop(); } catch (Exception) { }
             _lanTick = null;
@@ -640,9 +922,22 @@ namespace Velivo
             LanHistoryPayload hist = null;
             LanTabPayload sentTab = null;
             LanPhoneAdd phoneAdd = null;
+            LanKbSync kbSync = null;
             LanFilmMsg film = null;
+            LanPilotCmd pilot = null;
+            if (pkt.t == "rekey")   // nowy klucz grupy - tylko zaszyfrowany obecnym kluczem
+            {
+                if (_lanLegacyNoKeyMode) return;
+                LanRekey rk;
+                try { rk = DecryptLanBlob<LanRekey>(pkt); }
+                catch (Exception) { return; }
+                var rp = pkt;
+                await Dispatcher.InvokeAsync(() => HandleLanRekey(rp, rk));
+                return;
+            }
             if (pkt.t == "film")   // filmy w sieci (LanVideo.cs) - tylko sparowane, zaszyfrowane
             {
+                if (FilmLokDalej(buffer, remote)) return;   // ten program nie ma filmów - do Odtwarzacza / Serwera filmów obok
                 if (_lanLegacyNoKeyMode) return;
                 try { film = DecryptLanBlob<LanFilmMsg>(pkt); }
                 catch (CryptographicException) { return; }
@@ -650,6 +945,15 @@ namespace Velivo
                 catch (JsonException) { return; }
                 catch (InvalidDataException) { return; }
                 if (film == null) return;
+                if (Wariant.MaFilmy && FilmLokDalej(buffer, remote, film)) return;   // odpowiedź dla Odtwarzacza / Serwera obok
+            }
+            else if (pkt.t == "pilot")   // 🎮 Velivo Pilot z telefonu (Pilot.cs) - tylko sparowane, zaszyfrowane
+            {
+                if (PilotLokDalej(buffer, remote, pkt.id)) return;   // film gra w Odtwarzaczu obok - Pilot do niego
+                if (_lanLegacyNoKeyMode) return;
+                try { pilot = DecryptLanBlob<LanPilotCmd>(pkt); }
+                catch (Exception) { return; }
+                if (pilot == null) return;
             }
             else if (pkt.t == "tab")
             {
@@ -671,6 +975,16 @@ namespace Velivo
                 catch (InvalidDataException) { return; }
                 if (phoneAdd == null) return;
             }
+            else if (pkt.t == "kb")   // 🔄 nauka klawiatury z telefonu (LanPhone.cs) - tylko sparowane, zaszyfrowane
+            {
+                if (_lanLegacyNoKeyMode) return;
+                try { kbSync = DecryptLanBlob<LanKbSync>(pkt); }
+                catch (CryptographicException) { return; }
+                catch (FormatException) { return; }
+                catch (JsonException) { return; }
+                catch (InvalidDataException) { return; }
+                if (kbSync == null) return;
+            }
             else if (pkt.t == "hist")
             {
                 if (_lanLegacyNoKeyMode) return;
@@ -684,7 +998,7 @@ namespace Velivo
             else if (pkt.t == "hello")
             {
                 if (_lanLegacyNoKeyMode) return;
-                if (!VerifyLanHello(pkt)) return;
+                if (!VerifyLanHello(pkt)) { LanRekeyStraggler(pkt); return; }   // dawny klucz (wyłączony przy zmianie) - dostaje obecny
             }
             else if (pkt.t == "state")
             {
@@ -705,7 +1019,7 @@ namespace Velivo
             await Dispatcher.InvokeAsync(() =>
             {
                 isNewPeer = TouchLanPeer(pkt, remote, out profileChanged);
-                if (!string.Equals(pkt.profile ?? "", SelectedProfileName, StringComparison.OrdinalIgnoreCase))
+                if (remote != null && !string.Equals(pkt.profile ?? "", SelectedProfileName, StringComparison.OrdinalIgnoreCase))   // stan przez internet nigdy nie przełącza profilu (pytanie z pustego komputera przełączało na pusty „Domyślny”)
                     TryPromptProfileSwitch(pkt, isNewPeer, profileChanged);
             });
 
@@ -715,6 +1029,18 @@ namespace Velivo
             {
                 var fm = film; var fp = pkt;
                 await Dispatcher.InvokeAsync(() => ReceiveLanFilm(fp, fm));
+                return;
+            }
+            if (pkt.t == "pilot")
+            {
+                var pc = pilot; var pp = pkt; var ep = remote;
+                await Dispatcher.InvokeAsync(() => ReceivePilot(pp, pc, ep));
+                return;
+            }
+            if (pkt.t == "kb")
+            {
+                var kb = kbSync; var kp = pkt;
+                await Dispatcher.InvokeAsync(() => { try { ReceiveKbSync(kp, kb); } catch (Exception ex) { App.LogError(ex); } });
                 return;
             }
             if (pkt.t == "phone-add")
@@ -771,11 +1097,12 @@ namespace Velivo
             _lanDeviceProfile[device] = normalizedProfile;
 
             p.Device = pkt.kind == "phone" && !device.StartsWith("📱", StringComparison.Ordinal) ? "📱 " + device : device;   // telefon widoczny jako 📱 (lista urzadzen, "Wyslij do")
-            p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";
+            if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
             p.Profile = normalizedProfile;
             p.LastType = pkt.t ?? "?";
             p.LastStamp = pkt.ts;
             p.LastSeenUtc = DateTime.UtcNow;
+            LanKomputeryZapisz(isNew);   // lista dla programów Velivo obok
             RefreshLanDiagnosticsUi();
             return isNew;
         }
@@ -811,7 +1138,7 @@ namespace Velivo
 
         void LanBroadcastHello()
         {
-            if (_lanTx == null || _lanAuthenticationKey == null) return;
+            if (_lanRx == null || _lanTx == null || _lanAuthenticationKey == null) return;   // synchronizację wysyła tylko program, który prowadzi sieć domową
             _lastHello = DateTime.UtcNow;
             var pkt = new LanStatePacket
             {
@@ -830,7 +1157,7 @@ namespace Velivo
         // Jedyny pakiet wysylany przed sparowaniem: identyfikator, nazwa komputera i profil - bez ustawien, zakladek, kart i hasel.
         void LanBroadcastAnnounce()
         {
-            if (_lanTx == null || !_lanLegacyNoKeyMode) return;
+            if (_lanRx == null || _lanTx == null || !_lanLegacyNoKeyMode) return;
             _lastAnnounce = DateTime.UtcNow;
             LanSend(new LanStatePacket
             {
@@ -844,7 +1171,7 @@ namespace Velivo
 
         void LanBroadcastState(bool force)
         {
-            if (_lanTx == null || _lanApplying) return;
+            if (_lanRx == null || _lanTx == null || _lanApplying) return;   // inne programy Velivo obok: dane z plików wysyła prowadzący
             // bez sparowania nie wysylamy zadnych danych (dawniej jawny pakiet state-plain) - tylko LanBroadcastAnnounce
             if (_lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return;
             // nic sie nie zmienilo od ostatniego wyslania - pomijamy czytanie plikow i liczenie odcisku (co 2 s)
@@ -890,10 +1217,12 @@ namespace Velivo
                 extensions = extensions,
                 passwords = passwords,
                 changed = _lanLocalChanged,
+                stamps = LanStampsNow(LanUnits(settings, privacy, profiles, extensions, ReadTextOrEmpty(PinnedFile))),
                 bookmarksDeleted = ReadTextOrEmpty(BookmarkTombstonesFile),
                 pinned = ReadTextOrEmpty(PinnedFile),
                 bank = _lanLegacyNoKeyMode ? null : ReadTextOrEmpty(BankFileFor("")),   // tylko w zaszyfrowanym pakiecie
                 banks = _lanLegacyNoKeyMode ? null : ExportBanksForSync(),               // wszystkie profile bankowe
+                jellyfin = _lanLegacyNoKeyMode ? null : JellyfinForSync(),               // klucze Jellyfin tylko w zaszyfrowanym pakiecie
             };
             if (_lanLegacyNoKeyMode)
             {
@@ -904,6 +1233,17 @@ namespace Velivo
                 EncryptLanState(pkt, payload);
             }
             LanSend(pkt);
+            LanSendNet(pkt);
+        }
+
+        // 🌍 synchronizacja przez internet: ten sam zaszyfrowany stan (klucz z powiązania komputerów - serwer go nie odczyta) do moich komputerów
+        // poza domem, przez serwer (pośrednika), tymi samymi drogami co wiadomości; w domu wystarcza zwykła synchronizacja
+        void LanSendNet(LanStatePacket pkt)
+        {
+            if (pkt.t != "state") return;
+            var json = JsonSerializer.Serialize(pkt);
+            if (!_komLoaded) return;
+            var r = KomSyncOut(json); if (r != null) LanLog(r);
         }
 
         void LanSend(LanStatePacket pkt)
@@ -924,8 +1264,9 @@ namespace Velivo
                     LanLog(L.T("Nie wysłano pakietu LAN: przekracza limit UDP (") + data.Length.ToString("N0") + " B).");
                     return;
                 }
-                foreach (var target in LanBroadcastTargets())
+                foreach (var target in LanTargets())
                     _ = _lanTx.SendAsync(data, data.Length, new IPEndPoint(target, LanPort));
+                LanSlowly(_lanTx, data, LanSweep(pkt.t), LanPort);
                 _lanPacketsTx++;
                 _lanLastTxUtc = DateTime.UtcNow;
                 RefreshLanDiagnosticsUi();
@@ -985,7 +1326,7 @@ namespace Velivo
             }
             catch (Exception ex)
             {
-                if (token.IsCancellationRequested) return;
+                if (token.IsCancellationRequested || ex is OperationCanceledException or SocketException) return;   // urządzenie wyłączone / nie odpowiada w 5 s - to nie błąd Velivo
                 _lanErrors++;
                 App.LogError(ex);
                 await Dispatcher.InvokeAsync(() => LanLog(L.T("Błąd nadawania LAN: ") + ex.Message));
@@ -1040,6 +1381,7 @@ namespace Velivo
             if (pkt == null || pkt.t != "state" || _lanLegacyNoKeyMode || _lanEncryptionKey == null) return;
             long lastStamp;
             if (_lanPeerStamps.TryGetValue(pkt.id, out lastStamp) && pkt.ts <= lastStamp) return;
+            if (!string.IsNullOrEmpty(state?.jellyfin)) JellyfinFromSync(state.jellyfin, string.IsNullOrWhiteSpace(pkt.device) ? "?" : pkt.device.Trim());   // poza odciskiem - także przy reszcie bez zmian
             var localFingerprint = CurrentLanFingerprint();
             var localHash = LanFingerprintMac(localFingerprint);
             if (string.Equals(pkt.hash, localHash, StringComparison.Ordinal))
@@ -1085,30 +1427,28 @@ namespace Velivo
                 if (!string.IsNullOrEmpty(state.banks)) ApplySyncedBanks(state.banks);
                 else if (!string.IsNullOrEmpty(state.bank)) ApplySyncedBank(state.bank);
 
-                if (incomingNewer)
-                {
-                    var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
-                    bool oldFullLists = _settings.FullFilterLists;
-                    File.WriteAllText(settingsPath, MergeLanSettingsForImport(state.settings, settingsPath));
-                    File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
-                    WriteProfilesRegistry(state.profiles);
-                    WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
-                    _settings = AppSettings.Load(DataDir);
-                    SetWindowTheme(_settings.WindowTheme);
-                    ApplySettingsToAllTabs();
-                    UpdateDarkButton();
-                    ApplyBrowserTheme();
-                    LoadSitePrivacyRules();
-                    UpdatePrivacyButton();
-                    // filtr reklam (ok. 100 tys. regul) przebudowujemy tylko, gdy zmienila sie lista filtrow - jak w Ustawieniach
-                    if (oldFullLists != _settings.FullFilterLists) { if (_settings.FullFilterLists) StartFilterLists(); else _ = RebuildBlocker(); }
-                    _ = ApplyExtensionsSyncListAsync();
-                    if (state.pinned != null) ApplySyncedPinnedTabs(state.pinned);
-                    SaveLanChange(state.changed, LanContentFingerprint());   // przyjete dane maja czas nadawcy
+                if (state.stamps != null)
+                    incomingNewer = LanApplyUnits(pkt, state, localEmpty && !incomingEmpty, !localEmpty && incomingEmpty);   // 🔄 każde ustawienie osobno: wygrywa nowsza zmiana tej jednej rzeczy
+                else
+                {   // starsza wersja na drugim komputerze - całość ustawień wg jednego znacznika „changed” (jak dotąd)
+                    if (incomingNewer)
+                    {
+                        var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
+                        bool oldFullLists = _settings.FullFilterLists;
+                        File.WriteAllText(settingsPath, MergeLanSettingsForImport(state.settings, settingsPath));
+                        File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
+                        WriteProfilesRegistry(state.profiles);
+                        WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
+                        LanWczytajUstawienia(oldFullLists);
+                        if (state.pinned != null) ApplySyncedPinnedTabs(state.pinned);
+                        SaveLanChange(state.changed, LanContentFingerprint());   // przyjete dane maja czas nadawcy
+                        LanStampsTake(state.changed);
+                    }
+                    else SaveLanChange(_lanLocalChanged, LanContentFingerprint()); // polaczenie zakladek/hasel to nie zmiana ustawien
                 }
-                else SaveLanChange(_lanLocalChanged, LanContentFingerprint()); // polaczenie zakladek/hasel to nie zmiana ustawien
 
                 if (bookmarksChanged) LoadBookmarks();
+                if (bookmarksChanged || incomingNewer) VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 inne programy Velivo na tym komputerze wczytają dane od nowa
                 _lanPeerStamps[pkt.id] = pkt.ts;
                 var after = CurrentLanFingerprint();
                 var sentHash = LanFingerprintMac(after);
@@ -1128,6 +1468,142 @@ namespace Velivo
             }
             catch (Exception ex) { _lanErrors++; App.LogError(ex); LanLog(L.T("Błąd importu LAN: ") + ex.Message); }
             finally { _lanApplying = false; }
+        }
+
+        // ---------- 🔄 ustawienia jak w Chrome: każde osobno ----------
+        // Jednostka = jedno ustawienie z ustawienia.txt („s:klucz”, bez ustawień tego komputera - LanSettingsBlockedKeys) albo cały zbiór:
+        // prywatność stron, profile, dodatki, przypięte karty. Każda ma własny czas ostatniej zmiany na TYM komputerze (lan-zmiany.txt:
+        // klucz, skrót wartości, czas). Przy wymianie wygrywa nowsza zmiana każdej jednostki osobno - zmiana wyszukiwarki na jednym komputerze
+        // i motywu na drugim zostają obie. Starsza wersja po drugiej stronie (bez „stamps”) - całość jak dotąd.
+        string LanStampsFile => Path.Combine(DataDir, "lan-zmiany.txt");
+        Dictionary<string, (string H, long T)> _lanStamps;
+        readonly Dictionary<string, (string H, long T)> _lanTaken = new Dictionary<string, (string H, long T)>(StringComparer.Ordinal);   // ostatnio przyjęta wartość każdej jednostki (skrót, czas nadawcy)
+
+        static Dictionary<string, string> LanUnits(string settings, string privacy, string profiles, string extensions, string pinned)
+        {
+            var d = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var line in (settings ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int i = line.IndexOf('='); if (i <= 0) continue;
+                var k = line.Substring(0, i).Trim();
+                if (!LanSettingsBlockedKeys.Contains(k)) d["s:" + k] = line.Substring(i + 1);
+            }
+            d["privacy"] = privacy ?? ""; d["profiles"] = profiles ?? ""; d["extensions"] = extensions ?? "";
+            if (pinned != null) d["pinned"] = pinned;
+            return d;
+        }
+
+        void LoadLanStamps()
+        {
+            if (_lanStamps != null) return;
+            _lanStamps = new Dictionary<string, (string H, long T)>(StringComparer.Ordinal);
+            try
+            {
+                if (!File.Exists(LanStampsFile)) return;
+                foreach (var line in File.ReadAllLines(LanStampsFile))
+                {
+                    var p = line.Split('\t');
+                    if (p.Length == 3 && p[0].Length > 0 && long.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var t)) _lanStamps[p[0]] = (p[1], t);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        void SaveLanStamps()
+        {
+            try { VelivoData.SafeWrite(LanStampsFile, string.Join("\n", _lanStamps.Select(kv => kv.Key + "\t" + kv.Value.H + "\t" + kv.Value.T.ToString(CultureInfo.InvariantCulture)))); }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+
+        // czasy zmian obecnych jednostek; zmieniona tu wartość = zmiana użytkownika teraz. Pierwszy raz (brak pliku): czas całości „changed”
+        // (świeża instalacja = 0 - nie nadpisuje danych drugiego komputera); nowe ustawienie z nowej wersji programu = 0 (wartość domyślna, nie zmiana)
+        Dictionary<string, long> LanStampsNow(Dictionary<string, string> units)
+        {
+            bool first = !File.Exists(LanStampsFile);
+            LoadLanStamps(); LoadLanChange();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), start = Math.Max(0, _lanLocalChanged);
+            bool zmiana = first;
+            foreach (var kv in units)
+            {
+                var h = Sha256(kv.Value);
+                if (_lanStamps.TryGetValue(kv.Key, out var e)) { if (e.H != h) { _lanStamps[kv.Key] = (h, now); zmiana = true; } }
+                else { _lanStamps[kv.Key] = (h, first ? start : 0); zmiana = true; }
+            }
+            if (zmiana) SaveLanStamps();
+            return units.Keys.ToDictionary(k => k, k => _lanStamps[k].T, StringComparer.Ordinal);
+        }
+
+        Dictionary<string, string> LanUnitsLocal(string settings = null) => LanUnits(settings ?? ReadTextOrEmpty(Path.Combine(DataDir, "ustawienia.txt")), ReadTextOrEmpty(Path.Combine(DataDir, "prywatnosc.txt")), ReadProfilesRegistry(), ReadTextOrEmpty(ExtensionsSyncListFile), ReadTextOrEmpty(PinnedFile));
+
+        // pierwsza synchronizacja: „zachowaj z tego komputera” (czas = teraz) albo „weź z drugiego” (-1 - wygrywa każda jego wartość)
+        void LanStampsAll(long t)
+        {
+            LanStampsNow(LanUnitsLocal());
+            foreach (var k in _lanStamps.Keys.ToList()) _lanStamps[k] = (_lanStamps[k].H, t);
+            SaveLanStamps();
+        }
+
+        // całość przyjęta od starszej wersji (jeden znacznik) - przyjęte wartości dostają czas nadawcy, nie „zmieniono tu teraz”
+        void LanStampsTake(long t)
+        {
+            LoadLanStamps();
+            foreach (var kv in LanUnitsLocal())
+            {
+                var h = Sha256(kv.Value);
+                if (!_lanStamps.TryGetValue(kv.Key, out var e) || e.H != h) _lanStamps[kv.Key] = (h, t);
+            }
+            SaveLanStamps();
+        }
+
+        // przyjęcie stanu nowej wersji: tylko jednostki, w których drugi komputer ma nowszą zmianę (remis - mniejszy identyfikator, jak dotąd)
+        bool LanApplyUnits(LanStatePacket pkt, LanSyncPayload state, bool takeAll, bool takeNone)
+        {
+            var settingsPath = Path.Combine(DataDir, "ustawienia.txt");
+            var localSettings = ReadTextOrEmpty(settingsPath);
+            var localUnits = LanUnitsLocal(localSettings);
+            var mine = LanStampsNow(localUnits);
+            var incoming = LanUnits(state.settings, state.privacy, state.profiles, state.extensions, state.pinned);
+            var won = new List<string>();
+            if (!takeNone)
+                foreach (var kv in incoming)
+                {
+                    if (localUnits.TryGetValue(kv.Key, out var lv) && lv == kv.Value) continue;
+                    long inc = state.stamps.TryGetValue(kv.Key, out var it) ? it : 0, my = mine.TryGetValue(kv.Key, out var mt) ? mt : -1;
+                    if (_lanTaken.TryGetValue(kv.Key, out var tk) && tk.H == Sha256(kv.Value) && inc <= tk.T) continue;   // już przyjęte - zapisane tu po swojemu (przypięte karty, profile), nie przyjmuję w kółko
+                    if (takeAll || inc > my || (inc == my && string.CompareOrdinal(pkt.id, _lanId) < 0)) won.Add(kv.Key);
+                }
+            if (won.Count == 0) { SaveLanChange(_lanLocalChanged, LanContentFingerprint()); return false; }
+            bool oldFullLists = _settings.FullFilterLists;
+            var sWon = won.Where(k => k.StartsWith("s:", StringComparison.Ordinal)).ToDictionary(k => k.Substring(2), k => incoming[k], StringComparer.OrdinalIgnoreCase);
+            if (sWon.Count > 0)
+            {
+                var lines = localSettings.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    int sep = lines[i].IndexOf('='); if (sep <= 0) continue;
+                    var k = lines[i].Substring(0, sep).Trim();
+                    if (sWon.TryGetValue(k, out var v)) { lines[i] = k + "=" + v; done.Add(k); }
+                }
+                lines.AddRange(sWon.Where(kv => !done.Contains(kv.Key)).Select(kv => kv.Key + "=" + kv.Value));
+                File.WriteAllText(settingsPath, string.Join(Environment.NewLine, lines));
+            }
+            if (won.Contains("privacy")) File.WriteAllText(Path.Combine(DataDir, "prywatnosc.txt"), state.privacy);
+            if (won.Contains("profiles")) WriteProfilesRegistry(state.profiles);
+            if (won.Contains("extensions")) WriteIfNotEmpty(ExtensionsSyncListFile, state.extensions);
+            LanWczytajUstawienia(oldFullLists);
+            if (won.Contains("pinned")) ApplySyncedPinnedTabs(state.pinned);
+            var after = LanUnitsLocal();
+            foreach (var k in won)   // przyjęta wartość ma czas nadawcy - nie jest zmianą tutaj; skrót z tego, co naprawdę zapisane (inaczej „zmiana tutaj” i odsyłanie w kółko)
+            {
+                long t = state.stamps.TryGetValue(k, out var st) ? st : 0;
+                _lanTaken[k] = (Sha256(incoming[k]), t);
+                _lanStamps[k] = (Sha256(after.TryGetValue(k, out var av) ? av : ""), t);
+            }
+            SaveLanStamps();
+            SaveLanChange(Math.Max(_lanLocalChanged, state.changed), LanContentFingerprint());   // dla starszej wersji Velivo po drugiej stronie: całość nie starsza niż przyjęte
+            LanLog(L.T("Ustawienia przyjęte z drugiego komputera: ") + won.Count + L.T(" (każde osobno – nowsza zmiana wygrywa)."));
+            return true;
         }
 
         // ---------- laczenie zakladek ----------
@@ -1208,6 +1684,41 @@ namespace Velivo
 
         // 255.255.255.255 Windows wysyla tylko jedna karta sieciowa (czesto VPN / Hyper-V / VirtualBox),
         // wiec inne komputery w LAN nie dostawaly pakietow. Wysylamy tez na adres rozgloszeniowy kazdej aktywnej karty IPv4.
+        // rozgłoszenie + bezpośrednio: znane komputery (ostatnie 10 min) i - przy parowaniu oraz co 10 min przy „hello” (nie w trakcie odtwarzania) - każdy adres sieci /24.
+        // Router bywa nie przepuszcza rozgłoszeń między Wi-Fi a kablem (HP na Wi-Fi 5G nie słyszał Ryzena na kablu) - pakiet wprost do adresu dochodzi.
+        DateTime _lanSweepAt;
+        List<IPAddress> LanTargets()
+        {
+            var list = LanBroadcastTargets();
+            try { foreach (var p in _lanPeers.Values.ToList()) if (DateTime.UtcNow - p.LastSeenUtc < TimeSpan.FromMinutes(10) && IPAddress.TryParse(p.Address, out var pa) && !list.Contains(pa)) list.Add(pa); } catch (Exception) { }   // lista zmieniana w innym wątku - bez niej tylko rozgłoszenie
+            return list;
+        }
+        // adresy sieci /24 do szukania (parowanie, co 10 min przy „hello”) - wysyłane POMAŁU przez LanSlowly, nie razem z resztą
+        List<IPAddress> LanSweep(string t)
+        {
+            var list = new List<IPAddress>();
+            bool sweep = t != null && (t.StartsWith("pair-", StringComparison.Ordinal) || (t == "hello" && !PlayerBusy && DateTime.UtcNow - _lanSweepAt > TimeSpan.FromMinutes(10)));
+            if (!sweep) return list;
+            if (t == "hello") _lanSweepAt = DateTime.UtcNow;
+            try
+            {
+                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || nic.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                        var ip = ua.Address.GetAddressBytes(); var mask = ua.IPv4Mask.GetAddressBytes();
+                        if (ip[0] == 169 && ip[1] == 254) continue;   // adres bez sieci (Bluetooth, wirtualne karty)
+                        if (mask.Length != 4 || mask[0] != 255 || mask[1] != 255 || mask[2] != 255) continue;   // tylko sieci domowe /24 i mniejsze (254 adresy)
+                        for (int h = 1; h < 255; h++) { if (h == ip[3]) continue; var a = new IPAddress(new byte[] { ip[0], ip[1], ip[2], (byte)h }); if (!list.Contains(a)) list.Add(a); }
+                    }
+                }
+            }
+            catch (Exception) { }
+            return list;
+        }
+
         static List<IPAddress> LanBroadcastTargets()
         {
             var list = new List<IPAddress> { IPAddress.Broadcast };
@@ -1324,12 +1835,15 @@ namespace Velivo
         void RefreshLanDiagnosticsUi()
         {
             if (_lanDiagWindow == null || _lanDiagStatus == null) return;
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(RefreshLanDiagnosticsUi)); return; }   // wysyłanie w tle - okno diagnostyki tylko z wątku okna („Wątek wywołujący nie może uzyskać dostępu…”)
 
             var now = DateTime.UtcNow;
             var active = _lanPeers.Values.Where(p => now - p.LastSeenUtc < TimeSpan.FromSeconds(20)).OrderByDescending(p => p.LastSeenUtc).ToList();
 
             if (_settings == null || !_settings.LanSync)
                 _lanDiagStatus.Text = L.T("Status: synchronizacja LAN wyłączona");
+            else if (_lanRx == null && _lanLead == null && _lanLeadWait != null)
+                _lanDiagStatus.Text = L.T("Status: synchronizację prowadzi inny program Velivo na tym komputerze (Odtwarzacz albo Velivo) – zmiany z tego programu idą przez niego");
             else if (_lanRx == null)
                 _lanDiagStatus.Text = L.T("Status: synchronizacja LAN nieaktywna");
             else if (active.Count == 0)

@@ -21,32 +21,49 @@ namespace Velivo
     // dzwieku, proporcje obrazu, zrzut klatki, glosnosc do 125%, pelny ekran. Biblioteka i miejsca wznowienia - lokalnie (filmy.json).
     public partial class MainWindow
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
+        // 🌙 monitor: false = zgas (SC_MONITORPOWER 2, PostMessage - nie czeka na zawieszone okna), true = obudz (drobny ruch myszy)
+        static void ScreenPower(bool on)
+        {
+            try
+            {
+                if (on) { mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
+                else PostMessage((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2);
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
         // formaty, ktore dochodza z dodatkiem (MP4/WebM/MKV/MOV/OGV obsluguje tez zwykly odtwarzacz w karcie)
         internal static readonly string[] VlcExtraExts = { ".avi", ".wmv", ".flv", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts", ".3gp", ".vob", ".divx", ".asf", ".rm", ".rmvb", ".f4v", ".m2v" };
-        static readonly string[] SubtitleExts = { ".srt", ".ass", ".ssa", ".sub", ".vtt", ".smi" };
+        static readonly string[] SubtitleExts = { ".srt", ".ass", ".ssa", ".sub", ".vtt", ".smi", ".txt", ".mpl" };   // .txt / .mpl - polskie MicroDVD, MPL2, TMPlayer
 
         static string VlcDir { get { return Path.Combine(AppContext.BaseDirectory, "vlc"); } }
-        static string VlcRemoveFlag { get { return Path.Combine(DataDir, "odtwarzacz-usun.flag"); } }
+        static string VlcRemoveFlag { get { return Path.Combine(DataDir, (Wariant.Pelne ? "" : Wariant.Pid + "-") + "odtwarzacz-usun.flag"); } }   // 🧩 każdy program własny (wspólny folder danych)
         static string LibraryFile { get { return Path.Combine(DataDir, "filmy.json"); } }
 
         // dodatek zainstalowany (i nie czeka na usuniecie)
+        static bool _ffLektorDl;   // FFmpeg dla lektora już się pobiera
         internal static bool VlcInstalled { get { return File.Exists(Path.Combine(VlcDir, "libvlc.dll")) && !File.Exists(VlcRemoveFlag); } }
 
+        // 🎵 pliki dźwiękowe („Otwórz za pomocą → Velivo Odtwarzacz” na .wav) - grają jak w VLC, ale nie trafiają do biblioteki filmów
+        internal static readonly string[] AudioExts = { ".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wma", ".aif", ".aiff" };
+        internal static bool IsAudioFile(string path) => AudioExts.Contains(Path.GetExtension(path ?? "").ToLowerInvariant());
         internal static bool IsVlcVideoFile(string path)
         {
             var ext = Path.GetExtension(path ?? "").ToLowerInvariant();
-            return VideoExts.Contains(ext) || VlcExtraExts.Contains(ext);
+            return VideoExts.Contains(ext) || VlcExtraExts.Contains(ext) || AudioExts.Contains(ext);
         }
 
         LibVLC _libVlc;
         Window _vlcWin;
+        static bool _nadOdtwHook; readonly List<Window> _nadOdtw = new List<Window>();   // okna podniesione nad odtwarzacz na wierzchu
         Button _filmBtn, _playerBtn;
         bool _hiddenForPlayer;
         Func<IptvChannel, bool> _pipShow;
         Func<string, bool> _pipShowFilm;   // film w podgladzie PiP otwartego odtwarzacza (z biblioteki)   // podglad PiP w otwartym odtwarzaczu (gdy gra TV) - takze z okna telewizji   // przegladarka schowana do zasobnika przez przycisk odtwarzacza - wraca po zamknieciu odtwarzacza
 
         // sam odtwarzacz (jak typowy program do filmow): czarny ekran, przegladarka do zasobnika
-        void OpenEmptyPlayer()
+        internal void OpenEmptyPlayer()
         {
             if (!EnsureLibVlc()) return;
             if (_vlcWin == null) { _playlist = new List<string>(); _playIndex = 0; BuildVlcWindow(); }
@@ -94,9 +111,10 @@ namespace Velivo
 
         // 📺 na gornym pasku: od razu ostatni kanal w odtwarzaczu (w swojej grupie), przegladarka do zasobnika - jak ▶;
         // okno listy kanalow tylko przy pierwszym uruchomieniu (brak listy / nic jeszcze nie ogladane)
-        void StartTv()
+        async void StartTv()
         {
-            var pl = KnownPlaylist();
+            IptvPlaylist pl; try { pl = await KnownPlaylistAsync(); } catch (Exception ex) { App.LogError(ex); pl = null; }   // okno nie stoi, gdy duża lista dopiero się wczytuje
+            if (pl != null && _iptvPl == null && _knownPl == null) { ApplyEpgMap(pl); _knownPl = pl; }
             var last = pl == null ? null : IptvSt.Recent.Select(u => pl.Channels.FirstOrDefault(c => c.Url == u)).FirstOrDefault(c => c != null);
             if (last == null || !EnsureLibVlc()) { ShowIptv(this); return; }
             var cur = _vlcWin != null && _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
@@ -119,6 +137,30 @@ namespace Velivo
             }
         }
         internal static string ChannelsName(uint ch) { return ch == 1 ? "mono" : ch == 2 ? "stereo" : ch == 6 ? "5.1" : ch == 8 ? "7.1" : ch + "ch"; }
+        // ⓘ jakość tego, co teraz gra (pasek informacji): obraz - rozdzielczość, kodek, klatki, przepływność; dźwięk - kodek, kanały, częstotliwość
+        static string JakoscStrumienia(LibVLCSharp.Shared.MediaPlayer mp)
+        {
+            try
+            {
+                var md = mp?.Media; if (md == null) return "";
+                var tr = md.Tracks; uint w = 0, h = 0; mp.Size(0, ref w, ref h);
+                var v = tr.FirstOrDefault(x => x.TrackType == TrackType.Video); int aId = mp.AudioTrack;
+                var a = tr.FirstOrDefault(x => x.TrackType == TrackType.Audio && x.Id == aId); if (a.TrackType != TrackType.Audio) a = tr.FirstOrDefault(x => x.TrackType == TrackType.Audio);
+                if (h == 0 && v.TrackType == TrackType.Video) { w = v.Data.Video.Width; h = v.Data.Video.Height; }
+                var obraz = new List<string>();
+                if (h > 0) obraz.Add((h >= 2000 ? "4K" : h >= 1000 ? "FHD" : h >= 700 ? "HD" : "SD") + " " + w + "×" + h);
+                if (v.TrackType == TrackType.Video)
+                {
+                    obraz.Add(CodecName(v.Codec));
+                    if (v.Data.Video.FrameRateDen > 0) obraz.Add((v.Data.Video.FrameRateNum / (double)v.Data.Video.FrameRateDen).ToString("0.##") + L.T(" kl/s"));
+                }
+                double kbps = Math.Max(0, md.Statistics.DemuxBitrate) * 8000;
+                if (kbps > 0) obraz.Add(kbps >= 1000 ? (kbps / 1000).ToString("0.0") + " Mb/s" : kbps.ToString("0") + " kb/s");
+                var dzwiek = a.TrackType == TrackType.Audio ? CodecName(a.Codec) + " · " + ChannelsName(a.Data.Audio.Channels) + " · " + (a.Data.Audio.Rate / 1000.0).ToString("0.#") + " kHz" : "";
+                return string.Join("    ", new[] { obraz.Count > 0 ? "🎞 " + string.Join(" · ", obraz.Where(x => x.Length > 0)) : "", dzwiek.Length > 0 ? "🔊 " + dzwiek : "" }.Where(x => x.Length > 0));
+            }
+            catch (Exception) { return ""; }
+        }
 
         // ---------- biblioteka ----------
 
@@ -141,12 +183,16 @@ namespace Velivo
             public double? LRate { get; set; }
             public int? LDuck { get; set; }
             public string LVoice { get; set; }
+            public int? LSteps { get; set; }   // jakosc glosu Supertonic lektora tego filmu
+            public bool? LOn { get; set; }   // lektor włączony / wyłączony w tym filmie
+            public int? ADelay { get; set; }   // przesunięcie dźwięku tego filmu (ms; J/K, nuty ze strzałkami)
             public string Peer { get; set; }       // kopia filmu z innego komputera (dysk tamtego komputera): jego id - gra przez siec
             public string RemoteId { get; set; }   // id filmu w bibliotece tamtego komputera
             public bool? Shared { get; set; }  // we wspolnej bibliotece; null = film z dysku sieciowego (NAS) wspolny, z dysku tego komputera prywatny
+            internal LibraryVideo Kopia() => (LibraryVideo)MemberwiseClone();   // same liczby i napisy - płytka kopia = pełna kopia
         }
 
-        internal static bool IsShared(LibraryVideo v) { return v.Shared ?? NetworkPath(v.Path) != null; }
+        internal static bool IsShared(LibraryVideo v) { return WFolderze(v.Path) || (v.Shared ?? NetworkPath(v.Path) != null); }   // plik z folderu serwera - zawsze wspólny, nigdy prywatny
 
         // wpis filmu w danej bibliotece (ten sam plik moze byc we wspolnej i prywatnej - kazda z wlasnym licznikiem); shared null = dowolna
         internal static LibraryVideo FindEntry(List<LibraryVideo> lib, string path, bool? shared)
@@ -161,21 +207,114 @@ namespace Velivo
             catch (Exception) { return new List<LibraryVideo>(); }
         }
 
+        // odczyt i zapis biblioteki po kolei (wątek okna i zapis w tle): odczyt w trakcie zapisu widział pół pliku - pusta lista zapisana z powrotem skasowałaby bibliotekę
+        static readonly object LibraryLock = new object();
+        static (string plik, DateTime czas, long dl, string text, List<LibraryVideo> list) _libCache;   // ostatnio wczytana biblioteka (pod LibraryLock)
         List<LibraryVideo> LoadLibrary()
         {
-            // plik zapisywany wlasnie przez odtwarzacz (co 10 s) - ponow odczyt; pusta lista zapisana z powrotem skasowalaby biblioteke
-            for (int i = 0; ; i++)
-            {
-                try { return File.Exists(LibraryFile) ? ParseLibrary(File.ReadAllText(LibraryFile)) : new List<LibraryVideo>(); }
-                catch (IOException) when (i < 40) { System.Threading.Thread.Sleep(25); }
-            }
+            // plik zapisywany wlasnie przez inny program (np. synchronizacja) - ponow odczyt
+            lock (LibraryLock)
+                for (int i = 0; ; i++)
+                {
+                    try
+                    {
+                        var fi = new FileInfo(LibraryFile);
+                        if (!fi.Exists) return new List<LibraryVideo>();
+                        // ⚡ plik bez zmian od ostatniego odczytu - kopia wczytanej listy zamiast czytania i analizy całego pliku (menu, Kanapa, Pilot, serwer filmów wołają to wiele razy)
+                        if (_libCache.list != null && _libCache.plik == fi.FullName && _libCache.czas == fi.LastWriteTimeUtc && _libCache.dl == fi.Length)
+                        { var kopia = _libCache.list.Select(v => v.Kopia()).ToList(); _libBase.AddOrUpdate(kopia, _libCache.text); return kopia; }
+                        var text = File.ReadAllText(LibraryFile);
+                        var list = ParseLibrary(text);
+                        _libBase.AddOrUpdate(list, text);   // 🧩 stan z dysku dla tej listy - przy zapisie wiadomo, co zmienił ten program
+                        _libCache = (fi.FullName, fi.LastWriteTimeUtc, fi.Length, text, list.Select(v => v.Kopia()).ToList());
+                        return list;
+                    }
+                    catch (IOException) when (i < 40) { System.Threading.Thread.Sleep(25); }
+                }
         }
 
+        // 🧩 biblioteka wspólna dla Velivo i Velivo Odtwarzacza (i okien trzymających starszą listę): zapis wnosi tylko filmy zmienione
+        // przez tę listę od jej odczytu; zmiany innego programu (postęp, nowe filmy z Jellyfin) zostają, usunięte przez nas znikają
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<List<LibraryVideo>, string> _libBase = new System.Runtime.CompilerServices.ConditionalWeakTable<List<LibraryVideo>, string>();
+        static string LibKey(LibraryVideo v) => (IsShared(v) ? "S|" : "P|") + v.Path;
+        static Dictionary<string, string> LibSnap(IEnumerable<LibraryVideo> l)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var v in l) d[LibKey(v)] = JsonSerializer.Serialize(v);
+            return d;
+        }
+        internal static List<LibraryVideo> MergeLibrary(List<LibraryVideo> mine, List<LibraryVideo> baseList, List<LibraryVideo> disk)
+        {
+            var b = LibSnap(baseList); var m = LibSnap(mine);
+            var dk = new Dictionary<string, LibraryVideo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var v in disk) dk[LibKey(v)] = v;
+            var ds = LibSnap(disk);
+            var res = new List<LibraryVideo>(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var v in mine)
+            {
+                var k = LibKey(v); if (!seen.Add(k)) continue;
+                bool untouched = b.TryGetValue(k, out var bv) && bv == m[k];
+                if (untouched && dk.TryGetValue(k, out var dv)) res.Add(dv);          // nie ruszaliśmy - wersja z dysku (może nowszy postęp)
+                else if (untouched && !dk.ContainsKey(k)) continue;                  // inny program usunął, my nie zmienialiśmy
+                else res.Add(v);                                                     // zmiana tego programu
+            }
+            foreach (var v in disk)
+            {
+                var k = LibKey(v); if (seen.Contains(k)) continue;
+                if (b.TryGetValue(k, out var bv) && ds[k] == bv) continue;           // usunięty przez nas, nikt go nie zmieniał
+                seen.Add(k); res.Add(v);                                             // dodany / zmieniony przez inny program
+            }
+            return res;
+        }
         void SaveLibrary(List<LibraryVideo> lib)
         {
-            try { Directory.CreateDirectory(DataDir); File.WriteAllText(LibraryFile, JsonSerializer.Serialize(lib, new JsonSerializerOptions { WriteIndented = true })); }
-            catch (IOException ex) { App.LogError(ex); }
+            lock (LibraryLock)
+                using (var mx = new System.Threading.Mutex(false, @"Local\Velivo.Biblioteka"))
+                {
+                    bool got = false;
+                    try { got = mx.WaitOne(5000); } catch (System.Threading.AbandonedMutexException) { got = true; }
+                    try
+                    {
+                        Directory.CreateDirectory(DataDir);
+                        var outList = lib;
+                        if (_libBase.TryGetValue(lib, out var baseText) && File.Exists(LibraryFile))
+                        {
+                            var diskText = File.ReadAllText(LibraryFile);
+                            if (diskText != baseText) outList = MergeLibrary(lib, ParseLibrary(baseText), ParseLibrary(diskText));   // inny program zapisał w międzyczasie
+                        }
+                        var json = JsonSerializer.Serialize(outList, new JsonSerializerOptions { WriteIndented = true });
+                        VelivoData.SafeWrite(LibraryFile, json);
+                        _libBase.AddOrUpdate(lib, JsonSerializer.Serialize(lib, new JsonSerializerOptions { WriteIndented = true }));   // to, co ta lista ma teraz, jest jej punktem odniesienia
+                    }
+                    catch (IOException ex) { App.LogError(ex); }
+                    finally { if (got) try { mx.ReleaseMutex(); } catch (Exception) { } }
+                }
         }
+
+        // ⏱ miejsce w filmie zapisywane w tle, po kolei (kolejność zapisów zachowana - starsze miejsce nie nadpisze nowszego); odtwarzacz nie stoi przy zapisie
+        readonly System.Collections.Concurrent.BlockingCollection<Action> _libQ = new System.Collections.Concurrent.BlockingCollection<Action>();
+        System.Threading.Thread _libThread;
+        void LibWrite(Action job, bool wait = false)
+        {
+            if (_libThread == null)
+            {
+                _libThread = new System.Threading.Thread(() => { foreach (var a in _libQ.GetConsumingEnumerable()) try { a(); } catch (Exception ex) { App.LogError(ex); } }) { IsBackground = true, Name = "Velivo biblioteka" };
+                _libThread.Start();
+            }
+            if (!wait) { _libQ.Add(job); return; }
+            using var done = new System.Threading.ManualResetEventSlim();   // zamykanie Velivo - czekamy (do 5 s), żeby postęp nie zginął razem z procesem
+            _libQ.Add(() => { try { job(); } finally { done.Set(); } });
+            done.Wait(5000);
+        }
+        void SaveProgress(string path, bool shared, long t, long len, bool wait = false) => LibWrite(() =>
+        {
+            lock (LibraryLock)
+            {
+                var l = LoadLibrary(); var v = FindEntry(l, path, shared); if (v == null) return;
+                RecordProgress(v, t, len, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                SaveLibrary(l);
+            }
+        }, wait);
 
         // dodaje pliki (i filmy z podanych folderow, z podfolderami); zwraca liczbe nowych
         internal static int AddToLibrary(List<LibraryVideo> lib, IEnumerable<string> paths, bool? shared = null)
@@ -189,10 +328,11 @@ namespace Velivo
                 catch (Exception) { continue; }
                 foreach (var f in files)
                 {
-                    if (!IsVlcVideoFile(f)) continue;
+                    if (!IsVlcVideoFile(f) || IsAudioFile(f)) continue;
                     var full = System.IO.Path.GetFullPath(f);
-                    if (!known.Add(((shared ?? NetworkPath(full) != null) ? "S|" : "P|") + full)) continue;
-                    lib.Add(new LibraryVideo { Path = full, Title = System.IO.Path.GetFileNameWithoutExtension(full), Added = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Shared = shared });
+                    var sh = WFolderze(full) ? true : shared;   // folder serwera - tylko we wspólnej
+                    if (!known.Add(((sh ?? NetworkPath(full) != null) ? "S|" : "P|") + full)) continue;
+                    lib.Add(new LibraryVideo { Path = full, Title = System.IO.Path.GetFileNameWithoutExtension(full), Added = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Shared = sh });
                     added++;
                 }
             }
@@ -308,7 +448,7 @@ namespace Velivo
             item("\uE710", L.T("Dodaj filmy do biblioteki…"), () => { var f = PickVideoFiles(true); if (f != null) AddPathsToLibrary(f); });
             item("\uE8F4", L.T("Dodaj folder z filmami do biblioteki…"), () => { var d = PickFolder(); if (d != null) AddPathsToLibrary(new[] { d }); });
             menu.Items.Add(new Separator());
-            item("\uE74D", L.T("Odinstaluj odtwarzacz filmów…"), UninstallVlc);
+            item("\uE74D", L.T("Odinstaluj odtwarzacz filmów…"), () => UninstallVlc());
             menu.Items.Add(PhoneMediaMenu());
             _filmBtn.ContextMenu = menu;
             StartIptvScheduler();   // zaplanowane wlaczenie filmu dziala takze bez modulu TV
@@ -368,9 +508,9 @@ namespace Velivo
             if (_libWin != null && _libWin.IsLoaded) _libRefresh?.Invoke();
         }
 
-        void UninstallVlc()
+        void UninstallVlc(bool ask = true)
         {
-            if (!AskYes(this, L.T("Odinstalować odtwarzacz filmów (bibliotekę VLC)?\n\nFilmy MP4 i WebM dalej otworzysz w karcie Velivo. Twoja lista filmów zostaje – wróci po ponownej instalacji dodatku."))) return;
+            if (ask && !AskYes(this, L.T("Odinstalować odtwarzacz filmów (bibliotekę VLC)?\n\nFilmy MP4 i WebM dalej otworzysz w karcie Velivo. Twoja lista filmów zostaje – wróci po ponownej instalacji dodatku."))) return;
             if (_vlcWin != null) _vlcWin.Close();
             if (_libWin != null) _libWin.Close();
             bool loaded = _libVlc != null;
@@ -412,32 +552,69 @@ namespace Velivo
         // ---------- okno biblioteki ----------
 
         Window _libWin;
-        Action _libRefresh;
+        // 📚 JEDNA zasada podziału bibliotek dla całego Velivo (okno Biblioteki, Kanapa, losowanie, Pilot): nagrania TV osobno, potem wspólna / tego komputera;
+        //    „z Jellyfin” = film bez pliku na dysku, grany z serwera Jellyfin. bib: 0 wszystkie, 1 📚 wspólna, 2 🔒 tego komputera, 3 🎬 z Jellyfin, 4 📺 nagrane z TV
+        internal bool WBibliotece(LibraryVideo v, int bib, List<string> recD)
+        {
+            bool rec = IsTvRec(v.Path, recD);
+            switch (bib)
+            {
+                case 1: return !rec && IsShared(v);
+                case 2: return !rec && !IsShared(v);
+                case 3: return !rec && !File.Exists(v.Path) && JellyfinStreamUrl(v.Path) != null;
+                case 4: return rec;
+                default: return true;
+            }
+        }
+        // wybór biblioteki w Kanapie i Pilocie (indeks 0 nieużywany) - jeden, zapamiętany (to samo miejsce pokazuje to samo)
+        static int WybranaBib() { int.TryParse(GetPref("biblioteka-wybor"), out var b); return b < 1 || b > 4 ? 2 : b; }   // bez „wszystkie” - biblioteki się nie mieszają; domyślnie 🔒 tego komputera
+        string[] BibNazwy() => new[] { L.T("wszystkie"), "📚 " + (string.IsNullOrWhiteSpace(_settings.VlcSharedName) ? L.T("Wspólna biblioteka") : _settings.VlcSharedName),
+            "🔒 " + (string.IsNullOrWhiteSpace(_settings.VlcLocalName) ? Environment.MachineName : _settings.VlcLocalName), L.T("🎬 z Jellyfin"), L.T("📺 Nagrane z TV") };
+        Action _libRefreshWin;   // okno biblioteki
+        // zmiana biblioteki: okno biblioteki i 🛋 Kanapa (dodany, usunięty, uzupełniony film)
+        Action _libRefresh { get => _libRefreshWin == null && _kanapaLib == null ? null : (Action)(() => { _libRefreshWin?.Invoke(); _kanapaLib?.Invoke(); }); set => _libRefreshWin = value; }
 
         // Odswiezenie z Jellyfin (przycisk 🔄 i samo co interwal): dane filmow, nowe filmy do biblioteki, raport niedostepnych;
         // askOwner != null - od razu pytanie o filmy usuniete z Jellyfin. Zwraca tekst dymka.
-        async System.Threading.Tasks.Task<string> JellyfinRefreshAsync(JellyfinConf jc, bool shared, bool tvView, Window askOwner)
+        async System.Threading.Tasks.Task<string> JellyfinRefreshAsync(JellyfinConf jc, bool tvView, Window askOwner)
         {
             var syncMsg = await System.Threading.Tasks.Task.Run(() => SyncJellyfin(jc, _ => { }));
             if (tvView || !File.Exists(JellyfinFilesFile)) return syncMsg;
-            var msg = await JellyfinAddNewAsync(shared);
+            var msg = await JellyfinAddToChosenAsync(jc, askOwner);   // do bibliotek zaznaczonych w 🎞 Jellyfin…
             if (askOwner != null) AskRemovedFromJellyfin(askOwner);
             return msg;
         }
 
         // nowe filmy z Jellyfin (plik dostępny na tym komputerze) do biblioteki; niedostępne - do raportu
-        async System.Threading.Tasks.Task<string> JellyfinAddNewAsync(bool shared)
+        async System.Threading.Tasks.Task<string> JellyfinAddNewAsync(bool shared, Window askOwner = null)
         {
             if (!File.Exists(JellyfinFilesFile)) return "";
             var jfFiles = File.ReadAllLines(JellyfinFilesFile).ToList();
-            var add = await System.Threading.Tasks.Task.Run(() => NewJellyfinFiles(jfFiles, LoadLibrary().Select(v => v.Path), File.Exists));
+            // porównanie tylko z otwartą biblioteką (wspólna / tego komputera) - film obecny w drugiej nie blokował dodania, a otwarta zostawała pusta („Nowe: 0”)
+            // 🎞 Jellyfin jest serwerem: film, którego pliku nie ma na tym komputerze, gra wprost z Jellyfin (strumień) - bez Velivo na NUCBOX i bez „wspólnej”
+            var jc0 = LoadJellyfinConf(); bool canJf = jc0 != null && !string.IsNullOrEmpty(jc0.Url) && !string.IsNullOrEmpty(jc0.Key);
+            var fromJf = new HashSet<string>(canJf ? jfFiles.Where(p => !string.IsNullOrEmpty(MetaFor(p)?.Id)) : Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            Func<string, bool> playable = p => File.Exists(p) || fromJf.Contains(p);
+            // filmy usunięte wcześniej „tylko z Velivo” nie wracają same - ręczne „Pobierz / uzupełnij” mówi, ile ich jest, i pyta o przywrócenie
+            // (biblioteka pusta, a „Nowe: 0” - nie było widać dlaczego)
+            var skipped = await System.Threading.Tasks.Task.Run(() => NewJellyfinFiles(jfFiles, LoadLibrary().Where(v => IsShared(v) == shared).Select(v => v.Path), playable)
+                .Where(p => JellyfinSkipped(shared).Contains(p, StringComparer.OrdinalIgnoreCase)).ToList());
+            if (askOwner != null && skipped.Count > 0 && MessageBox.Show(askOwner, string.Format(L.T("{0} filmów z Jellyfin jest na tym komputerze, ale wcześniej usunięto je tylko z biblioteki Velivo, więc nie wracają same.\n\nPrzywrócić je do biblioteki?"), skipped.Count),
+                    "🎞 Jellyfin", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                var back = new HashSet<string>(skipped, StringComparer.OrdinalIgnoreCase);
+                JellyfinSkipRestore(back, shared);
+                skipped.Clear();
+            }
+            var add = await System.Threading.Tasks.Task.Run(() => NewJellyfinFiles(jfFiles, LoadLibrary().Where(v => IsShared(v) == shared).Select(v => v.Path).Concat(JellyfinSkipped(shared)), playable));   // usunięte „tylko z Velivo” nie wracają
             int n = 0;
             if (add.Count > 0) { var l = LoadLibrary(); n = AddToLibrary(l, add, shared); SaveLibrary(l); }
             // brakujace pliki (Jellyfin zna, tu niedostepne) - do raportu, zeby bylo widac dlaczego
-            var missing = await System.Threading.Tasks.Task.Run(() => NewJellyfinFiles(jfFiles, LoadLibrary().Select(v => v.Path), p => !File.Exists(p)));
+            var missing = await System.Threading.Tasks.Task.Run(() => NewJellyfinFiles(jfFiles, LoadLibrary().Where(v => IsShared(v) == shared).Select(v => v.Path), p => !playable(p)));
             try { File.AppendAllLines(System.IO.Path.Combine(DataDir, "jellyfin-raport.txt"), new[] { "", "Pliki z Jellyfin niedostępne na tym komputerze (" + missing.Count + "):" }.Concat(missing.Select(m => "  " + m))); } catch (Exception) { }
             _libRefresh?.Invoke();
-            return L.T("🎬 Nowe filmy z Jellyfin: ") + n + (missing.Count > 0 ? L.T(" · niedostępnych tutaj: ") + missing.Count + L.T(" (lista w jellyfin-raport.txt)") : "");
+            return L.T("🎬 Nowe filmy z Jellyfin: ") + n + (skipped.Count > 0 ? L.T(" · usuniętych wcześniej z Velivo (nie wracają): ") + skipped.Count : "") + (missing.Count > 0 ? L.T(" · niedostępnych tutaj: ") + missing.Count + L.T(" (lista w jellyfin-raport.txt)") : "")
+                + (n == 0 && missing.Count > 0 && LoadLibrary().Count == 0 ? "\n" + L.T("Pliki filmów są na dysku innego komputera (serwera Jellyfin), nie na tym. Tutaj oglądasz je w bibliotece 🌐 Wspólna (oba komputery włączone, Velivo uruchomione, sparowane w sieci domowej).") : "");
         }
         bool _libSharedView;   // otwarta biblioteka: wspolna albo tego komputera
         bool _libTvView;
@@ -486,13 +663,35 @@ namespace Velivo
         // owner: okno, nad ktorym ma byc biblioteka (z odtwarzacza - nad filmem, takze gdy odtwarzacz jest zawsze na wierzchu)
         void ShowVideoLibrary() { ShowVideoLibrary(this); }
 
-        static volatile bool _aoutFailed;   // VLC nie otworzyl wyjscia dzwieku (biezacy film)
+        // ⏱ prawdziwa różnica dźwięku względem zegara obrazu - VLC podaje ją w dzienniku wyjścia dźwięku („playback too late (µs)”, „not synchronized (µs)”)
+        static long _vlcDriftUs; static DateTime _vlcDriftAt;
+        static readonly System.Text.RegularExpressions.Regex VlcDriftRx = new System.Text.RegularExpressions.Regex(@"(?:playback (?:way )?too (?:late|early)|not synchronized) \((-?\d+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+        static volatile bool _aoutFailed;
+        // 🤖 dźwięk zablokowany: VLC wyrzuca każdy kawałek dźwięku jako spóźniony („buffer too late … dropped”) - po przełączeniu wyjścia dźwięku Windows sam z tego nie wychodzi
+        static int _vlcDropN; static DateTime _vlcDropAt;
+        // czysty dziennik: ten sam komunikat seriami (różnią się tylko liczby) - jeden wiersz z liczbą powtórzeń zamiast setek
+        static readonly object _vlcRepLock = new object(); static string _vlcRepKey, _vlcRepLine; static int _vlcRepN;
+        static readonly System.Text.RegularExpressions.Regex VlcNumRx = new System.Text.RegularExpressions.Regex(@"-?\d+", System.Text.RegularExpressions.RegexOptions.Compiled);
+        internal static void VlcLogLine(string mod, string lvl, string msg)
+        {
+            var key = mod + "|" + VlcNumRx.Replace(msg, "#"); string flush = null;
+            lock (_vlcRepLock)
+            {
+                if (key == _vlcRepKey) { _vlcRepN++; return; }
+                if (_vlcRepN > 0) flush = _vlcRepLine.TrimEnd('\n') + "   (powtórzone ×" + _vlcRepN + ")\n";
+                _vlcRepKey = key; _vlcRepN = 0; _vlcRepLine = DateTime.Now.ToString("HH:mm:ss") + " " + lvl + " " + mod + ": " + msg + "\n";
+            }
+            if (flush != null) VlcLogQueue(flush);
+            VlcLogQueue(_vlcRepLine);
+        }   // VLC nie otworzyl wyjscia dzwieku (biezacy film)
 
         // plik AVI po zawartosci (bywa z inna koncowka, np. .ts)
         internal static bool IsAviFile(string path)
         {
-            try { using (var f = File.OpenRead(path)) { var b = new byte[12]; return f.Read(b, 0, 12) == 12 && System.Text.Encoding.ASCII.GetString(b, 0, 4) == "RIFF" && System.Text.Encoding.ASCII.GetString(b, 8, 4) == "AVI "; } }
-            catch (Exception) { return false; }
+            // plik otwarty przez inny program / inne konto (Jellyfin, Velivo na drugim koncie) - czytanie z pełnym współdzieleniem; nie dało się zajrzeć - decyduje rozszerzenie
+            // (2026-11-22: na koncie Testowe nieudane zajrzenie = czytnik AVI VLC zamiast FFmpeg - AC3 porwany na kawałki, głos jak robot)
+            try { using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { var b = new byte[12]; return f.Read(b, 0, 12) == 12 && System.Text.Encoding.ASCII.GetString(b, 0, 4) == "RIFF" && System.Text.Encoding.ASCII.GetString(b, 8, 4) == "AVI "; } }
+            catch (Exception) { return path.EndsWith(".avi", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".divx", StringComparison.OrdinalIgnoreCase); }
         }
 
         // otwarte menu (kontekstowe, z paska) - klik w obraz, ktory je zamyka, nie moze zatrzymac filmu ani TV
@@ -506,11 +705,34 @@ namespace Velivo
         }
 
         static readonly string VlcLogFile = System.IO.Path.Combine(DataDir, "vlc.log");
+        // dziennik VLC przez kolejkę: VLC woła Log w wątku obrazu i dźwięku, a setki „picture is too late” na sekundę zapisywane
+        // od razu na dysk mogły opóźniać te wątki (więcej spóźnionych klatek, rozjechany dźwięk)
+        static readonly System.Collections.Concurrent.ConcurrentQueue<string> _vlcLogQ = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        static int _vlcLogBusy;
+        static void VlcLogQueue(string line)
+        {
+            if (_vlcLogQ.Count > 2000) return;
+            _vlcLogQ.Enqueue(line); VlcLogKick();
+        }
+        static void VlcLogKick()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _vlcLogBusy, 1) == 1) return;
+            System.Threading.Tasks.Task.Run(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(500);
+                var sb = new System.Text.StringBuilder(); while (_vlcLogQ.TryDequeue(out var l)) sb.Append(l);
+                System.Threading.Interlocked.Exchange(ref _vlcLogBusy, 0);
+                try { lock (VlcLogFile) { var f = new FileInfo(VlcLogFile); if (!f.Exists || f.Length < 512 * 1024) File.AppendAllText(VlcLogFile, sb.ToString()); } } catch (Exception) { }
+                if (!_vlcLogQ.IsEmpty) VlcLogKick();
+            });
+        }
+        // 🔒 do dziennika tylko serwer - bez ścieżki i zapytania (token IPTV, login i hasło w adresie listy kanałów nigdy nie trafiają do pliku)
+        static string VlcLogSafe(string s) => s == null ? "" : System.Text.RegularExpressions.Regex.Replace(s, @"((?:https?|rtsp|rtmp|udp|mms)://)(?:[^@/\s]*@)?([^/\s?#]+)[^\s]*", "$1$2/…", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         // wznowic od zapisanego miejsca? true = wznow, false = od poczatku; "zapamietaj" - ustawienie na stale (bez pytania)
         bool? AskResume(Window owner, long at)
         {
             bool? res = null;
-            var dlg = new Window { Title = L.T("Wznowić oglądanie?"), SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Owner = owner, Topmost = owner.Topmost, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var dlg = new Window { Title = L.T("Wznowić oglądanie?"), SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Owner = owner, Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var p = new StackPanel { Margin = new Thickness(18) };
             p.Children.Add(new TextBlock { Text = L.T("Ten film był oglądany do ") + FormatTime(at) + ".", FontSize = 14, Margin = new Thickness(0, 0, 0, 12) });
             var remember = new CheckBox { Content = L.T("Zapamiętaj wybór i nie pytaj (zmiana: Ustawienia → Odtwarzacz filmów)"), Margin = new Thickness(0, 0, 0, 12) };
@@ -522,7 +744,7 @@ namespace Velivo
             btns.Children.Add(resume); btns.Children.Add(start);
             p.Children.Add(remember); p.Children.Add(btns);
             dlg.Content = p;
-            dlg.ShowDialog();
+            dlg.Loaded += (q, w) => dlg.Activate(); ShowAboveAll(() => dlg.ShowDialog());   // pytanie zawsze na samej górze i aktywne - Audio Monitor ani inne okna „na wierzchu” go nie zasłaniają
             if (res != null && remember.IsChecked == true) SetPref("wznawianie", res.Value ? "wznow" : "poczatek");
             return res;
         }
@@ -615,7 +837,7 @@ namespace Velivo
             {
                 if (picked.Count == 0) return;
                 var def = L.T("Losowe – ") + (genre.SelectedIndex <= 0 ? L.T("różne") : genre.SelectedItem.ToString().Replace(L.T("Jak zaznaczony: "), "")) + (minRating.SelectedIndex > 0 ? " " + minRating.SelectedItem : "");
-                var n = Prompt(L.T("Nazwa playlisty:"), def); if (string.IsNullOrWhiteSpace(n)) return;
+                var n = Prompt(L.T("Nazwa playlisty:"), def, win); if (string.IsNullOrWhiteSpace(n)) return;   // okienko nad oknem losowania (może być na wierzchu)
                 var p0 = LoadPlaylists(); p0.Named[n.Trim()] = picked.Select(v => v.Path).ToList(); SavePlaylists(p0);
                 ShowToast(L.T("🎞 Zapisano playlistę: ") + n.Trim() + " (" + picked.Count + ")", null);
             }));
@@ -635,7 +857,7 @@ namespace Velivo
         LibraryVideo LastFilm()
         {
             var tv = TvRecDirs();
-            return LoadLibrary().Where(v => v.Peer == null && v.Last > 0 && !v.Done && v.Pos > 0 && !UnderAny(v.Path, tv) && File.Exists(v.Path)).OrderByDescending(v => v.Last).FirstOrDefault();
+            return LoadLibrary().Where(v => v.Peer == null && v.Last > 0 && !v.Done && v.Pos > 0 && !IsTvRec(v.Path, tv) && FilmPlayable(v.Path)).OrderByDescending(v => v.Last).FirstOrDefault();
         }
 
         void ContinueLastFilm()
@@ -645,10 +867,21 @@ namespace Velivo
             PlayVideos(new[] { v.Path }, 0);   // od zapisanego miejsca
         }
 
+        // film gra - biblioteka schowana (nie zamknięta); po zamknięciu odtwarzacza wraca z tą samą listą, od razu do wyboru następnego
+        void LibAway(Window w) { if (w == _libWin) w.Hide(); else w.Close(); }
+        void LibBack()
+        {   // biblioteka albo lista TV, z której włączono film / kanał, wraca po zamknięciu odtwarzacza
+            if (_mainClosing) return;
+            if (_libWin != null && _libWin.IsLoaded && !_libWin.IsVisible) { _libWin.Show(); _libWin.Activate(); }
+            if (_tvWin != null && _tvWin.IsLoaded && !_tvWin.IsVisible) { _tvWin.Show(); _tvWin.Activate(); }
+        }
+
         void ShowVideoLibrary(Window owner)
         {
-            if (_libWin != null && _libWin.IsLoaded) { if (_libWin.WindowState == WindowState.Minimized) _libWin.WindowState = WindowState.Normal; _libWin.Topmost = owner.Topmost; _libWin.Activate(); return; }
-            var win = new Window { Title = L.T("🎬 Biblioteka filmów"), Width = 860, Height = 540, Owner = owner, Topmost = owner.Topmost, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            if (_libWin != null && _libWin.IsLoaded) { if (!_libWin.IsVisible) _libWin.Show(); if (_libWin.WindowState == WindowState.Minimized) _libWin.WindowState = WindowState.Normal; _libWin.Topmost = owner.Topmost; _libWin.Activate(); return; }
+            // właściciel - okno Velivo, nie odtwarzacz: okna podrzędne zamykają się razem z właścicielem (biblioteka znikała po zamknięciu filmu)
+            var win = new Window { Title = Wariant.Serwer ? Wariant.Nazwa : L.T("🎬 Biblioteka filmów"), Width = 860, Height = 540, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win.Topmost = owner.Topmost; win.Deactivated += (s0, e0) => win.Topmost = false;   // bez właściciela: przeglądarka może je zasłonić; nad odtwarzaczem na wierzchu tylko do kliknięcia gdzie indziej
             Independent(win);   // zwykle okno Windows - nie przykrywa innych na stale
             var search = new TextBox { Margin = new Thickness(8, 8, 8, 4), Padding = new Thickness(4) };
             var hint = new TextBlock { Text = L.T("🔍 Szukaj filmu…"), Foreground = Brushes.Gray, Margin = new Thickness(14, 13, 0, 0), IsHitTestVisible = false };
@@ -663,12 +896,16 @@ namespace Velivo
             names();
             source.Items.Add(sharedItem); source.Items.Add(localItem);
             if (IptvInstalled) source.Items.Add(tvItem); else _libTvView = false;
+            // 🎞 mój serwer filmów (w domu i przez internet) - osobno od bibliotek tego komputera i od Jellyfin; otwiera filmy serwera
+            var srvItem = new ComboBoxItem { Content = L.T("🎞 Mój serwer filmów"), ToolTip = L.T("Filmy z Velivo Serwer filmów – w domu i przez internet (osobno od Jellyfin)") };
+            source.Items.Add(srvItem);
             source.SelectedItem = _libTvView ? tvItem : _libSharedView ? sharedItem : localItem;
             var renameBtn = SmallButton(L.T("✏ Zmień nazwę"), null);
             var deleteBtn = SmallButton(L.T("🗑 Usuń bibliotekę"), null);
             renameBtn.Margin = deleteBtn.Margin = new Thickness(6, 8, 0, 4);
             var top = new DockPanel();
-            foreach (var c in new FrameworkElement[] { source, renameBtn, deleteBtn }) { DockPanel.SetDock(c, Dock.Left); top.Children.Add(c); }
+            if (!Wariant.Serwer) foreach (var c in new FrameworkElement[] { source, renameBtn, deleteBtn }) { DockPanel.SetDock(c, Dock.Left); top.Children.Add(c); }
+            else { var st = SerwerPasek(win); DockPanel.SetDock(st, Dock.Left); top.Children.Add(st); }   // 🎞 serwer: stan i foldery zamiast wyboru biblioteki
             top.Children.Add(searchBox);
             // filmy wspolnej biblioteki z innych Velivo (wlaczonych) - wczytywane przy wejsciu do wspolnej
             var peerItems = new List<KeyValuePair<LanPeerInfo, LanFilmItem>>();
@@ -703,12 +940,13 @@ namespace Velivo
                 var q = search.Text.Trim();
                 var key = sortKey; var desc = sortDesc; var shared = _libSharedView; var meta = Meta; var tv = _libTvView; var recDirs = TvRecDirs();
                 var peersNow = SendTargets(); var online = new HashSet<string>(peersNow.Select(p => p.Id));   // kopie z innych komputerow - dostepne, gdy tamten wlaczony
-                var fromPeers = shared && !tv ? peerItems.ToList() : new List<KeyValuePair<LanPeerInfo, LanFilmItem>>();
+                var fromPeers = shared && !tv && !Wariant.Serwer ? peerItems.ToList() : new List<KeyValuePair<LanPeerInfo, LanFilmItem>>();
                 var local = lib;
                 // czy plik jest na dysku - w tle: wylaczony NAS / odlaczony dysk sieciowy odpowiada dopiero po kilku sekundach
                 var res = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    var mine = local.Where(v => tv ? UnderAny(v.Path, recDirs) : !UnderAny(v.Path, recDirs) && IsShared(v) == shared).ToList();   // nagrania TV - tylko w swojej bibliotece
+                    var mine = local.Where(v => Wariant.Serwer ? WFolderze(v.Path) : WBibliotece(v, tv ? 4 : shared ? 1 : 2, recDirs)).ToList();
+                    mine = mine.GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderByDescending(v => v.Last).First()).ToList();   // ten sam plik we wspólnej i prywatnej - raz   // 🎞 serwer: tylko filmy z jego folderów   // nagrania TV - tylko w swojej bibliotece
                     var all = new List<LibraryVideo>(mine);
                     var of = new Dictionary<LibraryVideo, KeyValuePair<LanPeerInfo, LanFilmItem>>();
                     // ten sam film z NAS na kilku komputerach = jedna pozycja
@@ -731,11 +969,12 @@ namespace Velivo
                     };
                     var now = DateTime.Now;
                     Func<LibraryVideo, MovieInfo> mf = v => LookupMeta(meta, v.Path);   // dane z Jellyfin (lokalna baza)
+                    var jfc = LoadJellyfinConf(); bool jfOn = jfc != null && !string.IsNullOrEmpty(jfc.Url) && !string.IsNullOrEmpty(jfc.Key);   // brak pliku tutaj - film z serwera Jellyfin
                     var r = SortLibrary(all.Where(v => q.Length == 0 || v.Title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || (v.MyTitle ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || v.Path.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mf(v) is MovieInfo m1 && ((m1.Name ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || (m1.Original ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)), key, desc, mf)
                     .Select(v => new LibRow
                     {
-                        Item = v, Missing = !of.ContainsKey(v) && (v.Peer != null ? !online.Contains(v.Peer) : !exists(v.Path)), Title = ShownTitle(v, mf(v)),
+                        Item = v, Missing = !of.ContainsKey(v) && (v.Peer != null ? !online.Contains(v.Peer) : !exists(v.Path) && !(jfOn && !string.IsNullOrEmpty(mf(v)?.Id))), Title = ShownTitle(v, mf(v)),
                         Year = mf(v)?.Year > 0 ? mf(v).Year.ToString() : "", Rating = mf(v)?.Rating > 0 ? "★ " + mf(v).Rating.ToString("0.0") : "", Genre = string.Join(", ", mf(v)?.Genres ?? new List<string>()),
                         Length = v.Len > 0 ? FormatTime(v.Len) : "",
                         Seen = SeenText(v),
@@ -756,7 +995,7 @@ namespace Velivo
             // filmy wspolnej biblioteki ze wszystkich wlaczonych Velivo naraz
             Action loadPeers = async () =>
             {
-                var peers = SendTargets();
+                var peers = SendTargets(); peers.RemoveAll(p => p.Device?.StartsWith("📱", StringComparison.Ordinal) == true);   // 📱 telefon nie jest serwerem filmów
                 if (peers.Count == 0) { peerItems.Clear(); peersOff = 0; fill(); return; }
                 count.Text = L.T("Wczytuję wspólną bibliotekę…");
                 var got = await System.Threading.Tasks.Task.WhenAll(peers.Select(p => RequestLibrary(p)));
@@ -768,7 +1007,10 @@ namespace Velivo
                 }
                 _peerFilms = peerItems.ToList(); fill();   // lista filmow w odtwarzaczu (film z innego komputera)
             };
-            _libRefresh = fill;
+            // schowana biblioteka (film gra) - bez przebudowy listy w wątku okna przy każdym zapisie miejsca (przycięcia obrazu); raz po pokazaniu
+            bool libStale = false;
+            _libRefresh = () => { if (win.IsVisible) fill(); else libStale = true; };
+            win.IsVisibleChanged += (s, a) => { if (win.IsVisible && libStale) { libStale = false; fill(); } };
             list.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler((s, a) =>
             {
                 if (!(a.OriginalSource is GridViewColumnHeader h) || !(h.Tag is string k)) return;
@@ -780,6 +1022,7 @@ namespace Velivo
             search.TextChanged += (s, a) => fill();
             source.SelectionChanged += (s, a) =>
             {
+                if (source.SelectedItem == srvItem) { source.SelectedItem = _libTvView ? tvItem : _libSharedView ? sharedItem : localItem; ShowKanapa("serwer"); return; }
                 _libSharedView = source.SelectedItem == sharedItem; _libTvView = source.SelectedItem == tvItem;
                 renameBtn.IsEnabled = !_libTvView;
                 fill();
@@ -799,7 +1042,7 @@ namespace Velivo
             deleteBtn.Click += (s, a) =>
             {
                 bool shared = _libSharedView, tv = _libTvView; var recDirs = TvRecDirs();
-                Func<LibraryVideo, bool> mine = v => tv ? UnderAny(v.Path, recDirs) : !UnderAny(v.Path, recDirs) && IsShared(v) == shared;
+                Func<LibraryVideo, bool> mine = v => WBibliotece(v, tv ? 4 : shared ? 1 : 2, recDirs);
                 int here = LoadLibrary().Count(mine), fromPeers = shared && !tv ? remoteOf.Count : 0;
                 var name = tv ? L.T("Nagrane z TV") : shared ? sharedName() : localName();
                 // filmy z innych komputerow sa zapisane tam - tu mozna usunac tylko wpisy z tego komputera
@@ -816,24 +1059,36 @@ namespace Velivo
             Action play = () =>
             {
                 var r = list.SelectedItem as LibRow; if (r == null) return;
-                if (remoteOf.TryGetValue(r.Item, out var rem)) { WantRemoteFilm(rem.Key, rem.Value, false); win.Close(); return; }   // film z drugiego komputera - ogladasz tutaj; biblioteka znika (wraca z listy filmow lub 🎬)
+                if (remoteOf.TryGetValue(r.Item, out var rem)) { WantRemoteFilm(rem.Key, rem.Value, false); LibAway(win); return; }   // film z drugiego komputera - ogladasz tutaj; biblioteka schowana, wraca po zamknięciu odtwarzacza
                 if (r.Item.Peer != null)   // skopiowany z innego komputera - przez siec
                 {
                     var pr = PeerById(r.Item.Peer);
                     if (pr == null) { InfoBox(win, L.T("Komputer, na którym jest ten film, jest teraz wyłączony albo niedostępny.")); return; }
-                    WantRemoteFilm(pr, new LanFilmItem { i = r.Item.RemoteId, t = r.Item.Title, l = r.Item.Len }, false); win.Close(); return;
+                    WantRemoteFilm(pr, new LanFilmItem { i = r.Item.RemoteId, t = r.Item.Title, l = r.Item.Len }, false); LibAway(win); return;
                 }
                 if (r.Missing) { InfoBox(win, L.T("Nie ma już tego pliku na dysku (przeniesiony albo usunięty).")); return; }
                 var playable = rows.Where(x => !x.Missing && !remoteOf.ContainsKey(x.Item) && x.Item.Peer == null).Select(x => x.Item.Path).ToList();   // lista odtwarzania = widoczna lista
                 _playShared = _libSharedView;
                 PlayVideos(playable.ToArray(), playable.IndexOf(r.Item.Path));
-                win.Close();   // film gra - biblioteka nie zostaje otwarta
+                LibAway(win);   // film gra - biblioteka schowana, wraca po zamknięciu odtwarzacza
             };
-            Action remove = () =>
+            Action remove = async () =>
             {
                 var rs = sel().Where(r => !remoteOf.ContainsKey(r.Item)).ToList(); if (rs.Count == 0) return;
-                var l = LoadLibrary(); bool sh = _libSharedView, tv = _libTvView; var recDirs = TvRecDirs(); l.RemoveAll(v => (tv ? UnderAny(v.Path, recDirs) : IsShared(v) == sh) && rs.Any(r => string.Equals(r.Item.Path, v.Path, StringComparison.OrdinalIgnoreCase)));
+                // 🎞 filmy z Jellyfin: usunięcie także na serwerze (Jellyfin kasuje plik z dysku serwera) albo tylko w Velivo (nie wraca przy 🔄 Odśwież)
+                var jc = _libTvView ? null : LoadJellyfinConf();
+                var jf = jc == null || string.IsNullOrEmpty(jc.Key) ? new List<(string Path, string Id)>() : rs.Select(r => (r.Item.Path, MetaFor(r.Item.Path)?.Id)).Where(x => !string.IsNullOrEmpty(x.Id)).ToList();
+                bool jfDelete = false;
+                if (jf.Count > 0)
+                {
+                    var ans = MessageBox.Show(win, string.Format(L.T("{0} z zaznaczonych filmów jest na serwerze Jellyfin.\n\nTak – usuń też z Jellyfin (serwer skasuje plik filmu ze swojego dysku, na stałe).\nNie – usuń tylko z biblioteki Velivo (nie wróci przy 🔄 Odśwież).\nAnuluj – nic nie usuwaj."), jf.Count), "🎞 Jellyfin", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.No);
+                    if (ans == MessageBoxResult.Cancel || ans == MessageBoxResult.None) return;
+                    jfDelete = ans == MessageBoxResult.Yes;
+                    if (!jfDelete) JellyfinSkipAdd(jf.Select(x => x.Path), _libSharedView);   // nie wraca tylko w tej bibliotece
+                }
+                var l = LoadLibrary(); bool sh = _libSharedView, tv = _libTvView; var recDirs = TvRecDirs(); l.RemoveAll(v => (tv ? IsTvRec(v.Path, recDirs) : IsShared(v) == sh) && rs.Any(r => string.Equals(r.Item.Path, v.Path, StringComparison.OrdinalIgnoreCase)));
                 SaveLibrary(l); fill();
+                if (jfDelete) foreach (var g in jf.GroupBy(x => MetaFor(x.Path)?.Srv)) ShowToast(await JellyfinDeleteAsync(JfServers(jc).FirstOrDefault(sv => JfSame(sv.Url, g.Key)) ?? jc, g.Select(x => x.Id).Distinct().ToList()), null);   // każdy film na swoim serwerze
             };
             // usun z biblioteki i plik z dysku (do Kosza; dysk sieciowy nie ma Kosza - wtedy na stale)
             Action removeFiles = () =>
@@ -873,7 +1128,7 @@ namespace Velivo
                 var root = new MenuItem { Header = text };
                 var r = list.SelectedItem as LibRow;
                 var peers = SendTargets();
-                if (peers.Count == 0) root.Items.Add(new MenuItem { Header = L.T("Brak innych Velivo w sieci (muszą być włączone i sparowane)"), IsEnabled = false });
+                if (peers.Count == 0) root.Items.Add(new MenuItem { Header = NoPeersWhy(), IsEnabled = false });
                 foreach (var p0 in peers)
                 {
                     var p = p0;
@@ -913,11 +1168,11 @@ namespace Velivo
                 if (_pipShowFilm != null) addItem(L.T("⧉ Pokaż w PiP (podgląd w odtwarzaczu)"), () => { var ps = selPaths(); if (ps.Length > 0) _pipShowFilm(ps[0]); });
                 int nSel = list.SelectedItems.Count;
                 Action<List<string>> rememberMine = q => { var p0 = LoadPlaylists(); p0.Mine = q.ToList(); SavePlaylists(p0); };   // moja kolejka zostaje (takze po wlaczeniu innego filmu i po zamknieciu)
-                if (nSel > 1) addItem(L.T("▶ Odtwórz zaznaczone jako kolejkę (") + nSel + ")", () => { var ps = selPaths(); if (ps.Length == 0) return; rememberMine(ps.ToList()); _playShared = _libSharedView; PlayVideos(ps, 0); win.Close(); });
+                if (nSel > 1) addItem(L.T("▶ Odtwórz zaznaczone jako kolejkę (") + nSel + ")", () => { var ps = selPaths(); if (ps.Length == 0) return; rememberMine(ps.ToList()); _playShared = _libSharedView; PlayVideos(ps, 0); LibAway(win); });
                 addItem(L.T("➕ Dodaj do kolejki") + (nSel > 1 ? " (" + nSel + ")" : ""), () =>
                 {
                     var ps = selPaths(); if (ps.Length == 0) return;
-                    if (_vlcWin == null) { rememberMine(ps.ToList()); _playShared = _libSharedView; PlayVideos(ps, 0); win.Close(); return; }   // nic nie gra - kolejka od tych filmow
+                    if (_vlcWin == null) { rememberMine(ps.ToList()); _playShared = _libSharedView; PlayVideos(ps, 0); LibAway(win); return; }   // nic nie gra - kolejka od tych filmow
                     int added = 0; foreach (var p0 in ps) if (!_playlist.Contains(p0, StringComparer.OrdinalIgnoreCase)) { _playlist.Add(p0); added++; }
                     rememberMine(_playlist.Where(u => !_iptvPlaying.ContainsKey(u) && !_remoteFilms.ContainsKey(u)).ToList());
                     ShowToast(L.T("➕ Dodano do kolejki: ") + added, null);
@@ -936,7 +1191,7 @@ namespace Velivo
                 plAdd(L.T("💾 Zapisz zaznaczone jako playlistę…"), () => saveAs(selPaths().ToList()));
                 if (plsM.Mine.Count > 0)
                 {
-                    plAdd(L.T("▶ Odtwórz moją kolejkę (") + plsM.Mine.Count + ")", () => { _playShared = _libSharedView; PlayVideos(plsM.Mine.ToArray(), 0); win.Close(); });
+                    plAdd(L.T("▶ Odtwórz moją kolejkę (") + plsM.Mine.Count + ")", () => { _playShared = _libSharedView; PlayVideos(plsM.Mine.ToArray(), 0); LibAway(win); });
                     plAdd(L.T("💾 Zapisz moją kolejkę jako playlistę…"), () => saveAs(plsM.Mine.ToList()));
                     plAdd(L.T("🗑 Wyczyść moją kolejkę"), () => { var p0 = LoadPlaylists(); p0.Mine.Clear(); SavePlaylists(p0); });
                 }
@@ -944,7 +1199,7 @@ namespace Velivo
                 foreach (var name0 in plsM.Named.Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
                 {
                     var name = name0; var one = new MenuItem { Header = "🎞 " + name + " (" + plsM.Named[name].Count + ")" };
-                    var pPlay = new MenuItem { Header = L.T("▶ Odtwórz") }; pPlay.Click += (q, w2) => { _playShared = _libSharedView; PlayVideos(plsM.Named[name].ToArray(), 0); win.Close(); };
+                    var pPlay = new MenuItem { Header = L.T("▶ Odtwórz") }; pPlay.Click += (q, w2) => { _playShared = _libSharedView; PlayVideos(plsM.Named[name].ToArray(), 0); LibAway(win); };
                     var pAdd = new MenuItem { Header = L.T("➕ Dodaj zaznaczone") }; pAdd.Click += (q, w2) => { var p0 = LoadPlaylists(); if (!p0.Named.TryGetValue(name, out var l0)) return; foreach (var x in selPaths()) if (!l0.Contains(x, StringComparer.OrdinalIgnoreCase)) l0.Add(x); SavePlaylists(p0); };
                     var pDel = new MenuItem { Header = L.T("🗑 Usuń playlistę") }; pDel.Click += (q, w2) => { if (!AskYes(win, string.Format(L.T("Usunąć playlistę „{0}”? Filmy zostają w bibliotece."), name))) return; var p0 = LoadPlaylists(); p0.Named.Remove(name); SavePlaylists(p0); };
                     one.Items.Add(pPlay); one.Items.Add(pAdd); one.Items.Add(pDel); plRoot.Items.Add(one);
@@ -954,7 +1209,7 @@ namespace Velivo
                 {
                     var pool = rows.Where(x => !x.Missing && !remoteOf.ContainsKey(x.Item) && x.Item.Peer == null).Select(x => x.Item).ToList();
                     win.Topmost = false;
-                    ShowRandomPicker(win, pool, (list.SelectedItem as LibRow)?.Item, ps => { _playShared = _libSharedView; PlayVideos(ps.ToArray(), 0); win.Close(); });
+                    ShowRandomPicker(win, pool, (list.SelectedItem as LibRow)?.Item, ps => { _playShared = _libSharedView; PlayVideos(ps.ToArray(), 0); LibAway(win); });
                     win.Topmost = owner.Topmost;
                 });
                 menu.Items.Add(peersMenu(L.T("📺 Odtwórz na…"), false));
@@ -1022,7 +1277,7 @@ namespace Velivo
             buttons.Children.Add(contBtn);
             buttons.Children.Add(SmallButton(L.T("▶ Odtwórz"), play));
             buttons.Children.Add(SmallButton(L.T("➕ Dodaj filmy…"), () => { var f = PickVideoFiles(true, win); if (f != null) AddPathsToLibrary(f, _libSharedView && !_libTvView); }));
-            buttons.Children.Add(SmallButton(L.T("📁 Dodaj folder…"), () => { var d = PickFolder(win); if (d != null) AddPathsToLibrary(new[] { d }, _libSharedView && !_libTvView); }));
+            buttons.Children.Add(SmallButton(L.T("📁 Dodaj folder…"), () => { var d = PickFolder(win); if (d == null) return; if (Wariant.Serwer) SerwerDodajFolder(d); else AddPathsToLibrary(new[] { d }, _libSharedView && !_libTvView); }));
             buttons.Children.Add(SmallButton(L.T("➖ Usuń z biblioteki"), remove));
             // odswiez: wspolna biblioteka od nowa z innych komputerow + (gdy ustawiony) nowe dane z Jellyfin w tle
             buttons.Children.Add(SmallButton(L.T("🔄 Odśwież"), async () =>
@@ -1032,7 +1287,7 @@ namespace Velivo
                 var jc = LoadJellyfinConf();
                 if (jc == null || string.IsNullOrEmpty(jc.Url)) return;
                 ShowToast(L.T("🔄 Pobieram dane z Jellyfin…"), null);
-                try { ShowToast(await JellyfinRefreshAsync(jc, _libSharedView, _libTvView, win), null); fill(); }
+                try { ShowToast(await JellyfinRefreshAsync(jc, _libTvView, win), null); fill(); }
                 catch (Exception ex) { App.LogError(ex); ShowToast(L.T("⚠ Jellyfin: ") + ex.Message, null); }   // serwer wylaczony - zostaje lokalna baza
             }));
             buttons.Children.Add(SmallButton(L.T("🎞 Jellyfin…"), () => ShowJellyfinDialog(win)));
@@ -1041,6 +1296,17 @@ namespace Velivo
             var dText = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var dStack = new StackPanel { Margin = new Thickness(10, 4, 10, 4) }; dStack.Children.Add(dPoster); dStack.Children.Add(dText);
             var details = new ScrollViewer { Content = dStack, Width = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
+            dPoster.Cursor = Cursors.Hand; dPoster.ToolTip = L.T("Kliknij – szczegóły filmu i odtwarzanie (jak w Kanapie i serwerze)");
+            dPoster.MouseLeftButtonUp += (s, a) =>
+            {   // 🎬 to samo okno szczegółów co Kanapa i serwer filmów
+                var r = list.SelectedItem as LibRow; if (r == null) return; var v = r.Item; var m = MetaFor(v.Path);
+                FilmSzczegoly(win, ShownTitle(v, m), m, dPoster.Source, v.Len, v.Pos, v.Done, how =>
+                {
+                    if (remoteOf.TryGetValue(v, out var rem)) { if (how == "poczatek") rem.Value.p = 0; WantRemoteFilm(rem.Key, rem.Value, false); }
+                    else { _pilotResume = how; _playShared = _libSharedView; PlayVideos(new[] { v.Path }, 0); }
+                    LibAway(win);
+                });
+            };
             list.SelectionChanged += (s, a) =>
             {
                 var r = list.SelectedItem as LibRow; var m = r != null ? MetaFor(r.Item.Path) : null;
@@ -1081,10 +1347,16 @@ namespace Velivo
         List<string> _playlist = new List<string>();
         int _playIndex;
         Action<int> _vlcLoad;
+        Action<bool> _vlcQuiet;   // 🛋 okienko w Kanapie: bez paska i bez reakcji na mysz
 
+        // 📺 usuwanie przeplotu przy dekodowaniu procesorem: yadif2x (domyślnie) / auto (wybór VLC) / off
+        string Przeplot => GetPref("vlc-przeplot") is string p && (p == "auto" || p == "off") ? p : "yadif2x";
         bool EnsureLibVlc()
         {
-            var args = new List<string> { "--no-video-title-show", "--avcodec-hw=any", "--no-lua", "--no-osd", "--mmdevice-passthrough=0", "--no-spdif" };
+            var args = new List<string> { "--no-video-title-show", GetPref("vlc-sprzet") != "1" ? "--avcodec-hw=none" : "--avcodec-hw=any", "--no-lua", "--no-osd", "--mmdevice-passthrough=0", "--no-spdif" };
+            // 📺 przeplot przy dekodowaniu procesorem (TV 1080i/576i): Yadif 2× = 50 klatek/s z półobrazów - paski z napisami płyną jak na karcie graficznej;
+            //    tylko obraz z przeplotem (deinterlace=-1), filmy bez zmian; karta graficzna usuwa przeplot sama
+            if (GetPref("vlc-sprzet") != "1") { var pp = Przeplot; if (pp == "off") args.Add("--deinterlace=0"); else if (pp == "yadif2x") { args.Add("--deinterlace=-1"); args.Add("--deinterlace-mode=yadif2x"); } }
             if (!Surround51) args.Add("--stereo-mode=1");
             var key = string.Join(" ", args);
             if (_libVlc != null && (key == _libVlcKey || _vlcWin != null)) return true;   // zmiana ustawien dzwieku - od nastepnego otwarcia odtwarzacza
@@ -1101,9 +1373,13 @@ namespace Velivo
                 _libVlc.Log += (s, e) =>
                 {
                     if (e.Message != null && e.Message.Contains("failed to create audio output")) _aoutFailed = true;
-                    bool audio = e.Module != null && (e.Module.Contains("mmdevice") || e.Module.Contains("wasapi") || e.Module.Contains("directsound") || e.Module.Contains("a52") || e.Module == "main" && (e.Message ?? "").Contains("output"));
+                    if (e.Message != null && VlcDriftRx.Match(e.Message) is var dm && dm.Success && long.TryParse(dm.Groups[1].Value, out var dus)) { _vlcDriftUs = dus; _vlcDriftAt = DateTime.Now; }
+                    bool audio = e.Module != null && (e.Module.Contains("mmdevice") || e.Module.Contains("wasapi") || e.Module.Contains("directsound") || e.Module.Contains("a52") || e.Module == "main" && (e.Message ?? "").Contains("output")
+                        || (e.Message ?? "").StartsWith("using ") && ((e.Message ?? "").Contains("demux") || (e.Message ?? "").Contains("decoder") || (e.Message ?? "").Contains("packetizer")));   // 🔎 który czytnik pliku i dekoder dźwięku wybrał VLC („głos jak robot” w AVI z AC3)
+                    if (e.Message != null && e.Message.StartsWith("buffer too late") && e.Message.EndsWith("dropped")) { var nw = DateTime.Now; if ((nw - _vlcDropAt).TotalSeconds > 2) _vlcDropN = 0; _vlcDropN++; _vlcDropAt = nw; }
                     if (e.Level < LogLevel.Warning && !audio) return;   // szczegoly wyjscia dzwieku zawsze
-                    try { lock (VlcLogFile) { var f = new FileInfo(VlcLogFile); if (!f.Exists || f.Length < 512 * 1024) File.AppendAllText(VlcLogFile, DateTime.Now.ToString("HH:mm:ss") + " " + e.Level + " " + e.Module + ": " + e.Message + "\n"); } } catch (Exception) { }
+                    if (e.Message != null && (e.Message.Contains("SetThumbNailClip") || e.Message.StartsWith("unsupported control query"))) return;   // bez znaczenia dla odtwarzania (miniatura na pasku zadań, zapytanie okna) - nie zaśmieca dziennika
+                    VlcLogLine(e.Module, e.Level.ToString(), VlcLogSafe(e.Message));   // zapis w tle - wątek obrazu/dźwięku VLC nie czeka na dysk
                 };
                 return true;
             }
@@ -1115,15 +1391,28 @@ namespace Velivo
             }
         }
 
-        void PlayVideos(string[] files, int index)
+        void PlayVideos(string[] files, int index, bool library = true)
         {
-            if (files == null || files.Length == 0 || !EnsureLibVlc()) return;
+            if (files == null || files.Length == 0) return;
+            if (!VlcInstalled && File.Exists(Wariant.OdtwarzaczExe))
+            {   // 🎬 ten program nie ma odtwarzacza (np. Velivo Serwer filmów), a Velivo Odtwarzacz jest zainstalowany - film gra tam (film tylko w Jellyfin - adresem z serwera)
+                var ord = files.Skip(Math.Max(0, Math.Min(index, files.Length - 1))).Concat(files.Take(Math.Max(0, Math.Min(index, files.Length - 1))));
+                try
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo(Wariant.OdtwarzaczExe) { UseShellExecute = false };
+                    foreach (var f in ord) psi.ArgumentList.Add(File.Exists(f) || f.Contains("://") ? f : JellyfinStreamUrl(f) ?? f);
+                    System.Diagnostics.Process.Start(psi); ShowToast(L.T("🎬 Film otwiera się w Velivo Odtwarzacz"), null);
+                }
+                catch (Exception ex) { App.LogError(ex); ShowToast(L.T("🎬 Odtwarzacz filmów nie jest zainstalowany"), null); }
+                return;
+            }
+            if (!EnsureLibVlc()) return;
             _playlist = files.ToList();
+            if (_settings.VlcLector) SupertonicWarm();   // lektor gotowy, zanim pojawi się pierwszy napis
             _playIndex = Math.Max(0, Math.Min(index, files.Length - 1));
-            // film otwarty z dysku trafia do biblioteki (jak "ostatnio odtwarzane" w VLC)
-            var lib = LoadLibrary();
-            if (AddToLibrary(lib, files.Where(f => !_remoteFilms.ContainsKey(f) && !_iptvPlaying.ContainsKey(f))) > 0) { SaveLibrary(lib); _libRefresh?.Invoke(); }   // filmy z innego komputera zostaja w jego bibliotece
+            if (library) FilmObcy(files);   // ➕ film spoza biblioteki: pytanie w rogu odtwarzacza (moja / wspólna / na serwer / nie) - już nie dodawany sam; komunikator - bez pytania
             if (_vlcWin == null) BuildVlcWindow();
+            MetaObokFilmu(_playlist[_playIndex]);   // 📁 opis i plakat do folderu filmu, z którego gra
             _vlcLoad(_playIndex);
             if (_vlcWin.WindowState == WindowState.Minimized) _vlcWin.WindowState = WindowState.Normal;
             _vlcWin.Activate();
@@ -1133,6 +1422,8 @@ namespace Velivo
         internal static readonly Dictionary<string, string> PlayerIcons = new Dictionary<string, string>
         {
             { "prev", "M6,6H8V18H6M9.5,12L18,6V18Z" },
+            { "dzw-wczesniej", "M1,12L6,7V10H11V14H6V17Z M19,3H21V17.5A3.5,3.5 0 1 1 19,14.3Z M21,3L24,4.5V8.5L21,7Z" },   // ⏪♪ przesunięcie dźwięku: strzałka w lewo + nuta
+            { "dzw-pozniej", "M23,12L18,7V10H13V14H18V17Z M6,3H8V14.3A3.5,3.5 0 1 0 8,17.5Z M8,3L11,4.5V8.5L8,7Z" },   // ♪⏩ nuta + strzałka w prawo
             { "next", "M16,18H18V6H16M6,18L14.5,12L6,6Z" },
             { "play", "M8,5.14V19.14L19,12.14Z" },
             { "pause", "M14,19H18V5H14M6,19H10V5H6Z" },
@@ -1150,6 +1441,7 @@ namespace Velivo
             { "volume", "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" },
             { "mute", "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z" },
             { "pin", "M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12M8.8,14L10,12.8V4H14V12.8L15.2,14H8.8Z" },
+            { "history", "M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z" },
             { "mini", "M19,11H11V17H19V11M23,19V5C23,3.88 22.1,3 21,3H3A2,2 0 0,0 1,5V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19M21,19H3V4.97H21V19Z" },
             { "exitmini", "M21,3H3A2,2 0 0,0 1,5V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19V5A2,2 0 0,0 21,3M21,19H3V5H21V19M13,9H5V7H15V17H13V9Z" },
             { "close", "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" },
@@ -1172,23 +1464,28 @@ namespace Velivo
             { "tune", "M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z" },
             { "eye", "M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z" },
             { "film", "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z" },
+            { "chip", "M6,4H18V5H21V7H18V9H21V11H18V13H21V15H18V17H21V19H18V20H6V19H3V17H6V15H3V13H6V11H3V9H6V7H3V5H6V4M11,15V18H12V15H11M13,15V18H14V15H13M15,15V18H16V15H15Z" },
+            { "gamepad", "M7.97,16L5,19C4.67,19.3 4.23,19.5 3.75,19.5A1.75,1.75 0 0,1 2,17.75V17.5L3,10.12C3.21,7.81 5.14,6 7.5,6H16.5C18.86,6 20.79,7.81 21,10.12L22,17.5V17.75A1.75,1.75 0 0,1 20.25,19.5C19.77,19.5 19.33,19.3 19,19L16.03,16H7.97M7,8V10H5V11H7V13H8V11H10V10H8V8H7M16.5,8A0.75,0.75 0 0,0 15.75,8.75A0.75,0.75 0 0,0 16.5,9.5A0.75,0.75 0 0,0 17.25,8.75A0.75,0.75 0 0,0 16.5,8M14.75,9.75A0.75,0.75 0 0,0 14,10.5A0.75,0.75 0 0,0 14.75,11.25A0.75,0.75 0 0,0 15.5,10.5A0.75,0.75 0 0,0 14.75,9.75M18.25,9.75A0.75,0.75 0 0,0 17.5,10.5A0.75,0.75 0 0,0 18.25,11.25A0.75,0.75 0 0,0 19,10.5A0.75,0.75 0 0,0 18.25,9.75M16.5,11.5A0.75,0.75 0 0,0 15.75,12.25A0.75,0.75 0 0,0 16.5,13A0.75,0.75 0 0,0 17.25,12.25A0.75,0.75 0 0,0 16.5,11.5Z" },
+            { "sofa", "M7,6H17A2,2 0 0,1 19,8V10.27C18.4,10.62 18,11.26 18,12V14H6V12C6,11.26 5.6,10.62 5,10.27V8A2,2 0 0,1 7,6M20,11A1,1 0 0,1 21,12V17A1,1 0 0,1 20,18H4A1,1 0 0,1 3,17V12A1,1 0 0,1 4,11A1,1 0 0,1 5,12V16H19V12A1,1 0 0,1 20,11M5,18H7V20H5V18M17,18H19V20H17V18Z" },
         };
 
         internal static System.Windows.Shapes.Path PlayerIcon(string name)
         {
-            return new System.Windows.Shapes.Path { Data = Geometry.Parse(PlayerIcons[name]), Fill = Brushes.White, Width = 20, Height = 20, Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
+            return new System.Windows.Shapes.Path { Data = Geometry.Parse(PlayerIcons[name]), Fill = Brushes.White, Width = _barIcon, Height = _barIcon, Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
         }
+        const double BarIcon0 = 24;   // ikony paska przy 100 % (20 px było za małe w przyciskach 36 px)
+        static double _barIcon = BarIcon0;   // wielkość ikon paska odtwarzacza (wysokość paska z ustawień 👁)
 
         // nowoczesny suwak (pasek postepu, glosnosc, PiP): cienka linia, niebieska czesc do uchwytu, okragly bialy uchwyt
-        internal static Style ModernSliderStyle()
+        internal static Style ModernSliderStyle(string fill = "#3B82F6")   // fill: kolor wypełnienia (głośność - zielona)
         {
-            return (Style)System.Windows.Markup.XamlReader.Parse(@"<Style TargetType='Slider' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Slider'>
+            return (Style)System.Windows.Markup.XamlReader.Parse((@"<Style TargetType='Slider' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Slider'>
   <Grid Height='16' Background='Transparent'><Border Height='4' CornerRadius='2' Background='#55FFFFFF' VerticalAlignment='Center'/>
     <Track x:Name='PART_Track' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
-      <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge'><RepeatButton.Template><ControlTemplate><Border Height='4' CornerRadius='2' Background='#3B82F6' VerticalAlignment='Center'/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+      <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge'><RepeatButton.Template><ControlTemplate><Border Height='4' CornerRadius='2' Background='"+fill+@"' VerticalAlignment='Center'/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
       <Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge'><RepeatButton.Template><ControlTemplate><Border Background='Transparent'/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
       <Track.Thumb><Thumb><Thumb.Template><ControlTemplate><Ellipse Width='12' Height='12' Fill='White'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-    </Track></Grid></ControlTemplate></Setter.Value></Setter></Style>");
+    </Track></Grid></ControlTemplate></Setter.Value></Setter></Style>"));
         }
 
         // przyciski odtwarzacza: bez ramki, zaokraglone podswietlenie pod mysza, wylaczony = przygaszony
@@ -1210,11 +1507,229 @@ namespace Velivo
         static LibVLCSharp.Shared.MediaPlayer _playerMp;
         static bool PlayerBusy { get { try { return _playerMp != null && _playerMp.IsPlaying; } catch (Exception) { return false; } } }
 
+        // 🕘 historia: 20 ostatnio oglądanych filmów alfabetycznie (ten sam film pod kilkoma ścieżkami - jedna pozycja); plakat, kiedy, ile obejrzano;
+        // klik - odtwórz (z pytaniem o wznowienie); prawy przycisk - od początku, folder, usuń z historii, usuń z biblioteki
+        static int _histSort;   // 🕘 historia: 0 - A–Z, 1 - ostatnio oglądany na górze, 2 - najstarszy na górze
+        void ShowHistory(FrameworkElement anchor)
+        {
+            var pop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false, AllowsTransparency = true };
+            var lib = LoadLibrary();
+            var groups = lib.Where(v => v.Last > 0 && v.Peer == null).GroupBy(v => ShownTitle(v, MetaFor(v.Path)), StringComparer.CurrentCultureIgnoreCase)
+                .Select(g => (Title: g.Key, Main: g.OrderByDescending(v => v.Last).First(), All: g.ToList())).OrderByDescending(x => x.Main.Last).Take(20).ToList();
+            groups = _histSort == 1 ? groups : _histSort == 2 ? groups.AsEnumerable().Reverse().ToList() : groups.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            void SortItems(ItemsControl menu)   // prawy przycisk: sortowanie listy
+            {
+                foreach (var (n, h) in new[] { (0, L.T("Sortuj: A–Z")), (1, L.T("Sortuj: ostatnio oglądany na górze")), (2, L.T("Sortuj: najstarszy na górze")) })
+                {
+                    var mi = new MenuItem { Header = h, IsCheckable = true, IsChecked = _histSort == n };
+                    mi.Click += (q, w2) => { _histSort = n; pop.IsOpen = false; ShowHistory(anchor); };
+                    menu.Items.Add(mi);
+                }
+            }
+            var rows = new StackPanel();
+            var head = new TextBlock { Text = "🕘 " + L.T("Ostatnio oglądane") + (groups.Count > 0 ? "  (" + groups.Count + ")" : ""), Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 10, 12, 6) };
+            var tip = new TextBlock { Text = L.T("Klik – odtwórz · prawy przycisk – więcej"), Foreground = Brushes.Gray, FontSize = 11.5, Margin = new Thickness(12, 0, 12, 6) };
+            pop.Child = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x18, 0x1B, 0x24)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Width = 430,
+                Child = new DockPanel { Children = { head, tip, new ScrollViewer { Content = rows, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(4, 0, 4, 6) } } } };
+            DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(tip, Dock.Top);
+            var hm = new ContextMenu(); SortItems(hm); ((Border)pop.Child).ContextMenu = hm;
+            if (groups.Count == 0) rows.Children.Add(new TextBlock { Text = L.T("Historia jest pusta – obejrzyj jakiś film"), Foreground = Brushes.Silver, Margin = new Thickness(12) });
+            var now = DateTime.Now;
+            foreach (var g in groups)
+            {
+                var v = g.Main; var m = MetaFor(v.Path); var path = v.Path;
+                var img = new Image { Width = 34, Height = 50, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+                if (m?.Poster != null) { var pf = System.IO.Path.Combine(PosterDir, m.Poster); if (File.Exists(pf)) img.Source = LoadLogo(pf, 150); }
+                var seen = v.Done ? L.T("✓ obejrzany") : v.Len > 0 && v.Pos > 0 ? L.T("obejrzano ") + Math.Min(99, v.Pos * 100 / v.Len) + "%  (" + FormatTime(v.Pos) + " / " + FormatTime(v.Len) + ")" : "";
+                var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                txt.Children.Add(new TextBlock { Text = g.Title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                txt.Children.Add(new TextBlock { Text = "🕘 " + LastPlayedText(v.Last, now) + (seen.Length > 0 ? "   ·   " + seen : ""), Foreground = Brushes.Silver, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+                var dp = new DockPanel(); DockPanel.SetDock(img, Dock.Left); dp.Children.Add(img); dp.Children.Add(txt);
+                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = path };
+                row.MouseEnter += (q, w2) => row.Background = new SolidColorBrush(Color.FromArgb(0x40, 0x3B, 0x82, 0xF6));
+                row.MouseLeave += (q, w2) => row.Background = Brushes.Transparent;
+                row.MouseLeftButtonUp += (q, w2) => { pop.IsOpen = false; PlayVideos(new[] { path }, 0); };
+                var keys = new HashSet<string>(g.All.Select(x => x.Path), StringComparer.OrdinalIgnoreCase);
+                void Change(Action<List<LibraryVideo>> act) { var l2 = LoadLibrary(); act(l2); SaveLibrary(l2); _libRefresh?.Invoke(); pop.IsOpen = false; ShowHistory(anchor); }
+                var cm = new ContextMenu();
+                void Item(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (q, w2) => a(); cm.Items.Add(mi); }
+                Item("▶ " + L.T("Odtwórz"), () => { pop.IsOpen = false; PlayVideos(new[] { path }, 0); });
+                Item("⏮ " + L.T("Odtwórz od początku"), () => { var l2 = LoadLibrary(); foreach (var x in l2.Where(x => keys.Contains(x.Path))) x.Pos = 0; SaveLibrary(l2); pop.IsOpen = false; PlayVideos(new[] { path }, 0); });
+                Item("📂 " + L.T("Pokaż w folderze"), () => { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch (Exception) { } });
+                cm.Items.Add(new Separator());
+                Item("🕘 " + L.T("Usuń z historii oglądania"), () => Change(l2 => { foreach (var x in l2.Where(x => keys.Contains(x.Path))) { x.Last = 0; x.Pos = 0; x.Done = false; } }));
+                Item("🗑 " + L.T("Usuń z biblioteki (plik na dysku zostaje)"), () =>
+                {
+                    if (MessageBox.Show(Window.GetWindow(anchor) ?? this, L.T("Usunąć z biblioteki Velivo: ") + g.Title + "?\n\n" + L.T("Plik na dysku zostaje."), "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    Change(l2 => l2.RemoveAll(x => keys.Contains(x.Path)));
+                });
+                cm.Items.Add(new Separator()); SortItems(cm);
+                row.ContextMenu = cm;
+                rows.Children.Add(row);
+            }
+            pop.IsOpen = true;
+        }
+
+        // ⭐ ulubione (kanały i filmy) w wyglądzie 🕘 historii: wiersz z obrazkiem, tytułem i opisem; klik - odtwórz, prawy przycisk - menu wiersza + sortowanie
+        sealed class FavRow { public string Title, Sub, Czas, Tip; public ImageSource Img; public Func<System.Threading.Tasks.Task<ImageSource>> ImgAsync; public Action Play; public Action<ContextMenu> Menu; }
+        System.Windows.Controls.Primitives.Popup FavPopup(FrameworkElement anchor, string title, string empty, List<FavRow> list, Action<ItemsControl> sortItems, double imgW, double imgH)
+        {
+            var pop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false, AllowsTransparency = true };
+            var rows = new StackPanel();
+            var head = new TextBlock { Text = title + (list.Count > 0 ? "  (" + list.Count + ")" : ""), Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 10, 12, 6) };
+            var tip = new TextBlock { Text = L.T("Klik – odtwórz · prawy przycisk – więcej"), Foreground = Brushes.Gray, FontSize = 11.5, Margin = new Thickness(12, 0, 12, 6) };
+            pop.Child = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x18, 0x1B, 0x24)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Width = 430,
+                Child = new DockPanel { Children = { head, tip, new ScrollViewer { Content = rows, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(4, 0, 4, 6) } } } };
+            DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(tip, Dock.Top);
+            var hm = new ContextMenu(); sortItems(hm); ((Border)pop.Child).ContextMenu = hm;
+            if (list.Count == 0) rows.Children.Add(new TextBlock { Text = empty, Foreground = Brushes.Silver, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap });
+            foreach (var r in list)
+            {
+                var img = new Image { Width = imgW, Height = imgH, Stretch = imgW == imgH ? Stretch.Uniform : Stretch.UniformToFill, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Source = r.Img };
+                if (r.Img == null && r.ImgAsync != null) { var ia = r.ImgAsync; Dispatcher.BeginInvoke(new Action(async () => { try { img.Source = await ia(); } catch (Exception) { } })); }
+                var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                txt.Children.Add(new TextBlock { Text = r.Title, Foreground = Brushes.White, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                if (!string.IsNullOrEmpty(r.Sub) || !string.IsNullOrEmpty(r.Czas)) txt.Children.Add(FavSubLine(r.Sub, r.Czas));
+                var dp = new DockPanel(); DockPanel.SetDock(img, Dock.Left); dp.Children.Add(img); dp.Children.Add(txt);
+                var row = new Border { Child = dp, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = new TextBlock { Text = r.Tip, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 } };
+                row.MouseEnter += (q, w2) => row.Background = new SolidColorBrush(Color.FromArgb(0x40, 0x3B, 0x82, 0xF6));
+                row.MouseLeave += (q, w2) => row.Background = Brushes.Transparent;
+                var play = r.Play; row.MouseLeftButtonUp += (q, w2) => { pop.IsOpen = false; play(); };
+                var cm = new ContextMenu(); r.Menu(cm); cm.Items.Add(new Separator()); sortItems(cm); row.ContextMenu = cm;
+                rows.Children.Add(row);
+            }
+            pop.IsOpen = true;
+            return pop;
+        }
+        // drugi wiersz pozycji: tekst przewija się powoli, gdy się nie mieści; czas (pozostało) stoi z prawej, w delikatnym kolorze
+        static FrameworkElement FavSubLine(string sub, string czas)
+        {
+            var dp = new DockPanel { LastChildFill = true };
+            if (!string.IsNullOrEmpty(czas))
+            {
+                var t = new TextBlock { Text = czas, Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0xC8, 0xB4)), FontSize = 12, Margin = new Thickness(8, 0, 0, 0) };
+                DockPanel.SetDock(t, Dock.Right); dp.Children.Add(t);
+            }
+            var tb = new TextBlock { Text = sub ?? "", Foreground = Brushes.Silver, FontSize = 12 };
+            var cv = new Canvas { ClipToBounds = true, Height = 16 };
+            cv.Children.Add(tb);
+            void Run()
+            {
+                tb.BeginAnimation(Canvas.LeftProperty, null); Canvas.SetLeft(tb, 0);
+                tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                double over = tb.DesiredSize.Width - cv.ActualWidth; if (over <= 2 || cv.ActualWidth <= 0) return;
+                var sec = Math.Max(2, over / 25);   // ok. 25 px na sekundę
+                var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+                a.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteDoubleKeyFrame(0, TimeSpan.Zero));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(1.5)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(-over, TimeSpan.FromSeconds(1.5 + sec)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(-over, TimeSpan.FromSeconds(3 + sec)));
+                a.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(3 + 2 * sec)));
+                tb.BeginAnimation(Canvas.LeftProperty, a);
+            }
+            cv.SizeChanged += (q, w2) => Run();
+            dp.Children.Add(cv);
+            return dp;
+        }
+        static MenuItem FavItem(ItemsControl m, string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (q, w2) => a(); m.Items.Add(mi); return mi; }
+        // sortowanie zapamiętane: 0 - A–Z, 1 - moja kolejność (przesuwanie w górę / w dół), 2 - ostatnio oglądany (tylko filmy)
+        static int FavSort(string k) => int.TryParse(GetPref("sort-" + k), out var n) ? n : 0;
+        void FavSortItems(ItemsControl menu, string k, bool films, System.Windows.Controls.Primitives.Popup[] pop, Action reopen)
+        {
+            var opts = new List<(int, string)> { (0, L.T("Sortuj: A–Z")), (1, L.T("Sortuj: moja kolejność")) };
+            if (films) opts.Add((2, L.T("Sortuj: ostatnio oglądany na górze")));
+            foreach (var (n, h) in opts) { var mi = FavItem(menu, h, () => { SetPref("sort-" + k, n.ToString()); if (pop[0] != null) pop[0].IsOpen = false; reopen(); }); mi.IsCheckable = true; mi.IsChecked = FavSort(k) == n; }
+        }
+        // co teraz leci na kanale i ile zostało (program TV); bez programu - pusto
+        (string Co, string Czas, string Tip) TerazNaKanale(IptvChannel c)
+        {
+            try
+            {
+                if (_iptvEpg == null) return ("", "", c.Name);
+                var p = EpgAt(EpgFor(_iptvEpg, c), DateTime.Now); if (p == null) return ("", "", c.Name);
+                var czas = string.Format(L.T("jeszcze {0} min"), Math.Max(1, (int)Math.Ceiling((p.Stop - DateTime.Now).TotalMinutes)));
+                var tip = c.Name + "\n▶ " + p.Title + (string.IsNullOrEmpty(p.Sub) ? "" : " – " + p.Sub) + "\n" + p.Start.ToString("HH:mm") + "–" + p.Stop.ToString("HH:mm") + " · " + czas
+                    + (string.IsNullOrWhiteSpace(p.Desc) ? "" : "\n\n" + (p.Desc.Length > 600 ? p.Desc.Substring(0, 600) + "…" : p.Desc));
+                return ("▶ " + p.Title, czas, tip);
+            }
+            catch (Exception) { return ("", "", c.Name); }
+        }
+        // ⭐ ulubione kanały TV
+        void ShowFavChannels(FrameworkElement anchor)
+        {
+            var all = KnownPlaylist()?.Channels ?? new List<IptvChannel>();
+            var favs = IptvSt.Fav.Select(u => _iptvPlaying.TryGetValue(u, out var c1) ? c1 : all.FirstOrDefault(c => c.Url == u)).Where(c => c != null).ToList();
+            bool own = FavSort("ulubione-tv") == 1;
+            if (!own) favs = favs.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var pop = new System.Windows.Controls.Primitives.Popup[1];
+            void Reopen() => ShowFavChannels(anchor);
+            void Move(string url, int d) { var l = IptvSt.Fav; int i = l.IndexOf(url), j2 = i + d; if (i < 0 || j2 < 0 || j2 >= l.Count) return; (l[i], l[j2]) = (l[j2], l[i]); SaveIptv(IptvSt); pop[0].IsOpen = false; Reopen(); }
+            var rows = favs.Select((c, i) => { var url = c.Url; int i0 = i; var logo = c.Logo; var tz = TerazNaKanale(c); return new FavRow
+            {
+                Title = c.Name, Sub = tz.Co, Czas = tz.Czas, Tip = tz.Tip, ImgAsync = () => GetLogo(logo),
+                Play = () => { foreach (var x in favs) _iptvPlaying[x.Url] = x; PlayVideos(favs.Select(x => x.Url).ToArray(), i0); },
+                Menu = cm =>
+                {
+                    FavItem(cm, "▶ " + L.T("Odtwórz"), () => { pop[0].IsOpen = false; foreach (var x in favs) _iptvPlaying[x.Url] = x; PlayVideos(favs.Select(x => x.Url).ToArray(), i0); });
+                    if (own) { FavItem(cm, "⬆ " + L.T("Przesuń wyżej"), () => Move(url, -1)); FavItem(cm, "⬇ " + L.T("Przesuń niżej"), () => Move(url, 1)); }
+                    cm.Items.Add(new Separator());
+                    FavItem(cm, "☆ " + L.T("Usuń z ulubionych"), () => { IptvSt.Fav.Remove(url); SaveIptv(IptvSt); pop[0].IsOpen = false; Reopen(); });
+                }
+            }; }).ToList();
+            pop[0] = FavPopup(anchor, "⭐ " + L.T("Ulubione kanały"), L.T("Brak ulubionych kanałów – na kanale kliknij ⭐ albo prawy przycisk → Dodaj do ulubionych"), rows, m => FavSortItems(m, "ulubione-tv", false, pop, Reopen), 44, 32);
+            if (_iptvEpg == null) LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { if (pop[0]?.IsOpen == true && _iptvEpg != null) { pop[0].IsOpen = false; Reopen(); } })));   // program TV wczytany - „co teraz leci” od razu
+        }
+        // ⭐ ulubione filmy (playlista „⭐ Ulubione”)
+        void ShowFavFilms(FrameworkElement anchor)
+        {
+            const string favList = "⭐ Ulubione";
+            var lib = LoadLibrary();
+            var pls = LoadPlaylists(); var list = pls.Named.TryGetValue(favList, out var fl) ? fl : new List<string>();
+            var favs = list.Where(File.Exists).ToList();
+            Func<string, LibraryVideo> entry = f => FindEntry(lib, f, null);
+            Func<string, string> title = f => { var v = entry(f); return v != null ? ShownTitle(v, MetaFor(v.Path)) : System.IO.Path.GetFileNameWithoutExtension(f); };
+            int sort = FavSort("ulubione-filmy");
+            if (sort == 0) favs = favs.OrderBy(title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            else if (sort == 2) favs = favs.OrderByDescending(f => entry(f)?.Last ?? 0L).ToList();
+            var pop = new System.Windows.Controls.Primitives.Popup[1];
+            void Reopen() => ShowFavFilms(anchor);
+            void Save(Action<List<string>> act) { var p = LoadPlaylists(); if (!p.Named.TryGetValue(favList, out var l)) p.Named[favList] = l = new List<string>(); act(l); SavePlaylists(p); pop[0].IsOpen = false; Reopen(); }
+            var now = DateTime.Now;
+            var rows = favs.Select((f, i) => { int i0 = i; var v = entry(f); var m = MetaFor(f); ImageSource img = null;
+                if (m?.Poster != null) { var pf = System.IO.Path.Combine(PosterDir, m.Poster); if (File.Exists(pf)) img = LoadLogo(pf, 150); }
+                var seen = v == null ? "" : v.Done ? L.T("✓ obejrzany") : v.Len > 0 && v.Pos > 0 ? L.T("obejrzano ") + Math.Min(99, v.Pos * 100 / v.Len) + "%" : L.T("nieobejrzany");
+                var sub = (m?.Year > 0 ? m.Year + "   ·   " : "") + seen + (v?.Last > 0 ? "   ·   🕘 " + LastPlayedText(v.Last, now) : "");
+                return new FavRow
+            {
+                Title = title(f), Sub = sub, Tip = f, Img = img,
+                Play = () => PlayVideos(favs.ToArray(), i0),
+                Menu = cm =>
+                {
+                    FavItem(cm, "▶ " + L.T("Odtwórz"), () => { pop[0].IsOpen = false; PlayVideos(favs.ToArray(), i0); });
+                    FavItem(cm, "⏮ " + L.T("Odtwórz od początku"), () => { var l2 = LoadLibrary(); var x = FindEntry(l2, f, null); if (x != null) { x.Pos = 0; SaveLibrary(l2); } pop[0].IsOpen = false; PlayVideos(favs.ToArray(), i0); });
+                    FavItem(cm, "📂 " + L.T("Pokaż w folderze"), () => { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + f + "\""); } catch (Exception) { } });
+                    if (sort == 1) { FavItem(cm, "⬆ " + L.T("Przesuń wyżej"), () => Save(l => { int a = l.IndexOf(f), b = a - 1; if (a > 0) (l[a], l[b]) = (l[b], l[a]); })); FavItem(cm, "⬇ " + L.T("Przesuń niżej"), () => Save(l => { int a = l.IndexOf(f), b = a + 1; if (a >= 0 && b < l.Count) (l[a], l[b]) = (l[b], l[a]); })); }
+                    cm.Items.Add(new Separator());
+                    FavItem(cm, "☆ " + L.T("Usuń z ulubionych"), () => Save(l => l.RemoveAll(x => string.Equals(x, f, StringComparison.OrdinalIgnoreCase))));
+                }
+            }; }).ToList();
+            pop[0] = FavPopup(anchor, "⭐ " + L.T("Ulubione filmy"), L.T("Brak ulubionych filmów – podczas filmu kliknij ⭐"), rows, mn => FavSortItems(mn, "ulubione-filmy", true, pop, Reopen), 34, 50);
+        }
+
         void BuildVlcWindow()
         {
+            _barIcon = BarIcon0;   // ikony nowego okna od zwykłej wielkości - wysokość paska nakładana po zbudowaniu
             LibraryVideo current = null;   // film, ktory teraz gra (jego wpis w bibliotece)
             var mp = new LibVLCSharp.Shared.MediaPlayer(_libVlc) { EnableKeyInput = false, EnableMouseInput = false, Volume = 100 };
             _playerMp = mp;
+            AbAttach(mp);   // 🎚 Audio Balance / korektor: dzwiek przez procesor Velivo (przed pierwszym Play)
+            // 🔊 suwak głośności przy Audio Balance for Windows: Audio Balance dostaje jego pozycję - mierzy film tak, jakby grał w pełnej głośności, a ściszenie stosuje PO wyrównaniu
+            //    (inaczej ściszony film był dla niego „cichym materiałem” i podciągał go z powrotem do celu LUFS)
+            int volWant = 100; bool volAb = false;
+            Action<int> mpVol = v => { volWant = v; volAb = AbWinActive; mp.Volume = v; AbPlayerVol(volAb ? Math.Min(1, v / 100.0) : 1);   /* suwak ścisza jak zawsze; Audio Balance zna jego pozycję i przed pomiarem ją odwraca, a po wyrównaniu stosuje (jak głośność Windows) - działa też ze starszym AB */ };
+            var volAbTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            volAbTimer.Tick += (s0, e0) => { if (AbWinActive != volAb) mpVol(volWant); else AbPlayerVol(volAb ? Math.Min(1, volWant / 100.0) : 1); };   // Audio Balance włączony / wyłączony w trakcie filmu; znak życia co sekundę
+            volAbTimer.Start();
             var view = new VideoView { MediaPlayer = mp, Background = Brushes.Black };
             var win = new Window { Title = L.T("Odtwarzacz filmów"), Width = 960, Height = 600, Background = Brushes.Black, Icon = Icon, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             // warstwa na obrazie (nad okienkiem VLC): dwuklik = pelny ekran, klik = pauza, ruch myszy = pokaz pasek
@@ -1235,6 +1750,23 @@ namespace Velivo
             bigLogo.Children.Add(new TextBlock { Text = "Velivo", FontSize = 52, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0),
                 Foreground = new LinearGradientBrush(Color.FromRgb(0x8B, 0x5C, 0xF6), Color.FromRgb(0x63, 0x66, 0xF1), 0) });
             overlay.Children.Add(bigLogo);
+            // 🎵 plik dźwiękowy: logo zostaje, pod nim pionowe słupki jak w widżecie Audio Balance (poziom z procesora dźwięku Velivo; bez niego - sam ruch)
+            var aBars = new System.Windows.Shapes.Rectangle[9]; var aCan = new Canvas { Width = 9 * 14, Height = 70, Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
+            for (int i = 0; i < 9; i++) { double t = i / 8.0; aBars[i] = new System.Windows.Shapes.Rectangle { Width = 9, RadiusX = 3, RadiusY = 3, Fill = new SolidColorBrush(Color.FromRgb((byte)(0x2E + 78 * t), (byte)(0xD3 - 119 * t), (byte)(0xC6 + 57 * t))) }; Canvas.SetLeft(aBars[i], i * 14); aCan.Children.Add(aBars[i]); }
+            bigLogo.Children.Add(aCan);
+            double aLvl = 0; int aK = 0;
+            var aTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            aTimer.Tick += (s, e) =>
+            {
+                bool playing = false; try { playing = mp.IsPlaying; } catch (Exception) { }
+                double m = _abOut != null && AbProc.Active && AbFlowing() ? AbProc.Out.Momentary : double.NaN;
+                double target = !playing ? 0 : double.IsNaN(m) ? 0.6 : double.IsInfinity(m) ? 0 : Math.Max(0, Math.Min(1, (m + 50) / 45));
+                aLvl += (target - aLvl) * (target > aLvl ? 0.6 : 0.25); aK++;
+                for (int i = 0; i < 9; i++) { double h = 4 + 66 * aLvl * (0.5 + 0.5 * Math.Abs(Math.Sin(aK * 0.23 + i * 1.1))); aBars[i].Height = h; Canvas.SetTop(aBars[i], 70 - h); }
+            };
+            win.Closed += (s, e) => aTimer.Stop();
+            win.Closed += (s, e) => { volAbTimer.Stop(); AbPlayerVol(1); };
+            Func<bool> isAudio = () => _playlist != null && _playIndex >= 0 && _playIndex < _playlist.Count && IsAudioFile(_playlist[_playIndex]);
             var osd = new TextBlock { Foreground = Brushes.White, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(18), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 1, BlurRadius = 4 }, Visibility = Visibility.Collapsed };
             overlay.Children.Add(osd);
@@ -1291,13 +1823,14 @@ namespace Velivo
             var lib = glyphBtn("library", L.T("Biblioteka filmów"));
             var full = glyphBtn("full", L.T("Pełny ekran (F, dwuklik)"));
             var mute = glyphBtn("volume", L.T("Wycisz (M)"));
-            var top = glyphBtn("pin", L.T("Zawsze na wierzchu"));
+            var top = glyphBtn("pin", L.T("Zawsze na wierzchu"));   // tylko w menu (prawy przycisk) - na pasku 🕘 historia
+            var hist = glyphBtn("history", L.T("Historia – ostatnio oglądane filmy (A–Z)"));
             var mini = glyphBtn("mini", L.T("Tryb mini – małe okienko na wierzchu (jak dla YouTube)"));
             var fav = glyphBtn("star", L.T("Ulubione – kanał do ⭐ Ulubionych, film do playlisty ⭐ Ulubione"));
-            var sleep = glyphBtn("moon", L.T("Wyłącznik czasowy – zatrzymaj po czasie albo po końcu filmu")); sleep.Width = double.NaN; sleep.MinWidth = 40; sleep.Padding = new Thickness(8, 0, 8, 0);
+            var sleep = glyphBtn("moon", L.T("Ekran i wyłącznik czasowy – zgaś ekran (film gra dalej) albo zatrzymaj po czasie")); sleep.Width = double.NaN; sleep.MinWidth = 40; sleep.Padding = new Thickness(8, 0, 8, 0);
             var pipBtn = glyphBtn("pip", L.T("Obraz w obrazie (PiP) – podgląd drugiego kanału TV"));
-            var vol = new Slider { Minimum = 0, Maximum = 125, Value = 100, Width = 110, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true, Style = ModernSliderStyle(), Cursor = Cursors.Hand, ToolTip = L.T("Głośność (↑ ↓, kółko myszy)") };
-            var volText = new TextBlock { Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Width = 44, Margin = new Thickness(6, 0, 8, 0), Text = "100%" };
+            var vol = new Slider { Minimum = 0, Maximum = 125, Value = 100, Width = 110, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true, Style = ModernSliderStyle("#22C55E"), Cursor = Cursors.Hand, ToolTip = L.T("Głośność (↑ ↓, kółko myszy)") };   // zielona - inna niż pasek postępu
+            var volText = new TextBlock { Foreground = fg, VerticalAlignment = VerticalAlignment.Center, Width = 44, Margin = new Thickness(6, 0, 2, 0), Text = "100%" };
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             // telewizja na zywo: zamiast -10 s / +10 s / predkosci - powrot po ostatnio przelaczanych kanalach (pamiec 20)
             var chBack = glyphBtn("chback", L.T("Poprzedni kanał – cofa po kolei po kanałach, które przełączałeś"));
@@ -1305,9 +1838,87 @@ namespace Velivo
             var chHistBtn = glyphBtn("chhist", L.T("Historia kanałów – ostatnie 20 (alfabetycznie)"));
             var filmNav = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var b in new UIElement[] { back10, fwd10, speed }) filmNav.Children.Add(b);
             var tvNav = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed }; foreach (var b in new UIElement[] { chBack, chFirst, chHistBtn }) tvNav.Children.Add(b);
-            foreach (var b in new UIElement[] { prev, play, stop, next, filmNav, tvNav }) left.Children.Add(b);
+            // grupy przycisków z podpisem pod spodem (Odtwarzanie, Telewizja, Film, …) - grupa bez widocznych przycisków znika razem z podpisem
+            var visDp = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement));
+            Func<string, UIElement[], FrameworkElement> grp = (cap, items) =>
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var it in items) row.Children.Add(it);
+                var g = new StackPanel { Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom };
+                g.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 2, 3, 2), Child = row });
+                g.Children.Add(new TextBlock { Text = cap, FontSize = 11, Foreground = Brushes.Silver, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) });
+                EventHandler upd = (s, e) => g.Visibility = items.Any(x => x.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var it in items) visDp.AddValueChanged(it, upd);
+                upd(null, null); return g;
+            };
+            // podpis pod elementem (jak pod grupami) i ramka o wysokości grup - prawa strona paska w tym samym porządku co lewa
+            Func<UIElement, string, FrameworkElement> capt = (el, t) => { var p = new StackPanel { Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom }; p.Children.Add(el); p.Children.Add(new TextBlock { Text = t, FontSize = 11, Foreground = Brushes.Silver, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) }); return p; };
+            Func<UIElement, Border> card = el => new Border { Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 0, 10, 0), Height = 40, Child = el };
+            left.Children.Add(grp(L.T("Odtwarzanie"), new UIElement[] { prev, play, stop, next, filmNav, tvNav, hist, sleep }));
             var right = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var b in new UIElement[] { fav, sleep, pipBtn, subs, lector, audio, aspect, snap, lib, top, mini, full, mute, vol, volText }) right.Children.Add(b);
+            bool narrow = false; Action updMode = null;
+            // ⚙ Obraz i dźwięk: napisy, lektor, ścieżka, proporcje, zrzut - w drugim rzędzie z podpisami (jedna ikona na pasku zamiast pięciu)
+            Action<Button, string> withLabel = (b, t) =>
+            {
+                var ic = b.Content as UIElement; b.Content = null;   // ikona musi najpierw odejść od przycisku (inaczej wyjątek „już jest podrzędnym elementem”)
+                var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(ic);
+                sp.Children.Add(new TextBlock { Text = t, FontSize = 12, Foreground = Brushes.Gainsboro, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) });
+                b.Content = sp; b.Width = double.NaN; b.Padding = new Thickness(8, 0, 8, 0);
+            };
+            withLabel(subs, L.T("Napisy")); withLabel(lector, L.T("Lektor")); withLabel(audio, L.T("Dźwięk")); withLabel(aspect, L.T("Proporcje")); withLabel(snap, L.T("Zrzut"));
+            // ⚙ Obraz, Dźwięk, Napisy, Kontroler - okienko nad przyciskiem ⚙ (jak ustawienia w YouTube), nie osobne piętro paska (makieta-pasek-odtwarzacza-6.html)
+            var toolsGrid = new Grid { Margin = new Thickness(8) };
+            toolsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); toolsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var padBtn = glyphBtn("gamepad", L.T("Kontroler: co robi każdy przycisk, własne układy, przywróć domyślne")); withLabel(padBtn, L.T("Przypisania"));
+            padBtn.Click += (s, e) => ShowPadMapDialog(win);
+            var couchBtn = glyphBtn("sofa", L.T("Tryb Kanapa – duże kafelki do obsługi kontrolerem (przycisk Menu ≡ na kontrolerze)")); withLabel(couchBtn, L.T("Kanapa"));
+            couchBtn.Click += (s, e) => ShowKanapa();
+            // 🖥 dekodowanie sprzętowe (karta graficzna) - wyłącznik do sprawdzenia zacinania obrazu; działa od następnego otwarcia odtwarzacza
+            Action ppOdsw = null;   // napis „Przeplot” zależy od wyboru dekodowania
+            Func<string> hwTxt = () => GetPref("vlc-sprzet") != "1" ? L.T("Dekodowanie: procesor") : L.T("Dekodowanie: karta graficzna");
+            var hwBtn = glyphBtn("chip", L.T("Kto dekoduje obraz: procesor (domyślnie, pewniej) albo karta graficzna (lżej dla procesora).\nGdy obraz się zacina, sprawdź drugą możliwość.\nZmiana działa po zamknięciu i ponownym otwarciu odtwarzacza.")); withLabel(hwBtn, hwTxt()); var hwLbl = ((StackPanel)hwBtn.Content).Children.OfType<TextBlock>().First();
+            hwBtn.Click += (s, e) => { SetPref("vlc-sprzet", GetPref("vlc-sprzet") != "1" ? "1" : "0"); hwLbl.Text = hwTxt(); ppOdsw?.Invoke(); ShowToast(L.T("🖥 Zmiana dekodowania – zamknij odtwarzacz i otwórz go ponownie"), null); };
+            // 📺 przeplot (tylko dekodowanie procesorem): Yadif 2× (domyślnie) / jak VLC / wyłączony - do porównania na żywo
+            Func<string> ppTxt = () => GetPref("vlc-sprzet") == "1" ? L.T("Przeplot: karta graficzna") : Przeplot == "auto" ? L.T("Przeplot: jak VLC") : Przeplot == "off" ? L.T("Przeplot: wyłączony") : L.T("Przeplot: Yadif 2×");
+            var ppBtn = glyphBtn("tv", L.T("Telewizja z przeplotem (1080i, 576i) przy dekodowaniu procesorem:\nYadif 2× – 50 klatek na sekundę, paski z napisami płyną płynnie (trochę więcej pracy procesora)\njak VLC – wybór odtwarzacza VLC\nwyłączony – bez usuwania przeplotu (ząbki na ruchu)\nFilmy bez przeplotu – bez zmian. Przy dekodowaniu kartą graficzną przeplot usuwa karta.\nZmiana działa po zamknięciu i ponownym otwarciu odtwarzacza.")); withLabel(ppBtn, ppTxt()); var ppLbl = ((StackPanel)ppBtn.Content).Children.OfType<TextBlock>().First(); ppOdsw = () => ppLbl.Text = ppTxt();
+            ppBtn.Click += (s, e) => { if (GetPref("vlc-sprzet") == "1") { ShowToast(L.T("📺 Przy dekodowaniu kartą graficzną przeplot usuwa karta – wybór działa przy dekodowaniu procesorem"), null); return; } SetPref("vlc-przeplot", Przeplot == "yadif2x" ? "auto" : Przeplot == "auto" ? "off" : "yadif2x"); ppLbl.Text = ppTxt(); ShowToast(L.T("📺 Zmiana przeplotu – zamknij odtwarzacz i otwórz go ponownie"), null); };
+            // ➕ film z innego źródła (dysk, Eksplorator, torrent): pytaj / dodawaj sam / nie dodawaj
+            Func<string> obcyTxt = () => FilmObcyTryb == "sam" ? L.T("Nowy film: dodawaj sam") : FilmObcyTryb == "nie" ? L.T("Nowy film: nie dodawaj") : L.T("Nowy film: pytaj");
+            var obcyBtn = glyphBtn("library", L.T("Film z innego źródła (dysk, Eksplorator, torrent, pobrany):\npytaj – w rogu odtwarzacza: moja / wspólna biblioteka / na serwer / nie\ndodawaj sam – jak dawniej, do mojej biblioteki\nnie dodawaj – film tylko gra")); withLabel(obcyBtn, obcyTxt()); var obcyLbl = ((StackPanel)obcyBtn.Content).Children.OfType<TextBlock>().First();
+            obcyBtn.Click += (s, e) => { SetPref("film-obcy", FilmObcyTryb == "pytaj" ? "sam" : FilmObcyTryb == "sam" ? "nie" : "pytaj"); obcyLbl.Text = obcyTxt(); };
+            foreach (var cat in new (string Name, UIElement[] Items)[] {
+                (L.T("Obraz"), new UIElement[] { aspect, snap, hwBtn, ppBtn }), (L.T("Dźwięk"), new UIElement[] { audio }),
+                (L.T("Napisy"), new UIElement[] { subs, lector }), (L.T("Kontroler"), new UIElement[] { padBtn, couchBtn }), (L.T("Biblioteka"), new UIElement[] { obcyBtn }) })
+            {
+                int r = toolsGrid.RowDefinitions.Count; toolsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var cap0 = new TextBlock { Text = cat.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Silver, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0) };
+                var row0 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+                foreach (var it in cat.Items) row0.Children.Add(it);
+                Grid.SetRow(cap0, r); Grid.SetRow(row0, r); Grid.SetColumn(row0, 1);
+                toolsGrid.Children.Add(cap0); toolsGrid.Children.Add(row0);
+            }
+            var tools = glyphBtn("tune", L.T("Ustawienia odtwarzacza – Obraz, Dźwięk, Napisy, Kontroler"));
+            var toolsPop = new System.Windows.Controls.Primitives.Popup
+            {
+                Child = new Border { Child = toolsGrid, Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x1C)), CornerRadius = new CornerRadius(10), BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1) },
+                PlacementTarget = tools, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = true, AllowsTransparency = true, VerticalOffset = -6,
+            };
+            // StaysOpen: menu napisów / dźwięku otwierane z okienka nie może go zamykać; zamyka ⚙, klik w obraz, przejście do innego okna
+            tools.Click += (s, e) => toolsPop.IsOpen = !toolsPop.IsOpen;
+            win.PreviewMouseDown += (s, e) => { if (toolsPop.IsOpen && !tools.IsMouseOver) toolsPop.IsOpen = false; };
+            win.Deactivated += (s, e) => toolsPop.IsOpen = false; win.Closed += (s, e) => toolsPop.IsOpen = false;
+            foreach (var b0 in new[] { padBtn, couchBtn, snap }) b0.Click += (s, e) => toolsPop.IsOpen = false;   // przycisk otwiera okno / robi zrzut - okienko ⚙ znika (nie zasłania nowego okna)
+            // 🔝 okno otwarte, gdy odtwarzacz jest na wierzchu (pełny ekran) - też na wierzchu, inaczej chowało się pod obrazem; po zamknięciu odtwarzacza wraca do zwykłego
+            if (!_nadOdtwHook)
+            {
+                _nadOdtwHook = true;
+                EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((o, e) =>
+                { if (o is Window w0 && _vlcWin != null && w0 != _vlcWin && _vlcWin.IsLoaded && _vlcWin.Topmost && !w0.Topmost) { w0.Topmost = true; _nadOdtw.Add(w0); } }));
+            }
+            win.Closed += (s, e) => { foreach (var w0 in _nadOdtw) try { w0.Topmost = false; } catch (Exception) { } _nadOdtw.Clear(); };
+            // przełącznik TV ↔ Filmy: przy telewizji „🎬 Filmy” (biblioteka), przy filmie „📺 TV” (kanały) - zawsze w tym samym miejscu
+            var swap = textBtn("🎬 " + L.T("Filmy"), L.T("Przełącz na filmy – biblioteka filmów\nPrawy przycisk: ostatnio oglądane filmy")); swap.FontSize = 13; swap.Margin = new Thickness(6, 0, 6, 0);
+            bool swapTv = false;   // true = przycisk prowadzi do telewizji
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 4, 4) };
             btnRow.Children.Add(left); btnRow.Children.Add(right);
             // pasek nakladany na obraz (jak w "Na wierzchu"): chowa sie po chwili bez ruchu myszy, film nie zmienia rozmiaru
@@ -1316,7 +1927,7 @@ namespace Velivo
             var controls = new StackPanel { Background = barBg(int.TryParse(GetPref("pasek-alfa"), out var ba) ? ba : 15), VerticalAlignment = VerticalAlignment.Bottom };
             // pasek postepu tak szeroki jak przyciski (konczy sie za "100%"); miejsce z prawej - na szybkie ikony
             var mainCol = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };   // do dolu - rzad przyciskow w jednej linii z szybkimi ikonami
-            mainCol.Children.Add(seekRow); mainCol.Children.Add(btnRow);
+            mainCol.Children.Add(btnRow);   // pasek postępu - osobno, nad całym paskiem (ctlRow)
             // szybkie ikony z prawej (te same znaki co w menu pod prawym przyciskiem, rozmiar jak przyciski obok)
             // szybkie ikony z prawej - ten sam rysowany styl i wysokosc co przyciski obok
             Func<string, string, Button> qBtn = glyphBtn;
@@ -1331,33 +1942,184 @@ namespace Velivo
             var qRecDir = qBtn("folder", L.T("Folder z nagraniami")); var qTv = qBtn("tv", L.T("Kanały telewizji")); var qGuide = qBtn("guide", L.T("Pełny program TV"));
             var qInfo = qBtn("info", L.T("Pokaż pasek informacji (I)")); var qRefresh = qBtn("refresh", L.T("Odśwież kanał (F5)")); var qLists = qBtn("playlists", L.T("Playlisty i moja kolejka"));
             var qFavTv = qFavBtn("tv", L.T("Moje ulubione kanały TV")); var qFavFilm = qFavBtn("film", L.T("Moje ulubione filmy"));
+            withLabel(qFavTv, L.T("Kanały")); withLabel(qFavFilm, L.T("Filmy"));
+            qFavTv.ToolTip = L.T("Moje ulubione kanały TV") + "\n" + L.T("Prawy przycisk: wszystkie kanały tej grupy"); qFavFilm.ToolTip = L.T("Moje ulubione filmy") + "\n" + L.T("Prawy przycisk: wszystkie filmy");   // dwie gwiazdki z podpisem - od razu widać, która jest która
             var quick = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 2, 4, 4) };   // ta sama wysokosc co rzad przyciskow (btnRow: 2 u gory, 4 u dolu)
             var qBarTime = qBtn("eye", L.T("Pasek sterowania: jak długo zostaje widoczny i jak bardzo przezroczysty"));
-            foreach (var b in new UIElement[] { qRec, qRecStop, qRecSet, qRecDir, qTv, qGuide, qInfo, qRefresh, qLists, qFavTv, qFavFilm }) quick.Children.Add(b);
-            quick.Children.Add(new Border { Width = 1, Height = 22, Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });   // separator - ustawienia paska osobno
             var qInfoSet = qBtn("tune", L.T("Pasek informacji: kiedy się pokazuje, znikanie, przezroczystość, wielkość tekstu"));
-            quick.Children.Add(qBarTime); quick.Children.Add(qInfoSet);
+            right.Children.Add(grp(L.T("Telewizja"), new UIElement[] { qTv, qGuide, qRefresh }));
+            right.Children.Add(grp(L.T("Nagrywanie"), new UIElement[] { qRec, qRecStop, qRecSet, qRecDir }));
+            right.Children.Add(grp(L.T("Film"), new UIElement[] { lib, qLists }));
+            // 🔊 przesunięcie dźwięku względem obrazu (jak J / K w VLC) - soundbar, Bluetooth, HDMI; prawy przycisk: wyrównaj teraz
+            var aEarly = glyphBtn("dzw-wczesniej", ""); var aLate = glyphBtn("dzw-pozniej", ""); aEarly.Width = aLate.Width = double.NaN; aEarly.MinWidth = aLate.MinWidth = 30; aEarly.Padding = aLate.Padding = new Thickness(3, 0, 3, 0);   // nuta ze strzałką (wariant A) - nie myli się z głośnością; węższe przyciski = miejsce na wartość
+            var aVal = new TextBlock { FontSize = 11, Foreground = Brushes.Silver, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, MinWidth = 42, Text = "0 ms" };   // obecne przesunięcie dźwięku między nutami
+            right.Children.Add(grp(L.T("Obraz i dźwięk"), new UIElement[] { tools, pipBtn, mini, full, mute, vol, volText, aEarly, aVal, aLate }));
+            var favGrp = grp(L.T("Ulubione"), new UIElement[] { fav, qFavTv, qFavFilm }); right.Children.Add(favGrp);
+            right.Children.Add(grp(L.T("Widok"), new UIElement[] { qInfo, qBarTime, qInfoSet }));
+            // przełącznik TV ↔ Filmy - niebieski, osobno na końcu (zawsze widać, jak przejść na drugą stronę)
+            swap.Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)); swap.Margin = new Thickness(5, 0, 2, 0); swap.Height = 40;
+            var swapC = capt(swap, L.T("Przełącz"));
+            var sofa = textBtn("🛋", L.T("Kanapa – duże kafelki na telewizor, sterowanie strzałkami, Enter i Esc (Home)")); sofa.Height = 40; sofa.Margin = new Thickness(2, 0, 2, 0); sofa.FontSize = 18;
+            sofa.Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xB5, 0x44)); sofa.Foreground = new SolidColorBrush(Color.FromRgb(0x1A, 0x12, 0x04));   // złota jak w Kanapie - wyróżnia się obok niebieskiego „Przełącz”
+            sofa.Click += (s, e) => ShowKanapa();
+            var sofaC = capt(sofa, L.T("Kanapa"));
+            // 🎞 długi przycisk „Serwer” nad TV i Kanapą (makieta-przycisk-serwer.html): czy mój serwer filmów w sieci domowej działa; klik - jego filmy (Kanapa → Serwer)
+            // własny wygląd (Border): zwykły przycisk Windows robił się biały po najechaniu; szerokość równa TV + Kanapa; zielona kropka = serwer działa
+            // karta w tym samym rzędzie co TV i Kanapa (makieta-pasek-odtwarzacza-6.html) - dawny pasek nad TV podnosił cały pasek i ucinał nazwę
+            var srvTxt = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var srvSub = new TextBlock { FontSize = 10.5, Opacity = 0.85, TextTrimming = TextTrimming.CharacterEllipsis };
+            var srvCol0 = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; srvCol0.Children.Add(srvTxt); srvCol0.Children.Add(srvSub);
+            var srvBtn = new Border { Child = srvCol0, Height = 40, MaxWidth = 170, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(10), Cursor = System.Windows.Input.Cursors.Hand };
+            var srvOn = new LinearGradientBrush(Color.FromRgb(0x7C, 0x3A, 0xED), Color.FromRgb(0x06, 0xB6, 0xD4), 0); var srvOff = new SolidColorBrush(Color.FromRgb(0x2A, 0x33, 0x50));
+            List<LanPeerInfo> SrvList() => SendTargets().Where(p => !(p.Device ?? "").StartsWith("📱", StringComparison.Ordinal)).GroupBy(p => p.Device, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            LanPeerInfo SrvNow() { var l = SrvList(); var want = GetPref("serwer-wybrany"); return l.FirstOrDefault(p => string.Equals(p.Device, want, StringComparison.OrdinalIgnoreCase)) ?? l.FirstOrDefault(); }
+            void SrvFill()
+            {
+                var sv = SrvNow(); bool tuSerwer = SerwerFolderyZPliku().Count > 0;
+                bool jest = sv != null || tuSerwer;
+                srvTxt.Inlines.Clear();
+                srvTxt.Inlines.Add(new System.Windows.Documents.Run(jest ? "● " : "○ ") { Foreground = jest ? new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80)) : new SolidColorBrush(Color.FromRgb(0x93, 0xA0, 0xBB)) });
+                srvTxt.Inlines.Add(new System.Windows.Documents.Run(sv != null ? sv.Device : tuSerwer ? L.T("ten komputer") : L.T("brak w sieci")));
+                var os1 = sv != null ? GetPref("kanapa-osoba-" + sv.Device) ?? "" : "";
+                srvSub.Text = os1.Length > 0 ? os1 : jest ? L.T("filmy – kliknij") : L.T("wyłączony");
+                srvBtn.Background = jest ? (Brush)srvOn : srvOff; srvTxt.Foreground = srvSub.Foreground = jest ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x93, 0xA0, 0xBB)); srvBtn.Opacity = 1;
+                srvBtn.ToolTip = sv != null || tuSerwer ? L.T("Filmy z mojego serwera w sieci domowej – kliknij. Prawy przycisk: odśwież, wybór serwera") : L.T("Nie widać serwera filmów: włącz Velivo Serwer filmów (albo Velivo Odtwarzacz) na drugim komputerze – ta sama sieć domowa i sparowane komputery (ten sam profil)");
+            }
+            srvBtn.MouseEnter += (s0, e0) => srvBtn.Opacity = 0.85; srvBtn.MouseLeave += (s0, e0) => srvBtn.Opacity = 1;   // najechanie - lekko przygaszony, bez bieli
+            srvBtn.MouseLeftButtonUp += (s0, e0) =>
+            {
+                SrvFill();
+                if (SrvNow() == null && SerwerFolderyZPliku().Count == 0) { ShowToast(L.T("Nie widać serwera filmów – włącz go na drugim komputerze (ta sama sieć, sparowane komputery)"), null); return; }
+                ShowKanapa("serwer");
+            };
+            var srvMenu = new ContextMenu(); srvBtn.ContextMenu = srvMenu;
+            srvMenu.Opened += (s0, e0) =>
+            {
+                srvMenu.Items.Clear();
+                var mOpen = new MenuItem { Header = "📚 " + L.T("Filmy z serwera") }; mOpen.Click += (a, b) => ShowKanapa("serwer"); srvMenu.Items.Add(mOpen);
+                var mRef = new MenuItem { Header = "🔄 " + L.T("Odśwież listę serwerów") }; mRef.Click += (a, b) => SrvFill(); srvMenu.Items.Add(mRef);
+                var l = SrvList(); var cur = SrvNow();
+                // 👥 „Kto ogląda?” - osoba na serwerze (jej postęp, ulubione, foldery); ta sama co w Kanapie
+                if (cur != null && _peerOsoby.TryGetValue(cur.Device, out var osl) && osl.Count > 0)
+                {
+                    srvMenu.Items.Add(new Separator()); srvMenu.Items.Add(new MenuItem { Header = "👤 " + L.T("Kto ogląda?"), IsEnabled = false });
+                    var teraz = GetPref("kanapa-osoba-" + cur.Device) ?? "";
+                    foreach (var os in new[] { "" }.Concat(osl)) { var o2 = os; var dev = cur.Device; var mi = new MenuItem { Header = o2.Length == 0 ? L.T("Właściciel (biblioteka serwera)") : o2, IsChecked = teraz == o2 }; mi.Click += (a, b) => { SetPref("kanapa-osoba-" + dev, o2); SrvFill(); }; srvMenu.Items.Add(mi); }
+                }
+                if (l.Count > 1) { srvMenu.Items.Add(new Separator()); foreach (var p0 in l) { var p = p0; var mi = new MenuItem { Header = p.Device, IsChecked = p == cur }; mi.Click += (a, b) => { SetPref("serwer-wybrany", p.Device); SrvFill(); }; srvMenu.Items.Add(mi); } }
+            };
+            SrvFill(); var srvTm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) }; srvTm.Tick += (s0, e0) => SrvFill(); srvTm.Start(); win.Closed += (s0, e0) => srvTm.Stop();
+            right.Children.Add(capt(srvBtn, L.T("Serwer"))); right.Children.Add(swapC); right.Children.Add(sofaC);
             // na koncu: separator, maly wykres pobierania z sieci (30 s) z predkoscia oraz godzina i data
-            quick.Children.Add(new Border { Width = 1, Height = 22, Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(8, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+            quick.Children.Add(new Border { Width = 1, Height = 36, Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(4, 0, 8, 18), VerticalAlignment = VerticalAlignment.Bottom });
             var netLine = new System.Windows.Shapes.Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6)), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
             var netGraph = new Canvas { Width = 120, Height = 28, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true, Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)) };
             var netUpLine = new System.Windows.Shapes.Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0x22, 0xC5, 0x5E)), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };   // wysylanie (np. film dla drugiego komputera w LAN)
             netGraph.Children.Add(netLine); netGraph.Children.Add(netUpLine);
-            var netText = new TextBlock { Foreground = Brushes.Silver, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 18, 0), MinWidth = 84, LineHeight = 14 };
-            var nowTime = new TextBlock { Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
-            var nowDate = new TextBlock { Foreground = Brushes.Silver, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
+            var netText = new TextBlock { Foreground = Brushes.Silver, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), MinWidth = 72, LineHeight = 14 };
+            var nowTime = new TextBlock { Foreground = Brushes.White, FontSize = 26, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var nowDate = new TextBlock { Foreground = Brushes.Silver, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center };
             var clockBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }; clockBox.Children.Add(nowTime); clockBox.Children.Add(nowDate);
             var netBox = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = L.T("Sieć – internet i LAN (ostatnie 30 s)\nKliknij: opcje połączenia i bufor kanałów\n↓ niebieska: pobieranie (TV, filmy z innego komputera)\n↑ zielona: wysyłanie (film dla drugiego komputera przy wspólnym oglądaniu)") };
             var netDown = new System.Windows.Documents.Run { Foreground = netLine.Stroke };
             var netUp = new System.Windows.Documents.Run { Foreground = netUpLine.Stroke };
             netText.Inlines.Add(netDown); netText.Inlines.Add(new System.Windows.Documents.LineBreak()); netText.Inlines.Add(netUp);
             netBox.Children.Add(netGraph); netBox.Children.Add(netText);
-            quick.Children.Add(netBox); quick.Children.Add(clockBox);
+            // ⏱ koniec filmu / audycji TV i ● stan odbioru (z utraconych klatek i przerw strumienia) - między wykresem a zegarem
+            var endRun = new System.Windows.Documents.Run { Foreground = Brushes.White }; var leftRun = new System.Windows.Documents.Run { Foreground = Brushes.Silver };
+            var dotRun = new System.Windows.Documents.Run("●") { Foreground = Brushes.Gray }; var stateRun = new System.Windows.Documents.Run { Foreground = Brushes.Silver };
+            var endText = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,   // stała szerokość - zmiana tekstu co sekundę nie przesuwa i nie skaluje paska
+               
+                ToolTip = L.T("⏱ O której skończy się film (albo audycja TV według programu) i ile zostało.\n● Odbiór: Dobry – płynnie; Słaby – gubi klatki (przycina komputer albo łącze); Przerywa – strumień staje albo się buforuje.") };
+            endText.Inlines.Add(endRun); endText.Inlines.Add(leftRun);   // 1. linijka: ⏱ do 16:20 · zostało 12 min
+            var stateText = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };   // 2. linijka: ● Dobry odbiór · jakość strumienia
+            stateText.Inlines.Add(dotRun); stateText.Inlines.Add(new System.Windows.Documents.Run(" ")); stateText.Inlines.Add(stateRun);
+            var lostHist = new Queue<int>();   // utracone klatki z ostatnich 10 s
+            // za zegarem: film – plakat, ocena i gatunek (z Jellyfin); telewizja – logo stacji
+            var badgeImg = new Image { Height = 66, MaxWidth = 120, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(badgeImg, BitmapScalingMode.HighQuality);
+            var badgeRate = new TextBlock { Foreground = Brushes.Gold, FontSize = 16, FontWeight = FontWeights.SemiBold };
+            var badgeGenre = new TextBlock { Foreground = Brushes.Silver, FontSize = 13, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis };
+            var badgeTxt = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }; badgeTxt.Children.Add(badgeRate); badgeTxt.Children.Add(badgeGenre);
+            var badge = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0), Visibility = Visibility.Collapsed };
+            badge.Children.Add(badgeImg); badge.Children.Add(badgeTxt);
+            int badgeSeq = 0; string badgeP = null; IptvChannel badgeCh = null;
+            Func<string, IptvChannel, System.Threading.Tasks.Task> showBadge = async (p, ch) =>
+            {
+                int my = ++badgeSeq; badgeP = p; badgeCh = ch; ImageSource img = null; string rate = "", gen = "";
+                try
+                {
+                    if (ch != null) img = string.IsNullOrEmpty(ch.Logo) ? null : await GetLogo(ch.Logo);
+                    else
+                    {
+                        var m = MetaFor(p);
+                        if (m != null)
+                        {
+                            if (m.Poster != null) { var pf = System.IO.Path.Combine(PosterDir, m.Poster); if (File.Exists(pf)) img = LoadLogo(pf, 120); }
+                            rate = m.Rating > 0 ? "★ " + m.Rating.ToString("0.0") : ""; gen = m.Genres.Count > 0 ? string.Join(", ", m.Genres.Take(3)) : "";
+                        }
+                    }
+                }
+                catch (Exception ex) { App.LogError(ex); }
+                if (my != badgeSeq) return;   // w międzyczasie inny film/kanał
+                badgeImg.Source = img; badgeImg.Visibility = img != null ? Visibility.Visible : Visibility.Collapsed;
+                badgeRate.Text = rate; badgeGenre.Text = gen; badgeTxt.Visibility = rate.Length + gen.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                badge.ToolTip = (ch != null ? ch.Name : string.Join("\n", new[] { rate, gen }.Where(x => x.Length > 0))) + "\n" + (ch != null ? L.T("Kliknij: pełny opis programu") : L.T("Kliknij: opis filmu"));
+                badge.Visibility = img != null || rate.Length + gen.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            };
+            // klik w plakat / logo: ładne okienko - film: opis z Jellyfin; TV: pełny opis programu, który leci, i co dalej
+            badge.Cursor = Cursors.Hand; badge.Background = Brushes.Transparent;
+            // okienko z opisem: film (Jellyfin) albo program TV, który leci - z plakatu za zegarem i z PiP
+            Func<FrameworkElement, string, IptvChannel, ImageSource, System.Threading.Tasks.Task> showAbout = null;
+            showAbout = async (anchor, infoP, infoCh, infoImg) =>
+            {
+                if (infoCh != null && infoImg == null && !string.IsNullOrEmpty(infoCh.Logo)) try { infoImg = await GetLogo(infoCh.Logo); } catch (Exception) { }
+                var pop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = anchor, Placement = anchor != null ? PlacementMode.Top : PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true };
+                var txt = new StackPanel { Margin = new Thickness(16, 0, 0, 0) };
+                Action<string, double, Brush, FontWeight> line = (t, size, br, fw) => { if (!string.IsNullOrWhiteSpace(t)) txt.Children.Add(new TextBlock { Text = t.Trim(), FontSize = size, Foreground = br, FontWeight = fw, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }); };
+                var big = new Image { Source = infoImg, Width = infoCh != null ? 120 : 180, MaxHeight = 270, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top };
+                if (infoCh != null)
+                {
+                    var l = EpgFor(_iptvEpg, infoCh); var now = DateTime.Now; var pr = EpgAt(l, now); var nx = pr == null ? null : l?.FirstOrDefault(x => x.Start >= pr.Stop);
+                    line(infoCh.Name, 13, Brushes.Silver, FontWeights.Normal);
+                    if (pr == null) line(L.T("Brak programu TV dla tego kanału."), 15, Brushes.White, FontWeights.Normal);
+                    else
+                    {
+                        line(pr.Title, 20, Brushes.White, FontWeights.SemiBold);
+                        line(string.Join("   ·   ", new[] { pr.Start.ToString("HH:mm") + "–" + pr.Stop.ToString("HH:mm"), pr.Sub, pr.Year, pr.Cats.Count > 0 ? string.Join(", ", pr.Cats.Take(3)) : null }.Where(x => !string.IsNullOrWhiteSpace(x))), 13, Brushes.Gold, FontWeights.Normal);
+                        line(string.IsNullOrWhiteSpace(pr.Desc) ? L.T("Brak opisu tego programu.") : pr.Desc, 14, Brushes.Gainsboro, FontWeights.Normal);
+                        if (nx != null) line(L.T("Potem: ") + nx.Start.ToString("HH:mm") + "  " + nx.Title, 13, Brushes.Silver, FontWeights.Normal);
+                    }
+                }
+                else
+                {
+                    var m = MetaFor(infoP ?? "");
+                    if (m == null) return;
+                    if (m.Poster != null) { var pf = System.IO.Path.Combine(PosterDir, m.Poster); if (File.Exists(pf)) big.Source = LoadLogo(pf, 540); }
+                    line(m.Name, 20, Brushes.White, FontWeights.SemiBold);
+                    if (!string.IsNullOrEmpty(m.Original) && m.Original != m.Name) line(m.Original, 13, Brushes.Silver, FontWeights.Normal);
+                    line(string.Join("   ·   ", new[] { m.Year > 0 ? m.Year.ToString() : null, m.Rating > 0 ? "★ " + m.Rating.ToString("0.0") : null, m.Age, m.Genres.Count > 0 ? string.Join(", ", m.Genres) : null }.Where(x => !string.IsNullOrWhiteSpace(x))), 13, Brushes.Gold, FontWeights.Normal);
+                    line(string.IsNullOrWhiteSpace(m.Overview) ? L.T("Brak opisu tego filmu.") : m.Overview, 14, Brushes.Gainsboro, FontWeights.Normal);
+                    if (!string.IsNullOrEmpty(m.Director)) line(L.T("Reżyseria: ") + m.Director, 13, Brushes.Silver, FontWeights.Normal);
+                    if (m.People.Count > 0) line(L.T("Obsada: ") + string.Join(", ", m.People.Take(8)), 13, Brushes.Silver, FontWeights.Normal);
+                }
+                var dp = new DockPanel(); DockPanel.SetDock(big, Dock.Left); if (big.Source != null) dp.Children.Add(big);
+                dp.Children.Add(new ScrollViewer { Content = txt, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+                pop.Child = new Border { Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x18, 0x1B, 0x24)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Width = 640, Padding = new Thickness(14), Child = dp };
+                pop.IsOpen = true;
+            };
+            badge.MouseLeftButtonUp += (s, e) => { e.Handled = true; _ = showAbout(badge, badgeP, badgeCh, badgeImg.Source); };
+            var netGrp = capt(card(netBox), L.T("Sieć")); quick.Children.Add(netGrp);
             netBox.Cursor = Cursors.Hand; netBox.Background = Brushes.Transparent;
             long netLast = -1, netUpLast = -1; var netHist = new List<double>(); var netUpHist = new List<double>();
             // z prawej, nad wykresem sieci i zegarem: jakosc strumienia (rozdzielczosc, przeplywnosc, klatki, utracone klatki)
             var streamInfo = new TextBlock { Foreground = Brushes.Silver, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = L.T("Jakość strumienia: rozdzielczość, przepływność obrazu i dźwięku, klatki na sekundę.\nUtracone klatki (pomarańczowe) – przycina komputer; spadek Mb/s – przycina strumień od dostawcy.") };
+            var line2 = new StackPanel { Orientation = Orientation.Horizontal }; line2.Children.Add(stateText);
+            line2.Children.Add(new TextBlock { Text = "  ·  ", FontSize = 12, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center }); line2.Children.Add(streamInfo);
+            var endCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 230 }; endCol.Children.Add(endText); endCol.Children.Add(line2);
+            var endBox = capt(card(endCol), L.T("Czas i odbiór"));   // właściciel 2026-11-03: „wyrzuć” - ramka nie jest już dodawana do paska
+            EventHandler endVis = (s, e) => endBox.Visibility = endText.Visibility; visDp.AddValueChanged(endText, endVis); endVis(null, null);   // bez filmu / kanału - cała ramka znika
             string techKey = null, techShort = "", techFull = "";   // dane techniczne biezacego filmu (raz na film)
             var netTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             bool netBusy = false;
@@ -1405,7 +2167,7 @@ namespace Velivo
                         foreach (var a in at) full.AppendLine(L.T("Dźwięk: ") + CodecName(a.Codec) + "  " + ChannelsName(a.Data.Audio.Channels) + "  " + (a.Data.Audio.Rate / 1000.0).ToString("0.#") + " kHz" + (string.IsNullOrEmpty(a.Language) ? "" : "  [" + a.Language + "]") + (string.IsNullOrEmpty(a.Description) ? "" : "  " + a.Description));
                         int subsN = tr.Count(x => x.TrackType == TrackType.Text); if (subsN > 0) full.AppendLine(L.T("Napisy w pliku: ") + subsN);
                         techFull = full.ToString().TrimEnd();
-                        try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, "--- dane filmu ---\n" + techFull.Replace("\r", "") + "\n------------------\n"); } catch (Exception) { }   // przy zgloszeniu problemu od razu widac, co to za plik
+                        try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, "--- dane filmu ---\n" + VlcLogSafe(techFull.Replace("\r", "")) + "\n------------------\n"); } catch (Exception) { }   // przy zgloszeniu problemu od razu widac, co to za plik
                     }
                     if (md != null && (mp.IsPlaying || mp.State == VLCState.Paused))
                     {
@@ -1413,17 +2175,40 @@ namespace Velivo
                         var st = md.Statistics;
                         double kbps = Math.Max(0, st.DemuxBitrate) * 8000;   // VLC: bajty na ms -> kb/s
                         var q = vh >= 2000 ? "4K" : vh >= 1000 ? "FHD" : vh >= 700 ? "HD" : vh > 0 ? "SD" : "";
-                        var parts = new List<string>();
-                        if (vh > 0) parts.Add(q + " " + vw + "×" + vh);
-                        if (isFilm && techKey == pNow && techShort.Length > 0) parts.Add(techShort);   // film: kodek obrazu
-                        if (kbps > 0) parts.Add(kbps >= 1000 ? (kbps / 1000).ToString("0.0") + " Mb/s" : kbps.ToString("0") + " kb/s");
-                        var fps = mp.Fps; if (fps > 0) parts.Add(fps.ToString("0.#") + L.T(" kl/s"));
-                        info = string.Join(" · ", parts);
                         int lost = st.LostPictures;
-                        if (lost > 0) info += L.T("  ⚠ utracone: ") + lost;
+                        info = string.Join(" · ", new[] { q, kbps > 0 ? (kbps >= 1000 ? (kbps / 1000).ToString("0.0") + " Mb/s" : kbps.ToString("0") + " kb/s") : "" }.Where(x => x.Length > 0)) + (lost > 0 ? L.T("  ⚠ utracone: ") + lost : "");
                         var col = lost > 0 ? Brushes.Orange : Brushes.Silver; if (streamInfo.Foreground != col) streamInfo.Foreground = col;
                     }
                     if (streamInfo.Text != info) streamInfo.Text = info;
+                    // ⏱ koniec i ● odbiór
+                    string endS = null, leftS = "";
+                    if (md != null && pNow != null && (mp.IsPlaying || mp.State == VLCState.Paused || mp.State == VLCState.Buffering))
+                    {
+                        Func<TimeSpan, string> dur = t => t.TotalMinutes >= 60 ? (int)t.TotalHours + L.T(" g ") + t.Minutes + L.T(" min") : Math.Max(1, (int)Math.Ceiling(t.TotalMinutes)) + L.T(" min");
+                        if (isFilm && mp.Length > 0)
+                        {
+                            var left = TimeSpan.FromMilliseconds(Math.Max(0, mp.Length - mp.Time) / Math.Max(0.25, (double)mp.Rate));
+                            endS = L.T("⏱ koniec ") + n.Add(left).ToString("HH:mm"); leftS = "  ·  " + L.T("zostało ") + dur(left);
+                        }
+                        else if (!isFilm && _iptvPlaying.TryGetValue(pNow, out var tch))
+                        {
+                            var at0 = tch.ArchiveStart.HasValue ? tch.ArchiveStart.Value.AddMilliseconds(Math.Max(0, mp.Time)) : n;
+                            var pr = EpgAt(EpgFor(_iptvEpg, tch), at0);
+                            if (pr != null) { var left = pr.Stop - at0; endS = L.T("⏱ do ") + n.Add(left).ToString("HH:mm"); leftS = "  ·  " + L.T("zostało ") + dur(left); }
+                        }
+                        int lostNow = md.Statistics.LostPictures; lostHist.Enqueue(lostNow); while (lostHist.Count > 10) lostHist.Dequeue();
+                        int lostD = lostNow - lostHist.Peek(); double kb = Math.Max(0, md.Statistics.DemuxBitrate);
+                        var (sTxt, sCol) = mp.State == VLCState.Buffering || (mp.IsPlaying && !isFilm && kb <= 0) ? (L.T("Przerywa"), Brushes.OrangeRed)
+                            : lostD > 5 ? (L.T("Słaby odbiór"), Brushes.Orange) : (L.T("Dobry odbiór"), Brushes.LightGreen);
+                        if (stateRun.Text != sTxt) { stateRun.Text = sTxt; dotRun.Foreground = sCol; }
+                        if (endS == null) { endS = ""; }
+                    }
+                    else lostHist.Clear();
+                    var vis = endS != null ? Visibility.Visible : Visibility.Collapsed;
+                    if (endText.Visibility != vis) endText.Visibility = vis;
+                    var endShow = endS == null ? null : endS.Length > 0 ? endS : L.T("⏱ na żywo");   // TV bez programu - sam stan odbioru
+                    if (endShow != null && endRun.Text != endShow) endRun.Text = endShow;
+                    if (leftRun.Text != leftS) leftRun.Text = leftS;
                     var tip = isFilm && techKey == pNow ? techFull + L.T("\n\nUtracone klatki (pomarańczowe) – przycina komputer.") : L.T("Jakość strumienia: rozdzielczość, przepływność obrazu i dźwięku, klatki na sekundę.\nUtracone klatki (pomarańczowe) – przycina komputer; spadek Mb/s – przycina strumień od dostawcy.");
                     if ((string)streamInfo.ToolTip != tip) streamInfo.ToolTip = tip;
                 }
@@ -1443,25 +2228,46 @@ namespace Velivo
             };
             netTimer.Start(); win.Closed += (s, e) => netTimer.Stop();
             // nad szybkimi ikonami: znacznik nagrywania (czerwona pigulka, tylko gdy cos sie nagrywa) i licznik polaczen z dostawca
-            var recPill = new Button { Cursor = Cursors.Hand, Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0), Foreground = Brushes.White, FontSize = 12.5, FontWeight = FontWeights.SemiBold,
+            var recPill = new Button { Cursor = Cursors.Hand, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0), Foreground = Brushes.White, FontSize = 12.5, FontWeight = FontWeights.SemiBold,
                 Background = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26)), ToolTip = L.T("Trwające nagrania – kliknij: zatrzymaj albo przedłuż"),
                 Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("<ControlTemplate TargetType='Button' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Background='{TemplateBinding Background}' CornerRadius='10' Padding='{TemplateBinding Padding}'><ContentPresenter/></Border></ControlTemplate>") };
             recPill.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.55, TimeSpan.FromSeconds(1.1)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });   // delikatne pulsowanie jak w dekoderze
-            var connText = new Button { Cursor = Cursors.Hand, Padding = new Thickness(6, 1, 6, 1), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.Silver, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+            var connText = new Button { Cursor = Cursors.Hand, Padding = new Thickness(6, 0, 6, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.Silver, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
                 Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("<ControlTemplate TargetType='Button' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Background='Transparent' Padding='{TemplateBinding Padding}'><ContentPresenter/></Border></ControlTemplate>") };
-            var statusRow = new DockPanel { LastChildFill = false, Margin = new Thickness(12, 4, 4, 0), Height = 21, VerticalAlignment = VerticalAlignment.Top };   // ta sama wysokosc i linia co rzad z czasem / NA ZYWO
+            var statusRow = new DockPanel { LastChildFill = false, Margin = new Thickness(12, 4, 4, 0), MinHeight = 21, VerticalAlignment = VerticalAlignment.Top };   // MinHeight: przycisk REC i połączenia (emoji) są wyższe niż 21 px - przy stałej wysokości wystawały i były ucięte od góry   // ta sama wysokosc i linia co rzad z czasem / NA ZYWO
             // separator nad dolnym separatorem (przed wykresem sieci)
-            var infoSep = new Border { Width = 1, Height = 16, Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(recPill, Dock.Left); DockPanel.SetDock(connText, Dock.Left); DockPanel.SetDock(streamInfo, Dock.Right); DockPanel.SetDock(infoSep, Dock.Right);
-            statusRow.Children.Add(recPill); statusRow.Children.Add(connText); statusRow.Children.Add(streamInfo); statusRow.Children.Add(infoSep);
-            var quickCol = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom }; quickCol.Children.Add(statusRow); quickCol.Children.Add(quick);
+            DockPanel.SetDock(recPill, Dock.Left); DockPanel.SetDock(connText, Dock.Left);
+            statusRow.Children.Add(recPill); statusRow.Children.Add(connText);   // jakość strumienia - w ramce „Czas i odbiór”
+            // układ: u góry pasek postępu (przez całą szerokość, do danych strumienia) i dane strumienia; pod spodem przyciski i szybkie ikony
+            quick.VerticalAlignment = VerticalAlignment.Bottom;
             // dane strumienia rowno od lewej z wykresem sieci (zaraz za separatorem)
             SizeChangedEventHandler alignInfo = (s, e) =>
             {
-                try { var x = netBox.TranslatePoint(new Point(0, 0), statusRow).X; if (x > 0 && statusRow.ActualWidth > x) streamInfo.Width = statusRow.ActualWidth - x; } catch (InvalidOperationException) { }
+                try
+                {
+                    var x = netBox.TranslatePoint(new Point(0, 0), statusRow).X;
+                    // pasek postępu sięga do danych strumienia; przy nagrywaniu / połączeniach (napisy po lewej) - tylko nad przyciskami
+                    bool free = recPill.Visibility != Visibility.Visible && connText.Visibility != Visibility.Visible;
+                    double r = free && x > 0 ? statusRow.ActualWidth - x + 16 : statusRow.ActualWidth + statusRow.Margin.Left;
+                    r = Math.Max(0, Math.Round(r));
+                    if (Math.Abs(seekRow.Margin.Right - r) > 1) seekRow.Margin = new Thickness(0, 4, r, 0);
+                }
+                catch (InvalidOperationException) { }
             };
             statusRow.SizeChanged += alignInfo; quick.SizeChanged += alignInfo;
-            var ctlRow = new StackPanel { Orientation = Orientation.Horizontal }; ctlRow.Children.Add(mainCol); ctlRow.Children.Add(quickCol);
+            recPill.IsVisibleChanged += (s, e) => alignInfo(s, null); connText.IsVisibleChanged += (s, e) => alignInfo(s, null);
+            var ctlRow = new Grid();
+            ctlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); ctlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ctlRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); ctlRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumnSpan(seekRow, 2); Grid.SetColumn(statusRow, 1); Grid.SetRow(mainCol, 1); Grid.SetRow(quick, 1); Grid.SetColumn(quick, 1);
+            ctlRow.Children.Add(seekRow); ctlRow.Children.Add(statusRow); ctlRow.Children.Add(mainCol); ctlRow.Children.Add(quick);
+            // zegar i plakat / logo stacji z prawej na wysokość obu wierszy - większe, czytelne z kanapy
+            ctlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var rightBox = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(4, 4, 10, 12) };
+            var badgeSep = new Border { Width = 1, Height = 40, Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            EventHandler sepVis = (s, e) => badgeSep.Visibility = badge.Visibility; visDp.AddValueChanged(badge, sepVis); sepVis(null, null);
+            rightBox.Children.Add(clockBox); rightBox.Children.Add(badgeSep); rightBox.Children.Add(badge);
+            Grid.SetColumn(rightBox, 2); Grid.SetRowSpan(rightBox, 2); ctlRow.Children.Add(rightBox);
             // na obrazie (u gory na srodku, takze przy schowanym pasku): mala czerwona kropka i co sie nagrywa
             var recDot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
             recDot.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(1)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
@@ -1472,6 +2278,57 @@ namespace Velivo
             overlay.Children.Add(recOn);
             controls.Children.Add(ctlRow);
             overlay.Children.Add(controls);
+            // przyciski szersze niż ekran (TV, niska rozdzielczość, duże skalowanie - CHUWI) - cały rząd zmniejszany, żeby nic nie było obcięte z prawej
+            // największa potrzebna szerokość dla tej szerokości okna - zmienne napisy (prędkość sieci, Mb/s, opis filmu) nie zmieniają skali co sekundę (pasek „pływał”)
+            double barNeed = 0, barHave = 0, barF = 1;
+            // ↕ powiększony pasek za szeroki - po kolei: węższy wykres sieci, bez Sieci, bez opisu obok plakatu (Ulubione zawsze widać); po zmniejszeniu wracają
+            Action<FrameworkElement, bool> hideEl = (el, on) => { el.MaxWidth = on ? 0 : double.PositiveInfinity; el.IsHitTestVisible = !on; };
+            var stepW = new Func<double>[] { () => netGraph.ActualWidth * 0.5, () => netGrp.ActualWidth + netGrp.Margin.Left + netGrp.Margin.Right, () => badgeTxt.ActualWidth + badgeTxt.Margin.Left + badgeTxt.Margin.Right };
+            var stepSet = new Action<bool>[] { on => netGraph.LayoutTransform = on ? new ScaleTransform(0.5, 1) : Transform.Identity, on => hideEl(netGrp, on), on => hideEl(badgeTxt, on) };
+            var natW = new double[3]; var hidden = new bool[3];
+            SizeChangedEventHandler fitBar = (s, e) =>
+            {
+                double have = overlay.ActualWidth;
+                if (Math.Abs(have - barHave) > 1) { barHave = have; barNeed = 0; }
+                double one = mainCol.ActualWidth + quick.ActualWidth + quick.Margin.Left + quick.Margin.Right + rightBox.ActualWidth + 14;
+                double full = one;
+                for (int i = 0; i < 3; i++) { if (!hidden[i]) { var w0 = stepW[i](); if (w0 > 0) natW[i] = w0; } else full += natW[i]; }
+                var want = new bool[3]; double rest = full;
+                if (barF > 1.001) for (int i = 0; i < 3; i++) { if (rest <= (hidden[i] ? have - 30 : have - 4)) break; if (natW[i] > 0) { want[i] = true; rest -= natW[i]; } }
+                bool chg = false;
+                for (int i = 0; i < 3; i++) if (want[i] != hidden[i]) { hidden[i] = want[i]; stepSet[i](want[i]); chg = true; }
+                if (chg) { barNeed = 0; return; }   // po zmianie układu przyjdzie nowe SizeChanged z prawdziwymi szerokościami
+                double need = barNeed = Math.Max(barNeed, one);
+                double k = need > 0 && have > 0 && need > have ? Math.Floor(have / need * 20) / 20 : 1;   // skok co 5% - bez przeliczania paska w kółko (przycinało obraz)
+                var cur = ctlRow.LayoutTransform as ScaleTransform;
+                if (Math.Abs((cur?.ScaleX ?? 1) - k) > 0.001) ctlRow.LayoutTransform = k < 1 ? new ScaleTransform(k, k) : Transform.Identity;
+            };
+            overlay.SizeChanged += fitBar; mainCol.SizeChanged += fitBar; quick.SizeChanged += fitBar; rightBox.SizeChanged += fitBar;
+            // ↕ wysokość paska (👁 → płynnie 100–160 %): wyższe przyciski, większe ikony, napisy i zegar - szerokość prawie bez zmian (ikony rosną w miejscu)
+            var barBase = new Dictionary<object, double>();
+            Action<double> applyBarHeight = null;
+            applyBarHeight = f =>
+            {
+                double prevF = barF; barF = f; _barIcon = Math.Round(BarIcon0 * f); barNeed = 0;   // nowa wysokość - dopasowanie do okna od nowa (w obie strony)
+                void walk(object o)
+                {
+                    switch (o)
+                    {
+                        case Button b: if (!barBase.ContainsKey(b)) barBase[b] = double.IsNaN(b.Height) ? 36 : b.Height; b.Height = Math.Round(barBase[b] * f);
+                            if (!barBase.ContainsKey((b, "fs"))) barBase[(b, "fs")] = b.FontSize; b.FontSize = barBase[(b, "fs")] * f; walk(b.Content); return;
+                        case System.Windows.Shapes.Path p: if (!barBase.ContainsKey(p)) barBase[p] = double.IsNaN(p.Width) ? BarIcon0 : p.Width / prevF; p.Width = p.Height = Math.Round(barBase[p] * f); return;   // ikona podmieniona później (⏸/▶) ma już bieżącą wielkość - podstawa = szerokość / poprzednia skala
+                        case TextBlock t: if (!barBase.ContainsKey(t)) barBase[t] = t.FontSize; t.FontSize = barBase[t] * f; return;
+                        case Image im: if (!barBase.ContainsKey(im)) barBase[im] = double.IsNaN(im.Height) ? 0 : im.Height; if (barBase[im] > 0) im.Height = Math.Round(barBase[im] * f); return;
+                        case Slider: return;   // suwak głośności bez zmiany szerokości - wyższy pasek nie poszerza rzędu (inaczej cały rząd się zmniejszał i „pływał”)
+                        case Panel pn: foreach (var c in pn.Children) walk(c); return;
+                        case Decorator d: walk(d.Child); return;
+                        case ContentControl cc: walk(cc.Content); return;
+                    }
+                }
+                walk(ctlRow);
+            };
+            double barH0 = double.TryParse(GetPref("pasek-wysokosc"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bh0) ? Math.Max(1, Math.Min(1.6, bh0)) : 1;
+            if (barH0 > 1.001) win.Loaded += (s, e) => applyBarHeight(barH0);
             // tryb mini: waski ciemny pasek u gory (tytul, powrot, zamknij), za niego przeciaga sie okienko
             var miniTitle = new TextBlock { Foreground = Brushes.White, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             var miniBack = glyphBtn("exitmini", L.T("Wróć do zwykłego okna"));
@@ -1487,13 +2344,15 @@ namespace Velivo
             win.SizeChanged += (s, e) =>
             {
                 double w = win.ActualWidth;
-                foreach (var b in new UIElement[] { subs, lector, audio, aspect, snap, lib, top }) b.Visibility = w >= 820 ? Visibility.Visible : Visibility.Collapsed;
+                narrow = w < 820; updMode?.Invoke();
                 foreach (var b in new UIElement[] { speed, stop }) b.Visibility = w >= 600 ? Visibility.Visible : Visibility.Collapsed;
                 foreach (var b in new UIElement[] { back10, fwd10, volText }) b.Visibility = w >= 480 ? Visibility.Visible : Visibility.Collapsed;
                 vol.Width = w >= 480 ? 110 : 70;
             };
 
             bool seeking = false, full0 = false;
+            long seekTo = -1; DateTime seekAt = DateTime.MinValue;   // po kliknięciu: VLC jeszcze chwilę podaje stary czas - suwak nie może wracać (wyglądało, jakby klik nie zadziałał)
+            Func<long, bool> seekHold = t => seekTo >= 0 && (DateTime.Now - seekAt).TotalSeconds < 4 && Math.Abs(t - seekTo) > 3000;
             WindowState prevState = WindowState.Normal;
             float[] speeds = { 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f };
             int speedIdx = 3;
@@ -1506,18 +2365,18 @@ namespace Velivo
                 cm.Items.Add(new MenuItem { Header = L.T("Opcje połączenia:"), IsEnabled = false });
                 var o1 = new MenuItem { Header = L.T("Nagrywany kanał oglądaj z nagrania (jedno połączenie, pauza i cofanie)"), IsCheckable = true, IsChecked = IptvSt.WatchFromRec };
                 o1.Click += (q, w2) => { IptvSt.WatchFromRec = !IptvSt.WatchFromRec; SaveIptv(IptvSt); };
-                var o2 = new MenuItem { Header = L.T("Po 5 min pauzy zwolnij połączenie z dostawcą"), IsCheckable = true, IsChecked = IptvSt.PauseRelease };
-                o2.Click += (q, w2) => { IptvSt.PauseRelease = !IptvSt.PauseRelease; SaveIptv(IptvSt); };
+                var o2 = new MenuItem { Header = L.T("Po 5 min pauzy zwolnij połączenie z dostawcą"), IsCheckable = true, IsChecked = !IptvSt.PauseKeep };
+                o2.Click += (q, w2) => { IptvSt.PauseKeep = !IptvSt.PauseKeep; SaveIptv(IptvSt); };
                 cm.Items.Add(o1); cm.Items.Add(o2);
                 cm.Items.Add(new Separator());
                 // zapas bufora: wiecej = mniej przyciec, ale troche wieksze opoznienie i wolniejsze przelaczanie
                 cm.Items.Add(new MenuItem { Header = L.T("Bufor kanałów:"), IsEnabled = false });
-                foreach (var sec0 in new[] { 1, 3, 5, 10 })
+                foreach (var sec0 in new[] { 0, 1, 3, 5, 10 })
                 {
-                    var sec = sec0; var bi = new MenuItem { Header = sec + " s" + (sec == 1 ? L.T(" (najmniejsze opóźnienie)") : sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
+                    var sec = sec0; var bi = new MenuItem { Header = sec == 0 ? L.T("Bez buforowania (najmniejsze opóźnienie)") : sec + " s" + (sec == 3 ? L.T(" (zalecane przy przycięciach)") : ""), IsCheckable = true, IsChecked = IptvSt.Buffer == sec };
                     bi.Click += (q, w2) =>
                     {
-                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + sec + " s");
+                        IptvSt.Buffer = sec; SaveIptv(IptvSt); showOsd(L.T("Bufor: ") + (sec == 0 ? L.T("bez buforowania") : sec + " s"));
                         var pb = _playIndex >= 0 && _playIndex < _playlist.Count ? _playlist[_playIndex] : null;
                         if (pb != null && _iptvPlaying.ContainsKey(pb)) _vlcLoad(_playIndex);   // nowy bufor od razu tylko dla telewizji
                     };
@@ -1532,7 +2391,7 @@ namespace Velivo
             hideTimer.Tick += (s, e) =>
             {
                 hideTimer.Stop();
-                if (barSec() <= 0 || !mp.IsPlaying || controls.IsMouseOver || controls.ContextMenu != null && controls.ContextMenu.IsOpen || Mouse.Captured != null) { hideTimer.Start(); return; }
+                if (barSec() <= 0 || !mp.IsPlaying || controls.IsMouseOver || controls.ContextMenu != null && controls.ContextMenu.IsOpen || toolsPop.IsOpen || Mouse.Captured != null) { hideTimer.Start(); return; }
                 if (miniBar.IsMouseOver) { hideTimer.Start(); return; }
                 controls.Visibility = Visibility.Collapsed; miniBar.Visibility = Visibility.Collapsed; overlay.Cursor = Cursors.None;
             };
@@ -1556,46 +2415,30 @@ namespace Velivo
                         SendRemoteProgress(rfs, t, len, false);
                         return;
                     }
-                    var l = LoadLibrary();
-                    var v = FindEntry(l, current.Path, IsShared(current));
-                    if (v == null) return;
-                    RecordProgress(v, t, len, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                    SaveLibrary(l);
-                    _libRefresh?.Invoke();
+                    // w tle, po kolei (pauza, zmiana filmu, zamknięcie nie przycinają obrazu); zamykanie Velivo - czekamy na zapis
+                    SaveProgress(current.Path, IsShared(current), t, len, _mainClosing);
+                    LibWrite(() => Dispatcher.BeginInvoke(new Action(() => _libRefresh?.Invoke())));   // lista biblioteki - po zapisie (schowana: raz po pokazaniu)
                 }
                 catch (Exception ex) { App.LogError(ex); }
             };
             var saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             // co 10 s miejsce w filmie zapisywane w tle (wczytanie i zapis calej biblioteki w watku okna przycinaly obraz);
             // przy pauzie, zmianie filmu i zamknieciu - jak dotad, od razu
-            bool saveBusy = false;
-            saveTimer.Tick += async (s, e) =>
+            saveTimer.Tick += (s, e) =>
             {
-                if (!mp.IsPlaying || current == null || saveBusy || _remoteFilms.ContainsKey(current.Path)) { if (mp.IsPlaying && current != null && !saveBusy) savePos(); return; }
-                long t = mp.Time, len = mp.Length; var cur = current; bool sh = IsShared(cur);
-                saveBusy = true;
-                try
-                {
-                    await System.Threading.Tasks.Task.Run(() =>
-                    {
-                        var l = LoadLibrary();
-                        var v = FindEntry(l, cur.Path, sh);
-                        if (v == null) return;
-                        RecordProgress(v, t, len, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                        SaveLibrary(l);
-                    });
-                }
-                catch (Exception ex) { App.LogError(ex); }
-                finally { saveBusy = false; }
+                if (!mp.IsPlaying || current == null) return;
+                if (_remoteFilms.ContainsKey(current.Path)) { savePos(); return; }   // film z innego komputera - postęp do jego biblioteki
+                SaveProgress(current.Path, IsShared(current), mp.Time, mp.Length);   // w tle, bez przebudowy listy co 10 s
             };
             saveTimer.Start();
 
             // lektor: napisy z pliku obok filmu albo wczytane z menu Napisy
             var lc = new Lector();
+            lc.Osd = t => win.Dispatcher.BeginInvoke(new Action(() => showOsd(t)));
             bool muted = false;
             Action<string, string> loadSubsText = (text, name) =>
             {
-                lc.Cues = new List<SubCue>(); lc.File = null; lc.LastSpoken = -1;
+                lc.Cues = new List<SubCue>(); lc.File = null; lc.LastSpoken = -1; lc.NoCuesSaid = lc.SynthSaid = false; LectorStopRender(lc);
                 if (text == null) return;
                 try { lc.Cues = ParseSubtitles(text); lc.Lang = SubtitleLanguage(lc.Cues); lc.File = name; }
                 catch (Exception ex) { App.LogError(ex); }
@@ -1605,20 +2448,24 @@ namespace Velivo
                 string text = null;
                 try { if (path != null) text = ReadSubtitleFile(path); } catch (Exception ex) { App.LogError(ex); }
                 loadSubsText(text, path);
+                if (path != null) lc.EmbPath = null;   // plik napisów wybrany - lektor czyta go, nie ścieżkę wbudowaną
             };
             Action showLector = () => lector.Background = _settings.VlcLector ? new SolidColorBrush(Color.FromArgb(0x55, 0x3B, 0x82, 0xF6)) : Brushes.Transparent;
             // klik 🗣 = panel lektora: wlacz/wylacz, glosnosc, predkosc, sciszanie filmu (zapamietywane)
             // domyslne ustawienia (film bez wlasnych): te z ustawien Velivo - zmiany w filmie ich nie nadpisuja
-            int defVol = _settings.VlcVolume, defDuck = _settings.VlcLectorDuck; double defLVol = _settings.VlcLectorVolume, defRate = _settings.VlcLectorRate; string defVoice = _settings.VlcLectorVoice;
+            int defVol = _settings.VlcVolume, defDuck = _settings.VlcLectorDuck; double defLVol = _settings.VlcLectorVolume, defRate = _settings.VlcLectorRate; string defVoice = _settings.VlcLectorVoice; int defSteps = _settings.VlcLectorSteps;
+            // 🗣 film spoza biblioteki (Jellyfin bez pliku, TV): głośność lektora pamiętana dla tytułu (wspólne dane) - nie zmienia domyślnej dla wszystkich
+            string lekKey = null;
+            Func<double?> titleLVol = () => lekKey != null && double.TryParse(GetPref("lektor-vol|" + lekKey), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tv0) ? tv0 : (double?)null;
             Action saveLector = () =>
             {
                 try
                 {
-                    if (current == null) { defVol = _settings.VlcVolume; defDuck = _settings.VlcLectorDuck; defLVol = _settings.VlcLectorVolume; defRate = _settings.VlcLectorRate; defVoice = _settings.VlcLectorVoice; _settings.Save(DataDir); return; }
+                    if (current == null) { defVol = _settings.VlcVolume; defDuck = _settings.VlcLectorDuck; if (lekKey == null) defLVol = _settings.VlcLectorVolume; defRate = _settings.VlcLectorRate; defVoice = _settings.VlcLectorVoice; defSteps = _settings.VlcLectorSteps; _settings.Save(DataDir); return; }
                     // zapis pozostalych ustawien (lektor wl., napisy) z domyslnymi wartosciami filmu - ustawienia tego filmu ida do biblioteki
-                    var keep = (_settings.VlcVolume, _settings.VlcLectorDuck, _settings.VlcLectorVolume, _settings.VlcLectorRate, _settings.VlcLectorVoice);
-                    _settings.VlcVolume = defVol; _settings.VlcLectorDuck = defDuck; _settings.VlcLectorVolume = defLVol; _settings.VlcLectorRate = defRate; _settings.VlcLectorVoice = defVoice;
-                    try { _settings.Save(DataDir); } finally { (_settings.VlcVolume, _settings.VlcLectorDuck, _settings.VlcLectorVolume, _settings.VlcLectorRate, _settings.VlcLectorVoice) = keep; }
+                    var keep = (_settings.VlcVolume, _settings.VlcLectorDuck, _settings.VlcLectorVolume, _settings.VlcLectorRate, _settings.VlcLectorVoice, _settings.VlcLectorSteps);
+                    _settings.VlcVolume = defVol; _settings.VlcLectorDuck = defDuck; _settings.VlcLectorVolume = defLVol; _settings.VlcLectorRate = defRate; _settings.VlcLectorVoice = defVoice; _settings.VlcLectorSteps = defSteps;
+                    try { _settings.Save(DataDir); } finally { (_settings.VlcVolume, _settings.VlcLectorDuck, _settings.VlcLectorVolume, _settings.VlcLectorRate, _settings.VlcLectorVoice, _settings.VlcLectorSteps) = keep; }
                 }
                 catch (Exception) { }
             };
@@ -1628,8 +2475,8 @@ namespace Velivo
             filmPrefsTimer.Tick += (s, e) =>
             {
                 filmPrefsTimer.Stop(); saveLector();
-                if (current == null) return;
-                current.Vol = _settings.VlcVolume; current.LVol = _settings.VlcLectorVolume; current.LRate = _settings.VlcLectorRate; current.LDuck = _settings.VlcLectorDuck; current.LVoice = _settings.VlcLectorVoice;
+                if (current == null) { if (lekKey != null) SetPref("lektor-vol|" + lekKey, _settings.VlcLectorVolume.ToString(System.Globalization.CultureInfo.InvariantCulture)); return; }
+                current.Vol = _settings.VlcVolume; current.LVol = _settings.VlcLectorVolume; current.LRate = _settings.VlcLectorRate; current.LDuck = _settings.VlcLectorDuck; current.LVoice = _settings.VlcLectorVoice; current.LSteps = _settings.VlcLectorSteps;
                 if (_remoteFilms.TryGetValue(current.Path, out var rfp)) { SendRemoteProgress(rfp, mp.Time, mp.Length, false); return; }   // film z innego komputera - ustawienia do jego biblioteki
                 var l = LoadLibrary(); var v = FindEntry(l, current.Path, IsShared(current));
                 if (v == null) return;
@@ -1648,6 +2495,11 @@ namespace Velivo
             };
             var lectorPanel = new StackPanel { Margin = new Thickness(12) };
             lectorPanel.Children.Add(lectorOn);
+            // 📜 kolejka: lektor czyta wszystkie kwestie po kolei, nie pomija ani nie urywa (może być w tyle za filmem)
+            var lectorQueue = new CheckBox { Content = L.T("Czytaj wszystko po kolei (bez pomijania)"), Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8), IsChecked = _settings.VlcLectorQueue,
+                ToolTip = L.T("Włączone: lektor czyta każdą kwestię do końca i w kolejności – gdy napisy są szybsze, czyta z opóźnieniem. Wyłączone: czyta tylko kwestię widoczną teraz na ekranie (zaległe pomija).") };
+            lectorQueue.Click += (s, e) => { _settings.VlcLectorQueue = lectorQueue.IsChecked == true; _settings.Save(DataDir); };
+            lectorPanel.Children.Add(lectorQueue);
             // napisy na obrazie mozna ukryc - lektor czyta je dalej (z pliku napisow)
             var showSubs = new CheckBox { Content = L.T("Pokazuj napisy na ekranie"), Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8), IsChecked = _settings.VlcShowSubs };
             lectorPanel.Children.Add(showSubs);
@@ -1655,7 +2507,7 @@ namespace Velivo
             lectorPanel.Children.Add(new TextBlock { Text = L.T("Głos lektora:"), Foreground = Brushes.White, Margin = new Thickness(0, 2, 0, 2) });
             var voiceBox = new ComboBox { Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
             voiceBox.Items.Add(new ComboBoxItem { Content = L.T("Automatycznie (język napisów)"), Tag = "" });
-            foreach (var pv in PiperVoices) voiceBox.Items.Add(new ComboBoxItem { Content = "Piper: " + L.T(pv.Label) + (PiperVoiceInstalled(pv) ? "" : L.T(" – pobierz")), Tag = "piper:" + pv.Id });
+            foreach (var pv in PiperVoices) voiceBox.Items.Add(new ComboBoxItem { Content = (pv.St != null || pv.Xt != null ? "" : "Piper: ") + L.T(pv.Label) + (PiperVoiceInstalled(pv) ? "" : L.T(" – pobierz")), Tag = "piper:" + pv.Id });
             try { foreach (var wv in Windows.Media.SpeechSynthesis.SpeechSynthesizer.AllVoices) voiceBox.Items.Add(new ComboBoxItem { Content = "Windows: " + wv.DisplayName + " (" + wv.Language + ")", Tag = "win:" + wv.DisplayName }); } catch (Exception) { }
             Action<string> selectVoice = tag => voiceBox.SelectedItem = voiceBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (tag ?? "")) ?? voiceBox.Items[0];
             bool settingVoice = false;
@@ -1668,25 +2520,60 @@ namespace Velivo
                 {
                     showOsd(L.T("Pobieram głos ") + L.T(pv.Label) + "…");
                     if (!await EnsurePiperAsync(pv)) { settingVoice = true; selectVoice(_settings.VlcLectorVoice); settingVoice = false; return; }
-                    it.Content = "Piper: " + L.T(pv.Label);
+                    it.Content = (pv.St != null || pv.Xt != null ? "" : "Piper: ") + L.T(pv.Label);
                 }
-                _settings.VlcLectorVoice = tag; LectorStopVoice(lc, mp); filmPrefsChanged();
+                _settings.VlcLectorVoice = tag; LectorStopVoice(lc, mp); if (lc.CurIdx >= 0) lc.LastSpoken = Math.Min(lc.LastSpoken, lc.CurIdx - 1); lc.Gen++; LectorDropPre(lc); filmPrefsChanged(); AbLektorVoiceChanged(tag);   // 🗣 doradca: Twoje zwykłe ustawienia dla tego głosu - propozycja
             };
             lectorPanel.Children.Add(voiceBox);
-            var lvRow = sliderRow(L.T("Głośność lektora"), 10, 100, v => (int)v + "%", v => { _settings.VlcLectorVolume = v / 100; if (lc.Voice != null) lc.Voice.Volume = _settings.VlcLectorVolume; });
-            var lrRow = sliderRow(L.T("Prędkość czytania"), 0.8, 2.0, v => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "×", v => _settings.VlcLectorRate = Math.Round(v * 4) / 4);
-            var ldRow = sliderRow(L.T("Film podczas czytania"), 0, 100, v => v >= 100 ? L.T("bez ściszania") : (int)v + "%", v => _settings.VlcLectorDuck = (int)v);
+            bool lekLoading = false;   // suwaki ustawiane przez program (wczytanie filmu, „Zastosuj”) - nie są Twoją korektą
+            var lvRow = sliderRow(L.T("Głośność lektora"), 10, 99, v => (int)v + "%", v => { _settings.VlcLectorVolume = v / 100; if (lc.Voice != null) lc.Voice.Volume = WpfVol(_settings.VlcLectorVolume); if (!lekLoading) AbLektorUserSet(_settings.VlcLectorVoice, _settings.VlcLectorVolume, _settings.VlcLectorDuck); });
+            var lrRow = sliderRow(L.T("Prędkość czytania"), 0.8, 2.0, v => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "×", v => _settings.VlcLectorRate = Math.Round(v * 10) / 10);
+            var ldRow = sliderRow(L.T("Film podczas czytania"), 10, 100, v => v >= 100 ? L.T("bez ściszania") : (int)v + "%", v => { _settings.VlcLectorDuck = (int)v; if (!lekLoading) AbLektorUserSet(_settings.VlcLectorVoice, _settings.VlcLectorVolume, _settings.VlcLectorDuck); });
             foreach (var r in new[] { lvRow, lrRow, ldRow }) lectorPanel.Children.Add(r.Item1);
+            var lekSmart = new CheckBox { Content = L.T("Inteligentne ściszanie filmu (na bieżąco)"), IsChecked = LectorSmart, Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0),
+                ToolTip = L.T("Wł.: podczas czytania film ściszany płynnie tylko o tyle, ile trzeba, by lektor był wyraźny (cicha scena – wcale, głośna – mocniej, najwyżej do „Film podczas czytania”). Działa, gdy dźwięk idzie przez Audio Balance. Wył.: dawne stałe ściszenie na czas kwestii.") };
+            lekSmart.Click += (s0, e0) => LectorSmart = lekSmart.IsChecked == true;
+            lectorPanel.Children.Add(lekSmart);
+            ldRow.Item1.Visibility = Visibility.Collapsed; lekSmart.Visibility = Visibility.Collapsed;   // film nie jest już ściszany pod lektora - bez martwych przełączników
+            // 🗣 jakość głosu Supertonic (kroki): więcej = naturalniej, dłużej liczy; 0 = samo
+            var stTxt = new TextBlock { Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0), ToolTip = L.T("Ile razy Supertonic dopracowuje głos: więcej – naturalniej, ale dłużej liczy. Samo: karta graficzna 8, procesor 5.") };
+            var stSl = new Slider { Minimum = 0, Maximum = 16, Width = 240, IsMoveToPointEnabled = true, IsSnapToTickEnabled = true, TickFrequency = 1, Value = _settings.VlcLectorSteps };
+            Action stUpd = () => stTxt.Text = L.T("Jakość głosu Supertonic") + ": " + (stSl.Value < 2 ? L.T("samo") : (int)stSl.Value + " " + L.T("kroków"));
+            stSl.ValueChanged += (a2, b2) => { _settings.VlcLectorSteps = stSl.Value < 2 ? 0 : (int)stSl.Value; stUpd(); LectorDropPre(lc); filmPrefsChanged(); };   // osobno dla filmu
+            stUpd(); lectorPanel.Children.Add(stTxt); lectorPanel.Children.Add(stSl);
+            // 🗣 lektor dla calego filmu: sam w tle albo dopiero po ustawieniu glosu, tempa i jakosci - przyciskiem
+            var autoBuild = new CheckBox { Content = L.T("Buduj lektora sam (cały film w tle)"), Foreground = Brushes.White, Margin = new Thickness(0, 10, 0, 6), IsChecked = _settings.VlcLectorAutoBuild,
+                ToolTip = L.T("Włączone: po włączeniu filmu Velivo samo przygotowuje głos dla całego filmu. Wyłączone: najpierw ustaw głos, prędkość i jakość, potem kliknij „Zbuduj lektora teraz”.") };
+            autoBuild.Click += (s, e) => { _settings.VlcLectorAutoBuild = autoBuild.IsChecked == true; _settings.Save(DataDir); LectorStopRender(lc); };   // od razu wg nowego wyboru (gotowe nagrania zostają na dysku)
+            lectorPanel.Children.Add(autoBuild);
+            var buildNow = new Button { Content = L.T("🗣 Zbuduj lektora teraz"), Padding = new Thickness(8, 4, 8, 4), HorizontalAlignment = HorizontalAlignment.Left,
+                ToolTip = L.T("Przygotowuje głos dla całego filmu z obecnymi ustawieniami (głos, prędkość, jakość). Wcześniej przygotowane nagrania w innych ustawieniach są pomijane.") };
+            buildNow.Click += (s, e) => { LectorStopRender(lc); lc.BuildNow = true; };
+            lectorPanel.Children.Add(buildNow);
+            // 📁 folder nagran lektora - np. ramdysk, zeby nie mielic dysku
+            Func<string> dirText = () => L.T("Folder nagrań: ") + (string.IsNullOrWhiteSpace(_settings.VlcLectorDir) ? L.T("domyślny (Dane\\lektor)") : _settings.VlcLectorDir);
+            var dirLbl = new TextBlock { Text = dirText(), Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 4) };
+            lectorPanel.Children.Add(dirLbl);
+            var dirRow = new StackPanel { Orientation = Orientation.Horizontal };
+            var dirPick = new Button { Content = L.T("📁 Wybierz folder…"), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 6, 0),
+                ToolTip = L.T("Gdzie zapisywać nagrania lektora i pliki robocze głosu – np. ramdysk, żeby nie obciążać dysku. Nagrania liczą się od nowa w nowym miejscu.") };
+            dirPick.Click += (s, e) => { var f = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = Directory.Exists(_settings.VlcLectorDir) ? _settings.VlcLectorDir : null }; if (f.ShowDialog(win) == true) { _settings.VlcLectorDir = f.FolderName; _settings.Save(DataDir); dirLbl.Text = dirText(); LectorStopRender(lc); } };
+            var dirDef = new Button { Content = L.T("Domyślny"), Padding = new Thickness(8, 4, 8, 4), ToolTip = L.T("Wraca do folderu Dane\\lektor") };
+            dirDef.Click += (s, e) => { _settings.VlcLectorDir = ""; _settings.Save(DataDir); dirLbl.Text = dirText(); LectorStopRender(lc); };
+            dirRow.Children.Add(dirPick); dirRow.Children.Add(dirDef);
+            lectorPanel.Children.Add(dirRow);
             // ustawienia filmu do panelu i odtwarzacza (przy wczytaniu filmu): zapisane dla filmu, inaczej ostatnio uzywane
             Action applyFilmPrefs = () =>
             {
                 // film bez wlasnych ustawien - domyslne (nie te z poprzedniego filmu)
-                lvRow.Item2.Value = (current?.LVol ?? defLVol) * 100;
+                lekLoading = true; lvRow.Item2.Value = (current?.LVol ?? titleLVol() ?? AbLekLearnedVol(current?.LVoice ?? defVoice) ?? defLVol) * 100; lekLoading = false;   // 🧠 nowy film: głośność, której nauczyłeś Velivo dla tego głosu
                 lrRow.Item2.Value = current?.LRate ?? defRate;
-                ldRow.Item2.Value = current?.LDuck ?? defDuck;
+                lekLoading = true; ldRow.Item2.Value = current?.LDuck ?? defDuck; lekLoading = false;
+                stSl.Value = current?.LSteps ?? defSteps;
                 settingVoice = true; _settings.VlcLectorVoice = current?.LVoice ?? defVoice; selectVoice(_settings.VlcLectorVoice); settingVoice = false;
+                if (current?.LOn is bool lon) _settings.VlcLector = lon;   // lektor wł./wył. zapamiętany dla tego filmu
                 vol.Value = current?.Vol ?? defVol;
-                mp.Volume = muted ? 0 : (int)vol.Value;   // takze gdy suwak juz stal na tej wartosci (bez zdarzenia zmiany)
+                mpVol(muted ? 0 : (int)vol.Value);   // takze gdy suwak juz stal na tej wartosci (bez zdarzenia zmiany)
                 filmPrefsTimer.Stop();
             };
             applyFilmPrefs();
@@ -1698,6 +2585,8 @@ namespace Velivo
             lectorOn.Click += (s, e) =>
             {
                 _settings.VlcLector = lectorOn.IsChecked == true;
+                if (current != null) { current.LOn = _settings.VlcLector; filmPrefsChanged(); }   // zapamiętane dla tego filmu
+                if (_settings.VlcLector) SupertonicWarm();
                 if (!_settings.VlcLector) LectorStopVoice(lc, mp);
                 showLector(); saveLector();
                 showOsd(!_settings.VlcLector ? L.T("Lektor: wyłączony")
@@ -1751,8 +2640,39 @@ namespace Velivo
             var lectorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
             lectorTimer.Tick += (s, e) =>
             {
-                if (muted && mp.Volume != 0) mp.Volume = 0;   // nowy film, sciszanie pod lektora itp. ustawiaja glosnosc - przy wyciszeniu pilnujemy zera
-                if (_settings.VlcLector && !muted) LectorTick(lc, mp, () => (int)vol.Value);
+                if (muted && mp.Volume != 0) mpVol(0);   // nowy film, sciszanie pod lektora itp. ustawiaja glosnosc - przy wyciszeniu pilnujemy zera
+                if (_settings.VlcLector && lc.EmbPath != null)
+                {   // 🗣 napisy wbudowane (MKV, Jellyfin): ta sama ścieżka, którą wybrałeś w menu Napisy - zmiana ścieżki = lektor czyta nową
+                    int sp = -1; try { sp = mp.Spu; } catch (Exception) { }
+                    if (sp != lc.EmbSpu && mp.IsPlaying)
+                    {
+                        lc.EmbSpu = sp; int ord = -1; if (sp >= 0) { int k = 0; foreach (var d in mp.SpuDescription) { if (d.Id < 0) continue; if (d.Id == sp) { ord = k; break; } k++; } }
+                        var p0 = lc.EmbPath; var n0 = lc.EmbName; int s0 = sp; lc.NoCuesSaid = true;   // w trakcie wyciągania bez „nie ma czego czytać”
+                        _ = EmbeddedSubsAsync(p0, ord).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (lc.EmbPath != p0 || lc.EmbSpu != s0) return;   // inny film / inna ścieżka w międzyczasie
+                            var txt = t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? t.Result : null;
+                            loadSubsText(txt, txt != null ? n0 : null); lc.EmbPath = p0; lc.EmbName = n0; lc.EmbSpu = s0;
+                            if (lc.Cues.Count > 0) showOsd(L.T("🗣 Lektor: czytam napisy wbudowane w film (") + lc.Cues.Count + ")");
+                            else if (!p0.Contains("://") && !System.IO.File.Exists(FfmpegPath))
+                            {   // 🗣 napisy wbudowane w MKV czyta FFmpeg - pobierany sam raz (ok. 140 MB), potem lektor zaczyna czytać
+                                if (_ffLektorDl) return;
+                                _ffLektorDl = true; showOsd(L.T("🗣 Lektor: pobieram dodatek FFmpeg do napisów wbudowanych w film (raz, ok. 140 MB)…"));
+                                _ = EnsureFfmpegAsync(false).ContinueWith(d => Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    _ffLektorDl = false;
+                                    if (d.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && d.Result) { lc.EmbSpu = int.MinValue; showOsd(L.T("🗣 Lektor: FFmpeg gotowy – czytam napisy wbudowane w film")); }   // inna „ścieżka” = napisy wyciągane od nowa przy następnym sprawdzeniu
+                                    else showOsd(L.T("🗣 Lektor: nie udało się pobrać FFmpeg – sprawdź internet"));
+                                })));
+                                return;
+                            }
+                            else showOsd(L.T("🗣 Lektor: wybrana ścieżka napisów to obraz, nie tekst – wybierz inną w menu Napisy"));
+                            lc.NoCuesSaid = true;
+                        })));
+                    }
+                }
+                if (AbWinActive) { int ns = -1; try { if (lc.Cues.Count > 0 && mp.IsPlaying) ns = CueAt(lc.Cues, mp.Time) >= 0 ? 1 : 0; } catch (Exception) { } var nn = PilotNowName(); AbNapis(ns, nn.Name.Length == 0 ? "" : (nn.Kind == "tv" ? "📺 " : "🎬 ") + nn.Name); }   // 🎓 napis i tytuł dla SI Audio Balance
+                if (_settings.VlcLector && !muted) LectorTick(lc, mp);
             };
             lectorTimer.Start();
             // pamietanie napisow i sciezki dzwieku: dla tego filmu (biblioteka) i jako ostatni wybor dla kolejnych filmow
@@ -1790,48 +2710,65 @@ namespace Velivo
             };
             // straznik kanalu na zywo: obraz stoi (czas sie nie przesuwa) albo strumien sie urwal - ponowne polaczenie
             string curRecFile = null; long recResume = -1; DateTime pausedAt = DateTime.Now;
+            // zatrzymanie VLC poza wątkiem okna, po kolei: zatrzymanie zawieszonego strumienia TV trwało nawet kilka sekund (okno stało przy zmianie kanału i ⏹)
+            var vlcTail = System.Threading.Tasks.Task.CompletedTask; int loadSeq = 0;
+            Func<Action, System.Threading.Tasks.Task> vlcRun = a => vlcTail = vlcTail.ContinueWith(_ => { try { a(); } catch (Exception ex) { App.LogError(ex); } }, System.Threading.Tasks.TaskScheduler.Default);
+            var tvJeden = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };   // 📺 kanał włączony w innym programie Velivo - tu stop (jedno połączenie z dostawcą)
+            tvJeden.Tick += (s0, e0) => { if (TvInnyProgram()) { _ = vlcRun(() => mp.Stop()); showOsd(L.T("📺 Kanał włączono w innym programie Velivo – tu zatrzymany (dostawca liczy każde połączenie)")); } };
+            tvJeden.Start(); win.Closed += (s0, e0) => tvJeden.Stop();
             bool userStopped = false; long lastTvTime = -1; DateTime lastTvProgress = DateTime.Now; int tvRetries = 0;
-            long aPlayed = -1, aVideo = -1; int aSilent = 0; DateTime aReload = DateTime.MinValue;   // straznik dzwieku
-            var tvWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            DateTime dFixed = DateTime.MinValue;   // ⏱ zapis zmierzonej różnicy dźwięku do vlc.log
+            int aDelayMs = 0;   // film z biblioteki - zapamiętane dla tego filmu (ADelay); TV - od 0, ręczne J/K do zamknięcia odtwarzacza (wspólne dawało stałe opóźnienie na każdym kanale)
+            bool aDelayFilm = false;   // obecne przesunięcie pochodzi z filmu - przy przejściu na TV wraca do 0
+            int extMs = 0;   // 🔊 Audio Balance for Windows spóźnia cały dźwięk Windows - VLC gra dźwięk o tyle wcześniej
+            Action applyADelay = () => { try { mp.SetAudioDelay((aDelayMs - extMs) * 1000L); } catch (Exception) { } };
+            Func<string> aDelayText = () => L.T("Dźwięk: ") + (aDelayMs > 0 ? "+" : "") + aDelayMs + " ms" + (aDelayMs > 0 ? L.T("  (później)") : aDelayMs < 0 ? L.T("  (wcześniej)") : "");
+            Action aDelayTips = () =>
+            {
+                var now = "\n" + aDelayText() + "\n" + L.T("Prawy przycisk: wyrównaj teraz (R) i wróć do 0 ms");
+                aEarly.ToolTip = L.T("Dźwięk wcześniej o 50 ms (J) – gdy głos jest spóźniony względem ust") + now;
+                aLate.ToolTip = L.T("Dźwięk później o 50 ms (K) – gdy głos wyprzedza obraz") + now;
+                aVal.Text = (aDelayMs > 0 ? "+" : "") + aDelayMs + " ms"; aVal.Foreground = aDelayMs == 0 ? Brushes.Silver : new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)); aVal.ToolTip = aDelayText() + "\n" + L.T("Prawy przycisk: wyrównaj teraz (R) i wróć do 0 ms");
+            };
+            Action<int> setADelay = ms =>
+            {
+                aDelayMs = Math.Max(-5000, Math.Min(5000, ms));
+                if (current != null) { current.ADelay = aDelayMs; filmPrefsChanged(); }   // zapamiętane dla tego filmu
+                applyADelay();
+                aDelayTips(); showOsd(aDelayText());
+            };
+            // ⇆ wyrównanie obrazu z dźwiękiem: film - skok w to samo miejsce (VLC opróżnia bufory i zaczyna synchronizację od nowa), TV - odświeżenie kanału
+            Action resync = () =>
+            {
+                var pth = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; if (pth == null) return;
+                if (_iptvPlaying.ContainsKey(pth)) { showOsd(L.T("🔄 Wyrównuję obraz z dźwiękiem…")); _vlcLoad(_playIndex); return; }
+                if (mp.Length <= 0 || !mp.IsSeekable) return;
+                mp.Time = Math.Max(0, mp.Time - 200); showOsd(L.T("🔄 Wyrównuję obraz z dźwiękiem…"));
+            };
+            aEarly.Click += (s, e) => setADelay(aDelayMs - 50); aLate.Click += (s, e) => setADelay(aDelayMs + 50);
+            MouseButtonEventHandler aReset = (s, e) => { e.Handled = true; setADelay(0); resync(); };
+            aEarly.MouseRightButtonUp += aReset; aLate.MouseRightButtonUp += aReset; aDelayTips();
+            mp.Playing += (s, e) => Dispatcher.BeginInvoke(new Action(() => { try { extMs = AbWinDelayMs; if (aDelayMs != 0 || extMs != 0) applyADelay(); if (aDelayMs != 0) showOsd(aDelayText()); } catch (Exception) { } }));   // zapamiętane przesunięcie widoczne przy starcie - inaczej wygląda jak stałe opóźnienie   // każdy film / kanał z tym samym przesunięciem
+            var tvWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; var dropFix = DateTime.MinValue;
             tvWatch.Tick += (s, e) =>
             {
+                { int ex = AbWinDelayMs; if (ex != extMs) { extMs = ex; applyADelay(); } }   // Audio Balance for Windows włączony / wyłączony / inne opóźnienie w trakcie
+                if (mp.State == VLCState.Playing && _vlcDropN >= 20 && (DateTime.Now - _vlcDropAt).TotalSeconds < 3 && (DateTime.Now - dropFix).TotalSeconds > 60)
+                {   // 🤖 dźwięk „jak robot”: zmierzone - VLC wyrzuca dźwięk jako spóźniony; jedno wyrównanie (film - skok w to samo miejsce, TV - kanał od nowa), najwyżej raz na minutę
+                    dropFix = DateTime.Now; var n0 = _vlcDropN; _vlcDropN = 0;
+                    try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, DateTime.Now.ToString("HH:mm:ss") + " naprawa: dzwiek zablokowany (" + n0 + " odrzuconych kawalkow) - wyrownanie obrazu z dzwiekiem\n"); } catch (Exception) { }
+                    resync();
+                }
                 var pth = _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
                 // opcja: ogladany kanal zaczal sie nagrywac - przejscie na plik nagrania (zostaje jedno polaczenie)
                 if (pth != null && _iptvPlaying.ContainsKey(pth) && IptvSt.WatchFromRec && curRecFile == null && !userStopped && mp.State == VLCState.Playing && RecFileFor(pth) != null)
                 { recResume = -1; _vlcLoad(_playIndex); return; }
                 // opcja: dluga pauza na zywo - polaczenie z dostawca zwolnione (▶ laczy ponownie)
-                if (pth != null && _iptvPlaying.ContainsKey(pth) && mp.State == VLCState.Paused && curRecFile == null && IptvSt.PauseRelease && (DateTime.Now - pausedAt).TotalMinutes >= 5)
-                { userStopped = true; mp.Stop(); showOsd(L.T("⏸ Połączenie z dostawcą zwolnione po 5 min pauzy – ▶ wznawia")); return; }
+                if (pth != null && _iptvPlaying.ContainsKey(pth) && mp.State == VLCState.Paused && curRecFile == null && !IptvSt.PauseKeep && (DateTime.Now - pausedAt).TotalMinutes >= 5)
+                { userStopped = true; vlcRun(() => mp.Stop()); showOsd(L.T("⏸ Połączenie z dostawcą zwolnione po 5 min pauzy – ▶ wznawia")); return; }
                 if (pth == null || !_iptvPlaying.ContainsKey(pth) || userStopped || mp.State == VLCState.Paused) { lastTvProgress = DateTime.Now; return; }
-                // straznik dzwieku: obraz idzie, a dzwiek przestal grac (po dluzszym ogladaniu wyjscie dzwieku VLC potrafi sie
-                // zawiesic - wczesniej pomagalo tylko 🔄 Odswiez). Najpierw ponowne wlaczenie sciezki dzwieku (bez przerwy w obrazie),
-                // gdy to nie pomoze - odswiezenie kanalu (najwyzej raz na minute)
-                try
-                {
-                    var st = mp.State == VLCState.Playing && !mp.Mute && mp.Volume > 0 && mp.AudioTrackCount > 0 ? mp.Media?.Statistics : null;
-                    if (st == null) { aSilent = 0; aPlayed = -1; }
-                    else
-                    {
-                        var stats = st.Value;
-                        bool videoGoes = stats.DecodedVideo != aVideo, silent = aPlayed >= 0 && stats.PlayedAudioBuffers == aPlayed;
-                        aVideo = stats.DecodedVideo; aPlayed = stats.PlayedAudioBuffers;
-                        aSilent = videoGoes && silent ? aSilent + 1 : 0;
-                        if (aSilent == 3)
-                        {
-                            try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, DateTime.Now.ToString("HH:mm:ss") + " dzwiek przestal grac (obraz idzie) - ponowne wlaczenie sciezki\n"); } catch (Exception) { }
-                            var tr = mp.AudioTrack; mp.SetAudioTrack(-1); mp.SetAudioTrack(tr);
-                            showOsd(L.T("🔊 Dźwięk zniknął – przywracam…"));
-                        }
-                        else if (aSilent >= 8 && (DateTime.Now - aReload).TotalSeconds > 60)
-                        {
-                            try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, DateTime.Now.ToString("HH:mm:ss") + " dzwiek nadal nie gra - odswiezenie kanalu\n"); } catch (Exception) { }
-                            aSilent = 0; aReload = DateTime.Now; aPlayed = -1;
-                            showOsd(L.T("🔊 Dźwięk zniknął – odświeżam kanał…"));
-                            _vlcLoad(_playIndex); return;
-                        }
-                    }
-                }
-                catch (Exception ex) { App.LogError(ex); }
+                // bez samoczynnych „naprawiaczy” dźwięku (przełączanie ścieżki, kanał od nowa) - same rozjeżdżały dźwięk; zostaje tylko zapis różnicy do vlc.log (co 30 s)
+                if (mp.State == VLCState.Playing && (DateTime.Now - _vlcDriftAt).TotalSeconds < 3 && (DateTime.Now - dFixed).TotalSeconds > 30) { dFixed = DateTime.Now; try { lock (VlcLogFile) File.AppendAllText(VlcLogFile, DateTime.Now.ToString("HH:mm:ss") + " roznica dzwieku (pomiar VLC): " + (_vlcDriftUs / 1000) + " ms\n"); } catch (Exception) { } }
                 if (mp.State == VLCState.Playing && mp.Time != lastTvTime) { lastTvTime = mp.Time; lastTvProgress = DateTime.Now; tvRetries = 0; return; }
                 var wait = Math.Max(8, IptvSt.Buffer + 6) * (tvRetries >= 3 ? 2 : 1);   // po kilku probach rzadziej
                 if ((DateTime.Now - lastTvProgress).TotalSeconds < wait) return;
@@ -1889,6 +2826,7 @@ namespace Velivo
                         var left = TimeSpan.FromMilliseconds((len - pos) / Math.Max(0.1, mp.Rate));
                         infoText.Children.Add(ft(FormatTime(pos) + " / " + FormatTime(len) + L.T("  ·  zostało ") + FormatTime((long)left.TotalMilliseconds) + L.T("  ·  koniec o ") + DateTime.Now.Add(left).ToString("HH:mm"), 13.5, FontWeights.Normal, Brushes.Silver));
                     }
+                    { var jq = JakoscStrumienia(mp); if (jq.Length > 0) infoText.Children.Add(ft(jq, 12.5, FontWeights.Normal, Brushes.Silver)); }   // ⓘ jakość obrazu i dźwięku filmu
                     var extra = new List<string>();
                     if (lc.Cues.Count > 0 && lc.File != null) extra.Add(L.T("💬 napisy: ") + System.IO.Path.GetFileName(lc.File));
                     if (_settings.VlcLector && lc.Cues.Count > 0) extra.Add(L.T("🗣 lektor włączony"));
@@ -1918,6 +2856,7 @@ namespace Velivo
                     infoText.Children.Add(tb(meta, 12.5, FontWeights.Normal, Brushes.Silver));
                     if (roomy && !string.IsNullOrEmpty(p0.Desc)) { var d = tb(p0.Desc, 13.5, FontWeights.Normal, Brushes.Gainsboro); d.MaxHeight = 58 * infoK; d.TextTrimming = TextTrimming.WordEllipsis; infoText.Children.Add(d); }
                 }
+                { var jq = JakoscStrumienia(mp); if (jq.Length > 0) infoText.Children.Add(tb(jq, 12.5, FontWeights.Normal, Brushes.Silver)); }   // ⓘ jakość obrazu i dźwięku kanału
                 if (nx != null) infoText.Children.Add(tb("⏭ " + L.T("Następnie: ") + nx.Start.ToString("HH:mm") + "  " + nx.Title, 13.5, FontWeights.SemiBold, Brushes.LightSkyBlue));
                 infoLogo.Source = null;
                 var logo = !string.IsNullOrEmpty(ch.Logo) ? ch.Logo : ByChannel(_iptvIcons, ch);
@@ -2026,13 +2965,13 @@ namespace Velivo
             chSort.SelectionChanged += (s, e) => { if (chSort.Tag is string pref && chSort.SelectedItem is ComboBoxItem si) { SetPref(pref, (string)si.Tag); showChannelsRefresh(); } };
             Action showFilms = () =>
             {
-                const string fCur = "\u0001cur", fRec = "\u0001rec", fAll = "\u0001all";
+                const string fCur = "\u0001cur", fRec = "\u0001rec", fAll = "\u0001all", fShr = "\u0001shr";
                 // grupy: kolejka, ostatnio ogladane, wszystkie, moja kolejka i zapisane playlisty (odswiezane, gdy sie zmienia)
                 var pls = LoadPlaylists();
                 // kolejka = cala biblioteka (film wlaczony z pelnej listy) - nie pokazujemy jej osobno, to "Wszystkie filmy"
                 var libLocal = LoadLibrary().Count(v => v.Peer == null);
                 bool realQueue = _playlist.Count > 1 && _playlist.Count < libLocal || _playlist.Count >= 1 && _remoteFilms.ContainsKey(_playlist[0]);
-                var want = new List<(string Text, string Tag)> { (L.T("🕘 Ostatnio oglądane"), fRec), (L.T("🎬 Wszystkie filmy"), fAll) };
+                var want = new List<(string Text, string Tag)> { (L.T("🕘 Ostatnio oglądane"), fRec), (L.T("🎬 Filmy na tym komputerze"), fAll), (L.T("🌐 Wspólna biblioteka"), fShr) };
                 want.Insert(0, (L.T("▶ Kolejka") + (!realQueue ? L.T(" (pusta)") : _remoteFilms.ContainsKey(_playlist[0]) ? "" : " (" + _playlist.Count + ")"), fCur));
                 if (pls.Mine.Count > 0) want.Add((L.T("📋 Moja kolejka") + " (" + pls.Mine.Count + ")", "\u0001mine"));
                 foreach (var n in pls.Named.Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)) want.Add(("🎞 " + n + " (" + pls.Named[n].Count + ")", "\u0001pl:" + n));
@@ -2069,7 +3008,8 @@ namespace Velivo
                     : fk == fRec ? libAll.Where(v => v.Last > 0 && v.Peer == null).ToList()
                     : fk.StartsWith("\u0001mine") || fk.StartsWith("\u0001pl:") ? (fk.StartsWith("\u0001mine") ? pls.Mine : pls.Named.TryGetValue(fk.Substring(4), out var pl0) ? pl0 : new List<string>())
                         .Select(u => FindEntry(libAll, u, null) ?? new LibraryVideo { Path = u, Title = System.IO.Path.GetFileNameWithoutExtension(u) }).ToList()   // kolejnosc playlisty
-                    : SortFilms(libAll.Where(v => v.Peer == null && !UnderAny(v.Path, recDirs)), v => v.Title, v => MetaFor(v.Path), how, v => v.MyTitle);
+                    : SortFilms(libAll.Where(v => v.Peer == null && IsShared(v) == (fk == fShr) && !IsTvRec(v.Path, recDirs))   // ten komputer albo wspólna biblioteka - osobno (były razem, każdy film dwa razy)
+                        .GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()), v => v.Title, v => MetaFor(v.Path), how, v => v.MyTitle);
                 // sortowanie nie dotyczy kolejnosci odtwarzania ani ostatnio ogladanych (zawsze od najnowszego)
                 chSort.Visibility = fk == fRec || fk == fCur && !remoteCur || fk.StartsWith("\u0001mine") || fk.StartsWith("\u0001pl:") ? Visibility.Collapsed : Visibility.Visible;
                 chList.Items.Clear(); ListBoxItem cur = null;
@@ -2125,7 +3065,15 @@ namespace Velivo
                         .OrderByDescending(e => e.w).Take(60).ToList();
                     foreach (var e in order) { if (e.p.HasValue) addPeer(e.p.Value); else addLocal(e.k); }
                 }
-                else for (int k = 0; k < films.Count; k++) addLocal(k);
+                else
+                {
+                    for (int k = 0; k < films.Count; k++) addLocal(k);
+                    if (fk == fShr)   // wspólna biblioteka: dyski sieciowe i filmy z innych komputerów Velivo
+                    {
+                        foreach (var kv in PeerQueue(how)) addPeer(kv);
+                        if (chList.Items.Count == 0) chList.Items.Add(new ListBoxItem { Content = new TextBlock { Text = L.T("Otwórz wspólną bibliotekę, aby wczytać listę filmów z innych komputerów."), Foreground = Brushes.Silver, TextWrapping = TextWrapping.Wrap }, IsEnabled = false });
+                    }
+                }
                 chPanel.Visibility = Visibility.Visible;
                 if (cur != null) chList.ScrollIntoView(cur);
                 chHide.Stop(); if (!chPanel.IsMouseOver) chHide.Start();
@@ -2217,7 +3165,7 @@ namespace Velivo
                             SaveIptv(IptvSt); _iptvJobsChanged?.Invoke(); showChannelsRefresh();
                         }, true);
                         if (IsRecording(ch.Url)) radd(L.T("⏹ Zatrzymaj nagrywanie"), () => { StopRecording(ch.Url); showChannelsRefresh(); }, true);
-                        else radd(L.T("⏺ Nagrywaj w tle"), () => RecordNow(ch, win), true);
+                        else radd(L.T("⏺ Nagrywaj w tle"), () => RecordNow(ch), true);
                         radd(L.T("⧉ Pokaż w PiP (podgląd)"), () => pipShow?.Invoke(ch), ch.Url != curUrl);
                         radd(L.T("✏ Edytuj kanał (nazwa, ikona)…"), () => EditChannel(ch, Window.GetWindow(overlay) ?? win, () => { showChannelsRefresh(); showInfo(false); }), true);
                         radd(L.T("📅 Program TV kanału"), () => ShowEpgGuide(Window.GetWindow(overlay) ?? win, ch.Url), true);
@@ -2308,7 +3256,7 @@ namespace Velivo
                 if (idx >= 0) _vlcLoad(idx); else { _iptvPlaying[c.Url] = c; PlayVideos(new[] { c.Url }, 0); }
             };
             Func<int, bool> chJump = to => { var c = chOf(chHist[to]); if (c == null) { showOsd(L.T("Tego kanału nie ma już na liście")); return false; } chPos = to; chNav = true; chGo(c); return true; };
-            _vlcLoad = i =>
+            _vlcLoad = async i =>
             {
                 userStopped = false; lastTvProgress = DateTime.Now;
                 savePos();
@@ -2324,6 +3272,7 @@ namespace Velivo
                 }
                 _iptvPlaying.TryGetValue(path, out var tv);   // kanal telewizji (IPTV) - bez biblioteki, napisow i wznawiania
                 bool liveTv = tv != null && tv.ArchiveStart == null;
+                _ = showBadge(path, tv);
                 filmNav.Visibility = liveTv ? Visibility.Collapsed : Visibility.Visible; tvNav.Visibility = liveTv ? Visibility.Visible : Visibility.Collapsed;
                 if (liveTv && !chNav && (chHist.Count == 0 || chHist[chHist.Count - 1] != tv.Url)) { chHist.Add(tv.Url); if (chHist.Count > 20) chHist.RemoveAt(0); SaveIptv(IptvSt); }
                 if (liveTv && !chNav) chPos = chHist.Count - 1;   // zwykle przelaczenie - jestesmy na koncu historii
@@ -2333,7 +3282,7 @@ namespace Velivo
                 SaveTvResume(tv != null && tv.ArchiveStart == null ? _playIndex : -1);   // ostatni program wraca po uruchomieniu Velivo
                 bool stream = path.Contains("://");
                 var name = rf != null ? rf.Title : tv != null ? tv.Name : System.IO.Path.GetFileNameWithoutExtension(path);
-                curTitle = name; marqueePos = 0;
+                curTitle = name; marqueePos = 0; lekKey = current == null ? name : null;
                 win.Title = (IsRecording(path) ? "⏺ REC  " : "") + name + " – " + L.T("Odtwarzacz filmów");
                 LectorStopVoice(lc, mp);
                 if (stream && rf?.Sub != null)
@@ -2343,23 +3292,53 @@ namespace Velivo
                     _ = System.Threading.Tasks.Task.Run(async () => { try { using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) }) return await http.GetByteArrayAsync(subUrl); } catch (Exception) { return null; } })
                         .ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => { if (t.Result != null && _playlist.Count > _playIndex && _playlist[_playIndex] == path) loadSubsText(SubtitleText(t.Result), name); })));
                 }
-                else loadSubs(stream ? null : FindSubtitleFor(path));
+                else
+                {
+                    loadSubs(stream ? null : FindSubtitleFor(path));
+                    lc.EmbPath = lc.Cues.Count == 0 && tv == null ? path : null; lc.EmbName = name; lc.EmbSpu = int.MinValue;   // 🗣 brak pliku napisów - lektor czyta napisy wbudowane w film (ścieżka wybrana w menu Napisy; zegar lektora)
+                }
                 applyFilmPrefs();
+                if (current != null) { aDelayMs = current.ADelay ?? 0; aDelayFilm = true; aDelayTips(); }   // przesunięcie dźwięku tego filmu (ustawia się przy starcie odtwarzania)
+                if (current != null && (current.Vol != null || current.LVol != null || current.LRate != null || current.LDuck != null || current.LVoice != null || current.LSteps != null || current.LOn != null || current.ADelay != null)) showOsd(L.T("🎬 Twoje ustawienia tego filmu przywrócone (głośność, lektor, dźwięk)"));   // krótka informacja - film pamięta, co ustawiłeś
+                else if (aDelayFilm) { aDelayMs = 0; aDelayFilm = false; aDelayTips(); }
                 miniTitle.Text = name;
                 // nagrywany kanal (opcja): obraz z pliku nagrania - jedno polaczenie z dostawca, pauza i cofanie
                 curRecFile = tv != null && IptvSt.WatchFromRec ? RecFileFor(path) : null;
                 if (curRecFile != null) stream = false;
-                using (var media = curRecFile != null ? new Media(_libVlc, curRecFile, FromType.FromPath) : stream ? new Media(_libVlc, new Uri(path)) : new Media(_libVlc, path, FromType.FromPath))
+                var src = !stream && curRecFile == null && tv == null && !File.Exists(path) ? JellyfinStreamUrl(path) : null;   // 🎞 pliku nie ma na tym komputerze - z serwera Jellyfin
+                if (!stream && curRecFile == null && tv == null && !File.Exists(path))
+                {   // pliku nie ma (np. odłączony dysk) - słowami zamiast stania na 0:00; po 15 s, gdy nic nie gra, powód
+                    string drv = System.IO.Path.GetPathRoot(path) ?? "", srv = src != null ? new Uri(src).Authority : null;
+                    showOsd(L.T("🎞 Pliku nie ma na dysku ") + drv + (srv != null ? L.T(" – próbuję z serwera Jellyfin ") + srv : L.T(" – dysk odłączony?")));
+                    int seqNow = loadSeq + 1; var pathNow = path;
+                    _ = System.Threading.Tasks.Task.Delay(15000).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        long len = 0; try { len = mp.Length; } catch (Exception) { }
+                        if (seqNow != loadSeq || len > 0) return;
+                        showOsd(L.T("🎞 Nie można otworzyć filmu: dysk ") + drv + L.T(" jest niedostępny") + (srv != null ? L.T(" i serwer Jellyfin ") + srv + L.T(" nie odpowiada") : "") + L.T(". Podłącz dysk albo włącz serwer."));
+                        App.LogInfo("Film nie startuje: brak pliku " + pathNow + (srv != null ? ", Jellyfin " + srv + " nie odpowiada" : ""));
+                    })));
+                }
+                using (var media = curRecFile != null ? new Media(_libVlc, curRecFile, FromType.FromPath) : src != null ? new Media(_libVlc, new Uri(src)) : stream ? new Media(_libVlc, new Uri(tv != null ? Prywatnosc.Owin(path) : path)) : new Media(_libVlc, path, FromType.FromPath))
                 {
                     // napisy o tej samej nazwie obok filmu (film.srt, film.pl.srt) dolaczane same - jak w VLC; przy strumieniu - z komputera wlasciciela
                     if (stream && rf?.Sub != null) media.AddSlave(MediaSlaveType.Subtitle, 4, rf.Sub);
+                    if (stream && _ytAudio.TryGetValue(path, out var ytA)) media.AddSlave(MediaSlaveType.Audio, 4, ytA);   // ▶ YouTube: dźwięk osobnym strumieniem (yt-dlp)
                     if (tv != null && curRecFile == null) foreach (var o in tv.Opts) media.AddOption(o);   // naglowki wymagane przez dostawce (z listy)
-                    if (tv != null && curRecFile == null) media.AddOption(":network-caching=" + Math.Max(1, IptvSt.Buffer) * 1000);   // zapas bufora (ustawienie)
+                    if (tv != null && curRecFile == null) media.AddOption(":network-caching=" + IptvSt.Buffer * 1000);   // zapas bufora (ustawienie)
+                    if (GetPref("vlc-sprzet") != "1") { media.AddOption(":avcodec-hw=none"); media.AddOption(":codec=avcodec,any"); }   // 🖥 dekodowanie procesorem (domyślnie; karta graficzna na NUCBOX zacinała TV - stałe ~0,6 s spóźnione klatki): samo --avcodec-hw=none przy starcie VLC nie wystarczyło (w vlc.log dalej d3d11va, NUCBOX 2026-11-24)
                     // AVI: naglowek kontenera bywa sprzeczny ze sciezka AC3 (2 kanaly zamiast 5.1) - czytnik VLC daje cisze albo dziwne dzwieki; czytnik ffmpeg czyta naglowek AC3
-                    if (tv == null && !stream && IsAviFile(path)) media.AddOption(":demux=avformat,any");
+                    if (tv == null && !stream && IsAviFile(path)) { media.AddOption(":demux=avformat,any"); VlcLogLine("velivo", "Info", "AVI - czytnik FFmpeg (avformat)"); }
                     _aoutFailed = false;
-                    try { lock (VlcLogFile) File.WriteAllText(VlcLogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + path + "\nVLC: " + _libVlcKey + "\n"); } catch (Exception) { }   // dziennik od nowa dla tego filmu
+                    // poprzedni strumień zatrzymany w tle; w międzyczasie kolejny kanał albo zamknięte okno - gra tylko ostatnio wybrany
+                    // zawsze przez tę samą kolejkę: wcześniejsze ⏹ (np. tuż po końcu filmu) nie zatrzyma nowego materiału
+                    int seq = ++loadSeq;
+                    await vlcRun(() => { var ps = mp.State; if (ps == VLCState.Playing || ps == VLCState.Paused || ps == VLCState.Buffering || ps == VLCState.Opening) mp.Stop(); });
+                    if (seq != loadSeq || vlcClosed) return;
+                    try { lock (VlcLogFile) File.WriteAllText(VlcLogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + VlcLogSafe(path) + "\nVLC: " + _libVlcKey + "\nprzesuniecie dzwieku (J/K): " + aDelayMs + " ms, Audio Balance for Windows: " + (AbWinActive ? "dziala, dzwiek wczesniej o " + AbWinDelayMs + " ms" : "nie dziala") + ", bufor: " + IptvSt.Buffer + " s\n"); _vlcDriftAt = DateTime.MinValue; } catch (Exception) { }   // dziennik od nowa dla tego filmu
+                    AbLearnUserVolume(vol.Value); AbNewSource(tv != null ? tv.Name : System.IO.Path.GetFileNameWithoutExtension(path), tv != null);   // 🎚 nowy pomiar zintegrowany dla nowego filmu/kanalu
                     mp.Play(media);
+                    TvZnak(tv != null && curRecFile == null);
                 }
                 long resume = current != null ? ResumeAt(current.Pos, current.Len) : 0;
                 bool forced = _forceResume; _forceResume = false;   // "wznow bez pytania" tylko dla filmu wlaczonego zaraz po restarcie odtwarzacza
@@ -2374,17 +3353,25 @@ namespace Velivo
                 if (resume > 0)
                 {
                     long r = resume;
+                    // wznowienie sprawdzane: VLC potrafi zignorować przewinięcie (w pauzie przy pytaniu, film z sieci, jeszcze się buforuje) - wtedy film szedł od początku
+                    Action seekResume = () =>
+                    {
+                        mp.Time = r; int tries = 0;
+                        var chk = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+                        chk.Tick += (q, w) => { if (vlcClosed || ++tries > 4 || mp.Time >= r - 10000) { chk.Stop(); return; } mp.Time = r; };
+                        chk.Start();
+                    };
                     var once = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
                     once.Tick += (s, e) =>
                     {
                         once.Stop(); if (mp.Length <= 0) return;
-                        var how = forced ? "wznow" : GetPref("wznawianie") ?? "pytaj";   // po restarcie odtwarzacza - bez pytania   // pytaj / wznow / poczatek (Ustawienia -> Odtwarzacz filmow)
+                        var how = forced ? "wznow" : _pilotResume ?? GetPref("wznawianie") ?? "pytaj"; _pilotResume = null;   // po restarcie odtwarzacza - bez pytania   // pytaj / wznow / poczatek (Ustawienia -> Odtwarzacz filmow)
                         if (how == "poczatek" || _together != null) return;
-                        if (how == "wznow") { mp.Time = r; showOsd(L.T("Wznowiono od ") + FormatTime(r)); return; }
+                        if (how == "wznow") { seekResume(); showOsd(L.T("Wznowiono od ") + FormatTime(r)); return; }
                         mp.SetPause(true);
                         var ans = AskResume(win, r);
                         if (ans == null) { mp.SetPause(false); return; }
-                        if (ans.Value) { mp.Time = r; showOsd(L.T("Wznowiono od ") + FormatTime(r)); }
+                        if (ans.Value) { seekResume(); showOsd(L.T("Wznowiono od ") + FormatTime(r)); }
                         mp.SetPause(false);
                     };
                     once.Start();
@@ -2393,12 +3380,12 @@ namespace Velivo
                 var tracksTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
                 tracksTimer.Tick += (s, e) =>
                 {
-                    tracksTimer.Stop(); applyTracks(); mp.Volume = muted ? 0 : (int)vol.Value;
+                    tracksTimer.Stop(); applyTracks(); mpVol(muted ? 0 : (int)vol.Value);
                     // wyjscie dzwieku Windows (WASAPI) nie przyjelo formatu filmu - DirectSound i ten sam film od tego miejsca
-                    if (_aoutFailed && !aoutDs)
+                    if (_aoutFailed && !aoutDs && _abOut == null)   // przy Audio Balance dzwiek idzie przez Velivo - zmiana wyjscia VLC odlaczylaby procesor
                     {
                         aoutDs = true; _aoutFailed = false;
-                        long t = mp.Time; mp.SetAudioOutput("directsound"); mp.Stop(); mp.Play();
+                        long t = mp.Time; vlcRun(() => { mp.SetAudioOutput("directsound"); mp.Stop(); mp.Play(); });   // w tej samej kolejce co inne zatrzymania
                         var back = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
                         back.Tick += (q, w) => { back.Stop(); if (!vlcClosed && t > 0) mp.Time = t; };
                         back.Start();
@@ -2417,7 +3404,8 @@ namespace Velivo
             };
 
             // telewizja: na zywo - postep audycji z programu TV i "NA ZYWO"; archiwum - godzina w audycji
-            Func<IptvChannel> liveCh = () => { var p1 = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; return p1 != null && _iptvPlaying.TryGetValue(p1, out var c1) && curRecFile == null ? c1 : null; };
+            // film od dostawcy z listy TV (znana długość) - zwykły pasek z przewijaniem jak film (było: „na żywo”, bez przewijania; pilot w telefonie przewijał)
+            Func<IptvChannel> liveCh = () => { var p1 = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; return p1 != null && _iptvPlaying.TryGetValue(p1, out var c1) && curRecFile == null && !(c1.ArchiveStart == null && mp.Length > 0) ? c1 : null; };
             Func<bool> tvShown = null;
             tvShown = () =>
             {
@@ -2428,7 +3416,7 @@ namespace Velivo
                 {
                     seek.IsEnabled = mp.Length > 0;
                     timeNow.Text = c.ArchiveStart.Value.AddMilliseconds(Math.Max(0, mp.Time)).ToString("HH:mm:ss"); timeLen.Text = L.T("⏪ ARCHIWUM");
-                    if (mp.Length > 0 && !seeking) seek.Value = 1000.0 * mp.Time / mp.Length;
+                    if (mp.Length > 0 && !seeking && !seekHold(mp.Time)) seek.Value = 1000.0 * mp.Time / mp.Length;
                     return true;
                 }
                 seek.IsEnabled = false;   // na zywo nie przewijamy
@@ -2451,10 +3439,11 @@ namespace Velivo
                 var lc = liveCh();
                 if (lc != null && !lc.ArchiveStart.HasValue) { if ((DateTime.Now - tvLastUpd).TotalSeconds < 5) return; tvLastUpd = DateTime.Now; }   // na zywo: co 5 s wystarczy (godziny i napis zmieniaja sie z audycja)
                 if (tvShown()) return;
+                if (seekHold(e.Time)) return;
                 timeNow.Text = FormatTime(e.Time);
-                if (!seeking && mp.Length > 0) seek.Value = 1000.0 * e.Time / mp.Length;
+                if (!seeking && mp.Length > 0 && !seekHold(e.Time)) seek.Value = 1000.0 * e.Time / mp.Length;
             }));
-            mp.Playing += (s, e) => Dispatcher.BeginInvoke(guard(() => { play.Content = PlayerIcon("pause"); overlay.Background = see; bigLogo.Visibility = Visibility.Collapsed; if (!Surround51) mp.SetChannel(AudioOutputChannel.Stereo); if (chPanel.Visibility == Visibility.Visible && !chPanel.IsMouseOver) { chHide.Stop(); chHide.Start(); } }));   // lista po Stop chowa sie, gdy film znowu gra
+            mp.Playing += (s, e) => Dispatcher.BeginInvoke(guard(() => { play.Content = PlayerIcon("pause"); if (isAudio()) { overlay.Background = Brushes.Black; bigLogo.Visibility = Visibility.Visible; aCan.Visibility = Visibility.Visible; aTimer.Start(); } else { overlay.Background = see; bigLogo.Visibility = Visibility.Collapsed; aCan.Visibility = Visibility.Collapsed; aTimer.Stop(); } if (!Surround51) mp.SetChannel(AudioOutputChannel.Stereo); if (chPanel.Visibility == Visibility.Visible && !chPanel.IsMouseOver) { chHide.Stop(); chHide.Start(); } }));   // lista po Stop chowa sie, gdy film znowu gra
             mp.Paused += (s, e) => Dispatcher.BeginInvoke(guard(() => play.Content = PlayerIcon("play")));
             // po Stop / koncu pod obrazem jest jasne okienko VLC - zaslaniamy je na czarno
             mp.Stopped += (s, e) => Dispatcher.BeginInvoke(guard(() => { play.Content = PlayerIcon("play"); seek.Value = 0; timeNow.Text = "0:00"; overlay.Background = Brushes.Black; bigLogo.Visibility = Visibility.Visible; }));
@@ -2549,10 +3538,10 @@ namespace Velivo
             };
             Action<double> setVol = v => { vol.Value = Math.Max(0, Math.Min(125, v)); };
             // wyciszenie pamietane tutaj: stan Mute w VLC zglasza sie z opoznieniem i kasuje przy zmianie filmu / glosnosci
-            vol.ValueChanged += (s, e) => { _settings.VlcVolume = (int)vol.Value; filmPrefsChanged(); if (muted && vol.Value > 0) muted = false; mp.Volume = muted ? 0 : (int)vol.Value; volText.Text = (int)vol.Value + "%"; mute.Content = PlayerIcon(muted || vol.Value == 0 ? "mute" : "volume"); };
+            vol.ValueChanged += (s, e) => { AbLearnUserVolume(vol.Value); _settings.VlcVolume = (int)vol.Value; filmPrefsChanged(); if (muted && vol.Value > 0) muted = false; mpVol(muted ? 0 : (int)vol.Value); volText.Text = (int)vol.Value + "%"; mute.Content = PlayerIcon(muted || vol.Value == 0 ? "mute" : "volume"); };
             Action toggleMute = () =>
             {
-                muted = !muted; mp.Mute = false; mp.Volume = muted ? 0 : (int)vol.Value;   // wyciszenie = glosnosc 0 (przelacznik Mute w VLC bywa zawodny)
+                muted = !muted; mp.Mute = false; mpVol(muted ? 0 : (int)vol.Value);   // wyciszenie = glosnosc 0 (przelacznik Mute w VLC bywa zawodny)
                 if (muted) LectorStopVoice(lc, mp);   // lektor tez cicho
                 mute.Content = PlayerIcon(muted ? "mute" : "volume"); showOsd(muted ? L.T("Wyciszono") : (int)vol.Value + "%");
             };
@@ -2589,8 +3578,10 @@ namespace Velivo
             {
                 if (mini0) toggleMini();
                 full0 = !full0;
-                if (full0) { prevState = win.WindowState; win.WindowStyle = WindowStyle.None; win.WindowState = WindowState.Normal; win.WindowState = WindowState.Maximized; win.Topmost = true; }
-                else { win.Topmost = _settings.VlcTopmost; win.WindowStyle = WindowStyle.SingleBorderWindow; win.WindowState = prevState; }
+                // pełny ekran bez „zawsze na wierzchu” - biblioteka, lista kanałów, program TV i inne okna Velivo pokazują się nad filmem
+                // bez ramki do zmiany rozmiaru (NoResize): okno bez ramki z ramką zmiany rozmiaru po maksymalizacji wychodzi poza ekran o grubość ramki - pasek na dole obcięty (CHUWI, TV, skalowanie)
+                if (full0) { prevState = win.WindowState; win.WindowStyle = WindowStyle.None; win.ResizeMode = ResizeMode.NoResize; win.WindowState = WindowState.Normal; win.WindowState = WindowState.Maximized; win.Topmost = false; }
+                else { win.Topmost = _settings.VlcTopmost; win.WindowStyle = WindowStyle.SingleBorderWindow; win.ResizeMode = ResizeMode.CanResize; win.WindowState = prevState; }
                 showBar();
                 full.Content = PlayerIcon(full0 ? "exitfull" : "full");
             };
@@ -2645,13 +3636,13 @@ namespace Velivo
             {
                 if (!sleepAt.HasValue) { sleepTimer.Stop(); return; }
                 var left = sleepAt.Value - DateTime.Now;
-                if (left.TotalSeconds <= 30 && left.TotalSeconds > 0) mp.Volume = (int)(vol.Value * left.TotalSeconds / 30);   // wyciszanie
+                if (left.TotalSeconds <= 30 && left.TotalSeconds > 0) mpVol((int)(vol.Value * left.TotalSeconds / 30));   // wyciszanie
                 if (left.TotalSeconds <= 0)
                 {
                     var pz = _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
                     sleepAt = null; savePos();
-                    if (pz != null && _iptvPlaying.ContainsKey(pz)) mp.Stop(); else mp.SetPause(true);   // TV na zywo - pauza nie ma sensu, zatrzymaj
-                    mp.Volume = muted ? 0 : (int)vol.Value;
+                    if (pz != null && _iptvPlaying.ContainsKey(pz)) vlcRun(() => mp.Stop()); else mp.SetPause(true);   // TV na zywo - pauza nie ma sensu, zatrzymaj
+                    mpVol(muted ? 0 : (int)vol.Value);
                     showOsd(L.T("⏾ Wyłącznik czasowy – zatrzymano")); pcOff();
                 }
                 updSleep();
@@ -2694,11 +3685,38 @@ namespace Velivo
                 if (sleepAt.HasValue || sleepEnd)
                 {
                     var off = new MenuItem { Header = L.T("✖ Wyłącz wyłącznik czasowy") };
-                    off.Click += (a, b) => { sleepAt = null; sleepEnd = false; sleepPc = false; mp.Volume = muted ? 0 : (int)vol.Value; updSleep(); showOsd(L.T("⏾ Wyłącznik czasowy wyłączony")); };
+                    off.Click += (a, b) => { sleepAt = null; sleepEnd = false; sleepPc = false; mpVol(muted ? 0 : (int)vol.Value); updSleep(); showOsd(L.T("⏾ Wyłącznik czasowy wyłączony")); };
                     cm.Items.Add(off);
                 }
             };
-            sleep.Click += (s, e) => { var cm = new ContextMenu { PlacementTarget = sleep, Placement = PlacementMode.Top }; sleepItems(cm); cm.IsOpen = true; };
+            // 🌙 wylaczenie ekranu (monitor gasnie, film gra dalej) - teraz albo po czasie; wybudzenie: mysz, klawisz albo Pilot
+            DateTime? scrAt = null;
+            var scrTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            Action scrOffNow = () => { scrAt = null; scrTimer.Stop(); showOsd(L.T("🌙 Ekran gaśnie – film gra dalej")); Dispatcher.BeginInvoke(new Action(() => ScreenPower(false)), DispatcherPriority.Background); };
+            scrTimer.Tick += (s, e) => { if (scrAt.HasValue && DateTime.Now >= scrAt.Value) scrOffNow(); };
+            win.Closed += (s, e) => scrTimer.Stop();
+            Action<double> scrSet = m =>
+            {
+                if (m == 0) { scrOffNow(); return; }
+                if (m < 0) { scrAt = null; scrTimer.Stop(); showOsd(L.T("🌙 Wyłączenie ekranu anulowane")); return; }
+                scrAt = DateTime.Now.AddMinutes(m); scrTimer.Start(); showOsd(L.T("🌙 Ekran zgaśnie za ") + m + L.T(" min"));
+            };
+            Action<ItemsControl> screenItems = cm =>
+            {
+                var now = new MenuItem { Header = L.T("🌙 Wyłącz ekran teraz (film gra dalej)"), ToolTip = L.T("Monitor gaśnie, dźwięk gra. Ruch myszy, klawisz albo Pilot – ekran wraca.") };
+                now.Click += (a, b) => scrSet(0); cm.Items.Add(now);
+                var later = new MenuItem { Header = L.T("🌙 Wyłącz ekran za…") + (scrAt.HasValue ? " (" + Math.Max(1, (int)Math.Ceiling((scrAt.Value - DateTime.Now).TotalMinutes)) + L.T(" min") + ")" : "") };
+                foreach (var m0 in new[] { 5, 15, 30, 60 }) { var m = m0; var mi = new MenuItem { Header = m + L.T(" min") }; mi.Click += (a, b) => scrSet(m); later.Items.Add(mi); }
+                cm.Items.Add(later);
+                if (scrAt.HasValue) { var c = new MenuItem { Header = L.T("✖ Nie wyłączaj ekranu") }; c.Click += (a, b) => scrSet(-1); cm.Items.Add(c); }
+            };
+            sleep.Click += (s, e) =>
+            {
+                var cm = new ContextMenu { PlacementTarget = sleep, Placement = PlacementMode.Top };
+                screenItems(cm); cm.Items.Add(new Separator());
+                var sl = new MenuItem { Header = L.T("⏾ Zatrzymaj odtwarzanie…") }; sleepItems(sl); cm.Items.Add(sl);
+                cm.IsOpen = true;
+            };
 
             // PiP (obraz w obrazie): drugi kanal TV w malym okienku nad obrazem, wyciszony; przeciaganie mysza = pozycja, krawedzie = wielkosc,
             // klik = zamiana z glownym; pozycja i wielkosc zapamietane wzgledem okna odtwarzacza (domyslnie prawy dolny rog)
@@ -2887,10 +3905,10 @@ namespace Velivo
                 try
                 {
                     bool film = ch.Group == pipFilmGrp;
-                    using (var media = film ? new Media(_libVlc, ch.Url, FromType.FromPath) : new Media(_libVlc, new Uri(ch.Url)))
+                    using (var media = film ? new Media(_libVlc, ch.Url, FromType.FromPath) : new Media(_libVlc, new Uri(Prywatnosc.Owin(ch.Url))))
                     {
                         foreach (var o in ch.Opts) media.AddOption(o);
-                        if (!film) media.AddOption(":network-caching=" + Math.Max(1, IptvSt.Buffer) * 1000);
+                        if (!film) media.AddOption(":network-caching=" + IptvSt.Buffer * 1000);
                         else
                         {   // film od miejsca, w ktorym go zostawiono
                             long st0 = pipStart >= 0 ? pipStart : ResumeAt(FindEntry(LoadLibrary(), ch.Url, null)?.Pos ?? 0, FindEntry(LoadLibrary(), ch.Url, null)?.Len ?? 0);
@@ -2923,6 +3941,8 @@ namespace Velivo
                 Action<ItemsControl, string, Action, bool> pa = (to, h, a, en) => { var mi = new MenuItem { Header = h, IsEnabled = en }; mi.Click += (q, w2) => a(); to.Items.Add(mi); };
                 if (pipWin != null)
                 {
+                    { var pc0 = pipCh; bool pf0 = pc0?.Group == pipFilmGrp;   // co leci w PiP: opis filmu albo programu TV
+                      if (pc0 != null) pa(cm, pf0 ? L.T("ℹ O filmie w podglądzie") : L.T("ℹ Co teraz leci w podglądzie"), () => _ = showAbout(null, pf0 ? pc0.Url : null, pf0 ? null : pc0, null), true); }
                     pa(cm, L.T("⇄ Zamień z głównym (klik w podgląd)"), () => pipSwap(), true);
                     pa(cm, L.T("↘ Przywróć domyślne miejsce i wielkość"), () => { pipKeep.Stop(); pipX = pipY = pipW = null; SetPref("pip-x", null); SetPref("pip-y", null); SetPref("pip-w", null); pipPlace(); }, true);
                     pa(cm, L.T("✖ Zamknij PiP"), pipClose, true);
@@ -2948,7 +3968,7 @@ namespace Velivo
                 if (grM.Items.Count > 0) tvM.Items.Add(grM);
                 if (tvM.Items.Count > 0) cm.Items.Add(tvM);
                 var fm = new MenuItem { Header = L.T("🎬 Filmy") };
-                var libF = LoadLibrary().Where(v => v.Peer == null && v.Path != p0 && File.Exists(v.Path)).ToList();
+                var libF = LoadLibrary().Where(v => v.Peer == null && v.Path != p0 && FilmPlayable(v.Path)).ToList();
                 Action<string, IEnumerable<LibraryVideo>> fSub = (h, list) =>
                 {
                     var sm = new MenuItem { Header = h };
@@ -2958,7 +3978,7 @@ namespace Velivo
                 fSub(L.T("🕘 Ostatnio oglądane"), libF.Where(v => v.Last > 0).OrderByDescending(v => v.Last).Take(20));
                 var favF = LoadPlaylists().Named.TryGetValue("⭐ Ulubione", out var fl) ? fl : new List<string>();
                 fSub(L.T("⭐ Ulubione"), favF.Select(u => libF.FirstOrDefault(v => string.Equals(v.Path, u, StringComparison.OrdinalIgnoreCase))).Where(v => v != null).OrderBy(v => ShownTitle(v, MetaFor(v.Path)), StringComparer.CurrentCultureIgnoreCase));
-                var recD = TvRecDirs(); var allF = libF.Where(v => !UnderAny(v.Path, recD)).ToList();   // nagrania TV - tylko w "Nagrane z TV"
+                var recD = TvRecDirs(); var allF = libF.Where(v => !IsShared(v) && !IsTvRec(v.Path, recD)).GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();   // tylko ten komputer, bez powtórek (wspólna - osobno)   // nagrania TV - tylko w "Nagrane z TV"
                 fSub(L.T("📚 Wszystkie filmy (") + allF.Count + ")", allF.OrderBy(v => ShownTitle(v, MetaFor(v.Path)), StringComparer.CurrentCultureIgnoreCase));
                 if (fm.Items.Count > 0) fm.Items.Add(new Separator());
                 pa(fm, L.T("📂 Otwórz plik…"), () => { var fs = PickVideoFiles(false, Window.GetWindow(overlay) ?? win); if (fs != null && fs.Length > 0) pipShow(pipFilm(fs[0])); }, true);
@@ -2984,19 +4004,33 @@ namespace Velivo
                 recOn.Visibility = recs.Count > 0 && !mini0 ? Visibility.Visible : Visibility.Collapsed;
                 recOnText.Text = recs.Count == 0 ? "" : recs.Count > 1 ? L.T("Trwa nagrywanie: ") + string.Join(", ", recs.Select(x => x.Channel))
                     : c != null && (c.LiveUrl ?? c.Url) == recs[0].Url ? L.T("Trwa nagrywanie tego kanału") : L.T("Trwa nagrywanie: ") + recs[0].Channel;
-                if (recs.Count == 1) recPill.Content = (c != null && (c.LiveUrl ?? c.Url) == recs[0].Url ? L.T("⏺ REC  Nagrywasz ten kanał") : "⏺ REC  " + recs[0].Channel) + L.T(" · do ") + LocalOf(recs[0].Stop).ToString("HH:mm");
+                if (recs.Count == 1) recPill.Content = (c != null && (c.LiveUrl ?? c.Url) == recs[0].Url ? "⏺ REC" : "⏺ REC  " + recs[0].Channel) + L.T(" · do ") + LocalOf(recs[0].Stop).ToString("HH:mm");   // krótko; pełny opis w podpowiedzi
                 else if (recs.Count > 1) recPill.Content = L.T("⏺ REC  ") + recs.Count + L.T(" kanały");
                 int used = (c != null && curRecFile == null ? 1 : 0) + recs.Count + (pipCh != null && pipCh.Group != pipFilmGrp ? 1 : 0);
-                connText.Visibility = IptvInstalled && (used > 0) ? Visibility.Visible : Visibility.Collapsed;
-                connText.Content = L.T("🔌 Połączenia z dostawcą: ") + used + (IptvSt.MaxConn > 0 ? " / " + IptvSt.MaxConn : "");
+                connText.Visibility = IptvInstalled && (used > 1 || IptvSt.MaxConn > 0 && used >= IptvSt.MaxConn) ? Visibility.Visible : Visibility.Collapsed;   // samo oglądanie (1 połączenie) - bez napisu
+                connText.Content = "🔌 " + used + (IptvSt.MaxConn > 0 ? " / " + IptvSt.MaxConn : "");
                 connText.Foreground = IptvSt.MaxConn > 0 && used >= IptvSt.MaxConn ? Brushes.Orange : Brushes.Silver;
                 connText.ToolTip = L.T("Połączenia z dostawcą IPTV teraz: ") + used + L.T(" (oglądanie, nagrania, podgląd PiP)") + (IptvSt.MaxConn > 0 ? L.T("\nLimit dostawcy: ") + IptvSt.MaxConn : L.T("\nKliknij, aby podać limit dostawcy"));
                 bool tvOn = IptvInstalled; qTv.IsEnabled = qGuide.IsEnabled = qFavTv.IsEnabled = qRecDir.IsEnabled = qRecSet.IsEnabled = tvOn;
+                // tryb: telewizja albo film - przyciski drugiego trybu i nieczynne schowane (zamiast szarych)
+                Func<bool, Visibility> vis = on => on ? Visibility.Visible : Visibility.Collapsed;
+                bool isTv = c != null;
+                qRec.Visibility = vis(qRec.IsEnabled); qRecStop.Visibility = vis(recAll.Count > 0); qRefresh.Visibility = vis(isTv);
+                qGuide.Visibility = qRecSet.Visibility = vis(isTv && tvOn); qRecDir.Visibility = vis(tvOn && (isTv || recAll.Count > 0));
+                qFavTv.Visibility = pipBtn.Visibility = vis(tvOn); qTv.Visibility = vis(tvOn && isTv);   // przy filmie kanały otwiera „📺 TV” po lewej
+                qLists.Visibility = vis(!isTv);   // ⭐ ulubione filmy i kanały w obu trybach - szybkie przejście na drugą stronę
+                lib.Visibility = hist.Visibility = vis(!isTv && !narrow);
+                swapTv = !isTv; swap.Visibility = vis(!isTv ? tvOn : true);
+                var swC = isTv ? "🎬 " + L.T("Filmy") : "📺 " + L.T("TV");
+                if ((swap.Content as string) != swC) swap.ToolTip = isTv ? L.T("Przełącz na filmy – biblioteka filmów\nPrawy przycisk: ostatnio oglądane filmy") : L.T("Przełącz na telewizję – lista kanałów\nPrawy przycisk: ostatnio oglądane kanały");
+                if ((swap.Content as string) != swC) swap.Content = swC;   // tylko przy zmianie - bez przerysowania paska co 2 s
+                tools.Visibility = vis(!narrow); if (narrow) toolsPop.IsOpen = false;
             };
+            updMode = updQuick;
             var qTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             qTimer.Tick += (s, e) => updQuick(); qTimer.Start(); win.Closed += (s, e) => qTimer.Stop();
             mp.Playing += (s, e) => Dispatcher.BeginInvoke(guard(updQuick));
-            qRec.Click += (s, e) => { var c = qTvCh(); if (c != null) { RecordNow(c, win); updQuick(); } };
+            qRec.Click += (s, e) => { var c = qTvCh(); if (c != null) { RecordNow(c); updQuick(); } };
             qRecStop.Click += (s, e) =>
             {   // biezacy kanal, jedyne nagranie albo wybor z listy (gdy nagrywa sie kilka)
                 var c = qTvCh(); var recAll = IptvSt.Jobs.Where(x => x.Kind == "rec" && _recording.ContainsKey(x.Id)).ToList();
@@ -3047,6 +4081,15 @@ namespace Velivo
                     cm.Items.Add(mi);
                 }
                 cm.Items.Add(new Separator());
+                {   // ↕ płynna wysokość paska
+                    double cur0 = double.TryParse(GetPref("pasek-wysokosc"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hv) ? hv : 1;
+                    var hl = new TextBlock { Text = L.T("↕ Wysokość paska: ") + Math.Round(cur0 * 100) + " %", Margin = new Thickness(0, 0, 0, 4) };
+                    var hs = new Slider { Minimum = 1, Maximum = 1.6, Value = Math.Max(1, Math.Min(1.6, cur0)), Width = 220, IsMoveToPointEnabled = true, SmallChange = 0.05, LargeChange = 0.1, TickFrequency = 0.05, IsSnapToTickEnabled = true };
+                    hs.ValueChanged += (q, w2) => { hl.Text = L.T("↕ Wysokość paska: ") + Math.Round(hs.Value * 100) + " %"; applyBarHeight(hs.Value); SetPref("pasek-wysokosc", hs.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); };
+                    var hp = new StackPanel { Margin = new Thickness(0, 4, 0, 4) }; hp.Children.Add(hl); hp.Children.Add(hs);
+                    cm.Items.Add(new MenuItem { Header = hp, StaysOpenOnClick = true });
+                    cm.Items.Add(new Separator());
+                }
                 cm.Items.Add(new MenuItem { Header = L.T("Przezroczystość paska:"), IsEnabled = false });
                 int curA = int.TryParse(GetPref("pasek-alfa"), out var ca) ? ca : 15;
                 foreach (var a0 in new[] { 0, 15, 30, 45, 60 })
@@ -3076,8 +4119,9 @@ namespace Velivo
                 foreach (var n0 in new[] { 1, 2, 3, 4, 5 }) { var n = n0; var mi = new MenuItem { Header = n + (n == 1 ? L.T(" połączenie") : n < 5 ? L.T(" połączenia") : L.T(" połączeń")), IsCheckable = true, IsChecked = IptvSt.MaxConn == n }; mi.Click += (q, w2) => { IptvSt.MaxConn = n; SaveIptv(IptvSt); updQuick(); }; cm.Items.Add(mi); }
                 cm.IsOpen = true;
             };
-            qRecSet.Click += (s, e) => RecMarginDialog(Window.GetWindow(overlay) ?? win);
+            qRecSet.Click += (s, e) => RecMarginDialog(Window.GetWindow(overlay) ?? win, qTvCh()?.Url);   // trwa nagranie tego kanału - w okienku też godzina końca
             qTv.Click += (s, e) => ShowIptv(Window.GetWindow(overlay) ?? win);
+            swap.Click += (s, e) => { if (swapTv) ShowIptv(Window.GetWindow(overlay) ?? win); else ShowVideoLibrary(Window.GetWindow(overlay) ?? win); };
             qGuide.Click += (s, e) => ShowEpgGuide(Window.GetWindow(overlay) ?? win, qTvCh()?.LiveUrl ?? qTvCh()?.Url);
             qInfo.Click += (s, e) => showInfo(true);
             qRefresh.Click += (s, e) => { if (qTvCh() != null) { showOsd(L.T("🔄 Odświeżam kanał…")); _vlcLoad(_playIndex); } };
@@ -3089,47 +4133,95 @@ namespace Velivo
                 if (pls.Mine.Count > 0) one(L.T("📋 Moja kolejka (") + pls.Mine.Count + ")", pls.Mine);
                 foreach (var n in pls.Named.Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)) one("🎞 " + n + " (" + pls.Named[n].Count + ")", pls.Named[n]);
             });
-            qMenu(qFavTv, cm =>
-            {   // ulubione kanaly - klik: gra, a PgUp/PgDn po ulubionych
-                var all = KnownPlaylist()?.Channels ?? new List<IptvChannel>();
-                var favs = IptvSt.Fav.Select(u => _iptvPlaying.TryGetValue(u, out var c1) ? c1 : all.FirstOrDefault(c => c.Url == u)).Where(c => c != null).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();   // lista bez wyboru sortowania - alfabetycznie
-                for (int k = 0; k < favs.Count; k++) { int i0 = k; var mi = new MenuItem { Header = favs[k].Name }; mi.Click += (q, w2) => { foreach (var c in favs) _iptvPlaying[c.Url] = c; PlayVideos(favs.Select(c => c.Url).ToArray(), i0); }; cm.Items.Add(mi); }
-            });
-            qMenu(qFavFilm, cm =>
-            {   // ulubione filmy (playlista "⭐ Ulubione") - klik: gra, nastepny/poprzedni po ulubionych
-                var lib = LoadLibrary();
-                Func<string, string> title = f => { var v = FindEntry(lib, f, null); return v != null ? ShownTitle(v, MetaFor(v.Path)) : System.IO.Path.GetFileNameWithoutExtension(f); };
-                var favs = (LoadPlaylists().Named.TryGetValue("⭐ Ulubione", out var fl) ? fl : new List<string>()).Where(File.Exists).OrderBy(title, StringComparer.CurrentCultureIgnoreCase).ToList();   // alfabetycznie
-                for (int k = 0; k < favs.Count; k++)
+            qFavTv.Click += (s, e) => ShowFavChannels(qFavTv);   // ⭐ ulubione kanały - jak 🕘 historia: logo, klik gra, prawy przycisk: sortowanie, kolejność, usuwanie
+            qFavFilm.Click += (s, e) => ShowFavFilms(qFavFilm);   // ⭐ ulubione filmy - plakat, obejrzano, prawy przycisk: sortowanie, kolejność, usuwanie
+            // prawy przycisk na gwiazdkach: przewijana lista wszystkich filmów / kanałów grupy, która leci (albo ostatnio oglądanej)
+            // sortowanie jak w ulubionych (prawy przycisk na liście): A–Z / kolejność biblioteki albo listy dostawcy / ostatnio oglądany
+            var allPop = new System.Windows.Controls.Primitives.Popup[1];
+            Action showAllFilms = null; showAllFilms = () =>
+            {
+                var recDirs = TvRecDirs(); int sort = FavSort("wszystkie-filmy");
+                var films = LoadLibrary().Where(v => v.Peer == null && !IsShared(v) && !IsTvRec(v.Path, recDirs) && FilmPlayable(v.Path))   // tylko filmy tego komputera, bez wspólnej grupy
+                    .GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())   // bez powtórek
+                    .Select(v => (v, m: MetaFor(v.Path))).Select(x => (x.v, x.m, t: ShownTitle(x.v, x.m))).ToList();
+                if (sort == 0) films = films.OrderBy(x => x.t, StringComparer.CurrentCultureIgnoreCase).ToList();
+                else if (sort == 2) films = films.OrderByDescending(x => x.v.Last).ToList();
+                var paths = films.Select(x => x.v.Path).ToArray();
+                var rows = films.Select((x, i) => { int i0 = i; var pf = x.m?.Poster != null ? System.IO.Path.Combine(PosterDir, x.m.Poster) : null; return new FavRow
                 {
-                    int i0 = k;
-                    var mi = new MenuItem { Header = title(favs[k]) };
-                    mi.Click += (q, w2) => PlayVideos(favs.ToArray(), i0); cm.Items.Add(mi);
-                }
-            });
+                    Title = x.t, Tip = x.v.Path,
+                    Sub = string.Join("   ·   ", new[] { x.m?.Year > 0 ? x.m.Year.ToString() : null, x.m?.Rating > 0 ? "★ " + x.m.Rating.ToString("0.0") : null, x.m?.Genres.Count > 0 ? string.Join(", ", x.m.Genres.Take(2)) : null }.Where(t => t != null)),
+                    ImgAsync = pf == null ? null : () => System.Threading.Tasks.Task.Run(() => File.Exists(pf) ? LoadLogo(pf, 150) : null),   // plakaty w tle - lista otwiera się od razu
+                    Play = () => PlayVideos(paths, i0),
+                    Menu = cm => FavItem(cm, "▶ " + L.T("Odtwórz"), () => PlayVideos(paths, i0))
+                }; }).ToList();
+                allPop[0] = FavPopup(qFavFilm, "🎬 " + L.T("Wszystkie filmy"), L.T("Biblioteka filmów jest pusta"), rows, m => FavSortItems(m, "wszystkie-filmy", true, allPop, showAllFilms), 34, 50);
+            };
+            Action showGroupCh = null; showGroupCh = () =>
+            {
+                var pl = KnownPlaylist(); var cur = qTvCh() ?? (chHist.Count > 0 ? chOf(chHist[chHist.Count - 1]) : null);
+                var grp = cur?.Group ?? "";
+                var chans = pl?.Channels.Where(c => (c.Group ?? "") == grp).GroupBy(c => c.Url).Select(g => g.First()).ToList() ?? new List<IptvChannel>();
+                if (FavSort("grupa-tv") == 0) chans = chans.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();   // 1 = kolejność z listy dostawcy
+                var rows = chans.Select(c => { var c0 = c; var logo = c.Logo; return new FavRow
+                {
+                    Title = c.Name + (cur != null && c.Url == cur.Url ? "  ◀" : ""), Sub = "", Tip = c.Name, ImgAsync = () => GetLogo(logo),
+                    Play = () => PlayChannelInGroup(c0, pl),
+                    Menu = cm => FavItem(cm, "▶ " + L.T("Odtwórz"), () => PlayChannelInGroup(c0, pl))
+                }; }).ToList();
+                allPop[0] = FavPopup(qFavTv, "📺 " + (grp.Length > 0 ? grp : L.T("Kanały")), L.T("Brak kanałów – włącz najpierw jakiś kanał TV"), rows, m => FavSortItems(m, "grupa-tv", false, allPop, showGroupCh), 44, 32);
+            };
+            qFavFilm.MouseRightButtonUp += (s, e) => { e.Handled = true; showAllFilms(); };
+            qFavTv.MouseRightButtonUp += (s, e) => { e.Handled = true; showGroupCh(); };
             updQuick();
             pipBtn.Click += (s, e) => { var cm = new ContextMenu { PlacementTarget = pipBtn, Placement = PlacementMode.Top }; pipItems(cm); cm.IsOpen = true; };
             win.LocationChanged += (s, e) => pipPlace();
             win.SizeChanged += (s, e) => pipPlace();
-            win.StateChanged += (s, e) => { if (pipWin != null) { if (win.WindowState == WindowState.Minimized) pipWin.Hide(); else { pipWin.Show(); Dispatcher.BeginInvoke(pipPlace, DispatcherPriority.Background); } } };
+            // zminimalizowany odtwarzacz: PiP zostaje z obrazem na pulpicie (bez właściciela, zawsze na wierzchu) - wcześniej chowany, a jego przyciski zostawały na czarnym tle
+            win.StateChanged += (s, e) => { if (pipWin != null) { if (win.WindowState == WindowState.Minimized) { pipWin.Owner = null; pipWin.Topmost = true; pipWin.Show(); }
+                else { pipWin.Topmost = win.Topmost; pipWin.Show(); Dispatcher.BeginInvoke(pipPlace, DispatcherPriority.Background); } } };
             win.Closed += (s, e) => pipClose();
             // po Stop zamiast czarnego ekranu: film - biblioteka filmow, telewizja - lista kanalow
             Action afterStop = () => { var p0 = _playlist.Count > _playIndex ? _playlist[_playIndex] : null; if (p0 != null && _iptvPlaying.ContainsKey(p0)) showChannels(true); else ShowVideoLibrary(win); };
-            stop.Click += (s, e) => { userStopped = true; savePos(); mp.Stop(); LeaveTogether(); afterStop(); };   // Stop konczy wspolne ogladanie tylko tutaj
+            stop.Click += (s, e) => { userStopped = true; savePos(); vlcRun(() => mp.Stop()); LeaveTogether(); afterStop(); };   // Stop konczy wspolne ogladanie tylko tutaj
             prev.Click += (s, e) => step(-1);
             next.Click += (s, e) => step(1);
             back10.Click += (s, e) => jump(-10000);
             chBack.Click += (s, e) => { if (chPos <= 0 || chHist.Count < 2) { showOsd(L.T("Brak poprzedniego kanału")); return; } chJump(Math.Min(chPos, chHist.Count) - 1); };
             chFirst.Click += (s, e) => { if (chHist.Count < 2 || chPos == 0) { showOsd(L.T("To jest pierwszy kanał")); return; } chJump(0); };
-            chHistBtn.Click += (s, e) =>
+            // 🕘 historia kanałów - ten sam wygląd co ⭐ ulubione: logo, grupa, klik - przełącz; prawy przycisk: ulubione, usuń z historii, sortowanie
+            Action showChHist = null; FrameworkElement chAnchor = chHistBtn;   // 🕘 przy kanałach albo prawy przycisk na „📺 TV”
+            showChHist = () =>
             {
-                var cm = new ContextMenu { PlacementTarget = chHistBtn, Placement = PlacementMode.Top };
                 var cur = _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
-                foreach (var c0 in chHist.Distinct().Where(u => u != cur).Select(chOf).Where(c => c != null).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
-                { var c = c0; var mi = new MenuItem { Header = c.Name }; mi.Click += (a, b) => chGo(c); cm.Items.Add(mi); }
-                if (cm.Items.Count == 0) cm.Items.Add(new MenuItem { Header = L.T("Historia jest pusta – przełącz kanał"), IsEnabled = false });
-                cm.IsOpen = true;
+                bool recent = FavSort("historia-tv") == 1;
+                var order = Enumerable.Reverse(chHist).Distinct().Where(u => u != cur).Select(chOf).Where(c => c != null).Take(20).ToList();   // 20 ostatnio oglądanych (jak 🕘 historia filmów)
+                if (!recent) order = order.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+                var pop = new System.Windows.Controls.Primitives.Popup[1];
+                void Sort(ItemsControl m)
+                {
+                    foreach (var (n0, h) in new[] { (0, L.T("Sortuj: A–Z")), (1, L.T("Sortuj: ostatnio oglądany na górze")) })
+                    { var n1 = n0; var mi = FavItem(m, h, () => { SetPref("sort-historia-tv", n1.ToString()); pop[0].IsOpen = false; showChHist(); }); mi.IsCheckable = true; mi.IsChecked = (recent ? 1 : 0) == n1; }
+                }
+                var rows = order.Select(c => { var ch = c; var tz = TerazNaKanale(ch); return new FavRow
+                {
+                    Title = ch.Name, Sub = (IptvSt.Fav.Contains(ch.Url) ? "⭐ " : "") + tz.Co, Czas = tz.Czas, Tip = tz.Tip, ImgAsync = () => GetLogo(ch.Logo),
+                    Play = () => chGo(ch),
+                    Menu = cm =>
+                    {
+                        FavItem(cm, "▶ " + L.T("Odtwórz"), () => { pop[0].IsOpen = false; chGo(ch); });
+                        bool isF = IptvSt.Fav.Contains(ch.Url);
+                        FavItem(cm, isF ? "☆ " + L.T("Usuń z ulubionych") : "⭐ " + L.T("Dodaj do ulubionych"), () => { if (isF) IptvSt.Fav.Remove(ch.Url); else IptvSt.Fav.Add(ch.Url); SaveIptv(IptvSt); updQuick(); pop[0].IsOpen = false; showChHist(); });
+                        cm.Items.Add(new Separator());
+                        FavItem(cm, "🕘 " + L.T("Usuń z historii oglądania"), () => { chHist.RemoveAll(u => u == ch.Url); chPos = Math.Min(chPos, chHist.Count - 1); SaveIptv(IptvSt); pop[0].IsOpen = false; showChHist(); });
+                    }
+                }; }).ToList();
+                pop[0] = FavPopup(chAnchor, "🕘 " + L.T("Ostatnio oglądane kanały"), L.T("Historia jest pusta – przełącz kanał"), rows, Sort, 44, 32);
+                if (_iptvEpg == null) LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { if (pop[0]?.IsOpen == true && _iptvEpg != null) { pop[0].IsOpen = false; showChHist(); } })));   // program TV wczytany - „co teraz leci” od razu
             };
+            chHistBtn.Click += (s, e) => { chAnchor = chHistBtn; showChHist(); };
+            // prawy przycisk na przełączniku: 20 ostatnich z drugiej strony – przy filmie kanały, przy TV filmy (szybki powrót)
+            swap.MouseRightButtonUp += (s, e) => { e.Handled = true; if (swapTv) { chAnchor = swap; showChHist(); } else ShowHistory(swap); };
             fwd10.Click += (s, e) => jump(10000);
             speed.Click += (s, e) => setSpeed(speedIdx == speeds.Length - 1 ? -speedIdx : 1);
             speed.MouseRightButtonUp += (s, e) => { speedIdx = 3; setSpeed(0); e.Handled = true; };
@@ -3144,6 +4236,7 @@ namespace Velivo
                 saveLector();
             };
             win.Topmost = _settings.VlcTopmost; showTop();
+            hist.Click += (s, e) => ShowHistory(hist);
             mute.Click += (s, e) => toggleMute();
             // nad filmem: wlascicielem jest przezroczysta warstwa na obrazie (osobne okno nad odtwarzaczem),
             // inaczej warstwa przykrywa biblioteke i jej X / przyciski nad filmem nie reaguja na klik
@@ -3155,7 +4248,7 @@ namespace Velivo
                 if (mp.TakeSnapshot(0, file, 0, 0)) ShowToast(L.T("📷 Zapisano klatkę: ") + System.IO.Path.GetFileName(file), file);
             };
             seek.PreviewMouseDown += (s, e) => seeking = true;
-            seek.PreviewMouseUp += (s, e) => { if (mp.Length > 0) { mp.Time = (long)(seek.Value / 1000 * mp.Length); TogetherSend("seek", mp.Time); } seeking = false; };
+            seek.PreviewMouseUp += (s, e) => { if (mp.Length > 0) { seekTo = (long)(seek.Value / 1000 * mp.Length); seekAt = DateTime.Now; mp.Time = seekTo; TogetherSend("seek", seekTo); } seeking = false; };
             seek.ValueChanged += (s, e) => { if (seeking && mp.Length > 0) timeNow.Text = FormatTime((long)(seek.Value / 1000 * mp.Length)); };
 
             // menu napisow / dzwieku / proporcji budowane przy otwarciu (sciezki znane dopiero po starcie filmu)
@@ -3230,6 +4323,55 @@ namespace Velivo
                 var sur = new MenuItem { Header = L.T("Dźwięk 5.1 bez miksowania do stereo (zestaw kina domowego)"), IsCheckable = true, IsChecked = Surround51 };
                 sur.Click += (a, b) => { SetPref("dzwiek-51", sur.IsChecked ? "1" : "0"); restartPlayer(); };   // zmiana wyjscia dzwieku - odtwarzacz od nowa w tym samym miejscu
                 cm.Items.Add(sur);
+                {
+                    // stan od razu widac (ptaszek) i jednym kliknieciem wl./wyl. - ten sam przelacznik co ⏻ w widzecie
+                    // 🎚 INTELIGENTNA NORMALIZACJA: włącz/wyłącz, tryb, intensywność i stan na żywo (wszystko działa od razu na dźwięk)
+                    cm.Items.Add(new MenuItem { Header = L.T("INTELIGENTNA NORMALIZACJA"), IsEnabled = false, FontWeight = FontWeights.Bold });
+                    {   // 🎚 dźwięk poprawia Velivo Audio Balance for Windows (stary polepszacz w odtwarzaczu usunięty)
+                        var abw = new MenuItem { Header = L.T("🎚 Otwórz Audio Balance for Windows…") };
+                        abw.Click += (a, b) => ShowAudioMonitor();
+                        cm.Items.Add(abw);
+                    }
+                    // 🎛 wtyczki VST3 (efekty) - rozwijana lista: całość wł./wył., włączone (każda osobno + okno producenta), dostępne do dodania
+                    VstLoad();
+                    var vm = new MenuItem { Header = L.T("🎛 Wtyczki VST3") };
+                    var vOn = new MenuItem { Header = L.T("VST3 aktywne"), IsCheckable = true, IsChecked = Vst3.Active, IsEnabled = Vst3.Chain.Length > 0, ToolTip = L.T("Twoje wtyczki działają pierwsze, potem kompresor, wyrównywanie (LUFS) i limiter Velivo – używaj z rozwagą, by nie przetwarzać dźwięku dwa razy tym samym") };
+                    vOn.Click += (a, b) => { Vst3.Active = vOn.IsChecked; VstSave(); if (Vst3.Active) AbNeedsRestartHint(); };
+                    vm.Items.Add(vOn); vm.Items.Add(new Separator());
+                    vm.Items.Add(new MenuItem { Header = L.T("Włączone w łańcuchu") + " (" + Vst3.Chain.Length + ")", IsEnabled = false, FontWeight = FontWeights.Bold });
+                    foreach (var vp in Vst3.Chain)
+                    {
+                        var p = vp; var it = new MenuItem { Header = p.Name, ToolTip = VstTip(p.Path) };
+                        var onIt = new MenuItem { Header = L.T("Włączona"), IsCheckable = true, IsChecked = p.On, ToolTip = L.T("Włącz / wyłącz tę wtyczkę") };
+                        onIt.Click += (a, b) => { p.On = onIt.IsChecked; VstSave(); };
+                        var ed = new MenuItem { Header = L.T("Ustaw…"), ToolTip = L.T("Otwiera okno wtyczki (ustawienia producenta)") };
+                        ed.Click += (a, b) => { try { p.ShowEditor(p.Name); } catch (Exception ex) { ShowToast("🎛 " + ex.Message, null); } };
+                        var rm = new MenuItem { Header = L.T("Usuń"), ToolTip = L.T("Usuwa wtyczkę z łańcucha") };
+                        rm.Click += (a, b) => VstSet(Vst3.Chain.Where(x => x != p).ToArray(), p);
+                        it.Items.Add(onIt); it.Items.Add(ed); it.Items.Add(rm); vm.Items.Add(it);
+                    }
+                    var av = new MenuItem { Header = L.T("Dostępne") };
+                    var found = Vst3.Scan().GroupBy(x => System.IO.Path.GetFileNameWithoutExtension(x), StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                        .Where(x => !Vst3.Chain.Any(c => string.Equals(System.IO.Path.GetFileNameWithoutExtension(c.Path), System.IO.Path.GetFileNameWithoutExtension(x), StringComparison.OrdinalIgnoreCase)))
+                        .OrderBy(x => System.IO.Path.GetFileNameWithoutExtension(x), StringComparer.CurrentCultureIgnoreCase).ToList();
+                    if (found.Count == 0) av.Items.Add(new MenuItem { Header = L.T("Nie znaleziono wtyczek VST3 w folderze Common Files\\VST3"), IsEnabled = false });
+                    foreach (var f0 in found)
+                    {
+                        var ff = f0; var mi = new MenuItem { Header = System.IO.Path.GetFileNameWithoutExtension(ff), ToolTip = VstTip(ff) };
+                        mi.Click += (a, b) =>
+                        {
+                            try { var p = Vst3.Plugin.Load(ff); VstSet(Vst3.Chain.Concat(new[] { p }).ToArray()); if (!Vst3.Active) { Vst3.Active = true; VstSave(); AbNeedsRestartHint(); } ShowToast("🎛 " + p.Name + L.T(" – dodana i włączona"), null); }
+                            catch (Exception ex) { App.LogError(new Exception("VST3: " + ff, ex)); ShowToast(L.T("🎛 Nie udało się wczytać wtyczki: ") + ex.Message, null); }
+                        };
+                        av.Items.Add(mi);
+                    }
+                    av.Header = L.T("Dostępne") + " (" + found.Count + ")";
+                    vm.Items.Add(new Separator()); vm.Items.Add(av);
+                    var fr = new MenuItem { Header = L.T("Darmowe wtyczki…"), ToolTip = L.T("Darmowe efekty do poprawiania dźwięku – opis i strona do pobrania") };
+                    fr.Click += (a, b) => VstFreeWindow(Window.GetWindow(overlay) ?? win);
+                    vm.Items.Add(fr);
+                    cm.Items.Add(vm);
+                }
             });
             popup(aspect, cm =>
             {
@@ -3243,6 +4385,7 @@ namespace Velivo
             });
 
             WatchMenus();
+            overlay.PreviewMouseDown += (s, e) => { if (!toolsPop.IsOpen || tools.IsMouseOver) return; toolsPop.IsOpen = false; if (!controls.IsMouseOver) e.Handled = true; };   // ⚙ otwarte: klik w obraz (osobne okno nad filmem) tylko je zamyka, bez pauzy
             // mysz na obrazie: klik = pauza, dwuklik = pelny ekran, kolko = glosnosc, ruch = pokaz pasek (pelny ekran)
             overlay.MouseLeftButtonDown += (s, e) =>
             {
@@ -3276,6 +4419,13 @@ namespace Velivo
                 add(L.T("➕ Dodaj do: 🔒 ") + myName, () => addTo(false), file);
                 if (!file && path != null && !_iptvPlaying.ContainsKey(path)) add(L.T("(film strumieniowany z innego komputera – jest w jego bibliotece)"), () => { }, false);
                 add(L.T("ℹ Pokaż informacje (I)"), () => showInfo(true), true);
+                if (path != null && !_iptvPlaying.ContainsKey(path))
+                {   // jak w bibliotece: opis, plakat, ocena dla grającego filmu
+                    var mp = path; Func<string> tyt = () => { var v = LoadLibrary().FirstOrDefault(x => x.Path == mp); return MetaTitle(MetaFor(mp)) ?? CleanTitle(v?.Title ?? System.IO.Path.GetFileNameWithoutExtension(mp)); };
+                    add(L.T("🔎 Wyszukaj informacje w sieci…"), () => ShowMetaSearch(Window.GetWindow(overlay) ?? win, mp, tyt(), () => showInfo(true)), true);
+                    add(L.T("📝 Uzupełnij informacje ręcznie (opis, plakat, ocena)…"), () => ShowMetaEditor(Window.GetWindow(overlay) ?? win, mp, tyt(), () => showInfo(true)), true);
+                    add(L.T("➕ Dodaj do biblioteki…"), () => DodajDoBiblioteki(mp, tyt(), Window.GetWindow(overlay) ?? win), true);   // Jellyfin albo własna (z przeniesieniem pliku)
+                }
                 if (path != null && _iptvPlaying.ContainsKey(path))
                 {
                     add(L.T("📋 Lista kanałów (L / kursor przy lewej krawędzi)"), () => showChannels(true), true);
@@ -3302,12 +4452,13 @@ namespace Velivo
                 }
 
                 add(L.T("📂 Otwórz plik…"), () => { var fs = PickVideoFiles(true, Window.GetWindow(overlay) ?? win); if (fs != null) PlayVideos(fs, 0); }, true);
+                add(L.T("📥 Pobierz z adresu…"), () => ShowUrlDownload(path, Window.GetWindow(overlay) ?? win), true);   // jak „Otwórz strumień” w VLC, ale na dysk - adres tego, co gra, albo ze schowka
                 {   // ostatnio ogladane - osobno TV i filmy, po 20 ostatnich, najnowsze na gorze
                     var rf = new MenuItem { Header = L.T("🕘 Ostatnio oglądane Filmy") };
-                    foreach (var v0 in LoadLibrary().Where(v => v.Peer == null && v.Last > 0 && v.Path != path && File.Exists(v.Path)).OrderByDescending(v => v.Last).Take(20))
+                    foreach (var v0 in LoadLibrary().Where(v => v.Peer == null && v.Last > 0 && v.Path != path && FilmPlayable(v.Path)).OrderByDescending(v => v.Last).Take(20))
                     { var v = v0; var mi = new MenuItem { Header = ShownTitle(v, MetaFor(v.Path)) }; mi.Click += (q, w2) => PlayVideos(new[] { v.Path }, 0); rf.Items.Add(mi); }
                     var rt = new MenuItem { Header = L.T("🕘 Ostatnio oglądane TV") };
-                    var kpl = IptvInstalled && IptvSt.Recent.Any(u => u != path && !_iptvPlaying.ContainsKey(u)) ? KnownPlaylist() : _iptvPl;   // TV jeszcze nie otwierana - kanaly z pamieci podrecznej
+                    var kpl = IptvInstalled && IptvSt.Recent.Any(u => u != path && !_iptvPlaying.ContainsKey(u)) ? KnownPlaylistNow() : _iptvPl;   // TV jeszcze nie otwierana (bez czekania - lista wczytuje się w tle) - kanaly z pamieci podrecznej
                     foreach (var c0 in IptvSt.Recent.Where(u => u != path).Select(u => _iptvPlaying.TryGetValue(u, out var c1) ? c1 : kpl?.Channels.FirstOrDefault(x => x.Url == u)).Where(c => c != null).Take(20))
                     { var c = c0; var mi = new MenuItem { Header = c.Name }; mi.Click += (q, w2) => PlayChannelInGroup(c, kpl); rt.Items.Add(mi); }
                     if (rt.Items.Count > 0) cm.Items.Add(rt);
@@ -3315,8 +4466,10 @@ namespace Velivo
                 }
                 add(L.T("🎬 Biblioteka filmów"), click(lib), true);
                 add(isFav() ? L.T("⭐ Usuń z ulubionych") : L.T("⭐ Dodaj do ulubionych"), () => fav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)), true);
-                var slM = new MenuItem { Header = L.T("⏾ Wyłącznik czasowy") + (sleepEnd ? L.T(" (po końcu filmu)") : sleepAt.HasValue ? " (" + Math.Max(1, (int)Math.Ceiling((sleepAt.Value - DateTime.Now).TotalMinutes)) + " min)" : "") };
-                sleepItems(slM); cm.Items.Add(slM);
+                var scM = new MenuItem { Header = L.T("🌙 Ekran i wyłącznik czasowy") };
+                screenItems(scM); scM.Items.Add(new Separator());
+                var slM = new MenuItem { Header = L.T("⏾ Zatrzymaj odtwarzanie…") + (sleepEnd ? L.T(" (po końcu filmu)") : sleepAt.HasValue ? " (" + Math.Max(1, (int)Math.Ceiling((sleepAt.Value - DateTime.Now).TotalMinutes)) + " min)" : "") };
+                sleepItems(slM); scM.Items.Add(slM); cm.Items.Add(scM);
                 { var pipM = new MenuItem { Header = L.T("⧉ Obraz w obrazie (PiP)") }; pipItems(pipM); cm.Items.Add(pipM); }
                 add(L.T("⏰ Zaplanuj włączenie filmu / kanału…"), () => ShowScheduleStart(Window.GetWindow(overlay) ?? win), true);
                 {   // playlisty i moja kolejka - wlaczenie jednym klikiem
@@ -3352,7 +4505,7 @@ namespace Velivo
                     cm.Items.Add(RecMarginMenu());
                     var tvCh = _iptvPlaying[path];
                     if (IsRecording(path)) add(L.T("⏹ Zatrzymaj nagrywanie"), () => StopRecording(path), true);
-                    else add(L.T("⏺ Nagrywaj ten kanał"), () => RecordNow(tvCh, win), true);
+                    else add(L.T("⏺ Nagrywaj ten kanał"), () => RecordNow(tvCh), true);
                 }
                 if (path != null && !remote && file)
                 {
@@ -3361,7 +4514,7 @@ namespace Velivo
                         bool together = together0;
                         var root = new MenuItem { Header = together ? L.T("👥 Oglądaj razem z…") : L.T("📺 Odtwórz na…") };
                         var peers = SendTargets();
-                        if (peers.Count == 0) root.Items.Add(new MenuItem { Header = L.T("Brak innych Velivo w sieci (muszą być włączone i sparowane)"), IsEnabled = false });
+                        if (peers.Count == 0) root.Items.Add(new MenuItem { Header = NoPeersWhy(), IsEnabled = false });
                         foreach (var p0 in peers)
                         {
                             var p = p0; var mi = new MenuItem { Header = "🖥 " + p.Device };
@@ -3400,7 +4553,7 @@ namespace Velivo
                 {
                     (null, new[] { "⏸ Pauza", "▶ Odtwarzaj", "⏹ Stop" }),
                     (null, new[] { "⏩ Na żywo (wróć", "⏮ Od początku programu", "▶ Teraz: ", "⏭ Następnie: ", "⏮ Poprzedni kanał", "⏭ Następny kanał", "🔄 Odśwież kanał", "⏩ Na żywo", "⏺ Oglądaj z nagrania", "⏺ Nagrywaj", "⏹ Zatrzymaj nagrywanie" }),
-                    (null, new[] { "📋 Lista ", "ℹ Pokaż informacje", "📂 Otwórz plik", "🕘 Ostatnio oglądane", "🎬 Biblioteka filmów", "📺 Kanały telewizji", "📅", "🎞 Playlisty", "⭐ ", "⏾ ", "⧉ ", "⏰ Zaplanuj" }),
+                    (null, new[] { "📋 Lista ", "ℹ Pokaż informacje", "🔎 Wyszukaj informacje", "📝 Uzupełnij informacje", "➕ Dodaj do biblioteki", "📂 Otwórz plik", "📥 Pobierz z adresu", "🕘 Ostatnio oglądane", "🎬 Biblioteka filmów", "📺 Kanały telewizji", "📅", "🎞 Playlisty", "⭐ ", "⏾ ", "⧉ ", "⏰ Zaplanuj" }),
                     (null, new[] { "💬 Pobierz napisy", "💬 Napisy na ekranie", "🗣 " }),
                     (null, new[] { "📺 Odtwórz na", "👥 ", "👋 " }),
                     (null, new[] { "📌 Zawsze na wierzchu", "🔲 Tryb mini", "🖥 Pełny ekran", "📷 Zrzut klatki" }),
@@ -3408,7 +4561,7 @@ namespace Velivo
                 };
                 // co jest ikona na pasku - nie powtarzamy w menu (krotsze menu)
                 var onBar = new[] { "⏸ Pauza", "▶ Odtwarzaj", "⏹ Stop", "⏮ Poprzedni kanał", "⏭ Następny kanał", "ℹ Pokaż informacje", "🔄 Odśwież kanał", "⏺ Nagrywaj ten kanał", "⏹ Zatrzymaj nagrywanie",
-                    "🎬 Biblioteka filmów", "📺 Kanały telewizji", "📅 Pełny program TV", "⭐ ", "⏾ Wyłącznik czasowy", "⧉ Obraz w obrazie", "🎞 Playlisty i moja kolejka", "📌 Zawsze na wierzchu", "🔲 Tryb mini", "🖥 Pełny ekran", "📷 Zrzut klatki" };
+                    "🎬 Biblioteka filmów", "📺 Kanały telewizji", "📅 Pełny program TV", "⭐ ", "⏾ Wyłącznik czasowy", "⧉ Obraz w obrazie", "🎞 Playlisty i moja kolejka", "🔲 Tryb mini", "🖥 Pełny ekran", "📷 Zrzut klatki" };
                 var all = cm.Items.Cast<object>().Where(o => o is MenuItem).Cast<MenuItem>().Where(m => !starts(H(m), onBar)).ToList();
                 cm.Items.Clear();
                 var used = new HashSet<MenuItem>();
@@ -3433,7 +4586,8 @@ namespace Velivo
                 var cp = _playlist.Count > _playIndex ? _playlist[_playIndex] : null;
                 if (cp != null && e.GetPosition(overlay).X < 14 && chPanel.Visibility != Visibility.Visible) showChannels(true);   // kanaly albo filmy
             };
-            mp.Paused += (s, e) => Dispatcher.BeginInvoke(guard(showBar));
+            _vlcQuiet = q => { overlay.IsHitTestVisible = !q; if (q) { hideTimer.Stop(); controls.Visibility = Visibility.Collapsed; miniBar.Visibility = Visibility.Collapsed; if (chPanel.Visibility == Visibility.Visible) showChannels(false); } else showBar(); };
+            mp.Paused += (s, e) => Dispatcher.BeginInvoke(guard(() => { if (overlay.IsHitTestVisible) showBar(); }));
             mp.Paused += (s, e) => Dispatcher.BeginInvoke(guard(() => pausedAt = DateTime.Now));   // pauza - pasek zostaje widoczny
             hideTimer.Start();
             win.PreviewKeyDown += (s, e) =>
@@ -3447,12 +4601,20 @@ namespace Velivo
                     case Key.Right: jump(10000); break;
                     case Key.Up: setVol(vol.Value + 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
                     case Key.Down: setVol(vol.Value - 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    // 🔊 klawisze głośności klawiatury / pilota przy odtwarzaczu na wierzchu: tylko odtwarzacz (obsłużone = Windows nie ścisza całego systemu)
+                    case Key.VolumeUp: setVol(vol.Value + 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    case Key.VolumeDown: setVol(vol.Value - 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    case Key.VolumeMute: toggleMute(); break;
                     case Key.F: case Key.F11: toggleFull(); break;
                     case Key.I: showInfo(true); break;
                     case Key.L: showChannels(chPanel.Visibility != Visibility.Visible); break;
                     case Key.F5: if (_playlist.Count > _playIndex && _iptvPlaying.ContainsKey(_playlist[_playIndex])) { showOsd(L.T("🔄 Odświeżam kanał…")); _vlcLoad(_playIndex); } break;
                     case Key.Escape: if (chPanel.Visibility == Visibility.Visible) showChannels(false); else if (full0) toggleFull(); else if (mini0) toggleMini(); else h = false; break;
                     case Key.M: toggleMute(); break;
+                    case Key.Home: ShowKanapa(); break;   // 🛋 Kanapa
+                    case Key.J: setADelay(aDelayMs - 50); break;   // dźwięk wcześniej (jak w VLC)
+                    case Key.K: setADelay(aDelayMs + 50); break;   // dźwięk później
+                    case Key.R: resync(); break;   // wyrównaj obraz z dźwiękiem
                     case Key.G: setSubDelay(mp.SpuDelay / 1000000.0 - 0.05); showOsd(sdText.Text); break;   // napisy wczesniej (jak w VLC)
                     case Key.H: setSubDelay(mp.SpuDelay / 1000000.0 + 0.05); showOsd(sdText.Text); break;   // napisy pozniej
                     case Key.N: case Key.PageDown: step(1); break;
@@ -3460,23 +4622,132 @@ namespace Velivo
                     case Key.P: step(-1); break;
                     case Key.OemOpenBrackets: setSpeed(-1); break;
                     case Key.OemCloseBrackets: setSpeed(1); break;
-                    case Key.S: userStopped = true; mp.Stop(); afterStop(); break;
+                    case Key.S: userStopped = true; vlcRun(() => mp.Stop()); afterStop(); break;
                     default: h = false; break;
                 }
                 if (h) e.Handled = true;
             };
             win.Closing += (s, e) => savePos();
+            // 🎮 kontroler (XInput) w odtwarzaczu: przypisania z PadMap (okno Kontroler w ⚙); w otwartym menu / liście kanałów krzyżak = strzałki, A = zatwierdź, B = zamknij
+            var padTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            int padPrev = 0, padHeld = 0, padErr = 0; DateTime padNext = DateTime.MinValue; var padMap = PadMap(); string padMapSrc = GetPref("pad-mapa");
+            Action<Key> padKey = k =>
+            {
+                var tgt = Keyboard.FocusedElement as UIElement ?? win;
+                var src = (tgt is Visual tv ? PresentationSource.FromVisual(tv) : null) ?? PresentationSource.FromVisual(win); if (src == null) return;
+                var ka = new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, k) { RoutedEvent = Keyboard.PreviewKeyDownEvent }; tgt.RaiseEvent(ka);
+                if (!ka.Handled) tgt.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, k) { RoutedEvent = Keyboard.KeyDownEvent });
+            };
+            Action<Button> padClick = b => { if (b != null && b.IsVisible && b.IsEnabled) b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+            Func<bool> padMenu = () => Keyboard.FocusedElement is MenuItem || chPanel.Visibility == Visibility.Visible && Keyboard.FocusedElement is DependencyObject fd && (fd == chPanel || chPanel.IsAncestorOf(fd));
+            Action<string> padDo = act =>
+            {
+                showBar();
+                switch (act)
+                {
+                    case "play": togglePlay(); break;
+                    case "back": padKey(Key.Escape); break;
+                    case "seek-10": jump(-10000); break;
+                    case "seek+10": jump(10000); break;
+                    case "seek-60": jump(-60000); break;
+                    case "seek+60": jump(60000); break;
+                    case "vol+": setVol(vol.Value + 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    case "vol-": setVol(vol.Value - 5); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    case "mute": toggleMute(); break;
+                    case "prev": step(-1); break;
+                    case "next": step(1); break;
+                    case "channels": showChannels(chPanel.Visibility != Visibility.Visible); break;
+                    case "info": showInfo(true); break;
+                    case "subs": padClick(subs); break;
+                    case "audio": padClick(audio); break;
+                    case "settings": padClick(tools); break;
+                    case "full": toggleFull(); break;
+                    case "kanapa": ShowKanapa(); break;
+                }
+            };
+            padTimer.Tick += (s, e) =>
+            {
+                if (!win.IsActive || padErr > 3) return;
+                XInputState st; int r;
+                try { r = KnPadGet(0, out st); } catch (Exception) { padErr = 99; return; }   // brak XInput - bez kontrolera
+                if (r != 0) { padPrev = 0; padHeld = 0; return; }
+                if (GetPref("pad-mapa") != padMapSrc) { padMapSrc = GetPref("pad-mapa"); padMap = PadMap(); }   // zmienione w oknie przypisań
+                const int dead = 16000;
+                int b = st.Buttons | (st.LT > 128 ? 0x10000 : 0) | (st.RT > 128 ? 0x20000 : 0)
+                    | (st.LY > dead ? 0x0001 : 0) | (st.LY < -dead ? 0x0002 : 0) | (st.LX < -dead ? 0x0004 : 0) | (st.LX > dead ? 0x0008 : 0);   // lewa gałka = krzyżak
+                int down = b & ~padPrev; padPrev = b;
+                const int rep = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x10000 | 0x20000;   // przytrzymane: powtarzanie (przewijanie, głośność)
+                int held = b & rep;
+                if (held == 0 || (down & rep) != 0) { padHeld = held; padNext = DateTime.UtcNow.AddMilliseconds(400); }
+                else if (DateTime.UtcNow >= padNext) { padNext = DateTime.UtcNow.AddMilliseconds(150); down |= held; }
+                if (down == 0) return;
+                bool menu = padMenu();
+                foreach (var pb in PadButtons)
+                {
+                    if ((down & pb.Mask) == 0) continue;
+                    if (menu)
+                    {   // nawigacja w menu / liście: krzyżak, A, B stałe (jak na konsoli)
+                        Key k = pb.Id == "Up" ? Key.Up : pb.Id == "Down" ? Key.Down : pb.Id == "Left" ? Key.Left : pb.Id == "Right" ? Key.Right : pb.Id == "A" ? Key.Enter : pb.Id == "B" ? Key.Escape : Key.None;
+                        if (k == Key.Enter && Keyboard.FocusedElement is Button fb) { fb.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); continue; }
+                        if (k != Key.None) { padKey(k); continue; }
+                    }
+                    if (padMap.TryGetValue(pb.Id, out var act) && act != "none") padDo(act);
+                }
+            };
+            padTimer.Start();
+            win.Closed += (s, e) => padTimer.Stop();
+            // 🎮 Velivo Pilot (telefon): te same czynności co przyciski i klawisze odtwarzacza (Pilot.cs)
+            _vlcPilotCmd = (op, v, n) =>
+            {
+                switch (op)
+                {
+                    case "play": togglePlay(); break;
+                    case "stop": userStopped = true; savePos(); vlcRun(() => mp.Stop()); LeaveTogether(); afterStop(); break;
+                    case "next": step(1); break;
+                    case "prev": step(-1); break;
+                    case "jump": jump((long)n); break;
+                    case "seek": if (mp.Length > 0) { mp.Time = Math.Max(0, Math.Min(mp.Length - 500, (long)n)); TogetherSend("seek", mp.Time); } break;
+                    case "vol": setVol(n); showOsd(L.T("Głośność ") + (int)vol.Value + "%"); break;
+                    case "mute": toggleMute(); break;
+                    case "full": toggleFull(); break;
+                    case "aspect": mp.AspectRatio = string.IsNullOrEmpty(v) ? null : v; showOsd(L.T("Proporcje: ") + (string.IsNullOrEmpty(v) ? L.T("auto") : v)); break;
+                    case "zoom": mp.Scale = (float)Math.Max(0, Math.Min(4, n)); break;
+                    case "sub": { int id = (int)n; mp.SetSpu(id); var t = mp.SpuDescription.FirstOrDefault(x => x.Id == id); rememberTrack(true, id < 0 ? "-" : t.Name ?? ""); } break;
+                    case "audio": { int id = (int)n; mp.SetAudioTrack(id); var t = mp.AudioTrackDescription.FirstOrDefault(x => x.Id == id); if (id >= 0) rememberTrack(false, t.Name ?? ""); } break;
+                    case "kanapa": ShowKanapa(); break;
+                    case "screenoff": scrSet(n); break;
+                    case "screenon": scrAt = null; scrTimer.Stop(); ScreenPower(true); showOsd(L.T("🌙 Ekran włączony")); break;
+                    case "sleep": if (n > 0) { sleepEnd = false; sleepAt = DateTime.Now.AddMinutes(n); showOsd(L.T("⏾ Zatrzymanie za ") + (int)n + " min"); } else if (n < 0) { sleepAt = null; sleepEnd = true; showOsd(L.T("⏾ Zatrzymanie po końcu filmu")); } else { sleepAt = null; sleepEnd = false; mpVol(muted ? 0 : (int)vol.Value); showOsd(L.T("⏾ Wyłącznik czasowy wyłączony")); } updSleep(); break;
+                }
+            };
+            _vlcPilotState = () => new Dictionary<string, object>
+            {
+                ["st"] = mp.IsPlaying ? "play" : mp.State == LibVLCSharp.Shared.VLCState.Paused ? "pause" : "stop",
+                ["title"] = win.Title ?? "", ["pos"] = mp.Time, ["len"] = mp.Length, ["vol"] = (int)vol.Value, ["mute"] = muted, ["full"] = full0,
+                ["sub"] = mp.Spu, ["subs"] = mp.SpuDescription.Select(t => new object[] { t.Id, t.Id < 0 ? "" : t.Name }).ToList(),
+                ["aud"] = mp.AudioTrack, ["auds"] = mp.AudioTrackDescription.Where(t => t.Id >= 0).Select(t => new object[] { t.Id, t.Name }).ToList(),
+                ["asp"] = mp.AspectRatio ?? "", ["zoom"] = mp.Scale,
+                ["now"] = PilotNowOnTv(),   // 📺 co teraz leci na włączonym kanale
+                ["sleep"] = sleepEnd ? -1 : sleepAt.HasValue ? Math.Max(1, (int)Math.Ceiling((sleepAt.Value - DateTime.Now).TotalMinutes)) : 0,
+                ["scr"] = scrAt.HasValue ? Math.Max(1, (int)Math.Ceiling((scrAt.Value - DateTime.Now).TotalMinutes)) : 0,
+                ["kind"] = PilotNowName().Kind, ["name"] = PilotNowName().Name,   // tv / film i czysty tytuł
+            };
+            AbLektorUiRefresh = () => { lekLoading = true; lvRow.Item2.Value = _settings.VlcLectorVolume * 100; ldRow.Item2.Value = _settings.VlcLectorDuck; lekLoading = false; if (lc.Voice != null) lc.Voice.Volume = WpfVol(_settings.VlcLectorVolume); filmPrefsChanged(); };
+            win.Closed += (s, e) => { _vlcPilotCmd = null; _vlcPilotState = null; AbLektorUiRefresh = null; };
             win.Closed += (s, e) =>
             {
-                saveTimer.Stop(); hideTimer.Stop(); osdTimer.Stop(); lectorTimer.Stop(); LectorStopVoice(lc, mp);
-                _vlcWin = null; _vlcLoad = null; _vlcRemoteCtl = null; _vlcAsk = null; _playShared = null;
+                saveTimer.Stop(); hideTimer.Stop(); osdTimer.Stop(); lectorTimer.Stop(); LectorStopVoice(lc, mp); LectorStopRender(lc);
+                AbNowPlaying(null, false);   // nic nie gra - Audio Balance for Windows wraca do ustawień programu
+                _vlcWin = null; _vlcLoad = null; _vlcQuiet = null; _vlcRemoteCtl = null; _vlcAsk = null; _playShared = null;
                 LeaveTogether();   // zamkniecie odtwarzacza: wychodzisz ze wspolnego ogladania, druga osoba oglada dalej
                 if (!_mainClosing) SaveTvResume(-1);
-                if (_hiddenForPlayer && !_mainClosing) { _hiddenForPlayer = false; ShowFromTray(); }   // przegladarka wraca z zasobnika   // odtwarzacz zamkniety recznie - bez wznawiania; przy zamykaniu Velivo zostaje
+                if (_hiddenForPlayer && !_mainClosing && Wariant.MaKarty) { _hiddenForPlayer = false; ShowFromTray(); }
+                LibBack();   // 🎬 biblioteka, z której włączono film, wraca   // przegladarka wraca z zasobnika   // odtwarzacz zamkniety recznie - bez wznawiania; przy zamykaniu Velivo zostaje
                 view.MediaPlayer = null;
-                vlcClosed = true;
+                if (_playerMp == mp) _playerMp = null;   // zwolniony za 10 s - zegar synchronizacji nie może już pytać „czy gra” (awaria Velivo)
+                vlcClosed = true; AbDetach();
                 // Stop VLC moze chwile trwac - nie w watku okna; zwolnienie pozniej, gdy kolejka okna i jednorazowe zegary (do 1,5 s) juz minely
-                System.Threading.Tasks.Task.Run(async () => { try { mp.Stop(); await System.Threading.Tasks.Task.Delay(10000); mp.Dispose(); } catch (Exception) { } });
+                vlcRun(() => mp.Stop()).ContinueWith(async _ => { try { await System.Threading.Tasks.Task.Delay(10000); mp.Dispose(); } catch (Exception) { } });   // po kolejnych zatrzymaniach (nie w trakcie)
             };
             _vlcWin = win;
             win.Show();

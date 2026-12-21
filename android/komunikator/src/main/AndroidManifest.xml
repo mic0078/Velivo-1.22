@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 💬 przejęcie kontaktów i rozmów z przeglądarki / klawiatury Velivo: tylko między aplikacjami Velivo (ten sam podpis) -->
+    <permission android:name="pl.velivo.permission.KOMUNIKATOR" android:protectionLevel="signature" />
+    <uses-permission android:name="pl.velivo.permission.KOMUNIKATOR" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 🎤 głosówki i 📹 rozmowy (kamera i mikrofon tylko w trakcie) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.NFC" />   <!-- 🔑 klucz sprzętowy przyłożony do telefonu -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- 📍 lokalizacja w komunikatorze - tylko po wybraniu „Moja lokalizacja” -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 📲 aplikacje (APK) z rozmowy - instalacja stuknięciem -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <queries>
+        <package android:name="pl.velivo.browser" />
+        <package android:name="pl.velivo.odtwarzacz" />
+        <package android:name="pl.velivo" />
+        <package android:name="pl.velivo.klawiatura" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+    </queries>
+    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true"
+        android:theme="@style/Velivo.Komunikator">
+        <activity android:name=".Start" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Udostępnij → Komunikator Velivo: plik / zdjęcie do osoby z komunikatora -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- z przeglądarki i klawiatury Velivo: 💬 otwiera tę aplikację -->
+            <intent-filter>
+                <action android:name="pl.velivo.komunikator.OTWORZ" />
+                <action android:name="pl.velivo.komunikator.PLIKI" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- 🫧 bąbelek rozmowy: okno osadzane w dymku (Android 11+) -->
+        <activity android:name=".Babelek" android:exported="false" android:theme="@style/Velivo.Babelek" android:allowEmbedded="true" android:resizeableActivity="true" android:documentLaunchMode="always"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+        <receiver android:name=".KomunikatorAkcja" android:exported="false" />
+        <!-- 📋 wspólny schowek: tekst skopiowany na telefonie od klawiatury Velivo (tylko aplikacje Velivo) -->
+        <receiver android:name=".KomunikatorSchowek" android:exported="true" android:permission="pl.velivo.permission.KOMUNIKATOR">
+            <intent-filter><action android:name="pl.velivo.komunikator.SCHOWEK" /></intent-filter>
+        </receiver>
+        <!-- 💬 czeka na wiadomości, gdy aplikacja zamknięta (powiadomienia jak w innych komunikatorach) -->
+        <service android:name=".SterowanieUsluga" android:exported="true" android:label="@string/ster_nazwa" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/sterowanie" />
+        </service>
+        <service android:name=".EkranUsluga" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
+        <service android:name=".KomunikatorUsluga" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Messenger: receives messages from devices on the home Wi-Fi and via the owner's home relay" />
+        </service>
+    </application>
+</manifest>

@@ -42,13 +42,23 @@ namespace Velivo
                         if (!IsSafeQuickAccessArchivePath(relative)) throw new InvalidDataException("Nieprawidłowa ścieżka pliku Szybkiego Dostępu.");
                         var entry = archive.CreateEntry(relative, CompressionLevel.Optimal);
                         entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                        using (var source = File.OpenRead(file))
+                        using (var source = OpenShared(file))
                         using (var destination = entry.Open()) source.CopyTo(destination);
                         if (output.Length > QuickAccessArchiveLimitBytes) throw new InvalidDataException("Dane Szybkiego Dostępu przekraczają limit synchronizacji 24 MB.");
                     }
                 }
                 if (output.Length > QuickAccessArchiveLimitBytes) throw new InvalidDataException("Dane Szybkiego Dostępu przekraczają limit synchronizacji 24 MB.");
                 return output.ToArray();
+            }
+        }
+
+        // plik (miniatura) zapisywany właśnie przez drugi program Velivo: czytanie wspólne, chwila czekania zamiast błędu
+        static FileStream OpenShared(string file)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
+                catch (IOException) when (i < 10 && File.Exists(file)) { System.Threading.Thread.Sleep(200); }
             }
         }
 
@@ -100,6 +110,7 @@ namespace Velivo
                     var target = Path.GetFullPath(Path.Combine(QuickAccessDataDir, targetRelative));
                     if (!target.StartsWith(QuickAccessDataDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Nieprawidłowa ścieżka w magazynie Szybkiego Dostępu.");
+                    if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(stagedFile).Length && File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(stagedFile))) continue;   // ten sam plik - bez zapisu (zapis budził obserwatora i wysyłkę z powrotem)
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     File.Copy(stagedFile, target, true);
                 }
@@ -280,7 +291,7 @@ namespace Velivo
                 using (var ms = new MemoryStream())
                 {
                     await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
-                    jpg = ScaleJpeg(ms.ToArray(), 480);
+                    var raw = ms.ToArray(); jpg = await System.Threading.Tasks.Task.Run(() => ScaleJpeg(raw, 480));   // zmniejszanie w tle - bez przycięcia po wczytaniu strony
                 }
                 if (jpg == null || jpg.Length < 2000) return;   // pusty/czarny zrzut
                 Directory.CreateDirectory(PageThumbsDir);
@@ -347,7 +358,7 @@ namespace Velivo
                         using (var ms = new MemoryStream())
                         {
                             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
-                            var jpg = ScaleJpeg(ms.ToArray(), 480);
+                            var raw = ms.ToArray(); var jpg = await System.Threading.Tasks.Task.Run(() => ScaleJpeg(raw, 480));
                             if (jpg != null && jpg.Length > 2000)
                             {
                                 Directory.CreateDirectory(PageThumbsDir);

@@ -1,0 +1,21 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Audio Balance SI</title>
+<style>body{margin:0;min-height:100vh;background:linear-gradient(135deg,#1E3A5F,#4B2A6B 60%,#24553F);color:#eef;font:15px Segoe UI,sans-serif;padding:24px}
+h2{margin:8px 0}.row{display:flex;gap:28px;flex-wrap:wrap}.card{background:#0008;border-radius:12px;padding:16px;width:300px}
+.w{width:160px;height:130px;position:relative;margin:auto}.ring{position:absolute;inset:0;border:10px solid #fff2;border-radius:50%;border-bottom-color:transparent}
+.arc{position:absolute;inset:0;border:10px solid transparent;border-top-color:#3c6;border-right-color:#3c6;border-radius:50%}
+.db{position:absolute;top:38px;width:100%;text-align:center;font-size:26px;color:#3c6}.lu{position:absolute;top:72px;width:100%;text-align:center;font-size:12px;opacity:.8}
+.si{position:absolute;top:92px;width:100%;text-align:center;font-size:13px}
+.chips span{display:inline-block;padding:4px 10px;border-radius:12px;margin:3px;background:#fff1;opacity:.45}.chips .on{opacity:1;background:#2a8;color:#fff}
+small{opacity:.75}</style>
+<h2>Audio Balance – SI (krok A: tylko pomiar, dźwięk bez zmian)</h2>
+<div class="row">
+<div class="card"><b>Widżet</b> – pod LUFS jeden znak: co SI słyszy<br><br>
+<div class="w"><div class="ring"></div><div class="arc"></div><div class="db">+3,1</div><div class="lu">-20,2 LUFS</div><div class="si">🗣 mowa</div></div>
+<small>Inne: 🎵 muzyka · 💥 efekty · · · cisza. Podpowiedź po najechaniu: „SI: mowa 92 %”.</small></div>
+<div class="card"><b>Okno – kafelek „SI”</b> (obok kafelka ZMIANA)<br><br>
+<div class="chips"><span class="on">🗣 Mowa 92 %</span><span>🎵 Muzyka</span><span>💥 Efekty</span><span>Cisza</span></div><br>
+<small>Pasek ostatnich 60 s (kolor = rodzaj):</small>
+<div style="display:flex;height:14px;border-radius:4px;overflow:hidden;margin-top:6px">
+<div style="flex:5;background:#2a8"></div><div style="flex:2;background:#a6c"></div><div style="flex:1;background:#d84"></div><div style="flex:4;background:#2a8"></div><div style="flex:1;background:#555"></div></div><br>
+<small>Karta Ustawienia: ☑ „SI rozpoznaje treść (na tym komputerze, nic nie wysyła)”.</small></div>
+</div></html>

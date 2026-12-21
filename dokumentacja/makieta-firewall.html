@@ -1,0 +1,46 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Velivo Firewall – makieta</title>
+<style>
+body{margin:0;background:#0b0d12;color:#e8ebf0;font:13px "Segoe UI",system-ui,sans-serif;padding:16px}
+.win{max-width:900px;background:#141821;border:1px solid #2a3240;border-radius:9px;padding:16px}
+h2{margin:0 0 2px;font-size:18px}.o{color:#9aa3b2;margin:0 0 12px;font-size:12px;line-height:1.45}
+.top{display:flex;gap:8px;margin-bottom:10px}.tile{background:#1b2130;border-radius:8px;padding:8px 12px;flex:1}.tile b{font-size:18px}.tile span{color:#9aa3b2;font-size:11.5px;display:block}
+.ok{color:#86efac}.bad{color:#fca5a5}.dim{color:#9aa3b2}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}.in{flex:1;background:#0f131b;border:1px solid #2a3240;border-radius:6px;padding:7px 10px;color:#9aa3b2}
+.chip{background:#232a37;border-radius:14px;padding:5px 12px;font-size:12px}.chip.on{background:#6a3be0}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:#9aa3b2;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #2a3240}
+td{padding:6px 8px;border-bottom:1px solid #1d2330}tr.sel td{background:#22304a}
+.ic{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:7px}
+.pill{white-space:nowrap;border-radius:10px;padding:2px 9px;font-size:11.5px;font-weight:600}.pb{background:#3b1414;color:#fca5a5}.pa{background:#14321f;color:#86efac}
+.sw{width:34px;height:18px;border-radius:9px;background:#3a4252;position:relative;display:inline-block;vertical-align:middle}.sw.on{background:#dc2626}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}.sw.on:after{left:18px}
+.path{color:#9aa3b2;font-size:11.5px}
+.btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.b{background:#232a37;border-radius:6px;padding:7px 13px}.b.r{background:#991b1b}.b.g{background:#14532d}.b.a{background:#6a3be0}
+.st{margin-top:8px;color:#9aa3b2;font-size:12px}
+.cm{margin-top:18px;display:flex;gap:16px;align-items:flex-start}.menu{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:6px 0;width:300px;font-size:12.5px}.menu div{padding:6px 14px}.menu .sep{border-top:1px solid #3a3a3a;padding:0;margin:4px 0}
+.lab{font-weight:600;color:#cfe3ff;margin:22px 0 6px;font-size:14px}
+</style></head><body>
+<div class="win">
+<h2>🛡 Velivo Firewall – dostęp programów do internetu</h2>
+<p class="o">Lista programów na komputerze i czy mogą łączyć się z internetem. Zablokowany program nie wyśle ani nie odbierze nic przez sieć (reguła Zapory Windows dla tego jednego pliku, oba kierunki). Stan odczytany z Zapory Windows przy każdym otwarciu.</p>
+<div class="top">
+<div class="tile"><b class="ok">Włączona</b><span>Zapora Windows (prywatna i publiczna) – blokady działają</span></div>
+<div class="tile"><b class="bad">7</b><span>zablokowanych programów</span></div>
+<div class="tile"><b>112</b><span>programów na liście · skan 2 dni temu</span></div>
+</div>
+<div class="bar"><div class="in">🔍 Szukaj programu, folderu albo ścieżki…</div><span class="chip on">Wszystkie</span><span class="chip">🚫 Zablokowane</span><span class="chip">✓ Z internetem</span></div>
+<table>
+<tr><th style="width:44px">Blokada</th><th>Program</th><th>Plik</th><th>Stan</th><th>Ścieżka</th></tr>
+<tr><td><span class="sw on"></span></td><td><span class="ic" style="background:#e85d75"></span>Analog Lab V</td><td>Analog Lab V.exe</td><td><span class="pill pb">🚫 bez internetu</span></td><td class="path">C:\Program Files\Arturia\Analog Lab V\</td></tr>
+<tr class="sel"><td><span class="sw"></span></td><td><span class="ic" style="background:#4285f4"></span>Google Chrome</td><td>chrome.exe</td><td><span class="pill pa">✓ ma internet</span></td><td class="path">C:\Program Files\Google\Chrome\Application\</td></tr>
+<tr><td><span class="sw on"></span></td><td><span class="ic" style="background:#f59e0b"></span>Arturia Software Center</td><td>Arturia Software Center.exe</td><td><span class="pill pb">🚫 bez internetu</span></td><td class="path">C:\Program Files (x86)\Arturia\Arturia Software Center\</td></tr>
+<tr><td><span class="sw"></span></td><td><span class="ic" style="background:#22c55e"></span>Bitwig Studio 6.0 Beta 12</td><td>Bitwig Studio.exe</td><td><span class="pill pa">✓ ma internet</span></td><td class="path">C:\Program Files\Bitwig Studio 6.0 Beta 12\</td></tr>
+<tr><td><span class="sw on"></span></td><td><span class="ic" style="background:#8b5cf6"></span>Bass Station <span class="dim">(dodany ręcznie)</span></td><td>Bass Station.exe</td><td><span class="pill pb">🚫 bez internetu</span></td><td class="path">D:\Portable\GForce\Bass Station\</td></tr>
+<tr><td><span class="sw"></span></td><td><span class="ic" style="background:#0ea5e9"></span>Microsoft Visual Studio Code</td><td>Code.exe</td><td><span class="pill pa">✓ ma internet</span></td><td class="path">C:\Users\Michal\AppData\Local\Programs\Microsoft VS Code\</td></tr>
+</table>
+<div class="btns"><div class="b r">🚫 Zablokuj zaznaczone</div><div class="b g">✓ Odblokuj zaznaczone</div><div class="b">📁 Zablokuj folder…</div><div class="b">➕ Dodaj program…</div><div class="b">🔄 Przeskanuj</div><div class="b a" style="margin-left:auto">⋯ Więcej</div></div>
+<div class="st">Kliknij przełącznik albo zaznacz kilka (Ctrl / Shift) i użyj przycisków. Prawy przycisk na wierszu: otwórz folder, kopiuj ścieżkę, usuń z listy.</div>
+</div>
+<div class="lab">Menu po prawym przycisku na pliku .exe / skrócie / folderze (z Shift – jak w Twoim skrypcie)</div>
+<div class="cm"><div class="menu"><div><b>Otwórz</b></div><div>🛡 Velivo Firewall: zablokuj internet</div><div>🛡 Velivo Firewall: odblokuj internet</div><div class="sep"></div><div>Otwórz lokalizację folderu</div><div>Otwórz w nowym procesie</div></div>
+<div class="dim" style="max-width:520px;line-height:1.5">Po kliknięciu – małe okienko Velivo z wynikiem: „🚫 Zablokowano: Analog Lab V.exe” i liczbą zablokowanych programów (bez długiej listy w okienku). Folder = wszystkie programy .exe w nim.</div></div>
+</body></html>

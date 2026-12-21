@@ -44,7 +44,7 @@ object Slownik {
             l.add(e)
             ends.getOrPut("" + e.keys[0] + e.keys.last()) { ArrayList() }.add(e)
         }
-        words = l; byEnds = ends; fold = null; main = null
+        words = l; byEnds = ends; fold = null; main = null; byLen = null
         synchronized(ownFold) { ownFold.clear() }
         correct("xx")
     }
@@ -76,14 +76,29 @@ object Slownik {
     fun ownWords(): List<String> = synchronized(ownFold) { ownFold.values.sorted() }
 
     private var fold: HashMap<String, Entry>? = null
+    @Volatile var foreign: Set<String>? = null   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają
+    @Volatile var full: Hunspell? = null   // 📖 pełny słownik (każda odmiana) - null, dopóki się wczytuje albo inny język
     private var main: HashSet<String>? = null
     private var foldAll: HashMap<String, MutableList<Entry>>? = null
     private var sortedFold: Array<String>? = null; private var sortedEntry: Array<Entry>? = null
     private val ownFold = HashMap<String, String>()
     // nauka wyborów: ile razy użytkownik napisał / wybrał słowo - częściej używane wyżej
     var useCount: ((String) -> Int)? = null
-    private fun score(e: Entry): Double { val n = runCatching { useCount?.invoke(e.word) ?: 0 }.getOrDefault(0); return e.rank / (1.0 + 3.0 * min(n, 50)) }
-    private fun fold(w: String) = w.lowercase().map(::baseKey).joinToString("")
+    // wyuczone słowa (także spoza słownika: nazwiska, miejsca, słowa użytkownika) - przegląd w podpowiedziach; tylko w telefonie
+    var learnedEach: (((String, Int) -> Unit) -> Unit)? = null
+    // 🕘 ostatnio używane słowa - nieco wyżej (nie tylko one)
+    private val recent = LinkedHashSet<String>()
+    fun noteRecent(w: String) = synchronized(recent) { recent.remove(w); recent.add(w); if (recent.size > 150) recent.remove(recent.first()) }
+    private fun isRecent(w: String) = synchronized(recent) { w in recent }
+    fun clearRecent() = synchronized(recent) { recent.clear() }
+    // kontekst zdania: poprzednie słowo (ustawia klawiatura przed poprawką) - para, którą piszesz („na stole”), wygrywa z samą częstością („na stile”)
+    @Volatile var prev: String? = null
+    private fun score(e: Entry): Double {
+        val n = runCatching { useCount?.invoke(e.word) ?: 0 }.getOrDefault(0)
+        val pr = prev?.let { p -> synchronized(pairs) { pairs[p.lowercase() + " " + e.word] ?: 0 } } ?: 0
+        return e.rank / (1.0 + 3.0 * min(n, 50)) * (if (isRecent(e.word)) 0.6 else 1.0) / (1.0 + 10.0 * min(pr, 20))
+    }
+    fun fold(w: String) = w.lowercase().map(::baseKey).joinToString("")
     // sąsiednie klawisze (QWERTY) - typowa pomyłka palca
     private val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private fun near(c: Char): List<Char> = rows.flatMap { r -> val i = r.indexOf(c); if (i < 0) emptyList() else listOfNotNull(r.getOrNull(i - 1), r.getOrNull(i + 1)) }
@@ -106,6 +121,44 @@ object Slownik {
         return true
     }
 
+    // odmiana znanego czasownika (słownik jej nie ma): naprawiaj(cie) <- naprawiać, kupuj(cie) / instaluje / instalujesz <- -ować
+    private val owy = arrayOf("owy", "owa", "owe", "owego", "owej", "owemu", "owym", "owych", "owymi", "ową", "owi")
+    private fun imperative(w: String, m: Set<String>): Boolean {
+        if (w.length >= 4 && w.endsWith("ąc") && w.dropLast(1) in m && !(w.endsWith("iąc") && w.dropLast(3) + "iać" in m)) return true   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
+        val b = w.removeSuffix("cie")
+        // czasownik na -ować także z przedrostkiem (instaluje <- zainstalować)
+        val prz = arrayOf("", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w")
+        fun owac(stem: String) = prz.any { it + stem + "ować" in m } || prz.any { q -> q.isNotEmpty() && stem.length > q.length + 2 && stem.startsWith(q) && prz.any { it + stem.substring(q.length) + "ować" in m } }   // odinstaluj <- (za)instalować
+        if (b.length >= 4 && (b.endsWith("aj") && b.dropLast(1) + "ć" in m || b.endsWith("uj") && owac(b.dropLast(2)))) return true
+        for (e in arrayOf("uje", "ujesz", "ujemy", "ujecie", "ują", "ujący", "ująca", "ujące")) if (w.length > e.length + 2 && w.endsWith(e) && owac(w.dropLast(e.length))) return true
+        for (e in arrayOf("ów", "om", "ami", "ach", "owi", "em")) if (w.length >= e.length + 4 && w.endsWith(e) && w.dropLast(e.length) in m) return true   // odmiana znanego rzeczownika: modułów <- moduł (jak Windows)
+        for (e in owy) if (w.length >= e.length + 3 && w.endsWith(e) && w.dropLast(e.length) in m) return true   // przymiotnik od znanego rzeczownika: sprzętowy <- sprzęt
+        return false
+    }
+
+    @Volatile private var byLen: HashMap<Int, ArrayList<Pair<String, Entry>>>? = null
+    // odległość (zamiana, brak, nadmiar, przestawienie liter); od "max" wzwyż - wynik = max
+    // sąsiednie klawisze (także w rzędzie wyżej / niżej) - palec na ekranie trafia obok: b/n, u/i, s/d
+    private val keyPos = HashMap<Char, Pair<Double, Double>>().also { m -> rows.forEachIndexed { r, row -> row.forEachIndexed { i, c -> m[c] = r.toDouble() to i + doubleArrayOf(0.0, 0.25, 0.75)[r] } } }
+    private fun adj(x: Char, y: Char): Boolean { val a = keyPos[x] ?: return false; val b = keyPos[y] ?: return false; return Math.abs(a.first - b.first) <= 1 && Math.abs(a.second - b.second) <= 1.3 }
+    // odległość w połówkach: litera obok na klawiaturze = 1, inna litera / brak / nadmiar / przestawienie = 2; od "max" wzwyż - wynik = max
+    private fun dist(a: String, b: String, max: Int, soft: Boolean = true): Int {
+        if (Math.abs(a.length - b.length) * 2 >= max) return max
+        var p2 = IntArray(b.length + 1); var p = IntArray(b.length + 1) { it * 2 }; var c = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            c[0] = i * 2; var low = c[0]
+            for (j in 1..b.length) {
+                val sub = if (a[i - 1] == b[j - 1]) 0 else if (soft && adj(a[i - 1], b[j - 1])) 1 else 2
+                var v = minOf(p[j] + 2, c[j - 1] + 2, p[j - 1] + sub)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = minOf(v, p2[j - 2] + 2)
+                c[j] = v; if (v < low) low = v
+            }
+            if (low >= max) return max
+            val t = p2; p2 = p; p = c; c = t
+        }
+        return minOf(p[b.length], max)
+    }
+
     private fun variants(fw: String, cand: (String) -> Unit) {
         val abc = "abcdefghijklmnopqrstuvwxyz"
         for (i in fw.indices) {
@@ -116,35 +169,101 @@ object Slownik {
         for (c in abc) cand(fw + c)
     }
 
+    // bardzo częste słowo (z listy) o jedną literę dalej - także z polskimi znakami (wlanie -> właśnie)
+    private fun nearCommon(w: String, f: Map<String, Entry>): Boolean {
+        val fw = w.map(::baseKey).joinToString("")
+        fun c(v: String) = v != fw && (f[v]?.rank ?: Int.MAX_VALUE) < 300   // tylko bardzo częste (wlanie / właśnie) - przy 3000 poprawne słowa szły w częstsze (szablony → szalony)
+        if (c(fw)) return true
+        for (i in 0..fw.length) {
+            if (i < fw.length && c(fw.removeRange(i, i + 1))) return true
+            for (ch in 'a'..'z') if (c(fw.substring(0, i) + ch + fw.substring(i)) || (i < fw.length && ch != fw[i] && c(fw.substring(0, i) + ch + fw.substring(i + 1)))) return true
+        }
+        return false
+    }
+
     // autokorekta: słowo spoza słownika -> najczęstsze znane słowo różniące się polskimi znakami albo jedną literą; null = zostaw
-    fun correct(typed: String, keep: Collection<String>? = null, anyRank: Boolean = false): String? {
+    @Volatile var lang = "pl"
+    private val enFix = mapOf("dont" to "don\'t", "doesnt" to "doesn\'t", "didnt" to "didn\'t", "cant" to "can\'t", "wont" to "won\'t", "isnt" to "isn\'t", "arent" to "aren\'t", "wasnt" to "wasn\'t", "werent" to "weren\'t", "havent" to "haven\'t", "hasnt" to "hasn\'t", "hadnt" to "hadn\'t", "couldnt" to "couldn\'t", "shouldnt" to "shouldn\'t", "wouldnt" to "wouldn\'t", "mustnt" to "mustn\'t", "neednt" to "needn\'t", "im" to "I\'m", "ive" to "I\'ve", "youre" to "you\'re", "youve" to "you\'ve", "youll" to "you\'ll", "youd" to "you\'d", "theyre" to "they\'re", "theyve" to "they\'ve", "theyll" to "they\'ll", "weve" to "we\'ve", "thats" to "that\'s", "whats" to "what\'s", "wheres" to "where\'s", "whos" to "who\'s", "theres" to "there\'s", "heres" to "here\'s", "hes" to "he\'s", "shes" to "she\'s", "lets" to "let\'s", "itll" to "it\'ll", "thatll" to "that\'ll", "wouldve" to "would\'ve", "couldve" to "could\'ve", "shouldve" to "should\'ve", "aint" to "ain\'t", "yall" to "y\'all")
+    fun correct(typed: String, keep: Collection<String>? = null, anyRank: Boolean = false, split: Boolean = true): String? {
         if (words == null || typed.length < 2 || !typed.all { it.isLetter() }) return null
         if (!index()) return null
         val w = typed.lowercase()
         if (keep != null && w in keep) return null
         val f = fold!!; val m = main!!
-        synchronized(myFix) { myFix[w] }?.let { return cap(typed, it) }
+        val poprawne = w in m || full?.known(w) == true   // poprawne słowo (taka, moja, wola, kanapa) nigdy nie zmieniane przez zapamiętaną poprawkę
+        if (lang == "en") enFix[w]?.let { return if (it[0] == 'I') it else cap(typed, it) }   // 🇬🇧 skróty z apostrofem (dont -> don't, im -> I'm)
+        if (!poprawne) synchronized(myFix) { myFix[w] }?.let { return cap(typed, it) }
+        if (w !in m && runCatching { useCount?.invoke(w) ?: 0 }.getOrDefault(0) >= 3) return null   // często pisane przez użytkownika (nazwisko, miejsce, termin) - zostaje
+        if (lang == "pl" && foreign?.contains(w) == true && !poprawne && foldAll?.get(fold(w))?.any { it.word != w && it.rank < 2000 } != true) return null   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
         if (w == "ze") return null
         if (w in polite) return if (typed[0] == typed[0].uppercaseChar()) null else polite(w)
         phraseFix[fold(w)]?.let { if (it != w) return cap(typed, it) }
-        if (w.length >= 5 && w.startsWith("nie")) {
-            val rest = w.substring(3)
+        // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
+        val moje = synchronized(ownFold) { ownFold[fold(w)] == w }   // słowo z Mojego słownika – zostaje jak jest
+        if (!moje && lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
+            val prog = if (poprawne && foreign?.contains(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
+            val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
+            if (cz != null) return cap(typed, cz.word)
+        }
+        // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
+        if (!moje) kontekstSi(w, m)?.let { return cap(typed, it) }
+        // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian; rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
+        full?.let { if (w !in m && it.known(w) && !nearCommon(w, f)) return null }
+        if (w.length >= 5 && w.startsWith("ni") && (w.startsWith("nie") || foldAll?.containsKey(fold(w)) == false)) {   // też bez „e” (tylko nieznane słowo - nikogo, nigdy zostają): niwiem -> nie wiem (nie „ni wiem”)
+            val rest = w.substring(if (w.startsWith("nie")) 3 else 2)
             val restOk = foldAll?.get(fold(rest))?.filter { it.rank < 4000 }?.minByOrNull { if (it.word == rest) -1.0 else score(it) }?.word
             if (restOk != null && (isVerbish(restOk) || foldAll?.containsKey(fold(w)) != true)) return (if (typed[0].isUpperCase()) "Nie " else "nie ") + restOk
         }
-        if (w in m) return null
+        if (w in m || imperative(w, m)) return null
+        // imiesłów bez polskich znaków: psujac -> psując, robiac -> robiąc (gdy jest „psują”)
+        if (w.length >= 5 && w.endsWith("ac") && w.dropLast(2) + "ą" in m) return cap(typed, w.dropLast(2) + "ąc")
+        if (split && w.length >= 4 && !anyRank && foldAll?.containsKey(w.map(::baseKey).joinToString("")) != true && full?.known(w) != true) {   // poprawne słowo (przycięcia) - nie rozdzielać
+            // sklejone dwa znane słowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
+            val all = foldAll; var sp: String? = null; var sk = Int.MAX_VALUE
+            for (i in 1..minOf(6, w.length - 2)) {   // najczęstsza para: jakto -> jak to (nie „ja kto”)
+                val l = all?.get(fold(w.substring(0, i)))?.filter { it.rank < 300 }?.minByOrNull { it.rank } ?: continue
+                val r = all[fold(w.substring(i))]?.filter { it.rank < (if (w.length - i < 3) 300 else 120000) }?.minByOrNull(::score) ?: continue   // robiac - nie „robi ac”
+                if (l.rank + r.rank < sk) { sk = l.rank + r.rank; sp = l.word + " " + r.word }
+            }
+            // jedna literówka w częstym słowie wygrywa z rozdzieleniem (wlanie -> właśnie, nie „w lanie”)
+            var one: Entry? = null; variants(w.map(::baseKey).joinToString("")) { v -> f[v]?.let { e -> if (e.rank < 20000 && (one == null || e.rank < one!!.rank)) one = e } }
+            if (sp != null && one == null) return cap(typed, sp)
+        }
         synchronized(ownFold) { if (ownFold.containsValue(w)) return null }
         val fw = w.map(::baseKey).joinToString("")
         var best: Entry? = foldAll?.get(fw)?.minByOrNull(::score) ?: f[fw]
         val ownSame = synchronized(ownFold) { ownFold[fw] }
         if (best == null && ownSame != null && ownSame != w) best = Entry(ownSame, "", 3000)
-        else if (best == null && w.length >= 4) {
-            variants(fw) { v -> val e = f[v]; if (e != null && (anyRank || e.rank < 15000) && (best == null || score(e) < score(best!!))) best = e }
+        // podwójna litera wciśnięta przypadkiem (kottek -> kotek) - przed zamianą litery na sąsiednią (nie „kostek”)
+        if (best == null && w.length >= 4) for (i in 0 until fw.length - 1) if (fw[i] == fw[i + 1]) f[fw.removeRange(i, i + 1)]?.let { e -> if (e.rank < 60000 && (best == null || score(e) < score(best!!))) best = e }
+        if (best == null && w.length >= 4) {
+            // ostatnia litera zwykle wpisana dobrze: dzialc -> działać (nie działce)
+            var bk = Double.MAX_VALUE
+            variants(fw) { v -> val e = f[v]; if (e != null && (anyRank || e.rank < 15000)) { val key = score(e) * (if (v.last() == fw.last()) 1.0 else 50.0); if (key < bk) { bk = key; best = e } } }
+        }
+        if (best == null && w.length == 3 && !anyRank && full?.known(w) != true)   // krótkie nieznane słowo: tylko pominięta litera w bardzo częstym słowie (pna -> pana)
+            for (i in 1 until fw.length) for (c in 'a'..'z') f[fw.substring(0, i) + c + fw.substring(i)]?.let { e -> if (e.rank < 1000 && (best == null || e.rank < best!!.rank)) best = e }
+        if (best == null && w.length >= 6 && !anyRank) {
+            // dłuższe słowo: najbliższe znane słowo (także rzadsze): jedna pomyłka (windos -> windows) albo dwie, gdy zgadza się początek
+            // (literokem -> literówek; dobre słowo spoza słownika, np. kompiluje, zostaje)
+            val idx = byLen ?: HashMap<Int, ArrayList<Pair<String, Entry>>>().also { m -> f.forEach { (k, e) -> m.getOrPut(k.length) { ArrayList() }.add(k to e) }; byLen = m }
+            var bd = 5; var bl = 0   // w połówkach: do 2 pomyłek (4), pomyłka o sąsiedni klawisz = pół
+            // odmiana znanego słowa spoza słownika (pulpicie od „pulpit”) - przy dwóch pomyłkach bez samej poprawki
+            val stem = fw.take(maxOf(5, fw.length - 3)); val stemKnown = fw.length >= 7 && f.keys.any { it.startsWith(stem) }
+            for (len in fw.length - 1..fw.length + 1) for ((k, e) in idx[len] ?: continue) {
+                if (k[0] != fw[0] && !adj(k[0], fw[0]) || e.rank >= 120000) continue
+                val d = dist(fw, k, minOf(bd + 1, 5))
+                // dwie pomyłki „nie obok” (kompiluje / kombinuje) - tylko przy zgodnym początku albo końcówce (idelelnie -> idealnie)
+                if (d > 2 && d - dist(fw, k, 9, false) / 2 >= 2 && fw.commonPrefixWith(k).length * 2 < fw.length && fw.commonSuffixWith(k).length < 4) continue
+                // remis: ta sama długość (zamiana litery) przed brakiem / nadmiarem, potem częstsze
+                if (d > 2 && stemKnown) continue
+                if (d < 5 && (d < bd || (d == bd && (k.length == fw.length) > (bl == fw.length) || d == bd && (k.length == fw.length) == (bl == fw.length) && score(e) < score(best!!)))) { bd = d; best = e; bl = k.length }
+            }
         }
         if (best == null && w.length >= 4 && !anyRank) {
             // dwie pomyłki palca: litera sąsiada na klawiaturze + jedna inna (eicej -> więcej) - tylko bardzo częste słowa
             val abc = "abcdefghijklmnopqrstuvwxyz"
-            fun cand(v: String) { val e = f[v]; if (e != null && e.rank < 3000 && (best == null || score(e) < score(best!!))) best = e }
+            fun cand(v: String) { val e = f[v]; if (e != null && e.rank < (if (w.length >= 6) 15000 else 3000) && (best == null || score(e) < score(best!!))) best = e }
             for (i in fw.indices) for (nb in near(fw[i])) {
                 val x = fw.substring(0, i) + nb + fw.substring(i + 1)
                 for (j in 0..x.length) {
@@ -153,29 +272,58 @@ object Slownik {
                 }
             }
         }
+        if (best == null && split && w.length >= 5 && !anyRank && full?.known(w) != true && full?.suggest(w) { 500000 }?.let { dist(fold(w), fold(it), 5) <= 4 } != true) {   // słowo z literówkami (domyslne) - całe, nie „do myślę”
+            // sklejone słowa (michodziloe -> mi chodziło): częste krótkie słowo + znane albo poprawione słowo
+            for (i in 2..minOf(4, w.length - 3)) {   // z poprawką drugiej części tylko po dłuższym słowie (mi chodziło; nie „o danielowi”)
+                val l = w.substring(0, i)
+                if ((foldAll?.get(fold(l))?.firstOrNull { it.word == l }?.rank ?: Int.MAX_VALUE) >= 300) continue
+                val r = w.substring(i)
+                val rw = if (r in m) r else correct(r, keep, false, false)?.lowercase()?.takeIf { !it.contains(' ') && (it == r || dist(fold(r), fold(it), 3) <= 2) } ?: continue   // druga część tylko z jedną literówką (microsoft - nie „mi dorosły”)
+                return cap(typed, "$l $rw")
+            }
+        }
+        if (best == null && !anyRank && w.length >= 4) full?.let { h ->   // literówka w rzadszym słowie spoza listy (wstwaialo -> wstawiało): pełny słownik, częstsze słowo z listy wygrywa
+            val sg = h.suggest(w) { v -> foldAll?.get(fold(v))?.minOfOrNull { it.rank } ?: 500000 }
+            if (sg != null && sg != w) best = Entry(sg, "", 3000)
+        }
         val b = best ?: return null
         if (b.word == w) return null
+        if (poprawne && fold(b.word) == fold(w)) return null   // poprawne słowo nie zmienia końcówki (druga → drugą)
         val r = polite(b.word)
         if (typed.length > 1 && typed.all { it.isUpperCase() }) return r.uppercase()
         return cap(typed, r)
     }
 
+    // 🇬🇧/🇺🇸 angielski: pisownia brytyjska albo amerykańska regułami (colour/color, realise/realize, centre/center, catalogue/catalog) -
+    // tylko gdy druga forma jest w słowniku; bez list słów
+    fun enVariant(word: String, uk: Boolean): String? {
+        val w = word.lowercase(); if (w.length < 5 || !inMain(w)) return null
+        val rules = if (uk) listOf("or" to "our", "ors" to "ours", "ize" to "ise", "izes" to "ises", "ized" to "ised", "izing" to "ising", "ization" to "isation", "yze" to "yse", "ter" to "tre", "ters" to "tres", "og" to "ogue")
+            else listOf("our" to "or", "ours" to "ors", "ise" to "ize", "ises" to "izes", "ised" to "ized", "ising" to "izing", "isation" to "ization", "yse" to "yze", "tre" to "ter", "tres" to "ters", "ogue" to "og")
+        for ((from, to) in rules) if (w.endsWith(from) && (w.length >= 7 || !(from.contains('z') || from.startsWith("is")))) {   // krótkie (prize, seize) bez zmian
+            val v = w.dropLast(from.length) + to; if (v != w && inMain(v)) return cap(word, v)
+        }
+        return null
+    }
+
     // spacja: poprawka, a gdy jej nie ma - dokończenie widoczne w pasku propozycji (klawi -> klawiatura)
     fun complete(typed: String, keep: Collection<String>? = null): String? {
+        if (keep == null || typed.lowercase() !in keep) prev?.let { p -> synchronized(myFix) { myFix[p.lowercase() + " " + typed.lowercase()] } }?.let { return cap(typed, it) }   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
         val fix = correct(typed, keep)
         if (fix != null && (fix.contains(' ') || fold(fix) == fold(typed))) return fix
         val m = main ?: return fix
         if (typed.length < 3 || !typed.all { it.isLetter() }) return fix
         val w = typed.lowercase()
         if (keep != null && w in keep) return fix
+        if (imperative(w, m)) return fix   // naprawiaj - dobre słowo, bez dokańczania do „naprawiają”
         synchronized(ownFold) { if (ownFold.containsValue(w)) return fix }
         val p = predict(typed, false, 3).firstOrNull { it.length > typed.length && fold(it).startsWith(fold(w)) } ?: return fix
         val all = foldAll ?: return fix
         val ownP = synchronized(ownFold) { ownFold.containsValue(p.lowercase()) }
         val pl = all[fold(p)] ?: return if (ownP) p else fix
         val pe = pl.minByOrNull(::score)!!; if (pe.rank >= 60000 && !ownP) return fix
-        // brakująca litera częstego słowa wygrywa z dokończeniem rzadszego: zarz -> zaraz (nie zarzuty); komp -> komputer zostaje
-        if (fix != null && fix.length == typed.length + 1) all[fold(fix)]?.minByOrNull(::score)?.let { if (score(it) <= score(pe)) return fix }
+        // brakująca albo pomylona (sąsiedni klawisz) litera częstego słowa wygrywa z dokończeniem rzadszego: zarz -> zaraz (nie zarzuty), orzez -> przez (nie orzeźwiające); komp -> komputer zostaje
+        if (fix != null && (fix.length == typed.length + 1 || fix.length == typed.length)) all[fold(fix)]?.minByOrNull(::score)?.let { if (score(it) <= score(pe)) return fix }
         if (w in m) {
             val we = all[fold(w)]?.firstOrNull { it.word == w }
             if (we == null || score(we) < 5000 || score(pe) * 4 > score(we)) return fix
@@ -190,11 +338,22 @@ object Slownik {
         val w = typed.lowercase()
         if (keep != null && w in keep) return res
         if (!index()) return res
-        val f = fold!!; if (w in main!!) return res
+        val f = fold!!; if (w in main!! || imperative(w, main!!)) return res
         val fw = w.map(::baseKey).joinToString("")
         val found = HashMap<String, Entry>()
         f[fw]?.let { found[it.word] = it }
         variants(fw) { v -> f[v]?.let { found[it.word] = it } }
+        if (found.isEmpty() && fw.length >= 6) {
+            // dużo błędów (interezuskdal): najbliższe słowa tylko jako propozycje - bez zamiany
+            if (byLen == null) correct("xxxxxxx")
+            val near = ArrayList<Pair<Int, Entry>>()
+            for (len in fw.length - 2..fw.length + 2) for ((k, e) in byLen?.get(len) ?: continue) {
+                if (k[0] != fw[0] && !adj(k[0], fw[0]) || e.rank >= 120000) continue
+                val d = dist(fw, k, 9); if (d < 9) near.add(d to e)
+            }
+            near.sortedWith(compareBy({ it.first }, { score(it.second) })).take(count).forEach { res.add(cap(typed, it.second.word)) }
+            return res
+        }
         found.values.sortedBy(::score).take(count).forEach { res.add(cap(typed, it.word)) }
         return res
     }
@@ -210,6 +369,11 @@ object Slownik {
         all[fw]?.sortedBy(::score)?.forEach { add(it.word) }
         synchronized(ownFold) { ownFold[fw] }?.let { add(it) }
         if (!done && fw.length >= 2 && res.size < count) {
+            val mm = main
+            val userWords = ArrayList<Pair<String, Int>>()
+            learnedEach?.invoke { k, n -> if (n >= 2 && k.length > fw.length && k[0].let(::baseKey) == fw[0] && (mm == null || k !in mm) && fold(k).startsWith(fw)) userWords.add(k to n) }
+            userWords.sortedByDescending { it.second }.take(3).forEach { add(it.first) }
+            synchronized(recent) { recent.toList().asReversed().filter { it.length > fw.length && fold(it).startsWith(fw) }.take(2) }.forEach { add(it) }   // 🕘 ostatnio użyte (najnowsze najpierw)
             var lo = 0; var hi = sf.size
             while (lo < hi) { val mid = (lo + hi) / 2; if (sf[mid] < fw) lo = mid + 1 else hi = mid }
             val comp = ArrayList<Entry>()
@@ -237,16 +401,25 @@ object Slownik {
         "conajmniej" to "co najmniej", "conajwyzej" to "co najwyżej", "spowrotem" to "z powrotem", "zpowrotem" to "z powrotem", "wkoncu" to "w końcu",
         "napoczatku" to "na początku", "wszczegolnosci" to "w szczególności", "pozatym" to "poza tym", "wrazie" to "w razie",
         "nazewnatrz" to "na zewnątrz", "dowidzenia" to "do widzenia", "naszczescie" to "na szczęście", "przedewszystkim" to "przede wszystkim",
-        "ztad" to "stąd", "zkad" to "skąd")
+        "ztad" to "stąd", "zkad" to "skąd", "pokolei" to "po kolei")
     private val polite = setOf("ty", "ci", "cię", "ciebie", "tobie", "tobą", "twój", "twoja", "twoją", "twoje", "twojego", "twojej", "twojemu", "twoim", "twoich", "twoimi")
     private fun polite(r: String) = if (r in polite) r[0].uppercaseChar() + r.substring(1) else r
     private val pairFix = mapOf(
         "na prawde" to "naprawdę", "na przeciwko" to "naprzeciwko", "na przeciw" to "naprzeciw", "z posrod" to "spośród", "z pod" to "spod",
-        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła")
+        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
-        val j = pairFix[fold(prev) + " " + fold(word)] ?: return null
+        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word)
         return cap(prev, j)
+    }
+    // przypadek po przyimku (kontekst): poza / przed / nad / pod / między łączą się z narzędnikiem, nigdy z dopełniaczem na -u:
+    // poza domu -> poza domem, przed sklepu -> przed sklepem (tylko gdy forma na -em jest w słowniku)
+    private val zNarzednikiem = setOf("poza", "przed", "przede", "nad", "nade", "pod", "pode", "między")
+    private fun caseFix(prev: String, word: String): String? {
+        val w = word.lowercase()
+        if (prev.lowercase() !in zNarzednikiem || w.length < 3 || !w.endsWith("u") || !word.all { it.isLetter() }) return null
+        val v = w.dropLast(1) + "em"; if (!inMain(v)) return null
+        return prev + " " + cap(word, v)
     }
 
     // "nie" + słowo pisane razem (nie dobry -> niedobry) - propozycja
@@ -257,10 +430,11 @@ object Slownik {
         return if (j in m && !isVerbish(word)) (if (prev!![0].isUpperCase()) "N" + j.substring(1) else j) else null
     }
 
-    private val commaBefore = setOf("że", "żeby", "aby", "bo", "ale", "lecz", "gdyż", "ponieważ", "jeśli", "jeżeli", "chociaż", "choć", "czyli", "a", "więc", "zatem", "natomiast", "gdy", "kiedy", "gdzie", "dlaczego", "jakby",
+    private val commaBefore = setOf("że", "żeby", "aby", "bo", "ale", "lecz", "gdyż", "ponieważ", "jeśli", "jeżeli", "chociaż", "choć", "czyli", "a", "więc", "zatem", "natomiast", "gdy", "kiedy", "gdzie", "dlaczego", "jakby", "gdyby", "zanim", "dopóki", "póki", "odkąd", "dokąd", "skąd", "czemu", "jakoby",
         "który", "która", "które", "którego", "której", "któremu", "którym", "którą", "których", "którzy", "którymi")
+    private val poCzasowniku = setOf("jak", "czy", "co", "ile", "kto", "kogo", "komu", "kim", "czym", "czego", "by", "jaki", "jaka", "jakie", "jakim", "jakiego", "jakiej")
     private val noCommaAfter = setOf("mimo", "pomimo", "chyba", "zwłaszcza", "tylko", "dlatego", "tak", "podczas", "zanim", "nim", "przy", "po", "w", "z", "na", "do", "o", "od", "za", "przez", "dla", "u", "tam", "wtedy", "zawsze", "nawet", "właśnie", "jak", "jakby", "kiedy", "gdy", "gdzie", "dlaczego", "więc", "zatem", "natomiast",
-        "i", "a", "oraz", "lub", "albo", "czy", "ani", "ni", "bądź", "że", "bo", "ale", "aby", "żeby", "lecz", "to", "co", "niż")
+        "i", "a", "oraz", "lub", "albo", "czy", "ani", "ni", "bądź", "że", "bo", "ale", "aby", "żeby", "lecz", "co", "niż")   // bez „to”: „chodzi o to, że”
     private val zeHeads = setOf("myślę", "myśli", "myślisz", "myślał", "myślała", "myśleliśmy", "wiem", "wiesz", "wie", "wiemy", "wiedział", "wiedziała",
         "mówię", "mówi", "mówisz", "mówił", "mówiła", "mówią", "powiem", "powiedział", "powiedziała", "powiedziałem", "powiedziałam", "sądzę", "sądzi", "uważam", "uważa", "uważasz",
         "czuję", "widzę", "widać", "widzisz", "słyszę", "słyszałem", "słyszałam", "nadzieję", "wydaje", "wydawało", "okazało", "okazuje", "pamiętam", "pamiętaj", "zapomniałem", "zapomniałam",
@@ -287,9 +461,19 @@ object Slownik {
         return if (needsComma("że", before)) ", $r" else r
     }
 
+    // „dom, w którym”, „ludzie, z którymi”: przecinek przed przyimkiem, gdy po nim „który”
+    private val przyimki = setOf("w", "we", "na", "z", "ze", "do", "o", "od", "przez", "dla", "przy", "po", "za", "pod", "nad", "przed", "u", "między", "bez", "obok", "wobec", "dzięki", "według", "mimo", "około", "spośród")
+    private val ktory = setOf("który", "która", "które", "którego", "której", "któremu", "którym", "którą", "których", "którzy", "którymi")
+    fun prepKtory(word: String, prev: String?, prev2: String?): Boolean {
+        if (prev.isNullOrEmpty() || prev2.isNullOrEmpty() || !prev2.all { it.isLetter() }) return false
+        val p2 = prev2.lowercase()
+        return word.lowercase() in ktory && prev.lowercase() in przyimki && p2 !in przyimki && p2 !in noCommaAfter
+    }
     fun needsComma(word: String?, prev: String?): Boolean {
         if (word.isNullOrEmpty() || prev.isNullOrEmpty() || !prev.all { it.isLetter() }) return false
-        return word.lowercase() in commaBefore && prev.lowercase() !in noCommaAfter
+        val wl = word.lowercase(); val pl = prev.lowercase()
+        if (wl in poCzasowniku) return isVerbish(pl) && pl !in noCommaAfter   // pytanie zależne po czasowniku: „nie wiem, jak / czy / co”; „taki jak”, „ty czy ja” - bez przecinka
+        return wl in commaBefore && pl !in noCommaAfter
     }
 
     private fun collapse(keys: String): String { val sb = StringBuilder(); for (c in keys) if (sb.isEmpty() || sb.last() != c) sb.append(c); return sb.toString() }
@@ -351,10 +535,24 @@ object Slownik {
     }
 
     private val pairs = HashMap<String, Int>()
+    private fun kontekstSi(w: String, m: Set<String>): String? {
+        val p = prev?.lowercase(); if (p.isNullOrEmpty() || w.length < 2) return null
+        fun pc(k: String) = synchronized(pairs) { pairs[k] ?: 0 }
+        if (pc("$p $w") > 0) return null   // tak już pisałeś - zostaje
+        var best: String? = null; var bn = 4   // najmniej 5 razy tak pisałeś
+        fun sp(v: String) { if (v == w || v !in m) return; val n = pc("$p $v"); if (n > bn) { bn = n; best = v } }
+        val lit = "aąbcćdeęfghijklłmnńoóprsśtuwyzźż"
+        for (i in 0..w.length) {
+            if (i < w.length) sp(w.removeRange(i, i + 1))   // litera za dużo (minie → mnie)
+            for (c in lit) { sp(w.substring(0, i) + c + w.substring(i)); if (i < w.length && c != w[i]) sp(w.substring(0, i) + c + w.substring(i + 1)) }   // litery brak albo pomylona
+            if (i + 1 < w.length) sp(w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2))   // zamienione miejscami
+        }
+        return best
+    }
     fun learnPair(prev: String?, word: String?) {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return
         val k = prev.lowercase() + " " + word.lowercase()
-        synchronized(pairs) { pairs[k] = (pairs[k] ?: 0) + 1; if (pairs.size > 20000) pairs.remove(pairs.minByOrNull { it.value }!!.key) }
+        synchronized(pairs) { pairs[k] = (pairs[k] ?: 0) + 1; if (pairs.size > 21000) pairs.entries.sortedBy { it.value }.take(1000).map { it.key }.forEach { pairs.remove(it) } }   // pełne - 1000 najrzadszych naraz
     }
     fun learnTriple(prev2: String?, prev: String?, word: String?) {
         if (prev2.isNullOrEmpty() || prev.isNullOrEmpty() || word.isNullOrEmpty()) return
@@ -363,10 +561,21 @@ object Slownik {
 
     // Twoje poprawki: słowo skasowane i wpisane od nowa (kmoputer -> komputer) - następnym razem poprawiane samo
     private val myFix = LinkedHashMap<String, String>()
-    fun learnFix(typo: String, fix: String): Boolean {
+
+    // 🔄 wymiana nauki z drugą klawiaturą Velivo (telefon <-> komputer): pary słów i Twoje poprawki - łączone, nic nie kasowane
+    fun syncPairs(n: Int = 1000): Map<String, Int> = synchronized(pairs) { pairs.entries.sortedByDescending { it.value }.take(n).associate { it.key to it.value } }
+    fun syncFixes(): Map<String, String> = synchronized(myFix) { HashMap(myFix) }
+    fun syncMerge(p: Map<String, Int>, fx: Map<String, String>) {
+        synchronized(pairs) { p.forEach { (k, v) -> if (k.count { it == ' ' } == 1 && (pairs[k] ?: 0) < v) pairs[k] = minOf(v, 1000) } }
+        synchronized(myFix) { fx.forEach { (k, v) -> if (k.length in 2..40 && v.length in 2..40) myFix.putIfAbsent(k, v) } }
+    }
+    fun learnFix(typo: String, fix: String, prev: String? = null): Boolean {
         if (typo.length < 3 || fix.length < 2 || !typo.all { it.isLetter() } || !fix.all { it.isLetter() }) return false
         val t = typo.lowercase(); val f = fix.lowercase(); val m = main
-        if (t == f || m == null || t in m || edits(t, f) > max(1, min(2, t.length / 3))) return false
+        // dobre słowo przepisane na inne podobne (miło -> miało po „być”) - zapamiętane z poprzednim słowem: następnym razem w tym miejscu poprawi samo
+        if (t != f && !prev.isNullOrEmpty() && prev.all { it.isLetter() } && (m?.contains(t) == true || full?.known(t) == true) && edits(t, f) <= 2) {
+            synchronized(myFix) { myFix[prev.lowercase() + " " + t] = f; if (myFix.size > 2000) myFix.remove(myFix.keys.first()) }; return true }
+        if (t == f || m == null || t in m || full?.known(t) == true || edits(t, f) > max(1, min(2, t.length / 3))) return false
         synchronized(myFix) { myFix[t] = f; if (myFix.size > 2000) myFix.remove(myFix.keys.first()) }
         return true
     }
@@ -381,25 +590,87 @@ object Slownik {
         return d[a.length][b.length]
     }
 
-    // całe zdania: często powtarzane (co najmniej 2 razy) podsuwane nad propozycjami
+    // 💬 frazy: zdanie napisane co najmniej 2 razy - za pierwszym razem tylko skrót (bez treści), więc jednorazowe wiadomości nie zostają w telefonie;
+    // nieużywane słabną (co 60 dni o połowę) i znikają; Moje frazy (dodane ręcznie, także „skrót = fraza”) zostają zawsze
     private val sentences = HashMap<String, Int>()
+    private val sentDay = HashMap<String, Int>()
+    private val seenOnce = LinkedHashMap<Int, Int>()
+    private val ownPhrases = LinkedHashMap<String, String>()   // fraza -> skrót („” bez skrótu)
+    @Volatile var phrasesOn = true
+    var today: () -> Int = { (System.currentTimeMillis() / 86_400_000L).toInt() }
     fun learnSentence(text0: String?) {
         val text = text0?.trim() ?: return
-        if (text.length < 8 || text.length > 200 || text.count { it == ' ' } < 2) return
-        synchronized(sentences) { sentences[text] = (sentences[text] ?: 0) + 1; if (sentences.size > 500) sentences.remove(sentences.minByOrNull { it.value }!!.key) }
+        if (!phrasesOn || text.length < 8 || text.length > 120 || text.count { it == ' ' } < 2) return
+        val d = today(); val h = text.lowercase().hashCode()
+        synchronized(sentences) {
+            sentences[text]?.let { sentences[text] = min(it + 1, 1000); sentDay[text] = d; return }
+            if (seenOnce.remove(h) == null) { seenOnce[h] = d; if (seenOnce.size > 1000) seenOnce.remove(seenOnce.keys.first()); return }
+            sentences[text] = 2; sentDay[text] = d
+            if (sentences.size > 500) sentences.minByOrNull { it.value }!!.key.let { sentences.remove(it); sentDay.remove(it) }
+        }
     }
+    // reszta frazy do zaczętego zdania (od 4 znaków): Moje frazy przed wyuczonymi, częstsze wyżej
     fun sentenceRest(prefix0: String?): String? {
         val prefix = prefix0?.trimStart() ?: return null
-        if (prefix.length < 4) return null
-        return synchronized(sentences) {
-            sentences.filter { it.value >= 2 && it.key.length > prefix.length + 2 && it.key.startsWith(prefix, true) }.maxByOrNull { it.value }?.key?.substring(prefix.length)
+        if (!phrasesOn || prefix.length < 4) return null
+        synchronized(sentences) {
+            ownPhrases.keys.firstOrNull { it.length > prefix.length + 2 && it.startsWith(prefix, true) }?.let { return it.substring(prefix.length) }
+            return sentences.filter { it.value >= 2 && it.key.length > prefix.length + 2 && it.key.startsWith(prefix, true) }.maxByOrNull { it.value }?.key?.substring(prefix.length)
         }
+    }
+    // wstawiona z paska: wyuczona fraza odświeżona (nie wygasa, póki używana)
+    fun usedPhrase(t: String) = synchronized(sentences) { sentences[t]?.let { sentences[t] = min(it + 1, 1000); sentDay[t] = today() } }
+    // skrót z Moich fraz (adr -> cały adres)
+    fun phraseFor(short: String): String? = if (!phrasesOn || short.length < 2) null else synchronized(sentences) { ownPhrases.entries.firstOrNull { it.value.equals(short, true) }?.key }
+    // przegląd i edycja: jedna fraza w linii, „skrót = fraza” dla skrótu; skasowana linia - fraza zapomniana, nowa - Moja fraza
+    fun phraseLines(): List<String> = synchronized(sentences) { ownPhrases.map { (f, k) -> if (k.isEmpty()) f else "$k = $f" } + sentences.entries.sortedByDescending { it.value }.map { it.key }.filter { it !in ownPhrases } }
+    fun setPhrases(lines: List<String>) = synchronized(sentences) {
+        val keepL = HashSet<String>(); val own = LinkedHashMap<String, String>()
+        for (l0 in lines) { val l = l0.trim(); if (l.isEmpty()) continue
+            val i = l.indexOf(" = "); val k = if (i in 1..15 && !l.substring(0, i).contains(' ')) l.substring(0, i) else ""; val f = if (k.isEmpty()) l else l.substring(i + 3).trim()
+            if (f.length < 2 || f.length > 500 || f.contains('\t')) continue
+            if (k.isEmpty() && f in sentences) keepL.add(f) else own[f] = k }
+        sentences.keys.retainAll(keepL); sentDay.keys.retainAll(keepL); ownPhrases.clear(); ownPhrases.putAll(own)
+    }
+    // wygasanie: nieużywana fraza co 60 dni traci połowę, poniżej 2 - zapomniana; skróty jednorazowych zdań po 30 dniach
+    fun decayPhrases() = synchronized(sentences) {
+        val d = today()
+        for (k in sentences.keys.toList()) { val age = d - (sentDay[k] ?: d.also { sentDay[k] = it }); if (age < 60) continue
+            val n = sentences[k]!! shr (age / 60); if (n < 2) { sentences.remove(k); sentDay.remove(k) } else { sentences[k] = n; sentDay[k] = d - age % 60 } }
+        seenOnce.entries.removeAll { d - it.value > 30 }
     }
 
     private fun pairCount(k: String) = synchronized(pairs) { pairs[k] ?: 0 }
+
+    // kontekst z Twojego pisania: po tym słowie zwykle piszesz inne, bardzo podobne (to pewni -> to pewnie) - po co najmniej 3 razach
+    private val zbyt = setOf("mała", "duża", "droga", "długa", "krótka", "gruba", "cienka", "ciężka", "lekka", "wysoka", "niska", "szeroka", "wąska", "ciepła", "zimna", "gorąca", "młoda", "stara", "wolna", "szybka", "głośna", "cicha", "jasna", "ciemna", "słaba", "mocna", "tania", "bogata", "biedna", "daleka", "bliska", "późna", "wczesna", "ostra", "słodka", "kwaśna", "pełna", "pusta", "trudna", "łatwa", "dobra", "zła", "ładna", "brzydka", "mądra", "głupia", "grzeczna", "miła", "chuda", "wielka")   // „za mała” = zbyt mała - bez zmiany
+    private val narz = setOf("za", "pod", "nad", "przed", "z", "ze", "między", "pomiędzy", "przede", "nade", "pode", "poza", "zza")
+    fun contextFix(prev: String?, word: String, keep: Collection<String>? = null): String? {
+        if (prev.isNullOrEmpty() || word.length < 3 || !word.all { it.isLetter() }) return null
+        val p = prev.lowercase(); val w = word.lowercase()
+        if (keep != null && w in keep) return null
+        synchronized(myFix) { myFix["$p $w"] }?.let { return cap(word, it) }   // Twoja poprawka w tym miejscu zdania
+        // 📐 gramatyka a/ą (słowo bez polskiej litery): po „za, pod, nad, przed, z, między…” narzędnik (za kanapa → za kanapą), po słowie na „ą” zgoda (taką moja → taką moją)
+        if (w.length >= 3 && w.last() == 'a' && pairCount("$p $w") < 2 && (p in narz && !(p == "za" && w in zbyt) || p.length >= 3 && p.last() == 'ą' && p != "są")) {
+            val wa = w.dropLast(1) + "ą"
+            if (main?.contains(wa) == true || full?.known(wa) == true) return cap(word, wa)
+        }
+        if (pairCount("$p $w") > 0) return null
+        // poprawne słowo nigdy nie zmieniane z nawyku („Velivo klawiatura” → „klawiaturą” - obie formy dobre); tylko literówka - po 3 razach tej samej pary
+        if (main?.contains(w) == true || full?.known(w) == true) return null
+        var best: String? = null; var bn = 2
+        synchronized(pairs) {
+            for ((k, n) in pairs) {
+                if (n <= bn || !k.startsWith("$p ")) continue
+                val c = k.substring(p.length + 1); if (c == w || c.contains(' ')) continue
+                if (dist(fold(w), fold(c), 3) <= 2) { best = c; bn = n }
+            }
+        }
+        return best?.let { cap(word, it) }
+    }
     private fun following(ctx: String): List<Map.Entry<String, Int>> {
         val k = "$ctx "
-        return synchronized(pairs) { pairs.entries.filter { it.key.startsWith(k) && it.key.indexOf(' ', k.length) < 0 && it.value >= 2 }.sortedByDescending { it.value }.map { java.util.AbstractMap.SimpleEntry(it.key, it.value) } }
+        return synchronized(pairs) { pairs.entries.filter { it.key.startsWith(k) && it.key.indexOf(' ', k.length) < 0 }.sortedByDescending { it.value }.map { java.util.AbstractMap.SimpleEntry(it.key, it.value) } }
     }
 
     // następne słowo: najpierw po dwóch poprzednich (zwrot), potem po jednym; plus cały zwrot, gdy pisany często
@@ -415,8 +686,9 @@ object Slownik {
             val phrase = arrayListOf(res[0]); var a = p; var b = res[0]
             for (i in 0 until 4) {
                 val nx = following("$a $b").firstOrNull() ?: break
-                if (nx.value < 3) break
-                val w = nx.key.substring(nx.key.lastIndexOf(' ') + 1); phrase.add(w); a = b; b = w
+                if (nx.value < 2) break   // cały zwrot po 2 razach, następne słowo już po pierwszym (jak Gboard)
+                val w = nx.key.substring(nx.key.lastIndexOf(' ') + 1); if (w == p || w == p2 || w in phrase) break   // zwrot nie zawija się w kółko
+                phrase.add(w); a = b; b = w
             }
             if (phrase.size >= 2) res.add(0, phrase.joinToString(" "))
         }
@@ -452,7 +724,7 @@ object Slownik {
         synchronized(mine) { mine.forEach { (w, l) -> l.forEach { sh -> lines.add("~" + w + "\t" + sh.joinToString(" ") { String.format(java.util.Locale.ROOT, "%.1f,%.1f", it.x, it.y) }) } } }
         synchronized(pairs) { pairs.forEach { lines.add("=" + it.key + "\t" + it.value) } }
         synchronized(myFix) { myFix.forEach { lines.add(">" + it.key + "\t" + it.value) } }
-        synchronized(sentences) { sentences.forEach { lines.add("*" + it.value + "\t" + it.key) } }
+        synchronized(sentences) { sentences.forEach { lines.add("*" + it.value + "\t" + it.key + "\t" + (sentDay[it.key] ?: today())) }; ownPhrases.forEach { lines.add("&" + it.value + "\t" + it.key) }; seenOnce.forEach { lines.add("#" + it.key + "\t" + it.value) } }
         return lines.joinToString("\n")
     }
 
@@ -466,14 +738,24 @@ object Slownik {
                     if (pts.size != 32) continue
                     synchronized(mine) { val l = mine.getOrPut(t[0]) { ArrayList() }; if (l.size < 3) l.add(pts.toTypedArray()) }
                 }
-                line.startsWith("*") -> { val q = line.substring(1).split('\t'); val sc = q.getOrNull(0)?.toIntOrNull(); if (q.size == 2 && sc != null && q[1].isNotEmpty()) synchronized(sentences) { sentences[q[1]] = sc } }
-                line.startsWith(">") -> { val q = line.substring(1).split('\t'); if (q.size == 2 && q[0].isNotEmpty() && q[1].isNotEmpty()) synchronized(myFix) { myFix[q[0]] = q[1] } }
-                line.startsWith("=") -> { val q = line.substring(1).split('\t'); val pc = q.getOrNull(1)?.toIntOrNull(); if (q.size == 2 && pc != null) synchronized(pairs) { pairs[q[0]] = pc } }
+                // dawne zapisy: zdania użyte raz nie są wczytywane (bez treści jednorazowych wiadomości)
+                line.startsWith("*") -> { val q = line.substring(1).split('\t'); val sc = q.getOrNull(0)?.toIntOrNull(); if (q.size in 2..3 && sc != null && sc >= 2 && q[1].length in 8..200) synchronized(sentences) { sentences[q[1]] = sc; sentDay[q[1]] = q.getOrNull(2)?.toIntOrNull() ?: today() } }
+                line.startsWith("&") -> { val q = line.substring(1).split('\t'); if (q.size == 2 && q[1].isNotEmpty()) synchronized(sentences) { ownPhrases[q[1]] = q[0] } }
+                line.startsWith("#") -> { val q = line.substring(1).split('\t'); val h = q.getOrNull(0)?.toIntOrNull(); val d = q.getOrNull(1)?.toIntOrNull(); if (h != null && d != null) synchronized(sentences) { seenOnce[h] = d } }
+                line.startsWith(">") -> { val q = line.substring(1).split('\t'); if (q.size == 2 && q[0].isNotEmpty() && q[1].isNotEmpty()) synchronized(myFix) { if (">" + q[0] !in usuniete) myFix[q[0]] = q[1] } }
+                line.startsWith("=") -> { val q = line.substring(1).split('\t'); val pc = q.getOrNull(1)?.toIntOrNull(); if (q.size == 2 && pc != null) synchronized(pairs) { if ("=" + q[0] !in usuniete) pairs[q[0]] = pc } }
                 else -> { val p = line.split('\t'); val n = p.getOrNull(1)?.toIntOrNull(); if (p.size == 2 && n != null && p[0].isNotEmpty()) learned[p[0]] = n }
             }
         }
     }
 
     // nowy język: nauka zostaje (słowa, pary), słownik główny od nowa
-    fun clearLearned() { synchronized(mine) { mine.clear() }; synchronized(pairs) { pairs.clear() }; synchronized(myFix) { myFix.clear() }; synchronized(sentences) { sentences.clear() } }
+    // 📒 „Czego nauczyła się klawiatura”: poprawki i zwroty do przejrzenia i usunięcia pojedynczo (usunięte nie wracają przy wczytaniu)
+    private val usuniete = HashSet<String>()
+    fun naukaPoprawki(): List<Pair<String, String>> = synchronized(myFix) { myFix.map { it.key to it.value }.sortedBy { it.first } }
+    fun naukaZwroty(): List<Pair<String, Int>> = synchronized(pairs) { pairs.map { it.key to it.value }.sortedByDescending { it.second } }
+    fun zapomnijPoprawke(t: String) { synchronized(myFix) { myFix.remove(t); usuniete.add(">$t") } }
+    fun zapomnijZwrot(k: String) { synchronized(pairs) { pairs.remove(k); usuniete.add("=$k") } }
+    fun zamianaPoprawnego(t: String) = main?.contains(t) == true || full?.known(t) == true   // taka → taką - błąd starej wersji
+    fun clearLearned() { synchronized(mine) { mine.clear() }; synchronized(pairs) { pairs.clear() }; synchronized(myFix) { myFix.clear() }; synchronized(sentences) { sentences.clear(); sentDay.clear(); seenOnce.clear() }; synchronized(recent) { recent.clear() } }
 }

@@ -38,7 +38,7 @@ namespace Velivo
         internal static int NoteDue(string text, DateTime today, string repeat = null)
         {
             // powtarzanie: kolejny termin od daty z tresci co N dni / miesiecy / lat (17.10 + co 7 dni -> 24.10, 31.10...)
-            int every = 0; char unit = 'd';
+            int every; char unit = 'd';
             if (!string.IsNullOrEmpty(repeat) && repeat.Length > 1 && int.TryParse(repeat.Substring(0, repeat.Length - 1), out every) && every > 0) unit = repeat[repeat.Length - 1]; else every = 0;
             Func<DateTime, DateTime> next = dt => unit == 'm' ? dt.AddMonths(every) : unit == 'y' ? dt.AddYears(every) : dt.AddDays(every);
             if (string.IsNullOrEmpty(text)) return 0;
@@ -134,8 +134,13 @@ namespace Velivo
             return string.Join("\n", lines);
         }
 
+        bool _notesObce;   // 🧩 karteczki pokazuje inny program Velivo na tym komputerze - nową tworzy on na prośbę stąd (zapis stąd skasowałby tamte)
+        static readonly System.Threading.EventWaitHandle NoteNowa = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Karteczka");
+        bool _noteSlucha;
         void LoadNotes()
         {
+            if (!(Wariant.MaKarty || Wariant.Klawiatura) || !VelivoData.Jeden("karteczki")) { _notesObce = true; return; }   // karteczki pokazuje przeglądarka (albo sama Klawiatura) - Odtwarzacz i inne tylko proszą
+            if (!_noteSlucha) { _noteSlucha = true; new System.Threading.Thread(() => { while (true) { NoteNowa.WaitOne(); var k = VelivoWspolne.Get("karteczka-nowa") ?? ""; Dispatcher.BeginInvoke(new Action(() => NewNote(k))); } }) { IsBackground = true, Name = "Velivo karteczki" }.Start(); }   // prośby innych programów Velivo
             try { if (File.Exists(NotesFile)) _notes.AddRange(ParseNotes(File.ReadAllText(NotesFile))); } catch (IOException) { }
             foreach (var n in _notes.ToList()) ShowNote(n);
         }
@@ -152,6 +157,7 @@ namespace Velivo
 
         void SaveNotes()
         {
+            if (_notesObce) return;
             try
             {
                 Directory.CreateDirectory(DataDir);
@@ -163,6 +169,8 @@ namespace Velivo
 
         void NewNote(string kind)
         {
+            if (_notesObce && (Wariant.MaKarty || Wariant.Klawiatura) && VelivoData.Jeden("karteczki")) { _notesObce = false; LoadNotes(); }   // tamten program zamknięty - przejmujemy
+            if (_notesObce) { VelivoWspolne.Put("karteczka-nowa", kind); NoteNowa.Set(); return; }   // karteczki prowadzi inny program Velivo - on ją tworzy
             var k = NoteKind(kind);
             var wa = SystemParameters.WorkArea;
             int i = _notes.Count % 8;
@@ -216,7 +224,7 @@ namespace Velivo
             foreach (var b in new[] { open, dock, pin, paint, add, del }) btns.Children.Add(b);
             var head = new DockPanel { Height = 30, Background = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0)), Cursor = Cursors.SizeAll };
             // 🔁 powtarzanie terminu (obok ikony karteczki): jednorazowo, co tydzien, co 2 tygodnie, co miesiac, co rok albo wlasny odstep
-            var rep = headBtn("", ""); rep.Content = new TextBlock { Text = "\uE8EE", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)) };   // ikona powtarzania jak w Windows (emoji 🔁 bylo nieczytelne) rep.HorizontalAlignment = HorizontalAlignment.Left; rep.Margin = new Thickness(6, 0, 0, 0);
+            var rep = headBtn("", ""); rep.Content = new TextBlock { Text = "\uE8EE", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)) }; rep.HorizontalAlignment = HorizontalAlignment.Left; rep.Margin = new Thickness(6, 0, 0, 0);   // ikona powtarzania jak w Windows (emoji 🔁 bylo nieczytelne)
             Func<string, string> repName = r => string.IsNullOrEmpty(r) ? L.T("jednorazowo") : r == "7d" ? L.T("co tydzień") : r == "14d" ? L.T("co 2 tygodnie") : r == "1m" ? L.T("co miesiąc") : r == "1y" ? L.T("co rok")
                 : r.EndsWith("d") ? string.Format(L.T("co {0} dni"), r.TrimEnd('d')) : r.EndsWith("m") ? string.Format(L.T("co {0} mies."), r.TrimEnd('m')) : string.Format(L.T("co {0} lat(a)"), r.TrimEnd('y'));
             Action repInfoUpd = () => { };   // napis "powtarza sie… nastepny termin" na dole karteczki (ustawiany nizej)

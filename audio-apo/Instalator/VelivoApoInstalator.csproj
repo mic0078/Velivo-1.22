@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 🎚 silnik dźwięku Velivo: wpięcie / usunięcie filtra (APO) w głośnikach i słuchawkach Windows -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoApoInstalator</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel. Autorski silnik dźwięku Velivo Sonic.</Copyright>
+    <RootNamespace>VelivoApo</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>x64</PlatformTarget>   <!-- 64 bity: rejestr usługi dźwięku Windows (bez przekierowania WOW6432Node) i wgląd w audiodg.exe -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using NAudio.Wave;
+using Vosk;
+
+namespace VelivoAsystent
+{
+    // 🎤 mikrofon i rozpoznawanie mowy na komputerze (Vosk, bez chmury). Stany: czeka (w tle tylko wykrywanie słowa „Velivo”),
+    // słucha (polecenie po Spacji / kliknięciu / słowie „Velivo”, do 7 s), uczy (nagranie słowa do wzoru). Model pobierany raz (PL ~50 MB, EN ~40 MB).
+    static class Mowa
+    {
+        internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "Asystent");
+        internal enum Stan { Czeka, Slucha, Uczy }
+        internal static Stan Teraz { get; private set; } = Stan.Czeka;
+        internal static bool WTle;   // nasłuch słowa „Velivo” w tle (ustawienie)
+        internal static event Action<string, string> Uslyszal;   // polecenie (słowa poleceń) i pełny tekst (tytuł filmu, nazwa kanału); puste = nic nie zrozumiał
+        internal static event Action<string> Czesciowo;   // to, co słyszy w trakcie
+        internal static event Action Obudzony;   // wykryto „Velivo”
+        internal static event Action<float[][]> Nagranie;   // nauka: jedno nagranie słowa (null = za krótkie / za długie)
+        internal static event Action<string> Info;   // stan modelu i mikrofonu słowami
+        internal static event Action Zmiana;
+
+        static WaveInEvent mik; static Model model; static VoskRecognizer rec, recPelny; static bool modelLaduje; static string zebrane = "", zebranePelne = "";
+        static DateTime koniecSluchania, ostatniGlos, ciszaPoBudzeniu; static bool mowil;
+        static readonly object blok = new object();
+
+        static string Url => Jezyk.En ? "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" : "https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip";
+        static string FolderModelu => Path.Combine(Folder, Jezyk.En ? "model-en" : "model-pl");
+        internal static bool ModelJest => model != null;
+
+        // słowa poleceń - model szuka tylko ich (lepsza trafność niż pełna mowa); nieznane słowa model pomija
+        static readonly string[] SlowaPl = "kanał telewizja telewizję tv tvn tvp polsat puść jeden dwa trzy cztery pięć sześć pierwszy drugi trzeci czwarty piąty szósty poczta pocztę maila mail internet strona cukier cukru glukoza glukozy film filmy filmów kino muzyka muzykę rozmowy komunikator czytaj przeczytaj ekran narrator starszy nowszy pokaż ostatni list do wideo pauza pauzę dalej następny poprzedni głośniej ciszej zatrzymaj co leci która godzina jaki dzień data dzisiaj powtórz wolniej szybciej teraz lupa lupę przypomnienia zadzwoń pomoc pomocy ustawienia włącz otwórz wyłącz zamknij komputer stop tak nie jaki jaką mam konto skrzynka inne".Split(' ');
+        static readonly string[] SlowaEn = "older newer show last call video to pause resume continue next previous louder quieter what's on time date today repeat slower faster narrator channel tv play one two three four five six first second third fourth fifth sixth mail email internet browser sugar glucose movie movies film music chats messenger read screen magnifier reminders call help settings open turn off shut down computer stop yes no what is my account inbox other".Split(' ');
+
+        internal static void Start()
+        {
+            Slowo.Wczytaj();
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
+            Task.Run(Laduj);
+        }
+
+        internal static void UstawWTle(bool on)
+        {
+            WTle = on;
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Asystent")) r.SetValue("wtle", on ? "1" : "0"); } catch (Exception) { }
+            Mikrofon();
+        }
+
+        // model: z dysku, a gdy go nie ma - raz pobrany (komunikat z postępem w oknie); błąd mówi słowami, co zrobić
+        static async Task Laduj()
+        {
+            if (modelLaduje) return; modelLaduje = true;
+            try
+            {
+                Vosk.Vosk.SetLogLevel(-1);
+                var dir = FolderModelu;
+                if (!Directory.Exists(Path.Combine(dir, "am")))
+                {
+                    Info?.Invoke(Tr("Pobieram model mowy (raz, ok. 50 MB)…"));
+                    Directory.CreateDirectory(Folder);
+                    var zip = Path.Combine(Folder, "model.zip.part");
+                    System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+                    using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(20) })
+                    using (var odp = await h.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+                    {
+                        odp.EnsureSuccessStatusCode();
+                        long cal = odp.Content.Headers.ContentLength ?? 0, ile = 0; int ostP = -1;
+                        using (var z = await odp.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (var f = File.Create(zip))
+                        {
+                            var buf = new byte[81920]; int n;
+                            while ((n = await z.ReadAsync(buf, 0, buf.Length).ConfigureAwait(false)) > 0)
+                            {
+                                f.Write(buf, 0, n); ile += n;
+                                int p = cal > 0 ? (int)(ile * 100 / cal) : -1;
+                                if (p != ostP && p % 5 == 0) { ostP = p; Info?.Invoke(Tr("Pobieram model mowy: ") + p + " %"); }
+                            }
+                        }
+                    }
+                    var tmp = dir + ".tmp";
+                    if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+                    System.IO.Compression.ZipFile.ExtractToDirectory(zip, tmp);
+                    File.Delete(zip);
+                    var wew = Directory.GetDirectories(tmp);   // w archiwum jeden folder z modelem
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                    Directory.Move(wew.Length == 1 ? wew[0] : tmp, dir);
+                    if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+                }
+                Info?.Invoke(Tr("Wczytuję model mowy…"));
+                var m = new Model(dir);
+                lock (blok) model = m;
+                Info?.Invoke(null);
+                Mikrofon();
+            }
+            catch (Exception ex) { Info?.Invoke(Tr("Model mowy niedostępny: ") + ex.Message + Tr(" – sprawdź internet i uruchom Asystenta ponownie.")); }
+            finally { modelLaduje = false; }
+        }
+
+        // mikrofon otwarty tylko, gdy potrzebny: nasłuch w tle (gdy są wzory słowa), słuchanie polecenia albo nauka
+        // mikrofon nigdy nie jest zamykany z wątku, który odbiera z niego dźwięk, ani pod blokadą, której ten wątek potrzebuje
+        // (tak nauka stawała po 2 nagraniach - zamknięcie czekało na wątek mikrofonu, a ten na blokadę); stary mikrofon zamyka wątek z puli
+        static void Mikrofon()
+        {
+            WaveInEvent stary = null;
+            lock (blok)
+            {
+                bool trzeba = Teraz != Stan.Czeka || (WTle && Slowo.Gotowe);
+                if (trzeba && mik == null)
+                {
+                    WaveInEvent w = null;
+                    try
+                    {
+                        w = new WaveInEvent { WaveFormat = new WaveFormat(Slowo.Hz, 16, 1), BufferMilliseconds = 50 };
+                        w.DataAvailable += (s, e) => { if (ReferenceEquals(w, mik)) Dane(e.Buffer, e.BytesRecorded); };   // dane z zamykanego mikrofonu pomijane
+                        w.RecordingStopped += (s, e) => { if (e.Exception != null) Info?.Invoke(Tr("Mikrofon przestał działać: ") + e.Exception.Message); };
+                        mik = w; w.StartRecording();
+                    }
+                    catch (Exception ex) { mik = null; stary = w; Info?.Invoke(Tr("Brak mikrofonu: ") + ex.Message + Tr(" – podłącz mikrofon i zezwól na niego w Ustawieniach Windows (Prywatność → Mikrofon).")); }
+                }
+                else if (!trzeba && mik != null) { stary = mik; mik = null; }
+            }
+            if (stary != null) Task.Run(() => { try { stary.StopRecording(); } catch (Exception) { } try { stary.Dispose(); } catch (Exception) { } });
+        }
+
+        internal static void Sluchaj()
+        {
+            if (model == null) { Info?.Invoke(modelLaduje ? Tr("Chwila – model mowy jeszcze się wczytuje.") : Tr("Model mowy niedostępny – uruchom Asystenta ponownie.")); return; }
+            lock (blok)
+            {
+                rec?.Dispose(); recPelny?.Dispose(); zebrane = ""; zebranePelne = "";
+                recPelny = new VoskRecognizer(model, Slowo.Hz);   // pełny słownik - tytuły i nazwy kanałów spoza słów poleceń
+                rec = new VoskRecognizer(model, Slowo.Hz, "[\"" + string.Join("\", \"", Jezyk.En ? SlowaEn : SlowaPl) + "\", \"[unk]\"]");   // każde słowo osobno - dowolna kolejność
+                koniecSluchania = DateTime.UtcNow.AddSeconds(7); mowil = false; ostatniGlos = DateTime.UtcNow;
+                Teraz = Stan.Slucha;
+            }
+            Mikrofon(); Zmiana?.Invoke();
+        }
+
+        internal static void NowyJezyk()
+        {
+            Stop();
+            lock (blok) { model?.Dispose(); model = null; }
+            Task.Run(Laduj);
+        }
+
+        internal static void Ucz() { lock (blok) { Teraz = Stan.Uczy; Seg.Clear(); wSeg = false; } Mikrofon(); Zmiana?.Invoke(); }
+
+        internal static void Stop()
+        {
+            lock (blok) { Teraz = Stan.Czeka; rec?.Dispose(); rec = null; recPelny?.Dispose(); recPelny = null; }
+            Mikrofon(); Zmiana?.Invoke();
+        }
+
+        // 🔊 odcinki z głosem: poziom ramki 10 ms względem szumu tła (śledzonego powoli); głos = 10 dB nad tłem
+        static double tlo = -60; static bool wSeg, segPoCiszy; static int cisza, ciszaPrzed;
+        static readonly List<short> Seg = new List<short>(), Przed = new List<short>();
+
+        static void Dane(byte[] b, int n)
+        {
+            var p = new short[n / 2]; Buffer.BlockCopy(b, 0, p, 0, p.Length * 2);
+            Stan st; lock (blok) st = Teraz;
+            if (st == Stan.Slucha) { Polecenie(b, n, p); return; }
+            for (int i = 0; i + 160 <= p.Length; i += 160)
+            {
+                double s = 0; for (int k = 0; k < 160; k++) s += p[i + k] * (double)p[i + k];
+                double db = 10 * Math.Log10(s / 160 / (32768.0 * 32768) + 1e-12);
+                bool glos = db > tlo + 10 && db > -55;
+                tlo = db < tlo ? db : tlo + 0.01;   // tło: w dół od razu, w górę powoli (mowa go nie podnosi)
+                var ramka = new short[160]; Array.Copy(p, i, ramka, 0, 160);
+                if (glos)
+                {
+                    if (!wSeg) { wSeg = true; segPoCiszy = ciszaPrzed >= 50; Seg.Clear(); Seg.AddRange(Przed); }   // słowo po co najmniej 0,5 s ciszy - nie wycięte z ciągłej mowy (telewizor)
+                    Seg.AddRange(ramka); cisza = 0; ciszaPrzed = 0;
+                }
+                else if (++ciszaPrzed > 0 && wSeg)
+                {
+                    Seg.AddRange(ramka);
+                    if (++cisza >= 30) { wSeg = false; Odcinek(Seg.ToArray(), st); }   // 0,3 s ciszy = koniec słowa
+                }
+                Przed.AddRange(ramka); if (Przed.Count > 1600) Przed.RemoveRange(0, Przed.Count - 1600);   // 0,1 s przed głosem
+                if (wSeg && Seg.Count > Slowo.Hz * 2) { wSeg = false; if (st == Stan.Uczy) { Dziennik("nauka: dłużej niż 2 s – szum albo kilka słów"); Nagranie?.Invoke(null); } }   // > 2 s to nie jedno słowo
+            }
+        }
+
+        static void Odcinek(short[] seg, Stan st)
+        {
+            double dl = seg.Length / (double)Slowo.Hz;
+            if (st == Stan.Uczy)
+            {
+                lock (blok) { if (Teraz != Stan.Uczy) return; Teraz = Stan.Czeka; }   // jedno nagranie na jedno „Nagraj”
+                Mikrofon();
+                Dziennik("nauka: nagranie " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s" + (dl < 0.35 ? " – za krótkie" : ""));
+                Nagranie?.Invoke(dl < 0.35 ? null : Slowo.Cechy(seg));
+                return;
+            }
+            if (dl < 0.35 || !Slowo.Gotowe || !segPoCiszy) return;
+            Task.Run(() =>   // porównanie poza wątkiem mikrofonu
+            {
+                var c = Slowo.Cechy(seg); if (c == null) return;
+                double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu;
+                if (budzi) ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10);   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo)
+                Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
+                if (budzi) Obudzony?.Invoke();
+            });
+        }
+
+        // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
+        static void Polecenie(byte[] b, int n, short[] p)
+        {
+            string tekst = null, pelny = null; bool koniec = false;
+            lock (blok)
+            {
+                if (rec == null) return;
+                double s = 0; foreach (var v in p) s += v * (double)v;
+                if (10 * Math.Log10(s / Math.Max(1, p.Length) / (32768.0 * 32768) + 1e-12) > tlo + 10) { mowil = true; ostatniGlos = DateTime.UtcNow; }
+                if (rec.AcceptWaveform(b, n)) zebrane = (zebrane + " " + Tekst(rec.Result())).Trim();
+                if (recPelny.AcceptWaveform(b, n)) zebranePelne = (zebranePelne + " " + Tekst(recPelny.Result())).Trim();
+                else { var cz = (zebranePelne + " " + Tekst(recPelny.PartialResult(), "partial")).Trim(); if (cz.Length > 0) Czesciowo?.Invoke(cz); }
+                if (DateTime.UtcNow > koniecSluchania || (mowil && (DateTime.UtcNow - ostatniGlos).TotalSeconds > 1.2))
+                {
+                    tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
+                    rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
+                }
+            }
+            if (koniec) { Mikrofon(); Zmiana?.Invoke(); Uslyszal?.Invoke(tekst, pelny); }
+        }
+
+        static string Tekst(string json, string klucz = "text")
+        {
+            var m = Regex.Match(json ?? "", "\"" + klucz + "\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? Regex.Replace(m.Groups[1].Value.Replace("[unk]", ""), @"\s+", " ").Trim() : "";
+        }
+
+        static string Tr(string s) => Jezyk.T(s);
+
+        // 📓 dziennik.log w folderze Asystenta (do 200 KB): odległości słowa od wzoru - żeby przy „nie reaguje” wiedzieć, czy słyszy i jak blisko jest
+        internal static void Dziennik(string t)
+        {
+            try
+            {
+                var f = Path.Combine(Folder, "dziennik.log"); Directory.CreateDirectory(Folder);
+                if (File.Exists(f) && new FileInfo(f).Length > 200_000) File.Delete(f);
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + t + Environment.NewLine);
+            }
+            catch (Exception) { }
+        }
+    }
+}

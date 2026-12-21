@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -15,6 +15,18 @@ namespace Velivo
     // Wlasne okno w stylu Velivo, ktore nie zabiera fokusu - znaki ida do pola, w ktorym sie pisze (SendInput).
     public partial class MainWindow
     {
+        // ⌨ nauka po slowie: caly slownik (szyfrowany) zapisywany w tle i najwyzej raz na 3 s - wczesniej po kazdej spacji w watku okna (przyciecia)
+        static System.Windows.Threading.DispatcherTimer _swSaveTimer;
+        static void SwSaveSoon()
+        {
+            if (_swSaveTimer == null)
+            {
+                _swSaveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _swSaveTimer.Tick += (s, e) => { _swSaveTimer.Stop(); System.Threading.Tasks.Task.Run(() => { lock (_swLearned) SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn); }); };
+            }
+            if (!_swSaveTimer.IsEnabled) _swSaveTimer.Start();
+        }
+
         [StructLayout(LayoutKind.Sequential)] struct KeybdData { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
         [StructLayout(LayoutKind.Sequential)] struct MouseData { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }   // tylko na rozmiar unii
         [StructLayout(LayoutKind.Explicit)] struct InputUnion { [FieldOffset(0)] public KeybdData Kb; [FieldOffset(0)] public MouseData Ms; }
@@ -97,7 +109,18 @@ namespace Velivo
                     }
                     try { File.Delete(Path.Combine(DataDir, "klawiatura-slowa.txt")); } catch (Exception) { }   // dawny jawny plik - nauka od nowa, juz zaszyfrowana
                     var own = new HashSet<string>(); var learned = SwipeTyping.LoadLearned(SwipeFile, own);
-                    SwipeTyping.Load(words);
+                    SwipeTyping.Load(words); SwipeTyping.Lang = lang;
+                    SwipeTyping.Foreign = null;
+                    if (lang == "pl") try { var en = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("slowa-en.txt", StringComparison.Ordinal)); if (en != null) using (var st = asm.GetManifestResourceStream(en)) using (var rd = new StreamReader(st, System.Text.Encoding.UTF8)) { var fs = new HashSet<string>(); string l; while ((l = rd.ReadLine()) != null) if (l.Length > 2) fs.Add(l.Trim()); SwipeTyping.Foreign = fs; } } catch (Exception ex) { App.LogError(ex); }   // angielskie słowa przy pisaniu po polsku - bez poprawiania
+                    // 📖 pełny słownik polski (Hunspell sjp.pl) - każda odmiana; wczytywany w tle po liście częstych słów (klawiatura działa od razu)
+                    SwipeTyping.Full = null;
+                    if (lang == "pl")
+                        try
+                        {
+                            Stream Gz(string n) => new System.IO.Compression.GZipStream(asm.GetManifestResourceStream(asm.GetManifestResourceNames().First(x => x.EndsWith(n, StringComparison.Ordinal))), System.IO.Compression.CompressionMode.Decompress);
+                            using (var a = new StreamReader(Gz("hunspell-pl.aff.gz"), System.Text.Encoding.UTF8)) using (var d = new StreamReader(Gz("hunspell-pl.dic.gz"), System.Text.Encoding.UTF8)) SwipeTyping.Full = Hunspell.Load(a, d);
+                        }
+                        catch (Exception ex) { App.LogError(ex); }
                     // dawniej do Mojego slownika trafialy tez literowki (zolw, zzolw) - pisanie przeciagnieciem je podsuwalo: usuwamy je
                     var mine = new HashSet<string>((GetPref("klawiatura-bez-korekty") ?? "").Split('|').Where(x => x.Length > 0));   // dodane recznie / cofniete poprawki - zawsze zostaja
                     // bledna pisownia (napewno, niewiem) - usuwana zawsze, takze dodana recznie / cofnieta
@@ -246,8 +269,29 @@ namespace Velivo
                 var autoIt = new System.Windows.Forms.ToolStripMenuItem(L.T("Otwieraj samą po kliknięciu w pole tekstowe")) { Checked = _kbdAuto, ToolTipText = L.T("Jak klawiatura dotykowa Windows: klik w pole do pisania w dowolnym programie pokazuje klawiaturę Velivo") };
                 autoIt.Click += (s, e) => { _kbdAuto = !_kbdAuto; autoIt.Checked = _kbdAuto; Application.Current?.Dispatcher.BeginInvoke(new Action(() => SetPref("klawiatura-sama", _kbdAuto ? "1" : "0"))); };
                 menu.Items.Add(autoIt);
-                menu.Items.Add(L.T("✕ Zamknij klawiaturę"), null, (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(CloseKeyboardFully)));
+                var korIt = new System.Windows.Forms.ToolStripMenuItem(L.T("✍ Poprawiaj pisanie zwykłą klawiaturą"));   // autokorekta przy pisaniu klawiaturą komputera - także przy zamkniętym oknie klawiatury
+                menu.Opening += (s, e) => korIt.Checked = GetPref("klawiatura-korekta") != "0";
+                korIt.Click += (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => { bool on = GetPref("klawiatura-korekta") == "0"; SetPref("klawiatura-korekta", on ? "1" : "0"); if (!on) _physCorrect = null; else _physApplyS?.Invoke(); }));
+                menu.Items.Add(korIt);
+                var podIt = new System.Windows.Forms.ToolStripMenuItem(L.T("💬 Podpowiedzi przy kursorze (Tab – wstaw)")) { ToolTipText = L.T("Mały pasek pod kursorem w każdym programie: następne słowo ze zwrotu i reszta często pisanego zdania – także przy zamkniętym oknie klawiatury") };
+                menu.Opening += (s, e) => podIt.Checked = PodOn;
+                podIt.Click += (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => { SetPref("klawiatura-podpowiedzi", PodOn ? "0" : "1"); if (!PodOn) PodHide(); }));
+                menu.Items.Add(podIt);
+                var naukaIt = new System.Windows.Forms.ToolStripMenuItem(L.T("📒 Czego nauczyła się klawiatura…"));
+                naukaIt.Click += (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => (Application.Current?.MainWindow as MainWindow)?.KlawiaturaNaukaOkno()));
+                menu.Items.Add(naukaIt);
+                if (Wariant.Klawiatura)
+                {   // ⌨ Velivo Klawiatura: start z Windows i zakończenie programu (to jedyna ikona tego programu)
+                    var auto = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj z Windows")) { CheckOnClick = true };
+                    menu.Opening += (s, e) => auto.Checked = ReadAutostart() >= 0;
+                    auto.Click += (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => WriteAutostart(auto.Checked, 10)));
+                    menu.Items.Add(auto);
+                    menu.Items.Add(L.T("✕ Zamknij ") + "Velivo Klawiatura", null, (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => { CloseKeyboardFully(); (Application.Current?.MainWindow as MainWindow)?.ExitFromTray(); })));
+                }
+                else menu.Items.Add(L.T("✕ Zamknij klawiaturę"), null, (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(CloseKeyboardFully)));
                 _kbdTray.ContextMenuStrip = menu;
+                // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu
+                CentrumZasobnik.Podlacz(_kbdTray);
                 Application.Current.Exit += (s, e) => { try { _kbdTray.Visible = false; _kbdTray.Dispose(); } catch (Exception) { } };
             }
             catch (Exception ex) { App.LogError(ex); }
@@ -255,9 +299,79 @@ namespace Velivo
 
         // "Zamknij klawiature" z zasobnika: zamyka okno (takze schowane), zdejmuje ikonke i nie otwiera sie sama po kliknieciu
         // w pole - do ponownego otwarcia klawiatury (rolka, skrot, przycisk). Wczesniej przy schowanej klawiaturze nic sie nie dzialo.
+        // ⌨ poprawianie zwykłej klawiatury także bez otwierania okna (Velivo Klawiatura uruchomiona z Windows tylko przy zegarze - dotąd nie poprawiała)
+        static HashSet<string> _noFixBg;
+        internal static void StartPhysBackground()
+        {
+            if (_kbdKoniec) return;
+            LoadSwipeDictionary();   // słownik od razu przy starcie z Windows - bez niego poprawianie w tle nic nie robiło, dopóki nie otwarto okna klawiatury (rolka)
+            if (_physApplyS == null)
+            {
+                _noFixBg = new HashSet<string>((GetPref("klawiatura-bez-korekty") ?? "").Split('|').Where(x => x.Length > 0 && !SwipeTyping.IsMisspelling(x)));
+                var nf = _noFixBg;
+                _physApplyS = () => _physCorrect = GetPref("klawiatura-korekta") != "0" ? (Func<string, string>)(wd => { lock (nf) { SwipeTyping.Prev = _physPrev; try { return SwipeTyping.Complete(wd, nf) ?? SwipeTyping.ContextFix(_physPrev, wd, nf); } finally { SwipeTyping.Prev = null; } } }) : null;
+            }
+            if (_physCorrect == null) _physApplyS();
+            PhysBgHandlers();
+            EnsureSecretTimer(); StartKeyEcho();
+        }
+        // ⌨ bez okna klawiatury (start z Windows, ✕ zamyka okno) działało tylko poprawianie: Ctrl+Spacja nie zapisywał słowa, cofnięta poprawka (⌫)
+        // nie była pamiętana (to samo słowo poprawiane znowu), a pisane słowa nie uczyły podpowiedzi. Teraz to samo co przy otwartym oknie, bez pasków.
+        static string _bgPrev, _bgPrev2;
+        static void PhysBgHandlers()
+        {
+            void NoFix(string w0)
+            {
+                var nf = _noFixBg; if (nf == null) return;
+                lock (nf) { if (nf.Add(w0)) SetPref("klawiatura-bez-korekty", string.Join("|", nf.Skip(Math.Max(0, nf.Count - 500)))); }
+            }
+            _physAddWord = nw =>
+            {
+                var lw = (nw ?? "").Trim().ToLowerInvariant(); if (lw.Length < 2 || !lw.All(char.IsLetter) || SwipeTyping.IsMisspelling(lw)) return;
+                NoFix(lw);
+                lock (_swLearned) { _swOwn.Add(lw); SwipeTyping.AddUserWord(lw); _swLearned[lw] = (_swLearned.TryGetValue(lw, out var c0) ? c0 : 0) + 1; SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn); }
+            };
+            _physUndone = (from, to) => { var lw = (from ?? "").Trim().ToLowerInvariant(); if (lw.Length >= 2 && lw.All(char.IsLetter) && !SwipeTyping.IsMisspelling(lw)) NoFix(lw); };
+            _physFixLearned = (typo, good) => { lock (_swLearned) SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn); };
+            _physPred = (wd, dn) =>
+            {
+                PodShow(wd, dn);   // ⌨ pasek przy kursorze (włącznik w menu klawiatury)
+                // nauka jak przy oknie: częste słowa i kolejność słów (podpowiedzi przy otwartej klawiaturze i na telefonie po synchronizacji)
+                if (!dn || wd == null || !SwipeTyping.Loaded || _physSecret) return;
+                foreach (var part in wd.Split(' '))
+                {
+                    var lw = part.ToLowerInvariant(); if (lw.Length < 2) continue;
+                    SwipeTyping.LearnPair(_bgPrev, lw); SwipeTyping.LearnTriple(_bgPrev2, _bgPrev, lw); _bgPrev2 = _bgPrev; _bgPrev = lw;
+                    lock (_swLearned) { _swLearned[lw] = (_swLearned.TryGetValue(lw, out var n) ? n : 0) + 1; SwSaveSoon(); }
+                }
+            };
+        }
+        static void EnsureSecretTimer()
+        {
+            if (_kbdSecretTm != null) return;
+            _physSecret = true;
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; _kbdSecretTm = t;
+            bool secretBusy = false;
+            t.Tick += async (s, e) =>
+            {
+                if (_kbd == null) { var fg0 = GetForegroundWindow(); if (fg0 != IntPtr.Zero) _kbdTarget = fg0; }   // okno klawiatury zamknięte - pole hasła sprawdzane w oknie, w którym się pisze
+                if (Environment.TickCount64 - _pLast > 20000 && Environment.TickCount64 - _tapLast > 20000) { _physStale = true; return; }
+                if (secretBusy) return;
+                secretBusy = true;
+                bool r;
+                try { GetWindowThreadProcessId(_kbdTarget, out var pid); r = pid == (uint)Environment.ProcessId ? SecretField() : await System.Threading.Tasks.Task.Run(SecretField); }
+                catch (Exception) { r = true; }
+                finally { secretBusy = false; }
+                _physSecret = r; _physStale = false;
+            };   // przerwa: bez sprawdzania (oszczednosc), pierwsze litery po niej nie gina
+            t.Start();
+        }
+        static Action _physApplyS;   // włącza / wyłącza poprawianie wg ustawienia (z okna klawiatury)
+        static bool _kbdKoniec; static System.Windows.Threading.DispatcherTimer _kbdSecretTm;   // „Zamknij klawiaturę” z zasobnika - koniec także poprawiania; ✕ w oknie - poprawianie zwykłej klawiatury działa dalej
         static void CloseKeyboardFully()
         {
-            _kbdUserHid = true;
+            _kbdUserHid = true; _kbdKoniec = true;
+            try { _kbdSecretTm?.Stop(); } catch (Exception) { } _kbdSecretTm = null; StopKeyEcho();
             try { _kbd?.Close(); } catch (Exception) { }
             try { if (_kbdTray != null) { _kbdTray.Visible = false; _kbdTray.Dispose(); } } catch (Exception) { }
             _kbdTray = null;
@@ -267,6 +381,7 @@ namespace Velivo
         internal static volatile bool _kbdUserHid;   // schowana przyciskiem: dziala w tle (poprawki przy pisaniu), klik w pole jej nie wyciaga   // klawiatura sama po kliknieciu w pole tekstowe (domyslnie wylaczone)
         internal static void StartGlobalKeyboardHook()
         {
+            if (!(Wariant.Pelne || Wariant.Klawiatura) || !VelivoData.Jeden("klawiatura")) return;   // 🧩 klawiatura: pełne Velivo albo Velivo Klawiatura - działa w jednym (pierwszym), dwa = podwójne poprawki
             _kbdAuto = GetPref("klawiatura-sama") == "1";
             EnsureKbdTray();
             if (_hookStarted) return;
@@ -287,8 +402,11 @@ namespace Velivo
                 }
                 else if (code >= 0 && (int)wp == 0x0202 && _kbdAuto)   // WM_LBUTTONUP: klik w pole tekstowe innego programu - klawiatura sama
                 {
-                    var pt = Marshal.PtrToStructure<PointStruct>(lp);
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if ((_kbd == null || !_kbd.IsVisible) && !_kbdUserHid) CheckForeignField(pt, true); }));
+                    var pt = Marshal.PtrToStructure<PointStruct>(lp); var hw0 = WindowFromPoint(pt); var top0 = hw0 == IntPtr.Zero ? IntPtr.Zero : GetAncestor(hw0, 2);
+                    uint now = (uint)Environment.TickCount;
+                    bool dbl = now - _lUpAt <= GetDoubleClickTime() && Math.Abs(pt.X - _lUpPt.X) <= 8 && Math.Abs(pt.Y - _lUpPt.Y) <= 8;   // drugi klik dwukliku = otwieranie (ikona, plik, program), nie pisanie
+                    _lUpAt = now; _lUpPt = pt;
+                    if (!dbl && top0 != IntPtr.Zero) Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if ((_kbd == null || !_kbd.IsVisible) && !_kbdUserHid) CheckForeignField(pt, true, top0); }));
                 }
                 else if (code >= 0 && (int)wp == 0x0208)   // WM_MBUTTONUP - puszczona przed czasem: bez wymuszania
                     Application.Current?.Dispatcher.BeginInvoke(new Action(() => _holdTimer.Stop()));
@@ -314,21 +432,27 @@ namespace Velivo
             th.Start();
         }
 
-        static void CheckForeignField(PointStruct pt, bool auto = false)
+        static uint _lUpAt; static PointStruct _lUpPt;
+        [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+
+        // auto: klawiatura sama - tylko pole w oknie, w które naprawdę kliknięto (clickTop), z kursorem tekstu (fokus), poza listami (zmiana nazwy ikony/pliku)
+        static void CheckForeignField(PointStruct pt, bool auto = false, IntPtr clickTop = default)
         {
             var hw = WindowFromPoint(pt);
             if (hw == IntPtr.Zero) return;
             GetWindowThreadProcessId(hw, out var pid);
             if (pid == (uint)Environment.ProcessId) return;   // wlasne okna i strony - obsluzone w Velivo
             var top = GetAncestor(hw, 2);   // GA_ROOT
+            if (auto && top != clickTop) return;   // po kliknięciu pod kursorem jest już inne okno (uruchomiony program) - nie jego pole
+            bool tenSam() { var h = WindowFromPoint(pt); return h != IntPtr.Zero && GetAncestor(h, 2) == clickTop; }
             System.Threading.Tasks.Task.Run(() =>
             {
                 try
                 {
-                    // programy na Chromium / WebView2 (WhatsApp, Discord, aplikacja Claude) buduja drzewo dostepnosci dopiero
+                    // programy na Chromium / WebView2 (WhatsApp, Discord) buduja drzewo dostepnosci dopiero
                     // przy pierwszym pytaniu - jesli za pierwszym razem nie ma pola, pytamy jeszcze raz chwile pozniej
                     var el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y)));
-                    if (el == null) { System.Threading.Thread.Sleep(250); el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y))); }
+                    if (el == null) { System.Threading.Thread.Sleep(250); if (auto && !tenSam()) return; el = FindEditable(System.Windows.Automation.AutomationElement.FromPoint(new Point(pt.X, pt.Y))); }
                     if (el == null && !auto)
                     {   // do zgloszenia: w jakim programie i na czym kliknieto, gdy pola nie rozpoznano
                         try
@@ -340,11 +464,27 @@ namespace Velivo
                         return;
                     }
                     if (el == null) return;   // klik poza polem do pisania - bez klawiatury
+                    if (auto && (!tenSam() || !el.Current.HasKeyboardFocus || WLiscie(el))) return;   // pole bez kursora tekstu albo zmiana nazwy w Eksploratorze/na pulpicie - bez klawiatury
                     try { el.SetFocus(); } catch (Exception) { }
                     Application.Current?.Dispatcher.BeginInvoke(new Action(() => { SetForegroundWindow(top); ShowScreenKeyboard(top); }));
                 }
                 catch (Exception) { }   // program bez dostepnosci - bez klawiatury
             });
+        }
+
+        // pole zmiany nazwy w liście / drzewie (ikona na pulpicie, plik w Eksploratorze: powolny drugi klik w nazwę)
+        static bool WLiscie(System.Windows.Automation.AutomationElement el)
+        {
+            var fw = el.Current.FrameworkId;
+            if (fw != "Win32" && fw != "DirectUI") return false;   // tylko pola okien Windows (Eksplorator, pulpit) - pola stron (Chromium) w elementach listy działają dalej
+            var walker = System.Windows.Automation.TreeWalker.RawViewWalker;
+            for (int i = 0; i < 4 && (el = walker.GetParent(el)) != null; i++)
+            {
+                var ct = el.Current.ControlType;
+                if (ct == System.Windows.Automation.ControlType.ListItem || ct == System.Windows.Automation.ControlType.TreeItem || ct == System.Windows.Automation.ControlType.DataItem || ct == System.Windows.Automation.ControlType.List || ct == System.Windows.Automation.ControlType.Tree) return true;
+                if (ct == System.Windows.Automation.ControlType.Window) break;
+            }
+            return false;
         }
 
         // pole do pisania pod kursorem albo jego rodzic (w polu wiadomosci pod myszka bywa tekst / akapit, a polem jest element wyzej)
@@ -385,10 +525,26 @@ namespace Velivo
             if (_keyHook != IntPtr.Zero || _keyThread != 0) return;
             _keyProc = (code, wp, lp) =>
             {
+                if (code >= 0)
+                {
+                    int vk0 = Marshal.ReadInt32(lp), sc0 = Marshal.ReadInt32(lp, 4), fl0 = Marshal.ReadInt32(lp, 8); var ex0 = Marshal.ReadIntPtr(lp, 16);
+                    bool down0 = (int)wp == 0x100 || (int)wp == 0x104, inj0 = (fl0 & 0x10) != 0;
+                    // ⏱ klawisz dotarł tu spóźniony (wątek klawiatury był zajęty liczeniem poprawki): Windows po czasie oczekiwania przepuszcza go sam i ignoruje naszą
+                    //    odpowiedź - wstrzymany i wysłany jeszcze raz pisał się PODWÓJNIE („zzwariowała”, „chchleba”, właściciel 2026-11-27); spóźniony idzie tylko raz, bez poprawiania
+                    if (!inj0 && unchecked((uint)Environment.TickCount - (uint)Marshal.ReadInt32(lp, 12)) > 250)
+                    {
+                        if (down0) { _pWord = ""; _pFixFrom = _pFixTo = null; if (Environment.TickCount64 - _spoznLog > 60000) { _spoznLog = Environment.TickCount64; App.LogInfo("Klawiatura: klawisz spóźniony – przepuszczony raz, bez poprawki"); } }
+                        return CallNextHookEx(_keyHook, code, wp, lp);
+                    }
+                    if (inj0 && ex0 == InjMark) { if (down0) { bool koniec; lock (_injBuf) koniec = --_injLeft <= 0; if (koniec) InjFlush(); } return CallNextHookEx(_keyHook, code, wp, lp); }
+                    bool czeka; lock (_injBuf) czeka = _injLeft > 0 && Environment.TickCount64 - _injAt < 400;
+                    if (!inj0 && czeka) { lock (_injBuf) _injBuf.Add((vk0, sc0, fl0, !down0)); return (IntPtr)1; }   // poprawka jeszcze idzie - Twój klawisz po niej
+                    if (!czeka) { bool zalegle; lock (_injBuf) zalegle = _injLeft > 0 || _injBuf.Count > 0; if (zalegle) InjFlush(); }   // poprawka zgubiona - nic nie czeka dłużej niż 0,4 s
+                }
                 if (code >= 0 && ((int)wp == 0x100 || (int)wp == 0x104))   // WM_KEYDOWN / WM_SYSKEYDOWN
                 {
                     int vk = Marshal.ReadInt32(lp), flags = Marshal.ReadInt32(lp, 8);
-                    if ((flags & 0x10) == 0)   // bez znakow wyslanych przez sama klawiature Velivo
+                    if ((flags & 0x10) == 0 || Marshal.ReadIntPtr(lp, 16) == InjReplay)   // bez znakow wyslanych przez sama klawiature Velivo (Twoj wstrzymany klawisz - liczony jak zwykly)
                     {
                         var f = _onPhysKey; if (f != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => f(vk)));
                         bool swallow = false;
@@ -413,6 +569,7 @@ namespace Velivo
         // Klik myszy, inny klawisz albo przerwa > 4 s = nowe slowo (nie wiemy, gdzie jest kursor). Pole hasla - nic.
         static volatile Func<string, string> _physCorrect;      // null = wylaczona (klawiatura zamknieta / korekta wylaczona)
         static volatile bool _physSecret = true;
+        static volatile string _physPrev;   // poprzednie slowo przy zwyklym pisaniu - do poprawek z kontekstu
         static volatile bool _physStale;   // po dluzszej przerwie pole nie jest jeszcze sprawdzone (do 0,3 s): slowa liczymy, ale niczego nie zmieniamy
         static volatile bool _physPause;   // okienko "Dodaj słowo" - wpisujesz nowe slowo, bez poprawiania                // pole hasla (sprawdzane przez klawiature co 0,3 s); na start - bezpiecznie
         static Action<string, string> _physNotify, _physUndone; static Action<string> _physAsk; static Action<string, bool> _physPred;
@@ -437,7 +594,22 @@ namespace Velivo
         }
         static long _tapLast;   // ostatnie klikniecie klawisza ekranowego
         static string _pWord = "", _pFixFrom, _pFixTo, _pPrevWord, _pPrevWord2; static bool _pPrevSpace; static long _pLast; static char _pPrev; static bool _pCap;
-        static void Inject(IEnumerable<KbdInput> ins) { var a = ins.ToArray(); if (a.Length > 0) SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(KbdInput))); }
+        // ⌨ szybkie pisanie: poprawka (kasowanie + nowe słowo) jest znakowana; klawisze, które wciśniesz, zanim cała przejdzie, czekają i idą zaraz po niej -
+        // wcześniej Windows wstawiał je przed poprawką i kasowanie zjadało Twoje nowe litery („litery uciekają”)
+        static readonly IntPtr InjMark = (IntPtr)0x56454C31, InjReplay = (IntPtr)0x56454C32;   // „VEL1” poprawka, „VEL2” Twój wstrzymany klawisz
+        static int _injLeft; static long _injAt, _spoznLog; static readonly List<(int Vk, int Sc, int Fl, bool Up)> _injBuf = new List<(int, int, int, bool)>();
+        static void Inject(IEnumerable<KbdInput> ins)
+        {
+            var a = ins.ToArray(); if (a.Length == 0) return;
+            for (int i = 0; i < a.Length; i++) a[i].U.Kb.Extra = InjMark;
+            lock (_injBuf) { _injLeft += a.Count(x => (x.U.Kb.Flags & KeyUp) == 0); _injAt = Environment.TickCount64; }
+            if (SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(KbdInput))) == 0) lock (_injBuf) _injLeft = 0;
+        }
+        static void InjFlush()
+        {
+            KbdInput[] r; lock (_injBuf) { _injLeft = 0; if (_injBuf.Count == 0) return; r = _injBuf.Select(k => new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = (ushort)k.Vk, Scan = (ushort)k.Sc, Flags = (uint)((k.Fl & 1) != 0 ? KeyExt : 0) | (k.Up ? KeyUp : 0), Extra = InjReplay } } }).ToArray(); _injBuf.Clear(); }
+            SendInput((uint)r.Length, r, Marshal.SizeOf(typeof(KbdInput)));
+        }
         static IEnumerable<KbdInput> KeyIn(ushort vk, char ch)
         {
             uint fl = vk == 0 ? KeyUnicode : ExtOf(vk); ushort sc = vk == 0 ? ch : (ushort)0;
@@ -459,19 +631,47 @@ namespace Velivo
         }
         static bool _pAfterComma;
         static bool _pZeAuto, _pZeComma;   // "że" wstawione od razu (myślę ze -> że); "mną", "sobą"... dalej - wraca "ze"
+        static string _pNoFix;   // cofnięta właśnie poprawka (⌫) - to słowo po spacji zostaje, jak wpisano (zapis na stałe idzie osobno)
         static string _pRetype;   // slowo skasowane ⌫ zaraz po wpisaniu - wpisane od nowa uczy poprawki (kmoputer -> komputer)
         static Action<string, string> _physFixLearned;
         static Action<string> _physAddWord;   // Ctrl+Spacja: slowo do Mojego slownika
         static void PhysReset() { _sent.Clear(); _pRetype = null; _pWord = ""; _pFixFrom = _pFixTo = null; _pCap = false; _pPrev = '\0'; _pPrevWord = _pPrevWord2 = null; _pPrevSpace = false; _pZeAuto = false; }
         static void PhysPred(string word, bool done) { var p = _physPred; if (p != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => p(word, done))); }   // pasek propozycji (watek okna)
+        // tylko sledzenie slowa i Ctrl+Spacja (bez zadnych poprawek) - gdy autokorekta jest wylaczona
+        static bool PhysLearnOnly(int vk)
+        {
+            if (vk == 0x10 || vk == 0x11 || vk == 0x12 || vk >= 0xA0 && vk <= 0xA5 || vk == 0x14) return false;
+            bool sh = GetAsyncKeyState(0x10) < 0, ctrl = GetAsyncKeyState(0x11) < 0, alt = GetAsyncKeyState(0x12) < 0;
+            if (vk >= 0x41 && vk <= 0x5A && (!ctrl && !alt || ctrl && alt))
+            {
+                char c = (char)(vk + 32);
+                if (ctrl && alt) { var i = "acelnoszx".IndexOf(c); if (i < 0) { _pWord = ""; return false; } c = "ąćęłńóśżź"[i]; }
+                _pWord += c; return false;
+            }
+            if (vk == 0x08 && !ctrl) { if (_pWord.Length > 0) _pWord = _pWord.Substring(0, _pWord.Length - 1); return false; }
+            var nw = _pWord; _pWord = "";
+            if (vk != 0x20 || !ctrl || alt || sh || nw.Length < 2 || SwipeTyping.IsKnown(nw)) return false;
+            var ins = new List<KbdInput>();
+            bool lc = GetAsyncKeyState(0xA2) < 0, rc = GetAsyncKeyState(0xA3) < 0;
+            if (lc) ins.Add(new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = 0xA2, Flags = KeyUp } } });
+            if (rc) ins.Add(new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = 0xA3, Flags = KeyUp | KeyExt } } });
+            ins.AddRange(TextIn(" "));
+            if (lc) ins.Add(new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = 0xA2 } } });
+            if (rc) ins.Add(new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = 0xA3, Flags = KeyExt } } });
+            Inject(ins);
+            var aw = _physAddWord; if (aw != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => aw(nw)));
+            return true;
+        }
         static bool PhysKey(int vk)
         {
             var corr = _physCorrect; _tapLast = Environment.TickCount64;   // pisanie trwa - sprawdzanie pola hasla aktywne
+            if (corr == null && _physAddWord != null && !(_physSecret && !_physStale) && !_physPause) return PhysLearnOnly(vk);   // korekta wylaczona: Ctrl+Spacja dalej dodaje slowo do Mojego slownika
             if (corr == null || _physSecret && !_physStale || _physPause) { PhysReset(); return false; }
             if (vk == 0x10 || vk == 0x11 || vk == 0x12 || vk >= 0xA0 && vk <= 0xA5 || vk == 0x14) return false;   // same modyfikatory - bez zmian
             bool afterComma = _pAfterComma; _pAfterComma = false;   // przecinek tuz za slowem - nastepna litera dostaje spacje przed soba
             long now = Environment.TickCount64; if (now - _pLast > 60000) PhysReset(); _pLast = now;
             bool sh = GetAsyncKeyState(0x10) < 0, ctrl = GetAsyncKeyState(0x11) < 0, alt = GetAsyncKeyState(0x12) < 0, caps = (GetKeyState(0x14) & 1) != 0;
+            if (PodKey(vk, ctrl, alt, sh)) return true;   // ⌨ Tab przy pasku podpowiedzi przy kursorze
             if (vk == 0x08 && ctrl && !alt)
             {   // Ctrl+Backspace (lewy albo prawy): usun slowo przed kursorem - takze w programach, ktore tego nie umieja
                 var del = new List<KbdInput>();
@@ -493,7 +693,7 @@ namespace Velivo
                 {   // cofniecie poprawki: znak i poprawione slowo -> to, co wpisano
                     string from = _pFixFrom, to = _pFixTo; _pFixFrom = _pFixTo = null;
                     Inject(Enumerable.Range(0, to.Length + 1).SelectMany(_ => KeyIn(0x08, '\0')).Concat(TextIn(from)));
-                    _pWord = from; var u = _physUndone; if (u != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => u(from, to)));
+                    _pWord = from; _pNoFix = from.ToLowerInvariant(); var u = _physUndone; if (u != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => u(from, to)));
                     return true;
                 }
                 if (_pWord.Length == 0 && _pRetype == null && _pPrev == ' ' && _pPrevSpace && !string.IsNullOrEmpty(_pPrevWord))
@@ -521,7 +721,11 @@ namespace Velivo
             }
             bool autoSp = _pAutoSpace; _pAutoSpace = false;
             char sep = vk == 0x20 ? ' ' : vk == 0x0D ? '\n' : vk == 0xBE && !sh ? '.' : vk == 0xBC && !sh ? ',' : vk == 0x31 && sh ? '!' : vk == 0xBF && sh ? '?' : vk == 0xBA ? (sh ? ':' : ';') : vk == 0xBD && !sh ? '-' : '\0';
-            if (vk == 0x20 && ctrl && !alt && !sh && _sentRest == null && !_physStale && _pWord.Length >= 2 && _pWord.All(char.IsLetter) && !SwipeTyping.IsKnown(_pWord))
+            if (vk == 0x20 && ctrl && !alt && !sh && _sentRest == null && _pWord.Length >= 2 && _pWord.All(char.IsLetter) && SwipeTyping.IsKnown(_pWord))
+            {   // Ctrl+Spacja przy słowie, które już jest w słowniku - bez dodawania, ale ze słowem wyjaśnienia (wcześniej cisza: „nie zawsze działa”)
+                var kw = _pWord; Application.Current?.Dispatcher.BeginInvoke(new Action(() => PodMsg("„" + kw + "”" + L.T(" jest już w słowniku"))));
+            }
+            if (vk == 0x20 && ctrl && !alt && !sh && _pWord.Length >= 2 && _pWord.All(char.IsLetter) && !SwipeTyping.IsKnown(_pWord))
             {   // Ctrl+Spacja po nowym slowie (spoza slownika): do Mojego slownika i spacja
                 var nw = _pWord; var ins = new List<KbdInput>();
                 bool lc = GetAsyncKeyState(0xA2) < 0, rc = GetAsyncKeyState(0xA3) < 0;
@@ -532,7 +736,8 @@ namespace Velivo
                 if (rc) ins.Add(new KbdInput { Type = 1, U = new InputUnion { Kb = new KeybdData { Vk = 0xA3, Flags = KeyExt } } });
                 Inject(ins);
                 SentAdd(nw, ' ', false, null, true); var pw = _pPrevWord; PhysAfterInsert(nw, pw); _pAutoSpace = false; _pPrev = ' ';
-                var aw = _physAddWord; if (aw != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => aw(nw)));
+                bool stale = _physStale;   // po przerwie w pisaniu pole nie jest jeszcze sprawdzone - sprawdzam teraz, żeby nie zapisać hasła
+                var aw = _physAddWord; if (aw != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (stale && SecretField()) return; aw(nw); PodMsg(L.T("➕ Dodano do słownika: ") + nw); }));
                 PhysPred(null, false); return true;
             }
             if (vk == 0x20 && ctrl && !alt && !sh && _sentRest != null)
@@ -551,8 +756,8 @@ namespace Velivo
                 return true;
             }
             if (sep == '\0' || ctrl || alt) { PhysReset(); PhysPred(null, false); return false; }
-            if (_pWord.Length == 0 && ",.!?:;".IndexOf(sep) >= 0 && (autoSp || _pPrev == ' ' && _pPrevSpace && !string.IsNullOrEmpty(_pPrevWord)) && !_physStale)
-            {   // znak przylega do slowa: "kot ." -> "kot." (po slowie z paska tez spacja za nim: "kot, ")
+            if (_pWord.Length == 0 && ",.!?:;".IndexOf(sep) >= 0 && (autoSp || _pPrev == ' ' && _pPrevSpace && !string.IsNullOrEmpty(_pPrevWord)) && (!_physStale || !_physSecret && Environment.TickCount64 - _pLast < 300000))
+            {   // znak przylega do slowa (też po przerwie do 5 min w zwykłym polu - „rozumiesz ?” po namyśle -> „rozumiesz?”): "kot ." -> "kot." (po slowie z paska tez spacja za nim: "kot, ")
                 Inject(KeyIn(0x08, '\0').Concat(TextIn(autoSp ? sep + " " : sep.ToString()))); SentAdd(null, sep, false, null, true);
                 _pPrev = autoSp ? ' ' : sep; _pCap = (autoSp || sep == '?' || sep == '!') && ".!?".IndexOf(sep) >= 0; _pAfterComma = (sep == ',' || sep == '?' || sep == '!') && !autoSp; _pPrevWord = _pPrevWord2 = null; _pPrevSpace = false;
                 PhysPred(null, false); return true;
@@ -568,13 +773,36 @@ namespace Velivo
             if (ze != null) prevW = "że";
             _pPrevWord2 = sep == ' ' ? prevW : null;
             if (_physStale) { SentAdd(word, sep, false, null, false); PhysPred(null, false); return false; }   // pierwsza chwila po przerwie: slowo zapamietane (przecinek przed nastepnym), bez poprawek i nauki
+            if (word == "i" && SwipeTyping.Lang == "en" && !_physStale) { SentAdd("I", sep, false, null, true); PhysPred(null, false); Inject(KeyIn(0x08, '\0').Concat(TextIn("I" + sep))); return true; }   // 🇬🇧 i -> I
             if (word.Length < 2 && ze == null && !zeBack && !(sep == ' ' && SwipeTyping.NeedsComma(word, prevW))) { SentAdd(word, sep, false, null, true); PhysPred(null, false); return false; }
-            var fix = word.Length >= 2 ? corr(word) : null;
+            _physPrev = prevSpace ? prevW : null;   // kontekst: poprzednie slowo (to pewni -> to pewnie)
+            var fix = word.Length >= 2 && word.ToLowerInvariant() != _pNoFix ? corr(word) : null;
+            // podświetlona podpowiedź przy kursorze = ta sama litera bez polskich znaków (trafiac → trafiać): spacja ją wstawia - to, co podświetlone, ma się stać
+            if (fix == null && sep == ' ' && word.ToLowerInvariant() != _pNoFix && _podSug is { Count: > 0 } ps && !_podDone && string.Equals(_podWord, word, StringComparison.OrdinalIgnoreCase)
+                && !ps[0].Equals(word, StringComparison.OrdinalIgnoreCase) && SwipeTyping.Fold(ps[0]) == SwipeTyping.Fold(word)
+                && !SwipeTyping.InMain(word) && !(SwipeTyping.Full is Hunspell fh && fh.Known(word.ToLowerInvariant())))   // poprawne słowo (kanapa) nie staje się inną odmianą (kanapą) - tylko słowo bez polskich znaków, którego nie ma (trafiac)
+                fix = char.IsUpper(word[0]) ? char.ToUpper(ps[0][0]) + ps[0].Substring(1) : ps[0];
             bool zeNow = false;
             if (fix == null && sep == ' ' && prevSpace) { fix = SwipeTyping.ZeNow(word, prevW); zeNow = fix != null; }   // myślę ze -> myślę, że
-            if (retyped != null && SwipeTyping.LearnFix(retyped, fix ?? word)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
+            if (retyped != null && SwipeTyping.LearnFix(retyped, fix ?? word, prevSpace ? prevW : null)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
             var fin = fix ?? word; if (sep == ' ') _pPrevWord = fin;
+            // dwa slowa pisane razem (na prawdę -> naprawdę, z resztą -> zresztą) - od razu, jak na telefonie
+            var jp = prevSpace && ze == null && !zeBack && !string.IsNullOrEmpty(prevW) ? SwipeTyping.JoinPair(prevW, fin) : null;
+            if (jp != null)
+            {
+                if (sep == ' ') _pPrevWord = jp;
+                SentAdd(fin, sep, false, null, true); PhysPred(sep == ' ' ? jp : null, true);
+                Inject(Enumerable.Range(0, prevW.Length + 1 + word.Length).SelectMany(_ => KeyIn(0x08, '\0')).Concat(TextIn(jp + sep)));
+                return true;
+            }
             bool comma = sep == ' ' && prevSpace && SwipeTyping.NeedsComma(fin, prevW);   // wiem że -> wiem, że
+            // dom w którym -> dom, w którym (przecinek przed przyimkiem)
+            if (!comma && sep == ' ' && prevSpace && ze == null && !zeBack && jp == null && SwipeTyping.PrepKtory(fin, prevW, prevW2))
+            {
+                SentAdd(fin, sep, false, null, true); PhysPred(fin, true);
+                Inject(Enumerable.Range(0, word.Length + 1 + prevW.Length + 1).SelectMany(_ => KeyIn(0x08, '\0')).Concat(TextIn(", " + prevW + " " + fin + sep)));
+                return true;
+            }
             SentAdd(fin, sep, comma, zeBack ? "ze" : ze, true);
             _pZeAuto = zeNow; _pZeComma = comma;
             PhysPred(sep == ' ' ? fin : null, true);   // po spacji - inne formy skonczonego slowa
@@ -691,7 +919,7 @@ namespace Velivo
                 {
                     _swLearned[lw] = (_swLearned.TryGetValue(lw, out var n) ? n : 0) + 1;
                     if (lw != "ze" && !SwipeTyping.IsKnown(lw) && !SwipeTyping.IsTypo(lw)) askAdd(wd);   // nowe slowo - najpierw pytamy (literowki znanego slowa wcale)
-                    SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn);
+                    SwSaveSoon();
                 }
             };
             // autokorekta (przycisk w naglowku, domyslnie wlaczona): po spacji / Enterze / znaku slowo spoza slownika -> poprawione,
@@ -706,11 +934,12 @@ namespace Velivo
                 if (added0) SetPref("klawiatura-bez-korekty", string.Join("|", noFix.Skip(Math.Max(0, noFix.Count - 500))));
                 lock (_swLearned) { _swOwn.Add(lw0); SwipeTyping.AddUserWord(lw0); _swLearned[lw0] = (_swLearned.TryGetValue(lw0, out var c0) ? c0 : 0) + 1; SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn); }
             };   // cofniete poprawki - tych slow nie poprawiamy
-            // cofnieta poprawka (⌫): do konca tej sesji bez poprawiania; do Mojego slownika tylko po kliknieciu ➕ (nie kazde dziwne slowo)
+            // cofnieta poprawka (⌫): na stale bez poprawiania; do Mojego slownika tylko po kliknieciu ➕ (nie kazde dziwne slowo)
             Action<string> keepOnce = kw =>
             {
                 var lw1 = (kw ?? "").Trim().ToLowerInvariant(); if (lw1.Length < 2 || !lw1.All(char.IsLetter) || SwipeTyping.IsMisspelling(lw1)) return;
-                lock (noFix) noFix.Add(lw1);
+                bool added1; lock (noFix) added1 = noFix.Add(lw1);
+                if (added1) lock (noFix) SetPref("klawiatura-bez-korekty", string.Join("|", noFix.Skip(Math.Max(0, noFix.Count - 500))));   // na stałe - nie poprawia drugi raz
                 if (!SwipeTyping.IsKnown(lw1)) askAdd(kw.Trim());
             };
             Action<string, string> fixLearned = null;   // ustawiane nizej (pasek komunikatu)
@@ -752,7 +981,7 @@ namespace Velivo
                 string fixedNow = null, origNow = cur; bool zeNowT = false;
                 if (sep && cur.Length >= 2 && autoOn && !SecretField())
                 {
-                    string fix; lock (noFix) fix = SwipeTyping.Complete(cur, noFix);
+                    string fix; lock (noFix) { SwipeTyping.Prev = tPrevSpace ? tPrevWord : null; fix = SwipeTyping.Complete(cur, noFix); SwipeTyping.Prev = null; }   // poprzednie słowo - kontekst poprawki
                     if (fix == null && vk == 0 && ch == ' ' && tPrevSpace) { fix = SwipeTyping.ZeNow(cur, tPrevWord); zeNowT = fix != null; }   // myślę ze -> myślę, że
                     if (fix != null) { for (int k = 0; k < cur.Length; k++) SendKey(0x08, '\0'); foreach (var c2 in fix) SendKey(0, c2); cur = fix; fixedNow = fix; }
                 }
@@ -855,6 +1084,13 @@ namespace Velivo
             Func<MainWindow> mainW = () => Application.Current?.MainWindow as MainWindow;
             Action showMain = () =>
             {
+                if (!Wariant.MaKarty)
+                {   // 🧩 samodzielna Klawiatura (i Odtwarzacz) nie ma przeglądarki - otwiera zainstalowaną: Velivo Przeglądarka, a bez niej pełne Velivo
+                    var exe = new[] { Wariant.PrzegladarkaExe, Wariant.VelivoExe }.FirstOrDefault(System.IO.File.Exists);
+                    if (exe == null) { MessageBox.Show(L.T("Nie znaleziono Velivo Przeglądarki ani Velivo – zainstaluj jedną z nich"), "Velivo"); return; }
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) }); } catch (Exception ex) { App.LogError(ex); }
+                    return;
+                }
                 var mw = mainW(); if (mw == null) return;
                 if (!mw.IsVisible) mw.ShowFromTray(); else { if (mw.WindowState == WindowState.Minimized) mw.WindowState = WindowState.Normal; mw.Activate(); }
             };
@@ -949,7 +1185,7 @@ namespace Velivo
                     if (predDone && !predNext) foreach (var _ in predWord.Split(' ')) _sent.RemoveLast();   // podmienione slowo (slowa) juz w zdaniu
                     { int wi = 0; foreach (var cw in choice.Split(' ')) _sent.Word(cw, wi++ == 0 && comma, false); }
                     var lastW = choice.Split(' ').Last(); tPrevWord = lastW; tPrevSpace = true; lastSent = ' '; capNext = false; PhysAfterInsert(lastW, before);   // kontekst dla nastepnego slowa
-                    foreach (var pw in choice.Split(' ')) learn(pw); cur = "";   // caly zwrot - kazde slowo lastSwipe = null; fixFrom = fixTo = null; lastSent = ' ';
+                    foreach (var pw in choice.Split(' ')) learn(pw); cur = ""; lastSwipe = null; fixFrom = fixTo = null; lastSent = ' ';   // caly zwrot - kazde slowo
                     predShow(null, false);
                 };
                 preds.Add(pb); predRow.Children.Add(pb);
@@ -985,13 +1221,7 @@ namespace Velivo
                 for (int i = 0; i < preds.Count; i++) { bool on = i < list.Count; preds[i].Visibility = on ? Visibility.Visible : Visibility.Hidden; if (on) { preds[i].Content = list[i]; preds[i].DataContext = list[i]; } }
             };
             root.Children.Add(sentB);
-            // Alt+Tab (poprzednie okno) - nad szukaniem i wylaczaniem, na wysokosci paska propozycji (jak Zaznacz wszystko)
-            var altTab = key(ico("\uE8F9", "Alt+Tab"), 104); altTab.Height = 30; altTab.Margin = new Thickness(2, 4, 2, 4); altTab.FontSize = 12;
-            altTab.HorizontalAlignment = HorizontalAlignment.Right; altTab.ToolTip = L.T("Przełączanie okien (Alt+Tab) – wybierz okno kliknięciem albo strzałkami i Enter");
-            altTab.Click += (s, e) => SendCombo(0x11, 0x12, 0x09);   // Ctrl+Alt+Tab: okno przelaczania zostaje otwarte - wybierz klikiem albo strzalkami i Enter
-            var predArea = new Grid(); predArea.Children.Add(predRow); predArea.Children.Add(altTab);
-            Action alignAlt = () => { var off = Math.Max(0, (predArea.ActualWidth - fnRow.ActualWidth) / 2); altTab.Margin = new Thickness(2, 4, off + 2, 4); };   // rowno z prawym brzegiem paska Notes / E-mail
-            fnRow.SizeChanged += (s, e) => alignAlt(); predArea.SizeChanged += (s, e) => alignAlt();
+            var predArea = new Grid(); predArea.Children.Add(predRow);   // Alt+Tab przeniesiony do panelu edycji po prawej
             root.Children.Add(predArea);
             root.Children.Add(fnRow);
             Button shiftB = null, capsB = null, altB = null;
@@ -1054,7 +1284,8 @@ namespace Velivo
             // ✓ autokorekta pisowni (wl./wyl., domyslnie wlaczona) - takze polskie znaki: zolw -> żółw
             var fixB = key(ico("\uE8FB", "abc"), 58); fixB.Height = 28; fixB.FontSize = 12; DockPanel.SetDock(fixB, Dock.Right);
             Action fixShow = () => { bool on = GetPref("klawiatura-korekta") != "0"; fixB.Background = on ? accent : Brushes.Transparent; fixB.ToolTip = on ? L.T("Autokorekta pisowni: włączona – słowo spoza słownika poprawiane po spacji (też polskie znaki: zolw → żółw); ⌫ zaraz po poprawce cofa ją. Kliknij, aby wyłączyć") : L.T("Autokorekta pisowni: wyłączona (kliknij, aby włączyć)"); };
-            Action physApply = () => _physCorrect = GetPref("klawiatura-korekta") != "0" ? (Func<string, string>)(wd => { lock (noFix) return SwipeTyping.Complete(wd, noFix); }) : null;
+            Action physApply = () => _physCorrect = GetPref("klawiatura-korekta") != "0" ? (Func<string, string>)(wd => { lock (noFix) { SwipeTyping.Prev = _physPrev; try { return SwipeTyping.Complete(wd, noFix) ?? SwipeTyping.ContextFix(_physPrev, wd, noFix); } finally { SwipeTyping.Prev = null; } } }) : null;
+            _physApplyS = physApply;   // przełącznik w menu ikony klawiatury (działa też przy zamkniętym oknie)
             fixShow(); fixB.Click += (s, e) => { SetPref("klawiatura-korekta", GetPref("klawiatura-korekta") != "0" ? "0" : "1"); fixShow(); physApply(); };
             head.Children.Add(fixB);
             // 🔈 klik przy pisaniu (wl./wyl., domyslnie wlaczony)
@@ -1214,23 +1445,40 @@ namespace Velivo
                     b.Tag = br; b.Background = br;
                 }
             };
-            // klawiatura numeryczna po prawej (wykorzystuje wolne miejsce obok liter): cyfry, dzialania, Enter
+            // ✍ panel edycji po prawej (zamiast klawiatury numerycznej - cyfry są w górnym rzędzie): zaznaczanie, schowek, cofanie, Alt+Tab, poruszanie po tekście, Zapisz, Szukaj, Enter
             var numPad = new StackPanel { Margin = new Thickness(0, 10, 10, 10), VerticalAlignment = VerticalAlignment.Bottom };
-            // nad cyframi: kopiuj, wklej, cofnij, ponow (Ctrl+C / V / Z / Y w oknie, w ktorym piszesz)
-            // waski pasek "Zaznacz wszystko" (Ctrl+A) nad kopiuj / wklej
-            var selAll = key(ico("\uE8B3", L.T("Zaznacz wszystko")), 196); selAll.Height = 30; selAll.Margin = new Thickness(2, 4, 2, 4); selAll.FontSize = 12;   // 38 px - na wysokosci paska propozycji
-            selAll.ToolTip = L.T("Zaznacz wszystko (Ctrl+A)"); selAll.Click += (s, e) => SendCombo(0x11, 0x41);
-            numPad.Children.Add(selAll);
-            var editRow = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var (g, tip, vk) in new[] { ("\uE8C8", L.T("Kopiuj (Ctrl+C)"), (ushort)0x43), ("\uE77F", L.T("Wklej (Ctrl+V)"), (ushort)0x56), ("\uE7A7", L.T("Cofnij (Ctrl+Z)"), (ushort)0x5A), ("\uE7A6", L.T("Ponów (Ctrl+Y)"), (ushort)0x59) })
-            { var kb2 = key(ico(g, null), 46); kb2.Height = 32; /* jak pasek Notes / E-mail obok */ kb2.ToolTip = tip; var v2 = vk; kb2.Click += (s, e) => SendCombo(0x11, v2); editRow.Children.Add(kb2); }
-            numPad.Children.Add(editRow);
-            foreach (var nr in new[] { "789/", "456*", "123-", "0.,+" })
-            {
-                var nrow = new StackPanel { Orientation = Orientation.Horizontal };
-                foreach (var c0 in nr) { var c = c0; var nb = key(c.ToString(), 46); nb.Click += (s, e) => tap(0, c); nrow.Children.Add(nb); }
-                numPad.Children.Add(nrow);
-            }
+            Func<string, string, object> icoV = (glyph, label) =>
+            {   // ikona nad krótkim podpisem - wąski klawisz
+                var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                sp.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily(glyph.Length == 1 && glyph[0] >= '\uE000' ? "Segoe MDL2 Assets" : "Segoe UI"), FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center });
+                if (label != null) sp.Children.Add(new TextBlock { Text = label, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 0) });
+                return sp;
+            };
+            Action<StackPanel, object, double, string, Action> pk = (row, content, w, tip, act) => { var b = key(content, w); b.ToolTip = tip; b.Click += (s, e) => act(); row.Children.Add(b); };
+            StackPanel R() { var r = new StackPanel { Orientation = Orientation.Horizontal }; numPad.Children.Add(r); return r; }
+            var e1 = R();
+            pk(e1, icoV("\uE8B3", L.T("Zaznacz wszystko")), 96, L.T("Zaznacz wszystko (Ctrl+A)"), () => SendCombo(0x11, 0x41));
+            pk(e1, icoV("⇤⇥", L.T("Zaznacz słowo")), 96, L.T("Zaznacz słowo przy kursorze"), () => { SendCombo(0x11, 0x25); SendCombo(0x11, 0x10, 0x27); });
+            var e2 = R();
+            pk(e2, icoV("\uE8C6", L.T("Wytnij")), 46, L.T("Wytnij (Ctrl+X)"), () => SendCombo(0x11, 0x58));
+            pk(e2, icoV("\uE8C8", L.T("Kopiuj")), 46, L.T("Kopiuj (Ctrl+C)"), () => SendCombo(0x11, 0x43));
+            pk(e2, icoV("\uE77F", L.T("Wklej")), 46, L.T("Wklej (Ctrl+V)"), () => SendCombo(0x11, 0x56));
+            pk(e2, icoV("\uE74D", L.T("Usuń")), 46, L.T("Usuń znak za kursorem albo zaznaczenie (Delete)"), () => tap(0x2E, '\0'));
+            var e3 = R();
+            pk(e3, icoV("\uE7A7", L.T("Cofnij")), 46, L.T("Cofnij (Ctrl+Z)"), () => SendCombo(0x11, 0x5A));
+            pk(e3, icoV("\uE7A6", L.T("Ponów")), 46, L.T("Ponów (Ctrl+Y)"), () => SendCombo(0x11, 0x59));
+            pk(e3, "Esc", 46, L.T("Esc – zamknij okienko / anuluj"), () => tap(0x1B, '\0'));
+            pk(e3, icoV("\uE8F9", "Alt+Tab"), 46, L.T("Przełączanie okien (Alt+Tab) – wybierz okno kliknięciem albo strzałkami i Enter"), () => SendCombo(0x11, 0x12, 0x09));
+            var e4 = R();
+            pk(e4, icoV("⇱", "Home"), 46, L.T("Początek wiersza (Home)"), () => tap(0x24, '\0'));
+            pk(e4, icoV("▲", L.T("Str ↑")), 46, L.T("Strona w górę (Page Up)"), () => tap(0x21, '\0'));
+            pk(e4, icoV("⇲", "End"), 46, L.T("Koniec wiersza (End)"), () => tap(0x23, '\0'));
+            pk(e4, icoV("\uE74E", L.T("Zapisz")), 46, L.T("Zapisz (Ctrl+S)"), () => SendCombo(0x11, 0x53));
+            var e5 = R();
+            pk(e5, "◀", 46, L.T("Kursor w lewo"), () => tap(0x25, '\0'));
+            pk(e5, icoV("▼", L.T("Str ↓")), 46, L.T("Strona w dół (Page Down)"), () => tap(0x22, '\0'));
+            pk(e5, "▶", 46, L.T("Kursor w prawo"), () => tap(0x27, '\0'));
+            pk(e5, icoV("\uE721", L.T("Szukaj")), 46, L.T("Szukaj w tym oknie (Ctrl+F)"), () => SendCombo(0x11, 0x46));
             var numEnter = key("⏎", 196); numEnter.Background = accent; numEnter.Foreground = accentText; numEnter.ToolTip = L.T("Enter – zatwierdź / nowa linia"); numEnter.Click += (s, e) => tap(0x0D, '\0');
             numPad.Children.Add(numEnter);
             numPad.Visibility = GetPref("klawiatura-numeryczna") == "0" ? Visibility.Collapsed : Visibility.Visible;
@@ -1509,22 +1757,8 @@ namespace Velivo
             };
             // zwykla klawiatura: autokorekta w podsluchu (PhysKey); pole hasla sprawdzane co 0,3 s - tam nic nie poprawiamy
             _physSecret = true;
-            var secretTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-            // bez pisania przez 20 s - nie pytamy Windows co 0,3 s (mniej obciazenia, bez przycinek); wtedy bezpiecznie "pole hasla" do pierwszego sprawdzenia
-            bool secretBusy = false;
-            // pole w innym programie: pytanie dostepnosci Windows (UI Automation) w tle - w watku okna potrafilo zatrzymac Velivo na chwile
-            secretTimer.Tick += async (s, e) =>
-            {
-                if (Environment.TickCount64 - _pLast > 20000 && Environment.TickCount64 - _tapLast > 20000) { _physStale = true; return; }
-                if (secretBusy) return;
-                secretBusy = true;
-                bool r;
-                try { GetWindowThreadProcessId(_kbdTarget, out var pid); r = pid == (uint)Environment.ProcessId ? SecretField() : await System.Threading.Tasks.Task.Run(SecretField); }
-                catch (Exception) { r = true; }
-                finally { secretBusy = false; }
-                _physSecret = r; _physStale = false;
-            };   // przerwa: bez sprawdzania (oszczednosc), pierwsze litery po niej nie gina
-            secretTimer.Start();
+            _kbdKoniec = false;
+            EnsureSecretTimer();   // jedno sprawdzanie pól haseł - to samo przy otwartym oknie i w tle
             _physNotify = (from, to) => { ask.Text = L.T("Poprawiono: ") + from + " → " + to + L.T("  (⌫ cofa)"); ask.Visibility = Visibility.Visible; title.Visibility = Visibility.Collapsed; };
             fixLearned = (typo, good) =>
             {   // nowe slowo (imie, nazwa) - do Mojego slownika; znane - tylko zapis poprawki
@@ -1548,7 +1782,13 @@ namespace Velivo
             SwipeTyping.UseCount = wd => { lock (_swLearned) return _swLearned.TryGetValue(wd, out var n) ? n : 0; };
             physApply();
             StartKeyEcho();
-            w.Closed += (s, e) => { _kbd = null; _kbdHwnd = IntPtr.Zero; padTimer.Stop(); secretTimer.Stop(); StopKeyEcho(); };
+            w.Closed += (s, e) =>
+            {
+                _kbd = null; _kbdHwnd = IntPtr.Zero; padTimer.Stop();
+                if (_kbdKoniec) { try { _kbdSecretTm?.Stop(); } catch (Exception) { } _kbdSecretTm = null; StopKeyEcho(); return; }
+                // ✕ zamyka tylko okno: poprawianie zwykłej klawiatury (i pilnowanie pól haseł) działa dalej; bez pasków podpowiedzi okna
+                _onPhysKey = null; _physNotify = null; _physAsk = null; PhysBgHandlers();   // pisanie dalej zapisuje słowa i uczy podpowiedzi
+            };
             _kbd = w; w.Show();
         }
 

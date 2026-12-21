@@ -295,32 +295,49 @@ object Jelly {
     // 🌍 poza domem: adres internetowy zamiast domowego (ustawia biblioteka po sprawdzeniu i zgodzie)
     @Volatile var away = false
     fun base(c: Conf) = if (away && c.net.isNotEmpty()) c.net else c.url
+    // 🏠/🌍 wybór adresu od nowa (każde wczytanie listy i zmiana sieci): w domu - domowy, poza domem - internetowy, gdy wolno
+    fun decide(c: Conf, allowNet: Boolean) { away = !homeReachable(c) && allowNet && c.net.isNotEmpty() }
     // czy serwer odpowiada pod adresem domowym (krótko - w domu od razu)
     fun homeReachable(c: Conf): Boolean = runCatching {
-        val h = URL(base(c) + "/System/Info/Public").openConnection() as HttpURLConnection
+        // zawsze adres domowy (po wyjściu z domu base() wskazywał internet); z kluczem - pod starym adresem domowym może odpowiadać INNY Jellyfin
+        // (np. stary na NUCBOX, a klucz jest z nowego): wtedy 401, więc adres internetowy, który działa
+        val h = URL(c.url + "/System/Info").openConnection() as HttpURLConnection
+        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\"")
         h.connectTimeout = 1500; h.readTimeout = 2500; h.responseCode in 200..299
     }.getOrDefault(false)
-    class Item(val id: String, val name: String, val type: String, val year: Int, val overview: String, val series: String, val ticks: Long, val posTicks: Long, val added: String)
+    class Item(val id: String, val name: String, val type: String, val year: Int, val overview: String, val series: String, val ticks: Long, val posTicks: Long, val added: String, val last: String = "")
 
     fun conf(pw: Passwords): Conf? = runCatching {
         val j = JSONObject(pw.secret("jellyfin") ?: return null)
-        Conf(j.getString("url").trimEnd('/'), j.getString("key"), j.optString("user"), j.optString("net").trimEnd('/'))
+        Conf(norm(j.getString("url")), j.getString("key"), j.optString("user"), norm(j.optString("net")))
     }.getOrNull()
 
-    fun save(pw: Passwords, c: Conf?) = pw.setSecret("jellyfin", c?.let { JSONObject().put("url", it.url.trimEnd('/')).put("key", it.key).put("user", it.user).put("net", it.net.trimEnd('/')).toString() })
+    // adres jak w przeglądarce: bez http:// (dopisywane), z ukośnikiem albo stroną Jellyfin (/web/#/home) na końcu - zostaje sam serwer
+    fun norm(u: String): String {
+        var a = u.trim().substringBefore('#').trimEnd('/')
+        if (a.isEmpty()) return ""
+        if (!a.contains("://")) a = "http://$a"
+        val w = a.indexOf("/web", a.indexOf("://") + 3); if (w > 0) a = a.substring(0, w)
+        return a.trimEnd('/')
+    }
+    fun save(pw: Passwords, c: Conf?) = pw.setSecret("jellyfin", c?.let { JSONObject().put("url", norm(it.url)).put("key", it.key).put("user", it.user).put("net", norm(it.net)).toString() })
 
     fun get(c: Conf, path: String): String {
         val h = URL(base(c) + path).openConnection() as HttpURLConnection
         h.connectTimeout = 15000; h.readTimeout = 30000
-        h.setRequestProperty("X-Emby-Token", c.key)
+        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\"")
         h.setRequestProperty("Accept", "application/json")
+        val code = h.responseCode
+        // 🔎 błąd z kodem i ścieżką (bez klucza) - w komunikacie widać, co serwer odrzucił; 404 dalej jako FileNotFoundException (zapasowe ścieżki)
+        if (code == 404) throw java.io.FileNotFoundException("404 " + path.substringBefore('?'))
+        if (code >= 400) throw java.io.IOException("HTTP " + code + " " + path.substringBefore('?'))
         return h.inputStream.bufferedReader().use { it.readText() }
     }
 
     fun post(c: Conf, path: String, body: JSONObject) = runCatching {
         val h = URL(base(c) + path).openConnection() as HttpURLConnection
         h.requestMethod = "POST"; h.doOutput = true; h.connectTimeout = 10000; h.readTimeout = 10000
-        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Content-Type", "application/json")
+        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\""); h.setRequestProperty("Content-Type", "application/json")
         h.outputStream.use { it.write(body.toString().toByteArray()) }
         h.responseCode
     }
@@ -330,12 +347,12 @@ object Jelly {
     fun bytes(c: Conf, path: String): ByteArray {
         val h = URL(base(c) + path).openConnection() as HttpURLConnection
         h.connectTimeout = 15000; h.readTimeout = 60000
-        h.setRequestProperty("X-Emby-Token", c.key)
+        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\"")
         return h.inputStream.use { it.readBytes() }
     }
     // napisy tekstowe filmu (zewnętrzne pliki i wbudowane w film) - Jellyfin podaje je jako SRT; polskie najpierw
     fun subtitles(c: Conf, id: String): List<Sub> {
-        val item = if (c.user.isNotEmpty()) JSONObject(get(c, "/Users/${c.user}/Items/$id"))
+        val item = if (c.user.isNotEmpty()) JSONObject(runCatching { get(c, "/Items/$id?userId=${c.user}") }.getOrElse { get(c, "/Users/${c.user}/Items/$id") })
             else JSONObject(get(c, "/Items?Ids=$id&Fields=MediaSources,MediaStreams")).optJSONArray("Items")?.optJSONObject(0) ?: return emptyList()
         val ms = item.optJSONArray("MediaSources")?.optJSONObject(0) ?: return emptyList()
         val msId = ms.optString("Id", id)
@@ -352,7 +369,7 @@ object Jelly {
     fun downloadSub(c: Conf, id: String, subId: String): Int {
         val h = URL(base(c) + "/Items/$id/RemoteSearch/Subtitles/" + java.net.URLEncoder.encode(subId, "UTF-8")).openConnection() as HttpURLConnection
         h.requestMethod = "POST"; h.connectTimeout = 15000; h.readTimeout = 60000
-        h.setRequestProperty("X-Emby-Token", c.key); h.doOutput = true
+        h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\""); h.doOutput = true
         h.outputStream.use { }
         return h.responseCode
     }
@@ -383,11 +400,11 @@ object Jelly {
         return out.map { it.key to it.value }
     }
 
-    private fun authHeader(device: String) = "MediaBrowser Client=\"Velivo\", Device=\"$device\", DeviceId=\"velivo-$device\", Version=\"1.22\""
+    private fun authHeader(device: String) = "MediaBrowser Client=\"Velivo\", Device=\"$device\", DeviceId=\"velivo-$device\", Version=\"1.24\""
 
     // użytkownicy widoczni na ekranie logowania serwera (bez hasła i bez klucza)
     fun publicUsers(url: String): List<Pair<String, String>> {
-        val h = URL(url.trimEnd('/') + "/Users/Public").openConnection() as HttpURLConnection
+        val h = URL(norm(url) + "/Users/Public").openConnection() as HttpURLConnection
         h.connectTimeout = 8000; h.readTimeout = 10000
         val a = JSONArray(h.inputStream.bufferedReader().use { it.readText() })
         return (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("Id") to o.getString("Name") } }
@@ -395,31 +412,45 @@ object Jelly {
 
     // logowanie nazwą i hasłem: serwer zwraca token tylko dla tego telefonu (widać go w Jellyfin → Urządzenia, można odwołać)
     fun login(url: String, user: String, pass: String, device: String): Conf {
-        val h = URL(url.trimEnd('/') + "/Users/AuthenticateByName").openConnection() as HttpURLConnection
+        val h = URL(norm(url) + "/Users/AuthenticateByName").openConnection() as HttpURLConnection
         h.requestMethod = "POST"; h.doOutput = true; h.connectTimeout = 10000; h.readTimeout = 15000
         h.setRequestProperty("Content-Type", "application/json")
         h.setRequestProperty("X-Emby-Authorization", authHeader(device))
         h.outputStream.use { it.write(JSONObject().put("Username", user).put("Pw", pass).toString().toByteArray()) }
         val j = JSONObject(h.inputStream.bufferedReader().use { it.readText() })
-        return Conf(url.trimEnd('/'), j.getString("AccessToken"), j.getJSONObject("User").getString("Id"))
+        return Conf(norm(url), j.getString("AccessToken"), j.getJSONObject("User").getString("Id"))
     }
 
     private fun items(json: String): List<Item> {
         val a = JSONObject(json).optJSONArray("Items") ?: JSONArray(json)
         return (0 until a.length()).map { a.getJSONObject(it) }.map {
             Item(it.getString("Id"), it.optString("Name"), it.optString("Type"), it.optInt("ProductionYear"), it.optString("Overview"),
-                it.optString("SeriesName"), it.optLong("RunTimeTicks"), it.optJSONObject("UserData")?.optLong("PlaybackPositionTicks") ?: 0L, it.optString("DateCreated"))
+                it.optString("SeriesName"), it.optLong("RunTimeTicks"), it.optJSONObject("UserData")?.optLong("PlaybackPositionTicks") ?: 0L, it.optString("DateCreated"),
+                it.optJSONObject("UserData")?.optString("LastPlayedDate") ?: "")
         }
     }
 
     // Video: filmy z bibliotek "mieszanych" / domowych i nierozpoznane przez Jellyfin (jak w Velivo na Windows) - bez tego było ich tylko kilka
     private const val LIB = "/Items?IncludeItemTypes=Movie,Series,Video&Recursive=true&SortBy=SortName&Fields=Overview,ProductionYear,DateCreated&EnableImageTypes=Primary"
     private const val RES = "/Items/Resume?MediaTypes=Video&Limit=30&Fields=Overview"
+    // Jellyfin 10.9+: użytkownik w zapytaniu (/Items?userId=, /UserItems/Resume?userId=); starsze serwery - dawna ścieżka /Users/{id}/…
+    private fun userGet(c: Conf, user: String, path: String): String {
+        val now = (if (path.startsWith("/Items/Resume")) "/UserItems/Resume" + path.removePrefix("/Items/Resume") else path) + "&userId=" + user
+        return try { get(c, now) } catch (e: java.io.FileNotFoundException) { get(c, "/Users/$user$path") }
+    }
     private fun cacheFile(ctx: Context) = File(File(ctx.filesDir, "tv").apply { mkdirs() }, "jellyfin.bin")
 
     // biblioteka z serwera i zapis (zaszyfrowany) - przy następnym otwarciu od razu na ekranie, bez czekania
     fun refresh(ctx: Context, pw: Passwords, c: Conf): Pair<List<Item>, List<Item>> {
-        val lib = get(c, "/Users/${c.user}$LIB"); val res = get(c, "/Users/${c.user}$RES")
+        // klucz z komputera bez wybranego użytkownika („nie wybrano użytkownika”) - pierwszy użytkownik z serwera, zapamiętany
+        var user = c.user.ifEmpty { users(c).firstOrNull()?.first.orEmpty().also { u -> if (u.isNotEmpty()) save(pw, Conf(c.url, c.key, u, c.net)) } }
+        // jak Velivo na Windows: najpierw cała biblioteka serwera samym kluczem (/Items bez użytkownika), potem widok użytkownika (starsze serwery)
+        val lib = runCatching { get(c, LIB) }.getOrNull() ?: try { userGet(c, user, LIB) } catch (e: java.io.FileNotFoundException) {
+            // 404: zapisany użytkownik z innego serwera (np. klucz z HP, adres NUCBOX) - użytkownik tego serwera, zapamiętany
+            val ids = users(c); if (ids.isEmpty() || ids.any { it.first == user }) throw e
+            user = ids.first().first; save(pw, Conf(c.url, c.key, user, c.net)); userGet(c, user, LIB)
+        }
+        val res = runCatching { userGet(c, user, RES) }.getOrDefault("{\"Items\":[]}")   // „oglądaj dalej” nie blokuje biblioteki
         cacheFile(ctx).writeBytes(pw.sealBytes(JSONObject().put("lib", lib).put("res", res).toString().toByteArray(Charsets.UTF_8)))
         return items(lib) to items(res)
     }
@@ -428,7 +459,7 @@ object Jelly {
         val j = JSONObject(String(pw.openBytes(cacheFile(ctx).readBytes())!!, Charsets.UTF_8))
         items(j.getString("lib")) to items(j.getString("res"))
     }.getOrNull()
-    fun episodes(c: Conf, seriesId: String) = items(get(c, "/Shows/$seriesId/Episodes?UserId=${c.user}&Fields=Overview"))
+    fun episodes(c: Conf, seriesId: String) = items(get(c, "/Shows/$seriesId/Episodes?UserId=${c.user.ifEmpty { users(c).firstOrNull()?.first.orEmpty() }}&Fields=Overview"))
     fun image(c: Conf, id: String) = base(c) + "/Items/$id/Images/Primary?maxHeight=360&quality=80"
     fun stream(c: Conf, id: String) = base(c) + "/Videos/$id/stream?static=true"
 

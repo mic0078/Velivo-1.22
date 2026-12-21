@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Firewall: dostęp programów do internetu - blokada w Zaporze Windows jednym kliknięciem, menu po prawym przycisku (z Shift). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoFirewall</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <Product>Velivo Firewall</Product>
+    <AssemblyTitle>Velivo Firewall</AssemblyTitle>
+    <RootNamespace>VelivoFirewall</RootNamespace>
+    <ApplicationIcon>firewall.ico</ApplicationIcon>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- .NET Framework 4.8 jest w każdym Windows 10/11 - bez dołączania .NET -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="firewall.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

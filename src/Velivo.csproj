@@ -8,17 +8,36 @@
     <!-- ikonka w zasobniku (NotifyIcon) -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
+    <!-- 🎛 host VST3: wywołania wtyczek przez tablice funkcji (vtable), bez COM .NET -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 💎 edycja bezpłatna: dotnet publish -p:Podstawowa=true (bez Audio Balance, VST3, Supertonic i XTTS) -->
+    <DefineConstants Condition="'$(Podstawowa)' == 'true'">$(DefineConstants);PODSTAWOWA</DefineConstants>
+    <!-- 🧩 osobne programy z tego samego kodu: dotnet publish -p:Wariant=Odtwarzacz | Przegladarka (bez = pełne Velivo Premium) -->
+    <DefineConstants Condition="'$(Wariant)' == 'Odtwarzacz'">$(DefineConstants);WARIANT_ODTWARZACZ</DefineConstants>
+    <DefineConstants Condition="'$(Wariant)' == 'Przegladarka'">$(DefineConstants);WARIANT_PRZEGLADARKA</DefineConstants>
+    <DefineConstants Condition="'$(Wariant)' == 'Klawiatura'">$(DefineConstants);WARIANT_KLAWIATURA</DefineConstants>
+    <DefineConstants Condition="'$(Wariant)' == 'Serwer'">$(DefineConstants);WARIANT_SERWER</DefineConstants>
     <AssemblyName>Velivo</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <!-- budowa kilku programów naraz (zbuduj.ps1): każdy we własnym folderze roboczym poza src - pliki z obj i bin nigdy w kompilacji -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+    <AssemblyName Condition="'$(Wariant)' != ''">Velivo$(Wariant)</AssemblyName>
     <Product>Velivo</Product>
     <AssemblyTitle>Velivo Browser</AssemblyTitle>
-    <Company>andro</Company>
+    <AssemblyTitle Condition="'$(Wariant)' != ''">Velivo $(Wariant)</AssemblyTitle>
     <RootNamespace>Velivo</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.22</Version>
+    <ApplicationIcon Condition="'$(Wariant)' == 'Odtwarzacz'">odtwarzacz.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Wariant)' == 'Przegladarka'">przegladarka.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Wariant)' == 'Klawiatura'">klawiatura.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Wariant)' == 'Serwer'">serwer.ico</ApplicationIcon>
+    <Version>1.24</Version>
     <!-- Velivo jest po polsku i angielsku: bez tlumaczen .NET/WPF na inne jezyki (ok. 12 folderow cs, de, ja, zh-Hans...) -->
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Jezyk.cs" />
     <!-- testy bezpieczenstwa (testy/Velivo.Tests) wywoluja wewnetrzne funkcje programu -->
     <InternalsVisibleTo Include="Velivo.Tests" />
   </ItemGroup>
@@ -26,26 +45,40 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
     <!-- odtwarzacz filmow (dodatek z instalatora): sama obsluga; biblioteka VLC (libvlc) pobierana przy instalacji do vlc\ -->
     <PackageReference Include="LibVLCSharp.WPF" Version="3.10.1" />
+    <!-- 🗣 Supertonic 3 (naturalny lektor offline): ONNX Runtime z DirectML - karta graficzna, zapasowo procesor -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.20.1" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
     <Resource Include="komunikator.ico" />
+    <Resource Include="serwer.ico" />
     <Content Include="komunikator.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="odtwarzacz.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="klawiatura.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="slowa-pl.txt" />
     <EmbeddedResource Include="slowa-pl-dodatek.txt" />
     <EmbeddedResource Include="slowa-en.txt" />
-    <None Include="filters.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="UbolExtension\**\*" Condition="Exists('UbolExtension\manifest.json')">
+    <!-- 📖 pełny słownik polski klawiatury (Hunspell pl_PL z sjp.pl, Apache 2.0 / MPL / LGPL) -->
+    <EmbeddedResource Include="hunspell-pl.aff.gz" />
+    <EmbeddedResource Include="hunspell-pl.dic.gz" />
+    <None Include="filters.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'" />
+    <Content Include="UbolExtension\**\*" Condition="Exists('UbolExtension\manifest.json') And '$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
       <Link>Dodatki\uBlock Origin Lite\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <!-- pdf.js (Mozilla, Apache-2.0): tekst z PDF do trybu czytania i czytania na glos -->
-    <Content Include="PdfJs\**\*">
+    <Content Include="PdfJs\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
       <Link>pdfjs\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="QuickAccessExtension\**\*">
+    <Content Include="Rozmowa\*.html">
+      <Link>Rozmowa\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!-- 🌐 dodatki przeglądarki (Szybki Dostęp, uBlock, pdf.js, filtry reklam) tylko tam, gdzie są karty: pełne Velivo i Przeglądarka -->
+    <Content Include="QuickAccessExtension\**\*" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
       <Link>Dodatki\Szybki Dostęp\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

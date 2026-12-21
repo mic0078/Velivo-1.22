@@ -49,17 +49,19 @@ namespace Velivo
 
         void BeginLanPairing(bool phone = false)
         {
+            if (_settings != null && _settings.LanSync && _lanRx == null && _lanLead == null)
+            {   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on; gdy po 3 s nie odebrał (starsza wersja), mówię dlaczego
+                LanParuj.Set();
+                _ = System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => { if (LanParuj.WaitOne(0)) Dispatcher.BeginInvoke(new Action(() => MessageBox.Show(PairDialogOwner(), L.T("Sieć domową na tym komputerze prowadzi inny program Velivo w starszej wersji – nie odebrał parowania. Zaktualizuj go (Velivo, Odtwarzacz) albo zamknij i spróbuj ponownie."), "Parowanie Velivo"))); });
+                return;
+            }   // sieć domową prowadzi inny program Velivo - okno parowania pokaże on
             if (_settings == null || !_settings.LanSync || _lanTx == null)
             {
                 MessageBox.Show(PairDialogOwner(), L.T("Włącz synchronizację LAN, zapisz ustawienia i otwórz je ponownie, aby rozpocząć parowanie."), "Parowanie Velivo");
                 return;
             }
             ExpireLanPairings();
-            if (_lanPendingPairs.Count > 0)
-            {
-                MessageBox.Show(PairDialogOwner(), L.T("Trwa już próba parowania. Zakończ ją albo poczekaj na wygaśnięcie."), "Parowanie Velivo");
-                return;
-            }
+            foreach (var old in _lanPendingPairs.Keys.ToList()) RemoveLanPairing(old);   // nowa prośba zastępuje poprzednią (wcześniej blokada „trwa już próba” na 3 minuty bez możliwości przerwania)
 
             var pairId = Guid.NewGuid().ToString("N");
             var ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
@@ -76,10 +78,33 @@ namespace Velivo
             });
             LanLog(L.T("Wysłano prośbę o parowanie; oczekuję na potwierdzenie drugiego urządzenia."));
             ShowToast(L.T("Prośba o parowanie LAN została wysłana."), null);
+            // po 30 s bez żadnej odpowiedzi - powiedz wprost, co sprawdzić (wcześniej cisza)
+            var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            wait.Tick += (s, e) =>
+            {
+                wait.Stop();
+                if (!_lanPendingPairs.TryGetValue(pairId, out var p) || p.TransportKey != null || _lanPairSeen.Contains(pairId)) return;
+                var m = L.T("Żaden komputer nie odpowiedział na prośbę o parowanie.\n\nNa drugim komputerze sprawdź: Velivo jest uruchomione, synchronizacja LAN jest włączona, wybrany jest ten sam profil i oba komputery są w tej samej sieci.");
+                LanLog(m); MessageBox.Show(PairDialogOwner(), m, L.T("Parowanie Velivo"), MessageBoxButton.OK, MessageBoxImage.Information);
+            };
+            wait.Start();
+        }
+        readonly HashSet<string> _lanPairSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // druga strona widzi prośbę (pytanie na ekranie) - bez komunikatu „nikt nie odpowiedział”
+        void LanPairNack(LanStatePacket pkt, string why) => LanSend(new LanStatePacket { t = "pair-nack", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), pairId = pkt.pairId, data = why });
+        void HandleLanPairNack(LanStatePacket pkt)
+        {
+            if (!_lanPendingPairs.TryGetValue(pkt.pairId ?? "", out var p) || !p.Initiator || p.TransportKey != null) return;
+            if (pkt.data == "ask") { _lanPairSeen.Add(pkt.pairId); return; }
+            var who = PairDeviceLabel(pkt.device);
+            var m = pkt.data == "profile" ? L.T("Komputer „") + who + L.T("” ma wybrany inny profil: „") + (pkt.profile ?? "") + L.T("”. Wybierz na obu ten sam profil i spróbuj ponownie.")
+                : L.T("Komputer „") + who + L.T("” odrzucił parowanie.");
+            _lanPairSeen.Add(pkt.pairId); LanLog(m); ShowToast(m, null);
         }
 
+        readonly HashSet<string> _lanPairDone = new HashSet<string>(StringComparer.Ordinal);   // ten sam pakiet parowania dochodzi rozgłoszeniem i wprost - obsłużony raz (bez dwóch okienek)
         void HandleLanPairPacket(LanStatePacket pkt, string sourceAddress)
         {
+            if (!_lanPairDone.Add(pkt.t + "|" + pkt.pairId + "|" + pkt.id + "|" + pkt.data)) return;
             try
             {
                 switch (pkt.t)
@@ -89,6 +114,7 @@ namespace Velivo
                     case "pair-response": HandleLanPairResponse(pkt, sourceAddress); break;
                     case "pair-key": HandleLanPairKey(pkt); break;
                     case "pair-ack": HandleLanPairAck(pkt); break;
+                    case "pair-nack": HandleLanPairNack(pkt); break;
                 }
             }
             catch (Exception ex)
@@ -141,6 +167,7 @@ namespace Velivo
             if (!string.Equals(pkt.profile ?? "", SelectedProfileName, StringComparison.OrdinalIgnoreCase))
             {
                 LanLog(L.T("Odrzucono prośbę o parowanie z innego profilu."));
+                LanPairNack(pkt, "profile");   // nadawca od razu wie, dlaczego
                 return;
             }
             if (_lanPendingPairs.ContainsKey(pkt.pairId)) return;
@@ -164,9 +191,11 @@ namespace Velivo
                 var text = L.T("Urządzenie ") + device + " (" + sourceAddress + L.T(") chce sparować profil „") + SelectedProfileName + "”.\n\n" +
                            L.T("Na obu komputerach musi być widoczny ten sam kod: ") + code + "\n\n" +
                            L.T("Po sparowaniu urządzenia będą synchronizować także zapisane hasła. Czy akceptujesz?");
+                LanPairNack(pkt, "ask");   // „pytanie jest na ekranie” - nadawca czeka spokojnie
                 if (MessageBox.Show(PairDialogOwner(), text, L.T("Potwierdź parowanie Velivo"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 {
                     LanLog(L.T("Odrzucono prośbę o parowanie od ") + device + ".");
+                    LanPairNack(pkt, "no");
                     return;
                 }
 
@@ -223,7 +252,7 @@ namespace Velivo
             var code = PairConfirmationCode(transportKey, pkt.pairId);
             var text = L.T("Potwierdź sparowanie z ") + device + " (" + sourceAddress + ").\n\n" +
                        L.T("Porównaj kod z drugim komputerem: ") + code + "\n\n" +
-                       L.T("Akceptuj tylko wtedy, gdy kody są identyczne. Sparowanie zastąpi obecny klucz LAN; pozostałe urządzenia trzeba będzie sparować ponownie.");
+                       L.T("Akceptuj tylko wtedy, gdy kody są identyczne. Ten komputer przekaże drugiemu swój klucz LAN – wcześniej sparowane urządzenia zostają.");
             if (MessageBox.Show(PairDialogOwner(), text, L.T("Potwierdź parowanie Velivo"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 CryptographicOperations.ZeroMemory(transportKey);
@@ -235,7 +264,7 @@ namespace Velivo
             pending.PeerId = pkt.id;
             pending.PeerDevice = device;
             pending.TransportKey = transportKey;
-            pending.LanKey = pending.Phone ? CurrentLanKeyBytes() ?? RandomNumberGenerator.GetBytes(32) : RandomNumberGenerator.GetBytes(32);
+            pending.LanKey = CurrentLanKeyBytes() ?? RandomNumberGenerator.GetBytes(32);   // klucz grupy (jak dla telefonu) - nowy klucz odcinał wcześniej sparowane komputery (NUCBOX + CHUWI → Ryzen znikał)
             var keyPacket = new LanStatePacket
             {
                 t = "pair-key",
@@ -348,26 +377,50 @@ namespace Velivo
         void PersistPairedLanKey(string key)
         {
             if (!AppSettings.IsLanSyncKeyStrong(key)) throw new InvalidDataException(L.T("Nieprawidłowy klucz synchronizacji."));
+            var old = _settings.LanSyncKey;
+            if (AppSettings.IsLanSyncKeyStrong(old) && old != key) { LanSendRekey(key); LanAddOldKey(old); }   // dawna grupa przechodzi na nowy klucz razem z tym komputerem
             _settings.LanSync = true;
-            _settings.LanSyncKey = key;
+            _settings.LanSyncKey = key; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(key));   // 🏠 telewizja przez mój dom - klucz grupy
             if (_lanSyncSettingCheck != null) _lanSyncSettingCheck.IsChecked = true;
             _settings.Save(DataDir);
+            VelivoWspolne.Put("dane-zmiana", DateTime.UtcNow.Ticks.ToString());   // 🧩 inne programy Velivo na tym komputerze biorą nowy klucz grupy
             _lastLanFingerprint = "";
         }
 
         // Pierwsze polaczenie: czyje USTAWIENIA zostaja. Zakladki, hasla i Szybki Dostep i tak sa laczone z obu.
+        // Trzy wybory (właściciel 2026-12-07): nowsze wygrywają (zalecane, jak dalsza synchronizacja), ten komputer albo drugi; okno w wyglądzie Velivo.
         void AskFirstSyncChoice(string otherDevice)
         {
-            var other = string.IsNullOrWhiteSpace(otherDevice) ? "drugiego komputera" : otherDevice.Trim();
-            var ans = MessageBox.Show(PairDialogOwner(),
-                L.T("Połączono z ") + other + L.T(".\n\nZakładki, hasła i Szybki Dostęp zostaną POŁĄCZONE z obu komputerów – nic nie zginie.\n\n") +
-                L.T("Ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):\n") +
-                L.T("• Tak – zachowaj ustawienia z TEGO komputera\n• Nie – przyjmij ustawienia z ") + other,
-                "Pierwsza synchronizacja", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            LoadLanChange();
+            var other = string.IsNullOrWhiteSpace(otherDevice) ? L.T("drugi komputer") : otherDevice.Trim();
+            int wybor = 0;   // 0 = nowsze wygrywają (także zamknięcie okna ✕), 1 = ten komputer, 2 = drugi komputer
+            var w = new Window { Title = L.T("Pierwsza synchronizacja"), Uid = "own-theme", Background = VelivoTlo.Tlo(), Foreground = VelivoTlo.Tekst, Width = 520, SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+            var owner = PairDialogOwner(); if (owner != null && owner.IsVisible) w.Owner = owner; else { w.WindowStartupLocation = WindowStartupLocation.CenterScreen; w.Topmost = true; }
+            var sp = new StackPanel { Margin = new Thickness(18) };
+            sp.Children.Add(new TextBlock { Text = L.T("Połączono z ") + other, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = VelivoTlo.Tekst, Margin = new Thickness(0, 0, 0, 8) });
+            sp.Children.Add(new TextBlock { Text = L.T("Zakładki, hasła i Szybki Dostęp łączą się z obu komputerów – nic nie zginie. Wybierz, skąd wziąć ustawienia przeglądarki (wygląd, wyszukiwarka, prywatność itd.):"),
+                TextWrapping = TextWrapping.Wrap, Foreground = VelivoTlo.Szary, Margin = new Thickness(0, 0, 0, 12) });
+            void Opcja(int nr, string tytul, string opis, bool zalecane)
+            {
+                var tresc = new StackPanel();
+                tresc.Children.Add(new TextBlock { Text = tytul, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = VelivoTlo.Tekst });
+                tresc.Children.Add(new TextBlock { Text = opis, TextWrapping = TextWrapping.Wrap, Foreground = VelivoTlo.Szary, Margin = new Thickness(0, 2, 0, 0) });
+                var b = new Button { Content = tresc, Template = KomBtnTemplate, Background = zalecane ? VelivoTlo.Zaznaczone : VelivoTlo.Karta, BorderBrush = VelivoTlo.Linia,
+                    BorderThickness = new Thickness(zalecane ? 1 : 0), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8),
+                    HorizontalContentAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand, IsDefault = zalecane };
+                b.Click += (s, e) => { wybor = nr; w.Close(); };
+                sp.Children.Add(b);
+            }
+            Opcja(0, L.T("✔ Nowsze wygrywają (zalecane)"), L.T("Zostają ustawienia z komputera, na którym ostatnio coś w nich zmieniano – jak przy każdej dalszej synchronizacji."), true);
+            Opcja(1, L.T("💻 Zachowaj z tego komputera"), L.T("Drugi komputer przyjmie ustawienia z tego."), false);
+            Opcja(2, L.T("📥 Weź z: ") + other, L.T("Ten komputer przyjmie ustawienia z drugiego."), false);
+            w.Content = sp;
+            w.SourceInitialized += (s, e) => { try { var h = new System.Windows.Interop.WindowInteropHelper(w).Handle; int on = 1; DwmSetWindowAttribute(h, 20, ref on, 4); } catch (Exception) { } };   // ciemny pasek tytułu do tapety
+            w.ShowDialog();
+            LoadLanChange();   // nowsze wygrywają: zostaje zapisany czas ostatniej zmiany ustawień (dalsza synchronizacja porównuje go z drugim komputerem)
             var fp = LanContentFingerprint();
-            if (ans == MessageBoxResult.Yes) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), fp);
-            else SaveLanChange(-1, fp);   // -1: kazde ustawienia z drugiego komputera beda "nowsze"
+            if (wybor == 1) { long teraz = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveLanChange(teraz, fp); LanStampsAll(teraz); }
+            else if (wybor == 2) { SaveLanChange(-1, fp); LanStampsAll(-1); }   // -1: kazde ustawienia z drugiego komputera beda "nowsze" (całość i każde ustawienie osobno)
             _lastLanFingerprint = "";   // StartLanSync zaraz wysle stan
         }
 
@@ -400,11 +453,12 @@ namespace Velivo
             if (_lanTx == null) return;
             var data = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(pkt));
             if (data.Length > 60000) return;
-            foreach (var target in LanBroadcastTargets())
+            foreach (var target in LanTargets())
             {
                 try { _lanTx.Send(data, data.Length, new IPEndPoint(target, LanPort)); }
                 catch (Exception) { }
             }
+            LanSlowly(_lanTx, data, LanSweep(pkt.t), LanPort);
             _lanPacketsTx++;
             _lanLastTxUtc = DateTime.UtcNow;
             RefreshLanDiagnosticsUi();
@@ -416,9 +470,16 @@ namespace Velivo
             return clean.Length == 0 ? L.T("Nieznane urządzenie") : clean;
         }
 
+        // pytanie (parowanie, prośba z telefonu…) zawsze na wierzchu: gdy żadne okno Velivo nie jest aktywne (schowane w zasobniku albo pod innymi programami),
+        // właścicielem jest niewidoczne okienko „na wierzchu” na środku ekranu - wcześniej okno pytania ginęło pod innymi oknami i druga strona „nic nie dostawała”
+        Window _pairTop;
         Window PairDialogOwner()
         {
-            return Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? this;
+            var act = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible);
+            if (act != null) return act;
+            if (_pairTop == null) _pairTop = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Opacity = 0, ShowInTaskbar = false, Topmost = true, Width = 1, Height = 1, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            try { if (!_pairTop.IsVisible) _pairTop.Show(); _pairTop.Activate(); System.Media.SystemSounds.Asterisk.Play(); } catch (Exception) { return this; }
+            return _pairTop;
         }
 
         string PromptRecoveryPassphrase(string title)
@@ -562,5 +623,109 @@ namespace Velivo
                 if (key != null) CryptographicOperations.ZeroMemory(key);
             }
         }
-    }
+    
+        // ---------- jedna grupa przy dowolnej liczbie komputerów ----------
+        // Parowanie może dać komputerowi inny klucz niż miała jego dotychczasowa grupa (np. NUCBOX + Ryzen, potem CHUWI).
+        // Wtedy: (1) nowy klucz idzie do dawnej grupy zaszyfrowany starym kluczem („rekey”); (2) dawne klucze są pamiętane
+        // (DPAPI, najwyżej 5) - komputer wyłączony w czasie zmiany dostaje nowy klucz, gdy tylko odezwie się starym.
+        sealed class LanRekey { public string k { get; set; } }
+        static readonly byte[] LanOldKeysEntropy = Encoding.UTF8.GetBytes("Velivo.LanOldKeys.v1");
+        string LanOldKeysPath => Path.Combine(DataDir, "lan-dawne-klucze.dpapi");
+        readonly Dictionary<string, (byte[] Enc, byte[] Auth)> _lanOldDerived = new Dictionary<string, (byte[] Enc, byte[] Auth)>();
+        readonly Dictionary<string, DateTime> _lanRekeySent = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
+        List<string> LanOldKeys()
+        {
+            try { return File.Exists(LanOldKeysPath) ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(LanOldKeysPath), LanOldKeysEntropy, DataProtectionScope.CurrentUser)).Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>(); }
+            catch (Exception) { return new List<string>(); }
+        }
+
+        void LanAddOldKey(string key)
+        {
+            try
+            {
+                var l = LanOldKeys(); l.Remove(key); l.Insert(0, key);
+                File.WriteAllBytes(LanOldKeysPath, ProtectedData.Protect(Encoding.UTF8.GetBytes(string.Join("\n", l.Take(5))), LanOldKeysEntropy, DataProtectionScope.CurrentUser));
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+
+        // nowy klucz do dawnej grupy - zaszyfrowany obecnym (starym) kluczem, więc odczyta go tylko ta grupa
+        void LanSendRekey(string newKey)
+        {
+            if (_lanTx == null || _lanEncryptionKey == null || _lanLegacyNoKeyMode) return;
+            try
+            {
+                var pkt = new LanStatePacket { t = "rekey", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                EncryptLanBlob(pkt, JsonSerializer.SerializeToUtf8Bytes(new LanRekey { k = newKey }));
+                LanSend(pkt);
+                LanLog(L.T("Nowy klucz grupy wysłany do wcześniej sparowanych urządzeń."));
+            }
+            catch (Exception ex) { App.LogError(ex); }
+        }
+
+        // przyszedł nowy klucz grupy (zaszyfrowany obecnym kluczem) - przechodzimy na niego; nigdy z powrotem na dawny klucz
+        void HandleLanRekey(LanStatePacket pkt, LanRekey r)
+        {
+            if (r == null || !AppSettings.IsLanSyncKeyStrong(r.k) || r.k == _settings.LanSyncKey || LanOldKeys().Contains(r.k)) return;
+            PersistPairedLanKey(r.k);
+            LanLog(L.T("Nowy klucz grupy od ") + PairDeviceLabel(pkt.device) + L.T(" – synchronizacja dalej działa ze wszystkimi."));
+            StartLanSync();
+        }
+
+        // komputer odzywa się dawnym kluczem (był wyłączony przy zmianie) - wysyłamy mu obecny klucz zaszyfrowany tym dawnym
+        void LanRekeyStraggler(LanStatePacket hello)
+        {
+            if (_lanTx == null || _settings == null || !AppSettings.IsLanSyncKeyStrong(_settings.LanSyncKey) || string.IsNullOrWhiteSpace(hello.key)) return;
+            lock (_lanRekeySent)
+            {
+                if (_lanRekeySent.TryGetValue(hello.id ?? "", out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(1)) return;
+                _lanRekeySent[hello.id ?? ""] = DateTime.UtcNow;
+            }
+            byte[] supplied;
+            try { supplied = Convert.FromBase64String(hello.key); } catch (FormatException) { return; }
+            foreach (var old in LanOldKeys())
+            {
+                (byte[] Enc, byte[] Auth) d;
+                lock (_lanOldDerived)
+                    if (!_lanOldDerived.TryGetValue(old, out d))
+                    {
+                        var m = DeriveLanKeyMaterial(old.Trim());
+                        d = (m.Take(32).ToArray(), m.Skip(32).Take(32).ToArray());
+                        CryptographicOperations.ZeroMemory(m);
+                        _lanOldDerived[old] = d;
+                    }
+                byte[] expected;
+                using (var h = new HMACSHA256(d.Auth)) expected = h.ComputeHash(LanAssociatedData(hello));
+                if (supplied.Length != expected.Length || !CryptographicOperations.FixedTimeEquals(supplied, expected)) continue;
+                var pkt = new LanStatePacket { t = "rekey", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                var plain = CompressLanPayload(JsonSerializer.SerializeToUtf8Bytes(new LanRekey { k = _settings.LanSyncKey }));
+                var nonce = RandomNumberGenerator.GetBytes(12); var cipher = new byte[plain.Length]; var tag = new byte[16];
+                using (var gcm = new AesGcm(d.Enc, 16)) gcm.Encrypt(nonce, plain, cipher, tag, LanAssociatedData(pkt));
+                CryptographicOperations.ZeroMemory(plain);
+                pkt.nonce = Convert.ToBase64String(nonce); pkt.tag = Convert.ToBase64String(tag); pkt.data = Convert.ToBase64String(cipher);
+                var dev = PairDeviceLabel(hello.device);
+                Dispatcher.BeginInvoke(new Action(() => { LanSend(pkt); LanLog(L.T("Wysłano obecny klucz grupy do ") + dev + L.T(" (miał dawny klucz).")); }));
+                return;
+            }
+            LanInnyKlucz(hello);   // klucza tego urządzenia nie ma wśród dawnych - samo nie wróci do grupy
+        }
+
+        // 🔑 urządzenie z kluczem spoza grupy (zmiana klucza bez niego, np. telefon) - nic z nim nie przechodzi: widoczny komunikat (raz na 6 h), nie cisza
+        readonly Dictionary<string, DateTime> _lanInnyKlucz = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        void LanInnyKlucz(LanStatePacket hello)
+        {
+            lock (_lanInnyKlucz)
+            {
+                if (_lanInnyKlucz.TryGetValue(hello.id ?? "", out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(6)) return;
+                _lanInnyKlucz[hello.id ?? ""] = DateTime.UtcNow;
+            }
+            var msg = PairDeviceLabel(hello.device) + L.T(" ma inny klucz synchronizacji – zakładki, hasła, Szybki Dostęp i karteczki z nim nie przechodzą. Połącz je jeszcze raz: na telefonie „Połącz z komputerem”, na komputerze Ustawienia → „Sparuj urządzenie w sieci…”.");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                LanLog(msg);
+                try { _tray?.ShowBalloonTip(10000, "Velivo", msg, System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { }
+            }));
+        }
+}
 }

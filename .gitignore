@@ -7,3 +7,30 @@ build/
 *.user
 .vs/
 src/UbolExtension/
+
+# darmowe wtyczki VST3 dolaczane do instalatora (pobrane recznie, z licencjami) - nie w repozytorium
+dodatki/
+
+# Velivo Audio Balance (samodzielny program) - pliki kompilacji
+audio-balance-windows/bin/
+audio-balance-windows/obj/
+velivo-monitor/bin/
+velivo-monitor/obj/
+velivo-centrum/bin/
+velivo-centrum/obj/
+velivo-kopia/bin/
+velivo-kopia/obj/
+velivo-firewall/bin/
+velivo-firewall/obj/
+velivo-schowek/bin/
+velivo-schowek/obj/
+velivo-echosync/bin/
+velivo-echosync/obj/
+
+# filtr APO - pliki pośrednie linkera (powstają przy każdej budowie)
+audio-apo/Filtr/*.exp
+audio-apo/Filtr/*.lib
+
+# pliki kompilacji każdego modułu (bin/obj) – nigdy w repozytorium
+bin/
+obj/

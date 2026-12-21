@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Asystent: Windows dla słabo widzących – ikona przy zegarze, duże kafelki, (krok 2) komendy głosem po słowie „Velivo”. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoAsystent</AssemblyName>
+    <Product>Velivo Asystent</Product>
+    <AssemblyTitle>Velivo Asystent</AssemblyTitle>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <RootNamespace>VelivoAsystent</RootNamespace>
+    <ApplicationIcon>asystent.ico</ApplicationIcon>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <PlatformTarget>x64</PlatformTarget>   <!-- biblioteka mowy Vosk jest tylko 64-bitowa -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Vosk" Version="0.3.38" />   <!-- rozpoznawanie mowy na komputerze, bez chmury (Apache 2.0) -->
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />   <!-- mikrofon i odtwarzanie głosu -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />   <!-- głos Velivo (Supertonic) na procesorze - bez DirectML (+47 MB), krótkie odpowiedzi -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <Reference Include="System.Speech" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="UIAutomationClient" />   <!-- tekst pod myszą w dowolnym programie -->
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\velivo-glukoza\Logika.cs" Link="Logika.cs" />
+    <Compile Include="..\src\SupertonicSilnik.cs" Link="SupertonicSilnik.cs" />   <!-- ten sam silnik głosu co lektor Velivo -->   <!-- dni i godziny przypomnień - ta sama logika co Glucose Monitor -->
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="asystent.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

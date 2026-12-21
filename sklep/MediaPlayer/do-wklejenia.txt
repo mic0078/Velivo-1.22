@@ -1,0 +1,53 @@
+==== WERSJA WSTĘPNA (TEST) – przed wysyłką: tożsamość z Partner Center, prawdziwe zrzuty okna, sprawdzenie zasad sklepu ====
+
+==== POLISH (Poland) ====
+
+[Description]
+Filmy, muzyka i telewizja w jednym. Własne kodeki, lektor czytający napisy i Kanapa na duży ekran.
+
+• Każdy format – własne kodeki, bez instalowania
+• Telewizja IPTV – Twoje listy kanałów i program TV
+• Lektor – czyta napisy na głos, po polsku
+• Kanapa – duży ekran i kontroler
+• Jellyfin – Twój serwer filmów w domu
+• Pilot w telefonie – steruj z telefonu
+
+Prywatność: bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze.
+Język: polski i angielski. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Filmy, muzyka i telewizja w jednym – własne kodeki, lektor czytający napisy i Kanapa na duży ekran.
+
+[Product features - każda linia osobno]
+Każdy format – własne kodeki, bez instalowania
+Telewizja IPTV – Twoje listy kanałów i program TV
+Lektor – czyta napisy na głos, po polsku
+Kanapa – duży ekran i kontroler
+Jellyfin – Twój serwer filmów w domu
+Pilot w telefonie – steruj z telefonu
+
+==== ENGLISH (United States) ====
+
+[Description]
+Films, music and TV in one. Built-in codecs, a voice-over that reads subtitles and Couch mode for the big screen.
+
+• Every format – built-in codecs, nothing to install
+• IPTV television – your channel lists and TV guide
+• Voice-over – reads subtitles aloud
+• Couch mode – big screen and game controller
+• Jellyfin – your home film server
+• Phone remote – control it from your phone
+
+Privacy: no account, no ads, no tracking – your data stays on your computer.
+Language: English and Polish. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Films, music and TV in one – built-in codecs, a voice-over that reads subtitles and Couch mode for the big screen.
+
+[Product features - one per line]
+Every format – built-in codecs, nothing to install
+IPTV television – your channel lists and TV guide
+Voice-over – reads subtitles aloud
+Couch mode – big screen and game controller
+Jellyfin – your home film server
+Phone remote – control it from your phone

@@ -1,0 +1,12 @@
+Velivo – teksty do Partner Center (Microsoft Store)
+Polityka prywatności (Store listing → Privacy policy URL):
+  https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html   (działa dopiero, gdy plik docs/ jest opublikowany w GitHub Pages)
+
+==== Velivo Echo Sync – Submission options → Notes for certification ====
+Removed the restricted capability unvirtualizedResources as requested. The app stores its data in the package's private AppData. runFullTrust is required because Velivo Echo Sync is a desktop (WPF) app that synchronizes user folders on local and network drives. No account or sign-in is needed. To test: click "+ New", choose a source and a target folder, then "Analyze" and "Synchronize".
+
+==== Velivo Audio Balance ====
+Wszystkie teksty (opis PL i EN, notatki dla testerów, uzasadnienie allowElevation): sklep/AudioBalance/do-wklejenia.txt
+
+==== Velivo Schowek ====
+Wszystkie teksty (opis PL i EN, notatki dla testerów): sklep/Schowek/do-wklejenia.txt, kroki: sklep/Schowek/instrukcja-sklep.md

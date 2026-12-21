@@ -1,5 +1,6 @@
 package pl.velivo.browser
 
+import pl.velivo.komunikator.*
 import android.os.Build
 import android.util.Base64
 import org.json.JSONArray
@@ -58,6 +59,10 @@ class LanSync(
     private val saveFileFrom: (name: String, tmp: java.io.File, device: String) -> Unit = { _, t, _ -> t.delete() },
     // komunikator i pliki telefon <-> telefon (Komunikator.kt) - na gniazdach tej synchronizacji
     private val p2p: Komunikator? = null,
+    // 🔄 nauka klawiatury Velivo: null - wydaj (JSON), tekst - przyjmij
+    private val keyboard: (String?) -> String? = { null },
+    // 🔑 nazwy kluczy sprzętowych: (null, null) - moje do wysłania; (urządzenie, lista) - zapis kluczy komputera
+    private val hwKeys: (String?, JSONArray?) -> JSONArray? = { _, _ -> null },
 ) {
     // Nowe id przy każdym uruchomieniu: Windows traktuje telefon jak nowe urządzenie i od razu wysyła mu cały stan.
     private val id = UUID.randomUUID().toString().replace("-", "")
@@ -116,6 +121,8 @@ class LanSync(
     fun syncNow() = Thread { runCatching { hello() } }.start()
 
     private var derivedFor: String? = null
+    // 🏠 dowód dla Velivo Serwer filmów: to urządzenie jest sparowane w sieci domowej (ten sam klucz co Pilot) - logowanie bez hasła
+    fun dowodSerwera(odcisk: String): String? { deriveKeys(); val a = authKey ?: return null; return hmac(a, ("velivo-serwer|" + odcisk).toByteArray(Charsets.UTF_8)).joinToString("") { "%02X".format(it) } }
 
     // PBKDF2 250 000 razy (jak na Windows) - liczone tylko, gdy klucz się zmienił, nie przy każdym powrocie do aplikacji.
     private fun deriveKeys() {
@@ -194,8 +201,12 @@ class LanSync(
             "pair-key" -> pairKey(p, sender)
             "state" -> state(p, sender)
             "tab" -> tab(p)
+            "rekey" -> rekey(p)
+            "kb" -> kb(p)
             "media-conf" -> mediaConf(p)
             "media-give" -> mediaGive(p)
+            "pilot-st" -> pilotSt(p, sender)
+            "pilot-list" -> openBlob(p)?.let { o -> if (o.optString("to") == id) onPilotList?.invoke(p.optString("id"), o) }
         }
     }
 
@@ -273,6 +284,17 @@ class LanSync(
     // Komputer, z którym ostatnio się zsynchronizowano - do niego idą nowe zakładki i hasła z telefonu.
     @Volatile private var pcId: String? = null
     @Volatile private var pcAddress: InetAddress? = null
+    // 🔑 komputer ma inny klucz synchronizacji (zmiana klucza bez telefonu) - nic z nim nie przechodzi; widoczne w oknie synchronizacji i raz na 6 h w okienku
+    @Volatile var innyKluczOd: String? = null
+    @Volatile var onInnyKlucz: ((device: String) -> Unit)? = null
+    @Volatile private var innyKluczAt = 0L
+    private fun innyKlucz(p: JSONObject) {
+        val dev = p.optString("device").filter { !it.isISOControl() }.take(64)
+        innyKluczOd = dev
+        if (System.currentTimeMillis() - innyKluczAt < 6 * 3600_000L) return
+        innyKluczAt = System.currentTimeMillis()
+        ui(Runnable { onInnyKlucz?.invoke(dev) })
+    }
 
     private fun state(p: JSONObject, sender: InetAddress?) {
         val k = encKey ?: return
@@ -285,12 +307,36 @@ class LanSync(
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, nonce))
         c.updateAAD(ad(p))
-        val plain = runCatching { c.doFinal(cipher + tag) }.getOrNull() ?: return   // zły klucz / podrobiony pakiet
+        val plain = runCatching { c.doFinal(cipher + tag) }.getOrNull() ?: run { innyKlucz(p); return }   // zły klucz - komputer zmienił klucz grupy, telefon go nie dostał
+        innyKluczOd = null
         val json = JSONObject(String(gunzip(plain), Charsets.UTF_8))
         pcId = p.optString("id")
         if (sender != null) pcAddress = sender
         val dev = p.optString("device").filter { !it.isISOControl() }.take(64)
         ui(Runnable { onState(dev, json.optString("bookmarks", null), json.optString("passwords", null)) })
+        sendKb(false)   // 🔄 po synchronizacji: nauka klawiatury z telefonu do komputera (komputer odsyła swoją)
+    }
+
+    // 🔄 klawiatura Velivo telefon <-> komputer: Mój słownik, cofnięte poprawki, pary słów, Twoje poprawki - łączone po obu stronach
+    @Volatile private var kbSent = 0L
+    private fun sendKb(reply: Boolean) {
+        val to = pcId ?: return
+        if (!reply && System.currentTimeMillis() - kbSent < 600000) return   // co najwyżej co 10 min
+        kbSent = System.currentTimeMillis()
+        Thread {
+            runCatching {
+                val o = JSONObject(keyboard(null) ?: return@runCatching).put("to", to).put("reply", reply)
+                hwKeys(null, null)?.let { o.put("keys", it) }   // 🔑 nazwy moich kluczy - komputer wie, gdzie klucz jest dodany
+                val pkt = sealBlob("kb", o) ?: return@runCatching
+                pcAddress?.let { sendTo(pkt, it) } ?: send(pkt)
+            }
+        }.start()
+    }
+    private fun kb(p: JSONObject) {
+        val j = openBlob(p) ?: return
+        if (j.optString("to") != id) return
+        j.optJSONArray("keys")?.let { k -> runCatching { hwKeys(p.optString("device").filter { !it.isISOControl() }.take(64), k) } }
+        Thread { runCatching { keyboard(j.toString()) } }.start()
     }
 
     // Paczka zaszyfrowana kluczem z parowania (DecryptLanBlob w Velivo na Windows).
@@ -317,6 +363,16 @@ class LanSync(
         c.updateAAD(ad(pkt))
         val out = c.doFinal(zipped)
         return pkt.put("nonce", b64(nonce)).put("data", b64(out.copyOfRange(0, out.size - 16))).put("tag", b64(out.copyOfRange(out.size - 16, out.size)))
+    }
+
+    // 🔑 nowy klucz grupy od komputera (Windows: LanSendRekey / LanRekeyStraggler) - zaszyfrowany obecnym kluczem telefonu,
+    // więc telefon zostaje w grupie, gdy komputery zmieniły klucz (nowy komputer, telefon wyłączony w czasie zmiany)
+    private fun rekey(p: JSONObject) {
+        val k = openBlob(p)?.optString("k") ?: return
+        if (k.trim().toByteArray(Charsets.UTF_8).size < 24 || k == lanKey()) return
+        saveKey(k)
+        deriveKeys()
+        hello()
     }
 
     private fun tab(p: JSONObject) {
@@ -655,6 +711,83 @@ class LanSync(
                 if (MessageDigest.isEqual(ack, hmac(a, "file-ack\n$hash".toByteArray(Charsets.UTF_8)))) "ok" else "błąd potwierdzenia"
             }
         }.getOrElse { it.message ?: it.javaClass.simpleName }
+    }
+
+    // Szybki Dostęp telefon → komputer (ten sam protokół "quick-access" co komputer → telefon, QuickAccessLanSync.cs).
+    fun sendQuickAccess(zip: ByteArray): String {
+        val k = encKey ?: return "brak parowania"
+        val a = authKey ?: return "brak parowania"
+        val target = pcAddress ?: return "brak komputera w sieci"
+        if (zip.isEmpty() || zip.size > QA_LIMIT) return "zły rozmiar"
+        val hash = MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02X".format(it) }
+        val nonce = ByteArray(12).also { random.nextBytes(it) }
+        val h = JSONObject().put("Type", "quick-access").put("Id", id).put("Device", deviceName()).put("Profile", profile())
+            .put("Timestamp", System.currentTimeMillis()).put("Hash", hash).put("Length", zip.size).put("Nonce", b64(nonce))
+        val ad = listOf(h.optString("Type"), h.optString("Id"), h.optString("Device"), h.optString("Profile"),
+            h.optLong("Timestamp").toString(), hash, zip.size.toString()).joinToString("\n").toByteArray(Charsets.UTF_8)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, nonce))
+        c.updateAAD(ad)
+        val sealed = c.doFinal(zip)
+        h.put("Tag", b64(sealed.copyOfRange(zip.size, sealed.size))).put("Mac", b64(hmac(a, ad)))
+        return runCatching {
+            java.net.Socket().use { s ->
+                s.connect(InetSocketAddress(target, PORT), 5000)
+                s.soTimeout = 30000
+                val out = s.getOutputStream()
+                val hb = h.toString().toByteArray(Charsets.UTF_8)
+                out.write(byteArrayOf(hb.size.toByte(), (hb.size shr 8).toByte(), (hb.size shr 16).toByte(), (hb.size shr 24).toByte()) + hb)
+                out.write(sealed, 0, zip.size); out.flush()
+                val ack = ByteArray(32).also { DataInputStream(s.getInputStream()).readFully(it) }
+                if (MessageDigest.isEqual(ack, hmac(a, "ack\n$hash".toByteArray(Charsets.UTF_8)))) "ok" else "błąd potwierdzenia"
+            }
+        }.getOrElse { it.message ?: it.javaClass.simpleName }
+    }
+
+    // 🎮 Velivo Pilot (Pilot.kt ↔ Pilot.cs na Windows): polecenie albo „ping” zaszyfrowane kluczem z parowania,
+    // komputer odpowiada stanem odtwarzacza („pilot-st”) na adres telefonu
+    @Volatile var onPilot: ((pc: String, device: String, st: JSONObject?, from: InetAddress?) -> Unit)? = null
+    @Volatile var onPilotPc: ((pc: String, vol: Int, mute: Boolean) -> Unit)? = null   // 🖱 sterowanie komputerem: głośność główna
+    @Volatile var onPilotList: ((pc: String, list: JSONObject) -> Unit)? = null   // 📺🎬 lista kanałów / filmów z komputera
+    val hasKey get() = encKey != null
+
+    fun sendPilot(to: String, op: String, v: String? = null, n: Double = 0.0, target: InetAddress? = null, q: String? = null, g: String? = null, sort: String? = null): Boolean {
+        if (encKey == null) return false
+        Thread {
+            runCatching {
+                val pkt = sealBlob("pilot", JSONObject().put("to", to).put("op", op).put("v", v ?: "").put("n", n).put("q", q ?: "").put("g", g ?: "").put("s", sort ?: "")) ?: return@runCatching
+                if (target != null) sendTo(pkt, target) else { send(pkt); pcAddress?.let { sendTo(pkt, it) } }
+            }
+        }.start()
+        return true
+    }
+
+    // 🔌 Pilot przez TCP (komputer: port 41916) - jedno połączenie, cała lista naraz; duże pakiety UDP w Wi-Fi gubią się kawałkami.
+    // null = komputer nie odpowiada przez TCP (starsza wersja) - wtedy zwykłe sendPilot.
+    fun pilotTcp(to: String, addr: InetAddress, op: String, v: String? = null, n: Double = 0.0, q: String? = null, g: String? = null, sort: String? = null): List<JSONObject>? = runCatching {
+        val k = encKey ?: return null
+        val pkt = sealBlob("pilot", JSONObject().put("to", to).put("op", op).put("v", v ?: "").put("n", n).put("q", q ?: "").put("g", g ?: "").put("s", sort ?: "")) ?: return null
+        java.net.Socket().use { so ->
+            so.connect(java.net.InetSocketAddress(addr, 41916), 3000); so.soTimeout = 60000; so.tcpNoDelay = true
+            val body = pkt.toString().toByteArray(Charsets.UTF_8)
+            val out = java.io.DataOutputStream(so.getOutputStream()); out.writeInt(body.size); out.write(body); out.flush()
+            val inp = java.io.DataInputStream(so.getInputStream()); val len = inp.readInt()
+            if (len < 28 || len > 64 * 1024 * 1024) return null
+            val buf = ByteArray(len); inp.readFully(buf)
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, buf.copyOfRange(0, 12)))
+            c.updateAAD("velivo-pilot-tcp".toByteArray(Charsets.US_ASCII))
+            val plain = c.doFinal(buf.copyOfRange(28, len) + buf.copyOfRange(12, 28))
+            val a = JSONObject(String(gunzip(plain), Charsets.UTF_8)).getJSONArray("r")
+            (0 until a.length()).map { a.getJSONObject(it) }
+        }
+    }.getOrNull()
+
+    private fun pilotSt(p: JSONObject, sender: InetAddress?) {
+        val o = openBlob(p) ?: return
+        if (o.optString("to") != id) return
+        onPilot?.invoke(p.optString("id"), p.optString("device").filter { !it.isISOControl() }.take(64), o.optJSONObject("st"), sender)
+        if (o.has("pcv")) onPilotPc?.invoke(p.optString("id"), o.optInt("pcv", -1), o.optBoolean("pcm"))   // 🔊 głośność główna komputera
     }
 
     val computer get() = pcAddress

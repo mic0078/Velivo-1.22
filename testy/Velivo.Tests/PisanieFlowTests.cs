@@ -132,7 +132,7 @@ public class PisanieFlowTests
     [Fact]
     public void PisowniaNieIStalychZwrotow()
     {
-        SwipeTyping.Load(new[] { "nie", "wiem", "mam", "mogę", "dobry", "niedobry", "pewno", "razie", "naprawdę" });
+        SwipeTyping.Load(new[] { "nie", "wiem", "mam", "mogę", "dobry", "niedobry", "pewno", "razie", "naprawdę", "poza", "domu", "domem", "tym", "z", "poprawiać", "poprawią", "robią", "po", "kolei" });
         Assert.Equal("nie wiem", SwipeTyping.Correct("niewiem"));
         Assert.Equal("nie mam", SwipeTyping.Correct("niemam"));
         Assert.Equal("Nie mogę", SwipeTyping.Correct("Niemoge"));
@@ -143,6 +143,13 @@ public class PisanieFlowTests
         Assert.Equal("Na razie", SwipeTyping.Correct("Narazie"));
         Assert.Equal("w ogóle", SwipeTyping.Correct("wogole"));
         Assert.Equal("naprawdę", SwipeTyping.JoinPair("na", "prawdę"));
+        // właściciel 2026-11-30: kontekst i złe polskie znaki
+        Assert.Equal("poza domem", SwipeTyping.JoinPair("poza", "domu"));
+        Assert.Null(SwipeTyping.JoinPair("poza", "tym"));
+        Assert.Equal("spoza", SwipeTyping.JoinPair("z", "poza"));
+        Assert.Equal("poprawiać", SwipeTyping.Correct("poprawiąc"));
+        Assert.Null(SwipeTyping.Correct("robiąc"));
+        Assert.Equal("po kolei", SwipeTyping.Correct("pokolei"));
         Assert.Null(SwipeTyping.JoinPair("na", "pewno"));
         Assert.Equal("Ci", SwipeTyping.Correct("ci"));                 // zwracajac sie do kogos - wielka litera
         Assert.Null(SwipeTyping.Correct("ze"));                        // ze / że rozstrzyga nastepne slowo
@@ -150,6 +157,40 @@ public class PisanieFlowTests
         SwipeTyping.AddUserWord("napewno");                          // dawniej wyuczona - i tak poprawiana
         Assert.Equal("na pewno", SwipeTyping.Correct("napewno"));
         Assert.False(SwipeTyping.IsMisspelling("dobry"));
+    }
+
+    [Fact]
+    public void PrzymiotnikOdZnanegoRzeczownika()
+    {
+        SwipeTyping.Load(new[] { "sprzęt", "sprzętów", "dom" });
+        Assert.Null(SwipeTyping.Complete("sprzętowy", new HashSet<string>()));   // nie zmienia na „sprzętów”
+        Assert.Null(SwipeTyping.Complete("domowa", new HashSet<string>()));
+    }
+
+    [Fact]
+    public void PomylonaLiteraCzestegoSlowaWygrywaZDokonczeniem()
+    {   // właściciel 2026-11-30: „orzez” (o obok p) dokończone do „Orzeźwiające” zamiast poprawki na „przez”
+        SwipeTyping.Load(new[] { "nie", "przez", "dom", "komputer", "zaraz", "orzeźwiające", "zarzuty" });
+        Assert.Equal("przez", SwipeTyping.Complete("orzez"));
+        Assert.Equal("komputer", SwipeTyping.Complete("komp"));
+        Assert.Equal("orzeźwiające", SwipeTyping.Complete("orzeźw"));
+    }
+
+    [Fact]
+    public void KrotkieSlowoZPominietaLitera()
+    {   // właściciel 2026-12-01: „pna” zostawało bez poprawki („pana”)
+        SwipeTyping.Load(new[] { "nie", "pana", "pan", "tak", "dom" });
+        Assert.Equal("pana", SwipeTyping.Complete("pna"));
+        Assert.Null(SwipeTyping.Complete("pan"));
+    }
+
+    [Fact]
+    public void DobreSlowoPoprawioneRecznieUczySieZKontekstu()
+    {   // właściciel 2026-12-01: „miło być” zamiast „miało być” - klawiatura ma się uczyć, gdy sam przepiszę dobre słowo
+        SwipeTyping.Load(new[] { "nie", "być", "miło", "miało", "jest", "bardzo" });
+        Assert.True(SwipeTyping.LearnFix("miło", "miało", "być"));
+        Assert.Equal("miało", SwipeTyping.ContextFix("być", "miło"));
+        Assert.Null(SwipeTyping.ContextFix("bardzo", "miło"));   // gdzie indziej „miło” zostaje
     }
 
     [Fact]
@@ -219,6 +260,15 @@ public class PisanieFlowTests
         Assert.True(SwipeTyping.NeedsComma("a", "idę"));          // idę, a ty
         Assert.True(SwipeTyping.NeedsComma("gdzie", "wiem"));     // nie wiem, gdzie
         Assert.False(SwipeTyping.NeedsComma("a", "od"));          // od a do z
+        Assert.True(SwipeTyping.NeedsComma("że", "to"));          // chodzi o to, że
+        Assert.True(SwipeTyping.NeedsComma("ale", "to"));         // to, ale
+        Assert.True(SwipeTyping.NeedsComma("jak", "wiem"));       // nie wiem, jak
+        Assert.False(SwipeTyping.NeedsComma("jak", "taki"));      // taki jak ty
+        Assert.True(SwipeTyping.NeedsComma("czy", "wiem"));       // nie wiem, czy
+        Assert.False(SwipeTyping.NeedsComma("czy", "ty"));        // ty czy ja
+        Assert.True(SwipeTyping.NeedsComma("co", "robisz"));      // wiem, co robisz
+        Assert.True(SwipeTyping.PrepKtory("którym", "w", "dom"));   // dom, w którym
+        Assert.False(SwipeTyping.PrepKtory("którym", "w", "i"));    // i w którym
         Assert.False(SwipeTyping.NeedsComma("gdzie", "tam"));     // tam gdzie
         Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", "to", "wiem"));   // wiem ze to -> wiem, że to
         Assert.Null(SwipeTyping.ZeAsZe("ze", "mną", "idź"));           // ze mną - przyimek

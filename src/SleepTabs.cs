@@ -22,13 +22,15 @@ namespace Velivo
             _sleepTimer.Tick += async (s, e) =>
             {
                 foreach (var t in _tabs.ToList())
-                {
-                    var core = t.View.CoreWebView2;
-                    if (core == null || core.IsSuspended) continue;
-                    bool playing = core.IsDocumentPlayingAudio || t == _readTab;
-                    if (!ShouldSleepTab(_settings.SleepTabsMin, (DateTime.UtcNow - t.LastShown).TotalMinutes, IsOnScreen(t), t.Pinned, playing)) continue;
-                    try { await core.TrySuspendAsync(); } catch (Exception) { }   // silnik odmawia np. widocznej karcie - wtedy zostaje
-                }
+                    try   // karta w trakcie odtwarzania po awarii silnika (martwy WebView) - pomijana, bez błędu co minutę
+                    {
+                        var core = t.View.CoreWebView2;
+                        if (core == null || core.IsSuspended) continue;
+                        bool playing = core.IsDocumentPlayingAudio || t == _readTab;
+                        if (!ShouldSleepTab(_settings.SleepTabsMin, (DateTime.UtcNow - t.LastShown).TotalMinutes, IsOnScreen(t), t.Pinned, playing)) continue;
+                        await core.TrySuspendAsync();   // silnik odmawia np. widocznej karcie - wtedy zostaje
+                    }
+                    catch (Exception) { }
             };
             _sleepTimer.Start();
         }

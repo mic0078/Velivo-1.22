@@ -26,6 +26,25 @@ namespace Velivo
         static string IptvDataDir { get { return Path.Combine(DataDir, "iptv"); } }
         static string IptvStateFile { get { return Path.Combine(IptvDataDir, "listy.json"); } }
 
+        // 📺 kanał na żywo gra w jednym programie Velivo naraz: dostawca liczy każde połączenie jako urządzenie (dwa programy Velivo = 2 urządzenia)
+        static long _tvZnak;
+        static void TvZnak(bool gra)
+        {
+            _tvZnak = gra ? DateTime.UtcNow.Ticks : 0; if (!gra) return;
+            try { using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Wspolne"); k.SetValue("tv-gra", Environment.ProcessId + "|" + _tvZnak); } catch (Exception) { }
+        }
+        static bool TvInnyProgram()
+        {
+            if (_tvZnak == 0) return false;
+            try
+            {
+                using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Wspolne");
+                var v = (k?.GetValue("tv-gra") as string)?.Split('|');
+                if (v?.Length == 2 && int.TryParse(v[0], out var pid) && long.TryParse(v[1], out var t) && pid != Environment.ProcessId && t > _tvZnak) { _tvZnak = 0; return true; }
+            }
+            catch (Exception) { }
+            return false;
+        }
         internal static bool IptvInstalled { get { return VlcInstalled && File.Exists(IptvMarker); } }
 
         internal sealed class IptvChannel
@@ -55,7 +74,7 @@ namespace Velivo
             public string Url { get; set; }   // adres listy albo sciezka pliku
             public string Epg { get; set; }   // adres programu TV (opcjonalnie)
             public long Updated { get; set; }
-            public int Hours { get; set; } = 12;   // odswiezanie listy i programu co tyle godzin; 0 = tylko recznie
+            public int Hours { get; set; } = 72;   // odswiezanie listy i programu co tyle godzin; 0 = tylko recznie
         }
 
         sealed class IptvState
@@ -65,6 +84,7 @@ namespace Velivo
             public List<string> Recent { get; set; } = new List<string>();   // ostatnio ogladane (najnowsze pierwsze)
             public List<string> Hist { get; set; } = new List<string>();     // historia przelaczania kanalow na zywo (najstarszy pierwszy, najwyzej 20) - przyciski powrotu
             public string Last { get; set; }
+            public bool Odsw3d { get; set; }   // 2026-11-25: domyślne 12 h → co 3 dni (raz, tylko źródła z dawną domyślną wartością)
             public List<IptvJob> Jobs { get; set; } = new List<IptvJob>();   // zaplanowane nagrania i przelaczenia
             public string RecDir { get; set; }   // folder nagran (puste = Wideo\Velivo TV)
             public string Win { get; set; }
@@ -72,10 +92,11 @@ namespace Velivo
             public Dictionary<string, long> Watched { get; set; } = new Dictionary<string, long>();   // kanal -> kiedy ostatnio ogladany (unix ms)
             public int Buffer { get; set; } = 1;
             public int MaxConn { get; set; }           // ile polaczen naraz pozwala dostawca (0 = nie podano - ostrzegaj przy dwoch)
-            public int RecBefore { get; set; } = 2;    // zapas nagrywania: minut przed poczatkiem audycji
-            public int RecAfter { get; set; } = 10;    // i po jej koncu (audycje sie przeciagaja)
+            public int RecBefore { get; set; }    // zapas nagrywania: minut przed poczatkiem audycji (domyślnie 0 – właściciel 14.12: zapas wpisuje użytkownik)
+            public int RecAfter { get; set; }    // i po jej koncu
+            public bool Zapas0 { get; set; }    // dawne domyślne 2 / 10 min zamienione raz na 0 / 0
             public bool WatchFromRec { get; set; }   // ogladanie nagrywanego kanalu z pliku nagrania (jedno polaczenie, pauza i cofanie) - opcja
-            public bool PauseRelease { get; set; }   // po 5 min pauzy zwolnij polaczenie z dostawca - opcja  // zapas bufora kanalow na zywo (s); 1 = jak VLC
+            public bool PauseKeep { get; set; }   // pauza trzyma polaczenie z dostawca (domyslnie: po 5 min pauzy zwolnione - komputer nie liczy sie jako ogladajace urzadzenie)  // zapas bufora kanalow na zywo (s); 1 = jak VLC
             public bool InfoOnMove { get; set; } = true;   // pasek informacji pokazuje sie przy ruchu myszy (inaczej tylko klawisz I)
             public int InfoSec { get; set; } = 5;        // pasek informacji o programie: znika po tylu sekundach; 0 = tylko na zadanie (klawisz I)
             public int InfoAlpha { get; set; } = 85;     // nieprzezroczystosc paska informacji (%)
@@ -92,13 +113,15 @@ namespace Velivo
 
         static readonly Regex M3uAttr = new Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"", RegexOptions.Compiled);
 
-        internal static IptvPlaylist ParseM3u(string text)
+        internal static IptvPlaylist ParseM3u(string text) => ParseM3u((text ?? "").Split('\n'));
+        // 🧹 plik listy czytany wiersz po wierszu (File.ReadLines) - lista dostawcy z filmami ma dziesiątki MB, cały tekst naraz zajmował drugie tyle w pamięci
+        internal static IptvPlaylist ParseM3u(IEnumerable<string> lines)
         {
             var pl = new IptvPlaylist();
             IptvChannel pending = null;
             string group = null;
             var opts = new List<string>();
-            foreach (var raw in (text ?? "").Split('\n'))
+            foreach (var raw in lines)
             {
                 var line = raw.Trim().TrimStart('﻿');
                 if (line.Length == 0) continue;
@@ -245,8 +268,20 @@ namespace Velivo
 
         // program w oknie czasu [from, to]; klucz: id kanalu i jego nazwy (male litery) - lista bez tvg-id dopasowuje sie po nazwie
         // icons (opcjonalnie): logo kanalu z programu TV (<icon src>) - id i nazwy kanalu -> adres
-        internal static Dictionary<string, List<EpgItem>> ParseXmltv(Stream input, DateTime from, DateTime to, Dictionary<string, string> icons = null)
+        internal static Dictionary<string, List<EpgItem>> ParseXmltv(Stream input, DateTime from, DateTime to, Dictionary<string, string> icons = null, IptvPlaylist only = null)
         {
+            // 🧹 tylko kanały z listy (only): plik programu bywa ogromny (141 MB, tysiące kanałów z całego świata) - w pamięci zostawał program wszystkich (ponad 600 MB)
+            HashSet<string> want = null, keep = null, wantArch = null, keepArch = null; var near = DateTime.Now.AddHours(-6);
+            if (only != null && only.Channels.Count > 0)
+            {
+                want = new HashSet<string>(StringComparer.OrdinalIgnoreCase); keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                wantArch = new HashSet<string>(StringComparer.OrdinalIgnoreCase); keepArch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in only.Channels)
+                {
+                    var set = HasCatchup(c) ? new[] { want, wantArch } : new[] { want };   // program sprzed kilku dni tylko dla kanałów z archiwum
+                    foreach (var w in set) { if (!string.IsNullOrEmpty(c.TvgId)) w.Add(c.TvgId); var nm = c.OrigName ?? c.Name; if (!string.IsNullOrEmpty(nm)) { w.Add(nm); var k = EpgKey(nm); if (k.Length > 0) w.Add(k); } }
+                }
+            }
             var buf = new BufferedStream(input);
             var head = new byte[2];
             int n = buf.Read(head, 0, 2);
@@ -277,13 +312,18 @@ namespace Velivo
                                 sub.Read();
                             }
                         }
-                        if (icons != null && !string.IsNullOrEmpty(icon)) { icons[id] = icon; foreach (var dn in dns) if (!icons.ContainsKey(dn)) icons[dn] = icon; }
+                        bool moj = keep == null || want.Contains(id) || dns.Any(dn => want.Contains(dn) || want.Contains(EpgKey(dn)));
+                        if (keep != null && moj) keep.Add(id);
+                        if (icons != null && moj && !string.IsNullOrEmpty(icon)) { icons[id] = icon; foreach (var dn in dns) if (!icons.ContainsKey(dn)) icons[dn] = icon; }   // logo tylko kanałów z listy (plik programu ma tysiące kanałów z całego świata)
+                        if (keepArch != null && (wantArch.Contains(id) || dns.Any(dn => wantArch.Contains(dn) || wantArch.Contains(EpgKey(dn))))) keepArch.Add(id);   // kanał z listy - jego program zostaje
                     }
                     else if (r.Name == "programme")
                     {
                         var start = ParseXmltvTime(r.GetAttribute("start")); var stop = ParseXmltvTime(r.GetAttribute("stop"));
                         var ch = r.GetAttribute("channel") ?? "";
                         if (start == null || stop == null || stop < from || start > to) { r.Skip(); next = false; continue; }
+                        if (keep != null && keep.Count > 0 && !keep.Contains(ch) && !want.Contains(ch)) { r.Skip(); next = false; continue; }
+                        if (keepArch != null && keep.Count > 0 && stop < near && !keepArch.Contains(ch) && !wantArch.Contains(ch)) { r.Skip(); next = false; continue; }   // starsze niż 6 h - tylko kanały z archiwum (1 mln audycji dla wszystkich kanałów)   // kanału nie ma na liście - bez wczytywania (pusty zbiór = plik bez opisu kanałów: wszystko jak dawniej)
                         var it = new EpgItem { Start = start.Value, Stop = stop.Value };
                         using (var sub = r.ReadSubtree())
                         {
@@ -360,9 +400,30 @@ namespace Velivo
 
         IptvState LoadIptv()
         {
-            try { if (File.Exists(IptvStateFile)) return JsonSerializer.Deserialize<IptvState>(File.ReadAllText(IptvStateFile)) ?? new IptvState(); }
+            try
+            {
+                if (File.Exists(IptvStateFile))
+                {
+                    var st = JsonSerializer.Deserialize<IptvState>(File.ReadAllText(IptvStateFile)) ?? new IptvState();
+                    if (!st.Zapas0) { st.Zapas0 = true; if (st.RecBefore == 2 && st.RecAfter == 10) { st.RecBefore = 0; st.RecAfter = 0; } SaveIptv(st); }   // właściciel: zapas domyślnie 0 (wpisany ręcznie inny zostaje)
+                    if (!st.Odsw3d) { st.Odsw3d = true; foreach (var x in st.Sources) if (x.Hours == 12) x.Hours = 72; SaveIptv(st); }   // właściciel: domyślnie co 3 dni (wybrane inne wartości zostają)
+                    return BezVtv(st);
+                }
+            }
             catch (Exception ex) { App.LogError(ex); }
             return new IptvState();
+        }
+
+        // 🧹 Velivo TV wycofane: jego lista („velivotv”) znika ze stanu i z danych TV
+        IptvState BezVtv(IptvState st)
+        {
+            try
+            {
+                if (st.Sources.RemoveAll(x => x.Id == "velivotv") > 0) SaveIptv(st);
+                var f = Path.Combine(IptvDataDir, "velivo-tv-kanaly.m3u"); if (File.Exists(f)) File.Delete(f);
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            return st;
         }
 
         void SaveIptv(IptvState st)
@@ -381,7 +442,7 @@ namespace Velivo
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Velivo");
-                using (var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                using (var resp = await http.GetAsync(Prywatnosc.Owin(url), HttpCompletionOption.ResponseHeadersRead))
                 {
                     resp.EnsureSuccessStatusCode();
                     long total = resp.Content.Headers.ContentLength ?? 0, done = 0, shown = 0;
@@ -477,7 +538,7 @@ namespace Velivo
                         {
                             try
                             {
-                                using (var resp = await LogoHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                                using (var resp = await LogoHttp.GetAsync(Prywatnosc.Owin(url), HttpCompletionOption.ResponseHeadersRead))
                                 {
                                     if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > 1 << 20) return null;
                                     var ms = new MemoryStream();
@@ -628,6 +689,13 @@ namespace Velivo
         bool AssignEpg(IptvChannel ch, Window owner)
         {
             var epg = _iptvEpg; if (epg == null) return false;
+            // w pamięci jest tylko program kanałów z listy - do wyboru potrzebne są wszystkie kanały z pliku programu: wczytane na czas okienka (najbliższe godziny), potem zwolnione
+            try
+            {
+                var src = IptvSt.Sources.FirstOrDefault(x => x.Id == IptvSt.Last) ?? IptvSt.Sources.FirstOrDefault(); var f = src == null ? null : IptvCache(src, ".epg");
+                if (f != null && File.Exists(f)) { var old = Mouse.OverrideCursor; Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait; try { using (var fs = File.OpenRead(f)) epg = ParseXmltv(fs, DateTime.Now.AddHours(-1), DateTime.Now.AddHours(3)); } finally { Mouse.OverrideCursor = old; } }
+            }
+            catch (Exception ex) { App.LogError(ex); epg = _iptvEpg; }
             var d = new Window { Title = L.T("📅 Przypisz program TV – ") + ch.Name, Width = 460, Height = 520, Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var q = new TextBox { Margin = new Thickness(8), Padding = new Thickness(4), Text = Regex.Replace(ch.Name ?? "", @"\b(hd|fhd|sd|uhd|4k)\b|\[.*?\]|\|.*?\|", "", RegexOptions.IgnoreCase).Trim() };
             var lb = new ListBox { Margin = new Thickness(8, 0, 8, 0) };
@@ -696,7 +764,9 @@ namespace Velivo
                 return;
             }
             var st = IptvSt;
-            var win = new Window { Title = L.T("📺 Telewizja"), Width = 980, Height = 600, Owner = owner, Topmost = owner.Topmost, WindowStartupLocation = WindowStartupLocation.CenterOwner, Tag = "own-bounds" };   // miejsce zapamietuje sam (i omija odtwarzacz)
+            // właściciel - okno Velivo, nie odtwarzacz: okna podrzędne zamykają się razem z właścicielem (lista kanałów znikała po zamknięciu odtwarzacza)
+            var win = new Window { Title = L.T("📺 Telewizja"), Width = 980, Height = 600, WindowStartupLocation = WindowStartupLocation.CenterScreen, Tag = "own-bounds" };   // miejsce zapamietuje sam (i omija odtwarzacz)
+            win.Topmost = owner.Topmost; win.Deactivated += (s0, e0) => win.Topmost = false;   // bez właściciela: przeglądarka może je zasłonić; nad odtwarzaczem na wierzchu tylko do kliknięcia gdzie indziej
             PlaceIptvWindow(win, st.Win);
             var source = new ComboBox { Width = 200, Margin = new Thickness(8, 8, 0, 4), VerticalContentAlignment = VerticalAlignment.Center };
             Independent(win);   // zwykle okno Windows - nie przykrywa innych na stale
@@ -829,14 +899,14 @@ namespace Velivo
                 bool stale = src.Hours > 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - src.Updated > src.Hours * 3600 * 1000L;
                 try
                 {
-                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
+                    if (File.Exists(m3u)) { var t = await Task.Run(() => ParseM3u(File.ReadLines(m3u))); if (ver != loadVer) return; ApplyEpgMap(t); pl = t; _iptvPl = t; _knownPl = null; fillGroups(); fillList(); _iptvLoaded?.Invoke(); }
                     if (force || stale || !File.Exists(m3u))
                     {
                         count.Text = L.T("Wczytuję listę kanałów…");
                         await Task.Run(() => DownloadTo(src.Url, m3u));
-                        var t = await Task.Run(() => ParseM3u(File.ReadAllText(m3u)));
+                        var t = await Task.Run(() => ParseM3u(File.ReadLines(m3u)));
                         if (ver != loadVer) return;
-                        ApplyEpgMap(t); pl = t; _iptvPl = t; fillGroups(); fillList(); _iptvLoaded?.Invoke();
+                        ApplyEpgMap(t); pl = t; _iptvPl = t; _knownPl = null; fillGroups(); fillList(); _iptvLoaded?.Invoke();
                     }
                     var epgUrl = !string.IsNullOrWhiteSpace(src.Epg) ? src.Epg : pl.EpgUrl;
                     if (string.IsNullOrWhiteSpace(epgUrl)) { _iptvEpg = null; _iptvIcons = null; fillList(); _iptvLoaded?.Invoke(); }
@@ -861,11 +931,12 @@ namespace Velivo
                                 if (ver != loadVer) return;
                                 progress.Value = 100 * f; count.Text = L.T("Wczytuję program TV… ") + (int)(100 * f) + "%";
                             }))))
-                                return ParseXmltv(fs, EpgFrom(pl, DateTime.Now), DateTime.Now.AddHours(30), ic);
+                                return ParseXmltv(fs, EpgFrom(pl, DateTime.Now), DateTime.Now.AddHours(30), ic, pl);
                         });
                         progress.Visibility = Visibility.Collapsed;
                         if (ver != loadVer) return;
                         _iptvEpg = e; _iptvIcons = ic; fillList(); _iptvLoaded?.Invoke();
+                        _ = Task.Run(PamiecOddaj);   // jak przy wczytaniu w tle - po dużym pliku programu TV oddajemy nieużywaną pamięć Windows
                     }
                     if (force || stale) { src.Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveIptv(st); }
                 }
@@ -881,7 +952,7 @@ namespace Velivo
                 foreach (var s0 in st.Sources) source.Items.Add(new ComboBoxItem { Content = "📋 " + s0.Name, Tag = s0.Id });
                 source.SelectedItem = source.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == st.Last) ?? (source.Items.Count > 0 ? source.Items[0] : null);
             };
-            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };
+            source.SelectionChanged += (s, a) => { _iptvSrc = cur(); var c = cur(); if (c != null && st.Last != c.Id) { st.Last = c.Id; SaveIptv(st); } _ = load(false); };   // 📺 Velivo TV i Odtwarzacz osobno: Velivo TV ma tylko swoją listę, Odtwarzacz jej nie widzi (wspólny plik list)
             groups.SelectionChanged += (s, a) =>
             {
                 var g = (groups.SelectedItem as ListBoxItem)?.Tag as string;
@@ -914,19 +985,42 @@ namespace Velivo
                 p.Children.Add(browse);
                 var epg = field(L.T("Adres programu TV – EPG XMLTV (opcjonalnie; puste = z listy):"), src.Epg);
                 p.Children.Add(new TextBlock { Text = L.T("Odświeżanie listy i programu TV:"), Margin = new Thickness(0, 6, 0, 2) });
-                var hoursOpts = new[] { 3, 6, 12, 24, 48, 168, 0 };
+                var hoursOpts = new[] { 3, 6, 12, 24, 48, 72, 168, 0 };
                 var hours = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, Width = 220 };
-                foreach (var t in new[] { "co 3 godziny", "co 6 godzin", "co 12 godzin", "codziennie", "co 2 dni", "co tydzień", "tylko ręcznie (🔄 Odśwież)" }) hours.Items.Add(L.T(t));
+                foreach (var t in new[] { "co 3 godziny", "co 6 godzin", "co 12 godzin", "codziennie", "co 2 dni", "co 3 dni", "co tydzień", "tylko ręcznie (🔄 Odśwież)" }) hours.Items.Add(L.T(t));
                 hours.SelectedIndex = Math.Max(0, Array.IndexOf(hoursOpts, src.Hours));
                 p.Children.Add(hours);
                 var ok = new Button { Content = "OK", Width = 90, Height = 28, IsDefault = true, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
                 ok.Click += (s, a) => d.DialogResult = true;
-                p.Children.Add(ok);
+                // 💾 sprawdzenie listy bez zamykania okna: czy plik / adres odpowiada i ile kanałów ma lista (w wyniku tylko serwer - nigdy adres z tokenem)
+                var wynik = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+                var chk = new Button { Content = L.T("🔍 Sprawdź listę"), Height = 28, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 12, 8, 0), ToolTip = L.T("Sprawdza, czy lista kanałów się wczytuje i ile ma kanałów (zapis – przy zamknięciu okna albo OK)") };
+                chk.Click += async (s, a) =>
+                {
+                    var u = url.Text.Trim(); chk.IsEnabled = false; wynik.Foreground = Brushes.Gray; wynik.Text = L.T("Sprawdzam…");
+                    try
+                    {
+                        string text, skad;
+                        if (File.Exists(u)) { text = await Task.Run(() => File.ReadAllText(u)); skad = Path.GetFileName(u); }
+                        else if (Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https"))
+                        { using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) }; var r = await http.GetAsync(uri); skad = uri.Host; if (!r.IsSuccessStatusCode) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ Serwer ") + skad + L.T(" odpowiedział błędem ") + (int)r.StatusCode + L.T(" – sprawdź adres listy (login, hasło, token)."); return; } text = await r.Content.ReadAsStringAsync(); }
+                        else { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ To nie jest adres (http://…) ani plik na dysku."); return; }
+                        var n = ParseM3u(text).Channels.Count;
+                        if (n == 0) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ ") + skad + L.T(" odpowiada, ale to nie jest lista kanałów M3U (0 kanałów)."); return; }
+                        wynik.Foreground = Brushes.SeaGreen; wynik.Text = L.T("✅ Działa – ") + skad + ": " + n + L.T(" kanałów. Zapisze się przy zamknięciu okna (OK).");
+                    }
+                    catch (Exception ex) { wynik.Foreground = Brushes.IndianRed; wynik.Text = L.T("❌ Nie udało się wczytać listy: ") + (ex is TaskCanceledException ? L.T("serwer nie odpowiedział w 20 s") : ex.Message); }
+                    finally { chk.IsEnabled = true; }
+                };
+                p.Children.Add(wynik);
+                p.Children.Add(new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { chk, ok } });
                 d.Content = p;
                 d.Loaded += (s, a) => name.Focus();
-                if (d.ShowDialog() != true || url.Text.Trim().Length == 0) return false;
-                src.Url = url.Text.Trim(); src.Epg = epg.Text.Trim(); src.Hours = hoursOpts[Math.Max(0, hours.SelectedIndex)];
-                src.Name = name.Text.Trim().Length > 0 ? name.Text.Trim() : L.T("Lista ") + (st.Sources.Count + 1);
+                d.ShowDialog();   // zamknięcie okna (✕ albo OK) zapisuje zmiany - wcześniej bez OK zostawał stary adres
+                var nu = url.Text.Trim(); var ne = epg.Text.Trim(); var nh = hoursOpts[Math.Max(0, hours.SelectedIndex)];
+                var nn = name.Text.Trim().Length > 0 ? name.Text.Trim() : L.T("Lista ") + (st.Sources.Count + 1);
+                if (nu.Length == 0 || (nu == src.Url && ne == (src.Epg ?? "") && nh == src.Hours && nn == src.Name)) return false;   // pusty adres albo bez zmian - nic do zapisania
+                src.Url = nu; src.Epg = ne; src.Hours = nh; src.Name = nn;
                 src.Updated = 0;
                 return true;
             };
@@ -958,12 +1052,14 @@ namespace Velivo
                 st.Recent.Remove(r.Ch.Url); st.Recent.Insert(0, r.Ch.Url); if (st.Recent.Count > 30) st.Recent.RemoveRange(30, st.Recent.Count - 30);
                 SaveIptv(st);
                 PlayVideos(rows.Select(x => x.Ch.Url).ToArray(), rows.IndexOf(r));
+                win.Hide();   // kanał gra - lista schowana (nie wisi za obrazem), wraca po zamknięciu odtwarzacza (LibBack)
             };
             autoPlay = () =>
             {
-                var r = rows.FirstOrDefault(x => x.Ch.Url == st.Recent[0]);
+                var last = st.Recent.FirstOrDefault(u => pl.Channels.Any(c => c.Url == u)); if (last == null) return;   // ostatni kanał z TEJ listy (dwie listy, wspólna historia)
+                var r = rows.FirstOrDefault(x => x.Ch.Url == last);
                 if (r != null) { list.SelectedItem = r; list.ScrollIntoView(r); play(); return; }
-                var ch = pl.Channels.FirstOrDefault(c => c.Url == st.Recent[0]); if (ch == null) return;   // kanal poza widoczna grupa - sam
+                var ch = pl.Channels.First(c => c.Url == last);   // kanal poza widoczna grupa - sam
                 _iptvPlaying[ch.Url] = ch; PlayVideos(new[] { ch.Url }, 0);
             };
             Action toggleFav = () =>
@@ -1034,10 +1130,20 @@ namespace Velivo
                 add(L.T("⧉ Pokaż w PiP (podgląd w odtwarzaczu)"), () => _pipShow?.Invoke(r.Ch), r != null && _pipShow != null && _vlcWin != null);
                 add(L.T("✏ Edytuj kanał (nazwa, ikona)…"), () => EditChannel(r.Ch, win, () => fillList()), r != null);
                 add(L.T("📋 Kopiuj adres kanału"), () => { try { Clipboard.SetText(r.Ch.Url); } catch (Exception) { } }, r != null);
-                add(L.T("📅 Przypisz program TV…"), () => { if (AssignEpg(r.Ch, win)) { fillList(); fillEpg(); } }, r != null && _iptvEpg != null);
+                add(L.T("📥 Pobierz z adresu…"), () => ShowUrlDownload(r.Ch.Url, win, null, null, r.Ch.Name), r != null);   // filmy od dostawcy na dysk - to samo okno co w odtwarzaczu
+                // 🗄 na mój serwer: folder serwera mediów → podfolder o nazwie pliku (do zmiany - nie zmienia nazwy pliku ani wyszukiwania informacji), po pobraniu serwer przegląda foldery i uzupełnia dane
+                add(L.T("🗄 Pobierz i dodaj do mojego serwera…"), () =>
+                {
+                    var fol = SerwerFolderyTeraz();
+                    if (fol.Count == 0) { InfoBox(win, L.T("Serwer mediów nie ma folderu z filmami – dodaj go w oknie Velivo Serwer filmów.")); return; }
+                    var nf = Prompt(L.T("Nazwa folderu na serwerze (") + fol[0] + L.T(") – zmiana nie zmienia nazwy pliku ani wyszukiwania informacji:"), string.Join(" ", r.Ch.Name.Split(Path.GetInvalidFileNameChars())).Trim(), win);
+                    nf = string.Join(" ", (nf ?? "").Split(Path.GetInvalidFileNameChars())).Trim(); if (nf.Length == 0) return;
+                    ShowUrlDownload(r.Ch.Url, win, Path.Combine(fol[0], nf), f => { SerwerPrzegladnij(); ShowToast(L.T("🗄 Pobrano na serwer: ") + Path.GetFileName(f), f); }, r.Ch.Name);
+                }, r != null);
+                add(L.T("📅 Przypisz program TV…"), () => { if (AssignEpg(r.Ch, win)) { fillList(); fillEpg(); if (_iptvPl != null) ApplyEpgMap(_iptvPl); _iptvEpg = null; LoadIptvInBackground(() => Dispatcher.BeginInvoke(new Action(() => { fillList(); fillEpg(); }))); } }, r != null && _iptvEpg != null);   // w pamięci tylko kanały z listy - program nowo przypisanego doczytany w tle
                 menu.Items.Add(new Separator());
                 if (r != null && IsRecording(r.Ch.Url)) add(L.T("⏹ Zatrzymaj nagrywanie"), () => StopRecording(r.Ch.Url), true);
-                else add(L.T("⏺ Nagrywaj teraz"), () => RecordNow(r.Ch, win), r != null);
+                else add(L.T("⏺ Nagrywaj teraz"), () => RecordNow(r.Ch), r != null);
                 add(L.T("⏺ Zaplanuj nagrywanie…"), () => ScheduleDialog(r.Ch, win), r != null);
                 add(L.T("📅 Zaplanowane…"), () => ShowJobs(win), true);
                 add(L.T("🎞 Nagrania…"), () => ShowRecordings(win), true);
@@ -1058,7 +1164,7 @@ namespace Velivo
             DockPanel.SetDock(buttons, Dock.Right); bar.Children.Add(buttons);
             buttons.Children.Add(SmallButton(L.T("▶ Oglądaj"), play));
             buttons.Children.Add(SmallButton(L.T("⭐ Ulubiony"), toggleFav));
-            buttons.Children.Add(SmallButton(L.T("⏺ Nagrywaj"), () => { var r = list.SelectedItem as TvRow; if (r == null) return; if (IsRecording(r.Ch.Url)) StopRecording(r.Ch.Url); else RecordNow(r.Ch, win); }));
+            buttons.Children.Add(SmallButton(L.T("⏺ Nagrywaj"), () => { var r = list.SelectedItem as TvRow; if (r == null) return; if (IsRecording(r.Ch.Url)) StopRecording(r.Ch.Url); else RecordNow(r.Ch); }));
             buttons.Children.Add(SmallButton(L.T("📅 Zaplanowane"), () => ShowJobs(win)));
             buttons.Children.Add(SmallButton(L.T("📅 Program TV"), () => ShowEpgGuide(win, (list.SelectedItem as TvRow)?.Ch.Url)));
             buttons.Children.Add(SmallButton(L.T("🎞 Nagrania"), () => ShowRecordings(win)));

@@ -1,0 +1,4 @@
+LIBRARY VelivoApo
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

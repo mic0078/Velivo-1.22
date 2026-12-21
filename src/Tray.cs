@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
@@ -17,15 +18,24 @@ namespace Velivo
         bool _inTray, _reallyExit;
 
         // wywolywane z Closing (jako pierwsze): zamiast zamykac - chowamy do zasobnika
+        readonly System.Collections.Generic.List<Microsoft.Web.WebView2.Core.CoreWebView2> _trayWyciszone = new System.Collections.Generic.List<Microsoft.Web.WebView2.Core.CoreWebView2>();   // karty wyciszone przy chowaniu do zasobnika (te wyciszone ręcznie zostają)
         void TrayOnClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             if (_reallyExit || _settings == null || !_settings.StayInTray) return;
             e.Cancel = true;
             try { SaveSession(); } catch (Exception) { }
             // strony w tle nie graja (okienko "Film na wierzchu" gra dalej)
+            // strony w tle milkną i zostają uśpione (YouTube i odtwarzacze w ramkach grały dalej po samym pause() w stronie głównej); wracają przy otwarciu okna
             foreach (var t in _tabs.ToList())
-                try { _ = t.View.CoreWebView2?.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}})"); } catch (Exception) { }
+                try
+                {
+                    var core = t.View.CoreWebView2; if (core == null) continue;
+                    _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}})");
+                    if (!core.IsMuted) { core.IsMuted = true; _trayWyciszone.Add(core); }
+                }
+                catch (Exception) { }
             Hide();
+            Dispatcher.BeginInvoke(new Action(() => { foreach (var t in _tabs.ToList()) try { _ = t.View.CoreWebView2?.TrySuspendAsync(); } catch (Exception) { } }), System.Windows.Threading.DispatcherPriority.Background);   // uśpienie - zero procesora i dźwięku w zasobniku
             _inTray = true;
             EnsureTray();
             if (!_trayHintShown)
@@ -63,26 +73,49 @@ namespace Velivo
             try
             {
                 _trayIcon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+                if (Wariant.Serwer) try { using (var st = Application.GetResourceStream(new Uri("pack://application:,,,/serwer.ico")).Stream) _trayIcon = new System.Drawing.Icon(st, 32, 32); } catch (Exception) { }   // 🎞 ikona serwera na stałe w programie
                 // lagodny "oddech": 100% -> 65% -> 100% w 8 krokach (bez migania)
                 _trayFrames = new[] { 1f, 0.92f, 0.82f, 0.72f, 0.65f, 0.72f, 0.82f, 0.92f }.Select(a => MakeDimIcon(_trayIcon, a)).ToArray();
-                _tray = new System.Windows.Forms.NotifyIcon { Icon = _trayIcon, Text = "Velivo", Visible = true };
+                _tray = new System.Windows.Forms.NotifyIcon { Icon = _trayIcon, Text = Wariant.Nazwa, Visible = true };
                 var menu = new System.Windows.Forms.ContextMenuStrip();
-                menu.Items.Add(L.T("🌐 Uruchom przeglądarkę"), null, (s, e) => Dispatcher.Invoke(ShowFromTray));
+                if (Wariant.MaKarty) menu.Items.Add(L.T("🌐 Uruchom przeglądarkę"), null, (s, e) => Dispatcher.Invoke(ShowFromTray));   // 🧩 Odtwarzacz nie ma przeglądarki
                 var filmItem = menu.Items.Add(L.T("🎬 Biblioteka filmów"), null, (s, e) => Dispatcher.Invoke(ShowVideoLibrary));
                 var playerItem = menu.Items.Add(L.T("▶ Uruchom odtwarzacz wideo"), null, (s, e) => Dispatcher.Invoke(OpenEmptyPlayer));
                 var tvItem = menu.Items.Add(L.T("📺 Uruchom TV"), null, (s, e) => Dispatcher.Invoke(StartTv));
+                if (Wariant.MaFilmy) menu.Items.Add(L.T("🛋 Kanapa (telewizor)"), null, (s, e) => Dispatcher.Invoke(() => ShowKanapa()));   // lambda: parametr z wartością domyślną (sama nazwa = „Parameter count mismatch”)
+                if (Wariant.Serwer) { menu.Items.Add(L.T("🎞 Okno serwera"), null, (s, e) => Dispatcher.Invoke(SerwerOkno)); menu.Items.Add(L.T("🔄 Przejrzyj foldery i uzupełnij informacje"), null, (s, e) => Dispatcher.Invoke(() => SerwerSkanuj(true))); var jf = new System.Windows.Forms.ToolStripMenuItem(L.T("Udostępniaj też filmy z Jellyfin")) { CheckOnClick = true }; menu.Opening += (s, e) => jf.Checked = GetPref("serwer-jellyfin") == "1"; jf.Click += (s, e) => Dispatcher.Invoke(() => { SetPref("serwer-jellyfin", jf.Checked ? "1" : "0"); _sharedCache = null; }); menu.Items.Add(jf); }   // 🎞 serwer filmów
+                if (!Wariant.MaKarty) menu.Items.Add(L.T("⚙ Ustawienia"), null, (s, e) => Dispatcher.Invoke(() => Settings_Click(null, null)));   // 🧩 Odtwarzacz: bez paska przeglądarki - Ustawienia (synchronizacja, parowanie telefonu) z zasobnika
+                if (!Wariant.MaKarty)   // 🧩 Odtwarzacz: start z Windows (w Ustawieniach ta opcja jest w dziale przeglądarki)
+                {
+                    var auto = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj z Windows")) { CheckOnClick = true };
+                    menu.Opening += (s, e) => auto.Checked = ReadAutostart() >= 0;
+                    auto.Click += (s, e) => Dispatcher.Invoke(() => WriteAutostart(auto.Checked, 30));
+                    menu.Items.Add(auto);
+                    // 🧩 co otwiera ikona Odtwarzacza (pulpit, zasobnik): główne okno (biblioteka filmów) albo Kanapa (serwer - zawsze biblioteka)
+                    if (!Wariant.Serwer) {
+                    var otw = new System.Windows.Forms.ToolStripMenuItem(L.T("Ikona otwiera"));
+                    var oOkno = new System.Windows.Forms.ToolStripMenuItem(L.T("🎬 Okno odtwarzacza")); var oKan = new System.Windows.Forms.ToolStripMenuItem(L.T("🛋 Kanapa (telewizor)"));
+                    oOkno.Click += (s, e) => Dispatcher.Invoke(() => SetPref("odtw-otwiera", "okno")); oKan.Click += (s, e) => Dispatcher.Invoke(() => SetPref("odtw-otwiera", "kanapa"));
+                    otw.DropDownItems.Add(oOkno); otw.DropDownItems.Add(oKan);
+                    menu.Opening += (s, e) => { bool k = OdtwKanapa; oKan.Checked = k; oOkno.Checked = !k; };
+                    menu.Items.Add(otw);
+                    }
+                }
+                if (Wariant.MaFilmy) menu.Items.Add(L.T("🎚 Audio Monitor"), null, (s, e) => Dispatcher.Invoke(ShowAudioMonitor));
                 menu.Items.Add(L.T("🧹 Porządki i kopia bezpieczeństwa"), null, (s, e) => Dispatcher.Invoke(ShowTidy));
-                menu.Items.Add(L.T("🕶 Otwórz kartę incognito"), null, (s, e) => Dispatcher.Invoke(() => { ShowFromTray(); PrivateTab_Click(this, new RoutedEventArgs()); }));
-                menu.Items.Add(L.T("🏦 Otwórz w trybie bankowym"), null, (s, e) => Dispatcher.Invoke(() => { ShowFromTray(); OpenBankTab(); }));
+                if (Wariant.MaKarty) menu.Items.Add(L.T("🕶 Otwórz kartę incognito"), null, (s, e) => Dispatcher.Invoke(() => { ShowFromTray(); PrivateTab_Click(this, new RoutedEventArgs()); }));
+                if (Wariant.MaKarty) menu.Items.Add(L.T("🏦 Otwórz w trybie bankowym"), null, (s, e) => Dispatcher.Invoke(() => { ShowFromTray(); OpenBankTab(); }));
                 // jak przyciski na pasku Velivo: filmy i TV tylko, gdy sa wlaczone / zainstalowane
                 menu.Opening += (s, e) => { tvItem.Visible = _tvBtn != null; filmItem.Visible = _filmBtn != null; playerItem.Visible = _playerBtn != null; };
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                menu.Items.Add(TrayMessengerItem());
+                if (Wariant.MaKomunikator) menu.Items.Add(TrayMessengerItem());
                 menu.Items.Add(TraySendFilesItem());
                 menu.Items.Add(L.T("Synchronizuj teraz"), null, (s, e) => Dispatcher.Invoke(() => { TrayPulse(4); try { LanBroadcastState(true); } catch (Exception ex) { App.LogError(ex); } }));
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                menu.Items.Add(L.T("Zamknij Velivo całkowicie"), null, (s, e) => Dispatcher.Invoke(ExitFromTray));
+                menu.Items.Add(L.T("✕ Zamknij ") + (Wariant.Pelne ? "Velivo" : Wariant.Nazwa), null, (s, e) => Dispatcher.Invoke(ExitFromTray));
                 _tray.ContextMenuStrip = menu;
+                // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu
+                CentrumZasobnik.Podlacz(_tray);
                 _tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Dispatcher.Invoke(ShowFromTray); };
             }
             catch (Exception ex) { App.LogError(ex); }
@@ -126,7 +159,7 @@ namespace Velivo
                 try
                 {
                     if (_tray == null) { _trayPulse.Stop(); _trayPulse = null; return; }
-                    if (DateTime.UtcNow > _trayPulseUntil && frame == 0) { _tray.Icon = _trayIcon; _tray.Text = "Velivo"; _trayPulse.Stop(); _trayPulse = null; return; }
+                    if (DateTime.UtcNow > _trayPulseUntil && frame == 0) { _tray.Icon = _trayIcon; _tray.Text = Wariant.Nazwa; _trayPulse.Stop(); _trayPulse = null; return; }
                     frame = (frame + 1) % _trayFrames.Length;
                     _tray.Icon = _trayFrames[frame];
                 }
@@ -135,9 +168,17 @@ namespace Velivo
             _trayPulse.Start();
         }
 
+        // 🧩 Velivo Odtwarzacz: ikona (pulpit, zasobnik, drugie uruchomienie) otwiera wybrane okno; start z Windows - tylko ikona w zasobniku
+        static bool OdtwKanapa => GetPref("odtw-otwiera") == "kanapa";
+        internal void OdtwOtworz() { if (Wariant.Serwer) { SerwerOkno(); return; } if (OdtwKanapa) ShowKanapa(); else OpenEmptyPlayer(); }   // „okno” = główne okno odtwarzacza (czarne, logo Velivo), biblioteka z jego przycisku
         void ShowFromTray()
         {
+            if (Wariant.Klawiatura) { ShowScreenKeyboard(); return; }   // ⌨ drugie uruchomienie / ikona - klawiatura
+            if (!Wariant.MaKarty) { OdtwOtworz(); return; }   // 🧩 Velivo Odtwarzacz: zamiast (pustej) przeglądarki - okno odtwarzacza albo Kanapa (wybór)
             _inTray = false;
+            foreach (var t in _tabs.ToList()) try { t.View.CoreWebView2?.Resume(); } catch (Exception) { }
+            foreach (var c in _trayWyciszone) try { c.IsMuted = false; } catch (Exception) { }
+            _trayWyciszone.Clear();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = SilentStart ? WindowState.Maximized : WindowState.Normal;
             if (SilentStart) { SilentStart = false; ShowInTaskbar = true; try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch (Exception) { } }   // otwarte - pelna szybkosc od razu
@@ -145,7 +186,7 @@ namespace Velivo
             Topmost = true; Topmost = false;
         }
 
-        void ExitFromTray()
+        internal void ExitFromTray()
         {
             _reallyExit = true;
             try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; } } catch (Exception) { }
@@ -166,6 +207,59 @@ namespace Velivo
         void UpdateTrayFromSettings()
         {
             if (_settings != null && !_settings.StayInTray && _tray != null && !_inTray) { _tray.Visible = false; }
+        }
+
+        const bool KomSamodzielny = false;   // pełne Velivo (osobny Komunikator ma true)
+        static string KomVelivoExe => Environment.ProcessPath;
+        static string KomPrzegladarka => Environment.ProcessPath;   // 🧩 wspólny kod komunikatora: w Velivo przeglądarką jest samo Velivo
+        // 💬 pełne Velivo samo prowadzi rozmowy i serwer - także gdy na komputerze jest osobny Komunikator (on wtedy tylko otwiera okno rozmów Velivo);
+        // wcześniej Velivo oddawało wtedy wszystko Komunikatorowi i serwery przestały pośredniczyć
+        // 🧩 programy równe: rozmowy prowadzi ten, kto wystartował pierwszy - gdy działa już osobny Velivo Komunikator, pełne Velivo go nie zamyka, tylko mu oddaje rozmowy
+        // (przycisk 💬 otwiera okno Komunikatora); po zamknięciu Komunikatora Velivo przejmuje rozmowy samo (KomPrzejmij)
+        static bool _komWKomunikatorze;
+        static bool KomOddany => !Wariant.MaKomunikator || _komWKomunikatorze;   // 🧩 programy bez komunikatora (Odtwarzacz, Przeglądarka) nie prowadzą rozmów ani serwera
+        static void KomAppRun(bool silent)
+        {
+            if (silent || !Wariant.MaKomunikator) return;
+            try { var exe = VelivoData.ProgramZeSpisu("VelivoKomunikator"); if (exe != null && File.Exists(exe)) System.Diagnostics.Process.Start(exe); } catch (Exception ex) { App.LogError(ex); }   // pokazuje okno działającego Komunikatora
+        }
+        static bool KomunikatorDziala() { var ps = System.Diagnostics.Process.GetProcessesByName("VelivoKomunikator"); foreach (var p in ps) p.Dispose(); return ps.Length > 0; }
+        System.Windows.Threading.DispatcherTimer _komPrzejmij;
+        void KomPrzejmijPotem()
+        {
+            if (_komPrzejmij != null) return;
+            _komPrzejmij = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            _komPrzejmij.Tick += (s, e) => { if (KomunikatorDziala()) return; _komPrzejmij.Stop(); _komPrzejmij = null; _komWKomunikatorze = false; App.LogInfo("Velivo Komunikator zamknięty – rozmowy prowadzi Velivo"); StartLanSync(); };
+            _komPrzejmij.Start();
+        }
+        void KomShowBrowser() => ShowFromTray();   // link z rozmowy: Velivo schowane w zasobniku też się pokazuje (samo Activate nic nie dawało - karta otwierała się niewidocznie)
+        // znak dla osobnego Komunikatora: to Velivo prowadzi rozmowy (starsze Velivo oddawało je Komunikatorowi - wtedy Komunikator prowadzi sam,
+        // inaczej oba oddawały sobie nawzajem i nikt nie prowadził); Komunikator, który już działa (starsza wersja), zamykany - jeden program na porty i dane
+        static bool _komVelivoMark;
+        static void KomVelivoProwadzi()
+        {
+            if (_komVelivoMark || !Wariant.MaKomunikator) return; _komVelivoMark = true;   // 🧩 program bez komunikatora nie zamyka osobnego Komunikatora
+            try { File.WriteAllText(KomVelivoMarkFile, "1"); } catch (Exception ex) { App.LogError(ex); }
+            if (KomunikatorDziala()) { _komWKomunikatorze = true; App.LogInfo("Działa Velivo Komunikator – rozmowy prowadzi on, Velivo przejmie je po jego zamknięciu"); }   // 🧩 nie zamykamy go (programy równe)
+        }
+        void KomSyncIn(byte[] state) => _ = HandleLanPacketAsync(state, null, true);   // 🌍 stan synchronizacji z internetu - sprawdzany jak z sieci domowej (klucz powiązania)
+
+        // menu zasobnika: 💬 Komunikator
+        System.Windows.Forms.ToolStripMenuItem TrayMessengerItem()
+        {
+            var it = new System.Windows.Forms.ToolStripMenuItem(L.T("💬 Komunikator"));
+            it.Click += (s, e) => Dispatcher.Invoke(() => ShowMessenger());
+            return it;
+        }
+
+        // 💬 na pasku Velivo obok 📎
+        void InitMessengerButton()
+        {
+            var b = new System.Windows.Controls.Button { Content = "💬", FontSize = 16, Width = 40, Height = 36, Margin = new Thickness(2, 3, 2, 0), ToolTip = L.T("Komunikator Velivo – rozmowy, pliki i wideo w domu i przez internet") };
+            System.Windows.Controls.DockPanel.SetDock(b, System.Windows.Controls.Dock.Right);
+            b.Click += (s, e) => ShowMessenger();
+            int at = _sendFileBtn != null ? TabBarPanel.Children.IndexOf(_sendFileBtn) : -1;
+            TabBarPanel.Children.Insert(at >= 0 ? at : 1, b);
         }
     }
 }

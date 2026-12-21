@@ -39,6 +39,7 @@ The bar appears when you move the mouse and hides after a moment.
 - 🌙 **Sleep timer** – stops after 15–120 minutes, at the end of the video or (for TV) at the end of the programme. You can tick "💻 Then shut down the computer" – you have 60 seconds to cancel. In the last 30 seconds the sound fades gently.
 - ⧉ **Picture in picture (PiP)** – a second channel or video in a small window.
 - CC subtitles, narrator, audio track, aspect ratio, frame snapshot, library, always on top, mini mode, full screen, volume.
+- On a small screen (TV, older laptop, large scaling) the button bar shrinks by itself – nothing is cut off.
 - Double-clicking a video file in Windows opens just the Velivo player straight away – the browser doesn't pop up (it waits minimised on the taskbar).
 - When Velivo starts with Windows, it quietly prepares TV (channels, TV guide) and the player – after opening everything works at once.
 
@@ -63,7 +64,7 @@ The bar appears when you move the mouse and hides after a moment.
 | 📺 | TV channels |
 | 📅 | Full TV guide |
 | ℹ | Info bar |
-| 🔄 | Reload the channel. If the sound disappears while the picture keeps playing, Velivo restores it by itself after a few seconds (“🔊 Sound dropped – restoring…”) and reloads the channel if needed |
+| 🔄 | Reload the channel. If the sound disappears while the picture keeps playing, Velivo restores it by itself after a few seconds (“🔊 Sound dropped – restoring…”) and reloads the channel if needed. After a stream hiccup Velivo checks by itself whether picture and sound drifted apart and re-syncs them (first without interrupting the picture, as a last resort “🔄 Re-syncing picture and sound…”) |
 | 🎞 | Playlists and my queue |
 | ⭐📺 | My favourite channels (alphabetical) |
 | ⭐🎬 | My favourite videos (alphabetical) |
@@ -132,6 +133,9 @@ Open it with **L** or move the cursor to the left edge of the picture.
 
 ## 5. Video library
 
+- **🎞 Jellyfin… → 📂 Load key from file…** – the API key (32 characters 0–9, a–f) from a .txt file, no retyping; if the file also has the server address (http://…) and the address field is empty, Velivo fills it in too.
+- **Remove from library** for a Jellyfin film asks: **Yes** – also delete it from the Jellyfin server (the server deletes the file permanently; an administrator API key is needed), **No** – remove from the Velivo library only (it won't come back on 🔄 Refresh), **Cancel**.
+- Starting a film hides the library; when you close the player it comes back with the same list, so you can pick the next film right away. A TV channel list opened from the player also stays open after the player closes.
 - Columns: title, year, rating, genre, length, watched, last watched, added. Click a header to sort – Velivo remembers the sorting and column widths.
 - Select several videos by dragging with the mouse and choose from the right-click menu: play as a queue, add to the queue, add to a playlist.
 - **🎲 Pick random videos** – when you don't know what to watch.
@@ -200,6 +204,12 @@ A second channel or video in a small window – with TV and with a video.
 - **💬 Download subtitles…** – from the right-click menu (on the video or in the library). Subtitles come from OpenSubtitles.com: you sign in once with your own account (the password is stored encrypted on this computer), Velivo searches by file hash and by name, and saves the chosen subtitles next to the video as `film.pl.srt` – they load automatically.
 - **G / H** – shift subtitles when they are late or early; Velivo remembers it for the video.
 - **Narrator** reads subtitles aloud; the narrator settings are remembered for each video.
+- **Narrator voices – which to choose:**
+  - **Supertonic** (about 400 MB) – good and fast on any computer, also without a graphics card (e.g. NUCBOX). Recommended for watching live.
+  - **XTTS-v2** (most human, trial) – downloads only after you pick the voice and agree: about 3 GB, with an NVIDIA card about 6 GB. Model license: non-commercial use only.
+  - **XTTS without an NVIDIA card** (e.g. NUCBOX M5 Plus with Ryzen 7 5825U): works, but slowly – a sentence takes 1–3 times longer to compute than to speak (estimate), a whole film several hours. It cannot keep up live with dense dialogue. Turn on **Build narrator now** and watch an hour or two later, or leave the film overnight; finished recordings stay in the film's folder. While building, the processor runs at 100 % and uses about 2–3 GB of memory – TV and the server on that computer may stutter. XTTS does not use AMD graphics.
+  - **XTTS with an NVIDIA card** – fast, keeps up live.
+- **🧹 Remove unused voices from disk…** (Settings → Read aloud) – a list of downloaded voices with sizes; removes those not used by page reading or the narrator. They download again if needed.
 
 ---
 
@@ -277,3 +287,6 @@ Menu (the V logo) → the **Films and TV** group: **📺 Television**, **🎬 Li
 - **Remembers your place** (videos over 2 minutes), "▶ Carrying on from …"; watched to the end – next time from the start.
 - **⧉ Picture-in-picture** (also by itself when you go to the home screen), **plays in the background** with the screen off (notification with "Stop" and "🌙 Stop in 30 min"), **🌙 sleep timer** in the player. Unplugging headphones pauses.
 - Two fingers in the menu and lists enlarge text and buttons (as everywhere in Velivo).
+* **🕘 History** (player bar, instead of 📌): the 20 most recently watched films in alphabetical order – click to resume. “📌 Always on top” – in the right-click menu. **Full screen** no longer hides the library, channel list or TV guide.
+* **Films removed from Jellyfin:** when Velivo detects it, a notice with the list stays on screen (also after a restart) until you choose **🗑 Remove from Velivo** or **Keep**. Files on disk stay.
+* **🕘 History – look and menu:** a dark list with poster, “when” and how much was watched; the same film stored under several paths is one entry. Right-click: ▶ Play, ⏮ From the beginning, 📂 Show in folder, 🕘 Remove from watch history, 🗑 Remove from library (file stays) and sorting: A–Z, last watched first, oldest first (also right-click on an empty part of the list).

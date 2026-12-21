@@ -447,6 +447,19 @@ try { if (C.dark && window === window.top && /^https?:$/.test(location.protocol)
             public string to { get; set; }
         }
 
+        // pusta lista „Odtwórz na / Oglądaj razem” - dlaczego: komputer widać, ale ma inny profil Velivo (lista go nie pokazuje), albo nikogo nie słychać
+        string NoPeersWhy()
+        {
+            var other = _lanPeers.Values.Where(p => p.Id != _lanId && DateTime.UtcNow - p.LastSeenUtc < TimeSpan.FromMinutes(3) && !string.Equals(p.Profile ?? "", SelectedProfileName, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(p => p.Id).Select(g => g.First()).ToList();
+            if (other.Count > 0) return string.Join(", ", other.Select(p => p.Device + " (" + L.T("profil ") + "„" + (p.Profile ?? "") + "”)")) + L.T(" – inny profil niż tutaj („") + SelectedProfileName + L.T("”). Wybierz ten sam profil na obu komputerach.");
+            if (_settings == null || !_settings.LanSync || _lanEncryptionKey == null || _lanLegacyNoKeyMode)
+                return L.T("Na tym komputerze synchronizacja LAN jest wyłączona albo niesparowana: ⚙ Ustawienia → Synchronizacja w czasie rzeczywistym (LAN) – włącz i sparuj z drugim komputerem (ten sam kod).");
+            var old = _lanPeers.Values.Where(p => p.Id != _lanId && p.Profile != null).OrderByDescending(p => p.LastSeenUtc).FirstOrDefault();
+            if (old != null) return old.Device + L.T(" – ostatnio w sieci ") + old.LastSeenUtc.ToLocalTime().ToString("HH:mm") + L.T(". Włącz tam Velivo (synchronizacja LAN włączona).");
+            return L.T("Nie słychać innych Velivo w sieci domowej – na drugim komputerze włącz Velivo i synchronizację LAN (⚙ Ustawienia), sparuj kodem.");
+        }
+
         List<LanPeerInfo> SendTargets()
         {
             return _lanPeers.Values
@@ -606,16 +619,18 @@ try { if (C.dark && window === window.top && /^https?:$/.test(location.protocol)
             }
         }
 
-        async void SendMediaConfToPhone(LanPeerInfo peer)
+        // samJf: telefon sam poprosił (otwarcie Jellyfin, sparowany - zaufany) - tylko Jellyfin, bez pytania i bez komunikatów
+        async void SendMediaConfToPhone(LanPeerInfo peer, bool samJf = false)
         {
             if (_lanTx == null || _lanEncryptionKey == null) return;
             var jc = LoadJellyfinConf();
-            var tv = MediaTvLists();
+            if (samJf && jc == null) return;
+            var tv = samJf ? new List<Dictionary<string, string>>() : MediaTvLists();
             if (jc == null && tv.Count == 0) { ShowToast(L.En ? "No Jellyfin or TV lists set up on this computer." : "Na tym komputerze nie ma ustawionego Jellyfin ani list TV.", null); return; }
             var ask = (L.En ? "Send to " : "Wysłać do ") + peer.Device + ":\n\n" + (jc != null ? "• Jellyfin (" + jc.Url + ")\n" : "") +
                       (tv.Count > 0 ? (L.En ? "• TV channel lists: " : "• listy kanałów TV: ") + tv.Count + "\n" : "") +
                       (L.En ? "\nThe addresses may contain your private keys – they go encrypted, only to this phone, which asks before saving." : "\nAdresy mogą zawierać Twoje prywatne klucze – idą zaszyfrowane, tylko do tego telefonu, który zapyta przed zapisem.");
-            if (MessageBox.Show(this, ask, "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (!samJf && MessageBox.Show(this, ask, "Velivo", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             LanStatePacket Build()
             {
                 var payload = new Dictionary<string, object> { ["to"] = peer.Id };
@@ -634,6 +649,7 @@ try { if (C.dark && window === window.top && /^https?:$/.test(location.protocol)
                 pk = Build();
             }
             LanSend(pk);
+            if (samJf) return;
             ShowToast((L.En ? "🎬 Sent to " : "🎬 Wysłano do: ") + peer.Device, null);
             foreach (var d in big)   // telefon rozpoznaje nazwe Velivo-TV-*.m3u i dodaje liste do Telewizji
             {
@@ -818,9 +834,7 @@ try { if (C.receipt) {
         {
             foreach (var k in KnownCompanies)
                 if (site == k.Domain || site.EndsWith("." + k.Domain)) return (k.Company, k.Country, k.Broker);
-            string country = null;
-            var tld = site.Substring(site.LastIndexOf('.') + 1);
-            CountryByTld.TryGetValue(tld, out country);
+            CountryByTld.TryGetValue(site.Substring(site.LastIndexOf('.') + 1), out var country);
             return (site, country, false);
         }
 

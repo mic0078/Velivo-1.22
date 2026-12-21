@@ -82,7 +82,7 @@ namespace Velivo
 
                 var payload = new SyncPayload
                 {
-                    Version = "1.21",
+                    Version = "1.21",   // numer sposobu wymiany danych (nie wersja programu) - zmiana odetnie komputery ze starszym Velivo
                     Profile = SelectedProfileName,
                     SenderId = GetSyncDeviceId(),
                     SenderName = Environment.MachineName,

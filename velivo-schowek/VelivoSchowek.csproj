@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Schowek: wspólne foldery i wspólny schowek moich komputerów (sieć domowa, szyfrowane kluczem z parowania). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoSchowek</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <Product>Velivo Schowek</Product>
+    <AssemblyTitle>Velivo Schowek</AssemblyTitle>
+    <RootNamespace>VelivoSchowek</RootNamespace>
+    <ApplicationIcon>schowek.ico</ApplicationIcon>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- pakiet do Microsoft Store: start z Windows przez zadanie pakietu (src/StartZWindows.cs) -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" />   <!-- API Windows (zadanie startowe pakietu MSIX) w .NET Framework -->
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\src\VelivoWspolne.cs" Link="VelivoWspolne.cs" />
+    <Compile Include="..\src\Rdzen\Sesja.cs" Link="Rdzen\Sesja.cs" />
+    <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="schowek.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

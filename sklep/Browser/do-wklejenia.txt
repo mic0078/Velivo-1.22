@@ -1,0 +1,53 @@
+==== WERSJA WSTĘPNA (TEST) – przed wysyłką: tożsamość z Partner Center, prawdziwe zrzuty okna, sprawdzenie zasad sklepu ====
+
+==== POLISH (Poland) ====
+
+[Description]
+Szybka i prywatna przeglądarka. Bez śledzenia, z blokadą reklam i trybem bankowym.
+
+• Blokada reklam i śledzenia – EasyList, EasyPrivacy, Polskie Filtry
+• Tryb bankowy – bez historii i bez dodatków
+• Sejf haseł – zaszyfrowany na komputerze
+• Czytnik i lektor – strony czytane na głos
+• Karty i profile – przypięte, uśpione, kolorowe
+• Synchronizacja w domu – telefon ↔ komputer, bez chmury
+
+Prywatność: bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze.
+Język: polski i angielski. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+Szybka i prywatna przeglądarka – bez śledzenia, z blokadą reklam i trybem bankowym.
+
+[Product features - każda linia osobno]
+Blokada reklam i śledzenia – EasyList, EasyPrivacy, Polskie Filtry
+Tryb bankowy – bez historii i bez dodatków
+Sejf haseł – zaszyfrowany na komputerze
+Czytnik i lektor – strony czytane na głos
+Karty i profile – przypięte, uśpione, kolorowe
+Synchronizacja w domu – telefon ↔ komputer, bez chmury
+
+==== ENGLISH (United States) ====
+
+[Description]
+A fast and private browser. No tracking, with ad blocking and banking mode.
+
+• Ad and tracker blocking – EasyList, EasyPrivacy, Polish Filters
+• Banking mode – no history and no extensions
+• Password vault – encrypted on your computer
+• Reader and voice – pages read aloud
+• Tabs and profiles – pinned, sleeping, coloured
+• Home sync – phone ↔ computer, no cloud
+
+Privacy: no account, no ads, no tracking – your data stays on your computer.
+Language: English and Polish. © 2026 Velivo Labs - MichAel.
+
+[Short description]
+A fast and private browser – no tracking, with ad blocking and banking mode.
+
+[Product features - one per line]
+Ad and tracker blocking – EasyList, EasyPrivacy, Polish Filters
+Banking mode – no history and no extensions
+Password vault – encrypted on your computer
+Reader and voice – pages read aloud
+Tabs and profiles – pinned, sleeping, coloured
+Home sync – phone ↔ computer, no cloud

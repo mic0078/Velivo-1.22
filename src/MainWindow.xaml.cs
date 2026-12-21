@@ -37,7 +37,7 @@ namespace Velivo
             System.Reflection.Assembly.GetExecutingAssembly().GetName().Version != null
                 ? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(2)
                 : "1.122";
-        static readonly string AppTitleLabel = "Velivo " + AppVersionLabel;
+        static readonly string AppTitleLabel = "Velivo " + AppVersionLabel + " By MichAel";
 
         static string BuildWindowTitle(string pageTitle)
         {
@@ -60,6 +60,7 @@ namespace Velivo
             public string AcctChecked;   // tryb bankowy: ostatnio sprawdzony numer rachunku (straznik przelewu - raz na numer)
             public string BankAsked;     // strona bankowa (domena), o ktora juz zapytano w tej karcie            // karta trybu bankowego (osobny profil; Private=true, zeby nic nie zapisywac)
             public bool Pinned;
+            public string LastUrl;       // ostatnia strona karty (otwarcie od nowa po awarii silnika)
             public DateTime LastShown = DateTime.UtcNow;   // ostatnio ogladana - do usypiania nieuzywanych kart
             public bool InPip;           // film tej karty gra w okienku "obraz w obrazie"
             public bool Mobile;          // strona w wersji telefonu
@@ -129,9 +130,11 @@ namespace Velivo
         {
             _startUrls = startUrls ?? new string[0];
             InitializeComponent();
+            VelivoTlo.Podpis(this);   // ✍ podpis autora
             Title = AppTitleLabel;
             _settings = AppSettings.Load(DataDir);
-            KeyboardOn = _settings.ScreenKeyboard; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
+            Prywatnosc.Dom = this; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(_settings.LanSyncKey));   // 🏠 telewizja przez mój dom: klucz z parowania dla serwera (także w samym Komunikatorze)
+            KeyboardOn = _settings.ScreenKeyboard || Wariant.Klawiatura; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
             _winTheme = _settings.WindowTheme ?? "light";   // jasne / ciemne okna
             L.Init(_settings.Language);
             try
@@ -152,19 +155,20 @@ namespace Velivo
             Closing += GuardAgainstWebViewClosingWindow; // musi byc pierwsze - anuluje zamkniecie okna przez strone
             Closing += ConfirmCloseWithDownloads;        // trwa pobieranie? zapytaj i wstrzymaj
             Closing += (s, e) => { if (!e.Cancel) _mainClosing = true; };
+            Closed += (s, e) => { try { _libWin?.Close(); _tvWin?.Close(); } catch (Exception) { } };   // biblioteka i TV bez właściciela - zamykane razem z Velivo
             Closed += (s, e) => CloseIndependent();   // okna niezalezne (biblioteka, telewizja...) zamykaja sie razem z Velivo   // odtwarzacz zamykany razem z Velivo - wznowi ostatni program
             Closing += (s, e) => { if (!e.Cancel) SaveSession(); }; // karty do przywrocenia przy nastepnym starcie
             Closing += OnClosingCleanup;
-            Closed += (s, e) => { _mainClosed = true; StopMost(); KomBye(); KomRelayStop(); _komExit = true; KomTrayRemove(); _komWindow?.Close(); foreach (var p in _komPopups.ToList()) p.Close(); StopLanSync(); KomStopOwn(); StopTorrents(); foreach (var w in _noteWindows.Values.ToList()) w.Close(); };   // karteczki bez wlasciciela trzymalyby proces przy zyciu
+            Closed += (s, e) => { _mainClosed = true; StopMost(); KomBye(); KomRelayStop(true); _komExit = true; KomTrayRemove(); _komWindow?.Close(); foreach (var p in _komPopups.ToList()) p.Close(); StopLanSync(); KomStopOwn(); StopTorrents(); foreach (var w in _noteWindows.Values.ToList()) w.Close(); };   // karteczki bez wlasciciela trzymalyby proces przy zyciu
             LoadJobs(); // lista pobran z poprzedniego uruchomienia (przerwane mozna wznowic)
             LoadZoom();
             LoadSiteModes();
             InitBankMode();
-            InitVlcFeature();   // 🎬 odtwarzacz filmow - tylko gdy dodatek wybrany w instalatorze
-            InitIptvFeature();  // 📺 telewizja IPTV - osobny modul z instalatora (wymaga odtwarzacza filmow)
+            if (Wariant.MaFilmy) InitVlcFeature();   // 🎬 odtwarzacz filmow - tylko gdy dodatek wybrany w instalatorze
+            if (Wariant.MaFilmy) InitIptvFeature();  // 📺 telewizja IPTV - osobny modul z instalatora (wymaga odtwarzacza filmow)
             InitTidyButton();   // 🧹 porzadki i kopia bezpieczenstwa danych
             InitSendFileButton();   // 📎 pliki do telefonu / komputera
-            InitMessengerButton();   // 💬 komunikator w sieci domowej
+            if (Wariant.MaKomunikator) InitMessengerButton();   // 💬 komunikator w sieci domowej
             StartDialogGuard(); // okna wyboru pliku / folderu zawsze w calosci na ekranie
             InitZoomMenu();
             UpdateDarkButton();
@@ -188,35 +192,57 @@ namespace Velivo
                     MigrateQuickAccessProfilePath();
                     // smieci sprzatamy tylko, gdy nie dziala inne okno przegladarki (jego silnik trzyma te pliki)
                     if (System.Diagnostics.Process.GetProcessesByName("Velivo").Length <= 1) CleanJunkAtStartup();
-                    _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, "Profil"),
-                        new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = BrowserArguments() });
+                    if (!Wariant.Klawiatura)   // ⌨ sama klawiatura nie wyświetla stron - bez silnika stron (mniej pamięci, działa i bez WebView2)
+                        _env = await NowySilnik();
                     LoadBookmarks();
-                    StartJellyfinAutoSync();   // biblioteka filmow z Jellyfin co wybrany czas (gdy wlaczone)
+                    if (Wariant.MaFilmy) StartJellyfinAutoSync();   // 🧩 Przeglądarka nie pobiera biblioteki filmów
+                    _ = VoiceUpdateCheckAsync(null);
+                    if (Wariant.MaFilmy && GetPref("ab-pulpit") != "0" && GetPref("ab-pulpitv") != "1" && VelivoData.Jeden("ab-pulpit")) ShowAbDesk();   // 📌 Audio Monitor na pulpicie domyślnie od startu (widać, że Audio Balance pracuje); znika tylko po zamknięciu ręcznie
+                    if (Wariant.MaFilmy && GetPref("ab-pulpitv") == "1" && VelivoData.Jeden("ab-pulpit")) ShowAbDesk(true);   // 📌 samo „V” na pulpicie (opcja)   // nowe wersje pobranych glosow (raz na dobe, w tle)   // biblioteka filmow z Jellyfin co wybrany czas (gdy wlaczone)
                     LoadNotes();   // karteczki na pulpit wracaja na swoje miejsca
-                    var pinned = LoadPinnedTabs(); // karty przypiete - zawsze na poczatku
-                    foreach (var u in pinned) { AddTab(u); SetTabPinned(_tabs[_tabs.Count - 1], true); }
-                    var session = LoadSession(); // karty z poprzedniego uruchomienia
-                    foreach (var u in session) AddTab(u);
-                    if (session.Count > 0) RestoreTabGroups(_tabs.Skip(pinned.Count).Take(session.Count).ToList());
-                    int beforeKept = _tabs.Count;
-                    RestoreKeptGroups();   // grupy kart - zawsze, takze bez przywracania kart
-                    bool keptOpened = _tabs.Count > beforeKept;
-                    if (session.Count > 0 && _startUrls.Length == 0) SelectTab(_tabs[Math.Min(pinned.Count + LoadSessionActive(), _tabs.Count - 1)]);
-                    if (session.Count == 0 && pinned.Count == 0 && !keptOpened && _startUrls.Length == 0) AddTab("");
-                    if (session.Count == 0 && (pinned.Count > 0 || keptOpened) && _startUrls.Length == 0) SelectTab(_tabs[0]);   // start od pierwszej przypietej
-                    foreach (var u in _startUrls) OpenArg(u);
-                    if (_tabs.Count == 0 && !OnlyVlcVideos(_startUrls)) AddTab("");   // start samym torrentem (dwuklik w film: sam odtwarzacz, bez strony)
-                    if (_tabs.Count == 0) { EventHandler first = null; first = (o, a2) => { if (WindowState != WindowState.Minimized && _tabs.Count == 0) { StateChanged -= first; if (WindowState == WindowState.Normal) WindowState = WindowState.Maximized; AddTab(""); } }; StateChanged += first; }   // przegladarka otwarta pozniej z paska zadan
-                    _sessionLoaded = true;
-                    SaveSessionSoon();
+                    if (Wariant.MaKarty)   // 🧩 Velivo Odtwarzacz: bez kart i bez zapisu sesji (nie nadpisuje kart Velivo we wspólnym folderze danych)
+                    {
+                        var pinned = LoadPinnedTabs(); // karty przypiete - zawsze na poczatku
+                        foreach (var u in pinned) { AddTab(u); SetTabPinned(_tabs[_tabs.Count - 1], true); }
+                        var session = LoadSession(); // karty z poprzedniego uruchomienia
+                        foreach (var u in session) AddTab(u);
+                        if (session.Count > 0) RestoreTabGroups(_tabs.Skip(pinned.Count).Take(session.Count).ToList());
+                        int beforeKept = _tabs.Count;
+                        RestoreKeptGroups();   // grupy kart - zawsze, takze bez przywracania kart
+                        bool keptOpened = _tabs.Count > beforeKept;
+                        if (session.Count > 0 && _startUrls.Length == 0) SelectTab(_tabs[Math.Min(pinned.Count + LoadSessionActive(), _tabs.Count - 1)]);
+                        if (session.Count == 0 && pinned.Count == 0 && !keptOpened && _startUrls.Length == 0) AddTab("");
+                        if (session.Count == 0 && (pinned.Count > 0 || keptOpened) && _startUrls.Length == 0) SelectTab(_tabs[0]);   // start od pierwszej przypietej
+                        foreach (var u in _startUrls) OpenArg(u);
+                        if (_tabs.Count == 0 && !OnlyVlcVideos(_startUrls)) AddTab("");   // start samym torrentem (dwuklik w film: sam odtwarzacz, bez strony)
+                        if (_tabs.Count == 0) { EventHandler first = null; first = (o, a2) => { if (WindowState != WindowState.Minimized && _tabs.Count == 0) { StateChanged -= first; if (WindowState == WindowState.Normal) WindowState = WindowState.Maximized; AddTab(""); } }; StateChanged += first; }   // przegladarka otwarta pozniej z paska zadan
+                        _sessionLoaded = true;
+                        SaveSessionSoon();
+                    }
+                    else
+                    {
+                        SilentStart = true;   // okno przeglądarki zawsze schowane, widać Kanapę / odtwarzacz
+                        var vids = _startUrls.Select(VideoArg).Where(v => v != null).ToArray();   // 🧩 Odtwarzacz uruchomiony z filmem (dwuklik, film z komunikatora) - gra od razu
+                        if (vids.Length > 0 && VlcInstalled) { _odtwStartFilm = true; Dispatcher.BeginInvoke(new Action(() => PlayVideos(vids, 0)), System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
+                        else foreach (var u in _startUrls) if (VideoArg(u) == null) OpenArg(u);
+                        if (_startUrls.Length > 0 && !_odtwStartFilm) App.LogInfo("Odtwarzacz: nie odtworzono przy starcie – " + (VlcInstalled ? "nieznany typ pliku" : "brak silnika odtwarzacza (vlc)") + ": " + string.Join(" | ", _startUrls));   // strona - przeglądarka domyślna (AddTab przekierowuje)
+                    }
                     StartInstanceServer(); // linki z innych programow -> nowe karty w tym oknie
+                    StartAsystentPotok();   // 🗣 Velivo Asystent: kanał / film głosem (tylko ten komputer)
                     StartLanSync();
-                    if (!SilentStart) AskDefaultBrowserOnce();
+                    if (!SilentStart && Wariant.MaKarty) AskDefaultBrowserOnce();
                     EnsureFileTypes();
                     StartSleepTabs();
                     TabScroller.ContextMenu = BuildTabStripMenu();   // prawy przycisk na pustym pasku kart
                     NewTabBtn.ContextMenu = BuildTabStripMenu();     // i na "+" (zwykle klikniecie: nowa karta)
-                    if (SilentStart) StartSilently();
+                    if (SilentStart && !Wariant.Klawiatura) StartSilently();   // ⌨ Velivo Klawiatura: tylko ikona klawiatury (bez ikony przeglądarki)
+                    if (Wariant.Klawiatura) { Hide(); EnsureKbdTray(); StartPhysBackground(); if (!AutoStarted) ShowScreenKeyboard(); }   // poprawianie pisania od startu, także bez okna
+                    _sessionReady = true;
+                    // ▶ każdy program Velivo domyślnie startuje z Windows (raz, przy pierwszym uruchomieniu); wyłączenie - menu programu przy zegarze / w Centrum, zostaje wyłączone
+                    if (GetPref("autostart-init") == null) { if (ReadAutostart() < 0) WriteAutostart(true, Wariant.Klawiatura ? 10 : 30); SetPref("autostart-init", "1"); }
+                    if (Wariant.Odtwarzacz && !_odtwStartFilm && !AutoStarted) Dispatcher.BeginInvoke(new Action(OdtwOtworz), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // start z Windows: tylko ikona w zasobniku   // 🧩 Odtwarzacz startuje Kanapą
+                    StartOdtwarzaczLekko();
+                    SerwerStart();   // 🎞 Velivo Serwer filmów: foldery i informacje o filmach w tle
                 }
                 catch (Exception ex)
                 {
@@ -225,6 +251,7 @@ namespace Velivo
                 }
             };
             PreviewKeyDown += OnKeys;
+            if (!Wariant.MaKarty) IsVisibleChanged += (o, e) => { if (IsVisible && _sessionReady) { Hide(); if (Wariant.Klawiatura) ShowScreenKeyboard(); else if (_vlcWin != null) { if (_vlcWin.WindowState == WindowState.Minimized) _vlcWin.WindowState = WindowState.Normal; _vlcWin.Activate(); } else OdtwOtworz(); } };   // gra film - jego okno na wierzch, nie biblioteka/Kanapa   // 🧩 Odtwarzacz: schowane okno przeglądarki pokazane z dowolnego miejsca (koniec filmu, zasobnik) = Kanapa
         }
 
         void EnsureOneTimeQuickAccessWebViewReset()
@@ -239,7 +266,7 @@ namespace Velivo
                 // Nie resetuj, gdy dziala inne okno procesu - profile moga byc zablokowane.
                 if (System.Diagnostics.Process.GetProcessesByName("Velivo").Length > 1) return;
 
-                var profileRoot = Path.Combine(DataDir, "Profil", "EBWebView");
+                var profileRoot = Path.Combine(DataDir, WebViewProfil, "EBWebView");
                 if (Directory.Exists(profileRoot))
                 {
                     try { Directory.Delete(profileRoot, true); }
@@ -293,7 +320,7 @@ namespace Velivo
                 var bundled = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, L.T("Dodatki"), "Szybki Dostęp"));
                 if (!File.Exists(Path.Combine(bundled, "manifest.json"))) return;
 
-                var profileDir = Path.Combine(DataDir, "Profil", "EBWebView", "Default");
+                var profileDir = Path.Combine(DataDir, WebViewProfil, "EBWebView", "Default");
                 bool repaired = false;
                 foreach (var fileName in new[] { "Secure Preferences", "Preferences" })
                 {
@@ -382,6 +409,9 @@ namespace Velivo
 
         // ---------- zakladki ----------
 
+        // 🧩 profil silnika stron: każdy program Velivo własny (dwa programy naraz na jednym profilu = „Żądane zasoby są w użyciu” 0x800700AA); pełne Velivo bez zmian
+        static string WebViewProfil => Wariant.Pelne ? "Profil" : "Profil-" + Wariant.Pid;
+        bool _sessionReady, _odtwStartFilm;   // 🧩 start skończony (Odtwarzacz: od teraz pokazanie okna = Kanapa)
         void AddTab(string url) { AddTab(url, false); }
 
         void AddTab(string url, bool isPrivate) { AddTab(url, isPrivate, null, null); }
@@ -390,6 +420,13 @@ namespace Velivo
         // nowy widok trzeba oddac przez e.NewWindow, inaczej dodatek nie dostanie uchwytu karty.
         void AddTab(string url, bool isPrivate, CoreWebView2NewWindowRequestedEventArgs pending, CoreWebView2Deferral deferral)
         {
+            if (!Wariant.MaKarty)   // 🧩 Velivo Odtwarzacz nie ma kart: strona otwiera się w przeglądarce (Velivo / Velivo Przeglądarka, gdy domyślna)
+            {
+                try { deferral?.Complete(); } catch (Exception) { }
+                if (!string.IsNullOrWhiteSpace(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { App.LogError(ex); }
+                return;
+            }
             var tab = new BrowserTab { Private = isPrivate || _creatingBank, Bank = _creatingBank, View = new WebView2(), Title = new TextBlock { Text = L.T("Nowa karta"), MaxWidth = 160, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } };
             var close = new Button { Content = "×", Width = 20, Height = 20, FontSize = 13, Margin = new Thickness(6, 0, 0, 0) };
             var panel = new StackPanel { Orientation = Orientation.Horizontal };
@@ -432,24 +469,80 @@ namespace Velivo
             InitView(tab, url, pending, deferral);
         }
 
-        async void InitView(BrowserTab tab, string url, CoreWebView2NewWindowRequestedEventArgs pending, CoreWebView2Deferral deferral)
+        // silnik stron (jeden dla kart i okienek) - przy starcie, po złym stanie i po awarii procesu przeglądarki
+        System.Threading.Tasks.Task<CoreWebView2Environment> NowySilnik() => CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDir, WebViewProfil),
+            new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = BrowserArguments() });
+
+        // 💥 awaria silnika WebView2: strona (proces karty) - ta karta od nowa; cały proces przeglądarki (np. aktualizacja WebView2 w tle,
+        // sterownik karty graficznej) - wszystkie karty martwe: nowy silnik i każda karta otwarta na tej samej stronie (było: błąd co minutę)
+        bool _silnikOdNowa;
+        async void KartaPadla(BrowserTab tab, CoreWebView2ProcessFailedKind kind)
         {
             try
             {
-                var opts = _env.CreateCoreWebView2ControllerOptions();
-                opts.IsInPrivateModeEnabled = tab.Private && !tab.Bank;
-                if (tab.Bank) opts.ProfileName = BankProfileName;   // osobny, trwaly profil trybu bankowego
-                await tab.View.EnsureCoreWebView2Async(_env, opts);
+                if (kind == CoreWebView2ProcessFailedKind.RenderProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                {
+                    App.LogError(new Exception("Karta: proces strony padł (" + kind + ") – strona wczytana od nowa"));
+                    try { tab.View.CoreWebView2?.Reload(); } catch (Exception) { }
+                    return;
+                }
+                if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited || _silnikOdNowa) return;
+                _silnikOdNowa = true;
+                App.LogError(new Exception("Silnik przeglądarki WebView2 padł – nowy silnik, karty otwarte od nowa: " + _tabs.Count));
+                await System.Threading.Tasks.Task.Delay(800);   // stary proces kończy pracę
+                _env = await NowySilnik();
+                foreach (var t in _tabs.ToList())
+                {
+                    var stary = t.View; int i = Host.Children.IndexOf(stary);
+                    t.View = new WebView2();
+                    if (i >= 0) { Host.Children.RemoveAt(i); Host.Children.Insert(i, t.View); } else Host.Children.Add(t.View);
+                    t.View.Visibility = stary.Visibility; Grid.SetColumn(t.View, Grid.GetColumn(stary));   // ten sam układ (podział ekranu)
+                    var kt = t; t.View.GotFocus += (s, e) => FocusSplitPane(kt);
+                    try { stary.Dispose(); } catch (Exception) { }
+                    InitView(t, t.LastUrl ?? t.StartUrl, null, null);
+                }
+            }
+            catch (Exception ex) { App.LogError(ex); }
+            finally { _silnikOdNowa = false; }
+        }
+
+        async void InitView(BrowserTab tab, string url, CoreWebView2NewWindowRequestedEventArgs pending, CoreWebView2Deferral deferral)
+        {
+            bool envRenewed = false;
+            try
+            {
+                // 0x8007139F (zły stan) zaraz po aktualizacji / starcie: proces przeglądarki poprzedniego Velivo jeszcze się zamyka - kilka prób, zanim komunikat
+                for (int attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        var opts = _env.CreateCoreWebView2ControllerOptions();
+                        opts.IsInPrivateModeEnabled = tab.Private && !tab.Bank;
+                        if (tab.Bank) opts.ProfileName = BankProfileName;   // osobny, trwaly profil trybu bankowego
+                        await tab.View.EnsureCoreWebView2Async(_env, opts);
+                        break;
+                    }
+                    catch (System.Runtime.InteropServices.COMException cx) when (attempt < 5 && (uint)cx.HResult == 0x8007139F)
+                    {
+                        App.LogError(new Exception("Karta: WebView2 w złym stanie (0x8007139F) - silnik przeglądarki od nowa, próba " + attempt + " z 5", cx));
+                        await System.Threading.Tasks.Task.Delay(attempt == 1 ? 300 : 1500);
+                        // silnik przeglądarki padł (np. aktualizacja WebView2 w tle) - stare środowisko już nie otworzy karty: nowe, z tymi samymi ustawieniami
+                        envRenewed = true;
+                        try { _env = await NowySilnik(); } catch (Exception ex2) { App.LogError(ex2); }
+                    }
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, L.T("Nie udało się otworzyć karty.\nJeśli działa jeszcze starsza wersja Velivo, zamknij ją i spróbuj ponownie.\n\n") + ex.Message, "Velivo");
+                MessageBox.Show(this, L.T("Nie udało się otworzyć karty.\n\n") + ex.Message, "Velivo");
                 if (deferral != null) deferral.Complete();
                 if (_tabs.Contains(tab)) CloseTab(tab, true);
                 return;
             }
             var core = tab.View.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
+            core.ProcessFailed += (s, a) => KartaPadla(tab, a.ProcessFailedKind);
+            core.SourceChanged += (s, a) => { try { tab.LastUrl = core.Source; } catch (Exception) { } };   // strona do ponownego otwarcia po awarii silnika
             if (tab.Bank)
             {
                 await BankAfterInit(core);
@@ -647,13 +740,17 @@ namespace Velivo
                 if (e.IsSuccess) { _ = RememberPageTextAsync(tab, core); _ = ApplyPendingVideoTime(tab, core); }
             };
 
-            if (pending != null)
+            if (pending != null && !envRenewed)
             {
                 pending.NewWindow = core;
                 pending.Handled = true;
                 deferral.Complete();
             }
-            else Navigate(tab, string.IsNullOrWhiteSpace(url) ? NewTabUrl : url);
+            else
+            {   // nowy silnik przeglądarki (stary padł) nie przejmie okna otwieranego przez starą stronę - zwykłe otwarcie adresu
+                if (pending != null) { try { pending.Handled = true; deferral.Complete(); } catch (Exception) { } }
+                Navigate(tab, string.IsNullOrWhiteSpace(url) ? NewTabUrl : url);
+            }
         }
 
         static bool IsInternalNewTabUrl(string uri)

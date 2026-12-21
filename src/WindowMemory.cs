@@ -92,12 +92,37 @@ namespace Velivo
             return true;
         }
 
+        // 🧩 okna.txt dzielą wszystkie programy Velivo - zapis łączy zmiany (nie kasuje położenia okien i wyborów innego programu)
+        static Dictionary<string, string> _winBase;
+        // zapis w osobnym wątku: zamykane okno znika od razu (wspólna blokada innych programów Velivo trzymała ✕ do kilku sekund);
+        // wątek nie-tłowy - zamknięcie Velivo czeka, aż zapis się skończy
+        static readonly object _winSaveLock = new object();
+        static void SaveWinBounds()
+        {
+            var mine = WinBounds().ToList(); var bas = _winBase == null ? null : new Dictionary<string, string>(_winBase);
+            var disp = System.Windows.Application.Current?.Dispatcher;
+            new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    Dictionary<string, string> saved;
+                    lock (_winSaveLock) saved = VelivoData.MergeWrite(WindowsFile, '\t', mine, bas);
+                    disp?.BeginInvoke(new Action(() =>
+                    {
+                        _winBase = new Dictionary<string, string>(saved);
+                        foreach (var kv in saved) if (!_winBounds.ContainsKey(kv.Key) || mine.Any(m => m.Key == kv.Key && m.Value == _winBounds[kv.Key])) _winBounds[kv.Key] = kv.Value;   // nowsze zmiany tego okna z międzyczasu zostają
+                    }));
+                }
+                catch (Exception ex) { App.LogError(ex); }
+            }) { IsBackground = false, Name = "Velivo okna" }.Start();
+        }
         static Dictionary<string, string> WinBounds()
         {
             if (_winBounds != null) return _winBounds;
             _winBounds = new Dictionary<string, string>();
             try { if (File.Exists(WindowsFile)) foreach (var l in File.ReadAllLines(WindowsFile)) { var k = l.IndexOf('\t'); if (k > 0) _winBounds[l.Substring(0, k)] = l.Substring(k + 1); } }
             catch (Exception ex) { App.LogError(ex); }
+            _winBase = new Dictionary<string, string>(_winBounds);
             return _winBounds;
         }
 
@@ -128,7 +153,7 @@ namespace Velivo
                 var b = w.WindowState == WindowState.Normal ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : w.RestoreBounds;
                 if (b.IsEmpty) return;
                 WinBounds()[key] = FormatBounds(b, w.WindowState == WindowState.Maximized);
-                try { Directory.CreateDirectory(DataDir); File.WriteAllLines(WindowsFile, WinBounds().Select(kv => kv.Key + "\t" + kv.Value)); }
+                try { SaveWinBounds(); }
                 catch (Exception ex) { App.LogError(ex); }
             };
         }
@@ -146,7 +171,7 @@ namespace Velivo
             w.Closing += (o, e) =>
             {
                 WinBounds()[key] = string.Join(",", grid.Columns.Select(c => ((int)Math.Round(double.IsNaN(c.Width) ? c.ActualWidth : c.Width)).ToString(CultureInfo.InvariantCulture)));
-                try { Directory.CreateDirectory(DataDir); File.WriteAllLines(WindowsFile, WinBounds().Select(kv => kv.Key + "\t" + kv.Value)); }
+                try { SaveWinBounds(); }
                 catch (Exception ex) { App.LogError(ex); }
             };
         }
@@ -190,7 +215,7 @@ namespace Velivo
             a = Math.Round(Math.Max(0.1, Math.Min(1.0, a)), 2);
             ApplyAlpha(w, a);
             WinBounds()[AlphaKey(w)] = a.ToString(CultureInfo.InvariantCulture);
-            try { Directory.CreateDirectory(DataDir); File.WriteAllLines(WindowsFile, WinBounds().Select(kv => kv.Key + "\t" + kv.Value)); }
+            try { SaveWinBounds(); }
             catch (Exception ex) { App.LogError(ex); }
         }
 
@@ -202,7 +227,7 @@ namespace Velivo
             ApplyAlpha(w, a);
             e.Handled = true;
             WinBounds()[AlphaKey(w)] = a.ToString(CultureInfo.InvariantCulture);
-            try { Directory.CreateDirectory(DataDir); File.WriteAllLines(WindowsFile, WinBounds().Select(kv => kv.Key + "\t" + kv.Value)); }
+            try { SaveWinBounds(); }
             catch (Exception ex) { App.LogError(ex); }
         }
 
@@ -276,7 +301,7 @@ namespace Velivo
         internal static void SetPref(string key, string value)
         {
             WinBounds()["ust:" + key] = value;
-            try { Directory.CreateDirectory(DataDir); File.WriteAllLines(WindowsFile, WinBounds().Select(kv => kv.Key + "\t" + kv.Value)); }
+            try { SaveWinBounds(); }
             catch (Exception ex) { App.LogError(ex); }
         }
 

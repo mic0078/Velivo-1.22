@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Speech.Synthesis;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using static VelivoAsystent.Jezyk;
+
+namespace VelivoAsystent
+{
+    // 🗣 krok 2: polecenia głosem (Spacja / klik mikrofonu / słowo „Velivo”), odpowiedź w dymku i na głos (głos Windows), nauka słowa „Velivo”
+    partial class App
+    {
+        Border poswiata; TextBlock stanMik, slyszy; StackPanel paski, dymki; ScrollViewer dymkiSv; string info;
+        SpeechSynthesizer glos;
+
+        void MowaPodlacz()
+        {
+            Mowa.Info += t => Dispatcher.BeginInvoke(new Action(() => { info = t; PokazStan(); }));
+            Mowa.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
+            Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
+            Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => Wykonaj(t, p)));
+            Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
+                Otworz(); System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();
+            }));
+            Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
+            CzytajStart();
+            Mowa.Start(); if (Czyta.StartsWith("st:")) Glos.Pobierz(Czyta.Substring(3));   // głos Velivo pobiera się sam w tle (raz), gdy go jeszcze nie ma
+        }
+
+        bool Mowi => Glos.Mowi || (glos != null && glos.State == SynthesizerState.Speaking);
+
+        // stan słowami w oknie i kolorem ikony przy zegarze
+        void PokazStan()
+        {
+            var st = Mowa.Teraz;
+            D_Ikona(st == Mowa.Stan.Slucha ? System.Drawing.Color.FromArgb(0x7C, 0x5C, 0xFF) : Mowi ? System.Drawing.Color.FromArgb(0x2E, 0xD3, 0xC6) : (System.Drawing.Color?)null);
+            if (stanMik == null) return;
+            string t; Brush k = Brushes.White;
+            if (info != null) { t = info; k = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D); }
+            else if (st == Mowa.Stan.Slucha) t = T("Słucham…");
+            else if (Mowi) t = T("Mówię…");
+            else if (st == Mowa.Stan.Uczy) t = T("Powiedz „Velivo”…");
+            else t = Slowo.Gotowe && Mowa.WTle ? T("Czekam – powiedz „Velivo” albo naciśnij Spację") : T("Czekam – naciśnij Spację albo kliknij mikrofon");
+            stanMik.Text = t; stanMik.Foreground = k;
+            if (st != Mowa.Stan.Slucha) slyszy.Text = "";
+            paski.Opacity = st == Mowa.Stan.Slucha ? 1 : 0.35;
+            poswiata.Background = st == Mowa.Stan.Slucha ? Velivo.VelivoTlo.K(0x99, 0x7C, 0x5C, 0xFF) : Mowi ? Velivo.VelivoTlo.K(0x80, 0x2E, 0xD3, 0xC6) : Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF);
+        }
+
+        string ikonaStan;
+        void D_Ikona(System.Drawing.Color? c)
+        {
+            bool skresl = c == null && !Mowa.WTle; var k = c?.ToArgb() + "|" + skresl;
+            if (tray == null || ikonaStan == k) return;
+            ikonaStan = k; var stara = tray.Icon; tray.Icon = IkonaB(c, skresl); stara?.Dispose();
+            tray.Text = T(skresl ? "Velivo Asystent – nie słucha słowa „Velivo” (Spacja działa)" : c == null ? "Velivo Asystent – czeka (kliknij, aby otworzyć)" : Mowa.Teraz == Mowa.Stan.Slucha ? "Velivo Asystent – słucha" : "Velivo Asystent – mówi");
+        }
+
+        void Dymek(string tekst, bool ja, bool mow)
+        {
+            if (dymki == null) return;
+            dymki.Children.Add(new Border
+            {
+                Background = ja ? Velivo.VelivoTlo.K(0xFF, 0x7C, 0x5C, 0xFF) : Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34),
+                CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 440,
+                HorizontalAlignment = ja ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Child = new TextBlock { Text = tekst, FontSize = 18, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White }
+            });
+            while (dymki.Children.Count > 30) dymki.Children.RemoveAt(0);   // rozmowa z tej sesji, bez rośnięcia pamięci
+            dymkiSv?.ScrollToEnd();
+            if (mow) Powiedz(tekst);
+        }
+
+        // 🔊 odpowiedź na głos - głos Velivo (Supertonic), a dopóki się nie pobierze - głos Windows w języku programu (gdy go nie ma, tylko dymek);
+        // w trakcie mówienia słowo „Velivo” nie budzi
+        string ostatnio;
+        // tempo czytania 0,75–1,45 (głos Velivo; głos Windows – odpowiadająca szybkość), „wolniej” / „szybciej”, zapamiętane
+        static double Tempo { get { var t = Ust("tempo"); return t != null && double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 1.05; } }
+
+        void Powiedz(string tekst)
+        {
+            try
+            {
+                glos?.SpeakAsyncCancelAll(); Glos.Stop(); ostatnio = tekst;
+                var czysty = Regex.Replace(tekst, @"[^\p{L}\p{N}\s.,:;!?%/–-]", "");
+                var cz = Czyta;
+                if (cz.StartsWith("st:") && Glos.Powiedz(czysty, En, cz.Substring(3), (float)Tempo)) return;
+                if (glos == null)
+                {
+                    glos = new SpeechSynthesizer(); glos.SetOutputToDefaultAudioDevice();
+                    glos.SpeakStarted += (s, e) => Dispatcher.BeginInvoke(new Action(PokazStan));
+                    glos.SpeakCompleted += (s, e) => Dispatcher.BeginInvoke(new Action(PokazStan));
+                }
+                var wsz = glos.GetInstalledVoices().Where(x => x.Enabled).ToList();
+                var v = (cz.StartsWith("win:") ? wsz.FirstOrDefault(x => x.VoiceInfo.Name == cz.Substring(4)) : null)   // wybrany głos Windows
+                        ?? wsz.FirstOrDefault(x => x.VoiceInfo.Culture.TwoLetterISOLanguageName == (En ? "en" : "pl"));   // głos Velivo jeszcze się pobiera / wybrany zniknął
+                if (v == null) return;
+                glos.SelectVoice(v.VoiceInfo.Name); glos.Rate = (int)Math.Round((Tempo - 1.05) * 10); glos.SpeakAsync(czysty);
+            }
+            catch (Exception) { }
+        }
+
+        // 🗣 czytający: „st:F1”… (głosy Velivo) albo „win:<nazwa>” (głosy zainstalowane w Windows - każdy język, jaki ma system)
+        static string Czyta => Ust("czyta") ?? "st:F1";
+
+        void WybierzCzytajacego()
+        {
+            var o = new Window { Title = T("🗣 Kto czyta odpowiedzi?"), Owner = win, Width = 960, Height = 540, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 19 };
+            var g = new Grid { Margin = new Thickness(24, 18, 24, 18) };
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            var nag = new TextBlock { Text = T("🗣 Kto czyta odpowiedzi? Kliknij głos – od razu go usłyszysz."), FontSize = 24, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+            Grid.SetColumnSpan(nag, 3); g.Children.Add(nag);
+            Button Glosik(string id, string nazwa) => Szeroki((Czyta == id ? "✓ " : "") + nazwa, () =>
+            {
+                Ust("czyta", id); o.Close();
+                Dymek(T("Tak brzmi mój głos. ") + (id.StartsWith("st:") && !Glos.Jest(id.Substring(3)) ? T("Głos Velivo pobiera się – do tego czasu czyta głos Windows.") : ""), false, true);
+            });
+            var st = new StackPanel();
+            st.Children.Add(new TextBlock { Text = T("Głosy Velivo (naturalne, polski i angielski)"), FontSize = 16, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC), Margin = new Thickness(0, 0, 0, 6) });
+            foreach (var x in Glos.Glosy) st.Children.Add(Glosik("st:" + x, "Velivo " + x + " – " + (x[0] == 'F' ? T("kobiecy") : T("męski")) + (Glos.Jest(x) ? "" : T(" (pobierze się)"))));
+            var winL = new StackPanel();
+            winL.Children.Add(new TextBlock { Text = T("Głosy Windows (języki zainstalowane w systemie)"), FontSize = 16, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC), Margin = new Thickness(0, 0, 0, 6) });
+            try
+            {
+                if (glos == null) { glos = new SpeechSynthesizer(); glos.SetOutputToDefaultAudioDevice(); glos.SpeakStarted += (s, e) => Dispatcher.BeginInvoke(new Action(PokazStan)); glos.SpeakCompleted += (s, e) => Dispatcher.BeginInvoke(new Action(PokazStan)); }
+                foreach (var v in glos.GetInstalledVoices().Where(x => x.Enabled)) winL.Children.Add(Glosik("win:" + v.VoiceInfo.Name, v.VoiceInfo.Name.Replace("Microsoft ", "").Replace(" Desktop", "") + " (" + v.VoiceInfo.Culture.Name + ")"));
+            }
+            catch (Exception) { }
+            if (winL.Children.Count == 1) winL.Children.Add(new TextBlock { Text = T("Brak głosów Windows – dodasz je w Ustawieniach Windows → Czas i język → Mowa."), TextWrapping = TextWrapping.Wrap, FontSize = 15 });
+            var l = new ScrollViewer { Content = st, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(l, 1); g.Children.Add(l);
+            var p = new ScrollViewer { Content = winL, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(p, 1); Grid.SetColumn(p, 2); g.Children.Add(p);
+            o.Content = g; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
+            o.ShowDialog();
+        }
+
+        static string NazwaCzytajacego() { var c = Czyta; return c.StartsWith("st:") ? "Velivo " + c.Substring(3) : c.Substring(4).Replace("Microsoft ", "").Replace(" Desktop", ""); }
+
+        // 🔍 lupa Windows sterowana głosem: „lupa” włącza, „większa” / „mniejsza” powiększa (Win + / Win −), „zamknij lupę” wyłącza (Win + Esc)
+        void Lupa(string t)
+        {
+            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
+            bool dziala = System.Diagnostics.Process.GetProcessesByName("Magnify").Length > 0;
+            byte klaw = Ma("większ", "bigger") ? (byte)0xBB : Ma("mniejsz", "smaller") ? (byte)0xBD : Ma("zamknij", "wyłącz", "close") ? (byte)0x1B : (byte)0;
+            if (klaw == 0 || (!dziala && klaw != 0x1B))
+            {
+                if (!dziala) { Dymek(T("Włączam lupę. Powiedz: większa albo mniejsza."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); }
+                if (klaw == 0 || klaw == 0x1B) return;
+                System.Threading.Tasks.Task.Delay(1500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => Lupa(t))));   // świeżo włączona lupa - powiększenie po chwili
+                return;
+            }
+            if (!dziala) return;
+            keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
+        }
+
+        // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
+        void Wykonaj(string t, string pelny)
+        {
+            if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
+            if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
+            if (WybierzNumer(t)) return;
+            if (Ma("powtórz", "repeat")) { if (ostatnio != null) Powiedz(ostatnio); return; }
+            if (Ma("wolniej", "szybciej", "slower", "faster"))
+            {
+                var nowe = Math.Max(0.75, Math.Min(1.45, Tempo + (Ma("wolniej", "slower") ? -0.1 : 0.1)));
+                Ust("tempo", nowe.ToString("0.00", CultureInfo.InvariantCulture)); Dymek(Ma("wolniej", "slower") ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej."), false, true); return;
+            }
+            bool oCukier = Ma("cukier", "cukru", "glukoz", "sugar", "glucose");   // „jaki mam dziś cukier” to pytanie o cukier, nie o datę
+            if (!oCukier && Ma("godzin", "time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
+            if (!oCukier && Ma("dzień", "data", "dzisiaj", "date", "today")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
+            if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
+            if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
+            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
+            if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
+            if (Ma("pomoc", "help")) { Pomoc(); return; }
+            if (Ma("przypomn", "remind")) { Dymek(Przypomnienia(), false, true); return; }
+            if ((Ma("komputer") && Ma("wyłącz", "zamknij")) || (Ma("computer") && Ma("turn off", "shut down")))
+            {
+                Dymek(T("Wyłączyć komputer? Potwierdź w okienku."), false, true);
+                if (MessageBox.Show(win, T("Wyłączyć komputer teraz?"), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/s /t 5") { UseShellExecute = false, CreateNoWindow = true }); } catch (Exception ex) { Dymek(T("Nie udało się otworzyć: ") + ex.Message, false, false); }
+                return;
+            }
+            if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
+            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("otwórz", "pokaż", "open", "show", "ostatni", "last")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
+            if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
+            bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
+            if (tv || film) { FilmTv(pelny, tv, film); return; }
+            if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
+            if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
+            if (Ma("lup", "magnifier", "większ", "mniejsz", "bigger", "smaller")) { Lupa(t); return; }
+            if (listWin != null && listWin.IsVisible && listTeraz != null)   // otwarty list: czytaj go, starszy / nowszy
+            {
+                if (Ma("czytaj", "read")) { Powiedz(T("Od: ") + listTeraz.Od + ". " + T("Temat: ") + listTeraz.Temat + ". " + listTeraz.Tresc); return; }
+                if (Ma("starszy", "older")) { if (listTeraz.Nr > 1) OknoListu(listTeraz.Nr - 1); return; }
+                if (Ma("konto", "skrzynk", "account", "inbox")) { listKonto++; OknoListu(0); return; }   // kilka kont: następna skrzynka
+                if (Ma("nowszy", "newer")) { OknoListu(listTeraz.Nr + 1); return; }
+            }
+            if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
+            if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
+            if (Ma("ustawien", "settings")) { Ustawienia(); return; }
+            if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
+            if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
+            Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
+        }
+
+        // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
+        string Cukier()
+        {
+            try
+            {
+                var dir = FolderGlukozy();
+                var plik = Path.Combine(dir, "history.jsonl");
+                if (!File.Exists(plik)) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
+                string ost = null; using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { string l; while ((l = r.ReadLine()) != null) if (l.Contains("\"mgdl\"")) ost = l; }
+                if (ost == null) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
+                var ts = DateTime.Parse(Regex.Match(ost, "\"ts\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
+                var mg = double.Parse(Regex.Match(ost, "\"mgdl\"\\s*:\\s*([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
+                var tm = Regex.Match(ost, "\"trend\"\\s*:\\s*([0-9]+)"); int tr = tm.Success ? int.Parse(tm.Groups[1].Value) : 0;
+                bool mgdl = false; try { mgdl = Regex.IsMatch(File.ReadAllText(Path.Combine(dir, "ustawienia.json")), "\"mgdl\"\\s*:\\s*\"1\""); } catch (Exception) { }
+                var kul = En ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL");
+                string wart = mgdl ? Math.Round(mg) + " mg/dL" : Math.Round(mg / 18.0182, 1).ToString("0.0", kul) + " mmol/L";
+                string trend = tr == 1 || tr == 2 ? T(", spada") : tr == 6 ? T(", lekko spada") : tr == 3 ? T(", stabilnie") : tr == 4 ? T(", lekko rośnie") : tr == 5 || tr == 7 ? T(", rośnie") : "";
+                int min = (int)Math.Max(0, (DateTime.Now - ts).TotalMinutes);
+                return T("Glukoza ") + wart + trend + ". " + (min <= 1 ? T("Odczyt z tej chwili.") : T("Ostatni odczyt ") + min + T(" minut temu."));
+            }
+            catch (Exception ex) { return T("Nie udało się odczytać glukozy: ") + ex.Message; }
+        }
+
+        // 🎙 nauka słowa „Velivo”: 5 nagrań Twoim głosem → wzór; okno 16:9, duże litery, stan po każdym nagraniu
+        void Nauka()
+        {
+            var o = new Window { Title = T("🎙 Naucz słowo „Velivo”"), Owner = win, Width = 800, Height = 450, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 20 };
+            var sp = new StackPanel { Margin = new Thickness(28) };
+            sp.Children.Add(new TextBlock { Text = T("🎙 Naucz słowo „Velivo”"), FontSize = 26, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = T("Kliknij „Zacznij naukę” i mów „Velivo” tak, jak zwykle mówisz – 5 razy, z krótką przerwą; program sam przechodzi dalej. Nagrania zostają tylko na tym komputerze."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 16), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            var stan = new TextBlock { FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16), TextWrapping = TextWrapping.Wrap };
+            sp.Children.Add(stan);
+            var nagrania = new List<float[][]>();
+            Button nagraj = null;
+            void Opis(string dod) => stan.Text = (dod != null ? dod + "  " : "") + T("Nagranie ") + Math.Min(nagrania.Count + 1, 5) + T(" z 5");
+            bool trwa = false;
+            void Dalej() { if (!trwa || !o.IsVisible) return; Mowa.Ucz(); stan.Text = T("Powiedz „Velivo”…") + "  (" + (nagrania.Count + 1) + T(" z 5") + ")"; }
+            nagraj = Szeroki("🎙 " + T("Zacznij naukę"), () =>   // jedno kliknięcie - program sam prowadzi przez 5 nagrań
+            {
+                Mowa.Stop(); nagrania.Clear(); trwa = true; nagraj.IsEnabled = false; Dalej();
+            });
+            sp.Children.Add(nagraj);
+            sp.Children.Add(Szeroki(T("Zapomnij słowo"), () => { trwa = false; nagraj.IsEnabled = true; Mowa.Stop(); Slowo.Zapomnij(); nagrania.Clear(); Opis(T("Zapomniane.")); PokazStan(); }));
+            sp.Children.Add(Szeroki(T("Zamknij"), o.Close));
+            Action<float[][]> h = c => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!trwa) return;
+                var przerwa = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(0.8) };   // chwila na oddech, potem samo słucha dalej
+                przerwa.Tick += (a, e) => { przerwa.Stop(); Dalej(); };
+                if (c == null) { stan.Text = T("Za krótko albo za długo – powtórz."); przerwa.Start(); return; }
+                nagrania.Add(c);
+                if (nagrania.Count < 5) { stan.Text = "✓ " + T("Jeszcze raz…"); przerwa.Start(); return; }
+                trwa = false; nagraj.IsEnabled = true;
+                Slowo.Naucz(nagrania); nagrania = new List<float[][]>();
+                stan.Text = T("✓ Gotowe. Powiedz „Velivo”, a asystent zacznie słuchać."); Mowa.UstawWTle(true); PokazStan();
+            }));
+            Mowa.Nagranie += h;
+            o.Closed += (s, e) => { Mowa.Nagranie -= h; if (Mowa.Teraz == Mowa.Stan.Uczy) Mowa.Stop(); };
+            Opis(Slowo.Gotowe ? T("Słowo jest już nauczone – nagrania zastąpią wzór.") : null);
+            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
+            o.ShowDialog();
+        }
+    }
+}

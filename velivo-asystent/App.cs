@@ -1,0 +1,312 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using D = System.Drawing;
+using static VelivoAsystent.Jezyk;
+
+namespace VelivoAsystent
+{
+    // 🗣 Velivo Asystent – krok 1: ikona B przy zegarze (stan „czeka”), start z Windows, okno 16:9 z dużymi kafelkami, PL / EN, powiększenie.
+    // Krok 2 (po pomiarze polskiego modelu mowy bez chmury): słowo „Velivo” i komendy głosem, czytanie odpowiedzi głosem Velivo.
+    partial class App : Application
+    {
+        const string RunNazwa = "VelivoAsystent";
+        static readonly string Exe = Process.GetCurrentProcess().MainModule.FileName;
+        Window win; System.Windows.Forms.NotifyIcon tray; ScaleTransform skala; TextBlock proc; double powieksz = 1;
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            using (var m = new System.Threading.Mutex(true, @"Local\Velivo.Asystent", out bool pierwszy))
+            {
+                if (!pierwszy) { Pokaz(); return; }   // drugi start (skrót) - pokaż okno działającego
+                Jezyk.Ustal();
+                var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart"));
+                app.Run();
+            }
+        }
+
+        // 📣 drugi egzemplarz prosi pierwszy o pokazanie okna (zdarzenie nazwane, bez sieci)
+        static void Pokaz() { try { using (var z = System.Threading.EventWaitHandle.OpenExisting(@"Local\Velivo.Asystent.Pokaz")) z.Set(); } catch (Exception) { } }
+
+        void Start(bool autostart)
+        {
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) powieksz = Math.Max(1, Math.Min(3, Convert.ToDouble(r?.GetValue("powieksz") ?? "1", System.Globalization.CultureInfo.InvariantCulture))); } catch (Exception) { }
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Programy\VelivoAsystent")) { r.SetValue("Exe", Exe); r.SetValue("Nazwa", "Velivo Asystent"); } } catch (Exception) { }
+            tray = new System.Windows.Forms.NotifyIcon { Icon = IkonaB(), Visible = true };
+            tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Otworz(); };
+            Napisy();
+            var pokaz = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Asystent.Pokaz");
+            new System.Threading.Thread(() => { while (pokaz.WaitOne()) Dispatcher.BeginInvoke(new Action(Otworz)); }) { IsBackground = true }.Start();
+            MowaPodlacz();
+            if (!autostart) Otworz();
+        }
+
+        // 🎨 ikona B: V z mikrofonem w ramce fiolet → turkus (makieta-velivo-asystent-ikona.html); poświata: fiolet = słucha, turkus = mówi; skreślona = nie słucha słowa „Velivo”
+        static D.Icon IkonaB(D.Color? poswiata = null, bool skreslona = false)
+        {
+            using (var bmp = new D.Bitmap(64, 64))
+            {
+                using (var g = D.Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = D.Drawing2D.SmoothingMode.AntiAlias;
+                    using (var tlo = new D.Drawing2D.LinearGradientBrush(new D.Point(0, 0), new D.Point(64, 64), D.Color.FromArgb(0x1E, 0x3A, 0x5F), D.Color.FromArgb(0x4B, 0x2A, 0x6B)))
+                    using (var gr = new D.Drawing2D.LinearGradientBrush(new D.Point(0, 0), new D.Point(64, 64), D.Color.FromArgb(0x7C, 0x5C, 0xFF), D.Color.FromArgb(0x2E, 0xD3, 0xC6)))
+                    using (var ramka = new D.Pen(gr, 3))
+                    using (var v = new D.Pen(gr, 7) { StartCap = D.Drawing2D.LineCap.Round, EndCap = D.Drawing2D.LineCap.Round, LineJoin = D.Drawing2D.LineJoin.Round })
+                    using (var p = Zaokr(2, 2, 60, 60, 14))
+                    using (var mik = Zaokr(27, 12, 10, 20, 5))
+                    {
+                        g.FillPath(tlo, p); g.DrawPath(ramka, p);
+                        if (poswiata is D.Color pc) using (var pp = new D.Pen(pc, 6)) g.DrawPath(pp, p);
+                        g.DrawLines(v, new[] { new D.Point(13, 15), new D.Point(32, 52), new D.Point(51, 15) });
+                        g.FillPath(D.Brushes.White, mik);
+                        if (skreslona) using (var kr = new D.Pen(D.Color.FromArgb(0xF8, 0x71, 0x71), 6) { StartCap = D.Drawing2D.LineCap.Round, EndCap = D.Drawing2D.LineCap.Round }) g.DrawLine(kr, 10, 54, 54, 10);
+                    }
+                }
+                using (var mala = new D.Bitmap(bmp, 32, 32)) return D.Icon.FromHandle(mala.GetHicon());
+            }
+        }
+
+        static D.Drawing2D.GraphicsPath Zaokr(float x, float y, float w, float h, float r)
+        {
+            var p = new D.Drawing2D.GraphicsPath(); float d = r * 2;
+            p.AddArc(x, y, d, d, 180, 90); p.AddArc(x + w - d, y, d, d, 270, 90); p.AddArc(x + w - d, y + h - d, d, d, 0, 90); p.AddArc(x, y + h - d, d, d, 90, 90); p.CloseFigure();
+            return p;
+        }
+
+        // 🌐 napisy przy zegarze i menu w bieżącym języku (po przełączeniu PL / EN budowane od nowa)
+        void Napisy()
+        {
+            tray.Text = T("Velivo Asystent – czeka (kliknij, aby otworzyć)");
+            var menu = new System.Windows.Forms.ContextMenuStrip { Renderer = new MenuVelivo(), ShowImageMargin = false, BackColor = D.Color.FromArgb(0x1A, 0x1C, 0x2E), ForeColor = D.Color.FromArgb(0xEC, 0xE8, 0xFF), Font = new D.Font("Segoe UI", 11f) };
+            menu.Items.Add(T("Otwórz"), null, (s, e) => Otworz());
+            var auto = new System.Windows.Forms.ToolStripMenuItem((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓  " : "      ") + T("Uruchamiaj z Windows"));
+            auto.Click += (s, e) => { PrzelaczAutostart(); Napisy(); };
+            menu.Items.Add(auto);
+            menu.Items.Add((Mowa.WTle ? "🔇  " + T("Nie słuchaj słowa „Velivo”") : "🎤  " + T("Słuchaj słowa „Velivo”")), null, (s, e) => { Mowa.UstawWTle(!Mowa.WTle); Napisy(); PokazStan(); });   // wyciszenie: ikona skreślona, mikrofon zamknięty (Spacja dalej działa)
+            menu.Items.Add(T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), null, (s, e) => ZmienJezyk());
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add(T("Zamknij Velivo Asystent"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Shutdown(); });
+            var stare = tray.ContextMenuStrip; tray.ContextMenuStrip = menu; stare?.Dispose();
+        }
+
+        void PrzelaczAutostart() => Velivo.StartZWindows.Ustaw(RunNazwa, Velivo.StartZWindows.Wlaczony(RunNazwa) ? null : "\"" + Exe + "\" --autostart");
+
+        void ZmienJezyk()
+        {
+            Jezyk.Zapisz(!En); Napisy(); Mowa.NowyJezyk();   // model mowy w nowym języku
+            if (win != null) { bool widac = win.IsVisible; win.Close(); win = null; if (widac) Otworz(); }   // okno od nowa - wszystkie napisy w nowym języku
+        }
+
+        // 🪟 okno 16:9 (1120 × 630): pasek z tytułem i A− A+, karta mowy, duże kafelki; Esc chowa do ikony przy zegarze
+        void Otworz()
+        {
+            if (win == null) Zbuduj();
+            win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate();
+        }
+
+        void Zbuduj()
+        {
+            win = new Window { Title = "Velivo Asystent", Width = Math.Min(1280, SystemParameters.WorkArea.Width * 0.96), Height = Math.Min(720, SystemParameters.WorkArea.Height * 0.96), MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            try { win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(IkonaB().Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
+            win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
+            win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno
+            {
+                if (e.Key == Key.Space) { e.Handled = true; Glos.Stop(); glos?.SpeakAsyncCancelAll(); Mowa.Sluchaj(); }
+                else if (e.Key == Key.Escape) { e.Handled = true; if (OdwolajPomoc()) return; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
+            };
+
+            var g = new Grid { Margin = new Thickness(18) };
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.9, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var gora = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var prawe = new StackPanel { Orientation = Orientation.Horizontal };
+            prawe.Children.Add(Maly("A−", T("Mniejsze kafelki"), () => Powieksz(-0.25)));
+            prawe.Children.Add(Maly("A+", T("Większe kafelki (do 300 %)"), () => Powieksz(0.25)));
+            proc = new TextBlock { FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) };
+            prawe.Children.Add(proc);
+            var kontr = Maly("◐ " + T("kontrast"), T("Wysoki kontrast Windows – otwiera ustawienia kontrastu"), () => Otworz("ms-settings:easeofaccess-highcontrast", T("kontrast"))); kontr.Width = double.NaN; kontr.Padding = new Thickness(12, 0, 12, 0);
+            prawe.Children.Add(kontr);
+            DockPanel.SetDock(prawe, Dock.Right); gora.Children.Add(prawe);
+            var tyt = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            tyt.Children.Add(new TextBlock { Text = T("🗣 Velivo Asystent"), FontSize = 26, FontWeight = FontWeights.SemiBold });
+            tyt.Children.Add(new TextBlock { Text = T(" · Windows dla słabo widzących · mówisz – asystent robi"), FontSize = 15, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 5), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            gora.Children.Add(tyt);
+            g.Children.Add(gora);
+
+            // 🎤 makieta: po lewej mikrofon i stan, po prawej rozmowa (co mówisz i co robi asystent)
+            var srodek = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
+            srodek.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.58, GridUnitType.Star) });
+            var mik = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var kolo = new Border { Width = 90, Height = 90, CornerRadius = new CornerRadius(45), Background = Velivo.VelivoTlo.K(0xFF, 0x6A, 0x4A, 0xC8), Child = new TextBlock { Text = "🎤", FontSize = 40, FontFamily = new FontFamily("Segoe UI Emoji"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            poswiata = new Border { Width = 118, Height = 118, CornerRadius = new CornerRadius(59), Background = Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF), HorizontalAlignment = HorizontalAlignment.Center, Child = kolo, Cursor = Cursors.Hand, ToolTip = T("Kliknij albo naciśnij Spację i powiedz polecenie") };   // poświata jak w makiecie
+            poswiata.MouseLeftButtonUp += (s, e) => { if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else Mowa.Sluchaj(); };
+            mik.Children.Add(poswiata);
+            stanMik = new TextBlock { FontSize = 19, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+            mik.Children.Add(stanMik);
+            slyszy = new TextBlock { FontSize = 14, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) };
+            mik.Children.Add(slyszy);
+            paski = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 34, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.35 };   // poziom głosu - pełny, gdy słucha
+            foreach (var h in new[] { 12, 22, 32, 18, 26, 14 }) paski.Children.Add(new Border { Width = 7, Height = h, CornerRadius = new CornerRadius(3), Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom, Background = Velivo.VelivoTlo.K(0xFF, 0x2E, 0xD3, 0xC6) });
+            mik.Children.Add(paski);
+            mik.Children.Add(new TextBlock { Text = T("Spacja albo „Velivo” – mów · Esc – stop"), FontSize = 13, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            var lewa = Karta(T("🎤 Komendy głosem"), mik); lewa.Margin = new Thickness(0, 0, 12, 0); srodek.Children.Add(lewa);
+            dymki = new StackPanel();   // dymki jak w makiecie: polecenie po prawej (fiolet), odpowiedź po lewej (ciemna)
+            Dymek(T("Powiedz na przykład: cukier, filmy, poczta, lupa."), false, false);
+            dymkiSv = new ScrollViewer { Content = dymki, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var rozm = Karta(T("💬 Co mówisz i co robi asystent"), dymkiSv);
+            Grid.SetColumn(rozm, 1); srodek.Children.Add(rozm);
+            Grid.SetRow(srodek, 1); g.Children.Add(srodek);
+
+            var kaf = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera
+            skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
+            // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
+            // kolejność i 12 kafelków jak w makiecie
+            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera Twoją pocztę w przeglądarce – otwarty list przeczyta, gdy powiesz: przeczytaj"), () => OtworzPoczte()));
+            kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
+            kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
+            kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("🎵", T("Muzyka"), T("Otwiera Velivo Odtwarzacz (gra też pliki muzyczne)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("💬", T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
+            kaf.Children.Add(Kafel("📖", T("Czytaj"), T("Czyta głosem Velivo zaznaczony tekst albo tekst pod myszą (z każdego okna: Ctrl + Alt + R)"), CzytajTekst));
+            kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
+            kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
+            kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Rozmowa przez Velivo Komunikator – powiedz imię, na przykład: zadzwoń do mamy"), () => { Dymek(T("Powiedz: zadzwoń do – i imię, na przykład: zadzwoń do mamy."), false, false); Mowa.Sluchaj(); }));
+            kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Wysyła prośbę o pomoc wybranej osobie przez Velivo Komunikator (5 s na odwołanie – Esc)"), Pomoc));
+            kaf.Children.Add(Kafel("⚙", T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
+            var sv = new ScrollViewer { Content = kaf, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var kk = Karta(T("🔲 Duże kafelki – kliknij albo strzałki i Enter"), sv);
+            Grid.SetRow(kk, 2); g.Children.Add(kk);
+
+            win.Content = g;
+            Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
+            win.Loaded += (s, e) => (kaf.Children[0] as UIElement)?.Focus();
+        }
+
+        void Powieksz(double o)
+        {
+            powieksz = Math.Max(1, Math.Min(3, powieksz + o)); skala.ScaleX = skala.ScaleY = powieksz; proc.Text = Math.Round(powieksz * 100) + " %";
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Asystent")) r.SetValue("powieksz", powieksz.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (Exception) { }
+        }
+
+        // ⚙ ustawienia w okienku Velivo: język i start z Windows (to samo co w menu ikony)
+        void Ustawienia()
+        {
+            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
+            var sp = new StackPanel { Margin = new Thickness(22) };
+            sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
+            var kol = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };   // dwie kolumny przycisków - okno 16:9 bez przewijania
+            sp.Children.Add(kol);
+            Button auto = null;
+            auto = Szeroki((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"), () => { PrzelaczAutostart(); Napisy(); auto.Content = (Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"); });
+            kol.Children.Add(auto);
+            kol.Children.Add(Szeroki("🎙 " + T("Naucz słowo „Velivo” (Twój głos)"), () => { o.Close(); Nauka(); }));
+            Button wtle = null;
+            wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
+            kol.Children.Add(wtle);
+            kol.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
+            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }), () => { o.Close(); WybierzPoczte(); }));
+            kol.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
+            kol.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
+            kol.Children.Add(Szeroki(T("Zamknij"), o.Close));
+            foreach (FrameworkElement b in kol.Children) b.Margin = new Thickness(0, 0, 12, 10);
+            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
+            o.ShowDialog();
+        }
+
+        static string Program(string pid)
+        {
+            try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy\" + pid)) { var e = r?.GetValue("Exe") as string; return e != null && System.IO.File.Exists(e) ? e : null; } } catch (Exception) { return null; }
+        }
+
+        void Uruchom(string exe, string nazwa)
+        {
+            if (exe == null || !System.IO.File.Exists(exe)) { Komunikat(T("Nie znaleziono programu: ") + nazwa + T(" – zainstaluj go z pakietu Velivo.")); return; }
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) }); }
+            catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
+        }
+
+        // adres powłoki Windows (mailto:, ms-settings:) - program domyślny użytkownika
+        void Otworz(string uri, string nazwa)
+        {
+            try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
+            catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
+        }
+
+        void Komunikat(string t) => MessageBox.Show(win, t, "Velivo Asystent", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        // 🔲 wygląd: karty półprzezroczyste, kafelki z żółtą ramką na wybranym (klawiatura) i jaśniejszym tłem po najechaniu - bez domyślnych kolorów Windows
+        static Border Karta(string tytul, UIElement tresc)
+        {
+            var sp = new DockPanel();
+            var t = new TextBlock { Text = tytul, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
+            DockPanel.SetDock(t, Dock.Top); sp.Children.Add(t); sp.Children.Add(tresc);
+            return new Border { Background = Velivo.VelivoTlo.Karta, BorderBrush = Velivo.VelivoTlo.Linia, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 14), Child = sp };
+        }
+
+        static ControlTemplate Szablon(double promien)
+        {
+            var t = new ControlTemplate(typeof(Button));
+            var b = new FrameworkElementFactory(typeof(Border), "b");
+            b.SetValue(Border.CornerRadiusProperty, new CornerRadius(promien));
+            b.SetValue(Border.BorderThicknessProperty, new Thickness(3));
+            b.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+            b.SetValue(Border.BackgroundProperty, Velivo.VelivoTlo.K(0x99, 0x22, 0x26, 0x34));
+            b.SetValue(Border.PaddingProperty, new Thickness(10));
+            var c = new FrameworkElementFactory(typeof(ContentPresenter)); c.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center); c.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            b.AppendChild(c); t.VisualTree = b;
+            var h = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; h.Setters.Add(new Setter(Border.BackgroundProperty, Velivo.VelivoTlo.K(0xCC, 0x3A, 0x34, 0x5C), "b")); t.Triggers.Add(h);
+            var f = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true }; f.Setters.Add(new Setter(Border.BorderBrushProperty, Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D), "b")); t.Triggers.Add(f);
+            var p = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true }; p.Setters.Add(new Setter(Border.BackgroundProperty, Velivo.VelivoTlo.K(0xFF, 0x2E, 0x6E, 0x6A), "b")); t.Triggers.Add(p);
+            return t;
+        }
+
+        static Button Kafel(string ikona, string nazwa, string podp, Action akcja)
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = ikona, FontSize = 34, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji") });
+            sp.Children.Add(new TextBlock { Text = nazwa, FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+            var b = new Button { Content = sp, Width = 160, Height = 110, Margin = new Thickness(0, 0, 12, 10), Template = Szablon(14), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
+            b.Click += (s, e) => akcja();
+            return b;
+        }
+
+        static Button Maly(string tekst, string podp, Action akcja)
+        {
+            var b = new Button { Content = tekst, Width = 56, Height = 44, Margin = new Thickness(8, 0, 0, 0), FontSize = 18, FontWeight = FontWeights.SemiBold, Template = Szablon(10), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
+            b.Click += (s, e) => akcja();
+            return b;
+        }
+
+        static Button Szeroki(string tekst, Action akcja)
+        {
+            var b = new Button { Content = tekst, Height = 52, Margin = new Thickness(0, 0, 0, 10), HorizontalContentAlignment = HorizontalAlignment.Left, Template = Szablon(10), Foreground = Brushes.White, FocusVisualStyle = null, Cursor = Cursors.Hand };
+            b.Click += (s, e) => akcja();
+            return b;
+        }
+    }
+
+    // 🎨 menu ikony przy zegarze w kolorach Velivo (najechanie fioletem, nie domyślny błękit Windows)
+    class MenuVelivo : System.Windows.Forms.ToolStripProfessionalRenderer
+    {
+        protected override void OnRenderToolStripBackground(System.Windows.Forms.ToolStripRenderEventArgs e) { using (var b = new D.SolidBrush(D.Color.FromArgb(0x1A, 0x1C, 0x2E))) e.Graphics.FillRectangle(b, e.AffectedBounds); }
+        protected override void OnRenderToolStripBorder(System.Windows.Forms.ToolStripRenderEventArgs e) { using (var p = new D.Pen(D.Color.FromArgb(0x7C, 0x5C, 0xFF))) e.Graphics.DrawRectangle(p, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1); }
+        protected override void OnRenderMenuItemBackground(System.Windows.Forms.ToolStripItemRenderEventArgs e)
+        {
+            var c = e.Item.Selected ? D.Color.FromArgb(0x4B, 0x3A, 0x8C) : D.Color.FromArgb(0x1A, 0x1C, 0x2E);
+            using (var b = new D.SolidBrush(c)) e.Graphics.FillRectangle(b, new D.Rectangle(D.Point.Empty, e.Item.Size));
+        }
+        protected override void OnRenderItemText(System.Windows.Forms.ToolStripItemTextRenderEventArgs e) { e.TextColor = D.Color.FromArgb(0xEC, 0xE8, 0xFF); base.OnRenderItemText(e); }
+        protected override void OnRenderSeparator(System.Windows.Forms.ToolStripSeparatorRenderEventArgs e) { using (var p = new D.Pen(D.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF))) e.Graphics.DrawLine(p, 6, e.Item.Height / 2, e.Item.Width - 6, e.Item.Height / 2); }
+    }
+}

@@ -475,7 +475,7 @@ namespace Velivo
         JsonObject KomPacket(string t)
         {
             var p = new JsonObject { ["t"] = t, ["id"] = _komId, ["device"] = _lanDeviceName, ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["kind"] = "pc" };
-            if (t == "p2p-here") p["srv"] = _komRelayListener != null;   // jestem serwerem (także bez ustalonego adresu domu) - liczony w „Serwery: x z y”
+            if (t == "p2p-here") { p["srv"] = _komRelayListener != null; p["rk"] = 1; }   // 🔐 umiem wymienić własny klucz rozmowy (KomunikatorKlucz.cs)   // jestem serwerem (także bez ustalonego adresu domu) - liczony w „Serwery: x z y”
             if (t == "p2p-here" && _komRelayOn && _komRelayHost.Length > 0 && _komUp == null) p["relay"] = _komRelayHost + ":" + _komRelayPort;   // tylko w domu (laptop poza domem nie podaje adresu obcej sieci)   // 🌍 pośrednik: kontakty zapamietuja adres na wyjscie z domu
             return p;
         }
@@ -537,6 +537,7 @@ namespace Velivo
                 if (t == "p2p-here" && (bool?)p["fwd"] != true && !IPAddress.IsLoopback(sender) && c.Addr != sender.ToString()) { c.Addr = sender.ToString(); KomSave(); }   // aktualny adres - pliki bez ponownego szukania
                 if ((bool?)p["fwd"] == true && c.Addr == sender.ToString()) { c.Addr = ""; KomSave(); }   // zapisany adres to pośrednik (NUCBOX), nie kontakt - kasowany
                 // 🌍 adres pośrednika kontaktu (np. NUCBOX z No-IP) - poza domem rozmowy ida przez niego
+                if (t == "p2p-here" && (int?)p["rk"] == 1) { _komRk[c.Id] = true; Dispatcher.BeginInvoke(new Action(() => KomRekeyStart(c))); }   // 🔐 własny klucz rozmowy
                 if (t == "p2p-here") { bool was0 = _komSrvAt.TryGetValue(c.Id, out var s0) && s0 != DateTime.MinValue; if ((bool?)p["srv"] == true || p["relay"] != null) _komSrvAt[c.Id] = DateTime.UtcNow; else if ((bool?)p["srv"] == false) { _komSrvAt[c.Id] = DateTime.MinValue; if (!string.IsNullOrEmpty(c.Relay)) { c.Relay = ""; KomSave(); App.LogInfo("Serwery: " + c.Name + " nie jest już serwerem – usunięty z moich serwerów"); } } if (was0 != (_komSrvAt.TryGetValue(c.Id, out var s1) && s1 != DateTime.MinValue)) _komRefresh?.Invoke(); }   // nowa wersja mówi „nie jestem serwerem” - nie liczony, choć ma stary adres
                 var relayAddr = (string)p["relay"];
                 if (t == "p2p-here" && relayAddr != null && relayAddr.Length < 200 && relayAddr.Contains(':') && relayAddr != c.Relay) { c.Relay = relayAddr; KomSave(); }
@@ -634,7 +635,17 @@ namespace Velivo
             try
             {
                 var plain = new byte[ct.Length - 16];
-                using (var g = new AesGcm(c.Key, 16)) g.Decrypt(n, ct.AsSpan(0, ct.Length - 16), ct.AsSpan(ct.Length - 16), plain, KomMsgAd(c.Id, _komId, mid, ts));
+                try { using (var g = new AesGcm(c.Key, 16)) g.Decrypt(n, ct.AsSpan(0, ct.Length - 16), ct.AsSpan(ct.Length - 16), plain, KomMsgAd(c.Id, _komId, mid, ts)); KomRekeyConfirm(c.Id); }
+                catch (CryptographicException) when (KomRekeyPending(c.Id) is { } nk)
+                {   // 🔐 druga strona pisze już nowym kluczem rozmowy - przełączam się (KomunikatorKlucz.cs)
+                    using (var g = new AesGcm(nk, 16)) g.Decrypt(n, ct.AsSpan(0, ct.Length - 16), ct.AsSpan(ct.Length - 16), plain, KomMsgAd(c.Id, _komId, mid, ts));
+                    KomRekeyUse(c, nk);
+                }
+                catch (CryptographicException) when (KomRekeyOld(c.Id) is { } ok0)
+                {   // 🔐 druga strona jeszcze starym kluczem (nie doszło potwierdzenie) - odczytuję i ponawiam potwierdzenie nowym kluczem
+                    using (var g = new AesGcm(ok0, 16)) g.Decrypt(n, ct.AsSpan(0, ct.Length - 16), ct.AsSpan(ct.Length - 16), plain, KomMsgAd(c.Id, _komId, mid, ts));
+                    KomRekeyRepeat(c);
+                }
                 text = Encoding.UTF8.GetString(plain);
             }
             catch (CryptographicException) { return; }
@@ -660,7 +671,8 @@ namespace Velivo
             if (text.StartsWith(KomAcctTag, StringComparison.Ordinal)) { if (c.Dom && _komRelayListener != null) KomAcctIn(text.Substring(KomAcctTag.Length)); return; }   // 📝 konta z mojego drugiego serwera - jedna baza
             if (text.StartsWith(KomClTag, StringComparison.Ordinal)) { KomClIn(c, text.Substring(KomClTag.Length)); return; }   // 🏛 infrastruktura moich serwerów (członkostwo)
             if (text.StartsWith(KomSekTag, StringComparison.Ordinal)) { if (c.Dom) KomSekIn(c, text.Substring(KomSekTag.Length)); return; }   // 🔑 wspólny sekret przedstawiania moich serwerów
-            if (text.StartsWith(KomCardTag, StringComparison.Ordinal)) { KomCardIn(c, text.Substring(KomCardTag.Length)); return; }   // 👤 kontakt przedstawiony przez znajomego
+            if (text.StartsWith(KomCardTag, StringComparison.Ordinal)) { KomCardIn(c, text.Substring(KomCardTag.Length)); return; }
+            if (text.StartsWith(KomRekeyTag, StringComparison.Ordinal)) { KomRekeyIn(c, text.Substring(KomRekeyTag.Length)); return; }   // 🔐 wymiana własnego klucza rozmowy   // 👤 kontakt przedstawiony przez znajomego
             if (text.StartsWith(KomDelTag, StringComparison.Ordinal)) { KomDelIn(c, text.Substring(KomDelTag.Length)); return; }   // 🚫 nadawca usunął wiadomość u wszystkich
             if (text.StartsWith(KomEditTag, StringComparison.Ordinal)) { KomEditIn(c, text.Substring(KomEditTag.Length)); return; }   // ✏ nadawca poprawił wiadomość
             if (text.StartsWith(KomReactTag, StringComparison.Ordinal)) { KomReactIn(c, text.Substring(KomReactTag.Length)); return; }   // 😀 reakcja na wiadomość
@@ -1833,9 +1845,8 @@ namespace Velivo
             }
             var w = new Window { Icon = KomWindowIcon(), Title = L.T("Komunikator Velivo") + " By MichAel", Width = 760, Height = 560, MinWidth = 480, MinHeight = 320, WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = true, Uid = "own-theme",
                 TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo() };   // 🔢 licznik nieprzeczytanych na ikonie paska zadań
-            VelivoTlo.Podpis(w);   // ✍ podpis autora
             if (IsVisible) w.Owner = null;
-            var root = new Grid { Margin = new Thickness(8, 8, 8, 18) };   // ✍ dół: miejsce na podpis – nie wchodzi na przycisk 🎤
+            var root = new Grid { Margin = new Thickness(8) };
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
             root.ColumnDefinitions.Add(new ColumnDefinition());

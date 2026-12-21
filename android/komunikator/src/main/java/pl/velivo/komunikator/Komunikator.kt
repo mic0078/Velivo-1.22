@@ -69,7 +69,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
     class Peer(val id: String, val name: String, val addr: InetAddress)
     // name - nazwa wyświetlana (własna albo urządzenia); device - prawdziwa nazwa urządzenia (aktualizowana z sieci); own - nazwa nadana przez użytkownika
     // relay - adres pośrednika tego kontaktu (No-IP:port, np. NUCBOX) - rozmowy poza domem
-    class Contact(val id: String, var name: String, val key: ByteArray, var addr: String, var device: String = name, var own: Boolean = false, var relay: String? = null, var dom: Boolean = false) {   // dom: moje urządzenie z domu (sparowane kodem w sieci domowej albo przedstawione jako domowe przez mój serwer)
+    class Contact(val id: String, var name: String, var key: ByteArray, var addr: String, var device: String = name, var own: Boolean = false, var relay: String? = null, var dom: Boolean = false) {   // dom: moje urządzenie z domu (sparowane kodem w sieci domowej albo przedstawione jako domowe przez mój serwer)
         val isGroup get() = key.isEmpty()   // 👥 grupa: bez klucza, członkowie w addr („grupa:id,id”)
     }
     // read: moja - odbiorca przeczytał (✓✓); odebrana - wysłaliśmy „przeczytane”
@@ -405,7 +405,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
     }
 
     // --- UDP ---
-    private fun packet(t: String) = JSONObject().put("t", t).put("id", myId).put("device", deviceName()).put("ts", System.currentTimeMillis()).put("kind", "phone")
+    private fun packet(t: String) = JSONObject().put("t", t).put("id", myId).put("device", deviceName()).put("ts", System.currentTimeMillis()).put("kind", "phone").also { if (t == "p2p-here") it.put("rk", 1) }   // 🔐 umiem wymienić własny klucz rozmowy
     private fun sendUdp(p: JSONObject, to: InetAddress?) {
         up?.let { u -> upSend(u, p); upMore.values.forEach { m -> upSend(m, p) } }   // 🌍 poza domem - przez każdego pośrednika, a sieć domowa i tak dalej (w domu nic nie znika)
         val d = p.toString().toByteArray(Charsets.UTF_8)
@@ -444,6 +444,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
             // 🌍 adres pośrednika kontaktu (np. NUCBOX z No-IP) - poza domem rozmowy idą przez niego
             val rl = p.optString("relay")
             if (t == "p2p-here" && rl.isNotEmpty() && rl.length < 200 && ':' in rl && rl != c.relay) { c.relay = rl; saveContacts() }
+            if (t == "p2p-here" && p.optInt("rk") == 1) { rk.add(c.id); rekeyStart(c) }   // 🔐 własny klucz rozmowy
             if (!was) main.post { onChange() }
         }
         if (t != "p2p-ack" && t != "p2p-msg" && t != "p2p-typing") contact(from)?.let { c -> Thread { resend(c); sendPhoto(c) }.start() }   // 🖼 zdjęcie profilowe - gdy tylko kontakt się pojawi
@@ -695,12 +696,14 @@ class Komunikator private constructor(private val ctx: Context, private val devi
         val c = contact(p.optString("id")) ?: return
         val mid = p.optString("mid"); if (mid.length != 32) return
         val n = unb64(p.optString("n")); if (n.size != 12) return
-        val text = runCatching {
+        fun open(k: ByteArray) = runCatching {
             val ci = Cipher.getInstance("AES/GCM/NoPadding")
-            ci.init(Cipher.DECRYPT_MODE, SecretKeySpec(c.key, "AES"), GCMParameterSpec(128, n))
+            ci.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, n))
             ci.updateAAD(msgAd(c.id, myId, mid, p.optLong("ts")))
             String(ci.doFinal(unb64(p.optString("c"))), Charsets.UTF_8)
-        }.getOrNull() ?: return
+        }.getOrNull()
+        // 🔐 druga strona pisze już nowym kluczem rozmowy (przełączam się) albo jeszcze starym (ponawiam potwierdzenie)
+        val text = open(c.key)?.also { rekeyConfirm(c.id) } ?: rekeyPending(c.id)?.let { nk -> open(nk)?.also { rekeyUse(c, nk) } } ?: rekeyOld(c.id)?.let { ok -> open(ok)?.also { rekeyRepeat(c) } } ?: return
         sendUdp(packet("p2p-ack").put("to", c.id).put("mid", mid).put("mac", b64(hmac(c.key, "ack\n$mid".toByteArray()))), sender)
         if (!seen.add(mid) || synchronized(this) { chat(c.id).any { it.mid == mid } }) return   // powtórzenie (także po ponownym uruchomieniu) (np. potwierdzenie nie doszło) - tylko ponowne ack
         if (seen.size > 2000) synchronized(seen) { seen.iterator().let { it.next(); it.remove() } }
@@ -709,6 +712,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
         typingAt.remove(c.id)
         if (text.startsWith(GROUP)) { groupIn(c, text.substring(GROUP.length), p.optLong("ts"), mid); return }   // 👥 wiadomość w grupie
         if (text.startsWith(CARD)) { cardIn(c, text.substring(CARD.length)); return }   // 👤 kontakt przedstawiony przez znajomego
+        if (text.startsWith(REKEY)) { rekeyIn(c, text.substring(REKEY.length)); return }   // 🔐 wymiana własnego klucza rozmowy
         if (text.startsWith(DEL)) { delIn(c, text.substring(DEL.length)); return }   // 🚫 nadawca usunął wiadomość u wszystkich
         if (text.startsWith(EDIT)) { editIn(c, text.substring(EDIT.length)); return }   // ✏ nadawca poprawił wiadomość
         if (text.startsWith(REACT)) { reactIn(c, text.substring(REACT.length)); return }   // 😀 reakcja na wiadomość
@@ -790,6 +794,56 @@ class Komunikator private constructor(private val ctx: Context, private val devi
 
     // 🔗 „Mój adres Velivo” (jak numer w WhatsApp): link, który można dać każdemu; prośba idzie przez mojego pośrednika (NUCBOX),
     // ja decyduję Dodaj / Odrzuć. Nowa osoba dostaje tylko komunikator (sieć domowa, filmy, synchronizacja - nie).
+    // 🔐 własny klucz rozmowy (jak Windows, src/KomunikatorKlucz.cs): kontakt przedstawiony przez kogoś trzeciego (serwer, „Połącz znajomych”) dostał klucz od przedstawiającego -
+    // urządzenia obu osób same wymieniają nowy klucz ECDH P-256, przedstawiający (administrator) go nie zna. Tylko osoba ↔ osoba (nie serwer); starsza wersja drugiej strony - stary klucz.
+    // k=1 inicjator (mniejszy identyfikator) - klucz publiczny; k=2 odpowiedź (nowy klucz czeka); k=3 inicjator już nowym kluczem - druga strona przełącza się przy odczycie.
+    private val rk = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val rekeyEph = java.util.concurrent.ConcurrentHashMap<String, Triple<KeyPair, String, Long>>()
+    private val rekeyRep = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun rkJson(k: String) = runCatching { JSONObject(prefs.getString(k, "{}") ?: "{}") }.getOrDefault(JSONObject())
+    private fun rekeyDone(id: String) = rkJson("klucz-wlasny").has(id)
+    private fun rekeyPending(id: String) = rkJson("klucz-nowy").optString(id).takeIf { it.isNotEmpty() }?.let { unb64(it) }?.takeIf { it.size == 32 }
+    private fun rekeyOld(id: String) = rkJson("klucz-stary").optString(id).takeIf { it.isNotEmpty() }?.let { unb64(it) }?.takeIf { it.size == 32 }
+    private fun rekeySend(c: Contact, o: JSONObject) = hidden(c, REKEY + o.toString())
+    private fun rekeyStart(c: Contact) {
+        if (rekeyDone(c.id)) { if (rekeyOld(c.id) != null) rekeyRepeat(c); return }   // druga strona jeszcze nie napisała nowym kluczem - przypomnienie
+        if (c.isGroup || c.id == myId || !c.relay.isNullOrEmpty() || !rk.contains(c.id) || myId > c.id) return
+        val e0 = rekeyEph[c.id]; if (e0 != null && System.currentTimeMillis() - e0.third < 600000) return
+        val kp = ecPair(); val r = b64(ByteArray(8).also { random.nextBytes(it) })
+        rekeyEph[c.id] = Triple(kp, r, System.currentTimeMillis())
+        rekeySend(c, JSONObject().put("k", 1).put("pub", b64(kp.public.encoded)).put("r", r))
+    }
+    private fun rekeyIn(c: Contact, body: String) {
+        val o = runCatching { JSONObject(body) }.getOrNull() ?: return
+        if (c.isGroup) return
+        val k = o.optInt("k"); val r = o.optString("r")
+        runCatching {
+            if (k == 1 && c.id < myId && c.relay.isNullOrEmpty()) {
+                val pa = unb64(o.optString("pub")); val kp = ecPair(); val pb = kp.public.encoded
+                val nk = agree(kp, pa, "velivo-klucz", pa, pb)
+                prefs.edit().putString("klucz-nowy", rkJson("klucz-nowy").put(c.id, b64(nk)).toString()).apply()
+                rekeySend(c, JSONObject().put("k", 2).put("pub", b64(pb)).put("r", r))
+            } else if (k == 2) {
+                val e = rekeyEph[c.id]; if (e == null || e.second != r) return
+                val pb = unb64(o.optString("pub"))
+                val nk = agree(e.first, pb, "velivo-klucz", e.first.public.encoded, pb)
+                rekeyEph.remove(c.id); rekeyUse(c, nk)
+                rekeySend(c, JSONObject().put("k", 3).put("r", r))
+            }
+        }
+    }
+    @Synchronized private fun rekeyUse(c: Contact, nk: ByteArray) {
+        prefs.edit().putString("klucz-stary", rkJson("klucz-stary").put(c.id, b64(c.key)).toString())   // stary - tylko do odczytu spóźnionych wiadomości
+            .putString("klucz-nowy", rkJson("klucz-nowy").apply { remove(c.id) }.toString())
+            .putString("klucz-wlasny", rkJson("klucz-wlasny").put(c.id, 1).toString()).apply()
+        c.key = nk; saveContacts()
+    }
+    // druga strona napisała nowym kluczem - stary klucz (znany przedstawiającemu) przestaje być przyjmowany
+    private fun rekeyConfirm(id: String) { val st = rkJson("klucz-stary"); if (st.has(id)) { st.remove(id); prefs.edit().putString("klucz-stary", st.toString()).apply() } }
+    private fun rekeyRepeat(c: Contact) {
+        val at = rekeyRep[c.id] ?: 0L; if (System.currentTimeMillis() - at < 60000) return
+        rekeyRep[c.id] = System.currentTimeMillis(); Thread { rekeySend(c, JSONObject().put("k", 3)) }.start()
+    }
     private fun hidden(c: Contact, text: String) = deliver(c, Msg(true, text, System.currentTimeMillis(), false, UUID.randomUUID().toString().replace("-", "")))
     // mój serwer, który DZIAŁA (połączony albo widoczny w Wi-Fi) - wcześniej zawsze pierwszy z listy (NUCBOX), także wyłączony; potem mój domowy
     private fun relayLive(c: Contact) = c.id == upRelay?.id || upMore.containsKey(c.id) || System.currentTimeMillis() - (lanSeen[c.id] ?: 0L) < 100000
@@ -1955,6 +2009,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
         const val HOME_MS = 600000L
         const val GROUP = "\u0001velivo-grupa\n"
         const val CARD = "\u0001velivo-kontakt\n"
+        const val REKEY = "\u0001velivo-klucz\n"
         const val DEL = "\u0001velivo-usun\n"
         const val CLIP = "\u0001velivo-schowek\n"; const val EDIT = "\u0001velivo-edycja\n"; const val REACT = "\u0001velivo-reakcja\n"; const val PHOTO = "\u0001velivo-zdjecie\n"; const val TIMER = "\u0001velivo-znikanie\n"
         const val WIPE = "\u0001velivo-usun-mnie\n"   // 🗑 usuń moje dane z serwera

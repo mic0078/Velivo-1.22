@@ -51,7 +51,40 @@ namespace Velivo
         }
 
         // 🎚 Velivo Sonic: instalator filtra (z prawami administratora) wpina go we wszystkie prawdziwe wyjścia; po wpięciu Audio Balance bierze dźwięk z filtra
-        const string SonicStrona = "https://mic0078.github.io/Velivo-1.22/velivo-sonic.html";   // instalator Velivo Sonic do pobrania (Store Edition)
+        const string SonicStrona = "https://mic0078.github.io/Velivo-1.22/velivo-sonic.html";   // strona Velivo Sonic (gdy pobranie się nie uda)
+        const string SonicPlik = "https://github.com/mic0078/Velivo-1.22/releases/latest/download/Velivo-Sonic-Setup-1.24.exe";   // oficjalne wydanie Velivo (GitHub, https)
+        bool sonicTrwa;
+        // 🎚 Store Edition: na prośbę użytkownika - pobranie instalatora Velivo Sonic, instalacja (jedno „Tak” Windows), Audio Balance od nowa już z silnikiem
+        async void SonicZainstaluj()
+        {
+            if (sonicTrwa) return; sonicTrwa = true;
+            void Napis(string t, Brush b) { status.Text = t; status.Foreground = b; status.Visibility = Visibility.Visible; }
+            try
+            {
+                Napis(L.T("● Pobieram Velivo Sonic…"), Dim);
+                var plik = Path.Combine(Path.GetTempPath(), "Velivo-Sonic-Setup-1.24.exe");
+                using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(3) })
+                {
+                    var b = await http.GetByteArrayAsync(SonicPlik);
+                    if (b.Length < 500_000 || b[0] != (byte)'M' || b[1] != (byte)'Z') throw new IOException(L.T("pobrany plik nie jest instalatorem"));
+                    await File.WriteAllBytesAsync(plik, b);
+                }
+                Napis(L.T("● Instaluję Velivo Sonic – odpowiedz „Tak” w oknie Windows…"), Dim);
+                var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(plik, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
+                if (p != null) await System.Threading.Tasks.Task.Run(() => p.WaitForExit());
+                if (p == null || p.ExitCode != 0 || !AbEngine.FiltrZainstalowany()) { Napis(L.T("● Velivo Sonic nie został zainstalowany – kliknij tutaj, aby spróbować ponownie"), Bad); return; }
+                Put("sonic-swiezo", "1");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath ?? "", "--restart") { UseShellExecute = false });
+                Exit();
+            }
+            catch (System.ComponentModel.Win32Exception) { Napis(L.T("● Velivo Sonic nie został zainstalowany – kliknij tutaj, aby spróbować ponownie"), Bad); }   // „Nie” w oknie Windows
+            catch (Exception ex)
+            {
+                App.LogError(ex); Napis(L.T("● Nie udało się pobrać Velivo Sonic – otwieram stronę pobierania"), Bad);
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SonicStrona) { UseShellExecute = true }); } catch (Exception) { }
+            }
+            finally { sonicTrwa = false; }
+        }
         static string FiltrInstalator => new[] { Path.Combine(AppContext.BaseDirectory, "VelivoApoInstalator.exe"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo", "APO", "VelivoApoInstalator.exe") }.FirstOrDefault(File.Exists);
         // 🎚 nowa wersja filtra obok programu (po aktualizacji) albo filtr jeszcze nic nie zapisał - wpięcie od nowa samo, raz na wersję
         static string FiltrObok => Path.Combine(AppContext.BaseDirectory, "VelivoApo.dll");
@@ -71,12 +104,7 @@ namespace Velivo
         void FiltrWlacz()
         {
             var f = FiltrInstalator; Put("filtr-proba", FiltrZnak());
-            if (f == null)
-            {   // 🎚 Store Edition (sklep): silnik Velivo Sonic osobnym instalatorem - strona pobierania od razu w przeglądarce
-                status.Text = L.T("● Brak silnika Velivo Sonic – otwieram stronę pobierania. Zainstaluj „Velivo Sonic” i uruchom Audio Balance ponownie"); status.Foreground = Bad;
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SonicStrona) { UseShellExecute = true }); } catch (Exception) { }
-                return;
-            }
+            if (f == null) { SonicZainstaluj(); return; }   // 🎚 Store Edition (sklep): silnik Velivo Sonic osobnym instalatorem - pobranie i instalacja po kliknięciu
             try
             {
                 var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f, "--wszystkie") { UseShellExecute = true, Verb = "runas" });
@@ -106,7 +134,7 @@ namespace Velivo
             p.Children.Add(new TextBlock { Text = tytul, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
             p.Children.Add(new TextBlock { Text = tekst, Foreground = Fg, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
             bool res = false; var bw = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, HorizontalAlignment = HorizontalAlignment.Right };   // oba przyciski tej samej wielkości
-            var bn = Mk(nie ?? L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 4, 0); bw.Children.Add(bn);
+            if (nie != "") { var bn = Mk(nie ?? L.T("Anuluj"), () => w.Close()); bn.Margin = new Thickness(0, 0, 4, 0); bw.Children.Add(bn); }   // "" = tylko informacja, jeden przycisk
             var by = Mk(ok, () => { res = true; w.Close(); }); if (grozny) Grozny(by); by.Margin = new Thickness(4, 0, 0, 0); bw.Children.Add(by); p.Children.Add(bw);
             w.Content = p; w.ShowDialog(); return res;
         }
@@ -867,8 +895,14 @@ namespace Velivo
                 win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     Put("sonic-pytano", "1");
-                    if (Pytaj(L.T("Audio Balance potrzebuje silnika Velivo Sonic"), L.T("Bez niego program tylko mierzy dźwięk. Kliknij „Pobierz”, uruchom pobrany plik i odpowiedz „Tak” w oknie Windows – potem uruchom Audio Balance ponownie."), L.T("Pobierz Velivo Sonic"), null, false, L.T("Później")))
-                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SonicStrona) { UseShellExecute = true }); } catch (Exception) { }
+                    if (Pytaj(L.T("Audio Balance potrzebuje silnika Velivo Sonic"), L.T("Bez niego program tylko mierzy dźwięk. Kliknij „Pobierz i zainstaluj” i odpowiedz „Tak” w oknie Windows – resztę program zrobi sam i uruchomi się od nowa.\n\nVelivo Sonic to autorski silnik dźwięku Velivo Labs – lekki (ok. 2 MB), bez wirtualnego kabla i dodatkowych urządzeń dźwięku. Jest bezpieczny: pobiera się z oficjalnego wydania Velivo, nie wysyła żadnych danych, a odinstalowanie przywraca dźwięk Windows sprzed instalacji."), L.T("Pobierz i zainstaluj"), null, false, L.T("Później")))
+                        SonicZainstaluj();
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            else if (Get("sonic-swiezo") == "1")
+                win.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Put("sonic-swiezo", "");
+                    Pytaj(L.T("Velivo Sonic zainstalowany"), L.T("Audio Balance poprawia teraz cały dźwięk Windows – filmy, gry i muzykę."), L.T("OK"), null, false, "");
                 }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 

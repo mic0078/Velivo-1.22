@@ -38,7 +38,7 @@ OGLĄDANIE RAZEM NA DWÓCH KOMPUTERACH
 „Oglądaj razem z…”: film startuje jednocześnie na Twoim drugim komputerze w domu – pauza i przewijanie na jednym dzieje się też na drugim. „Odtwórz na…”: jednym kliknięciem wysyłasz film na drugi komputer, np. ten przy telewizorze. Biblioteka drugiego komputera jest widoczna tutaj – oglądasz bez kopiowania plików. Połączenie szyfrowane, tylko między Twoimi sparowanymi komputerami.
 
 PILOT W TELEFONIE
-Telefon z Androidem steruje odtwarzaczem na komputerze: pauza, przewijanie, głośność, napisy, obraz, a do tego listy filmów i kanałów z ulubionymi, szukaniem i opisem – stuknięcie włącza film lub kanał na komputerze. Parowanie szyfrowane, tylko w Twojej sieci domowej. Aplikacja Velivo Odtwarzacz na Androida jest gotowa i wkrótce trafi do Google Play – jeśli chcesz ją już teraz, napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
+Telefon z Androidem steruje odtwarzaczem na komputerze: pauza, przewijanie, głośność, napisy, obraz, a do tego listy filmów i kanałów z ulubionymi, szukaniem i opisem – stuknięcie włącza film lub kanał na komputerze. Przyciski głośności telefonu ściszają film na komputerze; jest też program TV i „Co dziś obejrzeć”. Telefon steruje też całym komputerem: myszka (ekran telefonu jako touchpad), pisanie, skróty, uruchamianie aplikacji z menu Start z ich ikonami, głośność Windows, wyłączenie ekranu, blokada, uruchomienie ponownie i wyłączenie – pracujesz z kanapy. Na samym telefonie też obejrzysz filmy z Jellyfin, z Twojego serwera i telewizję. Parowanie szyfrowane, tylko w Twojej sieci domowej. Aplikacja Velivo Odtwarzacz na Androida jest gotowa i wkrótce trafi do Google Play – jeśli chcesz ją już teraz, napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
 
 IDEALNIE WSPÓŁPRACUJE Z VELIVO AUDIO BALANCE
 Z programem Velivo Audio Balance (osobno w Microsoft Store) Odtwarzacz tworzy jedną całość: podaje mu napisy, z których jego SI uczy się rozpoznawać mowę, oraz tytuł filmu lub kanału, dla którego Audio Balance zapamiętuje własne ustawienia dźwięku. Dialogi wyraźne, wybuchy i reklamy nie ogłuszają.
@@ -69,7 +69,7 @@ Archiwum TV – oglądanie od początku programu (gdy dostawca je udostępnia)
 Nagrywanie kanałów z zapasem przed i po audycji, także z programu TV
 Obraz w obrazie (PiP) – drugi kanał lub film w przesuwanym okienku
 Oglądanie razem na dwóch komputerach – pauza i przewijanie na obu naraz; „Odtwórz na” drugim komputerze
-Pilot w telefonie z Androidem – sterowanie oraz listy filmów i kanałów
+Pilot w telefonie – film, listy kanałów i filmów, a do tego myszka, pisanie i aplikacje całego komputera
 Jellyfin – oryginalny plik bez przekodowania, kilka serwerów, opisy działają bez serwera, odświeża się samo
 Velivo Serwer filmów – Twoja biblioteka z domu także poza domem, szyfrowane połączenie
 Napisy z OpenSubtitles, przesuwanie G / H, samo wyrównanie rozjechanego dźwięku
@@ -129,7 +129,7 @@ WATCH TOGETHER ON TWO COMPUTERS
 "Watch together with…": the film starts at the same time on your second computer at home – pause and seek on one happen on the other too. "Play on…": send a film to another computer with one click, e.g. the one by the TV. The other computer's library is visible here – watch without copying files. Encrypted, only between your own paired computers.
 
 PHONE REMOTE
-An Android phone controls the player on your PC: pause, seek, volume, subtitles, picture – plus film and channel lists with favourites, search and descriptions; a tap starts the film or channel on the PC. Encrypted pairing, only on your home network. The Velivo Player app for Android is ready and will soon be on Google Play – if you want it now, write to the contact address android00034@hotmail.com and I will send you a download link.
+An Android phone controls the player on your PC: pause, seek, volume, subtitles, picture – plus film and channel lists with favourites, search and descriptions; a tap starts the film or channel on the PC. The phone's volume buttons control the film on the PC; there is also the TV guide and "What to watch tonight". The phone also controls the whole PC: mouse (the phone screen as a touchpad), typing, shortcuts, launching apps from the Start menu with their icons, Windows volume, screen off, lock, restart and shut down – work from the couch. On the phone itself you can also watch films from Jellyfin, from your own server and TV. Encrypted pairing, only on your home network. The Velivo Player app for Android is ready and will soon be on Google Play – if you want it now, write to the contact address android00034@hotmail.com and I will send you a download link.
 
 WORKS PERFECTLY WITH VELIVO AUDIO BALANCE
 Together with Velivo Audio Balance (separately in Microsoft Store) the player works as one: it passes subtitles, from which Audio Balance's AI learns to recognise speech, and the film or channel title, for which Audio Balance remembers its own sound settings. Clear dialogue, explosions and adverts never deafen.
@@ -160,7 +160,7 @@ TV catch-up – watch a programme from the start (when your provider offers it)
 Channel recording with margins before and after, also from the TV guide
 Picture in picture (PiP) – a second channel or film in a movable window
 Watch together on two computers – pause and seek on both at once; "Play on" another computer
-Android phone remote – control plus film and channel lists
+Phone remote – film, channel and film lists, plus mouse, typing and apps of the whole PC
 Jellyfin – original file without transcoding, several servers, descriptions work offline, refreshes by itself
 Velivo Film Server – your home library also away from home, encrypted connection
 Subtitles from OpenSubtitles, shift with G / H, drifting audio re-syncs by itself

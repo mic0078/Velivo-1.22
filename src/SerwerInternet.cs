@@ -69,8 +69,8 @@ namespace Velivo
         void NetStanSave() { try { lock (OsobyStan()) VelivoData.SafeWrite(NetStanFile, JsonSerializer.SerializeToUtf8Bytes(_netStan)); } catch (Exception ex) { App.LogError(ex); } }
         internal NetUser NetUserByName(string n) { if (string.IsNullOrWhiteSpace(n)) return null; lock (NetUsers()) return _netUsers.FirstOrDefault(u => string.Equals(u.Name, n.Trim(), StringComparison.CurrentCultureIgnoreCase)); }
         internal List<string> NetUserNames() { lock (NetUsers()) return _netUsers.Select(u => u.Name).ToList(); }
-        // 🌍 przez internet: filmy serwera i każdy film udostępniony w sieci domowej (📚 wspólna biblioteka) - gdy serwer jest włączony; osoba z wybranymi folderami widzi tylko je
-        bool NetUdostepnia(LibraryVideo v) => SerwerUdostepnia(v) || IsShared(v);
+        // 🗄 Mój serwer = tylko filmy z folderów serwera (i z Jellyfin, gdy zaznaczone w oknie serwera) - nie cała wspólna biblioteka komputera (właściciel 2026-12-21: „mój to mój, a Jellyfin to Jellyfin”); osoba z wybranymi folderami widzi tylko je
+        bool NetUdostepnia(LibraryVideo v) => SerwerUdostepnia(v);
         static bool UserWidzi(NetUser u, string path) => u == null || u.Folders == null || u.Folders.Count == 0 || u.Folders.Any(f => path.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
         // stan filmu dla osoby (nie-administrator); administrator - biblioteka serwera
         UserFilm UserStan(NetUser u, string id) { lock (OsobyStan()) return _netStan.TryGetValue(u.Id, out var d) && d.TryGetValue(id, out var f) ? f : null; }

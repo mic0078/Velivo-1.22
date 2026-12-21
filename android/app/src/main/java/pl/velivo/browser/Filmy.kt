@@ -444,7 +444,8 @@ object Jelly {
     fun refresh(ctx: Context, pw: Passwords, c: Conf): Pair<List<Item>, List<Item>> {
         // klucz z komputera bez wybranego użytkownika („nie wybrano użytkownika”) - pierwszy użytkownik z serwera, zapamiętany
         var user = c.user.ifEmpty { users(c).firstOrNull()?.first.orEmpty().also { u -> if (u.isNotEmpty()) save(pw, Conf(c.url, c.key, u, c.net)) } }
-        val lib = try { userGet(c, user, LIB) } catch (e: java.io.FileNotFoundException) {
+        // jak Velivo na Windows: najpierw cała biblioteka serwera samym kluczem (/Items bez użytkownika), potem widok użytkownika (starsze serwery)
+        val lib = runCatching { get(c, LIB) }.getOrNull() ?: try { userGet(c, user, LIB) } catch (e: java.io.FileNotFoundException) {
             // 404: zapisany użytkownik z innego serwera (np. klucz z HP, adres NUCBOX) - użytkownik tego serwera, zapamiętany
             val ids = users(c); if (ids.isEmpty() || ids.any { it.first == user }) throw e
             user = ids.first().first; save(pw, Conf(c.url, c.key, user, c.net)); userGet(c, user, LIB)

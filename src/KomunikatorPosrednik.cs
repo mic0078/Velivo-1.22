@@ -814,7 +814,7 @@ namespace Velivo
                 {
                     while (!token.IsCancellationRequested)
                     {
-                        try { var c = await l.AcceptTcpClientAsync(token); _komRelayAcceptAt = DateTime.UtcNow; c.NoDelay = true; _ = Task.Run(() => KomRelayServe(c, token)); }   // TURN (dźwięk rozmów) i ramki bez opóźnienia Nagle'a
+                        try { var c = await l.AcceptTcpClientAsync(token); _komRelayAcceptAt = DateTime.UtcNow; if (KomZInternetu(c)) _komRelayNetAt = _komRelayAcceptAt; c.NoDelay = true; _ = Task.Run(() => KomRelayServe(c, token)); }   // TURN (dźwięk rozmów) i ramki bez opóźnienia Nagle'a
                         catch (OperationCanceledException) { break; } catch (ObjectDisposedException) { break; } catch (Exception) { await Task.Delay(300); }
                     }
                 });
@@ -1439,12 +1439,15 @@ namespace Velivo
             if (!alt.mapped && _komRelayHost.Length > 0) { alt.mapped = await KomRelayProbe(_komRelayHost, KomRelayAltPort); _komRelayAltOther = _komProbeOther; }
             _komRelayAlt = alt.mapped; _komRelayUpnp = ext != null || mapped || note == "taken";   // router odpowiada na UPnP - umiemy sprawdzić przekierowanie
             // port główny: prawdziwy test z adresu domu (jak 443) - UPnP mówi tylko, co router zapamiętał, nie czy działa przekierowanie ręczne
-            var main = _komRelayHost.Length > 0 ? await KomRelayProbe(_komRelayHost, port) : (bool?)null;
+            var main = _komRelayHost.Length > 0 ? await KomRelayProbe(_komRelayHost, port) || await KomRelayProbe(_komRelayHost, port) : (bool?)null;   // druga próba – pętla przez router (hairpin) bywa kapryśna
+            // 📶 najlepszy dowód: urządzenie z internetu naprawdę połączyło się na ten port (sprawdzenie od środka przez router bywa fałszywe – właściciel 2026-12-21)
+            bool zSieci = _komRelayNetAt != default && (DateTime.UtcNow - _komRelayNetAt < TimeSpan.FromMinutes(15) || !_komRemote.IsEmpty);
+            if (main == false && zSieci) main = true;
             // 🤝 wspólna pamięć modułów: sprawdzony port serwera, adres IP domu i nazwa domu (Schowek wchodzi z internetu przez ten port)
             if (main == true) { Velivo.VelivoWspolne.Put("SerwerPort", port.ToString()); Velivo.VelivoWspolne.Put("SerwerPortOd", DateTime.UtcNow.Ticks.ToString()); }
             if (ext != null) Velivo.VelivoWspolne.Put("IpDomu", ext);
             if (!_komRelayAuto && _komRelayDns.Length == 0 && _komRelayHost.Length > 0 && !IPAddress.TryParse(_komRelayHost, out _)) Velivo.VelivoWspolne.Put("Dom", _komRelayHost);
-            _komRelayRouter = main == true ? L.T("Port ") + port + L.T(": otwarty – sprawdzone połączeniem z adresu domu")
+            _komRelayRouter = main == true ? L.T("Port ") + port + (zSieci ? L.T(": otwarty – urządzenia łączą się z internetu") : L.T(": otwarty – sprawdzone połączeniem z adresu domu"))
                 : main == false ? L.T("Port ") + port + L.T(": z internetu nie odpowiada – przekieruj w routerze TCP ") + port + L.T(" na ") + KomLanIp() + L.T(" i zezwól w zaporze")
                 : mapped ? L.T("Router: port otwarty automatycznie") : (note == "taken" ? L.T("Router: port już przekierowany (ręcznie)") : L.T("Router nie otworzył portu sam – przekieruj go w routerze na ten komputer"));
             if (_komRelayAuto && ext != null && ext != _komRelayHost) { _komRelayHost = ext; KomSave(); KomAnnounce(); }   // nowy adres - urzadzenia w domu dostaja go od razu
@@ -1524,6 +1527,19 @@ namespace Velivo
         // (nie np. panel routera na 443); router bez „pętli” do własnego adresu - wynik „nie wiadomo” (false), napis mówi, jak sprawdzić
         DateTime _komRelayAcceptAt;
         bool _komProbeOther, _komRelayAltOther;   // test portu: połączenie przyjął inny komputer w domu
+        DateTime _komRelayNetAt;   // ostatnie połączenie z adresu w internecie (nie z sieci domowej)
+        static bool KomZInternetu(TcpClient c)
+        {
+            try
+            {
+                if (c.Client.RemoteEndPoint is not IPEndPoint ep) return false;
+                var a = ep.Address.IsIPv4MappedToIPv6 ? ep.Address.MapToIPv4() : ep.Address;
+                if (IPAddress.IsLoopback(a) || a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || a.IsIPv6UniqueLocal) return false;
+                var b = a.GetAddressBytes();
+                return !(b.Length == 4 && (b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127)));
+            }
+            catch (Exception) { return false; }
+        }
         async Task<bool> KomRelayProbe(string host, int port)
         {
             _komProbeOther = false;

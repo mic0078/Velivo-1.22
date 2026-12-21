@@ -2325,6 +2325,7 @@ namespace Velivo
             { " (ten komputer)", " (this computer)" },
             { "Serwery: ", "Servers: " },
             { ": otwarty – sprawdzone połączeniem z adresu domu", ": open – checked by connecting to the home address" },
+            { ": otwarty – urządzenia łączą się z internetu", ": open – devices connect from the internet" },
             { ": z internetu nie odpowiada – przekieruj w routerze TCP ", ": not reachable from the internet – in the router forward TCP " },
             { " i zezwól w zaporze", " and allow it in the firewall" },
             { "Sprawdzam porty…", "Checking ports…" },

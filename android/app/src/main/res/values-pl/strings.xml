@@ -594,4 +594,16 @@
     <string name="ms_pick">Który serwer filmów?</string>
     <string name="ms_find_home">Znajdź moje serwery w domu</string>
     <string name="ms_none_home">Nie znalazłem Twojego serwera filmów w domu – czy telefon jest w domowym Wi-Fi?</string>
+    <string name="continue_all">Oglądaj dalej</string>
+    <string name="shortcut_empty">Przytrzymaj – dodaj skrót</string>
+    <string name="shortcut_title">Skrót na kafelku</string>
+    <string name="sc_bluetooth">Bluetooth (słuchawki)</string>
+    <string name="sc_cast">Przesyłanie ekranu (TV)</string>
+    <string name="sc_sound">Głośność i dźwięk</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_dnd">Nie przeszkadzać</string>
+    <string name="sc_battery">Oszczędzanie baterii</string>
+    <string name="sc_app">Inna aplikacja…</string>
+    <string name="sc_remove">Usuń skrót</string>
+    <string name="mixed_empty">Nic tu jeszcze nie ma</string>
 </resources>

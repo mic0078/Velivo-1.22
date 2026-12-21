@@ -594,4 +594,16 @@
     <string name="ms_pick">Which film server?</string>
     <string name="ms_find_home">Find my servers at home</string>
     <string name="ms_none_home">No film server of yours found at home – are you on home Wi-Fi?</string>
+    <string name="continue_all">Continue watching</string>
+    <string name="shortcut_empty">Hold – add a shortcut</string>
+    <string name="shortcut_title">Tile shortcut</string>
+    <string name="sc_bluetooth">Bluetooth (headphones)</string>
+    <string name="sc_cast">Screen cast (TV)</string>
+    <string name="sc_sound">Volume and sound</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_dnd">Do not disturb</string>
+    <string name="sc_battery">Battery saver</string>
+    <string name="sc_app">Another app…</string>
+    <string name="sc_remove">Remove shortcut</string>
+    <string name="mixed_empty">Nothing here yet</string>
 </resources>

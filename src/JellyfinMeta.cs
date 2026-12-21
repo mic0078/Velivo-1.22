@@ -52,6 +52,15 @@ namespace Velivo
         }
         // wszystkie ustawione serwery: główny + kolejne (tylko z adresem i kluczem)
         static List<JellyfinConf> JfServers(JellyfinConf c) => c == null ? new List<JellyfinConf>() : new[] { c }.Concat(c.More ?? new List<JellyfinConf>()).Where(x => x != null && !string.IsNullOrEmpty(x.Url) && !string.IsNullOrEmpty(x.Key)).ToList();
+        // adres jak w przeglądarce: bez http:// (dopisywane), ze stroną Jellyfin (/web/#/home) albo ukośnikiem na końcu - zostaje sam serwer
+        static string JfNorm(string u)
+        {
+            var a = (u ?? "").Trim(); int h = a.IndexOf('#'); if (h >= 0) a = a.Substring(0, h);
+            a = a.TrimEnd('/'); if (a.Length == 0 || a == "http:") return "";
+            if (!a.Contains("://")) a = "http://" + a;
+            int w = a.IndexOf("/web", a.IndexOf("://") + 3, StringComparison.OrdinalIgnoreCase); if (w > 0) a = a.Substring(0, w);
+            return a.TrimEnd('/');
+        }
         static bool JfSame(string a, string b) => !string.IsNullOrEmpty(a) && string.Equals(a.Trim().TrimEnd('/'), (b ?? "").Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
         static string JfName(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host + ":" + u.Port : url;
 
@@ -834,7 +843,7 @@ namespace Velivo
             var ok = new Button { Content = L.T("⬇ Pobierz / uzupełnij teraz"), Height = 30, Padding = new Thickness(12, 0, 12, 0), IsDefault = true, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
             ok.Click += async (s, e) =>
             {
-                var nu = url.Text.Trim(); var nk = key.Text.Trim();
+                var nu = JfNorm(url.Text); url.Text = nu; var nk = key.Text.Trim();
                 if (!Uri.TryCreate(nu, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") || nk.Length == 0) { info.Foreground = Brushes.IndianRed; info.Text = L.T("Podaj adres serwera i klucz API."); return; }
                 if (!apply(nu, nk)) return;
                 SaveJellyfinConf(c); JfShareChanged();
@@ -855,7 +864,7 @@ namespace Velivo
             var chk = new Button { Content = L.T("💾 Zapisz i sprawdź"), Height = 30, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 12, 8, 0), ToolTip = L.T("Zapisuje adres i klucz, potem sprawdza, czy serwer Jellyfin odpowiada i przyjmuje klucz") };
             chk.Click += async (s, e) =>
             {
-                var nu = url.Text.Trim(); var nk = key.Text.Trim();
+                var nu = JfNorm(url.Text); url.Text = nu; var nk = key.Text.Trim();
                 if (!Uri.TryCreate(nu, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") || u.Host.Length == 0) { info.Foreground = Brushes.IndianRed; info.Text = L.T("❌ To nie jest adres serwera – wpisz go jak w przeglądarce, np. http://192.168.1.20:8096"); return; }
                 if (nk.Length == 0) { info.Foreground = Brushes.IndianRed; info.Text = L.T("❌ Brak klucza API (Jellyfin: Panel sterowania → Klucze API)."); return; }
                 if (!apply(nu, nk)) return;
@@ -881,7 +890,7 @@ namespace Velivo
             // zmieniony adres / klucz zapisany także przy zamknięciu okna (wcześniej tylko przyciskiem „Pobierz” - zostawał stary adres)
             d.Closing += (s, e) =>   // okno jeszcze otwarte - pytanie „zostawić oba?” ma właściciela
             {
-                var nu = url.Text.Trim(); var nk = key.Text.Trim();
+                var nu = JfNorm(url.Text); url.Text = nu; var nk = key.Text.Trim();
                 if (Uri.TryCreate(nu, UriKind.Absolute, out var u2) && (u2.Scheme == "http" || u2.Scheme == "https") && nk.Length > 0 && (nu != c.Url || nk != c.Key) && apply(nu, nk))
                 { SaveJellyfinConf(c); JfShareChanged(); }
             };

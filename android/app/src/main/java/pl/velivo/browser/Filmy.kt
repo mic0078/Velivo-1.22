@@ -309,16 +309,28 @@ object Jelly {
 
     fun conf(pw: Passwords): Conf? = runCatching {
         val j = JSONObject(pw.secret("jellyfin") ?: return null)
-        Conf(j.getString("url").trimEnd('/'), j.getString("key"), j.optString("user"), j.optString("net").trimEnd('/'))
+        Conf(norm(j.getString("url")), j.getString("key"), j.optString("user"), norm(j.optString("net")))
     }.getOrNull()
 
-    fun save(pw: Passwords, c: Conf?) = pw.setSecret("jellyfin", c?.let { JSONObject().put("url", it.url.trimEnd('/')).put("key", it.key).put("user", it.user).put("net", it.net.trimEnd('/')).toString() })
+    // adres jak w przeglądarce: bez http:// (dopisywane), z ukośnikiem albo stroną Jellyfin (/web/#/home) na końcu - zostaje sam serwer
+    fun norm(u: String): String {
+        var a = u.trim().substringBefore('#').trimEnd('/')
+        if (a.isEmpty()) return ""
+        if (!a.contains("://")) a = "http://$a"
+        val w = a.indexOf("/web", a.indexOf("://") + 3); if (w > 0) a = a.substring(0, w)
+        return a.trimEnd('/')
+    }
+    fun save(pw: Passwords, c: Conf?) = pw.setSecret("jellyfin", c?.let { JSONObject().put("url", norm(it.url)).put("key", it.key).put("user", it.user).put("net", norm(it.net)).toString() })
 
     fun get(c: Conf, path: String): String {
         val h = URL(base(c) + path).openConnection() as HttpURLConnection
         h.connectTimeout = 15000; h.readTimeout = 30000
         h.setRequestProperty("X-Emby-Token", c.key); h.setRequestProperty("Authorization", "MediaBrowser Token=\"" + c.key + "\"")
         h.setRequestProperty("Accept", "application/json")
+        val code = h.responseCode
+        // 🔎 błąd z kodem i ścieżką (bez klucza) - w komunikacie widać, co serwer odrzucił; 404 dalej jako FileNotFoundException (zapasowe ścieżki)
+        if (code == 404) throw java.io.FileNotFoundException("404 " + path.substringBefore('?'))
+        if (code >= 400) throw java.io.IOException("HTTP " + code + " " + path.substringBefore('?'))
         return h.inputStream.bufferedReader().use { it.readText() }
     }
 
@@ -392,7 +404,7 @@ object Jelly {
 
     // użytkownicy widoczni na ekranie logowania serwera (bez hasła i bez klucza)
     fun publicUsers(url: String): List<Pair<String, String>> {
-        val h = URL(url.trimEnd('/') + "/Users/Public").openConnection() as HttpURLConnection
+        val h = URL(norm(url) + "/Users/Public").openConnection() as HttpURLConnection
         h.connectTimeout = 8000; h.readTimeout = 10000
         val a = JSONArray(h.inputStream.bufferedReader().use { it.readText() })
         return (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("Id") to o.getString("Name") } }
@@ -400,13 +412,13 @@ object Jelly {
 
     // logowanie nazwą i hasłem: serwer zwraca token tylko dla tego telefonu (widać go w Jellyfin → Urządzenia, można odwołać)
     fun login(url: String, user: String, pass: String, device: String): Conf {
-        val h = URL(url.trimEnd('/') + "/Users/AuthenticateByName").openConnection() as HttpURLConnection
+        val h = URL(norm(url) + "/Users/AuthenticateByName").openConnection() as HttpURLConnection
         h.requestMethod = "POST"; h.doOutput = true; h.connectTimeout = 10000; h.readTimeout = 15000
         h.setRequestProperty("Content-Type", "application/json")
         h.setRequestProperty("X-Emby-Authorization", authHeader(device))
         h.outputStream.use { it.write(JSONObject().put("Username", user).put("Pw", pass).toString().toByteArray()) }
         val j = JSONObject(h.inputStream.bufferedReader().use { it.readText() })
-        return Conf(url.trimEnd('/'), j.getString("AccessToken"), j.getJSONObject("User").getString("Id"))
+        return Conf(norm(url), j.getString("AccessToken"), j.getJSONObject("User").getString("Id"))
     }
 
     private fun items(json: String): List<Item> {

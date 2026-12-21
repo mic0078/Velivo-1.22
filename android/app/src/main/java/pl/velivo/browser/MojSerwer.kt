@@ -100,7 +100,7 @@ object MojSerwer {
 
     // logowanie: adres (np. moj-dom.ddns.net:41940) i hasło; dowód = HMAC(hasło, odcisk widzianego certyfikatu) - jak na komputerze
     fun login(pw: Passwords, address: String, user: String, pass: String, device: String): Srv {
-        val a = address.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+        val a = address.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')   // adres bez http:// i bez ścieżki
         val host = a.substringBeforeLast(':', a); val port = if (':' in a) a.substringAfterLast(':').toIntOrNull() ?: 41940 else 41940
         var fp: String? = null
         get(host, port, null, "GET /ping HTTP/1.1\r\nHost: $host\r\n") { fp = it }

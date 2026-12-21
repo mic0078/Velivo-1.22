@@ -1518,6 +1518,9 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             30 -> showTv()
             31 -> showLibrary()
             45 -> showMojSerwer()
+            46 -> showContinueAll()
+            47 -> showFavAll()
+            48, 49 -> (prefs.getString("skrot-" + (id - 47), "") ?: "").let { a -> if (a.isEmpty() || !openShortcut(a)) pickShortcut(id - 47) }
             32 -> showMyFiles()
             33 -> showYtSongs()
             34 -> ytAddCurrent()
@@ -1599,7 +1602,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         })
         box.addView(head)
 
-        fun section(title: Int, items: List<Triple<String, Int, Int>>, toggles: Map<Int, Boolean> = emptyMap()) {
+        fun section(title: Int, items: List<Triple<String, Int, Int>>, toggles: Map<Int, Boolean> = emptyMap(), names: Map<Int, String> = emptyMap()) {
             box.addView(TextView(this).apply {
                 text = getString(title); textSize = 13f; setTextColor(c("#4F4380", "#A79FD0")); setPadding(dp(2), dp(14), 0, dp(6))
             })
@@ -1607,6 +1610,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             val grid = android.widget.GridLayout(this).apply { columnCount = if (uiScale >= 1.35f) 2 else 3 }
             for ((icon, label, id) in items) {
                 val on = toggles[id]
+                val empty = id in 48..49 && names[id] == null   // ＋ pusty kafelek skrótu - przerywana ramka
                 val primary = id == 1 || id == 14   // nowa karta, Szybki Dostep - gradient Velivo
                 val (fg, bg) = when {
                     primary -> Color.WHITE to BRAND1
@@ -1621,18 +1625,19 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = if (primary) brand(10) else round(bg)
+                    background = if (primary) brand(10) else if (empty) GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setStroke(dp(2), c("#8F8AC8", "#6F6AA8"), dp(6).toFloat(), dp(4).toFloat()) } else round(bg)
                     setPadding(dp(4), dp(10), dp(4), dp(10))
-                    contentDescription = getString(label)
-                    tooltipText = getString(label)
+                    contentDescription = names[id] ?: getString(label)
+                    tooltipText = names[id] ?: getString(label)
                     isClickable = true
                     foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60, 128, 128, 128)), null, round(Color.WHITE))
                     setOnClickListener { dlg.dismiss(); menuAction(id) }
+                    if (id in 48..49) setOnLongClickListener { dlg.dismiss(); pickShortcut(id - 47); true }
                 }
                 // jednakowe kafelki: ikona w stałym polu, napis zawsze w 2 liniach (dłuższy - mniejsza czcionka)
                 tile.addView(TextView(this).apply { text = icon; textSize = 24f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(34)))
                 tile.addView(TextView(this).apply {
-                    text = getString(label) + (if (on != null) " · " + getString(if (on) R.string.on else R.string.off) else "")
+                    text = (names[id] ?: getString(label)) + (if (on != null) " · " + getString(if (on) R.string.on else R.string.off) else "")
                     setTextColor(fg); gravity = Gravity.CENTER; setLines(2); ellipsize = TextUtils.TruncateAt.END
                     setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 }, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
@@ -1645,9 +1650,13 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         if (BuildConfig.ODTWARZACZ) {   // 🎬 tylko filmy i telewizja
             section(R.string.menu_media, listOf(
                 Triple("📺", R.string.tv, 30), Triple("🗄", R.string.ms_title, 45), Triple("🎬", R.string.jf_library, 31), Triple("🎞", R.string.my_films, 32),
-                Triple("🎮", R.string.pilot, 44), Triple("🌙", R.string.sleep_title, 35), Triple("📱", R.string.phone_videos, 38)))
+                Triple("🎮", R.string.pilot, 44), Triple("🌙", R.string.sleep_title, 35), Triple("📱", R.string.phone_videos, 38),
+                Triple("▶", R.string.continue_all, 46), Triple("⭐", R.string.ms_fav, 47)))
+            val sk = (1..2).map { n -> shortcutOf(prefs.getString("skrot-$n", "") ?: "") }
             section(R.string.menu_settings, listOf(
-                Triple("💻", R.string.lan_sync, 13), Triple("🌓", R.string.theme, 11), Triple("🌐", R.string.language, 22), Triple("▶", R.string.default_player, 37)))
+                Triple("💻", R.string.lan_sync, 13), Triple("🌓", R.string.theme, 11), Triple("🌐", R.string.language, 22), Triple("▶", R.string.default_player, 37),
+                Triple(sk[0]?.first ?: "＋", R.string.shortcut_empty, 48), Triple(sk[1]?.first ?: "＋", R.string.shortcut_empty, 49)),
+                names = listOfNotNull(sk[0]?.let { 48 to it.second }, sk[1]?.let { 49 to it.second }).toMap())
             val sv = ScrollView(this).apply { addView(box) }
             embed?.removeAllViews(); embed?.addView(sv, FrameLayout.LayoutParams(-1, -1))
             if (embed == null) { dlg.setContentView(PinchFrame(sv) { dlg.dismiss() }); dlg.window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); setLayout(-1, -2); setGravity(Gravity.BOTTOM) }; dlg.show() }
@@ -2449,7 +2458,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         is java.net.ConnectException -> "brak połączenia z serwerem"
         is javax.net.ssl.SSLException -> "błąd https"
         is SecurityException -> "brak dostępu do pliku – dodaj go ponownie"
-        is java.io.FileNotFoundException -> "nie ma pliku"
+        is java.io.FileNotFoundException -> if (e.message?.startsWith("404 ") == true) "serwer odpowiedział 404 na " + e.message!!.substring(4) else "nie ma pliku"
         else -> (e.message ?: e.javaClass.simpleName).take(80)
     }
 
@@ -2907,6 +2916,79 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             .setPositiveButton(R.string.wallpaper_home) { _, _ -> set(android.app.WallpaperManager.FLAG_SYSTEM) }
             .setNeutralButton(R.string.wallpaper_both) { _, _ -> set(android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK) }
             .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    // ⚙ skróty Androida w Odtwarzaczu (tylko telefon): ekran ustawień systemu albo inna aplikacja; zapis "skrot-1/2" = akcja albo "app:pakiet"
+    private val shortcutActions by lazy { listOf(
+        Triple("🔵", R.string.sc_bluetooth, android.provider.Settings.ACTION_BLUETOOTH_SETTINGS), Triple("📡", R.string.sc_cast, android.provider.Settings.ACTION_CAST_SETTINGS),
+        Triple("🔊", R.string.sc_sound, android.provider.Settings.ACTION_SOUND_SETTINGS), Triple("📶", R.string.sc_wifi, android.provider.Settings.ACTION_WIFI_SETTINGS),
+        Triple("🌙", R.string.sc_dnd, "android.settings.ZEN_MODE_SETTINGS"), Triple("🔋", R.string.sc_battery, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+
+    private fun shortcutOf(a: String): Pair<String, String>? = when {
+        a.isEmpty() -> null
+        a.startsWith("app:") -> runCatching { "📲" to packageManager.getApplicationLabel(packageManager.getApplicationInfo(a.substring(4), 0)).toString() }.getOrNull()
+        else -> shortcutActions.firstOrNull { it.third == a }?.let { it.first to getString(it.second) }
+    }
+
+    private fun openShortcut(a: String): Boolean {
+        val i = (if (a.startsWith("app:")) packageManager.getLaunchIntentForPackage(a.substring(4)) else Intent(a)) ?: return false   // aplikacja odinstalowana - wybór od nowa
+        return runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    private fun pickShortcut(n: Int) {
+        val cur = prefs.getString("skrot-$n", "") ?: ""
+        val opts = shortcutActions.map { it.first + "  " + getString(it.second) } + ("📲  " + getString(R.string.sc_app)) + (if (cur.isNotEmpty()) listOf("✕  " + getString(R.string.sc_remove)) else emptyList())
+        fun save(v: String) { prefs.edit().putString("skrot-$n", v).apply(); playerHome() }
+        AlertDialog.Builder(this).setTitle(R.string.shortcut_title).setItems(opts.toTypedArray()) { _, i ->
+            when {
+                i < shortcutActions.size -> save(shortcutActions[i].third)
+                i == shortcutActions.size -> {
+                    val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                        .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }.filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+                    AlertDialog.Builder(this).setTitle(R.string.sc_app).setItems(apps.map { it.second }.toTypedArray()) { _, k -> save("app:" + apps[k].first) }.show()
+                }
+                else -> save("")
+            }
+        }.show()
+    }
+
+    // ▶ Oglądaj dalej - przerwane filmy z Moich filmów, Jellyfin (zapis z telefonu) i Mojego serwera w jednym miejscu
+    // ⭐ Ulubione - ulubione kanały TV i ulubione filmy Mojego serwera (te same co na komputerze)
+    private fun showContinueAll() = showMixed("▶ " + getString(R.string.continue_all), "dalej") { add ->
+        val pp = getSharedPreferences("filmy", MODE_PRIVATE)
+        val a = myFiles()
+        for (i in 0 until a.length()) a.getJSONObject(i).let { o -> val k = "moje-" + o.optString("u").hashCode(); val p = pp.getFloat(k, 0f)
+            if (p > 15f) add(MRow(o.optString("n"), "🎞 " + getString(R.string.my_films) + " · ▶ " + (p.toInt() / 60) + " min", null, tag = PlayerActivity.Item(o.optString("n"), o.optString("u"), k) to false)) }
+        Jelly.conf(passwords)?.let { c -> Jelly.decide(c, true); val hdr = mapOf("X-Emby-Token" to c.key, "Authorization" to "MediaBrowser Token=\"" + c.key + "\"")
+            Jelly.cached(this, passwords)?.second?.forEach { j -> if (j.posTicks > 0 && !pp.contains("jf-" + j.id)) pp.edit().putFloat("jf-" + j.id, j.posTicks / 10_000_000f).apply()
+                val t = if (j.series.isNotEmpty()) j.series + " – " + j.name else j.name
+                add(MRow(t, "🎬 Jellyfin" + if (j.ticks > 0) " · ▶ " + (j.posTicks * 100 / j.ticks) + "%" else "", Jelly.image(c, j.id), hdr, tag = PlayerActivity.Item(t, Jelly.stream(c, j.id), "jf-" + j.id, hdr, j.id) to false)) } }
+        msEach { idx, s, f -> if (f.pos > 0 && !f.done && f.len > 0) { val k = "ms-$idx-" + f.id; pp.edit().putFloat(k, f.pos / 1000f).apply()
+            add(MRow(f.title, "🗄 " + s.name + " · ▶ " + (f.pos * 100 / f.len) + "%", if (f.poster) "ms:$idx/${f.id}" else null, tag = PlayerActivity.Item(f.title, MojSerwer.url(idx, f.id), k) to false)) } }
+    }
+
+    private fun showFavAll() = showMixed("⭐ " + getString(R.string.ms_fav), "ulub") { add ->
+        val fav = tvFavs()
+        if (fav.isNotEmpty()) Tv.sources(passwords).forEach { src -> runCatching { Tv.channels(this, passwords, src, false) }.getOrDefault(emptyList()).filter { it.key in fav }
+            .forEach { ch -> add(MRow(ch.name, "📺 " + getString(R.string.tv), ch.logo.ifEmpty { null }, tag = PlayerActivity.Item(ch.name, ch.url, ch.key, ch = ch) to true)) } }
+        msEach { idx, s, f -> if (f.fav) add(MRow(f.title, "🗄 " + s.name, if (f.poster) "ms:$idx/${f.id}" else null, tag = PlayerActivity.Item(f.title, MojSerwer.url(idx, f.id), "ms-$idx-" + f.id) to false)) }
+    }
+
+    // każdy mój serwer filmów (w tle, każdy osobno - wyłączony nie blokuje reszty)
+    private fun msEach(each: (Int, MojSerwer.Srv, MojSerwer.Film) -> Unit) {
+        val srv = MojSerwer.list(passwords); MojSerwer.servers = srv
+        srv.forEachIndexed { idx, s -> runCatching { MojSerwer.films(s) }.getOrNull()?.forEach { each(idx, s, it) } }
+    }
+
+    private fun showMixed(title: String, key: String, fill: ((MRow) -> Unit) -> Unit) {
+        val scr = MediaScreen(title, key, listOf(getString(R.string.sort_az)), sorter = { l, _ -> l },
+            onOpen = { r, _ -> val (item, live) = r.tag as Pair<*, *>; play(listOf(item as PlayerActivity.Item), 0, live == true) })
+        scr.show(); scr.setRows(emptyList(), getString(R.string.tv_loading))
+        Thread {
+            val rows = java.util.Collections.synchronizedList(mutableListOf<MRow>())
+            runCatching { fill { rows.add(it) } }
+            runOnUiThread { scr.setRows(rows.toList(), if (rows.isEmpty()) getString(R.string.mixed_empty) else "") }
+        }.start()
     }
 
     private fun showMyFiles() {

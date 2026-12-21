@@ -89,7 +89,17 @@ namespace Velivo
             catch (Exception) { }
             return false;
         }
-        public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
+        // 🎚 Velivo Sonic naprawdę jest: rejestracja filtra i jego plik (po odinstalowaniu mogła zostać sama rejestracja - wtedy „brak silnika”, nie wieczne czekanie na dźwięk)
+        public static bool FiltrZainstalowany()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) if (k == null) return false;
+                using (var c = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\CLSID\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}\InprocServer32"))
+                    return c?.GetValue("") is string dll && System.IO.File.Exists(Environment.ExpandEnvironmentVariables(dll));
+            }
+            catch (Exception) { return false; }
+        }
         public volatile bool Filtr; public volatile string FiltrStan = "";
         System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog; volatile int mostGen;   // mostGen - numer bieżącego wątku mostu: stary wątek po ponownym starcie kończy się, zamiast przetwarzać razem z nowym
         public volatile int OpozMost = 960;   // ⏱ opóźnienie dźwięku w ramkach (10 / 20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie

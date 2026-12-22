@@ -164,7 +164,7 @@ namespace VelivoAsystent
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
         void Wykonaj(string t, string pelny)
         {
-            if (Odpowiedz(pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?”
+            if (Odpowiedz(t, pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?”
             if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
             bool cicho = odSlowa; odSlowa = false;   // obudzone samo (słowo „Velivo”, może przypadkiem - właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
             if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
@@ -294,14 +294,74 @@ namespace VelivoAsystent
             z.Start();
         }
 
-        bool Odpowiedz(string pelny)
+        bool Odpowiedz(string t, string pelny)
         {
             var p = pytanie; if (p == null) return false;
             pytanie = null;
+            if (p == "jezyk")   // pierwsze uruchomienie: język głosem, pytanie w obu językach
+            {
+                var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
+                bool? en = Regex.IsMatch(x, "angiel|english|inglisz|engl") ? true : Regex.IsMatch(x, "polsk|polish|polisz") ? false : (bool?)null;
+                if (en == null) { if (++whisperProb < 3) Zapytaj(PytanieJezyk, "jezyk"); return true; }
+                JezykWybrany(en.Value); return true;
+            }
+            if (p == "whisper")   // pierwsze uruchomienie: zgoda głosem (właściciel 2026-12-22: ktoś z kłopotem z rękami nie może musieć klikać)
+            {
+                var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
+                if (x.Contains(" tak ") || x.Contains(" yes ")) WhisperTak();
+                else if (x.Contains(" nie ") || x.Contains(" no ")) WhisperNie();
+                else if (++whisperProb < 3) Zapytaj(T("Nie zrozumiałem. Powiedz: tak albo nie. Albo naciśnij Enter – tak, Esc – nie."), "whisper");
+                return true;
+            }
             if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
             if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
             else FilmTv(pelny, p == "tv", p == "film");
             return true;
+        }
+
+        // 🎙 Whisper przy pierwszym uruchomieniu: pytanie głosem, odpowiedź głosem (tak / nie) albo Enter / Esc - bez klikania; raz (whisper-pytano)
+        int whisperProb;
+        void PytajOWhisper()
+        {
+            if (Rozumienie.Chce || Ust("whisper-pytano") != null) return;
+            var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            z.Tick += (s, e) =>
+            {
+                if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return;   // słuchać odpowiedzi można dopiero z wczytanym modelem mowy
+                z.Stop(); Otworz();
+                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. To jednorazowo około 260 MB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
+            };
+            z.Start();
+        }
+
+        // 🌐 pierwsze uruchomienie: najpierw język (głosem, w obu językach naraz), potem pytanie o Whisper już w wybranym języku
+        const string PytanieJezyk = "Po polsku czy po angielsku? Powiedz: polski albo angielski. Polish or English? Say: Polish or English. (Enter – polski, Esc – English)";
+        void PytajOJezyk()
+        {
+            if (Ust("jezyk-pytano") != null) { PytajOWhisper(); return; }
+            var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            z.Tick += (s, e) => { if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return; z.Stop(); Otworz(); Zapytaj(PytanieJezyk, "jezyk"); };
+            z.Start();
+        }
+
+        void JezykWybrany(bool en)
+        {
+            pytanie = null; whisperProb = 0; Ust("jezyk-pytano", "1");
+            if (en != En) ZmienJezyk();   // model mowy wczytuje się od nowa - pytanie o Whisper poczeka na niego
+            PytajOWhisper();
+        }
+
+        void WhisperTak()
+        {
+            pytanie = null; Ust("whisper", "1"); Ust("whisper-pytano", "1");
+            Dymek(T("Dobrze, pobieram lepsze rozumienie mowy. Do tego czasu działam jak dotąd."), false, true);
+            System.Threading.Tasks.Task.Run(() => Rozumienie.Laduj(x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); }))));
+        }
+
+        void WhisperNie()
+        {
+            pytanie = null; Ust("whisper", "0"); Ust("whisper-pytano", "1");
+            Dymek(T("Dobrze. Możesz to włączyć później w Ustawieniach."), false, true);
         }
 
         // 🌐 adres z mowy: „onet kropka pl”, „wp”, „youtube” → strona; znane nazwy bez końcówki, inne – .pl

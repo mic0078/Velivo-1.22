@@ -45,6 +45,7 @@ namespace VelivoAsystent
             new System.Threading.Thread(() => { while (pokaz.WaitOne()) Dispatcher.BeginInvoke(new Action(Otworz)); }) { IsBackground = true }.Start();
             MowaPodlacz();
             StrazStart();   // 🔔 przypomnienia i alarmy cukru głosem
+            PytajOJezyk();   // pierwsze uruchomienie: język, potem Whisper - głosem, bez klikania
             if (!autostart) Otworz();
         }
 
@@ -99,10 +100,11 @@ namespace VelivoAsystent
 
         void PrzelaczAutostart() => Velivo.StartZWindows.Ustaw(RunNazwa, Velivo.StartZWindows.Wlaczony(RunNazwa) ? null : "\"" + Exe + "\" --autostart");
 
+        bool zamknij;   // zmiana języka zamyka okno naprawdę
         void ZmienJezyk()
         {
             Jezyk.Zapisz(!En); Napisy(); Mowa.NowyJezyk();   // model mowy w nowym języku
-            if (win != null) { bool widac = win.IsVisible; win.Close(); win = null; if (widac) Otworz(); }   // okno od nowa - wszystkie napisy w nowym języku
+            if (win != null) { bool widac = win.IsVisible; var w = win; win = null; zamknij = true; w.Close(); zamknij = false; if (widac) Otworz(); }   // okno od nowa - wszystkie napisy w nowym języku (stare naprawdę zamknięte, nie schowane)
         }
 
         // 🪟 okno 16:9 (1120 × 630): pasek z tytułem i A− A+, karta mowy, duże kafelki; Esc chowa do ikony przy zegarze
@@ -116,9 +118,11 @@ namespace VelivoAsystent
         {
             win = new Window { Title = "Velivo Asystent", Width = Math.Min(1280, SystemParameters.WorkArea.Width * 0.96), Height = Math.Min(720, SystemParameters.WorkArea.Height * 0.96), MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(IkonaB().Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
-            win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
+            win.Closing += (s, e) => { if (zamknij) return; e.Cancel = true; ((Window)s).Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
             win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno
             {
+                if (pytanie == "jezyk" && (e.Key == Key.Enter || e.Key == Key.Escape)) { e.Handled = true; Mowa.Stop(); JezykWybrany(e.Key == Key.Escape); return; }
+                if (pytanie == "whisper" && (e.Key == Key.Enter || e.Key == Key.Escape)) { e.Handled = true; Mowa.Stop(); if (e.Key == Key.Enter) WhisperTak(); else WhisperNie(); return; }
                 if (e.Key == Key.Space) { e.Handled = true; Glos.Stop(); glos?.SpeakAsyncCancelAll(); Mowa.Sluchaj(); }
                 else if (e.Key == Key.Escape) { e.Handled = true; if (OdwolajPomoc()) return; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
             };
@@ -223,6 +227,7 @@ namespace VelivoAsystent
             wtle = Wiersz(T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
             Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); Nauka(); });
             Wiersz(T("Polecenia Twoim głosem"), string.Format(T("{0} z {1} nauczonych"), Slowo.Polecenia.Values.Count(w => w.Gotowe), Slowo.Lista.Length) + " ▾", () => { o.Close(); NaukaPolecen(); });
+            Wiersz(T("Lepsze rozumienie mowy (Whisper)"), TakNie(Rozumienie.Chce), () => { o.Close(); if (Rozumienie.Chce) { Ust("whisper", "0"); Dymek(T("Wyłączone – zmiana od następnego uruchomienia Asystenta."), false, true); } else WhisperTak(); });
             Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
             Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
             Wiersz(T("Pomoc SOS wysyłam do"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); });

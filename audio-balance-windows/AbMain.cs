@@ -209,7 +209,7 @@ namespace Velivo
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
         // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS, korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -23;   /* po instalacji EBU R128 (właściciel 2026-12-21) */ const double CichyDbDef = 6, CichyProgDef = -36; const string EqDef = "0,0,0,0,0,0,0,0,0,0";
+        const string SilaDef = "normal"; const float CelDef = -18;   /* po instalacji (właściciel 2026-12-22: „nie sugeruj się -23, ma być idealnie”): zalecenie AES TD1008 dla mowy; pomiar na prawdziwej muzyce - ogranicznik szczytów nie pracuje, dynamika ta sama co przy -23 */ const double CichyDbDef = 12, CichyProgDef = -30;   /* wejście -45: przy +6 wychodziło -26, przy +12 -20 (cel -18); próg -30 = tam, gdzie kończy się zwykłe wyrównanie (12 dB) - bez dziury -30…-36 */ const string EqDef = "0,0,0,0,0,0,0,0,0,0";
         bool EqWl => (Get("eq") ?? "0") == "1";
         // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Płasko (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
@@ -498,6 +498,7 @@ namespace Velivo
             var pill = new Border { Background = BtnBg, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 12, 0), Child = val }; Grid.SetColumn(pill, 2);
             quietNow = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0xD3, 0xC6)), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 92, ToolTip = L.T("Ile program teraz dodaje ponad zwykłe wyrównanie. „mniej – szum”: nagranie ma szum tła – podbija tylko tyle, żeby szum został niesłyszalny.") }; Grid.SetColumn(quietNow, 3);
             sl.ValueChanged += (s, e) => { val.Text = L.T("do +") + sl.Value.ToString("0") + " dB"; Put("cichy-db", sl.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); };
+            odswiez.Add(() => sl.Value = double.TryParse(Get("cichy-db"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var o) ? Math.Min(12, o) : CichyDbDef);
             g.Children.Add(sl); g.Children.Add(pill); g.Children.Add(quietNow); p.Children.Add(g);
             // próg: od jakiego poziomu całe nagranie jest „bardzo ciche” (właściciel: np. −46 / −50 dB)
             var g2 = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -509,6 +510,7 @@ namespace Velivo
             var pill2 = new Border { Background = BtnBg, CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 12, 0), Child = val2 }; Grid.SetColumn(pill2, 2);
             quietLvl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, MinWidth = 92, ToolTip = L.T("Zmierzony poziom tego, co teraz gra (ostatnie ok. 30 s)") }; Grid.SetColumn(quietLvl, 3);
             sl2.ValueChanged += (s, e) => { val2.Text = L.T("poniżej ") + sl2.Value.ToString("0") + " LUFS"; Put("cichy-prog", sl2.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)); Apply(); };
+            odswiez.Add(() => sl2.Value = double.TryParse(Get("cichy-prog"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var o) ? o : CichyProgDef);
             g2.Children.Add(sl2); g2.Children.Add(pill2); g2.Children.Add(quietLvl); p.Children.Add(g2);
             return p;
         }
@@ -782,10 +784,10 @@ namespace Velivo
             if (celSi != null) { var pz = eng.Proc; bool k = pz.SiAktywna && Math.Abs(pz.SiAdj) >= 0.1; celSi.Text = k ? "\n🧠 SI " + pz.SiAdj.ToString("+0.0;-0.0") + " dB → " + pz.EffTarget.ToString("0.0") : "";
               if (celSi.Parent is TextBlock ct) ct.ToolTip = k ? L.T("SI koryguje Twój cel o ") + pz.SiAdj.ToString("+0.0;-0.0") + L.T(" dB (z pomiaru dialogu na wyjściu) – teraz obowiązuje ") + pz.EffTarget.ToString("0.0") + L.T(" LUFS. Ręczna zmiana celu zeruje tę poprawkę.") : null; }
             var si = eng.Si; string bylo = si.Program; var zr = MainWindow.AbPreZrodlo; var ty = zr != null && zr.StartsWith("Velivo", StringComparison.OrdinalIgnoreCase) ? si.Tytul() : null; si.Program = ty != null ? ty : zr;   // 🎓 w Odtwarzaczu Velivo – osobno każdy film i kanał
-            if (ty != null && ty != lraTytul) { if (lraTytul != null) eng.Proc.NewLra(); lraTytul = ty; }   // 📏 inny film / kanał w Odtwarzaczu: LRA od zera (pauza i brak tytułu nie zerują)
+            if (ty != null && ty != lraTytul) { if (lraTytul != null) { eng.Proc.NewLra(); eng.Auto.NowyMaterial(); } lraTytul = ty; }   // 📏 inny film / kanał w Odtwarzaczu: LRA od zera (pauza i brak tytułu nie zerują)
             if (si.Program != bylo) ZrodloZmiana(si.Program);   // 👤 zmiana programu: jego zapamiętany cel albo ogólny
             if (siTeraz == null || Environment.TickCount64 - siOdsw < 1000) return; siOdsw = Environment.TickCount64;
-            siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : L.T("Teraz – SI wyłączona albo nic nie gra");
+            siTeraz.Text = si.Opis.Length > 0 ? L.T("Teraz – ") + si.Opis : si.Wlaczona ? L.T("Teraz – SI czeka na dźwięk") : L.T("Teraz – SI wyłączona");
             var pr = si.Program; double[] a = null; var inne = new List<string>();
             lock (si.Wiedza)
             {
@@ -794,7 +796,7 @@ namespace Velivo
             }
             siProg.Text = pr == null ? L.T("Nic nie gra – SI czeka na dźwięk.") : L.T("Program: ") + pr + (a == null ? L.T(" – SI dopiero zaczyna słuchać.") : " – " + L.T("słuchała ") + Math.Round(SiCzas(a) / 60) + L.T(" min: ") + SiProc(a));
             var pp = eng.Proc; double md = pp.SiMowaDb;
-            siReak.Text = !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB." + (Akt is { } ak && ak.U.TryGetValue("cel", out var tc) ? L.T(" Twój cel dla tego: ") + Cel(tc) + "." : "") + L.T(" Działa od pewności ") + si.Prog + " %.";
+            siReak.Text = si.Wlaczona && !pp.SiAktywna ? L.T("Jak reaguje: czeka na dźwięk.") : !pp.SiAktywna ? L.T("Jak reaguje: SI wyłączona – dźwięk jak bez SI.") : L.T("Jak reaguje: mowa → dialog trzymany na celu (teraz ") + (double.IsNaN(md) ? "–" : md.ToString("0.0") + " LUFS") + L.T("), cisza → wzmocnienie stoi, muzyka po dialogach → bez podciągania, efekty → szybsze ściszanie. Poprawka z nauki dla tego programu: ") + pp.SiAdj.ToString("+0.0;-0.0;0.0") + " dB." + (Akt is { } ak && ak.U.TryGetValue("cel", out var tc) ? L.T(" Twój cel dla tego: ") + Cel(tc) + "." : "") + L.T(" Działa od pewności ") + si.Prog + " %.";
             siNauka.Text = si.Probki == 0 ? L.T("Nauka rozpoznawania: czeka na film z napisami w Odtwarzaczu Velivo (napis = ktoś mówi).") : L.T("Nauka rozpoznawania z napisów: ") + si.Probki + L.T(" próbek · trafność: model ") + (double.IsNaN(si.TrafModel) ? "–" : (100 * si.TrafModel).ToString("0") + " %") + L.T(", reguły ") + (double.IsNaN(si.TrafReguly) ? "–" : (100 * si.TrafReguly).ToString("0") + " %") + L.T(" · rozpoznaje: ") + (si.ModelLepszy ? L.T("nauczony model") : L.T("reguły (model jeszcze się uczy)"));
             siInne.Text = inne.Count == 0 ? "" : L.T("Inne programy:") + "\n" + string.Join("\n", inne);
         }
@@ -805,7 +807,7 @@ namespace Velivo
             if (++sonicTik >= 50) { sonicTik = 0; if (eng.Filtr && !AbEngine.FiltrZainstalowany()) { Status(); SonicSprawdz(); } }   // co 5 s: silnik odinstalowany w trakcie pracy - widać od razu, nie dopiero po ponownym uruchomieniu
             if (eng.Rec is { } rr && recBtn != null) SetText(recBtn, "⏹ " + TimeSpan.FromSeconds(rr.Frames / (double)AbProcessor.Fs).ToString(@"h\:mm\:ss"));   // czas nagrania
             { var ic = AbIcon.Frame(eng.Aktywny ? eng.Proc.Out.Momentary : double.NegativeInfinity); if (tray != null && !ReferenceEquals(tray.Icon, ic)) try { tray.Icon = ic; } catch (Exception) { } }   // animowane słupki w zasobniku
-            if (quietNow != null && win.IsVisible) { var qn = eng.Aktywny && eng.Proc.QuietOn ? eng.Proc.QuietNow : 0; var qt = !eng.Proc.QuietOn ? L.T("wyłączone") : L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? (eng.Proc.SiAktywna && !double.IsNaN(eng.Proc.SiMowaDb) ? L.T("dialog: ") : L.T("nagranie: ")) + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
+            if (quietNow != null && win.IsVisible) { bool qa = eng.Proc.AutoQuiet >= 0; var qn = eng.Aktywny && (qa || eng.Proc.QuietOn) ? eng.Proc.QuietNow : 0; var qt = !qa && !eng.Proc.QuietOn ? L.T("wyłączone") : (qa ? "🤖 " : "") + L.T("teraz: +") + qn.ToString("0") + " dB" + (eng.Proc.QuietOn && eng.Proc.QuietNoise ? L.T(" (mniej – szum)") : ""); if (quietNow.Text != qt) quietNow.Text = qt; } if (quietLvl != null && win.IsVisible) { var lv = eng.Proc.QuietLevel; var lt = eng.Running && lv > -70 ? (eng.Proc.SiAktywna && !double.IsNaN(eng.Proc.SiMowaDb) ? L.T("dialog: ") : L.T("nagranie: ")) + lv.ToString("0") + " LUFS" : ""; if (quietLvl.Text != lt) quietLvl.Text = lt; }
             Odswiez();   // także w zasobniku - znak „przetwarzam” dla Velivo (grający program sprawdzany w tle, co 2 s)
         }
 
@@ -830,7 +832,7 @@ namespace Velivo
                 devAt = DateTime.UtcNow; devBusy = true;
                 // program zmienia się dopiero, gdy gra najgłośniej ~8 s - dwa programy naraz nie przełączają ustawień co 2 s (falowanie)
                 System.Threading.Tasks.Task.Run(() => { try { var (d, _) = AbEngine.DefaultOutput(); velivoOn = VelivoRunning();
-                    if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d, out var sesV); eng.SesVol = app != null ? Math.Clamp(sesV, 0f, 1f) : 1f; if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; eng.Proc.NewSource(); win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false)));   /* nowy program - 30 s szybkiego dopasowania poziomu */ } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
+                    if (d != null && eng.Running) { var app = AbEngine.PlayingApp(d, out var sesV); eng.SesVol = app != null ? Math.Clamp(sesV, 0f, 1f) : 1f; if (app != null && app != appNow) { if (app == appCand) appCandN++; else { appCand = app; appCandN = 1; } if (appCandN >= 4) { App.LogInfo("Program, który gra: " + (appNow ?? "–") + " → " + app + " (ustawienia kompresora tego programu)"); appNow = app; eng.Proc.NewSource(); eng.Auto.NowyMaterial(); win.Dispatcher.BeginInvoke(new Action(() => MainWindow.AbPreApplyFor(app, false)));   /* nowy program - 30 s szybkiego dopasowania poziomu */ } } else appCandN = 0; } } catch (Exception ex) { App.LogError(ex); } finally { devBusy = false; } });
             }
             // znak dla Velivo: gdy cały dźwięk Windows idzie przez ten program, Audio Balance w Velivo się wyłącza (nie poprawia drugi raz)
             if ((DateTime.UtcNow - premAt).TotalSeconds >= 60) { premAt = DateTime.UtcNow; PremiumKontrola(); }   // ⭐ koniec próby w trakcie pracy

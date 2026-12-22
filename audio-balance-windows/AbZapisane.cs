@@ -25,7 +25,7 @@ namespace Velivo
     sealed partial class AbMain
     {
         static string PlikZapisanych => Path.Combine(App.DataDir, "zapisane-ustawienia.json");
-        static readonly string[] KluczeZrodla = { "full-auto", "profil", "sila", "dialogi", "cel", "eq", "eq-db", "eq-nazwa", "cichy", "kompresor", "kompresor-nazwa" };
+        static readonly string[] KluczeZrodla = { "full-auto", "profil", "sila", "dialogi", "cel", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa" };
         Dictionary<string, ZapisWpis> zapisane = new Dictionary<string, ZapisWpis>(StringComparer.OrdinalIgnoreCase);
         string zrodlo, wczytane;   // co gra (📺 kanał / 🎬 film z Odtwarzacza Velivo albo program) · wpis wczytany ręcznie („Wczytaj teraz”) do zmiany źródła
         bool odswiezanie, ogolneWymus;   // przestawianie suwaków po zmianie źródła nie jest „zmianą użytkownika” · zapis do ustawień ogólnych z okna

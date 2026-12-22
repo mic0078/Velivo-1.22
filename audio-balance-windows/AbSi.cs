@@ -19,6 +19,7 @@ namespace Velivo
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr h, out long c, out long e, out long k, out long u);
         static double CzasCpuMs() => GetThreadTimes(GetCurrentThread(), out _, out _, out var k, out var u) ? (k + u) / 10000.0 : 0;   // czas procesora tego wątku - bez czekania w kolejce (zajęty komputer nie zawyża pomiaru)
+        public bool Wlaczona => chce;   // zaznaczona „SI steruje dźwiękiem” - także wtedy, gdy nic nie gra
         public volatile Rodzaj Teraz = Rodzaj.Brak; public volatile int Pewnosc; public volatile string Wylaczona;   // Wylaczona - powód zadziałania bezpiecznika
         public readonly byte[] Hist = new byte[600]; public int HistPos;   // ostatnie 60 s (co 100 ms) - pasek w oknie
         public static string Znak(Rodzaj r) => r switch { Rodzaj.Mowa => "🗣 " + L.T("mowa"), Rodzaj.Muzyka => "🎵 " + L.T("muzyka"), Rodzaj.Efekty => "💥 " + L.T("efekty"), Rodzaj.Cisza => "· · · " + L.T("cisza"), _ => "" };
@@ -103,7 +104,7 @@ namespace Velivo
                 p.SiAdj = (float)v; nauka = v;
             }
             p.SiRodzaj = Pewnosc >= Prog ? (int)Teraz : 0; p.SiAktywna = true;
-            if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || pr == null) return;
+            if (Teraz != Rodzaj.Mowa || Pewnosc < Prog || p.Bypass || p.Powiadomienie || p.Zaklocenie || pr == null) return;
             double outM = p.Out.Momentary; if (!(outM > -70)) return;
             double pw = Math.Pow(10, (outM + 0.691) / 10); outP = outN == 0 ? pw : outP + (pw - outP) / 80; outN++;   // mowa na wyjściu liczona tak samo jak w silniku (moc, ok. 8 s mowy)
             if (outN < 30) return;
@@ -135,7 +136,7 @@ namespace Velivo
 
         void Petla()
         {
-            while (dziala)
+            while (dziala && th == Thread.CurrentThread)   // szybkie wyłączenie i włączenie: pracuje tylko nowy wątek
             {
                 Thread.Sleep(Oszczednie ? 250 : 100);   // Velivo Sonic ma pierwszeństwo: przy spóźnieniach filtra SI liczy rzadziej
                 long z = Volatile.Read(ref zap); if (z < Okno) continue;
@@ -144,7 +145,7 @@ namespace Velivo
                 Rodzaj r; int p; bool ok = Cechy(okno, rms, zcr, F, out var db, out _);
                 if (ok) poziom = poziom < -90 ? db : poziom + (db - poziom) * (db > poziom ? 0.05 : 0.002);   // poziom tego filmu: rośnie w ok. 2 s, opada powoli (przerwy go nie zaniżają)
                 if (!ok || db < poziom - 25) { r = Rodzaj.Cisza; p = 100; }   // cisza = dużo ciszej niż ten film (nie stały próg - bardzo cicho nagrany film to nie cisza)
-                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), rms, zcr, okno.Length / Ramka, okno);
+                else (r, p) = Decyzja(ModelLepszy ? MowaModel(F) : MowaRegula(F), F, rms, zcr, okno.Length / Ramka);
                 {   // 🎓 odpowiedź z napisów: większość ostatnich 1,5 s (okno cech) z napisem = mowa; bez napisu przez całe okno = nie mowa; reszta – bez nauki
                     int na = Napis(); napisH[napisI++ % napisH.Length] = (sbyte)na; int z1 = 0, z0 = 0; foreach (var h in napisH) if (h == 1) z1++; else if (h == 0) z0++;
                     if (z1 + z0 == napisH.Length && ok && (z1 >= 11 || z0 == napisH.Length)) { Naucz(F, z1 >= 11); if (Probki % 600 == 0) ZapiszModel(); }
@@ -158,12 +159,13 @@ namespace Velivo
                     czasMs = 0; czasN = 0;
                 }
             }
-            Teraz = Rodzaj.Brak; var q = Proc; if (q != null) { q.SiAktywna = false; q.SiRodzaj = 0; }   // po zatrzymaniu SI zawsze dawne działanie (bez wyścigu z ostatnim przebiegiem)
+            if (th != Thread.CurrentThread) return; Teraz = Rodzaj.Brak; var q = Proc; if (q != null) { q.SiAktywna = false; q.SiRodzaj = 0; }   // po zatrzymaniu SI zawsze dawne działanie (bez wyścigu z ostatnim przebiegiem)
         }
 
         // cechy okna 1,5 s (mono 16 kHz): F[0] = 1 (stała), F[1] udział cichych ramek (pauzy mowy), F[2] zmienność ZCR (głoski dźwięczne/bezdźwięczne),
-        // F[3] średni ZCR, F[4] zmienność głośności ramek (modulacja sylab), F[5] skok energii; db – poziom okna, skok – szczyt ponad średnią (dB)
-        public const int NC = 6;
+        // F[3] średni ZCR, F[4] zmienność głośności ramek (modulacja sylab), F[5] skok energii, a z widma (Widmo): F[6] zmienność barwy,
+        // F[7] zmienność środka widma, F[8] tony – jaka część energii 150–5000 Hz leży w wąskich szczytach (nuty); db – poziom okna, skok – szczyt ponad średnią (dB)
+        public const int NC = 9;
         public static bool Cechy(float[] x, double[] rms, double[] zcr, double[] F, out double db, out double skok)
         {
             int nr = x.Length / Ramka; double sr = 0, mx = 0;
@@ -174,7 +176,7 @@ namespace Velivo
                 rms[f] = Math.Sqrt(e / Ramka); zcr[f] = zc / (double)Ramka; sr += rms[f]; if (rms[f] > mx) mx = rms[f];
             }
             double sred = sr / nr; db = 20 * Math.Log10(sred + 1e-9); skok = 20 * Math.Log10(mx / (sred + 1e-9) + 1e-9);
-            if (db < -75) return false;   // cyfrowa cisza; cichy fragment względem filmu ocenia pętla SI (próg względny)
+            if (!(db >= -75)) return false;   // cyfrowa cisza; cichy fragment względem filmu ocenia pętla SI (próg względny)
             int cich = 0; double zs = 0, zq = 0, zn = 0, ls = 0, lq = 0;
             for (int f = 0; f < nr; f++)
             {
@@ -184,42 +186,63 @@ namespace Velivo
             }
             double zm = zn > 0 ? zs / zn : 0;
             F[0] = 1; F[1] = cich / (double)nr; F[2] = zn > 1 ? Math.Sqrt(Math.Max(0, zq / zn - zm * zm)) * 10 : 0; F[3] = zm * 5;
-            F[4] = Math.Sqrt(Math.Max(0, lq / nr - (ls / nr) * (ls / nr))) / 15; F[5] = Math.Min(2, skok / 15);
+            F[4] = Math.Min(2, Math.Sqrt(Math.Max(0, lq / nr - (ls / nr) * (ls / nr))) / 15); F[5] = Math.Min(2, skok / 15);
+            Widmo(x, F);
             return true;
         }
-        // reguły (start, zanim model się nauczy): prawdopodobieństwo mowy 0–1
-        public static double MowaRegula(double[] F) => 0.5 * Math.Clamp((F[1] - 0.12) / 0.25, 0, 1) + 0.5 * Math.Clamp((F[2] / 10 - 0.02) / 0.06, 0, 1);
-        // 💥 efekty (symulacja 2026-12-09: 66 % → 96 % na 12 scenach, mowa i muzyka bez zmian): szczyt ponad medianą okna z szumem (wybuch, strzał – także na tle muzyki i na brzegu okna),
-        // szum ciągły (deszcz, silnik), cichy ogon szumu; mowa tylko z rytmem sylab (≥ 4 przejścia głoska dźwięczna ↔ szumowa) – wybuch na tle muzyki to nie mowa
-        static (Rodzaj, int) Decyzja(double mowa, double[] rms, double[] zcr, int nr, float[] x)
+        // 🎼 widmo (własna FFT 512, ramka co 40 ms, ok. 0,2 ms na okno): muzyka to nuty – wąskie szczyty w widmie; silnik, wiatr, deszcz, tłum to szum bez szczytów
+        //    (dawna autokorelacja 70–400 Hz brała buczenie silnika i helikopter za ton = „muzyka”; zgłoszenie właściciela 2026-12-22); mowa zmienia barwę co głoskę
+        const int Nf = 512, Kr = 640;
+        static readonly double[] okn = new double[Nf], ck = new double[Nf / 2], sk = new double[Nf / 2]; static readonly int[] odw = new int[Nf];
+        static readonly int[] pasma = { 6, 13, 26, 51, 102, 257 };
+        static AbSi()
         {
-            double sred = 0; for (int f = 0; f < nr; f++) sred += rms[f]; sred /= Math.Max(1, nr);
-            int przejscia = 0; bool? st = null;   // próg względny (część średniej okna), nie bezwzględny – cichy dubbing / cicho nagrany film też ma sylaby
-            for (int f = 0; f < nr; f++) { if (rms[f] < 0.3 * sred) continue; bool sz = zcr[f] > 0.15; if (st != null && sz != st) przejscia++; st = sz; }
-            if (przejscia < 4) mowa = Math.Min(mowa, 0.45);
+            for (int i = 0; i < Nf; i++) { okn[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (Nf - 1)); int o = 0; for (int b = 0; b < 9; b++) if ((i >> b & 1) != 0) o |= 1 << (8 - b); odw[i] = o; }
+            for (int i = 0; i < Nf / 2; i++) { ck[i] = Math.Cos(2 * Math.PI * i / Nf); sk[i] = -Math.Sin(2 * Math.PI * i / Nf); }
+        }
+        static void Widmo(float[] x, double[] F)
+        {
+            Span<double> re = stackalloc double[Nf], im = stackalloc double[Nf], lg = stackalloc double[Nf / 2 + 1], sB = stackalloc double[5], qB = stackalloc double[5], op = stackalloc double[5];
+            int nr = (x.Length - Nf) / Kr + 1, n = 0; double tony = 0, sc = 0, qc = 0, cala = 0;
+            for (int i = 0; i < x.Length; i++) cala += (double)x[i] * x[i]; cala *= Nf * 0.375 / x.Length;   // średnia energia ramki (z oknem)
+            for (int f = 0; f < nr; f++)
+            {
+                int o = f * Kr; double e = 0; for (int i = 0; i < Nf; i++) { double v = x[o + i] * okn[i]; e += v * v; re[odw[i]] = v; im[i] = 0; }
+                if (e < 0.05 * cala || e <= 0) continue;   // pauza – bez barwy
+                for (int d = 1; d < Nf; d <<= 1)
+                    for (int k = 0, st = Nf / (2 * d); k < d; k++)
+                    { double c = ck[k * st], s = sk[k * st]; for (int a = k; a < Nf; a += 2 * d) { int b = a + d; double tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } }
+                double sum = 0, cen = 0; for (int i = 0; i <= Nf / 2; i++) { double p = re[i] * re[i] + im[i] * im[i] + 1e-12; re[i] = p; sum += p; cen += p * i; }
+                for (int i = 0; i < 166; i++) lg[i] = Math.Log(re[i]);
+                // szczyt: prążek o ok. 8 dB ponad średnią 13 sąsiednich prążków (150–5000 Hz)
+                double w = 0, bB = 0, bP = 0; for (int i = 0; i < 12; i++) w += lg[i];
+                for (int i = 6; i < 160; i++) { w += lg[i + 6]; bB += re[i]; if (lg[i] - w / 13 > 1.8) bP += re[i]; w -= lg[i - 6]; }
+                tony += bP / bB; cen = cen / sum * 31.25 / 1000; sc += cen; qc += cen * cen;
+                double sr = 0; for (int b = 0; b < 5; b++) { double p = 0; for (int i = pasma[b]; i < pasma[b + 1]; i++) p += re[i]; sr += op[b] = Math.Log(p); }
+                for (int b = 0; b < 5; b++) { double v = op[b] - sr / 5; sB[b] += v; qB[b] += v * v; }
+                n++;
+            }
+            F[6] = F[7] = F[8] = 0; if (n < 3) return;
+            for (int b = 0; b < 5; b++) F[6] += Math.Sqrt(Math.Max(0, qB[b] / n - sB[b] / n * (sB[b] / n))) / 5;
+            F[7] = Math.Sqrt(Math.Max(0, qc / n - sc / n * (sc / n))); F[8] = tony / n;
+        }
+        // reguły (start, zanim model się nauczy): prawdopodobieństwo mowy 0–1 – barwa zmienia się co głoskę, głośność co sylabę, środek widma skacze między samogłoską a „s”
+        public static double MowaRegula(double[] F) => (Math.Clamp((F[6] - 0.75) / 0.5, 0, 1) + Math.Clamp((F[4] - 0.25) / 0.4, 0, 1) + Math.Clamp((F[7] - 0.3) / 0.6, 0, 1)) / 3;
+        // 💥 wybuch, strzał: szczyt ponad medianą okna z szumem (także na tle muzyki i na brzegu okna); poza tym: tony = muzyka, szum bez tonów = efekt
+        static (Rodzaj, int) Decyzja(double mowa, double[] F, double[] rms, double[] zcr, int nr)
+        {
             var srt = new double[nr]; Array.Copy(rms, srt, nr); Array.Sort(srt); double med = srt[nr / 2]; int fm = 0; for (int f = 1; f < nr; f++) if (rms[f] > rms[fm]) fm = f;
             double szczyt = 20 * Math.Log10((rms[fm] + 1e-9) / (med + 1e-9));
-            if (mowa < 0.6 && szczyt > 8 && zcr[fm] > 0.15) return (Rodzaj.Efekty, (int)Math.Clamp(50 + (szczyt - 8) * 6, 50, 99));
-            double ton = Ton(x); if (mowa < 0.5 && ton < 0.3) return (Rodzaj.Efekty, (int)Math.Clamp(60 + (0.3 - ton) * 150, 60, 95));   // szum bez tonu (narty, wiatr, kibice, deszcz, silnik) to efekt, nie muzyka - symulacja 2026-12-14: 83 % → 91 % na 20 scenach, bez pogorszenia żadnej, także przy cichym poziomie
-            return mowa >= 0.5 ? (Rodzaj.Mowa, (int)(50 + (mowa - 0.5) * 98)) : (Rodzaj.Muzyka, (int)(50 + (0.5 - mowa) * 98));
+            if (mowa < 0.5 && szczyt > 8 && zcr[fm] > 0.15) return (Rodzaj.Efekty, (int)Math.Clamp(50 + (szczyt - 8) * 6, 50, 99));
+            if (mowa >= 0.5) return (Rodzaj.Mowa, (int)Math.Min(99, 50 + (mowa - 0.5) * 98));
+            return F[8] < ProgTonow ? (Rodzaj.Efekty, (int)Math.Clamp(50 + (ProgTonow - F[8]) * 250, 50, 95)) : (Rodzaj.Muzyka, (int)Math.Clamp(50 + (F[8] - ProgTonow) * 250, 50, 95));
         }
-        // 🎵 tonalność: najwyższa autokorelacja w zakresie 70–400 Hz, średnio z kilku kawałków okna - muzyka i samogłoski wysoko, szum (narty, wiatr, kibice) nisko; ok. 0,2 ms
-        static double Ton(float[] w)
-        {
-            const int n = 480; double suma = 0; int k = 0;
-            for (int a = 0; a + n + 230 <= w.Length; a += 4800)
-            {
-                double best = 0;
-                for (int l = 40; l <= 228; l += 3) { double c = 0, e1 = 0, e2 = 0; for (int i = a; i < a + n; i++) { c += w[i] * w[i + l]; e1 += w[i] * w[i]; e2 += w[i + l] * w[i + l]; } double r = c / Math.Sqrt(e1 * e2 + 1e-12); if (r > best) best = r; }
-                suma += best; k++;
-            }
-            return k > 0 ? suma / k : 0;
-        }
+        const double ProgTonow = 0.28;
         // czysta funkcja (testy, stanowisko): same reguły
         public static (Rodzaj, int) Klasyfikuj(float[] x, double[] rms, double[] zcr)
         {
             var F = new double[NC]; if (!Cechy(x, rms, zcr, F, out _, out _)) return (Rodzaj.Cisza, 100);
-            return Decyzja(MowaRegula(F), rms, zcr, x.Length / Ramka, x);
+            return Decyzja(MowaRegula(F), F, rms, zcr, x.Length / Ramka);
         }
 
         // 🎓 nauka rozpoznawania (krok 1): napis na ekranie Odtwarzacza Velivo = ktoś mówi – prawdziwa odpowiedź; model (regresja logistyczna) uczy się na bieżąco,
@@ -234,7 +257,7 @@ namespace Velivo
             Prog = Math.Clamp(p, 55, 90);
         }
         public bool ModelLepszy => Probki >= 3000 && TrafModel > TrafReguly + 0.02;
-        static string PlikModelu => System.IO.Path.Combine(App.DataDir, "si-model.json");
+        static string PlikModelu => System.IO.Path.Combine(App.DataDir, "si-model2.json");
         public double MowaModel(double[] F) { double z = 0; for (int k = 0; k < NC; k++) z += W[k] * F[k]; return 1 / (1 + Math.Exp(-z)); }
         public void Naucz(double[] F, bool mowa)
         {

@@ -343,7 +343,7 @@ namespace Velivo
             { "Próg automatyczny (z poziomu filmu)", "Automatic threshold (from the film's level)" },
             { "Kompresor sam mierzy typowy poziom filmu (ok. 10 s, bez ciszy) i ustawia próg ponad nim – ściska tylko to, co wystaje, przy każdym filmie tak samo.", "The compressor measures the film's typical level itself (about 10 s, ignoring silence) and sets the threshold above it – it squeezes only what sticks out, the same for every film." },
             { "Nad celem LUFS", "Above LUFS target" },
-            { "Próg automatyczny: o ile dB ponad celem LUFS zaczyna działać kompresor (stały – nie jeździ za sceną). Lekko ok. +6, normalnie +4, noc +2.", "Automatic threshold: how many dB above the LUFS target the compressor starts (fixed – does not follow the scene). Light approx. +6, normal +4, night +2." },
+            { "Próg automatyczny: o ile dB ponad celem LUFS zaczyna działać kompresor (stały – nie jeździ za sceną). Lekko ok. +2, normalnie 0, noc -2.", "Automatic threshold: how many dB above the LUFS target the compressor starts (fixed – does not follow the scene). Light approx. +2, normal 0, night -2." },
             { "Próg teraz: ", "Threshold now: " },
             { "do celu: ", "to target: " },
             { "Ikona otwiera", "Icon opens" },

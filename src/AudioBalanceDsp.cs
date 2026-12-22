@@ -344,7 +344,34 @@ namespace Velivo
         // 🔔 powiadomienie Windows gra (ustawia tylko Audio Balance for Windows; Velivo – zawsze false, dawne działanie): wyrównanie, szybkie ściszanie,
         //    kompresory i pomiar LUFS stoją na ostatnich wartościach – „dzyń” przechodzi bez przyciszania filmu; ogranicznik szczytów działa dalej
         public volatile bool Powiadomienie;
-        double siMowaP; int siMowaN; volatile bool siNowe, lraNowe;
+        double siMowaP, siLev; int siMowaN; volatile bool siNowe, lraNowe;   // siLev - wyrównanie, z jakim ostatnio szedł dialog
+        // 🔁 powrót poziomu (tylko Audio Balance for Windows; Velivo – false, dawne działanie): głośny dźwięk (Windows, inny program, wybuch) nie uczy silnika na nowo.
+        //    Stan sprzed niego (poziom programu, dialogu, wyrównanie) jest zapamiętany i wraca, gdy znów gra to co wcześniej albo zapada cisza; głośno łącznie ponad 30 s
+        //    = to nowy program, uczy się go zwyczajnie (właściciel 2026-12-22: po dźwięku Windows film był długo za cichy, pomagał dopiero reset)
+        public bool PowrotPoziomu; public volatile bool Zaklocenie;
+        struct Stan { public double TvP, MowaP, Lev, SiLev, Szczyt, Ref; public int MowaN; }
+        readonly Stan[] stany = new Stan[6]; int stanyN, wrocN, ciszaN; Stan przed; double przedRef, glosnoN, levDo = double.NaN, szczytP = -99;   // szczytP - najgłośniejsze chwile tego programu (opada 0,1 dB/s): obcy dźwięk to dopiero coś głośniejszego niż wszystko, co program dotąd zagrał
+       
+        void Pamiec(double mo, bool si)
+        {
+            glosnoN = Math.Max(0, glosnoN - 0.1);
+            if (!Zaklocenie)
+            {
+                double rf = si && siMowaN >= 30 ? SiMowaDb : tvP < 0 ? tvP : double.NaN;
+                var d = stany[stanyN % 6];   // stan sprzed 0,6 s - także dźwięk narastający stopniowo jest rozpoznany i nie zdążył niczego przestawić
+                if (sinceStart > Fs * 10 && stanyN >= 6 && mo > d.Ref + 7 && mo > d.Szczyt + 5 && glosnoN < 300) { przed = d; przedRef = d.Ref; szczytP = d.Szczyt; Zaklocenie = true; wrocN = ciszaN = 0; levDo = double.NaN; }
+                else { szczytP = Math.Max(mo, szczytP - 0.01); stany[stanyN % 6] = new Stan { TvP = tvP, MowaP = siMowaP, MowaN = siMowaN, Lev = levDb, SiLev = siLev, Szczyt = szczytP, Ref = rf }; stanyN = stanyN > 1000000 ? 6 : stanyN + 1; }
+                return;
+            }
+            if (mo > przedRef + 7) glosnoN++;
+            wrocN = mo > przedRef - 12 && mo < przedRef + 5 ? wrocN + 1 : 0; ciszaN = mo <= przedRef - 12 ? ciszaN + 1 : 0;
+            if (glosnoN >= 300) { Zaklocenie = false; stanyN = 0; szczytP = mo; }
+            else if (wrocN >= 10 || ciszaN >= 10)
+            {
+                Zaklocenie = false; stanyN = 0; tvP = przed.TvP; siMowaP = przed.MowaP; siMowaN = przed.MowaN; siLev = przed.SiLev; tvQ = tvUp = tvQr = 0; sceneN = loudN = 0;
+                if (przed.Lev > levDb) levDo = przed.Lev;
+            }
+        }
         public double PoziomDb => levDb;   // powolne wyrównanie (dB) – SI nie uczy się ponad granicę podgłaśniania
         public double SiMowaDb => siMowaN >= 30 ? 10 * Math.Log10(siMowaP + 1e-15) - 0.691 : double.NaN;   // poziom samej mowy (LUFS) – do panelu
         volatile int tvFree;
@@ -383,12 +410,13 @@ namespace Velivo
             GainDb = a[7]; LimitDb = a[8]; PeakOutDb = a[9]; EffTarget = a[10]; Target = (float)a[11]; VuL = a[12]; VuR = a[13]; VuInL = a[14]; VuInR = a[15];
             ScopePos = scopePos; Frames += 960; Active = true; SnapAdd();
         }
-        public void Process(float[] buf, int frames) { ProcessCore(buf, frames); MixLek(buf, frames); }
+        public void CzystaLinia() { Array.Clear(dL, 0, Dl); Array.Clear(dR, 0, Dl); }   // po przerwie w dźwięku: bez 5 ms starego końca na początku nowego
+        public void Process(float[] buf, int frames) { for (int i = 0; i < frames * 2; i++) if (!float.IsFinite(buf[i])) buf[i] = 0;   /* uszkodzona próbka z programu nie wchodzi do filtrów ani do głośników */ ProcessCore(buf, frames); MixLek(buf, frames); }
         void ProcessCore(float[] buf, int frames)
         {
-            if (siNowe || newReq) { siNowe = false; siMowaP = 0; siMowaN = 0; Raw.ResetLra(); }
+            if (siNowe || newReq) { siNowe = false; siMowaP = 0; siMowaN = 0; if (!Zaklocenie) { stanyN = 0; szczytP = -99; } Raw.ResetLra(); }
             if (lraNowe) { lraNowe = false; Raw.ResetLra(); }
-            if (newReq) { newReq = false; Reset(); Pre.Reset(); tvFree = 300; tvP = 0; tvQ = 0; tvQr = 0; noiseFl = -60; intC = -99; In.ResetIntegrated(); Out.ResetIntegrated(); Raw.ResetIntegrated(); levDb = float.IsNaN(SeedLevDb) ? 0 : Math.Max(-Profile.MaxCut, Math.Min(Profile.MaxBoost, SeedLevDb)); wantS = levDb; sinceStart = 0; }
+            if (newReq) { newReq = false; Reset(); Pre.Reset(); tvFree = 300; tvP = 0; tvQ = 0; tvQr = 0; noiseFl = -60; intC = -99; Zaklocenie = false; stanyN = 0; glosnoN = 0; levDo = double.NaN; szczytP = -99; In.ResetIntegrated(); Out.ResetIntegrated(); Raw.ResetIntegrated(); levDb = float.IsNaN(SeedLevDb) ? 0 : Math.Max(-Profile.MaxCut, Math.Min(Profile.MaxBoost, SeedLevDb)); wantS = levDb; sinceStart = 0; }
             if (double.IsNaN(levDb) || double.IsNaN(grDb) || double.IsNaN(limG) || double.IsNaN(detP)) { Reset(); levDb = 0; }   // samonaprawa
             if (eqDirty) { lock (eqDb) for (int i = 0; i < 10; i++) eq[i] = AbBiquad.Peak(Fs, EqFreq[i], 1.41, eqDb[i]); eqDirty = false; }
             double Tg = Target;
@@ -396,7 +424,7 @@ namespace Velivo
             bool pwd = Powiadomienie; Pre.Zamroz = pwd;
             Tg += TargetAdj + AutoTarget; if (SiAktywna) Tg += SiAdj; EffTarget = Tg; bool si = SiAktywna; int siR = si ? SiRodzaj : 0; var pr = Profile; Pre.AutoTargetDb = float.NaN; Pre.RefDb = pr != null ? (float)Tg : float.NaN;   /* 🎚 próg automatyczny kompresora liczony od celu LUFS (stały), nie od ruchomej średniej filmu - konsultacja GPT/Gemini 2026-11-24 */   /* kompresor stoi PO wyrównaniu LUFS - nie goni już celu (dublował pracę: dialog 7 dB ponad cel, wybuch równy dialogowi) */
             // tło: fragment ponad 22 dB cichszy niż średnia tego filmu (szum, ambient, pauza) nie jest podbijany - regulator czeka (raz na bufor)
-            double bgGate = pr == null ? -99 : Tg + pr.Gate, film = !FilmLong && tvP < 0 ? tvP : In.Integrated;   /* TV: tło liczone od poziomu kanału z ostatnich ok. 30 s */ if (pr != null && film > -70) bgGate = Math.Max(bgGate, film - 22); double qB = double.IsNaN(QuietBelow) ? Tg - 12 : QuietBelow; double qL = si && siMowaN >= 30 ? SiMowaDb : film; QuietLevel = qL; if (pr != null && QuietOn && qL > -70 && qL < qB) bgGate = Math.Min(bgGate, qL - 10);   /* 🧠 SI słyszy mowę: „bardzo ciche” ocenia głośność DIALOGU (cichy dubbing w głośnym kanale), bez SI - całe nagranie */   /* 🔈 skrajnie ciche nagranie: bramka tła od poziomu samego nagrania - inaczej przy celu -14 całość (-46) była „tłem” i nic nie podciągało */ bool eqOn = EqOn; double ceil = Math.Pow(10, CeilingDb / 20), vol = Volume;
+            double bgGate = pr == null ? -99 : Tg + pr.Gate, film = !FilmLong && tvP < 0 ? tvP : In.Integrated;   /* TV: tło liczone od poziomu kanału z ostatnich ok. 30 s */ if (pr != null && film > -70) bgGate = Math.Max(bgGate, film - 22); double qB = double.IsNaN(QuietBelow) ? Tg - 12 : QuietBelow; double qL = si && siMowaN >= 30 ? SiMowaDb : film; QuietLevel = qL; if (pr != null && (AutoQuiet >= 0 ? qL < Tg - 12 : QuietOn && qL < qB) && qL > -70) bgGate = Math.Min(bgGate, qL - 10);   /* 🧠 SI słyszy mowę: „bardzo ciche” ocenia głośność DIALOGU (cichy dubbing w głośnym kanale), bez SI - całe nagranie */   /* 🔈 skrajnie ciche nagranie: bramka tła od poziomu samego nagrania - inaczej przy celu -14 całość (-46) była „tłem” i nic nie podciągało */ bool eqOn = EqOn; double ceil = Math.Pow(10, CeilingDb / 20), vol = Volume;
             if (double.IsNaN(vol) || vol < 0) vol = 1; else if (vol > 2) vol = 2;
             double kV = 1.0 / (0.08 * Fs);
             double upS = pr == null ? 0 : pr.UpDbS / Fs, dnS = pr == null ? 0 : pr.DownDbS / Fs;
@@ -477,6 +505,7 @@ namespace Velivo
                     // 1) wyrównywanie: pomiar krótkoterminowy (3 s, BS.1770) - bez pompowania między słowami; korekta = Amount × odchylenie od celu
                     //    (Light zostawia połowę naturalnej dynamiki), płynnie (wygładzenie 1 s + limit dB/s); Limit Only - tylko w dół; w ciszy wstrzymany
                     In.MedianGate = Tg + pr.Gate;
+                    if (PowrotPoziomu && n % 4800 == 0) Pamiec(In.Momentary, si);
                     // podstawa: 3 s, ale nie wyżej niż mediana 10 s + 3 dB - krótki huk (eksplozja) nie ciągnie regulatora w dół (robi to szybka warstwa),
                     //    a cichnięcie widać od razu (3 s) - po wybuchu poziom dialogu wraca bez czekania na okno pomiarowe
                     // podstawa: głośność samej treści z 10 s (bramka -10 LU jak w BS.1770 - przerwy między zdaniami pomijane), na starcie 3 s;
@@ -514,10 +543,13 @@ namespace Velivo
                         if (pr.LimitOnly) want = Math.Min(0, want);
                         wantS += (want - wantS) * (1.0 / ((scene ? 0.5 : 2.0) * Fs));
                         double up = sinceStart < Fs * 6 || scene ? upS * 6 : upS, dn = sinceStart < Fs * 6 || scene ? dnS * 6 : dnS;   // start źródła i zmiana sceny - szybko do poziomu, potem spokojnie   // pierwsze 6 s nowego źródła - szybko do poziomu (nowy kanał to nie pompowanie), potem spokojnie
-                        if (si && (siR == 1 || siR == 3 && siMowaN > 0)) up = 0;   // 🧠 cisza / muzyka po dialogach – bez podciągania (szum i tło zostają tłem)
+                        if (siR == 2) siLev = levDb;
+                        if (PowrotPoziomu && qL > -70 && qL < Tg - 12 && wantS - levDb > 3) up = Math.Max(up, upS * 5);   // cichy film: do poziomu w kilka sekund, nie w pół minuty (ok. 4 dB/s, końcówka spokojnie)
+                        if (si && (siR == 1 || siR == 3 && siMowaN > 0 && (!PowrotPoziomu || levDb >= siLev))) up = 0;   // 🧠 cisza / muzyka po dialogach – bez podciągania (szum i tło zostają tłem)
                         if (si && siR == 1) dn = 0;                                // cisza – wzmocnienie stoi
                         levDb += Math.Max(-dn, Math.Min(up, wantS - levDb));
                     }
+                    if (levDo > levDb) { levDb = Math.Min(levDo, levDb + 30.0 / Fs); wantS = levDb; if (levDb >= levDo) levDo = double.NaN; }   // powrót do wyrównania sprzed głośnego dźwięku: poniżej 1 s
                     // nagłe zgłośnienie (reklama, głośniejsza scena): gdy głośność z 400 ms po obecnym wzmocnieniu przekracza cel o ponad 2 dB,
                     // ściszamy szybko (30–60 dB/s, czyli kilka dB w ok. 0,1 s) - bez czekania na powolne wyrównanie z 10 s
                     // osobne, chwilowe sciszenie (fastDb): szybko w dol, a gdy zgloszenie minie - wraca w ok. 1–2 s; powolny poziom (levDb)

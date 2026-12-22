@@ -385,4 +385,38 @@ public class AudioBalanceTests
         Assert.False(DynParams.Load("1;rms;-30;4;25;250;10;6;0;100;-52;1.5").AutoThreshold);   // starszy zapis (12 pól) - bez progu automatycznego
         Assert.False(DynParams.Load(null).IsEnabled);   // brak ustawienia = wyłączony (dźwięk bez zmian)
     }
+
+    // 2026-12-22 (właściciel): film, głośny dźwięk Windows, film wraca - z SI był 6-22 dB za cichy ponad minutę, pomagał dopiero reset
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    public void GlosnyDzwiekNieZmieniaPoziomuFilmu(int rodzaj, bool kompresor)
+    {
+        var p = new AbProcessor { Profile = AbProfile.Balanced, Target = -23, PowrotPoziomu = true, SiAktywna = true }; if (kompresor) p.Pre.Params = DynParams.Parallel(); var buf = new float[960]; var rnd = new Random(7);
+        double przed = 0, po = 0, wPrzed = 0, wPo = 0; int nPrzed = 0, nPo = 0;   // wPrzed / wPo - to, co naprawdę słychać (za kompresorem)
+        for (int b = 0; b < 4000; b++)
+        {
+            double t = b * 0.01; bool ding = t >= 22 && t < 28; p.SiRodzaj = ding || t < 12 ? 2 : rodzaj;   // SI bierze głośny dźwięk za mowę (tak było u właściciela)
+            for (int k = 0; k < 480; k++) { double x = t + k / 48000.0, v = t >= 28 && t < 28.5 ? 0 : ding ? 0.6 * Math.Sin(2 * Math.PI * 800 * x) : 0.03 * (rnd.NextDouble() * 2 - 1) * (1 + 0.5 * Math.Sin(2 * Math.PI * 3 * x)); buf[2 * k] = buf[2 * k + 1] = (float)v; }
+            p.Process(buf, 480);
+            if (t > 17 && t < 22) { przed += p.GainDb; wPrzed += p.Out.ShortTerm; nPrzed++; } else if (t > 32 && t < 40) { po += p.GainDb; wPo += p.Out.ShortTerm; nPo++; }
+        }
+        Assert.InRange(po / nPo - przed / nPrzed, -1, 1); Assert.InRange(wPo / nPo - wPrzed / nPrzed, -1, 1);
+    }
+
+    [Fact]
+    public void UszkodzonaProbkaNieWychodziNaGlosniki()
+    {
+        var p = new AbProcessor { Profile = AbProfile.Balanced, Target = -23 }; var buf = new float[960];
+        for (int b = 0; b < 300; b++)
+        {
+            for (int k = 0; k < 480; k++) buf[2 * k] = buf[2 * k + 1] = (float)(0.1 * Math.Sin((b * 480 + k) * 0.05));
+            if (b == 100) buf[7] = float.NaN; if (b == 200) buf[9] = float.PositiveInfinity;
+            p.Process(buf, 480);
+            Assert.All(buf, v => Assert.True(float.IsFinite(v)));
+        }
+        Assert.InRange(p.Out.ShortTerm, -40, 0);
+    }
 }

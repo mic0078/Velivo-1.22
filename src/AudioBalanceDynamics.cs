@@ -12,7 +12,7 @@ namespace Velivo
         public float ThresholdDb = -32f, Ratio = 4f, AttackMs = 25f, ReleaseMs = 250f, KneeDb = 10f, MakeupGainDb = 6f, MixPercent = 100f;
         public bool AutoMakeup;
         public float ExpanderThresholdDb = -52f, ExpanderRatio = 1.5f;
-        public bool AutoThreshold; public float AutoOffsetDb = 6f;   // próg automatyczny: typowy poziom filmu + AutoOffsetDb (jak „Learn” w Ozone)
+        public bool AutoThreshold; public float AutoOffsetDb = 0f;   // próg automatyczny: cel LUFS + AutoOffsetDb; 0 = kompresor pracuje łagodnie (muzyka 25-50 % czasu, ok. -1 dB); dawne +6 nie pracowało wcale (0 %) - właściciel 2026-12-22
 
         public DynParams Clone() => (DynParams)MemberwiseClone();
         // zakresy ze specyfikacji - wartości spoza nich (np. z ręcznie zmienionego pliku) przycinane
@@ -21,13 +21,13 @@ namespace Velivo
             var p = Clone();
             p.ThresholdDb = C(p.ThresholdDb, -60, 0); p.Ratio = C(p.Ratio, 1, 20); p.AttackMs = C(p.AttackMs, 0.5f, 200); p.ReleaseMs = C(p.ReleaseMs, 10, 2000);
             p.KneeDb = C(p.KneeDb, 0, 12); p.MakeupGainDb = C(p.MakeupGainDb, -12, 24); p.MixPercent = C(p.MixPercent, 0, 100);
-            p.ExpanderThresholdDb = C(p.ExpanderThresholdDb, -80, -30); p.ExpanderRatio = C(p.ExpanderRatio, 1, 4); p.AutoOffsetDb = C(p.AutoOffsetDb, 0, 20);
+            p.ExpanderThresholdDb = C(p.ExpanderThresholdDb, -80, -30); p.ExpanderRatio = C(p.ExpanderRatio, 1, 4); p.AutoOffsetDb = C(p.AutoOffsetDb, -10, 20);
             return p;
         }
         static float C(float v, float lo, float hi) => float.IsNaN(v) ? lo : v < lo ? lo : v > hi ? hi : v;
 
         // gotowe ustawienia (presety)
-        public static DynParams Film() => new DynParams { IsEnabled = true, AutoOffsetDb = 6, DetectionMode = DynDetection.Rms, ThresholdDb = -28, Ratio = 3.5f, AttackMs = 30, ReleaseMs = 300, KneeDb = 10, MakeupGainDb = 4, MixPercent = 100 };
+        public static DynParams Film() => new DynParams { IsEnabled = true, AutoOffsetDb = 0, DetectionMode = DynDetection.Rms, ThresholdDb = -28, Ratio = 3.5f, AttackMs = 30, ReleaseMs = 300, KneeDb = 10, MakeupGainDb = 4, MixPercent = 100 };
         // 🔈 bardzo cicho nagrane filmy (dialog ledwo słyszalny): mocne podbicie cichego, ekspander niżej (szum nie rośnie); dalej wyrównanie LUFS dociąga do celu
         public static DynParams VeryQuiet() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -52, Ratio = 4, AttackMs = 15, ReleaseMs = 300, KneeDb = 12, MakeupGainDb = 22, ExpanderThresholdDb = -68, ExpanderRatio = 1.5f, MixPercent = 100 };
         public static DynParams Night() => new DynParams { IsEnabled = true, DetectionMode = DynDetection.Rms, ThresholdDb = -42, Ratio = 6, AttackMs = 20, ReleaseMs = 250, KneeDb = 10, MakeupGainDb = 12, ExpanderThresholdDb = -50, MixPercent = 100 };
@@ -36,7 +36,7 @@ namespace Velivo
         public static DynParams ForSila(string sila, bool on)
         {
             int k = sila == "light" ? 0 : sila == "strong" ? 2 : 1;
-            return new DynParams { IsEnabled = on, DetectionMode = DynDetection.Rms, AutoOffsetDb = new[] { 6f, 4, 2 }[k], ThresholdDb = -28, Ratio = new[] { 2f, 2.5f, 3 }[k],
+            return new DynParams { IsEnabled = on, DetectionMode = DynDetection.Rms, AutoOffsetDb = new[] { 2f, 0, -2 }[k], ThresholdDb = -28, Ratio = new[] { 2f, 2.5f, 3 }[k],
                 AttackMs = new[] { 30f, 25, 20 }[k], ReleaseMs = new[] { 600f, 750, 900 }[k], KneeDb = new[] { 8f, 10, 12 }[k], MakeupGainDb = 0, MixPercent = 100,
                 ExpanderThresholdDb = new[] { -60f, -60, -58 }[k], ExpanderRatio = new[] { 1f, 1.2f, 1.3f }[k] };
         }

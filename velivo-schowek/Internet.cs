@@ -23,10 +23,32 @@ namespace VelivoSchowek
         internal static volatile string Stan = Tr("sprawdzam router…"); internal static volatile bool Otwarty;
         static string PlikUrz => Path.Combine(Log.Dir, "urzadzenia.json");
         // nazwa domu: wpisana tutaj, a gdy pusta - ta, którą zna Velivo (wspólna pamięć modułów); zapis trafia też do wspólnej pamięci
-        internal static string Dom { get { var d = Czysty(Ustawienia.Get_("dom")); return string.IsNullOrEmpty(d) ? Czysty(Velivo.VelivoWspolne.Get("Dom")) ?? "" : d; } set { var c = Czysty(value) ?? ""; Ustawienia.Put("dom", c); if (c.Length > 0) Velivo.VelivoWspolne.Put("Dom", c); } }
+        internal static string Dom { get { var d = Czysty(Ustawienia.Get_("dom")); return string.IsNullOrEmpty(d) ? Czysty(Wspolne("Dom")) ?? "" : d; } set { var c = Czysty(value) ?? ""; Ustawienia.Put("dom", c); if (c.Length > 0) Velivo.VelivoWspolne.Put("Dom", c); } }
+        // 🤝 wspólna pamięć programów Velivo; programy ze sklepu mają ją osobno (Windows ją oddziela) - wtedy to samo mówi serwer Komunikatora na tym komputerze
+        static volatile Dictionary<string, string> odKom; static volatile int portKom;
+        static string Wspolne(string k) => Velivo.VelivoWspolne.Get(k) ?? (odKom is Dictionary<string, string> d && d.TryGetValue(k, out var v) ? v : null);
+        static int PortVelivo() { int p = Velivo.VelivoWspolne.SerwerPort(); return p > 0 ? p : portKom; }
+        // serwer Komunikatora na tym komputerze bez wspólnej pamięci: port z listy nasłuchów Windows (bez łączenia na próżno), potem „VSK?” - port, chwila sprawdzenia i adres domu
+        static void ZapytajKomunikator()
+        {
+            int port = 0; Dictionary<string, string> d = null;
+            foreach (var p in System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port).Where(p => p >= 41920 && p <= 41929).Distinct().OrderBy(p => p))
+                if (PingAdr("v@127.0.0.1:" + p) == Siec.MojeId) { port = p; break; }
+            if (port > 0)
+                try
+                {
+                    using (var c = new TcpClient { ReceiveTimeout = 5000, SendTimeout = 5000 })
+                    {
+                        c.Connect(IPAddress.Loopback, port); var s = c.GetStream(); s.Write(Encoding.ASCII.GetBytes("VSK?\n\n\n\n"), 0, 8);
+                        using (var r = new StreamReader(s, Encoding.UTF8)) d = r.ReadToEnd().Split('\n').Select(x => x.Split(new[] { '=' }, 2)).Where(x => x.Length == 2).GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.Last()[1]);
+                    }
+                }
+                catch (Exception ex) { Log.Pisz("Komunikator, port " + port + ": " + ex.Message); }   // starszy Komunikator nie zna pytania - zostaje sam port
+            odKom = d; portKom = port;
+        }
         // 🤝 wejście przez port serwera Velivo na tym komputerze (sprawdzone połączeniem): bez własnego portu w routerze
         internal static volatile bool PrzezVelivo;
-        static string IpDomu => IpZew ?? Velivo.VelivoWspolne.Get("IpDomuBezVpn") ?? Velivo.VelivoWspolne.Get("IpDomu");   // prawdziwy adres domu, także przy włączonym VPN
+        static string IpDomu => IpZew ?? Wspolne("IpDomuBezVpn") ?? Wspolne("IpDomu");   // prawdziwy adres domu, także przy włączonym VPN
         static IEnumerable<string> HostyDomu => new[] { Dom, IpDomu }.Where(x => !string.IsNullOrEmpty(x)).Distinct();
         // nazwa domu z wpisu: bez http://, ścieżki i portu (port dokłada program); null = to nie jest nazwa ani adres
         internal static string Czysty(string v)
@@ -45,11 +67,11 @@ namespace VelivoSchowek
         // dlaczego nie działa - jeden powód i jedna rzecz do zrobienia (szczegóły techniczne w dzienniku)
         static string Czemu()
         {
-            int vp = Velivo.VelivoWspolne.SerwerPort(); var stare = Siec.Stare.Select(u => u.Nazwa).ToList();
+            int vp = PortVelivo(); var stare = Siec.Stare.Select(u => u.Nazwa).ToList();
             if (vp > 0) return serwerTu ? Tr("⚠ Serwer Velivo Komunikator działa, ale nie ma jeszcze potwierdzenia, że widać go z internetu. Powód jest w Komunikatorze: 🌍 Rozmowy poza domem.")
                 : Tr("⚠ Serwer Velivo Komunikator na tym komputerze nie odpowiada – uruchom Komunikator albo zainstaluj jego najnowszą wersję.");
             if (stare.Count > 0) return Tr("⚠ Zaktualizuj Velivo Schowek na: ") + string.Join(", ", stare) + ".";
-            return Tr("⚠ Włącz serwer w Velivo Komunikator (🌍 Rozmowy poza domem) na jednym komputerze w domu – Schowek sam przez niego przejdzie. Bez Komunikatora: w routerze włącz UPnP albo przekieruj TCP ") + Pref() + " → " + Lokalny() + ":" + Siec.Port + ".";
+            return Tr("⚠ Router nie wpuszcza jeszcze połączeń spoza domu (w domu Schowek działa normalnie). W routerze włącz UPnP albo przekieruj TCP ") + Pref() + " → " + Lokalny() + ":" + Siec.Port + Tr(".\nJeśli masz Velivo Komunikator: włącz w nim serwer (🌍 Rozmowy poza domem) – Schowek sam przez niego przejdzie.");
         }
         // nazwa domu wskazuje gdzie indziej niż dom (np. program No-IP wysłał adres VPN) - komputery i telefony znają też sam adres IP, więc to tylko uwaga
         static string ZlaNazwa()
@@ -84,7 +106,7 @@ namespace VelivoSchowek
         // moje adresy z internetu (do „jestem”) – tylko gdy port w routerze działa
         internal static List<string> MojeAdresy()
         {
-            var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
+            var l = new List<string>(); int vp = PortVelivo();
             if (PrzezVelivo && vp > 0) { l.AddRange(HostyDomu.SelectMany(h => new[] { "v@" + h + ":" + vp, "v@" + h + ":443" })); }   // 443: zapasowe wejście serwera Komunikatora (sieci, które blokują inne porty)
             if (!Otwarty || Port == 0) return l;
             if (IpZew != null) l.Add(IpZew + ":" + Port);
@@ -360,9 +382,10 @@ namespace VelivoSchowek
         static volatile bool serwerTu; static DateTime siecOd = DateTime.UtcNow - TimeSpan.FromSeconds(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         internal static bool SprawdzVelivo()
         {
-            int vp = Velivo.VelivoWspolne.SerwerPort(); if (vp == 0) return serwerTu = PrzezVelivo = false;
+            if (Velivo.VelivoWspolne.SerwerPort() == 0) ZapytajKomunikator();
+            int vp = PortVelivo(); if (vp == 0) return serwerTu = PrzezVelivo = false;
             serwerTu = PingAdr("v@127.0.0.1:" + vp) == Siec.MojeId;
-            bool swiezy = long.TryParse(Velivo.VelivoWspolne.Get("SerwerPortOd"), out var od) && od > siecOd.Ticks;
+            bool swiezy = long.TryParse(Velivo.VelivoWspolne.SerwerPort() > 0 ? Velivo.VelivoWspolne.Get("SerwerPortOd") : odKom is Dictionary<string, string> d && d.TryGetValue("SerwerPortOd", out var o) ? o : null, out var od) && od > siecOd.Ticks;
             return PrzezVelivo = serwerTu && (swiezy || HostyDomu.Any(h => PingAdr("v@" + h + ":" + vp) == Siec.MojeId));
         }
         // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)

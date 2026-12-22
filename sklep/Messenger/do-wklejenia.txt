@@ -45,6 +45,7 @@ Język: polski i angielski. © 2026 Velivo Labs - MichAel
 
 [What's new]
 „Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
+Velivo Schowek (Velivo Clipboard) na tym samym komputerze sam przechodzi przez serwer Messengera, gdy jesteś poza domem.
 
 [Short description]
 Prywatny komunikator z własnym serwerem w domu – wiadomości, pliki, głosówki i rozmowy wideo, szyfrowane, bez konta, bez cudzych serwerów.
@@ -126,6 +127,7 @@ Language: English and Polish. © 2026 Velivo Labs - MichAel
 
 [What's new]
 “Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
+Velivo Clipboard on the same computer goes through the Messenger server by itself when you are away from home.
 
 [Short description]
 A private messenger with your own server at home – messages, files, voice notes and video calls, encrypted, no account, no third-party servers.

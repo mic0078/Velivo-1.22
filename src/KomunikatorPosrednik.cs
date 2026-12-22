@@ -845,6 +845,18 @@ namespace Velivo
                 await Task.WhenAny(s.CopyToAsync(ts, 1 << 16, token), ts.CopyToAsync(s, 1 << 16, token));
             }
         }
+        // 📋 „VSK?” z tego komputera: Schowek pyta o sprawdzony port i adres domu (programy ze sklepu nie widzą wspólnej pamięci innych programów); z sieci - bez odpowiedzi
+        static async Task KomSchowekWie(TcpClient cl, CancellationToken token)
+        {
+            using (cl)
+            {
+                if (!IPAddress.IsLoopback(((IPEndPoint)cl.Client.RemoteEndPoint).Address)) return;
+                var s = cl.GetStream(); await s.ReadExactlyAsync(new byte[8], token);
+                var od = Velivo.VelivoWspolne.SerwerPort() > 0 ? Velivo.VelivoWspolne.Get("SerwerPortOd") : null;
+                var l = new[] { ("SerwerPortOd", od), ("IpDomuBezVpn", Velivo.VelivoWspolne.Get("IpDomuBezVpn")), ("IpDomu", Velivo.VelivoWspolne.Get("IpDomu")), ("Dom", Velivo.VelivoWspolne.Get("Dom")) };
+                await s.WriteAsync(Encoding.UTF8.GetBytes(string.Concat(l.Where(x => !string.IsNullOrEmpty(x.Item2)).Select(x => x.Item1 + "=" + x.Item2 + "\n"))), token);
+            }
+        }
         async Task KomRelayServe(TcpClient cl, CancellationToken token)
         {
             KomFrameStream fs = null; string id = null; KomRemoteConn me = null; var meAt = DateTime.UtcNow;
@@ -856,6 +868,7 @@ namespace Velivo
                 var peek = new byte[8];
                 if (cl.Available >= 8 && cl.Client.Receive(peek, 8, SocketFlags.Peek) == 8 && KomIsStun(peek)) { s.ReadTimeout = Timeout.Infinite; await KomTurnServe(cl, token); return; }
                 if (peek[0] == 'V' && peek[1] == 'S' && peek[2] == 'K' && peek[3] == '1') { await KomSchowekServe(cl, token); return; }
+                if (peek[0] == 'V' && peek[1] == 'S' && peek[2] == 'K' && peek[3] == '?') { await KomSchowekWie(cl, token); return; }
                 if (peek[0] == 'V' && peek[1] == 'P' && peek[2] == 'I' && peek[3] == '1') { await KomPilotServe(cl, token); return; }   // 🎮 Pilot z telefonu poza domem
                 if (peek[0] == 'G' && peek[1] == 'E' && peek[2] == 'T' && peek[3] == ' ') { await KomTvDomServe(cl, token); return; }   // 🏠 telewizja przez mój dom (laptop, telefon poza domem)   // 🤝 Velivo Schowek z internetu przez ten sam port (bez własnego portu w routerze)
                 byte[] hello, mac;

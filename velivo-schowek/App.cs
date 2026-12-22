@@ -387,7 +387,7 @@ namespace VelivoSchowek
             // zwarta karta: jedna linia ze stanem (lista folderów musi być widoczna), adres domu i szczegóły pod przyciskiem
             var sp = new StackPanel(); var gora = new DockPanel();
             var rozwin = Btn(Tr("⚙ Adres domu i szczegóły"), null, null, Tr("Pokaż / schowaj adres domu, „Zapisz i sprawdź” i powód, gdy coś nie działa")); rozwin.Padding = new Thickness(10, 3, 10, 3); rozwin.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(rozwin, Dock.Right); gora.Children.Add(rozwin);
-            var tyt = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = Tr("🌍 Poza domem:  "), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Schowek przechodzi przez serwer Velivo Komunikator w domu – niczego nie ustawiasz. Laptop i telefon poza domem łączą się same. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.") }; DockPanel.SetDock(tyt, Dock.Left); gora.Children.Add(tyt);
+            var tyt = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Fg, Text = Tr("🌍 Poza domem:  "), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Schowek sam prosi router o wejście z internetu, a gdy masz Velivo Komunikator z włączonym serwerem – przechodzi przez niego. Laptop i telefon poza domem łączą się same. Wszystko szyfrowane kluczem moich komputerów; obcy nic nie odczyta.") }; DockPanel.SetDock(tyt, Dock.Left); gora.Children.Add(tyt);
             netT = Txt("", 12, Fg); netT.TextWrapping = TextWrapping.NoWrap; netT.TextTrimming = TextTrimming.CharacterEllipsis; netT.VerticalAlignment = VerticalAlignment.Center; gora.Children.Add(netT); sp.Children.Add(gora);
             var szcz = new StackPanel { Visibility = Visibility.Collapsed }; sp.Children.Add(szcz);
             rozwin.Click += (a, e) => szcz.Visibility = szcz.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
@@ -434,7 +434,7 @@ namespace VelivoSchowek
         void Odswiez()
         {
             koszB.Content = KoszNapis;
-            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = Tr("Ten komputer: ") + Internet.Stan + (ile > 0 ? Tr(" · przez internet połączone: ") + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; netT.ToolTip = netT.Text; }
+            if (netT != null) { var ile = Siec.WSieci.Count(u => u.PrzezInternet); netT.Text = Tr("Ten komputer: ") + Internet.Stan.Replace("\n", " ") + (ile > 0 ? Tr(" · przez internet połączone: ") + string.Join(", ", Siec.WSieci.Where(u => u.PrzezInternet).Select(u => u.Nazwa)) : ""); netT.Foreground = Internet.Stan.StartsWith("✅") ? Ok : Internet.Otwarty ? Warn : Dim; netT.ToolTip = netT.Text; }
             var (t, d, c) = Stan(); hT.Text = t; hT.Foreground = c; hD.Text = d; Kafelki(); Kopie(); if (ramka.Fill != B(0x14, 0x2A, 0x33) && !win.IsMouseOver) Strefa(null);
             var tr = Foldery.Trwa.Values.ToList(); long r = tr.Sum(x => x.Rozmiar), z = tr.Sum(x => x.Zrobione);
             kolko.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed; pasekTlo.Visibility = tr.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

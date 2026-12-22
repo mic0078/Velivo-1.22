@@ -34,7 +34,7 @@ namespace VelivoRamSilnik
 
         static void Proba()
         {
-            var m = new Pamiec2(); GlobalMemoryStatusEx(m); if (m.Wolny < 3UL << 30) throw new InvalidOperationException("za mało wolnej pamięci RAM. Zamknij kilka programów (potrzeba 3 GB wolnych)."); Pisz("RAM: " + (m.Ram >> 30) + " GB, wolne " + (m.Wolny >> 30) + " GB"); Pisz("");
+            var m = new Pamiec2(); GlobalMemoryStatusEx(m); if (m.Wolny < 4UL << 30) throw new InvalidOperationException("za mało wolnej pamięci RAM. Zamknij kilka programów (potrzeba 4 GB wolnych)."); Pisz("RAM: " + (m.Ram >> 30) + " GB, wolne " + (m.Wolny >> 30) + " GB"); Pisz("");
             SetConsoleCtrlHandler(zamkniecie, true); usluga = PS("$s=Get-Service MSiSCSI; $s.Status.ToString()+'|'+$s.StartType.ToString()").Trim().Split('|'); if (usluga.Length != 2) throw new InvalidOperationException("w tym Windows nie ma usługi iSCSI.");
             Console.WriteLine("1/4 Uruchamiam silnik i podłączam dysk..."); var z = Stopwatch.StartNew(); var lit = Podlacz(2, 8); Pisz("Dysk " + lit + ": podłączony i sformatowany w " + (z.ElapsedMilliseconds / 1000.0).ToString("0.0") + " s"); Pisz("Pusty dysk 2 GB zajmuje w RAM: " + (silnik.Pamiec.Zajete >> 20) + " MB"); Pisz("Windows ustalił: " + silnik.Ustalenia); Pisz("");
 
@@ -42,14 +42,29 @@ namespace VelivoRamSilnik
             // ile z tego czasu pracował silnik, a ile Windows
             void Etap(string n) { long p = silnik.Licznik.Sum(), b = silnik.Bajty, c = silnik.Praca; praca.AppendLine(string.Format("  {0,-22} poleceń {1,7}, średnio {2,4} KB, silnik zajęty {3:0.00} s z {4:0.00} s", n, p - pol, (b - bajty) / 1024 / Math.Max(1, p - pol), (c - cz) / (double)Stopwatch.Frequency, zeg.Elapsed.TotalSeconds)); pol = p; bajty = b; cz = c; zeg.Restart(); }
             Etap(""); praca.Clear(); Pisz(new Pomiar(lit + ":\\").Wiersz("Silnik Velivo", () => silnik.Pamiec.Zajete, Etap));
-            Console.WriteLine("3/4 Mierzę dla porównania SSD i ImDisk..."); var im = DriveInfo.GetDrives().Where(d => { var sb = new StringBuilder(260); return QueryDosDevice(d.Name.Substring(0, 2), sb, 260) > 0 && sb.ToString().StartsWith(@"\Device\ImDisk", StringComparison.OrdinalIgnoreCase) && d.IsReady; }).ToList();
-            if (im.Count > 0) Pisz(im[0].AvailableFreeSpace < 700L << 20 ? "ImDisk        – za mało wolnego miejsca (potrzeba 700 MB)" : new Pomiar(im[0].Name).Wiersz("ImDisk " + im[0].Name.Substring(0, 2)));
+            Console.WriteLine("3/4 Mierzę dla porównania ImDisk i SSD..."); try { PomiarImDisk(); } catch (Exception ex) { Pisz("ImDisk: pomiar się nie udał – " + ex.Message); }
             var ssd = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Velivo", "RAM-dysk"); Directory.CreateDirectory(ssd); Pisz(new Pomiar(ssd).Wiersz("Dysk " + ssd.Substring(0, 2))); Pisz("Dane sprawdzone przy odczycie: zgadzają się wszędzie."); Pisz(""); Pisz("Praca silnika:"); Pisz(praca.ToString().TrimEnd());
             string ochrona; try { ochrona = PS("(Get-MpComputerStatus).RealTimeProtectionEnabled").Trim() == "True" ? "włączona" : "wyłączona"; } catch (Exception) { ochrona = "nieznana"; } Pisz("Ochrona Defendera w czasie rzeczywistym: " + ochrona); Pisz("");
 
             Console.WriteLine("4/4 Sprawdzam, czy skasowane pliki oddają RAM..."); if (Zwrot(lit, "sposób 1")) return;
             foreach (var w in new[] { new byte[] { 0, 8 }, new byte[] { 2, 128 }, new byte[] { 0, 128 } }) { if (przerwane) return; Sprzataj(); var jak = w[0] == 0 ? w[1] == 8 ? "sposób 2 (jak SSD, 4 KB)" : "sposób 4 (jak SSD, 64 KB)" : "sposób 3 (64 KB)"; try { lit = Podlacz(w[0], w[1]); if (Zwrot(lit, jak)) return; } catch (Exception ex) { Pisz("Oddawanie RAM, " + jak + ": " + ex.Message); } }
         }
+        // ImDisk: dysk, który już jest w komputerze, i taki sam świeży 2 GB na czas pomiaru
+        static string imDysk;
+        static void PomiarImDisk()
+        {
+            var exe = Path.Combine(Environment.SystemDirectory, "imdisk.exe"); string S(string l) { var sb = new StringBuilder(260); return QueryDosDevice(l, sb, 260) > 0 ? sb.ToString() : "?"; } string E(DriveInfo d) { try { return d.VolumeLabel ?? ""; } catch (Exception) { return ""; } }
+            // dysk, którego właściciel już używa; rozpoznany po sterowniku, nazwie albo folderach programu RAM-dysk
+            var jest = DriveInfo.GetDrives().Where(d => d.IsReady && !E(d).StartsWith("VELIVO")).ToList(); var im = jest.FirstOrDefault(d => S(d.Name.Substring(0, 2)).IndexOf("ImDisk", StringComparison.OrdinalIgnoreCase) >= 0) ?? jest.FirstOrDefault(d => { var e = E(d).ToLowerInvariant(); return e.Contains("ramdisk") || e.Contains("ram disk") || e.Contains("imdisk") || Directory.Exists(d.Name + "BrowserRAM"); });
+            if (im != null) { var n = "ImDisk " + im.Name.Substring(0, 2); if (im.AvailableFreeSpace < 700L << 20) Pisz(n + ": za mało wolnego miejsca na pomiar (potrzeba 700 MB, jest " + (im.AvailableFreeSpace >> 20) + " MB)"); else Pisz(new Pomiar(im.Name).Wiersz(n)); }
+            Pisz("  (dyski widziane przez próbę: " + string.Join(", ", jest.Select(d => d.Name.Substring(0, 2) + " " + S(d.Name.Substring(0, 2)))) + (jest.Any(d => d.Name[0] == 'Z') ? "" : ", Z: " + S("Z:")) + ")");
+            if (!File.Exists(exe)) { if (im == null) Pisz("ImDisk: nie znalazłem ani dysku, ani polecenia imdisk.exe"); return; }
+            var lit = WolnaLitera() + ":"; imDysk = lit; var p = ImDisk(exe, "-a -t vm -s 2G -m " + lit + " -p \"/fs:ntfs /v:PROBA /q /y\""); for (int i = 0; i < 40 && !Directory.Exists(lit + "\\"); i++) Thread.Sleep(250);
+            try { if (!Directory.Exists(lit + "\\")) throw new InvalidOperationException("dysk się nie pojawił (" + p + ")"); Pisz(new Pomiar(lit + "\\").Wiersz("ImDisk nowy")); } finally { UsunImDisk(); }
+        }
+        static string ImDisk(string exe, string arg) { using (var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })) { var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync(); if (!p.WaitForExit(60000)) { p.Kill(); return "brak odpowiedzi"; } return (o.Result + " " + e.Result).Trim().Replace("\r\n", " "); } }
+        // tylko dysk utworzony przez tę próbę
+        static void UsunImDisk() { var l = Interlocked.Exchange(ref imDysk, null); if (l != null) ImDisk(Path.Combine(Environment.SystemDirectory, "imdisk.exe"), "-D -m " + l); }
         static bool Zwrot(char lit, string jak)
         {
             var k = new long[256]; var plik = lit + ":\\velivo-zwrot.bin"; var tr = new byte[1 << 20]; new Random(3).NextBytes(tr); using (var f = new FileStream(plik, FileMode.Create)) { for (int i = 0; i < 300; i++) f.Write(tr, 0, tr.Length); f.Flush(true); } long pelny = silnik.Pamiec.Zajete; Array.Copy(silnik.Licznik, k, 256); File.Delete(plik);
@@ -58,10 +73,11 @@ namespace VelivoRamSilnik
             Pisz("  polecenia: " + string.Join(" ", Enumerable.Range(0, 256).Where(i => silnik.Licznik[i] > k[i]).Select(i => i.ToString("X2") + "×" + (silnik.Licznik[i] - k[i]))) + (silnik.Nieznane == "" ? "" : ", nieznane: " + silnik.Nieznane)); return ok;
         }
 
+        static char WolnaLitera() { var c = "RVWXYQP".FirstOrDefault(x => !Directory.Exists(x + ":\\") && QueryDosDevice(x + ":", new StringBuilder(260), 260) == 0); return c != 0 ? c : throw new InvalidOperationException("brak wolnej litery dysku."); }
         static string[] usluga;
         static char Podlacz(byte rodzaj, byte ziarno)
         {
-            var id = Guid.NewGuid().ToString("N").Substring(0, 12).ToUpperInvariant(); var nazwa = Prefiks + "proba-" + id.ToLowerInvariant(); char lit = "RVWXYQP".FirstOrDefault(c => !Directory.Exists(c + ":\\") && QueryDosDevice(c + ":", new StringBuilder(260), 260) == 0); if (lit == 0) throw new InvalidOperationException("brak wolnej litery dysku.");
+            var id = Guid.NewGuid().ToString("N").Substring(0, 12).ToUpperInvariant(); var nazwa = Prefiks + "proba-" + id.ToLowerInvariant(); var lit = WolnaLitera();
             silnik = new Silnik(2L << 30, nazwa, id, 0, rodzaj, ziarno) { Dziennik = t => Pisz("silnik: " + t) };
             // tylko dysk tej próby: numer seryjny, iSCSI, pusty i dokładnie ten rozmiar - żaden inny nie może zostać sformatowany
             string dysk = "Get-Disk | Where-Object { $_.SerialNumber -and $_.SerialNumber.Trim() -eq '" + id + "' -and $_.BusType -eq 'iSCSI' -and $_.Size -eq " + silnik.Pamiec.Rozmiar + " }";
@@ -76,7 +92,7 @@ namespace VelivoRamSilnik
         {
             lock (zamek)
             {
-                var p = sprzatanie; sprzatanie = null; if (p != null) { Console.WriteLine("Odłączam dysk i sprzątam..."); try { PS(p); } catch (Exception ex) { Pisz("Sprzątanie: " + ex.Message + " (po ponownym uruchomieniu komputera nic nie zostanie)"); } } silnik?.Dispose(); silnik = null;
+                UsunImDisk(); var p = sprzatanie; sprzatanie = null; if (p != null) { Console.WriteLine("Odłączam dysk i sprzątam..."); try { PS(p); } catch (Exception ex) { Pisz("Sprzątanie: " + ex.Message + " (po ponownym uruchomieniu komputera nic nie zostanie)"); } } silnik?.Dispose(); silnik = null;
             }
         }
         // Windows PowerShell z systemu; polecenie zakodowane, więc bez kłopotów z cudzysłowami

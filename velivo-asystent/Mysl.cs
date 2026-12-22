@@ -60,6 +60,7 @@ namespace VelivoAsystent
             ("muzyka", "muzyka", "muzyka"),
             ("internet", "internet", "otwórz przeglądarkę / internet bez adresu"),
             ("strona", "strona {0}", "otwórz stronę internetową, X = adres lub nazwa"),
+            ("folder", "otwórz folder {0}", "otwórz folder na dysku, X = nazwa"),
             ("aplikacja", "uruchom {0}", "uruchom program lub aplikację, X = nazwa"),
             ("cukier", "cukier", "poziom cukru / glukozy"),
             ("przypomnienia", "przypomnienia", "przypomnienia, leki, terminy"),

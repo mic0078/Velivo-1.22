@@ -235,6 +235,7 @@ namespace VelivoAsystent
             if (!oCukier && Ma("która godzina", "która jest", "what time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
             if (!oCukier && Ma("jaki dzień", "jaki jest dzień", "jaka data", "jaka jest data", "który dzisiaj", "what day", "what date", "today's date")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
             if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
+            if (Ma("folder", "katalog") || (Ma("otwórz", "pokaż", "open", "show") && Ma("dokumenty", "pobrane", "zdjęcia", "documents", "downloads", "pictures"))) { Folder(pelny); return; }   // przed filmami i muzyką - „folder muzyka” to folder
             if (Ma(Glosnosci)) { Glosnosc(t); return; }
             if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
@@ -271,7 +272,7 @@ namespace VelivoAsystent
             if (Ma("panel")) { Dymek(T("Otwieram panel sterowania."), false, true); Otworz("control.exe", T("Panel sterowania")); return; }
             if (Ma("ustawien", "settings") && Ma("windows", "komputer", "system")) { Dymek(T("Otwieram ustawienia Windows."), false, true); Otworz("ms-settings:", T("Ustawienia Windows")); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
-            if (Ma("moje pliki", "eksplorator", "dokumenty", "files", "explorer")) { Dymek(T("Otwieram moje pliki."), false, true); Otworz("explorer.exe", T("Moje pliki")); return; }
+            if (Ma("moje pliki", "eksplorator", "files", "explorer")) { Dymek(T("Otwieram moje pliki."), false, true); Otworz("explorer.exe", T("Moje pliki")); return; }
             if (Ma("aplikacj", "uruchom", "app", "launch", "start ")) { Aplikacja(pelny); return; }
             if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
@@ -339,7 +340,7 @@ namespace VelivoAsystent
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
         // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
         bool odSlowa;
-        static readonly string[] Kluczowe = { "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "ścisz", "podgłoś", "zgłośn", "przycisz", "wycisz", "głośność", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
+        static readonly string[] Kluczowe = { "folder", "katalog", "dokumenty", "pobrane", "zdjęcia", "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "ścisz", "podgłoś", "zgłośn", "przycisz", "wycisz", "głośność", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
             "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "volume", "mute", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
         // niewyraźne długie słowo polecenia („sprzęgondarkie”, „pszecytaj”) → właściwe, po brzmieniu; tylko w krótkim zdaniu bez żadnego znanego słowa.
         // Próg 0,68 z próby na słowniku: krótsze słowa i niższy próg zamieniały zwykłe słowa („później”, „właśnie”)
@@ -397,6 +398,13 @@ namespace VelivoAsystent
                 return true;
             }
             if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
+            if (p == "folder") { Folder(pelny); return true; }
+            if (p.StartsWith("glosnosc"))
+            {
+                if (Procent(pelny) is int ile) UstawGlosnosc(p.Contains("-dol"), p.EndsWith("-komp"), Regex.IsMatch(pelny, @"^\s*(na|do|to)\b", RegexOptions.IgnoreCase), ile);
+                else Dymek(T("Nie usłyszałem liczby – powiedz na przykład: ścisz o 20 procent."), false, true);
+                return true;
+            }
             if (p == "aplikacja") { Aplikacja(pelny); return true; }
             if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
             else FilmTv(pelny, p == "tv", p == "film");

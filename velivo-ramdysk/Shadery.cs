@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using VelivoSaveVault;
+
+namespace VelivoRamDysk
+{
+    sealed class Cache
+    {
+        public string Nazwa, Sciezka, Folder; public bool Niski;   // Niski: LocalLow - piszą tam też programy o niskich uprawnieniach
+        public bool Przeniesiony, Zaplanowany, BrakCelu; public string Cel; public long Rozmiar;
+        public string Stare => Sciezka + ".velivo-stare";
+    }
+
+    // 🎨 Pamięć shaderów (gotowe efekty gier) w folderze wybranym przez użytkownika. Podczas pracy trzyma ją sterownik, więc program tylko zapisuje wybór;
+    // folder podmienia samo Windows przy ponownym uruchomieniu, przed zalogowaniem (jednorazowe zadanie: zmiana nazwy + junction), a zawartość przenosi potem program.
+    sealed class Shadery
+    {
+        internal const string Zadanie = "Velivo Shadery"; static string Plik => Path.Combine(Ram.Dane, "shadery.json");
+        readonly IEkran ekran; readonly FileLog log; readonly object zamek = new object(); readonly HashSet<string> plan = new HashSet<string>(StringComparer.OrdinalIgnoreCase); DateTime planOd;
+        internal string Folder; internal volatile string Praca; internal volatile Cache[] Lista = new Cache[0]; internal volatile bool Gotowe;
+        internal Shadery(IEkran e, FileLog l)
+        {
+            ekran = e; log = l; var j = Json.LoadObj(Plik); if (j == null) return;
+            Folder = Json.Str(Json.Get(j, "folder"), null); foreach (var x in Json.StrList(Json.Get(j, "plan"))) plan.Add(x); DateTime.TryParse(Json.Str(Json.Get(j, "plan-od")), null, System.Globalization.DateTimeStyles.RoundtripKind, out planOd);
+        }
+        void Zapisz() { FileX.EnsureDir(Ram.Dane); if (!Json.Save(Plik, new Dictionary<string, object> { ["folder"] = Folder, ["plan"] = plan.Cast<object>().ToList(), ["plan-od"] = planOd.ToString("o") })) throw new IOException(Tr("nie da się zapisać ustawień programu")); }
+        void Log(string t, Waga w) { log.Write(t); ekran.Dziennik(t, w); }
+
+        static IEnumerable<Cache> Znane()
+        {
+            string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), low = la + "Low"; Cache C(string n, string p, bool niski = false) => new Cache { Nazwa = n, Sciezka = p, Folder = n, Niski = niski };
+            yield return C("NVIDIA DirectX", Path.Combine(low, @"NVIDIA\PerDriverVersion\DXCache"), true); yield return C("NVIDIA DirectX (starsze sterowniki)", Path.Combine(la, @"NVIDIA\DXCache")); yield return C("NVIDIA OpenGL i Vulkan", Path.Combine(la, @"NVIDIA\GLCache"));
+            yield return C("AMD DirectX", Path.Combine(la, @"AMD\DxCache")); yield return C("AMD DirectX 12", Path.Combine(la, @"AMD\DxcCache")); yield return C("AMD DirectX 9", Path.Combine(la, @"AMD\Dx9Cache")); yield return C("AMD Vulkan", Path.Combine(la, @"AMD\VkCache")); yield return C("AMD OpenGL", Path.Combine(la, @"AMD\GLCache"));
+            yield return C("Intel", Path.Combine(low, @"Intel\ShaderCache"), true); yield return C("Windows DirectX", Path.Combine(la, "D3DSCache"));
+            var st = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string; if (st == null) yield break; int n = 0;
+            var bib = Regex.Matches(FileX.TryRead(Path.Combine(st, @"steamapps\libraryfolders.vdf")) ?? "", "\"path\"\\s+\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value.Replace(@"\\", @"\")).Concat(new[] { st.Replace('/', '\\') }).Select(FileX.TrimSlash).Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var b in bib) yield return C(++n == 1 ? "Steam" : "Steam " + n, Path.Combine(b, @"steamapps\shadercache"));
+        }
+
+        [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
+        // wołane z wątku w tle: co jest na tym komputerze, co przeniesione, co czeka na ponowne uruchomienie
+        internal void Sprawdz(bool rozmiary)
+        {
+            lock (zamek)
+            {
+                bool poStarcie = plan.Count > 0 && DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64()) > planOd && GetTickCount64() > 180000, zmiana = false; var l = new List<Cache>();
+                foreach (var c in Znane())
+                {
+                    c.Przeniesiony = FileX.IsReparse(c.Sciezka); if (!c.Przeniesiony && !Directory.Exists(c.Sciezka)) { zmiana |= plan.Remove(c.Sciezka); continue; }
+                    if (c.Przeniesiony) { c.Cel = Cele(c.Sciezka); c.BrakCelu = !Directory.Exists(c.Sciezka); if (plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); } }
+                    else if (poStarcie && plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); }
+                    c.Zaplanowany = plan.Contains(c.Sciezka); l.Add(c);
+                }
+                if (zmiana) Zapisz();
+                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(c.Stare, c.Sciezka); FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
+                if (rozmiary) foreach (var c in l) { long s = 0; if (!c.BrakCelu) FileX.Walk(c.Sciezka, -1, f => { try { s += f.Length; } catch (IOException) { } }, null); c.Rozmiar = s; } else foreach (var c in l) c.Rozmiar = Lista.FirstOrDefault(x => x.Sciezka == c.Sciezka)?.Rozmiar ?? 0;
+                Praca = null; Lista = l.ToArray(); Gotowe = true;
+            }
+            ekran.Odswiez();
+        }
+        string Cele(string p) { var j = Json.LoadObj(Plik + ".cele"); return Json.Str(Json.Get(j, p), null); }
+        void ZapiszCel(string p, string cel) { var j = Json.LoadObj(Plik + ".cele") ?? new Dictionary<string, object>(); if (cel == null) j.Remove(p); else j[p] = cel; if (!Json.Save(Plik + ".cele", j)) throw new IOException(Tr("nie da się zapisać ustawień programu")); }
+
+        // pliki o tej samej nazwie (dane + spis) i całe podfoldery to jedna całość: przenoszone razem albo wcale, nigdy na wierzch nowszych
+        static void Scal(string z, string doo)
+        {
+            foreach (var d in FileX.SafeDirs(z)) { var c = Path.Combine(doo, Path.GetFileName(d)); if (Directory.Exists(c)) continue; var t = c + ".velivo-tmp"; FileX.DeleteTree(t); if (KopiujFolder(d, t)) Directory.Move(t, c); else FileX.DeleteTree(t); }
+            foreach (var g in FileX.SafeFiles(z).GroupBy(x => Path.GetFileNameWithoutExtension(x), StringComparer.OrdinalIgnoreCase))
+            {
+                var cele = g.Select(x => Path.Combine(doo, Path.GetFileName(x))).ToList(); if (cele.Any(File.Exists)) continue; bool ok = true;
+                foreach (var x in g) ok &= Kopiuj(x, Path.Combine(doo, Path.GetFileName(x)) + ".velivo-tmp");
+                foreach (var c in cele) try { if (ok) File.Move(c + ".velivo-tmp", c); else File.Delete(c + ".velivo-tmp"); } catch (IOException) { }
+            }
+        }
+        static bool KopiujFolder(string z, string doo) { Directory.CreateDirectory(doo); return FileX.SafeFiles(z).All(f => Kopiuj(f, Path.Combine(doo, Path.GetFileName(f)))) && FileX.SafeDirs(z).All(d => KopiujFolder(d, Path.Combine(doo, Path.GetFileName(d)))); }
+        // plik otwarty przez sterownik nie jest kopiowany (mógłby być niepełny) - gra zbuduje go od nowa
+        static bool Kopiuj(string z, string doo) { try { using (var a = new FileStream(z, FileMode.Open, FileAccess.Read, FileShare.Read)) using (var b = new FileStream(doo, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20)) a.CopyTo(b, 1 << 20); return true; } catch (Exception) { return false; } }
+
+        // czy folder się nadaje; null = tak
+        internal static string Sprawdzony(string f, string ramdysk, IEnumerable<Cache> l)
+        {
+            if (string.IsNullOrEmpty(f) || f.Length < 3 || f[1] != ':' || f.IndexOfAny(new[] { '%', '"' }) >= 0) return Tr("Wybierz folder na dysku tego komputera.");
+            if (ramdysk != null && f.StartsWith(ramdysk, StringComparison.OrdinalIgnoreCase)) return Tr("Dysk w RAM czyści się po wyłączeniu komputera i gry budowałyby shadery od nowa. Wybierz zwykły dysk.");
+            if (new DriveInfo(f.Substring(0, 1)).DriveType != DriveType.Fixed) return Tr("To dysk przenośny albo sieciowy. Wybierz dysk, który jest zawsze podłączony.");
+            return l.Any(c => FileX.PathEqualsOrUnder(f, c.Sciezka)) ? Tr("Ten folder jest w środku pamięci shaderów. Wybierz inny.") : null;
+        }
+        internal string UstawFolder(string f, string ramdysk) { var b = Sprawdzony(f, ramdysk, Lista); if (b == null) { Folder = f; Zapisz(); } return b; }
+
+        // zapisanie wyboru; null = czeka na ponowne uruchomienie
+        internal string Zaplanuj(List<Cache> co, string ramdysk)
+        {
+            lock (zamek)
+            {
+                var b = Sprawdzony(Folder, ramdysk, co); if (b != null) return b; long ile = co.Sum(c => c.Rozmiar); if (new DriveInfo(Folder.Substring(0, 1)).AvailableFreeSpace < ile + (1L << 30)) return Tr("Na wybranym dysku jest za mało miejsca. Potrzeba: ") + K.Mb(ile + (1L << 30));
+                var wiersze = new List<string>();
+                foreach (var c in co) { var cel = Path.Combine(Folder, "Velivo Shadery", c.Folder); Directory.CreateDirectory(cel); if (Directory.Exists(c.Stare)) FileX.DeleteTree(c.Stare); ZapiszCel(c.Sciezka, cel); wiersze.Add(c.Sciezka + "|" + cel + "|" + (c.Niski ? "1" : "0")); }
+                var plik = Path.Combine(Ram.Dane, "shadery-plan.txt"); File.WriteAllLines(plik, wiersze, Encoding.UTF8);
+                b = Ram.JakoAdmin("--shadery-plan \"" + plik + "\""); File.Delete(plik); if (b != null) return b;
+                plan.Clear(); foreach (var c in co) plan.Add(c.Sciezka); planOd = DateTime.UtcNow; Zapisz(); Log(Tr("Shadery czekają na ponowne uruchomienie komputera: ") + string.Join(", ", co.Select(c => c.Nazwa)), Waga.Dobrze); return null;
+            }
+        }
+        internal string Anuluj() { lock (zamek) { var b = Ram.JakoAdmin("--shadery-anuluj"); if (b != null) return b; plan.Clear(); Zapisz(); Log(Tr("Przenoszenie shaderów anulowane"), Waga.Info); return null; } }
+        // powrót od razu, bez ponownego uruchamiania: znika samo przekierowanie, pliki otwarte przez sterownik zostają w dawnym folderze docelowym
+        internal string Przywroc(Cache c)
+        {
+            lock (zamek)
+            {
+                Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; ekran.Odswiez();
+                try { if (!FileX.IsReparse(c.Sciezka) || !FileX.RemoveLink(c.Sciezka)) return Tr("Windows nie pozwolił usunąć przekierowania: ") + c.Nazwa; Directory.CreateDirectory(c.Sciezka); if (c.Cel != null && Directory.Exists(c.Cel)) { Scal(c.Cel, c.Sciezka); FileX.DeleteTree(c.Cel); } ZapiszCel(c.Sciezka, null); Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Dobrze); return null; }
+                finally { Praca = null; }
+            }
+        }
+
+        // ---------- część z uprawnieniami administratora ----------
+        // Windows uruchamia wprost cmd.exe z gotowymi poleceniami (nie ten program); gdy przekierowanie się nie uda, folder wraca pod starą nazwę; zadanie na końcu usuwa się samo
+        internal static string Polecenie(string p, string cel) { var n = Path.GetFileName(p); return "/c ren \"" + p + "\" \"" + n + ".velivo-stare\" && (mklink /J \"" + p + "\" \"" + cel + "\" || ren \"" + p + ".velivo-stare\" \"" + n + "\")"; }
+        internal static string Xml(IEnumerable<string[]> w)
+        {
+            string Akcja(string exe, string arg) => "<Exec><Command>" + SecurityElement.Escape(Path.Combine(Environment.SystemDirectory, exe)) + "</Command><Arguments>" + SecurityElement.Escape(arg) + "</Arguments></Exec>";
+            var a = new StringBuilder(); foreach (var x in w) { a.Append(Akcja("cmd.exe", Polecenie(x[0], x[1]))); if (x[2] == "1") a.Append(Akcja("icacls.exe", "\"" + x[1] + "\" /setintegritylevel (OI)(CI)L")); } a.Append(Akcja("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"")); return Ram.ZadanieXml(a.ToString());
+        }
+        internal static int AdminPlan(string plik)
+        {
+            var w = File.ReadAllLines(plik, Encoding.UTF8).Select(x => x.Split('|')).ToList(); if (w.Count == 0 || w.Count > 14 || w.Any(x => x.Length != 3 || (x[0] + x[1]).IndexOfAny(new[] { '%', '"' }) >= 0 || !Path.IsPathRooted(x[0]) || FileX.IsReparse(x[0]) || !Directory.Exists(x[0]) || !Directory.Exists(x[1]))) return 2;
+            return Ram.UtworzZadanie(Zadanie, Xml(w));
+        }
+        internal static int AdminAnuluj() => Ram.Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"");
+    }
+}

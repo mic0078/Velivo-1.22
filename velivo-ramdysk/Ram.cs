@@ -31,7 +31,7 @@ namespace VelivoRamDysk
         static readonly string[] ChromiumWspolne = { "BrowserMetrics", "Crashpad", "GrShaderCache", "ShaderCache" };
         static readonly string[] Fox = { "cache2", "thumbnails", @"storage\temporary", "shader-cache", "jumpListCache", "minidumps" };   // startupCache zostaje na SSD - w RAM przeglądarka ustawiała dodatki od nowa przy każdym starcie
 
-        readonly IEkran ekran; readonly FileLog log = new FileLog(DziennikPlik, 1 << 20); readonly object zamek = new object(); readonly Queue<Action> praca = new Queue<Action>(); readonly AutoResetEvent budzik = new AutoResetEvent(false);
+        readonly IEkran ekran; internal readonly FileLog log = new FileLog(DziennikPlik, 1 << 20); readonly object zamek = new object(); readonly Queue<Action> praca = new Queue<Action>(); readonly AutoResetEvent budzik = new AutoResetEvent(false);
         internal readonly List<Przegladarka> Przegladarki = new List<Przegladarka>();
         internal volatile bool Wlaczony, ZPrzegladarkami, ZTemp, Gotowy, StaryDziala, MaloMiejsca, Zajety; internal volatile string Litera; internal long Wolne, Razem, WTemp;
         string tempByl, tmpByl; readonly Dictionary<string, string> linki = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // folder przeglądarki → folder w RAM
@@ -228,12 +228,18 @@ namespace VelivoRamDysk
         internal static int AdminUtworz(int gb, string litera)
         {
             if (!MaImDisk || gb < 1 || gb > 256 || litera.Length != 1 || !char.IsLetter(litera[0]) || Directory.Exists(litera + ":\\")) return 2;
-            string arg = "-a -t vm -s " + gb + "G -m " + litera + ": -p &quot;/fs:ntfs /v:RAMDISK /q /y&quot;", xml = Path.Combine(Path.GetTempPath(), "velivo-ram-" + Guid.NewGuid().ToString("N") + ".xml");
-            File.WriteAllText(xml, "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers><BootTrigger/></Triggers><Principals><Principal id=\"a\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT2M</ExecutionTimeLimit></Settings><Actions Context=\"a\"><Exec><Command>" + ImDisk + "</Command><Arguments>" + arg + "</Arguments></Exec></Actions></Task>", Encoding.Unicode);
-            try { int w = Uruchom("schtasks.exe", "/create /f /tn \"" + Zadanie + "\" /xml \"" + xml + "\""); return w != 0 ? w : Uruchom("schtasks.exe", "/run /tn \"" + Zadanie + "\""); } finally { File.Delete(xml); }
+            string arg = "-a -t vm -s " + gb + "G -m " + litera + ": -p &quot;/fs:ntfs /v:RAMDISK /q /y&quot;"; int w = UtworzZadanie(Zadanie, ZadanieXml("<Exec><Command>" + ImDisk + "</Command><Arguments>" + arg + "</Arguments></Exec>"));
+            return w != 0 ? w : Uruchom("schtasks.exe", "/run /tn \"" + Zadanie + "\"");
+        }
+        // zadanie systemowe przy starcie Windows, przed zalogowaniem
+        internal static string ZadanieXml(string akcje) => "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers><BootTrigger/></Triggers><Principals><Principal id=\"a\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT2M</ExecutionTimeLimit></Settings><Actions Context=\"a\">" + akcje + "</Actions></Task>";
+        internal static int UtworzZadanie(string nazwa, string tresc)
+        {
+            var xml = Path.Combine(Path.GetTempPath(), "velivo-zadanie-" + Guid.NewGuid().ToString("N") + ".xml"); File.WriteAllText(xml, tresc, Encoding.Unicode);
+            try { return Uruchom("schtasks.exe", "/create /f /tn \"" + nazwa + "\" /xml \"" + xml + "\""); } finally { File.Delete(xml); }
         }
         internal static int AdminUsun(string litera) { int w = Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\""); return litera.Length == 1 && Directory.Exists(litera + ":\\") ? Uruchom("imdisk.exe", "-D -m " + litera + ":") : w; }
-        static int Uruchom(string exe, string arg) { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), arg) { UseShellExecute = false, CreateNoWindow = true })) { if (p.WaitForExit(60000)) return p.ExitCode; p.Kill(); return 3; } }
+        internal static int Uruchom(string exe, string arg) { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), arg) { UseShellExecute = false, CreateNoWindow = true })) { if (p.WaitForExit(60000)) return p.ExitCode; p.Kill(); return 3; } }
         // z okna, poza jego wątkiem; null = udało się
         internal string DyskUtworz(int gb, string litera)
         {
@@ -246,10 +252,10 @@ namespace VelivoRamDysk
             var l = Litera ?? ZnajdzLitere(); if (linki.Count > 0 || tempByl != null) return Tr("Najpierw wyłącz RAM-dysk i zamknij przeglądarki."); var b = JakoAdmin("--dysk-usun " + (l ?? "-").Substring(0, 1)); if (b == null) using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo\RAM-dysk")) k.DeleteValue("dysk", false); return b;
         }
         internal void Odinstaluj() { Koniec(false); if (MojeZadanie()) DyskUsun(); }
-        static string JakoAdmin(string arg)
+        internal static string JakoAdmin(string arg)
         {
-            try { using (var p = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, arg) { UseShellExecute = true, Verb = "runas" })) { p.WaitForExit(90000); return p.HasExited && p.ExitCode == 0 ? null : Tr("ImDisk zgłosił błąd ") + (p.HasExited ? p.ExitCode.ToString() : "–"); } }
-            catch (System.ComponentModel.Win32Exception) { return Tr("Bez zgody Windows nie mogę zmienić dysku."); }
+            try { using (var p = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, arg) { UseShellExecute = true, Verb = "runas" })) { p.WaitForExit(90000); return p.HasExited && p.ExitCode == 0 ? null : Tr("Windows zgłosił błąd ") + (p.HasExited ? p.ExitCode.ToString() : "–"); } }
+            catch (System.ComponentModel.Win32Exception) { return Tr("Bez zgody administratora nie mogę tego zrobić."); }
         }
     }
 

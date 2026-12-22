@@ -116,7 +116,7 @@ namespace VelivoAsystent
 
         void Zbuduj()
         {
-            win = new Window { Title = "Velivo Asystent", Width = Math.Min(1280, SystemParameters.WorkArea.Width * 0.96), Height = Math.Min(720, SystemParameters.WorkArea.Height * 0.96), MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            win = new Window { Title = "Velivo Asystent", Width = Math.Min(1266, SystemParameters.WorkArea.Width * 0.96), Height = Math.Min(922, SystemParameters.WorkArea.Height * 0.96), MinWidth = 800, MinHeight = 450, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), WindowStartupLocation = WindowStartupLocation.CenterScreen };
             try { win.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(IkonaB().Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch (Exception) { }
             win.Closing += (s, e) => { if (zamknij) return; e.Cancel = true; ((Window)s).Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
             win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno

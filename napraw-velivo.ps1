@@ -7,7 +7,6 @@ $od = Get-Date
 $prog = @('Przegladarka', 'Klawiatura', 'Odtwarzacz')
 if (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Directory -Filter 'Velivo Serwer*' -ErrorAction SilentlyContinue) { $prog += 'Serwer' }
 $kopia = Test-Path "$env:LOCALAPPDATA\Programs\Velivo Kopia"   # Velivo Kopia tylko, gdy jest zainstalowana (stara sama robila kopie co tydzien)
-$VelivoWPakiecie = $true   # bez przebudowy calego Pakietu (231 MB) po kazdym programie - naprawa go nie potrzebuje
 Write-Host "1/3 Zamykam programy, ktore blokuja..." -ForegroundColor Cyan
 Get-Process VelivoKlawiatura, VelivoPrzegladarka -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Write-Host "2/3 Buduje (kilka minut)..." -ForegroundColor Cyan

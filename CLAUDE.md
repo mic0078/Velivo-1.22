@@ -163,7 +163,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 
 | Co | Polecenie |
 |---|---|
-| Jeden moduł (Kopia, Schowek, Centrum, Procesor, Monitor, Kursory, Firewall, Privacy, Echo Sync, Glucose, Asystent) | `.\zbuduj-<program>.ps1` – jedna wersja, do obu folderów (Asystent do `1.24`); potem sam przebudowuje oba pakiety (Glucose nie) |
+| Jeden moduł (Kopia, Schowek, Centrum, Procesor, Monitor, Kursory, Firewall, Privacy, Echo Sync, Glucose, Asystent) | `.\zbuduj-<program>.ps1` – jedna wersja, do obu folderów (Asystent do `1.24`) |
 | Odtwarzacz, Przeglądarka, Klawiatura, Serwer, Komunikator | `.\zbuduj.ps1 -Tylko <X> -WspolnyNet` (1.24); bez `-WspolnyNet` = 1.24-NET |
 | Audio Balance | `.\zbuduj-audiobalance.ps1 -WspolnyNet` (1.24); bez = 1.24-NET |
 | APK | `.\zbuduj-wszystko.ps1 -Przegladarka / -OdtwarzaczAndroid / -Klawiatura / -Komunikator / -SchowekAndroid / -Straznik` |
@@ -171,7 +171,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 | Całość | `.\zbuduj-komplet.ps1` (`-Sklep` – także Velivo Sonic i paczki do sklepu) |
 | Naprawa na każdy komputer | `Velivo-Napraw-Wszystko-1.24.exe` (`pakiet/installer-napraw.iss`), powstaje w budowie całości |
 
-* **Do testu po poprawce:** tylko zmieniony program, wersja 1.24 (+ jego APK, gdy zmienił się Android). **Po testach, do wydania:** obie wersje, najpierw 1.24, potem 1.24-NET. Całość tylko na wyraźne polecenie.
+* **Do testu po poprawce:** tylko zmieniony program, wersja 1.24 (+ jego APK, gdy zmienił się Android). **Po testach, do wydania:** obie wersje, najpierw 1.24, potem 1.24-NET. Całość tylko na wyraźne polecenie. Budowa jednego programu nie rusza pakietu – pakiet powstaje tylko w budowie całości albo `zbuduj-pakiet.ps1` (właściciel 2026-12-22).
 * Przed podaniem komendy sprawdzam w skrypcie, co powstanie i gdzie trafi. W odpowiedzi nazwy konkretnych instalatorów.
 * Gotowe pliki trafiają same do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania`: `1.24`, `1.24-NET`, `android`, `Velivo Sonic`, `Sklep\<Program>`. Mają tam być zawsze ostatnie wersje.
 * Komputery właściciela: NUCBOX i RYZENMIC – serwery, HP – serwer Jellyfin, laptop, CHUWI (zapas). Po zmianie piszę, co zainstalować na którym.

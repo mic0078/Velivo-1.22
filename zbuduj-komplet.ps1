@@ -8,7 +8,6 @@ $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 Set-Location $repo
 $start = Get-Date   # do wydań trafia tylko to, co powstało w tej budowie (właściciel 2026-12-22: „wszystko ma mieć dzisiejszą datę”)
-$VelivoWPakiecie = $true   # programy budowane tutaj nie przebudowują pakietu po każdym z nich - pakiety powstają raz, niżej
 $galaz = (git rev-parse --abbrev-ref HEAD).Trim()
 git pull origin $galaz
 function Krok($opis, $blok) {

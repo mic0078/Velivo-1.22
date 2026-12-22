@@ -16,7 +16,7 @@ JAK W STUDIU
 FULL AUTO – SAM DOBIERA USTAWIENIA
 Włączasz film, a Audio Balance sam słucha materiału i dobiera kompresor, ekspander i podbicie cichych nagrań:
 • dobrze nagrany film zostawia w spokoju,
-• głośnego lektora nad cichym tłem ścisza, a tło podciąga,
+• za ciche tło pod głosem podnosi – w starych filmach słychać muzykę i otoczenie, a głos zostaje na swoim poziomie,
 • wybuchy i krzyki ponad dialogiem przycisza,
 • bardzo cicho nagrany film podbija – ale tylko tyle, żeby nie podgłośnić szumu,
 • dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”.
@@ -54,7 +54,7 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 
 [What's new]
 (pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
-Nowe: Zapisane ustawienia – osobne dla każdego filmu, kanału TV i programu, wracają same, gdy znowu gra; okno z listą, szukaniem, sortowaniem i porównaniem, „⭐ Ustaw jako domyślne” jednym kliknięciem; bez własnych ustawień działa FULL AUTO. Nowe przyciski „↺ Domyślne” (zapisane zostają) i „↺ Reset”. Cel po instalacji −23 LUFS (EBU R128), kompresor RMS. Okna pamiętają położenie i wielkość. Dźwięk powiadomienia Windows nie przycisza już filmu ani muzyki.
+Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. Nowe ustawienia startowe: cel −18 LUFS i próg kompresora, który idzie za celem. Dokładniejszy wskaźnik zmiany głośności.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -103,7 +103,7 @@ LIKE A STUDIO
 FULL AUTO – SETS ITSELF UP
 Start a film and Audio Balance listens to the material and chooses the compressor, expander and quiet-recording boost by itself:
 • a well-mixed film is left alone,
-• a loud narrator over a quiet background is brought down and the background brought up,
+• a background that is too quiet under the voice is raised – in old films you hear the music and surroundings while the voice stays at its level,
 • explosions and shouting above the dialogue are tamed,
 • a very quietly recorded film is boosted – but only as far as the noise allows,
 • a Windows notification sound passes through untouched – the film does not duck at every “ding”.
@@ -141,7 +141,7 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 
 [What's new]
 (first submission – leave empty; for an update paste:)
-New: Saved settings – separate for every film, TV channel and program, restored automatically when it plays again; a window with list, search, sorting and comparison, "⭐ Set as default" in one click; without its own settings FULL AUTO takes over. New "↺ Defaults" (saved settings stay) and "↺ Reset" buttons. Default target after install −23 LUFS (EBU R128), RMS compressor. Windows remember their position and size. A Windows notification sound no longer ducks your film or music.
+New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. New default settings: −18 LUFS target and a compressor threshold that follows the target. More accurate loudness change meter.
 
 [Product features]
 Even loudness for all Windows sound

@@ -217,7 +217,8 @@ namespace VelivoAsystent
                     var c = gl == null || Slowo.Ton(gl) < 0.25 ? null : Slowo.Cechy(gl); if (c == null) { Dziennik("słucham: cisza"); Uslyszal?.Invoke(""); return; }
                     var sw = System.Diagnostics.Stopwatch.StartNew(); var z = Sluch.Rozpoznaj(c, out double d, out var drugi); var inv = System.Globalization.CultureInfo.InvariantCulture;
                     Dziennik("słucham: " + (z != null ? "„" + z.Tekst + "”" : "nie znam") + ", " + (gl.Length / (double)Slowo.Hz).ToString("0.0", inv) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", inv)) + " / " + Sluch.Prog.ToString("0.00", inv) + (drugi != null ? ", drugie: „" + drugi.Tekst + "”" : "") + ", " + sw.ElapsedMilliseconds + " ms");
-                    if (z != null) Uslyszal?.Invoke(z.Tekst); else NieZnam?.Invoke(c);
+                    if (z == null) { Nauka.Nieznane(d); NieZnam?.Invoke(c); return; }
+                    if (z.Tekst != "źle" && z.Tekst != "wrong") Nauka.Uslyszane(z, c, d); Uslyszal?.Invoke(z.Tekst);
                 }
                 catch (Exception ex) { Dziennik("słucham: " + ex.Message); }
             });

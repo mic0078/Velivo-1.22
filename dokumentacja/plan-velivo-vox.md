@@ -39,3 +39,13 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 **C. Pamięć.** „zapamiętaj, że…”, „co wiesz o…”, „zapomnij…”; krótka historia rozmów (data, temat, zdanie) z wyszukiwaniem po słowach i dacie: „to urządzenie, o którym wczoraj mówiliśmy”. Nowa informacja zastępuje starą. Zaszyfrowane kontem Windows, lista do przeglądania i usuwania.
 **D. Nauka tylko z zatwierdzonych danych.** Sieć uczy się z poleceń potwierdzonych, nie z przypadkowych słów; przed podmianą sprawdzian na stałych zdaniach – gorsza wersja nie wchodzi, poprzednia zostaje.
 **Nie do zrobienia własnym małym silnikiem:** zamiana dowolnej polskiej mowy na tekst (takie modele uczy się na tysiącach godzin nagrań). Vox może z czasem przejąć stałe polecenia, nie wszystkie zdania.
+
+## Stan i dalsza kolejność (2026-12-22)
+
+1. Nauka głosu i pamięć poprawek – zbudowane (`Nauka.cs`, `Skarbiec.cs`), niesprawdzone na Windows.
+2. Samodzielność bez myszy i klawiatury.
+3. Prosta pamięć („zapamiętaj, że…”).
+4. Kontekst („a teraz ciszej”).
+5. Własne nazwy: programy, kontakty i słownik klawiatury Velivo.
+
+Prostota okna zostaje bez zmian.

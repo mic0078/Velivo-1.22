@@ -189,13 +189,14 @@ namespace VelivoAsystent
         DispatcherTimer odliczanie;
 
         // 🆘 prośba o pomoc: 5 s na odwołanie (Esc albo „stop”), potem wiadomość przez Komunikator z godziną i - gdy jest - glukozą
+        static bool SosDzwoni => Ust("pomoc-dzwon") != "0";   // po wiadomości od razu rozmowa z tą samą osobą (domyślnie tak)
         void Pomoc()
         {
             var id = Ust("pomoc-id"); var kto = Ust("pomoc-nazwa");
             if (id == null) { WybierzPomoc(Pomoc); return; }
             if (odliczanie != null) return;
             int s = 5;
-            Dymek(T("Za 5 sekund wyślę prośbę o pomoc do: ") + kto + T(". Esc – odwołaj."), false, true);
+            Dymek((SosDzwoni ? T("Za 5 sekund wyślę prośbę o pomoc i zadzwonię do: ") : T("Za 5 sekund wyślę prośbę o pomoc do: ")) + kto + T(". Esc – odwołaj."), false, true);
             odliczanie = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             odliczanie.Tick += (a, e) =>
             {
@@ -206,7 +207,9 @@ namespace VelivoAsystent
                 System.Threading.Tasks.Task.Run(() =>   // wysyłka poza oknem - Komunikator, który nie odpowiada, nie zamraża Asystenta na 8 s
                 {
                     var wynik = Api("/api/wyslij?do=" + Uri.EscapeDataString(id) + "&tekst=" + Uri.EscapeDataString(tekst), out var blad);
-                    Dispatcher.BeginInvoke(new Action(() => Dymek(wynik != null ? T("✓ Wysłano prośbę o pomoc do: ") + kto + "." : T("Nie udało się wysłać prośby o pomoc: ") + blad, false, true)));
+                    string dz = null, bladD = null; bool dzwoni = SosDzwoni; if (dzwoni) dz = Api("/api/dzwon?do=" + Uri.EscapeDataString(id), out bladD);   // dzwoni także wtedy, gdy wiadomość nie poszła
+                    Dispatcher.BeginInvoke(new Action(() => Dymek((wynik != null ? T("✓ Wysłano prośbę o pomoc do: ") + kto + "." : T("Nie udało się wysłać prośby o pomoc: ") + blad + ".")
+                        + (!dzwoni ? "" : " " + (dz != null ? T("Dzwonię do: ") + kto + "." : T("Nie udało się zadzwonić: ") + bladD + ".")), false, true)));
                 });
             };
             odliczanie.Start();

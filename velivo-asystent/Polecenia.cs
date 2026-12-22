@@ -17,7 +17,7 @@ namespace VelivoAsystent
     partial class App
     {
         Border poswiata; TextBlock stanMik; StackPanel paski, dymki; ScrollViewer dymkiSv; string info;
-        SpeechSynthesizer glos;
+        SpeechSynthesizer glos; System.Windows.Threading.DispatcherTimer nauka;
 
         void MowaPodlacz()
         {
@@ -26,6 +26,7 @@ namespace VelivoAsystent
             Mowa.Uslyszal += t => Dispatcher.BeginInvoke(new Action(() => { if (t.Length > 0) nieznaneProb = 0; Wykonaj(t); }));
             Mowa.NieZnam += c => Dispatcher.BeginInvoke(new Action(() => Nieznane(c)));
             NauczVox();
+            nauka = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) }; nauka.Tick += (s, e) => { Nauka.PoCzasie(); if (DateTime.Now.Second < 10) Nauka.Zapisz(); }; nauka.Start(); Exit += (s, e) => Nauka.Zapisz();   // 🧠 nauka z potwierdzonych poleceń
             Mowa.Wtracono += () => Dispatcher.BeginInvoke(new Action(() =>   // właściciel 2026-12-22: „kiedy ja się odzywam i ona słyszy mój głos, przerywa”
             {
                 Glos.Stop(); glos?.SpeakAsyncCancelAll();
@@ -208,7 +209,7 @@ namespace VelivoAsystent
             if (wybor != null && Wybrane(pelny)) return;
             var w = Vox.Polecenie(pelny);
             Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + (w.Pytaj ? " (niepewne)" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
-            if (w == null || !w.Pewne || cicho && (w.Pytaj && !Mowa.SlowoBliskie || pelny.Split(' ').Length > 12)) { nieznane = true; if (cicho && !Mowa.SlowoBliskie) { Mowa.SlowoPomylka(); return; } Niezrozumiale(pelny, cicho); return; }
+            if (w == null || !w.Pewne || cicho && (w.Pytaj && !Mowa.SlowoBliskie || pelny.Split(' ').Length > 12)) { nieznane = true; if (cicho) Nauka.Wycofaj(); if (cicho && !Mowa.SlowoBliskie) { Mowa.SlowoPomylka(); return; } Niezrozumiale(pelny, cicho); return; }
             if (cicho) Mowa.SlowoPewne();
             if (w.Akcja != "schowaj") { Otworz(); Dymek(fraza, true, false); }
             if (w.Akcja != "zle") ostatniaFraza = fraza;
@@ -262,7 +263,8 @@ namespace VelivoAsystent
                 case "odwolaj": if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, false); break;
                 case "dziekuje": Mow(T("Proszę bardzo.")); break;
                 case "pomoc": Pomoc(); break;   // 5 s na odwołanie
-                case "zle": if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe
+                case "zle": if (Nauka.Wycofaj() is (string slyszal, float[][] nagr, double odl)) { NapiszZdanie(nagr, slyszal, odl); break; }   // źle usłyszane czy źle zrozumiane - rozstrzyga to, co wybierzesz
+                    if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe
                 case "wylacz":
                     Mow(T("Wyłączyć komputer? Potwierdź w okienku."));
                     if (MessageBox.Show(win, T("Wyłączyć komputer teraz?"), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)

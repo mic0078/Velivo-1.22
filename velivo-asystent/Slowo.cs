@@ -163,7 +163,7 @@ namespace VelivoAsystent
         internal List<float[][]> Wzory = new List<float[][]>();
         internal double Prog;
         const int Max = 8;
-        internal Wzor(string nazwa, int min) { plik = Path.Combine(Mowa.Folder, nazwa); nagran = min; this.min = Math.Min(min, 3); }
+        internal Wzor(string nazwa, int min) { plik = nazwa; nagran = min; this.min = Math.Min(min, 3); }
         internal bool Gotowe => Wzory.Count >= min && Prog > 0;
 
         // budzi tylko, gdy dźwięk ma długość podobną do nagrań (0,7–1,5 ×) i pasuje do co najmniej 2 z nich (jedno przypadkowe podobieństwo nie wystarcza)
@@ -219,18 +219,26 @@ namespace VelivoAsystent
             Wzory = n; Prog = ProgZ(n); Zapisz();
         }
 
-        internal void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(plik); } catch (Exception) { } }
+        // pełny zestaw: wypada nagranie najmniej podobne do pozostałych (przypadkowe), nie najstarsze - dobre nagranie z nauki zostaje
+        internal void DodajNajlepsze(float[][] c, int ile)
+        {
+            var n = new List<float[][]>(Wzory) { c };
+            while (n.Count > ile) n.Remove(n.OrderByDescending(a => n.Where(b => b != a).Average(b => Math.Min(99, Slowo.Dtw(a, b)))).First());
+            Wzory = n; Prog = ProgZ(n); Zapisz();
+        }
+
+        internal void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; Skarbiec.Usun(plik); }
 
         void Zapisz()
         {
             try
             {
-                Directory.CreateDirectory(Mowa.Folder);
-                using (var w = new BinaryWriter(File.Create(plik)))
+                var m = new MemoryStream(); using (var w = new BinaryWriter(m))
                 {
                     w.Write(3); w.Write(Prog); w.Write(Wzory.Count);
                     foreach (var z in Wzory) { w.Write(z.Length); foreach (var f in z) foreach (var v in f) w.Write(v); var c = Slowo.Czyj(z); w.Write(c != null); if (c != null) { w.Write(c.F0); foreach (var v in c.Barwa) w.Write(v); } }
                 }
+                Skarbiec.Zapisz(plik, m.ToArray());
             }
             catch (Exception) { }
         }
@@ -239,8 +247,8 @@ namespace VelivoAsystent
         {
             try
             {
-                if (!File.Exists(plik)) return;
-                using (var r = new BinaryReader(File.OpenRead(plik)))
+                var d = Skarbiec.Czytaj(plik); if (d == null) return;
+                using (var r = new BinaryReader(new MemoryStream(d)))
                 {
                     int wer = r.ReadInt32(); if (wer < 1 || wer > 3) return;
                     r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();

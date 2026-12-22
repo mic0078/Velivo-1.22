@@ -201,37 +201,53 @@ namespace VelivoAsystent
         }
 
         // ⚙ ustawienia: wiersz = nazwa po lewej, wybór po prawej (makieta-velivo-asystent-prosty.html); klik w wiersz zmienia
-        void Ustawienia()
+        static string TakNie(bool b) => b ? "✓ " + T("Tak") : T("Nie");
+
+        // wiersz ustawień: nazwa z lewej, wybór z prawej, cały wiersz do kliknięcia
+        static TextBlock Wiersz(Panel gdzie, string nazwa, string wartosc, Action akcja, bool wazny = false)
         {
-            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 20 };
-            var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 20) };
-            sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-            sp.Children.Add(new TextBlock { Text = T("Kliknij wiersz, aby zmienić."), FontSize = 16, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 12) });
-            string TakNie(bool b) => b ? "✓ " + T("Tak") : T("Nie");
-            TextBlock Wiersz(string nazwa, string wartosc, Action akcja)
-            {
-                var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(new TextBlock { Text = nazwa, VerticalAlignment = VerticalAlignment.Center });
-                var w = new TextBlock { Text = wartosc, VerticalAlignment = VerticalAlignment.Center };
-                var pig = new Border { Child = w, Background = Velivo.VelivoTlo.K(0x33, 0xFF, 0xFF, 0xFF), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 6, 16, 6) };
-                Grid.SetColumn(pig, 1); g.Children.Add(pig);
-                var b = Szeroki("", akcja); b.Content = g; b.Height = 54; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Padding = new Thickness(20, 0, 14, 0); b.Margin = new Thickness(0, 0, 0, 8);
-                sp.Children.Add(b); return w;
-            }
-            TextBlock auto = null, wtle = null;
-            auto = Wiersz(T("Uruchamiaj z Windows"), TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)), () => { PrzelaczAutostart(); Napisy(); auto.Text = TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)); });
-            wtle = Wiersz(T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
-            Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); NaukaGlosu(true); });
-            Wiersz(T("Naucz mnie Twojego głosu – zdania"), Sluch.Znane + " / " + Sluch.Zdania.Count + "  🎙 " + T("Dalej"), () => { o.Close(); NaukaGlosu(false); });
-            Wiersz(T("Zdania, które słyszę"), T("Lista i własne") + " ▾", () => { o.Close(); ListaZdan(); });
-            Wiersz(T("Moje polecenia (nauczone)"), Moich().Count + " ▾", () => { o.Close(); MojePolecenia(); });
-            Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
-            Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
-            Wiersz(T("Pomoc SOS wysyłam do"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); });
-            Wiersz(T("Język"), (En ? "English" : "Polski") + " ▾", () => { o.Close(); ZmienJezyk(); });
-            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
-            o.ShowDialog();
+            var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(new TextBlock { Text = nazwa, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, FontWeight = wazny ? FontWeights.SemiBold : FontWeights.Normal });
+            var w = new TextBlock { Text = wartosc, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210 };
+            var pig = new Border { Child = w, Background = wazny ? Velivo.VelivoTlo.K(0xFF, 0xC9, 0x2A, 0x3A) : Velivo.VelivoTlo.K(0x33, 0xFF, 0xFF, 0xFF), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(pig, 1); g.Children.Add(pig);
+            var b = Szeroki("", akcja); b.Content = g; b.Height = 72; b.FontSize = 19; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Padding = new Thickness(8, 0, 4, 0); b.Margin = new Thickness(0, 0, 12, 10); b.ToolTip = nazwa + ": " + wartosc;
+            gdzie.Children.Add(b); return w;
         }
+
+        // okno z wierszami w dwóch kolumnach - wszystko widać naraz (właściciel 2026-12-22: dolne wiersze, w tym SOS, były ucięte)
+        Window OknoWierszy(string tytul, string opis, Action<Panel, Window> wiersze)
+        {
+            var o = new Window { Title = tytul, Owner = win, Width = 1120, Height = 630, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 20 };
+            var sp = new StackPanel { Margin = new Thickness(30, 22, 18, 16) };
+            sp.Children.Add(new TextBlock { Text = tytul, FontSize = 28, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = opis, FontSize = 17, Opacity = 0.8, Margin = new Thickness(0, 2, 0, 16) });
+            var k = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; sp.Children.Add(k); wiersze(k, o);
+            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
+            return o;
+        }
+
+        void Ustawienia() => OknoWierszy(T("⚙ Ustawienia"), T("Kliknij wiersz, aby zmienić."), (k, o) =>
+        {
+            TextBlock auto = null, wtle = null, dzwon = null;
+            Wiersz(k, "🆘  " + T("Pomoc SOS – do kogo"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); }, true);
+            dzwon = Wiersz(k, "📞  " + T("Pomoc SOS – także dzwoń"), TakNie(SosDzwoni), () => { Ust("pomoc-dzwon", SosDzwoni ? "0" : "1"); dzwon.Text = TakNie(SosDzwoni); }, true);
+            Wiersz(k, "🎙  " + T("Mój głos i nauka"), Sluch.Znane + " / " + Sluch.Zdania.Count + " ▾", () => { o.Close(); MojGlos(); });
+            wtle = Wiersz(k, "👂  " + T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
+            Wiersz(k, "🗣  " + T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
+            Wiersz(k, "📧  " + T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
+            auto = Wiersz(k, "🚀  " + T("Uruchamiaj z Windows"), TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)), () => { PrzelaczAutostart(); Napisy(); auto.Text = TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)); });
+            Wiersz(k, "🌐  " + T("Język"), (En ? "English" : "Polski") + " ▾", () => { o.Close(); ZmienJezyk(); });
+        }).ShowDialog();
+
+        void MojGlos() => OknoWierszy("🎙 " + T("Mój głos i nauka"), T("Uczę się tylko Twojego głosu. Wszystko zostaje na tym komputerze."), (k, o) =>
+        {
+            Wiersz(k, T("Naucz słowo „Velivo” (Twój głos)"), (Slowo.Gotowe ? "✓ " : "") + T("Zacznij"), () => { o.Close(); NaukaGlosu(true); });
+            Wiersz(k, T("Naucz mnie zdań"), Sluch.Znane + " / " + Sluch.Zdania.Count, () => { o.Close(); NaukaGlosu(false); });
+            Wiersz(k, T("Zdania, które słyszę"), T("Lista i własne") + " ▾", () => { o.Close(); ListaZdan(); });
+            Wiersz(k, T("Moja nauka"), T("Postęp") + " ▾", () => { o.Close(); MojaNauka(); });
+            Wiersz(k, T("Moje polecenia (nauczone)"), Moich().Count + " ▾", () => { o.Close(); MojePolecenia(); });
+        }).ShowDialog();
 
         static string Program(string pid)
         {
@@ -271,8 +287,8 @@ namespace VelivoAsystent
             b.SetValue(Border.BorderThicknessProperty, new Thickness(3));
             b.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
             b.SetValue(Border.BackgroundProperty, Velivo.VelivoTlo.K(0x99, 0x22, 0x26, 0x34));
-            b.SetValue(Border.PaddingProperty, new Thickness(10));
-            var c = new FrameworkElementFactory(typeof(ContentPresenter)); c.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center); c.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            b.SetValue(Border.PaddingProperty, new Thickness(10, 3, 10, 3));   // w pionie mało - duży tekst nie może być ucięty
+            var c = new FrameworkElementFactory(typeof(ContentPresenter)); c.SetValue(ContentPresenter.HorizontalAlignmentProperty, new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty)); c.SetValue(FrameworkElement.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty)); c.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
             b.AppendChild(c); t.VisualTree = b;
             var h = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; h.Setters.Add(new Setter(Border.BackgroundProperty, Velivo.VelivoTlo.K(0xCC, 0x3A, 0x34, 0x5C), "b")); t.Triggers.Add(h);
             var f = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true }; f.Setters.Add(new Setter(Border.BorderBrushProperty, Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D), "b")); t.Triggers.Add(f);

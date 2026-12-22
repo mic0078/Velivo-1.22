@@ -17,7 +17,7 @@ namespace VelivoAsystent
     partial class App
     {
         sealed class Moje { public string Fraza { get; set; } public string Polecenie { get; set; } public int Id { get; set; } }
-        static string PlikMoich => Path.Combine(Mowa.Folder, "moje-polecenia.json");
+        static string PlikMoich => "moje-polecenia.json";
         List<Moje> moje;
         string uczenie;   // czeka na odpowiedź „Co mam zrobić?”
         bool nieznane;   // Wykonaj nie rozpoznał polecenia (ustawiane na końcu Wykonaj)
@@ -25,12 +25,12 @@ namespace VelivoAsystent
         List<Moje> Moich()
         {
             if (moje != null) return moje;
-            try { moje = File.Exists(PlikMoich) ? new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<List<Moje>>(File.ReadAllText(PlikMoich)) : null; } catch (Exception ex) { Mowa.Dziennik("moje polecenia: " + ex.Message); }
+            try { moje = Skarbiec.Czytaj(PlikMoich) is byte[] b ? new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<List<Moje>>(System.Text.Encoding.UTF8.GetString(b)) : null; } catch (Exception ex) { Mowa.Dziennik("moje polecenia: " + ex.Message); }
             moje = moje ?? new List<Moje>();
             return moje;
         }
 
-        void ZapiszMoje() { try { Directory.CreateDirectory(Mowa.Folder); File.WriteAllText(PlikMoich, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(moje)); } catch (Exception ex) { Mowa.Dziennik("moje polecenia: " + ex.Message); } }
+        void ZapiszMoje() => Skarbiec.Zapisz(PlikMoich, System.Text.Encoding.UTF8.GetBytes(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(moje)));
 
         // zamiana moich słów na polecenie: najpierw słowa (≥ 0,85 podobieństwa, ten sam kierunek: zamknij ≠ otwórz)
         string MojePolecenie(string tekst)

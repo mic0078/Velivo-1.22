@@ -59,12 +59,23 @@ namespace VelivoAsystent
             bool pewne = wyn[0].s >= 0.6;   // poniżej - model mowy mógł zapisać tytuł inaczej: pokazuje najbliższe do wyboru
             if (pewne && (wyn.Count == 1 || (wyn[0].s >= 0.95 && wyn[0].s - wyn[1].s >= 0.04))) { Graj(wyn[0].t, wyn[0].n); return; }
             wybor = wyn.Take(pewne ? 6 : 4).Select(x => (x.t, x.n)).ToList();
+            PokazWybor((pewne ? "" : T("Usłyszałem: ") + q + ". ") + T("Który? Kliknij albo powiedz numer lub nazwę:"), pewne ? T("Znalazłem kilka. Który?") : T("Nie mam pewności. Czy chodziło o: "));
+        }
+
+        // lista do wyboru (filmy, kanały, osoby): duże wiersze do kliknięcia, przeczytana na głos; potem Asystent sam słucha odpowiedzi - bez „Velivo” i bez klikania
+        int wyborProb;
+        void PokazWybor(string naglowek, string naGlos)
+        {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = (pewne ? "" : T("Usłyszałem: ") + q + ". ") + T("Który? Kliknij albo powiedz numer:"), TextWrapping = TextWrapping.Wrap, FontSize = 18, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
-            for (int i = 0; i < wybor.Count; i++) { var x = wybor[i]; var b = Szeroki((i + 1) + ". " + (x.t == "tv" ? "📺 " : "🎬 ") + x.n, () => { wybor = null; Graj(x.t, x.n); }); b.Height = 44; sp.Children.Add(b); }
-            dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });
-            dymkiSv?.ScrollToEnd();
-            Powiedz((pewne ? T("Znalazłem kilka. ") : T("Nie mam pewności. Czy chodziło o: ")) + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + ". " + T("Który?"));
+            sp.Children.Add(new TextBlock { Text = naglowek, TextWrapping = TextWrapping.Wrap, FontSize = 20, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 10) });
+            for (int i = 0; i < wybor.Count; i++)
+            {
+                var x = wybor[i]; var b = Szeroki("", () => { wybor = null; pytanie = null; Mowa.Stop(); DyktujKoniec(); Graj(x.t, x.n); }); b.FontSize = 20; b.Height = 54; b.Margin = new Thickness(0, 0, 0, 6); b.Padding = new Thickness(14, 0, 14, 0);
+                b.Content = new TextBlock { Text = (i + 1) + ".  " + (x.t == "tv" ? "📺 " : x.t.StartsWith("osoba:") ? "👤 " : "🎬 ") + x.n, TextTrimming = TextTrimming.CharacterEllipsis }; sp.Children.Add(b);
+            }
+            dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });
+            dymkiSv?.ScrollToEnd(); wyborProb = 0;
+            Powiedz(naGlos + " " + string.Join(". ", wybor.Select((x, i) => (i + 1) + ". " + x.n)) + "."); SluchajPo("wybor", 40);
         }
 
         void Graj(string t, string n)
@@ -160,14 +171,16 @@ namespace VelivoAsystent
         }
 
         // numer z listy wyboru: „dwa”, „drugi”, „2”
-        bool WybierzNumer(string t)
+        // odpowiedź na listę; inne wyraźne polecenie („zamknij”, „jaki mam cukier”) = lista nieważna, wykonywane jest ono
+        bool Wybrane(string t)
         {
-            if (wybor == null) return false;
-            var slowa = new[] { new[] { "jeden", "pierwszy", "one", "first", "1" }, new[] { "dwa", "drugi", "two", "second", "2" }, new[] { "trzy", "trzeci", "three", "third", "3" }, new[] { "cztery", "czwarty", "four", "fourth", "4" }, new[] { "pięć", "piąty", "five", "fifth", "5" }, new[] { "sześć", "szósty", "six", "sixth", "6" } };
-            var w = t.ToLowerInvariant().Split(' ');
-            for (int i = 0; i < slowa.Length && i < wybor.Count; i++)
-                if (w.Any(x => slowa[i].Contains(x))) { var x = wybor[i]; wybor = null; Graj(x.t, x.n); return true; }
-            return false;
+            var l = wybor; if (l == null) return false;
+            int k = Vox.Ktory(t, l.Select(x => x.n).ToList()); Mowa.Dziennik("wybór z listy: „" + t + "” → " + (k >= 0 ? l[k].n : k == -2 ? "żaden" : "?"));
+            if (k >= 0) { wybor = null; Graj(l[k].t, l[k].n); return true; }
+            if (k == -2) { wybor = null; Dymek(T("Dobrze."), false, true); return true; }
+            var w = Vox.Polecenie(t); if (w != null && w.Pewne && !w.Pytaj) { wybor = null; return false; }
+            if (++wyborProb < 3) { Dymek(T("Nie zrozumiałem. Powiedz numer, na przykład: pierwszy, albo nazwę."), false, true); SluchajPo("wybor", 40); } else wybor = null;
+            return true;
         }
     }
 }

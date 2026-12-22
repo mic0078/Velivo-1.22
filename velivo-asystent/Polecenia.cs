@@ -25,7 +25,7 @@ namespace VelivoAsystent
             Mowa.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
             Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => { try { Wykonaj(t, p); } finally { DyktujKoniec(); } }));
-            DyktowanieStart();
+            DyktowanieStart(); NauczVox();
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
@@ -187,6 +187,7 @@ namespace VelivoAsystent
             if (!cicho) Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
+        (Vox.Wynik w, string fraza)? niepewne;
         string ostatniaFraza;   // do poprawki „źle, nie o to chodziło”
 
         // najpierw odpowiedź na pytanie, potem nauczone, potem silnik Velivo Vox (Vox.cs) - jedno miejsce, które rozumie zdania
@@ -200,13 +201,14 @@ namespace VelivoAsystent
             if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
             var fraza = pelny;
             if (MojePolecenie(pelny, Mowa.OstatnieCechy) is string moj) t = pelny = moj;   // 🧠 nauczone przez Ciebie wygrywa
-            if (WybierzNumer(t)) return;
+            if (wybor != null && Wybrane(pelny)) return;
             var w = Vox.Polecenie(pelny); if (t != pelny) { var w2 = Vox.Polecenie(t); if (w2 != null && (w == null || w2.Ile > w.Ile + 0.1)) w = w2; }   // bez internetu: słowa poleceń albo pełny zapis - co pewniejsze
-            Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
-            if (w == null || w.Ile < Vox.Prog) { nieznane = true; Niezrozumiale(pelny, cicho); return; }
+            Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + (w.Pytaj ? " (niepewne)" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (w == null || !w.Pewne || cicho && w.Pytaj && !Mowa.SlowoBliskie) { nieznane = true; Niezrozumiale(pelny, cicho); return; }
             if (cicho) Mowa.SlowoPewne();
             if (w.Akcja != "schowaj") { Otworz(); Dymek(fraza, true, false); }
             if (w.Akcja != "zle") ostatniaFraza = fraza;
+            if (w.Pytaj && uczenie == null) { niepewne = (w, fraza); Zapytaj(T("Czy chodziło o: ") + Vox.Slowami(w) + "?", "czy"); return; }   // AI nie jest pewna - pyta, zamiast zgadywać
             Czynnosc(w, pelny);
         }
 
@@ -328,9 +330,14 @@ namespace VelivoAsystent
         string pytanie;
         void Zapytaj(string tekst, string rodzaj)
         {
-            pytanie = rodzaj; Dymek(tekst, false, true);
+            Dymek(tekst, false, true); SluchajPo(rodzaj, 15);
+        }
+
+        void SluchajPo(string rodzaj, int najwyzej)
+        {
+            pytanie = rodzaj;
             var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-            z.Tick += (s, e) => { if (Mowi && (DateTime.UtcNow - start).TotalSeconds < 15) return; z.Stop(); if (pytanie == rodzaj) Mowa.Sluchaj(); };   // słucha dopiero po przeczytaniu pytania
+            z.Tick += (s, e) => { if (Mowi && (DateTime.UtcNow - start).TotalSeconds < najwyzej) return; z.Stop(); if (pytanie == rodzaj) Mowa.Sluchaj(); };   // słucha dopiero po przeczytaniu pytania
             z.Start();
         }
 
@@ -338,6 +345,15 @@ namespace VelivoAsystent
         {
             var p = pytanie; if (p == null) return false;
             pytanie = null;
+            if (p == "wybor") { if (string.IsNullOrWhiteSpace(t) && string.IsNullOrWhiteSpace(pelny)) return true; return Wybrane(string.IsNullOrWhiteSpace(pelny) ? t : pelny); }   // cisza - lista zostaje do kliknięcia
+            if (p == "czy")   // „Czy chodziło o…?”: tak = wykonuje i pamięta na stałe; nie = „Co mam zrobić?”; coś innego = nowe polecenie
+            {
+                var o = " " + Velivo.Dopasowanie.Norm(t + " " + pelny) + " "; var c = niepewne; if (c == null) return false;
+                if (Regex.IsMatch(o, " (tak|dokladnie|zgadza|owszem|jasne|yes|yeah|right) ")) { niepewne = null; Zapamietaj(c.Value.fraza, Vox.Slowami(c.Value.w), null); Czynnosc(c.Value.w, c.Value.fraza); return true; }
+                if (o.Trim() == "" ) return true;
+                if (o.Trim() == "nie" || o.Trim() == "no" || o.Trim() == "nie nie") { UczPolecenia(c.Value.fraza, null); return true; }
+                return false;
+            }
             if (p == "naucz") { NauczOdpowiedz(t, pelny); return true; }
             if (p == "jezyk")   // pierwsze uruchomienie: język głosem, pytanie w obu językach
             {

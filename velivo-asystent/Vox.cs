@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace VelivoAsystent
 {
@@ -13,8 +14,9 @@ namespace VelivoAsystent
     // Niewyraźne słowo → najbliższe po brzmieniu słowo poleceń (seplenienie: sz=s, cz=c, r=l, w=f); nazwy zostają tak, jak je usłyszano.
     static class Vox
     {
-        internal sealed class Wynik { public string Akcja, X; public double Ile; public bool Brak; }
-        internal const double Prog = 0.52;
+        internal sealed class Wynik { public string Akcja, X; public double Ile; public bool Brak, Stala, Pewne, Pytaj; }
+        internal const double Prog = 0.52;   // same przykłady (zanim AI się nauczy)
+        const double WagaRegul = 0.35; internal const double ProgAi = 0.2, ProgPewny = 0.55;   // między nimi: „Czy chodziło o…?” zamiast zgadywania
 
         // czynność: przykłady; „_” = tu jest nazwa, „?” = nazwy brakuje (zapytaj), „=x” na początku = nazwa wynika ze zdania
         const string Pl = @"
@@ -186,7 +188,7 @@ dziekuje: thank you|thanks";
             lock (blok)
             {
                 if (zdania != null && ang == Jezyk.En) return;
-                ang = Jezyk.En; polecen = new HashSet<string>(); waga = new Dictionary<string, double>(); lock (pamiec) pamiec.Clear();
+                ang = Jezyk.En; Ai = null; polecen = new HashSet<string>(); waga = new Dictionary<string, double>(); lock (pamiec) pamiec.Clear();
                 var l = new List<Zdanie>();
                 foreach (var w in (ang ? Ang : Pl).Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
                 {
@@ -224,12 +226,99 @@ dziekuje: thank you|thanks";
             return string.Join(" ", l);
         }
 
+        // 🧠 nauka własnej AI: przykłady poleceń, zdania codzienne i zdania użytkownika; nazwy wstawiane różne, część słów opuszczana i przekręcana - jak w prawdziwej mowie
+        static readonly string[] Nazwy = "polsat|tvn|tvp1|eurosport|discovery|tvn turbo|potop|titanic|sami swoi|ranczo|rejs|vabank|onet|allegro|facebook|youtube|bank|worda|excela|painta|spotify|skype|faktury|umowy|wakacje|mamy|anny|tomka|syna|córki|brata|pana jana|przepis na zupę|apteka|dentysta|chleb|przeglądarki|notatnika|kalkulatora".Split('|');
+        static readonly string[] Wtracenia = "proszę|mi|weź|no|teraz|może|to|dobra|czy możesz|chciałbym".Split('|');
+        static VoxAi[] NowaAi(List<(string zdanie, string akcja)> moje)
+        {
+            Przygotuj(); var l = new List<(string, IList<string>, float)>();
+            foreach (var w in ((ang ? Ang : Pl) + (ang ? VoxNauka.Ang : VoxNauka.Pl)).Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int d = w.IndexOf(':'); foreach (var z0 in w.Substring(d + 1).Split('|')) { var z = z0.Trim().TrimEnd('?').Trim(); if (z[0] == '=') z = z.Substring(z.IndexOf(' ') + 1); l.Add((w.Substring(0, d), z.Split(' '), 1f)); }
+            }
+            foreach (var m in moje) l.Add((m.akcja, Slowa(m.zdanie), 3f));
+            var sn = new Dictionary<string, HashSet<string>>(); foreach (var z in l) { if (!sn.TryGetValue(z.Item1, out var hs)) sn[z.Item1] = hs = new HashSet<string>(); if (z.Item3 == 1f) foreach (var s in z.Item2) hs.Add(Bez(s)); }
+            slowaNauki = sn;
+            var ai = Enumerable.Range(1, 3).Select(n => new VoxAi(l.Select(x => x.Item1), n * 7)).ToArray();   // trzy sieci uczone inaczej głosują razem - jedna myli się częściej
+            var watki = ai.Select(n => new System.Threading.Thread(() => n.Ucz(l, 40, 0.12f, (sl, los) =>
+            {
+                var o = new List<string>();
+                foreach (var s in sl)
+                {
+                    if (s == "_") { o.AddRange(Nazwy[los.Next(Nazwy.Length)].Split(' ')); continue; }
+                    if (sl.Count > 2 && los.Next(12) == 0) continue; if (!ang && los.Next(14) == 0) o.AddRange(Wtracenia[los.Next(Wtracenia.Length)].Split(' '));
+                    o.Add(los.Next(10) == 0 ? s.Replace("sz", "s").Replace("cz", "c").Replace("rz", "z").Replace("ś", "s").Replace("ż", "z").Replace("ć", "c") : s);
+                }
+                return o;
+            })) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal }).ToList(); watki.ForEach(t => t.Start()); watki.ForEach(t => t.Join());   // cicho w tle - 2-3 s
+            return ai;
+        }
+        static VoxAi[] Ai; static readonly object nauka = new object();
+        // nauka od nowa po starcie i po każdym nowym zdaniu użytkownika (polecenie zapisane słowami → jego czynność)
+        internal static string Naucz(IEnumerable<(string zdanie, string polecenie)> moje)
+        {
+            lock (nauka)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew(); Przygotuj(); bool en = ang;
+                var l = moje.Select(m => (m.zdanie, w: Reguly(m.polecenie, out _, out _).Values.OrderByDescending(x => x.Ile).FirstOrDefault())).Where(m => m.w != null && m.w.Ile >= Prog).Select(m => (m.zdanie, m.w.Akcja)).ToList();
+                var ai = NowaAi(l); if (en == Jezyk.En) Ai = ai;
+                return ai[0].Zdan + " zdań, w tym Twoich " + l.Count + ", " + sw.ElapsedMilliseconds + " ms";
+            }
+        }
+        // czynność z powrotem jako zwykłe zdanie - do zapamiętania po „tak”
+        internal static string Slowami(Wynik w) { var z = zdania.First(x => x.Akcja == w.Akcja && x.Nazwa == (w.X != null && !w.Stala && ZNazwa.Contains(w.Akcja)) && (w.Stala ? x.X == w.X : x.X == null)); return string.Join(" ", z.Sl) + (z.Nazwa ? " " + w.X : ""); }
+        static Dictionary<string, float> Glosy(VoxAi[] ai, IList<string> sl) => ai.SelectMany(n => n.Ocena(sl)).GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.Average(x => x.Value));
+
+        // czynności, które coś otwierają / zamykają - czasownik w przeciwną stronę je wyklucza, choćby AI była pewna
+        static readonly HashSet<string> Otwiera = new HashSet<string> { "kanal", "film", "muzyka", "strona", "przegladarka", "otworz", "folder", "zadzwon" }, Zamyka = new HashSet<string> { "zamknij", "wylacz", "lupa_zamknij", "stop" };
+        static readonly HashSet<string> ZNazwa = new HashSet<string> { "kanal", "film", "strona", "szukaj", "otworz", "folder", "zadzwon", "zamknij" };
+
+        // decyzja: przykłady (dokładne podobieństwo) + własna AI (zdania mówione inaczej); nazwę zawsze wycinają reguły - AI jej nie zmyśla
+        // wybór z listy zwykłymi słowami: „z punktu pierwszego”, „druga”, „Odyseja 2026”, „ta najnowsza”, sama nazwa; -1 = nie wiadomo, -2 = żaden z nich
+        internal static int Ktory(string odp, IList<string> nazwy)
+        {
+            var q = Regex.Replace(Regex.Replace(Velivo.Dopasowanie.Norm(odp), @"\b2 tysiace\b ?(\d\d?)?\b", m => (2000 + (m.Groups[1].Success ? int.Parse(m.Groups[1].Value) : 0)).ToString()), @"\b(19|20) (\d\d)\b", "$1$2").Split(' ').Where(x => x.Length > 0).ToList();
+            if (q.Any(x => x == "zaden" || x == "zadne" || x == "zadna" || x == "anuluj" || x == "none" || x == "cancel") || q.Count == 1 && (q[0] == "nie" || q[0] == "no")) return -2;
+            var n = nazwy.Select(x => Velivo.Dopasowanie.Norm(x)).ToList(); var rok = n.Select(x => Regex.Matches(x, @"\b(19|20)\d\d\b").Cast<Match>().Select(m => int.Parse(m.Value)).LastOrDefault()).ToList();
+            foreach (var x in q.Where(x => Regex.IsMatch(x, @"^\d{4}$"))) { var i = Enumerable.Range(0, n.Count).Where(k => n[k].Split(' ').Contains(x)).ToList(); if (i.Count == 1) return i[0]; }
+            if (q.Any(x => x.StartsWith("najnowsz") || x == "newest")) return rok.IndexOf(rok.Max()); if (q.Any(x => x.StartsWith("najstarsz") || x == "oldest")) return rok.IndexOf(rok.Where(x => x > 0).DefaultIfEmpty(0).Min());
+            var rzad = new[] { "pierw|first", "drug|second", "trzec|third", "czwart|fourth", "piat|fifth", "szost|sixth" };
+            for (int i = 0; i < rzad.Length && i < n.Count; i++) if (q.Any(x => x == (i + 1).ToString() || rzad[i].Split('|').Any(x.StartsWith))) return i;
+            if (q.Any(x => x.StartsWith("ostatni") || x == "last")) return n.Count - 1;
+            var pom = new HashSet<string> { "z", "punktu", "punkt", "ta", "ten", "to", "te", "numer", "film", "kanal", "wlacz", "pusc", "poprosze", "prosze", "chce", "o", "mi", "do", "the", "play", "please", "tak" };
+            var tx = string.Join(" ", q.Where(x => !pom.Contains(x))); if (tx.Length == 0) return -1;
+            var oc = n.Select((x, i) => { var bez = Regex.Replace(x, @" (19|20)\d\d$", ""); return (i, w: (tx == bez ? 1.1 : Velivo.Dopasowanie.Podobne(tx, bez)) - 0.02 * Math.Max(0, bez.Split(' ').Length - tx.Split(' ').Length)); }).OrderByDescending(x => x.w).ToList();
+            return oc[0].w >= 0.6 && (oc.Count == 1 || oc[0].w - oc[1].w >= 0.02) ? oc[0].i : -1;
+        }
+
         internal static Wynik Polecenie(string zdanie)
         {
-            Przygotuj(); var org = Slowa(BezVelivo(zdanie)); if (org.Length == 0) return null; var sl = org.Select(Slowo).ToArray();
-            for (int i = 0; i + 1 < sl.Length; i++) if ((Bez(sl[i]) == "nie" || sl[i] == "don't") && Kierunek(new[] { sl[i + 1] }) != 0) return null;   // „nie otwieraj”
+            var reg = Reguly(zdanie, out var org, out var sl0); if (sl0 == null) return null; var sl = sl0;
+            var naj = reg.Values.OrderByDescending(x => x.Ile).FirstOrDefault(); if (naj != null) naj.Pewne = naj.Ile >= Prog; var ai = Ai; if (ai == null || sl.Length == 0) return naj;
+            int kier = Kierunek(zdanie); string ak = "nic"; double wyn = 0;
+            foreach (var o in Glosy(ai, sl))
+            {
+                if (kier == -1 && Otwiera.Contains(o.Key) || kier == 1 && Zamyka.Contains(o.Key)) continue;
+                double w = o.Value + (reg.TryGetValue(o.Key, out var g) ? Math.Max(0, Math.Min(1, g.Ile)) * WagaRegul : 0); if (w > wyn) { wyn = w; ak = o.Key; }
+            }
+            if (ak == "nic") return new Wynik { Akcja = "nic", Ile = wyn };
+            reg.TryGetValue(ak, out var rw); var wy = new Wynik { Akcja = ak, Ile = wyn, Pewne = wyn >= ProgAi, Pytaj = wyn < ProgPewny }; if (!ZNazwa.Contains(ak)) return wy;
+            if (rw != null && rw.Stala && rw.Ile > 0.2) { wy.X = rw.X; return wy; }
+            bool Nie(int i) => Puste.Contains(Bez(sl[i])) || Kierunek(new[] { sl[i] }) != 0 || Ogolne.Contains(Bez(sl[i])) || slowaNauki[ak].Contains(Bez(sl[i])) && (ak != "folder" || Regex.IsMatch(Bez(sl[i]), "^(folder|katalog|plik|gdzie|pokaz|zobacz|zajrz|jest|zapisa|obejrz)"));
+            var n = Enumerable.Range(0, sl.Length).Where(i => !Nie(i)).ToList();   // nazwa = od pierwszego do ostatniego słowa, które nie należy do samego polecenia
+            wy.X = n.Count == 0 ? null : string.Join(" ", Enumerable.Range(n[0], n[n.Count - 1] - n[0] + 1).Select(i => org[i]));
+            if (wy.X == null && ak == "szukaj") wy.X = string.Join(" ", org); wy.Brak = wy.X == null && ak != "zamknij";
+            if (ak == "zamknij" && wy.X != null && slowaAkcji["przegladarka"].Any(p => p.Length > 6 && Podobne(wy.X, p) > 0.8)) wy.X = ang ? "browser" : "przeglądarka";
+            return wy;
+        }
+
+        static readonly HashSet<string> Ogolne = new HashSet<string>("dobry dobrego fajny fajnego ciekawy ciekawego ladny inny sobie swoje swoj no weź wez chyba szybko good nice some".Split(' '));   // „jakiś dobry film” - to nie tytuł
+        static Dictionary<string, HashSet<string>> slowaNauki;   // słowa ze zdań nauki danej czynności - nie są nazwą
+        static Dictionary<string, Wynik> Reguly(string zdanie, out string[] orgW, out string[] slW)
+        {
+            slW = null; orgW = null; var wynik = new Dictionary<string, Wynik>(); Przygotuj(); var org = orgW = Slowa(BezVelivo(zdanie)); if (org.Length == 0) return wynik; var sl = slW = org.Select(Slowo).ToArray();
+            for (int i = 0; i + 1 < sl.Length; i++) if ((Bez(sl[i]) == "nie" || sl[i] == "don't") && Kierunek(new[] { sl[i + 1] }) != 0) { slW = null; return wynik; }   // „nie otwieraj”
             int kier = Kierunek(sl); if (ang && sl.Contains("turn") && sl.Contains("off")) kier = -1;
-            Wynik naj = null;
             foreach (var z in zdania)
             {
                 if (kier != z.Kier && (kier == -1 || z.Kier == -1)) continue;   // zamknij ≠ otwórz
@@ -256,9 +345,9 @@ dziekuje: thank you|thanks";
                 if (z.Nazwa) { if (nazwa.Count == 0) continue; kara = znane + przed * 0.4 + Math.Max(0, obce - 4) * 0.12 + 0.06; }
                 else kara = reszta / (reszta + traf) * 0.8;
                 double ocena = traf / cal - kara + Math.Min(0.15, traf * 0.02);
-                if (naj == null || ocena > naj.Ile) naj = new Wynik { Akcja = z.Akcja, X = z.X ?? (z.Nazwa ? string.Join(" ", nazwa.Select(i => org[i])) : null), Ile = ocena, Brak = z.Brak };
+                if (!wynik.TryGetValue(z.Akcja, out var by) || ocena > by.Ile) wynik[z.Akcja] = new Wynik { Akcja = z.Akcja, Stala = z.X != null, X = z.X ?? (z.Nazwa ? string.Join(" ", nazwa.Select(i => org[i])) : null), Ile = ocena, Brak = z.Brak };
             }
-            return naj;
+            return wynik;
         }
     }
 }

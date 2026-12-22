@@ -103,7 +103,7 @@ namespace VelivoAsystent
         bool zamknij;   // zmiana języka zamyka okno naprawdę
         void ZmienJezyk()
         {
-            Jezyk.Zapisz(!En); Napisy(); Mowa.NowyJezyk();   // model mowy w nowym języku
+            Jezyk.Zapisz(!En); Napisy(); Mowa.NowyJezyk(); NauczVox();   // model mowy w nowym języku
             if (win != null) { bool widac = win.IsVisible; var w = win; win = null; zamknij = true; w.Close(); zamknij = false; if (widac) Otworz(); }   // okno od nowa - wszystkie napisy w nowym języku (stare naprawdę zamknięte, nie schowane)
         }
 

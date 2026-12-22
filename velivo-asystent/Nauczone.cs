@@ -74,11 +74,24 @@ namespace VelivoAsystent
             uczenie = null;
             if (nieznane) return;   // odpowiedź też niezrozumiała - nic nie zapamiętuje
             var pol = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-            var l = Moich(); var id = l.Count == 0 ? 1 : l.Max(x => x.Id) + 1;
-            l.RemoveAll(x => Velivo.Dopasowanie.Norm(x.Fraza) == Velivo.Dopasowanie.Norm(u.Value.fraza));   // ta sama fraza - nowe znaczenie zastępuje stare
-            l.Add(new Moje { Fraza = u.Value.fraza, Polecenie = pol, Id = id }); ZapiszMoje();
-            var w = new Wzor("moje-" + id + ".bin", 1); if (u.Value.cechy != null) w.Dodaj(u.Value.cechy); mojeGlos[id] = w;
+            Zapamietaj(u.Value.fraza, pol, u.Value.cechy);
             Dymek(string.Format(T("✓ Zapamiętałem: „{0}” znaczy „{1}”."), u.Value.fraza, pol), false, true);
+        }
+
+        // zdanie na stałe do moich poleceń; AI Velivo Vox uczy się go od razu w tle - potem rozumie też podobne
+        void Zapamietaj(string fraza, string pol, float[][] cechy)
+        {
+            var l = Moich(); var id = l.Count == 0 ? 1 : l.Max(x => x.Id) + 1;
+            l.RemoveAll(x => Velivo.Dopasowanie.Norm(x.Fraza) == Velivo.Dopasowanie.Norm(fraza));   // ta sama fraza - nowe znaczenie zastępuje stare
+            l.Add(new Moje { Fraza = fraza, Polecenie = pol, Id = id }); ZapiszMoje();
+            var w = new Wzor("moje-" + id + ".bin", 1); if (cechy != null) w.Dodaj(cechy); mojeGlos[id] = w;
+            NauczVox();
+        }
+
+        void NauczVox()
+        {
+            var l = Moich().Select(m => (m.Fraza, m.Polecenie)).ToList();
+            System.Threading.Tasks.Task.Run(() => { try { Mowa.Dziennik("vox: nauka " + Vox.Naucz(l)); } catch (Exception ex) { Mowa.Dziennik("vox: " + ex.Message); } });
         }
 
         // ⚙ lista moich poleceń: klik = usuń (z pytaniem tak / nie), Esc zamyka
@@ -94,7 +107,7 @@ namespace VelivoAsystent
                 var x = m; var b = Szeroki("🗑  „" + x.Fraza + "”  →  " + x.Polecenie, () =>
                 {
                     if (MessageBox.Show(o, string.Format(T("Usunąć polecenie „{0}”?"), x.Fraza), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                    moje.Remove(x); ZapiszMoje(); if (mojeGlos.TryGetValue(x.Id, out var w)) { w.Zapomnij(); mojeGlos.Remove(x.Id); }
+                    moje.Remove(x); ZapiszMoje(); NauczVox(); if (mojeGlos.TryGetValue(x.Id, out var w)) { w.Zapomnij(); mojeGlos.Remove(x.Id); }
                     o.Close(); MojePolecenia();
                 });
                 b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Padding = new Thickness(18, 0, 18, 0); b.Height = 46; b.Margin = new Thickness(0, 0, 0, 6); lista.Children.Add(b);

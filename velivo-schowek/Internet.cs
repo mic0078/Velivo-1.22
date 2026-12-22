@@ -53,11 +53,11 @@ namespace VelivoSchowek
         static (bool ok, string tekst) SprawdzWprost(string wpis)
         {
             var dom = Czysty(wpis);
-            if (dom == null) return (false, "❌ „" + wpis + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."));
+            if (dom == null) return (false, "❌ „" + wpis + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. mojdom.ddns.net (bez http:// i bez portu)."));
             int p = Port > 0 ? Port : int.Parse(Pref());
             if (dom.Length == 0) return (Otwarty, Otwarty ? Tr("✅ Działa bez nazwy – adres IP domu ") + IpZew + ":" + p : Tr("Puste – wpisz nazwę domu (np. z No-IP), żeby sprawdzić."));
             IPAddress[] ips; try { ips = Dns.GetHostAddresses(dom).Where(a => a.AddressFamily == AddressFamily.InterNetwork).ToArray(); } catch (Exception) { ips = new IPAddress[0]; }
-            if (ips.Length == 0) return (false, Tr("❌ Nazwa „") + dom + Tr("” nie istnieje w internecie – sprawdź pisownię (np. n5plus.ddns.net)."));
+            if (ips.Length == 0) return (false, Tr("❌ Nazwa „") + dom + Tr("” nie istnieje w internecie – sprawdź pisownię (np. mojdom.ddns.net)."));
             string ostrz = IpZew != null && !ips.Any(a => a.ToString() == IpZew) ? Tr(" Uwaga: nazwa wskazuje na ") + ips[0] + Tr(", a router podaje adres domu ") + IpZew + Tr(" – zaktualizuj No-IP.") : "";
             try
             {

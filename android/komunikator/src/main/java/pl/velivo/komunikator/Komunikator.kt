@@ -181,7 +181,7 @@ class Komunikator private constructor(private val ctx: Context, private val devi
     private fun serverHosts(link: String, wait: (String) -> Unit): Result<List<String>> {
         val code = link.trim().substringAfter("VELIVO-KONTAKT:").trim().split(Regex("\\s+")).firstOrNull() ?: ""
         val j = runCatching { JSONObject(String(Base64.decode(code, Base64.URL_SAFE), Charsets.UTF_8)) }.getOrNull()
-        // bez linku: nowy telefon nie zna adresu - w domowym Wi-Fi sam szuka serwerów; sama nazwa domu (np. n5plus.ddns.net) - porty serwerów 41920–41929 i 443
+        // bez linku: nowy telefon nie zna adresu - w domowym Wi-Fi sam szuka serwerów; sama nazwa domu (np. mojdom.ddns.net) - porty serwerów 41920–41929 i 443
         val raw = link.trim()
         val cand = when {
             j != null -> listOf(j.optString("a")) + (j.optJSONArray("r")?.let { r -> (0 until r.length()).map { r.optString(it) } } ?: emptyList())
@@ -2908,8 +2908,8 @@ class KomunikatorOkno(private val a: Activity, private val k: Komunikator, priva
             runCatching { a.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(a)?.toString()?.takeIf { it.contains("VELIVO-KONTAKT:") }?.let { setText(it.trim()) } } }
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), 0); addView(nr.view); addView(pin); addView(link) }
         Dlg().setTitle("♻ " + t("Przywróć z serwera", "Restore from the server"))
-            .setMessage(t("Wpisz swój numer telefonu i PIN (ustawione na starym telefonie) – serwer rozpozna Cię i odda kontakty i rozmowy. W domowym Wi-Fi adres zostaw pusty, poza domem wpisz adres domu (np. n5plus.ddns.net). Bez numeru i PIN-u – właściciel serwera potwierdza na komputerze.",
-                "Enter your phone number and PIN (set on the old phone) – the server recognises you and gives back contacts and chats. On the home Wi-Fi leave the address empty, away enter the home address (e.g. n5plus.ddns.net). Without number and PIN – the server owner confirms on the computer."))
+            .setMessage(t("Wpisz swój numer telefonu i PIN (ustawione na starym telefonie) – serwer rozpozna Cię i odda kontakty i rozmowy. W domowym Wi-Fi adres zostaw pusty, poza domem wpisz adres domu (np. mojdom.ddns.net). Bez numeru i PIN-u – właściciel serwera potwierdza na komputerze.",
+                "Enter your phone number and PIN (set on the old phone) – the server recognises you and gives back contacts and chats. On the home Wi-Fi leave the address empty, away enter the home address (e.g. mojdom.ddns.net). Without number and PIN – the server owner confirms on the computer."))
             .setView(box)
             .setPositiveButton(t("Przywróć", "Restore")) { _, _ ->
                 val stop = java.util.concurrent.atomic.AtomicBoolean()
@@ -2943,7 +2943,7 @@ class KomunikatorOkno(private val a: Activity, private val k: Komunikator, priva
         val nr = NrField(t("Twój numer telefonu", "Your phone number"))
         val p1 = EditText(a).apply { hint = t("Wymyśl PIN (min. 4 cyfry)", "Make up a PIN (min. 4 digits)"); inputType = pinType; setSingleLine(true) }
         val p2 = EditText(a).apply { hint = t("PIN jeszcze raz", "PIN again"); inputType = pinType; setSingleLine(true) }
-        val addr = EditText(a).apply { hint = t("adres serwera, np. n5plus.ddns.net (puste = domowe Wi-Fi)", "server address, e.g. n5plus.ddns.net (empty = home Wi-Fi)"); setSingleLine(true) }
+        val addr = EditText(a).apply { hint = t("adres serwera, np. mojdom.ddns.net (puste = domowe Wi-Fi)", "server address, e.g. mojdom.ddns.net (empty = home Wi-Fi)"); setSingleLine(true) }
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), 0); listOf(name, nr.view, p1, p2, addr).forEach { addView(it) } }
         Dlg().setTitle("📝 " + t("Załóż konto na serwerze", "Create an account on a server"))
             .setMessage(t("Jak w Signalu: konto na serwerze kogoś z rodziny. Znajomi znajdą Cię po numerze, a na nowym telefonie numer i PIN przywrócą konto i rozmowy. Zapamiętaj PIN.",

@@ -15,14 +15,14 @@ public class KomunikatorTests
     [Fact]
     public void ZapasoweAdresySerweraObejmujaWszystkiePorty()
     {
-        var alts = MainWindow.KomAltAddrs("81.111.16.33:41922", new[] { "81.111.16.33", "mojdom.ddns.net" });
+        var alts = MainWindow.KomAltAddrs("203.0.113.33:41922", new[] { "203.0.113.33", "mojdom.ddns.net" });
         foreach (var p in Enumerable.Range(41920, 10).Where(p => p != 41922))
-            Assert.Contains("81.111.16.33:" + p, alts);
+            Assert.Contains("203.0.113.33:" + p, alts);
         Assert.Contains("mojdom.ddns.net:41922", alts);           // port zapamiętany pod nazwą domu
         Assert.Contains("mojdom.ddns.net:41929", alts);
-        Assert.DoesNotContain("81.111.16.33:41922", alts);        // obecny adres - nie jako zapasowy
+        Assert.DoesNotContain("203.0.113.33:41922", alts);        // obecny adres - nie jako zapasowy
         Assert.Equal(alts.Count, alts.Distinct().Count());        // bez powtórek
-        Assert.Empty(MainWindow.KomAltAddrs("zly-adres", new[] { "81.111.16.33" }));
+        Assert.Empty(MainWindow.KomAltAddrs("zly-adres", new[] { "203.0.113.33" }));
         Assert.Empty(MainWindow.KomAltAddrs(null, new string[0]));
     }
 

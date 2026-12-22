@@ -392,12 +392,12 @@ namespace VelivoSchowek
             var szcz = new StackPanel { Visibility = Visibility.Collapsed }; sp.Children.Add(szcz);
             rozwin.Click += (a, e) => szcz.Visibility = szcz.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             var domP = new DockPanel { Margin = new Thickness(0, 6, 0, 0) }; var domL = Txt(Tr("Adres domu (nazwa):  "), 12.5); DockPanel.SetDock(domL, Dock.Left); domL.VerticalAlignment = VerticalAlignment.Center; domP.Children.Add(domL);
-            var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = Tr("Nazwa domu z No-IP / DDNS, np. n5plus.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera.") };
+            var dom = new TextBox { Text = Ustawienia.Get_("dom") ?? "", Background = Field, Foreground = Fg, BorderBrush = Line, CaretBrush = Fg, Padding = new Thickness(6, 3, 6, 3), Width = 260, Template = Pole(), ToolTip = Tr("Nazwa domu z No-IP / DDNS, np. mojdom.ddns.net – wpisz na jednym komputerze, pozostałe dostaną ją same. Puste – adres IP z routera.") };
             var wynik = Txt("", 12, Dim); Button zap = null;
             async void ZapiszDom()
             {
                 var t = dom.Text; var cz = Internet.Czysty(t);
-                if (cz == null) { wynik.Text = "❌ „" + t + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. n5plus.ddns.net (bez http:// i bez portu)."); wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
+                if (cz == null) { wynik.Text = "❌ „" + t + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. mojdom.ddns.net (bez http:// i bez portu)."); wynik.Foreground = Bad; return; }   // błędny wpis - nie zapisuję
                 Internet.Dom = cz; dom.Text = cz; Siec.Ogloszenie("jestem", null, Foldery.Ogloszenie());
                 wynik.Text = Tr("Sprawdzam…"); wynik.Foreground = Dim; zap.IsEnabled = false;
                 try { var (ok, tx) = await Task.Run(() => Internet.Sprawdz(cz)); wynik.Text = Tr("Zapisano. ") + tx; wynik.Foreground = ok ? Ok : tx.StartsWith("⚠") ? Warn : Bad; }

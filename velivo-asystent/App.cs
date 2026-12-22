@@ -199,27 +199,32 @@ namespace VelivoAsystent
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Asystent")) r.SetValue("powieksz", powieksz.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (Exception) { }
         }
 
-        // ⚙ ustawienia w okienku Velivo: język i start z Windows (to samo co w menu ikony)
+        // ⚙ ustawienia: wiersz = nazwa po lewej, wybór po prawej (makieta-velivo-asystent-prosty.html); klik w wiersz zmienia
         void Ustawienia()
         {
-            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
-            var sp = new StackPanel { Margin = new Thickness(22) };
-            sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
-            var kol = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };   // dwie kolumny przycisków - okno 16:9 bez przewijania
-            sp.Children.Add(kol);
-            Button auto = null;
-            auto = Szeroki((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"), () => { PrzelaczAutostart(); Napisy(); auto.Content = (Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓ " : "☐ ") + T("Uruchamiaj z Windows"); });
-            kol.Children.Add(auto);
-            kol.Children.Add(Szeroki("🎙 " + T("Naucz słowo „Velivo” (Twój głos)"), () => { o.Close(); Nauka(); }));
-            Button wtle = null;
-            wtle = Szeroki((Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Content = (Mowa.WTle ? "✓ " : "☐ ") + T("Słuchaj słowa „Velivo” w tle"); PokazStan(); });
-            kol.Children.Add(wtle);
-            kol.Children.Add(Szeroki("🗣 " + T("Czyta: ") + NazwaCzytajacego(), () => { o.Close(); WybierzCzytajacego(); }));
-            kol.Children.Add(Szeroki("📧 " + T("Poczta: ") + (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }), () => { o.Close(); WybierzPoczte(); }));
-            kol.Children.Add(Szeroki("🆘 " + T("Pomoc wysyłam do: ") + (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")), () => { o.Close(); WybierzPomoc(null); }));
-            kol.Children.Add(Szeroki("🌐 " + T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), () => { o.Close(); ZmienJezyk(); }));
-            kol.Children.Add(Szeroki(T("Zamknij"), o.Close));
-            foreach (FrameworkElement b in kol.Children) b.Margin = new Thickness(0, 0, 12, 10);
+            var o = new Window { Title = T("⚙ Ustawienia"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 20 };
+            var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 20) };
+            sp.Children.Add(new TextBlock { Text = T("⚙ Ustawienia"), FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+            sp.Children.Add(new TextBlock { Text = T("Kliknij wiersz, aby zmienić."), FontSize = 16, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 12) });
+            string TakNie(bool b) => b ? "✓ " + T("Tak") : T("Nie");
+            TextBlock Wiersz(string nazwa, string wartosc, Action akcja)
+            {
+                var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.Children.Add(new TextBlock { Text = nazwa, VerticalAlignment = VerticalAlignment.Center });
+                var w = new TextBlock { Text = wartosc, VerticalAlignment = VerticalAlignment.Center };
+                var pig = new Border { Child = w, Background = Velivo.VelivoTlo.K(0x33, 0xFF, 0xFF, 0xFF), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 6, 16, 6) };
+                Grid.SetColumn(pig, 1); g.Children.Add(pig);
+                var b = Szeroki("", akcja); b.Content = g; b.Height = 54; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Padding = new Thickness(20, 0, 14, 0); b.Margin = new Thickness(0, 0, 0, 8);
+                sp.Children.Add(b); return w;
+            }
+            TextBlock auto = null, wtle = null;
+            auto = Wiersz(T("Uruchamiaj z Windows"), TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)), () => { PrzelaczAutostart(); Napisy(); auto.Text = TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)); });
+            wtle = Wiersz(T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
+            Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); Nauka(); });
+            Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
+            Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
+            Wiersz(T("Pomoc SOS wysyłam do"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); });
+            Wiersz(T("Język"), (En ? "English" : "Polski") + " ▾", () => { o.Close(); ZmienJezyk(); });
             o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
             o.ShowDialog();
         }

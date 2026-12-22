@@ -1,6 +1,6 @@
 # Velivo Vox – plan (2026-12-22)
 
-Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. Własny kod, bez dużych obcych modeli. Każdy etap: pomiar → zgoda → budowa → próba właściciela.
+Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. Własny kod, bez żadnych dodatków z zewnątrz – tylko nasz silnik (właściciel 2026-12-22). Każdy etap: pomiar → zgoda → budowa → próba właściciela.
 
 | Część | Co jest | Czego brakuje |
 |---|---|---|
@@ -17,7 +17,7 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 2. Dziennik z prawdziwej mowy właściciela → nauka Voxa.
 3. Szybkość mowy: dłuższe czekanie, gdy ktoś mówi wolno.
 4. Prosta pamięć: „zapamiętaj, że…” (tylko na tym komputerze, zaszyfrowana, z listą do usuwania).
-5. Dalej etapy A–E niżej (specyfikacja właściciela: Velivo Vox zostaje podstawą, uczy się użytkownika).
+5. Dalej etapy A–D niżej (specyfikacja właściciela: Velivo Vox zostaje podstawą, uczy się użytkownika).
 
 ## Analiza obecnego Velivo Vox (z kodu, 2026-12-22)
 
@@ -38,6 +38,4 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 **B. Twoje nazwy.** Programy, kanały, filmy, osoby i foldery z komputera + słowa i zwroty z klawiatury Velivo. Niejasne słowo dopasowane do tego, czego naprawdę używasz; częstsze ma pierwszeństwo.
 **C. Pamięć.** „zapamiętaj, że…”, „co wiesz o…”, „zapomnij…”; krótka historia rozmów (data, temat, zdanie) z wyszukiwaniem po słowach i dacie: „to urządzenie, o którym wczoraj mówiliśmy”. Nowa informacja zastępuje starą. Zaszyfrowane kontem Windows, lista do przeglądania i usuwania.
 **D. Nauka tylko z zatwierdzonych danych.** Sieć uczy się z poleceń potwierdzonych, nie z przypadkowych słów; przed podmianą sprawdzian na stałych zdaniach – gorsza wersja nie wchodzi, poprzednia zostaje.
-**E. Swobodna rozmowa** – wymaga dużego modelu językowego; osobna decyzja właściciela.
-
 **Nie do zrobienia własnym małym silnikiem:** zamiana dowolnej polskiej mowy na tekst z jakością dyktowania Windows (takie modele uczy się na tysiącach godzin nagrań). Vox może z czasem przejąć stałe polecenia, nie wszystkie zdania.

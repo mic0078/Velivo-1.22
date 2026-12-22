@@ -41,8 +41,8 @@ en.Auto=Start with Windows (save backups and the RAM disk run by themselves)
 pl.RunApp=Uruchom Velivo Gaming Machine
 en.RunApp=Launch Velivo Gaming Machine
 
-pl.Osobne=Usuń osobne programy Save Vault i RAM-dysk (są już w tym programie; ustawienia i kopie zostają)
-en.Osobne=Remove the separate Save Vault and RAM disk programs (included here; settings and backups stay)
+pl.Osobne=Usuń osobne programy Save Vault i Game Cache (są już w tym programie; ustawienia i kopie zostają)
+en.Osobne=Remove the separate Save Vault and Game Cache programs (included here; settings and backups stay)
 
 [Tasks]
 Name: "osobne"; Description: "{cm:Osobne}"; Check: SaOsobne

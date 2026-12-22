@@ -1,6 +1,6 @@
-﻿; Instalator „Velivo RAM-dysk” - pamięć podręczna przeglądarek i pliki tymczasowe w pamięci RAM (osobny, niezależny program).
+﻿; Instalator „Velivo Game Cache” - RAM-dysk i przenoszenie shaderów (osobny, niezależny program).
 ; Kompilacja: ISCC.exe installer-ramdysk.iss (po dotnet build do ..\build\ramdysk)
-#define AppName "Velivo RAM-dysk"
+#define AppName "Velivo Game Cache"
 #define AppVer "1.24"
 #ifndef SrcDir
   #define SrcDir "..\build\ramdysk"
@@ -14,12 +14,12 @@ AppVersion={#AppVer}
 AppVerName={#AppName} {#AppVer} By MichAel
 AppPublisher=Velivo Labs - MichAel
 AppCopyright=© 2026 Velivo Labs - MichAel. Wszelkie prawa zastrzeżone.
-DefaultDirName={localappdata}\Programs\Velivo RAM-dysk
+DefaultDirName={localappdata}\Programs\Velivo Game Cache
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 PrivilegesRequired=lowest
-OutputBaseFilename=Velivo-RamDysk-Setup-{#AppVer}
+OutputBaseFilename=Velivo-GameCache-Setup-{#AppVer}
 Compression=lzma2/ultra
 SolidCompression=yes
 WizardStyle=modern
@@ -34,18 +34,23 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-pl.Skrot=Velivo RAM-dysk
-en.Skrot=Velivo RAM-dysk
+pl.Skrot=Velivo Game Cache
+en.Skrot=Velivo Game Cache
 pl.Auto=Uruchamiaj z Windows (potrzebne, żeby RAM-dysk działał po każdym włączeniu)
 en.Auto=Start with Windows (needed for the RAM disk to work after every startup)
-pl.RunApp=Uruchom Velivo RAM-dysk
-en.RunApp=Launch Velivo RAM-dysk
+pl.RunApp=Uruchom Velivo Game Cache
+en.RunApp=Launch Velivo Game Cache
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Auto}"
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; skróty z dawną nazwą programu (do 2026-12-22)
+Type: files; Name: "{autoprograms}\Velivo RAM-dysk.lnk"
+Type: files; Name: "{autodesktop}\Velivo RAM-dysk.lnk"
 
 [Icons]
 Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\VelivoRamDysk.exe"

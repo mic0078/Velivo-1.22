@@ -8,7 +8,7 @@ Shadery zajmują Ci dysk systemowy? Trzymaj je tam, gdzie chcesz! A śmieci prze
 [Description]
 Shadery zjadają Ci dysk C:? Przenieś je tam, gdzie Ty chcesz. 🎮
 
-Pamięć shaderów potrafi urosnąć do wielu gigabajtów na dysku systemowym, a podczas pracy komputera nie da się jej ruszyć, bo trzyma ją sterownik karty. Velivo RAM-dysk załatwia to za Ciebie: wybierasz folder, klikasz, uruchamiasz komputer ponownie i gotowe. Gry działają jak dotąd.
+Pamięć shaderów potrafi urosnąć do wielu gigabajtów na dysku systemowym, a podczas pracy komputera nie da się jej ruszyć, bo trzyma ją sterownik karty. Velivo Game Cache załatwia to za Ciebie: wybierasz folder, klikasz, uruchamiasz komputer ponownie i gotowe. Gry działają jak dotąd.
 
 Shadery na Twoich zasadach:
 • NVIDIA, AMD, Intel, Windows DirectX i Steam – program sam pokazuje, co jest na tym komputerze i ile zajmuje.
@@ -34,7 +34,7 @@ Shaders filling up your system drive? Keep them where you want! And let browser 
 [Description]
 Shaders eating your C: drive? Move them where YOU want. 🎮
 
-The shader cache can grow to many gigabytes on the system drive, and you cannot move it while the computer is running because the graphics driver holds it. Velivo RAM disk takes care of it: choose a folder, click, restart, done. Your games work as before.
+The shader cache can grow to many gigabytes on the system drive, and you cannot move it while the computer is running because the graphics driver holds it. Velivo Game Cache takes care of it: choose a folder, click, restart, done. Your games work as before.
 
 Shaders on your terms:
 • NVIDIA, AMD, Intel, Windows DirectX and Steam – the app shows what is on this PC and how much space it takes.

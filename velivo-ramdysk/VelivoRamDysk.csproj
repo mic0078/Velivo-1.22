@@ -12,8 +12,8 @@
     <AssemblyName>VelivoRamDysk</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
     <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
-    <Product>Velivo RAM-dysk</Product>
-    <AssemblyTitle>Velivo RAM-dysk</AssemblyTitle>
+    <Product>Velivo Game Cache</Product>
+    <AssemblyTitle>Velivo Game Cache</AssemblyTitle>
     <RootNamespace>VelivoRamDysk</RootNamespace>
     <ApplicationIcon>ramdysk.ico</ApplicationIcon>
     <Version>1.24</Version>

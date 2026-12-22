@@ -20,7 +20,7 @@ if (-not $BezAndroida) { Krok "Aplikacje Android (przegladarka, odtwarzacz, klaw
 Krok "Glucose Monitor (poza pakietem)" { & (Join-Path $repo 'zbuduj-glukoza.ps1') }
 Krok "Asystent (poza pakietem)" { & (Join-Path $repo 'zbuduj-asystent.ps1') }
 Krok "Save Vault (poza pakietem)" { & (Join-Path $repo 'zbuduj-savevault.ps1') }
-Krok "RAM-dysk (poza pakietem)" { & (Join-Path $repo 'zbuduj-ramdysk.ps1') }
+Krok "Game Cache (poza pakietem)" { & (Join-Path $repo 'zbuduj-gamecache.ps1') }
 Krok "Gaming Machine (poza pakietem)" { & (Join-Path $repo 'zbuduj-gamingmachine.ps1') }
 # od 2026-12-01 podstawowa wersja to 1.24 (właściciel); 1.24-NET = ta sama z wbudowanym .NET (jak dawna 1.22)
 Krok "Wersja 1.24 (wspolny .NET): programy i pakiet" { & (Join-Path $repo 'zbuduj-pakiet.ps1') -WspolnyNet -Wszystko }
@@ -38,7 +38,7 @@ foreach ($v in @('1.24') + $(if (-not $BezNet) { @('1.24-NET') } else { @() })) 
     $d = Join-Path $wyd $v; New-Item -ItemType Directory -Force $d | Out-Null
     Get-ChildItem $ins -Filter "*-Setup-$v.exe" | Where-Object { $_.LastWriteTime -ge $start } | Copy-Item -Destination $d
     Get-ChildItem $ins -Filter 'Velivo-Napraw*-1.24.exe' | Where-Object { $_.LastWriteTime -ge $start } | Copy-Item -Destination $d   # 🔧 naprawa - w obu wydaniach
-    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.LastWriteTime -ge $start -and $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|SaveVault|RamDysk|GamingMachine|Schowek|EchoSync|GlucoseMonitor|Privacy|Asystent)-' } | Copy-Item -Destination $d }
+    if ($v -eq '1.24-NET') { Get-ChildItem $ins -Filter '*-Setup-1.24.exe' | Where-Object { $_.LastWriteTime -ge $start -and $_.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|SaveVault|GameCache|GamingMachine|Schowek|EchoSync|GlucoseMonitor|Privacy|Asystent)-' } | Copy-Item -Destination $d }
 }
 if (-not $BezAndroida) { $da = Join-Path $wyd 'android'; New-Item -ItemType Directory -Force $da | Out-Null; Copy-Item (Join-Path $repo 'build\android\*.apk') $da -ErrorAction SilentlyContinue }   # aplikacje na telefon - osobny folder (jak we wspólnym folderze właściciela)
 # 📤 kopia wydań do wspólnego folderu Velivo Schowek (gdy istnieje) - każda wersja w swoim podfolderze, stare pliki tej wersji zastąpione

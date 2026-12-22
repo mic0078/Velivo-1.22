@@ -40,7 +40,7 @@ namespace VelivoRamDysk
         static readonly Brush CPrz = Turkus, CTemp = B(0xFF, 0xC0, 0x4D), CInne = B(0x8F, 0x7B, 0xEA); static readonly Brush[] Kolory = { B(0x15, 0x80, 0x3D), B(0x03, 0x69, 0xA1), B(0xB4, 0x53, 0x09), B(0xB4, 0x45, 0x7A), B(0xA3, 0x30, 0x3F), B(0x7C, 0x3A, 0xED), B(0x0E, 0x74, 0x90), B(0xA1, 0x62, 0x07) };
         readonly Ram ram; Rama rama; Window win; Dispatcher watek; Zakladka zDysk, zShad, zUst; readonly Shadery shadery; public Okno() { ram = new Ram(this); shadery = new Shadery(this, ram.log); }
 
-        internal Rama Start(bool ukryte) { var r = new Rama(Pid, "Velivo Gaming Machine – RAM-dysk", Tr("RAM-dysk"), "Velivo Gaming Machine", "ramdysk.ico"); Podlacz(r); r.Gotowe(ukryte); return r; }
+        internal Rama Start(bool ukryte) { var r = new Rama(Pid, "Velivo Game Cache", "Game Cache", "Velivo Labs", "ramdysk.ico"); Podlacz(r); r.Gotowe(ukryte); return r; }
         // zakładki i menu ikony tej części w podanej ramie (własnej albo wspólnej z Save Vault)
         internal void Podlacz(Rama r)
         {

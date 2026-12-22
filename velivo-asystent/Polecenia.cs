@@ -47,7 +47,7 @@ namespace VelivoAsystent
             if (info != null) { t = info; k = Velivo.VelivoTlo.K(0xFF, 0xFC, 0xD3, 0x4D); }
             else if (st == Mowa.Stan.Slucha) t = T("Słucham…");
             else if (Mowi) t = T("Mówię…");
-            else if (st == Mowa.Stan.Uczy) t = T("Powiedz „Velivo”…");
+            else if (st == Mowa.Stan.Uczy) t = T("Mów teraz…");
             else t = Slowo.Gotowe && Mowa.WTle ? T("Czekam – powiedz „Velivo” albo naciśnij Spację") : T("Czekam – naciśnij Spację albo kliknij mikrofon");
             stanMik.Text = t; stanMik.Foreground = k;
             if (st != Mowa.Stan.Slucha) slyszy.Text = "";
@@ -237,25 +237,28 @@ namespace VelivoAsystent
         }
 
         // 🎙 nauka słowa „Velivo”: 5 nagrań Twoim głosem → wzór; okno 16:9, duże litery, stan po każdym nagraniu
-        void Nauka()
+        // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
+        void Nauka() => Nauka(Slowo.Velivo, "Velivo", 5, () => Mowa.UstawWTle(true));
+
+        void Nauka(Wzor wz, string slowo, int ile, Action gotowe)
         {
-            var o = new Window { Title = T("🎙 Naucz słowo „Velivo”"), Owner = win, Width = 800, Height = 450, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 20 };
+            var o = new Window { Title = string.Format(T("🎙 Naucz: „{0}”"), slowo), Owner = win, Width = 800, Height = 450, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
             var sp = new StackPanel { Margin = new Thickness(28) };
-            sp.Children.Add(new TextBlock { Text = T("🎙 Naucz słowo „Velivo”"), FontSize = 26, FontWeight = FontWeights.SemiBold });
-            sp.Children.Add(new TextBlock { Text = T("Kliknij „Zacznij naukę” i mów „Velivo” tak, jak zwykle mówisz – 5 razy, z krótką przerwą; program sam przechodzi dalej. Nagrania zostają tylko na tym komputerze."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 16), Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) });
+            sp.Children.Add(new TextBlock { Text = string.Format(T("🎙 Naucz: „{0}”"), slowo), FontSize = 26, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = string.Format(T("Kliknij „Zacznij naukę” i mów „{0}” tak, jak mówisz teraz – {1} razy, z krótką przerwą; program sam przechodzi dalej. Nagrania zostają tylko na tym komputerze."), slowo, ile), TextWrapping = TextWrapping.Wrap, Opacity = 0.85, Margin = new Thickness(0, 8, 0, 16) });
             var stan = new TextBlock { FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16), TextWrapping = TextWrapping.Wrap };
             sp.Children.Add(stan);
             var nagrania = new List<float[][]>();
             Button nagraj = null;
-            void Opis(string dod) => stan.Text = (dod != null ? dod + "  " : "") + T("Nagranie ") + Math.Min(nagrania.Count + 1, 5) + T(" z 5");
+            void Opis(string dod) => stan.Text = (dod != null ? dod + "  " : "") + string.Format(T("Nagranie {0} z {1}"), Math.Min(nagrania.Count + 1, ile), ile);
             bool trwa = false;
-            void Dalej() { if (!trwa || !o.IsVisible) return; Mowa.Ucz(); stan.Text = T("Powiedz „Velivo”…") + "  (" + (nagrania.Count + 1) + T(" z 5") + ")"; }
-            nagraj = Szeroki("🎙 " + T("Zacznij naukę"), () =>   // jedno kliknięcie - program sam prowadzi przez 5 nagrań
+            void Dalej() { if (!trwa || !o.IsVisible) return; Mowa.Ucz(); stan.Text = string.Format(T("Powiedz „{0}”…"), slowo) + "  (" + string.Format(T("{0} z {1}"), nagrania.Count + 1, ile) + ")"; }
+            nagraj = Szeroki("🎙 " + T("Zacznij naukę"), () =>   // jedno kliknięcie - program sam prowadzi przez wszystkie nagrania
             {
                 Mowa.Stop(); nagrania.Clear(); trwa = true; nagraj.IsEnabled = false; Dalej();
             });
             sp.Children.Add(nagraj);
-            sp.Children.Add(Szeroki(T("Zapomnij słowo"), () => { trwa = false; nagraj.IsEnabled = true; Mowa.Stop(); Slowo.Zapomnij(); nagrania.Clear(); Opis(T("Zapomniane.")); PokazStan(); }));
+            sp.Children.Add(Szeroki(T("Zapomnij"), () => { trwa = false; nagraj.IsEnabled = true; Mowa.Stop(); wz.Zapomnij(); nagrania.Clear(); Opis(T("Zapomniane.")); PokazStan(); }));
             sp.Children.Add(Szeroki(T("Zamknij"), o.Close));
             Action<float[][]> h = c => Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -264,14 +267,33 @@ namespace VelivoAsystent
                 przerwa.Tick += (a, e) => { przerwa.Stop(); Dalej(); };
                 if (c == null) { stan.Text = T("Za krótko albo za długo – powtórz."); przerwa.Start(); return; }
                 nagrania.Add(c);
-                if (nagrania.Count < 5) { stan.Text = "✓ " + T("Jeszcze raz…"); przerwa.Start(); return; }
+                if (nagrania.Count < ile) { stan.Text = "✓ " + T("Jeszcze raz…"); przerwa.Start(); return; }
                 trwa = false; nagraj.IsEnabled = true;
-                Slowo.Naucz(nagrania); nagrania = new List<float[][]>();
-                stan.Text = T("✓ Gotowe. Powiedz „Velivo”, a asystent zacznie słuchać."); Mowa.UstawWTle(true); PokazStan();
+                wz.Naucz(nagrania); nagrania = new List<float[][]>();
+                stan.Text = string.Format(T("✓ Gotowe. Asystent rozpozna „{0}” Twoim głosem."), slowo); gotowe?.Invoke(); PokazStan();
             }));
             Mowa.Nagranie += h;
             o.Closed += (s, e) => { Mowa.Nagranie -= h; if (Mowa.Teraz == Mowa.Stan.Uczy) Mowa.Stop(); };
-            Opis(Slowo.Gotowe ? T("Słowo jest już nauczone – nagrania zastąpią wzór.") : null);
+            Opis(wz.Gotowe ? T("Już nauczone – nowe nagrania zastąpią wzór.") : null);
+            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
+            o.ShowDialog();
+        }
+
+        // 🎙 polecenia Twoim głosem: lista z ✓ przy nauczonych, klik = nauka (3 nagrania); okno 16:9, dwie kolumny
+        void NaukaPolecen()
+        {
+            var o = new Window { Title = T("🎙 Polecenia Twoim głosem"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 19 };
+            var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 20) };
+            sp.Children.Add(new TextBlock { Text = T("🎙 Polecenia Twoim głosem"), FontSize = 26, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = T("Kliknij polecenie i powiedz je 3 razy tak, jak mówisz teraz. Asystent porówna potem Twój głos z tymi nagraniami – wyraźna wymowa nie jest potrzebna. Z każdym dobrze rozpoznanym poleceniem uczy się dalej sam."), TextWrapping = TextWrapping.Wrap, FontSize = 16, Opacity = 0.85, Margin = new Thickness(0, 6, 0, 12) });
+            var kol = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            foreach (var x in Slowo.Lista)
+            {
+                var p = x; var w = Slowo.Polecenia[p.Klucz]; var nazwa = En ? p.En : p.Pl;
+                var b = Szeroki((w.Gotowe ? "✓ " : "○ ") + nazwa, () => { o.Close(); Nauka(w, nazwa, 3, null); NaukaPolecen(); });
+                b.Height = 48; b.Margin = new Thickness(0, 0, 10, 8); kol.Children.Add(b);
+            }
+            sp.Children.Add(kol);
             o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
             o.ShowDialog();
         }

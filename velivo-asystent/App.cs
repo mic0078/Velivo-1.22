@@ -221,6 +221,7 @@ namespace VelivoAsystent
             auto = Wiersz(T("Uruchamiaj z Windows"), TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)), () => { PrzelaczAutostart(); Napisy(); auto.Text = TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)); });
             wtle = Wiersz(T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
             Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); Nauka(); });
+            Wiersz(T("Polecenia Twoim głosem"), string.Format(T("{0} z {1} nauczonych"), Slowo.Polecenia.Values.Count(w => w.Gotowe), Slowo.Lista.Length) + " ▾", () => { o.Close(); NaukaPolecen(); });
             Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
             Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
             Wiersz(T("Pomoc SOS wysyłam do"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); });

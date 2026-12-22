@@ -24,7 +24,7 @@ namespace VelivoAsystent
         internal static event Action<string> Info;   // stan modelu i mikrofonu słowami
         internal static event Action Zmiana;
 
-        static WaveInEvent mik; static Model model; static VoskRecognizer rec, recPelny; static bool modelLaduje; static string zebrane = "", zebranePelne = "";
+        static WaveInEvent mik; static Model model; static VoskRecognizer rec, recPelny; static bool modelLaduje; static string zebrane = "", zebranePelne = ""; static readonly List<short> sluch = new List<short>();   // dźwięk polecenia - do porównania z Twoimi nagraniami
         static DateTime koniecSluchania, ostatniGlos, ciszaPoBudzeniu; static bool mowil;
         static readonly object blok = new object();
 
@@ -131,7 +131,7 @@ namespace VelivoAsystent
             if (model == null) { Info?.Invoke(modelLaduje ? Tr("Chwila – model mowy jeszcze się wczytuje.") : Tr("Model mowy niedostępny – uruchom Asystenta ponownie.")); return; }
             lock (blok)
             {
-                rec?.Dispose(); recPelny?.Dispose(); zebrane = ""; zebranePelne = "";
+                rec?.Dispose(); recPelny?.Dispose(); zebrane = ""; zebranePelne = ""; sluch.Clear();
                 recPelny = new VoskRecognizer(model, Slowo.Hz);   // pełny słownik - tytuły i nazwy kanałów spoza słów poleceń
                 rec = new VoskRecognizer(model, Slowo.Hz, "[\"" + string.Join("\", \"", Jezyk.En ? SlowaEn : SlowaPl) + "\", \"[unk]\"]");   // każde słowo osobno - dowolna kolejność
                 koniecSluchania = DateTime.UtcNow.AddSeconds(7); mowil = false; ostatniGlos = DateTime.UtcNow;
@@ -202,7 +202,7 @@ namespace VelivoAsystent
             {
                 var c = Slowo.Cechy(seg); if (c == null) return;
                 double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu;
-                if (budzi) ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10);   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo)
+                if (budzi) { ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10); Slowo.Velivo.Douczy(c, d); }   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo); pewne trafienie douczy wzór
                 Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
                 if (budzi) Obudzony?.Invoke();
             });
@@ -215,6 +215,7 @@ namespace VelivoAsystent
             lock (blok)
             {
                 if (rec == null) return;
+                if (sluch.Count < Slowo.Hz * 8) sluch.AddRange(p);
                 double s = 0; foreach (var v in p) s += v * (double)v;
                 if (10 * Math.Log10(s / Math.Max(1, p.Length) / (32768.0 * 32768) + 1e-12) > tlo + 10) { mowil = true; ostatniGlos = DateTime.UtcNow; }
                 if (rec.AcceptWaveform(b, n)) zebrane = (zebrane + " " + Tekst(rec.Result())).Trim();
@@ -224,9 +225,30 @@ namespace VelivoAsystent
                 {
                     tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
                     rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
+                    var gl = Glos(sluch.ToArray()); sluch.Clear();
+                    if (gl != null && Slowo.Cechy(gl) is float[][] c)   // 🎙 najpierw Twoje nagrania poleceń (każda wymowa), potem model mowy
+                    {
+                        var k = Slowo.Rozpoznaj(c, out double d);
+                        Dziennik("polecenie: " + (k ?? "–") + (k != null ? " (" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " progu)" : "") + ", model mowy: „" + tekst + "”");
+                        if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; }
+                    }
                 }
             }
             if (koniec) { Mikrofon(); Zmiana?.Invoke(); Uslyszal?.Invoke(tekst, pelny); }
+        }
+
+        // sam głos z nagrania polecenia: od pierwszej do ostatniej ramki 10 ms ponad tłem (z zapasem 0,1 s / 0,2 s); null = cisza
+        static short[] Glos(short[] p)
+        {
+            int pierwsza = -1, ostatnia = -1;
+            for (int i = 0; i + 160 <= p.Length; i += 160)
+            {
+                double s = 0; for (int k = 0; k < 160; k++) s += p[i + k] * (double)p[i + k];
+                if (10 * Math.Log10(s / 160 / (32768.0 * 32768) + 1e-12) > tlo + 10) { if (pierwsza < 0) pierwsza = i; ostatnia = i + 160; }
+            }
+            if (pierwsza < 0 || ostatnia - pierwsza < Slowo.Hz * 0.25) return null;
+            int a = Math.Max(0, pierwsza - 1600), z = Math.Min(p.Length, ostatnia + 3200);
+            var w = new short[z - a]; Array.Copy(p, a, w, 0, w.Length); return w;
         }
 
         static string Tekst(string json, string klucz = "text")

@@ -10,11 +10,8 @@ namespace VelivoAsystent
     static class Slowo
     {
         internal const int Hz = 16000;
-        const int Ramka = 400, Krok = 160, Fft = 512, Pasma = 24;
-        static readonly string Plik = Path.Combine(Mowa.Folder, "velivo-wzor.bin");
-        internal static List<float[][]> Wzory = new List<float[][]>();
-        internal static double Prog;
-        internal static bool Gotowe => Wzory.Count >= 3 && Prog > 0;
+        internal const int Pasma = 24;
+        const int Ramka = 400, Krok = 160, Fft = 512;
 
         // cechy: log-energia w 24 pasmach mel co 10 ms, bez średniej (głośność i mikrofon nie zmieniają wyniku)
         internal static float[][] Cechy(short[] p)
@@ -97,14 +94,58 @@ namespace VelivoAsystent
             return prev[m] / Math.Max(1, pl[m]);
         }
 
+        // 🎙 słowo „Velivo” i polecenia Twoim głosem (właściciel 2026-12-22: zmieniona wymowa po urazie języka, barwa i intonacja te same) -
+        // każde ma swój wzór z Twoich nagrań; model mowy jest tylko zapasem (tytuły, imiona)
+        internal static readonly Wzor Velivo = new Wzor("velivo-wzor.bin", 5);
+        internal static readonly (string Klucz, string Pl, string En, string Tekst)[] Lista =
+        {
+            ("cukier", "Cukier", "Sugar", "cukier"), ("filmy", "Filmy i TV", "Films and TV", "filmy"), ("rozmowy", "Rozmowy", "Chats", "rozmowy"),
+            ("zadzwon", "Zadzwoń", "Call", "zadzwoń"), ("poczta", "Poczta", "Mail", "otwórz pocztę"), ("czytaj", "Czytaj", "Read", "przeczytaj"),
+            ("lupa", "Lupa", "Magnifier", "lupa"), ("pomoc", "Pomoc SOS", "SOS help", "pomoc"), ("pauza", "Pauza", "Pause", "pauza"),
+            ("dalej", "Dalej", "Resume", "dalej"), ("glosniej", "Głośniej", "Louder", "głośniej"), ("ciszej", "Ciszej", "Quieter", "ciszej"), ("stop", "Stop", "Stop", "stop"),
+        };
+        internal static readonly Dictionary<string, Wzor> Polecenia = Lista.ToDictionary(x => x.Klucz, x => new Wzor("polecenie-" + x.Klucz + ".bin", 3));
+        internal static bool Gotowe => Velivo.Gotowe;
+        internal static double Prog => Velivo.Prog;
+        internal static double Odleglosc(float[][] c) => Velivo.Odleglosc(c);
+        internal static void Naucz(List<float[][]> n) => Velivo.Naucz(n);
+        internal static void Zapomnij() => Velivo.Zapomnij();
+        internal static void Wczytaj() { Velivo.Wczytaj(); foreach (var w in Polecenia.Values) w.Wczytaj(); }
+
+        // polecenie z nagrania: najbliższy wzór w swoim progu i wyraźnie bliższy niż drugi (dwa podobne = niepewne → model mowy)
+        internal static string Rozpoznaj(float[][] c, out double dist)
+        {
+            dist = double.MaxValue; string naj = null; double drugi = double.MaxValue;
+            foreach (var x in Lista)
+            {
+                var w = Polecenia[x.Klucz]; if (!w.Gotowe) continue;
+                double d = w.Odleglosc(c); if (d > w.Prog) continue;
+                double wz = d / w.Prog;   // względem progu - polecenia o różnej długości porównywalne
+                if (wz < dist) { drugi = dist; dist = wz; naj = x.Klucz; } else if (wz < drugi) drugi = wz;
+            }
+            return naj != null && dist < drugi * 0.85 ? naj : null;
+        }
+    }
+
+    // wzór jednego słowa / polecenia: nagrania (widmo mel), próg z ich wzajemnych odległości, plik w folderze Asystenta;
+    // uczy się dalej sam: pewne trafienie (wyraźnie w progu) dokłada się do wzoru, najstarsze wypada - wzór nadąża za zmianą głosu
+    class Wzor
+    {
+        readonly string plik; readonly int min;
+        internal List<float[][]> Wzory = new List<float[][]>();
+        internal double Prog;
+        const int Max = 8;
+        internal Wzor(string nazwa, int min) { plik = Path.Combine(Mowa.Folder, nazwa); this.min = Math.Min(min, 3); }
+        internal bool Gotowe => Wzory.Count >= min && Prog > 0;
+
         // budzi tylko, gdy dźwięk ma długość podobną do nagrań (0,7–1,5 ×) i pasuje do co najmniej 2 z nich (jedno przypadkowe podobieństwo nie wystarcza)
         // - zwraca drugą najmniejszą odległość (porównywaną z progiem) albo „za krótko/za długo”
-        internal static double Odleglosc(float[][] c)
+        internal double Odleglosc(float[][] c)
         {
             if (Wzory.Count == 0) return double.MaxValue;
             double sr = 0; foreach (var w in Wzory) sr += w.Length; sr /= Wzory.Count;
             if (c.Length < sr * 0.7 || c.Length > sr * 1.5) return double.MaxValue;
-            var d = Wzory.Select(w => Dtw(c, w)).OrderBy(x => x).ToList();
+            var d = Wzory.Select(w => Slowo.Dtw(c, w)).OrderBy(x => x).ToList();
             return d.Count > 1 ? d[1] : d[0];
         }
 
@@ -113,24 +154,32 @@ namespace VelivoAsystent
         static double ProgZ(List<float[][]> n)
         {
             double max = 0;
-            for (int i = 0; i < n.Count; i++) for (int j = i + 1; j < n.Count; j++) max = Math.Max(max, Dtw(n[i], n[j]));
+            for (int i = 0; i < n.Count; i++) for (int j = i + 1; j < n.Count; j++) max = Math.Max(max, Slowo.Dtw(n[i], n[j]));
             return max * 1.15;
         }
 
-        internal static void Naucz(List<float[][]> nagrania)
+        internal void Naucz(List<float[][]> nagrania)
         {
             Wzory = nagrania; Prog = ProgZ(nagrania); Zapisz();
-            Mowa.Dziennik("nauka: wzór z " + nagrania.Count + " nagrań, próg " + Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            Mowa.Dziennik("nauka " + Path.GetFileNameWithoutExtension(plik) + ": wzór z " + nagrania.Count + " nagrań, próg " + Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        internal static void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(Plik); } catch (Exception) { } }
+        // pewne trafienie (≤ 80 % progu) dokłada się do wzoru; próg liczony od nowa - wzór idzie za Twoim głosem, nie rośnie bez końca
+        internal void Douczy(float[][] c, double d)
+        {
+            if (!Gotowe || d > Prog * 0.8) return;
+            var n = new List<float[][]>(Wzory) { c }; if (n.Count > Max) n.RemoveAt(0);
+            Wzory = n; Prog = ProgZ(n); Zapisz();
+        }
 
-        static void Zapisz()
+        internal void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(plik); } catch (Exception) { } }
+
+        void Zapisz()
         {
             try
             {
                 Directory.CreateDirectory(Mowa.Folder);
-                using (var w = new BinaryWriter(File.Create(Plik)))
+                using (var w = new BinaryWriter(File.Create(plik)))
                 {
                     w.Write(1); w.Write(Prog); w.Write(Wzory.Count);
                     foreach (var z in Wzory) { w.Write(z.Length); foreach (var f in z) foreach (var v in f) w.Write(v); }
@@ -139,16 +188,16 @@ namespace VelivoAsystent
             catch (Exception) { }
         }
 
-        internal static void Wczytaj()
+        internal void Wczytaj()
         {
             try
             {
-                if (!File.Exists(Plik)) return;
-                using (var r = new BinaryReader(File.OpenRead(Plik)))
+                if (!File.Exists(plik)) return;
+                using (var r = new BinaryReader(File.OpenRead(plik)))
                 {
                     if (r.ReadInt32() != 1) return;
-                    double p = r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();
-                    for (int i = 0; i < n; i++) { int k = r.ReadInt32(); var z = new float[k][]; for (int j = 0; j < k; j++) { z[j] = new float[Pasma]; for (int b = 0; b < Pasma; b++) z[j][b] = r.ReadSingle(); } l.Add(z); }
+                    r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();
+                    for (int i = 0; i < n; i++) { int k = r.ReadInt32(); var z = new float[k][]; for (int j = 0; j < k; j++) { z[j] = new float[Slowo.Pasma]; for (int b = 0; b < Slowo.Pasma; b++) z[j][b] = r.ReadSingle(); } l.Add(z); }
                     Wzory = l; Prog = ProgZ(l);
                 }
             }

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 🧪 Próba własnego silnika RAM-dysku (bez ImDisk): pomiar szybkości i poprawności na komputerze właściciela. Jeszcze niepodłączony do programu RAM-dysk. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <DebugType>none</DebugType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Velivo-RamSilnik-Proba-1.24</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <Product>Velivo RAM-dysk – próba silnika</Product>
+    <AssemblyTitle>Velivo RAM-dysk – próba silnika</AssemblyTitle>
+    <RootNamespace>VelivoRamSilnik</RootNamespace>
+    <ApplicationIcon>..\velivo-ramdysk\ramdysk.ico</ApplicationIcon>
+    <ApplicationManifest>proba.manifest</ApplicationManifest>
+    <Version>1.24</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

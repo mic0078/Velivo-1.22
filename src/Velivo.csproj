@@ -55,13 +55,9 @@
     <Resource Include="serwer.ico" />
     <Content Include="komunikator.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="odtwarzacz.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="klawiatura.ico" CopyToOutputDirectory="PreserveNewest" />
-    <EmbeddedResource Include="slowa-pl.txt" />
-    <EmbeddedResource Include="slowa-pl-dodatek.txt" />
-    <EmbeddedResource Include="slowa-en.txt" />
-    <!-- 📖 pełny słownik polski klawiatury (Hunspell pl_PL z sjp.pl, Apache 2.0 / MPL / LGPL) -->
-    <EmbeddedResource Include="hunspell-pl.aff.gz" />
-    <EmbeddedResource Include="hunspell-pl.dic.gz" />
+    <Content Include="klawiatura.ico" Condition="'$(Wariant)' == '' Or '$(Wariant)' == 'Klawiatura'" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 📖 słowniki klawiatury - tylko pełne Velivo i Velivo Klawiatura; pełny polski: Hunspell pl_PL z sjp.pl, Apache 2.0 / MPL / LGPL -->
+    <EmbeddedResource Include="slowa-pl.txt;slowa-pl-dodatek.txt;slowa-en.txt;hunspell-pl.aff.gz;hunspell-pl.dic.gz" Condition="'$(Wariant)' == '' Or '$(Wariant)' == 'Klawiatura'" />
     <None Include="filters.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'" />
     <Content Include="UbolExtension\**\*" Condition="Exists('UbolExtension\manifest.json') And '$(Wariant)' != 'Odtwarzacz' And '$(Wariant)' != 'Klawiatura' And '$(Wariant)' != 'Serwer'">
       <Link>Dodatki\uBlock Origin Lite\%(RecursiveDir)%(Filename)%(Extension)</Link>

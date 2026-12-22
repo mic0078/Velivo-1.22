@@ -228,6 +228,10 @@ Type: filesandordirs; Name: "{app}\Dodatki"
 Type: filesandordirs; Name: "{app}\pdfjs"
 Type: files; Name: "{app}\filters.txt"
 #endif
+#if defined(Wariant) && !defined(Klawiatura)
+; ⌨ klawiatura z dawnych wersji (była w Przeglądarce i Odtwarzaczu) - teraz tylko osobny program Velivo Klawiatura; nauczone słowa (Velivo\Dane) zostają dla niej
+Type: files; Name: "{app}\klawiatura.ico"
+#endif
 ; tlumaczenia .NET na jezyki, ktorych Velivo nie uzywa (od wersji z SatelliteResourceLanguages=pl nie sa instalowane)
 Type: filesandordirs; Name: "{app}\cs"
 Type: filesandordirs; Name: "{app}\de"

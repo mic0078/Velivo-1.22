@@ -134,7 +134,7 @@ namespace Velivo
             Title = AppTitleLabel;
             _settings = AppSettings.Load(DataDir);
             Prywatnosc.Dom = this; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(_settings.LanSyncKey));   // 🏠 telewizja przez mój dom: klucz z parowania dla serwera (także w samym Komunikatorze)
-            KeyboardOn = _settings.ScreenKeyboard || Wariant.Klawiatura; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
+            KeyboardOn = Wariant.Klawiatura || Wariant.MaKlawiature && _settings.ScreenKeyboard; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
             _winTheme = _settings.WindowTheme ?? "light";   // jasne / ciemne okna
             L.Init(_settings.Language);
             try

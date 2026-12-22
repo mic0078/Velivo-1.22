@@ -488,14 +488,19 @@ object Slownik {
     }
 
     // "ze" zamiast "że" rozpoznane po następnym słowie; przyimek zostaje (ze mną, ze szkoły)
+    private val poZe = listOf("a", "ą", "y", "i", "u", "ej", "ego", "ych", "ich", "ów", "em", "im", "ym")
+    private val zePrzed = setOf("skoro", "znowu", "znów", "zwłaszcza", "wróci", "wraca", "wstawia", "wskakuj", "wzywa", "włącza", "włączy", "wyłączy", "sprawdza", "sprawdzi", "spotka", "spotyka", "spada", "spowalnia", "sprawi", "sprawia", "skończy", "skacze", "stoi", "stawia", "strzela", "szuka", "szkodzi", "słucha", "słyszy", "służy", "zgadza", "zgodzi", "zgłasza", "zdarza", "zdarzy", "zmienia", "zmieni", "znika", "zniknęli", "znaczy", "znajdzie", "zrobi", "zwraca", "zwróci", "zdąży", "zbliża", "świeci", "zna", "śpi", "zwalnia")
     fun zeAsZe(ze: String, next: String?, before: String?): String? {
         if (!ze.equals("ze", true) || next.isNullOrEmpty() || !next.all { it.isLetter() }) return null
-        val n = next.lowercase(); val v = "aąeęioóuy"
-        val ze2 = pairCount("ze $n"); val zz = pairCount("że $n")
-        val prep = if (ze2 != zz) ze2 > zz else n.startsWith("mn") || n == "sobą" || n == "sobie" ||
+        val n = next.lowercase(); val v = "aąeęioóuy"; val nf = fold(n)
+        var prep = nf == "mna" || n == "mnie" || nf == "soba" ||   // ze mną, ze sobą - także bez ogonków; „że sobie” to zawsze „że”
             n.startsWith("wszystk") && n != "wszystko" && n != "wszystkie" ||
             n.length > 1 && n[0] in "szśźżwfł" && n[1] !in v && !n.startsWith("wszys") && (n[0] != 'w' || n[1] in "szłrnśżź") &&
-            listOf("ł", "łem", "łam", "łeś", "łaś", "ć").none { n.endsWith(it) }
+            listOf("ł", "łem", "łam", "łeś", "łaś", "ć", "ę", "sz", "my", "cie", "ają", "ują", "eją", "iła", "yła", "ęła", "ili", "yli", "ęli", "iły", "yły").none { n.endsWith(it) } && n !in zePrzed && poZe.any { n.endsWith(it) }
+        // pewne z gramatyki - nauka tego nie zmienia (jak na Windows)
+        val pewnePrep = prep && (nf == "mna" || nf == "soba" || listOf("u", "ej", "ego", "ych", "ich", "ami", "imi", "ymi", "im", "ym", "em").any { n.endsWith(it) })
+        val pewneZe = !prep && (n[0] in v || n.length > 1 && n[1] in v && n[0] !in "szśźż" || nf == "sie" || nf == "sobie")
+        if (!pewnePrep && !pewneZe) { val ze2 = pairCount("ze $n"); val zz = pairCount("że $n"); if (ze2 != zz) prep = ze2 > zz }
         if (prep) return null
         val r = if (ze[0].isUpperCase()) "Że" else "że"
         return if (needsComma("że", before)) ", $r" else r

@@ -273,6 +273,10 @@ public class PisanieFlowTests
         Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", "to", "wiem"));   // wiem ze to -> wiem, że to
         Assert.Null(SwipeTyping.ZeAsZe("ze", "mną", "idź"));           // ze mną - przyimek
         Assert.Null(SwipeTyping.ZeAsZe("ze", "szkoły", "wracam"));
+        foreach (var w in new[] { "sobą", "soba", "mna", "sklepu", "starymi", "względu", "sklepem" }) Assert.Null(SwipeTyping.ZeAsZe("ze", w, "współpracują"));   // współpracują ze sobą - także bez ogonków
+        foreach (var w in new[] { "sobie", "się", "to", "jest", "skoro", "właśnie", "sprawdzę", "zrobisz", "wróci", "szybko", "schowek" }) Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", w, "wiem"));
+        for (int i = 0; i < 9; i++) { SwipeTyping.LearnPair("że", "sklepu"); SwipeTyping.LearnPair("ze", "to"); }   // zła nauka ze starszej wersji nie zmienia pewnych przypadków
+        Assert.Null(SwipeTyping.ZeAsZe("ze", "sklepu", "aplikacje")); Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", "to", "wiem"));
         Assert.Equal("Że", SwipeTyping.ZeAsZe("Ze", "się", null));
         Assert.Equal("że", SwipeTyping.ZeNow("ze", "Myślę"));          // myślę ze -> myślę, że (od razu po spacji)
         Assert.Null(SwipeTyping.ZeNow("ze", "dom"));                   // dom ze ... - rozstrzyga nastepne slowo

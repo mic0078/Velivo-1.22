@@ -338,6 +338,7 @@ namespace Velivo
                 PodShow(wd, dn);   // ⌨ pasek przy kursorze (włącznik w menu klawiatury)
                 // nauka jak przy oknie: częste słowa i kolejność słów (podpowiedzi przy otwartej klawiaturze i na telefonie po synchronizacji)
                 if (!dn || wd == null || !SwipeTyping.Loaded || _physSecret) return;
+                if (_uczPoprz != null) _bgPrev = _uczPoprz;
                 foreach (var part in wd.Split(' '))
                 {
                     var lw = part.ToLowerInvariant(); if (lw.Length < 2) continue;
@@ -381,7 +382,7 @@ namespace Velivo
         internal static volatile bool _kbdUserHid;   // schowana przyciskiem: dziala w tle (poprawki przy pisaniu), klik w pole jej nie wyciaga   // klawiatura sama po kliknieciu w pole tekstowe (domyslnie wylaczone)
         internal static void StartGlobalKeyboardHook()
         {
-            if (!(Wariant.Pelne || Wariant.Klawiatura) || !VelivoData.Jeden("klawiatura")) return;   // 🧩 klawiatura: pełne Velivo albo Velivo Klawiatura - działa w jednym (pierwszym), dwa = podwójne poprawki
+            if (!Wariant.MaKlawiature || !VelivoData.Jeden("klawiatura")) return;   // 🧩 klawiatura: pełne Velivo albo Velivo Klawiatura - działa w jednym (pierwszym), dwa = podwójne poprawki
             _kbdAuto = GetPref("klawiatura-sama") == "1";
             EnsureKbdTray();
             if (_hookStarted) return;
@@ -636,7 +637,8 @@ namespace Velivo
         static Action<string, string> _physFixLearned;
         static Action<string> _physAddWord;   // Ctrl+Spacja: slowo do Mojego slownika
         static void PhysReset() { _sent.Clear(); _pRetype = null; _pWord = ""; _pFixFrom = _pFixTo = null; _pCap = false; _pPrev = '\0'; _pPrevWord = _pPrevWord2 = null; _pPrevSpace = false; _pZeAuto = false; }
-        static void PhysPred(string word, bool done) { var p = _physPred; if (p != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => p(word, done))); }   // pasek propozycji (watek okna)
+        static string _uczPoprz;   // „ze” / „że” naprawdę zostawione w tekście - nauka zapisuje to, a nie wersję sprzed poprawki (uczyła się „że sklepu”); tylko wątek okna
+        static void PhysPred(string word, bool done, string poprz = null) { var p = _physPred; if (p != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => { _uczPoprz = poprz; try { p(word, done); } finally { _uczPoprz = null; } })); }   // pasek propozycji (watek okna)
         // tylko sledzenie slowa i Ctrl+Spacja (bez zadnych poprawek) - gdy autokorekta jest wylaczona
         static bool PhysLearnOnly(int vk)
         {
@@ -805,7 +807,7 @@ namespace Velivo
             }
             SentAdd(fin, sep, comma, zeBack ? "ze" : ze, true);
             _pZeAuto = zeNow; _pZeComma = comma;
-            PhysPred(sep == ' ' ? fin : null, true);   // po spacji - inne formy skonczonego slowa
+            PhysPred(sep == ' ' ? fin : null, true, zeBack ? "ze" : ze != null ? "że" : null);   // po spacji - inne formy skonczonego slowa
             if (fix == null && !comma && ze == null && !zeBack) { var a = _physAsk; if (a != null && sep == ' ') Application.Current?.Dispatcher.BeginInvoke(new Action(() => a(word))); return false; }
             Inject(Enumerable.Range(0, word.Length + (comma ? 1 : 0) + (ze == null ? 0 : ze[0] == ',' ? 4 : 3) + (zeBack ? (zeBackComma ? 5 : 3) : 0)).SelectMany(_ => KeyIn(0x08, '\0'))
                 .Concat(TextIn((zeBack ? (zeBackComma ? " ze " : "ze ") : "") + (ze != null ? ze + " " : "") + (comma ? ", " : "") + fin + sep)));   // ten znak zamiast przepuszczonego
@@ -859,6 +861,7 @@ namespace Velivo
 
         static void ShowScreenKeyboard(IntPtr target)
         {
+            if (!Wariant.MaKlawiature) return;
             _kbdUserHid = false;
             EnsureKbdTray();   // po "Zamknij klawiature" ikonka wraca razem z klawiatura
             _kbdTarget = target != IntPtr.Zero ? target : GetForegroundWindow();   // okno z polem, w ktore kliknieto rolka
@@ -993,7 +996,7 @@ namespace Velivo
                     if (tZeAuto && tPrevSpace && fin.Length > 0 && fin.All(char.IsLetter) && SwipeTyping.ZeAsZe("ze", fin, null) == null)
                     {   // mówi że mną -> mówi ze mną
                         for (int k = 0; k < fin.Length + (tZeComma ? 5 : 3); k++) SendKey(0x08, '\0'); foreach (var c2 in (tZeComma ? " ze " : "ze ") + fin) SendKey(0, c2);
-                        tPrevWord = "ze"; _sent.Replace("ze", false);
+                        tPrevWord = prevWord = "ze"; _sent.Replace("ze", false);
                     }
                     tZeAuto = false;
                     if (retyped != null && fin.Length > 0 && !SecretField() && SwipeTyping.LearnFix(retyped, fin)) fixLearned(retyped, fin);
@@ -1778,7 +1781,7 @@ namespace Velivo
                 keepOnce(from);   // pytanie "dodać do słownika?" zamiast dopisywania od razu
             };
             _physAsk = word => { if (GetPref("klawiatura-korekta") == "0" || _physSecret) return; List<string> sg; lock (noFix) sg = SwipeTyping.Suggest(word, noFix); if (sg.Count > 0) askFix(word, sg); };
-            _physPred = (wd, dn) => { if (dn && wd != null) learn(wd); predShow(wd, dn); };   // najpierw nauka (poprzednie slowa), potem propozycje   // zwykla klawiatura: skonczone slowo tez uczy (czesto pisane - wyzej w propozycjach)
+            _physPred = (wd, dn) => { if (dn && wd != null) { if (_uczPoprz != null) prevWord = _uczPoprz; learn(wd); } predShow(wd, dn); };   // najpierw nauka (poprzednie slowa), potem propozycje   // zwykla klawiatura: skonczone slowo tez uczy (czesto pisane - wyzej w propozycjach)
             SwipeTyping.UseCount = wd => { lock (_swLearned) return _swLearned.TryGetValue(wd, out var n) ? n : 0; };
             physApply();
             StartKeyEcho();

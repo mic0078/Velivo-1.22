@@ -565,16 +565,22 @@ namespace Velivo
 
         // "ze" zamiast "że" (bez AltGr): rozpoznane po nastepnym slowie. Przyimek zostaje: ze mną, ze szkoły, ze względu, ze wszystkimi;
         // "że" przed zwyklym slowem albo czasownikiem: ze to -> że to, ze zrobił -> że zrobił. Zwraca zamiennik "ze" (z przecinkiem) albo null
+        static readonly string[] _poZe = { "a", "ą", "y", "i", "u", "ej", "ego", "ych", "ich", "ów", "em", "im", "ym" };
+        static readonly HashSet<string> _zePrzed = new HashSet<string> { "skoro", "znowu", "znów", "zwłaszcza", "wróci", "wraca", "wstawia", "wskakuj", "wzywa", "włącza", "włączy", "wyłączy", "sprawdza", "sprawdzi", "spotka", "spotyka", "spada", "spowalnia", "sprawi", "sprawia", "skończy", "skacze", "stoi", "stawia", "strzela", "szuka", "szkodzi", "słucha", "słyszy", "służy", "zgadza", "zgodzi", "zgłasza", "zdarza", "zdarzy", "zmienia", "zmieni", "znika", "zniknęli", "znaczy", "znajdzie", "zrobi", "zwraca", "zwróci", "zdąży", "zbliża", "świeci", "zna", "śpi", "zwalnia" };   // zaczynają się jak „ze sklepu”, ale zawsze po „że”
         internal static string ZeAsZe(string ze, string next, string before)
         {
             if (!string.Equals(ze, "ze", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(next) || !next.All(char.IsLetter)) return null;
-            var n = next.ToLowerInvariant(); const string v = "aąeęioóuy";
-            int ze2 = PairCount("ze " + n), zz = PairCount("że " + n);   // kontekst wyuczony z Twojego pisania ma pierwszenstwo
-            bool prep = ze2 != zz ? ze2 > zz : n.StartsWith("mn", StringComparison.Ordinal) || n == "sobą" || n == "sobie"
+            var n = next.ToLowerInvariant(); const string v = "aąeęioóuy"; var nf = Fold(n);
+            bool prep = nf == "mna" || n == "mnie" || nf == "soba"   // ze mną, ze sobą - także napisane bez ogonków (soba); „że sobie” to zawsze „że”
                 || n.StartsWith("wszystk", StringComparison.Ordinal) && n != "wszystko" && n != "wszystkie"
                 || n.Length > 1 && "szśźżwfł".IndexOf(n[0]) >= 0 && v.IndexOf(n[1]) < 0 && !n.StartsWith("wszys", StringComparison.Ordinal)
                     && (n[0] != 'w' || "szłrnśżź".IndexOf(n[1]) >= 0)   // ze wsi, ze względu, ze włosów; ale że wpisywanie, że wcale
-                    && !new[] { "ł", "łem", "łam", "łeś", "łaś", "ć" }.Any(x => n.EndsWith(x, StringComparison.Ordinal));   // ze zrobił -> że zrobił
+                    && !new[] { "ł", "łem", "łam", "łeś", "łaś", "ć", "ę", "sz", "my", "cie", "ają", "ują", "eją", "iła", "yła", "ęła", "ili", "yli", "ęli", "iły", "yły" }.Any(x => n.EndsWith(x, StringComparison.Ordinal)) && !_zePrzed.Contains(n)
+                    && _poZe.Any(x => n.EndsWith(x, StringComparison.Ordinal));   // po „ze” tylko odmiana (ze sklepu, ze strony, ze słownika) - „ze szybko”, „ze schowek”, „ze sprawdzone”, „ze zrobił” to „że”
+            // pewne z gramatyki - nauka tego nie zmienia: „ze sobą”, „ze sklepu”, „ze starymi”; „że to”, „że jest” (przed samogłoską i zwykłą sylabą „ze” nie występuje)
+            bool pewnePrep = prep && (nf == "mna" || nf == "soba" || new[] { "u", "ej", "ego", "ych", "ich", "ami", "imi", "ymi", "im", "ym", "em" }.Any(x => n.EndsWith(x, StringComparison.Ordinal)));
+            bool pewneZe = !prep && (v.IndexOf(n[0]) >= 0 || n.Length > 1 && v.IndexOf(n[1]) >= 0 && "szśźż".IndexOf(n[0]) < 0 || nf == "sie" || nf == "sobie");
+            if (!pewnePrep && !pewneZe) { int ze2 = PairCount("ze " + n), zz = PairCount("że " + n); if (ze2 != zz) prep = ze2 > zz; }   // reszta - tak, jak zwykle piszesz
             if (prep) return null;
             var r = char.IsUpper(ze[0]) ? "Że" : "że";
             return NeedsComma("że", before) ? ", " + r : r;
@@ -880,6 +886,12 @@ namespace Velivo
         // zamiana poprawnego słowa (taka → taką, pisze → piszę) - błąd starej wersji
         internal static bool ZamianaPoprawnego(string t) { var m = _main; return m != null && m.Contains(t) || Full is Hunspell h && h.Known(t); }
         static readonly HashSet<string> _ownRemoved = new HashSet<string>();   // usunięte w tym programie z Mojego słownika - nie wracają z pliku przy łączeniu
+        // program bez klawiatury (Przeglądarka, Odtwarzacz) dopisuje naukę z telefonu do wspólnego pliku: zawsze od tego, co jest teraz na dysku,
+        // nigdy ze swojej starej pamięci (inaczej wróciłyby słowa usunięte w Velivo Klawiaturze)
+        internal static void ZapomnijPamiec()
+        {
+            lock (_pairs) _pairs.Clear(); lock (_myFix) _myFix.Clear(); lock (_sentences) { _sentences.Clear(); _seenOnce.Clear(); } lock (_mine) _mine.Clear();
+        }
         internal static void SaveLearned(string file, IDictionary<string, int> learned, ISet<string> own)
         {
             try
@@ -900,7 +912,7 @@ namespace Velivo
                     .Concat(FixLines())
                     .Concat(SentenceLines()));
                 // zaszyfrowane kontem Windows - w folderze danych nie ma jawnej listy wpisywanych slow
-                File.WriteAllBytes(file, System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text), Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser));
+                VelivoData.SafeWrite(file, System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text), Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser));
             }
             catch (Exception ex) { App.LogError(ex); }
         }

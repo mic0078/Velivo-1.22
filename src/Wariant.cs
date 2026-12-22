@@ -1,6 +1,6 @@
 namespace Velivo
 {
-    // 🧩 jeden kod, kilka programów: Velivo (Premium, wszystko), Velivo Odtwarzacz, Velivo Przeglądarka (klawiatura zostaje w pełnym Velivo).
+    // 🧩 jeden kod, kilka programów: Velivo (Premium, wszystko), Velivo Odtwarzacz, Velivo Przeglądarka, Velivo Klawiatura.
     // Wybór przy budowie: dotnet publish -p:Wariant=Odtwarzacz | Przegladarka (bez = pełne Velivo).
     // Każdy działa sam; gdy kilka działa na jednym komputerze - wspólne dane (Velivo\Dane), sieć domową prowadzi jeden.
     static class Wariant
@@ -31,6 +31,7 @@ namespace Velivo
         internal const bool MaKarty = Pelne || Przegladarka;
         internal const bool MaFilmy = Pelne || Odtwarzacz;
         internal const bool MaKomunikator = Pelne;
+        internal const bool MaKlawiature = Pelne || Klawiatura;   // ⌨ Przeglądarka, Odtwarzacz i Serwer - bez klawiatury i jej słowników (osobny program Velivo Klawiatura)
 
         // 🤝 współpraca: Przeglądarka oddaje filmy Odtwarzaczowi (gdy zainstalowany); Odtwarzacz strony - przeglądarce domyślnej
         internal static string PrzegladarkaExe => ProgramExe("VelivoPrzegladarka", "{6E4C2B7A-3F1D-4C8E-9A51-PRZEGLADARKA02}", "Velivo Przeglądarka", "VelivoPrzegladarka.exe");

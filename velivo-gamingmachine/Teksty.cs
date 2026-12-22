@@ -11,7 +11,7 @@ namespace Velivo
             get
             {
                 if (ang != null) return ang; var d = new Dictionary<string, string> { { "Zapisy gier", "Game saves" } };
-                foreach (var czesc in new[] { AngZapisy, AngRam }) foreach (var x in czesc) if (!d.ContainsKey(x.Key)) d[x.Key] = x.Value; return ang = d;
+                foreach (var czesc in new[] { AngZapisy, AngRam, AngKontroler }) foreach (var x in czesc) if (!d.ContainsKey(x.Key)) d[x.Key] = x.Value; return ang = d;
             }
         }
     }

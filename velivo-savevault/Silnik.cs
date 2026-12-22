@@ -1336,7 +1336,7 @@ namespace VelivoSaveVault
                 if (string.IsNullOrEmpty(exe) || _autoSeenExe.Contains(exe) || _autoPendingExe.ContainsKey(exe)) return;
                 if (_autoSzukane.TryGetValue(exe, out var kiedy) && (DateTime.UtcNow - kiedy).TotalMinutes < 10) return;   // wyskakiwanie z gry na chwile
                 string pn = Path.GetFileNameWithoutExtension(exe);
-                if (Regex.IsMatch(pn, @"^(velivo|chrome|msedge|firefox|opera|brave|vlc|mpc-hc|mpc-be|potplayer|wmplayer|jellyfin|explorer|devenv|code|obs\d*|mstsc|photos|zoom|teams|powerpnt)", RegexOptions.IgnoreCase)) return;
+                if (Okna.NieGra(pn)) return;
                 DateTime od; try { using (var p = Process.GetProcessById(pid)) od = p.StartTime.ToUniversalTime(); } catch (Exception) { od = DateTime.UtcNow.AddMinutes(-2); }
                 _autoPendingExe[exe] = od;
                 Log(Tr("Nowa gra: ") + pn + Tr(" – poszukam jej zapisów po wyjściu z niej"), Waga.Info);

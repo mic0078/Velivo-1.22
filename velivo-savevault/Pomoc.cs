@@ -459,6 +459,8 @@ namespace VelivoSaveVault
             var h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return null;
             try { var sb = new StringBuilder(1024); int n = sb.Capacity; return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; } finally { CloseHandle(h); }
         }
+        // programy, które bywają na pełnym ekranie, a grami nie są
+        internal static bool NieGra(string nazwa) => System.Text.RegularExpressions.Regex.IsMatch(nazwa, @"^(velivo|chrome|msedge|firefox|opera|brave|vlc|mpc-hc|mpc-be|potplayer|wmplayer|jellyfin|explorer|devenv|code|obs\d*|mstsc|photos|zoom|teams|powerpnt)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         // okno na wierzchu zajmuje cały ekran (gra, film)
         internal static bool PelnyEkran()
         {

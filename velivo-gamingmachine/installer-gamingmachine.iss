@@ -124,5 +124,5 @@ begin
 end;
 
 
-#define OdFoldery "Save Vault|RAM-dysk"
+#define OdFoldery "Save Vault|RAM-dysk|Kontroler"
 #include "..\src\odinstaluj.iss"

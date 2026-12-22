@@ -42,9 +42,11 @@ namespace VelivoRamDysk
             yield return C("Intel", Path.Combine(low, @"Intel\ShaderCache"), true); yield return C("Windows DirectX", Path.Combine(la, "D3DSCache"));
             var st = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string; if (st == null) yield break; int n = 0;
             var bib = Regex.Matches(FileX.TryRead(Path.Combine(st, @"steamapps\libraryfolders.vdf")) ?? "", "\"path\"\\s+\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value.Replace(@"\\", @"\")).Concat(new[] { st.Replace('/', '\\') }).Select(FileX.TrimSlash).Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var b in bib) yield return C(++n == 1 ? "Steam" : "Steam " + n, Path.Combine(b, @"steamapps\shadercache"));
+            foreach (var b in bib.Where(Lokalny)) yield return C(++n == 1 ? "Steam" : "Steam " + n, Path.Combine(b, @"steamapps\shadercache"));
         }
 
+        // biblioteka Steam na innym komputerze: jej shadery przenosi tamten komputer
+        static bool Lokalny(string p) { try { return p.Length > 2 && p[1] == ':' && new DriveInfo(p.Substring(0, 1)).DriveType != DriveType.Network; } catch (Exception) { return false; } }
         [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
         // wołane z wątku w tle: co jest na tym komputerze, co przeniesione, co czeka na ponowne uruchomienie
         internal void Sprawdz(bool rozmiary)
@@ -76,6 +78,8 @@ namespace VelivoRamDysk
 
         // dawne miejsce znika tylko wtedy, gdy założył je ten program; folder założony ręcznie przez użytkownika zostaje
         static void Sprzatnij(string f) { if (f.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 0) FileX.DeleteTree(f); }
+        // przekierowanie założone przez ten program (nie przez użytkownika ani inny program)
+        internal bool Nasze(Cache c) => c.Cel != null && c.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 0;
         // czy pamięć leży już w wybranym folderze
         internal bool NaMiejscu(Cache c) => c.Przeniesiony && (Folder == null || c.Cel != null && c.Cel.StartsWith(Folder.TrimEnd('\\') + Nasz, StringComparison.OrdinalIgnoreCase));
 

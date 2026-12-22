@@ -12,7 +12,7 @@ namespace VelivoSaveVault
     // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
     sealed class Pozycja
     {
-        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo, Wlasny, Nowa;
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta;
         public string Kopia => Path.Combine(Baza, "current");
         public string Starsze => Path.Combine(Baza, "history");
     }
@@ -86,10 +86,33 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                Zatwierdz(tak.Select(x => x.Baza)); foreach (var x in nie) AddExclusion(x.Baza);
+                Zatwierdz(tak.Select(x => x.Baza)); if (nie.Count > 0) AddExclusion(nie.Select(x => x.Baza).ToArray());
                 lock (_lk) { var t = new HashSet<string>(tak.Select(x => Klucz(x.Baza))); Sources.AddRange(_nowe.Where(s => t.Contains(Klucz(s.Dir)))); _nowe.Clear(); }
                 Log(Tr("Kopiowane na Twoje życzenie: ") + tak.Count + " · " + Tr("pomijane: ") + nie.Count, Waga.Dobrze); BuildWatchers(); Zostalo = 0; SyncSaves(true); ekran.Odswiez();
             });
+        }
+
+        // ptaszek na głównej liście. Wybór zapisuje się od razu (nie czeka w kolejce za trwającą kopią), sama kopia idzie w tle; przy pomijaniu istniejąca kopia zostaje
+        readonly List<Src> _pominiete = new List<Src>(); readonly HashSet<string> _reczne = new HashSet<string>();
+        internal void Kopiowanie(List<Pozycja> l, bool on)
+        {
+            l = l.Where(p => p.Zrodlo != null && !p.Wlasny && (on ? !p.Pilnowana : !p.Pominieta)).ToList(); if (l.Count == 0) return; var f = new HashSet<string>(l.Select(p => Klucz(p.Zrodlo))); bool szukaj = false;
+            if (on) { OdblokujFolder(l.Select(p => p.Zrodlo).ToArray()); Zatwierdz(l.Select(p => p.Zrodlo)); }
+            else { lock (_lk) _reczne.UnionWith(GameExtraDirs.Concat(WorkExtraDirs).Concat(UserExtraDirs).Select(Klucz).Where(f.Contains)); AddExclusion(l.Select(p => p.Zrodlo).ToArray()); }
+            lock (_lk)
+            {
+                if (on)
+                {
+                    var znane = _nowe.Concat(_pominiete).Where(s => f.Contains(Klucz(s.Dir))).GroupBy(s => Klucz(s.Dir)).Select(g => g.First()).ToList(); Sources.AddRange(znane.Where(s => !Sources.Any(x => Klucz(x.Dir) == Klucz(s.Dir)))); szukaj = znane.Count < l.Count;   // pominięte przed uruchomieniem programu: właściwą nazwę gry znajdzie przeszukanie
+                    foreach (var k in f) { _dirtyDirs[k] = true; _dirtyAll.Add(k); }
+                }
+                else { _pominiete.AddRange(Sources.Concat(_nowe).Where(s => f.Contains(Klucz(s.Dir)))); Sources.RemoveAll(s => f.Contains(Klucz(s.Dir))); }
+                _nowe.RemoveAll(s => f.Contains(Klucz(s.Dir))); if (on) _pominiete.RemoveAll(s => f.Contains(Klucz(s.Dir)));
+            }
+            // folder dodany kiedyś ręcznie (albo pominięty przed uruchomieniem programu) wraca na listę dodanych - samo przeszukanie mogłoby go nie znaleźć
+            if (on) foreach (var p in l.Where(x => x.Pominieta)) { bool znany; lock (_lk) znany = !_reczne.Remove(Klucz(p.Zrodlo)) && Sources.Any(s => Klucz(s.Dir) == Klucz(p.Zrodlo)); if (!znany) AddToUserConfig(p.Zrodlo, p.Typ, false); }
+            Log((on ? Tr("Kopiowane na Twoje życzenie: ") : Tr("Pomijane: ")) + (l.Count == 1 ? l[0].Nazwa : l.Count.ToString()), on ? Waga.Dobrze : Waga.Uwaga);
+            Enqueue(() => { BuildWatchers(); if (szukaj) StartDiscovery(); else if (on) SyncSaves(false); ekran.Odswiez(); });
         }
 
         // ---------- lista w oknie (liczona poza wątkiem okna) ----------
@@ -98,18 +121,20 @@ namespace VelivoSaveVault
         internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki; } }
         internal List<Pozycja> Lista()
         {
-            List<Src> zr, nowe; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); }
+            List<Src> zr, nowe, pom; List<string> wykl; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); pom = new List<Src>(_pominiete); wykl = new List<string>(ExcludedDirs); }
             var l = new List<Pozycja>(); var mam = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in VaultGameFolders())
             {
                 var p = new Pozycja { Nazwa = g.Game, Typ = g.Type, Zrodlo = g.Dir, Baza = g.Base };
                 var s = zr.FirstOrDefault(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { p.Pilnowana = true; p.Zrodlo = s.Dir; }
                 else p.Nowa = nowe.Any(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase));
-                mam.Add(g.Base); Policz(p); l.Add(p);
+                p.Pominieta = !p.Pilnowana && !p.Nowa && p.Zrodlo != null && wykl.Any(x => FileX.PathEqualsOrUnder(p.Zrodlo, x)); mam.Add(g.Base); Policz(p); if (p.Wlasny) p.Nowa = p.Pominieta = false; l.Add(p);
             }
             foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
             foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true }); }
-            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa).OrderByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
+            var jest = new HashSet<string>(l.Where(x => x.Zrodlo != null).Select(x => Klucz(x.Zrodlo)));
+            foreach (var d in wykl) if (jest.Add(Klucz(d)) && !DaneVelivo(d) && Directory.Exists(d)) { var s = pom.FirstOrDefault(x => Klucz(x.Dir) == Klucz(d)) ?? new Src(Path.GetFileName(d.TrimEnd('\\')), d, "game"); l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = d, Baza = Path.GetDirectoryName(CurDir(s)), Pominieta = true, JestZrodlo = true }); }
+            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta).OrderBy(x => x.Pominieta).ThenByDescending(x => x.Pilnowana).ThenByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
         }
         // dane samych programów Velivo (klucze, ustawienia, rozmowy) to nie zapisy gry: nie wracają na miejsce ze starej kopii i nie da się ich stąd usunąć
         internal static bool DaneVelivo(string d) => d != null && FileX.PathEqualsOrUnder(d, Path.GetDirectoryName(Dane));
@@ -202,9 +227,9 @@ namespace VelivoSaveVault
             return true;
         }
         // folder dodany ręcznie wraca, nawet gdy był kiedyś pomijany
-        void OdblokujFolder(string d)
+        void OdblokujFolder(params string[] foldery)
         {
-            var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "ExcludedDirs")); int n = l.RemoveAll(x => FileX.PathEqualsOrUnder(x, d) || FileX.PathEqualsOrUnder(d, x)); if (n == 0) return;
+            var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "ExcludedDirs")); int n = l.RemoveAll(x => foldery.Any(d => FileX.PathEqualsOrUnder(x, d) || FileX.PathEqualsOrUnder(d, x))); if (n == 0) return;
             j["ExcludedDirs"] = l.ToArray(); SaveCfgObj(j); lock (_lk) ExcludedDirs = l;
         }
         internal static readonly string[] Listy = { "GameExtraDirs", "WorkExtraDirs", "UserExtraDirs", "GameRootDirs", "WorkRootDirs", "UserRootDirs", "ExcludedDirs" };

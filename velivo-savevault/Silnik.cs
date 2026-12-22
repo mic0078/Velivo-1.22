@@ -420,25 +420,23 @@ namespace VelivoSaveVault
             catch { return false; }
         }
 
-        void AddExclusion(string dir)
+        void AddExclusion(params string[] dirs)
         {
             try
             {
                 Dictionary<string, object> j = LoadCfgObj();
                 List<string> ex = Json.StrList(Json.Get(j, "ExcludedDirs"));
-                if (!ex.Contains(dir, StringComparer.OrdinalIgnoreCase)) ex.Add(dir);
+                var nowe = new HashSet<string>(dirs, StringComparer.OrdinalIgnoreCase); ex.AddRange(nowe.Except(ex, StringComparer.OrdinalIgnoreCase).ToList());
                 j["ExcludedDirs"] = ex.ToArray();
                 foreach (string k in new string[] { "GameExtraDirs", "WorkExtraDirs" })
                 {
                     if (!j.ContainsKey(k)) continue;
-                    j[k] = Json.StrList(j[k]).Where(x => !x.Equals(dir, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    j[k] = Json.StrList(j[k]).Where(x => !nowe.Contains(x)).ToArray();
                 }
                 SaveCfgObj(j);
                 lock (_lk)
                 {
-                    if (!ExcludedDirs.Contains(dir, StringComparer.OrdinalIgnoreCase)) ExcludedDirs.Add(dir);
-                    GameExtraDirs.RemoveAll(x => x.Equals(dir, StringComparison.OrdinalIgnoreCase));
-                    WorkExtraDirs.RemoveAll(x => x.Equals(dir, StringComparison.OrdinalIgnoreCase));
+                    ExcludedDirs = ex; GameExtraDirs.RemoveAll(nowe.Contains); WorkExtraDirs.RemoveAll(nowe.Contains);
                 }
             }
             catch (Exception) { }

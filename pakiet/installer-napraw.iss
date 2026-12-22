@@ -36,6 +36,7 @@ en.Robie=Repairing: %1…
 #emit P("Klawiatura", "Velivo Klawiatura")
 #emit P("Odtwarzacz", "Velivo Odtwarzacz")
 #emit P("Serwer", "Velivo Serwer filmów")
+#emit P("Komunikator", "Velivo Komunikator")
 Source: "{#Inst}\Velivo-Napraw-1.24.exe"; DestDir: "{%TEMP}"; Flags: ignoreversion
 
 [Run]
@@ -46,6 +47,7 @@ Source: "{#Inst}\Velivo-Napraw-1.24.exe"; DestDir: "{%TEMP}"; Flags: ignoreversi
 #emit R("Klawiatura", "Velivo Klawiatura")
 #emit R("Odtwarzacz", "Velivo Odtwarzacz")
 #emit R("Serwer", "Velivo Serwer filmów")
+#emit R("Komunikator", "Velivo Komunikator")
 Filename: "{%TEMP}\Velivo-Napraw-1.24.exe"; Flags: nowait
 
 [Code]

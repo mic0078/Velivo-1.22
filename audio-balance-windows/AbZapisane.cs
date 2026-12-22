@@ -107,6 +107,7 @@ namespace Velivo
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
         string Dom(string k) => k switch { "full-auto" => "0", "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
         bool Inne(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) && v != (Ogolne(k) ?? Dom(k));
+        string CelW(ZapisWpis w) => Wart(w, "full-auto") == "1" ? CelAuto.ToString(CultureInfo.InvariantCulture) : Wart(w, "cel");   // FULL AUTO ma własny cel
         static string Cel(string v) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? (f >= -0.5 ? "Auto" : f.ToString("0", CultureInfo.CurrentCulture) + " LUFS") : "–";
         string Sila(ZapisWpis w) { var p = Wart(w, "profil"); return p == "off" ? L.T("wyrównywanie wył.") : p == "limit" ? L.T("tylko szczyty") : Wart(w, "sila") switch { "light" => L.T("Lekko"), "strong" => L.T("Noc"), _ => L.T("Normalnie") }; }
         static string Tryb(string v) => v == "1" ? L.T("🤖 FULL AUTO") : L.T("🎛 MANUAL");
@@ -267,7 +268,7 @@ namespace Velivo
                 var glo = Tabela(L.T("🎯 Głośność"), new[]
                 {
                     (L.T("Tryb"), Tryb(Wart(w, "full-auto")), Inne(w, "full-auto"), Tryb(Ogolne("full-auto") ?? "0")),
-                    (L.T("Cel LUFS"), Cel(Wart(w, "cel")), Inne(w, "cel"), Cel(Ogolne("cel") ?? Dom("cel"))),
+                    (L.T("Cel LUFS"), Cel(CelW(w)), CelW(w) != CelW(null), Cel(CelW(null))),
                     (L.T("Siła"), Sila(w), Inne(w, "sila") || Inne(w, "profil"), Sila(null)),
                     (L.T("Bardzo ciche nagrania"), Cichy(w), Inne(w, "cichy"), Cichy(null)),
                     (L.T("Wyraźne dialogi"), Dialogi(Wart(w, "dialogi")), Inne(w, "dialogi"), Dialogi(Ogolne("dialogi") ?? "0")),

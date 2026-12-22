@@ -20,7 +20,7 @@ namespace Velivo
         internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : k == "full-auto" && wczytane == null && zrodlo != null && !zapisane.ContainsKey(zrodlo) ? Ogolne("full-auto-zrodla") ?? "1" : Ogolne(k);   // 🤖 gra coś bez zapisanych ustawień = FULL AUTO, chyba że „⭐ Ustaw jako domyślne” dało MANUAL (właściciel 2026-12-21)   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
         string Ogolne(string k) => set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
-        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq"); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
+        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq") + (FullAuto ? "/auto" : ""); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
         internal void Put(string k, string v) { if (odswiezanie) return; if (KluczeZrodla.Contains(k) && !eqAutoTrwa && ZapisDla() is string zr) { PutZrodlo(zr, k, v); return; } set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
@@ -208,8 +208,8 @@ namespace Velivo
             bw.Children.Add(Mk("OK", () => { res = tb.Text; w.Close(); })); bw.Children.Add(Mk(L.T("Anuluj"), () => w.Close())); p.Children.Add(bw);
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
-        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS, korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -18;   /* po instalacji (właściciel 2026-12-22: „nie sugeruj się -23, ma być idealnie”): zalecenie AES TD1008 dla mowy; pomiar na prawdziwej muzyce - ogranicznik szczytów nie pracuje, dynamika ta sama co przy -23 */ const double CichyDbDef = 12, CichyProgDef = -30;   /* wejście -45: przy +6 wychodziło -26, przy +12 -20 (cel -18); próg -30 = tam, gdzie kończy się zwykłe wyrównanie (12 dB) - bez dziury -30…-36 */ const string EqDef = "0,0,0,0,0,0,0,0,0,0";
+        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS (FULL AUTO −23), korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
+        const string SilaDef = "normal"; const float CelDef = -18, CelAutoDef = -23;   /* MANUAL: AES TD1008 dla mowy; FULL AUTO: EBU R128 (właściciel 2026-12-22) - dwa niezależne cele */ const double CichyDbDef = 12, CichyProgDef = -30;   /* wejście -45: przy +6 wychodziło -26, przy +12 -20 (cel -18); próg -30 = tam, gdzie kończy się zwykłe wyrównanie (12 dB) - bez dziury -30…-36 */ const string EqDef = "0,0,0,0,0,0,0,0,0,0";
         bool EqWl => (Get("eq") ?? "0") == "1";
         // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Płasko (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
@@ -456,7 +456,7 @@ namespace Velivo
             p.Children.Add(row);
             return p;
         }
-        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
+        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "cel-auto", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
         void SaveSettingsFile()
         {
             var d = new Microsoft.Win32.SaveFileDialog { Filter = L.T("Ustawienia Audio Balance") + "|*.vab.json", FileName = L.T("Moje poprawki") + ".vab.json" };
@@ -526,6 +526,7 @@ namespace Velivo
         // ⏸/▶ przetwarzanie całego dźwięku Windows (filtr Velivo Sonic) - włączone albo dźwięk bez zmian
         bool BezZmian => Get("obejscie") == "1";
         bool FullAuto => Get("full-auto") == "1" && AbPremium.Ma;   // 🤖 FULL AUTO / MANUAL - ten sam wybór w trybie A i B (jeden silnik)
+        float CelAuto => float.TryParse(Ogolne("cel-auto"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelAutoDef;   // 🎯 cel FULL AUTO - wspólny dla wszystkiego, co gra w FULL AUTO; Twój cel z MANUAL go nie zmienia (i odwrotnie)
         Action zakresMark;
         void Przetwarzanie(bool on) { Put("obejscie", on ? "0" : "1"); App.LogInfo(on ? "Przetwarzanie włączone" : "Bez przetwarzania – dźwięk Windows bez zmian"); Apply(); }
         UIElement ZakresPrzelacznik()
@@ -545,7 +546,7 @@ namespace Velivo
         internal void Configure(AbProcessor p)
         {
             p.Profile = AbProfile.ByName(Get("profil") ?? "auto", Get("sila") ?? SilaDef);
-            p.Target = float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
+            p.Target = p == eng.Proc && FullAuto ? CelAuto : float.TryParse(Get("cel"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelDef;
             p.Dialog = int.TryParse(Get("dialogi"), out var d) ? d : 0;
             p.Volume = 1; p.CeilingDb = -1; p.FilmLong = false;   // dźwięk Windows jak kanał TV - poziom z ostatnich ok. 30 s (zmiana programu, reklamy)
             p.EqOn = EqWl && AbPremium.Ma; p.SetEq(EqDb());
@@ -654,8 +655,8 @@ namespace Velivo
             sets.Children.Add(Choice(L.T("Wyraźne dialogi"), new[] { ("0", L.T("Wył."), (string)null), ("1", L.T("Średnio"), L.T("Mowa średnio podbita, gdy przykrywa ją muzyka lub efekty.")), ("2", L.T("Mocno"), L.T("Mowa mocno podbita, gdy przykrywa ją muzyka lub efekty.")) }, () => Get("dialogi") ?? "0", v => { Put("dialogi", v); Apply(); }));
             var tgt = celCombo = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24, -27 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + (v == -24 ? " LKFS" : " LUFS") + (v == -14 ? L.T(" – streaming") : v == -23 ? " – EBU R128" : v == -24 ? " – ATSC A/85" : v == -27 ? L.T(" – Netflix (dialogi)") : "") + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });   // 📏 profile standardów (nazwa = norma, liczba = cel)
-            var cur = Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
-            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put("cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // 👤 cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
+            var cur = FullAuto ? CelAuto.ToString(System.Globalization.CultureInfo.InvariantCulture) : Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
+            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put(FullAuto && ZapisDla() == null ? "cel-auto" : "cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // nic nie gra i FULL AUTO = cel FULL AUTO; 👤 inaczej cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               var cl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, LineHeight = 13 }; cl.Inlines.Add(new System.Windows.Documents.Run(L.T("Cel (LUFS)"))); celSi = new System.Windows.Documents.Run { Foreground = Acc, FontSize = 10 }; cl.Inlines.Add(celSi); g.Children.Add(cl); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }   // 🧠 pod nazwą: ile SI teraz koryguje (okno nie rośnie)
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };
@@ -917,7 +918,7 @@ namespace Velivo
 
         // ↺ ustawienia domyślne – przycisk w oknie i instalator (--domyslne): dźwięk jak po świeżej instalacji. Zostają: zapisane zestawy kompresora,
         //    lista wtyczek VST3 (łańcuch wyłączony), położenie i wygląd widżetu, foldery plików, start z Windows, Velivo Sonic
-        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si", "full-auto-zrodla" };
+        static readonly string[] KluczeDzwieku = { "profil", "sila", "dialogi", "cel", "cel-auto", "obejscie", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "opoznienie-ms", "wlaczony", "si", "full-auto-zrodla" };
         internal static void UstawieniaDomyslne(bool zapisaneTez = true)
         {
             try

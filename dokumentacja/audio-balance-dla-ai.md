@@ -35,7 +35,7 @@ Proszę o ocenę i konkretne propozycje (liczby), jak ma działać profesjonalni
 - Median15 – mediana z 1,5 s, tylko do wykrywania zmiany sceny;
 - Integrated – z całego filmu (histogram bloków 400 ms).
 
-**Cel:** wybór użytkownika, domyślnie **−18 LUFS**. Tryb „Auto” = −23 LUFS (EBU R128). Nauka może przesunąć cel dla danego źródła (±6 dB).
+**Cel:** wybór użytkownika, domyślnie **−18 LUFS** w MANUAL i **−23 LUFS** (EBU R128) w FULL AUTO – dwa niezależne cele. Tryb „Auto” = −23 LUFS (EBU R128). Nauka może przesunąć cel dla danego źródła (±6 dB).
 
 **Tryby i intensywność** (`AbProfile`; Auto = podgłaśnia i ścisza, Tylko szczyty = tylko ścisza):
 

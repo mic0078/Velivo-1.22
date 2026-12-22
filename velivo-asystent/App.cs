@@ -235,10 +235,10 @@ namespace VelivoAsystent
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Programy\" + pid)) { var e = r?.GetValue("Exe") as string; return e != null && System.IO.File.Exists(e) ? e : null; } } catch (Exception) { return null; }
         }
 
-        void Uruchom(string exe, string nazwa)
+        void Uruchom(string exe, string nazwa, string arg = null)
         {
             if (exe == null || !System.IO.File.Exists(exe)) { Komunikat(T("Nie znaleziono programu: ") + nazwa + T(" – zainstaluj go z pakietu Velivo.")); return; }
-            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) }); }
+            try { Process.Start(new ProcessStartInfo(exe, arg ?? "") { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) }); }
             catch (Exception ex) { Komunikat(T("Nie udało się otworzyć: ") + nazwa + " (" + ex.Message + ")"); }
         }
 

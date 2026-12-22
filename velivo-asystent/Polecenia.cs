@@ -164,6 +164,7 @@ namespace VelivoAsystent
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
         void Wykonaj(string t, string pelny)
         {
+            if (Odpowiedz(pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?”
             if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
             if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
             Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
@@ -192,7 +193,7 @@ namespace VelivoAsystent
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
             if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("ostatni", "last") && KontaPoczty().Count > 0) OknoListu(0); else if (Ma("otwórz", "pokaż", "open", "show")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
-            if (Ma("internet", "strona", "browser")) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }
+            if (Ma("internet", "strona", "stronę", "browser", "website")) { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Zapytaj(T("Jaką stronę?"), "strona"); return; }   // „otwórz stronę onet” od razu, „otwórz stronę” - pyta
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
             if (tv || film) { FilmTv(pelny, tv, film); return; }
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
@@ -236,8 +237,48 @@ namespace VelivoAsystent
             catch (Exception ex) { return T("Nie udało się odczytać glukozy: ") + ex.Message; }
         }
 
-        // 🎙 nauka słowa „Velivo”: 5 nagrań Twoim głosem → wzór; okno 16:9, duże litery, stan po każdym nagraniu
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
+        // ❓ pytanie i odpowiedź: „włącz film” → „Jaki film?” → tytuł; „otwórz stronę” → „Jaką stronę?” → onet.pl. Po pytaniu Asystent sam słucha odpowiedzi
+        string pytanie;
+        void Zapytaj(string tekst, string rodzaj)
+        {
+            pytanie = rodzaj; Dymek(tekst, false, true);
+            var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            z.Tick += (s, e) => { if (Mowi && (DateTime.UtcNow - start).TotalSeconds < 15) return; z.Stop(); if (pytanie == rodzaj) Mowa.Sluchaj(); };   // słucha dopiero po przeczytaniu pytania
+            z.Start();
+        }
+
+        bool Odpowiedz(string pelny)
+        {
+            var p = pytanie; if (p == null) return false;
+            pytanie = null;
+            if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
+            if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
+            else FilmTv(pelny, p == "tv", p == "film");
+            return true;
+        }
+
+        // 🌐 adres z mowy: „onet kropka pl”, „wp”, „youtube” → strona; znane nazwy bez końcówki, inne – .pl
+        static readonly (string Slowo, string Url)[] Strony = { ("onet", "onet.pl"), ("wp", "wp.pl"), ("wirtualna polska", "wp.pl"), ("interia", "interia.pl"), ("youtube", "youtube.com"), ("google", "google.com"), ("allegro", "allegro.pl"), ("facebook", "facebook.com"), ("olx", "olx.pl"), ("gazeta", "gazeta.pl"), ("tvn24", "tvn24.pl"), ("pogoda", "pogoda.interia.pl"), ("wikipedia", "pl.wikipedia.org") };
+        static readonly string[] SlowaStrony = { "velivo", "otwórz", "pokaż", "włącz", "strona", "stronę", "strony", "internetowa", "internetową", "internet", "adres", "open", "show", "website", "page", "the" };
+        static string Adres(string pelny)
+        {
+            var t = string.Join(" ", (pelny ?? "").ToLowerInvariant().Split(' ').Where(x => x.Length > 0 && !SlowaStrony.Contains(x)));
+            t = Regex.Replace(t, @"\s*\b(kropka|dot)\b\s*", ".").Replace("wu pe", "wp").Trim();
+            if (t.Length == 0) return null;
+            foreach (var s in Strony) if (t == s.Slowo || t == s.Url) return s.Url;
+            t = Regex.Replace(t, @"\s+", "");
+            if (!Regex.IsMatch(t, @"^[a-z0-9ąćęłńóśźż.-]+$")) return null;
+            return t.Contains('.') ? t : t + ".pl";
+        }
+
+        void OtworzStrone(string adres)
+        {
+            Dymek(T("Otwieram stronę ") + adres + ".", false, true);
+            var exe = Program("VelivoPrzegladarka") ?? Program("Velivo");
+            if (exe != null && System.IO.File.Exists(exe)) Uruchom(exe, "Velivo Przeglądarka", "https://" + adres); else Otworz("https://" + adres, adres);
+        }
+
         void Nauka() => Nauka(Slowo.Velivo, "Velivo", 5, () => Mowa.UstawWTle(true));
 
         void Nauka(Wzor wz, string slowo, int ile, Action gotowe)

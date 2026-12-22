@@ -40,7 +40,7 @@ namespace VelivoAsystent
         {
             var q = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !Wypelniacze.Contains(x.ToLowerInvariant())));
             var exe = Program("VelivoOdtwarzacz") ?? Program("Velivo");
-            if (q.Length == 0) { Dymek(tv ? T("Otwieram telewizję.") : T("Otwieram filmy."), false, true); Uruchom(exe, "Velivo Odtwarzacz"); return; }
+            if (q.Length == 0) { Zapytaj(tv ? T("Jaki kanał?") : T("Jaki film?"), tv ? "tv" : "film"); return; }   // „włącz film” bez tytułu - pyta i słucha odpowiedzi
             var odp = Odtwarzacz("szukaj\u001f" + q);
             if (odp == null)
             {

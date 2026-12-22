@@ -18,19 +18,16 @@ namespace VelivoAsystent
     // ⏰ przypomnienia z Velivo Glucose Monitor (czyta jego plik, nic nie zmienia) i 🆘 prośba o pomoc przez Velivo Komunikator (jego API na tym komputerze)
     partial class App
     {
-        // folder Glucose Monitor: zwykła instalacja, a gdy jej nie ma - wersja z Microsoft Store (dane w folderze pakietu)
+        // folder Glucose Monitor: zwykła instalacja i wersja z Microsoft Store (dane w folderze pakietu) - bierze ten, w którym odczyty są najświeższe
+        // (właściciel 2026-12-22: „cukier” ciągle 2,3 - zostały stare odczyty zwykłej instalacji, a nowe zapisuje wersja ze sklepu)
         static string FolderGlukozy()
         {
             var lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var d = Path.Combine(lad, "Velivo", "Glucose Monitor");
-            if (Directory.Exists(d)) return d;
-            try
-            {
-                foreach (var p in Directory.GetDirectories(Path.Combine(lad, "Packages"), "*Glucose*"))
-                { var x = Path.Combine(p, "LocalCache", "Local", "Velivo", "Glucose Monitor"); if (Directory.Exists(x)) return x; }
-            }
-            catch (Exception) { }
-            return d;
+            var lista = new List<string> { d };
+            try { foreach (var p in Directory.GetDirectories(Path.Combine(lad, "Packages"), "*Glucose*")) lista.Add(Path.Combine(p, "LocalCache", "Local", "Velivo", "Glucose Monitor")); } catch (Exception) { }
+            DateTime Swiezy(string f) { try { var h = Path.Combine(f, "history.jsonl"); return File.Exists(h) ? File.GetLastWriteTimeUtc(h) : Directory.Exists(f) ? DateTime.MinValue.AddDays(1) : DateTime.MinValue; } catch (Exception) { return DateTime.MinValue; } }
+            return lista.OrderByDescending(Swiezy).First();
         }
 
         // ⏰ dziś zaległe (niepotwierdzone, nieodłożone) i 4 najbliższe - jak karta „Najbliższe przypomnienia” w Glucose Monitor

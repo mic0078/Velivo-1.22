@@ -172,6 +172,13 @@ namespace VelivoAsystent
             Wzory = n; Prog = ProgZ(n); Zapisz();
         }
 
+        // nagranie dopisane bez sprawdzania progu (moje polecenia: pierwsze nagranie i kolejne potwierdzone użycia), najstarsze wypada
+        internal void Dodaj(float[][] c)
+        {
+            var n = new List<float[][]>(Wzory) { c }; if (n.Count > Max) n.RemoveAt(0);
+            Wzory = n; Prog = ProgZ(n); Zapisz();
+        }
+
         internal void Zapomnij() { Wzory = new List<float[][]>(); Prog = 0; try { File.Delete(plik); } catch (Exception) { } }
 
         void Zapisz()

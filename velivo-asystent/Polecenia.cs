@@ -164,11 +164,18 @@ namespace VelivoAsystent
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
         void Wykonaj(string t, string pelny)
         {
-            if (Odpowiedz(t, pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?”
+            nieznane = false;
+            if (Odpowiedz(t, pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?” / „Co mam zrobić?”
+            if (MojePolecenie(string.IsNullOrWhiteSpace(pelny) ? t : pelny, Mowa.OstatnieCechy) is string moj) { t = pelny = moj; }   // 🧠 moje nauczone polecenie
             if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
             bool cicho = odSlowa; odSlowa = false;   // obudzone samo (słowo „Velivo”, może przypadkiem - właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
             if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
-            if (cicho && !Zrozumiale(t, pelny)) return;
+            if (cicho && !Zrozumiale(t, pelny))
+            {   // krótkie i nieznane po „Velivo” - pyta, co zrobić, i uczy się; długie zdanie to rozmowa z kimś - po cichu
+                var fr = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
+                if (uczenie == null && fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4) UczPolecenia(fr, Mowa.OstatnieCechy);
+                return;
+            }
             Otworz();
             Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
             if (WybierzNumer(t)) return;
@@ -214,6 +221,9 @@ namespace VelivoAsystent
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
             if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
+            nieznane = true;
+            var fn = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
+            if (uczenie == null && pytanie == null && fn.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4) { UczPolecenia(fn, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
             Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
@@ -298,6 +308,7 @@ namespace VelivoAsystent
         {
             var p = pytanie; if (p == null) return false;
             pytanie = null;
+            if (p == "naucz") { NauczOdpowiedz(t, pelny); return true; }
             if (p == "jezyk")   // pierwsze uruchomienie: język głosem, pytanie w obu językach
             {
                 var x = (" " + t + " " + pelny + " ").ToLowerInvariant();

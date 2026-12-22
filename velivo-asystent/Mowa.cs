@@ -23,6 +23,7 @@ namespace VelivoAsystent
         internal static event Action<float[][]> Nagranie;   // nauka: jedno nagranie słowa (null = za krótkie / za długie)
         internal static event Action<string> Info;   // stan modelu i mikrofonu słowami
         internal static event Action Zmiana;
+        internal static float[][] OstatnieCechy;   // nagranie ostatniego polecenia - moje polecenia (nauka i rozpoznanie głosem)
 
         static WaveInEvent mik; static Model model; static VoskRecognizer rec, recPelny; static bool modelLaduje; static string zebrane = "", zebranePelne = ""; static readonly List<short> sluch = new List<short>();   // dźwięk polecenia - do porównania z Twoimi nagraniami
         static DateTime koniecSluchania, ostatniGlos, ciszaPoBudzeniu; static bool mowil;
@@ -226,8 +227,10 @@ namespace VelivoAsystent
                     tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
                     rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
                     gl = Glos(sluch.ToArray()); sluch.Clear();
+                    OstatnieCechy = null;
                     if (gl != null && Slowo.Cechy(gl) is float[][] c)   // 🎙 najpierw Twoje nagrania poleceń (każda wymowa), potem model mowy
                     {
+                        OstatnieCechy = c;
                         var k = Slowo.Rozpoznaj(c, out double d);
                         Dziennik("polecenie: " + (k ?? "–") + (k != null ? " (" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " progu)" : "") + ", model mowy: „" + tekst + "”");
                         if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; mojeNagranie = true; }

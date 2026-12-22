@@ -228,6 +228,7 @@ namespace VelivoAsystent
             Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); Nauka(); });
             Wiersz(T("Polecenia Twoim głosem"), string.Format(T("{0} z {1} nauczonych"), Slowo.Polecenia.Values.Count(w => w.Gotowe), Slowo.Lista.Length) + " ▾", () => { o.Close(); NaukaPolecen(); });
             Wiersz(T("Lepsze rozumienie mowy (Whisper)"), TakNie(Rozumienie.Chce), () => { o.Close(); if (Rozumienie.Chce) { Ust("whisper", "0"); Dymek(T("Wyłączone – zmiana od następnego uruchomienia Asystenta."), false, true); } else WhisperTak(); });
+            Wiersz(T("Moje polecenia (nauczone)"), Moich().Count + " ▾", () => { o.Close(); MojePolecenia(); });
             Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
             Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });
             Wiersz(T("Pomoc SOS wysyłam do"), (Ust("pomoc-nazwa") ?? T("nikogo – wybierz")) + " ▾", () => { o.Close(); WybierzPomoc(null); });

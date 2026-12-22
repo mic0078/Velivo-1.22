@@ -311,7 +311,7 @@ namespace Velivo
                         await ReceiveLanStateTcpAsync(stream, header, client.Client.RemoteEndPoint as IPEndPoint, token);
                         return;
                     }
-                    if (header != null && header.Type == "qa-net") { await QaNetPrzyjmij(stream, header, token); return; }   // 🌍 telefon albo laptop poza domem (przez mój serwer)
+                    if (header != null && (header.Type == "qa-net" || header.Type == "stan-net")) { await QaNetPrzyjmij(stream, header, token); return; }   // 🌍 telefon albo laptop poza domem (przez mój serwer)
                     if (header == null || header.Type != "quick-access" || !Guid.TryParseExact(header.Id, "N", out _) ||
                         header.Id == _lanId || header.Length <= 0 || header.Length > QuickAccessArchiveLimitBytes) return;
                     long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

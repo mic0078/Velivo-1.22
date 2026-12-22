@@ -207,7 +207,7 @@ class LanSync(
             "media-conf" -> mediaConf(p)
             "media-give" -> mediaGive(p)
             "pilot-st" -> pilotSt(p, sender, zMostu)
-            "dom" -> openBlob(p)?.let { o -> if (o.optString("to") == id) o.optJSONArray("dom")?.let { a -> onDom?.invoke((0 until a.length()).map { a.optString(it) }) } }
+            "dom" -> openBlob(p)?.let { o -> if (o.optString("to") == id) o.optJSONArray("dom")?.let { a -> onDom?.invoke((0 until a.length()).map { a.optString(it) }, o.optInt("port").takeIf { x -> x > 0 }?.let { x -> sender?.hostAddress?.let { h -> "$h:$x" } }) } }
             "pilot-list" -> openBlob(p)?.let { o -> if (o.optString("to") == id) onPilotList?.invoke(p.optString("id"), o) }
         }
     }
@@ -766,6 +766,7 @@ class LanSync(
         deriveKeys(); val k = encKey ?: return 0
         val (srv, pc) = serwery.firstNotNullOfOrNull { s -> qaKomputery(s)?.let { s to it } } ?: return -1
         var ile = 0
+        for ((_, ip) in pc) runCatching { stanWymiana(srv, ip, k) }   // 🔖 zakładki i hasła z komputera - jak w domu
         for ((_, ip) in pc) for (i in 0 until 6) {
             val r = runCatching { qaWymiana(srv, ip, k, qa) }.getOrNull() ?: break
             if (i == 0) ile++
@@ -774,10 +775,21 @@ class LanSync(
         }
         return ile
     }
+    @Volatile private var stanOdcisk = ""   // ostatni stan przyjęty przez internet - ten sam nie idzie drugi raz
+    private fun stanWymiana(srv: String, ip: String, k: ByteArray) = wejscie(srv, "Q", ip)?.use { so ->
+        so.soTimeout = 60000; val out = so.getOutputStream(); val ts = System.currentTimeMillis()
+        naglowek(out, "stan-net", ts); val s = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02X".format(it) }
+        qaRamka(out, k, "s1|$id|$ts", "$stanOdcisk|$s".toByteArray())
+        val d = qaCzytaj(DataInputStream(so.getInputStream()), k, "s2|$s")
+        if (d.isNotEmpty()) { handle(d, null, true); stanOdcisk = JSONObject(String(d, Charsets.UTF_8)).optString("hash") }
+    }
+    private fun naglowek(out: java.io.OutputStream, typ: String, ts: Long) {
+        val hb = JSONObject().put("Type", typ).put("Id", id).put("Device", deviceName()).put("Profile", profile()).put("Timestamp", ts).toString().toByteArray(Charsets.UTF_8)
+        out.write(byteArrayOf(hb.size.toByte(), (hb.size shr 8).toByte(), (hb.size shr 16).toByte(), (hb.size shr 24).toByte()) + hb)
+    }
     private fun qaWymiana(srv: String, ip: String, k: ByteArray, qa: QuickAccess): Pair<Boolean, Boolean>? = wejscie(srv, "Q", ip)?.use { so ->
         so.soTimeout = 60000; val out = so.getOutputStream(); val inp = DataInputStream(java.io.BufferedInputStream(so.getInputStream())); val ts = System.currentTimeMillis()
-        val hb = JSONObject().put("Type", "qa-net").put("Id", id).put("Device", deviceName()).put("Profile", profile()).put("Timestamp", ts).toString().toByteArray(Charsets.UTF_8)
-        out.write(byteArrayOf(hb.size.toByte(), (hb.size shr 8).toByte(), (hb.size shr 16).toByte(), (hb.size shr 24).toByte()) + hb)
+        naglowek(out, "qa-net", ts)
         val s = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02X".format(it) }
         qaRamka(out, k, "1|$id|$ts", JSONObject().put("s", s).put("pliki", qa.spis()).toString().toByteArray(Charsets.UTF_8))
         val o = JSONObject(String(qaCzytaj(inp, k, "2|$s"), Charsets.UTF_8)); val r = o.getString("r"); val chce = o.getJSONArray("chce")
@@ -807,7 +819,7 @@ class LanSync(
     }
 
     // 🌍 Pilot spoza domu: przez mój serwer Velivo w domu (KomunikatorPilot.cs) - te same zaszyfrowane pakiety, serwer tylko je przekazuje
-    @Volatile var onDom: ((List<String>) -> Unit)? = null   // adresy serwerów w domu od komputera
+    @Volatile var onDom: ((List<String>, String?) -> Unit)? = null   // adresy serwerów w domu od komputera
     @Volatile private var most: Most? = null
     val przezInternet get() = most != null
     private class Most(val srv: String, val so: java.net.Socket) {

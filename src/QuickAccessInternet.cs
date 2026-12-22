@@ -112,15 +112,6 @@ namespace Velivo
             return (nowe, o.wiecej);
         }
 
-        // 🌍 adresy moich serwerów w domu (nazwa:port): przez nie telefon i laptop wracają do domu z internetu (Pilot, Szybki Dostęp)
-        List<string> SerweryDomu()
-        {
-            var l = new List<string>(); int port = VelivoWspolne.SerwerPort(); var host = VelivoWspolne.Get("Dom") ?? VelivoWspolne.Get("IpDomu");
-            if (port > 0 && !string.IsNullOrEmpty(host)) l.Add(host + ":" + port);
-            l.AddRange((VelivoWspolne.Get("DomSerwery") ?? "").Split(' ').Where(x => x.Length > 0));   // od komputera z serwerem - osobna Przeglądarka i Odtwarzacz nie znają kontaktów Komunikatora
-            l.AddRange(_komContacts.Where(c => c.Dom && !string.IsNullOrEmpty(c.Relay)).Select(c => c.Relay));
-            return l.Distinct().Take(6).ToList();
-        }
         // telefon i komputery w domu dostają je same, zaszyfrowane, najwyżej co 10 minut (starsza wersja pomija ten pakiet)
         readonly Dictionary<string, DateTime> _serweryWyslane = new Dictionary<string, DateTime>();
         void LanSerweryWyslij(string id, IPEndPoint ep, bool telefon)
@@ -130,15 +121,40 @@ namespace Velivo
             try
             {
                 var pkt = new LanStatePacket { t = "dom", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), hash = "" };
-                EncryptLanBlob(pkt, JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { ["to"] = id, ["dom"] = l })); var b = JsonSerializer.SerializeToUtf8Bytes(pkt); _lanTx.Send(b, b.Length, new IPEndPoint(ep.Address, LanPort));
+                EncryptLanBlob(pkt, JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { ["to"] = id, ["dom"] = l, ["port"] = VelivoWspolne.SerwerPort() })); var b = JsonSerializer.SerializeToUtf8Bytes(pkt); _lanTx.Send(b, b.Length, new IPEndPoint(ep.Address, LanPort));
             }
             catch (Exception ex) { App.LogError(ex); }
         }
-        void LanSerweryPrzyjmij(LanStatePacket pkt)
+        void LanSerweryPrzyjmij(LanStatePacket pkt, IPEndPoint ep)
         {
             var o = DecryptLanBlob<Dictionary<string, JsonElement>>(pkt); if (o == null || !o.TryGetValue("to", out var t) || t.GetString() != _lanId || !o.TryGetValue("dom", out var d)) return;
             var l = d.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Za-z0-9.-]+:\d{2,5}$")).Concat((VelivoWspolne.Get("DomSerwery") ?? "").Split(' ')).Where(x => x.Length > 0).Distinct().Take(6);
             VelivoWspolne.Put("DomSerwery", string.Join(" ", l));
+            if (ep != null && o.TryGetValue("port", out var p) && p.TryGetInt32(out var port) && port > 0)   // ten komputer jest serwerem: jego adres w sieci domowej = po czym poznaję, że jestem w domu
+                VelivoWspolne.Put("DomLan", string.Join(" ", new[] { ep.Address + ":" + port }.Concat((VelivoWspolne.Get("DomLan") ?? "").Split(' ')).Where(x => x.Length > 0).Distinct().Take(2)));
+        }
+
+        // 🔖 zakładki, hasła i ustawienia tą samą drogą (Type „stan-net”): osobna Przeglądarka nie ma kontaktów Komunikatora, więc stan przez jego serwer do niej nie szedł.
+        // 1 klient: odcisk swojego stanu; 2 serwer: pusto = to samo, inaczej jego stan; 3 klient (komputer): stan po połączeniu. Pakiet i łączenie te same co w sieci domowej.
+        async Task<(byte[] Pakiet, string Odcisk)> StanNet()
+        {
+            (byte[], string) r = (null, ""); await Dispatcher.InvokeAsync(() => { var p = LanBroadcastState(true, false); if (p != null) r = (JsonSerializer.SerializeToUtf8Bytes(p), p.hash); }); return r;
+        }
+        async Task StanNetSerwer(Stream s, string id, long czas, byte[] klucz, CancellationToken token)
+        {
+            var b = await QaNetOdbierz(s, klucz, "s1|" + id + "|" + czas, token); if (b == null) return;
+            var q = Encoding.UTF8.GetString(b).Split('|'); if (q.Length != 2) return;   // odcisk | losowe
+            var m = await StanNet(); await QaNetWyslij(s, klucz, "s2|" + q[1], m.Pakiet == null || q[0] == m.Odcisk ? new byte[0] : m.Pakiet, token);
+            var jego = await QaNetOdbierz(s, klucz, "s3|" + q[1], token); if (jego != null && jego.Length > 0) await HandleLanPacketAsync(jego, null, true);
+        }
+        async Task StanNetKlient(Stream s, object naglowek, string id, long czas, byte[] klucz, CancellationToken token)
+        {
+            var h = JsonSerializer.SerializeToUtf8Bytes(naglowek); await s.WriteAsync(BitConverter.GetBytes(h.Length), 0, 4, token); await s.WriteAsync(h, 0, h.Length, token);
+            var los = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)); var m = await StanNet(); if (m.Pakiet == null) return;
+            await QaNetWyslij(s, klucz, "s1|" + id + "|" + czas, Encoding.UTF8.GetBytes(m.Odcisk + "|" + los), token);
+            var jego = await QaNetOdbierz(s, klucz, "s2|" + los, token); if (jego == null || jego.Length == 0) return;
+            await HandleLanPacketAsync(jego, null, true);
+            await QaNetWyslij(s, klucz, "s3|" + los, (await StanNet()).Pakiet ?? new byte[0], token); await s.ReadAsync(new byte[1], 0, 1, token);   // koniec po drugiej stronie - dopiero wtedy rozłączam
         }
 
         int _qaNetOdbiory;
@@ -149,7 +165,7 @@ namespace Velivo
             if (klucz == null) return;
             if (Interlocked.Increment(ref _qaNetOdbiory) > 3) { Interlocked.Decrement(ref _qaNetOdbiory); return; }
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(token); cts.CancelAfter(TimeSpan.FromMinutes(5));
-            try { if (await QaNetSerwer(s, h.Id, h.Timestamp, klucz, QuickAccessDataDir, ImportQuickAccessArchive, cts.Token)) await Dispatcher.InvokeAsync(() => LanLog(L.T("🌍 Szybki Dostęp przez internet: przyjęto zmiany z ") + h.Device + ".")); }
+            try { if (h.Type == "stan-net") await StanNetSerwer(s, h.Id, h.Timestamp, klucz, cts.Token); else if (await QaNetSerwer(s, h.Id, h.Timestamp, klucz, QuickAccessDataDir, ImportQuickAccessArchive, cts.Token)) await Dispatcher.InvokeAsync(() => LanLog(L.T("🌍 Szybki Dostęp przez internet: przyjęto zmiany z ") + h.Device + ".")); }
             catch (CryptographicException) { }   // nie od sparowanego urządzenia
             finally { Interlocked.Decrement(ref _qaNetOdbiory); CryptographicOperations.ZeroMemory(klucz); }
         }
@@ -175,6 +191,13 @@ namespace Velivo
                         polaczony = true;
                         foreach (var k in lista.Where(x => x.Id != id))
                         {
+                            try
+                            {
+                                using var cs = CancellationTokenSource.CreateLinkedTokenSource(token); cs.CancelAfter(TimeSpan.FromMinutes(2));
+                                using var c = await PilotPolacz(srv, tvd, 'Q', k.Adres, cs.Token); long t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                if (c != null) await StanNetKlient(c.GetStream(), new QuickAccessLanHeader { Type = "stan-net", Id = id, Device = device, Profile = profil, Timestamp = t }, id, t, klucz, cs.Token);
+                            }
+                            catch (Exception ex) when (ex is IOException || ex is SocketException || ex is OperationCanceledException || ex is CryptographicException) { }
                             for (int i = 0; i < 6; i++)
                             {
                                 (bool Nowe, bool Wiecej)? r = null;

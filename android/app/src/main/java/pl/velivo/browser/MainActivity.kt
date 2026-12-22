@@ -111,7 +111,7 @@ class MainActivity : Activity() {
                 runCatching {
                     val zip = quickAccess.exportForComputer()
                     val h = java.security.MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02x".format(it) }
-                    if (zip.isNotEmpty() && h != qaSentHash) { if (lan.wDomu && lan.sendQuickAccess(zip) == "ok") qaSentHash = h else runOnUiThread { qaInternet(true) } }
+                    if (zip.isNotEmpty() && h != qaSentHash) { if (lan.sendQuickAccess(zip) == "ok") qaSentHash = h else runOnUiThread { qaInternet(true) } }
                 }
             }.start()
         }, "qa", android.os.SystemClock.uptimeMillis() + 3000)
@@ -3433,7 +3433,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     fun openLanSync() = unlock { showLanSync() }
 
     private fun startLan(force: Boolean = false) {
-        lan.onDom = { l -> TvDom.zapamietaj(applicationContext, l) }   // adresy moich serwerów - na czas poza domem
+        lan.onDom = { l, serwer -> TvDom.zapamietaj(applicationContext, l, serwer) }   // adresy moich serwerów - na czas poza domem
         // bez kontaktów i bez synchronizacji: sam komunikator nasłuchuje, póki Velivo otwarte - telefon widoczny w domowym Wi-Fi do dodania
         if (komApp) { if (force || prefs.getBoolean("lan", false)) { multicastLock(); lan.start() }; return }   // 💬 komunikator w swojej aplikacji - tu tylko dom
         if (!force && !prefs.getBoolean("lan", false) && kom.contacts.isEmpty()) { kom.listen(); return }

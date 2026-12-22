@@ -215,35 +215,55 @@ namespace VelivoAsystent
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
+        // 🩸 najnowszy odczyt Velivo Glucose Monitor (tylko czyta jego pliki - program ze sklepu zostaje nietknięty); null = brak odczytów
+        internal sealed class Odczyt { public double Mg, Mmol; public DateTime Ts; public int Trend; public bool MgDl; public double Nisko = 3.9, Wysoko = 13.9; }
+        static Odczyt Najnowszy()
+        {
+            var dir = FolderGlukozy();
+            var plik = Path.Combine(dir, "history.jsonl");
+            if (!File.Exists(plik)) return null;
+            // najnowszy odczyt = najpóźniejsza godzina, nie ostatnia linia: Glucose Monitor dopisuje też stare odczyty (dziennik LibreLinkUp, kopia, inne komputery)
+            // - ostatnia linia bywała sprzed godzin (właściciel 2026-12-22: ciągle 2,3); ts ma stały zapis „yyyy-MM-ddTHH:mm:ss”, więc wystarczy porównanie tekstu
+            string ost = null, ostTs = null;
+            using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+            {
+                string l;
+                while ((l = r.ReadLine()) != null)
+                {
+                    int i = l.IndexOf("\"ts\":\"", StringComparison.Ordinal); if (i < 0 || l.Length < i + 25 || !l.Contains("\"mgdl\"")) continue;
+                    var ts0 = l.Substring(i + 6, 19); if (ostTs == null || string.CompareOrdinal(ts0, ostTs) > 0) { ostTs = ts0; ost = l; }
+                }
+            }
+            if (ost == null) return null;
+            var o = new Odczyt
+            {
+                Ts = DateTime.Parse(Regex.Match(ost, "\"ts\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value, CultureInfo.InvariantCulture),
+                Mg = double.Parse(Regex.Match(ost, "\"mgdl\"\\s*:\\s*([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture),
+            };
+            o.Mmol = o.Mg / 18.0182;
+            var tm = Regex.Match(ost, "\"trend\"\\s*:\\s*([0-9]+)"); o.Trend = tm.Success ? int.Parse(tm.Groups[1].Value) : 0;
+            try   // jednostka i progi alarmów z ustawień Glucose Monitor (mmol/L, jak w nim)
+            {
+                var u = File.ReadAllText(Path.Combine(dir, "ustawienia.json"));
+                o.MgDl = Regex.IsMatch(u, "\"mgdl\"\\s*:\\s*\"1\"");
+                double P(string k, double d) { var m = Regex.Match(u, "\"" + k + "\"\\s*:\\s*\"([0-9.,]+)\""); return m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : d; }
+                o.Nisko = P("alarm-nisko", 3.9); o.Wysoko = P("alarm-wysoko", 13.9);
+            }
+            catch (Exception) { }
+            return o;
+        }
+
+        string Wartosc(Odczyt o) => o.MgDl ? Math.Round(o.Mg) + " mg/dL" : Math.Round(o.Mmol, 1).ToString("0.0", En ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL")) + " mmol/L";
+        string Trend(Odczyt o) => o.Trend == 1 || o.Trend == 2 ? T(", spada") : o.Trend == 6 ? T(", lekko spada") : o.Trend == 3 ? T(", stabilnie") : o.Trend == 4 ? T(", lekko rośnie") : o.Trend == 5 || o.Trend == 7 ? T(", rośnie") : "";
+
         string Cukier()
         {
             try
             {
-                var dir = FolderGlukozy();
-                var plik = Path.Combine(dir, "history.jsonl");
-                if (!File.Exists(plik)) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
-                // najnowszy odczyt = najpóźniejsza godzina, nie ostatnia linia: Glucose Monitor dopisuje też stare odczyty (dziennik LibreLinkUp, kopia, inne komputery)
-                // - ostatnia linia bywała sprzed godzin (właściciel 2026-12-22: ciągle 2,3); ts ma stały zapis „yyyy-MM-ddTHH:mm:ss”, więc wystarczy porównanie tekstu
-                string ost = null, ostTs = null;
-                using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
-                {
-                    string l;
-                    while ((l = r.ReadLine()) != null)
-                    {
-                        int i = l.IndexOf("\"ts\":\"", StringComparison.Ordinal); if (i < 0 || l.Length < i + 25 || !l.Contains("\"mgdl\"")) continue;
-                        var ts0 = l.Substring(i + 6, 19); if (ostTs == null || string.CompareOrdinal(ts0, ostTs) > 0) { ostTs = ts0; ost = l; }
-                    }
-                }
-                if (ost == null) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
-                var ts = DateTime.Parse(Regex.Match(ost, "\"ts\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
-                var mg = double.Parse(Regex.Match(ost, "\"mgdl\"\\s*:\\s*([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
-                var tm = Regex.Match(ost, "\"trend\"\\s*:\\s*([0-9]+)"); int tr = tm.Success ? int.Parse(tm.Groups[1].Value) : 0;
-                bool mgdl = false; try { mgdl = Regex.IsMatch(File.ReadAllText(Path.Combine(dir, "ustawienia.json")), "\"mgdl\"\\s*:\\s*\"1\""); } catch (Exception) { }
-                var kul = En ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("pl-PL");
-                string wart = mgdl ? Math.Round(mg) + " mg/dL" : Math.Round(mg / 18.0182, 1).ToString("0.0", kul) + " mmol/L";
-                string trend = tr == 1 || tr == 2 ? T(", spada") : tr == 6 ? T(", lekko spada") : tr == 3 ? T(", stabilnie") : tr == 4 ? T(", lekko rośnie") : tr == 5 || tr == 7 ? T(", rośnie") : "";
-                int min = (int)Math.Max(0, (DateTime.Now - ts).TotalMinutes);
-                return T("Glukoza ") + wart + trend + ". " + (min <= 1 ? T("Odczyt z tej chwili.") : T("Ostatni odczyt ") + min + T(" minut temu."));
+                var o = Najnowszy();
+                if (o == null) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
+                int min = (int)Math.Max(0, (DateTime.Now - o.Ts).TotalMinutes);
+                return T("Glukoza ") + Wartosc(o) + Trend(o) + ". " + (min <= 1 ? T("Odczyt z tej chwili.") : T("Ostatni odczyt ") + min + T(" minut temu."));
             }
             catch (Exception ex) { return T("Nie udało się odczytać glukozy: ") + ex.Message; }
         }

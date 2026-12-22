@@ -44,6 +44,7 @@ namespace VelivoAsystent
             var pokaz = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Asystent.Pokaz");
             new System.Threading.Thread(() => { while (pokaz.WaitOne()) Dispatcher.BeginInvoke(new Action(Otworz)); }) { IsBackground = true }.Start();
             MowaPodlacz();
+            StrazStart();   // 🔔 przypomnienia i alarmy cukru głosem
             if (!autostart) Otworz();
         }
 

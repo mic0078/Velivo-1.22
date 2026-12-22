@@ -31,13 +31,15 @@ namespace VelivoAsystent
         }
 
         // ⏰ dziś zaległe (niepotwierdzone, nieodłożone) i 4 najbliższe - jak karta „Najbliższe przypomnienia” w Glucose Monitor
-        string Przypomnienia()
+        // terminy przypomnień Glucose Monitor na 8 dni: zaległe dziś (niepotwierdzone, nieodłożone) i nadchodzące; null = brak pliku, blad = nie da się odczytać
+        static (List<(string n, DateTime o)> spoz, List<(string n, DateTime o)> nadch) Terminy(out string blad)
         {
+            blad = null;
             var plik = Path.Combine(FolderGlukozy(), "przypomnienia.json");
-            if (!File.Exists(plik)) return T("Nie widzę przypomnień Velivo Glucose Monitor na tym komputerze.");
+            if (!File.Exists(plik)) return (null, null);
             List<Dictionary<string, object>> l;
             try { l = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(plik)); }
-            catch (Exception ex) { return T("Nie udało się odczytać przypomnień: ") + ex.Message; }
+            catch (Exception ex) { blad = ex.Message; return (null, null); }
             string S(Dictionary<string, object> d, string k) => d.TryGetValue(k, out var v) ? v as string : null;
             var teraz = DateTime.Now; var spoz = new List<(string n, DateTime o)>(); var nadch = new List<(string n, DateTime o)>();
             foreach (var p in l ?? new List<Dictionary<string, object>>())
@@ -56,11 +58,54 @@ namespace VelivoAsystent
                     }
                 }
             }
+            return (spoz, nadch);
+        }
+
+        // ⏰ dziś zaległe (niepotwierdzone, nieodłożone) i 4 najbliższe - jak karta „Najbliższe przypomnienia” w Glucose Monitor
+        string Przypomnienia()
+        {
+            var (spoz, nadch) = Terminy(out var blad);
+            if (blad != null) return T("Nie udało się odczytać przypomnień: ") + blad;
+            if (spoz == null) return T("Nie widzę przypomnień Velivo Glucose Monitor na tym komputerze.");
             if (spoz.Count == 0 && nadch.Count == 0) return T("Nie masz ustawionych przypomnień.");
             var w = new List<string>();
             foreach (var x in spoz.OrderBy(x => x.o)) w.Add(T("Czeka od ") + x.o.ToString("HH:mm") + ": " + x.n + ".");
             foreach (var x in nadch.OrderBy(x => x.o).Take(4)) w.Add((x.o.Date == DateTime.Today ? T("Dziś o ") : x.o.Date == DateTime.Today.AddDays(1) ? T("Jutro o ") : x.o.ToString("dd.MM", CultureInfo.InvariantCulture) + T(" o ")) + x.o.ToString("HH:mm") + ": " + x.n + ".");
             return string.Join("\n", w);
+        }
+
+        // 🔔 straż głosem (właściciel 2026-12-22: bez zmian w Glucose Monitor - jest w sklepie): co minutę czyta jego pliki i sam mówi
+        // przypomnienie 5 minut przed i o czasie (każde raz) oraz alarm cukru poza progami Glucose Monitor (powtórka co 5 min, „wrócił do normy” raz)
+        readonly HashSet<string> powiedziane = new HashSet<string>();
+        DispatcherTimer straz; DateTime alarmOst = DateTime.MinValue; string alarmBył;
+        void Oglos(string t) { if (dymki != null) Dymek(t, false, true); else Powiedz(t); }   // okno jeszcze nie otwarte (start z Windows) - sam głos
+        void StrazStart()
+        {
+            straz = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            straz.Tick += async (a, e) =>
+            {
+                try
+                {
+                    var (zbl, odc) = await System.Threading.Tasks.Task.Run(() => (Terminy(out _).nadch, Najnowszy()));   // pliki poza oknem
+                    var teraz = DateTime.Now;
+                    foreach (var x in zbl ?? new List<(string n, DateTime o)>())
+                    {
+                        var m = (x.o - teraz).TotalMinutes; var k = x.o.ToString("s") + x.n;
+                        if (m <= 5.5 && m > 4.5 && powiedziane.Add("5|" + k)) Oglos(T("Za 5 minut: ") + x.n + ".");
+                        else if (m <= 1 && m > 0 && powiedziane.Add("0|" + k)) Oglos(T("Teraz: ") + x.n + ".");
+                    }
+                    if (odc != null && (teraz - odc.Ts).TotalMinutes <= 15)   // tylko świeży odczyt - stary nie wywołuje alarmu
+                    {
+                        string stan = odc.Mmol < odc.Nisko ? "nisko" : odc.Mmol > odc.Wysoko ? "wysoko" : null;
+                        if (stan != null && (stan != alarmBył || (teraz - alarmOst).TotalMinutes >= 5))
+                        { alarmBył = stan; alarmOst = teraz; Oglos((stan == "nisko" ? T("Uwaga, cukier niski: ") : T("Uwaga, cukier wysoki: ")) + Wartosc(odc) + Trend(odc) + "."); }
+                        else if (stan == null && alarmBył != null) { alarmBył = null; Oglos(T("Cukier wrócił do normy: ") + Wartosc(odc) + "."); }
+                    }
+                    if (powiedziane.Count > 500) powiedziane.Clear();
+                }
+                catch (Exception ex) { Mowa.Dziennik("straż: " + ex.Message); }
+            };
+            straz.Start();
         }
 
         static DateTime Odlozone(string odl, DateTime occ)

@@ -40,6 +40,11 @@ namespace VelivoRamSilnik
             long s = od / Strona; int w = (int)(od % Strona); dlugosc = Math.Min(ile, Strona - w); if (uzyte[s] == 0) return Zera + w;
             while (dlugosc < ile && uzyte[++s] != 0) dlugosc = Math.Min(ile, dlugosc + Strona); return baza + od;
         }
+        // ile bajtów od tego miejsca ma ten sam stan (zajęte albo zwolnione), z dokładnością do 4 KB
+        internal long Odcinek(long od, out bool zajety)
+        {
+            long k = od / Kawalek, n = Rozmiar / Kawalek; bool Z(long i) => (uzyte[i / 16] >> (int)(i % 16) & 1) != 0; zajety = Z(k); long j = k + 1; while (j < n) { if (j % 16 == 0 && uzyte[j / 16] == (zajety ? 0xFFFF : 0)) j += 16; else if (Z(j) == zajety) j++; else break; } return Math.Min(j, n) * Kawalek - od;
+        }
         internal void Zwolnij(long od, long ile)
         {
             if (ile <= 0) return;

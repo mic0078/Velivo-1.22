@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -15,13 +16,17 @@ namespace VelivoRamSilnik
     sealed class Silnik : IDisposable
     {
         internal readonly Pamiec Pamiec; internal readonly string Nazwa, Seria; internal readonly int Port; internal Action<string> Dziennik = t => { };
+        internal readonly byte Rodzaj, Ziarno;   // jak dysk przedstawia się Windows: 2 = miejsce brane w miarę zapisu, 0 = jak SSD; ziarno zwalniania: 8 = 4 KB, 128 = 64 KB
+        internal readonly long[] Licznik = new long[256]; internal long Bajty, Zwolnione, Praca; internal string Ustalenia = "", Nieznane = "";
         readonly TcpListener nasluch; readonly HashSet<Sesja> sesje = new HashSet<Sesja>(); int nr; volatile bool koniec;
         internal long Sektory => Pamiec.Rozmiar / Sesja.Sektor;
 
-        internal Silnik(long rozmiar, string nazwa, string seria, int port = 0)
+        internal Silnik(long rozmiar, string nazwa, string seria, int port = 0, byte rodzaj = 2, byte ziarno = 8)
         {
-            Pamiec = new Pamiec(rozmiar); Nazwa = nazwa; Seria = seria; nasluch = new TcpListener(IPAddress.Loopback, port); nasluch.Start(); Port = ((IPEndPoint)nasluch.LocalEndpoint).Port;
-            new Thread(() => { while (!koniec) try { var g = nasluch.AcceptSocket(); var s = new Sesja(this, g); lock (sesje) sesje.Add(s); new Thread(s.Praca) { IsBackground = true, Name = "iscsi", Priority = ThreadPriority.AboveNormal }.Start(); } catch (Exception) when (koniec) { } catch (SocketException ex) { Dziennik(ex.Message); } }) { IsBackground = true, Name = "nasluch" }.Start();
+            Rodzaj = rodzaj; Ziarno = ziarno;
+            Pamiec = new Pamiec(rozmiar); Nazwa = nazwa; Seria = seria; nasluch = new TcpListener(IPAddress.Loopback, port); nasluch.Server.ReceiveBufferSize = nasluch.Server.SendBufferSize = 4 << 20; nasluch.Start();   // okno TCP ustala się przy nawiązaniu połączenia, więc bufor trzeba dać już nasłuchowi
+            Port = ((IPEndPoint)nasluch.LocalEndpoint).Port;
+            new Thread(() => { while (!koniec) try { var g = nasluch.AcceptSocket(); var s = new Sesja(this, g); lock (sesje) sesje.Add(s); new Thread(s.Praca) { IsBackground = true, Name = "iscsi", Priority = ThreadPriority.Highest }.Start(); } catch (Exception) when (koniec) { } catch (SocketException ex) { Dziennik(ex.Message); } }) { IsBackground = true, Name = "nasluch" }.Start();
         }
         internal ushort NowyNumer() => (ushort)(Interlocked.Increment(ref nr) % 65535 + 1);
         internal void Usun(Sesja s) { lock (sesje) sesje.Remove(s); }
@@ -32,7 +37,7 @@ namespace VelivoRamSilnik
 
     sealed unsafe class Sesja
     {
-        internal const int Sektor = 512, MaxDane = 262144, MaxSeria = 16776192; const int Okno = 128;
+        internal const int Sektor = 512, MaxDane = 262144, MaxSeria = 16776192; const int Okno = 128, Paczka = 8;
         [StructLayout(LayoutKind.Sequential)] struct Buf { public uint Dl; public byte* Dane; }
         [DllImport("ws2_32.dll", SetLastError = true)] static extern int recv(IntPtr s, byte* b, int n, int flagi);
         [DllImport("ws2_32.dll", SetLastError = true)] static extern int WSASend(IntPtr s, Buf* b, int ile, out int wyslane, int flagi, IntPtr o, IntPtr r);
@@ -42,25 +47,42 @@ namespace VelivoRamSilnik
         readonly Silnik silnik; readonly Socket g; readonly IntPtr h; readonly Pamiec p; internal string Kto; internal readonly ManualResetEvent Skonczona = new ManualResetEvent(false);
         readonly byte[] we = new byte[48]; readonly Dictionary<uint, Zapis> zapisy = new Dictionary<uint, Zapis>(); uint stat = 1, ocz, ttt; int maxWysylka = 8192, maxSeria = 262144, pierwsza = 65536; bool zalogowany, odkrywanie; ushort tsih; byte[] smieci;
 
-        internal Sesja(Silnik s, Socket gniazdo) { silnik = s; p = s.Pamiec; g = gniazdo; g.NoDelay = true; g.ReceiveBufferSize = g.SendBufferSize = 1 << 20; h = g.Handle; }
+        internal Sesja(Silnik s, Socket gniazdo) { silnik = s; p = s.Pamiec; g = gniazdo; g.NoDelay = true; h = g.Handle; g.Blocking = false; try { g.IOControl(unchecked((int)0x98000017), BitConverter.GetBytes(1), null); } catch (SocketException) { } }   // potwierdzenia TCP od razu, bez zbierania
         internal void Zamknij() { try { g.Shutdown(SocketShutdown.Both); } catch (Exception) { } g.Close(); }
         internal void Praca()
         {
             try { while (Pakiet()) { } }
             catch (IOException) { }
             catch (Exception ex) { silnik.Dziennik(ex.ToString()); }
-            finally { Zamknij(); silnik.Usun(this); Skonczona.Set(); }
+            finally { Zamknij(); Marshal.FreeHGlobal((IntPtr)bufor); silnik.Usun(this); Skonczona.Set(); }
         }
 
         // ---------- gniazdo ----------
-        void Czytaj(byte* b, int n) { while (n > 0) { int r = recv(h, b, n, 0); if (r <= 0) throw new IOException(); b += r; n -= r; } }
+        // Między poleceniami krótkie czuwanie (do 0,1 ms), dopiero potem sen: budzenie wątku trwa dłużej niż obsługa polecenia. Bez ruchu silnik nie zajmuje procesora.
+        const int Bufor = 131072; readonly byte* bufor = (byte*)Marshal.AllocHGlobal(Bufor); int bOd, bDo; static readonly long Czuwanie = Environment.ProcessorCount >= 4 ? Stopwatch.Frequency / 10000 : 0;
+        int Odbierz(byte* b, int n)
+        {
+            long od = 0; while (true)
+            {
+                int k = recv(h, b, n, 0); if (k > 0) return k; if (k == 0 || Marshal.GetLastWin32Error() != 10035) throw new IOException(); long t = Stopwatch.GetTimestamp(); if (od == 0) od = t;
+                if (t - od < Czuwanie) Thread.SpinWait(30); else { g.Poll(-1, SelectMode.SelectRead); od = 0; }
+            }
+        }
+        void Czytaj(byte* b, int n)
+        {
+            while (n > 0)
+            {
+                if (bOd == bDo) { if (n >= 32768) { int k = Odbierz(b, n); b += k; n -= k; continue; } bOd = 0; bDo = Odbierz(bufor, Bufor); }
+                int m = Math.Min(n, bDo - bOd); Buffer.MemoryCopy(bufor + bOd, b, n, m); bOd += m; b += m; n -= m;
+            }
+        }
         byte[] CzytajTablice(int n) { var t = new byte[n]; if (n > 0) fixed (byte* b = t) Czytaj(b, n); return t; }
         void Pomin(int n) { if (smieci == null) smieci = new byte[65536]; fixed (byte* b = smieci) while (n > 0) { int k = Math.Min(n, 65536); Czytaj(b, k); n -= k; } }
         void Wyslij(Buf* b, int ile)
         {
             while (ile > 0)
             {
-                if (WSASend(h, b, ile, out int w, 0, IntPtr.Zero, IntPtr.Zero) != 0) throw new IOException();
+                if (WSASend(h, b, ile, out int w, 0, IntPtr.Zero, IntPtr.Zero) != 0) { if (Marshal.GetLastWin32Error() != 10035) throw new IOException(); g.Poll(-1, SelectMode.SelectWrite); continue; }
                 while (ile > 0 && w >= b->Dl) { w -= (int)b->Dl; b++; ile--; }
                 if (ile > 0) { b->Dane += w; b->Dl -= (uint)w; }
             }
@@ -80,7 +102,11 @@ namespace VelivoRamSilnik
 
         bool Pakiet()
         {
-            fixed (byte* b = we) Czytaj(b, 48); int op = we[0] & 0x3F, dl = we[5] << 16 | we[6] << 8 | we[7]; bool pilny = (we[0] & 0x40) != 0; if (we[4] > 0) Pomin(we[4] * 4);
+            fixed (byte* b = we) Czytaj(b, 48); long start = Stopwatch.GetTimestamp(); try { return Obsluz(); } finally { silnik.Praca += Stopwatch.GetTimestamp() - start; }
+        }
+        bool Obsluz()
+        {
+            int op = we[0] & 0x3F, dl = we[5] << 16 | we[6] << 8 | we[7]; bool pilny = (we[0] & 0x40) != 0; if (we[4] > 0) Pomin(we[4] * 4);
             if (!zalogowany && op != 3 || dl > MaxDane) return false; uint itt = U32(we, 16);
             if (op == 3) { Logowanie(CzytajPary(dl), itt); return !koniecLogowania; }
             if (op != 5 && op != 0x10 && !pilny) { if (U32(we, 24) != ocz) { Pomin(dl + 3 & ~3); return true; } ocz++; }   // powtórzony albo spoza kolejki numer polecenia - pomijany
@@ -127,6 +153,7 @@ namespace VelivoRamSilnik
                     default: o.Add(x.Key + "=NotUnderstood"); break;
                 }
             }
+            if (!odkrywanie) silnik.Ustalenia += string.Concat(q.Where(x => x.Key.Contains("Length") || x.Key == "InitialR2T" || x.Key == "ImmediateData").Select(x => x.Key + "=" + x.Value + " "));
             if (Kto == null) blad = 0x0207; if (q.Any(x => x.Key == "InitiatorName") && !odkrywanie) { o.Add("TargetPortalGroupTag=1"); if (!q.Any(x => x.Key == "TargetName")) blad = 0x0207; }
             bool gotowe = przejscie && dalej == 3 && blad == 0; if (gotowe && tsih == 0) tsih = silnik.NowyNumer();
             var n = Naglowek(0x23, (byte)((przejscie && blad == 0 ? 0x80 : 0) | teraz << 2 | (przejscie && blad == 0 ? dalej : 0)), itt); Buffer.BlockCopy(we, 8, n, 8, 6); n[14] = (byte)(tsih >> 8); n[15] = (byte)tsih; n[36] = (byte)(blad >> 8); n[37] = (byte)blad;
@@ -141,7 +168,7 @@ namespace VelivoRamSilnik
 
         void Polecenie(uint itt, int dl)
         {
-            var c = new byte[16]; Buffer.BlockCopy(we, 32, c, 0, 16); uint chce = U32(we, 20); bool pisze = (we[1] & 0x20) != 0; bool lun0 = U64(we, 8) == 0; int op = c[0];
+            var c = new byte[16]; Buffer.BlockCopy(we, 32, c, 0, 16); uint chce = U32(we, 20); silnik.Licznik[c[0]]++; silnik.Bajty += chce; bool pisze = (we[1] & 0x20) != 0; bool lun0 = U64(we, 8) == 0; int op = c[0];
             if (op == 0x0A || op == 0x2A || op == 0xAA || op == 0x8A || op == 0x42 || op == 0x41 || op == 0x93 || (op == 0x2F || op == 0xAF || op == 0x8F) && (c[1] & 6) == 2) { if (lun0) { Zapisuj(c, itt, chce, dl); return; } }
             Pomin(dl + 3 & ~3); if (pisze && chce > dl) { zapisy[itt] = new Zapis { Itt = itt, Blad = 0x20, Dlugosc = chce, Bylo = dl, Cdb = c }; ProsODane(zapisy[itt]); return; }
             if (!lun0 && op != 0x12 && op != 0xA0 && op != 3) { Blad(itt, 5, 0x25, 0, chce); return; }
@@ -160,14 +187,31 @@ namespace VelivoRamSilnik
                 case 0x1A: Odpowiedz(itt, Tryb(c, false), c[4], chce, c); return;
                 case 0x5A: Odpowiedz(itt, Tryb(c, true), (uint)U16(c, 7), chce, c); return;
                 case 0x25: { if ((c[8] & 1) == 0 && U32(c, 2) != 0) { Blad(itt, 5, 0x24, 0, chce); return; } var o = new byte[8]; P32(o, 0, (uint)Math.Min(uint.MaxValue, silnik.Sektory - 1)); P32(o, 4, Sektor); Odpowiedz(itt, o, 8, chce); return; }
-                case 0x9E: { if ((c[1] & 0x1F) != 0x10) { Blad(itt, 5, 0x20, 0, chce); return; } var o = new byte[32]; P64(o, 0, (ulong)silnik.Sektory - 1); P32(o, 8, Sektor); o[13] = 3; o[14] = 0xC0; Odpowiedz(itt, o, U32(c, 10), chce); return; }   // 4 KB fizycznie; zwalnianie pamięci obsługiwane, zwolnione = zera
+                case 0x9E: { if ((c[1] & 0x1F) == 0x12) { StanMiejsca(itt, c, chce); return; } if ((c[1] & 0x1F) != 0x10) { Blad(itt, 5, 0x20, 0, chce); return; } var o = new byte[32]; P64(o, 0, (ulong)silnik.Sektory - 1); P32(o, 8, Sektor); o[13] = 3; o[14] = 0xC0; Odpowiedz(itt, o, U32(c, 10), chce); return; }   // 4 KB fizycznie; zwalnianie pamięci obsługiwane, zwolnione = zera
                 case 0xA0: { var o = new byte[16]; o[3] = 8; Odpowiedz(itt, o, U32(c, 6), chce); return; }
-                default: Blad(itt, 5, 0x20, 0, chce); return;
+                case 0xA3: if ((c[1] & 0x1F) == 0x0C) Odpowiedz(itt, Obslugiwane(c), U32(c, 6), chce, c); else Blad(itt, 5, 0x20, 0, chce); return;
+                default: silnik.Nieznane += op.ToString("X2") + " "; Blad(itt, 5, 0x20, 0, chce); return;
             }
         }
         void Odpowiedz(uint itt, byte[] o, uint miejsce, uint chce, byte[] c = null)
         {
             if (o == null) { Blad(itt, 5, 0x24, 0, chce); return; } uint n = (uint)Math.Min(o.Length, miejsce); fixed (byte* b = o) Dane(itt, null, b, 0, n, chce);
+        }
+        // GET LBA STATUS: od podanego miejsca kolejne odcinki zajęte / zwolnione
+        void StanMiejsca(uint itt, byte[] c, uint chce)
+        {
+            long lba = Lba(c); if (lba >= silnik.Sektory) { Blad(itt, 5, 0x21, 0, chce); return; } int max = (int)Math.Min(64, Math.Max(1, ((long)U32(c, 10) - 8) / 16)); var o = new byte[8 + max * 16]; int n = 0;
+            while (n < max && lba < silnik.Sektory) { long dl = p.Odcinek(lba * Sektor, out bool zajety) / Sektor; P64(o, 8 + n * 16, (ulong)lba); P32(o, 16 + n * 16, (uint)Math.Min(dl, uint.MaxValue)); o[20 + n * 16] = (byte)(zajety ? 0 : 1); lba += dl; n++; }
+            Array.Resize(ref o, 8 + n * 16); P32(o, 0, (uint)(4 + n * 16)); Odpowiedz(itt, o, U32(c, 10), chce);
+        }
+        // REPORT SUPPORTED OPERATION CODES
+        static readonly byte[][] Znane = { new byte[] { 0x00, 6 }, new byte[] { 0x03, 6 }, new byte[] { 0x08, 6 }, new byte[] { 0x0A, 6 }, new byte[] { 0x12, 6 }, new byte[] { 0x1A, 6 }, new byte[] { 0x1B, 6 }, new byte[] { 0x1E, 6 }, new byte[] { 0x25, 10 }, new byte[] { 0x28, 10 }, new byte[] { 0x2A, 10 }, new byte[] { 0x2F, 10 }, new byte[] { 0x35, 10 }, new byte[] { 0x41, 10 }, new byte[] { 0x42, 10 }, new byte[] { 0x5A, 10 },
+            new byte[] { 0x88, 16 }, new byte[] { 0x8A, 16 }, new byte[] { 0x8F, 16 }, new byte[] { 0x91, 16 }, new byte[] { 0x93, 16 }, new byte[] { 0x9E, 16, 0x10 }, new byte[] { 0x9E, 16, 0x12 }, new byte[] { 0xA0, 12 }, new byte[] { 0xA3, 12, 0x0C }, new byte[] { 0xA8, 12 }, new byte[] { 0xAA, 12 }, new byte[] { 0xAF, 12 } };
+        static byte[] Obslugiwane(byte[] c)
+        {
+            int jak = c[2] & 7; if (jak == 0 && (c[2] & 0x80) == 0) { var o = new byte[4 + Znane.Length * 8]; P32(o, 0, (uint)(Znane.Length * 8)); for (int i = 0; i < Znane.Length; i++) { var z = Znane[i]; o[4 + i * 8] = z[0]; if (z.Length > 2) { o[7 + i * 8] = z[2]; o[9 + i * 8] = 1; } o[11 + i * 8] = z[1]; } return o; }
+            if (jak > 3 || (c[2] & 0x80) != 0) return null; var x = Znane.FirstOrDefault(y => y[0] == c[3] && (y.Length == 2 || y[2] == U16(c, 4))); bool pod = Znane.Any(y => y[0] == c[3] && y.Length > 2); if (jak == 1 && pod || jak == 2 && !pod) return null; if (x == null) return new byte[] { 0, 1, 0, 0 };
+            var w = new byte[4 + x[1]]; w[1] = 3; w[3] = x[1]; for (int i = 5; i < w.Length - 1; i++) w[i] = 0xFF; w[4] = x[0]; if (x.Length > 2) w[5] = 0x1F; else if (x[0] == 0x28 || x[0] == 0xA8 || x[0] == 0x88 || x[0] == 0x2A || x[0] == 0xAA || x[0] == 0x8A) w[5] = 0x18; else w[5] = (byte)(x[0] == 0x2F || x[0] == 0xAF || x[0] == 0x8F ? 0x12 : 0); return w;
         }
         bool Dobry(uint itt, long lba, long ile, uint chce, byte flagi) { if ((flagi & 0xE0) != 0) { Blad(itt, 5, 0x24, 0, chce); return false; } if (lba < 0 || lba > silnik.Sektory || ile > silnik.Sektory - lba) { Blad(itt, 5, 0x21, 0, chce); return false; } return true; }
         void Zakres(uint itt, long lba, long ile, uint chce, byte flagi) { if ((flagi & 6) != 0) Blad(itt, 5, 0x24, 0, chce); else if (Dobry(itt, lba, ile, chce, flagi)) Stan(itt, 0, null, chce); }
@@ -176,17 +220,13 @@ namespace VelivoRamSilnik
         // dane dla Windows: nagłówek i pamięć dysku jednym wysłaniem, ostatni pakiet niesie od razu stan
         void Dane(uint itt, Pamiec z, byte* b, long od, long dl, uint chce)
         {
-            long wyslij = Math.Min(dl, chce), poszlo = 0; uint nr = 0; bool nadmiar = dl > chce; long reszta = Math.Abs(dl - chce); if (wyslij == 0) { Stan(itt, 0, null, reszta, nadmiar); return; } var bufy = stackalloc Buf[MaxDane / Pamiec.Strona + 4]; uint zero = 0;
+            long wyslij = Math.Min(dl, chce), poszlo = 0; uint nr = 0; bool nadmiar = dl > chce; long reszta = Math.Abs(dl - chce); if (wyslij == 0) { Stan(itt, 0, null, reszta, nadmiar); return; } uint zero = 0; int k = 0, pak = 0; var bufy = stackalloc Buf[Paczka * (MaxDane / Pamiec.Strona + 4)]; var nag = stackalloc byte[Paczka * 48];
             while (poszlo < wyslij)
             {
                 int n = (int)Math.Min(wyslij - poszlo, Math.Min(maxWysylka, maxSeria - poszlo % maxSeria)); bool ost = poszlo + n == wyslij, seria = ost || (poszlo + n) % maxSeria == 0; var h2 = Naglowek(0x25, (byte)((seria ? 0x80 : 0) | (ost ? 1 : 0) | (ost && reszta > 0 ? nadmiar ? 4 : 2 : 0)), itt, ost); if (!ost) P32(h2, 24, 0);
                 h2[5] = (byte)(n >> 16); h2[6] = (byte)(n >> 8); h2[7] = (byte)n; P32(h2, 20, uint.MaxValue); P32(h2, 36, nr++); P32(h2, 40, (uint)poszlo); if (ost) P32(h2, 44, (uint)reszta);
-                fixed (byte* nag = h2)
-                {
-                    int k = 0; bufy[k++] = new Buf { Dl = 48, Dane = nag }; int r = n; long m = od + poszlo; while (r > 0) { int j = r; var a = z == null ? b + m : z.Czytaj(m, r, out j); bufy[k++] = new Buf { Dl = (uint)j, Dane = a }; m += j; r -= j; }
-                    if ((n & 3) != 0) bufy[k++] = new Buf { Dl = (uint)(-n & 3), Dane = (byte*)&zero }; Wyslij(bufy, k);
-                }
-                poszlo += n;
+                Marshal.Copy(h2, 0, (IntPtr)(nag + pak * 48), 48); bufy[k++] = new Buf { Dl = 48, Dane = nag + pak++ * 48 }; int r = n; long m = od + poszlo; while (r > 0) { int j = r; var a = z == null ? b + m : z.Czytaj(m, r, out j); bufy[k++] = new Buf { Dl = (uint)j, Dane = a }; m += j; r -= j; }
+                if ((n & 3) != 0) bufy[k++] = new Buf { Dl = (uint)(-n & 3), Dane = (byte*)&zero }; poszlo += n; if (ost || pak == Paczka) { Wyslij(bufy, k); k = pak = 0; }
             }
         }
 
@@ -235,7 +275,7 @@ namespace VelivoRamSilnik
         {
             var l = z.Lista; if ((z.Cdb[1] & 1) != 0) return Zle(z, 5, 0x24); if (l.Length == 0) return true; if (l.Length < 8) return Zle(z, 5, 0x1A); int n = Math.Min(U16(l, 2), l.Length - 8) / 16;
             for (int i = 0; i < n; i++) { ulong a = U64(l, 8 + i * 16); uint k = U32(l, 16 + i * 16); if (a > (ulong)silnik.Sektory || k > (ulong)silnik.Sektory - a) return Zle(z, 5, 0x21); }
-            for (int i = 0; i < n; i++) p.Zwolnij((long)U64(l, 8 + i * 16) * Sektor, (long)U32(l, 16 + i * 16) * Sektor); return true;
+            for (int i = 0; i < n; i++) { long dl = (long)U32(l, 16 + i * 16) * Sektor; silnik.Zwolnione += dl; p.Zwolnij((long)U64(l, 8 + i * 16) * Sektor, dl); } return true;
         }
         bool Wypelnij(Zapis z)
         {
@@ -255,9 +295,9 @@ namespace VelivoRamSilnik
                     case 0x00: o = new byte[] { 0, 0, 0, 6, 0, 0x80, 0x83, 0xB0, 0xB1, 0xB2 }; break;
                     case 0x80: o = new byte[4 + silnik.Seria.Length]; Tekst(o, 4, silnik.Seria.Length, silnik.Seria); break;
                     case 0x83: { var id = "VELIVO  " + silnik.Seria; o = new byte[8 + id.Length + 12]; o[4] = 2; o[5] = 1; o[7] = (byte)id.Length; Tekst(o, 8, id.Length, id); int i = 8 + id.Length; o[i] = 1; o[i + 1] = 3; o[i + 3] = 8; uint x = 0; foreach (char z in silnik.Seria) x = x * 31 + z; P32(o, i + 4, 0x30000000 | x >> 4); P32(o, i + 8, x); break; }
-                    case 0xB0: o = new byte[64]; P32(o, 8, 32768); P32(o, 12, 2048); P32(o, 20, 1048576); P32(o, 24, 256); P32(o, 28, 8); P64(o, 36, 4194303); o[7] = 8; break;   // UNMAP po 4 KB
+                    case 0xB0: o = new byte[64]; P32(o, 8, 32768); P32(o, 12, 2048); P32(o, 20, 1048576); P32(o, 24, 256); P32(o, 28, silnik.Ziarno); o[32] = 0x80; P64(o, 36, 4194303); o[7] = 8; break;   // UNMAP po 4 KB
                     case 0xB1: o = new byte[64]; o[5] = 1; break;   // nie obraca się = SSD (Windows wysyła zwalnianie miejsca, nie defragmentuje)
-                    case 0xB2: o = new byte[8]; o[5] = 0xE4; o[6] = 2; break;   // miejsce brane w miarę zapisu
+                    case 0xB2: o = new byte[8]; o[5] = 0xE4; o[6] = silnik.Rodzaj; break;   // miejsce brane w miarę zapisu
                 }
             if (o != null) { o[0] = typ; if ((c[1] & 1) != 0) { o[1] = c[2]; o[2] = (byte)(o.Length - 4 >> 8); o[3] = (byte)(o.Length - 4); } } Odpowiedz(itt, o, (uint)U16(c, 3), chce);
         }

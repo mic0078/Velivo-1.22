@@ -5,13 +5,14 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace VelivoSaveVault
 {
     // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
     sealed class Pozycja
     {
-        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo;
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo, Wlasny, Nowa;
         public string Kopia => Path.Combine(Baza, "current");
         public string Starsze => Path.Combine(Baza, "history");
     }
@@ -51,12 +52,45 @@ namespace VelivoSaveVault
         internal volatile Praca Postep; internal readonly System.Collections.Concurrent.ConcurrentQueue<Pozycja> Gotowe = new System.Collections.Concurrent.ConcurrentQueue<Pozycja>();
         const int NajWpisow = 5;   // plików jednej gry w dzienniku - przy pierwszej kopii są ich tysiące, dalej sama liczba
         internal bool Szuka => _discoverRunning;
-        void Krok(string co, int nr, int ile, string nazwa) { var p = Postep; Postep = new Praca { Co = co, Nr = nr, Ile = ile, Nazwa = nazwa, Plikow = p?.Co == co ? p.Plikow : 0, Bajtow = p?.Co == co ? p.Bajtow : 0, Od = p?.Od ?? DateTime.UtcNow }; }
-        void NazwaPliku(string n) { var p = Postep; if (p != null) p.Plik = n; }
+        // przerwij / wznów / zatrzymaj: sprawdzane między plikami i co 128 KB dużego pliku; niedokończony plik nie rusza kopii (plik tymczasowy znika)
+        internal volatile bool Przerwane; volatile bool stop;
+        internal volatile int Zostalo;   // gier po „Zatrzymaj”, do czasu wznowienia
+        internal void Zatrzymaj() { if (Postep != null) stop = true; }
+        void Sprawdz() { while (Przerwane && !stop && Started) Thread.Sleep(100); if (stop || !Started) throw new OperationCanceledException(Tr("Zatrzymane")); }
+        void KoniecPracy() { Postep = null; Przerwane = false; stop = false; }
+        void Przelej(Stream z, Stream d, bool licz) { var buf = new byte[1 << 17]; int n; while ((n = z.Read(buf, 0, buf.Length)) > 0) { Sprawdz(); d.Write(buf, 0, n); if (licz) Bajty(n); } }
+        void Krok(string co, int nr, int ile, string nazwa) { Sprawdz(); var p = Postep; Postep = new Praca { Co = co, Nr = nr, Ile = ile, Nazwa = nazwa, Plikow = p?.Co == co ? p.Plikow : 0, Bajtow = p?.Co == co ? p.Bajtow : 0, Od = p?.Od ?? DateTime.UtcNow }; }
+        void NazwaPliku(string n) { Sprawdz(); var p = Postep; if (p != null) p.Plik = n; }
         void PlikGotowy() { var p = Postep; if (p != null) p.Plikow++; }
         void Bajty(long n) { var p = Postep; if (p != null) p.Bajtow += n; }
         // gra skończona - wiersz na liście zmienia się od razu, bez czekania na resztę
         void GraGotowa(string baza, Src s) { if (!ekran.Widac) return; var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = baza, Pilnowana = true }; Policz(p); Gotowe.Enqueue(p); }
+
+        // ---------- zgoda: które znalezione foldery kopiować ----------
+        static string ZgodaFile => Path.Combine(Dane, "vault_zgoda.json");
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _zgoda = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>(); List<Src> _nowe = new List<Src>();
+        static string Klucz(string d) => d.TrimEnd('\\').ToLowerInvariant();
+        internal int NoweIle { get { lock (_lk) return _nowe.Count; } }
+        void WczytajZgode() { var o = Json.LoadObj(ZgodaFile); if (o != null) foreach (var k in o.Keys) _zgoda[k] = true; }
+        // zatwierdzony albo podfolder folderu, który użytkownik dodał jako „każdy podfolder osobno”
+        bool Zgodny(string d) { if (_zgoda.ContainsKey(Klucz(d))) return true; lock (_lk) return GameRootDirs.Concat(WorkRootDirs).Concat(UserRootDirs).Any(r => FileX.PathEqualsOrUnder(d, r)); }
+        void Zatwierdz(IEnumerable<string> foldery) { foreach (var d in foldery) _zgoda[Klucz(d)] = true; FileX.EnsureDir(Dane); Json.Save(ZgodaFile, _zgoda.Keys.ToDictionary(k => k, k => (object)true)); }
+        internal List<Paczka> DoWyboru()
+        {
+            List<Src> l; lock (_lk) l = new List<Src>(_nowe);
+            return l.Select(s => { var p = new Paczka { Gra = s.Game, Typ = s.Type, Baza = s.Dir, Jest = Directory.Exists(CurDir(s)) }; long max = (s.Type == "game" ? MaxFileMB : MaxFileMBWork) * 1048576L; EnumSourceFiles(s.Dir, ExFor(s.Type), f => { if (f.Length <= max) { p.Plikow++; p.Rozmiar += f.Length; } }); return p; })
+                .Where(p => p.Plikow > 0).OrderByDescending(p => p.Rozmiar).ToList();
+        }
+        // zaznaczone są kopiowane od teraz, odznaczone trafiają na listę pomijanych (Dodaj → pomijane) i nie wracają
+        internal void Wybrane(List<Paczka> tak, List<Paczka> nie)
+        {
+            Enqueue(() =>
+            {
+                Zatwierdz(tak.Select(x => x.Baza)); foreach (var x in nie) AddExclusion(x.Baza);
+                lock (_lk) { var t = new HashSet<string>(tak.Select(x => Klucz(x.Baza))); Sources.AddRange(_nowe.Where(s => t.Contains(Klucz(s.Dir)))); _nowe.Clear(); }
+                Log(Tr("Kopiowane na Twoje życzenie: ") + tak.Count + " · " + Tr("pomijane: ") + nie.Count, Waga.Dobrze); BuildWatchers(); Zostalo = 0; SyncSaves(true); ekran.Odswiez();
+            });
+        }
 
         // ---------- lista w oknie (liczona poza wątkiem okna) ----------
         internal bool MiejsceWybrane => LocationChosen();
@@ -64,17 +98,21 @@ namespace VelivoSaveVault
         internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki; } }
         internal List<Pozycja> Lista()
         {
-            List<Src> zr; lock (_lk) zr = new List<Src>(Sources);
+            List<Src> zr, nowe; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); }
             var l = new List<Pozycja>(); var mam = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in VaultGameFolders())
             {
                 var p = new Pozycja { Nazwa = g.Game, Typ = g.Type, Zrodlo = g.Dir, Baza = g.Base };
                 var s = zr.FirstOrDefault(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { p.Pilnowana = true; p.Zrodlo = s.Dir; }
+                else p.Nowa = nowe.Any(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase));
                 mam.Add(g.Base); Policz(p); l.Add(p);
             }
             foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
-            return l.Where(x => x.Plikow + x.Czeka > 0).OrderByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true }); }
+            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa).OrderByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
         }
+        // dane samych programów Velivo (klucze, ustawienia, rozmowy) to nie zapisy gry: nie wracają na miejsce ze starej kopii i nie da się ich stąd usunąć
+        internal static bool DaneVelivo(string d) => d != null && FileX.PathEqualsOrUnder(d, Path.GetDirectoryName(Dane));
         void Policz(Pozycja p)
         {
             var kopia = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase); int n = p.Kopia.Length;
@@ -86,7 +124,7 @@ namespace VelivoSaveVault
                 FileX.Walk(p.Starsze, -1, f => { p.Historia += f.Length; var k = Path.Combine(f.DirectoryName, BezStempla(f.Name)); ile.TryGetValue(k, out var x); ile[k] = x + 1; }, null);
                 if (ile.Count > 0) p.Wersji = ile.Values.Max() + 1;
             }
-            p.JestZrodlo = p.Zrodlo != null && Directory.Exists(p.Zrodlo); if (!p.JestZrodlo || !p.Pilnowana) return;
+            p.Wlasny = DaneVelivo(p.Zrodlo); p.JestZrodlo = p.Zrodlo != null && Directory.Exists(p.Zrodlo); if (!p.JestZrodlo || !p.Pilnowana) return;
             int m = p.Zrodlo.TrimEnd('\\').Length; long max = (p.Typ == "game" ? MaxFileMB : MaxFileMBWork) * 1048576L;
             EnumSourceFiles(p.Zrodlo, ExFor(p.Typ), f => { if (f.Length > max) return; if (!kopia.TryGetValue(f.FullName.Substring(m).TrimStart('\\'), out var k) || !TenSam(k, f)) p.Czeka++; });
         }
@@ -107,7 +145,7 @@ namespace VelivoSaveVault
         }
 
         // ---------- kopia i przywracanie na życzenie ----------
-        internal void KopiujWszystko() => Enqueue(() => { SyncSaves(true); ekran.Odswiez(); });
+        internal void KopiujWszystko() => Enqueue(() => { Zostalo = 0; SyncSaves(true); ekran.Odswiez(); });
         internal void Kopiuj(Pozycja p)
         {
             lock (_lk) { var k = p.Zrodlo.ToLowerInvariant().TrimEnd('\\'); _dirtyDirs[k] = true; _dirtyAll.Add(k); }
@@ -151,9 +189,9 @@ namespace VelivoSaveVault
         // glowny: każdy podfolder to osobna pozycja
         internal bool Dodaj(string folder, string typ, bool glowny)
         {
-            OdblokujFolder(folder);
+            OdblokujFolder(folder); if (!VaultEnabled[typ]) { VaultEnabled[typ] = true; Ustaw(typ == "work" ? "VaultWorkEnabled" : "VaultUserEnabled", true); }   // dodanie folderu włącza jego rodzaj
             if (!AddToUserConfig(folder, typ, glowny)) return false;
-            var nowe = glowny ? FileX.SafeDirs(folder).ToList() : new List<string> { folder };
+            var nowe = glowny ? FileX.SafeDirs(folder).ToList() : new List<string> { folder }; Zatwierdz(nowe);   // dodane ręcznie = zgoda
             lock (_lk)
             {
                 if (glowny) { var l = typ == "user" ? UserRootDirs : typ == "work" ? WorkRootDirs : GameRootDirs; if (!l.Contains(folder, StringComparer.OrdinalIgnoreCase)) l.Add(folder); }
@@ -174,9 +212,10 @@ namespace VelivoSaveVault
         internal void UsunZListy(string lista, string folder) { RemoveCfgEntry(lista, folder); Enqueue(StartDiscovery); }
         internal void Pomijaj(string folder)
         {
-            AddExclusion(folder); lock (_lk) Sources.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder));
+            AddExclusion(folder); lock (_lk) { Sources.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder)); _nowe.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder)); }
             Log(Tr("Pomijany folder: ") + folder, Waga.Uwaga); Enqueue(() => { _fileSnapshot.Remove(folder.ToLowerInvariant()); BuildWatchers(); ekran.Odswiez(); });
         }
+        internal void UstawMuzyke(bool on) { ProjektyMuzyczne = on; Ustaw("MusicProjects", on); Enqueue(BuildDawWatchers); }
         internal void Przeszukaj() { Przeszukane = false; Enqueue(StartDiscovery); ekran.Stan(); }
 
         // ---------- usuwanie: kopia i / albo zapisy w grze ----------
@@ -184,7 +223,7 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                if (kopia && p.Zrodlo != null) { AddExclusion(p.Zrodlo); lock (_lk) Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); }   // inaczej kopia wróciłaby po chwili
+                if (kopia && p.Zrodlo != null) { AddExclusion(p.Zrodlo); lock (_lk) { Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
                 if (kopia) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); }
                 if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
                 if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());
@@ -213,7 +252,7 @@ namespace VelivoSaveVault
             {
                 if (blad != null && !Directory.Exists(cel)) return;   // drugi komputer zniknął w trakcie
                 var d = new FileInfo(Path.Combine(cel, f.FullName.Substring(m).TrimStart('\\'))); if (f.Name.EndsWith(".gsvtmp") || (d.Exists && d.LastWriteTimeUtc.AddSeconds(2) >= f.LastWriteTimeUtc)) return;
-                try { NazwaPliku(f.Name); Directory.CreateDirectory(d.DirectoryName); File.Copy(f.FullName, d.FullName, true); n++; Bajty(f.Length); PlikGotowy(); } catch (Exception ex) { blad = ex; }
+                try { NazwaPliku(f.Name); Directory.CreateDirectory(d.DirectoryName); File.Copy(f.FullName, d.FullName, true); n++; Bajty(f.Length); PlikGotowy(); } catch (Exception ex) when (!(ex is OperationCanceledException)) { blad = ex; }
             }, null);
             if (blad != null) throw new IOException(blad.Message, blad);
             return n;
@@ -252,6 +291,7 @@ namespace VelivoSaveVault
                     Postep = null; File.Delete(plik); File.Move(tmp, plik); var roz = FileX.FormatSize(new FileInfo(plik).Length); Log("ZIP: " + plik + " · " + roz, bledy == 0 ? Waga.Dobrze : Waga.Uwaga);
                     ekran.Komunikat("ZIP", Tr("Zapisane gry: ") + gry.Count + " · " + roz + "\n" + plik + (bledy > 0 ? "\n" + Tr("Plików, których nie dało się odczytać: ") + bledy : ""));
                 }
+                catch (OperationCanceledException) { File.Delete(tmp); throw; }
                 catch (Exception ex) { Postep = null; try { File.Delete(tmp); } catch (Exception) { } Log("ZIP: " + ex.Message, Waga.Blad); ekran.Komunikat("ZIP", Tr("Nie udało się zapisać: ") + ex.Message); }
             });
         }
@@ -260,7 +300,7 @@ namespace VelivoSaveVault
             int zle = 0, n = dir.TrimEnd('\\').Length;
             FileX.Walk(dir, -1, f =>
             {
-                try { using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var e = zip.CreateEntry(pre + f.FullName.Substring(n).TrimStart('\\').Replace('\\', '/')); e.LastWriteTime = f.LastWriteTime; using (var es = e.Open()) { NazwaPliku(f.Name); fs.CopyTo(es); } Bajty(f.Length); PlikGotowy(); } }
+                try { using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var e = zip.CreateEntry(pre + f.FullName.Substring(n).TrimStart('\\').Replace('\\', '/')); e.LastWriteTime = f.LastWriteTime; using (var es = e.Open()) { NazwaPliku(f.Name); Przelej(fs, es, true); } PlikGotowy(); } }
                 catch (IOException) { zle++; } catch (UnauthorizedAccessException) { zle++; }
             }, null);
             return zle;
@@ -294,13 +334,13 @@ namespace VelivoSaveVault
                                     if (File.Exists(d)) { if (cz == "history") return; var h = Path.Combine(b, "history", rel + "." + File.GetLastWriteTime(d).ToString("yyyyMMdd_HHmmss_fff") + ".przed-importem.bak"); Directory.CreateDirectory(Path.GetDirectoryName(h)); File.Copy(d, h, true); }
                                     NazwaPliku(f.Name); File.Copy(f.FullName, d, true); Bajty(f.Length); PlikGotowy();
                                 }
-                                catch (Exception ex) { zle++; Log("ZIP: " + rel + " – " + ex.Message, Waga.Blad); }
+                                catch (Exception ex) when (!(ex is OperationCanceledException)) { zle++; Log("ZIP: " + rel + " – " + ex.Message, Waga.Blad); }
                             }, null);
                         }
                         foreach (var m in Meta) { var z = Path.Combine(g.Baza, m); if (File.Exists(z) && !File.Exists(Path.Combine(b, m))) File.Copy(z, Path.Combine(b, m)); }
                     }
                 }
-                catch (Exception ex) { zle++; Log("ZIP: " + ex.Message, Waga.Blad); }
+                catch (Exception ex) when (!(ex is OperationCanceledException)) { zle++; Log("ZIP: " + ex.Message, Waga.Blad); }
                 finally { Postep = null; FileX.DeleteTree(tmp); }
                 ekran.Komunikat("ZIP", Tr("Wczytane gry: ") + gry.Count + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "") + "\n" + Tr("Są w kopii. Żeby wróciły do gier, wybierz grę i kliknij Przywróć.")); ekran.Odswiez();
             });

@@ -74,14 +74,14 @@ namespace VelivoSaveVault
             Wiersz(f.Data, f.Rozmiar, Tr("obecna kopia"), new FileInfo(f.Pelna)); foreach (var x in l) Wiersz(x.LastWriteTime, x.Length, x.Name.Contains(".przed-przywroceniem") ? Tr("sprzed przywrócenia") : Tr("starsza"), x);
             ((RadioButton)sp.Children[l.Count > 0 ? 1 : 0]).IsChecked = true;
             var g = Siatka(28, -1, 26); Dodaj(g, T(Tr("Wybierz, do której chwili wrócić"), 14, Dim), 0); Dodaj(g, Przewijane(sp), 1); var u = T(p.Zrodlo == null ? Tr("Nie wiem, skąd są te zapisy – użyj „Do innego folderu…”") : Tr("Plik wróci do gry, a obecny trafi do starszych wersji."), 13, Dim); u.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, u, 2);
-            var b = new List<(string, int, bool, bool)> { (Tr("Anuluj"), 0, false, false) }; if (p.Zrodlo != null) b.Add((Tr("Przywróć tę wersję"), 1, true, false));
+            var b = new List<(string, int, bool, bool)> { (Tr("Anuluj"), 0, false, false) }; if (p.Zrodlo != null && !p.Wlasny) b.Add((Tr("Przywróć tę wersję"), 1, true, false));
             if (Okienko(p.Nazwa + " – " + Path.GetFileName(f.Rel), g, 700, 430, b.ToArray()) == 1 && w != null) silnik.Przywroc(p, new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(f.Rel, w.FullName) }, p.Zrodlo);
         }
-        List<Paczka> WybierzGry(string tytul, List<Paczka> gry, string dalej)
+        List<Paczka> WybierzGry(string tytul, List<Paczka> gry, string dalej, string opis = null, bool sciezki = false)
         {
             var wyb = new HashSet<Paczka>(gry); var sp = new StackPanel(); var pola = new List<CheckBox>();
-            foreach (var x in gry) { var p = x; var c = Ptaszek(Dwa(p.Gra, TypNazwa(p.Typ) + " · " + Tr("plików: ") + p.Plikow + " · " + Mb(p.Rozmiar) + (p.Jest ? " · " + Tr("ma już kopię") : "")), true, on => { if (on) wyb.Add(p); else wyb.Remove(p); }); c.Height = 44; pola.Add(c); sp.Children.Add(c); }
-            var g = Siatka(-1, 40); Dodaj(g, Przewijane(sp), 0); var b = Btn(Tr("Zaznacz albo odznacz wszystko"), () => { bool on = wyb.Count < gry.Count; wyb.Clear(); if (on) wyb.UnionWith(gry); foreach (var c in pola) c.IsChecked = on; }); b.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, b, 1);
+            foreach (var x in gry) { var p = x; var c = Ptaszek(Dwa(p.Gra, (sciezki ? Mb(p.Rozmiar) + " · " + p.Baza : TypNazwa(p.Typ) + " · " + Tr("plików: ") + p.Plikow + " · " + Mb(p.Rozmiar)) + (p.Jest ? " · " + Tr("ma już kopię") : "")), true, on => { if (on) wyb.Add(p); else wyb.Remove(p); }); c.Height = 44; if (sciezki) c.ToolTip = p.Baza; pola.Add(c); sp.Children.Add(c); }
+            var g = Siatka(-1, 40); if (opis != null) { var gora = new DockPanel(); var o = T(opis, 14, Dim); o.Margin = new Thickness(4, 0, 0, 6); DockPanel.SetDock(o, Dock.Top); gora.Children.Add(o); gora.Children.Add(Przewijane(sp)); Dodaj(g, gora, 0); } else Dodaj(g, Przewijane(sp), 0); var b = Btn(Tr("Zaznacz albo odznacz wszystko"), () => { bool on = wyb.Count < gry.Count; wyb.Clear(); if (on) wyb.UnionWith(gry); foreach (var c in pola) c.IsChecked = on; }); b.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, b, 1);
             return Okienko(tytul, g, 700, 480, (Tr("Anuluj"), 0, false, false), (dalej, 1, true, false)) == 1 ? gry.Where(wyb.Contains).ToList() : null;
         }
     }

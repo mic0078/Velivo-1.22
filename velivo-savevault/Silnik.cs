@@ -67,7 +67,8 @@ namespace VelivoSaveVault
         public bool SyncDeletions = true;
         public string DeletionPolicy = "keep";    // keep | mirror | ask
         public bool AutoDetectGames = true;
-        public readonly Dictionary<string, bool> VaultEnabled = new Dictionary<string, bool> { { "game", true }, { "work", true }, { "user", true } };
+        public bool ProjektyMuzyczne = false;     // projekty i nagrania z programow muzycznych - tylko na zyczenie
+        public readonly Dictionary<string, bool> VaultEnabled = new Dictionary<string, bool> { { "game", true }, { "work", false }, { "user", false } };   // praca i obserwowane dopiero na zyczenie
 
         List<string> SaveFileExt = new List<string> { ".sav", ".save", ".savegame", ".profile", ".slot", ".savedata", ".bt", ".aws", ".sl2", ".ess",
             ".es3", ".sgd", ".sgm", ".dsav", ".psav", ".saves", ".savgame", ".gamesave", ".rvdata2", ".rxdata", ".lsd", ".srm", ".st0", ".sl3", ".co2", ".dat0" };
@@ -81,6 +82,10 @@ namespace VelivoSaveVault
         static readonly string[] LocalLowDeny = { "Microsoft", "Google", "Mozilla", "Adobe", "Temp", "Packages", "ConnectedDevicesPlatform", "Apple Computer", "Intel", "NVIDIA", "NVIDIA Corporation", "AMD", "D3DSCache" };
         static readonly string[] ScanDenyTop = { "Discord", "Mozilla", "Google", "Microsoft", "Microsoft Corporation", "Packages", "Spotify", "Adobe",
             "Steam", "Steinberg", "Native Instruments", "iZotope", "PreSonus", "Novation", "Splice", "audacity",
+            // programy i instrumenty muzyczne: brzmienia i presety to nie zapisy gier
+            "Arturia", "Ableton", "Image-Line", "Bitwig", "Bitwig Studio", "REAPER", "Cockos", "Avid", "Cakewalk", "MAGIX", "Propellerhead Software", "Reason Studios", "Korg", "Roland", "Roland Cloud", "Akai", "Akai Professional", "AIR Music Technology", "Focusrite", "Line 6",
+            "Waves", "Waves Audio", "FabFilter", "Spectrasonics", "Toontrack", "u-he", "Xfer", "Xfer Records", "Plugin Alliance", "Softube", "Universal Audio", "IK Multimedia", "East West", "Slate Digital", "Eventide", "Soundtoys", "Valhalla DSP, LLC", "Celemony", "Celemony Software GmbH", "Antares",
+            "UVI", "UVISoundBanks", "Vienna Symphonic Library", "Spitfire", "Spitfire Audio", "Kilohearts", "Cableguys", "Cherry Audio", "Applied Acoustics Systems", "XLN Audio", "Positive Grid", "Syncrosoft", "eLicenser", "PACE", "PACE Anti-Piracy", "VST3 Presets", "VstPlugins", "VSTPlugIns",
             "Velivo", "VirtualStore", "Package Cache", "Packages", "Temp", "Programs", "ConnectedDevicesPlatform", "GOG.com", "D3DSCache", "NVIDIA", "NVIDIA Corporation", "Comms" };
         const int ScanDepth = 3;
         const int HeartbeatSec = 4;
@@ -205,7 +210,7 @@ namespace VelivoSaveVault
             Enqueue(delegate
             {
                 PrzejmijStare(); SprawdzStary();
-                LoadSeen();
+                LoadSeen(); WczytajZgode();
                 SyncUserConfig();
                 InitializeVaultLocation();
                 Log(Tr("Kopie gier: ") + VaultRoot, Waga.Cicho);
@@ -250,8 +255,9 @@ namespace VelivoSaveVault
                     _workerBusy = true;
                 }
                 try { a(); }
+                catch (OperationCanceledException ex) { Log(ex.Message, Waga.Uwaga); ekran.Odswiez(); }
                 catch (Exception ex) { Log(Tr("Błąd: ") + ex.Message, Waga.Blad); }
-                finally { Postep = null; _workerBusy = false; }
+                finally { KoniecPracy(); _workerBusy = false; }
             }
         }
 
@@ -383,6 +389,7 @@ namespace VelivoSaveVault
                 if (Json.Str(Json.Get(u, "UserVaultRoot")).Length > 0) UserVaultRoot = LocalUserPath(Json.Str(Json.Get(u, "UserVaultRoot")));
                 if (Json.Get(u, "VaultWorkEnabled") != null) VaultEnabled["work"] = Json.Bool(Json.Get(u, "VaultWorkEnabled"), true);
                 if (Json.Get(u, "VaultUserEnabled") != null) VaultEnabled["user"] = Json.Bool(Json.Get(u, "VaultUserEnabled"), true);
+                ProjektyMuzyczne = Json.Bool(Json.Get(u, "MusicProjects"), false);
                 if (Json.Get(u, "AutoDetectGames") != null) AutoDetectGames = Json.Bool(Json.Get(u, "AutoDetectGames"), true);
                 VaultEnabled["game"] = true; // nigdy nie do wylaczenia
             }
@@ -1051,14 +1058,18 @@ namespace VelivoSaveVault
             lock (_lk) excl = ExcludedDirs.ToList();
             incoming = incoming.Where(s => !excl.Any(e => FileX.PathEqualsOrUnder(s.Dir, e))).ToList();
             // OCHRONA: pusty wynik NIE kasuje listy zrodel (zatrzymalby caly backup na 30+ min).
-            if (incoming.Count == 0 && GamesCount > 0)
+            if (incoming.Count == 0 && GamesCount + NoweIle > 0)
             {
                 Log(Tr("Szukanie nic nie znalazło – zostaje poprzednia lista"), Waga.Uwaga);
                 return true;
             }
             incoming = incoming.Where(s => s.Type == "game" || VaultEnabled[s.Type]).ToList();
             incoming = ResolveNameCollisions(incoming);
-            lock (_lk) Sources = incoming;
+            // nic bez zgody: znalezione foldery czekaja na wybor w oknie, kopiowane sa tylko zatwierdzone
+            var nowe = incoming.Where(s => !Zgodny(s.Dir)).ToList();
+            incoming = incoming.Where(s => Zgodny(s.Dir)).ToList();
+            lock (_lk) { Sources = incoming; _nowe = nowe; }
+            if (nowe.Count > 0) Log(Tr("Znalezione, czekają na Twój wybór: ") + nowe.Count, Waga.Info);
             BuildWatchers();
             try
             {
@@ -1248,6 +1259,7 @@ namespace VelivoSaveVault
                 Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"), @"D:\" };
             List<FileSystemWatcher> list = new List<FileSystemWatcher>();
+            if (!ProjektyMuzyczne) roots.Clear();
             foreach (string r in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 try
@@ -1264,7 +1276,8 @@ namespace VelivoSaveVault
                 }
                 catch (Exception) { }
             }
-            lock (_lk) _dawWatchers = list;
+            lock (_lk) { foreach (var w in _dawWatchers) { w.EnableRaisingEvents = false; w.Dispose(); } _dawWatchers = list; }
+            if (!ProjektyMuzyczne) lock (_dawPending) _dawPending.Clear();
         }
 
         void FlushDawPending()
@@ -1412,7 +1425,7 @@ namespace VelivoSaveVault
             foreach (string d in fresh)
             {
                 AddToUserConfig(d, "game", false);
-                Log(gra + Tr(": dodano folder z zapisami ") + d, Waga.Dobrze);
+                Log(gra + Tr(": znalazłem folder z zapisami ") + d, Waga.Dobrze);
             }
             SyncUserConfig();
             StartDiscovery();
@@ -1524,13 +1537,12 @@ namespace VelivoSaveVault
             {
                 using (FileStream fin = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (FileStream fout = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    var buf = new byte[1 << 17]; int n; while ((n = fin.Read(buf, 0, buf.Length)) > 0) { fout.Write(buf, 0, n); Bajty(n); }
-                }
+                    Przelej(fin, fout, true);
                 if (File.Exists(dst)) File.Replace(tmp, dst, null, true); else File.Move(tmp, dst);
                 return true;
             }
-            catch { return false; }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception) { return false; }
             finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { } }
         }
 
@@ -1648,8 +1660,10 @@ namespace VelivoSaveVault
         public void SyncSaves(bool fullSweep)
         {
             if (StaryDziala) return;
+            int nr = 0, ile = 0;
             _lastSyncUtc = DateTime.UtcNow;
             if (fullSweep) _lastFullSweepUtc = DateTime.UtcNow;
+            bool zatrzymane = Zostalo > 0; if (zatrzymane) fullSweep = false;   // po „Zatrzymaj” same nowe zapisy; reszta dopiero po „Wznów”
             try
             {
                 // Dopoki uzytkownik nie potwierdzil lokalizacji - zadnych folderow w tymczasowym miejscu.
@@ -1677,11 +1691,12 @@ namespace VelivoSaveVault
                     sources = sources.Where(delegate(Src s)
                     {
                         if (dirty.ContainsKey(s.Dir.ToLowerInvariant().TrimEnd('\\'))) return true;
-                        return !Directory.Exists(CurDir(s)); // nowe zrodlo bez kopii = pierwszy backup od razu
+                        return !zatrzymane && !Directory.Exists(CurDir(s)); // nowe zrodlo bez kopii = pierwszy backup od razu
                     }).ToList();
                     if (sources.Count == 0) return;
                 }
-                int copied = 0, failed = 0, tooBig = 0, nr = 0;
+                nr = 0; ile = sources.Count;
+                int copied = 0, failed = 0, tooBig = 0;
                 foreach (Src s in sources)
                 {
                     int przed = copied, bledy = failed; Krok(Tr("Kopiuję zapisy"), ++nr, sources.Count, s.Game);
@@ -1785,7 +1800,7 @@ namespace VelivoSaveVault
                         }
                         else Log(Tr("Drugi komputer jest niedostępny: ") + NucPath, Waga.Uwaga);
                     }
-                    catch (Exception ex) { Log(Tr("Druga kopia nie powiodła się: ") + ex.Message, Waga.Uwaga); }
+                    catch (Exception ex) when (!(ex is OperationCanceledException)) { Log(Tr("Druga kopia nie powiodła się: ") + ex.Message, Waga.Uwaga); }
                 }
                 LastSync = DateTime.Now.ToString("HH:mm:ss");
                 if (copied > 0) Log(Tr("Skopiowane pliki: ") + copied, Waga.Info);
@@ -1793,8 +1808,14 @@ namespace VelivoSaveVault
                 if (tooBig > 0) Log(Tr("Pominięte za duże pliki: ") + tooBig, Waga.Uwaga);
                 Postep = null; if (copied > 0) ekran.Odswiez(); else ekran.Stan();
             }
+            catch (OperationCanceledException)
+            {
+                // reszta gier czeka na „Wznów” (gra, która zapisze postęp, jest kopiowana dalej)
+                Zostalo = Math.Max(Zostalo, ile - nr + 1);
+                Log(Tr("Kopiowanie zatrzymane, zostało gier: ") + Zostalo, Waga.Uwaga); Postep = null; ekran.Odswiez();
+            }
             catch (Exception ex) { Log(Tr("Kopia nie powiodła się: ") + ex.Message, Waga.Blad); }
-            finally { Postep = null; }
+            finally { KoniecPracy(); }
         }
 
         // =====================================================================
@@ -2064,7 +2085,7 @@ namespace VelivoSaveVault
             }
             foreach (VaultGame v in VaultGameFolders())
             {
-                if (v.Dir == null || !seen.Add(v.Dir.ToLowerInvariant().TrimEnd('\\'))) continue;
+                if (v.Dir == null || DaneVelivo(v.Dir) || !seen.Add(v.Dir.ToLowerInvariant().TrimEnd('\\'))) continue;
                 all.Add(new Src(v.Game, v.Dir, v.Type));
             }
             List<RestoreCand> outp = new List<RestoreCand>();
@@ -2143,6 +2164,7 @@ namespace VelivoSaveVault
             foreach (VaultGame g in games)
             {
                 if (g.Dir == null) { unknown++; continue; }
+                if (DaneVelivo(g.Dir)) continue;
                 Dictionary<string, FileInfo> arc = RelMap(g.Cur, new string[0]);
                 if (arc.Count == 0) continue;
                 Dictionary<string, FileInfo> src = RelMap(g.Dir, new string[0]);
@@ -2206,7 +2228,7 @@ namespace VelivoSaveVault
                 NazwaPliku(Path.GetFileName(target)); Bajty(new FileInfo(target).Length); PlikGotowy();
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!(ex is OperationCanceledException))
             {
                 Log(Tr("Nie przywrócono: ") + rel + " – " + ex.Message, Waga.Blad);
                 return false;

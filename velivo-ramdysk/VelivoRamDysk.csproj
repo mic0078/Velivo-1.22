@@ -33,6 +33,7 @@
     <Compile Include="..\velivo-savevault\Kontrolki.cs" Link="Kontrolki.cs" />
     <Compile Include="..\velivo-savevault\Pomoc.cs" Link="Pomoc.cs" />
     <Compile Include="..\velivo-savevault\DyskModel.cs" Link="DyskModel.cs" />
+    <Compile Include="..\velivo-savevault\Rama.cs" Link="Rama.cs" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>

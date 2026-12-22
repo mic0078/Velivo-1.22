@@ -12,7 +12,7 @@ Pamięć shaderów potrafi urosnąć do wielu gigabajtów na dysku systemowym, a
 
 Shadery na Twoich zasadach:
 • NVIDIA, AMD, Intel, Windows DirectX i Steam – program sam pokazuje, co jest na tym komputerze i ile zajmuje.
-• Sam wybierasz, co przenieść i dokąd.
+• Sam wybierasz, co przenieść i dokąd, także na dysk USB. Miejsce zmienisz w każdej chwili.
 • Jednym kliknięciem wracają na dawne miejsce.
 
 Śmieci w RAM, nie na SSD:
@@ -38,7 +38,7 @@ The shader cache can grow to many gigabytes on the system drive, and you cannot 
 
 Shaders on your terms:
 • NVIDIA, AMD, Intel, Windows DirectX and Steam – the app shows what is on this PC and how much space it takes.
-• You choose what to move and where.
+• You choose what to move and where, even to a USB drive. You can change the location at any time.
 • One click puts them back.
 
 Clutter in RAM, not on the SSD:

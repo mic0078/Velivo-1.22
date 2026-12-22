@@ -92,7 +92,7 @@ namespace VelivoRamDysk
         // litera dysku w RAM: dysk ImDisk rozpoznany po sterowniku, inaczej po etykiecie „RAMDISK” (wspólne z Save Vault)
         internal static string ZnajdzLitere()
         {
-            foreach (var d in DriveInfo.GetDrives()) { var sb = new StringBuilder(500); if (QueryDosDevice(d.Name.Substring(0, 2), sb, 500) > 0 && sb.ToString().StartsWith(@"\Device\ImDisk", StringComparison.OrdinalIgnoreCase) && d.IsReady) return d.Name.Substring(0, 2); }
+            foreach (var d in DriveInfo.GetDrives().Where(x => x.DriveType != DriveType.Network)) { var sb = new StringBuilder(500); if (QueryDosDevice(d.Name.Substring(0, 2), sb, 500) > 0 && sb.ToString().StartsWith(@"\Device\ImDisk", StringComparison.OrdinalIgnoreCase) && d.IsReady) return d.Name.Substring(0, 2); }
             return RamDrive.Letter();
         }
         int nrSprawdzenia;
@@ -218,8 +218,15 @@ namespace VelivoRamDysk
             // zamek zostaje zajęty: wątek roboczy niczego już nie przestawi z powrotem
         }
 
-        // ---------- tworzenie dysku (ImDisk): jedno pytanie Windows o zgodę administratora ----------
-        internal const string Zadanie = "Velivo RAM-dysk"; internal static string ImDisk => Path.Combine(Environment.SystemDirectory, "imdisk.exe"); internal static bool MaImDisk => File.Exists(ImDisk);
+        // ---------- tworzenie dysku (AIM Toolkit albo ImDisk): jedno pytanie Windows o zgodę administratora ----------
+        internal const string Zadanie = "Velivo RAM-dysk"; internal static string ImDisk => Path.Combine(Environment.SystemDirectory, "imdisk.exe"); internal static bool MaSterownik => Aim() != null || File.Exists(ImDisk);
+        // folder AIM Toolkit z wpisu jego instalatora; tylko w Program Files - program uruchamiany przez Windows nie może leżeć tam, gdzie każdy może go podmienić
+        internal static string Aim()
+        {
+            string wpis = null; try { using (var h = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) using (var k = h.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AIM-tk")) wpis = k?.GetValue("DisplayIcon") as string; } catch (Exception) { }
+            var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles); var f = string.IsNullOrEmpty(wpis) ? Path.Combine(pf, "AIM Toolkit") : Path.GetDirectoryName(wpis.Trim('"').Split(',')[0]);
+            return f != null && FileX.PathEqualsOrUnder(f, pf) && File.Exists(Path.Combine(f, "RamDyn.exe")) && File.Exists(Path.Combine(f, "aim_ll.exe")) ? f : null;
+        }
         [StructLayout(LayoutKind.Sequential)] sealed class Pamiec { public uint Dl = 64, Zajete; public ulong Ram, Wolny, a, b, c, d, e; }
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx([In, Out] Pamiec p);
         internal static int RamGB { get { var p = new Pamiec(); return GlobalMemoryStatusEx(p) ? (int)Math.Round(p.Ram / 1073741824.0) : 0; } }
@@ -227,18 +234,28 @@ namespace VelivoRamDysk
         // dysk tworzy samo Windows (zadanie systemowe uruchamia wprost imdisk.exe, nie ten program) - jest gotowy przed zalogowaniem
         internal static int AdminUtworz(int gb, string litera)
         {
-            if (!MaImDisk || gb < 1 || gb > 256 || litera.Length != 1 || !char.IsLetter(litera[0]) || Directory.Exists(litera + ":\\")) return 2;
-            string arg = "-a -t vm -s " + gb + "G -m " + litera + ": -p &quot;/fs:ntfs /v:RAMDISK /q /y&quot;"; int w = UtworzZadanie(Zadanie, ZadanieXml("<Exec><Command>" + ImDisk + "</Command><Arguments>" + arg + "</Arguments></Exec>"));
+            if (!MaSterownik || gb < 1 || gb > 256 || litera.Length != 1 || !char.IsLetter(litera[0]) || Directory.Exists(litera + ":\\")) return 2;
+            var aim = Aim(); if (aim != null)
+            {   // pamięć brana w miarę zapisu i oddawana po skasowaniu plików; dysk trzyma proces RamDyn, więc zadanie działa bez limitu czasu
+                int a = UtworzZadanie(Zadanie, ZadanieXml(Akcja(Path.Combine(aim, "RamDyn.exe"), litera + ": " + gb * 1048576L + " -1 0 20 \"/fs:ntfs\" \"RAMDISK\" 512 0", aim), true)); return a != 0 ? a : Uruchom("schtasks.exe", "/run /tn \"" + Zadanie + "\"");
+            }
+            string arg = "-a -t vm -s " + gb + "G -m " + litera + ": -p \"/fs:ntfs /v:RAMDISK /q /y\""; int w = UtworzZadanie(Zadanie, ZadanieXml(Akcja(ImDisk, arg)));
             return w != 0 ? w : Uruchom("schtasks.exe", "/run /tn \"" + Zadanie + "\"");
         }
         // zadanie systemowe przy starcie Windows, przed zalogowaniem
-        internal static string ZadanieXml(string akcje) => "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers><BootTrigger/></Triggers><Principals><Principal id=\"a\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT2M</ExecutionTimeLimit></Settings><Actions Context=\"a\">" + akcje + "</Actions></Task>";
+        internal static string Akcja(string exe, string arg, string folder = null) => "<Exec><Command>" + System.Security.SecurityElement.Escape(exe) + "</Command><Arguments>" + System.Security.SecurityElement.Escape(arg) + "</Arguments>" + (folder == null ? "" : "<WorkingDirectory>" + System.Security.SecurityElement.Escape(folder) + "</WorkingDirectory>") + "</Exec>";
+        internal static string ZadanieXml(string akcje, bool ciagle = false) => "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers><BootTrigger/></Triggers><Principals><Principal id=\"a\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>" + (ciagle ? "PT0S" : "PT2M") + "</ExecutionTimeLimit><Priority>4</Priority></Settings><Actions Context=\"a\">" + akcje + "</Actions></Task>";
         internal static int UtworzZadanie(string nazwa, string tresc)
         {
             var xml = Path.Combine(Path.GetTempPath(), "velivo-zadanie-" + Guid.NewGuid().ToString("N") + ".xml"); File.WriteAllText(xml, tresc, Encoding.Unicode);
             try { return Uruchom("schtasks.exe", "/create /f /tn \"" + nazwa + "\" /xml \"" + xml + "\""); } finally { File.Delete(xml); }
         }
-        internal static int AdminUsun(string litera) { int w = Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\""); return litera.Length == 1 && Directory.Exists(litera + ":\\") ? Uruchom("imdisk.exe", "-D -m " + litera + ":") : w; }
+        internal static int AdminUsun(string litera)
+        {
+            bool jest = litera.Length == 1 && char.IsLetter(litera[0]) && Directory.Exists(litera + ":\\"); var aim = Aim(); int w = 0;
+            if (jest) w = DyskModel.Aim(litera + ":") ? aim == null ? 4 : Uruchom(Path.Combine(aim, "aim_ll.exe"), "-D -m " + litera + ":") : Uruchom("imdisk.exe", "-D -m " + litera + ":"); if (w != 0) return w;   // dysk zostaje, więc zadanie też
+            Uruchom("schtasks.exe", "/end /tn \"" + Zadanie + "\""); return Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"");
+        }
         internal static int Uruchom(string exe, string arg) { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), arg) { UseShellExecute = false, CreateNoWindow = true })) { if (p.WaitForExit(60000)) return p.ExitCode; p.Kill(); return 3; } }
         // z okna, poza jego wątkiem; null = udało się
         internal string DyskUtworz(int gb, string litera)
@@ -263,7 +280,16 @@ namespace VelivoRamDysk
     static class Lacze
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string n, uint dostep, uint wspol, IntPtr sa, uint tryb, uint flagi, IntPtr wzor);
-        [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint kod, byte[] we, int weDl, IntPtr wy, int wyDl, out int ile, IntPtr o);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint kod, byte[] we, int weDl, byte[] wy, int wyDl, out int ile, IntPtr o);
+        // dokąd prowadzi przekierowanie (także gdy dysku docelowego nie ma); null = nie da się odczytać
+        internal static string Cel(string link)
+        {
+            using (var h = CreateFile(link, 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero))
+            {
+                var b = new byte[16384]; if (h.IsInvalid || !DeviceIoControl(h, 0x000900A8, null, 0, b, b.Length, out int n, IntPtr.Zero) || n < 16) return null; uint typ = BitConverter.ToUInt32(b, 0); int od = typ == 0xA0000003u ? 16 : typ == 0xA000000Cu ? 20 : 0;
+                int p = BitConverter.ToUInt16(b, 8), dl = BitConverter.ToUInt16(b, 10); if (od == 0 || od + p + dl > n) return null; var t = Encoding.Unicode.GetString(b, od + p, dl); return (t.StartsWith(@"\??\") ? t.Substring(4) : t).TrimEnd('\\');
+            }
+        }
         internal static bool Utworz(string link, string cel)
         {
             try
@@ -271,7 +297,7 @@ namespace VelivoRamDysk
                 Directory.CreateDirectory(link); byte[] sub = Encoding.Unicode.GetBytes(@"\??\" + cel.TrimEnd('\\') + "\\"), druk = Encoding.Unicode.GetBytes(cel); int dl = 8 + sub.Length + 2 + druk.Length + 2; var b = new byte[8 + dl];
                 void W(int i, int v) { b[i] = (byte)v; b[i + 1] = (byte)(v >> 8); }
                 BitConverter.GetBytes(0xA0000003u).CopyTo(b, 0); W(4, dl); W(10, sub.Length); W(12, sub.Length + 2); W(14, druk.Length); sub.CopyTo(b, 16); druk.CopyTo(b, 18 + sub.Length);
-                using (var h = CreateFile(link, 0x40000000, 0, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) return !h.IsInvalid && DeviceIoControl(h, 0x000900A4, b, b.Length, IntPtr.Zero, 0, out _, IntPtr.Zero) && FileX.IsReparse(link);
+                using (var h = CreateFile(link, 0x40000000, 0, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) return !h.IsInvalid && DeviceIoControl(h, 0x000900A4, b, b.Length, null, 0, out _, IntPtr.Zero) && FileX.IsReparse(link);
             }
             catch (Exception) { return false; }
         }

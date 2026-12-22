@@ -4,7 +4,11 @@ namespace Velivo
 {
     static partial class Jezyk
     {
+#if VELIVO_GM
+        static readonly Dictionary<string, string> AngRam = new Dictionary<string, string>
+#else
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
+#endif
         {
             { "nie da się zapisać ustawień programu", "Cannot save the program settings" },
             { "Nie ma dysku w RAM – przeglądarki i TEMP wracają na SSD", "No RAM disk – browsers and TEMP are going back to the SSD" },
@@ -130,13 +134,23 @@ namespace Velivo
             { "Zawartość na nowym miejscu: ", "Contents in the new location: " },
             { "Wybierz folder na dysku tego komputera.", "Choose a folder on a drive in this computer." },
             { "Dysk w RAM czyści się po wyłączeniu komputera i gry budowałyby shadery od nowa. Wybierz zwykły dysk.", "The RAM disk is cleared when the computer is turned off and games would rebuild shaders every time. Choose a regular drive." },
-            { "To dysk przenośny albo sieciowy. Wybierz dysk, który jest zawsze podłączony.", "This is a removable or network drive. Choose a drive that is always connected." },
             { "Ten folder jest w środku pamięci shaderów. Wybierz inny.", "This folder is inside the shader cache. Choose another one." },
             { "Na wybranym dysku jest za mało miejsca. Potrzeba: ", "Not enough space on the selected drive. Needed: " },
             { "Shadery czekają na ponowne uruchomienie komputera: ", "Shaders are waiting for a restart: " },
             { "Przenoszenie shaderów anulowane", "Moving shaders cancelled" },
             { "Windows nie pozwolił usunąć przekierowania: ", "Windows did not allow removing the redirection: " },
             { "Shadery wróciły na swoje miejsce: ", "Shaders are back in their original place: " },
+            { "Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ", "I cannot tell where the redirection leads, so I leave it alone: " },
+            { "Na dysku ", "Drive " },
+            { " jest za mało miejsca. Potrzeba: ", " has not enough space. Needed: " },
+            { "To nie jest dysk tego komputera. Wybierz dysk wbudowany albo na USB.", "This is not a drive of this computer. Choose a built-in or USB drive." },
+            { "To dysk na USB", "This is a USB drive" },
+            { "Podłączaj go zawsze przed włączeniem gry i do tego samego gniazda, żeby miał tę samą literę. Bez niego gry działają, ale nie zapisują shaderów i mogą się przycinać. Na wolnym pendrivie wczytają je wolniej.", "Always connect it before starting a game and to the same port, so it keeps the same letter. Without it games work, but they do not save shaders and may stutter. On a slow USB stick they load shaders more slowly." },
+            { "Wybierz inny", "Choose another" },
+            { "Użyj tego dysku", "Use this drive" },
+            { "Wybrane nowe miejsce na shadery", "New location for shaders chosen" },
+            { "Zaznacz, co tam przenieść, i potwierdź. Do tego czasu zostają na dotychczasowym miejscu.", "Select what to move there and confirm. Until then they stay in the current location." },
+            { "Zmień miejsce…", "Change location…" },
             { "Shadery", "Shaders" },
             { "Uruchom ponownie…", "Restart…" },
             { "Nowe miejsce", "New location" },

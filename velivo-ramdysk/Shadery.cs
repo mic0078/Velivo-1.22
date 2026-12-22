@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -14,7 +13,7 @@ namespace VelivoRamDysk
     sealed class Cache
     {
         public string Nazwa, Sciezka, Folder; public bool Niski;   // Niski: LocalLow - piszą tam też programy o niskich uprawnieniach
-        public bool Przeniesiony, Zaplanowany, BrakCelu; public string Cel; public long Rozmiar;
+        public bool Przeniesiony, Zaplanowany, BrakCelu; public string Cel; public long Rozmiar; public bool Osiagalny => !Przeniesiony || !BrakCelu;
         public string Stare => Sciezka + ".velivo-stare";
     }
 
@@ -22,15 +21,17 @@ namespace VelivoRamDysk
     // folder podmienia samo Windows przy ponownym uruchomieniu, przed zalogowaniem (jednorazowe zadanie: zmiana nazwy + junction), a zawartość przenosi potem program.
     sealed class Shadery
     {
-        internal const string Zadanie = "Velivo Shadery"; static string Plik => Path.Combine(Ram.Dane, "shadery.json");
-        readonly IEkran ekran; readonly FileLog log; readonly object zamek = new object(); readonly HashSet<string> plan = new HashSet<string>(StringComparer.OrdinalIgnoreCase); DateTime planOd;
+        internal const string Zadanie = "Velivo Shadery", Nasz = @"\Velivo Shadery\"; static string Plik => Path.Combine(Ram.Dane, "shadery.json");
+        readonly IEkran ekran; readonly FileLog log; readonly object zamek = new object(); readonly Dictionary<string, string[]> plan = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);   // folder pamięci → nowe miejsce, dotychczasowe miejsce ("" = pierwsze przeniesienie)
+        readonly Dictionary<string, string> doScalenia = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // folder pamięci → dawne miejsce, z którego zawartość ma jeszcze przejść
+        DateTime planOd;
         internal string Folder; internal volatile string Praca; internal volatile Cache[] Lista = new Cache[0]; internal volatile bool Gotowe;
         internal Shadery(IEkran e, FileLog l)
         {
             ekran = e; log = l; var j = Json.LoadObj(Plik); if (j == null) return;
-            Folder = Json.Str(Json.Get(j, "folder"), null); foreach (var x in Json.StrList(Json.Get(j, "plan"))) plan.Add(x); DateTime.TryParse(Json.Str(Json.Get(j, "plan-od")), null, System.Globalization.DateTimeStyles.RoundtripKind, out planOd);
+            Folder = Json.Str(Json.Get(j, "folder"), null); foreach (var x in Json.StrList(Json.Get(j, "przenosiny"))) { var w = x.Split('|'); if (w.Length == 3) plan[w[0]] = new[] { w[1], w[2] }; } foreach (var x in Json.StrList(Json.Get(j, "do-scalenia"))) { var w = x.Split('|'); if (w.Length == 2) doScalenia[w[0]] = w[1]; } DateTime.TryParse(Json.Str(Json.Get(j, "plan-od")), null, System.Globalization.DateTimeStyles.RoundtripKind, out planOd);
         }
-        void Zapisz() { FileX.EnsureDir(Ram.Dane); if (!Json.Save(Plik, new Dictionary<string, object> { ["folder"] = Folder, ["plan"] = plan.Cast<object>().ToList(), ["plan-od"] = planOd.ToString("o") })) throw new IOException(Tr("nie da się zapisać ustawień programu")); }
+        void Zapisz() { FileX.EnsureDir(Ram.Dane); if (!Json.Save(Plik, new Dictionary<string, object> { ["folder"] = Folder, ["przenosiny"] = plan.Select(x => (object)(x.Key + "|" + x.Value[0] + "|" + x.Value[1])).ToList(), ["do-scalenia"] = doScalenia.Select(x => (object)(x.Key + "|" + x.Value)).ToList(), ["plan-od"] = planOd.ToString("o") })) throw new IOException(Tr("nie da się zapisać ustawień programu")); }
         void Log(string t, Waga w) { log.Write(t); ekran.Dziennik(t, w); }
 
         static IEnumerable<Cache> Znane()
@@ -54,19 +55,29 @@ namespace VelivoRamDysk
                 foreach (var c in Znane())
                 {
                     c.Przeniesiony = FileX.IsReparse(c.Sciezka); if (!c.Przeniesiony && !Directory.Exists(c.Sciezka)) { zmiana |= plan.Remove(c.Sciezka); continue; }
-                    if (c.Przeniesiony) { c.Cel = Cele(c.Sciezka); c.BrakCelu = !Directory.Exists(c.Sciezka); if (plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); } }
-                    else if (poStarcie && plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); }
-                    c.Zaplanowany = plan.Contains(c.Sciezka); l.Add(c);
+                    if (c.Przeniesiony) { c.Cel = Lacze.Cel(c.Sciezka); c.BrakCelu = !Directory.Exists(c.Sciezka); if (plan.TryGetValue(c.Sciezka, out var cel) && c.Cel != null && c.Cel.Equals(cel[0], StringComparison.OrdinalIgnoreCase)) { plan.Remove(c.Sciezka); if (cel[1] != "") doScalenia[c.Sciezka] = cel[1]; zmiana = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); } }
+                    if (poStarcie && plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); }
+                    c.Zaplanowany = plan.ContainsKey(c.Sciezka); l.Add(c);
                 }
+                // po usunięciu ustawień: wybrany folder widać z samych przekierowań
+                if (Folder == null) { var x = l.FirstOrDefault(y => y.Cel != null && y.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 2); if (x != null) { Folder = x.Cel.Substring(0, x.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase)); zmiana = true; } }
                 if (zmiana) Zapisz();
-                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(c.Stare, c.Sciezka); FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
+                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
+                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && doScalenia.TryGetValue(x.Sciezka, out var z) && Directory.Exists(z)))
+                {
+                    var z = doScalenia[c.Sciezka]; Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(z, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break;   // dysk odłączony w trakcie: dawna zawartość zostaje, dokończę następnym razem
+                    Sprzatnij(z); doScalenia.Remove(c.Sciezka); Zapisz(); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze);
+                }
                 if (rozmiary) foreach (var c in l) { long s = 0; if (!c.BrakCelu) FileX.Walk(c.Sciezka, -1, f => { try { s += f.Length; } catch (IOException) { } }, null); c.Rozmiar = s; } else foreach (var c in l) c.Rozmiar = Lista.FirstOrDefault(x => x.Sciezka == c.Sciezka)?.Rozmiar ?? 0;
                 Praca = null; Lista = l.ToArray(); Gotowe = true;
             }
             ekran.Odswiez();
         }
-        string Cele(string p) { var j = Json.LoadObj(Plik + ".cele"); return Json.Str(Json.Get(j, p), null); }
-        void ZapiszCel(string p, string cel) { var j = Json.LoadObj(Plik + ".cele") ?? new Dictionary<string, object>(); if (cel == null) j.Remove(p); else j[p] = cel; if (!Json.Save(Plik + ".cele", j)) throw new IOException(Tr("nie da się zapisać ustawień programu")); }
+
+        // dawne miejsce znika tylko wtedy, gdy założył je ten program; folder założony ręcznie przez użytkownika zostaje
+        static void Sprzatnij(string f) { if (f.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 0) FileX.DeleteTree(f); }
+        // czy pamięć leży już w wybranym folderze
+        internal bool NaMiejscu(Cache c) => c.Przeniesiony && (Folder == null || c.Cel != null && c.Cel.StartsWith(Folder.TrimEnd('\\') + Nasz, StringComparison.OrdinalIgnoreCase));
 
         // pliki o tej samej nazwie (dane + spis) i całe podfoldery to jedna całość: przenoszone razem albo wcale, nigdy na wierzch nowszych
         static void Scal(string z, string doo)
@@ -88,8 +99,8 @@ namespace VelivoRamDysk
         {
             if (string.IsNullOrEmpty(f) || f.Length < 3 || f[1] != ':' || f.IndexOfAny(new[] { '%', '"' }) >= 0) return Tr("Wybierz folder na dysku tego komputera.");
             if (ramdysk != null && f.StartsWith(ramdysk, StringComparison.OrdinalIgnoreCase)) return Tr("Dysk w RAM czyści się po wyłączeniu komputera i gry budowałyby shadery od nowa. Wybierz zwykły dysk.");
-            if (new DriveInfo(f.Substring(0, 1)).DriveType != DriveType.Fixed) return Tr("To dysk przenośny albo sieciowy. Wybierz dysk, który jest zawsze podłączony.");
-            return l.Any(c => FileX.PathEqualsOrUnder(f, c.Sciezka)) ? Tr("Ten folder jest w środku pamięci shaderów. Wybierz inny.") : null;
+            var t = new DriveInfo(f.Substring(0, 1)).DriveType; if (t != DriveType.Fixed && t != DriveType.Removable) return Tr("To nie jest dysk tego komputera. Wybierz dysk wbudowany albo na USB.");
+            return l.Any(c => FileX.PathEqualsOrUnder(f, c.Sciezka) || c.Cel != null && FileX.PathEqualsOrUnder(f, c.Cel)) ? Tr("Ten folder jest w środku pamięci shaderów. Wybierz inny.") : null;
         }
         internal string UstawFolder(string f, string ramdysk) { var b = Sprawdzony(f, ramdysk, Lista); if (b == null) { Folder = f; Zapisz(); } return b; }
 
@@ -99,11 +110,11 @@ namespace VelivoRamDysk
             lock (zamek)
             {
                 var b = Sprawdzony(Folder, ramdysk, co); if (b != null) return b; long ile = co.Sum(c => c.Rozmiar); if (new DriveInfo(Folder.Substring(0, 1)).AvailableFreeSpace < ile + (1L << 30)) return Tr("Na wybranym dysku jest za mało miejsca. Potrzeba: ") + K.Mb(ile + (1L << 30));
-                var wiersze = new List<string>();
-                foreach (var c in co) { var cel = Path.Combine(Folder, "Velivo Shadery", c.Folder); Directory.CreateDirectory(cel); if (Directory.Exists(c.Stare)) FileX.DeleteTree(c.Stare); ZapiszCel(c.Sciezka, cel); wiersze.Add(c.Sciezka + "|" + cel + "|" + (c.Niski ? "1" : "0")); }
+                var wiersze = new List<string>(); var nowe = new Dictionary<string, string[]>();
+                foreach (var c in co) { var cel = Path.Combine(Folder, "Velivo Shadery", c.Folder); Directory.CreateDirectory(cel); if (!c.Przeniesiony && Directory.Exists(c.Stare)) FileX.DeleteTree(c.Stare); if (c.Przeniesiony && c.Cel == null) return Tr("Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ") + c.Nazwa; var stare = c.Przeniesiony ? c.Cel : ""; nowe[c.Sciezka] = new[] { cel, stare }; wiersze.Add(c.Sciezka + "|" + cel + "|" + (c.Niski ? "1" : "0") + "|" + stare); }
                 var plik = Path.Combine(Ram.Dane, "shadery-plan.txt"); File.WriteAllLines(plik, wiersze, Encoding.UTF8);
                 b = Ram.JakoAdmin("--shadery-plan \"" + plik + "\""); File.Delete(plik); if (b != null) return b;
-                plan.Clear(); foreach (var c in co) plan.Add(c.Sciezka); planOd = DateTime.UtcNow; Zapisz(); Log(Tr("Shadery czekają na ponowne uruchomienie komputera: ") + string.Join(", ", co.Select(c => c.Nazwa)), Waga.Dobrze); return null;
+                plan.Clear(); foreach (var x in nowe) plan[x.Key] = x.Value; planOd = DateTime.UtcNow; Zapisz(); Log(Tr("Shadery czekają na ponowne uruchomienie komputera: ") + string.Join(", ", co.Select(c => c.Nazwa)), Waga.Dobrze); return null;
             }
         }
         internal string Anuluj() { lock (zamek) { var b = Ram.JakoAdmin("--shadery-anuluj"); if (b != null) return b; plan.Clear(); Zapisz(); Log(Tr("Przenoszenie shaderów anulowane"), Waga.Info); return null; } }
@@ -112,23 +123,30 @@ namespace VelivoRamDysk
         {
             lock (zamek)
             {
+                if (c.Cel == null) return Tr("Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ") + c.Nazwa;
+                if (new DriveInfo(c.Sciezka.Substring(0, 1)).AvailableFreeSpace < c.Rozmiar + (1L << 30)) return Tr("Na dysku ") + c.Sciezka.Substring(0, 2) + Tr(" jest za mało miejsca. Potrzeba: ") + K.Mb(c.Rozmiar + (1L << 30));
                 Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; ekran.Odswiez();
-                try { if (!FileX.IsReparse(c.Sciezka) || !FileX.RemoveLink(c.Sciezka)) return Tr("Windows nie pozwolił usunąć przekierowania: ") + c.Nazwa; Directory.CreateDirectory(c.Sciezka); if (c.Cel != null && Directory.Exists(c.Cel)) { Scal(c.Cel, c.Sciezka); FileX.DeleteTree(c.Cel); } ZapiszCel(c.Sciezka, null); Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Dobrze); return null; }
+                try { if (!FileX.IsReparse(c.Sciezka) || !FileX.RemoveLink(c.Sciezka)) return Tr("Windows nie pozwolił usunąć przekierowania: ") + c.Nazwa; Directory.CreateDirectory(c.Sciezka); if (Directory.Exists(c.Cel)) { Scal(c.Cel, c.Sciezka); Sprzatnij(c.Cel); }
+                    Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Dobrze); return null; }
                 finally { Praca = null; }
             }
         }
 
         // ---------- część z uprawnieniami administratora ----------
         // Windows uruchamia wprost cmd.exe z gotowymi poleceniami (nie ten program); gdy przekierowanie się nie uda, folder wraca pod starą nazwę; zadanie na końcu usuwa się samo
-        internal static string Polecenie(string p, string cel) { var n = Path.GetFileName(p); return "/c ren \"" + p + "\" \"" + n + ".velivo-stare\" && (mklink /J \"" + p + "\" \"" + cel + "\" || ren \"" + p + ".velivo-stare\" \"" + n + "\")"; }
+        internal static string Polecenie(string p, string cel, string stare)
+        {
+            if (stare != "") return "/c rmdir \"" + p + "\" && (mklink /J \"" + p + "\" \"" + cel + "\" || mklink /J \"" + p + "\" \"" + stare + "\")";   // zmiana miejsca: rmdir usuwa samo przekierowanie
+            var n = Path.GetFileName(p); return "/c ren \"" + p + "\" \"" + n + ".velivo-stare\" && (mklink /J \"" + p + "\" \"" + cel + "\" || ren \"" + p + ".velivo-stare\" \"" + n + "\")";
+        }
         internal static string Xml(IEnumerable<string[]> w)
         {
-            string Akcja(string exe, string arg) => "<Exec><Command>" + SecurityElement.Escape(Path.Combine(Environment.SystemDirectory, exe)) + "</Command><Arguments>" + SecurityElement.Escape(arg) + "</Arguments></Exec>";
-            var a = new StringBuilder(); foreach (var x in w) { a.Append(Akcja("cmd.exe", Polecenie(x[0], x[1]))); if (x[2] == "1") a.Append(Akcja("icacls.exe", "\"" + x[1] + "\" /setintegritylevel (OI)(CI)L")); } a.Append(Akcja("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"")); return Ram.ZadanieXml(a.ToString());
+            string Akcja(string exe, string arg) => Ram.Akcja(Path.Combine(Environment.SystemDirectory, exe), arg);
+            var a = new StringBuilder(); foreach (var x in w) { a.Append(Akcja("cmd.exe", Polecenie(x[0], x[1], x[3]))); if (x[2] == "1") a.Append(Akcja("icacls.exe", "\"" + x[1] + "\" /setintegritylevel (OI)(CI)L")); } a.Append(Akcja("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"")); return Ram.ZadanieXml(a.ToString());
         }
         internal static int AdminPlan(string plik)
         {
-            var w = File.ReadAllLines(plik, Encoding.UTF8).Select(x => x.Split('|')).ToList(); if (w.Count == 0 || w.Count > 14 || w.Any(x => x.Length != 3 || (x[0] + x[1]).IndexOfAny(new[] { '%', '"' }) >= 0 || !Path.IsPathRooted(x[0]) || FileX.IsReparse(x[0]) || !Directory.Exists(x[0]) || !Directory.Exists(x[1]))) return 2;
+            var w = File.ReadAllLines(plik, Encoding.UTF8).Select(x => x.Split('|')).ToList(); if (w.Count == 0 || w.Count > 14 || w.Any(x => x.Length != 4 || (x[0] + x[1] + x[3]).IndexOfAny(new[] { '%', '"' }) >= 0 || !Path.IsPathRooted(x[0]) || (x[3] == "" ? FileX.IsReparse(x[0]) || !Directory.Exists(x[0]) : !FileX.IsReparse(x[0]) || !string.Equals(Lacze.Cel(x[0]), x[3], StringComparison.OrdinalIgnoreCase)) || !Directory.Exists(x[1]))) return 2;
             return Ram.UtworzZadanie(Zadanie, Xml(w));
         }
         internal static int AdminAnuluj() => Ram.Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"");

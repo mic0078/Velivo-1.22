@@ -410,13 +410,13 @@ namespace VelivoSaveVault
         // Litera RAM-dysku WYKRYWANA, nie zakladana (jak Get-RamDiskLetter w Vault).
         public static string Letter()
         {
-            if ((DateTime.Now - _cacheTime).TotalSeconds < 60) return _cache;
+            if ((DateTime.Now - _cacheTime).TotalSeconds < (_cache == null ? 3 : 60)) return _cache;
             string found = null;
             try
             {
                 foreach (DriveInfo d in DriveInfo.GetDrives())
                 {
-                    if (!d.IsReady) continue;
+                    if (d.DriveType == DriveType.Network || !d.IsReady) continue;
                     string lab = "";
                     try { lab = d.VolumeLabel ?? ""; } catch (Exception) { }
                     string lo = lab.ToLowerInvariant();
@@ -426,7 +426,7 @@ namespace VelivoSaveVault
                 {
                     foreach (DriveInfo d in DriveInfo.GetDrives())
                     {
-                        if (!d.IsReady) continue;
+                        if (d.DriveType == DriveType.Network || !d.IsReady) continue;
                         // AIM Toolkit montuje też zwykłe obrazy dysków - RAM poznaje się po folderze Temp, który tworzy na dysku RAM
                         if (Directory.Exists(Path.Combine(d.Name, "Temp")) && (Directory.Exists(Path.Combine(d.Name, "BrowserRAM")) || DyskModel.Aim(d.Name)))
                         { found = d.Name.Substring(0, 2).ToUpperInvariant(); break; }

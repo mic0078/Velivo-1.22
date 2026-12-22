@@ -4,7 +4,11 @@ namespace Velivo
 {
     static partial class Jezyk
     {
+#if VELIVO_GM
+        static readonly Dictionary<string, string> AngZapisy = new Dictionary<string, string>
+#else
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
+#endif
         {
             { "Otwórz", "Open" },
             { "Skopiuj wszystko teraz", "Back up everything now" },

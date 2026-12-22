@@ -26,7 +26,7 @@ namespace VelivoCentrum
                 if (Centrum.StartOdinstaluj()) return;
                 var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Odinstaluj(); ap.Run(); return;
             }
-            if (ar.Contains("--napraw")) { var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Napraw(); ap.Run(); return; }   // 🔧 Naprawa.cs
+            if (ar.Contains("--napraw") || Path.GetFileName(ar[0]).StartsWith("Napraw", StringComparison.OrdinalIgnoreCase)) { var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Napraw(); ap.Run(); return; }   // 🔧 Naprawa.cs; ten sam plik pod nazwą „Napraw Velivo.exe” działa bez instalowania
             using (var one = new System.Threading.Mutex(true, @"Local\Velivo.Centrum", out bool first))
             {
                 if (!first) { try { using (var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\Velivo.Centrum.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie (skrót) - pokaż listę w działającym

@@ -27,12 +27,9 @@ namespace VelivoAsystent
             ("Interia Poczta", "https://poczta.interia.pl"), ("iCloud Mail", "https://www.icloud.com/mail"), ("Yahoo Mail", "https://mail.yahoo.com"),
         };
 
-        // „otwórz pocztę”, kafelek 📧: konto z hasłem = własne okno dużymi literami; inaczej (albo gdy serwer go nie wpuścił) skrzynka w przeglądarce (wybrana raz, `poczta-www`)
-        void OtworzPoczte()
-        {
-            if (KontaPoczty().Count > 0) { OknoListu(0); return; }
-            PocztaWPrzegladarce(null);
-        }
+        // „otwórz pocztę”, kafelek 📧: zawsze jedna droga - skrzynka w przeglądarce, tak jak zawsze ją widzisz (właściciel 2026-12-22: prosto dla mamy);
+        // konto z hasłem tylko podpowiada, która to poczta. Własne okno listu zostaje głosem: „pokaż ostatni list”
+        void OtworzPoczte() => PocztaWPrzegladarce(KontaPoczty().Count > 0 ? KontaPoczty()[0].Adres : null);
 
         void PocztaWPrzegladarce(string adres)
         {

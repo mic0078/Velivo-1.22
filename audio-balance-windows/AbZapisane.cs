@@ -105,7 +105,7 @@ namespace Velivo
 
         // wartość i jej opis (wpis albo ogólne; ogólne puste = domyślne programu)
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
-        string Dom(string k) => k switch { "full-auto" => "0", "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "cel-auto" => CelAutoDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
+        string Dom(string k) => k switch { "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "cel-auto" => CelAutoDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
         bool Inne(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) && v != (Ogolne(k) ?? Dom(k));
         string CelW(ZapisWpis w) => Wart(w, Wart(w, "full-auto") == "1" ? "cel-auto" : "cel");   // FULL AUTO ma własny cel
         static string Cel(string v) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? (f >= -0.5 ? "Auto" : f.ToString("0", CultureInfo.CurrentCulture) + " LUFS") : "–";
@@ -267,7 +267,7 @@ namespace Velivo
                 bool pal = Akt == w && w != null && wyb == zrodlo; double siAdj = eng.Proc.SiAktywna ? eng.Proc.SiAdj : 0;
                 var glo = Tabela(L.T("🎯 Głośność"), new[]
                 {
-                    (L.T("Tryb"), Tryb(Wart(w, "full-auto")), Inne(w, "full-auto"), Tryb(Ogolne("full-auto") ?? "0")),
+                    (L.T("Tryb"), Tryb(Wart(w, "full-auto")), Inne(w, "full-auto"), Tryb(Ogolne("full-auto"))),
                     (L.T("Cel LUFS"), Cel(CelW(w)), CelW(w) != CelW(null), Cel(CelW(null))),
                     (L.T("Siła"), Sila(w), Inne(w, "sila") || Inne(w, "profil"), Sila(null)),
                     (L.T("Bardzo ciche nagrania"), Cichy(w), Inne(w, "cichy"), Cichy(null)),
@@ -317,8 +317,8 @@ namespace Velivo
                 przyc.Children.Add(Mk(L.T("⭐ Ustaw jako domyślne"), () =>
                 {
                     if (!Pytaj(L.T("Ustawić jako domyślne dla wszystkich?"), Nazwa(wyb) + L.T(" – jego ustawienia staną się ogólne: działają, gdy nic nie gra, i dla wszystkiego, co nie ma własnych ustawień. Zapisane dla innych zostają."), L.T("⭐ Ustaw"), o)) return;
-                    foreach (var k in KluczeZrodla) if (k != "full-auto") PutOgolne(k, Wart(w, k));
-                    PutOgolne("full-auto", Wart(w, "full-auto")); PutOgolne("full-auto-zrodla", Wart(w, "full-auto")); Stosuj(); Toast(L.T("⭐ Domyślne dla wszystkich: ") + Nazwa(wyb));
+                    foreach (var k in KluczeZrodla) PutOgolne(k, Wart(w, k));
+                    Stosuj(); Toast(L.T("⭐ Domyślne dla wszystkich: ") + Nazwa(wyb));
                 }, L.T("Ustawienia tego źródła stają się ogólne – dla wszystkiego, co nie ma własnych ustawień.")));
                 var por = Mk(roznice ? L.T("⇄ Pokaż wszystko") : L.T("⇄ Porównaj z ogólnymi"), () => { roznice = !roznice; Prawa(); }, L.T("Tylko to, co różni się od ustawień ogólnych.")); if (roznice) por.Background = Acc; przyc.Children.Add(por);
                 przyc.Children.Add(Mk(L.T("📄 Kopiuj na inne…"), () => Kopiuj(wyb), L.T("Te ustawienia także dla innych filmów, kanałów, programów albo jako ogólne.")));
@@ -348,7 +348,7 @@ namespace Velivo
                 {
                     var src = zr == null ? KluczeZrodla.Where(k => Ogolne(k) != null).ToDictionary(k => k, k => Ogolne(k)) : new Dictionary<string, string>(zapisane[zr].U);
                     foreach (var (c, k) in boxy.Where(x => x.c.IsChecked == true))
-                        if (k == null) { foreach (var kv in src) PutOgolne(kv.Key, kv.Value); if (src.TryGetValue("full-auto", out var fa)) PutOgolne("full-auto-zrodla", fa); }
+                        if (k == null) foreach (var kv in src) PutOgolne(kv.Key, kv.Value);
                         else { var t = Wpis(k); foreach (var kv in src) t.U[kv.Key] = kv.Value; }
                     ZapiszZapisane(); d.Close(); Stosuj();
                 });

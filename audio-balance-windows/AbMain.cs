@@ -17,11 +17,12 @@ namespace Velivo
         static readonly string SetFile = Path.Combine(App.DataDir, "ustawienia.json");
         Dictionary<string, string> set = new Dictionary<string, string>();
         internal AbEngine Eng => eng;
-        internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : k == "full-auto" && wczytane == null && zrodlo != null && !zapisane.ContainsKey(zrodlo) ? Ogolne("full-auto-zrodla") ?? "1" : Ogolne(k);   // 🤖 gra coś bez zapisanych ustawień = FULL AUTO, chyba że „⭐ Ustaw jako domyślne” dało MANUAL (właściciel 2026-12-21)   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
-        string Ogolne(string k) => set.TryGetValue(k, out var v) ? v : null;
+        internal string Get(string k) => KluczeZrodla.Contains(k) && Akt is { } a && a.U.TryGetValue(k, out var z) ? z : Ogolne(k);   // 📋 zapisane ustawienia grającego źródła wygrywają z ogólnymi
+        // 🤖 tryb ogólny (po starcie, gdy nic nie gra i dla wszystkiego bez zapisanych ustawień) to FULL AUTO, chyba że wybierzesz MANUAL albo „⭐ Ustaw jako domyślne” (właściciel 2026-12-21; do 22.12 program po starcie pokazywał MANUAL i −18)
+        string Ogolne(string k) => k == "full-auto" ? Ogolne("full-auto-zrodla") ?? "1" : set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
         void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq") + (FullAuto ? "/auto" : ""); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
-        internal void Put(string k, string v) { if (odswiezanie) return; if (KluczeZrodla.Contains(k) && !eqAutoTrwa && ZapisDla() is string zr) { PutZrodlo(zr, k, v); return; } set[k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
+        internal void Put(string k, string v) { if (odswiezanie) return; if (KluczeZrodla.Contains(k) && !eqAutoTrwa && ZapisDla() is string zr) { PutZrodlo(zr, k, v); return; } set[k == "full-auto" ? "full-auto-zrodla" : k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
         Window win; System.Windows.Forms.NotifyIcon tray; DispatcherTimer tm; EventWaitHandle showEv;
@@ -34,6 +35,7 @@ namespace Velivo
         {
             try { if (File.Exists(SetFile)) set = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SetFile)) ?? set; } catch (Exception ex) { App.LogError(ex); }
             ZapisaneWczytaj();   // 📋 zapisane ustawienia filmów, kanałów i programów (przy pierwszym starcie przenosi dawne cele SI, kompresor i bardzo ciche dla programów)
+            foreach (var w in zapisane.Values) w.U.TryAdd("full-auto", set.TryGetValue("full-auto", out var st) ? st : "0");   // dawne wpisy bez zapisanego trybu działają tak jak dotąd
             AbPremium.Init(Get, Put);   // ⭐ przed Apply - ustawienia Premium zależą od licencji
             MainWindow.Host = this;   // wspólny kod kompresora i bardzo cichych (Configure przy starcie) czyta ustawienia przez Host - musi być ustawiony przed Apply
             try { File.Delete(Path.Combine(App.DataDir, "lektor-wyjscie.txt")); } catch (Exception) { }   // dawna droga lektora z pominięciem kabla - przy filtrze lektor gra zwyczajnie

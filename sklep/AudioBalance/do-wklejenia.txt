@@ -19,7 +19,8 @@ Włączasz film, a Audio Balance sam słucha materiału i dobiera kompresor, eks
 • za ciche tło pod głosem podnosi – w starych filmach słychać muzykę i otoczenie, a głos zostaje na swoim poziomie,
 • wybuchy i krzyki ponad dialogiem przycisza,
 • bardzo cicho nagrany film podbija – ale tylko tyle, żeby nie podgłośnić szumu,
-• dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”.
+• dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”,
+• cel to na starcie −23 LUFS – ustawiasz inny, a FULL AUTO pracuje dalej i sam dopasowuje do niego resztę.
 W trybie MANUAL wszystko ustawiasz sam: cel LUFS, siłę wyrównania (Lekko / Normalnie / Noc), kompresor, korektor.
 
 GRY I STARE FILMY – SŁYCHAĆ TO, CZEGO NIE BYŁO SŁYCHAĆ
@@ -54,7 +55,7 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 
 [What's new]
 (pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
-Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. Nowe ustawienia startowe: cel −18 LUFS i próg kompresora, który idzie za celem. Dokładniejszy wskaźnik zmiany głośności.
+Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. FULL AUTO startuje z celem −23 LUFS (EBU R128); możesz ustawić inny, np. −14 lub −16, a FULL AUTO pracuje dalej i dopasowuje do niego kompresor i podbicie. Dokładniejszy wskaźnik zmiany głośności.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -106,7 +107,8 @@ Start a film and Audio Balance listens to the material and chooses the compresso
 • a background that is too quiet under the voice is raised – in old films you hear the music and surroundings while the voice stays at its level,
 • explosions and shouting above the dialogue are tamed,
 • a very quietly recorded film is boosted – but only as far as the noise allows,
-• a Windows notification sound passes through untouched – the film does not duck at every “ding”.
+• a Windows notification sound passes through untouched – the film does not duck at every “ding”,
+• the target starts at −23 LUFS – set another one and FULL AUTO keeps working and adapts everything else to it.
 In MANUAL mode you set everything yourself: LUFS target, leveling strength (Light / Normal / Night), compressor, equalizer.
 
 GAMES AND OLD FILMS – HEAR WHAT YOU COULD NOT HEAR BEFORE
@@ -141,7 +143,7 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 
 [What's new]
 (first submission – leave empty; for an update paste:)
-New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. New default settings: −18 LUFS target and a compressor threshold that follows the target. More accurate loudness change meter.
+New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. FULL AUTO starts with a −23 LUFS target (EBU R128); set another one, such as −14 or −16, and FULL AUTO keeps working and adapts the compressor and boost to it. More accurate loudness change meter.
 
 [Product features]
 Even loudness for all Windows sound

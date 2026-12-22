@@ -1,11 +1,8 @@
 ﻿#define KopiaPrzed
 [CustomMessages]
 ; (plik wstawiany po dotnet10.iss, który kończy się w [Code] - nagłówek sekcji musi być pierwszą linią, inaczej komentarz „;” trafia do kodu Pascala)
-; 🛡 kopia danych przed aktualizacją (pakiet i instalatory programów Velivo): Velivo robi kopię przyrostową (zwykle kilka sekund, kilka MB)
-; do folderu kopii z Velivo Kopia / Centrum - gdyby aktualizacja coś zepsuła, ♻ Przywróć wraca do stanu sprzed niej.
-; Pierwsza instalacja (brak Velivo albo danych) - bez kopii. Kopia się nie udała - pytanie, czy aktualizować mimo to.
-pl.KopiaBlad=Kopia danych przed aktualizacją nie powstała: %1%n%nAktualizować mimo to?%n%n(Tak – aktualizacja bez kopii, Nie – przerwij; nic nie zostało zmienione)
-en.KopiaBlad=The data backup before the update was not created: %1%n%nUpdate anyway?%n%n(Yes – update without a backup, No – cancel; nothing has been changed)
+; kopia danych silnikiem Velivo - tylko przy odinstalowaniu ostatniego programu z usunięciem danych (odinstaluj.iss). Przed aktualizacją jej nie ma: instalacja danych nie rusza,
+; a kopia wszystkiego mieliła dysk na stronie „Przygotowanie do instalacji” (właściciel 2026-12-22); kopie wg harmonogramu robi Velivo Kopia
 pl.KopiaNieOdp=Velivo nie odpowiada (starsza wersja nie zna kopii przed aktualizacją)
 en.KopiaNieOdp=Velivo does not respond (an older version does not know the pre-update backup)
 
@@ -43,18 +40,4 @@ begin
     end;
   end;
   Result := CustomMessage('KopiaNieOdp');
-end;
-
-// wspólne dla instalatorów: kopia i pytanie przy błędzie; '' = instalować dalej
-function KopiaAlboStop: String;
-var R, Dzis, V: String;
-begin
-  Result := '';
-  // jedna kopia dziennie wystarcza - instalowanie kilku programów po kolei robiło kopię wszystkich danych za każdym razem (właściciel 2026-12-22)
-  Dzis := GetDateTimeString('yyyymmdd', #0, #0);
-  if RegQueryStringValue(HKCU, 'Software\Velivo\Kopia', 'przed-aktualizacja', V) and (V = Dzis) then exit;
-  R := KopiaPrzedAktualizacja;
-  if R = '' then RegWriteStringValue(HKCU, 'Software\Velivo\Kopia', 'przed-aktualizacja', Dzis);
-  if R = CustomMessage('KopiaNieOdp') then exit;   // starsza wersja Velivo nie umie zrobić kopii - pytanie nic by nie dało, instalacja idzie dalej (następna aktualizacja zrobi kopię nowym silnikiem)
-  if (R <> '') and (SuppressibleMsgBox(FmtMessage(CustomMessage('KopiaBlad'), [R]), mbConfirmation, MB_YESNO, IDYES) <> IDYES) then Result := FmtMessage(CustomMessage('KopiaBlad'), [R]);
 end;

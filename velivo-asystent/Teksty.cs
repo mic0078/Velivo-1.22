@@ -28,7 +28,7 @@ namespace VelivoAsystent
             { " · Windows dla słabo widzących · mówisz – asystent robi", " · Windows for the visually impaired · you speak – the assistant acts" },
             { "🎤 Komendy głosem", "🎤 Voice commands" },
             { "💬 Co mówisz i co robi asystent", "💬 What you say and what the assistant does" },
-            { "🔲 Duże kafelki – kliknij albo strzałki i Enter", "🔲 Large tiles – click, or use the arrow keys and Enter" },
+            { "Duże kafelki – kliknij albo strzałki i Enter", "Large tiles – click, or use the arrow keys and Enter" },
             { "Lupa", "Magnifier" },
             { "Skrzynka odbiorcza jest pusta.", "The inbox is empty." },
             { "list ", "email " },

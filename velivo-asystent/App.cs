@@ -167,25 +167,25 @@ namespace VelivoAsystent
             Grid.SetColumn(rozm, 1); srodek.Children.Add(rozm);
             Grid.SetRow(srodek, 1); g.Children.Add(srodek);
 
-            var kaf = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            var kaf = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };   // kafelki na środku ramki - bez pustego pasa z prawej
             KeyboardNavigation.SetDirectionalNavigation(kaf, KeyboardNavigationMode.Cycle);   // strzałki chodzą po kafelkach, Enter otwiera
             skala = new ScaleTransform(powieksz, powieksz); kaf.LayoutTransform = skala; proc.Text = Math.Round(powieksz * 100) + " %";
             // kolejność jak w makiecie; tylko kafelki, które już naprawdę coś robią (Muzyka, Przypomnienia, Zadzwoń, Pomoc – w następnych krokach)
             // kolejność i 12 kafelków jak w makiecie
-            kaf.Children.Add(Kafel("📧", T("Poczta"), T("Otwiera Twoją pocztę w przeglądarce – otwarty list przeczyta, gdy powiesz: przeczytaj"), () => OtworzPoczte()));
-            kaf.Children.Add(Kafel("🌐", T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
-            kaf.Children.Add(Kafel("🩸", T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
-            kaf.Children.Add(Kafel("🎬", T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
-            kaf.Children.Add(Kafel("🎵", T("Muzyka"), T("Otwiera Velivo Odtwarzacz (gra też pliki muzyczne)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
-            kaf.Children.Add(Kafel("💬", T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
-            kaf.Children.Add(Kafel("📖", T("Czytaj"), T("Czyta głosem Velivo zaznaczony tekst albo tekst pod myszą (z każdego okna: Ctrl + Alt + R)"), CzytajTekst));
-            kaf.Children.Add(Kafel("🔍", T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
-            kaf.Children.Add(Kafel("⏰", T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
-            kaf.Children.Add(Kafel("📞", T("Zadzwoń"), T("Rozmowa przez Velivo Komunikator – powiedz imię, na przykład: zadzwoń do mamy"), () => { Dymek(T("Powiedz: zadzwoń do – i imię, na przykład: zadzwoń do mamy."), false, false); Mowa.Sluchaj(); }));
-            kaf.Children.Add(Kafel("🆘", T("Pomoc"), T("Wysyła prośbę o pomoc wybranej osobie przez Velivo Komunikator (5 s na odwołanie – Esc)"), Pomoc));
-            kaf.Children.Add(Kafel("⚙", T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
+            kaf.Children.Add(Kafel("📧", 0x3A7BD5, T("Poczta"), T("Otwiera Twoją pocztę w przeglądarce – otwarty list przeczyta, gdy powiesz: przeczytaj"), () => OtworzPoczte()));
+            kaf.Children.Add(Kafel("🌐", 0x00A6A6, T("Internet"), T("Otwiera Velivo Przeglądarkę"), () => Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka")));
+            kaf.Children.Add(Kafel("🩸", 0xE0475B, T("Cukier"), T("Otwiera Velivo Glucose Monitor"), () => Uruchom(Program("VelivoGlukoza"), "Velivo Glucose Monitor")));
+            kaf.Children.Add(Kafel("🎬", 0x7F5AF0, T("Filmy"), T("Otwiera Velivo Odtwarzacz (filmy i kanały TV)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("🎵", 0xC2410C, T("Muzyka"), T("Otwiera Velivo Odtwarzacz (gra też pliki muzyczne)"), () => Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz")));
+            kaf.Children.Add(Kafel("💬", 0x11998E, T("Rozmowy"), T("Otwiera Velivo Komunikator"), () => Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator")));
+            kaf.Children.Add(Kafel("📖", 0xF59F00, T("Czytaj"), T("Czyta głosem Velivo zaznaczony tekst albo tekst pod myszą (z każdego okna: Ctrl + Alt + R)"), CzytajTekst));
+            kaf.Children.Add(Kafel("🔍", 0x0891B2, T("Lupa"), T("Powiększa ekran w miejscu kursora (Lupa Windows; Win + Esc zamyka)"), () => Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe")));
+            kaf.Children.Add(Kafel("⏰", 0x8B5CF6, T("Przypomnienia"), T("Czyta najbliższe przypomnienia z Velivo Glucose Monitor"), () => Dymek(Przypomnienia(), false, true)));
+            kaf.Children.Add(Kafel("📞", 0x2F9E44, T("Zadzwoń"), T("Rozmowa przez Velivo Komunikator – powiedz imię, na przykład: zadzwoń do mamy"), () => { Dymek(T("Powiedz: zadzwoń do – i imię, na przykład: zadzwoń do mamy."), false, false); Mowa.Sluchaj(); }));
+            kaf.Children.Add(Kafel("🆘", 0xD6336C, T("Pomoc"), T("Wysyła prośbę o pomoc wybranej osobie przez Velivo Komunikator (5 s na odwołanie – Esc)"), Pomoc));
+            kaf.Children.Add(Kafel("⚙", 0x64748B, T("Ustawienia"), T("Język, start z Windows"), Ustawienia));
             var sv = new ScrollViewer { Content = kaf, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            var kk = Karta(T("🔲 Duże kafelki – kliknij albo strzałki i Enter"), sv);
+            var kk = Karta(T("Duże kafelki – kliknij albo strzałki i Enter"), sv);
             Grid.SetRow(kk, 2); g.Children.Add(kk);
 
             win.Content = g;
@@ -271,12 +271,14 @@ namespace VelivoAsystent
             return t;
         }
 
-        static Button Kafel(string ikona, string nazwa, string podp, Action akcja)
+        static Button Kafel(string ikona, int kolor, string nazwa, string podp, Action akcja)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = ikona, FontSize = 34, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji") });
+            // 🎨 WPF rysuje emoji jednym kolorem (białe) - ikona na kolorowym kółku, kolor = rodzaj czynności
+            var ik = new TextBlock { Text = ikona, FontSize = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji") };
+            sp.Children.Add(new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(27), Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center, Background = Velivo.VelivoTlo.K(0xFF, (byte)(kolor >> 16), (byte)(kolor >> 8), (byte)kolor), Child = ik });
             sp.Children.Add(new TextBlock { Text = nazwa, FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-            var b = new Button { Content = sp, Width = 160, Height = 110, Margin = new Thickness(0, 0, 12, 10), Template = Szablon(14), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
+            var b = new Button { Content = sp, Width = 160, Height = 120, Margin = new Thickness(6, 0, 6, 10), Template = Szablon(14), Foreground = Brushes.White, ToolTip = podp, FocusVisualStyle = null, Cursor = Cursors.Hand };
             b.Click += (s, e) => akcja();
             return b;
         }

@@ -3044,6 +3044,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         if ((tv?.length() ?: 0) == 0 && jUrl.isNotEmpty() && jfKey.isNotEmpty()) {
             val u = Jelly.norm(jUrl)
             when {
+                cur != null && cur.key != jfKey && (Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u) -> Jelly.save(passwords, Jelly.Conf(cur.url, jfKey, cur.user, cur.net))   // ten sam serwer, tylko nowy klucz - adres internetowy zostaje (bez niego biblioteka poza domem nie działała)
                 cur == null || cur.key != jfKey -> Jelly.save(passwords, Jelly.Conf(u, jfKey, ""))   // inny serwer albo klucz - użytkownik wybierze się sam (pierwszy z serwera)
                 Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u -> {}   // nic nowego
                 homeAddr(u) -> Jelly.save(passwords, Jelly.Conf(u, jfKey, cur.user, cur.net))   // ten sam serwer pod nowym adresem domowym

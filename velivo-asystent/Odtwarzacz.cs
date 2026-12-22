@@ -73,6 +73,18 @@ namespace VelivoAsystent
             Dymek(odp == "ok" ? (t == "tv" ? T("Włączam kanał ") : T("Włączam film ")) + n + "." : T("Nie udało się włączyć: ") + n + ".", false, true);
         }
 
+        // 🔊 głośność: „w komputerze” albo gdy Odtwarzacz nic nie gra - cały Windows (klawisze głośności, po 2 %), inaczej to, co gra w Odtwarzaczu; „wycisz” = do zera
+        static readonly string[] Glosnosci = { "głośniej", "ciszej", "ścisz", "przycisz", "wycisz", "podgłoś", "zgłośn", "głośność", "louder", "quieter", "volume", "mute" };
+        void Glosnosc(string t)
+        {
+            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
+            bool zero = Ma("wycisz", "mute"), dol = zero || Ma("ścisz", "przycisz", "ciszej", "zmniejsz", "quieter", "down", "lower"), gora = !dol && Ma("głośniej", "podgłoś", "zgłośn", "zwiększ", "louder", "up", "raise");
+            if (!dol && !gora) { Dymek(T("Powiedz: głośniej albo ciszej."), false, true); return; }
+            if (!zero && !Ma("komputer", "windows", "system", "computer") && (Odtwarzacz("stan") ?? "").Split('\u001f').Length >= 5) { Sterowanie(dol ? "ciszej" : "głośniej"); return; }
+            for (int i = 0; i < (zero ? 50 : 5); i++) { byte k = dol ? (byte)0xAE : (byte)0xAF; keybd_event(k, 0, 0, UIntPtr.Zero); keybd_event(k, 0, 2, UIntPtr.Zero); }
+            Dymek(zero ? T("Wyciszyłem komputer. Powiedz „głośniej”, aby przywrócić dźwięk.") : dol ? T("Ściszyłem komputer.") : T("Podgłośniłem komputer."), false, !zero);
+        }
+
         // ⏯ sterowanie tym, co gra w Odtwarzaczu: pauza / dalej, następny / poprzedni (kanał), głośniej / ciszej o 10 %, zatrzymaj, „co leci”
         void Sterowanie(string t)
         {
@@ -87,8 +99,8 @@ namespace VelivoAsystent
             if (Ma("zatrzymaj")) { P("stop"); Dymek(T("Zatrzymane."), false, true); return; }
             if (Ma("następny", "next")) { P("next"); return; }
             if (Ma("poprzedni", "previous")) { P("prev"); return; }
-            if (Ma("głośniej", "louder")) { P("vol", Math.Min(125, vol + 10)); return; }
-            if (Ma("ciszej", "quieter")) { P("vol", Math.Max(0, vol - 10)); return; }
+            if (Ma("głośniej")) { P("vol", Math.Min(125, vol + 10)); return; }
+            if (Ma("ciszej")) { P("vol", Math.Max(0, vol - 10)); return; }
             if (Ma("pauz", "pause")) { if (st == "play") P("play"); return; }
             if (st != "play") P("play");   // dalej / wznów
         }

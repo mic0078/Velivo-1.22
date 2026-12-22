@@ -235,7 +235,8 @@ namespace VelivoAsystent
             if (!oCukier && Ma("która godzina", "która jest", "what time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
             if (!oCukier && Ma("jaki dzień", "jaki jest dzień", "jaka data", "jaka jest data", "który dzisiaj", "what day", "what date", "today's date")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
             if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
-            if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
+            if (Ma(Glosnosci)) { Glosnosc(t); return; }
+            if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
             if (Ma(Ratunek)) { Pomoc(); return; }   // stałe słowa, nie AI - w próbie „źle się czuję, wezwij kogoś” zamieniła na Narratora; 5 s na odwołanie
@@ -338,8 +339,8 @@ namespace VelivoAsystent
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
         // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
         bool odSlowa;
-        static readonly string[] Kluczowe = { "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
-            "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
+        static readonly string[] Kluczowe = { "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "ścisz", "podgłoś", "zgłośn", "przycisz", "wycisz", "głośność", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
+            "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "volume", "mute", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
         // niewyraźne długie słowo polecenia („sprzęgondarkie”, „pszecytaj”) → właściwe, po brzmieniu; tylko w krótkim zdaniu bez żadnego znanego słowa.
         // Próg 0,68 z próby na słowniku: krótsze słowa i niższy próg zamieniały zwykłe słowa („później”, „właśnie”)
         static readonly string[] Dlugie = { "przeglądarkę", "telewizję", "kalkulator", "przypomnienia", "eksplorator", "ustawienia", "przeczytaj", "aplikację", "sterowania", "komunikator", "następny", "poprzedni", "głośniej", "powtórz", "zatrzymaj" };

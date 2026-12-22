@@ -667,22 +667,29 @@ begin
   end;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// ukryte procesy Velivo (np. sprzatanie przy zamykaniu) razem z ich procesami WebView2
+// czekamy, aż Velivo naprawdę zniknie (pliki zwolnione) - do 10 s; nie da się zamknąć (Velivo jako administrator) - jasny komunikat zamiast „Odmowa dostępu”
+function ZamknijProgram: Boolean;
 var Code, I: Integer;
 begin
-  Result := InstallPrereqs;
-  if Result <> '' then exit;
-  if not WizardSilent then begin Result := KopiaAlboStop; if Result <> '' then exit; end;   // 🛡 kopia przed aktualizacją (z pakietu - robi ją pakiet)
-  VelivoWasRunning := ProcRunning('{#Exe}');
-  // ukryte procesy Velivo (np. sprzatanie przy zamykaniu) razem z ich procesami WebView2
-  // czekamy, aż Velivo naprawdę zniknie (pliki zwolnione) - do 10 s; nie da się zamknąć (Velivo jako administrator) - jasny komunikat zamiast „Odmowa dostępu”
   for I := 1 to 20 do
   begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#Exe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Sleep(500);
     if not ProcRunning('{#Exe}') then break;
   end;
-  if ProcRunning('{#Exe}') then begin Result := CustomMessage('VelivoRunning'); exit; end;
+  Result := not ProcRunning('{#Exe}');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := InstallPrereqs;
+  if Result <> '' then exit;
+  VelivoWasRunning := ProcRunning('{#Exe}');
+  // najpierw zamknięcie starego programu: zawieszony nie odpowiadał na prośbę o kopię i instalacja stała (właściciel 2026-12-22); po kopii jeszcze raz - mógł ją robić ten sam program
+  if VelivoWasRunning and not ZamknijProgram then begin Result := CustomMessage('VelivoRunning'); exit; end;
+  if not WizardSilent then begin Result := KopiaAlboStop; if Result <> '' then exit; end;   // 🛡 kopia przed aktualizacją (z pakietu - robi ją pakiet)
+  if not ZamknijProgram then begin Result := CustomMessage('VelivoRunning'); exit; end;
   Sleep(500);
   MoveAsideUninstallFiles;
 end;

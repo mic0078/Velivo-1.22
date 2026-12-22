@@ -117,21 +117,28 @@ namespace Velivo
         {
             var l = new List<string>(); int port = VelivoWspolne.SerwerPort(); var host = VelivoWspolne.Get("Dom") ?? VelivoWspolne.Get("IpDomu");
             if (port > 0 && !string.IsNullOrEmpty(host)) l.Add(host + ":" + port);
+            l.AddRange((VelivoWspolne.Get("DomSerwery") ?? "").Split(' ').Where(x => x.Length > 0));   // od komputera z serwerem - osobna Przeglądarka i Odtwarzacz nie znają kontaktów Komunikatora
             l.AddRange(_komContacts.Where(c => c.Dom && !string.IsNullOrEmpty(c.Relay)).Select(c => c.Relay));
             return l.Distinct().Take(6).ToList();
         }
-        // telefon w domu dostaje je sam, zaszyfrowane, najwyżej co 10 minut (starsza wersja telefonu pomija ten pakiet)
+        // telefon i komputery w domu dostają je same, zaszyfrowane, najwyżej co 10 minut (starsza wersja pomija ten pakiet)
         readonly Dictionary<string, DateTime> _serweryWyslane = new Dictionary<string, DateTime>();
-        void LanSerweryDoTelefonu(string id, IPEndPoint ep)
+        void LanSerweryWyslij(string id, IPEndPoint ep, bool telefon)
         {
-            if (_lanTx == null || _lanEncryptionKey == null || ep.Port != LanPort || (_serweryWyslane.TryGetValue(id, out var t) && DateTime.UtcNow - t < TimeSpan.FromMinutes(10))) return;
+            if (_lanTx == null || _lanEncryptionKey == null || (telefon && ep.Port != LanPort) || (_serweryWyslane.TryGetValue(id, out var t) && DateTime.UtcNow - t < TimeSpan.FromMinutes(10))) return;
             var l = SerweryDomu(); if (l.Count == 0) return; _serweryWyslane[id] = DateTime.UtcNow;
             try
             {
                 var pkt = new LanStatePacket { t = "dom", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), hash = "" };
-                EncryptLanBlob(pkt, JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { ["to"] = id, ["dom"] = l })); var b = JsonSerializer.SerializeToUtf8Bytes(pkt); _lanTx.Send(b, b.Length, ep);
+                EncryptLanBlob(pkt, JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { ["to"] = id, ["dom"] = l })); var b = JsonSerializer.SerializeToUtf8Bytes(pkt); _lanTx.Send(b, b.Length, new IPEndPoint(ep.Address, LanPort));
             }
             catch (Exception ex) { App.LogError(ex); }
+        }
+        void LanSerweryPrzyjmij(LanStatePacket pkt)
+        {
+            var o = DecryptLanBlob<Dictionary<string, JsonElement>>(pkt); if (o == null || !o.TryGetValue("to", out var t) || t.GetString() != _lanId || !o.TryGetValue("dom", out var d)) return;
+            var l = d.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^[A-Za-z0-9.-]+:\d{2,5}$")).Concat((VelivoWspolne.Get("DomSerwery") ?? "").Split(' ')).Where(x => x.Length > 0).Distinct().Take(6);
+            VelivoWspolne.Put("DomSerwery", string.Join(" ", l));
         }
 
         int _qaNetOdbiory;

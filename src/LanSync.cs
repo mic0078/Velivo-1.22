@@ -937,6 +937,12 @@ namespace Velivo
                 await Dispatcher.InvokeAsync(() => HandleLanRekey(rp, rk));
                 return;
             }
+            if (pkt.t == "dom")   // 🌍 adresy moich serwerów w domu (QuickAccessInternet.cs)
+            {
+                if (_lanLegacyNoKeyMode) return;
+                try { LanSerweryPrzyjmij(pkt); } catch (Exception) { }   // nie od sparowanego komputera
+                return;
+            }
             if (pkt.t == "film")   // filmy w sieci (LanVideo.cs) - tylko sparowane, zaszyfrowane
             {
                 if (FilmLokDalej(buffer, remote)) return;   // ten program nie ma filmów - do Odtwarzacza / Serwera filmów obok
@@ -1065,7 +1071,7 @@ namespace Velivo
             }
             if (pkt.t == "hello")
             {
-                if (pkt.kind == "phone" && remote != null) await Dispatcher.InvokeAsync(() => LanSerweryDoTelefonu(pkt.id, remote));
+                if (remote != null) await Dispatcher.InvokeAsync(() => LanSerweryWyslij(pkt.id, remote, pkt.kind == "phone"));
                 await Dispatcher.InvokeAsync(() => { LanBroadcastState(isNewPeer); LanBroadcastHistory(isNewPeer); if (isNewPeer) LanMarkDirty(true); });
                 return;
             }

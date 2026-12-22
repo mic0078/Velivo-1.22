@@ -85,7 +85,7 @@ namespace VelivoSchowek
         internal static List<string> MojeAdresy()
         {
             var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
-            if (PrzezVelivo && vp > 0) { l.AddRange(HostyDomu.Select(h => "v@" + h + ":" + vp)); }
+            if (PrzezVelivo && vp > 0) { l.AddRange(HostyDomu.SelectMany(h => new[] { "v@" + h + ":" + vp, "v@" + h + ":443" })); }   // 443: zapasowe wejście serwera Komunikatora (sieci, które blokują inne porty)
             if (!Otwarty || Port == 0) return l;
             if (IpZew != null) l.Add(IpZew + ":" + Port);
             if (Dom.Length > 0) l.Add(Dom + ":" + Port);

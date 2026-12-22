@@ -127,6 +127,7 @@ class Usluga : Service() {
                 val nowy = System.currentTimeMillis() - u.widziany > 50_000
                 u.nazwa = m.optString("n", "?"); u.ip = p.address; u.widziany = System.currentTimeMillis(); u.w = m.optInt("w", 1)
                 m.optJSONArray("wan")?.let { a -> val l = (0 until minOf(a.length(), 4)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }; if (l.isNotEmpty() && l != u.adresy) { u.adresy = l; Siec.zapiszUrzadzenia(this) } }
+                m.optString("dom").let { d -> if (d != Siec.dom && Regex("[A-Za-z0-9.-]{3,119}").matches(d)) { Siec.dom = d; Siec.zapiszUrzadzenia(this) } }
                 if (nowy) { Siec.zapiszUrzadzenia(this); poZmianie?.invoke() }
             } catch (e: Exception) { if (!dziala) return }
         }

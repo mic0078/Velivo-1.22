@@ -1,0 +1,35 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Velivo Schowek – Kosz (makieta)</title><style>
+*{box-sizing:border-box;margin:0}body{background:#0d1018;font:16px "Segoe UI","Noto Sans","DejaVu Sans",sans-serif;color:#f2f3f8;padding:24px;display:grid;gap:30px;justify-content:center}
+h2{font-size:17px;font-weight:600;color:#c9cde0;margin-bottom:10px}
+.win{width:1120px;background:linear-gradient(135deg,#1E3A5F 0%,#4B2A6B 60%,#24553F 100%);border-radius:10px;overflow:hidden;box-shadow:0 12px 40px #000a;position:relative}
+.tb{height:34px;background:#f4f4f7;color:#222;display:flex;align-items:center;padding:0 14px;font-size:13px;justify-content:space-between}.tb span:last-child{letter-spacing:18px;margin-right:-18px}
+.in{padding:18px 22px 20px}.card{background:#12142499;border:1px solid #ffffff14;border-radius:10px;padding:14px 16px}
+.dim{color:#c6cadd;font-size:15px}.ok{color:#7ff0b0}.warn{color:#ffce6b}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:8px;padding:10px 17px;background:#46397c;border:1px solid #ffffff2e;font-size:16px;white-space:nowrap}.acc{background:#6a35dd}.red{background:#a8324a;font-weight:600}.set .btn{padding:10px 13px}.sel{background:#6a35dd;box-shadow:0 0 0 2px #cbb6ff inset}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#k .in{height:596px;display:grid;grid-template-rows:auto auto 1fr;gap:14px}
+.t3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}.big{font-size:30px;font-weight:650;line-height:1.2}
+.bar{height:10px;border-radius:6px;background:#ffffff1c;margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#8b5cf6,#2dd4bf)}
+.two{display:grid;grid-template-columns:1.12fr 1fr;gap:14px;min-height:0}.tab{display:grid;grid-template-columns:1fr auto;gap:15px 16px;margin-top:14px;font-size:17px}.tab div:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.tab small{display:block;color:#c6cadd;font-size:14.5px}
+.set{display:grid;gap:26px;align-content:start}.set b,.two b{font-size:18px}.path{background:#0b0d18aa;border:1px solid #ffffff22;border-radius:7px;padding:10px 12px;font-size:14px;margin:8px 0}
+.dlg{width:640px;padding:24px 26px}.dlg p{margin:10px 0 20px;line-height:1.5}
+</style></head><body>
+<svg style="display:none"><symbol id="kosz" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="fol" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol></svg>
+<section id="g"><h2>1. Główne okno: przycisk Kosza od razu pokazuje, ile zajmuje</h2><div class="win"><div class="in"><div class="row">
+<span class="btn acc">Dodaj wspólny folder…</span><span class="btn">Zmień miejsce na tym komputerze</span><span class="btn"><svg><use href="#fol"/></svg>Otwórz</span><span class="btn sel"><svg><use href="#kosz"/></svg>Kosz · 200 GB</span><span class="btn">Sprawdź teraz</span></div></div></div></section>
+<section id="k"><h2>2. Okno Kosza (po kliknięciu)</h2><div class="win"><div class="tb"><span>Velivo Schowek – Kosz</span><span>—▢✕</span></div><div class="in">
+<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><div style="font-size:21px;font-weight:650">Kosz na tym komputerze</div><div class="dim">Usunięte pliki i poprzednie wersje ze wspólnych folderów. Po 30 dniach znikają same.</div></div><span class="btn red" style="font-size:17px;padding:13px 22px"><svg><use href="#kosz"/></svg>Opróżnij kosz</span></div>
+<div class="t3"><div class="card"><div class="dim">W koszu jest</div><div class="big warn">200 GB</div><div class="dim">1 240 plików · najstarszy sprzed 29 dni</div></div>
+<div class="card"><div class="dim">Największa wielkość</div><div class="big">20 GB</div><div class="dim warn">przekroczona</div></div>
+<div class="card"><div class="dim">Wolne na dysku C:</div><div class="big ok">86 GB</div><div class="dim">z 476 GB</div></div></div>
+<div class="two"><div class="card"><b>Co zajmuje miejsce</b><div class="tab">
+<div>Velivo-Pakiet-Setup-1.24.exe<small>! Wspólny folder Velivo-wymiana · 212 wersji</small></div><div>49 GB</div>
+<div>Velivo-Pakiet-Setup-1.24-NET.exe<small>! Wspólny folder Velivo-wymiana · 96 wersji</small></div><div>41 GB</div>
+<div>Velivo-Odtwarzacz-Setup-1.24-NET.exe<small>! Wspólny folder Velivo-wymiana · 104 wersje</small></div><div>17 GB</div>
+<div>Pozostałe pliki<small>828 plików</small></div><div>93 GB</div></div>
+<div class="row" style="margin-top:16px"><span class="btn"><svg><use href="#fol"/></svg>Otwórz folder kosza</span></div></div>
+<div class="card set"><div><b>Gdzie jest kosz</b><div class="path">C:\Users\…\AppData\Local\Velivo\Schowek\kosz</div><span class="btn"><svg><use href="#fol"/></svg>Zmień miejsce…</span></div>
+<div><b>Największa wielkość</b><div class="row" style="gap:7px;margin:10px 0"><span class="btn">5 GB</span><span class="btn sel">20 GB</span><span class="btn">50 GB</span><span class="btn">100 GB</span><span class="btn">Bez limitu</span></div><div class="dim">Gdy kosz się przepełni, najstarsze pliki znikają pierwsze.</div></div></div></div>
+</div></div></section>
+<section id="d"><h2>3. Pytanie przed opróżnieniem</h2><div class="win dlg"><div style="font-size:21px;font-weight:650">Opróżnić kosz?</div><p>Zniknie na stałe 1 240 plików i odzyskasz 200 GB.<br>Wspólne foldery i inne komputery zostają bez zmian.</p><div class="row"><span class="btn red">Opróżnij kosz</span><span class="btn">Zostaw</span></div></div></section>
+</body></html>

@@ -47,10 +47,14 @@ end;
 
 // wspólne dla instalatorów: kopia i pytanie przy błędzie; '' = instalować dalej
 function KopiaAlboStop: String;
-var R: String;
+var R, Dzis, V: String;
 begin
   Result := '';
+  // jedna kopia dziennie wystarcza - instalowanie kilku programów po kolei robiło kopię wszystkich danych za każdym razem (właściciel 2026-12-22)
+  Dzis := GetDateTimeString('yyyymmdd', #0, #0);
+  if RegQueryStringValue(HKCU, 'Software\Velivo\Kopia', 'przed-aktualizacja', V) and (V = Dzis) then exit;
   R := KopiaPrzedAktualizacja;
+  if R = '' then RegWriteStringValue(HKCU, 'Software\Velivo\Kopia', 'przed-aktualizacja', Dzis);
   if R = CustomMessage('KopiaNieOdp') then exit;   // starsza wersja Velivo nie umie zrobić kopii - pytanie nic by nie dało, instalacja idzie dalej (następna aktualizacja zrobi kopię nowym silnikiem)
   if (R <> '') and (SuppressibleMsgBox(FmtMessage(CustomMessage('KopiaBlad'), [R]), mbConfirmation, MB_YESNO, IDYES) <> IDYES) then Result := FmtMessage(CustomMessage('KopiaBlad'), [R]);
 end;

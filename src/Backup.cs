@@ -275,13 +275,22 @@ namespace Velivo
             void Pisz(string t) { try { File.WriteAllText(stan, t); } catch (Exception) { } }
             if (_kopiaTrwa) return;   // już trwa - Centrum pokazuje jej postęp
             _kopiaTrwa = true; Pisz("trwa|0");
-            Task.Run(() => MakeBackupNow(inc, k => Pisz("trwa|" + k))).ContinueWith(t =>
+            Task.Run(() => WTle(() => MakeBackupNow(inc, k => Pisz("trwa|" + k)))).ContinueWith(t =>
             {
                 _kopiaTrwa = false;
                 if (t.IsFaulted) { App.LogError(t.Exception.GetBaseException()); Pisz("blad|" + t.Exception.GetBaseException().Message.Replace('\n', ' ')); }
                 else { Pisz("gotowe|" + t.Result.Path + "|" + t.Result.Count); KPSet("kopia-ostatnia", DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture)); }
                 if (zakoncz) Dispatcher.BeginInvoke(new Action(() => Application.Current.Shutdown()));
             });
+        }
+
+        // 🐢 kopia w tle z najniższym priorytetem dysku i procesora (tryb tła Windows): inne programy zawsze pierwsze
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetThreadPriority(IntPtr h, int p);
+        static T WTle<T>(Func<T> praca)
+        {
+            bool tlo = SetThreadPriority(GetCurrentThread(), 0x10000);   // THREAD_MODE_BACKGROUND_BEGIN
+            try { return praca(); } finally { if (tlo) SetThreadPriority(GetCurrentThread(), 0x20000); }
         }
 
         // automatyczna kopia w tle (raz dziennie / w tygodniu), zostaje 5 ostatnich
@@ -294,7 +303,10 @@ namespace Velivo
             DateTime last = DateTime.TryParse(KP("kopia-ostatnia"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var l) ? l : DateTime.MinValue;
             try { if (Directory.Exists(BackupDir)) foreach (var z in new DirectoryInfo(BackupDir).GetFiles(BackupPrefix + "*.zip")) if (z.LastWriteTime > last) last = z.LastWriteTime; } catch (Exception) { }   // data z samych kopii: wspólna dla wszystkich programów Velivo (zapis ustawienia mógł przepaść przy zamknięciu w trakcie)
             if (DateTime.Now - last < TimeSpan.FromDays(days)) return;
-            Task.Run(() => MakeBackupNow()).ContinueWith(t =>
+            // przerwana kopia (restart, zamknięty program) zaczynała się od zera przy każdym uruchomieniu i mieliła dysk w kółko (właściciel 2026-12-22) - następna próba najwcześniej za dobę
+            if (DateTime.TryParse(KP("kopia-proba"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var pr) && DateTime.Now - pr < TimeSpan.FromDays(1) && pr <= DateTime.Now) return;
+            KPSet("kopia-proba", DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture));
+            Task.Run(() => WTle(() => MakeBackupNow())).ContinueWith(t =>
             {
                 if (t.IsFaulted) { App.LogError(t.Exception.GetBaseException()); return; }
                 Dispatcher.BeginInvoke(new Action(() => KPSet("kopia-ostatnia", DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture))));

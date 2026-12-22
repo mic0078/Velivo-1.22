@@ -253,6 +253,10 @@ Source: "{srcexe}"; DestDir: "{app}"; DestName: "Velivo-instalator.exe"; Flags: 
 ; ikona programu jako plik - skróty wskazują ją wprost (Windows nie pokaże starej ikony z pamięci po zmianie)
 Source: "{#Ikona}"; DestDir: "{app}"; DestName: "ikona-programu.ico"; Flags: ignoreversion
 
+[UninstallRun]
+; działający program trzyma swoje pliki - bez zamknięcia zostawał w pamięci i na dysku (właściciel 2026-12-22: odinstalowana klawiatura „wciąż siedzi”)
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#Exe}"; Flags: runhidden; RunOnceId: "Zamknij{#Pid}"
+
 [Icons]
 Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"
 Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"; Tasks: desktopicon

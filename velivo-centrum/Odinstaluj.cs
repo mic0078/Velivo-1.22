@@ -150,6 +150,22 @@ namespace VelivoCentrum
             }
         }
 
+        // 🛑 zamyka programy z folderu (najwyżej 10 s): działający program trzyma swoje pliki i po odinstalowaniu zostawał w pamięci i na dysku
+        static bool Zamknij(string folder, Func<string, bool> ktore)
+        {
+            if (!Directory.Exists(folder)) return true;
+            var nazwy = Directory.GetFiles(folder, "Velivo*.exe").Select(Path.GetFileNameWithoutExtension).Where(ktore).ToList();
+            bool Dziala(string n) { var ps = Process.GetProcessesByName(n); foreach (var x in ps) x.Dispose(); return ps.Length > 0; }
+            for (int i = 0; i < 20 && nazwy.Any(Dziala); i++)
+            {
+                foreach (var n in nazwy.Where(Dziala))
+                    using (var k = Process.Start(new ProcessStartInfo("taskkill.exe", "/F /T /IM \"" + n + ".exe\"") { UseShellExecute = false, CreateNoWindow = true })) k.WaitForExit(5000);
+                Thread.Sleep(500);
+            }
+            return !nazwy.Any(Dziala);
+        }
+        // te programy do 22.12.2026 nie zamykały się przy odinstalowaniu; pozostałe zamyka ich własny deinstalator (Procesor, Audio Balance, Firewall przywracają przy tym Windows)
+        static readonly HashSet<string> BezZamykania = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer" };
         static string Czas(DateTime od) => (DateTime.Now - od).ToString(@"m\:ss");
         static void Usun(Aplikacja a, Action<string> zapisz, Action<string, Brush> stan, string dalej)
         {
@@ -159,6 +175,7 @@ namespace VelivoCentrum
             stan(Tr("Odinstalowuję: ") + a.Nazwa + "…", null); zapisz(Tr("Odinstalowuję: ") + a.Nazwa + "…");
             // deinstalator Inno działa ze swojej kopii w TEMP - czekam, aż zniknie wpis programu; najwyżej 5 min, zawieszony deinstalator nie zatrzymuje pozostałych
             var start = DateTime.Now;
+            if (!Zamknij(Path.GetDirectoryName(a.Exe), BezZamykania.Contains)) zapisz(Tr("   program nie dał się zamknąć – jego pliki mogą zostać do ponownego uruchomienia komputera"));
             try
             {
                 using (var pr = Process.Start(new ProcessStartInfo(a.Exe, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" + dalej) { UseShellExecute = false }))
@@ -188,6 +205,7 @@ namespace VelivoCentrum
                 {
                     if (zywe.Contains(f.TrimEnd('\\')) || f.Equals(Path.GetDirectoryName(ExePath), StringComparison.OrdinalIgnoreCase)) continue;
                     if (Path.GetFileName(f) == "Velivo Pakiet" && !wszystko) continue;
+                    Zamknij(f, n1 => true);   // program po dawnym odinstalowaniu nadal działa z tego folderu
                     var d = Path.Combine(f, "Dane");
                     if (Directory.Exists(d)) U(f + Tr(" (bez folderu Dane)"), () => { foreach (var x in Directory.GetFileSystemEntries(f).Where(x => !x.Equals(d, StringComparison.OrdinalIgnoreCase))) { if (Directory.Exists(x)) Directory.Delete(x, true); else File.Delete(x); } });
                     else { var f2 = f; U(f, () => Directory.Delete(f2, true)); }

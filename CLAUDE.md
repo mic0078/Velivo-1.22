@@ -129,6 +129,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 * Plik do `#include` w Inno zaczynaj nagłówkiem sekcji; Inno nie kompiluje się w kontenerze – mów „nie uruchomiłem”.
 * Instalator nigdy nie czeka bez limitu na starą wersję programu (2026-12-15, Audio Balance stał minuty: `Exec(... ewWaitUntilTerminated)` na starym exe, który nie znał polecenia i otwierał okno) – stary exe tylko `ewNoWait` + krótki limit; kopia przed aktualizacją: 60 s bez śladu = starsza wersja, instalacja dalej bez pytania (15 s było za krótko – Velivo uruchomione do kopii nie zdążało wystartować, instalacja szła przy działającym Velivo).
 * Kopia przed czynnością tylko tego, co ta czynność usuwa (2026-12-22, właściciel: 46 minut na odinstalowanie jednego programu – `Odinstaluj.cs` robił pełną kopię wszystkich danych, choć dane zostawały): dane zostają = bez kopii; usuwane = przyrost, z postępem, czasem i „Przerwij”; każde czekanie na inny program z limitem.
+* Deinstalator każdego programu najpierw go zamyka (`[UninstallRun]` taskkill) – 2026-12-22: `src/installer.iss` (Klawiatura, Przeglądarka, Odtwarzacz, Serwer, Velivo) tego nie robił i odinstalowana klawiatura dalej działała.
 * Rada „uruchom jako administrator” psuje aktualizację; instalacja z hasłem administratora innego konta trafia na tamto konto.
 
 **Klawiatura**

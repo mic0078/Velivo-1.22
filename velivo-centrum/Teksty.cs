@@ -290,6 +290,7 @@ namespace Velivo
             { " procesy)", " processes)" },
             { "Velivo Centrum (ta lista przy zegarze)", "Velivo Center (this list by the clock)" },
             { "„wymagane”", "“required”" },
+            { "   program nie dał się zamknąć – jego pliki mogą zostać do ponownego uruchomienia komputera", "   the program could not be closed – its files may stay until the computer is restarted" },
             { "   gotowe", "   done" },
         };
     }

@@ -120,6 +120,7 @@ namespace VelivoAsystent
             { "Jaką aplikację?", "Which app?" },
             { "Nie znalazłem aplikacji: ", "I couldn't find the app: " },
             { "Otwieram: ", "Opening: " },
+            { "Otwieram internet.", "Opening the internet." },
             { "Pobieram rozumienie zdań (sztuczna inteligencja): ", "Downloading sentence understanding (AI): " },
             { "Rozumienie zdań niedostępne: ", "Sentence understanding unavailable: " },
             { "nikogo – wybierz", "nobody – choose" },

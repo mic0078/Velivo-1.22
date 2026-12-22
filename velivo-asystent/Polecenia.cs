@@ -244,7 +244,8 @@ namespace VelivoAsystent
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
             if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("ostatni", "last") && KontaPoczty().Count > 0) OknoListu(0); else if (Ma("otwórz", "pokaż", "open", "show")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
-            if (Ma("internet", "strona", "stronę", "browser", "website")) { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Zapytaj(T("Jaką stronę?"), "strona"); return; }   // „otwórz stronę onet” od razu, „otwórz stronę” - pyta
+            if (Ma("przeglądar", "internet", "browser") && !Ma("strona", "stronę", "website") && Adres(pelny) == null) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }   // „otwórz przeglądarkę” - od razu, bez pytania
+            if (Ma("internet", "strona", "stronę", "browser", "website", "przeglądar")) { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Zapytaj(T("Jaką stronę?"), "strona"); return; }   // „otwórz stronę onet” od razu, „otwórz stronę” - pyta
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
             if (tv || film) { FilmTv(pelny, tv, film); return; }
             if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
@@ -331,7 +332,7 @@ namespace VelivoAsystent
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
         // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
         bool odSlowa;
-        static readonly string[] Kluczowe = { "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
+        static readonly string[] Kluczowe = { "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
             "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
         static bool Zrozumiale(string t, string pelny)
         {

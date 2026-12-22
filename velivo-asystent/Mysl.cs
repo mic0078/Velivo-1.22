@@ -37,6 +37,7 @@ namespace VelivoAsystent
             ("tv", "kanał {0}", "włącz kanał telewizji, X = nazwa kanału"),
             ("film", "film {0}", "włącz film, X = tytuł"),
             ("muzyka", "muzyka", "muzyka"),
+            ("internet", "internet", "otwórz przeglądarkę / internet bez adresu"),
             ("strona", "strona {0}", "otwórz stronę internetową, X = adres lub nazwa"),
             ("aplikacja", "uruchom {0}", "uruchom program lub aplikację, X = nazwa"),
             ("cukier", "cukier", "poziom cukru / glukozy"),

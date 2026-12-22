@@ -37,6 +37,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 pl.Skrot=Velivo Centrum
 en.Skrot=Velivo Center
 pl.OdinstNazwa=Odinstaluj Velivo
+pl.NaprawNazwa=Napraw Velivo
+en.NaprawNazwa=Repair Velivo
 en.OdinstNazwa=Uninstall Velivo
 pl.Auto=Uruchamiaj z Windows
 en.Auto=Start with Windows
@@ -69,6 +71,10 @@ Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoCentrum.exe"
 Name: "{autodesktop}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 Name: "{autoprograms}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 
+; 🔧 zawieszony albo niedający się usunąć program Velivo - jeden przycisk
+Name: "{autodesktop}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"
+Name: "{autoprograms}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"
+
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoCentrum"; ValueData: """{app}\VelivoCentrum.exe"""; Tasks: autostart; Flags: uninsdeletevalue
@@ -78,6 +84,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\VelivoCentrum.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
 ; instalacja cicha (pakiet Velivo): program startuje od razu, gdy ma startować z Windows - bez czekania na ponowne uruchomienie komputera
 Filename: "{app}\VelivoCentrum.exe"; Flags: nowait; Tasks: autostart; Check: WizardSilent
+; po instalacji naprawa rusza sama (można odznaczyć)
+Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"; Description: "{cm:NaprawNazwa}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoCentrum.exe"; Flags: runhidden; RunOnceId: "ZamknijCentrum"

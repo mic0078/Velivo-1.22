@@ -237,6 +237,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-22: ⌨ KLAWIATURA TO OSOBNY MODUŁ (właściciel): Przeglądarka, Odtwarzacz i Serwer filmów bez klawiatury ekranowej, jej ustawienia i słowników (`Wariant.MaKlawiature` = pełne Velivo i Velivo Klawiatura); zna się z resztą przez wspólny plik nauki `Dane\klawiatura-slowa.bin` – program, który prowadzi sieć (Przeglądarka / Odtwarzacz), dopisuje tam naukę z telefonu (`ReceiveKbSync`), Klawiatura dołącza ją przy swoim zapisie. Na sprzęcie niesprawdzone.
 
+* 2026-12-22: 🔧 „Napraw Velivo” (`velivo-centrum/Naprawa.cs`, `--napraw`, skrót, menu Centrum i po instalacji Centrum; właściciel: „ma zrobić automatycznie i naprawić”): samo po otwarciu zamyka programy z `BezZamykania`, `Porzadki_`, uruchamia od nowa te, które działały; programy i dane zostają. Na Windows niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * ZASADA SKLEPU (właściciel 2026-12-15): pracujemy zawsze na pełnych wersjach programów. Przy „sklep” bez dopisku – PYTAM: płatna, bezpłatna czy obie. „Sklep … płatne” → paczka i materiały do `Velivo-wydania-z licencjami\Sklep\<Program>`; bezpłatne → jak dotąd `Velivo-wydania\Sklep\<Program>`; obie wersje → bezpłatna do `Velivo-wydania\Sklep\<Program>`, płatna do `Velivo-wydania-z licencjami\Sklep\<Program>` (obie w `D:\! Wspólny folder Velivo-wymiana`). Nigdy nie mieszać.

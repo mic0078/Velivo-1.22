@@ -196,7 +196,8 @@ namespace VelivoCentrum
             void U(string opis, Action co) { try { co(); n++; zapisz(Tr("   usunięte: ") + opis); } catch (Exception ex) { zapisz(Tr("   nie udało się: ") + opis + " – " + ex.Message); } }
             var lok = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var zywe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using (var u = Registry.CurrentUser.OpenSubKey(Uninst))
+            foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })   // także programy zainstalowane dla całego komputera
+            using (var u = hive.OpenSubKey(Uninst))
                 foreach (var kn in u?.GetSubKeyNames() ?? new string[0]) using (var k = u.OpenSubKey(kn)) if ((k?.GetValue("DisplayName") as string ?? "").StartsWith("Velivo") && k.GetValue("InstallLocation") is string il) zywe.Add(il.TrimEnd('\\'));
             // foldery programów bez wpisu deinstalacji (stare nazwy też); folder „Dane” w środku nigdy
             var progs = Path.Combine(lok, "Programs");

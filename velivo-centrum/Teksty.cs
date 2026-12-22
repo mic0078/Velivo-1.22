@@ -7,6 +7,17 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Napraw Velivo", "Repair Velivo" },
+            { "🔧 Napraw Velivo", "🔧 Repair Velivo" },
+            { "🔧 Napraw Velivo…", "🔧 Repair Velivo…" },
+            { "Gdy program Velivo się zawiesił, wciąż działa po odinstalowaniu albo nie daje się zainstalować. Zamknę programy Velivo, usunę resztki i uruchomię je od nowa. Twoje programy i dane zostają.", "For when a Velivo program hangs, keeps running after being uninstalled or cannot be installed. Velivo programs are closed, leftovers removed and the programs started again. Your programs and data stay." },
+            { "🔧 Napraw jeszcze raz", "🔧 Repair again" }, { "Zamyka zawieszone programy Velivo, usuwa resztki i uruchamia je od nowa – programy i dane zostają", "Closes hung Velivo programs, removes leftovers and starts them again – programs and data stay" },
+            { "Naprawiam…", "Repairing…" },
+            { "   zamknięty: ", "   closed: " },
+            { "   nie dał się zamknąć: ", "   could not be closed: " },
+            { "   uruchomiony od nowa: ", "   started again: " },
+            { "✅ Gotowe. Możesz teraz instalować i używać programów Velivo.", "✅ Done. You can now install and use Velivo programs." },
+            { "Nie wszystko się udało. Uruchom komputer ponownie i otwórz „Napraw Velivo” jeszcze raz.", "Not everything worked. Restart the computer and open “Repair Velivo” again." },
             { "filmy, TV, Kanapa", "movies, TV, Couch" },
             { "przeglądarka, filmy, komunikator", "browser, movies, messenger" },
             { "filmy i TV – w Velivo", "movies and TV – in Velivo" },

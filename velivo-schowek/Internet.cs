@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -25,7 +26,8 @@ namespace VelivoSchowek
         internal static string Dom { get { var d = Czysty(Ustawienia.Get_("dom")); return string.IsNullOrEmpty(d) ? Czysty(Velivo.VelivoWspolne.Get("Dom")) ?? "" : d; } set { var c = Czysty(value) ?? ""; Ustawienia.Put("dom", c); if (c.Length > 0) Velivo.VelivoWspolne.Put("Dom", c); } }
         // 🤝 wejście przez port serwera Velivo na tym komputerze (sprawdzone połączeniem): bez własnego portu w routerze
         internal static volatile bool PrzezVelivo;
-        static string HostDomu => Dom.Length > 0 ? Dom : IpZew ?? Velivo.VelivoWspolne.Get("IpDomu");
+        static string IpDomu => IpZew ?? Velivo.VelivoWspolne.Get("IpDomuBezVpn") ?? Velivo.VelivoWspolne.Get("IpDomu");   // prawdziwy adres domu, także przy włączonym VPN
+        static IEnumerable<string> HostyDomu => new[] { Dom, IpDomu }.Where(x => !string.IsNullOrEmpty(x)).Distinct();
         // nazwa domu z wpisu: bez http://, ścieżki i portu (port dokłada program); null = to nie jest nazwa ani adres
         internal static string Czysty(string v)
         {
@@ -33,58 +35,57 @@ namespace VelivoSchowek
             v = Regex.Replace(v, @"^[a-z]+://", ""); int i = v.IndexOf('/'); if (i >= 0) v = v.Substring(0, i); i = v.IndexOf(':'); if (i >= 0) v = v.Substring(0, i);
             return v.Length < 120 && Regex.IsMatch(v, @"^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$") ? v : null;
         }
-        // ✅ sprawdzenie słowami: czy nazwa istnieje, czy wskazuje na dom i czy przez nią (z internetu) dochodzi się do TEGO komputera
+        // ✅ sprawdzenie słowami: działa albo nie działa i jedna rzecz do zrobienia
         internal static (bool ok, string tekst) Sprawdz(string wpis)
         {
-            if (SprawdzVelivo()) return (true, Tr("✅ Działa przez port serwera Velivo – ") + HostDomu + ":" + Velivo.VelivoWspolne.SerwerPort() + Tr(" prowadzi z internetu do tego komputera (sprawdzone połączeniem). Własny port w routerze niepotrzebny."));
-            var w = SprawdzWprost(wpis); if (w.ok) return w;
-            if (Posrednik() is string pn) return (true, Tr("✅ Działa przez ") + pn + Tr(" – z internetu dochodzi się do tego komputera przez ") + pn + Tr(" (sprawdzone połączeniem). Własny port w routerze niepotrzebny."));
-            return (false, w.tekst + Czemu());
+            if (SprawdzVelivo()) return (true, Tr("✅ Działa przez serwer Velivo Komunikator na tym komputerze. W routerze i tutaj nic nie trzeba ustawiać.") + ZlaNazwa());
+            if (Posrednik() is string pn) return (true, Tr("✅ Działa przez ") + pn + Tr(". W routerze i tutaj nic nie trzeba ustawiać.") + ZlaNazwa());
+            var w = SprawdzWprost(wpis); return w.ok || w.tekst != null ? w : (false, Czemu() + ZlaNazwa());
         }
-        // dlaczego nie zadziałały drogi automatyczne - słowami, z tym, co zrobić
+        // dlaczego nie działa - jeden powód i jedna rzecz do zrobienia (szczegóły techniczne w dzienniku)
         static string Czemu()
         {
-            var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
-            l.Add(vp == 0 ? Tr("Velivo na tym komputerze nie podało sprawdzonego portu serwera – zaktualizuj Velivo i w oknie 🌍 Rozmowy poza domem kliknij „Zapisz i sprawdź”") : Tr("port serwera Velivo ") + vp + Tr(" nie przekazał połączenia – zaktualizuj Velivo na tym komputerze"));
-            var stare = Siec.Stare.Select(u => u.Nazwa).ToList(); var zPortem = Siec.Urzadzenia.Values.Where(x => (DateTime.UtcNow - x.Lan).TotalSeconds < 50 && x.Adresy.Count > 0).Select(x => x.Nazwa).ToList();
-            l.Add(stare.Count > 0 ? Tr("przez ") + string.Join(", ", stare) + Tr(" się nie da – ma starszą wersję Schowka, zaktualizuj") : zPortem.Count > 0 ? Tr("przez ") + string.Join(", ", zPortem) + Tr(" nie przeszło – zaktualizuj tam Schowek") : Tr("żaden mój komputer w domu nie ma otwartego portu"));
-            return Tr("\nDrogi automatyczne: ") + string.Join("; ", l) + ".";
+            int vp = Velivo.VelivoWspolne.SerwerPort(); var stare = Siec.Stare.Select(u => u.Nazwa).ToList();
+            if (vp > 0) return serwerTu ? Tr("⚠ Serwer Velivo Komunikator działa, ale nie ma jeszcze potwierdzenia, że widać go z internetu. Powód jest w Komunikatorze: 🌍 Rozmowy poza domem.")
+                : Tr("⚠ Serwer Velivo Komunikator na tym komputerze nie odpowiada – uruchom Komunikator albo zainstaluj jego najnowszą wersję.");
+            if (stare.Count > 0) return Tr("⚠ Zaktualizuj Velivo Schowek na: ") + string.Join(", ", stare) + ".";
+            return Tr("⚠ Włącz serwer w Velivo Komunikator (🌍 Rozmowy poza domem) na jednym komputerze w domu – Schowek sam przez niego przejdzie. Bez Komunikatora: w routerze włącz UPnP albo przekieruj TCP ") + Pref() + " → " + Lokalny() + ":" + Siec.Port + ".";
         }
+        // nazwa domu wskazuje gdzie indziej niż dom (np. program No-IP wysłał adres VPN) - komputery i telefony znają też sam adres IP, więc to tylko uwaga
+        static string ZlaNazwa()
+        {
+            if (Dom.Length == 0 || !IPAddress.TryParse(IpDomu ?? "", out var ip)) return "";
+            try { var a = Dns.GetHostAddresses(Dom).Where(x => x.AddressFamily == AddressFamily.InterNetwork).ToList(); return a.Count == 0 || a.Contains(ip) ? "" : Tr("\nUwaga: nazwa domu wskazuje na inny adres niż Twój dom – popraw ją w No-IP (program No-IP mógł wysłać adres VPN)."); } catch (Exception) { return ""; }
+        }
+        // własny port Schowka (UPnP albo przekierowanie ręczne); tekst null - nie działa, powód podaje Czemu()
         static (bool ok, string tekst) SprawdzWprost(string wpis)
         {
             var dom = Czysty(wpis);
             if (dom == null) return (false, "❌ „" + wpis + Tr("” to nie jest nazwa domu – wpisz samą nazwę, np. mojdom.ddns.net (bez http:// i bez portu)."));
             int p = Port > 0 ? Port : int.Parse(Pref());
-            if (dom.Length == 0) return (Otwarty, Otwarty ? Tr("✅ Działa bez nazwy – adres IP domu ") + IpZew + ":" + p : Tr("Puste – wpisz nazwę domu (np. z No-IP), żeby sprawdzić."));
+            if (dom.Length == 0) return (Otwarty, Otwarty ? Tr("✅ Działa bez nazwy – adres IP domu ") + IpZew + ":" + p : null);
             IPAddress[] ips; try { ips = Dns.GetHostAddresses(dom).Where(a => a.AddressFamily == AddressFamily.InterNetwork).ToArray(); } catch (Exception) { ips = new IPAddress[0]; }
             if (ips.Length == 0) return (false, Tr("❌ Nazwa „") + dom + Tr("” nie istnieje w internecie – sprawdź pisownię (np. mojdom.ddns.net)."));
-            string ostrz = IpZew != null && !ips.Any(a => a.ToString() == IpZew) ? Tr(" Uwaga: nazwa wskazuje na ") + ips[0] + Tr(", a router podaje adres domu ") + IpZew + Tr(" – zaktualizuj No-IP.") : "";
             try
             {
                 using (var c = Polacz(dom + ":" + p, 6000))
                 {
                     var s = c.GetStream(); Siec.WyslijJson(s, Siec.Zapytanie("ping")); var r = Siec.OdbierzJson(s);
-                    if (r["id"] as string == Siec.MojeId) { Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString()); return (true, Tr("✅ Działa – ") + dom + ":" + p + Tr(" prowadzi z internetu do tego komputera.") + ostrz); }
-                    var kto = Siec.Urzadzenia.TryGetValue(r["id"] as string ?? "", out var u) ? u.Nazwa : Tr("inny komputer");
+                    if (r["id"] as string == Siec.MojeId) { Port = p; Otwarty = true; Ustawienia.Put("port-internet", p.ToString()); return (true, Tr("✅ Działa – ") + dom + ":" + p + Tr(" prowadzi z internetu do tego komputera.") + ZlaNazwa()); }
+                    // ten port ma już inny mój komputer - ten dostaje następny wolny
                     var z = Zajete(); z.Add(p); int wolny = Enumerable.Range(PortOd, PortDo - PortOd + 1).FirstOrDefault(x => !z.Contains(x));
-                    if (wolny > 0 && Port == 0) { Ustawienia.Put("port-internet", wolny.ToString()); return (false, Tr("⚠ Port ") + p + Tr(" ma już ") + kto + Tr(" (to dobrze – każdy komputer ma własny). Ten komputer dostaje port ") + wolny + Tr(": ustaw w routerze przekierowanie TCP ") + wolny + " → " + Lokalny() + ":" + Siec.Port + Tr(" (albo włącz UPnP) i kliknij „Zapisz i sprawdź” jeszcze raz.") + ostrz); }
-                    return (false, "⚠ " + dom + ":" + p + Tr(" prowadzi do ") + kto + Tr(", nie do tego komputera – ustaw w routerze przekierowanie TCP ") + p + " → " + Lokalny() + ":" + Siec.Port + "." + ostrz);
+                    if (wolny > 0 && Port == 0) Ustawienia.Put("port-internet", wolny.ToString());
                 }
             }
-            catch (Exception)
-            {
-                // port otwarty (ktoś przyjął połączenie), ale to nie ten komputer z nowym Schowkiem - inny komputer w domu albo starsza wersja
-                bool otwarty = false; try { using (var t = new TcpClient()) { var ar = t.BeginConnect(dom, p, null, null); otwarty = ar.AsyncWaitHandle.WaitOne(5000) && t.Connected; } } catch (Exception) { }
-                if (otwarty) return (false, Tr("⚠ Port ") + p + Tr(" jest otwarty, ale prowadzi do innego komputera albo do starszej wersji Schowka – w routerze przekierowanie TCP ") + p + Tr(" ma wskazywać ten komputer: ") + Lokalny() + ":" + Siec.Port + Tr(" (sprawdź adres i port wewnętrzny).") + ostrz);
-                return (false, Tr("❌ Nazwa wskazuje na ") + ips[0] + Tr(", ale port ") + p + Tr(" nie prowadzi do tego komputera – ") + (Otwarty ? Tr("router może nie wpuszczać z domu na własny adres; sprawdź z telefonu na danych komórkowych.") : Tr("ustaw w routerze przekierowanie TCP ") + p + " → " + Lokalny() + ":" + Siec.Port + Tr(" (albo włącz UPnP).")) + ostrz);
-            }
+            catch (Exception ex) { Log.Pisz("port " + p + ": " + ex.Message); }
+            return (false, null);
         }
 
         // moje adresy z internetu (do „jestem”) – tylko gdy port w routerze działa
         internal static List<string> MojeAdresy()
         {
             var l = new List<string>(); int vp = Velivo.VelivoWspolne.SerwerPort();
-            if (PrzezVelivo && vp > 0) { if (Dom.Length > 0) l.Add("v@" + Dom + ":" + vp); var ip = IpZew ?? Velivo.VelivoWspolne.Get("IpDomu"); if (ip != null) l.Add("v@" + ip + ":" + vp); }
+            if (PrzezVelivo && vp > 0) { l.AddRange(HostyDomu.Select(h => "v@" + h + ":" + vp)); }
             if (!Otwarty || Port == 0) return l;
             if (IpZew != null) l.Add(IpZew + ":" + Port);
             if (Dom.Length > 0) l.Add(Dom + ":" + Port);
@@ -93,7 +94,7 @@ namespace VelivoSchowek
         internal static void Start()
         {
             Wczytaj();
-            var zmianaSieci = new AutoResetEvent(false); System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (o, e) => { Otwarty = false; zmianaSieci.Set(); };   // inna sieć (laptop wyszedł z domu) - stary adres już nie mój
+            var zmianaSieci = new AutoResetEvent(false); System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (o, e) => { Otwarty = PrzezVelivo = false; siecOd = DateTime.UtcNow; zmianaSieci.Set(); };   // inna sieć (laptop wyszedł z domu) - stary adres już nie mój
             new Thread(() => { while (true) { try { Router(); } catch (Exception ex) { Otwarty = false; Stan = Tr("nie udało się sprawdzić routera (") + ex.Message + ")"; Log.Pisz("router: " + ex.Message); } zmianaSieci.WaitOne(TimeSpan.FromMinutes(Otwarty || PrzezVelivo || Posrednio != null ? 10 : 1)); Thread.Sleep(3000); } }) { IsBackground = true, Name = "Schowek router" }.Start();
             new Thread(() => { while (true) { try { Zdalne(); } catch (Exception ex) { Log.Pisz("internet: " + ex.Message); } Thread.Sleep(15000); } }) { IsBackground = true, Name = "Schowek internet" }.Start();
             new Thread(() => { while (true) { try { Zwrotne(); } catch (Exception) { } Thread.Sleep(2000); } }) { IsBackground = true, Name = "Schowek zwrotne" }.Start();
@@ -298,8 +299,8 @@ namespace VelivoSchowek
         // kolejność (wszystko samo): 1) własny port Schowka przez UPnP, 2) port serwera Velivo na tym komputerze, 3) mój komputer w domu z portem (tunel)
         static bool Zapas()
         {
-            if (SprawdzVelivo()) { Stan = Tr("✅ dostępny z internetu przez port serwera Velivo (") + HostDomu + ":" + Velivo.VelivoWspolne.SerwerPort() + Tr(") – sprawdzone połączeniem"); return true; }
-            if (Posrednik() is string pn) { Stan = Tr("✅ dostępny z internetu przez ") + pn + Tr(" (sprawdzone połączeniem) – ten komputer nie potrzebuje własnego portu"); return true; }
+            if (SprawdzVelivo()) { Stan = Tr("✅ działa – przez serwer Velivo Komunikator"); return true; }
+            if (Posrednik() is string pn) { Stan = Tr("✅ działa – przez ") + pn; return true; }
             return false;
         }
         static void Router()
@@ -308,9 +309,9 @@ namespace VelivoSchowek
             if (location == null)
             {   // router nie odpowiada na UPnP: przekierowanie ręczne - sprawdzam przez nazwę domu
                 Otwarty = false;
-                if (Dom.Length > 0) { var (ok, t) = SprawdzWprost(Dom); if (ok) { Stan = "✅ " + t.Replace("✅ ", "") + Tr(" (przekierowanie w routerze)"); return; } }
                 if (Zapas()) return;
-                Stan = Tr("⚠ brak drogi z internetu – ") + (Velivo.VelivoWspolne.SerwerPort() == 0 ? Tr("zaktualizuj Velivo na tym komputerze (Schowek wejdzie przez port serwera Velivo, który już działa)") : Tr("port serwera Velivo nie przekazał – zaktualizuj Velivo")) + Tr("; router nie odpowiada na UPnP (pytałem: ") + pytano + ")"; Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
+                if (Dom.Length > 0) { var (ok, t) = SprawdzWprost(Dom); if (ok) { Stan = "✅ " + t.Replace("✅ ", "") + Tr(" (przekierowanie w routerze)"); return; } }
+                Stan = Czemu(); Log.Pisz("UPnP: brak odpowiedzi; " + pytano); return;
             }
             string desc; using (var wc = new WebClient()) desc = wc.DownloadString(location);
             string svc = null, ctrl = null;
@@ -319,7 +320,7 @@ namespace VelivoSchowek
                 var st = Regex.Match(s.Value, @"<serviceType>(.*?)</serviceType>").Groups[1].Value.Trim();
                 if (st.Contains("WANIPConnection") || st.Contains("WANPPPConnection")) { svc = st; ctrl = Regex.Match(s.Value, @"<controlURL>(.*?)</controlURL>").Groups[1].Value.Trim(); break; }
             }
-            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; if (Zapas()) return; Stan = Tr("router nie pozwala otwierać portów (UPnP) – ustaw przekierowanie TCP ") + Pref() + " → " + Lokalny() + ":" + Siec.Port; Log.Pisz("UPnP: opis " + location + " bez WANIPConnection"); return; }
+            if (svc == null || string.IsNullOrEmpty(ctrl)) { Otwarty = false; if (Zapas()) return; Stan = Czemu(); Log.Pisz("UPnP: opis " + location + " bez WANIPConnection"); return; }
             var url = new Uri(new Uri(location), ctrl);
             (int, string) Soap(string a, string args)
             {
@@ -351,15 +352,20 @@ namespace VelivoSchowek
                 return;
             }
             Otwarty = false; if (Zapas()) return;
-            Otwarty = false; Stan = Tr("router nie otworzył portu (41941–41949 zajęte?) – ustaw przekierowanie TCP ") + Pref() + " → " + local + ":" + Siec.Port; Log.Pisz("UPnP: AddPortMapping nie przeszło na 41941–41949 (" + url + ")");
+            Stan = Czemu(); Log.Pisz("UPnP: AddPortMapping nie przeszło na 41941–41949 (" + url + ")");
         }
-        // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
-        // ✅ z internetu przez port serwera Velivo do Schowka na tym komputerze - sprawdzone połączeniem (odpowiada moje id)
+        // ✅ z internetu przez serwer Velivo Komunikator do Schowka na tym komputerze. Dwa dowody razem: Komunikator potwierdził port z internetu
+        // w tej sieci (od ostatniej zmiany sieci) i jego serwer przekazuje do mnie (127.0.0.1) - bez zawracania ruchu przez router i bez wpływu VPN;
+        // bez świeżego potwierdzenia - prawdziwe połączenie na adres domu (nazwa i sam adres IP)
+        static volatile bool serwerTu; static DateTime siecOd = DateTime.UtcNow - TimeSpan.FromSeconds(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         internal static bool SprawdzVelivo()
         {
-            int vp = Velivo.VelivoWspolne.SerwerPort(); var h = HostDomu;
-            return PrzezVelivo = vp > 0 && !string.IsNullOrEmpty(h) && PingAdr("v@" + h + ":" + vp) == Siec.MojeId;
+            int vp = Velivo.VelivoWspolne.SerwerPort(); if (vp == 0) return serwerTu = PrzezVelivo = false;
+            serwerTu = PingAdr("v@127.0.0.1:" + vp) == Siec.MojeId;
+            bool swiezy = long.TryParse(Velivo.VelivoWspolne.Get("SerwerPortOd"), out var od) && od > siecOd.Ticks;
+            return PrzezVelivo = serwerTu && (swiezy || HostyDomu.Any(h => PingAdr("v@" + h + ":" + vp) == Siec.MojeId));
         }
+        // UPnP: pytanie przez każdą kartę sieciową, o kilka rodzajów routera, także wprost do bramy (część routerów nie odpowiada na rozgłoszenie)
         static string pytano = "";   // przez które karty i do której bramy szło pytanie UPnP (do napisu, gdy router nie odpowie)
         static string Znajdz()
         {
@@ -380,6 +386,7 @@ namespace VelivoSchowek
                     try
                     {
                         var u = new UdpClient(new IPEndPoint(ja, 0)); klienci.Add(u);
+                        u.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, ja.GetAddressBytes());   // pytanie do routera tą kartą, nie tunelem VPN
                         foreach (var s in st)
                         {
                             var req = Encoding.ASCII.GetBytes("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + s + "\r\n\r\n");
@@ -427,6 +434,16 @@ namespace VelivoSchowek
             foreach (var u in Siec.Urzadzenia.Values.Where(x => x.Id != Siec.MojeId)) foreach (var a in u.Adresy) { int i = a.LastIndexOf(':'); if (i > 0 && int.TryParse(a.Substring(i + 1), out var p)) z.Add(p); }
             return z;
         }
-        static string Lokalny() { try { using (var u = new UdpClient(AddressFamily.InterNetwork)) { u.Connect("192.0.2.1", 9); return ((IPEndPoint)u.Client.LocalEndPoint).Address.ToString(); } } catch (Exception) { return Tr("ten komputer"); } }
+// adres tego komputera w sieci domowej: karta z bramą (router); tunel VPN bramy nie ma - wcześniej przy VPN był tu adres tunelu (172.16.0.2)
+        static string Lokalny()
+        {
+            try
+            {
+                return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    .Select(n => n.GetIPProperties()).Where(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
+                    .SelectMany(p => p.UnicastAddresses).Select(a => a.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)?.ToString() ?? Tr("ten komputer");
+            }
+            catch (Exception) { return Tr("ten komputer"); }
+        }
     }
 }

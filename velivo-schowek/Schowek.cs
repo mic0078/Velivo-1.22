@@ -144,7 +144,6 @@ namespace VelivoSchowek
         internal static bool Wspolny { get => Get("wspolny", "1") == "1"; set => Put("wspolny", value ? "1" : "0"); }
         internal static bool OdRazu { get => Get("odrazu", "1") == "1"; set => Put("odrazu", value ? "1" : "0"); }
         internal static bool Obrazy { get => Get("obrazy", "1") == "1"; set => Put("obrazy", value ? "1" : "0"); }
-        internal static bool Zminimalizowany { get => Get("zminimalizowany", "1") == "1"; set => Put("zminimalizowany", value ? "1" : "0"); }
         internal static bool Dymki { get => Get("dymki", "1") == "1"; set => Put("dymki", value ? "1" : "0"); }
         internal static string Id { get { var i = Get("id", null); if (i == null) { i = Guid.NewGuid().ToString("N"); Put("id", i); } return i; } }
     }

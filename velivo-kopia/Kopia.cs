@@ -26,7 +26,7 @@ namespace VelivoKopia
             {
                 if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\Velivo.Kopia.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie (skrót) - pokaż okno działającego
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--zasobnik"));
+                var o = new Okno(args.Contains("--zasobnik") && StartZWindows.Zminimalizowany("VelivoKopia"));
                 app.Startup += (s, e) => o.Start();
                 app.Run();
             }
@@ -158,6 +158,7 @@ namespace VelivoKopia
             m.Items.Add(Tr("💾 Otwórz Velivo Kopia"), null, (s, e) => Pokaz());
             m.Items.Add(Tr("＋ Zrób kopię teraz"), null, (s, e) => Zrob("auto", false));
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); m.Opening += (s, e) => mini.Checked = StartZWindows.Zminimalizowany("VelivoKopia"); mini.Click += (s, e) => StartZWindows.UstawZminimalizowany("VelivoKopia", !StartZWindows.Zminimalizowany("VelivoKopia")); m.Items.Add(mini);
             m.Items.Add(Tr("✕ Zamknij Velivo Kopia"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Application.Current.Shutdown(); });
             tray.ContextMenuStrip = m;
             CentrumZasobnik.Podlacz(tray);

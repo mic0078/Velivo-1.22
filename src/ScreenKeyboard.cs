@@ -286,6 +286,9 @@ namespace Velivo
                     menu.Opening += (s, e) => auto.Checked = ReadAutostart() >= 0;
                     auto.Click += (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => WriteAutostart(auto.Checked, 10)));
                     menu.Items.Add(auto);
+                    var mini = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj zminimalizowany"));
+                    menu.Opening += (s, e) => mini.Checked = AutoMini; mini.Click += (s, e) => AutoMini = !AutoMini;
+                    menu.Items.Add(mini);
                     menu.Items.Add(L.T("✕ Zamknij ") + "Velivo Klawiatura", null, (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(() => { CloseKeyboardFully(); (Application.Current?.MainWindow as MainWindow)?.ExitFromTray(); })));
                 }
                 else menu.Items.Add(L.T("✕ Zamknij klawiaturę"), null, (s, e) => Application.Current?.Dispatcher.BeginInvoke(new Action(CloseKeyboardFully)));

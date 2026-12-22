@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "Kopię robi i przywraca Velivo, a nie znalazłem go na tym komputerze (pełne Velivo, Przeglądarka, Odtwarzacz albo Klawiatura). Zainstaluj najpierw pakiet Velivo.", "Backups are made and restored by Velivo, which I couldn't find on this computer (full Velivo, Browser, Player or Keyboard). Install the Velivo package first." },
             { "Nie udało się uruchomić ", "Could not start " },
             { "nie zainstalowany", "not installed" },

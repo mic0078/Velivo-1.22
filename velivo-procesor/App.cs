@@ -51,7 +51,7 @@ namespace VelivoProcesor
             {
                 if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoProcesor.Pokaz")) ev.Set(); } catch (Exception) { } return; }
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--zasobnik"));
+                var o = new Okno(args.Contains("--zasobnik") && Velivo.StartZWindows.Zminimalizowany("VelivoProcesor"));
                 app.Startup += (s, e) => o.Start();
                 app.Run();
             }
@@ -251,6 +251,7 @@ namespace VelivoProcesor
             m.Items.Add(puIt);
             m.Items.Add(Tr("🪟 Otwórz okno"), null, (a, e) => Pokaz());
             m.Items.Add(Tr("🤖 Jak myśli AI"), null, (a, e) => OknoAi());
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); m.Opening += (s, e) => mini.Checked = Velivo.StartZWindows.Zminimalizowany("VelivoProcesor"); mini.Click += (s, e) => Velivo.StartZWindows.UstawZminimalizowany("VelivoProcesor", !Velivo.StartZWindows.Zminimalizowany("VelivoProcesor")); m.Items.Add(mini);
             m.Items.Add(Tr("↺ Przywróć ustawienia domyślne Windows"), null, (a, e) => Domyslne());
             m.Items.Add(Tr("✕ Zamknij Velivo Procesor (ustawienia Windows wracają)"), null, (a, e) => Koniec(true));
             m.Opening += (a, e) =>

@@ -708,6 +708,8 @@ namespace Velivo
             autoDelay.IsEnabled = autoBox.IsChecked == true;
             autoBox.Click += (a0, b0) => autoDelay.IsEnabled = autoBox.IsChecked == true;
             root.Children.Add(autoDelay);
+            var miniBox = Check(L.T("Uruchamiaj zminimalizowany"), L.T("Przy starcie Windows bez okna – tylko ikona przy zegarze."), AutoMini);
+            root.Children.Add(miniBox);
             var audioOut = SmallButton(L.T("🔊 Mikser głośności Windows…"), OpenAppAudioSettings);
             audioOut.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(audioOut);
@@ -1022,6 +1024,7 @@ namespace Velivo
                 s.StayInTray = trayBox.IsChecked == true; UpdateTrayFromSettings();
                 int autoNew = autoBox.IsChecked == true ? AutostartDelays[Math.Max(0, autoDelay.SelectedIndex)] : -1;
                 if (autoNew != ReadAutostart()) WriteAutostart(autoNew >= 0, Math.Max(0, autoNew));
+                AutoMini = miniBox.IsChecked == true;
                 var newOut = (string)((ComboBoxItem)outBox.SelectedItem).Tag ?? "";
                 if (newOut != (s.AudioOut ?? "")) { s.AudioOut = newOut; RouteVelivoAudio(newOut); _audioRoutedTo = newOut; }
                 s.AntiPhishing = phishBox.IsChecked == true; s.HttpsFirst = httpsBox.IsChecked == true; s.SafePayments = payBox.IsChecked == true;

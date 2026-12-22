@@ -270,6 +270,7 @@ namespace VelivoCentrum
             tm.Items.Add(Tr("Pokaż programy Velivo"), null, (s, e) => ShowList());
             var auto = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { CheckOnClick = true };
             tm.Opening += (s, e) => auto.Checked = AutoOn(); auto.Click += (s, e) => SetAuto(auto.Checked); tm.Items.Add(auto);
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); tm.Opening += (s, e) => mini.Checked = global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum"); mini.Click += (s, e) => global::Velivo.StartZWindows.UstawZminimalizowany("VelivoCentrum", !global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum")); tm.Items.Add(mini);
             tm.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             tm.Items.Add(Tr("Zakończ Velivo Centrum (ikony programów wrócą)"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Application.Current.Shutdown(); });
             tray.ContextMenuStrip = tm;
@@ -291,6 +292,7 @@ namespace VelivoCentrum
             };
             tray.BalloonTipClicked += (s, e) => Prywatnosc();
             tp.Start();
+            if (Environment.GetCommandLineArgs().Contains("--zasobnik") && !global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum")) ShowList();
         }
         // 🟢 ikona przy zegarze (makieta-centrum-ikona.html, wariant D): zielona kropka = działa co najmniej jeden program Velivo, miga = trwa praca (kopia)
         System.Drawing.Icon ikBaza, ikKropka, ikKropkaSlaba; int ikTick, ikStan = -1; bool ikMig;
@@ -326,7 +328,7 @@ namespace VelivoCentrum
             tray.Text = ikStan == 2 ? Tr("Velivo – trwa kopia danych") : ikStan == 1 ? Tr("Velivo – programy działają (zielona kropka)") : Tr("Velivo – wszystkie programy");
         }
         static bool AutoOn() => global::Velivo.StartZWindows.Wlaczony("VelivoCentrum");
-        static void SetAuto(bool on) => global::Velivo.StartZWindows.Ustaw("VelivoCentrum", on ? "\"" + ExePath + "\"" : null);
+        static void SetAuto(bool on) => global::Velivo.StartZWindows.Ustaw("VelivoCentrum", on ? "\"" + ExePath + "\" --zasobnik" : null);
     }
 
     // dwa przyciski po równo (bez UniformGrid z zależnościami)

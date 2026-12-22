@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "🖥 Ikony pulpitu", "🖥 Desktop icons" },
             { "Położenie i wielkość ikon na pulpicie – zapis co 10 minut (gdy się zmienią) i przywrócenie po bałaganie, np. po awarii karty graficznej", "Position and size of desktop icons – saved every 10 minutes (when they change) and restored after a mess, e.g. after a graphics driver crash" },
             { "📌 Zapamiętaj układ teraz", "📌 Save layout now" },

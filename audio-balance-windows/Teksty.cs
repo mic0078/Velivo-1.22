@@ -11,6 +11,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { " · filtr: ", " · filter: " },
 
 

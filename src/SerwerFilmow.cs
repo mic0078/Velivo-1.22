@@ -689,6 +689,8 @@ namespace Velivo
                 jf.Click += (o, a) => { SetPref("serwer-jellyfin", jf.IsChecked ? "1" : "0"); _sharedCache = null; }; cm.Items.Add(jf);
                 var auto = new MenuItem { Header = L.T("Uruchamiaj z Windows"), IsCheckable = true, IsChecked = ReadAutostart() >= 0 };
                 auto.Click += (o, a) => WriteAutostart(auto.IsChecked, 30); cm.Items.Add(auto);
+                var mini = new MenuItem { Header = L.T("Uruchamiaj zminimalizowany"), IsCheckable = true, IsChecked = AutoMini };
+                mini.Click += (o, a) => AutoMini = mini.IsChecked; cm.Items.Add(mini);
                 cm.IsOpen = true;
             };
             Action odsw = () =>

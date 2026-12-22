@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "✅ Blokada Velivo Privacy zdjęta – internet działa bez Kill Switcha. Włączysz go znowu w oknie programu.", "✅ Velivo Privacy block removed – the internet works without the Kill Switch. You can turn it on again in the program window." },
             { "Blokady nie zdjęto – Windows nie dostał zgody administratora.", "Block not removed – Windows did not get administrator consent." },
             { "❌ Nie udało się zdjąć blokady (kod ", "❌ Could not remove the block (code " },

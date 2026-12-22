@@ -26,7 +26,7 @@ namespace VelivoAsystent
                 if (!pierwszy) { Pokaz(); return; }   // drugi start (skrót) - pokaż okno działającego
                 Jezyk.Ustal();
                 var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart"));
+                app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart") && Velivo.StartZWindows.Zminimalizowany(RunNazwa));
                 app.Run();
             }
         }
@@ -91,6 +91,7 @@ namespace VelivoAsystent
             var auto = new System.Windows.Forms.ToolStripMenuItem((Velivo.StartZWindows.Wlaczony(RunNazwa) ? "✓  " : "      ") + T("Uruchamiaj z Windows"));
             auto.Click += (s, e) => { PrzelaczAutostart(); Napisy(); };
             menu.Items.Add(auto);
+            bool zMini = Velivo.StartZWindows.Zminimalizowany(RunNazwa); menu.Items.Add((zMini ? "✓  " : "      ") + T("Uruchamiaj zminimalizowany"), null, (s, e) => { Velivo.StartZWindows.UstawZminimalizowany(RunNazwa, !zMini); Napisy(); });
             menu.Items.Add((Mowa.WTle ? "🔇  " + T("Nie słuchaj słowa „Velivo”") : "🎤  " + T("Słuchaj słowa „Velivo”")), null, (s, e) => { Mowa.UstawWTle(!Mowa.WTle); Napisy(); PokazStan(); });   // wyciszenie: ikona skreślona, mikrofon zamknięty (Spacja dalej działa)
             menu.Items.Add(T("Język") + ": " + (En ? "English → Polski" : "Polski → English"), null, (s, e) => ZmienJezyk());
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());

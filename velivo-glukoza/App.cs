@@ -25,7 +25,7 @@ namespace VelivoGlukoza
             Velivo.Jezyk.EnG = Dane.Get("jezyk") == "en" || (Dane.Get("jezyk") == null && Velivo.Jezyk.En);
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (s, e) => { Dane.Log("błąd: " + e.Exception); e.Handled = true; };
-            app.Startup += (s, e) => app.Start(Array.Exists(args, a => a == "--autostart") || Velivo.StartZWindows.ZAutostartu());   // ze sklepu: start z Windows przez zadanie pakietu
+            app.Startup += (s, e) => app.Start((Array.Exists(args, a => a == "--autostart") || Velivo.StartZWindows.ZAutostartu()) && Velivo.StartZWindows.Zminimalizowany("VelivoGlukoza"));   // ze sklepu: start z Windows przez zadanie pakietu
             app.Run();
         }
 
@@ -168,8 +168,10 @@ namespace VelivoGlukoza
             void AutoTekst() => auto.Text = (Velivo.StartZWindows.Wlaczony("VelivoGlukoza") ? "✓  " : "      ") + T("Uruchamiaj z Windows");   // ✓ w tekście - menu bez marginesu nie rysuje znacznika; stan zawsze odczytany z Windows
             AutoTekst();
             auto.Click += (s, e) => { Velivo.StartZWindows.Ustaw("VelivoGlukoza", Velivo.StartZWindows.Wlaczony("VelivoGlukoza") ? null : "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --autostart"); AutoTekst(); };
-            m.Opening += (s, e) => AutoTekst();
-            m.Items.Add(auto);
+            var mini = new System.Windows.Forms.ToolStripMenuItem(); void MiniTekst() => mini.Text = (Velivo.StartZWindows.Zminimalizowany("VelivoGlukoza") ? "✓  " : "      ") + T("Uruchamiaj zminimalizowany"); MiniTekst();
+            mini.Click += (s, e) => { Velivo.StartZWindows.UstawZminimalizowany("VelivoGlukoza", !Velivo.StartZWindows.Zminimalizowany("VelivoGlukoza")); MiniTekst(); };
+            m.Opening += (s, e) => { AutoTekst(); MiniTekst(); };
+            m.Items.Add(auto); m.Items.Add(mini);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             m.Items.Add(T("✕ Zamknij Velivo Glucose Monitor"), null, (s, e) => { tray.Visible = false; Shutdown(); });
             tray.ContextMenuStrip = m;

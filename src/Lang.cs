@@ -2971,6 +2971,8 @@ namespace Velivo
             { "✕ Zamknij ", "✕ Close " },
             { "Kanapa jest w programie Velivo Odtwarzacz – zainstaluj go, a otworzy się stąd.", "The Couch is in the Velivo Player program – install it and it will open from here." },
             { "Uruchamiaj z Windows", "Start with Windows" },
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
+            { "Przy starcie Windows bez okna – tylko ikona przy zegarze.", "No window when Windows starts – only the icon by the clock." },
             { "Velivo – synchronizacja…", "Velivo – syncing…" },
             { "Wygląd czytnika", "Reader look" },
             { "☀ Jasny", "☀ Light" },

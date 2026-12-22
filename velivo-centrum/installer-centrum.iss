@@ -77,7 +77,7 @@ Name: "{autoprograms}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Pa
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoCentrum"; ValueData: """{app}\VelivoCentrum.exe"""; Tasks: autostart; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoCentrum"; ValueData: """{app}\VelivoCentrum.exe"" --zasobnik"; Tasks: autostart; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "VelivoCentrum"; Flags: uninsdeletevalue
 
 [Run]

@@ -38,7 +38,7 @@ namespace Velivo
             { "🗑 Kosz (usunięte i poprzednie wersje – 30 dni)", "🗑 Bin (deleted and previous versions – 30 days)" },
             { "Uruchamiaj z Windows", "Start with Windows" },
             { "Uruchamiaj zminimalizowany", "Start minimized" },
-            { "Po uruchomieniu bez okna – tylko ikona przy zegarze. Okno otworzysz kliknięciem ikony.", "Starts without a window – only the icon by the clock. Click the icon to open the window." },
+            { "Przy starcie Windows bez okna – tylko ikona przy zegarze.", "No window when Windows starts – only the icon by the clock." },
             { "✕ Zamknij Velivo Schowek", "✕ Close Velivo Clipboard" },
             { "▶ Wznów synchronizację", "▶ Resume sync" },
             { "📋 Velivo Schowek – moje komputery razem", "📋 Velivo Clipboard – my computers together" },

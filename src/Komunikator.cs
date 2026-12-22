@@ -3456,6 +3456,7 @@ namespace Velivo
                 menu.Opening += (s, e) => auto.Checked = KomAutoStart;
                 auto.Click += (s, e) => KomAutoStart = !KomAutoStart;
                 menu.Items.Add(auto);
+                var mini = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj zminimalizowany")); menu.Opening += (s, e) => mini.Checked = StartZWindows.Zminimalizowany("Velivo Komunikator"); mini.Click += (s, e) => StartZWindows.UstawZminimalizowany("Velivo Komunikator", !StartZWindows.Zminimalizowany("Velivo Komunikator")); menu.Items.Add(mini);
             }
             menu.Items.Add(L.T("✕ Zamknij ") + (KomSamodzielny ? "Velivo Komunikator" : "Velivo"), null, (s, e) => Dispatcher.Invoke(ExitFromTray));
             _komTray.ContextMenuStrip = menu; CentrumZasobnik.Podlacz(_komTray, false);   // 🧩 menu z Velivo Centrum (ikona zostaje - powiadomienia)

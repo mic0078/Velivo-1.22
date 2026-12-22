@@ -871,6 +871,7 @@ namespace Velivo
             m.Items.Add(L.T("📌 Widżet na pulpicie (wł./wył.)"), null, (s, e) => win.Dispatcher.Invoke(widget.Toggle));
             var zm = new System.Windows.Forms.ToolStripMenuItem(L.T("⏸ Bez przetwarzania"), null, (s, e) => win.Dispatcher.Invoke(() => Przetwarzanie(BezZmian)));
             m.Items.Add(zm); m.Opening += (s, e) => zm.Checked = BezZmian;   // ✓ gdy dźwięk Windows gra bez zmian
+            var mini = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj zminimalizowany")); m.Opening += (s, e) => mini.Checked = StartZWindows.Zminimalizowany("VelivoAudioBalance"); mini.Click += (s, e) => StartZWindows.UstawZminimalizowany("VelivoAudioBalance", !StartZWindows.Zminimalizowany("VelivoAudioBalance")); m.Items.Add(mini);
             m.Items.Add(L.T("✕ Zamknij ") + "Velivo Audio Balance", null, (s, e) => win.Dispatcher.Invoke(Exit));
             tray.ContextMenuStrip = m; tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) win.Dispatcher.Invoke(Show); };
             // 🧩 Velivo Centrum: ikona chowa się przy działającym Centrum (chyba że wybrano „też przy zegarze”), prawy przycisk w Centrum = to menu

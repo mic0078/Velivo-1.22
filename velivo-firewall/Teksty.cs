@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "Zmiana trwa za długo – sprawdź stan za chwilę.", "The change is taking too long – check the status in a moment." },
             { " nie udało się zmienić.", " could not be changed." },
             { "Bez zgody administratora nic nie zmieniono.", "Nothing was changed without administrator consent." },

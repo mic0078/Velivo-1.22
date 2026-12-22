@@ -18,6 +18,8 @@ namespace Velivo
 
         // "--autostart N" z argumentow: zwraca opoznienie (s) i usuwa oba argumenty; -1 = zwykle uruchomienie
         internal static bool AutoStarted;   // 🧩 uruchomione razem z Windows (Odtwarzacz: tylko ikona w zasobniku)
+        internal static bool AutoUkryty => AutoStarted && AutoMini;   // start z Windows bez okna („Uruchamiaj zminimalizowany”)
+        internal static bool AutoMini { get => StartZWindows.Zminimalizowany(RunName); set => StartZWindows.UstawZminimalizowany(RunName, value); }
         internal static int TakeAutostartArg(List<string> args)
         {
             int i = args.IndexOf("--autostart");

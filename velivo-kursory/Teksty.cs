@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "24 px – mała", "24 px – small" },
             { "28 px – trochę mniejsza", "28 px – slightly smaller" },
             { "32 px – normalna (jak Windows)", "32 px – normal (like Windows)" },

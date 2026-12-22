@@ -47,6 +47,11 @@ namespace Velivo
         }
         internal static string Polecenie(string nazwa) { try { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue(nazwa) as string; } catch (Exception) { return null; } }
 
+        // „Uruchamiaj zminimalizowany” (właściciel 2026-12-22, domyślnie tak): przy starcie z Windows bez okna, tylko ikona przy zegarze; uruchomienie ręczne zawsze otwiera okno
+        const string Mini = @"Software\Velivo\Zminimalizowany";
+        internal static bool Zminimalizowany(string nazwa) { try { using (var k = Registry.CurrentUser.OpenSubKey(Mini)) return !(k?.GetValue(nazwa) is string v && v == "0"); } catch (Exception) { return true; } }
+        internal static void UstawZminimalizowany(string nazwa, bool tak) { try { using (var k = Registry.CurrentUser.CreateSubKey(Mini)) k.SetValue(nazwa, tak ? "1" : "0"); } catch (Exception) { } }
+
         // polecenie = null - wyłączenie; inaczej wpis z tym poleceniem i zdjęta blokada z Menedżera zadań (włączenie w programie ma działać)
         internal static void Ustaw(string nazwa, string polecenie)
         {

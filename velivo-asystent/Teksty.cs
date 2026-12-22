@@ -24,6 +24,7 @@ namespace VelivoAsystent
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "🗣 Velivo Asystent", "🗣 Velivo Assistant" },
             { " · Windows dla słabo widzących · mówisz – asystent robi", " · Windows for the visually impaired · you speak – the assistant acts" },
             { "🎤 Komendy głosem", "🎤 Voice commands" },

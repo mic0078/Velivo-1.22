@@ -66,7 +66,7 @@ namespace MojSync
             S.Zasoby(app.Resources);
             Config.PrzeniesZeStarego(Okno.StartLog.Add);
             Okno okno;
-            try { okno = new Okno(auto, name, hidden); }
+            try { okno = new Okno(auto, name, hidden && Velivo.StartZWindows.Zminimalizowany("VelivoEchoSync")); }
             catch (Exception ex) { Blad(ex); return 3; }   // błąd przy budowie okna - przyczyna w blad.log i na ekranie
             if (pokaz != null) new Thread(() => { while (pokaz.WaitOne()) okno.Dispatcher.BeginInvoke(new Action(okno.PokazZZewnatrz)); }) { IsBackground = true, Name = "Velivo Echo Sync – pokaż okno" }.Start();
             app.Startup += delegate { okno.Uruchom(); };

@@ -11,8 +11,8 @@
 ; 🧹 odinstalowanie każdego programu Velivo (właściciel 2026-12-06): pytanie „usunąć też dane?” (domyślnie Tak), najpierw kopia, potem dane i wpisy
 ; w rejestrze tego programu; wspólne dane Velivo i HKCU\Software\Velivo usuwa dopiero ostatni odinstalowany program Velivo (pozostałe z nich korzystają).
 ; Odinstalowanie ciche (/VERYSILENT) bez /DANE=1 - dane zostają; /KOPIA=0 - kopię zrobił już wywołujący (Velivo Centrum).
-pl.OdPytanie=Usunąć też dane i ustawienia programu %1 oraz jego wpisy w rejestrze?%n%nNajpierw powstanie kopia (folder kopii Velivo, zwykle Dokumenty\Velivo - kopie) – przywrócisz ją w Velivo Kopia.%n%nTak – kopia, potem usunięcie danych i wpisów%nNie – dane zostają (np. do ponownej instalacji)
-en.OdPytanie=Also remove the data and settings of %1 and its registry entries?%n%nA backup is made first (Velivo backup folder, usually Documents\Velivo - kopie) – you can restore it in Velivo Kopia.%n%nYes – backup, then remove data and entries%nNo – keep the data (e.g. for reinstalling)
+pl.OdPytanie=Usunąć też dane i ustawienia programu %1 oraz jego wpisy w rejestrze?%n%nNajpierw powstanie kopia (folder kopii Velivo, zwykle Dokumenty\Velivo - kopie).%n%nTak – kopia, potem usunięcie danych i wpisów%nNie – dane zostają (np. do ponownej instalacji)
+en.OdPytanie=Also remove the data and settings of %1 and its registry entries?%n%nA backup is made first (Velivo backup folder, usually Documents\Velivo - kopie).%n%nYes – backup, then remove data and entries%nNo – keep the data (e.g. for reinstalling)
 pl.OdOstatni=%n%nTo ostatni program Velivo na tym komputerze – usunięte zostaną WSZYSTKIE dane Velivo (zakładki, hasła, rozmowy, biblioteka filmów, ustawienia) i wszystkie wpisy Velivo w rejestrze.
 en.OdOstatni=%n%nThis is the last Velivo program on this computer – ALL Velivo data (bookmarks, passwords, conversations, film library, settings) and all Velivo registry entries will be removed.
 pl.OdKopiaBlad=Kopia przed usunięciem danych nie powstała: %1%n%nUsunąć dane mimo to?%n%n(Nie – dane zostają, program zostanie odinstalowany)
@@ -97,12 +97,12 @@ begin
   Cel := OdKopieDir + '\Odinstalowanie ' + GetDateTimeString('yyyy/mm/dd hh:nn', '-', '.') + ' - {#AppName}';
   if not ForceDirectories(Cel) then begin Result := FmtMessage(CustomMessage('OdKopiaFolder'), [Cel]); exit; end;
   Exec(ExpandConstant('{sys}\reg.exe'), 'export HKCU\Software\Velivo "' + Cel + '\rejestr-velivo.reg" /y', '', SW_HIDE, ewWaitUntilTerminated, Code);   // wpisy Velivo w rejestrze - zawsze
-  if KopiaSilnik <> '' then
+  if Ostatni and (KopiaSilnik <> '') then   // usuwany jeden program - kopia tylko jego danych (niżej), nie wszystkich danych Velivo (właściciel 2026-12-22: 46 minut)
   begin   // kopia silnikiem Velivo (ta sama co przed aktualizacją) - przywracana w Velivo Kopia, obejmuje każdy folder w %LOCALAPPDATA%\Velivo
     Result := KopiaPrzedAktualizacja;
     exit;
   end;
-  // bez Velivo na komputerze - kopia plików, które zaraz zostaną usunięte
+  // kopia plików, które zaraz zostaną usunięte
   if Ostatni then
   begin
     if not OdRobocopy(ExpandConstant('{localappdata}\Velivo'), Cel + '\Velivo') then Result := FmtMessage(CustomMessage('OdKopiaPliki'), [ExpandConstant('{localappdata}\Velivo')])

@@ -242,6 +242,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-22: 🔧 „Napraw Velivo” (`velivo-centrum/Naprawa.cs`, `--napraw`, skrót, menu Centrum i po instalacji Centrum; właściciel: „ma zrobić automatycznie i naprawić”): samo po otwarciu zamyka programy z `BezZamykania`, `Porzadki_`, uruchamia od nowa te, które działały; programy i dane zostają. Działające Centrum co 5 min samo sprząta program odinstalowany, a wciąż działający (`PilnujSierot`). Jedno polecenie bez klikania: `napraw-velivo.ps1` (buduje, instaluje po cichu, naprawia). Na Windows niesprawdzone.
 
+* 2026-12-22: 🗑 Kosz Velivo Schowek (`velivo-schowek/Kosz.cs`, makieta `dokumentacja/makieta-schowek-kosz.html`, zatwierdzona; właściciel: kosz zajął 200 GB bez śladu): przycisk pokazuje wielkość, okno 16:9 – co zajmuje miejsce, opróżnianie, miejsce (przenosi zawartość), największa wielkość 5–100 GB. LIMIT USTALA UŻYTKOWNIK – do jego wyboru bez limitu, zmniejszenie poniżej zawartości pyta. Kasowane tylko podfoldery z datą; porządki co 12 h (było: tylko przy starcie). Kosz nie idzie do kopii Velivo (`KopiaSkladniki.PlikModulu`). Programy .NET 4.8 da się tu uruchomić (wine + wine-mono 8.1): 13 prób kosza i wygląd okien sprawdzone; na Windows niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * ZASADA SKLEPU (właściciel 2026-12-15): pracujemy zawsze na pełnych wersjach programów. Przy „sklep” bez dopisku – PYTAM: płatna, bezpłatna czy obie. „Sklep … płatne” → paczka i materiały do `Velivo-wydania-z licencjami\Sklep\<Program>`; bezpłatne → jak dotąd `Velivo-wydania\Sklep\<Program>`; obie wersje → bezpłatna do `Velivo-wydania\Sklep\<Program>`, płatna do `Velivo-wydania-z licencjami\Sklep\<Program>` (obie w `D:\! Wspólny folder Velivo-wymiana`). Nigdy nie mieszać.

@@ -34,15 +34,15 @@ namespace VelivoAsystent
 
         void ZapiszMoje() { try { Directory.CreateDirectory(Mowa.Folder); File.WriteAllText(PlikMoich, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(moje)); } catch (Exception ex) { Mowa.Dziennik("moje polecenia: " + ex.Message); } }
 
-        // zamiana moich słów na polecenie: najpierw słowa (≥ 0,8 podobieństwa po brzmieniu), potem głos (nagranie w progu słowa „Velivo” / poleceń)
+        // zamiana moich słów na polecenie: najpierw słowa (≥ 0,85 podobieństwa, ten sam kierunek: zamknij ≠ otwórz), potem głos (nagranie w progu słowa „Velivo” / poleceń)
         string MojePolecenie(string tekst, float[][] cechy)
         {
             var l = Moich(); if (l.Count == 0) return null;
             var q = Velivo.Dopasowanie.Norm(tekst ?? "");
             Moje naj = null; double ps = 0;
             if (q.Length > 0) foreach (var m in l) { var p = Velivo.Dopasowanie.Podobne(q, Velivo.Dopasowanie.Norm(m.Fraza)); if (p > ps) { ps = p; naj = m; } }
-            if (naj != null && ps >= 0.8) { if (cechy != null) mojeGlos[naj.Id].Dodaj(cechy); Mowa.Dziennik("moje: „" + tekst + "” = „" + naj.Fraza + "” (" + ps.ToString("0.00") + ") → " + naj.Polecenie); return naj.Polecenie; }
-            if (cechy == null) return null;
+            if (naj != null && (ps == 1 || ps >= 0.85 && Vox.Kierunek(q) == Vox.Kierunek(naj.Fraza) && Math.Abs(q.Split(' ').Length - naj.Fraza.Split(' ').Length) <= 1)) { if (cechy != null) mojeGlos[naj.Id].Dodaj(cechy); Mowa.Dziennik("moje: „" + tekst + "” = „" + naj.Fraza + "” (" + ps.ToString("0.00") + ") → " + naj.Polecenie); return naj.Polecenie; }
+            if (cechy == null || Dyktuje) return null;   // dyktowanie daje pewny tekst - podobieństwo głosu tylko przy słuchaniu na komputerze
             double prog = ProgGlosu(); if (prog <= 0) return null;
             naj = null; double dn = double.MaxValue;
             foreach (var m in l) { var d = mojeGlos[m.Id].Odleglosc(cechy); if (d < dn) { dn = d; naj = m; } }
@@ -59,10 +59,10 @@ namespace VelivoAsystent
             if (p.Count == 0) return 0; p.Sort(); return p[p.Count / 2];
         }
 
-        void UczPolecenia(string fraza, float[][] cechy)
+        void UczPolecenia(string fraza, float[][] cechy, string pytanie = null)
         {
             uczenie = (fraza, cechy); Otworz();
-            Zapytaj(string.Format(T("Nie znam polecenia „{0}”. Co mam zrobić? Powiedz zwykłe polecenie, na przykład: cukier, film, poczta – zapamiętam je."), fraza), "naucz");
+            Zapytaj(string.Format(pytanie ?? T("Nie znam polecenia „{0}”. Co mam zrobić? Powiedz zwykłe polecenie, na przykład: cukier, film, poczta – zapamiętam je."), fraza), "naucz");
         }
 
         // odpowiedź na „Co mam zrobić?”: wykonuje ją jak zwykłe polecenie, a gdy zrozumiał - zapamiętuje

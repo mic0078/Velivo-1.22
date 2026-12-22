@@ -146,16 +146,14 @@ namespace VelivoAsystent
         static string NazwaCzytajacego() { var c = Czyta; return c.StartsWith("st:") ? "Velivo " + c.Substring(3) : c.Substring(4).Replace("Microsoft ", "").Replace(" Desktop", ""); }
 
         // 🔍 lupa Windows sterowana głosem: „lupa” włącza, „większa” / „mniejsza” powiększa (Win + / Win −), „zamknij lupę” wyłącza (Win + Esc)
-        void Lupa(string t)
+        void Lupa(byte klaw)
         {
-            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             bool dziala = System.Diagnostics.Process.GetProcessesByName("Magnify").Length > 0;
-            byte klaw = Ma("większ", "bigger") ? (byte)0xBB : Ma("mniejsz", "smaller") ? (byte)0xBD : Ma("zamknij", "wyłącz", "close") ? (byte)0x1B : (byte)0;
             if (klaw == 0 || (!dziala && klaw != 0x1B))
             {
                 if (!dziala) { Dymek(T("Włączam lupę. Powiedz: większa albo mniejsza."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Magnify.exe"), "Magnify.exe"); }
                 if (klaw == 0 || klaw == 0x1B) return;
-                System.Threading.Tasks.Task.Delay(1500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => Lupa(t))));   // świeżo włączona lupa - powiększenie po chwili
+                System.Threading.Tasks.Task.Delay(1500).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => Lupa(klaw))));   // świeżo włączona lupa - powiększenie po chwili
                 return;
             }
             if (!dziala) return;
@@ -176,7 +174,8 @@ namespace VelivoAsystent
             var traf = skroty.Select(p => new { p, n = Path.GetFileNameWithoutExtension(p), w = Velivo.Dopasowanie.Podobne(nq, Velivo.Dopasowanie.Norm(Path.GetFileNameWithoutExtension(p))) })
                 .Where(x => x.w >= 0.75 && x.n.IndexOf("uninstall", StringComparison.OrdinalIgnoreCase) < 0 && x.n.IndexOf("odinstaluj", StringComparison.OrdinalIgnoreCase) < 0)
                 .OrderByDescending(x => x.w).ThenBy(x => x.n.Length).FirstOrDefault();
-            if (traf == null) { Dymek(T("Nie znalazłem aplikacji: ") + q, false, true); return; }
+            if (traf == null && Strony.Any(x => Velivo.Dopasowanie.Norm(x.Slowo) == nq)) { OtworzStrone(Adres(q)); return; }   // „otwórz YouTube” - znana strona
+            if (traf == null) { Folder(q); return; }   // „otwórz Faktury” - nie program, to może folder
             Dymek(T("Otwieram: ") + traf.n, false, true); Otworz(traf.p, traf.n);
         }
 
@@ -188,79 +187,82 @@ namespace VelivoAsystent
             if (!cicho) Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
+        string ostatniaFraza;   // do poprawki „źle, nie o to chodziło”
+
+        // najpierw odpowiedź na pytanie, potem nauczone, potem silnik Velivo Vox (Vox.cs) - jedno miejsce, które rozumie zdania
         void Wykonaj(string t, string pelny)
         {
-            nieznane = false;
+            nieznane = false; t = Vox.BezVelivo(t); pelny = Vox.BezVelivo(pelny);
             if (Odpowiedz(t, pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?” / „Co mam zrobić?”
-            if (MojePolecenie(string.IsNullOrWhiteSpace(pelny) ? t : pelny, Mowa.OstatnieCechy) is string moj) { t = pelny = moj; }   // 🧠 moje nauczone polecenie
-            if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
-            bool cicho = odSlowa; odSlowa = false;   // obudzone samo (słowo „Velivo”, może przypadkiem - właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
+            if (string.IsNullOrWhiteSpace(pelny)) pelny = t;
+            if (string.IsNullOrWhiteSpace(t)) t = pelny;
+            bool cicho = odSlowa; odSlowa = false;   // obudzone słowem „Velivo”, może przypadkiem (właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
             if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
-            if (!Zrozumiale(t, pelny) && Wyrownaj(string.IsNullOrWhiteSpace(pelny) ? t : pelny) is string wyr) { Mowa.Dziennik("wyrównane: „" + (string.IsNullOrWhiteSpace(pelny) ? t : pelny) + "” → „" + wyr + "”"); t = pelny = wyr; }
-            if (cicho && !Zrozumiale(t, pelny))
-            {   // krótkie i nieznane po „Velivo” - pyta, co zrobić, i uczy się; długie zdanie to rozmowa z kimś - po cichu
-                var fr = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-                Niezrozumiale(fr, true);
-                return;
-            }
-            if (cicho) Mowa.SlowoPewne();
-            Otworz();
-            Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
+            var fraza = pelny;
+            if (MojePolecenie(pelny, Mowa.OstatnieCechy) is string moj) t = pelny = moj;   // 🧠 nauczone przez Ciebie wygrywa
             if (WybierzNumer(t)) return;
-            if (Ma("powtórz", "repeat")) { if (ostatnio != null) Powiedz(ostatnio); return; }
-            if (Ma("wolniej", "szybciej", "slower", "faster"))
+            var w = Vox.Polecenie(pelny); if (t != pelny) { var w2 = Vox.Polecenie(t); if (w2 != null && (w == null || w2.Ile > w.Ile + 0.1)) w = w2; }   // bez internetu: słowa poleceń albo pełny zapis - co pewniejsze
+            Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (w == null || w.Ile < Vox.Prog) { nieznane = true; Niezrozumiale(pelny, cicho); return; }
+            if (cicho) Mowa.SlowoPewne();
+            if (w.Akcja != "schowaj") { Otworz(); Dymek(fraza, true, false); }
+            if (w.Akcja != "zle") ostatniaFraza = fraza;
+            Czynnosc(w, pelny);
+        }
+
+        void Czynnosc(Vox.Wynik w, string pelny)
+        {
+            void Mow(string x) => Dymek(x, false, true);
+            bool listOtwarty = listWin != null && listWin.IsVisible && listTeraz != null;
+            switch (w.Akcja)
             {
-                var nowe = Math.Max(0.75, Math.Min(1.45, Tempo + (Ma("wolniej", "slower") ? -0.1 : 0.1)));
-                Ust("tempo", nowe.ToString("0.00", CultureInfo.InvariantCulture)); Dymek(Ma("wolniej", "slower") ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej."), false, true); return;
+                case "kanal": case "film": FilmTv(w.Brak ? null : w.X, w.Akcja == "kanal", w.Akcja == "film" && pelny.IndexOf("film", StringComparison.OrdinalIgnoreCase) >= 0); break;
+                case "muzyka": Mow(T("Otwieram muzykę.")); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); break;
+                case "strona": if (w.Brak || Adres(w.X) == null) Zapytaj(T("Jaką stronę?"), "strona"); else OtworzStrone(Adres(w.X)); break;
+                case "szukaj": Mow(T("Szukam: ") + w.X + "."); OtworzAdres("https://www.google.com/search?q=" + Uri.EscapeDataString(w.X == "pogoda" || w.X == "weather" ? pelny : w.X)); break;
+                case "przegladarka": Mow(T("Otwieram internet.")); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); break;
+                case "otworz": if (w.Brak) Zapytaj(T("Jaką aplikację?"), "aplikacja"); else Aplikacja(w.X); break;
+                case "folder": Folder(w.Brak ? "" : w.X); break;
+                case "zamknij": ZamknijOkno(w.X); break;
+                case "ciszej": case "glosniej": case "wycisz": Glosnosc(w.Akcja, pelny); break;
+                case "pauza": case "dalej": case "co_leci": Sterowanie(w.Akcja); break;
+                case "stop": Sterowanie("stop"); break;
+                case "nastepny": case "poprzedni":
+                    bool nast = w.Akcja == "nastepny";
+                    if (listOtwarty) { if (nast && listTeraz.Nr > 1) OknoListu(listTeraz.Nr - 1); else if (!nast) OknoListu(listTeraz.Nr + 1); }   // następny = starszy list
+                    else if (PocztaWOknie() != null) ListWww(nast); else Sterowanie(w.Akcja); break;
+                case "cukier": Mow(Cukier()); break;
+                case "przypomnienia": Mow(Przypomnienia()); break;
+                case "poczta": OtworzPoczte(); break;
+                case "ostatni_list": if (KontaPoczty().Count > 0) OknoListu(0); else OtworzPoczte(); break;
+                case "zadzwon": if (w.Brak) Zapytaj(T("Do kogo zadzwonić?"), "zadzwon"); else Zadzwon(w.X, Regex.IsMatch(pelny, "wideo|video", RegexOptions.IgnoreCase)); break;
+                case "wiadomosci": Mow(T("Otwieram rozmowy.")); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); break;
+                case "czytaj": if (listOtwarty) Powiedz(T("Od: ") + listTeraz.Od + ". " + T("Temat: ") + listTeraz.Temat + ". " + listTeraz.Tresc); else CzytajTekst(); break;
+                case "lupa": Lupa(0); break;
+                case "lupa_wieksza": Lupa(0xBB); break;
+                case "lupa_mniejsza": Lupa(0xBD); break;
+                case "lupa_zamknij": Lupa(0x1B); break;
+                case "pulpit": Mow(T("Pokazuję pulpit.")); Win(0x44); break;   // Win+D
+                case "panel": Mow(T("Otwieram panel sterowania.")); Otworz("control.exe", T("Panel sterowania")); break;
+                case "ustawienia": Mow(T("Otwieram ustawienia Windows.")); Otworz("ms-settings:", T("Ustawienia Windows")); break;
+                case "moje_ustawienia": Ustawienia(); break;
+                case "godzina": Mow(T("Jest ") + DateTime.Now.ToString("HH:mm") + "."); break;
+                case "data": Mow(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", CultureInfo.GetCultureInfo(En ? "en-GB" : "pl-PL")) + "."); break;
+                case "narrator": Mow(T("Włączam Narratora Windows.")); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); break;
+                case "powtorz": if (ostatnio != null) Powiedz(ostatnio); break;
+                case "wolniej": case "szybciej":
+                    Ust("tempo", Math.Max(0.75, Math.Min(1.45, Tempo + (w.Akcja == "wolniej" ? -0.1 : 0.1))).ToString("0.00", CultureInfo.InvariantCulture)); Mow(w.Akcja == "wolniej" ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej.")); break;
+                case "schowaj": win?.Hide(); break;
+                case "odwolaj": if (!OdwolajPomoc()) Mow(T("Dobrze.")); break;
+                case "dziekuje": Mow(T("Proszę bardzo.")); break;
+                case "pomoc": Pomoc(); break;   // 5 s na odwołanie
+                case "zle": if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, null, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe
+                case "wylacz":
+                    Mow(T("Wyłączyć komputer? Potwierdź w okienku."));
+                    if (MessageBox.Show(win, T("Wyłączyć komputer teraz?"), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/s /t 5") { UseShellExecute = false, CreateNoWindow = true }); } catch (Exception ex) { Dymek(T("Nie udało się otworzyć: ") + ex.Message, false, false); }
+                    break;
             }
-            bool oCukier = Ma("cukier", "cukru", "glukoz", "sugar", "glucose");   // „jaki mam dziś cukier” to pytanie o cukier, nie o datę
-            if (!oCukier && Ma("która godzina", "która jest", "what time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
-            if (!oCukier && Ma("jaki dzień", "jaki jest dzień", "jaka data", "jaka jest data", "który dzisiaj", "what day", "what date", "today's date")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
-            if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
-            if (Ma("folder", "katalog") || (Ma("otwórz", "pokaż", "open", "show") && Ma("dokumenty", "pobrane", "zdjęcia", "documents", "downloads", "pictures"))) { Folder(pelny); return; }   // przed filmami i muzyką - „folder muzyka” to folder
-            if (Ma(Glosnosci)) { Glosnosc(t); return; }
-            if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "leci", "what's on")) { Sterowanie(t); return; }
-            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
-            if (Ma(Ratunek)) { Pomoc(); return; }   // stałe słowa (pewne, bez zgadywania); 5 s na odwołanie
-            if (Ma("przypomn", "remind")) { Dymek(Przypomnienia(), false, true); return; }
-            if ((Ma("komputer") && Ma("wyłącz", "zamknij")) || (Ma("computer") && Ma("turn off", "shut down")))
-            {
-                Dymek(T("Wyłączyć komputer? Potwierdź w okienku."), false, true);
-                if (MessageBox.Show(win, T("Wyłączyć komputer teraz?"), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/s /t 5") { UseShellExecute = false, CreateNoWindow = true }); } catch (Exception ex) { Dymek(T("Nie udało się otworzyć: ") + ex.Message, false, false); }
-                return;
-            }
-            if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
-            if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("ostatni", "last") && KontaPoczty().Count > 0) OknoListu(0); else if (Ma("otwórz", "pokaż", "open", "show")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
-            if (Ma(" kropka ", " dot ") && Adres(pelny) is string adr) { OtworzStrone(adr); return; }   // „otwórz mi wp kropka pl”
-            if (Ma("przeglądar", "internet", "browser") && !Ma("strona", "stronę", "website") && Adres(pelny) == null) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }   // „otwórz przeglądarkę” - od razu, bez pytania
-            if (Ma("internet", "strona", "stronę", "browser", "website", "przeglądar")) { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Zapytaj(T("Jaką stronę?"), "strona"); return; }   // „otwórz stronę onet” od razu, „otwórz stronę” - pyta
-            bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
-            if (tv || film) { FilmTv(pelny, tv, film); return; }
-            if (Ma("muzyk", "music")) { Dymek(T("Otwieram muzykę."), false, true); Uruchom(Program("VelivoOdtwarzacz") ?? Program("Velivo"), "Velivo Odtwarzacz"); return; }
-            if (Ma("rozmow", "komunikator", "chat", "messenger")) { Dymek(T("Otwieram rozmowy."), false, true); Uruchom(Program("VelivoKomunikator") ?? Program("Velivo"), "Velivo Komunikator"); return; }
-            if (Ma("lup", "magnifier", "większ", "mniejsz", "bigger", "smaller")) { Lupa(t); return; }
-            if (listWin != null && listWin.IsVisible && listTeraz != null)   // otwarty list: czytaj go, starszy / nowszy
-            {
-                if (Ma("czytaj", "read")) { Powiedz(T("Od: ") + listTeraz.Od + ". " + T("Temat: ") + listTeraz.Temat + ". " + listTeraz.Tresc); return; }
-                if (Ma("starszy", "older")) { if (listTeraz.Nr > 1) OknoListu(listTeraz.Nr - 1); return; }
-                if (Ma("konto", "skrzynk", "account", "inbox")) { listKonto++; OknoListu(0); return; }   // kilka kont: następna skrzynka
-                if (Ma("nowszy", "newer")) { OknoListu(listTeraz.Nr + 1); return; }
-            }
-            if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
-            if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
-            if (Ma("pulpit", "desktop")) { Dymek(T("Pokazuję pulpit."), false, true); Win(0x44); return; }   // Win+D
-            if (Ma("panel")) { Dymek(T("Otwieram panel sterowania."), false, true); Otworz("control.exe", T("Panel sterowania")); return; }
-            if (Ma("ustawien", "settings") && Ma("windows", "komputer", "system")) { Dymek(T("Otwieram ustawienia Windows."), false, true); Otworz("ms-settings:", T("Ustawienia Windows")); return; }
-            if (Ma("ustawien", "settings")) { Ustawienia(); return; }
-            if (Ma("moje pliki", "eksplorator", "files", "explorer")) { Dymek(T("Otwieram moje pliki."), false, true); Otworz("explorer.exe", T("Moje pliki")); return; }
-            if (Ma("aplikacj", "uruchom", "app", "launch", "start ")) { Aplikacja(pelny); return; }
-            if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
-            if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
-            nieznane = true;
-            var fn = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-            Niezrozumiale(fn, false);
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
@@ -322,33 +324,6 @@ namespace VelivoAsystent
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
         // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
         bool odSlowa;
-        static readonly string[] Kluczowe = { "folder", "katalog", "dokumenty", "pobrane", "zdjęcia", "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "ścisz", "podgłoś", "zgłośn", "przycisz", "wycisz", "głośność", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
-            "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "volume", "mute", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
-        // niewyraźne długie słowo polecenia („sprzęgondarkie”, „pszecytaj”) → właściwe, po brzmieniu; tylko w krótkim zdaniu bez żadnego znanego słowa.
-        // Próg 0,68 z próby na słowniku: krótsze słowa i niższy próg zamieniały zwykłe słowa („później”, „właśnie”)
-        static readonly string[] Dlugie = { "przeglądarkę", "telewizję", "kalkulator", "przypomnienia", "eksplorator", "ustawienia", "przeczytaj", "aplikację", "sterowania", "komunikator", "następny", "poprzedni", "głośniej", "powtórz", "zatrzymaj" };
-        static string Wyrownaj(string zdanie)
-        {
-            if (En) return null;
-            var w = (zdanie ?? "").Split(new[] { ' ', ',', '.' }, StringSplitOptions.RemoveEmptyEntries); if (w.Length == 0 || w.Length > 4) return null;
-            bool zm = false;
-            for (int i = 0; i < w.Length; i++)
-            {
-                if (w[i].Length < 7) continue;
-                var n = Dlugie.Select(x => (x, p: Velivo.Dopasowanie.Brzmienie(w[i], x))).OrderByDescending(x => x.p).First();
-                if (n.p >= 0.68) { w[i] = n.x; zm = true; }
-            }
-            return zm ? string.Join(" ", w).Replace("sterowania", "panel sterowania").Replace("panel panel", "panel") : null;
-        }
-
-        static readonly string[] Ratunek = { "pomoc", "pomóż", "ratunk", "źle się czuj", "mi słabo", "słabo mi", "wezwij", "karetk", "pogotowi", "nie mogę wstać", "upadłem", "upadłam", "przewróciłem", "przewróciłam", "help", "ambulance", "feel sick", "i fell", "can't get up" };
-
-        static bool Zrozumiale(string t, string pelny)
-        {
-            var x = (t + " " + pelny).ToLowerInvariant();
-            return (Kluczowe.Any(k => x.Contains(k)) || Ratunek.Any(k => x.Contains(k)) || x.Contains(" kropka ")) && (pelny ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 8;   // długie zdanie = rozmowa, nie polecenie
-        }
-
         // ❓ pytanie i odpowiedź: „włącz film” → „Jaki film?” → tytuł; „otwórz stronę” → „Jaką stronę?” → onet.pl. Po pytaniu Asystent sam słucha odpowiedzi
         string pytanie;
         void Zapytaj(string tekst, string rodzaj)
@@ -387,6 +362,7 @@ namespace VelivoAsystent
                 else Dymek(T("Nie usłyszałem liczby – powiedz na przykład: ścisz o 20 procent."), false, true);
                 return true;
             }
+            if (p == "zadzwon") { Zadzwon(pelny, false); return true; }
             if (p == "aplikacja") { Aplikacja(pelny); return true; }
             if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
             else FilmTv(pelny, p == "tv", p == "film");
@@ -445,11 +421,12 @@ namespace VelivoAsystent
             return t.Contains('.') ? t : t + ".pl";
         }
 
-        void OtworzStrone(string adres)
+        void OtworzStrone(string adres) { Dymek(T("Otwieram stronę ") + adres + ".", false, true); OtworzAdres("https://" + adres); }
+
+        void OtworzAdres(string url)
         {
-            Dymek(T("Otwieram stronę ") + adres + ".", false, true);
             var exe = Program("VelivoPrzegladarka") ?? Program("Velivo");
-            if (exe != null && System.IO.File.Exists(exe)) Uruchom(exe, "Velivo Przeglądarka", "https://" + adres); else Otworz("https://" + adres, adres);
+            if (exe != null && System.IO.File.Exists(exe)) Uruchom(exe, "Velivo Przeglądarka", url); else Otworz(url, url);
         }
 
         void Nauka() => Nauka(Slowo.Velivo, "Velivo", 5, () => Mowa.UstawWTle(true));

@@ -38,7 +38,8 @@ namespace VelivoAsystent
 
         void FilmTv(string pelny, bool tv, bool film, bool ponownie = false)
         {
-            var q = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !Wypelniacze.Contains(x.ToLowerInvariant())));
+            pelny = Regex.Replace(pelny ?? "", @"\bjedynk\w*", "TVP1", RegexOptions.IgnoreCase); pelny = Regex.Replace(pelny, @"\bdwójk\w*", "TVP2", RegexOptions.IgnoreCase);   // „przełącz na dwójkę”
+            var q = string.Join(" ", pelny.Split(' ').Where(x => x.Length > 0 && !Wypelniacze.Contains(x.ToLowerInvariant())));
             var exe = Program("VelivoOdtwarzacz") ?? Program("Velivo");
             if (q.Length == 0) { Zapytaj(tv ? T("Jaki kanał?") : T("Jaki film?"), tv ? "tv" : "film"); return; }   // „włącz film” bez tytułu - pyta i słucha odpowiedzi
             var odp = Odtwarzacz("szukaj\u001f" + q);
@@ -74,16 +75,14 @@ namespace VelivoAsystent
         }
 
         // 🔊 głośność: „w komputerze” albo gdy Odtwarzacz nic nie gra - cały Windows (klawisze głośności), inaczej to, co gra w Odtwarzaczu; bez liczby pyta „O ile procent?”; „wycisz” = do zera
-        static readonly string[] Glosnosci = { "głośniej", "ciszej", "ścisz", "przycisz", "wycisz", "podgłoś", "zgłośn", "głośność", "louder", "quieter", "volume", "mute" };
-        void Glosnosc(string t)
+        void Glosnosc(string akcja, string t)
         {
-            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
-            bool zero = Ma("wycisz", "mute"), dol = zero || Ma("ścisz", "przycisz", "ciszej", "zmniejsz", "quieter", "down", "lower"), gora = !dol && Ma("głośniej", "podgłoś", "zgłośn", "zwiększ", "louder", "up", "raise");
-            if (!dol && !gora && Procent(t) != null) t = t + " na " + Procent(t);   // „ustaw głośność 30” = poziom
-            else if (!dol && !gora) { Dymek(T("Powiedz: głośniej albo ciszej."), false, true); return; }
+            bool Ma(params string[] x) => x.Any(y => t.IndexOf(y, StringComparison.OrdinalIgnoreCase) >= 0);
+            bool zero = akcja == "wycisz", dol = zero || akcja == "ciszej";
+            bool ustaw = Ma("ustaw", "set ");   // „ustaw głośność na 30” = poziom, nie zmiana
             bool komp = Ma("komputer", "windows", "system", "computer") || (Odtwarzacz("stan") ?? "").Split('\u001f').Length < 5;
-            int? ile = zero ? 0 : Procent(t); bool na = zero || (ile != null && Regex.IsMatch(t, @"\b(na|do|to)\s+\S+", RegexOptions.IgnoreCase) && !Regex.IsMatch(t, @"\b(o|by)\s+\S+", RegexOptions.IgnoreCase));   // „na 30” = poziom, „o 30” = zmiana
-            if (ile == null && Ma("ciszej", "głośniej", "quieter", "louder")) ile = 10;   // krótkie „ciszej” / „głośniej” - od razu, bez pytania
+            int? ile = zero ? 0 : Procent(t); bool na = zero || (ile != null && ustaw) || (ile != null && Regex.IsMatch(t, @"\b(na|do|to)\s+\S+", RegexOptions.IgnoreCase) && !Regex.IsMatch(t, @"\b(o|by)\s+\S+", RegexOptions.IgnoreCase));   // „na 30” = poziom, „o 30” = zmiana
+            if (ile == null && !ustaw && !Ma("ścisz", "podgłośnij", "głośność", "volume")) ile = 10;   // krótkie „ciszej”, „za głośno” - od razu, bez pytania
             if (ile == null) { Zapytaj(dol ? T("O ile procent ściszyć?") : T("O ile procent podgłośnić?"), "glosnosc" + (dol ? "-dol" : "-gora") + (komp ? "-komp" : "")); return; }
             UstawGlosnosc(dol, komp, na, ile.Value);
         }
@@ -137,27 +136,26 @@ namespace VelivoAsystent
                         try { foreach (var d in new DirectoryInfo(g).GetDirectories()) if ((d.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0) l.Add((d.FullName, Velivo.Dopasowanie.Podobne(q, Velivo.Dopasowanie.Norm(d.Name)))); } catch (Exception) { }
                     return l.Where(x => x.w >= 0.7).OrderByDescending(x => x.w).ThenBy(x => x.p.Length).Select(x => x.p).FirstOrDefault();
                 });
-                if (naj == null) { Dymek(T("Nie znalazłem folderu: ") + q + ".", false, true); return; }
+                if (naj == null) { Dymek(T("Nie znalazłem na komputerze: ") + q + ".", false, true); return; }
                 Dymek(T("Otwieram folder: ") + Path.GetFileName(naj) + ".", false, true); Otworz(naj, naj);
             }
             catch (Exception ex) { Mowa.Dziennik("folder: " + ex.Message); }
         }
 
         // ⏯ sterowanie tym, co gra w Odtwarzaczu: pauza / dalej, następny / poprzedni (kanał), zatrzymaj, „co leci”
-        void Sterowanie(string t)
+        void Sterowanie(string akcja)
         {
-            bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             var stan = Odtwarzacz("stan");
             if (stan == null) { Dymek(T("Odtwarzacz Velivo nie odpowiada – zaktualizuj Velivo albo Velivo Odtwarzacz do najnowszej wersji."), false, true); return; }
             var a = stan.Split('\u001f');
             if (a.Length < 5) { Dymek(T("Nic teraz nie gra – powiedz na przykład: kanał TVN albo film Szczęki."), false, true); return; }
             string kind = a[0], name = a[1], st = a[2], teraz = a[4];
             void P(string op, double n = 0) => Odtwarzacz("pilot\u001f" + op + "\u001f\u001f" + n.ToString(CultureInfo.InvariantCulture));
-            if (Ma("leci", "what's on")) { Dymek((kind == "tv" ? T("Kanał ") : "") + name + (string.IsNullOrWhiteSpace(teraz) ? "" : T(". Teraz: ") + teraz) + ".", false, true); return; }
-            if (Ma("zatrzymaj")) { P("stop"); Dymek(T("Zatrzymane."), false, true); return; }
-            if (Ma("następny", "next")) { P("next"); return; }
-            if (Ma("poprzedni", "previous")) { P("prev"); return; }
-            if (Ma("pauz", "pause")) { if (st == "play") P("play"); return; }
+            if (akcja == "co_leci") { Dymek((kind == "tv" ? T("Kanał ") : "") + name + (string.IsNullOrWhiteSpace(teraz) ? "" : T(". Teraz: ") + teraz) + ".", false, true); return; }
+            if (akcja == "stop") { P("stop"); Dymek(T("Zatrzymane."), false, true); return; }
+            if (akcja == "nastepny") { P("next"); return; }
+            if (akcja == "poprzedni") { P("prev"); return; }
+            if (akcja == "pauza") { if (st == "play") P("play"); return; }
             if (st != "play") P("play");   // dalej / wznów
         }
 

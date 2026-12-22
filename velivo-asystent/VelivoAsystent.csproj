@@ -45,7 +45,4 @@
   <ItemGroup>
     <Content Include="asystent.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup>   <!-- własny silnik rozumienia poleceń - w próbach (67/96 zdań), do programu dopiero od 95 % -->
-    <Compile Remove="Zrozum.cs" />
-  </ItemGroup>
 </Project>

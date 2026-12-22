@@ -6,7 +6,7 @@ Velivo Clipboard (Velivo Schowek) łączy Twoje komputery i telefon w jedną ca�
 Wspólne foldery:
 • Wskazujesz folder raz – jego zawartość jest taka sama na każdym Twoim komputerze. Nowy, zmieniony albo usunięty plik dochodzi sam.
 • Duże pliki idą kawałkami, przerwane przesyłanie wznawia się od miejsca przerwania, a plik pojawia się dopiero cały i sprawdzony.
-• Nic nie ginie: usunięte i nadpisane pliki trafiają do Kosza Velivo na 30 dni, a zmiana na dwóch komputerach naraz zostawia obie wersje.
+• Nic nie ginie: usunięte i nadpisane pliki trafiają do Kosza Velivo na 30 dni (jego miejsce i największą wielkość ustalasz sam), a zmiana na dwóch komputerach naraz zostawia obie wersje.
 • Wyłączony komputer niczego nie traci – po włączeniu sam pobiera wszystkie zmiany we wspólnych folderach.
 
 Wspólny schowek:
@@ -20,7 +20,7 @@ Telefon z Androidem (aplikacja Velivo Schowek – wkrótce w Google Play):
 
 W domu i poza domem:
 • W domu urządzenia znajdują się same w sieci Wi-Fi/kablowej.
-• Poza domem łączą się przez Twój router (program sam prosi router o otwarcie portu – UPnP). Wystarczy wpisać nazwę domu (np. adres DDNS), gdy router nie pozwala otwierać portów.
+• Poza domem łączą się przez Twój router (program sam prosi router o otwarcie portu – UPnP). Gdy coś w tym przeszkadza, program jednym zdaniem mówi, co zrobić.
 
 Dołączanie bez kodów: nowe urządzenie samo znajduje Twój komputer, a Ty potwierdzasz „Tak”.
 
@@ -36,7 +36,7 @@ Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów At
 [What's new]
 Poprawka: skopiowany tekst znów trafia na Twoje pozostałe urządzenia przez cały czas pracy programu (wcześniej po pewnym czasie przestawał).
 Na dole okna widać, gdy skrót Ctrl+Shift+V zajmuje inny program.
-Łączenie spoza domu prostsze: przez serwer Velivo Komunikator, bez ustawień w routerze, także przy włączonym VPN.
+Łączenie spoza domu: program szuka routera także przy włączonym VPN, a gdy coś nie działa, jednym zdaniem mówi, co zrobić.
 Kosz: widać, ile zajmuje miejsca; można go opróżnić, przenieść w inne miejsce i ustawić największą wielkość.
 „Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
@@ -69,7 +69,7 @@ Velivo Clipboard joins your computers and phone into one: shared folders and a s
 Shared folders:
 • Choose a folder once – its contents are the same on every computer of yours. New, changed or deleted files arrive by themselves.
 • Large files travel in pieces, an interrupted transfer resumes where it stopped, and a file appears only when it is complete and verified.
-• Nothing gets lost: deleted and overwritten files go to the Velivo Bin for 30 days, and a change made on two computers at once keeps both versions.
+• Nothing gets lost: deleted and overwritten files go to the Velivo Bin for 30 days (you choose its location and maximum size), and a change made on two computers at once keeps both versions.
 • A computer that was off misses nothing – once it is on, it fetches all changes in the shared folders by itself.
 
 Shared clipboard:
@@ -83,7 +83,7 @@ Android phone (Velivo Clipboard app – coming soon to Google Play):
 
 At home and away:
 • At home, devices find each other on your Wi-Fi/wired network.
-• Away from home they connect through your own router (the app asks the router to open a port – UPnP). If your router does not allow it, just enter your home name (e.g. a DDNS address).
+• Away from home they connect through your own router (the app asks the router to open a port – UPnP). If something gets in the way, the app tells you in one sentence what to do.
 
 Adding devices without codes: a new device finds your computer by itself and you confirm with "Yes".
 
@@ -99,7 +99,7 @@ I build the Velivo apps myself – Velivo Labs - MichAel. I have been programmin
 [What's new]
 Fix: copied text reaches your other devices again for as long as the app runs (before, it stopped after a while).
 The bottom of the window shows when another program has taken the Ctrl+Shift+V shortcut.
-Connecting away from home is simpler: through the Velivo Messenger server, no router settings, also with a VPN on.
+Connecting away from home: the app looks for your router also with a VPN on and, if something does not work, tells you in one sentence what to do.
 Bin: see how much space it takes, empty it, move it to another place and set its maximum size.
 “Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
@@ -126,6 +126,6 @@ copy paste
 
 ==== Submission options → Notes for certification ====
 Velivo Clipboard is a desktop (WPF, .NET Framework 4.8) app that synchronizes folders and the clipboard between the user's own devices. runFullTrust is required because it is a classic desktop app.
-Network: it listens on TCP and UDP port 41914 on the local network (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and connects directly to the user's own devices. There is no server of ours and no account. To work away from home it asks the user's own router to forward one port (41941–41949) via UPnP; if the router does not support UPnP, nothing is changed.
+Network: it listens on TCP and UDP port 41914 on the local network (declared in the manifest as windows.firewallRules, so Windows does not need to ask) and connects directly to the user's own devices. There is no server of ours and no account. To work away from home it asks the user's own router to forward one port (41941–41949) via UPnP; if the router does not support UPnP, nothing is changed. If the user also runs our Velivo Messenger app as a server on their own home computer, the connection may go through that computer instead; it is still the user's own device.
 Testing on a single computer: the app starts at the tray icon (left click opens the window). The "Folders" and "Clipboard" features need a second Windows PC (or the Android app) on the same network: install the app on both, accept "Yes" on the first PC when the second one asks to join, then add a shared folder and copy text with Ctrl+C on one PC – it can be pasted on the other.
 Data is stored only on the device (package-private AppData). Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html

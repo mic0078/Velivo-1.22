@@ -180,6 +180,29 @@ namespace VelivoAsystent
         }
 
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
+        // 🧠 zdanie bez słowa kluczowego - rozumie je sztuczna inteligencja na komputerze (Mysl); nic nie pasuje = jak dotąd: krótkie - „Co mam zrobić?” i nauka
+        bool zAi;
+        bool ZAi(string zdanie, bool cicho)
+        {
+            if (zAi || !Mysl.Gotowy || uczenie != null) return false;
+            var nauczone = Moich().Select(m => (m.Fraza, m.Polecenie)).ToList();
+            Mysl.Polecenie(zdanie, nauczone).ContinueWith(z => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var p = z.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? z.Result : null;
+                if (p == null) { Niezrozumiale(zdanie, cicho); return; }
+                zAi = true;
+                try { odSlowa = false; Wykonaj(p, p); } finally { zAi = false; }
+            })));
+            return true;
+        }
+
+        void Niezrozumiale(string fr, bool cicho)
+        {
+            bool krotkie = fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4;
+            if (uczenie == null && (cicho || pytanie == null) && krotkie) { UczPolecenia(fr, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
+            if (!cicho) Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
+        }
+
         void Wykonaj(string t, string pelny)
         {
             nieznane = false;
@@ -191,7 +214,7 @@ namespace VelivoAsystent
             if (cicho && !Zrozumiale(t, pelny))
             {   // krótkie i nieznane po „Velivo” - pyta, co zrobić, i uczy się; długie zdanie to rozmowa z kimś - po cichu
                 var fr = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-                if (uczenie == null && fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4) UczPolecenia(fr, Mowa.OstatnieCechy);
+                if (!ZAi(fr, true)) Niezrozumiale(fr, true);
                 return;
             }
             Otworz();
@@ -246,8 +269,7 @@ namespace VelivoAsystent
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
             nieznane = true;
             var fn = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-            if (uczenie == null && pytanie == null && fn.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4) { UczPolecenia(fn, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
-            Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
+            if (!ZAi(fn, false)) Niezrozumiale(fn, false);
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
@@ -364,7 +386,7 @@ namespace VelivoAsystent
             {
                 if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return;   // słuchać odpowiedzi można dopiero z wczytanym modelem mowy
                 z.Stop(); Otworz();
-                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. To jednorazowo około 260 MB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
+                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. Pomoże w tym sztuczna inteligencja, która uczy się Ciebie. To jednorazowo około 2,3 GB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
             };
             z.Start();
         }
@@ -390,7 +412,7 @@ namespace VelivoAsystent
         {
             pytanie = null; Ust("whisper", "1"); Ust("whisper-pytano", "1");
             Dymek(T("Dobrze, pobieram lepsze rozumienie mowy. Do tego czasu działam jak dotąd."), false, true);
-            System.Threading.Tasks.Task.Run(() => Rozumienie.Laduj(x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); }))));
+            System.Threading.Tasks.Task.Run(async () => { Action<string> i = x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); })); await Rozumienie.Laduj(i); await Mysl.Pobierz(i); });
         }
 
         void WhisperNie()

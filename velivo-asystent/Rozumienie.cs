@@ -28,32 +28,7 @@ namespace VelivoAsystent
             if (laduje || fabryka != null || !Chce) return; laduje = true;
             try
             {
-                if (!File.Exists(Plik))
-                {
-                    Directory.CreateDirectory(Mowa.Folder);
-                    var part = Plik + ".part";
-                    System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-                    using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(60) })
-                    using (var odp = await h.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
-                    {
-                        odp.EnsureSuccessStatusCode();
-                        long cal = odp.Content.Headers.ContentLength ?? 0, ile = 0; int ostP = -1;
-                        using (var z = await odp.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                        using (var f = File.Create(part))
-                        {
-                            var buf = new byte[81920]; int n;
-                            while ((n = await z.ReadAsync(buf, 0, buf.Length).ConfigureAwait(false)) > 0)
-                            {
-                                f.Write(buf, 0, n); ile += n;
-                                int p = cal > 0 ? (int)(ile * 100 / cal) : -1;
-                                if (p != ostP && p >= 0 && p % 10 == 0) { ostP = p; info?.Invoke(Jezyk.T("Pobieram lepsze rozumienie mowy (Whisper): ") + p + " %"); }
-                            }
-                        }
-                        if (cal > 0 && new FileInfo(part).Length != cal) throw new IOException(Jezyk.T("pobieranie przerwane"));
-                    }
-                    if (File.Exists(Plik)) File.Delete(Plik);
-                    File.Move(part, Plik);
-                }
+                await Pobierz(Url, Plik, Jezyk.T("Pobieram lepsze rozumienie mowy (Whisper): "), info).ConfigureAwait(false);
                 var fb = WhisperFactory.FromPath(Plik);
                 lock (blok) fabryka = fb;
                 info?.Invoke(null);
@@ -61,6 +36,35 @@ namespace VelivoAsystent
             }
             catch (Exception ex) { Mowa.Dziennik("whisper: " + ex.Message); info?.Invoke(Jezyk.T("Lepsze rozumienie mowy niedostępne: ") + ex.Message); }
             finally { laduje = false; }
+        }
+
+        // pobranie raz do folderu Asystenta (.part, sprawdzenie długości, potem podmiana) - wspólne dla Whispera i rozumienia zdań
+        internal static async Task Pobierz(string url, string plik, string napis, Action<string> info)
+        {
+            if (File.Exists(plik)) return;
+            Directory.CreateDirectory(Mowa.Folder);
+            var part = plik + ".part";
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+            using (var h = new HttpClient { Timeout = TimeSpan.FromMinutes(90) })
+            using (var odp = await h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+            {
+                odp.EnsureSuccessStatusCode();
+                long cal = odp.Content.Headers.ContentLength ?? 0, ile = 0; int ostP = -1;
+                using (var z = await odp.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var f = File.Create(part))
+                {
+                    var buf = new byte[81920]; int n;
+                    while ((n = await z.ReadAsync(buf, 0, buf.Length).ConfigureAwait(false)) > 0)
+                    {
+                        f.Write(buf, 0, n); ile += n;
+                        int p = cal > 0 ? (int)(ile * 100 / cal) : -1;
+                        if (p != ostP && p >= 0 && p % 10 == 0) { ostP = p; info?.Invoke(napis + p + " %"); }
+                    }
+                }
+                if (cal > 0 && new FileInfo(part).Length != cal) throw new IOException(Jezyk.T("pobieranie przerwane"));
+            }
+            if (File.Exists(plik)) File.Delete(plik);
+            File.Move(part, plik);
         }
 
         // tekst z nagrania polecenia (16 kHz, mono); podpowiedź słów poleceń i stron - Whisper częściej trafia w nie przy niewyraźnej wymowie

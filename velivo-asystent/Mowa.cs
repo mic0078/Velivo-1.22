@@ -41,7 +41,7 @@ namespace VelivoAsystent
         {
             Slowo.Wczytaj();
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
-            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); });
+            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); await Mysl.Pobierz(t => Info?.Invoke(t)); });
         }
 
         internal static void UstawWTle(bool on)

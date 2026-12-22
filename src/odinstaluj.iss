@@ -1,26 +1,17 @@
-﻿#ifndef KopiaPrzed
-  #include AddBackslash(ExtractFilePath(__PATHFILENAME__)) + "kopia-przed.iss"
-#endif
-#ifndef OdFoldery
+﻿#ifndef OdFoldery
   #define OdFoldery ""
 #endif
 #ifndef OdKlucze
   #define OdKlucze ""
 #endif
 [CustomMessages]
-; 🧹 odinstalowanie każdego programu Velivo (właściciel 2026-12-06): pytanie „usunąć też dane?” (domyślnie Tak), najpierw kopia, potem dane i wpisy
+; 🧹 odinstalowanie każdego programu Velivo (właściciel 2026-12-06): pytanie „usunąć też dane?” (domyślnie Nie), bez żadnej kopii - kopie tylko na życzenie i wg harmonogramu użytkownika (2026-12-22); dane i wpisy
 ; w rejestrze tego programu; wspólne dane Velivo i HKCU\Software\Velivo usuwa dopiero ostatni odinstalowany program Velivo (pozostałe z nich korzystają).
-; Odinstalowanie ciche (/VERYSILENT) bez /DANE=1 - dane zostają; /KOPIA=0 - kopię zrobił już wywołujący (Velivo Centrum).
-pl.OdPytanie=Usunąć też dane i ustawienia programu %1 oraz jego wpisy w rejestrze?%n%nNajpierw powstanie kopia (folder kopii Velivo, zwykle Dokumenty\Velivo - kopie) – przywrócisz ją w Velivo Kopia.%n%nTak – kopia, potem usunięcie danych i wpisów%nNie – dane zostają (np. do ponownej instalacji)
-en.OdPytanie=Also remove the data and settings of %1 and its registry entries?%n%nA backup is made first (Velivo backup folder, usually Documents\Velivo - kopie) – you can restore it in Velivo Kopia.%n%nYes – backup, then remove data and entries%nNo – keep the data (e.g. for reinstalling)
+; Odinstalowanie ciche (/VERYSILENT) bez /DANE=1 - dane zostają;
+pl.OdPytanie=Usunąć też dane i ustawienia programu %1 oraz jego wpisy w rejestrze?%n%nTak – dane znikną na stałe (bez kopii)%nNie – dane zostają (np. do ponownej instalacji)
+en.OdPytanie=Also remove the data and settings of %1 and its registry entries?%n%nYes – the data is gone for good (no backup)%nNo – keep the data (e.g. for reinstalling)
 pl.OdOstatni=%n%nTo ostatni program Velivo na tym komputerze – usunięte zostaną WSZYSTKIE dane Velivo (zakładki, hasła, rozmowy, biblioteka filmów, ustawienia) i wszystkie wpisy Velivo w rejestrze.
 en.OdOstatni=%n%nThis is the last Velivo program on this computer – ALL Velivo data (bookmarks, passwords, conversations, film library, settings) and all Velivo registry entries will be removed.
-pl.OdKopiaBlad=Kopia przed usunięciem danych nie powstała: %1%n%nUsunąć dane mimo to?%n%n(Nie – dane zostają, program zostanie odinstalowany)
-en.OdKopiaBlad=The backup before removing the data was not created: %1%n%nRemove the data anyway?%n%n(No – the data stays, the program will be uninstalled)
-pl.OdKopiaFolder=nie udało się utworzyć folderu kopii %1
-en.OdKopiaFolder=could not create the backup folder %1
-pl.OdKopiaPliki=nie udało się skopiować %1
-en.OdKopiaPliki=could not copy %1
 
 [Code]
 const
@@ -79,44 +70,6 @@ begin
   if P = 0 then begin Result := L; L := ''; end else begin Result := Copy(L, 1, P - 1); L := Copy(L, P + 1, Length(L)); end;
 end;
 
-function OdRobocopy(Zrodlo, Cel: String): Boolean;
-var Code: Integer;
-begin
-  Result := True;
-  if not DirExists(Zrodlo) then exit;
-  // pamięć podręczna przeglądarki do kopii nie trafia; folder kopii nigdy nie kopiuje się sam w siebie
-  Result := Exec(ExpandConstant('{sys}\robocopy.exe'), '"' + RemoveBackslash(Zrodlo) + '" "' + RemoveBackslash(Cel) + '" /E /R:1 /W:1 /NP /NFL /NDL /XD Cache "Code Cache" GPUCache "' + OdKopieDir + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code < 8);
-end;
-
-// kopia przed usunięciem: '' = gotowa; inaczej powód słowami
-function OdKopia(Ostatni: Boolean): String;
-var Cel, L, T: String; Code: Integer;
-begin
-  Result := '';
-  Cel := OdKopieDir + '\Odinstalowanie ' + GetDateTimeString('yyyy/mm/dd hh:nn', '-', '.') + ' - {#AppName}';
-  if not ForceDirectories(Cel) then begin Result := FmtMessage(CustomMessage('OdKopiaFolder'), [Cel]); exit; end;
-  Exec(ExpandConstant('{sys}\reg.exe'), 'export HKCU\Software\Velivo "' + Cel + '\rejestr-velivo.reg" /y', '', SW_HIDE, ewWaitUntilTerminated, Code);   // wpisy Velivo w rejestrze - zawsze
-  if KopiaSilnik <> '' then
-  begin   // kopia silnikiem Velivo (ta sama co przed aktualizacją) - przywracana w Velivo Kopia, obejmuje każdy folder w %LOCALAPPDATA%\Velivo
-    Result := KopiaPrzedAktualizacja;
-    exit;
-  end;
-  // bez Velivo na komputerze - kopia plików, które zaraz zostaną usunięte
-  if Ostatni then
-  begin
-    if not OdRobocopy(ExpandConstant('{localappdata}\Velivo'), Cel + '\Velivo') then Result := FmtMessage(CustomMessage('OdKopiaPliki'), [ExpandConstant('{localappdata}\Velivo')])
-    else if (Pos(LowerCase(ExpandConstant('{localappdata}\Velivo\')), LowerCase(AddBackslash(OdKatDane))) <> 1) and not OdRobocopy(OdKatDane, Cel + '\Dane') then Result := FmtMessage(CustomMessage('OdKopiaPliki'), [OdKatDane]);
-    exit;
-  end;
-  L := '{#OdFoldery}';
-  while L <> '' do
-  begin
-    T := OdNastepny(L);
-    if (T <> '') and not OdRobocopy(OdSciezka(T), Cel + '\' + T) then begin Result := FmtMessage(CustomMessage('OdKopiaPliki'), [OdSciezka(T)]); exit; end;
-  end;
-end;
-
 // ostatni program Velivo: cały %LOCALAPPDATA%\Velivo (poza folderem kopii, gdy jest w środku), dane w przeniesionym folderze i HKCU\Software\Velivo
 procedure OdUsunWszystko;
 var Root, Kop, P: String; FR: TFindRec;
@@ -146,7 +99,7 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var R, Pyt, L, T: String; Ostatni: Boolean;
+var Pyt, L, T: String; Ostatni: Boolean;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -160,16 +113,7 @@ begin
     begin
       Pyt := FmtMessage(CustomMessage('OdPytanie'), ['{#AppName}']);
       if Ostatni then Pyt := Pyt + FmtMessage(CustomMessage('OdOstatni'), ['']);
-      OdUsun := MsgBox(Pyt, mbConfirmation, MB_YESNO) = IDYES;
-    end;
-    if OdUsun and (ExpandConstant('{param:KOPIA|1}') <> '0') then
-    begin
-      R := OdKopia(Ostatni);
-      if R <> '' then
-      begin
-        if UninstallSilent then OdUsun := False   // bez kopii nic nie jest usuwane po cichu
-        else OdUsun := MsgBox(FmtMessage(CustomMessage('OdKopiaBlad'), [R]), mbError, MB_YESNO or MB_DEFBUTTON2) = IDYES;
-      end;
+      OdUsun := MsgBox(Pyt, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     end;
   end
   else if (CurUninstallStep = usPostUninstall) and OdUsun then

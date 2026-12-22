@@ -44,6 +44,17 @@ en.RunApp=Open Velivo Assistant
 [Tasks]
 Name: "autostart"; Description: "{cm:Auto}"
 
+; biblioteki nieużywanych modeli (Qwen, Whisper, Vosk) z wersji 22.12.2026
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\runtimes"
+Type: files; Name: "{app}\LLamaSharp.dll"
+Type: files; Name: "{app}\Whisper.net.dll"
+Type: files; Name: "{app}\Vosk.dll"
+Type: files; Name: "{app}\libvosk.dll"
+Type: files; Name: "{app}\libgcc_s_seh-1.dll"
+Type: files; Name: "{app}\libstdc++-6.dll"
+Type: files; Name: "{app}\libwinpthread-1.dll"
+
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

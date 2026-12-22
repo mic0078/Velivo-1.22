@@ -25,20 +25,25 @@ function Materialy {
 # 📦 „Velivo wersje do sklepu\<Program>” (właściciel 2026-12-16: „zawsze jak powiem wersja do sklepu – tu aktualne”): po każdej budowie dla sklepu
 #    ostatnia paczka .msix (starsze usunięte – tylko aktualna), instalator .exe programu z 1.24, opisy i obrazy
 function WersjaDoSklepu {
-    if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Monitor', 'Privacy') { return }   # same materiały wstępne (test) - to jeszcze nie wersja do sklepu
+    if ($Program -in 'Browser', 'Firewall', 'Monitor', 'Privacy') { return }   # same materiały wstępne (test) - to jeszcze nie wersja do sklepu
     $arch = Join-Path (Split-Path $Wydania -Parent) "Velivo wersje do sklepu\$Program"; New-Item -ItemType Directory "$arch\obrazy-sklep" -Force | Out-Null
     $src = Join-Path $Wydania "Sklep\$Program"
     $m = Get-ChildItem "$src\*.msix" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     if ($m) { Get-ChildItem "$arch\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne $m.Name | Remove-Item -Force; Copy-Item $m.FullName $arch -Force }
     else { Write-Host "Brak paczki .msix w $src – zbuduj ją: .\zbuduj-sklep.ps1 -Program $Program" -ForegroundColor Yellow }
-    $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$(if ($Program -eq 'Messenger') { 'Komunikator' } else { $Program })*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-    if ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
+    $exe = Get-ChildItem (Join-Path $Wydania "1.24\Velivo-$(if ($Program -eq 'Messenger') { 'Komunikator' } elseif ($Program -eq 'MediaPlayer') { 'Odtwarzacz' } else { $Program })*Setup*.exe") -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($Program -eq 'AudioBalance') {   # 🎚 w sklepie Store Edition (bez silnika) - obok niej osobny instalator Velivo Sonic (porządek: wszystko do sklepu w jednym folderze)
+        $son = Join-Path $Wydania 'Velivo Sonic'
+        Get-ChildItem (Join-Path $arch 'Velivo-AudioBalance*Setup*.exe') -ErrorAction SilentlyContinue | Remove-Item -Force
+        foreach ($n in 'Velivo-AudioBalance-Store-Edition-Setup-1.24.exe', 'Velivo-Sonic-Setup-1.24.exe') { $p = Join-Path $son $n; if (Test-Path $p) { Copy-Item $p $arch -Force } else { Write-Host "Brak $n w $son – zbuduj: .\zbuduj-sonic.ps1" -ForegroundColor Yellow } }
+    }
+    elseif ($exe) { Copy-Item $exe.FullName $arch -Force } else { Write-Host "Brak instalatora Velivo-$Program-Setup w $Wydania\1.24 – zbuduj program, potem powtórz." -ForegroundColor Yellow }
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $arch -Force }
     if (Test-Path "sklep\$Program\obrazy-sklep") { Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $c = Join-Path "$arch\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $c) -Force | Out-Null; Copy-Item $_.FullName $c -Force } }
     Write-Host "Wersja do sklepu (aktualna): $arch" -ForegroundColor Green
 }
 if ($Materialy) { Materialy; return }
-if ($Program -in 'Browser', 'Firewall', 'MediaPlayer', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
+if ($Program -in 'Browser', 'Firewall', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
 
 $plik = "sklep\$Program\tozsamosc.txt"
 if (-not (Test-Path $plik)) { throw "Brak $plik – wpisz trzy wartości z Partner Center (Product identity): Name=, Publisher=, PublisherName=" }
@@ -57,6 +62,7 @@ if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.cspro
 elseif ($Program -eq 'GlucoseMonitor') { dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Procesor') { dotnet build velivo-procesor\VelivoProcesor.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
+elseif ($Program -eq 'MediaPlayer') { dotnet publish src\Velivo.csproj -c Release -r win-x64 --self-contained true -o $pliki -p:Wariant=Odtwarzacz -p:Podstawowa=false -p:Sklep=true }   # Velivo Odtwarzacz; Sklep = start z Windows zadaniem pakietu
 elseif ($Program -eq 'Messenger') { dotnet publish komunikator-windows\VelivoKomunikator.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET 10 dołączony, jak Audio Balance
 else { dotnet publish audio-balance-windows\VelivoAudioBalance.csproj -c Release -r win-x64 --self-contained true -o $pliki }   # .NET dołączony - sklep nie doinstaluje go sam
 if ($LASTEXITCODE -ne 0) { throw "Budowa $Program nie powiodła się." }
@@ -64,6 +70,18 @@ if ($Program -eq 'Procesor') {   # ⚡ PawnIO (podpisany sterownik: moc AMD, tem
     $pw = Join-Path $PSScriptRoot 'build\dodatki\PawnIO'
     if (-not (Test-Path (Join-Path $pw 'PawnIO_setup.exe'))) { Write-Host "Brak PawnIO w build\dodatki – uruchom najpierw .\zbuduj-procesor.ps1 (pobiera go); pakiet powstanie bez sterowania moca AMD" -ForegroundColor Yellow }
     else { Copy-Item -Recurse -Force $pw (Join-Path $pliki 'PawnIO') }
+}
+if ($Program -eq 'MediaPlayer') {   # 🎬 VLC w pakiecie (instalator .exe pobiera go przy instalacji; sklep - musi być w środku): ta sama oficjalna paczka VideoLAN i ta sama suma co src\installer.iss
+    Remove-Item "$pliki\*.pdb", "$pliki\DirectML.Debug.*" -Force -ErrorAction SilentlyContinue
+    $nup = Join-Path $env:TEMP 'velivo-libvlc-3.0.24.nupkg'
+    if (-not (Test-Path $nup) -or (Get-FileHash $nup -Algorithm SHA256).Hash -ne '3DA3F37EE2B2B10E5C788D830A3B513658C36521EA1B0F966ED86EB69F41EF3C') {
+        Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/videolan.libvlc.windows/3.0.24/videolan.libvlc.windows.3.0.24.nupkg' -OutFile $nup -UseBasicParsing
+        if ((Get-FileHash $nup -Algorithm SHA256).Hash -ne '3DA3F37EE2B2B10E5C788D830A3B513658C36521EA1B0F966ED86EB69F41EF3C') { Remove-Item $nup -Force; throw "Paczka VLC ma złą sumę SHA-256 – odrzucona." }
+    }
+    $tmp = Join-Path $env:TEMP 'velivo-libvlc-rozpakowanie'; if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }; New-Item -ItemType Directory $tmp | Out-Null
+    tar -xf $nup -C $tmp --exclude build/x64/plugins/stream_out --exclude build/x64/plugins/access_output --exclude build/x64/plugins/mux --exclude build/x64/plugins/visualization --exclude build/x64/plugins/services_discovery --exclude build/x64/plugins/lua --exclude build/x64/plugins/video_splitter --exclude build/x64/plugins/keystore build/x64/libvlc.dll build/x64/libvlccore.dll build/x64/plugins
+    if (-not (Test-Path "$tmp\build\x64\libvlc.dll")) { throw "Nie udało się rozpakować VLC." }
+    Move-Item "$tmp\build\x64" "$pliki\vlc"; Remove-Item $tmp -Recurse -Force
 }
 # 🎚 Audio Balance ze sklepu bez silnika Velivo Sonic w paczce (bez praw administratora) - silnik osobnym instalatorem: .\zbuduj-sonic.ps1
 
@@ -82,6 +100,7 @@ if ($LASTEXITCODE -ne 0) { throw "makeappx nie spakował pakietu – komunikat p
 Write-Host "Gotowe: $msix" -ForegroundColor Green
 if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny folder każdej aplikacji do sklepu: pakiet + opis
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
+    Get-ChildItem "$dst\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne (Split-Path $msix -Leaf) | Remove-Item -Force   # tylko najnowsza paczka
     Copy-Item $msix $dst -Force
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }

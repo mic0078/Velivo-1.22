@@ -26,6 +26,7 @@ namespace VelivoCentrum
                 if (Centrum.StartOdinstaluj()) return;
                 var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Odinstaluj(); ap.Run(); return;
             }
+            if (ar.Contains("--napraw") || Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly().Location).IndexOf("Napraw", StringComparison.OrdinalIgnoreCase) >= 0) { var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var cn = new Centrum(); ap.Startup += (s, e) => cn.Napraw(); ap.Run(); return; }   // 🔧 Naprawa.cs; ten sam plik pod nazwą „Velivo-Napraw-1.24.exe” działa bez instalowania
             using (var one = new System.Threading.Mutex(true, @"Local\Velivo.Centrum", out bool first))
             {
                 if (!first) { try { using (var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\Velivo.Centrum.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie (skrót) - pokaż listę w działającym
@@ -144,12 +145,14 @@ namespace VelivoCentrum
             Button B(string t, Action a) { var b = new Button { Content = t, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(6), Foreground = Fg, Background = Hover, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Template = Szablon() }; b.Click += (s, e) => a(); return b; }
             var foot = new UniformGridLite(B(Tr("Uruchom wszystkie"), StartAll), B(Tr("Zamknij…"), () => { win.Hide(); ZamknijWybor(); }));
             var konB = B(Tr("🧹 Porządki i kopia…"), () => { win.Hide(); Konserwacja(); }); konB.Margin = new Thickness(3, 6, 3, 0);
+            var napB = B(Tr("🔧 Napraw Velivo…"), () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--napraw") { UseShellExecute = true }); } catch (Exception) { } }); napB.Margin = new Thickness(3, 6, 3, 0);
             var odiB = B(Tr("🗑 Odinstaluj Velivo…"), () => { win.Hide(); try { Process.Start(new ProcessStartInfo(ExePath, "--odinstaluj") { UseShellExecute = true }); } catch (Exception) { } }); odiB.Margin = new Thickness(3, 6, 3, 0);
             var prB = B(Tr("🔒 Prywatność…"), () => { win.Hide(); Prywatnosc(); }); prB.Margin = new Thickness(3, 6, 3, 0);
             prB.ToolTip = Tr("Co Windows wysyła do Microsoftu – sprawdź i wyłącz śledzenie (telemetria, reklamy, Bing, Copilot)");
+            napB.ToolTip = Tr("Zamyka zawieszone programy Velivo, usuwa resztki i uruchamia je od nowa – programy i dane zostają");
             odiB.ToolTip = Tr("Wybierz programy Velivo do usunięcia – z kopią danych przed usunięciem i porządkami po");
             var root = new StackPanel(); root.Children.Add(head); root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 6) }); root.Children.Add(list);
-            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(prB); root.Children.Add(odiB);
+            root.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 8) }); root.Children.Add(foot); root.Children.Add(konB); root.Children.Add(prB); root.Children.Add(napB); root.Children.Add(odiB);
             win = new Window { Title = Tr("Velivo Centrum"), WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, Width = 320, SizeToContent = SizeToContent.Height,
                 Content = new Border { Background = Bg, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10), Child = root } };
             global::Velivo.VelivoTlo.Podpis(win);   // ✍ podpis autora
@@ -260,13 +263,14 @@ namespace VelivoCentrum
         System.Windows.Forms.NotifyIcon tray;
         public void Start()
         {
-            BuildWin();
+            BuildWin(); PilnujSierot();
             tray = new System.Windows.Forms.NotifyIcon { Text = Tr("Velivo – wszystkie programy"), Visible = true };
             try { IkonyStanu(); tray.Icon = ikBaza; } catch (Exception) { }
             var tm = new System.Windows.Forms.ContextMenuStrip();
             tm.Items.Add(Tr("Pokaż programy Velivo"), null, (s, e) => ShowList());
             var auto = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { CheckOnClick = true };
             tm.Opening += (s, e) => auto.Checked = AutoOn(); auto.Click += (s, e) => SetAuto(auto.Checked); tm.Items.Add(auto);
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); tm.Opening += (s, e) => mini.Checked = global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum"); mini.Click += (s, e) => global::Velivo.StartZWindows.UstawZminimalizowany("VelivoCentrum", !global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum")); tm.Items.Add(mini);
             tm.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             tm.Items.Add(Tr("Zakończ Velivo Centrum (ikony programów wrócą)"), null, (s, e) => { tray.Visible = false; tray.Dispose(); Application.Current.Shutdown(); });
             tray.ContextMenuStrip = tm;
@@ -288,6 +292,7 @@ namespace VelivoCentrum
             };
             tray.BalloonTipClicked += (s, e) => Prywatnosc();
             tp.Start();
+            if (Environment.GetCommandLineArgs().Contains("--zasobnik") && !global::Velivo.StartZWindows.Zminimalizowany("VelivoCentrum")) ShowList();
         }
         // 🟢 ikona przy zegarze (makieta-centrum-ikona.html, wariant D): zielona kropka = działa co najmniej jeden program Velivo, miga = trwa praca (kopia)
         System.Drawing.Icon ikBaza, ikKropka, ikKropkaSlaba; int ikTick, ikStan = -1; bool ikMig;
@@ -323,7 +328,7 @@ namespace VelivoCentrum
             tray.Text = ikStan == 2 ? Tr("Velivo – trwa kopia danych") : ikStan == 1 ? Tr("Velivo – programy działają (zielona kropka)") : Tr("Velivo – wszystkie programy");
         }
         static bool AutoOn() => global::Velivo.StartZWindows.Wlaczony("VelivoCentrum");
-        static void SetAuto(bool on) => global::Velivo.StartZWindows.Ustaw("VelivoCentrum", on ? "\"" + ExePath + "\"" : null);
+        static void SetAuto(bool on) => global::Velivo.StartZWindows.Ustaw("VelivoCentrum", on ? "\"" + ExePath + "\" --zasobnik" : null);
     }
 
     // dwa przyciski po równo (bez UniformGrid z zależnościami)

@@ -54,6 +54,7 @@ Nowe w tej wersji:
 • Przypomnienie przyjęte, pominięte albo odłożone na jednym komputerze znika też na pozostałych.
 • Wykresy krótkich zakresów (3, 6, 12 godzin) pokazują wszystkie wpisy.
 • Poprawione tłumaczenie angielskie.
+• „Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Product features - każda linia osobno]
 Odczyt glukozy nawet co 30 sekund z trendem i prognozą na 15 minut
@@ -140,6 +141,7 @@ New in this version:
 • A reminder taken, skipped or snoozed on one computer disappears on the others too.
 • Short chart ranges (3, 6, 12 hours) show all entries.
 • Improved English translation.
+• “Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Product features - one per line]
 Glucose readings as often as every 30 seconds with trend and 15-minute forecast

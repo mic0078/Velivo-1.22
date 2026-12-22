@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pakiet MSIX do Microsoft Store: Velivo Media Player and IPTV (Velivo Odtwarzacz). Wartości w nawiasach klamrowych wpisuje zbuduj-sklep.ps1 (tożsamość z Partner Center → Product identity). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop desktop2 rescap">
+  <Identity Name="{NAZWA}" Publisher="{WYDAWCA}" Version="{WERSJA}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Velivo Media Player and IPTV</DisplayName>
+    <PublisherDisplayName>{NAZWA_WYDAWCY}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pl-PL" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="VelivoOdtwarzacz" Executable="VelivoOdtwarzacz.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Velivo Media Player and IPTV" Description="Films, music and TV in one player – own codecs, subtitle reader, Couch mode with game controller, IPTV and phone remote" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- filmy z Eksploratora („Otwórz za pomocą”): ścieżka trafia do programu jako argument, jak z instalatora (VideoExts + VlcExtraExts) -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="velivovideo">
+            <uap:DisplayName>Velivo Media Player</uap:DisplayName>
+            <uap:SupportedFileTypes>
+            <uap:FileType>.mp4</uap:FileType>
+            <uap:FileType>.m4v</uap:FileType>
+            <uap:FileType>.webm</uap:FileType>
+            <uap:FileType>.mkv</uap:FileType>
+            <uap:FileType>.mov</uap:FileType>
+            <uap:FileType>.ogv</uap:FileType>
+            <uap:FileType>.avi</uap:FileType>
+            <uap:FileType>.wmv</uap:FileType>
+            <uap:FileType>.flv</uap:FileType>
+            <uap:FileType>.mpg</uap:FileType>
+            <uap:FileType>.mpeg</uap:FileType>
+            <uap:FileType>.ts</uap:FileType>
+            <uap:FileType>.m2ts</uap:FileType>
+            <uap:FileType>.mts</uap:FileType>
+            <uap:FileType>.3gp</uap:FileType>
+            <uap:FileType>.vob</uap:FileType>
+            <uap:FileType>.divx</uap:FileType>
+            <uap:FileType>.asf</uap:FileType>
+            <uap:FileType>.rm</uap:FileType>
+            <uap:FileType>.rmvb</uap:FileType>
+            <uap:FileType>.f4v</uap:FileType>
+            <uap:FileType>.m2v</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <!-- start z Windows (src/StartZWindows.cs: TaskId = Wariant.Pid „VelivoOdtwarzacz”); domyślnie wyłączony - włącza użytkownik w Ustawieniach -->
+        <desktop:Extension Category="windows.startupTask" Executable="VelivoOdtwarzacz.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="VelivoOdtwarzacz" Enabled="false" DisplayName="Velivo Media Player" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Extensions>
+    <!-- zapora Windows przy instalacji ze sklepu, bez pytania, usuwana razem z programem: 41916 Pilot (telefon), 41917 filmy w sieci domowej, 41919 sieć domowa (TCP i UDP) -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="VelivoOdtwarzacz.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="41916" LocalPortMax="41917" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="41919" LocalPortMax="41919" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" LocalPortMin="41916" LocalPortMax="41919" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

@@ -22,5 +22,10 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 for ($i = 1; $i -le 6; $i++) { & $iscc "/O$outDir" velivo-centrum\installer-centrum.iss; if ($LASTEXITCODE -eq 0) { break }; if ($i -lt 6) { Write-Host "Antywirus sprawdza plik - ponawiam ($i/6)..." -ForegroundColor Yellow; Start-Sleep ($i * 3) } }
 if ($LASTEXITCODE -ne 0) { Write-Host "Budowa instalatora Velivo Centrum nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
 Write-Host "Gotowe: build\instalator\Velivo-Centrum-Setup-1.24.exe" -ForegroundColor Green
+# 🔧 Napraw Velivo jako jeden plik (bez instalowania) - obok instalatorow w Velivo-wydania, jak kazdy program
+dotnet build velivo-centrum\VelivoCentrum.csproj -c Release -p:Naprawa=true -o build\napraw
+if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja Napraw Velivo nie powiodla sie." -ForegroundColor Red } else {
+    foreach ($t in @($outDir, 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania\1.24', 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania\1.24-NET') | Where-Object { Test-Path $_ }) { Copy-Item build\napraw\Velivo-Napraw-1.24.exe $t -Force }
+}
 & (Join-Path $PSScriptRoot 'zbuduj-do-wydan.ps1') -Od $wydOd   # 📤 od razu w Velivo-wydania (1.24 / 1.24-NET)
 Start-Process $outDir

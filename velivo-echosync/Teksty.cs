@@ -7,6 +7,7 @@ namespace Velivo
     {
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "Kliknij, aby zmienić kierunek synchronizacji", "Click to change the sync direction" },
             { "Pracuję…", "Working…" },
             { "Zmień", "Change" },

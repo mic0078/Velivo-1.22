@@ -44,7 +44,7 @@ namespace Velivo
             public string Key { get; set; }
             public long Synced { get; set; }
             public int AutoHours { get; set; }   // samo odswiezanie biblioteki z Jellyfin co tyle godzin (0 = wylaczone)
-            public string Lan { get; set; }   // ostatni działający adres w sieci domowej - w domu router często nie wpuszcza na własny adres z internetu (n5plus…)
+            public string Lan { get; set; }   // ostatni działający adres w sieci domowej - w domu router często nie wpuszcza na własny adres z internetu (mojdom…)
             public List<JellyfinConf> More { get; set; }   // kolejne serwery Jellyfin - filmy ze wszystkich w jednej bibliotece
             public List<string> Declined { get; set; }   // serwery z innych moich komputerów, których właściciel nie chciał dodać
             public bool DoWspolnej { get; set; }   // filmy z Jellyfin także do 📚 wspólnej biblioteki (widzą ją inne Velivo)

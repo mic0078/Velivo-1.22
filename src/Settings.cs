@@ -588,7 +588,7 @@ namespace Velivo
             var pipBtn = Check(L.T("Przycisk „Obraz w obrazie” nad filmami"), L.T("Po najechaniu myszką na film pojawia się przycisk ⧉ – film przechodzi do małego okienka zawsze na wierzchu."), s.PipButton);
             var dlBtnBox = Check(L.T("Przycisk „Pobierz” nad filmami"), L.T("Jak Internet Download Manager: po najechaniu na film pojawia się ⬇ Pobierz. Zwykłe pliki pobiera menedżer Velivo (do 16 połączeń), YouTube i strumienie – darmowe narzędzie yt-dlp."), s.VideoDownloadButton);
             var kbBox = Check(L.T("⌨ Klawiatura ekranowa Velivo (klik rolką w pole; przytrzymanie rolki 1 s – wszędzie)"), L.T("Własna klawiatura z pisaniem przeciągnięciem. Wyłączona – rolka działa jak zwykle i Velivo nie nasłuchuje myszy w innych programach."), s.ScreenKeyboard);
-            root.Children.Add(gestures); root.Children.Add(kbBox); root.Children.Add(pipBtn); root.Children.Add(dlBtnBox);
+            root.Children.Add(gestures); if (Wariant.MaKlawiature) root.Children.Add(kbBox); root.Children.Add(pipBtn); root.Children.Add(dlBtnBox);
             root.Children.Add(new TextBlock { Text = L.T("Strona startowa:") });
             var home = new TextBox { Text = s.Home, Padding = new Thickness(4), Margin = new Thickness(0, 2, 0, 0) };
             root.Children.Add(home);
@@ -708,6 +708,8 @@ namespace Velivo
             autoDelay.IsEnabled = autoBox.IsChecked == true;
             autoBox.Click += (a0, b0) => autoDelay.IsEnabled = autoBox.IsChecked == true;
             root.Children.Add(autoDelay);
+            var miniBox = Check(L.T("Uruchamiaj zminimalizowany"), L.T("Przy starcie Windows bez okna – tylko ikona przy zegarze."), AutoMini);
+            root.Children.Add(miniBox);
             var audioOut = SmallButton(L.T("🔊 Mikser głośności Windows…"), OpenAppAudioSettings);
             audioOut.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(audioOut);
@@ -1014,7 +1016,7 @@ namespace Velivo
                 s.VideoPlayer = playerBox.IsChecked == true; s.PlayerAutoplay = playerAutoBox.IsChecked == true; s.PlayerResume = playerResumeBox.IsChecked == true; s.PlayerLoop = playerLoopBox.IsChecked == true;
                 s.TorrentDir = (torrDirBox.Text ?? "").Trim(); s.TorrentDownKb = downOpts[Math.Max(0, torrDown.SelectedIndex)]; s.TorrentUpKb = upOpts[Math.Max(0, torrUp.SelectedIndex)];
                 s.TorrentRatio = ratioOpts[Math.Max(0, torrRatio.SelectedIndex)] / 100.0; s.TorrentSeedMin = seedOpts[Math.Max(0, torrSeed.SelectedIndex)]; s.TorrentPeers = peerOpts[Math.Max(0, torrPeers.SelectedIndex)]; s.DarkPatterns = darkP.IsChecked == true; s.PrivacyReceipt = receiptBox.IsChecked == true;
-                s.AutoRejectCookies = cookieRej.IsChecked == true; s.MouseGestures = gestures.IsChecked == true; s.ScreenKeyboard = kbBox.IsChecked == true; KeyboardOn = s.ScreenKeyboard; if (KeyboardOn) StartGlobalKeyboardHook(); s.PipButton = pipBtn.IsChecked == true;
+                s.AutoRejectCookies = cookieRej.IsChecked == true; s.MouseGestures = gestures.IsChecked == true; s.ScreenKeyboard = kbBox.IsChecked == true; KeyboardOn = Wariant.Klawiatura || Wariant.MaKlawiature && s.ScreenKeyboard; if (KeyboardOn) StartGlobalKeyboardHook(); s.PipButton = pipBtn.IsChecked == true;
                 if (scriptsChanged) RefreshPageScripts();
                 s.SmartScreen = ss.IsChecked == true; s.AskDownload = ask.IsChecked == true;
                 bool ubolChanged = s.UbolLite != (ubolBox.IsChecked == true); s.UbolLite = ubolBox.IsChecked == true; if (ubolChanged) _ = EnsureBundledUbolAsync();
@@ -1022,6 +1024,7 @@ namespace Velivo
                 s.StayInTray = trayBox.IsChecked == true; UpdateTrayFromSettings();
                 int autoNew = autoBox.IsChecked == true ? AutostartDelays[Math.Max(0, autoDelay.SelectedIndex)] : -1;
                 if (autoNew != ReadAutostart()) WriteAutostart(autoNew >= 0, Math.Max(0, autoNew));
+                AutoMini = miniBox.IsChecked == true;
                 var newOut = (string)((ComboBoxItem)outBox.SelectedItem).Tag ?? "";
                 if (newOut != (s.AudioOut ?? "")) { s.AudioOut = newOut; RouteVelivoAudio(newOut); _audioRoutedTo = newOut; }
                 s.AntiPhishing = phishBox.IsChecked == true; s.HttpsFirst = httpsBox.IsChecked == true; s.SafePayments = payBox.IsChecked == true;

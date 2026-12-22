@@ -41,6 +41,12 @@ namespace Velivo
             return b.ToString();
         }
 
+        // podobieństwo brzmienia dwóch słów 0–1 („przylądarka” = „przeglądarka”) - bez obniżki, do słów poleceń
+        internal static double Brzmienie(string a, string b)
+        {
+            var x = Fon(Norm(a)); var y = Fon(Norm(b)); return 1 - Lev(x, y) / (double)Math.Max(1, Math.Max(x.Length, y.Length));
+        }
+
         internal static double Podobne(string q, string n)
         {
             if (n.Length == 0) return 0;

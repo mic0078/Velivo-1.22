@@ -107,10 +107,17 @@ namespace Velivo
         // poprawka spoza listy częstych słów: polskie znaki i jedna pomyłka (brak, nadmiar, zamiana, przestawienie), potem polskie znaki
         const string Abc = "aąbcćdeęfghijklłmnńoóprsśtuwyzźż";
         static readonly Dictionary<char, string> Pl = new Dictionary<char, string> { ['a'] = "ą", ['c'] = "ć", ['e'] = "ę", ['l'] = "ł", ['n'] = "ń", ['o'] = "ó", ['s'] = "ś", ['z'] = "żź" };
+        // tylko brakujące polskie znaki (zaburzac → zaburzać); null - nie ma takiego słowa
+        public string Ogonki(string w, Func<string, int> rank)
+        {
+            string best = null; int br = int.MaxValue; var t0 = System.Diagnostics.Stopwatch.StartNew(); int n = 0;
+            foreach (var v in Diacritics(w)) { if ((++n & 63) == 0 && t0.ElapsedMilliseconds > 60) break; int r = v == w ? int.MaxValue : rank(v); if (r < br && Check(v)) { br = r; best = v; } }
+            return best;
+        }
         public string Suggest(string w, Func<string, int> rank)
         {
             string best = null; int br = int.MaxValue, seen = 0; var t0 = System.Diagnostics.Stopwatch.StartNew();
-            void Try(string v, int cost) { if (seen++ > 200000 || (seen & 63) == 0 && t0.ElapsedMilliseconds > 120) { seen = 300000; return; } int r = rank(v) + cost; if (r < br && Check(v)) { br = r; best = v; } }   // spacja nie czeka: najwyżej 120 ms; małe litery (klawiatura podaje małe)
+            void Try(string v, int cost) { if (seen++ > 200000 || (seen & 63) == 0 && t0.ElapsedMilliseconds > 80) { seen = 300000; return; } int r = rank(v) + cost; if (r < br && Check(v)) { br = r; best = v; } }   // spacja nie czeka: najwyżej 120 ms; małe litery (klawiatura podaje małe)
             foreach (var v in Diacritics(w)) if (v != w) Try(v, 0);
             if (best != null) return best;
             var edits = new HashSet<string>();

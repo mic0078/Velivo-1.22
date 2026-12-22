@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Continue'
 function Krok($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
 function Ip4 { try { (Invoke-RestMethod https://api.ipify.org -TimeoutSec 8) } catch { 'BRAK (zablokowane)' } }
 function Ip6 { try { (Invoke-RestMethod https://api6.ipify.org -TimeoutSec 8) } catch { 'BRAK' } }
-$dom = '81.111.16.33'   # Twój adres Virgin Media - jeśli któryś test go pokaże, to WYCIEK
+$dom = Read-Host 'Adres IP domu bez VPN (np. ze strony api.ipify.org przy wylaczonym VPN)'   # jeśli któryś test go pokaże, to WYCIEK
 
 Krok '1. Filtry założone (Kill Switch włączony w oknie)'
 netsh wfp show filters file=$env:TEMP\wfp.xml | Out-Null

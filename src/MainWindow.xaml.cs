@@ -134,7 +134,7 @@ namespace Velivo
             Title = AppTitleLabel;
             _settings = AppSettings.Load(DataDir);
             Prywatnosc.Dom = this; VelivoWspolne.Put("TvDomKlucz", TvDomKluczZ(_settings.LanSyncKey));   // 🏠 telewizja przez mój dom: klucz z parowania dla serwera (także w samym Komunikatorze)
-            KeyboardOn = _settings.ScreenKeyboard || Wariant.Klawiatura; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
+            KeyboardOn = Wariant.Klawiatura || Wariant.MaKlawiature && _settings.ScreenKeyboard; if (KeyboardOn) StartGlobalKeyboardHook();   // klawiatura tylko na zyczenie
             _winTheme = _settings.WindowTheme ?? "light";   // jasne / ciemne okna
             L.Init(_settings.Language);
             try
@@ -236,11 +236,11 @@ namespace Velivo
                     TabScroller.ContextMenu = BuildTabStripMenu();   // prawy przycisk na pustym pasku kart
                     NewTabBtn.ContextMenu = BuildTabStripMenu();     // i na "+" (zwykle klikniecie: nowa karta)
                     if (SilentStart && !Wariant.Klawiatura) StartSilently();   // ⌨ Velivo Klawiatura: tylko ikona klawiatury (bez ikony przeglądarki)
-                    if (Wariant.Klawiatura) { Hide(); EnsureKbdTray(); StartPhysBackground(); if (!AutoStarted) ShowScreenKeyboard(); }   // poprawianie pisania od startu, także bez okna
+                    if (Wariant.Klawiatura) { Hide(); EnsureKbdTray(); StartPhysBackground(); if (!AutoUkryty) ShowScreenKeyboard(); }   // poprawianie pisania od startu, także bez okna
                     _sessionReady = true;
                     // ▶ każdy program Velivo domyślnie startuje z Windows (raz, przy pierwszym uruchomieniu); wyłączenie - menu programu przy zegarze / w Centrum, zostaje wyłączone
                     if (GetPref("autostart-init") == null) { if (ReadAutostart() < 0) WriteAutostart(true, Wariant.Klawiatura ? 10 : 30); SetPref("autostart-init", "1"); }
-                    if (Wariant.Odtwarzacz && !_odtwStartFilm && !AutoStarted) Dispatcher.BeginInvoke(new Action(OdtwOtworz), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // start z Windows: tylko ikona w zasobniku   // 🧩 Odtwarzacz startuje Kanapą
+                    if (Wariant.Odtwarzacz && !_odtwStartFilm && !AutoUkryty) Dispatcher.BeginInvoke(new Action(OdtwOtworz), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // start z Windows: tylko ikona w zasobniku   // 🧩 Odtwarzacz startuje Kanapą
                     StartOdtwarzaczLekko();
                     SerwerStart();   // 🎞 Velivo Serwer filmów: foldery i informacje o filmach w tle
                 }

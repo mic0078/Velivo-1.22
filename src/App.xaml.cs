@@ -94,6 +94,7 @@ namespace Velivo
             var args = e.Args.ToList();
             // start z Windows (autostart): poczekaj ustawiony czas, zanim cokolwiek sie wczyta
             int autoDelay = Velivo.MainWindow.TakeAutostartArg(args);
+            if (autoDelay < 0 && StartZWindows.ZAutostartu()) { autoDelay = 0; Velivo.MainWindow.AutoStarted = true; }   // 🛍 sklep: start z Windows przez zadanie pakietu (bez argumentów)
             bool kbdOnly = args.Remove("--klawiatura");   // skrot "Velivo Klawiatura" (do przypiecia na pasku zadan): sama klawiatura ekranowa
             bool chatOnly = args.Remove("--komunikator");
             bool sofaOnly = args.Remove("--odtwarzacz");   // skrót „Velivo Odtwarzacz” na pulpicie: od razu okno główne odtwarzacza
@@ -152,7 +153,7 @@ namespace Velivo
             WatchUncleanExit();
             var main = new Velivo.MainWindow(urls);
             if (Velivo.MainWindow.OnlyVlcVideos(urls)) main.WindowState = WindowState.Minimized;   // dwuklik w film: od razu odtwarzacz, przegladarka czeka na pasku zadan
-            else if ((autoDelay >= 0 || kbdOnly || chatOnly || sofaOnly || tidyOnly || kopia != null || zabezp || przywroc != null || !Wariant.MaKarty) && urls.Length == 0) { main.SilentStart = true; main.WindowState = WindowState.Minimized; main.ShowInTaskbar = false; main.ShowActivated = false; }   // autostart z Windows: po cichu do zasobnika
+            else if ((Velivo.MainWindow.AutoUkryty || kbdOnly || chatOnly || sofaOnly || tidyOnly || kopia != null || zabezp || przywroc != null || !Wariant.MaKarty) && urls.Length == 0) { main.SilentStart = true; main.WindowState = WindowState.Minimized; main.ShowInTaskbar = false; main.ShowActivated = false; }   // autostart z Windows: po cichu do zasobnika
             main.Show();
             if (kbdOnly) main.Dispatcher.BeginInvoke(new Action(Velivo.MainWindow.ShowScreenKeyboard), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (chatOnly) main.Dispatcher.BeginInvoke(new Action(() => main.ShowMessenger()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);

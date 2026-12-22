@@ -29,6 +29,7 @@ namespace Velivo
             public string LastType;
             public long LastStamp;
             public DateTime LastSeenUtc;
+            public DateTime LanUtc;   // ostatni pakiet z sieci domowej (nie przez internet)
         }
 
         sealed class LanStatePacket
@@ -575,6 +576,7 @@ namespace Velivo
         void LanMarkDirty(bool qa)
         {
             if (qa) _qaDirty = true; else _lanDirty = true;
+            _qaNetZmiana = true;   // poza domem - przez internet (QuickAccessInternet.cs)
             Dispatcher.BeginInvoke(new Action(() => { if (_lanDebounce == null) return; _lanDebounce.Stop(); _lanDebounce.Start(); }));
         }
 
@@ -584,6 +586,7 @@ namespace Velivo
             if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null) return;   // zmiany wychodzą od razu także w trakcie filmu / TV (mały pakiet po zmianie; wcześniej czekały do końca oglądania - przeglądarki się nie zgrywały)
             if (_lanDirty) { _lanDirty = false; LanBroadcastState(false); }
             if (_qaDirty) { _qaDirty = false; BroadcastQuickAccessLan(); }
+            QaNetSprawdz();
         }
 
         void StopLanWatch()
@@ -935,6 +938,12 @@ namespace Velivo
                 await Dispatcher.InvokeAsync(() => HandleLanRekey(rp, rk));
                 return;
             }
+            if (pkt.t == "dom")   // 🌍 adresy moich serwerów w domu (QuickAccessInternet.cs)
+            {
+                if (_lanLegacyNoKeyMode) return;
+                try { LanSerweryPrzyjmij(pkt, remote); } catch (Exception) { }   // nie od sparowanego komputera
+                return;
+            }
             if (pkt.t == "film")   // filmy w sieci (LanVideo.cs) - tylko sparowane, zaszyfrowane
             {
                 if (FilmLokDalej(buffer, remote)) return;   // ten program nie ma filmów - do Odtwarzacza / Serwera filmów obok
@@ -1063,6 +1072,7 @@ namespace Velivo
             }
             if (pkt.t == "hello")
             {
+                if (remote != null) await Dispatcher.InvokeAsync(() => LanSerweryWyslij(pkt.id, remote, pkt.kind == "phone"));
                 await Dispatcher.InvokeAsync(() => { LanBroadcastState(isNewPeer); LanBroadcastHistory(isNewPeer); if (isNewPeer) LanMarkDirty(true); });
                 return;
             }
@@ -1097,7 +1107,9 @@ namespace Velivo
             _lanDeviceProfile[device] = normalizedProfile;
 
             p.Device = pkt.kind == "phone" && !device.StartsWith("📱", StringComparison.Ordinal) ? "📱 " + device : device;   // telefon widoczny jako 📱 (lista urzadzen, "Wyslij do")
-            if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
+            if (ep != null && pkt.kind == "phone" && ep.Port != LanPort) p.Address = "?";   // 🌍 Pilot przez mój serwer (KomunikatorPilot.cs): telefon w domu nadaje zawsze z portu 41919 - adres serwera to nie telefon, nic tam nie wysyłam
+            else if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
+            if (ep != null && (pkt.kind != "phone" || ep.Port == LanPort)) p.LanUtc = DateTime.UtcNow;
             p.Profile = normalizedProfile;
             p.LastType = pkt.t ?? "?";
             p.LastStamp = pkt.ts;
@@ -1169,15 +1181,16 @@ namespace Velivo
             });
         }
 
-        void LanBroadcastState(bool force)
+        // wyslij = false: sam pakiet z bieżącym stanem (synchronizacja przez internet, QuickAccessInternet.cs) - bez wysyłania i bez oznaczania zmian jako wysłane
+        LanStatePacket LanBroadcastState(bool force, bool wyslij = true)
         {
-            if (_lanRx == null || _lanTx == null || _lanApplying) return;   // inne programy Velivo obok: dane z plików wysyła prowadzący
+            if (_lanRx == null || _lanTx == null || _lanApplying) return null;   // inne programy Velivo obok: dane z plików wysyła prowadzący
             // bez sparowania nie wysylamy zadnych danych (dawniej jawny pakiet state-plain) - tylko LanBroadcastAnnounce
-            if (_lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return;
+            if (_lanLegacyNoKeyMode || _lanEncryptionKey == null || _lanAuthenticationKey == null) return null;
             // nic sie nie zmienilo od ostatniego wyslania - pomijamy czytanie plikow i liczenie odcisku (co 2 s)
             var filesStamp = LanFilesStamp();
-            if (!force && _lastLanFingerprint.Length > 0 && filesStamp == _lanFilesStamp) return;
-            _lanFilesStamp = filesStamp;
+            if (!force && _lastLanFingerprint.Length > 0 && filesStamp == _lanFilesStamp) return null;
+            if (wyslij) _lanFilesStamp = filesStamp;
             var settings = ReadTextOrEmpty(Path.Combine(DataDir, "ustawienia.txt"));
             var bookmarks = ReadTextOrEmpty(Path.Combine(DataDir, "zakladki.txt"));
             var session = ReadTextOrEmpty(Path.Combine(DataDir, "sesja.txt"));
@@ -1192,10 +1205,10 @@ namespace Velivo
             LoadLanChange();
             var contentFp = LanContentFingerprint();
             if (contentFp != _lanLocalChangedFp) SaveLanChange(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), contentFp);
-            if (!force && fingerprint == _lastLanFingerprint) return;
+            if (!force && fingerprint == _lastLanFingerprint) return null;
             // pulsujemy tylko, gdy wysylamy rzeczywista zmiane (nie przy okresowym przypomnieniu tego samego stanu)
-            if (fingerprint != _lastLanFingerprint) TrayPulse(2);
-            _lastLanFingerprint = fingerprint;
+            if (wyslij && fingerprint != _lastLanFingerprint) TrayPulse(2);
+            if (wyslij) _lastLanFingerprint = fingerprint;
 
             var pkt = new LanStatePacket
             {
@@ -1232,8 +1245,10 @@ namespace Velivo
             {
                 EncryptLanState(pkt, payload);
             }
+            if (!wyslij) return pkt;
             LanSend(pkt);
             LanSendNet(pkt);
+            return pkt;
         }
 
         // 🌍 synchronizacja przez internet: ten sam zaszyfrowany stan (klucz z powiązania komputerów - serwer go nie odczyta) do moich komputerów

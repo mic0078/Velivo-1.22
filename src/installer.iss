@@ -228,6 +228,10 @@ Type: filesandordirs; Name: "{app}\Dodatki"
 Type: filesandordirs; Name: "{app}\pdfjs"
 Type: files; Name: "{app}\filters.txt"
 #endif
+#if defined(Wariant) && !defined(Klawiatura)
+; ⌨ klawiatura z dawnych wersji (była w Przeglądarce i Odtwarzaczu) - teraz tylko osobny program Velivo Klawiatura; nauczone słowa (Velivo\Dane) zostają dla niej
+Type: files; Name: "{app}\klawiatura.ico"
+#endif
 ; tlumaczenia .NET na jezyki, ktorych Velivo nie uzywa (od wersji z SatelliteResourceLanguages=pl nie sa instalowane)
 Type: filesandordirs; Name: "{app}\cs"
 Type: filesandordirs; Name: "{app}\de"
@@ -248,6 +252,10 @@ Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Source: "{srcexe}"; DestDir: "{app}"; DestName: "Velivo-instalator.exe"; Flags: external ignoreversion
 ; ikona programu jako plik - skróty wskazują ją wprost (Windows nie pokaże starej ikony z pamięci po zmianie)
 Source: "{#Ikona}"; DestDir: "{app}"; DestName: "ikona-programu.ico"; Flags: ignoreversion
+
+[UninstallRun]
+; działający program trzyma swoje pliki - bez zamknięcia zostawał w pamięci i na dysku (właściciel 2026-12-22: odinstalowana klawiatura „wciąż siedzi”)
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#Exe}"; Flags: runhidden; RunOnceId: "Zamknij{#Pid}"
 
 [Icons]
 Name: "{autoprograms}\{cm:Skrot}"; Filename: "{app}\{#Exe}"; IconFilename: "{app}\ikona-programu.ico"
@@ -367,7 +375,6 @@ Type: filesandordirs; Name: "{app}\vlc"
 Type: files; Name: "{app}\iptv.on"
 
 #include "dotnet10.iss"
-#include "kopia-przed.iss"
 
 [Code]
 function HasWebView2: Boolean;
@@ -659,22 +666,26 @@ begin
   end;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// ukryte procesy Velivo (np. sprzatanie przy zamykaniu) razem z ich procesami WebView2
+// czekamy, aż Velivo naprawdę zniknie (pliki zwolnione) - do 10 s; nie da się zamknąć (Velivo jako administrator) - jasny komunikat zamiast „Odmowa dostępu”
+function ZamknijProgram: Boolean;
 var Code, I: Integer;
 begin
-  Result := InstallPrereqs;
-  if Result <> '' then exit;
-  if not WizardSilent then begin Result := KopiaAlboStop; if Result <> '' then exit; end;   // 🛡 kopia przed aktualizacją (z pakietu - robi ją pakiet)
-  VelivoWasRunning := ProcRunning('{#Exe}');
-  // ukryte procesy Velivo (np. sprzatanie przy zamykaniu) razem z ich procesami WebView2
-  // czekamy, aż Velivo naprawdę zniknie (pliki zwolnione) - do 10 s; nie da się zamknąć (Velivo jako administrator) - jasny komunikat zamiast „Odmowa dostępu”
   for I := 1 to 20 do
   begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#Exe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Sleep(500);
     if not ProcRunning('{#Exe}') then break;
   end;
-  if ProcRunning('{#Exe}') then begin Result := CustomMessage('VelivoRunning'); exit; end;
+  Result := not ProcRunning('{#Exe}');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := InstallPrereqs;
+  if Result <> '' then exit;
+  VelivoWasRunning := ProcRunning('{#Exe}');
+  if not ZamknijProgram then begin Result := CustomMessage('VelivoRunning'); exit; end;
   Sleep(500);
   MoveAsideUninstallFiles;
 end;

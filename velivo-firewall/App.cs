@@ -35,7 +35,7 @@ namespace VelivoFirewall
             {
                 try { Directory.CreateDirectory(Kolejka); File.WriteAllLines(Path.Combine(Kolejka, DateTime.UtcNow.Ticks + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".txt"), new[] { args[0] == "--blokuj" ? "z" : "o", args[1] }); } catch (Exception) { return; }
                 if (Dziala()) { Sygnal(@"Local\VelivoFirewall.Polecenie"); return; }
-                args = new[] { "--zasobnik" };   // program nie działa - startuje w zasobniku i przy starcie wykona kolejkę
+                args = new[] { "--zasobnik", "--cicho" };   // program nie działa - startuje w zasobniku i przy starcie wykona kolejkę
             }
             // zadanie z uprawnieniami istnieje, a ta kopia ruszyła bez nich (skrót, Centrum, menu) - uruchamiam zadanie i daję znak
             if (!Zapora.Admin() && ZadanieJest())
@@ -58,7 +58,7 @@ namespace VelivoFirewall
             {
                 if (!first) { Sygnal(args.Contains("--zasobnik") ? @"Local\VelivoFirewall.Polecenie" : @"Local\VelivoFirewall.Pokaz"); return; }
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--zasobnik"));
+                var o = new Okno(args.Contains("--zasobnik") && (args.Contains("--cicho") || Velivo.StartZWindows.Zminimalizowany("VelivoFirewall")));
                 app.Startup += (s, e) => o.Start();
                 app.Run();
             }
@@ -194,6 +194,7 @@ namespace VelivoFirewall
             var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new Velivo.CiemneMenu(), BackColor = System.Drawing.Color.FromArgb(43, 43, 43), ForeColor = System.Drawing.Color.FromArgb(232, 235, 240), ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 9.5f) };   // kolory Velivo, nie domyślne podświetlenie Windows
             m.Items.Add(Tr("🛡 Pokaż Velivo Firewall"), null, (a, e) => Pokaz());
             m.Items.Add(Tr("🧱 Otwórz Zaporę Windows"), null, (a, e) => Uruchom("wf.msc"));
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); m.Opening += (s, e) => mini.Checked = Velivo.StartZWindows.Zminimalizowany("VelivoFirewall"); mini.Click += (s, e) => Velivo.StartZWindows.UstawZminimalizowany("VelivoFirewall", !Velivo.StartZWindows.Zminimalizowany("VelivoFirewall")); m.Items.Add(mini);
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             m.Items.Add(Tr("Zakończ (blokady zostają w Zaporze Windows)"), null, (a, e) => Koniec());
             tray.ContextMenuStrip = m;
@@ -532,6 +533,7 @@ namespace VelivoFirewall
             });
             cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
             Mi(Tr("Uruchamiaj z Windows"), () => { Program.Autostart = !Program.Autostart; }, Program.Autostart);
+            bool mini = Velivo.StartZWindows.Zminimalizowany("VelivoFirewall"); Mi(Tr("Uruchamiaj zminimalizowany"), () => Velivo.StartZWindows.UstawZminimalizowany("VelivoFirewall", !mini), mini);
             if (!Zapora.Admin()) Mi(Tr("🔑 Zgoda administratora na zawsze (bez pytania przy każdej zmianie)"), Program.ZadanieUtworz);
             cm.Items.Add(new Separator { Background = B(0x46, 0x46, 0x4C), Margin = new Thickness(8, 4, 8, 4) });
             Mi(Tr("🧱 Otwórz Zaporę Windows (zaawansowane)"), () => Uruchom("wf.msc"));

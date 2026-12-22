@@ -89,6 +89,20 @@ class MainActivity : Activity() {
     private val quickAccess by lazy { QuickAccess(this).also { q -> q.onChange = { qaSendSoon() } } }
     private val qaHandler = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var qaSentHash = ""
+    // 🌍 Szybki Dostęp poza domem: po zmianie i co 10 minut przy otwartym Velivo - tylko, gdy w Wi-Fi nie ma żadnego komputera z Velivo
+    private var qaNetAt = 0L; @Volatile private var qaNetTrwa = false
+    private fun qaInternet(zmiana: Boolean = false) {
+        if (BuildConfig.ODTWARZACZ || !prefs.getBoolean("lan", false) || !lan.paired || qaNetTrwa || lan.wDomu) return
+        val now = System.currentTimeMillis(); if (now - qaNetAt < (if (zmiana) 15_000L else 600_000L)) return
+        val s = TvDom.zInternetu(this); if (s.isEmpty()) return
+        qaNetAt = now; qaNetTrwa = true
+        Thread {
+            val n = runCatching { lan.qaInternet(s, quickAccess) { runOnUiThread { toast(getString(R.string.qa_received, "🌍")) } } }.getOrDefault(-1)
+            qaNetTrwa = false
+            lan.qaStep = getString(if (n > 0) R.string.qa_net_ok else if (n == 0) R.string.qa_net_pc else R.string.pilot_net_off) + " " + java.text.DateFormat.getTimeInstance().format(java.util.Date())
+        }.start()
+    }
+    private val qaNetTick: Runnable = object : Runnable { override fun run() { qaInternet(); idle.postDelayed(this, 60_000) } }
     // ⇄ Szybki Dostęp telefon → komputer: 3 s po ostatniej zmianie, tylko gdy dane inne niż ostatnio wysłane
     private fun qaSendSoon() {
         qaHandler.removeCallbacksAndMessages("qa")
@@ -97,7 +111,7 @@ class MainActivity : Activity() {
                 runCatching {
                     val zip = quickAccess.exportForComputer()
                     val h = java.security.MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02x".format(it) }
-                    if (zip.isNotEmpty() && h != qaSentHash && lan.sendQuickAccess(zip) == "ok") qaSentHash = h
+                    if (zip.isNotEmpty() && h != qaSentHash) { if (lan.sendQuickAccess(zip) == "ok") qaSentHash = h else runOnUiThread { qaInternet(true) } }
                 }
             }.start()
         }, "qa", android.os.SystemClock.uptimeMillis() + 3000)
@@ -3044,6 +3058,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         if ((tv?.length() ?: 0) == 0 && jUrl.isNotEmpty() && jfKey.isNotEmpty()) {
             val u = Jelly.norm(jUrl)
             when {
+                cur != null && cur.key != jfKey && (Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u) -> Jelly.save(passwords, Jelly.Conf(cur.url, jfKey, cur.user, cur.net))   // ten sam serwer, tylko nowy klucz - adres internetowy zostaje (bez niego biblioteka poza domem nie działała)
                 cur == null || cur.key != jfKey -> Jelly.save(passwords, Jelly.Conf(u, jfKey, ""))   // inny serwer albo klucz - użytkownik wybierze się sam (pierwszy z serwera)
                 Jelly.norm(cur.url) == u || Jelly.norm(cur.net) == u -> {}   // nic nowego
                 homeAddr(u) -> Jelly.save(passwords, Jelly.Conf(u, jfKey, cur.user, cur.net))   // ten sam serwer pod nowym adresem domowym
@@ -3418,6 +3433,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
     fun openLanSync() = unlock { showLanSync() }
 
     private fun startLan(force: Boolean = false) {
+        lan.onDom = { l, serwer -> TvDom.zapamietaj(applicationContext, l, serwer) }   // adresy moich serwerów - na czas poza domem
         // bez kontaktów i bez synchronizacji: sam komunikator nasłuchuje, póki Velivo otwarte - telefon widoczny w domowym Wi-Fi do dodania
         if (komApp) { if (force || prefs.getBoolean("lan", false)) { multicastLock(); lan.start() }; return }   // 💬 komunikator w swojej aplikacji - tu tylko dom
         if (!force && !prefs.getBoolean("lan", false) && kom.contacts.isEmpty()) { kom.listen(); return }
@@ -3770,6 +3786,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
         startLan()   // sieć domowa wraca po onPause (stopLan): synchronizacja, komunikator; usługa w tle oddaje port 41919
         lockBankIfIdle()
         idle.postDelayed(idleCheck, 30_000)
+        idle.removeCallbacks(qaNetTick); idle.postDelayed(qaNetTick, 20_000)   // najpierw chwila na komputery w Wi-Fi
         pipCheck.removeCallbacks(pipTick); pipCheck.post(pipTick)
     }
 
@@ -3840,7 +3857,7 @@ return JSON.stringify({t:title,b:out.join('\n\n')})})()"""
             if (kom.contacts.isEmpty()) kom.close()   // nowy telefon bez kontaktów - widoczny tylko, gdy Velivo otwarte
             KomunikatorUsluga.start(this, kom)   // 💬 wiadomości z powiadomieniem także po zamknięciu Velivo
         }
-        idle.removeCallbacks(idleCheck)
+        idle.removeCallbacks(idleCheck); idle.removeCallbacks(qaNetTick)
         backgroundPlayback()
         saveTabs()
         super.onPause()

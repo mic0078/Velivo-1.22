@@ -40,6 +40,9 @@ namespace MojSync
             });
             menu.Opening += delegate { miPause.Text = cfg.Tasks.Any(x => x.AutoOn) ? Tr("Wstrzymaj automatykę wszystkich zadań") : Tr("Wznów automatykę wszystkich zadań"); };
             menu.Items.Add(miPause);
+            var mini = new System.Windows.Forms.ToolStripMenuItem(); void MiniTekst() => mini.Text = (Velivo.StartZWindows.Zminimalizowany(RunName) ? "✓ " : "    ") + Tr("Uruchamiaj zminimalizowany");   // menu bez marginesu nie rysuje znacznika - ✓ w tekście
+            MiniTekst(); menu.Opening += delegate { MiniTekst(); }; mini.Click += delegate { Velivo.StartZWindows.UstawZminimalizowany(RunName, !Velivo.StartZWindows.Zminimalizowany(RunName)); };
+            menu.Items.Add(mini);
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(Tr("Zamknij program"), null, delegate { reallyExit = true; Close(); }));
 

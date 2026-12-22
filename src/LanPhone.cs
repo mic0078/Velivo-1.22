@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Windows;
@@ -24,12 +25,19 @@ namespace Velivo
         }
         void ReceiveKbSync(LanStatePacket pkt, LanKbSync k)
         {
-            if (k == null || k.to != _lanId || !SwipeTyping.Loaded) return;   // slownik niewczytany - nic nie zapisujemy (bez nadpisania nauki)
+            if (k == null || k.to != _lanId || Wariant.MaKlawiature && !SwipeTyping.Loaded) return;   // slownik niewczytany - nic nie zapisujemy (bez nadpisania nauki)
+            // ⌨ Przeglądarka / Odtwarzacz nie mają klawiatury, ale to one prowadzą sieć: dopisują naukę z telefonu do wspólnego pliku, z którego bierze ją Velivo Klawiatura
+            var own = _swOwn; var learned = _swLearned;
             lock (_swLearned)
             {
-                foreach (var w0 in (k.own ?? new List<string>()).Take(5000)) { var w = (w0 ?? "").Trim().ToLowerInvariant(); if (w.Length is >= 2 and <= 40 && !w.Contains(' ') && _swOwn.Add(w)) { SwipeTyping.AddUserWord(w); if (!_swLearned.ContainsKey(w)) _swLearned[w] = 1; } }
+                if (!Wariant.MaKlawiature)
+                {
+                    SwipeTyping.ZapomnijPamiec(); own = new HashSet<string>(); learned = SwipeTyping.LoadLearned(SwipeFile, own);
+                    if (File.Exists(SwipeFile) && learned.Count == 0 && own.Count == 0 && SwipeTyping.SyncPairs().Count == 0) return;   // pliku nie dało się odczytać - nie nadpisujemy go, telefon wyśle ponownie
+                }
+                foreach (var w0 in (k.own ?? new List<string>()).Take(5000)) { var w = (w0 ?? "").Trim().ToLowerInvariant(); if (w.Length is >= 2 and <= 40 && !w.Contains(' ') && own.Add(w)) { SwipeTyping.AddUserWord(w); if (!learned.ContainsKey(w)) learned[w] = 1; } }
                 SwipeTyping.SyncMerge(k.pairs, k.fix);
-                SwipeTyping.SaveLearned(SwipeFile, _swLearned, _swOwn);
+                SwipeTyping.SaveLearned(SwipeFile, learned, own);
             }
             var nf = new HashSet<string>((GetPref("klawiatura-bez-korekty") ?? "").Split('|').Where(x => x.Length > 0));
             foreach (var w in k.nofix ?? new List<string>()) if (w?.Length is >= 2 and <= 40) nf.Add(w);
@@ -37,7 +45,7 @@ namespace Velivo
             if (k.keys != null) { var dev = (pkt.device ?? "?").Trim(); var names = k.keys.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Take(10).ToList(); Dispatcher.BeginInvoke(new Action(() => KomHwKeysOther(dev, names))); }
             if (k.reply) return;
             LanKbSync mine;   // odpowiedz: nauka tego komputera dla telefonu
-            lock (_swLearned) mine = new LanKbSync { to = pkt.id, reply = true, own = _swOwn.ToList(), nofix = nf.ToList(), pairs = SwipeTyping.SyncPairs(), fix = SwipeTyping.SyncFixes(), keys = KomHwKeys().Select(x => x.Name ?? "?").ToList() };
+            lock (_swLearned) mine = new LanKbSync { to = pkt.id, reply = true, own = own.ToList(), nofix = nf.ToList(), pairs = SwipeTyping.SyncPairs(), fix = SwipeTyping.SyncFixes(), keys = KomHwKeys().Select(x => x.Name ?? "?").ToList() };
             var outPkt = new LanStatePacket { t = "kb", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), hash = "" };
             EncryptLanBlob(outPkt, JsonSerializer.SerializeToUtf8Bytes(mine));
             LanSend(outPkt);

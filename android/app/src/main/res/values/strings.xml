@@ -429,6 +429,11 @@
     <string name="pilot_searching">Looking for computers with Velivo…</string>
     <string name="pilot_no_pc">No computer with Velivo found. Check that the computer is on, Velivo is running, the phone is paired (Sync with computer) and both are on the home Wi-Fi.</string>
     <string name="pilot_unavailable">%1$s is not responding – is it on and is Velivo running? Tap the name above to choose another computer.</string>
+    <string name="qa_net_ok">🌍 exchanged over the internet</string>
+    <string name="qa_net_pc">🌍 home computers are off or need a newer Velivo</string>
+    <string name="pilot_online_net">🌍 available over the internet</string>
+    <string name="pilot_net_none">Away from home: open Velivo once at home, so the phone learns your server address.</string>
+    <string name="pilot_net_off">🌍 Your Velivo server at home does not respond or needs an update.</string>
     <string name="pilot_online">available</string>
     <string name="pilot_offline">not available</string>
     <string name="pilot_playing">playing</string>

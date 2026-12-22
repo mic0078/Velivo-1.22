@@ -18,11 +18,11 @@
     <ApplicationIcon>asystent.ico</ApplicationIcon>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
-    <PlatformTarget>x64</PlatformTarget>   <!-- biblioteka mowy Vosk jest tylko 64-bitowa -->
+    <PlatformTarget>x64</PlatformTarget>   <!-- ONNX Runtime (głos Velivo) tylko 64-bitowy -->
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <PackageReference Include="Vosk" Version="0.3.38" />   <!-- rozpoznawanie mowy na komputerze, bez chmury (Apache 2.0) -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />   <!-- co komputer gra - żeby film ani własny głos nie budziły Asystenta -->
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />   <!-- mikrofon i odtwarzanie głosu -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />   <!-- głos Velivo (Supertonic) na procesorze - bez DirectML (+47 MB), krótkie odpowiedzi -->
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
@@ -37,6 +37,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\Dopasowanie.cs" Link="Dopasowanie.cs" />   <!-- 🧠 dopasowanie po brzmieniu - te same co tytuły filmów w Odtwarzaczu -->
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
     <Compile Include="..\velivo-glukoza\Logika.cs" Link="Logika.cs" />
     <Compile Include="..\src\SupertonicSilnik.cs" Link="SupertonicSilnik.cs" />   <!-- ten sam silnik głosu co lektor Velivo -->   <!-- dni i godziny przypomnień - ta sama logika co Glucose Monitor -->

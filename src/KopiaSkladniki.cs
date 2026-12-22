@@ -78,6 +78,7 @@ namespace Velivo
             var r = rel.Replace('\\', '/'); var n = Path.GetFileName(r).ToLowerInvariant();
             if (n.EndsWith(".tmp") || n.EndsWith(".part") || n.EndsWith(".log") || n == "bledy.txt") return false;
             if (folder == "Echo Sync" && (r.StartsWith("migawki/") || r.StartsWith("historia/") || r.StartsWith("logi/"))) return false;   // stan folderów tego komputera - na innym kazałby uznać pliki za skasowane; zadania (zadania.xml) przechodzą
+            if (folder == "Schowek" && r.StartsWith("kosz/", StringComparison.OrdinalIgnoreCase)) return false;   // Kosz Schowka: usunięte pliki i stare wersje - 200 GB w każdej pełnej kopii (2026-12-22)
             return !TegoKomputera.Contains(folder + "/" + r);
         }
 

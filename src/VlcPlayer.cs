@@ -448,7 +448,7 @@ namespace Velivo
             item("\uE710", L.T("Dodaj filmy do biblioteki…"), () => { var f = PickVideoFiles(true); if (f != null) AddPathsToLibrary(f); });
             item("\uE8F4", L.T("Dodaj folder z filmami do biblioteki…"), () => { var d = PickFolder(); if (d != null) AddPathsToLibrary(new[] { d }); });
             menu.Items.Add(new Separator());
-            item("\uE74D", L.T("Odinstaluj odtwarzacz filmów…"), () => UninstallVlc());
+            if (!StartZWindows.Spakowany) item("\uE74D", L.T("Odinstaluj odtwarzacz filmów…"), () => UninstallVlc());   // 🛍 sklep: VLC w pakiecie (tylko do odczytu) - usuwa się razem z programem
             menu.Items.Add(PhoneMediaMenu());
             _filmBtn.ContextMenu = menu;
             StartIptvScheduler();   // zaplanowane wlaczenie filmu dziala takze bez modulu TV
@@ -2654,6 +2654,7 @@ namespace Velivo
                             var txt = t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? t.Result : null;
                             loadSubsText(txt, txt != null ? n0 : null); lc.EmbPath = p0; lc.EmbName = n0; lc.EmbSpu = s0;
                             if (lc.Cues.Count > 0) showOsd(L.T("🗣 Lektor: czytam napisy wbudowane w film (") + lc.Cues.Count + ")");
+                            else if (!p0.Contains("://") && !System.IO.File.Exists(FfmpegPath) && StartZWindows.Spakowany) showOsd(L.T("🗣 Lektor: w tej wersji czyta napisy z pliku obok filmu (.srt) i z serwera – napisów wbudowanych w MKV nie odczyta"));   // 🛍 sklep: bez pobierania FFmpeg
                             else if (!p0.Contains("://") && !System.IO.File.Exists(FfmpegPath))
                             {   // 🗣 napisy wbudowane w MKV czyta FFmpeg - pobierany sam raz (ok. 140 MB), potem lektor zaczyna czytać
                                 if (_ffLektorDl) return;

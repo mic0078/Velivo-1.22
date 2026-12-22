@@ -273,6 +273,10 @@ public class PisanieFlowTests
         Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", "to", "wiem"));   // wiem ze to -> wiem, że to
         Assert.Null(SwipeTyping.ZeAsZe("ze", "mną", "idź"));           // ze mną - przyimek
         Assert.Null(SwipeTyping.ZeAsZe("ze", "szkoły", "wracam"));
+        foreach (var w in new[] { "sobą", "soba", "mna", "sklepu", "starymi", "względu", "sklepem" }) Assert.Null(SwipeTyping.ZeAsZe("ze", w, "współpracują"));   // współpracują ze sobą - także bez ogonków
+        foreach (var w in new[] { "sobie", "się", "to", "jest", "skoro", "właśnie", "sprawdzę", "zrobisz", "wróci", "szybko", "schowek" }) Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", w, "wiem"));
+        for (int i = 0; i < 9; i++) { SwipeTyping.LearnPair("że", "sklepu"); SwipeTyping.LearnPair("ze", "to"); }   // zła nauka ze starszej wersji nie zmienia pewnych przypadków
+        Assert.Null(SwipeTyping.ZeAsZe("ze", "sklepu", "aplikacje")); Assert.Equal(", że", SwipeTyping.ZeAsZe("ze", "to", "wiem"));
         Assert.Equal("Że", SwipeTyping.ZeAsZe("Ze", "się", null));
         Assert.Equal("że", SwipeTyping.ZeNow("ze", "Myślę"));          // myślę ze -> myślę, że (od razu po spacji)
         Assert.Null(SwipeTyping.ZeNow("ze", "dom"));                   // dom ze ... - rozstrzyga nastepne slowo
@@ -293,5 +297,31 @@ public class PisanieFlowTests
         Assert.Equal("znać jak dotrzesz", po1[0]);                 // caly zwrot pisany czesto
         Assert.Contains("znać", po1);
         Assert.Equal("jak dotrzesz", SwipeTyping.NextWords("znać", "daj")[0]);   // po dwoch slowach - dalsza czesc zwrotu
+    }
+
+    // właściciel 2026-12-22 („klawiatura szwankuje cały czas”): sprawdzone na jego prawdziwych tekstach - prawdziwe słowniki z programu
+    [Fact]
+    public void NiePsujeDobrychSlowIPoprawiaWlasciwie()
+    {
+        var asm = typeof(MainWindow).Assembly;
+        System.IO.Stream Zas(string n) => asm.GetManifestResourceStream(asm.GetManifestResourceNames().First(x => x.EndsWith(n)));
+        List<string> Linie(string n) { using var rd = new System.IO.StreamReader(Zas(n)); return rd.ReadToEnd().Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList(); }
+        System.IO.StreamReader Gz(string n) => new System.IO.StreamReader(new System.IO.Compression.GZipStream(Zas(n), System.IO.Compression.CompressionMode.Decompress), System.Text.Encoding.UTF8);
+        try
+        {
+            var w = Linie("slowa-pl.txt"); w.InsertRange(5000, Linie("slowa-pl-dodatek.txt").Except(w)); SwipeTyping.Load(w); SwipeTyping.Lang = "pl";
+            SwipeTyping.Foreign = new HashSet<string>(Linie("slowa-en.txt").Where(x => x.Length > 2));
+            using (var a = Gz("hunspell-pl.aff.gz")) using (var d = Gz("hunspell-pl.dic.gz")) SwipeTyping.Full = Hunspell.Load(a, d);
+            foreach (var (z, na) in new[] { ("dzwiki", "dźwięki"), ("dzwieki", "dźwięki"), ("tez", "też"), ("byc", "być"), ("sie", "się"), ("budowac", "budować"), ("ustawiac", "ustawiać"), ("budowąc", "budować"), ("robiac", "robiąc"),
+                ("zaburzac", "zaburzać"), ("modulow", "modułów"), ("klikac", "klikać"), ("wwyglądało", "wyglądało"), ("DZIALA", "DZIAŁA"), ("niewiem", "nie wiem"), ("iw", "i w"), ("slow", "słów") })
+                Assert.Equal(na, SwipeTyping.Complete(z));
+            foreach (var z in new[] { "pomoc", "niedziela", "Niemiec", "niesie", "nieszczęście", "jaka", "pro", "LUFS", "CPU", "AppData", "store", "andro", "nucbox", "dziwki" })
+                Assert.Null(SwipeTyping.Complete(z));
+            SwipeTyping.Prev = "on"; Assert.Null(SwipeTyping.Complete("chce")); SwipeTyping.Prev = "nie"; Assert.Equal("chcę", SwipeTyping.Complete("chce"));
+            SwipeTyping.Prev = "mogę"; Assert.Equal("pomóc", SwipeTyping.Complete("pomoc")); SwipeTyping.Prev = null;
+            Assert.Equal("to mieć", SwipeTyping.JoinPair("tom", "iec")); Assert.Equal("wtedy", SwipeTyping.JoinPair("w", "tedy")); Assert.Null(SwipeTyping.JoinPair("tom", "i"));
+            Assert.True(SwipeTyping.CzesteBezOgonkow("tez")); Assert.False(SwipeTyping.CzesteBezOgonkow("dom"));   // jedno ⌫ nie wyłącza „też” na zawsze
+        }
+        finally { SwipeTyping.Full = null; SwipeTyping.Foreign = null; SwipeTyping.Prev = null; }
     }
 }

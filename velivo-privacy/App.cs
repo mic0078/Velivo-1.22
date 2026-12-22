@@ -38,6 +38,13 @@ namespace VelivoPrivacy
             }
         }
 
+        // „Uruchamiaj zminimalizowany” (domyślnie tak): przy starcie z Windows bez okna; uruchomienie ręczne zawsze otwiera okno
+        static bool Mini
+        {
+            get { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Velivo Privacy"); return (k?.GetValue("zminimalizowany") as int? ?? 1) == 1; } catch (Exception) { return true; } }
+            set { try { using var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo Privacy"); k.SetValue("zminimalizowany", value ? 1 : 0, RegistryValueKind.DWord); } catch (Exception) { } }
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -66,10 +73,11 @@ namespace VelivoPrivacy
             auto.Click += (s, e) => { Autostart = !Autostart; auto.Checked = Autostart; };
             menu.Opening += (s, e) => auto.Checked = Autostart;   // stan także po zmianie w Menedżerze zadań
             menu.Items.Add(auto);
+            var mini = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); mini.Click += (s, e) => Mini = !Mini; menu.Opening += (s, e) => mini.Checked = Mini; menu.Items.Add(mini);
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add(Tr("Zamknij (telewizja Velivo wraca na zwykłe łącze; VPN i Kill Switch działają dalej)"), null, (s, e) => { Znak(false); ikona.Visible = false; app.Shutdown(); });
             ikona.ContextMenuStrip = menu;
-            if (!args.Contains("--zasobnik")) okno.Pokaz();
+            if (!args.Contains("--zasobnik") || !Mini) okno.Pokaz();
             app.Run();
         }
     }

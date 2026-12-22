@@ -171,7 +171,7 @@ Filename: "{tmp}\Velivo-Klawiatura-Setup-{#AppVer}.exe"; Parameters: "/VERYSILEN
 Filename: "{tmp}\Velivo-Komunikator-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Komunikator.log"" /TASKS=""desktopicon,firewall,autostart"""; StatusMsg: "{cm:Inst,Komunikator}"; Components: osobne\komunikator
 Filename: "{tmp}\Velivo-Serwer-Setup-{#AppVer}.exe"; Parameters: "/VERYSILENT /LANG={language} /SUPPRESSMSGBOXES /NORESTART /LOG=""{localappdata}\Velivo\Instalacja\Velivo-Serwer.log"" /TASKS=""desktopicon,firewall{code:SrvAuto}"""; StatusMsg: "{cm:Inst,Serwer}"; Components: osobne\serwer
 
-#include "..\src\kopia-przed.iss"
+[Code]
 
 [Code]
 
@@ -212,7 +212,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code, I: Integer; Lista, N: String;
 begin
-  Result := KopiaAlboStop; if Result <> '' then exit;   // 🛡 kopia danych przed aktualizacją - zanim cokolwiek zostanie zamknięte
+  Result := '';
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "Velivo Procesor"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "Velivo Firewall"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   for I := 1 to 30 do

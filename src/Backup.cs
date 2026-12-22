@@ -178,7 +178,7 @@ namespace Velivo
         string BackupDir { get { var d = KP("kopia-folder"); return string.IsNullOrWhiteSpace(d) ? DefaultBackupDir : d; } }
         string NewBackupPath(bool inc = false) { return Path.Combine(BackupDir, BackupPrefix + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + (inc ? IncSuffix : "") + ".zip"); }
 
-        // jedna kopia: inc == null - wg ustawien (przyrostowa, gdy wlaczona i jest pelna z ostatnich 7 dni), true - przyrostowa na zyczenie
+        // jedna kopia: inc == null - wg ustawien (przyrostowa, gdy wlaczona i jest pelna z ostatnich 30 dni), true - przyrostowa na zyczenie
         // (gdy jest od czego - inaczej pelna), false - pelna na zyczenie; zwraca sciezke i liczbe plikow
         (string Path, int Count) MakeBackupNow(bool? inc = null, Action<int> progress = null)
         {
@@ -191,7 +191,7 @@ namespace Velivo
                 var all = new DirectoryInfo(dir).GetFiles(BackupPrefix + "*.zip").OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
                 var lastFull = all.LastOrDefault(x => !IsIncrement(x.Name));
                 var kind = KP("kopia-rodzaj-ostatniej"); bool sameKind = kind == null || kind == (full ? "pelna" : "podstawowa");   // brak zapisu (inny program Velivo) - przyrost, nie nowa pelna   // zmiana rodzaju - nowa pelna kopia
-                if (lastFull != null && (DateTime.Now - lastFull.LastWriteTime < TimeSpan.FromDays(7) || inc == true) && sameKind) prev = ReadManifest(all.Last().FullName);
+                if (lastFull != null && (DateTime.Now - lastFull.LastWriteTime < TimeSpan.FromDays(30) || inc == true) && sameKind) prev = ReadManifest(all.Last().FullName);
             }
             var path = NewBackupPath(prev != null);
             int n = CreateBackup(path, full, prev, progress);
@@ -275,7 +275,7 @@ namespace Velivo
             void Pisz(string t) { try { File.WriteAllText(stan, t); } catch (Exception) { } }
             if (_kopiaTrwa) return;   // już trwa - Centrum pokazuje jej postęp
             _kopiaTrwa = true; Pisz("trwa|0");
-            Task.Run(() => MakeBackupNow(inc, k => Pisz("trwa|" + k))).ContinueWith(t =>
+            Task.Run(() => WTle(() => MakeBackupNow(inc, k => Pisz("trwa|" + k)))).ContinueWith(t =>
             {
                 _kopiaTrwa = false;
                 if (t.IsFaulted) { App.LogError(t.Exception.GetBaseException()); Pisz("blad|" + t.Exception.GetBaseException().Message.Replace('\n', ' ')); }
@@ -284,17 +284,29 @@ namespace Velivo
             });
         }
 
+        // 🐢 kopia w tle z najniższym priorytetem dysku i procesora (tryb tła Windows): inne programy zawsze pierwsze
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetThreadPriority(IntPtr h, int p);
+        static T WTle<T>(Func<T> praca)
+        {
+            bool tlo = SetThreadPriority(GetCurrentThread(), 0x10000);   // THREAD_MODE_BACKGROUND_BEGIN
+            try { return praca(); } finally { if (tlo) SetThreadPriority(GetCurrentThread(), 0x20000); }
+        }
+
         // automatyczna kopia w tle (raz dziennie / w tygodniu), zostaje 5 ostatnich
         void AutoBackup()
         {
             foreach (var k in new[] { "kopia-folder", "kopia-auto", "kopia-pelna", "kopia-przyrost" })   // dawne ustawienia Velivo - do rejestru, żeby widziało je Velivo Centrum
                 if (KopiaSkladniki.Get(k) == null && GetPref(k) != null) KopiaSkladniki.Set(k, GetPref(k));
-            int days = int.TryParse(KP("kopia-auto"), out var d) ? d : 7;
+            int days = int.TryParse(KP("kopia-auto"), out var d) ? d : 0;   // tylko harmonogram wybrany przez użytkownika (właściciel 2026-12-22) - bez wyboru żadnej kopii
             if (days <= 0) return;
             DateTime last = DateTime.TryParse(KP("kopia-ostatnia"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var l) ? l : DateTime.MinValue;
             try { if (Directory.Exists(BackupDir)) foreach (var z in new DirectoryInfo(BackupDir).GetFiles(BackupPrefix + "*.zip")) if (z.LastWriteTime > last) last = z.LastWriteTime; } catch (Exception) { }   // data z samych kopii: wspólna dla wszystkich programów Velivo (zapis ustawienia mógł przepaść przy zamknięciu w trakcie)
             if (DateTime.Now - last < TimeSpan.FromDays(days)) return;
-            Task.Run(() => MakeBackupNow()).ContinueWith(t =>
+            // przerwana kopia (restart, zamknięty program) zaczynała się od zera przy każdym uruchomieniu i mieliła dysk w kółko (właściciel 2026-12-22) - następna próba najwcześniej za dobę
+            if (DateTime.TryParse(KP("kopia-proba"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var pr) && DateTime.Now - pr < TimeSpan.FromDays(1) && pr <= DateTime.Now) return;
+            KPSet("kopia-proba", DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture));
+            Task.Run(() => WTle(() => MakeBackupNow())).ContinueWith(t =>
             {
                 if (t.IsFaulted) { App.LogError(t.Exception.GetBaseException()); return; }
                 Dispatcher.BeginInvoke(new Action(() => KPSet("kopia-ostatnia", DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture))));
@@ -384,7 +396,7 @@ namespace Velivo
             var autoBox = new ComboBox { Width = 200 };
             var autoKeys = new[] { "1", "7", "0" };
             foreach (var t in new[] { "codziennie", "raz w tygodniu", "wyłączona" }) autoBox.Items.Add(L.T(t));
-            autoBox.SelectedIndex = Math.Max(0, Array.IndexOf(autoKeys, KP("kopia-auto") ?? "7"));
+            autoBox.SelectedIndex = Math.Max(0, Array.IndexOf(autoKeys, KP("kopia-auto") ?? "0"));
             autoBox.SelectionChanged += (s, e) => KPSet("kopia-auto", autoKeys[Math.Max(0, autoBox.SelectedIndex)]);
             autoRow.Children.Add(autoBox);
             autoRow.Children.Add(new TextBlock { Text = L.T("  (zostaje 5 ostatnich)"), Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center });
@@ -399,7 +411,7 @@ namespace Velivo
             fullBox.Checked += (s, e) => KPSet("kopia-pelna", "1"); dataBox.Checked += (s, e) => KPSet("kopia-pelna", "0");
             sp.Children.Add(dataBox); sp.Children.Add(fullBox);
             var incBox = new CheckBox { Margin = new Thickness(0, 6, 0, 6), IsChecked = KP("kopia-przyrost") != "0",
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = L.T("Kopie przyrostowe – pełna kopia co 7 dni, pozostałe tylko ze zmianami (zwykle kilka MB). Przy przywracaniu Velivo samo składa pełną z przyrostami.") } };
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = L.T("Kopie przyrostowe – pełna kopia co 30 dni, pozostałe tylko ze zmianami (zwykle kilka MB). Przy przywracaniu Velivo samo składa pełną z przyrostami.") } };
             incBox.Click += (s, e) => KPSet("kopia-przyrost", incBox.IsChecked == true ? "1" : "0");
             sp.Children.Add(incBox);
             var lastInfo = new TextBlock { Foreground = Brushes.Gray, Margin = new Thickness(0, 0, 0, 6) };

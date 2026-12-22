@@ -25,7 +25,7 @@ namespace VelivoKursory
             // jedna kopia: drugie uruchomienie (skrót, Centrum) otwiera okno pierwszej
             var pokaz = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\Velivo.Kursory.Pokaz", out bool pierwszy);
             if (!pierwszy) { pokaz.Set(); return; }
-            Application.Run(new Zasobnik(pokaz, args.Length == 0 || args[0] != "--zasobnik"));
+            Application.Run(new Zasobnik(pokaz, args.Length == 0 || args[0] != "--zasobnik" || !Velivo.StartZWindows.Zminimalizowany("VelivoKursory")));
         }
     }
 
@@ -272,6 +272,7 @@ namespace VelivoKursory
             for (int i = 0; i < Kursory.Rozmiary.Length; i++) { int px = Kursory.Rozmiary[i]; var it = new ToolStripMenuItem(opis[i]); it.Click += (s, e) => { Kursory.Zastosuj(px); okno?.Stan(); }; wl.DropDownItems.Add(it); }
             var wlacz = new ToolStripMenuItem(); wlacz.Click += (s, e) => { if (Kursory.Wlaczone()) Kursory.Przywroc(); else Kursory.Zastosuj(Kursory.Rozmiar()); okno?.Stan(); }; m.Items.Add(wlacz);
             var auto = new ToolStripMenuItem(Tr("Uruchamiaj z Windows")) { CheckOnClick = true }; auto.Click += (s, e) => SetAuto(auto.Checked); m.Items.Add(auto);
+            var mini = new ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")); m.Opening += (s, e) => mini.Checked = Velivo.StartZWindows.Zminimalizowany("VelivoKursory"); mini.Click += (s, e) => Velivo.StartZWindows.UstawZminimalizowany("VelivoKursory", !Velivo.StartZWindows.Zminimalizowany("VelivoKursory")); m.Items.Add(mini);
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(Tr("✕ Zamknij Velivo Kursory (kursory zostają)"), null, (s, e) => { tray.Visible = false; ExitThread(); });
             m.Opening += (s, e) => { bool on = Kursory.Wlaczone(); wlacz.Text = on ? Tr("↺ Przywróć kursory Windows") : Tr("✔ Włącz kursory Velivo"); auto.Checked = Auto();

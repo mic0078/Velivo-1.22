@@ -216,7 +216,7 @@ namespace VelivoCentrum
             autoRow.Children.Add(Txt(Tr("Automatycznie: "), 12.5));
             var keys = new[] { "1", "7", "0" }; var auto = new ComboBox { Width = 170, Margin = new Thickness(6, 0, 6, 0) };
             foreach (var t in new[] { Tr("codziennie"), Tr("raz w tygodniu"), Tr("wyłączona") }) auto.Items.Add(t);
-            auto.SelectedIndex = Math.Max(0, Array.IndexOf(keys, KopiaSkladniki.Get("kopia-auto") ?? "7"));
+            auto.SelectedIndex = Math.Max(0, Array.IndexOf(keys, KopiaSkladniki.Get("kopia-auto") ?? "0"));
             auto.SelectionChanged += (s, e) => KopiaSkladniki.Set("kopia-auto", keys[Math.Max(0, auto.SelectedIndex)]);
             autoRow.Children.Add(auto); autoRow.Children.Add(Txt(Tr("(zostaje 5 ostatnich pełnych)"), 11.5, Dim));
             top.Children.Add(autoRow);
@@ -225,7 +225,7 @@ namespace VelivoCentrum
             full.IsChecked = KopiaSkladniki.Get("kopia-pelna") != "0"; data.IsChecked = !full.IsChecked;
             full.Checked += (s, e) => KopiaSkladniki.Set("kopia-pelna", "1"); data.Checked += (s, e) => KopiaSkladniki.Set("kopia-pelna", "0");
             top.Children.Add(full); top.Children.Add(data);
-            var inc = Box(KopiaSkladniki.Get("kopia-przyrost") != "0", Txt(Tr("Kopie przyrostowe – pełna co 7 dni, pozostałe tylko ze zmianami (zwykle kilka MB)"), 12.5));
+            var inc = Box(KopiaSkladniki.Get("kopia-przyrost") != "0", Txt(Tr("Kopie przyrostowe – pełna co 30 dni, pozostałe tylko ze zmianami (zwykle kilka MB)"), 12.5));
             inc.Click += (s, e) => KopiaSkladniki.Set("kopia-przyrost", inc.IsChecked == true ? "1" : "0");
             top.Children.Add(inc);
             var hRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };

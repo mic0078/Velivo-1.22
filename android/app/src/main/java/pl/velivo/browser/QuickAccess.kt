@@ -69,6 +69,29 @@ class QuickAccess(private val ctx: Context) {
         return out.toByteArray()
     }
 
+    // 🌍 poza domem: spis plików (skrót, rozmiar, czas) i paczka tylko z tym, o co prosi komputer (QuickAccessInternet.cs)
+    @Synchronized
+    fun spis(): JSONObject {
+        val o = JSONObject()
+        fromPc.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { f ->
+            val rel = f.relativeTo(fromPc).path.replace('\\', '/'); if (!safe(rel) || !rel.startsWith("dane/")) return@forEach
+            val h = java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02X".format(it) }.substring(0, 32)
+            o.put(rel, JSONObject().put("h", h).put("r", f.length()).put("t", f.lastModified()))
+        }
+        return o
+    }
+    @Synchronized
+    fun paczka(pliki: List<String>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { z ->
+            for (rel in pliki) {
+                val f = File(fromPc, rel); if (!safe(rel) || !rel.startsWith("dane/") || !f.isFile) continue
+                z.putNextEntry(java.util.zip.ZipEntry(rel)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
     private fun safe(path: String) = path.isNotEmpty() && !path.startsWith("/") && !path.contains(':') &&
         path.split('/').all { it.isNotEmpty() && it != "." && it != ".." }
 

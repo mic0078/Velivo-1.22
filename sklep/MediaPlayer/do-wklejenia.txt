@@ -1,53 +1,219 @@
-==== WERSJA WSTĘPNA (TEST) – przed wysyłką: tożsamość z Partner Center, prawdziwe zrzuty okna, sprawdzenie zasad sklepu ====
-
 ==== POLISH (Poland) ====
 
 [Description]
-Filmy, muzyka i telewizja w jednym. Własne kodeki, lektor czytający napisy i Kanapa na duży ekran.
+Velivo Media Player and IPTV – filmy, muzyka i telewizja w jednym, wygodnym programie. Własne kodeki (otwiera prawie każdy plik bez instalowania czegokolwiek), lektor, który czyta napisy na głos naturalnym głosem, tryb Kanapa na duży ekran z pełną obsługą kontrolera, telewizja IPTV z programem TV i nagrywaniem oraz pilot w telefonie.
 
-• Każdy format – własne kodeki, bez instalowania
-• Telewizja IPTV – Twoje listy kanałów i program TV
-• Lektor – czyta napisy na głos, po polsku
-• Kanapa – duży ekran i kontroler
-• Jellyfin – Twój serwer filmów w domu
-• Pilot w telefonie – steruj z telefonu
+UNIKATOWE – TEGO NIE MA W ZWYKŁYCH ODTWARZACZACH
+• Lektor przygotowuje cały film w tle i zapisuje gotowe nagrania – przy następnym oglądaniu czyta od razu, płynnie, z innego wyjścia dźwięku niż film.
+• Telewizja na żywo z pauzą i cofaniem: nagrywanie w tle i oglądanie z nagrania na jednym połączeniu z dostawcą.
+• Przełączenie na wybrany program o czasie – z programu TV, jednym kliknięciem.
+• Oglądanie razem na dwóch komputerach – pauza na jednym zatrzymuje oba.
+• Pracujesz, a w rogu ekranu leci film albo telewizja – tryb mini: małe okienko zawsze na wierzchu, które stawiasz tam, gdzie chcesz, i płynnie powiększasz aż do pełnego ekranu. Pasek informacji pokazuje opis filmu, reżysera, czas do końca i dane techniczne (przepływność, dźwięk, np. AC3 5.1).
+• Ekran gaśnie, a film gra dalej (słuchanie jak radio); po filmie program może wyłączyć komputer.
+• Pełna obsługa kontrolera Xbox z własnymi układami przycisków.
+• Opis i plakat zapisane obok filmu (.nfo i plakat, jak w Kodi / Jellyfin) – przenosisz folder, opis idzie z nim.
+• Film z dysku wyślesz jednym kliknięciem na swój serwer filmów – serwer sam go pobiera, ze wznawianiem po przerwie.
 
-Prywatność: bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze.
-Język: polski i angielski. © 2026 Velivo Labs - MichAel.
+FILMY W KAŻDYM FORMACIE
+MKV, MP4, AVI, WMV, MOV, TS, M2TS, FLV, VOB i wiele innych – na własnych kodekach (silnik VLC w programie). Nic nie doinstalowujesz, nie zależysz od kodeków Windows. Film pamięta miejsce, w którym skończyłeś, ścieżkę dźwięku i napisy.
+
+LEKTOR – CZYTA NAPISY NA GŁOS
+Rzadko spotykane: lektor czyta napisy filmu naturalnym, ludzkim głosem (Supertonic – kobiece i męskie głosy po polsku i angielsku), jak lektor w telewizji. Działa bez internetu na Twoim komputerze. Kolejka lektora czyta każdą kwestię po kolei – bez pomijania i urywania; przewinięcie i pauza nie gubią zdań. Głośność, tempo i jakość lektora zapamiętane osobno dla każdego filmu. Napisy z pliku obok filmu, z serwera filmów albo pobrane z OpenSubtitles; przesunięcie napisów klawiszami G / H (zapamiętane dla filmu), rozjechany dźwięk wyrównuje się sam.
+
+KANAPA – DUŻY EKRAN I KONTROLER
+Tryb Kanapa zamienia komputer w centrum rozrywki przy telewizorze: duże kafelki, opisy i plakaty, szukanie, sortowanie, wybór grupy i gatunku, a film, który właśnie gra, widać w małym okienku obok zegara. Zakładki Start, Telewizja, Filmy, Moje serwery i „Co dziś?”. Na górze to, co leci teraz: kanał, tytuł, ile zostało, co potem i opis. Duży kafelek „Oglądaj dalej” mówi, ile zostało i o której film się skończy – Enter wznawia. Niżej rzędy filmów z paskiem postępu i ulubione kanały z napisem NA ŻYWO i bieżącym programem. Wszystko obsłużysz kontrolerem Xbox (i każdym zgodnym z XInput) – bez myszy i klawiatury.
+
+PEŁNA OBSŁUGA KONTROLERA
+Każdy z 16 przycisków kontrolera (A, B, X, Y, krzyżak, LB, RB, LT, RT, Menu, Widok, L3, R3) możesz przypisać do jednej z 19 czynności: odtwarzaj / pauza, wstecz, przewijanie o 10 i 60 sekund, głośność, wyciszenie, poprzedni / następny kanał lub film, lista kanałów, pasek informacji, menu napisów i ścieżki dźwięku, ustawienia, pełny ekran, Kanapa. Na start – układ jak w odtwarzaczach na konsole. Własne układy zapisujesz pod nazwą i wczytujesz jednym kliknięciem. W menu krzyżak przesuwa wybór, A zatwierdza, B wraca; przytrzymany kierunek przewija listę.
+
+TELEWIZJA IPTV
+Twoje własne listy kanałów (M3U) i program TV (EPG / XMLTV): co teraz leci i co następnie, ulubione, grupy, historia kanałów i powrót do poprzedniego. Archiwum – oglądanie od początku programu, gdy dostawca je udostępnia. Nagrywanie jednym kliknięciem albo z programu TV, z zapasem przed i po audycji – a w tym czasie możesz oglądać inny kanał. Obraz w obrazie (PiP): drugi kanał lub film w okienku, które przesuwasz i powiększasz; klik zamienia je z głównym obrazem. Program nie zawiera żadnych kanałów – wczytujesz listy od swojego dostawcy.
+
+JELLYFIN – PEŁNE POŁĄCZENIE
+Velivo łączy się z Twoim serwerem Jellyfin (także z kilkoma naraz) i gra oryginalny plik – bez przekodowania, w pełnej jakości, bo własne kodeki otworzą każdy format. Wystarczy adres (bez „http://”) i klucz API – klucz wczytasz nawet z pliku, jest zapisany zaszyfrowany. Opisy, plakaty, oceny, gatunki i obsada trafiają do własnej bazy Velivo, więc biblioteka działa także przy wyłączonym serwerze. Nowe filmy dopisują się same (co godzinę, co 6 godzin albo raz dziennie), a filmy usunięte z Jellyfin Velivo pokazuje do decyzji. Lektor czyta napisy filmu prosto z Jellyfin. Brakujący opis wyszukasz w sieci przez Jellyfin (TMDb, OMDb) – poprawka trafia też do Jellyfin. Film usuniesz z serwera z poziomu Velivo (klucz administratora). Ustawienia Jellyfin same przechodzą na Twoje inne komputery i do Pilota w telefonie – nic nie wpisujesz drugi raz.
+
+BIBLIOTEKA FILMÓW I SERWERY
+Biblioteka z plakatami, opisami, ocenami i gatunkami, „Oglądaj dalej”, ulubione, losowanie filmu. Tabela z sortowaniem po każdej kolumnie (tytuł, rok, ocena, gatunek, długość, ile obejrzane, ostatnio oglądane, dodano), szukanie, a obok plakat, reżyser, obsada i opis. Kilka bibliotek (moja – tego komputera, wspólna – dla wszystkich moich komputerów), każda z własną nazwą. Velivo Serwer filmów – Twoja biblioteka z domowego komputera także poza domem, połączenie szyfrowane. Filmy z innych Twoich komputerów w sieci domowej.
+
+OGLĄDANIE RAZEM NA DWÓCH KOMPUTERACH
+„Oglądaj razem z…”: film startuje jednocześnie na Twoim drugim komputerze w domu – pauza i przewijanie na jednym dzieje się też na drugim. „Odtwórz na…”: jednym kliknięciem wysyłasz film na drugi komputer, np. ten przy telewizorze. Biblioteka drugiego komputera jest widoczna tutaj – oglądasz bez kopiowania plików. Połączenie szyfrowane, tylko między Twoimi sparowanymi komputerami.
+
+PILOT W TELEFONIE
+Telefon z Androidem steruje odtwarzaczem na komputerze: pauza, przewijanie, głośność, napisy, obraz, a do tego listy filmów i kanałów z ulubionymi, szukaniem i opisem – stuknięcie włącza film lub kanał na komputerze. Przyciski głośności telefonu ściszają film na komputerze; jest też program TV i „Co dziś obejrzeć”. Telefon steruje też całym komputerem: myszka (ekran telefonu jako touchpad), pisanie, skróty, uruchamianie aplikacji z menu Start z ich ikonami, głośność Windows, wyłączenie ekranu, blokada, uruchomienie ponownie i wyłączenie – pracujesz z kanapy. Na samym telefonie też obejrzysz filmy z Jellyfin, z Twojego serwera i telewizję. Parowanie szyfrowane, tylko w Twojej sieci domowej. Aplikacja Velivo Odtwarzacz na Androida jest gotowa i wkrótce trafi do Google Play – jeśli chcesz ją już teraz, napisz na adres kontaktowy android00034@hotmail.com, a prześlę link do pobrania.
+
+JEDEN EKOSYSTEM VELIVO – PEŁNA ZGODNOŚĆ
+Programy Velivo znają się nawzajem i nic nie trzeba ustawiać dwa razy: ulubione, postęp oglądania i ustawienia Jellyfin przechodzą same między Twoimi komputerami i telefonem, a listy kanałów skopiujesz z innego komputera jednym kliknięciem. Velivo Przeglądarka oddaje filmy Odtwarzaczowi, Velivo Serwer filmów udostępnia mu bibliotekę z domu, aplikacja na Androida to pilot i drugi ekran, a Velivo Audio Balance dba o dźwięk.
+
+IDEALNIE WSPÓŁPRACUJE Z VELIVO AUDIO BALANCE
+Z programem Velivo Audio Balance (osobno w Microsoft Store) Odtwarzacz tworzy jedną całość: podaje mu napisy, z których jego SI uczy się rozpoznawać mowę, oraz tytuł filmu lub kanału, dla którego Audio Balance zapamiętuje własne ustawienia dźwięku. Dialogi wyraźne, wybuchy i reklamy nie ogłuszają.
+
+WIĘCEJ MOŻLIWOŚCI
+Kolejka i playlisty, „Co dziś?”, nieobejrzane, nowe w bibliotece, losowanie filmu; Kanapa z wyborem osoby („Kto ogląda…”) na Twoim serwerze; szukanie po tytule, aktorze, kanale i programie; program TV na pełnym ekranie z opisami; ostatnio oglądane; zrzut klatki; tryb mini i film na wierzchu; samo odświeżenie kanału, gdy obraz stanie, i ponowne łączenie po utracie sygnału; licznik połączeń z dostawcą IPTV; przypisanie programu TV do kanału; własna nazwa i ikona kanału; wyszukiwanie opisu i plakatu filmu; wtyczki dźwięku VST3.
+
+WYGODA NA CO DZIEŃ
+Wyłącznik czasowy, zaplanowane włączenie filmu lub kanału o wybranej godzinie, okno zawsze na wierzchu, ostatnio oglądane filmy i kanały, pasek sterowania dopasowany do tego, co oglądasz (wysokość 100–160 % dla słabiej widzących), zegar i wykres sieci na pasku, start z Windows.
+
+Prywatność: bez konta, bez reklam, bez śledzenia – listy kanałów, biblioteka i ustawienia zostają na Twoim komputerze.
+Język: polski i angielski. © 2026 Velivo Labs - MichAel
+
+[What's new]
+Kopia zapasowa w tle jest domyślnie wyłączona – robi się tylko wtedy, gdy sam ustawisz harmonogram.
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Short description]
-Filmy, muzyka i telewizja w jednym – własne kodeki, lektor czytający napisy i Kanapa na duży ekran.
+Filmy, muzyka i telewizja IPTV w jednym – własne kodeki, lektor czytający napisy naturalnym głosem, Kanapa z kontrolerem Xbox i pilot w telefonie.
 
 [Product features - każda linia osobno]
-Każdy format – własne kodeki, bez instalowania
-Telewizja IPTV – Twoje listy kanałów i program TV
-Lektor – czyta napisy na głos, po polsku
-Kanapa – duży ekran i kontroler
-Jellyfin – Twój serwer filmów w domu
-Pilot w telefonie – steruj z telefonu
+Własne kodeki (VLC) – MKV, MP4, AVI, WMV, TS i wiele innych bez instalowania czegokolwiek
+Lektor czyta napisy na głos naturalnym głosem (PL i EN), bez internetu, kolejka bez urywania zdań
+Ustawienia lektora, napisów i miejsca odtwarzania zapamiętane dla każdego filmu
+Tryb Kanapa na duży ekran – kafelki, plakaty, opisy, grający film w okienku obok zegara
+Pełna obsługa kontrolera Xbox – 16 przycisków, 19 czynności do wyboru, własne zapisane układy
+Telewizja IPTV z Twoich list M3U i program TV (EPG) – teraz, następnie, ulubione, grupy
+Archiwum TV – oglądanie od początku programu (gdy dostawca je udostępnia)
+Nagrywanie kanałów z zapasem przed i po audycji, także z programu TV
+Obraz w obrazie (PiP) – drugi kanał lub film w przesuwanym okienku
+Oglądanie razem na dwóch komputerach – pauza i przewijanie na obu naraz; „Odtwórz na” drugim komputerze
+Pilot w telefonie – film, listy kanałów i filmów, a do tego myszka, pisanie i aplikacje całego komputera
+Jellyfin – oryginalny plik bez przekodowania, kilka serwerów, opisy działają bez serwera, odświeża się samo
+Velivo Serwer filmów – Twoja biblioteka z domu także poza domem, szyfrowane połączenie
+Napisy z OpenSubtitles, przesuwanie G / H, samo wyrównanie rozjechanego dźwięku
+Idealnie współpracuje z Velivo Audio Balance – napisy uczą SI mowy, ustawienia dźwięku dla każdego filmu
+Wyłącznik czasowy i zaplanowane włączenie filmu lub kanału
+Lektor przygotowuje cały film w tle i pamięta gotowe nagrania – czyta od razu przy kolejnym oglądaniu
+Telewizja na żywo z pauzą i cofaniem – nagrywanie w tle, jedno połączenie z dostawcą
+Ekran gaśnie, a film gra dalej; po filmie wyłączenie komputera
+Bez konta, bez reklam, bez śledzenia – dane zostają na Twoim komputerze
+
+[Search terms - każde osobno]
+odtwarzacz filmów
+IPTV
+telewizja
+lektor
+napisy
+kontroler
+odtwarzacz wideo
 
 ==== ENGLISH (United States) ====
 
 [Description]
-Films, music and TV in one. Built-in codecs, a voice-over that reads subtitles and Couch mode for the big screen.
+Velivo Media Player and IPTV – films, music and TV in one comfortable app. Own codecs (opens almost any file without installing anything), a reader that reads subtitles aloud in a natural voice, Couch mode for the big screen with full game controller support, IPTV with TV guide and recording, and a phone remote.
 
-• Every format – built-in codecs, nothing to install
-• IPTV television – your channel lists and TV guide
-• Voice-over – reads subtitles aloud
-• Couch mode – big screen and game controller
-• Jellyfin – your home film server
-• Phone remote – control it from your phone
+UNIQUE – NOT FOUND IN ORDINARY PLAYERS
+• The reader prepares the whole film in the background and saves the finished recordings – next time it reads at once, smoothly, through a different audio output than the film.
+• Live TV with pause and rewind: background recording and watching from the recording on a single provider connection.
+• Switch to a chosen programme on time – from the TV guide, with one click.
+• Work while a film or TV plays in a corner of the screen – mini mode: a small always-on-top window you place wherever you like and smoothly enlarge up to full screen. The info bar shows the film's description, director, time to the end and technical data (bitrate, audio, e.g. AC3 5.1).
+• Watch together on two computers – pause on one stops both.
+• The screen turns off while the film keeps playing (listen like radio); after the film the app can shut down the PC.
+• Full Xbox controller support with your own button layouts.
+• Description and poster saved next to the film (.nfo and poster, like Kodi / Jellyfin) – move the folder and the description goes with it.
+• Send a film from your disk to your own film server with one click – the server downloads it itself, resuming after interruptions.
 
-Privacy: no account, no ads, no tracking – your data stays on your computer.
-Language: English and Polish. © 2026 Velivo Labs - MichAel.
+FILMS IN ANY FORMAT
+MKV, MP4, AVI, WMV, MOV, TS, M2TS, FLV, VOB and many more – on its own codecs (the VLC engine is inside the app). Nothing to install, no dependence on Windows codecs. Each film remembers where you stopped, the audio track and subtitles.
+
+READER – SUBTITLES READ ALOUD
+Rarely found: the reader reads a film's subtitles in a natural, human voice (Supertonic – female and male voices in Polish and English), like a TV voice-over. It works offline on your computer. The reader queue reads every line in order – nothing skipped or cut off; seeking and pausing do not lose sentences. Reader volume, speed and quality are remembered separately for each film. Subtitles from a file next to the film, from your film server or downloaded from OpenSubtitles; shift subtitles with G / H (remembered per film), drifting audio re-syncs by itself.
+
+COUCH MODE – BIG SCREEN AND CONTROLLER
+Couch mode turns your PC into a living-room media centre: large tiles, descriptions and posters, search, sorting, group and genre choice – and the film that is playing stays visible in a small window next to the clock. Tabs Start, TV, Films, My servers and "What tonight?". At the top – what is on now: channel, title, time left, what's next and a description. A big "Continue watching" tile tells you how much is left and when the film will end – Enter resumes. Below – rows of films with progress bars and favourite channels marked LIVE with the current programme. Everything works with an Xbox controller (or any XInput-compatible one) – no mouse or keyboard needed.
+
+FULL CONTROLLER SUPPORT
+Each of the 16 controller buttons (A, B, X, Y, D-pad, LB, RB, LT, RT, Menu, View, L3, R3) can be assigned one of 19 actions: play / pause, back, seek 10 and 60 seconds, volume, mute, previous / next channel or film, channel list, info bar, subtitle and audio track menus, settings, full screen, Couch mode. Out of the box – a layout like console media players. Save your own layouts by name and load them with one click. In menus the D-pad moves, A confirms, B goes back; holding a direction scrolls the list.
+
+IPTV
+Your own channel lists (M3U) and TV guide (EPG / XMLTV): now and next, favourites, groups, channel history and jump back. Catch-up – watch a programme from the start when your provider offers it. Record with one click or from the TV guide, with margins before and after – and watch another channel meanwhile. Picture in picture (PiP): a second channel or film in a window you can move and resize; click to swap it with the main picture. The app contains no channels – you load lists from your own provider.
+
+JELLYFIN – FULL CONNECTION
+Velivo connects to your Jellyfin server (even several at once) and plays the original file – no transcoding, full quality, because its own codecs open any format. All it needs is the address (no "http://") and an API key – you can even load the key from a file; it is stored encrypted. Descriptions, posters, ratings, genres and cast go into Velivo's own database, so the library works even when the server is off. New films are added by themselves (hourly, every 6 hours or daily), and films removed from Jellyfin are shown for your decision. The reader reads a film's subtitles straight from Jellyfin. Look up a missing description through Jellyfin (TMDb, OMDb) – the fix goes to Jellyfin too. Delete a film from the server from within Velivo (administrator key). Jellyfin settings pass by themselves to your other computers and to the phone remote – nothing to type twice.
+
+FILM LIBRARY AND SERVERS
+A library with posters, descriptions, ratings and genres, Continue watching, favourites, random pick. A table you can sort by any column (title, year, rating, genre, length, how much watched, last watched, date added), search, and next to it the poster, director, cast and description. Several libraries (mine – this computer, shared – all my computers), each with its own name. Velivo Film Server – your library from your home PC also away from home, encrypted connection. Films from your other computers on the home network.
+
+WATCH TOGETHER ON TWO COMPUTERS
+"Watch together with…": the film starts at the same time on your second computer at home – pause and seek on one happen on the other too. "Play on…": send a film to another computer with one click, e.g. the one by the TV. The other computer's library is visible here – watch without copying files. Encrypted, only between your own paired computers.
+
+PHONE REMOTE
+An Android phone controls the player on your PC: pause, seek, volume, subtitles, picture – plus film and channel lists with favourites, search and descriptions; a tap starts the film or channel on the PC. The phone's volume buttons control the film on the PC; there is also the TV guide and "What to watch tonight". The phone also controls the whole PC: mouse (the phone screen as a touchpad), typing, shortcuts, launching apps from the Start menu with their icons, Windows volume, screen off, lock, restart and shut down – work from the couch. On the phone itself you can also watch films from Jellyfin, from your own server and TV. Encrypted pairing, only on your home network. The Velivo Player app for Android is ready and will soon be on Google Play – if you want it now, write to the contact address android00034@hotmail.com and I will send you a download link.
+
+ONE VELIVO ECOSYSTEM – FULL COMPATIBILITY
+Velivo apps know each other and nothing has to be set up twice: favourites, watching progress and Jellyfin settings pass by themselves between your computers and phone, and channel lists are copied from another computer with one click. Velivo Browser hands films to the player, Velivo Film Server shares your home library with it, the Android app is a remote and a second screen, and Velivo Audio Balance takes care of the sound.
+
+WORKS PERFECTLY WITH VELIVO AUDIO BALANCE
+Together with Velivo Audio Balance (separately in Microsoft Store) the player works as one: it passes subtitles, from which Audio Balance's AI learns to recognise speech, and the film or channel title, for which Audio Balance remembers its own sound settings. Clear dialogue, explosions and adverts never deafen.
+
+MORE
+Queue and playlists, "What tonight?", unwatched, new in library, random pick; Couch mode with "Who is watching…" profiles on your server; search by title, actor, channel and programme; full-screen TV guide with descriptions; recently watched; frame snapshot; mini mode and always-on-top film; automatic channel refresh when the picture freezes and reconnect after signal loss; IPTV provider connection counter; assign a TV guide to a channel; your own channel name and icon; film description and poster lookup; VST3 audio plug-ins.
+
+EVERYDAY COMFORT
+Sleep timer, scheduled start of a film or channel at a chosen time, always-on-top window, recently watched films and channels, a control bar that fits what you watch (height 100–160 % for low vision), clock and network graph on the bar, start with Windows.
+
+Privacy: no account, no ads, no tracking – channel lists, library and settings stay on your computer.
+Languages: Polish and English. © 2026 Velivo Labs - MichAel
+
+[What's new]
+Background backup is off by default – it runs only when you set a schedule yourself.
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Short description]
-Films, music and TV in one – built-in codecs, a voice-over that reads subtitles and Couch mode for the big screen.
+Films, music and IPTV in one – own codecs, a reader that reads subtitles in a natural voice, Couch mode with Xbox controller and a phone remote.
 
-[Product features - one per line]
-Every format – built-in codecs, nothing to install
-IPTV television – your channel lists and TV guide
-Voice-over – reads subtitles aloud
-Couch mode – big screen and game controller
-Jellyfin – your home film server
-Phone remote – control it from your phone
+[Product features]
+Own codecs (VLC) – MKV, MP4, AVI, WMV, TS and many more without installing anything
+Reader reads subtitles aloud in a natural voice (PL and EN), offline, a queue that never cuts sentences
+Reader, subtitle and playback position settings remembered for each film
+Couch mode for the big screen – tiles, posters, descriptions, the playing film in a window next to the clock
+Full Xbox controller support – 16 buttons, 19 actions to choose, your own saved layouts
+IPTV from your own M3U lists and TV guide (EPG) – now, next, favourites, groups
+TV catch-up – watch a programme from the start (when your provider offers it)
+Channel recording with margins before and after, also from the TV guide
+Picture in picture (PiP) – a second channel or film in a movable window
+Watch together on two computers – pause and seek on both at once; "Play on" another computer
+Phone remote – film, channel and film lists, plus mouse, typing and apps of the whole PC
+Jellyfin – original file without transcoding, several servers, descriptions work offline, refreshes by itself
+Velivo Film Server – your home library also away from home, encrypted connection
+Subtitles from OpenSubtitles, shift with G / H, drifting audio re-syncs by itself
+Works perfectly with Velivo Audio Balance – subtitles teach its AI speech, sound settings per film
+Sleep timer and scheduled start of a film or channel
+The reader prepares the whole film in the background and keeps the recordings – reads at once next time
+Live TV with pause and rewind – background recording, a single provider connection
+The screen turns off while the film keeps playing; shut down the PC after the film
+No account, no ads, no tracking – your data stays on your computer
+
+[Search terms]
+media player
+IPTV
+video player
+subtitles
+voice-over
+game controller
+TV guide
+
+==== ZRZUTY EKRANU – podpisy (Partner Center → Screenshots → Caption), folder obrazy-sklep\zrzuty, 1920×1080 ====
+POLSKI (zrzut-pl-…):
+1 odtwarzacz: Odtwarzacz – wszystko pod ręką: lektor, obraz w obrazie, ulubione, serwer, Kanapa
+2 kanapa: Kanapa – kino przy telewizorze: co leci teraz, Oglądaj dalej, ulubione kanały na żywo, obsługa kontrolerem
+3 telewizja: Telewizja IPTV – program TV, nagrywanie, archiwum, obraz w obrazie
+4 mini-lektor: Pracujesz, a film gra w rogu – tryb mini i lektor czytający napisy naturalnym głosem
+5 biblioteka: Biblioteka filmów – sortowanie, opisy, plakaty, ile obejrzane
+6 pilot: Pilot w telefonie z Androidem – film, telewizja i cały komputer z kanapy
+ENGLISH (zrzut-en-…):
+1 odtwarzacz: Player – everything at hand: reader, picture in picture, favourites, server, Couch mode
+2 kanapa: Couch mode – a living-room cinema: what's on now, Continue watching, live favourite channels, controller ready
+3 telewizja: IPTV – TV guide, recording, catch-up, picture in picture
+4 mini-lektor: Work while the film plays in the corner – mini mode and a reader with a natural voice
+5 biblioteka: Film library – sorting, descriptions, posters, watching progress
+6 pilot: Android phone remote – films, TV and the whole PC from the couch
+
+==== NOTES FOR CERTIFICATION (Partner Center → Submission options → Additional Testing Information) ====
+Velivo Media Player and IPTV is a desktop (WPF, .NET) media player. No account or sign-in is needed.
+- Playback uses libVLC 3.0.24 (official VideoLAN NuGet package, LGPL 2.1), included in the package in the "vlc" folder; the app does not download or install any programs.
+- IPTV: the app contains no channels, streams or links of any kind. The user adds their own M3U playlist and optional XMLTV guide from their own provider (right-click → TV → Add channel list…, from a file or a URL they enter). Recording saves the user's own stream to their Videos folder.
+- The subtitle reader uses the Supertonic text-to-speech model (ONNX, runs locally in the app process). On first use the model (data only, no code) is downloaded once from Hugging Face; nothing else is sent.
+- Network: incoming ports 41916, 41917 and 41919 are used only on the home network for the user's own phone remote (Android) and for playing films between the user's own computers; pairing is encrypted (AES-GCM).
+- Optional: OpenSubtitles download uses the user's own OpenSubtitles account.
+To test: start the app, open any video file (right-click in the player → Open file…, or "Open with" in Explorer) – it plays with the built-in codecs. Couch mode: press the Menu button on an Xbox controller or use the tray menu. An IPTV list can be tested with any public M3U playlist URL.
+
+[Restricted capability justification – runFullTrust]
+Velivo Media Player and IPTV is a classic Win32 desktop app (WPF, .NET) packaged as MSIX. Full trust is needed to: play media through the bundled libVLC engine, read the Xbox controller (XInput), show a notification-area icon, open files from Explorer, accept the user's own phone remote on the home network, and start with Windows through the declared startup task. All data stays on the user's computer.

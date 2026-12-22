@@ -11,6 +11,7 @@ namespace Velivo
 
         static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
         {
+            { "Uruchamiaj zminimalizowany", "Start minimized" },
             { "   · kliknij – popraw / usuń", "   · click – edit / delete" },
             { "Kliknij – potwierdź, pomiń albo zmień przypomnienie", "Click – confirm, skip or change the reminder" },
             { "Popraw wpis", "Edit entry" },

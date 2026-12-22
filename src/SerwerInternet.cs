@@ -287,7 +287,7 @@ namespace Velivo
             ConnectTimeout = TimeSpan.FromSeconds(10)
         }) { Timeout = TimeSpan.FromSeconds(30) };
 
-        // logowanie: adres (n5plus.ddns.net:41940) i hasło serwera; dowód = HMAC(hasło, odcisk widzianego certyfikatu)
+        // logowanie: adres (mojdom.ddns.net:41940) i hasło serwera; dowód = HMAC(hasło, odcisk widzianego certyfikatu)
         internal async Task<string> NetSparuj(string adres, string kod, string osoba = "")
         {
             adres = (adres ?? "").Trim().Replace("https://", "").Replace("http://", "").TrimEnd('/'); kod = (kod ?? "").Trim();

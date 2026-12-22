@@ -91,6 +91,9 @@ namespace Velivo
                     menu.Opening += (s, e) => auto.Checked = ReadAutostart() >= 0;
                     auto.Click += (s, e) => Dispatcher.Invoke(() => WriteAutostart(auto.Checked, 30));
                     menu.Items.Add(auto);
+                    var mini = new System.Windows.Forms.ToolStripMenuItem(L.T("Uruchamiaj zminimalizowany"));
+                    menu.Opening += (s, e) => mini.Checked = AutoMini; mini.Click += (s, e) => AutoMini = !AutoMini;
+                    menu.Items.Add(mini);
                     // 🧩 co otwiera ikona Odtwarzacza (pulpit, zasobnik): główne okno (biblioteka filmów) albo Kanapa (serwer - zawsze biblioteka)
                     if (!Wariant.Serwer) {
                     var otw = new System.Windows.Forms.ToolStripMenuItem(L.T("Ikona otwiera"));

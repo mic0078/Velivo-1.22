@@ -44,7 +44,7 @@ Wersja na telefony z Androidem jest gotowa i wkrótce trafi do Google Play, jest
 Język: polski i angielski. © 2026 Velivo Labs - MichAel
 
 [What's new]
-(pierwsze zgłoszenie – zostaw puste)
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Short description]
 Prywatny komunikator z własnym serwerem w domu – wiadomości, pliki, głosówki i rozmowy wideo, szyfrowane, bez konta, bez cudzych serwerów.
@@ -125,7 +125,7 @@ The Android version is ready, coming soon to Google Play, and fully compatible w
 Language: English and Polish. © 2026 Velivo Labs - MichAel
 
 [What's new]
-(first submission – leave empty)
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Short description]
 A private messenger with your own server at home – messages, files, voice notes and video calls, encrypted, no account, no third-party servers.

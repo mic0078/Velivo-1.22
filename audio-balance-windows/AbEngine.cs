@@ -13,13 +13,13 @@ namespace Velivo
     {
         public readonly AbProcessor Proc = MkProc();
         public readonly AbSi Si = new AbSi();   // 🧠 SI - tylko kopia próbek, liczy obok toru dźwięku
-        static AbProcessor MkProc() { var p = new AbProcessor(); p.Pre.KeepLevel = true; return p; }
+        static AbProcessor MkProc() { var p = new AbProcessor { PowrotPoziomu = true }; p.Pre.KeepLevel = true; return p; }
         public volatile AbRecorder Rec;   // ⏺ nagrywanie wyjścia (WAV)
         // ⏱ ile dźwięk spóźnia się przez ten program (filtr, wtyczki VST3) - Velivo przesuwa o tyle dźwięk filmu, żeby obraz był równo z głosem
         // 📏 jedna prawda dla okna, widżetu i Velivo Monitor: wynik (LUFS z 10 s, jak kafelek WYNIK) i cała zmiana dźwięku (wyrównanie + podbicie i ściszanie kompresora)
         public static double Wynik(AbProcessor p) => p.Out.Gated10 > -70 ? p.Out.Gated10 : p.Out.ShortTerm;
         public static double Zrodlo(AbProcessor p) => p.Raw.Gated10 > -70 ? p.Raw.Gated10 : p.Raw.ShortTerm;
-        public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Teraz.IsEnabled ? p.Pre.MakeupNowDb + Math.Min(0, p.Pre.CurrentGainReductionDb) : 0);
+        public static double Korekta(AbProcessor p) => p.GainDb + (p.Pre.Teraz.IsEnabled ? p.Pre.OutputDb - p.Pre.InputDb : 0);   // prawdziwa zmiana kompresora razem z Mix (dawniej pełne ściszanie, choć przy Mix 60 % słychać tylko część)
         public int DelayMs => !Running ? 0 : OpozMost * 1000 / AbProcessor.Fs + 5 + Vst3.Latency * 1000 / AbProcessor.Fs;
         public volatile bool Running; public string OutputName, Error;
         public volatile bool Gra;   // dźwięk teraz płynie przez filtr (gdy Windows nic nie gra, pomiary stoją na ostatniej wartości - wskaźniki pokazują wtedy ciszę)
@@ -89,7 +89,17 @@ namespace Velivo
             catch (Exception) { }
             return false;
         }
-        public static bool FiltrZainstalowany() { try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) return k != null; } catch (Exception) { return false; } }
+        // 🎚 Velivo Sonic naprawdę jest: rejestracja filtra i jego plik (po odinstalowaniu mogła zostać sama rejestracja - wtedy „brak silnika”, nie wieczne czekanie na dźwięk)
+        public static bool FiltrZainstalowany()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}")) if (k == null) return false;
+                using (var c = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\CLSID\{373FF687-DF27-456F-8B4A-D4CB287AD4D1}\InprocServer32"))
+                    return c?.GetValue("") is string dll && System.IO.File.Exists(Environment.ExpandEnvironmentVariables(dll));
+            }
+            catch (Exception) { return false; }
+        }
         public volatile bool Filtr; public volatile string FiltrStan = "";
         System.Threading.Thread mostTh; const int Pier = 65536; bool mostLog; volatile int mostGen;   // mostGen - numer bieżącego wątku mostu: stary wątek po ponownym starcie kończy się, zamiast przetwarzać razem z nowym
         public volatile int OpozMost = 960;   // ⏱ opóźnienie dźwięku w ramkach (10 / 20 / 30 / 50 ms - wybór w oknie); filtr przenika się płynnie przy zmianie
@@ -163,7 +173,7 @@ namespace Velivo
                     int czest = v.ReadInt32(8), kan = v.ReadInt32(12); long wej = v.ReadInt64(16), tik = v.ReadInt64(32);
                     bool zgodny = kan == 2 && czest == AbProcessor.Fs && !Proc.Bypass;
                     v.Write(52, OpozMost); v.Write(40, Environment.TickCount64); v.Write(48, zgodny ? 1 : 0);
-                    if (Environment.TickCount64 - tik > 1000) { Gra = false; FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
+                    if (Environment.TickCount64 - tik > 1000) { if (Gra) Proc.CzystaLinia(); Gra = false; FiltrStan = L.T("Velivo Sonic gotowy – nic teraz nie gra"); wyj = -1; continue; }
                     if (!zgodny) { FiltrStan = Proc.Bypass ? L.T("wyłączone – dźwięk bez zmian") : kan != 2 ? L.T("głośniki mają ") + kan + L.T(" kanały – na razie tylko stereo (dźwięk bez zmian)") : L.T("częstotliwość ") + czest + L.T(" Hz – ustaw 48000 Hz w Windows: Dźwięk → Właściwości → Zaawansowane (dźwięk bez zmian)"); wyj = -1; continue; }
                     if (wyj < 0 || wej - wyj > Pier / 2 || wyj > wej) { wyj = Math.Max(0, wej - OpozMost); v.Write(24, wyj); }   // start albo przerwa: od miejsca, które filtr zagra jako następne (wej - opóźnienie) - nigdy „gotowe” dla miejsc, których ten program nie przetworzył (stare dane w pierścieniu = trzask)
                     while (wyj < wej && gen == mostGen)

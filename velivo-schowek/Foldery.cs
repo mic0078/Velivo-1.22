@@ -30,7 +30,6 @@ namespace VelivoSchowek
     {
         static string PlikListy => Path.Combine(Log.Dir, "foldery.json");
         static string PlikOdrzuconych => Path.Combine(Log.Dir, "foldery-nie.txt");
-        internal static string KoszDir => Path.Combine(Log.Dir, "kosz");
         internal static List<Folder> Lista = new List<Folder>();
         static readonly Dictionary<string, Dictionary<string, Wpis>> indeksy = new Dictionary<string, Dictionary<string, Wpis>>();
         internal static readonly object Zamek = new object();
@@ -240,7 +239,6 @@ namespace VelivoSchowek
         {
             new Thread(() =>
             {
-                Sprzataj();
                 while (true)
                 {
                     var p = Ponow; Ponow = false; znak.WaitOne(p ? 4000 : 60000); Thread.Sleep(1500);   // zebranie kilku zmian naraz
@@ -420,23 +418,18 @@ namespace VelivoSchowek
             finally { Trwa.TryRemove(key, out _); Pracuje = !Trwa.IsEmpty; }
         }
 
-        // 🗑 Kosz Velivo: usunięte i nadpisane pliki 30 dni (kosz\<folder>\<data>\ścieżka)
+        // 🗑 usunięte i nadpisane pliki do Kosza Velivo (Kosz.cs)
         static void DoKosza(Folder f, string rel, string powod)
         {
             var src = Pelna(f, rel); if (!File.Exists(src)) return;
-            var dst = Path.Combine(KoszDir, Bezpieczna(f.Nazwa), DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"), rel.Replace('/', '\\'));
-            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            var dst = Path.Combine(Kosz.Dir, Bezpieczna(f.Nazwa), DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"), rel.Replace('/', '\\'));
+            Directory.CreateDirectory(Path.GetDirectoryName(dst)); long ile = new FileInfo(src).Length;
             if (string.Equals(Path.GetPathRoot(Path.GetFullPath(src)), Path.GetPathRoot(Path.GetFullPath(dst)), StringComparison.OrdinalIgnoreCase)) File.Move(src, dst); else { File.Copy(src, dst, true); File.Delete(src); }
-            Log.Pisz("kosz: " + f.Nazwa + "/" + rel + " – " + powod);
+            Kosz.Doszedl(ile); Log.Pisz("kosz: " + f.Nazwa + "/" + rel + " – " + powod);
         }
         // spis zgadza się z plikiem na dysku (rozmiar i czas zapisu jak przy ostatnim przeglądzie)
         static bool Aktualny(Folder f, Wpis l) { try { var fi = new FileInfo(Pelna(f, l.P)); return fi.Exists && fi.Length == l.S && fi.LastWriteTimeUtc.Ticks == l.M; } catch (Exception) { return false; } }
-        static string Bezpieczna(string n) { foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_'); return n; }
-        static void Sprzataj()
-        {
-            try { if (Directory.Exists(KoszDir)) foreach (var d in Directory.GetDirectories(KoszDir)) foreach (var t in Directory.GetDirectories(d)) if ((DateTime.Now - Directory.GetCreationTime(t)).TotalDays > 30) Directory.Delete(t, true); } catch (Exception) { }
-        }
-
+        internal static string Bezpieczna(string n) { foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_'); return n; }
         internal static void Zdarzenie(Folder f, string plik, long rozmiar, string skad, string stan, string opis)
         { Ostatnie.Enqueue(new Zd { Folder = f.Nazwa, Plik = plik, Rozmiar = rozmiar, Skad = skad, Stan = stan }); while (Ostatnie.Count > 200) Ostatnie.TryDequeue(out _); Log.Pisz(f.Nazwa + "/" + plik + ": " + opis); }
         internal static string Wielkosc(long b) => b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0") + " GB" : b >= 1L << 20 ? (b / 1048576.0).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB";

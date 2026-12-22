@@ -28,7 +28,10 @@ namespace Velivo
         }
 
         // Tag w ustawieniach: "piper:<Id>"
-        static readonly PiperVoice[] PiperVoices =
+        // 🛍 wersja z Microsoft Store: tylko Supertonic (model = dane, działa w procesie); Piper (piper.exe) i XTTS (Python) to pobierane programy - sklep tego nie dopuszcza
+        static PiperVoice[] _pvSklep;
+        static PiperVoice[] PiperVoices => StartZWindows.Spakowany ? (_pvSklep ??= PiperVoicesWszystkie.Where(v => v.St != null).ToArray()) : PiperVoicesWszystkie;
+        static readonly PiperVoice[] PiperVoicesWszystkie =
         {
             new PiperVoice { Id = "pl_PL-gosia-medium",     Label = "Gosia (polski, naturalny offline)",      Lang = "pl", Path = "pl/pl_PL/gosia/medium/" },
             new PiperVoice { Id = "pl_PL-darkman-medium",   Label = "Darkman (polski, naturalny offline)",    Lang = "pl", Path = "pl/pl_PL/darkman/medium/" },
@@ -121,6 +124,7 @@ namespace Velivo
             if (v.St != null) return await EnsureSupertonicAsync(v);
             if (v.Xt != null) return await EnsureXttsAsync();
             if (PiperVoiceInstalled(v)) return true;
+            if (StartZWindows.Spakowany) return false;   // 🛍 sklep: bez pobierania programu Piper
             if (_piperDownloading) { ShowToast(L.T("🔊 Trwa pobieranie głosu – chwilę…"), null); return false; }
             _piperDownloading = true;
             try

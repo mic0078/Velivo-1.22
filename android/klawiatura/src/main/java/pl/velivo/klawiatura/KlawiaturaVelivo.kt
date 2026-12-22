@@ -349,7 +349,7 @@ class KlawiaturaVelivo : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (keepAt != clearedAt) { keep.clear(); keepAt = clearedAt }
-        load(this) { view.refresh() }
+        load(this) { keep.removeAll { Slownik.czesteBezOgonkow(it) }; view.refresh() }   // tez, byc, sie cofnięte kiedyś raz - znowu poprawiane
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val v = info.inputType and InputType.TYPE_MASK_VARIATION
         phoneField = cls == InputType.TYPE_CLASS_PHONE
@@ -446,13 +446,13 @@ class KlawiaturaVelivo : InputMethodService() {
             // 🇬🇧/🇺🇸 wybrana pisownia angielska (colour / color)
             val en = prefs(this).getString("klaw-en", "").orEmpty()
             val fix = (if (en.isNotEmpty() && lang(this) == "en" && pref("klaw-korekta") && !name && (fix0 ?: w).lowercase() !in keep) Slownik.enVariant(fix0 ?: w, en == "uk") else null) ?: fix0
-            Slownik.zeNow(fix ?: w, prevWord)?.let { out = it } ?: run { if (fix != null) out = fix }
+            val zeTeraz = Slownik.zeNow(fix ?: w, prevWord); out = zeTeraz ?: fix ?: w
             if (out != w) {
                 ic.beginBatchEdit(); ic.deleteSurroundingText(w.length, 0); ic.commitText(out, 1); ic.endBatchEdit()
                 fixFrom = w; fixTo = out; fixSep = sep
             }
             if (rt != null && !noLearn && !rt.equals(out, true)) Slownik.learnFix(rt, out, prevWord)   // słowo cofnięte ⌫ i napisane od nowa - następnym razem poprawi samo
-            afterWord(out)
+            afterWord(out); zeAuto = zeTeraz != null
             if (out == w && sep == " ") Slownik.suggest(w, keep, SUG).takeIf { it.isNotEmpty() }?.let { prevAlts = w to it }   // niepewne - wybór w pasku
             if (name && out == w && !Slownik.isKnown(w.lowercase()) && synchronized(learned) { w.lowercase() !in own }) addAsk = w   // ➕ zapamiętać nazwisko / nazwę
         }
@@ -474,12 +474,18 @@ class KlawiaturaVelivo : InputMethodService() {
         return t.takeIf { it.filter(Char::isLetter).equals(sentence.filter(Char::isLetter).toString(), true) }
     }
 
+    private var zeAuto = false
     // poprawki zależne od poprzedniego słowa (ze -> że, przecinek, na prawde -> naprawdę) i nauka
     private fun afterWord(word: String) {
         val ic = currentInputConnection ?: return
         val p = prevWord; val p2 = prevWord2
         val b = before(word.length + 40)
         if (p != null) {
+            // „że” wstawione samo po czasowniku, a dalej „sobą / mną / sklepu” - wraca „ze”, bez dostawionego przecinka (współpracują ze sobą)
+            if (zeAuto && p == "że" && Slownik.zeAsZe("ze", word, null) == null) {
+                val tail = listOf(", że $word", " że $word").firstOrNull { b.endsWith(it) }
+                if (tail != null) { ic.beginBatchEdit(); ic.deleteSurroundingText(tail.length, 0); ic.commitText(" ze $word", 1); ic.endBatchEdit(); prevWord = "ze"; learn(word); return }
+            }
             // „ze” przed tym słowem to „że”: ze to -> że to
             Slownik.zeAsZe("ze", word, p2).takeIf { p == "ze" && b.endsWith("ze $word", true) }?.let { r ->
                 val tail = "ze $word"; ic.beginBatchEdit(); ic.deleteSurroundingText(tail.length + if (r.startsWith(",") && b.dropLast(tail.length).endsWith(" ")) 1 else 0, 0)
@@ -516,7 +522,7 @@ class KlawiaturaVelivo : InputMethodService() {
         val f = fixFrom; val t = fixTo
         if (f != null && t != null && before(t.length + fixSep.length) == t + fixSep) {
             ic.beginBatchEdit(); ic.deleteSurroundingText(t.length + fixSep.length, 0); ic.commitText(f + fixSep, 1); ic.endBatchEdit()
-            keep.add(f.lowercase()); if (!noLearn) prefs(this).edit().putStringSet("bez-korekty", HashSet(keep.toList().takeLast(500))).apply()
+            if (!Slownik.czesteBezOgonkow(f)) keep.add(f.lowercase()); if (!noLearn) prefs(this).edit().putStringSet("bez-korekty", HashSet(keep.toList().takeLast(500))).apply()
             fixFrom = null; addAsk = f; view.refresh(); return
         }
         fixFrom = null

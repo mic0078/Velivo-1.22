@@ -163,8 +163,11 @@ namespace VelivoAsystent
                 odliczanie.Stop(); odliczanie = null;
                 var c = Cukier(); var gl = c.StartsWith(T("Glukoza ")) ? "\n" + c : "";
                 var tekst = T("🆘 Potrzebuję pomocy! (Velivo Asystent, ") + Environment.MachineName + ", " + DateTime.Now.ToString("HH:mm") + ")" + gl;
-                var wynik = Api("/api/wyslij?do=" + Uri.EscapeDataString(id) + "&tekst=" + Uri.EscapeDataString(tekst), out var blad);
-                Dymek(wynik != null ? T("✓ Wysłano prośbę o pomoc do: ") + kto + "." : T("Nie udało się wysłać prośby o pomoc: ") + blad, false, true);
+                System.Threading.Tasks.Task.Run(() =>   // wysyłka poza oknem - Komunikator, który nie odpowiada, nie zamraża Asystenta na 8 s
+                {
+                    var wynik = Api("/api/wyslij?do=" + Uri.EscapeDataString(id) + "&tekst=" + Uri.EscapeDataString(tekst), out var blad);
+                    Dispatcher.BeginInvoke(new Action(() => Dymek(wynik != null ? T("✓ Wysłano prośbę o pomoc do: ") + kto + "." : T("Nie udało się wysłać prośby o pomoc: ") + blad, false, true)));
+                });
             };
             odliczanie.Start();
         }

@@ -21,7 +21,7 @@ Shadery na Twoich zasadach:
 • Program nigdy nie zamyka przeglądarki – czeka, aż zamkniesz ją sam.
 • Wyłączasz i wszystko wraca na swoje miejsce.
 
-Nic nie dzieje się bez Twojej zgody. Bez konta, bez reklam, bez zbierania danych. Dysk w RAM tworzy bezpłatny sterownik ImDisk (instalowany osobno); shadery przeniesiesz także bez niego.
+Nic nie dzieje się bez Twojej zgody. Bez konta, bez reklam, bez zbierania danych. Dysk w RAM tworzy bezpłatny AIM Toolkit albo ImDisk (instalowany osobno); shadery przeniesiesz także bez niego.
 
 © 2026 Velivo Labs - MichAel
 
@@ -47,6 +47,6 @@ Clutter in RAM, not on the SSD:
 • The app never closes a browser – it waits until you do.
 • Turn it off and everything goes back to its place.
 
-Nothing happens without your consent. No account, no ads, no data collection. The RAM disk is created by the free ImDisk driver (installed separately); shaders can be moved without it.
+Nothing happens without your consent. No account, no ads, no data collection. The RAM disk is created by the free AIM Toolkit or ImDisk (installed separately); shaders can be moved without it.
 
 © 2026 Velivo Labs - MichAel

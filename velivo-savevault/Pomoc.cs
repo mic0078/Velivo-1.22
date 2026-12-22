@@ -427,7 +427,8 @@ namespace VelivoSaveVault
                     foreach (DriveInfo d in DriveInfo.GetDrives())
                     {
                         if (!d.IsReady) continue;
-                        if (Directory.Exists(Path.Combine(d.Name, "BrowserRAM")) && Directory.Exists(Path.Combine(d.Name, "Temp")))
+                        // AIM Toolkit montuje też zwykłe obrazy dysków - RAM poznaje się po folderze Temp, który tworzy na dysku RAM
+                        if (Directory.Exists(Path.Combine(d.Name, "Temp")) && (Directory.Exists(Path.Combine(d.Name, "BrowserRAM")) || DyskModel.Aim(d.Name)))
                         { found = d.Name.Substring(0, 2).ToUpperInvariant(); break; }
                     }
                 }

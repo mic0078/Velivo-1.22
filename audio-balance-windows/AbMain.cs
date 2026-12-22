@@ -456,7 +456,7 @@ namespace Velivo
             p.Children.Add(row);
             return p;
         }
-        static readonly string[] SoundKeys = { "profil", "sila", "dialogi", "cel", "cel-auto", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
+        static readonly string[] SoundKeys = { "cel-auto", "profil", "sila", "dialogi", "cel", "eq", "eq-db", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa", "kompresor-wlasne", "eq-nazwa" };
         void SaveSettingsFile()
         {
             var d = new Microsoft.Win32.SaveFileDialog { Filter = L.T("Ustawienia Audio Balance") + "|*.vab.json", FileName = L.T("Moje poprawki") + ".vab.json" };
@@ -526,7 +526,7 @@ namespace Velivo
         // ⏸/▶ przetwarzanie całego dźwięku Windows (filtr Velivo Sonic) - włączone albo dźwięk bez zmian
         bool BezZmian => Get("obejscie") == "1";
         bool FullAuto => Get("full-auto") == "1" && AbPremium.Ma;   // 🤖 FULL AUTO / MANUAL - ten sam wybór w trybie A i B (jeden silnik)
-        float CelAuto => float.TryParse(Ogolne("cel-auto"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelAutoDef;   // 🎯 cel FULL AUTO - wspólny dla wszystkiego, co gra w FULL AUTO; Twój cel z MANUAL go nie zmienia (i odwrotnie)
+        float CelAuto => float.TryParse(Get("cel-auto"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : CelAutoDef;   // 🎯 cel FULL AUTO, niezależny od celu MANUAL; jego zmiana nie wyłącza FULL AUTO - kompresor, podbicie i reszta same się do niego dostosowują
         Action zakresMark;
         void Przetwarzanie(bool on) { Put("obejscie", on ? "0" : "1"); App.LogInfo(on ? "Przetwarzanie włączone" : "Bez przetwarzania – dźwięk Windows bez zmian"); Apply(); }
         UIElement ZakresPrzelacznik()
@@ -656,7 +656,7 @@ namespace Velivo
             var tgt = celCombo = new ComboBox { ToolTip = L.T("Poziom docelowy – do jakiej głośności wyrównywać.") };
             foreach (var v in new float[] { 0, -14, -16, -18, -20, -23, -24, -27 }) tgt.Items.Add(new ComboBoxItem { Content = v == 0 ? "Auto" : v.ToString("0") + (v == -24 ? " LKFS" : " LUFS") + (v == -14 ? L.T(" – streaming") : v == -23 ? " – EBU R128" : v == -24 ? " – ATSC A/85" : v == -27 ? L.T(" – Netflix (dialogi)") : "") + (v == CelDef ? L.T(" (zalecane)") : ""), Tag = v });   // 📏 profile standardów (nazwa = norma, liczba = cel)
             var cur = FullAuto ? CelAuto.ToString(System.Globalization.CultureInfo.InvariantCulture) : Get("cel") ?? CelDef.ToString(System.Globalization.CultureInfo.InvariantCulture); tgt.SelectedItem = tgt.Items.Cast<ComboBoxItem>().FirstOrDefault(i => ((float)i.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture) == cur) ?? tgt.Items[0];
-            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put(FullAuto && ZapisDla() == null ? "cel-auto" : "cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // nic nie gra i FULL AUTO = cel FULL AUTO; 👤 inaczej cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
+            tgt.SelectionChanged += (s, e) => { if (!celUst && tgt.SelectedItem is ComboBoxItem it) { Put(FullAuto ? "cel-auto" : "cel", ((float)it.Tag).ToString(System.Globalization.CultureInfo.InvariantCulture)); eng.Si.CelZmieniony(eng.Si.Program); Apply(); } };   // 👤 cel zapisany dla tego, co teraz gra (📋 Zapisane ustawienia); SI uczy się od nowa względem niego
             { var g = new Grid { Margin = new Thickness(0, 0, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) }); g.ColumnDefinitions.Add(new ColumnDefinition());
               var cl = new TextBlock { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, LineHeight = 13 }; cl.Inlines.Add(new System.Windows.Documents.Run(L.T("Cel (LUFS)"))); celSi = new System.Windows.Documents.Run { Foreground = Acc, FontSize = 10 }; cl.Inlines.Add(celSi); g.Children.Add(cl); Grid.SetColumn(tgt, 1); g.Children.Add(tgt); sets.Children.Add(g); }   // 🧠 pod nazwą: ile SI teraz koryguje (okno nie rośnie)
             var auto = new CheckBox { Content = L.T("Start z Windows"), Foreground = Fg, IsChecked = Autostart, ToolTip = L.T("Uruchamiaj razem z Windows (w zasobniku)") };

@@ -25,7 +25,7 @@ namespace Velivo
     sealed partial class AbMain
     {
         static string PlikZapisanych => Path.Combine(App.DataDir, "zapisane-ustawienia.json");
-        static readonly string[] KluczeZrodla = { "full-auto", "profil", "sila", "dialogi", "cel", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa" };
+        static readonly string[] KluczeZrodla = { "full-auto", "profil", "sila", "dialogi", "cel", "cel-auto", "eq", "eq-db", "eq-nazwa", "cichy", "cichy-db", "cichy-prog", "kompresor", "kompresor-nazwa" };
         Dictionary<string, ZapisWpis> zapisane = new Dictionary<string, ZapisWpis>(StringComparer.OrdinalIgnoreCase);
         string zrodlo, wczytane;   // co gra (📺 kanał / 🎬 film z Odtwarzacza Velivo albo program) · wpis wczytany ręcznie („Wczytaj teraz”) do zmiany źródła
         bool odswiezanie, ogolneWymus;   // przestawianie suwaków po zmianie źródła nie jest „zmianą użytkownika” · zapis do ustawień ogólnych z okna
@@ -37,7 +37,7 @@ namespace Velivo
         // gdzie trafia Twoja zmiana: do grającego (albo wczytanego) źródła; ogólne – gdy nic nie gra, źródło ma wyłączone „Stosuj” albo zmieniasz ogólne z okna
         string ZapisDla() { if (ogolneWymus) return null; if (wczytane != null) return wczytane; return zrodlo != null && (!zapisane.TryGetValue(zrodlo, out var w) || w.Wl) ? zrodlo : null; }
         ZapisWpis Wpis(string k) { if (!zapisane.TryGetValue(k, out var w)) zapisane[k] = w = new ZapisWpis { Ost = DateTime.Now.ToString("s", CultureInfo.InvariantCulture) }; return w; }
-        void PutZrodlo(string zr, string k, string v) { var w = Wpis(zr); bool bylAuto = Wart(w, "full-auto") == "1"; w.U[k] = v; if (k != "full-auto") w.U["full-auto"] = "0"; if (bylAuto && k != "full-auto") Dispatcher.CurrentDispatcher.BeginInvoke(new Action(Apply));   /* 🎛 własne ustawienie = MANUAL dla tego źródła (FULL AUTO nie nadpisze Twojego kompresora); bez własnych – tryb ogólny */ if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); ZapiszZapisane(); ZapStan(); zapOdswiez?.Invoke(); }
+        void PutZrodlo(string zr, string k, string v) { var w = Wpis(zr); bool bylAuto = Wart(w, "full-auto") == "1"; w.U[k] = v; if (k != "full-auto") w.U["full-auto"] = k == "cel-auto" ? "1" : "0"; if (bylAuto && k != "full-auto" && k != "cel-auto") Dispatcher.CurrentDispatcher.BeginInvoke(new Action(Apply));   /* 🎛 własne ustawienie = MANUAL dla tego źródła, poza celem LUFS - z nim FULL AUTO pracuje dalej (FULL AUTO nie nadpisze Twojego kompresora); bez własnych – tryb ogólny */ if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); ZapiszZapisane(); ZapStan(); zapOdswiez?.Invoke(); }
         void PutOgolne(string k, string v) { ogolneWymus = true; try { Put(k, v); } finally { ogolneWymus = false; } }
 
         void ZapisaneWczytaj()
@@ -105,9 +105,9 @@ namespace Velivo
 
         // wartość i jej opis (wpis albo ogólne; ogólne puste = domyślne programu)
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
-        string Dom(string k) => k switch { "full-auto" => "0", "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
+        string Dom(string k) => k switch { "full-auto" => "0", "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "cel-auto" => CelAutoDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
         bool Inne(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) && v != (Ogolne(k) ?? Dom(k));
-        string CelW(ZapisWpis w) => Wart(w, "full-auto") == "1" ? CelAuto.ToString(CultureInfo.InvariantCulture) : Wart(w, "cel");   // FULL AUTO ma własny cel
+        string CelW(ZapisWpis w) => Wart(w, Wart(w, "full-auto") == "1" ? "cel-auto" : "cel");   // FULL AUTO ma własny cel
         static string Cel(string v) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? (f >= -0.5 ? "Auto" : f.ToString("0", CultureInfo.CurrentCulture) + " LUFS") : "–";
         string Sila(ZapisWpis w) { var p = Wart(w, "profil"); return p == "off" ? L.T("wyrównywanie wył.") : p == "limit" ? L.T("tylko szczyty") : Wart(w, "sila") switch { "light" => L.T("Lekko"), "strong" => L.T("Noc"), _ => L.T("Normalnie") }; }
         static string Tryb(string v) => v == "1" ? L.T("🤖 FULL AUTO") : L.T("🎛 MANUAL");

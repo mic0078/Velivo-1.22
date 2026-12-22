@@ -14,7 +14,7 @@ namespace Velivo
         public volatile bool On;
         public volatile string Opis = "";
         double S = double.NaN, B = double.NaN, Lc = double.NaN, P = -70, N = -75;   // poziomy źródła (LUFS chwilowe, uśrednione ok. 15 s): mowa, tło, całość; szczyty; szum
-        double nS, nB, nL, wyP, wyN, dost; volatile bool nowy; readonly double[] ciche = new double[100]; int cichI;
+        double nS, nB, nL, wyP, wyN, dost, celP = double.NaN; volatile bool nowy; readonly double[] ciche = new double[100]; int cichI;
         // 🔉 tło pod głosem: głośność co 0,1 s z ostatnich 15 s - głośne chwile to głos, ciche (przerwy między słowami) to tło
         readonly double[] bl = new double[150], blS = new double[150]; int blI; double tloDb, muz;   // muz - jaka część ostatnich sekund to na pewno muzyka
         // o ile podnieść tło (dB): różnica głos - tło do 20 dB to dobry miks (nowe filmy) - 0; 23-31 dB (stary film, tła nie słychać) - do 10 dB; ponad 33 dB za głosem jest cisza (czysty dubbing), nie tło - 0; granice z pomiaru na polskiej mowie z tłem i bez
@@ -62,6 +62,9 @@ namespace Velivo
             if (++tick % 10 != 0) return;
             if (nL < 3) { Opis = L.T("🤖 FULL AUTO: słucham materiału…"); Zastosuj(p); return; }
             double dial = nS >= 5 ? S : Lc, gapT = 0, dyn = P - dial, cel = p.EffTarget - (p.SiAktywna ? p.SiAdj : 0) - p.AutoTarget;   // cel bez własnego przesunięcia FULL AUTO; poprawka SI tylko, gdy SI działa (wyłączona nie wchodzi do celu)
+
+            if (Math.Abs(cel - celP) > 0.3) wyP *= Math.Pow(10, (cel - celP) / 10);   // 🎯 zmieniony cel LUFS: średnia wyniku z ostatnich 30 s liczona już względem niego - dostrojenie nie goni starego celu
+            celP = cel;
 
             // stan docelowy (pierwszeństwo: głośny lektor > duża dynamika > dobry miks); przerwy między kwestiami w filmie są zwykle 15–25 dB ciszej niż mowa
             // 📏 LRA źródła (EBU Tech 3342, od ok. 1 min materiału): duża dynamika (> 15 LU, kino) - wybuchy łapane już od 10 dB nad dialogiem;

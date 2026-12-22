@@ -222,7 +222,18 @@ namespace VelivoAsystent
                 var dir = FolderGlukozy();
                 var plik = Path.Combine(dir, "history.jsonl");
                 if (!File.Exists(plik)) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
-                string ost = null; using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { string l; while ((l = r.ReadLine()) != null) if (l.Contains("\"mgdl\"")) ost = l; }
+                // najnowszy odczyt = najpóźniejsza godzina, nie ostatnia linia: Glucose Monitor dopisuje też stare odczyty (dziennik LibreLinkUp, kopia, inne komputery)
+                // - ostatnia linia bywała sprzed godzin (właściciel 2026-12-22: ciągle 2,3); ts ma stały zapis „yyyy-MM-ddTHH:mm:ss”, więc wystarczy porównanie tekstu
+                string ost = null, ostTs = null;
+                using (var r = new StreamReader(new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+                {
+                    string l;
+                    while ((l = r.ReadLine()) != null)
+                    {
+                        int i = l.IndexOf("\"ts\":\"", StringComparison.Ordinal); if (i < 0 || l.Length < i + 25 || !l.Contains("\"mgdl\"")) continue;
+                        var ts0 = l.Substring(i + 6, 19); if (ostTs == null || string.CompareOrdinal(ts0, ostTs) > 0) { ostTs = ts0; ost = l; }
+                    }
+                }
                 if (ost == null) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
                 var ts = DateTime.Parse(Regex.Match(ost, "\"ts\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
                 var mg = double.Parse(Regex.Match(ost, "\"mgdl\"\\s*:\\s*([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture);

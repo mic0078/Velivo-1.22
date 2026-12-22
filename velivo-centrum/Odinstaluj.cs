@@ -100,7 +100,7 @@ namespace VelivoCentrum
                     {
                         if (ok)
                         {
-                            var dalej = d ? " /DANE=1" : "";   // deinstalatory programów usuwają dane i wpisy (ostatni - wspólne)
+                            var dalej = d ? " /DANE=1 /KOPIA=0" : "";   // deinstalatory programów usuwają dane i wpisy (ostatni - wspólne); /KOPIA=0 - deinstalatory sprzed 22.12.2026 robiły tu długą kopię
                             foreach (var a in wyb) Usun(a, Zapisz, Stan, dalej);
                             if (p) { Stan(Tr("Porządki…")); Porzadki_(Zapisz, wyb.Count == apps.Count); }
                         }

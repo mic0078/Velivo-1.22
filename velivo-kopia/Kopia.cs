@@ -202,8 +202,8 @@ namespace VelivoKopia
         void Pokaz() { if (!win.IsVisible) { OdswiezKopie(); OdswiezModuly(); } win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
 
         // ---------- okno (1120 × 630, wszystko widoczne bez przewijania; większe okno = większe napisy, mały ekran = całość pomniejszona) ----------
-        RadioButton tabKopia, tabPrzywroc; Grid panelKopia, panelPrzywroc, modulyRows; StackPanel kopieRows; TextBlock stan, planTxt, folderTxt, hasloTxt; ProgressBar bar; Button bAuto, bPelna, bPrzywroc, bHaslo; string wybrana;
-        const string IkDysk = "M4,4 H17 L20,7 V20 H4 Z M8,4 V9 H15 V4 M7,20 V13 H17 V20", IkWroc = "M4,12 A8,8 0 1 0 7,5.8 M4,4 V9 H9", IkZegar = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M12,7 V12 L15.5,14",
+        Button gWroc, gPrzywroc; Grid panelKopia, panelPrzywroc, modulyRows; StackPanel kopieRows; TextBlock stan, planTxt, folderTxt, hasloTxt; ProgressBar bar; Button bAuto, bPelna, bPrzywroc, bHaslo; string wybrana;
+        const string IkStrzalka = "M20,12 H5 M11,6 L5,12 L11,18", IkWroc = "M4,12 A8,8 0 1 0 7,5.8 M4,4 V9 H9", IkZegar = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M12,7 V12 L15.5,14",
             IkFolder = "M3,6 H9 L11,8 H21 V19 H3 Z", IkKlucz = "M8,10 A4,4 0 1 1 8,18 A4,4 0 1 1 8,10 M11,11 L19,3 M16,6 L19,9", IkPtaszek = "M5,12.5 L10,17.5 L19,7";
 
         static TextBlock T(string t, double size = 14, Brush fg = null, FontWeight? w = null) => new TextBlock { Text = t, FontSize = size, Foreground = fg ?? Fg, FontWeight = w ?? FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
@@ -284,13 +284,13 @@ namespace VelivoKopia
             try { win.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kopia.ico"))); } catch (Exception) { }
             win.Closing += (s, e) => { e.Cancel = true; win.Hide(); };   // zamknięcie okna = zostaje przy zegarze (kopia sama); całkiem - menu ikony
             var g = Siatka(62, -1, 70); g.Width = 1104; g.Height = 591;
-            // nagłówek: logo, nazwa, zakładki
+            // nagłówek: logo, nazwa, przejście do przywracania i z powrotem
             var head = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
             var logo = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(10), Background = Grad, VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = "V", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             var title = T(Tr("Velivo Kopia"), 21, Fg, FontWeights.SemiBold); title.Margin = new Thickness(12, 0, 0, 0); title.VerticalAlignment = VerticalAlignment.Center;
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(tabs, Dock.Right);
-            tabKopia = Zakladka(Tr("Zrób kopię"), IkDysk, true); tabPrzywroc = Zakladka(Tr("Przywróć"), IkWroc, false);
-            tabs.Children.Add(tabKopia); tabs.Children.Add(tabPrzywroc); head.Children.Add(tabs); head.Children.Add(logo); head.Children.Add(title); Dodaj(g, head, 0);
+            gWroc = Przejscie(Tr("Wróć"), IkStrzalka, () => Przelacz(true)); gPrzywroc = Przejscie(Tr("Przywróć"), IkWroc, () => Przelacz(false));
+            tabs.Children.Add(gWroc); tabs.Children.Add(gPrzywroc); head.Children.Add(tabs); head.Children.Add(logo); head.Children.Add(title); Dodaj(g, head, 0);
             // stopka: ostatnia kopia albo postęp, podpis, przyciski
             var foot = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
             bAuto = Btn(Tr("Zrób kopię"), () => Zrob("auto", false), true, true); bPelna = Btn(Tr("Pełna kopia"), () => Zrob("pelna", false), true); bPrzywroc = Btn(Tr("Przywróć ten stan"), () => { if (wybrana != null) Przywroc(wybrana); }, true, true);
@@ -303,16 +303,17 @@ namespace VelivoKopia
             foot.Children.Add(lewo); Dodaj(g, foot, 2);
             panelKopia = PanelKopia(); panelPrzywroc = PanelPrzywroc(); Dodaj(g, panelKopia, 1); Dodaj(g, panelPrzywroc, 1);
             win.Content = new Viewbox { Stretch = Stretch.Uniform, Child = g };
-            tabKopia.Checked += (s, e) => Przelacz(true); tabPrzywroc.Checked += (s, e) => Przelacz(false); Przelacz(true);
+            Przelacz(true);
         }
-        static RadioButton Zakladka(string t, string ikona, bool on)
+        static Button Przejscie(string t, string ikona, Action a)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(Ikona(ikona)); var x = T(t, 15, Fg, FontWeights.SemiBold); x.Margin = new Thickness(9, 0, 0, 0); sp.Children.Add(x);
-            return new RadioButton { Content = sp, IsChecked = on, GroupName = "zakladki", Margin = new Thickness(12, 0, 0, 0), Cursor = System.Windows.Input.Cursors.Hand, Template = Szablon(typeof(RadioButton), Brushes.Transparent, Velivo.VelivoTlo.Linia, Najechane, 12, new Thickness(20, 9, 20, 9), HorizontalAlignment.Center, Wybrane, Jasna) };
+            var b = new Button { Content = sp, Cursor = System.Windows.Input.Cursors.Hand, Template = Szablon(typeof(Button), Brushes.Transparent, Velivo.VelivoTlo.Linia, Najechane, 12, new Thickness(20, 9, 20, 9), HorizontalAlignment.Center) };
+            b.Click += (s, e) => a(); return b;
         }
         void Przelacz(bool kopia)
         {
-            panelKopia.Visibility = bAuto.Visibility = bPelna.Visibility = kopia ? Visibility.Visible : Visibility.Collapsed; panelPrzywroc.Visibility = bPrzywroc.Visibility = kopia ? Visibility.Collapsed : Visibility.Visible;
+            panelKopia.Visibility = gPrzywroc.Visibility = bAuto.Visibility = bPelna.Visibility = kopia ? Visibility.Visible : Visibility.Collapsed; panelPrzywroc.Visibility = gWroc.Visibility = bPrzywroc.Visibility = kopia ? Visibility.Collapsed : Visibility.Visible;
             if (!trwa) stan.Text = ""; OdswiezPlan();
             if (win.IsVisible) { if (kopia) OdswiezModuly(); else OdswiezKopie(); }   // ukryte przy starcie z Windows - bez przeglądania dysku
         }
@@ -381,7 +382,7 @@ namespace VelivoKopia
         void OdswiezPlan()
         {
             bool wolna = string.IsNullOrEmpty(stan.Text); stan.Visibility = wolna ? Visibility.Collapsed : Visibility.Visible; planTxt.Visibility = wolna ? Visibility.Visible : Visibility.Collapsed;
-            if (tabPrzywroc.IsChecked == true) { planTxt.Text = Tr("Programy Velivo zostaną na chwilę zamknięte."); return; }
+            if (panelPrzywroc?.Visibility == Visibility.Visible) { planTxt.Text = Tr("Programy Velivo zostaną na chwilę zamknięte."); return; }
             var last = Kopie().FirstOrDefault(); var n = Nastepna();
             planTxt.Text = (last != null ? Tr("Ostatnia: ") + last.LastWriteTime.ToString("dd.MM.yyyy HH:mm") + " · " + (Przyrost(last.Name) ? Tr("przyrostowa") : Tr("pełna")) + " · " + Mb(last.Length) : Tr("Jeszcze nie ma żadnej kopii"))
                 + (n == null ? "" : " · " + Tr("następna: ") + (n.Value <= DateTime.Now ? Tr("zaraz") : n.Value.ToString("dd.MM.yyyy HH:mm")));

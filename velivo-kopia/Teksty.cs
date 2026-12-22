@@ -10,6 +10,7 @@ namespace Velivo
             { "o ", "at " },
             { "Zrób kopię", "Back up" },
             { "Przywróć", "Restore" },
+            { "Wróć", "Back" },
             { "Przywróć ten stan", "Restore this state" },
             { "Co ma być w kopii", "What to back up" },
             { "zawsze", "always" },

@@ -32,7 +32,7 @@ namespace VelivoSchowek
                 {   // 📋 Eksplorator: kopiuj na moje urządzenia - do kolejki działającego programu (nie działa - start w zasobniku)
                     try { Kopiuj.DoKolejki(args[1]); } catch (Exception) { return; }
                     if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoSchowek.Kopiuj")) ev.Set(); } catch (Exception) { } return; }
-                    args = new[] { "--zasobnik" };
+                    args = new[] { "--zasobnik", "--cicho" };
                 }
                 if (args.Length >= 2 && args[0] == "--wersje")
                 {   // 🕘 Eksplorator: poprzednie wersje i usunięte tego pliku - Kosz Velivo z zaznaczoną najnowszą wersją (szukane po nazwie pliku)
@@ -51,7 +51,7 @@ namespace VelivoSchowek
                 }
                 if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoSchowek.Pokaz")) ev.Set(); } catch (Exception) { } return; }
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--zasobnik") || Velivo.StartZWindows.ZAutostartu()); app.Startup += (s, e) => o.Start(); app.Run();   // ze sklepu: start z Windows (zadanie pakietu) też przy zegarze, bez okna
+                var o = new Okno(args.Contains("--zasobnik") || Velivo.StartZWindows.ZAutostartu(), args.Contains("--cicho")); app.Startup += (s, e) => o.Start(); app.Run();   // ze sklepu: start z Windows (zadanie pakietu) jak z wpisu Run
             }
         }
         // 🛡 zapora Windows: ten program przyjmuje połączenia od moich komputerów (jedno „Tak” przy instalacji)
@@ -76,9 +76,9 @@ namespace VelivoSchowek
         static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
         static readonly Brush Bg = Velivo.VelivoTlo.Tlo(), Card = Velivo.VelivoTlo.Karta, Field = Velivo.VelivoTlo.Pole, Line = Velivo.VelivoTlo.Linia, Fg = Velivo.VelivoTlo.Tekst, Dim = Velivo.VelivoTlo.Szary,
             Accent = B(0x6A, 0x3B, 0xE0), Hover = Velivo.VelivoTlo.Najechane, Ok = B(0x86, 0xEF, 0xAC), Bad = B(0xFC, 0xA5, 0xA5), Blue = B(0x9C, 0xC3, 0xFF), Warn = B(0xFC, 0xD3, 0x4D);
-        readonly bool ukryty; Window win; Button koszB; System.Windows.Forms.NotifyIcon tray; Nasluch nas;   // nas: pole trzyma nasłuch przy życiu – bez niego odśmiecacz usuwa okno nasłuchu i schowek przestaje działać (pomyłka 15.12)
+        readonly bool zWindows, cicho; Window win; Button koszB; System.Windows.Forms.NotifyIcon tray; Nasluch nas;   // nas: pole trzyma nasłuch przy życiu – bez niego odśmiecacz usuwa okno nasłuchu i schowek przestaje działać (pomyłka 15.12)
         System.Drawing.Icon[] klatki; System.Drawing.Icon ikBaza, ikOk, ikPauza, ikBlad; int klatka; DateTime gotoweDo; bool bylaPraca;
-        public Okno(bool zasobnik) { ukryty = zasobnik; }
+        public Okno(bool zWindows, bool cicho) { this.zWindows = zWindows; this.cicho = cicho; }
 
         public void Start()
         {
@@ -109,7 +109,8 @@ namespace VelivoSchowek
             Kosz.Start(); Foldery.Start(); Internet.Start(); Obserwuj(); Kopiuj.Wykonaj();   // kolejka z Eksploratora (program był zamknięty)
             nas = new Nasluch(() => Schowek.Nowy(), SzybkiWybor);
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) }; t.Tick += (a, e) => Tick(); t.Start();
-            if (!ukryty) Pokaz();
+            // „Uruchamiaj zminimalizowany” (domyślnie tak): bez okna, tylko ikona przy zegarze; niesparowany komputer uruchomiony ręcznie - okno, bo tam jest przycisk parowania
+            if (!cicho && (!Ustawienia.Zminimalizowany || !Siec.MaKlucz && !zWindows)) Pokaz();
         }
         void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); Odswiez(); }
         void Koniec() { try { tray.Visible = false; tray.Dispose(); } catch (Exception) { } Application.Current.Shutdown(); }
@@ -202,8 +203,9 @@ namespace VelivoSchowek
             m.Items.Add(Tr("🗑 Kosz (usunięte i poprzednie wersje – 30 dni)"), null, (a, e) => { Pokaz(); PokazKosz(); });
             m.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             var au = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj z Windows")); au.Click += (a, e) => Program.Autostart = !Program.Autostart; m.Items.Add(au);
+            var mi = new System.Windows.Forms.ToolStripMenuItem(Tr("Uruchamiaj zminimalizowany")) { ToolTipText = Tr("Po uruchomieniu bez okna – tylko ikona przy zegarze. Okno otworzysz kliknięciem ikony.") }; mi.Click += (a, e) => Ustawienia.Zminimalizowany = !Ustawienia.Zminimalizowany; m.Items.Add(mi);
             m.Items.Add(Tr("✕ Zamknij Velivo Schowek"), null, (a, e) => Koniec());
-            m.Opening += (a, e) => { st.Text = Stan().Item1 + " · " + (Siec.WSieci.Count() + 1) + Tr(" komputery"); ws.Checked = Ustawienia.Wspolny; pa.Text = Foldery.Wstrzymane ? Tr("▶ Wznów synchronizację") : Tr("⏸ Wstrzymaj synchronizację"); au.Checked = Program.Autostart; };
+            m.Opening += (a, e) => { st.Text = Stan().Item1 + " · " + (Siec.WSieci.Count() + 1) + Tr(" komputery"); ws.Checked = Ustawienia.Wspolny; pa.Text = Foldery.Wstrzymane ? Tr("▶ Wznów synchronizację") : Tr("⏸ Wstrzymaj synchronizację"); au.Checked = Program.Autostart; mi.Checked = Ustawienia.Zminimalizowany; };
             return m;
         }
         static void Uruchom(string f) { try { Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); } catch (Exception) { } }

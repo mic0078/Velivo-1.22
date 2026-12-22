@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 trap { Write-Host "Blad: $_" -ForegroundColor Red; exit 1 }
 Set-Location $PSScriptRoot
 $od = Get-Date
+$VelivoWPakiecie = $true   # bez przebudowy calego Pakietu (231 MB) po kazdym programie - naprawa go nie potrzebuje
 Write-Host "1/3 Zamykam programy, ktore blokuja..." -ForegroundColor Cyan
 Get-Process VelivoKlawiatura, VelivoPrzegladarka -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Write-Host "2/3 Buduje (kilka minut)..." -ForegroundColor Cyan

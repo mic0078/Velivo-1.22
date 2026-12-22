@@ -56,6 +56,8 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 [What's new]
 (pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
 Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. FULL AUTO startuje z celem −23 LUFS (EBU R128); możesz ustawić inny, np. −14 lub −16, a FULL AUTO pracuje dalej i dopasowuje do niego kompresor i podbicie. Dokładniejszy wskaźnik zmiany głośności.
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
+Zmiana korektora nie wyłącza już FULL AUTO.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -144,6 +146,8 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 [What's new]
 (first submission – leave empty; for an update paste:)
 New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. FULL AUTO starts with a −23 LUFS target (EBU R128); set another one, such as −14 or −16, and FULL AUTO keeps working and adapts the compressor and boost to it. More accurate loudness change meter.
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
+Changing the equalizer no longer turns FULL AUTO off.
 
 [Product features]
 Even loudness for all Windows sound

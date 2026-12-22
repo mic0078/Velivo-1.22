@@ -36,6 +36,8 @@ Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów At
 [What's new]
 Poprawka: skopiowany tekst znów trafia na Twoje pozostałe urządzenia przez cały czas pracy programu (wcześniej po pewnym czasie przestawał).
 Na dole okna widać, gdy skrót Ctrl+Shift+V zajmuje inny program.
+Kosz: widać, ile zajmuje miejsca; można go opróżnić, przenieść w inne miejsce i ustawić największą wielkość.
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Product features - każda linia osobno]
 Wspólne foldery na wszystkich Twoich komputerach
@@ -96,6 +98,8 @@ I build the Velivo apps myself – Velivo Labs - MichAel. I have been programmin
 [What's new]
 Fix: copied text reaches your other devices again for as long as the app runs (before, it stopped after a while).
 The bottom of the window shows when another program has taken the Ctrl+Shift+V shortcut.
+Bin: see how much space it takes, empty it, move it to another place and set its maximum size.
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Product features - one per line]
 Shared folders on all your computers

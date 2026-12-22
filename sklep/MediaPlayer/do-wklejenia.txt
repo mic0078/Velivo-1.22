@@ -57,7 +57,8 @@ Prywatność: bez konta, bez reklam, bez śledzenia – listy kanałów, bibliot
 Język: polski i angielski. © 2026 Velivo Labs - MichAel
 
 [What's new]
-Pierwsza wersja w Microsoft Store.
+Kopia zapasowa w tle jest domyślnie wyłączona – robi się tylko wtedy, gdy sam ustawisz harmonogram.
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Short description]
 Filmy, muzyka i telewizja IPTV w jednym – własne kodeki, lektor czytający napisy naturalnym głosem, Kanapa z kontrolerem Xbox i pilot w telefonie.
@@ -152,7 +153,8 @@ Privacy: no account, no ads, no tracking – channel lists, library and settings
 Languages: Polish and English. © 2026 Velivo Labs - MichAel
 
 [What's new]
-First version in Microsoft Store.
+Background backup is off by default – it runs only when you set a schedule yourself.
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Short description]
 Films, music and IPTV in one – own codecs, a reader that reads subtitles in a natural voice, Couch mode with Xbox controller and a phone remote.

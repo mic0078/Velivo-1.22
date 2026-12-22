@@ -35,6 +35,7 @@ Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów At
 [What's new]
 • Pełna wersja angielska – program sam wybiera język według Windows.
 • Nowe logo w barwach Velivo.
+• „Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 
 [Product features - każda linia osobno]
 Synchronizacja jednokierunkowa i dwukierunkowa
@@ -94,6 +95,7 @@ I build the Velivo apps myself – Velivo Labs - MichAel. I have been programmin
 [What's new]
 • Full English version – the app picks its language from Windows.
 • New logo in Velivo colors.
+• “Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 
 [Product features]
 One-way and two-way synchronization

@@ -100,6 +100,7 @@ if ($LASTEXITCODE -ne 0) { throw "makeappx nie spakował pakietu – komunikat p
 Write-Host "Gotowe: $msix" -ForegroundColor Green
 if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny folder każdej aplikacji do sklepu: pakiet + opis
     $dst = Join-Path $Wydania "Sklep\$Program"; New-Item -ItemType Directory $dst -Force | Out-Null
+    Get-ChildItem "$dst\*.msix" -ErrorAction SilentlyContinue | Where-Object Name -ne (Split-Path $msix -Leaf) | Remove-Item -Force   # tylko najnowsza paczka
     Copy-Item $msix $dst -Force
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }

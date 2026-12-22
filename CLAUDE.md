@@ -246,6 +246,8 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-22: ▫ „Uruchamiaj zminimalizowany” (właściciel) w KAŻDYM programie ze startem z Windows, domyślnie włączone, zaraz pod „Uruchamiaj z Windows”: dotyczy TYLKO startu z Windows – ręczne uruchomienie zawsze otwiera okno. Jedno miejsce: `StartZWindows.Zminimalizowany(nazwa)` (`HKCU\Software\Velivo\Zminimalizowany`), Privacy – własny klucz; nowy program ze startem z Windows dostaje to od razu. Velivo Monitor bez tej opcji (nie ma okna, tylko widżet). Sprawdzone na Kursorach (wine), reszta – kompilacja.
 
+* 2026-12-22: 💾 Velivo Kopia – okno poziome 16:9 wg zatwierdzonej makiety `dokumentacja/makieta-kopia-pozioma.html` (zastępuje pionowe), PL i EN, całość skaluje się do ekranu (Viewbox), programy w dwóch kolumnach, przywracanie: wybór dnia i jeden przycisk; silnik kopii bez zmian. Okna i wybory sprawdzone w wine; na Windows niesprawdzone.
+
 ## Na potem (pomysły właściciela)
 
 * ZASADA SKLEPU (właściciel 2026-12-15): pracujemy zawsze na pełnych wersjach programów. Przy „sklep” bez dopisku – PYTAM: płatna, bezpłatna czy obie. „Sklep … płatne” → paczka i materiały do `Velivo-wydania-z licencjami\Sklep\<Program>`; bezpłatne → jak dotąd `Velivo-wydania\Sklep\<Program>`; obie wersje → bezpłatna do `Velivo-wydania\Sklep\<Program>`, płatna do `Velivo-wydania-z licencjami\Sklep\<Program>` (obie w `D:\! Wspólny folder Velivo-wymiana`). Nigdy nie mieszać.

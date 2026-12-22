@@ -45,8 +45,8 @@ namespace VelivoAsystent
             new System.Threading.Thread(() => { while (pokaz.WaitOne()) Dispatcher.BeginInvoke(new Action(Otworz)); }) { IsBackground = true }.Start();
             MowaPodlacz();
             StrazStart();   // 🔔 przypomnienia i alarmy cukru głosem
-            PytajOJezyk();   // pierwsze uruchomienie: język, potem dyktowanie Windows - głosem, bez klikania
             if (!autostart) Otworz();
+            if (Sluch.Znane == 0 && Ust("nauka-pytano") == null) { Ust("nauka-pytano", "1"); Otworz(); NaukaGlosu(false); }   // pierwsze uruchomienie: sam prowadzi przez naukę głosu, bez klikania
         }
 
         // 🎨 ikona B: V z mikrofonem w ramce fiolet → turkus (makieta-velivo-asystent-ikona.html); poświata: fiolet = słucha, turkus = mówi; skreślona = nie słucha słowa „Velivo”
@@ -121,8 +121,6 @@ namespace VelivoAsystent
             win.Closing += (s, e) => { if (zamknij) return; e.Cancel = true; ((Window)s).Hide(); };   // zamknięcie okna = do ikony przy zegarze; program zamyka menu ikony
             win.PreviewKeyDown += (s, e) =>   // Spacja = mów (przed kafelkiem, który Spacją by się kliknął), Esc = przerwij słuchanie albo schowaj okno
             {
-                if (pytanie == "jezyk" && (e.Key == Key.Enter || e.Key == Key.Escape)) { e.Handled = true; Mowa.Stop(); JezykWybrany(e.Key == Key.Escape); return; }
-                if (pytanie == "dyktowanie" && (e.Key == Key.Enter || e.Key == Key.Escape)) { e.Handled = true; Mowa.Stop(); ZgodaDyktowania(e.Key == Key.Enter); return; }
                 if (e.Key == Key.Space) { e.Handled = true; Glos.Stop(); glos?.SpeakAsyncCancelAll(); Mowa.Sluchaj(); }
                 else if (e.Key == Key.Escape) { e.Handled = true; if (OdwolajPomoc()) return; if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else win.Hide(); }
             };
@@ -154,12 +152,10 @@ namespace VelivoAsystent
             var mik = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var kolo = new Border { Width = 90, Height = 90, CornerRadius = new CornerRadius(45), Background = Velivo.VelivoTlo.K(0xFF, 0x6A, 0x4A, 0xC8), Child = new TextBlock { Text = "🎤", FontSize = 40, FontFamily = new FontFamily("Segoe UI Emoji"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             poswiata = new Border { Width = 118, Height = 118, CornerRadius = new CornerRadius(59), Background = Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF), HorizontalAlignment = HorizontalAlignment.Center, Child = kolo, Cursor = Cursors.Hand, ToolTip = T("Kliknij albo naciśnij Spację i powiedz polecenie") };   // poświata jak w makiecie
-            poswiata.MouseLeftButtonUp += (s, e) => { if (Mowa.Teraz == Mowa.Stan.Slucha) { Mowa.Stop(); DyktujKoniec(); } else Mowa.Sluchaj(); };
+            poswiata.MouseLeftButtonUp += (s, e) => { if (Mowa.Teraz == Mowa.Stan.Slucha) Mowa.Stop(); else Mowa.Sluchaj(); };
             mik.Children.Add(poswiata);
             stanMik = new TextBlock { FontSize = 19, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
             mik.Children.Add(stanMik);
-            slyszy = new TextBlock { FontSize = 14, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = Velivo.VelivoTlo.K(0xFF, 0xA9, 0xA3, 0xCC) };
-            mik.Children.Add(slyszy);
             paski = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 34, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.35 };   // poziom głosu - pełny, gdy słucha
             foreach (var h in new[] { 12, 22, 32, 18, 26, 14 }) paski.Children.Add(new Border { Width = 7, Height = h, CornerRadius = new CornerRadius(3), Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom, Background = Velivo.VelivoTlo.K(0xFF, 0x2E, 0xD3, 0xC6) });
             mik.Children.Add(paski);
@@ -225,9 +221,9 @@ namespace VelivoAsystent
             TextBlock auto = null, wtle = null;
             auto = Wiersz(T("Uruchamiaj z Windows"), TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)), () => { PrzelaczAutostart(); Napisy(); auto.Text = TakNie(Velivo.StartZWindows.Wlaczony(RunNazwa)); });
             wtle = Wiersz(T("Słuchaj słowa „Velivo” w tle"), TakNie(Mowa.WTle), () => { Mowa.UstawWTle(!Mowa.WTle); wtle.Text = TakNie(Mowa.WTle); PokazStan(); });
-            Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); Nauka(); });
-            Wiersz(T("Polecenia Twoim głosem"), string.Format(T("{0} z {1} nauczonych"), Slowo.Polecenia.Values.Count(w => w.Gotowe), Slowo.Lista.Length) + " ▾", () => { o.Close(); NaukaPolecen(); });
-            Wiersz(T("Najlepsze rozumienie mowy (Windows, przez internet)"), TakNie(Dyktuje), () => { o.Close(); ZgodaDyktowania(!Dyktuje); });
+            Wiersz(T("Naucz słowo „Velivo” (Twój głos)"), "🎙 " + T("Zacznij"), () => { o.Close(); NaukaGlosu(true); });
+            Wiersz(T("Naucz mnie Twojego głosu – zdania"), Sluch.Znane + " / " + Sluch.Zdania.Count + "  🎙 " + T("Dalej"), () => { o.Close(); NaukaGlosu(false); });
+            Wiersz(T("Zdania, które słyszę"), T("Lista i własne") + " ▾", () => { o.Close(); ListaZdan(); });
             Wiersz(T("Moje polecenia (nauczone)"), Moich().Count + " ▾", () => { o.Close(); MojePolecenia(); });
             Wiersz(T("Kto czyta (głos)"), NazwaCzytajacego() + " ▾", () => { o.Close(); WybierzCzytajacego(); });
             Wiersz(T("Moja poczta"), (KontaPoczty().Count switch { 0 => Dostawcy.FirstOrDefault(d => d.url == Ust("poczta-www")).nazwa ?? (Ust("poczta-www") != null ? T("w przeglądarce") : T("nie ustawiona – ustaw")), 1 => KontaPoczty()[0].Adres, int n => n + T(" konta") }) + " ▾", () => { o.Close(); WybierzPoczte(); });

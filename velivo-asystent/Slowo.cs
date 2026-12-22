@@ -144,17 +144,7 @@ namespace VelivoAsystent
             return prev[m] / Math.Max(1, pl[m]);
         }
 
-        // 🎙 słowo „Velivo” i polecenia Twoim głosem (właściciel 2026-12-22: zmieniona wymowa po urazie języka, barwa i intonacja te same) -
-        // każde ma swój wzór z Twoich nagrań; model mowy jest tylko zapasem (tytuły, imiona)
         internal static readonly Wzor Velivo = new Wzor("velivo-wzor.bin", 5);
-        internal static readonly (string Klucz, string Pl, string En, string Tekst)[] Lista =
-        {
-            ("cukier", "Cukier", "Sugar", "cukier"), ("filmy", "Filmy i TV", "Films and TV", "filmy"), ("rozmowy", "Rozmowy", "Chats", "rozmowy"),
-            ("zadzwon", "Zadzwoń", "Call", "zadzwoń"), ("poczta", "Poczta", "Mail", "otwórz pocztę"), ("czytaj", "Czytaj", "Read", "przeczytaj"),
-            ("lupa", "Lupa", "Magnifier", "lupa"), ("pomoc", "Pomoc SOS", "SOS help", "pomoc"), ("pauza", "Pauza", "Pause", "pauza"),
-            ("dalej", "Dalej", "Resume", "dalej"), ("glosniej", "Głośniej", "Louder", "głośniej"), ("ciszej", "Ciszej", "Quieter", "ciszej"), ("stop", "Stop", "Stop", "stop"),
-        };
-        internal static readonly Dictionary<string, Wzor> Polecenia = Lista.ToDictionary(x => x.Klucz, x => new Wzor("polecenie-" + x.Klucz + ".bin", 3));
         // dźwięki, które obudziły Asystenta przez pomyłkę - następnym razem podobne już nie budzą (uczy się na własnych błędach)
         internal static readonly Wzor NieVelivo = new Wzor("velivo-nie.bin", 1);
         internal static bool Gotowe => Velivo.Gotowe;
@@ -162,21 +152,7 @@ namespace VelivoAsystent
         internal static double Odleglosc(float[][] c) => Velivo.Odleglosc(c);
         internal static void Naucz(List<float[][]> n) { NieVelivo.Zapomnij(); Velivo.Naucz(n); }
         internal static void Zapomnij() { Velivo.Zapomnij(); NieVelivo.Zapomnij(); }
-        internal static void Wczytaj() { Velivo.Wczytaj(); NieVelivo.Wczytaj(); foreach (var w in Polecenia.Values) w.Wczytaj(); }
-
-        // polecenie z nagrania: najbliższy wzór w swoim progu i wyraźnie bliższy niż drugi (dwa podobne = niepewne → model mowy)
-        internal static string Rozpoznaj(float[][] c, out double dist)
-        {
-            dist = double.MaxValue; string naj = null; double drugi = double.MaxValue;
-            foreach (var x in Lista)
-            {
-                var w = Polecenia[x.Klucz]; if (!w.Gotowe) continue;
-                double d = w.Odleglosc(c); if (d > w.Prog) continue;
-                double wz = d / w.Prog;   // względem progu - polecenia o różnej długości porównywalne
-                if (wz < dist) { drugi = dist; dist = wz; naj = x.Klucz; } else if (wz < drugi) drugi = wz;
-            }
-            return naj != null && dist < drugi * 0.85 ? naj : null;
-        }
+        internal static void Wczytaj() { Velivo.Wczytaj(); NieVelivo.Wczytaj(); }
     }
 
     // wzór jednego słowa / polecenia: nagrania (widmo mel), próg z ich wzajemnych odległości, plik w folderze Asystenta;

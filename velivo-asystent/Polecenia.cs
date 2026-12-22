@@ -16,26 +16,26 @@ namespace VelivoAsystent
     // 🗣 krok 2: polecenia głosem (Spacja / klik mikrofonu / słowo „Velivo”), odpowiedź w dymku i na głos (głos Windows), nauka słowa „Velivo”
     partial class App
     {
-        Border poswiata; TextBlock stanMik, slyszy; StackPanel paski, dymki; ScrollViewer dymkiSv; string info;
+        Border poswiata; TextBlock stanMik; StackPanel paski, dymki; ScrollViewer dymkiSv; string info;
         SpeechSynthesizer glos;
 
         void MowaPodlacz()
         {
             Mowa.Info += t => Dispatcher.BeginInvoke(new Action(() => { info = t; PokazStan(); }));
             Mowa.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
-            Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
-            Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => { try { Wykonaj(t, p); } finally { DyktujKoniec(); } }));
-            DyktowanieStart(); NauczVox();
+            Mowa.Uslyszal += t => Dispatcher.BeginInvoke(new Action(() => { if (t.Length > 0) nieznaneProb = 0; Wykonaj(t); }));
+            Mowa.NieZnam += c => Dispatcher.BeginInvoke(new Action(() => Nieznane(c)));
+            NauczVox();
             Mowa.Wtracono += () => Dispatcher.BeginInvoke(new Action(() =>   // właściciel 2026-12-22: „kiedy ja się odzywam i ona słyszy mój głos, przerywa”
             {
                 Glos.Stop(); glos?.SpeakAsyncCancelAll();
-                if (pytanie != null || Mowa.Teraz != Mowa.Stan.Czeka) return;   // po pytaniu i tak zaraz słucha odpowiedzi
+                if (uczySie || pytanie != null || Mowa.Teraz != Mowa.Stan.Czeka) return;   // po pytaniu i tak zaraz słucha odpowiedzi
                 odSlowa = true; Mowa.Sluchaj();   // słucha, co chcesz poprawić; nic zrozumiałego (rozmowa z kimś, samo „stop”) = cisza
             }));
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
-                odSlowa = true; if (!Dyktuje) System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();   // okno dopiero przy zrozumianym poleceniu - przypadkowe obudzenie nic nie wyskakuje
+                if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi || uczySie) return;
+                odSlowa = true; System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();   // okno dopiero przy zrozumianym poleceniu - przypadkowe obudzenie nic nie wyskakuje
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             CzytajStart();
@@ -57,7 +57,6 @@ namespace VelivoAsystent
             else if (st == Mowa.Stan.Uczy) t = T("Mów teraz…");
             else t = Slowo.Gotowe && Mowa.WTle ? T("Czekam – powiedz „Velivo” albo naciśnij Spację") : T("Czekam – naciśnij Spację albo kliknij mikrofon");
             stanMik.Text = t; stanMik.Foreground = k;
-            if (st != Mowa.Stan.Slucha) slyszy.Text = "";
             paski.Opacity = st == Mowa.Stan.Slucha ? 1 : 0.35;
             poswiata.Background = st == Mowa.Stan.Slucha ? Velivo.VelivoTlo.K(0x99, 0x7C, 0x5C, 0xFF) : Mowi ? Velivo.VelivoTlo.K(0x80, 0x2E, 0xD3, 0xC6) : Velivo.VelivoTlo.K(0x40, 0x7C, 0x5C, 0xFF);
         }
@@ -189,7 +188,7 @@ namespace VelivoAsystent
         void Niezrozumiale(string fr, bool cicho)
         {
             bool krotkie = fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4;
-            if (uczenie == null && (cicho ? Mowa.SlowoBliskie : pytanie == null) && krotkie) { UczPolecenia(fr, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
+            if (uczenie == null && (cicho ? Mowa.SlowoBliskie : pytanie == null) && krotkie) { UczPolecenia(fr); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
             if (!cicho) Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
@@ -197,18 +196,17 @@ namespace VelivoAsystent
         string ostatniaFraza;   // do poprawki „źle, nie o to chodziło”
 
         // najpierw odpowiedź na pytanie, potem nauczone, potem silnik Velivo Vox (Vox.cs) - jedno miejsce, które rozumie zdania
-        void Wykonaj(string t, string pelny)
+        void Wykonaj(string pelny)
         {
-            nieznane = false; t = Vox.BezVelivo(t); pelny = Vox.BezVelivo(pelny);
-            if (Odpowiedz(t, pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?” / „Co mam zrobić?”
-            if (string.IsNullOrWhiteSpace(pelny)) pelny = t;
-            if (string.IsNullOrWhiteSpace(t)) t = pelny;
+            nieznane = false; pelny = Vox.BezVelivo(pelny);
+            if (Odpowiedz(pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?” / „Co mam zrobić?”
             bool cicho = odSlowa; odSlowa = false;   // obudzone słowem „Velivo”, może przypadkiem (właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
-            if (string.IsNullOrWhiteSpace(t)) { if (cicho) Mowa.SlowoPomylka(); else Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            if (pelny.Length == 0) { if (cicho) Mowa.SlowoPomylka(); else Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            if (Sluch.SamaOdpowiedz(pelny)) return;   // „tak”, „drugi”, „dwadzieścia” bez pytania - to nie polecenie
             var fraza = pelny;
-            if (MojePolecenie(pelny, Mowa.OstatnieCechy) is string moj) t = pelny = moj;   // 🧠 nauczone przez Ciebie wygrywa
+            if (MojePolecenie(pelny) is string moj) pelny = moj;   // 🧠 nauczone przez Ciebie wygrywa
             if (wybor != null && Wybrane(pelny)) return;
-            var w = Vox.Polecenie(pelny); if (t != pelny) { var w2 = Vox.Polecenie(t); if (w2 != null && (w == null || w2.Ile > w.Ile + 0.1)) w = w2; }   // bez internetu: słowa poleceń albo pełny zapis - co pewniejsze
+            var w = Vox.Polecenie(pelny);
             Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + (w.Pytaj ? " (niepewne)" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
             if (w == null || !w.Pewne || cicho && (w.Pytaj && !Mowa.SlowoBliskie || pelny.Split(' ').Length > 12)) { nieznane = true; if (cicho && !Mowa.SlowoBliskie) { Mowa.SlowoPomylka(); return; } Niezrozumiale(pelny, cicho); return; }
             if (cicho) Mowa.SlowoPewne();
@@ -264,7 +262,7 @@ namespace VelivoAsystent
                 case "odwolaj": if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, false); break;
                 case "dziekuje": Mow(T("Proszę bardzo.")); break;
                 case "pomoc": Pomoc(); break;   // 5 s na odwołanie
-                case "zle": if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, null, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe
+                case "zle": if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe
                 case "wylacz":
                     Mow(T("Wyłączyć komputer? Potwierdź w okienku."));
                     if (MessageBox.Show(win, T("Wyłączyć komputer teraz?"), "Velivo Asystent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
@@ -347,35 +345,20 @@ namespace VelivoAsystent
             z.Start();
         }
 
-        bool Odpowiedz(string t, string pelny)
+        bool Odpowiedz(string pelny)
         {
             var p = pytanie; if (p == null) return false;
             pytanie = null;
-            if (p == "wybor") { if (string.IsNullOrWhiteSpace(t) && string.IsNullOrWhiteSpace(pelny)) return true; return Wybrane(string.IsNullOrWhiteSpace(pelny) ? t : pelny); }   // cisza - lista zostaje do kliknięcia
+            if (p == "wybor") { if (pelny.Length == 0) return true; return Wybrane(pelny); }   // cisza - lista zostaje do kliknięcia
             if (p == "czy")   // „Czy chodziło o…?”: tak = wykonuje i pamięta na stałe; nie = „Co mam zrobić?”; coś innego = nowe polecenie
             {
-                var o = " " + Velivo.Dopasowanie.Norm(t + " " + pelny) + " "; var c = niepewne; if (c == null) return false;
-                if (Regex.IsMatch(o, " (tak|dokladnie|zgadza|owszem|jasne|yes|yeah|right) ")) { niepewne = null; Zapamietaj(c.Value.fraza, Vox.Slowami(c.Value.w), null); Czynnosc(c.Value.w, c.Value.fraza); return true; }
+                var o = " " + Velivo.Dopasowanie.Norm(pelny) + " "; var c = niepewne; if (c == null) return false;
+                if (Regex.IsMatch(o, " (tak|dokladnie|zgadza|owszem|jasne|yes|yeah|right) ")) { niepewne = null; Zapamietaj(c.Value.fraza, Vox.Slowami(c.Value.w)); Czynnosc(c.Value.w, c.Value.fraza); return true; }
                 if (o.Trim() == "" ) return true;
-                if (o.Trim() == "nie" || o.Trim() == "no" || o.Trim() == "nie nie") { UczPolecenia(c.Value.fraza, null); return true; }
+                if (o.Trim() == "nie" || o.Trim() == "no" || o.Trim() == "nie nie") { UczPolecenia(c.Value.fraza); return true; }
                 return false;
             }
-            if (p == "naucz") { NauczOdpowiedz(t, pelny); return true; }
-            if (p == "jezyk")   // pierwsze uruchomienie: język głosem, pytanie w obu językach
-            {
-                var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
-                bool? en = Regex.IsMatch(x, "angiel|english|inglisz|engl") ? true : Regex.IsMatch(x, "polsk|polish|polisz") ? false : (bool?)null;
-                if (en == null) { if (++probPytania < 3) Zapytaj(PytanieJezyk, "jezyk"); return true; }
-                JezykWybrany(en.Value); return true;
-            }
-            if (p == "dyktowanie")   // pierwsze uruchomienie: zgoda głosem (właściciel 2026-12-22: ktoś z kłopotem z rękami nie może musieć klikać)
-            {
-                var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
-                if (x.Contains(" tak ") || x.Contains(" yes ")) ZgodaDyktowania(true);
-                else if (x.Contains(" nie ") || x.Contains(" no ")) ZgodaDyktowania(false);
-                else if (++probPytania < 3) Zapytaj(T("Nie zrozumiałem. Powiedz: tak albo nie. Albo naciśnij Enter – tak, Esc – nie."), "dyktowanie");
-                return true;
-            }
+            if (p == "naucz") { NauczOdpowiedz(pelny); return true; }
             if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
             if (p == "folder") { Folder(pelny); return true; }
             if (p.StartsWith("glosnosc"))
@@ -389,44 +372,6 @@ namespace VelivoAsystent
             if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
             else FilmTv(pelny, p == "tv", p == "film");
             return true;
-        }
-
-        // 🎙 zgoda na dyktowanie Windows (głos przez internet) przy pierwszym uruchomieniu: pytanie i odpowiedź głosem (tak / nie) albo Enter / Esc - bez klikania; raz
-        int probPytania;
-        void PytajODyktowanie()
-        {
-            if (Ust("dyktowanie") != null) return;
-            var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            z.Tick += (s, e) =>
-            {
-                if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return;   // słuchać odpowiedzi można dopiero z wczytanym modelem mowy
-                z.Stop(); Otworz();
-                Zapytaj(T("Witaj! Czy mam słuchać przez dyktowanie Windows? Rozumie najlepiej, także niewyraźną mowę, ale Twój głos idzie wtedy przez internet do Microsoftu. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "dyktowanie");
-            };
-            z.Start();
-        }
-
-        // 🌐 pierwsze uruchomienie: najpierw język (głosem, w obu językach naraz), potem pytanie o dyktowanie już w wybranym języku
-        const string PytanieJezyk = "Po polsku czy po angielsku? Powiedz: polski albo angielski. Polish or English? Say: Polish or English. (Enter – polski, Esc – English)";
-        void PytajOJezyk()
-        {
-            if (Ust("jezyk-pytano") != null) { PytajODyktowanie(); return; }
-            var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            z.Tick += (s, e) => { if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return; z.Stop(); Otworz(); Zapytaj(PytanieJezyk, "jezyk"); };
-            z.Start();
-        }
-
-        void JezykWybrany(bool en)
-        {
-            pytanie = null; probPytania = 0; Ust("jezyk-pytano", "1");
-            if (en != En) ZmienJezyk();   // model mowy wczytuje się od nowa - pytanie o dyktowanie poczeka na niego
-            PytajODyktowanie();
-        }
-
-        void ZgodaDyktowania(bool tak)
-        {
-            pytanie = null; Ust("dyktowanie", tak ? "1" : "0");
-            Dymek(tak ? T("Dobrze. Słucham teraz przez dyktowanie Windows.") : T("Dobrze. Słucham tylko na tym komputerze. Możesz to zmienić w Ustawieniach."), false, true);
         }
 
         // 🌐 adres z mowy: „onet kropka pl”, „wp”, „youtube” → strona; znane nazwy bez końcówki, inne – .pl
@@ -451,64 +396,5 @@ namespace VelivoAsystent
             if (exe != null && System.IO.File.Exists(exe)) Uruchom(exe, "Velivo Przeglądarka", url); else Otworz(url, url);
         }
 
-        void Nauka() => Nauka(Slowo.Velivo, "Velivo", 5, () => Mowa.UstawWTle(true));
-
-        void Nauka(Wzor wz, string slowo, int ile, Action gotowe)
-        {
-            var o = new Window { Title = string.Format(T("🎙 Naucz: „{0}”"), slowo), Owner = win, Width = 800, Height = 450, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 18 };
-            var sp = new StackPanel { Margin = new Thickness(28) };
-            sp.Children.Add(new TextBlock { Text = string.Format(T("🎙 Naucz: „{0}”"), slowo), FontSize = 26, FontWeight = FontWeights.SemiBold });
-            sp.Children.Add(new TextBlock { Text = string.Format(T("Kliknij „Zacznij naukę” i mów „{0}” tak, jak mówisz teraz – {1} razy, z krótką przerwą; program sam przechodzi dalej. Nagrania zostają tylko na tym komputerze."), slowo, ile), TextWrapping = TextWrapping.Wrap, Opacity = 0.85, Margin = new Thickness(0, 8, 0, 16) });
-            var stan = new TextBlock { FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16), TextWrapping = TextWrapping.Wrap };
-            sp.Children.Add(stan);
-            var nagrania = new List<float[][]>();
-            Button nagraj = null;
-            void Opis(string dod) => stan.Text = (dod != null ? dod + "  " : "") + string.Format(T("Nagranie {0} z {1}"), Math.Min(nagrania.Count + 1, ile), ile);
-            bool trwa = false;
-            void Dalej() { if (!trwa || !o.IsVisible) return; Mowa.Ucz(); stan.Text = string.Format(T("Powiedz „{0}”…"), slowo) + "  (" + string.Format(T("{0} z {1}"), nagrania.Count + 1, ile) + ")"; }
-            nagraj = Szeroki("🎙 " + T("Zacznij naukę"), () =>   // jedno kliknięcie - program sam prowadzi przez wszystkie nagrania
-            {
-                Mowa.Stop(); nagrania.Clear(); trwa = true; nagraj.IsEnabled = false; Dalej();
-            });
-            sp.Children.Add(nagraj);
-            sp.Children.Add(Szeroki(T("Zapomnij"), () => { trwa = false; nagraj.IsEnabled = true; Mowa.Stop(); wz.Zapomnij(); nagrania.Clear(); Opis(T("Zapomniane.")); PokazStan(); }));
-            sp.Children.Add(Szeroki(T("Zamknij"), o.Close));
-            Action<float[][]> h = c => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (!trwa) return;
-                var przerwa = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(0.8) };   // chwila na oddech, potem samo słucha dalej
-                przerwa.Tick += (a, e) => { przerwa.Stop(); Dalej(); };
-                if (c == null) { stan.Text = T("Za krótko albo za długo – powtórz."); przerwa.Start(); return; }
-                nagrania.Add(c);
-                if (nagrania.Count < ile) { stan.Text = "✓ " + T("Jeszcze raz…"); przerwa.Start(); return; }
-                trwa = false; nagraj.IsEnabled = true;
-                wz.Naucz(nagrania); nagrania = new List<float[][]>();
-                stan.Text = string.Format(T("✓ Gotowe. Asystent rozpozna „{0}” Twoim głosem."), slowo); gotowe?.Invoke(); PokazStan();
-            }));
-            Mowa.Nagranie += h;
-            o.Closed += (s, e) => { Mowa.Nagranie -= h; if (Mowa.Teraz == Mowa.Stan.Uczy) Mowa.Stop(); };
-            Opis(wz.Gotowe ? T("Już nauczone – nowe nagrania zastąpią wzór.") : null);
-            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
-            o.ShowDialog();
-        }
-
-        // 🎙 polecenia Twoim głosem: lista z ✓ przy nauczonych, klik = nauka (3 nagrania); okno 16:9, dwie kolumny
-        void NaukaPolecen()
-        {
-            var o = new Window { Title = T("🎙 Polecenia Twoim głosem"), Owner = win, Width = 1024, Height = 576, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Velivo.VelivoTlo.Tlo(), Foreground = Brushes.White, FontFamily = new FontFamily("Segoe UI"), FontSize = 19 };
-            var sp = new StackPanel { Margin = new Thickness(28, 20, 28, 20) };
-            sp.Children.Add(new TextBlock { Text = T("🎙 Polecenia Twoim głosem"), FontSize = 26, FontWeight = FontWeights.SemiBold });
-            sp.Children.Add(new TextBlock { Text = T("Kliknij polecenie i powiedz je 3 razy tak, jak mówisz teraz. Asystent porówna potem Twój głos z tymi nagraniami – wyraźna wymowa nie jest potrzebna. Z każdym dobrze rozpoznanym poleceniem uczy się dalej sam."), TextWrapping = TextWrapping.Wrap, FontSize = 16, Opacity = 0.85, Margin = new Thickness(0, 6, 0, 12) });
-            var kol = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
-            foreach (var x in Slowo.Lista)
-            {
-                var p = x; var w = Slowo.Polecenia[p.Klucz]; var nazwa = En ? p.En : p.Pl;
-                var b = Szeroki((w.Gotowe ? "✓ " : "○ ") + nazwa, () => { o.Close(); Nauka(w, nazwa, 3, null); NaukaPolecen(); });
-                b.Height = 48; b.Margin = new Thickness(0, 0, 10, 8); kol.Children.Add(b);
-            }
-            sp.Children.Add(kol);
-            o.Content = sp; o.KeyDown += (s, e) => { if (e.Key == Key.Escape) o.Close(); };
-            o.ShowDialog();
-        }
     }
 }

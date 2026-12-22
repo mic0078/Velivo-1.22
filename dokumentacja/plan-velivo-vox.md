@@ -4,7 +4,7 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 
 | Część | Co jest | Czego brakuje |
 |---|---|---|
-| Słuch | dyktowanie Windows (internet), zapas na komputerze: Vosk | bez internetu słabiej rozumie |
+| Słuch | własny (`Sluch.cs`): zdania nagrane głosem użytkownika, bez internetu | dowolne nowe słowa (tytuły) – trzeba raz wpisać |
 | Czyj głos | słowo „Velivo” + wysokość + barwa głosu + porównanie z głośnikami | nagranie głosu właściciela odtworzone z telefonu – nie do odróżnienia, dlatego czynności groźne z potwierdzeniem |
 | Rozumienie | przykłady + własna mała AI, uczy się z poprawek | cel 95 % na nowych zdaniach (jest 87 %) |
 | Mowa | głos Velivo, przerywany głosem użytkownika | – |
@@ -23,12 +23,12 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 
 **Jak rozpoznaje.** Trzy różne rzeczy:
 - `Slowo.cs` (własne): słowo „Velivo” i nagrane polecenia – porównanie dźwięku z nagraniami użytkownika, wysokość i barwa głosu. Zna tylko to, co nagrano.
-- Dowolna mowa → tekst: NIE jest własna. Robi to dyktowanie Windows (`Dyktowanie.cs`, internet), zapasowo Vosk na komputerze.
+- Zdania → tekst: własne (`Sluch.cs`) – tylko te, które użytkownik raz nagrał. Dyktowanie Windows i Vosk usunięte 2026-12-22.
 - `Vox.cs`, `VoxAi.cs`, `VoxNauka.cs` (własne): tekst → znaczenie. Przykłady + trzy małe sieci uczone na komputerze użytkownika (2–3 s).
 
-**Czy da się dodać uczenie.** Tak, w dwóch miejscach: poprawianie tekstu przed zrozumieniem (pamięć korekt) i zdania użytkownika w nauce sieci (już działa). Samego dyktowania Windows nauczyć się nie da.
+**Czy da się dodać uczenie.** Tak, w dwóch miejscach: poprawianie tekstu przed zrozumieniem (pamięć korekt) i zdania użytkownika w nauce sieci (już działa).
 
-**Dane głosowe.** Nagrań dźwięku nie ma na dysku. Są cechy (widmo, wysokość, barwa): `velivo-wzor.bin`, `velivo-nie.bin`, `polecenie-*.bin`, `moje-*.bin`. Nauczone zdania: `moje-polecenia.json`. Wszystko w `%LOCALAPPDATA%\Velivo\Asystent`, niezaszyfrowane. `dziennik.log` zawiera jawnym tekstem to, co usłyszał.
+**Dane głosowe.** Nagrań dźwięku nie ma na dysku. Są cechy (widmo, wysokość, barwa): `velivo-wzor.bin`, `velivo-nie.bin`, `zdanie-*.bin`. Nauczone zdania: `moje-polecenia.json`. Wszystko w `%LOCALAPPDATA%\Velivo\Asystent`, niezaszyfrowane. `dziennik.log` zawiera jawnym tekstem to, co usłyszał.
 
 **Czego brakuje do specyfikacji właściciela:** pamięć korekt, własne nazwy, pamięć rozmów, szyfrowanie.
 
@@ -38,4 +38,4 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 **B. Twoje nazwy.** Programy, kanały, filmy, osoby i foldery z komputera + słowa i zwroty z klawiatury Velivo. Niejasne słowo dopasowane do tego, czego naprawdę używasz; częstsze ma pierwszeństwo.
 **C. Pamięć.** „zapamiętaj, że…”, „co wiesz o…”, „zapomnij…”; krótka historia rozmów (data, temat, zdanie) z wyszukiwaniem po słowach i dacie: „to urządzenie, o którym wczoraj mówiliśmy”. Nowa informacja zastępuje starą. Zaszyfrowane kontem Windows, lista do przeglądania i usuwania.
 **D. Nauka tylko z zatwierdzonych danych.** Sieć uczy się z poleceń potwierdzonych, nie z przypadkowych słów; przed podmianą sprawdzian na stałych zdaniach – gorsza wersja nie wchodzi, poprzednia zostaje.
-**Nie do zrobienia własnym małym silnikiem:** zamiana dowolnej polskiej mowy na tekst z jakością dyktowania Windows (takie modele uczy się na tysiącach godzin nagrań). Vox może z czasem przejąć stałe polecenia, nie wszystkie zdania.
+**Nie do zrobienia własnym małym silnikiem:** zamiana dowolnej polskiej mowy na tekst (takie modele uczy się na tysiącach godzin nagrań). Vox może z czasem przejąć stałe polecenia, nie wszystkie zdania.

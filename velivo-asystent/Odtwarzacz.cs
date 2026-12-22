@@ -70,7 +70,7 @@ namespace VelivoAsystent
             sp.Children.Add(new TextBlock { Text = naglowek, TextWrapping = TextWrapping.Wrap, FontSize = 20, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 10) });
             for (int i = 0; i < wybor.Count; i++)
             {
-                var x = wybor[i]; var b = Szeroki("", () => { wybor = null; pytanie = null; Mowa.Stop(); DyktujKoniec(); Graj(x.t, x.n); }); b.FontSize = 20; b.Height = 54; b.Margin = new Thickness(0, 0, 0, 6); b.Padding = new Thickness(14, 0, 14, 0);
+                var x = wybor[i]; var b = Szeroki("", () => { wybor = null; pytanie = null; Mowa.Stop(); Graj(x.t, x.n); }); b.FontSize = 20; b.Height = 54; b.Margin = new Thickness(0, 0, 0, 6); b.Padding = new Thickness(14, 0, 14, 0);
                 b.Content = new TextBlock { Text = (i + 1) + ".  " + (x.t == "tv" ? "📺 " : x.t.StartsWith("osoba:") ? "👤 " : "🎬 ") + x.n, TextTrimming = TextTrimming.CharacterEllipsis }; sp.Children.Add(b);
             }
             dymki.Children.Add(new Border { Background = Velivo.VelivoTlo.K(0xFF, 0x22, 0x26, 0x34), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Child = sp });

@@ -17,4 +17,27 @@ Zasada właściciela: „bez przesady, na podstawowym poziomie zrozumienia”. W
 2. Dziennik z prawdziwej mowy właściciela → nauka Voxa.
 3. Szybkość mowy: dłuższe czekanie, gdy ktoś mówi wolno.
 4. Prosta pamięć: „zapamiętaj, że…” (tylko na tym komputerze, zaszyfrowana, z listą do usuwania).
-5. Rozmowa o wszystkim wymaga dużego modelu językowego – tylko na wyraźne życzenie właściciela.
+5. Dalej etapy A–E niżej (specyfikacja właściciela: Velivo Vox zostaje podstawą, uczy się użytkownika).
+
+## Analiza obecnego Velivo Vox (z kodu, 2026-12-22)
+
+**Jak rozpoznaje.** Trzy różne rzeczy:
+- `Slowo.cs` (własne): słowo „Velivo” i nagrane polecenia – porównanie dźwięku z nagraniami użytkownika, wysokość i barwa głosu. Zna tylko to, co nagrano.
+- Dowolna mowa → tekst: NIE jest własna. Robi to dyktowanie Windows (`Dyktowanie.cs`, internet), zapasowo Vosk na komputerze.
+- `Vox.cs`, `VoxAi.cs`, `VoxNauka.cs` (własne): tekst → znaczenie. Przykłady + trzy małe sieci uczone na komputerze użytkownika (2–3 s).
+
+**Czy da się dodać uczenie.** Tak, w dwóch miejscach: poprawianie tekstu przed zrozumieniem (pamięć korekt) i zdania użytkownika w nauce sieci (już działa). Samego dyktowania Windows nauczyć się nie da.
+
+**Dane głosowe.** Nagrań dźwięku nie ma na dysku. Są cechy (widmo, wysokość, barwa): `velivo-wzor.bin`, `velivo-nie.bin`, `polecenie-*.bin`, `moje-*.bin`. Nauczone zdania: `moje-polecenia.json`. Wszystko w `%LOCALAPPDATA%\Velivo\Asystent`, niezaszyfrowane. `dziennik.log` zawiera jawnym tekstem to, co usłyszał.
+
+**Czego brakuje do specyfikacji właściciela:** pamięć korekt, własne nazwy, pamięć rozmów, szyfrowanie.
+
+## Etapy rozwoju (każdy: zgoda → budowa → próba)
+
+**A. Pamięć korekt.** „źle, powiedziałem …” → para: co usłyszał / co powiedziałeś + brzmienie. Stosowana dopiero, gdy ta sama poprawka padła 2 razy albo została potwierdzona „tak”; użyta źle i poprawiona z powrotem – znika. Porównanie po brzmieniu i sąsiednich słowach, nie zwykła zamiana.
+**B. Twoje nazwy.** Programy, kanały, filmy, osoby i foldery z komputera + słowa i zwroty z klawiatury Velivo. Niejasne słowo dopasowane do tego, czego naprawdę używasz; częstsze ma pierwszeństwo.
+**C. Pamięć.** „zapamiętaj, że…”, „co wiesz o…”, „zapomnij…”; krótka historia rozmów (data, temat, zdanie) z wyszukiwaniem po słowach i dacie: „to urządzenie, o którym wczoraj mówiliśmy”. Nowa informacja zastępuje starą. Zaszyfrowane kontem Windows, lista do przeglądania i usuwania.
+**D. Nauka tylko z zatwierdzonych danych.** Sieć uczy się z poleceń potwierdzonych, nie z przypadkowych słów; przed podmianą sprawdzian na stałych zdaniach – gorsza wersja nie wchodzi, poprzednia zostaje.
+**E. Swobodna rozmowa** – wymaga dużego modelu językowego; osobna decyzja właściciela.
+
+**Nie do zrobienia własnym małym silnikiem:** zamiana dowolnej polskiej mowy na tekst z jakością dyktowania Windows (takie modele uczy się na tysiącach godzin nagrań). Vox może z czasem przejąć stałe polecenia, nie wszystkie zdania.

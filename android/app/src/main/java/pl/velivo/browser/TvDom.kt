@@ -16,10 +16,21 @@ object TvDom {
     private fun mac(k: ByteArray, d: String) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(k, "HmacSHA256")); doFinal(d.toByteArray()) }
     private fun lan(h: String) = h.matches(Regex("""(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+"""))
 
-    private fun szukaj(ctx: Context): String? {
-        val kand = runCatching { Komunikator.get(ctx) { LanSync.MODEL }.contacts.toList() }.getOrDefault(emptyList())
+    // moje serwery w domu z kontaktów komunikatora: (adres w sieci domowej, adres przez internet)
+    private fun serwery(ctx: Context) = runCatching { Komunikator.get(ctx) { LanSync.MODEL }.contacts.toList() }.getOrDefault(emptyList())
             .filter { it.dom && it.relay?.contains(':') == true }
             .flatMap { c -> val port = c.relay!!.substringAfterLast(':'); listOfNotNull(c.addr.takeIf { a -> lan(a) }?.let { "$it:$port" }, c.relay) }.distinct()
+    fun zInternetu(ctx: Context) = serwery(ctx).filter { !lan(it.substringBeforeLast(':')) }
+
+    // 🎮 wejście Pilota przez serwer w domu (KomunikatorPilot.cs): podpis kluczem z parowania, ważny 5 minut, użyty raz
+    fun pilotWejscie(lanKey: String, tryb: String, ip: String): String {
+        val los = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val t = "${System.currentTimeMillis() / 1000 + 300} $los $tryb $ip"
+        return "VPI1 $t " + mac(mac(lanKey.trim().toByteArray(), "velivo-tv-dom"), "pilot|$t").joinToString("") { "%02x".format(it) } + "\n"
+    }
+
+    private fun szukaj(ctx: Context): String? {
+        val kand = serwery(ctx)
         if (kand.isEmpty()) return null
         for (a in kand) runCatching { Socket().use { s -> s.connect(InetSocketAddress(a.substringBeforeLast(':'), a.substringAfterLast(':').toInt()), 1500) }; return if (lan(a.substringBeforeLast(':'))) null else a }   // serwer w Wi-Fi domu = w domu, kanał wprost
         return ""   // mam serwer, ale nie odpowiada

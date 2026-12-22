@@ -271,13 +271,24 @@ namespace Velivo
             catch (Exception) { return ""; }
         }
 
+        // 🌍 adresy moich serwerów w domu (nazwa:port) - telefon zapamiętuje je w domu i przez nie steruje spoza domu
+        static List<string> _pilotDom; static DateTime _pilotDomAt;
+        List<string> PilotSerwery()
+        {
+            if (_pilotDom != null && DateTime.UtcNow - _pilotDomAt < TimeSpan.FromMinutes(1)) return _pilotDom;
+            var l = new List<string>(); int port = VelivoWspolne.SerwerPort(); var host = VelivoWspolne.Get("Dom") ?? VelivoWspolne.Get("IpDomu");
+            if (port > 0 && !string.IsNullOrEmpty(host)) l.Add(host + ":" + port);
+            l.AddRange(_komContacts.Where(c => c.Dom && !string.IsNullOrEmpty(c.Relay)).Select(c => c.Relay));
+            _pilotDomAt = DateTime.UtcNow; return _pilotDom = l.Distinct().Take(6).ToList();
+        }
+
         void SendPilotState(string phoneId)
         {
             if (_lanTx == null || _lanEncryptionKey == null || !_pilotClients.TryGetValue(phoneId, out var c)) return;
             object st = null;
             try { st = _vlcPilotState?.Invoke(); } catch (Exception) { }
             var pv = PcVolume();
-            var payload = new Dictionary<string, object> { ["to"] = phoneId, ["st"] = st, ["pcv"] = pv.Vol, ["pcm"] = pv.Mute };   // 🔊 głośność główna komputera dla zakładki Komputer
+            var payload = new Dictionary<string, object> { ["to"] = phoneId, ["st"] = st, ["pcv"] = pv.Vol, ["pcm"] = pv.Mute, ["dom"] = PilotSerwery() };   // 🔊 głośność główna komputera dla zakładki Komputer
             var pkt = new LanStatePacket { t = "pilot-st", id = _lanId, device = _lanDeviceName, profile = SelectedProfileName, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), hash = "" };
             try
             {

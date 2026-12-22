@@ -186,7 +186,7 @@ class LanSync(
         return list
     }
 
-    private fun handle(data: ByteArray, sender: InetAddress? = null) {
+    private fun handle(data: ByteArray, sender: InetAddress? = null, zMostu: Boolean = false) {
         val p = JSONObject(String(data, Charsets.UTF_8))
         if (p2p?.handleUdp(p, sender) == true) return   // komunikator: własny identyfikator i własna kontrola
         val from = p.optString("id")
@@ -205,7 +205,7 @@ class LanSync(
             "kb" -> kb(p)
             "media-conf" -> mediaConf(p)
             "media-give" -> mediaGive(p)
-            "pilot-st" -> pilotSt(p, sender)
+            "pilot-st" -> pilotSt(p, sender, zMostu)
             "pilot-list" -> openBlob(p)?.let { o -> if (o.optString("to") == id) onPilotList?.invoke(p.optString("id"), o) }
         }
     }
@@ -756,19 +756,67 @@ class LanSync(
         Thread {
             runCatching {
                 val pkt = sealBlob("pilot", JSONObject().put("to", to).put("op", op).put("v", v ?: "").put("n", n).put("q", q ?: "").put("g", g ?: "").put("s", sort ?: "")) ?: return@runCatching
-                if (target != null) sendTo(pkt, target) else { send(pkt); pcAddress?.let { sendTo(pkt, it) } }
+                val m = most
+                if (m != null) m.wyslij(pkt, target)
+                if (target == null) { send(pkt); pcAddress?.let { sendTo(pkt, it) } } else if (m == null) sendTo(pkt, target)   // szukanie komputerów zawsze także w Wi-Fi (powrót do domu)
             }
         }.start()
         return true
     }
+
+    // 🌍 Pilot spoza domu: przez mój serwer Velivo w domu (KomunikatorPilot.cs) - te same zaszyfrowane pakiety, serwer tylko je przekazuje
+    @Volatile var onDom: ((List<String>) -> Unit)? = null   // adresy serwerów w domu od komputera
+    @Volatile private var most: Most? = null
+    val przezInternet get() = most != null
+    private class Most(val srv: String, val so: java.net.Socket) {
+        private val out = java.io.DataOutputStream(java.io.BufferedOutputStream(so.getOutputStream()))
+        fun wyslij(p: JSONObject, do_: InetAddress?) = synchronized(this) {
+            val d = p.toString().toByteArray(Charsets.UTF_8); val ip = (do_ as? java.net.Inet4Address)?.address ?: ByteArray(4)
+            out.writeInt(d.size + 4); out.write(ip); out.write(d); out.flush()
+        }
+    }
+    // połączenie przyjęte przez serwer ('K') albo null (nie odpowiada, starsza wersja, inny klucz)
+    private fun wejscie(srv: String, tryb: String, ip: String): java.net.Socket? {
+        val k = lanKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null; val so = java.net.Socket()
+        return runCatching {
+            so.connect(java.net.InetSocketAddress(srv.substringBeforeLast(':'), srv.substringAfterLast(':').toInt()), 5000); so.soTimeout = 10000; so.tcpNoDelay = true
+            so.getOutputStream().apply { write(TvDom.pilotWejscie(k, tryb, ip).toByteArray(Charsets.US_ASCII)); flush() }
+            if (so.getInputStream().read() == 'K'.code) so else null
+        }.getOrNull() ?: run { runCatching { so.close() }; null }
+    }
+    // w wątku w tle; true = połączono (pierwszy serwer, który przyjął)
+    fun mostStart(serwery: List<String>, wolno: () -> Boolean): Boolean {
+        if (most != null) return true
+        val m = serwery.firstNotNullOfOrNull { s -> wejscie(s, "U", "0.0.0.0")?.let { Most(s, it) } } ?: return false
+        if (!wolno()) { runCatching { m.so.close() }; return false }   // Pilot zamknięty w czasie łączenia
+        m.so.soTimeout = 45000; most = m
+        Thread {
+            runCatching {
+                val inp = java.io.DataInputStream(java.io.BufferedInputStream(m.so.getInputStream()))
+                while (most === m) {
+                    val n = inp.readInt(); if (n <= 4 || n > 70000) break
+                    val b = ByteArray(n); inp.readFully(b)
+                    val from = InetAddress.getByAddress(b.copyOf(4)); val d = b.copyOfRange(4, n)
+                    runCatching { if (JSONObject(String(d, Charsets.UTF_8)).optString("t").startsWith("pilot-")) handle(d, from, true) }   // z internetu tylko odpowiedzi Pilota
+                }
+            }
+            if (most === m) most = null
+            runCatching { m.so.close() }
+        }.start()
+        sendPilot("*", "ping")
+        return true
+    }
+    fun mostStop() { val m = most ?: return; most = null; Thread { runCatching { m.so.close() } }.start() }
 
     // 🔌 Pilot przez TCP (komputer: port 41916) - jedno połączenie, cała lista naraz; duże pakiety UDP w Wi-Fi gubią się kawałkami.
     // null = komputer nie odpowiada przez TCP (starsza wersja) - wtedy zwykłe sendPilot.
     fun pilotTcp(to: String, addr: InetAddress, op: String, v: String? = null, n: Double = 0.0, q: String? = null, g: String? = null, sort: String? = null): List<JSONObject>? = runCatching {
         val k = encKey ?: return null
         val pkt = sealBlob("pilot", JSONObject().put("to", to).put("op", op).put("v", v ?: "").put("n", n).put("q", q ?: "").put("g", g ?: "").put("s", sort ?: "")) ?: return null
-        java.net.Socket().use { so ->
-            so.connect(java.net.InetSocketAddress(addr, 41916), 3000); so.soTimeout = 60000; so.tcpNoDelay = true
+        val m = most
+        (if (m != null) wejscie(m.srv, "T", addr.hostAddress ?: return null) ?: return null else java.net.Socket()).use { so ->
+            if (m == null) so.connect(java.net.InetSocketAddress(addr, 41916), 3000)
+            so.soTimeout = 60000; so.tcpNoDelay = true
             val body = pkt.toString().toByteArray(Charsets.UTF_8)
             val out = java.io.DataOutputStream(so.getOutputStream()); out.writeInt(body.size); out.write(body); out.flush()
             val inp = java.io.DataInputStream(so.getInputStream()); val len = inp.readInt()
@@ -783,9 +831,11 @@ class LanSync(
         }
     }.getOrNull()
 
-    private fun pilotSt(p: JSONObject, sender: InetAddress?) {
+    private fun pilotSt(p: JSONObject, sender: InetAddress?, zMostu: Boolean) {
         val o = openBlob(p) ?: return
         if (o.optString("to") != id) return
+        if (!zMostu) mostStop()   // komputer odpowiada w sieci domowej - internet niepotrzebny
+        o.optJSONArray("dom")?.let { a -> onDom?.invoke((0 until a.length()).map { a.optString(it) }) }
         onPilot?.invoke(p.optString("id"), p.optString("device").filter { !it.isISOControl() }.take(64), o.optJSONObject("st"), sender)
         if (o.has("pcv")) onPilotPc?.invoke(p.optString("id"), o.optInt("pcv", -1), o.optBoolean("pcm"))   // 🔊 głośność główna komputera
     }

@@ -85,6 +85,20 @@ public class KomunikatorTests
         finally { l.Stop(); }
     }
 
+    // 🌍 Pilot przez internet: wchodzi tylko podpis kluczem z parowania, w terminie, każdy raz, listy tylko z adresu w domu
+    [Fact]
+    public void PilotPrzezInternetTylkoSparowany()
+    {
+        var k = RandomNumberGenerator.GetBytes(32); long t = 1_800_000_000;
+        string W(byte[] klucz, long exp, string tryb, string ip) { var s = exp + " " + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant() + " " + tryb + " " + ip; return "VPI1 " + s + " " + MainWindow.PilotPodpis(klucz, s); }
+        var dobre = W(k, t + 300, "U", "0.0.0.0");
+        Assert.NotNull(MainWindow.PilotWejscie(dobre, k, t)); Assert.Null(MainWindow.PilotWejscie(dobre, k, t));   // drugi raz to samo - odrzucone
+        Assert.NotNull(MainWindow.PilotWejscie(W(k, t + 300, "T", "192.168.8.117"), k, t));
+        Assert.Null(MainWindow.PilotWejscie(W(k, t + 300, "T", "8.8.8.8"), k, t));
+        Assert.Null(MainWindow.PilotWejscie(W(RandomNumberGenerator.GetBytes(32), t + 300, "U", "0.0.0.0"), k, t));
+        Assert.Null(MainWindow.PilotWejscie(W(k, t - 1, "U", "0.0.0.0"), k, t)); Assert.Null(MainWindow.PilotWejscie(W(k, t + 300, "U", "0.0.0.0"), null, t));
+    }
+
     // kopia zapasowa: filmy i zdjęcia bez ponownej kompresji (kopia na serwerze trwała bez końca), silnik rozmów wideo Komunikatora poza kopią
     [Theory]
     [InlineData("skrzynka/abc/film.mp4", true)]

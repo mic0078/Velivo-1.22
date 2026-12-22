@@ -856,6 +856,7 @@ namespace Velivo
                 var peek = new byte[8];
                 if (cl.Available >= 8 && cl.Client.Receive(peek, 8, SocketFlags.Peek) == 8 && KomIsStun(peek)) { s.ReadTimeout = Timeout.Infinite; await KomTurnServe(cl, token); return; }
                 if (peek[0] == 'V' && peek[1] == 'S' && peek[2] == 'K' && peek[3] == '1') { await KomSchowekServe(cl, token); return; }
+                if (peek[0] == 'V' && peek[1] == 'P' && peek[2] == 'I' && peek[3] == '1') { await KomPilotServe(cl, token); return; }   // 🎮 Pilot z telefonu poza domem
                 if (peek[0] == 'G' && peek[1] == 'E' && peek[2] == 'T' && peek[3] == ' ') { await KomTvDomServe(cl, token); return; }   // 🏠 telewizja przez mój dom (laptop, telefon poza domem)   // 🤝 Velivo Schowek z internetu przez ten sam port (bez własnego portu w routerze)
                 byte[] hello, mac;
                 using (var cts = CancellationTokenSource.CreateLinkedTokenSource(token))

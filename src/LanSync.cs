@@ -1097,7 +1097,8 @@ namespace Velivo
             _lanDeviceProfile[device] = normalizedProfile;
 
             p.Device = pkt.kind == "phone" && !device.StartsWith("📱", StringComparison.Ordinal) ? "📱 " + device : device;   // telefon widoczny jako 📱 (lista urzadzen, "Wyslij do")
-            if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
+            if (ep != null && pkt.kind == "phone" && ep.Port != LanPort) p.Address = "?";   // 🌍 Pilot przez mój serwer (KomunikatorPilot.cs): telefon w domu nadaje zawsze z portu 41919 - adres serwera to nie telefon, nic tam nie wysyłam
+            else if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
             p.Profile = normalizedProfile;
             p.LastType = pkt.t ?? "?";
             p.LastStamp = pkt.ts;

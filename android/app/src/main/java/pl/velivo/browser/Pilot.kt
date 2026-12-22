@@ -232,10 +232,11 @@ class Pilot(private val act: Activity, private val lan: LanSync, private val pre
 
         dlg = Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen).apply {
             setContentView(ScrollView(act).apply { setBackgroundColor(bg); isFillViewport = true; addView(root) })
-            setOnDismissListener { lan.onPilot = null; lan.onPilotList = null; h.removeCallbacksAndMessages(null) }
+            setOnDismissListener { lan.onPilot = null; lan.onPilotList = null; lan.onDom = null; lan.mostStop(); h.removeCallbacksAndMessages(null) }
             setOnKeyListener { _, k, e -> volKey(k, e) }   // przyciski głośności telefonu = głośność na komputerze
         }
         lan.onPilot = { id, dev, st, from -> act.runOnUiThread { got(id, dev, st, from) } }
+        lan.onDom = { l -> val t = (l.filter { it.matches(domAdres) } + domy()).distinct().take(6).joinToString(" "); if (t.isNotEmpty() && t != prefs.getString("dom-serwery", "")) prefs.edit().putString("dom-serwery", t).apply() }
         lan.onPilotList = { id, o -> act.runOnUiThread {
             if (id != cur) return@runOnUiThread
             pcs[id]?.seen = System.currentTimeMillis()   // każda odpowiedź komputera (lista, program, obrazek) = jest dostępny
@@ -260,9 +261,24 @@ class Pilot(private val act: Activity, private val lan: LanSync, private val pre
         if (!dlg.isShowing) return
         if (cur != null && online(pcs[cur]) && System.currentTimeMillis() - plansAt > 15000) { plansAt = System.currentTimeMillis(); ask("plans") }   // stan planów co 15 s
         lan.sendPilot("*", "ping")
+        internet()
         cur?.let { c -> pcs[c]?.addr?.let { lan.sendPilot("*", "ping", target = it) } }
         refresh()
         h.postDelayed({ tick() }, 3000)
+    }
+
+    // 🌍 poza domem: żaden komputer nie odpowiada w Wi-Fi - przez mój serwer w domu (adres z komputera, zapamiętany w domu, i z kontaktów komunikatora)
+    private val domAdres = Regex("[A-Za-z0-9.-]+:\\d{2,5}")
+    private fun domy() = (prefs.getString("dom-serwery", "") ?: "").split(' ').filter { it.isNotEmpty() }
+    private var netAt = 0L; private var netBrak: Int? = null   // powód słowami, gdy internet się nie udał
+    private fun internet() {
+        val now = System.currentTimeMillis()
+        if (lan.przezInternet || now - opened < 2500 || now - netAt < 12000 || pcs.values.any { now - it.seen < 9000 }) return
+        netAt = now
+        Thread {
+            val l = (domy() + TvDom.zInternetu(act)).distinct(); val ok = l.isNotEmpty() && lan.mostStart(l) { dlg.isShowing }
+            act.runOnUiThread { netBrak = if (ok) null else if (l.isEmpty()) R.string.pilot_net_none else R.string.pilot_net_off; tcpFail.clear(); refresh() }
+        }.start()
     }
 
     private fun got(id: String, dev: String, st: JSONObject?, from: InetAddress?) {
@@ -282,7 +298,7 @@ class Pilot(private val act: Activity, private val lan: LanSync, private val pre
 
     private fun stText(p: Pc): String = if (!online(p)) s(R.string.pilot_offline) else {
         val st = p.st
-        s(R.string.pilot_online) + " · " + when {
+        s(if (lan.przezInternet) R.string.pilot_online_net else R.string.pilot_online) + " · " + when {
             st == null -> s(R.string.pilot_closed)
             st.optString("st") == "play" -> s(R.string.pilot_playing)
             st.optString("st") == "pause" -> s(R.string.pilot_paused)
@@ -296,9 +312,9 @@ class Pilot(private val act: Activity, private val lan: LanSync, private val pre
         pcBtn.text = "💻  " + (if (cur == null) s(R.string.pilot_choose_pc) else curName.ifBlank { "?" }) + "   ▾"
         val now = System.currentTimeMillis()
         status.text = when {
-            cur == null && pcs.isEmpty() -> if (now - opened < 6000) s(R.string.pilot_searching) else s(R.string.pilot_no_pc)
+            cur == null && pcs.isEmpty() -> if (now - opened < 6000) s(R.string.pilot_searching) else s(R.string.pilot_no_pc) + (netBrak?.let { "\n" + s(it) } ?: "")
             cur == null -> s(R.string.pilot_choose_pc)
-            p == null || !online(p) -> if (now - opened < 6000) s(R.string.pilot_searching) else s(R.string.pilot_unavailable, curName)
+            p == null || !online(p) -> if (now - opened < 6000) s(R.string.pilot_searching) else s(R.string.pilot_unavailable, curName) + (netBrak?.let { "\n" + s(it) } ?: "")
             else -> stText(p)
         }
         val st = if (online(p)) p?.st else null

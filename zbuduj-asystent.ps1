@@ -12,6 +12,7 @@ Write-Host "2/3 Kompilacja Velivo Asystent..." -ForegroundColor Cyan
 Remove-Item -Recurse -Force build\asystent -ErrorAction SilentlyContinue
 dotnet build velivo-asystent\VelivoAsystent.csproj -c Release -o build\asystent   # .NET Framework 4.8 (jest w Windows) - bez dołączania .NET, program ma kilkaset KB
 if ($LASTEXITCODE -ne 0) { Write-Host "Kompilacja Velivo Asystent nie powiodla sie." -ForegroundColor Red; Read-Host 'Enter'; exit 1 }
+Get-ChildItem build\asystent\runtimes -Directory -ErrorAction SilentlyContinue | Where-Object Name -ne 'win-x64' | Remove-Item -Recurse -Force   # Whisper: tylko biblioteki Windows 64-bit
 Write-Host "3/3 Instalator..." -ForegroundColor Cyan
 # otwarty instalator z poprzedniej próby trzyma plik - budowa nie może go nadpisać (to nie antywirus)
 while (Get-Process -Name "Velivo-Asystent-Setup-1.24", "Velivo-Asystent-Setup-1.24.tmp" -ErrorAction SilentlyContinue) { Write-Host "Otwarte jest okno instalatora Velivo-Asystent-Setup-1.24 z poprzedniej proby - zamknij je (Anuluj / Przerwij instalacje), potem nacisnij Enter." -ForegroundColor Yellow; Read-Host | Out-Null }

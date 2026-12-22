@@ -28,7 +28,7 @@ namespace VelivoAsystent
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
-                Otworz(); System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();
+                odSlowa = true; System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();   // okno dopiero przy zrozumianym poleceniu - przypadkowe obudzenie nic nie wyskakuje
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             CzytajStart();
@@ -166,7 +166,10 @@ namespace VelivoAsystent
         {
             if (Odpowiedz(pelny)) return;   // odpowiedź na pytanie „Jaki film?” / „Jaką stronę?”
             if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
-            if (string.IsNullOrWhiteSpace(t)) { Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            bool cicho = odSlowa; odSlowa = false;   // obudzone samo (słowo „Velivo”, może przypadkiem - właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
+            if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            if (cicho && !Zrozumiale(t, pelny)) return;
+            Otworz();
             Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
             if (WybierzNumer(t)) return;
             if (Ma("powtórz", "repeat")) { if (ostatnio != null) Powiedz(ostatnio); return; }
@@ -176,8 +179,8 @@ namespace VelivoAsystent
                 Ust("tempo", nowe.ToString("0.00", CultureInfo.InvariantCulture)); Dymek(Ma("wolniej", "slower") ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej."), false, true); return;
             }
             bool oCukier = Ma("cukier", "cukru", "glukoz", "sugar", "glucose");   // „jaki mam dziś cukier” to pytanie o cukier, nie o datę
-            if (!oCukier && Ma("godzin", "time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
-            if (!oCukier && Ma("dzień", "data", "dzisiaj", "date", "today")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
+            if (!oCukier && Ma("która godzina", "która jest", "what time")) { Dymek(T("Jest ") + DateTime.Now.ToString("HH:mm") + ".", false, true); return; }
+            if (!oCukier && Ma("jaki dzień", "jaki jest dzień", "jaka data", "jaka jest data", "który dzisiaj", "what day", "what date", "today's date")) { Dymek(T("Dzisiaj jest ") + DateTime.Now.ToString("dddd, d MMMM yyyy", En ? CultureInfo.GetCultureInfo("en-GB") : CultureInfo.GetCultureInfo("pl-PL")) + ".", false, true); return; }
             if (listWin == null && PocztaWOknie() != null && Ma("następn", "poprzedn", "starszy", "nowszy", "next", "previous", "older", "newer")) { ListWww(Ma("następn", "starszy", "next", "older")); return; }   // poczta w przeglądarce: następny = starszy list
             if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
@@ -271,6 +274,16 @@ namespace VelivoAsystent
         }
 
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
+        // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
+        bool odSlowa;
+        static readonly string[] Kluczowe = { "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
+            "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
+        static bool Zrozumiale(string t, string pelny)
+        {
+            var x = (t + " " + pelny).ToLowerInvariant();
+            return Kluczowe.Any(k => x.Contains(k)) && (pelny ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 8;   // długie zdanie = rozmowa, nie polecenie
+        }
+
         // ❓ pytanie i odpowiedź: „włącz film” → „Jaki film?” → tytuł; „otwórz stronę” → „Jaką stronę?” → onet.pl. Po pytaniu Asystent sam słucha odpowiedzi
         string pytanie;
         void Zapytaj(string tekst, string rodzaj)

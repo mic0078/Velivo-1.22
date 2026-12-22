@@ -40,7 +40,7 @@ namespace VelivoAsystent
         {
             Slowo.Wczytaj();
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
-            Task.Run(Laduj);
+            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); });
         }
 
         internal static void UstawWTle(bool on)
@@ -211,7 +211,7 @@ namespace VelivoAsystent
         // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
         static void Polecenie(byte[] b, int n, short[] p)
         {
-            string tekst = null, pelny = null; bool koniec = false;
+            string tekst = null, pelny = null; bool koniec = false, mojeNagranie = false; short[] gl = null;
             lock (blok)
             {
                 if (rec == null) return;
@@ -225,16 +225,27 @@ namespace VelivoAsystent
                 {
                     tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
                     rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
-                    var gl = Glos(sluch.ToArray()); sluch.Clear();
+                    gl = Glos(sluch.ToArray()); sluch.Clear();
                     if (gl != null && Slowo.Cechy(gl) is float[][] c)   // 🎙 najpierw Twoje nagrania poleceń (każda wymowa), potem model mowy
                     {
                         var k = Slowo.Rozpoznaj(c, out double d);
                         Dziennik("polecenie: " + (k ?? "–") + (k != null ? " (" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " progu)" : "") + ", model mowy: „" + tekst + "”");
-                        if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; }
+                        if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; mojeNagranie = true; }
                     }
                 }
             }
-            if (koniec) { Mikrofon(); Zmiana?.Invoke(); Uslyszal?.Invoke(tekst, pelny); }
+            if (!koniec) return;
+            Mikrofon(); Zmiana?.Invoke();
+            if (gl == null || !Rozumienie.Gotowy) { Uslyszal?.Invoke(tekst, pelny); return; }
+            // Whisper: całe zdanie - tytuł, strona, imię; Twoje nagranie polecenia ma pierwszeństwo przed słowem polecenia
+            Czesciowo?.Invoke("…");
+            Task.Run(async () =>
+            {
+                string w = null; try { w = await Rozumienie.Tekst(gl).ConfigureAwait(false); } catch (Exception ex) { Dziennik("whisper: " + ex.Message); }
+                Dziennik("whisper: „" + w + "”");
+                if (!string.IsNullOrWhiteSpace(w)) { pelny = w; if (!mojeNagranie) tekst = w; }
+                Uslyszal?.Invoke(tekst, pelny);
+            });
         }
 
         // sam głos z nagrania polecenia: od pierwszej do ostatniej ramki 10 ms ponad tłem (z zapasem 0,1 s / 0,2 s); null = cisza

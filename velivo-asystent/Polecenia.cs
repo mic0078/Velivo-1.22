@@ -263,6 +263,8 @@ namespace VelivoAsystent
                 var o = Najnowszy();
                 if (o == null) return T("Nie widzę odczytów Velivo Glucose Monitor na tym komputerze.");
                 int min = (int)Math.Max(0, (DateTime.Now - o.Ts).TotalMinutes);
+                // stary odczyt nie brzmi jak aktualny (właściciel 2026-12-22: „4640 minut temu”) - powyżej 30 min mówi wprost, że świeżego nie ma, i od kiedy
+                if (min > 30) return T("Nie mam świeżego odczytu glukozy. Ostatni: ") + Wartosc(o) + ", " + (min < 120 ? min + T(" minut temu") : min < 2880 ? (min / 60) + T(" godzin temu") : (min / 1440) + T(" dni temu")) + T(". Sprawdź Velivo Glucose Monitor i sensor.");
                 return T("Glukoza ") + Wartosc(o) + Trend(o) + ". " + (min <= 1 ? T("Odczyt z tej chwili.") : T("Ostatni odczyt ") + min + T(" minut temu."));
             }
             catch (Exception ex) { return T("Nie udało się odczytać glukozy: ") + ex.Message; }

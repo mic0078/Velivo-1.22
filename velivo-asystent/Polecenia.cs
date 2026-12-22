@@ -158,7 +158,25 @@ namespace VelivoAsystent
                 return;
             }
             if (!dziala) return;
-            keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
+            Win(klaw);
+        }
+
+        static void Win(byte klaw) { keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 0, UIntPtr.Zero); keybd_event(klaw, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero); }   // Win + klawisz
+
+        // „uruchom Kalkulator” - program z menu Start (skróty użytkownika i wspólne), nazwa dopasowana jak tytuły filmów
+        void Aplikacja(string pelny)
+        {
+            var slowa = new[] { "velivo", "otwórz", "uruchom", "włącz", "aplikację", "aplikacja", "aplikacji", "program", "mi", "proszę", "chcę", "open", "launch", "start", "app", "the", "me" };
+            var q = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !slowa.Contains(x.ToLowerInvariant())));
+            if (q.Length == 0) { Zapytaj(T("Jaką aplikację?"), "aplikacja"); return; }
+            var skroty = new List<string>();
+            foreach (var d in new[] { Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu) })
+                try { skroty.AddRange(Directory.GetFiles(d, "*.lnk", SearchOption.AllDirectories)); } catch { }
+            var traf = skroty.Select(p => new { p, n = Path.GetFileNameWithoutExtension(p), w = Velivo.Dopasowanie.Podobne(q, Path.GetFileNameWithoutExtension(p)) })
+                .Where(x => x.w >= 0.75 && x.n.IndexOf("uninstall", StringComparison.OrdinalIgnoreCase) < 0 && x.n.IndexOf("odinstaluj", StringComparison.OrdinalIgnoreCase) < 0)
+                .OrderByDescending(x => x.w).ThenBy(x => x.n.Length).FirstOrDefault();
+            if (traf == null) { Dymek(T("Nie znalazłem aplikacji: ") + q, false, true); return; }
+            Dymek(T("Otwieram: ") + traf.n, false, true); Otworz(traf.p, traf.n);
         }
 
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
@@ -218,7 +236,12 @@ namespace VelivoAsystent
             }
             if (Ma("narrator")) { Dymek(T("Włączam Narratora Windows."), false, true); Uruchom(Environment.ExpandEnvironmentVariables(@"%WINDIR%\System32\Narrator.exe"), "Narrator.exe"); return; }
             if (Ma("czytaj", "ekran", "read", "screen")) { CzytajTekst(); return; }
+            if (Ma("pulpit", "desktop")) { Dymek(T("Pokazuję pulpit."), false, true); Win(0x44); return; }   // Win+D
+            if (Ma("panel")) { Dymek(T("Otwieram panel sterowania."), false, true); Otworz("control.exe", T("Panel sterowania")); return; }
+            if (Ma("ustawien", "settings") && Ma("windows", "komputer", "system")) { Dymek(T("Otwieram ustawienia Windows."), false, true); Otworz("ms-settings:", T("Ustawienia Windows")); return; }
             if (Ma("ustawien", "settings")) { Ustawienia(); return; }
+            if (Ma("moje pliki", "eksplorator", "dokumenty", "files", "explorer")) { Dymek(T("Otwieram moje pliki."), false, true); Otworz("explorer.exe", T("Moje pliki")); return; }
+            if (Ma("aplikacj", "uruchom", "app", "launch", "start ")) { Aplikacja(pelny); return; }
             if (Ma("zadzwo", "call")) { Zadzwon(pelny, Ma("wideo", "video")); return; }
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
             nieznane = true;
@@ -286,7 +309,7 @@ namespace VelivoAsystent
         // 🎙 nauka wzoru Twoim głosem: słowo „Velivo” (5 nagrań) albo polecenie (3) - mówisz tak, jak mówisz teraz; program sam prowadzi przez nagrania
         // 🔇 czy po samoczynnym obudzeniu słowa wyglądają na polecenie (słowo polecenia albo Twoje nagranie) - inaczej to rozmowa z kimś, nie z Asystentem
         bool odSlowa;
-        static readonly string[] Kluczowe = { "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
+        static readonly string[] Kluczowe = { "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
             "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
         static bool Zrozumiale(string t, string pelny)
         {
@@ -325,6 +348,7 @@ namespace VelivoAsystent
                 return true;
             }
             if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
+            if (p == "aplikacja") { Aplikacja(pelny); return true; }
             if (p == "strona") { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Dymek(T("Nie rozpoznałem adresu – powiedz na przykład: onet kropka pl."), false, true); }
             else FilmTv(pelny, p == "tv", p == "film");
             return true;

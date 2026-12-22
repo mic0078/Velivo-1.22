@@ -34,7 +34,7 @@ namespace VelivoAsystent
             catch (Exception) { return null; }   // nie działa żaden program Velivo z odtwarzaczem (albo starsza wersja bez poleceń Asystenta)
         }
 
-        static readonly string[] Wypelniacze = { "velivo", "włącz", "puść", "otwórz", "film", "filmy", "filmów", "kino", "kanał", "kanały", "telewizja", "telewizję", "play", "open", "movie", "movies", "channel", "the" };
+        static readonly string[] Wypelniacze = { "velivo", "włącz", "puść", "otwórz", "film", "filmy", "filmów", "kino", "kanał", "kanały", "telewizja", "telewizję", "play", "open", "movie", "movies", "channel", "the", "chcę", "chciałbym", "obejrzeć", "oglądać", "zobaczyć", "mi", "proszę", "pokaż", "want", "watch", "to", "me" };
 
         void FilmTv(string pelny, bool tv, bool film, bool ponownie = false)
         {

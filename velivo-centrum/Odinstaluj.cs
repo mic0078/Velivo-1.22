@@ -60,21 +60,15 @@ namespace VelivoCentrum
             sp.Children.Add(new Border { Background = Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Child = new ScrollViewer { Content = lista, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
             var zazn = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) }; sp.Children.Add(zazn);
             // opcje
-            var silnik = VelivoExe();
-            var kop = Box(false, Txt("", 12.5));
             var por = Box(true, Txt(Tr("🧹 Sprzątnij resztki (skróty, wpisy Windows i foldery po usuniętych programach Velivo)"), 12.5));
-            var dane = Box(false, Txt(Tr("Usuń też moje dane i wpisy Velivo w rejestrze (najpierw kopia): ") + Dane, 12.5, Warn));
-            var opcje = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; opcje.Children.Add(por); opcje.Children.Add(dane); opcje.Children.Add(kop); sp.Children.Add(opcje);
+            var dane = Box(false, Txt(Tr("Usuń też moje dane i wpisy Velivo w rejestrze (na stałe, bez kopii): ") + Dane, 12.5, Warn));
+            var opcje = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; opcje.Children.Add(por); opcje.Children.Add(dane); sp.Children.Add(opcje);
             void Dane_()
             {   // dane tylko przy usuwaniu wszystkiego - pozostałe programy z nich korzystają
                 bool wszystkie = apps.All(a => a.Box.IsChecked == true); dane.IsEnabled = wszystkie; if (!wszystkie) dane.IsChecked = false;
-                bool d = dane.IsChecked == true, mozna = silnik != null && Directory.Exists(KopiaSkladniki.Lokal);   // dane zostają = nie ma czego kopiować
-                kop.IsEnabled = kop.IsHitTestVisible = d && mozna; kop.IsChecked = d && mozna;
-                ((TextBlock)kop.Content).Text = !d ? Tr("💾 Kopia niepotrzebna – Twoje dane zostają na miejscu") : mozna ? Tr("💾 Najpierw kopia danych (zalecane) – do folderu kopii: ") + KopieDir : Tr("💾 Kopia niemożliwa – kopię robi Velivo, a nie ma go na tym komputerze");
                 dane.ToolTip = wszystkie ? null : Tr("Tylko gdy usuwasz wszystkie programy – pozostałe korzystają z tych danych");
             }
             foreach (var a in apps) { a.Box.Click += (s, e) => Dane_(); }
-            dane.Click += (s, e) => Dane_();
             zazn.Children.Add(Btn(Tr("Zaznacz wszystkie"), () => { foreach (var a in apps) a.Box.IsChecked = true; Dane_(); }));
             zazn.Children.Add(Btn(Tr("Odznacz wszystkie"), () => { foreach (var a in apps) a.Box.IsChecked = false; Dane_(); }));
             Dane_();
@@ -89,13 +83,13 @@ namespace VelivoCentrum
                 w.Dispatcher.BeginInvoke(new Action(() => { log.Items.Add(t); log.ScrollIntoView(t); }));
             }
             void Stan(string t, Brush c = null) => w.Dispatcher.BeginInvoke(new Action(() => { stan.Text = t; stan.Foreground = c ?? OnFg; }));
-            Button go = null, zamknij = null, przerwij = null; var stop = new ManualResetEvent(false);
+            Button go = null, zamknij = null;
             go = Btn(Tr("🗑 Odinstaluj zaznaczone"), () =>
             {
-                var wyb = apps.Where(a => a.Box.IsChecked == true).ToList(); bool k = kop.IsChecked == true && wyb.Count > 0, p = por.IsChecked == true, d = dane.IsChecked == true;
+                var wyb = apps.Where(a => a.Box.IsChecked == true).ToList(); bool p = por.IsChecked == true, d = dane.IsChecked == true;
                 if (wyb.Count == 0 && !p) { MessageBox.Show(w, Tr("Zaznacz programy do odinstalowania albo „Sprzątnij resztki”."), Tr("Odinstaluj Velivo")); return; }
                 var msg = wyb.Count == 0 ? Tr("Sprzątnąć resztki po usuniętych programach Velivo?\n\nZainstalowane programy zostają.")
-                    : Tr("Odinstalować:\n\n") + string.Join("\n", wyb.Select(a => "   • " + a.Nazwa)) + (k ? Tr("\n\nNajpierw kopia danych.") : d ? Tr("\n\nBEZ kopii danych.") : "") + (d ? Tr("\n\nTwoje dane i wpisy Velivo w rejestrze zostaną usunięte (po kopii).") : Tr("\n\nTwoje dane zostają."));
+                    : Tr("Odinstalować:\n\n") + string.Join("\n", wyb.Select(a => "   • " + a.Nazwa)) + (d ? Tr("\n\nTwoje dane i wpisy Velivo w rejestrze zostaną usunięte na stałe (bez kopii).") : Tr("\n\nTwoje dane zostają."));
                 if (MessageBox.Show(w, msg, Tr("Odinstaluj Velivo"), MessageBoxButton.YesNo, d ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 go.IsEnabled = false; zamknij.IsEnabled = false; lista.IsEnabled = opcje.IsEnabled = zazn.IsEnabled = false; log.Visibility = Visibility.Visible;
                 try { File.WriteAllText(logPlik, "Velivo – deinstalacja " + DateTime.Now + Environment.NewLine); } catch (Exception) { }
@@ -104,14 +98,9 @@ namespace VelivoCentrum
                     bool ok = true;
                     try
                     {
-                        if (k)
-                        {
-                            w.Dispatcher.Invoke(() => przerwij.Visibility = Visibility.Visible);
-                            try { ok = Kopia_(silnik, Zapisz, Stan, stop); } finally { w.Dispatcher.Invoke(() => przerwij.Visibility = Visibility.Collapsed); }
-                        }
                         if (ok)
                         {
-                            var dalej = d ? (k ? " /DANE=1 /KOPIA=0" : " /DANE=1") : "";   // deinstalatory programów usuwają dane i wpisy (ostatni - wspólne); kopię zrobiło już Centrum
+                            var dalej = d ? " /DANE=1" : "";   // deinstalatory programów usuwają dane i wpisy (ostatni - wspólne)
                             foreach (var a in wyb) Usun(a, Zapisz, Stan, dalej);
                             if (p) { Stan(Tr("Porządki…")); Porzadki_(Zapisz, wyb.Count == apps.Count); }
                         }
@@ -122,32 +111,11 @@ namespace VelivoCentrum
                 }) { IsBackground = true }.Start();
             }, Red);
             zamknij = Btn(Tr("Zamknij"), () => w.Close());
-            przerwij = Btn(Tr("✕ Przerwij"), () => { stop.Set(); przerwij.IsEnabled = false; }); przerwij.Visibility = Visibility.Collapsed; przerwij.ToolTip = Tr("Przerywa przed usunięciem – programy i dane zostają");
-            przyc.Children.Add(go); przyc.Children.Add(zamknij); przyc.Children.Add(przerwij);
+            przyc.Children.Add(go); przyc.Children.Add(zamknij);
             w.Content = new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };   // długie napisy się zawijają, nie uciekają w prawo
             w.Closing += (s, e) => { if (!zamknij.IsEnabled) e.Cancel = true; };   // w trakcie odinstalowania okno zostaje
             w.Closed += (s, e) => Application.Current.Shutdown();
             w.Show(); w.Activate();
-        }
-
-        // 💾 kopia przed usunięciem danych: tylko zmiany od ostatniej pełnej (gdy jej nie ma - pełna); robi ją Velivo (ten sam kod co w 🧹 Porządki i kopia); bez udanej kopii nic nie jest usuwane
-        static bool Kopia_(Prog silnik, Action<string> zapisz, Action<string, Brush> stan, WaitHandle stop)
-        {
-            var plik = Path.Combine(Dane, KopiaSkladniki.StanPlik); try { File.Delete(plik); } catch (Exception) { }
-            zapisz(Tr("Kopia danych – robi ją ") + silnik.Name + "…"); stan(Tr("💾 Robię kopię danych…"), null);
-            try { Process.Start(new ProcessStartInfo(silnik.Exe, "--kopia przyrost") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(silnik.Exe) }); }
-            catch (Exception ex) { zapisz(Tr("Nie udało się uruchomić ") + silnik.Name + ": " + ex.Message); return false; }
-            DateTime start = DateTime.Now, ost = start;
-            while (true)
-            {
-                if (stop.WaitOne(500)) { zapisz(Tr("Przerwane przez Ciebie.")); return false; }
-                string t = null; try { if (File.Exists(plik)) t = File.ReadAllText(plik); } catch (Exception) { }
-                var p = (t ?? "").Split('|');
-                if (p[0] == "trwa") { ost = DateTime.Now; stan(Tr("💾 Robię kopię… ") + p.ElementAtOrDefault(1) + Tr(" plików") + " · " + Czas(start), null); continue; }
-                if (p[0] == "gotowe") { zapisz(Tr("Kopia gotowa: ") + p.ElementAtOrDefault(1) + " (" + p.ElementAtOrDefault(2) + Tr(" plików)")); return true; }
-                if (p[0] == "blad") { zapisz(Tr("Kopia nie udała się: ") + p.ElementAtOrDefault(1)); return false; }
-                if (DateTime.Now - ost > TimeSpan.FromSeconds(90)) { zapisz(silnik.Name + Tr(" nie odpowiada – kopia nie powstała (zaktualizuj Velivo do najnowszej wersji).")); return false; }
-            }
         }
 
         // 🛑 zamyka programy z folderu (najwyżej 10 s): działający program trzyma swoje pliki i po odinstalowaniu zostawał w pamięci i na dysku

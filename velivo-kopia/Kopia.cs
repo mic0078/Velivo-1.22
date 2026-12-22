@@ -49,7 +49,7 @@ namespace VelivoKopia
         const string Prefix = "Velivo-kopia-";
         static bool Przyrost(string f) => Path.GetFileNameWithoutExtension(f).EndsWith("-przyrost", StringComparison.OrdinalIgnoreCase);
         static string Mb(long b) => b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0") + " GB" : b < 100L << 10 ? "< 0,1 MB" : (b / 1048576.0).ToString(b < 10L << 20 ? "0.0" : "0") + " MB";
-        static int Dni => int.TryParse(KopiaSkladniki.Get("kopia-auto"), out var d) ? d : 7;   // jak w Velivo: domyślnie raz w tygodniu
+        static int Dni => int.TryParse(KopiaSkladniki.Get("kopia-auto"), out var d) ? d : 0;   // jak w Velivo: bez wyboru użytkownika wyłączona
         static int Godzina => int.TryParse(KopiaSkladniki.Get("kopia-godzina"), out var h) && h >= 0 && h < 24 ? h : -1;   // -1 = o dowolnej porze
         static List<FileInfo> Kopie() { try { return Directory.Exists(KopieDir) ? new DirectoryInfo(KopieDir).GetFiles(Prefix + "*.zip").OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList() : new List<FileInfo>(); } catch (Exception) { return new List<FileInfo>(); } }
         static DateTime Ostatnia()
@@ -164,11 +164,11 @@ namespace VelivoKopia
             var ev = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Velivo.Kopia.Pokaz");
             new Thread(() => { while (ev.WaitOne()) win.Dispatcher.BeginInvoke(new Action(Pokaz)); }) { IsBackground = true }.Start();
             // ⏰ kopia sama: co minutę - termin minął (także po włączeniu komputera, gdy był wyłączony) i nadeszła wybrana godzina
-            var zegar = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; DateTime proba = DateTime.MinValue;
+            var zegar = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; const string Proba = "kopia-proba";
             zegar.Tick += (s, e) =>
             {
-                var n = Nastepna(); if (n == null || DateTime.Now < n.Value || trwa || KopiaSkladniki.TrybGry || (DateTime.Now - proba).TotalHours < 1) return;   // 🎮 w trakcie gry - po grze
-                proba = DateTime.Now; Zrob("auto", true);
+                var n = Nastepna(); if (n == null || DateTime.Now < n.Value || trwa || KopiaSkladniki.TrybGry || DateTime.TryParse(KopiaSkladniki.Get(Proba), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var pr) && pr <= DateTime.Now && (DateTime.Now - pr).TotalDays < 1) return;   // 🎮 w trakcie gry - po grze
+                KopiaSkladniki.Set(Proba, DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture)); Zrob("auto", true);
             };
             zegar.Start();
             if (!ukryty) Pokaz();
@@ -273,7 +273,7 @@ namespace VelivoKopia
             var co = Lista(new[] { Tr("codziennie"), Tr("raz w tygodniu"), Tr("wyłączona") }, Dni == 1 ? 0 : Dni <= 0 ? 2 : 1, i => { KopiaSkladniki.Set("kopia-auto", i == 0 ? "1" : i == 1 ? "7" : "0"); OdswiezPlan(); });
             var godz = Lista(new[] { Tr("o dowolnej porze") }.Concat(Enumerable.Range(0, 24).Select(h => "o " + h + ":00")).ToArray(), Godzina + 1, i => { KopiaSkladniki.Set("kopia-godzina", i == 0 ? "" : (i - 1).ToString()); OdswiezPlan(); });
             var r1 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) }; r1.Children.Add(co); r1.Children.Add(godz); var rt = T(Tr("gdy komputer był wtedy wyłączony – zaraz po jego włączeniu"), 12, Dim); rt.VerticalAlignment = VerticalAlignment.Center; r1.Children.Add(rt);
-            var inc = new CheckBox { Content = T(Tr("Przyrostowa – pełna co 7 dni, pozostałe tylko ze zmianami (zwykle kilka MB)")), IsChecked = KopiaSkladniki.Get("kopia-przyrost") != "0", Margin = new Thickness(0, 8, 0, 0) };
+            var inc = new CheckBox { Content = T(Tr("Przyrostowa – pełna co 30 dni, pozostałe tylko ze zmianami (zwykle kilka MB)")), IsChecked = KopiaSkladniki.Get("kopia-przyrost") != "0", Margin = new Thickness(0, 8, 0, 0) };
             inc.Click += (s, e) => KopiaSkladniki.Set("kopia-przyrost", inc.IsChecked == true ? "1" : "0");
             var auto = new CheckBox { Content = T(Tr("Velivo Kopia startuje z Windows (potrzebne, żeby kopia robiła się sama)")), IsChecked = StartZWindows.Wlaczony("VelivoKopia"), Margin = new Thickness(0, 6, 0, 0) };
             auto.Click += (s, e) => StartZWindows.Ustaw("VelivoKopia", auto.IsChecked == true ? "\"" + System.Reflection.Assembly.GetEntryAssembly().Location + "\" --zasobnik" : null);

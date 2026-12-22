@@ -3479,7 +3479,7 @@ namespace Velivo
             { "wszystko bez śmieci: dane, program TV, ikony kanałów, głosy lektora, narzędzia, dane stron. Po przywróceniu nic do pobierania. Około 0,7–1 GB.", "everything except clutter: data, TV guide, channel logos, narrator voices, tools, website data. Nothing to download after restoring. About 0.7–1 GB." },
             { "Podstawowa", "Basic" },
             { "same dane bez śmieci: hasła, zakładki, historia, ustawienia, profile, listy kanałów, ulubione, biblioteka filmów z okładkami, playlisty, tryb bankowy, logowania. Około 90 MB; resztę Velivo pobierze samo.", "just the data without clutter: passwords, bookmarks, history, settings, profiles, channel lists, favourites, the video library with covers, playlists, banking mode, sign-ins. About 90 MB; Velivo downloads the rest by itself." },
-            { "Kopie przyrostowe – pełna kopia co 7 dni, pozostałe tylko ze zmianami (zwykle kilka MB). Przy przywracaniu Velivo samo składa pełną z przyrostami.", "Incremental backups – a full backup every 7 days, the others only with changes (usually a few MB). When restoring, Velivo puts the full backup and the increments together by itself." },
+            { "Kopie przyrostowe – pełna kopia co 30 dni, pozostałe tylko ze zmianami (zwykle kilka MB). Przy przywracaniu Velivo samo składa pełną z przyrostami.", "Incremental backups – a full backup every 30 days, the others only with changes (usually a few MB). When restoring, Velivo puts the full backup and the increments together by itself." },
             { "Jeszcze nie ma żadnej kopii.", "There is no backup yet." },
             { "Ostatnia kopia: ", "Last backup: " },
             { "  ·  przyrostowa", "  ·  incremental" },

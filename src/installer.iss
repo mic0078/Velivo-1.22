@@ -375,7 +375,6 @@ Type: filesandordirs; Name: "{app}\vlc"
 Type: files; Name: "{app}\iptv.on"
 
 #include "dotnet10.iss"
-#include "kopia-przed.iss"
 
 [Code]
 function HasWebView2: Boolean;

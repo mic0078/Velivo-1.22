@@ -35,7 +35,7 @@ namespace Velivo
             { "wyłączona", "off" },
             { "o dowolnej porze", "at any time" },
             { "gdy komputer był wtedy wyłączony – zaraz po jego włączeniu", "if the computer was off at that time – right after it starts" },
-            { "Przyrostowa – pełna co 7 dni, pozostałe tylko ze zmianami (zwykle kilka MB)", "Incremental – full every 7 days, the rest only with changes (usually a few MB)" },
+            { "Przyrostowa – pełna co 30 dni, pozostałe tylko ze zmianami (zwykle kilka MB)", "Incremental – full every 30 days, the rest only with changes (usually a few MB)" },
             { "Velivo Kopia startuje z Windows (potrzebne, żeby kopia robiła się sama)", "Velivo Backup starts with Windows (needed for automatic backups)" },
             { "⏰ Kopia sama", "⏰ Automatic backup" },
             { "Przechowywane: 5 ostatnich pełnych kopii z ich przyrostowymi – starsze usuwane same.", "Kept: the last 5 full backups with their incrementals – older ones are deleted automatically." },

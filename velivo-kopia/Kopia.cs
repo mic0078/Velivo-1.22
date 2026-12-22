@@ -202,7 +202,7 @@ namespace VelivoKopia
         void Pokaz() { if (!win.IsVisible) { OdswiezKopie(); OdswiezModuly(); } win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
 
         // ---------- okno (1120 × 630, wszystko widoczne bez przewijania; większe okno = większe napisy, mały ekran = całość pomniejszona) ----------
-        Button gWroc, gPrzywroc; Grid panelKopia, panelPrzywroc, modulyRows; StackPanel kopieRows; TextBlock stan, planTxt, folderTxt, hasloTxt; ProgressBar bar; Button bAuto, bPelna, bPrzywroc, bHaslo; string wybrana;
+        Button gWroc, gPrzywroc; Grid panelKopia, panelPrzywroc, modulyRows; StackPanel kopieRows; TextBlock stan, planTxt, folderTxt, razemTxt, hasloTxt; ProgressBar bar; Button bAuto, bPelna, bStare, bPrzywroc, bHaslo; string wybrana;
         const string IkStrzalka = "M20,12 H5 M11,6 L5,12 L11,18", IkWroc = "M4,12 A8,8 0 1 0 7,5.8 M4,4 V9 H9", IkZegar = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M12,7 V12 L15.5,14",
             IkFolder = "M3,6 H9 L11,8 H21 V19 H3 Z", IkKlucz = "M8,10 A4,4 0 1 1 8,18 A4,4 0 1 1 8,10 M11,11 L19,3 M16,6 L19,9", IkPtaszek = "M5,12.5 L10,17.5 L19,7";
 
@@ -213,7 +213,7 @@ namespace VelivoKopia
             var c = new Canvas { Width = 24, Height = 24 }; c.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Stroke = Brushes.White, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round });
             return new Viewbox { Width = size, Height = size, Child = c };
         }
-        static Border Karta(UIElement e, double gora = 0) => new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(0, gora, 0, 0), Child = e };
+        static Border Karta(UIElement e, double gora = 0) => new Border { Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(0, gora, 0, 0), Child = e };
         static StackPanel Tytul(string t, string ikona = null, Brush kolo = null)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 7) };
@@ -232,10 +232,10 @@ namespace VelivoKopia
             var wy = new Trigger { Property = UIElement.IsEnabledProperty, Value = false }; wy.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45)); tpl.Triggers.Add(wy);
             return tpl;
         }
-        static Button Btn(string t, Action a, bool duzy = false, bool glowny = false)
+        static Button Btn(string t, Action a, bool duzy = false, bool glowny = false, bool usuwa = false)
         {
             var b = new Button { Content = T(t, duzy ? 17 : 14, Fg, FontWeights.SemiBold), Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(0, 0, 10, 0), HorizontalAlignment = HorizontalAlignment.Left,
-                Template = Szablon(typeof(Button), glowny ? Grad : Fiolet, glowny ? Jasna : FioletLinia, null, duzy ? 12 : 10, duzy ? new Thickness(24, 10, 24, 11) : new Thickness(12, 6, 12, 7), HorizontalAlignment.Center) };
+                Template = Szablon(typeof(Button), glowny ? Grad : usuwa ? B(0xA3, 0x30, 0x3F) : Fiolet, glowny ? Jasna : usuwa ? B(0xF0, 0x80, 0x8C) : FioletLinia, null, duzy ? 12 : 10, duzy ? new Thickness(24, 10, 24, 11) : new Thickness(12, 6, 12, 7), HorizontalAlignment.Center) };
             b.Click += (s, e) => a(); return b;
         }
         // pole wyboru: kwadrat z ptaszkiem i dowolna treść obok
@@ -294,9 +294,10 @@ namespace VelivoKopia
             // stopka: ostatnia kopia albo postęp, podpis, przyciski
             var foot = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
             bAuto = Btn(Tr("Zrób kopię"), () => Zrob("auto", false), true, true); bPelna = Btn(Tr("Pełna kopia"), () => Zrob("pelna", false), true); bPrzywroc = Btn(Tr("Przywróć ten stan"), () => { if (wybrana != null) Przywroc(wybrana); }, true, true);
+            bStare = Btn(Tr("Usuń stare kopie"), UsunStare, true); bStare.ToolTip = Tr("Zostaje najnowsza kopia, starsze są usuwane na stałe – z pytaniem");
             bAuto.Margin = bPrzywroc.Margin = new Thickness(0);
             bAuto.ToolTip = Tr("Przyrostowa (same zmiany), gdy włączona i jest świeża pełna kopia – inaczej pełna"); bPelna.ToolTip = Tr("Pełna kopia teraz – wszystkie dane od nowa");
-            var fb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }; fb.Children.Add(bPelna); fb.Children.Add(bAuto); fb.Children.Add(bPrzywroc); DockPanel.SetDock(fb, Dock.Right); foot.Children.Add(fb);
+            var fb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }; fb.Children.Add(bStare); fb.Children.Add(bPelna); fb.Children.Add(bAuto); fb.Children.Add(bPrzywroc); DockPanel.SetDock(fb, Dock.Right); foot.Children.Add(fb);
             var lewo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             bar = new ProgressBar { Height = 6, IsIndeterminate = true, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 5), Foreground = Jasna, Background = Line, BorderThickness = new Thickness(0) };
             stan = Linijka("", 14, Dim); planTxt = Linijka("", 14, Fg); lewo.Children.Add(bar); lewo.Children.Add(stan); lewo.Children.Add(planTxt); lewo.Children.Add(T(Velivo.VelivoTlo.PodpisTekst, 12, Dim));
@@ -313,7 +314,7 @@ namespace VelivoKopia
         }
         void Przelacz(bool kopia)
         {
-            panelKopia.Visibility = gPrzywroc.Visibility = bAuto.Visibility = bPelna.Visibility = kopia ? Visibility.Visible : Visibility.Collapsed; panelPrzywroc.Visibility = gWroc.Visibility = bPrzywroc.Visibility = kopia ? Visibility.Collapsed : Visibility.Visible;
+            panelKopia.Visibility = gPrzywroc.Visibility = bStare.Visibility = bAuto.Visibility = bPelna.Visibility = kopia ? Visibility.Visible : Visibility.Collapsed; panelPrzywroc.Visibility = gWroc.Visibility = bPrzywroc.Visibility = kopia ? Visibility.Collapsed : Visibility.Visible;
             if (!trwa) stan.Text = ""; OdswiezPlan();
             if (win.IsVisible) { if (kopia) OdswiezModuly(); else OdswiezKopie(); }   // ukryte przy starcie z Windows - bez przeglądania dysku
         }
@@ -335,7 +336,7 @@ namespace VelivoKopia
             auto.ToolTip = Tr("Potrzebne, żeby kopia robiła się sama."); auto.Height = 29;
             var k1 = Srodek(Tytul(Tr("Kopia sama"), IkZegar, B(0x7C, 0x3A, 0xED)), r1, inc, auto);
             // 📁 gdzie
-            folderTxt = Linijka("", 14, Fg); folderTxt.Margin = new Thickness(0, 0, 0, 8);
+            folderTxt = Linijka("", 14, Fg); razemTxt = Linijka("", 14, Fg); razemTxt.Margin = new Thickness(0, 1, 0, 7);
             var fz = Btn(Tr("Zmień…"), () =>
             {
                 using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = Tr("Folder kopii Velivo"), SelectedPath = KopieDir })
@@ -344,13 +345,13 @@ namespace VelivoKopia
             fz.ToolTip = Tr("Najlepiej dysk zewnętrzny albo folder w sieci (np. NUCBOX) – nie ten sam dysk, co system.");
             var fo = Btn(Tr("Otwórz folder"), () => { try { Directory.CreateDirectory(KopieDir); Process.Start("explorer.exe", "\"" + KopieDir + "\""); } catch (Exception) { } });
             var r2 = new StackPanel { Orientation = Orientation.Horizontal }; r2.Children.Add(fz); r2.Children.Add(fo);
-            var k2 = Srodek(Tytul(Tr("Gdzie zapisać"), IkFolder, B(0x0E, 0x9F, 0xB5)), folderTxt, r2);
+            var k2 = Srodek(Tytul(Tr("Gdzie zapisać"), IkFolder, B(0x0E, 0x9F, 0xB5)), folderTxt, razemTxt, r2);
             // 🔐 hasło przeniesienia (silnik Velivo: hasło albo klucz sprzętowy)
             hasloTxt = T("", 14); hasloTxt.Margin = new Thickness(0, 0, 0, 7);
             bHaslo = Btn("", () => { if (Uruchom("--kopia-zabezpiecz", win)) Opoznij(4, OdswiezHaslo); });
             bHaslo.ToolTip = T(Tr("Hasła stron, klucze komunikatora i Serwera Windows chroni tylko na tym komputerze – w kopii zamyka je hasło przeniesienia (albo klucz sprzętowy), żeby dało się je otworzyć na nowym. Bez niego reszta wraca, a te dane nie."), 13, Brushes.Black); ((TextBlock)bHaslo.ToolTip).MaxWidth = 420;
             var k3 = Srodek(Tytul(Tr("Hasło kopii"), IkKlucz, B(0xC2, 0x78, 0x0C)), hasloTxt, bHaslo);
-            var prawo = Siatka(-168, -132, -157); Dodaj(prawo, Karta(k1), 0); Dodaj(prawo, Karta(k2, 12), 1); Dodaj(prawo, Karta(k3, 12), 2);
+            var prawo = Siatka(-154, -152, -147); Dodaj(prawo, Karta(k1), 0); Dodaj(prawo, Karta(k2, 10), 1); Dodaj(prawo, Karta(k3, 10), 2);
             OdswiezHaslo(); OdswiezPlan(); OdswiezFolder();
             return DwieKolumny(Karta(lista), prawo);
         }
@@ -397,7 +398,7 @@ namespace VelivoKopia
             if (trwa) return;
             var plik = Path.Combine(Dane, KopiaSkladniki.StanPlik); try { File.Delete(plik); } catch (Exception) { }
             if (!Uruchom("--kopia " + rodzaj, cicho ? null : win)) { if (cicho) Stan(Tr("⚠ Kopia sama: nie znalazłem Velivo, które ją robi"), Warn); return; }
-            trwa = true; bar.Visibility = Visibility.Visible; bAuto.IsEnabled = bPelna.IsEnabled = false; Stan((rodzaj == "pelna" ? Tr("Pełna kopia") : Tr("Kopia")) + Tr(" – zaczynam…"), Fg);
+            trwa = true; bar.Visibility = Visibility.Visible; bAuto.IsEnabled = bPelna.IsEnabled = bStare.IsEnabled = false; Stan((rodzaj == "pelna" ? Tr("Pełna kopia") : Tr("Kopia")) + Tr(" – zaczynam…"), Fg);
             var start = DateTime.Now; var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             poll.Tick += (s, e) =>
             {
@@ -405,7 +406,7 @@ namespace VelivoKopia
                 var p = (t ?? "").Split('|');
                 if (p[0] == "trwa") { stan.Text = Tr("Tworzę kopię… ") + p.ElementAtOrDefault(1) + Tr(" plików"); return; }
                 if (p[0] != "gotowe" && p[0] != "blad") { if (DateTime.Now - start < TimeSpan.FromSeconds(90)) return; p = new[] { "blad", Tr("Velivo nie odpowiada – zaktualizuj je do najnowszej wersji (starsza nie zna kopii z tego programu).") }; }
-                poll.Stop(); trwa = false; bar.Visibility = Visibility.Collapsed; bAuto.IsEnabled = bPelna.IsEnabled = true;
+                poll.Stop(); trwa = false; bar.Visibility = Visibility.Collapsed; bAuto.IsEnabled = bPelna.IsEnabled = bStare.IsEnabled = true;
                 bool ok = p[0] == "gotowe"; long len = 0; try { len = new FileInfo(p.ElementAtOrDefault(1) ?? "").Length; } catch (Exception) { }
                 Stan(ok ? Tr("✅ Kopia gotowa: ") + Path.GetFileName(p[1]) + " · " + p.ElementAtOrDefault(2) + Tr(" plików · ") + Mb(len) : Tr("❌ Nie udało się: ") + p.ElementAtOrDefault(1), ok ? Ok : Hot);
                 if (cicho && !ok) try { tray.ShowBalloonTip(8000, Tr("Velivo Kopia"), Tr("Kopia sama nie udała się: ") + p.ElementAtOrDefault(1), System.Windows.Forms.ToolTipIcon.Warning); } catch (Exception) { }
@@ -438,7 +439,9 @@ namespace VelivoKopia
         void OdswiezKopie()
         {
             if (kopieRows == null) return;
-            kopieRows.Children.Clear(); var l = Kopie().Take(60).ToList();
+            var wsz = Kopie(); razemTxt.Inlines.Clear(); razemTxt.Inlines.Add(Tr("Wszystkie kopie: ")); razemTxt.Inlines.Add(new System.Windows.Documents.Run(wsz.Count == 0 ? "0 MB" : Mb(wsz.Sum(x => x.Length))) { FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Jasna });
+            razemTxt.Inlines.Add(" · " + Ile(wsz.Count, Tr("plik"), Tr("pliki"), Tr("plików")));
+            kopieRows.Children.Clear(); var l = wsz.Take(60).ToList();
             if (l.All(f => f.FullName != wybrana)) wybrana = l.FirstOrDefault()?.FullName;
             bPrzywroc.IsEnabled = wybrana != null;
             if (l.Count == 0) kopieRows.Children.Add(T(Tr("W folderze ") + KopieDir + Tr(" nie ma jeszcze kopii."), 14, Dim));
@@ -455,6 +458,48 @@ namespace VelivoKopia
                 kopieRows.Children.Add(rb); rb.IsChecked = ff == wybrana;
             }
             OdswiezPlan();
+        }
+        static string Ile(int n, string jeden, string kilka, string wiele) => n + " " + (n == 1 ? jeden : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele);
+
+        // ---------- usuwanie starych kopii: zostaje najnowsza - przyrostowa razem z pełną i przyrostami, z których się składa ----------
+        static List<FileInfo> Stare(List<FileInfo> kopie)
+        {
+            int pelna = kopie.FindIndex(x => !Przyrost(x.Name));   // od najnowszej; bez żadnej pełnej nie wiadomo, z czego składa się najnowsza - nic do usunięcia
+            return pelna < 0 ? new List<FileInfo>() : kopie.Skip(pelna + 1).ToList();
+        }
+        void UsunStare()
+        {
+            if (trwa) return;
+            var l = Kopie(); var stare = Stare(l);
+            if (stare.Count == 0) { Stan(l.Count == 0 ? Tr("Jeszcze nie ma żadnej kopii") : Tr("Nie ma starych kopii do usunięcia."), Fg); return; }
+            if (!Pytanie(l.Take(l.Count - stare.Count).ToList(), stare) || trwa) return;   // w czasie pytania mogła zacząć się kopia sama
+            trwa = true; bar.Visibility = Visibility.Visible; bAuto.IsEnabled = bPelna.IsEnabled = bStare.IsEnabled = false; Stan(Tr("Usuwam stare kopie…"), Fg);
+            Task.Run(() =>
+            {
+                int n = 0; long zwolnione = 0; string blad = null;
+                foreach (var x in Enumerable.Reverse(stare)) try { long d = x.Length; x.Delete(); n++; zwolnione += d; } catch (Exception ex) { blad = ex.Message; }
+                return (n, zwolnione, blad);
+            }).ContinueWith(t => win.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                trwa = false; bar.Visibility = Visibility.Collapsed; bAuto.IsEnabled = bPelna.IsEnabled = bStare.IsEnabled = true; var w = t.Result;
+                Stan(Tr("Usunięte: ") + Ile(w.n, Tr("plik"), Tr("pliki"), Tr("plików")) + " · " + Tr("zwolnione ") + (w.n == 0 ? "0 MB" : Mb(w.zwolnione)) + (w.blad == null ? "" : " · " + Tr("nie wszystkie: ") + w.blad), w.blad == null ? Ok : Hot);
+                OdswiezKopie();
+            })));
+        }
+        bool Pytanie(List<FileInfo> zostaje, List<FileInfo> stare)
+        {
+            var o = new Window { Title = Tr("Velivo Kopia"), Owner = win, Icon = win.Icon, Width = Math.Min(720, SystemParameters.WorkArea.Width - 20), Height = Math.Min(405, SystemParameters.WorkArea.Height - 20), ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Background = Win, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var g = Siatka(80, -1, 90); g.Width = 704; g.Height = 366; var naj = zostaje[0];
+            var ty = T(Tr("Usunąć stare kopie?"), 24, Fg, FontWeights.SemiBold); ty.Margin = new Thickness(30, 0, 30, 0); ty.VerticalAlignment = VerticalAlignment.Center; Dodaj(g, ty, 0);
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(T(Tr("Zostaje najnowsza:"), 17, Ok, FontWeights.SemiBold)); sp.Children.Add(T(naj.LastWriteTime.ToString("dd.MM.yyyy HH:mm") + " · " + (Przyrost(naj.Name) ? Tr("przyrostowa") : Tr("pełna")) + " · " + Mb(naj.Length), 17));
+            if (zostaje.Count > 1) sp.Children.Add(T(Tr("razem z kopiami, z których się składa: ") + Ile(zostaje.Count - 1, Tr("plik"), Tr("pliki"), Tr("plików")) + " · " + Mb(zostaje.Skip(1).Sum(x => x.Length)), 15, Dim));
+            var us = T(Tr("Usunięte na stałe:"), 17, Warn, FontWeights.SemiBold); us.Margin = new Thickness(0, 14, 0, 0); sp.Children.Add(us);
+            sp.Children.Add(T(Ile(stare.Count, Tr("starszy plik"), Tr("starsze pliki"), Tr("starszych plików")) + " · " + Tr("zwolni się ") + Mb(stare.Sum(x => x.Length)), 17));
+            var k = Karta(sp); k.Margin = new Thickness(30, 0, 30, 0); Dodaj(g, k, 1);
+            var anuluj = Btn(Tr("Anuluj"), () => o.Close(), true); anuluj.IsCancel = true; var usun = Btn(Tr("Usuń stare kopie"), () => o.DialogResult = true, true, false, true); usun.Margin = new Thickness(0);
+            var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 30, 0) }; r.Children.Add(anuluj); r.Children.Add(usun); Dodaj(g, r, 2);
+            o.Content = new Viewbox { Stretch = Stretch.Uniform, Child = g }; anuluj.Focus(); return o.ShowDialog() == true;
         }
         // zamknięcie wszystkich programów Velivo (Procesor z uprawnieniami - przez jego zadanie), potem przywracanie przez silnik Velivo
         static readonly string[] Procesy = { "Velivo", "VelivoOdtwarzacz", "VelivoPrzegladarka", "VelivoKlawiatura", "VelivoSerwer", "VelivoKomunikator", "VelivoAudioBalance", "VelivoMonitor", "VelivoKursory", "VelivoProcesor", "VelivoFirewall", "VelivoCentrum", "VelivoSchowek", "VelivoEchoSync" };

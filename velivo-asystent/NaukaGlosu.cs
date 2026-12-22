@@ -79,7 +79,7 @@ namespace VelivoAsystent
             var sp = new StackPanel { Margin = new Thickness(32, 26, 32, 20) };
             sp.Children.Add(new TextBlock { Text = T("Co powiedziałeś?"), FontSize = 30, FontWeight = FontWeights.SemiBold });
             sp.Children.Add(new TextBlock { Text = T("Napisz to jeden raz. Zapamiętam Twój głos i następnym razem zrozumiem od razu."), FontSize = 18, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 14) });
-            void Zapisz(string t) { if (string.IsNullOrWhiteSpace(t)) return; o.Close(); var z = Sluch.Dodaj(t, c); if (z == null) return;
+            void Zapisz(string t) { if (string.IsNullOrWhiteSpace(t)) return; o.Close(); var z = Sluch.Dodaj(Klawiatura.Popraw(t), c); if (z == null) return;
                 if (z.Tekst == slyszal) { UczPolecenia(slyszal, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); return; }   // usłyszał dobrze, zrobił co innego - uczy się znaczenia
                 if (slyszal != null) Nauka.Poprawione(slyszal, z.Tekst, odl); else Nauka.Nowe(z.Tekst);
                 Dymek(T("✓ Zapamiętałem: ") + z.Tekst, false, false); Wykonaj(z.Tekst); }
@@ -105,6 +105,7 @@ namespace VelivoAsystent
             Tx("🧠 " + T("Moja nauka"), 28); Tx(T("Uczę się z poleceń, których nie poprawiłeś. Gdy się pomylę, powiedz: źle."), 18, 2);
             Tx(razem == 0 ? T("Jeszcze nic – zacznij mówić, a zobaczysz tu postęp.") : string.Format(T("Ostatnie {0} zdań: dobrze {1}, poprawione {2}, nieznane {3}."), razem, n.dobrze, n.zle, n.nieznane), 22, 18);
             Tx(string.Format(T("Znam Twoim głosem {0} zdań, z tego {1} dopisanych przez Ciebie."), Sluch.Znane, Sluch.Zdania.Count(z => z.Moje)), 20, 8);
+            var kl = Klawiatura.Teraz; if (kl.Slowa.Count + kl.Poprawki.Count > 0) Tx(string.Format(T("Z klawiatury Velivo znam {0} Twoich słów i {1} poprawek."), kl.Slowa.Count, kl.Poprawki.Count), 20, 8);
             if (n.czeste.Count > 0) Tx(T("Najczęściej mówisz: ") + string.Join(", ", n.czeste.Select(x => x.z + " (" + x.n + ")")) + ".", 20, 14);
             if (n.pomylki.Count > 0) Tx(T("Myliłem: ") + string.Join(", ", n.pomylki.Select(x => "„" + x.slyszal + "” – „" + x.mialo + "”")) + ". " + T("Teraz sprawdzam je dokładniej."), 20, 14);
             Tx(T("Wszystko jest zaszyfrowane i zostaje na tym komputerze."), 16, 18);

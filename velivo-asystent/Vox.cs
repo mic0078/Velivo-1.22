@@ -175,7 +175,9 @@ dziekuje: thank you|thanks";
         static readonly Dictionary<string, string> pamiec = new Dictionary<string, string>();
         internal static string Slowo(string w)
         {
-            w = w.ToLowerInvariant(); if (w.Length < 4 || polecen.Contains(w) || w.Any(char.IsDigit) || w.Contains('.')) return w;
+            w = w.ToLowerInvariant(); if (polecen.Contains(w)) return w; var kl = Klawiatura.Teraz;
+            if (kl.Poprawki.TryGetValue(w, out var dobrze) && dobrze.IndexOf(' ') < 0) { w = dobrze.ToLowerInvariant(); if (polecen.Contains(w)) return w; }   // Twoja poprawka z klawiatury
+            if (w.Length < 4 || w.Any(char.IsDigit) || w.Contains('.') || kl.Slowa.Contains(w)) return w;   // słowo z Mojego słownika (imię, nazwa) to nie przekręcone polecenie
             lock (pamiec) if (pamiec.TryGetValue(w, out var g)) return g;
             string naj = w; double wyn = w.Length >= 10 ? 0.67 : w.Length >= 7 ? 0.8 : 0.78;
             foreach (var p in polecen) { if (p.Length < 4 || Math.Abs(p.Length - w.Length) > 4) continue; double s = Brzmi(w, p); if (s > wyn) { wyn = s; naj = p; } }
@@ -237,6 +239,7 @@ dziekuje: thank you|thanks";
                 int d = w.IndexOf(':'); foreach (var z0 in w.Substring(d + 1).Split('|')) { var z = z0.Trim().TrimEnd('?').Trim(); if (z[0] == '=') z = z.Substring(z.IndexOf(' ') + 1); l.Add((w.Substring(0, d), z.Split(' '), 1f)); }
             }
             foreach (var m in moje) l.Add((m.akcja, Slowa(m.zdanie), 3f));
+            var nazwy = Nazwy.Concat(Klawiatura.Teraz.Slowa.Where(s => !polecen.Contains(s)).Take(300)).ToArray();   // w miejsce nazwy także Twoje słowa z klawiatury
             var sn = new Dictionary<string, HashSet<string>>(); foreach (var z in l) { if (!sn.TryGetValue(z.Item1, out var hs)) sn[z.Item1] = hs = new HashSet<string>(); if (z.Item3 == 1f) foreach (var s in z.Item2) hs.Add(Bez(s)); }
             slowaNauki = sn;
             var ai = Enumerable.Range(1, 3).Select(n => new VoxAi(l.Select(x => x.Item1), n * 7)).ToArray();   // trzy sieci uczone inaczej głosują razem - jedna myli się częściej
@@ -245,7 +248,7 @@ dziekuje: thank you|thanks";
                 var o = new List<string>();
                 foreach (var s in sl)
                 {
-                    if (s == "_") { o.AddRange(Nazwy[los.Next(Nazwy.Length)].Split(' ')); continue; }
+                    if (s == "_") { o.AddRange((los.Next(2) == 0 ? Nazwy[los.Next(Nazwy.Length)] : nazwy[los.Next(nazwy.Length)]).Split(' ')); continue; }
                     if (sl.Count > 2 && los.Next(12) == 0) continue; if (!ang && los.Next(14) == 0) o.AddRange(Wtracenia[los.Next(Wtracenia.Length)].Split(' '));
                     o.Add(los.Next(10) == 0 ? s.Replace("sz", "s").Replace("cz", "c").Replace("rz", "z").Replace("ś", "s").Replace("ż", "z").Replace("ć", "c") : s);
                 }
@@ -259,7 +262,7 @@ dziekuje: thank you|thanks";
         {
             lock (nauka)
             {
-                var sw = System.Diagnostics.Stopwatch.StartNew(); Przygotuj(); bool en = ang;
+                var sw = System.Diagnostics.Stopwatch.StartNew(); Przygotuj(); lock (pamiec) pamiec.Clear(); bool en = ang;
                 var l = moje.Select(m => (m.zdanie, w: Reguly(m.polecenie, out _, out _).Values.OrderByDescending(x => x.Ile).FirstOrDefault())).Where(m => m.w != null && m.w.Ile >= Prog).Select(m => (m.zdanie, m.w.Akcja)).ToList();
                 var ai = NowaAi(l); if (en == Jezyk.En) Ai = ai;
                 return ai[0].Zdan + " zdań, w tym Twoich " + l.Count + ", " + sw.ElapsedMilliseconds + " ms";

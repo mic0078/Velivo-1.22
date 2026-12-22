@@ -73,7 +73,7 @@ namespace VelivoAsystent
         void NauczVox()
         {
             var l = Moich().Select(m => (m.Fraza, m.Polecenie)).ToList();
-            System.Threading.Tasks.Task.Run(() => { try { Mowa.Dziennik("vox: nauka " + Vox.Naucz(l)); } catch (Exception ex) { Mowa.Dziennik("vox: " + ex.Message); } });
+            System.Threading.Tasks.Task.Run(() => { try { Klawiatura.Odswiez(); Mowa.Dziennik("vox: nauka " + Vox.Naucz(l)); } catch (Exception ex) { Mowa.Dziennik("vox: " + ex.Message); } });
         }
 
         // ⚙ lista moich poleceń: klik = usuń (z pytaniem tak / nie), Esc zamyka

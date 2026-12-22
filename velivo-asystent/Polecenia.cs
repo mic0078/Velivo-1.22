@@ -26,7 +26,7 @@ namespace VelivoAsystent
             Mowa.Uslyszal += t => Dispatcher.BeginInvoke(new Action(() => { if (t.Length > 0) nieznaneProb = 0; Wykonaj(t); }));
             Mowa.NieZnam += c => Dispatcher.BeginInvoke(new Action(() => Nieznane(c)));
             NauczVox();
-            nauka = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) }; nauka.Tick += (s, e) => { Nauka.PoCzasie(); if (DateTime.Now.Second < 10) Nauka.Zapisz(); }; nauka.Start(); Exit += (s, e) => Nauka.Zapisz();   // 🧠 nauka z potwierdzonych poleceń
+            nauka = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) }; nauka.Tick += (s, e) => { Nauka.PoCzasie(); if (DateTime.Now.Second >= 10) return; Nauka.Zapisz(); if (DateTime.Now.Minute % 30 == 0) System.Threading.Tasks.Task.Run(() => { if (Klawiatura.Odswiez()) Dispatcher.BeginInvoke(new Action(NauczVox)); }); };   // co pół godziny: nowe słowa z klawiatury nauka.Start(); Exit += (s, e) => Nauka.Zapisz();   // 🧠 nauka z potwierdzonych poleceń
             Mowa.Wtracono += () => Dispatcher.BeginInvoke(new Action(() =>   // właściciel 2026-12-22: „kiedy ja się odzywam i ona słyszy mój głos, przerywa”
             {
                 Glos.Stop(); glos?.SpeakAsyncCancelAll();

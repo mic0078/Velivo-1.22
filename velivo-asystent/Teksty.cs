@@ -166,6 +166,7 @@ namespace VelivoAsystent
             { "Zapomnij historię", "Forget history" },
             { "Usunąć historię nauki? Nagrane zdania zostaną.", "Delete the learning history? Recorded sentences will stay." },
             { "Przepraszam. Usłyszałem: {0}. Co powiedziałeś?", "Sorry. I heard: {0}. What did you say?" },
+            { "Z klawiatury Velivo znam {0} Twoich słów i {1} poprawek.", "From the Velivo keyboard I know {0} of your words and {1} corrections." },
             { "Pomoc SOS – do kogo", "SOS help – who" },
             { "Pomoc SOS – także dzwoń", "SOS help – also call" },
             { "Mój głos i nauka", "My voice and learning" },

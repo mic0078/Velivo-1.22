@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace VelivoSaveVault
+{
+    // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
+    sealed class Pozycja
+    {
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo;
+        public string Kopia => Path.Combine(Baza, "current");
+        public string Starsze => Path.Combine(Baza, "history");
+    }
+    sealed class Plik { public string Rel, Pelna; public long Rozmiar; public DateTime Data; public int Wersji; }
+    sealed class Paczka { public string Gra, Typ, Baza; public int Plikow; public long Rozmiar; public bool Jest; }
+
+    // czynności z okna: lista gier, dodawanie, usuwanie, przywracanie wybranych plików, paczka ZIP, przejęcie po Gaming Machine
+    sealed partial class Silnik
+    {
+        // ---------- stary Gaming Machine (C:\Scripts): jego ustawienia i pamięć gier przechodzą raz, oryginały zostają ----------
+        const string StaryFolder = @"C:\Scripts";
+        internal volatile bool StaryDziala; internal volatile bool Przeszukane;
+        void PrzejmijStare()
+        {
+            if (File.Exists(UserConfigFile) || !File.Exists(Path.Combine(StaryFolder, Path.GetFileName(UserConfigFile)))) return;
+            try
+            {
+                FileX.EnsureDir(Dane);
+                foreach (var p in new[] { ManifestFile, SeenFile, ChosenMarker, UserConfigFile }) { var z = Path.Combine(StaryFolder, Path.GetFileName(p)); if (File.Exists(z)) File.Copy(z, p, true); }   // ustawienia na końcu: ich brak = przejęcie jeszcze raz
+                Log(Tr("Ustawienia i lista gier przejęte z Gaming Machine"), Waga.Dobrze);
+            }
+            catch (Exception ex) { Log(Tr("Nie udało się przejąć ustawień Gaming Machine: ") + ex.Message, Waga.Blad); }
+        }
+        // dwa programy nie mogą prowadzić tej samej kopii: dopóki stary działa z włączonym Save Vault, kopie robi on
+        void SprawdzStary()
+        {
+            var l = Process.GetProcessesByName("GamingMachine"); bool jest = l.Length > 0; foreach (var p in l) p.Dispose();
+            if (jest) jest = Json.Bool(Json.Get(Json.LoadObj(Path.Combine(StaryFolder, "gamingmachine.json")), "vault"), true);
+            if (jest == StaryDziala) return;
+            StaryDziala = jest; Log(jest ? Tr("Kopie robi teraz stary Gaming Machine – ten program czeka") : Tr("Stary Gaming Machine już nie robi kopii – przejmuję"), Waga.Uwaga);
+            if (!jest) _lastFullSweepUtc = DateTime.UtcNow - TimeSpan.FromSeconds(PollEverySec);
+            ekran.Stan();
+        }
+
+        // ---------- lista w oknie (liczona poza wątkiem okna) ----------
+        internal bool MiejsceWybrane => LocationChosen();
+        internal bool KopieDostepne => Directory.Exists(Path.GetPathRoot(VaultRoot));
+        internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki; } }
+        internal List<Pozycja> Lista()
+        {
+            List<Src> zr; lock (_lk) zr = new List<Src>(Sources);
+            var l = new List<Pozycja>(); var mam = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in VaultGameFolders())
+            {
+                var p = new Pozycja { Nazwa = g.Game, Typ = g.Type, Zrodlo = g.Dir, Baza = g.Base };
+                var s = zr.FirstOrDefault(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { p.Pilnowana = true; p.Zrodlo = s.Dir; }
+                mam.Add(g.Base); Policz(p); l.Add(p);
+            }
+            foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
+            return l.Where(x => x.Plikow + x.Czeka > 0).OrderByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        void Policz(Pozycja p)
+        {
+            var kopia = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase); int n = p.Kopia.Length;
+            if (Directory.Exists(p.Kopia)) FileX.Walk(p.Kopia, -1, f => { if (f.Name.EndsWith(".gsvtmp")) return; kopia[f.FullName.Substring(n).TrimStart('\\')] = f; p.Plikow++; p.Rozmiar += f.Length; if (f.LastWriteTime > p.Ostatnia) p.Ostatnia = f.LastWriteTime; }, null);
+            if (p.Plikow > 0) p.Wersji = 1;
+            if (Directory.Exists(p.Starsze))
+            {
+                var ile = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                FileX.Walk(p.Starsze, -1, f => { p.Historia += f.Length; var k = Path.Combine(f.DirectoryName, BezStempla(f.Name)); ile.TryGetValue(k, out var x); ile[k] = x + 1; }, null);
+                if (ile.Count > 0) p.Wersji = ile.Values.Max() + 1;
+            }
+            p.JestZrodlo = p.Zrodlo != null && Directory.Exists(p.Zrodlo); if (!p.JestZrodlo || !p.Pilnowana) return;
+            int m = p.Zrodlo.TrimEnd('\\').Length; long max = (p.Typ == "game" ? MaxFileMB : MaxFileMBWork) * 1048576L;
+            EnumSourceFiles(p.Zrodlo, ExFor(p.Typ), f => { if (f.Length > max) return; if (!kopia.TryGetValue(f.FullName.Substring(m).TrimStart('\\'), out var k) || !TenSam(k, f)) p.Czeka++; });
+        }
+        // „AutoSave.dat.20261222_160500_123.bak” → „AutoSave.dat” (także .przed-przywroceniem i .przed-importem)
+        static readonly Regex Stempel = new Regex(@"\.\d{8}_\d{6}_\d{3}(\.przed-(przywroceniem|importem))?\.bak$", RegexOptions.Compiled);
+        static string BezStempla(string n) => Stempel.Replace(n, "");
+        internal static List<Plik> Pliki(Pozycja p)
+        {
+            var l = new List<Plik>(); if (!Directory.Exists(p.Kopia)) return l; int n = p.Kopia.Length;
+            FileX.Walk(p.Kopia, -1, f => { if (!f.Name.EndsWith(".gsvtmp")) l.Add(new Plik { Rel = f.FullName.Substring(n).TrimStart('\\'), Pelna = f.FullName, Rozmiar = f.Length, Data = f.LastWriteTime }); }, null);
+            foreach (var x in l) x.Wersji = Wersje(p, x.Rel).Count + 1;
+            return l.OrderByDescending(x => x.Data).ToList();
+        }
+        internal static List<FileInfo> Wersje(Pozycja p, string rel)
+        {
+            var d = Path.Combine(p.Starsze, Path.GetDirectoryName(rel) ?? ""); var nazwa = Path.GetFileName(rel);
+            try { return Directory.Exists(d) ? new DirectoryInfo(d).GetFiles(nazwa + ".*.bak").Where(f => BezStempla(f.Name).Equals(nazwa, StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).ToList() : new List<FileInfo>(); } catch (Exception) { return new List<FileInfo>(); }
+        }
+
+        // ---------- kopia i przywracanie na życzenie ----------
+        internal void KopiujWszystko() => Enqueue(() => { SyncSaves(true); ekran.Odswiez(); });
+        internal void Kopiuj(Pozycja p)
+        {
+            lock (_lk) { var k = p.Zrodlo.ToLowerInvariant().TrimEnd('\\'); _dirtyDirs[k] = true; _dirtyAll.Add(k); }
+            Enqueue(() => { SyncSaves(false); ekran.Odswiez(); });
+        }
+        internal void PrzywrocWszystko() => Enqueue(InvokeRestoreEverything);
+        // pliki: ścieżka w grze → skąd; obecny plik trafia najpierw do starszych wersji
+        internal void Przywroc(Pozycja p, List<KeyValuePair<string, string>> pliki, string cel)
+        {
+            Enqueue(() =>
+            {
+                int ok = 0, zle = 0; foreach (var f in pliki) if (RestoreOneFile(f.Value, Path.Combine(cel, f.Key), p.Starsze, f.Key)) ok++; else zle++;
+                if (p.Zrodlo != null) { _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant()); MarkSeen(p.Zrodlo.ToLowerInvariant()); }
+                Log(Tr("Przywrócono: ") + p.Nazwa + " · " + Tr("plików: ") + ok + " → " + cel, zle == 0 ? Waga.Dobrze : Waga.Uwaga);
+                ekran.Komunikat(Tr("Przywracanie"), (ok > 0 ? Tr("Przywrócone pliki: ") + ok : "") + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "")); ekran.Odswiez();
+            });
+        }
+
+        // ---------- dodawanie ----------
+        // zapisy programu ze skrótu: foldery o podobnej nazwie z plikami zapisu
+        internal List<string> SzukajZapisow(string exe)
+        {
+            string katalog = Path.GetDirectoryName(exe), produkt = ""; try { produkt = FileVersionInfo.GetVersionInfo(exe).ProductName ?? ""; } catch (Exception) { }
+            string Same(string t) => Regex.Replace(t ?? "", "[^a-zA-Z0-9]", "").ToLowerInvariant();
+            var slowa = new[] { Path.GetFileNameWithoutExtension(exe), Path.GetFileName(katalog), produkt }.Select(Same).Where(k => k.Length >= 3).Distinct().ToList();
+            string up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            HashSet<string> ext; lock (_lk) ext = new HashSet<string>(SaveFileExt, StringComparer.OrdinalIgnoreCase);
+            var l = new List<string>();
+            foreach (var r in new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Path.Combine(up, @"AppData\LocalLow"), docs, Path.Combine(docs, "My Games"), Path.Combine(up, "Saved Games"), katalog }.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+                FileX.Walk(r, 2, null, d =>
+                {
+                    var n = Same(d.Name); if (n.Length < 3 || !slowa.Any(k => n.Contains(k) || k.Contains(n))) return;
+                    bool jest = false; FileX.Walk(d.FullName, 3, f => { if (!jest) jest = ext.Contains(f.Extension) || Regex.IsMatch(Path.GetFileNameWithoutExtension(f.Name), "save|slot|profile|autosave", RegexOptions.IgnoreCase); }, null);
+                    if (jest) l.Add(d.FullName);
+                });
+            return l.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        internal bool Objety(string d) { lock (_lk) return Sources.Any(s => FileX.PathEqualsOrUnder(d, s.Dir) || FileX.PathEqualsOrUnder(s.Dir, d)); }
+        internal bool Glowny(string d, string typ) { lock (_lk) return (typ == "user" ? UserRootDirs : typ == "work" ? WorkRootDirs : GameRootDirs).Contains(d, StringComparer.OrdinalIgnoreCase); }
+        // glowny: każdy podfolder to osobna pozycja
+        internal bool Dodaj(string folder, string typ, bool glowny)
+        {
+            OdblokujFolder(folder);
+            if (!AddToUserConfig(folder, typ, glowny)) return false;
+            var nowe = glowny ? FileX.SafeDirs(folder).ToList() : new List<string> { folder };
+            lock (_lk)
+            {
+                if (glowny) { var l = typ == "user" ? UserRootDirs : typ == "work" ? WorkRootDirs : GameRootDirs; if (!l.Contains(folder, StringComparer.OrdinalIgnoreCase)) l.Add(folder); }
+                foreach (var d in nowe) if (!Sources.Any(s => s.Dir.Equals(d, StringComparison.OrdinalIgnoreCase))) Sources.Add(new Src(Path.GetFileName(d.TrimEnd('\\')), d, typ));
+            }
+            Log(Tr("Dodano: ") + folder, Waga.Dobrze);
+            Enqueue(() => { BuildWatchers(); StartDiscovery(); });   // po przeszukaniu (kilka sekund) pierwsza kopia robi się sama, pod właściwą nazwą
+            return true;
+        }
+        // folder dodany ręcznie wraca, nawet gdy był kiedyś pomijany
+        void OdblokujFolder(string d)
+        {
+            var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "ExcludedDirs")); int n = l.RemoveAll(x => FileX.PathEqualsOrUnder(x, d) || FileX.PathEqualsOrUnder(d, x)); if (n == 0) return;
+            j["ExcludedDirs"] = l.ToArray(); SaveCfgObj(j); lock (_lk) ExcludedDirs = l;
+        }
+        internal static readonly string[] Listy = { "GameExtraDirs", "WorkExtraDirs", "UserExtraDirs", "GameRootDirs", "WorkRootDirs", "UserRootDirs", "ExcludedDirs" };
+        internal List<KeyValuePair<string, string>> Reczne() { var j = LoadCfgObj(); return Listy.SelectMany(k => Json.StrList(Json.Get(j, k)).Select(d => new KeyValuePair<string, string>(k, d))).Where(x => x.Key != "GameExtraDirs" || Directory.Exists(x.Value)).ToList(); }
+        internal void UsunZListy(string lista, string folder) { RemoveCfgEntry(lista, folder); Enqueue(StartDiscovery); }
+        internal void Pomijaj(string folder)
+        {
+            AddExclusion(folder); lock (_lk) Sources.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder));
+            Log(Tr("Pomijany folder: ") + folder, Waga.Uwaga); Enqueue(() => { _fileSnapshot.Remove(folder.ToLowerInvariant()); BuildWatchers(); ekran.Odswiez(); });
+        }
+        internal void Przeszukaj() { Przeszukane = false; Enqueue(StartDiscovery); ekran.Stan(); }
+
+        // ---------- usuwanie: kopia i / albo zapisy w grze ----------
+        internal void Usun(Pozycja p, bool kopia, bool gra)
+        {
+            Enqueue(() =>
+            {
+                if (kopia && p.Zrodlo != null) { AddExclusion(p.Zrodlo); lock (_lk) Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); }   // inaczej kopia wróciłaby po chwili
+                if (kopia) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); }
+                if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
+                if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());
+                BuildWatchers(); ekran.Odswiez();
+            });
+        }
+
+        // ---------- ustawienia ----------
+        internal void Ustaw(string klucz, object v) { SetCfgValues(new Dictionary<string, object> { [klucz] = v }); }
+        internal void ZmienMiejsce(string typ, string folder)
+        {
+            if (typ == "work") WorkVaultRoot = folder; else if (typ == "user") UserVaultRoot = folder; else VaultRoot = folder;
+            Ustaw(typ == "work" ? "WorkVaultRoot" : typ == "user" ? "UserVaultRoot" : "VaultRoot", folder); Log(Tr("Miejsce kopii: ") + folder, Waga.Info); Enqueue(StartDiscovery);
+        }
+        internal void UstawMiejsce(string folder) { SaveVaultLocation(folder); StartDiscovery(); }
+        // folder kopii (albo folder, w którym leżą) nie może być źródłem - kopia kopiowałaby samą siebie
+        internal static bool WKopii(Silnik s, string d) => new[] { s.VaultRoot, s.WorkVaultRoot, s.UserVaultRoot }.Any(r => FileX.PathEqualsOrUnder(d, r) || FileX.PathEqualsOrUnder(r, d));
+        internal static bool RamDysk(string folder) { var r = RamDrive.Letter(); return r != null && folder.StartsWith(r, StringComparison.OrdinalIgnoreCase); }
+        internal static List<DriveInfo> Dyski() { var l = new List<DriveInfo>(); foreach (var d in DriveInfo.GetDrives()) try { if (d.IsReady && d.DriveType == DriveType.Fixed && !RamDysk(d.Name)) l.Add(d); } catch (Exception) { } return l; }
+
+        // druga kopia: tylko nowe i nowsze pliki, nic nie usuwa
+        static int SkopiujNowsze(string z, string cel)
+        {
+            int n = 0, m = z.TrimEnd('\\').Length; Exception blad = null;
+            FileX.Walk(z, -1, f =>
+            {
+                if (blad != null && !Directory.Exists(cel)) return;   // drugi komputer zniknął w trakcie
+                var d = new FileInfo(Path.Combine(cel, f.FullName.Substring(m).TrimStart('\\'))); if (f.Name.EndsWith(".gsvtmp") || (d.Exists && d.LastWriteTimeUtc.AddSeconds(2) >= f.LastWriteTimeUtc)) return;
+                try { Directory.CreateDirectory(d.DirectoryName); File.Copy(f.FullName, d.FullName, true); n++; } catch (Exception ex) { blad = ex; }
+            }, null);
+            if (blad != null) throw new IOException(blad.Message, blad);
+            return n;
+        }
+
+        // ---------- paczka ZIP (ten sam układ co w Gaming Machine) ----------
+        internal List<Paczka> DoPaczki() => new[] { (VaultRoot, "game"), (WorkVaultRoot, "work"), (UserVaultRoot, "user") }.Where(x => VaultEnabled[x.Item2]).SelectMany(x => Paczki(x.Item1, x.Item2)).ToList();
+        static IEnumerable<Paczka> Paczki(string root, string typ)
+        {
+            foreach (var d in FileX.SafeDirs(root))
+            {
+                var c = Path.Combine(d, "current"); if (!Directory.Exists(c)) continue;
+                var p = new Paczka { Gra = Path.GetFileName(d), Typ = typ, Baza = d }; FileX.Walk(c, -1, f => { p.Plikow++; p.Rozmiar += f.Length; }, null); yield return p;
+            }
+        }
+        static readonly string[] Meta = { "_origin.json", "_ZRODLO.txt" };
+        internal void ZapiszZip(List<Paczka> gry, string plik, bool starsze)
+        {
+            Enqueue(() =>
+            {
+                var tmp = plik + ".tmp";
+                try
+                {
+                    int bledy = 0; var spis = new List<object>();
+                    using (var fs = new FileStream(tmp, FileMode.Create)) using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+                    {
+                        foreach (var g in gry)
+                        {
+                            var pre = g.Typ + "/" + g.Gra + "/"; bledy += DodajFolder(zip, Path.Combine(g.Baza, "current"), pre + "current/"); if (starsze && Directory.Exists(Path.Combine(g.Baza, "history"))) bledy += DodajFolder(zip, Path.Combine(g.Baza, "history"), pre + "history/");
+                            foreach (var m in Meta) if (File.Exists(Path.Combine(g.Baza, m))) zip.CreateEntryFromFile(Path.Combine(g.Baza, m), pre + m);
+                            spis.Add(new Dictionary<string, object> { ["Game"] = g.Gra, ["Type"] = g.Typ, ["Files"] = g.Plikow });
+                        }
+                        using (var w = new StreamWriter(zip.CreateEntry("_vault_archive.json").Open(), FileX.Utf8Bom))
+                            w.Write(Json.Serialize(new Dictionary<string, object> { ["Format"] = "GameSaveVault-Archive/1", ["Utworzono"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), ["Komputer"] = Environment.MachineName, ["ZHistoria"] = starsze, ["Gry"] = spis }));
+                    }
+                    File.Delete(plik); File.Move(tmp, plik); var roz = FileX.FormatSize(new FileInfo(plik).Length); Log("ZIP: " + plik + " · " + roz, bledy == 0 ? Waga.Dobrze : Waga.Uwaga);
+                    ekran.Komunikat("ZIP", Tr("Zapisane gry: ") + gry.Count + " · " + roz + "\n" + plik + (bledy > 0 ? "\n" + Tr("Plików, których nie dało się odczytać: ") + bledy : ""));
+                }
+                catch (Exception ex) { try { File.Delete(tmp); } catch (Exception) { } Log("ZIP: " + ex.Message, Waga.Blad); ekran.Komunikat("ZIP", Tr("Nie udało się zapisać: ") + ex.Message); }
+            });
+        }
+        static int DodajFolder(ZipArchive zip, string dir, string pre)
+        {
+            int zle = 0, n = dir.TrimEnd('\\').Length;
+            FileX.Walk(dir, -1, f =>
+            {
+                try { using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var e = zip.CreateEntry(pre + f.FullName.Substring(n).TrimStart('\\').Replace('\\', '/')); e.LastWriteTime = f.LastWriteTime; using (var es = e.Open()) fs.CopyTo(es); } }
+                catch (IOException) { zle++; } catch (UnauthorizedAccessException) { zle++; }
+            }, null);
+            return zle;
+        }
+        // rozpakowanie do folderu tymczasowego; null - to nie jest paczka Save Vault
+        internal List<Paczka> OtworzZip(string plik, string tmp)
+        {
+            ZipFile.ExtractToDirectory(plik, tmp); if (!File.Exists(Path.Combine(tmp, "_vault_archive.json"))) return null;
+            var l = new[] { "game", "work", "user" }.SelectMany(t => Paczki(Path.Combine(tmp, t), t)).ToList(); foreach (var p in l) p.Jest = Directory.Exists(Path.Combine(RootForType(p.Typ), p.Gra, "current")); return l;
+        }
+        internal void WczytajZip(List<Paczka> gry, string tmp)
+        {
+            Enqueue(() =>
+            {
+                int zle = 0;
+                try
+                {
+                    foreach (var g in gry)
+                    {
+                        var b = Path.Combine(RootForType(g.Typ), g.Gra);
+                        foreach (var cz in new[] { "current", "history" })
+                        {
+                            var z = Path.Combine(g.Baza, cz); if (!Directory.Exists(z)) continue; int n = z.Length;
+                            FileX.Walk(z, -1, f =>
+                            {
+                                var rel = f.FullName.Substring(n).TrimStart('\\'); var d = Path.Combine(b, cz, rel);
+                                try
+                                {
+                                    Directory.CreateDirectory(Path.GetDirectoryName(d));
+                                    if (File.Exists(d)) { if (cz == "history") return; var h = Path.Combine(b, "history", rel + "." + File.GetLastWriteTime(d).ToString("yyyyMMdd_HHmmss_fff") + ".przed-importem.bak"); Directory.CreateDirectory(Path.GetDirectoryName(h)); File.Copy(d, h, true); }
+                                    File.Copy(f.FullName, d, true);
+                                }
+                                catch (Exception ex) { zle++; Log("ZIP: " + rel + " – " + ex.Message, Waga.Blad); }
+                            }, null);
+                        }
+                        foreach (var m in Meta) { var z = Path.Combine(g.Baza, m); if (File.Exists(z) && !File.Exists(Path.Combine(b, m))) File.Copy(z, Path.Combine(b, m)); }
+                    }
+                }
+                catch (Exception ex) { zle++; Log("ZIP: " + ex.Message, Waga.Blad); }
+                finally { FileX.DeleteTree(tmp); }
+                ekran.Komunikat("ZIP", Tr("Wczytane gry: ") + gry.Count + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "") + "\n" + Tr("Są w kopii. Żeby wróciły do gier, wybierz grę i kliknij Przywróć.")); ekran.Odswiez();
+            });
+        }
+    }
+}

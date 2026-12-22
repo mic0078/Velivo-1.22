@@ -189,16 +189,23 @@ namespace VelivoCentrum
             zapisz((Jest() ? Tr("   nie został usunięty – sprawdź w Ustawienia → Aplikacje") : Tr("   gotowe")) + " · " + Czas(start));
         }
 
+        // foldery zainstalowanych programów Velivo (wpisy w Aplikacjach)
+        static HashSet<string> Zywe()
+        {
+            var zywe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })   // także programy zainstalowane dla całego komputera
+            using (var u = hive.OpenSubKey(Uninst))
+                foreach (var kn in u?.GetSubKeyNames() ?? new string[0]) using (var k = u.OpenSubKey(kn)) if ((k?.GetValue("DisplayName") as string ?? "").StartsWith("Velivo") && k.GetValue("InstallLocation") is string il) zywe.Add(il.TrimEnd('\\'));
+            return zywe;
+        }
+
         // 🧹 tylko resztki Velivo, których program już nie istnieje
         static void Porzadki_(Action<string> zapisz, bool wszystko)
         {
             int n = 0;
             void U(string opis, Action co) { try { co(); n++; zapisz(Tr("   usunięte: ") + opis); } catch (Exception ex) { zapisz(Tr("   nie udało się: ") + opis + " – " + ex.Message); } }
             var lok = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var zywe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })   // także programy zainstalowane dla całego komputera
-            using (var u = hive.OpenSubKey(Uninst))
-                foreach (var kn in u?.GetSubKeyNames() ?? new string[0]) using (var k = u.OpenSubKey(kn)) if ((k?.GetValue("DisplayName") as string ?? "").StartsWith("Velivo") && k.GetValue("InstallLocation") is string il) zywe.Add(il.TrimEnd('\\'));
+            var zywe = Zywe();
             // foldery programów bez wpisu deinstalacji (stare nazwy też); folder „Dane” w środku nigdy
             var progs = Path.Combine(lok, "Programs");
             if (Directory.Exists(progs))

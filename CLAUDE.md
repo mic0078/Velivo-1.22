@@ -237,7 +237,7 @@ Priorytet: najpierw jakość istniejącego kodu, potem optymalizacja; nie zwięk
 
 * 2026-12-22: ⌨ KLAWIATURA TO OSOBNY MODUŁ (właściciel): Przeglądarka, Odtwarzacz i Serwer filmów bez klawiatury ekranowej, jej ustawienia i słowników (`Wariant.MaKlawiature` = pełne Velivo i Velivo Klawiatura); zna się z resztą przez wspólny plik nauki `Dane\klawiatura-slowa.bin` – program, który prowadzi sieć (Przeglądarka / Odtwarzacz), dopisuje tam naukę z telefonu (`ReceiveKbSync`), Klawiatura dołącza ją przy swoim zapisie. Na sprzęcie niesprawdzone.
 
-* 2026-12-22: 🔧 „Napraw Velivo” (`velivo-centrum/Naprawa.cs`, `--napraw`, skrót, menu Centrum i po instalacji Centrum; właściciel: „ma zrobić automatycznie i naprawić”): samo po otwarciu zamyka programy z `BezZamykania`, `Porzadki_`, uruchamia od nowa te, które działały; programy i dane zostają. Na Windows niesprawdzone.
+* 2026-12-22: 🔧 „Napraw Velivo” (`velivo-centrum/Naprawa.cs`, `--napraw`, skrót, menu Centrum i po instalacji Centrum; właściciel: „ma zrobić automatycznie i naprawić”): samo po otwarciu zamyka programy z `BezZamykania`, `Porzadki_`, uruchamia od nowa te, które działały; programy i dane zostają. Działające Centrum co 5 min samo sprząta program odinstalowany, a wciąż działający (`PilnujSierot`). Jedno polecenie bez klikania: `napraw-velivo.ps1` (buduje, instaluje po cichu, naprawia). Na Windows niesprawdzone.
 
 ## Na potem (pomysły właściciela)
 

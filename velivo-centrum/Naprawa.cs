@@ -14,6 +14,22 @@ namespace VelivoCentrum
     // zamyka programy, które potrafiły zostać w pamięci, usuwa resztki po odinstalowanych i uruchamia od nowa te, które działały. Programy i dane zostają.
     sealed partial class Centrum
     {
+        // 🤖 samo, w tle: program odinstalowany, a wciąż działający (właściciel 2026-12-22: „sam ma to naprawić”). Sprawdzenie co 5 min;
+        // sprzątanie dopiero, gdy widać go dwa razy z rzędu - w trakcie instalowania folder też chwilę nie ma wpisu. Zainstalowanych programów nie dotyka.
+        static Timer sieroty; static HashSet<string> byly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static void PilnujSierot() => sieroty = new Timer(_ =>
+        {
+            try
+            {
+                var progs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"); if (!Directory.Exists(progs)) return;
+                var zywe = Zywe();
+                var teraz = Directory.GetDirectories(progs, "Velivo*").Where(d => !zywe.Contains(d) && Directory.GetFiles(d, "Velivo*.exe").Any(f => BezZamykania.Contains(Path.GetFileNameWithoutExtension(f)) && Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f)).Length > 0)).ToList();
+                bool sprzataj = teraz.Any(byly.Contains); byly = new HashSet<string>(teraz, StringComparer.OrdinalIgnoreCase);
+                if (sprzataj) Porzadki_(t => { }, false);
+            }
+            catch (Exception) { }   // następna próba za 5 minut
+        }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
+
         internal void Napraw()
         {
             var w = new Window { Title = Tr("Napraw Velivo"), Width = 800, Height = 450, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = Bg, Foreground = Fg, ResizeMode = ResizeMode.CanMinimize };

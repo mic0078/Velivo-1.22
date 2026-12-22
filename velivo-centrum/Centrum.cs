@@ -263,7 +263,7 @@ namespace VelivoCentrum
         System.Windows.Forms.NotifyIcon tray;
         public void Start()
         {
-            BuildWin();
+            BuildWin(); PilnujSierot();
             tray = new System.Windows.Forms.NotifyIcon { Text = Tr("Velivo – wszystkie programy"), Visible = true };
             try { IkonyStanu(); tray.Icon = ikBaza; } catch (Exception) { }
             var tm = new System.Windows.Forms.ContextMenuStrip();

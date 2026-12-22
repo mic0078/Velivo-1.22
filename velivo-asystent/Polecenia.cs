@@ -24,11 +24,12 @@ namespace VelivoAsystent
             Mowa.Info += t => Dispatcher.BeginInvoke(new Action(() => { info = t; PokazStan(); }));
             Mowa.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
-            Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => Wykonaj(t, p)));
+            Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => { try { Wykonaj(t, p); } finally { DyktujKoniec(); } }));
+            DyktowanieStart();
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
-                odSlowa = true; System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();   // okno dopiero przy zrozumianym poleceniu - przypadkowe obudzenie nic nie wyskakuje
+                odSlowa = true; if (!Dyktuje) System.Media.SystemSounds.Asterisk.Play(); Mowa.Sluchaj();   // okno dopiero przy zrozumianym poleceniu - przypadkowe obudzenie nic nie wyskakuje
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             CzytajStart();
@@ -367,15 +368,15 @@ namespace VelivoAsystent
             {
                 var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
                 bool? en = Regex.IsMatch(x, "angiel|english|inglisz|engl") ? true : Regex.IsMatch(x, "polsk|polish|polisz") ? false : (bool?)null;
-                if (en == null) { if (++whisperProb < 3) Zapytaj(PytanieJezyk, "jezyk"); return true; }
+                if (en == null) { if (++probPytania < 3) Zapytaj(PytanieJezyk, "jezyk"); return true; }
                 JezykWybrany(en.Value); return true;
             }
-            if (p == "whisper")   // pierwsze uruchomienie: zgoda głosem (właściciel 2026-12-22: ktoś z kłopotem z rękami nie może musieć klikać)
+            if (p == "dyktowanie")   // pierwsze uruchomienie: zgoda głosem (właściciel 2026-12-22: ktoś z kłopotem z rękami nie może musieć klikać)
             {
                 var x = (" " + t + " " + pelny + " ").ToLowerInvariant();
-                if (x.Contains(" tak ") || x.Contains(" yes ")) WhisperTak();
-                else if (x.Contains(" nie ") || x.Contains(" no ")) WhisperNie();
-                else if (++whisperProb < 3) Zapytaj(T("Nie zrozumiałem. Powiedz: tak albo nie. Albo naciśnij Enter – tak, Esc – nie."), "whisper");
+                if (x.Contains(" tak ") || x.Contains(" yes ")) ZgodaDyktowania(true);
+                else if (x.Contains(" nie ") || x.Contains(" no ")) ZgodaDyktowania(false);
+                else if (++probPytania < 3) Zapytaj(T("Nie zrozumiałem. Powiedz: tak albo nie. Albo naciśnij Enter – tak, Esc – nie."), "dyktowanie");
                 return true;
             }
             if (string.IsNullOrWhiteSpace(pelny)) { Dymek(T("Nie usłyszałem odpowiedzi – powiedz polecenie jeszcze raz."), false, true); return true; }
@@ -392,26 +393,26 @@ namespace VelivoAsystent
             return true;
         }
 
-        // 🎙 Whisper przy pierwszym uruchomieniu: pytanie głosem, odpowiedź głosem (tak / nie) albo Enter / Esc - bez klikania; raz (whisper-pytano)
-        int whisperProb;
-        void PytajOWhisper()
+        // 🎙 zgoda na dyktowanie Windows (głos przez internet) przy pierwszym uruchomieniu: pytanie i odpowiedź głosem (tak / nie) albo Enter / Esc - bez klikania; raz
+        int probPytania;
+        void PytajODyktowanie()
         {
-            if (Rozumienie.Chce || Ust("whisper-pytano") != null) return;
+            if (Ust("dyktowanie") != null) return;
             var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             z.Tick += (s, e) =>
             {
                 if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return;   // słuchać odpowiedzi można dopiero z wczytanym modelem mowy
                 z.Stop(); Otworz();
-                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. To jednorazowo około 260 MB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
+                Zapytaj(T("Witaj! Czy mam słuchać przez dyktowanie Windows? Rozumie najlepiej, także niewyraźną mowę, ale Twój głos idzie wtedy przez internet do Microsoftu. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "dyktowanie");
             };
             z.Start();
         }
 
-        // 🌐 pierwsze uruchomienie: najpierw język (głosem, w obu językach naraz), potem pytanie o Whisper już w wybranym języku
+        // 🌐 pierwsze uruchomienie: najpierw język (głosem, w obu językach naraz), potem pytanie o dyktowanie już w wybranym języku
         const string PytanieJezyk = "Po polsku czy po angielsku? Powiedz: polski albo angielski. Polish or English? Say: Polish or English. (Enter – polski, Esc – English)";
         void PytajOJezyk()
         {
-            if (Ust("jezyk-pytano") != null) { PytajOWhisper(); return; }
+            if (Ust("jezyk-pytano") != null) { PytajODyktowanie(); return; }
             var start = DateTime.UtcNow; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             z.Tick += (s, e) => { if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return; z.Stop(); Otworz(); Zapytaj(PytanieJezyk, "jezyk"); };
             z.Start();
@@ -419,22 +420,15 @@ namespace VelivoAsystent
 
         void JezykWybrany(bool en)
         {
-            pytanie = null; whisperProb = 0; Ust("jezyk-pytano", "1");
-            if (en != En) ZmienJezyk();   // model mowy wczytuje się od nowa - pytanie o Whisper poczeka na niego
-            PytajOWhisper();
+            pytanie = null; probPytania = 0; Ust("jezyk-pytano", "1");
+            if (en != En) ZmienJezyk();   // model mowy wczytuje się od nowa - pytanie o dyktowanie poczeka na niego
+            PytajODyktowanie();
         }
 
-        void WhisperTak()
+        void ZgodaDyktowania(bool tak)
         {
-            pytanie = null; Ust("whisper", "1"); Ust("whisper-pytano", "1");
-            Dymek(T("Dobrze, pobieram lepsze rozumienie mowy. Do tego czasu działam jak dotąd."), false, true);
-            System.Threading.Tasks.Task.Run(() => Rozumienie.Laduj(x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); }))));
-        }
-
-        void WhisperNie()
-        {
-            pytanie = null; Ust("whisper", "0"); Ust("whisper-pytano", "1");
-            Dymek(T("Dobrze. Możesz to włączyć później w Ustawieniach."), false, true);
+            pytanie = null; Ust("dyktowanie", tak ? "1" : "0");
+            Dymek(tak ? T("Dobrze. Słucham teraz przez dyktowanie Windows.") : T("Dobrze. Słucham tylko na tym komputerze. Możesz to zmienić w Ustawieniach."), false, true);
         }
 
         // 🌐 adres z mowy: „onet kropka pl”, „wp”, „youtube” → strona; znane nazwy bez końcówki, inne – .pl

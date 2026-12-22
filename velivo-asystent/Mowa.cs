@@ -18,6 +18,8 @@ namespace VelivoAsystent
         internal static Stan Teraz { get; private set; } = Stan.Czeka;
         internal static bool WTle;   // nasłuch słowa „Velivo” w tle (ustawienie)
         internal static event Action<string, string> Uslyszal;   // polecenie (słowa poleceń) i pełny tekst (tytuł filmu, nazwa kanału); puste = nic nie zrozumiał
+        internal static event Action Zaczyna;   // otwarte słuchanie polecenia - pora na dyktowanie Windows
+        internal static Func<bool, Task<string>> Dyktowanie;   // tekst z dyktowania Windows (parametr: czy był głos)
         internal static event Action<string> Czesciowo;   // to, co słyszy w trakcie
         internal static event Action Obudzony;   // wykryto „Velivo”
         internal static event Action<float[][]> Nagranie;   // nauka: jedno nagranie słowa (null = za krótkie / za długie)
@@ -41,7 +43,7 @@ namespace VelivoAsystent
         {
             Slowo.Wczytaj();
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
-            Task.Run(async () => { UsunStaryModel(); await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); });
+            Task.Run(async () => { UsunStareModele(); await Laduj(); });
         }
 
         internal static void UstawWTle(bool on)
@@ -101,10 +103,10 @@ namespace VelivoAsystent
             finally { modelLaduje = false; }
         }
 
-        // model „rozumienie zdań” (Qwen, 2 GB) z wersji 22.12 nie jest używany - zwolnione miejsce na dysku
-        static void UsunStaryModel()
+        // modele z wersji 22.12 (Qwen 2 GB, Whisper 260 MB) nie są używane - zwolnione miejsce na dysku
+        static void UsunStareModele()
         {
-            foreach (var n in new[] { "mysl-qwen2.5-3b-q4.gguf", "mysl-qwen2.5-3b-q4.gguf.part" })
+            foreach (var n in new[] { "mysl-qwen2.5-3b-q4.gguf", "mysl-qwen2.5-3b-q4.gguf.part", "whisper-small-q8.bin", "whisper-small-q8.bin.part" })
                 try { var p = Path.Combine(Folder, n); if (File.Exists(p)) { File.Delete(p); Dziennik("usunięty stary model: " + n); } } catch (Exception ex) { Dziennik("stary model: " + ex.Message); }
         }
 
@@ -142,11 +144,18 @@ namespace VelivoAsystent
                 rec?.Dispose(); recPelny?.Dispose(); zebrane = ""; zebranePelne = ""; sluch.Clear();
                 recPelny = new VoskRecognizer(model, Slowo.Hz);   // pełny słownik - tytuły i nazwy kanałów spoza słów poleceń
                 rec = new VoskRecognizer(model, Slowo.Hz, "[\"" + string.Join("\", \"", Jezyk.En ? SlowaEn : SlowaPl) + "\", \"[unk]\"]");   // każde słowo osobno - dowolna kolejność
-                koniecSluchania = DateTime.UtcNow.AddSeconds(7); mowil = false; ostatniGlos = DateTime.UtcNow;
+                koniecCiszy = 1.2; koniecSluchania = DateTime.UtcNow.AddSeconds(7); mowil = false; ostatniGlos = DateTime.UtcNow;
                 Teraz = Stan.Slucha;
             }
-            Mikrofon(); Zmiana?.Invoke();
+            Mikrofon(); Zmiana?.Invoke(); Zaczyna?.Invoke();
         }
+
+        static double koniecCiszy = 1.2;   // tyle ciszy kończy polecenie; przy dyktowaniu dłużej - krótka przerwa w zdaniu go nie urywa
+        // Windows dopisał słowo - mowa trwa, nawet gdy głos jest cichy (z kanapy)
+        internal static void Slyszy() { lock (blok) { mowil = true; ostatniGlos = DateTime.UtcNow; if (koniecSluchania < DateTime.UtcNow.AddSeconds(3)) koniecSluchania = DateTime.UtcNow.AddSeconds(3); } }
+
+        // Windows potrzebuje sekundy na włączenie dyktowania - czas na polecenie liczony od sygnału, nie od „Velivo”
+        internal static void OdNowa() { lock (blok) { if (Teraz != Stan.Slucha) return; koniecCiszy = 1.8; koniecSluchania = DateTime.UtcNow.AddSeconds(8); mowil = false; ostatniGlos = DateTime.UtcNow; } }
 
         internal static void NowyJezyk()
         {
@@ -225,7 +234,7 @@ namespace VelivoAsystent
         // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
         static void Polecenie(byte[] b, int n, short[] p)
         {
-            string tekst = null, pelny = null; bool koniec = false, mojeNagranie = false; short[] gl = null;
+            string tekst = null, pelny = null; bool koniec = false; short[] gl = null;
             lock (blok)
             {
                 if (rec == null) return;
@@ -235,32 +244,30 @@ namespace VelivoAsystent
                 if (rec.AcceptWaveform(b, n)) zebrane = (zebrane + " " + Tekst(rec.Result())).Trim();
                 if (recPelny.AcceptWaveform(b, n)) zebranePelne = (zebranePelne + " " + Tekst(recPelny.Result())).Trim();
                 else { var cz = (zebranePelne + " " + Tekst(recPelny.PartialResult(), "partial")).Trim(); if (cz.Length > 0) Czesciowo?.Invoke(cz); }
-                if (DateTime.UtcNow > koniecSluchania || (mowil && (DateTime.UtcNow - ostatniGlos).TotalSeconds > 1.2))
+                if (DateTime.UtcNow > koniecSluchania || (mowil && (DateTime.UtcNow - ostatniGlos).TotalSeconds > koniecCiszy))
                 {
                     tekst = (zebrane + " " + Tekst(rec.FinalResult())).Trim(); pelny = (zebranePelne + " " + Tekst(recPelny.FinalResult())).Trim(); koniec = true;
                     rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
                     gl = Glos(sluch.ToArray()); sluch.Clear();
                     OstatnieCechy = null;
-                    if (gl == null || pelny.Length == 0 && Slowo.Ton(gl) < 0.2) { Dziennik("polecenie: cisza"); gl = null; tekst = pelny = ""; }   // cisza albo szmer - Whisper zmyślał z niej zdania („Podfrugowal dalszy”)
+                    if (gl == null || pelny.Length == 0 && Slowo.Ton(gl) < 0.2) { Dziennik("polecenie: cisza"); gl = null; tekst = pelny = ""; }   // cisza albo szmer
                     if (gl != null && Slowo.Cechy(gl) is float[][] c)   // 🎙 najpierw Twoje nagrania poleceń (każda wymowa), potem model mowy
                     {
                         OstatnieCechy = c;
                         var k = Slowo.Rozpoznaj(c, out double d);
                         Dziennik("polecenie: " + (k ?? "–") + (k != null ? " (" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " progu)" : "") + ", model mowy: „" + tekst + "”");
-                        if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; mojeNagranie = true; }
+                        if (k != null) { var w = Slowo.Polecenia[k]; w.Douczy(c, d * w.Prog); tekst = Array.Find(Slowo.Lista, x => x.Klucz == k).Tekst; }
                     }
                 }
             }
             if (!koniec) return;
             Mikrofon(); Zmiana?.Invoke();
-            if (gl == null || !Rozumienie.Gotowy) { Uslyszal?.Invoke(tekst, pelny); return; }
-            // Whisper: całe zdanie - tytuł, strona, imię; Twoje nagranie polecenia ma pierwszeństwo przed słowem polecenia
-            Czesciowo?.Invoke("…");
+            if (Dyktowanie == null) { Uslyszal?.Invoke(tekst, pelny); return; }
+            // dyktowanie Windows: całe zdanie - ma pierwszeństwo; puste (bez zgody, bez internetu) = to, co usłyszał model na komputerze
             Task.Run(async () =>
             {
-                string w = null; try { w = await Rozumienie.Tekst(gl).ConfigureAwait(false); } catch (Exception ex) { Dziennik("whisper: " + ex.Message); }
-                Dziennik("whisper: „" + w + "”");
-                if (!string.IsNullOrWhiteSpace(w)) { pelny = w; if (!mojeNagranie) tekst = w; }
+                string w = null; try { w = await Dyktowanie(gl != null).ConfigureAwait(false); } catch (Exception ex) { Dziennik("dyktowanie: " + ex.Message); }
+                if (!string.IsNullOrWhiteSpace(w)) tekst = pelny = w;
                 Uslyszal?.Invoke(tekst, pelny);
             });
         }

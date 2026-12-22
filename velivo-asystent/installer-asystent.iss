@@ -38,19 +38,17 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 pl.Auto=Uruchamiaj z Windows (ikona przy zegarze)
 en.Auto=Start with Windows (tray icon)
-pl.Whisper=Lepsze rozumienie mowy – całe zdania i niewyraźna wymowa (Whisper, na tym komputerze, bez internetu; pobiera raz ok. 260 MB)
-en.Whisper=Better speech understanding – whole sentences and unclear speech (Whisper, on this computer, offline; downloads about 260 MB once)
 pl.RunApp=Otwórz Velivo Asystent
 en.RunApp=Open Velivo Assistant
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Auto}"
-Name: "whisper"; Description: "{cm:Whisper}"
 
-; biblioteki nieużywanego modelu AI z wersji 22.12.2026
+; biblioteki nieużywanych modeli (Qwen, Whisper) z wersji 22.12.2026
 [InstallDelete]
-Type: filesandordirs; Name: "{app}\runtimes\win-x64\native"
+Type: filesandordirs; Name: "{app}\runtimes"
 Type: files; Name: "{app}\LLamaSharp.dll"
+Type: files; Name: "{app}\Whisper.net.dll"
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -62,8 +60,6 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\VelivoAsystent.exe"
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
 Root: HKCU; Subkey: "Software\Velivo\Asystent"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Velivo\Asystent"; ValueType: string; ValueName: "whisper"; ValueData: "1"; Tasks: whisper
-Root: HKCU; Subkey: "Software\Velivo\Asystent"; ValueType: string; ValueName: "whisper"; ValueData: "0"; Tasks: not whisper
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoAsystent"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoAsystent.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoAsystent"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VelivoAsystent"; ValueData: """{app}\VelivoAsystent.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue

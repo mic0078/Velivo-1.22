@@ -1,0 +1,126 @@
+==== POLISH (Poland) ====
+
+[Description]
+Masz dość straconych zapisów gier? Żaden problem! 🎮
+
+Setki godzin grania, a potem awaria dysku, nowy komputer albo reinstalacja Windows – i zaczynasz od zera? Nie z Velivo Save Vault. Program pilnuje Twoich zapisów, gdy Ty po prostu grasz, a potem jednym kliknięciem oddaje postęp grom.
+
+Gra zapisała? Kopia już jest:
+• Program sam znajduje zapisy gier na tym komputerze, także w nietypowych miejscach. Ty wybierasz, które ma chronić – bez Twojej zgody niczego nie kopiuje.
+• Po każdym zapisie w grze kopia robi się sama, w tle. Podczas gry na pełnym ekranie nie przeszkadza.
+• Zepsuty zapis albo zła decyzja w grze? Program trzyma także starsze wersje – cofasz się do wcześniejszej.
+
+Po reinstalacji Windows grasz dalej:
+• Trzymaj kopie na innym dysku. Po reinstalacji systemu instalujesz program, wskazujesz folder kopii i zapisy wracają na swoje miejsca.
+• Nowszego postępu nigdy nie nadpisuje bez pytania.
+• Możesz mieć drugą kopię w innym miejscu i spakować wszystko do jednego pliku ZIP.
+
+Nie tylko gry: możesz dodać własne ważne foldery, np. z projektami.
+
+Prosto i pod kontrolą:
+• Widzisz postęp kopiowania. Przerwij, wznów albo zatrzymaj, kiedy chcesz.
+• Ikona przy zegarze ze wszystkim, co potrzebne pod ręką.
+• Program zajmuje niewiele miejsca i nie wymaga konta.
+
+Prywatność: kopie są tylko tam, gdzie sam wskażesz. Bez chmury, bez konta, bez reklam, bez zbierania danych.
+
+Warto wiedzieć: kopia chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system.
+
+Język: polski i angielski – program wybiera go sam według języka Windows.
+
+O AUTORZE
+Programy Velivo tworzę sam – Velivo Labs - MichAel. Każdy z nich to narzędzie, którego sam używam na co dzień.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+Pierwsza wersja w Microsoft Store.
+
+[Product features - każda linia osobno]
+Sam znajduje zapisy gier, także w nietypowych miejscach
+Kopia sama po każdym zapisie w grze
+Zapisy wracają po reinstalacji Windows (kopie na innym dysku)
+Starsze wersje zapisów – cofniesz zepsuty zapis
+Ty wybierasz, co kopiować – nic bez zgody
+Nie przeszkadza podczas gry na pełnym ekranie
+Druga kopia w innym miejscu i eksport do ZIP
+Własne foldery, np. z projektami
+Bez konta, bez chmury, bez reklam
+
+[Short description]
+Masz dość straconych zapisów gier? Żaden problem! Save Vault pilnuje ich za Ciebie i oddaje Twój postęp – nawet po reinstalacji Windows.
+
+[Search terms - każda linia osobno]
+zapisy gier
+kopia zapisów
+save gry
+kopia zapasowa gier
+stan gry
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+Tired of losing your game saves? No problem! 🎮
+
+Hundreds of hours played, then a dead drive, a new PC or a Windows reinstall – and you start from zero? Not with Velivo Save Vault. It watches over your saves while you simply play, then gives your progress back to your games with one click.
+
+The game saved? The backup is already there:
+• The app finds the game saves on this PC by itself, even in unusual places. You choose which ones to protect – nothing is copied without your consent.
+• After every save in the game, a backup is made by itself in the background. It stays out of the way while you play full screen.
+• Corrupted save or a bad decision in the game? Older versions are kept too – go back to an earlier one.
+
+Reinstalled Windows? Keep playing:
+• Keep the backups on another drive. After reinstalling, install the app, point it to the backup folder and your saves go back where they belong.
+• It never overwrites newer progress without asking.
+• Keep a second copy elsewhere and pack everything into a single ZIP file.
+
+Not just games: add your own important folders, such as projects.
+
+Simple and under control:
+• See the backup progress. Pause, resume or stop whenever you want.
+• A tray icon with everything you need at hand.
+• The app is small and needs no account.
+
+Privacy: backups are only where you choose. No cloud, no account, no ads, no data collection.
+
+Good to know: a backup protects you from a dead drive or a reinstall only if it is on a different drive than Windows.
+
+Language: English and Polish – chosen automatically from your Windows language.
+
+ABOUT THE AUTHOR
+I build the Velivo apps myself – Velivo Labs - MichAel. Every one of them is a tool I use every day.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+First version in the Microsoft Store.
+
+[Product features - one per line]
+Finds game saves by itself, even in unusual places
+Automatic backup after every save in the game
+Saves return after a Windows reinstall (backups on another drive)
+Older versions of saves – undo a corrupted save
+You choose what to back up – nothing without your consent
+Stays out of the way in full-screen games
+Second copy elsewhere and export to ZIP
+Your own folders, such as projects
+No account, no cloud, no ads
+
+[Short description]
+Tired of losing your game saves? No problem! Save Vault watches over them for you and gives your progress back – even after reinstalling Windows.
+
+[Search terms - one each]
+game saves
+save backup
+game backup
+save manager
+restore saves
+
+
+==== Submission options → Notes for certification ====
+Velivo Save Vault is a desktop (WPF, .NET Framework 4.8) app that backs up and restores the saved games of other installed games. No account, no network connection of its own.
+runFullTrust: classic desktop app.
+unvirtualizedResources (file system write virtualization disabled): this is the core function of the app. Most games keep their saves in %APPDATA%, %LOCALAPPDATA% and LocalLow. Restoring a save means writing it back to the game's own folder there. With virtualization on, restored files would land in this package's private storage, the game would not see them, and the user would lose progress while the app reports success. The app writes there only when the user clicks Restore and only to the folder the save came from.
+Testing: start the app, choose the backup folder, select the found games and confirm. To test without games, create the folder %USERPROFILE%\Saved Games\Test Game with any file, select it in the list, change the file and see the new backup; delete the file and use Restore.
+Privacy policy: text in polityka-prywatnosci.txt.

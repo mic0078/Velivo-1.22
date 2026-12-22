@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pakiet MSIX do Microsoft Store: Velivo Save Vault. Wartości w nawiasach klamrowych wpisuje zbuduj-sklep.ps1 (tożsamość z Partner Center → Product identity). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop desktop6 rescap">
+  <Identity Name="{NAZWA}" Publisher="{WYDAWCA}" Version="{WERSJA}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Velivo Save Vault</DisplayName>
+    <PublisherDisplayName>{NAZWA_WYDAWCY}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- bez tego Windows zapisywałby przywracane zapisy gier do prywatnego folderu paczki - gra by ich nie zobaczyła (wymaga unvirtualizedResources i Windows 10 2004) -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pl-PL" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="VelivoSaveVault" Executable="VelivoSaveVault.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Velivo Save Vault" Description="Backs up your game saves by itself and gives them back – even after reinstalling Windows" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- start z Windows (src/StartZWindows.cs: zadanie o tej samej nazwie co wpis Run w zwykłej instalacji) -->
+        <desktop:Extension Category="windows.startupTask" Executable="VelivoSaveVault.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="VelivoSaveVault" Enabled="true" DisplayName="Velivo Save Vault" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

@@ -22,6 +22,8 @@ velivo-kopia/bin/
 velivo-kopia/obj/
 velivo-savevault/bin/
 velivo-savevault/obj/
+velivo-ramdysk/bin/
+velivo-ramdysk/obj/
 velivo-firewall/bin/
 velivo-firewall/obj/
 velivo-schowek/bin/

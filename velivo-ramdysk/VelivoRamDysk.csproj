@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Gaming Machine – RAM-dysk: pamięć podręczna przeglądarek i pliki tymczasowe w pamięci RAM. Osobny program. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoRamDysk</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <Product>Velivo RAM-dysk</Product>
+    <AssemblyTitle>Velivo RAM-dysk</AssemblyTitle>
+    <RootNamespace>VelivoRamDysk</RootNamespace>
+    <ApplicationIcon>ramdysk.ico</ApplicationIcon>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- .NET Framework 4.8 jest w każdym Windows 10/11: program ma kilkadziesiąt KB zamiast 50 MB z dołączonym .NET -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="ramdysk.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
+    <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Compile Include="..\src\CentrumZasobnik.cs" Link="CentrumZasobnik.cs" />
+    <Compile Include="..\src\CiemneMenu.cs" Link="CiemneMenu.cs" />
+    <Compile Include="..\velivo-savevault\Kontrolki.cs" Link="Kontrolki.cs" />
+    <Compile Include="..\velivo-savevault\Pomoc.cs" Link="Pomoc.cs" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

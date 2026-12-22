@@ -13,20 +13,7 @@ namespace VelivoSaveVault
     sealed partial class Okno
     {
         T1 WOknie<T1>(Func<T1> f) => watek.CheckAccess() ? f() : watek.Invoke(f);
-        // przyciski: (napis, wynik, główny, usuwa); zamknięcie okna = wynik 0
-        int Okienko(string tytul, FrameworkElement tresc, double szer, double wys, params (string t, int w, bool gl, bool us)[] b)
-        {
-            int wynik = 0; bool widac = win.IsVisible;
-            var o = new Window { Title = Nazwa, Icon = win.Icon, Width = Math.Min(szer, SystemParameters.WorkArea.Width - 20), Height = Math.Min(wys, SystemParameters.WorkArea.Height - 20), ResizeMode = ResizeMode.NoResize, ShowInTaskbar = !widac, Topmost = !widac, Background = Win, WindowStartupLocation = widac ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen };
-            if (widac) o.Owner = win.OwnedWindows.OfType<Window>().LastOrDefault(x => x.IsVisible) ?? win;
-            var g = Siatka(62, -1, 70); g.Width = szer - 16; g.Height = wys - 39; var ty = Linijka(tytul, 20, Fg, FontWeights.SemiBold); ty.Margin = new Thickness(24, 0, 24, 0); ty.VerticalAlignment = VerticalAlignment.Center; Dodaj(g, ty, 0);
-            var k = Karta(tresc); k.Margin = new Thickness(24, 0, 24, 0); Dodaj(g, k, 1);
-            var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-            foreach (var x in b) { var y = x; var bt = Btn(y.t, () => { wynik = y.w; o.Close(); }, false, y.gl, y.us); bt.IsDefault = y.gl; bt.IsCancel = y.w == 0; r.Children.Add(bt); } Dodaj(g, r, 2);
-            o.Content = new Viewbox { Stretch = Stretch.Uniform, Child = g }; o.ShowDialog(); return wynik;
-        }
-        static TextBlock Tekst(string t) { var x = T(t, 15); x.VerticalAlignment = VerticalAlignment.Center; return x; }
-        static double Wysokosc(string t) => Math.Min(520, 200 + 21 * t.Split('\n').Sum(x => 1 + x.Length / 68));
+        int Okienko(string tytul, FrameworkElement tresc, double szer, double wys, params (string t, int w, bool gl, bool us)[] b) => K.Okienko(win, Nazwa, tytul, tresc, szer, wys, b);
         // komunikat nie zatrzymuje pracy w tle
         public void Komunikat(string tytul, string tekst) { tekst = tekst.Trim('\n'); if (!watek.CheckAccess()) { watek.BeginInvoke(new Action(() => Komunikat(tytul, tekst))); return; } Okienko(tytul, Przewijane(Tekst(tekst)), 620, Wysokosc(tekst), ("OK", 0, true, false)); }
         bool Zapytaj(string tytul, string tekst, string tak, bool usuwa = false) => Okienko(tytul, Przewijane(Tekst(tekst)), 620, Wysokosc(tekst), (Tr("Anuluj"), 0, false, false), (tak, 1, !usuwa, usuwa)) == 1;

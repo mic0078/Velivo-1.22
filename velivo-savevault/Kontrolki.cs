@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace VelivoSaveVault
@@ -80,5 +82,39 @@ namespace VelivoSaveVault
         internal static ScrollViewer Przewijane(UIElement e) { var sv = new ScrollViewer { Content = e, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; sv.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), Pasek()); return sv; }
         internal static Grid Siatka(params double[] wys) { var g = new Grid(); foreach (var h in wys) g.RowDefinitions.Add(new RowDefinition { Height = h < 0 ? new GridLength(-h, GridUnitType.Star) : new GridLength(h) }); return g; }
         internal static void Dodaj(Grid g, UIElement e, int rzad, int kol = 0) { Grid.SetRow(e, rzad); Grid.SetColumn(e, kol); g.Children.Add(e); }
+
+        // układ okien i pytań - wspólne dla programów Velivo Gaming Machine
+        internal static readonly System.Globalization.CultureInfo Kult = System.Globalization.CultureInfo.GetCultureInfo(En ? "en-GB" : "pl-PL");
+        internal static StackPanel Dwa(string gora, string dol, double size = 15, Thickness? m = null, Brush kolor = null) { var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = m ?? new Thickness() }; sp.Children.Add(Linijka(gora, size, kolor ?? Fg, FontWeights.SemiBold)); var d = Linijka(dol, 12.5, Dim); d.ToolTip = dol; sp.Children.Add(d); return sp; }
+        internal static Border Kolo(string ikona, Brush kolor, double d = 32) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = kolor, Child = Ikona(ikona, d * 0.58), VerticalAlignment = VerticalAlignment.Center };
+        internal static Button Maly(string t, Action a, bool glowny = false) { var b = Btn(t, a, false, glowny); b.VerticalAlignment = VerticalAlignment.Center; ((TextBlock)b.Content).FontSize = 13; return b; }
+        internal static Grid Kolumny(params UIElement[] el) { var g = new Grid { Margin = new Thickness(18, 0, 18, 0) }; for (int i = 0; i < el.Length; i++) { if (i > 0) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); g.ColumnDefinitions.Add(new ColumnDefinition()); Dodaj(g, el[i], 0, i * 2); } return g; }
+        internal static DockPanel Stopka() => new DockPanel { Margin = new Thickness(18, 0, 18, 8) };
+        internal static T1 WPrawo<T1>(T1 e) where T1 : FrameworkElement { DockPanel.SetDock(e, Dock.Right); e.VerticalAlignment = VerticalAlignment.Center; return e; }
+        internal static string Mb(long b) => b < 100L << 10 ? "< " + 0.1.ToString(Kult) + " MB" : b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", Kult) + " GB" : (b / 1048576.0).ToString(b < 10L << 20 ? "0.0" : "0", Kult) + " MB";
+        internal static void Napis(TextBlock t, string s) { t.Text = s; t.ToolTip = s; }
+        internal static void Zaznacz(CheckBox c, bool on) { if (c.IsChecked == on) return; c.IsChecked = on; }
+        internal static RadioButton Kropka(string grupa, string t, string o, Action a)
+        {
+            var kr = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Brushes.White }; var k = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 10, 0), Child = kr, VerticalAlignment = VerticalAlignment.Center };
+            var d = new DockPanel(); d.Children.Add(k); if (o == null) { var x = T(t, 14.5); x.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(x); } else { var x = Dwa(t, o, 14.5); ((TextBlock)x.Children[0]).FontWeight = FontWeights.Normal; ((TextBlock)x.Children[1]).TextWrapping = TextWrapping.Wrap; d.Children.Add(x); }
+            var r = new RadioButton { Content = d, GroupName = grupa, Cursor = Cursors.Hand, MinHeight = 28, Margin = new Thickness(0, 2, 0, 0), Template = Szablon(typeof(RadioButton), Brushes.Transparent, Brushes.Transparent, Najechane, 8, new Thickness(4, 1, 4, 1), HorizontalAlignment.Stretch) };
+            void Rys() { bool on = r.IsChecked == true; kr.Visibility = on ? Visibility.Visible : Visibility.Hidden; k.Background = on ? B(0x0E, 0x9F, 0xB5) : Brushes.Transparent; k.BorderBrush = on ? Turkus : B(0x8F, 0x9A, 0xC4); }
+            r.Checked += (s, e) => { Rys(); a?.Invoke(); }; r.Unchecked += (s, e) => Rys(); Rys(); return r;
+        }
+        // przyciski: (napis, wynik, główny, usuwa); zamknięcie okna = wynik 0
+        internal static int Okienko(Window win, string nazwa, string tytul, FrameworkElement tresc, double szer, double wys, params (string t, int w, bool gl, bool us)[] b)
+        {
+            int wynik = 0; bool widac = win.IsVisible;
+            var o = new Window { Title = nazwa, Icon = win.Icon, Width = Math.Min(szer, SystemParameters.WorkArea.Width - 20), Height = Math.Min(wys, SystemParameters.WorkArea.Height - 20), ResizeMode = ResizeMode.NoResize, ShowInTaskbar = !widac, Topmost = !widac, Background = Win, WindowStartupLocation = widac ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen };
+            if (widac) o.Owner = win.OwnedWindows.OfType<Window>().LastOrDefault(x => x.IsVisible) ?? win;
+            var g = Siatka(62, -1, 70); g.Width = szer - 16; g.Height = wys - 39; var ty = Linijka(tytul, 20, Fg, FontWeights.SemiBold); ty.Margin = new Thickness(24, 0, 24, 0); ty.VerticalAlignment = VerticalAlignment.Center; Dodaj(g, ty, 0);
+            var k = Karta(tresc); k.Margin = new Thickness(24, 0, 24, 0); Dodaj(g, k, 1);
+            var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            foreach (var x in b) { var y = x; var bt = Btn(y.t, () => { wynik = y.w; o.Close(); }, false, y.gl, y.us); bt.IsDefault = y.gl; bt.IsCancel = y.w == 0; r.Children.Add(bt); } Dodaj(g, r, 2);
+            o.Content = new Viewbox { Stretch = Stretch.Uniform, Child = g }; o.ShowDialog(); return wynik;
+        }
+        internal static TextBlock Tekst(string t) { var x = T(t, 15); x.VerticalAlignment = VerticalAlignment.Center; return x; }
+        internal static double Wysokosc(string t) => Math.Min(520, 200 + 21 * t.Split('\n').Sum(x => 1 + x.Length / 68));
     }
 }

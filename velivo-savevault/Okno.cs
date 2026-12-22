@@ -23,7 +23,7 @@ namespace VelivoSaveVault
             {
                 if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\Velivo.SaveVault.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie (skrót) - pokaż okno działającego
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(); bool ukryte = args.Contains("--zasobnik") && StartZWindows.Zminimalizowany(Okno.Pid);
+                var o = new Okno(); bool ukryte = (args.Contains("--zasobnik") || StartZWindows.ZAutostartu()) && StartZWindows.Zminimalizowany(Okno.Pid);
                 app.Startup += (s, e) => o.Start(ukryte);
                 app.Run();
             }
@@ -38,7 +38,6 @@ namespace VelivoSaveVault
             IkLog = "M5,4 H19 V20 H5 Z M8,8 H16 M8,12 H16 M8,16 H13", IkFolder = "M3,6 H9 L11,8 H21 V19 H3 Z", IkOko = "M2,12 C5,7 8,5 12,5 C16,5 19,7 22,12 C19,17 16,19 12,19 C8,19 5,17 2,12 Z M12,9 A3,3 0 1 1 12,15 A3,3 0 1 1 12,9", IkZegar = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M12,7 V12 L15.5,14",
             IkKosz = "M5,7 H19 M9,7 V4 H15 V7 M7,7 L8,20 H16 L17,7", IkTarcza = "M12,3 L20,6 V12 C20,17 16.5,20 12,21 C7.5,20 4,17 4,12 V6 Z M8.5,12 L11,14.5 L15.500,9.5", IkPc = "M3,5 H21 V16 H3 Z M9,20 H15 M12,16 V20", IkZip = "M5,4 H19 V20 H5 Z M12,4 V7 M12,9 V11 M12,13 V16";
         static readonly Brush[] Kolory = { B(0xB4, 0x53, 0x09), B(0xA1, 0x62, 0x07), B(0x15, 0x80, 0x3D), B(0x03, 0x69, 0xA1), B(0x7C, 0x3A, 0xED), B(0xB4, 0x45, 0x7A), B(0x0E, 0x74, 0x90) };
-        static readonly System.Globalization.CultureInfo Kult = System.Globalization.CultureInfo.GetCultureInfo(En ? "en-GB" : "pl-PL");
 
         readonly Silnik silnik; Window win; System.Windows.Forms.NotifyIcon tray; Dispatcher watek;
         public Okno() { silnik = new Silnik(this); }
@@ -89,14 +88,7 @@ namespace VelivoSaveVault
             b.Checked += (s, e) => { for (int i = 0; i < widoki.Count; i++) widoki[i].Visibility = stopki[i].Visibility = i == n ? Visibility.Visible : Visibility.Collapsed; po?.Invoke(); };
             w.Visibility = stopka.Visibility = Visibility.Collapsed; widoki.Add(w); stopki.Add(stopka); zakladki.Add(b); tabs.Children.Add(b); Dodaj(g, w, 1); Dodaj(g, stopka, 2);
         }
-        static StackPanel Dwa(string gora, string dol, double size = 15, Thickness? m = null, Brush kolor = null) { var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = m ?? new Thickness() }; sp.Children.Add(Linijka(gora, size, kolor ?? Fg, FontWeights.SemiBold)); var d = Linijka(dol, 12.5, Dim); d.ToolTip = dol; sp.Children.Add(d); return sp; }
-        static Border Kolo(string ikona, Brush kolor, double d = 32) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = kolor, Child = Ikona(ikona, d * 0.58), VerticalAlignment = VerticalAlignment.Center };
-        static Button Maly(string t, Action a, bool glowny = false) { var b = Btn(t, a, false, glowny); b.VerticalAlignment = VerticalAlignment.Center; ((TextBlock)b.Content).FontSize = 13; return b; }
-        static Grid Kolumny(params UIElement[] el) { var g = new Grid { Margin = new Thickness(18, 0, 18, 0) }; for (int i = 0; i < el.Length; i++) { if (i > 0) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); g.ColumnDefinitions.Add(new ColumnDefinition()); Dodaj(g, el[i], 0, i * 2); } return g; }
-        static DockPanel Stopka() => new DockPanel { Margin = new Thickness(18, 0, 18, 8) };
-        static T1 WPrawo<T1>(T1 e) where T1 : FrameworkElement { DockPanel.SetDock(e, Dock.Right); e.VerticalAlignment = VerticalAlignment.Center; return e; }
         static string Kiedy(DateTime d) => d == DateTime.MinValue ? "" : (d.Date == DateTime.Today ? Tr("dziś ") : d.Date == DateTime.Today.AddDays(-1) ? Tr("wczoraj ") : d.ToString("d.MM.yyyy, ")) + d.ToString("H:mm");
-        static string Mb(long b) => b < 100L << 10 ? "< " + 0.1.ToString(Kult) + " MB" : b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", Kult) + " GB" : (b / 1048576.0).ToString(b < 10L << 20 ? "0.0" : "0", Kult) + " MB";
         static string TypNazwa(string t) => t == "work" ? Tr("praca") : t == "user" ? Tr("obserwowane") : Tr("gra");
 
         // ---------- 1. moje zapisy ----------
@@ -134,7 +126,6 @@ namespace VelivoSaveVault
             var o = WPrawo(Btn(Tr("Otwórz folder kopii"), () => Okna.Folder(silnik.VaultRoot))); o.Margin = new Thickness(0); d.Children.Add(o); d.Children.Add(WPrawo(Btn(Tr("Przywróć wszystko na miejsca…"), () => silnik.PrzywrocWszystko())));
             var t = T(Tr("Wybrane gry kopiują się same, gdy zapiszą postęp."), 13, Dim); t.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(t); return d;
         }
-        static void Napis(TextBlock t, string s) { t.Text = s; t.ToolTip = s; }
 
         // lista liczona poza wątkiem okna; liczy się tylko, gdy okno widać
         public void Odswiez()
@@ -321,15 +312,6 @@ namespace VelivoSaveVault
 
         // ---------- 3. ustawienia (działają od razu) ----------
         RadioButton[] rTryb, rUsun; CheckBox cMuzyka, cUsun, cPraca, cObs, cDruga, cZip, cWin, cMini; TextBlock tGry, tPraca, tObs, tDruga; Button bDruga; readonly List<Action> liczby = new List<Action>(); bool wczytuje;
-        static RadioButton Kropka(string grupa, string t, string o, Action a)
-        {
-            var kr = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Brushes.White }; var k = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 10, 0), Child = kr, VerticalAlignment = VerticalAlignment.Center };
-            var d = new DockPanel(); d.Children.Add(k); if (o == null) { var x = T(t, 14.5); x.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(x); } else { var x = Dwa(t, o, 14.5); ((TextBlock)x.Children[0]).FontWeight = FontWeights.Normal; ((TextBlock)x.Children[1]).TextWrapping = TextWrapping.Wrap; d.Children.Add(x); }
-            var r = new RadioButton { Content = d, GroupName = grupa, Cursor = Cursors.Hand, MinHeight = 28, Margin = new Thickness(0, 2, 0, 0), Template = Szablon(typeof(RadioButton), Brushes.Transparent, Brushes.Transparent, Najechane, 8, new Thickness(4, 1, 4, 1), HorizontalAlignment.Stretch) };
-            void Rys() { bool on = r.IsChecked == true; kr.Visibility = on ? Visibility.Visible : Visibility.Hidden; k.Background = on ? B(0x0E, 0x9F, 0xB5) : Brushes.Transparent; k.BorderBrush = on ? Turkus : B(0x8F, 0x9A, 0xC4); }
-            r.Checked += (s, e) => { Rys(); a?.Invoke(); }; r.Unchecked += (s, e) => Rys(); Rys(); return r;
-        }
-        static void Zaznacz(CheckBox c, bool on) { if (c.IsChecked == on) return; c.IsChecked = on; }
         UIElement WidokUstawienia()
         {
             StackPanel Sp(UIElement tyt, params UIElement[] e) { var s = new StackPanel(); s.Children.Add(tyt); foreach (var x in e) s.Children.Add(x); return s; }

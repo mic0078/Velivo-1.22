@@ -49,14 +49,22 @@ namespace VelivoSaveVault
             var ev = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Velivo.SaveVault.Pokaz");
             new Thread(() => { while (true) { ev.WaitOne(); watek.BeginInvoke(new Action(Pokaz)); } }) { IsBackground = true, Name = "pokaz" }.Start();
             var m = new System.Windows.Forms.ContextMenuStrip { Renderer = new CiemneMenu(), ShowImageMargin = true };
-            m.Items.Add(Tr("Otwórz"), null, (s, e) => Pokaz()); m.Items.Add(Tr("Skopiuj wszystko teraz"), null, (s, e) => silnik.KopiujWszystko()); m.Items.Add(Tr("Otwórz folder kopii"), null, (s, e) => Okna.Folder(silnik.VaultRoot));
-            m.Items.Add(new System.Windows.Forms.ToolStripSeparator()); m.Items.Add(Tr("Zakończ"), null, (s, e) => { silnik.Stop(); tray.Visible = false; Application.Current.Shutdown(); });
+            // szybki dostęp: stan słowami, kopia, przywracanie, zakładki okna, start z Windows
+            System.Windows.Forms.ToolStripMenuItem Poz(string t, Action a) { var x = new System.Windows.Forms.ToolStripMenuItem(t); x.Click += (o, e) => a(); m.Items.Add(x); return x; }
+            void Linia() => m.Items.Add(new System.Windows.Forms.ToolStripSeparator()); Action Zak(int n) => () => { Pokaz(); zakladki[n].IsChecked = true; };
+            var stanM = Poz("", () => { }); stanM.Enabled = false; Linia();
+            Poz(Tr("Otwórz"), Zak(0)); Poz(Tr("Skopiuj wszystko teraz"), silnik.KopiujWszystko); Poz(Tr("Przywróć wszystko na miejsca…"), silnik.PrzywrocWszystko); Poz(Tr("Otwórz folder kopii"), () => Okna.Folder(silnik.VaultRoot)); Linia();
+            Poz(Tr("Dodaj grę albo folder…"), Zak(1)); Poz(Tr("Ustawienia"), Zak(2)); Poz(Tr("Dziennik"), Zak(3)); Linia();
+            var mWin = Poz(Tr("Startuj z Windows"), () => { UstawStart(!StartZWindows.Wlaczony(Pid)); OdswiezUstawienia(); }); var mMini = Poz(Tr("Uruchamiaj zminimalizowany"), () => { StartZWindows.UstawZminimalizowany(Pid, !StartZWindows.Zminimalizowany(Pid)); OdswiezUstawienia(); }); Linia();
+            Poz(Tr("Zakończ"), () => { silnik.Stop(); tray.Visible = false; Application.Current.Shutdown(); });
+            m.Opening += (s, e) => { var p = silnik.Postep; stanM.Text = p != null ? PracaTekst(p) : Tr("Ostatnia kopia: ") + silnik.LastSync; mWin.Checked = StartZWindows.Wlaczony(Pid); mMini.Checked = StartZWindows.Zminimalizowany(Pid); mMini.Enabled = mWin.Checked; };
             tray = new System.Windows.Forms.NotifyIcon { Text = "Velivo Save Vault", ContextMenuStrip = m, Visible = true };
             try { tray.Icon = new System.Drawing.Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "savevault.ico")); } catch (Exception) { tray.Icon = System.Drawing.SystemIcons.Application; }
             tray.MouseClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Pokaz(); };
             CentrumZasobnik.Podlacz(tray);
             silnik.Start(); if (!ukryte) Pokaz();
         }
+        static void UstawStart(bool on) => StartZWindows.Ustaw(Pid, on ? "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --zasobnik" : null);
         void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); Odswiez(); }
 
         // ---------- okno 16:9, całość widoczna; większe okno = większe napisy ----------
@@ -92,14 +100,16 @@ namespace VelivoSaveVault
         static string TypNazwa(string t) => t == "work" ? Tr("praca") : t == "user" ? Tr("obserwowane") : Tr("gra");
 
         // ---------- 1. moje zapisy ----------
-        Border pasek, kolo; TextBlock stanT, stanD, szukajT; Button bStan; StackPanel gryRows, plikiRows; TextBox szukaj; readonly RadioButton[] filtry = new RadioButton[4]; string filtr = "";
+        Border pasek, kolo, tor, wypelnienie; volatile bool widac; public bool Widac => widac; readonly Dictionary<string, RadioButton> wiersze = new Dictionary<string, RadioButton>(StringComparer.OrdinalIgnoreCase); TextBlock stanT, stanD, szukajT; Button bStan; StackPanel gryRows, plikiRows; TextBox szukaj; readonly RadioButton[] filtry = new RadioButton[4]; string filtr = "";
         Border ikonaGry; TextBlock nazwaGry, opisGry; Panel czynnosci; Button bZazn, bCala, bInny, bTeraz, bUsun, bFolder;
         List<Pozycja> gry = new List<Pozycja>(); Pozycja wybrana; List<Plik> pliki = new List<Plik>(); readonly HashSet<string> zaznaczone = new HashSet<string>(StringComparer.OrdinalIgnoreCase); int odswN, plikN; bool policzone; Action stanCzyn;
         UIElement WidokGry()
         {
             stanT = Linijka(Tr("Szukam zapisów gier…"), 16, Fg, FontWeights.SemiBold); stanD = Linijka("", 12.5, Dim); var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) }; st.Children.Add(stanT); st.Children.Add(stanD);
+            wypelnienie = new Border { Background = Grad, CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left }; tor = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Line, Margin = new Thickness(0, 4, 0, 0), Child = wypelnienie, Visibility = Visibility.Collapsed }; st.Children.Add(tor);
+            var zeg = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) }; zeg.Tick += (s, e) => Ruch(); win.IsVisibleChanged += (s, e) => { widac = win.IsVisible; if (widac) zeg.Start(); else zeg.Stop(); };
             kolo = Kolo(IkTarcza, B(0x15, 0xA0, 0x6B)); bStan = WPrawo(Btn(Tr("Czego brakuje?"), () => stanCzyn())); bStan.Margin = new Thickness(0); var pd = new DockPanel(); pd.Children.Add(bStan); pd.Children.Add(kolo); pd.Children.Add(st);
-            pasek = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(15, 8, 15, 8), Margin = new Thickness(18, 0, 18, 12), Child = pd };
+            pasek = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(15, 1, 15, 2), Margin = new Thickness(18, 0, 18, 11), Child = pd };
             var lewa = Siatka(38, -1); var gora = new DockPanel { VerticalAlignment = VerticalAlignment.Top };
             szukaj = new TextBox { Width = 150, FontSize = 13.5, Foreground = Fg, CaretBrush = Fg, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center }; szukajT = T(Tr("Szukaj…"), 13.5, Dim); szukajT.IsHitTestVisible = false; szukajT.VerticalAlignment = VerticalAlignment.Center; szukajT.Margin = new Thickness(3, 0, 0, 0);
             var sg = new Grid(); sg.Children.Add(szukaj); sg.Children.Add(szukajT); szukaj.TextChanged += (s, e) => { szukajT.Visibility = szukaj.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden; RysujGry(); };
@@ -114,11 +124,11 @@ namespace VelivoSaveVault
             ((MenuItem)bFolder.ContextMenu.Items[0]).Visibility = Visibility.Collapsed; ((TextBlock)bFolder.Content).FontSize = 13;
             czynnosci = new WrapPanel { VerticalAlignment = VerticalAlignment.Bottom }; foreach (var b in new[] { bZazn, bCala, bInny, bTeraz, bFolder, bUsun }) { b.Margin = new Thickness(0, 6, 7, 0); czynnosci.Children.Add(b); } Dodaj(prawa, czynnosci, 3);
             var dwie = new Grid { Margin = new Thickness(18, 0, 18, 0) }; dwie.ColumnDefinitions.Add(new ColumnDefinition()); dwie.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); dwie.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(400) }); Dodaj(dwie, Karta(lewa), 0); Dodaj(dwie, Karta(prawa), 0, 2);
-            var g = Siatka(66, -1); Dodaj(g, pasek, 0); Dodaj(g, dwie, 1); PokazGre(); return g;
+            var g = Siatka(71, -1); Dodaj(g, pasek, 0); Dodaj(g, dwie, 1); PokazGre(); return g;
         }
         UIElement StopkaGry()
         {
-            var d = Stopka(); var b = Btn(Tr("Skopiuj wszystko teraz"), () => { Napis(stanD, Tr("Kopiuję…")); silnik.KopiujWszystko(); }, true, true); b.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(b);
+            var d = Stopka(); var b = Btn(Tr("Skopiuj wszystko teraz"), () => silnik.KopiujWszystko(), true, true); b.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(b);
             var o = WPrawo(Btn(Tr("Otwórz folder kopii"), () => Okna.Folder(silnik.VaultRoot))); o.Margin = new Thickness(0); d.Children.Add(o); d.Children.Add(WPrawo(Btn(Tr("Przywróć wszystko na miejsca…"), () => silnik.PrzywrocWszystko())));
             var t = T(Tr("Kopie robią się same, gdy gra zapisze postęp."), 13, Dim); t.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(t); return d;
         }
@@ -141,17 +151,40 @@ namespace VelivoSaveVault
         {
             if (gryRows == null) return; var typy = new[] { "", "game", "work", "user" }; var nazwy = new[] { Tr("Wszystko "), Tr("Gry "), Tr("Praca "), Tr("Obserwowane ") };
             for (int i = 0; i < 4; i++) ((TextBlock)filtry[i].Content).Text = nazwy[i] + gry.Count(x => i == 0 || x.Typ == typy[i]);
-            gryRows.Children.Clear(); var l = gry.Where(x => (filtr == "" || x.Typ == filtr) && x.Nazwa.IndexOf(szukaj.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+            wiersze.Clear(); gryRows.Children.Clear(); var l = gry.Where(x => (filtr == "" || x.Typ == filtr) && x.Nazwa.IndexOf(szukaj.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
             if (l.Count == 0) { var p = T(!policzone || (gry.Count == 0 && !silnik.Przeszukane) ? Tr("Szukam zapisów gier…") : gry.Count == 0 ? Tr("Nie znalazłem jeszcze żadnych zapisów. Dodaj grę w zakładce Dodaj.") : Tr("Nic tu nie pasuje."), 14, Dim); p.Margin = new Thickness(4, 10, 0, 0); gryRows.Children.Add(p); return; }
             foreach (var x in l)
             {
-                var p = x; var d = new DockPanel(); d.Children.Add(Literka(p, 36));
-                string s; Brush k; if (p.Plikow == 0) { s = Tr("czeka na kopię"); k = Warn; } else if (p.Czeka > 0) { s = Tr("do skopiowania: ") + p.Czeka; k = Warn; } else if (!p.Pilnowana) { s = Tr("tylko w kopii"); k = Dim; } else if (!p.JestZrodlo) { s = Tr("brak zapisów w grze"); k = Dim; } else { s = Tr("✓ kopia aktualna"); k = Ok; }
-                var st = WPrawo(T(s, 13.5, k)); st.Width = 145; st.TextAlignment = TextAlignment.Right; st.Margin = new Thickness(12, 0, 0, 0); d.Children.Add(st); if (p.Plikow > 0) d.Children.Add(WPrawo(T(Tr("wersje: ") + p.Wersji, 13.5, Dim)));
-                d.Children.Add(Dwa(p.Nazwa, TypNazwa(p.Typ) + (p.Plikow > 0 ? " · " + Kiedy(p.Ostatnia) + " · " + Mb(p.Rozmiar) : ""), 15, new Thickness(12, 0, 10, 0)));
-                var rb = new RadioButton { Content = d, GroupName = "gry", Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0), Height = 51, ToolTip = p.Zrodlo, Template = Szablon(typeof(RadioButton), Brushes.Transparent, Brushes.Transparent, Najechane, 10, new Thickness(10, 0, 10, 0), HorizontalAlignment.Stretch, Wybrane, Jasna) };
-                rb.IsChecked = p == wybrana; rb.Checked += (o, e) => { wybrana = p; zaznaczone.Clear(); PokazGre(); }; gryRows.Children.Add(rb);
+                var rb = new RadioButton { Content = Wiersz(x), GroupName = "gry", Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0), Height = 51, ToolTip = x.Zrodlo, Template = Szablon(typeof(RadioButton), Brushes.Transparent, Brushes.Transparent, Najechane, 10, new Thickness(10, 0, 10, 0), HorizontalAlignment.Stretch, Wybrane, Jasna) };
+                var baza = x.Baza; wiersze[baza] = rb; rb.IsChecked = x == wybrana; rb.Checked += (o, e) => { wybrana = gry.FirstOrDefault(y => y.Baza.Equals(baza, StringComparison.OrdinalIgnoreCase)); zaznaczone.Clear(); PokazGre(); }; gryRows.Children.Add(rb);
             }
+        }
+        static DockPanel Wiersz(Pozycja p)
+        {
+            var d = new DockPanel(); d.Children.Add(Literka(p, 36));
+            string s; Brush k; if (p.Plikow == 0) { s = Tr("czeka na kopię"); k = Warn; } else if (p.Czeka > 0) { s = Tr("do skopiowania: ") + p.Czeka; k = Warn; } else if (!p.Pilnowana) { s = Tr("tylko w kopii"); k = Dim; } else if (!p.JestZrodlo) { s = Tr("brak zapisów w grze"); k = Dim; } else { s = Tr("✓ kopia aktualna"); k = Ok; }
+            var st = WPrawo(T(s, 13.5, k)); st.Width = 145; st.TextAlignment = TextAlignment.Right; st.Margin = new Thickness(12, 0, 0, 0); d.Children.Add(st); if (p.Plikow > 0) d.Children.Add(WPrawo(T(Tr("wersje: ") + p.Wersji, 13.5, Dim)));
+            d.Children.Add(Dwa(p.Nazwa, TypNazwa(p.Typ) + (p.Plikow > 0 ? " · " + Kiedy(p.Ostatnia) + " · " + Mb(p.Rozmiar) : ""), 15, new Thickness(12, 0, 10, 0)));
+            return d;
+        }
+        static string PracaTekst(Silnik.Praca p) => p.Co + (p.Ile > 1 ? ": " + p.Nr + Tr(" z ") + p.Ile + " · " + (int)(100L * (p.Nr - 1) / p.Ile) + "%" : "…");
+        // postęp: czytany z silnika 5 razy na sekundę, tylko gdy widać okno; krótka praca (poniżej pół sekundy) nie miga
+        bool pokazujePrace; double faza;
+        void Ruch()
+        {
+            while (silnik.Gotowe.TryDequeue(out var g))
+            {
+                int i = gry.FindIndex(x => x.Baza.Equals(g.Baza, StringComparison.OrdinalIgnoreCase)); if (i < 0) continue; bool ta = wybrana == gry[i]; gry[i] = g;
+                if (wiersze.TryGetValue(g.Baza, out var rb)) rb.Content = Wiersz(g); if (ta) { wybrana = g; PokazGre(); }
+            }
+            var p = silnik.Postep; bool szuka = p == null && gry.Count == 0 && silnik.Szuka;
+            if (!szuka && (p == null || (DateTime.UtcNow - p.Od).TotalMilliseconds < 500)) { if (pokazujePrace) { pokazujePrace = false; tor.Visibility = Visibility.Collapsed; Stan(); } return; }
+            if (!pokazujePrace) { Stan(); pokazujePrace = true; tor.Visibility = Visibility.Visible; bStan.Visibility = Visibility.Collapsed; pasek.Background = VelivoTlo.K(0xB0, 0x0D, 0x3A, 0x55); pasek.BorderBrush = VelivoTlo.K(0x90, 0x2D, 0xD4, 0xE4); kolo.Background = B(0x0E, 0x9F, 0xB5); }
+            double w = tor.ActualWidth;
+            bool nieznane = szuka || p.Ile < 2; if (nieznane) { faza = (faza + 0.03) % 1; wypelnienie.Width = w * 0.2; wypelnienie.Margin = new Thickness(w * 0.8 * (1 - Math.Abs(2 * faza - 1)), 0, 0, 0); }
+            else { wypelnienie.Margin = new Thickness(0); wypelnienie.Width = w * Math.Max(0.01, (p.Nr - 1.0) / p.Ile); }
+            stanT.Text = szuka ? Tr("Szukam zapisów gier…") : PracaTekst(p);
+            Napis(stanD, szuka ? Tr("Za pierwszym razem trwa to chwilę.") : p.Nazwa + (p.Plik == null ? "" : " · " + p.Plik) + " · " + Tr("plików: ") + p.Plikow + " · " + Mb(p.Bajtow));
         }
         static Border Literka(Pozycja p, double d) { int h = 0; foreach (var c in p.Nazwa) h = (h * 31 + c) & 0xFFFF; var z = p.Nazwa.FirstOrDefault(char.IsLetterOrDigit); return new Border { Width = d, Height = d, CornerRadius = new CornerRadius(10), Background = Kolory[h % Kolory.Length], VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = z == 0 ? "•" : char.ToUpper(z).ToString(), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }; }
         void PokazGre()
@@ -192,7 +225,7 @@ namespace VelivoSaveVault
         public void Stan()
         {
             if (!watek.CheckAccess()) { watek.BeginInvoke(new Action(Stan)); return; }
-            if (pasek == null) return;
+            if (pasek == null || pokazujePrace) return;   // w trakcie pracy pasek pokazuje postęp
             string t, d; bool dobrze = false; string b = Tr("Czego brakuje?"); Action c = Braki;
             int czeka = gry.Count(x => x.Czeka > 0 || x.Plikow == 0);
             if (silnik.StaryDziala) { t = Tr("Kopie robi teraz stary Gaming Machine"); d = Tr("Wyłącz w nim moduł Save'y, a ten program przejmie kopie sam."); b = null; }
@@ -302,7 +335,7 @@ namespace VelivoSaveVault
         UIElement StopkaUstawienia()
         {
             var d = Stopka(); d.Children.Add(WPrawo(T(Tr("Zmiany działają od razu"), 13, Dim)));
-            cWin = Ptaszek(T(Tr("Startuj z Windows"), 15, Fg, FontWeights.SemiBold), false, on => { StartZWindows.Ustaw(Pid, on ? "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --zasobnik" : null); OdswiezUstawienia(); }); cMini = Ptaszek(T(Tr("Uruchamiaj zminimalizowany"), 15, Fg, FontWeights.SemiBold), true, on => StartZWindows.UstawZminimalizowany(Pid, on)); cMini.ToolTip = Tr("Przy starcie Windows program czeka przy zegarze, bez okna.");
+            cWin = Ptaszek(T(Tr("Startuj z Windows"), 15, Fg, FontWeights.SemiBold), false, on => { UstawStart(on); OdswiezUstawienia(); }); cMini = Ptaszek(T(Tr("Uruchamiaj zminimalizowany"), 15, Fg, FontWeights.SemiBold), true, on => StartZWindows.UstawZminimalizowany(Pid, on)); cMini.ToolTip = Tr("Przy starcie Windows program czeka przy zegarze, bez okna.");
             foreach (var c in new[] { cWin, cMini }) { c.Height = 32; c.Margin = new Thickness(0, 0, 18, 0); d.Children.Add(c); } d.LastChildFill = false; return d;
         }
         void OdswiezUstawienia()

@@ -16,6 +16,7 @@ namespace VelivoSaveVault
     {
         void Odswiez();
         void Stan();
+        bool Widac { get; }
         void Dziennik(string tekst, Waga w);
         string GdzieKopie(string propozycja);
         bool UsunacTezKopie(List<(string Gra, string Plik)> pliki);
@@ -80,7 +81,7 @@ namespace VelivoSaveVault
         static readonly string[] LocalLowDeny = { "Microsoft", "Google", "Mozilla", "Adobe", "Temp", "Packages", "ConnectedDevicesPlatform", "Apple Computer", "Intel", "NVIDIA", "NVIDIA Corporation", "AMD", "D3DSCache" };
         static readonly string[] ScanDenyTop = { "Discord", "Mozilla", "Google", "Microsoft", "Microsoft Corporation", "Packages", "Spotify", "Adobe",
             "Steam", "Steinberg", "Native Instruments", "iZotope", "PreSonus", "Novation", "Splice", "audacity",
-            "Temp", "Programs", "ConnectedDevicesPlatform", "GOG.com", "D3DSCache", "NVIDIA", "NVIDIA Corporation", "Comms" };
+            "Velivo", "VirtualStore", "Package Cache", "Packages", "Temp", "Programs", "ConnectedDevicesPlatform", "GOG.com", "D3DSCache", "NVIDIA", "NVIDIA Corporation", "Comms" };
         const int ScanDepth = 3;
         const int HeartbeatSec = 4;
 
@@ -106,6 +107,7 @@ namespace VelivoSaveVault
         int _hbCounter;
         readonly HashSet<string> _bigWarned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> _autoSeenExe = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, DateTime> _autoSzukane = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, DateTime> _autoPendingExe = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         DateTime _lastSyncUtc = DateTime.MinValue, _lastFullSweepUtc = DateTime.MinValue;
         readonly Dictionary<string, Dictionary<string, string>> _fileSnapshot = new Dictionary<string, Dictionary<string, string>>();
@@ -172,6 +174,11 @@ namespace VelivoSaveVault
             KnownGameRoots.Add(new KnownRoot(Path.Combine(docs, "CPY_SAVES"), "children", "CPY"));
             KnownGameRoots.Add(new KnownRoot(Path.Combine(docs, "ALI213"), "children", "ALI213"));
             KnownGameRoots.Add(new KnownRoot(Path.Combine(docs, "3DMGAME"), "children", "3DM"));
+
+            // emulatory: zapisy i karty pamieci w folderach emulatora
+            foreach (var e in new[] { (docs, @"Dolphin Emulator\GC"), (docs, @"Dolphin Emulator\Wii\title"), (ra, @"Dolphin Emulator\GC"), (ra, @"Dolphin Emulator\Wii\title"), (docs, @"PCSX2\memcards"), (docs, @"PCSX2\sstates"), (docs, @"PPSSPP\PSP\SAVEDATA"), (docs, @"DuckStation\memcards"), (la, @"DuckStation\memcards"),
+                (ra, @"RetroArch\saves"), (ra, @"RetroArch\states"), (ra, @"Ryujinx\bis\user\save"), (ra, @"yuzu\nand\user\save"), (ra, @"Citra\sdmc"), (ra, @"Cemu\mlc01\usr\save"), (ra, @"xemu\xemu") })
+                KnownGameRoots.Add(new KnownRoot(Path.Combine(e.Item1, e.Item2), "self", e.Item2.Split('\\')[0]));
 
             string drive = VaultDrive();
             VaultRoot = drive + @"\MeSaves\GameSaves";
@@ -244,7 +251,7 @@ namespace VelivoSaveVault
                 }
                 try { a(); }
                 catch (Exception ex) { Log(Tr("Błąd: ") + ex.Message, Waga.Blad); }
-                finally { _workerBusy = false; }
+                finally { Postep = null; _workerBusy = false; }
             }
         }
 
@@ -552,6 +559,7 @@ namespace VelivoSaveVault
                 }
             }
             catch (Exception) { }
+            outp.AddRange(InneBiblioteki());
             lock (_lk) foreach (string d in GameInstallDirs) if (Directory.Exists(d)) outp.Add(d);
             List<string> clean = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -559,6 +567,35 @@ namespace VelivoSaveVault
             _gameRootsCache = clean;
             return clean;
         }
+
+        // Mniej typowe miejsca: wspolne dane komputera, zapisy starych gier z Program Files (VirtualStore), drugi folder Dokumenty (OneDrive).
+        static IEnumerable<string> DziwneMiejsca(string docs)
+        {
+            string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), od = Environment.GetEnvironmentVariable("OneDrive");
+            var l = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), Path.Combine(up, "Documents") };
+            foreach (var p in new[] { "Program Files (x86)", "Program Files", "ProgramData", "Windows" }) l.Add(Path.Combine(la, "VirtualStore", p));
+            if (!string.IsNullOrEmpty(od)) { l.Add(Path.Combine(od, "Documents")); l.Add(Path.Combine(od, "Dokumenty")); }
+            return l.Where(x => x.Length > 0 && !x.TrimEnd('\\').Equals(docs.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Biblioteki gier spoza Steam: spis GOG i Ubisoft w rejestrze oraz foldery o typowych nazwach na kazdym dysku.
+        static IEnumerable<string> InneBiblioteki()
+        {
+            var l = new List<string>();
+            foreach (var (klucz, pole) in new[] { (@"SOFTWARE\WOW6432Node\GOG.com\Games", "path"), (@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs", "InstallDir") })
+                try
+                {
+                    using (var k = Registry.LocalMachine.OpenSubKey(klucz))
+                        foreach (var g in k?.GetSubKeyNames() ?? new string[0]) using (var x = k.OpenSubKey(g)) if (x?.GetValue(pole) is string d && d.Length > 3) l.Add(Path.GetDirectoryName(d.Replace('/', '\\').TrimEnd('\\')));
+                }
+                catch (Exception) { }
+            foreach (var d in Dyski())
+                foreach (var n in new[] { "Games", "Gry", "GOG Games", "Epic Games", "EA Games", "Origin Games", "Ubisoft Games", "XboxGames", @"Steam\steamapps\common", @"SteamLibrary\steamapps\common", @"Games\SteamLibrary\steamapps\common" }) l.Add(Path.Combine(d.Name, n));
+            return l.Where(x => !string.IsNullOrEmpty(x) && x.Length > 3 && Directory.Exists(x));
+        }
+
+        static readonly HashSet<string> NieGry = new HashSet<string> { "steamworksshared", "common", "launcher", "galaxyclient", "directxredist", "steamcontrollerconfigs" };
+        static string SameZnaki(string t) => Regex.Replace(t ?? "", "[^\\p{L}\\p{Nd}]", "").ToLowerInvariant();
 
         static string SteamPath()
         {
@@ -674,6 +711,7 @@ namespace VelivoSaveVault
                 docs, Environment.GetFolderPath(Environment.SpecialFolder.Desktop) };
             List<string> installRoots = GameInstallRoots();
             sigRoots.AddRange(installRoots);
+            sigRoots.AddRange(DziwneMiejsca(docs));
             HashSet<string> extSet = new HashSet<string>(saveExt, StringComparer.OrdinalIgnoreCase);
             foreach (string root0 in sigRoots.Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -837,6 +875,20 @@ namespace VelivoSaveVault
             }
             catch (Exception) { }
 
+            // === Zainstalowane gry: folder nazwany jak gra, gdy nic w nim jeszcze nie znaleziono (zapisy bez typowych nazw i rozszerzen) ===
+            var gry = new HashSet<string>(installRoots.SelectMany(FileX.SafeDirs).Select(x => SameZnaki(Path.GetFileName(x))).Where(x => x.Length >= 5 && !NieGry.Contains(x)));
+            if (gry.Count > 0)
+                foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), docs }.Concat(DziwneMiejsca(docs)).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    var korzen = root;
+                    FileX.Walk(korzen, 1, null, d =>
+                    {
+                        if (!gry.Contains(SameZnaki(d.Name)) || InList(ScanDenyTop, FirstSeg(d.FullName, korzen)) || installRoots.Any(i => FileX.PathEqualsOrUnder(d.FullName, i))) return;
+                        if (src.Any(x => FileX.PathEqualsOrUnder(x.Dir, d.FullName) || FileX.PathEqualsOrUnder(d.FullName, x.Dir)) || !HasAnyFile(d.FullName)) return;
+                        src.Add(new Src(d.Name, d.FullName, "game"));
+                    });
+                }
+
             // === Reczne z konfiguracji ===
             foreach (string e in gExtra) if (Directory.Exists(e)) src.Add(new Src(Path.GetFileName(e.TrimEnd('\\')), e, "game"));
             foreach (string e in wExtra) if (Directory.Exists(e)) src.Add(new Src(Path.GetFileName(e.TrimEnd('\\')), e, "work"));
@@ -855,6 +907,8 @@ namespace VelivoSaveVault
                 string g;
                 if (prev.TryGetValue(s.Dir.ToLowerInvariant().TrimEnd('\\'), out g) && g != s.Game) s.Game = g;
             }
+
+            src.RemoveAll(x => WKopii(this, x.Dir));   // kopia nigdy nie jest zrodlem
 
             // === Dedup + usuniecie zagniezdzonych ===
             List<Src> uniq = new List<Src>();
@@ -879,7 +933,7 @@ namespace VelivoSaveVault
         void StartDiscovery()
         {
             if (_discoverRunning) { _discoverAgain = true; return; }   // lista zmieniona w trakcie szukania - zaraz po nim jeszcze raz
-            SyncUserConfig();
+            SyncUserConfig(); _gameRootsCache = null;   // nowe biblioteki i dyski
             _discoverRuns++;
             bool doCov = _discoverRuns % 4 == 1;
             _discoverRunning = true;
@@ -932,7 +986,7 @@ namespace VelivoSaveVault
                         catch (Exception) { }
                     }, null);
                 }
-                lock (_lk) _braki = cand.ToList();
+                lock (_lk) _braki = cand.Concat(_braki.Where(b => !cand.ContainsKey(b.Key) && Directory.Exists(b.Key) && !covered.Any(c => FileX.PathEqualsOrUnder(b.Key, c)))).ToList();   // podpatrzone zostaja
             }
             catch (Exception) { }
         }
@@ -1134,6 +1188,15 @@ namespace VelivoSaveVault
                 }
                 catch (Exception) { }
             }
+            // instalowanie gier: nowy folder w bibliotece - program zna nazwe gry, zanim powstana jej pierwsze zapisy
+            foreach (string d in (_gameRootsCache ?? new List<string>()).ToList())
+                try
+                {
+                    var w = new FileSystemWatcher(d) { NotifyFilter = NotifyFilters.DirectoryName };
+                    w.Created += (o, e) => Log(Tr("Nowa gra w bibliotece: ") + e.Name, Waga.Info);
+                    w.EnableRaisingEvents = true; list.Add(w);
+                }
+                catch (Exception) { }
             lock (_lk) _watchers = list;
         }
 
@@ -1259,12 +1322,12 @@ namespace VelivoSaveVault
                 int pid = Okna.ProcesNaWierzchu();
                 if (pid <= 0 || pid == Okna.Ja) return;
                 string exe = Okna.Sciezka(pid);
-                if (string.IsNullOrEmpty(exe)) return;
-                if (_autoSeenExe.Contains(exe)) return;
+                if (string.IsNullOrEmpty(exe) || _autoSeenExe.Contains(exe) || _autoPendingExe.ContainsKey(exe)) return;
+                if (_autoSzukane.TryGetValue(exe, out var kiedy) && (DateTime.UtcNow - kiedy).TotalMinutes < 10) return;   // wyskakiwanie z gry na chwile
                 string pn = Path.GetFileNameWithoutExtension(exe);
-                if (Regex.IsMatch(pn, @"^(chrome|msedge|firefox|opera|brave|vlc|mpc-hc|mpc-be|potplayer|jellyfin|explorer|devenv|code|obs\d*|mstsc|photos|zoom|teams)", RegexOptions.IgnoreCase)) return;
-                _autoSeenExe.Add(exe);
-                _autoPendingExe[exe] = DateTime.UtcNow;
+                if (Regex.IsMatch(pn, @"^(velivo|chrome|msedge|firefox|opera|brave|vlc|mpc-hc|mpc-be|potplayer|wmplayer|jellyfin|explorer|devenv|code|obs\d*|mstsc|photos|zoom|teams|powerpnt)", RegexOptions.IgnoreCase)) return;
+                DateTime od; try { using (var p = Process.GetProcessById(pid)) od = p.StartTime.ToUniversalTime(); } catch (Exception) { od = DateTime.UtcNow.AddMinutes(-2); }
+                _autoPendingExe[exe] = od;
                 Log(Tr("Nowa gra: ") + pn + Tr(" – poszukam jej zapisów po wyjściu z niej"), Waga.Info);
             }
             catch (Exception) { }
@@ -1328,29 +1391,62 @@ namespace VelivoSaveVault
         void FlushAutoDetect()
         {
             if (!AutoDetectGames || _autoPendingExe.Count == 0) return;
-            string exe = _autoPendingExe.Keys.First();
-            _autoPendingExe.Remove(exe);
+            string exe = _autoPendingExe.Keys.First(), gra = Path.GetFileName(exe); DateTime od = _autoPendingExe[exe];
+            _autoPendingExe.Remove(exe); _autoSzukane[exe] = DateTime.UtcNow;
             List<string> dirs = ResolveGameSaveDirs(exe);
-            if (dirs.Count == 0) { Log(Path.GetFileName(exe) + Tr(": nie znalazłem folderu z zapisami"), Waga.Cicho); return; }
+            var podpatrzone = Podpatrz(exe, od, out var niepewne);
+            foreach (string d in podpatrzone) if (!dirs.Contains(d, StringComparer.OrdinalIgnoreCase)) dirs.Add(d);
             List<string> covered, excl;
             lock (_lk)
             {
                 covered = Sources.Select(s => s.Dir).ToList();
                 excl = ExcludedDirs.ToList();
+                foreach (var n in niepewne) if (!covered.Any(c => FileX.PathEqualsOrUnder(n.Key, c)) && !_braki.Any(b => b.Key.Equals(n.Key, StringComparison.OrdinalIgnoreCase))) { _braki = _braki.Concat(new[] { n }).ToList(); Log(gra + Tr(": możliwe zapisy, zobacz „Czego brakuje?”: ") + n.Key, Waga.Uwaga); }
             }
-            List<string> fresh = dirs.Where(delegate(string d)
-            {
-                return !covered.Any(c => FileX.PathEqualsOrUnder(d, c)) &&
-                       !excl.Any(c => FileX.PathEqualsOrUnder(d, c));
-            }).ToList();
-            if (fresh.Count == 0) { Log(Path.GetFileName(exe) + Tr(": zapisy mają już kopię"), Waga.Cicho); return; }
+            if (dirs.Count == 0) { Log(gra + Tr(": nie znalazłem folderu z zapisami"), Waga.Cicho); return; }   // nastepnym razem poszuka jeszcze raz
+            _autoSeenExe.Add(exe);
+            // folder w folderze - wystarczy gorny; folder kopii nigdy nie jest zrodlem
+            dirs = dirs.Where(d => !dirs.Any(x => x != d && FileX.PathEqualsOrUnder(d, x))).ToList();
+            List<string> fresh = dirs.Where(d => !covered.Any(c => FileX.PathEqualsOrUnder(d, c)) && !excl.Any(c => FileX.PathEqualsOrUnder(d, c)) && !WKopii(this, d)).ToList();
+            if (fresh.Count == 0) { Log(gra + Tr(": zapisy mają już kopię"), Waga.Cicho); return; }
             foreach (string d in fresh)
             {
                 AddToUserConfig(d, "game", false);
-                Log(Path.GetFileName(exe) + Tr(": dodano folder z zapisami ") + d, Waga.Dobrze);
+                Log(gra + Tr(": dodano folder z zapisami ") + d, Waga.Dobrze);
             }
             SyncUserConfig();
             StartDiscovery();
+        }
+
+        // Podpatrywanie: pliki zapisane od uruchomienia gry. Pewne sa te, ktore wygladaja na zapisy (rozszerzenie, nazwa pliku albo folderu)
+        // i nie naleza do znanych programow; pliki z folderu nazwanego jak gra, ale bez cech zapisu, ida do "Czego brakuje?".
+        static readonly Regex WygladaNaZapis = new Regex(@"save|slot|autosave|quick|profile|progress|checkpoint|career|player|world", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly Regex NieZapis = new Regex(@"cache|log|crash|temp|tmp|shader|telemetry|analytics|webview|cef|browser|screenshot|report|dump|update|download", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly string[] NiePliki = { ".log", ".tmp", ".dmp", ".lock", ".etl", ".mdmp", ".txt", ".png", ".jpg", ".exe", ".dll", ".pak", ".lnk", ".url", ".html", ".js" };
+        List<string> Podpatrz(string exe, DateTime od, out List<KeyValuePair<string, string>> niepewne)
+        {
+            string up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), gra = GameRootFromExe(exe);
+            string produkt = null, firma = null; try { var v = FileVersionInfo.GetVersionInfo(exe); produkt = v.ProductName; firma = v.CompanyName; } catch (Exception) { }
+            var nazwy = new[] { Path.GetFileNameWithoutExtension(exe), produkt, firma, gra == null ? null : Path.GetFileName(gra) }.Select(SameZnaki).Where(x => x.Length >= 4).Distinct().ToList();
+            HashSet<string> ext; lock (_lk) ext = new HashSet<string>(SaveFileExt, StringComparer.OrdinalIgnoreCase);
+            var pewne = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var inne = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var korzenie = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.Combine(up, @"AppData\LocalLow"), Path.Combine(up, "Saved Games"), docs, gra }
+                .Concat(DziwneMiejsca(docs)).Where(x => !string.IsNullOrEmpty(x) && x.TrimEnd('\\').Length > 3 && Directory.Exists(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (var k in korzenie)
+            {
+                var korzen = k; bool wGrze = korzen == gra;
+                FileX.Walk(korzen, 6, f =>
+                {
+                    if (f.LastWriteTimeUtc < od || f.Length == 0 || f.Length > MaxFileMB * 1048576L || InList(NiePliki, f.Extension)) return;
+                    string dir = f.DirectoryName, wzgl = dir.Substring(Math.Min(dir.Length, korzen.TrimEnd('\\').Length)); if (wzgl.Length == 0 && !wGrze) return;   // luzny plik w Dokumentach nie dodaje calych Dokumentow
+                    if (NieZapis.IsMatch(wzgl) || (!wGrze && InList(ScanDenyTop, FirstSeg(dir, korzen)))) return;
+                    bool cecha = ext.Contains(f.Extension) || WygladaNaZapis.IsMatch(Path.GetFileNameWithoutExtension(f.Name)) || dir.Split('\\').Any(x => InList(SaveDirNames, x));
+                    bool swoj = wGrze || wzgl.Split('\\').Select(SameZnaki).Any(x => x.Length >= 4 && nazwy.Any(n => n.Contains(x) || x.Contains(n)));
+                    if (cecha && swoj && wzgl.Length > 0) pewne.Add(dir); else if (swoj || ext.Contains(f.Extension)) inne[dir] = f.Name;
+                }, null);
+            }
+            niepewne = inne.Where(x => !pewne.Any(p => FileX.PathEqualsOrUnder(x.Key, p))).Take(10).ToList();
+            return pewne.Where(d => !pewne.Any(x => x != d && FileX.PathEqualsOrUnder(d, x))).ToList();
         }
 
         // =====================================================================
@@ -1420,7 +1516,7 @@ namespace VelivoSaveVault
         // =====================================================================
         //  SYNC
         // =====================================================================
-        static bool CopySafe(string src, string dst)
+        bool CopySafe(string src, string dst)
         {
             // Zapis ATOMOWY: temp + podmiana. Blad (plik zajety przez gre) nie psuje istniejacej kopii.
             string tmp = dst + ".gsvtmp";
@@ -1428,7 +1524,9 @@ namespace VelivoSaveVault
             {
                 using (FileStream fin = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (FileStream fout = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-                    fin.CopyTo(fout, 1 << 16);
+                {
+                    var buf = new byte[1 << 17]; int n; while ((n = fin.Read(buf, 0, buf.Length)) > 0) { fout.Write(buf, 0, n); Bajty(n); }
+                }
                 if (File.Exists(dst)) File.Replace(tmp, dst, null, true); else File.Move(tmp, dst);
                 return true;
             }
@@ -1583,9 +1681,10 @@ namespace VelivoSaveVault
                     }).ToList();
                     if (sources.Count == 0) return;
                 }
-                int copied = 0, failed = 0, tooBig = 0;
+                int copied = 0, failed = 0, tooBig = 0, nr = 0;
                 foreach (Src s in sources)
                 {
+                    int przed = copied, bledy = failed; Krok(Tr("Kopiuję zapisy"), ++nr, sources.Count, s.Game);
                     string root = RootForType(s.Type);
                     string[] exExt = ExFor(s.Type);
                     string destBase = Path.Combine(root, FileX.SanitizeName(s.Game));
@@ -1654,11 +1753,12 @@ namespace VelivoSaveVault
                             try { Directory.CreateDirectory(Path.GetDirectoryName(hp)); File.Copy(dst, hp, true); RotateHistory(histBase, rel); odlozona = true; }
                             catch (Exception ex) { odlozona = false; Log(s.Game + Tr(": nie udało się odłożyć starszej wersji, kopia bez zmian: ") + ex.Message, Waga.Blad); }
                         }
+                        NazwaPliku(f.Name);
                         if (odlozona && CopySafe(f.FullName, dst))
                         {
                             try { File.SetLastWriteTimeUtc(dst, f.LastWriteTimeUtc); } catch (Exception) { }
                             copied++; TotalCopied++;
-                            Log(s.Game + ": " + rel, Waga.Dobrze);
+                            if (copied - przed <= NajWpisow) Log(s.Game + ": " + rel, Waga.Dobrze); PlikGotowy();
                         }
                         else
                         {
@@ -1670,6 +1770,8 @@ namespace VelivoSaveVault
                         }
                     }
                     if (Directory.Exists(destBase)) WriteSourceInfo(destBase, s);
+                    if (copied - przed > NajWpisow) Log(s.Game + Tr(": razem skopiowanych plików ") + (copied - przed), Waga.Dobrze);
+                    if (copied > przed || failed > bledy) GraGotowa(destBase, s);
                 }
                 if (MirrorToNuc && !string.IsNullOrEmpty(NucPath))
                 {
@@ -1677,6 +1779,7 @@ namespace VelivoSaveVault
                     {
                         if (Directory.Exists(Path.GetDirectoryName(NucPath)))
                         {
+                            Krok(Tr("Robię drugą kopię"), 0, 0, NucPath);
                             int n = SkopiujNowsze(VaultRoot, NucPath);
                             Log(Tr("Druga kopia gotowa, nowych plików: ") + n, Waga.Cicho);
                         }
@@ -1688,9 +1791,10 @@ namespace VelivoSaveVault
                 if (copied > 0) Log(Tr("Skopiowane pliki: ") + copied, Waga.Info);
                 if (failed > 0) Log(Tr("Pliki zajęte, do ponowienia: ") + failed, Waga.Uwaga);
                 if (tooBig > 0) Log(Tr("Pominięte za duże pliki: ") + tooBig, Waga.Uwaga);
-                if (copied > 0) ekran.Odswiez(); else ekran.Stan();
+                Postep = null; if (copied > 0) ekran.Odswiez(); else ekran.Stan();
             }
             catch (Exception ex) { Log(Tr("Kopia nie powiodła się: ") + ex.Message, Waga.Blad); }
+            finally { Postep = null; }
         }
 
         // =====================================================================
@@ -2060,8 +2164,10 @@ namespace VelivoSaveVault
             string r = ekran.Pytanie(Tr("Przywrócić wszystko na miejsca?"), Tr("Zapisy tych gier różnią się od kopii. Obecne pliki trafią najpierw do starszych wersji.") + (unk > 0 ? " " + Tr("Pominięte gry bez znanego miejsca: ") + unk : ""), items, Tr("Przywróć wszystko"), null, Tr("Anuluj"));
             if (r != "Yes") return;
             int gamesOk = 0, filesOk = 0, fail = 0;
+            int nr = 0;
             foreach (VaultGame g in known)
             {
+                Krok(Tr("Przywracam zapisy"), ++nr, known.Count, g.Game);
                 Dictionary<string, FileInfo> src = RelMap(g.Dir, new string[0]);
                 int bl = g.Cur.TrimEnd('\\').Length, before = fail;
                 FileX.Walk(g.Cur, -1, delegate(FileInfo f)
@@ -2076,7 +2182,7 @@ namespace VelivoSaveVault
                 if (fail == before) gamesOk++;
                 Log(Tr("Przywrócono: ") + g.Game + " → " + g.Dir, Waga.Dobrze);
             }
-            int fo = filesOk, go = gamesOk, fl = fail;
+            Postep = null; int fo = filesOk, go = gamesOk, fl = fail;
             ekran.Komunikat(Tr("Przywracanie"), Tr("Przywrócone pliki: ") + fo + " · " + Tr("gry: ") + go + (fl > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + fl : "")); ekran.Odswiez();
         }
 
@@ -2097,6 +2203,7 @@ namespace VelivoSaveVault
                 }
                 FileX.EnsureDir(Path.GetDirectoryName(target));
                 File.Copy(srcFile, target, true);
+                NazwaPliku(Path.GetFileName(target)); Bajty(new FileInfo(target).Length); PlikGotowy();
                 return true;
             }
             catch (Exception ex)

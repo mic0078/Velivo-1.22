@@ -46,6 +46,18 @@ namespace VelivoSaveVault
             ekran.Stan();
         }
 
+        // ---------- postęp pracy: okno czyta go samo kilka razy na sekundę, silnik na nie nie czeka ----------
+        internal sealed class Praca { public string Co, Nazwa, Plik; public int Nr, Ile, Plikow; public long Bajtow; public DateTime Od = DateTime.UtcNow; }
+        internal volatile Praca Postep; internal readonly System.Collections.Concurrent.ConcurrentQueue<Pozycja> Gotowe = new System.Collections.Concurrent.ConcurrentQueue<Pozycja>();
+        const int NajWpisow = 5;   // plików jednej gry w dzienniku - przy pierwszej kopii są ich tysiące, dalej sama liczba
+        internal bool Szuka => _discoverRunning;
+        void Krok(string co, int nr, int ile, string nazwa) { var p = Postep; Postep = new Praca { Co = co, Nr = nr, Ile = ile, Nazwa = nazwa, Plikow = p?.Co == co ? p.Plikow : 0, Bajtow = p?.Co == co ? p.Bajtow : 0, Od = p?.Od ?? DateTime.UtcNow }; }
+        void NazwaPliku(string n) { var p = Postep; if (p != null) p.Plik = n; }
+        void PlikGotowy() { var p = Postep; if (p != null) p.Plikow++; }
+        void Bajty(long n) { var p = Postep; if (p != null) p.Bajtow += n; }
+        // gra skończona - wiersz na liście zmienia się od razu, bez czekania na resztę
+        void GraGotowa(string baza, Src s) { if (!ekran.Widac) return; var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = baza, Pilnowana = true }; Policz(p); Gotowe.Enqueue(p); }
+
         // ---------- lista w oknie (liczona poza wątkiem okna) ----------
         internal bool MiejsceWybrane => LocationChosen();
         internal bool KopieDostepne => Directory.Exists(Path.GetPathRoot(VaultRoot));
@@ -107,7 +119,8 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                int ok = 0, zle = 0; foreach (var f in pliki) if (RestoreOneFile(f.Value, Path.Combine(cel, f.Key), p.Starsze, f.Key)) ok++; else zle++;
+                int ok = 0, zle = 0, nr = 0; foreach (var f in pliki) { Krok(Tr("Przywracam zapisy"), ++nr, pliki.Count, p.Nazwa); if (RestoreOneFile(f.Value, Path.Combine(cel, f.Key), p.Starsze, f.Key)) ok++; else zle++; }
+                Postep = null;
                 if (p.Zrodlo != null) { _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant()); MarkSeen(p.Zrodlo.ToLowerInvariant()); }
                 Log(Tr("Przywrócono: ") + p.Nazwa + " · " + Tr("plików: ") + ok + " → " + cel, zle == 0 ? Waga.Dobrze : Waga.Uwaga);
                 ekran.Komunikat(Tr("Przywracanie"), (ok > 0 ? Tr("Przywrócone pliki: ") + ok : "") + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "")); ekran.Odswiez();
@@ -193,14 +206,14 @@ namespace VelivoSaveVault
         internal static List<DriveInfo> Dyski() { var l = new List<DriveInfo>(); foreach (var d in DriveInfo.GetDrives()) try { if (d.IsReady && d.DriveType == DriveType.Fixed && !RamDysk(d.Name)) l.Add(d); } catch (Exception) { } return l; }
 
         // druga kopia: tylko nowe i nowsze pliki, nic nie usuwa
-        static int SkopiujNowsze(string z, string cel)
+        int SkopiujNowsze(string z, string cel)
         {
             int n = 0, m = z.TrimEnd('\\').Length; Exception blad = null;
             FileX.Walk(z, -1, f =>
             {
                 if (blad != null && !Directory.Exists(cel)) return;   // drugi komputer zniknął w trakcie
                 var d = new FileInfo(Path.Combine(cel, f.FullName.Substring(m).TrimStart('\\'))); if (f.Name.EndsWith(".gsvtmp") || (d.Exists && d.LastWriteTimeUtc.AddSeconds(2) >= f.LastWriteTimeUtc)) return;
-                try { Directory.CreateDirectory(d.DirectoryName); File.Copy(f.FullName, d.FullName, true); n++; } catch (Exception ex) { blad = ex; }
+                try { NazwaPliku(f.Name); Directory.CreateDirectory(d.DirectoryName); File.Copy(f.FullName, d.FullName, true); n++; Bajty(f.Length); PlikGotowy(); } catch (Exception ex) { blad = ex; }
             }, null);
             if (blad != null) throw new IOException(blad.Message, blad);
             return n;
@@ -224,30 +237,30 @@ namespace VelivoSaveVault
                 var tmp = plik + ".tmp";
                 try
                 {
-                    int bledy = 0; var spis = new List<object>();
+                    int bledy = 0, nr = 0; var spis = new List<object>();
                     using (var fs = new FileStream(tmp, FileMode.Create)) using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
                     {
                         foreach (var g in gry)
                         {
-                            var pre = g.Typ + "/" + g.Gra + "/"; bledy += DodajFolder(zip, Path.Combine(g.Baza, "current"), pre + "current/"); if (starsze && Directory.Exists(Path.Combine(g.Baza, "history"))) bledy += DodajFolder(zip, Path.Combine(g.Baza, "history"), pre + "history/");
+                            Krok(Tr("Zapisuję do ZIP"), ++nr, gry.Count, g.Gra); var pre = g.Typ + "/" + g.Gra + "/"; bledy += DodajFolder(zip, Path.Combine(g.Baza, "current"), pre + "current/"); if (starsze && Directory.Exists(Path.Combine(g.Baza, "history"))) bledy += DodajFolder(zip, Path.Combine(g.Baza, "history"), pre + "history/");
                             foreach (var m in Meta) if (File.Exists(Path.Combine(g.Baza, m))) zip.CreateEntryFromFile(Path.Combine(g.Baza, m), pre + m);
                             spis.Add(new Dictionary<string, object> { ["Game"] = g.Gra, ["Type"] = g.Typ, ["Files"] = g.Plikow });
                         }
                         using (var w = new StreamWriter(zip.CreateEntry("_vault_archive.json").Open(), FileX.Utf8Bom))
                             w.Write(Json.Serialize(new Dictionary<string, object> { ["Format"] = "GameSaveVault-Archive/1", ["Utworzono"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), ["Komputer"] = Environment.MachineName, ["ZHistoria"] = starsze, ["Gry"] = spis }));
                     }
-                    File.Delete(plik); File.Move(tmp, plik); var roz = FileX.FormatSize(new FileInfo(plik).Length); Log("ZIP: " + plik + " · " + roz, bledy == 0 ? Waga.Dobrze : Waga.Uwaga);
+                    Postep = null; File.Delete(plik); File.Move(tmp, plik); var roz = FileX.FormatSize(new FileInfo(plik).Length); Log("ZIP: " + plik + " · " + roz, bledy == 0 ? Waga.Dobrze : Waga.Uwaga);
                     ekran.Komunikat("ZIP", Tr("Zapisane gry: ") + gry.Count + " · " + roz + "\n" + plik + (bledy > 0 ? "\n" + Tr("Plików, których nie dało się odczytać: ") + bledy : ""));
                 }
-                catch (Exception ex) { try { File.Delete(tmp); } catch (Exception) { } Log("ZIP: " + ex.Message, Waga.Blad); ekran.Komunikat("ZIP", Tr("Nie udało się zapisać: ") + ex.Message); }
+                catch (Exception ex) { Postep = null; try { File.Delete(tmp); } catch (Exception) { } Log("ZIP: " + ex.Message, Waga.Blad); ekran.Komunikat("ZIP", Tr("Nie udało się zapisać: ") + ex.Message); }
             });
         }
-        static int DodajFolder(ZipArchive zip, string dir, string pre)
+        int DodajFolder(ZipArchive zip, string dir, string pre)
         {
             int zle = 0, n = dir.TrimEnd('\\').Length;
             FileX.Walk(dir, -1, f =>
             {
-                try { using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var e = zip.CreateEntry(pre + f.FullName.Substring(n).TrimStart('\\').Replace('\\', '/')); e.LastWriteTime = f.LastWriteTime; using (var es = e.Open()) fs.CopyTo(es); } }
+                try { using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { var e = zip.CreateEntry(pre + f.FullName.Substring(n).TrimStart('\\').Replace('\\', '/')); e.LastWriteTime = f.LastWriteTime; using (var es = e.Open()) { NazwaPliku(f.Name); fs.CopyTo(es); } Bajty(f.Length); PlikGotowy(); } }
                 catch (IOException) { zle++; } catch (UnauthorizedAccessException) { zle++; }
             }, null);
             return zle;
@@ -262,11 +275,12 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                int zle = 0;
+                int zle = 0, nr = 0;
                 try
                 {
                     foreach (var g in gry)
                     {
+                        Krok(Tr("Wczytuję z ZIP"), ++nr, gry.Count, g.Gra);
                         var b = Path.Combine(RootForType(g.Typ), g.Gra);
                         foreach (var cz in new[] { "current", "history" })
                         {
@@ -278,7 +292,7 @@ namespace VelivoSaveVault
                                 {
                                     Directory.CreateDirectory(Path.GetDirectoryName(d));
                                     if (File.Exists(d)) { if (cz == "history") return; var h = Path.Combine(b, "history", rel + "." + File.GetLastWriteTime(d).ToString("yyyyMMdd_HHmmss_fff") + ".przed-importem.bak"); Directory.CreateDirectory(Path.GetDirectoryName(h)); File.Copy(d, h, true); }
-                                    File.Copy(f.FullName, d, true);
+                                    NazwaPliku(f.Name); File.Copy(f.FullName, d, true); Bajty(f.Length); PlikGotowy();
                                 }
                                 catch (Exception ex) { zle++; Log("ZIP: " + rel + " – " + ex.Message, Waga.Blad); }
                             }, null);
@@ -287,7 +301,7 @@ namespace VelivoSaveVault
                     }
                 }
                 catch (Exception ex) { zle++; Log("ZIP: " + ex.Message, Waga.Blad); }
-                finally { FileX.DeleteTree(tmp); }
+                finally { Postep = null; FileX.DeleteTree(tmp); }
                 ekran.Komunikat("ZIP", Tr("Wczytane gry: ") + gry.Count + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "") + "\n" + Tr("Są w kopii. Żeby wróciły do gier, wybierz grę i kliknij Przywróć.")); ekran.Odswiez();
             });
         }

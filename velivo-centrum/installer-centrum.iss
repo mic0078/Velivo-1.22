@@ -72,8 +72,8 @@ Name: "{autodesktop}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Par
 Name: "{autoprograms}\{cm:OdinstNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--odinstaluj"; IconFilename: "{app}\odinstaluj.ico"; Comment: "{cm:Odinst}"
 
 ; 🔧 zawieszony albo niedający się usunąć program Velivo - jeden przycisk
-Name: "{autodesktop}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"
-Name: "{autoprograms}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"
+Name: "{autodesktop}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"; IconFilename: "{app}\napraw.ico"
+Name: "{autoprograms}\{cm:NaprawNazwa}"; Filename: "{app}\VelivoCentrum.exe"; Parameters: "--napraw"; IconFilename: "{app}\napraw.ico"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"

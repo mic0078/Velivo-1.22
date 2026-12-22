@@ -10,12 +10,15 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>VelivoCentrum</AssemblyName>
+    <!-- 🔧 -p:Naprawa=true: ten sam kod jako samodzielny plik naprawczy (bez instalowania) -->
+    <AssemblyName Condition="'$(Naprawa)' == 'true'">Velivo-Napraw-1.24</AssemblyName>
     <Company>Velivo Labs - MichAel</Company>
     <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
     <Product>Velivo Centrum</Product>
     <AssemblyTitle>Velivo Centrum</AssemblyTitle>
     <RootNamespace>VelivoCentrum</RootNamespace>
     <ApplicationIcon>centrum.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Naprawa)' == 'true'">napraw.ico</ApplicationIcon>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -24,6 +27,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="napraw.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="centrum.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\pakiet\odinstaluj.ico" Link="odinstaluj.ico" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />

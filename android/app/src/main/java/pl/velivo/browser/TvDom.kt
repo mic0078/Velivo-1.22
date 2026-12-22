@@ -20,9 +20,23 @@ object TvDom {
     private fun serwery(ctx: Context) = runCatching { Komunikator.get(ctx) { LanSync.MODEL }.contacts.toList() }.getOrDefault(emptyList())
             .filter { it.dom && it.relay?.contains(':') == true }
             .flatMap { c -> val port = c.relay!!.substringAfterLast(':'); listOfNotNull(c.addr.takeIf { a -> lan(a) }?.let { "$it:$port" }, c.relay) }.distinct()
-    fun zInternetu(ctx: Context) = serwery(ctx).filter { !lan(it.substringBeforeLast(':')) }
+    // 🌍 moje serwery w domu od strony internetu: adresy od komputera (przychodzą same w domu) i z kontaktów komunikatora
+    fun zInternetu(ctx: Context) = (zapamietane(ctx) + serwery(ctx)).filter { !lan(it.substringBeforeLast(':')) }.distinct()
+    private fun pref(ctx: Context) = ctx.getSharedPreferences("velivo", Context.MODE_PRIVATE)
+    private fun zapamietane(ctx: Context) = (pref(ctx).getString("dom-serwery", "") ?: "").split(' ').filter { it.isNotEmpty() }
+    fun zapamietaj(ctx: Context, l: List<String>) {
+        val t = (l.filter { it.matches(Regex("[A-Za-z0-9.-]+:\\d{2,5}")) } + zapamietane(ctx)).distinct().take(6).joinToString(" ")
+        if (t.isNotEmpty() && t != pref(ctx).getString("dom-serwery", "")) pref(ctx).edit().putString("dom-serwery", t).apply()
+    }
 
     // 🎮 wejście Pilota przez serwer w domu (KomunikatorPilot.cs): podpis kluczem z parowania, ważny 5 minut, użyty raz
+    // lista komputerów w domu od serwera: id i adres (KomunikatorPilot.cs, PilotSzyfr)
+    fun komputery(lanKey: String, b: ByteArray): List<Pair<String, String>> {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, SecretKeySpec(mac(mac(lanKey.trim().toByteArray(), "velivo-tv-dom"), "komputery"), "AES"), javax.crypto.spec.GCMParameterSpec(128, b.copyOfRange(0, 12)))
+        val a = org.json.JSONArray(String(c.doFinal(b.copyOfRange(28, b.size) + b.copyOfRange(12, 28)), Charsets.UTF_8))
+        return (0 until a.length()).map { a.getJSONArray(it).let { x -> x.getString(0) to x.getString(1) } }
+    }
     fun pilotWejscie(lanKey: String, tryb: String, ip: String): String {
         val los = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val t = "${System.currentTimeMillis() / 1000 + 300} $los $tryb $ip"

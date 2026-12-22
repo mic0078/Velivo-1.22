@@ -99,6 +99,18 @@ public class KomunikatorTests
         Assert.Null(MainWindow.PilotWejscie(W(k, t - 1, "U", "0.0.0.0"), k, t)); Assert.Null(MainWindow.PilotWejscie(W(k, t + 300, "U", "0.0.0.0"), null, t));
     }
 
+    // 🌍 Szybki Dostęp przez internet: idzie tylko to, czego druga strona nie ma albo ma starsze; kopia.json raz, dopóki się nie zmieni
+    [Fact]
+    public void SzybkiDostepPrzezInternetTylkoBrakujace()
+    {
+        MainWindow.QaPlik P(string h, long t, long r = 10) => new MainWindow.QaPlik { h = h, t = t, r = r };
+        var ja = new System.Collections.Generic.Dictionary<string, MainWindow.QaPlik> { ["dane/P/kopia.json"] = P("K1", 5), ["dane/P/z-sieci.json"] = P("Z", 5), ["dane/P/a.png"] = P("A", 5), ["dane/P/b.png"] = P("B2", 9), ["dane/P/c.png"] = P("C1", 1) };
+        var on = new System.Collections.Generic.Dictionary<string, MainWindow.QaPlik> { ["dane/P/z-sieci.json"] = P("K0", 9), ["dane/P/a.png"] = P("A", 1), ["dane/P/b.png"] = P("B1", 2), ["dane/P/c.png"] = P("C2", 7) };
+        Assert.Equal(new[] { "dane/P/kopia.json", "dane/P/b.png" }, MainWindow.QaNetBrakuje(ja, on, out var wiecej)); Assert.False(wiecej);
+        on["dane/P/z-sieci.json"] = P("K1", 9); Assert.DoesNotContain("dane/P/kopia.json", MainWindow.QaNetBrakuje(ja, on, out _));
+        ja["dane/P/d.jpg"] = P("D", 1, MainWindow.QaNetPaczka); ja["dane/P/e.jpg"] = P("E", 1, MainWindow.QaNetPaczka); MainWindow.QaNetBrakuje(ja, on, out wiecej); Assert.True(wiecej);
+    }
+
     // kopia zapasowa: filmy i zdjęcia bez ponownej kompresji (kopia na serwerze trwała bez końca), silnik rozmów wideo Komunikatora poza kopią
     [Theory]
     [InlineData("skrzynka/abc/film.mp4", true)]

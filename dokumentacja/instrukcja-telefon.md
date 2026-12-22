@@ -243,9 +243,9 @@ Menu → **⭐ Dodaj ten utwór** na otwartym filmie YouTube (kategoria, playlis
 
 ## 8a1. 🎮 Pilot – sterowanie filmem i TV na komputerze
 
-Menu ☰ → Filmy i TV → **🎮 Pilot**. Telefon musi być połączony z komputerem (Synchronizacja z komputerem → Sparuj) (kod na obu ekranach). W domu działa przez Wi-Fi, poza domem 🌍 przez internet – przez Twój serwer Velivo w domu. Raz otwórz Pilota w domu, żeby telefon zapamiętał adres serwera; serwer i komputer muszą być włączone.
+Menu ☰ → Filmy i TV → **🎮 Pilot**. Telefon musi być połączony z komputerem (Synchronizacja z komputerem → Sparuj) (kod na obu ekranach). W domu działa przez Wi-Fi, poza domem 🌍 przez internet – przez Twój serwer Velivo w domu. Telefon sam zapamiętuje adres serwera, gdy Velivo jest otwarte w domu; Szybki Dostęp wymienia się tą samą drogą (po zmianie i co 10 minut). Serwer i komputer muszą być włączone.
 
-*Away from home the Pilot works over the internet through your Velivo server at home. Open it once at home so the phone remembers the server address.*
+*Away from home the Pilot works over the internet through your Velivo server at home. The phone learns the server address by itself while Velivo is open at home. Quick Access syncs the same way.*
 
 * Komputery z Velivo znajdują się same. Przy każdym: dostępny / niedostępny, co robi odtwarzacz i co gra.
 * Pierwszy raz wybierasz komputer z listy. Następnym razem Pilot od razu steruje tym samym (także po ponownym uruchomieniu telefonu). Inny komputer: dotknij jego nazwy u góry.

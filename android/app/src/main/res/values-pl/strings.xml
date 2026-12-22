@@ -429,8 +429,10 @@
     <string name="pilot_searching">Szukam komputerów z Velivo…</string>
     <string name="pilot_no_pc">Nie znaleziono komputera z Velivo. Sprawdź, czy komputer jest włączony, Velivo działa, telefon jest sparowany (Synchronizacja z komputerem) i oba są w domowym Wi-Fi.</string>
     <string name="pilot_unavailable">%1$s nie odpowiada – czy jest włączony i działa Velivo? Dotknij nazwy u góry, aby wybrać inny komputer.</string>
+    <string name="qa_net_ok">🌍 wymieniono przez internet</string>
+    <string name="qa_net_pc">🌍 komputery w domu są wyłączone albo wymagają nowej wersji Velivo</string>
     <string name="pilot_online_net">🌍 dostępny przez internet</string>
-    <string name="pilot_net_none">Poza domem: otwórz Pilota raz w domu, żeby telefon poznał adres Twojego serwera.</string>
+    <string name="pilot_net_none">Poza domem: otwórz Velivo raz w domu, żeby telefon poznał adres Twojego serwera.</string>
     <string name="pilot_net_off">🌍 Serwer Velivo w domu nie odpowiada albo wymaga aktualizacji.</string>
     <string name="pilot_online">dostępny</string>
     <string name="pilot_offline">niedostępny</string>

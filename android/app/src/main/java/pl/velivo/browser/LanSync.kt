@@ -196,6 +196,7 @@ class LanSync(
         lastFrom = p.optString("device").filter { !it.isISOControl() }.take(64)
         lastType = p.optString("t")
         if (Math.abs(p.optLong("ts") - now) > 300000) return
+        if (!zMostu && p.optString("kind") != "phone" && p.optString("t") == "hello") domAt = now   // komputer z Velivo obok, w tej samej sieci
         when (p.optString("t")) {
             "pair-offer" -> pairOffer(p)
             "pair-key" -> pairKey(p, sender)
@@ -206,6 +207,7 @@ class LanSync(
             "media-conf" -> mediaConf(p)
             "media-give" -> mediaGive(p)
             "pilot-st" -> pilotSt(p, sender, zMostu)
+            "dom" -> openBlob(p)?.let { o -> if (o.optString("to") == id) o.optJSONArray("dom")?.let { a -> onDom?.invoke((0 until a.length()).map { a.optString(it) }) } }
             "pilot-list" -> openBlob(p)?.let { o -> if (o.optString("to") == id) onPilotList?.invoke(p.optString("id"), o) }
         }
     }
@@ -744,6 +746,46 @@ class LanSync(
         }.getOrElse { it.message ?: it.javaClass.simpleName }
     }
 
+    // 🌍 Szybki Dostęp poza domem (QuickAccessInternet.cs): przez mój serwer w domu, tylko brakujące i nowsze pliki, w obie strony
+    @Volatile private var domAt = 0L
+    val wDomu get() = System.currentTimeMillis() - domAt < 45_000   // komputery odzywają się co 12 s
+    private fun qaRamka(out: java.io.OutputStream, k: ByteArray, ad: String, d: ByteArray) {
+        val nonce = ByteArray(12).also { random.nextBytes(it) }; val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, nonce)); c.updateAAD("velivo-qa-net|$ad".toByteArray()); val x = c.doFinal(d)
+        java.io.DataOutputStream(out).apply { writeInt(12 + x.size); write(nonce); write(x, d.size, 16); write(x, 0, d.size); flush() }
+    }
+    private fun qaCzytaj(inp: DataInputStream, k: ByteArray, ad: String): ByteArray {
+        val n = inp.readInt(); if (n < 28 || n > QA_LIMIT * 2) throw java.io.IOException("zły rozmiar"); val b = ByteArray(n); inp.readFully(b)
+        val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, b.copyOfRange(0, 12))); c.updateAAD("velivo-qa-net|$ad".toByteArray())
+        return c.doFinal(b.copyOfRange(28, n) + b.copyOfRange(12, 28))
+    }
+    private fun qaKomputery(srv: String): List<Pair<String, String>>? = wejscie(srv, "L", "0.0.0.0")?.use { so -> runCatching {
+        val inp = DataInputStream(so.getInputStream()); val b = ByteArray(inp.readUnsignedShort()); inp.readFully(b); TvDom.komputery(lanKey()!!, b) }.getOrNull() }
+    // z ilu komputerów wymieniono; -1 = serwer w domu nie odpowiada albo ma starszą wersję (w wątku w tle)
+    fun qaInternet(serwery: List<String>, qa: QuickAccess, nowe: () -> Unit): Int {
+        deriveKeys(); val k = encKey ?: return 0
+        val (srv, pc) = serwery.firstNotNullOfOrNull { s -> qaKomputery(s)?.let { s to it } } ?: return -1
+        var ile = 0
+        for ((_, ip) in pc) for (i in 0 until 6) {
+            val r = runCatching { qaWymiana(srv, ip, k, qa) }.getOrNull() ?: break
+            if (i == 0) ile++
+            if (r.first) { nowe(); Thread.sleep(6000) }   // strona scala z-sieci.json co 5 s - zanim następny komputer ją podmieni
+            if (!r.second) break
+        }
+        return ile
+    }
+    private fun qaWymiana(srv: String, ip: String, k: ByteArray, qa: QuickAccess): Pair<Boolean, Boolean>? = wejscie(srv, "Q", ip)?.use { so ->
+        so.soTimeout = 60000; val out = so.getOutputStream(); val inp = DataInputStream(java.io.BufferedInputStream(so.getInputStream())); val ts = System.currentTimeMillis()
+        val hb = JSONObject().put("Type", "qa-net").put("Id", id).put("Device", deviceName()).put("Profile", profile()).put("Timestamp", ts).toString().toByteArray(Charsets.UTF_8)
+        out.write(byteArrayOf(hb.size.toByte(), (hb.size shr 8).toByte(), (hb.size shr 16).toByte(), (hb.size shr 24).toByte()) + hb)
+        val s = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02X".format(it) }
+        qaRamka(out, k, "1|$id|$ts", JSONObject().put("s", s).put("pliki", qa.spis()).toString().toByteArray(Charsets.UTF_8))
+        val o = JSONObject(String(qaCzytaj(inp, k, "2|$s"), Charsets.UTF_8)); val r = o.getString("r"); val chce = o.getJSONArray("chce")
+        qaRamka(out, k, "3|$s$r", qa.paczka((0 until chce.length()).map { chce.getString(it) }))
+        qaCzytaj(inp, k, "4|$s$r")
+        qa.importFromComputer(unb64(o.getString("zip"))) to o.optBoolean("wiecej")
+    }
+
     // 🎮 Velivo Pilot (Pilot.kt ↔ Pilot.cs na Windows): polecenie albo „ping” zaszyfrowane kluczem z parowania,
     // komputer odpowiada stanem odtwarzacza („pilot-st”) na adres telefonu
     @Volatile var onPilot: ((pc: String, device: String, st: JSONObject?, from: InetAddress?) -> Unit)? = null
@@ -835,7 +877,6 @@ class LanSync(
         val o = openBlob(p) ?: return
         if (o.optString("to") != id) return
         if (!zMostu) mostStop()   // komputer odpowiada w sieci domowej - internet niepotrzebny
-        o.optJSONArray("dom")?.let { a -> onDom?.invoke((0 until a.length()).map { a.optString(it) }) }
         onPilot?.invoke(p.optString("id"), p.optString("device").filter { !it.isISOControl() }.take(64), o.optJSONObject("st"), sender)
         if (o.has("pcv")) onPilotPc?.invoke(p.optString("id"), o.optInt("pcv", -1), o.optBoolean("pcm"))   // 🔊 głośność główna komputera
     }

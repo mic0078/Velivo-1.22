@@ -29,6 +29,7 @@ namespace Velivo
             public string LastType;
             public long LastStamp;
             public DateTime LastSeenUtc;
+            public DateTime LanUtc;   // ostatni pakiet z sieci domowej (nie przez internet)
         }
 
         sealed class LanStatePacket
@@ -583,7 +584,8 @@ namespace Velivo
         {
             if (_lanApplying || _lanLegacyNoKeyMode || _lanEncryptionKey == null) return;   // zmiany wychodzą od razu także w trakcie filmu / TV (mały pakiet po zmianie; wcześniej czekały do końca oglądania - przeglądarki się nie zgrywały)
             if (_lanDirty) { _lanDirty = false; LanBroadcastState(false); }
-            if (_qaDirty) { _qaDirty = false; BroadcastQuickAccessLan(); }
+            if (_qaDirty) { _qaDirty = false; _qaNetZmiana = true; BroadcastQuickAccessLan(); }
+            QaNetSprawdz();
         }
 
         void StopLanWatch()
@@ -1063,6 +1065,7 @@ namespace Velivo
             }
             if (pkt.t == "hello")
             {
+                if (pkt.kind == "phone" && remote != null) await Dispatcher.InvokeAsync(() => LanSerweryDoTelefonu(pkt.id, remote));
                 await Dispatcher.InvokeAsync(() => { LanBroadcastState(isNewPeer); LanBroadcastHistory(isNewPeer); if (isNewPeer) LanMarkDirty(true); });
                 return;
             }
@@ -1099,6 +1102,7 @@ namespace Velivo
             p.Device = pkt.kind == "phone" && !device.StartsWith("📱", StringComparison.Ordinal) ? "📱 " + device : device;   // telefon widoczny jako 📱 (lista urzadzen, "Wyslij do")
             if (ep != null && pkt.kind == "phone" && ep.Port != LanPort) p.Address = "?";   // 🌍 Pilot przez mój serwer (KomunikatorPilot.cs): telefon w domu nadaje zawsze z portu 41919 - adres serwera to nie telefon, nic tam nie wysyłam
             else if (ep != null || p.Address == null) p.Address = ep != null ? ep.Address + ":" + ep.Port : "?";   // stan przez internet (bez adresu) nie zamazuje adresu w sieci domowej - inaczej Szybki Dostęp i pliki między komputerami stawały
+            if (ep != null && (pkt.kind != "phone" || ep.Port == LanPort)) p.LanUtc = DateTime.UtcNow;
             p.Profile = normalizedProfile;
             p.LastType = pkt.t ?? "?";
             p.LastStamp = pkt.ts;

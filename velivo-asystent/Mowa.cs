@@ -118,7 +118,7 @@ namespace VelivoAsystent
             WaveInEvent stary = null;
             lock (blok)
             {
-                bool trzeba = Teraz != Stan.Czeka || (WTle && Slowo.Gotowe);
+                bool trzeba = Teraz != Stan.Czeka || mowi && WTle || (WTle && Slowo.Gotowe);
                 if (trzeba && mik == null)
                 {
                     WaveInEvent w = null;
@@ -127,11 +127,11 @@ namespace VelivoAsystent
                         w = new WaveInEvent { WaveFormat = new WaveFormat(Slowo.Hz, 16, 1), BufferMilliseconds = 50 };
                         w.DataAvailable += (s, e) => { if (ReferenceEquals(w, mik)) Dane(e.Buffer, e.BytesRecorded); };   // dane z zamykanego mikrofonu pomijane
                         w.RecordingStopped += (s, e) => { if (e.Exception != null) Info?.Invoke(Tr("Mikrofon przestał działać: ") + e.Exception.Message); };
-                        mik = w; w.StartRecording();
+                        mik = w; w.StartRecording(); Glosniki(true);
                     }
                     catch (Exception ex) { mik = null; stary = w; Info?.Invoke(Tr("Brak mikrofonu: ") + ex.Message + Tr(" – podłącz mikrofon i zezwól na niego w Ustawieniach Windows (Prywatność → Mikrofon).")); }
                 }
-                else if (!trzeba && mik != null) { stary = mik; mik = null; }
+                else if (!trzeba && mik != null) { stary = mik; mik = null; Glosniki(false); }
             }
             if (stary != null) Task.Run(() => { try { stary.StopRecording(); } catch (Exception) { } try { stary.Dispose(); } catch (Exception) { } });
         }
@@ -172,20 +172,58 @@ namespace VelivoAsystent
             Mikrofon(); Zmiana?.Invoke();
         }
 
+        // 🔊 co komputer gra (głos Asystenta, film, telewizja) - sama głośność co 10 ms, do porównania z mikrofonem (Echo.cs)
+        static readonly Echo echo = new Echo(); static WasapiLoopbackCapture petla; static DateTime petlaPo; static readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew();
+        static readonly Queue<(long t, double e, bool glosno)> czeka = new Queue<(long, double, bool)>(); static readonly bool[] czlowiek = new bool[512]; static bool mowi;
+        internal static event Action Wtracono;   // odezwałeś się, gdy Asystent mówił
+        internal static void Mowiacy(bool m) { if (m == mowi) return; mowi = m; echo.Od(); Mikrofon(); }
+
+        static void Glosniki(bool wl)
+        {
+            try
+            {
+                if (!wl) { var p = petla; petla = null; if (p != null) Task.Run(() => { try { p.StopRecording(); p.Dispose(); } catch (Exception) { } }); return; }
+                if (petla != null || DateTime.UtcNow < petlaPo) return; petlaPo = DateTime.UtcNow.AddSeconds(5);
+                var w = new WasapiLoopbackCapture(); int kan = w.WaveFormat.Channels, ramka = w.WaveFormat.SampleRate / 100;
+                w.DataAvailable += (s, e) =>
+                {
+                    int n = e.BytesRecorded / 4 / kan / ramka; long t = zegar.ElapsedMilliseconds / 10;
+                    for (int r = 0; r < n; r++) { double en = 0; for (int k = 0; k < ramka; k++) { float x = BitConverter.ToSingle(e.Buffer, (r * ramka + k) * kan * 4); en += x * x; } echo.Gra(t - n + 1 + r, en / ramka); }
+                };
+                w.RecordingStopped += (s, e) => { if (ReferenceEquals(petla, w)) petla = null; };   // zmiana głośników - otwierane od nowa za chwilę
+                if (w.WaveFormat.BitsPerSample != 32) { w.Dispose(); return; }
+                petla = w; w.StartRecording();
+            }
+            catch (Exception ex) { petla = null; Dziennik("głośniki: " + ex.Message); }   // brak wyjścia dźwięku - nic nie gra, nie ma czego odejmować
+        }
+
+        // ramki mikrofonu porównane z głośnikami z opóźnieniem 0,15 s (Windows podaje to, co gra, w paczkach po 0,1 s)
+        static void CzyjDzwiek(long teraz)
+        {
+            while (czeka.Count > 0 && czeka.Peek().t <= teraz - 15)
+            {
+                var r = czeka.Dequeue(); bool c = echo.Czlowiek(r.t, r.e); czlowiek[r.t % czlowiek.Length] = c;
+                if (mowi && Teraz == Stan.Czeka && echo.Wtracil(c && r.glosno)) { Dziennik("wtrącenie: słyszę Cię - przestaję mówić"); Wtracono?.Invoke(); }
+            }
+        }
+
         // 🔊 odcinki z głosem: poziom ramki 10 ms względem szumu tła (śledzonego powoli); głos = 10 dB nad tłem
-        static double tlo = -60; static bool wSeg, segPoCiszy; static int cisza, ciszaPrzed;
+        static double tlo = -60; static long segT; static bool wSeg, segPoCiszy; static int cisza, ciszaPrzed;
         static readonly List<short> Seg = new List<short>(), Przed = new List<short>();
 
         static void Dane(byte[] b, int n)
         {
             var p = new short[n / 2]; Buffer.BlockCopy(b, 0, p, 0, p.Length * 2);
             Stan st; lock (blok) st = Teraz;
-            if (st == Stan.Slucha) { Polecenie(b, n, p); return; }
+            if (petla == null) Glosniki(true);
+            long t1 = zegar.ElapsedMilliseconds / 10 - p.Length / 160;
+            if (st == Stan.Slucha) { czeka.Clear(); Polecenie(b, n, p); return; }
             for (int i = 0; i + 160 <= p.Length; i += 160)
             {
                 double s = 0; for (int k = 0; k < 160; k++) s += p[i + k] * (double)p[i + k];
                 double db = 10 * Math.Log10(s / 160 / (32768.0 * 32768) + 1e-12);
                 bool glos = db > tlo + 10 && db > -55;
+                czeka.Enqueue((t1 + i / 160 + 1, s / 160 / (32768.0 * 32768), glos)); segT = t1 + i / 160 + 1;
                 tlo = db < tlo ? db : tlo + 0.01;   // tło: w dół od razu, w górę powoli (mowa go nie podnosi)
                 var ramka = new short[160]; Array.Copy(p, i, ramka, 0, 160);
                 if (glos)
@@ -199,6 +237,7 @@ namespace VelivoAsystent
                     if (++cisza >= 30) { wSeg = false; Odcinek(Seg.ToArray(), st); }   // 0,3 s ciszy = koniec słowa
                 }
                 Przed.AddRange(ramka); if (Przed.Count > 1600) Przed.RemoveRange(0, Przed.Count - 1600);   // 0,1 s przed głosem
+                CzyjDzwiek(segT);
                 if (wSeg && Seg.Count > Slowo.Hz * 2) { wSeg = false; if (st == Stan.Uczy) { Dziennik("nauka: dłużej niż 2 s – szum albo kilka słów"); Nagranie?.Invoke(null); } }   // > 2 s to nie jedno słowo
             }
         }
@@ -206,6 +245,8 @@ namespace VelivoAsystent
         // wzór słowa uczy się dopiero, gdy po przebudzeniu padło zrozumiałe polecenie - przypadkowe obudzenie nie psuje wzoru
         static (float[][] c, double d)? doNauki;
         internal static bool SlowoBliskie => doNauki != null && doNauki.Value.d <= Slowo.Prog * 0.8;   // wyraźne „Velivo”, nie na granicy progu
+        // obudzony i nic zrozumiałego po słowie = najpewniej pomyłka: zapamiętana, chyba że „Velivo” było wyraźne
+        internal static void SlowoPomylka() { var x = doNauki; doNauki = null; if (x != null && x.Value.d > Slowo.Prog * 0.7) { Slowo.NieVelivo.Dodaj(x.Value.c); Dziennik("słowo: zapamiętane jako pomyłka"); } }
         internal static void SlowoPewne() { var x = doNauki; doNauki = null; if (x != null) Slowo.Velivo.Douczy(x.Value.c, x.Value.d); }
 
         static void Odcinek(short[] seg, Stan st)
@@ -219,13 +260,17 @@ namespace VelivoAsystent
                 Nagranie?.Invoke(dl < 0.35 ? null : Slowo.Cechy(seg));
                 return;
             }
-            if (dl < 0.35 || !Slowo.Gotowe || !segPoCiszy) return;
+            if (dl < 0.35 || !Slowo.Gotowe || !segPoCiszy || mowi) return;
+            int moje = 0, wsz = Math.Max(1, seg.Length / 160 - 30); for (long t = segT - 30 - wsz; t < segT - 30; t++) if (t >= 0 && czlowiek[t % czlowiek.Length]) moje++;
+            bool zGlosnikow = moje < wsz * 0.4;
             Task.Run(() =>   // porównanie poza wątkiem mikrofonu
             {
                 var c = Slowo.Cechy(seg); if (c == null) return;
                 double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu; double ton = budzi ? Slowo.Ton(seg) : 1; bool szum = ton < 0.4; budzi &= !szum;
+                string nie = !budzi ? null : zGlosnikow ? "dźwięk z głośników" : Slowo.Velivo.InnyGlos(c) ?? (Slowo.NieVelivo.Najblizszy(c) < d * 0.95 ? "podobne do wcześniejszej pomyłki" : null); if (nie != null) budzi = false;
                 if (budzi) { ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10); doNauki = (c, d); }   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo); pewne trafienie douczy wzór
                 Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
+                if (nie != null) Dziennik("słowo: pominięte – " + nie);
                 if (szum) Dziennik("słowo: pominięte – szmer, nie głos (ton " + ton.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
                 if (budzi) Obudzony?.Invoke();
             });

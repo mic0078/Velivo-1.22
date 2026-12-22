@@ -179,7 +179,7 @@ namespace VelivoAsystent
             if (k >= 0) { wybor = null; Graj(l[k].t, l[k].n); return true; }
             if (k == -2) { wybor = null; Dymek(T("Dobrze."), false, true); return true; }
             var w = Vox.Polecenie(t); if (w != null && w.Pewne && !w.Pytaj) { wybor = null; return false; }
-            if (++wyborProb < 3) { Dymek(T("Nie zrozumiałem. Powiedz numer, na przykład: pierwszy, albo nazwę."), false, true); SluchajPo("wybor", 40); } else wybor = null;
+            if (++wyborProb < 2) { Dymek(T("Nie zrozumiałem. Powiedz numer, na przykład: pierwszy, albo nazwę."), false, true); SluchajPo("wybor", 40); } else wybor = null;
             return true;
         }
     }

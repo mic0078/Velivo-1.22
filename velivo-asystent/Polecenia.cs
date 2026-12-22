@@ -26,6 +26,12 @@ namespace VelivoAsystent
             Mowa.Czesciowo += t => Dispatcher.BeginInvoke(new Action(() => { if (slyszy != null) slyszy.Text = "„" + t + "”"; }));
             Mowa.Uslyszal += (t, p) => Dispatcher.BeginInvoke(new Action(() => { try { Wykonaj(t, p); } finally { DyktujKoniec(); } }));
             DyktowanieStart(); NauczVox();
+            Mowa.Wtracono += () => Dispatcher.BeginInvoke(new Action(() =>   // właściciel 2026-12-22: „kiedy ja się odzywam i ona słyszy mój głos, przerywa”
+            {
+                Glos.Stop(); glos?.SpeakAsyncCancelAll();
+                if (pytanie != null || Mowa.Teraz != Mowa.Stan.Czeka) return;   // po pytaniu i tak zaraz słucha odpowiedzi
+                odSlowa = true; Mowa.Sluchaj();   // słucha, co chcesz poprawić; nic zrozumiałego (rozmowa z kimś, samo „stop”) = cisza
+            }));
             Mowa.Obudzony += () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Mowa.Teraz != Mowa.Stan.Czeka || Mowi) return;
@@ -41,7 +47,7 @@ namespace VelivoAsystent
         // stan słowami w oknie i kolorem ikony przy zegarze
         void PokazStan()
         {
-            var st = Mowa.Teraz;
+            var st = Mowa.Teraz; Mowa.Mowiacy(Mowi);
             D_Ikona(st == Mowa.Stan.Slucha ? System.Drawing.Color.FromArgb(0x7C, 0x5C, 0xFF) : Mowi ? System.Drawing.Color.FromArgb(0x2E, 0xD3, 0xC6) : (System.Drawing.Color?)null);
             if (stanMik == null) return;
             string t; Brush k = Brushes.White;
@@ -198,13 +204,13 @@ namespace VelivoAsystent
             if (string.IsNullOrWhiteSpace(pelny)) pelny = t;
             if (string.IsNullOrWhiteSpace(t)) t = pelny;
             bool cicho = odSlowa; odSlowa = false;   // obudzone słowem „Velivo”, może przypadkiem (właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
-            if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            if (string.IsNullOrWhiteSpace(t)) { if (cicho) Mowa.SlowoPomylka(); else Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
             var fraza = pelny;
             if (MojePolecenie(pelny, Mowa.OstatnieCechy) is string moj) t = pelny = moj;   // 🧠 nauczone przez Ciebie wygrywa
             if (wybor != null && Wybrane(pelny)) return;
             var w = Vox.Polecenie(pelny); if (t != pelny) { var w2 = Vox.Polecenie(t); if (w2 != null && (w == null || w2.Ile > w.Ile + 0.1)) w = w2; }   // bez internetu: słowa poleceń albo pełny zapis - co pewniejsze
             Mowa.Dziennik("vox: „" + pelny + "” → " + (w == null ? "–" : w.Akcja + (w.X != null ? " [" + w.X + "]" : "") + (w.Brak ? " ?" : "") + (w.Pytaj ? " (niepewne)" : "") + " " + w.Ile.ToString("0.00", CultureInfo.InvariantCulture)));
-            if (w == null || !w.Pewne || cicho && w.Pytaj && !Mowa.SlowoBliskie) { nieznane = true; Niezrozumiale(pelny, cicho); return; }
+            if (w == null || !w.Pewne || cicho && (w.Pytaj && !Mowa.SlowoBliskie || pelny.Split(' ').Length > 12)) { nieznane = true; if (cicho && !Mowa.SlowoBliskie) { Mowa.SlowoPomylka(); return; } Niezrozumiale(pelny, cicho); return; }
             if (cicho) Mowa.SlowoPewne();
             if (w.Akcja != "schowaj") { Otworz(); Dymek(fraza, true, false); }
             if (w.Akcja != "zle") ostatniaFraza = fraza;
@@ -255,7 +261,7 @@ namespace VelivoAsystent
                 case "wolniej": case "szybciej":
                     Ust("tempo", Math.Max(0.75, Math.Min(1.45, Tempo + (w.Akcja == "wolniej" ? -0.1 : 0.1))).ToString("0.00", CultureInfo.InvariantCulture)); Mow(w.Akcja == "wolniej" ? T("Dobrze, czytam wolniej.") : T("Dobrze, czytam szybciej.")); break;
                 case "schowaj": win?.Hide(); break;
-                case "odwolaj": if (!OdwolajPomoc()) Mow(T("Dobrze.")); break;
+                case "odwolaj": if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, false); break;
                 case "dziekuje": Mow(T("Proszę bardzo.")); break;
                 case "pomoc": Pomoc(); break;   // 5 s na odwołanie
                 case "zle": if (ostatniaFraza == null) Mow(T("Dobrze.")); else UczPolecenia(ostatniaFraza, null, T("Przepraszam. Co miałem zrobić, gdy mówisz: „{0}”?")); break;   // poprawka głosem - zapamiętana na stałe

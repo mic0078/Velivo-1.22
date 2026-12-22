@@ -7,25 +7,46 @@ using System.Threading;
 using System.Threading.Tasks;
 using LLama;
 using LLama.Common;
-using LLama.Sampling;
+using LLama.Native;
 
 namespace VelivoAsystent
 {
     // 🧠 rozumienie zdań (właściciel 2026-12-22: „sztuczna inteligencja, ma się uczyć mnie rozpoznawać”, wybór: na komputerze).
     // Mały model językowy (Qwen2.5 3B, 4-bit, llama.cpp przez LLamaSharp, licencje Apache 2.0 / MIT) zamienia dowolne zdanie na jedno polecenie Asystenta.
     // Bez chmury - nic nie wysyła. Pobierany raz razem z Whisperem (ta sama zgoda przy instalacji). Uczy się: Twoje nauczone polecenia są w każdym pytaniu jako przykłady.
-    // Model w pamięci tylko w użyciu - po 10 min bez poleceń zwalniany (ok. 2,5 GB RAM).
+    // Szybkość: długa lista poleceń jest czytana raz po starcie (Rozgrzej) i zostaje w pamięci modelu; przy zdaniu liczone jest tylko to zdanie i odpowiedź.
+    // (Pierwsza wersja czytała listę przy każdym zdaniu - 69 s w próbie, u właściciela wyglądało jak „nic nie robi”.)
     static class Mysl
     {
         const string Url = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf";
         static string Plik => Path.Combine(Mowa.Folder, "mysl-qwen2.5-3b-q4.gguf");
         static readonly SemaphoreSlim blok = new SemaphoreSlim(1, 1);
-        static LLamaWeights wagi; static ModelParams param; static Timer zwolnij; static bool pobiera;
-        internal static bool Gotowy => File.Exists(Plik);
+        static LLamaWeights wagi; static LLamaContext ctx; static bool pobiera;
+        static List<LLamaToken> wPamieci = new List<LLamaToken>();   // co model już przeczytał - wspólny początek nie jest liczony drugi raz
+        internal static bool Gotowy { get; private set; }
+
+        // po starcie i po pobraniu: model do pamięci i lista poleceń przeczytana z góry; do tego czasu Asystent działa na słowach kluczowych
+        internal static async Task Rozgrzej(IEnumerable<(string fraza, string polecenie)> nauczone)
+        {
+            if (Gotowy || !File.Exists(Plik)) return;
+            await blok.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (Gotowy) return;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var param = new ModelParams(Plik) { ContextSize = 3072, BatchSize = 512, GpuLayerCount = 0, Threads = Math.Max(2, Environment.ProcessorCount / 2) };
+                wagi = LLamaWeights.LoadFromFile(param); ctx = wagi.CreateContext(param);
+                Licz(Poczatek(nauczone), 0, DateTime.MaxValue);
+                Gotowy = true;
+                Mowa.Dziennik("mysl: gotowa po " + (sw.ElapsedMilliseconds / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+            }
+            catch (Exception e) { Mowa.Dziennik("mysl: " + e.Message); }
+            finally { blok.Release(); }
+        }
 
         internal static async Task Pobierz(Action<string> info)
         {
-            if (pobiera || Gotowy || !Rozumienie.Chce) return; pobiera = true;
+            if (pobiera || File.Exists(Plik) || !Rozumienie.Chce) return; pobiera = true;
             try { await Rozumienie.Pobierz(Url, Plik, Jezyk.T("Pobieram rozumienie zdań (sztuczna inteligencja): "), info).ConfigureAwait(false); info?.Invoke(null); Mowa.Dziennik("mysl: pobrany"); }
             catch (Exception ex) { Mowa.Dziennik("mysl: " + ex.Message); info?.Invoke(Jezyk.T("Rozumienie zdań niedostępne: ") + ex.Message); }
             finally { pobiera = false; }
@@ -55,7 +76,7 @@ namespace VelivoAsystent
             ("pulpit", "pulpit", "pokaż pulpit"), ("panel", "panel sterowania", "panel sterowania"), ("ustawienia_windows", "ustawienia windows", "ustawienia Windows"),
             ("pliki", "moje pliki", "eksplorator plików, dokumenty"), ("ustawienia", "ustawienia", "ustawienia Asystenta"),
             ("godzina", "która godzina", "która godzina"), ("data", "jaki dzień", "jaki dziś dzień"),
-            ("pomoc", "pomoc", "wezwij pomoc, SOS, źle się czuję"), ("narrator", "narrator", "Narrator Windows"),
+            ("narrator", "narrator", "Narrator Windows"),
             ("powtorz", "powtórz", "powtórz ostatnią odpowiedź"), ("wolniej", "wolniej", "czytaj wolniej"), ("szybciej", "szybciej", "czytaj szybciej"),
             ("wylacz_komputer", "wyłącz komputer", "wyłącz komputer"),
         };
@@ -67,45 +88,59 @@ namespace VelivoAsystent
             await blok.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (wagi == null)
-                {
-                    param = new ModelParams(Plik) { ContextSize = 2048, GpuLayerCount = 0, Threads = Math.Max(2, Environment.ProcessorCount / 2) };
-                    wagi = LLamaWeights.LoadFromFile(param);
-                    Mowa.Dziennik("mysl: model w pamięci");
-                }
-                zwolnij?.Dispose(); zwolnij = new Timer(_ => Zwolnij(), null, TimeSpan.FromMinutes(10), Timeout.InfiniteTimeSpan);
-                var sb = new StringBuilder();
-                var ex = new StatelessExecutor(wagi, param);
-                var ip = new InferenceParams { MaxTokens = 32, AntiPrompts = new[] { "<|im_end|>", "\n" }, SamplingPipeline = new DefaultSamplingPipeline { Temperature = 0f } };
-                await foreach (var k in ex.InferAsync(Prompt(zdanie, nauczone), ip).ConfigureAwait(false)) sb.Append(k);
-                var odp = sb.ToString().Replace("<|im_end|>", "").Trim();
-                Mowa.Dziennik("mysl: „" + zdanie + "” → " + odp);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var odp = await Task.Run(() => Licz(Poczatek(nauczone) + "<|im_start|>user\n" + zdanie.Replace("<|", "") + "<|im_end|>\n<|im_start|>assistant\n", 24, DateTime.UtcNow.AddSeconds(10))).ConfigureAwait(false);
+                Mowa.Dziennik("mysl: „" + zdanie + "” → " + odp + " (" + sw.ElapsedMilliseconds + " ms)");
                 return NaZdanie(odp, nauczone);
             }
             catch (Exception e) { Mowa.Dziennik("mysl: " + e.Message); return null; }
             finally { blok.Release(); }
         }
 
-        static void Zwolnij()
+        // liczy tylko to, czego model jeszcze nie przeczytał, potem najwyżej „ile” słów odpowiedzi do końca linii (zawsze najpewniejsze słowo - ta sama odpowiedź na to samo zdanie)
+        static string Licz(string tekst, int ile, DateTime doKiedy)
         {
-            if (!blok.Wait(0)) return;
-            try { wagi?.Dispose(); wagi = null; Mowa.Dziennik("mysl: model zwolniony (10 min bez poleceń)"); } finally { blok.Release(); }
+            var nowe = ctx.Tokenize(tekst, false, true).ToList();
+            int wsp = 0; while (wsp < nowe.Count - 1 && wsp < wPamieci.Count && nowe[wsp].Equals(wPamieci[wsp])) wsp++;
+            ctx.NativeHandle.KvCacheRemove((LLamaSeqId)0, wsp, -1); wPamieci.RemoveRange(wsp, wPamieci.Count - wsp);
+            var paczka = new LLamaBatch(); int ost = 0;
+            for (int i = wsp; i < nowe.Count;)
+            {
+                paczka.Clear();
+                for (int k = 0; k < 256 && i < nowe.Count; k++, i++) { ost = paczka.Add(nowe[i], i, (LLamaSeqId)0, i == nowe.Count - 1); wPamieci.Add(nowe[i]); }
+                Dekoduj(paczka);
+            }
+            var tekstOdp = new StreamingTokenDecoder(ctx); var sb = new StringBuilder();
+            for (int n = 0; n < ile && DateTime.UtcNow < doKiedy; n++)
+            {
+                var l = ctx.NativeHandle.GetLogitsIth(ost); int naj = 0; for (int k = 1; k < l.Length; k++) if (l[k] > l[naj]) naj = k;
+                var t = (LLamaToken)naj; if (t.IsEndOfGeneration(wagi.NativeHandle)) break;
+                tekstOdp.Add(t); sb.Append(tekstOdp.Read()); if (sb.ToString().TrimStart().Contains("\n")) break;
+                paczka.Clear(); ost = paczka.Add(t, wPamieci.Count, (LLamaSeqId)0, true); wPamieci.Add(t); Dekoduj(paczka);
+            }
+            return sb.ToString().Trim();
         }
 
-        static string Prompt(string zdanie, IEnumerable<(string fraza, string polecenie)> nauczone)
+        static void Dekoduj(LLamaBatch p)
+        {
+            var w = ctx.Decode(p); if (w == DecodeResult.Ok) return;
+            ctx.NativeHandle.KvCacheClear(); wPamieci.Clear(); throw new InvalidOperationException("llama: " + w);   // następne zdanie liczy wszystko od nowa
+        }
+
+        static string Poczatek(IEnumerable<(string fraza, string polecenie)> nauczone)
         {
             var s = new StringBuilder();
             s.Append("<|im_start|>system\nJesteś Velivo, asystentem głosowym dla osoby starszej lub niepełnosprawnej. Zdanie pochodzi z rozpoznawania mowy - może mieć błędy i niewyraźne słowa (uszkodzona wymowa). ");
             s.Append("Odpowiedz JEDNĄ linią w postaci AKCJA albo AKCJA|X. Gdy zdanie nie jest poleceniem dla asystenta (rozmowa z kimś, telewizja w tle), odpowiedz: nic.\nAKCJE:\n");
             foreach (var a in Akcje) s.Append(a.a).Append(a.zdanie.Contains("{0}") ? "|X" : "").Append(" - ").Append(a.opis).Append('\n');
+            s.Append("Przykłady: \"chcę obejrzeć tvn24\" → tv|TVN24; \"puść mi jakiś film szczęki\" → film|Szczęki; \"ile mam cukru\" → cukier; \"otwórz mi onet\" → strona|onet.pl; \"włącz kalkulator\" → aplikacja|Kalkulator; \"zrób głośniej\" → glosniej; \"pokaż mi pulpit\" → pulpit; \"co mam dziś wziąć\" → przypomnienia; \"włącz wiadomości na polsacie\" → tv|Polsat; \"a ty co dziś robisz\" → nic; \"ten film był słaby\" → nic.\n");
             var l = nauczone?.Take(40).ToList() ?? new List<(string, string)>();
             if (l.Count > 0)
             {
                 s.Append("moje|N - polecenie nauczone przez użytkownika, N = numer z listy. Nauczone (ważniejsze od reszty):\n");
                 for (int i = 0; i < l.Count; i++) s.Append(i + 1).Append(". \"").Append(l[i].Item1).Append("\" znaczy: ").Append(l[i].Item2).Append('\n');
             }
-            s.Append("Przykłady: \"chcę obejrzeć tvn24\" → tv|TVN24; \"puść mi jakiś film szczęki\" → film|Szczęki; \"ile mam cukru\" → cukier; \"otwórz mi onet\" → strona|onet.pl; \"włącz kalkulator\" → aplikacja|Kalkulator; \"zrób głośniej\" → glosniej; \"pokaż mi pulpit\" → pulpit; \"a ty co dziś robisz\" → nic.<|im_end|>\n");
-            s.Append("<|im_start|>user\n").Append(zdanie.Replace("<|", "")).Append("<|im_end|>\n<|im_start|>assistant\n");
+            s.Append("<|im_end|>\n");
             return s.ToString();
         }
 

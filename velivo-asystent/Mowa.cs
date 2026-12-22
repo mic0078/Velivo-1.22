@@ -41,7 +41,7 @@ namespace VelivoAsystent
         {
             Slowo.Wczytaj();
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
-            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); await Mysl.Pobierz(t => Info?.Invoke(t)); });
+            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); await Mysl.Pobierz(t => Info?.Invoke(t)); await Mysl.Rozgrzej(Nauczone?.Invoke()); });
         }
 
         internal static void UstawWTle(bool on)
@@ -187,6 +187,11 @@ namespace VelivoAsystent
             }
         }
 
+        // wzór słowa uczy się dopiero, gdy po przebudzeniu padło zrozumiałe polecenie - przypadkowe obudzenie nie psuje wzoru
+        static (float[][] c, double d)? doNauki;
+        internal static bool SlowoBliskie => doNauki != null && doNauki.Value.d <= Slowo.Prog * 0.8;   // wyraźne „Velivo”, nie na granicy progu
+        internal static void SlowoPewne() { var x = doNauki; doNauki = null; if (x != null) Slowo.Velivo.Douczy(x.Value.c, x.Value.d); }
+
         static void Odcinek(short[] seg, Stan st)
         {
             double dl = seg.Length / (double)Slowo.Hz;
@@ -202,12 +207,15 @@ namespace VelivoAsystent
             Task.Run(() =>   // porównanie poza wątkiem mikrofonu
             {
                 var c = Slowo.Cechy(seg); if (c == null) return;
-                double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu;
-                if (budzi) { ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10); Slowo.Velivo.Douczy(c, d); }   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo); pewne trafienie douczy wzór
+                double d = Slowo.Odleglosc(c); bool budzi = d <= Slowo.Prog && DateTime.UtcNow > ciszaPoBudzeniu; double ton = budzi ? Slowo.Ton(seg) : 1; bool szum = ton < 0.4; budzi &= !szum;
+                if (budzi) { ciszaPoBudzeniu = DateTime.UtcNow.AddSeconds(10); doNauki = (c, d); }   // po przebudzeniu 10 s bez kolejnego (echo, powtórzone słowo); pewne trafienie douczy wzór
                 Dziennik("słowo: " + dl.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, odległość " + (d > 1e6 ? "–" : d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + " / próg " + Slowo.Prog.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (budzi ? " → BUDZI" : ""));
+                if (szum) Dziennik("słowo: pominięte – szmer, nie głos (ton " + ton.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")");
                 if (budzi) Obudzony?.Invoke();
             });
         }
+
+        internal static Func<List<(string fraza, string polecenie)>> Nauczone;   // moje polecenia z okna - przykłady dla rozumienia zdań
 
         // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
         static void Polecenie(byte[] b, int n, short[] p)
@@ -228,6 +236,7 @@ namespace VelivoAsystent
                     rec.Dispose(); rec = null; recPelny.Dispose(); recPelny = null; Teraz = Stan.Czeka;
                     gl = Glos(sluch.ToArray()); sluch.Clear();
                     OstatnieCechy = null;
+                    if (gl == null || pelny.Length == 0 && Slowo.Ton(gl) < 0.2) { Dziennik("polecenie: cisza"); gl = null; tekst = pelny = ""; }   // cisza albo szmer - Whisper zmyślał z niej zdania („Podfrugowal dalszy”)
                     if (gl != null && Slowo.Cechy(gl) is float[][] c)   // 🎙 najpierw Twoje nagrania poleceń (każda wymowa), potem model mowy
                     {
                         OstatnieCechy = c;

@@ -32,6 +32,7 @@ namespace VelivoAsystent
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             CzytajStart();
+            Mowa.Nauczone = () => Dispatcher.Invoke(() => Moich().Select(m => (m.Fraza, m.Polecenie)).ToList());
             Mowa.Start(); if (Czyta.StartsWith("st:")) Glos.Pobierz(Czyta.Substring(3));   // głos Velivo pobiera się sam w tle (raz), gdy go jeszcze nie ma
         }
 
@@ -169,10 +170,10 @@ namespace VelivoAsystent
             var slowa = new[] { "velivo", "otwórz", "uruchom", "włącz", "aplikację", "aplikacja", "aplikacji", "program", "mi", "proszę", "chcę", "open", "launch", "start", "app", "the", "me" };
             var q = string.Join(" ", (pelny ?? "").Split(' ').Where(x => x.Length > 0 && !slowa.Contains(x.ToLowerInvariant())));
             if (q.Length == 0) { Zapytaj(T("Jaką aplikację?"), "aplikacja"); return; }
-            var skroty = new List<string>();
+            var nq = Velivo.Dopasowanie.Norm(q); var skroty = new List<string>();
             foreach (var d in new[] { Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu) })
                 try { skroty.AddRange(Directory.GetFiles(d, "*.lnk", SearchOption.AllDirectories)); } catch { }
-            var traf = skroty.Select(p => new { p, n = Path.GetFileNameWithoutExtension(p), w = Velivo.Dopasowanie.Podobne(q, Path.GetFileNameWithoutExtension(p)) })
+            var traf = skroty.Select(p => new { p, n = Path.GetFileNameWithoutExtension(p), w = Velivo.Dopasowanie.Podobne(nq, Velivo.Dopasowanie.Norm(Path.GetFileNameWithoutExtension(p))) })
                 .Where(x => x.w >= 0.75 && x.n.IndexOf("uninstall", StringComparison.OrdinalIgnoreCase) < 0 && x.n.IndexOf("odinstaluj", StringComparison.OrdinalIgnoreCase) < 0)
                 .OrderByDescending(x => x.w).ThenBy(x => x.n.Length).FirstOrDefault();
             if (traf == null) { Dymek(T("Nie znalazłem aplikacji: ") + q, false, true); return; }
@@ -189,8 +190,10 @@ namespace VelivoAsystent
             Mysl.Polecenie(zdanie, nauczone).ContinueWith(z => Dispatcher.BeginInvoke(new Action(() =>
             {
                 var p = z.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? z.Result : null;
+                if (p != null && p.StartsWith("zadzwoń") && !new[] { "dzwo", "połącz", "call", "phone" }.Any(k => zdanie.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) p = null;   // dzwoni tylko, gdy w zdaniu było dzwonienie - pomyłka AI nie może nikogo budzić
                 if (p == null) { Niezrozumiale(zdanie, cicho); return; }
                 zAi = true;
+                if (cicho) Mowa.SlowoPewne();
                 try { odSlowa = false; Wykonaj(p, p); } finally { zAi = false; }
             })));
             return true;
@@ -199,7 +202,7 @@ namespace VelivoAsystent
         void Niezrozumiale(string fr, bool cicho)
         {
             bool krotkie = fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4;
-            if (uczenie == null && (cicho || pytanie == null) && krotkie) { UczPolecenia(fr, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
+            if (uczenie == null && (cicho ? Mowa.SlowoBliskie : pytanie == null) && krotkie) { UczPolecenia(fr, Mowa.OstatnieCechy); return; }   // 🧠 nieznane krótkie - zapyta i zapamięta
             if (!cicho) Dymek(T("Nie zrozumiałem. Powiedz na przykład: cukier, kanał TVN, film Szczęki, lupa."), false, true);
         }
 
@@ -211,12 +214,14 @@ namespace VelivoAsystent
             if (string.IsNullOrWhiteSpace(t) && !string.IsNullOrWhiteSpace(pelny)) t = pelny;   // samo „TVN 24” albo tytuł - bez słowa polecenia
             bool cicho = odSlowa; odSlowa = false;   // obudzone samo (słowo „Velivo”, może przypadkiem - właściciel 2026-12-22: wtrącał się w rozmowę) - bez zrozumienia wraca po cichu
             if (string.IsNullOrWhiteSpace(t)) { if (!cicho) Dymek(T("Nie usłyszałem polecenia. Naciśnij Spację i powiedz na przykład: cukier."), false, true); return; }
+            if (!Zrozumiale(t, pelny) && Wyrownaj(string.IsNullOrWhiteSpace(pelny) ? t : pelny) is string wyr) { Mowa.Dziennik("wyrównane: „" + (string.IsNullOrWhiteSpace(pelny) ? t : pelny) + "” → „" + wyr + "”"); t = pelny = wyr; }
             if (cicho && !Zrozumiale(t, pelny))
             {   // krótkie i nieznane po „Velivo” - pyta, co zrobić, i uczy się; długie zdanie to rozmowa z kimś - po cichu
                 var fr = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
                 if (!ZAi(fr, true)) Niezrozumiale(fr, true);
                 return;
             }
+            if (cicho) Mowa.SlowoPewne();
             Otworz();
             Dymek(string.IsNullOrWhiteSpace(pelny) ? t : pelny, true, false);
             if (WybierzNumer(t)) return;
@@ -233,7 +238,7 @@ namespace VelivoAsystent
             if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "głośniej", "ciszej", "louder", "quieter", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
-            if (Ma("pomoc", "help")) { Pomoc(); return; }
+            if (Ma(Ratunek)) { Pomoc(); return; }   // stałe słowa, nie AI - w próbie „źle się czuję, wezwij kogoś” zamieniła na Narratora; 5 s na odwołanie
             if (Ma("przypomn", "remind")) { Dymek(Przypomnienia(), false, true); return; }
             if ((Ma("komputer") && Ma("wyłącz", "zamknij")) || (Ma("computer") && Ma("turn off", "shut down")))
             {
@@ -244,6 +249,7 @@ namespace VelivoAsystent
             }
             if (Ma("cukier", "cukru", "glukoz", "sugar", "glucose")) { Dymek(Cukier(), false, true); return; }
             if (Ma("poczt", "mail", "list", "wiadomości")) { if (Ma("ostatni", "last") && KontaPoczty().Count > 0) OknoListu(0); else if (Ma("otwórz", "pokaż", "open", "show")) OtworzPoczte(); else Poczta(); return; }   // „otwórz pocztę” = okno najnowszego listu (mailto: otwierało pisanie nowego)
+            if (Ma(" kropka ", " dot ") && Adres(pelny) is string adr) { OtworzStrone(adr); return; }   // „otwórz mi wp kropka pl”
             if (Ma("przeglądar", "internet", "browser") && !Ma("strona", "stronę", "website") && Adres(pelny) == null) { Dymek(T("Otwieram internet."), false, true); Uruchom(Program("VelivoPrzegladarka") ?? Program("Velivo"), "Velivo Przeglądarka"); return; }   // „otwórz przeglądarkę” - od razu, bez pytania
             if (Ma("internet", "strona", "stronę", "browser", "website", "przeglądar")) { var a = Adres(pelny); if (a != null) OtworzStrone(a); else Zapytaj(T("Jaką stronę?"), "strona"); return; }   // „otwórz stronę onet” od razu, „otwórz stronę” - pyta
             bool tv = Ma("kanał", "telewizj", "tvn", "tvp", "polsat", "channel"), film = Ma("film", "kino", "movie");
@@ -334,10 +340,29 @@ namespace VelivoAsystent
         bool odSlowa;
         static readonly string[] Kluczowe = { "przeglądar", "browser", "pulpit", "panel", "aplikacj", "uruchom", "eksplorator", "cukier", "cukru", "glukoz", "film", "kino", "kanał", "telewizj", "poczt", "mail", "stron", "internet", "rozmow", "zadzwo", "czytaj", "lup", "przypomn", "pomoc", "pauz", "dalej", "głośniej", "ciszej", "zatrzymaj", "stop", "muzyk", "ustawien", "godzina", "jaki dzień", "jaka data", "następny", "poprzedni", "powtórz", "wolniej", "szybciej", "komputer",
             "sugar", "glucose", "movie", "channel", "mail", "website", "internet", "chat", "call", "read", "magnif", "remind", "help", "pause", "resume", "louder", "quieter", "stop", "music", "settings", "time", "what day", "next", "previous", "repeat", "slower", "faster", "computer" };
+        // niewyraźne długie słowo polecenia („sprzęgondarkie”, „pszecytaj”) → właściwe, po brzmieniu; tylko w krótkim zdaniu bez żadnego znanego słowa.
+        // Próg 0,68 z próby na słowniku: krótsze słowa i niższy próg zamieniały zwykłe słowa („później”, „właśnie”)
+        static readonly string[] Dlugie = { "przeglądarkę", "telewizję", "kalkulator", "przypomnienia", "eksplorator", "ustawienia", "przeczytaj", "aplikację", "sterowania", "komunikator", "następny", "poprzedni", "głośniej", "powtórz", "zatrzymaj" };
+        static string Wyrownaj(string zdanie)
+        {
+            if (En) return null;
+            var w = (zdanie ?? "").Split(new[] { ' ', ',', '.' }, StringSplitOptions.RemoveEmptyEntries); if (w.Length == 0 || w.Length > 4) return null;
+            bool zm = false;
+            for (int i = 0; i < w.Length; i++)
+            {
+                if (w[i].Length < 7) continue;
+                var n = Dlugie.Select(x => (x, p: Velivo.Dopasowanie.Brzmienie(w[i], x))).OrderByDescending(x => x.p).First();
+                if (n.p >= 0.68) { w[i] = n.x; zm = true; }
+            }
+            return zm ? string.Join(" ", w).Replace("sterowania", "panel sterowania").Replace("panel panel", "panel") : null;
+        }
+
+        static readonly string[] Ratunek = { "pomoc", "pomóż", "ratunk", "źle się czuj", "mi słabo", "słabo mi", "wezwij", "karetk", "pogotowi", "nie mogę wstać", "upadłem", "upadłam", "przewróciłem", "przewróciłam", "help", "ambulance", "feel sick", "i fell", "can't get up" };
+
         static bool Zrozumiale(string t, string pelny)
         {
             var x = (t + " " + pelny).ToLowerInvariant();
-            return Kluczowe.Any(k => x.Contains(k)) && (pelny ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 8;   // długie zdanie = rozmowa, nie polecenie
+            return (Kluczowe.Any(k => x.Contains(k)) || Ratunek.Any(k => x.Contains(k)) || x.Contains(" kropka ")) && (pelny ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 8;   // długie zdanie = rozmowa, nie polecenie
         }
 
         // ❓ pytanie i odpowiedź: „włącz film” → „Jaki film?” → tytuł; „otwórz stronę” → „Jaką stronę?” → onet.pl. Po pytaniu Asystent sam słucha odpowiedzi
@@ -413,7 +438,7 @@ namespace VelivoAsystent
         {
             pytanie = null; Ust("whisper", "1"); Ust("whisper-pytano", "1");
             Dymek(T("Dobrze, pobieram lepsze rozumienie mowy. Do tego czasu działam jak dotąd."), false, true);
-            System.Threading.Tasks.Task.Run(async () => { Action<string> i = x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); })); await Rozumienie.Laduj(i); await Mysl.Pobierz(i); });
+            System.Threading.Tasks.Task.Run(async () => { Action<string> i = x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); })); await Rozumienie.Laduj(i); await Mysl.Pobierz(i); await Mysl.Rozgrzej(Mowa.Nauczone?.Invoke()); });
         }
 
         void WhisperNie()
@@ -424,7 +449,7 @@ namespace VelivoAsystent
 
         // 🌐 adres z mowy: „onet kropka pl”, „wp”, „youtube” → strona; znane nazwy bez końcówki, inne – .pl
         static readonly (string Slowo, string Url)[] Strony = { ("onet", "onet.pl"), ("wp", "wp.pl"), ("wirtualna polska", "wp.pl"), ("interia", "interia.pl"), ("youtube", "youtube.com"), ("google", "google.com"), ("allegro", "allegro.pl"), ("facebook", "facebook.com"), ("olx", "olx.pl"), ("gazeta", "gazeta.pl"), ("tvn24", "tvn24.pl"), ("pogoda", "pogoda.interia.pl"), ("wikipedia", "pl.wikipedia.org") };
-        static readonly string[] SlowaStrony = { "velivo", "otwórz", "pokaż", "włącz", "strona", "stronę", "strony", "internetowa", "internetową", "internet", "adres", "open", "show", "website", "page", "the" };
+        static readonly string[] SlowaStrony = { "velivo", "otwórz", "pokaż", "włącz", "strona", "stronę", "strony", "internetowa", "internetową", "internet", "adres", "mi", "proszę", "wejdź", "na", "chcę", "me", "open", "show", "website", "page", "the" };
         static string Adres(string pelny)
         {
             var t = string.Join(" ", (pelny ?? "").ToLowerInvariant().Split(' ').Where(x => x.Length > 0 && !SlowaStrony.Contains(x)));

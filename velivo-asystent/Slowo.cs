@@ -37,6 +37,27 @@ namespace VelivoAsystent
             return w;
         }
 
+        // ile głośnych ramek ma ton głosu (powtarzalność fali 70–400 Hz): mowa ma go zawsze, także niewyraźna i sepleniąca; szmer, oddech, stuknięcie, klawiatura - nie
+        // (właściciel 2026-12-22: Asystent włączał się sam w ciszy)
+        internal static double Ton(short[] p)
+        {
+            const int okno = 480; int n = 0, glos = 0; double naj = 0; var en = new List<double>();
+            for (int i = 0; i + okno + Hz / 70 < p.Length; i += Ramka) { double e = 0; for (int k = 0; k < okno; k++) e += p[i + k] * (double)p[i + k]; en.Add(e); naj = Math.Max(naj, e); }
+            for (int r = 0; r < en.Count; r++)
+            {
+                if (en[r] < naj * 0.03) continue; n++;
+                int i = r * Ramka; double sr = 0; for (int k = 0; k < okno; k++) sr += p[i + k]; sr /= okno; double best = 0;
+                for (int t = Hz / 400; t <= Hz / 70; t++)
+                {
+                    double x = 0, a = 0, b = 0;
+                    for (int k = 0; k < okno; k += 2) { double u = p[i + k] - sr, v = p[i + k + t] - sr; x += u * v; a += u * u; b += v * v; }
+                    if (a > 0 && b > 0) best = Math.Max(best, x / Math.Sqrt(a * b));
+                }
+                if (best > 0.6) glos++;
+            }
+            return n == 0 ? 0 : glos / (double)n;
+        }
+
         static readonly int[] Mel = PasmaMel();
         static int[] PasmaMel()
         {
@@ -131,11 +152,11 @@ namespace VelivoAsystent
     // uczy się dalej sam: pewne trafienie (wyraźnie w progu) dokłada się do wzoru, najstarsze wypada - wzór nadąża za zmianą głosu
     class Wzor
     {
-        readonly string plik; readonly int min;
+        readonly string plik; readonly int min, nagran;
         internal List<float[][]> Wzory = new List<float[][]>();
         internal double Prog;
         const int Max = 8;
-        internal Wzor(string nazwa, int min) { plik = Path.Combine(Mowa.Folder, nazwa); this.min = Math.Min(min, 3); }
+        internal Wzor(string nazwa, int min) { plik = Path.Combine(Mowa.Folder, nazwa); nagran = min; this.min = Math.Min(min, 3); }
         internal bool Gotowe => Wzory.Count >= min && Prog > 0;
 
         // budzi tylko, gdy dźwięk ma długość podobną do nagrań (0,7–1,5 ×) i pasuje do co najmniej 2 z nich (jedno przypadkowe podobieństwo nie wystarcza)
@@ -169,7 +190,8 @@ namespace VelivoAsystent
         {
             if (!Gotowe || d > Prog * 0.8) return;
             var n = new List<float[][]>(Wzory) { c }; if (n.Count > Max) n.RemoveAt(0);
-            Wzory = n; Prog = ProgZ(n); Zapisz();
+            var p = ProgZ(n); if (p > Prog) return;   // nauka może wzór tylko zacieśnić - próg sam rósł (9 → 11,8) i Asystent budził się w ciszy (właściciel 2026-12-22)
+            Wzory = n; Prog = p; Zapisz();
         }
 
         // nagranie dopisane bez sprawdzania progu (moje polecenia: pierwsze nagranie i kolejne potwierdzone użycia), najstarsze wypada
@@ -188,7 +210,7 @@ namespace VelivoAsystent
                 Directory.CreateDirectory(Mowa.Folder);
                 using (var w = new BinaryWriter(File.Create(plik)))
                 {
-                    w.Write(1); w.Write(Prog); w.Write(Wzory.Count);
+                    w.Write(2); w.Write(Prog); w.Write(Wzory.Count);
                     foreach (var z in Wzory) { w.Write(z.Length); foreach (var f in z) foreach (var v in f) w.Write(v); }
                 }
             }
@@ -202,9 +224,10 @@ namespace VelivoAsystent
                 if (!File.Exists(plik)) return;
                 using (var r = new BinaryReader(File.OpenRead(plik)))
                 {
-                    if (r.ReadInt32() != 1) return;
+                    int wer = r.ReadInt32(); if (wer != 1 && wer != 2) return;
                     r.ReadDouble(); int n = r.ReadInt32(); var l = new List<float[][]>();
                     for (int i = 0; i < n; i++) { int k = r.ReadInt32(); var z = new float[k][]; for (int j = 0; j < k; j++) { z[j] = new float[Slowo.Pasma]; for (int b = 0; b < Slowo.Pasma; b++) z[j][b] = r.ReadSingle(); } l.Add(z); }
+                    if (wer == 1 && nagran > 1 && l.Count > nagran) l = l.Take(nagran).ToList();   // dawny zapis: przypadkowe dźwięki dopisane po Twoich nagraniach rozluźniały próg - zostają same nagrania
                     Wzory = l; Prog = ProgZ(l);
                 }
             }

@@ -139,6 +139,7 @@ Ten plik to TYLKO zasady (każda raz, bez historii). Co zrobiono, szczegóły pr
 * **Najechanie, zaznaczenie, stan wyłączony – zawsze własne kolory Velivo**, nigdy domyślne Windows; nigdy zwykły `Button` / `MenuItem` / `ScrollBar` WPF na ciemnym tle bez własnego szablonu.
 * Ikony kolorowe rysowane wektorem na kolorowym kółku (WPF nie rysuje kolorowych emoji). Android bez szarych okien systemu. Jasny i ciemny motyw.
 * Menu krótkie i pogrupowane, opisy w podpowiedziach.
+* **Każda dłuższa lista ma sortowanie** (właściciel 2026-12-22): Najnowsze, Ostatnio dodane, Nazwa A–Z; wybór zapamiętany.
 * **Automat, nie pytania:** co program może zrobić sam, robi bez komunikatów; pytanie tylko przy decyzji użytkownika. To, co blokuje działanie (brak portu, starsza druga strona, brak połączenia), pokazuj wyraźnie w oknie, słowami i z czynnością naprawy.
 * **Moduły się znają, zero konfiguracji:** korzystaj z tego, co wiedzą inne programy (`src/VelivoWspolne.cs`); stan sprawdzony połączeniem i pokazany w głównym oknie.
 * **Dostępne online:** programy z taką funkcją łączą się także poza domem, tym samym portem co Komunikator; kolejne dokładać po pokazaniu listy właścicielowi. Tylko w domu: parowanie i wymiana Glucose Monitor (41950).

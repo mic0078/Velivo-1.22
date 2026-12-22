@@ -70,6 +70,7 @@ namespace VelivoSaveVault
             gora.Children.Add(fl); Dodaj(lewa, gora, 0);
             // ptaszek przy grze = kopiowana; tu to samo dla wszystkich widocznych na liście
             var wsz = new DockPanel { VerticalAlignment = VerticalAlignment.Top, Height = 32 }; bResztaPomin = WPrawo(Maly(Tr("Pomiń niezaznaczone"), PominReszte)); bResztaPomin.Margin = new Thickness(0); bResztaPomin.ToolTip = Tr("Foldery bez ptaszka przestaną czekać na wybór. Zostaną na liście jako pominięte."); wsz.Children.Add(bResztaPomin);
+            bSort = WPrawo(Lista(Kolejnosci, 0, i => { silnik.Sortowanie = i; silnik.Ustaw("GameSort", i); RysujGry(); ((ScrollViewer)gryRows.Parent).ScrollToTop(); })); ((TextBlock)bSort.Content).FontSize = 13; bSort.Margin = new Thickness(0, 0, 8, 0); bSort.ToolTip = Tr("Kolejność na liście"); wsz.Children.Add(bSort);
             ileZazn = T("", 13.5, Fg, FontWeights.SemiBold); ileZazn.VerticalAlignment = VerticalAlignment.Center; cWszystkie = Ptaszek(ileZazn, false, ZaznaczWszystkie); cWszystkie.HorizontalAlignment = HorizontalAlignment.Left; cWszystkie.Margin = new Thickness(6, 0, 0, 0); cWszystkie.ToolTip = Tr("Zaznacz albo odznacz wszystko"); wsz.Children.Add(cWszystkie); Dodaj(lewa, wsz, 1);
             gryRows = new StackPanel(); Dodaj(lewa, Przewijane(gryRows), 2);
             var prawa = Siatka(44, 22, -1, 112); ikonaGry = new Border(); nazwaGry = Linijka("", 17, Fg, FontWeights.SemiBold); nazwaGry.VerticalAlignment = VerticalAlignment.Center; var nd = new DockPanel(); nd.Children.Add(ikonaGry); nd.Children.Add(nazwaGry); Dodaj(prawa, nd, 0); opisGry = Linijka("", 12.5, Dim); Dodaj(prawa, opisGry, 1);
@@ -97,15 +98,16 @@ namespace VelivoSaveVault
             Task.Run(() => silnik.Lista()).ContinueWith(t => watek.BeginInvoke(new Action(() =>
             {
                 if (nr != odswN) return; if (t.IsFaulted) { Dziennik(t.Exception.GetBaseException().Message, Waga.Blad); return; }
-                var baza = wybrana?.Baza; gry = t.Result; policzone = true; wybrana = gry.FirstOrDefault(x => x.Baza == baza) ?? gry.FirstOrDefault(); if (wybrana?.Baza != baza) zaznaczone.Clear();
+                var baza = wybrana?.Baza; gry = t.Result; policzone = true; wybrana = gry.FirstOrDefault(x => x.Baza == baza) ?? Widoczne().FirstOrDefault(); if (wybrana?.Baza != baza) zaznaczone.Clear();
                 RysujGry(); PokazGre(); Stan();
             })));
         }
+        Button bSort; static string[] Kolejnosci => new[] { Tr("Najnowsze"), Tr("Ostatnio dodane"), Tr("Nazwa A–Z") };
         void RysujGry()
         {
             if (gryRows == null) return; var typy = new[] { "", "game", "work", "user", "-" }; var nazwy = new[] { Tr("Wszystko "), Tr("Gry "), Tr("Praca "), Tr("Obserwowane "), Tr("Pominięte ") };
             for (int i = 0; i < 5; i++) { int ile = gry.Count(x => i == 0 || (i == 4 ? x.Pominieta : x.Typ == typy[i] && !x.Pominieta)); ((TextBlock)filtry[i].Content).Text = nazwy[i] + ile; filtry[i].Visibility = ile > 0 || i == 0 || filtry[i].IsChecked == true ? Visibility.Visible : Visibility.Collapsed; }
-            wiersze.Clear(); gryRows.Children.Clear(); var l = Widoczne(); PokazIle();
+            ((TextBlock)bSort.Content).Text = Kolejnosci[Math.Max(0, Math.Min(2, silnik.Sortowanie))] + " ▾"; wiersze.Clear(); gryRows.Children.Clear(); var l = Widoczne(); PokazIle();
             if (l.Count == 0) { var p = T(!policzone || (gry.Count == 0 && !silnik.Przeszukane) ? Tr("Szukam zapisów gier…") : gry.Count == 0 ? Tr("Nie znalazłem jeszcze żadnych zapisów. Dodaj grę w zakładce Dodaj.") : Tr("Nic tu nie pasuje."), 14, Dim); p.Margin = new Thickness(4, 10, 0, 0); gryRows.Children.Add(p); return; }
             foreach (var x in l)
             {
@@ -113,10 +115,15 @@ namespace VelivoSaveVault
                 var baza = x.Baza; wiersze[baza] = rb; rb.IsChecked = x == wybrana; rb.Checked += (o, e) => { wybrana = gry.FirstOrDefault(y => y.Baza.Equals(baza, StringComparison.OrdinalIgnoreCase)); zaznaczone.Clear(); PokazGre(); }; gryRows.Children.Add(rb);
             }
         }
-        List<Pozycja> Widoczne() => gry.Where(x => (filtr == "" || (filtr == "-" ? x.Pominieta : x.Typ == filtr && !x.Pominieta)) && x.Nazwa.IndexOf(szukaj.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+        // pominięte zawsze na końcu; równe daty układa nazwa
+        List<Pozycja> Widoczne()
+        {
+            var l = Pasujace().OrderBy(x => x.Pominieta); if (silnik.Sortowanie == 0) l = l.ThenByDescending(x => x.Ostatnia); else if (silnik.Sortowanie == 1) l = l.ThenByDescending(x => x.Dodana); return l.ThenBy(x => x.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        IEnumerable<Pozycja> Pasujace() => gry.Where(x => (filtr == "" || (filtr == "-" ? x.Pominieta : x.Typ == filtr && !x.Pominieta)) && x.Nazwa.IndexOf(szukaj.Text.Trim(), StringComparison.CurrentCultureIgnoreCase) >= 0);
         void PokazIle()
         {
-            var l = Widoczne().Where(DoKopii).ToList(); int ile = l.Count(x => x.Pilnowana), reszta = gry.Count(x => x.Nowa); ileZazn.Text = Tr("Kopiowane: ") + ile + Tr(" z ") + l.Count; Zaznacz(cWszystkie, l.Count > 0 && ile == l.Count); cWszystkie.IsEnabled = l.Count > 0; bResztaPomin.Visibility = reszta > 0 ? Visibility.Visible : Visibility.Collapsed; ((TextBlock)bResztaPomin.Content).Text = Tr("Pomiń niezaznaczone") + " (" + reszta + ")";
+            var l = Pasujace().Where(DoKopii).ToList(); int ile = l.Count(x => x.Pilnowana), reszta = gry.Count(x => x.Nowa); ileZazn.Text = Tr("Kopiowane: ") + ile + Tr(" z ") + l.Count; Zaznacz(cWszystkie, l.Count > 0 && ile == l.Count); cWszystkie.IsEnabled = l.Count > 0; bResztaPomin.Visibility = reszta > 0 ? Visibility.Visible : Visibility.Collapsed; ((TextBlock)bResztaPomin.Content).Text = Tr("Pomiń niezaznaczone") + " (" + reszta + ")";
         }
         static bool DoKopii(Pozycja p) => p.Zrodlo != null && !p.Wlasny && (p.JestZrodlo || p.Pilnowana);
         // ptaszek zmienia się od razu, silnik zapisuje wybór przed następnym odświeżeniem listy
@@ -127,7 +134,7 @@ namespace VelivoSaveVault
         }
         void ZaznaczWszystkie(bool on)
         {
-            var l = Widoczne().Where(x => DoKopii(x) && x.Pilnowana != on).ToList(); PokazIle(); if (l.Count == 0) return;
+            var l = Pasujace().Where(x => DoKopii(x) && x.Pilnowana != on).ToList(); PokazIle(); if (l.Count == 0) return;
             if (l.Count == 1 || Zapytaj(on ? Tr("Kopiować wszystkie z listy?") : Tr("Przestać kopiować wszystkie z listy?"), Tr("Foldery: ") + l.Count + "\n\n" + (on ? Tr("Są wśród nich także zwykłe programy, nie tylko gry. Pierwsza kopia może zająć dużo miejsca.") : Tr("Istniejące kopie zostają. Każdy folder zaznaczysz z powrotem jednym kliknięciem.")), on ? Tr("Kopiuj wszystkie") : Tr("Przestań kopiować"))) Kopiowanie(l, on);
         }
         void PominReszte()
@@ -250,7 +257,7 @@ namespace VelivoSaveVault
         UIElement WidokDodaj()
         {
             Border Kaf(string ik, Brush k, string t, string o, string b, Action a) { var g = Siatka(50, 30, -1, 40); var c = Kolo(ik, k, 44); c.HorizontalAlignment = HorizontalAlignment.Left; Dodaj(g, c, 0); var tt = T(t, 17, Fg, FontWeights.SemiBold); tt.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, tt, 1); var op = T(o, 14, Dim); op.Margin = new Thickness(0, 5, 0, 0); Dodaj(g, op, 2); var bt = Btn(b, a); bt.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, bt, 3); return Karta(g); }
-            var kaf = Kolumny(Kaf(IkGra, B(0x7C, 0x3A, 0xED), Tr("Gra albo program"), Tr("Wskaż skrót lub plik .exe. Folder z zapisami znajdę sam."), Tr("Wybierz skrót…"), DodajSkrot), Kaf(IkFolder, B(0x0E, 0x9F, 0xB5), Tr("Folder z zapisami"), Tr("Gdy wiesz, gdzie gra trzyma zapisy."), Tr("Wybierz folder…"), () => DodajFolder(false)), Kaf(IkOko, B(0x15, 0xA0, 0x6B), Tr("Dowolny folder do pilnowania"), Tr("Na przykład projekty muzyczne albo dokumenty."), Tr("Wybierz folder…"), () => DodajFolder(true)));
+            var kaf = Kolumny(Kaf(IkGra, B(0x7C, 0x3A, 0xED), Tr("Gra albo program"), Tr("Wskaż skrót lub plik .exe. Folder z zapisami znajdę sam."), Tr("Wybierz skrót…"), DodajSkrot), Kaf(IkFolder, B(0x0E, 0x9F, 0xB5), Tr("Folder z zapisami"), Tr("Gdy wiesz, gdzie gra trzyma zapisy."), Tr("Wybierz folder…"), () => DodajFolder(false)), Kaf(IkOko, B(0x15, 0xA0, 0x6B), Tr("Dowolny folder do pilnowania"), Tr("Na przykład dokumenty, zdjęcia albo projekty."), Tr("Wybierz folder…"), () => DodajFolder(true)));
             var lis = Siatka(34, -1, 42); Dodaj(lis, Tytul(Tr("Dodane ręcznie i pomijane")), 0); reczneRows = new StackPanel(); Dodaj(lis, Przewijane(reczneRows), 1); var bp = Btn(Tr("Pomijaj folder…"), () => { var d = WybierzFolder(Tr("Którego folderu nie kopiować?"), null); if (d != null) { silnik.Pomijaj(d); OdswiezReczne(); } }); bp.VerticalAlignment = VerticalAlignment.Bottom; bp.ToolTip = Tr("Istniejąca kopia zostaje, nowe zapisy z tego folderu nie będą kopiowane."); Dodaj(lis, bp, 2);
             var k2 = Karta(lis); k2.Margin = new Thickness(18, 14, 18, 0); var s = Siatka(205, -1); Dodaj(s, kaf, 0); Dodaj(s, k2, 1); return s;
         }
@@ -302,14 +309,14 @@ namespace VelivoSaveVault
             RadioButton Tryb(string v, string t, string o) => Kropka("tryb", t, o, Raz(() => { silnik.SyncMode = v; silnik.Ustaw("SyncMode", v); })); RadioButton Pol(string v, string t) => Kropka("usun", t, null, Raz(() => { silnik.DeletionPolicy = v; silnik.Ustaw("DeletionPolicy", v); }));
             rTryb = new[] { Tryb("onchange", Tr("Od razu po zmianie"), "…"), Tryb("1min", Tr("Co 1 minutę"), null), Tryb("5min", Tr("Co 5 minut"), null) }; rUsun = new[] { Pol("keep", Tr("Zostaw w kopii")), Pol("mirror", Tr("Usuń też z kopii")), Pol("ask", Tr("Zapytaj mnie")) };
             cUsun = Ptaszek(T(Tr("Zauważaj usunięte pliki"), 14.5), true, on => { silnik.SyncDeletions = on; silnik.Ustaw("SyncDeletions", on); foreach (var r in rUsun) r.IsEnabled = on; }); cUsun.Height = 29;
-            cMuzyka = Ptaszek(T(Tr("Także projekty muzyczne"), 14.5), false, silnik.UstawMuzyke); cMuzyka.Height = 29; cMuzyka.ToolTip = Tr("Projekty Cubase, Ableton, FL Studio i innych programów oraz nagrania zapisane, gdy taki program działa. Trafiają do folderu Praca.");
+            cMuzyka = Ptaszek(T(Tr("Także inne"), 14.5), false, silnik.UstawMuzyke); cMuzyka.Height = 29; cMuzyka.ToolTip = Tr("Projekty Cubase, Ableton, FL Studio i innych programów oraz nagrania zapisane, gdy taki program działa. Trafiają do folderu Praca.");
             FrameworkElement Miejsce(UIElement lewo, TextBlock sciezka, string typ) { var w = new DockPanel { Height = 47 }; var b = WPrawo(Maly(Tr("Zmień…"), () => ZmienMiejsce(typ, sciezka.Text))); b.Margin = new Thickness(6, 0, 0, 0); w.Children.Add(b); w.Children.Add(lewo); return new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = w }; }
             UIElement Napisy(string t, out TextBlock s) { var x = Dwa(t, "", 14.5); s = (TextBlock)x.Children[1]; return x; }
             var cGry = Ptaszek(Napisy(Tr("Gry"), out tGry), true, on => { }); cGry.IsHitTestVisible = cGry.Focusable = false; ((Border)((DockPanel)cGry.Content).Children[0]).Opacity = 0.5;
             cPraca = Ptaszek(Napisy(Tr("Praca"), out tPraca), true, on => { silnik.VaultEnabled["work"] = on; silnik.Ustaw("VaultWorkEnabled", on); silnik.Przeszukaj(); }); cObs = Ptaszek(Napisy(Tr("Obserwowane"), out tObs), true, on => { silnik.VaultEnabled["user"] = on; silnik.Ustaw("VaultUserEnabled", on); silnik.Przeszukaj(); });
             cPraca.ToolTip = cObs.ToolTip = Tr("Wyłączenie zatrzymuje nowe kopie. Istniejące zostają.");
-            tDruga = Linijka("", 13, Dim); tDruga.Margin = new Thickness(4, 5, 0, 7); bDruga = Maly(Tr("Zmień…"), () => { var f = WybierzFolder(Tr("Folder drugiej kopii, np. na innym komputerze"), silnik.NucPath); if (f != null) { silnik.NucPath = f; silnik.Ustaw("NucPath", f); UstawDruga(true); } });
-            cDruga = Ptaszek(T(Tr("Także na innym komputerze"), 14.5), false, on => { if (on && silnik.NucPath.Length == 0) { var f = WybierzFolder(Tr("Folder drugiej kopii, np. na innym komputerze"), null); if (f == null) { UstawDruga(false); return; } silnik.NucPath = f; silnik.Ustaw("NucPath", f); } UstawDruga(on); }); cDruga.Height = 29; cDruga.ToolTip = Tr("Kopie gier trafiają też tam – tylko nowe i nowsze pliki, nic nie jest usuwane.");
+            tDruga = Linijka("", 13, Dim); tDruga.Margin = new Thickness(4, 5, 0, 7); bDruga = Maly(Tr("Wybierz miejsce…"), () => MiejsceDrugiej(false));
+            cDruga = Ptaszek(T(Tr("Także w drugim miejscu"), 14.5), false, on => { if (on && silnik.NucPath.Length == 0) { UstawDruga(false); MiejsceDrugiej(true); } else UstawDruga(on); }); cDruga.Height = 29; cDruga.ToolTip = Tr("Kopie gier trafiają też tam – tylko nowe i nowsze pliki, nic nie jest usuwane.");
             UIElement Liczba(string t, int[] w, string jedn, Func<int> czytaj, Action<int> pisz)
             {
                 var d = new DockPanel { Height = 36 }; string N(int v) => v + jedn; var b = Lista(w.Select(N).ToArray(), 0, i => pisz(w[i])); b.Margin = new Thickness(0); d.Children.Add(WPrawo(b)); var x = T(t, 14); x.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(x); liczby.Add(() => ((TextBlock)b.Content).Text = N(czytaj()) + " ▾"); return d;
@@ -333,8 +340,27 @@ namespace VelivoSaveVault
             rTryb[silnik.SyncMode == "1min" ? 1 : silnik.SyncMode == "5min" ? 2 : 0].IsChecked = true; rUsun[silnik.DeletionPolicy == "mirror" ? 1 : silnik.DeletionPolicy == "ask" ? 2 : 0].IsChecked = true; Zaznacz(cUsun, silnik.SyncDeletions); foreach (var r in rUsun) r.IsEnabled = silnik.SyncDeletions;
             ((TextBlock)((StackPanel)((DockPanel)rTryb[0].Content).Children[1]).Children[1]).Text = Tr("najwyżej raz na ") + (silnik.OnChangeMinIntervalSec < 60 ? silnik.OnChangeMinIntervalSec + " s" : silnik.OnChangeMinIntervalSec / 60 + " min");
             Zaznacz(cMuzyka, silnik.ProjektyMuzyczne); Zaznacz(cPraca, silnik.VaultEnabled["work"]); Zaznacz(cObs, silnik.VaultEnabled["user"]); Napis(tGry, silnik.VaultRoot); Napis(tPraca, silnik.WorkVaultRoot); Napis(tObs, silnik.UserVaultRoot);
-            Zaznacz(cDruga, silnik.MirrorToNuc); Napis(tDruga, silnik.NucPath.Length == 0 ? Tr("Folder nie jest wybrany") : silnik.NucPath); bDruga.IsEnabled = silnik.MirrorToNuc; foreach (var a in liczby) a();
+            Zaznacz(cDruga, silnik.MirrorToNuc); Napis(tDruga, silnik.NucPath.Length == 0 ? Tr("Folder nie jest wybrany") : silnik.NucPath); foreach (var a in liczby) a();
             rama.OdswiezStart(); wczytuje = false;
+        }
+        // drugie miejsce: inny dysk, USB, dysk sieciowy albo folder wpisany jako \\komputer\folder. Próba zapisu idzie poza wątkiem okna, bo wyłączony komputer w sieci odpowiada długo
+        async void MiejsceDrugiej(bool wlacz)
+        {
+            try
+            {
+                string f = silnik.NucPath, blad = null;
+                while (true)
+                {
+                    var t = new TextBox { Text = f, FontSize = 16, Foreground = Fg, CaretBrush = Fg, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center }; t.Loaded += (s, e) => { t.Focus(); t.SelectAll(); };
+                    var sp = new StackPanel(); sp.Children.Add(T(Tr("Inny dysk, dysk USB, dysk sieciowy albo folder na innym komputerze."), 14.5, Dim)); sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), BorderBrush = VelivoTlo.K(0x5A, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(1), Height = 40, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 12, 0, 10), Child = t });
+                    sp.Children.Add(T(blad ?? Tr("Folder w sieci wpisz tak: ") + @"\\komputer\folder", 13.5, blad == null ? Dim : Hot)); int w = Okienko(Tr("Gdzie robić drugą kopię?"), sp, 720, blad == null ? 280 : 340, (Tr("Anuluj"), 0, false, false), (Tr("Przeglądaj…"), 2, false, false), (Tr("Użyj tego miejsca"), 1, true, false));
+                    if (w != 1 && w != 2) return; f = t.Text.Trim().Trim('"'); blad = null; if (w == 2) { f = WybierzFolder(Tr("Gdzie robić drugą kopię?"), Path.IsPathRooted(f) ? f : null) ?? f; continue; }
+                    win.Cursor = Cursors.Wait; try { var cel = f; var proba = Task.Run(() => silnik.ProbaDrugiej(cel)); blad = await Task.WhenAny(proba, Task.Delay(20000)) == proba ? await proba : Tr("To miejsce nie odpowiada. Sprawdź, czy ten komputer albo dysk jest włączony."); } finally { win.Cursor = null; }
+                    if (blad == null) break;
+                }
+                silnik.NucPath = f; silnik.Ustaw("NucPath", f); if (wlacz) UstawDruga(true); else OdswiezUstawienia();
+            }
+            catch (Exception ex) { Dziennik(ex.Message, Waga.Blad); }
         }
         void ZmienMiejsce(string typ, string teraz)
         {

@@ -121,12 +121,12 @@ namespace Velivo
             { "Gałka była mocno wychylona. Puść obie i spróbuj jeszcze raz.", "A stick was pushed far. Release both and try again." },
             { "Gotowe. Gałki uciekają najwyżej o ", "Done. The sticks drift by at most " },
             { "%, martwa strefa: ", "%, dead zone: " },
-            { "Kontroler jest wyłączony", "The controller is off" },
+            { "Sterowanie padem jest wyłączone", "Gamepad control is off" },
             { "Nie widzę pada", "No gamepad found" },
             { "Podłącz go kablem albo przez Bluetooth. Działają pady Xbox i zgodne z nimi.", "Connect it by cable or Bluetooth. Xbox and compatible gamepads work." },
             { ": kontroler się nie wtrąca", ": the controller stays out of the way" },
             { "W tym oknie przyciski tylko się podświetlają.", "In this window the buttons only light up." },
-            { "Włącz kontroler", "Turn controller on" },
+            { "Włącz sterowanie", "Turn control on" },
             { "zasilany kablem", "powered by cable" },
             { "bateria: ", "battery: " },
             { "pusta", "empty" },
@@ -146,7 +146,7 @@ namespace Velivo
             { "Gra spoza listy: ", "Game not on the list: " },
             { "Dodać ją do gier z kontrolerem? Bez tego kontroler w niej nie działa.", "Add it to the controller games? Without that the controller does not work in it." },
             { "Po włączeniu działa tylko w grach z listy. Gier na liście: ", "When turned on, it works only in listed games. Games on the list: " },
-            { "Kontroler działa: ", "Controller is working: " },
+            { "Pad steruje: ", "Gamepad is in control: " },
             { "Ta gra sama też obsługuje pada. Gdy działa podwójnie, wyłącz ją na liście.", "This game also handles the gamepad itself. If it works twice, turn it off on the list." },
             { "Włączyłeś go także poza grami.", "You turned it on outside games too." },
             { "Ta gra jest na Twojej liście.", "This game is on your list." },
@@ -183,6 +183,9 @@ namespace Velivo
             { "Lewy klik", "Left click" },
             { "Prawy klik", "Right click" },
             { "Środkowy klik", "Middle click" },
+            { "Brak pada", "No gamepad" },
+            { "Pad podłączony", "Gamepad connected" },
+            { "Tylko połączenie z komputerem. Czy pad steruje, mówi napis obok.", "Connection to the computer only. The text beside it says whether the gamepad is in control." },
         };
     }
 }

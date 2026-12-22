@@ -155,6 +155,7 @@ namespace VelivoRamDysk
             var l = ram.Litera; Shad(() => shadery.Zaplanuj(co, l));
         }
         void Restart() { if (Pytaj(Tr("Uruchomić komputer ponownie?"), Tr("Zapisz najpierw swoją pracę w innych programach. Zwykłe „Zamknij” nie wystarczy, potrzebne jest „Uruchom ponownie”."), (Tr("Nie teraz"), 0, false, false), (Tr("Uruchom ponownie"), 1, true, false)) == 1) Okna.Cicho("shutdown.exe", "/r /t 0", 3000); }
+        bool WRam(string cel) => cel != null && ram.Litera != null && cel.StartsWith(ram.Litera, StringComparison.OrdinalIgnoreCase);
         void OdswiezShad()
         {
             var l = shadery.Lista; int plan = l.Count(c => c.Zaplanowany), ok = l.Count(c => c.Przeniesiony), brak = l.Count(c => c.BrakCelu), inne = l.Count(c => c.Przeniesiony && !shadery.NaMiejscu(c) && shadery.Nasze(c)); var pr = shadery.Praca; int k;
@@ -163,16 +164,19 @@ namespace VelivoRamDysk
             else if (plan > 0) { shT.Text = Tr("Uruchom komputer ponownie, żeby przenieść shadery"); Napis(shD, Tr("Windows zamieni foldery, zanim zajmie je sterownik karty. Potem otwórz ten program, a przeniesie zawartość. Wybrane: ") + plan); k = 2; }
             else if (brak > 0) { shT.Text = Tr("Nie ma dysku, na którym są shadery"); Napis(shD, Tr("Podłącz go albo kliknij „Przywróć” na liście. Gry działają, ale nie zapisują shaderów.")); k = 2; }
             else if (inne > 0) { shT.Text = Tr("Wybrane nowe miejsce na shadery"); Napis(shD, Tr("Zaznacz, co tam przenieść, i potwierdź. Do tego czasu zostają na dotychczasowym miejscu.")); k = 0; }
-            else if (ok > 0) { shT.Text = Tr("Shadery są na wybranym miejscu"); Napis(shD, Tr("Przeniesione: ") + ok); k = 1; }
+            else if (ok > 0)
+            {   // tylko te naprawdę w wybranym folderze; reszta z nazwy (np. Steam przeniesiony kiedyś do RAM)
+                var tu = l.Where(shadery.NaMiejscu).ToList(); var gdzie = l.Where(c => !tu.Contains(c)).Select(c => Tr(c.Nazwa)).ToList(); shT.Text = tu.Count > 0 ? Tr("Shadery są na wybranym miejscu") : Tr("Shadery są w innym miejscu"); Napis(shD, Tr("Na wybranym miejscu: ") + tu.Count + Tr(" z ") + l.Length + " · " + Mb(tu.Sum(c => c.Rozmiar)) + (gdzie.Count > 0 ? " · " + Tr("gdzie indziej: ") + string.Join(", ", gdzie) : "")); k = gdzie.Count == 0 ? 1 : 0;
+            }
             else { shT.Text = l.Length == 0 ? Tr("Nie znalazłem shaderów na tym komputerze") : Tr("Shadery są na zwykłym miejscu"); Napis(shD, l.Length == 0 ? " " : Tr("Wybierz folder, zaznacz, co przenieść, i potwierdź.")); k = 0; }
             shPasek.Background = k == 1 ? VelivoTlo.K(0xB0, 0x0F, 0x3D, 0x33) : k == 2 ? VelivoTlo.K(0xB0, 0x4A, 0x36, 0x12) : VelivoTlo.K(0xB0, 0x0D, 0x3A, 0x55); shPasek.BorderBrush = k == 1 ? VelivoTlo.K(0x80, 0x3E, 0xCF, 0x8E) : k == 2 ? VelivoTlo.K(0x90, 0xFF, 0xC0, 0x4D) : VelivoTlo.K(0x90, 0x2D, 0xD4, 0xE4);
             bRestart.Visibility = bAnuluj.Visibility = plan > 0 && pr == null ? Visibility.Visible : Visibility.Collapsed; bPrzenies.IsEnabled = pr == null && plan == 0 && l.Any(c => !shadery.NaMiejscu(c) && c.Osiagalny); bFolder.IsEnabled = pr == null && plan == 0; Napis(shF, shadery.Folder ?? Tr("Jeszcze nie wybrane")); ((TextBlock)bFolder.Content).Text = shadery.Folder == null ? Tr("Wybierz folder…") : Tr("Zmień miejsce…");
-            var n = pr + shadery.Folder + string.Join("|", l.Select(c => c.Sciezka + c.Rozmiar + c.Przeniesiony + c.Zaplanowany + c.BrakCelu)); if (n == shZnak) return; shZnak = n; shWiersze.Children.Clear();
+            var n = pr + shadery.Folder + ram.Litera + string.Join("|", l.Select(c => c.Sciezka + c.Rozmiar + c.Przeniesiony + c.Zaplanowany + c.BrakCelu)); if (n == shZnak) return; shZnak = n; shWiersze.Children.Clear();
             foreach (var c in l)
             {
                 var d = new DockPanel { Height = 50 }; UIElement prawo;
                 if (c.Przeniesiony && !c.Zaplanowany) { var b = WPrawo(Btn(Tr("Przywróć"), () => Shad(() => shadery.Przywroc(c)))); b.Margin = new Thickness(0); b.IsEnabled = pr == null; prawo = b; } else prawo = WPrawo(T(Mb(c.Rozmiar), 13.5, Dim)); d.Children.Add(prawo);
-                var op = Dwa(Tr(c.Nazwa), c.BrakCelu ? Tr("nie ma dysku docelowego") : c.Zaplanowany ? Tr("czeka na ponowne uruchomienie") : c.Przeniesiony ? Mb(c.Rozmiar) + " · " + (c.Cel ?? "") : c.Sciezka, 14.5); op.ToolTip = c.Sciezka;
+                var op = Dwa(Tr(c.Nazwa), c.BrakCelu ? Tr("nie ma dysku docelowego") : c.Zaplanowany ? Tr("czeka na ponowne uruchomienie") : c.Przeniesiony ? Mb(c.Rozmiar) + " · " + (c.Cel ?? "") + (WRam(c.Cel) ? Tr(" · w RAM, znika po wyłączeniu") : "") : c.Sciezka, 14.5); op.ToolTip = c.Sciezka;
                 if (!c.Zaplanowany && (shadery.NaMiejscu(c) || !c.Osiagalny)) d.Children.Add(op); else { var p = Ptaszek(op, shWybor.Contains(c.Sciezka) || c.Zaplanowany, on => { if (on) shWybor.Add(c.Sciezka); else shWybor.Remove(c.Sciezka); }); p.IsEnabled = pr == null && plan == 0; d.Children.Add(p); }
                 shWiersze.Children.Add(new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = d });
             }

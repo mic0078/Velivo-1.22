@@ -12,7 +12,7 @@ namespace VelivoSaveVault
     // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
     sealed class Pozycja
     {
-        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta;
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia, Dodana; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta;
         public string Kopia => Path.Combine(Baza, "current");
         public string Starsze => Path.Combine(Baza, "history");
     }
@@ -131,10 +131,10 @@ namespace VelivoSaveVault
                 p.Pominieta = !p.Pilnowana && !p.Nowa && p.Zrodlo != null && wykl.Any(x => FileX.PathEqualsOrUnder(p.Zrodlo, x)); mam.Add(g.Base); Policz(p); if (p.Wlasny) p.Nowa = p.Pominieta = false; l.Add(p);
             }
             foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
-            foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true }); }
+            foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true, Dodana = DateTime.MaxValue }); }
             var jest = new HashSet<string>(l.Where(x => x.Zrodlo != null).Select(x => Klucz(x.Zrodlo)));
             foreach (var d in wykl) if (jest.Add(Klucz(d)) && !DaneVelivo(d) && Directory.Exists(d)) { var s = pom.FirstOrDefault(x => Klucz(x.Dir) == Klucz(d)) ?? new Src(Path.GetFileName(d.TrimEnd('\\')), d, "game"); l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = d, Baza = Path.GetDirectoryName(CurDir(s)), Pominieta = true, JestZrodlo = true }); }
-            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta).OrderBy(x => x.Pominieta).ThenByDescending(x => x.Pilnowana).ThenByDescending(x => x.Ostatnia).ThenBy(x => x.Nazwa, StringComparer.OrdinalIgnoreCase).ToList();
+            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta).ToList();
         }
         // dane samych programów Velivo (klucze, ustawienia, rozmowy) to nie zapisy gry: nie wracają na miejsce ze starej kopii i nie da się ich stąd usunąć
         internal static bool DaneVelivo(string d) => d != null && FileX.PathEqualsOrUnder(d, Path.GetDirectoryName(Dane));
@@ -142,7 +142,7 @@ namespace VelivoSaveVault
         {
             var kopia = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase); int n = p.Kopia.Length;
             if (Directory.Exists(p.Kopia)) FileX.Walk(p.Kopia, -1, f => { if (f.Name.EndsWith(".gsvtmp")) return; kopia[f.FullName.Substring(n).TrimStart('\\')] = f; p.Plikow++; p.Rozmiar += f.Length; if (f.LastWriteTime > p.Ostatnia) p.Ostatnia = f.LastWriteTime; }, null);
-            if (p.Plikow > 0) p.Wersji = 1;
+            if (p.Plikow > 0) { p.Wersji = 1; p.Dodana = Directory.GetCreationTime(p.Baza); }   // dodana = od kiedy ma kopię; znaleziona i niewybrana jest najświeższa
             if (Directory.Exists(p.Starsze))
             {
                 var ile = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -268,6 +268,16 @@ namespace VelivoSaveVault
         internal static bool WKopii(Silnik s, string d) => new[] { s.VaultRoot, s.WorkVaultRoot, s.UserVaultRoot }.Any(r => FileX.PathEqualsOrUnder(d, r) || FileX.PathEqualsOrUnder(r, d));
         internal static bool RamDysk(string folder) { var r = RamDrive.Letter(); return r != null && folder.StartsWith(r, StringComparison.OrdinalIgnoreCase); }
         internal static List<DriveInfo> Dyski() { var l = new List<DriveInfo>(); foreach (var d in DriveInfo.GetDrives()) try { if (d.IsReady && d.DriveType == DriveType.Fixed && !RamDysk(d.Name)) l.Add(d); } catch (Exception) { } return l; }
+
+        // sam udział sieciowy (dwie części nazwy) i sam dysk nie mają folderu nadrzędnego
+        static bool DrugaDostepna(string f) => Directory.Exists(f) || Directory.Exists(Path.GetDirectoryName(f.TrimEnd('\\')) ?? f);
+        // null = można tam robić drugą kopię; inaczej powód słowami
+        internal string ProbaDrugiej(string f)
+        {
+            if (!Regex.IsMatch(f, @"^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)")) return Tr("Wpisz pełną ścieżkę, na przykład D:\\Kopia albo ") + @"\\komputer\folder"; if (RamDysk(f)) return Tr("To jest dysk w pamięci RAM. Jego zawartość znika po wyłączeniu komputera."); if (WKopii(this, f)) return Tr("Tu leży pierwsza kopia. Wybierz inne miejsce, najlepiej na innym dysku.");
+            try { Directory.CreateDirectory(f); var p = Path.Combine(f, ".velivo-proba"); File.WriteAllText(p, ""); File.Delete(p); return null; }
+            catch (Exception ex) { return Tr("W tym folderze nie da się zapisywać: ") + ex.Message + (f.StartsWith(@"\\") ? " " + Tr("Jeśli komputer wymaga hasła, otwórz najpierw ten folder w Eksploratorze i zaloguj się.") : ""); }
+        }
 
         // druga kopia: tylko nowe i nowsze pliki, nic nie usuwa
         int SkopiujNowsze(string z, string cel)

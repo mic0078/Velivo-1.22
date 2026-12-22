@@ -67,6 +67,7 @@ namespace VelivoSaveVault
         public bool SyncDeletions = true;
         public string DeletionPolicy = "keep";    // keep | mirror | ask
         public bool AutoDetectGames = true;
+        public int Sortowanie;   // lista gier: 0 najnowsze, 1 ostatnio dodane, 2 nazwa A–Z
         public bool ProjektyMuzyczne = false;     // projekty i nagrania z programow muzycznych - tylko na zyczenie
         public readonly Dictionary<string, bool> VaultEnabled = new Dictionary<string, bool> { { "game", true }, { "work", false }, { "user", false } };   // praca i obserwowane dopiero na zyczenie
 
@@ -390,6 +391,7 @@ namespace VelivoSaveVault
                 if (Json.Get(u, "VaultWorkEnabled") != null) VaultEnabled["work"] = Json.Bool(Json.Get(u, "VaultWorkEnabled"), true);
                 if (Json.Get(u, "VaultUserEnabled") != null) VaultEnabled["user"] = Json.Bool(Json.Get(u, "VaultUserEnabled"), true);
                 ProjektyMuzyczne = Json.Bool(Json.Get(u, "MusicProjects"), false);
+                Sortowanie = Json.Int(Json.Get(u, "GameSort"), 0);
                 if (Json.Get(u, "AutoDetectGames") != null) AutoDetectGames = Json.Bool(Json.Get(u, "AutoDetectGames"), true);
                 VaultEnabled["game"] = true; // nigdy nie do wylaczenia
             }
@@ -1790,13 +1792,13 @@ namespace VelivoSaveVault
                 {
                     try
                     {
-                        if (Directory.Exists(Path.GetDirectoryName(NucPath)))
+                        if (DrugaDostepna(NucPath))
                         {
                             Krok(Tr("Robię drugą kopię"), 0, 0, NucPath);
                             int n = SkopiujNowsze(VaultRoot, NucPath);
                             Log(Tr("Druga kopia gotowa, nowych plików: ") + n, Waga.Cicho);
                         }
-                        else Log(Tr("Drugi komputer jest niedostępny: ") + NucPath, Waga.Uwaga);
+                        else Log(Tr("Miejsce drugiej kopii jest niedostępne: ") + NucPath, Waga.Uwaga);
                     }
                     catch (Exception ex) when (!(ex is OperationCanceledException)) { Log(Tr("Druga kopia nie powiodła się: ") + ex.Message, Waga.Uwaga); }
                 }

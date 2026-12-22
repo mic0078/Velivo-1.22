@@ -125,6 +125,12 @@ class Hunspell private constructor() {
     }
 
     // poprawka spoza listy częstych słów: polskie znaki, jedna pomyłka, potem pomyłka palca + polskie znaki (wstwaialo -> wstawiało)
+    // tylko brakujące polskie znaki (zaburzac → zaburzać); null - nie ma takiego słowa
+    fun ogonki(w: String, rank: (String) -> Int): String? {
+        var best: String? = null; var br = Int.MAX_VALUE; val t0 = System.nanoTime(); var n = 0
+        for (v in diacritics(w)) { if ((++n and 63) == 0 && System.nanoTime() - t0 > 60_000_000L) break; if (v == w) continue; val r = rank(v); if (r < br && check(v)) { br = r; best = v } }
+        return best
+    }
     fun suggest(w: String, rank: (String) -> Int): String? {
         var best: String? = null; var br = Int.MAX_VALUE; var seen = 0; val t0 = System.nanoTime()
         fun tryV(v: String, cost: Int) { if (seen++ > 200000 || ((seen and 63) == 0 && System.nanoTime() - t0 > 120_000_000L)) { seen = 300000; return }; val r = rank(v) + cost; if (r < br && check(v)) { br = r; best = v } }   // spacja nie czeka: najwyżej 120 ms

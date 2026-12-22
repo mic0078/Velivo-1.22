@@ -13,9 +13,11 @@ namespace Velivo
         // polskie litery przeciaga sie przez litere podstawowa - takze "ź" przez "z" (jak w telefonie)
         // odmiana znanego czasownika (slownik jej nie ma): naprawiaj(cie) <- naprawiać, kupuj(cie) / instaluje / instalujesz <- -ować
         static readonly string[] Owy = { "owy", "owa", "owe", "owego", "owej", "owemu", "owym", "owych", "owymi", "ową", "owi" };
+        // „budowac / budowąc” to bezokolicznik budować, nie imiesłów (budując): gdy istnieje słowo na -ać, nigdy nie robimy z niego „-ąc”
+        static bool Bezok(string w, ICollection<string> m) { var b = w.Substring(0, w.Length - 2) + "ać"; return m.Contains(b) || Full is Hunspell f && f.Known(b) && !f.Known(w.Substring(0, w.Length - 2) + "ąc"); }
         static bool Imperative(string w, ICollection<string> m)
         {
-            if (w.Length >= 4 && w.EndsWith("ąc") && m.Contains(w.Substring(0, w.Length - 1)) && !(w.EndsWith("iąc") && m.Contains(w.Substring(0, w.Length - 3) + "iać"))) return true;   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
+            if (w.Length >= 4 && w.EndsWith("ąc") && !Bezok(w, m) && m.Contains(w.Substring(0, w.Length - 1)) && !(w.EndsWith("iąc") && m.Contains(w.Substring(0, w.Length - 3) + "iać"))) return true;   // psując <- psują; poprawiąc to literówka „poprawiać” (imiesłów: poprawiając)
             var b = w.EndsWith("cie") ? w.Substring(0, w.Length - 3) : w;
             // czasownik na -ować takze z przedrostkiem (instaluje <- zainstalować)
             var prz = new[] { "", "za", "po", "prze", "wy", "do", "od", "na", "z", "s", "u", "roz", "przy", "w" };
@@ -188,11 +190,29 @@ namespace Velivo
             return false;
         }
 
+        // wielkość liter jak wpisana: DZIALA → DZIAŁA, Dziala → Działa
+        static string Wielk(string typed, string r) => typed.Length > 1 && typed.All(char.IsUpper) ? r.ToUpperInvariant() : char.IsUpper(typed[0]) ? char.ToUpperInvariant(r[0]) + r.Substring(1) : r;
+        // wulgarne słowo nigdy nie jest poprawką literówki ani dokończeniem (dzwiki → dźwięki, nie „dziwki”; właściciel 2026-12-22); wpisane przez Ciebie zostaje
+        static readonly string[] _brzydkie = { "dziwk", "kurw", "skurw", "chuj", "huj", "pizd", "pierdol", "spierd", "wypierd", "jeb", "zajeb", "pojeb", "kutas", "ćpun", "cipa", "cipk", "cipy", "cipę", "cipą", "dupa", "dupy", "dupę", "dupie", "dupą", "dziwek" };
+        static bool Brzydkie(string w) => _brzydkie.Any(b => w.StartsWith(b, StringComparison.Ordinal)) || w == "suka" || w == "suki" || w == "sukę" || w == "suko" || w == "suką";
+        // oba słowa poprawne i częste - rozstrzyga poprzednie słowo: „on chce” zostaje, „nie chce” → „nie chcę”; „pomoc” zostaje, „mogę pomoc” → „mogę pomóc” (dotąd „pomoc” i „on chce” nie dało się napisać)
+        static readonly string[] _jaPrzed = { "", "ja", "nie", "że", "i", "a", "ale", "bo", "więc", "też", "tylko", "nadal", "dalej", "bardzo", "naprawdę", "czego", "teraz" }, _majac = { "mam", "masz", "ma", "mamy", "mają", "miał", "miała", "miałem", "miałam", "mieć", "też", "taką", "swoją", "daje", "dać", "mając" };
+        static readonly Dictionary<string, string[]> _dwa = new Dictionary<string, string[]> { ["chce"] = _jaPrzed, ["potrzebuje"] = _jaPrzed, ["racje"] = _majac, ["nadzieje"] = _majac,
+            ["pomoc"] = new[] { "może", "mogę", "możesz", "mógł", "mogła", "chcę", "chce", "chciałem", "chciałam", "mi", "ci", "mu", "jej", "nam", "im", "trzeba", "musi", "musisz", "muszę", "się", "by", "żeby", "aby", "sobie" } };
+        static bool Dwuznaczne(string w) => _dwa.TryGetValue(w, out var po) && !po.Contains(Prev?.ToLowerInvariant() ?? "");
+        // bardzo częste słowo bez ogonków (tez, byc, sie, moze): jedno cofnięcie poprawki (⌫) nie wyłącza jej na zawsze i takie słowo nie trafia do Mojego słownika
+        internal static bool CzesteBezOgonkow(string w)
+        {
+            w = w.ToLowerInvariant(); if (Lang != "pl" || w.Length < 2 || !w.All(c => c < 128)) return false;
+            Correct("xx"); return _foldAll != null && _foldAll.TryGetValue(w, out var l) && l.All(e => e.Word != w) && l.Any(e => e.Rank < 1000);
+        }
+
         internal static string Correct(string typed, ICollection<string> keep = null, bool anyRank = false, bool split = true)
         {
             if (_words == null || string.IsNullOrEmpty(typed) || typed.Length < 2 || !typed.All(char.IsLetter)) return null;
             var w = typed.ToLowerInvariant();
             if (keep != null && keep.Contains(w)) return null;   // slowo, ktorego poprawke uzytkownik cofnal
+            for (int i = 1; i < typed.Length; i++) if (char.IsUpper(typed[i]) && char.IsLower(typed[i - 1])) return null;   // nazwa z wielką literą w środku (AppData, PowerShell) - bez zmian
             var fold = _fold;
             var main = _main;
             if (fold == null || main == null)
@@ -207,41 +227,53 @@ namespace Velivo
                 _main = main; _fold = fold;
             }
             bool poprawne = main.Contains(w) || Full is Hunspell fullP && fullP.Known(w);   // poprawne słowo (taka, moja, wola, kanapa) nigdy nie zmieniane przez zapamiętaną poprawkę
-            lock (_myFix) if (!poprawne && _myFix.TryGetValue(w, out var mf)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(mf[0]) + mf.Substring(1) : mf;   // Twoja poprawka (skasowane i wpisane od nowa)
+            lock (_myFix) if (!poprawne && _myFix.TryGetValue(w, out var mf)) return Wielk(typed, mf);   // Twoja poprawka (skasowane i wpisane od nowa)
             if (Lang == "en" && _enFix.TryGetValue(w, out var ef)) return char.IsUpper(typed[0]) && ef[0] != 'I' ? char.ToUpperInvariant(ef[0]) + ef.Substring(1) : ef;
-            if (Lang == "pl" && Foreign is HashSet<string> fe0 && fe0.Contains(w) && !poprawne && !(_foldAll != null && _foldAll.TryGetValue(Fold(w), out var fp) && fp.Any(e => e.Word != w && e.Rank < 2000))) return null;   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
+            if (Lang == "pl" && Foreign is HashSet<string> fe0 && (fe0.Contains(w) || w.Length > 4 && w[w.Length - 1] == 's' && fe0.Contains(w.Substring(0, w.Length - 1))) && !(_foldAll != null && _foldAll.TryGetValue(Fold(w), out var fp) && fp.Any(e => e.Word != w && e.Rank < (poprawne ? 5000 : 2000)))) return null;   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
             if (w == "ze") return null;
             if (_polite.Contains(w)) return typed[0] == char.ToUpperInvariant(typed[0]) ? null : Polite(w);   // ty -> Ty   // ze / że - rozstrzyga nastepne slowo (ZeAsZe): ze mną, że to
             // stale zwroty pisane blednie razem albo bez polskich znakow: napewno -> na pewno, wogole -> w ogóle
             if (_phraseFix.TryGetValue(Fold(w), out var ph) && ph != w)
-                return char.IsUpper(typed[0]) ? char.ToUpperInvariant(ph[0]) + ph.Substring(1) : ph;
+                return Wielk(typed, ph);
             // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
+            if (Lang == "pl" && Dwuznaczne(w)) return null;
             bool moje; lock (_ownFold) moje = _ownFold.TryGetValue(Fold(w), out var ow) && ow == w;   // słowo z Mojego słownika – zostaje jak jest
             if (!moje && Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
             {
                 int prog = poprawne && !(Foreign is HashSet<string> fe1 && fe1.Contains(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
                 var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
-                if (cz != null) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(cz.Word[0]) + cz.Word.Substring(1) : cz.Word;
+                if (cz != null) return Wielk(typed, cz.Word);
             }
             // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
-            if (!moje && KontekstSi(w) is string si) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(si[0]) + si.Substring(1) : si;
+            if (!moje && KontekstSi(w) is string si) return Wielk(typed, si);
             // poprawna polska forma spoza listy częstych słów (wstawiało, niezaplanowany, pulpicie) - bez zmian
             if (Full is Hunspell fullD && !main.Contains(w) && fullD.Known(w) && !NearCommon(w)) return null;   // rzadkie słowo obok bardzo częstego (wlanie / właśnie) - poprawka jak dotąd
             // "nie" z czasownikiem osobno: niewiem -> nie wiem (sklejonego nie ma w slowniku, reszta to czeste slowo); tez bez polskich znakow (niemoge -> nie mogę)
-            if (w.Length >= 5 && w.StartsWith("ni", StringComparison.Ordinal) && (w.StartsWith("nie", StringComparison.Ordinal) || _foldAll != null && !_foldAll.ContainsKey(Fold(w))))   // też bez „e” (tylko nieznane słowo - nikogo, nigdy zostają): niwiem -> nie wiem (nie „ni wiem”)
+            if (w.Length >= 5 && w.StartsWith("ni", StringComparison.Ordinal) && (w == "niema" || !(Full is Hunspell fn && fn.Known(w))) && (w.StartsWith("nie", StringComparison.Ordinal) || _foldAll != null && !_foldAll.ContainsKey(Fold(w))))   // też bez „e” (tylko nieznane słowo - nikogo, nigdy zostają): niwiem -> nie wiem (nie „ni wiem”)
             {
                 var rest = w.Substring(w.StartsWith("nie", StringComparison.Ordinal) ? 3 : 2); string restOk = null;
                 if (_foldAll != null && _foldAll.TryGetValue(Fold(rest), out var rl))   // tylko bardzo czeste slowo (wiem, mam, mogę) - rzadkie "niezaplanowany" zostaje razem
-                    restOk = rl.Where(e => e.Rank < 4000).OrderBy(e => e.Word == rest ? -1 : Score(e)).Select(e => e.Word).FirstOrDefault();
+                    restOk = rl.Where(e => e.Rank < 4000 && (e.Word == rest || !main.Contains(w))).OrderBy(e => e.Word == rest ? -1 : Score(e)).Select(e => e.Word).FirstOrDefault();
                 if (restOk != null && (IsVerbish(restOk) || !_foldAll.ContainsKey(Fold(w))))   // czasownik - osobno, nawet gdy blad "niewiem" jest w slowniku z tekstow
                     return (char.IsUpper(typed[0]) ? "Nie " : "nie ") + restOk;
             }
-            if (main.Contains(w) || Imperative(w, main)) return null;
+            bool znane = _foldAll != null && _foldAll.ContainsKey(Fold(w));
+            if (main.Contains(w) || (poprawne || !znane || Full == null) && Imperative(w, main)) return null;   // budowe → budowę, zamknąc → zamknąć (nie „odmiana” od „bud”, „zamkną”)
+            // podwójna pierwsza litera (wwyglądało, zzmianę, pproszę) - klawisz odbity dwa razy, nie „w wyglądało”
+            if (!poprawne && !anyRank && w.Length >= 4 && w[0] == w[1] && (!znane || _foldAll.TryGetValue(Fold(w.Substring(1)), out var l1) && l1.Any(e => e.Word == w.Substring(1) && e.Rank < 300)))
+            {
+                var v = w.Substring(1); var vr = main.Contains(v) || Full is Hunspell fv && fv.Known(v) ? v : Correct(v, null, false, false)?.ToLowerInvariant();
+                if (vr != null && (vr == v || Dist(Fold(v), Fold(vr), 3) <= 2)) return Wielk(typed.Substring(1).All(char.IsUpper) ? typed : typed.Substring(0, 1) + v, Polite(vr));
+            }
+            // poprawne słowo z pełnego słownika, brakuje tylko polskich znaków (zaburzac → zaburzać, modulow → modułów) - przed zgadywaniem innych słów (zanudzać, modłów)
+            if (!znane && !poprawne && !anyRank && w.Length >= 4 && Full is Hunspell fo && fo.Ogonki(w, v => _foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? fe.Min(x => x.Rank) : 500000) is string og) return Wielk(typed, og);
+            // skrót: WERSALIKI (LUFS, CPU, RAM) albo bez samogłosek (msvc, ddns) - poza polskimi znakami bez zgadywania
+            if (!znane && !anyRank && (typed.All(char.IsUpper) || w.Length <= 5 && w.IndexOfAny("aeiouyąęó".ToCharArray()) < 0)) return null;
             // imieslow bez polskich znakow: psujac -> psując, robiac -> robiąc (gdy jest "psują")
-            if (w.Length >= 5 && w.EndsWith("ac") && main.Contains(w.Substring(0, w.Length - 2) + "ą"))
+            if (w.Length >= 5 && w.EndsWith("ac") && !Bezok(w, main) && main.Contains(w.Substring(0, w.Length - 2) + "ą"))
             {
                 var pc = w.Substring(0, w.Length - 2) + "ąc";
-                return char.IsUpper(typed[0]) ? char.ToUpperInvariant(pc[0]) + pc.Substring(1) : pc;
+                return Wielk(typed, pc);
             }
             if (split && w.Length >= 4 && !anyRank && _foldAll != null && !_foldAll.ContainsKey(Fold(w)) && !(Full is Hunspell fk && fk.Known(w)))   // poprawne słowo z pełnego słownika (przycięcia) - nie rozdzielać na „przy cięcia”
             {   // sklejone dwa znane slowa (otym -> o tym, nastole -> na stole, sietak -> się tak) - przed poprawianiem liter
@@ -262,7 +294,7 @@ namespace Velivo
                     foreach (var c in "abcdefghijklmnopqrstuvwxyz") if (F1(fw1.Insert(i, c.ToString())) || c != fw1[i] && F1(fw1.Substring(0, i) + c + fw1.Substring(i + 1))) { one = true; break; }
                 }
                 if (!one) foreach (var c in "abcdefghijklmnopqrstuvwxyz") if (F1(fw1 + c)) { one = true; break; }
-                if (sp != null && !one) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(sp[0]) + sp.Substring(1) : sp;
+                if (sp != null && !one) return Wielk(typed, sp);
             }
             lock (_ownFold) if (_ownFold.ContainsValue(w)) return null;   // Moje slowo - bez zmian   // slowo ze slownika - bez zmian (wyuczone z pisania nie blokuje poprawki: dawniej uczyly sie tez literowki, np. zolw)
             var fw = new string(w.Select(BaseKey).ToArray());
@@ -275,7 +307,7 @@ namespace Velivo
             {
                 const string abc = "abcdefghijklmnopqrstuvwxyz";
                 double bk = double.MaxValue;   // ostatnia litera zwykle wpisana dobrze: dzialc -> działać (nie działce)
-                Action<string> cand = v => { if (fold.TryGetValue(v, out var e) && (anyRank || e.Rank < 15000)) { var key = Score(e) * (v.Length > 0 && v[v.Length - 1] == fw[fw.Length - 1] ? 1.0 : 50.0); if (key < bk) { bk = key; best = e; } } };   // literowka -> tylko czeste slowo (rzadkie poprawne slowo spoza slownika zostaje)
+                Action<string> cand = v => { if (fold.TryGetValue(v, out var e) && (anyRank || e.Rank < (w.Length == 4 ? 5000 : 15000) && !Brzydkie(e.Word))) { var key = Score(e) * (v.Length > 0 && v[v.Length - 1] == fw[fw.Length - 1] ? 1.0 : 50.0); if (key < bk) { bk = key; best = e; } } };   // literowka -> tylko czeste slowo (rzadkie poprawne slowo spoza slownika zostaje)
                 for (int i = 0; i < fw.Length; i++)
                 {
                     cand(fw.Remove(i, 1));
@@ -295,13 +327,15 @@ namespace Velivo
                 if (idx == null) { idx = new Dictionary<int, List<KeyValuePair<string, Entry>>>(); foreach (var kv in fold) { if (!idx.TryGetValue(kv.Key.Length, out var l)) idx[kv.Key.Length] = l = new List<KeyValuePair<string, Entry>>(); l.Add(kv); } _byLen = idx; }
                 int bd = 5, bl = 0;   // w polowkach: do 2 pomylek (4), pomylka o sasiedni klawisz = pol
                 // odmiana znanego slowa spoza slownika (pulpicie od "pulpit") - przy dwoch pomylkach bez samej poprawki
-                var stem = fw.Substring(0, Math.Min(fw.Length, Math.Max(5, fw.Length - 3))); bool stemKnown = fw.Length >= 7 && fold.Keys.Any(k => k.StartsWith(stem, StringComparison.Ordinal));
+                var stem = fw.Substring(0, Math.Min(fw.Length, Math.Max(5, fw.Length - 3))); bool stemKnown = false; if (fw.Length >= 7 && _sortedFold is string[] sfo) { int ix = Array.BinarySearch(sfo, stem, StringComparer.Ordinal); if (ix < 0) ix = ~ix; stemKnown = ix < sfo.Length && sfo[ix].StartsWith(stem, StringComparison.Ordinal); }
                 for (int len = fw.Length - 1; len <= fw.Length + 1; len++)
                     if (idx.TryGetValue(len, out var group))
                         foreach (var kv in group)
                         {
                             if (kv.Key[0] != fw[0] && !Adj(kv.Key[0], fw[0]) || kv.Value.Rank >= 120000) continue;
-                            int d = Dist(fw, kv.Key, Math.Min(bd + 1, 5));
+                            int d = Dist(fw, kv.Key, Math.Min(bd + 1, kv.Value.Rank >= 20000 || stemKnown ? 3 : 5));
+                            if (d >= Math.Min(bd + 1, kv.Value.Rank >= 20000 || stemKnown ? 3 : 5) || Brzydkie(kv.Value.Word)) continue;
+                            if (d > 2 && (kv.Value.Rank >= 20000 || Dist(fw, kv.Key, 9, false) > 4)) continue;   // dwie pomyłki - tylko częste słowo i naprawdę dwie litery (nucbox to nie „nachos”)
                             // dwie pomylki "nie obok" (kompiluje / kombinuje) - tylko przy zgodnym poczatku albo koncowce (idelelnie -> idealnie)
                             if (d > 2 && d - Dist(fw, kv.Key, 9, false) / 2 >= 2) { int p = 0, q = 0; while (p < fw.Length && p < kv.Key.Length && fw[p] == kv.Key[p]) p++; while (q < fw.Length && q < kv.Key.Length && fw[fw.Length - 1 - q] == kv.Key[kv.Key.Length - 1 - q]) q++; if (p * 2 < fw.Length && q < 4) continue; }   // idelelnie -> idealnie, kompiluje zostaje
                             // remis: ta sama dlugosc (zamiana litery) przed brakiem / nadmiarem, potem czestsze
@@ -313,7 +347,7 @@ namespace Velivo
             if (best == null && w.Length >= 4 && !anyRank)
             {   // dwie pomylki palca: litera sasiada na klawiaturze + jedna inna (eicej -> więcej) - tylko bardzo czeste slowa
                 const string abc = "abcdefghijklmnopqrstuvwxyz";
-                Action<string> cand = v => { if (fold.TryGetValue(v, out var e) && e.Rank < (w.Length >= 6 ? 15000 : 3000) && (best == null || Score(e) < Score(best))) best = e; };
+                Action<string> cand = v => { if (fold.TryGetValue(v, out var e) && e.Rank < (w.Length >= 6 ? 15000 : 3000) && !Brzydkie(e.Word) && (best == null || Score(e) < Score(best))) best = e; };
                 for (int i = 0; i < fw.Length; i++)
                     foreach (var nb in Near(fw[i]))
                     {
@@ -325,7 +359,9 @@ namespace Velivo
                         }
                     }
             }
-            if (best == null && split && w.Length >= 5 && !anyRank && !(Full is Hunspell fk2 && (fk2.Known(w) || fk2.Suggest(w, v => 500000) is string ws && Dist(Fold(w), Fold(ws), 5) <= 4)))   // słowo z jedną-dwiema literówkami (domyslne) - całe, nie „do myślę”
+            // pełny słownik pytany raz (dawniej do pięciu razy: długa literówka liczyła się do 0,6 s, Windows przestawał czekać i poprawka przepadała)
+            var sg = best == null && split && !anyRank && w.Length >= 4 && Full is Hunspell fullS && !fullS.Known(w) ? fullS.Suggest(w, v => _foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? fe.Min(x => x.Rank) : 500000) : null;
+            if (best == null && split && w.Length >= 5 && !anyRank && !poprawne && !(sg != null && Dist(Fold(w), Fold(sg), 5) <= 4))   // słowo z jedną-dwiema literówkami (domyslne) - całe, nie „do myślę”
             {   // sklejone slowa (michodziloe -> mi chodziło): czeste krotkie slowo + znane albo poprawione slowo
                 for (int i = 2; i <= Math.Min(4, w.Length - 3); i++)   // z poprawka drugiej czesci tylko po dluzszym slowie (mi chodziło; nie "o danielowi")
                 {
@@ -335,39 +371,36 @@ namespace Velivo
                     var rw = main.Contains(rest) ? rest : Correct(rest, keep, false, false)?.ToLowerInvariant();
                     if (rw == null || rw.Contains(' ') || rw != rest && Dist(Fold(rest), Fold(rw), 3) > 2) continue;   // druga część tylko z jedną literówką (microsoft - nie „mi dorosły”)
                     var sp = l + " " + rw;
-                    return char.IsUpper(typed[0]) ? char.ToUpperInvariant(sp[0]) + sp.Substring(1) : sp;
+                    return Wielk(typed, sp);
                 }
             }
-            if (best == null && !anyRank && w.Length >= 4 && Full is Hunspell fullS)
-            {   // literówka w rzadszym słowie spoza listy (wstwaialo -> wstawiało): pełny słownik, częstsze słowo z listy wygrywa
-                var sg = fullS.Suggest(w, v => _foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? fe.Min(x => x.Rank) : 500000);
-                if (sg != null && sg != w) best = new Entry { Word = sg, Rank = 3000 };
-            }
+            // literówka w rzadszym słowie spoza listy (wstwaialo -> wstawiało): pełny słownik, częstsze słowo z listy wygrywa
+            if (best == null && sg != null && sg != w && !Brzydkie(sg) && (w.Length >= 6 || _foldAll != null && _foldAll.ContainsKey(Fold(sg)))) best = new Entry { Word = sg, Rank = 3000 };
             if (best == null || best.Word == w) return null;
             if (poprawne && Fold(best.Word) == Fold(w)) return null;   // poprawne słowo nie zmienia końcówki (druga → drugą, decyzje → decyzję)
             var r = Polite(best.Word);
             if (typed.All(char.IsUpper) && typed.Length > 1) return r.ToUpperInvariant();
-            return char.IsUpper(typed[0]) ? char.ToUpperInvariant(r[0]) + r.Substring(1) : r;
+            return Wielk(typed, r);
         }
 
         // spacja: poprawka, a gdy jej nie ma - dokonczenie widoczne w pasku propozycji (klawi -> klawiatura).
         // Poprawne slowo (dom, nie) i Moje slowa zostaja jak sa; dokonczenie tylko do czestego slowa
         internal static string Complete(string typed, ICollection<string> keep = null)
         {
-            if (!string.IsNullOrEmpty(Prev) && !string.IsNullOrEmpty(typed) && (keep == null || !keep.Contains(typed.ToLowerInvariant()))) lock (_myFix) if (_myFix.TryGetValue(Prev.ToLowerInvariant() + " " + typed.ToLowerInvariant(), out var mc)) return char.IsUpper(typed[0]) ? char.ToUpperInvariant(mc[0]) + mc.Substring(1) : mc;   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
+            if (!string.IsNullOrEmpty(Prev) && !string.IsNullOrEmpty(typed) && (keep == null || !keep.Contains(typed.ToLowerInvariant()))) lock (_myFix) if (_myFix.TryGetValue(Prev.ToLowerInvariant() + " " + typed.ToLowerInvariant(), out var mc)) return Wielk(typed, mc);   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
             var fix = Correct(typed, keep);
             if (fix != null && (fix.Contains(' ') || Fold(fix) == Fold(typed))) return fix;   // polskie znaki, napewno, niewiem - pewna poprawka
             if (_main == null || typed.Length < 3 || !typed.All(char.IsLetter)) return fix;
             var w = typed.ToLowerInvariant();
             if (keep != null && keep.Contains(w)) return fix;
             if (Imperative(w, _main)) return fix;   // naprawiaj - dobre slowo, bez dokanczania do "naprawiają"
-            if (Full is Hunspell fullC && fullC.Known(w) && !NearCommon(w)) return fix;   // poprawna odmiana z pełnego słownika (potrzeb, wlanie) - bez dokańczania do innego słowa (potrzebuję)
+            if (Full is Hunspell fullC && fullC.Known(w) || typed.All(char.IsUpper) || Lang == "pl" && Foreign is HashSet<string> fc && fc.Contains(w)) return fix;   // poprawne słowo (jaka, potrzeb), skrót (LUFS) i angielskie (the, has) - bez dokańczania do innego (jakąś, potrzebuję, Theo)
             lock (_ownFold) if (_ownFold.ContainsValue(w)) return fix;
-            var p = Predict(typed, false, 3).FirstOrDefault(x => x.Length > typed.Length && Fold(x).StartsWith(Fold(w), StringComparison.Ordinal));   // pierwsze dokonczenie w pasku propozycji
+            var p = Predict(typed, false, 3).FirstOrDefault(x => x.Length > typed.Length && !Brzydkie(x.ToLowerInvariant()) && Fold(x).StartsWith(Fold(w), StringComparison.Ordinal));   // pierwsze dokonczenie w pasku propozycji
             if (p == null || _foldAll == null) return fix;
             bool ownP; lock (_ownFold) ownP = _ownFold.ContainsValue(p.ToLowerInvariant());
             if (!_foldAll.TryGetValue(Fold(p), out var pl)) return ownP ? p : fix;   // Moje slowo (imie, nazwisko) - tez wstawiamy
-            var pe = pl.OrderBy(Score).First(); if (pe.Rank >= 60000 && !ownP) return fix;   // bardzo rzadkie slowo - nie zgadujemy
+            var pe = pl.OrderBy(Score).First(); int uz = 0; try { uz = UseCount?.Invoke(pe.Word) ?? 0; } catch (Exception) { } if (pe.Rank >= (w.Length == 3 ? 1000 : 10000) && uz < 3 && !ownP) return fix;   // rzadkie słowo (andro → andromeda) - nie zgadujemy, chyba że sam go używasz
             // brakujaca albo pomylona (sasiedni klawisz) litera czestego slowa wygrywa z dokonczeniem rzadszego: zarz -> zaraz (nie zarzuty), orzez -> przez (nie orzezwiajace); komp -> komputer zostaje
             if (fix != null && (fix.Length == typed.Length + 1 || fix.Length == typed.Length) && _foldAll.TryGetValue(Fold(fix), out var fl) && Score(fl.OrderBy(Score).First()) <= Score(pe)) return fix;
             if (_main.Contains(w))
@@ -441,7 +474,7 @@ namespace Velivo
         // literowka znanego slowa (zolw, zzolw) - nie do Mojego slownika; slowo z polskimi znakami (klawiaturą) piszesz swiadomie - to nie literowka
         internal static bool IsTypo(string w) { return !string.IsNullOrEmpty(w) && (IsMisspelling(w) || w.IndexOfAny("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ".ToCharArray()) < 0 && Correct(w, null, true) != null); }
         // bledna pisownia (napewno, niewiem) - nigdy do Mojego slownika ani do slow bez poprawiania
-        internal static bool IsMisspelling(string w) { var c = string.IsNullOrEmpty(w) ? null : Correct(w); return c != null && c.Contains(' '); }
+        internal static bool IsMisspelling(string w) { var c = string.IsNullOrEmpty(w) ? null : Correct(w); return c != null && (c.Contains(' ') || CzesteBezOgonkow(w)); }   // także tez, byc, sie: cofnięcie działa tylko ten raz
 
         // czasownik (po koncowce albo jedna z najczestszych form) - z "nie" zawsze osobno (slownik z tekstow ma tez bledy: niewiem, niemam)
         static readonly HashSet<string> _verbs = new HashSet<string> { "ma", "jest", "są", "może", "musi", "chce", "wie", "będzie", "było", "trzeba", "wolno", "umie", "zna", "lubi", "widzi", "mówi", "robi", "idzie", "je", "pije", "śpi", "daje", "da", "żyje", "działa", "pasuje", "wiadomo", "warto", "boli", "mam", "wiem", "umiem", "jem", "dam", "znam", "chcę", "mogę", "lubię", "rozumiem", "pamiętam" };
@@ -461,19 +494,32 @@ namespace Velivo
             ["conajmniej"] = "co najmniej", ["conajwyzej"] = "co najwyżej", ["spowrotem"] = "z powrotem", ["zpowrotem"] = "z powrotem", ["wkoncu"] = "w końcu",
             ["napoczatku"] = "na początku", ["wszczegolnosci"] = "w szczególności", ["pozatym"] = "poza tym", ["wrazie"] = "w razie",
             ["nazewnatrz"] = "na zewnątrz", ["dowidzenia"] = "do widzenia", ["naszczescie"] = "na szczęście", ["przedewszystkim"] = "przede wszystkim",
-            ["ztad"] = "stąd", ["zkad"] = "skąd", ["pokolei"] = "po kolei" };
+            ["ztad"] = "stąd", ["zkad"] = "skąd", ["pokolei"] = "po kolei", ["iw"] = "i w" };
         // zwracajac sie do kogos - wielka litera (grzecznosc w listach i wiadomosciach): ty -> Ty, cie -> Cię, twoja -> Twoja
         static readonly HashSet<string> _polite = new HashSet<string> { "ty", "ci", "cię", "ciebie", "tobie", "tobą", "twój", "twoja", "twoją", "twoje", "twojego", "twojej", "twojemu", "twoim", "twoich", "twoimi" };
         static string Polite(string r) { return r != null && _polite.Contains(r) ? char.ToUpperInvariant(r[0]) + r.Substring(1) : r; }
         // dwa slowa, ktore piszemy razem: na prawdę -> naprawdę (klucz bez polskich znakow)
         static readonly Dictionary<string, string> _pairFix = new Dictionary<string, string> {
             ["na prawde"] = "naprawdę", ["na przeciwko"] = "naprzeciwko", ["na przeciw"] = "naprzeciw", ["z posrod"] = "spośród", ["z pod"] = "spod",
-            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza", ["milo byc"] = "miało być" };
+            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza", ["milo byc"] = "miało być", ["w tedy"] = "wtedy" };
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;
-            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word);
+            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word) ?? Odstep(prev, word);
             return char.IsUpper(prev[0]) ? char.ToUpperInvariant(j[0]) + j.Substring(1) : j;
+        }
+
+        // odstęp o jedną literę za późno: tom iec → to mieć, niem a → nie ma - tylko gdy drugie „słowo” nic nie znaczy, a po przesunięciu oba są częste
+        static string Odstep(string prev, string word)
+        {
+            var w = word.ToLowerInvariant(); var p = prev.ToLowerInvariant();
+            if (Lang != "pl" || _main == null || _foldAll == null || w.Length < 2 || p.Length < 2 || !word.All(char.IsLower) || !p.All(char.IsLetter)
+                || _foldAll.ContainsKey(Fold(w)) || Full is Hunspell f && f.Known(w) || Foreign is HashSet<string> fo && fo.Contains(w)) return null;
+            lock (_ownFold) if (_ownFold.ContainsKey(Fold(w))) return null;
+            string a = p.Substring(0, p.Length - 1), b = p[p.Length - 1] + w;
+            if (!_foldAll.TryGetValue(Fold(a), out var la) || !_foldAll.TryGetValue(Fold(b), out var lb)) return null;
+            var ea = la.OrderBy(e => e.Rank).First(); var eb = lb.OrderBy(e => e.Rank).First();
+            return ea.Rank < 300 && eb.Rank < 5000 ? Wielk(prev, ea.Word) + " " + eb.Word : null;
         }
 
         // przypadek po przyimku (kontekst): poza / przed / nad / pod / między łączą się z narzędnikiem, nigdy z dopełniaczem na -u:
@@ -752,7 +798,7 @@ namespace Velivo
             lock (_myFix) if (_myFix.TryGetValue(p + " " + w, out var mc)) return char.IsUpper(word[0]) ? char.ToUpperInvariant(mc[0]) + mc.Substring(1) : mc;   // Twoja poprawka w tym miejscu zdania
             // 📐 gramatyka a/ą (słowo bez polskiej litery): po „za, pod, nad, przed, z, między…” narzędnik (za kanapa → za kanapą), po słowie na „ą” zgoda (taką moja → taką moją);
             // tylko gdy forma z „ą” istnieje i Ty nie piszesz tej pary (wtedy zostaje jak piszesz)
-            if (w.Length >= 3 && w[w.Length - 1] == 'a' && PairCount(p + " " + w) < 2 && (_narz.Contains(p) && !(p == "za" && _zbyt.Contains(w)) || p.Length >= 3 && p[p.Length - 1] == 'ą' && p != "są"))
+            if (w.Length >= 3 && w[w.Length - 1] == 'a' && PairCount(p + " " + w) < 2 && (_narz.Contains(p) && !((p == "za" || p == "z") && _zbyt.Contains(w)) && !(p == "z" && (w == "osobna" || w == "dawna" || w == "grubsza" || w == "polska" || w == "angielska")) || p.Length >= 3 && p[p.Length - 1] == 'ą' && p != "są"))
             {
                 var wa = w.Substring(0, w.Length - 1) + "ą";
                 if (_main != null && _main.Contains(wa) || Full is Hunspell fg && fg.Known(wa)) return char.IsUpper(word[0]) ? char.ToUpperInvariant(wa[0]) + wa.Substring(1) : wa;

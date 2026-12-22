@@ -349,7 +349,7 @@ class KlawiaturaVelivo : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (keepAt != clearedAt) { keep.clear(); keepAt = clearedAt }
-        load(this) { view.refresh() }
+        load(this) { keep.removeAll { Slownik.czesteBezOgonkow(it) }; view.refresh() }   // tez, byc, sie cofnięte kiedyś raz - znowu poprawiane
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val v = info.inputType and InputType.TYPE_MASK_VARIATION
         phoneField = cls == InputType.TYPE_CLASS_PHONE
@@ -516,7 +516,7 @@ class KlawiaturaVelivo : InputMethodService() {
         val f = fixFrom; val t = fixTo
         if (f != null && t != null && before(t.length + fixSep.length) == t + fixSep) {
             ic.beginBatchEdit(); ic.deleteSurroundingText(t.length + fixSep.length, 0); ic.commitText(f + fixSep, 1); ic.endBatchEdit()
-            keep.add(f.lowercase()); if (!noLearn) prefs(this).edit().putStringSet("bez-korekty", HashSet(keep.toList().takeLast(500))).apply()
+            if (!Slownik.czesteBezOgonkow(f)) keep.add(f.lowercase()); if (!noLearn) prefs(this).edit().putStringSet("bez-korekty", HashSet(keep.toList().takeLast(500))).apply()
             fixFrom = null; addAsk = f; view.refresh(); return
         }
         fixFrom = null

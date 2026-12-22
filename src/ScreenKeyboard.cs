@@ -790,7 +790,7 @@ namespace Velivo
             var jp = prevSpace && ze == null && !zeBack && !string.IsNullOrEmpty(prevW) ? SwipeTyping.JoinPair(prevW, fin) : null;
             if (jp != null)
             {
-                if (sep == ' ') _pPrevWord = jp;
+                if (sep == ' ') _pPrevWord = jp.Substring(jp.LastIndexOf(' ') + 1);
                 SentAdd(fin, sep, false, null, true); PhysPred(sep == ' ' ? jp : null, true);
                 Inject(Enumerable.Range(0, prevW.Length + 1 + word.Length).SelectMany(_ => KeyIn(0x08, '\0')).Concat(TextIn(jp + sep)));
                 return true;

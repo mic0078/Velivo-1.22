@@ -38,14 +38,19 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 pl.Auto=Uruchamiaj z Windows (ikona przy zegarze)
 en.Auto=Start with Windows (tray icon)
-pl.Whisper=Lepsze rozumienie mowy – całe zdania i niewyraźna wymowa i sztuczna inteligencja, która uczy się Ciebie (Whisper + Qwen, na tym komputerze, bez internetu; pobiera raz ok. 2,3 GB)
-en.Whisper=Better speech understanding – whole sentences and unclear speech and AI that learns you (Whisper + Qwen, on this computer, offline; downloads about 2.3 GB once)
+pl.Whisper=Lepsze rozumienie mowy – całe zdania i niewyraźna wymowa (Whisper, na tym komputerze, bez internetu; pobiera raz ok. 260 MB)
+en.Whisper=Better speech understanding – whole sentences and unclear speech (Whisper, on this computer, offline; downloads about 260 MB once)
 pl.RunApp=Otwórz Velivo Asystent
 en.RunApp=Open Velivo Assistant
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Auto}"
 Name: "whisper"; Description: "{cm:Whisper}"
+
+; biblioteki nieużywanego modelu AI z wersji 22.12.2026
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\runtimes\win-x64\native"
+Type: files; Name: "{app}\LLamaSharp.dll"
 
 [Files]
 Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

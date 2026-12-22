@@ -32,7 +32,6 @@ namespace VelivoAsystent
             }));
             Glos.Zmiana += () => Dispatcher.BeginInvoke(new Action(PokazStan));
             CzytajStart();
-            Mowa.Nauczone = () => Dispatcher.Invoke(() => Moich().Select(m => (m.Fraza, m.Polecenie)).ToList());
             Mowa.Start(); if (Czyta.StartsWith("st:")) Glos.Pobierz(Czyta.Substring(3));   // głos Velivo pobiera się sam w tle (raz), gdy go jeszcze nie ma
         }
 
@@ -181,24 +180,6 @@ namespace VelivoAsystent
         }
 
         // 🧭 polecenie → czynność; słowa kluczowe z obu języków (model rozpoznaje tylko słowa poleceń)
-        // 🧠 zdanie bez słowa kluczowego - rozumie je sztuczna inteligencja na komputerze (Mysl); nic nie pasuje = jak dotąd: krótkie - „Co mam zrobić?” i nauka
-        bool zAi;
-        bool ZAi(string zdanie, bool cicho)
-        {
-            if (zAi || !Mysl.Gotowy || uczenie != null) return false;
-            var nauczone = Moich().Select(m => (m.Fraza, m.Polecenie)).ToList();
-            Mysl.Polecenie(zdanie, nauczone).ContinueWith(z => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                var p = z.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? z.Result : null;
-                if (p != null && p.StartsWith("zadzwoń") && !new[] { "dzwo", "połącz", "call", "phone" }.Any(k => zdanie.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) p = null;   // dzwoni tylko, gdy w zdaniu było dzwonienie - pomyłka AI nie może nikogo budzić
-                if (p == null) { Niezrozumiale(zdanie, cicho); return; }
-                zAi = true;
-                if (cicho) Mowa.SlowoPewne();
-                try { odSlowa = false; Wykonaj(p, p); } finally { zAi = false; }
-            })));
-            return true;
-        }
-
         void Niezrozumiale(string fr, bool cicho)
         {
             bool krotkie = fr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length <= 4;
@@ -218,7 +199,7 @@ namespace VelivoAsystent
             if (cicho && !Zrozumiale(t, pelny))
             {   // krótkie i nieznane po „Velivo” - pyta, co zrobić, i uczy się; długie zdanie to rozmowa z kimś - po cichu
                 var fr = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-                if (!ZAi(fr, true)) Niezrozumiale(fr, true);
+                Niezrozumiale(fr, true);
                 return;
             }
             if (cicho) Mowa.SlowoPewne();
@@ -240,7 +221,7 @@ namespace VelivoAsystent
             if (Ma("pauz", "pause", "dalej", "wznów", "resume", "continue", "zatrzymaj", "następny", "poprzedni", "next", "previous", "leci", "what's on")) { Sterowanie(t); return; }
             bool Ma(params string[] s) => s.Any(x => t.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
             if (Ma("stop") || t == T("nie")) { if (!OdwolajPomoc()) Dymek(T("Dobrze."), false, true); return; }
-            if (Ma(Ratunek)) { Pomoc(); return; }   // stałe słowa, nie AI - w próbie „źle się czuję, wezwij kogoś” zamieniła na Narratora; 5 s na odwołanie
+            if (Ma(Ratunek)) { Pomoc(); return; }   // stałe słowa (pewne, bez zgadywania); 5 s na odwołanie
             if (Ma("przypomn", "remind")) { Dymek(Przypomnienia(), false, true); return; }
             if ((Ma("komputer") && Ma("wyłącz", "zamknij")) || (Ma("computer") && Ma("turn off", "shut down")))
             {
@@ -278,7 +259,7 @@ namespace VelivoAsystent
             if (Ma("włącz", "puść", "play") && !string.IsNullOrWhiteSpace(pelny)) { FilmTv(pelny, false, false); return; }   // „włącz Szczęki” - tytuł bez słowa „film”
             nieznane = true;
             var fn = string.IsNullOrWhiteSpace(pelny) ? t : pelny;
-            if (!ZAi(fn, false)) Niezrozumiale(fn, false);
+            Niezrozumiale(fn, false);
         }
 
         // 🩸 ostatni odczyt z Velivo Glucose Monitor (jego plik historii i jednostka z jego ustawień), bez łączenia się z czymkolwiek
@@ -421,7 +402,7 @@ namespace VelivoAsystent
             {
                 if (!Mowa.ModelJest && (DateTime.UtcNow - start).TotalMinutes < 5) return;   // słuchać odpowiedzi można dopiero z wczytanym modelem mowy
                 z.Stop(); Otworz();
-                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. Pomoże w tym sztuczna inteligencja, która uczy się Ciebie. To jednorazowo około 2,3 GB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
+                Zapytaj(T("Witaj! Czy pobrać lepsze rozumienie mowy? Asystent będzie rozumiał całe zdania, także niewyraźnie wypowiedziane. To jednorazowo około 260 MB, wszystko zostaje na tym komputerze. Powiedz: tak albo nie. Możesz też nacisnąć Enter – tak, albo Esc – nie."), "whisper");
             };
             z.Start();
         }
@@ -447,7 +428,7 @@ namespace VelivoAsystent
         {
             pytanie = null; Ust("whisper", "1"); Ust("whisper-pytano", "1");
             Dymek(T("Dobrze, pobieram lepsze rozumienie mowy. Do tego czasu działam jak dotąd."), false, true);
-            System.Threading.Tasks.Task.Run(async () => { Action<string> i = x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); })); await Rozumienie.Laduj(i); await Mysl.Pobierz(i); await Mysl.Rozgrzej(Mowa.Nauczone?.Invoke()); });
+            System.Threading.Tasks.Task.Run(() => Rozumienie.Laduj(x => Dispatcher.BeginInvoke(new Action(() => { info = x; PokazStan(); }))));
         }
 
         void WhisperNie()

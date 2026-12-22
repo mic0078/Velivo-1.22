@@ -38,7 +38,7 @@ namespace VelivoAsystent
             finally { laduje = false; }
         }
 
-        // pobranie raz do folderu Asystenta (.part, sprawdzenie długości, potem podmiana) - wspólne dla Whispera i rozumienia zdań
+        // pobranie raz do folderu Asystenta (.part, sprawdzenie długości, potem podmiana)
         internal static async Task Pobierz(string url, string plik, string napis, Action<string> info)
         {
             if (File.Exists(plik)) return;

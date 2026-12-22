@@ -41,7 +41,7 @@ namespace VelivoAsystent
         {
             Slowo.Wczytaj();
             try { using (var r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Velivo\Asystent")) WTle = (r?.GetValue("wtle") as string ?? "1") == "1"; } catch (Exception) { WTle = true; }
-            Task.Run(async () => { await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); await Mysl.Pobierz(t => Info?.Invoke(t)); await Mysl.Rozgrzej(Nauczone?.Invoke()); });
+            Task.Run(async () => { UsunStaryModel(); await Laduj(); await Rozumienie.Laduj(t => Info?.Invoke(t)); });
         }
 
         internal static void UstawWTle(bool on)
@@ -99,6 +99,13 @@ namespace VelivoAsystent
             }
             catch (Exception ex) { Info?.Invoke(Tr("Model mowy niedostępny: ") + ex.Message + Tr(" – sprawdź internet i uruchom Asystenta ponownie.")); }
             finally { modelLaduje = false; }
+        }
+
+        // model „rozumienie zdań” (Qwen, 2 GB) z wersji 22.12 nie jest używany - zwolnione miejsce na dysku
+        static void UsunStaryModel()
+        {
+            foreach (var n in new[] { "mysl-qwen2.5-3b-q4.gguf", "mysl-qwen2.5-3b-q4.gguf.part" })
+                try { var p = Path.Combine(Folder, n); if (File.Exists(p)) { File.Delete(p); Dziennik("usunięty stary model: " + n); } } catch (Exception ex) { Dziennik("stary model: " + ex.Message); }
         }
 
         // mikrofon otwarty tylko, gdy potrzebny: nasłuch w tle (gdy są wzory słowa), słuchanie polecenia albo nauka
@@ -214,8 +221,6 @@ namespace VelivoAsystent
                 if (budzi) Obudzony?.Invoke();
             });
         }
-
-        internal static Func<List<(string fraza, string polecenie)>> Nauczone;   // moje polecenia z okna - przykłady dla rozumienia zdań
 
         // polecenie kończy dopiero 1,2 s ciszy po mowie albo 7 s - „film” i tytuł po nim to jedno polecenie (wcześniej koniec po pierwszym słowie)
         static void Polecenie(byte[] b, int n, short[] p)

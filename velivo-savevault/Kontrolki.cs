@@ -86,6 +86,35 @@ namespace VelivoSaveVault
         // układ okien i pytań - wspólne dla programów Velivo Gaming Machine
         internal static readonly System.Globalization.CultureInfo Kult = System.Globalization.CultureInfo.GetCultureInfo(En ? "en-GB" : "pl-PL");
         internal static StackPanel Dwa(string gora, string dol, double size = 15, Thickness? m = null, Brush kolor = null) { var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = m ?? new Thickness() }; sp.Children.Add(Linijka(gora, size, kolor ?? Fg, FontWeights.SemiBold)); var d = Linijka(dol, 12.5, Dim); d.ToolTip = dol; sp.Children.Add(d); return sp; }
+        // ⏳ klepsydra: piasek przesypuje się 2 s, potem obrót. Animacja istnieje tylko wtedy, gdy element widać; Stoi = przerwane
+        internal sealed class Klepsydra : Viewbox
+        {
+            readonly RotateTransform obrot = new RotateTransform(0, 12, 12); readonly TranslateTransform gora = new TranslateTransform(), dol = new TranslateTransform(0, 6.5); readonly System.Windows.Shapes.Path struga; bool stoi, chodzi;
+            internal Klepsydra(double d)
+            {
+                Width = Height = d; VerticalAlignment = VerticalAlignment.Center; Brush piasek = B(0xFF, 0xD1, 0x66); System.Windows.Shapes.Path P(string g, Brush w, Brush k) => new System.Windows.Shapes.Path { Data = Geometry.Parse(g), Fill = w, Stroke = k, StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+                var szklo = Geometry.Parse("M7.6,4 H16.4 V6.2 C16.4,8.9 12.7,10.4 12.5,12 C12.7,13.6 16.4,15.1 16.4,17.8 V20 H7.6 V17.8 C7.6,15.1 11.3,13.6 11.5,12 C11.3,10.4 7.6,8.9 7.6,6.2 Z"); var wn = new Canvas { Width = 24, Height = 24, Clip = szklo };
+                var a = P("M5,5.2 H19 V12.2 H5 Z", piasek, null); a.RenderTransform = gora; var b = P("M5,14.5 H19 V20.5 H5 Z", piasek, null); b.RenderTransform = dol; struga = P("M11.6,11 H12.4 V20.5 H11.6 Z", piasek, null); wn.Children.Add(a); wn.Children.Add(b); wn.Children.Add(struga);
+                var c = new Canvas { Width = 24, Height = 24, RenderTransform = obrot }; c.Children.Add(wn); c.Children.Add(P("M5.5,3.2 H18.5 M5.5,20.8 H18.5 M7,3.5 V6.2 C7,9.2 10.9,10.5 10.9,12 S7,14.8 7,17.8 V20.5 M17,3.5 V6.2 C17,9.2 13.1,10.5 13.1,12 S17,14.8 17,17.8 V20.5", null, Brushes.White)); Child = c; IsVisibleChanged += (s, e) => Ustaw(); Loaded += (s, e) => Ustaw(); Unloaded += (s, e) => Ustaw();
+            }
+            internal bool Stoi { set { if (stoi == value) return; stoi = value; Ustaw(); } }
+            void Ustaw()
+            {
+                bool on = IsVisible && IsLoaded && !stoi; if (on == chodzi) return; chodzi = on;
+                System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames A(double z, double doo, double pocz, double kon) { var x = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(2.6), RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever }; foreach (var (w, t) in new[] { (z, 0.0), (z, pocz), (doo, kon), (doo, 1.0) }) x.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(w, System.Windows.Media.Animation.KeyTime.FromPercent(t))); System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(x, 30); return x; }
+                obrot.BeginAnimation(RotateTransform.AngleProperty, on ? A(0, 180, 0.8, 1) : null); gora.BeginAnimation(TranslateTransform.YProperty, on ? A(0, 7, 0, 0.78) : null); dol.BeginAnimation(TranslateTransform.YProperty, on ? A(6.5, 0, 0, 0.78) : null); struga.BeginAnimation(UIElement.OpacityProperty, on ? A(1, 0, 0.74, 0.78) : null);
+                if (!on) { gora.Y = 3.5; dol.Y = 3.2; }
+            }
+        }
+        // koło w pasku stanu: ikona, a podczas pracy klepsydra
+        internal sealed class KoloStanu : Border
+        {
+            readonly Grid g = new Grid(); readonly Klepsydra k = new Klepsydra(22) { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center }; UIElement ik; string teraz;
+            internal KoloStanu(string ikona) { Width = Height = 32; CornerRadius = new CornerRadius(16); VerticalAlignment = VerticalAlignment.Center; Child = g; g.Children.Add(k); Ustaw(ikona, Turkus); }
+            internal void Ustaw(string ikona, Brush kolor) { Background = kolor; k.Visibility = Visibility.Collapsed; if (teraz != ikona) { if (ik != null) g.Children.Remove(ik); teraz = ikona; g.Children.Add(ik = Ikona(ikona, 18.5)); } ik.Visibility = Visibility.Visible; }
+            internal void Pracuje(bool stoi = false) { Background = stoi ? B(0xB4, 0x7A, 0x12) : B(0x0E, 0x9F, 0xB5); ik.Visibility = Visibility.Collapsed; k.Stoi = stoi; k.Visibility = Visibility.Visible; }
+        }
+        internal const string IkOk = "M5,12.5 L9.5,17 L19,7.5";
         internal static Border Kolo(string ikona, Brush kolor, double d = 32) => new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = kolor, Child = Ikona(ikona, d * 0.58), VerticalAlignment = VerticalAlignment.Center };
         internal static Button Maly(string t, Action a, bool glowny = false) { var b = Btn(t, a, false, glowny); b.VerticalAlignment = VerticalAlignment.Center; ((TextBlock)b.Content).FontSize = 13; return b; }
         internal static Grid Kolumny(params UIElement[] el) { var g = new Grid { Margin = new Thickness(18, 0, 18, 0) }; for (int i = 0; i < el.Length; i++) { if (i > 0) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); g.ColumnDefinitions.Add(new ColumnDefinition()); Dodaj(g, el[i], 0, i * 2); } return g; }

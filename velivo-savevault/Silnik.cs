@@ -74,7 +74,7 @@ namespace VelivoSaveVault
         List<string> SaveFileExt = new List<string> { ".sav", ".save", ".savegame", ".profile", ".slot", ".savedata", ".bt", ".aws", ".sl2", ".ess",
             ".es3", ".sgd", ".sgm", ".dsav", ".psav", ".saves", ".savgame", ".gamesave", ".rvdata2", ".rxdata", ".lsd", ".srm", ".st0", ".sl3", ".co2", ".dat0" };
         List<string> GameExtraDirs, WorkExtraDirs = new List<string>(), GameRootDirs = new List<string>(), WorkRootDirs = new List<string>();
-        List<string> UserExtraDirs = new List<string>(), UserRootDirs = new List<string>(), ExcludedDirs = new List<string>(), GameInstallDirs = new List<string>();
+        List<string> UserExtraDirs = new List<string>(), UserRootDirs = new List<string>(), ExcludedDirs = new List<string>(), UkryteDirs = new List<string>(), GameInstallDirs = new List<string>();
 
         static readonly string[] ExcludeExt = { ".log", ".tmp", ".dmp", ".dll", ".exe", ".pak", ".mp4", ".bik", ".bk2", ".cache", ".ico" };
         static readonly string[] ExcludeExtWork = { ".log", ".tmp", ".dmp", ".cache" };
@@ -369,6 +369,7 @@ namespace VelivoSaveVault
                     if ((v = Json.Get(u, "UserExtraDirs")) != null) UserExtraDirs = LocalUserPaths(v);
                     if ((v = Json.Get(u, "UserRootDirs")) != null) UserRootDirs = LocalUserPaths(v);
                     if ((v = Json.Get(u, "ExcludedDirs")) != null) ExcludedDirs = LocalUserPaths(v);
+                    UkryteDirs = LocalUserPaths(Json.Get(u, "HiddenDirs"));
                     if ((v = Json.Get(u, "GameInstallDirs")) != null) { GameInstallDirs = LocalUserPaths(v); _gameRootsCache = null; }
                 }
                 string sm = Json.Str(Json.Get(u, "SyncMode"));
@@ -520,6 +521,13 @@ namespace VelivoSaveVault
         // =====================================================================
         //  WYKRYWANIE ZRODEL
         // =====================================================================
+        const string Pojedyncza = "|"; List<string> _pojedyncze = new List<string>();
+        static bool MiejsceOgolne(string d)
+        {
+            d = d.TrimEnd('\\'); if (d.Length < 3) return true;
+            return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.Windows, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.Desktop, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData }.Select(Environment.GetFolderPath)
+                .Concat(new[] { d.Substring(0, 2) + @"\Program Files", d.Substring(0, 2) + @"\Program Files (x86)" }).Any(x => x.Length > 0 && x.TrimEnd('\\').Equals(d, StringComparison.OrdinalIgnoreCase));
+        }
         List<string> GameInstallRoots()
         {
             if (_gameRootsCache != null) return _gameRootsCache;
@@ -544,7 +552,7 @@ namespace VelivoSaveVault
                     using (RegistryKey k = Registry.LocalMachine.OpenSubKey(key))
                     {
                         string v = k != null ? k.GetValue("client") as string : null;
-                        if (!string.IsNullOrEmpty(v) && Directory.Exists(Path.GetDirectoryName(v))) outp.Add(Path.GetDirectoryName(v));
+                        if (!string.IsNullOrEmpty(v) && Directory.Exists(Path.Combine(v, "Games"))) outp.Add(Path.Combine(v, "Games"));   // same gry GOG są w spisie w rejestrze
                     }
                 }
                 catch (Exception) { }
@@ -560,7 +568,7 @@ namespace VelivoSaveVault
                         {
                             Dictionary<string, object> j = Json.LoadObj(m);
                             string il = Json.Str(Json.Get(j, "InstallLocation"));
-                            if (il.Length > 0 && Directory.Exists(il)) outp.Add(Path.GetDirectoryName(il));
+                            if (il.Length > 0 && Directory.Exists(il)) outp.Add(il.Replace('/', '\\').TrimEnd('\\') + Pojedyncza);
                         }
                     }
                 }
@@ -570,8 +578,15 @@ namespace VelivoSaveVault
             lock (_lk) foreach (string d in GameInstallDirs) if (Directory.Exists(d)) outp.Add(d);
             List<string> clean = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string s in outp) if (!string.IsNullOrEmpty(s) && seen.Add(s.TrimEnd('\\'))) clean.Add(s);
-            _gameRootsCache = clean;
+            // gra znana ze spisu sklepu: biblioteką jest folder obok niej, chyba że to miejsce ogólne (dysk, Program Files) - wtedy liczy się tylko sama gra, nie wszystkie programy obok
+            var same = new List<string>();
+            foreach (string s in outp)
+            {
+                string d = s; if (string.IsNullOrEmpty(d)) continue;
+                if (d.EndsWith(Pojedyncza)) { var gra = d.Substring(0, d.Length - 1); d = Path.GetDirectoryName(gra); if (d == null || MiejsceOgolne(d)) { if (!same.Contains(gra, StringComparer.OrdinalIgnoreCase)) same.Add(gra); continue; } }
+                if (seen.Add(d.TrimEnd('\\'))) clean.Add(d);
+            }
+            _pojedyncze = same; _gameRootsCache = clean;
             return clean;
         }
 
@@ -593,12 +608,12 @@ namespace VelivoSaveVault
                 try
                 {
                     using (var k = Registry.LocalMachine.OpenSubKey(klucz))
-                        foreach (var g in k?.GetSubKeyNames() ?? new string[0]) using (var x = k.OpenSubKey(g)) if (x?.GetValue(pole) is string d && d.Length > 3) l.Add(Path.GetDirectoryName(d.Replace('/', '\\').TrimEnd('\\')));
+                        foreach (var g in k?.GetSubKeyNames() ?? new string[0]) using (var x = k.OpenSubKey(g)) if (x?.GetValue(pole) is string d && d.Length > 3) l.Add(d.Replace('/', '\\').TrimEnd('\\') + Pojedyncza);
                 }
                 catch (Exception) { }
             foreach (var d in Dyski())
                 foreach (var n in new[] { "Games", "Gry", "GOG Games", "Epic Games", "EA Games", "Origin Games", "Ubisoft Games", "XboxGames", @"Steam\steamapps\common", @"SteamLibrary\steamapps\common", @"Games\SteamLibrary\steamapps\common" }) l.Add(Path.Combine(d.Name, n));
-            return l.Where(x => !string.IsNullOrEmpty(x) && x.Length > 3 && Directory.Exists(x));
+            return l.Where(x => !string.IsNullOrEmpty(x) && x.Length > 3 && Directory.Exists(x.Replace(Pojedyncza, "")));
         }
 
         static readonly HashSet<string> NieGry = new HashSet<string> { "steamworksshared", "common", "launcher", "galaxyclient", "directxredist", "steamcontrollerconfigs" };
@@ -718,22 +733,23 @@ namespace VelivoSaveVault
                 docs, Environment.GetFolderPath(Environment.SpecialFolder.Desktop) };
             List<string> installRoots = GameInstallRoots();
             sigRoots.AddRange(installRoots);
-            sigRoots.AddRange(DziwneMiejsca(docs));
+            sigRoots.AddRange(DziwneMiejsca(docs)); sigRoots.AddRange(_pojedyncze);
             HashSet<string> extSet = new HashSet<string>(saveExt, StringComparer.OrdinalIgnoreCase);
             foreach (string root0 in sigRoots.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 string root = root0;
                 if (!Directory.Exists(root)) continue;
-                FileX.Walk(root, ScanDepth, delegate(FileInfo f)
+                bool jedna = _pojedyncze.Contains(root);
+                FileX.Walk(root, jedna ? ScanDepth - 1 : ScanDepth, delegate(FileInfo f)
                 {
                     if (!extSet.Contains(f.Extension)) return;
-                    string seg = FirstSeg(f.FullName, root);
+                    string seg = jedna ? Path.GetFileName(root) : FirstSeg(f.FullName, root);
                     if (!InList(ScanDenyTop, seg)) src.Add(new Src(seg, f.DirectoryName, "game"));
                 },
                 delegate(DirectoryInfo d)
                 {
                     if (!InList(SaveDirNames, d.Name)) return;
-                    string seg = FirstSeg(d.FullName, root);
+                    string seg = jedna ? Path.GetFileName(root) : FirstSeg(d.FullName, root);
                     if (!InList(ScanDenyTop, seg)) src.Add(new Src(seg, d.FullName, "game"));
                 });
             }
@@ -791,7 +807,7 @@ namespace VelivoSaveVault
             // === Zapisy z crackow (Steam-emu) ===
             try
             {
-                foreach (string root in installRoots)
+                foreach (string root in installRoots.Concat(_pojedyncze))
                 {
                     FileX.Walk(root, 5, null, delegate(DirectoryInfo d)
                     {
@@ -804,7 +820,7 @@ namespace VelivoSaveVault
                 if (Directory.Exists(crackCloud))
                 {
                     Dictionary<string, string> crackNames = new Dictionary<string, string>();
-                    foreach (string gr in installRoots)
+                    foreach (string gr in installRoots.Concat(_pojedyncze))
                     {
                         FileX.Walk(gr, 4, delegate(FileInfo f)
                         {
@@ -883,14 +899,14 @@ namespace VelivoSaveVault
             catch (Exception) { }
 
             // === Zainstalowane gry: folder nazwany jak gra, gdy nic w nim jeszcze nie znaleziono (zapisy bez typowych nazw i rozszerzen) ===
-            var gry = new HashSet<string>(installRoots.SelectMany(FileX.SafeDirs).Select(x => SameZnaki(Path.GetFileName(x))).Where(x => x.Length >= 5 && !NieGry.Contains(x)));
+            var gry = new HashSet<string>(installRoots.SelectMany(FileX.SafeDirs).Concat(_pojedyncze).Select(x => SameZnaki(Path.GetFileName(x))).Where(x => x.Length >= 5 && !NieGry.Contains(x)));
             if (gry.Count > 0)
                 foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), docs }.Concat(DziwneMiejsca(docs)).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     var korzen = root;
                     FileX.Walk(korzen, 1, null, d =>
                     {
-                        if (!gry.Contains(SameZnaki(d.Name)) || InList(ScanDenyTop, FirstSeg(d.FullName, korzen)) || installRoots.Any(i => FileX.PathEqualsOrUnder(d.FullName, i))) return;
+                        if (!gry.Contains(SameZnaki(d.Name)) || InList(ScanDenyTop, FirstSeg(d.FullName, korzen)) || installRoots.Concat(_pojedyncze).Any(i => FileX.PathEqualsOrUnder(d.FullName, i))) return;
                         if (src.Any(x => FileX.PathEqualsOrUnder(x.Dir, d.FullName) || FileX.PathEqualsOrUnder(d.FullName, x.Dir)) || !HasAnyFile(d.FullName)) return;
                         src.Add(new Src(d.Name, d.FullName, "game"));
                     });
@@ -915,7 +931,14 @@ namespace VelivoSaveVault
                 if (prev.TryGetValue(s.Dir.ToLowerInvariant().TrimEnd('\\'), out g) && g != s.Game) s.Game = g;
             }
 
-            src.RemoveAll(x => WKopii(this, x.Dir));   // kopia nigdy nie jest zrodlem
+            // wybrane wcześniej zostają, nawet gdy dzisiejsze szukanie samo by ich nie wzięło; reszta musi wyglądać na zapisy gry
+            foreach (object o in Json.Arr(Json.Load(ManifestFile)))
+            {
+                var pm = Json.Obj(o); string d = Json.Str(Json.Get(pm, "Dir")), g = Json.Str(Json.Get(pm, "Game")), t = Json.Str(Json.Get(pm, "Type"));
+                if (d.Length > 0 && g.Length > 0 && VaultEnabled.ContainsKey(t) && _zgoda.ContainsKey(Klucz(d)) && Directory.Exists(d) && !src.Any(x => FileX.PathEqualsOrUnder(d, x.Dir))) src.Add(new Src(g, d, t));
+            }
+            src.RemoveAll(x => WKopii(this, x.Dir) || DaneVelivo(x.Dir));   // kopia i dane Velivo nigdy nie sa zrodlem
+            Oceniaj(src, gry, gExtra);
 
             // === Dedup + usuniecie zagniezdzonych ===
             List<Src> uniq = new List<Src>();

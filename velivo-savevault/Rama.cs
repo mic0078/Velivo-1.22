@@ -15,7 +15,8 @@ using static VelivoSaveVault.K;
 namespace VelivoSaveVault
 {
     // jedna zakładka okna; ta sama nazwa z dwóch części programu (Ustawienia) = jedna zakładka z wyborem części
-    sealed class Zakladka { internal string Nazwa, Ikona, Czesc; internal UIElement Widok, Stopka; internal Action Po, Pokaz; internal bool NaKoncu, Widac; internal RadioButton Wybor; }
+    sealed class Zakladka { internal string Nazwa, Ikona, Czesc; internal UIElement Widok, Stopka; internal Action Po, Pokaz; internal bool NaKoncu, Widac; internal RadioButton Wybor; internal Viewbox Znak; internal Klepsydra Praca; bool pracuje;
+        internal bool Pracuje { set { if (pracuje == value) return; pracuje = value; Znak.Visibility = value ? Visibility.Collapsed : Visibility.Visible; Praca.Visibility = value ? Visibility.Visible : Visibility.Collapsed; } } }
 
     // 🪟 Rama okna wspólna dla Save Vault, RAM-dysku i Gaming Machine (oba razem): okno 16:9, zakładki, dziennik, ikona przy zegarze, start z Windows.
     // Część programu dokłada swoje zakładki i pozycje menu; Czesc = null, gdy program ma tylko jedną część.
@@ -73,7 +74,7 @@ namespace VelivoSaveVault
         }
         void Karta(Panel tabs, Grid g, List<Zakladka> cz, bool ciasno)
         {
-            var r = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Ikona(cz[0].Ikona, ciasno ? 17 : 19); ik.Margin = new Thickness(0, 0, ciasno ? 7 : 9, 0); r.Children.Add(ik); r.Children.Add(T(cz[0].Nazwa, ciasno ? 14 : 15, Fg, FontWeights.SemiBold)); int teraz = 0;
+            var r = new StackPanel { Orientation = Orientation.Horizontal }; var ik = Ikona(cz[0].Ikona, ciasno ? 17 : 19); ik.Margin = new Thickness(0, 0, ciasno ? 7 : 9, 0); r.Children.Add(ik); cz[0].Znak = ik; cz[0].Praca = new Klepsydra(ik.Width) { Margin = ik.Margin, Visibility = Visibility.Collapsed }; r.Children.Add(cz[0].Praca); r.Children.Add(T(cz[0].Nazwa, ciasno ? 14 : 15, Fg, FontWeights.SemiBold)); int teraz = 0;
             var b = new RadioButton { Content = r, GroupName = "zakladki", Cursor = Cursors.Hand, Margin = new Thickness(karty.Count == 0 ? 0 : ciasno ? 7 : 12, 0, 0, 0), Template = Szablon(typeof(RadioButton), Brushes.Transparent, VelivoTlo.K(0x40, 0xFF, 0xFF, 0xFF), Najechane, 12, new Thickness(ciasno ? 12 : 16, 9, ciasno ? 12 : 16, 10), HorizontalAlignment.Center, Wybrane, Jasna) }; karty.Add(b); tabs.Children.Add(b);
             void Rysuj() { for (int i = 0; i < cz.Count; i++) { bool on = b.IsChecked == true && i == teraz; cz[i].Widac = on; cz[i].Widok.Visibility = cz[i].Stopka.Visibility = on ? Visibility.Visible : Visibility.Collapsed; } if (b.IsChecked == true) cz[teraz].Po?.Invoke(); }
             UIElement w = cz[0].Widok; RadioButton[] wybor = null;

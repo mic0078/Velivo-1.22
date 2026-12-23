@@ -12,12 +12,12 @@ namespace VelivoSaveVault
     // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
     sealed class Pozycja
     {
-        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia, Dodana; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta;
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia, Dodana; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta; public Ocena.Wynik Ocena;
         public string Kopia => Path.Combine(Baza, "current");
         public string Starsze => Path.Combine(Baza, "history");
     }
     sealed class Plik { public string Rel, Pelna; public long Rozmiar; public DateTime Data; public int Wersji; }
-    sealed class Paczka { public string Gra, Typ, Baza; public int Plikow; public long Rozmiar; public bool Jest; }
+    sealed class Paczka { public string Gra, Typ, Baza; public int Plikow; public long Rozmiar; public bool Jest; public Ocena.Wynik Ocena; }
 
     // czynności z okna: lista gier, dodawanie, usuwanie, przywracanie wybranych plików, paczka ZIP, przejęcie po Gaming Machine
     sealed partial class Silnik
@@ -78,7 +78,7 @@ namespace VelivoSaveVault
         internal List<Paczka> DoWyboru()
         {
             List<Src> l; lock (_lk) l = new List<Src>(_nowe);
-            return l.Select(s => { var p = new Paczka { Gra = s.Game, Typ = s.Type, Baza = s.Dir, Jest = Directory.Exists(CurDir(s)) }; long max = (s.Type == "game" ? MaxFileMB : MaxFileMBWork) * 1048576L; EnumSourceFiles(s.Dir, ExFor(s.Type), f => { if (f.Length <= max) { p.Plikow++; p.Rozmiar += f.Length; } }); return p; })
+            return l.Select(s => { var p = new Paczka { Gra = s.Game, Typ = s.Type, Baza = s.Dir, Jest = Directory.Exists(CurDir(s)), Ocena = s.Type == "game" ? ocena.Daj(s.Dir) : null }; long max = (s.Type == "game" ? MaxFileMB : MaxFileMBWork) * 1048576L; EnumSourceFiles(s.Dir, ExFor(s.Type), f => { if (f.Length <= max) { p.Plikow++; p.Rozmiar += f.Length; } }); return p; })
                 .Where(p => p.Plikow > 0).OrderByDescending(p => p.Rozmiar).ToList();
         }
         // zaznaczone są kopiowane od teraz, odznaczone trafiają na listę pomijanych (Dodaj → pomijane) i nie wracają
@@ -86,6 +86,8 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
+                // uczą tylko poprawki: wybór inny niż podpowiedź
+                foreach (var x in tak.Where(x => x.Ocena?.NieGra == true)) ocena.Ucz(x.Baza, true); foreach (var x in nie.Where(x => x.Ocena != null && !x.Ocena.NieGra)) ocena.Ucz(x.Baza, false);
                 Zatwierdz(tak.Select(x => x.Baza)); if (nie.Count > 0) AddExclusion(nie.Select(x => x.Baza).ToArray());
                 lock (_lk) { var t = new HashSet<string>(tak.Select(x => Klucz(x.Baza))); Sources.AddRange(_nowe.Where(s => t.Contains(Klucz(s.Dir)))); _nowe.Clear(); }
                 Log(Tr("Kopiowane na Twoje życzenie: ") + tak.Count + " · " + Tr("pomijane: ") + nie.Count, Waga.Dobrze); BuildWatchers(); Zostalo = 0; SyncSaves(true); ekran.Odswiez();
@@ -103,7 +105,8 @@ namespace VelivoSaveVault
             {
                 if (on)
                 {
-                    var znane = _nowe.Concat(_pominiete).Where(s => f.Contains(Klucz(s.Dir))).GroupBy(s => Klucz(s.Dir)).Select(g => g.First()).ToList(); Sources.AddRange(znane.Where(s => !Sources.Any(x => Klucz(x.Dir) == Klucz(s.Dir)))); szukaj = znane.Count < l.Count;   // pominięte przed uruchomieniem programu: właściwą nazwę gry znajdzie przeszukanie
+                    var zKopia = l.Where(p => p.Plikow > 0).Select(p => new Src(p.Nazwa, p.Zrodlo, p.Typ));   // nazwa znana z istniejącej kopii
+                    var znane = _nowe.Concat(_pominiete).Concat(zKopia).Where(s => f.Contains(Klucz(s.Dir))).GroupBy(s => Klucz(s.Dir)).Select(g => g.First()).ToList(); Sources.AddRange(znane.Where(s => !Sources.Any(x => Klucz(x.Dir) == Klucz(s.Dir)))); szukaj = znane.Count < l.Count;   // pominięte przed uruchomieniem programu: właściwą nazwę gry znajdzie przeszukanie
                     foreach (var k in f) { _dirtyDirs[k] = true; _dirtyAll.Add(k); }
                 }
                 else { _pominiete.AddRange(Sources.Concat(_nowe).Where(s => f.Contains(Klucz(s.Dir)))); Sources.RemoveAll(s => f.Contains(Klucz(s.Dir))); }
@@ -111,6 +114,7 @@ namespace VelivoSaveVault
             }
             // folder dodany kiedyś ręcznie (albo pominięty przed uruchomieniem programu) wraca na listę dodanych - samo przeszukanie mogłoby go nie znaleźć
             if (on) foreach (var p in l.Where(x => x.Pominieta)) { bool znany; lock (_lk) znany = !_reczne.Remove(Klucz(p.Zrodlo)) && Sources.Any(s => Klucz(s.Dir) == Klucz(p.Zrodlo)); if (!znany) AddToUserConfig(p.Zrodlo, p.Typ, false); }
+            if (on && l.Count == 1 && l[0].Typ == "game") ocena.Ucz(l[0].Zrodlo, true);   // zaznaczenie wszystkiego naraz niczego nie uczy
             Log((on ? Tr("Kopiowane na Twoje życzenie: ") : Tr("Pomijane: ")) + (l.Count == 1 ? l[0].Nazwa : l.Count.ToString()), on ? Waga.Dobrze : Waga.Uwaga);
             Enqueue(() => { BuildWatchers(); if (szukaj) StartDiscovery(); else if (on) SyncSaves(false); ekran.Odswiez(); });
         }
@@ -118,10 +122,10 @@ namespace VelivoSaveVault
         // ---------- lista w oknie (liczona poza wątkiem okna) ----------
         internal bool MiejsceWybrane => LocationChosen();
         internal bool KopieDostepne => Directory.Exists(Path.GetPathRoot(VaultRoot));
-        internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki; } }
+        internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki.Concat(_odrzucone.Where(x => !ExcludedDirs.Any(e => FileX.PathEqualsOrUnder(x.Key, e)))).ToList(); } }
         internal List<Pozycja> Lista()
         {
-            List<Src> zr, nowe, pom; List<string> wykl; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); pom = new List<Src>(_pominiete); wykl = new List<string>(ExcludedDirs); }
+            List<Src> zr, nowe, pom; List<string> wykl, ukryte; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); pom = new List<Src>(_pominiete); wykl = new List<string>(ExcludedDirs); ukryte = new List<string>(UkryteDirs); }
             var l = new List<Pozycja>(); var mam = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in VaultGameFolders())
             {
@@ -134,7 +138,8 @@ namespace VelivoSaveVault
             foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true, Dodana = DateTime.MaxValue }); }
             var jest = new HashSet<string>(l.Where(x => x.Zrodlo != null).Select(x => Klucz(x.Zrodlo)));
             foreach (var d in wykl) if (jest.Add(Klucz(d)) && !DaneVelivo(d) && Directory.Exists(d)) { var s = pom.FirstOrDefault(x => Klucz(x.Dir) == Klucz(d)) ?? new Src(Path.GetFileName(d.TrimEnd('\\')), d, "game"); l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = d, Baza = Path.GetDirectoryName(CurDir(s)), Pominieta = true, JestZrodlo = true }); }
-            return l.Where(x => x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta).ToList();
+            foreach (var p in l) if (p.Typ == "game" && !p.Wlasny) p.Ocena = ocena.Daj(p.Zrodlo);
+            return l.Where(x => (x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta) && (x.Zrodlo == null || !ukryte.Any(u => FileX.PathEqualsOrUnder(x.Zrodlo, u)))).ToList();
         }
         // dane samych programów Velivo (klucze, ustawienia, rozmowy) to nie zapisy gry: nie wracają na miejsce ze starej kopii i nie da się ich stąd usunąć
         internal static bool DaneVelivo(string d) => d != null && FileX.PathEqualsOrUnder(d, Path.GetDirectoryName(Dane));
@@ -229,12 +234,12 @@ namespace VelivoSaveVault
         // folder dodany ręcznie wraca, nawet gdy był kiedyś pomijany
         void OdblokujFolder(params string[] foldery)
         {
-            var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "ExcludedDirs")); int n = l.RemoveAll(x => foldery.Any(d => FileX.PathEqualsOrUnder(x, d) || FileX.PathEqualsOrUnder(d, x))); if (n == 0) return;
-            j["ExcludedDirs"] = l.ToArray(); SaveCfgObj(j); lock (_lk) ExcludedDirs = l;
+            var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "ExcludedDirs")); int n = l.RemoveAll(x => foldery.Any(d => FileX.PathEqualsOrUnder(x, d) || FileX.PathEqualsOrUnder(d, x))); if (n == 0) return; var u = Json.StrList(Json.Get(j, "HiddenDirs")).Where(x => l.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList(); j["HiddenDirs"] = u.ToArray();
+            j["ExcludedDirs"] = l.ToArray(); SaveCfgObj(j); lock (_lk) { ExcludedDirs = l; UkryteDirs = u; }
         }
         internal static readonly string[] Listy = { "GameExtraDirs", "WorkExtraDirs", "UserExtraDirs", "GameRootDirs", "WorkRootDirs", "UserRootDirs", "ExcludedDirs" };
         internal List<KeyValuePair<string, string>> Reczne() { var j = LoadCfgObj(); return Listy.SelectMany(k => Json.StrList(Json.Get(j, k)).Select(d => new KeyValuePair<string, string>(k, d))).Where(x => x.Key != "GameExtraDirs" || Directory.Exists(x.Value)).ToList(); }
-        internal void UsunZListy(string lista, string folder) { RemoveCfgEntry(lista, folder); Enqueue(StartDiscovery); }
+        internal void UsunZListy(string lista, string folder) { RemoveCfgEntry(lista, folder); if (lista == "ExcludedDirs") { RemoveCfgEntry("HiddenDirs", folder); ocena.Zapomnij(folder); } else CofnijZgode(folder); Enqueue(StartDiscovery); }
         internal void Pomijaj(string folder)
         {
             AddExclusion(folder); lock (_lk) { Sources.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder)); _nowe.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder)); }
@@ -254,6 +259,36 @@ namespace VelivoSaveVault
                 if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());
                 BuildWatchers(); ekran.Odswiez();
             });
+        }
+
+        // ---------- wykluczanie na stałe ----------
+        // folder nie jest szukany, kopiowany ani pokazywany na liście; cofnięcie: Dodaj → „Usuń z listy” przy tym folderze
+        internal void Wyklucz(string folder, List<Pozycja> objete, bool usunKopie)
+        {
+            foreach (var p in objete.Where(x => x.Typ == "game")) ocena.Ucz(p.Zrodlo, false);
+            Pomijaj(folder); var j = LoadCfgObj(); var l = Json.StrList(Json.Get(j, "HiddenDirs")); if (!l.Contains(folder, StringComparer.OrdinalIgnoreCase)) l.Add(folder); j["HiddenDirs"] = l.ToArray(); SaveCfgObj(j);
+            lock (_lk) { UkryteDirs = l; _pominiete.RemoveAll(x => FileX.PathEqualsOrUnder(x.Dir, folder)); }
+            CofnijZgode(folder); Enqueue(() => { if (usunKopie) foreach (var p in objete.Where(x => x.Plikow > 0)) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); } ekran.Odswiez(); });
+        }
+        void CofnijZgode(string folder) { var l = _zgoda.Keys.Where(k => FileX.PathEqualsOrUnder(k, folder)).ToList(); if (l.Count == 0) return; foreach (var k in l) _zgoda.TryRemove(k, out _); Zatwierdz(new string[0]); }
+        // folder wyżej, gdy to jeszcze ten sam program (nie AppData, Dokumenty, dysk ani folder ze wszystkimi grami)
+        internal static string Nadrzedny(string d)
+        {
+            var g = Path.GetDirectoryName(d.TrimEnd('\\')); if (g == null || MiejsceOgolne(g)) return null; var n = Path.GetFileName(g); string up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return InList(new[] { "My Games", "Saved Games", "common", "Games", "Gry", "GOG Games", "Epic Games", "Packages", "userdata", "Steam", "Documents", "Dokumenty", "VirtualStore" }, n) || FileX.PathEqualsOrUnder(up, g) || g.Equals(Path.Combine(up, "AppData"), StringComparison.OrdinalIgnoreCase) || g.Equals(Path.Combine(up, @"AppData\LocalLow"), StringComparison.OrdinalIgnoreCase) ? null : g;
+        }
+
+        // ---------- czy to w ogóle gra ----------
+        internal readonly Ocena ocena = new Ocena(); List<KeyValuePair<string, string>> _odrzucone = new List<KeyValuePair<string, string>>();
+        // każdy znaleziony folder dostaje ocenę; na listę nie trafiają tylko te, które na pewno nie są grą i nikt ich nie wybrał (są w „Czego brakuje?”)
+        void Oceniaj(List<Src> src, HashSet<string> znane, List<string> recznie)
+        {
+            var zapisy = new HashSet<string>(StringComparer.OrdinalIgnoreCase); lock (_lk) zapisy.UnionWith(SaveFileExt); var nie = new List<KeyValuePair<string, string>>();
+            foreach (var x in src.Where(x => x.Type == "game").ToList())
+            {
+                ocena.Zbadaj(x.Dir, x.Game, x.Game.Split(new[] { " - " }, StringSplitOptions.None).Concat(x.Dir.Split('\\')).Any(n => znane.Contains(SameZnaki(n))), zapisy); var o = ocena.Daj(x.Dir); if (!o.Pewne || Zgodny(x.Dir) || InList(recznie, x.Dir)) continue; src.Remove(x); nie.Add(new KeyValuePair<string, string>(x.Dir, o.Powod));
+            }
+            bool nowe; lock (_lk) { nowe = nie.Any(x => !_odrzucone.Any(y => y.Key == x.Key)); _odrzucone = nie; } if (nowe) Log(Tr("Pominięte, bo to nie gry: ") + string.Join(", ", nie.Select(x => x.Key)), Waga.Cicho);
         }
 
         // ---------- ustawienia ----------

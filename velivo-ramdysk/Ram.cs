@@ -33,7 +33,7 @@ namespace VelivoRamDysk
 
         readonly IEkran ekran; internal readonly FileLog log = new FileLog(DziennikPlik, 1 << 20); readonly object zamek = new object(); readonly Queue<Action> praca = new Queue<Action>(); readonly AutoResetEvent budzik = new AutoResetEvent(false);
         internal readonly List<Przegladarka> Przegladarki = new List<Przegladarka>();
-        internal volatile bool Wlaczony, ZPrzegladarkami, ZTemp, Gotowy, StaryDziala, MaloMiejsca, Zajety; internal volatile string Litera; internal long Wolne, Razem, WTemp;
+        internal volatile bool Wlaczony, ZTemp, SamCzysc = true, Gotowy, StaryDziala, MaloMiejsca, Zajety; volatile HashSet<string> wybrane = new HashSet<string>(); internal bool ZPrzegladarkami => wybrane.Count > 0; internal bool Wybrana(Przegladarka b) => wybrane.Contains(b.Nazwa); internal volatile string Litera; internal long Wolne, Razem, WTemp;
         string tempByl, tmpByl; readonly Dictionary<string, string> linki = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // folder przeglądarki → folder w RAM
         volatile bool widac; internal bool Widac { set { widac = value; if (value) budzik.Set(); } }
 
@@ -50,12 +50,12 @@ namespace VelivoRamDysk
         void Wczytaj()
         {
             var j = Json.LoadObj(Plik); if (j == null) return;
-            Wlaczony = Json.Bool(Json.Get(j, "wlaczony"), false); ZPrzegladarkami = Json.Bool(Json.Get(j, "przegladarki"), false); ZTemp = Json.Bool(Json.Get(j, "temp"), false); tempByl = Json.Str(Json.Get(j, "temp-byl"), null); tmpByl = Json.Str(Json.Get(j, "tmp-byl"), null);
+            Wlaczony = Json.Bool(Json.Get(j, "wlaczony"), false); SamCzysc = Json.Bool(Json.Get(j, "czysc"), true); if (Json.Bool(Json.Get(j, "przegladarki"), false)) wybrane = new HashSet<string>(Json.Get(j, "przegladarki-lista") is object pl ? Json.StrList(pl) : Przegladarki.Select(x => x.Nazwa)); ZTemp = Json.Bool(Json.Get(j, "temp"), false); tempByl = Json.Str(Json.Get(j, "temp-byl"), null); tmpByl = Json.Str(Json.Get(j, "tmp-byl"), null);
             var l = Json.Obj(Json.Get(j, "foldery")); if (l != null) foreach (var x in l) linki[x.Key] = Json.Str(x.Value);
         }
         void Zapisz()
         {
-            FileX.EnsureDir(Dane); var j = new Dictionary<string, object> { ["wlaczony"] = Wlaczony, ["przegladarki"] = ZPrzegladarkami, ["temp"] = ZTemp, ["temp-byl"] = tempByl, ["tmp-byl"] = tmpByl, ["foldery"] = linki.ToDictionary(x => x.Key, x => (object)x.Value) };
+            FileX.EnsureDir(Dane); var j = new Dictionary<string, object> { ["wlaczony"] = Wlaczony, ["przegladarki"] = ZPrzegladarkami, ["przegladarki-lista"] = wybrane.ToArray(), ["czysc"] = SamCzysc, ["temp"] = ZTemp, ["temp-byl"] = tempByl, ["tmp-byl"] = tmpByl, ["foldery"] = linki.ToDictionary(x => x.Key, x => (object)x.Value) };
             if (!Json.Save(Plik, j)) throw new IOException(Tr("nie da się zapisać ustawień programu"));   // bez zapisu nie wolno nic przestawiać
         }
         void Log(string t, Waga w = Waga.Info) { log.Write(t); ekran.Dziennik(t, w); }
@@ -107,9 +107,12 @@ namespace VelivoRamDysk
         string Korzen => Litera + @"\BrowserRAM"; string TempRam => Litera + @"\Temp";
 
         // ---------- polecenia z okna ----------
-        internal void Wlacz(bool przegladarki, bool temp) => Zlec(() => { Wlaczony = true; ZPrzegladarkami = przegladarki; ZTemp = temp; Zapisz(); Log(Tr("RAM-dysk włączony"), Waga.Dobrze); });
-        internal void Wylacz() => Zlec(() => { Wlaczony = ZPrzegladarkami = ZTemp = false; Zapisz(); PrzywrocTemp(); Log(Tr("RAM-dysk wyłączony"), Waga.Info); });
-        internal void UstawPrzegladarki(bool on) => Zlec(() => { ZPrzegladarkami = on; Zapisz(); });
+        internal void Wlacz(bool przegladarki, bool temp) => Zlec(() => { Wlaczony = true; Wybierz(null, przegladarki); ZTemp = temp; Zapisz(); Log(Tr("RAM-dysk włączony"), Waga.Dobrze); });
+        internal void Wylacz() => Zlec(() => { Wlaczony = ZTemp = false; Wybierz(null, false); Zapisz(); PrzywrocTemp(); Log(Tr("RAM-dysk wyłączony"), Waga.Info); });
+        // b = null: wszystkie. Zbiór jest podmieniany w całości, bo okno czyta go z innego wątku
+        void Wybierz(string b, bool on) { var n = b == null ? new HashSet<string>() : new HashSet<string>(wybrane); if (b == null) { if (on) n.UnionWith(Przegladarki.Select(x => x.Nazwa)); } else if (on) n.Add(b); else n.Remove(b); wybrane = n; }
+        internal void UstawPrzegladarki(bool on, string jedna = null) => Zlec(() => { Wybierz(jedna, on); Zapisz(); });
+        internal void UstawCzyszczenie(bool on) => Zlec(() => { SamCzysc = on; Zapisz(); });
         internal void UstawTemp(bool on) => Zlec(() => { ZTemp = on; Zapisz(); if (!on) PrzywrocTemp(); });
         internal void Zwolnij() => Zlec(() => { long n = Wyczysc(); Log(Tr("Zwolnione w RAM: ") + K.Mb(n), Waga.Dobrze); });
 
@@ -122,21 +125,21 @@ namespace VelivoRamDysk
             {
                 b.Dziala = procesy.Contains(b.Proces); b.Jest = Directory.Exists(b.Folder); if (!b.Jest) continue;
                 if (b.Profile.Length == 0 || co5) b.Profile = Profile(b); b.Pomijana = FileX.IsReparse(b.Folder) || b.Profile.Any(FileX.IsReparse) || Directory.Exists(b.Folder + "_SSD_Backup") || b.Profile.Any(x => Directory.Exists(x + "_SSD_Backup"));   // cały profil w RAM po starym programie - nie ruszam
-                bool chce = Wlaczony && ZPrzegladarkami && Litera != null && !StaryDziala && !b.Pomijana;
+                bool chce = Wlaczony && Wybrana(b) && Litera != null && !StaryDziala && !b.Pomijana;
                 if (chce)
                 {
                     var plan = Plan(b); foreach (var x in plan) if (linki.ContainsKey(x.Key)) FileX.EnsureDir(x.Value);   // po ponownym uruchomieniu dysk jest pusty, a przekierowanie czeka na swój folder
                     if (b.Dziala) { b.Ponow = DateTime.MinValue; b.Zajete = 0; }
                     else if (DateTime.UtcNow > b.Ponow && plan.Any(x => !linki.TryGetValue(x.Key, out var c) || !c.Equals(x.Value, StringComparison.OrdinalIgnoreCase) || !FileX.IsReparse(x.Key))) Podlacz(b, plan);
                 }
-                else if (!StaryDziala && !b.Dziala && (!Wlaczony || !ZPrzegladarkami)) Odlacz(false, b);
+                else if (!StaryDziala && !b.Dziala && (!Wlaczony || !Wybrana(b))) Odlacz(false, b);
                 b.Podlaczona = linki.Keys.Any(x => FileX.PathEqualsOrUnder(x, b.Folder));
                 if (widac && Litera != null) b.WRam = Rozmiar(Path.Combine(Korzen, b.Nazwa));
             }
             if (widac && Litera != null) WTemp = Rozmiar(TempRam);
             if (Wlaczony && ZTemp && Litera != null && !StaryDziala) UstawTempRam();
             bool malo = Litera != null && Razem > 0 && Wolne < Razem / 10;
-            if (malo && !MaloMiejsca && Wlaczony && ZPrzegladarkami) { long n = Wyczysc(); Log(Tr("W RAM kończyło się miejsce, zwolnione: ") + K.Mb(n), Waga.Uwaga); }
+            if (malo && !MaloMiejsca && Wlaczony && ZPrzegladarkami && SamCzysc) { long n = Wyczysc(); Log(Tr("W RAM kończyło się miejsce, zwolnione: ") + K.Mb(n), Waga.Uwaga); }
             MaloMiejsca = malo;
         }
         static long Rozmiar(string d) { long s = 0; if (Directory.Exists(d)) FileX.Walk(d, -1, f => { try { s += f.Length; } catch (IOException) { } }, null); return s; }
@@ -256,6 +259,50 @@ namespace VelivoRamDysk
             if (jest) w = DyskModel.Aim(litera + ":") ? aim == null ? 4 : Uruchom(Path.Combine(aim, "aim_ll.exe"), "-D -m " + litera + ":") : Uruchom("imdisk.exe", "-D -m " + litera + ":"); if (w != 0) return w;   // dysk zostaje, więc zadanie też
             Uruchom("schtasks.exe", "/end /tn \"" + Zadanie + "\""); return Uruchom("schtasks.exe", "/delete /f /tn \"" + Zadanie + "\"");
         }
+        // ---------- zmiana wielkości i litery ----------
+        // dysk AIM Toolkit: jego usługa AIMtkRD odtwarza dyski z ustawień w rejestrze (wpisy z literą na początku albo „bieżący” dysk bez litery). Zmieniam tylko wielkość i literę, resztę robi AIM
+        const string AimKlucz = @"SOFTWARE\AIM-tk"; static RegistryKey AimRejestr(bool zapis) { using (var h = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) return h.OpenSubKey(AimKlucz, zapis); }
+        static int Liczba(RegistryKey k, string n, int d = 0) => k.GetValue(n) is int x ? x : d;
+        // przedrostek wpisów dysku; null = AIM go nie zapamiętał albo trzyma zawartość w pliku (tego nie ruszam)
+        static string AimWpis(RegistryKey k, char litera)
+        {
+            litera = char.ToUpperInvariant(litera); string p = k.GetValue(litera + "_DriveSize") is int ? litera + "_" : Liczba(k, "RDMountCurrent") != 0 && Liczba(k, "WantedDrive", 'R') == litera && k.GetValue("DriveSize") is int ? "" : null;
+            return p == null || !string.IsNullOrEmpty(k.GetValue(p + "ImageFile") as string) ? null : p;
+        }
+        internal static bool AimMoj(string litera) { try { using (var k = AimRejestr(false)) return k != null && litera != null && Aim() != null && AimWpis(k, litera[0]) != null; } catch (Exception) { return false; } }
+        internal static void AimZapisz(RegistryKey k, string p, char stara, char nowa, int gb)
+        {
+            k.SetValue(p + "DriveSize", gb, RegistryValueKind.DWord); k.SetValue(p + "Unit", 2, RegistryValueKind.DWord); if (stara == nowa) return; if (p == "") { k.SetValue("WantedDrive", (int)nowa, RegistryValueKind.DWord); return; }
+            foreach (var n in k.GetValueNames().Where(x => x.StartsWith(p, StringComparison.OrdinalIgnoreCase)).ToList()) { k.SetValue(nowa + "_" + n.Substring(2), k.GetValue(n, null, RegistryValueOptions.DoNotExpandEnvironmentNames), k.GetValueKind(n)); k.DeleteValue(n); }
+        }
+        // z uprawnieniami administratora; 0 = gotowe, 5 = dysk zajęty, 6 = nie powstał i wróciło poprzednie ustawienie
+        internal static int AdminZmien(int gb, string nowa, string stara, bool moj)
+        {
+            if (gb < 1 || gb > 256 || nowa.Length != 1 || stara.Length != 1 || !char.IsLetter(nowa[0]) || !char.IsLetter(stara[0])) return 2; char n = char.ToUpperInvariant(nowa[0]), s = char.ToUpperInvariant(stara[0]); if (n != s && Directory.Exists(n + ":\\")) return 2;
+            if (moj) { int w = AdminUsun(s.ToString()); return w != 0 ? w : AdminUtworz(gb, n.ToString()); }
+            var aim = Aim(); using (var k = AimRejestr(true))
+            {
+                string p = k == null || aim == null ? null : AimWpis(k, s); if (p == null) return 2;
+                if (Uruchom(Path.Combine(aim, "aim_ll.exe"), "-D -m " + s + ":") != 0 && Directory.Exists(s + ":\\")) return 5;
+                var kopia = k.GetValueNames().ToDictionary(x => x, x => (k.GetValue(x, null, RegistryValueOptions.DoNotExpandEnvironmentNames), k.GetValueKind(x)));
+                AimZapisz(k, p, s, n, gb); if (AimStart(n)) return 0;
+                foreach (var x in k.GetValueNames().Where(x => !kopia.ContainsKey(x)).ToList()) k.DeleteValue(x); foreach (var x in kopia) k.SetValue(x.Key, x.Value.Item1, x.Value.Item2); AimStart(s); return 6;
+            }
+        }
+        static bool AimStart(char l) { for (int i = 0; i < 50; i++) { if (i % 20 == 0) Uruchom("sc.exe", "start AIMtkRD"); Thread.Sleep(500); if (Directory.Exists(l + ":\\")) return true; } return false; }
+        // z okna, poza jego wątkiem; null = udało się. Przeglądarki i TEMP schodzą z dysku na czas zmiany i wracają same
+        internal string DyskZmien(int gb, string nowa)
+        {
+            lock (zamek)
+            {
+                var l = Litera; if (l == null) return Tr("Nie ma dysku w RAM"); bool moj = MojeZadanie(); if (!moj && !AimMoj(l)) return Tr("Ten dysk utworzył inny program, więc wielkość zmienisz w nim.");
+                foreach (var b in Przegladarki) { var pr = Process.GetProcessesByName(b.Proces); b.Dziala = pr.Length > 0; foreach (var x in pr) x.Dispose(); } var czynne = Przegladarki.Where(b => b.Dziala && linki.Keys.Any(x => FileX.PathEqualsOrUnder(x, b.Folder))).Select(b => b.Nazwa).ToList(); if (czynne.Count > 0) return Tr("Zamknij najpierw: ") + string.Join(", ", czynne);
+                if (!nowa.StartsWith(l.Substring(0, 1), StringComparison.OrdinalIgnoreCase)) foreach (var z in new[] { "TEMP", "TMP" }) using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")) if ((k?.GetValue(z) as string ?? "").StartsWith(l, StringComparison.OrdinalIgnoreCase)) return Tr("Windows trzyma na tym dysku swoje pliki tymczasowe, więc litera musi zostać. Wielkość możesz zmienić.");
+                Odlacz(true); PrzywrocTemp(); var blad = JakoAdmin("--dysk-zmien " + gb + " " + nowa.Substring(0, 1) + " " + l.Substring(0, 1) + (moj ? " moj" : " aim"));
+                for (int i = 0; i < 40 && blad == null && (Litera = ZnajdzLitere()) == null; i++) Thread.Sleep(500); Litera = ZnajdzLitere(); budzik.Set();
+                if (blad != null) return blad; Log(Tr("Dysk w RAM: ") + (Litera ?? nowa + ":") + " · " + gb + " GB", Waga.Dobrze); return Litera == null ? Tr("Windows przyjął polecenie, ale dysk się nie pojawił. Uruchom komputer ponownie i sprawdź.") : null;
+            }
+        }
         internal static int Uruchom(string exe, string arg) { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), arg) { UseShellExecute = false, CreateNoWindow = true })) { if (p.WaitForExit(60000)) return p.ExitCode; p.Kill(); return 3; } }
         // z okna, poza jego wątkiem; null = udało się
         internal string DyskUtworz(int gb, string litera)
@@ -271,7 +318,7 @@ namespace VelivoRamDysk
         internal void Odinstaluj() { Koniec(false); if (MojeZadanie()) DyskUsun(); }
         internal static string JakoAdmin(string arg)
         {
-            try { using (var p = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, arg) { UseShellExecute = true, Verb = "runas" })) { p.WaitForExit(90000); return p.HasExited && p.ExitCode == 0 ? null : Tr("Windows zgłosił błąd ") + (p.HasExited ? p.ExitCode.ToString() : "–"); } }
+            try { using (var p = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, arg) { UseShellExecute = true, Verb = "runas" })) { p.WaitForExit(200000); return p.HasExited && p.ExitCode == 0 ? null : p.HasExited && p.ExitCode == 5 ? Tr("Dysk jest zajęty przez inny program. Zamknij programy, które z niego korzystają, i spróbuj jeszcze raz.") : p.HasExited && p.ExitCode == 6 ? Tr("Dysk o nowej wielkości nie powstał, więc wróciło poprzednie ustawienie.") : Tr("Windows zgłosił błąd ") + (p.HasExited ? p.ExitCode.ToString() : "–"); } }
             catch (System.ComponentModel.Win32Exception) { return Tr("Bez zgody administratora nie mogę tego zrobić."); }
         }
     }

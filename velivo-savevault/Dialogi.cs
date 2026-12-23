@@ -66,8 +66,8 @@ namespace VelivoSaveVault
         }
         List<Paczka> WybierzGry(string tytul, List<Paczka> gry, string dalej, string opis = null, bool sciezki = false)
         {
-            var wyb = new HashSet<Paczka>(gry); var sp = new StackPanel(); var pola = new List<CheckBox>();
-            foreach (var x in gry) { var p = x; var c = Ptaszek(Dwa(p.Gra, (sciezki ? Mb(p.Rozmiar) + " · " + p.Baza : TypNazwa(p.Typ) + " · " + Tr("plików: ") + p.Plikow + " · " + Mb(p.Rozmiar)) + (p.Jest ? " · " + Tr("ma już kopię") : "")), true, on => { if (on) wyb.Add(p); else wyb.Remove(p); }); c.Height = 44; if (sciezki) c.ToolTip = p.Baza; pola.Add(c); sp.Children.Add(c); }
+            var wyb = new HashSet<Paczka>(gry.Where(x => x.Ocena?.NieGra != true)); var sp = new StackPanel(); var pola = new List<CheckBox>();
+            foreach (var x in gry) { var p = x; var c = Ptaszek(Dwa(p.Gra, (sciezki ? Mb(p.Rozmiar) + " · " + p.Baza : TypNazwa(p.Typ) + " · " + Tr("plików: ") + p.Plikow + " · " + Mb(p.Rozmiar)) + (p.Jest ? " · " + Tr("ma już kopię") : "") + (p.Ocena != null ? " · " + OcenaTekst(p.Ocena) : "")), wyb.Contains(p), on => { if (on) wyb.Add(p); else wyb.Remove(p); }); c.Height = 44; if (sciezki) c.ToolTip = p.Baza; pola.Add(c); sp.Children.Add(c); }
             var g = Siatka(-1, 40); if (opis != null) { var gora = new DockPanel(); var o = T(opis, 14, Dim); o.Margin = new Thickness(4, 0, 0, 6); DockPanel.SetDock(o, Dock.Top); gora.Children.Add(o); gora.Children.Add(Przewijane(sp)); Dodaj(g, gora, 0); } else Dodaj(g, Przewijane(sp), 0); var b = Btn(Tr("Zaznacz albo odznacz wszystko"), () => { bool on = wyb.Count < gry.Count; wyb.Clear(); if (on) wyb.UnionWith(gry); foreach (var c in pola) c.IsChecked = on; }); b.VerticalAlignment = VerticalAlignment.Bottom; Dodaj(g, b, 1);
             return Okienko(tytul, g, 700, 480, (Tr("Anuluj"), 0, false, false), (dalej, 1, true, false)) == 1 ? gry.Where(wyb.Contains).ToList() : null;
         }

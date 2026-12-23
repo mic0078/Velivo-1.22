@@ -175,7 +175,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 
 * **Do testu po poprawce:** tylko zmieniony program, wersja 1.24 (+ jego APK, gdy zmienił się Android). **Po testach, do wydania:** obie wersje, najpierw 1.24, potem 1.24-NET. Całość tylko na wyraźne polecenie. Budowa jednego programu nie rusza pakietu – pakiet powstaje tylko w budowie całości albo `zbuduj-pakiet.ps1` (właściciel 2026-12-22).
 * Przed podaniem komendy sprawdzam w skrypcie, co powstanie i gdzie trafi. W odpowiedzi nazwy konkretnych instalatorów.
-* Gotowe pliki trafiają same do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania`: `1.24`, `1.24-NET`, `android`, `Velivo Sonic`, `Sklep\<Program>`. Mają tam być zawsze ostatnie wersje.
+* Gotowe pliki trafiają same do `D:\! Wspólny folder Velivo-wymiana\Velivo-wydania`: `1.24`, `1.24-NET`, `android`, `Velivo Sonic` (do sklepu – patrz „Microsoft Store”). Mają tam być zawsze ostatnie wersje.
 * Komputery właściciela: NUCBOX i RYZENMIC – serwery, HP – serwer Jellyfin, laptop, CHUWI (zapas). Po zmianie piszę, co zainstalować na którym.
 * Zmiana `src/Rozmowa/*.html` → Windows + APK Przeglądarki, Klawiatury i Komunikatora.
 
@@ -183,7 +183,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 
 * W sklepie albo wysłane: Echo Sync, Schowek, Komunikator (Messenger), Media Player, Audio Balance, Glucose Monitor – stan i Store ID w `dokumentacja/historia-i-pomysly.md` i `sklep/<Program>/tozsamosc.txt`.
 * Na razie wszystko bezpłatne. Przy „sklep” bez dopisku pytam: płatna, bezpłatna czy obie. Płatne tylko do `Velivo-wydania-z licencjami\Sklep\<Program>` – nigdy nie mieszać.
-* Archiwum wysłanego: `D:\! Wspólny folder Velivo-wymiana\Velivo wersje do sklepu\<Program>` – odświeża je sam `zbuduj-sklep.ps1`.
+* **Wszystko do sklepu zawsze w `D:\! Wspólny folder Velivo-wymiana\Velivo wersje do sklepu\<Program>`** (właściciel 2026-12-23: „co do sklepu zawsze tu ma trafiać”) – paczka, instalator, opis, polityka, obrazy; odświeża go sam `zbuduj-sklep.ps1`. W rozmowie podaję tylko ten folder, nigdy `Velivo-wydania\Sklep` (robocza kopia skryptu).
 * Po zmianie programu ze sklepu aktualizuję `sklep/<Program>/do-wklejenia.txt` (PL i EN) i zrzuty (5 PL + 5 EN, 1920×1080, bez prywatnych danych).
 * Limity Partner Center: „Product features” – najwyżej 20 pól po 200 znaków; opis 10 000 znaków.
 * Glucose Monitor: przed wysyłką właściciel wpisuje konto testowe LibreLinkUp w notatkach w Partner Center (nigdy do repozytorium).

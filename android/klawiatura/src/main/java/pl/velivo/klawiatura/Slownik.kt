@@ -226,7 +226,7 @@ object Slownik {
         if (!moje && lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
             val prog = if (poprawne && foreign?.containsKey(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
             val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
-            if (cz != null) return cap(typed, cz.word)
+            if (cz != null) return cap(typed, mnoga(cz.word))
         }
         // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
         if (!moje) kontekstSi(w, m)?.let { return cap(typed, it) }
@@ -340,7 +340,7 @@ object Slownik {
             if (obcy) return null
         }
         if (poprawne && fold(b.word) == fold(w)) return null   // poprawne słowo nie zmienia końcówki (druga → drugą)
-        val r = polite(b.word)
+        val r = polite(mnoga(b.word))
         if (typed.length > 1 && typed.all { it.isUpperCase() }) return r.uppercase()
         return cap(typed, r)
     }
@@ -461,8 +461,34 @@ object Slownik {
         "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być", "w tedy" to "wtedy")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
-        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word) ?: odstep(prev, word)
+        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word) ?: zgoda(prev, word) ?: odstep(prev, word)
         return cap(prev, j)
+    }
+    // 📐 zgoda przymiotnika z rzeczownikiem (te same reguły co na Windows): kolejna próbę → kolejną próbę, paczkę najnowsza → paczkę najnowszą, te grafikę → tę grafikę, są różnicę → są różnice.
+    // Bez list form: przymiotnik = istnieje „kolejny” i „kolejnego”, rzeczownik na -ę = istnieje „próba” i nie jest to czasownik (proszę, wolę, robię)
+    private fun jest(w: String) = main?.contains(w) == true || full?.known(w) == true
+    private fun przymiotnik(r: String) = r.length >= 2 && !r.endsWith("ąc") && (r in setOf("moj", "twoj", "swoj", "jedn") || (jest(r + "ego") || jest(r + "iego")) && (jest(r + "y") || jest(r + "i") || jest(r)))
+    private fun rzeczownikE(w: String): Boolean { if (w.length < 4 || w.last() != 'ę' || w == "trochę") return false; val r = w.dropLast(1); return jest(r + "a") && listOf("isz", "esz", "ysz", "sz", "asz").none { jest(r + it) } }
+    private val mnogie = setOf("są", "te", "tamte", "dwie", "trzy", "cztery", "obie", "wszystkie", "niektóre", "różne", "jakieś"); private val liczebniki = setOf("są", "dwie", "trzy", "cztery")
+    private fun liczbaMnoga(r: String) = listOf("e", "y", "i").map { r + it }.firstOrNull(::jest)   // różnice, godziny, książki
+    private fun zgoda(prev: String, word: String): String? {
+        val p = prev.lowercase(); val w = word.lowercase()
+        if (lang != "pl" || full == null || p.length < 2 || w.length < 3 || !p.all { it.isLetter() } || !w.all { it.isLetter() }) return null
+        val pr = p.dropLast(1); val wr = w.dropLast(1)
+        fun wielka(z: String, x: String): String { return if (z[0].isUpperCase()) x[0].uppercaseChar() + x.substring(1) else x }
+        fun a(x: String, y: String) = wielka(prev, x) + " " + wielka(word, y)
+        if (w.last() == 'ę') {
+            if (!rzeczownikE(w)) return null
+            if (p == "te") return a("tę", w)
+            if (p in liczebniki) liczbaMnoga(wr)?.let { return a(p, it) }
+            return if (p.last() == 'a' && p !in setOf("sama", "dobra", "pewna") && !brzydkie(p) && przymiotnik(pr) && jest(pr + "ą")) a(pr + "ą", w) else null   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
+        }
+        return if (w.last() == 'a' && (p == "tę" || rzeczownikE(p)) && w != "sama" && przymiotnik(wr) && jest(wr + "ą")) a(p, wr + "ą") else null
+    }
+    // wpisane bez ogonków po słowie w liczbie mnogiej: są roznice → różnice (nie „różnicę”), nowe piosenki…
+    private fun mnoga(r: String): String {
+        val p = prev?.lowercase(); if (lang != "pl" || p.isNullOrEmpty() || r.length < 4 || r.last() != 'ę' || !(p in mnogie || p.length > 3 && p.last() == 'e' && przymiotnik(p.dropLast(1))) || !rzeczownikE(r)) return r
+        val rd = r.dropLast(1); return if (p in liczebniki) liczbaMnoga(rd) ?: r else if (jest(rd + "e")) rd + "e" else r
     }
     // odstęp o jedną literę za późno: tom iec → to mieć - tylko gdy drugie „słowo” nic nie znaczy, a po przesunięciu oba są częste
     private fun odstep(prev: String, word: String): String? {

@@ -245,7 +245,7 @@ namespace Velivo
             {
                 int prog = poprawne && !(Foreign is Dictionary<string, int> fe1 && fe1.ContainsKey(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
                 var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
-                if (cz != null) return Wielk(typed, cz.Word);
+                if (cz != null) return Wielk(typed, Mnoga(cz.Word));
             }
             // 🧠 SI (bez internetu): słowo poprawne, ale niepasujące do Twojego zdania – po „wkurwia” piszesz „mnie”, nie „minie”; tylko z Twojej nauki (para słów ≥ 5 razy), sąsiad o jedną literę
             if (!moje && KontekstSi(w) is string si) return Wielk(typed, si);
@@ -399,7 +399,7 @@ namespace Velivo
                 if (obcy) return null;
             }
             if (poprawne && Fold(best.Word) == Fold(w)) return null;   // poprawne słowo nie zmienia końcówki (druga → drugą, decyzje → decyzję)
-            var r = Polite(best.Word);
+            var r = Polite(Mnoga(best.Word));
             if (typed.All(char.IsUpper) && typed.Length > 1) return r.ToUpperInvariant();
             return Wielk(typed, r);
         }
@@ -526,7 +526,7 @@ namespace Velivo
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;
-            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word) ?? Odstep(prev, word);
+            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word) ?? Zgoda(prev, word) ?? Odstep(prev, word);
             return char.IsUpper(prev[0]) ? char.ToUpperInvariant(j[0]) + j.Substring(1) : j;
         }
 
@@ -552,6 +552,35 @@ namespace Velivo
             if (!_zNarzednikiem.Contains(prev.ToLowerInvariant()) || w.Length < 3 || !w.EndsWith("u") || !word.All(char.IsLetter)) return null;
             var v = w.Substring(0, w.Length - 1) + "em"; if (!InMain(v)) return null;
             return prev + " " + (char.IsUpper(word[0]) ? char.ToUpperInvariant(v[0]) + v.Substring(1) : v);
+        }
+
+        // 📐 zgoda przymiotnika z rzeczownikiem (właściciel 2026-12-23): kolejna próbę → kolejną próbę, paczkę najnowsza → paczkę najnowszą, te grafikę → tę grafikę, są różnicę → są różnice.
+        // Bez list form: przymiotnik = istnieje „kolejny” i „kolejnego”, rzeczownik na -ę = istnieje „próba” i nie jest to czasownik (proszę, wolę, robię)
+        static bool Jest(string w) => _main != null && _main.Contains(w) || Full is Hunspell h && h.Known(w);
+        static bool Przymiotnik(string rdzen) => rdzen.Length >= 2 && !rdzen.EndsWith("ąc", StringComparison.Ordinal) && (rdzen == "moj" || rdzen == "twoj" || rdzen == "swoj" || rdzen == "jedn" || (Jest(rdzen + "ego") || Jest(rdzen + "iego")) && (Jest(rdzen + "y") || Jest(rdzen + "i") || Jest(rdzen)));
+        static bool RzeczownikE(string w) { if (w.Length < 4 || w[w.Length - 1] != 'ę' || w == "trochę") return false; var r = w.Substring(0, w.Length - 1); return Jest(r + "a") && !Jest(r + "isz") && !Jest(r + "esz") && !Jest(r + "ysz") && !Jest(r + "sz") && !Jest(r + "asz"); }
+        static readonly HashSet<string> _mnogie = new HashSet<string> { "są", "te", "tamte", "dwie", "trzy", "cztery", "obie", "wszystkie", "niektóre", "różne", "jakieś" };
+        static readonly HashSet<string> _liczebniki = new HashSet<string> { "są", "dwie", "trzy", "cztery" };
+        static string LiczbaMnoga(string rdzen) => new[] { "e", "y", "i" }.Select(k => rdzen + k).FirstOrDefault(Jest);   // różnice, godziny, książki
+        static string Zgoda(string prev, string word)
+        {
+            var p = prev.ToLowerInvariant(); var w = word.ToLowerInvariant();
+            if (Lang != "pl" || Full == null || p.Length < 2 || w.Length < 3 || !p.All(char.IsLetter) || !w.All(char.IsLetter)) return null;
+            string pr = p.Substring(0, p.Length - 1), wr = w.Substring(0, w.Length - 1); string A(string x, string y) => (char.IsUpper(prev[0]) ? char.ToUpperInvariant(x[0]) + x.Substring(1) : x) + " " + (char.IsUpper(word[0]) ? char.ToUpperInvariant(y[0]) + y.Substring(1) : y);
+            if (w[w.Length - 1] == 'ę')
+            {
+                if (!RzeczownikE(w)) return null;
+                if (p == "te") return A("tę", w);
+                if (_liczebniki.Contains(p) && LiczbaMnoga(wr) is string lm) return A(p, lm);
+                return p[p.Length - 1] == 'a' && p != "sama" && p != "dobra" && p != "pewna" && !Brzydkie(p) && Przymiotnik(pr) && Jest(pr + "ą") ? A(pr + "ą", w) : null;   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
+            }
+            return w[w.Length - 1] == 'a' && (p == "tę" || RzeczownikE(p)) && w != "sama" && Przymiotnik(wr) && Jest(wr + "ą") ? A(p, wr + "ą") : null;
+        }
+        // wpisane bez ogonków po słowie w liczbie mnogiej: są roznice → różnice (nie „różnicę”), nowe piosenki…
+        static string Mnoga(string r)
+        {
+            var p = Prev?.ToLowerInvariant(); if (Lang != "pl" || string.IsNullOrEmpty(p) || r.Length < 4 || r[r.Length - 1] != 'ę' || !(_mnogie.Contains(p) || p.Length > 3 && p[p.Length - 1] == 'e' && Przymiotnik(p.Substring(0, p.Length - 1)))) return r;
+            if (!RzeczownikE(r)) return r; var rd = r.Substring(0, r.Length - 1); return _liczebniki.Contains(p) ? LiczbaMnoga(rd) ?? r : Jest(rd + "e") ? rd + "e" : r;
         }
 
         // "nie" + slowo, ktore piszemy razem (przymiotnik, przyslowek, rzeczownik): nie dobry -> niedobry - propozycja, nie automat (bywa "nie ma" / "niema")

@@ -127,7 +127,7 @@ namespace VelivoSaveVault
         {
             var l = Pasujace().Where(DoKopii).ToList(); int ile = l.Count(x => x.Pilnowana), reszta = gry.Count(x => x.Nowa); ileZazn.Text = Tr("Kopiowane: ") + ile + Tr(" z ") + l.Count; Zaznacz(cWszystkie, l.Count > 0 && ile == l.Count); cWszystkie.IsEnabled = l.Count > 0; bResztaPomin.Visibility = reszta > 0 ? Visibility.Visible : Visibility.Collapsed; ((TextBlock)bResztaPomin.Content).Text = Tr("Pomiń niezaznaczone") + " (" + reszta + ")";
         }
-        static bool DoKopii(Pozycja p) => p.Zrodlo != null && !p.Wlasny && (p.JestZrodlo || p.Pilnowana);
+        static bool DoKopii(Pozycja p) => p.Zrodlo != null && !p.Powtorka && !p.Wlasny && (p.JestZrodlo || p.Pilnowana);
         // ptaszek zmienia się od razu, silnik zapisuje wybór przed następnym odświeżeniem listy
         void Kopiowanie(List<Pozycja> l, bool on)
         {
@@ -147,7 +147,7 @@ namespace VelivoSaveVault
         {
             var d = new DockPanel(); bool przeszukane = silnik.Przeszukane; var c = Ptaszek(new Border(), p.Pilnowana, on => Kopiowanie(new List<Pozycja> { p }, on)); c.IsEnabled = DoKopii(p); c.Width = 44; c.Height = 34; c.Margin = new Thickness(-4, 0, 0, 0); c.ToolTip = p.Wlasny ? Tr("To dane programów Velivo, nie gra.") : Tr("Ptaszek = kopiowana. Bez ptaszka = pomijana."); d.Children.Add(c); d.Children.Add(Literka(p, 36));
             string s; Brush k; if (p.Nazwa == kopiowana) { var kp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right }; kp.Children.Add(new Klepsydra(19) { Margin = new Thickness(0, 0, 7, 0), Stoi = silnik.Przerwane }); kp.Children.Add(T(silnik.Przerwane ? Tr("przerwane") : Tr("kopiuję…"), 13.5, Warn, FontWeights.SemiBold)); var kw = WPrawo(new Border { Width = 145, Child = kp }); kw.Margin = new Thickness(12, 0, 0, 0); d.Children.Add(kw); s = null; k = Dim; }
-            else if (p.Pominieta) { s = Tr("pominięta"); k = Dim; } else if (p.Nowa) { s = Tr("czeka na wybór"); k = Warn; } else if (p.Plikow == 0) { s = Tr("czeka na kopię"); k = Warn; } else if (p.Czeka > 0) { s = Tr("do skopiowania: ") + p.Czeka; k = Warn; } else if (p.Wlasny) { s = Tr("to nie gra"); k = Warn; } else if (!p.Pilnowana) { s = przeszukane ? Tr("tylko w kopii") : Tr("sprawdzam…"); k = Dim; } else if (!p.JestZrodlo) { s = Tr("brak zapisów w grze"); k = Dim; } else { s = Tr("✓ kopia aktualna"); k = Ok; }
+            else if (p.Pominieta) { s = Tr("pominięta"); k = Dim; } else if (p.Powtorka) { s = Tr("zbędna druga kopia"); k = Warn; } else if (p.Nowa) { s = Tr("czeka na wybór"); k = Warn; } else if (p.Plikow == 0) { s = Tr("czeka na kopię"); k = Warn; } else if (p.Czeka > 0) { s = Tr("do skopiowania: ") + p.Czeka; k = Warn; } else if (p.Wlasny) { s = Tr("to nie gra"); k = Warn; } else if (!p.Pilnowana) { s = przeszukane ? Tr("tylko w kopii") : Tr("sprawdzam…"); k = Dim; } else if (!p.JestZrodlo) { s = Tr("brak zapisów w grze"); k = Dim; } else { s = Tr("✓ kopia aktualna"); k = Ok; }
             if (s != null) { var st = WPrawo(T(s, 13.5, k)); st.Width = 145; st.TextAlignment = TextAlignment.Right; st.Margin = new Thickness(12, 0, 0, 0); d.Children.Add(st); } if (p.Plikow > 0) d.Children.Add(WPrawo(T(Tr("wersje: ") + p.Wersji, 13.5, Dim)));
             d.Children.Add(Dwa(p.Nazwa, (p.Ocena != null && !p.Pominieta && (p.Nowa || p.Ocena.NieGra) ? OcenaTekst(p.Ocena) : TypNazwa(p.Typ)) + (p.Plikow > 0 ? " · " + Kiedy(p.Ostatnia) + " · " + Mb(p.Rozmiar) : ""), 15, new Thickness(12, 0, 10, 0)));
             return d;

@@ -191,7 +191,7 @@ namespace VelivoGamingMachine
         internal Func<string> PelnyEkran = () => { int pid = Okna.ProcesNaWierzchu(); return pid > 0 && Okna.PelnyEkran() ? Okna.Sciezka(pid) : null; }; internal Func<bool> ZnaPada = () => MaXInput(Okna.ProcesNaWierzchu()); string gra; double graOd, graSpr;
         void NowaGra(double t)
         {
-            var e = PelnyEkran(); if (e == null || Okna.NieGra(Path.GetFileNameWithoutExtension(e))) { if (Propozycja != null && gra == Propozycja) { gra = null; Powiadom?.Invoke(Tr("Gra spoza listy kontrolera: ") + Path.GetFileNameWithoutExtension(Propozycja) + Tr(". Możesz ją dodać w zakładce Kontroler.")); } return; }
+            var e = PelnyEkran(); if (e == null || Okna.NieGra(e)) { if (Propozycja != null && gra == Propozycja) { gra = null; Powiadom?.Invoke(Tr("Gra spoza listy kontrolera: ") + Path.GetFileNameWithoutExtension(Propozycja) + Tr(". Możesz ją dodać w zakładce Kontroler.")); } return; }
             var exe = Klucz(e); lock (zamek) if (Profile.Any(x => x.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) || zapytane.Contains(exe)) return; if (gra != e) { gra = e; graOd = t; graSpr = -1; } if (t - graSpr < 5) return; graSpr = t;
             if (Rozpoznawaj && ZnaneGry.Znajdz(e) is (string, int) zn) { var p = new ProfilKontrolera(); p.Zestaw(zn.Item2); p.Nazwa = zn.Item1; p.Exe = exe; p.Martwa = Profile[0].Martwa; Dodaj(p); Dziennik?.Invoke(Tr("Kontroler: rozpoznana gra bez obsługi pada, dodana do listy: ") + p.Nazwa, false); Zmiana?.Invoke(); }
             else if (!ZnaPada() && t - graOd > 60) { lock (zamek) zapytane.Add(exe); Propozycja = e; Zapisz(); Zmiana?.Invoke(); }   // pytanie dopiero po wyjściu z gry

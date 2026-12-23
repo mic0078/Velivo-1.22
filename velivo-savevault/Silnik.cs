@@ -923,7 +923,7 @@ namespace VelivoSaveVault
             {
                 Dictionary<string, object> pm = Json.Obj(o);
                 string d = Json.Str(Json.Get(pm, "Dir")), g = Json.Str(Json.Get(pm, "Game"));
-                if (d.Length > 0 && g.Length > 0) prev[d.ToLowerInvariant().TrimEnd('\\')] = g;
+                if (d.Length > 0 && g.Length > 0) prev[d.ToLowerInvariant().TrimEnd('\\')] = BezPowtorzen(g);
             }
             foreach (Src s in src)
             {
@@ -935,7 +935,7 @@ namespace VelivoSaveVault
             foreach (object o in Json.Arr(Json.Load(ManifestFile)))
             {
                 var pm = Json.Obj(o); string d = Json.Str(Json.Get(pm, "Dir")), g = Json.Str(Json.Get(pm, "Game")), t = Json.Str(Json.Get(pm, "Type"));
-                if (d.Length > 0 && g.Length > 0 && VaultEnabled.ContainsKey(t) && _zgoda.ContainsKey(Klucz(d)) && Directory.Exists(d) && !src.Any(x => FileX.PathEqualsOrUnder(d, x.Dir))) src.Add(new Src(g, d, t));
+                if (d.Length > 0 && g.Length > 0 && VaultEnabled.ContainsKey(t) && _zgoda.ContainsKey(Klucz(d)) && Directory.Exists(d) && !src.Any(x => FileX.PathEqualsOrUnder(d, x.Dir))) src.Add(new Src(BezPowtorzen(g), d, t));
             }
             src.RemoveAll(x => WKopii(this, x.Dir) || DaneVelivo(x.Dir));   // kopia i dane Velivo nigdy nie sa zrodlem
             Oceniaj(src, gry, gExtra);
@@ -1021,41 +1021,30 @@ namespace VelivoSaveVault
             catch (Exception) { }
         }
 
-        // Kilka roznych zrodel z TA SAMA nazwa pisaloby do jednego folderu kopii i nadpisywalo sie.
+        // „Gra (x) (x) (x)” → „Gra (x)”: do 2026-12-23 ten sam dopisek dokładał się przy każdym szukaniu
+        static readonly Regex Powtorzenia = new Regex(@"( \([^()]*\))\1+", RegexOptions.Compiled);
+        internal static string BezPowtorzen(string n) => Powtorzenia.Replace(n, "$1");
+
+        // Kilka roznych zrodel z TA SAMA nazwa pisaloby do jednego folderu kopii i nadpisywalo sie. Dopisek zawsze rozroznia foldery (gdy koncowki sciezek sa takie same: miejscem, w ktorym sie roznia, np. dyskiem),
+        // a folder, do ktorego nalezy istniejaca kopia, zachowuje nazwe - wiec nazwa juz sie nie zmienia.
         List<Src> ResolveNameCollisions(List<Src> sources)
         {
             string[] generic = { "saved", "saves", "savegame", "savegames", "savedata", "savefiles", "save", "storage", "remote" };
-            List<Src> outp = new List<Src>();
-            foreach (IGrouping<string, Src> g in sources.GroupBy(s => s.Game, StringComparer.OrdinalIgnoreCase))
+            List<Src> outp = new List<Src>(); var zajete = new HashSet<string>(sources.GroupBy(s => FileX.SanitizeName(s.Game), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1).Select(g => g.Key), StringComparer.OrdinalIgnoreCase);
+            foreach (var g in sources.GroupBy(s => FileX.SanitizeName(s.Game), StringComparer.OrdinalIgnoreCase))
             {
-                List<Src> items = g.ToList();
-                if (items.Count <= 1) { outp.Add(items[0]); continue; }
-                Dictionary<Src, List<string>> segs = new Dictionary<Src, List<string>>();
-                foreach (Src s in items)
+                var items = g.ToList(); if (items.Count == 1) { outp.Add(items[0]); continue; }
+                string dom = Json.Str(Json.Get(Json.LoadObj(Path.Combine(RootForType(items[0].Type), g.Key, "_origin.json")), "Dir")); var wlasciciel = items.FirstOrDefault(s => dom.Length > 0 && FileX.PathEqualsOrUnder(s.Dir, dom) && FileX.PathEqualsOrUnder(dom, s.Dir));
+                if (wlasciciel != null) { outp.Add(wlasciciel); zajete.Add(g.Key); items.Remove(wlasciciel); }
+                var segs = g.ToDictionary(s => s, s => { var p = s.Dir.Split('\\').Where(x => x.Length > 0).Select(x => x.TrimEnd(':')).ToList(); while (p.Count > 1 && InList(generic, p[p.Count - 1])) p.RemoveAt(p.Count - 1); p.Reverse(); return p; });
+                string Koniec(Src s, int k) => string.Join(" - ", segs[s].Take(k).Reverse()); int naj = segs.Values.Max(x => x.Count), rozne = 1; while (rozne < naj && segs.Keys.Select(s => Koniec(s, rozne)).Distinct(StringComparer.OrdinalIgnoreCase).Count() < segs.Count) rozne++;
+                foreach (var s in items)
                 {
-                    List<string> p = s.Dir.Split('\\').Where(x => x.Length > 0).ToList();
-                    while (p.Count > 1 && InList(generic, p[p.Count - 1])) p.RemoveAt(p.Count - 1);
-                    segs[s] = p;
+                    string dop = rozne <= 4 ? Koniec(s, rozne) : segs[s].Count >= rozne ? segs[s][rozne - 1] : Koniec(s, 1), nazwa = dop.Length == 0 || dop.Equals(s.Game, StringComparison.OrdinalIgnoreCase) ? s.Game : s.Game + " (" + dop + ")";
+                    if (nazwa.Length > 100 || !zajete.Add(FileX.SanitizeName(nazwa))) { nazwa = s.Game.Substring(0, Math.Min(80, s.Game.Length)).Trim() + " [" + (StableHash(s.Dir.ToLowerInvariant()) % 100000) + "]"; zajete.Add(FileX.SanitizeName(nazwa)); }
+                    outp.Add(new Src(nazwa, s.Dir, s.Type));
                 }
-                Dictionary<Src, string> suffix = new Dictionary<Src, string>();
-                for (int k = 1; k <= 4; k++)
-                {
-                    suffix.Clear();
-                    foreach (Src s in items)
-                    {
-                        List<string> p = segs[s];
-                        int take = Math.Min(k, p.Count);
-                        suffix[s] = string.Join(" - ", p.Skip(p.Count - take));
-                    }
-                    if (suffix.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == items.Count) break;
-                }
-                foreach (Src s in items)
-                {
-                    string sfx = suffix[s];
-                    string name = (!string.IsNullOrEmpty(sfx) && sfx != s.Game) ? s.Game + " (" + sfx + ")" : s.Game + " [" + (StableHash(s.Dir.ToLowerInvariant()) % 100000) + "]";
-                    outp.Add(new Src(name, s.Dir, s.Type));
-                }
-                Log(g.Key + Tr(": kilka folderów o tej samej nazwie – każdy ma osobną kopię"), Waga.Uwaga);
+                Log(items[0].Game + Tr(": kilka folderów o tej samej nazwie – każdy ma osobną kopię"), Waga.Uwaga);
             }
             return outp;
         }
@@ -1361,7 +1350,7 @@ namespace VelivoSaveVault
                 if (string.IsNullOrEmpty(exe) || _autoSeenExe.Contains(exe) || _autoPendingExe.ContainsKey(exe)) return;
                 if (_autoSzukane.TryGetValue(exe, out var kiedy) && (DateTime.UtcNow - kiedy).TotalMinutes < 10) return;   // wyskakiwanie z gry na chwile
                 string pn = Path.GetFileNameWithoutExtension(exe);
-                if (Okna.NieGra(pn)) return;
+                if (Okna.NieGra(exe)) return;
                 DateTime od; try { using (var p = Process.GetProcessById(pid)) od = p.StartTime.ToUniversalTime(); } catch (Exception) { od = DateTime.UtcNow.AddMinutes(-2); }
                 _autoPendingExe[exe] = od;
                 Log(Tr("Nowa gra: ") + pn + Tr(" – poszukam jej zapisów po wyjściu z niej"), Waga.Info);
@@ -1552,6 +1541,7 @@ namespace VelivoSaveVault
         // =====================================================================
         //  SYNC
         // =====================================================================
+        string _powod;   // dlaczego ostatni plik się nie skopiował; null = zajęty przez inny program
         bool CopySafe(string src, string dst)
         {
             // Zapis ATOMOWY: temp + podmiana. Blad (plik zajety przez gre) nie psuje istniejacej kopii.
@@ -1565,7 +1555,7 @@ namespace VelivoSaveVault
                 return true;
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception) { return false; }
+            catch (Exception ex) { int kod = ex.HResult & 0xFFFF; _powod = ex is IOException && (kod == 32 || kod == 33) ? null : ex.Message; return false; }
             finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { } }
         }
 
@@ -1804,7 +1794,7 @@ namespace VelivoSaveVault
                             failed++;
                             lock (_lk) _dirtyDirs[s.Dir.ToLowerInvariant().TrimEnd('\\')] = true;
                             _syncPending = true;
-                            Log(s.Game + Tr(": plik zajęty, spróbuję ponownie: ") + rel, Waga.Uwaga);
+                            if (failed - bledy <= NajWpisow) Log(s.Game + (_powod == null ? Tr(": plik zajęty, spróbuję ponownie: ") + rel : Tr(": nie udało się skopiować: ") + rel + " – " + _powod), Waga.Uwaga);
                         }
                     }
                     if (Directory.Exists(destBase)) WriteSourceInfo(destBase, s);
@@ -1827,7 +1817,7 @@ namespace VelivoSaveVault
                 }
                 LastSync = DateTime.Now.ToString("HH:mm:ss");
                 if (copied > 0) Log(Tr("Skopiowane pliki: ") + copied, Waga.Info);
-                if (failed > 0) Log(Tr("Pliki zajęte, do ponowienia: ") + failed, Waga.Uwaga);
+                if (failed > 0) Log(Tr("Pliki nieskopiowane, do ponowienia: ") + failed, Waga.Uwaga);
                 if (tooBig > 0) Log(Tr("Pominięte za duże pliki: ") + tooBig, Waga.Uwaga);
                 Postep = null; if (copied > 0) ekran.Odswiez(); else ekran.Stan();
             }

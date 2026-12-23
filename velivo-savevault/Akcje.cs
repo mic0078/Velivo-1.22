@@ -12,7 +12,7 @@ namespace VelivoSaveVault
     // jedna pozycja listy w oknie: gra z kopią i / albo pilnowany folder
     sealed class Pozycja
     {
-        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia, Dodana; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta; public Ocena.Wynik Ocena;
+        public string Nazwa, Typ, Zrodlo, Baza; public int Plikow, Wersji, Czeka; public long Rozmiar, Historia; public DateTime Ostatnia, Dodana; public bool Pilnowana, JestZrodlo, Wlasny, Nowa, Pominieta, Powtorka; public Ocena.Wynik Ocena;
         public string Kopia => Path.Combine(Baza, "current");
         public string Starsze => Path.Combine(Baza, "history");
     }
@@ -132,7 +132,7 @@ namespace VelivoSaveVault
                 var p = new Pozycja { Nazwa = g.Game, Typ = g.Type, Zrodlo = g.Dir, Baza = g.Base };
                 var s = zr.FirstOrDefault(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { p.Pilnowana = true; p.Zrodlo = s.Dir; }
                 else p.Nowa = nowe.Any(x => x.Type == g.Type && FileX.SanitizeName(x.Game).Equals(g.Folder, StringComparison.OrdinalIgnoreCase));
-                p.Pominieta = !p.Pilnowana && !p.Nowa && p.Zrodlo != null && wykl.Any(x => FileX.PathEqualsOrUnder(p.Zrodlo, x)); mam.Add(g.Base); Policz(p); if (p.Wlasny) p.Nowa = p.Pominieta = false; l.Add(p);
+                p.Pominieta = !p.Pilnowana && !p.Nowa && p.Zrodlo != null && wykl.Any(x => FileX.PathEqualsOrUnder(p.Zrodlo, x)); mam.Add(g.Base); if (!p.Pilnowana && p.Zrodlo != null) p.Powtorka = zr.Any(x => Klucz(x.Dir) == Klucz(p.Zrodlo)); if (p.Powtorka) p.Nowa = p.Pominieta = false; Policz(p); if (p.Wlasny) p.Nowa = p.Pominieta = false; l.Add(p);
             }
             foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
             foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true, Dodana = DateTime.MaxValue }); }
@@ -249,11 +249,13 @@ namespace VelivoSaveVault
         internal void Przeszukaj() { Przeszukane = false; Enqueue(StartDiscovery); ekran.Stan(); }
 
         // ---------- usuwanie: kopia i / albo zapisy w grze ----------
+        // druga kopia tego samego folderu pod inną nazwą: jej usunięcie nie może zatrzymać kopiowania gry
+        bool Powtorka(Pozycja p) { lock (_lk) return Sources.Any(s => Klucz(s.Dir) == Klucz(p.Zrodlo) && !Path.GetDirectoryName(CurDir(s)).Equals(p.Baza, StringComparison.OrdinalIgnoreCase)); }
         internal void Usun(Pozycja p, bool kopia, bool gra)
         {
             Enqueue(() =>
             {
-                if (kopia && p.Zrodlo != null) { AddExclusion(p.Zrodlo); lock (_lk) { Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
+                bool powtorka = kopia && p.Zrodlo != null && Powtorka(p); if (kopia && p.Zrodlo != null && !powtorka) { AddExclusion(p.Zrodlo); lock (_lk) { Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
                 if (kopia) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); }
                 if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
                 if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());

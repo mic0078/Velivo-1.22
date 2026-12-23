@@ -460,7 +460,15 @@ namespace VelivoSaveVault
             try { var sb = new StringBuilder(1024); int n = sb.Capacity; return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; } finally { CloseHandle(h); }
         }
         // programy, które bywają na pełnym ekranie, a grami nie są
-        internal static bool NieGra(string nazwa) => System.Text.RegularExpressions.Regex.IsMatch(nazwa, @"^(velivo|chrome|msedge|firefox|opera|brave|vlc|mpc-hc|mpc-be|potplayer|wmplayer|jellyfin|explorer|devenv|code|obs\d*|mstsc|photos|zoom|teams|powerpnt)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex Programy = new System.Text.RegularExpressions.Regex(@"^(velivo.*|chrome|msedge|firefox|opera|brave|vivaldi|vlc|mpc-(hc|be)\d*|potplayer.*|wmplayer|jellyfin.*|explorer|devenv|code|obs\d*|mstsc|(microsoft\.)?photos|zoom|(ms-)?teams|powerpnt|winword|excel|outlook|snippingtool|screenclippinghost|screensketch|sharex|greenshot|lightshot|applicationframehost|searchhost|startmenuexperiencehost|shellexperiencehost|lockapp|logonui|taskmgr|notepad|mspaint|steam|steamwebhelper|epicgameslauncher|galaxyclient|discord|spotify)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        static readonly System.Text.RegularExpressions.Regex GryMicrosoftu = new System.Text.RegularExpressions.Regex(@"minecraft|solitaire|mahjong|sudoku|forza|gears|halo|ageof|flightsim|seaofthieves", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // liczy się miejsce: nic z folderu Windows ani wbudowane aplikacje Microsoftu (paczki z jego znakiem _8wekyb3d8bbwe albo _cw5n1h2txyewy, bez pliku opisu gry). Gry ze sklepu Microsoft zostają
+        internal static bool NieGra(string exe)
+        {
+            if (Programy.IsMatch(Path.GetFileNameWithoutExtension(exe)) || FileX.PathEqualsOrUnder(exe, Environment.GetFolderPath(Environment.SpecialFolder.Windows))) return true;
+            var m = System.Text.RegularExpressions.Regex.Match(exe, @"^.*?\\(?:WindowsApps|SystemApps)\\([^\\]+_(?:8wekyb3d8bbwe|cw5n1h2txyewy))", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (!m.Success || GryMicrosoftu.IsMatch(m.Groups[1].Value)) return false;
+            try { return !File.Exists(Path.Combine(m.Value, "MicrosoftGame.config")); } catch (Exception) { return true; }
+        }
         // okno na wierzchu zajmuje cały ekran (gra, film)
         internal static bool PelnyEkran()
         {

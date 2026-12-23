@@ -50,25 +50,39 @@ namespace VelivoOrbit
 
         internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe; internal Rzecz R; internal string Miejsce; internal double D; internal Point Srodek;
         readonly TranslateTransform _t = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
-        Grid _obraz; double _io;
+        Grid _obraz; double _io; string _podpis; readonly bool _plaskie1;
 
         internal Kolo(double d, Brush tlo, Brush obwod, double grubosc = 1)
         {
-            Template = ReferenceEquals(tlo, Pusty) ? _plaskie : _kula; FocusVisualStyle = null; Width = Height = D = d; Background = tlo; BorderBrush = obwod; Tag = grubosc; Foreground = Napis; FontFamily = Czcionka; Cursor = System.Windows.Input.Cursors.Hand;
+            _plaskie1 = ReferenceEquals(tlo, Pusty); Template = _plaskie1 ? _plaskie : _kula; FocusVisualStyle = null; Width = Height = D = d; Background = tlo; BorderBrush = obwod; Tag = grubosc; Foreground = Napis; FontFamily = Czcionka; Cursor = System.Windows.Input.Cursors.Hand;
             RenderTransformOrigin = new Point(0.5, 0.5); RenderTransform = new TransformGroup { Children = { _s, _t } };
         }
         internal static TextBlock T(string t, double w, FontWeight? g = null, Brush b = null) => new TextBlock { Text = t, FontFamily = Czcionka, FontSize = w, FontWeight = g ?? FontWeights.Bold, Foreground = b ?? Napis, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 
         internal Kolo Tresc(ImageSource i, string nazwa, double obraz, double pismo, double szer, int wiersze = 2)
         {
-            _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
+            _podpis = nazwa; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
             pismo = Miesci(nazwa, pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; t.MaxHeight = pismo * 1.22 * wiersze + 1; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
-            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this;
+            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i)) Obraz(i); return this;
         }
         // samo koło z ikoną, bez podpisu (listwa)
-        internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; if (i != null) Obraz(i); else Litera(nazwa); Content = _obraz; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
+        internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _podpis = null; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; Content = _obraz; if (i != null) Obraz(i); else Litera(nazwa); System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
         void Litera(string n) { int k = 0; foreach (var c in n) k = (k * 31 + c) & 0xFFFF; var x = n.StartsWith("Velivo ", StringComparison.Ordinal) && n.Length > 7 ? n[7] : n[0]; _obraz.Children.Add(new Border { CornerRadius = new CornerRadius(_io * 0.3), Background = _kafle[k % _kafle.Length] }); var t = T(char.ToUpperInvariant(x).ToString(), _io * 0.48, null, Ciemny); t.VerticalAlignment = VerticalAlignment.Center; _obraz.Children.Add(t); }
-        internal void Obraz(ImageSource i) { _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); }
+        internal void Obraz(ImageSource i) { if (Ikony.Miniatura(i)) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); }
+        // zdjęcie wypełnia całą kulę, nazwa na pasku u dołu (jak podgląd otwartych programów); w płaskim kółku - na miejscu ikony
+        void Zdjecie(ImageSource i)
+        {
+            double b = _plaskie1 ? _io : D - 4; var g = _plaskie1 ? _obraz : new Grid { Width = b, Height = b }; g.Children.Clear(); var z = new ImageBrush(i) { Stretch = Stretch.UniformToFill }; RenderOptions.SetBitmapScalingMode(z, BitmapScalingMode.HighQuality); g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = z }); if (_plaskie1) return;
+            foreach (var s in new[] { "KulaBrzeg", "KulaOdbicie" }) { var e = new System.Windows.Shapes.Ellipse { IsHitTestVisible = false }; e.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, s); g.Children.Add(e); }
+            if (!string.IsNullOrEmpty(_podpis)) { double p = Math.Max(12, D * 0.078), szer = D * 0.66; var t = T(DwaWiersze(_podpis, (int)(szer / (p * 0.57))), p); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = szer; t.LineHeight = p * 1.18; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = TloDymka, Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.1), Child = t }); }
+            Content = g;
+        }
+        // długa nazwa pliku: dwa wiersze łamane przy kresce albo odstępie; za długa traci środek, nie koniec (zrzut-…-3.png)
+        internal static string DwaWiersze(string t, int n)
+        {
+            t = t.Replace('\n', ' '); n = Math.Max(6, n); if (t.Length <= n) return t; int k = t.LastIndexOfAny(new[] { ' ', '-', '_', '.' }, n - 1); if (k < n / 3) k = n - 1;
+            string a = t.Substring(0, k + 1).TrimEnd(), b = t.Substring(k + 1).TrimStart(); if (b.Length > n) b = "…" + b.Substring(b.Length - n + 1); return b == "" ? a : a + "\n" + b;
+        }
         // pismo tak duże, żeby najdłuższe słowo zmieściło się w całości
         internal static double Miesci(string t, double pismo, double szer) { int n = 1; foreach (var s in t.Split(' ', '\n', '-')) n = Math.Max(n, s.Length); return Math.Max(10, Math.Min(pismo, szer / (n * 0.6))); }
         internal Kolo Sam(string t, double pismo) { pismo = Miesci(t, pismo, D * 0.84); var x = T(t, pismo); x.MaxWidth = D * 0.88; Content = x; return this; }

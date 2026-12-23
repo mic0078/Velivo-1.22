@@ -51,7 +51,7 @@ namespace VelivoOrbit
             double ox = Math.Min(d / 2 + s2 * 0.75, W / 2 - s2 / 2 - 6); Strzalka(Lewo, Tr("Poprzedni"), c.X - ox, -1); Strzalka(Prawo, Tr("Następny"), c.X + ox, 1);
         }
         // zdjęcie z telefonu bywa zapisane bokiem z dopiskiem, jak je obrócić
-        static ImageSource Zdjecie(string plik, int px)
+        internal static ImageSource Zdjecie(string plik, int px)
         {
             using (var f = new FileStream(plik, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {

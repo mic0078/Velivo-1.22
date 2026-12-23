@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -31,14 +33,28 @@ namespace VelivoOrbit
             return null;   // zostaje litera
         }
 
-        static ImageSource Duza(string s)
+        // 🖼 zdjęcie pokazuje samo siebie zamiast ikony: gotowa miniatura Windows, a gdy jej nie ma - odczyt z pliku. Miniatury nie idą na dysk (Windows ma swoje)
+        static readonly ConditionalWeakTable<ImageSource, object> _miniatury = new ConditionalWeakTable<ImageSource, object>();
+        internal static bool Miniatura(ImageSource i) => i != null && _miniatury.TryGetValue(i, out _);
+        internal static ImageSource Zdjecie(Rzecz r)
+        {
+            if (r.Folder || r.Program) return null; string p = r.Otworz, e; if (p.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && r.Cel != "") p = r.Cel; if (p.Length < 4 || p[1] != ':' && !p.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+            try { e = Path.GetExtension(p).ToLowerInvariant(); } catch (ArgumentException) { return null; }
+            if (Array.IndexOf(_zdjecia, e) < 0) return null; ImageSource i = null;
+            try { i = Duza(p, 256, 8); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is NotImplementedException || ex is EntryPointNotFoundException) { }   // 8 = tylko miniatura, bez ikony
+            try { if (i == null && ((int)File.GetAttributes(p) & 0x401000) == 0) i = Okno.Zdjecie(p, 320); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is ArgumentException || ex is InvalidOperationException || ex is COMException || ex is OverflowException) { }   // plik tylko w chmurze - nie ściągamy; uszkodzony - zwykła ikona
+            if (i != null && Math.Max(i.Width, i.Height) >= 96) _miniatury.Add(i, null); return i;   // drobny obrazek (ikonka) zostaje mały i ostry
+        }
+        static readonly string[] _zdjecia = { ".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif" };
+
+        static ImageSource Duza(string s, int px = Px, int co = 4)
         {
             if (s == "ms-settings:") s = @"shell:AppsFolder\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel";
             if (SHCreateItemFromParsingName(s, IntPtr.Zero, typeof(IObraz).GUID, out var o) != 0 || o == null) return null;
             var bmp = IntPtr.Zero;
             try
             {
-                if (((IObraz)o).GetImage(new Rozmiar { X = Px, Y = Px }, 4, out bmp) != 0 || bmp == IntPtr.Zero) return null;   // 4 = ikona, nie miniatura pliku (miniatura filmu trwa długo)
+                if (((IObraz)o).GetImage(new Rozmiar { X = px, Y = px }, co, out bmp) != 0 || bmp == IntPtr.Zero) return null;   // 4 = ikona, nie miniatura pliku (miniatura filmu trwa długo)
                 var n = new Naglowek { Size = 40 }; var dc = GetDC(IntPtr.Zero);
                 try
                 {

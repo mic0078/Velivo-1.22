@@ -204,6 +204,7 @@ namespace VelivoOrbit
 
         // ikony: jeden wątek, tylko te, które widać; najnowsza prośba pierwsza
         readonly Stack<Rzecz> kolejka = new Stack<Rzecz>(); readonly AutoResetEvent ikony = new AutoResetEvent(false); Thread watekIkon; readonly HashSet<string> bezIkony = new HashSet<string>();
+        readonly Queue<Rzecz> zdjecia = new Queue<Rzecz>();   // najwyżej 300 miniatur w pamięci; starsze wczytają się znowu, gdy będą na ekranie
         void ChceIkone(Rzecz r)
         {
             if (r.Ikona != null || r.Otworz == "" || bezIkony.Contains(r.Id)) return; lock (kolejka) kolejka.Push(r); ikony.Set();
@@ -214,8 +215,8 @@ namespace VelivoOrbit
                 {
                     Rzecz x = null; lock (kolejka) if (kolejka.Count > 0) x = kolejka.Pop();
                     if (x == null) { ikony.WaitOne(); if (Dispatcher.HasShutdownStarted) return; continue; }
-                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
-                    Dispatcher.BeginInvoke(new Action(() => { if (i == null) { bezIkony.Add(x.Id); return; } x.Ikona = i; if (naIkone.TryGetValue(x.Id, out var na)) { listaIkon[x.Id] = i; naIkone.Remove(x.Id); na(i); } foreach (var k in pole.Children.OfType<Kolo>()) if (k.R != null && k.R.Id == x.Id) { k.R.Ikona = i; k.Obraz(i); } }), DispatcherPriority.Background);
+                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Ikony.Zdjecie(x) ?? Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
+                    Dispatcher.BeginInvoke(new Action(() => { if (i == null) { bezIkony.Add(x.Id); return; } x.Ikona = i; if (Ikony.Miniatura(i)) { zdjecia.Enqueue(x); if (zdjecia.Count > 300) zdjecia.Dequeue().Ikona = null; } if (naIkone.TryGetValue(x.Id, out var na)) { listaIkon[x.Id] = i; naIkone.Remove(x.Id); na(i); } foreach (var k in pole.Children.OfType<Kolo>()) if (k.R != null && k.R.Id == x.Id) { k.R.Ikona = i; k.Obraz(i); } }), DispatcherPriority.Background);
                 }
             }) { IsBackground = true, Name = "Velivo-ikony", Priority = ThreadPriority.BelowNormal }; watekIkon.SetApartmentState(ApartmentState.STA); watekIkon.Start();
         }

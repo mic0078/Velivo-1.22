@@ -1,6 +1,7 @@
 ﻿# Velivo - budowa instalatora na wlasnym komputerze (bez GitHub Actions).
 # Uzycie: PowerShell w folderze repozytorium ->  .\zbuduj.ps1        (z testami)
 #                                              .\zbuduj.ps1 -BezTestow
+#           .\zbuduj.ps1 -Tylko Klawiatura  (obie wersje: 1.24 i 1.24-NET);  z -WspolnyNet tylko 1.24
 # Wymagane raz: winget install Git.Git Microsoft.DotNet.SDK.10 JRSoftware.InnoSetup
 param([switch]$BezTestow, [switch]$Podstawowa, [string[]]$Tylko, [switch]$WspolnyNet)   # -WspolnyNet: wersja 1.24 - programy bez wbudowanego .NET (wspólny .NET 10 od Microsoftu, raz)   # -Podstawowa: Velivo bezpłatne (bez Audio Balance, VST3, Supertonic i XTTS)
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,12 @@ $wer = if ($WspolnyNet) { '1.24' } else { '1.24-NET' }   # 1.24-NET: ta sama wer
 function Buduj($n) { return $Tylko.Count -eq 0 -or ($Tylko -contains $n) }
 if ($Tylko.Count -gt 0) { Write-Host ("Tylko: " + ($Tylko -join ', ')) -ForegroundColor Cyan }
 Set-Location $PSScriptRoot
+# wybrany program bez -WspolnyNet = obie wersje: najpierw 1.24, potem 1.24-NET (dotąd tylko 1.24-NET - w folderze 1.24 zostawała stara, właściciel 2026-12-23)
+if ($Tylko.Count -gt 0 -and -not $WspolnyNet) {
+    & $PSCommandPath -Tylko $Tylko -WspolnyNet -BezTestow:$BezTestow -Podstawowa:$Podstawowa
+    if ($LASTEXITCODE -ne 0) { Write-Host "Wersja 1.24 nie powstala - przerywam (powod powyzej)." -ForegroundColor Red; exit 1 }
+    $BezTestow = $true; $wydOd = Get-Date   # testy już przeszły przy 1.24
+}
 
 Write-Host "1/4 Najnowsze zmiany (git pull)..." -ForegroundColor Cyan
 $galaz = (git rev-parse --abbrev-ref HEAD).Trim()

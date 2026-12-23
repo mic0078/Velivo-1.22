@@ -166,7 +166,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 | Co | Polecenie |
 |---|---|
 | Jeden moduł (Kopia, Schowek, Centrum, Procesor, Monitor, Kursory, Firewall, Privacy, Echo Sync, Glucose, Asystent, SaveVault, GameCache, GamingMachine) | `.\zbuduj-<program>.ps1` – jedna wersja, do obu folderów (Asystent do `1.24`) |
-| Odtwarzacz, Przeglądarka, Klawiatura, Serwer, Komunikator | `.\zbuduj.ps1 -Tylko <X> -WspolnyNet` (1.24); bez `-WspolnyNet` = 1.24-NET |
+| Odtwarzacz, Przeglądarka, Klawiatura, Serwer, Komunikator | `.\zbuduj.ps1 -Tylko <X> -WspolnyNet` = tylko 1.24 (do testu); `.\zbuduj.ps1 -Tylko <X>` = obie wersje, 1.24 i 1.24-NET |
 | Audio Balance | `.\zbuduj-audiobalance.ps1 -WspolnyNet` (1.24); bez = 1.24-NET |
 | APK | `.\zbuduj-wszystko.ps1 -Przegladarka / -OdtwarzaczAndroid / -Klawiatura / -Komunikator / -SchowekAndroid / -Straznik` |
 | Paczka do Microsoft Store | `.\zbuduj-sklep.ps1 -Program <X>` (`-Materialy` – same opisy i obrazy) |

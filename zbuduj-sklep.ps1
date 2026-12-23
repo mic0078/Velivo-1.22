@@ -41,8 +41,19 @@ function WersjaDoSklepu {
     Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object { Copy-Item $_.FullName $arch -Force }
     if (Test-Path "sklep\$Program\obrazy-sklep") { Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $c = Join-Path "$arch\obrazy-sklep" $_.FullName.Substring((Resolve-Path "sklep\$Program\obrazy-sklep").Path.Length).TrimStart('\'); New-Item -ItemType Directory (Split-Path $c) -Force | Out-Null; Copy-Item $_.FullName $c -Force } }
     Write-Host "Wersja do sklepu (aktualna): $arch" -ForegroundColor Green
+    # sprawdzenie, co naprawdę leży w obu folderach - brak czegokolwiek ma być widać od razu, nie dopiero w Eksploratorze
+    $brak = @(); $wzor = @(Get-ChildItem "sklep\$Program\*" -Include *.md, do-wklejenia.txt, polityka-prywatnosci.txt | ForEach-Object Name)
+    if (Test-Path "sklep\$Program\obrazy-sklep") { $kr = (Resolve-Path "sklep\$Program").Path.Length; $wzor += @(Get-ChildItem "sklep\$Program\obrazy-sklep" -Recurse -File | ForEach-Object { $_.FullName.Substring($kr).TrimStart('\') }) }
+    foreach ($f in $src, $arch) {
+        foreach ($n in $wzor) { if (-not (Test-Path -LiteralPath (Join-Path $f $n))) { $brak += Join-Path $f $n } }
+        if (-not (Test-Path "$f\*.msix")) { $brak += "$f\Velivo-$Program-....msix (paczka)" }
+    }
+    if ($Program -ne 'AudioBalance' -and -not $exe) { $brak += "$arch\Velivo-$Program-Setup-1.24.exe (instalator)" }
+    if ($brak.Count -gt 0) { Write-Host "BRAKUJE:" -ForegroundColor Red; $brak | ForEach-Object { Write-Host "  $_" -ForegroundColor Red } }
+    else { Write-Host "Komplet w obu folderach: paczka .msix i $($wzor.Count) plikow (opis, polityka, obrazy, zrzuty)" -ForegroundColor Green }
 }
 if ($Materialy) { Materialy; return }
+$opisyGotowe = $false; trap { if (-not $opisyGotowe) { $script:opisyGotowe = $true; Materialy }; break }   # budowa paczki się nie udała: opisy i obrazy i tak trafiają do folderów, a brak paczki widać na liście
 if ($Program -in 'Browser', 'Firewall', 'Monitor', 'Privacy') { throw "$Program ma na razie tylko materiały wstępne (test) – pakiet jeszcze nie jest przygotowany. Użyj -Materialy." }
 
 $plik = "sklep\$Program\tozsamosc.txt"
@@ -106,7 +117,7 @@ if ($Wydania -and (Test-Path (Split-Path $Wydania -Qualifier))) {   # osobny fol
     Copy-Item $msix $dst -Force
     Write-Host "Kopia: $dst" -ForegroundColor Green
 }
-Materialy
+$opisyGotowe = $true; Materialy
 if (-not $Wyslij) { Write-Host "Wyślij go w Partner Center: Twoja aplikacja → Submission → Packages (albo uruchom z -Wyslij)." -ForegroundColor Green; return }
 
 # wysyłka: oficjalne Microsoft Store CLI (msstore); logowanie raz: msstore reconfigure (dane z Partner Center → Account settings → User management → Azure AD applications)

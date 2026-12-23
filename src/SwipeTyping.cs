@@ -208,6 +208,8 @@ namespace Velivo
             Correct("xx"); return _foldAll != null && _foldAll.TryGetValue(w, out var l) && l.All(e => e.Word != w) && l.Any(e => e.Rank < 1000);
         }
 
+        // jedna litera zamieniona na odległą na klawiaturze - rzadsza pomyłka niż zgubiona albo przestawiona: zruty → zrzuty albo rzuty (co częściej piszesz), nie „druty”
+        static bool InnaLitera(string w, string v) { if (w.Length != v.Length) return false; int n = 0; bool daleko = false; for (int i = 0; i < w.Length; i++) { char a = BaseKey(w[i]), b = BaseKey(v[i]); if (a != b) { n++; daleko = !Adj(a, b); } } return n == 1 && daleko; }
         // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
         static bool Odbity(string w, string cel) { for (int i = 0; i < w.Length; i++) if ("vxq".IndexOf(w[i]) >= 0 && w.Remove(i, 1) == cel && (i > 0 && Adj(w[i], w[i - 1]) || i + 1 < w.Length && Adj(w[i], w[i + 1]))) return true; return false; }
         internal static string Correct(string typed, ICollection<string> keep = null, bool anyRank = false, bool split = true)
@@ -363,7 +365,7 @@ namespace Velivo
                     }
             }
             // pełny słownik pytany raz (dawniej do pięciu razy: długa literówka liczyła się do 0,6 s, Windows przestawał czekać i poprawka przepadała)
-            var sg = best == null && split && !anyRank && w.Length >= 4 && Full is Hunspell fullS && !fullS.Known(w) ? fullS.Suggest(w, v => _foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? fe.Min(x => x.Rank) : 500000) : null;
+            var sg = best == null && split && !anyRank && w.Length >= 4 && Full is Hunspell fullS && !fullS.Known(w) ? fullS.Suggest(w, v => (_foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? (int)fe.Min(Score) : 500000) * (InnaLitera(w, v) ? 4 : 1)) : null;
             if (best == null && split && w.Length >= 5 && !anyRank && !poprawne && !(sg != null && Dist(Fold(w), Fold(sg), 5) <= 4))   // słowo z jedną-dwiema literówkami (domyslne) - całe, nie „do myślę”
             {   // sklejone slowa (michodziloe -> mi chodziło): czeste krotkie slowo + znane albo poprawione slowo
                 for (int i = 2; i <= Math.Min(4, w.Length - 3); i++)   // z poprawka drugiej czesci tylko po dluzszym slowie (mi chodziło; nie "o danielowi")
@@ -409,6 +411,7 @@ namespace Velivo
         internal static string Complete(string typed, ICollection<string> keep = null)
         {
             if (!string.IsNullOrEmpty(Prev) && !string.IsNullOrEmpty(typed) && (keep == null || !keep.Contains(typed.ToLowerInvariant()))) lock (_myFix) if (_myFix.TryGetValue(Prev.ToLowerInvariant() + " " + typed.ToLowerInvariant(), out var mc)) return Wielk(typed, mc);   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
+            if (Sklej(Prev, typed) != null) return null;   // „s iecią” - połączy JoinPair, nie „cięcia”
             var fix = Correct(typed, keep);
             if (fix != null && (fix.Contains(' ') || Fold(fix) == Fold(typed))) return fix;   // polskie znaki, napewno, niewiem - pewna poprawka
             if (_main == null || typed.Length < 3 || !typed.All(char.IsLetter)) return fix;
@@ -526,7 +529,7 @@ namespace Velivo
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;
-            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word) ?? Zgoda(prev, word) ?? Odstep(prev, word);
+            if (!_pairFix.TryGetValue(Fold(prev.ToLowerInvariant()) + " " + Fold(word.ToLowerInvariant()), out var j)) return CaseFix(prev, word) ?? Zgoda(prev, word) ?? Literowka(prev, word) ?? Odstep(prev, word);
             return char.IsUpper(prev[0]) ? char.ToUpperInvariant(j[0]) + j.Substring(1) : j;
         }
 
@@ -575,6 +578,23 @@ namespace Velivo
                 return p[p.Length - 1] == 'a' && p != "sama" && p != "dobra" && p != "pewna" && !Brzydkie(p) && Przymiotnik(pr) && Jest(pr + "ą") ? A(pr + "ą", w) : null;   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
             }
             return w[w.Length - 1] == 'a' && (p == "tę" || RzeczownikE(p)) && w != "sama" && Przymiotnik(wr) && Jest(wr + "ą") ? A(p, wr + "ą") : null;
+        }
+        // literówki widoczne dopiero z poprzednim słowem (właściciel 2026-12-23): prze program → przez program, s iecią → siecią, do klepu → do sklepu, w senie → w sensie
+        static readonly HashSet<string> _poPrze = new HashSet<string> { "do", "na", "ku", "w", "we", "naprzód", "dalej", "wciąż", "się", "przed", "i", "a" };   // „tłum prze do przodu” - prawdziwe „prze”
+        static string Sklej(string prev, string word)
+        {   // sama spółgłoska i nieistniejące słowo, razem dobre: spacja w środku słowa
+            if (Lang != "pl" || Full == null || prev?.Length != 1 || string.IsNullOrEmpty(word) || word.Length < 3 || !char.IsLetter(prev[0]) || "aiouwz".IndexOf(char.ToLowerInvariant(prev[0])) >= 0 || !word.All(char.IsLower)) return null;
+            return !Jest(word) && !(Foreign is Dictionary<string, int> fo && fo.ContainsKey(word)) && Jest(prev.ToLowerInvariant() + word) ? prev + word : null;
+        }
+        static string Literowka(string prev, string word)
+        {
+            if (Sklej(prev, word) is string sk) return sk;
+            var p = prev.ToLowerInvariant(); var w = word.ToLowerInvariant(); if (Lang != "pl" || Full == null || _foldAll == null || !w.All(char.IsLetter)) return null;
+            if (p == "prze") return w.Length < 3 || _poPrze.Contains(w) || Jest(p + w) ? null : (char.IsUpper(prev[0]) ? "Przez " : "przez ") + word;
+            // po przyimku: rzadkie słowo spoza listy częstych, a z jedną brakującą literą bardzo częste; nie na końcu (o pomoc - nie „o pomocy”)
+            if (w.Length < 4 || w == "tylu" || !_przyimki.Contains(p) || _main.Contains(w) || !Jest(w) || PairCount(p + " " + w) >= 2) return null; lock (_ownFold) if (_ownFold.ContainsValue(w)) return null;   // tak piszesz albo to Twoje słowo - zostaje
+            string b = null; int br = 3000; for (int i = 0; i < w.Length; i++) foreach (var c in "aąbcćdeęfghijklłmnńoóprsśtuwyzźż") { var v = w.Insert(i, c.ToString()); if (_foldAll.TryGetValue(Fold(v), out var l) && l.FirstOrDefault(e => e.Word == v) is Entry e1 && e1.Rank < br) { br = e1.Rank; b = v; } }
+            return b == null || Brzydkie(b) ? null : prev + " " + Wielk(word, b);
         }
         // wpisane bez ogonków po słowie w liczbie mnogiej: są roznice → różnice (nie „różnicę”), nowe piosenki…
         static string Mnoga(string r)

@@ -322,11 +322,14 @@ public class PisanieFlowTests
             SwipeTyping.Prev = "mogę"; Assert.Equal("pomóc", SwipeTyping.Complete("pomoc")); SwipeTyping.Prev = null;
             Assert.Equal("to mieć", SwipeTyping.JoinPair("tom", "iec")); Assert.Equal("wtedy", SwipeTyping.JoinPair("w", "tedy")); Assert.Null(SwipeTyping.JoinPair("tom", "i"));
             // zgoda końcówek (właściciel 2026-12-23)
-            foreach (var (p, z, na) in new[] { ("kolejna", "próbę", "kolejną próbę"), ("paczkę", "najnowsza", "paczkę najnowszą"), ("te", "grafikę", "tę grafikę"), ("są", "różnicę", "są różnice"), ("trzy", "godzinę", "trzy godziny") }) Assert.Equal(na, SwipeTyping.JoinPair(p, z));
-            foreach (var (p, z) in new[] { ("dobra", "robotę"), ("gotowa", "proszę"), ("sama", "próbę"), ("książkę", "mama"), ("trochę", "większa"), ("rozpoznająca", "mowę"), ("nową", "próbę"), ("się", "nowa"), ("jest", "nowa") }) Assert.Null(SwipeTyping.JoinPair(p, z));
+            foreach (var (p, z, na) in new[] { ("kolejna", "próbę", "kolejną próbę"), ("paczkę", "najnowsza", "paczkę najnowszą"), ("te", "grafikę", "tę grafikę"), ("są", "różnicę", "są różnice"), ("trzy", "godzinę", "trzy godziny"),
+                ("prze", "program", "przez program"), ("s", "iecią", "siecią"), ("do", "klepu", "do sklepu"), ("w", "senie", "w sensie") }) Assert.Equal(na, SwipeTyping.JoinPair(p, z));
+            foreach (var (p, z) in new[] { ("dobra", "robotę"), ("gotowa", "proszę"), ("sama", "próbę"), ("książkę", "mama"), ("trochę", "większa"), ("rozpoznająca", "mowę"), ("nową", "próbę"), ("się", "nowa"), ("jest", "nowa"), ("prze", "do"), ("o", "pomoc"), ("dla", "tylu"), ("w", "lesie") }) Assert.Null(SwipeTyping.JoinPair(p, z));
+            SwipeTyping.UseCount = x => x == "zrzuty" ? 5 : 0; Assert.Equal("zrzuty", SwipeTyping.Complete("zruty")); SwipeTyping.UseCount = null;
+            SwipeTyping.Prev = "s"; Assert.Null(SwipeTyping.Complete("iecią")); SwipeTyping.Prev = null;   // połączy JoinPair, nie „cięcia”
             foreach (var (p, z, na) in new[] { ("są", "roznice", "różnice"), ("duże", "roznice", "różnice"), ("widzę", "roznice", "różnicę"), ("dwie", "godzine", "godziny"), ("nowe", "imie", "imię") }) { SwipeTyping.Prev = p; Assert.Equal(na, SwipeTyping.Complete(z)); } SwipeTyping.Prev = null;
             Assert.True(SwipeTyping.CzesteBezOgonkow("tez")); Assert.False(SwipeTyping.CzesteBezOgonkow("dom"));   // jedno ⌫ nie wyłącza „też” na zawsze
         }
-        finally { SwipeTyping.Full = null; SwipeTyping.Foreign = null; SwipeTyping.Prev = null; }
+        finally { SwipeTyping.Full = null; SwipeTyping.Foreign = null; SwipeTyping.Prev = null; SwipeTyping.UseCount = null; }
     }
 }

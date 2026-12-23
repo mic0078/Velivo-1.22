@@ -203,6 +203,8 @@ object Slownik {
     // autokorekta: słowo spoza słownika -> najczęstsze znane słowo różniące się polskimi znakami albo jedną literą; null = zostaw
     @Volatile var lang = "pl"
     private val enFix = mapOf("dont" to "don\'t", "doesnt" to "doesn\'t", "didnt" to "didn\'t", "cant" to "can\'t", "wont" to "won\'t", "isnt" to "isn\'t", "arent" to "aren\'t", "wasnt" to "wasn\'t", "werent" to "weren\'t", "havent" to "haven\'t", "hasnt" to "hasn\'t", "hadnt" to "hadn\'t", "couldnt" to "couldn\'t", "shouldnt" to "shouldn\'t", "wouldnt" to "wouldn\'t", "mustnt" to "mustn\'t", "neednt" to "needn\'t", "im" to "I\'m", "ive" to "I\'ve", "youre" to "you\'re", "youve" to "you\'ve", "youll" to "you\'ll", "youd" to "you\'d", "theyre" to "they\'re", "theyve" to "they\'ve", "theyll" to "they\'ll", "weve" to "we\'ve", "thats" to "that\'s", "whats" to "what\'s", "wheres" to "where\'s", "whos" to "who\'s", "theres" to "there\'s", "heres" to "here\'s", "hes" to "he\'s", "shes" to "she\'s", "lets" to "let\'s", "itll" to "it\'ll", "thatll" to "that\'ll", "wouldve" to "would\'ve", "couldve" to "could\'ve", "shouldve" to "should\'ve", "aint" to "ain\'t", "yall" to "y\'all")
+    // jedna litera zamieniona na odległą na klawiaturze - rzadsza pomyłka niż zgubiona albo przestawiona: zruty → zrzuty albo rzuty (co częściej piszesz), nie „druty”
+    private fun innaLitera(w: String, v: String): Boolean { if (w.length != v.length) return false; val r = w.indices.filter { baseKey(w[it]) != baseKey(v[it]) }; return r.size == 1 && !adj(baseKey(w[r[0]]), baseKey(v[r[0]])) }
     // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
     private fun odbity(w: String, cel: String) = w.indices.any { i -> w[i] in "vxq" && w.removeRange(i, i + 1) == cel && (i > 0 && adj(w[i], w[i - 1]) || i + 1 < w.length && adj(w[i], w[i + 1])) }
     fun correct(typed: String, keep: Collection<String>? = null, anyRank: Boolean = false, split: Boolean = true): String? {
@@ -317,7 +319,7 @@ object Slownik {
             }
         }
         if (best == null && !anyRank && w.length >= 4) full?.let { h ->   // literówka w rzadszym słowie spoza listy (wstwaialo -> wstawiało): pełny słownik, częstsze słowo z listy wygrywa
-            val sg = h.suggest(w) { v -> foldAll?.get(fold(v))?.minOfOrNull { it.rank } ?: 500000 }
+            val sg = h.suggest(w) { v -> (foldAll?.get(fold(v))?.minOfOrNull(::score)?.toInt() ?: 500000) * (if (innaLitera(w, v)) 4 else 1) }
             if (sg != null && sg != w && !brzydkie(sg) && (w.length >= 6 || foldAll?.containsKey(fold(sg)) == true)) best = Entry(sg, "", 3000)
         }
         val b = best ?: return null
@@ -360,6 +362,7 @@ object Slownik {
     // spacja: poprawka, a gdy jej nie ma - dokończenie widoczne w pasku propozycji (klawi -> klawiatura)
     fun complete(typed: String, keep: Collection<String>? = null): String? {
         if (keep == null || typed.lowercase() !in keep) prev?.let { p -> synchronized(myFix) { myFix[p.lowercase() + " " + typed.lowercase()] } }?.let { return cap(typed, it) }   // Twoja poprawka w tym miejscu zdania - przed dokańczaniem
+        if (sklej(prev, typed) != null) return null   // „s iecią” - połączy joinPair, nie „cięcia”
         val fix = correct(typed, keep)
         if (fix != null && (fix.contains(' ') || fold(fix) == fold(typed))) return fix
         val m = main ?: return fix
@@ -461,7 +464,7 @@ object Slownik {
         "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być", "w tedy" to "wtedy")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
-        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word) ?: zgoda(prev, word) ?: odstep(prev, word)
+        val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word) ?: zgoda(prev, word) ?: literowka(prev, word) ?: odstep(prev, word)
         return cap(prev, j)
     }
     // 📐 zgoda przymiotnika z rzeczownikiem (te same reguły co na Windows): kolejna próbę → kolejną próbę, paczkę najnowsza → paczkę najnowszą, te grafikę → tę grafikę, są różnicę → są różnice.
@@ -484,6 +487,22 @@ object Slownik {
             return if (p.last() == 'a' && p !in setOf("sama", "dobra", "pewna") && !brzydkie(p) && przymiotnik(pr) && jest(pr + "ą")) a(pr + "ą", w) else null   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
         }
         return if (w.last() == 'a' && (p == "tę" || rzeczownikE(p)) && w != "sama" && przymiotnik(wr) && jest(wr + "ą")) a(p, wr + "ą") else null
+    }
+    // literówki widoczne dopiero z poprzednim słowem (te same reguły co na Windows): prze program → przez program, s iecią → siecią, do klepu → do sklepu, w senie → w sensie
+    private val poPrze = setOf("do", "na", "ku", "w", "we", "naprzód", "dalej", "wciąż", "się", "przed", "i", "a")   // „tłum prze do przodu” - prawdziwe „prze”
+    private fun sklej(prev: String?, word: String): String? {   // sama spółgłoska i nieistniejące słowo, razem dobre: spacja w środku słowa
+        if (lang != "pl" || full == null || prev?.length != 1 || word.length < 3 || !prev[0].isLetter() || prev[0].lowercaseChar() in "aiouwz" || !word.all { it.isLowerCase() }) return null
+        return if (!jest(word) && foreign?.containsKey(word) != true && jest(prev.lowercase() + word)) prev + word else null
+    }
+    private fun literowka(prev: String, word: String): String? {
+        sklej(prev, word)?.let { return it }
+        val p = prev.lowercase(); val w = word.lowercase(); val all = foldAll; if (lang != "pl" || full == null || all == null || !w.all { it.isLetter() }) return null
+        if (p == "prze") return if (w.length < 3 || w in poPrze || jest(p + w)) null else (if (prev[0].isUpperCase()) "Przez " else "przez ") + word
+        // po przyimku: rzadkie słowo spoza listy częstych, a z jedną brakującą literą bardzo częste; nie na końcu (o pomoc - nie „o pomocy”)
+        if (w.length < 4 || w == "tylu" || p !in przyimki || main?.contains(w) == true || !jest(w) || pairCount("$p $w") >= 2 || synchronized(ownFold) { ownFold.containsValue(w) }) return null   // tak piszesz albo to Twoje słowo - zostaje
+        var b: String? = null; var br = 3000
+        for (i in w.indices) for (c in "aąbcćdeęfghijklłmnńoóprsśtuwyzźż") { val v = w.substring(0, i) + c + w.substring(i); all[fold(v)]?.firstOrNull { it.word == v }?.let { e -> if (e.rank < br) { br = e.rank; b = v } } }
+        return b?.takeIf { !brzydkie(it) }?.let { prev + " " + cap(word, it) }
     }
     // wpisane bez ogonków po słowie w liczbie mnogiej: są roznice → różnice (nie „różnicę”), nowe piosenki…
     private fun mnoga(r: String): String {

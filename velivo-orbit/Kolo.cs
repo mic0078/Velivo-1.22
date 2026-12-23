@@ -30,7 +30,7 @@ namespace VelivoOrbit
             z["KulaPolysk"] = jasny ? G(0.33, 0.17, 0.34, (0, 0xFFFFFFFF), (0.35, 0xB3FFFFFF), (1, 0x00FFFFFF)) : G(0.33, 0.17, 0.36, (0, 0x73FFFFFF), (0.3, 0x3DDCD6FF), (1, 0x00DCD6FF));
             z["Halo"] = W(0x2EFFFFFF, 0x336D62B0); z["Wcisniete"] = W(0x665FE3C0, 0x661FA586); z["Najechane"] = W(0xFF3F3870, 0xFFE2D9FB); z["Podpis"] = W(0x70FFFFFF, 0x9023264A);
         }
-        internal static Brush Tapeta() { if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
+        internal static Brush Tapeta() { if (TloKosmosu.Wybrane > 0) return TloKosmosu.Pedzel(); if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
         internal static Brush Kula() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF8F5FF, 0xFFDCD2F5, 0xFFB3A4DE) : Sfera(0xFF8576DC, 0xFF4A3F8A, 0xFF1E1D40, 0xFF0B0B1E);
         // jedna barwa jako kula (planety)
         internal static Brush Planeta(Brush b) { var c = ((SolidColorBrush)b).Color; uint M(double k, byte do_) { byte X(byte v) => (byte)(v + (do_ - v) * k); return 0xFF000000u | (uint)X(c.R) << 16 | (uint)X(c.G) << 8 | X(c.B); } return Sfera(M(0.75, 255), M(0.18, 255), M(0.22, 0), M(0.55, 0)); }
@@ -48,14 +48,17 @@ namespace VelivoOrbit
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
 <Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>").Replace("<!--POD-->", pod).Replace("<!--NAD-->", nad));
 
-        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi; internal Rzecz R; internal string Miejsce; internal double D; internal Point Srodek; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
-        readonly TranslateTransform _t = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
+        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi; internal Rzecz R; internal string Miejsce; internal double D; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
+        // Srodek: gdzie kula jest teraz, razem ze spokojnym ruchem (_r); _t służy tylko przeciąganiu i wpływaniu na miejsce
+        Point _srodek; internal Point Srodek { get => new Point(_srodek.X + _r.X, _srodek.Y + _r.Y); set => _srodek = value; }
+        internal void Odsun(double x, double y) { _r.X = x; _r.Y = y; }
+        readonly TranslateTransform _t = new TranslateTransform(), _r = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
         Grid _obraz; double _io; string _podpis; readonly bool _plaskie1;
 
         internal Kolo(double d, Brush tlo, Brush obwod, double grubosc = 1)
         {
             _plaskie1 = ReferenceEquals(tlo, Pusty); Template = _plaskie1 ? _plaskie : _kula; FocusVisualStyle = null; Width = Height = D = d; Background = tlo; BorderBrush = obwod; Tag = grubosc; Foreground = Napis; FontFamily = Czcionka; Cursor = System.Windows.Input.Cursors.Hand;
-            RenderTransformOrigin = new Point(0.5, 0.5); RenderTransform = new TransformGroup { Children = { _s, _t } };
+            RenderTransformOrigin = new Point(0.5, 0.5); RenderTransform = new TransformGroup { Children = { _s, _t, _r } };
         }
         internal static TextBlock T(string t, double w, FontWeight? g = null, Brush b = null) => new TextBlock { Text = t, FontFamily = Czcionka, FontSize = w, FontWeight = g ?? FontWeights.Bold, Foreground = b ?? Napis, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 
@@ -123,7 +126,7 @@ namespace VelivoOrbit
         // rysunek miejsca z Rysunki.cs
         internal static ImageSource Rysunek(string m)
         {
-            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) { if (m.Length < 2 || !Rysunki.Dane.TryGetValue(m.Substring(0, m.Length - 1), out var pod) || !Rysunki.Dane.TryGetValue(m.Substring(m.Length - 1), out var znaczek)) return null; l = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(pod, znaczek)); } var g = new DrawingGroup();
+            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (m.StartsWith("t-", StringComparison.Ordinal)) return TloKosmosu.Miniatura(m[2] - '0'); if (m.StartsWith("k-", StringComparison.Ordinal)) return _gotowe.TryGetValue(m, out var ku) ? ku : _gotowe[m] = KursorOrbita.Ikona(m[2] - '0'); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) { if (m.Length < 2 || !Rysunki.Dane.TryGetValue(m.Substring(0, m.Length - 1), out var pod) || !Rysunki.Dane.TryGetValue(m.Substring(m.Length - 1), out var znaczek)) return null; l = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(pod, znaczek)); } var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(82, 125, 236, 210))));
             foreach (var w in l)
             {

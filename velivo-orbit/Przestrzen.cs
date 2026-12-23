@@ -164,6 +164,8 @@ namespace VelivoOrbit
         bool pion, czekaPion;
         internal bool Para => lewe != IntPtr.Zero && prawe != IntPtr.Zero && IsWindowVisible(lewe) && IsWindowVisible(prawe);
         internal bool WParze(IntPtr h) => Para && (h == lewe || h == prawe);
+        internal bool Pion => pion;
+        internal void Obroc() { if (!Para) return; pion = !pion; Postaw(lewe); Postaw(prawe); Zmiana?.Invoke(); }   // przełącznik na pasku: obok siebie <-> jeden nad drugim
         internal void CzekajNaDrugi(bool wPionie) { if (Teraz == IntPtr.Zero) return; czeka = Teraz; czekaPion = wPionie; }
         internal bool Czeka => czeka != IntPtr.Zero;
         internal void NieCzekajNaDrugi() => czeka = IntPtr.Zero;

@@ -10,14 +10,14 @@ namespace VelivoOrbit
     // Nakładają się i wybrzmiewają do końca; brak karty dźwiękowej niczego nie zatrzymuje. Wołane tylko z wątku okna, granie w tle.
     static class Dzwiek
     {
-        [StructLayout(LayoutKind.Sequential, Pack = 2)] struct Format { internal short Typ, Kanaly; internal int Hz, Bajty; internal short Blok, Bity, Cb; }
-        [StructLayout(LayoutKind.Sequential)] struct Naglowek { internal IntPtr Dane; internal int Dlugosc, Nagrane; internal IntPtr Uz; internal int Flagi, Petle; internal IntPtr Nast, Rez; }
-        [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr h, int nr, ref Format f, IntPtr cb, IntPtr inst, int fl);
-        [DllImport("winmm.dll")] static extern int waveOutPrepareHeader(IntPtr h, IntPtr n, int cb);
-        [DllImport("winmm.dll")] static extern int waveOutWrite(IntPtr h, IntPtr n, int cb);
-        [DllImport("winmm.dll")] static extern int waveOutUnprepareHeader(IntPtr h, IntPtr n, int cb);
-        [DllImport("winmm.dll")] static extern int waveOutReset(IntPtr h);
-        [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr h);
+        [StructLayout(LayoutKind.Sequential, Pack = 2)] internal struct Format { internal short Typ, Kanaly; internal int Hz, Bajty; internal short Blok, Bity, Cb; }
+        [StructLayout(LayoutKind.Sequential)] internal struct Naglowek { internal IntPtr Dane; internal int Dlugosc, Nagrane; internal IntPtr Uz; internal int Flagi, Petle; internal IntPtr Nast, Rez; }
+        [DllImport("winmm.dll")] internal static extern int waveOutOpen(out IntPtr h, int nr, ref Format f, IntPtr cb, IntPtr inst, int fl);
+        [DllImport("winmm.dll")] internal static extern int waveOutPrepareHeader(IntPtr h, IntPtr n, int cb);
+        [DllImport("winmm.dll")] internal static extern int waveOutWrite(IntPtr h, IntPtr n, int cb);
+        [DllImport("winmm.dll")] internal static extern int waveOutUnprepareHeader(IntPtr h, IntPtr n, int cb);
+        [DllImport("winmm.dll")] internal static extern int waveOutReset(IntPtr h);
+        [DllImport("winmm.dll")] internal static extern int waveOutClose(IntPtr h);
 
         // zdarzenie, nazwa dla użytkownika, ile odmian ma nasz dźwięk (miejsca i przewijanie mają różne wysokości)
         internal static readonly (string Id, string Nazwa, int Odmian)[] Zdarzenia = { ("start", "Start Orbita", 1), ("miejsce", "Wejście na planetę", 9), ("powrot", "Powrót", 1), ("program", "Otwieranie", 1), ("zamkniecie", "Zamykanie", 1), ("menu", "Wybór", 1), ("odlozenie", "Przekładanie", 1), ("wiecej", "Pokaż więcej", 5) };

@@ -70,8 +70,8 @@ namespace VelivoOrbit
 
         List<Punkt> PunktyKosza()
         {
-            var l = (IEnumerable<KoszWindows.Wpis>)kosz ?? new KoszWindows.Wpis[0]; l = U.Sort == 2 ? l.OrderBy(x => Path.GetFileName(x.Skad), StringComparer.CurrentCultureIgnoreCase) : l.OrderByDescending(x => x.Kiedy); var dzis = DateTime.Today;
-            return l.Select(x => { var n = Path.GetFileName(x.Skad); return new Punkt { T = n + "\n" + Dawno(x.Kiedy, dzis), R = x.R = x.R ?? new Rzecz { Id = KoszId + x.Plik.ToLowerInvariant(), Nazwa = n, Otworz = x.Plik, Folder = x.Folder }, A = p => MenuKosza(x, p) }; }).ToList();
+            var l = (IEnumerable<KoszWindows.Wpis>)kosz ?? new KoszWindows.Wpis[0]; l = Sortowanie(kosz?.Count ?? 0) == 2 ? l.OrderBy(x => Path.GetFileName(x.Skad), StringComparer.CurrentCultureIgnoreCase) : l.OrderByDescending(x => x.Kiedy); var dzis = DateTime.Today;
+            return l.Select(x => { var n = Path.GetFileName(x.Skad); return new Punkt { T = n + "\n" + Dawno(x.Kiedy, dzis), R = x.R = x.R ?? new Rzecz { Id = KoszId + x.Plik.ToLowerInvariant(), Nazwa = n, Otworz = x.Plik, Folder = x.Folder, Ostatnio = x.Kiedy }, A = p => MenuKosza(x, p) }; }).ToList();
         }
         internal static string Dawno(DateTime k, DateTime dzis) { int d = (dzis - k.Date).Days; return d <= 0 ? Tr("dzisiaj") : d == 1 ? Tr("wczoraj") : d < 30 ? d + Tr(" dni temu") : k.ToString("d.MM.yyyy"); }
         void MenuKosza(KoszWindows.Wpis x, Point p)

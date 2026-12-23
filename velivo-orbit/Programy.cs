@@ -46,7 +46,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         Spis spis; Point srodekTarczy;
-        bool Alfabet => w.T == Typ.Dodaj || w.T == Typ.Miejsce && w.Id == "programy" && (JakTu() == Orbity || !MiejsceNaUklad);
+        bool Alfabet => w.T == Typ.Dodaj || w.T == Typ.Miejsce && w.Id == "programy" && w.Lit == null && (JakTu() == Orbity || !MiejsceNaUklad);
         internal void Programy() { if (w.T != Typ.Miejsce || w.Id != "programy") OtworzMiejsce("programy"); }
 
         // litera, pod którą się szuka: Łódź pod Ł leży zaraz za L, więc jedna kula na obie; cyfry i znaki pod #

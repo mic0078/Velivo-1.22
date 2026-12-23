@@ -28,6 +28,8 @@
     <Resource Include="czcionka\*.ttf" />
     <Resource Include="orbit.ico" />
     <Resource Include="dzwieki\*.wav" />
+    <Resource Include="tla\*.jpg" />
+    <Resource Include="podklad\*.adp" />
     <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
     <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />
     <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />

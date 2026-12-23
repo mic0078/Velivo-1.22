@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows.Media;
 using static Velivo.Jezyk;
 
 namespace VelivoOrbit
@@ -21,6 +22,19 @@ namespace VelivoOrbit
             ["Bez kabla"] = "o-sluchawki", ["Z kablem"] = "o-kabel", ["Tutaj, w Orbicie"] = "u-przestrzen", ["Wszędzie"] = "o-pulpit",
             ["Satelity"] = "u-satelity", ["Stacja kosmiczna"] = "u-okna", ["Między planetami"] = "u-odnowa", ["Bez efektu"] = "o-planeta", ["Iskra na orbicie"] = "e-iskra", ["Zorza"] = "e-zorza", ["Gwiezdny pył"] = "e-pyl",
         };
+        // Panel sterowania, „Co chcesz zmienić?” i Dźwięki (właściciel 2026-12-23: obrazki wszędzie, jasne i czytelne)
+        static readonly Dictionary<string, string> _panel = new Dictionary<string, string>
+        {
+            ["Ekran i wygląd"] = "o-pulpit", ["Dźwięk"] = "o-glos", ["Internet i sieć"] = "p-wifi", ["Urządzenia"] = "p-drukarka", ["Programy"] = "programy", ["Konta"] = "p-konto", ["Bezpieczeństwo"] = "p-tarcza", ["Aktualizacje"] = "ponownie", ["Czas i język"] = "o-zegar", ["Zasilanie"] = "p-bateria", ["Ułatwienia"] = "p-ulatwienia", ["O komputerze"] = "komputer",
+            ["Jasność i wielkość"] = "p-slonce", ["Tapeta"] = "p-tapeta", ["Kolory"] = "grafika", ["Ekran blokady"] = "p-klodka", ["Nocne światło"] = "uspij", ["Czcionki"] = "p-litery", ["Głośność"] = "o-glos", ["Głośność programów"] = "p-suwaki", ["Głośniki i mikrofony"] = "p-mikrofon",
+            ["Wi-Fi"] = "p-wifi", ["Internet z kabla"] = "p-kabel", ["Stan sieci"] = "internet", ["VPN"] = "bezpieczenstwo", ["Hotspot"] = "p-telefon", ["Karty sieciowe"] = "p-karta", ["Bluetooth"] = "p-bluetooth", ["Drukarki"] = "p-drukarka", ["Mysz"] = "p-mysz", ["Klawiatura"] = "p-klawiatura", ["Wszystkie części komputera"] = "komputer",
+            ["Usuń program"] = "programy-", ["Czym otwierać pliki"] = "praca", ["Start z Windows"] = "u-start", ["Dodatki Windows"] = "programy+", ["Twoje konto"] = "p-konto", ["Hasło i logowanie"] = "p-klucz", ["Inne osoby"] = "rodzina", ["Ochrona przed wirusami"] = "p-tarcza", ["Zapora"] = "p-mur", ["Prywatność"] = "o-oko-", ["Kopia zapasowa"] = "dyski+",
+            ["Sprawdź aktualizacje"] = "ponownie", ["Co już wgrano"] = "u-ostatnio", ["Naprawa Windows"] = "narzedzia", ["Rozwiązywanie problemów"] = "p-pytanie", ["Data i godzina"] = "p-kalendarz", ["Język"] = "rozmowy", ["Zapis dat i liczb"] = "p-liczby", ["Kiedy ma zasypiać"] = "uspij", ["Plany zasilania"] = "p-bateria",
+            ["Większy tekst"] = "p-litery", ["Lupa"] = "o-lupa", ["Czytanie na głos"] = "ksiazki", ["Mocny kontrast"] = "p-kontrast", ["Co jest w środku"] = "p-procesor", ["Miejsce na dysku"] = "p-tort", ["Dyski"] = "dyski", ["Cały panel Windows"] = "u-panel",
+            ["Jest za cicho"] = "o-glos", ["Nie ma internetu"] = "p-wifi", ["Za małe litery"] = "p-litery", ["Drukarka nie drukuje"] = "p-drukarka", ["Podłączyć słuchawki"] = "o-sluchawki", ["Za jasno albo za ciemno"] = "p-slonce", ["Usunąć program"] = "programy-", ["Komputer działa wolno"] = "u-szybciej", ["Zmienić hasło"] = "p-klucz", ["Zmienić tapetę"] = "p-tapeta", ["Zły czas albo język"] = "o-zegar",
+            ["Start Orbita"] = "p-start", ["Wejście na planetę"] = "o-planeta", ["Powrót"] = "p-powrot", ["Otwieranie"] = "o-okno+", ["Zamykanie"] = "o-zamknij", ["Wybór"] = "o-srodek", ["Przekładanie"] = "o-zamien", ["Pokaż więcej"] = "o-wiecej",
+        };
+        internal static ImageSource ObrazPanelu(string nazwa) => _panel.TryGetValue(nazwa, out var r) ? Kolo.Rysunek(r) : null;
         // null = nic pewnego; "" = planeta albo księżyc bez rysunku (dostaje pierwszą literę, jak wszędzie)
         string ObrazekWyboru(string t, Dictionary<string, string> czynnosci)
         {

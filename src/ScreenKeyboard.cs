@@ -86,6 +86,12 @@ namespace Velivo
         // slownik wbudowany (polski albo angielski) + wlasne slowa - w tle, przy otwarciu i zmianie jezyka
         static void LoadSwipeDictionary()
         {
+            // jak często piszesz słowo - rozstrzyga między podobnymi, także bez otwartego okna klawiatury; słownik zajęty zapisem na dysk = bez czekania (hak klawiatury ma limit czasu)
+            SwipeTyping.UseCount = wd =>
+            {
+                if (!System.Threading.Monitor.TryEnter(_swLearned, 20)) return 0;
+                try { return _swLearned.TryGetValue(wd, out var n) ? n : 0; } finally { System.Threading.Monitor.Exit(_swLearned); }
+            };
             var lang = KbLang;
             if (SwipeTyping.Loaded && _swLang == lang) return;
             _swLang = lang;
@@ -340,7 +346,7 @@ namespace Velivo
             {
                 PodShow(wd, dn);   // ⌨ pasek przy kursorze (włącznik w menu klawiatury)
                 // nauka jak przy oknie: częste słowa i kolejność słów (podpowiedzi przy otwartej klawiaturze i na telefonie po synchronizacji)
-                if (!dn || wd == null || !SwipeTyping.Loaded || _physSecret) return;
+                if (!dn || wd == null || !SwipeTyping.Loaded || _physSecret || _physStale) return;   // pole niepotwierdzone po przerwie - bez nauki
                 if (_uczPoprz != null) _bgPrev = _uczPoprz;
                 foreach (var part in wd.Split(' '))
                 {
@@ -355,21 +361,33 @@ namespace Velivo
             if (_kbdSecretTm != null) return;
             _physSecret = true;
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; _kbdSecretTm = t;
-            bool secretBusy = false;
+            bool secretBusy = false; int klikPrzed = _klik, proby = 0;
             t.Tick += async (s, e) =>
             {
                 if (_kbd == null) { var fg0 = GetForegroundWindow(); if (fg0 != IntPtr.Zero) _kbdTarget = fg0; }   // okno klawiatury zamknięte - pole hasła sprawdzane w oknie, w którym się pisze
-                if (Environment.TickCount64 - _pLast > 20000 && Environment.TickCount64 - _tapLast > 20000) { _physStale = true; return; }
+                var okno = GetForegroundWindow(); int klik = _klik; bool spokoj = klik == klikPrzed; klikPrzed = klik;
+                bool przerwa = Environment.TickCount64 - _pLast > 20000 && Environment.TickCount64 - _tapLast > 20000;
+                if (przerwa)
+                {   // przerwa w pisaniu: nowe pole (klik, inne okno) sprawdzone raz, od razu - zanim zaczniesz pisać; bez zmian - nic nie robimy
+                    _physStale = true;
+                    if (!spokoj || okno == _polOkno && klik == _polKlik) return;
+                }
                 if (secretBusy) return;
                 secretBusy = true;
                 bool r;
                 try { GetWindowThreadProcessId(_kbdTarget, out var pid); r = pid == (uint)Environment.ProcessId ? SecretField() : await System.Threading.Tasks.Task.Run(SecretField); }
                 catch (Exception) { r = true; }
                 finally { secretBusy = false; }
-                _physSecret = r; _physStale = false;
+                _physSecret = r; _physStale = przerwa;
+                if (r && przerwa && ++proby < 5) return;   // zaraz po kliknięciu pole bywa jeszcze nieznane - ponawiamy, najwyżej 5 razy
+                proby = 0; _polOkno = okno; _polKlik = klik;
             };   // przerwa: bez sprawdzania (oszczednosc), pierwsze litery po niej nie gina
             t.Start();
         }
+        static volatile int _klik;   // licznik kliknięć myszy (kursor mógł trafić do innego pola)
+        static volatile IntPtr _polOkno; static volatile int _polKlik = -1;   // okno i kliknięcie, przy których pole ostatnio sprawdzono
+        // po przerwie to samo okno i żadnego kliknięcia od sprawdzenia zwykłego pola = piszesz dalej w tym samym miejscu
+        static bool PoleToSamo => !_physSecret && _polKlik == _klik && _polOkno == GetForegroundWindow();
         static Action _physApplyS;   // włącza / wyłącza poprawianie wg ustawienia (z okna klawiatury)
         static bool _kbdKoniec; static System.Windows.Threading.DispatcherTimer _kbdSecretTm;   // „Zamknij klawiaturę” z zasobnika - koniec także poprawiania; ✕ w oknie - poprawianie zwykłej klawiatury działa dalej
         static void CloseKeyboardFully()
@@ -393,7 +411,8 @@ namespace Velivo
             _mouseProc = (code, wp, lp) =>
             {
                 if (code >= 0 && ((int)wp == 0x0201 || (int)wp == 0x0204))
-                {   // klik - kursor tekstu mogl sie przeniesc: nowe slowo dla autokorekty (klik w klawiature Velivo, np. w propozycje - kontekst zostaje)
+                {   _klik++;
+                    // klik - kursor tekstu mogl sie przeniesc: nowe slowo dla autokorekty (klik w klawiature Velivo, np. w propozycje - kontekst zostaje)
                     var cp = Marshal.PtrToStructure<PointStruct>(lp); var ch = WindowFromPoint(cp);
                     if (_kbdHwnd == IntPtr.Zero || ch == IntPtr.Zero || GetAncestor(ch, 2) != _kbdHwnd) PhysReset();
                 }
@@ -777,8 +796,11 @@ namespace Velivo
             if (zeBack) prevW = "ze";
             if (ze != null) prevW = "że";
             _pPrevWord2 = sep == ' ' ? prevW : null;
-            if (_physStale) { SentAdd(word, sep, false, null, false); PhysPred(null, false); return false; }   // pierwsza chwila po przerwie: slowo zapamietane (przecinek przed nastepnym), bez poprawek i nauki
-            if (word == "i" && SwipeTyping.Lang == "en" && !_physStale) { SentAdd("I", sep, false, null, true); PhysPred(null, false); Inject(KeyIn(0x08, '\0').Concat(TextIn("I" + sep))); return true; }   // 🇬🇧 i -> I
+            // chwila po przerwie, pole jeszcze niepotwierdzone (przeglądarka potrafi odpowiadać kilka sekund): po spacji poprawiamy tylko w tym samym polu co przed przerwą;
+            // Enter i znaki (tak kończy się hasło) oraz nieznane pole - słowo tylko zapamiętane, bez poprawek; nauki nie ma w żadnym przypadku
+            bool niepewne = _physStale;
+            if (niepewne && !(sep == ' ' && PoleToSamo)) { SentAdd(word, sep, false, null, false); PhysPred(null, false); return false; }
+            if (word == "i" && SwipeTyping.Lang == "en") { SentAdd("I", sep, false, null, true); PhysPred(null, false); Inject(KeyIn(0x08, '\0').Concat(TextIn("I" + sep))); return true; }   // 🇬🇧 i -> I
             if (word.Length < 2 && ze == null && !zeBack && !(sep == ' ' && SwipeTyping.NeedsComma(word, prevW))) { SentAdd(word, sep, false, null, true); PhysPred(null, false); return false; }
             _physPrev = prevSpace ? prevW : null;   // kontekst: poprzednie slowo (to pewni -> to pewnie)
             var fix = word.Length >= 2 && word.ToLowerInvariant() != _pNoFix ? corr(word) : null;
@@ -789,7 +811,7 @@ namespace Velivo
                 fix = char.IsUpper(word[0]) ? char.ToUpper(ps[0][0]) + ps[0].Substring(1) : ps[0];
             bool zeNow = false;
             if (fix == null && sep == ' ' && prevSpace) { fix = SwipeTyping.ZeNow(word, prevW); zeNow = fix != null; }   // myślę ze -> myślę, że
-            if (retyped != null && SwipeTyping.LearnFix(retyped, fix ?? word, prevSpace ? prevW : null)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
+            if (retyped != null && !niepewne && SwipeTyping.LearnFix(retyped, fix ?? word, prevSpace ? prevW : null)) { var lf = _physFixLearned; if (lf != null) Application.Current?.Dispatcher.BeginInvoke(new Action(() => lf(retyped, fix ?? word))); }
             var fin = fix ?? word; if (sep == ' ') _pPrevWord = fin;
             // dwa slowa pisane razem (na prawdę -> naprawdę, z resztą -> zresztą) - od razu, jak na telefonie
             var jp = prevSpace && ze == null && !zeBack && !string.IsNullOrEmpty(prevW) ? SwipeTyping.JoinPair(prevW, fin) : null;
@@ -1785,7 +1807,6 @@ namespace Velivo
             };
             _physAsk = word => { if (GetPref("klawiatura-korekta") == "0" || _physSecret) return; List<string> sg; lock (noFix) sg = SwipeTyping.Suggest(word, noFix); if (sg.Count > 0) askFix(word, sg); };
             _physPred = (wd, dn) => { if (dn && wd != null) { if (_uczPoprz != null) prevWord = _uczPoprz; learn(wd); } predShow(wd, dn); };   // najpierw nauka (poprzednie slowa), potem propozycje   // zwykla klawiatura: skonczone slowo tez uczy (czesto pisane - wyzej w propozycjach)
-            SwipeTyping.UseCount = wd => { lock (_swLearned) return _swLearned.TryGetValue(wd, out var n) ? n : 0; };
             physApply();
             StartKeyEcho();
             w.Closed += (s, e) =>

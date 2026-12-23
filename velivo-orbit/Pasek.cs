@@ -39,7 +39,7 @@ namespace VelivoOrbit
             Szerokosc(szer);
         }
         internal void Koniec() => kacik.Koniec();
-        internal void Szerokosc(double w) { szer = w; if (w <= 0) return; szukanie.Width = Math.Max(150, Math.Min(340, 150 + (w - 700) * 0.15)); programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
+        internal void Szerokosc(double w) { szer = w; if (w <= 0) return; szukanie.Width = w < 800 ? 138 : Math.Min(340, 150 + (w - 700) * 0.15); programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
@@ -57,6 +57,7 @@ namespace VelivoOrbit
             prawa.Children.Clear(); void Dodaj(string n, Action a) { var b = Okno.Przycisk(n, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
             if (!dom && P.Teraz != IntPtr.Zero) Dodaj(P.Para && P.WParze(P.Teraz) ? Tr("Tylko ten") : Tr("Obok"), () => { if (P.Para && P.WParze(P.Teraz)) P.Sam(); else { P.CzekajNaDrugi(); o.DoKregow(); o.Powiedz(Tr("Wybierz, co ma stanąć obok")); } }); if (!dom && biezacy != IntPtr.Zero) Dodaj(Tr("Zamknij"), () => Win.Zamknij(new[] { biezacy }));
             var pr = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; pr.Sama(PanelWindows.Obraz(PanelWindows.T("Dźwięk")), Tr("Pod ręką"), 24); pr.ToolTip = Listwa.Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); pr.Click += (s, e) => o.PodReka(P?.Biezacy ?? IntPtr.Zero); pr.MouseWheel += (s, e) => o.GlosniejCiszej(e.Delta > 0 ? 4 : -4); prawa.Children.Add(pr); prawa.Children.Add(kacik); prawa.Children.Add(czas);
+            var wy = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { VerticalAlignment = VerticalAlignment.Center }; wy.Sama(Kolo.Rysunek("wylacz"), Tr("Wyłączanie"), 33); wy.ToolTip = Listwa.Dymek(Tr("Uśpij, wyłącz, uruchom ponownie albo wyloguj")); wy.Click += (s, e) => Kregi(o.Wylaczanie); if (dom || szer >= 900) prawa.Children.Add(wy);   // na wąskim ekranie pod programem brakuje miejsca - zostaje w Kosmosie
 
             // tyle kół, ile naprawdę zostaje miejsca; program na wierzchu jest zawsze widoczny
             var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); lewa.Measure(bez); prawa.Measure(bez); int ile = Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width) / (D + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == biezacy && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }

@@ -20,6 +20,7 @@ namespace VelivoOrbit
         public int Sort { get; set; }
         public int Wielkosc { get; set; } = 1;   // 0 małe, 1 średnie, 2 duże
         public int Powitanie { get; set; }   // 0 planety, 1 wschód, 2 dźwięk, 3 bez
+        public int Efekt { get; set; } = VelivoOrbit.Efekt.Iskra;   // co dzieje się dookoła planety pod kursorem
         public int Dzwieki { get; set; } = 2;   // 0 wyłączone, 1 cicho, 2 średnio, 3 głośno
         public Dictionary<string, string> Wlasne { get; set; } = new Dictionary<string, string>();   // własne skróty: ścieżka pliku albo folderu -> nazwa; oryginał zostaje tam, gdzie leży
         public List<string> Skroty { get; set; } = new List<string>();   // programy dołożone do „Moich skrótów”; zostają też w swoim miejscu
@@ -53,7 +54,7 @@ namespace VelivoOrbit
         internal static Uklad Wczytaj()
         {
             if (!File.Exists(Plik)) return new Uklad();
-            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); return u; } }
+            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); return u; } }
             catch (Exception ex) { Dziennik.Blad(ex, "uklad.json"); try { File.Copy(Plik, Plik + ".zly", true); } catch (IOException) { } }
             return new Uklad();
         }

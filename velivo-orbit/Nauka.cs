@@ -87,7 +87,7 @@ namespace VelivoOrbit
         // pod zegarem: do trzech rzeczy, które zwykle robisz o tej porze albo zaraz po tamtej; gdy Orbit jeszcze nie wie - zwykły napis
         void Podsun(bool rysuj)
         {
-            if (podsuwane == null) return; double d = (double)podsuwane.Tag; var l = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r)), d < 340 ? 2 : 3);
+            if (podsuwane == null) return; double d = (double)podsuwane.Tag; var l = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r) && !U.Usuniete.Contains(id)), d < 340 ? 2 : 3);
             var nowe = string.Join("|", l); if (!rysuj && nowe == podsuniete) return; podsuniete = nowe; podsuwane.Children.Clear();
             podsuwane.Children.Add(Kolo.T(czyta ? Tr("Chwileczkę…") : l.Count > 0 ? Tr("Może teraz") : U.Srodkowe(Wszystko).Any() ? Tr("Twoje rzeczy") : Tr("Połóż tu, co chcesz mieć pod ręką"), Math.Max(12, d * 0.034), System.Windows.FontWeights.Normal, Kolo.Szary)); if (l.Count == 0) return;
             var rz = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new System.Windows.Thickness(0, 3, 0, 2) }; podsuwane.Children.Add(rz); double s = Math.Max(34, Math.Min(50, d * 0.1));

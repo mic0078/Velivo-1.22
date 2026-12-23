@@ -19,7 +19,7 @@ namespace VelivoRamDysk
 
     // 🎨 Pamięć shaderów (gotowe efekty gier) w folderze wybranym przez użytkownika. Podczas pracy trzyma ją sterownik, więc program tylko zapisuje wybór;
     // folder podmienia samo Windows przy ponownym uruchomieniu, przed zalogowaniem (jednorazowe zadanie: zmiana nazwy + junction), a zawartość przenosi potem program.
-    sealed class Shadery
+    sealed partial class Shadery
     {
         internal const string Zadanie = "Velivo Shadery", Nasz = @"\Velivo Shadery\"; static string Plik => Path.Combine(Ram.Dane, "shadery.json");
         readonly IEkran ekran; readonly FileLog log; readonly object zamek = new object(); readonly Dictionary<string, string[]> plan = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);   // folder pamięci → nowe miejsce, dotychczasowe miejsce ("" = pierwsze przeniesienie)
@@ -51,8 +51,9 @@ namespace VelivoRamDysk
         // wołane z wątku w tle: co jest na tym komputerze, co przeniesione, co czeka na ponowne uruchomienie
         internal void Sprawdz(bool rozmiary)
         {
-            lock (zamek)
+            if (probaTrwa) return; lock (zamek)
             {
+                if (probaTrwa) return; if (File.Exists(PlikProby)) CofnijProbe(false);   // program zamknięty albo komputer wyłączony w trakcie próby
                 bool poStarcie = plan.Count > 0 && DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64()) > planOd && GetTickCount64() > 180000, zmiana = false; var l = new List<Cache>();
                 foreach (var c in Znane())
                 {

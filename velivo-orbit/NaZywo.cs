@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace VelivoOrbit
+{
+    // 🔊 dźwięk jednego programu: czy gra i wyciszanie. Po pliku programu, nie po numerze procesu - przeglądarki grają z osobnego procesu
+    static class GlosProgramu
+    {
+        [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ISesje { void A(); void B(); [PreserveSig] int GetSessionEnumerator(out ISpis s); }
+        [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ISpis { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetSession(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s); }
+        [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ISesja { [PreserveSig] int GetState(out int s); void A1(); void A2(); void A3(); void A4(); void A5(); void A6(); void A7(); void A8(); void B1(); void B2(); [PreserveSig] int GetProcessId(out uint pid); }
+        [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IGlos { void A(); void B(); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool t, ref Guid kto); }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Proces { internal uint Rozmiar, U, Id; internal IntPtr Sterta; internal uint Modul, Watki, Rodzic; internal int Waga; internal uint Flagi; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] internal string Plik; }
+        [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint co, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref Proces p);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref Proces p);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        static Dictionary<uint, uint> Rodzice() { var l = new Dictionary<uint, uint>(); var h = CreateToolhelp32Snapshot(2, 0); if (h == new IntPtr(-1)) return l; try { var p = new Proces { Rozmiar = (uint)Marshal.SizeOf(typeof(Proces)) }; for (bool jest = Process32FirstW(h, ref p); jest; jest = Process32NextW(h, ref p)) l[p.Id] = p.Rodzic; } finally { CloseHandle(h); } return l; }
+        // ten sam plik programu albo silnik stron (msedgewebview2) uruchomiony przez niego - tak gra Velivo Przeglądarka
+        internal static bool Nalezy(uint pid, string prog, ref Dictionary<uint, uint> rodzice)
+        {
+            for (int i = 0; i < 5 && pid != 0; i++) { var p = Win.PlikProcesu(pid); if (p.Equals(prog, StringComparison.OrdinalIgnoreCase)) return true; if (p.IndexOf("msedgewebview2", StringComparison.OrdinalIgnoreCase) < 0) return false; if (!(rodzice = rodzice ?? Rodzice()).TryGetValue(pid, out pid)) return false; } return false;
+        }
+        static List<(bool gra, IGlos g)> Sesje(string prog)
+        {
+            var l = new List<(bool, IGlos)>(); Dictionary<uint, uint> rodzice = null; foreach (var o in Sterowanie.NaWyjsciach(typeof(ISesje).GUID))
+            {
+                if (!(o is ISesje s) || s.GetSessionEnumerator(out var e) != 0 || e == null || e.GetCount(out int n) != 0) continue;
+                for (int i = 0; i < n; i++) if (e.GetSession(i, out var x) == 0 && x is ISesja z && x is IGlos g && z.GetProcessId(out var pid) >= 0 && pid != 0 && Nalezy(pid, prog, ref rodzice)) l.Add((z.GetState(out int st) == 0 && st == 1, g));
+            }
+            return l;
+        }
+        internal static bool Gra(string prog) => Sesje(prog).Any(x => x.gra);
+        internal static bool Wycisz(string prog, bool tak) { var l = Sesje(prog); var nikt = Guid.Empty; bool ok = l.Count > 0; foreach (var (_, g) in l) ok &= g.SetMute(tak, ref nikt) == 0; return ok; }
+    }
+
+    // 🎬 satelita z filmem na żywo (właściciel 2026-12-23). Windows nie rysuje zminimalizowanych okien, więc program, w którym leci film, chowa się pod Kosmosem zamiast się minimalizować:
+    // gra dalej, a jego obraz trafia do kuli. To samo wszędzie, gdzie ten program ma swoją kulę: ulubione, planety, „Otwarte” - także gdy użytkownik tylko wrócił do Kosmosu. Obrazy tylko, gdy Kosmos jest na wierzchu; tempo dobiera się samo do komputera, nieruchomy obraz odświeża się raz na sekundę
+    sealed partial class Okno
+    {
+        const int BokZ = 280; static readonly string[] _odtwarzacze = { "odtwarzacz", "vlc", "mpc-", "mpv", "potplayer", "kodi", "jellyfin", "plex", "media.player", "wmplayer" };
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int a, int b, int c, int d);
+        [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr w, IntPtr a, IntPtr b, int jak);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Przestrzen.Prostokat r);
+        readonly HashSet<IntPtr> naZywo = new HashSet<IntPtr>(), odlozone = new HashSet<IntPtr>(); bool szukaFilmu;   // odłożone przyciskiem zostają satelitą także po zatrzymaniu filmu
+         readonly Dictionary<IntPtr, WriteableBitmap> zyweObrazy = new Dictionary<IntPtr, WriteableBitmap>();
+        volatile IntPtr[] zyweTeraz = new IntPtr[0]; Thread zywe; readonly AutoResetEvent zyweStart = new AutoResetEvent(false); bool odsloniete; int wycinek;
+
+        // część punktów, które się zmieniły między dwoma obrazami
+        internal static double Zmiana(int[] a, int[] b) { if (a == null || b == null || a.Length != b.Length) return 0; int n = 0, z = 0; for (int i = 0; i < a.Length; i += 5) { n++; int x = a[i], y = b[i]; if (Math.Abs((x & 255) - (y & 255)) + Math.Abs((x >> 8 & 255) - (y >> 8 & 255)) + Math.Abs((x >> 16 & 255) - (y >> 16 & 255)) > 24) z++; } return n == 0 ? 0 : (double)z / n; }
+        static bool Nadaje(string prog) { var n = Win.Plik(prog).ToLowerInvariant(); if (_odtwarzacze.Any(n.Contains)) return true; try { return GlosProgramu.Gra(prog); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { return false; } }   // bez karty dźwiękowej Windows nie ma czego podać
+        // film = obraz stale się rusza, a program gra dźwięk albo jest odtwarzaczem; przewijany tekst albo migający kursor to nie film
+        static bool Film(IntPtr h, string prog, out int[] obraz)
+        {
+            var a = Podglad.Zlap(h, BokZ); obraz = a; if (a == null || !Nadaje(prog)) return false; for (int i = 0; i < 3; i++) { Thread.Sleep(150); var b = Podglad.Zlap(h, BokZ); if (Zmiana(a, b) < 0.03) return false; obraz = a = b; }
+            return true;
+        }
+
+        // programy schowane pod Kosmosem, w których coś leci: co 3 sekundy, tylko te z dźwiękiem albo odtwarzacze
+        void SzukajFilmow()
+        {
+            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var mam = new List<(IntPtr h, int[] p)>(); bool nadaje = false; try { foreach (var g in l.GroupBy(x => x.prog)) { if (!Nadaje(g.Key)) continue; if (!nadaje) { nadaje = true; Dispatcher.Invoke(() => Odslon(true)); } foreach (var x in g) if (Film(x.h, x.prog, out var p)) mam.Add((x.h, p)); } } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
+                Dispatcher.BeginInvoke(new Action(() => { szukaFilmu = false; if (!nadaje) Odslon(naZywo.Count > 0); if (mam.Count == 0 || zamyka) return; foreach (var (h, p) in mam) { naZywo.Add(h); Namaluj(h, p); } OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }));
+            });
+        }
+
+        // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
+        internal void NaOrbite(IntPtr h)
+        {
+            Dzwiek.Graj("powrot"); Odslon(true); var drugi = przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (drugi == IntPtr.Zero) DoKregow(); else IdzDo(drugi); var prog = Win.Program(h);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                bool film = false; int[] p = null; try { film = Film(h, prog, out p); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); }
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if ((przestrzen?.Biezacy ?? IntPtr.Zero) == h) return;   // w tej chwili ktoś już do niego wrócił
+                    if (p != null) pamiecOkien[h] = Podglad.Obraz(p, BokZ); if (film) { odlozone.Add(h); naZywo.Add(h); Namaluj(h, p); PokazZwiniete(false); OdswiezZywe(); return; }
+                    Odslon(naZywo.Count > 0); Win.Zwin(h); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; int ile = 0; t.Tick += (s, e) => { if (Win.Zwiniete(h) || ++ile > 7) t.Stop(); PokazZwiniete(false); }; t.Start();
+                }));
+            });
+        }
+        void Namaluj(IntPtr h, int[] p) { if (!zyweObrazy.TryGetValue(h, out var b)) zyweObrazy[h] = b = new WriteableBitmap(BokZ, BokZ, 96, 96, PixelFormats.Bgr32, null); b.WritePixels(new Int32Rect(0, 0, BokZ, BokZ), p, BokZ * 4, 0); }
+
+        // przeglądarki przestają rysować okno zasłonięte w całości; okno z wyciętym jednym punktem w rogu niczego dla nich nie zasłania
+        void Odslon(bool tak)
+        {
+            if (!tak && !odsloniete) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; if (!tak) { wycinek = 0; SetWindowRgn(h, IntPtr.Zero, true); return; }
+            if (!GetWindowRect(h, out var r) || r.W < 2 || r.H < 2 || wycinek == r.W * 100000 + r.H) return; wycinek = r.W * 100000 + r.H; var a = CreateRectRgn(0, 0, r.W, r.H); var b = CreateRectRgn(0, r.H - 1, 1, r.H); CombineRgn(a, a, b, 4); DeleteObject(b); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a);   // po udanym ustawieniu wycinek należy do Windows
+        }
+        // program wrócił na wierzch, zamknął się albo naprawdę się zminimalizował - to już nie satelita na żywo
+        void UaktualnijZywe()
+        {
+            if (naZywo.Count == 0) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; foreach (var h in naZywo.Where(h => h == b || !Win.Widoczne(h)).ToList()) { if (Win.Zwiniete(h) && zyweObrazy.TryGetValue(h, out var o)) { var k = new WriteableBitmap(o); k.Freeze(); pamiecOkien[h] = k; } Koniec(h); }
+            if (naZywo.Count == 0) Odslon(false);
+        }
+        void Koniec(IntPtr h) { naZywo.Remove(h); odlozone.Remove(h); zyweObrazy.Remove(h); }
+        // kule, które w tej chwili pokazują film; reszta czasu wątek śpi
+        void OdswiezZywe()
+        {
+            UaktualnijZywe(); var l = new HashSet<IntPtr>(); foreach (var k in pole.Children.OfType<Kolo>())
+            {
+                if (k.H == IntPtr.Zero && k.R == null) continue; var h = naZywo.Count == 0 ? IntPtr.Zero : k.H != IntPtr.Zero ? naZywo.Contains(k.H) ? k.H : IntPtr.Zero : Dziala(k.R) ? dziala[k.R.Cel].FirstOrDefault(naZywo.Contains) : IntPtr.Zero;
+                WriteableBitmap o = null; if (h != IntPtr.Zero && !zyweObrazy.TryGetValue(h, out o)) continue; if (k.R != null) k.Film(o); if (o == null || k.H != IntPtr.Zero && k.Podglad == null && w.T != Typ.Otwarte) continue; if (k.H != IntPtr.Zero && w.T == Typ.Otwarte) Naloz(k, o); l.Add(h);
+            }
+            zyweTeraz = !IsActive || WindowState == WindowState.Minimized ? new IntPtr[0] : l.ToArray(); if (zyweTeraz.Length == 0) return;
+            if (zywe == null) { zywe = new Thread(Klatki) { IsBackground = true, Name = "Velivo-na-zywo", Priority = ThreadPriority.BelowNormal }; zywe.Start(); } zyweStart.Set();
+        }
+        // film stoi od dłuższej chwili: kula wraca do ikony; odłożony na orbitę zostaje satelitą
+        void Stanal(IntPtr h) { if (odlozone.Contains(h) || !naZywo.Contains(h)) return; Koniec(h); OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }
+        void Klatki()
+        {
+            var ost = new Dictionary<IntPtr, (int[] p, int stoi, long kiedy)>(); var z = Stopwatch.StartNew();
+            while (!Dispatcher.HasShutdownStarted)
+            {
+                var l = zyweTeraz; if (l.Length == 0) { ost.Clear(); zyweStart.WaitOne(2000); continue; } long t0 = z.ElapsedMilliseconds; bool cos = false;
+                foreach (var h in l)
+                {
+                    ost.TryGetValue(h, out var o); if (o.stoi > 30 && z.ElapsedMilliseconds - o.kiedy < 1000) continue; int[] p = null; try { p = Podglad.Zlap(h, BokZ); } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
+                    bool nowy = p != null && (o.p == null || Zmiana(o.p, p) > 0.0005); ost[h] = (p ?? o.p, nowy ? 0 : o.stoi + 1, z.ElapsedMilliseconds); if (!nowy) { if (o.stoi == 50) Dispatcher.BeginInvoke(new Action(() => Stanal(h))); continue; } cos = true;
+                    var op = Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() => { if (naZywo.Contains(h)) Namaluj(h, p); })); op.Wait(TimeSpan.FromMilliseconds(300));   // najpierw narysowana ta klatka, potem następna - nic się nie zbiera
+                }
+                long trwa = z.ElapsedMilliseconds - t0; Thread.Sleep((int)Math.Max(cos ? 66 - trwa : 100, Math.Min(1000, trwa * 3)));   // najwyżej 15 klatek na sekundę i najwyżej czwarta część jednego rdzenia
+            }
+        }
+        void Dzwiek1(IntPtr h, bool wycisz) { var prog = Win.Program(h); var t = Win.Tytul(h); ThreadPool.QueueUserWorkItem(_ => { bool ok = false; try { ok = GlosProgramu.Wycisz(prog, wycisz); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk programu"); } Dispatcher.BeginInvoke(new Action(() => Powiedz(ok ? Velivo.Jezyk.Tr(wycisz ? "Wyciszone: " : "Znowu słychać: ") + t : Velivo.Jezyk.Tr("Ten program teraz nic nie gra")))); }); }
+    }
+}

@@ -20,8 +20,8 @@ namespace VelivoOrbit
         // Windows nie daje obrazu okna, które jest już zwinięte, więc pamiętamy ostatni sprzed zwinięcia; zamknięte programy znikają z pamięci
         readonly Dictionary<IntPtr, ImageSource> pamiecOkien = new Dictionary<IntPtr, ImageSource>(); bool lapieOkna; DispatcherTimer zdjeciaOkien;
 
-        internal List<(IntPtr h, string prog)> Zwiniete() => OtwarteTutaj().Where(x => Win.Zwiniete(x.h)).ToList();
-        static string SpisZ(List<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h.ToString()));
+        internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteTutaj(); UaktualnijZywe(); return l.Where(x => naZywo.Contains(x.h) || Win.Zwiniete(x.h)).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
+        string SpisZ(List<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h + (naZywo.Contains(x.h) ? "*" : "")));
 
         // ---------- ostatni obraz programu ----------
         void PamietajOkna(bool program)
@@ -36,37 +36,31 @@ namespace VelivoOrbit
             ThreadPool.QueueUserWorkItem(_ => { try { foreach (var h in co) { var p = Podglad.Zlap(h, 220); if (p != null) { var o = Podglad.Obraz(p, 220); Dispatcher.BeginInvoke(new Action(() => pamiecOkien[h] = o)); } } } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } finally { lapieOkna = false; } });
         }
 
-        // przycisk w oprawie: najpierw obraz okna (potem Windows już go nie da), potem na orbitę; z pary zostaje drugi program
-        internal void NaOrbite(IntPtr h)
-        {
-            Dzwiek.Graj("powrot"); ThreadPool.QueueUserWorkItem(_ =>
-            {
-                ImageSource o = null; try { var p = Podglad.Zlap(h, 220); if (p != null) o = Podglad.Obraz(p, 220); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); }
-                Dispatcher.BeginInvoke(new Action(() => { if (o != null) pamiecOkien[h] = o; var drugi = przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (drugi == IntPtr.Zero) DoKregow(); Win.Zwin(h); if (drugi != IntPtr.Zero) IdzDo(drugi); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; int ile = 0; t.Tick += (s, e) => { if (Win.Zwiniete(h) || ++ile > 7) t.Stop(); PokazZwiniete(false); }; t.Start(); }));
-            });
-        }
-
         // ---------- rysowanie ----------
         // po narysowaniu głównego ekranu i co chwilę, gdy jest na wierzchu; bez zmian nic nie robi
         void PokazZwiniete(bool odNowa)
         {
-            if (w.T != Typ.Srodek || tarczaZ == null) return; var l = Zwiniete(); var n = SpisZ(l) + "#" + U.Zminimalizowane; if (!odNowa && n == zwiniete) return; bool nowe = n != zwiniete; zwiniete = n;
-            SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) return;
+            if (w.T != Typ.Srodek || tarczaZ == null) { OdswiezZywe(); return; } var l = Zwiniete(); var n = SpisZ(l) + "#" + U.Zminimalizowane; if (!odNowa && n == zwiniete) return; bool nowe = n != zwiniete; zwiniete = n;
+            SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) { OdswiezZywe(); return; }
             if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); return; }
-            bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d; var p = ikony ? Przerwy(l.Count, out d) : Wolne(l.Count, 100, 54, out d); if (p.Count == 0) return;   // bardzo wąskie okno: zostają na pasku i w „Otwarte”
+            bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d = 0; int filmy = 0; var zajete = new List<(Point p, double r)>();
+            if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (Anim && nowe) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
+            var p = l.Count == 0 ? new List<Point>() : Wolne2(l.Count); if (p.Count == 0) { OdswiezZywe(); return; }   // bardzo wąskie okno: zostają na pasku i w „Otwarte”
+            List<Point> Wolne2(int ile) => ikony ? Przerwy(ile, out d) : Wolne(ile, 100, 54, out d, zajete);
             for (int i = 0; i < p.Count; i++)
             {
                 if (i == p.Count - 1 && l.Count > p.Count) { var r = new Kolo(d, Kolo.TloMenu, Kolo.Linia) { Klucz = ZnakZ + "+", ToolTip = Listwa.Dymek(Tr("Pozostałe zminimalizowane")) }; r.Sam("+" + (l.Count - i), Math.Max(13, d * 0.26)); r.Click += (s, e) => Otwarte(); r.Postaw(pole, p[i]); break; }
                 var k = Satelita(l[i], d, ikony); k.Postaw(pole, p[i]); if (Anim && nowe) k.Wplyn(srodekTarczy, false, i * 30);
             }
+            OdswiezZywe();
         }
         Kolo Satelita((IntPtr h, string prog) x, double d, bool ikona)
         {
-            var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia, 1.5) { Klucz = ZnakZ + x.h, H = x.h }; var g = new Grid { Width = d, Height = d }; pamiecOkien.TryGetValue(x.h, out var obraz); if (ikona) obraz = null;
+            var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia, 1.5) { Klucz = ZnakZ + x.h, H = x.h }; var g = new Grid { Width = d, Height = d }; pamiecOkien.TryGetValue(x.h, out var obraz); if (naZywo.Contains(x.h) && zyweObrazy.TryGetValue(x.h, out var film)) obraz = film; if (ikona) obraz = null;
             var znak = new Image { Width = d * (obraz == null ? 0.56 : 0.36), Height = d * (obraz == null ? 0.56 : 0.36), IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(znak, BitmapScalingMode.HighQuality); znak.Source = IkonaProgramu(x.prog, i => znak.Source = i);
             if (obraz != null)
             {
-                g.Children.Add(new Ellipse { Margin = new Thickness(1.5), Fill = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill } }); foreach (var s in new[] { "KulaBrzeg", "KulaPolysk" }) { var e = new Ellipse { IsHitTestVisible = false, Opacity = s == "KulaPolysk" ? 0.55 : 1 }; Z(e, Shape.FillProperty, s); g.Children.Add(e); }
+                k.Podglad = new Ellipse { Margin = new Thickness(1.5), Fill = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill } }; g.Children.Add(k.Podglad); foreach (var s in new[] { "KulaBrzeg", "KulaPolysk" }) { var e = new Ellipse { IsHitTestVisible = false, Opacity = s == "KulaPolysk" ? 0.55 : 1 }; Z(e, Shape.FillProperty, s); g.Children.Add(e); }
                 znak.HorizontalAlignment = HorizontalAlignment.Right; znak.VerticalAlignment = VerticalAlignment.Bottom; znak.Margin = new Thickness(0, 0, -d * 0.02, -d * 0.02);
             }
             g.Children.Add(znak); k.Content = g; var t = Win.Tytul(x.h); System.Windows.Automation.AutomationProperties.SetName(k, t); Podlacz(k, () => IdzDo(x.h)); k.ToolTip = null;
@@ -103,14 +97,15 @@ namespace VelivoOrbit
                 double a = 2 * Math.PI * i / n - Math.PI / 2; Kolo k; if (i == n - 1 && l.Count > n) { k = new Kolo(d, Kolo.TloMenu, Kolo.Linia) { Klucz = ZnakZ + "+" }; k.Sam("+" + (l.Count - i), 22); k.Click += (s, e) => Otwarte(); } else k = Satelita(l[i], d, false);
                 Panel.SetZIndex(k, 45); k.Postaw(pole, new Point(c.X + r * Math.Cos(a), c.Y + r * Math.Sin(a))); if (Anim) k.Wplyn(stacja.Srodek, false, i * 18); rozwiniete.Add(k);
             }
+            OdswiezZywe();
         }
-        void SchowajRozwiniete() { if (rozwiniete.Count == 0) return; SchowajPrzyOknie(null); PodpisZ(null); foreach (var k in rozwiniete) pole.Children.Remove(k); rozwiniete.Clear(); }
+        void SchowajRozwiniete() { if (rozwiniete.Count == 0) return; SchowajPrzyOknie(null); PodpisZ(null); foreach (var k in rozwiniete) pole.Children.Remove(k); rozwiniete.Clear(); OdswiezZywe(); }
 
         // ---------- wolne miejsca ----------
         // między środkiem a planetami, po bokach: na zmianę z lewej i z prawej, od środka wysokości w górę i w dół; kule tak duże, jak się da, żeby zmieściły się wszystkie
-        List<Point> Wolne(int ile, double naj, double min, out double d)
+        List<Point> Wolne(int ile, double naj, double min, out double d, List<(Point p, double r)> zajete = null)
         {
-            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null).Select(k => (k.Srodek, r: k.D / 2)).ToList();
+            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null).Select(k => (k.Srodek, r: k.D / 2)).ToList(); if (zajete != null) wokol.AddRange(zajete.Select(x => (x.p, x.r)));
             for (d = naj; ; d -= 4)
             {
                 l = new List<Point>(); double r = d / 2; bool byl = true;

@@ -87,7 +87,7 @@ namespace VelivoOrbit
         {
             if (podglad == null) { podglad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; podglad.Tick += Dziennik.Pewnie(Podgladaj); }
             if (w.T != Typ.Otwarte || !IsActive) { podglad.Stop(); obrazy.Clear(); return; } podglad.Start(); if (ciagniete != null || nakladka.Visibility == Visibility.Visible) return;
-            if (Spis(OtwarteTutaj()) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero).Select(k => k.H).ToList();
+            if (Spis(OtwarteTutaj()) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && !naZywo.Contains(k.H)).Select(k => k.H).ToList();
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try { foreach (var h in l) { var p = Podglad.Zlap(h); if (p != null) Dispatcher.BeginInvoke(new Action(() => { if (w.T != Typ.Otwarte) return; var o = obrazy[h] = Podglad.Obraz(p); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.H == h)) Naloz(k, o); })); } }

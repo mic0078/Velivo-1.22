@@ -39,6 +39,8 @@ namespace VelivoOrbit
         [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IPolityka { void A0(); void A1(); void A2(); void A3(); void A4(); void A5(); void A6(); void A7(); void A8(); void A9(); [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int rola); }
 
+        // ten sam składnik dźwięku na każdym czynnym wyjściu (program może grać na słuchawkach, gdy reszta gra na głośnikach)
+        internal static List<object> NaWyjsciach(Guid co) { var l = new List<object>(); if (((ILista)new Lista()).EnumAudioEndpoints(0, 1, out var z) != 0 || z == null || z.GetCount(out var n) != 0) return l; for (uint i = 0; i < n; i++) { var g = co; if (z.Item(i, out var u) == 0 && u.Activate(ref g, 23, IntPtr.Zero, out var o) == 0 && o != null) l.Add(o); } return l; }
         static IUrz Wyjscie() => ((ILista)new Lista()).GetDefaultAudioEndpoint(0, 1, out var u) == 0 ? u : null;
         static IGlos Glos() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IGlos).GUID; return u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? (IGlos)o : null; }
         static string Nazwa(IUrz u) { if (u.OpenPropertyStore(0, out var w) != 0) return null; var k = new Klucz { F = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), P = 14 }; if (w.GetValue(ref k, out var v) != 0) return null; try { return v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null; } finally { PropVariantClear(ref v); } }

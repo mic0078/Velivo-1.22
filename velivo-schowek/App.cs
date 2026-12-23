@@ -49,9 +49,10 @@ namespace VelivoSchowek
                 {   // 🖱 Eksplorator: „wyślij do wspólnego folderu” - kopiuje sam (działający program zobaczy nowy plik)
                     var app0 = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; app0.Startup += (s, e) => Okno.Wyslij(args[1]); app0.Run(); return;
                 }
-                if (!first) { try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoSchowek.Pokaz")) ev.Set(); } catch (Exception) { } return; }
+                bool zWindows = args.Contains("--zasobnik") || Velivo.StartZWindows.ZAutostartu();   // ze sklepu: start z Windows (zadanie pakietu) jak z wpisu Run
+                if (!first) { if (!zWindows) try { using (var ev = EventWaitHandle.OpenExisting(@"Local\VelivoSchowek.Pokaz")) ev.Set(); } catch (Exception) { } return; }   // drugi start z Windows (np. wersja ze sklepu i z instalatora) nie otwiera okna
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var o = new Okno(args.Contains("--cicho") || (args.Contains("--zasobnik") || Velivo.StartZWindows.ZAutostartu()) && Velivo.StartZWindows.Zminimalizowany("VelivoSchowek")); app.Startup += (s, e) => o.Start(); app.Run();   // ze sklepu: start z Windows (zadanie pakietu) jak z wpisu Run
+                var o = new Okno(args.Contains("--cicho") || zWindows && Velivo.StartZWindows.Zminimalizowany("VelivoSchowek")); app.Startup += (s, e) => o.Start(); app.Run();
             }
         }
         // 🛡 zapora Windows: ten program przyjmuje połączenia od moich komputerów (jedno „Tak” przy instalacji)

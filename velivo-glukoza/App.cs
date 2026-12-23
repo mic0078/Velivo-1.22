@@ -20,12 +20,13 @@ namespace VelivoGlukoza
         static void Main(string[] args)
         {
             using var one = new System.Threading.Mutex(true, @"Local\VelivoGlukoza", out bool first);
-            if (!first) { try { using var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\VelivoGlukoza.Pokaz"); ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie - pokaż okno działającego
+            bool zWindows = Array.Exists(args, a => a == "--autostart") || Velivo.StartZWindows.ZAutostartu();   // ze sklepu: start z Windows przez zadanie pakietu
+            if (!first) { if (!zWindows) try { using var ev = System.Threading.EventWaitHandle.OpenExisting(@"Local\VelivoGlukoza.Pokaz"); ev.Set(); } catch (Exception) { } return; }   // drugie uruchomienie - pokaż okno działającego; drugi start z Windows (np. wersja ze sklepu i z instalatora) nie otwiera okna
             Dane.Wczytaj();
             Velivo.Jezyk.EnG = Dane.Get("jezyk") == "en" || (Dane.Get("jezyk") == null && Velivo.Jezyk.En);
             var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (s, e) => { Dane.Log("błąd: " + e.Exception); e.Handled = true; };
-            app.Startup += (s, e) => app.Start((Array.Exists(args, a => a == "--autostart") || Velivo.StartZWindows.ZAutostartu()) && Velivo.StartZWindows.Zminimalizowany("VelivoGlukoza"));   // ze sklepu: start z Windows przez zadanie pakietu
+            app.Startup += (s, e) => app.Start(zWindows && Velivo.StartZWindows.Zminimalizowany("VelivoGlukoza"));
             app.Run();
         }
 

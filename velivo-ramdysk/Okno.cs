@@ -179,7 +179,8 @@ namespace VelivoRamDysk
                 var d = new Microsoft.Win32.OpenFileDialog { Title = Tr("Wskaż plik .exe gry"), Filter = Tr("Programy") + "|*.exe" }; if (d.ShowDialog(win) != true) return; var exe = d.FileName; var lit = ram.Litera; string wynik = null;
                 var blad = await Task.Run(() => shadery.ProbaStart(exe, wRam, lit, out wynik)); shZnak = null; SprawdzShadery(true);
                 if (blad != null) { Komunikat(Tr("Próba: budowanie shaderów"), blad); return; }
-                var drugi = Shadery.ZapiszWynik(wynik, wRam); foreach (var w in wynik.Split('\n')) Dziennik(w, Waga.Info); Komunikat(Tr("Próba: budowanie shaderów"), wynik + "\n\n" + (drugi != null ? Tr("Poprzednio:") + "\n" + drugi : wRam ? Tr("Teraz zrób to samo na dysku, żeby porównać.") : Tr("Teraz zrób to samo w RAM, żeby porównać.")));
+                foreach (var w in wynik.Split('\n')) Dziennik(w, Waga.Info); if (!Shadery.Zmierzone(wynik)) { Komunikat(Tr("Próba: budowanie shaderów"), wynik); return; }
+                var drugi = Shadery.ZapiszWynik(wynik, wRam); Komunikat(Tr("Próba: budowanie shaderów"), wynik + "\n\n" + (drugi != null ? Tr("Poprzednio:") + "\n" + drugi : wRam ? Tr("Teraz zrób to samo na dysku, żeby porównać.") : Tr("Teraz zrób to samo w RAM, żeby porównać.")));
             }
             catch (Exception ex) { Dziennik(Tr("Błąd: ") + ex.Message, Waga.Blad); }
         }

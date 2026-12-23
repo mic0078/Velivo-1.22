@@ -71,7 +71,7 @@ namespace VelivoRamDysk
             }
             try
             {
-                Log(Tr("Próba shaderów: ") + Path.GetFileName(exe) + (wRam ? Tr(" – w RAM") : Tr(" – na dysku")), Waga.Info); Stan(Tr("Próba: czekam na grę")); Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) })?.Dispose();
+                var od = DateTime.UtcNow; Log(Tr("Próba shaderów: ") + Path.GetFileName(exe) + (wRam ? Tr(" – w RAM") : Tr(" – na dysku")), Waga.Info); Stan(Tr("Próba: czekam na grę")); Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) })?.Dispose();
                 var pom = new Pomiar(new[] { exe.Substring(0, 2), l[0].Wlasciwy.Substring(0, 2) }); var zegar = Stopwatch.StartNew(); double start = -1, ostatnio = 0; long byl = 0, najpierw = 0; var probki = new List<(double t, long razem, double cpu, double dysk)>();
                 while (!probaStop)
                 {
@@ -79,7 +79,7 @@ namespace VelivoRamDysk
                     long razem = 0; foreach (var z in l) FileX.Walk(z.Tymczasowy, -1, f => { try { razem += f.Length; } catch (IOException) { } }, null); if (probki.Count == 0) najpierw = razem; pom.Czytaj(out var cpu, out var dysk); probki.Add((t - start, razem, cpu, dysk));
                     if (razem / (1 << 20) != byl / (1 << 20)) { byl = razem; Stan(Tr("Próba trwa, nowe shadery: ") + K.Mb(razem)); }
                 }
-                if (start < 0) return Tr("Próba przerwana. Wszystko wróciło na miejsce."); wynik = Raport(Path.GetFileName(folder.Length > 3 ? folder : exe), wRam, probki, pom.Ile > 0); return null;
+                if (start < 0) return Tr("Próba przerwana. Wszystko wróciło na miejsce."); wynik = Raport(Path.GetFileName(folder.Length > 3 ? folder : exe), wRam, probki, pom.Ile > 0, () => { Stan(Tr("Próba: sprawdzam, gdzie gra pisała")); return GdziePisala(folder, od, l.Select(z => z.Tymczasowy).ToList()); }); return null;
             }
             catch (Exception ex) { return ex.Message; }
             finally { Stan(Tr("Próba: przenoszę nowe shadery na miejsce")); lock (zamek) { try { CofnijProbe(true); } catch (Exception ex) { Log(ex.Message, Waga.Blad); } probaTrwa = false; Praca = null; } }
@@ -87,9 +87,9 @@ namespace VelivoRamDysk
         void Stan(string t) { if (Praca == t) return; Praca = t; ekran.Odswiez(); }
 
         // budowanie = sekundy, w których przybywało shaderów (co najmniej 256 KB); koniec = 95 % całości
-        internal static string Raport(string gra, bool wRam, List<(double t, long razem, double cpu, double dysk)> p, bool jestDysk)
+        internal static string Raport(string gra, bool wRam, List<(double t, long razem, double cpu, double dysk)> p, bool jestDysk, Func<List<KeyValuePair<string, long>>> szukaj)
         {
-            if (p.Count == 0) return Tr("Gra działała za krótko, żeby coś zmierzyć."); long calosc = p.Max(x => x.razem); if (calosc < 1 << 20) return Tr("Gra nie zbudowała shaderów w tych folderach. Trzyma je u siebie albo zrobi to dopiero w trakcie gry.");
+            if (p.Count == 0) return Tr("Gra działała za krótko, żeby coś zmierzyć."); long calosc = p.Max(x => x.razem); if (calosc < 1 << 20) { var slady = szukaj(); return gra + (wRam ? Tr(" – w RAM") : Tr(" – na dysku")) + "\n" + Tr("Gra działała: ") + Math.Round(p.Last().t) + " s · " + Tr("nowe shadery sterownika: ") + K.Mb(calosc) + "\n" + (slady.Count == 0 ? Tr("Nie zapisała też nic większego u siebie. Może skończyć budowanie dopiero w trakcie gry.") : Tr("Zapisywała za to tutaj:") + "\n" + string.Join("\n", slady.Select(x => K.Mb(x.Value) + " · " + x.Key))); }
             double koniec = p.First(x => x.razem >= calosc * 0.95).t; var b = new List<(double cpu, double dysk)>(); for (int i = 1; i < p.Count; i++) if (p[i].razem - p[i - 1].razem >= 256 << 10) b.Add((p[i].cpu, p[i].dysk)); if (b.Count == 0) b.Add((p[0].cpu, p[0].dysk));
             double cpu = b.Average(x => x.cpu), dysk = b.Average(x => x.dysk); string L(double x) => Math.Round(x).ToString("0"); var w = gra + (wRam ? Tr(" – w RAM") : Tr(" – na dysku")) + "\n" + Tr("Nowe shadery: ") + K.Mb(calosc) + "\n" + Tr("Gotowe po: ") + L(koniec) + " s\n" + Tr("Podczas budowania procesor: ") + L(cpu) + "%" + (jestDysk ? Tr(", dysk: ") + L(dysk) + "%" : "") + "\n";
             return w + (jestDysk && dysk >= 70 && dysk > cpu ? Tr("Hamował głównie dysk.") : cpu >= 70 ? Tr("Hamował głównie procesor.") : Tr("Ani dysk, ani procesor nie były zajęte do końca."));
@@ -99,6 +99,23 @@ namespace VelivoRamDysk
         {
             var gra = wynik.Split('\n')[0]; string drugi = null; try { var inny = gra.Replace(wRam ? Tr(" – w RAM") : Tr(" – na dysku"), wRam ? Tr(" – na dysku") : Tr(" – w RAM")); if (inny != gra) drugi = (FileX.TryRead(PlikWynikow) ?? "").Split(new[] { "\r\n\r\n" }, StringSplitOptions.RemoveEmptyEntries).LastOrDefault(x => x.Split('\n').Length > 1 && x.Split('\n')[1].Trim() == inny); File.AppendAllText(PlikWynikow, DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\r\n" + wynik.Replace("\n", "\r\n") + "\r\n\r\n"); } catch (Exception) { }
             return drugi == null ? null : string.Join("\n", drugi.Replace("\r", "").Split('\n').Skip(1));
+        }
+
+        internal static bool Zmierzone(string wynik) => wynik.Contains(Tr("Gotowe po: "));
+
+        // gdzie gra pisała: pliki zapisane od jej uruchomienia w folderze gry i w miejscach, w których gry trzymają dane; same nazwy i rozmiary. Szukane tylko, gdy w pamięci shaderów nic nie przybyło
+        static readonly HashSet<string> Obce = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "User Data", "Mozilla", "Opera Software", "Velivo", "Temp", "INetCache", "Windows Defender", "CrashDumps", "Package Cache", "USOShared", "ConnectedDevicesPlatform" };
+        static List<KeyValuePair<string, long>> GdziePisala(string gra, DateTime od, List<string> pomin)
+        {
+            string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); var suma = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); var byly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Idz(DirectoryInfo d, bool folderGry)
+            {
+                if (!byly.Add(d.FullName) || pomin.Contains(d.FullName, StringComparer.OrdinalIgnoreCase)) return; FileSystemInfo[] w; try { w = d.GetFileSystemInfos(); } catch (Exception) { return; }
+                foreach (var x in w) if (x is DirectoryInfo p) { if ((p.Attributes & FileAttributes.ReparsePoint) == 0 && (folderGry || !Obce.Contains(p.Name))) Idz(p, folderGry); } else if (x.LastWriteTimeUtc >= od) { suma.TryGetValue(d.FullName, out var s); suma[d.FullName] = s + ((FileInfo)x).Length; }
+            }
+            if (gra.Length > 3) Idz(new DirectoryInfo(gra), true);
+            foreach (var d in new[] { la, la + "Low", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games") }.Where(Directory.Exists)) Idz(new DirectoryInfo(d), false);
+            return suma.Where(x => x.Value >= 2 << 20).OrderByDescending(x => x.Value).Take(4).ToList();
         }
 
         // zajętość procesora i dysków w procentach od poprzedniego odczytu; bez uprawnień administratora

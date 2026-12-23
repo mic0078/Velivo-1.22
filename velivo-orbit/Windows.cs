@@ -23,6 +23,8 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr r, IntPtr po, string kl, string t);
+        internal static IntPtr Nastepne(IntPtr po, string klasa) => FindWindowEx(IntPtr.Zero, po, klasa, null);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool d, uint pid);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref int n);
@@ -59,7 +61,11 @@ namespace VelivoOrbit
         // plik programu, do którego należy okno; "" = Windows nie pozwala sprawdzić
         internal static string Program(IntPtr h)
         {
-            GetWindowThreadProcessId(h, out var pid); var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";
+            GetWindowThreadProcessId(h, out var pid); return PlikProcesu(pid);
+        }
+        internal static string PlikProcesu(uint pid)
+        {
+            var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";
             try { var s = new StringBuilder(1024); int n = s.Capacity; return QueryFullProcessImageName(p, 0, s, ref n) ? s.ToString() : ""; } finally { CloseHandle(p); }
         }
         [StructLayout(LayoutKind.Sequential)] struct Zasil { internal byte Prad, Flaga, Procent, Rez; internal int Czas, Pelny; }

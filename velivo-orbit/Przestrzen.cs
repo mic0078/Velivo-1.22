@@ -36,7 +36,6 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string kl, string t);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint fl);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref Monitor i);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
@@ -74,7 +73,7 @@ namespace VelivoOrbit
 
         static string Klasa(IntPtr h) { var s = new StringBuilder(128); GetClassName(h, s, 128); return s.ToString(); }
         // prawdziwy pasek Windows na wierzch - ikony przy zegarze innych programów mieszkają tylko w nim; schodzi, gdy użytkownik kliknie w kręgi
-        internal static bool PasekNaWierzch() { var h = FindWindow("Shell_TrayWnd", null); return h != IntPtr.Zero && SetForegroundWindow(h) && SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
+        internal static bool PasekNaWierzch() { var h = WTle.Pasek(); return h != IntPtr.Zero && SetForegroundWindow(h) && SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
         // narzędzie, które na chwilę kładzie się na całym ekranie (wycinanie zrzutu, zakreślacz): nasza oprawa i listwa zostają pod nim. Gry i filmy na pełnym ekranie nie są przezroczyste - to nie one
         static readonly HashSet<string> _zrzuty = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "SnippingTool.exe", "ScreenClippingHost.exe", "ScreenSketch.exe", "ShareX.exe", "Greenshot.exe", "Lightshot.exe", "Flameshot.exe", "PicPick.exe", "Snagit32.exe", "SnagitCapture.exe" };
         static bool Nakladka(IntPtr h)
@@ -93,7 +92,7 @@ namespace VelivoOrbit
         // pasek Windows sam wraca na wierzch - wsuwamy go z powrotem pod naszą listwę; nie wtedy, gdy ktoś właśnie z niego korzysta (menu Start, ikony przy zegarze)
         internal static void PasekPodListwe(IntPtr listwa)
         {
-            if (NakladkaTeraz) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek == IntPtr.Zero || !IsWindowVisible(pasek)) return; if (!Nad(pasek, listwa) || KtosZPaska()) return;
+            if (NakladkaTeraz) return; var pasek = WTle.Pasek(); if (pasek == IntPtr.Zero || !IsWindowVisible(pasek)) return; if (!Nad(pasek, listwa) || KtosZPaska()) return;
             SetWindowPos(pasek, listwa, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj);
         }
         // Orbit zajmuje cały ekran, ale nie jest filmem ani grą: bez tego znaku Windows ucisza wszystkie powiadomienia (poczta, Komunikator, „zapisz zrzut”). Stawiany, zanim okno się pokaże
@@ -103,20 +102,20 @@ namespace VelivoOrbit
         // true = Windows mimo to uważa, że coś zajmuje cały ekran, i ucisza powiadomienia
         internal static bool Uciszone(IntPtr nasze) => GetForegroundWindow() == nasze && SHQueryUserNotificationState(out var s) == 0 && (s == 2 || s == 3);
         // zwykłego okna pasek Windows sam nie ustępuje, więc chowamy go pod kręgi, gdy to one są na wierzchu; gdy ktoś korzysta z paska, na wierzchu jest pasek i nic nie ruszamy
-        internal static void PasekPodKregi(IntPtr nasze) { var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && !KtosZPaska() && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        internal static void PasekPodKregi(IntPtr nasze) { var pasek = WTle.Pasek(); if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && !KtosZPaska() && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         // także pod małe okno nad kręgami (powiadomienie, pytanie, ekran powitalny) i gdy po zamknięciu programu nikt nie jest na wierzchu; przy grze albo filmie na całym ekranie pasek chowa sam Windows
         void PasekPodKregi() { if (Biezacy != IntPtr.Zero || NakladkaTeraz || IsIconic(nasze)) return; var h = GetForegroundWindow(); if (h != nasze && !Pulpit(h) && PelnyEkran(h)) return; PasekPodKregi(nasze); }
         // ktoś właśnie korzysta z paska: menu Start, ikony przy zegarze, jego menu
         static bool KtosZPaska() { var k = Klasa(GetForegroundWindow()); return k == "Shell_TrayWnd" || k == "Windows.UI.Core.CoreWindow" || k.Contains("Xaml") || k == "NotifyIconOverflowWindow" || k == "#32768"; }
         // pasek wraca na swoje miejsce: przy wyjściu z Orbita i w trybie zwykłych okien
-        internal static void PasekOddaj() { var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero) SetWindowPos(pasek, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        internal static void PasekOddaj() { var pasek = WTle.Pasek(); if (pasek != IntPtr.Zero) SetWindowPos(pasek, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         internal static void PasekOddajProgramowi() { var h = GetForegroundWindow(); if (!Pulpit(h) && !NaCalymEkranie(h)) PasekOddaj(); }
         static bool NaCalymEkranie(IntPtr h) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return !IsZoomed(h) && GetWindowRect(h, out var r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B; }
         internal static bool WindowsNaWierzchu() { var h = GetForegroundWindow(); return Pulpit(h) || Klasa(h) == "Shell_TrayWnd"; }
         static bool Pulpit(IntPtr h) { if (h == IntPtr.Zero) return true; var k = Klasa(h); return k == "Progman" || k == "WorkerW"; }
         internal Prostokat Ekran() { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; GetMonitorInfo(MonitorFromWindow(nasze, 2), ref m); return m.Caly; }
         // wysokość paska Windows na dole naszego ekranu (listwa ma go całego zasłonić); 0 = schowany albo przy innej krawędzi
-        internal int PasekWindows() { var h = FindWindow("Shell_TrayWnd", null); var e = Ekran(); return h != IntPtr.Zero && IsWindowVisible(h) && GetWindowRect(h, out var r) && r.B >= e.B && r.T > e.T + e.H / 2 && r.W > e.W / 2 && r.L >= e.L && r.R <= e.R ? e.B - r.T : 0; }
+        internal int PasekWindows() { var h = WTle.Pasek(); var e = Ekran(); return h != IntPtr.Zero && IsWindowVisible(h) && GetWindowRect(h, out var r) && r.B >= e.B && r.T > e.T + e.H / 2 && r.W > e.W / 2 && r.L >= e.L && r.R <= e.R ? e.B - r.T : 0; }
 
         // zwykłe okno programu na naszym ekranie, z którym można coś zrobić; pytania programów (bez rozciąganej ramki, z właścicielem) zostają swojej wielkości
         bool Nadaje(IntPtr h)

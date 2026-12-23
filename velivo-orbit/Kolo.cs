@@ -112,7 +112,7 @@ namespace VelivoOrbit
         // rysunek miejsca z Rysunki.cs
         internal static ImageSource Rysunek(string m)
         {
-            if (!Rysunki.Dane.TryGetValue(m, out var l)) return null; var g = new DrawingGroup();
+            if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) return null; var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(82, 125, 236, 210))));
             foreach (var w in l)
             {
@@ -121,8 +121,9 @@ namespace VelivoOrbit
                 if (p != null && c[3] != "") p.DashStyle = new DashStyle(Array.ConvertAll(c[3].Split(' '), x => Liczba(x) / p.Thickness), 0);
                 var k = Geometry.Parse(c[5]).Clone(); if (c[4] != "") k.Transform = new MatrixTransform(Matrix.Parse(c[4])); g.Children.Add(new GeometryDrawing(Br(c[0]), p, k));
             }
-            g.ClipGeometry = new RectangleGeometry(new Rect(82, 100, 236, 235)); var i = new DrawingImage(g); i.Freeze(); return i;
+            g.ClipGeometry = new RectangleGeometry(new Rect(82, 100, 236, 235)); var i = new DrawingImage(g); i.Freeze(); _gotowe[m] = i; return i;
         }
+        static readonly System.Collections.Generic.Dictionary<string, ImageSource> _gotowe = new System.Collections.Generic.Dictionary<string, ImageSource>();   // rysunek składany raz
         static double Liczba(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
     }
 }

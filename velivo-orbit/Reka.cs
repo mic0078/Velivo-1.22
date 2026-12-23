@@ -56,7 +56,7 @@ namespace VelivoOrbit
             string Minuty(int v) => v == 0 ? Tr("nigdy") : v < 60 ? v + " min" : (v / 60.0).ToString("0.#") + Tr(" godz.");
             r.Add((Tr("Zasypia po"), reka.Sen < 0 ? Tr(reka.Gotowy ? "ustaw" : "…") : Minuty(reka.Sen), PanelWindows.T("Zasilanie").Znak, Ziel, reka.Sen > 0, () => Krag(Srodek(), Tr("Po ilu minutach ma zasypiać?"), new[] { 5, 15, 30, 60, 120, 0 }.Select(v => (Minuty(v), (Action)(() => Sterowanie.Zasypianie(v, Skutek(v == 0 ? Tr("Komputer nie będzie sam zasypiał") : Tr("Komputer zaśnie po: ") + Minuty(v), "powersleep"))))).ToList())));
             r.Add((Tr("Powiadomienia"), Tr("pokaż"), "M6,17 V11 A6,6 0 0 1 18,11 V17 L20,19 H4 Z M10,21.5 H14 M12,5 V3", Zol, false, () => Puszczaj("ms-actioncenter:", Tr("Powiadomienia"), false)));
-            r.Add((Tr("Ikony przy zegarze"), Tr("pokaż pasek"), "M3,7 H21 V17 H3 Z M7,12 V12.1 M11,12 V12.1 M15.5,12 H18", Nieb, false, () => { if (!Przestrzen.PasekNaWierzch()) Powiedz(Tr("Nie udało się pokazać paska Windows")); }));
+            r.Add((Tr("Programy w tle"), Tr("pokaż"), TloZnak, Nieb, false, ProgramyWTle));
             for (int i = 0; i < r.Count; i++) { var x = r[i]; var c = szeroko ? new Point(W * (0.5 + (i - 3.5) * Math.Min(0.12, 1.0 / 8.6)), H - k / 2 - 8) : new Point(W * (0.5 + (i % 4 - 1.5) * 0.24), H - k * (1.62 - i / 4 * 1.1) - 6); var q = Dodaj(k, c, x.jest, x.a).Tresc(PanelWindows.Obraz(x.z, x.b), x.t + "\n" + x.s, k * 0.27, Math.Max(11.5, k * 0.095), k * 0.8, 3); q.ToolTip = Listwa.Dymek(x.t + ": " + x.s); if (nowe && Anim) q.Wplyn(g, false, i * 20); }
         }
 

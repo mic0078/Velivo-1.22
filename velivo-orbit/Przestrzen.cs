@@ -93,6 +93,18 @@ namespace VelivoOrbit
             if (NakladkaTeraz) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek == IntPtr.Zero || !IsWindowVisible(pasek)) return; if (!Nad(pasek, listwa)) return; var k = Klasa(GetForegroundWindow()); if (k == "Shell_TrayWnd" || k == "Windows.UI.Core.CoreWindow" || k.Contains("Xaml") || k == "NotifyIconOverflowWindow" || k == "#32768") return;
             SetWindowPos(pasek, listwa, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj);
         }
+        // Orbit zajmuje cały ekran, ale nie jest filmem ani grą: bez tego znaku Windows ucisza wszystkie powiadomienia (poczta, Komunikator, „zapisz zrzut”). Stawiany, zanim okno się pokaże
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string n, IntPtr w);
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+        internal static void ZwykleOkno(IntPtr h) => SetProp(h, "NonRudeHWND", new IntPtr(1));
+        // true = Windows mimo to uważa, że coś zajmuje cały ekran, i ucisza powiadomienia
+        internal static bool Uciszone(IntPtr nasze) => GetForegroundWindow() == nasze && SHQueryUserNotificationState(out var s) == 0 && (s == 2 || s == 3);
+        // zwykłego okna pasek Windows sam nie ustępuje, więc chowamy go pod kręgi, gdy to one są na wierzchu; gdy ktoś korzysta z paska, na wierzchu jest pasek i nic nie ruszamy
+        internal static void PasekPodKregi(IntPtr nasze) { if (GetForegroundWindow() != nasze) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        // pasek wraca na swoje miejsce: przy wyjściu z Orbita i przy programie, który ma zwykłe okno Windows
+        internal static void PasekOddaj() { var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero) SetWindowPos(pasek, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        internal static void PasekOddajProgramowi() { var h = GetForegroundWindow(); if (!Pulpit(h) && !NaCalymEkranie(h)) PasekOddaj(); }
+        static bool NaCalymEkranie(IntPtr h) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return !IsZoomed(h) && GetWindowRect(h, out var r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B; }
         internal static bool WindowsNaWierzchu() { var h = GetForegroundWindow(); return Pulpit(h) || Klasa(h) == "Shell_TrayWnd"; }
         static bool Pulpit(IntPtr h) { if (h == IntPtr.Zero) return true; var k = Klasa(h); return k == "Progman" || k == "WorkerW"; }
         internal Prostokat Ekran() { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; GetMonitorInfo(MonitorFromWindow(nasze, 2), ref m); return m.Caly; }
@@ -118,7 +130,7 @@ namespace VelivoOrbit
             { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") return; }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
             if (Pulpit(h)) { potem.Start(); return; }   // program zamknięty albo „pokaż pulpit” - chwila na następne okno, potem kręgi zamiast pulpitu Windows
             var g = GetAncestor(h, 3); if (g != IntPtr.Zero && g != h && Nadaje(g)) { if (g == Teraz) { Zmiana?.Invoke(); return; } h = g; }   // pytanie programu - na wierzchu jest jego program
-            if (!Nadaje(h)) { if (PelnyEkran(h) || wolne(Win.Program(h))) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; }
+            if (!Nadaje(h)) { bool caly = PelnyEkran(h); if (caly || wolne(Win.Program(h))) { if (!caly) PasekOddaj(); Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; }
             if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }   // film w przeglądarce na cały ekran
             Pokaz(h);
         }

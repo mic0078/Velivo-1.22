@@ -19,19 +19,19 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
 
-        readonly Okno o; readonly Przestrzen p; readonly StackPanel kola = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; readonly TextBlock godzina = Kolo.T("", 17), bateria = Kolo.T("", 11.5, FontWeights.Normal, Kolo.Szary); readonly Button czas; readonly StackPanel prawa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        readonly Okno o; readonly Przestrzen p; readonly StackPanel kola = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; readonly TextBlock godzina = Kolo.T("", 17); readonly Button czas; readonly Kacik kacik; readonly StackPanel prawa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, ImageSource> ikony = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase); readonly Oprawa oprawa, pytanie; IntPtr ja; double skala = 1; int wysPx; string stan = "";
         internal const double Wys = 62; internal double Skala => skala;
 
         internal Listwa(Okno o, Przestrzen p)
         {
-            this.o = o; this.p = p; oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
+            this.o = o; this.p = p; kacik = new Kacik(44, t => { o.DoKregow(); o.OtworzTemat(t); }); oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
             var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var dom = Okno.Przycisk(Tr("Kręgi"), 16, o.DoKregow, true); dom.Height = 44; dom.VerticalAlignment = VerticalAlignment.Center; dom.ToolTip = Dymek(Tr("Wraca na początek. Nic się nie zamyka")); g.Children.Add(dom); dom.Click += (s, e) => { if (o.U.ZnaPowrot) return; o.U.ZnaPowrot = true; o.U.Zapisz(); dom.BeginAnimation(OpacityProperty, null); };
             if (!o.U.ZnaPowrot && o.Anim) dom.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });   // spokojnie pulsuje, dopóki ktoś raz nie wróci
             Grid.SetColumn(kola, 1); kola.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(kola); Grid.SetColumn(prawa, 2); g.Children.Add(prawa);
-            Content = new Border { BorderBrush = Kolo.Linia, BorderThickness = new Thickness(0, 1, 0, 0), Child = g }; czas = Okno.Przycisk("", 17, () => { o.DoKregow(); o.Kalendarz(DateTime.Today); }, false); var cz = new StackPanel(); cz.Children.Add(godzina); cz.Children.Add(bateria); bateria.Margin = new Thickness(0, -3, 0, 0); czas.Content = cz; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = Brushes.Transparent; czas.Background = Brushes.Transparent; czas.ToolTip = Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
-            SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
+            Content = new Border { BorderBrush = Kolo.Linia, BorderThickness = new Thickness(0, 1, 0, 0), Child = g }; czas = Okno.Przycisk("", 17, () => { o.DoKregow(); o.Kalendarz(DateTime.Today); }, false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = Brushes.Transparent; czas.Background = Brushes.Transparent; czas.ToolTip = Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
+            SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
             p.Tyk += Pasek; zegar.Tick += (s, e) => { if (Przestrzen.NakladkaTeraz) return; p.Pilnuj(); if (IsVisible) { Opraw(); Obejrzyj(); } Odswiez(); };
         }
         // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać
@@ -65,12 +65,12 @@ namespace VelivoOrbit
         readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // koła ulubionych, które teraz nie działają
         void Odswiez()
         {
-            var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; var bt = Win.Bateria(); if (bateria.Text != bt || bt == "" && bateria.Visibility == Visibility.Visible) { bateria.Text = bt; bateria.Visibility = bt == "" ? Visibility.Collapsed : Visibility.Visible; } if (p.FilmNaCalymEkranie) { Pokaz(false); return; }
+            var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; kacik.Odswiez(); if (p.FilmNaCalymEkranie) { Pokaz(false); return; }
             var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
             string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + p.Teraz + p.Para + p.Czeka; if (nowy == stan) return; stan = nowy;
-            double d = 46; int ile = Math.Max(1, (int)((Width - 480) / (d + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == p.Teraz && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
+            double d = 46; int ile = Math.Max(1, (int)((Width - 490 - kacik.Children.Count * 52) / (d + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == p.Teraz && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
             kola.Children.Clear(); var stareK = new Dictionary<IntPtr, Kolo>(bylo); bylo.Clear();
             foreach (var (h, r) in wpisy)
             {
@@ -86,13 +86,13 @@ namespace VelivoOrbit
             }
             prawa.Children.Clear(); if (p.Teraz != IntPtr.Zero) { D(p.Para && p.WParze(p.Teraz) ? Tr("Tylko ten") : Tr("Obok"), () => { if (p.Para && p.WParze(p.Teraz)) p.Sam(); else { p.CzekajNaDrugi(); o.DoKregow(); o.Powiedz(Tr("Wybierz, co ma stanąć obok")); } }); var h = p.Teraz; D(Tr("Zamknij"), () => Win.Zamknij(new[] { h })); }
             var pr = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; pr.Sama(PanelWindows.Obraz(PanelWindows.T("Dźwięk")), Tr("Pod ręką"), 24); pr.ToolTip = Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); pr.Click += (s, e) => o.PodReka(p.Teraz); pr.MouseWheel += (s, e) => o.GlosniejCiszej(e.Delta > 0 ? 4 : -4); prawa.Children.Add(pr);
-            prawa.Children.Add(czas);
+            prawa.Children.Add(kacik); prawa.Children.Add(czas);
         }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
         internal void Glosnosc(int v) => godzina.Text = v + "%";
         void D(string t, Action a) { var b = Okno.Przycisk(t, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami
         void Pasek() { if (Przestrzen.NakladkaTeraz) return; if (p.Teraz != IntPtr.Zero && p.FilmNaCalymEkranie == IsVisible) Pokaz(true); else if (IsVisible) Przestrzen.PasekPodListwe(ja); }
-        protected override void OnClosed(EventArgs e) { p.Tyk -= Pasek; zegar.Stop(); oprawa.Close(); pytanie.Close(); base.OnClosed(e); }
+        protected override void OnClosed(EventArgs e) { p.Tyk -= Pasek; zegar.Stop(); kacik.Koniec(); oprawa.Close(); pytanie.Close(); base.OnClosed(e); }
     }
 }

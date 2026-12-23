@@ -28,7 +28,7 @@ namespace VelivoOrbit
         internal Oprawa(Okno o, double rog)
         {
             this.o = o; this.rog = rog; Title = "Velivo Orbit – oprawa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = null; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Content = c;
-            SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };
+            SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };
         }
 
         // pole = cała oprawa, otwory = programy (punkty ekranu), skala monitora

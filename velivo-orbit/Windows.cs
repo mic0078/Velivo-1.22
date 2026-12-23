@@ -64,8 +64,8 @@ namespace VelivoOrbit
         }
         [StructLayout(LayoutKind.Sequential)] struct Zasil { internal byte Prad, Flaga, Procent, Rez; internal int Czas, Pelny; }
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Zasil z);
-        // „83%” albo „83% ładuje się”; "" = komputer bez baterii
-        internal static string Bateria() => GetSystemPowerStatus(out var z) && z.Flaga != 255 && (z.Flaga & 128) == 0 && z.Procent <= 100 ? z.Procent + "%" + (z.Prad == 1 && z.Procent < 100 ? " " + Tr("ładuje się") : "") : "";
+        // ile procent baterii i czy jest prąd; −1 = komputer bez baterii
+        internal static (int procent, bool prad) Prad() => GetSystemPowerStatus(out var z) && z.Flaga != 255 && (z.Flaga & 128) == 0 && z.Procent <= 100 ? (z.Procent, z.Prad == 1) : (-1, false);
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);

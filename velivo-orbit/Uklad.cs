@@ -23,6 +23,9 @@ namespace VelivoOrbit
         public int Powitanie { get; set; }   // 0 planety, 1 wschód, 2 dźwięk, 3 bez
         public int Efekt { get; set; } = VelivoOrbit.Efekt.Iskra;   // co dzieje się dookoła planety pod kursorem
         public int Zminimalizowane { get; set; }   // 0 satelity, 1 stacja kosmiczna, 2 między planetami
+        public int Duzo { get; set; } = 2;   // gdy rzeczy jest dużo: 0 planety liter, 1 karuzela, 2 najczęstsze i lista A–Z
+        public Dictionary<string, int> Uklady { get; set; } = new Dictionary<string, int>();   // układ wybrany osobno dla planety (m:), folderu (f:) albo grupy pulpitu (p:)
+        public int SortDuzo { get; set; } = 2;   // sortowanie w tych widokach, domyślnie nazwa
         public int Foldery { get; set; }   // wygląd folderów: 0 teczka na orbicie, 1 planeta w teczce, 2 kula-teczka
         public int Kosz { get; set; } = 1;   // wygląd kosza: 0 czarna dziura, 1 kosz na orbicie, 2 kosz z czarną dziurą
         public int Dzwieki { get; set; } = 2;   // 0 wyłączone, 1 cicho, 2 średnio, 3 głośno
@@ -40,7 +43,7 @@ namespace VelivoOrbit
         internal void DoKolka(Rzecz r, string m) { if (!Kolka[m].Contains(r.Id)) Kolka[m].Add(r.Id); Skroty.Remove(r.Id); }
         internal void ZKolka(Rzecz r, string m) { Kolka[m].Remove(r.Id); if (!WSkrotach(r)) Skroty.Add(r.Id); }   // wraca luzem do „Moich skrótów”
         internal void ZUlubionych(Rzecz r) { foreach (var k in Kolka.Values) k.Remove(r.Id); Skroty.Remove(r.Id); if (Miejsca.TryGetValue(r.Id, out var m) && m == "skroty") Miejsca.Remove(r.Id); }
-        internal void UsunKolko(string m, IEnumerable<Rzecz> l) { foreach (var r in l.Where(r => Kolka[m].Contains(r.Id)).ToList()) ZKolka(r, m); Kolka.Remove(m); KolejKolek.Remove(m); NaGlownym.Remove(m); Kolejnosc.Remove(m); Nazwy.Remove(m); }
+        internal void UsunKolko(string m, IEnumerable<Rzecz> l) { foreach (var r in l.Where(r => Kolka[m].Contains(r.Id)).ToList()) ZKolka(r, m); Kolka.Remove(m); KolejKolek.Remove(m); NaGlownym.Remove(m); Kolejnosc.Remove(m); Nazwy.Remove(m); Uklady.Remove("m:" + m); }
         public bool Wczoraj { get; set; } = true;   // po włączeniu komputera proponuje otworzyć to, co było ostatnio
         public List<string> Pulpity { get; set; } = new List<string>();   // nazwy pulpitów; pusto = jest jeden
         public List<string> Listwa { get; set; }   // ulubione na listwie pod programem; null = jeszcze nie ułożone (pierwszy odczyt bierze przypięte na pasku zadań)
@@ -58,7 +61,7 @@ namespace VelivoOrbit
         internal static Uklad Wczytaj()
         {
             if (!File.Exists(Plik)) return new Uklad();
-            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Stoi = u.Stoi ?? new Dictionary<string, int>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); u.Zminimalizowane = Math.Max(0, Math.Min(2, u.Zminimalizowane)); return u; } }
+            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Uklady = u.Uklady ?? new Dictionary<string, int>(); u.Duzo = Math.Max(0, Math.Min(3, u.Duzo)); u.Stoi = u.Stoi ?? new Dictionary<string, int>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); u.Zminimalizowane = Math.Max(0, Math.Min(2, u.Zminimalizowane)); return u; } }
             catch (Exception ex) { Dziennik.Blad(ex, "uklad.json"); try { File.Copy(Plik, Plik + ".zly", true); } catch (IOException) { } }
             return new Uklad();
         }
@@ -82,7 +85,7 @@ namespace VelivoOrbit
             return w.Where(k => Kolko(k) ? NaGlownym.Contains(k) : !Ukryte.Contains(k) && (pelne.Contains(k) || k == "programy" || k == "skroty" || k == "pliki" || k == "dyski" || k == "komputer" || k.StartsWith("w:", StringComparison.Ordinal))).ToList();
         }
         internal string Nowy(string nazwa) { int i = 1; while (Nazwy.ContainsKey("w:" + i)) i++; Nazwy["w:" + i] = nazwa; return "w:" + i; }
-        internal void UsunKrag(string k) { Nazwy.Remove(k); Kolejnosc.Remove(k); Ukryte.Remove(k); foreach (var r in Miejsca.Where(x => x.Value == k).Select(x => x.Key).ToList()) Miejsca.Remove(r); }
+        internal void UsunKrag(string k) { Nazwy.Remove(k); Uklady.Remove("m:" + k); Kolejnosc.Remove(k); Ukryte.Remove(k); foreach (var r in Miejsca.Where(x => x.Value == k).Select(x => x.Key).ToList()) Miejsca.Remove(r); }
 
         internal void Zamien(IEnumerable<Rzecz> l, string a, string b, bool glowny) { if (!glowny) { int x = KolejKolek.IndexOf(a), y = KolejKolek.IndexOf(b); if (x >= 0 && y >= 0) { KolejKolek[x] = b; KolejKolek[y] = a; } return; } var k = Kregi(l); int i = k.IndexOf(a), j = k.IndexOf(b); if (i < 0 || j < 0) return; k[i] = b; k[j] = a; Kolejnosc = k.Concat(Ukryte).ToList(); }
         internal string Miejsce(Rzecz r) => Miejsca.TryGetValue(r.Id, out var m) ? m : r.Dom;

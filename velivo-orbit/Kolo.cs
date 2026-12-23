@@ -97,6 +97,8 @@ namespace VelivoOrbit
         internal Kolo Sam(string t, double pismo) { pismo = Miesci(t, pismo, D * 0.84); var x = T(t, pismo); x.MaxWidth = D * 0.88; Content = x; return this; }
 
         internal void Postaw(Canvas c, Point p) { Srodek = p; Canvas.SetLeft(this, p.X - D / 2); Canvas.SetTop(this, p.Y - D / 2); c.Children.Add(this); }
+        // to samo koło miało przed chwilą inną wielkość: zmienia ją płynnie
+        internal void Rosnij(double od) { var a = new DoubleAnimation(od, 1, TimeSpan.FromMilliseconds(360)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop }; _s.BeginAnimation(ScaleTransform.ScaleXProperty, a); _s.BeginAnimation(ScaleTransform.ScaleYProperty, a); }
         // skad = poprzednie miejsce tego samego koła (płynie) albo punkt, z którego się rozwija
         internal void Wplyn(Point skad, bool znane, int opoznienie)
         {
@@ -121,7 +123,7 @@ namespace VelivoOrbit
         // rysunek miejsca z Rysunki.cs
         internal static ImageSource Rysunek(string m)
         {
-            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) return null; var g = new DrawingGroup();
+            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) { if (m.Length < 2 || !Rysunki.Dane.TryGetValue(m.Substring(0, m.Length - 1), out var pod) || !Rysunki.Dane.TryGetValue(m.Substring(m.Length - 1), out var znaczek)) return null; l = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(pod, znaczek)); } var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(82, 125, 236, 210))));
             foreach (var w in l)
             {

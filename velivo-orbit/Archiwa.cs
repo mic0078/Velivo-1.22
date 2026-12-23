@@ -107,7 +107,7 @@ namespace VelivoOrbit
             var l = new List<(string, Action)> { (Tr("Tutaj, obok"), () => Rozpakuj(r, Path.GetDirectoryName(r.Otworz), null)) }; var rys = new List<string> { "pliki" };
             void D(string m) { l.Add((U.Nazwa(m), () => Rozpakuj(r, Path.GetDirectoryName(r.Otworz), m))); rys.Add(RysunekDla(m)); }
             foreach (var m in U.Kregi(Wszystko).Where(m => m != "programy" && m != "dyski" && m != "komputer" && m != "pliki").Concat(U.KolejKolek).Distinct().Take(14)) D(m);
-            l.Add((Tr("Nowy księżyc"), () => Wpisz(Tr("Nazwa księżyca"), "", n => { var m = U.NoweKolko(n); Zapisz(); Rozpakuj(r, Path.GetDirectoryName(r.Otworz), m); }))); rys.Add("u-nowa");
+            l.Add((Tr("Nowy księżyc"), () => Wpisz(Tr("Nazwa księżyca"), "", n => { var m = U.NoweKolko(n); Zapisz(); Rozpakuj(r, Path.GetDirectoryName(r.Otworz), m); }))); rys.Add("o-ksiezyc+");
             l.Add((Tr("Wybierz folder"), () => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Gdzie rozpakować?"), Kazdy = true, Cel = true, Wybor = f => { if (!f.Folder) return; while (droga.Count > 0 && w.Kazdy) w = droga.Pop(); Rysuj(null, true); Rozpakuj(r, f.Otworz, null); } }, null))); rys.Add("dyski"); Krag(Srodek(), Tr("Gdzie rozpakować?"), l, true, rys.ToArray());
         }
         // planeta to miejsce w Orbicie, nie folder na dysku: pliki są w nowym folderze, a ten folder pojawia się na wybranej planecie
@@ -139,7 +139,7 @@ namespace VelivoOrbit
             const int naraz = 12; void Strona(int od)
             {
                 bool wybrane = false; var k = l.Skip(od).Take(l.Count - od > naraz + 1 ? naraz : naraz + 1).Select(x => (x.T.Length > 44 ? x.T.Substring(0, 43) + "…" : x.T, (Action)(() => { wybrane = true; if (x.P != null) KragOpcji(pr, x.P, x.T, p); else MenuWindows.Wykonaj(pr, x.Id); }))).ToList(); if (l.Count - od > naraz + 1) k.Add((Tr("Pokaż więcej"), () => { wybrane = true; Strona(od + naraz); }));
-                Krag(p, tytul, k); poZamknieciu = () => { Dispatcher.BeginInvoke(new Action(() => { if (!wybrane) MenuWindows.Koniec(pr); })); };   // bez wyboru mały proces nie zostaje
+                Krag(p, tytul, k, true, ""); poZamknieciu = () => { Dispatcher.BeginInvoke(new Action(() => { if (!wybrane) MenuWindows.Koniec(pr); })); };   // bez wyboru mały proces nie zostaje
             }
             Strona(0);
         }

@@ -59,11 +59,11 @@ namespace VelivoOrbit
         }
 
         // ---------- rysowanie ----------
-        static readonly Dictionary<string, (string a, string b)> _barwy = new Dictionary<string, (string, string)> { ["gry"] = ("#8f7bf0", "#5a45c4"), ["foto"] = ("#ff9d7a", "#dd5f57"), ["nuta"] = ("#6fe8c8", "#1f9d8a"), ["kart"] = ("#8fb4ff", "#4a6fd6"), ["film"] = ("#f79ac4", "#c04a8a"), ["dol"] = ("#7fd0f5", "#2f86c0"), ["ekran"] = ("#9fd98a", "#4a9a5a"), [""] = ("#b9a8f8", "#7a63d2") };
+        static readonly Dictionary<string, (string a, string b)> _barwy = new Dictionary<string, (string, string)> { ["gry"] = ("#8f7bf0", "#5a45c4"), ["foto"] = ("#ff9d7a", "#dd5f57"), ["nuta"] = ("#6fe8c8", "#1f9d8a"), ["kart"] = ("#8fb4ff", "#4a6fd6"), ["film"] = ("#f79ac4", "#c04a8a"), ["dol"] = ("#7fd0f5", "#2f86c0"), ["ekran"] = ("#9fd98a", "#4a9a5a"), ["+"] = ("#8be8a8", "#2fa36a"), [""] = ("#b9a8f8", "#7a63d2") };
         static readonly Dictionary<string, (string pelne, string kreska)> _znaki = new Dictionary<string, (string, string)>
         {
             ["gry"] = ("M-9,-5h18a5,5 0 0 1 5,5l1,6a4,4 0 0 1 -7,2l-2,-3h-12l-2,3a4,4 0 0 1 -7,-2l1,-6a5,5 0 0 1 5,-5z", null), ["foto"] = ("M-12,9L-3,-4L3,4L7,-1L12,9Z M3,-7a3,3 0 1 0 6,0a3,3 0 1 0 -6,0z", null), ["nuta"] = ("M-11,8a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z M2,5a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z", "M-4,8V-9L9,-12V5"),
-            ["kart"] = ("M-9,-6h18v3h-18z M-9,0h18v3h-18z M-9,6h11v3h-11z", null), ["film"] = ("M-6,-10L11,0L-6,10Z", null), ["dol"] = ("M-8,1h16L0,10z", "M0,-10V2"), ["ekran"] = ("M-12,-9h24v15h-24z M-6,8h12v3h-12z", null), [""] = (null, null),
+            ["kart"] = ("M-9,-6h18v3h-18z M-9,0h18v3h-18z M-9,6h11v3h-11z", null), ["film"] = ("M-6,-10L11,0L-6,10Z", null), ["dol"] = ("M-8,1h16L0,10z", "M0,-10V2"), ["ekran"] = ("M-12,-9h24v15h-24z M-6,8h12v3h-12z", null), ["+"] = (null, "M-9,0H9M0,-9V9"), [""] = (null, null),
         };
         static Color C(string s) => (Color)ColorConverter.ConvertFromString(s);
         static Brush Bar(string s, double k = 1) => new SolidColorBrush(C(s)) { Opacity = k };

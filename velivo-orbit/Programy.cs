@@ -46,7 +46,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         Spis spis; Point srodekTarczy;
-        bool Alfabet => w.T == Typ.Dodaj || w.T == Typ.Miejsce && w.Id == "programy";
+        bool Alfabet => w.T == Typ.Dodaj || w.T == Typ.Miejsce && w.Id == "programy" && (JakTu() == Orbity || !MiejsceNaUklad);
         internal void Programy() { if (w.T != Typ.Miejsce || w.Id != "programy") OtworzMiejsce("programy"); }
 
         // litera, pod którą się szuka: Łódź pod Ł leży zaraz za L, więc jedna kula na obie; cyfry i znaki pod #
@@ -68,7 +68,7 @@ namespace VelivoOrbit
             var g = new Grid(); tarczaSrodka.Child = g; var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, D * 0.052, 0, 0) }; var ty = Kolo.T(w.Tytul, Math.Max(16, D * 0.036)); ty.TextWrapping = TextWrapping.NoWrap; ty.TextTrimming = TextTrimming.CharacterEllipsis; ty.MaxWidth = D * 0.44; gora.Children.Add(ty);
             gora.Children.Add(Kolo.T(czyta && l.Count == 0 ? Tr("Czytam…") : l.Count == 0 ? Tr("Tu jeszcze nic nie ma") : wybor ? Tr("Kliknij program, żeby go dodać") : l.Count + Tr(" na tym komputerze"), Math.Max(12.5, D * 0.021), FontWeights.Normal, Kolo.Szary)); g.Children.Add(gora);
             var dol = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.05) }; void P(string t, Action a, bool m) { var b = Przycisk(t, Math.Max(13, Math.Min(16, D * 0.023)), a, m); b.Margin = new Thickness(4, 0, 4, 0); b.Padding = new Thickness(14, 3, 14, 4); dol.Children.Add(b); poczatek = b; }
-            if (wybor) { P(Tr("Z dysku"), () => ZDysku(w.Id), false); P(Tr("Gotowe"), Wstecz, true); } else { if (droga.Count > 1) P(Tr("Wstecz"), Wstecz, false); P(Tr("Początek"), DoSrodka, true); } g.Children.Add(dol);
+            if (wybor) { P(Tr("Z dysku"), () => ZDysku(w.Id), false); P(Tr("Gotowe"), Wstecz, true); } else { if (MiejsceNaUklad && l.Count > 2) P(Tr("Układ"), ZmienUklad, false); if (droga.Count > 1) P(Tr("Wstecz"), Wstecz, false); P(Tr("Początek"), DoSrodka, true); } g.Children.Add(dol);
 
             double rh = Math.Max(42, Math.Min(58, D * 0.074)) * skala; var teraz = DateTime.Now; var kule = new List<Kolo>();
             spis = new Spis(l.Count, rh, D * 0.72, D * 0.66, w.Obrot, Anim, i => Wiersz(l[i].x, i == 0 || l[i - 1].litera != l[i].litera ? l[i].litera : "", rh, teraz, wybor)) { VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(spis); var ten = w; var s = spis;

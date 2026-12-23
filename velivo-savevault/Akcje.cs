@@ -123,6 +123,14 @@ namespace VelivoSaveVault
         internal bool MiejsceWybrane => LocationChosen();
         internal bool KopieDostepne => Directory.Exists(Path.GetPathRoot(VaultRoot));
         internal List<KeyValuePair<string, string>> Braki { get { lock (_lk) return _braki.Concat(_odrzucone.Where(x => !ExcludedDirs.Any(e => FileX.PathEqualsOrUnder(x.Key, e)))).ToList(); } }
+        // „SilentHill2\Saved” → „SilentHill2”: sam folder zapisów nie mówi, która to gra
+        static string NazwaFolderu(string d)
+        {
+            var x = d.TrimEnd('\\'); while (InList(SaveDirNames, Path.GetFileName(x)) && Path.GetDirectoryName(x) is string g && !MiejsceOgolne(g)) x = g; return Path.GetFileName(x);
+        }
+        // pominięty folder wrócił na dysk albo zniknął (np. zapisy wgrane ręcznie): lista w oknie ma to pokazać
+        int _pominietychNaDysku = -1;
+        void SprawdzPominiete() { if (!ekran.Widac) return; string[] w; lock (_lk) w = ExcludedDirs.ToArray(); int n = w.Count(Directory.Exists), byl = _pominietychNaDysku; _pominietychNaDysku = n; if (byl >= 0 && n != byl) ekran.Odswiez(); }
         internal List<Pozycja> Lista()
         {
             List<Src> zr, nowe, pom; List<string> wykl, ukryte; lock (_lk) { zr = new List<Src>(Sources); nowe = new List<Src>(_nowe); pom = new List<Src>(_pominiete); wykl = new List<string>(ExcludedDirs); ukryte = new List<string>(UkryteDirs); }
@@ -137,7 +145,7 @@ namespace VelivoSaveVault
             foreach (var s in zr) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) { var p = new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Pilnowana = true }; Policz(p); l.Add(p); } }
             foreach (var s in nowe) { var b = Path.GetDirectoryName(CurDir(s)); if (mam.Add(b)) l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = s.Dir, Baza = b, Nowa = true, JestZrodlo = true, Dodana = DateTime.MaxValue }); }
             var jest = new HashSet<string>(l.Where(x => x.Zrodlo != null).Select(x => Klucz(x.Zrodlo)));
-            foreach (var d in wykl) if (jest.Add(Klucz(d)) && !DaneVelivo(d) && Directory.Exists(d)) { var s = pom.FirstOrDefault(x => Klucz(x.Dir) == Klucz(d)) ?? new Src(Path.GetFileName(d.TrimEnd('\\')), d, "game"); l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = d, Baza = Path.GetDirectoryName(CurDir(s)), Pominieta = true, JestZrodlo = true }); }
+            foreach (var d in wykl) if (jest.Add(Klucz(d)) && !DaneVelivo(d) && Directory.Exists(d)) { var s = pom.FirstOrDefault(x => Klucz(x.Dir) == Klucz(d)) ?? new Src(NazwaFolderu(d), d, "game"); l.Add(new Pozycja { Nazwa = s.Game, Typ = s.Type, Zrodlo = d, Baza = Path.GetDirectoryName(CurDir(s)), Pominieta = true, JestZrodlo = true }); }
             foreach (var p in l) if (p.Typ == "game" && !p.Wlasny) p.Ocena = ocena.Daj(p.Zrodlo);
             return l.Where(x => (x.Plikow + x.Czeka > 0 || x.Nowa || x.Pominieta) && (x.Zrodlo == null || !ukryte.Any(u => FileX.PathEqualsOrUnder(x.Zrodlo, u)))).ToList();
         }
@@ -255,7 +263,7 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                bool powtorka = kopia && p.Zrodlo != null && Powtorka(p); if (kopia && p.Zrodlo != null && !powtorka) { AddExclusion(p.Zrodlo); lock (_lk) { Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
+                bool powtorka = kopia && p.Zrodlo != null && Powtorka(p); if (kopia && p.Zrodlo != null && !powtorka) { AddExclusion(p.Zrodlo); lock (_lk) { _pominiete.Add(new Src(p.Nazwa, p.Zrodlo, p.Typ)); Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
                 if (kopia) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); }
                 if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
                 if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());

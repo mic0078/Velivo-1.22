@@ -89,7 +89,6 @@ namespace VelivoRamDysk
         }
         void Wlacz()
         {
-            if (ram.Litera == null) { zUst.Pokaz(); Komunikat(Tr("Najpierw dysk"), Tr("Na tym komputerze nie ma jeszcze dysku w pamięci RAM. Utwórz go tutaj, w Ustawieniach, i włącz RAM-dysk jeszcze raz.")); return; }
             if (pPrz.IsChecked != true && pTemp.IsChecked != true) { Komunikat(Tr("Wybierz, co przenieść"), Tr("Zaznacz przeglądarki, pliki tymczasowe albo jedno i drugie.")); return; }
             ram.Wlacz(pPrz.IsChecked == true, pTemp.IsChecked == true);
         }
@@ -98,7 +97,7 @@ namespace VelivoRamDysk
         {
             if (!ram.Gotowy) return (Tr("Sprawdzam…"), " ", 0, null, null);
             if (ram.StaryDziala) return (Tr("RAM-dysk prowadzi teraz stary Gaming Machine"), Tr("Wyłącz w nim moduł RAM-dysk, a ten program przejmie go sam."), 2, null, null);
-            if (ram.Litera == null) return (ram.Wlaczony ? Tr("Nie ma dysku w RAM") : Tr("RAM-dysk jest wyłączony"), Tr("Na tym komputerze nie ma jeszcze dysku w pamięci RAM."), 2, Tr("Utwórz dysk…"), () => zUst.Pokaz());
+            if (ram.Litera == null) return (ram.Wlaczony ? Tr("Nie ma dysku w RAM") : Tr("RAM-dysk jest nieaktywny"), Tr("Na tym komputerze nie ma dysku w pamięci RAM. Gdy się pojawi, ta część sama się uaktywni."), ram.Wlaczony ? 2 : 0, Ram.MaSterownik ? Tr("Utwórz dysk…") : null, () => zUst.Pokaz());
             if (!ram.Wlaczony) { var c = ram.Przegladarki.Where(x => x.Podlaczona).Select(x => x.Nazwa).ToList(); return c.Count > 0 ? (Tr("Wyłączam – zamknij: ") + string.Join(", ", c), Tr("Ich pamięć podręczna wróci na SSD zaraz po zamknięciu."), 2, null, null) : (Tr("RAM-dysk jest wyłączony"), Tr("Niczego nie przeniosłem. Wybierz, co ma trafić do RAM."), 2, (string)null, (Action)null); }
             var cz2 = ram.Przegladarki.Where(x => ram.Wybrana(x) && x.Jest && x.Dziala && !x.Podlaczona && !x.Pomijana).Select(x => x.Nazwa).ToList(); Action wyl = () => ram.Wylacz();
             if (ram.MaloMiejsca) return (Tr("W RAM kończy się miejsce"), Tr("Zamknij przeglądarkę albo zwolnij miejsce. Większy dysk ustawisz w Ustawieniach."), 2, Tr("Wyłącz"), wyl);
@@ -111,7 +110,7 @@ namespace VelivoRamDysk
             if (watek == null) return; if (!watek.CheckAccess()) { watek.BeginInvoke(new Action(Odswiez)); return; } if (win == null || !win.IsVisible || zUst == null) return;
             var s = Stan(); stanT.Text = s.t; Napis(stanD, s.d); bStan.Visibility = s.b == null ? Visibility.Collapsed : Visibility.Visible; if (s.b != null) ((TextBlock)bStan.Content).Text = s.b; stanCzyn = s.a;
             pasek.Background = s.k == 1 ? VelivoTlo.K(0xB0, 0x0F, 0x3D, 0x33) : s.k == 2 ? VelivoTlo.K(0xB0, 0x4A, 0x36, 0x12) : VelivoTlo.K(0xB0, 0x0D, 0x3A, 0x55); pasek.BorderBrush = s.k == 1 ? VelivoTlo.K(0x80, 0x3E, 0xCF, 0x8E) : s.k == 2 ? VelivoTlo.K(0x90, 0xFF, 0xC0, 0x4D) : VelivoTlo.K(0x90, 0x2D, 0xD4, 0xE4); bool praca = !ram.Gotowy || ram.Zajety || trwaDysk; zDysk.Pracuje = praca; if (praca) kolo.Pracuje(); else kolo.Ustaw(IkRam, s.k == 1 ? B(0x15, 0xA0, 0x6B) : s.k == 2 ? B(0xB4, 0x7A, 0x12) : B(0x0E, 0x9F, 0xB5));
-            bool wl = ram.Wlaczony; pusty.Visibility = sPusta.Visibility = wl ? Visibility.Collapsed : Visibility.Visible; dziala.Visibility = sDziala.Visibility = wl ? Visibility.Visible : Visibility.Collapsed; bWlacz.IsEnabled = !ram.StaryDziala && ram.Gotowy && !ram.Zajety;
+            bool wl = ram.Wlaczony; pusty.Visibility = sPusta.Visibility = wl ? Visibility.Collapsed : Visibility.Visible; dziala.Visibility = sDziala.Visibility = wl ? Visibility.Visible : Visibility.Collapsed; bool jestDysk = ram.Litera != null; pusty.IsEnabled = jestDysk; pusty.Opacity = jestDysk || !ram.Gotowy ? 1 : 0.45; bWlacz.IsEnabled = jestDysk && !ram.StaryDziala && ram.Gotowy && !ram.Zajety;
             if (wl)
             {
                 long r = Math.Max(1, ram.Razem), z = ram.Razem - ram.Wolne, p = ram.Przegladarki.Sum(x => x.WRam), t = ram.WTemp, i = Math.Max(0, z - p - t); if (ram.Litera == null) { z = p = t = i = 0; } var w = new[] { p, t, i, ram.Litera == null ? 0 : ram.Wolne };
@@ -232,7 +231,7 @@ namespace VelivoRamDysk
         void OdswiezUst()
         {
             bool jest = ram.Litera != null, moj = Ram.MojeZadanie(), im = Ram.MaSterownik; Napis(dyskT, trwaDysk ? Tr("Czekam na Windows…") : jest ? Tr("Dysk w RAM: ") + ram.Litera + " · " + Mb(ram.Razem) + "\n" + Tr("Wielkość i literę zmienisz w zakładce RAM-dysk.") : im ? Tr("Dysk powstanie przy każdym starcie Windows. Windows raz zapyta o zgodę administratora.") : Tr("Dysk w RAM utworzysz bezpłatnym programem AIM Toolkit (nowa wersja ImDisk). Zaznacz w nim „Utwórz folder TEMP”, a ten program znajdzie dysk sam."));
-            wybor.Visibility = bUtworz.Visibility = !jest && im && !trwaDysk ? Visibility.Visible : Visibility.Collapsed; bUsun.Visibility = jest && moj && !trwaDysk ? Visibility.Visible : Visibility.Collapsed; bPobierz.Visibility = !jest && !im ? Visibility.Visible : Visibility.Collapsed;
+            wybor.Visibility = bUtworz.Visibility = !jest && im && !trwaDysk ? Visibility.Visible : Visibility.Collapsed; bUsun.Visibility = jest && moj && !trwaDysk ? Visibility.Visible : Visibility.Collapsed; bPobierz.Visibility = !jest && !im && !StartZWindows.Spakowany ? Visibility.Visible : Visibility.Collapsed;
             rama.OdswiezStart();
         }
         void Dysk(Func<string> f, string dobrze) { trwaDysk = true; Odswiez(); Task.Run(f).ContinueWith(t => watek.BeginInvoke(new Action(() => { trwaDysk = false; Odswiez(); Komunikat(Tr("Dysk w RAM"), t.IsFaulted ? t.Exception.GetBaseException().Message : t.Result ?? dobrze); }))); }

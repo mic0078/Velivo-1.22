@@ -1481,6 +1481,7 @@ namespace VelivoSaveVault
         {
             _hbCounter++;
             if (_hbCounter % 5 == 0) SprawdzStary();
+            SprawdzPominiete();
             // Transcode guard: TYLKO ffmpeg. Sam dzialajacy serwer Jellyfin nie oznacza transkodowania
             // - wliczanie go blokowalo backup permanentnie.
             bool transcode = false;

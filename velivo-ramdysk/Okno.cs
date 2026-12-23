@@ -170,7 +170,7 @@ namespace VelivoRamDysk
         Button bProba;
         async void ProbaShaderow()
         {
-            if (shadery.Proba) { shadery.ProbaStop(); return; }
+            if (shadery.Proba) { shadery.ProbaStop(); return; } var powod = shadery.ProbaPowod(); if (powod != null) { Komunikat(Tr("Próba: budowanie shaderów"), powod); return; }
             try
             {
                 bool wRam = true; var sp = new StackPanel(); var o = T(Tr("Wskaż grę. Program włączy ją z pustą pamięcią shaderów i zmierzy budowanie. Poczekaj, aż gra skończy je przygotowywać, wejdź do menu i wyjdź. Potem wszystko wraca na miejsce, a nowe shadery zostają."), 14, Dim); o.Margin = new Thickness(4, 0, 0, 8); sp.Children.Add(o);
@@ -214,7 +214,7 @@ namespace VelivoRamDysk
             else { shT.Text = l.Length == 0 ? Tr("Nie znalazłem shaderów na tym komputerze") : Tr("Shadery są na zwykłym miejscu"); Napis(shD, l.Length == 0 ? " " : Tr("Wybierz folder, zaznacz, co przenieść, i potwierdź.")); k = 0; }
             bool praca = pr != null || !shadery.Gotowe; zShad.Pracuje = praca; if (praca) shKolo.Pracuje(); else shKolo.Ustaw(k == 1 ? IkOk : IkShad, k == 1 ? B(0x15, 0xA0, 0x6B) : k == 2 ? B(0xB4, 0x7A, 0x12) : Turkus);
             shPasek.Background = k == 1 ? VelivoTlo.K(0xB0, 0x0F, 0x3D, 0x33) : k == 2 ? VelivoTlo.K(0xB0, 0x4A, 0x36, 0x12) : VelivoTlo.K(0xB0, 0x0D, 0x3A, 0x55); shPasek.BorderBrush = k == 1 ? VelivoTlo.K(0x80, 0x3E, 0xCF, 0x8E) : k == 2 ? VelivoTlo.K(0x90, 0xFF, 0xC0, 0x4D) : VelivoTlo.K(0x90, 0x2D, 0xD4, 0xE4);
-            ((TextBlock)bProba.Content).Text = shadery.Proba ? Tr("Przerwij próbę") : Tr("Próba: budowanie w RAM…"); bProba.IsEnabled = shadery.Proba || shadery.ProbaMozliwa;
+            ((TextBlock)bProba.Content).Text = shadery.Proba ? Tr("Przerwij próbę") : Tr("Próba: budowanie w RAM…");
             bRestart.Visibility = bAnuluj.Visibility = plan > 0 && pr == null ? Visibility.Visible : Visibility.Collapsed; bPrzenies.IsEnabled = pr == null && plan == 0 && l.Any(c => !shadery.NaMiejscu(c) && c.Osiagalny); bFolder.IsEnabled = pr == null && plan == 0; Napis(shF, shadery.Folder ?? Tr("Jeszcze nie wybrane")); ((TextBlock)bFolder.Content).Text = shadery.Folder == null ? Tr("Wybierz folder…") : Tr("Zmień miejsce…");
             var n = pr + shadery.Folder + ram.Litera + string.Join("|", l.Select(c => c.Sciezka + c.Rozmiar + c.Przeniesiony + c.Zaplanowany + c.BrakCelu)); if (n == shZnak) return; shZnak = n; shWiersze.Children.Clear();
             foreach (var c in l)

@@ -64,6 +64,8 @@ namespace VelivoRamDysk
                 }
                 // po usunięciu ustawień: wybrany folder widać z samych przekierowań
                 if (Folder == null) { var x = l.FirstOrDefault(y => y.Cel != null && y.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 2); if (x != null) { Folder = x.Cel.Substring(0, x.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase)); zmiana = true; } }
+                // dawnego miejsca już nie ma, a jego dysk jest (np. RAM po restarcie, folder skasowany ręcznie): nie ma czego przenosić. Gdy brakuje całego dysku, wpis czeka na jego podłączenie
+                foreach (var k in doScalenia.Where(x => !Directory.Exists(x.Value) && Directory.Exists(Path.GetPathRoot(x.Value))).Select(x => x.Key).ToList()) { doScalenia.Remove(k); zmiana = true; }
                 if (zmiana) Zapisz();
                 foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
                 foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && doScalenia.TryGetValue(x.Sciezka, out var z) && Directory.Exists(z)))

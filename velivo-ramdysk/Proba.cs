@@ -18,7 +18,12 @@ namespace VelivoRamDysk
         sealed class Zmiana { public string Link, Wlasciwy, Tymczasowy; public bool Niski; }
         static string PlikProby => Path.Combine(Ram.Dane, "shadery-proba.json"); static string PlikWynikow => Path.Combine(Ram.Dane, "shadery-proby.txt");
         volatile bool probaTrwa, probaStop; internal bool Proba => probaTrwa; internal void ProbaStop() => probaStop = true;
-        internal bool ProbaMozliwa => !probaTrwa && Praca == null && plan.Count == 0 && doScalenia.Count == 0 && DoProby().Count > 0;
+        // null = można; inaczej powód słowami
+        internal string ProbaPowod()
+        {
+            if (Praca != null || !Gotowe) return Tr("Poczekaj, aż program skończy pracę ze shaderami."); if (plan.Count > 0) return Tr("Shadery czekają na ponowne uruchomienie komputera. Zrób je najpierw."); var l = DoProby(); if (l.Count == 0) return Tr("Najpierw przenieś shadery do wybranego folderu.");
+            var brak = l.Where(c => doScalenia.ContainsKey(c.Sciezka)).Select(c => doScalenia[c.Sciezka].Substring(0, 2)).FirstOrDefault(); return brak == null ? null : Tr("Część shaderów czeka jeszcze na przeniesienie z dysku ") + brak + Tr(". Podłącz go i otwórz tę zakładkę ponownie.");
+        }
         List<Cache> DoProby() => Lista.Where(c => c.Przeniesiony && !c.BrakCelu && c.Cel != null && !c.Nazwa.StartsWith("Steam")).ToList();
 
         static List<Zmiana> WczytajProbe() => (Json.StrList(Json.Get(Json.LoadObj(PlikProby), "foldery"))).Select(x => x.Split('|')).Where(x => x.Length == 4).Select(x => new Zmiana { Link = x[0], Wlasciwy = x[1], Tymczasowy = x[2], Niski = x[3] == "1" }).ToList();
@@ -53,7 +58,7 @@ namespace VelivoRamDysk
             wynik = null; var folder = FolderGry(exe); List<Zmiana> l; if (Dziala(folder, exe)) return Tr("Ta gra już działa. Zamknij ją i spróbuj jeszcze raz.");
             lock (zamek)
             {
-                if (!ProbaMozliwa) return Tr("Najpierw przenieś shadery do wybranego folderu i poczekaj, aż program skończy."); if (wRam && ramdysk == null) return Tr("Nie ma dysku w RAM"); var co = DoProby();
+                if (ProbaPowod() is string p0) return p0; if (wRam && ramdysk == null) return Tr("Nie ma dysku w RAM"); var co = DoProby();
                 string Baza(Cache c) => wRam ? ramdysk + "\\Velivo Shadery proba" : Path.Combine(Path.GetPathRoot(c.Cel), "Velivo Shadery proba"); foreach (var g in co.Select(Baza).Distinct()) { if (new DriveInfo(g.Substring(0, 1)).AvailableFreeSpace < 2L << 30) return Tr("Za mało miejsca na próbę, potrzeba 2 GB na dysku ") + g.Substring(0, 2); if (Directory.Exists(g)) FileX.DeleteTree(g); }
                 l = co.Select(c => new Zmiana { Link = c.Sciezka, Wlasciwy = c.Cel, Tymczasowy = Path.Combine(Baza(c), c.Folder), Niski = c.Niski }).ToList(); FileX.EnsureDir(Ram.Dane);
                 if (!Json.Save(PlikProby, new Dictionary<string, object> { ["foldery"] = l.Select(z => (object)(z.Link + "|" + z.Wlasciwy + "|" + z.Tymczasowy + "|" + (z.Niski ? "1" : "0"))).ToList() })) return Tr("nie da się zapisać ustawień programu");

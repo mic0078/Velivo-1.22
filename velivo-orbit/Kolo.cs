@@ -6,23 +6,47 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // ⚪ jedno koło: program, plik, miejsce albo czynność. Najechanie lekko je powiększa i rozjaśnia obwód; ruch tylko przekształceniem (karta graficzna), bez cieni i rozmyć
     sealed class Kolo : Button
     {
-        internal static readonly FontFamily Czcionka = new FontFamily(new Uri("pack://application:,,,/VelivoPulpit;component/"), "./czcionka/#Nunito, Segoe UI");
+        internal static readonly FontFamily Czcionka = new FontFamily(new Uri("pack://application:,,,/VelivoOrbit;component/"), "./czcionka/#Nunito, Segoe UI");
         internal static Brush B(uint k) { var b = new SolidColorBrush(Color.FromArgb((byte)(k >> 24), (byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return b; }
-        internal static readonly Brush Napis = B(0xFFF4F2FF), Szary = B(0xFFC9C8E4), Mieta = B(0xFF5FE3C0), Ciemny = B(0xFF0D1B22), Linia = B(0x40FFFFFF), TloProgram = B(0xD9141729), TloMiejsce = B(0xE026305F), TloMenu = B(0xFF2B2358), Pusty = Brushes.Transparent;
+        // barwy obu wyglądów w jednym miejscu; po zmianie okno rysuje się od nowa, a to, co stoi stale (góra, szukanie, dymek), bierze je z zasobów programu
+        internal static Brush Napis, Szary, Mieta, Linia, TloProgram, TloMiejsce, TloMenu, TloPola, TloDymka, Zaslona, Tor, Orbita1, Orbita2, Poswiata, Wiersz, CelTlo, KulaCien; internal static readonly Brush Ciemny = B(0xFF0D1B22), Pusty = Brushes.Transparent;
+        internal static bool Jasny { get; private set; }
+        static Kolo() => Wyglad(false);
+        internal static void Wyglad(bool jasny)
+        {
+            Jasny = jasny; Brush W(uint ciemny, uint jas) => B(jasny ? jas : ciemny);
+            Napis = W(0xFFF4F2FF, 0xFF23264A); Szary = W(0xFFC9C8E4, 0xFF565A82); Mieta = W(0xFF5FE3C0, 0xFF1FA586); Linia = W(0x40FFFFFF, 0x668F86C8); TloProgram = W(0xFF1E2140, 0xFFF9F7FF); TloMiejsce = W(0xFF2C3570, 0xFFF3EFFF); TloMenu = W(0xFF362C70, 0xFFFBF9FF);
+            TloPola = W(0xD90C0E1A, 0xF2FFFFFF); TloDymka = W(0xF715172A, 0xFAFFFFFF); Zaslona = W(0xB30A0B18, 0xBFD6D0EC); Tor = W(0x38FFFFFF, 0x386D62B0); Orbita1 = W(0x38FFFFFF, 0x4D6D62B0); Orbita2 = W(0x14FFFFFF, 0x266D62B0); Poswiata = W(0x0FFFFFFF, 0x1F6D62B0); Wiersz = W(0x18FFFFFF, 0x146D62B0); CelTlo = W(0xFF3D7F86, 0xFFA9E8D7);
+            var z = Application.Current?.Resources; if (z == null) return; z["Napis"] = Napis; z["Szary"] = Szary; z["Mieta"] = Mieta; z["Linia"] = Linia; z["TloProgram"] = TloProgram; z["TloPola"] = TloPola; z["TloDymka"] = TloDymka; z["Zaslona"] = Zaslona; z["Tapeta"] = Tapeta();
+            Brush G(double x, double y, double r, params (double p, uint c)[] k) { var g = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = r, RadiusY = r }; foreach (var (p, c) in k) g.GradientStops.Add(new GradientStop(((SolidColorBrush)B(c)).Color, p)); g.Freeze(); return g; }
+            z["KulaCien"] = KulaCien = jasny ? G(0.5, 0.5, 0.5, (0.55, 0x705A4F9A), (0.8, 0x265A4F9A), (1, 0x005A4F9A)) : G(0.5, 0.5, 0.5, (0.55, 0x8C05060F), (0.8, 0x3005060F), (1, 0x0005060F));
+            z["KulaBrzeg"] = jasny ? G(0.36, 0.28, 0.82, (0.42, 0x007A68C0), (0.78, 0x3A7A68C0), (1, 0x805B49A6)) : G(0.36, 0.28, 0.82, (0.42, 0x00060716), (0.78, 0x5C060716), (1, 0xC4060716));
+            z["KulaOdbicie"] = jasny ? G(0.7, 0.93, 0.34, (0, 0x99FFFFFF), (1, 0x00FFFFFF)) : G(0.7, 0.93, 0.34, (0, 0x4D8FB4FF), (1, 0x008FB4FF));
+            z["KulaPolysk"] = jasny ? G(0.33, 0.17, 0.34, (0, 0xFFFFFFFF), (0.35, 0xB3FFFFFF), (1, 0x00FFFFFF)) : G(0.33, 0.17, 0.36, (0, 0x73FFFFFF), (0.3, 0x3DDCD6FF), (1, 0x00DCD6FF));
+            z["Halo"] = W(0x2EFFFFFF, 0x336D62B0); z["Wcisniete"] = W(0x665FE3C0, 0x661FA586); z["Najechane"] = W(0xFF3F3870, 0xFFE2D9FB); z["Podpis"] = W(0x70FFFFFF, 0x9023264A);
+        }
+        internal static Brush Tapeta() { if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
+        internal static Brush Kula() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF8F5FF, 0xFFDCD2F5, 0xFFB3A4DE) : Sfera(0xFF8576DC, 0xFF4A3F8A, 0xFF1E1D40, 0xFF0B0B1E);
+        // jedna barwa jako kula (planety)
+        internal static Brush Planeta(Brush b) { var c = ((SolidColorBrush)b).Color; uint M(double k, byte do_) { byte X(byte v) => (byte)(v + (do_ - v) * k); return 0xFF000000u | (uint)X(c.R) << 16 | (uint)X(c.G) << 8 | X(c.B); } return Sfera(M(0.75, 255), M(0.18, 255), M(0.22, 0), M(0.55, 0)); }
+        static Brush Sfera(uint a, uint b, uint c, uint d) { var g = new RadialGradientBrush { Center = new Point(0.36, 0.28), GradientOrigin = new Point(0.31, 0.2), RadiusX = 0.8, RadiusY = 0.8 }; foreach (var (p, k) in new[] { (0.0, a), (0.32, b), (0.78, c), (1.0, d) }) g.GradientStops.Add(new GradientStop(((SolidColorBrush)B(k)).Color, p)); g.Freeze(); return g; }
         static readonly Brush[] _kafle = { B(0xFFFF8F6B), B(0xFF5FE3C0), B(0xFF8FB4FF), B(0xFFFFD36B), B(0xFFB5A6FF), B(0xFF7FE0B0) };
-        static readonly ControlTemplate _szablon = (ControlTemplate)XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
+        // kula: cień pod spodem, światło z lewej u góry, ciemniejsza druga strona i odbite światło od dołu - same gradienty (karta graficzna), bez rozmyć
+        const string Pod = "<Ellipse Margin='-9,3,-9,-17' Fill='{DynamicResource KulaCien}' IsHitTestVisible='False'/>", Nad = "<Ellipse Fill='{DynamicResource KulaBrzeg}' IsHitTestVisible='False'/><Ellipse Fill='{DynamicResource KulaOdbicie}' IsHitTestVisible='False'/><Ellipse Fill='{DynamicResource KulaPolysk}' IsHitTestVisible='False'/>";
+        static readonly ControlTemplate _kula = Szablon(Pod, Nad), _plaskie = Szablon("", "");
+        static ControlTemplate Szablon(string pod, string nad) => (ControlTemplate)XamlReader.Parse((@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
 <Grid RenderTransformOrigin='0.5,0.5'><Grid.RenderTransform><ScaleTransform x:Name='s'/></Grid.RenderTransform>
-<Ellipse x:Name='h' Margin='-7' Fill='#2EFFFFFF' Opacity='0'/><Ellipse Fill='{TemplateBinding Background}' Stroke='{TemplateBinding BorderBrush}' StrokeThickness='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/><Ellipse x:Name='f' Margin='-5' Stroke='#5FE3C0' StrokeThickness='3' Opacity='0'/>
+<Ellipse x:Name='h' Margin='-7' Fill='{DynamicResource Halo}' Opacity='0'/><!--POD--><Ellipse Fill='{TemplateBinding Background}'/><!--NAD--><Ellipse Stroke='{TemplateBinding BorderBrush}' StrokeThickness='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/><Ellipse x:Name='f' Margin='-5' Stroke='{DynamicResource Mieta}' StrokeThickness='3' Opacity='0'/>
 <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Grid>
 <ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='f' Property='Opacity' Value='1'/></Trigger>
 <Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.14'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1.06' Duration='0:0:0.18'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1.06' Duration='0:0:0.18'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
-<Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='#665FE3C0'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+<Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>").Replace("<!--POD-->", pod).Replace("<!--NAD-->", nad));
 
         internal string Klucz; internal bool Srodkowe; internal Rzecz R; internal string Miejsce; internal double D; internal Point Srodek;
         readonly TranslateTransform _t = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
@@ -30,7 +54,7 @@ namespace VelivoPulpit
 
         internal Kolo(double d, Brush tlo, Brush obwod, double grubosc = 1)
         {
-            Template = _szablon; FocusVisualStyle = null; Width = Height = D = d; Background = tlo; BorderBrush = obwod; Tag = grubosc; Foreground = Napis; FontFamily = Czcionka; Cursor = System.Windows.Input.Cursors.Hand;
+            Template = ReferenceEquals(tlo, Pusty) ? _plaskie : _kula; FocusVisualStyle = null; Width = Height = D = d; Background = tlo; BorderBrush = obwod; Tag = grubosc; Foreground = Napis; FontFamily = Czcionka; Cursor = System.Windows.Input.Cursors.Hand;
             RenderTransformOrigin = new Point(0.5, 0.5); RenderTransform = new TransformGroup { Children = { _s, _t } };
         }
         internal static TextBlock T(string t, double w, FontWeight? g = null, Brush b = null) => new TextBlock { Text = t, FontFamily = Czcionka, FontSize = w, FontWeight = g ?? FontWeights.Bold, Foreground = b ?? Napis, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
@@ -41,10 +65,12 @@ namespace VelivoPulpit
             pismo = Miesci(nazwa, pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; t.MaxHeight = pismo * 1.22 * wiersze + 1; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
             var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this;
         }
+        // samo koło z ikoną, bez podpisu (listwa)
+        internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; if (i != null) Obraz(i); else Litera(nazwa); Content = _obraz; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
         void Litera(string n) { int k = 0; foreach (var c in n) k = (k * 31 + c) & 0xFFFF; var x = n.StartsWith("Velivo ", StringComparison.Ordinal) && n.Length > 7 ? n[7] : n[0]; _obraz.Children.Add(new Border { CornerRadius = new CornerRadius(_io * 0.3), Background = _kafle[k % _kafle.Length] }); var t = T(char.ToUpperInvariant(x).ToString(), _io * 0.48, null, Ciemny); t.VerticalAlignment = VerticalAlignment.Center; _obraz.Children.Add(t); }
         internal void Obraz(ImageSource i) { _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); }
         // pismo tak duże, żeby najdłuższe słowo zmieściło się w całości
-        static double Miesci(string t, double pismo, double szer) { int n = 1; foreach (var s in t.Split(' ', '\n', '-')) n = Math.Max(n, s.Length); return Math.Max(10, Math.Min(pismo, szer / (n * 0.6))); }
+        internal static double Miesci(string t, double pismo, double szer) { int n = 1; foreach (var s in t.Split(' ', '\n', '-')) n = Math.Max(n, s.Length); return Math.Max(10, Math.Min(pismo, szer / (n * 0.6))); }
         internal Kolo Sam(string t, double pismo) { pismo = Miesci(t, pismo, D * 0.84); var x = T(t, pismo); x.MaxWidth = D * 0.88; Content = x; return this; }
 
         internal void Postaw(Canvas c, Point p) { Srodek = p; Canvas.SetLeft(this, p.X - D / 2); Canvas.SetTop(this, p.Y - D / 2); c.Children.Add(this); }

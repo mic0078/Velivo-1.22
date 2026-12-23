@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // jedna rzecz w kręgach: program, plik albo folder użytkownika
     sealed class Rzecz
@@ -57,6 +57,14 @@ namespace VelivoPulpit
                 l.Add(new Rzecz { Id = d.Name.ToLowerInvariant(), Nazwa = n, Otworz = d.Name, Folder = true, Dom = "komputer" });
             }
             return l;
+        }
+
+        // skąd wziąć własny dźwięk: foldery, które zna każdy, i dyski
+        internal static List<Rzecz> SkadDzwiek()
+        {
+            var l = new List<Rzecz>(); foreach (var (n, f) in new[] { ("Muzyka", F(Environment.SpecialFolder.MyMusic)), ("Pulpit", F(Environment.SpecialFolder.DesktopDirectory)), ("Pobrane", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads")), ("Dokumenty", F(Environment.SpecialFolder.MyDocuments)) })
+                if (Directory.Exists(f)) l.Add(new Rzecz { Id = "skad:" + n, Nazwa = Tr(n), Otworz = f, Folder = true, Dom = "pliki" });
+            return l.Concat(Dyski()).ToList();
         }
 
         void Proba(string co, Action a)
@@ -202,7 +210,7 @@ namespace VelivoPulpit
         // słowa w nazwie i opisie programu; dłuższe niż 5 liter - także jako początek słowa, krótkie i ze znakiem $ tylko całe („Word” to nie „Wordament”). Kolejność = pierwszeństwo
         static readonly (string m, string s)[] _slowa =
         {
-            ("komputer", "revo|revoupport|uninstaller|crystaldisk|diskgenius|aomei|wiztree|treesize|partition|cpu-z|gpu-z|hwinfo|hwmonitor|ccleaner|powershell|terminal|wiersz polecenia|command prompt|windows tools|narzędzia windows|task manager|menedżer zadań|control panel|panel sterowania|ustawienia|settings|backup|kopia zapasowa|macrium|imdisk|aim toolkit|ram disk|dysk ram|dysku ram|plik obrazu|driver|sterownik|virtualbox|vmware|keepass|bitwarden|password|menedżer haseł|sejf|antivirus|antywirus|defender|malwarebytes|windows security|zabezpieczenia windows|microsoft store|sklep microsoft|naprawa|diagnost|officejet|printer|drukar|zegar|clock|velivo monitor|velivo procesor|velivo centrum|velivo klawiatura|velivo kursory|velivo glucose|velivo pulpit|napraw velivo|odinstaluj velivo"),
+            ("komputer", "revo|revoupport|uninstaller|crystaldisk|diskgenius|aomei|wiztree|treesize|partition|cpu-z|gpu-z|hwinfo|hwmonitor|ccleaner|powershell|terminal|wiersz polecenia|command prompt|windows tools|narzędzia windows|task manager|menedżer zadań|control panel|panel sterowania|ustawienia|settings|backup|kopia zapasowa|macrium|imdisk|aim toolkit|ram disk|dysk ram|dysku ram|plik obrazu|driver|sterownik|virtualbox|vmware|keepass|bitwarden|password|menedżer haseł|sejf|antivirus|antywirus|defender|malwarebytes|windows security|zabezpieczenia windows|microsoft store|sklep microsoft|naprawa|diagnost|officejet|printer|drukar|zegar|clock|velivo monitor|velivo procesor|velivo centrum|velivo klawiatura|velivo kursory|velivo glucose|velivo orbit|napraw velivo|odinstaluj velivo"),
             ("gry", "steam|epic games|gog galaxy|ubisoft|battle.net|riot client|ea app|xbox|minecraft|roblox|game|games|gry|gaming|geforce|nvidia app|retroarch|playnite|emulator|solitaire|pasjans|chess|szachy"),
             ("muzyka", "audacity|cubase|ableton|fl studio|reaper|studio one|pro tools|bitwig|cakewalk|nuendo|wavelab|dorico|steinberg|musescore|guitar|kontakt|native instruments|native access|v collection|arturia|izotope|fabfilter|toontrack|presonus|focusrite|melodyne|traktor|serato|rekordbox|waves|vst|asio|midi|synth|equalizer|korektor|spotify|tidal|deezer|itunes|music|muzyka|muzyczn|audio|audiobook|sound|dźwięk|nagrywa|rejestrator głosu|velivo sonic|foobar|winamp|aimp"),
             ("kino", "vlc|jellyfin|plex|kodi|netflix|disney|hbo|max|movie|film|filmy|video|wideo|media player|odtwarzacz|telewiz|handbrake|bandicam|obs studio|davinci|premiere|vegas|shotcut|kdenlive|capcut|clipchamp|mpc-hc|potplayer|zdjęcia|photos$|aparat|camera"),
@@ -252,7 +260,7 @@ namespace VelivoPulpit
 
     static class Dziennik
     {
-        internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Velivo\Pulpit");
+        internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Velivo\Orbit");
         static readonly object _kl = new object();
         internal static void Blad(Exception ex, string gdzie = null)
         {

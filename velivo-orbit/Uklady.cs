@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // 📐 rozkład kół dla dowolnego ekranu: szeroki - elipsa na boki, wąski - w pionie. Równe odstępy po łuku, koła nigdy się nie stykają ani nie wchodzą na środek
     sealed class Tarcza

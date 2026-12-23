@@ -6,7 +6,7 @@ param([datetime]$Od = [datetime]::MinValue, [string]$Wydania = 'D:\! Wspólny fo
 $ins = Join-Path $PSScriptRoot 'build\instalator'
 $zWydaniami = Test-Path (Split-Path $Wydania -Parent)   # komputer bez wspólnego folderu
 foreach ($f in Get-ChildItem $ins -Filter '*-Setup-1.24*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $Od }) {
-    $cele = if ($f.Name -like '*-1.24-NET.exe') { @('1.24-NET') } elseif ($f.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|SaveVault|GameCache|GamingMachine|Pulpit|Schowek|EchoSync|GlucoseMonitor|Privacy)-') { @('1.24', '1.24-NET') } else { @('1.24') }
+    $cele = if ($f.Name -like '*-1.24-NET.exe') { @('1.24-NET') } elseif ($f.Name -match '^Velivo-(Monitor|Kursory|Centrum|Procesor|Firewall|Kopia|SaveVault|GameCache|GamingMachine|Orbit|Schowek|EchoSync|GlucoseMonitor|Privacy)-') { @('1.24', '1.24-NET') } else { @('1.24') }
     foreach ($c in $cele) {
         if (-not $zWydaniami) { continue }
         $t = Join-Path $Wydania $c; New-Item -ItemType Directory -Force $t | Out-Null

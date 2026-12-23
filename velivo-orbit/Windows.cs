@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // 🪟 rozmowa z Windows: co teraz działa, uruchamianie, przejście do programu, zamykanie, kosz
     static class Win
@@ -16,6 +16,7 @@ namespace VelivoPulpit
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -40,14 +41,24 @@ namespace VelivoPulpit
                 if (!IsWindowVisible(h) || GetWindowTextLength(h) == 0 || GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true;
                 try { if (DwmGetWindowAttribute(h, 14, out var ukryte, 4) == 0 && ukryte != 0) return true; } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { }
                 GetWindowThreadProcessId(h, out var pid); if (pid == ja) return true;
-                var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return true;
-                try { var s = new StringBuilder(1024); int n = s.Capacity; if (QueryFullProcessImageName(p, 0, s, ref n)) { if (!w.TryGetValue(s.ToString(), out var o)) w[s.ToString()] = o = new List<IntPtr>(); o.Add(h); } } finally { CloseHandle(p); }
+                var s = Program(h); if (s != "") { if (!w.TryGetValue(s, out var o)) w[s] = o = new List<IntPtr>(); o.Add(h); }
                 return true;
             }, IntPtr.Zero);
             return w;
         }
+        // plik programu, do którego należy okno; "" = Windows nie pozwala sprawdzić
+        internal static string Program(IntPtr h)
+        {
+            GetWindowThreadProcessId(h, out var pid); var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";
+            try { var s = new StringBuilder(1024); int n = s.Capacity; return QueryFullProcessImageName(p, 0, s, ref n) ? s.ToString() : ""; } finally { CloseHandle(p); }
+        }
+        [StructLayout(LayoutKind.Sequential)] struct Zasil { internal byte Prad, Flaga, Procent, Rez; internal int Czas, Pelny; }
+        [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Zasil z);
+        // „83%” albo „83% ładuje się”; "" = komputer bez baterii
+        internal static string Bateria() => GetSystemPowerStatus(out var z) && z.Flaga != 255 && (z.Flaga & 128) == 0 && z.Procent <= 100 ? z.Procent + "%" + (z.Prad == 1 && z.Procent < 100 ? " " + Tr("ładuje się") : "") : "";
+        internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
         internal static void Pokaz(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
-        internal static void Zamknij(IEnumerable<IntPtr> l) { foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }   // jak krzyżyk: program sam pyta o niezapisane
+        internal static void Zamknij(IEnumerable<IntPtr> l) { Dzwiek.Graj("zamkniecie"); foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }   // jak krzyżyk: program sam pyta o niezapisane
 
         // uruchamia Windows (osobny wątek: skrót do wyłączonego dysku sieciowego nie zatrzymuje kręgów); wynik: null = dobrze, "" = użytkownik zrezygnował, inaczej powód
         internal static void Uruchom(string co, bool admin, Action<string> wynik, string arg = null)

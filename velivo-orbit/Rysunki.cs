@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // 🖼 rysunki miejsc (makieta „Velivo w kręgach”): każdy kształt = wypełnienie|kreska|grubość|przerywanie|przekształcenie|ścieżka; pole rysunku 82,125 – 318,335
     static class Rysunki

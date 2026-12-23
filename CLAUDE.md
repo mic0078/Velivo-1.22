@@ -126,7 +126,8 @@ Ten plik to TYLKO zasady (każda raz, bez historii). Co zrobiono, szczegóły pr
 * **Procesor:** nie pogarsza wydajności bardziej, niż wymaga tryb; bez zbędnych zapisów i procesów pomiarowych. Przywracanie ustawień Windows transakcyjne: cofa tylko to, co sam zmienił.
 * **Glucose Monitor** jest w sklepie – nie zmieniać bez wyraźnej zgody.
 * **Asystent:** tylko własny silnik Velivo Vox – nie proponować ani nie dokładać Whispera, Vosk, sherpa-onnx, Silero, ECAPA, lokalnych LLM, baz wektorowych ani dyktowania Microsoftu. Do pakietu nie dodawać bez prośby.
-* **Start z Windows:** każdy program z tą opcją ma też „Uruchamiaj zminimalizowany” (domyślnie włączone, tylko przy starcie Windows; ręczne uruchomienie zawsze otwiera okno) – `StartZWindows.Zminimalizowany`.
+* **Orbit – filozofia (właściciel 2026-12-23):** człowiek obsługuje komputer intuicyjnie, a nie uczy się obsługi. Zero założeń (nie zna komputera, Windows, plików); prosty język; nauka przez pokazywanie, bez wrażenia nauki; jedna czynność naraz; każda ważna czynność ma widoczny przycisk i da się ją zrobić pojedynczym lewym kliknięciem – prawy przycisk, przeciąganie i skróty tylko dodatkowo; prostota usuwa bariery, nie ogranicza możliwości i nie traktuje nikogo jak głupszego. Wszystko w kręgach, nic prostokątnego, czcionka Nunito, układ z rzeczy danego użytkownika. Jasny wygląd podstawowy, ciemny w Ustawieniach; koła jako kule ze światłem i cieniem, nie płaskie.
+* **Start z Windows:** każdy program z tą opcją ma też „Uruchamiaj zminimalizowany” (domyślnie włączone, tylko przy starcie Windows; ręczne uruchomienie zawsze otwiera okno) – `StartZWindows.Zminimalizowany`. Wyjątek: Orbit startuje jako pierwszy, na cały ekran.
 * **Parowanie** zostaje, jak jest: użytkownik potwierdza kody na telefonie i komputerze.
 
 ## Interfejs
@@ -165,7 +166,7 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 
 | Co | Polecenie |
 |---|---|
-| Jeden moduł (Kopia, Schowek, Centrum, Procesor, Monitor, Kursory, Firewall, Privacy, Echo Sync, Glucose, Asystent, SaveVault, GameCache, GamingMachine, Pulpit) | `.\zbuduj-<program>.ps1` – jedna wersja, do obu folderów (Asystent do `1.24`) |
+| Jeden moduł (Kopia, Schowek, Centrum, Procesor, Monitor, Kursory, Firewall, Privacy, Echo Sync, Glucose, Asystent, SaveVault, GameCache, GamingMachine, Orbit) | `.\zbuduj-<program>.ps1` – jedna wersja, do obu folderów (Asystent do `1.24`) |
 | Odtwarzacz, Przeglądarka, Klawiatura, Serwer, Komunikator | `.\zbuduj.ps1 -Tylko <X> -WspolnyNet` = tylko 1.24 (do testu); `.\zbuduj.ps1 -Tylko <X>` = obie wersje, 1.24 i 1.24-NET |
 | Audio Balance | `.\zbuduj-audiobalance.ps1 -WspolnyNet` (1.24); bez = 1.24-NET |
 | APK | `.\zbuduj-wszystko.ps1 -Przegladarka / -OdtwarzaczAndroid / -Klawiatura / -Komunikator / -SchowekAndroid / -Straznik` |

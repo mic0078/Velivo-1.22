@@ -5,7 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // 🎨 prawdziwa ikona Windows w dużej rozdzielczości (ostra także na 4K), także dla programów ze sklepu, z przezroczystością
     static class Ikony

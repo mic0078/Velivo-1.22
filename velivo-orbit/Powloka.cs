@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-namespace VelivoPulpit
+namespace VelivoOrbit
 {
     // 🔗 skróty i lista aplikacji prosto z Windows (bez skryptów, które administrator może wyłączyć)
     static class Powloka

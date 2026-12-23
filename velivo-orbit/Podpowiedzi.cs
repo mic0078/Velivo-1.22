@@ -33,7 +33,7 @@ namespace VelivoOrbit
             pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (rada == Rada.Brak || nakladka.Visibility == Visibility.Visible) return; double W = Ekran.ActualWidth, H = Ekran.ActualHeight; if (W < 200) return;
             Point N(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth / 2, e.ActualHeight / 2), Ekran); Point K(Kolo k) => pole.TranslatePoint(k.Srodek, Ekran);
             var m = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null).ToList(); Point? cel = null; double d = 0; string t = null;
-            if (rada == Rada.Kliknij) { var k = m.FirstOrDefault(x => x.Miejsce == "programy") ?? m.FirstOrDefault(); if (k == null) { t = null; } else { cel = K(k); d = k.D; t = Tr("Kliknij to koło"); } }
+            if (rada == Rada.Kliknij) { var k = m.FirstOrDefault(x => x.Miejsce == "programy") ?? m.FirstOrDefault(); if (k == null) { t = null; } else { cel = K(k); d = k.D; t = Tr("Kliknij tę planetę"); } }
             else if (rada == Rada.Wroc) { if (poczatek == null) return; cel = N(poczatek); d = 0; t = Tr("A tak wracasz"); }
             else if (rada == Rada.Ukladaj) { cel = N(przUkladaj); t = Tr("Chcesz coś przełożyć? Kliknij tu"); }
             else if (rada == Rada.Wybierz) { var k = pole.Children.OfType<Kolo>().FirstOrDefault(x => x.R != null) ?? m.FirstOrDefault(); if (k == null) return; cel = K(k); d = k.D; t = Tr("A teraz to, co przekładasz"); }

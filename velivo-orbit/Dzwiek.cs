@@ -20,7 +20,7 @@ namespace VelivoOrbit
         [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr h);
 
         // zdarzenie, nazwa dla użytkownika, ile odmian ma nasz dźwięk (miejsca i przewijanie mają różne wysokości)
-        internal static readonly (string Id, string Nazwa, int Odmian)[] Zdarzenia = { ("start", "Start Orbita", 1), ("miejsce", "Wejście do miejsca", 9), ("powrot", "Powrót", 1), ("program", "Otwieranie", 1), ("zamkniecie", "Zamykanie", 1), ("menu", "Wybór", 1), ("odlozenie", "Przekładanie", 1), ("wiecej", "Pokaż więcej", 5) };
+        internal static readonly (string Id, string Nazwa, int Odmian)[] Zdarzenia = { ("start", "Start Orbita", 1), ("miejsce", "Wejście na planetę", 9), ("powrot", "Powrót", 1), ("program", "Otwieranie", 1), ("zamkniecie", "Zamykanie", 1), ("menu", "Wybór", 1), ("odlozenie", "Przekładanie", 1), ("wiecej", "Pokaż więcej", 5) };
         internal const int NajdluzejS = 10; const int Hz = 44100;
         internal static int Glosnosc = 2;   // 0 wyłączone, 1 cicho, 2 średnio, 3 głośno
         internal static string Folder = Path.Combine(Dziennik.Folder, "dzwieki");

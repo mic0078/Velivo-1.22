@@ -147,7 +147,8 @@ namespace Velivo
         // autokorekta pisania litera po literze: slowo spoza slownika -> najczestsze znane slowo, ktore rozni sie tylko polskimi znakami
         // (zolw -> żółw) albo jedna litera (brakujaca, nadmiarowa, inna, zamienione dwie sasiednie); null = zostaw jak jest
         static Dictionary<string, Entry> _fold;   // slowo bez polskich znakow -> najczestsze slowo slownika
-        internal static volatile HashSet<string> Foreign;   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają, nie „Które / Syn / Test”
+        internal static volatile Dictionary<string, int> Foreign;   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają, nie „Które / Syn / Test”; liczba = miejsce na liście od najczęstszych
+        internal static Dictionary<string, int> Obce(IEnumerable<string> lista) { var d = new Dictionary<string, int>(); foreach (var l in lista) { var x = l.Trim(); if (x.Length > 2 && !d.ContainsKey(x)) d[x] = d.Count; } return d; }
         internal static volatile Hunspell Full;     // 📖 pełny słownik (każda odmiana) - null, dopóki się wczytuje albo inny język
         static HashSet<string> _main;               // slowa slownika glownego (bez wyuczonych z pisania)
         static Dictionary<string, List<Entry>> _foldAll;   // bez polskich znakow -> wszystkie slowa (droga: droga, drogą)
@@ -207,6 +208,8 @@ namespace Velivo
             Correct("xx"); return _foldAll != null && _foldAll.TryGetValue(w, out var l) && l.All(e => e.Word != w) && l.Any(e => e.Rank < 1000);
         }
 
+        // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
+        static bool Odbity(string w, string cel) { for (int i = 0; i < w.Length; i++) if ("vxq".IndexOf(w[i]) >= 0 && w.Remove(i, 1) == cel && (i > 0 && Adj(w[i], w[i - 1]) || i + 1 < w.Length && Adj(w[i], w[i + 1]))) return true; return false; }
         internal static string Correct(string typed, ICollection<string> keep = null, bool anyRank = false, bool split = true)
         {
             if (_words == null || string.IsNullOrEmpty(typed) || typed.Length < 2 || !typed.All(char.IsLetter)) return null;
@@ -229,7 +232,7 @@ namespace Velivo
             bool poprawne = main.Contains(w) || Full is Hunspell fullP && fullP.Known(w);   // poprawne słowo (taka, moja, wola, kanapa) nigdy nie zmieniane przez zapamiętaną poprawkę
             lock (_myFix) if (!poprawne && _myFix.TryGetValue(w, out var mf)) return Wielk(typed, mf);   // Twoja poprawka (skasowane i wpisane od nowa)
             if (Lang == "en" && _enFix.TryGetValue(w, out var ef)) return char.IsUpper(typed[0]) && ef[0] != 'I' ? char.ToUpperInvariant(ef[0]) + ef.Substring(1) : ef;
-            if (Lang == "pl" && Foreign is HashSet<string> fe0 && (fe0.Contains(w) || w.Length > 4 && w[w.Length - 1] == 's' && fe0.Contains(w.Substring(0, w.Length - 1))) && !(_foldAll != null && _foldAll.TryGetValue(Fold(w), out var fp) && fp.Any(e => e.Word != w && e.Rank < (poprawne ? 5000 : 2000)))) return null;   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
+            if (Lang == "pl" && Foreign is Dictionary<string, int> fe0 && (fe0.ContainsKey(w) || w.Length > 4 && w[w.Length - 1] == 's' && fe0.ContainsKey(w.Substring(0, w.Length - 1))) && !(_foldAll != null && _foldAll.TryGetValue(Fold(w), out var fp) && fp.Any(e => e.Word != w && e.Rank < (poprawne ? 5000 : 2000)))) return null;   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
             if (w == "ze") return null;
             if (_polite.Contains(w)) return typed[0] == char.ToUpperInvariant(typed[0]) ? null : Polite(w);   // ty -> Ty   // ze / że - rozstrzyga nastepne slowo (ZeAsZe): ze mną, że to
             // stale zwroty pisane blednie razem albo bez polskich znakow: napewno -> na pewno, wogole -> w ogóle
@@ -240,7 +243,7 @@ namespace Velivo
             bool moje; lock (_ownFold) moje = _ownFold.TryGetValue(Fold(w), out var ow) && ow == w;   // słowo z Mojego słownika – zostaje jak jest
             if (!moje && Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
             {
-                int prog = poprawne && !(Foreign is HashSet<string> fe1 && fe1.Contains(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
+                int prog = poprawne && !(Foreign is Dictionary<string, int> fe1 && fe1.ContainsKey(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
                 var cz = fq.FirstOrDefault(e => e.Word == w) != null ? null : fq.Where(e => e.Word != w && e.Rank < prog).OrderBy(e => e.Rank).FirstOrDefault();
                 if (cz != null) return Wielk(typed, cz.Word);
             }
@@ -377,6 +380,24 @@ namespace Velivo
             // literówka w rzadszym słowie spoza listy (wstwaialo -> wstawiało): pełny słownik, częstsze słowo z listy wygrywa
             if (best == null && sg != null && sg != w && !Brzydkie(sg) && (w.Length >= 6 || _foldAll != null && _foldAll.ContainsKey(Fold(sg)))) best = new Entry { Word = sg, Rank = 3000 };
             if (best == null || best.Word == w) return null;
+            // 🇬🇧 literówka w angielskim słowie: częstsze angielskie o jedną literę wygrywa z rzadszym polskim (machien → machine, nie „machinę”; valut → vault, nie „salut”);
+            // zapis obcy polszczyźnie (sh-, v, x, q) nie zamienia się w rzadsze polskie słowo ani w inne angielskie (shadery, shaderów i shader zostają, nie „spacery”, „shade”)
+            if (!poprawne && !anyRank && Lang == "pl" && Fold(best.Word) != fw && Foreign is Dictionary<string, int> fob)
+            {
+                var pf = Fold(best.Word); int pr = _foldAll != null && _foldAll.TryGetValue(pf, out var bl0) ? bl0.Min(x => x.Rank) : 500000, pd = Dist(fw, pf, 9); if (fob.TryGetValue(best.Word, out var pe)) pr = Math.Min(pr, pe);   // polskie i angielskie naraz (windows)
+                bool obcy = pr > 5000 && (w.StartsWith("sh", StringComparison.Ordinal) && !pf.StartsWith("sch", StringComparison.Ordinal) || w == fw && w.IndexOfAny("vxq".ToCharArray()) >= 0 && pd > 1 && !Odbity(fw, pf));
+                string ob = null; int or = int.MaxValue; void O(string v, int waga = 10) { if (fob.TryGetValue(v, out var n) && n * waga / 10 < or) { or = n * waga / 10; ob = v; } }
+                if (w.Length >= 5 && pr > 12000 && w == fw)   // słowo z polską literą nie jest angielskie
+                    for (int i = 0; i <= fw.Length; i++)
+                    {
+                        if (i + 1 < fw.Length) O(fw.Substring(0, i) + fw[i + 1] + fw[i] + fw.Substring(i + 2), 1);   // przestawione litery - najczęstsza pomyłka
+                        if (obcy) continue;
+                        if (i < fw.Length) O(fw.Remove(i, 1));
+                        foreach (var c in "abcdefghijklmnopqrstuvwxyz") { O(fw.Insert(i, c.ToString())); if (i < fw.Length && c != fw[i]) O(fw.Substring(0, i) + c + fw.Substring(i + 1)); }
+                    }
+                if (ob != null && or < pr / 3 && Dist(fw, ob, 9) is int od && (od < pd || od == pd && pd > 1)) return Wielk(typed, ob);   // remis o sąsiedni klawisz - polskie (audut → audyt)
+                if (obcy) return null;
+            }
             if (poprawne && Fold(best.Word) == Fold(w)) return null;   // poprawne słowo nie zmienia końcówki (druga → drugą, decyzje → decyzję)
             var r = Polite(best.Word);
             if (typed.All(char.IsUpper) && typed.Length > 1) return r.ToUpperInvariant();
@@ -394,7 +415,7 @@ namespace Velivo
             var w = typed.ToLowerInvariant();
             if (keep != null && keep.Contains(w)) return fix;
             if (Imperative(w, _main)) return fix;   // naprawiaj - dobre slowo, bez dokanczania do "naprawiają"
-            if (Full is Hunspell fullC && fullC.Known(w) || typed.All(char.IsUpper) || Lang == "pl" && Foreign is HashSet<string> fc && fc.Contains(w)) return fix;   // poprawne słowo (jaka, potrzeb), skrót (LUFS) i angielskie (the, has) - bez dokańczania do innego (jakąś, potrzebuję, Theo)
+            if (Full is Hunspell fullC && fullC.Known(w) || typed.All(char.IsUpper) || Lang == "pl" && Foreign is Dictionary<string, int> fc && fc.ContainsKey(w)) return fix;   // poprawne słowo (jaka, potrzeb), skrót (LUFS) i angielskie (the, has) - bez dokańczania do innego (jakąś, potrzebuję, Theo)
             lock (_ownFold) if (_ownFold.ContainsValue(w)) return fix;
             var p = Predict(typed, false, 3).FirstOrDefault(x => x.Length > typed.Length && !Brzydkie(x.ToLowerInvariant()) && Fold(x).StartsWith(Fold(w), StringComparison.Ordinal));   // pierwsze dokonczenie w pasku propozycji
             if (p == null || _foldAll == null) return fix;
@@ -514,7 +535,7 @@ namespace Velivo
         {
             var w = word.ToLowerInvariant(); var p = prev.ToLowerInvariant();
             if (Lang != "pl" || _main == null || _foldAll == null || w.Length < 2 || p.Length < 2 || !word.All(char.IsLower) || !p.All(char.IsLetter)
-                || _foldAll.ContainsKey(Fold(w)) || Full is Hunspell f && f.Known(w) || Foreign is HashSet<string> fo && fo.Contains(w)) return null;
+                || _foldAll.ContainsKey(Fold(w)) || Full is Hunspell f && f.Known(w) || Foreign is Dictionary<string, int> fo && fo.ContainsKey(w)) return null;
             lock (_ownFold) if (_ownFold.ContainsKey(Fold(w))) return null;
             string a = p.Substring(0, p.Length - 1), b = p[p.Length - 1] + w;
             if (!_foldAll.TryGetValue(Fold(a), out var la) || !_foldAll.TryGetValue(Fold(b), out var lb)) return null;

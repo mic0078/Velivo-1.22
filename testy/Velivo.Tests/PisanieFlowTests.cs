@@ -310,12 +310,13 @@ public class PisanieFlowTests
         try
         {
             var w = Linie("slowa-pl.txt"); w.InsertRange(5000, Linie("slowa-pl-dodatek.txt").Except(w)); SwipeTyping.Load(w); SwipeTyping.Lang = "pl";
-            SwipeTyping.Foreign = new HashSet<string>(Linie("slowa-en.txt").Where(x => x.Length > 2));
+            SwipeTyping.Foreign = SwipeTyping.Obce(Linie("slowa-en.txt"));
             using (var a = Gz("hunspell-pl.aff.gz")) using (var d = Gz("hunspell-pl.dic.gz")) SwipeTyping.Full = Hunspell.Load(a, d);
             foreach (var (z, na) in new[] { ("dzwiki", "dźwięki"), ("dzwieki", "dźwięki"), ("tez", "też"), ("byc", "być"), ("sie", "się"), ("budowac", "budować"), ("ustawiac", "ustawiać"), ("budowąc", "budować"), ("robiac", "robiąc"),
-                ("zaburzac", "zaburzać"), ("modulow", "modułów"), ("klikac", "klikać"), ("wwyglądało", "wyglądało"), ("DZIALA", "DZIAŁA"), ("niewiem", "nie wiem"), ("iw", "i w"), ("slow", "słów") })
+                ("zaburzac", "zaburzać"), ("modulow", "modułów"), ("klikac", "klikać"), ("wwyglądało", "wyglądało"), ("DZIALA", "DZIAŁA"), ("niewiem", "nie wiem"), ("iw", "i w"), ("slow", "słów"),
+                ("machien", "machine"), ("Mchine", "Machine"), ("mashine", "machine"), ("valut", "vault"), ("audut", "audyt"), ("budxet", "budżet"), ("vardzo", "bardzo"), ("windos", "windows") })   // literówka w angielskim słowie: angielskie, nie „machinę”, „salut” (właściciel 2026-12-23)
                 Assert.Equal(na, SwipeTyping.Complete(z));
-            foreach (var z in new[] { "pomoc", "niedziela", "Niemiec", "niesie", "nieszczęście", "jaka", "pro", "LUFS", "CPU", "AppData", "store", "andro", "nucbox", "dziwki" })
+            foreach (var z in new[] { "pomoc", "niedziela", "Niemiec", "niesie", "nieszczęście", "jaka", "pro", "LUFS", "CPU", "AppData", "store", "andro", "nucbox", "dziwki", "shadery", "shaderów", "shader", "machinę", "salut" })
                 Assert.Null(SwipeTyping.Complete(z));
             SwipeTyping.Prev = "on"; Assert.Null(SwipeTyping.Complete("chce")); SwipeTyping.Prev = "nie"; Assert.Equal("chcę", SwipeTyping.Complete("chce"));
             SwipeTyping.Prev = "mogę"; Assert.Equal("pomóc", SwipeTyping.Complete("pomoc")); SwipeTyping.Prev = null;

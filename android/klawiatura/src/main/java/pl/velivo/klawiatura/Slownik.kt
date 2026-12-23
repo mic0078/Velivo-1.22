@@ -76,7 +76,8 @@ object Slownik {
     fun ownWords(): List<String> = synchronized(ownFold) { ownFold.values.sorted() }
 
     private var fold: HashMap<String, Entry>? = null
-    @Volatile var foreign: Set<String>? = null   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają
+    @Volatile var foreign: Map<String, Int>? = null   // 🇬🇧 angielskie słowa przy pisaniu po polsku (Store, Sync, Text) - zostają; liczba = miejsce na liście od najczęstszych
+    fun obce(lista: Sequence<String>): Map<String, Int> { val d = HashMap<String, Int>(); for (l in lista) { val x = l.trim(); if (x.length > 2 && x !in d) d[x] = d.size }; return d }
     @Volatile var full: Hunspell? = null   // 📖 pełny słownik (każda odmiana) - null, dopóki się wczytuje albo inny język
     private var main: HashSet<String>? = null
     private var foldAll: HashMap<String, MutableList<Entry>>? = null
@@ -202,6 +203,8 @@ object Slownik {
     // autokorekta: słowo spoza słownika -> najczęstsze znane słowo różniące się polskimi znakami albo jedną literą; null = zostaw
     @Volatile var lang = "pl"
     private val enFix = mapOf("dont" to "don\'t", "doesnt" to "doesn\'t", "didnt" to "didn\'t", "cant" to "can\'t", "wont" to "won\'t", "isnt" to "isn\'t", "arent" to "aren\'t", "wasnt" to "wasn\'t", "werent" to "weren\'t", "havent" to "haven\'t", "hasnt" to "hasn\'t", "hadnt" to "hadn\'t", "couldnt" to "couldn\'t", "shouldnt" to "shouldn\'t", "wouldnt" to "wouldn\'t", "mustnt" to "mustn\'t", "neednt" to "needn\'t", "im" to "I\'m", "ive" to "I\'ve", "youre" to "you\'re", "youve" to "you\'ve", "youll" to "you\'ll", "youd" to "you\'d", "theyre" to "they\'re", "theyve" to "they\'ve", "theyll" to "they\'ll", "weve" to "we\'ve", "thats" to "that\'s", "whats" to "what\'s", "wheres" to "where\'s", "whos" to "who\'s", "theres" to "there\'s", "heres" to "here\'s", "hes" to "he\'s", "shes" to "she\'s", "lets" to "let\'s", "itll" to "it\'ll", "thatll" to "that\'ll", "wouldve" to "would\'ve", "couldve" to "could\'ve", "shouldve" to "should\'ve", "aint" to "ain\'t", "yall" to "y\'all")
+    // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
+    private fun odbity(w: String, cel: String) = w.indices.any { i -> w[i] in "vxq" && w.removeRange(i, i + 1) == cel && (i > 0 && adj(w[i], w[i - 1]) || i + 1 < w.length && adj(w[i], w[i + 1])) }
     fun correct(typed: String, keep: Collection<String>? = null, anyRank: Boolean = false, split: Boolean = true): String? {
         if (words == null || typed.length < 2 || !typed.all { it.isLetter() }) return null
         if (!index()) return null
@@ -213,7 +216,7 @@ object Slownik {
         if (lang == "en") enFix[w]?.let { return if (it[0] == 'I') it else cap(typed, it) }   // 🇬🇧 skróty z apostrofem (dont -> don't, im -> I'm)
         if (!poprawne) synchronized(myFix) { myFix[w] }?.let { return cap(typed, it) }
         if (w !in m && !czesteBezOgonkow(w) && runCatching { useCount?.invoke(w) ?: 0 }.getOrDefault(0) >= 3) return null   // często pisane przez użytkownika (nazwisko, miejsce, termin) - zostaje
-        if (lang == "pl" && (foreign?.contains(w) == true || w.length > 4 && w.last() == 's' && foreign?.contains(w.dropLast(1)) == true) && foldAll?.get(fold(w))?.any { it.word != w && it.rank < (if (poprawne) 5000 else 2000) } != true) return null   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
+        if (lang == "pl" && (foreign?.containsKey(w) == true || w.length > 4 && w.last() == 's' && foreign?.containsKey(w.dropLast(1)) == true) && foldAll?.get(fold(w))?.any { it.word != w && it.rank < (if (poprawne) 5000 else 2000) } != true) return null   // angielskie słowo - bez zmian; chyba że to częste polskie słowo bez ogonków (slow -> słów)
         if (w == "ze") return null
         if (w in polite) return if (typed[0] == typed[0].uppercaseChar()) null else polite(w)
         phraseFix[fold(w)]?.let { if (it != w) return cap(typed, it) }
@@ -221,7 +224,7 @@ object Slownik {
         if (lang == "pl" && dwuznaczne(w)) return null
         val moje = synchronized(ownFold) { ownFold[fold(w)] == w }   // słowo z Mojego słownika – zostaje jak jest
         if (!moje && lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
-            val prog = if (poprawne && foreign?.contains(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
+            val prog = if (poprawne && foreign?.containsKey(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
             val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
             if (cz != null) return cap(typed, cz.word)
         }
@@ -319,6 +322,23 @@ object Slownik {
         }
         val b = best ?: return null
         if (b.word == w) return null
+        // 🇬🇧 literówka w angielskim słowie: częstsze angielskie o jedną literę wygrywa z rzadszym polskim (machien → machine, nie „machinę”; valut → vault, nie „salut”);
+        // zapis obcy polszczyźnie (sh-, v, x, q) nie zamienia się w rzadsze polskie słowo ani w inne angielskie (shadery, shaderów i shader zostają, nie „spacery”, „shade”)
+        val fob = foreign; val pf = fold(b.word)
+        if (!poprawne && !anyRank && lang == "pl" && pf != fw && fob != null) {
+            val pr = minOf(foldAll?.get(pf)?.minOfOrNull { it.rank } ?: 500000, fob[b.word] ?: 500000); val pd = dist(fw, pf, 9)   // polskie i angielskie naraz (windows)
+            val obcy = pr > 5000 && (w.startsWith("sh") && !pf.startsWith("sch") || w == fw && w.any { it in "vxq" } && pd > 1 && !odbity(fw, pf))
+            var ob: String? = null; var or = Int.MAX_VALUE
+            fun o(v: String, waga: Int = 10) { val n = (fob[v] ?: return) * waga / 10; if (n < or) { or = n; ob = v } }
+            if (w.length >= 5 && pr > 12000 && w == fw) for (i in 0..fw.length) {   // słowo z polską literą nie jest angielskie
+                if (i + 1 < fw.length) o(fw.substring(0, i) + fw[i + 1] + fw[i] + fw.substring(i + 2), 1)   // przestawione litery - najczęstsza pomyłka
+                if (obcy) continue
+                if (i < fw.length) o(fw.removeRange(i, i + 1))
+                for (c in 'a'..'z') { o(fw.substring(0, i) + c + fw.substring(i)); if (i < fw.length && c != fw[i]) o(fw.substring(0, i) + c + fw.substring(i + 1)) }
+            }
+            ob?.let { x -> if (or < pr / 3) { val od = dist(fw, x, 9); if (od < pd || od == pd && pd > 1) return cap(typed, x) } }   // remis o sąsiedni klawisz - polskie (audut → audyt)
+            if (obcy) return null
+        }
         if (poprawne && fold(b.word) == fold(w)) return null   // poprawne słowo nie zmienia końcówki (druga → drugą)
         val r = polite(b.word)
         if (typed.length > 1 && typed.all { it.isUpperCase() }) return r.uppercase()
@@ -347,7 +367,7 @@ object Slownik {
         val w = typed.lowercase()
         if (keep != null && w in keep) return fix
         if (imperative(w, m)) return fix   // naprawiaj - dobre słowo, bez dokańczania do „naprawiają”
-        if (full?.known(w) == true || typed.all { it.isUpperCase() } || lang == "pl" && foreign?.contains(w) == true) return fix   // poprawne słowo (jaka), skrót (LUFS) i angielskie (the) - bez dokańczania do innego
+        if (full?.known(w) == true || typed.all { it.isUpperCase() } || lang == "pl" && foreign?.containsKey(w) == true) return fix   // poprawne słowo (jaka), skrót (LUFS) i angielskie (the) - bez dokańczania do innego
         synchronized(ownFold) { if (ownFold.containsValue(w)) return fix }
         val p = predict(typed, false, 3).firstOrNull { it.length > typed.length && !brzydkie(it.lowercase()) && fold(it).startsWith(fold(w)) } ?: return fix
         val all = foldAll ?: return fix
@@ -447,7 +467,7 @@ object Slownik {
     // odstęp o jedną literę za późno: tom iec → to mieć - tylko gdy drugie „słowo” nic nie znaczy, a po przesunięciu oba są częste
     private fun odstep(prev: String, word: String): String? {
         val w = word.lowercase(); val p = prev.lowercase(); val all = foldAll ?: return null
-        if (lang != "pl" || w.length < 2 || p.length < 2 || !word.all { it.isLowerCase() } || !p.all { it.isLetter() } || all.containsKey(fold(w)) || full?.known(w) == true || foreign?.contains(w) == true) return null
+        if (lang != "pl" || w.length < 2 || p.length < 2 || !word.all { it.isLowerCase() } || !p.all { it.isLetter() } || all.containsKey(fold(w)) || full?.known(w) == true || foreign?.containsKey(w) == true) return null
         if (synchronized(ownFold) { ownFold.containsKey(fold(w)) }) return null
         val a = all[fold(p.dropLast(1))]?.minByOrNull { it.rank } ?: return null; val b = all[fold(p.last() + w)]?.minByOrNull { it.rank } ?: return null
         return if (a.rank < 300 && b.rank < 5000) cap(prev, a.word) + " " + b.word else null

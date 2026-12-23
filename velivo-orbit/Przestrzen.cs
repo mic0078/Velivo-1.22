@@ -166,6 +166,8 @@ namespace VelivoOrbit
         internal void CzekajNaDrugi() { if (Teraz != IntPtr.Zero) czeka = Teraz; }
         internal bool Czeka => czeka != IntPtr.Zero;
         internal void NieCzekajNaDrugi() => czeka = IntPtr.Zero;
+        // z pary zostaje drugi program; zero = nie było pary
+        internal IntPtr Rozlacz(IntPtr h) { if (!WParze(h)) return IntPtr.Zero; var d = h == lewe ? prawe : lewe; lewe = prawe = IntPtr.Zero; return d; }
         internal void Sam() { lewe = prawe = IntPtr.Zero; if (Teraz != IntPtr.Zero) Postaw(Teraz); Zmiana?.Invoke(); }
 
         // miejsce na oprawę: 12 po bokach, 46 u góry na tytuł (zasłania też pasek tytułu Windows), 8 nad listwą

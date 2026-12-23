@@ -57,7 +57,10 @@ namespace VelivoOrbit
                 if (ikona != null && x.Teraz) { var i = new Image { Source = ikona, Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0) }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); sp.Children.Add(i); } sp.Children.Add(t);
                 var gr = new Grid { Width = r.Width, Height = gora, IsHitTestVisible = false }; gr.Children.Add(sp); Canvas.SetLeft(gr, r.X); Canvas.SetTop(gr, 0); c.Children.Add(gr);
                 var z = new Kolo(d, Kolo.TloProgram, Kolo.Linia); z.Content = new Path { Data = Geometry.Parse("M0,0 L9,9 M9,0 L0,9"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }; System.Windows.Automation.AutomationProperties.SetName(z, Tr("Zamknij")); z.ToolTip = Listwa.Dymek(Tr("Zamknij")); z.Click += (q, e) => Win.Zamknij(new[] { uch });
-                Canvas.SetLeft(z, r.Right - d - 12); Canvas.SetTop(z, (gora - d) / 2); c.Children.Add(z);
+                Canvas.SetLeft(z, r.Right - d - 12); Canvas.SetTop(z, (gora - d) / 2); c.Children.Add(z); if (zewn) continue;
+                // zwijanie: kawałek orbity z satelitą - program staje się satelitą na głównym ekranie
+                var na = new Kolo(d, Kolo.TloProgram, Kolo.Linia); var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) });
+                na.Content = rys; System.Windows.Automation.AutomationProperties.SetName(na, Tr("Zwiń na orbitę")); na.ToolTip = Listwa.Dymek(Tr("Zwiń na orbitę")); na.Click += (q, e) => o.NaOrbite(uch); Canvas.SetLeft(na, r.Right - 2 * d - 20); Canvas.SetTop(na, (gora - d) / 2); c.Children.Add(na);
             }
         }
     }

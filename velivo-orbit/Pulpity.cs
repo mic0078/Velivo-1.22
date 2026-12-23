@@ -44,15 +44,15 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         // środkowy kwadrat okna w punktach; null = Windows nie dał obrazu (schowane, zawieszone albo chronione)
-        internal static int[] Zlap(IntPtr h) => !IsWindowVisible(h) || IsIconic(h) ? null : Rogi.Zdjecie(h, (dc, bity, w, wy) =>
+        internal static int[] Zlap(IntPtr h, int bok = Bok) => !IsWindowVisible(h) || IsIconic(h) ? null : Rogi.Zdjecie(h, (dc, bity, w, wy) =>
         {
-            int b = Math.Min(w, wy); if (b < 60) return null; return Rogi.Plotno(Bok, Bok, (cel, punkty) =>
+            int b = Math.Min(w, wy); if (b < 60) return null; return Rogi.Plotno(bok, bok, (cel, punkty) =>
             {
-                SetStretchBltMode(cel, 4); if (!StretchBlt(cel, 0, 0, Bok, Bok, dc, (w - b) / 2, (wy - b) / 2, b, b, 0x00CC0020)) return null; var p = new int[Bok * Bok]; Marshal.Copy(punkty, p, 0, p.Length);
+                SetStretchBltMode(cel, 4); if (!StretchBlt(cel, 0, 0, bok, bok, dc, (w - b) / 2, (wy - b) / 2, b, b, 0x00CC0020)) return null; var p = new int[bok * bok]; Marshal.Copy(punkty, p, 0, p.Length);
                 bool cos = false; for (int i = 0; i < p.Length; i += 7) if ((p[i] & 0xFFFFFF) != 0) { cos = true; break; } return cos ? p : null;
             });
         });
-        internal static ImageSource Obraz(int[] p) { var b = BitmapSource.Create(Bok, Bok, 96, 96, PixelFormats.Bgr32, null, p, Bok * 4); b.Freeze(); return b; }
+        internal static ImageSource Obraz(int[] p, int bok = Bok) { var b = BitmapSource.Create(bok, bok, 96, 96, PixelFormats.Bgr32, null, p, bok * 4); b.Freeze(); return b; }
     }
 
     sealed partial class Okno

@@ -1,46 +1,44 @@
 ==== POLISH (Poland) ====
 
 [Short description]
-Shadery zapychają Ci dysk C:? Przenieś je, gdzie chcesz! Do tego kopie zapisów gier i Twojej pracy robione same, a pad działa nawet w grach bez jego obsługi.
+Reinstalacja Windows, a zapisy gier przepadły? Nigdy więcej! Kopie robią się same, a postęp wraca do gier. Do tego chroni Twoją pracę i zwalnia dysk C: z shaderów.
 
 [Description]
-Shadery zapychają Ci dysk C:? Koniec z tym! 🎮
+Reinstalacja Windows i setki godzin grania przepadły? Nigdy więcej! 🎮
 
-Grasz, instalujesz kolejne gry, a miejsce na dysku systemowym znika. Winne bywają shadery: gotowe efekty, które gry i sterownik karty odkładają po cichu na C: i które potrafią urosnąć do wielu gigabajtów. Przenieść? Windows odmawia, bo trzyma je sterownik. Skasować? Gra buduje je od nowa, a Ty znowu patrzysz na pasek postępu.
+Znasz to: awaria dysku, nowy komputer albo świeży Windows. Gry pobierzesz od nowa, ale Twojego postępu nikt Ci nie odda. Velivo Gaming Machine odda. Pilnuje zapisów, gdy Ty po prostu grasz, a po reinstalacji wkłada je z powrotem na miejsce. Uruchamiasz grę i grasz dalej, tam, gdzie skończyłeś.
 
-Velivo Gaming Machine robi to, czego nie zrobisz ręcznie w działającym systemie: wybierasz folder, uruchamiasz komputer ponownie i shadery są na nowym miejscu. Nic nie kasujesz. Gry działają jak dotąd, a C: oddycha.
-
-SHADERY TAM, GDZIE TY CHCESZ
-• NVIDIA, AMD, Intel, Windows DirectX i Steam: od razu widzisz, co jest na Twoim komputerze i ile zajmuje.
-• Drugi dysk, inna partycja, a nawet USB. Ty wybierasz.
-• Zmieniłeś zdanie? Przenieś je w inne miejsce albo przywróć jednym kliknięciem.
-
-ZAPISY GIER, KTÓRYCH NIE STRACISZ
-• Awaria, nowy komputer, reinstalacja Windows? Trzymaj kopie na innym dysku, a postęp wróci do gier.
-• Program sam znajduje zapisy i sam robi kopię po każdym zapisie w grze. Ty decydujesz, które gry chroni.
+PO REINSTALACJI GRASZ DALEJ
+• Trzymaj kopie na innym dysku niż Windows. Po reinstalacji instalujesz program, wskazujesz folder kopii i zapisy wracają do swoich gier.
+• Program sam znajduje zapisy, także w nietypowych miejscach. Ty decydujesz, które gry chroni.
+• Zapisałeś w grze? Kopia robi się sama, w tle, bez przeszkadzania w graniu.
 • Zepsuty zapis albo zła decyzja? Cofnij się do starszej wersji.
 • Druga kopia w innym miejscu, także w sieci domowej, i eksport do jednego pliku ZIP.
 
 NIE TYLKO GRY: TWOJA PRACA TEŻ JEST BEZPIECZNA
 • Dokumenty, zdjęcia, projekty graficzne, muzyczne albo kod: wskaż folder i jest pod opieką.
-• Zapisujesz plik, a kopia robi się sama w tle.
 • Nadpisałeś coś ważnego? Wróć do starszej wersji pliku.
+
+SHADERY ZAPYCHAJĄ CI DYSK C:? PRZENIEŚ JE
+• Gotowe efekty gier potrafią zająć wiele gigabajtów na dysku systemowym, a Windows nie pozwala ich ruszyć, bo trzyma je sterownik karty.
+• Wybierasz folder, uruchamiasz komputer ponownie i gotowe. Drugi dysk, inna partycja, a nawet USB.
+• NVIDIA, AMD, Intel, Windows DirectX i Steam. Nic nie kasujesz, a jednym kliknięciem przywrócisz je na dawne miejsce.
 
 PAD W GRACH, KTÓRE GO NIE ZNAJĄ
 • Usiądź na kanapie i zagraj padem zgodnym z Xbox w przygodówkę albo strategię sterowaną myszą.
 • Gotowe ustawienia i lista znanych gier na start, a każdy przycisk zmienisz po swojemu.
-• Działa tylko w grach, które sam wybierzesz. W pozostałych pad zostaje taki, jaki był.
+• Działa tylko w grach, które sam wybierzesz.
 
 MASZ DYSK W PAMIĘCI RAM? WYKORZYSTAJ GO
 • Pamięć podręczna przeglądarek i pliki tymczasowe trafiają do RAM zamiast na SSD. Hasła, zakładki i karty zostają na swoim miejscu.
-• Program sam wykrywa taki dysk. Nie masz go? Ta część po prostu pozostaje nieaktywna, a cała reszta działa.
+• Nie masz takiego dysku? Ta część pozostaje nieaktywna, a cała reszta działa.
 
 PROSTO I UCZCIWIE
 • Jedno okno, duże przyciski, zero grzebania w systemie.
 • Nic nie dzieje się bez Twojej zgody.
 • Bez konta, bez chmury, bez reklam, bez zbierania danych.
 
-Warto wiedzieć: przeniesienie shaderów zwalnia miejsce na dysku systemowym, ale nie zwiększa liczby klatek. Wymaga jednej zgody administratora i ponownego uruchomienia komputera. Kopia zapisów chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Dysk w pamięci RAM tworzy osobny program, np. bezpłatny AIM Toolkit; nie jest częścią tej aplikacji. Zanim odinstalujesz program, wyłącz w nim część RAM-dysk, wtedy przeglądarki i pliki tymczasowe wrócą na swoje miejsce.
+Warto wiedzieć: kopia chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Przeniesienie shaderów zwalnia miejsce, ale nie zwiększa liczby klatek; wymaga jednej zgody administratora i ponownego uruchomienia komputera. Dysk w pamięci RAM tworzy osobny program, np. bezpłatny AIM Toolkit; nie jest częścią tej aplikacji. Zanim odinstalujesz program, wyłącz w nim część RAM-dysk, wtedy przeglądarki i pliki tymczasowe wrócą na swoje miejsce.
 
 Język: polski i angielski, wybierany sam według języka Windows.
 
@@ -55,23 +53,22 @@ Nazwy producentów i sklepów z grami należą do ich właścicieli. Program nie
 Pierwsza wersja w Microsoft Store.
 
 [Product features - każda linia osobno]
+Zapisy gier wracają po reinstalacji Windows (kopie na innym dysku)
+Sam znajduje zapisy gier i robi kopie po każdym zapisie
+Starsze wersje plików – cofniesz zepsuty zapis
+Chroni też Twoją pracę: dokumenty, zdjęcia i projekty
+Druga kopia, także w sieci domowej, i eksport do ZIP
 Przenosi shadery z dysku C: tam, gdzie chcesz – nic nie kasuje
 Shadery NVIDIA, AMD, Intel, Windows DirectX i Steam
-Pokazuje, ile miejsca zajmują shadery
 Shadery wracają na dawne miejsce jednym kliknięciem
-Sam znajduje zapisy gier i robi kopie po każdym zapisie
-Zapisy wracają po reinstalacji Windows (kopie na innym dysku)
-Chroni też Twoją pracę: dokumenty, zdjęcia i projekty
-Starsze wersje plików – cofniesz zepsuty zapis
-Druga kopia, także w sieci domowej, i eksport do ZIP
 Pad zgodny z Xbox jako mysz i klawiatura w wybranych grach
 Przeglądarki i pliki tymczasowe w RAM, gdy masz taki dysk
 Bez konta, bez chmury, bez reklam
 
 [Search terms - każda linia osobno]
-shadery
-przenieś shadery
 zapisy gier
+kopia zapisów gier
+przenieś shadery
 pad jako mysz
 wolne miejsce na dysku
 
@@ -79,46 +76,44 @@ wolne miejsce na dysku
 ==== ENGLISH (United States) ====
 
 [Short description]
-Shaders filling up your C: drive? Move them where you want! Plus automatic backups of game saves and your work, and a gamepad even for games that do not support one.
+Reinstalled Windows and your game saves are gone? Never again! Backups make themselves and your progress returns to your games. It also protects your work and frees your C: drive from shaders.
 
 [Description]
-Shaders filling up your C: drive? Not anymore! 🎮
+Reinstalled Windows and hundreds of hours of play are gone? Never again! 🎮
 
-You play, you install more games, and space on the system drive keeps vanishing. Shaders are often to blame: ready-made effects that games and the graphics driver quietly store on C:, sometimes growing to many gigabytes. Move them? Windows refuses, because the driver holds them. Delete them? The game builds them all over again while you stare at a progress bar.
+You know the feeling: a dead drive, a new PC or a fresh Windows. You can download the games again, but nobody gives you your progress back. Velivo Gaming Machine does. It watches over your saves while you simply play, and after a reinstall it puts them back where they belong. Start the game and continue right where you left off.
 
-Velivo Gaming Machine does what you cannot do by hand on a running system: choose a folder, restart, and your shaders are in their new place. Nothing gets deleted. Your games work as before, and C: can breathe.
-
-SHADERS WHERE YOU WANT THEM
-• NVIDIA, AMD, Intel, Windows DirectX and Steam: see at once what is on your PC and how much space it takes.
-• A second drive, another partition, even USB. You choose.
-• Changed your mind? Move them elsewhere or put them back with one click.
-
-GAME SAVES YOU WILL NOT LOSE
-• Dead drive, new PC, Windows reinstall? Keep the backups on another drive and your progress returns to your games.
-• The app finds saves by itself and makes a backup after every save in the game. You decide which games it protects.
+KEEP PLAYING AFTER A REINSTALL
+• Keep the backups on a different drive than Windows. After reinstalling, install the app, point it to the backup folder and your saves return to their games.
+• The app finds saves by itself, even in unusual places. You decide which games it protects.
+• Saved in the game? The backup is made by itself in the background, without disturbing your play.
 • Corrupted save or a bad decision? Go back to an older version.
 • A second copy elsewhere, even on your home network, and export to a single ZIP file.
 
 NOT JUST GAMES: YOUR WORK IS SAFE TOO
 • Documents, photos, design or music projects, code: point to a folder and it is protected.
-• You save a file and the backup is made by itself in the background.
 • Overwrote something important? Go back to an older version of the file.
+
+SHADERS FILLING UP YOUR C: DRIVE? MOVE THEM
+• Ready-made game effects can take many gigabytes on the system drive, and Windows will not let you move them because the graphics driver holds them.
+• Choose a folder, restart, done. A second drive, another partition, even USB.
+• NVIDIA, AMD, Intel, Windows DirectX and Steam. Nothing gets deleted, and one click puts them back.
 
 A GAMEPAD FOR GAMES THAT DO NOT KNOW ONE
 • Lean back on the couch and play a mouse-driven adventure or strategy game with an Xbox-compatible gamepad.
 • Ready-made layouts and a list of known games to start with, and you can change every button.
-• It works only in the games you choose. Everywhere else your gamepad stays as it was.
+• It works only in the games you choose.
 
 GOT A RAM DISK? PUT IT TO WORK
 • Browser cache and temporary files go to RAM instead of your SSD. Passwords, bookmarks and tabs stay where they are.
-• The app detects such a disk by itself. No RAM disk? This part simply stays inactive and everything else works.
+• No RAM disk? This part stays inactive and everything else works.
 
 SIMPLE AND HONEST
 • One window, big buttons, no digging in system folders.
 • Nothing happens without your consent.
 • No account, no cloud, no ads, no data collection.
 
-Good to know: moving shaders frees space on the system drive but does not raise your frame rate. It needs administrator approval once and a restart. Save backups protect you from a dead drive or a reinstall only if they are on a different drive than Windows. A RAM disk is created by a separate program, such as the free AIM Toolkit; it is not part of this app. Before you uninstall the app, turn off its RAM disk part, so browser cache and temporary files return to their usual place.
+Good to know: a backup protects you from a dead drive or a reinstall only if it is on a different drive than Windows. Moving shaders frees space but does not raise your frame rate; it needs administrator approval once and a restart. A RAM disk is created by a separate program, such as the free AIM Toolkit; it is not part of this app. Before you uninstall the app, turn off its RAM disk part, so browser cache and temporary files return to their usual place.
 
 Language: English and Polish, chosen automatically from your Windows language.
 
@@ -133,23 +128,22 @@ Names of manufacturers and game stores belong to their owners. This app is not a
 First version in the Microsoft Store.
 
 [Product features - one per line]
+Game saves return after a Windows reinstall (backups on another drive)
+Finds game saves by itself and backs up after every save
+Older versions of files – undo a corrupted save
+Protects your work too: documents, photos and projects
+Second copy, even on your home network, and export to ZIP
 Moves shaders off your C: drive to where you want – deletes nothing
 NVIDIA, AMD, Intel, Windows DirectX and Steam shaders
-Shows how much space your shaders take
 Puts shaders back with one click
-Finds game saves by itself and backs up after every save
-Saves return after a Windows reinstall (backups on another drive)
-Protects your work too: documents, photos and projects
-Older versions of files – undo a corrupted save
-Second copy, even on your home network, and export to ZIP
 Xbox-compatible gamepad as mouse and keyboard in games you choose
 Browser cache and temporary files in RAM if you have a RAM disk
 No account, no cloud, no ads
 
 [Search terms - one each]
-shader cache
-move shaders
 game save backup
+restore game saves
+move shaders
 gamepad to mouse
 free disk space
 

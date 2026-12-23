@@ -42,9 +42,9 @@ namespace VelivoOrbit
         void OtworzOstatnio()
         {
             SchowajOstatnio(); SprawdzDziala(); var l = DoOtwarcia(); if (l.Count == 0) return; Dzwiek.Graj("program"); Powiedz(Tr("Otwieram: ") + Nazwy(l)); Win.PozwolNaWierzch();
-            foreach (var r in l) { var x = r; if (r.Cel != "") oczekiwane[Path.GetFileName(r.Cel)] = (Ostatnio().First(b => b.Id == r.Id).Pulpit, DateTime.Now); Win.Uruchom(r.Otworz, false, p => { if (!string.IsNullOrEmpty(p)) Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Nie otwarto: ") + x.Nazwa + ". " + p))); }); }
+            foreach (var r in l) { var x = r; if (r.Cel != "") oczekiwane[Win.Plik(r.Cel)] = (Ostatnio().First(b => b.Id == r.Id).Pulpit, DateTime.Now); Win.Uruchom(r.Otworz, false, p => { if (!string.IsNullOrEmpty(p)) Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Nie otwarto: ") + x.Nazwa + ". " + p))); }); }
         }
         // okno programu otwartego z powrotem trafia na pulpit, na którym było
-        void NaSwojPulpit(List<(IntPtr h, string prog)> nowe) { foreach (var (h, prog) in nowe) if (oczekiwane.TryGetValue(Path.GetFileName(prog), out var o)) { oczekiwane.Remove(Path.GetFileName(prog)); if ((DateTime.Now - o.kiedy).TotalMinutes < 3 && o.pulpit < Pulpit.Ile) Pulpit.Przenies(h, o.pulpit); } }
+        void NaSwojPulpit(List<(IntPtr h, string prog)> nowe) { foreach (var (h, prog) in nowe) if (oczekiwane.TryGetValue(Win.Plik(prog), out var o)) { oczekiwane.Remove(Win.Plik(prog)); if ((DateTime.Now - o.kiedy).TotalMinutes < 3 && o.pulpit < Pulpit.Ile) Pulpit.Przenies(h, o.pulpit); } }
     }
 }

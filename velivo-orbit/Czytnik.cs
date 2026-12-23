@@ -267,9 +267,13 @@ namespace VelivoOrbit
     {
         internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Velivo\Orbit");
         static readonly object _kl = new object();
-        internal static void Blad(Exception ex, string gdzie = null)
+        internal static void Blad(Exception ex, string gdzie = null) => Uwaga((gdzie == null ? "" : gdzie + ": ") + ex);
+        // zegar, który ma działać cały czas: po wyjątku w środku Windows już by go nie ruszył (2026-12-23: przez jeden zły skrót znikły oprawa i listwa); ten sam błąd zapisany raz
+        static readonly HashSet<string> _bylo = new HashSet<string>();
+        internal static EventHandler Pewnie(Action a) => (s, e) => { try { a(); } catch (Exception ex) { lock (_kl) if (_bylo.Count > 200 || !_bylo.Add(ex.GetType().Name + ex.Message)) return; Blad(ex, "zegar"); } };
+        internal static void Uwaga(string t)
         {
-            lock (_kl) try { Directory.CreateDirectory(Folder); var f = Path.Combine(Folder, "dziennik.log"); if (File.Exists(f) && new FileInfo(f).Length > 512 * 1024) File.Delete(f); File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + (gdzie == null ? "" : gdzie + ": ") + ex + Environment.NewLine, Encoding.UTF8); } catch (Exception) { }
+            lock (_kl) try { Directory.CreateDirectory(Folder); var f = Path.Combine(Folder, "dziennik.log"); if (File.Exists(f) && new FileInfo(f).Length > 512 * 1024) File.Delete(f); File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + t + Environment.NewLine, Encoding.UTF8); } catch (Exception) { }
         }
     }
 }

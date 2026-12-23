@@ -66,6 +66,7 @@ namespace VelivoOrbit
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Zasil z);
         // ile procent baterii i czy jest prąd; −1 = komputer bez baterii
         internal static (int procent, bool prad) Prad() => GetSystemPowerStatus(out var z) && z.Flaga != 255 && (z.Flaga & 128) == 0 && z.Procent <= 100 ? (z.Procent, z.Prad == 1) : (-1, false);
+        internal static string Plik(string s) => s.Substring(s.LastIndexOfAny(new[] { '\\', '/' }) + 1);   // jak Path.GetFileName, ale adres skrótu z niedozwolonym znakiem nie jest błędem
         internal static bool Widoczne(IntPtr h) => IsWindowVisible(h) && !IsIconic(h);
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

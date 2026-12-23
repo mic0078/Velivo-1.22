@@ -55,7 +55,10 @@ namespace VelivoOrbit
         readonly DispatcherTimer czuwa = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; IntPtr widziane;
         IntPtr lewe, prawe, czeka; int listwa; double skala = 1;
         IntPtr teraz; internal IntPtr Ostatni { get { return IsWindowVisible(ostatni) ? ostatni : IntPtr.Zero; } } IntPtr ostatni;   // program sprzed powrotu do kręgów
-        internal IntPtr Teraz { get => teraz; private set { teraz = value; if (value != IntPtr.Zero) ostatni = value; } }   // program na wierzchu; 0 = kręgi albo pełny ekran
+        internal IntPtr Teraz { get => teraz; private set { teraz = value; Luzem = IntPtr.Zero; if (value != IntPtr.Zero) ostatni = value; } }   // program na wierzchu; 0 = kręgi albo pełny ekran
+        // duży program na wierzchu, którego okna nie ustawiamy (zwykłe okno na życzenie, uruchomiony jako administrator, ekran powitalny, własna ramka): bez oprawy, ale z naszą listwą - inaczej wyszedłby pasek Windows
+        internal IntPtr Luzem { get; private set; }
+        internal IntPtr Biezacy => Teraz != IntPtr.Zero ? Teraz : Luzem;
         internal event Action Zmiana, Pusto; internal event Action<string> Nieposluszne;
 
         // nasze = okno kręgów, listwaPx = wysokość listwy w punktach ekranu; wolneOkna = programy, którym użytkownik zostawił zwykłe okno
@@ -63,8 +66,8 @@ namespace VelivoOrbit
         {
             this.nasze = nasze; wolne = wolneOkna; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
             zd = (a, b, h, ob, d, e, f) => { if (ob == 0) Zmienilo(h); }; hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0);   // 3 = inne okno na wierzchu
-            czuwa.Tick += (s, e) => { Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && Nadaje(h) && !PelnyEkran(h)) Zmienilo(h); if (Teraz == IntPtr.Zero || IsWindowVisible(Teraz)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }; czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
-            potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Teraz != IntPtr.Zero || h != IntPtr.Zero)) Pusto?.Invoke(); };
+            czuwa.Tick += Dziennik.Pewnie(() => { Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
+            potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Biezacy != IntPtr.Zero || h != IntPtr.Zero)) Pusto?.Invoke(); };
         }
         internal void Listwa(int px, double sk) { listwa = px; skala = sk; Popraw(); }
         internal double Skala => skala;
@@ -90,7 +93,7 @@ namespace VelivoOrbit
         // pasek Windows sam wraca na wierzch - wsuwamy go z powrotem pod naszą listwę; nie wtedy, gdy ktoś właśnie z niego korzysta (menu Start, ikony przy zegarze)
         internal static void PasekPodListwe(IntPtr listwa)
         {
-            if (NakladkaTeraz) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek == IntPtr.Zero || !IsWindowVisible(pasek)) return; if (!Nad(pasek, listwa)) return; var k = Klasa(GetForegroundWindow()); if (k == "Shell_TrayWnd" || k == "Windows.UI.Core.CoreWindow" || k.Contains("Xaml") || k == "NotifyIconOverflowWindow" || k == "#32768") return;
+            if (NakladkaTeraz) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek == IntPtr.Zero || !IsWindowVisible(pasek)) return; if (!Nad(pasek, listwa) || KtosZPaska()) return;
             SetWindowPos(pasek, listwa, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj);
         }
         // Orbit zajmuje cały ekran, ale nie jest filmem ani grą: bez tego znaku Windows ucisza wszystkie powiadomienia (poczta, Komunikator, „zapisz zrzut”). Stawiany, zanim okno się pokaże
@@ -100,8 +103,12 @@ namespace VelivoOrbit
         // true = Windows mimo to uważa, że coś zajmuje cały ekran, i ucisza powiadomienia
         internal static bool Uciszone(IntPtr nasze) => GetForegroundWindow() == nasze && SHQueryUserNotificationState(out var s) == 0 && (s == 2 || s == 3);
         // zwykłego okna pasek Windows sam nie ustępuje, więc chowamy go pod kręgi, gdy to one są na wierzchu; gdy ktoś korzysta z paska, na wierzchu jest pasek i nic nie ruszamy
-        internal static void PasekPodKregi(IntPtr nasze) { if (GetForegroundWindow() != nasze) return; var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
-        // pasek wraca na swoje miejsce: przy wyjściu z Orbita i przy programie, który ma zwykłe okno Windows
+        internal static void PasekPodKregi(IntPtr nasze) { var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && !KtosZPaska() && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        // także pod małe okno nad kręgami (powiadomienie, pytanie, ekran powitalny) i gdy po zamknięciu programu nikt nie jest na wierzchu; przy grze albo filmie na całym ekranie pasek chowa sam Windows
+        void PasekPodKregi() { if (Biezacy != IntPtr.Zero || NakladkaTeraz || IsIconic(nasze)) return; var h = GetForegroundWindow(); if (h != nasze && !Pulpit(h) && PelnyEkran(h)) return; PasekPodKregi(nasze); }
+        // ktoś właśnie korzysta z paska: menu Start, ikony przy zegarze, jego menu
+        static bool KtosZPaska() { var k = Klasa(GetForegroundWindow()); return k == "Shell_TrayWnd" || k == "Windows.UI.Core.CoreWindow" || k.Contains("Xaml") || k == "NotifyIconOverflowWindow" || k == "#32768"; }
+        // pasek wraca na swoje miejsce: przy wyjściu z Orbita i w trybie zwykłych okien
         internal static void PasekOddaj() { var pasek = FindWindow("Shell_TrayWnd", null); if (pasek != IntPtr.Zero) SetWindowPos(pasek, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         internal static void PasekOddajProgramowi() { var h = GetForegroundWindow(); if (!Pulpit(h) && !NaCalymEkranie(h)) PasekOddaj(); }
         static bool NaCalymEkranie(IntPtr h) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return !IsZoomed(h) && GetWindowRect(h, out var r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B; }
@@ -130,19 +137,25 @@ namespace VelivoOrbit
             { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") return; }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
             if (Pulpit(h)) { potem.Start(); return; }   // program zamknięty albo „pokaż pulpit” - chwila na następne okno, potem kręgi zamiast pulpitu Windows
             var g = GetAncestor(h, 3); if (g != IntPtr.Zero && g != h && Nadaje(g)) { if (g == Teraz) { Zmiana?.Invoke(); return; } h = g; }   // pytanie programu - na wierzchu jest jego program
-            if (!Nadaje(h)) { bool caly = PelnyEkran(h); if (caly || wolne(Win.Program(h))) { if (!caly) PasekOddaj(); Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; }
+            if (!Nadaje(h)) { if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } else if (Duze(h)) Obok(h); return; }
             if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }   // film w przeglądarce na cały ekran
             Pokaz(h);
         }
+        // okno programu na naszym ekranie, które zasłania większą jego część; małe (powiadomienie, pytanie) zostawiają kręgi widoczne
+        bool Duze(IntPtr h) { if (h == IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h) || Pulpit(h) || Klasa(h) == "Shell_TrayWnd" || (GetWindowLong(h, -20) & 0x08000080) != 0) return false; GetWindowThreadProcessId(h, out var p); if (p == pid || MonitorFromWindow(h, 2) != MonitorFromWindow(nasze, 2) || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return (double)r.W * r.H >= 0.45 * e.W * e.H; }
+        void Obok(IntPtr h) { Teraz = IntPtr.Zero; ostatni = Luzem = h; Dlaczego(h); Zmiana?.Invoke(); }
+        // powód raz na program do dziennika - żeby przy „nie ma oprawy” nie trzeba było zgadywać
+        readonly HashSet<string> opisane = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Dlaczego(IntPtr h) { var s = Win.Program(h); if (!opisane.Add(s)) return; int st = GetWindowLong(h, -16), ex = GetWindowLong(h, -20); Dziennik.Uwaga("bez oprawy: " + Path.GetFileName(s) + " - " + (oporne.Contains(h) ? "uruchomiony jako administrator" : s != "" && wolne(s) ? "zwykłe okno wybrane w Orbicie" : (st & Rozciagane) == 0 ? "okno o stałej wielkości" : "inny rodzaj okna") + " (styl " + st.ToString("X8") + " " + ex.ToString("X8") + ")"); }
         // kręgi na wierzch także wtedy, gdy Windows nie oddał nam klawiatury (na chwilę nad wszystkim, potem zwykłe okno)
-        internal void Kregi() { SetWindowPos(nasze, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); SetWindowPos(nasze, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); widziane = nasze; Teraz = IntPtr.Zero; Zmiana?.Invoke(); }
+        internal void Kregi() { SetWindowPos(nasze, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); SetWindowPos(nasze, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); widziane = nasze; Teraz = IntPtr.Zero; Zmiana?.Invoke(); PasekPodKregi(nasze); }
         // okno, które wyszło spod kręgów na prośbę Orbita; to, czego nie wolno ustawiać (zwykłe okno, drugi monitor), tylko wychodzi na wierzch
         internal void Podnies(IntPtr h) { if (Nadaje(h)) Pokaz(h); else SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | NieCzekaj); }
         internal void Pokaz(IntPtr h)
         {
-            if (!IsWindowVisible(h)) return;
+            if (!IsWindowVisible(h)) return; if (!Nadaje(h)) { if (Duze(h)) Obok(h); return; }   // ma swoje zwykłe okno - sama listwa, bez przestawiania
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
-            Teraz = h; if (!Postaw(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
+            Teraz = h; if (!Postaw(h)) { if (Duze(h)) Obok(h); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
             Zmiana?.Invoke();
         }
 
@@ -205,7 +218,7 @@ namespace VelivoOrbit
             if (Teraz == IntPtr.Zero || PelnyEkranFilm(Teraz)) return; foreach (var h in Widoczne.ToList()) if (Nadaje(h) && !IsIconic(h)) Postaw(h);
         }
         bool PelnyEkranFilm(IntPtr h) { if ((GetWindowLong(h, -16) & Podpis) == Podpis || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return r.L <= e.L && r.T <= e.T && r.R >= e.R && r.B >= e.B; }
-        internal bool FilmNaCalymEkranie => Teraz != IntPtr.Zero && PelnyEkranFilm(Teraz);
+        internal bool FilmNaCalymEkranie => Biezacy != IntPtr.Zero && PelnyEkranFilm(Biezacy);
 
         // ---------- powrót do zwykłego Windows ----------
         static void Przywroc(Zapis z)

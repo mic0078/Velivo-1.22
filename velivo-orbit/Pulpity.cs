@@ -64,7 +64,7 @@ namespace VelivoOrbit
 
         // „Otwarte: 3” w lewym rogu; przy kilku pulpitach nazwa tego, na którym jesteś
         Button przOtwarte;
-        Button ZrobOtwarte() { przOtwarte = Przycisk("", 15, () => { if (w.T != Typ.Otwarte) Otwarte(); }, false); przOtwarte.Height = 44; przOtwarte.MaxWidth = 122; przOtwarte.Padding = new Thickness(14, 0, 14, 1); przOtwarte.Margin = new Thickness(14, 0, 0, 14); przOtwarte.HorizontalAlignment = HorizontalAlignment.Left; Z(przOtwarte, BackgroundProperty, "TloProgram"); Z(przOtwarte, BorderBrushProperty, "Linia"); Z((TextBlock)przOtwarte.Content, TextBlock.ForegroundProperty, "Napis"); przOtwarte.ToolTip = Listwa.Dymek(Tr("Otwarte programy i pulpity")); return przOtwarte; }
+        Button ZrobOtwarte() { przOtwarte = Przycisk("", 15, () => { if (w.T != Typ.Otwarte) Otwarte(); }, false); przOtwarte.Height = 44; przOtwarte.MaxWidth = 122; przOtwarte.Padding = new Thickness(14, 0, 14, 1); Z(przOtwarte, BackgroundProperty, "TloProgram"); Z(przOtwarte, BorderBrushProperty, "Linia"); Z((TextBlock)przOtwarte.Content, TextBlock.ForegroundProperty, "Napis"); przOtwarte.ToolTip = Listwa.Dymek(Tr("Otwarte programy i pulpity")); return przOtwarte; }
         internal string NapisOtwarte(int ile) => (Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
         void OdswiezOtwarte() { var t = (TextBlock)przOtwarte.Content; var n = NapisOtwarte(OtwarteTutaj().Count); if (t.Text != n) t.Text = n; }
         internal void Otwarte() { Ukladaj(false); if (w.T == Typ.Otwarte) { Rysuj(null, true); return; } Wejdz(new Widok { T = Typ.Otwarte, Tytul = Tr("Otwarte programy") }, null); }
@@ -88,7 +88,7 @@ namespace VelivoOrbit
         // tylko gdy podgląd jest na ekranie: co sekundę nowe obrazy, po jednym, w tle; po wyjściu obrazy znikają z pamięci
         void Podgladaj()
         {
-            if (podglad == null) { podglad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; podglad.Tick += (s, e) => Podgladaj(); }
+            if (podglad == null) { podglad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; podglad.Tick += Dziennik.Pewnie(Podgladaj); }
             if (w.T != Typ.Otwarte || !IsActive) { podglad.Stop(); obrazy.Clear(); return; } podglad.Start(); if (ciagniete != null || nakladka.Visibility == Visibility.Visible) return;
             if (Spis(OtwarteTutaj()) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero).Select(k => k.H).ToList();
             ThreadPool.QueueUserWorkItem(_ =>

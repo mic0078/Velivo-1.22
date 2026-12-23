@@ -41,7 +41,7 @@ namespace VelivoOrbit
             szukaj = new TextBox { FontSize = 19, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, FontFamily = Kolo.Czcionka }; Z(szukaj, Control.ForegroundProperty, "Napis"); Z(szukaj, System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Mieta"); System.Windows.Automation.AutomationProperties.SetName(szukaj, Tr("Napisz, czego szukasz"));
             var podp = Kolo.T(Tr("Napisz, czego szukasz"), 19, FontWeights.Normal); Z(podp, TextBlock.ForegroundProperty, "Szary"); podp.HorizontalAlignment = HorizontalAlignment.Left; podp.VerticalAlignment = VerticalAlignment.Center; podp.IsHitTestVisible = false; podp.Margin = new Thickness(3, 0, 0, 0);
             var sg = new Grid(); sg.Children.Add(podp); sg.Children.Add(szukaj); var linia = new Border { MaxWidth = 600, Height = 54, CornerRadius = new CornerRadius(27), BorderThickness = new Thickness(1), Padding = new Thickness(24, 0, 24, 0), Margin = new Thickness(146, 4, 146, 18), Child = sg };
-            Z(linia, Border.BackgroundProperty, "TloPola"); Z(linia, Border.BorderBrushProperty, "Linia"); szukaj.GotKeyboardFocus += (s, e) => Z(linia, Border.BorderBrushProperty, "Mieta"); szukaj.LostKeyboardFocus += (s, e) => Z(linia, Border.BorderBrushProperty, "Linia"); Grid.SetRow(linia, 2); g.Children.Add(linia); kacik = new Kacik(46, OtworzTemat) { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 14, 14) }; Grid.SetRow(kacik, 2); g.Children.Add(kacik); var ot = ZrobOtwarte(); Grid.SetRow(ot, 2); g.Children.Add(ot);
+            Z(linia, Border.BackgroundProperty, "TloPola"); Z(linia, Border.BorderBrushProperty, "Linia"); szukaj.GotKeyboardFocus += (s, e) => Z(linia, Border.BorderBrushProperty, "Mieta"); szukaj.LostKeyboardFocus += (s, e) => Z(linia, Border.BorderBrushProperty, "Linia"); Grid.SetRow(linia, 2); g.Children.Add(linia); kacik = new Kacik(46, OtworzTemat) { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 14, 14) }; Grid.SetRow(kacik, 2); g.Children.Add(kacik); var lewy = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(14, 0, 0, 14) }; lewy.Children.Add(ZrobOtwarte()); lewy.Children.Add(ZrobProgramy()); Grid.SetRow(lewy, 2); g.Children.Add(lewy);
             wynikiR = new Border { MaxWidth = 600, CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), Padding = new Thickness(10), Margin = new Thickness(20, 0, 20, 8), VerticalAlignment = VerticalAlignment.Bottom, Child = wyniki, Visibility = Visibility.Collapsed }; Z(wynikiR, Border.BackgroundProperty, "TloDymka"); Z(wynikiR, Border.BorderBrushProperty, "Linia"); Grid.SetRow(wynikiR, 1); g.Children.Add(wynikiR);
             Grid.SetRowSpan(pokaz, 3); g.Children.Add(pokaz); Grid.SetRowSpan(pokazPrzyciski, 3); g.Children.Add(pokazPrzyciski); Grid.SetRowSpan(nakladka, 3); g.Children.Add(nakladka);
             dymekT.MaxWidth = 640; dymek = new Border { CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(1), Padding = new Thickness(22, 10, 22, 11), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(20, 64, 20, 0), Child = dymekT, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; Z(dymek, Border.BackgroundProperty, "TloDymka"); Z(dymek, Border.BorderBrushProperty, "Mieta"); Grid.SetRowSpan(dymek, 3); g.Children.Add(dymek);
@@ -49,16 +49,16 @@ namespace VelivoOrbit
 
             szukaj.TextChanged += (s, e) => { podp.Visibility = szukaj.Text == "" ? Visibility.Visible : Visibility.Collapsed; Szukaj(); if (szukaj.Text.Length > 1) Zrobil(Rada.Napisz); };
             szukaj.PreviewKeyDown += (s, e) => { if (e.Key == Key.Enter && wyniki.Children.Count > 0) { e.Handled = true; ((Button)wyniki.Children[0]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); } else if (e.Key == Key.Down && wyniki.Children.Count > 0) { e.Handled = true; ((Button)wyniki.Children[0]).Focus(); } };
-            pole.SizeChanged += (s, e) => { przWyglad.Visibility = pole.ActualWidth < 900 ? Visibility.Collapsed : Visibility.Visible; gdzie.Clear(); Rysuj(null, false); };
+            pole.SizeChanged += (s, e) => { przProgramy.Visibility = pole.ActualWidth < 900 ? Visibility.Collapsed : Visibility.Visible; linia.Margin = new Thickness(pole.ActualWidth < 900 ? 146 : 256, 4, pole.ActualWidth < 900 ? 146 : 256, 18); przWyglad.Visibility = pole.ActualWidth < 900 ? Visibility.Collapsed : Visibility.Visible; gdzie.Clear(); Rysuj(null, false); };
             pole.MouseWheel += (s, e) => Obroc(e.Delta < 0 ? 1 : -1, e.GetPosition(pole));
             pole.PreviewMouseMove += (s, e) => Ciagnij(e); pole.PreviewMouseLeftButtonUp += (s, e) => Pusc(e); pole.LostMouseCapture += (s, e) => { if (ciagniete != null && pole.IsMouseCaptured == false && ruch) Porzuc(); };
             pole.MouseRightButtonUp += (s, e) => { if (ReferenceEquals(e.OriginalSource, pole) || e.OriginalSource is Shape) { e.Handled = true; Przejdz(e.GetPosition(Ekran)); } };
             nakladka.MouseLeftButtonUp += (s, e) => { if (ReferenceEquals(e.OriginalSource, nakladka)) ZamknijNakladke(); }; nakladka.MouseRightButtonUp += (s, e) => { e.Handled = true; ZamknijNakladke(); };
             PreviewKeyDown += Klawisz; PreviewTextInput += (s, e) => { if (nakladka.Visibility != Visibility.Visible && !szukaj.IsKeyboardFocused && e.Text.Length > 0 && char.IsLetterOrDigit(e.Text[0])) { szukaj.Focus(); szukaj.Text += e.Text; szukaj.CaretIndex = szukaj.Text.Length; e.Handled = true; } };
-            dymekZ.Tick += (s, e) => { dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; }; int tyk = 0; zegar.Tick += (s, e) => { kacik.Odswiez(); if (godzina != null && godzina.Text != Godzina()) { godzina.Text = Godzina(); Podsun(false); } if (IsActive && ++tyk % 3 == 0) { SprawdzDziala(); OdswiezOtwarte(); } }; zmiana.Tick += (s, e) => { zmiana.Stop(); Wczytaj(); };
+            dymekZ.Tick += (s, e) => { dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; }; int tyk = 0; zegar.Tick += Dziennik.Pewnie(() => { kacik.Odswiez(); if (godzina != null && godzina.Text != Godzina()) { godzina.Text = Godzina(); Podsun(false); } if (IsActive && ++tyk % 3 == 0) { SprawdzDziala(); OdswiezOtwarte(); } }); zmiana.Tick += (s, e) => { zmiana.Stop(); Wczytaj(); };
             Activated += (s, e) => { zegar.Start(); SprawdzDziala(); OdswiezOtwarte(); if (w.T == Typ.Otwarte) Podgladaj(); if (IsLoaded && !zamyka && !U.ZwykleOkna) Wlacz(); }; Deactivated += (s, e) => zegar.Stop();   // w tle program nie robi nic
             SourceInitialized += (s, e) => Przestrzen.ZwykleOkno(new System.Windows.Interop.WindowInteropHelper(this).Handle);
-            pasek.Tick += (s, e) => { var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; Przestrzen.PasekPodKregi(h); if (++pasekN == 20 && Przestrzen.Uciszone(h)) Dziennik.Blad(new InvalidOperationException("Windows uznaje Orbita za pełny ekran i ucisza powiadomienia"), "powiadomienia"); };
+            pasek.Tick += Dziennik.Pewnie(() => { var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; Przestrzen.PasekPodKregi(h); if (++pasekN == 20 && Przestrzen.Uciszone(h)) Dziennik.Blad(new InvalidOperationException("Windows uznaje Orbita za pełny ekran i ucisza powiadomienia"), "powiadomienia"); });
             Activated += (s, e) => { Przestrzen.PasekPodKregi(new System.Windows.Interop.WindowInteropHelper(this).Handle); pasek.Start(); }; Deactivated += (s, e) => { pasek.Stop(); if (przestrzen == null && !zamyka) Dispatcher.BeginInvoke(new Action(Przestrzen.PasekOddajProgramowi), DispatcherPriority.Background); };
             Loaded += (s, e) => { Focus(); Dzwiek.Graj("start"); Powitanie(); Wczytaj(); Nasluchuj(); if (!u.ZwykleOkna) Wlacz(); }; Closing += (s, e) => { zamyka = true; pasek.Stop(); Wylacz(); Przestrzen.PasekOddaj(); }; Closed += (s, e) => { foreach (var n in nasluch) n.Dispose(); kacik.Koniec(); zegar.Stop(); zmiana.Stop(); ikony.Set(); };
             Dopowiedz();
@@ -73,6 +73,7 @@ namespace VelivoOrbit
             if (listwa != null) { listwa.Close(); listwa = new Listwa(this, przestrzen); przestrzen.Listwa(listwa.Policz(), listwa.Skala); }
         }
         // ---------- przestrzeń programów ----------
+        void ZwykleOkna(bool tak) { U.ZwykleOkna = tak; Zapisz(); if (tak) Wylacz(); else Wlacz(); Rysuj(null, false); }
         Przestrzen przestrzen; Listwa listwa; System.Windows.Interop.HwndSource zrodlo; internal Przestrzen P => przestrzen;
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint vk);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
@@ -81,7 +82,7 @@ namespace VelivoOrbit
             if (przestrzen != null) return; var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; przestrzen = new Przestrzen(h, x => x != "" && U.Wolne.Contains(x.ToLowerInvariant())); listwa = new Listwa(this, przestrzen);
             przestrzen.Listwa(listwa.Policz(), listwa.Skala);
             // pod programem sama tapeta, bez kręgów
-            przestrzen.Zmiana += () => { NaWierzchuTeraz(przestrzen.Teraz); PulpitZaProgramem(przestrzen.Teraz); bool prog = przestrzen.Teraz != IntPtr.Zero; ((UIElement)Content).Visibility = prog ? Visibility.Hidden : Visibility.Visible; listwa?.Pokaz(prog); };
+            przestrzen.Zmiana += () => { var b = przestrzen.Biezacy; try { NaWierzchuTeraz(b); PulpitZaProgramem(b); } catch (Exception ex) { Dziennik.Blad(ex, "program na wierzchu"); } bool prog = b != IntPtr.Zero; ((UIElement)Content).Visibility = prog ? Visibility.Hidden : Visibility.Visible; listwa?.Pokaz(prog); };
             przestrzen.Pusto += DoKregow; przestrzen.Nieposluszne += x => Powiedz(Path.GetFileNameWithoutExtension(x) + Tr(" działa jako administrator, więc zostaje w swoim oknie"));
             zrodlo = System.Windows.Interop.HwndSource.FromHwnd(h); zrodlo.AddHook(Komunikat); if (!RegisterHotKey(h, 1, 3, 0x20)) Dziennik.Blad(new InvalidOperationException("Ctrl+Alt+Spacja zajęte przez inny program"));
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += Monitor;
@@ -95,8 +96,8 @@ namespace VelivoOrbit
         readonly Dictionary<string, ImageSource> listaIkon = new Dictionary<string, ImageSource>(); readonly Dictionary<string, Action<ImageSource>> naIkone = new Dictionary<string, Action<ImageSource>>();
         internal List<Rzecz> NaListwie() => (U.Listwa ?? new List<string>()).Select(id => Wszystko.FirstOrDefault(r => r.Id == id)).Where(r => r != null).ToList();
         // ta sama ścieżka albo ten sam plik w innym folderze (program po aktualizacji), o ile nie jest to inny znany program
-        internal bool ToSamo(Rzecz r, string prog) => r.Cel != "" && (r.Cel.Equals(prog, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(r.Cel).Equals(Path.GetFileName(prog), StringComparison.OrdinalIgnoreCase) && !Wszystko.Any(x => x.Cel.Equals(prog, StringComparison.OrdinalIgnoreCase)));
-        internal void DajIkone(Rzecz r, Action<ImageSource> potem) { naIkone.TryGetValue(r.Id, out var byla); naIkone[r.Id] = byla + potem; ChceIkone(r); }   // kto pierwszy prosił, też dostanie
+        internal bool ToSamo(Rzecz r, string prog) => r.Cel != "" && (r.Cel.Equals(prog, StringComparison.OrdinalIgnoreCase) || Win.Plik(r.Cel).Equals(Win.Plik(prog), StringComparison.OrdinalIgnoreCase) && !Wszystko.Any(x => x.Cel.Equals(prog, StringComparison.OrdinalIgnoreCase)));
+        internal void DajIkone(Rzecz r, Action<ImageSource> potem) { if (bezIkony.Contains(r.Id)) return; naIkone.TryGetValue(r.Id, out var byla); naIkone[r.Id] = byla + potem; ChceIkone(r); }   // kto pierwszy prosił, też dostanie
         (string, Action) ListwaMenu(Rzecz r) => U.Listwa.Contains(r.Id) ? (Tr("Zdejmij z listwy"), (Action)(() => { U.Listwa.Remove(r.Id); Zapisz(); Powiedz(Krotka(r.Nazwa) + Tr(" nie leży już na listwie")); })) : (Tr("Połóż na listwie"), () => { U.Listwa.Add(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Powiedz(Krotka(r.Nazwa) + Tr(" będzie zawsze na listwie pod programem")); });
         // prawy przycisk na kole w listwie
         internal void MenuOkna(IntPtr h, string prog)
@@ -190,8 +191,9 @@ namespace VelivoOrbit
         void SprawdzDziala()
         {
             var d = Win.Dzialajace(); bool inne = d.Count != dziala.Count || d.Keys.Any(k => !dziala.ContainsKey(k)); dziala = d; if (!inne) return;
-            foreach (var k in pole.Children.OfType<Kolo>()) Obwod(k);
+            foreach (var k in pole.Children.OfType<Kolo>()) if (k.Klucz?.StartsWith("l:", StringComparison.Ordinal) != true) Obwod(k); spis?.Odnow();
         }
+        static void Zaznacz(Button b, bool tak) => Z(b, BorderBrushProperty, tak ? "Mieta" : "Linia");
         bool Dziala(Rzecz r) => r.Program && r.Cel != "" && dziala.ContainsKey(r.Cel);
         void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && U.Miejsce(r) == k.Miejsce); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : 1.0; }
 
@@ -261,14 +263,15 @@ namespace VelivoOrbit
         void Rysuj(Point? skad, bool rozwin)
         {
             double W = pole.ActualWidth, H = pole.ActualHeight; if (W < 200 || H < 200) return; if (ciagniete != null) Porzuc();
-            var stare = new Dictionary<string, Point>(gdzie); gdzie.Clear(); pole.Children.Clear(); gwiazdka = oko = null; przyOknie.Clear(); godzina = null; podsuwane = null; var c = new Point(W / 2, H / 2); var start = skad ?? c;
+            var stare = new Dictionary<string, Point>(gdzie); gdzie.Clear(); pole.Children.Clear(); gwiazdka = oko = null; przyOknie.Clear(); godzina = null; podsuwane = null; var c = srodekTarczy = new Point(W / 2, H / 2); spis = null; Zaznacz(przProgramy, w.T == Typ.Miejsce && w.Id == "programy"); Zaznacz(przOtwarte, w.T == Typ.Otwarte); var start = skad ?? c;
             var kola = new List<Kolo>(); double d0; int ile = 0, wszystkich = 0; Tarcza t;
             Kolo Dodaj(string kl, double d, Brush tlo) { var k = new Kolo(d, tlo, Kolo.Linia) { Klucz = kl }; kola.Add(k); return k; }
 
             if (w.T == Typ.Reka) { RysujReke(W, H); Dopowiedz(); PokazRade(); return; }
+            if (Alfabet) { foreach (var z in stare) if (!rozwin && skad == null) gdzie[z.Key] = z.Value; RysujProgramy(W, H, skad, rozwin); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
             if (w.T == Typ.Srodek)
             {
-                var m = U.Kregi(Wszystko); t = Tarcza.Zewnetrzna(W, H, m.Count, Najwieksze(m.Count), Math.Min(W, H) * 0.56); d0 = 2 * t.R; Tlo(t, c, t.Srednica);
+                var m = U.Kregi(Wszystko); t = Tarcza.Zewnetrzna(W, H, m.Count, Najwieksze(m.Count), Math.Min(W, H) * 0.56); d0 = 2 * t.R; Tlo(t.Rx, t.Ry, c, t.Srednica);
                 for (int i = 0; i < m.Count; i++) { var k = Dodaj("m:" + m[i], d0, Kolo.TloMiejsce); k.Miejsce = m[i]; if (!rysunki.TryGetValue(m[i], out var r)) rysunki[m[i]] = r = Kolo.Rysunek(m[i]); k.Tresc(r, U.Nazwa(m[i]), d0 * 0.56, Math.Max(13, d0 * 0.115), d0 * 0.88, 1); k.Postaw(pole, t.Punkty[i]); string id = m[i]; Podlacz(k, () => OtworzMiejsce(id, k.Srodek)); }
                 var s = U.Srodkowe(Wszystko).ToList(); double q = t.Srednica * 0.355; int na = Math.Max(4, Math.Min(12, (int)(2 * Math.PI * q / Math.Max(86, t.Srednica * 0.185)))); wszystkich = s.Count; if (obrotSrodka >= s.Count) obrotSrodka = 0; var wid = Okienko(s, na, obrotSrodka); ile = wid.Count;
                 double ds = Math.Min(Math.Max(t.Srednica * 0.2, 80), wid.Count > 1 ? 2 * q * Math.Sin(Math.PI / Math.Max(4, wid.Count)) - 4 : 200), io = ds * 0.52;
@@ -278,7 +281,7 @@ namespace VelivoOrbit
             else
             {
                 var p = Punkty(); int na = Tarcza.Ile(W, H, Najwieksze(p.Count)); if (w.Obrot >= p.Count) w.Obrot = 0; var wid = Okienko(p, na, w.Obrot); ile = wid.Count; wszystkich = p.Count;
-                t = Tarcza.Zewnetrzna(W, H, wid.Count, Najwieksze(wid.Count), Math.Min(W, H) * 0.42); d0 = 2 * t.R; t.Srednica = Math.Min(t.Srednica, Math.Min(W, H) * 0.52); Tlo(t, c, t.Srednica);
+                t = Tarcza.Zewnetrzna(W, H, wid.Count, Najwieksze(wid.Count), Math.Min(W, H) * 0.42); d0 = 2 * t.R; t.Srednica = Math.Min(t.Srednica, Math.Min(W, H) * 0.52); Tlo(t.Rx, t.Ry, c, t.Srednica);
                 for (int i = 0; i < wid.Count; i++) { var x = wid[i]; var k = Dodaj((x.R != null ? "r:" + x.R.Id : x.Miejsce != null ? "m:" + x.Miejsce : x.H != IntPtr.Zero ? "o:" + x.H : "x:" + x.T), d0, x.R != null ? Kolo.TloProgram : Kolo.TloMiejsce); k.R = x.R; k.Miejsce = x.Miejsce; if (x.H != IntPtr.Zero) TrescOkna(k, x, d0); else if (x.Miejsce != null) k.Tresc(x.Obraz, x.T, d0 * 0.56, Math.Max(13, d0 * 0.115), d0 * 0.88, 1); else if (x.R != null) k.Tresc(x.R.Ikona, Krotka(x.R.Nazwa), d0 * 0.42, Math.Max(12.5, d0 * 0.105), d0 * 0.8); else if (x.Obraz != null) k.Tresc(x.Obraz, x.T, d0 * 0.4, Math.Max(12.5, d0 * 0.105), d0 * 0.8); else k.Sam(x.T, Math.Max(13, d0 * 0.12)); k.Postaw(pole, t.Punkty[i]); Podlacz(k, () => x.A(k.Srodek)); }
                 if (w.T == Typ.Otwarte) SrodekOtwarte(c, t.Srednica, ile, wszystkich, Dodaj); else Srodkowy(t.Srednica, ile, wszystkich);
             }
@@ -292,10 +295,10 @@ namespace VelivoOrbit
         }
         static List<T> Okienko<T>(List<T> l, int n, int od) => l.Count <= n ? l : Enumerable.Range(0, n).Select(i => l[(od + i) % l.Count]).ToList();
 
-        void Tlo(Tarcza t, Point c, double d)
+        void Tlo(double rx0, double ry0, Point c, double d)
         {
             void E(double rx, double ry, Brush o, double g, Brush f = null) { var e = new Ellipse { Width = 2 * rx, Height = 2 * ry, Stroke = o, StrokeThickness = g, Fill = f, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - rx); Canvas.SetTop(e, c.Y - ry); pole.Children.Add(e); }
-            E(t.Rx, t.Ry, Kolo.Orbita1, 2); E(t.Rx * 0.82, t.Ry * 0.86, Kolo.Orbita2, 1.5); E(d / 2 + 11, d / 2 + 11, null, 0, Kolo.Poswiata); { var e = new Ellipse { Width = d * 1.16, Height = d * 1.16, Fill = Kolo.KulaCien, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - d * 0.58); Canvas.SetTop(e, c.Y - d * 0.545); pole.Children.Add(e); }
+            E(rx0, ry0, Kolo.Orbita1, 2); E(rx0 * 0.82, ry0 * 0.86, Kolo.Orbita2, 1.5); E(d / 2 + 11, d / 2 + 11, null, 0, Kolo.Poswiata); { var e = new Ellipse { Width = d * 1.16, Height = d * 1.16, Fill = Kolo.KulaCien, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - d * 0.58); Canvas.SetTop(e, c.Y - d * 0.545); pole.Children.Add(e); }
             tarczaSrodka = new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1), Background = Kolo.Kula() };
             tarczaSrodka.MouseLeftButtonUp += (s, e) => { if (wziete != null && !e.Handled && !(e.OriginalSource is TextBlock z && z.Parent is ContentPresenter)) { e.Handled = true; Poloz("", null); } }; tarczaSrodka.MouseRightButtonUp += (s, e) => { if (!e.Handled) { e.Handled = true; Przejdz(e.GetPosition(Ekran)); } }; Canvas.SetLeft(tarczaSrodka, c.X - d / 2); Canvas.SetTop(tarczaSrodka, c.Y - d / 2); pole.Children.Add(tarczaSrodka);
         }
@@ -306,11 +309,11 @@ namespace VelivoOrbit
             string op = w.Blad ?? (w.T == Typ.Folder && w.Tresc == null ? Tr("Czytam…") : z == 0 ? w.T == Typ.Folder ? Tr("Ten folder jest pusty") : Tr("Tu jeszcze nic nie ma") : null);
             if ((w.T == Typ.Miejsce || w.T == Typ.Folder && w.Sciezka != null) && z > 1) P(NazwaSort(), () => { U.Sort = (U.Sort + 1) % 3; w.Obrot = 0; Zapisz(); Rysuj(null, false); }, false);
             if (op != null) { var o = Kolo.T(op, Math.Max(12.5, Math.Min(16, d * 0.036)), FontWeights.Normal, Kolo.Szary); o.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(o); }
-            if (w.T == Typ.Miejsce && w.Id != "programy") P(Tr("Dodaj"), () => DodajDo(w.Id), false); if (w.T == Typ.Miejsce && w.Id == "skroty") P(Tr("Nowe kółko"), () => NoweKolko(null), false); if (w.T == Typ.Dodaj) { P(Tr("Z dysku"), () => ZDysku(w.Id), false); P(Tr("Gotowe"), Wstecz, true); } if (w.Kazdy && w.Sciezka != null) P(Tr("Dodaj ten folder"), () => w.Wybor(new Rzecz { Id = w.Sciezka.ToLowerInvariant(), Nazwa = w.Tytul, Otworz = w.Sciezka, Folder = true }), true);
-            if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (w.T == Typ.Ustawienia) { P(Tr("Pod ręką"), () => Wejdz(new Widok { T = Typ.Reka, Tytul = Tr("Pod ręką") }, null), false); P(Tr("Co chcesz zmienić?"), () => Wejdz(new Widok { T = Typ.Problem, Tytul = Tr("Co chcesz zmienić?") }, null), false); } if (droga.Count > 1 && w.T != Typ.Dodaj) P(Tr("Wstecz"), Wstecz, false); P(Tr("Początek"), DoSrodka, true); poczatek = (FrameworkElement)sp.Children[sp.Children.Count - 1]; tarczaSrodka.Child = sp;
+            if (w.T == Typ.Miejsce) P(Tr("Dodaj"), () => DodajDo(w.Id), false); if (w.T == Typ.Miejsce && w.Id == "skroty") P(Tr("Nowe kółko"), () => NoweKolko(null), false); if (w.Kazdy && w.Sciezka != null) P(Tr("Dodaj ten folder"), () => w.Wybor(new Rzecz { Id = w.Sciezka.ToLowerInvariant(), Nazwa = w.Tytul, Otworz = w.Sciezka, Folder = true }), true);
+            if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (w.T == Typ.Ustawienia) { P(Tr("Pod ręką"), () => Wejdz(new Widok { T = Typ.Reka, Tytul = Tr("Pod ręką") }, null), false); P(Tr("Co chcesz zmienić?"), () => Wejdz(new Widok { T = Typ.Problem, Tytul = Tr("Co chcesz zmienić?") }, null), false); } if (droga.Count > 1) P(Tr("Wstecz"), Wstecz, false); P(Tr("Początek"), DoSrodka, true); poczatek = (FrameworkElement)sp.Children[sp.Children.Count - 1]; tarczaSrodka.Child = sp;
         }
         FrameworkElement poczatek;   // przycisk powrotu na bieżącym ekranie
-        void Dopowiedz() => stan.Text = czyta ? Tr("Sprawdzam, co masz na komputerze…") : wziete != null ? (wziete.R != null ? Krotka(wziete.R.Nazwa).Split('\n')[0] : U.Nazwa(wziete.Miejsce)) + ": " + Tr(wziete.R != null ? "kliknij, gdzie ma teraz być" : "kliknij miejsce, z którym je zamienić") : uklada ? Tr("Kliknij rzecz, którą chcesz przełożyć") : w.Kazdy ? w.Sciezka == null ? Tr("Wejdź tam, gdzie to leży") : Tr("Kliknij plik, żeby go dodać, albo „Dodaj ten folder”") : w.T == Typ.Dodaj ? Tr("Kliknij program, żeby go dodać") : w.T == Typ.Srodek ? Tr("Kliknij koło, żeby je otworzyć") : w.T == Typ.Otwarte ? Tr("Kliknij program, żeby do niego przejść") : w.T == Typ.Reka ? Tr("Przekręć koło albo kliknij plus i minus") : w.T == Typ.Problem ? Tr("Kliknij to, co Ci przeszkadza") : Tr("„Początek” wraca do Twoich rzeczy");
+        void Dopowiedz() => stan.Text = czyta ? Tr("Sprawdzam, co masz na komputerze…") : wziete != null ? (wziete.R != null ? Krotka(wziete.R.Nazwa).Split('\n')[0] : U.Nazwa(wziete.Miejsce)) + ": " + Tr(wziete.R != null ? "kliknij, gdzie ma teraz być" : "kliknij miejsce, z którym je zamienić") : uklada ? Tr("Kliknij rzecz, którą chcesz przełożyć") : w.Kazdy ? w.Sciezka == null ? Tr("Wejdź tam, gdzie to leży") : Tr("Kliknij plik, żeby go dodać, albo „Dodaj ten folder”") : w.T == Typ.Dodaj ? Tr("Kliknij program, żeby go dodać") : Alfabet ? Tr("Kliknij literę albo kręć kółkiem myszy") : w.T == Typ.Srodek ? Tr(U.ZwykleOkna ? "Programy są w zwykłych oknach. Zmienisz to w Ustawieniach" : "Kliknij koło, żeby je otworzyć") : w.T == Typ.Otwarte ? Tr("Kliknij program, żeby do niego przejść") : w.T == Typ.Reka ? Tr("Przekręć koło albo kliknij plus i minus") : w.T == Typ.Problem ? Tr("Kliknij to, co Ci przeszkadza") : Tr("„Początek” wraca do Twoich rzeczy");
 
         // ---------- treść kręgów ----------
         bool startPyta;
@@ -331,7 +334,7 @@ namespace VelivoOrbit
                 new Punkt { T = Tr("Jak to działa"), A = p => Podpowiedzi() },
                 new Punkt { T = Tr("Szybsze sposoby"), A = p => Pytanie(Tr("Prawy przycisk myszy: co można zrobić z rzeczą.\nKółko myszy: pokazuje więcej.\nPrzytrzymaj i przesuń: przekłada.\nEsc: wstecz.\nCtrl+Alt+Spacja: z programu na początek."), Tr("Rozumiem"), () => { }, true) },
                 new Punkt { T = Tr("Start z Windows: ") + (startStan == null ? "…" : Tr(startStan.Value ? "tak" : "nie")), A = p => { if (startStan == null) return; bool tak = !startStan.Value; startStan = null; Rysuj(null, false); ThreadPool.QueueUserWorkItem(_ => { int k = 0; try { k = Start.Ustaw(tak); } catch (Exception ex) { Dziennik.Blad(ex, "start"); } Dispatcher.BeginInvoke(new Action(() => { startStan = k > 0; Rysuj(null, false); Powiedz(k == 1 ? Tr("Orbit ruszy od razu po zalogowaniu, przed innymi programami") : k == 2 ? Tr("Windows nie pozwolił na start przed innymi. Orbit ruszy razem z nimi") : tak ? Tr("Nie udało się włączyć startu z Windows") : Tr("Orbit nie ruszy sam z Windows")); })); }); } },
-                new Punkt { T = Tr("Programy: ") + Tr(U.ZwykleOkna ? "zwykłe okna" : "w naszej przestrzeni"), A = p => { U.ZwykleOkna = !U.ZwykleOkna; Zapisz(); if (U.ZwykleOkna) Wylacz(); else Wlacz(); Rysuj(null, false); } },
+                new Punkt { T = Tr("Programy: ") + Tr(U.ZwykleOkna ? "zwykłe okna" : "w naszej przestrzeni"), A = p => { if (U.ZwykleOkna) ZwykleOkna(false); else Pytanie(Tr("Programy będą w zwykłych oknach Windows, bez oprawy i listwy. Wróci pasek Windows. Zmienić?"), Tr("Zmień"), () => ZwykleOkna(true)); } },
                 new Punkt { T = Tr("Zwykłe okna: ") + U.Wolne.Count, A = p => { if (U.Wolne.Count == 0) { Powiedz(Tr("Każdy program jest w naszej przestrzeni.")); return; } Krag(Srodek(), Tr("Weź z powrotem"), U.Wolne.Select(k => (Path.GetFileNameWithoutExtension(k), (Action)(() => { U.Wolne.Remove(k); Zapisz(); Rysuj(null, false); }))).ToList()); } },
                 new Punkt { T = Tr("Nowe miejsce"), A = p => NowyKrag() },
                 new Punkt { T = Tr("Ukryte miejsca: ") + U.Ukryte.Count, A = p => { if (U.Ukryte.Count == 0) { Powiedz(Tr("Żadne miejsce nie jest ukryte.")); return; } Krag(Srodek(), Tr("Pokaż znów"), U.Ukryte.Select(k => (U.Nazwa(k), (Action)(() => { U.Ukryte.Remove(k); Zapisz(); Rysuj(null, false); }))).ToList()); } },
@@ -526,7 +529,7 @@ namespace VelivoOrbit
         // ---------- mysz i klawisze ----------
         void Obroc(int k, Point p)
         {
-            if (ciagniete != null || w.T == Typ.Reka) return;
+            if (ciagniete != null || w.T == Typ.Reka) return; if (Alfabet) { spis?.Przesun(k * 3); return; }
             if (w.T == Typ.Srodek) { int n = U.Srodkowe(Wszystko).Count(); if ((p - new Point(pole.ActualWidth / 2, pole.ActualHeight / 2)).Length > srSrodka / 2 || pole.Children.OfType<Kolo>().Count(x => x.Srodkowe) >= n) return; obrotSrodka = ((obrotSrodka + k * 2) % n + n) % n; Dzwiek.Graj("wiecej", obrotSrodka / 2); Rysuj(null, true); return; }
             int l = Punkty().Count; if (pole.Children.OfType<Kolo>().Count() >= l) return; w.Obrot = ((w.Obrot + k * 2) % l + l) % l; Dzwiek.Graj("wiecej", w.Obrot / 2); Rysuj(null, true);
         }
@@ -553,7 +556,7 @@ namespace VelivoOrbit
             if (cel == null) return ciagniete.Srodkowe ? Tr("Puść, a zejdzie ze środka. Nic nie zniknie z komputera") : Tr("Przesuń na środek"); if (cel == "") return ciagniete.Srodkowe ? Tr("Puść, a zostanie na środku") : Tr("Puść, a będzie leżeć na środku pierwszego ekranu"); return Tr("Puść, a zamieszka tutaj: ") + U.Nazwa(cel);
         }
         // "" = środek, nazwa kręgu, null = poza wszystkim
-        string Cel(Point p) { foreach (var k in pole.Children.OfType<Kolo>()) if (k.Miejsce != null && k != ciagniete && (p - k.Srodek).Length <= k.D / 2 + 8) return k.Miejsce; return (p - new Point(pole.ActualWidth / 2, pole.ActualHeight / 2)).Length <= srSrodka / 2 ? "" : null; }
+        string Cel(Point p) { foreach (var k in pole.Children.OfType<Kolo>()) if (k.Miejsce != null && k != ciagniete && (p - k.Srodek).Length <= k.D / 2 + 8) return k.Miejsce; return (p - srodekTarczy).Length <= srSrodka / 2 ? "" : null; }
         void Pusc(MouseButtonEventArgs e)
         {
             if (ciagniete == null) return; if (!ruch) { ciagniete = null; return; }

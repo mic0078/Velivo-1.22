@@ -50,7 +50,7 @@ namespace VelivoRamDysk
             var st = Poz("", null); st.Enabled = false; Rama.Linia(m); Poz(Tr("Otwórz"), () => { r.Pokaz(); zDysk.Pokaz(); }); var mD = Poz("", () => Okna.Folder(ram.Litera + "\\")); Rama.Linia(m);
             var mP = Poz(Tr("Przeglądarki: pamięć podręczna w RAM"), () => ram.UstawPrzegladarki(!ram.ZPrzegladarkami)); var mT = Poz(Tr("Pliki tymczasowe w RAM"), () => ram.UstawTemp(!ram.ZTemp)); var mZ = Poz(Tr("Zwolnij miejsce w RAM"), ram.Zwolnij); Poz(Tr("Shadery"), () => { r.Pokaz(); zShad.Pokaz(); });
             r.OtwieraMenu += () => { st.Text = Stan().t; mD.Text = Tr("Otwórz dysk ") + ram.Litera; mD.Visible = ram.Litera != null; mP.Enabled = mT.Enabled = mZ.Enabled = ram.Wlaczony && !ram.StaryDziala; mP.Checked = ram.ZPrzegladarkami; mT.Checked = ram.ZTemp; };
-            win.IsVisibleChanged += (s, e) => { ram.Widac = win.IsVisible; if (win.IsVisible) Odswiez(); }; r.Rusza += () => { ram.Start(); SprawdzShadery(false); }; r.Konczy += z => shadery.ProbaKoniecProgramu(); r.Konczy += ram.Koniec;
+            win.IsVisibleChanged += (s, e) => { ram.Widac = win.IsVisible; if (win.IsVisible) Odswiez(); }; r.Rusza += () => { ram.Start(); SprawdzShadery(false); }; r.Konczy += ram.Koniec;
         }
         int Pytaj(string tytul, string tekst, params (string t, int w, bool gl, bool us)[] b) => Okienko(win, Nazwa, tytul, Przewijane(Tekst(tekst)), 640, Wysokosc(tekst), b);
         void Komunikat(string tytul, string tekst) => Pytaj(tytul, tekst, ("OK", 0, true, false));
@@ -132,7 +132,7 @@ namespace VelivoRamDysk
         void Zastosuj()
         {
             int g = nowyGB > 0 ? nowyGB : (int)Math.Round(ram.Razem / 1073741824.0); string stara = ram.Litera.Substring(0, 1), l = nowaLit ?? stara; if (l != stara && Directory.Exists(l + ":\\")) { Komunikat(Tr("Dysk w RAM"), Tr("Ta litera jest już zajęta: ") + l + ":"); return; }
-            if (shadery.Proba) { Komunikat(Tr("Dysk w RAM"), Tr("Trwa próba shaderów. Zmień dysk po jej zakończeniu.")); return; } var sh = l == stara ? new List<string>() : shadery.Lista.Where(c => WRam(c.Cel)).Select(c => Tr(c.Nazwa)).ToList(); if (sh.Count > 0) { Komunikat(Tr("Dysk w RAM"), Tr("Na tym dysku są shadery, więc przed zmianą litery przenieś je albo przywróć: ") + string.Join(", ", sh)); return; }
+            var sh = l == stara ? new List<string>() : shadery.Lista.Where(c => WRam(c.Cel)).Select(c => Tr(c.Nazwa)).ToList(); if (sh.Count > 0) { Komunikat(Tr("Dysk w RAM"), Tr("Na tym dysku są shadery, więc przed zmianą litery przenieś je albo przywróć: ") + string.Join(", ", sh)); return; }
             if (Pytaj(Tr("Zmienić dysk w RAM?"), g + " GB · " + l + ":\n\n" + Tr("Zniknie wszystko, co teraz na nim leży, także pliki tymczasowe otwartych programów. Zapisz pracę i zamknij programy, które z niego korzystają."), (Tr("Anuluj"), 0, false, false), (Tr("Zmień"), 1, true, false)) != 1) return;
             nowyGB = 0; nowaLit = null; Dysk(() => ram.DyskZmien(g, l), Tr("Dysk jest gotowy: ") + l + ": · " + g + " GB");
         }
@@ -157,7 +157,7 @@ namespace VelivoRamDysk
             var pd = new DockPanel(); pd.Children.Add(bRestart); pd.Children.Add(shKolo = new KoloStanu(IkShad)); pd.Children.Add(st); shPasek = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(15, 1, 15, 2), Margin = new Thickness(18, 0, 18, 11), Child = pd };
             TextBlock Op(string t) { var x = T(t, 14.5, Dim); x.Margin = new Thickness(0, 8, 0, 0); return x; }
             var l = new StackPanel(); l.Children.Add(Tytul(Tr("Nowe miejsce"), IkShad, B(0x7C, 0x3A, 0xED))); shF = T("", 15, Fg, FontWeights.SemiBold); shF.Margin = new Thickness(0, 6, 0, 0); l.Children.Add(shF); bFolder = Btn(Tr("Wybierz folder…"), WybierzFolder); bFolder.Margin = new Thickness(0, 12, 0, 4); l.Children.Add(bFolder);
-            l.Children.Add(Op(Tr("Shadery to gotowe efekty, które gra zapisuje, żeby się nie zacinać. Potrafią zająć wiele GB na dysku systemowym."))); l.Children.Add(Op(Tr("Podczas pracy komputera trzyma je sterownik karty, dlatego przeniosą się przy ponownym uruchomieniu."))); bProba = Btn("", ProbaShaderow); bProba.Margin = new Thickness(0, 14, 0, 0); bProba.ToolTip = Tr("Gra zbuduje shadery od zera w RAM albo na dysku, a program zmierzy, ile to trwa."); l.Children.Add(bProba);
+            l.Children.Add(Op(Tr("Shadery to gotowe efekty, które gra zapisuje, żeby się nie zacinać. Potrafią zająć wiele GB na dysku systemowym."))); l.Children.Add(Op(Tr("Podczas pracy komputera trzyma je sterownik karty, dlatego przeniosą się przy ponownym uruchomieniu.")));
             shWiersze = new StackPanel(); var p = Siatka(42, -1); Dodaj(p, Tytul(Tr("Shadery na tym komputerze"), IkShad, B(0x0E, 0x9F, 0xB5)), 0); Dodaj(p, Przewijane(shWiersze), 1);
             var d = new Grid { Margin = new Thickness(18, 0, 18, 0) }; d.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) }); d.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); d.ColumnDefinitions.Add(new ColumnDefinition()); Dodaj(d, Karta(l), 0); Dodaj(d, Karta(p), 0, 2); var g = Siatka(71, -1); Dodaj(g, shPasek, 0); Dodaj(g, d, 1); return g;
         }
@@ -165,24 +165,6 @@ namespace VelivoRamDysk
         {
             var d = Stopka(); bPrzenies = Btn(Tr("Przenieś przy ponownym uruchomieniu"), Zaplanuj, true, true); bPrzenies.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(bPrzenies); bAnuluj = WPrawo(Btn(Tr("Anuluj przenoszenie"), () => Shad(shadery.Anuluj))); bAnuluj.Margin = new Thickness(0); d.Children.Add(bAnuluj);
             var t = T(Tr("Gry działają jak dotąd. W każdej chwili przywrócisz shadery na dawne miejsce."), 13, Dim); t.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(t); return d;
-        }
-        // 🧪 próba: ta sama gra raz w RAM, raz na dysku; wynik w oknie i w dzienniku
-        Button bProba;
-        async void ProbaShaderow()
-        {
-            if (shadery.Proba) { shadery.ProbaStop(); return; } var powod = shadery.ProbaPowod(); if (powod != null) { Komunikat(Tr("Próba: budowanie shaderów"), powod); return; }
-            try
-            {
-                bool wRam = true; var sp = new StackPanel(); var o = T(Tr("Wskaż grę. Program włączy ją z pustą pamięcią shaderów i zmierzy budowanie. Poczekaj, aż gra skończy je przygotowywać, wejdź do menu i wyjdź. Potem wszystko wraca na miejsce, a nowe shadery zostają."), 14, Dim); o.Margin = new Thickness(4, 0, 0, 8); sp.Children.Add(o);
-                var a = Kropka("proba-shaderow", Tr("W pamięci RAM"), ram.Litera == null ? Tr("Nie ma dysku w RAM") : Tr("dysk ") + ram.Litera, () => wRam = true); a.MinHeight = 46; a.IsEnabled = ram.Litera != null; sp.Children.Add(a); var b = Kropka("proba-shaderow", Tr("Na dysku, dla porównania"), Tr("tak samo od zera, w pustym folderze"), () => wRam = false); b.MinHeight = 46; sp.Children.Add(b); (ram.Litera != null ? a : b).IsChecked = true;
-                if (Okienko(win, Nazwa, Tr("Próba: budowanie shaderów"), Przewijane(sp), 680, 370, (Tr("Anuluj"), 0, false, false), (Tr("Wskaż grę…"), 1, true, false)) != 1) return;
-                var d = new Microsoft.Win32.OpenFileDialog { Title = Tr("Wskaż plik .exe gry"), Filter = Tr("Programy") + "|*.exe" }; if (d.ShowDialog(win) != true) return; var exe = d.FileName; var lit = ram.Litera; string wynik = null;
-                var blad = await Task.Run(() => shadery.ProbaStart(exe, wRam, lit, out wynik)); shZnak = null; SprawdzShadery(true);
-                if (blad != null) { Komunikat(Tr("Próba: budowanie shaderów"), blad); return; }
-                foreach (var w in wynik.Split('\n')) Dziennik(w, Waga.Info); if (!Shadery.Zmierzone(wynik)) { Komunikat(Tr("Próba: budowanie shaderów"), wynik); return; }
-                var drugi = Shadery.ZapiszWynik(wynik, wRam); Komunikat(Tr("Próba: budowanie shaderów"), wynik + "\n\n" + (drugi != null ? Tr("Poprzednio:") + "\n" + drugi : wRam ? Tr("Teraz zrób to samo na dysku, żeby porównać.") : Tr("Teraz zrób to samo w RAM, żeby porównać.")));
-            }
-            catch (Exception ex) { Dziennik(Tr("Błąd: ") + ex.Message, Waga.Blad); }
         }
         void SprawdzShadery(bool rozmiary) => Task.Run(() => { if (Interlocked.Exchange(ref shTrwa, 1) == 1) return; try { shadery.Sprawdz(rozmiary); } catch (Exception ex) { shadery.Praca = null; Dziennik(Tr("Błąd: ") + ex.Message, Waga.Blad); } finally { shTrwa = 0; } });
         // czynność w tle; komunikat tylko, gdy się nie udała
@@ -215,7 +197,6 @@ namespace VelivoRamDysk
             else { shT.Text = l.Length == 0 ? Tr("Nie znalazłem shaderów na tym komputerze") : Tr("Shadery są na zwykłym miejscu"); Napis(shD, l.Length == 0 ? " " : Tr("Wybierz folder, zaznacz, co przenieść, i potwierdź.")); k = 0; }
             bool praca = pr != null || !shadery.Gotowe; zShad.Pracuje = praca; if (praca) shKolo.Pracuje(); else shKolo.Ustaw(k == 1 ? IkOk : IkShad, k == 1 ? B(0x15, 0xA0, 0x6B) : k == 2 ? B(0xB4, 0x7A, 0x12) : Turkus);
             shPasek.Background = k == 1 ? VelivoTlo.K(0xB0, 0x0F, 0x3D, 0x33) : k == 2 ? VelivoTlo.K(0xB0, 0x4A, 0x36, 0x12) : VelivoTlo.K(0xB0, 0x0D, 0x3A, 0x55); shPasek.BorderBrush = k == 1 ? VelivoTlo.K(0x80, 0x3E, 0xCF, 0x8E) : k == 2 ? VelivoTlo.K(0x90, 0xFF, 0xC0, 0x4D) : VelivoTlo.K(0x90, 0x2D, 0xD4, 0xE4);
-            ((TextBlock)bProba.Content).Text = shadery.Proba ? Tr("Przerwij próbę") : Tr("Próba: budowanie w RAM…");
             bRestart.Visibility = bAnuluj.Visibility = plan > 0 && pr == null ? Visibility.Visible : Visibility.Collapsed; bPrzenies.IsEnabled = pr == null && plan == 0 && l.Any(c => !shadery.NaMiejscu(c) && c.Osiagalny); bFolder.IsEnabled = pr == null && plan == 0; Napis(shF, shadery.Folder ?? Tr("Jeszcze nie wybrane")); ((TextBlock)bFolder.Content).Text = shadery.Folder == null ? Tr("Wybierz folder…") : Tr("Zmień miejsce…");
             var n = pr + shadery.Folder + ram.Litera + string.Join("|", l.Select(c => c.Sciezka + c.Rozmiar + c.Przeniesiony + c.Zaplanowany + c.BrakCelu)); if (n == shZnak) return; shZnak = n; shWiersze.Children.Clear();
             foreach (var c in l)
@@ -256,7 +237,7 @@ namespace VelivoRamDysk
         }
         void Dysk(Func<string> f, string dobrze) { trwaDysk = true; Odswiez(); Task.Run(f).ContinueWith(t => watek.BeginInvoke(new Action(() => { trwaDysk = false; Odswiez(); Komunikat(Tr("Dysk w RAM"), t.IsFaulted ? t.Exception.GetBaseException().Message : t.Result ?? dobrze); }))); }
         void Utworz() { int g = gb; string l = lit; Dysk(() => ram.DyskUtworz(g, l), Tr("Dysk jest gotowy. Teraz wybierz, co przenieść do RAM.")); }
-        void Usun() { if (shadery.Proba) { Komunikat(Tr("Dysk w RAM"), Tr("Trwa próba shaderów. Zmień dysk po jej zakończeniu.")); return; } if (Pytaj(Tr("Usunąć dysk w RAM?"), Tr("Zniknie wszystko, co na nim leży. Windows zapyta o zgodę administratora."), (Tr("Anuluj"), 0, false, false), (Tr("Usuń dysk"), 1, false, true)) == 1) Dysk(ram.DyskUsun, Tr("Dysk usunięty.")); }
+        void Usun() { if (Pytaj(Tr("Usunąć dysk w RAM?"), Tr("Zniknie wszystko, co na nim leży. Windows zapyta o zgodę administratora."), (Tr("Anuluj"), 0, false, false), (Tr("Usuń dysk"), 1, false, true)) == 1) Dysk(ram.DyskUsun, Tr("Dysk usunięty.")); }
 
         public void Dziennik(string t, Waga w) => rama?.Dziennik(t, w == Waga.Blad ? Hot : w == Waga.Uwaga ? Warn : w == Waga.Dobrze ? Ok : w == Waga.Cicho ? Dim : Fg);
     }

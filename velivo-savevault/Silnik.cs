@@ -76,7 +76,7 @@ namespace VelivoSaveVault
         List<string> GameExtraDirs, WorkExtraDirs = new List<string>(), GameRootDirs = new List<string>(), WorkRootDirs = new List<string>();
         List<string> UserExtraDirs = new List<string>(), UserRootDirs = new List<string>(), ExcludedDirs = new List<string>(), UkryteDirs = new List<string>(), GameInstallDirs = new List<string>();
 
-        static readonly string[] ExcludeExt = { ".log", ".tmp", ".dmp", ".dll", ".exe", ".pak", ".mp4", ".bik", ".bk2", ".cache", ".ico" };
+        static readonly string[] ExcludeExt = { ".log", ".tmp", ".dmp", ".dll", ".exe", ".pak", ".mp4", ".bik", ".bk2", ".cache", ".ico", "CrashReportClient.ini" };   // rozszerzenia i całe nazwy; ini = zgłaszanie awarii Unreal, przy każdym starcie gry w nowym folderze
         static readonly string[] ExcludeExtWork = { ".log", ".tmp", ".dmp", ".cache" };
         static readonly string[] ExcludeDirs = { "crashreports", "Logs", "Crashes", "Backup", "Cache", "GPUCache", "Unity", "il2cpp_cache", "Diagnostics" };
         static readonly string[] SaveDirNames = { "save", "saves", "savegame", "savegames", "savedata", "saved", "savefiles", "savegamedata", "savegamesfolder" };
@@ -1598,7 +1598,7 @@ namespace VelivoSaveVault
         {
             FileX.Walk(dir, -1, delegate(FileInfo f)
             {
-                if (InList(exExt, f.Extension)) return;
+                if (InList(exExt, f.Extension) || InList(exExt, f.Name)) return;
                 string parent = f.Directory != null ? f.Directory.Name : "";
                 if (InList(ExcludeDirs, parent)) return;
                 onFile(f);
@@ -1751,7 +1751,7 @@ namespace VelivoSaveVault
                             FileInfo f;
                             try { f = new FileInfo(p); } catch { continue; }
                             if (!f.Exists) continue;   // zniknal miedzy zdarzeniem a synchronizacja - nastepny takt to zauwazy
-                            if (InList(exExt, f.Extension)) continue;
+                            if (InList(exExt, f.Extension) || InList(exExt, f.Name)) continue;
                             string parent = f.Directory != null ? f.Directory.Name : "";
                             if (InList(ExcludeDirs, parent)) continue;
                             wez(f);

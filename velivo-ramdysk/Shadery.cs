@@ -19,7 +19,7 @@ namespace VelivoRamDysk
 
     // 🎨 Pamięć shaderów (gotowe efekty gier) w folderze wybranym przez użytkownika. Podczas pracy trzyma ją sterownik, więc program tylko zapisuje wybór;
     // folder podmienia samo Windows przy ponownym uruchomieniu, przed zalogowaniem (jednorazowe zadanie: zmiana nazwy + junction), a zawartość przenosi potem program.
-    sealed partial class Shadery
+    sealed class Shadery
     {
         internal const string Zadanie = "Velivo Shadery", Nasz = @"\Velivo Shadery\"; static string Plik => Path.Combine(Ram.Dane, "shadery.json");
         readonly IEkran ekran; readonly FileLog log; readonly object zamek = new object(); readonly Dictionary<string, string[]> plan = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);   // folder pamięci → nowe miejsce, dotychczasowe miejsce ("" = pierwsze przeniesienie)
@@ -37,7 +37,7 @@ namespace VelivoRamDysk
         static IEnumerable<Cache> Znane()
         {
             string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), low = la + "Low"; Cache C(string n, string p, bool niski = false) => new Cache { Nazwa = n, Sciezka = p, Folder = n, Niski = niski };
-            // sterownik NVIDIA zmieniał miejsce kilka razy; LocalLow\NVIDIA\DXCache potwierdzone próbą u właściciela (2026-12-23, Silent Hill 2: 257 MB)
+            // sterownik NVIDIA zmieniał miejsce kilka razy; LocalLow\NVIDIA\DXCache potwierdzone pomiarem u właściciela (2026-12-23, Silent Hill 2: 257 MB)
             yield return C("NVIDIA DirectX (gry)", Path.Combine(low, @"NVIDIA\DXCache"), true); yield return C("NVIDIA DirectX", Path.Combine(low, @"NVIDIA\PerDriverVersion\DXCache"), true); yield return C("NVIDIA DirectX (starsze sterowniki)", Path.Combine(la, @"NVIDIA\DXCache")); yield return C("NVIDIA OpenGL i Vulkan", Path.Combine(la, @"NVIDIA\GLCache"));
             yield return C("AMD DirectX", Path.Combine(la, @"AMD\DxCache")); yield return C("AMD DirectX 12", Path.Combine(la, @"AMD\DxcCache")); yield return C("AMD DirectX 9", Path.Combine(la, @"AMD\Dx9Cache")); yield return C("AMD Vulkan", Path.Combine(la, @"AMD\VkCache")); yield return C("AMD OpenGL", Path.Combine(la, @"AMD\GLCache"));
             yield return C("Intel", Path.Combine(low, @"Intel\ShaderCache"), true); yield return C("Windows DirectX", Path.Combine(la, "D3DSCache"));
@@ -52,9 +52,8 @@ namespace VelivoRamDysk
         // wołane z wątku w tle: co jest na tym komputerze, co przeniesione, co czeka na ponowne uruchomienie
         internal void Sprawdz(bool rozmiary)
         {
-            if (probaTrwa) return; lock (zamek)
+            lock (zamek)
             {
-                if (probaTrwa) return; if (File.Exists(PlikProby)) CofnijProbe(false);   // program zamknięty albo komputer wyłączony w trakcie próby
                 bool poStarcie = plan.Count > 0 && DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64()) > planOd && GetTickCount64() > 180000, zmiana = false; var l = new List<Cache>();
                 foreach (var c in Znane())
                 {

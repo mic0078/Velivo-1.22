@@ -212,6 +212,18 @@ namespace Velivo
         static bool InnaLitera(string w, string v) { if (w.Length != v.Length) return false; int n = 0; bool daleko = false; for (int i = 0; i < w.Length; i++) { char a = BaseKey(w[i]), b = BaseKey(v[i]); if (a != b) { n++; daleko = !Adj(a, b); } } return n == 1 && daleko; }
         // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
         static bool Odbity(string w, string cel) { for (int i = 0; i < w.Length; i++) if ("vxq".IndexOf(w[i]) >= 0 && w.Remove(i, 1) == cel && (i > 0 && Adj(w[i], w[i - 1]) || i + 1 < w.Length && Adj(w[i], w[i + 1]))) return true; return false; }
+        // litery przestawione i jedna zgubiona naraz, w częstym słowie: dziwki → dźwięki, dziwk → dźwięk, utowryc → utworzyć, rozozanwac → rozpoznawać
+        static string Przestawione(string w, int limit)
+        {
+            var fw = Fold(w); string b = null; double bs = double.MaxValue;
+            void C(string v, int lim) { if (_foldAll.TryGetValue(v, out var l)) foreach (var e in l) if (e.Rank < lim && !Brzydkie(e.Word) && Score(e) < bs) { bs = Score(e); b = e.Word; } }
+            for (int i = 1; i + 1 < fw.Length; i++)   // pierwsza litera jest wpisana dobrze (kurwa - nie „ukrywa”)
+            {
+                if (fw[i] == fw[i + 1]) continue; var v = fw.Substring(0, i) + fw[i + 1] + fw[i] + fw.Substring(i + 2); C(v, limit / 3);
+                for (int j = 1; j <= v.Length; j++) foreach (var c in "abcdefghijklmnopqrstuvwxyz") C(v.Insert(j, c.ToString()), limit);
+            }
+            return b;
+        }
         internal static string Correct(string typed, ICollection<string> keep = null, bool anyRank = false, bool split = true)
         {
             if (_words == null || string.IsNullOrEmpty(typed) || typed.Length < 2 || !typed.All(char.IsLetter)) return null;
@@ -243,6 +255,12 @@ namespace Velivo
             // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
             if (Lang == "pl" && Dwuznaczne(w)) return null;
             bool moje; lock (_ownFold) moje = _ownFold.TryGetValue(Fold(w), out var ow) && ow == w;   // słowo z Mojego słownika – zostaje jak jest
+            // brzydkie słowo, które jest zwykłą pomyłką palców (właściciel 2026-12-23: trzy razy „dziwki” zamiast „dźwięki”); ⌫ przywraca wpisane
+            if (!moje && !anyRank && Lang == "pl" && w.Length >= 5 && Brzydkie(w) && Przestawione(w, 20000) is string pw) return Wielk(typed, pw);
+            // zrut, zruty, zrutów → zrzut…: polskie słowo nie zaczyna się od „zru”
+            if (!moje && !poprawne && Lang == "pl" && w.Length >= 4 && w.StartsWith("zru", StringComparison.Ordinal) && Full is Hunspell fz) { var zr = "zrz" + w.Substring(2); if ((fz.Known(zr) ? zr : fz.Ogonki(zr, v => 500000)) is string zo) return Wielk(typed, zo); }
+            // rzadkie słowo na -l, a z „ł” częsty czasownik: znal → znał; stal, szal, oddal to osobne słowa (częste są też ich odmiany)
+            if (!moje && !main.Contains(w) && Lang == "pl" && w.Length >= 4 && w[w.Length - 1] == 'l' && !new[] { "em", "ą", "a", "ić" }.Any(k => main.Contains(w + k)) && _foldAll != null && _foldAll.TryGetValue(Fold(w), out var fl) && fl.Where(e => e.Rank < 20000 && e.Word[e.Word.Length - 1] == 'ł').OrderBy(e => e.Rank).FirstOrDefault() is Entry el) return Wielk(typed, el.Word);
             if (!moje && Lang == "pl" && _foldAll != null && w.All(c => c < 128) && _foldAll.TryGetValue(Fold(w), out var fq))
             {
                 int prog = poprawne && !(Foreign is Dictionary<string, int> fe1 && fe1.ContainsKey(w)) ? 300 : 5000;   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
@@ -364,6 +382,7 @@ namespace Velivo
                         }
                     }
             }
+            if (best == null && split && w.Length >= 6 && !anyRank && !poprawne && Lang == "pl" && Przestawione(w, 60000) is string pr2) best = new Entry { Word = pr2, Rank = 3000 };
             // pełny słownik pytany raz (dawniej do pięciu razy: długa literówka liczyła się do 0,6 s, Windows przestawał czekać i poprawka przepadała)
             var sg = best == null && split && !anyRank && w.Length >= 4 && Full is Hunspell fullS && !fullS.Known(w) ? fullS.Suggest(w, v => (_foldAll != null && _foldAll.TryGetValue(Fold(v), out var fe) ? (int)fe.Min(Score) : 500000) * (InnaLitera(w, v) ? 4 : 1)) : null;
             if (best == null && split && w.Length >= 5 && !anyRank && !poprawne && !(sg != null && Dist(Fold(w), Fold(sg), 5) <= 4))   // słowo z jedną-dwiema literówkami (domyslne) - całe, nie „do myślę”
@@ -525,7 +544,8 @@ namespace Velivo
         // dwa slowa, ktore piszemy razem: na prawdę -> naprawdę (klucz bez polskich znakow)
         static readonly Dictionary<string, string> _pairFix = new Dictionary<string, string> {
             ["na prawde"] = "naprawdę", ["na przeciwko"] = "naprzeciwko", ["na przeciw"] = "naprzeciw", ["z posrod"] = "spośród", ["z pod"] = "spod",
-            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza", ["milo byc"] = "miało być", ["w tedy"] = "wtedy" };
+            ["z nad"] = "znad", ["po mimo"] = "pomimo", ["z reszta"] = "zresztą", ["na reszcie"] = "nareszcie", ["do okola"] = "dookoła", ["z poza"] = "spoza", ["milo byc"] = "miało być", ["w tedy"] = "wtedy",
+            ["since fiction"] = "science fiction", ["sience fiction"] = "science fiction", ["scene fiction"] = "science fiction", ["panel sterownia"] = "panel sterowania", ["panelu sterownia"] = "panelu sterowania", ["cos nowotarskiego"] = "coś nowatorskiego", ["poddaj kolejnosc"] = "podaj kolejność", ["zbyt ekranu"] = "zrzut ekranu", ["rzut ekranu"] = "zrzut ekranu", ["rzuty ekranu"] = "zrzuty ekranu", ["rzutow ekranu"] = "zrzutów ekranu", ["rzutu ekranu"] = "zrzutu ekranu", ["oczy mowie"] = "o czym mówię", ["oczy mowisz"] = "o czym mówisz" };
         internal static string JoinPair(string prev, string word)
         {
             if (string.IsNullOrEmpty(prev) || string.IsNullOrEmpty(word)) return null;
@@ -564,6 +584,7 @@ namespace Velivo
         static bool RzeczownikE(string w) { if (w.Length < 4 || w[w.Length - 1] != 'ę' || w == "trochę") return false; var r = w.Substring(0, w.Length - 1); return Jest(r + "a") && !Jest(r + "isz") && !Jest(r + "esz") && !Jest(r + "ysz") && !Jest(r + "sz") && !Jest(r + "asz"); }
         static readonly HashSet<string> _mnogie = new HashSet<string> { "są", "te", "tamte", "dwie", "trzy", "cztery", "obie", "wszystkie", "niektóre", "różne", "jakieś" };
         static readonly HashSet<string> _liczebniki = new HashSet<string> { "są", "dwie", "trzy", "cztery" };
+        static readonly HashSet<string> _niePoRz = new HashSet<string> { "która", "jaka", "sama", "moja", "twoja", "swoja", "nasza", "wasza", "każda", "inna", "żadna", "druga", "jedna", "cała", "nowa", "dobra", "pewna", "taka" };   // „aplikacje, która…”, „opcje, każda…” - zaczynają nową myśl
         static string LiczbaMnoga(string rdzen) => new[] { "e", "y", "i" }.Select(k => rdzen + k).FirstOrDefault(Jest);   // różnice, godziny, książki
         static string Zgoda(string prev, string word)
         {
@@ -577,6 +598,9 @@ namespace Velivo
                 if (_liczebniki.Contains(p) && LiczbaMnoga(wr) is string lm) return A(p, lm);
                 return p[p.Length - 1] == 'a' && p != "sama" && p != "dobra" && p != "pewna" && !Brzydkie(p) && Przymiotnik(pr) && Jest(pr + "ą") ? A(pr + "ą", w) : null;   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
             }
+            // swoją animacje → swoją animację; animacje powitalna → animację powitalną
+            if (w[w.Length - 1] == 'e' && p[p.Length - 1] == 'ą' && RzeczownikE(wr + "ę") && Przymiotnik(pr) && Jest(pr + "a")) return A(p, wr + "ę");
+            if (w[w.Length - 1] == 'a' && p.EndsWith("cje", StringComparison.Ordinal) && RzeczownikE(pr + "ę") && !_niePoRz.Contains(w) && Przymiotnik(wr) && Jest(wr + "ą")) return A(pr + "ę", wr + "ą");
             return w[w.Length - 1] == 'a' && (p == "tę" || RzeczownikE(p)) && w != "sama" && Przymiotnik(wr) && Jest(wr + "ą") ? A(p, wr + "ą") : null;
         }
         // literówki widoczne dopiero z poprzednim słowem (właściciel 2026-12-23): prze program → przez program, s iecią → siecią, do klepu → do sklepu, w senie → w sensie
@@ -670,7 +694,7 @@ namespace Velivo
             if (string.IsNullOrEmpty(word) || string.IsNullOrEmpty(prev) || !prev.All(char.IsLetter)) return false;
             var wl = word.ToLowerInvariant(); var pl = prev.ToLowerInvariant();
             // pytanie zależne po czasowniku: „nie wiem, jak / czy / co / ile / kto”, „chcę, by”; bez czasownika - porównanie albo zwykłe słowo („taki jak”, „ty czy ja”, „co dzień”)
-            if (_poCzasowniku.Contains(wl)) return IsVerbish(pl) && !_noCommaAfter.Contains(pl);
+            if (_poCzasowniku.Contains(wl)) return IsVerbish(pl) && !_noCommaAfter.Contains(pl) && !(wl == "by" && (pl == "był" || pl == "była" || pl == "było" || pl == "byli" || pl == "były"));
             return _commaBefore.Contains(wl) && !_noCommaAfter.Contains(pl);
         }
 

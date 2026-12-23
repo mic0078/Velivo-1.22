@@ -314,21 +314,23 @@ public class PisanieFlowTests
             using (var a = Gz("hunspell-pl.aff.gz")) using (var d = Gz("hunspell-pl.dic.gz")) SwipeTyping.Full = Hunspell.Load(a, d);
             foreach (var (z, na) in new[] { ("dzwiki", "dźwięki"), ("dzwieki", "dźwięki"), ("tez", "też"), ("byc", "być"), ("sie", "się"), ("budowac", "budować"), ("ustawiac", "ustawiać"), ("budowąc", "budować"), ("robiac", "robiąc"),
                 ("zaburzac", "zaburzać"), ("modulow", "modułów"), ("klikac", "klikać"), ("wwyglądało", "wyglądało"), ("DZIALA", "DZIAŁA"), ("niewiem", "nie wiem"), ("iw", "i w"), ("slow", "słów"),
-                ("machien", "machine"), ("Mchine", "Machine"), ("mashine", "machine"), ("valut", "vault"), ("audut", "audyt"), ("budxet", "budżet"), ("vardzo", "bardzo"), ("windos", "windows") })   // literówka w angielskim słowie: angielskie, nie „machinę”, „salut” (właściciel 2026-12-23)
+                ("machien", "machine"), ("Mchine", "Machine"), ("mashine", "machine"), ("valut", "vault"), ("audut", "audyt"), ("budxet", "budżet"), ("vardzo", "bardzo"), ("windos", "windows"),
+                ("dziwki", "dźwięki"), ("dziwk", "dźwięk"), ("zruty", "zrzuty"), ("zrutow", "zrzutów"), ("znal", "znał"), ("utowryc", "utworzyć"), ("rozozanwac", "rozpoznawać") })   // literówka w angielskim słowie: angielskie, nie „machinę”, „salut” (właściciel 2026-12-23)
                 Assert.Equal(na, SwipeTyping.Complete(z));
-            foreach (var z in new[] { "pomoc", "niedziela", "Niemiec", "niesie", "nieszczęście", "jaka", "pro", "LUFS", "CPU", "AppData", "store", "andro", "nucbox", "dziwki", "shadery", "shaderów", "shader", "machinę", "salut" })
+            foreach (var z in new[] { "pomoc", "niedziela", "Niemiec", "niesie", "nieszczęście", "jaka", "pro", "LUFS", "CPU", "AppData", "store", "andro", "nucbox", "kurwa", "dziwka", "stal", "szal", "oddal", "shadery", "shaderów", "shader", "machinę", "salut" })
                 Assert.Null(SwipeTyping.Complete(z));
             SwipeTyping.Prev = "on"; Assert.Null(SwipeTyping.Complete("chce")); SwipeTyping.Prev = "nie"; Assert.Equal("chcę", SwipeTyping.Complete("chce"));
             SwipeTyping.Prev = "mogę"; Assert.Equal("pomóc", SwipeTyping.Complete("pomoc")); SwipeTyping.Prev = null;
             Assert.Equal("to mieć", SwipeTyping.JoinPair("tom", "iec")); Assert.Equal("wtedy", SwipeTyping.JoinPair("w", "tedy")); Assert.Null(SwipeTyping.JoinPair("tom", "i"));
             // zgoda końcówek (właściciel 2026-12-23)
             foreach (var (p, z, na) in new[] { ("kolejna", "próbę", "kolejną próbę"), ("paczkę", "najnowsza", "paczkę najnowszą"), ("te", "grafikę", "tę grafikę"), ("są", "różnicę", "są różnice"), ("trzy", "godzinę", "trzy godziny"),
-                ("prze", "program", "przez program"), ("s", "iecią", "siecią"), ("do", "klepu", "do sklepu"), ("w", "senie", "w sensie") }) Assert.Equal(na, SwipeTyping.JoinPair(p, z));
-            foreach (var (p, z) in new[] { ("dobra", "robotę"), ("gotowa", "proszę"), ("sama", "próbę"), ("książkę", "mama"), ("trochę", "większa"), ("rozpoznająca", "mowę"), ("nową", "próbę"), ("się", "nowa"), ("jest", "nowa"), ("prze", "do"), ("o", "pomoc"), ("dla", "tylu"), ("w", "lesie") }) Assert.Null(SwipeTyping.JoinPair(p, z));
+                ("prze", "program", "przez program"), ("s", "iecią", "siecią"), ("do", "klepu", "do sklepu"), ("w", "senie", "w sensie"),
+                ("animacje", "powitalna", "animację powitalną"), ("swoją", "animacje", "swoją animację"), ("since", "fiction", "science fiction"), ("panel", "sterownia", "panel sterowania"), ("coś", "nowotarskiego", "coś nowatorskiego"), ("poddaj", "kolejność", "podaj kolejność"), ("zbyt", "ekranu", "zrzut ekranu") }) Assert.Equal(na, SwipeTyping.JoinPair(p, z));
+            foreach (var (p, z) in new[] { ("dobra", "robotę"), ("gotowa", "proszę"), ("sama", "próbę"), ("książkę", "mama"), ("trochę", "większa"), ("rozpoznająca", "mowę"), ("nową", "próbę"), ("się", "nowa"), ("jest", "nowa"), ("prze", "do"), ("o", "pomoc"), ("dla", "tylu"), ("w", "lesie"), ("aplikacje", "która"), ("są", "animacje"), ("mają", "opcje") }) Assert.Null(SwipeTyping.JoinPair(p, z));
             SwipeTyping.UseCount = x => x == "zrzuty" ? 5 : 0; Assert.Equal("zrzuty", SwipeTyping.Complete("zruty")); SwipeTyping.UseCount = null;
             SwipeTyping.Prev = "s"; Assert.Null(SwipeTyping.Complete("iecią")); SwipeTyping.Prev = null;   // połączy JoinPair, nie „cięcia”
             foreach (var (p, z, na) in new[] { ("są", "roznice", "różnice"), ("duże", "roznice", "różnice"), ("widzę", "roznice", "różnicę"), ("dwie", "godzine", "godziny"), ("nowe", "imie", "imię") }) { SwipeTyping.Prev = p; Assert.Equal(na, SwipeTyping.Complete(z)); } SwipeTyping.Prev = null;
-            Assert.True(SwipeTyping.CzesteBezOgonkow("tez")); Assert.False(SwipeTyping.CzesteBezOgonkow("dom"));   // jedno ⌫ nie wyłącza „też” na zawsze
+            Assert.False(SwipeTyping.NeedsComma("by", "była")); Assert.True(SwipeTyping.CzesteBezOgonkow("tez")); Assert.False(SwipeTyping.CzesteBezOgonkow("dom"));   // jedno ⌫ nie wyłącza „też” na zawsze
         }
         finally { SwipeTyping.Full = null; SwipeTyping.Foreign = null; SwipeTyping.Prev = null; SwipeTyping.UseCount = null; }
     }

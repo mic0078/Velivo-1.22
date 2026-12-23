@@ -207,6 +207,17 @@ object Slownik {
     private fun innaLitera(w: String, v: String): Boolean { if (w.length != v.length) return false; val r = w.indices.filter { baseKey(w[it]) != baseKey(v[it]) }; return r.size == 1 && !adj(baseKey(w[r[0]]), baseKey(v[r[0]])) }
     // litera obok (v, x, q) wciśnięta razem z sąsiednią: budxet → budzet, ludxzka → ludzka
     private fun odbity(w: String, cel: String) = w.indices.any { i -> w[i] in "vxq" && w.removeRange(i, i + 1) == cel && (i > 0 && adj(w[i], w[i - 1]) || i + 1 < w.length && adj(w[i], w[i + 1])) }
+    // litery przestawione i jedna zgubiona naraz, w częstym słowie (te same reguły co na Windows): dziwki → dźwięki, dziwk → dźwięk, utowryc → utworzyć, rozozanwac → rozpoznawać
+    private fun przestawione(w: String, limit: Int): String? {
+        val all = foldAll ?: return null; val fw = fold(w); var b: String? = null; var bs = Double.MAX_VALUE
+        fun c(v: String, lim: Int) { all[v]?.forEach { e -> if (e.rank < lim && !brzydkie(e.word) && score(e) < bs) { bs = score(e); b = e.word } } }
+        for (i in 1 until fw.length - 1) {   // pierwsza litera jest wpisana dobrze (kurwa - nie „ukrywa”)
+            if (fw[i] == fw[i + 1]) continue
+            val v = fw.substring(0, i) + fw[i + 1] + fw[i] + fw.substring(i + 2); c(v, limit / 3)
+            for (j in 1..v.length) for (z in 'a'..'z') c(v.substring(0, j) + z + v.substring(j), limit)
+        }
+        return b
+    }
     fun correct(typed: String, keep: Collection<String>? = null, anyRank: Boolean = false, split: Boolean = true): String? {
         if (words == null || typed.length < 2 || !typed.all { it.isLetter() }) return null
         if (!index()) return null
@@ -225,6 +236,12 @@ object Slownik {
         // bez polskich znaków, a ta sama litera po literze to bardzo częste słowo z polskimi znakami: tez -> też (nie „tezę”), juz -> już; rzadkie „tez” (dopełniacz od teza) przegrywa
         if (lang == "pl" && dwuznaczne(w)) return null
         val moje = synchronized(ownFold) { ownFold[fold(w)] == w }   // słowo z Mojego słownika – zostaje jak jest
+        // brzydkie słowo, które jest zwykłą pomyłką palców („dziwki” zamiast „dźwięki”); ⌫ przywraca wpisane
+        if (!moje && !anyRank && lang == "pl" && w.length >= 5 && brzydkie(w)) przestawione(w, 20000)?.let { return cap(typed, it) }
+        // zrut, zruty, zrutów → zrzut…: polskie słowo nie zaczyna się od „zru”
+        if (!moje && !poprawne && lang == "pl" && w.length >= 4 && w.startsWith("zru")) full?.let { h -> val zr = "zrz" + w.substring(2); (if (h.known(zr)) zr else h.ogonki(zr) { 500000 })?.let { return cap(typed, it) } }
+        // rzadkie słowo na -l, a z „ł” częsty czasownik: znal → znał; stal, szal, oddal to osobne słowa (częste są też ich odmiany)
+        if (!moje && w !in m && lang == "pl" && w.length >= 4 && w.last() == 'l' && listOf("em", "ą", "a", "ić").none { w + it in m }) foldAll?.get(fold(w))?.filter { it.rank < 20000 && it.word.last() == 'ł' }?.minByOrNull { it.rank }?.let { return cap(typed, it.word) }
         if (!moje && lang == "pl" && w.all { it.code < 128 }) foldAll?.get(fold(w))?.let { fq ->
             val prog = if (poprawne && foreign?.containsKey(w) != true) 300 else 5000   // poprawna polska forma (druga, decyzje) zmieniana tylko na bardzo częste słowo (tez → też); słowo angielskie albo nieznane (slow, byc) – na średnio częste (słów)
             val cz = if (fq.any { it.word == w }) null else fq.filter { it.word != w && it.rank < prog }.minByOrNull { it.rank }
@@ -308,6 +325,7 @@ object Slownik {
                 }
             }
         }
+        if (best == null && split && w.length >= 6 && !anyRank && !poprawne && lang == "pl") przestawione(w, 60000)?.let { best = Entry(it, "", 3000) }
         if (best == null && split && w.length >= 5 && !anyRank && full?.known(w) != true && full?.suggest(w) { 500000 }?.let { dist(fold(w), fold(it), 5) <= 4 } != true) {   // słowo z literówkami (domyslne) - całe, nie „do myślę”
             // sklejone słowa (michodziloe -> mi chodziło): częste krótkie słowo + znane albo poprawione słowo
             for (i in 2..minOf(4, w.length - 3)) {   // z poprawką drugiej części tylko po dłuższym słowie (mi chodziło; nie „o danielowi”)
@@ -461,7 +479,8 @@ object Slownik {
     private fun polite(r: String) = if (r in polite) r[0].uppercaseChar() + r.substring(1) else r
     private val pairFix = mapOf(
         "na prawde" to "naprawdę", "na przeciwko" to "naprzeciwko", "na przeciw" to "naprzeciw", "z posrod" to "spośród", "z pod" to "spod",
-        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być", "w tedy" to "wtedy")
+        "z nad" to "znad", "po mimo" to "pomimo", "z reszta" to "zresztą", "na reszcie" to "nareszcie", "do okola" to "dookoła", "z poza" to "spoza", "milo byc" to "miało być", "w tedy" to "wtedy",
+        "since fiction" to "science fiction", "sience fiction" to "science fiction", "scene fiction" to "science fiction", "panel sterownia" to "panel sterowania", "panelu sterownia" to "panelu sterowania", "cos nowotarskiego" to "coś nowatorskiego", "poddaj kolejnosc" to "podaj kolejność", "zbyt ekranu" to "zrzut ekranu", "rzut ekranu" to "zrzut ekranu", "rzuty ekranu" to "zrzuty ekranu", "rzutow ekranu" to "zrzutów ekranu", "rzutu ekranu" to "zrzutu ekranu", "oczy mowie" to "o czym mówię", "oczy mowisz" to "o czym mówisz")
     fun joinPair(prev: String?, word: String?): String? {
         if (prev.isNullOrEmpty() || word.isNullOrEmpty()) return null
         val j = pairFix[fold(prev) + " " + fold(word)] ?: return caseFix(prev, word) ?: zgoda(prev, word) ?: literowka(prev, word) ?: odstep(prev, word)
@@ -473,6 +492,7 @@ object Slownik {
     private fun przymiotnik(r: String) = r.length >= 2 && !r.endsWith("ąc") && (r in setOf("moj", "twoj", "swoj", "jedn") || (jest(r + "ego") || jest(r + "iego")) && (jest(r + "y") || jest(r + "i") || jest(r)))
     private fun rzeczownikE(w: String): Boolean { if (w.length < 4 || w.last() != 'ę' || w == "trochę") return false; val r = w.dropLast(1); return jest(r + "a") && listOf("isz", "esz", "ysz", "sz", "asz").none { jest(r + it) } }
     private val mnogie = setOf("są", "te", "tamte", "dwie", "trzy", "cztery", "obie", "wszystkie", "niektóre", "różne", "jakieś"); private val liczebniki = setOf("są", "dwie", "trzy", "cztery")
+    private val niePoRz = setOf("która", "jaka", "sama", "moja", "twoja", "swoja", "nasza", "wasza", "każda", "inna", "żadna", "druga", "jedna", "cała", "nowa", "dobra", "pewna", "taka")   // „aplikacje, która…”, „opcje, każda…” - zaczynają nową myśl
     private fun liczbaMnoga(r: String) = listOf("e", "y", "i").map { r + it }.firstOrNull(::jest)   // różnice, godziny, książki
     private fun zgoda(prev: String, word: String): String? {
         val p = prev.lowercase(); val w = word.lowercase()
@@ -486,6 +506,9 @@ object Slownik {
             if (p in liczebniki) liczbaMnoga(wr)?.let { return a(p, it) }
             return if (p.last() == 'a' && p !in setOf("sama", "dobra", "pewna") && !brzydkie(p) && przymiotnik(pr) && jest(pr + "ą")) a(pr + "ą", w) else null   // „dobra, paczkę wysłałem” - dobra = zgoda, nie przymiotnik
         }
+        // swoją animacje → swoją animację; animacje powitalna → animację powitalną
+        if (w.last() == 'e' && p.last() == 'ą' && rzeczownikE(wr + "ę") && przymiotnik(pr) && jest(pr + "a")) return a(p, wr + "ę")
+        if (w.last() == 'a' && p.endsWith("cje") && rzeczownikE(pr + "ę") && w !in niePoRz && przymiotnik(wr) && jest(wr + "ą")) return a(pr + "ę", wr + "ą")
         return if (w.last() == 'a' && (p == "tę" || rzeczownikE(p)) && w != "sama" && przymiotnik(wr) && jest(wr + "ą")) a(p, wr + "ą") else null
     }
     // literówki widoczne dopiero z poprzednim słowem (te same reguły co na Windows): prze program → przez program, s iecią → siecią, do klepu → do sklepu, w senie → w sensie
@@ -582,7 +605,7 @@ object Slownik {
     fun needsComma(word: String?, prev: String?): Boolean {
         if (word.isNullOrEmpty() || prev.isNullOrEmpty() || !prev.all { it.isLetter() }) return false
         val wl = word.lowercase(); val pl = prev.lowercase()
-        if (wl in poCzasowniku) return isVerbish(pl) && pl !in noCommaAfter   // pytanie zależne po czasowniku: „nie wiem, jak / czy / co”; „taki jak”, „ty czy ja” - bez przecinka
+        if (wl in poCzasowniku) return isVerbish(pl) && pl !in noCommaAfter && !(wl == "by" && pl in setOf("był", "była", "było", "byli", "były"))   // pytanie zależne po czasowniku: „nie wiem, jak / czy / co”; „taki jak”, „ty czy ja” - bez przecinka
         return wl in commaBefore && pl !in noCommaAfter
     }
 

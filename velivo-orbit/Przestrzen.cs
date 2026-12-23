@@ -143,7 +143,9 @@ namespace VelivoOrbit
         }
         // okno programu na naszym ekranie, które zasłania większą jego część; małe (powiadomienie, pytanie) zostawiają kręgi widoczne
         bool Duze(IntPtr h) { if (h == IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h) || Pulpit(h) || Klasa(h) == "Shell_TrayWnd" || (GetWindowLong(h, -20) & 0x08000080) != 0) return false; GetWindowThreadProcessId(h, out var p); if (p == pid || MonitorFromWindow(h, 2) != MonitorFromWindow(nasze, 2) || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return (double)r.W * r.H >= 0.45 * e.W * e.H; }
-        void Obok(IntPtr h) { Teraz = IntPtr.Zero; ostatni = Luzem = h; Dlaczego(h); Zmiana?.Invoke(); }
+        void Obok(IntPtr h) { Teraz = IntPtr.Zero; ostatni = Luzem = h; Dlaczego(h); NadKregi(h); Zmiana?.Invoke(); }
+        // klawiatura w programie nie zawsze znaczy, że jego okno wyszło nad kręgi
+        void NadKregi(IntPtr h) { if (Nad(nasze, h)) SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         // powód raz na program do dziennika - żeby przy „nie ma oprawy” nie trzeba było zgadywać
         readonly HashSet<string> opisane = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Dlaczego(IntPtr h) { var s = Win.Program(h); if (!opisane.Add(s)) return; int st = GetWindowLong(h, -16), ex = GetWindowLong(h, -20); Dziennik.Uwaga("bez oprawy: " + Path.GetFileName(s) + " - " + (oporne.Contains(h) ? "uruchomiony jako administrator" : s != "" && wolne(s) ? "zwykłe okno wybrane w Orbicie" : (st & Rozciagane) == 0 ? "okno o stałej wielkości" : "inny rodzaj okna") + " (styl " + st.ToString("X8") + " " + ex.ToString("X8") + ")"); }
@@ -156,7 +158,7 @@ namespace VelivoOrbit
             if (!IsWindowVisible(h)) return; if (!Nadaje(h)) { if (Duze(h)) Obok(h); return; }   // ma swoje zwykłe okno - sama listwa, bez przestawiania
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
             Teraz = h; if (!Postaw(h)) { if (Duze(h)) Obok(h); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
-            Zmiana?.Invoke();
+            NadKregi(h); Zmiana?.Invoke();
         }
 
         // para obok siebie: następny otwarty program stanie po prawej

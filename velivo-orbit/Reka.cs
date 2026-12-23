@@ -17,7 +17,7 @@ namespace VelivoOrbit
 
         IntPtr rekaWraca;   // program, spod którego otwarto „Pod ręką” z listwy - pierwsze koło wraca prosto do niego
         internal void PodReka(IntPtr program) { if (program != IntPtr.Zero) DoKregow(); if (w.T == Typ.Reka) return; Wejdz(new Widok { T = Typ.Reka, Tytul = Tr("Pod ręką") }, null); rekaWraca = program; Rysuj(null, false); }
-        internal void GlosniejCiszej(int o) => Sterowanie.GlosnoscO(o, v => Dispatcher.BeginInvoke(new Action(() => listwa?.Glosnosc(v))));
+        internal void GlosniejCiszej(int o) => Sterowanie.GlosnoscO(o, v => Dispatcher.BeginInvoke(new Action(() => { listwa?.Glosnosc(v); dolny.Glosnosc(v); })));
 
         // kalendarz: miesiąc w dużym kole, dni w małych; dzisiejszy miętowy
         internal void Kalendarz(DateTime m)

@@ -43,7 +43,7 @@ namespace VelivoOrbit
             if (cel == null) return; var c = cel.Value; if (d > 0) Pierscien(c, d + 20);
             // napis tuż przy miejscu, po stronie środka ekranu, żeby nic nie wyszło poza ekran
             double dy = Math.Max(d / 2, 24) + 44; Dymek_(t, new Point(c.X, c.Y + (c.Y > H / 2 ? -dy : dy))); Strzalka(c, new Point(W / 2 + (c.X > W / 2 ? -60 : 60), H * 0.62));
-            var p = Przycisk(Tr("Pomiń"), 15, KoniecRad, false); p.Height = 44; p.Background = Kolo.TloDymka; pokazPrzyciski.Children.Add(p); Canvas.SetLeft(p, 24); Canvas.SetBottom(p, 72);
+            var p = Przycisk(Tr("Pomiń"), 15, KoniecRad, false); p.Height = 44; p.Background = Kolo.TloDymka; pokazPrzyciski.Children.Add(p); Canvas.SetLeft(p, 24); Canvas.SetBottom(p, Pasek.Wys + 14);
         }
 
         void Dymek_(string t, Point p)

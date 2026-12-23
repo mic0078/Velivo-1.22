@@ -45,10 +45,9 @@ namespace VelivoOrbit
     // 🔤 wszystkie programy naraz: lista od A do Z w dużej kuli, litery krążą dookoła, z boku najczęściej używane i nowe. Ta sama lista służy do wybierania, gdy coś dodajemy
     sealed partial class Okno
     {
-        Spis spis; Point srodekTarczy; Button przProgramy;
+        Spis spis; Point srodekTarczy;
         bool Alfabet => w.T == Typ.Dodaj || w.T == Typ.Miejsce && w.Id == "programy";
-        void Programy() { if (w.T != Typ.Miejsce || w.Id != "programy") OtworzMiejsce("programy"); }
-        Button ZrobProgramy() { przProgramy = Przycisk(Tr("Programy"), 15, Programy, false); przProgramy.Height = 44; przProgramy.Padding = new Thickness(14, 0, 14, 1); przProgramy.Margin = new Thickness(8, 0, 0, 0); Z(przProgramy, BackgroundProperty, "TloProgram"); Z(przProgramy, BorderBrushProperty, "Linia"); Z((TextBlock)przProgramy.Content, TextBlock.ForegroundProperty, "Napis"); przProgramy.ToolTip = Listwa.Dymek(Tr("Wszystkie programy od A do Z")); return przProgramy; }
+        internal void Programy() { if (w.T != Typ.Miejsce || w.Id != "programy") OtworzMiejsce("programy"); }
 
         // litera, pod którą się szuka: Łódź pod Ł leży zaraz za L, więc jedna kula na obie; cyfry i znaki pod #
         internal static string Litera(string n)

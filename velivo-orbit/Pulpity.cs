@@ -62,11 +62,8 @@ namespace VelivoOrbit
         static bool ToPulpit(string m) => m != null && m.StartsWith("p:", StringComparison.Ordinal);
         internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); return l.Where(x => Pulpit.Tutaj(x.h)).ToList(); }
 
-        // „Otwarte: 3” w lewym rogu; przy kilku pulpitach nazwa tego, na którym jesteś
-        Button przOtwarte;
-        Button ZrobOtwarte() { przOtwarte = Przycisk("", 15, () => { if (w.T != Typ.Otwarte) Otwarte(); }, false); przOtwarte.Height = 44; przOtwarte.MaxWidth = 122; przOtwarte.Padding = new Thickness(14, 0, 14, 1); Z(przOtwarte, BackgroundProperty, "TloProgram"); Z(przOtwarte, BorderBrushProperty, "Linia"); Z((TextBlock)przOtwarte.Content, TextBlock.ForegroundProperty, "Napis"); przOtwarte.ToolTip = Listwa.Dymek(Tr("Otwarte programy i pulpity")); return przOtwarte; }
+        // „Otwarte: 3” na listwie; przy kilku pulpitach nazwa tego, na którym jesteś
         internal string NapisOtwarte(int ile) => (Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
-        void OdswiezOtwarte() { var t = (TextBlock)przOtwarte.Content; var n = NapisOtwarte(OtwarteTutaj().Count); if (t.Text != n) t.Text = n; }
         internal void Otwarte() { Ukladaj(false); if (w.T == Typ.Otwarte) { Rysuj(null, true); return; } Wejdz(new Widok { T = Typ.Otwarte, Tytul = Tr("Otwarte programy") }, null); }
 
         // ---------- podgląd ----------
@@ -108,16 +105,16 @@ namespace VelivoOrbit
             for (int i = 0; i < n; i++)
             {
                 int nr = i, rz = i / wrz, wRz = rz == 0 ? wrz : n - wrz; double y = c.Y - d * 0.03 + (n <= 3 ? 0 : (rz - 0.5) * krok); var k = dodaj("m:p:" + i, s, Kolo.TloMiejsce); k.Miejsce = "p:" + i; k.Sam(Pulpit.Nazwa(i), Math.Max(11, s * 0.19)); k.Postaw(pole, new Point(c.X + (i % wrz - (wRz - 1) / 2.0) * krok, y));
-                Podlacz(k, () => { if (nr == Pulpit.Teraz) Menu(k, k.TranslatePoint(new Point(k.D / 2, k.D / 2), Ekran)); else { Pulpit.Przejdz(nr); Dzwiek.Graj("miejsce", nr); w.Obrot = 0; Rysuj(null, true); OdswiezOtwarte(); } });
+                Podlacz(k, () => { if (nr == Pulpit.Teraz) Menu(k, k.TranslatePoint(new Point(k.D / 2, k.D / 2), Ekran)); else { Pulpit.Przejdz(nr); Dzwiek.Graj("miejsce", nr); w.Obrot = 0; Rysuj(null, true); dolny.Odswiez(); } });
             }
         }
-        void NowyPulpit() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { Pulpit.Przejdz(Pulpit.Nowy(n)); Zapisz(); w.Obrot = 0; Rysuj(null, true); OdswiezOtwarte(); Powiedz(Tr("Pulpit gotowy. Co teraz otworzysz, zostanie na nim.")); });
-        void NaPulpitNr(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); Rysuj(null, false); OdswiezOtwarte(); Powiedz(Win.Tytul(h) + Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
+        void NowyPulpit() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { Pulpit.Przejdz(Pulpit.Nowy(n)); Zapisz(); w.Obrot = 0; Rysuj(null, true); dolny.Odswiez(); Powiedz(Tr("Pulpit gotowy. Co teraz otworzysz, zostanie na nim.")); });
+        void NaPulpitNr(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); Rysuj(null, false); dolny.Odswiez(); Powiedz(Win.Tytul(h) + Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         void DokadOkno(IntPtr h) => Krag(Srodek(), Tr("Na który pulpit?"), Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Gdzie(h)).Select(i => (Pulpit.Nazwa(i), (Action)(() => NaPulpitNr(h, i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), (Action)(() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { int i = Pulpit.Nowy(n); Zapisz(); NaPulpitNr(h, i); }))) } : new (string, Action)[0]).ToList());
         void MenuPulpitu(int i, Point p)
         {
-            var l = new List<(string, Action)>(); if (i != Pulpit.Teraz) l.Add((Tr("Przejdź"), () => { Pulpit.Przejdz(i); Rysuj(null, true); OdswiezOtwarte(); })); l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa pulpitu"), Pulpit.Nazwa(i), n => { U.Pulpity[i] = n; Zapisz(); Rysuj(null, false); OdswiezOtwarte(); })));
-            l.Add((Tr("Usuń pulpit"), () => Pytanie(Tr("Usunąć pulpit ") + Pulpit.Nazwa(i) + Tr("? Programy zostają otwarte, przejdą na sąsiedni."), Tr("Usuń pulpit"), () => { Pulpit.Usun(i); Zapisz(); Rysuj(null, false); OdswiezOtwarte(); }))); Krag(p, Pulpit.Nazwa(i), l);
+            var l = new List<(string, Action)>(); if (i != Pulpit.Teraz) l.Add((Tr("Przejdź"), () => { Pulpit.Przejdz(i); Rysuj(null, true); dolny.Odswiez(); })); l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa pulpitu"), Pulpit.Nazwa(i), n => { U.Pulpity[i] = n; Zapisz(); Rysuj(null, false); dolny.Odswiez(); })));
+            l.Add((Tr("Usuń pulpit"), () => Pytanie(Tr("Usunąć pulpit ") + Pulpit.Nazwa(i) + Tr("? Programy zostają otwarte, przejdą na sąsiedni."), Tr("Usuń pulpit"), () => { Pulpit.Usun(i); Zapisz(); Rysuj(null, false); dolny.Odswiez(); }))); Krag(p, Pulpit.Nazwa(i), l);
         }
         // małe koła przy programie pod myszą: zamknij i na inny pulpit - to samo, co w menu prawego przycisku
         readonly List<Kolo> przyOknie = new List<Kolo>();

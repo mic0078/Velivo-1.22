@@ -245,6 +245,7 @@ namespace Velivo
             { "Przywróć", "Restore" },
             { "nie ma dysku docelowego", "target drive missing" },
             { "czeka na ponowne uruchomienie", "waiting for a restart" },
+            { "NVIDIA DirectX (gry)", "NVIDIA DirectX (games)" },
             { "NVIDIA DirectX (starsze sterowniki)", "NVIDIA DirectX (older drivers)" },
             { "NVIDIA OpenGL i Vulkan", "NVIDIA OpenGL and Vulkan" },
         };

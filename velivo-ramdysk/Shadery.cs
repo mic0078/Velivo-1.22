@@ -37,7 +37,8 @@ namespace VelivoRamDysk
         static IEnumerable<Cache> Znane()
         {
             string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), low = la + "Low"; Cache C(string n, string p, bool niski = false) => new Cache { Nazwa = n, Sciezka = p, Folder = n, Niski = niski };
-            yield return C("NVIDIA DirectX", Path.Combine(low, @"NVIDIA\PerDriverVersion\DXCache"), true); yield return C("NVIDIA DirectX (starsze sterowniki)", Path.Combine(la, @"NVIDIA\DXCache")); yield return C("NVIDIA OpenGL i Vulkan", Path.Combine(la, @"NVIDIA\GLCache"));
+            // sterownik NVIDIA zmieniał miejsce kilka razy; LocalLow\NVIDIA\DXCache potwierdzone próbą u właściciela (2026-12-23, Silent Hill 2: 257 MB)
+            yield return C("NVIDIA DirectX (gry)", Path.Combine(low, @"NVIDIA\DXCache"), true); yield return C("NVIDIA DirectX", Path.Combine(low, @"NVIDIA\PerDriverVersion\DXCache"), true); yield return C("NVIDIA DirectX (starsze sterowniki)", Path.Combine(la, @"NVIDIA\DXCache")); yield return C("NVIDIA OpenGL i Vulkan", Path.Combine(la, @"NVIDIA\GLCache"));
             yield return C("AMD DirectX", Path.Combine(la, @"AMD\DxCache")); yield return C("AMD DirectX 12", Path.Combine(la, @"AMD\DxcCache")); yield return C("AMD DirectX 9", Path.Combine(la, @"AMD\Dx9Cache")); yield return C("AMD Vulkan", Path.Combine(la, @"AMD\VkCache")); yield return C("AMD OpenGL", Path.Combine(la, @"AMD\GLCache"));
             yield return C("Intel", Path.Combine(low, @"Intel\ShaderCache"), true); yield return C("Windows DirectX", Path.Combine(la, "D3DSCache"));
             var st = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string; if (st == null) yield break; int n = 0;

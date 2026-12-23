@@ -104,7 +104,7 @@ namespace VelivoRamDysk
         internal static bool Zmierzone(string wynik) => wynik.Contains(Tr("Gotowe po: "));
 
         // gdzie gra pisała: pliki zapisane od jej uruchomienia w folderze gry i w miejscach, w których gry trzymają dane; same nazwy i rozmiary. Szukane tylko, gdy w pamięci shaderów nic nie przybyło
-        static readonly HashSet<string> Obce = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "User Data", "Mozilla", "Opera Software", "Velivo", "Temp", "INetCache", "Windows Defender", "CrashDumps", "Package Cache", "USOShared", "ConnectedDevicesPlatform" };
+        static readonly HashSet<string> Obce = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "User Data", "Mozilla", "Opera Software", "Velivo", "Temp", "INetCache", "Windows Defender", "CrashDumps", "Package Cache", "USOShared", "ConnectedDevicesPlatform", "IndexedDB" };
         static List<KeyValuePair<string, long>> GdziePisala(string gra, DateTime od, List<string> pomin)
         {
             string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); var suma = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); var byly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -115,7 +115,7 @@ namespace VelivoRamDysk
             }
             if (gra.Length > 3) Idz(new DirectoryInfo(gra), true);
             foreach (var d in new[] { la, la + "Low", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games") }.Where(Directory.Exists)) Idz(new DirectoryInfo(d), false);
-            return suma.Where(x => x.Value >= 2 << 20).OrderByDescending(x => x.Value).Take(4).ToList();
+            long naj = suma.Count == 0 ? 0 : suma.Values.Max(); return suma.Where(x => x.Value >= 2 << 20 && x.Value >= naj / 20).OrderByDescending(x => x.Value).Take(4).ToList();
         }
 
         // zajętość procesora i dysków w procentach od poprzedniego odczytu; bez uprawnień administratora

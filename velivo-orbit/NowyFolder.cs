@@ -12,7 +12,7 @@ namespace VelivoOrbit
         static readonly string[] _zajeteNazwy = { "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9" };
         // gdzie powstałby folder; null = z tego ekranu nie ma gdzie
         string GdzieFolder() => w.T == Typ.Folder ? w.Sciezka != null && w.Tresc != null && w.Blad == null && w.Sciezka.Length > 2 && (w.Sciezka[1] == ':' || w.Sciezka.StartsWith(@"\\", StringComparison.Ordinal)) ? w.Sciezka : null
-            : w.T == Typ.Srodek || w.T == Typ.Miejsce && w.Id != "programy" && w.Id != "dyski" ? cz.Pulpity[0] : null;
+            : w.T == Typ.Srodek || w.T == Typ.Pulpit || w.T == Typ.Miejsce && w.Id != "programy" && w.Id != "dyski" ? cz.Pulpity[0] : null;
         void NowyFolder() { var gdzie = GdzieFolder(); if (gdzie == null) return; var tu = w; Wpisz(Tr("Nazwa folderu"), Tr("Nowy folder"), n => ZrobFolder(tu, gdzie, n)); }
         void ZrobFolder(Widok tu, string gdzie, string nazwa) => ThreadPool.QueueUserWorkItem(_ =>
         {

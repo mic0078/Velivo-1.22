@@ -155,15 +155,16 @@ namespace VelivoOrbit
         internal void Pokaz(IntPtr h)
         {
             if (!IsWindowVisible(h)) return; if (!Nadaje(h)) { if (Duze(h)) Obok(h); return; }   // ma swoje zwykłe okno - sama listwa, bez przestawiania
-            if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
+            if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; pion = czekaPion; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
             Teraz = h; if (!Postaw(h)) { if (Duze(h)) Obok(h); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
             NadKregi(h); Zmiana?.Invoke();
         }
 
-        // para obok siebie: następny otwarty program stanie po prawej
+        // para: następny otwarty program stanie po prawej albo - w pionie - pod spodem (wybór przy „Obok”, właściciel 2026-12-23)
+        bool pion, czekaPion;
         internal bool Para => lewe != IntPtr.Zero && prawe != IntPtr.Zero && IsWindowVisible(lewe) && IsWindowVisible(prawe);
         internal bool WParze(IntPtr h) => Para && (h == lewe || h == prawe);
-        internal void CzekajNaDrugi() { if (Teraz != IntPtr.Zero) czeka = Teraz; }
+        internal void CzekajNaDrugi(bool wPionie) { if (Teraz == IntPtr.Zero) return; czeka = Teraz; czekaPion = wPionie; }
         internal bool Czeka => czeka != IntPtr.Zero;
         internal void NieCzekajNaDrugi() => czeka = IntPtr.Zero;
         // z pary zostaje drugi program; zero = nie było pary
@@ -171,7 +172,7 @@ namespace VelivoOrbit
         internal void Sam() { lewe = prawe = IntPtr.Zero; if (Teraz != IntPtr.Zero) Postaw(Teraz); Zmiana?.Invoke(); }
 
         // miejsce na oprawę: 12 po bokach, 46 u góry na tytuł (zasłania też pasek tytułu Windows), 8 nad listwą
-        internal Prostokat Pole(IntPtr h) { int P(double x) => (int)Math.Round(x * skala); var e = Ekran(); e.B -= listwa + P(8); e.T += P(46); e.L += P(12); e.R -= P(12); if (!WParze(h)) return e; int s = e.L + e.W / 2; if (h == lewe) e.R = s - P(6); else e.L = s + P(6); return e; }
+        internal Prostokat Pole(IntPtr h) { int P(double x) => (int)Math.Round(x * skala); var e = Ekran(); e.B -= listwa + P(8); e.T += P(46); e.L += P(12); e.R -= P(12); if (!WParze(h)) return e; if (pion) { int g = e.T + (e.H - P(46)) / 2; if (h == lewe) e.B = g; else e.T = g + P(46); return e; } int s = e.L + e.W / 2; if (h == lewe) e.R = s - P(6); else e.L = s + P(6); return e; }
         internal IEnumerable<IntPtr> Widoczne => Teraz == IntPtr.Zero ? new IntPtr[0] : WParze(Teraz) ? new[] { lewe, prawe } : new[] { Teraz };
 
         // pytanie programu na wierzchu (okno z właścicielem albo bez rozciąganej ramki): jego treść bez paska Windows - dostaje małą oprawę

@@ -45,6 +45,7 @@ namespace VelivoOrbit
             try { if (i == null && ((int)File.GetAttributes(p) & 0x401000) == 0) i = Okno.Zdjecie(p, 320); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is ArgumentException || ex is InvalidOperationException || ex is COMException || ex is OverflowException) { }   // plik tylko w chmurze - nie ściągamy; uszkodzony - zwykła ikona
             if (i != null && Math.Max(i.Width, i.Height) >= 96) _miniatury.Add(i, null); return i;   // drobny obrazek (ikonka) zostaje mały i ostry
         }
+        internal static bool JestZdjeciem(string rozszerzenie) => Array.IndexOf(_zdjecia, rozszerzenie) >= 0;
         static readonly string[] _zdjecia = { ".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif" };
 
         static ImageSource Duza(string s, int px = Px, int co = 4)

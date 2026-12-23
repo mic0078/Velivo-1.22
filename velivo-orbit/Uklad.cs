@@ -12,6 +12,7 @@ namespace VelivoOrbit
     {
         public Dictionary<string, string> Miejsca { get; set; } = new Dictionary<string, string>();   // rzecz -> krąg wybrany ręcznie
         public List<string> Przypiete { get; set; } = new List<string>();   // położone w środku przez użytkownika (idą pierwsze)
+        public Dictionary<string, int> Stoi { get; set; } = new Dictionary<string, int>();   // przypięte w środku: rzecz -> które miejsce zajmuje zawsze
         public List<string> Zdjete { get; set; } = new List<string>();      // są na pulpicie Windows, ale użytkownik zdjął je ze środka
         public Dictionary<string, string> Nazwy { get; set; } = new Dictionary<string, string>();   // krąg -> nazwa nadana przez użytkownika; własne kręgi mają identyfikator „w:…”
         public List<string> Kolejnosc { get; set; } = new List<string>();
@@ -54,7 +55,7 @@ namespace VelivoOrbit
         internal static Uklad Wczytaj()
         {
             if (!File.Exists(Plik)) return new Uklad();
-            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); return u; } }
+            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Stoi = u.Stoi ?? new Dictionary<string, int>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); return u; } }
             catch (Exception ex) { Dziennik.Blad(ex, "uklad.json"); try { File.Copy(Plik, Plik + ".zly", true); } catch (IOException) { } }
             return new Uklad();
         }
@@ -81,12 +82,27 @@ namespace VelivoOrbit
         internal void UsunKrag(string k) { Nazwy.Remove(k); Kolejnosc.Remove(k); Ukryte.Remove(k); foreach (var r in Miejsca.Where(x => x.Value == k).Select(x => x.Key).ToList()) Miejsca.Remove(r); }
 
         internal void Zamien(IEnumerable<Rzecz> l, string a, string b, bool glowny) { if (!glowny) { int x = KolejKolek.IndexOf(a), y = KolejKolek.IndexOf(b); if (x >= 0 && y >= 0) { KolejKolek[x] = b; KolejKolek[y] = a; } return; } var k = Kregi(l); int i = k.IndexOf(a), j = k.IndexOf(b); if (i < 0 || j < 0) return; k[i] = b; k[j] = a; Kolejnosc = k.Concat(Ukryte).ToList(); }
-        // kolejność na środku zostaje taka, jaką widać, zmieniają się tylko te dwie rzeczy
-        internal void ZamienSrodek(IEnumerable<Rzecz> l, Rzecz a, Rzecz b) { var k = Srodkowe(l).Select(r => r.Id).ToList(); int i = k.IndexOf(a.Id), j = k.IndexOf(b.Id); if (i < 0 || j < 0) return; k[i] = b.Id; k[j] = a.Id; Przypiete = k.Concat(Przypiete.Where(x => !k.Contains(x))).ToList(); }
         internal string Miejsce(Rzecz r) => Miejsca.TryGetValue(r.Id, out var m) ? m : r.Dom;
         internal bool Srodek(Rzecz r) => !Usuniete.Contains(r.Id) && (Przypiete.Contains(r.Id) || r.Pulpit && !Zdjete.Contains(r.Id));
         internal void Poloz(Rzecz r) { Zdjete.Remove(r.Id); if (!Przypiete.Contains(r.Id)) Przypiete.Insert(0, r.Id); }   // nowe na początek - od razu je widać
-        internal void Zdejmij(Rzecz r) { Przypiete.Remove(r.Id); if (r.Pulpit && !Zdjete.Contains(r.Id)) Zdjete.Add(r.Id); }
+        internal void Zdejmij(Rzecz r) { Stoi.Remove(r.Id); Przypiete.Remove(r.Id); if (r.Pulpit && !Zdjete.Contains(r.Id)) Zdjete.Add(r.Id); }
         internal IEnumerable<Rzecz> Srodkowe(IEnumerable<Rzecz> l) => l.Where(Srodek).OrderBy(r => { int i = Przypiete.IndexOf(r.Id); return i < 0 ? int.MaxValue : i; }).ThenByDescending(r => r.Ile).ThenByDescending(r => r.Ostatnio);
+        // co widać w środku: przypięte zawsze na swoich miejscach, reszta po kolei w wolnych; „Pokaż więcej” (od) przewija tylko resztę
+        internal List<Rzecz> NaSrodku(IEnumerable<Rzecz> l, int na, int od)
+        {
+            var s = Srodkowe(l).ToList(); var w = new Rzecz[Math.Min(na, s.Count)];
+            foreach (var r in s.Where(r => Stoi.ContainsKey(r.Id)).OrderBy(r => Stoi[r.Id]).ToList())
+            {
+                int i = Math.Max(0, Math.Min(Stoi[r.Id], w.Length - 1)); while (i >= 0 && w[i] != null) i--; if (i < 0) i = Array.IndexOf(w, null); if (i < 0) break; w[i] = r; s.Remove(r);   // mniejsze okno ma mniej miejsc - najbliższe wolne
+            }
+            for (int i = 0, k = 0; i < w.Length; i++) if (w[i] == null) w[i] = s[(od + k++) % s.Count]; return w.ToList();
+        }
+        internal int Ruchome(IEnumerable<Rzecz> l) => Srodkowe(l).Count(r => !Stoi.ContainsKey(r.Id));
+        // zamiana na tym, co widać: dokładnie te dwie rzeczy, przypięte pamiętają nowe miejsce
+        internal void ZamienWidoczne(List<Rzecz> widac, Rzecz a, Rzecz b)
+        {
+            var k = widac.Select(r => r.Id).ToList(); int i = k.IndexOf(a.Id), j = k.IndexOf(b.Id); if (i < 0 || j < 0) return; k[i] = b.Id; k[j] = a.Id;
+            foreach (var x in new[] { i, j }) if (Stoi.ContainsKey(k[x])) Stoi[k[x]] = x; Przypiete = k.Concat(Przypiete.Where(x => !k.Contains(x))).ToList();
+        }
     }
 }

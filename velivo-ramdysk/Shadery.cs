@@ -67,10 +67,13 @@ namespace VelivoRamDysk
                 // dawnego miejsca już nie ma, a jego dysk jest (np. RAM po restarcie, folder skasowany ręcznie): nie ma czego przenosić. Gdy brakuje całego dysku, wpis czeka na jego podłączenie
                 foreach (var k in doScalenia.Where(x => !Directory.Exists(x.Value) && Directory.Exists(Path.GetPathRoot(x.Value))).Select(x => x.Key).ToList()) { doScalenia.Remove(k); zmiana = true; }
                 if (zmiana) Zapisz();
-                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
-                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && doScalenia.TryGetValue(x.Sciezka, out var z) && Directory.Exists(z)))
+                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); bool ok = Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; if (!ok) { Niedokonczone(c); continue; } FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
+                // pamięć wróciła w miejsce, z którego miała jeszcze przejść reszta: to już ten sam folder, więc nie wolno go sprzątać
+                foreach (var c in l.Where(x => x.Cel != null && doScalenia.TryGetValue(x.Sciezka, out var z) && z.TrimEnd('\\').Equals(x.Cel.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) { doScalenia.Remove(c.Sciezka); Zapisz(); }
+                foreach (var c in l.Where(x => !x.BrakCelu && doScalenia.TryGetValue(x.Sciezka, out var z) && Directory.Exists(z)))
                 {
-                    var z = doScalenia[c.Sciezka]; Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); Scal(z, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break;   // dysk odłączony w trakcie: dawna zawartość zostaje, dokończę następnym razem
+                    var z = doScalenia[c.Sciezka]; Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); bool ok = Scal(z, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break;   // dysk odłączony w trakcie: dawna zawartość zostaje, dokończę następnym razem
+                    if (!ok) { Niedokonczone(c); continue; }
                     Sprzatnij(z); doScalenia.Remove(c.Sciezka); Zapisz(); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze);
                 }
                 if (rozmiary) foreach (var c in l) { long s = 0; if (!c.BrakCelu) FileX.Walk(c.Sciezka, -1, f => { try { s += f.Length; } catch (IOException) { } }, null); c.Rozmiar = s; } else foreach (var c in l) c.Rozmiar = Lista.FirstOrDefault(x => x.Sciezka == c.Sciezka)?.Rozmiar ?? 0;
@@ -91,20 +94,28 @@ namespace VelivoRamDysk
         // czy pamięć leży już w wybranym folderze
         internal bool NaMiejscu(Cache c) => c.Przeniesiony && (Folder == null || c.Cel != null && c.Cel.StartsWith(Folder.TrimEnd('\\') + Nasz, StringComparison.OrdinalIgnoreCase));
 
-        // pliki o tej samej nazwie (dane + spis) i całe podfoldery to jedna całość: przenoszone razem albo wcale, nigdy na wierzch nowszych
-        static void Scal(string z, string doo)
+        // para plików i cały podfolder to jedna całość: przenoszone razem albo wcale, nigdy na wierzch nowszych. true = w nowym miejscu jest już wszystko, więc dawny folder może zniknąć;
+        // false = coś zajęte albo nie do odczytania: dawny folder zostaje w całości, reszta przejdzie następnym razem
+        internal static bool Scal(string z, string doo)
         {
-            foreach (var d in FileX.SafeDirs(z)) { var c = Path.Combine(doo, Path.GetFileName(d)); if (Directory.Exists(c)) continue; var t = c + ".velivo-tmp"; FileX.DeleteTree(t); if (KopiujFolder(d, t)) Directory.Move(t, c); else FileX.DeleteTree(t); }
-            foreach (var g in FileX.SafeFiles(z).GroupBy(x => Path.GetFileNameWithoutExtension(x), StringComparer.OrdinalIgnoreCase))
+            string[] foldery, pliki; try { foldery = Directory.GetDirectories(z); pliki = Directory.GetFiles(z); } catch (Exception) { return false; }   // „nie widzę plików” to nie to samo co „nie ma plików”
+            bool calosc = true; foreach (var d in foldery) { var c = Path.Combine(doo, Path.GetFileName(d)); if (Directory.Exists(c)) continue; var t = c + ".velivo-tmp"; FileX.DeleteTree(t); if (!KopiujFolder(d, t) || !Przenies(() => Directory.Move(t, c))) { FileX.DeleteTree(t); calosc = false; } }
+            foreach (var g in pliki.GroupBy(Para, StringComparer.OrdinalIgnoreCase))
             {
-                var cele = g.Select(x => Path.Combine(doo, Path.GetFileName(x))).ToList(); if (cele.Any(File.Exists)) continue; bool ok = true;
-                foreach (var x in g) ok &= Kopiuj(x, Path.Combine(doo, Path.GetFileName(x)) + ".velivo-tmp");
-                foreach (var c in cele) try { if (ok) File.Move(c + ".velivo-tmp", c); else File.Delete(c + ".velivo-tmp"); } catch (IOException) { }
+                var cele = g.Select(x => Path.Combine(doo, Path.GetFileName(x))).ToList(); if (cele.Any(File.Exists)) continue; bool ok = g.All(x => Kopiuj(x, Path.Combine(doo, Path.GetFileName(x)) + ".velivo-tmp"));
+                var gotowe = new List<string>(); if (ok) foreach (var c in cele) { if (!Przenies(() => File.Move(c + ".velivo-tmp", c))) { ok = false; break; } gotowe.Add(c); }
+                if (ok) continue; calosc = false; foreach (var c in gotowe.Concat(cele.Select(x => x + ".velivo-tmp"))) try { File.Delete(c); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
             }
+            return calosc;
         }
-        static bool KopiujFolder(string z, string doo) { Directory.CreateDirectory(doo); return FileX.SafeFiles(z).All(f => Kopiuj(f, Path.Combine(doo, Path.GetFileName(f)))) && FileX.SafeDirs(z).All(d => KopiujFolder(d, Path.Combine(doo, Path.GetFileName(d)))); }
-        // plik otwarty przez sterownik nie jest kopiowany (mógłby być niepełny) - gra zbuduje go od nowa
+        // NVIDIA: 0002a9dbe05356e1.nvph i 7c2aa9dbe05356e1.nvph to para, różnią się tylko czterema pierwszymi znakami (zmierzone u właściciela 2026-12-23); pozostałe pary mają tę samą nazwę i różne rozszerzenia
+        internal static string Para(string plik) { var n = Path.GetFileNameWithoutExtension(plik); return n.Length == 16 && Path.GetExtension(plik).Equals(".nvph", StringComparison.OrdinalIgnoreCase) ? n.Substring(4) : n; }
+        static bool Przenies(Action a) { try { a(); return true; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; } }
+        static bool KopiujFolder(string z, string doo) { try { Directory.CreateDirectory(doo); return Directory.GetFiles(z).All(f => Kopiuj(f, Path.Combine(doo, Path.GetFileName(f)))) && Directory.GetDirectories(z).All(d => KopiujFolder(d, Path.Combine(doo, Path.GetFileName(d)))); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; } }
+        // plik otwarty przez sterownik nie jest kopiowany, bo mógłby być niepełny
         static bool Kopiuj(string z, string doo) { try { using (var a = new FileStream(z, FileMode.Open, FileAccess.Read, FileShare.Read)) using (var b = new FileStream(doo, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20)) a.CopyTo(b, 1 << 20); return true; } catch (Exception) { return false; } }
+        readonly HashSet<string> niedokonczone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Niedokonczone(Cache c) { if (niedokonczone.Add(c.Sciezka)) Log(Tr("Część shaderów jest teraz zajęta, więc dawny folder zostaje. Dokończę przy następnym otwarciu programu: ") + c.Nazwa, Waga.Uwaga); }
 
         // czy folder się nadaje; null = tak
         internal static string Sprawdzony(string f, string ramdysk, IEnumerable<Cache> l)
@@ -123,14 +134,14 @@ namespace VelivoRamDysk
             {
                 var b = Sprawdzony(Folder, ramdysk, co); if (b != null) return b; long ile = co.Sum(c => c.Rozmiar); if (new DriveInfo(Folder.Substring(0, 1)).AvailableFreeSpace < ile + (1L << 30)) return Tr("Na wybranym dysku jest za mało miejsca. Potrzeba: ") + K.Mb(ile + (1L << 30));
                 var wiersze = new List<string>(); var nowe = new Dictionary<string, string[]>();
-                foreach (var c in co) { var cel = Path.Combine(Folder, "Velivo Shadery", c.Folder); Directory.CreateDirectory(cel); if (!c.Przeniesiony && Directory.Exists(c.Stare)) FileX.DeleteTree(c.Stare); if (c.Przeniesiony && c.Cel == null) return Tr("Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ") + c.Nazwa; var stare = c.Przeniesiony ? c.Cel : ""; nowe[c.Sciezka] = new[] { cel, stare }; wiersze.Add(c.Sciezka + "|" + cel + "|" + (c.Niski ? "1" : "0") + "|" + stare); }
+                foreach (var c in co) { var cel = Path.Combine(Folder, "Velivo Shadery", c.Folder); if (!c.Przeniesiony && Directory.Exists(c.Stare) && Scal(c.Stare, c.Sciezka)) FileX.DeleteTree(c.Stare); if (Directory.Exists(c.Stare) || doScalenia.TryGetValue(c.Sciezka, out var reszta) && Directory.Exists(reszta) && !(c.Przeniesiony && c.Cel != null && c.Cel.TrimEnd('\\').Equals(reszta.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) return Tr("Część shaderów z poprzednich przenosin jest jeszcze zajęta. Uruchom komputer ponownie, otwórz program i spróbuj jeszcze raz: ") + c.Nazwa; Directory.CreateDirectory(cel); if (c.Przeniesiony && c.Cel == null) return Tr("Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ") + c.Nazwa; var stare = c.Przeniesiony ? c.Cel : ""; nowe[c.Sciezka] = new[] { cel, stare }; wiersze.Add(c.Sciezka + "|" + cel + "|" + (c.Niski ? "1" : "0") + "|" + stare); }
                 var plik = Path.Combine(Ram.Dane, "shadery-plan.txt"); File.WriteAllLines(plik, wiersze, Encoding.UTF8);
                 b = Ram.JakoAdmin("--shadery-plan \"" + plik + "\""); File.Delete(plik); if (b != null) return b;
                 plan.Clear(); foreach (var x in nowe) plan[x.Key] = x.Value; planOd = DateTime.UtcNow; Zapisz(); Log(Tr("Shadery czekają na ponowne uruchomienie komputera: ") + string.Join(", ", co.Select(c => c.Nazwa)), Waga.Dobrze); return null;
             }
         }
         internal string Anuluj() { lock (zamek) { var b = Ram.JakoAdmin("--shadery-anuluj"); if (b != null) return b; plan.Clear(); Zapisz(); Log(Tr("Przenoszenie shaderów anulowane"), Waga.Info); return null; } }
-        // powrót od razu, bez ponownego uruchamiania: znika samo przekierowanie, pliki otwarte przez sterownik zostają w dawnym folderze docelowym
+        // powrót od razu, bez ponownego uruchamiania: znika samo przekierowanie, pliki otwarte przez sterownik zostają w folderze docelowym i wracają następnym razem
         internal string Przywroc(Cache c)
         {
             lock (zamek)
@@ -138,7 +149,7 @@ namespace VelivoRamDysk
                 if (c.Cel == null) return Tr("Nie wiem, dokąd prowadzi przekierowanie, więc go nie ruszam: ") + c.Nazwa;
                 if (new DriveInfo(c.Sciezka.Substring(0, 1)).AvailableFreeSpace < c.Rozmiar + (1L << 30)) return Tr("Na dysku ") + c.Sciezka.Substring(0, 2) + Tr(" jest za mało miejsca. Potrzeba: ") + K.Mb(c.Rozmiar + (1L << 30));
                 Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; ekran.Odswiez();
-                try { if (!FileX.IsReparse(c.Sciezka) || !FileX.RemoveLink(c.Sciezka)) return Tr("Windows nie pozwolił usunąć przekierowania: ") + c.Nazwa; Directory.CreateDirectory(c.Sciezka); if (Directory.Exists(c.Cel)) { Scal(c.Cel, c.Sciezka); Sprzatnij(c.Cel); }
+                try { if (!FileX.IsReparse(c.Sciezka) || !FileX.RemoveLink(c.Sciezka)) return Tr("Windows nie pozwolił usunąć przekierowania: ") + c.Nazwa; Directory.CreateDirectory(c.Sciezka); if (Directory.Exists(c.Cel)) { if (Scal(c.Cel, c.Sciezka)) Sprzatnij(c.Cel); else { doScalenia[c.Sciezka] = c.Cel; Zapisz(); Niedokonczone(c); } } if (Directory.Exists(c.Stare) && Scal(c.Stare, c.Sciezka)) FileX.DeleteTree(c.Stare);
                     Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Dobrze); return null; }
                 finally { Praca = null; }
             }

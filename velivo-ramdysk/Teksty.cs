@@ -143,6 +143,8 @@ namespace Velivo
             { "Shadery przeniesione: ", "Shaders moved: " },
             { "Windows nie przeniósł shaderów, zostały na miejscu: ", "Windows did not move the shaders, they stayed in place: " },
             { "Przenoszę zawartość: ", "Moving contents: " },
+            { "Część shaderów jest teraz zajęta, więc dawny folder zostaje. Dokończę przy następnym otwarciu programu: ", "Some shaders are in use, so the old folder stays. The rest will be moved next time you open the app: " },
+            { "Część shaderów z poprzednich przenosin jest jeszcze zajęta. Uruchom komputer ponownie, otwórz program i spróbuj jeszcze raz: ", "Some shaders from the previous move are still in use. Restart the computer, open the app and try again: " },
             { "Zawartość na nowym miejscu: ", "Contents in the new location: " },
             { "Wybierz folder na dysku tego komputera.", "Choose a folder on a drive in this computer." },
             { "Dysk w RAM czyści się po wyłączeniu komputera i gry budowałyby shadery od nowa. Wybierz zwykły dysk.", "The RAM disk is cleared when the computer is turned off and games would rebuild shaders every time. Choose a regular drive." },

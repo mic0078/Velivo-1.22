@@ -23,6 +23,8 @@ namespace VelivoOrbit
         public int Powitanie { get; set; }   // 0 planety, 1 wschód, 2 dźwięk, 3 bez
         public int Efekt { get; set; } = VelivoOrbit.Efekt.Iskra;   // co dzieje się dookoła planety pod kursorem
         public int Zminimalizowane { get; set; }   // 0 satelity, 1 stacja kosmiczna, 2 między planetami
+        public int Foldery { get; set; }   // wygląd folderów: 0 teczka na orbicie, 1 planeta w teczce, 2 kula-teczka
+        public int Kosz { get; set; } = 1;   // wygląd kosza: 0 czarna dziura, 1 kosz na orbicie, 2 kosz z czarną dziurą
         public int Dzwieki { get; set; } = 2;   // 0 wyłączone, 1 cicho, 2 średnio, 3 głośno
         public Dictionary<string, string> Wlasne { get; set; } = new Dictionary<string, string>();   // własne skróty: ścieżka pliku albo folderu -> nazwa; oryginał zostaje tam, gdzie leży
         public List<string> Skroty { get; set; } = new List<string>();   // programy dołożone do „Moich skrótów”; zostają też w swoim miejscu

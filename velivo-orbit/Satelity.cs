@@ -23,6 +23,13 @@ namespace VelivoOrbit
         internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteTutaj(); UaktualnijZywe(); return l.Where(x => naZywo.Contains(x.h) || Win.Zwiniete(x.h)).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
         string SpisZ(List<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h + (naZywo.Contains(x.h) ? "*" : "")));
 
+        // program, który krąży teraz na orbicie, nie powtarza się na dolnym pasku (właściciel 2026-12-23). Na planetach i pod programem orbity nie widać, więc tam pasek go pokazuje; ulubione na pasku zostają zawsze
+        HashSet<IntPtr> orbita = new HashSet<IntPtr>(); internal bool NaOrbicie(IntPtr h) => orbita.Contains(h);
+        void PasekBezOrbity()
+        {
+            var n = new HashSet<IntPtr>(w.T != Typ.Srodek ? new IntPtr[0] : stacja != null ? Zwiniete().Select(x => x.h) : pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).Select(k => k.H)); if (n.SetEquals(orbita)) return; orbita = n; dolny.Odswiez();
+        }
+
         // ---------- ostatni obraz programu ----------
         void PamietajOkna(bool program)
         {
@@ -42,7 +49,7 @@ namespace VelivoOrbit
         {
             if (w.T != Typ.Srodek || tarczaZ == null) { OdswiezZywe(); return; } var l = Zwiniete(); var n = SpisZ(l) + "#" + U.Zminimalizowane; if (!odNowa && n == zwiniete) return; bool nowe = n != zwiniete; zwiniete = n;
             SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) { OdswiezZywe(); return; }
-            if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); return; }
+            if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); OdswiezZywe(); return; }
             bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d = 0; int filmy = 0; var zajete = new List<(Point p, double r)>();
             if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (Anim && nowe) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
             var p = l.Count == 0 ? new List<Point>() : Wolne2(l.Count); if (p.Count == 0) { OdswiezZywe(); return; }   // bardzo wąskie okno: zostają na pasku i w „Otwarte”

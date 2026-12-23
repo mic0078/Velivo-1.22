@@ -63,7 +63,7 @@ namespace VelivoOrbit
         {
             _podpis = nazwa; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
             pismo = Miesci(nazwa, pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; t.MaxHeight = pismo * 1.22 * wiersze + 1; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
-            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i)) Obraz(i); return this;
+            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
         }
         // samo koło z ikoną, bez podpisu (listwa)
         internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _podpis = null; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; Content = _obraz; if (i != null) Obraz(i); else Litera(nazwa); System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
@@ -75,7 +75,7 @@ namespace VelivoOrbit
             if (ReferenceEquals(i, _film)) return; if (_film != null) { _film = null; if (_plaskie1) { _obraz.Children.Clear(); foreach (var x in (UIElement[])_przedFilmem) _obraz.Children.Add(x); } else Content = _przedFilmem; _przedFilmem = null; if (_ikonaPotem != null) { var p = _ikonaPotem; _ikonaPotem = null; Obraz(p); } }
             if (i == null || _obraz == null) return; if (_plaskie1) { var l = new UIElement[_obraz.Children.Count]; _obraz.Children.CopyTo(l, 0); _przedFilmem = l; } else _przedFilmem = Content; Zdjecie(i); _film = i;
         }
-        internal void Obraz(ImageSource i) { if (_film != null) { _ikonaPotem = i; return; } if (Ikony.Miniatura(i)) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
+        internal void Obraz(ImageSource i) { if (_film != null) { _ikonaPotem = i; return; } var jak = WygladFolderow.Jak(i); if (Ikony.Miniatura(i) || jak == WygladFolderow.Uklad.Pelny) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; if (jak == WygladFolderow.Uklad.Szeroki && _podpis != null) o.Margin = new Thickness(-_io * 0.32, -_io * 0.06, -_io * 0.32, 0); RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
         // chorągiewka jak na Księżycu: ta rzecz jest przypięta i nie zmienia miejsca
         void Flaga() { if (Stoi) _obraz.Children.Add(new Image { Source = Rysunek("przypiete"), Width = _io * 0.44, Height = _io * 0.44, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -_io * 0.2, -_io * 0.26, 0), IsHitTestVisible = false }); }
         // zdjęcie wypełnia całą kulę, nazwa na pasku u dołu (jak podgląd otwartych programów); w płaskim kółku - na miejscu ikony
@@ -83,7 +83,7 @@ namespace VelivoOrbit
         {
             double b = _plaskie1 ? _io : D - 4; var g = _plaskie1 ? _obraz : new Grid { Width = b, Height = b }; g.Children.Clear(); var z = new ImageBrush(i) { Stretch = Stretch.UniformToFill }; RenderOptions.SetBitmapScalingMode(z, BitmapScalingMode.HighQuality); g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = z }); if (_plaskie1) { Flaga(); return; }
             foreach (var s in new[] { "KulaBrzeg", "KulaOdbicie" }) { var e = new System.Windows.Shapes.Ellipse { IsHitTestVisible = false }; e.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, s); g.Children.Add(e); }
-            if (!string.IsNullOrEmpty(_podpis)) { double p = Math.Max(12, D * 0.078), szer = D * 0.66; var t = T(DwaWiersze(_podpis, (int)(szer / (p * 0.57))), p); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = szer; t.LineHeight = p * 1.18; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = TloDymka, Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.1), Child = t }); }
+            if (!string.IsNullOrEmpty(_podpis)) { bool teczka = WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny; double p = Math.Max(12, D * (teczka ? 0.09 : 0.078)), szer = D * (teczka ? 0.8 : 0.66); var t = T(DwaWiersze(_podpis, (int)(szer / (p * 0.57))), p); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = szer; t.LineHeight = p * 1.18; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = teczka ? null : TloDymka, Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.1), Child = t }); if (teczka) { t.Foreground = Brushes.White; t.TextAlignment = TextAlignment.Center; } }
             Content = g;
         }
         // długa nazwa pliku: dwa wiersze łamane przy kresce albo odstępie; za długa traci środek, nie koniec (zrzut-…-3.png)
@@ -121,7 +121,7 @@ namespace VelivoOrbit
         // rysunek miejsca z Rysunki.cs
         internal static ImageSource Rysunek(string m)
         {
-            if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) return null; var g = new DrawingGroup();
+            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) return null; var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(82, 125, 236, 210))));
             foreach (var w in l)
             {

@@ -116,7 +116,7 @@ namespace VelivoOrbit
         // kule, które w tej chwili pokazują film; reszta czasu wątek śpi
         void OdswiezZywe()
         {
-            UaktualnijZywe(); var l = new HashSet<IntPtr>(); foreach (var k in pole.Children.OfType<Kolo>())
+            UaktualnijZywe(); PasekBezOrbity(); var l = new HashSet<IntPtr>(); foreach (var k in pole.Children.OfType<Kolo>())
             {
                 if (k.H == IntPtr.Zero && k.R == null) continue; var h = naZywo.Count == 0 ? IntPtr.Zero : k.H != IntPtr.Zero ? naZywo.Contains(k.H) ? k.H : IntPtr.Zero : Dziala(k.R) ? dziala[k.R.Cel].FirstOrDefault(naZywo.Contains) : IntPtr.Zero;
                 WriteableBitmap o = null; if (h != IntPtr.Zero && !zyweObrazy.TryGetValue(h, out o)) continue; if (k.R != null) k.Film(o); if (o == null || k.H != IntPtr.Zero && k.Podglad == null && w.T != Typ.Otwarte) continue; if (k.H != IntPtr.Zero && w.T == Typ.Otwarte) Naloz(k, o); l.Add(h);

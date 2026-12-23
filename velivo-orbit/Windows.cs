@@ -112,10 +112,11 @@ namespace VelivoOrbit
         }
 
         // do kosza Windows - zawsze do odzyskania; null = zrobione
-        internal static string DoKosza(string s)
+        internal static string DoKosza(string s) => Usun(s, true);
+        internal static string Usun(string s, bool doKosza)
         {
-            var o = new Operacja { Co = 3, Skad = s + "\0", Fl = 0x40 | 0x10 | 0x400 | 0x4 };   // z koszem, bez okien Windows (pytanie zadaje Velivo)
-            int k = SHFileOperation(ref o); return k == 0 && !o.Przerwano ? null : Tr("Windows nie pozwolił przenieść tego do kosza");
+            var o = new Operacja { Co = 3, Skad = s + "\0", Fl = (ushort)((doKosza ? 0x40 : 0) | 0x10 | 0x400 | 0x4) };   // bez okien Windows (pytanie zadaje Velivo)
+            int k = SHFileOperation(ref o); return k == 0 && !o.Przerwano ? null : Tr(doKosza ? "Windows nie pozwolił przenieść tego do kosza" : "Windows nie pozwolił tego usunąć");
         }
     }
 }

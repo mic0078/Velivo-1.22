@@ -1,5 +1,3 @@
-(przygotowane do wysyłki po testach właściciela)
-
 ==== POLISH (Poland) ====
 
 [Short description]
@@ -42,7 +40,7 @@ PROSTO I UCZCIWIE
 • Nic nie dzieje się bez Twojej zgody.
 • Bez konta, bez chmury, bez reklam, bez zbierania danych.
 
-Warto wiedzieć: przeniesienie shaderów zwalnia miejsce na dysku systemowym, ale nie zwiększa liczby klatek. Wymaga jednej zgody administratora i ponownego uruchomienia komputera. Kopia zapisów chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Dysk w pamięci RAM tworzy osobny program, np. bezpłatny AIM Toolkit; nie jest częścią tej aplikacji.
+Warto wiedzieć: przeniesienie shaderów zwalnia miejsce na dysku systemowym, ale nie zwiększa liczby klatek. Wymaga jednej zgody administratora i ponownego uruchomienia komputera. Kopia zapisów chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Dysk w pamięci RAM tworzy osobny program, np. bezpłatny AIM Toolkit; nie jest częścią tej aplikacji. Zanim odinstalujesz program, wyłącz w nim część RAM-dysk, wtedy przeglądarki i pliki tymczasowe wrócą na swoje miejsce.
 
 Język: polski i angielski, wybierany sam według języka Windows.
 
@@ -120,7 +118,7 @@ SIMPLE AND HONEST
 • Nothing happens without your consent.
 • No account, no cloud, no ads, no data collection.
 
-Good to know: moving shaders frees space on the system drive but does not raise your frame rate. It needs administrator approval once and a restart. Save backups protect you from a dead drive or a reinstall only if they are on a different drive than Windows. A RAM disk is created by a separate program, such as the free AIM Toolkit; it is not part of this app.
+Good to know: moving shaders frees space on the system drive but does not raise your frame rate. It needs administrator approval once and a restart. Save backups protect you from a dead drive or a reinstall only if they are on a different drive than Windows. A RAM disk is created by a separate program, such as the free AIM Toolkit; it is not part of this app. Before you uninstall the app, turn off its RAM disk part, so browser cache and temporary files return to their usual place.
 
 Language: English and Polish, chosen automatically from your Windows language.
 
@@ -154,3 +152,16 @@ move shaders
 game save backup
 gamepad to mouse
 free disk space
+
+
+==== Submission options → Notes for certification ====
+Velivo Gaming Machine is a desktop (WPF, .NET Framework 4.8) app for PC gamers: it backs up and restores saved games and folders chosen by the user, moves the shader cache to another drive, and maps an Xbox-compatible gamepad to mouse and keyboard in games chosen by the user. No account, no network connection of its own. Nothing is copied, moved or changed until the user selects it.
+runFullTrust: classic desktop app.
+unvirtualizedResources (file system and registry write virtualization disabled): needed for the core functions.
+1. Restoring a save means writing it back to the game's own folder in %APPDATA%, %LOCALAPPDATA% or LocalLow. With virtualization on, the files would land in this package's private storage, the game would not see them, and the user would lose progress while the app reports success.
+2. Moving shaders replaces the cache folder of the graphics driver in %LOCALAPPDATA% / LocalLow with a directory junction to the folder chosen by the user. Virtualized, the driver and the games would never see it.
+3. If the user has a RAM disk and turns the option on, the app sets the user's TEMP/TMP location (HKCU\Environment). Turning the option off or closing the app restores the previous value.
+Administrator prompt: shown only when the user clicks "Move at next restart" (Shaders tab). The graphics driver keeps the cache open while Windows runs, so a one-time scheduled task renames the folder during the next restart and then deletes itself. The app itself always runs without administrator rights.
+Drivers: none included and none installed. The "RAM disk" tab stays inactive when the PC has no RAM disk.
+Testing: start the app, choose the backup folder, select the found games and confirm. To test without games, create the folder %USERPROFILE%\Saved Games\Test Game with any file, select it in the list, change the file and see the new backup; delete the file and use "Whole game" to restore it. The Controller tab needs an Xbox-compatible gamepad; without one it only shows its settings.
+Privacy policy: text in polityka-prywatnosci.txt.

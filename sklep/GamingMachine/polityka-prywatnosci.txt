@@ -1,0 +1,54 @@
+==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
+
+Privacy Policy – Velivo Gaming Machine
+Publisher: Velivo Labs - MichAel
+Effective date: 23 December 2026
+
+1. Summary
+Velivo Gaming Machine does not collect, sell, rent or share any personal information. There is no account, no Velivo cloud, no advertising, no analytics and no tracking.
+
+2. Information the app processes
+The app reads game saves and the folders you select and copies them to the backup folder you choose. It also moves the shader cache of your graphics driver and games to a folder you choose and, only if you turn it on, the browser cache and temporary files to your RAM disk; it does not read passwords, bookmarks or browsing history. To use a gamepad in the games you choose, the app checks which program is running in the foreground. Backups, settings and the log stay on your own drives.
+
+3. Information shared with third parties
+None. The app does not send your data anywhere. If you choose a folder synchronized by another service (for example OneDrive) as the backup folder, that service's policy applies.
+
+4. Your choices
+You choose what is backed up and can delete any backup in the app. You can put the shaders back and turn off the RAM disk features at any time. Backups stay in your folder after the app is uninstalled; you can delete that folder yourself.
+
+5. Children
+The app does not collect information from anyone, including children.
+
+6. Changes
+If this policy changes, the new version will be published with the app update.
+
+7. Contact
+Through the Velivo project page on GitHub (github.com/mic0078/Velivo-1.22) or the support contact listed in the Microsoft Store.
+
+
+==== POLSKI ====
+
+Polityka prywatności – Velivo Gaming Machine
+Wydawca: Velivo Labs - MichAel
+Obowiązuje od: 23 grudnia 2026
+
+1. W skrócie
+Velivo Gaming Machine nie zbiera, nie sprzedaje i nie udostępnia danych osobowych. Nie ma konta, chmury Velivo, reklam, analityki ani śledzenia.
+
+2. Jakie dane przetwarza program
+Program czyta zapisy gier i wybrane przez Ciebie foldery i kopiuje je do wskazanego folderu kopii. Przenosi też pamięć shaderów sterownika karty i gier do wybranego folderu oraz, tylko gdy to włączysz, pamięć podręczną przeglądarek i pliki tymczasowe na Twój dysk w RAM; nie czyta haseł, zakładek ani historii przeglądania. Żeby pad działał w wybranych grach, program sprawdza, który program jest na pierwszym planie. Kopie, ustawienia i dziennik zostają na Twoich dyskach.
+
+3. Udostępnianie danych innym
+Brak. Program nigdzie nie wysyła Twoich danych. Gdy na kopie wybierzesz folder synchronizowany przez inną usługę (np. OneDrive), obowiązują jej zasady.
+
+4. Twoje wybory
+Sam wybierasz, co jest kopiowane, i możesz usunąć każdą kopię w programie. W każdej chwili przywrócisz shadery na dawne miejsce i wyłączysz część RAM-dysk. Po odinstalowaniu kopie zostają w Twoim folderze; usuniesz go sam.
+
+5. Dzieci
+Program nie zbiera danych od nikogo, także od dzieci.
+
+6. Zmiany
+Nowa wersja polityki zostanie opublikowana razem z aktualizacją programu.
+
+7. Kontakt
+Przez stronę projektu Velivo na GitHubie (github.com/mic0078/Velivo-1.22) albo kontakt pomocy podany w Microsoft Store.

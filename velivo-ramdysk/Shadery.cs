@@ -77,7 +77,12 @@ namespace VelivoRamDysk
         }
 
         // dawne miejsce znika tylko wtedy, gdy założył je ten program; folder założony ręcznie przez użytkownika zostaje
-        static void Sprzatnij(string f) { if (f.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 0) FileX.DeleteTree(f); }
+        // razem z ostatnim folderem znika też pusty „Velivo Shadery”; Directory.Delete bez zawartości nie usunie niczego, co ma w środku choć jeden plik
+        static void Sprzatnij(string f)
+        {
+            if (f.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) <= 0) return; FileX.DeleteTree(f); var g = Path.GetDirectoryName(f.TrimEnd('\\'));
+            try { if ((g + "\\").EndsWith(Nasz, StringComparison.OrdinalIgnoreCase) && Directory.Exists(g)) Directory.Delete(g); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
         // przekierowanie założone przez ten program (nie przez użytkownika ani inny program)
         internal bool Nasze(Cache c) => c.Cel != null && c.Cel.IndexOf(Nasz, StringComparison.OrdinalIgnoreCase) > 0;
         // czy pamięć leży już w wybranym folderze

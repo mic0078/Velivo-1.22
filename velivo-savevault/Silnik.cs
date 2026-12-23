@@ -1713,7 +1713,7 @@ namespace VelivoSaveVault
                 int copied = 0, failed = 0, tooBig = 0;
                 foreach (Src s in sources)
                 {
-                    int przed = copied, bledy = failed; Krok(Tr("Kopiuję zapisy"), ++nr, sources.Count, s.Game);
+                    int przed = copied, bledy = failed; Krok(Tr("Sprawdzam zmiany"), ++nr, sources.Count, s.Game);
                     string root = RootForType(s.Type);
                     string[] exExt = ExFor(s.Type);
                     string destBase = Path.Combine(root, FileX.SanitizeName(s.Game));
@@ -1782,7 +1782,7 @@ namespace VelivoSaveVault
                             try { Directory.CreateDirectory(Path.GetDirectoryName(hp)); File.Copy(dst, hp, true); RotateHistory(histBase, rel); odlozona = true; }
                             catch (Exception ex) { odlozona = false; Log(s.Game + Tr(": nie udało się odłożyć starszej wersji, kopia bez zmian: ") + ex.Message, Waga.Blad); }
                         }
-                        NazwaPliku(f.Name);
+                        Kopiuje(); NazwaPliku(f.Name);
                         if (odlozona && CopySafe(f.FullName, dst))
                         {
                             try { File.SetLastWriteTimeUtc(dst, f.LastWriteTimeUtc); } catch (Exception) { }

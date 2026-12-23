@@ -48,7 +48,7 @@ namespace VelivoSaveVault
         }
 
         // ---------- postęp pracy: okno czyta go samo kilka razy na sekundę, silnik na nie nie czeka ----------
-        internal sealed class Praca { public string Co, Nazwa, Plik; public int Nr, Ile, Plikow; public long Bajtow; public DateTime Od = DateTime.UtcNow; }
+        internal sealed class Praca { public string Rodzaj, Co, Nazwa, Plik; public int Nr, Ile, Plikow; public long Bajtow; public DateTime Od = DateTime.UtcNow; }
         internal volatile Praca Postep; internal readonly System.Collections.Concurrent.ConcurrentQueue<Pozycja> Gotowe = new System.Collections.Concurrent.ConcurrentQueue<Pozycja>();
         const int NajWpisow = 5;   // plików jednej gry w dzienniku - przy pierwszej kopii są ich tysiące, dalej sama liczba
         internal bool Szuka => _discoverRunning;
@@ -59,7 +59,9 @@ namespace VelivoSaveVault
         void Sprawdz() { while (Przerwane && !stop && Started) Thread.Sleep(100); if (stop || !Started) throw new OperationCanceledException(Tr("Zatrzymane")); }
         void KoniecPracy() { Postep = null; Przerwane = false; stop = false; }
         void Przelej(Stream z, Stream d, bool licz) { var buf = new byte[1 << 17]; int n; while ((n = z.Read(buf, 0, buf.Length)) > 0) { Sprawdz(); d.Write(buf, 0, n); if (licz) Bajty(n); } }
-        void Krok(string co, int nr, int ile, string nazwa) { Sprawdz(); var p = Postep; Postep = new Praca { Co = co, Nr = nr, Ile = ile, Nazwa = nazwa, Plikow = p?.Co == co ? p.Plikow : 0, Bajtow = p?.Co == co ? p.Bajtow : 0, Od = p?.Od ?? DateTime.UtcNow }; }
+        void Krok(string co, int nr, int ile, string nazwa) { Sprawdz(); var p = Postep; Postep = new Praca { Rodzaj = co, Co = co, Nr = nr, Ile = ile, Nazwa = nazwa, Plikow = p?.Rodzaj == co ? p.Plikow : 0, Bajtow = p?.Rodzaj == co ? p.Bajtow : 0, Od = p?.Od ?? DateTime.UtcNow }; }
+        // samo porównywanie z kopią to jeszcze nie kopiowanie - napis zmienia się dopiero przy pierwszym zmienionym pliku gry
+        void Kopiuje() { var p = Postep; if (p != null) p.Co = Tr("Kopiuję zapisy"); }
         void NazwaPliku(string n) { Sprawdz(); var p = Postep; if (p != null) p.Plik = n; }
         void PlikGotowy() { var p = Postep; if (p != null) p.Plikow++; }
         void Bajty(long n) { var p = Postep; if (p != null) p.Bajtow += n; }

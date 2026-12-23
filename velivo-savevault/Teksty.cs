@@ -130,6 +130,7 @@ namespace Velivo
             { "Zapisy w grze", "Saves in the game" },
             { "Kopie", "Backups" },
             { "Starsze wersje", "Older versions" },
+            { "Sprawdzam zmiany", "Checking for changes" },
             { "Kopiuję zapisy", "Backing up saves" },
             { "Robię drugą kopię", "Making the second backup" },
             { "Przywracam zapisy", "Restoring saves" },

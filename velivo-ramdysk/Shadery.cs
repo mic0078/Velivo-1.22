@@ -57,7 +57,10 @@ namespace VelivoRamDysk
                 bool poStarcie = plan.Count > 0 && DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64()) > planOd && GetTickCount64() > 180000, zmiana = false; var l = new List<Cache>();
                 foreach (var c in Znane())
                 {
-                    c.Przeniesiony = FileX.IsReparse(c.Sciezka); if (!c.Przeniesiony && !Directory.Exists(c.Sciezka)) { zmiana |= plan.Remove(c.Sciezka); continue; }
+                    c.Przeniesiony = FileX.IsReparse(c.Sciezka);
+                    // Windows zmienił nazwę, a przekierowanie nie powstało (właściciel 2026-12-23, GLCache): folder wraca pod swoją nazwę, inaczej zniknąłby z listy razem z zawartością
+                    if (!c.Przeniesiony && !Directory.Exists(c.Sciezka) && Directory.Exists(c.Stare) && Przenies(() => Directory.Move(c.Stare, c.Sciezka))) Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Uwaga);
+                    if (!c.Przeniesiony && !Directory.Exists(c.Sciezka)) { zmiana |= plan.Remove(c.Sciezka); continue; }
                     if (c.Przeniesiony) { c.Cel = Lacze.Cel(c.Sciezka); c.BrakCelu = !Directory.Exists(c.Sciezka); if (plan.TryGetValue(c.Sciezka, out var cel) && c.Cel != null && c.Cel.Equals(cel[0], StringComparison.OrdinalIgnoreCase)) { plan.Remove(c.Sciezka); if (cel[1] != "") doScalenia[c.Sciezka] = cel[1]; zmiana = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); } }
                     if (poStarcie && plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); }
                     c.Zaplanowany = plan.ContainsKey(c.Sciezka); l.Add(c);
@@ -67,7 +70,7 @@ namespace VelivoRamDysk
                 // dawnego miejsca już nie ma, a jego dysk jest (np. RAM po restarcie, folder skasowany ręcznie): nie ma czego przenosić. Gdy brakuje całego dysku, wpis czeka na jego podłączenie
                 foreach (var k in doScalenia.Where(x => !Directory.Exists(x.Value) && Directory.Exists(Path.GetPathRoot(x.Value))).Select(x => x.Key).ToList()) { doScalenia.Remove(k); zmiana = true; }
                 if (zmiana) Zapisz();
-                foreach (var c in l.Where(x => x.Przeniesiony && !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); bool ok = Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; if (!ok) { Niedokonczone(c); continue; } FileX.DeleteTree(c.Stare); Log(Tr("Zawartość na nowym miejscu: ") + c.Nazwa, Waga.Dobrze); }
+                foreach (var c in l.Where(x => !x.BrakCelu && Directory.Exists(x.Stare))) { Praca = Tr("Przenoszę zawartość: ") + c.Nazwa; Lista = l.ToArray(); ekran.Odswiez(); bool ok = Scal(c.Stare, c.Sciezka); if (!Directory.Exists(c.Sciezka)) break; if (!ok) { Niedokonczone(c); continue; } FileX.DeleteTree(c.Stare); Log(Tr(c.Przeniesiony ? "Zawartość na nowym miejscu: " : "Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Dobrze); }
                 // pamięć wróciła w miejsce, z którego miała jeszcze przejść reszta: to już ten sam folder, więc nie wolno go sprzątać
                 foreach (var c in l.Where(x => x.Cel != null && doScalenia.TryGetValue(x.Sciezka, out var z) && z.TrimEnd('\\').Equals(x.Cel.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) { doScalenia.Remove(c.Sciezka); Zapisz(); }
                 foreach (var c in l.Where(x => !x.BrakCelu && doScalenia.TryGetValue(x.Sciezka, out var z) && Directory.Exists(z)))

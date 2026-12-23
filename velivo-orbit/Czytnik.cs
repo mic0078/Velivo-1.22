@@ -29,10 +29,15 @@ namespace VelivoOrbit
         internal string PasekZadan = Path.Combine(F(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
         internal readonly List<string> Bledy = new List<string>();
 
+        internal KeyValuePair<string, string>[] Wlasne = new KeyValuePair<string, string>[0];
+        internal Rzecz Wlasna(string s, string nazwa) { var r = s.Length <= 3 ? new Rzecz { Id = s.ToLowerInvariant(), Otworz = s, Folder = true } : ZPliku(s, true); if (r == null) return null; r.Pulpit = false; r.Nazwa = nazwa; r.Dom = "skroty"; return r; }
+
         internal List<Rzecz> Czytaj()
         {
             var l = new List<Rzecz>();
             Proba(Tr("pulpit"), () => { foreach (var p in Pulpity.Distinct(StringComparer.OrdinalIgnoreCase)) if (Directory.Exists(p)) foreach (var s in Directory.EnumerateFileSystemEntries(p)) Proba(null, () => Dodaj(l, ZPliku(s, true))); });
+            // własne skróty użytkownika; na odłączonym dysku znikają i wracają razem z nim
+            foreach (var w in Wlasne) Proba(null, () => { if (File.Exists(w.Key) || Directory.Exists(w.Key)) Dodaj(l, Wlasna(w.Key, w.Value)); });
             Proba(null, () => Systemowe(l));
             int przed = l.Count;
             Proba(null, () => Programy(l));
@@ -53,7 +58,7 @@ namespace VelivoOrbit
             var l = new List<Rzecz>();
             foreach (var d in DriveInfo.GetDrives())
             {
-                var n = d.Name.TrimEnd('\\'); if (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Ram) try { n += (d.VolumeLabel == "" ? "" : " " + d.VolumeLabel) + "\n" + (d.AvailableFreeSpace / 1073741824.0).ToString("0") + " GB " + Tr("wolne"); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+                var n = d.Name.TrimEnd('\\'); if (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Ram || d.DriveType == DriveType.Removable) try { n += (d.VolumeLabel == "" ? "" : " " + d.VolumeLabel) + "\n" + (d.AvailableFreeSpace / 1073741824.0).ToString("0") + " GB " + Tr("wolne"); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
                 l.Add(new Rzecz { Id = d.Name.ToLowerInvariant(), Nazwa = n, Otworz = d.Name, Folder = true, Dom = "komputer" });
             }
             return l;
@@ -95,7 +100,7 @@ namespace VelivoOrbit
 
         // skróty dokładane przez instalatory; całe słowa - „Revo Uninstaller” to program
         static readonly System.Text.RegularExpressions.Regex _nieProgram = new System.Text.RegularExpressions.Regex(@"\b(uninstall|odinstaluj|deinstalacja|deinstaluj|usuń program|readme|read me|czytaj to|release notes|changelog|license agreement|licencja|website|strona www|strona internetowa)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-        internal static bool Zbedny(string nazwa) => _nieProgram.IsMatch(nazwa);
+        internal static bool Zbedny(string nazwa) => _nieProgram.IsMatch(nazwa) || nazwa.StartsWith("Usuń ", StringComparison.CurrentCultureIgnoreCase) || nazwa.StartsWith("Remove ", StringComparison.OrdinalIgnoreCase);   // „Usuń Robbo” to odinstalowanie, nie gra
 
         Rzecz ZPliku(string s, bool pulpit)
         {

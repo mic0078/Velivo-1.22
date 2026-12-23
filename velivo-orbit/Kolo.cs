@@ -91,6 +91,8 @@ namespace VelivoOrbit
         }
         double _docelowa = 1;
         internal void Przygas(bool tak) { _docelowa = tak ? 0.16 : 1; BeginAnimation(OpacityProperty, new DoubleAnimation(_docelowa, TimeSpan.FromMilliseconds(160))); }
+        // podniesione koło jest większe - widać, że trzymam je w ręku
+        internal void Unies(bool tak, bool anim) { foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) _s.BeginAnimation(p, new DoubleAnimation(tak ? 1.14 : 1, TimeSpan.FromMilliseconds(anim ? 160 : 0)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }); }
         internal void Przesun(double x, double y) { _t.BeginAnimation(TranslateTransform.XProperty, null); _t.BeginAnimation(TranslateTransform.YProperty, null); _t.X = x; _t.Y = y; }
 
         // rysunek miejsca z Rysunki.cs

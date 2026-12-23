@@ -46,6 +46,16 @@ namespace VelivoOrbit
             }, IntPtr.Zero);
             return w;
         }
+        static bool Widac(IntPtr h, int ex)
+        {
+            if (!IsWindowVisible(h) || (ex & 0x80) != 0) return false; GetWindowThreadProcessId(h, out var pid); if (pid == _ja) return false;
+            try { return DwmGetWindowAttribute(h, 14, out var ukryte, 4) != 0 || ukryte == 0; } catch (Exception ex2) when (ex2 is DllNotFoundException || ex2 is EntryPointNotFoundException) { return true; }
+        }
+        static readonly uint _ja = (uint)Process.GetCurrentProcess().Id;
+        // okna, które program mógł właśnie otworzyć - także te bez miejsca na pasku zadań (mają niewidocznego właściciela)
+        internal static List<IntPtr> Otwarte() { var l = new List<IntPtr>(); EnumWindows((h, p) => { int ex = GetWindowLong(h, -20); var w = GetWindow(h, 4); if (GetWindowTextLength(h) > 0 && (ex & 0x08000008) == 0 && (w == IntPtr.Zero || !IsWindowVisible(w)) && Widac(h, ex)) l.Add(h); return true; }, IntPtr.Zero); return l; }
+        // okna pomocnicze: celowo nie zabierają klawiatury (klawiatura ekranowa) i nie są „zawsze na wierzchu”
+        internal static List<IntPtr> Pomocnicze() { var l = new List<IntPtr>(); EnumWindows((h, p) => { int ex = GetWindowLong(h, -20); if ((ex & 0x08000008) == 0x08000000 && GetWindowTextLength(h) > 0 && Widac(h, ex)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         // plik programu, do którego należy okno; "" = Windows nie pozwala sprawdzić
         internal static string Program(IntPtr h)
         {
@@ -57,7 +67,19 @@ namespace VelivoOrbit
         // „83%” albo „83% ładuje się”; "" = komputer bez baterii
         internal static string Bateria() => GetSystemPowerStatus(out var z) && z.Flaga != 255 && (z.Flaga & 128) == 0 && z.Procent <= 100 ? z.Procent + "%" + (z.Prad == 1 && z.Procent < 100 ? " " + Tr("ładuje się") : "") : "";
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
-        internal static void Pokaz(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        // na wierzchu jest już jakiś program (nie Orbit, nie pulpit i nie chwila przerwy między oknami)
+        internal static bool InnyNaWierzchu()
+        {
+            var h = GetForegroundWindow(); if (h == IntPtr.Zero || !IsWindowVisible(h)) return false; GetWindowThreadProcessId(h, out var pid); if (pid == (uint)Process.GetCurrentProcess().Id) return false;
+            var k = new StringBuilder(64); GetClassName(h, k, 64); var n = k.ToString(); return n != "Progman" && n != "WorkerW" && n != "Shell_TrayWnd";
+        }
+        // Orbit jest na wierzchu, więc może oddać to prawo każdemu programowi (-1), także temu, który już działa w tle
+        internal static void PozwolNaWierzch() => AllowSetForegroundWindow(-1);
+        // tylko okno, które jest otwarte: schowanego przez sam program nie wolno pokazać za niego (byłoby czarne) - takie otwiera się programem
+        internal static void Pokaz(IntPtr h) { if (!IsWindowVisible(h)) return; if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
         internal static void Zamknij(IEnumerable<IntPtr> l) { Dzwiek.Graj("zamkniecie"); foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }   // jak krzyżyk: program sam pyta o niezapisane
 
         // uruchamia Windows (osobny wątek: skrót do wyłączonego dysku sieciowego nie zatrzymuje kręgów); wynik: null = dobrze, "" = użytkownik zrezygnował, inaczej powód

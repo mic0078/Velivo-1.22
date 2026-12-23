@@ -32,7 +32,14 @@ namespace VelivoOrbit
             Grid.SetColumn(kola, 1); kola.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(kola); Grid.SetColumn(prawa, 2); g.Children.Add(prawa);
             Content = new Border { BorderBrush = Kolo.Linia, BorderThickness = new Thickness(0, 1, 0, 0), Child = g }; czas = Okno.Przycisk("", 17, () => { o.DoKregow(); o.Kalendarz(DateTime.Today); }, false); var cz = new StackPanel(); cz.Children.Add(godzina); cz.Children.Add(bateria); bateria.Margin = new Thickness(0, -3, 0, 0); czas.Content = cz; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = Brushes.Transparent; czas.Background = Brushes.Transparent; czas.ToolTip = Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
-            zegar.Tick += (s, e) => { p.Pilnuj(); if (IsVisible) Opraw(); Odswiez(); };
+            p.Tyk += Pasek; zegar.Tick += (s, e) => { if (Przestrzen.NakladkaTeraz) return; p.Pilnuj(); if (IsVisible) { Opraw(); Obejrzyj(); } Odswiez(); };
+        }
+        // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać
+        IntPtr ogladany; int raz;
+        void Obejrzyj()
+        {
+            var h = p.Teraz; if (h == IntPtr.Zero || p.FilmNaCalymEkranie) return; if (h != ogladany) { ogladany = h; raz = 0; } raz++; if (raz != 1 && raz != 3 && raz != 10) return; var prog = Win.Program(h); if (prog == "") return;
+            Rogi.Zmierz(h, p.Pole(h), skala, r => Dispatcher.BeginInvoke(new Action(() => { var w = o.U.Rog(prog); int byl = w.R; if (Rogi.Naucz(w, r)) Opraw(); if (byl != w.R || w.Zgodnych > 0) o.U.Zapisz(); })));
         }
         internal static ToolTip Dymek(string t) => new ToolTip { Content = Kolo.T(t, 14, FontWeights.Normal), Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, Padding = new Thickness(12, 6, 12, 7), Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
 
@@ -50,10 +57,10 @@ namespace VelivoOrbit
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
         void Opraw()
         {
-            var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; }
+            var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; }
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); }));
             if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
-            pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true } }, skala, true, null);
+            pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }
         readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // koła ulubionych, które teraz nie działają
         void Odswiez()
@@ -84,6 +91,8 @@ namespace VelivoOrbit
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
         internal void Glosnosc(int v) => godzina.Text = v + "%";
         void D(string t, Action a) { var b = Okno.Przycisk(t, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
-        protected override void OnClosed(EventArgs e) { zegar.Stop(); oprawa.Close(); pytanie.Close(); base.OnClosed(e); }
+        // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami
+        void Pasek() { if (Przestrzen.NakladkaTeraz) return; if (p.Teraz != IntPtr.Zero && p.FilmNaCalymEkranie == IsVisible) Pokaz(true); else if (IsVisible) Przestrzen.PasekPodListwe(ja); }
+        protected override void OnClosed(EventArgs e) { p.Tyk -= Pasek; zegar.Stop(); oprawa.Close(); pytanie.Close(); base.OnClosed(e); }
     }
 }

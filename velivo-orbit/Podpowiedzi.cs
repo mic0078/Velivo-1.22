@@ -13,7 +13,7 @@ namespace VelivoOrbit
     // gdy mu się uda. Jedna czynność naraz, kilka prostych słów, nic nie jest zablokowane - można robić co innego albo pominąć. Wraca z Ustawień („Jak to działa”)
     sealed partial class Okno
     {
-        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Napisz, Koniec }
+        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Poloz, Napisz, Koniec }
         Rada rada; readonly Canvas pokaz = new Canvas { IsHitTestVisible = false }; readonly Canvas pokazPrzyciski = new Canvas();
 
         internal void Podpowiedzi() { ZamknijNakladke(); DoSrodka(); szukaj.Text = ""; rada = Rada.Kliknij; PokazRade(); }
@@ -37,6 +37,7 @@ namespace VelivoOrbit
             else if (rada == Rada.Wroc) { if (poczatek == null) return; cel = N(poczatek); d = 0; t = Tr("A tak wracasz"); }
             else if (rada == Rada.Ukladaj) { cel = N(przUkladaj); t = Tr("Chcesz coś przełożyć? Kliknij tu"); }
             else if (rada == Rada.Wybierz) { var k = pole.Children.OfType<Kolo>().FirstOrDefault(x => x.R != null) ?? m.FirstOrDefault(); if (k == null) return; cel = K(k); d = k.D; t = Tr("A teraz to, co przekładasz"); }
+            else if (rada == Rada.Poloz) { if (wziete == null) return; var k = m.FirstOrDefault(x => !Trzymane(x) && x.Miejsce != "programy" && x.Miejsce != "dyski"); if (k == null) return; cel = K(k); d = k.D; t = Tr("I tam, gdzie ma być"); }
             else if (rada == Rada.Napisz) { cel = szukaj.TranslatePoint(new Point(szukaj.ActualWidth * 0.3, szukaj.ActualHeight / 2), Ekran); t = Tr("Szukasz czegoś? Napisz"); }
             else { Dymek_(Tr("I to wszystko. Miłego dnia!"), new Point(W / 2, H * 0.12)); return; }
             if (cel == null) return; var c = cel.Value; if (d > 0) Pierscien(c, d + 20);

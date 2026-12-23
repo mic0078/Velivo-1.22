@@ -337,6 +337,8 @@ namespace VelivoRamDysk
                 int p = BitConverter.ToUInt16(b, 8), dl = BitConverter.ToUInt16(b, 10); if (od == 0 || od + p + dl > n) return null; var t = Encoding.Unicode.GetString(b, od + p, dl); return (t.StartsWith(@"\??\") ? t.Substring(4) : t).TrimEnd('\\');
             }
         }
+        // przekierowanie założone przez sam Windows (mklink), tak samo jak przy ponownym uruchomieniu; pamięć shaderów tylko tak: z założonymi przez Utworz Silent Hill 2 budował shadery od nowa przy każdym starcie (właściciel 2026-12-23)
+        internal static bool Mklink(string link, string cel) => Ram.Uruchom("cmd.exe", "/c mklink /J \"" + link + "\" \"" + cel + "\"") == 0 && FileX.IsReparse(link);
         internal static bool Utworz(string link, string cel)
         {
             try

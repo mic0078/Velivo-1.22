@@ -59,7 +59,11 @@ namespace VelivoRamDysk
                 {
                     c.Przeniesiony = FileX.IsReparse(c.Sciezka);
                     // Windows zmienił nazwę, a przekierowanie nie powstało (właściciel 2026-12-23, GLCache): folder wraca pod swoją nazwę, inaczej zniknąłby z listy razem z zawartością
-                    if (!c.Przeniesiony && !Directory.Exists(c.Sciezka) && Directory.Exists(c.Stare) && Przenies(() => Directory.Move(c.Stare, c.Sciezka))) Log(Tr("Shadery wróciły na swoje miejsce: ") + c.Nazwa, Waga.Uwaga);
+                    if (!c.Przeniesiony && !Directory.Exists(c.Sciezka) && Directory.Exists(c.Stare) && Przenies(() => Directory.Move(c.Stare, c.Sciezka)))
+                    {
+                        // zadanie Windows już się wykonało i usunęło, więc następny restart nic by nie dał: próba od razu, a gdy folder jest zajęty, program mówi to wprost zamiast prosić o restart
+                        var p = plan.TryGetValue(c.Sciezka, out var gdzie) ? gdzie[0] : null; zmiana |= plan.Remove(c.Sciezka); if (p == null || !OdRazu(c, p)) Log(Tr(p == null ? "Shadery wróciły na swoje miejsce: " : "Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); else { c.Przeniesiony = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); }
+                    }
                     if (!c.Przeniesiony && !Directory.Exists(c.Sciezka)) { zmiana |= plan.Remove(c.Sciezka); continue; }
                     if (c.Przeniesiony) { c.Cel = Lacze.Cel(c.Sciezka); c.BrakCelu = !Directory.Exists(c.Sciezka); if (plan.TryGetValue(c.Sciezka, out var cel) && c.Cel != null && c.Cel.Equals(cel[0], StringComparison.OrdinalIgnoreCase)) { plan.Remove(c.Sciezka); if (cel[1] != "") doScalenia[c.Sciezka] = cel[1]; zmiana = true; Log(Tr("Shadery przeniesione: ") + c.Nazwa, Waga.Dobrze); } }
                     if (poStarcie && plan.Remove(c.Sciezka)) { zmiana = true; Log(Tr("Windows nie przeniósł shaderów, zostały na miejscu: ") + c.Nazwa, Waga.Uwaga); }
@@ -83,6 +87,13 @@ namespace VelivoRamDysk
                 Praca = null; Lista = l.ToArray(); Gotowe = true;
             }
             ekran.Odswiez();
+        }
+
+        // bez ponownego uruchamiania, gdy sterownik akurat nie trzyma folderu: nazwa, przekierowanie, a przy niepowodzeniu wszystko z powrotem
+        static bool OdRazu(Cache c, string cel)
+        {
+            if (!Directory.Exists(cel) || !Przenies(() => Directory.Move(c.Sciezka, c.Stare))) return false; if (c.Niski) Okna.Cicho("icacls.exe", "\"" + cel + "\" /setintegritylevel (OI)(CI)L", 10000);
+            if (Lacze.Mklink(c.Sciezka, cel)) return true; if (!Directory.Exists(c.Sciezka)) Przenies(() => Directory.Move(c.Stare, c.Sciezka)); return false;
         }
 
         // dawne miejsce znika tylko wtedy, gdy założył je ten program; folder założony ręcznie przez użytkownika zostaje

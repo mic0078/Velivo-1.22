@@ -53,7 +53,7 @@ if ($Wydania -and (Test-Path (Split-Path $Wydania -Parent))) {
 # 🛍 Velivo Sonic i paczki do Microsoft Store; błąd jednej nie zatrzymuje pozostałych - lista na końcu
 $bledy = @()
 if ($Sklep) {
-    foreach ($z in @(,@('Velivo Sonic', 'zbuduj-sonic.ps1', @{})) + @('AudioBalance', 'EchoSync', 'GlucoseMonitor', 'MediaPlayer', 'Messenger', 'Procesor', 'Schowek' | ForEach-Object { ,@("Sklep: $_", 'zbuduj-sklep.ps1', @{ Program = $_ }) })) {
+    foreach ($z in @(,@('Velivo Sonic', 'zbuduj-sonic.ps1', @{})) + @('AudioBalance', 'EchoSync', 'GamingMachine', 'GlucoseMonitor', 'MediaPlayer', 'Messenger', 'Procesor', 'Schowek' | ForEach-Object { ,@("Sklep: $_", 'zbuduj-sklep.ps1', @{ Program = $_ }) })) {
         Write-Host ""; Write-Host ("=== " + $z[0] + " ===") -ForegroundColor Cyan
         $p = $z[2]
         try { & (Join-Path $repo $z[1]) @p; if (-not $?) { throw "komunikat powyżej" } } catch { $bledy += ($z[0] + ': ' + $_.Exception.Message); Write-Host $_.Exception.Message -ForegroundColor Red }

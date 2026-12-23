@@ -19,7 +19,7 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
 
-        readonly Okno o; readonly Przestrzen p; readonly StackPanel kola = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; readonly TextBlock godzina = Kolo.T("", 17); readonly Button czas; readonly Kacik kacik; readonly StackPanel prawa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        readonly Okno o; readonly Przestrzen p; readonly StackPanel kola = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; readonly TextBlock godzina = Kolo.T("", 17); readonly Button czas, otwarte; readonly Kacik kacik; readonly StackPanel prawa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, ImageSource> ikony = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase); readonly Oprawa oprawa, pytanie; IntPtr ja; double skala = 1; int wysPx; string stan = "";
         internal const double Wys = 62; internal double Skala => skala;
 
@@ -29,6 +29,7 @@ namespace VelivoOrbit
             var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var dom = Okno.Przycisk(Tr("Kręgi"), 16, o.DoKregow, true); dom.Height = 44; dom.VerticalAlignment = VerticalAlignment.Center; dom.ToolTip = Dymek(Tr("Wraca na początek. Nic się nie zamyka")); g.Children.Add(dom); dom.Click += (s, e) => { if (o.U.ZnaPowrot) return; o.U.ZnaPowrot = true; o.U.Zapisz(); dom.BeginAnimation(OpacityProperty, null); };
             if (!o.U.ZnaPowrot && o.Anim) dom.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });   // spokojnie pulsuje, dopóki ktoś raz nie wróci
+            otwarte = Okno.Przycisk("", 15, () => { o.DoKregow(); o.Otwarte(); }, false); otwarte.Height = 44; otwarte.MaxWidth = 122; otwarte.Padding = new Thickness(14, 0, 14, 1); otwarte.Margin = new Thickness(8, 0, 0, 0); otwarte.VerticalAlignment = VerticalAlignment.Center; otwarte.ToolTip = Dymek(Tr("Otwarte programy i pulpity")); g.Children.Remove(dom); var lewa = new StackPanel { Orientation = Orientation.Horizontal }; lewa.Children.Add(dom); lewa.Children.Add(otwarte); g.Children.Add(lewa);
             Grid.SetColumn(kola, 1); kola.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(kola); Grid.SetColumn(prawa, 2); g.Children.Add(prawa);
             Content = new Border { BorderBrush = Kolo.Linia, BorderThickness = new Thickness(0, 1, 0, 0), Child = g }; czas = Okno.Przycisk("", 17, () => { o.DoKregow(); o.Kalendarz(DateTime.Today); }, false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = Brushes.Transparent; czas.Background = Brushes.Transparent; czas.ToolTip = Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
@@ -66,11 +67,12 @@ namespace VelivoOrbit
         void Odswiez()
         {
             var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; kacik.Odswiez(); if (p.FilmNaCalymEkranie) { Pokaz(false); return; }
-            var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
+            var l = o.OtwarteTutaj().OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
+            var no = o.NapisOtwarte(l.Count); if (((TextBlock)otwarte.Content).Text != no) ((TextBlock)otwarte.Content).Text = no;
             string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + p.Teraz + p.Para + p.Czeka; if (nowy == stan) return; stan = nowy;
-            double d = 46; int ile = Math.Max(1, (int)((Width - 490 - kacik.Children.Count * 52) / (d + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == p.Teraz && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
+            double d = 46; int ile = Math.Max(1, (int)((Width - 620 - kacik.Children.Count * 52) / (d + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == p.Teraz && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
             kola.Children.Clear(); var stareK = new Dictionary<IntPtr, Kolo>(bylo); bylo.Clear();
             foreach (var (h, r) in wpisy)
             {

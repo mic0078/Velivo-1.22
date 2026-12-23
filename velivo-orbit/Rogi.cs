@@ -32,19 +32,23 @@ namespace VelivoOrbit
         static int? Obejrzyj(IntPtr h, Przestrzen.Prostokat pole, double skala)
         {
             if (IsHungAppWindow(h) || !GetWindowRect(h, out var o)) return null; int w = o.W, wy = o.H, ox = pole.L - o.L, oy = pole.T - o.T, b = (int)Math.Ceiling(Najwiecej * skala), pas = b * 5 / 2; if (ox < 0 || oy < 0 || ox + pole.W > w || oy + pole.H > wy || pole.W < 2 * pas || pole.H < 2 * pas) return null;
-            var n = new Naglowek { Size = 40, Width = w, Height = -wy, Planes = 1, Bits = 32 }; var dc = CreateCompatibleDC(IntPtr.Zero); var bmp = CreateDIBSection(dc, ref n, 0, out var bity, IntPtr.Zero, 0); if (bmp == IntPtr.Zero) { DeleteDC(dc); return null; }
-            var st = SelectObject(dc, bmp);
-            try
+            return Zdjecie(h, (dc, bity, sz, wys) =>
             {
-                if (!PrintWindow(h, dc, 2)) return null; int naj = Najwiecej; bool obraz = false; var wiersz = new int[pas]; var t = new int[pas, pas];   // 2 = także programy rysujące kartą graficzną
+                if (sz != w || wys != wy) return (int?)null; int naj = Najwiecej; bool obraz = false; var wiersz = new int[pas]; var t = new int[pas, pas];
                 for (int k = 0; k < 4; k++)
                 {
                     bool prawy = (k & 1) == 1, dolny = k > 1; for (int y = 0; y < pas; y++) { int yy = oy + (dolny ? pole.H - 1 - y : y), xx = ox + (prawy ? pole.W - pas : 0); Marshal.Copy(IntPtr.Add(bity, (int)(((long)yy * w + xx) * 4)), wiersz, 0, pas); for (int x = 0; x < pas; x++) { int c = wiersz[prawy ? pas - 1 - x : x] & 0xFFFFFF; t[y, x] = c; obraz |= c != 0; } }
                     naj = Math.Min(naj, Promien(t, skala));
                 }
                 return obraz ? naj : (int?)null;   // sama czerń = Windows nie dał obrazu (np. chroniony film)
-            }
-            finally { SelectObject(dc, st); DeleteObject(bmp); DeleteDC(dc); }
+            });
+        }
+        // obraz okna w pamięci na czas pracy f(dc, punkty, szerokość, wysokość); wynik domyślny, gdy Windows go nie dał
+        internal static T Zdjecie<T>(IntPtr h, Func<IntPtr, IntPtr, int, int, T> f) { if (IsHungAppWindow(h) || !GetWindowRect(h, out var o) || o.W <= 0 || o.H <= 0) return default; return Plotno(o.W, o.H, (dc, bity) => PrintWindow(h, dc, 2) ? f(dc, bity, o.W, o.H) : default); }   // 2 = także programy rysujące kartą graficzną
+        internal static T Plotno<T>(int w, int wy, Func<IntPtr, IntPtr, T> f)
+        {
+            var n = new Naglowek { Size = 40, Width = w, Height = -wy, Planes = 1, Bits = 32 }; var dc = CreateCompatibleDC(IntPtr.Zero); var bmp = CreateDIBSection(dc, ref n, 0, out var bity, IntPtr.Zero, 0); if (bmp == IntPtr.Zero) { DeleteDC(dc); return default; }
+            var st = SelectObject(dc, bmp); try { return f(dc, bity); } finally { SelectObject(dc, st); DeleteObject(bmp); DeleteDC(dc); }
         }
 
         // t[y, x] liczone od rogu do środka okna. Treść = punkt inny niż większość swojego wiersza i inny niż większość swojej kolumny (pasy i linie przy krawędzi treścią nie są)

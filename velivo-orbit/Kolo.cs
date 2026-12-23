@@ -48,7 +48,7 @@ namespace VelivoOrbit
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
 <Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>").Replace("<!--POD-->", pod).Replace("<!--NAD-->", nad));
 
-        internal string Klucz; internal bool Srodkowe; internal Rzecz R; internal string Miejsce; internal double D; internal Point Srodek;
+        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe; internal Rzecz R; internal string Miejsce; internal double D; internal Point Srodek;
         readonly TranslateTransform _t = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
         Grid _obraz; double _io;
 

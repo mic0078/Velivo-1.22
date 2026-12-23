@@ -207,7 +207,7 @@ namespace VelivoSaveVault
                 _worker.Start();
             }
 
-            Log(Tr("Save Vault uruchomiony"), Waga.Info);
+            Log(Tr("Program uruchomiony"), Waga.Info);
             Enqueue(delegate
             {
                 PrzejmijStare(); SprawdzStary();
@@ -1651,7 +1651,7 @@ namespace VelivoSaveVault
                 if (ex != null && ex.Contains(s.Dir)) return;
                 string typ = s.Type == "work" ? "praca / program" : s.Type == "user" ? "obserwowany (uzytkownik)" : "gra";
                 string[] lines = {
-                    "=== VELIVO SAVE VAULT - informacja o zrodle backupu ===", "",
+                    "=== VELIVO - informacja o zrodle backupu ===", "",
                     "Gra / program          : " + s.Game,
                     "Typ                    : " + typ,
                     "ORYGINALNA LOKALIZACJA : " + s.Dir,
@@ -1660,7 +1660,7 @@ namespace VelivoSaveVault
                     "Zapisano               : " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"), "",
                     "PRZYWRACANIE:",
                     "Skopiuj zawartosc folderu 'current' z powrotem do ORYGINALNEJ LOKALIZACJI powyzej.",
-                    "Velivo Save Vault pamieta te lokalizacje - wybierz gre w oknie i kliknij Przywroc." };
+                    "Program pamieta te lokalizacje - wybierz gre w oknie i kliknij Przywroc." };
                 FileX.EnsureDir(destBase);
                 File.WriteAllLines(info, lines, FileX.Utf8Bom);
                 Dictionary<string, object> o = new Dictionary<string, object>();

@@ -401,7 +401,7 @@ namespace VelivoSaveVault
             {
                 if (t.IsFaulted || t.Result.Count == 0) { Komunikat("ZIP", Tr("Nie ma jeszcze żadnej kopii.")); return; }
                 var l = WybierzGry(Tr("Które gry zapisać?"), t.Result, Tr("Dalej")); if (l == null || l.Count == 0) return;
-                var o = new Microsoft.Win32.SaveFileDialog { Filter = "ZIP|*.zip", FileName = "Save Vault " + DateTime.Now.ToString("yyyy-MM-dd HH-mm") + ".zip" }; if (o.ShowDialog(win) == true) silnik.ZapiszZip(l, o.FileName, cZip.IsChecked == true);
+                var o = new Microsoft.Win32.SaveFileDialog { Filter = "ZIP|*.zip", FileName = Nazwa + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm") + ".zip" }; if (o.ShowDialog(win) == true) silnik.ZapiszZip(l, o.FileName, cZip.IsChecked == true);
             })));
         }
         void WczytajZip()
@@ -410,7 +410,7 @@ namespace VelivoSaveVault
             Task.Run(() => silnik.OtworzZip(o.FileName, tmp)).ContinueWith(t => watek.BeginInvoke(new Action(() =>
             {
                 win.Cursor = null; List<Paczka> l = null;
-                if (t.IsFaulted) Komunikat("ZIP", Tr("Nie udało się otworzyć: ") + t.Exception.GetBaseException().Message); else if (t.Result == null || t.Result.Count == 0) Komunikat("ZIP", Tr("W tym pliku nie ma kopii zapisów z Save Vault."));
+                if (t.IsFaulted) Komunikat("ZIP", Tr("Nie udało się otworzyć: ") + t.Exception.GetBaseException().Message); else if (t.Result == null || t.Result.Count == 0) Komunikat("ZIP", Tr("W tym pliku nie ma kopii zapisów z tego programu."));
                 else { l = WybierzGry(Tr("Które gry wczytać?"), t.Result, Tr("Wczytaj")); if (l != null && l.Any(x => x.Jest) && !Zapytaj("ZIP", Tr("Gry, które mają już kopię: ") + l.Count(x => x.Jest) + "\n" + Tr("Obecna kopia trafi do starszych wersji."), Tr("Wczytaj"))) l = null; }
                 if (l == null || l.Count == 0) Task.Run(() => FileX.DeleteTree(tmp)); else silnik.WczytajZip(l, tmp);
             })));

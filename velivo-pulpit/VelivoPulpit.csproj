@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Velivo Pulpit (nazwa robocza) – komputer w kręgach zamiast okien: programy, pulpit i pliki użytkownika wokół środka ekranu. Osobny program, etap 1. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VelivoPulpit</AssemblyName>
+    <Company>Velivo Labs - MichAel</Company>
+    <Copyright>© $([System.DateTime]::Now.Year) Velivo Labs - MichAel</Copyright>
+    <Product>Velivo Pulpit</Product>
+    <AssemblyTitle>Velivo Pulpit</AssemblyTitle>
+    <RootNamespace>VelivoPulpit</RootNamespace>
+    <ApplicationIcon>pulpit.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>1.24</Version>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="czcionka\*.ttf" />
+    <Resource Include="pulpit.ico" />
+    <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
+    <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />
+    <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
+    <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

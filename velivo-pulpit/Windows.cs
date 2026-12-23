@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace VelivoPulpit
+{
+    // 🪟 rozmowa z Windows: co teraz działa, uruchamianie, przejście do programu, zamykanie, kosz
+    static class Win
+    {
+        delegate bool Okna(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(Okna f, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool d, uint pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref int n);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int cb);
+        [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernacja, bool wymus, bool bezBudzenia);
+        internal static void Uspij() => ThreadPool.QueueUserWorkItem(_ => SetSuspendState(false, false, false));
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Operacja { internal IntPtr H; internal uint Co; internal string Skad, Dokad; internal ushort Fl; internal bool Przerwano; internal IntPtr Mapa; internal string Tytul; }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref Operacja o);
+
+        // okna programów użytkownika: plik programu -> okna (bez okien pomocniczych i ukrytych aplikacji sklepu)
+        internal static Dictionary<string, List<IntPtr>> Dzialajace()
+        {
+            var w = new Dictionary<string, List<IntPtr>>(StringComparer.OrdinalIgnoreCase); uint ja = (uint)Process.GetCurrentProcess().Id;
+            EnumWindows((h, l) =>
+            {
+                if (!IsWindowVisible(h) || GetWindowTextLength(h) == 0 || GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true;
+                try { if (DwmGetWindowAttribute(h, 14, out var ukryte, 4) == 0 && ukryte != 0) return true; } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { }
+                GetWindowThreadProcessId(h, out var pid); if (pid == ja) return true;
+                var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return true;
+                try { var s = new StringBuilder(1024); int n = s.Capacity; if (QueryFullProcessImageName(p, 0, s, ref n)) { if (!w.TryGetValue(s.ToString(), out var o)) w[s.ToString()] = o = new List<IntPtr>(); o.Add(h); } } finally { CloseHandle(p); }
+                return true;
+            }, IntPtr.Zero);
+            return w;
+        }
+        internal static void Pokaz(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
+        internal static void Zamknij(IEnumerable<IntPtr> l) { foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }   // jak krzyżyk: program sam pyta o niezapisane
+
+        // uruchamia Windows (osobny wątek: skrót do wyłączonego dysku sieciowego nie zatrzymuje kręgów); wynik: null = dobrze, "" = użytkownik zrezygnował, inaczej powód
+        internal static void Uruchom(string co, bool admin, Action<string> wynik, string arg = null)
+        {
+            var t = new Thread(() =>
+            {
+                string p = null;
+                try
+                {
+                    bool powloka = co.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
+                    using (Process.Start(new ProcessStartInfo(powloka ? "explorer.exe" : co, powloka ? co : arg ?? "") { UseShellExecute = true, Verb = admin ? "runas" : "" })) { }
+                }
+                catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { p = ""; }
+                catch (Exception ex) { Dziennik.Blad(ex, "otwieranie"); p = ex.Message; }
+                wynik(p);
+            }) { IsBackground = true, Name = "Velivo-otwieranie" };
+            t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
+
+        // do kosza Windows - zawsze do odzyskania; null = zrobione
+        internal static string DoKosza(string s)
+        {
+            var o = new Operacja { Co = 3, Skad = s + "\0", Fl = 0x40 | 0x10 | 0x400 | 0x4 };   // z koszem, bez okien Windows (pytanie zadaje Velivo)
+            int k = SHFileOperation(ref o); return k == 0 && !o.Przerwano ? null : Tr("Windows nie pozwolił przenieść tego do kosza");
+        }
+    }
+}

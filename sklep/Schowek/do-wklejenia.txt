@@ -38,7 +38,7 @@ Poprawka: skopiowany tekst znów trafia na Twoje pozostałe urządzenia przez ca
 Na dole okna widać, gdy skrót Ctrl+Shift+V zajmuje inny program.
 Łączenie spoza domu: program szuka routera także przy włączonym VPN, może też przejść przez serwer Velivo Messenger (jeśli go masz), a gdy coś nie działa, mówi wprost, co zrobić.
 Kosz: widać, ile zajmuje miejsca; można go opróżnić, przenieść w inne miejsce i ustawić największą wielkość.
-„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
+„Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna. Okno nie otwiera się już też wtedy, gdy Windows uruchomi program dwa razy.
 
 [Product features - każda linia osobno]
 Wspólne foldery na wszystkich Twoich komputerach
@@ -101,7 +101,7 @@ Fix: copied text reaches your other devices again for as long as the app runs (b
 The bottom of the window shows when another program has taken the Ctrl+Shift+V shortcut.
 Connecting away from home: the app looks for your router also with a VPN on, can go through your Velivo Messenger server (if you have one) and tells you plainly what to do if something does not work.
 Bin: see how much space it takes, empty it, move it to another place and set its maximum size.
-“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
+“Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window. The window also no longer opens when Windows starts the app twice.
 
 [Product features - one per line]
 Shared folders on all your computers

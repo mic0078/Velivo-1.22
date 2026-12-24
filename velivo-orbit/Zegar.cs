@@ -110,7 +110,7 @@ namespace VelivoOrbit
         TextBox Pole(StackPanel sp, double s, string bylo, string podpowiedz)
         {
             var x = new TextBox { Text = bylo, MaxLength = 60, FontSize = Math.Max(14, s * 0.03), FontFamily = Kolo.Czcionka, TextAlignment = TextAlignment.Center, Foreground = Kolo.Napis, CaretBrush = Kolo.Mieta, Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center }; System.Windows.Automation.AutomationProperties.SetName(x, podpowiedz); var po = Kolo.T(podpowiedz, Math.Max(13, s * 0.027), FontWeights.Normal, Kolo.Szary); po.VerticalAlignment = VerticalAlignment.Center; po.IsHitTestVisible = false; void P() => po.Visibility = x.Text == "" ? Visibility.Visible : Visibility.Collapsed; P(); x.TextChanged += (q, e) => P(); var g = new Grid(); g.Children.Add(po); g.Children.Add(x);
-            double h = Math.Max(38, s * 0.076); sp.Children.Add(new Border { Width = s * 0.58, Height = h, CornerRadius = new CornerRadius(h / 2), Background = Kolo.TloPola, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, s * 0.022, 0, 0), Padding = new Thickness(14, 0, 14, 0), Child = g }); return x;
+            double h = Math.Max(38, s * 0.076); sp.Children.Add(new Border { Width = s * 0.58, Height = h, CornerRadius = new CornerRadius(h / 2), Background = Kolo.TloPola, BorderBrush = Kolo.PoleBrzeg, BorderThickness = new Thickness(1.5), Margin = new Thickness(0, s * 0.022, 0, 0), Padding = new Thickness(14, 0, 14, 0), Child = g }); return x;
         }
 
         // ---------- minutnik ----------

@@ -39,6 +39,7 @@ namespace VelivoOrbit
         public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
         public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
         public int Kokpit { get; set; }   // 0 = bez, 1 = burty statku, 2 = osobne wskaźniki, 3 = lekkie szyny
+        public bool KokpitSpokojny { get; set; }   // true = liczby raz na sekundę, bez ruchu
         public double KokpitSzer { get; set; } = 226;   // szerokość burty
         public List<string> KokpitUkryte { get; set; } = new List<string>();   // „kokpit:wskaźnik”, każdy kokpit ma swój wybór
         public Dictionary<string, MiejsceWskaznika> KokpitMiejsca { get; set; } = new Dictionary<string, MiejsceWskaznika>();   // „kokpit:wskaźnik” ustawione po swojemu

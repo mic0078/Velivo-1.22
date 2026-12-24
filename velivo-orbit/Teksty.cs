@@ -412,6 +412,8 @@ namespace Velivo
             { "Węższe", "Narrower" },
             { "Kokpit wygląda jak na początku", "The cockpit looks as at the start" },
             { "Wskaźniki kokpitu: ", "Cockpit gauges: " },
+            { "Przywróć domyślny kokpit", "Restore the default cockpit" }, { "Przywrócić ten kokpit jak na początku? Wrócą miejsca, wielkość i schowane wskaźniki.", "Restore this cockpit to how it was at the start? Places, sizes and hidden gauges will come back." },
+            { "Ruch kokpitu: ", "Cockpit motion: " }, { "spokojny", "calm" }, { "żywy", "lively" },
             { "Start z Windows: ", "Start with Windows: " },
             { "od razu Orbit", "Orbit right away" }, { "cicho w tle", "quietly in the background" },
             { "Orbit ruszy w tle: zobaczysz pulpit Windows i kulę. Jedno kliknięcie w nią otworzy Orbita", "Orbit will start in the background: you will see the Windows desktop and the ball. One click on it opens Orbit" },

@@ -91,7 +91,8 @@ namespace VelivoOrbit
             Pomiary.Start(Potrzebne()); var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : 33); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
         }
         bool WidacKokpit => wskazniki.Count + boki.Count > 0 && w.T == Typ.Srodek && WidacKosmos && !zamyka && !naPulpicieW;
-        bool KokpitStoi => !Anim || U.RuchStoi;
+        // wyłączone animacje Orbita nie zatrzymują kokpitu (właściciel 2026-12-25): Kosmos stoi i nie obciąża słabszego komputera, a kokpit żyje. Ma własny wybór
+        bool KokpitStoi => U.KokpitSpokojny;
         void KrokKokpitu(double dt) { double t = kokpitCzas.Elapsed.TotalSeconds; if (KokpitStoi) dt = 0; foreach (var x in wskazniki) x.Krok(t, dt); foreach (var x in boki) x.Krok(t, KokpitStoi); }
 
         // ---------- przestawianie i wielkość ----------
@@ -141,7 +142,7 @@ namespace VelivoOrbit
         void MenuWskaznika(Wskaznik x)
         {
             var l = new List<(string, ImageSource, Action)> { (Tr("Większy"), ZnakK(Plus, Ziel), () => ZapamietajWskaznik(x, 1.2, false)), (Tr("Mniejszy"), ZnakK(Minus, Ziel), () => ZapamietajWskaznik(x, 1 / 1.2, false)), (Tr("Na drugą stronę"), ZnakK(NaDruga, Zol), () => { x.Srodek = new Point(pole.ActualWidth - x.Srodek.X, x.Srodek.Y); ZapamietajWskaznik(x, 1, true); }) };
-            if (MojeK(x.Id) != null) l.Add((Tr("Jak na początku"), ZnakK(Nazad, Nieb), () => { U.KokpitMiejsca.Remove(KluczK(x.Id)); Zapisz(); RysujKokpit(); })); l.Add((Tr("Schowaj"), ZnakK(Oko, Pom), () => { PokazWskaznik(x.Id, false); Powiedz(Wskaznik.Nazwa(x.Id).TrimEnd(':') + Tr(": schowane. Wróci z „Wskaźniki kokpitu”")); })); l.Add((Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow)); l.Add((Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit)); KragK(Wskaznik.Nazwa(x.Id), l);
+            if (MojeK(x.Id) != null) l.Add((Tr("Jak na początku"), ZnakK(Nazad, Nieb), () => { U.KokpitMiejsca.Remove(KluczK(x.Id)); Zapisz(); RysujKokpit(); })); l.Add((Tr("Schowaj"), ZnakK(Oko, Pom), () => { PokazWskaznik(x.Id, false); Powiedz(Wskaznik.Nazwa(x.Id).TrimEnd(':') + Tr(": schowane. Wróci z „Wskaźniki kokpitu”")); })); l.Add((Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow)); l.Add((Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit)); l.Add((Tr("Przywróć domyślny kokpit"), ZnakK(Nazad, Pom), PytajOdNowa)); KragK(Wskaznik.Nazwa(x.Id), l);
         }
         void PokazWskaznik(string id, bool tak) { if (tak) U.KokpitUkryte.Remove(KluczK(id)); else if (WidacWskaznik(id)) U.KokpitUkryte.Add(KluczK(id)); Zapisz(); RysujKokpit(); }
         // każdy osobno; menu zostaje otwarte, więc można przełączyć kilka po kolei
@@ -151,9 +152,11 @@ namespace VelivoOrbit
         void MenuKokpitu()
         {
             void Szer(double o) { U.KokpitSzer = Math.Max(BurtaMin, Math.Min(BurtaNaj, BokKosmosu + o)); Zapisz(); Rysuj(null, false); }
-            KragK(Tr("Burty statku"), new List<(string, ImageSource, Action)> { (Tr("Szersze"), ZnakK(Szerzej, Ziel), () => Szer(28)), (Tr("Węższe"), ZnakK(Blisko, Ziel), () => Szer(-28)), (Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow), (Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit), (Tr("Jak na początku"), ZnakK(Nazad, Nieb), KokpitOdNowa) });
+            KragK(Tr("Burty statku"), new List<(string, ImageSource, Action)> { (Tr("Szersze"), ZnakK(Szerzej, Ziel), () => Szer(28)), (Tr("Węższe"), ZnakK(Blisko, Ziel), () => Szer(-28)), (Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow), (Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit), (Tr("Przywróć domyślny kokpit"), ZnakK(Nazad, Pom), PytajOdNowa) });
         }
-        void KokpitOdNowa() { var p = U.Kokpit + ":"; U.KokpitSzer = 226; U.KokpitUkryte.RemoveAll(x => x.StartsWith(p, StringComparison.Ordinal)); foreach (var k in U.KokpitMiejsca.Keys.Where(x => x.StartsWith(p, StringComparison.Ordinal)).ToList()) U.KokpitMiejsca.Remove(k); Zapisz(); Rysuj(null, false); Powiedz(Tr("Kokpit wygląda jak na początku")); }
+        // tylko ten kokpit, który teraz widać: miejsca, wielkość, schowane wskaźniki i szerokość burt; pozostałe dwa zostają, jak były
+        void PytajOdNowa() => Pytanie(Tr("Przywrócić ten kokpit jak na początku? Wrócą miejsca, wielkość i schowane wskaźniki."), Tr("Przywróć"), KokpitOdNowa);
+        void KokpitOdNowa() { var p = U.Kokpit + ":"; if (U.Kokpit == Burty) U.KokpitSzer = 226; U.KokpitUkryte.RemoveAll(x => x.StartsWith(p, StringComparison.Ordinal)); foreach (var k in U.KokpitMiejsca.Keys.Where(x => x.StartsWith(p, StringComparison.Ordinal)).ToList()) U.KokpitMiejsca.Remove(k); Zapisz(); Rysuj(null, false); Powiedz(Tr("Kokpit wygląda jak na początku")); }
         // mały ekran z planetą i kokpitem po bokach
         internal static ImageSource ObrazKokpitu(int i)
         {
@@ -169,7 +172,7 @@ namespace VelivoOrbit
         }
         IEnumerable<Punkt> PunktyKokpitu()
         {
-            yield return new Punkt { Obraz = ObrazKokpitu(U.Kokpit), G = "uklad", T = Tr("Kokpit: ") + Tr(Kokpity[U.Kokpit]), A = p => WybierzKokpit() }; if (U.Kokpit > 0) { var l = WszystkieWskazniki(); yield return new Punkt { Obraz = Wskaznik.Obrazek("cpu"), G = "uklad", T = Tr("Wskaźniki kokpitu: ") + l.Count(WidacWskaznik) + "/" + l.Count, A = p => MenuWskaznikow() }; }
+            yield return new Punkt { Obraz = ObrazKokpitu(U.Kokpit), G = "uklad", T = Tr("Kokpit: ") + Tr(Kokpity[U.Kokpit]), A = p => WybierzKokpit() }; if (U.Kokpit > 0) { var l = WszystkieWskazniki(); yield return new Punkt { Obraz = Wskaznik.Obrazek("cpu"), G = "uklad", T = Tr("Wskaźniki kokpitu: ") + l.Count(WidacWskaznik) + "/" + l.Count, A = p => MenuWskaznikow() }; yield return new Punkt { Obraz = Kolo.Rysunek(U.KokpitSpokojny ? "ruch-graj" : "ruch-stoj"), G = "uklad", T = Tr("Ruch kokpitu: ") + Tr(U.KokpitSpokojny ? "spokojny" : "żywy"), A = p => { U.KokpitSpokojny = !U.KokpitSpokojny; Zapisz(); Rysuj(null, false); } }; yield return new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), G = "uklad", T = Tr("Przywróć domyślny kokpit"), A = p => PytajOdNowa() }; }
         }
     }
 }

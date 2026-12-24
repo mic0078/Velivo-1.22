@@ -92,6 +92,7 @@ namespace VelivoOrbit
         internal static bool Zwiniete(IntPtr h) => IsIconic(h);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int c);
         internal static void Zwin(IntPtr h) { if (IsWindowVisible(h)) ShowWindowAsync(h, 7); }   // 7 = bez wyciągania na wierzch następnego programu
+        internal static void Rozwin(IntPtr h) => ShowWindowAsync(h, 4);   // 4 = na swoje miejsce, bez zabierania klawiatury
         internal static bool Widoczne(IntPtr h) => IsWindowVisible(h) && !IsIconic(h);
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

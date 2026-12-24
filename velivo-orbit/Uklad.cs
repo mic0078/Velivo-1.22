@@ -33,6 +33,8 @@ namespace VelivoOrbit
         public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
         public bool PodkladStoi { get; set; }   // muzyka zatrzymana jednym kliknięciem; wybór dźwięku zostaje
         public bool RuchStoi { get; set; }   // wszystkie ruchy Kosmosu zatrzymane jednym kliknięciem; wybrane efekty zostają
+        public double? KulaX { get; set; }   // gdzie na pulpicie Windows stoi kula powrotu; puste = prawy dolny róg
+        public double? KulaY { get; set; }
         public bool Pad { get; set; }   // kontroler do gier steruje Orbitem - tylko na wyraźne życzenie
         public bool PadPowrot { get; set; } = true;   // przytrzymane Widok i Menu wracają z programu
         public bool NoweDomyslne { get; set; }   // zapisane przed zmianą domyślnych (Płynący synth, najwolniejsze tempo) przechodzi na nowe raz

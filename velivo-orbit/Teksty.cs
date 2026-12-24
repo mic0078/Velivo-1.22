@@ -775,6 +775,13 @@ namespace Velivo
             { "Animacje znowu działają", "Animations are running again" },
             { "wyłączony", "off" },
             { "koniec o ", "ends at " },
+            { "Zostaw też tam", "Keep it there too" },
+            { "Tylko na: ", "Only on: " },
+            { "Zdejmij z: ", "Take it off: " },
+            { "Zostawić też tam?", "Keep it there too?" },
+            { "Pulpit Windows", "Windows desktop" },
+            { "Do Orbita", "To Orbit" },
+            { "Kliknij: wróć do Orbita\nPrzeciągnij: przestaw", "Click: back to Orbit\nDrag: move" },
         };
     }
 }

@@ -9,6 +9,19 @@ namespace VelivoOrbit
     {
         internal static readonly Dictionary<string, string[]> Dane = new Dictionary<string, string[]>
         {
+            ["pulpit-w"] = new[]
+            {
+                "#39415f|||||M100,146q0,-10 10,-10h180q10,0 10,10v126q0,10 -10,10h-180q-10,0 -10,-10z",
+                "#4d8fe0|||||M112,148h176v110h-176z",
+                "#7fb4ff|||||M112,258q60,-70 176,-52v52z",
+                "#1e2140|||||M112,250h176v20h-176z",
+                "#5fe3c0|||||M180,254h12v12h-12z",
+                "#ffd36b|||||M196,254h12v12h-12z",
+                "#ff8f6b|||||M212,254h12v12h-12z",
+                "#f4f2ff|||||M124,160h14v14h-14zM124,184h14v14h-14zM124,208h14v14h-14z",
+                "#39415f|||||M182,282h36v22h-36z",
+                "#565a82|||||M154,302h92q6,0 6,6v6h-104v-6q0,-6 6,-6z",
+            },
             // kontroler do gier i zatrzymywanie
             ["pad-a"] = new[]
             {

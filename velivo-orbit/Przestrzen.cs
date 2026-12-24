@@ -85,7 +85,7 @@ namespace VelivoOrbit
         internal static bool CudzyPelnyEkran()
         {
             var h = GetForegroundWindow(); if (h == IntPtr.Zero || Pulpit(h) || Nakladka(h) || !IsWindowVisible(h) || IsIconic(h) || (GetWindowLong(h, -16) & Podpis) == Podpis && IsZoomed(h) || !GetWindowRect(h, out var r)) return false;
-            var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref m) || r.L > m.Caly.L || r.T > m.Caly.T || r.R < m.Caly.R || r.B < m.Caly.B) return false; GetWindowThreadProcessId(h, out uint pid); if (pid == ja) return false; try { return !_zrzuty.Contains(Path.GetFileName(Win.Program(h))); } catch (ArgumentException) { return true; }   // nagrywanie ekranu to nie gra
+            var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref m) || r.L > m.Caly.L || r.T > m.Caly.T || r.R < m.Caly.R || r.B < m.Caly.B) return false; GetWindowThreadProcessId(h, out uint pid); return pid != ja;
         }
         static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
         internal static bool NakladkaTeraz => Nakladka(GetForegroundWindow());

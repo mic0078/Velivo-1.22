@@ -47,17 +47,33 @@ namespace VelivoOrbit
         [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMiernik { [PreserveSig] int GetPeakValue(out float p); }
         // czy naprawdę słychać inny program; narzędzia, które tylko przepuszczają dźwięk całego komputera, pomijane - inaczej podkład uciszałby sam siebie
-        static readonly string[] _przepuszczaja = { "audiobalance", "audio balance", "velivosonic", "velivo sonic", "voicemeeter", "audiodg",
-            // nagrywanie ekranu: program słucha całego komputera, więc jego miernik pokazuje naszą własną muzykę (właściciel 2026-12-24: nagranie wychodziło nieme)
-            "snippingtool", "screenclippinghost", "screensketch", "gamebar", "bcastdvr", "obs64", "obs32", "sharex", "nvcontainer", "nvidia share", "nvidia overlay", "amdrsserv", "radeonsoftware", "bandicam", "camtasia", "camrecorder", "snagit", "xsplit", "streamlabs", "ffmpeg" }; static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        static readonly string[] _przepuszczaja = { "audiobalance", "audio balance", "velivosonic", "velivo sonic", "voicemeeter", "audiodg" }; static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        // nagrywanie ekranu słucha całego komputera, więc jego miernik pokazuje naszą własną muzykę (właściciel 2026-12-24: nagranie wychodziło nieme). Te same programy odtwarzają też nagrane filmy, więc liczą się dopiero, gdy są wyraźnie głośniejsze od nas
+        static readonly string[] _nagrywaja = { "snippingtool", "screenclippinghost", "screensketch", "gamebar", "bcastdvr", "obs64", "obs32", "sharex", "nvcontainer", "nvidia share", "nvidia overlay", "amdrsserv", "radeonsoftware", "bandicam", "camtasia", "camrecorder", "snagit", "xsplit", "streamlabs", "ffmpeg" };
         internal static bool SlychacInnych()
         {
-            foreach (var o in Sterowanie.NaWyjsciach(typeof(ISesje).GUID))
+            var l = new List<(uint pid, string plik, double p)>(); double nasz = 0; foreach (var o in Sterowanie.NaWyjsciach(typeof(ISesje).GUID))
             {
                 if (!(o is ISesje s) || s.GetSessionEnumerator(out var e) != 0 || e == null || e.GetCount(out int n) != 0) continue;
-                for (int i = 0; i < n; i++) if (e.GetSession(i, out var x) == 0 && x is ISesja z && x is IMiernik m && z.GetState(out int st) == 0 && st == 1 && m.GetPeakValue(out float p) == 0 && p > 0.004f && z.GetProcessId(out var pid) >= 0 && pid != 0 && pid != ja) { var f = Win.PlikProcesu(pid).ToLowerInvariant(); if (!_przepuszczaja.Any(f.Contains)) return true; }
+                for (int i = 0; i < n; i++) if (e.GetSession(i, out var x) == 0 && x is ISesja z && x is IMiernik m && z.GetState(out int st) == 0 && st == 1 && m.GetPeakValue(out float p) == 0 && z.GetProcessId(out var pid) >= 0 && pid != 0) { if (pid == ja) nasz = Math.Max(nasz, p); else l.Add((pid, Win.PlikProcesu(pid).ToLowerInvariant(), p)); }
             }
-            return false;
+            return sluch.Slychac(l, nasz, Environment.TickCount);
+        }
+        static readonly Sluch sluch = new Sluch();
+        // miernik pokazuje jedną chwilę, więc cicha scena filmu wygląda jak koniec (właściciel 2026-12-24: „jak film się odtwarza, wraca podkład”). Program, który już było słychać i dalej odtwarza, trzyma ciszę do trzech minut; gdy skończy albo stanie, muzyka wraca jak zwykle
+        internal sealed class Sluch
+        {
+            readonly Dictionary<uint, int> grali = new Dictionary<uint, int>();
+            internal bool Slychac(List<(uint pid, string plik, double p)> aktywne, double nasz, int teraz)
+            {
+                bool jest = false; foreach (var pid in grali.Keys.Where(k => !aktywne.Any(x => x.pid == k)).ToList()) grali.Remove(pid);
+                foreach (var (pid, plik, p) in aktywne)
+                {
+                    if (_przepuszczaja.Any(plik.Contains)) continue; bool nagrywa = _nagrywaja.Any(plik.Contains); if (p > 0.004 && (!nagrywa || p > nasz * 2.5)) { grali[pid] = teraz; jest = true; }
+                    else if (grali.TryGetValue(pid, out int kiedy) && unchecked(teraz - kiedy) < (nagrywa ? 60000 : 180000)) jest = true;
+                }
+                return jest;
+            }
         }
         internal static bool Gra(string prog) => Sesje(prog).Any(x => x.gra);
         internal static bool Wycisz(string prog, bool tak) { var l = Sesje(prog); var nikt = Guid.Empty; bool ok = l.Count > 0; foreach (var (_, g) in l) ok &= g.SetMute(tak, ref nikt) == 0; return ok; }

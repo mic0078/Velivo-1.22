@@ -124,7 +124,7 @@ namespace VelivoOrbit
         void PokazPrzyOknie(Kolo k)
         {
             SchowajPrzyOknie(k); if (ciagniete != null || przyOknie.Count > 0) return; double d = Math.Max(32, Math.Min(42, k.D * 0.24)); var h = k.H;
-            void M(string znak, uint barwa, string opis, double x, Action a) { var m = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(opis), H = IntPtr.Zero }; Panel.SetZIndex(m, 40); m.Sama(PanelWindows.Obraz(znak, barwa), opis, d * 0.56); m.Click += (s, e) => a(); m.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; m.Postaw(pole, new Point(k.Srodek.X + x * k.D * 0.36, k.Srodek.Y - k.D * 0.36)); przyOknie.Add(m); }
+            void M(string znak, uint barwa, string opis, double x, Action a) { var m = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(opis), H = IntPtr.Zero }; Panel.SetZIndex(m, 50); m.Sama(PanelWindows.Obraz(znak, barwa), opis, d * 0.56); m.Click += (s, e) => a(); m.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; m.Postaw(pole, new Point(k.Srodek.X + x * k.D * 0.36, k.Srodek.Y - k.D * 0.36)); przyOknie.Add(m); }
             M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij"), 1, () => Win.Zamknij(new[] { h })); M("M4,12 H19 M13,6 L19,12 L13,18", Nieb, Tr("Na inny pulpit"), -1, () => DokadOkno(h));
         }
         void SchowajPrzyOknie(Kolo zostaw) { if (zostaw != null && przyOknie.Count > 0 && przyOknie.Any(m => m.IsMouseOver)) return; foreach (var m in przyOknie) pole.Children.Remove(m); przyOknie.Clear(); }

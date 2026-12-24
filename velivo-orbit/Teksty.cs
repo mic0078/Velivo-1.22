@@ -429,6 +429,8 @@ namespace Velivo
             { "Sieć: pobiera ", "Network: downloading " }, { ", wysyła ", ", uploading " }, { "Dyski odpoczywają", "The disks are resting" }, { "Pracuje dysk ", "Working disk: " },
             { "Zbędne w Windows: ", "Not needed in Windows: " }, { "śpi", "asleep" }, { "pracuje", "working" }, { "Windows pracuje jak zwykle", "Windows works as usual" },
             { "Menu Start, widżety, telefon, Copilot i Teams pracują wolniej w tle. Otwarte od razu się budzą", "The Start menu, widgets, phone, Copilot and Teams run slower in the background. Once opened, they wake up at once" },
+            { "Włącz ruch kokpitu", "Start cockpit motion" }, { "Zatrzymaj ruch kokpitu", "Stop cockpit motion" }, { "Kokpit stoi, liczby zmieniają się co sekundę", "The cockpit is still, numbers change every second" }, { "Kokpit ożył", "The cockpit is alive" },
+            { "Ruch: ", "Motion: " }, { "animacje wyłączone w Ustawieniach", "animations are off in Settings" }, { "animacje wyłączone w Windows", "animations are off in Windows" }, { "animacje zatrzymane błyskawicą", "animations stopped with the lightning button" }, { "animacje włączone", "animations are on" }, { ", kokpit spokojny", ", calm cockpit" }, { ", kokpit żywy", ", lively cockpit" },
             { "Ruch kokpitu: ", "Cockpit motion: " }, { "spokojny", "calm" }, { "żywy", "lively" },
             { "Start z Windows: ", "Start with Windows: " },
             { "od razu Orbit", "Orbit right away" }, { "cicho w tle", "quietly in the background" },

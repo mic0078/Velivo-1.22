@@ -88,10 +88,12 @@ namespace VelivoOrbit
         void RuszKokpit()
         {
             if (!WidacKokpit) { kokpitZ?.Stop(); Pomiary.Stop(); return; } if (kokpitZ == null) { kokpitZ = new DispatcherTimer(DispatcherPriority.Render); kokpitZ.Tick += Dziennik.Pewnie(() => { if (!WidacKokpit) { kokpitZ.Stop(); Pomiary.Stop(); return; } double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.2, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(RysujKokpit)); }
-            Pomiary.Start(Potrzebne()); var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : 33); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
+            Pomiary.Start(Potrzebne()); var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : BezKarty ? 66 : 33); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
         }
         bool WidacKokpit => wskazniki.Count + boki.Count > 0 && w.T == Typ.Srodek && WidacKosmos && !zamyka && !naPulpicieW;
         // wyłączone animacje Orbita nie zatrzymują kokpitu (właściciel 2026-12-25): Kosmos stoi i nie obciąża słabszego komputera, a kokpit żyje. Ma własny wybór
+        // Windows rysuje bez karty graficznej (stary komputer, zdalny pulpit): połowa klatek, bo wtedy każda obciąża procesor
+        static bool BezKarty => RenderCapability.Tier >> 16 == 0 || RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
         bool KokpitStoi => U.KokpitSpokojny;
         void KrokKokpitu(double dt) { double t = kokpitCzas.Elapsed.TotalSeconds; if (KokpitStoi) dt = 0; foreach (var x in wskazniki) x.Krok(t, dt); foreach (var x in boki) x.Krok(t, KokpitStoi); }
 

@@ -32,7 +32,7 @@ namespace VelivoOrbit
         internal List<string> Szybkie => U.Szybkie ?? (U.Szybkie = SzybkieNaStart.ToList());
 
         // gotowe czynności: krótka nazwa mówi, co zrobi kliknięcie
-        internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut" };
+        internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut", "kokpit" };
         (string nazwa, ImageSource obraz, Action a)? Szybki(string id)
         {
             bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
@@ -52,6 +52,7 @@ namespace VelivoOrbit
                 case "pulpit": return (Tr("Pulpit Windows"), Kolo.Rysunek("pulpit-w"), PokazPulpitWindows);
                 case "reka": return (Tr("Pod ręką"), PanelWindows.Obraz(PanelWindows.T("Dźwięk")), () => PodReka(IntPtr.Zero));
                 case "historia": return (Tr("Ostatnie miejsca"), Kolo.Rysunek("u-ostatnio"), OstatnieMiejsca);
+                case "kokpit": int ko = (U.Kokpit + 1) % Kokpity.Length; return (Tr("Kokpit: ") + Tr(Kokpity[ko]), ObrazKokpitu(ko), () => UstawKokpit(ko));
                 case "zrzut": return (Tr("Zrzut ekranu"), PanelWindows.Obraz("M4,8 V4 H8 M16,4 H20 V8 M20,16 V20 H16 M8,20 H4 V16 M9,12 H15 M12,9 V15", Nieb), () => Puszczaj("ms-screenclip:", Tr("Zrzut ekranu"), false));
             }
             if (id.StartsWith("u:", StringComparison.Ordinal)) { var p = WszystkieUstawienia().FirstOrDefault(x => KluczUstawienia(x) == id); if (p != null) return (p.T, p.Obraz, () => p.A(Srodek())); }

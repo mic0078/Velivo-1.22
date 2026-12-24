@@ -42,6 +42,9 @@ namespace VelivoOrbit
         // ten sam składnik dźwięku na każdym czynnym wyjściu (program może grać na słuchawkach, gdy reszta gra na głośnikach)
         internal static List<object> NaWyjsciach(Guid co) { var l = new List<object>(); if (((ILista)new Lista()).EnumAudioEndpoints(0, 1, out var z) != 0 || z == null || z.GetCount(out var n) != 0) return l; for (uint i = 0; i < n; i++) { var g = co; if (z.Item(i, out var u) == 0 && u.Activate(ref g, 23, IntPtr.Zero, out var o) == 0 && o != null) l.Add(o); } return l; }
         static IUrz Wyjscie() => ((ILista)new Lista()).GetDefaultAudioEndpoint(0, 1, out var u) == 0 ? u : null;
+        [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMiernik { [PreserveSig] int GetPeakValue(out float v); }
+        // jak głośno gra teraz domyślne wyjście (0-1)
+        internal static Func<float> Miernik() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IMiernik).GUID; if (u.Activate(ref i, 23, IntPtr.Zero, out var o) != 0) return null; var m = (IMiernik)o; return () => m.GetPeakValue(out var v) == 0 ? v : 0; }
         static IGlos Glos() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IGlos).GUID; return u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? (IGlos)o : null; }
         static string Nazwa(IUrz u) { if (u.OpenPropertyStore(0, out var w) != 0) return null; var k = new Klucz { F = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), P = 14 }; if (w.GetValue(ref k, out var v) != 0) return null; try { return v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null; } finally { PropVariantClear(ref v); } }
 

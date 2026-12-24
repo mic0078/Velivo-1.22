@@ -88,7 +88,7 @@ namespace VelivoOrbit
         {
             double W = pole.ActualWidth, H = pole.ActualHeight; var kule = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null).Select(k => (p: k.Srodek, r: k.D / 2)).ToList();
             if (KuleKraza && tarczaZ != null) for (int i = 0; i < 240; i++) { double a = i * Math.PI / 120; kule.Add((new Point(srodekTarczy.X + tarczaZ.Rx * Math.Cos(a), srodekTarczy.Y + tarczaZ.Ry * Math.Sin(a)), tarczaZ.R)); }
-            Rect R(int n, double s, double ks) => WRogu(n, s, ks, W, H);
+            Rect R(int n, double s, double ks) => WRogu(n, s, ks, W, H, BokKosmosu);
             double Najwiecej(int n, double ks)
             {
                 for (double s = Math.Min(360, W * 0.2); s >= 150; s -= 4) { var r = R(n, s, ks); if (r.Top >= 4 && kule.All(k => { double dx = k.p.X - Math.Max(r.Left, Math.Min(r.Right, k.p.X)), dy = k.p.Y - Math.Max(r.Top, Math.Min(r.Bottom, k.p.Y)); return dx * dx + dy * dy >= (k.r + 6) * (k.r + 6); })) return s; }
@@ -111,15 +111,15 @@ namespace VelivoOrbit
             pamiecOkien.TryGetValue(h, out var zdj); var ob = new Border { Margin = new Thickness(BrzegM, 0, BrzegM, BrzegM), Cursor = System.Windows.Input.Cursors.Hand, Background = zdj == null ? Kolo.TloPola : new ImageBrush(zdj) { Stretch = Stretch.UniformToFill }, ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przywrócić")) }; Grid.SetRow(ob, 1); g.Children.Add(ob); m.Obszar = ob; ob.MouseLeftButtonUp += (s, e) => { e.Handled = true; ZRoguNaEkran(nr); };
             m.Rama = new Border { CornerRadius = new CornerRadius(rog), BorderThickness = new Thickness(2), BorderBrush = Oprawa.Obwod, Background = Kolo.TloDymka, Child = g }; m.Pasek = pas; pas.Background = Brushes.Transparent; pas.Cursor = System.Windows.Input.Cursors.SizeAll; pas.ToolTip = Listwa.Dymek(Tr("Przeciągnij, gdzie chcesz. Za brzeg zmienisz wielkość")); return m;
         }
-        void RysujRogi()
+        void RysujRogi() { if (ruszaMale) return; RysujRogiTeraz(); RysujKokpit(); }
+        void RysujRogiTeraz()
         {
-            if (ruszaMale) return;
             foreach (var m in maleOkna.Values) { m.Obraz?.Koniec(); pole.Children.Remove(m.Rama); } maleOkna.Clear(); if (w.T != Typ.Srodek || zamyka || tarczaZ == null || pole.ActualWidth < 10) return;
             foreach (var x in rogi.ToList())
             {
                 var h = x.Value; int nr = x.Key; if (!Pulpit.Tutaj(h)) continue; double ks = Miniatura.Ksztalt(h); var r = GdzieWRogu(nr, ks); if (r.IsEmpty) continue;
                 var m = maleOkna[nr] = ZbudujMale(nr, h, ks, 18, r.Width); m.Rama.Width = r.Width; m.Rama.Height = r.Height; Canvas.SetLeft(m.Rama, r.X); Canvas.SetTop(m.Rama, r.Y); Panel.SetZIndex(m.Rama, 30); pole.Children.Add(m.Rama); m.Obraz = new Miniatura(new WindowInteropHelper(this).Handle, h);
-                Ruchome(m, nr, new Scena { Obszar = ObszarKosmosu(), Skala = () => PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1, Domyslne = n => WRogu(n, szerRogow > 0 ? szerRogow : 190, ks, pole.ActualWidth, pole.ActualHeight), Gdzie = () => new Rect(Canvas.GetLeft(m.Rama), Canvas.GetTop(m.Rama), m.Rama.Width, m.Rama.Height), Inne = () => maleOkna.Where(y => y.Key != nr).ToDictionary(y => y.Key, y => (new Rect(Canvas.GetLeft(y.Value.Rama), Canvas.GetTop(y.Value.Rama), y.Value.Rama.Width, y.Value.Rama.Height), y.Value)), Ustaw = g => { m.Rama.Width = g.Width; m.Rama.Height = g.Height; Canvas.SetLeft(m.Rama, g.X); Canvas.SetTop(m.Rama, g.Y); pole.UpdateLayout(); UstawMiniatury(); } });
+                Ruchome(m, nr, new Scena { Obszar = ObszarKosmosu(), Skala = () => PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1, Domyslne = n => WRogu(n, szerRogow > 0 ? szerRogow : 190, ks, pole.ActualWidth, pole.ActualHeight, BokKosmosu), Gdzie = () => new Rect(Canvas.GetLeft(m.Rama), Canvas.GetTop(m.Rama), m.Rama.Width, m.Rama.Height), Inne = () => maleOkna.Where(y => y.Key != nr).ToDictionary(y => y.Key, y => (new Rect(Canvas.GetLeft(y.Value.Rama), Canvas.GetTop(y.Value.Rama), y.Value.Rama.Width, y.Value.Rama.Height), y.Value)), Ustaw = g => { m.Rama.Width = g.Width; m.Rama.Height = g.Height; Canvas.SetLeft(m.Rama, g.X); Canvas.SetTop(m.Rama, g.Y); pole.UpdateLayout(); UstawMiniatury(); } });
             }
             if (maleOkna.Count > 0) { pole.UpdateLayout(); UstawMiniatury(); }
         }

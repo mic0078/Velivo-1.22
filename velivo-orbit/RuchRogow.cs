@@ -19,11 +19,11 @@ namespace VelivoOrbit
         // gdzie rysowane są małe okna: Kosmos albo cały ekran (wtedy każde jest osobnym oknem Windows)
         internal sealed class Scena { internal Rect Obszar; internal Func<double> Skala; internal Func<int, Rect> Domyslne; internal Func<Rect> Gdzie; internal Func<Dictionary<int, (Rect r, MaleOkno m)>> Inne; internal Action<Rect> Ustaw; }
 
-        static Rect WRogu(int n, double s, double ks, double W, double H) { double h = WysokoscM(s, ks); return new Rect(n >= PrawyDolny ? W - s - 8 : 8, n == LewyGorny || n == PrawyGorny ? 6 : H - h - (n == PrawyDolny ? 24 : 8), s, h); }
-        Rect ObszarKosmosu() => new Rect(8, 6, Math.Max(0, pole.ActualWidth - 16), Math.Max(0, pole.ActualHeight - 14));
+        static Rect WRogu(int n, double s, double ks, double W, double H, double bok) { double h = WysokoscM(s, ks); return new Rect(n >= PrawyDolny ? W - s - 8 - bok : 8 + bok, n == LewyGorny || n == PrawyGorny ? 6 : H - h - (n == PrawyDolny ? 24 : 8), s, h); }
+        Rect ObszarKosmosu() => new Rect(8 + BokKosmosu, 6, Math.Max(0, pole.ActualWidth - 16 - 2 * BokKosmosu), Math.Max(0, pole.ActualHeight - 14));
         internal Dictionary<int, (Rect r, MaleOkno m)> InneOkna(int nr) => oknaRogow.Where(x => x.Key != nr).ToDictionary(x => x.Key, x => (x.Value.Gdzie, x.Value.M));
         MiejsceOkna Moje(int nr) => U.MaleMiejsca.TryGetValue(nr.ToString(), out var m) && m != null && m.Wlasne ? m : null;
-        Rect GdzieWRogu(int nr, double ks) { var d = MiejsceWRogu(nr, ks); if (Moje(nr) == null) return d; return Ulozone(nr, d.IsEmpty ? WRogu(nr, 190, ks, pole.ActualWidth, pole.ActualHeight) : d, ObszarKosmosu(), ks); }
+        Rect GdzieWRogu(int nr, double ks) { var d = MiejsceWRogu(nr, ks); if (Moje(nr) == null) return d; return Ulozone(nr, d.IsEmpty ? WRogu(nr, 190, ks, pole.ActualWidth, pole.ActualHeight, BokKosmosu) : d, ObszarKosmosu(), ks); }
         // największa szerokość, przy której całe okno mieści się w obszarze
         static double NajwiecejM(Rect ob, double ks) => Math.Max(NajmniejM, Math.Min(ob.Width * 0.6, (ob.Height - PasekM - BrzegM) * ks + 2 * BrzegM));
         internal Rect Ulozone(int nr, Rect d, Rect ob, double ks)

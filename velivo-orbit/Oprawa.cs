@@ -20,7 +20,7 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
 
         internal struct Otwor { internal IntPtr H; internal Przestrzen.Prostokat P; internal string Tytul; internal bool Teraz; internal double Rog; }
-        readonly Okno o; readonly double rog; readonly Canvas c = new Canvas(); IntPtr ja; string stan = "";
+        readonly Okno o; readonly double rog; readonly Canvas c = new Canvas(); IntPtr ja; string stan = ""; double poleL, poleT, skalaO = 1;
         internal static readonly Brush Obwod = Zamroz(new LinearGradientBrush(Color.FromRgb(0x7C, 0x5C, 0xFF), Color.FromRgb(0x2E, 0xD3, 0xC6), 0));
         static Brush Zamroz(Brush b) { b.Freeze(); return b; }
 
@@ -28,7 +28,7 @@ namespace VelivoOrbit
         internal Oprawa(Okno o, double rog)
         {
             this.o = o; this.rog = rog; Title = "Velivo Orbit – oprawa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = null; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Content = c;
-            szybkieZ.Tick += (s, e) => { szybkieZ.Stop(); if (szybkie != null) ZwinSzybkie(blysk); }; Closed += (s, e) => szybkieZ.Stop();
+            szybkieZ.Tick += (s, e) => { szybkieZ.Stop(); if (szybkie != null) ZwinSzybkie(blysk); }; Closed += (s, e) => ZamknijRzad();
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };
         }
 
@@ -37,15 +37,15 @@ namespace VelivoOrbit
         {
             var nowy = pole.L + "," + pole.T + "," + pole.W + "," + pole.H + "," + skala + string.Join("|", otwory.Select(x => x.H + ":" + x.P.L + "," + x.P.T + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Rog)) + (ikona != null); bool byla = IsVisible, inna = nowy != stan;
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
-            if (!byla) { Show(); if (o.Anim) c.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200))); }
+            if (!byla) Show();   // od razu, bez rozjaśniania: to okno na cały ekran i każda klatka kosztowała tyle co cały ekran
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
             if (!byla || inna || otwory.Any(x => Przestrzen.Nad(x.H, ja))) SetWindowPos(ja, new IntPtr(-1), pole.L, pole.T, pole.W, pole.H, 0x10);
         }
-        internal void Schowaj() { if (!IsVisible) return; if (szybkie != null) { c.Children.Remove(szybkie); c.Children.Remove(niebo); szybkie = null; szybkieNr++; szybkieZ.Stop(); o.SzybkieNad = IntPtr.Zero; stan = ""; } Hide(); }
+        internal void Schowaj() { if (!IsVisible) return; if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); Hide(); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {
-            c.Children.Clear(); wybor = null; szybkie = null; szybkieNr++; szybkieZ.Stop(); Action otwarte = null; double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
+            c.Children.Clear(); wybor = null; poleL = pole.L; poleT = pole.T; skalaO = s; Action otwarte = null; double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
             Rect R(Otwor x) => new Rect((x.P.L - pole.L) / s, (x.P.T - pole.T) / s, x.P.W / s, x.P.H / s);
             foreach (var x in otwory) g = new CombinedGeometry(GeometryCombineMode.Exclude, g, new RectangleGeometry(R(x), x.Rog, x.Rog)); g.Freeze();
             c.Children.Add(new Path { Data = g, Fill = Kolo.Tapeta() });
@@ -67,28 +67,34 @@ namespace VelivoOrbit
                 ro.Content = ek; System.Windows.Automation.AutomationProperties.SetName(ro, Tr("Małe okno w rogu")); ro.ToolTip = Listwa.Dymek(Tr("Małe okno w rogu Kosmosu")); double px = r.Right, py = r.Y + 10; ro.Click += (q, e) => WyborRogu(uch, px, py); Canvas.SetLeft(ro, r.Right - 3 * d - 28); Canvas.SetTop(ro, od + (gora - d) / 2); c.Children.Add(ro);
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Canvas.SetLeft(bl, r.Right - 4 * d - 36); Canvas.SetTop(bl, od + (gora - d) / 2); c.Children.Add(bl);
-                bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => RozwinSzybkie(uch, r, bl, false);
+                bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
+                bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }
-            otwarte?.Invoke();
+            if (otwarte != null) otwarte(); else if (szybkie != null) { szybkie = null; szybkieNr++; szybkieZ.Stop(); okno?.Hide(); }
         }
         internal static UIElement ZnakZwin() { var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }); return rys; }
 
         // ---------- szybkie przyciski ----------
-        Border szybkie; Canvas niebo; int szybkieNr; Kolo blysk; readonly System.Windows.Threading.DispatcherTimer szybkieZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; internal Border Szybkie => szybkie;
+        // w osobnym, małym oknie: oprawa jest przezroczysta i wielka jak ekran, więc każda klatka meteorytów przerysowywała cały ekran i rząd się przycinał (właściciel 2026-12-25)
+        OknoSzybkich okno; Border szybkie; Canvas niebo; int szybkieNr; Kolo blysk; Rect rzadPrzy; readonly System.Windows.Threading.DispatcherTimer szybkieZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; internal Border Szybkie => szybkie; internal Window OknoRzedu => okno;
         void RozwinSzybkie(IntPtr h, Rect r, Kolo bl, bool wylot)
         {
-            if (wybor != null) { c.Children.Remove(wybor); wybor = null; } if (szybkie != null) { c.Children.Remove(szybkie); c.Children.Remove(niebo); } int nr = ++szybkieNr; blysk = bl; bl.BorderBrush = Kolo.Mieta;
+            if (wybor != null) { c.Children.Remove(wybor); wybor = null; } int nr = ++szybkieNr; blysk = bl; rzadPrzy = r; bl.BorderBrush = Kolo.Mieta; if (okno == null) okno = new OknoSzybkich();
             // po kliknięciu nazwy mówią już co innego (zatrzymaj - włącz), więc rząd rysuje się od nowa; gdy czynność go zamknęła, znika
-            var wr = o.RzadWOprawie(h, r.Width - 24, () => Dispatcher.BeginInvoke(new Action(() => { if (nr != szybkieNr) return; if (o.SzybkieNad == h) RozwinSzybkie(h, r, bl, false); else ZwinSzybkie(bl); }), System.Windows.Threading.DispatcherPriority.Background));
-            var x = szybkie = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, Child = wr }; double sz = wr.Width + 31; niebo = new Canvas { IsHitTestVisible = false };
-            Canvas.SetLeft(x, Math.Max(r.X + 8, r.Right - sz - 12)); Canvas.SetTop(x, r.Y + 10); c.Children.Add(x); c.Children.Add(niebo); c.UpdateLayout(); if (wylot) { Dzwiek.Graj("menu"); Okno.Lot(x, niebo, c, wr.Children.OfType<Panel>().ToList(), Srodek(bl), true, () => nr == szybkieNr, () => { }); }
+            var wr = o.RzadWOprawie(h, r.Width - 24, () => Dispatcher.BeginInvoke(new Action(() => { if (nr != szybkieNr) return; if (o.SzybkieNad == h) RozwinSzybkie(h, r, blysk, false); else ZwinSzybkie(blysk); }), System.Windows.Threading.DispatcherPriority.Background));
+            var x = szybkie = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, Child = wr }; niebo = new Canvas { IsHitTestVisible = false }; double sz = wr.Width + 31; x.Width = sz; x.Measure(new Size(sz, double.PositiveInfinity));
+            // okno obejmuje rząd i błyskawicę, z której wylatują meteoryty
+            var s0 = Srodek(bl); double x0 = Math.Max(r.X + 8, r.Right - sz - 12), y0 = r.Y + 10; var ob = new Rect(new Point(Math.Min(x0, s0.X - 24) - 8, s0.Y - 24), new Point(Math.Max(x0 + sz, s0.X + 24) + 8, y0 + x.DesiredSize.Height + 12)); Canvas.SetLeft(x, x0 - ob.X); Canvas.SetTop(x, y0 - ob.Y);
+            okno.X0 = ob.X; okno.Y0 = ob.Y; okno.Postaw(x, niebo, new Rect(poleL + ob.X * skalaO, poleT + ob.Y * skalaO, ob.Width * skalaO, ob.Height * skalaO), ob.Size); if (wylot) { Dzwiek.Graj("menu"); Okno.Lot(x, niebo, okno.Plotno, wr.Children.OfType<Panel>().ToList(), new Point(s0.X - ob.X, s0.Y - ob.Y), true, () => nr == szybkieNr, () => { }); }
             x.MouseEnter += (s, e) => szybkieZ.Stop(); x.MouseLeave += (s, e) => { szybkieZ.Stop(); szybkieZ.Start(); }; szybkieZ.Stop(); if (!x.IsMouseOver) { szybkieZ.Interval = TimeSpan.FromSeconds(wylot ? 3 : 1.5); szybkieZ.Start(); }
         }
         Point Srodek(Kolo k) => new Point(Canvas.GetLeft(k) + k.D / 2, Canvas.GetTop(k) + k.D / 2);
         void ZwinSzybkie(Kolo bl)
         {
-            szybkieZ.Stop(); o.SzybkieNad = IntPtr.Zero; bl.BorderBrush = Kolo.Linia; if (szybkie == null) return; int nr = ++szybkieNr; var x = szybkie; var n = niebo; szybkie = null; n.Children.Clear(); x.IsHitTestVisible = false; Okno.Lot(x, n, c, ((WrapPanel)x.Child).Children.OfType<Panel>().ToList(), Srodek(bl), false, () => true, () => { c.Children.Remove(x); c.Children.Remove(n); });
+            szybkieZ.Stop(); o.SzybkieNad = IntPtr.Zero; bl.BorderBrush = Kolo.Linia; if (szybkie == null) return; int nr = ++szybkieNr; var x = szybkie; szybkie = null; niebo.Children.Clear(); x.IsHitTestVisible = false; var s0 = blysk == null ? new Point() : Srodek(blysk);
+            Okno.Lot(x, niebo, okno.Plotno, ((WrapPanel)x.Child).Children.OfType<Panel>().ToList(), new Point(s0.X - okno.X0, s0.Y - okno.Y0), false, () => nr == szybkieNr, () => okno?.Hide());
         }
+        void ZamknijRzad() { szybkieNr++; szybkieZ.Stop(); szybkie = null; okno?.Close(); okno = null; }
 
         // „W który róg lecimy?”: mały obraz ekranu z czterema rogami; zajęty mówi, kto tam jest (tamten zwinie się na orbitę). Drugie kliknięcie przycisku albo zjechanie myszą zamyka
         Border wybor; internal Border Wybor => wybor;
@@ -104,5 +110,21 @@ namespace VelivoOrbit
             sp.Children.Add(g); var x = wybor = new Border { Width = w, Height = wy, CornerRadius = new CornerRadius(28), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1.5), Child = sp }; Canvas.SetLeft(x, Math.Max(8, prawo - w - 12)); Canvas.SetTop(x, gora); c.Children.Add(x);
             var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; x.MouseEnter += (s, e) => z.Stop(); x.MouseLeave += (s, e) => z.Start(); z.Tick += (s, e) => { z.Stop(); if (wybor == x) { c.Children.Remove(x); wybor = null; } }; z.Start();
         }
+    }
+
+    // małe przezroczyste okno na rząd szybkich przycisków; nie zabiera klawiatury programowi
+    sealed class OknoSzybkich : Window
+    {
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
+        internal readonly Canvas Plotno = new Canvas(); internal double X0, Y0; IntPtr ja;
+        internal OknoSzybkich()
+        {
+            Title = "Velivo Orbit – szybkie przyciski"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = null; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Content = Plotno;
+            SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); };
+        }
+        internal void Przygotuj(double x, double y) { Width = Height = 1; Show(); SetWindowPos(ja, new IntPtr(-1), (int)x, (int)y, 1, 1, 0x10); }
+        internal void Postaw(Border rzad, Canvas niebo, Rect px, Size s) { Plotno.Children.Clear(); Plotno.Children.Add(rzad); Plotno.Children.Add(niebo); Width = s.Width; Height = s.Height; if (!IsVisible) Show(); SetWindowPos(ja, new IntPtr(-1), (int)Math.Round(px.X), (int)Math.Round(px.Y), (int)Math.Ceiling(px.Width), (int)Math.Ceiling(px.Height), 0x10); Plotno.UpdateLayout(); }
     }
 }

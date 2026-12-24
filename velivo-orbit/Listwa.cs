@@ -34,11 +34,17 @@ namespace VelivoOrbit
             Popup Nad(UIElement c, UIElement przy) => new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, PlacementTarget = przy, VerticalOffset = -10, Child = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), BorderBrush = Kolo.Linia, Background = Kolo.TloDymka, Padding = new Thickness(10), Child = c } };
             okienko = Nad(wyniki, linia); wyniki.Width = 480; tresc.MaxWidth = 640; tresc.Margin = new Thickness(12, 0, 12, 1); wiadomosc = Nad(tresc, linia); wiad.Tick += (s, e) => { wiad.Stop(); wiadomosc.IsOpen = false; };
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | BezKlawiatury | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
-            linia.PreviewMouseLeftButtonDown += (s, e) => { if (IsActive) return; SetWindowLong(ja, -20, GetWindowLong(ja, -20) & ~BezKlawiatury); Activate(); szukaj.Focus(); }; Deactivated += (s, e) => KoniecSzukania();
+            linia.PreviewMouseLeftButtonDown += (s, e) => WezPole(); Deactivated += (s, e) => KoniecSzukania();
             szukaj.TextChanged += (s, e) => { oddaj.Stop(); wiadomosc.IsOpen = false; var q = szukaj.Text.Trim(); if (q == "") { okienko.IsOpen = false; return; } o.ZrobWyniki(q, wyniki, false, () => { szukaj.Text = ""; oddaj.Start(); }); okienko.IsOpen = true; };
             szukaj.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; Oddaj(); } else if (e.Key == Key.Enter && wyniki.Children.Count > 0 && okienko.IsOpen) { e.Handled = true; ((Button)wyniki.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); } };
             oddaj.Tick += (s, e) => { oddaj.Stop(); if (IsActive) Oddaj(); };   // nic nie weszło na wierzch (wynik działania, nieudane otwarcie) - klawiatura wraca do programu
             p.Tyk += Pilnuj; mysz.Tick += Dziennik.Pewnie(Krawedz); zegar.Tick += Dziennik.Pewnie(() => { if (Przestrzen.NakladkaTeraz) return; p.Pilnuj(); if (p.FilmNaCalymEkranie) { if (!wysunieta) { Pokaz(true); return; } } else if (IsVisible) { Opraw(); Obejrzyj(); } pasek.Odswiez(); });
+        }
+        // o klawiaturę pytamy Windows, nie WPF: IsActive mówi „tak” także wtedy, gdy Windows jej nie oddał - pole świeciło, a litery szły do programu pod spodem (właściciel 2026-12-25)
+        void WezPole()
+        {
+            if (Win.MaKlawiature(ja) && szukaj.IsKeyboardFocused) return; SetWindowLong(ja, -20, GetWindowLong(ja, -20) & ~BezKlawiatury); Win.WezKlawiature(ja); szukaj.Focus(); int n = 0;
+            var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) }; z.Tick += Dziennik.Pewnie(() => { if (Win.MaKlawiature(ja)) { z.Stop(); if (!szukaj.IsKeyboardFocused) szukaj.Focus(); return; } if (++n < 3) { Win.WezKlawiature(ja); return; } z.Stop(); Keyboard.ClearFocus(); KoniecSzukania(); }); z.Start();   // nie udało się - pole nie udaje, że słucha
         }
         void KoniecSzukania() { oddaj.Stop(); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | BezKlawiatury); if (szukaj.Text != "") szukaj.Text = ""; okienko.IsOpen = false; }
         void Oddaj() { KoniecSzukania(); if (p.Biezacy != IntPtr.Zero) Win.Pokaz(p.Biezacy); }

@@ -104,6 +104,11 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        internal static bool MaKlawiature(IntPtr h) => GetForegroundWindow() == h;
+        // Windows potrafi odmówić oddania klawiatury, gdy uzna, że ostatnie kliknięcie nie było u nas. Pusty ruch myszy (zero punktów) robi z nas ostatniego, i wtedy oddaje
+        [StructLayout(LayoutKind.Sequential)] struct RuchMyszy { internal int Typ; internal MyszWe M; } [StructLayout(LayoutKind.Sequential)] struct MyszWe { internal int X, Y; internal uint Dane, Co, Czas; internal IntPtr Extra; }
+        [DllImport("user32.dll")] static extern uint SendInput(uint ile, RuchMyszy[] co, int rozmiar);
+        internal static bool WezKlawiature(IntPtr h) { if (MaKlawiature(h)) return true; if (SetForegroundWindow(h) && MaKlawiature(h)) return true; SendInput(1, new[] { new RuchMyszy() }, Marshal.SizeOf(typeof(RuchMyszy))); SetForegroundWindow(h); return MaKlawiature(h); }
         // na wierzchu jest już jakiś program (nie Orbit, nie pulpit i nie chwila przerwy między oknami)
         internal static bool InnyNaWierzchu()
         {

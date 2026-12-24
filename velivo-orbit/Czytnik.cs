@@ -16,6 +16,7 @@ namespace VelivoOrbit
         internal bool Program, Folder, Pulpit, Pasek;
         internal int Ile; internal DateTime Ostatnio, Dodano;
         internal System.Windows.Media.ImageSource Ikona;
+        internal List<string> Scalone;   // identyfikatory tych samych programów z innych miejsc
         internal bool Argumenty() => !string.IsNullOrWhiteSpace(Arg);
     }
 
@@ -37,7 +38,7 @@ namespace VelivoOrbit
             var l = new List<Rzecz>();
             Proba(Tr("pulpit"), () => { foreach (var p in Pulpity.Distinct(StringComparer.OrdinalIgnoreCase)) if (Directory.Exists(p)) foreach (var s in Directory.EnumerateFileSystemEntries(p)) Proba(null, () => Dodaj(l, ZPliku(s, true))); });
             // własne skróty użytkownika; na odłączonym dysku znikają i wracają razem z nim
-            foreach (var w in Wlasne) Proba(null, () => { if (File.Exists(w.Key) || Directory.Exists(w.Key)) Dodaj(l, Wlasna(w.Key, w.Value)); });
+            foreach (var w in Wlasne) Proba(null, () => { if (!File.Exists(w.Key) && !Directory.Exists(w.Key)) return; var r = Wlasna(w.Key, w.Value); if (r != null && !l.Any(x => x.Id == r.Id)) l.Add(r); });   // zawsze osobne koło: użytkownik wskazał właśnie ten plik
             Proba(null, () => Systemowe(l));
             int przed = l.Count;
             Proba(null, () => Programy(l));
@@ -92,7 +93,7 @@ namespace VelivoOrbit
             if (r == null) return null;
             var j = l.FirstOrDefault(x => x.Id == r.Id) ?? (r.Program ? l.FirstOrDefault(x => x.Program && (Klucz(x.Nazwa) == Klucz(r.Nazwa) || r.Cel != "" && !Wspolny(r.Cel) && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase) && !x.Argumenty() && !r.Argumenty())) : null);
             if (j == null) { l.Add(r); return r; }
-            j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; return j;
+            if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; return j;
         }
         static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         // jeden plik uruchamia różne rzeczy - sama ta sama ścieżka nic nie znaczy

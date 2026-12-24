@@ -57,6 +57,11 @@ namespace VelivoOrbit
                     }
             }
         }
+        // alarm: zaczyna cicho, przez pół minuty dochodzi do pełnej głośności
+        internal static void Dzwonek(string nazwa, Func<bool> gra)
+        {
+            using (var s = new Nasz(nazwa)) { int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0.12; using (var w = new Wyjscie(s.Hz, ramek)) while (gra()) { Pelny(s, b); g = Math.Min(0.95, g + 0.83 / 240); for (int i = 0; i < b.Length; i++) b[i] = Sc(b[i] * g); if (!w.Oddaj(b)) { Thread.Sleep(1500); return; } } }
+        }
         static short Sc(double x) => (short)Math.Max(-32768, Math.Min(32767, Math.Round(x)));
         static void Pelny(IZrodlo s, short[] b) { int r = 0, puste = 0; while (r < b.Length) { int x = s.Czytaj(b, r); if (x == 0) { if (++puste > 2) throw new InvalidDataException("dźwięk się urwał"); s.Poczatek(); } else { puste = 0; r += x; } } }
         // co sekundę: czy słychać inny program. Dwa razy z rzędu = cichnie (krótki sygnał powiadomienia nie wystarczy), cztery sekundy ciszy = wraca
@@ -64,7 +69,7 @@ namespace VelivoOrbit
         {
             var t = DateTime.UtcNow; if ((t - spr).TotalMilliseconds >= 1000 || t < spr)
             {
-                spr = t; bool slychac; try { slychac = Inni(); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { slychac = false; }   // bez karty dźwiękowej Windows nie ma czego podać
+                spr = t; bool slychac; try { slychac = OknoAlarmu.Dzwoni || Inni(); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { slychac = false; }   // bez karty dźwiękowej Windows nie ma czego podać
                 if (slychac) { glosni++; if (glosni >= 2) cicho = 0; } else { glosni = 0; if (cicho < 4) cicho++; }
             }
             return cicho < 4;

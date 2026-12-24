@@ -74,6 +74,7 @@ Filename: "{app}\VelivoOrbit.exe"; Description: "{cm:RunApp}"; Flags: nowait pos
 [UninstallRun]
 ; najpierw prośba: okna programów wracają na swoje miejsca, potem start z Windows wyłączony
 Filename: "{app}\VelivoOrbit.exe"; Parameters: "--koniec"; Flags: runhidden; RunOnceId: "KoniecOrbit"
+Filename: "{app}\VelivoOrbit.exe"; Parameters: "--alarmy-usun"; Flags: runhidden; RunOnceId: "AlarmyOrbit"
 Filename: "{app}\VelivoOrbit.exe"; Parameters: "--start-wyl"; Flags: runhidden; RunOnceId: "StartOrbit"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM VelivoOrbit.exe"; Flags: runhidden; RunOnceId: "ZamknijOrbit"
 

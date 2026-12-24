@@ -81,6 +81,9 @@ namespace VelivoOrbit
             g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Kolo.TloDymka, Padding = new Thickness(9, 3, 10, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.15), Child = sp });
             k.H = x.H; k.Podglad = obraz; k.Content = g; System.Windows.Automation.AutomationProperties.SetName(k, x.T); if (obrazy.TryGetValue(x.H, out var o)) Naloz(k, o);
         }
+        // ta sama kula nad listwą; ostatni znany obraz od razu, świeży dochodzi za chwilę
+        internal Kolo KulaOkna(IntPtr h, string prog, double d) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia, 1.5); TrescOkna(k, new Punkt { H = h, T = Win.Tytul(h), Prog = prog }, d); if (!obrazy.ContainsKey(h) && pamiecOkien.TryGetValue(h, out var o)) Naloz(k, o); return k; }
+        internal void NowyObraz(IntPtr h, Kolo k, ImageSource o) { if (obrazy.ContainsKey(h)) obrazy[h] = o; Naloz(k, o); }
         static void Naloz(Kolo k, ImageSource o) { k.Podglad.Fill = new ImageBrush(o) { Stretch = Stretch.UniformToFill }; k.Podglad.Visibility = Visibility.Visible; }
         // tylko gdy podgląd jest na ekranie: co sekundę nowe obrazy, po jednym, w tle; po wyjściu obrazy znikają z pamięci
         void Podgladaj()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,16 +14,27 @@ namespace VelivoOrbit
     // gdy mu się uda. Jedna czynność naraz, kilka prostych słów, nic nie jest zablokowane - można robić co innego albo pominąć. Wraca z Ustawień („Jak to działa”)
     sealed partial class Okno
     {
-        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Poloz, Napisz, Koniec }
+        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Poloz, Napisz, Uklad, Ostatnie, Zegar, Ustawienia, Koniec }
         Rada rada; readonly Canvas pokaz = new Canvas { IsHitTestVisible = false }; readonly Canvas pokazPrzyciski = new Canvas();
 
-        internal void Podpowiedzi() { ZamknijNakladke(); DoSrodka(); szukaj.Text = ""; rada = Rada.Kliknij; PokazRade(); }
+        // krótkie lekcje, każda osobno; pierwsza sama po pierwszym uruchomieniu
+        static readonly Rada[] _pierwsze = { Rada.Kliknij, Rada.Wroc, Rada.Ukladaj, Rada.Wybierz, Rada.Poloz, Rada.Napisz }; Rada[] lekcja = _pierwsze; int krokLekcji;
+        internal void Podpowiedzi() => Lekcja(_pierwsze);
+        void Lekcja(params Rada[] l) { ZamknijNakladke(); DoSrodka(); szukaj.Text = ""; lekcja = l; krokLekcji = 0; rada = l[0]; PokazRade(); }
+        void WybierzLekcje() => Krag(Srodek(), Tr("Co pokazać?"), new List<(string, Action)> { (Tr("Pierwsze kroki"), Podpowiedzi), (Tr("Inny układ planety"), () => Lekcja(Rada.Kliknij, Rada.Uklad)), (Tr("Powrót tam, gdzie się było"), () => Lekcja(Rada.Ostatnie)), (Tr("Alarmy i kalendarz"), () => Lekcja(Rada.Zegar)), (Tr("Tło, ruch i dźwięki"), () => Lekcja(Rada.Ustawienia)) }, true, "u-jak", "duzo-1", "u-ostatnio", "o-zegar", "u-panel");
+        // zgubienie poznaje się po klikaniu w puste miejsce: trzy razy w osiem sekund. Także klawisz F1
+        readonly List<DateTime> puste = new List<DateTime>();
+        void PusteKlikniecie() { if (!U.Pomoc || rada != Rada.Brak || uklada || nakladka.Visibility == Visibility.Visible) return; var t = DateTime.Now; puste.RemoveAll(x => (t - x).TotalSeconds > 8); puste.Add(t); if (puste.Count < 3) return; puste.Clear(); Pomoc(); }
+        internal void Pomoc()
+        {
+            var l = new List<(string, Action)>(); var r = new List<string>(); void D(string t, string rys, Action a) { l.Add((Tr(t), a)); r.Add(rys); } if (w.T != Typ.Srodek) D("Początek", "o-planeta", DoSrodka); D("Ostatnie miejsca", "u-ostatnio", OstatnieMiejsca); D("Szukaj", "o-lupa", () => { ZamknijNakladke(); szukaj.Focus(); }); D("Jak to działa", "u-jak", WybierzLekcje); if (U.Pomoc) D("Nie pokazuj tego więcej", "u-ukryte", () => { U.Pomoc = false; Zapisz(); Powiedz(Tr("Dobrze. Pomoc wróci po klawiszu F1 albo z Ustawień")); }); Krag(Srodek(), Tr("W czym pomóc?"), l, true, r.ToArray());
+        }
         void KoniecRad() { rada = Rada.Brak; pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (!U.Poznane) { U.Poznane = true; Zapisz(); } }
 
         // wywoływane po każdej czynności użytkownika: czy właśnie zrobił to, co pokazujemy
         void Zrobil(Rada co)
         {
-            if (rada == Rada.Brak || co != rada) return; rada = co + 1;
+            if (rada == Rada.Brak || co != rada) return; rada = ++krokLekcji < lekcja.Length ? lekcja[krokLekcji] : Rada.Koniec;
             if (rada == Rada.Koniec) { PokazRade(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; t.Tick += (s, e) => { t.Stop(); if (rada == Rada.Koniec) { szukaj.Text = ""; KoniecRad(); } }; t.Start(); return; }
             PokazRade();
         }
@@ -39,6 +51,10 @@ namespace VelivoOrbit
             else if (rada == Rada.Wybierz) { var k = pole.Children.OfType<Kolo>().FirstOrDefault(x => x.R != null) ?? m.FirstOrDefault(); if (k == null) return; cel = K(k); d = k.D; t = Tr("A teraz to, co przekładasz"); }
             else if (rada == Rada.Poloz) { if (wziete == null) return; var k = m.FirstOrDefault(x => !Trzymane(x) && x.Miejsce != "programy" && x.Miejsce != "dyski"); if (k == null) return; cel = K(k); d = k.D; t = Tr("I tam, gdzie ma być"); }
             else if (rada == Rada.Napisz) { cel = szukaj.TranslatePoint(new Point(szukaj.ActualWidth * 0.3, szukaj.ActualHeight / 2), Ekran); t = Tr("Szukasz czegoś? Napisz"); }
+            else if (rada == Rada.Uklad) { var b = Potomne<Button>(pole).FirstOrDefault(x => x.Content is TextBlock y && y.Text == Tr("Układ")); if (b == null) { cel = poczatek == null ? (Point?)null : N(poczatek); t = Tr("Na tej planecie jest za mało rzeczy na inny układ"); } else { cel = N(b); t = Tr("Tu zmienisz, jak wygląda ta planeta"); } }
+            else if (rada == Rada.Ostatnie) { cel = N(dolny.Historia1); t = Tr("Tu są miejsca, które były ostatnio otwarte"); }
+            else if (rada == Rada.Zegar) { cel = N(dolny.Zegar1); t = Tr("Kliknij godzinę: kalendarz, alarmy, minutnik i stoper"); }
+            else if (rada == Rada.Ustawienia) { var b = Potomne<Button>(this).FirstOrDefault(x => x.Content is TextBlock y && y.Text == Tr("Ustawienia")); if (b == null) return; cel = N(b); t = Tr("Tu wybierzesz tło, ruch planet, kursor i dźwięki"); }
             else { Dymek_(Tr("I to wszystko. Miłego dnia!"), new Point(W / 2, H * 0.12)); return; }
             if (cel == null) return; var c = cel.Value; if (d > 0) Pierscien(c, d + 20);
             // napis tuż przy miejscu, po stronie środka ekranu, żeby nic nie wyszło poza ekran

@@ -20,7 +20,7 @@ namespace VelivoOrbit
         internal void ZapiszHistorie() { if (!historiaNowa) return; historiaNowa = false; U.Zapisz(); }
         internal void OstatnieMiejsca()
         {
-            var tu = KluczHistorii(w); var l = new List<(string, Action)>(); var rys = new List<string>(); void D(string t, string r, Action a) { l.Add((t, a)); rys.Add(r); } var sa = new HashSet<string>(U.Kregi(Wszystko).Concat(U.KolejKolek).Concat(U.Ukryte)) { "programy" };
+            Zrobil(Rada.Ostatnie);             var tu = KluczHistorii(w); var l = new List<(string, Action)>(); var rys = new List<string>(); void D(string t, string r, Action a) { l.Add((t, a)); rys.Add(r); } var sa = new HashSet<string>(U.Kregi(Wszystko).Concat(U.KolejKolek).Concat(U.Ukryte)) { "programy" };
             foreach (var k in U.Historia.Where(x => x != tu))
             {
                 if (l.Count == 8) break; var r = k.Substring(2); if (k[0] == 'm') { if (sa.Contains(r)) D(U.Nazwa(r), RysunekDla(r), () => OtworzMiejsce(r)); }

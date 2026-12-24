@@ -63,6 +63,22 @@ namespace VelivoOrbit
         {
             GetWindowThreadProcessId(h, out var pid); return PlikProcesu(pid);
         }
+        // program ze sklepu poznaje się po identyfikatorze, nie po pliku: ma go okno albo proces. "" = zwykły program
+        internal static string Aumid(IntPtr h)
+        {
+            try
+            {
+                var g = new Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"); if (SHGetPropertyStoreForWindow(h, ref g, out var s) == 0 && s != null) { var k = new KluczW { F = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), P = 5 }; if (s.GetValue(ref k, out var v) == 0) try { if (v.Vt == 31) { var t = Marshal.PtrToStringUni(v.P); if (!string.IsNullOrEmpty(t)) return t; } } finally { PropVariantClear(ref v); } }
+                GetWindowThreadProcessId(h, out var pid); var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return ""; try { int n = 512; var b = new StringBuilder(n); return GetApplicationUserModelId(p, ref n, b) == 0 ? b.ToString() : ""; } finally { CloseHandle(p); }
+            }
+            catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is EntryPointNotFoundException) { return ""; }
+        }
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct KluczW { internal Guid F; internal int P; }
+        [StructLayout(LayoutKind.Sequential)] struct WartoscW { internal short Vt, R1, R2, R3; internal IntPtr P, P2; }
+        [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IWlasciwosci { void A1(); void A2(); [PreserveSig] int GetValue(ref KluczW k, out WartoscW v); }
+        [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid g, out IWlasciwosci s);
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref WartoscW v);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr p, ref int n, StringBuilder b);
         internal static string PlikProcesu(uint pid)
         {
             var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";

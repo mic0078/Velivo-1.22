@@ -19,16 +19,6 @@ namespace VelivoOrbit
         internal void PodReka(IntPtr program) { if (program != IntPtr.Zero) DoKregow(); if (w.T == Typ.Reka) return; Wejdz(new Widok { T = Typ.Reka, Tytul = Tr("Pod ręką") }, null); rekaWraca = program; Rysuj(null, false); }
         internal void GlosniejCiszej(int o) => Sterowanie.GlosnoscO(o, v => Dispatcher.BeginInvoke(new Action(() => { listwa?.Glosnosc(v); dolny.Glosnosc(v); })));
 
-        // kalendarz: miesiąc w dużym kole, dni w małych; dzisiejszy miętowy
-        internal void Kalendarz(DateTime m)
-        {
-            Dzwiek.Graj("menu"); Nakladka(); var c = Srodek(); double s = Math.Min(620, Math.Min(Ekran.ActualWidth, Ekran.ActualHeight) * 0.86), d = s * 0.088; var ku = System.Globalization.CultureInfo.GetCultureInfo(Tr("pl-PL")); var pierwszy = new DateTime(m.Year, m.Month, 1); int od = ((int)pierwszy.DayOfWeek + 6) % 7, dni = DateTime.DaysInMonth(m.Year, m.Month);
-            var dy = Dysk(c, s, "", 12); var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; dy.Child = sp; var na = ku.DateTimeFormat.GetMonthName(m.Month); sp.Children.Add(Kolo.T(char.ToUpper(na[0], ku) + na.Substring(1) + " " + m.Year, s * 0.05)); var g = new Grid { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, s * 0.015, 0, s * 0.015) }; sp.Children.Add(g);
-            for (int i = 0; i < 7; i++) { g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(d) }); var n = Kolo.T(ku.DateTimeFormat.GetShortestDayName((DayOfWeek)((i + 1) % 7)), s * 0.026, FontWeights.Normal, Kolo.Szary); Grid.SetColumn(n, i); g.Children.Add(n); } int ty = (od + dni + 6) / 7; for (int i = 0; i <= ty; i++) g.RowDefinitions.Add(new RowDefinition { Height = i == 0 ? GridLength.Auto : new GridLength(d) });
-            for (int i = 1; i <= dni; i++) { bool dzis = pierwszy.AddDays(i - 1) == DateTime.Today; var t = Kolo.T(i.ToString(), s * 0.032, dzis ? FontWeights.Bold : FontWeights.Normal, dzis ? Kolo.Ciemny : null); t.VerticalAlignment = VerticalAlignment.Center; var b = new Border { Margin = new Thickness(d * 0.06), CornerRadius = new CornerRadius(d / 2), Background = dzis ? Kolo.Mieta : Brushes.Transparent, Child = t }; Grid.SetColumn(b, (od + i - 1) % 7); Grid.SetRow(b, (od + i - 1) / 7 + 1); g.Children.Add(b); }
-            var pp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; sp.Children.Add(pp); void P(string t, Action a, bool mi) { var b = Przycisk(t, Math.Max(13, s * 0.026), a, mi); b.Margin = new Thickness(4, 0, 4, 0); pp.Children.Add(b); if (mi) b.Focus(); } P(Tr("Wcześniej"), () => Kalendarz(pierwszy.AddMonths(-1)), false); P(Tr("Wróć"), ZamknijNakladke, true); P(Tr("Później"), () => Kalendarz(pierwszy.AddMonths(1)), false);
-        }
-
         void CzytajReke() { var dla = w; Sterowanie.Czytaj(s => Dispatcher.BeginInvoke(new Action(() => { if (w != dla || pole.Children.OfType<Pokretlo>().Any(p => p.Kreci)) return; reka = s; Rysuj(null, false); }))); }
         // po zmianie: komunikat tylko z tego, co odpowiedział Windows
         Action<bool> Skutek(string ok, string strona) => t => Dispatcher.BeginInvoke(new Action(() => { if (t) { Powiedz(ok); if (w.T == Typ.Reka) CzytajReke(); } else { Powiedz(Tr("Windows nie pozwolił zmienić tego stąd")); Strona(strona); } }));

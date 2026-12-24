@@ -32,7 +32,7 @@ namespace VelivoOrbit
         bool Duzy(int ile) => ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
         void ZmienUklad()
         {
-            var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }
+            Zrobil(Rada.Uklad); var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }
             var l = Ukladanie.Select((n, i) => (Tr(pr && i == Orbity || ZUstawien && i == Najczesciej ? "Lista A–Z" : n), (Action)(() => Ustaw(i)))).ToList(); var rys = RysunkiUkladu.ToList(); if (pr) rys[Orbity] = "programy"; if (ZUstawien) { l.RemoveRange(Galaktyka, 2); rys.RemoveRange(Galaktyka, 2); }
             if (U.Uklady.ContainsKey(k)) { l.Add((Tr("Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Krag(Srodek(), w.Tytul, l, true, rys.ToArray());
         }

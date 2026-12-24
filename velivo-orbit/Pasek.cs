@@ -14,13 +14,13 @@ namespace VelivoOrbit
     {
         internal const double Wys = 62; const double D = 46;
         readonly Okno o; readonly bool dom; readonly FrameworkElement szukanie; readonly StackPanel lewa, prawa, kola; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // czekaja - ulubione, które teraz nie działają
-        TextBlock godzina; Button czas, otwarte, programy, kregi; Kolo hi; Kacik kacik; string stan = ""; double szer;
+        TextBlock godzina; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
         Przestrzen P => o.P;
 
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca
         internal Pasek(Okno o, bool dom, FrameworkElement szukanie)
         {
-            this.o = o; this.dom = dom; this.szukanie = szukanie; BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.Margin = new Thickness(8, 0, 0, 0); szukanie.VerticalAlignment = VerticalAlignment.Center; StackPanel S() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; lewa = S(); prawa = S(); kola = S(); kola.HorizontalAlignment = HorizontalAlignment.Center;
+            this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.Margin = new Thickness(8, 0, 0, 0); szukanie.VerticalAlignment = VerticalAlignment.Center; StackPanel S() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; lewa = S(); prawa = S(); kola = S(); kola.HorizontalAlignment = HorizontalAlignment.Center;
             var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w }); Grid.SetColumn(kola, 1); Grid.SetColumn(prawa, 2); g.Children.Add(lewa); g.Children.Add(kola); g.Children.Add(prawa); Child = g; Buduj();
         }
         void Kregi(Action a) { if (!dom) o.DoKregow(); a(); }
@@ -28,7 +28,7 @@ namespace VelivoOrbit
         // od nowa także po zmianie wyglądu jasny/ciemny
         internal void Buduj()
         {
-            kacik?.Koniec(); lewa.Children.Clear(); prawa.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = "";
+            podglad.Schowaj(); kacik?.Koniec(); lewa.Children.Clear(); prawa.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = "";
             kregi = Guzik(Tr("Kosmos"), o.DoKregow, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
                 if (o.Anim) kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });   // spokojnie pulsuje, dopóki ktoś raz nie wróci
@@ -39,7 +39,7 @@ namespace VelivoOrbit
             kacik = new Kacik(44, t => Kregi(() => o.OtworzTemat(t))); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             Szerokosc(szer);
         }
-        internal void Koniec() => kacik.Koniec();
+        internal void Koniec() { podglad.Schowaj(); kacik.Koniec(); }
         internal void Szerokosc(double w) { szer = w; if (w <= 0) return; hi.Visibility = w < 800 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = w < 800 ? 138 : Math.Min(340, 150 + (w - 700) * 0.15); programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
@@ -72,11 +72,11 @@ namespace VelivoOrbit
                     kola.Children.Add(c); continue;
                 }
                 var prog = l.First(x => x.h == h).prog; bool teraz = h == biezacy || P != null && P.WParze(h) && P.WParze(P.Teraz); bool swieze = !stareK.TryGetValue(h, out var k);
-                if (swieze) { var uch = h; k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0) }; var n = System.IO.Path.GetFileNameWithoutExtension(prog); k.Sama(o.IkonaProgramu(prog, i => { if (i != null) k.Obraz(i); }), n, D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.IdzDo(uch); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(uch, prog); }; }
+                if (swieze) { var uch = h; k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0) }; var n = System.IO.Path.GetFileNameWithoutExtension(prog); k.Sama(o.IkonaProgramu(prog, i => { if (i != null) k.Obraz(i); }), n, D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.IdzDo(uch); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(uch, prog); }; podglad.Podlacz(k, uch, prog); }
                 k.BorderBrush = Kolo.Mieta; k.Tag = teraz ? 3.5 : 1.2; bylo[h] = k; kola.Children.Add(k); if (swieze && o.Anim) k.Wplyn(new Point(k.Srodek.X, k.Srodek.Y + 30), false, 0);
             }
             Tytuly();
         }
-        void Tytuly() { foreach (var x in bylo) { var t = Win.Tytul(x.Key); if (x.Value.ToolTip is ToolTip y && (y.Content as TextBlock)?.Text == t) continue; x.Value.ToolTip = Listwa.Dymek(t); } }
+        void Tytuly() { foreach (var x in bylo) { System.Windows.Automation.AutomationProperties.SetName(x.Value, Win.Tytul(x.Key)); } }
     }
 }

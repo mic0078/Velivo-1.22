@@ -1,0 +1,50 @@
+using System;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+using static Velivo.Jezyk;
+
+namespace VelivoOrbit
+{
+    // 🖼 najechanie na działający program na listwie pokazuje nad nim kulę z obrazem jego okna (właściciel 2026-12-24: „miniaturki jak w Windows”). Kliknięcie przechodzi do programu, ✕ go zamyka.
+    // Obraz odświeża się tylko wtedy, gdy kula jest otwarta; okno zminimalizowane pokazuje ostatni zapamiętany widok, a gdy go nie ma - ikonę
+    sealed class PodgladListwy
+    {
+        const double Sr = 236;
+        readonly Okno o; readonly Popup okienko = new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, VerticalOffset = -8 };
+        readonly DispatcherTimer otworz = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }, zamknij = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) }, odswiez = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        Kolo nad; IntPtr okno; string prog; bool lapie;
+
+        internal PodgladListwy(Okno o)
+        {
+            this.o = o; otworz.Tick += Dziennik.Pewnie(() => { otworz.Stop(); Pokaz(); }); zamknij.Tick += Dziennik.Pewnie(Schowaj); odswiez.Tick += Dziennik.Pewnie(Zlap);
+        }
+        internal void Podlacz(Kolo k, IntPtr h, string p)
+        {
+            k.MouseEnter += (s, e) => { zamknij.Stop(); nad = k; okno = h; prog = p; if (okienko.IsOpen) Pokaz(); else { otworz.Stop(); otworz.Start(); } };
+            k.MouseLeave += (s, e) => { otworz.Stop(); if (okienko.IsOpen) zamknij.Start(); };
+            k.PreviewMouseDown += (s, e) => Schowaj(); k.IsVisibleChanged += (s, e) => { if (!k.IsVisible && k == nad) Schowaj(); };
+        }
+        internal void Schowaj() { otworz.Stop(); zamknij.Stop(); odswiez.Stop(); okienko.IsOpen = false; okienko.Child = null; }
+        void Pokaz()
+        {
+            if (nad == null || !nad.IsVisible || !Win.Widoczne(okno) && !Win.Zwiniete(okno)) { Schowaj(); return; }
+            var h = okno; var kula = o.KulaOkna(h, prog, Sr); kula.Margin = new Thickness(8); kula.Click += (s, e) => { Schowaj(); o.IdzDo(h); };
+            var x = new Kolo(36, Kolo.TloProgram, Kolo.Linia) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 26, 26, 0) }; x.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0L11,11M11,0L0,11"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; System.Windows.Automation.AutomationProperties.SetName(x, Tr("Zamknij")); x.Click += (s, e) => { Schowaj(); Win.Zamknij(new[] { h }); };
+            var g = new Grid { Background = Brushes.Transparent }; g.Children.Add(kula); g.Children.Add(x); g.MouseEnter += (s, e) => zamknij.Stop(); g.MouseLeave += (s, e) => zamknij.Start();
+            okienko.PlacementTarget = nad; okienko.Child = g; okienko.IsOpen = true; odswiez.Start(); Zlap();
+        }
+        void Zlap()
+        {
+            if (nad == null || !nad.IsVisible) { Schowaj(); return; } if (lapie) return; lapie = true; var h = okno;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                int[] p = null; try { p = Podglad.Zlap(h); } catch (Exception ex) { Dziennik.Blad(ex, "podgląd na listwie"); }
+                nad.Dispatcher.BeginInvoke(new Action(() => { lapie = false; if (p != null && okienko.IsOpen && h == okno) o.NowyObraz(h, (Kolo)((Grid)okienko.Child).Children[0], Podglad.Obraz(p)); }));
+            });
+        }
+    }
+}

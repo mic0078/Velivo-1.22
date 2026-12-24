@@ -413,7 +413,7 @@ namespace Velivo
             { "Kokpit wygląda jak na początku", "The cockpit looks as at the start" },
             { "Wskaźniki kokpitu: ", "Cockpit gauges: " },
             { "Przywróć domyślny kokpit", "Restore the default cockpit" }, { "Przywrócić ten kokpit jak na początku? Wrócą miejsca, wielkość i schowane wskaźniki.", "Restore this cockpit to how it was at the start? Places, sizes and hidden gauges will come back." },
-            { "Lampki w Sterach: ", "Lights in the Controls: " }, { "Kokpit widać: ", "Cockpit visible: " }, { "także na planetach", "on planets too" }, { "Lampki kokpitu", "Cockpit lights" }, { "Procesor, dyski i sieć. Kliknij: ile teraz", "Processor, disks and network. Click: how much now" },
+            { "Lampki w Sterach: ", "Lights in the Controls: " }, { "Kokpit widać: ", "Cockpit visible: " }, { "także na planetach", "on planets too" }, { "Lampki kokpitu", "Cockpit lights" },
             { "Sieć: pobiera ", "Network: downloading " }, { ", wysyła ", ", uploading " }, { "Dyski odpoczywają", "The disks are resting" }, { "Pracuje dysk ", "Working disk: " },
             { "Zbędne w Windows: ", "Not needed in Windows: " }, { "śpi", "asleep" }, { "pracuje", "working" }, { "Windows pracuje jak zwykle", "Windows works as usual" },
             { "Menu Start, widżety, telefon, Copilot i Teams pracują wolniej w tle. Otwarte od razu się budzą", "The Start menu, widgets, phone, Copilot and Teams run slower in the background. Once opened, they wake up at once" },

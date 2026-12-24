@@ -44,7 +44,7 @@ namespace VelivoOrbit
         static void Pilnuj()
         {
             bool trzeba = zywe.Any(x => x.nadmiar > 0); if (!trzeba) { zegar?.Stop(); return; } if (zegar?.IsEnabled == true) return;
-            if (zegar == null) { zegar = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) }; zegar.Tick += Dziennik.Pewnie(Krok); } poprz = czas.Elapsed.TotalSeconds; zegar.Start();
+            if (zegar == null) { zegar = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Okno.Klatka) }; zegar.Tick += Dziennik.Pewnie(Krok); } poprz = czas.Elapsed.TotalSeconds; zegar.Start();
         }
         static void Krok()
         {

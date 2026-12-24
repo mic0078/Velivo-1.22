@@ -54,7 +54,7 @@ namespace VelivoOrbit
                     if (U.RuchDuzych == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
                 }
             }
-            if (ruchZ == null) { ruchZ = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) }; ruchZ.Tick += Dziennik.Pewnie(KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
+            if (ruchZ == null) { ruchZ = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Klatka) }; ruchZ.Tick += Dziennik.Pewnie(KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
         }
         double H1() => Math.Min(pole.ActualHeight, pole.ActualWidth); static readonly object _ozdoba = new object();
         static readonly Brush[] _swiatla = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu }.Select(k => { var b = new SolidColorBrush(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return (Brush)b; }).ToArray();
@@ -63,9 +63,12 @@ namespace VelivoOrbit
         // widać Kosmos i nic się na nim teraz nie dzieje
         bool MozeRuszac => WidacKosmos && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
         bool WidacKosmos => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
+        // zegar okna w Windows budzi co ok. 15,6 ms: prośba o 33 ms dawała 47 (ok. 20 klatek na sekundę, film właściciela 2026-12-24), o 28 daje 31. Czas zużyty na krok odejmujemy, żeby następny nie przepadł
+        internal const int Klatka = 28;
+        internal static void Rowno(DispatcherTimer z, System.Diagnostics.Stopwatch s, double od) { var ma = TimeSpan.FromMilliseconds(Math.Max(8, Klatka - (int)((s.Elapsed.TotalSeconds - od) * 1000))); if (z.Interval != ma) z.Interval = ma; }
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.1, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } if (ruchZ.Interval.TotalMilliseconds > 100) ruchZ.Interval = TimeSpan.FromMilliseconds(33); Rusz(dt);
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.1, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } if (ruchZ.Interval.TotalMilliseconds > 100) ruchZ.Interval = TimeSpan.FromMilliseconds(Klatka); Rusz(dt); Rowno(ruchZ, ruchCzas, t);
         }
         void Rusz(double dt)
         {

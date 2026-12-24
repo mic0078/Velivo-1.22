@@ -11,12 +11,15 @@ namespace VelivoOrbit
     sealed class LampkiSterow : FrameworkElement
     {
         const double H = 44, DyskW = 23, CpuW = 42, SiecW = 36; internal const int NajwiecejDyskow = 6;
-        readonly List<string> dyski; readonly bool cpu, siec; readonly DrawingVisual ruch = new DrawingVisual(), napis = new DrawingVisual(); double v, a, b; int liczba = -2; string slad; bool zna;
+        readonly List<string> dyski; readonly bool cpu, siec; readonly DrawingVisual ruch = new DrawingVisual(), napis = new DrawingVisual(); double v, a, b; int liczba = -2; string slad; bool zna; readonly System.Windows.Controls.ToolTip dymek = Listwa.Dymek(""); int dymekOd, klik;
         internal LampkiSterow(List<string> co)
         {
             cpu = co.Contains("cpu"); siec = co.Contains("siec"); dyski = co.Where(x => x.StartsWith("d:", StringComparison.Ordinal)).Select(x => x.Substring(2)).Take(NajwiecejDyskow).ToList(); Width = 14 + (cpu ? CpuW : 0) + dyski.Count * DyskW + (siec ? SiecW : 0); Height = H; VerticalAlignment = VerticalAlignment.Center; Margin = new Thickness(0, 0, 8, 0); Cursor = System.Windows.Input.Cursors.Hand; AddVisualChild(ruch); AddVisualChild(napis);
-            System.Windows.Automation.AutomationProperties.SetName(this, Tr("Lampki kokpitu")); ToolTip = Listwa.Dymek(Tr("Procesor, dyski i sieć. Kliknij: ile teraz"));
+            System.Windows.Automation.AutomationProperties.SetName(this, Tr("Lampki kokpitu")); dymek.PlacementTarget = this; ToolTip = dymek; dymek.Opened += (s, e) => Dopisz(); MouseLeave += (s, e) => { klik = 0; dymek.IsOpen = false; };
         }
+        // liczby słowami tuż nad lampkami, na bieżąco (właściciel 2026-12-24, film: napis był u góry ekranu, zasłaniał planety i stał w miejscu)
+        void Dopisz() { dymekOd = Environment.TickCount; ((System.Windows.Controls.TextBlock)dymek.Content).Text = Slowami(); }
+        internal void PokazIle() { klik = Environment.TickCount | 1; dymek.IsOpen = true; }
         internal int Co => (cpu ? Pomiary.Procesor : 0) | (siec ? Pomiary.Siec : 0) | (dyski.Count > 0 ? Pomiary.Dyski : 0);
         protected override int VisualChildrenCount => 2; protected override Visual GetVisualChild(int i) => i == 0 ? ruch : napis;
         protected override Size MeasureOverride(Size s) => new Size(Width, Height);
@@ -28,7 +31,7 @@ namespace VelivoOrbit
         }
         internal void Krok(double t, double dt)
         {
-            double Do(double jest, double ma, double s) => dt <= 0 || !zna ? ma : jest + (ma - jest) * Math.Min(1, dt * s); if (Pomiary.Cpu >= 0) v = Do(v, Pomiary.Cpu, 5); a = Do(a, Pomiary.Pobiera, 6); b = Do(b, Pomiary.Wysyla, 6); zna = true; int teraz = Environment.TickCount;
+            double Do(double jest, double ma, double s) => dt <= 0 || !zna ? ma : jest + (ma - jest) * Math.Min(1, dt * s); if (Pomiary.Cpu >= 0) v = Do(v, Pomiary.Cpu, 5); a = Do(a, Pomiary.Pobiera, 6); b = Do(b, Pomiary.Wysyla, 6); zna = true; int teraz = Environment.TickCount; if (dymek.IsOpen) { if (klik != 0 && unchecked(teraz - klik) > 6000) { klik = 0; dymek.IsOpen = false; } else if (unchecked(teraz - dymekOd) > 450) Dopisz(); }
             double M(int kiedy) { double ms = unchecked(teraz - kiedy); return ms < 0 || ms > 60000 ? 0 : dt <= 0 ? (ms < 1200 ? 1 : 0) : Math.Exp(-Math.Max(0, ms - 90) / 120); } var sw = dyski.Select(l => { var x = Pomiary.Lista.FirstOrDefault(y => y.L == l); double r = x == null ? 0 : M(x.Odczyt), w = x == null ? 0 : M(x.Zapis); return (moc: Math.Round(Math.Max(r, w) * 16) / 16, zapis: w > r); }).ToList();
             double Moc(double mb) => mb < 0.002 ? 0.16 : Math.Min(1, 0.4 + Math.Sqrt(mb) * 0.25) * (dt <= 0 ? 1 : 0.72 + 0.28 * Math.Sin(t * 13)); double ma = Math.Round(Moc(a) * 16) / 16, mb1 = Math.Round(Moc(b) * 16) / 16;
             var n = (int)Math.Round(v) + "|" + string.Join(",", sw) + "|" + ma + "|" + mb1; if (n == slad) return; slad = n; Brush z = PanelWindows.Barwa(0xFF5FE3C0), p = PanelWindows.Barwa(0xFFFF8F6B);
@@ -43,8 +46,9 @@ namespace VelivoOrbit
         // to samo słowami
         internal string Slowami()
         {
-            var l = new List<string>(); if (cpu && Pomiary.Cpu >= 0) l.Add(Tr("Procesor") + " " + Math.Round(v) + "%"); if (siec) l.Add(Tr("Sieć: pobiera ") + Wskaznik.Ile(a) + Tr(", wysyła ") + Wskaznik.Ile(b) + " MB/s"); int t = Environment.TickCount; var d = dyski.Where(x => Pomiary.Lista.Any(y => y.L == x && (unchecked(t - y.Odczyt) < 2000 || unchecked(t - y.Zapis) < 2000))).ToList(); if (dyski.Count > 0) l.Add(d.Count == 0 ? Tr("Dyski odpoczywają") : Tr("Pracuje dysk ") + string.Join(", ", d.Select(x => x + ":"))); return string.Join(". ", l);
+            var l = new List<string>(); if (cpu && Pomiary.Cpu >= 0) l.Add(Tr("Procesor") + " " + Math.Round(Pomiary.Cpu) + "%"); if (siec) l.Add(Tr("Sieć: pobiera ") + Predkosc(Pomiary.Pobiera) + Tr(", wysyła ") + Predkosc(Pomiary.Wysyla)); int t = Environment.TickCount; var d = dyski.Where(x => Pomiary.Lista.Any(y => y.L == x && (unchecked(t - y.Odczyt) < 2000 || unchecked(t - y.Zapis) < 2000))).ToList(); if (dyski.Count > 0) l.Add(d.Count == 0 ? Tr("Dyski odpoczywają") : Tr("Pracuje dysk ") + string.Join(", ", d.Select(x => x + ":"))); return string.Join("\n", l);
         }
+        static string Predkosc(double mb) => mb < 1 ? Math.Round(Math.Max(0, mb) * 1024) + " kB/s" : Wskaznik.Ile(mb) + " MB/s";
     }
 
     sealed partial class Okno

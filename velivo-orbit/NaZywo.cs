@@ -47,7 +47,9 @@ namespace VelivoOrbit
         [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMiernik { [PreserveSig] int GetPeakValue(out float p); }
         // czy naprawdę słychać inny program; narzędzia, które tylko przepuszczają dźwięk całego komputera, pomijane - inaczej podkład uciszałby sam siebie
-        static readonly string[] _przepuszczaja = { "audiobalance", "audio balance", "velivosonic", "velivo sonic", "voicemeeter", "audiodg" }; static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        static readonly string[] _przepuszczaja = { "audiobalance", "audio balance", "velivosonic", "velivo sonic", "voicemeeter", "audiodg",
+            // nagrywanie ekranu: program słucha całego komputera, więc jego miernik pokazuje naszą własną muzykę (właściciel 2026-12-24: nagranie wychodziło nieme)
+            "snippingtool", "screenclippinghost", "screensketch", "gamebar", "bcastdvr", "obs64", "obs32", "sharex", "nvcontainer", "nvidia share", "nvidia overlay", "amdrsserv", "radeonsoftware", "bandicam", "camtasia", "camrecorder", "snagit", "xsplit", "streamlabs", "ffmpeg" }; static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
         internal static bool SlychacInnych()
         {
             foreach (var o in Sterowanie.NaWyjsciach(typeof(ISesje).GUID))

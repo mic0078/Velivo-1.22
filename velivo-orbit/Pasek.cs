@@ -20,7 +20,7 @@ namespace VelivoOrbit
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca
         internal Pasek(Okno o, bool dom, FrameworkElement szukanie)
         {
-            this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.Margin = new Thickness(8, 0, 0, 0); szukanie.VerticalAlignment = VerticalAlignment.Center; StackPanel S() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; lewa = S(); prawa = S(); kola = S(); kola.HorizontalAlignment = HorizontalAlignment.Center;
+            this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.Margin = new Thickness(8, 0, 0, 0); szukanie.VerticalAlignment = VerticalAlignment.Center; StackPanel S() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; lewa = S(); prawa = S(); kola = S(); kola.HorizontalAlignment = HorizontalAlignment.Left; kola.Margin = new Thickness(12, 0, 0, 0);
             var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w }); Grid.SetColumn(kola, 1); Grid.SetColumn(prawa, 2); g.Children.Add(lewa); g.Children.Add(kola); g.Children.Add(prawa); Child = g; Buduj();
         }
         void Kregi(Action a) { if (!dom) o.DoKregow(); a(); }

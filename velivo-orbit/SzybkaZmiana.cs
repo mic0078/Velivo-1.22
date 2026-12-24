@@ -87,8 +87,14 @@ namespace VelivoOrbit
         static Brush Zar(uint k) { var c = Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k); var b = new RadialGradientBrush { GradientStops = { new GradientStop(c, 0), new GradientStop(Color.FromArgb(150, c.R, c.G, c.B), 0.45), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1) } }; b.Freeze(); return b; }
         void Meteoryty(bool wylot)
         {
-            int nr = ++meteoryNr; leca = poLocie = false; meteory.Children.Clear(); if (!(szybkiRzad.Child is WrapPanel wr)) { if (!wylot) szybkiRzad.Visibility = Visibility.Collapsed; return; } var g = (Grid)szybki.Parent; szybkiRzad.UpdateLayout(); var skad = szybki.TranslatePoint(new Point(SzybkiD / 2, SzybkiD / 2), g); var l = wr.Children.OfType<Panel>().ToList(); leca = wylot && l.Count > 0; double lot = wylot ? 460 : 240, co = wylot ? 38 : 14;
-            szybkiRzad.BeginAnimation(OpacityProperty, new DoubleAnimation(wylot ? 0 : 1, wylot ? 1 : 0, TimeSpan.FromMilliseconds(wylot ? 180 : lot + 60)));
+            int nr = ++meteoryNr; leca = poLocie = false; meteory.Children.Clear(); if (!(szybkiRzad.Child is WrapPanel wr)) { if (!wylot) szybkiRzad.Visibility = Visibility.Collapsed; return; } var g = (Grid)szybki.Parent; szybkiRzad.UpdateLayout(); var skad = szybki.TranslatePoint(new Point(SzybkiD / 2, SzybkiD / 2), g); var l = wr.Children.OfType<Panel>().ToList(); leca = wylot && l.Count > 0; 
+            Lot(szybkiRzad, meteory, g, l, skad, wylot, () => nr == meteoryNr, () => { if (!wylot) { if (szybkieOtwarte) return; szybkiRzad.Visibility = Visibility.Collapsed; szybkiRzad.Child = null; UstawMiniatury(); return; } leca = false; if (poLocie && SzybkieWidac) RysujSzybkie(); poLocie = false; });
+        }
+        // ten sam lot w Kosmosie i w oprawie programu
+        internal static void Lot(Border rzad, Canvas niebo, UIElement g, List<Panel> l, Point skad, bool wylot, Func<bool> aktualny, Action koniec)
+        {
+            double lot = wylot ? 460 : 240, co = wylot ? 38 : 14;
+            rzad.BeginAnimation(OpacityProperty, new DoubleAnimation(wylot ? 0 : 1, wylot ? 1 : 0, TimeSpan.FromMilliseconds(wylot ? 180 : lot + 60)));
             for (int i = 0; i < l.Count; i++)
             {
                 var p = l[i]; var cel = p.TranslatePoint(new Point(SzybkaW / 2, SzybkaD / 2), g); var d = skad - cel; var za = TimeSpan.FromMilliseconds(i * co); var ile = TimeSpan.FromMilliseconds(lot);
@@ -96,15 +102,15 @@ namespace VelivoOrbit
                 // w bok od razu, w dół z rozpędem - razem daje łuk
                 DoubleAnimation A(double od, double dokad, EasingFunctionBase e) => new DoubleAnimation(wylot ? od : dokad, wylot ? dokad : od, ile) { BeginTime = za, EasingFunction = e, FillBehavior = wylot ? FillBehavior.Stop : FillBehavior.HoldEnd };
                 var bok = new SineEase { EasingMode = EasingMode.EaseOut }; var dol = new BackEase { EasingMode = wylot ? EasingMode.EaseOut : EasingMode.EaseIn, Amplitude = 0.45 }; if (wylot) { t.X = d.X; t.Y = d.Y; s.ScaleX = s.ScaleY = 0.15; p.Opacity = 0; }
-                var ax = A(d.X, 0, bok); if (wylot) ax.Completed += (q, e) => { if (nr != meteoryNr) return; t.X = t.Y = 0; s.ScaleX = s.ScaleY = 1; p.Opacity = 1; p.RenderTransform = null; }; else if (i == l.Count - 1) ax.Completed += (q, e) => { if (nr != meteoryNr || szybkieOtwarte) return; szybkiRzad.Visibility = Visibility.Collapsed; szybkiRzad.Child = null; UstawMiniatury(); };
+                var ax = A(d.X, 0, bok); if (wylot) ax.Completed += (q, e) => { if (!aktualny()) return; t.X = t.Y = 0; s.ScaleX = s.ScaleY = 1; p.Opacity = 1; p.RenderTransform = null; }; else if (i == l.Count - 1) ax.Completed += (q, e) => { if (aktualny()) koniec(); };
                 t.BeginAnimation(TranslateTransform.XProperty, ax); t.BeginAnimation(TranslateTransform.YProperty, A(d.Y, 0, dol)); var sk = A(0.15, 1, bok); s.BeginAnimation(ScaleTransform.ScaleXProperty, sk); s.BeginAnimation(ScaleTransform.ScaleYProperty, sk); if (wylot) p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { BeginTime = za });
                 if (!wylot) continue;
                 for (int k = 0; k < 6; k++)
                 {
-                    double w1 = 30 - 4 * k; var tt = new TranslateTransform(d.X, d.Y); var e1 = new System.Windows.Shapes.Ellipse { Width = w1, Height = w1, Fill = _ogon[k / 2], Opacity = 0, RenderTransform = tt }; Canvas.SetLeft(e1, cel.X - w1 / 2); Canvas.SetTop(e1, cel.Y - w1 / 2); meteory.Children.Add(e1); var pz = za + TimeSpan.FromMilliseconds(22 * (k + 1));
+                    double w1 = 30 - 4 * k; var tt = new TranslateTransform(d.X, d.Y); var e1 = new System.Windows.Shapes.Ellipse { Width = w1, Height = w1, Fill = _ogon[k / 2], Opacity = 0, RenderTransform = tt }; Canvas.SetLeft(e1, cel.X - w1 / 2); Canvas.SetTop(e1, cel.Y - w1 / 2); niebo.Children.Add(e1); var pz = za + TimeSpan.FromMilliseconds(22 * (k + 1));
                     tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(d.X, 0, ile) { BeginTime = pz, EasingFunction = bok }); tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(d.Y, 0, ile) { BeginTime = pz, EasingFunction = dol });
                     var gasnie = new DoubleAnimationUsingKeyFrames { BeginTime = pz }; gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0.95 - 0.12 * k, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(40)))); gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0.7 - 0.1 * k, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(lot * 0.6)))); gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(ile)));
-                    if (i == l.Count - 1 && k == 5) gasnie.Completed += (q, e) => { if (nr != meteoryNr) return; meteory.Children.Clear(); leca = false; if (poLocie && SzybkieWidac) RysujSzybkie(); poLocie = false; }; e1.BeginAnimation(OpacityProperty, gasnie);
+                    if (i == l.Count - 1 && k == 5) gasnie.Completed += (q, e) => { if (!aktualny()) return; niebo.Children.Clear(); koniec(); }; e1.BeginAnimation(OpacityProperty, gasnie);
                 }
             }
         }
@@ -115,18 +121,35 @@ namespace VelivoOrbit
             if (szybki == null) return; var g = (Grid)szybki.Parent; double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X);
             double x = Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, lewo - SzybkiD - 12)); szybki.Margin = new Thickness(x, 13, 0, 0); stanOslona.MaxWidth = Math.Max(0, x - 30); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
         }
+        static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)
+        {
+            var s = new StackPanel { Width = SzybkaW, Margin = new Thickness(0, 0, 0, 4) }; var k = new Kolo(SzybkaD, Kolo.TloMenu, zmiana ? Kolo.Mieta : Kolo.Linia, zmiana ? 2.5 : 1) { HorizontalAlignment = HorizontalAlignment.Center }; k.Sama(obraz, nazwa, SzybkaD * 0.6); k.Click += (q, e) => a();
+            var t = Kolo.T(nazwa, 12.5); s.Children.Add(k); s.Children.Add(new Przewijany(t, SzybkaW - 8, 33) { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center }); wr.Children.Add(s); return k;
+        }
+        void IkonaSzybkiego(string id, ImageSource jest, Kolo k) { if (jest == null && id.StartsWith("r:", StringComparison.Ordinal)) DajIkone(Wszystko.First(q => q.Id == id.Substring(2)), i => k.Obraz(i)); }
+
+        // ⚡ ten sam rząd w oprawie programu (właściciel 2026-12-25). Czynność robi się od razu, bez wychodzenia z programu; to, co ma swoje menu albo miejsce w Kosmosie, najpierw tam przechodzi
+        internal IntPtr SzybkieNad;   // przy którym programie rząd jest otwarty - oprawa rysuje się od nowa przy każdej zmianie tytułu i tła
+        internal WrapPanel RzadWOprawie(IntPtr h, double szer, Action poKliknieciu)
+        {
+            var wr = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center }; void Kosmos(Action a) { SzybkieNad = IntPtr.Zero; DoKregow(); a(); }
+            foreach (var id in Szybkie.ToList())
+            {
+                if (!(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) continue; string d = id;
+                bool tam = d == "minutnik" || d == "historia" || d.StartsWith("u:", StringComparison.Ordinal) || d.StartsWith("r:", StringComparison.Ordinal) && Wszystko.First(q => q.Id == d.Substring(2)).Folder;
+                IkonaSzybkiego(d, x.Item2, PoleSzybkie(wr, x.Item1, x.Item2, () => { if (d == "reka") { SzybkieNad = IntPtr.Zero; PodReka(h); } else if (tam) Kosmos(x.Item3); else { if (d == "pulpit" || d.StartsWith("r:", StringComparison.Ordinal)) SzybkieNad = IntPtr.Zero; x.Item3(); } poKliknieciu(); }));
+            }
+            PoleSzybkie(wr, Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), () => { Kosmos(DodajSzybki); poKliknieciu(); }); if (Szybkie.Count > 0) PoleSzybkie(wr, Tr("Układaj"), PanelWindows.Obraz("M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", Zol), () => { Kosmos(() => { RozwinSzybkie(); szybkiUklada = true; RysujSzybkie(); szybkiPoza = -40; Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }); poKliknieciu(); });
+            wr.Width = Math.Max(2, Math.Min(wr.Children.Count, (int)((szer - 32) / SzybkaW))) * SzybkaW; return wr;
+        }
         void RysujSzybkie()
         {
             var g = (Grid)szybki.Parent; var wr = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center }; int bylo = szybkiRzad.IsKeyboardFocusWithin && szybkiRzad.Child is WrapPanel st ? st.Children.OfType<Panel>().ToList().FindIndex(p => p.IsKeyboardFocusWithin) : -1;
-            Kolo K(string nazwa, ImageSource obraz, Action a, bool zmiana = false)
-            {
-                var s = new StackPanel { Width = SzybkaW, Margin = new Thickness(0, 0, 0, 4) }; var k = new Kolo(SzybkaD, Kolo.TloMenu, zmiana ? Kolo.Mieta : Kolo.Linia, zmiana ? 2.5 : 1) { HorizontalAlignment = HorizontalAlignment.Center }; k.Sama(obraz, nazwa, SzybkaD * 0.6); k.Click += (q, e) => a();
-                var t = Kolo.T(nazwa, 12.5); s.Children.Add(k); s.Children.Add(new Przewijany(t, SzybkaW - 8, 33) { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center }); wr.Children.Add(s); return k;
-            }
+            Kolo K(string nazwa, ImageSource obraz, Action a, bool zmiana = false) => PoleSzybkie(wr, nazwa, obraz, a, zmiana);
             foreach (var id in Szybkie.ToList())
             {
                 if (!(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) continue; string d = id; var k = K(x.Item1, x.Item2, () => { if (szybkiUklada) ZmienSzybki(d); else x.Item3(); }, szybkiUklada); k.MouseRightButtonUp += (s, e) => { e.Handled = true; ZmienSzybki(d); };
-                if (d.StartsWith("r:", StringComparison.Ordinal) && x.Item2 == null) { var r = Wszystko.First(q => q.Id == d.Substring(2)); DajIkone(r, i => k.Obraz(i)); }
+                IkonaSzybkiego(d, x.Item2, k);
             }
             K(Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), DodajSzybki); if (Szybkie.Count > 0) K(Tr(szybkiUklada ? "Gotowe" : "Układaj"), PanelWindows.Obraz(szybkiUklada ? "M5,13 L10,18 L19,7" : "M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", szybkiUklada ? Ziel : Zol), () => { szybkiUklada = !szybkiUklada; RysujSzybkie(); if (szybkiUklada) Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); });
             double naj = Math.Max(3 * SzybkaW, g.ActualWidth - (g.ActualWidth > 1500 && rogi.Count > 0 ? 560 : 60)); int wRzedzie = Math.Min(wr.Children.Count, (int)((naj - 32) / SzybkaW)); wr.Width = wRzedzie * SzybkaW; szybkiRzad.Child = wr; double sz = wr.Width + 31, x0 = szybki.Margin.Left + SzybkiD / 2 - sz / 2; szybkiRzad.Margin = new Thickness(Math.Max(8, Math.Min(g.ActualWidth - sz - 8, x0)), 66, 0, 0);

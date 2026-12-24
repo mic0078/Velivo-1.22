@@ -81,7 +81,7 @@ namespace VelivoOrbit
         void Odnow()
         {
             Zapisz(); Kolo.Wyglad(U.Jasny); UstawTlo(); dolny.Buduj(); Napis(przWyglad).Text = Tr(U.Jasny ? "Ciemny" : "Jasny"); Ukladaj(uklada); ZamknijNakladke(); Rysuj(null, false); Szukaj();
-            if (listwa != null) { listwa.Close(); listwa = new Listwa(this, przestrzen); przestrzen.Listwa(listwa.Policz(), listwa.Skala); }
+            if (listwa != null) { var nad = SzybkieNad; listwa.Close(); SzybkieNad = nad; listwa = new Listwa(this, przestrzen); przestrzen.Listwa(listwa.Policz(), listwa.Skala); if (przestrzen.Biezacy != IntPtr.Zero) listwa.Pokaz(true); }   // zmienione z oprawy programu - oprawa i Stery wracają od razu
         }
         // ---------- przestrzeń programów ----------
         void ZwykleOkna(bool tak) { U.ZwykleOkna = tak; Zapisz(); if (tak) Wylacz(); else Wlacz(); Rysuj(null, false); }

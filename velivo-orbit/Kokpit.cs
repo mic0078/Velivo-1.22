@@ -160,7 +160,7 @@ namespace VelivoOrbit
         void MenuKokpitu()
         {
             void Szer(double o) { U.KokpitSzer = Math.Max(BurtaMin, Math.Min(BurtaNaj, BokKosmosu + o)); Zapisz(); Rysuj(null, false); }
-            KragK(Tr("Burty statku"), new List<(string, ImageSource, Action)> { RuchK(), (Tr("Szersze"), ZnakK(Szerzej, Ziel), () => Szer(28)), (Tr("Węższe"), ZnakK(Blisko, Ziel), () => Szer(-28)), (Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow), (Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit), (Tr("Przywróć domyślny kokpit"), ZnakK(Nazad, Pom), PytajOdNowa) });
+            KragK(Tr("Burty statku"), new List<(string, ImageSource, Action)> { (Tr("Szersze"), ZnakK(Szerzej, Ziel), () => Szer(28)), (Tr("Węższe"), ZnakK(Blisko, Ziel), () => Szer(-28)), RuchK(), (Tr("Wskaźniki kokpitu"), Wskaznik.Obrazek("cpu"), MenuWskaznikow), (Tr("Inny kokpit"), Kolo.Rysunek("o-planeta"), WybierzKokpit), (Tr("Przywróć domyślny kokpit"), ZnakK(Nazad, Pom), PytajOdNowa) });
         }
         // tylko ten kokpit, który teraz widać: miejsca, wielkość, schowane wskaźniki i szerokość burt; pozostałe dwa zostają, jak były
         void PytajOdNowa() => Pytanie(Tr("Przywrócić ten kokpit jak na początku? Wrócą miejsca, wielkość i schowane wskaźniki."), Tr("Przywróć"), KokpitOdNowa);

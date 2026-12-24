@@ -21,7 +21,7 @@ namespace VelivoOrbit
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
         void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.Synth; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
-        void ZatrzymajRuch(bool stoj) { U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
+        void ZatrzymajRuch(bool stoj) { U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
         void RysujSzybka()
         {
             szybka.Children.Clear(); if (w.T != Typ.Srodek) { szybka.Visibility = Visibility.Collapsed; return; }

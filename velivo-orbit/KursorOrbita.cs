@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -11,7 +12,7 @@ namespace VelivoOrbit
 {
     // 🖱️ własne kursory Orbita (właściciel 2026-12-23, trzy zestawy do wyboru). Nad oknami Orbita zawsze, a w całym Windows na życzenie (2026-12-24): tylko na czas działania Orbita i bez zapisu w ustawieniach Windows.
     // Jedno miejsce: okna i przyciski ustawiają zwykłe Cursors.*, a tu są podmieniane na rysunek z wybranego zestawu
-    static class KursorOrbita
+    static partial class KursorOrbita
     {
         internal static readonly string[] Nazwy = { "Jak w Windows", "Strzałka z planetą", "Kometa", "Rakieta" };
         internal const int Zwykly = 0, Klik = 1, Czeka = 2, Przesuwa = 3, Pisze = 4;
@@ -20,7 +21,7 @@ namespace VelivoOrbit
         internal static void Wlacz(int z) { zestaw = z; Czysc(); }
 
         // ---------- w całym Windows ----------
-        static int wWindows; internal static void WlaczWWindows(int z) { wWindows = z; if (z > 0) Podmien(); else Przywroc(); }
+        static int wWindows, rozmiarWindows; internal static void WlaczWWindows(int z) { wWindows = z; if (z > 0) Podmien(); else Przywroc(); }
         internal static string Znacznik = System.IO.Path.Combine(Dziennik.Folder, "kursor-podmieniony");   // po awarii następny start albo odinstalowanie oddaje kursor Windows
         static readonly (uint id, int nasz)[] _systemowe = { (32512, Zwykly), (32649, Klik), (32513, Pisze), (32646, Przesuwa), (32514, Czeka), (32650, Czeka) };
         [DllImport("user32.dll", SetLastError = true)] static extern bool SetSystemCursor(IntPtr h, uint id);
@@ -30,21 +31,22 @@ namespace VelivoOrbit
             if (wWindows == 0) return;
             try
             {
-                System.IO.Directory.CreateDirectory(Dziennik.Folder); System.IO.File.WriteAllText(Znacznik, ""); int px = Rozmiar(new DrawingVisual());
+                System.IO.Directory.CreateDirectory(Dziennik.Folder); System.IO.File.WriteAllText(Znacznik, ""); int px = rozmiarWindows = Rozmiar(new DrawingVisual()); Interlocked.Increment(ref wersja);
                 foreach (var (id, nasz) in _systemowe) { var h = Surowy(Obraz(wWindows, nasz, px), Punkt(wWindows, nasz, px)); if (!SetSystemCursor(h, id)) { DestroyIcon(h); throw new ExternalException("kursor w Windows " + Marshal.GetLastWin32Error()); } }   // Windows przejmuje uchwyt
+                Ozyw();
             }
             catch (Exception ex) when (ex is ExternalException || ex is OutOfMemoryException || ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "kursor w Windows"); Przywroc(); }
         }
         // Windows wczytuje od nowa kursory wybrane przez użytkownika
         internal static void Przywroc()
         {
-            if (!System.IO.File.Exists(Znacznik)) return; if (!SystemParametersInfo(0x57, 0, IntPtr.Zero, 0)) Dziennik.Blad(new ExternalException("SPI_SETCURSORS " + Marshal.GetLastWin32Error()), "kursor w Windows");
+            if (!System.IO.File.Exists(Znacznik)) return; lock (_kl) { wersja++; if (!SystemParametersInfo(0x57, 0, IntPtr.Zero, 0)) Dziennik.Blad(new ExternalException("SPI_SETCURSORS " + Marshal.GetLastWin32Error()), "kursor w Windows"); }
             try { System.IO.File.Delete(Znacznik); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "kursor w Windows"); }
         }
         internal static void Podepnij() => EventManager.RegisterClassHandler(typeof(Window), Mouse.QueryCursorEvent, new QueryCursorEventHandler(Pytanie), true);
         internal static void Przesuwaj(bool tak) { if (przesuwa == tak) return; przesuwa = tak; Mouse.UpdateCursor(); }
         internal static void Czekaj(bool tak) { if (czeka == tak) return; czeka = tak; Mouse.UpdateCursor(); }
-        static void Czysc() { for (int i = 0; i < _gotowe.Length; i++) { _gotowe[i]?.Dispose(); _gotowe[i] = null; } Mouse.UpdateCursor(); }
+        static void Czysc() { for (int i = 0; i < _gotowe.Length; i++) { _gotowe[i]?.Dispose(); _gotowe[i] = null; } Mouse.UpdateCursor(); Ozyw(); }
 
         static void Pytanie(object o, QueryCursorEventArgs e)
         {
@@ -53,7 +55,7 @@ namespace VelivoOrbit
         }
         static Cursor Daj(int i, Visual okno)
         {
-            int px = Rozmiar(okno); if (px != rozmiar) { rozmiar = px; for (int j = 0; j < _gotowe.Length; j++) { _gotowe[j]?.Dispose(); _gotowe[j] = null; } } if (_gotowe[i] != null) return _gotowe[i];
+            int px = Rozmiar(okno); if (px != rozmiar) { rozmiar = px; for (int j = 0; j < _gotowe.Length; j++) { _gotowe[j]?.Dispose(); _gotowe[j] = null; } Ozyw(); } if (_gotowe[i] != null) return _gotowe[i];
             try { return _gotowe[i] = System.Windows.Interop.CursorInteropHelper.Create(new Uchwyt1(Surowy(Obraz(zestaw, i, px), Punkt(zestaw, i, px)))); }
             catch (Exception ex) when (ex is ExternalException || ex is OutOfMemoryException || ex is InvalidOperationException) { Dziennik.Blad(ex, "kursor"); zestaw = 0; return null; }
         }
@@ -66,12 +68,13 @@ namespace VelivoOrbit
         }
         // do Ustawień; 0 = zwykła biała strzałka
         internal static ImageSource Ikona(int z) { var o = Obraz(z, Zwykly, 192); o.Freeze(); return o; }
-        internal static BitmapSource Obraz(int zestaw, int i, int px)
+        internal static BitmapSource Obraz(int zestaw, int i, int px, double f = -1)
         {
             var g = new DrawingVisual(); using (var c = g.RenderOpen())
             {
                 c.PushTransform(new ScaleTransform(px / 60.0, px / 60.0));
-                foreach (var w in zestaw == 0 ? _windows : _dane[zestaw - 1][i]) { var p = w.Split('|'); var k = Geometry.Parse(p[4]).Clone(); if (p[3] != "") k.Transform = new MatrixTransform(Matrix.Parse(p[3])); c.DrawGeometry(Farba(p[0]), p[1] == "" ? null : new Pen(Farba(p[1]), double.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, k); }
+                var lk = zestaw == 0 ? _windows : _dane[zestaw - 1][i]; if (f >= 0 && zestaw == 3 && i == Czeka) c.PushTransform(new ScaleTransform(0.86, 0.86, 30, 30));   // rakieta okrąża planetę i cała mieści się w polu
+                for (int n = 0; n <= lk.Length; n++) { Dodatki(c, zestaw, i, n, f); if (n == lk.Length) break; var w = lk[n]; var (przed, po, krycie) = Ruch(zestaw, i, n, f); var p = w.Split('|'); var k = Geometry.Parse(p[4]).Clone(); k.Transform = new MatrixTransform(przed * (p[3] == "" ? Matrix.Identity : Matrix.Parse(p[3])) * po); c.PushOpacity(krycie); c.DrawGeometry(Farba(p[0]), p[1] == "" ? null : new Pen(Farba(p[1]), double.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, k); c.Pop(); }
             }
             var r = new RenderTargetBitmap(px, px, 96, 96, PixelFormats.Pbgra32); r.Render(g); return new FormatConvertedBitmap(r, PixelFormats.Bgra32, null, 0);
         }

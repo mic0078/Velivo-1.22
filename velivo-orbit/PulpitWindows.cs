@@ -18,7 +18,7 @@ namespace VelivoOrbit
         bool naPulpicieW; KulaPowrotu kulaPowrotu; readonly List<IntPtr> zwinieteNaPulpit = new List<IntPtr>();
         internal void PokazPulpitWindows()
         {
-            if (naPulpicieW) return; naPulpicieW = true; ZamknijNakladke(); Dzwiek.Graj("powrot"); Wylacz(); Ikonki.Pokaz(); Przestrzen.PasekOddaj();
+            if (naPulpicieW) return; naPulpicieW = true; ZamknijNakladke(); UstawOknaRogow(); Dzwiek.Graj("powrot"); Wylacz(); Ikonki.Pokaz(); Przestrzen.PasekOddaj();
             zwinieteNaPulpit.Clear(); foreach (var h in Win.Otwarte().Where(h => !Win.Zwiniete(h))) { zwinieteNaPulpit.Add(h); Win.Zwin(h); }
             WindowState = WindowState.Minimized; kulaPowrotu = new KulaPowrotu(this, DoKregow); kulaPowrotu.Show();
         }

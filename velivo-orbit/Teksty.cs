@@ -798,6 +798,11 @@ namespace Velivo
             { "W który róg lecimy?", "Which corner are we flying to?" },
             { "teraz: ", "now: " },
             { "W tym rogu brakuje miejsca. Program krąży na orbicie", "There is no room in this corner. The program is in orbit" },
+            { "Prawy górny", "Top right" },
+            { "Przeciągnij do innego rogu", "Drag to another corner" },
+            { "Małe okna w rogach: ", "Small corner windows: " },
+            { "nad wszystkim", "above everything" },
+            { "tylko w Kosmosie", "only in Space" },
         };
     }
 }

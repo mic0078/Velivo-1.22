@@ -44,7 +44,7 @@ namespace VelivoOrbit
         void NowyRuch() { dal.Children.Clear(); ruszane.Clear(); swiatla.RemoveAll(s => s.Gdzie == pole); male.Clear(); orbity.Clear(); if (zbierze) return; zbierze = true; Dispatcher.BeginInvoke(new Action(ZbierzRuch), DispatcherPriority.DataBind); }
         void ZbierzRuch()
         {
-            RysujSzybka(); RysujRogi(); zbierze = false; ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
+            RysujSzybka(); RysujRogi(); UstawOknaRogow(); zbierze = false; ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
             if (U.Male > 0) { for (int i = 0; i < orbity.Count; i++) { bool mala = orbity[i].Rx < H1() * 0.4; int ile = mala ? 1 : i % 2 == 0 ? 3 : 2; for (int j = 0; j < ile; j++) DodajMala(orbity[i], (i * 0.37 + j / (double)ile + (j % 2) * 0.07) % 1, i * 2 + j, i % 2 == 0 ? 1 : 1.35); } }
             if (U.RuchDuzych != BezRuchu)
             {

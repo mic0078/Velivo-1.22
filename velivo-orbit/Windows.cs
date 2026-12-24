@@ -93,6 +93,11 @@ namespace VelivoOrbit
         internal static bool Zwiniete(IntPtr h) => IsIconic(h);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int c);
         internal static void Zwin(IntPtr h) { if (IsWindowVisible(h)) ShowWindowAsync(h, 7); }   // 7 = bez wyciągania na wierzch następnego programu
+        [StructLayout(LayoutKind.Sequential)] struct Ramka { internal int L, T, R, B; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Ramka r);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
+        // przeglądarki przestają rysować okno, którego nie widać ani kawałka: 4 punkty wystają spod programu, który stanie nad nim (przywrócone wraca dokładnie na miejsce)
+        internal static void Uchyl(IntPtr h) { if (GetWindowRect(h, out var r)) SetWindowPos(h, IntPtr.Zero, r.L - 4, r.T, 0, 0, 0x1 | 0x4 | 0x10 | 0x4000); }
         internal static void Rozwin(IntPtr h) => ShowWindowAsync(h, 4);   // 4 = na swoje miejsce, bez zabierania klawiatury
         internal static bool Widoczne(IntPtr h) => IsWindowVisible(h) && !IsIconic(h);
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }

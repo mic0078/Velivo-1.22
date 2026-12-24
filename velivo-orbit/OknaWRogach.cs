@@ -34,11 +34,11 @@ namespace VelivoOrbit
     }
 
     // 📌 małe okna w rogach Kosmosu (właściciel 2026-12-25, wybór „z paskiem”): program zostaje pełnej wielkości pod Kosmosem i działa dalej, a w rogu widać jego żywy obraz z paskiem: przywróć, zwiń, zamknij.
-    // Rogi są trzy - w prawym górnym stoją szybkie przyciski. Kliknięcie obrazu też przywraca program
+    // Kliknięcie obrazu też przywraca program. Na planetach i nad innymi programami to samo okno jest osobnym małym oknem Windows na wierzchu (OknoRogu; wybór w Ustawieniach)
     sealed partial class Okno
     {
-        internal const int LewyGorny = 0, LewyDolny = 1, PrawyDolny = 2; internal static readonly string[] NazwyRogow = { "Lewy górny", "Lewy dolny", "Prawy dolny" };
-        sealed class MaleOkno { internal IntPtr H; internal Border Rama; internal FrameworkElement Obszar; internal Miniatura Obraz; internal TextBlock Nazwa; internal double Ksztalt; }
+        internal const int LewyGorny = 0, LewyDolny = 1, PrawyDolny = 2, PrawyGorny = 3; internal static readonly string[] NazwyRogow = { "Lewy górny", "Lewy dolny", "Prawy dolny", "Prawy górny" };
+        internal sealed class MaleOkno { internal IntPtr H; internal DockPanel Pasek; internal Border Rama; internal FrameworkElement Obszar; internal Miniatura Obraz; internal TextBlock Nazwa; internal double Ksztalt; }
         readonly Dictionary<int, IntPtr> rogi = new Dictionary<int, IntPtr>(); readonly Dictionary<int, MaleOkno> maleOkna = new Dictionary<int, MaleOkno>(); DateTime rogiCzekaj;   // po powrocie z pulpitu Windows okna dopiero się rozwijają
         internal const string ZnakPowieksz = "M5,10 V5 H10 M19,14 V19 H14 M5,5 L11,11 M19,19 L13,13"; const double PasekM = 34, BrzegM = 6;
         internal bool WRogu(IntPtr h) => rogi.ContainsValue(h); internal string KtoWRogu(int nr) => rogi.TryGetValue(nr, out var h) && Win.Widoczne(h) ? Win.Tytul(h) : null;
@@ -46,13 +46,27 @@ namespace VelivoOrbit
         // przycisk w oprawie programu
         internal void DoRogu(IntPtr h, int nr)
         {
-            Dzwiek.Graj("powrot"); if (rogi.TryGetValue(nr, out var byl) && byl != h) Win.Zwin(byl); foreach (var k in rogi.Where(x => x.Value == h).Select(x => x.Key).ToList()) rogi.Remove(k); rogi[nr] = h; if (naZywo.Contains(h)) Koniec(h); Odslon(true);
+            Dzwiek.Graj("powrot"); if (rogi.TryGetValue(nr, out var byl) && byl != h) Win.Zwin(byl); foreach (var k in rogi.Where(x => x.Value == h).Select(x => x.Key).ToList()) rogi.Remove(k); rogi[nr] = h; PilnujStale(); Win.Uchyl(h); if (naZywo.Contains(h)) Koniec(h); Odslon(true);
             ThreadPool.QueueUserWorkItem(_ => { try { var p = Podglad.Zlap(h, 220); if (p != null) { var o = Podglad.Obraz(p, 220); Dispatcher.BeginInvoke(new Action(() => pamiecOkien[h] = o)); } } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } });
             var drugi = przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (drugi == IntPtr.Zero) DoKregow(); else IdzDo(drugi); RysujRogi(); PokazZwiniete(true);
             if (w.T == Typ.Srodek && drugi == IntPtr.Zero && pole.ActualWidth > 10 && MiejsceWRogu(nr, Miniatura.Ksztalt(h)).IsEmpty) { ZRogu(nr); Win.Zwin(h); PoZwinieciu(h); Powiedz(Tr("W tym rogu brakuje miejsca. Program krąży na orbicie")); }
         }
-        void ZRogu(int nr) { rogi.Remove(nr); if (rogi.Count == 0) Odslon(naZywo.Count > 0); RysujRogi(); }
+        void ZRogu(int nr) { rogi.Remove(nr); if (rogi.Count == 0) Odslon(naZywo.Count > 0); RysujRogi(); UstawOknaRogow(); }
+        // przeciągnięte do innego rogu; gdy ktoś tam jest, zamieniają się miejscami
+        internal void PrzestawRog(int z, int na) { if (z != na && rogi.TryGetValue(z, out var h)) { if (rogi.TryGetValue(na, out var inny)) rogi[z] = inny; else rogi.Remove(z); rogi[na] = h; } foreach (var x in oknaRogow.Values) x.Close(); oknaRogow.Clear(); RysujRogi(); UstawOknaRogow(); }
 
+        // ---------- poza środkiem Kosmosu ----------
+        readonly Dictionary<int, OknoRogu> oknaRogow = new Dictionary<int, OknoRogu>(); System.Windows.Threading.DispatcherTimer rogZ;
+        void PilnujStale() { if (rogZ == null) { rogZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; rogZ.Tick += Dziennik.Pewnie(() => { if (rogi.Count == 0 || zamyka) rogZ.Stop(); PilnujRogow(); UstawOknaRogow(); }); } rogZ.Start(); }
+        // osobne okna tylko tam, gdzie nie widać tych z Kosmosu: planety, listy i inne programy; nie nad grą na całym ekranie i nie na pulpicie Windows
+        void UstawOknaRogow()
+        {
+            bool wolno = U.RogiWszedzie && !zamyka && !naPulpicieW && przestrzen != null && powitanie == null && !(WidacKosmos && w.T == Typ.Srodek) && WindowState != WindowState.Minimized && !Przestrzen.CudzyPelnyEkran(); var b = przestrzen?.Biezacy ?? IntPtr.Zero;
+            foreach (var x in oknaRogow.Where(x => !wolno || !rogi.TryGetValue(x.Key, out var h) || h != x.Value.H || h == b || !Win.Widoczne(h) || !Pulpit.Tutaj(h) || Math.Abs(Miniatura.Ksztalt(h) - x.Value.Ksztalt) > 0.03).ToList()) { x.Value.Close(); oknaRogow.Remove(x.Key); } if (!wolno) return;
+            foreach (var x in rogi.Where(x => x.Value != b && !oknaRogow.ContainsKey(x.Key) && Win.Widoczne(x.Value) && Pulpit.Tutaj(x.Value)).ToList()) { var n = oknaRogow[x.Key] = new OknoRogu(this, x.Key, x.Value, przestrzen.Skala, przestrzen.Ekran()); n.Show(); } foreach (var x in oknaRogow.Values) x.Odswiez();
+        }
+
+        internal static double WysokoscM(double s, double ksztalt) => PasekM + (s - 2 * BrzegM) / ksztalt + BrzegM;
         // największe okno z danym kształtem, które mieści się w rogu i nie dotyka żadnej planety (ani jej drogi, gdy planety krążą); pusty = nie ma miejsca
         Rect MiejsceWRogu(int nr, double ksztalt)
         {
@@ -60,10 +74,22 @@ namespace VelivoOrbit
             if (KuleKraza && tarczaZ != null) for (int i = 0; i < 240; i++) { double a = i * Math.PI / 120; kule.Add((new Point(srodekTarczy.X + tarczaZ.Rx * Math.Cos(a), srodekTarczy.Y + tarczaZ.Ry * Math.Sin(a)), tarczaZ.R)); }
             for (double s = Math.Min(360, W * 0.2); s >= 150; s -= 4)
             {
-                double w1 = s, h1 = PasekM + (s - 2 * BrzegM) / ksztalt + BrzegM; var r = new Rect(nr == PrawyDolny ? W - w1 - 8 : 8, nr == LewyGorny ? 6 : H - h1 - (nr == PrawyDolny ? 24 : 8), w1, h1); if (r.Top < 4) continue;
+                double w1 = s, h1 = WysokoscM(s, ksztalt); var r = new Rect(nr >= PrawyDolny ? W - w1 - 8 : 8, nr == LewyGorny ? 6 : nr == PrawyGorny ? szybka.Visibility == Visibility.Visible ? szybka.Margin.Top + SzybkaD + 12 : 6 : H - h1 - (nr == PrawyDolny ? 24 : 8), w1, h1); if (r.Top < 4) continue;
                 if (kule.All(k => { double dx = k.p.X - Math.Max(r.Left, Math.Min(r.Right, k.p.X)), dy = k.p.Y - Math.Max(r.Top, Math.Min(r.Bottom, k.p.Y)); return dx * dx + dy * dy >= (k.r + 6) * (k.r + 6); })) return r;
             }
             return Rect.Empty;
+        }
+        // pasek i miejsce na obraz - to samo w Kosmosie i w osobnym oknie
+        internal MaleOkno ZbudujMale(int nr, IntPtr h, double ks, double rog)
+        {
+            var m = new MaleOkno { H = h, Ksztalt = ks, Nazwa = Kolo.T(Win.Tytul(h), 13.5) }; m.Nazwa.HorizontalAlignment = HorizontalAlignment.Left; var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PasekM) }); g.RowDefinitions.Add(new RowDefinition());
+            var pas = new DockPanel { Margin = new Thickness(10, 0, 4, 0), LastChildFill = true }; void P(object znak, string opis, Action a) { var k = new Kolo(26, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Listwa.Dymek(opis) }; k.Content = znak; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (s, e) => a(); DockPanel.SetDock(k, Dock.Right); pas.Children.Add(k); }
+            Path Znak(string d, Brush b) => new Path { Data = Geometry.Parse(d), Stroke = b, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 13, Height = 13, Stretch = Stretch.Uniform };
+            P(Znak("M0,0 L9,9 M9,0 L0,9", Kolo.Napis), Tr("Zamknij"), () => Win.Zamknij(new[] { h })); P(Oprawa.ZnakZwin(), Tr("Zwiń na orbitę"), () => { ZRogu(nr); Dzwiek.Graj("powrot"); Win.Zwin(h); PoZwinieciu(h); }); P(Znak(ZnakPowieksz, Kolo.Mieta), Tr("Przywróć do normalnej wielkości"), () => ZRoguNaEkran(nr));
+            var zn = new Image { Width = 18, Height = 18, Margin = new Thickness(0, 0, 7, 0) }; RenderOptions.SetBitmapScalingMode(zn, BitmapScalingMode.HighQuality); zn.Source = IkonaProgramu(Win.Program(h), i => zn.Source = i); DockPanel.SetDock(zn, Dock.Left); pas.Children.Add(zn); pas.Children.Add(new Przewijany(m.Nazwa) { VerticalAlignment = VerticalAlignment.Center }); g.Children.Add(pas);
+            // pod żywym obrazem ostatnie zdjęcie okna - widać je, zanim Windows zacznie rysować
+            pamiecOkien.TryGetValue(h, out var zdj); var ob = new Border { Margin = new Thickness(BrzegM, 0, BrzegM, BrzegM), Cursor = System.Windows.Input.Cursors.Hand, Background = zdj == null ? Kolo.TloPola : new ImageBrush(zdj) { Stretch = Stretch.UniformToFill }, ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przywrócić")) }; Grid.SetRow(ob, 1); g.Children.Add(ob); m.Obszar = ob; ob.MouseLeftButtonUp += (s, e) => { e.Handled = true; ZRoguNaEkran(nr); };
+            m.Rama = new Border { CornerRadius = new CornerRadius(rog), BorderThickness = new Thickness(2), BorderBrush = Oprawa.Obwod, Background = Kolo.TloDymka, Child = g }; m.Pasek = pas; pas.Background = Brushes.Transparent; return m;
         }
         void RysujRogi()
         {
@@ -71,14 +97,7 @@ namespace VelivoOrbit
             foreach (var x in rogi.ToList())
             {
                 var h = x.Value; int nr = x.Key; if (!Pulpit.Tutaj(h)) continue; double ks = Miniatura.Ksztalt(h); var r = MiejsceWRogu(nr, ks); if (r.IsEmpty) continue;
-                var m = maleOkna[nr] = new MaleOkno { H = h, Ksztalt = ks, Nazwa = Kolo.T(Win.Tytul(h), 13.5) }; m.Nazwa.HorizontalAlignment = HorizontalAlignment.Left; var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PasekM) }); g.RowDefinitions.Add(new RowDefinition());
-                var pas = new DockPanel { Margin = new Thickness(10, 0, 4, 0), LastChildFill = true }; void P(object znak, string opis, Action a) { var k = new Kolo(26, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Listwa.Dymek(opis) }; k.Content = znak; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (s, e) => a(); DockPanel.SetDock(k, Dock.Right); pas.Children.Add(k); }
-                Path Znak(string d, Brush b) => new Path { Data = Geometry.Parse(d), Stroke = b, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 13, Height = 13, Stretch = Stretch.Uniform };
-                P(Znak("M0,0 L9,9 M9,0 L0,9", Kolo.Napis), Tr("Zamknij"), () => Win.Zamknij(new[] { h })); P(Oprawa.ZnakZwin(), Tr("Zwiń na orbitę"), () => { ZRogu(nr); Dzwiek.Graj("powrot"); Win.Zwin(h); PoZwinieciu(h); }); P(Znak(ZnakPowieksz, Kolo.Mieta), Tr("Przywróć do normalnej wielkości"), () => ZRoguNaEkran(nr));
-                var zn = new Image { Width = 18, Height = 18, Margin = new Thickness(0, 0, 7, 0) }; RenderOptions.SetBitmapScalingMode(zn, BitmapScalingMode.HighQuality); zn.Source = IkonaProgramu(Win.Program(h), i => zn.Source = i); DockPanel.SetDock(zn, Dock.Left); pas.Children.Add(zn); pas.Children.Add(new Przewijany(m.Nazwa) { VerticalAlignment = VerticalAlignment.Center }); g.Children.Add(pas);
-                // pod żywym obrazem ostatnie zdjęcie okna - widać je, zanim Windows zacznie rysować
-                pamiecOkien.TryGetValue(h, out var zdj); var ob = new Border { Margin = new Thickness(BrzegM, 0, BrzegM, BrzegM), Cursor = System.Windows.Input.Cursors.Hand, Background = zdj == null ? Kolo.TloPola : new ImageBrush(zdj) { Stretch = Stretch.UniformToFill }, ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przywrócić")) }; Grid.SetRow(ob, 1); g.Children.Add(ob); m.Obszar = ob; ob.MouseLeftButtonUp += (s, e) => { e.Handled = true; ZRoguNaEkran(nr); };
-                m.Rama = new Border { Width = r.Width, Height = r.Height, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), BorderBrush = Oprawa.Obwod, Background = Kolo.TloDymka, Child = g }; Canvas.SetLeft(m.Rama, r.X); Canvas.SetTop(m.Rama, r.Y); Panel.SetZIndex(m.Rama, 30); pole.Children.Add(m.Rama); m.Obraz = new Miniatura(new WindowInteropHelper(this).Handle, h);
+                var m = maleOkna[nr] = ZbudujMale(nr, h, ks, 18); m.Rama.Width = r.Width; m.Rama.Height = r.Height; Canvas.SetLeft(m.Rama, r.X); Canvas.SetTop(m.Rama, r.Y); Panel.SetZIndex(m.Rama, 30); pole.Children.Add(m.Rama); m.Obraz = new Miniatura(new WindowInteropHelper(this).Handle, h);
             }
             if (maleOkna.Count > 0) { pole.UpdateLayout(); UstawMiniatury(); }
         }
@@ -101,6 +120,45 @@ namespace VelivoOrbit
             if (rogi.Count == 0 || naPulpicieW || DateTime.Now < rogiCzekaj) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var precz = rogi.Where(x => x.Value == b || !Win.Widoczne(x.Value)).Select(x => x.Key).ToList(); foreach (var k in precz) rogi.Remove(k);
             if (precz.Count > 0) { if (rogi.Count == 0) Odslon(naZywo.Count > 0); RysujRogi(); PokazZwiniete(false); return; }
             foreach (var m in maleOkna.Values) { var t = Win.Tytul(m.H); if (m.Nazwa.Text != t) m.Nazwa.Text = t; } if (maleOkna.Values.Any(m => Math.Abs(Miniatura.Ksztalt(m.H) - m.Ksztalt) > 0.03)) RysujRogi(); else UstawMiniatury();
+        }
+    }
+
+    // małe okno nad planetami i innymi programami: zawsze na wierzchu, nie zabiera klawiatury. Chwycone za pasek przechodzi do najbliższego rogu
+    sealed class OknoRogu : Window
+    {
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Przestrzen.Prostokat r);
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int a, int b, int c, int d, int w, int h);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int ile);
+        readonly Okno.MaleOkno m; readonly double sk; IntPtr ja; internal IntPtr H => m.H; internal double Ksztalt => m.Ksztalt; internal Okno.MaleOkno M => m;
+
+        internal OknoRogu(Okno o, int nr, IntPtr h, double skala, Przestrzen.Prostokat ekran)
+        {
+            sk = skala; Title = "Velivo Orbit – małe okno"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Background = Kolo.Jasny ? Brushes.White : Kolo.B(0xFF15172A);
+            m = o.ZbudujMale(nr, h, Miniatura.Ksztalt(h), 8); Content = m.Rama; double W = ekran.W / skala, w = Math.Max(240, Math.Min(380, W * 0.17)), wys = Okno.WysokoscM(w, m.Ksztalt); Width = w; Height = wys;
+            int P(double x) => (int)Math.Round(x * skala); int x0 = nr >= Okno.PrawyDolny ? ekran.R - P(w + 24) : ekran.L + P(24), y0 = nr == Okno.LewyGorny ? ekran.T + P(60) : nr == Okno.PrawyGorny ? ekran.T + P(60) : ekran.B - P(Pasek.Wys + 22 + wys);
+            SourceInitialized += (s, e) =>
+            {
+                ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | 0x08000000 | 0x80); SetWindowPos(ja, new IntPtr(-1), x0, y0, P(w), P(wys), 0x10);
+                int okragle = 2; bool ok = false; try { ok = DwmSetWindowAttribute(ja, 33, ref okragle, 4) == 0; } catch (DllNotFoundException) { } if (!ok) SetWindowRgn(ja, CreateRoundRectRgn(0, 0, P(w) + 1, P(wys) + 1, P(16), P(16)), true);   // Windows 11 zaokrągla sam i gładko, starszy dostaje wycinek
+                m.Obraz = new Miniatura(ja, h);
+            };
+            Loaded += (s, e) => Odswiez(); Closed += (s, e) => m.Obraz?.Koniec();
+            m.Pasek.Cursor = System.Windows.Input.Cursors.SizeAll; m.Pasek.ToolTip = Listwa.Dymek(Tr("Przeciągnij do innego rogu"));
+            m.Pasek.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true; DragMove(); if (!GetWindowRect(ja, out var r)) return; bool prawo = (r.L + r.R) / 2 > (ekran.L + ekran.R) / 2, dol = (r.T + r.B) / 2 > (ekran.T + ekran.B) / 2; int na = prawo ? dol ? Okno.PrawyDolny : Okno.PrawyGorny : dol ? Okno.LewyDolny : Okno.LewyGorny; Dispatcher.BeginInvoke(new Action(() => o.PrzestawRog(nr, na)));
+            };
+        }
+        internal void Odswiez()
+        {
+            if (ja == IntPtr.Zero || !IsLoaded) return; var t = Win.Tytul(m.H); if (m.Nazwa.Text != t) m.Nazwa.Text = t; var a = m.Obszar.TranslatePoint(new Point(0, 0), this); var b = m.Obszar.TranslatePoint(new Point(m.Obszar.ActualWidth, m.Obszar.ActualHeight), this);
+            m.Obraz?.Ustaw(new Miniatura.Pole { L = (int)Math.Round(a.X * sk), T = (int)Math.Round(a.Y * sk), R = (int)Math.Round(b.X * sk), B = (int)Math.Round(b.Y * sk) }, 255, true);
+            // oprawa programu, który właśnie wszedł, też jest „na wierzchu” - wracamy nad nią
+            foreach (var x in Application.Current.Windows.OfType<Window>()) if ((x is Oprawa || x is Listwa) && x.IsVisible && Przestrzen.Nad(new WindowInteropHelper(x).Handle, ja)) { SetWindowPos(ja, new IntPtr(-1), 0, 0, 0, 0, 0x13); break; }
         }
     }
 }

@@ -68,7 +68,7 @@ namespace VelivoOrbit
         }
         internal static UIElement ZnakZwin() { var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }); return rys; }
 
-        // „W który róg lecimy?”: mały obraz ekranu z trzema rogami; zajęty mówi, kto tam jest (tamten zwinie się na orbitę). Drugie kliknięcie przycisku albo zjechanie myszą zamyka
+        // „W który róg lecimy?”: mały obraz ekranu z czterema rogami; zajęty mówi, kto tam jest (tamten zwinie się na orbitę). Drugie kliknięcie przycisku albo zjechanie myszą zamyka
         Border wybor; internal Border Wybor => wybor;
         void WyborRogu(IntPtr h, double prawo, double gora)
         {
@@ -77,7 +77,7 @@ namespace VelivoOrbit
             for (int i = 0; i < Okno.NazwyRogow.Length; i++)
             {
                 int nr = i; var kto = o.KtoWRogu(i); var b = Okno.Przycisk("", 14, () => { c.Children.Remove(wybor); wybor = null; o.DoRogu(h, nr); }, false); var tx = Kolo.T(Tr(Okno.NazwyRogow[i]), 14); var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; st.Children.Add(tx); if (kto != null) st.Children.Add(new Przewijany(Kolo.T(Tr("teraz: ") + kto, 11.5, FontWeights.Normal, Kolo.Szary), 116));
-                b.Content = st; b.Width = 140; b.Height = 60; b.Padding = new Thickness(8, 0, 8, 0); b.Margin = new Thickness(12); b.HorizontalAlignment = i == Okno.PrawyDolny ? HorizontalAlignment.Right : HorizontalAlignment.Left; b.VerticalAlignment = i == Okno.LewyGorny ? VerticalAlignment.Top : VerticalAlignment.Bottom; System.Windows.Automation.AutomationProperties.SetName(b, Tr(Okno.NazwyRogow[i])); g.Children.Add(b);
+                b.Content = st; b.Width = 140; b.Height = 60; b.Padding = new Thickness(8, 0, 8, 0); b.Margin = new Thickness(12); b.HorizontalAlignment = i >= Okno.PrawyDolny ? HorizontalAlignment.Right : HorizontalAlignment.Left; b.VerticalAlignment = i == Okno.LewyGorny || i == Okno.PrawyGorny ? VerticalAlignment.Top : VerticalAlignment.Bottom; System.Windows.Automation.AutomationProperties.SetName(b, Tr(Okno.NazwyRogow[i])); g.Children.Add(b);
             }
             sp.Children.Add(g); var x = wybor = new Border { Width = w, Height = wy, CornerRadius = new CornerRadius(28), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1.5), Child = sp }; Canvas.SetLeft(x, Math.Max(8, prawo - w - 12)); Canvas.SetTop(x, gora); c.Children.Add(x);
             var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; x.MouseEnter += (s, e) => z.Stop(); x.MouseLeave += (s, e) => z.Start(); z.Tick += (s, e) => { z.Stop(); if (wybor == x) { c.Children.Remove(x); wybor = null; } }; z.Start();

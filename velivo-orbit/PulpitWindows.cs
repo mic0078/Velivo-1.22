@@ -26,7 +26,7 @@ namespace VelivoOrbit
         void ZPulpituWindows()
         {
             if (!naPulpicieW) return; naPulpicieW = false; kulaPowrotu?.Close(); kulaPowrotu = null; if (zamyka) return;
-            foreach (var h in Enumerable.Reverse(zwinieteNaPulpit)) if (Win.Zwiniete(h)) Win.Rozwin(h); zwinieteNaPulpit.Clear(); Ikonki.Ukryj(); if (!U.ZwykleOkna) Wlacz(); Dispatcher.BeginInvoke(new Action(DoKregow), DispatcherPriority.Background);
+            foreach (var h in Enumerable.Reverse(zwinieteNaPulpit)) if (Win.Zwiniete(h)) Win.Rozwin(h); zwinieteNaPulpit.Clear(); Ikonki.Ukryj(); rogiCzekaj = DateTime.Now.AddSeconds(3); if (!U.ZwykleOkna) Wlacz(); Dispatcher.BeginInvoke(new Action(DoKregow), DispatcherPriority.Background);
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) }; t.Tick += (s, e) => { t.Stop(); if (!naPulpicieW && !zamyka && przestrzen?.Biezacy == IntPtr.Zero) DoKregow(); }; t.Start();   // rozwijane programy potrafią wejść nad Kosmos
         }
     }

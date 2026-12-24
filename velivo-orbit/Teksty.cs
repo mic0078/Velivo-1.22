@@ -788,6 +788,16 @@ namespace Velivo
             { "Ten program działa jako administrator, więc Windows wymaga zgody", "This program runs as administrator, so Windows needs your permission" },
             { "Windows nie pozwolił zamknąć tego programu", "Windows didn't allow closing this program" },
             { "Bez zgody program zostaje otwarty", "Without permission the program stays open" },
+            { "Lewy górny", "Top left" },
+            { "Lewy dolny", "Bottom left" },
+            { "Prawy dolny", "Bottom right" },
+            { "Przywróć do normalnej wielkości", "Back to full size" },
+            { "Kliknij, żeby przywrócić", "Click to bring it back" },
+            { "Małe okno w rogu", "Small window in a corner" },
+            { "Małe okno w rogu Kosmosu", "Small window in a corner of Space" },
+            { "W który róg lecimy?", "Which corner are we flying to?" },
+            { "teraz: ", "now: " },
+            { "W tym rogu brakuje miejsca. Program krąży na orbicie", "There is no room in this corner. The program is in orbit" },
         };
     }
 }

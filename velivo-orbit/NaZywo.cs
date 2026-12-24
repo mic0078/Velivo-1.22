@@ -88,7 +88,7 @@ namespace VelivoOrbit
         // programy schowane pod Kosmosem, w których coś leci: co 3 sekundy, tylko te z dźwiękiem albo odtwarzacze
         void SzukajFilmow()
         {
-            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
+            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var mam = new List<(IntPtr h, int[] p)>(); bool nadaje = false; try { foreach (var g in l.GroupBy(x => x.prog)) { if (!Nadaje(g.Key)) continue; if (!nadaje) { nadaje = true; Dispatcher.Invoke(() => Odslon(true)); } foreach (var x in g) if (Film(x.h, x.prog, out var p)) mam.Add((x.h, p)); } } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
@@ -116,7 +116,7 @@ namespace VelivoOrbit
         // przeglądarki przestają rysować okno zasłonięte w całości; okno z wyciętym jednym punktem w rogu niczego dla nich nie zasłania
         void Odslon(bool tak)
         {
-            if (!tak && !odsloniete) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; if (!tak) { wycinek = 0; SetWindowRgn(h, IntPtr.Zero, true); return; }
+            if (!tak && (!odsloniete || rogi.Count > 0 && !zamyka)) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; if (!tak) { wycinek = 0; SetWindowRgn(h, IntPtr.Zero, true); return; }
             if (!GetWindowRect(h, out var r) || r.W < 2 || r.H < 2 || wycinek == r.W * 100000 + r.H) return; wycinek = r.W * 100000 + r.H; var a = CreateRectRgn(0, 0, r.W, r.H); var b = CreateRectRgn(0, r.H - 1, 1, r.H); CombineRgn(a, a, b, 4); DeleteObject(b); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a);   // po udanym ustawieniu wycinek należy do Windows
         }
         // program wrócił na wierzch, zamknął się albo naprawdę się zminimalizował - to już nie satelita na żywo

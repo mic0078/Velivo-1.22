@@ -44,7 +44,7 @@ namespace VelivoOrbit
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {
-            c.Children.Clear(); double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
+            c.Children.Clear(); wybor = null; double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
             Rect R(Otwor x) => new Rect((x.P.L - pole.L) / s, (x.P.T - pole.T) / s, x.P.W / s, x.P.H / s);
             foreach (var x in otwory) g = new CombinedGeometry(GeometryCombineMode.Exclude, g, new RectangleGeometry(R(x), x.Rog, x.Rog)); g.Freeze();
             c.Children.Add(new Path { Data = g, Fill = Kolo.Tapeta() });
@@ -54,14 +54,33 @@ namespace VelivoOrbit
                 var r = R(x); var ob = new Rectangle { Width = r.Width + 4, Height = r.Height + 4, RadiusX = x.Rog + 2, RadiusY = x.Rog + 2, Stroke = x.Teraz ? Obwod : Kolo.Linia, StrokeThickness = x.Teraz ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ob, r.X - 2); Canvas.SetTop(ob, r.Y - 2); c.Children.Add(ob);
                 double od = otwory.Where(q => q.H != x.H && q.P.B <= x.P.T).Select(q => R(q).Bottom + 3).DefaultIfEmpty(0).Max(), gora = Math.Max(30, r.Y - od - 4), d = Math.Min(34, gora - 6); var uch = x.H;
                 var t = Kolo.T(x.Tytul, 15.5); t.VerticalAlignment = VerticalAlignment.Center; var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                if (ikona != null && x.Teraz) { var i = new Image { Source = ikona, Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0) }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); sp.Children.Add(i); } sp.Children.Add(new Przewijany(t, Math.Max(40, r.Width - 170)));
+                if (ikona != null && x.Teraz) { var i = new Image { Source = ikona, Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0) }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); sp.Children.Add(i); } sp.Children.Add(new Przewijany(t, Math.Max(40, r.Width - 250)));
                 var gr = new Grid { Width = r.Width, Height = gora, IsHitTestVisible = false }; gr.Children.Add(sp); Canvas.SetLeft(gr, r.X); Canvas.SetTop(gr, od); c.Children.Add(gr);
                 var z = new Kolo(d, Kolo.TloProgram, Kolo.Linia); z.Content = new Path { Data = Geometry.Parse("M0,0 L9,9 M9,0 L0,9"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }; System.Windows.Automation.AutomationProperties.SetName(z, Tr("Zamknij")); z.ToolTip = Listwa.Dymek(Tr("Zamknij")); z.Click += (q, e) => Win.Zamknij(new[] { uch });
                 Canvas.SetLeft(z, r.Right - d - 12); Canvas.SetTop(z, od + (gora - d) / 2); c.Children.Add(z); if (zewn) continue;
                 // zwijanie: kawałek orbity z satelitą - program staje się satelitą na głównym ekranie
-                var na = new Kolo(d, Kolo.TloProgram, Kolo.Linia); var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) });
-                na.Content = rys; System.Windows.Automation.AutomationProperties.SetName(na, Tr("Zwiń na orbitę")); na.ToolTip = Listwa.Dymek(Tr("Zwiń na orbitę")); na.Click += (q, e) => o.NaOrbite(uch); Canvas.SetLeft(na, r.Right - 2 * d - 20); Canvas.SetTop(na, od + (gora - d) / 2); c.Children.Add(na);
+                var na = new Kolo(d, Kolo.TloProgram, Kolo.Linia);
+                na.Content = ZnakZwin(); System.Windows.Automation.AutomationProperties.SetName(na, Tr("Zwiń na orbitę")); na.ToolTip = Listwa.Dymek(Tr("Zwiń na orbitę")); na.Click += (q, e) => o.NaOrbite(uch); Canvas.SetLeft(na, r.Right - 2 * d - 20); Canvas.SetTop(na, od + (gora - d) / 2); c.Children.Add(na);
+                // w róg Kosmosu: mały ekran z oknem w rogu
+                var ro = new Kolo(d, Kolo.TloProgram, Kolo.Linia); var ek = new Grid { Width = 17, Height = 14 }; ek.Children.Add(new Rectangle { RadiusX = 3, RadiusY = 3, Stroke = Kolo.Napis, StrokeThickness = 2 }); ek.Children.Add(new Rectangle { Width = 6.5, Height = 5, RadiusX = 1.2, RadiusY = 1.2, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 3, 3) });
+                ro.Content = ek; System.Windows.Automation.AutomationProperties.SetName(ro, Tr("Małe okno w rogu")); ro.ToolTip = Listwa.Dymek(Tr("Małe okno w rogu Kosmosu")); double px = r.Right, py = r.Y + 10; ro.Click += (q, e) => WyborRogu(uch, px, py); Canvas.SetLeft(ro, r.Right - 3 * d - 28); Canvas.SetTop(ro, od + (gora - d) / 2); c.Children.Add(ro);
             }
+        }
+        internal static UIElement ZnakZwin() { var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }); return rys; }
+
+        // „W który róg lecimy?”: mały obraz ekranu z trzema rogami; zajęty mówi, kto tam jest (tamten zwinie się na orbitę). Drugie kliknięcie przycisku albo zjechanie myszą zamyka
+        Border wybor; internal Border Wybor => wybor;
+        void WyborRogu(IntPtr h, double prawo, double gora)
+        {
+            if (wybor != null) { c.Children.Remove(wybor); wybor = null; return; } const double w = 440, wy = 280; var sp = new StackPanel(); var t = Kolo.T(Tr("W który róg lecimy?"), 19); t.Margin = new Thickness(0, 10, 0, 10); sp.Children.Add(t); var g = new Grid { Width = w - 40, Height = wy - 76 };
+            g.Children.Add(new Border { CornerRadius = new CornerRadius(20), Background = Kolo.TloPola, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }); g.Children.Add(new Ellipse { Width = 96, Height = 96, Fill = Kolo.Kula(), IsHitTestVisible = false });
+            for (int i = 0; i < Okno.NazwyRogow.Length; i++)
+            {
+                int nr = i; var kto = o.KtoWRogu(i); var b = Okno.Przycisk("", 14, () => { c.Children.Remove(wybor); wybor = null; o.DoRogu(h, nr); }, false); var tx = Kolo.T(Tr(Okno.NazwyRogow[i]), 14); var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; st.Children.Add(tx); if (kto != null) st.Children.Add(new Przewijany(Kolo.T(Tr("teraz: ") + kto, 11.5, FontWeights.Normal, Kolo.Szary), 116));
+                b.Content = st; b.Width = 140; b.Height = 60; b.Padding = new Thickness(8, 0, 8, 0); b.Margin = new Thickness(12); b.HorizontalAlignment = i == Okno.PrawyDolny ? HorizontalAlignment.Right : HorizontalAlignment.Left; b.VerticalAlignment = i == Okno.LewyGorny ? VerticalAlignment.Top : VerticalAlignment.Bottom; System.Windows.Automation.AutomationProperties.SetName(b, Tr(Okno.NazwyRogow[i])); g.Children.Add(b);
+            }
+            sp.Children.Add(g); var x = wybor = new Border { Width = w, Height = wy, CornerRadius = new CornerRadius(28), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1.5), Child = sp }; Canvas.SetLeft(x, Math.Max(8, prawo - w - 12)); Canvas.SetTop(x, gora); c.Children.Add(x);
+            var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; x.MouseEnter += (s, e) => z.Stop(); x.MouseLeave += (s, e) => z.Start(); z.Tick += (s, e) => { z.Stop(); if (wybor == x) { c.Children.Remove(x); wybor = null; } }; z.Start();
         }
     }
 }

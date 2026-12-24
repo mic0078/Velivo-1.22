@@ -24,10 +24,10 @@ namespace VelivoOrbit
             var g = (Grid)nakladka.Parent; Grid.SetRowSpan(litery, 3); Panel.SetZIndex(litery, 60); litery.Measure(new Size(W, H)); double sz = litery.DesiredSize.Width, wy = litery.DesiredSize.Height; var p = Gdzie(b, Ekran); double x0, y0;
             // przy szukaniu na dole zostaje miejsce na wyniki z lewej; gdzie indziej litery stoją pod polem albo nad nim
             if (b == szukaj) { x0 = W - sz - 20; y0 = H - Pasek.Wys - wy - 10; } else { x0 = p.X + p.Width / 2 - sz / 2; y0 = p.Bottom + 18; if (y0 + wy > H - 8) y0 = p.Top - 18 - wy >= 8 ? p.Top - 18 - wy : H - wy - 8; }
-            litery.Margin = new Thickness(Math.Max(8, Math.Min(W - sz - 8, x0)), Math.Max(8, y0), 0, 0); g.Children.Add(litery); g.UpdateLayout(); Zaznacz(14);
+            litery.Margin = new Thickness(Math.Max(8, Math.Min(W - sz - 8, x0)), Math.Max(8, y0), 0, 0); g.Children.Add(litery); g.UpdateLayout(); UstawMiniatury(); Zaznacz(14);
         }
         void Klawisz1(Panel r, double d, string s, Action a) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Focusable = false, Margin = new Thickness(d * 0.04, d * 0.03, d * 0.04, d * 0.03) }; k.Content = Kolo.T(s, d * 0.44); System.Windows.Automation.AutomationProperties.SetName(k, s); int nr = literyL.Count; k.Click += (q, e) => { Zaznacz(nr); a(); }; literyL.Add((k, a)); r.Children.Add(k); }
-        void ZamknijLitery() { if (litery == null) return; ((Grid)litery.Parent).Children.Remove(litery); litery = null; literyL.Clear(); literyPole = null; }
+        void ZamknijLitery() { if (litery == null) return; ((Grid)litery.Parent).Children.Remove(litery); litery = null; literyL.Clear(); literyPole = null; UstawMiniatury(); }
         void Zaznacz(int i) { if (litera < literyL.Count) { literyL[litera].k.BorderBrush = Kolo.Linia; literyL[litera].k.Tag = 1.0; } litera = i; literyL[i].k.BorderBrush = Kolo.Mieta; literyL[i].k.Tag = 4.0; }
         void PoLiterach(Vector v) { var c = Najblizszy(Gdzie(literyL[litera].k, litery), v, literyL.Where((x, i) => i != litera).Select(x => ((FrameworkElement)x.k, Gdzie(x.k, litery)))); if (c != null) Zaznacz(literyL.FindIndex(x => x.k == c)); }
         void LiteryPada(int nowe, double t, int teraz)

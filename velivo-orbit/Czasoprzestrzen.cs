@@ -7,7 +7,7 @@ using System.Windows.Shapes;
 
 namespace VelivoOrbit
 {
-    // 🕳 zagięcie czasoprzestrzeni (podgląd przyjęty przez właściciela 2026-12-24): siatka skręca się i zapada ku wielkiej kuli jak przy czarnej dziurze, pierścienie spływają coraz szybciej, brzeg świeci zagiętym światłem.
+    // 🕳 zagięcie czasoprzestrzeni (podgląd przyjęty przez właściciela 2026-12-24, potem uspokojone: „troszkę za szybko i za dużo naraz”): siatka skręca się i zapada ku wielkiej kuli jak przy czarnej dziurze, pierścienie spływają coraz szybciej, brzeg świeci zagiętym światłem.
     // Wszystko to gotowe obrazy na karcie graficznej - co klatkę zmienia się tylko obrót, skala i przezroczystość
     sealed partial class Okno
     {
@@ -35,7 +35,7 @@ namespace VelivoOrbit
             var pl = WGlebi(gdzie, ref c); double W = pl.ActualWidth, H = pl.ActualHeight, hx = Math.Max(c.X, W - c.X) * 1.06 + H * 0.08, hy = Math.Max(c.Y, H - c.Y) * 1.06 + W * 0.08; var klucz = (r, hx, hy, U.Jasny);
             if (siatkaObraz == null || !siatkaDla.Equals(klucz))
             {
-                uint k = U.Jasny ? 0x6A4FC8u : 0xB2BEFFu; double moc = U.Jasny ? 0.8 : 1, bok = r * 0.3, dal = 3 * r; var pi = new Pen(Wokol(dal, (0.33, k, 0.62 * moc), (0.57, k, 0.27 * moc), (1, k, 0.06 * moc)), 1.2); pi.Freeze();
+                uint k = U.Jasny ? 0x6A4FC8u : 0xB2BEFFu; double moc = U.Jasny ? 0.6 : 0.68, bok = r * 0.44, dal = 3 * r; var pi = new Pen(Wokol(dal, (0.33, k, 0.62 * moc), (0.57, k, 0.27 * moc), (1, k, 0.06 * moc)), 1.2); pi.Freeze();
                 Point Zagnij(double x, double y) { double o = Math.Sqrt(x * x + y * y), e = Math.Max(0, o - r) / (r * 0.55), n = o < r * 1.02 ? Math.Min(o, r * 0.98) : o - r * 0.46 * Math.Exp(-Math.Pow(e, 1.15)), a = Math.Atan2(y, x) + 1.05 * Math.Exp(-e * 1.15); return new Point(n * Math.Cos(a), n * Math.Sin(a)); }
                 var li = new StreamGeometry(); using (var g = li.Open())
                 {
@@ -44,28 +44,29 @@ namespace VelivoOrbit
                 }
                 li.Freeze(); var d = new DrawingGroup(); d.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(-hx, -hy, 2 * hx, 2 * hy)))); d.Children.Add(new GeometryDrawing(null, pi, li)); d.ClipGeometry = new RectangleGeometry(new Rect(-hx, -hy, 2 * hx, 2 * hy)); d.Freeze(); siatkaObraz = new DrawingImage(d); siatkaObraz.Freeze(); siatkaDla = klucz;
             }
-            var kat = new RotateTransform(0, hx, hy); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Obrazek(pl, siatkaObraz, c, hx, hy, kat, 1), Kat = kat, Okres = 36, Wahanie = 3.5 });   // siatka się kołysze, a nie obraca - prostokąt nie pokazuje rogów
+            var kat = new RotateTransform(0, hx, hy); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Obrazek(pl, siatkaObraz, c, hx, hy, kat, 1), Kat = kat, Okres = 90, Wahanie = 2.5 });   // siatka się kołysze, a nie obraca - prostokąt nie pokazuje rogów
         }
 
         void Zagiecie(Canvas gdzie, Point c, double d)
         {
             double r = d / 2, z = r * Zasieg; bool ja = U.Jasny; if (gdzie == pole) Siatka(gdzie, c, r); var pl = WGlebi(gdzie, ref c);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 3; i++)
             {
                 var sk = new ScaleTransform(1, 1, z, z); var e = new Ellipse { Width = 2 * z, Height = 2 * z, Stroke = new SolidColorBrush(Barwa(ja ? 0x7A5FD6u : 0xA9B8FFu, 1)), StrokeThickness = 2, IsHitTestVisible = false, RenderTransform = sk, Opacity = 0, CacheMode = new BitmapCache(1) }; e.Stroke.Freeze(); Canvas.SetLeft(e, c.X - z); Canvas.SetTop(e, c.Y - z); Panel.SetZIndex(e, -2); pl.Children.Add(e);
-                swiatla.Add(new Swiatlo { Gdzie = gdzie, E = e, Skala = sk, R = 1.02 / Zasieg, Okres = 20, Faza = i / 6.0, Do = 0.5 });
+                swiatla.Add(new Swiatlo { Gdzie = gdzie, E = e, Skala = sk, R = 1.02 / Zasieg, Okres = 48, Faza = i / 3.0, Do = 0.34 });
             }
-            // światło gwiazd rozciągnięte w łuki; bliższe płyną szybciej
-            var los = new Random(11); for (int w = 0; w < 2; w++)
+            // światło gwiazd rozciągnięte w łuki
             {
-                double od = w == 0 ? 1.08 : 1.34, po = w == 0 ? 1.3 : 1.7; var gr = new DrawingGroup(); for (int i = 0; i < 11; i++) { double o = r * (od + (po - od) * los.NextDouble()), a = 2 * Math.PI * los.NextDouble(), l = (w == 0 ? 0.3 : 0.13) * (0.5 + 0.7 * los.NextDouble()); var g = new StreamGeometry(); using (var s = g.Open()) { s.BeginFigure(new Point(o * Math.Cos(a), o * Math.Sin(a)), false, false); s.ArcTo(new Point(o * Math.Cos(a + l), o * Math.Sin(a + l)), new Size(o, o), 0, false, SweepDirection.Clockwise, true, false); } g.Freeze(); var pi = new Pen(new SolidColorBrush(Barwa(ja ? 0x4B3A9Au : 0xFFFFFFu, 0.25 + 0.5 * los.NextDouble())), 0.9 + los.NextDouble()) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; pi.Freeze(); gr.Children.Add(new GeometryDrawing(null, pi, g)); }
-                double h = r * 1.75; var kat = new RotateTransform(0, h, h); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Polozony(pl, gr, c, h, h, kat, 1), Kat = kat, Okres = w == 0 ? 105 : 240 });
+                var los = new Random(11);
+
+                double od = 1.09, po = 1.5; var gr = new DrawingGroup(); for (int i = 0; i < 9; i++) { double o = r * (od + (po - od) * los.NextDouble()), a = 2 * Math.PI * los.NextDouble(), l = 0.22 * (0.5 + 0.7 * los.NextDouble()); var g = new StreamGeometry(); using (var s = g.Open()) { s.BeginFigure(new Point(o * Math.Cos(a), o * Math.Sin(a)), false, false); s.ArcTo(new Point(o * Math.Cos(a + l), o * Math.Sin(a + l)), new Size(o, o), 0, false, SweepDirection.Clockwise, true, false); } g.Freeze(); var pi = new Pen(new SolidColorBrush(Barwa(ja ? 0x4B3A9Au : 0xFFFFFFu, 0.18 + 0.32 * los.NextDouble())), 0.9 + los.NextDouble()) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; pi.Freeze(); gr.Children.Add(new GeometryDrawing(null, pi, g)); }
+                double h = r * 1.75; var kat = new RotateTransform(0, h, h); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Polozony(pl, gr, c, h, h, kat, 1), Kat = kat, Okres = 260 });
             }
             var lu = new GeometryDrawing(Wokol(r * 1.22, (0.79, 0xBEB4FF, 0), (0.795, ja ? 0x9C84F0u : 0xBEB4FFu, 0.6), (0.86, ja ? 0x9C84F0u : 0xA096FFu, 0.22), (1, 0xA096FF, 0)), null, new EllipseGeometry(new Point(0, 0), r * 1.22, r * 1.22)); Polozony(pl, lu, c, r * 1.24, r * 1.24, null, 1);
             // brzeg: złoto przechodzi w róż i gaśnie w fiolecie; obiega kulę
             var br = new DrawingGroup(); var ko = new LinearGradientBrush { StartPoint = new Point(0.5, 1), EndPoint = new Point(0.5, 0) }; foreach (var (g, k, m) in new[] { (0.0, ja ? 0xE59A1Cu : 0xFFD36Bu, 0.95), (0.35, ja ? 0xE0628Au : 0xFF9BBEu, 0.6), (0.75, 0xA99BFFu, 0.14), (1.0, 0xA99BFFu, 0.1) }) ko.GradientStops.Add(new GradientStop(Barwa(k, m), g)); ko.Freeze();
             foreach (var (sz, m) in new[] { (r * 0.058, 0.16), (r * 0.029, 0.32), (Math.Max(1.6, r * 0.01), 1.0) }) { var p = new Pen(ko, sz); p.Freeze(); var dg = new DrawingGroup { Opacity = m }; dg.Children.Add(new GeometryDrawing(null, p, new EllipseGeometry(new Point(0, 0), r * 1.03, r * 1.03))); br.Children.Add(dg); }
-            { double h = r * 1.1; var kat = new RotateTransform(0, h, h); var e = Polozony(pl, br, c, h, h, kat, 1); Panel.SetZIndex(e, 0); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = e, Kat = kat, Okres = 28 }); }
+            { double h = r * 1.1; var kat = new RotateTransform(0, h, h); var e = Polozony(pl, br, c, h, h, kat, 1); Panel.SetZIndex(e, 0); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = e, Kat = kat, Okres = 75 }); }
         }
     }
 }

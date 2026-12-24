@@ -11,7 +11,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         const int HistoriaNaj = 16; bool historiaNowa;
-        static string KluczHistorii(Widok v) => v.Wybor != null || v.Lit != null ? null : v.T == Typ.Miejsce ? "m:" + v.Id : v.T == Typ.Folder && v.Sciezka != null ? "f:" + v.Sciezka + "|" + v.Tytul : v.T == Typ.Kosz ? "k:" : v.T == Typ.WTle ? "t:" : v.T == Typ.Dostosuj ? "o:" : null;
+        static string KluczHistorii(Widok v) => v.Wybor != null || v.Lit != null ? null : v.T == Typ.Miejsce ? "m:" + v.Id : v.T == Typ.Folder && v.Sciezka != null ? "f:" + v.Sciezka + "|" + v.Tytul : v.T == Typ.Kosz ? "k:" : v.T == Typ.WTle ? "t:" : v.T == Typ.Dostosuj && v.Id != "*" ? "o:" + v.Id : null;
         void DoHistorii(string k)
         {
             if (k == null || U.Historia.Count > 0 && U.Historia[0] == k) return;
@@ -26,7 +26,7 @@ namespace VelivoOrbit
             {
                 if (l.Count == 8) break; kl = k; var r = k.Substring(2); if (k[0] == 'm') { if (sa.Contains(r)) D(U.Nazwa(r), RysunekDla(r), () => OtworzMiejsce(r)); }
                 else if (k[0] == 'f') { int i = r.LastIndexOf('|'); if (i < 0) continue; string s = r.Substring(0, i), n = r.Substring(i + 1); D(n == "" ? s : n, s.Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(n, null), () => Wejdz(new Widok { T = Typ.Folder, Tytul = n, Sciezka = s }, null)); }
-                else if (k[0] == 'k') D(Tr("Kosz"), RysunekKosza, () => OtworzKosz(null)); else if (k[0] == 't') D(Tr("W tle"), "o-wiecej", ProgramyWTle); else if (k[0] == 'o') D(Tr("Ustawienia"), "u-panel", () => Wejdz(new Widok { T = Typ.Dostosuj, Tytul = Tr("Ustawienia") }, null));
+                else if (k[0] == 'k') D(Tr("Kosz"), RysunekKosza, () => OtworzKosz(null)); else if (k[0] == 't') D(Tr("W tle"), "o-wiecej", ProgramyWTle); else if (k[0] == 'o') { var g = _grupyUstawien.FirstOrDefault(x => x.id == r); D(Tr(g.nazwa ?? "Ustawienia"), g.rys ?? "u-panel", () => OtworzUstawienia(r, null)); }
             }
             if (l.Count == 0) { ZamknijNakladke(); Powiedz(Tr("Tu pojawią się odwiedzone miejsca")); return; } kl = null; D(Tr("Wyczyść"), "u-usuniete", () => { U.Historia.Clear(); historiaNowa = false; Zapisz(); Powiedz(Tr("Historia miejsc jest pusta")); });
             Krag(new Point(0, Ekran.ActualHeight), Tr("Ostatnie miejsca"), l, dzwiek, rys.ToArray()); var kola = nakladka.Children.OfType<Kolo>().ToList(); for (int i = 0; i < kola.Count; i++) if (klucze[i] != null) ZdejmijNaNajechanie(kola[i], klucze[i]);

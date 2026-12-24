@@ -19,7 +19,7 @@ namespace VelivoOrbit
         internal static readonly string[] RysunkiUkladu = { "duzo-0", "duzo-1", "duzo-2", "duzo-3", "duzo-4", "duzo-5" };
         int sortTeraz; bool duzyTeraz; Kolo naSrodkuK;   // naSrodkuK - wybrana kula karuzeli
         // układ wybrany dla tego jednego miejsca przyciskiem „Układ”; null = miejsce, którego nie da się układać
-        string KluczUkladu() => w.Wybor != null ? null : w.T == Typ.Miejsce ? "m:" + w.Id : w.T == Typ.Folder ? w.Sciezka == null ? null : "f:" + w.Sciezka.ToLowerInvariant() : w.T == Typ.Pulpit && w.Id != "" ? "p:" + w.Id : w.T == Typ.WTle ? "t:" : w.T == Typ.Kosz ? "k:" : w.T == Typ.Usuniete ? "u:" : w.T == Typ.Dostosuj ? "o:" : w.T == Typ.Dzwieki ? "d:" : w.T == Typ.Ustawienia ? "w:" : w.T == Typ.Temat ? "w:" + w.Id : w.T == Typ.Problem ? "q:" : null;
+        string KluczUkladu() => w.Wybor != null ? null : w.T == Typ.Miejsce ? "m:" + w.Id : w.T == Typ.Folder ? w.Sciezka == null ? null : "f:" + w.Sciezka.ToLowerInvariant() : w.T == Typ.Pulpit && w.Id != "" ? "p:" + w.Id : w.T == Typ.WTle ? "t:" : w.T == Typ.Kosz ? "k:" : w.T == Typ.Usuniete ? "u:" : w.T == Typ.Dostosuj ? w.Id == "" ? "o:grupy" : w.Id == "*" ? "o:" : "o:" + w.Id : w.T == Typ.Dzwieki ? "d:" : w.T == Typ.Ustawienia ? "w:" : w.T == Typ.Temat ? "w:" + w.Id : w.T == Typ.Problem ? "q:" : null;
         bool ZUstawien => w.T == Typ.Dostosuj || w.T == Typ.Dzwieki || w.T == Typ.Ustawienia || w.T == Typ.Temat || w.T == Typ.Problem;   // zostają na orbitach, dopóki użytkownik sam nie wybierze; bez układów według używania
         List<Punkt> Punkty()
         {
@@ -27,7 +27,7 @@ namespace VelivoOrbit
         }
         bool MiejsceNaUklad => pole.ActualWidth >= 1000 && pole.ActualHeight >= 520;
         int? WlasnyUklad() { var k = KluczUkladu(); return k != null && U.Uklady.TryGetValue(k, out int i) ? i : (int?)null; }
-        int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() ?? (ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
+        int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() ?? (w.T == Typ.Dostosuj && w.Id == "*" ? Najczesciej : ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
         // wybrany ręcznie działa od trzech rzeczy, domyślny dopiero, gdy jest ich dużo
         bool Duzy(int ile) => ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
         void ZmienUklad()

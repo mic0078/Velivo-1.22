@@ -50,6 +50,7 @@ namespace VelivoOrbit
         void Oddaj() { KoniecSzukania(); if (p.Biezacy != IntPtr.Zero) Win.Pokaz(p.Biezacy); }
         // to, co kręgi mówią u góry, pod programem widać nad listwą
         internal void Powiedz(string t) { if (!IsVisible) return; tresc.Text = t; wiadomosc.IsOpen = true; wiad.Stop(); wiad.Start(); }
+        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez();
         internal void Glosnosc(int v) => pasek.Glosnosc(v);
 
         // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać

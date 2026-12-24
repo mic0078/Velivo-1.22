@@ -77,9 +77,9 @@ namespace VelivoOrbit
         bool ustawiaRogi, rogiJeszcze;
         void UstawOknaTeraz()
         {
-            bool wolno = U.RogiWszedzie && !zamyka && !naPulpicieW && przestrzen != null && powitanie == null && !(WidacKosmos && w.T == Typ.Srodek) && WindowState != WindowState.Minimized && !Przestrzen.CudzyPelnyEkran(); var b = przestrzen?.Biezacy ?? IntPtr.Zero;
-            foreach (var x in oknaRogow.Where(x => !wolno || !rogi.TryGetValue(x.Key, out var h) || h != x.Value.H || h == b || !Win.Widoczne(h) || !Pulpit.Tutaj(h) || Math.Abs(Miniatura.Ksztalt(h) - x.Value.Ksztalt) > 0.03).ToList()) oknaRogow.Remove(x.Key); foreach (var x in Application.Current.Windows.OfType<OknoRogu>().Where(x => !oknaRogow.ContainsValue(x)).ToList()) x.Close(); if (!wolno) return;
-            foreach (var x in rogi.Where(x => x.Value != b && !oknaRogow.ContainsKey(x.Key) && Win.Widoczne(x.Value) && Pulpit.Tutaj(x.Value)).ToList()) { var n = oknaRogow[x.Key] = new OknoRogu(this, x.Key, x.Value, przestrzen.Skala, przestrzen.Ekran()); n.Show(); } foreach (var x in oknaRogow.Values.ToList()) x.Odswiez();
+            bool nowe = false, wolno = U.RogiWszedzie && !zamyka && !naPulpicieW && przestrzen != null && powitanie == null && !(WidacKosmos && w.T == Typ.Srodek) && WindowState != WindowState.Minimized && !Przestrzen.CudzyPelnyEkran(); var b = przestrzen?.Biezacy ?? IntPtr.Zero;
+            foreach (var x in oknaRogow.Where(x => !wolno || !rogi.TryGetValue(x.Key, out var h) || h != x.Value.H || h == b || !Win.Widoczne(h) || !Pulpit.Tutaj(h) || Math.Abs(Miniatura.Ksztalt(h) - x.Value.Ksztalt) > 0.03 || Math.Abs(x.Value.Bok - BokTu) > 1).ToList()) oknaRogow.Remove(x.Key); foreach (var x in Application.Current.Windows.OfType<OknoRogu>().Where(x => !oknaRogow.ContainsValue(x)).ToList()) x.Close(); if (!wolno) return;
+            foreach (var x in rogi.Where(x => x.Value != b && !oknaRogow.ContainsKey(x.Key) && Win.Widoczne(x.Value) && Pulpit.Tutaj(x.Value)).ToList()) { var n = oknaRogow[x.Key] = new OknoRogu(this, x.Key, x.Value, przestrzen.Skala, przestrzen.Ekran(), BokTu); n.Show(); nowe = true; } foreach (var x in oknaRogow.Values.ToList()) x.Odswiez(); if (nowe && kokpitTu && U.Kokpit == Osobne) RysujKokpit();
         }
 
         internal static double WysokoscM(double s, double ksztalt) => PasekM + (s - 2 * BrzegM) / ksztalt + BrzegM;
@@ -161,13 +161,13 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);
         [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int a, int b, int c, int d, int w, int h);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int ile);
-        readonly Okno.MaleOkno m; readonly double sk; IntPtr ja; internal IntPtr H => m.H; internal double Ksztalt => m.Ksztalt; internal Okno.MaleOkno M => m; internal Rect Gdzie { get; private set; }
+        readonly Okno.MaleOkno m; readonly double sk; IntPtr ja; internal IntPtr H => m.H; internal double Ksztalt => m.Ksztalt; internal Okno.MaleOkno M => m; internal Rect Gdzie { get; private set; } internal readonly double Bok;   // tyle zajmuje z boku kokpit
 
-        internal OknoRogu(Okno o, int nr, IntPtr h, double skala, Przestrzen.Prostokat ekran)
+        internal OknoRogu(Okno o, int nr, IntPtr h, double skala, Przestrzen.Prostokat ekran, double bok)
         {
-            sk = skala; Title = "Velivo Orbit – małe okno"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Background = Kolo.Jasny ? Brushes.White : Kolo.B(0xFF15172A);
-            double W = ekran.W / skala, H = ekran.H / skala, ks = Miniatura.Ksztalt(h), w = o.SzerRogow > 0 ? o.SzerRogow : Math.Max(190, Math.Min(360, W * 0.17)); var obszar = new Rect(8, 8, W - 16, H - Pasek.Wys - 16);
-            Rect Domyslne(int n) { double wy = Okno.WysokoscM(w, ks); return new Rect(n >= Okno.PrawyDolny ? W - w - 24 : 24, n == Okno.LewyGorny || n == Okno.PrawyGorny ? 60 : H - Pasek.Wys - 22 - wy, w, wy); }
+            Bok = bok;             sk = skala; Title = "Velivo Orbit – małe okno"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; Background = Kolo.Jasny ? Brushes.White : Kolo.B(0xFF15172A);
+            double W = ekran.W / skala, H = ekran.H / skala, ks = Miniatura.Ksztalt(h), w = o.SzerRogow > 0 ? o.SzerRogow : Math.Max(190, Math.Min(360, W * 0.17)); var obszar = new Rect(8 + bok, 8, W - 16 - 2 * bok, H - Pasek.Wys - 16);
+            Rect Domyslne(int n) { double wy = Okno.WysokoscM(w, ks); return new Rect(n >= Okno.PrawyDolny ? W - w - (bok > 0 ? bok + 8 : 24) : bok > 0 ? bok + 8 : 24, n == Okno.LewyGorny || n == Okno.PrawyGorny ? 60 : H - Pasek.Wys - 22 - wy, w, wy); }
             Gdzie = o.Ulozone(nr, Domyslne(nr), obszar, ks); m = o.ZbudujMale(nr, h, ks, 8, Gdzie.Width); Content = m.Rama; Width = Gdzie.Width; Height = Gdzie.Height;
             int P(double x) => (int)Math.Round(x * skala); bool samZaokragla = false;
             // Windows 11 zaokrągla sam i gładko, starszy dostaje wycinek

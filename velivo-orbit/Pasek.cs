@@ -14,7 +14,7 @@ namespace VelivoOrbit
     {
         internal const double Wys = 62; const double D = 46;
         readonly Okno o; readonly bool dom; readonly FrameworkElement szukanie; readonly StackPanel lewa, prawa, kola; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // czekaja - ulubione, które teraz nie działają
-        TextBlock godzina; StackPanel znaki; string znakiJakie; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
+        TextBlock godzina; StackPanel znaki; string znakiJakie; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; internal LampkiSterow Lampki { get; private set; } string lampkiCo; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
         Przestrzen P => o.P;
 
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca
@@ -28,7 +28,7 @@ namespace VelivoOrbit
         // od nowa także po zmianie wyglądu jasny/ciemny
         internal void Buduj()
         {
-            podglad.Schowaj(); kacik?.Koniec(); lewa.Children.Clear(); prawa.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = "";
+            podglad.Schowaj(); kacik?.Koniec(); lewa.Children.Clear(); prawa.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = ""; Lampki = null; lampkiCo = null;
             kregi = Guzik(Tr("Kosmos"), o.DoKregow, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
                 if (o.Anim && !o.U.RuchStoi) kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });   // spokojnie pulsuje, dopóki ktoś raz nie wróci
@@ -59,16 +59,19 @@ namespace VelivoOrbit
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Where(h => !dom || !o.NaOrbicie(h)).Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
             var no = o.NapisOtwarte(l.Count); if (Okno.Napis(otwarte).Text != no) Okno.Napis(otwarte).Text = no;
-            string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Children.Count + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
+            var lam = szer < 1100 ? new List<string>() : o.LampkiCo(); var lamS = string.Join(",", lam); if (lamS != lampkiCo) { lampkiCo = lamS; if (Lampki != null) prawa.Children.Remove(Lampki); Lampki = null; if (lam.Count > 0) { var x = Lampki = new LampkiSterow(lam); x.IsVisibleChanged += (s, e) => o.RuszKokpit(); x.MouseLeftButtonUp += (s, e) => { e.Handled = true; o.Powiedz(x.Slowami()); }; } }
+            string nowy = lamS + "@" + string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Children.Count + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
 
             prawa.Children.Clear(); void Dodaj(string n, Action a) { var b = Okno.Przycisk(n, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
             if (!dom && P.Teraz != IntPtr.Zero && P.WParze(P.Teraz)) { var op = Tr(P.Pion ? "Ustaw obok siebie" : "Ustaw jeden nad drugim"); var ob = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; ob.Sama(Kolo.Rysunek(P.Pion ? "obok-poziom" : "obok-pion"), op, 30); ob.ToolTip = Listwa.Dymek(op); ob.Click += (s, e) => { Dzwiek.Graj("odlozenie"); P.Obroc(); }; prawa.Children.Add(ob); }
             if (!dom && P.Teraz != IntPtr.Zero) Dodaj(P.Para && P.WParze(P.Teraz) ? Tr("Tylko ten") : Tr("Obok"), () => { if (P.Para && P.WParze(P.Teraz)) P.Sam(); else o.Obok(P.Teraz); }); if (!dom && biezacy != IntPtr.Zero) Dodaj(Tr("Zamknij"), () => Win.Zamknij(new[] { biezacy }));
+            if (Lampki != null) prawa.Children.Add(Lampki);
             var pr = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; pr.Sama(Kolo.Rysunek("joystick"), Tr("Pod ręką"), 32); pr.ToolTip = Listwa.Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); pr.Click += (s, e) => o.PodReka(P?.Biezacy ?? IntPtr.Zero); pr.MouseWheel += (s, e) => o.GlosniejCiszej(e.Delta > 0 ? 4 : -4); prawa.Children.Add(pr); prawa.Children.Add(kacik); prawa.Children.Add(czas);
             var wy = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { VerticalAlignment = VerticalAlignment.Center }; wy.Sama(Kolo.Rysunek("wylacz"), Tr("Wyłączanie"), 33); wy.ToolTip = Listwa.Dymek(Tr("Uśpij, wyłącz, uruchom ponownie albo wyloguj")); wy.Click += (s, e) => Kregi(o.Wylaczanie); if (dom || szer >= 900) prawa.Children.Add(wy);   // na wąskim ekranie pod programem brakuje miejsca - zostaje w Kosmosie
 
             // tyle kół, ile naprawdę zostaje miejsca; program na wierzchu jest zawsze widoczny
-            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); lewa.Measure(bez); prawa.Measure(bez); int ile = Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width) / (D + 10))); if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == biezacy && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
+            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); lewa.Measure(bez); prawa.Measure(bez); int Miesci() => Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width) / (D + 10))); int ile = Miesci(); if (wpisy.Count > ile && Lampki != null) { prawa.Children.Remove(Lampki); prawa.Measure(bez); ile = Miesci(); }   // programy są ważniejsze niż lampki
+            if (wpisy.Count > ile) { var na = wpisy.FindIndex(x => x.h == biezacy && x.h != IntPtr.Zero); var w = wpisy.Take(ile).ToList(); if (na >= ile) w[ile - 1] = wpisy[na]; wpisy = w; }
             kola.Children.Clear(); var stareK = new Dictionary<IntPtr, Kolo>(bylo); bylo.Clear();
             foreach (var (h, r) in wpisy)
             {

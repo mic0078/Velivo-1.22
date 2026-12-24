@@ -40,6 +40,8 @@ namespace VelivoOrbit
         public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
         public int Kokpit { get; set; }   // 0 = bez, 1 = burty statku, 2 = osobne wskaźniki, 3 = lekkie szyny
         public bool KokpitSpokojny { get; set; }   // true = liczby raz na sekundę, bez ruchu
+        public bool KokpitPlanety { get; set; } = true;   // kokpit także na planetach i w folderach, o ile rzeczy mają tam dość miejsca
+        public bool? Lampki { get; set; }   // mały kokpit w Sterach; puste = razem z kokpitem
         public double KokpitSzer { get; set; } = 226;   // szerokość burty
         public List<string> KokpitUkryte { get; set; } = new List<string>();   // „kokpit:wskaźnik”, każdy kokpit ma swój wybór
         public Dictionary<string, MiejsceWskaznika> KokpitMiejsca { get; set; } = new Dictionary<string, MiejsceWskaznika>();   // „kokpit:wskaźnik” ustawione po swojemu

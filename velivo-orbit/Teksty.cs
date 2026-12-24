@@ -413,6 +413,8 @@ namespace Velivo
             { "Kokpit wygląda jak na początku", "The cockpit looks as at the start" },
             { "Wskaźniki kokpitu: ", "Cockpit gauges: " },
             { "Przywróć domyślny kokpit", "Restore the default cockpit" }, { "Przywrócić ten kokpit jak na początku? Wrócą miejsca, wielkość i schowane wskaźniki.", "Restore this cockpit to how it was at the start? Places, sizes and hidden gauges will come back." },
+            { "Lampki w Sterach: ", "Lights in the Controls: " }, { "Kokpit widać: ", "Cockpit visible: " }, { "także na planetach", "on planets too" }, { "Lampki kokpitu", "Cockpit lights" }, { "Procesor, dyski i sieć. Kliknij: ile teraz", "Processor, disks and network. Click: how much now" },
+            { "Sieć: pobiera ", "Network: downloading " }, { ", wysyła ", ", uploading " }, { "Dyski odpoczywają", "The disks are resting" }, { "Pracuje dysk ", "Working disk: " },
             { "Ruch kokpitu: ", "Cockpit motion: " }, { "spokojny", "calm" }, { "żywy", "lively" },
             { "Start z Windows: ", "Start with Windows: " },
             { "od razu Orbit", "Orbit right away" }, { "cicho w tle", "quietly in the background" },

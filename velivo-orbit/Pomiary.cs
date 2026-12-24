@@ -34,16 +34,16 @@ namespace VelivoOrbit
             {
                 if (co == 0) { Zapomnij(); nr = 0; rusz.WaitOne(); }
                 int c = co; try { Raz(c, nr); } catch (Exception ex) { if (!zgloszone) { zgloszone = true; Dziennik.Blad(ex, "kokpit - pomiar"); } }
-                nr++; rusz.WaitOne(TaktMs);
+                int krok = (co & Dzwiek) != 0 ? 1 : 2; nr = krok == 2 ? (nr & ~1) + 2 : nr + 1; rusz.WaitOne(TaktMs * krok);   // same lampki nie potrzebują co 50 ms
             }
         }
         // jeden takt = 50 ms: dźwięk co takt, dyski co 2, procesor co 4, sieć co 6, grafika co 14 (licznik Windows jest najdroższy), pamięć co sekundę
         const int TaktMs = 50; static bool zgloszone;
         static void Raz(int c, int nr)
         {
-            if ((c & Dyski) != 0 && nr % 2 == 0) { if (nr % 100 == 98) NoweDyski(); foreach (var d in Lista) CzytajDysk(d); }
+            if ((c & Dyski) != 0 && nr % 2 == 0) { if (nr > 0 && nr % 100 == 0) NoweDyski(); foreach (var d in Lista) CzytajDysk(d); }
             if ((c & Dzwiek) != 0) Glosno = CzytajDzwiek(nr);
-            if ((c & Procesor) != 0 && nr % 4 == 1) CzytajProcesor(); if ((c & Siec) != 0 && nr % 6 == 3) CzytajSiec(nr / 6 % 20 == 0); if ((c & Grafika) != 0 && nr % 14 == 5) CzytajGrafike();
+            if ((c & Procesor) != 0 && nr % 4 == 0) CzytajProcesor(); if ((c & Siec) != 0 && nr % 6 == 0) CzytajSiec(nr % 120 == 0); if ((c & Grafika) != 0 && nr % 14 == 0) CzytajGrafike();
             if (nr % 20 != 0) return; if ((c & Pamiec) != 0) { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; Ram = GlobalMemoryStatusEx(ref m) ? m.Load : -1; }
             if ((c & Bateria) != 0 && nr % 100 == 0) CzytajBaterie();
         }

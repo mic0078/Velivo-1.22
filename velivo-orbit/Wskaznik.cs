@@ -29,8 +29,8 @@ namespace VelivoOrbit
         const uint Zielona = 0xFF5FE3C0, Pomarancz = 0xFFFF8F6B, Czerwona = 0xFFFF6B81;
         static readonly Typeface pismo = new Typeface(Kolo.Czcionka, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         static FormattedText Pisz(string t, double w, Brush b) => new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, pismo, Math.Max(1, w), b, 1.0);
-        static void Napis(DrawingContext d, string t, double w, Brush b, double x, double y, double maks = 0) { var f = Pisz(t, w, b); if (maks > 0 && f.Width > maks) f = Pisz(t, w * maks / f.Width, b); d.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2)); }
-        static Pen Kreska(Brush b, double g) { var p = new Pen(b, g) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }; if (b.IsFrozen) p.Freeze(); return p; }
+        internal static void Napis(DrawingContext d, string t, double w, Brush b, double x, double y, double maks = 0) { var f = Pisz(t, w, b); if (maks > 0 && f.Width > maks) f = Pisz(t, w * maks / f.Width, b); d.DrawText(f, new Point(x - f.Width / 2, y - f.Height / 2)); }
+        internal static Pen Kreska(Brush b, double g) { var p = new Pen(b, g) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }; if (b.IsFrozen) p.Freeze(); return p; }
         // pędzle liczone raz: kokpit rysuje się 30 razy na sekundę i nie może przy tym śmiecić w pamięci
         static readonly Dictionary<(Brush, int), Brush> przygaszone = new Dictionary<(Brush, int), Brush>(); static readonly Dictionary<(Color, int), Brush> blaski = new Dictionary<(Color, int), Brush>();
         internal static Brush Przy(Brush b, double o)
@@ -43,7 +43,7 @@ namespace VelivoOrbit
         }
         static Point NaKole(Point c, double r, double stopnie) { double a = stopnie * Math.PI / 180; return new Point(c.X + r * Math.Cos(a), c.Y + r * Math.Sin(a)); }
         static void Wycinek(DrawingContext d, Pen p, Point c, double r, double od, double ile) { var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(NaKole(c, r, od), false, false); x.ArcTo(NaKole(c, r, od + ile), new Size(r, r), 0, ile > 180, SweepDirection.Clockwise, true, false); } g.Freeze(); d.DrawGeometry(null, p, g); }
-        static Geometry Luk(Point c, double r, double czesc)
+        internal static Geometry Luk(Point c, double r, double czesc)
         {
             czesc = Math.Max(0.004, Math.Min(0.9999, czesc)); Point P(double k) { double a = (135 + 270 * k) * Math.PI / 180; return new Point(c.X + r * Math.Cos(a), c.Y + r * Math.Sin(a)); }
             var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(P(0), false, false); x.ArcTo(P(czesc), new Size(r, r), 0, czesc > 2 / 3.0, SweepDirection.Clockwise, true, false); } g.Freeze(); return g;
@@ -104,7 +104,7 @@ namespace VelivoOrbit
         }
         bool brak, stoi;
         bool Alarm => Id == "bat" ? s.V < 15 && !Pomiary.Laduje : s.V > 85;
-        static string Ile(double mb) => mb < 0.05 ? "0" : mb < 10 ? mb.ToString("0.0", CultureInfo.CurrentCulture) : mb.ToString("0", CultureInfo.CurrentCulture);
+        internal static string Ile(double mb) => mb < 0.05 ? "0" : mb < 10 ? mb.ToString("0.0", CultureInfo.CurrentCulture) : mb.ToString("0", CultureInfo.CurrentCulture);
         void Ruchome(DrawingContext d)
         {
             var c = new Point(Width / 2, Height / 2); double r = R, k = r / 50; Brush B(uint x) => PanelWindows.Barwa(x);

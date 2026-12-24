@@ -98,9 +98,9 @@ cx,cy,R=1430,610,265; k=np.radians(-17); xx=(X-cx)*np.cos(k)+(Y-cy)*np.sin(k); y
 rr=np.random.default_rng(97); f=gaussian_filter(rr.random(4000),7); f=(f-f.min())/(f.max()-f.min()); prof=np.interp(q,np.linspace(1.2,2.45,4000),.35+.65*f,0,0)*gl(q,1.24,1.32)*(1-gl(q,2.26,2.42))*(1-.85*np.exp(-((q-1.98)/.028)**2))*(.55+.45*gl(q,1.3,1.6))
 kr=np.clip((q-1.25)/1.15,0,1)[...,None]; barw=hx("#ffe2b8")*(1-kr)+hx("#b9a4f4")*kr
 kula=gl(R-d,-1.2,1.2); z=np.sqrt(np.clip(1-(d/R)**2,0,1)); nx,ny=(X-cx)/R,(Y-cy)/R; sw=np.clip(-.62*nx-.5*ny+.62*z,0,1)
-pasy=.5+.5*np.sin(yy/R*21+1.6*np.sin(yy/R*7)+(szum(98,6,6,.55,.5)-.5)*2.6); pl=(hx("#d9b094")*pasy[...,None]+hx("#a883b4")*(1-pasy)[...,None]); pl=pl*(.05+.72*sw**.85)[...,None]
+pasy=.5+.5*np.sin(yy/R*21+1.6*np.sin(yy/R*7)+(szum(98,6,6,.55,.5)-.5)*2.6); pl=(hx("#e6b98c")*pasy[...,None]+hx("#9a6fb4")*(1-pasy)[...,None]); pl=pl*(.05+.98*sw**.85)[...,None]
 cien=np.exp(-((yy/.27-R*1.05*np.sqrt(np.clip(1-(xx/(R*1.7))**2,0,1))*.42)/(R*.16))**2)*.45; pl*=(1-cien)[...,None]; pl=scr(pl,(np.exp(-(R-d).clip(0)/16)*np.clip(sw*1.6+.1,0,1))[...,None]*hx("#8fc4ff")*.55)
 tyl=(yy<0); pcien=1-.85*gl(((X-cx)*.62+(Y-cy)*.5)/R,.35,.8)*gl(R*1.02-np.abs(-(X-cx)*.5+(Y-cy)*.62)/.8,-14,14)
-def pier(im,m): a=(prof*m)[...,None]; return im*(1-a*.72)+barw*a*.58*pcien[...,None]
+def pier(im,m): a=(prof*m)[...,None]; return im*(1-a*.72)+barw*a*.72*pcien[...,None]
 im=scr(im,np.exp(-np.clip(d-R,0,None)/60)[...,None]*hx("#5a6ae0")*.28); im=pier(im,tyl.astype(np.float32)); im=im*(1-kula[...,None])+pl*kula[...,None]; im=pier(im,(~tyl).astype(np.float32))
 dk=np.hypot(X-430,Y-250);R2=46;z=np.sqrt(np.clip(1-(dk/R2)**2,0,1));sw=np.clip(-.62*(X-430)/R2-.5*(Y-250)/R2+.62*z,0,1);ks=gl(R2-dk,-1,1)[...,None]; im=im*(1-ks)+ks*(hx("#c8d4f0")*(.05+.8*sw*(.75+.5*szum(99,6,30)))[...,None]); zap("10",im)

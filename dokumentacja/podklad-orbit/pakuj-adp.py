@@ -13,7 +13,7 @@ def kod(x,p=0,i=0):
         p=max(-32768,min(32767,p-v if n&8 else p+v));i=max(0,min(88,i+IX[n&7]));o.append(n);r.append(p)
     return o,np.array(r),p,i
 n=sys.argv[1];w=wave.open(n+'.wav');a=np.frombuffer(w.readframes(w.getnframes()),'<i2').reshape(-1,2).astype(float).T
-SR2=int(sys.argv[2]);N=a.shape[1];M=round(N/44100)*SR2;out=[]
+SR2=int(sys.argv[2]);N=a.shape[1];M=round(N/w.getframerate())*SR2;out=[]
 for ch in a: F=np.fft.rfft(ch)[:M//2+1];F[-1]=0;out.append(np.fft.irfft(F,M)*M/N)
 # srodek i bok osobno: bok cichy, wiec drobniejszy krok; petla kodowana od drugiego okrazenia nie jest potrzebna
 L,R=out;k=1.0;z=[np.round((L+R)/2),np.round((L-R)/2)];st=[kod(v[-20000:])[2:] for v in z];kk=[kod(v,*q) for v,q in zip(z,st)]

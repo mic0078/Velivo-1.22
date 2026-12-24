@@ -9,7 +9,8 @@ namespace VelivoOrbit
     // W pamięci jest tylko wybrane, w szerokości ekranu. Jasny wygląd ma własne, jasne wersje obrazów (właściciel 2026-12-24: „tła są praktycznie niewidoczne w trybie jasnym”); mgła leży już tylko na obrazie użytkownika
     static class TloKosmosu
     {
-        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne tło" };
+        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne tło", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami" };
+        internal static readonly int[] Kolej = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, Wlasne };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym tłem; na ekranie jest ono ostatnie
         internal static int Wybrane; static BitmapSource obraz; static int obrazDla; static bool obrazJasny;
         static BitmapImage Obraz(int i, int szer, bool jasny) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = new Uri("pack://application:,,,/VelivoOrbit;component/tla/" + i + (jasny ? "j.jpg" : ".jpg")); b.DecodePixelWidth = szer; b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
         // obraz użytkownika; false = nie da się go otworzyć i zostaje to, co było
@@ -38,7 +39,7 @@ namespace VelivoOrbit
             if (mg == null) p = new ImageBrush(o); else { var r = new Rect(0, 0, o.PixelWidth, o.PixelHeight); var g = new DrawingGroup(); g.Children.Add(new ImageDrawing(o, r)); g.Children.Add(new GeometryDrawing(mg, null, new RectangleGeometry(r))); p = new DrawingBrush(g); }
             p.Stretch = Stretch.UniformToFill; p.AlignmentY = AlignmentY.Bottom; p.Freeze(); dla = (Wybrane, Kolo.Jasny); return gotowy = p;
         }
-        static readonly ImageSource[] _male = new ImageSource[8]; static bool maleJasne;
+        static readonly ImageSource[] _male = new ImageSource[Nazwy.Length]; static bool maleJasne;
         internal static ImageSource Miniatura(int i)
         {
             if (maleJasne != Kolo.Jasny) { Array.Clear(_male, 0, _male.Length); maleJasne = Kolo.Jasny; } if (_male[i] != null) return _male[i]; Brush p; if (i == 0 || i == Wlasne && obrazDla != Wlasne) { if (i == Wlasne) return Kolo.Rysunek("folder:0:foto"); p = Velivo.VelivoTlo.Tlo(); } else if (i == Wlasne) p = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill }; else { p = new ImageBrush(Obraz(i, 420, Kolo.Jasny)) { Stretch = Stretch.UniformToFill }; p.Freeze(); }

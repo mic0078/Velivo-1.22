@@ -17,9 +17,9 @@ namespace VelivoOrbit
         const string Pauza = "M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z", Graj = "M7,5 L18,12 L7,19 Z", Poprz = "M17,5 L9,12 L17,19 Z M6,5 H8 V19 H6 Z", Nast = "M7,5 L15,12 L7,19 Z M16,5 H18 V19 H16 Z";
 
         static int Kolejny(int teraz, int ile, int o) => ((teraz + o) % ile + ile) % ile;
-        // muzyka: 1-6 nasze, 7 własny plik, gdy jest; z wyłączonej strzałka włącza pierwszy albo ostatni
-        int DzwiekObok(int o) { int ile = U.PodkladPlik != "" ? Podklad.Wlasny : Podklad.Wlasny - 1; return U.Podklad == Podklad.Bez ? o > 0 ? 1 : ile : Kolejny(U.Podklad - 1, ile, o) + 1; }
-        int TloObok() => Kolejny(U.Tlo, U.TloPlik != "" ? TloKosmosu.Wlasne + 1 : TloKosmosu.Wlasne, 1);
+        // muzyka: nasze, a na końcu własny plik, gdy jest; z wyłączonej strzałka włącza pierwszy albo ostatni
+        int DzwiekObok(int o) { var l = Podklad.Nasze.ToList(); if (U.PodkladPlik != "") l.Add(Podklad.Wlasny); int i = l.IndexOf(U.Podklad); return l[Kolejny(i < 0 && o < 0 ? 0 : i, l.Count, o)]; }
+        int TloObok() => TloKosmosu.Kolej[Kolejny(Array.IndexOf(TloKosmosu.Kolej, U.Tlo), TloKosmosu.Kolej.Length - (U.TloPlik != "" ? 0 : 1), 1)];
         static string NazwaDzwieku(int i, string plik) => i == Podklad.Wlasny ? System.IO.Path.GetFileNameWithoutExtension(plik) : Tr(Podklad.Nazwy[i]);
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane

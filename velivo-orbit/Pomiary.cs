@@ -34,20 +34,21 @@ namespace VelivoOrbit
             {
                 if (co == 0) { Zapomnij(); nr = 0; rusz.WaitOne(); }
                 int c = co; try { Raz(c, nr); } catch (Exception ex) { if (!zgloszone) { zgloszone = true; Dziennik.Blad(ex, "kokpit - pomiar"); } }
-                nr++; rusz.WaitOne(100);
+                nr++; rusz.WaitOne(TaktMs);
             }
         }
-        static bool zgloszone;
+        // jeden takt = 50 ms: dźwięk co takt, dyski co 2, procesor co 4, sieć co 6, grafika co 14 (licznik Windows jest najdroższy), pamięć co sekundę
+        const int TaktMs = 50; static bool zgloszone;
         static void Raz(int c, int nr)
         {
-            if ((c & Dyski) != 0) { if (nr % 50 == 49) NoweDyski(); foreach (var d in Lista) CzytajDysk(d); }
+            if ((c & Dyski) != 0 && nr % 2 == 0) { if (nr % 100 == 98) NoweDyski(); foreach (var d in Lista) CzytajDysk(d); }
             if ((c & Dzwiek) != 0) Glosno = CzytajDzwiek(nr);
-            if (nr % 10 != 0) return;
-            if ((c & Procesor) != 0) CzytajProcesor(); if ((c & Pamiec) != 0) { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; Ram = GlobalMemoryStatusEx(ref m) ? m.Load : -1; }
-            if ((c & Siec) != 0) CzytajSiec(); if ((c & Bateria) != 0 && nr % 50 == 0) CzytajBaterie(); if ((c & Grafika) != 0 && nr % 20 == 0) CzytajGrafike();
+            if ((c & Procesor) != 0 && nr % 4 == 1) CzytajProcesor(); if ((c & Siec) != 0 && nr % 6 == 3) CzytajSiec(nr / 6 % 20 == 0); if ((c & Grafika) != 0 && nr % 14 == 5) CzytajGrafike();
+            if (nr % 20 != 0) return; if ((c & Pamiec) != 0) { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; Ram = GlobalMemoryStatusEx(ref m) ? m.Load : -1; }
+            if ((c & Bateria) != 0 && nr % 100 == 0) CzytajBaterie();
         }
         // po przerwie pierwszy odczyt jest tylko punktem odniesienia - inaczej wyszłaby średnia z całej przerwy
-        static void Zapomnij() { cpuJest = false; siecCzas = 0; Glosno = Pobiera = Wysyla = 0; miernik = null; foreach (var d in Lista) d.R = -1; if (pdh != IntPtr.Zero) { PdhCloseQuery(pdh); pdh = IntPtr.Zero; } }
+        static void Zapomnij() { cpuJest = false; siecCzas = 0; karty = null; Glosno = Pobiera = Wysyla = 0; miernik = null; foreach (var d in Lista) d.R = -1; if (pdh != IntPtr.Zero) { PdhCloseQuery(pdh); pdh = IntPtr.Zero; } }
 
         // ---------- procesor, pamięć, bateria ----------
         [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long wolny, out long jadro, out long programy); static long cW, cR; static bool cpuJest;
@@ -59,17 +60,24 @@ namespace VelivoOrbit
         static bool CzytajBaterie() { bool jest = GetSystemPowerStatus(out var z) && (z.Bateria & 128) == 0 && z.Bateria != 255 && z.Procent <= 100; Bat = jest ? z.Procent : -1; Laduje = jest && z.Siec == 1; return jest; }
 
         // ---------- sieć: megabajty na sekundę ----------
-        static long sO, sW; static int siecCzas;
-        static void CzytajSiec()
+        static long sO, sW; static int siecCzas; static List<NetworkInterface> karty;
+        static List<NetworkInterface> Karty()
         {
-            long o = 0, w = 0; foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+            var l = new List<NetworkInterface>(); foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 // tylko prawdziwe karty: VPN i karty wirtualne niosą to samo drugi raz
                 if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType != NetworkInterfaceType.Wireless80211 && n.NetworkInterfaceType != NetworkInterfaceType.Ethernet && n.NetworkInterfaceType != NetworkInterfaceType.GigabitEthernet && n.NetworkInterfaceType != NetworkInterfaceType.Wwanpp && n.NetworkInterfaceType != NetworkInterfaceType.Wwanpp2) continue;
                 var op = n.Description; if (op.IndexOf("virtual", StringComparison.OrdinalIgnoreCase) >= 0 || op.IndexOf("wireguard", StringComparison.OrdinalIgnoreCase) >= 0 || op.IndexOf("tap-", StringComparison.OrdinalIgnoreCase) >= 0 || op.IndexOf("wintun", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                var s = n.GetIPStatistics(); o += s.BytesReceived; w += s.BytesSent;
+                l.Add(n);
             }
-            int t = Environment.TickCount; double sek = unchecked(t - siecCzas) / 1000.0; if (siecCzas != 0 && sek > 0.2) { Pobiera = (float)Math.Max(0, (o - sO) / sek / 1e6); Wysyla = (float)Math.Max(0, (w - sW) / sek / 1e6); } sO = o; sW = w; siecCzas = t == 0 ? 1 : t;
+            return l;
+        }
+        // spis kart co 6 s, same liczniki kilka razy na sekundę; inne karty = nowy punkt odniesienia, bez skoku
+        static void CzytajSiec(bool nowe)
+        {
+            if (nowe || karty == null) { var l = Karty(); if (karty == null || !l.Select(x => x.Id).SequenceEqual(karty.Select(x => x.Id))) siecCzas = 0; karty = l; }
+            long o = 0, w = 0; foreach (var n in karty) { var s = n.GetIPStatistics(); o += s.BytesReceived; w += s.BytesSent; }
+            int t = Environment.TickCount; double sek = unchecked(t - siecCzas) / 1000.0; if (siecCzas != 0 && sek > 0.05) { Pobiera = (float)Math.Max(0, (o - sO) / sek / 1e6); Wysyla = (float)Math.Max(0, (w - sW) / sek / 1e6); } sO = o; sW = w; siecCzas = t == 0 ? 1 : t;
         }
 
         // ---------- dyski z literkami: liczniki Windows, bez budzenia uśpionego dysku i bez trzymania go otwartego (pendrive da się bezpiecznie wyjąć) ----------
@@ -90,7 +98,7 @@ namespace VelivoOrbit
 
         // ---------- dźwięk: jak głośno gra teraz to wyjście, z którego słychać ----------
         static Func<float> miernik;
-        static float CzytajDzwiek(int nr) { if (miernik == null || nr % 50 == 0) miernik = Sterowanie.Miernik(); return miernik?.Invoke() ?? 0; }
+        static float CzytajDzwiek(int nr) { if (miernik == null || nr % 100 == 0) miernik = Sterowanie.Miernik(); return miernik?.Invoke() ?? 0; }
 
         // ---------- karta graficzna: licznik Windows „GPU Engine”, ten sam, który pokazuje Menedżer zadań ----------
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhOpenQuery(string s, IntPtr u, out IntPtr q);

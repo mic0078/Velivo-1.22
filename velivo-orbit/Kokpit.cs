@@ -38,7 +38,7 @@ namespace VelivoOrbit
             {
                 if (!stanyKokpitu.TryGetValue(id, out var st)) st = stanyKokpitu[id] = new StanWskaznika(); var x = new Wskaznik(id, r, U.Kokpit != Szyny, prawo, st) { Srodek = p, Cursor = Cursors.Hand }; Canvas.SetLeft(x, p.X - x.Width / 2); Canvas.SetTop(x, p.Y - x.Height / 2); Panel.SetZIndex(x, 25); System.Windows.Automation.AutomationProperties.SetName(x, Wskaznik.Nazwa(id)); pole.Children.Add(x); wskazniki.Add(x); ZywyWskaznik(x);
             }
-            RuszKokpit(); KrokKokpitu(0);
+            RuszKokpit(); KrokKokpitu(0.001);
         }
         // zwykły promień: burta - część jej szerokości, osobne - część ekranu, szyna - 50 = projekt
         double Zwykly(string id, double W, double H)
@@ -87,8 +87,8 @@ namespace VelivoOrbit
         // wołane też co sekundę z zegara: po powrocie z programu kokpit rusza sam
         void RuszKokpit()
         {
-            if (!WidacKokpit) { kokpitZ?.Stop(); Pomiary.Stop(); return; } if (kokpitZ == null) { kokpitZ = new DispatcherTimer(); kokpitZ.Tick += Dziennik.Pewnie(() => { if (!WidacKokpit) { kokpitZ.Stop(); Pomiary.Stop(); return; } double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.2, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(RysujKokpit)); }
-            Pomiary.Start(Potrzebne()); var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : 50); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
+            if (!WidacKokpit) { kokpitZ?.Stop(); Pomiary.Stop(); return; } if (kokpitZ == null) { kokpitZ = new DispatcherTimer(DispatcherPriority.Render); kokpitZ.Tick += Dziennik.Pewnie(() => { if (!WidacKokpit) { kokpitZ.Stop(); Pomiary.Stop(); return; } double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.2, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(RysujKokpit)); }
+            Pomiary.Start(Potrzebne()); var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : 33); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
         }
         bool WidacKokpit => wskazniki.Count + boki.Count > 0 && w.T == Typ.Srodek && WidacKosmos && !zamyka && !naPulpicieW;
         bool KokpitStoi => !Anim || U.RuchStoi;

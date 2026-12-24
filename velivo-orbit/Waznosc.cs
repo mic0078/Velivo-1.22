@@ -10,7 +10,7 @@ namespace VelivoOrbit
     {
         [StructLayout(LayoutKind.Sequential)] struct Oszczedzanie { public uint Wersja, Co, Stan; }
         [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int co, ref Oszczedzanie o, int ile);
-        static readonly Process ja = Process.GetCurrentProcess(); static ProcessPriorityClass nasza = ProcessPriorityClass.Normal; static bool bylo;
+        static readonly Process ja = Process.GetCurrentProcess(); static ProcessPriorityClass nasza = ProcessPriorityClass.Normal; static bool bylo; internal static bool Wazny => nasza == ProcessPriorityClass.AboveNormal;
         internal static void Ustaw(bool wazny)
         {
             try

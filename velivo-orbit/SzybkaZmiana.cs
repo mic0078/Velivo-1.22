@@ -32,15 +32,16 @@ namespace VelivoOrbit
         internal List<string> Szybkie => U.Szybkie ?? (U.Szybkie = SzybkieNaStart.ToList());
 
         // gotowe czynności: krótka nazwa mówi, co zrobi kliknięcie
-        internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut", "kokpit" };
+        internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut", "kokpit", "ton" };
         (string nazwa, ImageSource obraz, Action a)? Szybki(string id)
         {
-            bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
+            bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { if (gra && unchecked(Environment.TickCount - Podklad.Od) < 180000) OcenMuzyke(Podklad.Teraz, -1); UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
             switch (id)
             {
                 case "poprz": return (Tr("Poprzedni dźwięk"), PanelWindows.Obraz(Poprz, Fiol), () => InnyDzwiek(-1));
                 case "nast": return (Tr("Następny dźwięk"), PanelWindows.Obraz(Nast, Fiol), () => InnyDzwiek(1));
                 case "muzyka": return (Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), () => ZatrzymajMuzyke(gra));
+                case "ton": return (Tr(U.TonGra ? "Wyłącz ton do relaksu" : "Włącz ton do relaksu"), Kolo.Rysunek(U.TonGra ? "a-ton" : "a-ton-stoi"), PrzelaczTon);
                 case "ruch": return (Tr(U.RuchStoi ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(U.RuchStoi ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!U.RuchStoi));
                 case "tlo": int t = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne && !TloKosmosu.Wczytaj(U.TloPlik)) { U.Tlo = 0; t = 0; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
                 case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
@@ -125,7 +126,7 @@ namespace VelivoOrbit
         static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)
         {
             var s = new StackPanel { Width = SzybkaW, Margin = new Thickness(0, 0, 0, 4) }; var k = new Kolo(SzybkaD, Kolo.TloMenu, zmiana ? Kolo.Mieta : Kolo.Linia, zmiana ? 2.5 : 1) { HorizontalAlignment = HorizontalAlignment.Center }; k.Sama(obraz, nazwa, SzybkaD * 0.6); k.Click += (q, e) => a();
-            var t = Kolo.T(nazwa, 12.5); s.Children.Add(k); s.Children.Add(new Przewijany(t, SzybkaW - 8, 33) { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center }); wr.Children.Add(s); return k;
+            var t = Kolo.T(nazwa, 12.5); s.Children.Add(k); s.Children.Add(new Przewijany(t, SzybkaW - 8, 36, true) { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center }); wr.Children.Add(s); return k;
         }
         void IkonaSzybkiego(string id, ImageSource jest, Kolo k) { if (jest == null && id.StartsWith("r:", StringComparison.Ordinal)) DajIkone(Wszystko.First(q => q.Id == id.Substring(2)), i => k.Obraz(i)); }
 

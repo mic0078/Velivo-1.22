@@ -9,7 +9,7 @@ namespace VelivoOrbit
 {
     // 😴 to, co w Windows zbędne przy Orbicie, pracuje wolniej w tle (właściciel 2026-12-25, wybrał wszystkie trzy grupy): menu Start z wyszukiwarką, widżety oraz telefon, Copilot i Teams z zamkniętym oknem.
     // Nic nie jest zamykane ani zatrzymywane: tylko niższy priorytet i tryb wydajności Windows 11 - bez praw administratora. Program wyjęty na wierzch budzi się od razu (najwyżej 0,4 s),
-    // a po wyjściu z Orbita, na pulpicie Windows i przy zwykłych oknach wszystko wraca. Programu z priorytetem wybranym przez kogoś innego nie rusza
+    // a po wyjściu z Orbita, na pulpicie Windows i przy zwykłych oknach wszystko wraca. Programu z priorytetem wybranym przez kogoś innego (użytkownik, Velivo Procesor) nie rusza, a gdy ktoś zmieni go później - oddaje mu program razem z trybem wydajności
     static class Usypianie
     {
         static readonly HashSet<string> Zawsze = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe", "Widgets.exe", "WidgetService.exe", "WidgetBoard.exe" };
@@ -62,7 +62,7 @@ namespace VelivoOrbit
             }
             lock (kl)
             {
-                if (!dziala) return; foreach (var x in spia.Where(x => !maSpac.Contains(x.Key)).ToList()) { Obudz(x.Value); CloseHandle(x.Value); spia.Remove(x.Key); } bool poAwarii = spia.Count == 0 && File.Exists(Znacznik);
+                if (!dziala) return; foreach (var x in spia.Where(x => !maSpac.Contains(x.Key) || GetPriorityClass(x.Value) != Nizszy).ToList()) { Obudz(x.Value); CloseHandle(x.Value); spia.Remove(x.Key); } bool poAwarii = spia.Count == 0 && File.Exists(Znacznik);
                 foreach (var pid in maSpac.Where(p => !spia.ContainsKey(p)))
                 {
                     var h = OpenProcess(0x1000 | 0x0200, false, pid); if (h == IntPtr.Zero) continue; var pr = GetPriorityClass(h); if (pr != Zwykly && !(poAwarii && pr == Nizszy) || !SetPriorityClass(h, Nizszy)) { CloseHandle(h); continue; } Oszczedzaj(h, true); spia[pid] = h;

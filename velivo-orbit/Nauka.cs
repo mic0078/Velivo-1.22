@@ -16,6 +16,7 @@ namespace VelivoOrbit
         public bool Wylaczona { get; set; }
         public Dictionary<string, Slad> Rzeczy { get; set; } = new Dictionary<string, Slad>();
         public Dictionary<string, Dictionary<string, Para>> Razem { get; set; } = new Dictionary<string, Dictionary<string, Para>>();   // po tej rzeczy -> ta druga
+        public Dictionary<string, double[]> Muzyka { get; set; } = new Dictionary<string, double[]>();   // numer podkładu -> ocena w sześciu porach dnia po cztery godziny, od -3 do 3
         public List<string> Nigdy { get; set; } = new List<string>();   // „nie podpowiadaj tego”
 
         internal static string Plik = Path.Combine(Dziennik.Folder, "nauka.json");
@@ -29,7 +30,7 @@ namespace VelivoOrbit
                 if (File.Exists(Plik))
                 {
                     var n = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Nauka>(File.ReadAllText(Plik, Encoding.UTF8));
-                    if (n != null) { n.Rzeczy = (n.Rzeczy ?? new Dictionary<string, Slad>()).Where(x => x.Value?.Robocze?.Length == 24 && x.Value.Wolne?.Length == 24).ToDictionary(x => x.Key, x => x.Value); n.Razem = (n.Razem ?? new Dictionary<string, Dictionary<string, Para>>()).Where(x => x.Value != null).ToDictionary(x => x.Key, x => x.Value); n.Nigdy = n.Nigdy ?? new List<string>(); foreach (var s in n.Rzeczy.Values) s.Ostatnio = s.Ostatnio.ToLocalTime(); foreach (var p in n.Razem.Values.SelectMany(x => x.Values)) p.Ostatnio = p.Ostatnio.ToLocalTime(); return n; }
+                    if (n != null) { n.Rzeczy = (n.Rzeczy ?? new Dictionary<string, Slad>()).Where(x => x.Value?.Robocze?.Length == 24 && x.Value.Wolne?.Length == 24).ToDictionary(x => x.Key, x => x.Value); n.Razem = (n.Razem ?? new Dictionary<string, Dictionary<string, Para>>()).Where(x => x.Value != null).ToDictionary(x => x.Key, x => x.Value); n.Nigdy = n.Nigdy ?? new List<string>(); n.Muzyka = (n.Muzyka ?? new Dictionary<string, double[]>()).Where(x => x.Value?.Length == 6).ToDictionary(x => x.Key, x => x.Value); foreach (var s in n.Rzeczy.Values) s.Ostatnio = s.Ostatnio.ToLocalTime(); foreach (var p in n.Razem.Values.SelectMany(x => x.Values)) p.Ostatnio = p.Ostatnio.ToLocalTime(); return n; }
                 }
             }
             catch (Exception ex) { Dziennik.Blad(ex, "nauka.json"); }
@@ -40,7 +41,11 @@ namespace VelivoOrbit
             try { Directory.CreateDirectory(Path.GetDirectoryName(Plik)); var t = Plik + ".tmp"; File.WriteAllText(t, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this), new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(t, Plik, null); else File.Move(t, Plik); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "nauka.json"); }
         }
-        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Nigdy.Clear(); swieze.Clear(); Zapisz(); }
+        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Muzyka.Clear(); Nigdy.Clear(); swieze.Clear(); Zapisz(); }
+
+        // muzyka w tle (właściciel 2026-12-24: „rozszerz AI w Orbit”): wybrana ręcznie albo wysłuchana dostaje plus, szybko przeskoczona minus. Przy losowaniu ulubione tej pory grają częściej, a pozostałe nigdy nie znikają
+        internal bool Ocen(int nr, double ile, DateTime t) { if (Wylaczona || Array.IndexOf(Podklad.Nasze, nr) < 0) return false; var k = nr.ToString(); if (!Muzyka.TryGetValue(k, out var o)) Muzyka[k] = o = new double[6]; int p = t.Hour / 4; o[p] = Math.Round(Math.Max(-3, Math.Min(3, o[p] * 0.97 + ile)), 3); return true; }
+        internal double[] WagiMuzyki(DateTime t) { if (Wylaczona) return null; var w = new double[Podklad.Nazwy.Length]; for (int i = 0; i < w.Length; i++) w[i] = Math.Exp(0.5 * (Muzyka.TryGetValue(i.ToString(), out var o) ? o[t.Hour / 4] : 0)); return w; }
 
         static bool Weekend(DateTime t) => t.DayOfWeek == DayOfWeek.Saturday || t.DayOfWeek == DayOfWeek.Sunday;
         // ile zostało po czasie; zegar cofnięty (zmiana daty) niczego nie powiększa
@@ -99,11 +104,12 @@ namespace VelivoOrbit
                 k.Click += (q, e) => { if (uklada) Opcje(); else Otworz(r, k.TranslatePoint(new System.Windows.Point(s / 2, s / 2), pole)); }; k.MouseRightButtonUp += (q, e) => { e.Handled = true; Opcje(); }; rz.Children.Add(k);
             }
         }
+        void OcenMuzyke(int nr, double ile) { if (nauka.Ocen(nr, ile, DateTime.Now)) nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); }
         void MenuNauki() => Krag(Srodek(), Tr("Uczenie się"), new List<(string, Action)>
         {
-            (Tr(nauka.Wylaczona ? "Włącz" : "Wyłącz"), () => { nauka.Wylaczona = !nauka.Wylaczona; nauka.Zapisz(); Rysuj(null, false); }),
-            (Tr("Co wie Orbit?"), () => Pytanie(Tr("Orbit pamięta tylko, o jakiej porze i razem z czym otwierasz swoje rzeczy. Wszystko zostaje na tym komputerze. Podpowiada pod zegarem, gdy coś powtórzy się w trzech różnych dniach.") + "\n\n" + Tr("Poznane rzeczy: ") + nauka.Rzeczy.Count, Tr("Rozumiem"), () => { }, true)),
-            (Tr("Zapomnij wszystko"), () => Pytanie(Tr("Zapomnieć wszystko, czego Orbit się nauczył? Twój układ zostaje."), Tr("Zapomnij"), () => { nauka.Zapomnij(); Powiedz(Tr("Zapomniane. Orbit uczy się od nowa.")); }))
+            (Tr(nauka.Wylaczona ? "Włącz" : "Wyłącz"), () => { nauka.Wylaczona = !nauka.Wylaczona; nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Rysuj(null, false); }),
+            (Tr("Co wie Orbit?"), () => Pytanie(Tr("Orbit pamięta tylko, o jakiej porze i razem z czym otwierasz swoje rzeczy oraz jaką muzykę w tle wolisz o danej porze. Wszystko zostaje na tym komputerze. Podpowiada pod zegarem, gdy coś powtórzy się w trzech różnych dniach.") + "\n\n" + Tr("Poznane rzeczy: ") + nauka.Rzeczy.Count, Tr("Rozumiem"), () => { }, true)),
+            (Tr("Zapomnij wszystko"), () => Pytanie(Tr("Zapomnieć wszystko, czego Orbit się nauczył? Twój układ zostaje."), Tr("Zapomnij"), () => { nauka.Zapomnij(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Powiedz(Tr("Zapomniane. Orbit uczy się od nowa.")); }))
         });
     }
 }

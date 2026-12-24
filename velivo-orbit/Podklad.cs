@@ -18,13 +18,29 @@ namespace VelivoOrbit
         // nasze dźwięki kręgów grają nutami D E F# A H: pasują do utworów w D, A, H i G, a przy utworach w C, a i F schodzą o cały ton (właściciel 2026-12-24: mają współpracować niezależnie od tego, co się ustawi). Sprawdza to dokumentacja/podklad-orbit/zgodnosc.py
         static readonly int[] _tony = { 0, 0, 0, 0, 0, -2, -2, 0, 0, -2, 0, 0, -2, 0 };
         static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany, zatrzymany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
+        // co właśnie gra i od kiedy; wagi losowania podaje własna nauka Orbita (Nauka.WagiMuzyki), null = po równo
+        internal static volatile int Teraz, Od; internal static volatile double[] Wagi; internal static volatile Action<int> Zmieniono;
+        static int Losuj(int bez) { var w = Wagi; double s = 0; foreach (int i in Nasze) if (i != bez) s += w == null ? 1 : w[i]; s *= los.NextDouble(); int ost = bez; foreach (int i in Nasze) if (i != bez) { ost = i; if ((s -= w == null ? 1 : w[i]) <= 0) break; } return ost; }
         internal static double MinutOd = 8, MinutDo = 16;   // losowo: tyle gra jeden, zanim powoli ustąpi następnemu
         internal static volatile int Zmian; internal static volatile int Buforow;   // ile oddano do karty - do sprawdzenia, że naprawdę gra
 
+        // 🌿 ton do relaksu grający cicho pod utworem, na życzenie (właściciel 2026-12-24: „coś jak w Opera Air”). Częstotliwość jest dokładna: to utwór i nasze odgłosy przestrajają się do niej o najwyżej półtora półtonu, żeby ton był jedną z ich nut.
+        // Dwa ostatnie są binauralne: ucho lewe i prawe dostają tony różniące się o 7,5 albo 10 Hz, więc działają tylko w słuchawkach
+        internal static readonly string[] Tony = { "", "174 Hz, głęboki spokój", "285 Hz, relaks", "396 Hz, wyciszenie", "432 Hz, łagodny relaks", "528 Hz, medytacja", "639 Hz, spokojna medytacja", "Theta 7,5 Hz, słuchawki", "Alfa 10 Hz, słuchawki" };
+        internal const int Binauralne = 7; static readonly double[] _tonHz = { 0, 174, 285, 396, 432, 528, 639, 216, 216 }, _tonRoznica = { 0, 0, 0, 0, 0, 0, 0, 7.5, 10 }; static volatile int ton, tonGlos = 2;
+        internal static void UstawTon(int nr, int glos) { tonGlos = glos; if (ton != nr) { ton = nr; Dzwiek.Ton = Przesuniecie(ktory); zmiana++; } }
+        // o ile przesunąć: utwory w C, a, F mają nuty C D E G A, pozostałe i nasze odgłosy D E F# A H (strój A = 432 Hz)
+        static double DoTonu(int k)
+        {
+            if (ton == 0) return 0; double t = 69 + 12 * Math.Log(_tonHz[ton] / 432, 2), naj = 99; foreach (int n in _tony[k] == -2 ? new[] { 0, 2, 4, 7, 9 } : new[] { 2, 4, 6, 9, 11 }) { double s = (t - n) % 12; if (s > 6) s -= 12; if (Math.Abs(s) < Math.Abs(naj)) naj = s; } return Math.Abs(naj) < 0.02 ? 0 : naj;
+        }
+        internal static double Przesuniecie(int k, bool zTonem = true) => _tony[k] + (zTonem ? DoTonu(k) : 0);
+        static IZrodlo Utwor(int k) { IZrodlo z = new Nasz(_zasoby[k]); double s = DoTonu(k); return s == 0 ? z : new Przestrojony(z, s); }
+
         internal static void Ustaw(int k, string p, int glos, bool losuj, Action<string> naBlad)
         {
-            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; Dzwiek.Ton = _tony[k]; zmiana++; }
-            if (k != Bez) lock (_kl) if (watek == null) (watek = new Thread(Praca) { IsBackground = true, Name = "Velivo-podklad", Priority = ThreadPriority.AboveNormal }).Start(); _budz.Set();
+            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; Dzwiek.Ton = Przesuniecie(k); Teraz = k; Od = Environment.TickCount; zmiana++; }
+            if (k != Bez || ton != 0) lock (_kl) if (watek == null) (watek = new Thread(Praca) { IsBackground = true, Name = "Velivo-podklad", Priority = ThreadPriority.AboveNormal }).Start(); _budz.Set();
         }
         internal static void Zablokowany(bool tak) { zablokowany = tak; _budz.Set(); }
         internal static void Zatrzymany(bool tak) { zatrzymany = tak; _budz.Set(); }
@@ -34,16 +50,18 @@ namespace VelivoOrbit
         {
             while (true)
             {
-                int k = ktory, z = zmiana; if (k == Bez) { _budz.WaitOne(); continue; } string p = plik;
-                try { using (var s = k == Wlasny ? (IZrodlo)new Zakladka(Otworz(p)) : new Nasz(_zasoby[k])) Graj(s, z, k == Wlasny ? Wyrownaj(s) : 1, k); }
+                int k = ktory, z = zmiana; if (k == Bez && ton == 0) { _budz.WaitOne(); continue; } string p = plik;
+                try { using (var s = k == Bez ? new Cisza() : k == Wlasny ? new Zakladka(Otworz(p)) : Utwor(k)) Graj(s, z, k == Wlasny ? Wyrownaj(s) : 1, k); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is COMException || ex is InvalidCastException || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "podkład"); if (zmiana == z) { ktory = Bez; blad?.Invoke(p); } }
             }
         }
         // głośny plik użytkownika schodzi do poziomu naszych; ciszy nie podgłaśnia
         static double Wyrownaj(IZrodlo s) { var b = new short[s.Hz * 2]; double e = 0; long n = 0; for (int i = 0; i < 20; i++) { int r = s.Czytaj(b); if (r == 0) break; for (int j = 0; j < r; j++) e += (double)b[j] * b[j]; n += r; } s.Poczatek(); if (n == 0) throw new InvalidDataException("pusty dźwięk"); double rms = Math.Sqrt(e / n) / 32768; return rms < 1e-5 ? 1 : Math.Min(1, 0.07 / rms); }
+        // ile słychać starego i nowego utworu: w zgodnych tonacjach przenikają się, w obcych stary najpierw wybrzmiewa, a nowy wchodzi po oddechu, żeby akordy się nie gryzły (właściciel 2026-12-24: „przejścia i tonacja jest ważna”)
+        internal static (double, double) Udzialy(double x, bool obcy) { double a = obcy ? Math.Min(1, x / 0.52) : x, b = obcy ? Math.Max(0, (x - 0.46) / 0.54) : x; return (Math.Cos(a * Math.PI / 2), Math.Sin(b * Math.PI / 2)); }
         static void Graj(IZrodlo s, int z, double poziom, int nr)
         {
-            int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; bool tonNast = false; IZrodlo nast = null; double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
+            int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; bool tonNast = false, obcy = false; IZrodlo nast = null; var tn = ton == 0 ? null : new TonRelaksu(s.Hz, _tonHz[ton], _tonRoznica[ton]); double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
             while (zmiana == z)
             {
                 if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany || zatrzymany) { _budz.WaitOne(1000); continue; }
@@ -52,11 +70,12 @@ namespace VelivoOrbit
                         bool koniec = zmiana != z || zablokowany || zatrzymany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno) * poziom; if (koniec && g < 0.0005) break;
                         Pelny(s, b);
                         // losowo: następny narasta, gdy poprzedni cichnie; razem mają stałą głośność
-                        if (nr != Wlasny && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = nr; while (n == nr) n = Nasze[los.Next(Nasze.Length)]; nr = n; nast = new Nasz(_zasoby[n]); tonNast = true; zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
+                        if (nr != Wlasny && nr != Bez && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = Losuj(nr); Zmieniono?.Invoke(nr); obcy = Przesuniecie(n) != Przesuniecie(nr); nr = n; nast = Utwor(n); tonNast = true; zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
                         if (nast != null)
                         {
-                            Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); double c = Math.Cos(zakl * Math.PI / 2), d = Math.Sin(zakl * Math.PI / 2); if (tonNast && zakl >= 0.5) { tonNast = false; if (zmiana == z) Dzwiek.Ton = _tony[nr]; } b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s = nast; nast = null; doZmiany = Ile(); }
+                            Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); var (c, d) = Udzialy(zakl, obcy); if (tonNast && zakl >= 0.5) { tonNast = false; if (zmiana == z) { Dzwiek.Ton = Przesuniecie(nr); Teraz = nr; Od = Environment.TickCount; } } b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s = nast; nast = null; doZmiany = Ile(); }
                         }
+                        tn?.Dodaj(b, tonGlos, poziom);
                         double tempo = 1 / (s.Hz * (koniec ? 0.35 : 1.6)); for (int i = 0; i < b.Length; i += 2) { g += (cel - g) * tempo; b[i] = (short)Math.Round(b[i] * g); b[i + 1] = (short)Math.Round(b[i + 1] * g); } if (!w.Oddaj(b)) { _budz.WaitOne(2000); break; } Buforow++;
                     }
             }
@@ -126,6 +145,43 @@ namespace VelivoOrbit
                 return i - od;
             }
             public void Dispose() { }
+        }
+        internal sealed class Cisza : IZrodlo { public int Hz => 24000; public int Czytaj(short[] b, int od = 0) { Array.Clear(b, od, b.Length - od); return b.Length - od; } public void Poczatek() { } public void Dispose() { } }
+        // utwór w pętli grany odrobinę wyżej albo niżej: krzywa przez cztery sąsiednie próbki. Nigdy się nie kończy
+        internal sealed class Przestrojony : IZrodlo
+        {
+            readonly IZrodlo z; readonly double kr; readonly short[] t = new short[8192]; double p = 1; public Przestrojony(IZrodlo s, double poltony) { z = s; kr = Math.Pow(2, poltony / 12); Dolej(0); }
+            public int Hz => z.Hz;
+            void Dolej(int od) { while (od < t.Length) { int r = z.Czytaj(t, od); if (r == 0) z.Poczatek(); else od += r; } }
+            public void Poczatek() { z.Poczatek(); p = 1; Dolej(0); }
+            public int Czytaj(short[] b, int od = 0)
+            {
+                for (int i = od; i + 1 < b.Length; i += 2, p += kr)
+                {
+                    int c = (int)p; if (c + 2 >= t.Length / 2) { int zost = t.Length - (c - 1) * 2; Array.Copy(t, (c - 1) * 2, t, 0, zost); Dolej(zost); p -= c - 1; c = 1; }
+                    double q = p - c; for (int k = 0; k < 2; k++) { double x0 = t[2 * c - 2 + k], x1 = t[2 * c + k], x2 = t[2 * c + 2 + k], x3 = t[2 * c + 4 + k]; b[i + k] = Sc(x1 + 0.5 * q * (x2 - x0 + q * (2 * x0 - 5 * x1 + 4 * x2 - x3 + q * (3 * (x1 - x2) + x3 - x0)))); }
+                }
+                return b.Length - od;
+            }
+            public void Dispose() => z.Dispose();
+        }
+        // sam ton: sinus z cichą oktawą niżej (binauralny: z oktawą wyżej, żeby różnica między uszami została czysta), powoli oddycha. Sinus z tablicy, więc prawie nic nie kosztuje
+        internal sealed class TonRelaksu
+        {
+            static readonly float[] _sin = Enumerable.Range(0, 4097).Select(i => (float)Math.Sin(2 * Math.PI * i / 4096)).ToArray(); readonly double[] f = new double[4], krok = new double[4]; readonly double a2, sila, kr; double oddech, slad = 1;
+            internal TonRelaksu(int hz, double ton, double roznica) { bool bin = roznica > 0; double l = ton - roznica / 2, r = ton + roznica / 2, o = bin ? 2 : 0.5; krok = new[] { l / hz, r / hz, l * o / hz, r * o / hz }; a2 = bin ? 0.35 : 0.4; sila = ton > 350 ? 0.7 : 1; kr = 1.0 / (hz * 12.0); }
+            static double S(double x) { x *= 4096; int i = (int)x; return _sin[i] + (_sin[i + 1] - _sin[i]) * (x - i); }
+            // głośność względem utworu: ok. 14, 9 i 4 dB pod nim. Idzie za nim (właściciel 2026-12-24: „niech się do podkładów dopasowuje”): w cichym miejscu schodzi, w pełniejszym odrobinę rośnie, zawsze powoli; w ciszy gra równo
+            internal void Dodaj(short[] b, int glos, double poziom)
+            {
+                double g = 32768 * 0.06 * Math.Sqrt(2) * (glos == 1 ? 0.2 : glos == 2 ? 0.36 : 0.63) * sila / Math.Max(0.05, poziom);
+                double en = 0; for (int i = 0; i < b.Length; i += 2) en += (double)b[i] * b[i]; double rms = Math.Sqrt(en / Math.Max(1, b.Length / 2)) / 32768 * poziom, cel = rms < 1e-5 ? 1 : Math.Max(0.55, Math.Min(1.35, Math.Sqrt(rms / 0.06))), wolno = kr * 6;   // ok. 2 s
+                for (int i = 0; i + 1 < b.Length; i += 2)
+                {
+                    slad += (cel - slad) * wolno; double e = g * slad * (0.85 + 0.15 * S(oddech)); oddech += kr; if (oddech >= 1) oddech -= 1; b[i] = Sc(b[i] + e * (S(f[0]) + a2 * S(f[2]))); b[i + 1] = Sc(b[i + 1] + e * (S(f[1]) + a2 * S(f[3])));
+                    for (int k = 0; k < 4; k++) { f[k] += krok[k]; if (f[k] >= 1) f[k] -= 1; }
+                }
+            }
         }
         // plik użytkownika zapętlony na zakładkę: ostatnie 4 sekundy cichną, gdy początek już narasta - bez przerwy i bez trzasku. Nigdy się nie kończy
         internal sealed class Zakladka : IZrodlo

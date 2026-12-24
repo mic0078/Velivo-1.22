@@ -28,7 +28,7 @@ namespace VelivoOrbit
         // programy zwinięte przy wejściu na pulpit stają tak jak przedtem; zwinięte wcześniej przez użytkownika zostają zwinięte
         void ZPulpituWindows()
         {
-            if (!naPulpicieW) return; naPulpicieW = false; kulaPowrotu?.Close(); kulaPowrotu = null; if (zamyka) return; bool pierwszy = startWTle; startWTle = false; if (pierwszy) { WindowState = WindowState.Maximized; if (U.Podklad != Podklad.Bez) WlaczPodklad(); }
+            if (!naPulpicieW) return; naPulpicieW = false; kulaPowrotu?.Close(); kulaPowrotu = null; if (zamyka) return; bool pierwszy = startWTle; startWTle = false; if (pierwszy) { WindowState = WindowState.Maximized; if (U.Podklad != Podklad.Bez || U.TonGra) WlaczPodklad(); }
             foreach (var h in Enumerable.Reverse(zwinieteNaPulpit)) if (Win.Zwiniete(h)) Win.Rozwin(h); zwinieteNaPulpit.Clear(); Ikonki.Ukryj(); rogiCzekaj = DateTime.Now.AddSeconds(3); if (!U.ZwykleOkna) Wlacz(); Dispatcher.BeginInvoke(new Action(DoKregow), DispatcherPriority.Background);
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) }; t.Tick += (s, e) => { t.Stop(); if (!naPulpicieW && !zamyka && przestrzen?.Biezacy == IntPtr.Zero) DoKregow(); if (!pierwszy || naPulpicieW || zamyka) return; if (U.Powrot == 1) PokazOstatnio(); if (U.Powrot == 2) OtworzOstatnio(); }; t.Start();   // rozwijane programy potrafią wejść nad Kosmos
         }

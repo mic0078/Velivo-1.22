@@ -50,7 +50,7 @@ namespace VelivoOrbit
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
 <Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>").Replace("<!--POD-->", pod).Replace("<!--NAD-->", nad));
 
-        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi; internal Rzecz R; internal string Miejsce; internal double D; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
+        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi, FlagaZLewej; internal Rzecz R; internal string Miejsce; internal double D; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
         // Srodek: gdzie kula jest teraz, razem ze spokojnym ruchem (_r); _t służy tylko przeciąganiu i wpływaniu na miejsce
         Point _srodek; internal Point Srodek { get => new Point(_srodek.X + _r.X, _srodek.Y + _r.Y); set => _srodek = value; }
         internal void Odsun(double x, double y) { _r.X = x; _r.Y = y; }
@@ -88,8 +88,8 @@ namespace VelivoOrbit
             if (i == null || _obraz == null) return; if (_plaskie1) { var l = new UIElement[_obraz.Children.Count]; _obraz.Children.CopyTo(l, 0); _przedFilmem = l; } else _przedFilmem = Content; Zdjecie(i); _film = i;
         }
         internal void Obraz(ImageSource i) { if (_film != null) { _ikonaPotem = i; return; } var jak = WygladFolderow.Jak(i); if (Ikony.Miniatura(i) || jak == WygladFolderow.Uklad.Pelny) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; if (jak == WygladFolderow.Uklad.Szeroki && _podpis != null) o.Margin = new Thickness(-_io * 0.32, -_io * 0.06, -_io * 0.32, 0); RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
-        // chorągiewka jak na Księżycu: ta rzecz jest przypięta i nie zmienia miejsca
-        void Flaga() { if (Stoi) _obraz.Children.Add(new Image { Source = Rysunek("przypiete"), Width = _io * 0.44, Height = _io * 0.44, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -_io * 0.2, -_io * 0.26, 0), IsHitTestVisible = false }); }
+        // chorągiewka jak na Księżycu: ta rzecz jest przypięta i nie zmienia miejsca; stoi po tej stronie, po której nie zasłoni nazwy sąsiada wyżej
+        void Flaga() { if (Stoi) _obraz.Children.Add(new Image { Source = Rysunek("przypiete"), Width = _io * 0.44, Height = _io * 0.44, HorizontalAlignment = FlagaZLewej ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(FlagaZLewej ? -_io * 0.26 : 0, -_io * 0.2, FlagaZLewej ? 0 : -_io * 0.26, 0), IsHitTestVisible = false }); }
         // zdjęcie wypełnia całą kulę, nazwa na pasku u dołu (jak podgląd otwartych programów); w płaskim kółku - na miejscu ikony
         void Zdjecie(ImageSource i)
         {

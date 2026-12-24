@@ -774,6 +774,7 @@ namespace Velivo
             { "Wszystko stoi. Ten sam przycisk włączy ruch", "Everything is still. The same button starts motion again" },
             { "Animacje znowu działają", "Animations are running again" },
             { "wyłączony", "off" },
+            { "koniec o ", "ends at " },
         };
     }
 }

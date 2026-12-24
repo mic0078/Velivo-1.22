@@ -14,7 +14,7 @@ namespace VelivoOrbit
     {
         internal const double Wys = 62; const double D = 46;
         readonly Okno o; readonly bool dom; readonly FrameworkElement szukanie; readonly StackPanel lewa, prawa, kola; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // czekaja - ulubione, które teraz nie działają
-        TextBlock godzina; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
+        TextBlock godzina; StackPanel znaki; string znakiJakie; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
         Przestrzen P => o.P;
 
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca
@@ -36,7 +36,7 @@ namespace VelivoOrbit
             }
             hi = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; hi.Sama(Kolo.Rysunek("u-ostatnio"), Tr("Ostatnie miejsca"), 33); hi.ToolTip = Listwa.Dymek(Tr("Ostatnie miejsca")); hi.Click += (s, e) => Kregi(o.OstatnieMiejsca); lewa.Children.Add(hi);
             otwarte = Guzik("", () => Kregi(o.Otwarte), Tr("Otwarte programy i pulpity")); otwarte.MaxWidth = 122; programy = Guzik(Tr("Programy"), () => Kregi(o.Programy), Tr("Wszystkie programy od A do Z")); lewa.Children.Add(szukanie);
-            kacik = new Kacik(44, t => Kregi(() => o.OtworzTemat(t))); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
+            kacik = new Kacik(44, t => Kregi(() => o.OtworzTemat(t))); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); znaki = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; znakiJakie = null; var gz = new StackPanel { Orientation = Orientation.Horizontal }; gz.Children.Add(znaki); gz.Children.Add(godzina); czas.Content = gz; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             Szerokosc(szer);
         }
         internal void Koniec() { podglad.Schowaj(); kacik.Koniec(); }
@@ -46,14 +46,20 @@ namespace VelivoOrbit
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
         internal void Glosnosc(int v) => godzina.Text = v + "%";
 
+        // ustawiony minutnik, alarm i przypomnienie: ikony przy godzinie, szczegóły w dymku
+        void Znaki()
+        {
+            var l = Okno.Ustawione(DateTime.Now); var jakie = string.Join("\n", l.Select(x => x.Opis)); if (jakie == znakiJakie) return; znakiJakie = jakie; znaki.Children.Clear();
+            foreach (var x in l) znaki.Children.Add(new Image { Source = Kolo.Rysunek(x.Rys), Width = 20, Height = 20, Margin = new Thickness(0, 0, 6, 0) }); czas.ToolTip = Listwa.Dymek(jakie == "" ? Tr("Kalendarz") : jakie);
+        }
         internal void Odswiez()
         {
-            if (szer <= 0) return; var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; kacik.Odswiez(); IntPtr biezacy = P?.Biezacy ?? IntPtr.Zero;
+            if (szer <= 0) return; var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; Znaki(); kacik.Odswiez(); IntPtr biezacy = P?.Biezacy ?? IntPtr.Zero;
             var l = o.OtwarteTutaj().OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Where(h => !dom || !o.NaOrbicie(h)).Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
             var no = o.NapisOtwarte(l.Count); if (Okno.Napis(otwarte).Text != no) Okno.Napis(otwarte).Text = no;
-            string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + kacik.Children.Count + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
+            string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Children.Count + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
 
             prawa.Children.Clear(); void Dodaj(string n, Action a) { var b = Okno.Przycisk(n, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
             if (!dom && P.Teraz != IntPtr.Zero && P.WParze(P.Teraz)) { var op = Tr(P.Pion ? "Ustaw obok siebie" : "Ustaw jeden nad drugim"); var ob = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; ob.Sama(Kolo.Rysunek(P.Pion ? "obok-poziom" : "obok-pion"), op, 30); ob.ToolTip = Listwa.Dymek(op); ob.Click += (s, e) => { Dzwiek.Graj("odlozenie"); P.Obroc(); }; prawa.Children.Add(ob); }

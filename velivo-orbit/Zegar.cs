@@ -142,7 +142,7 @@ namespace VelivoOrbit
         void StartBudzikow() { Budziki.Wczytaj(); budzikOd = DateTime.Now; Budziki.Sprzataj(budzikOd); zegarZywy.Tick += Dziennik.Pewnie(() => { if (zegarOdswiez == null || nakladka.Visibility != Visibility.Visible || !nakladka.Children.OfType<Kolo>().Any(k => k.Klucz == "z:0")) { zegarZywy.Stop(); return; } zegarOdswiez(); }); budzikZ.Tick += Dziennik.Pewnie(SprawdzBudziki); Microsoft.Win32.SystemEvents.PowerModeChanged += PoWybudzeniu; NastawBudzik(); }
         void PoWybudzeniu(object s, Microsoft.Win32.PowerModeChangedEventArgs e) { if (e.Mode == Microsoft.Win32.PowerModes.Resume) Dispatcher.BeginInvoke(new Action(SprawdzBudziki)); }
         // zegar śpi do najbliższego alarmu, najwyżej pół minuty - zmiana godziny w Windows niczego nie przegapi
-        void NastawBudzik() { budzikZ.Stop(); if (zamyka) return; var t = DateTime.Now; var n = Budziki.Lista.Select(b => b.Nastepny(t)).DefaultIfEmpty(DateTime.MaxValue).Min(); if (n == DateTime.MaxValue) { budzikOd = t; return; } budzikZ.Interval = TimeSpan.FromMilliseconds(Math.Max(50, Math.Min(30000, (n - t).TotalMilliseconds + 30))); budzikZ.Start(); }
+        void NastawBudzik() { budzikZ.Stop(); if (zamyka) return; OdswiezZnaki(); dolny.Odswiez(); var t = DateTime.Now; var n = Budziki.Lista.Select(b => b.Nastepny(t)).DefaultIfEmpty(DateTime.MaxValue).Min(); if (n == DateTime.MaxValue) { budzikOd = t; return; } budzikZ.Interval = TimeSpan.FromMilliseconds(Math.Max(50, Math.Min(30000, (n - t).TotalMilliseconds + 30))); budzikZ.Start(); }
         internal Action<Budzik> Zadzwon = null;   // podmieniane w próbie
         void SprawdzBudziki()
         {

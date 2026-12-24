@@ -1,4 +1,4 @@
-# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png i 8.png-10.png oraz jasne z literą j (7 w Orbicie to własny obraz użytkownika), potem JPG o jakości 86.
+# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png i 8.png-13.png oraz jasne z literą j (7 w Orbicie to własny obraz użytkownika), potem JPG o jakości 86.
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy.ndimage import gaussian_filter
@@ -104,3 +104,29 @@ tyl=(yy<0); pcien=1-.85*gl(((X-cx)*.62+(Y-cy)*.5)/R,.35,.8)*gl(R*1.02-np.abs(-(X
 def pier(im,m): a=(prof*m)[...,None]; return im*(1-a*.72)+barw*a*.72*pcien[...,None]
 im=scr(im,np.exp(-np.clip(d-R,0,None)/60)[...,None]*hx("#5a6ae0")*.28); im=pier(im,tyl.astype(np.float32)); im=im*(1-kula[...,None])+pl*kula[...,None]; im=pier(im,(~tyl).astype(np.float32))
 dk=np.hypot(X-430,Y-250);R2=46;z=np.sqrt(np.clip(1-(dk/R2)**2,0,1));sw=np.clip(-.62*(X-430)/R2-.5*(Y-250)/R2+.62*z,0,1);ks=gl(R2-dk,-1,1)[...,None]; im=im*(1-ks)+ks*(hx("#c8d4f0")*(.05+.8*sw*(.75+.5*szum(99,6,30)))[...,None]); zap("10",im)
+# 11 Zaćmienie: ciemna kula, korona i błysk na brzegu
+im=grad(["#0a1230","#17123a","#0b1a2e"]); n=szum(111,7,4);n2=szum(112,7,6,.6); cx,cy,R=1440,430,185; dx,dy=X-cx,Y-cy; d=np.hypot(dx,dy); f=np.arctan2(dy,dx)
+im=scr(im,(gl(n,.42,.76)*np.exp(-(d/900)**2))[...,None]*hx("#6a3f9e")*.55); im=scr(im,(gl(n2,.46,.76)*np.exp(-np.hypot((X-380)/620,(Y-760)/420)**2))[...,None]*hx("#1f7d92")*.5); im=gwiazdy(im,115,1300,np.clip(.3+d/900,0,1)); im=gwiazdy(im,116,250)
+rk=np.random.default_rng(117); prom=np.zeros_like(f)
+for k in range(2,34): prom+=rk.normal()*k**-.62*np.cos(k*f+rk.random()*6.28)
+prom=gl(prom,-1.6,1.9); o=np.clip(d-R,0,None)
+im=scr(im,(np.exp(-o/22)*.95+np.exp(-o/85)*(.22+.6*prom)+np.exp(-o/260)*.26*(.4+.8*prom))[...,None]*(hx("#fff0dc")*np.exp(-o/70)[...,None]+hx("#9aa4ff")*(1-np.exp(-o/70))[...,None]))
+ks=gl(R-d,-1.2,1.2)[...,None]; im=im*(1-ks)+ks*(hx("#0c0d22")+np.exp(-(R-d).clip(0)/9)[...,None]*hx("#6a5ac0")*.35)
+im=slonce(im,cx-R*np.cos(.72),cy-R*np.sin(.72),15,"#fff2dc",1.0); zap("11",im)
+# 12 Kometa: jasna głowa, prosty błękitny warkocz i szerszy, wygięty, złoty
+im=grad(["#0b1636","#171340","#0c2234"]); n=szum(121,7,4); im=scr(im,(gl(n,.46,.8)*gl(Y+X*.25,500,1300))[...,None]*hx("#5a3a9a")*.42); im=scr(im,(gl(szum(122,6,3),.48,.82))[...,None]*hx("#1d5f8a")*.36); im=gwiazdy(im,125,1500); im=gwiazdy(im,126,300)
+hx0,hy0=1330,700; k=np.radians(-43); u=(X-hx0)*np.cos(k)+(Y-hy0)*np.sin(k); v=-(X-hx0)*np.sin(k)+(Y-hy0)*np.cos(k); up=np.clip(u,0,None); start=gl(u,-14,26)
+wl=np.zeros((H,W),np.float32)
+for i,(sk,am) in enumerate(((.085,1),(.03,.8),(-.03,.7),(-.075,.6),(.055,.55),(.0,.9))): wl+=am*np.exp(-((v-sk*up-5*np.sin(up/75+i*2))/(5+up*.024))**2)
+niebo=wl*np.exp(-up/520)*start*(.75+.5*szum(123,6,8)); vz=v-(up/1000)**1.7*330; zlo=np.exp(-(np.abs(vz)/(14+up*.17))**1.7)*np.exp(-up/430)*start*(.6+.75*szum(124,7,7,.6))
+im=scr(im,zlo[...,None]*hx("#ffc48c")*.9); im=scr(im,np.clip(niebo,0,1.3)[...,None]*hx("#7cc0ff")*.78); d=np.hypot(X-hx0,Y-hy0); im=scr(im,(np.exp(-(d/62)**1.2))[...,None]*hx("#8fe6e0")*.8); im=scr(im,np.exp(-(d/19)**2)[...,None]*hx("#ffffff")); zap("12",im)
+# 13 Błękitna planeta: morza, lądy i chmury na kuli, w oddali księżyc
+from scipy.ndimage import map_coordinates
+im=grad(["#0a1430","#16143c","#0a1e34"]); im=scr(im,(gl(szum(131,6,3),.46,.82)*gl(X,700,1700))[...,None]*hx("#5a3a9a")*.45); im=gwiazdy(im,135,1500); im=gwiazdy(im,136,280)
+cx,cy,R=430,800,430; dx,dy=(X-cx)/R,(Y-cy)/R; r2=np.sqrt(dx*dx+dy*dy); z=np.sqrt(np.clip(1-r2**2,0,1)); a=np.radians(24); x1=dx*np.cos(a)+dy*np.sin(a); y1=-dx*np.sin(a)+dy*np.cos(a); lon=np.arctan2(x1,z+1e-4); lat=np.arcsin(np.clip(y1,-1,1))
+def nak(s,sx=300,sy=300,ox=0): return map_coordinates(s,[H/2+lat*sy,W/2+(lon+ox)*sx],order=1,mode='reflect')
+kula=r2<1; pr=lambda s,p: float(np.percentile(s[kula],p)); l0=nak(szum(132,7,6,.55)); p1=pr(l0,70); lad=gl(l0,p1,p1+.03); wys=nak(szum(133,7,12,.6)); zaw=nak(szum(137,5,4),300,300); m0=szum(134,8,7,.62,.45); c0=nak(m0,300,300)+(zaw-.5)*.42; ch=gl(c0,pr(c0,50),pr(c0,94))**1.15; ch=np.clip(ch+gl(np.abs(lat),1.15,1.4)*.8,0,1)
+sw=np.clip(.42*dx-.62*dy+.66*z,0,1); morze=hx("#12408a")*(.7+.5*z[...,None])+hx("#2f9fc4")*(gl(l0,p1-.09,p1)*.3)[...,None]; grunt=hx("#3f7f5c")*(1-wys)[...,None]*1.25+hx("#b99a6c")*wys[...,None]
+pl=morze*(1-lad[...,None])+grunt*lad[...,None]; pl=pl+((1-lad)*np.exp(-((dx-.22)**2+(dy+.34)**2)/.03)*.22)[...,None]*hx("#ffe8c8"); pl=pl*(1-.78*ch[...,None])+hx("#eef4ff")*.9*ch[...,None]*.86; pl=pl*(.04+1.0*sw**.8)[...,None]; pl=scr(pl,(np.exp(-(1-r2).clip(0)*R/30)*np.clip(sw*1.7+.12,0,1))[...,None]*hx("#6fc0ff")*.75)
+jas=np.clip(.55+.5*(dx*.55-dy*.8),.06,1); dd=(r2-1).clip(0)*R; im=scr(im,((np.exp(-dd/13)*.75+np.exp(-dd/70)*.34)*jas)[...,None]*hx("#5fb4ff")); ks=gl((1-r2)*R,-1.2,1.2)[...,None]; im=im*(1-ks)+pl*ks
+R2=58;dx,dy=(X-1610)/R2,(Y-300)/R2;r2=np.hypot(dx,dy);z=np.sqrt(np.clip(1-r2**2,0,1));sw=np.clip(.42*dx-.62*dy+.66*z,0,1);ks=gl((1-r2)*R2,-1,1)[...,None]; im=scr(im,np.exp(-(r2-1).clip(0)*R2/45)[...,None]*hx("#8a94e0")*.2); im=im*(1-ks)+ks*(hx("#dcdff0")*(.05+.85*sw*(.68+.6*szum(139,6,26,.6)))[...,None]); zap("13",im)

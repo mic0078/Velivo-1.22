@@ -24,6 +24,20 @@ namespace VelivoOrbit
         internal const int NajdluzejS = 10; const int Hz = 44100;
         internal static int Glosnosc = 2;   // 0 wyłączone, 1 cicho, 2 średnio, 3 głośno
         internal static string Folder = Path.Combine(Dziennik.Folder, "dzwieki");
+        // przesunięcie naszych dźwięków w półtonach, żeby zgadzały się z podkładem, który właśnie gra; własne dźwięki użytkownika zostają, jakie są
+        internal static volatile int Ton; static readonly Dictionary<(short[], int), short[]> _ton = new Dictionary<(short[], int), short[]>();
+        internal static short[] WTonie(short[] d, int ton)
+        {
+            if (ton == 0) return d; lock (_ton) if (_ton.TryGetValue((d, ton), out var g)) return g;
+            // krzywa przez cztery sąsiednie próbki: przy tak małej zmianie i miękkich dźwiękach wystarcza, a pierwsze kliknięcie nie czeka
+            double kr = Math.Pow(2, ton / 12.0); int n = d.Length / 2, m = (int)((n - 1) / kr); var w = new short[m * 2];
+            for (int i = 0; i < m; i++)
+            {
+                double s = i * kr; int p = (int)s; double t = s - p; int a = Math.Max(0, p - 1) * 2, b = p * 2, c = Math.Min(n - 1, p + 1) * 2, e = Math.Min(n - 1, p + 2) * 2;
+                for (int k = 0; k < 2; k++) { double x0 = d[a + k], x1 = d[b + k], x2 = d[c + k], x3 = d[e + k], v = x1 + 0.5 * t * (x2 - x0 + t * (2 * x0 - 5 * x1 + 4 * x2 - x3 + t * (3 * (x1 - x2) + x3 - x0))); w[2 * i + k] = (short)Math.Max(-32768, Math.Min(32767, Math.Round(v))); }
+            }
+            lock (_ton) return _ton[(d, ton)] = w;
+        }
         static int graja; static readonly Dictionary<string, short[]> _p = new Dictionary<string, short[]>();
 
         static string Plik(string z) => Path.Combine(Folder, z + ".wav");
@@ -53,8 +67,8 @@ namespace VelivoOrbit
             try { d = Dane(z, odmiana); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) { Dziennik.Blad(ex, "dźwięk " + z); return; }
             if (Interlocked.Increment(ref graja) > 8) { Interlocked.Decrement(ref graja); return; }
-            double w = g == 1 ? 0.5 : g == 2 ? 1 : 2;
-            new Thread(() => { try { Odtworz(d, w); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk"); } finally { Interlocked.Decrement(ref graja); } }) { IsBackground = true, Name = "Velivo-dzwiek" }.Start();
+            double w = g == 1 ? 0.5 : g == 2 ? 1 : 2; int ton = Wlasny(z) ? 0 : Ton;
+            new Thread(() => { try { Odtworz(WTonie(d, ton), w); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk"); } finally { Interlocked.Decrement(ref graja); } }) { IsBackground = true, Name = "Velivo-dzwiek" }.Start();
         }
         static short[] Nasz(string k) { using (var s = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/VelivoOrbit;component/dzwieki/" + k + ".wav")).Stream) using (var m = new MemoryStream()) { s.CopyTo(m); return Wczytaj(m.ToArray()); } }
 

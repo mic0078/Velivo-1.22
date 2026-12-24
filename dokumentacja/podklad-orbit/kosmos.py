@@ -1,7 +1,7 @@
-# trzy utwory z 2026-12-24 w rodzinie „Płynącego synthu”: 7 Nieważkość, 8 Daleki chór, 9 Światło gwiazd. Potem: python pakuj-adp.py <nazwa> 24000
+# trzy utwory z 2026-12-24 w rodzinie „Płynącego synthu”: 7 Nieważkość, 8 Daleki chór, 9 Światło gwiazd, 10 Zaćmienie słońca, 11 Lot komety, 12 Wschód planety. Tonacje: zgodnosc.py. Potem: python pakuj-adp.py <nazwa> 24000
 exec(open('baza.py').read().replace('SR=44100','SR=24000'))
 import sys
-ktore=sys.argv[1:] or ['7','8','9']
+ktore=sys.argv[1:] or ['7','8','9','10','11','12']
 def pila(f,am,cut,det=.055,n=9):
     o=np.zeros((2,N))
     for c in range(2):
@@ -51,3 +51,25 @@ if '9' in ktore:   # Światło gwiazd: ciepłe tło i powolna, miękka fala poje
                 nuta(z,cz,m,g,p,1.5,.03)
                 for e in(1,2,3): nuta(z,cz+e*.75,m,g*.42**e,1-p if e%2 else p,1.2,.05,())
     zapis('9-swiatlo-gwiazd',pogl(norm(x,.27)+norm(z,.12),6.5,.5,5200),-24.5)
+if '10' in ktore:   # Zaćmienie słońca: głęboki, ciemny ton i korona wysokich alikwotów, które zapalają się i gasną
+    rg=np.random.default_rng(101); cut=300+520*(.6*lfo(1,-1.57)+.4*lfo(3,.6))**1.4; x=np.zeros((2,N)); z=np.zeros((2,N))
+    for i,a in enumerate([(40,52,59,64,67,71),(36,55,60,64,67,71),(45,57,60,64,67,72),(47,54,59,62,66,71)]):
+        for j,m in enumerate(a): x+=pila(midi(m),okno(i*16+8+(j-2.5)*.7,15.8,.9)*(.95 if j==0 else .36),cut)
+        for j,m in enumerate(a[2:]): z+=glos(midi(m+12),3,1.9,okno(i*16+9+j*2.4,5.5,1.6)*(.7+.3*lfo(9+j,j)),.7)
+    zapis('10-zacmienie-slonca',pogl(norm(x,.3)+norm(z,.045)+np.array([szum(150,600)*.012*lfo(2),szum(150,600)*.012*lfo(2,1.5)]),8,.62,4800),-24.5)
+if '11' in ktore:   # Lot komety: łagodny puls akordów, nad nim powolna melodia z długim, świetlistym warkoczem
+    rg=np.random.default_rng(111); cut=460+760*(.55*lfo(2,-.9)+.45*lfo(4,1.2))**1.3; x=np.zeros((2,N)); z=np.zeros((2,N)); puls=.72+.28*lfo(32,-1.57)**1.5
+    for i,a in enumerate([(41,53,60,64,67),(36,55,60,62,67),(38,57,60,65,69),(34,58,62,65,69)]):
+        for j,m in enumerate(a): x+=pila(midi(m),okno(i*16+8+(j-2)*.8,15.4,.9)*(.72 if j==0 else .4*puls),cut)
+    for cz,m,g in ((1,76,.9),(4,79,.8),(7,84,.75),(12,81,.6),(17,79,.85),(20,76,.7),(23,74,.75),(28,72,.6),(33,77,.85),(36,81,.8),(39,84,.7),(44,79,.6),(49,77,.8),(52,74,.75),(55,81,.65),(60,79,.5)):
+        p=.5+.3*np.sin(cz*.7); nuta(z,cz,m,g,p,2.6,.09,((2.0,.18,.6),))
+        for e in range(1,6): nuta(z,cz+e*.5,m,g*.5*.66**e,.5+(.38 if e%2 else -.38),1.3,.06,())
+    zapis('11-lot-komety',pogl(norm(x,.28)+norm(z,.115),7,.55,5000),-24.5)
+if '12' in ktore:   # Wschód planety: smyczkowa plama, która jaśnieje przez całą pętlę i znów łagodnie przygasa, z szumem oceanu
+    rg=np.random.default_rng(121); jas=lfo(1,-1.57); cut=420+1250*jas**1.6; x=np.zeros((2,N)); z=np.zeros((2,N))
+    for i,a in enumerate([(38,57,62,66,69),(43,55,62,67,71),(45,57,64,69,73),(42,57,61,66,69)]):
+        for j,m in enumerate(a):
+            am=okno(i*16+8+(j-2)*.9,15.6,.9); x+=pila(midi(m),am*(.75 if j==0 else .4)*(1+.05*np.sin(2*np.pi*q(4.9+.2*j)*t+j)),cut,.075,10)
+            if j>1: z+=glos(midi(m+12),4,1.8,am*(.15+.85*jas**2)*(.8+.2*lfo(5+j,j)),.6)
+    fale=np.array([szum(250,1500)*(.15+.85*lfo(8,-1.2)**2.2),szum(250,1500)*(.15+.85*lfo(8,-.5)**2.2)])
+    zapis('12-wschod-planety',pogl(norm(x,.28)+norm(z,.06)+fale*.022,7.5,.58,5200),-24.5)

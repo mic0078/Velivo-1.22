@@ -7,21 +7,23 @@ using System.Threading;
 
 namespace VelivoOrbit
 {
-    // 🎧 spokojny podkład w pętli (właściciel 2026-12-23, trzy kolejne 2026-12-24): dziewięć własnych ambientów, dwa z fortepianem, albo plik użytkownika. Sam cichnie, gdy gra inny program, i wraca po chwili ciszy.
+    // 🎧 spokojny podkład w pętli (właściciel 2026-12-23, trzy kolejne 2026-12-24): dwanaście własnych ambientów, dwa z fortepianem, albo plik użytkownika. Sam cichnie, gdy gra inny program, i wraca po chwili ciszy.
     // Jeden wątek, tylko gdy podkład jest włączony; w ciszy nie trzyma urządzenia
     static class Podklad
     {
-        internal const int Bez = 0, Synth = 6, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny", "Nieważkość", "Daleki chór", "Światło gwiazd" };
-        internal static readonly int[] Nasze = { 1, 2, 3, 4, 5, 6, 8, 9, 10 };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym plikiem
+        internal const int Bez = 0, Synth = 6, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
+        internal static readonly int[] Nasze = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13 };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym plikiem
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
-        static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth", null, "niewazkosc", "chor", "swiatlo" };
+        static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth", null, "niewazkosc", "chor", "swiatlo", "zacmienie", "kometa", "wschod" };
+        // nasze dźwięki kręgów grają nutami D E F# A H: pasują do utworów w D, A, H i G, a przy utworach w C, a i F schodzą o cały ton (właściciel 2026-12-24: mają współpracować niezależnie od tego, co się ustawi). Sprawdza to dokumentacja/podklad-orbit/zgodnosc.py
+        static readonly int[] _tony = { 0, 0, 0, 0, 0, -2, -2, 0, 0, -2, 0, 0, -2, 0 };
         static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany, zatrzymany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
         internal static double MinutOd = 8, MinutDo = 16;   // losowo: tyle gra jeden, zanim powoli ustąpi następnemu
         internal static volatile int Zmian; internal static volatile int Buforow;   // ile oddano do karty - do sprawdzenia, że naprawdę gra
 
         internal static void Ustaw(int k, string p, int glos, bool losuj, Action<string> naBlad)
         {
-            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; zmiana++; }
+            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; Dzwiek.Ton = _tony[k]; zmiana++; }
             if (k != Bez) lock (_kl) if (watek == null) (watek = new Thread(Praca) { IsBackground = true, Name = "Velivo-podklad", Priority = ThreadPriority.AboveNormal }).Start(); _budz.Set();
         }
         internal static void Zablokowany(bool tak) { zablokowany = tak; _budz.Set(); }
@@ -41,7 +43,7 @@ namespace VelivoOrbit
         static double Wyrownaj(IZrodlo s) { var b = new short[s.Hz * 2]; double e = 0; long n = 0; for (int i = 0; i < 20; i++) { int r = s.Czytaj(b); if (r == 0) break; for (int j = 0; j < r; j++) e += (double)b[j] * b[j]; n += r; } s.Poczatek(); if (n == 0) throw new InvalidDataException("pusty dźwięk"); double rms = Math.Sqrt(e / n) / 32768; return rms < 1e-5 ? 1 : Math.Min(1, 0.07 / rms); }
         static void Graj(IZrodlo s, int z, double poziom, int nr)
         {
-            int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; IZrodlo nast = null; double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
+            int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; bool tonNast = false; IZrodlo nast = null; double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
             while (zmiana == z)
             {
                 if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany || zatrzymany) { _budz.WaitOne(1000); continue; }
@@ -50,10 +52,10 @@ namespace VelivoOrbit
                         bool koniec = zmiana != z || zablokowany || zatrzymany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno) * poziom; if (koniec && g < 0.0005) break;
                         Pelny(s, b);
                         // losowo: następny narasta, gdy poprzedni cichnie; razem mają stałą głośność
-                        if (nr != Wlasny && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = nr; while (n == nr) n = Nasze[los.Next(Nasze.Length)]; nr = n; nast = new Nasz(_zasoby[n]); zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
+                        if (nr != Wlasny && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = nr; while (n == nr) n = Nasze[los.Next(Nasze.Length)]; nr = n; nast = new Nasz(_zasoby[n]); tonNast = true; zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
                         if (nast != null)
                         {
-                            Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); double c = Math.Cos(zakl * Math.PI / 2), d = Math.Sin(zakl * Math.PI / 2); b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s = nast; nast = null; doZmiany = Ile(); }
+                            Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); double c = Math.Cos(zakl * Math.PI / 2), d = Math.Sin(zakl * Math.PI / 2); if (tonNast && zakl >= 0.5) { tonNast = false; if (zmiana == z) Dzwiek.Ton = _tony[nr]; } b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s = nast; nast = null; doZmiany = Ile(); }
                         }
                         double tempo = 1 / (s.Hz * (koniec ? 0.35 : 1.6)); for (int i = 0; i < b.Length; i += 2) { g += (cel - g) * tempo; b[i] = (short)Math.Round(b[i] * g); b[i + 1] = (short)Math.Round(b[i + 1] * g); } if (!w.Oddaj(b)) { _budz.WaitOne(2000); break; } Buforow++;
                     }

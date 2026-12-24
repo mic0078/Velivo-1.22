@@ -24,6 +24,14 @@ namespace VelivoOrbit
         Action<bool> Skutek(string ok, string strona) => t => Dispatcher.BeginInvoke(new Action(() => { if (t) { Powiedz(ok); if (w.T == Typ.Reka) CzytajReke(); } else { Powiedz(Tr("Windows nie pozwolił zmienić tego stąd")); Strona(strona); } }));
         void Strona(string s) { var c = PanelWindows.Polecenie(s); Puszczaj(c.co, Tr("Panel sterowania"), false, c.arg); }
 
+        // Wi-Fi i Bluetooth z „Pod ręką” i z szybkich przycisków; stan < 0 = nie ma takiego urządzenia, więc jego strona
+        void PrzelaczRadio(bool wifi, int stan)
+        {
+            if (stan < 0) { Strona(wifi ? "network-status" : "bluetooth"); return; }
+            if (wifi) { if (stan == 0) Sterowanie.WiFi(true, Skutek(Tr("Wi-Fi włączone"), "network-wifi")); else Pytanie(Tr("Wyłączyć Wi-Fi? Komputer może stracić internet."), Tr("Wyłącz"), () => Sterowanie.WiFi(false, Skutek(Tr("Wi-Fi wyłączone"), "network-wifi"))); }
+            else if (stan == 0) Sterowanie.Bluetooth(true, Skutek(Tr("Bluetooth włączony"), "bluetooth")); else Pytanie(Tr("Wyłączyć Bluetooth? Rozłączy się mysz, klawiatura i słuchawki, które go używają."), Tr("Wyłącz"), () => Sterowanie.Bluetooth(false, Skutek(Tr("Bluetooth wyłączony"), "bluetooth")));
+        }
+
         void RysujReke(double W, double H)
         {
             bool nowe = rekaDla != w; if (nowe) { rekaDla = w; reka = new Sterowanie.Stan(); CzytajReke(); }
@@ -38,8 +46,8 @@ namespace VelivoOrbit
             Point naL = szeroko ? new Point(l.X, n / 2 + 4) : new Point(n / 2 + 8, n / 2 + 8), naP = szeroko ? new Point(p.X, n / 2 + 4) : new Point(W - n / 2 - 8, n / 2 + 8);
             bool doProg = rekaWraca != IntPtr.Zero && przestrzen != null && przestrzen.Ostatni == rekaWraca; var po = Dodaj(n, naL, true, () => { if (doProg) { var h = rekaWraca; DoSrodka(); Win.Pokaz(h); przestrzen.Pokaz(h); } else DoSrodka(); }).Sam(doProg ? Tr("Wróć do programu") : Tr("Początek"), Math.Max(12, n * 0.15)); poczatek = po; Dodaj(n, naP, false, () => { if (droga.Count > 0 && droga.Peek().T == Typ.Ustawienia) Wstecz(); else Ustawienia(naP); }).Sam(Tr("Więcej ustawień"), Math.Max(12, n * 0.15));
             var r = new List<(string t, string s, string z, uint b, bool jest, Action a)>(); string Wl(int v) => v < 0 ? Tr(reka.Gotowy ? "brak" : "…") : Tr(v == 1 ? "włączone" : "wyłączone");
-            r.Add(("Wi-Fi", Wl(reka.WiFi), PanelWindows.T("Internet i sieć").Znak, Ziel, reka.WiFi == 1, () => { if (!reka.Gotowy) return; if (reka.WiFi < 0) { Strona("network-status"); return; } bool tak = reka.WiFi == 0; if (tak) Sterowanie.WiFi(true, Skutek(Tr("Wi-Fi włączone"), "network-wifi")); else Pytanie(Tr("Wyłączyć Wi-Fi? Komputer może stracić internet."), Tr("Wyłącz"), () => Sterowanie.WiFi(false, Skutek(Tr("Wi-Fi wyłączone"), "network-wifi"))); }));
-            r.Add(("Bluetooth", Wl(reka.Bluetooth), PanelWindows.Bt, Nieb, reka.Bluetooth == 1, () => { if (!reka.Gotowy) return; if (reka.Bluetooth < 0) { Strona("bluetooth"); return; } bool tak = reka.Bluetooth == 0; if (tak) Sterowanie.Bluetooth(true, Skutek(Tr("Bluetooth włączony"), "bluetooth")); else Pytanie(Tr("Wyłączyć Bluetooth? Rozłączy się mysz, klawiatura i słuchawki, które go używają."), Tr("Wyłącz"), () => Sterowanie.Bluetooth(false, Skutek(Tr("Bluetooth wyłączony"), "bluetooth"))); }));
+            r.Add(("Wi-Fi", Wl(reka.WiFi), PanelWindows.T("Internet i sieć").Znak, Ziel, reka.WiFi == 1, () => { if (reka.Gotowy) PrzelaczRadio(true, reka.WiFi); }));
+            r.Add(("Bluetooth", Wl(reka.Bluetooth), PanelWindows.Bt, Nieb, reka.Bluetooth == 1, () => { if (reka.Gotowy) PrzelaczRadio(false, reka.Bluetooth); }));
             r.Add((Tr("Dźwięk słychać w"), reka.Wyjscie == "" ? Tr(reka.Gotowy ? "brak" : "…") : reka.Wyjscie, PanelWindows.Sluchawki, Pom, reka.Wyjscie != "", () => { if (reka.Wyjscia.Count == 0) { Strona("sound"); return; } Wybierz(Tr("Gdzie ma być słychać?"), reka.Wyjscia.FindIndex(x => x.nazwa == reka.Wyjscie), reka.Wyjscia.Select(x => (x.nazwa, (Action)(() => Sterowanie.Wyjscie(x.id, Skutek(Tr("Dźwięk słychać teraz w: ") + x.nazwa, "sound"))))).ToList(), reka.Wyjscia.Select(x => new[] { "słuchaw", "headph", "headset", "buds" }.Any(q => x.nazwa.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ? "o-sluchawki" : "o-glos").ToArray()); }));
             r.Add((Tr("Nocne światło"), Tr("ustaw"), PanelWindows.Noc, Fiol, false, () => Strona("nightlight")));
             r.Add((Tr("Drukarka"), reka.Drukarka == "" ? Tr(reka.Gotowy ? "brak" : "…") : reka.Drukarka, PanelWindows.T("Urządzenia").Znak, Zol, reka.Drukarka != "", () => Strona("printers")));

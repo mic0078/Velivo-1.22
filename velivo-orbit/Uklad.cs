@@ -33,8 +33,10 @@ namespace VelivoOrbit
         public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
         public bool PodkladStoi { get; set; }   // muzyka zatrzymana jednym kliknięciem; wybór dźwięku zostaje
         public bool RuchStoi { get; set; }   // wszystkie ruchy Kosmosu zatrzymane jednym kliknięciem; wybrane efekty zostają
+        public bool StartWTle { get; set; }   // start z Windows: false = od razu Orbit, true = pulpit Windows z kulą, Orbit gotowy w tle
         public double? KulaX { get; set; }   // gdzie na pulpicie Windows stoi kula powrotu; puste = prawy dolny róg
         public double? KulaY { get; set; }
+        public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
         public bool RogiWszedzie { get; set; } = true;   // małe okna w rogach także na planetach i nad innymi programami (właściciel 2026-12-25)
         public bool Pad { get; set; }   // kontroler do gier steruje Orbitem - tylko na wyraźne życzenie
         public bool PadPowrot { get; set; } = true;   // przytrzymane Widok i Menu wracają z programu

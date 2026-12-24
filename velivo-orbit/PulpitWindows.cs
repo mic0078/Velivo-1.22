@@ -20,14 +20,17 @@ namespace VelivoOrbit
         {
             if (naPulpicieW) return; naPulpicieW = true; ZamknijNakladke(); UstawOknaRogow(); Dzwiek.Graj("powrot"); Wylacz(); Ikonki.Pokaz(); Przestrzen.PasekOddaj();
             zwinieteNaPulpit.Clear(); foreach (var h in Win.Otwarte().Where(h => !Win.Zwiniete(h))) { zwinieteNaPulpit.Add(h); Win.Zwin(h); }
-            WindowState = WindowState.Minimized; kulaPowrotu = new KulaPowrotu(this, DoKregow); kulaPowrotu.Show();
+            WindowState = WindowState.Minimized; PokazKule();
         }
+        void PokazKule() { kulaPowrotu = new KulaPowrotu(this, DoKregow); kulaPowrotu.Show(); }
+        // start z Windows w tle (właściciel 2026-12-25): od razu stan „Pulpit Windows” - rzeczy wczytane, Orbit gotowy pod kulą. Podkład i to, co ostatnio, czekają na pierwsze wejście
+        bool startWTle; internal void RuszWTle() { startWTle = naPulpicieW = true; ShowActivated = false; WindowState = WindowState.Minimized; }
         // programy zwinięte przy wejściu na pulpit stają tak jak przedtem; zwinięte wcześniej przez użytkownika zostają zwinięte
         void ZPulpituWindows()
         {
-            if (!naPulpicieW) return; naPulpicieW = false; kulaPowrotu?.Close(); kulaPowrotu = null; if (zamyka) return;
+            if (!naPulpicieW) return; naPulpicieW = false; kulaPowrotu?.Close(); kulaPowrotu = null; if (zamyka) return; bool pierwszy = startWTle; startWTle = false; if (pierwszy) { WindowState = WindowState.Maximized; if (U.Podklad != Podklad.Bez) WlaczPodklad(); }
             foreach (var h in Enumerable.Reverse(zwinieteNaPulpit)) if (Win.Zwiniete(h)) Win.Rozwin(h); zwinieteNaPulpit.Clear(); Ikonki.Ukryj(); rogiCzekaj = DateTime.Now.AddSeconds(3); if (!U.ZwykleOkna) Wlacz(); Dispatcher.BeginInvoke(new Action(DoKregow), DispatcherPriority.Background);
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) }; t.Tick += (s, e) => { t.Stop(); if (!naPulpicieW && !zamyka && przestrzen?.Biezacy == IntPtr.Zero) DoKregow(); }; t.Start();   // rozwijane programy potrafią wejść nad Kosmos
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) }; t.Tick += (s, e) => { t.Stop(); if (!naPulpicieW && !zamyka && przestrzen?.Biezacy == IntPtr.Zero) DoKregow(); if (!pierwszy || naPulpicieW || zamyka) return; if (U.Powrot == 1) PokazOstatnio(); if (U.Powrot == 2) OtworzOstatnio(); }; t.Start();   // rozwijane programy potrafią wejść nad Kosmos
         }
     }
 

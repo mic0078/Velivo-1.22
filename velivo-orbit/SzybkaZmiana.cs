@@ -1,17 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using static Velivo.Jezyk;
 
 namespace VelivoOrbit
 {
-    // ⏭ poprzedni i następny dźwięk w tle oraz następne tło jednym kliknięciem (właściciel 2026-12-24): prawy górny róg Kosmosu, pod przyciskami. Gdy planety zajmują to miejsce (małe okno), rząd się chowa - to samo jest w Ustawieniach
+    // ⚡ szybkie przyciski (właściciel 2026-12-25: „zrobić z tych przycisków jeden, ale rozwijany” i własne): jedna kula na środku u góry, po najechaniu rozwija rząd pod sobą. Kosmos zostaje widoczny, więc skutek widać od razu.
+    // Na start: poprzedni dźwięk, muzyka, następny dźwięk, animacje, następne tło. Dodać można gotowe czynności, każde ustawienie Orbita, program, plik i folder; wszystko da się przestawić i usunąć
     sealed partial class Okno
     {
-        readonly StackPanel szybka = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 14, 20, 0), Visibility = Visibility.Collapsed };
-        const double SzybkaD = 54; const string Pauza = "M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z", Graj = "M7,5 L18,12 L7,19 Z", Poprz = "M17,5 L9,12 L17,19 Z M6,5 H8 V19 H6 Z", Nast = "M7,5 L15,12 L7,19 Z M16,5 H18 V19 H16 Z";
+        const string Pauza = "M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z", Graj = "M7,5 L18,12 L7,19 Z", Poprz = "M17,5 L9,12 L17,19 Z M6,5 H8 V19 H6 Z", Nast = "M7,5 L15,12 L7,19 Z M16,5 H18 V19 H16 Z";
 
         static int Kolejny(int teraz, int ile, int o) => ((teraz + o) % ile + ile) % ile;
         // muzyka: 1-6 nasze, 7 własny plik, gdy jest; z wyłączonej strzałka włącza pierwszy albo ostatni
@@ -22,15 +25,137 @@ namespace VelivoOrbit
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
         void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.Synth; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
         void ZatrzymajRuch(bool stoj) { U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
+        // ---------- przycisk i rząd ----------
+        Kolo szybki; readonly Border szybkiRzad = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed }; System.Windows.Threading.DispatcherTimer szybkiZ; int szybkiPoza, szybkiNad; bool szybkiUklada;
+        const double SzybkiD = 46, SzybkaD = 56, SzybkaW = 94; internal const int NajwiecejSzybkich = 16; internal const string ZnakBlysk = "M13,3 L5,14 H11 L10,21 L18,10 H12 Z";
+        internal static readonly string[] SzybkieNaStart = { "poprz", "muzyka", "nast", "ruch", "tlo" };
+        internal List<string> Szybkie => U.Szybkie ?? (U.Szybkie = SzybkieNaStart.ToList());
+
+        // gotowe czynności: krótka nazwa mówi, co zrobi kliknięcie
+        internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut" };
+        (string nazwa, ImageSource obraz, Action a)? Szybki(string id)
+        {
+            bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
+            switch (id)
+            {
+                case "poprz": return (Tr("Poprzedni dźwięk"), PanelWindows.Obraz(Poprz, Fiol), () => InnyDzwiek(-1));
+                case "nast": return (Tr("Następny dźwięk"), PanelWindows.Obraz(Nast, Fiol), () => InnyDzwiek(1));
+                case "muzyka": return (Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), () => ZatrzymajMuzyke(gra));
+                case "ruch": return (Tr(U.RuchStoi ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(U.RuchStoi ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!U.RuchStoi));
+                case "tlo": int t = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne && !TloKosmosu.Wczytaj(U.TloPlik)) { U.Tlo = 0; t = 0; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
+                case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
+                case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));
+                case "wifi": return ("Wi-Fi", PanelWindows.Obraz(PanelWindows.T("Internet i sieć").Znak, Ziel), () => Radio(true));
+                case "bt": return ("Bluetooth", PanelWindows.Obraz(PanelWindows.Bt, Nieb), () => Radio(false));
+                case "minutnik": return (Tr("Minutnik"), Kolo.Rysunek("z-minutnik"), () => Zegar(ZMinutnik));
+                case "noc": return (Tr("Nocne światło"), PanelWindows.Obraz(PanelWindows.Noc, Zol), () => Strona("nightlight"));
+                case "pulpit": return (Tr("Pulpit Windows"), Kolo.Rysunek("pulpit-w"), PokazPulpitWindows);
+                case "reka": return (Tr("Pod ręką"), PanelWindows.Obraz(PanelWindows.T("Dźwięk")), () => PodReka(IntPtr.Zero));
+                case "historia": return (Tr("Ostatnie miejsca"), Kolo.Rysunek("u-ostatnio"), OstatnieMiejsca);
+                case "zrzut": return (Tr("Zrzut ekranu"), PanelWindows.Obraz("M4,8 V4 H8 M16,4 H20 V8 M20,16 V20 H16 M8,20 H4 V16 M9,12 H15 M12,9 V15", Nieb), () => Puszczaj("ms-screenclip:", Tr("Zrzut ekranu"), false));
+            }
+            if (id.StartsWith("u:", StringComparison.Ordinal)) { var p = WszystkieUstawienia().FirstOrDefault(x => KluczUstawienia(x) == id); if (p != null) return (p.T, p.Obraz, () => p.A(Srodek())); }
+            if (id.StartsWith("r:", StringComparison.Ordinal)) { var r = Wszystko.FirstOrDefault(x => x.Id == id.Substring(2)); if (r != null) return (Krotka(r.Nazwa).Split('\n')[0], r.Ikona, () => Otworz(r, Srodek())); }
+            return null;   // program odinstalowany, plik usunięty: przycisk się nie pokazuje, ale wraca razem z nimi
+        }
+        // nazwa ustawienia bez bieżącej wartości („Małe planety: bardzo powoli” to dalej „Małe planety”)
+        static string KluczUstawienia(Punkt p) { int i = p.T.IndexOf(": ", StringComparison.Ordinal); return "u:" + (i > 0 ? p.T.Substring(0, i) : p.T); }
+        // stan prosto z Windows, dalej tak samo jak w „Pod ręką”
+        void Radio(bool wifi) => Sterowanie.Czytaj(s => Dispatcher.BeginInvoke(new Action(() => PrzelaczRadio(wifi, wifi ? s.WiFi : s.Bluetooth))));
+
+        void SzybkiDoOkna(Grid g)
+        {
+            szybki = new Kolo(SzybkiD, Kolo.TloProgram, Kolo.Linia) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; szybki.Sama(PanelWindows.Obraz(ZnakBlysk, Ziel), Tr("Szybkie przyciski"), SzybkiD * 0.56); g.Children.Add(szybki); Z(szybkiRzad, Border.BackgroundProperty, "TloDymka"); Z(szybkiRzad, Border.BorderBrushProperty, "Mieta"); Grid.SetRowSpan(szybkiRzad, 3); Grid.SetRowSpan(meteory, 3); g.Children.Add(szybkiRzad); g.Children.Add(meteory);
+            szybkiZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) }; szybkiZ.Tick += Dziennik.Pewnie(PilnujSzybkich); szybki.MouseEnter += (s, e) => { szybkiNad = 0; szybkiZ.Start(); }; szybki.Click += (s, e) => { if (SzybkieWidac && szybkiNad < 0) ZwinSzybkie(); else { RozwinSzybkie(); szybkiNad = -1; if (padUzyty || Keyboard.PrimaryDevice.IsKeyDown(Key.Enter) || Keyboard.PrimaryDevice.IsKeyDown(Key.Space)) ((WrapPanel)szybkiRzad.Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<Kolo>()).FirstOrDefault()?.Focus(); } };
+        }
+        bool szybkieOtwarte; bool SzybkieWidac => szybkieOtwarte;
+        // rozwija po chwili nad kulą, zwija po zjechaniu; kontrolerem i klawiaturą zostaje, dopóki się po nim chodzi, a pod menu czeka na wybór
+        void PilnujSzybkich()
+        {
+            if (!SzybkieWidac) { if (!szybki.IsMouseOver) { szybkiZ.Stop(); return; } if (nakladka.Visibility != Visibility.Visible && szybkiNad >= 0 && ++szybkiNad >= 2) RozwinSzybkie(); return; }
+            bool nad = szybki.IsMouseOver || szybkiRzad.IsMouseOver || nakladka.Visibility == Visibility.Visible || (padUzyty || InputManager.Current.MostRecentInputDevice is KeyboardDevice) && (szybkiRzad.IsKeyboardFocusWithin || szybki.IsKeyboardFocused); if (nad) szybkiPoza = 0; else if (++szybkiPoza > 6) ZwinSzybkie();
+        }
+        void RozwinSzybkie()
+        {
+            szybkiPoza = 0; bool byl = szybkieOtwarte; szybkieOtwarte = true; szybkiRzad.Visibility = Visibility.Visible; szybkiRzad.IsHitTestVisible = true; RysujSzybkie(); szybkiZ.Start(); if (!byl) { Dzwiek.Graj("menu"); Meteoryty(true); } UstawMiniatury();
+        }
+        void ZwinSzybkie() { if (!szybkieOtwarte) return; szybkieOtwarte = false; szybkiUklada = false; szybkiNad = 0; szybkiZ.Stop(); szybkiRzad.IsHitTestVisible = false; Meteoryty(false); }
+
+        // ☄ przyciski wylatują z błyskawicy jak meteoryty: po łuku, ze świetlistym ogonem, jeden po drugim; przy zwijaniu wracają. Zawsze, także przy wyłączonych animacjach (życzenie właściciela 2026-12-25)
+        readonly Canvas meteory = new Canvas { IsHitTestVisible = false }; int meteoryNr; bool leca, poLocie;   // w trakcie lotu rząd nie jest rysowany od nowa (przyciski stanęłyby od razu na miejscu), dopiero po nim
+        static readonly Brush[] _ogon = { Zar(0xFFFFF3C4), Zar(0xFFFFB45E), Zar(0xFFFF7A5C) };
+        static Brush Zar(uint k) { var c = Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k); var b = new RadialGradientBrush { GradientStops = { new GradientStop(c, 0), new GradientStop(Color.FromArgb(150, c.R, c.G, c.B), 0.45), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1) } }; b.Freeze(); return b; }
+        void Meteoryty(bool wylot)
+        {
+            int nr = ++meteoryNr; leca = poLocie = false; meteory.Children.Clear(); if (!(szybkiRzad.Child is WrapPanel wr)) { if (!wylot) szybkiRzad.Visibility = Visibility.Collapsed; return; } var g = (Grid)szybki.Parent; szybkiRzad.UpdateLayout(); var skad = szybki.TranslatePoint(new Point(SzybkiD / 2, SzybkiD / 2), g); var l = wr.Children.OfType<Panel>().ToList(); leca = wylot && l.Count > 0; double lot = wylot ? 460 : 240, co = wylot ? 38 : 14;
+            szybkiRzad.BeginAnimation(OpacityProperty, new DoubleAnimation(wylot ? 0 : 1, wylot ? 1 : 0, TimeSpan.FromMilliseconds(wylot ? 180 : lot + 60)));
+            for (int i = 0; i < l.Count; i++)
+            {
+                var p = l[i]; var cel = p.TranslatePoint(new Point(SzybkaW / 2, SzybkaD / 2), g); var d = skad - cel; var za = TimeSpan.FromMilliseconds(i * co); var ile = TimeSpan.FromMilliseconds(lot);
+                var t = new TranslateTransform(); var s = new ScaleTransform(1, 1, SzybkaW / 2, SzybkaD / 2); p.RenderTransform = new TransformGroup { Children = { s, t } };
+                // w bok od razu, w dół z rozpędem - razem daje łuk
+                DoubleAnimation A(double od, double dokad, EasingFunctionBase e) => new DoubleAnimation(wylot ? od : dokad, wylot ? dokad : od, ile) { BeginTime = za, EasingFunction = e, FillBehavior = wylot ? FillBehavior.Stop : FillBehavior.HoldEnd };
+                var bok = new SineEase { EasingMode = EasingMode.EaseOut }; var dol = new BackEase { EasingMode = wylot ? EasingMode.EaseOut : EasingMode.EaseIn, Amplitude = 0.45 }; if (wylot) { t.X = d.X; t.Y = d.Y; s.ScaleX = s.ScaleY = 0.15; p.Opacity = 0; }
+                var ax = A(d.X, 0, bok); if (wylot) ax.Completed += (q, e) => { if (nr != meteoryNr) return; t.X = t.Y = 0; s.ScaleX = s.ScaleY = 1; p.Opacity = 1; p.RenderTransform = null; }; else if (i == l.Count - 1) ax.Completed += (q, e) => { if (nr != meteoryNr || szybkieOtwarte) return; szybkiRzad.Visibility = Visibility.Collapsed; szybkiRzad.Child = null; UstawMiniatury(); };
+                t.BeginAnimation(TranslateTransform.XProperty, ax); t.BeginAnimation(TranslateTransform.YProperty, A(d.Y, 0, dol)); var sk = A(0.15, 1, bok); s.BeginAnimation(ScaleTransform.ScaleXProperty, sk); s.BeginAnimation(ScaleTransform.ScaleYProperty, sk); if (wylot) p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { BeginTime = za });
+                if (!wylot) continue;
+                for (int k = 0; k < 6; k++)
+                {
+                    double w1 = 30 - 4 * k; var tt = new TranslateTransform(d.X, d.Y); var e1 = new System.Windows.Shapes.Ellipse { Width = w1, Height = w1, Fill = _ogon[k / 2], Opacity = 0, RenderTransform = tt }; Canvas.SetLeft(e1, cel.X - w1 / 2); Canvas.SetTop(e1, cel.Y - w1 / 2); meteory.Children.Add(e1); var pz = za + TimeSpan.FromMilliseconds(22 * (k + 1));
+                    tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(d.X, 0, ile) { BeginTime = pz, EasingFunction = bok }); tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(d.Y, 0, ile) { BeginTime = pz, EasingFunction = dol });
+                    var gasnie = new DoubleAnimationUsingKeyFrames { BeginTime = pz }; gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0.95 - 0.12 * k, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(40)))); gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0.7 - 0.1 * k, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(lot * 0.6)))); gasnie.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(ile)));
+                    if (i == l.Count - 1 && k == 5) gasnie.Completed += (q, e) => { if (nr != meteoryNr) return; meteory.Children.Clear(); leca = false; if (poLocie && SzybkieWidac) RysujSzybkie(); poLocie = false; }; e1.BeginAnimation(OpacityProperty, gasnie);
+                }
+            }
+        }
+
+        // kula na środku u góry; na węższym oknie tuż przed pierwszym przyciskiem z prawej
         void RysujSzybka()
         {
-            szybka.Children.Clear(); if (w.T != Typ.Srodek) { szybka.Visibility = Visibility.Collapsed; return; }
-            void K(ImageSource obraz, double ile, string opis, Action a) { var k = new Kolo(SzybkaD, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(10, 0, 0, 0) }; k.Sama(obraz, opis, SzybkaD * ile); k.ToolTip = Listwa.Dymek(opis); k.Click += (s, e) => a(); szybka.Children.Add(k); }
-            void InnyDzwiek(int o) { UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
-            K(PanelWindows.Obraz(Poprz, Fiol), 0.5, Tr("Poprzedni dźwięk: ") + NazwaDzwieku(DzwiekObok(-1), U.PodkladPlik), () => InnyDzwiek(-1)); bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; K(PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), 0.5, Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), () => ZatrzymajMuzyke(gra)); K(PanelWindows.Obraz(Nast, Fiol), 0.5, Tr("Następny dźwięk: ") + NazwaDzwieku(DzwiekObok(1), U.PodkladPlik), () => InnyDzwiek(1));
-            K(Kolo.Rysunek(U.RuchStoi ? "ruch-graj" : "ruch-stoj"), 0.74, Tr(U.RuchStoi ? "Włącz animacje" : "Zatrzymaj wszystkie animacje"), () => ZatrzymajRuch(!U.RuchStoi));
-            int t = TloObok(); K(Kolo.Rysunek("t-" + t), 0.74, Tr("Następne tło: ") + Tr(TloKosmosu.Nazwy[t]), () => { if (t == TloKosmosu.Wlasne && !TloKosmosu.Wczytaj(U.TloPlik)) { U.Tlo = 0; t = 0; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
-            var r = new Rect(pole.ActualWidth - szybka.Margin.Right - 5 * (SzybkaD + 10), szybka.Margin.Top, 5 * (SzybkaD + 10), SzybkaD); szybka.Visibility = pole.Children.OfType<Kolo>().Any(k => { double dx = k.Srodek.X - Math.Max(r.Left, Math.Min(r.Right, k.Srodek.X)), dy = k.Srodek.Y - Math.Max(r.Top, Math.Min(r.Bottom, k.Srodek.Y)); return dx * dx + dy * dy < (k.D / 2 + 8) * (k.D / 2 + 8); }) ? Visibility.Collapsed : Visibility.Visible;
+            if (szybki == null) return; var g = (Grid)szybki.Parent; double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X);
+            double x = Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, lewo - SzybkiD - 12)); szybki.Margin = new Thickness(x, 13, 0, 0); stanOslona.MaxWidth = Math.Max(0, x - 30); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
+        }
+        void RysujSzybkie()
+        {
+            var g = (Grid)szybki.Parent; var wr = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center }; int bylo = szybkiRzad.IsKeyboardFocusWithin && szybkiRzad.Child is WrapPanel st ? st.Children.OfType<Panel>().ToList().FindIndex(p => p.IsKeyboardFocusWithin) : -1;
+            Kolo K(string nazwa, ImageSource obraz, Action a, bool zmiana = false)
+            {
+                var s = new StackPanel { Width = SzybkaW, Margin = new Thickness(0, 0, 0, 4) }; var k = new Kolo(SzybkaD, Kolo.TloMenu, zmiana ? Kolo.Mieta : Kolo.Linia, zmiana ? 2.5 : 1) { HorizontalAlignment = HorizontalAlignment.Center }; k.Sama(obraz, nazwa, SzybkaD * 0.6); k.Click += (q, e) => a();
+                var t = Kolo.T(nazwa, 12.5); s.Children.Add(k); s.Children.Add(new Przewijany(t, SzybkaW - 8, 33) { Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center }); wr.Children.Add(s); return k;
+            }
+            foreach (var id in Szybkie.ToList())
+            {
+                if (!(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) continue; string d = id; var k = K(x.Item1, x.Item2, () => { if (szybkiUklada) ZmienSzybki(d); else x.Item3(); }, szybkiUklada); k.MouseRightButtonUp += (s, e) => { e.Handled = true; ZmienSzybki(d); };
+                if (d.StartsWith("r:", StringComparison.Ordinal) && x.Item2 == null) { var r = Wszystko.First(q => q.Id == d.Substring(2)); DajIkone(r, i => k.Obraz(i)); }
+            }
+            K(Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), DodajSzybki); if (Szybkie.Count > 0) K(Tr(szybkiUklada ? "Gotowe" : "Układaj"), PanelWindows.Obraz(szybkiUklada ? "M5,13 L10,18 L19,7" : "M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", szybkiUklada ? Ziel : Zol), () => { szybkiUklada = !szybkiUklada; RysujSzybkie(); if (szybkiUklada) Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); });
+            double naj = Math.Max(3 * SzybkaW, g.ActualWidth - (g.ActualWidth > 1500 && rogi.Count > 0 ? 560 : 60)); int wRzedzie = Math.Min(wr.Children.Count, (int)((naj - 32) / SzybkaW)); wr.Width = wRzedzie * SzybkaW; szybkiRzad.Child = wr; double sz = wr.Width + 31, x0 = szybki.Margin.Left + SzybkiD / 2 - sz / 2; szybkiRzad.Margin = new Thickness(Math.Max(8, Math.Min(g.ActualWidth - sz - 8, x0)), 66, 0, 0);
+            if (bylo >= 0) { szybkiRzad.UpdateLayout(); wr.Children.OfType<Panel>().ElementAtOrDefault(Math.Min(bylo, wr.Children.Count - 1))?.Children.OfType<Kolo>().First().Focus(); }
+        }
+
+        // ---------- dodawanie, przestawianie, usuwanie ----------
+        internal void DodajSzybki(string id) { if (Szybkie.Contains(id)) return; if (Szybkie.Count >= NajwiecejSzybkich) { Powiedz(Tr("Rząd jest pełny. Usuń coś, żeby zrobić miejsce")); return; } Szybkie.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); RozwinSzybkie(); if (Szybki(id) is ValueTuple<string, ImageSource, Action> x) Powiedz(Tr("Szybki przycisk gotowy: ") + x.Item1); }
+        void DodajSzybki()
+        {
+            Krag(Srodek(), Tr("Co dodać do szybkich?"), new List<(string, Action)> { (Tr("Gotowy przycisk"), GotoweSzybkie), (Tr("Ustawienie Orbita"), () => Krag(Srodek(), Tr("Z której grupy?"), _grupyUstawien.Select(g => (Tr(g.nazwa), (Action)(() => UstawienieDoSzybkich(g.id)))).ToList(), true, _grupyUstawien.Select(g => g.rys).ToArray())),
+                (Tr("Program"), () => { ZwinSzybkie(); DodajDo(DoSzybkich); }), (Tr("Plik albo folder"), () => { ZwinSzybkie(); ZDysku(DoSzybkich); }) }, true, "u-jak", "u-wyglad", "programy", "pliki");
+        }
+        const string DoSzybkich = "szybkie";
+        void GotoweSzybkie()
+        {
+            var l = SzybkieGotowe.Where(id => !Szybkie.Contains(id)).ToList(); if (l.Count == 0) { Powiedz(Tr("Wszystkie gotowe przyciski już tu są")); return; }
+            Krag(Srodek(), Tr("Który przycisk?"), l.Select(id => (Szybki(id).Value.nazwa, (Action)(() => DodajSzybki(id)))).ToList(), true, "bez"); int i = 0; foreach (var k in nakladka.Children.OfType<Kolo>().ToList()) { var x = Szybki(l[i++]).Value; k.Tresc(x.obraz, x.nazwa, k.D * 0.48, Math.Max(12, k.D * 0.105), k.D * 0.8); }
+        }
+        void UstawienieDoSzybkich(string grupa)
+        {
+            var l = WszystkieUstawienia().Where(p => p.G == grupa && !Szybkie.Contains(KluczUstawienia(p))).ToList(); if (l.Count == 0) { Powiedz(Tr("Wszystko z tej grupy już tu jest")); return; }
+            Krag(Srodek(), Tr("Które ustawienie?"), l.Select(p => (KluczUstawienia(p).Substring(2), (Action)(() => DodajSzybki(KluczUstawienia(p))))).ToList(), true, "bez"); int i = 0; foreach (var k in nakladka.Children.OfType<Kolo>().ToList()) { var p = l[i++]; k.Tresc(p.Obraz, KluczUstawienia(p).Substring(2), k.D * 0.48, Math.Max(12, k.D * 0.105), k.D * 0.8); }
+        }
+        void ZmienSzybki(string id)
+        {
+            int i = Szybkie.IndexOf(id); if (i < 0 || !(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) return; void Na(int j) { Szybkie.RemoveAt(i); Szybkie.Insert(j, id); Dzwiek.Graj("odlozenie"); Zapisz(); RozwinSzybkie(); }
+            var l = new List<(string, Action)>(); var r = new List<string>(); void P(string t, string rys, Action a) { l.Add((Tr(t), a)); r.Add(rys); } if (i > 0) P("W lewo", "obok-poziom", () => Na(i - 1)); if (i < Szybkie.Count - 1) P("W prawo", "obok-poziom", () => Na(i + 1)); P("Usuń stąd", "o-zdejmij", () => { Szybkie.RemoveAt(i); Zapisz(); RozwinSzybkie(); Powiedz(Tr("Usunięte z szybkich: ") + x.Item1); });
+            if (!Szybkie.SequenceEqual(SzybkieNaStart)) P("Jak na początku", "u-odnowa", () => { U.Szybkie = null; Zapisz(); RozwinSzybkie(); }); Krag(Srodek(), x.Item1, l, true, r.ToArray());
         }
     }
 }

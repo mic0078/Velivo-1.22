@@ -120,6 +120,8 @@ namespace VelivoOrbit
             wynik(s); Proba("jasność", () => s.Jasnosc = CzytajJasnosc()); Proba("Wi-Fi i Bluetooth", () => { s.WiFi = CzytajRadio(false); s.Bluetooth = CzytajRadio(true); }); s.Gotowy = true; wynik(s);
         });
         internal static void Glosnosc(int v) => Zadanie("glos", () => { var g = Glos(); if (g == null) return; var c = Guid.Empty; g.SetMasterVolumeLevelScalar(v / 100f, ref c); if (v > 0) g.SetMute(false, ref c); });
+        // null = nie ma głośników; inaczej stan po zmianie
+        internal static void PrzelaczCisze(Action<bool?> wynik) => Zadanie("cisza", () => { bool? s = null; var g = Glos(); var c = Guid.Empty; if (g != null && g.GetMute(out var byla) == 0 && g.SetMute(!byla, ref c) >= 0) s = !byla; wynik(s); });
         internal static void GlosnoscO(int o, Action<int> wynik) => Zadanie("glosO" + ++_nr, () => { var g = Glos(); if (g == null || g.GetMasterVolumeLevelScalar(out var v) != 0) return; int n = Math.Max(0, Math.Min(100, (int)Math.Round(v * 100) + o)); var c = Guid.Empty; g.SetMasterVolumeLevelScalar(n / 100f, ref c); if (n > 0) g.SetMute(false, ref c); wynik(n); });
         static int _nr;
         internal static void Jasnosc(int v) => Zadanie("jasnosc", () => PiszJasnosc(v));

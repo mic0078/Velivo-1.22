@@ -19,8 +19,8 @@ namespace VelivoOrbit
         // gdzie rysowane są małe okna: Kosmos albo cały ekran (wtedy każde jest osobnym oknem Windows)
         internal sealed class Scena { internal Rect Obszar; internal Func<double> Skala; internal Func<int, Rect> Domyslne; internal Func<Rect> Gdzie; internal Func<Dictionary<int, (Rect r, MaleOkno m)>> Inne; internal Action<Rect> Ustaw; }
 
-        // oba dolne na tej samej wysokości, nad podpisem Velivo Labs (właściciel 2026-12-25)
-        static Rect WRogu(int n, double s, double ks, double W, double H, double bok) { double h = WysokoscM(s, ks); return new Rect(n >= PrawyDolny ? W - s - 8 - bok : 8 + bok, n == LewyGorny || n == PrawyGorny ? 6 : H - h - 24, s, h); }
+        // oba dolne tak samo nisko; to podpis Velivo Labs ustępuje im miejsca (właściciel 2026-12-25)
+        static Rect WRogu(int n, double s, double ks, double W, double H, double bok) { double h = WysokoscM(s, ks); return new Rect(n >= PrawyDolny ? W - s - 8 - bok : 8 + bok, n == LewyGorny || n == PrawyGorny ? 6 : H - h - 8, s, h); }
         Rect ObszarKosmosu() => new Rect(8 + BokKosmosu, 6, Math.Max(0, pole.ActualWidth - 16 - 2 * BokKosmosu), Math.Max(0, pole.ActualHeight - 14));
         internal Dictionary<int, (Rect r, MaleOkno m)> InneOkna(int nr) => oknaRogow.Where(x => x.Key != nr).ToDictionary(x => x.Key, x => (x.Value.Gdzie, x.Value.M));
         MiejsceOkna Moje(int nr) => U.MaleMiejsca.TryGetValue(nr.ToString(), out var m) && m != null && m.Wlasne ? m : null;

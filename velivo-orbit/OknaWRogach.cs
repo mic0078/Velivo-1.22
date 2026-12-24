@@ -111,7 +111,13 @@ namespace VelivoOrbit
             pamiecOkien.TryGetValue(h, out var zdj); var ob = new Border { Margin = new Thickness(BrzegM, 0, BrzegM, BrzegM), Cursor = System.Windows.Input.Cursors.Hand, Background = zdj == null ? Kolo.TloPola : new ImageBrush(zdj) { Stretch = Stretch.UniformToFill }, ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przywrócić")) }; Grid.SetRow(ob, 1); g.Children.Add(ob); m.Obszar = ob; ob.MouseLeftButtonUp += (s, e) => { e.Handled = true; ZRoguNaEkran(nr); };
             m.Rama = new Border { CornerRadius = new CornerRadius(rog), BorderThickness = new Thickness(2), BorderBrush = Oprawa.Obwod, Background = Kolo.TloDymka, Child = g }; m.Pasek = pas; pas.Background = Brushes.Transparent; pas.Cursor = System.Windows.Input.Cursors.SizeAll; pas.ToolTip = Listwa.Dymek(Tr("Przeciągnij, gdzie chcesz. Za brzeg zmienisz wielkość")); return m;
         }
-        void RysujRogi() { if (ruszaMale) return; RysujRogiTeraz(); RysujKokpit(); }
+        void RysujRogi() { if (ruszaMale) return; RysujRogiTeraz(); RysujKokpit(); PodpisObok(); }
+        // podpis w prawym dolnym rogu odsuwa się w lewo, gdy stoi tam małe okno
+        void PodpisObok()
+        {
+            double W = pole.ActualWidth, H = pole.ActualHeight, x = maleOkna.Values.Select(m => new Rect(Canvas.GetLeft(m.Rama), Canvas.GetTop(m.Rama), m.Rama.Width, m.Rama.Height)).Where(r => r.Bottom > H - 26 && r.Right > W - podpis.ActualWidth - 14).Select(r => r.X).DefaultIfEmpty(W).Min();
+            var z = new Thickness(0, 0, W - x + 10, Pasek.Wys + 4); if (podpis.Margin != z) podpis.Margin = z;
+        }
         void RysujRogiTeraz()
         {
             foreach (var m in maleOkna.Values) { m.Obraz?.Koniec(); pole.Children.Remove(m.Rama); } maleOkna.Clear(); if (w.T != Typ.Srodek || zamyka || tarczaZ == null || pole.ActualWidth < 10) return;

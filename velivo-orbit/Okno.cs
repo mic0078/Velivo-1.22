@@ -30,6 +30,7 @@ namespace VelivoOrbit
         readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }, dymekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) }, zmiana = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
         readonly List<FileSystemWatcher> nasluch = new List<FileSystemWatcher>(); TextBlock godzina; Border tarczaSrodka; double srSrodka; IInputElement przedNakladka;
 
+        readonly TextBlock podpis;
         internal Okno(Czytnik c, Uklad u)
         {
             cz = c; U = u; TloKosmosu.Start(u.Tlo, u.TloPlik); Kolo.Wyglad(u.Jasny); Dzwiek.Glosnosc = u.Dzwieki; Title = "Velivo Orbit"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; Z(this, BackgroundProperty, "Tapeta"); FontFamily = Kolo.Czcionka; Z(this, ForegroundProperty, "Napis"); Z(nakladka, Panel.BackgroundProperty, "Zaslona"); Z(stan, TextBlock.ForegroundProperty, "Szary"); Z(dymekT, TextBlock.ForegroundProperty, "Napis"); UseLayoutRounding = true;
@@ -42,7 +43,7 @@ namespace VelivoOrbit
             wynikiR = new Border { Width = 500, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), Padding = new Thickness(10), Margin = new Thickness(20, 0, 20, 8), VerticalAlignment = VerticalAlignment.Bottom, Child = wyniki, Visibility = Visibility.Collapsed }; Z(wynikiR, Border.BackgroundProperty, "TloDymka"); Z(wynikiR, Border.BorderBrushProperty, "Linia"); Grid.SetRow(wynikiR, 1); g.Children.Add(wynikiR);
             SzybkiDoOkna(g); Grid.SetRowSpan(pokaz, 3); g.Children.Add(pokaz); Grid.SetRowSpan(pokazPrzyciski, 3); g.Children.Add(pokazPrzyciski); Grid.SetRowSpan(nakladka, 3); g.Children.Add(nakladka);
             dymekT.MaxWidth = 640; dymek = new Border { CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(1), Padding = new Thickness(22, 10, 22, 11), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(20, 64, 20, 0), Child = dymekT, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; Z(dymek, Border.BackgroundProperty, "TloDymka"); Z(dymek, Border.BorderBrushProperty, "Mieta"); Grid.SetRowSpan(dymek, 3); g.Children.Add(dymek);
-            TloDoOkna(g); Content = g; UstawTlo(); Velivo.VelivoTlo.Podpis(this); Z(((Grid)Content).Children.OfType<TextBlock>().Last(), TextBlock.ForegroundProperty, "Podpis"); ((Grid)Content).Children.OfType<TextBlock>().Last().Margin = new Thickness(0, 0, 10, Pasek.Wys + 4);
+            TloDoOkna(g); Content = g; UstawTlo(); Velivo.VelivoTlo.Podpis(this); podpis = ((Grid)Content).Children.OfType<TextBlock>().Last(); Z(podpis, TextBlock.ForegroundProperty, "Podpis"); podpis.Margin = new Thickness(0, 0, 10, Pasek.Wys + 4);
 
             szukaj.TextChanged += (s, e) => { Szukaj(); if (szukaj.Text.Length > 1) Zrobil(Rada.Napisz); };
             szukaj.PreviewKeyDown += (s, e) => { if (e.Key == Key.Enter && wyniki.Children.Count > 0) { e.Handled = true; ((Button)wyniki.Children[0]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); } else if (e.Key == Key.Down && wyniki.Children.Count > 0) { e.Handled = true; ((Button)wyniki.Children[0]).Focus(); } };

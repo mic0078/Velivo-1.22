@@ -517,6 +517,14 @@ namespace VelivoOrbit
         }
         void Puszczaj(string co, string nazwa, bool admin, string arg = null) { Dzwiek.Graj("program"); Powiedz(Tr("Otwieram: ") + nazwa); Dopilnuj(nazwa); Win.Uruchom(co, admin, p => Dispatcher.BeginInvoke(new Action(() => { if (p == "") dymek.Visibility = Visibility.Collapsed; else if (p != null) Powiedz(Tr("Nie otwarto: ") + nazwa + ". " + p); })), arg); }
         internal void Wylaczanie() => Krag(Srodek(), Tr("Dobranoc, kosmosie"), new List<(string, Action)> { (Tr("Uśpij"), () => Pytanie(Tr("Uśpić komputer?"), Tr("Uśpij"), Win.Uspij)), (Tr("Uruchom ponownie"), () => Zasilanie(Tr("Uruchomić komputer ponownie?"), Tr("Uruchom ponownie"), "shutdown.exe", "/r /t 0")), (Tr("Wyłącz"), () => Zasilanie(Tr("Wyłączyć komputer?"), Tr("Wyłącz"), "shutdown.exe", "/s /t 0")), (Tr("Wyloguj"), () => Zasilanie(Tr("Wylogować?"), Tr("Wyloguj"), "shutdown.exe", "/l")), (Tr("Pulpit Windows"), PokazPulpitWindows) }, true, "uspij", "ponownie", "wylacz", "wyloguj", "pulpit-w");
+        // program uruchomiony jako administrator: Windows wymaga zgody. Zwinięty można też tylko schować - wróci, gdy znowu się go otworzy
+        readonly HashSet<IntPtr> schowane = new HashSet<IntPtr>();
+        internal void ZamknijAdministratora(List<IntPtr> l) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (przestrzen?.Biezacy != IntPtr.Zero) DoKregow(); var n = Win.Tytul(l[0]); var w1 = new List<(string, Action)> { (Tr("Zamknij, Windows zapyta"), () => ThreadPool.QueueUserWorkItem(_ => { string b; try { b = Win.ZamknijZaZgoda(l); } catch (Exception ex) { Dziennik.Blad(ex, "zamykanie za zgodą"); b = ex.Message; } Dispatcher.BeginInvoke(new Action(() => { Powiedz(b ?? Tr("Zamykam: ") + n); PokazZwiniete(false); dolny.Odswiez(); })); })) }; var rys = new List<string> { "bezpieczenstwo" };
+            if (l.All(Win.Zwiniete)) { w1.Add((Tr("Tylko schowaj"), () => { schowane.UnionWith(l); PokazZwiniete(false); dolny.Odswiez(); Powiedz(n + Tr(" działa dalej. Wróci, gdy go otworzysz")); })); rys.Add("u-ukryte"); }
+            Krag(Srodek(), n, w1, true, rys.ToArray()); Powiedz(Tr("Ten program działa jako administrator, więc Windows wymaga zgody"));
+        }));
         void Zasilanie(string pyt, string tak, string co, string arg) => Pytanie(pyt, tak, () => Puszczaj(co, tak, false, arg));
 
         // ---------- menu prawego przycisku ----------
@@ -760,6 +768,7 @@ namespace VelivoOrbit
         {
             // --koniec: instalator prosi o zamknięcie (okna programów wracają na swoje miejsca); --start-wl / --start-wyl: wybór z instalatora
             if (a.Length == 2 && a[0] == "--menu") try { return MenuWindows.Proces(a[1]); } catch (Exception ex) { Dziennik.Blad(ex, "menu Windows"); return 1; }
+            if (a.Length > 1 && a[0] == "--zamknij") return Win.ZamknijTe(a.Skip(1));
             if (a.Contains("--alarmy-usun")) return Budziki.UsunZWindows();
             if (a.Length == 2 && a[0] == "--alarm") { using (var orbit = new Mutex(false, "Velivo.Orbit", out bool sam)) if (!sam) return 0; return Okno.SamAlarm(a[1]); }   // działający Orbit zadzwoni sam
             if (a.Contains("--start-wl")) return Start.Ustaw(true) > 0 ? 0 : 1; if (a.Contains("--start-wyl")) return Start.Ustaw(false);
@@ -767,7 +776,7 @@ namespace VelivoOrbit
             {
                 if (a.Contains("--koniec")) { if (pierwszy) { KursorOrbita.Przywroc(); return 0; } koniec.Set(); try { if (jeden.WaitOne(8000)) jeden.ReleaseMutex(); } catch (AbandonedMutexException) { } return 0; }
                 if (!pierwszy) { if (!a.Contains("--start")) pokaz.Set(); return 0; }
-                var ap = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }; KursorOrbita.Podepnij(); var o = new Okno(new Czytnik(), Uklad.Wczytaj()); KursorOrbita.Wlacz(o.U.Kursor); KursorOrbita.WlaczWWindows(o.U.KursorWindows); KursorOrbita.Zywe = o.Anim && !o.U.RuchStoi; if (a.Contains("--start")) o.ZWindows();
+                var ap = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }; KursorOrbita.Podepnij(); var o = new Okno(new Czytnik(), Uklad.Wczytaj()); Win.Odmowa = o.ZamknijAdministratora; KursorOrbita.Wlacz(o.U.Kursor); KursorOrbita.WlaczWWindows(o.U.KursorWindows); KursorOrbita.Zywe = o.Anim && !o.U.RuchStoi; if (a.Contains("--start")) o.ZWindows();
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => { Dziennik.Blad(e.ExceptionObject as Exception ?? new Exception("?"), "awaria"); try { o.P?.Dispose(); Przestrzen.PasekOddaj(); Ikonki.Pokaz(); KursorOrbita.Przywroc(); } catch (Exception) { } };   // okna programów wracają na miejsca nawet przy awarii
                 ap.DispatcherUnhandledException += (s, e) => { Dziennik.Blad(e.Exception, "okno"); e.Handled = true; o.Powiedz(Tr("Coś się nie udało: ") + e.Exception.Message); }; ap.SessionEnding += (s, e) => { o.KoniecNotowania(); o.ZapiszHistorie(); o.Wylacz(); };
                 var c1 = ThreadPool.RegisterWaitForSingleObject(pokaz, (s, e) => o.Dispatcher.BeginInvoke(new Action(o.DoKregow)), null, -1, false); var c2 = ThreadPool.RegisterWaitForSingleObject(koniec, (s, e) => o.Dispatcher.BeginInvoke(new Action(o.Close)), null, -1, true);

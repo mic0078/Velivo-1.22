@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -22,7 +23,7 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
-        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr r, IntPtr po, string kl, string t);
         internal static IntPtr Nastepne(IntPtr po, string klasa) => FindWindowEx(IntPtr.Zero, po, klasa, null);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool d, uint pid);
@@ -108,7 +109,17 @@ namespace VelivoOrbit
         internal static void PozwolNaWierzch() => AllowSetForegroundWindow(-1);
         // tylko okno, które jest otwarte: schowanego przez sam program nie wolno pokazać za niego (byłoby czarne) - takie otwiera się programem
         internal static void Pokaz(IntPtr h) { if (!IsWindowVisible(h)) return; if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
-        internal static void Zamknij(IEnumerable<IntPtr> l) { Dzwiek.Graj("zamkniecie"); foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }   // jak krzyżyk: program sam pyta o niezapisane
+        // jak krzyżyk: program sam pyta o niezapisane. Okna programu uruchomionego jako administrator Windows nie daje zamknąć zwykłemu programowi - wtedy pyta Okno (właściciel 2026-12-25: Velivo Procesor)
+        internal static void Zamknij(IEnumerable<IntPtr> l) { Dzwiek.Graj("zamkniecie"); var nie = l.Where(h => !Wyslij(h)).ToList(); if (nie.Count > 0) Odmowa?.Invoke(nie); }
+        internal static Action<List<IntPtr>> Odmowa; internal static Func<IntPtr, bool> Wyslij = h => PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero) || Marshal.GetLastWin32Error() != 5;
+        internal static bool Jest(IntPtr h) => IsWindowVisible(h);
+        // osobne uruchomienie Orbita z uprawnieniami (okno zgody Windows) zamyka dokładnie te okna i się kończy; null = zrobione
+        internal static Func<List<IntPtr>, string> ZamknijZaZgoda = l =>
+        {
+            try { using (var p = Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--zamknij " + string.Join(" ", l.Select(h => h.ToInt64()))) { UseShellExecute = true, Verb = "runas" })) return p == null || p.WaitForExit(15000) && p.ExitCode == 0 ? null : Tr("Windows nie pozwolił zamknąć tego programu"); }
+            catch (System.ComponentModel.Win32Exception ex) { if (ex.NativeErrorCode != 1223) Dziennik.Blad(ex, "zamykanie za zgodą"); return Tr(ex.NativeErrorCode == 1223 ? "Bez zgody program zostaje otwarty" : "Windows nie pozwolił zamknąć tego programu"); }
+        };
+        internal static int ZamknijTe(IEnumerable<string> l) { int k = 0; foreach (var s in l) if (!long.TryParse(s, out var n) || !Wyslij(new IntPtr(n))) k = 1; return k; }
 
         // uruchamia Windows (osobny wątek: skrót do wyłączonego dysku sieciowego nie zatrzymuje kręgów); wynik: null = dobrze, "" = użytkownik zrezygnował, inaczej powód
         internal static void Uruchom(string co, bool admin, Action<string> wynik, string arg = null)

@@ -782,6 +782,12 @@ namespace Velivo
             { "Pulpit Windows", "Windows desktop" },
             { "Do Orbita", "To Orbit" },
             { "Kliknij: wróć do Orbita\nPrzeciągnij: przestaw", "Click: back to Orbit\nDrag: move" },
+            { "Zamknij, Windows zapyta", "Close, Windows will ask" },
+            { "Tylko schowaj", "Just hide it" },
+            { " działa dalej. Wróci, gdy go otworzysz", " keeps running. It comes back when you open it" },
+            { "Ten program działa jako administrator, więc Windows wymaga zgody", "This program runs as administrator, so Windows needs your permission" },
+            { "Windows nie pozwolił zamknąć tego programu", "Windows didn't allow closing this program" },
+            { "Bez zgody program zostaje otwarty", "Without permission the program stays open" },
         };
     }
 }

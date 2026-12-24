@@ -45,7 +45,7 @@ namespace VelivoOrbit
             g.Children.Add(new Ellipse { Width = d + 26, Height = d + 26, Stroke = Kolo.Orbita1, StrokeThickness = 1.2, IsHitTestVisible = false });
             Kula = new Kolo(d, Kolo.TloMenu, Kolo.Mieta, 2.5) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ToolTip = Listwa.Dymek(Tr("Kliknij: wróć do Orbita\nPrzeciągnij: przestaw")) }; Kula.Tresc(Kolo.Rysunek("o-planeta"), Tr("Do Orbita"), d * 0.5, 13, d * 0.84); g.Children.Add(Kula);
             var kat = new RotateTransform(-40, 7, (d + 26) / 2 + 7); g.Children.Add(new Ellipse { Width = 14, Height = 14, Fill = Kolo.Planeta(Kolo.B(0xFFFFD36B)), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, (bok - d - 26) / 2 - 7, 0, 0), RenderTransform = kat, IsHitTestVisible = false });
-            if (o.Anim && !o.U.RuchStoi) { var a = new DoubleAnimation(-40, 320, TimeSpan.FromSeconds(24)) { RepeatBehavior = RepeatBehavior.Forever }; Timeline.SetDesiredFrameRate(a, 20); Loaded += (s, e) => kat.BeginAnimation(RotateTransform.AngleProperty, a); }
+            if (o.Anim && !o.U.RuchStoi) { var a = new DoubleAnimation(-40, 320, TimeSpan.FromSeconds(70)) { RepeatBehavior = RepeatBehavior.Forever }; Timeline.SetDesiredFrameRate(a, 5); Loaded += (s, e) => kat.BeginAnimation(RotateTransform.AngleProperty, a); }
             Kula.PreviewMouseLeftButtonDown += (s, e) => { chwyt = e.GetPosition(this); przesunieta = false; };
             Kula.PreviewMouseMove += (s, e) =>
             {

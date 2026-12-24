@@ -26,7 +26,7 @@ namespace VelivoOrbit
         {
             zegar.Interval = TimeSpan.FromSeconds(3.5 + 5 * los.NextDouble()); Ostatnio = 0; if (Stoi || !Przewijany.Rusza()) return;
             // przezroczyste to wiersze list i godzina - te nie mają brzegu, który mógłby się świecić
-            var l = zywe.Where(b => b.IsVisible && b.ActualWidth > 0 && b.Background is SolidColorBrush t && t.Color.A > 0 && !b.IsMouseOver && Przewijany.Wolno(Window.GetWindow(b))).ToList(); if (l.Count == 0) return;
+            var l = zywe.Where(b => b.IsVisible && b.ActualWidth > 0 && b.Background is SolidColorBrush t && t.Color.A > 0 && !b.IsMouseOver && Window.GetWindow(b) is Okno o && Przewijany.Wolno(o)).ToList(); if (l.Count == 0) return;
             double x = los.NextDouble(); int ile = Math.Min(l.Count, x < 0.45 ? 1 : x < 0.7 ? 2 : x < 0.88 ? 3 : 4); foreach (var b in l.OrderBy(_ => los.Next()).Take(ile)) if (Blysnij(b, 0.9 * los.NextDouble())) Ostatnio++;
         }
         static bool Blysnij(Button b, double za)

@@ -31,7 +31,7 @@ namespace VelivoOrbit
             double Do(double jest, double ma, double s) => dt <= 0 || !zna ? ma : jest + (ma - jest) * Math.Min(1, dt * s); if (Pomiary.Cpu >= 0) v = Do(v, Pomiary.Cpu, 5); a = Do(a, Pomiary.Pobiera, 6); b = Do(b, Pomiary.Wysyla, 6); zna = true; int teraz = Environment.TickCount;
             double M(int kiedy) { double ms = unchecked(teraz - kiedy); return ms < 0 || ms > 60000 ? 0 : dt <= 0 ? (ms < 1200 ? 1 : 0) : Math.Exp(-Math.Max(0, ms - 90) / 120); } var sw = dyski.Select(l => { var x = Pomiary.Lista.FirstOrDefault(y => y.L == l); double r = x == null ? 0 : M(x.Odczyt), w = x == null ? 0 : M(x.Zapis); return (moc: Math.Round(Math.Max(r, w) * 16) / 16, zapis: w > r); }).ToList();
             double Moc(double mb) => mb < 0.002 ? 0.16 : Math.Min(1, 0.4 + Math.Sqrt(mb) * 0.25) * (dt <= 0 ? 1 : 0.72 + 0.28 * Math.Sin(t * 13)); double ma = Math.Round(Moc(a) * 16) / 16, mb1 = Math.Round(Moc(b) * 16) / 16;
-            var n = (int)(v * 2) + "|" + string.Join(",", sw) + "|" + ma + "|" + mb1; if (n == slad) return; slad = n; Brush z = PanelWindows.Barwa(0xFF5FE3C0), p = PanelWindows.Barwa(0xFFFF8F6B);
+            var n = (int)Math.Round(v) + "|" + string.Join(",", sw) + "|" + ma + "|" + mb1; if (n == slad) return; slad = n; Brush z = PanelWindows.Barwa(0xFF5FE3C0), p = PanelWindows.Barwa(0xFFFF8F6B);
             using (var d = ruch.RenderOpen())
             {
                 if (cpu) { var c = new Point(7 + CpuW / 2 - 1, 22); d.DrawGeometry(null, Wskaznik.Kreska(v > 85 ? PanelWindows.Barwa(0xFFFF6B81) : z, 3), Wskaznik.Luk(c, 15.5, v / 100)); }

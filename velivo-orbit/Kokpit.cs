@@ -97,7 +97,7 @@ namespace VelivoOrbit
         // wyłączone animacje Orbita nie zatrzymują kokpitu (właściciel 2026-12-25): Kosmos stoi i nie obciąża słabszego komputera, a kokpit żyje. Ma własny wybór
         // Windows rysuje bez karty graficznej (stary komputer, zdalny pulpit): połowa klatek, bo wtedy każda obciąża procesor
         static bool BezKarty => RenderCapability.Tier >> 16 == 0 || RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
-        bool KokpitStoi => U.KokpitSpokojny;
+        bool KokpitStoi => U.KokpitBezRuchu;
         void KrokKokpitu(double dt) { double t = kokpitCzas.Elapsed.TotalSeconds; if (KokpitStoi) dt = 0; foreach (var x in wskazniki) x.Krok(t, dt); foreach (var x in boki) x.Krok(t, KokpitStoi); }
 
         // ---------- przestawianie i wielkość ----------
@@ -143,8 +143,8 @@ namespace VelivoOrbit
         // ---------- menu ----------
         void KragK(string tytul, List<(string t, ImageSource o, Action a)> l) { Krag(Srodek(), tytul, l.Select(x => (x.t, x.a)).ToList(), true, "bez"); int i = 0; foreach (var k in nakladka.Children.OfType<Kolo>().ToList()) { var x = l[i++]; k.Tresc(x.o, x.t, k.D * 0.48, Math.Max(12, k.D * 0.105), k.D * 0.8); } }
         // ruch kokpitu pod ręką także w jego własnym menu (właściciel 2026-12-24: „czemu nie działają mi animacje burty” - był ustawiony spokojny, a przełącznik stał tylko w Ustawieniach)
-        (string, ImageSource, Action) RuchK() => (Tr(U.KokpitSpokojny ? "Włącz ruch kokpitu" : "Zatrzymaj ruch kokpitu"), Kolo.Rysunek(U.KokpitSpokojny ? "ruch-graj" : "ruch-stoj"), PrzelaczRuchK);
-        void PrzelaczRuchK() { U.KokpitSpokojny = !U.KokpitSpokojny; Zapisz(); RuszKokpit(); Rysuj(null, false); Powiedz(Tr(U.KokpitSpokojny ? "Kokpit stoi, liczby zmieniają się co sekundę" : "Kokpit ożył")); }
+        (string, ImageSource, Action) RuchK() => (Tr(U.KokpitBezRuchu ? "Włącz ruch kokpitu" : "Zatrzymaj ruch kokpitu"), Kolo.Rysunek(U.KokpitBezRuchu ? "ruch-graj" : "ruch-stoj"), PrzelaczRuchK);
+        void PrzelaczRuchK() { U.KokpitBezRuchu = !U.KokpitBezRuchu; Zapisz(); RuszKokpit(); Rysuj(null, false); Powiedz(Tr(U.KokpitBezRuchu ? "Kokpit stoi, liczby zmieniają się co sekundę" : "Kokpit ożył")); }
         static ImageSource ZnakK(string d, uint b) => PanelWindows.Obraz(d, b);
         const string Plus = "M12,5 V19 M5,12 H19", Minus = "M5,12 H19", NaDruga = "M4,12 H20 M16,8 L20,12 L16,16", Nazad = "M4,4 V10 H10 M4.6,9.5 A8,8 0 1 1 4.5,15", Oko = "M2.5,12 C6,5.5 18,5.5 21.5,12 C18,18.5 6,18.5 2.5,12 Z M4,4 L20,20", Blisko = "M3,12 H9 M6,9 L9,12 L6,15 M21,12 H15 M18,9 L15,12 L18,15", Szerzej = "M9,12 H3 M6,9 L3,12 L6,15 M15,12 H21 M18,9 L21,12 L18,15";
         void MenuWskaznika(Wskaznik x)
@@ -184,7 +184,7 @@ namespace VelivoOrbit
             yield return new Punkt { Obraz = Wskaznik.Obrazek("d:C"), G = "uklad", T = Tr("Lampki w Sterach: ") + Tr(LampkiWlaczone ? "tak" : "nie"), A = p => { U.Lampki = !LampkiWlaczone; Zapisz(); PokazLampki(); Rysuj(null, false); } };
             if (U.Kokpit == 0) yield break; var l = WszystkieWskazniki(); yield return new Punkt { Obraz = Wskaznik.Obrazek("cpu"), G = "uklad", T = Tr("Wskaźniki kokpitu: ") + l.Count(WidacWskaznik) + "/" + l.Count, A = p => MenuWskaznikow() };
             yield return new Punkt { Obraz = Kolo.Rysunek("o-planeta"), G = "uklad", T = Tr("Kokpit widać: ") + Tr(U.KokpitPlanety ? "także na planetach" : "tylko w Kosmosie"), A = p => { U.KokpitPlanety = !U.KokpitPlanety; Zapisz(); Rysuj(null, false); } };
-            yield return new Punkt { Obraz = Kolo.Rysunek(U.KokpitSpokojny ? "ruch-graj" : "ruch-stoj"), G = "uklad", T = Tr("Ruch kokpitu: ") + Tr(U.KokpitSpokojny ? "spokojny" : "żywy"), A = p => PrzelaczRuchK() };
+            yield return new Punkt { Obraz = Kolo.Rysunek(U.KokpitBezRuchu ? "ruch-graj" : "ruch-stoj"), G = "uklad", T = Tr("Ruch kokpitu: ") + Tr(U.KokpitBezRuchu ? "zatrzymany" : "włączony"), A = p => PrzelaczRuchK() };
             yield return new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), G = "uklad", T = Tr("Przywróć domyślny kokpit"), A = p => PytajOdNowa() };
         }
     }

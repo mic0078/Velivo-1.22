@@ -431,7 +431,7 @@ namespace Velivo
             { "Menu Start, widżety, telefon, Copilot i Teams pracują wolniej w tle. Otwarte od razu się budzą", "The Start menu, widgets, phone, Copilot and Teams run slower in the background. Once opened, they wake up at once" },
             { "Włącz ruch kokpitu", "Start cockpit motion" }, { "Zatrzymaj ruch kokpitu", "Stop cockpit motion" }, { "Kokpit stoi, liczby zmieniają się co sekundę", "The cockpit is still, numbers change every second" }, { "Kokpit ożył", "The cockpit is alive" },
             { "Ruch: ", "Motion: " }, { "animacje wyłączone w Ustawieniach", "animations are off in Settings" }, { "animacje wyłączone w Windows", "animations are off in Windows" }, { "animacje zatrzymane błyskawicą", "animations stopped with the lightning button" }, { "animacje włączone", "animations are on" }, { ", kokpit spokojny", ", calm cockpit" }, { ", kokpit żywy", ", lively cockpit" },
-            { "Ruch kokpitu: ", "Cockpit motion: " }, { "spokojny", "calm" }, { "żywy", "lively" },
+            { "Ruch kokpitu: ", "Cockpit motion: " }, { "zatrzymany", "stopped" }, { "Animacje są wyłączone w samym Windows: Ustawienia, Ułatwienia dostępu, Efekty wizualne", "Animations are off in Windows itself: Settings, Accessibility, Visual effects" },
             { "Start z Windows: ", "Start with Windows: " },
             { "od razu Orbit", "Orbit right away" }, { "cicho w tle", "quietly in the background" },
             { "Orbit ruszy w tle: zobaczysz pulpit Windows i kulę. Jedno kliknięcie w nią otworzy Orbita", "Orbit will start in the background: you will see the Windows desktop and the ball. One click on it opens Orbit" },

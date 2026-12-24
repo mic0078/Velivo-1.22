@@ -42,7 +42,7 @@ namespace VelivoOrbit
         public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
         public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
         public int Kokpit { get; set; }   // 0 = bez, 1 = burty statku, 2 = osobne wskaźniki, 3 = lekkie szyny
-        public bool KokpitSpokojny { get; set; }   // true = liczby raz na sekundę, bez ruchu
+        public bool KokpitBezRuchu { get; set; }   // true = liczby raz na sekundę, bez ruchu. Nowa nazwa (2026-12-24): dawny wybór „spokojny” był łatwy do włączenia przez pomyłkę, więc po aktualizacji każdy kokpit żyje
         public bool Usypia { get; set; } = true;   // menu Start, widżety, telefon, Copilot i Teams wolniej w tle, gdy działa Orbit
         public bool KokpitPlanety { get; set; } = true;   // kokpit także na planetach i w folderach, o ile rzeczy mają tam dość miejsca
         public bool? Lampki { get; set; }   // mały kokpit w Sterach; puste = razem z kokpitem

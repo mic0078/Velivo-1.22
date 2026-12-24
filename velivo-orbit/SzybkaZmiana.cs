@@ -24,7 +24,9 @@ namespace VelivoOrbit
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
         void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.Synth; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
-        void ZatrzymajRuch(bool stoj) { U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
+        // włączenie włącza wszystko: Kosmos, efekty i kokpit, bez względu na to, co je zatrzymało (właściciel 2026-12-24: „animacje wszystkie włączone i znowu coś nie halo”)
+        bool RuchuNieMa => U.RuchStoi || U.BezAnimacji; void WlaczRuch() { U.KokpitBezRuchu = U.BezAnimacji = false; UstawTlo(); ZatrzymajRuch(false); if (!Anim) Powiedz(Tr("Animacje są wyłączone w samym Windows: Ustawienia, Ułatwienia dostępu, Efekty wizualne")); }
+        void ZatrzymajRuch(bool stoj) { if (!stoj && (U.BezAnimacji || U.KokpitBezRuchu)) { WlaczRuch(); return; } U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
         // ---------- przycisk i rząd ----------
         Kolo szybki; readonly Border szybkiRzad = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed }; System.Windows.Threading.DispatcherTimer szybkiZ; int szybkiPoza, szybkiNad; bool szybkiUklada;
         const double SzybkiD = 46, SzybkaD = 56, SzybkaW = 94; internal const int NajwiecejSzybkich = 16; internal const string ZnakBlysk = "M13,3 L5,14 H11 L10,21 L18,10 H12 Z";
@@ -42,7 +44,7 @@ namespace VelivoOrbit
                 case "nast": return (Tr("Następny dźwięk"), PanelWindows.Obraz(Nast, Fiol), () => InnyDzwiek(1));
                 case "muzyka": return (Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), () => ZatrzymajMuzyke(gra));
                 case "ton": return (Tr(U.TonGra ? "Wyłącz ton do relaksu" : "Włącz ton do relaksu"), Kolo.Rysunek(U.TonGra ? "a-ton" : "a-ton-stoi"), PrzelaczTon);
-                case "ruch": return (Tr(U.RuchStoi ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(U.RuchStoi ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!U.RuchStoi));
+                case "ruch": return (Tr(RuchuNieMa ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(RuchuNieMa ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!RuchuNieMa));
                 case "tlo": int t = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne && !TloKosmosu.Wczytaj(U.TloPlik)) { U.Tlo = 0; t = 0; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
                 case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
                 case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));

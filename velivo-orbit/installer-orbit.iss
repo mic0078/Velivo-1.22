@@ -59,6 +59,8 @@ Name: "{autodesktop}\{cm:Skrot}"; Filename: "{app}\VelivoOrbit.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Velivo\Wspolne"; ValueType: string; ValueName: "jezyk"; ValueData: "{language}"
+; na komputerze z kilkoma kartami graficznymi Orbit rysuje na najmocniejszej (Ustawienia Windows, Ekran, Grafika); wyboru zmienionego tam przez użytkownika nie ruszamy
+Root: HKCU; Subkey: "Software\Microsoft\DirectX\UserGpuPreferences"; ValueType: string; ValueName: "{app}\VelivoOrbit.exe"; ValueData: "GpuPreference=2;"; Flags: createvalueifdoesntexist uninsdeletevalue
 ; spis programów Velivo - Velivo Centrum znajduje program po tym wpisie
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoOrbit"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\VelivoOrbit.exe"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Velivo\Programy\VelivoOrbit"; ValueType: string; ValueName: "Nazwa"; ValueData: "{#AppName}"

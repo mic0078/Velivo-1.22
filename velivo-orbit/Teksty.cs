@@ -801,7 +801,7 @@ namespace Velivo
             { "teraz: ", "now: " },
             { "W tym rogu brakuje miejsca. Program krąży na orbicie", "There is no room in this corner. The program is in orbit" },
             { "Prawy górny", "Top right" },
-            { "Przeciągnij do innego rogu", "Drag to another corner" },
+            { "Przeciągnij, gdzie chcesz. Za brzeg zmienisz wielkość", "Drag it anywhere. Use the edge to change the size" }, { "Większe albo mniejsze", "Bigger or smaller" }, { "Miejsce i wielkość jak na początku", "Original place and size" }, { "Moje miejsce i wielkość", "My place and size" },
             { "Małe okna w rogach: ", "Small corner windows: " },
             { "nad wszystkim", "above everything" },
             { "tylko w Kosmosie", "only in Space" },

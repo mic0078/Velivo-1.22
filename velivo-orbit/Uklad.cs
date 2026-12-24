@@ -37,6 +37,7 @@ namespace VelivoOrbit
         public double? KulaX { get; set; }   // gdzie na pulpicie Windows stoi kula powrotu; puste = prawy dolny róg
         public double? KulaY { get; set; }
         public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
+        public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
         public bool RogiWszedzie { get; set; } = true;   // małe okna w rogach także na planetach i nad innymi programami (właściciel 2026-12-25)
         public bool Pad { get; set; }   // kontroler do gier steruje Orbitem - tylko na wyraźne życzenie
         public bool PadPowrot { get; set; } = true;   // przytrzymane Widok i Menu wracają z programu

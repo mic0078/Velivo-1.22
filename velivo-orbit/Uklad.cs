@@ -21,15 +21,21 @@ namespace VelivoOrbit
         public int Sort { get; set; }
         public int Wielkosc { get; set; } = 1;   // 0 małe, 1 średnie, 2 duże
         public int Powitanie { get; set; }   // 0 planety, 1 wschód, 2 dźwięk, 3 bez
-        public int Podklad { get; set; }   // dźwięk w tle w pętli: 0 bez, 1-6 nasze, 7 plik użytkownika
+        public int Podklad { get; set; } = VelivoOrbit.Podklad.Synth;   // dźwięk w tle w pętli: 0 bez, 1-6 nasze, 7 plik użytkownika
         public string PodkladPlik { get; set; } = "";
-        public bool PodkladLosowo { get; set; }   // nasze dźwięki same się zmieniają co kilkanaście minut
+        public bool PodkladLosowo { get; set; } = true;   // nasze dźwięki same się zmieniają co kilkanaście minut
         public int PodkladGlos { get; set; } = 2;
-        public int Ruch { get; set; } = 1;   // 0 bez, 1 małe planety na liniach orbit, 2 unoszenie, 3 powolna orbita, 4 oddech światła
-        public int Tempo { get; set; } = 1;
+        public int Male { get; set; } = 1;   // małe planety na liniach orbit: 0 wyłączone, 1 bardzo powoli (właściciel 2026-12-24: „jak najwolniej”), 2 spokojnie, 3 żywiej
+        public int RuchKuli { get; set; } = 4;   // wielkie środkowe kule: 0 bez ruchu, 1 wędrujące światło, 2 zorza, 3 oddech światła, 4 zagięcie czasoprzestrzeni (właściciel 2026-12-24: domyślnie)
+        public int RuchTla { get; set; } = 3;   // 0 bez, 1 obraca się, 2 płynie, 3 losowo
+        public string TloPlik { get; set; } = "";   // własny obraz jako tło
+        public int RuchDuzych { get; set; }   // 0 bez, 1 unoszenie, 2 powolna orbita, 3 oddech światła
+        public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
+        public bool NoweDomyslne { get; set; }   // zapisane przed zmianą domyślnych (Płynący synth, najwolniejsze tempo) przechodzi na nowe raz
         public List<string> Historia { get; set; } = new List<string>();   // ostatnie miejsca, najnowsze pierwsze: m: planeta, f: folder|nazwa, k: kosz, t: w tle, o: ustawienia
         public int Tlo { get; set; }   // tło kosmosu: 0 barwy Velivo, 1-5 obrazy
         public int Kursor { get; set; } = 1;   // własna strzałka nad oknami Orbita: 0 jak w Windows, 1 z planetą, 2 kometa, 3 rakieta
+        public int KursorWindows { get; set; } = 1;   // osobny wybór strzałki nad Windows i programami, dopóki Orbit działa (właściciel 2026-12-24)
         public int Efekt { get; set; } = VelivoOrbit.Efekt.Iskra;   // co dzieje się dookoła planety pod kursorem
         public int Zminimalizowane { get; set; }   // 0 satelity, 1 stacja kosmiczna, 2 między planetami
         public int Duzo { get; set; } = 2;   // gdy rzeczy jest dużo: 0 planety liter, 1 karuzela, 2 najczęstsze i lista A–Z
@@ -72,10 +78,16 @@ namespace VelivoOrbit
 
         internal static Uklad Wczytaj()
         {
-            if (!File.Exists(Plik)) return new Uklad();
-            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { u.Pulpity = u.Pulpity ?? new List<string>(); u.Dawne = u.Dawne ?? new Dictionary<string, string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Uklady = u.Uklady ?? new Dictionary<string, int>(); u.Duzo = Math.Max(0, Math.Min(5, u.Duzo)); u.Podklad = Math.Max(0, Math.Min(7, u.Podklad)); u.PodkladGlos = Math.Max(1, Math.Min(3, u.PodkladGlos)); u.Ruch = Math.Max(0, Math.Min(4, u.Ruch)); u.Tempo = Math.Max(0, Math.Min(2, u.Tempo)); u.Powrot = !u.Wczoraj ? 0 : Math.Max(1, Math.Min(2, u.Powrot)); u.Historia = u.Historia ?? new List<string>(); u.Tlo = Math.Max(0, Math.Min(5, u.Tlo)); u.Kursor = Math.Max(0, Math.Min(3, u.Kursor)); u.Stoi = u.Stoi ?? new Dictionary<string, int>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); u.Zminimalizowane = Math.Max(0, Math.Min(2, u.Zminimalizowane)); return u; } }
+            if (!File.Exists(Plik)) return new Uklad { NoweDomyslne = true };
+            try { var u = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Uklad>(File.ReadAllText(Plik, Encoding.UTF8)); if (u != null) { if (!u.NoweDomyslne) Przejdz(u); u.RuchKuli = Math.Max(0, Math.Min(4, u.RuchKuli)); u.RuchTla = Math.Max(0, Math.Min(3, u.RuchTla)); u.TloPlik = u.TloPlik ?? ""; u.KursorWindows = Math.Max(0, Math.Min(3, u.KursorWindows)); u.Pulpity = u.Pulpity ?? new List<string>(); u.Dawne = u.Dawne ?? new Dictionary<string, string>(); u.Kolka = u.Kolka ?? new Dictionary<string, List<string>>(); u.KolejKolek = u.KolejKolek ?? new List<string>(); u.Miejsca = u.Miejsca ?? new Dictionary<string, string>(); u.Przypiete = u.Przypiete ?? new List<string>(); u.Zdjete = u.Zdjete ?? new List<string>(); u.Uklady = u.Uklady ?? new Dictionary<string, int>(); u.Duzo = Math.Max(0, Math.Min(5, u.Duzo)); u.Podklad = Math.Max(0, Math.Min(7, u.Podklad)); u.PodkladGlos = Math.Max(1, Math.Min(3, u.PodkladGlos)); u.RuchDuzych = Math.Max(0, Math.Min(3, u.RuchDuzych)); u.Male = Math.Max(0, Math.Min(3, u.Male)); u.Tempo = Math.Max(0, Math.Min(2, u.Tempo)); u.Powrot = !u.Wczoraj ? 0 : Math.Max(1, Math.Min(2, u.Powrot)); u.Historia = u.Historia ?? new List<string>(); u.Tlo = Math.Max(0, Math.Min(7, u.Tlo)); u.Kursor = Math.Max(0, Math.Min(3, u.Kursor)); u.Stoi = u.Stoi ?? new Dictionary<string, int>(); u.Nazwy = u.Nazwy ?? new Dictionary<string, string>(); u.Kolejnosc = u.Kolejnosc ?? new List<string>(); u.Ukryte = u.Ukryte ?? new List<string>(); u.Usuniete = u.Usuniete ?? new List<string>(); u.NaGlownym = u.NaGlownym ?? new List<string>(); u.Wolne = u.Wolne ?? new List<string>(); u.Skroty = u.Skroty ?? new List<string>(); u.Wlasne = u.Wlasne ?? new Dictionary<string, string>(); u.Rogi = u.Rogi ?? new Dictionary<string, VelivoOrbit.Rogi.Wiedza>(); u.Powitanie = Math.Max(0, Math.Min(3, u.Powitanie)); u.Dzwieki = Math.Max(0, Math.Min(3, u.Dzwieki)); u.Efekt = Math.Max(0, Math.Min(3, u.Efekt)); u.Zminimalizowane = Math.Max(0, Math.Min(2, u.Zminimalizowane)); return u; } }
             catch (Exception ex) { Dziennik.Blad(ex, "uklad.json"); try { File.Copy(Plik, Plik + ".zly", true); } catch (IOException) { } }
-            return new Uklad();
+            return new Uklad { NoweDomyslne = true };
+        }
+        // zapis sprzed zmiany domyślnych: stary „Ruch” był jednym wyborem dla małych i dużych planet
+        static void Przejdz(Uklad u)
+        {
+            u.NoweDomyslne = true; u.PodkladLosowo = true; u.KursorWindows = u.Kursor; if (u.Podklad == VelivoOrbit.Podklad.Bez) u.Podklad = VelivoOrbit.Podklad.Synth; if (u.Tempo == 1) u.Tempo = 0;
+            if (new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(File.ReadAllText(Plik, Encoding.UTF8)).TryGetValue("Ruch", out var r) && r is int ruch) { u.Male = ruch == 0 ? 0 : 1; u.RuchDuzych = Math.Max(0, Math.Min(3, ruch - 1)); }
         }
         // false = nie zapisano (komunikat w oknie)
         internal bool Zapisz()

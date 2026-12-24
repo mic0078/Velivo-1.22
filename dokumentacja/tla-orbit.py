@@ -1,4 +1,4 @@
-# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-5.png, potem JPG o jakości 86.
+# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png, potem JPG o jakości 86.
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy.ndimage import gaussian_filter
@@ -58,3 +58,7 @@ im=grad(["#0c1836","#10213f","#0a1428"]);z=np.zeros((H,W,3),np.float32)
 for i,(kl,yy,w) in enumerate((("#3fe0b0",430,1),("#5a7cf0",330,.75),("#b06ae0",240,.6))):
     n=szum(41+i,5,3);lin=yy+150*np.sin(X/W*5+i*1.7)+(n-.5)*260;dy=lin-Y;pr=.55+.45*szum(51+i,5,40,.6,.05);z+=(np.exp(-np.clip(dy,0,None)/170)*gl(dy,-26,8)*pr*w)[...,None]*hx(kl)*.62
 im=gwiazdy(im,45,900,gl(H-Y,120,500));im=scr(im,z);dd=np.hypot(X-W*.5,Y-(H+1750));pl=gl(2000-dd,-1.5,1.5);atm=np.exp(-np.clip(dd-2000,0,None)/34)*(1-pl);im=im*(1-pl[...,None])+pl[...,None]*(hx("#0a1730")+np.exp(-(2000-dd)/40)[...,None]*hx("#2a6a9a")*.8);im=scr(im,atm[...,None]*hx("#5fc3ff")*.7);zap("5",im)
+
+# 6: czasoprzestrzeń - głęboka czerń z fioletową mgławicą; siatkę rysuje Orbit
+im=np.ones((H,W,3),np.float32)*hx("#0a0b1d"); m=szum(61,5,2); z=np.exp(-(((X-W*.8)/(W*.34))**2+((Y-H*.76)/(H*.55))**2)); z2=np.exp(-(((X-W*.12)/(W*.3))**2+((Y-H*.2)/(H*.45))**2))
+im=scr(im,(z*(.55+.6*m))[...,None]*hx("#4a3486")*.62); im=scr(im,(z2*(.4+.7*m))[...,None]*hx("#23407e")*.38); im=gwiazdy(im,62,620); im=gwiazdy(im,63,130); zap("6",im)

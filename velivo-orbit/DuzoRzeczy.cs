@@ -34,7 +34,7 @@ namespace VelivoOrbit
         {
             Zrobil(Rada.Uklad); var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }
             var l = Ukladanie.Select((n, i) => (Tr(pr && i == Orbity || ZUstawien && i == Najczesciej ? "Lista A–Z" : n), (Action)(() => Ustaw(i)))).ToList(); var rys = RysunkiUkladu.ToList(); if (pr) rys[Orbity] = "programy"; if (ZUstawien) { l.RemoveRange(Galaktyka, 2); rys.RemoveRange(Galaktyka, 2); }
-            if (U.Uklady.ContainsKey(k)) { l.Add((Tr("Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Krag(Srodek(), w.Tytul, l, true, rys.ToArray());
+            if (U.Uklady.ContainsKey(k)) { l.Add((Tr("Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, JakTu(), l, rys.ToArray());
         }
         // sortowanie obowiązujące w tym widoku; duże mają własne, bo przy setce rzeczy szuka się po nazwie
         int Sortowanie(int ile) { duzyTeraz = Duzy(ile); return sortTeraz = w.Lit != null || duzyTeraz && WgUzycia ? 2 : duzyTeraz ? TylkoNazwa ? 2 : U.SortDuzo : U.Sort; }
@@ -81,7 +81,7 @@ namespace VelivoOrbit
                     k.Postaw(pole, new Point(x, cy + a * 6 * s)); if (a == 0) { naSrodkuK = k; Podlacz(k, () => p.A(k.Srodek)); } else Podlacz(k, () => Idz(nr)); Obwod(k); if (k.R != null) ChceIkone(k.R); gdzie[k.Klucz] = k.Srodek; rozmiary[k.Klucz] = d;
                     if (Anim && stare.TryGetValue(k.Klucz, out var z)) { k.Wplyn(z, true, 0); if (bylyRozmiary.TryGetValue(k.Klucz, out var bd)) k.Rosnij(bd / d); } else if (Anim && rozwin) k.Wplyn(c, false, a * 20);
                 }
-            var t = l[m]; double y = cy + srSrodka / 2 + 34 * s; var na = Kolo.T(NazwaPunktu(t), Math.Max(24, 46 * s)); na.TextWrapping = TextWrapping.NoWrap; na.TextTrimming = TextTrimming.CharacterEllipsis; na.MaxWidth = W * 0.7; NaPolu(na, c.X, y); y += Math.Max(24, 46 * s) * 1.36;
+            var t = l[m]; double y = cy + srSrodka / 2 + 34 * s; var na = Kolo.T(NazwaPunktu(t), Math.Max(24, 46 * s)); NaPolu(new Przewijany(na, W * 0.7), c.X, y); y += Math.Max(24, 46 * s) * 1.36;
             var kiedy = t.R == null ? "" : Dziala(t.R) ? Tr("działa") : Kiedy(t.R, DateTime.Now); if (kiedy != "") NaPolu(Kolo.T(kiedy, Math.Max(13, 18 * s), FontWeights.Normal, Kolo.Szary), c.X, y); y += Math.Max(13, 18 * s) * 1.5 + 6 * s;
             var rzad = new StackPanel { Orientation = Orientation.Horizontal }; void P(string q, Action a, bool mi) { var b = Przycisk(q, Math.Max(15, 20 * s), a, mi); b.Margin = new Thickness(6, 0, 6, 0); rzad.Children.Add(b); }
             bool menu = w.T == Typ.WTle || w.T == Typ.Kosz || ZUstawien; P(Tr(ZUstawien ? "Wybierz" : menu ? "Co zrobić?" : w.T == Typ.Usuniete ? "Wróć na listę" : t.R != null && Dziala(t.R) ? "Przejdź" : Gramy(t.R) ? "Graj" : "Otwórz"), () => t.A(c), true); if (!menu) P(Tr("Więcej opcji"), () => Menu(naSrodkuK, naSrodkuK.TranslatePoint(new Point(naSrodkuK.D / 2, naSrodkuK.D / 2), Ekran)), false); NaPolu(rzad, c.X, y); y += Math.Max(15, 20 * s) * 1.36 + 34 * s + 8;
@@ -104,7 +104,7 @@ namespace VelivoOrbit
             }
             // duża kula: dwie kolumny po kolei w dół
             double rh = Math.Max(36, Math.Min(58, r * 0.124)), kol = r * 0.73; int wierszy = Math.Max(4, (int)(r * 1.26 / rh)), strona = 2 * wierszy; w.Obrot = Math.Max(0, Math.Min(w.Obrot, n - 1)); int od = w.Obrot; var teraz = DateTime.Now; var g = new Grid(); tarczaSrodka.Child = g;
-            var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, r * 0.09, 0, 0) }; var ti = Kolo.T(w.Tytul + (az ? Tr(": wszystkie A–Z") : ": " + n), Math.Max(16, r * 0.072)); ti.TextWrapping = TextWrapping.NoWrap; ti.TextTrimming = TextTrimming.CharacterEllipsis; ti.MaxWidth = r; gora.Children.Add(ti); var pt = PoleTutaj(r * 0.95); pt.Margin = new Thickness(0, 5, 0, 0); gora.Children.Add(pt); g.Children.Add(gora);
+            var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, r * 0.09, 0, 0) }; var ti = Kolo.T(w.Tytul + (az ? Tr(": wszystkie A–Z") : ": " + n), Math.Max(16, r * 0.072)); gora.Children.Add(new Przewijany(ti, r)); var pt = PoleTutaj(r * 0.95); pt.Margin = new Thickness(0, 5, 0, 0); gora.Children.Add(pt); g.Children.Add(gora);
             var kolumny = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, r * 0.345, 0, 0) }; g.Children.Add(kolumny); var widac = new HashSet<string>();
             for (int q = 0; q < 2; q++)
             {
@@ -118,8 +118,8 @@ namespace VelivoOrbit
         // własny księżyc na liście (w „Moich skrótach”)
         FrameworkElement WierszKsiezyca(Punkt x, string litera, double rh)
         {
-            double pismo = Math.Max(14, Math.Min(18, rh * 0.33)); var sp = new StackPanel { Orientation = Orientation.Horizontal }; void D(FrameworkElement e) { e.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(e); } var li = Kolo.T(litera, pismo, null, Kolo.Mieta); li.Width = rh * 0.5; D(li); D(new Image { Source = x.Obraz, Width = rh * 0.62, Height = rh * 0.62, Margin = new Thickness(0, 0, 12, 0) }); D(Kolo.T(NazwaPunktu(x), pismo));
-            var b = Przycisk("", pismo, () => x.A(Srodek()), false); b.Content = sp; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Background = b.BorderBrush = Brushes.Transparent; b.Padding = new Thickness(8, 0, 8, 0); System.Windows.Automation.AutomationProperties.SetName(b, NazwaPunktu(x)); return b;
+            double pismo = Math.Max(14, Math.Min(18, rh * 0.33)); var sp = new DockPanel(); void D(FrameworkElement e) { e.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(e); } var li = Kolo.T(litera, pismo, null, Kolo.Mieta); li.Width = rh * 0.5; D(li); D(new Image { Source = x.Obraz, Width = rh * 0.62, Height = rh * 0.62, Margin = new Thickness(0, 0, 12, 0) }); var na = Kolo.T(NazwaPunktu(x), pismo); na.HorizontalAlignment = HorizontalAlignment.Left; D(new Przewijany(na));
+            var b = Przycisk("", pismo, () => x.A(Srodek()), false); b.Content = sp; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Background = b.BorderBrush = Brushes.Transparent; b.Padding = new Thickness(8, 0, 8, 0); System.Windows.Automation.AutomationProperties.SetName(b, NazwaPunktu(x)); return b;
         }
         // kółko myszy i PageUp/PageDown; prawda = obsłużone tutaj
         bool ObrocDuzy(int k)

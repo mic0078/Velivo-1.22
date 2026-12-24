@@ -9,11 +9,11 @@ using System.Windows.Threading;
 
 namespace VelivoOrbit
 {
-    // 🪐 spokojny ruch (właściciel 2026-12-23): małe planety płynące za kulami po liniach orbit albo jeden z trzech ruchów samych kul.
+    // 🪐 spokojny ruch (właściciel 2026-12-23): małe planety płynące za kulami po liniach orbit i, niezależnie od nich, jeden z trzech ruchów samych kul (rozdzielone 2026-12-24: „to dwa różne efekty”).
     // Jeden zegar 30 razy na sekundę, przesuwa tylko gotowe obrazy; stoi, gdy Orbit jest zasłonięty, zminimalizowany, otwarte jest menu albo coś się układa
     sealed partial class Okno
     {
-        internal const int BezRuchu = 0, MalePlanety = 1, Unoszenie = 2, PowolnaOrbita = 3, OddechSwiatla = 4; internal static readonly string[] Ruchy = { "Bez ruchu", "Małe planety na orbitach", "Unoszenie", "Powolna orbita", "Oddech światła" }, Tempa = { "bardzo powoli", "spokojnie", "żywiej" };
+        internal const int BezRuchu = 0, Unoszenie = 1, PowolnaOrbita = 2, OddechSwiatla = 3; internal static readonly string[] Male = { "wyłączone", "bardzo powoli", "spokojnie", "żywiej" }, RysunkiRuchu = { "r-0", "r-2", "r-3", "r-4" }, Ruchy = { "Bez ruchu", "Unoszenie", "Powolna orbita", "Oddech światła" }, Tempa = { "bardzo powoli", "spokojnie", "żywiej" };
         static readonly double[] _okrazenie = { 150, 90, 55 };
 
         // elipsa mierzona długością drogi: ta sama prędkość na całym obwodzie
@@ -28,7 +28,7 @@ namespace VelivoOrbit
         }
         readonly List<Elipsa> orbity = new List<Elipsa>(); double przebyta; bool zbierze;   // przebyta: jaką część okrążenia przebyły kule w „Powolnej orbicie”; przetrwa przerysowanie
         void Orbita(Point c, double rx, double ry) { if (rx > 20 && ry > 20) orbity.Add(new Elipsa(c, rx, ry)); }
-        bool KuleKraza => U.Ruch == PowolnaOrbita && Anim;
+        bool KuleKraza => U.RuchDuzych == PowolnaOrbita && Anim;
         // kule stają tam, dokąd już dopłynęły; środek trochę maleje, żeby przepłynęły nad nim bez dotykania
         void Przeplyn(Tarcza t, Point c)
         {
@@ -41,36 +41,62 @@ namespace VelivoOrbit
         sealed class Mala { internal Elipsa E; internal double Czesc, Wolniej; internal TranslateTransform T; }
         readonly List<Ruszany> ruszane = new List<Ruszany>(); readonly List<Mala> male = new List<Mala>(); DispatcherTimer ruchZ; readonly System.Diagnostics.Stopwatch ruchCzas = new System.Diagnostics.Stopwatch(); double ruchT, ruchPoprz, ruchMoc = 1, malaDroga, drogaBazy;
         // tuż przed pokazaniem nowego rysunku, więc nic nie mignie
-        void NowyRuch() { ruszane.Clear(); male.Clear(); orbity.Clear(); if (zbierze) return; zbierze = true; Dispatcher.BeginInvoke(new Action(ZbierzRuch), DispatcherPriority.DataBind); }
+        void NowyRuch() { dal.Children.Clear(); ruszane.Clear(); swiatla.RemoveAll(s => s.Gdzie == pole); male.Clear(); orbity.Clear(); if (zbierze) return; zbierze = true; Dispatcher.BeginInvoke(new Action(ZbierzRuch), DispatcherPriority.DataBind); }
         void ZbierzRuch()
         {
-            zbierze = false; ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.Ruch == BezRuchu || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
-            if (U.Ruch == MalePlanety) { for (int i = 0; i < orbity.Count; i++) { bool mala = orbity[i].Rx < H1() * 0.4; int ile = mala ? 1 : i % 2 == 0 ? 3 : 2; for (int j = 0; j < ile; j++) DodajMala(orbity[i], (i * 0.37 + j / (double)ile + (j % 2) * 0.07) % 1, i * 2 + j, i % 2 == 0 ? 1 : 1.35); } }
-            else
+            zbierze = false; ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
+            if (U.Male > 0) { for (int i = 0; i < orbity.Count; i++) { bool mala = orbity[i].Rx < H1() * 0.4; int ile = mala ? 1 : i % 2 == 0 ? 3 : 2; for (int j = 0; j < ile; j++) DodajMala(orbity[i], (i * 0.37 + j / (double)ile + (j % 2) * 0.07) % 1, i * 2 + j, i % 2 == 0 ? 1 : 1.35); } }
+            if (U.RuchDuzych != BezRuchu)
             {
                 int nr = 0; foreach (var k in pole.Children.OfType<Kolo>().Where(k => !k.Srodkowe && k.D >= 60 && (k.R != null || k.Miejsce != null || k.Klucz?.StartsWith("x:", StringComparison.Ordinal) == true)).ToList())
                 {
-                    var r = new Ruszany { K = k, Nr = nr++, Baza = k.Srodek, E = orbity.FirstOrDefault(e => e.Lezy(k.Srodek)) }; if (U.Ruch == PowolnaOrbita && r.E == null) continue; if (r.E != null) r.Czesc = r.E.Czesc(k.Srodek);
-                    if (U.Ruch == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
+                    var r = new Ruszany { K = k, Nr = nr++, Baza = k.Srodek, E = orbity.FirstOrDefault(e => e.Lezy(k.Srodek)) }; if (U.RuchDuzych == PowolnaOrbita && r.E == null) continue; if (r.E != null) r.Czesc = r.E.Czesc(k.Srodek);
+                    if (U.RuchDuzych == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
                 }
             }
-            if (ruchZ == null) { ruchZ = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) }; ruchZ.Tick += Dziennik.Pewnie(KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count > 0) { Rusz(0); ruchZ.Start(); } else ruchZ.Stop();
+            if (ruchZ == null) { ruchZ = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) }; ruchZ.Tick += Dziennik.Pewnie(KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); ruchZ.Start(); } else ruchZ.Stop();
         }
         double H1() => Math.Min(pole.ActualHeight, pole.ActualWidth); static readonly object _ozdoba = new object();
         static readonly Brush[] _swiatla = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu }.Select(k => { var b = new SolidColorBrush(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return (Brush)b; }).ToArray();
+        // napisy przewijają się też w otwartym menu; pod programem Kosmos ich nie rusza, a listwa i jej wyniki są wtedy na wierzchu
+        bool MozePrzewijac(Window o) => o != this || WindowState != WindowState.Minimized && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
         // widać Kosmos i nic się na nim teraz nie dzieje
-        bool MozeRuszac => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero) && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
+        bool MozeRuszac => WidacKosmos && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
+        bool WidacKosmos => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.1, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } if (ruchZ.Interval.TotalMilliseconds > 100) ruchZ.Interval = TimeSpan.FromMilliseconds(33); Rusz(dt);
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.1, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } if (ruchZ.Interval.TotalMilliseconds > 100) ruchZ.Interval = TimeSpan.FromMilliseconds(33); Rusz(dt);
         }
         void Rusz(double dt)
         {
-            ruchT += dt; double okr = _okrazenie[U.Tempo]; malaDroga += dt / okr; foreach (var m in male) { var p = m.E.Miejsce(m.Czesc + malaDroga / m.Wolniej); m.T.X = p.X; m.T.Y = p.Y; } if (ruszane.Count == 0) return;
+            ruchT += dt; RuszTlo(dt); if (U.Male > 0) malaDroga += dt / _okrazenie[U.Male - 1]; foreach (var m in male) { var p = m.E.Miejsce(m.Czesc + malaDroga / m.Wolniej); m.T.X = p.X; m.T.Y = p.Y; }
+            RuszSwiatla(pole); if (ruszane.Count == 0) return;
             bool nad = pole.IsMouseOver && ruszane.Any(r => r.K.IsMouseOver) || gwiazdka?.IsMouseOver == true || oko?.IsMouseOver == true; ruchMoc += ((nad ? 0 : 1) - ruchMoc) * Math.Min(1, dt * 5);   // kula pod kursorem nie ucieka
-            if (U.Ruch == PowolnaOrbita) { przebyta = (przebyta + dt * ruchMoc / (okr * 8)) % 1; foreach (var r in ruszane) { var p = r.E.Miejsce(r.Czesc + przebyta - drogaBazy); r.K.Odsun(p.X - r.Baza.X, p.Y - r.Baza.Y); } }
-            else if (U.Ruch == Unoszenie) foreach (var r in ruszane) { r.Moc += ((r.K.IsMouseOver ? 0 : 1) - r.Moc) * Math.Min(1, dt * 5); r.K.Odsun(2.5 * Math.Cos(ruchT * 2 * Math.PI / (8 + r.Nr % 3) + r.Nr * 2.3) * r.Moc, 5 * Math.Sin(ruchT * 2 * Math.PI / (6 + r.Nr % 4) + r.Nr * 1.7) * r.Moc); }
-            else if (U.Ruch == OddechSwiatla) foreach (var r in ruszane) { double s = Math.Max(0, Math.Sin(ruchT * 2 * Math.PI / 9 - r.Nr * 2 * Math.PI / ruszane.Count)); r.Swiatlo.Opacity = s * s * s * 0.5; }
+            if (U.RuchDuzych == PowolnaOrbita) { przebyta = (przebyta + dt * ruchMoc / (_okrazenie[U.Tempo] * 8)) % 1; foreach (var r in ruszane) { var p = r.E.Miejsce(r.Czesc + przebyta - drogaBazy); r.K.Odsun(p.X - r.Baza.X, p.Y - r.Baza.Y); } }
+            else if (U.RuchDuzych == Unoszenie) foreach (var r in ruszane) { r.Moc += ((r.K.IsMouseOver ? 0 : 1) - r.Moc) * Math.Min(1, dt * 5); r.K.Odsun(2.5 * Math.Cos(ruchT * 2 * Math.PI / (8 + r.Nr % 3) + r.Nr * 2.3) * r.Moc, 5 * Math.Sin(ruchT * 2 * Math.PI / (6 + r.Nr % 4) + r.Nr * 1.7) * r.Moc); }
+            else if (U.RuchDuzych == OddechSwiatla) foreach (var r in ruszane) { double s = Math.Max(0, Math.Sin(ruchT * 2 * Math.PI / 9 - r.Nr * 2 * Math.PI / ruszane.Count)); r.Swiatlo.Opacity = s * s * s * 0.5; }
+        }
+
+        // ---------- wielka kula ----------
+        // trzy ruchy do wyboru (właściciel 2026-12-24): blask okrąża kulę, zorza płynie w środku, poświata oddycha albo wokół zagina się czasoprzestrzeń (Czasoprzestrzen.cs); napisy i ikony stoją. Zorza nie wychodzi poza kulę, więc nie trzeba niczego przycinać
+        internal const int Blask = 1, Zorza = 2, Oddech = 3, Zagiecia = 4; static readonly string[] RysunkiKuli = { "r-0", "u-powitanie", "e-zorza", "r-4", "zagiecie" }; internal static readonly string[] RuchyKuli = { "Bez ruchu", "Wędrujące światło", "Zorza", "Oddech światła", "Zagięcie czasoprzestrzeni" };
+        sealed class Swiatlo { internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal double Wahanie, R, Okres, Faza, Od, Do; }
+        readonly List<Swiatlo> swiatla = new List<Swiatlo>();
+        void ZywaKula(Canvas gdzie, Point c, double d)
+        {
+            int jak = Anim ? U.RuchKuli : 0; Ellipse Kolko(double s, Brush f, Transform t) { var e = new Ellipse { Width = s, Height = s, Fill = f, IsHitTestVisible = false, RenderTransform = t }; if (t != null) e.CacheMode = new BitmapCache(s > d * 0.9 ? 1 : 0.5); Canvas.SetLeft(e, c.X - s / 2); Canvas.SetTop(e, c.Y - s / 2); gdzie.Children.Add(e); return e; }
+            RadialGradientBrush G(params (double gdzieS, byte moc, uint barwa)[] p) { var b = new RadialGradientBrush(); foreach (var (g, m, k) in p) b.GradientStops.Add(new GradientStop(Color.FromArgb(m, (byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); b.Freeze(); return b; }
+            if (jak == Oddech) { uint k = U.Jasny ? 0x9C84F0u : 0xA99BFFu; swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * 1.18, G((0.8, 0, k), (0.85, 230, k), (0.92, 90, k), (1, 0, k)), null), Okres = 8, Od = 0.08, Do = 0.85 }); }
+            if (jak == Zagiecia) Zagiecie(gdzie, c, d); else if (gdzie == pole && Anim && U.Tlo == TloKosmosu.Czas) { Siatka(gdzie, c, d / 2); RuszSwiatla(gdzie); }
+            var obrot = jak == Blask ? new RotateTransform(0, d / 2, d / 2) : null; var kula = Kolko(d, jak == Blask ? Kolo.KulaBlask() : Kolo.Kula(), obrot); if (jak == Blask) swiatla.Add(new Swiatlo { Gdzie = gdzie, E = kula, Kat = obrot, Okres = 60, Od = 1, Do = 1 });
+            void S(uint barwa, double wielkosc, double okres, double faza) { var t = new TranslateTransform(); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * wielkosc, G((0, 255, barwa), (0.45, 120, barwa), (1, 0, barwa)), t), T = t, R = d * (0.49 - wielkosc / 2), Okres = okres, Faza = faza, Od = U.Jasny ? 0.2 : 0.16, Do = U.Jasny ? 0.38 : 0.32 }); }
+            if (jak == Zorza) { S(U.Jasny ? 0x7FE8D0u : 0x4FE0C8u, 0.62, 26, 0.1); S(U.Jasny ? 0xFFB4DCu : 0xE07BD0u, 0.54, -34, 0.6); } if (jak > 0) RuszSwiatla(gdzie);
+        }
+        void RuszSwiatla(Canvas gdzie)
+        {
+            foreach (var s in swiatla) { if (s.Gdzie != gdzie) continue; double a = 2 * Math.PI * (ruchT / s.Okres + s.Faza); if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
+                if (s.Skala != null) { double u = (ruchT / s.Okres + s.Faza) % 1; s.Skala.ScaleX = s.Skala.ScaleY = 1 - (1 - s.R) * Math.Pow(u, 1.9); s.E.Opacity = s.Do * Math.Sin(Math.PI * u); continue; }
+                if (s.T != null) { s.T.X = s.R * Math.Sin(a); s.T.Y = -s.R * Math.Cos(a); } s.E.Opacity = s.Od + (s.Do - s.Od) * (0.5 + 0.5 * Math.Sin(s.T == null ? a : a * 1.7)); }
         }
 
         // ---------- małe planety ----------

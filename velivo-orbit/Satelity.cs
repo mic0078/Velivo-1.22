@@ -76,8 +76,8 @@ namespace VelivoOrbit
         // nazwa pod kulą od razu po najechaniu, nad wszystkim
         void PodpisZ(Kolo k)
         {
-            if (podpisZ != null) { pole.Children.Remove(podpisZ); podpisZ = null; } if (k == null || k.Parent != pole) return; var t = Kolo.T(Win.Tytul(k.H), 14); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 240;
-            podpisZ = new Border { CornerRadius = new CornerRadius(15), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), Padding = new Thickness(13, 3, 13, 5), Child = t, IsHitTestVisible = false }; podpisZ.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); double s = podpisZ.DesiredSize.Width;
+            if (podpisZ != null) { pole.Children.Remove(podpisZ); podpisZ = null; } if (k == null || k.Parent != pole) return; var t = Kolo.T(Win.Tytul(k.H), 14);
+            podpisZ = new Border { CornerRadius = new CornerRadius(15), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), Padding = new Thickness(13, 3, 13, 5), Child = new Przewijany(t, 240), IsHitTestVisible = false }; podpisZ.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); double s = podpisZ.DesiredSize.Width;
             Panel.SetZIndex(podpisZ, 60); Canvas.SetLeft(podpisZ, Math.Max(4, Math.Min(pole.ActualWidth - s - 4, k.Srodek.X - s / 2))); Canvas.SetTop(podpisZ, Math.Min(pole.ActualHeight - podpisZ.DesiredSize.Height, k.Srodek.Y + k.D / 2 + 7)); pole.Children.Add(podpisZ);
         }
 

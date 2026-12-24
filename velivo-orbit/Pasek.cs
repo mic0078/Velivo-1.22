@@ -34,7 +34,7 @@ namespace VelivoOrbit
                 if (o.Anim) kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });   // spokojnie pulsuje, dopóki ktoś raz nie wróci
                 kregi.Click += (s, e) => { if (o.U.ZnaPowrot) return; o.U.ZnaPowrot = true; o.U.Zapisz(); kregi.BeginAnimation(OpacityProperty, null); };
             }
-            hi = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; hi.Sama(Kolo.Rysunek("u-ostatnio"), Tr("Ostatnie miejsca"), 33); hi.ToolTip = Listwa.Dymek(Tr("Ostatnie miejsca")); hi.Click += (s, e) => Kregi(o.OstatnieMiejsca); lewa.Children.Add(hi);
+            hi = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; hi.Sama(Kolo.Rysunek("u-ostatnio"), Tr("Ostatnie miejsca"), 33); hi.ToolTip = Listwa.Dymek(Tr("Ostatnie miejsca")); hi.Click += (s, e) => Kregi(o.OstatnieMiejsca); lewa.Children.Add(hi);
             otwarte = Guzik("", () => Kregi(o.Otwarte), Tr("Otwarte programy i pulpity")); otwarte.MaxWidth = 122; programy = Guzik(Tr("Programy"), () => Kregi(o.Programy), Tr("Wszystkie programy od A do Z")); lewa.Children.Add(szukanie);
             kacik = new Kacik(44, t => Kregi(() => o.OtworzTemat(t))); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             Szerokosc(szer);
@@ -52,7 +52,7 @@ namespace VelivoOrbit
             var l = o.OtwarteTutaj().OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Where(h => !dom || !o.NaOrbicie(h)).Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
-            var no = o.NapisOtwarte(l.Count); if (((TextBlock)otwarte.Content).Text != no) ((TextBlock)otwarte.Content).Text = no;
+            var no = o.NapisOtwarte(l.Count); if (Okno.Napis(otwarte).Text != no) Okno.Napis(otwarte).Text = no;
             string nowy = string.Join("|", wpisy.Select(x => x.h != IntPtr.Zero ? x.h.ToString() : x.r.Id)) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + kacik.Children.Count + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
 
             prawa.Children.Clear(); void Dodaj(string n, Action a) { var b = Okno.Przycisk(n, 15, a, false); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }

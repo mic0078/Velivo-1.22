@@ -30,7 +30,9 @@ namespace VelivoOrbit
             z["KulaPolysk"] = jasny ? G(0.33, 0.17, 0.34, (0, 0xFFFFFFFF), (0.35, 0xB3FFFFFF), (1, 0x00FFFFFF)) : G(0.33, 0.17, 0.36, (0, 0x73FFFFFF), (0.3, 0x3DDCD6FF), (1, 0x00DCD6FF));
             z["Halo"] = W(0x2EFFFFFF, 0x336D62B0); z["Wcisniete"] = W(0x665FE3C0, 0x661FA586); z["Najechane"] = W(0xFF3F3870, 0xFFE2D9FB); z["Podpis"] = W(0x70FFFFFF, 0x9023264A);
         }
-        internal static Brush Tapeta() { if (TloKosmosu.Wybrane > 0) return TloKosmosu.Pedzel(); if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
+        internal static Brush Tapeta() { if (TloKosmosu.Wybrane > 0 && TloKosmosu.Pedzel() is Brush kosmos) return kosmos; if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
+        // blask odrobinę mocniejszy, żeby było widać, że wędruje (właściciel 2026-12-24: „troszkę bardziej widoczna”)
+        internal static Brush KulaBlask() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF6F2FF, 0xFFD3C7F1, 0xFFA897DA) : Sfera(0xFF978AEE, 0xFF52469A, 0xFF1E1D40, 0xFF0A0A1B);
         internal static Brush Kula() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF8F5FF, 0xFFDCD2F5, 0xFFB3A4DE) : Sfera(0xFF8576DC, 0xFF4A3F8A, 0xFF1E1D40, 0xFF0B0B1E);
         // jedna barwa jako kula (planety)
         internal static Brush Planeta(Brush b) { var c = ((SolidColorBrush)b).Color; uint M(double k, byte do_) { byte X(byte v) => (byte)(v + (do_ - v) * k); return 0xFF000000u | (uint)X(c.R) << 16 | (uint)X(c.G) << 8 | X(c.B); } return Sfera(M(0.75, 255), M(0.18, 255), M(0.22, 0), M(0.55, 0)); }
@@ -65,8 +67,15 @@ namespace VelivoOrbit
         internal Kolo Tresc(ImageSource i, string nazwa, double obraz, double pismo, double szer, int wiersze = 2)
         {
             _podpis = nazwa; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
-            pismo = Miesci(nazwa, pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; t.MaxHeight = pismo * 1.22 * wiersze + 1; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
-            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
+            pismo = Miesci(nazwa, pismo, szer); if (wiersze == 2) wiersze = Zmiesc(nazwa, ref pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; double wys = pismo * 1.22 * Math.Min(3, wiersze) + 1; t.MaxHeight = wys; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
+            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(wiersze > 3 ? new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
+        }
+        // za długa nazwa najpierw trochę maleje, a gdy to nie wystarcza, dostaje trzeci wiersz; jeszcze dłuższa przewija się (Przewijany)
+        static int Zmiesc(string nazwa, ref double pismo, double szer)
+        {
+            if (nazwa.Length * pismo * 0.45 < szer) return 2; double p = pismo, najmniej = Math.Min(pismo, Math.Max(11, pismo * 0.82)); int ile = 2;
+            var t = T(nazwa, p); t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; for (; ; p -= 0.5) { p = Math.Max(p, najmniej); t.FontSize = p; t.LineHeight = 10; t.Measure(new Size(szer, double.PositiveInfinity)); ile = (int)Math.Round(t.DesiredSize.Height / 10); if (ile <= 2 || p <= najmniej) break; }
+            pismo = p; return Math.Max(2, ile);
         }
         // samo koło z ikoną, bez podpisu (listwa)
         internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _podpis = null; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; Content = _obraz; if (i != null) Obraz(i); else Litera(nazwa); System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
@@ -86,14 +95,8 @@ namespace VelivoOrbit
         {
             double b = _plaskie1 ? _io : D - 4; var g = _plaskie1 ? _obraz : new Grid { Width = b, Height = b }; g.Children.Clear(); var z = new ImageBrush(i) { Stretch = Stretch.UniformToFill }; RenderOptions.SetBitmapScalingMode(z, BitmapScalingMode.HighQuality); g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = z }); if (_plaskie1) { Flaga(); return; }
             foreach (var s in new[] { "KulaBrzeg", "KulaOdbicie" }) { var e = new System.Windows.Shapes.Ellipse { IsHitTestVisible = false }; e.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, s); g.Children.Add(e); }
-            if (!string.IsNullOrEmpty(_podpis)) { bool teczka = WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny; double p = Math.Max(12, D * (teczka ? 0.09 : 0.078)), szer = D * (teczka ? 0.8 : 0.66); var t = T(DwaWiersze(_podpis, (int)(szer / (p * 0.57))), p); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = szer; t.LineHeight = p * 1.18; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = teczka ? null : TloDymka, Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.1), Child = t }); if (teczka) { t.Foreground = Brushes.White; t.TextAlignment = TextAlignment.Center; } }
+            if (!string.IsNullOrEmpty(_podpis)) { bool teczka = WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny; double p = Math.Max(12, D * (teczka ? 0.09 : 0.078)), szer = D * (teczka ? 0.8 : 0.66); var t = T(_podpis.Replace('\n', ' '), p); t.LineHeight = p * 1.18; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = teczka ? null : TloDymka, Padding = new Thickness(9, 3, 9, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, D * 0.1), Child = new Przewijany(t, szer, p * 2.36 + 1) }); if (teczka) { t.Foreground = Brushes.White; t.TextAlignment = TextAlignment.Center; } }
             Content = g;
-        }
-        // długa nazwa pliku: dwa wiersze łamane przy kresce albo odstępie; za długa traci środek, nie koniec (zrzut-…-3.png)
-        internal static string DwaWiersze(string t, int n)
-        {
-            t = t.Replace('\n', ' '); n = Math.Max(6, n); if (t.Length <= n) return t; int k = t.LastIndexOfAny(new[] { ' ', '-', '_', '.' }, n - 1); if (k < n / 3) k = n - 1;
-            string a = t.Substring(0, k + 1).TrimEnd(), b = t.Substring(k + 1).TrimStart(); if (b.Length > n) b = "…" + b.Substring(b.Length - n + 1); return b == "" ? a : a + "\n" + b;
         }
         // pismo tak duże, żeby najdłuższe słowo zmieściło się w całości
         internal static double Miesci(string t, double pismo, double szer) { int n = 1; foreach (var s in t.Split(' ', '\n', '-')) n = Math.Max(n, s.Length); return Math.Max(10, Math.Min(pismo, szer / (n * 0.6))); }

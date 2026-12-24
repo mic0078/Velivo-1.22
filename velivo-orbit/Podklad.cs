@@ -11,7 +11,7 @@ namespace VelivoOrbit
     // Jeden wątek, tylko gdy podkład jest włączony; w ciszy nie trzyma urządzenia
     static class Podklad
     {
-        internal const int Bez = 0, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez podkładu", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny" };
+        internal const int Bez = 0, Synth = 6, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny" };
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
         static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth" };
         static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
@@ -70,10 +70,11 @@ namespace VelivoOrbit
             var t = DateTime.UtcNow; if ((t - spr).TotalMilliseconds >= 1000 || t < spr)
             {
                 spr = t; bool slychac; try { slychac = OknoAlarmu.Dzwoni || Inni(); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { slychac = false; }   // bez karty dźwiękowej Windows nie ma czego podać
-                if (slychac) { glosni++; if (glosni >= 2) cicho = 0; } else { glosni = 0; if (cicho < 4) cicho++; }
+                if (PelnyEkran()) { glosni = 2; cicho = 0; } else if (slychac) { glosni++; if (glosni >= 2) cicho = 0; } else { glosni = 0; if (cicho < 4) cicho++; }
             }
             return cicho < 4;
         }
+        internal static Func<bool> PelnyEkran = Przestrzen.CudzyPelnyEkran;   // gra na całym ekranie wycisza od razu, także gdy sama akurat milczy
         internal static Func<bool> Inni = () => GlosProgramu.SlychacInnych();
 
         // ---------- karta dźwiękowa ----------

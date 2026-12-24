@@ -65,10 +65,10 @@ namespace VelivoOrbit
             return l;
         }
 
-        // skąd wziąć własny dźwięk: foldery, które zna każdy, i dyski
-        internal static List<Rzecz> SkadDzwiek()
+        // skąd wziąć własny dźwięk albo tło: foldery, które zna każdy, i dyski
+        internal static List<Rzecz> SkadWziac(bool obrazy)
         {
-            var l = new List<Rzecz>(); foreach (var (n, f) in new[] { ("Muzyka", F(Environment.SpecialFolder.MyMusic)), ("Pulpit", F(Environment.SpecialFolder.DesktopDirectory)), ("Pobrane", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads")), ("Dokumenty", F(Environment.SpecialFolder.MyDocuments)) })
+            var l = new List<Rzecz>(); foreach (var (n, f) in new[] { obrazy ? ("Zdjęcia", F(Environment.SpecialFolder.MyPictures)) : ("Muzyka", F(Environment.SpecialFolder.MyMusic)), ("Pulpit", F(Environment.SpecialFolder.DesktopDirectory)), ("Pobrane", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads")), ("Dokumenty", F(Environment.SpecialFolder.MyDocuments)) })
                 if (Directory.Exists(f)) l.Add(new Rzecz { Id = "skad:" + n, Nazwa = Tr(n), Otworz = f, Folder = true, Dom = "pliki" });
             return l.Concat(Dyski()).ToList();
         }

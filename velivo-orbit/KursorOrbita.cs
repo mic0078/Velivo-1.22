@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace VelivoOrbit
 {
-    // 🖱️ własne kursory Orbita (właściciel 2026-12-23, trzy zestawy do wyboru). Tylko nad oknami Orbita, kursorów Windows nie zmienia.
+    // 🖱️ własne kursory Orbita (właściciel 2026-12-23, trzy zestawy do wyboru). Nad oknami Orbita zawsze, a w całym Windows na życzenie (2026-12-24): tylko na czas działania Orbita i bez zapisu w ustawieniach Windows.
     // Jedno miejsce: okna i przyciski ustawiają zwykłe Cursors.*, a tu są podmieniane na rysunek z wybranego zestawu
     static class KursorOrbita
     {
@@ -18,6 +18,29 @@ namespace VelivoOrbit
         static int zestaw; static bool czeka, przesuwa; static readonly Cursor[] _gotowe = new Cursor[5]; static int rozmiar;
 
         internal static void Wlacz(int z) { zestaw = z; Czysc(); }
+
+        // ---------- w całym Windows ----------
+        static int wWindows; internal static void WlaczWWindows(int z) { wWindows = z; if (z > 0) Podmien(); else Przywroc(); }
+        internal static string Znacznik = System.IO.Path.Combine(Dziennik.Folder, "kursor-podmieniony");   // po awarii następny start albo odinstalowanie oddaje kursor Windows
+        static readonly (uint id, int nasz)[] _systemowe = { (32512, Zwykly), (32649, Klik), (32513, Pisze), (32646, Przesuwa), (32514, Czeka), (32650, Czeka) };
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SetSystemCursor(IntPtr h, uint id);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint co, uint a, IntPtr b, uint zapis);
+        internal static void Podmien()
+        {
+            if (wWindows == 0) return;
+            try
+            {
+                System.IO.Directory.CreateDirectory(Dziennik.Folder); System.IO.File.WriteAllText(Znacznik, ""); int px = Rozmiar(new DrawingVisual());
+                foreach (var (id, nasz) in _systemowe) { var h = Surowy(Obraz(wWindows, nasz, px), Punkt(wWindows, nasz, px)); if (!SetSystemCursor(h, id)) { DestroyIcon(h); throw new ExternalException("kursor w Windows " + Marshal.GetLastWin32Error()); } }   // Windows przejmuje uchwyt
+            }
+            catch (Exception ex) when (ex is ExternalException || ex is OutOfMemoryException || ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "kursor w Windows"); Przywroc(); }
+        }
+        // Windows wczytuje od nowa kursory wybrane przez użytkownika
+        internal static void Przywroc()
+        {
+            if (!System.IO.File.Exists(Znacznik)) return; if (!SystemParametersInfo(0x57, 0, IntPtr.Zero, 0)) Dziennik.Blad(new ExternalException("SPI_SETCURSORS " + Marshal.GetLastWin32Error()), "kursor w Windows");
+            try { System.IO.File.Delete(Znacznik); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "kursor w Windows"); }
+        }
         internal static void Podepnij() => EventManager.RegisterClassHandler(typeof(Window), Mouse.QueryCursorEvent, new QueryCursorEventHandler(Pytanie), true);
         internal static void Przesuwaj(bool tak) { if (przesuwa == tak) return; przesuwa = tak; Mouse.UpdateCursor(); }
         internal static void Czekaj(bool tak) { if (czeka == tak) return; czeka = tak; Mouse.UpdateCursor(); }
@@ -31,9 +54,11 @@ namespace VelivoOrbit
         static Cursor Daj(int i, Visual okno)
         {
             int px = Rozmiar(okno); if (px != rozmiar) { rozmiar = px; for (int j = 0; j < _gotowe.Length; j++) { _gotowe[j]?.Dispose(); _gotowe[j] = null; } } if (_gotowe[i] != null) return _gotowe[i];
-            try { var p = i == Zwykly || i == Klik ? zestaw == 1 ? new Point(4, 4) : new Point(3.2, 3.2) : new Point(30, 30); return _gotowe[i] = Uchwyt(Obraz(zestaw, i, px), (int)(p.X * px / 60), (int)(p.Y * px / 60)); }
+            try { return _gotowe[i] = System.Windows.Interop.CursorInteropHelper.Create(new Uchwyt1(Surowy(Obraz(zestaw, i, px), Punkt(zestaw, i, px)))); }
             catch (Exception ex) when (ex is ExternalException || ex is OutOfMemoryException || ex is InvalidOperationException) { Dziennik.Blad(ex, "kursor"); zestaw = 0; return null; }
         }
+        // czubek strzałki albo środek rysunku
+        static int Punkt(int z, int i, int px) => (int)((i == Zwykly || i == Klik ? z == 1 ? 4 : 3.2 : 30) * px / 60);
         // tyle, ile użytkownik wybrał w Windows (ułatwienia dostępu), odrobinę więcej na gwiazdkę i planetę
         static int Rozmiar(Visual okno)
         {
@@ -58,14 +83,14 @@ namespace VelivoOrbit
         }
         static Brush Jeden(string s) => (Brush)new BrushConverter().ConvertFromInvariantString(s);
 
-        static Cursor Uchwyt(BitmapSource s, int x, int y)
+        static IntPtr Surowy(BitmapSource s, int punkt)
         {
             int n = s.PixelWidth; var p = new byte[n * n * 4]; s.CopyPixels(p, n * 4, 0);
             var bi = new BITMAPINFO { biSize = 40, biWidth = n, biHeight = -n, biPlanes = 1, biBitCount = 32 }; IntPtr kolor = CreateDIBSection(IntPtr.Zero, ref bi, 0, out var bity, IntPtr.Zero, 0), maska = CreateBitmap(n, n, 1, 1, new byte[(n + 15) / 16 * 2 * n]);
             try
             {
                 if (kolor == IntPtr.Zero || maska == IntPtr.Zero) throw new ExternalException("bitmapa kursora"); Marshal.Copy(p, 0, bity, p.Length);
-                var ii = new ICONINFO { fIcon = false, xHotspot = x, yHotspot = y, hbmMask = maska, hbmColor = kolor }; var h = CreateIconIndirect(ref ii); if (h == IntPtr.Zero) throw new ExternalException("kursor"); return System.Windows.Interop.CursorInteropHelper.Create(new Uchwyt1(h));
+                var ii = new ICONINFO { fIcon = false, xHotspot = punkt, yHotspot = punkt, hbmMask = maska, hbmColor = kolor }; var h = CreateIconIndirect(ref ii); if (h == IntPtr.Zero) throw new ExternalException("kursor"); return h;
             }
             finally { if (kolor != IntPtr.Zero) DeleteObject(kolor); if (maska != IntPtr.Zero) DeleteObject(maska); }
         }

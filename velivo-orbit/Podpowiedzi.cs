@@ -51,10 +51,10 @@ namespace VelivoOrbit
             else if (rada == Rada.Wybierz) { var k = pole.Children.OfType<Kolo>().FirstOrDefault(x => x.R != null) ?? m.FirstOrDefault(); if (k == null) return; cel = K(k); d = k.D; t = Tr("A teraz to, co przekładasz"); }
             else if (rada == Rada.Poloz) { if (wziete == null) return; var k = m.FirstOrDefault(x => !Trzymane(x) && x.Miejsce != "programy" && x.Miejsce != "dyski"); if (k == null) return; cel = K(k); d = k.D; t = Tr("I tam, gdzie ma być"); }
             else if (rada == Rada.Napisz) { cel = szukaj.TranslatePoint(new Point(szukaj.ActualWidth * 0.3, szukaj.ActualHeight / 2), Ekran); t = Tr("Szukasz czegoś? Napisz"); }
-            else if (rada == Rada.Uklad) { var b = Potomne<Button>(pole).FirstOrDefault(x => x.Content is TextBlock y && y.Text == Tr("Układ")); if (b == null) { cel = poczatek == null ? (Point?)null : N(poczatek); t = Tr("Na tej planecie jest za mało rzeczy na inny układ"); } else { cel = N(b); t = Tr("Tu zmienisz, jak wygląda ta planeta"); } }
+            else if (rada == Rada.Uklad) { var b = Potomne<Button>(pole).FirstOrDefault(x => (x.Content as Przewijany)?.Child is TextBlock y && y.Text == Tr("Układ")); if (b == null) { cel = poczatek == null ? (Point?)null : N(poczatek); t = Tr("Na tej planecie jest za mało rzeczy na inny układ"); } else { cel = N(b); t = Tr("Tu zmienisz, jak wygląda ta planeta"); } }
             else if (rada == Rada.Ostatnie) { cel = N(dolny.Historia1); t = Tr("Tu są miejsca, które były ostatnio otwarte"); }
             else if (rada == Rada.Zegar) { cel = N(dolny.Zegar1); t = Tr("Kliknij godzinę: kalendarz, alarmy, minutnik i stoper"); }
-            else if (rada == Rada.Ustawienia) { var b = Potomne<Button>(this).FirstOrDefault(x => x.Content is TextBlock y && y.Text == Tr("Ustawienia")); if (b == null) return; cel = N(b); t = Tr("Tu wybierzesz tło, ruch planet, kursor i dźwięki"); }
+            else if (rada == Rada.Ustawienia) { var b = Potomne<Button>(this).FirstOrDefault(x => (x.Content as Przewijany)?.Child is TextBlock y && y.Text == Tr("Ustawienia")); if (b == null) return; cel = N(b); t = Tr("Tu wybierzesz tło, ruch planet, kursor i dźwięki"); }
             else { Dymek_(Tr("I to wszystko. Miłego dnia!"), new Point(W / 2, H * 0.12)); return; }
             if (cel == null) return; var c = cel.Value; if (d > 0) Pierscien(c, d + 20);
             // napis tuż przy miejscu, po stronie środka ekranu, żeby nic nie wyszło poza ekran

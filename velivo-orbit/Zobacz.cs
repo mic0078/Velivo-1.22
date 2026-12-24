@@ -28,7 +28,7 @@ namespace VelivoOrbit
         {
             var co = JakiPlik(r); if (co == Rodzaj.Nic) return; var obok = Lista().Where(x => JakiPlik(x) != Rodzaj.Nic).ToList(); if (!obok.Any(x => x.Id == r.Id)) obok = new System.Collections.Generic.List<Rzecz> { r }; int tu = obok.FindIndex(x => x.Id == r.Id);
             Nakladka(); int nr = ktoryPodglad; double W = Ekran.ActualWidth, H = Ekran.ActualHeight, d = Math.Min(H * 0.88, W * 0.8); var c = Srodek(); var dy = Dysk(c, d, "", 16); var g = new Grid(); dy.Child = g;
-            var t = Kolo.T(r.Nazwa.Split('\n')[0], Math.Max(14, d * 0.026)); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = d * 0.5; t.VerticalAlignment = VerticalAlignment.Top; t.Margin = new Thickness(0, d * 0.055, 0, 0); g.Children.Add(t);
+            var t = Kolo.T(r.Nazwa.Split('\n')[0], Math.Max(14, d * 0.026)); t.VerticalAlignment = VerticalAlignment.Top; t.Margin = new Thickness(0, d * 0.055, 0, 0); g.Children.Add(new Przewijany(t, d * 0.5));
             var dol = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.055) }; g.Children.Add(dol);
             Button P(string n, Action a, bool m) { var b = Przycisk(n, 15, a, m); b.Height = 42; b.Margin = new Thickness(5, 0, 5, 0); dol.Children.Add(b); return b; }
             void Tresc(FrameworkElement e) { e.Margin = new Thickness(0, 0, 0, d * 0.02); g.Children.Insert(0, e); } void Slowo(string s) { var x = Kolo.T(s, 16, FontWeights.Normal, Kolo.Szary); x.MaxWidth = d * 0.6; x.VerticalAlignment = VerticalAlignment.Center; Tresc(x); }

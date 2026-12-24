@@ -1,4 +1,4 @@
-# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png, potem JPG o jakości 86.
+# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png i jasne 1j.png-6j.png, potem JPG o jakości 86.
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy.ndimage import gaussian_filter
@@ -28,7 +28,14 @@ def gwiazdy(im,seed,ile,waga=None,maxr=1.0):
     for s,g in((2.2,14),(6,34)): 
         for c in range(3): po[...,c]+=gaussian_filter(l2[...,c],s)*g*.55
     return im+r1+po*maxr
-def zap(n,im): Image.fromarray((np.clip(im+(np.random.default_rng(9).random(im.shape)-.5)/255,0,1)*255+.5).clip(0,255).astype(np.uint8)).save(n+".png")
+def zap(n,im):
+    def pisz(n,o): Image.fromarray((np.clip(o+(np.random.default_rng(9).random(o.shape)-.5)/255,0,1)*255+.5).clip(0,255).astype(np.uint8)).save(n+".png")
+    pisz(n,im); pisz(n+"j",jasne(np.clip(im,0,1)))
+# wersja do jasnego wyglądu: jasna przestrzeń, mgławice zostają barwą, a najjaśniejsze miejsca i gwiazdy bielą. Przestrzeń jest liliowo-błękitna, nie biała, żeby nie raziła; ciemne napisy są czytelne bez mgły
+def jasne(a):
+    m=a.max(2);n=a.min(2);lo=np.percentile(m,5);hi=max(np.percentile(m,99),lo+.3);k=np.clip((m-n)/np.maximum(m,1e-3)*1.6,0,1)[...,None]
+    barwa=(1-(1-a/np.maximum(m,1e-3)[...,None])*1.15)*.88*k+np.array([.60,.52,.93])*(1-k);s=(np.clip((m-lo)/(hi-lo),0,1)**.75*.7+.04)[...,None];g=np.clip((n-.5)/.3,0,1)[...,None]
+    return ((np.array([.84,.845,.945])*(1-s)+barwa*s)*(1-g)+g).astype(np.float32)
 def scr(a,b): return 1-(1-np.clip(a,0,1))*(1-np.clip(b,0,1))
 # 1 Droga Mleczna
 def pas(jasny=False):

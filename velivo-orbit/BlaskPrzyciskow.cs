@@ -14,6 +14,7 @@ namespace VelivoOrbit
     {
         static readonly List<Button> zywe = new List<Button>(); static readonly Random los = new Random(); static DispatcherTimer zegar;
         static readonly Brush[] _barwy = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu, 0xFF8FB4FFu }.Select(Kolo.B).ToArray();
+        internal static bool Stoi;   // ruch zatrzymany przyciskiem
         internal static int Ostatnio;   // ile rozbłysło w ostatniej turze
 
         internal static void Dolacz(Button b) { b.Loaded += (s, e) => { if (!zywe.Contains(b)) zywe.Add(b); Pilnuj(); }; b.Unloaded += (s, e) => { zywe.Remove(b); Pilnuj(); }; }
@@ -23,7 +24,7 @@ namespace VelivoOrbit
         }
         internal static void Tura()
         {
-            zegar.Interval = TimeSpan.FromSeconds(3.5 + 5 * los.NextDouble()); Ostatnio = 0; if (!Przewijany.Rusza()) return;
+            zegar.Interval = TimeSpan.FromSeconds(3.5 + 5 * los.NextDouble()); Ostatnio = 0; if (Stoi || !Przewijany.Rusza()) return;
             // przezroczyste to wiersze list i godzina - te nie mają brzegu, który mógłby się świecić
             var l = zywe.Where(b => b.IsVisible && b.ActualWidth > 0 && b.Background is SolidColorBrush t && t.Color.A > 0 && !b.IsMouseOver && Przewijany.Wolno(Window.GetWindow(b))).ToList(); if (l.Count == 0) return;
             double x = los.NextDouble(); int ile = Math.Min(l.Count, x < 0.45 ? 1 : x < 0.7 ? 2 : x < 0.88 ? 3 : 4); foreach (var b in l.OrderBy(_ => los.Next()).Take(ile)) if (Blysnij(b, 0.9 * los.NextDouble())) Ostatnio++;

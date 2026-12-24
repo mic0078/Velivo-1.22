@@ -14,7 +14,7 @@ namespace VelivoOrbit
         internal const int Bez = 0, Synth = 6, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny" };
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
         static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth" };
-        static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
+        static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany, zatrzymany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
         internal static double MinutOd = 8, MinutDo = 16;   // losowo: tyle gra jeden, zanim powoli ustąpi następnemu
         internal static volatile int Zmian; internal static volatile int Buforow;   // ile oddano do karty - do sprawdzenia, że naprawdę gra
 
@@ -24,6 +24,7 @@ namespace VelivoOrbit
             if (k != Bez) lock (_kl) if (watek == null) (watek = new Thread(Praca) { IsBackground = true, Name = "Velivo-podklad", Priority = ThreadPriority.AboveNormal }).Start(); _budz.Set();
         }
         internal static void Zablokowany(bool tak) { zablokowany = tak; _budz.Set(); }
+        internal static void Zatrzymany(bool tak) { zatrzymany = tak; _budz.Set(); }
 
         // ---------- odtwarzanie ----------
         static void Praca()
@@ -42,10 +43,10 @@ namespace VelivoOrbit
             int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; IZrodlo nast = null; double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
             while (zmiana == z)
             {
-                if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany) { _budz.WaitOne(1000); continue; }
+                if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany || zatrzymany) { _budz.WaitOne(1000); continue; }
                 using (var w = new Wyjscie(s.Hz, ramek)) while (true)
                     {
-                        bool koniec = zmiana != z || zablokowany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno) * poziom; if (koniec && g < 0.0005) break;
+                        bool koniec = zmiana != z || zablokowany || zatrzymany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno) * poziom; if (koniec && g < 0.0005) break;
                         Pelny(s, b);
                         // losowo: następny narasta, gdy poprzedni cichnie; razem mają stałą głośność
                         if (nr != Wlasny && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = nr; while (n == nr) n = los.Next(1, Wlasny); nr = n; nast = new Nasz(_zasoby[n]); zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }

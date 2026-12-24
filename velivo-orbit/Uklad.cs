@@ -31,6 +31,10 @@ namespace VelivoOrbit
         public string TloPlik { get; set; } = "";   // własny obraz jako tło
         public int RuchDuzych { get; set; }   // 0 bez, 1 unoszenie, 2 powolna orbita, 3 oddech światła
         public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
+        public bool PodkladStoi { get; set; }   // muzyka zatrzymana jednym kliknięciem; wybór dźwięku zostaje
+        public bool RuchStoi { get; set; }   // wszystkie ruchy Kosmosu zatrzymane jednym kliknięciem; wybrane efekty zostają
+        public bool Pad { get; set; }   // kontroler do gier steruje Orbitem - tylko na wyraźne życzenie
+        public bool PadPowrot { get; set; } = true;   // przytrzymane Widok i Menu wracają z programu
         public bool NoweDomyslne { get; set; }   // zapisane przed zmianą domyślnych (Płynący synth, najwolniejsze tempo) przechodzi na nowe raz
         public List<string> Historia { get; set; } = new List<string>();   // ostatnie miejsca, najnowsze pierwsze: m: planeta, f: folder|nazwa, k: kosz, t: w tle, o: ustawienia
         public int Tlo { get; set; }   // tło kosmosu: 0 barwy Velivo, 1-5 obrazy

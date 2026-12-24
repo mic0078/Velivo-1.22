@@ -36,6 +36,8 @@ namespace VelivoOrbit
         internal void Odnow() { sa.Clear(); c.Children.Clear(); Rysuj(VerticalOffset); }
         internal void DoWiersza(int i) => Do(i * rh);
         internal void Przesun(double wierszy) => Do(cel + wierszy * rh);
+        // wiersz wybrany kontrolerem w całości na widoku, z jednym zapasowym
+        internal void Odslon(FrameworkElement e) { double y = Canvas.GetTop(e); if (y < cel + rh) Do(y - rh); else if (y + 2 * rh > cel + wys * 0.95) Do(y + 2 * rh - wys * 0.95); }
         void Do(double y) { y = Ogranicz(y); if (Math.Abs(y - cel) < 0.5) return; cel = y; if (!anim) { BeginAnimation(Miejsce, null); ScrollToVerticalOffset(y); return; } BeginAnimation(Miejsce, new DoubleAnimation(VerticalOffset, y, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
         protected override void OnPreviewMouseWheel(MouseWheelEventArgs e) { e.Handled = true; Przesun(e.Delta < 0 ? 3 : -3); }
         // strzałki i Tab z klawiatury przewijają listę same (BringIntoView) - pamiętamy, dokąd doszła
@@ -101,7 +103,7 @@ namespace VelivoOrbit
             var b = Przycisk("", pismo, () => { }, false); b.Content = g; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Background = b.BorderBrush = Brushes.Transparent; b.Padding = new Thickness(8, 0, 8, 0); System.Windows.Automation.AutomationProperties.SetName(b, r.Nazwa.Split('\n')[0]);
             // wiersz zachowuje się jak koło: klik, „Układaj” i menu prawego przycisku te same co wszędzie
             Kolo Kolem() => new Kolo(10, Kolo.Pusty, Kolo.Pusty) { R = r, Srodek = b.TranslatePoint(new Point(b.ActualWidth / 2, b.ActualHeight / 2), pole) };
-            b.Click += (s, e) => { if (uklada) KlikUkladania(Kolem()); else x.A(Kolem().Srodek); }; b.MouseRightButtonUp += (s, e) => { e.Handled = true; Menu(Kolem(), e.GetPosition(Ekran)); };
+            b.Click += (s, e) => { if (uklada) KlikUkladania(Kolem()); else x.A(Kolem().Srodek); }; b.MouseRightButtonUp += (s, e) => { e.Handled = true; Menu(Kolem(), e.GetPosition(Ekran)); }; b.Tag = (Func<Kolo>)Kolem;
             if (wybor || r.Id.StartsWith("sys:", StringComparison.Ordinal)) return b; bool jest = U.WSkrotach(r); var op = Tr(jest ? "Na księżyc" : "Dodaj do ulubionych"); var gw = new Kolo(Math.Min(34, rh * 0.68), Kolo.Pusty, Kolo.Pusty) { Opacity = jest ? 1 : 0, ToolTip = Listwa.Dymek(op), Focusable = false }; gw.Sama(PanelWindows.Obraz(PanelWindows.Gwiazda, jest ? Ziel : Zol), op, gw.D * 0.62); gw.Click += (s, e) => { e.Handled = true; DoSkrotow(r); }; D(gw, 4);
             if (!jest) { b.MouseEnter += (s, e) => gw.Opacity = 1; b.MouseLeave += (s, e) => gw.Opacity = 0; } return b;
         }

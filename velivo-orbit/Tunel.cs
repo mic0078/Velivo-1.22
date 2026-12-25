@@ -36,16 +36,16 @@ namespace VelivoOrbit
 
     sealed class Tunel
     {
-        internal const int Wylaczony = 0, Krotki = 1, Pelny = 2; internal static readonly string[] Nazwy = { "wyłączony", "krótki", "pełny" };
+        internal const int Wylaczony = 0, Krotki = 1, Pelny = 2, DoOkna = 3; internal static readonly string[] Nazwy = { "wyłączony", "krótki", "pełny", "do gotowego okna" }; internal const double NajdluzejProgram = 40, NajdluzejGra = 120;
         // jak długo: wejście, najkrótszy lot, wyjście i ile najwyżej czeka na okno
         internal readonly struct Czas { internal readonly double Wejscie, Lot, Wyjscie, Najdluzej; internal Czas(double a, double b, double c, double d) { Wejscie = a; Lot = b; Wyjscie = c; Najdluzej = d; } }
-        internal static Czas Jaki(int tryb, bool program) => tryb == Pelny && program ? new Czas(0.45, 0.55, 0.45, 6) : new Czas(0.24, 0.06, 0.30, 1.2);
+        internal static Czas Jaki(int tryb, bool program) => tryb == DoOkna && program ? new Czas(0.45, 0.55, 0.45, NajdluzejGra + 5) : tryb == Pelny && program ? new Czas(0.45, 0.55, 0.45, 6) : new Czas(0.24, 0.06, 0.30, 1.2);
         // karta bez sprzętowego rysowania liczyłaby cały ekran procesorem
         internal static Func<bool> Karta = () => RenderCapability.Tier >> 16 >= 2;
 
         static readonly SolidColorBrush Granat = Barwa(); static SolidColorBrush Barwa() { var b = new SolidColorBrush(Color.FromRgb(3, 4, 18)); b.Freeze(); return b; }
-        static Tunel jedyny; static readonly object _kl = new object(); Dispatcher d; Window okno; ObrazTunelu obraz; Image ikona; Ellipse brzeg; Grid calosc; IntPtr h; readonly ManualResetEventSlim gotowy = new ManualResetEventSlim();
-        Czas czas; double start, wyjscieOd; Point skad; Prostokat pole; Action zakryty; bool leci, koniec, odRazu; int rozgrzewka, klatek; BitmapCache gestosc; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew(); double T => zegar.Elapsed.TotalSeconds;
+        static Tunel jedyny; static readonly object _kl = new object(); Dispatcher d; Window okno; ObrazTunelu obraz; Image ikona; TextBlock napis; Ellipse brzeg; Grid calosc; IntPtr h; readonly ManualResetEventSlim gotowy = new ManualResetEventSlim();
+        Czas czas; double start, wyjscieOd; Point skad; Prostokat pole; Action zakryty; volatile bool leci; bool koniec, odRazu, czeka; int rozgrzewka, klatek; BitmapCache gestosc; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew(); double T => zegar.Elapsed.TotalSeconds;
         internal static bool Leci => jedyny?.leci == true;
 
         Tunel()
@@ -60,8 +60,9 @@ namespace VelivoOrbit
             obraz = new ObrazTunelu(); var tlo = new Grid { CacheMode = gestosc = new BitmapCache(0.6), Children = { new Rectangle { Fill = ObrazTunelu.Pedzel("rdzen.jpg"), Effect = obraz } } };   // obraz świateł wystarczy liczyć w mniejszej gęstości; ostre zostają ikona i brzeg przejścia
             ikona = new Image { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; RenderOptions.SetBitmapScalingMode(ikona, BitmapScalingMode.HighQuality);
             var p = new RadialGradientBrush(); foreach (var (g, k) in new[] { (0.86, 0x00000000u), (0.94, 0x70706CFFu), (0.985, 0xF0B9C4FFu), (1.0, 0xFFFFFFFFu) }) p.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(k >> 24), (byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); p.Freeze();
-            brzeg = new Ellipse { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = p }; calosc = new Grid { ClipToBounds = true, Children = { tlo, ikona, brzeg } };
-            okno = new Window { Title = "", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, IsHitTestVisible = false, Background = Granat, Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight, Content = calosc };
+            brzeg = new Ellipse { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = p }; napis = new TextBlock { FontFamily = Kolo.Czcionka, FontWeight = FontWeights.Bold, FontSize = 20, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 70), Opacity = 0 }; calosc = new Grid { ClipToBounds = true, Children = { tlo, ikona, napis, brzeg } };
+            okno = new Window { Title = "", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Background = Granat, Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight, Content = calosc };
+            okno.PreviewMouseDown += (s, e) => { e.Handled = true; if (czeka) koniec = true; };   // przy długim locie kliknięcie albo Esc odsłania ekran
             h = new WindowInteropHelper(okno).EnsureHandle(); HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Granat.Color; SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x20 | 0x80 | 0x08000000);   // mysz i klawiatura przechodzą do okna pod spodem
             Schowaj(); okno.Show(); Schowaj();
         }
@@ -72,17 +73,18 @@ namespace VelivoOrbit
         internal static void Przygotuj(int tryb) { if (tryb != Wylaczony && Karta()) Daj(); }
 
         // skad: punkt ekranu w pikselach; null = tunel od razu na cały ekran (powrót). zakryty: chwila, gdy ekran jest już zasłonięty
-        internal static bool Skocz(int tryb, bool program, Prostokat pole, Point? skad, ImageSource ikona, Action zakryty = null)
+        internal static bool Skocz(int tryb, bool program, Prostokat pole, Point? skad, ImageSource ikona, Action zakryty = null, string nazwa = null)
         {
             if (tryb == Wylaczony || !Karta() || pole.W < 200 || pole.H < 200) return false; var t = Daj(); if (!t.gotowy.Wait(400) || t.d == null) return false; if (ikona != null && !ikona.IsFrozen) ikona = null;
-            var a = new Action(() => { try { t.Zacznij(Jaki(tryb, program), pole, skad, ikona, zakryty); } catch (Exception ex) { t.Padl(ex); } }); if (skad == null) try { t.d.Invoke(a, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromMilliseconds(150)); } catch (TimeoutException) { return false; } else t.d.BeginInvoke(DispatcherPriority.Send, a); return true;
+            var a = new Action(() => { try { t.Zacznij(Jaki(tryb, program), pole, skad, ikona, zakryty, tryb == DoOkna && program ? nazwa ?? "" : null); } catch (Exception ex) { t.Padl(ex); } }); if (skad == null) try { t.d.Invoke(a, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromMilliseconds(150)); } catch (TimeoutException) { return false; } else t.d.BeginInvoke(DispatcherPriority.Send, a); return true;
         }
         // okno programu już jest (albo nic się nie otworzyło) - przejście otwiera się na tym, co jest pod spodem
-        internal static void Otworz() { var t = jedyny; if (t?.d != null) t.d.BeginInvoke(new Action(() => t.koniec = true)); }
+        // pewne = false: samo pojawienie się okna; przy „do gotowego okna” to jeszcze za wcześnie
+        internal static void Otworz(bool pewne = false) { var t = jedyny; if (t?.d != null) t.d.BeginInvoke(new Action(() => { if (pewne || !t.czeka) t.koniec = true; })); }
 
-        void Zacznij(Czas c, Prostokat p, Point? s, ImageSource i, Action z)
+        void Zacznij(Czas c, Prostokat p, Point? s, ImageSource i, Action z, string nazwa)
         {
-            Zakryj(); czas = c; pole = p; odRazu = s == null; skad = s is Point q ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+            Zakryj(); czas = c; pole = p; odRazu = s == null; skad = s is Point q ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; czeka = nazwa != null; int st = GetWindowLong(h, -20); SetWindowLong(h, -20, czeka ? st & ~0x20 : st | 0x20); napis.Opacity = 0; napis.Text = czeka ? Velivo.Jezyk.Tr("Otwieram: ") + nazwa + "\n" + Velivo.Jezyk.Tr("Kliknij albo naciśnij Esc, żeby zobaczyć ekran") : ""; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
             SetWindowPos(h, new IntPtr(-1), p.L, p.T, p.W, p.H, 0x10 | 0x200); if (!leci) { leci = true; CompositionTarget.Rendering += Klatka; } Rysuj();
         }
         void Klatka(object s, EventArgs e) { try { Rysuj(); } catch (Exception ex) { Padl(ex); } }
@@ -94,6 +96,7 @@ namespace VelivoOrbit
         {
             if (rozgrzewka > 0) { rozgrzewka--; start = T; obraz.Ustaw(3, new Point(skad.X / pole.W, skad.Y / pole.H), (double)pole.W / pole.H); return; }   // przejście otwiera się dopiero, gdy karta ma już obraz
             klatek++; double t = T - start, wej = odRazu ? 0 : czas.Wejscie, we = wej == 0 ? 1 : Math.Min(1, t / wej); if (we >= 1) Zakryj();
+            if (czeka) { if (t > 0.6 && (GetAsyncKeyState(0x1B) & 0x8000) != 0) koniec = true; napis.Opacity = Math.Max(0, Math.Min(1, (t - 3) / 0.6)) * (wyjscieOd < 0 ? 1 : 0); }
             if (wyjscieOd < 0 && t >= wej + czas.Lot && (koniec || t > wej + czas.Najdluzej)) wyjscieOd = t; double wy = wyjscieOd < 0 ? 0 : (t - wyjscieOd) / czas.Wyjscie; if (wy >= 1) { if (klatek > 8 && t / klatek > 0.028) gestosc.RenderAtScale = Math.Max(0.3, gestosc.RenderAtScale * 0.7); Koncz(); return; }   // słabsza karta: następny skok ma mniejszą gęstość, więc jest płynniejszy
             double W = pole.W, H = pole.H, k = we * we * (3 - 2 * we); var sr = new Point(skad.X + (W / 2 - skad.X) * k, skad.Y + (H / 2 - skad.Y) * k); var g = obraz.Ustaw((odRazu ? -1 : 1) * t * 1.15 + 3, new Point(sr.X / W, sr.Y / H), W / H);
             double Zasieg(Point c) => Math.Sqrt(Math.Pow(Math.Max(c.X, W - c.X), 2) + Math.Pow(Math.Max(c.Y, H - c.Y), 2)); double skala = calosc.ActualWidth > 0 ? calosc.ActualWidth / W : 1;
@@ -110,7 +113,7 @@ namespace VelivoOrbit
             if (dziura) { var w = CreateRectRgn(0, 0, pole.W, pole.H); CombineRgn(w, w, k, 4); DeleteObject(k); k = w; } if (SetWindowRgn(h, k, true) == 0) DeleteObject(k);   // przyjęty kształt należy już do Windows
         }
 
-        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wy, uint co); [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);
         [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int a, int b, int c, int d); [DllImport("gdi32.dll")] static extern IntPtr CreateEllipticRgn(int a, int b, int c, int d); [DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr w, IntPtr a, IntPtr b, int jak); [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     }

@@ -158,7 +158,7 @@ namespace VelivoOrbit
         internal void Poprzedni(Bok s) { if (s.Byly.Count > 0) Idz(s, s.Byly.Pop(), false); }
         internal void Wyzej(Bok s) { if (s.Folder == null) return; var r = System.IO.Path.GetDirectoryName(s.Folder); Idz(s, string.IsNullOrEmpty(r) ? null : r); }
         void Zapamietaj() { U.ObokL = zL.Folder; U.ObokP = zP.Folder; Zapisz(); }
-        internal void OtworzWpis(Bok s, Wpis x) { if (x.Folder) Idz(s, x.Sciezka); else { Skok(false, x.Rys, Mouse.GetPosition(pole)); Puszczaj(x.Sciezka, x.Nazwa, false); } }
+        internal void OtworzWpis(Bok s, Wpis x) { if (x.Folder) Idz(s, x.Sciezka); else { var m = Mouse.GetPosition(pole); if (U.Skok == Tunel.DoOkna) SkokDoOkna(x.Rys, m, x.Nazwa, false); else Skok(false, x.Rys, m); Puszczaj(x.Sciezka, x.Nazwa, false); } }
         internal void MenuWpisu(Bok s, Wpis x, Point p) { zTu = s; if (!s.Zazn.Contains(x.Sciezka)) { s.Zazn.Clear(); s.Zazn.Add(x.Sciezka); Zaznaczono(s); } var l = s.Zazn.ToList(); if (s.Folder == null) { Krag(p, x.Nazwa, new List<(string, Action)> { (Tr("Otwórz"), () => Idz(s, x.Sciezka)), (Tr("Informacje"), () => InformacjeObok()) }); return; } Krag(p, l.Count > 1 ? Tr("Rzeczy: ") + l.Count : x.Nazwa, MenuPlikow(l, x.Folder, p, () => OtworzWpis(s, x))); }
 
         // ---------- przyciski ----------

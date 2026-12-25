@@ -82,10 +82,11 @@ namespace VelivoOrbit
             if ((ex & (0x80000 | 0x80 | 0x200000)) == 0 || !GetWindowRect(h, out var r)) return false; var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B;
         }
         // gra albo film innego programu na całym ekranie; zwykłe zmaksymalizowane okno (z paskiem tytułu), pulpit i nakładki do zrzutów to nie to
+        internal static bool ZajmujeEkran(IntPtr h, Prostokat r) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B; }
         internal static bool CudzyPelnyEkran()
         {
             var h = GetForegroundWindow(); if (h == IntPtr.Zero || Pulpit(h) || Nakladka(h) || !IsWindowVisible(h) || IsIconic(h) || (GetWindowLong(h, -16) & Podpis) == Podpis && IsZoomed(h) || !GetWindowRect(h, out var r)) return false;
-            var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref m) || r.L > m.Caly.L || r.T > m.Caly.T || r.R < m.Caly.R || r.B < m.Caly.B) return false; GetWindowThreadProcessId(h, out uint pid); return pid != ja;
+            if (!ZajmujeEkran(h, r)) return false; GetWindowThreadProcessId(h, out uint pid); return pid != ja;
         }
         static readonly uint ja = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
         internal static bool NakladkaTeraz => Nakladka(GetForegroundWindow());

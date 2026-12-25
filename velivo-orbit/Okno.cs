@@ -28,7 +28,7 @@ namespace VelivoOrbit
         readonly Dictionary<string, Point> gdzie = new Dictionary<string, Point>();
         Dictionary<string, List<IntPtr>> dziala = new Dictionary<string, List<IntPtr>>(StringComparer.OrdinalIgnoreCase);
         readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }, dymekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) }, zmiana = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
-        readonly List<FileSystemWatcher> nasluch = new List<FileSystemWatcher>(); TextBlock godzina; Border tarczaSrodka; double srSrodka; IInputElement przedNakladka;
+        readonly List<FileSystemWatcher> nasluch = new List<FileSystemWatcher>(); TextBlock godzina; Border tarczaSrodka; Canvas kulaSrodka; double srSrodka; IInputElement przedNakladka;
 
         readonly TextBlock podpis;
         internal Okno(Czytnik c, Uklad u)
@@ -337,11 +337,22 @@ namespace VelivoOrbit
 
         void Tlo(double rx0, double ry0, Point c, double d, double rx2 = 0, double ry2 = 0)
         {
-            void E(double rx, double ry, Brush o, double g, Brush f = null) { var e = new Ellipse { Width = 2 * rx, Height = 2 * ry, Stroke = o, StrokeThickness = g, Fill = f, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - rx); Canvas.SetTop(e, c.Y - ry); pole.Children.Add(e); }
+            void E(double rx, double ry, Brush o, double g) { var e = new Ellipse { Width = 2 * rx, Height = 2 * ry, Stroke = o, StrokeThickness = g, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - rx); Canvas.SetTop(e, c.Y - ry); pole.Children.Add(e); }
             if (rx0 > 0) { Orbita(c, rx0, ry0); if (rx2 > 0) Orbita(c, rx2, ry2); else Orbita(c, rx0 * 0.82, ry0 * 0.86); }
-            if (rx0 > 0) E(rx0, ry0, Kolo.Orbita1, 2); if (rx2 > 0) E(rx2, ry2, Kolo.Orbita1, 2); else if (rx0 > 0) E(rx0 * 0.82, ry0 * 0.86, Kolo.Orbita2, 1.5); E(d / 2 + 11, d / 2 + 11, null, 0, Kolo.Poswiata); { var e = new Ellipse { Width = d * 1.16, Height = d * 1.16, Fill = Kolo.KulaCien, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - d * 0.58); Canvas.SetTop(e, c.Y - d * 0.545); pole.Children.Add(e); }
-            ZywaKula(pole, c, d); tarczaSrodka = new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1), Background = Brushes.Transparent };
+            if (rx0 > 0) E(rx0, ry0, Kolo.Orbita1, 2); if (rx2 > 0) E(rx2, ry2, Kolo.Orbita1, 2); else if (rx0 > 0) E(rx0 * 0.82, ry0 * 0.86, Kolo.Orbita2, 1.5);
+            kulaSrodka = new Canvas { IsHitTestVisible = false, Opacity = U.KoloWidac / 100.0 }; pole.Children.Add(kulaSrodka); void Pod(double s, double y, Brush f) { var e = new Ellipse { Width = s, Height = s, Fill = f }; Canvas.SetLeft(e, c.X - s / 2); Canvas.SetTop(e, y); kulaSrodka.Children.Add(e); }
+            Pod(d + 22, c.Y - d / 2 - 11, Kolo.Poswiata); Pod(d * 1.16, c.Y - d * 0.545, Kolo.KulaCien);
+            ZywaKula(pole, c, d, kulaSrodka); tarczaSrodka = new Border { Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1), Background = Brushes.Transparent };
             tarczaSrodka.MouseLeftButtonUp += (s, e) => { if (wziete != null && !e.Handled && !(e.OriginalSource is TextBlock z && z.Parent is ContentPresenter)) { e.Handled = true; Poloz("", null); } }; tarczaSrodka.MouseRightButtonUp += (s, e) => { if (!e.Handled) { e.Handled = true; Przejdz(e.GetPosition(Ekran)); } }; Canvas.SetLeft(tarczaSrodka, c.X - d / 2); Canvas.SetTop(tarczaSrodka, c.Y - d / 2); pole.Children.Add(tarczaSrodka);
+        }
+        // 🫧 pokrętło obok okręgu, bez przyciemnienia ekranu: skutek widać od razu na prawdziwym okręgu (właściciel 2026-12-25: „od 10 do 100”)
+        void UstawPrzezroczystosc()
+        {
+            Nakladka(); nakladka.Background = Brushes.Transparent; poZamknieciu = () => Z(nakladka, Panel.BackgroundProperty, "Zaslona"); double W = Ekran.ActualWidth, H = Ekran.ActualHeight;
+            var k = new Pokretlo(Math.Max(190, Math.Min(270, Math.Min(W, H) * 0.27)), 90, 10, U.KoloWidac - 10, Kolo.Mieta, Kolo.Rysunek("u-ukryte"), Tr("Przezroczystość"), v => v + 10 + " %", true, null);
+            k.Zmiana += (v, koniec) => { U.KoloWidac = v + 10; if (kulaSrodka != null) kulaSrodka.Opacity = U.KoloWidac / 100.0; if (koniec) Zapisz(); };
+            double r = (tarczaSrodka?.Width ?? 0) / 2; var c = tarczaSrodka?.TranslatePoint(new Point(r, r), nakladka) ?? Srodek(); double x = c.X + r + 12; if (x + k.Width > W - 8) x = c.X - r - 12 - k.Width; x = Math.Max(8, Math.Min(W - k.Width - 8, x)); double y = Math.Max(8, Math.Min(H - k.Height - 60, c.Y - k.Height / 2));
+            Canvas.SetLeft(k, x); Canvas.SetTop(k, y); nakladka.Children.Add(k); var g = Przycisk(Tr("Gotowe"), 16, ZamknijNakladke, true); g.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(g, x + (k.Width - g.DesiredSize.Width) / 2); Canvas.SetTop(g, y + k.Height - 6); nakladka.Children.Add(g); k.Focus();
         }
         void Srodkowy(double d, int ile, int z)
         {
@@ -417,7 +428,7 @@ namespace VelivoOrbit
             new Punkt { Obraz = Kolo.Rysunek(new[] { "o-planeta", "e-iskra", "e-zorza", "e-pyl" }[U.Efekt]), G = "ruch", T = Tr("Efekt: ") + Tr(Efekt.Nazwy[U.Efekt]), A = p => Wybierz(Tr("Planeta pod kursorem"), Array.IndexOf(new[] { Efekt.Iskra, Efekt.Zorza, Efekt.Pyl, Efekt.Bez }, U.Efekt), new[] { Efekt.Iskra, Efekt.Zorza, Efekt.Pyl, Efekt.Bez }.Select(n => (Tr(Efekt.Nazwy[n]), (Action)(() => { U.Efekt = n; Zapisz(); Rysuj(null, false); if (n != Efekt.Bez && !Anim) Powiedz(Tr("Najpierw włącz animacje")); else if (n != Efekt.Bez) Powiedz(Tr("Wróć na początek i najedź na planetę")); }))).ToList()) },
             new Punkt { Obraz = Kolo.Rysunek("u-satelity"), G = "okna", T = Tr("Zminimalizowane: ") + Tr(Zwijanie[U.Zminimalizowane]), A = p => Wybierz(Tr("Gdzie zminimalizowane programy?"), U.Zminimalizowane, Zwijanie.Select((n, i) => (Tr(n), (Action)(() => { U.Zminimalizowane = i; Zapisz(); Rysuj(null, false); }))).ToList()) },
             new Punkt { Obraz = Kolo.Rysunek("duzo-" + U.Duzo), G = "uklad", T = Tr("Dużo rzeczy: ") + Tr(Ukladanie[U.Duzo]), A = p => Wybierz(Tr("Jak pokazać dużo rzeczy naraz?"), U.Duzo, Ukladanie.Select((n, i) => (Tr(n), (Action)(() => { U.Duzo = i; Zapisz(); Rysuj(null, false); }))).ToList(), RysunkiUkladu) },
-            new Punkt { Obraz = Kolo.Rysunek(RysunkiKuli[U.RuchKuli]), G = "ruch", T = Tr("Wielkie kule: ") + Tr(RuchyKuli[U.RuchKuli]), A = p => Wybierz(Tr("Jak mają żyć wielkie kule?"), U.RuchKuli, RuchyKuli.Select((n, i) => (Tr(n), (Action)(() => { U.RuchKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), RysunkiKuli) },
+            new Punkt { Obraz = Kolo.Rysunek(RysunkiKuli[U.RuchKuli]), G = "ruch", T = Tr("Wielkie kule: ") + Tr(RuchyKuli[U.RuchKuli]), A = p => Wybierz(Tr("Jak mają żyć wielkie kule?"), U.RuchKuli, RuchyKuli.Select((n, i) => (Tr(n), (Action)(() => { U.RuchKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).Append((Tr("Przezroczystość: ") + U.KoloWidac + " %", UstawPrzezroczystosc)).ToList(), RysunkiKuli.Append("u-ukryte").ToArray()) },
             new Punkt { Obraz = Kolo.Rysunek(U.Male == 0 ? "r-0" : "r-1"), G = "ruch", T = Tr("Małe planety: ") + Tr(Male[U.Male]), A = p => Wybierz(Tr("Małe planety na orbitach"), U.Male, Male.Select((n, i) => (Tr(n), (Action)(() => { U.Male = i; Zapisz(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-1", "r-1", "r-1") },
             new Punkt { Obraz = Kolo.Rysunek(RysunkiRuchu[U.RuchDuzych]), G = "ruch", T = Tr("Duże planety: ") + Tr(Ruchy[U.RuchDuzych]), A = p => Wybierz(Tr("Jak mają się ruszać duże planety?"), U.RuchDuzych, Ruchy.Select((n, i) => (Tr(n), (Action)(() => { U.RuchDuzych = i; Zapisz(); Rysuj(null, false); if (i != BezRuchu && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), RysunkiRuchu) },
             new Punkt { Obraz = Kolo.Rysunek("k-" + U.Kursor), G = "wyglad", T = Tr("Strzałka w Orbicie: ") + Tr(KursorOrbita.Nazwy[U.Kursor]), A = p => Wybierz(Tr("Jaki kursor w Orbicie?"), U.Kursor, KursorOrbita.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { U.Kursor = i; Zapisz(); KursorOrbita.Wlacz(i); Rysuj(null, false); }))).ToList(), "k-0", "k-1", "k-2", "k-3") },

@@ -47,6 +47,8 @@ namespace Velivo
             { "Wszystkie A–Z", "All A–Z" },
             { "ustawienie", "setting" },
             { "Wielkość planet: ", "Planet size: " },
+            { "Przezroczystość", "Transparency" },
+            { "Przezroczystość: ", "Transparency: " },
             { "małe", "small" },
             { "średnie", "medium" },
             { "duże", "large" },

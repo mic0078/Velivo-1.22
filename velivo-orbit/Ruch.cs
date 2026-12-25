@@ -100,9 +100,9 @@ namespace VelivoOrbit
         internal const int Blask = 1, Zorza = 2, Oddech = 3, Zagiecia = 4; static readonly string[] RysunkiKuli = { "r-0", "u-powitanie", "e-zorza", "r-4", "zagiecie" }; internal static readonly string[] RuchyKuli = { "Bez ruchu", "Wędrujące światło", "Zorza", "Oddech światła", "Zagięcie czasoprzestrzeni" };
         sealed class Swiatlo { internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal double Wahanie, R, Okres, Faza, Od, Do; }
         readonly List<Swiatlo> swiatla = new List<Swiatlo>();
-        void ZywaKula(Canvas gdzie, Point c, double d)
+        void ZywaKula(Canvas gdzie, Point c, double d, Canvas warstwa = null)
         {
-            int jak = Anim ? U.RuchKuli : 0; Ellipse Kolko(double s, Brush f, Transform t) { var e = new Ellipse { Width = s, Height = s, Fill = f, IsHitTestVisible = false, RenderTransform = t }; if (t != null) e.CacheMode = new BitmapCache(s > d * 0.9 ? 1 : 0.5); Canvas.SetLeft(e, c.X - s / 2); Canvas.SetTop(e, c.Y - s / 2); gdzie.Children.Add(e); return e; }
+            int jak = Anim ? U.RuchKuli : 0; Ellipse Kolko(double s, Brush f, Transform t) { var e = new Ellipse { Width = s, Height = s, Fill = f, IsHitTestVisible = false, RenderTransform = t }; if (t != null) e.CacheMode = new BitmapCache(s > d * 0.9 ? 1 : 0.5); Canvas.SetLeft(e, c.X - s / 2); Canvas.SetTop(e, c.Y - s / 2); (warstwa ?? gdzie).Children.Add(e); return e; }
             RadialGradientBrush G(params (double gdzieS, byte moc, uint barwa)[] p) { var b = new RadialGradientBrush(); foreach (var (g, m, k) in p) b.GradientStops.Add(new GradientStop(Color.FromArgb(m, (byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); b.Freeze(); return b; }
             if (jak == Oddech) { uint k = U.Jasny ? 0x9C84F0u : 0xA99BFFu; swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * 1.18, G((0.8, 0, k), (0.85, 230, k), (0.92, 90, k), (1, 0, k)), null), Okres = 8, Od = 0.08, Do = 0.85 }); }
             if (jak == Zagiecia) Zagiecie(gdzie, c, d); else if (gdzie == pole && Anim && U.Tlo == TloKosmosu.Czas) { Siatka(gdzie, c, d / 2); RuszSwiatla(gdzie); }

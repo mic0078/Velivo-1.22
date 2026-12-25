@@ -2436,12 +2436,14 @@ namespace Velivo
             var lc = new Lector();
             lc.Osd = t => win.Dispatcher.BeginInvoke(new Action(() => showOsd(t)));
             bool muted = false;
+            Action subTextReady = null;   // nowy tekst napisow - duze przesuniecie liczone od nowa
             Action<string, string> loadSubsText = (text, name) =>
             {
-                lc.Cues = new List<SubCue>(); lc.File = null; lc.LastSpoken = -1; lc.NoCuesSaid = lc.SynthSaid = false; LectorStopRender(lc);
+                lc.Cues = new List<SubCue>(); lc.File = null; lc.Raw = null; lc.LastSpoken = -1; lc.NoCuesSaid = lc.SynthSaid = false; LectorStopRender(lc);
                 if (text == null) return;
-                try { lc.Cues = ParseSubtitles(text); lc.Lang = SubtitleLanguage(lc.Cues); lc.File = name; }
+                try { lc.Cues = ParseSubtitles(text); lc.Lang = SubtitleLanguage(lc.Cues); lc.File = name; lc.Raw = text; }
                 catch (Exception ex) { App.LogError(ex); }
+                subTextReady?.Invoke();
             };
             Action<string> loadSubs = path =>
             {
@@ -2596,22 +2598,66 @@ namespace Velivo
             lector.Click += (s, e) => { lectorOn.IsChecked = _settings.VlcLector; lectorPop.IsOpen = true; };
             // przesuniecie napisow na zywo: suwak i przyciski, okienko zostaje otwarte - widac od razu, czy napisy pasuja do mowy
             var sdText = new TextBlock { Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(0, 0, 0, 6) };
-            var sdSlider = new Slider { Minimum = -10, Maximum = 10, Width = 320, TickFrequency = 0.05, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true };
+            var sdSlider = new Slider { Minimum = -SubShiftMax, Maximum = SubShiftMax, Width = 410, TickFrequency = 0.05, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true };
             bool sdSetting = false;
+            // ⏱ do 10 s przesuwa sam VLC. Wiecej juz nie moze: przy -90 s cofa zegar filmu do zera i gra o polowe wolniej (sprawdzone na VLC 3.0.20), a po przewinieciu +90 s przez poltorej minuty nie ma napisow.
+            // Mniejsze przesuniecie wstecz tez cofa film, tylko krocej (-9 s sprawdzone). Dlatego powyzej 10 s i ponizej -1 s odtwarzacz robi kopie napisow z przesunietymi czasami i pokazuje ja zamiast oryginalu; plik uzytkownika zostaje nietkniety
+            double subSec = 0; int subOrig = -1, subShiftId = -1, subGen = 0; long subShiftMs = 0; bool subAdding = false; var subShiftIds = new HashSet<int>();
+            Func<bool> subDuze = () => lc.Cues.Count > 0 && (subSec > SubShiftVlc || subSec < -1);   // bez tekstu napisow (obraz, wbudowane) zostaje VLC i 10 s
+            Func<List<int>> subIds = () => mp.SpuDescription.Where(t => t.Id >= 0).Select(t => t.Id).ToList();
+            var sdShift = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };   // chwile po ostatnim ruchu suwaka
+            sdShift.Tick += async (s, e) =>
+            {
+                sdShift.Stop();
+                try
+                {
+                    long ms = (long)Math.Round(subSec * 1000); if (!subDuze() || !_settings.VlcShowSubs || mp.Spu < 0) return;
+                    if (subAdding) { sdShift.Start(); return; }
+                    if (!subShiftIds.Contains(mp.Spu)) subOrig = mp.Spu;
+                    if (ms == subShiftMs && subShiftId >= 0) { mp.SetSpu(subShiftId); return; }
+                    int gen = subGen; var before = subIds(); subAdding = true; subShiftMs = ms; subShiftId = -1;
+                    try
+                    {
+                        mp.AddSlave(MediaSlaveType.Subtitle, new Uri(SaveShiftedSubs(lc.Raw, ms)).AbsoluteUri, true);
+                        for (int i = 0; i < 40 && gen == subGen; i++)
+                        {
+                            await System.Threading.Tasks.Task.Delay(75); if (gen != subGen) return; int id = subIds().Where(x => !before.Contains(x)).DefaultIfEmpty(-1).Max(); if (id < 0) continue;
+                            subShiftIds.Add(id); subShiftId = id; if (subDuze()) mp.SetSpu(id); else if (mp.Spu == id) mp.SetSpu(subOrig); return;
+                        }
+                        subShiftMs = 0;
+                    }
+                    finally { if (gen == subGen) subAdding = false; }
+                }
+                catch (Exception ex) { App.LogError(ex); }
+            };
+            Action applySub = () =>
+            {
+                sdShift.Stop(); if (subDuze()) { mp.SetSpuDelay(0); lc.Shift = (long)Math.Round(subSec * 1000); sdShift.Start(); return; }
+                lc.Shift = 0; mp.SetSpuDelay((long)Math.Round(Math.Max(-SubShiftVlc, Math.Min(SubShiftVlc, subSec)) * 1000000)); if (subShiftIds.Contains(mp.Spu)) mp.SetSpu(subOrig);
+            };
+            subTextReady = () => { subShiftMs = 0; if (subDuze()) applySub(); };
+            Action subReset = () => { subGen++; sdShift.Stop(); subShiftIds.Clear(); subShiftId = subOrig = -1; subShiftMs = 0; subAdding = false; subSec = 0; lc.Shift = 0; };   // nowy film
             var sdSave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
             sdSave.Tick += (s, e) =>
             {
                 sdSave.Stop(); if (current == null || _remoteFilms.ContainsKey(current.Path)) return;
-                current.SubDelay = mp.SpuDelay / 1000; var l = LoadLibrary(); var v = FindEntry(l, current.Path, IsShared(current)); if (v == null) return;
+                current.SubDelay = (long)Math.Round(subSec * 1000); var l = LoadLibrary(); var v = FindEntry(l, current.Path, IsShared(current)); if (v == null) return;
                 v.SubDelay = current.SubDelay == 0 ? null : current.SubDelay; SaveLibrary(l);   // zapamietane dla tego filmu
             };
             Action<double> setSubDelay = sec =>
             {
-                sec = Math.Round(Math.Max(-10, Math.Min(10, sec)) * 20) / 20;
-                mp.SetSpuDelay((long)(sec * 1000000));
+                sec = Math.Round(Math.Max(-SubShiftMax, Math.Min(SubShiftMax, sec)) * 20) / 20;
+                if (Math.Abs(sec) > SubShiftVlc && lc.Cues.Count == 0) { sec = Math.Sign(sec) * SubShiftVlc; showOsd(L.T("Więcej niż 10 s da się przesunąć tylko napisy z pliku (np. .srt)")); }
+                subSec = sec; applySub();
                 sdText.Text = L.T("Przesunięcie napisów: ") + (sec > 0 ? "+" : "") + sec.ToString("0.00") + " s" + (sec > 0 ? L.T("  (później)") : sec < 0 ? L.T("  (wcześniej)") : "");
                 sdSetting = true; sdSlider.Value = sec; sdSetting = false;
                 sdSave.Stop(); sdSave.Start();
+            };
+            // wybor napisow z menu i z telefonu; inne napisy maja inny czas, wiec duze przesuniecie ich nie dotyczy
+            Action<int> pickSub = id =>
+            {
+                bool duze = subDuze(); mp.SetSpu(id); if (!duze || id < 0) return;
+                if (id == subOrig || subOrig < 0) applySub(); else { subOrig = id; setSubDelay(0); }
             };
             sdSlider.ValueChanged += (s, e) => { if (!sdSetting) setSubDelay(sdSlider.Value); };
             var sdPanel = new StackPanel { Margin = new Thickness(12) };
@@ -2620,21 +2666,21 @@ namespace Velivo
             DockPanel.SetDock(sdClose, Dock.Right); sdHead.Children.Add(sdClose); sdHead.Children.Add(sdText);
             sdPanel.Children.Add(sdHead); sdPanel.Children.Add(sdSlider);
             var sdBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var st0 in new[] { -1.0, -0.1, 0.0, 0.1, 1.0 })
+            foreach (var st0 in new[] { -10.0, -1.0, -0.1, 0.0, 0.1, 1.0, 10.0 })
             {
-                var st = st0; var b = new Button { Content = st == 0 ? L.T("Zeruj") : (st > 0 ? "+" : "−") + Math.Abs(st).ToString("0.0") + " s", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
-                b.Click += (s, e) => setSubDelay(st == 0 ? 0 : mp.SpuDelay / 1000000.0 + st);
+                var st = st0; var b = new Button { Content = st == 0 ? L.T("Zeruj") : (st > 0 ? "+" : "−") + Math.Abs(st).ToString(Math.Abs(st) < 10 ? "0.0" : "0") + " s", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
+                b.Click += (s, e) => setSubDelay(st == 0 ? 0 : subSec + st);
                 sdBtns.Children.Add(b);
             }
             sdPanel.Children.Add(sdBtns);
-            sdPanel.Children.Add(new TextBlock { Text = L.T("Napisy za wcześnie → w prawo (+). Za późno → w lewo (−). Klawisze: G / H po 0,05 s."), Foreground = Brushes.Silver, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 320 });
+            sdPanel.Children.Add(new TextBlock { Text = L.T("Napisy za wcześnie → w prawo (+). Za późno → w lewo (−). Klawisze: G / H po 0,05 s."), Foreground = Brushes.Silver, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, MaxWidth = 410 });
             var subDelayPop = new System.Windows.Controls.Primitives.Popup
             {
                 Child = new Border { Child = sdPanel, Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x1C, 0x1C)), CornerRadius = new CornerRadius(6), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) },
                 PlacementTarget = subs, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = true, AllowsTransparency = true,
             };
             sdClose.Click += (s, e) => subDelayPop.IsOpen = false;
-            Action openSubDelay = () => { setSubDelay(mp.SpuDelay / 1000000.0); subDelayPop.IsOpen = true; };
+            Action openSubDelay = () => { setSubDelay(subSec); subDelayPop.IsOpen = true; };
             win.Deactivated += (s, e) => subDelayPop.IsOpen = false;
             showLector();
             var lectorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
@@ -2644,7 +2690,7 @@ namespace Velivo
                 if (_settings.VlcLector && lc.EmbPath != null)
                 {   // 🗣 napisy wbudowane (MKV, Jellyfin): ta sama ścieżka, którą wybrałeś w menu Napisy - zmiana ścieżki = lektor czyta nową
                     int sp = -1; try { sp = mp.Spu; } catch (Exception) { }
-                    if (sp != lc.EmbSpu && mp.IsPlaying)
+                    if (sp != lc.EmbSpu && mp.IsPlaying && !subAdding && !subShiftIds.Contains(sp))
                     {
                         lc.EmbSpu = sp; int ord = -1; if (sp >= 0) { int k = 0; foreach (var d in mp.SpuDescription) { if (d.Id < 0) continue; if (d.Id == sp) { ord = k; break; } k++; } }
                         var p0 = lc.EmbPath; var n0 = lc.EmbName; int s0 = sp; lc.NoCuesSaid = true;   // w trakcie wyciągania bez „nie ma czego czytać”
@@ -2672,7 +2718,7 @@ namespace Velivo
                         })));
                     }
                 }
-                if (AbWinActive) { int ns = -1; try { if (lc.Cues.Count > 0 && mp.IsPlaying) ns = CueAt(lc.Cues, mp.Time) >= 0 ? 1 : 0; } catch (Exception) { } var nn = PilotNowName(); AbNapis(ns, nn.Name.Length == 0 ? "" : (nn.Kind == "tv" ? "📺 " : "🎬 ") + nn.Name); }   // 🎓 napis i tytuł dla SI Audio Balance
+                if (AbWinActive) { int ns = -1; try { if (lc.Cues.Count > 0 && mp.IsPlaying) ns = CueAt(lc.Cues, mp.Time - mp.SpuDelay / 1000 - lc.Shift) >= 0 ? 1 : 0; } catch (Exception) { } var nn = PilotNowName(); AbNapis(ns, nn.Name.Length == 0 ? "" : (nn.Kind == "tv" ? "📺 " : "🎬 ") + nn.Name); }   // 🎓 napis i tytuł dla SI Audio Balance
                 if (_settings.VlcLector && !muted) LectorTick(lc, mp);
             };
             lectorTimer.Start();
@@ -2693,11 +2739,11 @@ namespace Velivo
             {
                 try
                 {
-                    var spu = (current?.Spu != null ? PickTrack(mp.SpuDescription.Select(t => (t.Id, t.Name)), current.Spu) : PickTrack(mp.SpuDescription.Select(t => (t.Id, t.Name)), _settings.VlcSpu, false));
+                    var spu = (current?.Spu != null ? PickTrack(mp.SpuDescription.Where(t => !subShiftIds.Contains(t.Id)).Select(t => (t.Id, t.Name)), current.Spu) : PickTrack(mp.SpuDescription.Where(t => !subShiftIds.Contains(t.Id)).Select(t => (t.Id, t.Name)), _settings.VlcSpu, false));
                     if (!_settings.VlcShowSubs) mp.SetSpu(-1);   // napisy ukryte (lektor czyta dalej)
                     else if (spu != int.MinValue) mp.SetSpu(spu);
-                    else if (mp.Spu < 0) { var first = mp.SpuDescription.FirstOrDefault(t => t.Id >= 0); if (first.Name != null) mp.SetSpu(first.Id); }
-                    mp.SetSpuDelay((current?.SubDelay ?? 0) * 1000);   // zapamietane przesuniecie napisow tego filmu
+                    else if (mp.Spu < 0) { var first = mp.SpuDescription.FirstOrDefault(t => t.Id >= 0 && !subShiftIds.Contains(t.Id)); if (first.Name != null) mp.SetSpu(first.Id); }
+                    subSec = Math.Max(-SubShiftMax, Math.Min(SubShiftMax, (current?.SubDelay ?? (long)(subSec * 1000)) / 1000.0)); applySub();   // zapamietane przesuniecie napisow tego filmu
                     var au = current?.Audio != null ? PickTrack(mp.AudioTrackDescription.Select(t => (t.Id, t.Name)), current.Audio) : PickTrack(mp.AudioTrackDescription.Select(t => (t.Id, t.Name)), _settings.VlcAudio, false);   // inny film - tylko jezyk
                     if (au != int.MinValue && au >= 0) mp.SetAudioTrack(au);
                 }
@@ -3285,7 +3331,7 @@ namespace Velivo
                 var name = rf != null ? rf.Title : tv != null ? tv.Name : System.IO.Path.GetFileNameWithoutExtension(path);
                 curTitle = name; marqueePos = 0; lekKey = current == null ? name : null;
                 win.Title = (IsRecording(path) ? "⏺ REC  " : "") + name + " – " + L.T("Odtwarzacz filmów");
-                LectorStopVoice(lc, mp);
+                LectorStopVoice(lc, mp); subReset();
                 if (stream && rf?.Sub != null)
                 {
                     loadSubsText(null, null);
@@ -4261,13 +4307,14 @@ namespace Velivo
             };
             popup(subs, cm =>
             {
-                int curSpu = mp.Spu;
+                int curSpu = subShiftIds.Contains(mp.Spu) ? subOrig : mp.Spu;
                 foreach (var t in mp.SpuDescription)
                 {
+                    if (subShiftIds.Contains(t.Id)) continue;   // przesunieta kopia to dalej te same napisy
                     var id = t.Id;
                     var mi = new MenuItem { Header = id < 0 ? L.T("Wyłącz napisy") : t.Name, IsCheckable = true, IsChecked = id == curSpu };
                     var nm = id < 0 ? "-" : t.Name;
-                    mi.Click += (a, b) => { mp.SetSpu(id); rememberTrack(true, nm); };
+                    mi.Click += (a, b) => { pickSub(id); rememberTrack(true, nm); };
                     cm.Items.Add(mi);
                 }
                 if (cm.Items.Count > 0) cm.Items.Add(new Separator());
@@ -4616,8 +4663,8 @@ namespace Velivo
                     case Key.J: setADelay(aDelayMs - 50); break;   // dźwięk wcześniej (jak w VLC)
                     case Key.K: setADelay(aDelayMs + 50); break;   // dźwięk później
                     case Key.R: resync(); break;   // wyrównaj obraz z dźwiękiem
-                    case Key.G: setSubDelay(mp.SpuDelay / 1000000.0 - 0.05); showOsd(sdText.Text); break;   // napisy wczesniej (jak w VLC)
-                    case Key.H: setSubDelay(mp.SpuDelay / 1000000.0 + 0.05); showOsd(sdText.Text); break;   // napisy pozniej
+                    case Key.G: setSubDelay(subSec - 0.05); showOsd(sdText.Text); break;   // napisy wczesniej (jak w VLC)
+                    case Key.H: setSubDelay(subSec + 0.05); showOsd(sdText.Text); break;   // napisy pozniej
                     case Key.N: case Key.PageDown: step(1); break;
                     case Key.PageUp: step(-1); break;
                     case Key.P: step(-1); break;
@@ -4713,7 +4760,7 @@ namespace Velivo
                     case "full": toggleFull(); break;
                     case "aspect": mp.AspectRatio = string.IsNullOrEmpty(v) ? null : v; showOsd(L.T("Proporcje: ") + (string.IsNullOrEmpty(v) ? L.T("auto") : v)); break;
                     case "zoom": mp.Scale = (float)Math.Max(0, Math.Min(4, n)); break;
-                    case "sub": { int id = (int)n; mp.SetSpu(id); var t = mp.SpuDescription.FirstOrDefault(x => x.Id == id); rememberTrack(true, id < 0 ? "-" : t.Name ?? ""); } break;
+                    case "sub": { int id = (int)n; pickSub(id); var t = mp.SpuDescription.FirstOrDefault(x => x.Id == id); rememberTrack(true, id < 0 ? "-" : t.Name ?? ""); } break;
                     case "audio": { int id = (int)n; mp.SetAudioTrack(id); var t = mp.AudioTrackDescription.FirstOrDefault(x => x.Id == id); if (id >= 0) rememberTrack(false, t.Name ?? ""); } break;
                     case "kanapa": ShowKanapa(); break;
                     case "screenoff": scrSet(n); break;
@@ -4725,7 +4772,7 @@ namespace Velivo
             {
                 ["st"] = mp.IsPlaying ? "play" : mp.State == LibVLCSharp.Shared.VLCState.Paused ? "pause" : "stop",
                 ["title"] = win.Title ?? "", ["pos"] = mp.Time, ["len"] = mp.Length, ["vol"] = (int)vol.Value, ["mute"] = muted, ["full"] = full0,
-                ["sub"] = mp.Spu, ["subs"] = mp.SpuDescription.Select(t => new object[] { t.Id, t.Id < 0 ? "" : t.Name }).ToList(),
+                ["sub"] = subShiftIds.Contains(mp.Spu) ? subOrig : mp.Spu, ["subs"] = mp.SpuDescription.Where(t => !subShiftIds.Contains(t.Id)).Select(t => new object[] { t.Id, t.Id < 0 ? "" : t.Name }).ToList(),
                 ["aud"] = mp.AudioTrack, ["auds"] = mp.AudioTrackDescription.Where(t => t.Id >= 0).Select(t => new object[] { t.Id, t.Name }).ToList(),
                 ["asp"] = mp.AspectRatio ?? "", ["zoom"] = mp.Scale,
                 ["now"] = PilotNowOnTv(),   // 📺 co teraz leci na włączonym kanale

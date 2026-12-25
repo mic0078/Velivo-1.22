@@ -20,6 +20,19 @@ public class SubtitleLectorTests
         Assert.Equal("Dobrze. A ty?", c[1].Text);              // bez myslnikow dialogu
     }
 
+    // przesunięcie do 120 s w obie strony: kopia napisów z innymi czasami, treść i znaczniki bez zmian
+    [Fact]
+    public void PrzesunietaKopia()
+    {
+        var p = MainWindow.ShiftSubtitles(Srt, 90000); var c = MainWindow.ParseSubtitles(p.Text);
+        Assert.Equal(".srt", p.Ext); Assert.Equal(new long[] { 91500, 94000 }, c.Select(x => x.Start)); Assert.Equal(96250, c[1].End); Assert.Contains("<i>Cześć,</i>", p.Text); Assert.Contains("- A ty?", p.Text);
+        var w = MainWindow.ParseSubtitles(MainWindow.ShiftSubtitles("1\n00:01:00,000 --> 00:01:02,000\nza wczesnie\n\n2\n00:01:29,000 --> 00:01:31,500\nna styku\n\n3\n01:02:03,400 --> 01:02:05,000\ndalej\n", -90000).Text);
+        Assert.Equal(new long[] { 0, 3633400 }, w.Select(x => x.Start)); Assert.Equal(1500, w[0].End);
+        var v = MainWindow.ParseSubtitles(MainWindow.ShiftSubtitles("WEBVTT\n\n00:05.000 --> 00:07.500\nHello\n", 100000).Text); Assert.Equal(105000, v[0].Start);
+        var a = MainWindow.ShiftSubtitles("[Script Info]\n[Events]\nDialogue: 0,0:59:50.50,0:59:58.00,Default,,0,0,0,,{\\i1}Tak, ale nie\n", 15000); Assert.Equal(".ass", a.Ext); Assert.Contains("Dialogue: 0,1:00:05.50,1:00:13.00,Default,,0,0,0,,{\\i1}Tak, ale nie", a.Text);
+        var m = MainWindow.ParseSubtitles(MainWindow.ShiftSubtitles("{1}{1}25\n{250}{300}Dzień dobry\n", 60000).Text); Assert.Equal(70000, m[0].Start);
+    }
+
     [Fact]
     public void VttIAss()
     {

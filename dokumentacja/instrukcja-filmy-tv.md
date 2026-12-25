@@ -107,7 +107,7 @@ Gdy coś się nagrywa, u góry obrazu widać małą czerwoną kropkę: **„Trwa
 | L | lista kanałów / filmów |
 | PgUp / PgDn | poprzedni / następny kanał |
 | F5 | odśwież kanał |
-| G / H | przesunięcie napisów |
+| G / H | przesunięcie napisów (w okienku 🗨 do 120 s w obie strony; przesunięcie ponad 10 s działa dla napisów z pliku) |
 | Home | 🛋 Kanapa – duże kafelki na telewizor (też przycisk 🛋 na pasku i w menu zasobnika) |
 | J / K | dźwięk wcześniej / później o 50 ms (też przyciski 🔊− / 🔊+ w grupie „Obraz i dźwięk”; zapamiętane na komputerze) |
 | R | wyrównaj obraz z dźwiękiem (film: skok w to samo miejsce, TV: odświeżenie kanału; też prawy przycisk na 🔊− / 🔊+, wraca do 0 ms) |

@@ -3892,6 +3892,7 @@ namespace Velivo
             { "  (później)", "  (later)" },
             { "  (wcześniej)", "  (earlier)" },
             { "Zeruj", "Reset" },
+            { "Więcej niż 10 s da się przesunąć tylko napisy z pliku (np. .srt)", "Only subtitles from a file (e.g. .srt) can be shifted by more than 10 s" },
             { "Napisy za wcześnie → w prawo (+). Za późno → w lewo (−). Klawisze: G / H po 0,05 s.", "Subtitles too early → right (+). Too late → left (−). Keys: G / H by 0.05 s." },
             { "⏸ Połączenie z dostawcą zwolnione po 5 min pauzy – ▶ wznawia", "⏸ Provider connection released after 5 min of pause – ▶ resumes" },
             { "🔄 Obraz stanął – odświeżam kanał…", "🔄 The picture froze – reloading the channel…" },

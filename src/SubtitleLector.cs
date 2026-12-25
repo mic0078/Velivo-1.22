@@ -123,6 +123,36 @@ namespace Velivo
         }
 
         // polskie napisy czesto sa w Windows-1250 (stare SRT) - UTF-8 tylko, gdy plik jest poprawnym UTF-8
+        internal const double SubShiftMax = 120, SubShiftVlc = 10;   // najwieksze przesuniecie napisow (s) i ile z tego umie sam VLC
+        // kopia napisow z przesunietymi czasami: ASS zostaje ASS (style), reszta - takze MicroDVD, MPL2, TMPlayer - wychodzi jako SRT; to, co wypada przed poczatkiem filmu, odpada
+        internal static (string Text, string Ext) ShiftSubtitles(string content, long ms)
+        {
+            var lines = (content ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'); string T(long t, char sep) { t = Math.Max(0, t); return (t / 3600000).ToString("00") + ":" + (t / 60000 % 60).ToString("00") + ":" + (t / 1000 % 60).ToString("00") + sep + (t % 1000).ToString("000"); }
+            if (lines.Any(l => l.TrimStart().StartsWith("Dialogue:", StringComparison.OrdinalIgnoreCase)))
+            {
+                var o = new List<string>(); foreach (var l in lines)
+                {
+                    var p = l.Split(new[] { ',' }, 4); if (p.Length < 4 || !l.TrimStart().StartsWith("Dialogue:", StringComparison.OrdinalIgnoreCase)) { o.Add(l); continue; }
+                    long C(string x) { var m = Regex.Match(x.Trim(), @"^(\d+):(\d{2}):(\d{2})[.](\d{1,3})$"); return m.Success ? Ms(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value) : long.MinValue; }
+                    long a = C(p[1]), b = C(p[2]); if (a == long.MinValue || b == long.MinValue) { o.Add(l); continue; } if (b + ms <= 0) continue; string A(long t) { t = Math.Max(0, t); return t / 3600000 + ":" + T(t % 3600000, '.').Substring(3, 8); } o.Add(p[0] + "," + A(a + ms) + "," + A(b + ms) + "," + p[3]);
+                }
+                return (string.Join("\r\n", o), ".ass");
+            }
+            var sb = new StringBuilder(); int nr = 0; void Dodaj(long a, long b, string t) { if (b + ms > 0 && t.Trim().Length > 0) sb.Append(++nr).Append("\r\n").Append(T(a + ms, ',')).Append(" --> ").Append(T(b + ms, ',')).Append("\r\n").Append(t.TrimEnd().Replace("\n", "\r\n")).Append("\r\n\r\n"); }
+            for (int i = 0; i < lines.Length; i++)
+            {
+                long a, b; var m = SrtTime.Match(lines[i]); if (m.Success) { a = Ms(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value); b = Ms(m.Groups[5].Value, m.Groups[6].Value, m.Groups[7].Value, m.Groups[8].Value); }
+                else { var v = VttShortTime.Match(lines[i]); if (!v.Success) continue; a = Ms("0", v.Groups[1].Value, v.Groups[2].Value, v.Groups[3].Value); b = Ms("0", v.Groups[4].Value, v.Groups[5].Value, v.Groups[6].Value); }
+                var t = new StringBuilder(); for (i++; i < lines.Length && lines[i].Trim().Length > 0; i++) t.Append(lines[i]).Append('\n'); Dodaj(a, b, t.ToString());
+            }
+            if (nr == 0) foreach (var c in ParseSubtitles(content)) Dodaj(c.Start, c.End, c.Text); return (sb.ToString(), ".srt");
+        }
+        static string SaveShiftedSubs(string content, long ms)
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "Velivo-napisy"); Directory.CreateDirectory(dir); foreach (var f in Directory.GetFiles(dir)) try { if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromHours(12)) File.Delete(f); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+            var (t, ext) = ShiftSubtitles(content, ms); var p = Path.Combine(dir, "napisy-" + Guid.NewGuid().ToString("N") + ext); File.WriteAllText(p, t, new UTF8Encoding(true)); return p;
+        }
+
         internal static string ReadSubtitleFile(string path) { return SubtitleText(File.ReadAllBytes(path)); }
 
         // napisy obok filmu: film.srt, film.pl.srt, film.PL.ass ... (najpierw polskie)
@@ -179,7 +209,8 @@ namespace Velivo
         sealed class Lector
         {
             public List<SubCue> Cues = new List<SubCue>();
-            public string Lang = "pl", File;
+            public string Lang = "pl", File, Raw;   // Raw: napisy tak, jak w pliku - do przesunietej kopii
+            public long Shift;   // przesuniecie napisow (ms) juz wpisane w kopie napisow
             public int LastSpoken = -1;
             public double DynBd = double.NaN;
             public bool AbVoice;   // kwestia gra ścieżką Velivo (AbProc.LekPlay)   // lektor w paśmie mowy (dBFS przy głośności 1) - do dopasowania do filmu
@@ -414,7 +445,7 @@ namespace Velivo
             if (!lc.Rendering && lc.RenderKey == null && (tNow > 2000 || lc.BuildNow)) LectorRender(lc, !(_settings.VlcLectorAutoBuild || lc.BuildNow));   // budowa dopiero, gdy film już gra (2 s) - głos nie zajmuje karty graficznej w chwili otwierania filmu (film się nie włączał)   // samo albo po przycisku „Zbuduj lektora teraz”
             bool queue = _settings.VlcLectorQueue;   // kolejka: czyta wszystko po kolei, nawet z opóźnieniem
             bool ended = false; try { ended = mp.State == LibVLCSharp.Shared.VLCState.Ended; } catch (Exception) { }
-            long t = ended ? long.MaxValue / 2 : mp.Time - mp.SpuDelay / 1000;   // jeden zegar: czas filmu VLC z przesunieciem napisow (to samo co napisy); koniec filmu = kolejka do konca
+            long t = ended ? long.MaxValue / 2 : mp.Time - mp.SpuDelay / 1000 - lc.Shift;   // jeden zegar: czas filmu VLC z przesunieciem napisow (to samo co napisy); koniec filmu = kolejka do konca
             long now = Environment.TickCount64;
             LibVLCSharp.Shared.VLCState st = LibVLCSharp.Shared.VLCState.NothingSpecial; try { st = mp.State; } catch (Exception) { }
             if (!mp.IsPlaying && (st == LibVLCSharp.Shared.VLCState.Buffering || st == LibVLCSharp.Shared.VLCState.Opening)) return;   // chwilowe buforowanie filmu to nie pauza - lektor czyta dalej
@@ -465,7 +496,7 @@ namespace Velivo
                 var wav = wavTask.Result;
                 if (wav == null && gen == lc.Gen && !lc.SynthSaid) { lc.SynthSaid = true; lc.Osd?.Invoke(L.T("🗣 Lektor: głos nie przeczytał kwestii (") + (_settings.VlcLectorVoice ?? "auto") + L.T(") – szczegóły w Poważne błędy")); App.LogInfo("Lektor: synteza zwróciła pusty wynik, głos " + (_settings.VlcLectorVoice ?? "auto") + ", kwestia " + i); }
                 if (wav == null || gen != lc.Gen || !mp.IsPlaying && !(queue && ended)) { if (wav != null && !cached) try { System.IO.File.Delete(wav); } catch (Exception) { } return; }   // przewinieto / pauza w trakcie syntezy
-                long tn = mp.Time - mp.SpuDelay / 1000;
+                long tn = mp.Time - mp.SpuDelay / 1000 - lc.Shift;
                 if (!queue && (tn < cue.Start - 300 || tn > cue.End + 1500)) { if (!cached) try { System.IO.File.Delete(wav); } catch (Exception) { } return; }   // kwestia juz nie na ekranie
                 LectorStopVoice(lc, mp);
                 double duck = 1;   // właściciel: film nigdy nie ściszany pod lektora - lektor dopasowuje się do filmu

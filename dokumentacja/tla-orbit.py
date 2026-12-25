@@ -1,4 +1,4 @@
-# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png i 8.png-13.png oraz jasne z literą j (7 w Orbicie to własny obraz użytkownika), potem JPG o jakości 86.
+# Tła Velivo Orbit (velivo-orbit/tla). Potrzebne: numpy, scipy, pillow. Zapisuje 1.png-6.png i 8.png-16.png oraz jasne z literą j (7 w Orbicie to własny obraz użytkownika), potem JPG o jakości 86.
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy.ndimage import gaussian_filter
@@ -130,3 +130,68 @@ sw=np.clip(.42*dx-.62*dy+.66*z,0,1); morze=hx("#12408a")*(.7+.5*z[...,None])+hx(
 pl=morze*(1-lad[...,None])+grunt*lad[...,None]; pl=pl+((1-lad)*np.exp(-((dx-.22)**2+(dy+.34)**2)/.03)*.22)[...,None]*hx("#ffe8c8"); pl=pl*(1-.78*ch[...,None])+hx("#eef4ff")*.9*ch[...,None]*.86; pl=pl*(.04+1.0*sw**.8)[...,None]; pl=scr(pl,(np.exp(-(1-r2).clip(0)*R/30)*np.clip(sw*1.7+.12,0,1))[...,None]*hx("#6fc0ff")*.75)
 jas=np.clip(.55+.5*(dx*.55-dy*.8),.06,1); dd=(r2-1).clip(0)*R; im=scr(im,((np.exp(-dd/13)*.75+np.exp(-dd/70)*.34)*jas)[...,None]*hx("#5fb4ff")); ks=gl((1-r2)*R,-1.2,1.2)[...,None]; im=im*(1-ks)+pl*ks
 R2=58;dx,dy=(X-1610)/R2,(Y-300)/R2;r2=np.hypot(dx,dy);z=np.sqrt(np.clip(1-r2**2,0,1));sw=np.clip(.42*dx-.62*dy+.66*z,0,1);ks=gl((1-r2)*R2,-1,1)[...,None]; im=scr(im,np.exp(-(r2-1).clip(0)*R2/45)[...,None]*hx("#8a94e0")*.2); im=im*(1-ks)+ks*(hx("#dcdff0")*(.05+.85*sw*(.68+.6*szum(139,6,26,.6)))[...,None]); zap("13",im)
+# 14-16: kule z rzeźbą, pierścienie i skały (właściciel 2026-12-25)
+V=lambda a:a[...,None]
+def kula(im,cx,cy,R,barwy,l,seed,otocz=.02,pasy=0,moc=1.3,atm=None,ch=.35):
+    x=(X-cx)/R;y=(Y-cy)/R;r=np.hypot(x,y);z=np.sqrt(np.clip(1-r*r,0,1));l=np.array(l,float);l/=np.linalg.norm(l)
+    rr=np.random.default_rng(seed);t=0;a=1;s=0
+    for k in range(6):
+        f=2.2*2**k;c=rr.random((40,40,40)).astype(np.float32);q=[((x+1.7)*(.35 if pasy else 1)*f),(y+1.9)*(2.2 if pasy else 1)*f,(z+1.3)*f*(.35 if pasy else 1)];t=t+a*map_coordinates(c,[np.where(r<1.02,v,0).ravel() for v in q],order=3,mode='grid-wrap').reshape(H,W);s+=a;a*=.5
+    t=t/s;gy,gx=np.gradient(gaussian_filter(t,1));k=ch*R*(r<1);nx=x-gx*k;ny=y-gy*k;n=np.sqrt(nx*nx+ny*ny+z*z)+1e-6;d=np.clip((nx*l[0]+ny*l[1]+z*l[2])/n,0,1)
+    u=gl(t,.3,.7);ps=np.linspace(0,1,len(barwy));k0=np.stack([np.interp(u,ps,[hx(b)[i] for b in barwy]) for i in(0,1,2)],-1);o=k0*(V(d)*moc+otocz);al=np.clip((1-r)*R+.5,0,1)
+    if atm is not None:
+        br=np.clip((x*l[0]+y*l[1])/(np.hypot(l[0],l[1])+1e-6)/np.maximum(r,1e-3)*.5+.5,0,1);A=V(br**1.6);o=o+hx(atm)*A*V(np.clip(r,0,1)**14)*1.1;im=im+hx(atm)*A*V(np.where(r>1,np.exp(-(r-1)*13),0))*.75
+    return im*(1-V(al))+o*V(al)
+def pierscien(im,cx,cy,R,r1,r2,plask,kat,barwy,moc=1,przod=None,seed=1,swiatlo=None):
+    a=np.radians(kat);u=(X-cx)*np.cos(a)+(Y-cy)*np.sin(a);v=(-(X-cx)*np.sin(a)+(Y-cy)*np.cos(a))/plask;d=np.hypot(u,v)/R;g=np.random.default_rng(seed);p=gaussian_filter(g.random(900),2.5);p=(p-p.min())/(p.max()-p.min());t=np.interp(d,np.linspace(r1,r2,900),p)
+    al=gl(d,r1,r1+.05)*(1-gl(d,r2-.08,r2))*(.2+.75*t)*moc;kula_=np.hypot(X-cx,Y-cy)<R;al=np.where(kula_&(v<0),0,al);k=np.stack([np.interp(t,(0,1),[hx(b)[i] for b in barwy]) for i in(0,1,2)],-1)
+    if swiatlo is not None: k=k*swiatlo(u/R,v/R,d)
+    return im*(1-V(np.clip(al,0,1)))+k*V(np.clip(al,0,1))
+def skaly(im,ile,seed,gdzie,rmin,rmax,l,barwa,krawedz,moc=1):
+    r=np.random.default_rng(seed);l=np.array(l,float);l/=np.linalg.norm(l);rs=np.sort(rmin*(rmax/rmin)**(r.random(ile)**3))
+    for R in rs:
+        cx,cy=gdzie(r);m=int(R*1.7)+2;x0,x1,y0,y1=[int(v) for v in(max(0,cx-m),min(W,cx+m),max(0,cy-m),min(H,cy+m))]
+        if x1-x0<2 or y1-y0<2: continue
+        yy,xx=np.mgrid[y0:y1,x0:x1].astype(np.float32);x=(xx-cx)/R;y=(yy-cy)/R;k=r.random()*3.14;x,y=x*np.cos(k)+y*np.sin(k),(-x*np.sin(k)+y*np.cos(k))*r.uniform(1.15,1.7);lx,ly=l[0]*np.cos(k)+l[1]*np.sin(k),-l[0]*np.sin(k)+l[1]*np.cos(k)
+        s=np.full(x.shape,9.);nx=np.zeros(x.shape);ny=nx.copy();nz=nx.copy()   # bryła ścięta losowymi płaszczyznami
+        for _ in range(26):
+            v=r.normal(size=3);v/=np.linalg.norm(v);v[2]=abs(v[2])+.02;h=(r.uniform(.72,1.0)-v[0]*x-v[1]*y)/v[2];b=h<s;s=np.where(b,h,s);nx=np.where(b,v[0],nx);ny=np.where(b,v[1],ny);nz=np.where(b,v[2],nz)
+        al=np.clip(s*R*.9+.5,0,1)*(np.hypot(x,y)<1.5);d=np.clip(nx*lx+ny*ly+nz*l[2],0,1);tk=r.random(x.shape)*.0+1;o=hx(barwa)*V(.12+.5*nz*tk)*.5+hx(krawedz)*V(d**1.4)*moc;im[y0:y1,x0:x1]=im[y0:y1,x0:x1]*(1-V(al))+o*V(al)
+    return im
+# 14 zaćmienie za planetą z pierścieniami
+n=szum(201,7,3);m=szum(202,6,4);im=grad(['#0a1030','#120a2c','#2a0f3a','#1c0a2a'])+V(gl(n,.45,.75)*gl(Y/H,.25,.95))*hx('#8a2f8a')*.55+V(gl(m,.5,.8)*gl(X/W,.45,1))*hx('#2a3f9a')*.55+V(gl(m,.45,.8)*(1-gl(X/W,0,.5)))*hx('#7a2030')*.4
+im=gwiazdy(im,3,1500);cx,cy,R=1500,360,190;sx,sy=1490,230;d=np.hypot(X-sx,Y-sy);kat=np.arctan2(Y-sy,X-sx);pr=sum(np.cos(kat*k+f)*a for k,f,a in((7,1,.5),(13,2,.3),(29,4,.25),(47,1,.2)));im=scr(im,V(np.exp(-d/230)*(1+.35*pr))*hx('#ff6a28')*1.1+V(np.exp(-d/110))*hx('#ffb060')*1.0+V(np.exp(-(d/75)**2))*hx('#fff0d0'))
+sw=lambda u,v,d:V(.20+1.5*np.exp(-((u-.9)**2+(v+.0)**2)/1.1)+1.1*np.exp(-((u+1.3)**2+v**2)/.8))*np.array([1,.62,.36])
+im=pierscien(im,cx,cy,R,1.35,2.75,.27,-7,('#4a2a24','#e0a070'),.95,seed=5,swiatlo=sw);im2=kula(im,cx,cy,R,('#2a1c18','#5e4634','#a08058'),(-.1,-.95,.12),6,.05,0,1.5,'#ff9a50',.9)
+im=im2;im=pierscien(im,cx,cy,R,1.35,2.75,.27,-7,('#4a2a24','#e0a070'),.0,seed=5);f=((X-cx)*np.sin(np.radians(7))+(Y-cy)*np.cos(np.radians(7)))>0;im=np.where(V(f),pierscien(im,cx,cy,R,1.35,2.75,.27,-7,('#4a2a24','#e0a070'),.95,seed=5,swiatlo=sw),im)
+im=kula(im,250,215,62,('#7a1c12','#d8482a','#ffa070'),(.75,.1,.6),8,.03,0,1.3,'#ff7a50',.8);im=kula(im,1795,640,36,('#5a4a18','#b09038','#e8d080'),(-.7,-.5,.5),9,.03,0,1.2,None,.7)
+im=skaly(im,150,4,lambda r:(r.normal(430,270),H+30-abs(r.normal(0,1))*95),9,92,(.6,-.75,.25),'#3c3450','#c07858',.6);im=skaly(im,14,11,lambda r:(r.uniform(900,1850),r.uniform(820,1000)),6,38,(.1,-.9,.3),'#5a5068','#e09a80',.75);zap('14',im)
+# 15 złota eksplozja z asteroidami
+k=np.radians(33);sx,sy=520,250;u=(X-sx)*np.cos(k)+(Y-sy)*np.sin(k);v=-(X-sx)*np.sin(k)+(Y-sy)*np.cos(k);n=szum(211,8,4,.6);m=szum(212,7,7,.6);v2=v+(n-.5)*420;d=np.hypot(X-sx,Y-sy)
+g=np.exp(-(v2/170)**2)*(.35+.65*np.exp(-np.abs(u)/900));c=gl(m,.42,.66);im=grad(['#0c0f0c','#080a0a','#0a0806','#040404'])+V(gl(n,.45,.75)*np.exp(-(v/520)**2))*hx('#5a5a40')*.55+V(g*(.25+.95*c))*hx('#d07a18')*1.1+V(np.exp(-(v2/70)**2)*np.exp(-np.abs(u)/620)*(.3+c))*hx('#ffd070')*.95
+im=im*V(1-.75*gl(szum(213,7,6,.6),.52,.7)*np.exp(-((v-150)/190)**2));kat=np.arctan2(Y-sy,X-sx);pr=sum(np.cos(kat*a+f)*b for a,f,b in((9,1,.4),(17,3,.3),(41,5,.25)));im=scr(im,V(np.exp(-d/210)*(1+.4*pr))*hx('#ffb040')+V(np.exp(-(d/85)**2))*hx('#fff4d0'))
+im=gwiazdy(im,13,900);gd=lambda r:(lambda a,b:(sx+a*np.cos(k)-b*np.sin(k),sy+a*np.sin(k)+b*np.cos(k)))(r.uniform(-500,1500),r.normal(90,150))
+im=skaly(im,520,14,gd,2.2,15,(-.5,-.8,.15),'#2a2018','#ffb050',.9);im=skaly(im,26,15,gd,18,62,(-.55,-.75,.2),'#3a2e22','#ffc070',.85)
+im=kula(im,1470,380,215,('#17140f','#3a3020','#7a6440'),(-.75,-.35,-.02),16,.03,0,2.0,'#ffc060',1.1);im=skaly(im,60,19,lambda r:(r.uniform(1050,1900),r.uniform(560,900)),3,26,(-.7,-.6,.15),'#2a2018','#ffb050',.85);zap('15',im)
+# 16 obcy świat pod wielką planetą
+n=szum(221,7,4);im=grad(['#04101c','#061826','#051420','#0a2a30'])+V(gl(Y/H,.35,.8)**2)*hx('#0f8a90')*.6;k=np.radians(-38);v=-(X-1500)*np.sin(k)+(Y-420)*np.cos(k);im=im+V(np.exp(-((v+(n-.5)*240)/70)**2)*gl(szum(222,7,9,.6),.4,.75))*hx('#3a78c0')*.8*V(gl(X/W,.45,.8));im=gwiazdy(im,23,1500)
+im=kula(im,960,430,365,('#0a1620','#1c3a4a','#3f6f80','#8a7a5c'),(-.85,-.42,.1),26,.05,0,1.15,'#38c8ff',.8)
+rd=np.hypot(X-960,Y-430)/365;a1=np.abs(szum(223,6,7,.6)-.5);pas=np.exp(-(a1/.022)**2)*gl(szum(224,4,5),.46,.62);noc=gl((X-960)*.85+(Y-430)*.42,-60,140)*(rd<.96);g=np.random.default_rng(27);l=(g.random((H,W))>.90)*g.random((H,W))**3*pas*noc
+im=im+V(gaussian_filter(l,.8)*5)*hx('#ffb060')+V(gaussian_filter(pas*noc,10))*hx('#ff6a20')*.55
+im=scr(im,V(np.exp(-np.hypot(X-20,Y-110)/150))*hx('#ff9a50'))
+for cx,cy,R,b,l0,sd,pk in((300,190,125,('#1c1a1c','#5a4a40','#9a7a60'),(-.85,-.25,.2),31,-24),(1650,190,82,('#103048','#2f7a90','#c0a878'),(-.7,-.4,.4),32,-30)):
+    sw=lambda u,v,d:V(.35+.65*gl(-u,-1.5,1.5));P0=dict(moc=.85,seed=sd,swiatlo=sw);im=pierscien(im,cx,cy,R,1.35,2.2,.2,pk,('#4a4038','#e0c8a8'),**P0);a=np.radians(pk);f=(-(X-cx)*np.sin(a)+(Y-cy)*np.cos(a))>0;im=kula(im,cx,cy,R,b,l0,sd,.03,1,1.3,'#50b8e0',.4);im=np.where(V(f),pierscien(im,cx,cy,R,1.35,2.2,.2,pk,('#4a4038','#e0c8a8'),**P0),im)
+im=kula(im,130,400,40,('#1a2a34','#4a6a78'),(-.8,-.3,.3),35);im=kula(im,1530,770,24,('#3a3a34','#a09a80'),(-.7,-.4,.4),36);im=kula(im,1745,560,30,('#1a2a34','#5a8088'),(-.7,-.4,.4),37)
+im=scr(im,V(np.exp(-((Y-850)/85)**2))*hx('#28c8c8')*.5)
+x=np.arange(W);tex=szum(228,8,14,.62);tx=szum(229,6,30,.6,.35)
+def linia(seed,baza,g=.52):
+    r=np.random.default_rng(seed);o=np.zeros(W);a=1;s=0
+    for k in range(8): m=int(baza*2**k)+2;p=r.random(m);t=np.linspace(0,m-1.001,W);i=t.astype(int);f=t-i;f=f*f*(3-2*f);v=p[i]*(1-f)+p[np.minimum(i+1,m-1)]*f;o+=a*(1-np.abs(2*v-1));s+=a;a*=g
+    return o/s
+boki=np.clip(np.abs(x-960)/960,0,1);boki=np.clip((boki-.38)/.4,0,1);boki=boki*boki*(3-2*boki)
+n0=11
+for k in range(n0):
+    t=k/(n0-1);l=linia(50+k,5-2.2*t);ig=np.clip((linia(80+k,9-3*t,.45)-.60)/.28,0,1)**1.5;wys=(26+34*t)*l+boki*(l**2*(60+110*np.sin(t*2.6))+ig*(60+150*np.sin(t*2.8)));gr=868+150*t**1.6-wys+18
+    al=np.clip(Y-gr[None,:],0,1);gl_=(Y-gr[None,:]);rel=np.roll(tex,k*173,1);gy,gx=np.gradient(gaussian_filter(rel,1.0));nach=gaussian_filter(np.gradient(gr),3);s=np.clip(.30+nach[None,:]*-.35*np.exp(-gl_/70)+(gx*-40-gy*34)*(.5+t),0,1.3)
+    baz=hx('#0c1214')*(1-t)+hx('#0a0808')*t;sw_=hx('#b06a3a')*(.35+.65*t);o=baz*V(.6+.8*rel)+sw_*V(s**1.3*(.22+.42*t)*np.clip(.45+gl_/260,0,1.2));mg=(1-t)**1.6*.88;o=o*(1-mg)+hx('#1f8a92')*mg*V(.75+.25*np.exp(-gl_/60));im=im*(1-V(al))+o*V(al)
+zap('16',im)

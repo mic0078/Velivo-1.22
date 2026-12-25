@@ -30,6 +30,7 @@
     <Resource Include="dzwieki\*.wav" />
     <Resource Include="tla\*.jpg" />
     <Resource Include="planety\*.jpg;planety\*.png" />
+    <Resource Include="kule\*.jpg;kule\*.png;kule\kula.ps" />
     <Resource Include="podklad\*.adp" />
     <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
     <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />

@@ -9,8 +9,8 @@ namespace VelivoOrbit
     // W pamięci jest tylko wybrane, w szerokości ekranu. Jasny wygląd ma własne, jasne wersje obrazów (właściciel 2026-12-24: „tła są praktycznie niewidoczne w trybie jasnym”); mgła leży już tylko na obrazie użytkownika
     static class TloKosmosu
     {
-        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne tło", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami", "Zaćmienie", "Kometa", "Błękitna planeta" };
-        internal static readonly int[] Kolej = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, Wlasne };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym tłem; na ekranie jest ono ostatnie
+        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne tło", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami", "Zaćmienie", "Kometa", "Błękitna planeta", "Zaćmienie nad pierścieniami", "Złota eksplozja", "Obcy świat" };
+        internal static readonly int[] Kolej = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, Wlasne };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym tłem; na ekranie jest ono ostatnie
         internal static int Wybrane; static BitmapSource obraz; static int obrazDla; static bool obrazJasny;
         static BitmapImage Obraz(int i, int szer, bool jasny) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = new Uri("pack://application:,,,/VelivoOrbit;component/tla/" + i + (jasny ? "j.jpg" : ".jpg")); b.DecodePixelWidth = szer; b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
         // obraz użytkownika; false = nie da się go otworzyć i zostaje to, co było

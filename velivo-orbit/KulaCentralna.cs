@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
+using System.Windows.Shapes;
+using static Velivo.Jezyk;
+
+namespace VelivoOrbit
+{
+    // 🔮 powierzchnia okręgu centralnego (właściciel 2026-12-25): kratery, płyty i ścianki 3D, które obracają się w poziomie wokół własnej osi jak planeta. Całe liczenie robi karta graficzna (kule/kula.ps, źródło: dokumentacja/kula-orbit.hlsl), procesor podaje jej w każdej klatce tylko kąt.
+    // Światło, zegar i ikony stoją. Obrazy powstają w dokumentacja/kule-orbit.py; w pamięci jest tylko wybrana kula
+    sealed class KulaCentralna : ShaderEffect
+    {
+        internal const int Mglawica = 2; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ" };
+        internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
+        static readonly PixelShader program = Program(); static int gotowa; static ImageBrush swiatlo, barwa, relief;
+        static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }
+        static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/kule/" + n);
+        internal static BitmapImage Obraz(string n) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
+        static ImageBrush Pedzel(string n) { var b = new ImageBrush(Obraz(n)); b.Freeze(); return b; }
+
+        public static readonly DependencyProperty SwiatloProperty = RegisterPixelShaderSamplerProperty("Swiatlo", typeof(KulaCentralna), 0, SamplingMode.Bilinear), BarwaProperty = RegisterPixelShaderSamplerProperty("Barwa", typeof(KulaCentralna), 1, SamplingMode.Bilinear), ReliefProperty = RegisterPixelShaderSamplerProperty("Relief", typeof(KulaCentralna), 2, SamplingMode.Bilinear);
+        public static readonly DependencyProperty UstawieniaProperty = DependencyProperty.Register("Ustawienia", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(0))), ObrotSwiatlaProperty = DependencyProperty.Register("ObrotSwiatla", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(1, 0, 0, 1), PixelShaderConstantCallback(1))),
+            RozjasnienieProperty = DependencyProperty.Register("Rozjasnienie", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(0, 0, 0, 1), PixelShaderConstantCallback(2))), SrodekProperty = DependencyProperty.Register("Srodek", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(0.4, 0.6, 0, 0), PixelShaderConstantCallback(3)));   // pod zegarem i podpisami wzór jest przygaszony
+        readonly double srednica;
+        KulaCentralna(double d) { srednica = d; if (Kolo.Jasny) { SetValue(RozjasnienieProperty, new Point4D(0.68, 0.65, 0.78, 0.36)); SetValue(SrodekProperty, new Point4D(0.6, 0.6, 0, 0)); } PixelShader = program; SetValue(BarwaProperty, barwa); SetValue(ReliefProperty, relief); foreach (var p in new[] { SwiatloProperty, BarwaProperty, ReliefProperty, UstawieniaProperty, ObrotSwiatlaProperty, RozjasnienieProperty, SrodekProperty }) UpdateShaderValue(p); }
+        // obrót: część całego obrotu kuli; swiatlo: kąt, o jaki wędrują same światła
+        internal void Ustaw(double obrot, double katSwiatla) { SetValue(UstawieniaProperty, new Point4D(obrot, srednica / 4, 0, 0)); double c = Math.Cos(katSwiatla), s = Math.Sin(katSwiatla); SetValue(ObrotSwiatlaProperty, new Point4D(c, s, -s, c)); }
+
+        internal static KulaCentralna Poloz(Canvas gdzie, int ktora, Point c, double d)
+        {
+            if (gotowa != ktora) { swiatlo = Pedzel(ktora + "s.png"); barwa = Pedzel(ktora + "p.jpg"); relief = Pedzel(ktora + "r.jpg"); gotowa = ktora; }
+            var k = new KulaCentralna(d); void P(FrameworkElement e) { e.Width = e.Height = d; e.IsHitTestVisible = false; Canvas.SetLeft(e, c.X - d / 2); Canvas.SetTop(e, c.Y - d / 2); gdzie.Children.Add(e); }
+            P(new Rectangle { Fill = swiatlo, Effect = k }); if (ktora == Mglawica) P(new Image { Source = Obraz(ktora + "o.png") }); return k;   // odblaski szkła stoją, obraca się tylko wnętrze
+        }
+        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; }
+        static readonly ImageSource[] male = new ImageSource[Nazwy.Length];
+        internal static ImageSource Miniatura(int i) => male[i] ?? (male[i] = i == 0 ? WygladPlanet.Miniatura(0) : Obraz(i + "m.png"));
+    }
+
+    sealed partial class Okno
+    {
+        double katKuli = 0.5;   // zostaje przy każdym nowym rysunku i zmianie prędkości, więc kula nie przeskakuje
+        bool KulaObraca => Anim && U.Kula > 0 && U.ObrotKuli > 0;
+        List<(string, Action)> WielkieKule()
+        {
+            var l = RuchyKuli.Select((n, i) => (Tr(n), (Action)(() => { U.RuchKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList();
+            l.Add((Tr("Wygląd: ") + Tr(KulaCentralna.Nazwy[U.Kula]), WybierzKule)); l.Add((Tr("Obrót: ") + Tr(Obroty[U.ObrotKuli]), WybierzObrot)); l.Add((Tr("Przezroczystość: ") + U.KoloWidac + " %", UstawPrzezroczystosc)); return l;
+        }
+        static readonly string[] Obroty = { "wyłączony", "bardzo powoli", "spokojnie", "żywiej" };
+        void WybierzKule() => Wybierz(Tr("Wygląd okręgu"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { U.Kula = i; if (i == 0) KulaCentralna.Zapomnij(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
+        void WybierzObrot() => Wybierz(Tr("Obrót okręgu"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); else if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-2", "r-3", "r-4");
+
+        // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać
+        void CienNapisow()
+        {
+            if (tarczaSrodka == null) return; bool cien = U.Kula > 0 || U.KoloWidac < 70; double r = tarczaSrodka.Width / 2; var c = new Point(Canvas.GetLeft(tarczaSrodka) + r, Canvas.GetTop(tarczaSrodka) + r);
+            void N(TextBlock t) { if (cien && ReferenceEquals(t.Foreground, Kolo.Szary)) t.Foreground = Kolo.Napis; t.Effect = cien ? new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Kolo.Jasny ? Colors.White : Colors.Black } : null; }
+            void W(object o) { if (o is TextBlock t) N(t); else if (o is Kolo) return; else if (o is Button b) { if (ReferenceEquals(b.Background, Brushes.Transparent) && b.Content is TextBlock z) N(z); } else if (o is DependencyObject d) foreach (var x in LogicalTreeHelper.GetChildren(d)) W(x); }
+            W(tarczaSrodka.Child); foreach (var k in pole.Children.OfType<Kolo>()) if ((k.Srodek - c).Length < r) k.Cien(N);
+        }
+    }
+}

@@ -17,9 +17,9 @@ namespace VelivoOrbit
     // Wszystko da się zrobić pojedynczym kliknięciem: w ikonę = zaznacz, w nazwę folderu = wejdź. Klawisze z Total Commandera działają dodatkowo
     sealed partial class Okno
     {
-        internal sealed class Wpis { internal string Nazwa, Sciezka; internal bool Folder; internal long Dl; internal DateTime Kiedy; internal ImageSource Rys; }
+        internal sealed class Wpis { internal string Nazwa, Sciezka; internal bool Folder, Ukryty; internal long Dl; internal DateTime Kiedy; internal ImageSource Rys; }
         // Folder = null: „Miejsca”, czyli dyski i najważniejsze foldery
-        internal sealed class Bok { internal string Folder, Filtr = "", Blad; internal List<Wpis> Wszystkie, L = new List<Wpis>(); internal readonly HashSet<string> Zazn = new HashSet<string>(StringComparer.OrdinalIgnoreCase); internal int Kursor = -1, Nr; internal double Y; internal ListaPlikow Lista; internal TextBlock Dol; internal long Wolne = -1; }
+        internal sealed class Bok { internal string Folder, Filtr = "", Blad; internal List<Wpis> Wszystkie, L = new List<Wpis>(); internal readonly HashSet<string> Zazn = new HashSet<string>(StringComparer.OrdinalIgnoreCase); internal readonly Stack<string> Byly = new Stack<string>(); internal int Kursor = -1, Nr; internal double Y; internal ListaPlikow Lista; internal TextBlock Dol; internal long Wolne = -1; }
         Bok zL, zP, zTu; List<(string l, long wolne)> zDyski = new List<(string, long)>(); bool zSzuka; PierscienPostepu zPier; TextBlock zProc, zIle, zTempo, zPodpis;
         Bok Druga(Bok s) => s == zL ? zP : zL;
         // skąd kopiujemy: tam, gdzie coś zaznaczono; bez zaznaczenia - gdzie ostatnio kliknięto
@@ -48,7 +48,7 @@ namespace VelivoOrbit
         }
         static List<Wpis> Zawartosc(string f)
         {
-            var l = new List<Wpis>(); foreach (var i in new DirectoryInfo(f).EnumerateFileSystemInfos()) { FileAttributes a; try { a = i.Attributes; } catch (IOException) { continue; } if ((a & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue; bool fo = (a & FileAttributes.Directory) != 0; l.Add(new Wpis { Nazwa = i.Name, Sciezka = i.FullName, Folder = fo, Dl = fo ? -1 : ((FileInfo)i).Length, Kiedy = i.LastWriteTime }); }
+            var l = new List<Wpis>(); foreach (var i in new DirectoryInfo(f).EnumerateFileSystemInfos()) { FileAttributes a; try { a = i.Attributes; } catch (IOException) { continue; } bool uk = (a & (FileAttributes.Hidden | FileAttributes.System)) != 0; if (uk && !Czytnik.Ukryte) continue; bool fo = (a & FileAttributes.Directory) != 0; l.Add(new Wpis { Nazwa = i.Name, Sciezka = i.FullName, Folder = fo, Ukryty = uk, Dl = fo ? -1 : ((FileInfo)i).Length, Kiedy = i.LastWriteTime }); }
             return l;
         }
         List<Wpis> Miejsca()
@@ -98,15 +98,15 @@ namespace VelivoOrbit
 
             var rz = new StackPanel { Orientation = Orientation.Horizontal }; void D(string t, string znak, Action a, string klaw = null)
             {
-                var b = Przycisk("", 15, a, false); b.Height = 44; b.Margin = new Thickness(5, 0, 5, 0); b.Padding = new Thickness(W < 1500 ? 12 : 16, 0, W < 1500 ? 12 : 16, 1); var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(new Image { Source = PanelWindows.Obraz(znak, 0xFF5FE3C0), Width = 20, Height = 20 }); if (W >= 1240) { var n = Kolo.T(t, 15); n.Margin = new Thickness(8, 0, 0, 0); n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); } b.Content = p; b.ToolTip = Listwa.Dymek(t + (klaw == null ? "" : " (" + klaw + ")")); System.Windows.Automation.AutomationProperties.SetName(b, t); rz.Children.Add(b);
+                var b = Przycisk("", 15, a, false); b.Height = 44; b.Margin = new Thickness(5, 0, 5, 0); b.Padding = new Thickness(W < 1500 ? 12 : 16, 0, W < 1500 ? 12 : 16, 1); var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(new Image { Source = PanelWindows.Obraz(znak, 0xFF5FE3C0), Width = 20, Height = 20 }); if (W >= 1480) { var n = Kolo.T(t, 15); n.Margin = new Thickness(8, 0, 0, 0); n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); } b.Content = p; b.ToolTip = Listwa.Dymek(t + (klaw == null ? "" : " (" + klaw + ")")); System.Windows.Automation.AutomationProperties.SetName(b, t); rz.Children.Add(b);
             }
-            D(Tr("Nowy folder"), "M3,6 H9 L11,8 H21 V19 H3 Z M12,11 V16 M9.5,13.5 H14.5", NowyObok, "F7"); D(Tr("Zmień nazwę"), "M4,20 L5,15 L16,4 L20,8 L9,19 Z", NazwaObok, "F2"); D(Tr("Do kosza"), "M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7", KoszObok, "Delete"); D(Tr("Zaznacz wszystko"), "M4,13 L9,18 L20,6", ZaznaczWszystko, "Ctrl+A"); D(Tr("Szukaj tutaj"), "M10,4 A6,6 0 1 1 9.99,4 M15,15 L20,20", SzukajObok, "Ctrl+F"); D(Tr(new[] { "Nazwa A–Z", "Najnowsze", "Rozmiar" }[U.ObokSort]), "M7,4 V20 M4,17 L7,20 L10,17 M13,6 H21 M13,12 H19 M13,18 H17", () => { U.ObokSort = (U.ObokSort + 1) % 3; Zapisz(); Uloz(zL); Uloz(zP); Rysuj(null, false); }); D(Tr("Informacje"), "M12,3 A9,9 0 1 1 11.99,3 M12,11 V17 M12,7 V7.5", () => InformacjeObok()); Na(rz, W / 2, H - 30); Podpisy(); PokazPostep(); if (nakladka.Visibility != Visibility.Visible && !zSzuka && !szukaj.IsKeyboardFocused && IsActive) zTu.Lista?.Focus();
+            D(Tr("Nowy folder"), "M3,6 H9 L11,8 H21 V19 H3 Z M12,11 V16 M9.5,13.5 H14.5", NowyObok, "F7"); D(Tr("Zmień nazwę"), "M4,20 L5,15 L16,4 L20,8 L9,19 Z", NazwaObok, "F2"); D(Tr("Do kosza"), "M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7", KoszObok, "Delete"); D(Tr("Zaznacz wszystko"), "M4,13 L9,18 L20,6", ZaznaczWszystko, "Ctrl+A"); D(Tr("Szukaj tutaj"), "M10,4 A6,6 0 1 1 9.99,4 M15,15 L20,20", SzukajObok, "Ctrl+F"); D(Tr(new[] { "Nazwa A–Z", "Najnowsze", "Rozmiar" }[U.ObokSort]), "M7,4 V20 M4,17 L7,20 L10,17 M13,6 H21 M13,12 H19 M13,18 H17", () => { U.ObokSort = (U.ObokSort + 1) % 3; Zapisz(); Uloz(zL); Uloz(zP); Rysuj(null, false); }); D(Tr(U.UkrytePliki ? "Schowaj ukryte" : "Pokaż ukryte"), U.UkrytePliki ? "M3,12 C7,5 17,5 21,12 C17,19 7,19 3,12 M4,21 L20,3" : "M3,12 C7,5 17,5 21,12 C17,19 7,19 3,12 M12,9 A3,3 0 1 1 11.99,9", PrzelaczUkryte, "Ctrl+H"); D(Tr("Informacje"), "M12,3 A9,9 0 1 1 11.99,3 M12,11 V17 M12,7 V7.5", () => InformacjeObok()); Na(rz, W / 2, H - 30); Podpisy(); PokazPostep(); if (nakladka.Visibility != Visibility.Visible && !zSzuka && !szukaj.IsKeyboardFocused && IsActive) zTu.Lista?.Focus();
         }
         void RysujStrone(Bok s, Point c, double R, double k, bool lewa, bool zrodlo, double W)
         {
             void Na(FrameworkElement e, double x, double y) { e.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(e, x - e.DesiredSize.Width / 2); Canvas.SetTop(e, y - e.DesiredSize.Height / 2); pole.Children.Add(e); } void El(double r, Brush f, Brush o, double g, double dy = 0) { var e = new Ellipse { Width = 2 * r, Height = 2 * r, Fill = f, Stroke = o, StrokeThickness = g, IsHitTestVisible = false }; Canvas.SetLeft(e, c.X - r); Canvas.SetTop(e, c.Y - r + dy); pole.Children.Add(e); }
             El(R * 1.14, Kolo.KulaCien, null, 0, R * 0.05); El(R, Kolo.Kula(), zrodlo ? Kolo.Mieta : Kolo.Linia, zrodlo ? 3 : 1.5); var li = s.Lista = new ListaPlikow(this, s, R, k); Canvas.SetLeft(li, c.X - R); Canvas.SetTop(li, c.Y - R); pole.Children.Add(li);
-            var sk = Kolo.T(Tr(zrodlo ? "Skąd" : "Dokąd"), Math.Max(12, 16 * k), FontWeights.Normal, Kolo.Szary); Na(sk, c.X, c.Y - R * 0.88);
+            var sk = Kolo.T(Tr(zrodlo ? "Skąd" : "Dokąd"), Math.Max(12, 16 * k), FontWeights.Normal, Kolo.Szary); Na(sk, c.X, c.Y - R * 0.905);
             // ścieżka: każdy kawałek jest przyciskiem
             var sc = new StackPanel { Orientation = Orientation.Horizontal }; double pt = Math.Max(15, 25 * k); void Cz(string t, string dokad, bool akt) { var x = Kolo.T(t, pt, akt ? FontWeights.Bold : FontWeights.SemiBold, akt ? Kolo.Napis : Kolo.Szary); x.TextWrapping = TextWrapping.NoWrap; x.TextTrimming = TextTrimming.CharacterEllipsis; x.MaxWidth = R * (akt ? 0.72 : 0.4); if (!akt) { x.Cursor = Cursors.Hand; x.MouseEnter += (q, e) => x.Foreground = Kolo.Mieta; x.MouseLeave += (q, e) => x.Foreground = Kolo.Szary; x.MouseLeftButtonUp += (q, e) => { e.Handled = true; Idz(s, dokad); }; } sc.Children.Add(x); }
             if (s.Folder == null) Cz(Tr("Miejsca"), null, true); else
@@ -114,13 +114,18 @@ namespace VelivoOrbit
                 var cz1 = new List<(string n, string p)>(); for (var p = s.Folder; p != null;) { cz1.Insert(0, (NazwaFolderu(p), p)); var r = System.IO.Path.GetDirectoryName(p); p = string.IsNullOrEmpty(r) || r == p ? null : r; } if (cz1.Count > 3) { cz1.RemoveRange(1, cz1.Count - 3); cz1[1] = ("…", cz1[1].p); }
                 for (int i = 0; i < cz1.Count; i++) { if (i > 0) { var st = Kolo.T(" › ", pt, FontWeights.Normal, Kolo.Szary); sc.Children.Add(st); } Cz(cz1[i].n, cz1[i].p, i == cz1.Count - 1); } sc.ToolTip = Listwa.Dymek(s.Folder);
             }
-            Na(sc, c.X, c.Y - R * 0.795); if (sc.DesiredSize.Width > R * 1.12) { sc.LayoutTransform = new ScaleTransform(R * 1.12 / sc.DesiredSize.Width, R * 1.12 / sc.DesiredSize.Width); pole.Children.Remove(sc); Na(sc, c.X, c.Y - R * 0.795); }
-            if (s.Folder != null) { double gd = Math.Max(30, 38 * k); var wg = new Kolo(gd, Kolo.TloProgram, Kolo.Linia).Sama(PanelWindows.Obraz("M12,20 V5 M5,12 L12,5 L19,12", 0xFF5FE3C0), Tr("Folder wyżej"), gd * 0.56); wg.ToolTip = Listwa.Dymek(Tr("Folder wyżej")); wg.Click += (q, e) => Wyzej(s); wg.Postaw(pole, new Point(c.X - R * 0.8, c.Y - R * 0.64)); }
+            Na(sc, c.X, c.Y - R * 0.785); if (sc.DesiredSize.Width > R * 1.12) { sc.LayoutTransform = new ScaleTransform(R * 1.12 / sc.DesiredSize.Width, R * 1.12 / sc.DesiredSize.Width); pole.Children.Remove(sc); Na(sc, c.X, c.Y - R * 0.785); }
+            // w kole u góry, na środku: poprzedni folder i folder wyżej; na brzegu nachodziły na dyski, gdy było ich więcej (właściciel 2026-12-25)
+            { double gd = Math.Max(30, 42 * k), bok = gd / 2 + 36 * k; void Gora(int str, string znak, string t, bool wolno, Action a) { var g = new Kolo(gd, Kolo.TloProgram, Kolo.Linia).Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), t, gd * 0.56); g.ToolTip = Listwa.Dymek(t); g.IsEnabled = wolno; g.Opacity = wolno ? 1 : 0.4; g.Click += (q, e) => a(); g.Postaw(pole, new Point(c.X + str * bok, c.Y - R * 0.905)); }
+                Gora(-1, "M20,12 H5 M11,5 L4,12 L11,19", Tr("Poprzedni folder"), s.Byly.Count > 0, () => Poprzedni(s)); Gora(1, "M12,20 V5 M5,12 L12,5 L19,12", Tr("Folder wyżej"), s.Folder != null, () => Wyzej(s)); }
             if (zSzuka && s == zTu)
             {
-                var (l, x) = PoleSzukania("Szukaj tutaj"); l.Width = R * 1.05; l.Height = Math.Max(34, 42 * k); l.CornerRadius = new CornerRadius(l.Height / 2); x.Text = s.Filtr; szukajTu = x; x.TextChanged += (q, e) => { s.Filtr = x.Text.Trim(); s.Y = 0; Uloz(s); }; x.PreviewKeyDown += (q, e) => { if (e.Key == Key.Enter || e.Key == Key.Down) { e.Handled = true; if (s.L.Count > 0) { s.Kursor = 0; s.Lista.InvalidateVisual(); } s.Lista.Focus(); } }; Na(l, c.X, c.Y + R * 0.72); x.Focus(); x.CaretIndex = x.Text.Length;
+                var (l, x) = PoleSzukania("Szukaj tutaj"); l.Width = R * 1.05; l.Height = Math.Max(34, 42 * k); l.CornerRadius = new CornerRadius(l.Height / 2); x.Text = s.Filtr; szukajTu = x; x.TextChanged += (q, e) => { s.Filtr = x.Text.Trim(); s.Y = 0; Uloz(s); }; x.PreviewKeyDown += (q, e) => { if (e.Key == Key.Enter || e.Key == Key.Down) { e.Handled = true; if (s.L.Count > 0) { s.Kursor = 0; s.Lista.InvalidateVisual(); } s.Lista.Focus(); } }; Na(l, c.X, c.Y + R * 0.7); x.Focus(); x.CaretIndex = x.Text.Length;
             }
-            s.Dol = Kolo.T("", Math.Max(12, 16 * k), FontWeights.Normal, Kolo.Szary); Na(Wiersz(s.Dol, R * 0.98), c.X, c.Y + R * 0.84);
+            s.Dol = Kolo.T("", Math.Max(12, 16 * k), FontWeights.Normal, Kolo.Szary); if (!(zSzuka && s == zTu)) Na(Wiersz(s.Dol, R * 1.1), c.X, c.Y + R * 0.69);
+            // szybkie przyciski u dołu koła (właściciel 2026-12-25): każdy dotyczy tej kuli, w której leży
+            { double gd = Math.Max(30, 44 * k); void Dolny(int str, string znak, uint barwa, string t, string opis, bool wolno, Action a) { var g = new Kolo(gd, Kolo.TloProgram, Kolo.Linia).Sama(PanelWindows.Obraz(znak, barwa), t, gd * 0.56); g.ToolTip = Listwa.Dymek(opis); g.IsEnabled = wolno; g.Opacity = wolno ? 1 : 0.4; g.Click += (q, e) => a(); double y = c.Y + R * (str == 0 ? 0.855 : 0.825); g.Postaw(pole, new Point(c.X + str * gd * 1.9, y)); if (R < 270) return; var n = Kolo.T(t, Math.Max(10.5, 12 * k)); n.Opacity = g.Opacity; n.IsHitTestVisible = false; Na(n, c.X + str * gd * 1.9, y + gd / 2 + 8 * k); }
+                Dolny(-1, "M12,4 L14.4,9.2 L20,9.9 L15.9,13.7 L17,19.3 L12,16.5 L7,19.3 L8.1,13.7 L4,9.9 L9.6,9.2 Z", 0xFFFFD36B, Tr("Ulubione"), Tr("Ulubione foldery"), true, () => UlubioneFoldery(s)); Dolny(0, "M8,5 H5 V20 H19 V5 H16 M9,3 H15 V7 H9 Z M12,10 V16 M9,13.5 L12,16.5 L15,13.5", 0xFF5FE3C0, Tr("Wklej"), Tr("Wklej to, co skopiowane, także w Windows"), s.Folder != null, () => Wklej(s.Folder)); Dolny(1, "M19,12 A7,7 0 1 1 16.5,6.6 M17,3 V7 H13", 0xFF5FE3C0, Tr("Odśwież"), Tr("Odśwież"), true, () => { if (s.Folder == null) CzytajDyski(); Czytaj(s); Powiedz(Tr("Odświeżone")); }); }
             // dyski jako księżyce na zewnętrznym brzegu; pierwszy - Miejsca
             var dy = new List<(string l, long f)> { (null, 0) }; dy.AddRange(zDyski.Take(8)); double dm = Math.Min(84 * k, (2 * R + 20) / dy.Count - 6), od = R + dm * 0.58 + 3, kr = 2 * Math.Asin(Math.Min(0.9, (dm + (dy.Count > 5 ? 6 : 22 * k)) / 2 / od)); for (int i = 0; i < dy.Count; i++)
             {
@@ -144,12 +149,13 @@ namespace VelivoOrbit
         internal void Zaznaczono(Bok s) { var bylo = zrodloRys; if (s.Zazn.Count > 0) Druga(s).Zazn.Clear(); zTu = s; zrodloRys = Zrodlo; if (bylo != zrodloRys) Rysuj(null, false); else { zL.Lista?.InvalidateVisual(); zP.Lista?.InvalidateVisual(); Podpisy(); } }
         Bok zrodloRys;
         internal void Tu(Bok s) { if (zTu == s) return; zTu = s; if (zSzuka) { zSzuka = false; s.Filtr = Druga(s).Filtr = ""; Uloz(zL); Uloz(zP); } zrodloRys = Zrodlo; Rysuj(null, false); }
-        internal void Idz(Bok s, string folder)
+        internal void Idz(Bok s, string folder, bool nowy = true)
         {
-            if (folder != null) folder = Kopiowanie.Czysta(folder); Dzwiek.Graj("miejsce", 2); string skad = s.Folder; s.Folder = folder; s.Zazn.Clear(); s.Filtr = ""; if (zTu == s) zSzuka = false; s.Y = 0; s.Kursor = -1; s.Wszystkie = null; s.L = new List<Wpis>(); s.Blad = null; if (Druga(s).Zazn.Count == 0) zTu = s; zrodloRys = Zrodlo; Zapamietaj(); if (folder == null) CzytajDyski(); wraca1 = skad; Czytaj(s); Rysuj(null, false);
+            if (folder != null) folder = Kopiowanie.Czysta(folder); if (nowy && folder != s.Folder) s.Byly.Push(s.Folder); Dzwiek.Graj("miejsce", 2); string skad = s.Folder; s.Folder = folder; s.Zazn.Clear(); s.Filtr = ""; if (zTu == s) zSzuka = false; s.Y = 0; s.Kursor = -1; s.Wszystkie = null; s.L = new List<Wpis>(); s.Blad = null; if (Druga(s).Zazn.Count == 0) zTu = s; zrodloRys = Zrodlo; Zapamietaj(); if (folder == null) CzytajDyski(); wraca1 = skad; Czytaj(s); Rysuj(null, false);
         }
         string wraca1;   // po wyjściu z folderu lista stoi na nim
         internal string Skad => wraca1;
+        internal void Poprzedni(Bok s) { if (s.Byly.Count > 0) Idz(s, s.Byly.Pop(), false); }
         internal void Wyzej(Bok s) { if (s.Folder == null) return; var r = System.IO.Path.GetDirectoryName(s.Folder); Idz(s, string.IsNullOrEmpty(r) ? null : r); }
         void Zapamietaj() { U.ObokL = zL.Folder; U.ObokP = zP.Folder; Zapisz(); }
         internal void OtworzWpis(Bok s, Wpis x) { if (x.Folder) Idz(s, x.Sciezka); else Puszczaj(x.Sciezka, x.Nazwa, false); }
@@ -163,12 +169,21 @@ namespace VelivoOrbit
         void KoszObok() { var l = Wybrane(); if (l != null) WyrzucPliki(l); }
         void InformacjeObok() { var s = Zrodlo; var l = s.Zazn.ToList(); if (l.Count == 0 && s.Kursor >= 0 && s.Kursor < s.L.Count) l.Add(s.L[s.Kursor].Sciezka); if (l.Count == 0 && s.Folder != null) l.Add(s.Folder); if (l.Count == 0) { Powiedz(Tr("Najpierw zaznacz: kliknij ikonę pliku albo folderu")); return; } Informacje(l); }
         void ZaznaczWszystko() { var s = zTu; if (s.Folder == null) { Powiedz(Tr("Najpierw wejdź do dysku albo folderu")); return; } bool calosc = s.L.Count > 0 && s.L.All(x => s.Zazn.Contains(x.Sciezka)); s.Zazn.Clear(); if (!calosc) foreach (var x in s.L) s.Zazn.Add(x.Sciezka); Zaznaczono(s); }
+        // ulubione: folder dodaje i zdejmuje się stąd, stojąc w nim; ten sam spis dla obu kul
+        void UlubioneFoldery(Bok s)
+        {
+            var l = new List<(string, Action)>(); var rys = new List<string>(); string f = s.Folder; bool jest = f != null && U.ObokUlubione.Contains(f, StringComparer.OrdinalIgnoreCase);
+            if (f != null) { l.Add(jest ? (Tr("Zdejmij ten folder"), (Action)(() => { U.ObokUlubione.RemoveAll(x => x.Equals(f, StringComparison.OrdinalIgnoreCase)); Zapisz(); Powiedz(Tr("Zdjęte z ulubionych: ") + NazwaFolderu(f)); })) : (Tr("Dodaj ten folder"), () => { if (U.ObokUlubione.Count >= 15) { Powiedz(Tr("Ulubionych jest już 15. Najpierw zdejmij któryś")); return; } U.ObokUlubione.Add(f); Dzwiek.Graj("odlozenie"); Zapisz(); Powiedz(Tr("W ulubionych: ") + NazwaFolderu(f)); })); rys.Add(jest ? "o-gwiazda-" : "o-gwiazda+"); }
+            foreach (var p in U.ObokUlubione) { l.Add((NazwaFolderu(p), () => Idz(s, p))); rys.Add(p.Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(NazwaFolderu(p), null)); }
+            if (l.Count == 0) { Powiedz(Tr("Nie masz jeszcze ulubionych. Wejdź do folderu i kliknij tu jeszcze raz")); return; } Krag(Srodek(), Tr("Ulubione foldery"), l, true, rys.ToArray());
+        }
+        void PrzelaczUkryte() { U.UkrytePliki = Czytnik.Ukryte = !U.UkrytePliki; Zapisz(); Powiedz(Tr(U.UkrytePliki ? "Widać też ukryte pliki i foldery, są przygaszone" : "Ukryte pliki i foldery są schowane")); if (w.T == Typ.Zarzadca) { Czytaj(zL); Czytaj(zP); } else if (w.T == Typ.Folder) CzytajFolder(w); Rysuj(null, false); }
         void SzukajObok() { zSzuka = !zSzuka; if (!zSzuka) { zTu.Filtr = ""; Uloz(zTu); } Rysuj(null, false); }
 
         // ---------- klawisze, jak w Total Commanderze ----------
         bool KlawiszObok(Key k)
         {
-            var s = zTu; bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0; if (ctrl) switch (k) { case Key.A: ZaznaczWszystko(); return true; case Key.C: case Key.X: { var l = Wybrane(); if (l != null) DoSchowka(l, k == Key.X); return true; } case Key.V: if (s.Folder != null) Wklej(s.Folder); return true; case Key.F: SzukajObok(); return true; default: return false; }
+            var s = zTu; bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0; if (ctrl) switch (k) { case Key.A: ZaznaczWszystko(); return true; case Key.C: case Key.X: { var l = Wybrane(); if (l != null) DoSchowka(l, k == Key.X); return true; } case Key.V: if (s.Folder != null) Wklej(s.Folder); return true; case Key.F: SzukajObok(); return true; case Key.H: PrzelaczUkryte(); return true; default: return false; }
             void Na(int i) { if (s.L.Count == 0) return; s.Kursor = Math.Max(0, Math.Min(s.L.Count - 1, i)); s.Lista?.Odslon(); s.Lista?.Focus(); }
             switch (k)
             {
@@ -193,7 +208,7 @@ namespace VelivoOrbit
         readonly Okno o; readonly Okno.Bok s; internal readonly double R; readonly double k, wys, gora, dol; int nad = -1; bool nadIkona, suwak, wziete, niesie; Point od; int odWiersz; Border cien;
         internal ListaPlikow(Okno o, Okno.Bok s, double r, double k)
         {
-            this.o = o; this.s = s; R = r; this.k = k; Width = Height = 2 * r; wys = Math.Max(34, 52 * k); gora = -0.68 * r; dol = 0.76 * r; ClipToBounds = true; Focusable = true; FocusVisualStyle = null; ToolTipService.SetInitialShowDelay(this, 600);
+            this.o = o; this.s = s; R = r; this.k = k; Width = Height = 2 * r; wys = Math.Max(34, 52 * k); gora = -0.68 * r; dol = 0.63 * r; ClipToBounds = true; Focusable = true; FocusVisualStyle = null; ToolTipService.SetInitialShowDelay(this, 600);
             MouseMove += (q, e) => Rusz(e); MouseLeave += (q, e) => { nad = -1; InvalidateVisual(); }; MouseWheel += (q, e) => { e.Handled = true; Przewin(-Math.Sign(e.Delta) * wys * 2); }; LostMouseCapture += (q, e) => { suwak = wziete = false; Upusc(); }; Loaded += (q, e) => { if (s.L.Count > 0) Popraw(); };
         }
         double Cale => s.L.Count * wys; double Widac => dol - gora; double Naj => Math.Max(0, Cale - Widac + wys * 0.6);
@@ -253,9 +268,9 @@ namespace VelivoOrbit
             {
                 double y = Srodek(i), h = Pol(y); if (h < 50) continue; var x = s.L[i]; bool za = s.Zazn.Contains(x.Sciezka); double l = R - h, cy = R + y, hw = wys * 0.44, ik = wys * 0.62; var stan = o.StanWpisu(s, x); bool teraz = stan != null && stan != Tr("gotowe");
                 if (za || teraz) d.DrawRoundedRectangle(Wskaznik.Przy(Kolo.Mieta, 0.25), new Pen(Kolo.Mieta, 1.3), new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw); else if (i == nad) d.DrawRoundedRectangle(Kolo.Wiersz, null, new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw); if (i == s.Kursor && !za) d.DrawRoundedRectangle(null, new Pen(Kolo.Orbita1, 1.3), new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw);
-                double ix = l + wys * 0.52; if (i == nad && nadIkona || za) { double r = wys * 0.3; if (i == nad && nadIkona) { d.DrawEllipse(za ? Kolo.Mieta : null, new Pen(Kolo.Mieta, 2), new Point(ix, cy), r, r); if (za) Ptaszek(d, ix, cy, r, Kolo.Ciemny); } else Obraz(d, x, ix, cy, ik); } else Obraz(d, x, ix, cy, ik);
+                if (x.Ukryty) d.PushOpacity(0.55); double ix = l + wys * 0.52; if (i == nad && nadIkona || za) { double r = wys * 0.3; if (i == nad && nadIkona) { d.DrawEllipse(za ? Kolo.Mieta : null, new Pen(Kolo.Mieta, 2), new Point(ix, cy), r, r); if (za) Ptaszek(d, ix, cy, r, Kolo.Ciemny); } else Obraz(d, x, ix, cy, ik); } else Obraz(d, x, ix, cy, ik);
                 if (za && !(i == nad && nadIkona)) { double r = wys * 0.15; d.DrawEllipse(Kolo.Mieta, null, new Point(ix + ik * 0.4, cy + ik * 0.34), r, r); Ptaszek(d, ix + ik * 0.4, cy + ik * 0.34, r, Kolo.Ciemny); }
-                var op = T(stan ?? (s.Folder == null ? "" : x.Folder ? Tr("folder") : KoszWindows.Rozmiar(x.Dl)), px, Kolo.Szary, h); d.DrawText(op, new Point(R + h - op.Width - wys * 0.34, cy - op.Height / 2)); double tx = l + wys * 1.04; var na = T(x.Nazwa, pt, Kolo.Napis, R + h - op.Width - wys * 0.7 - tx); d.DrawText(na, new Point(tx, cy - na.Height / 2));
+                var op = T(stan ?? (s.Folder == null ? "" : x.Folder ? Tr("folder") : KoszWindows.Rozmiar(x.Dl)), px, Kolo.Szary, h); d.DrawText(op, new Point(R + h - op.Width - wys * 0.34, cy - op.Height / 2)); double tx = l + wys * 1.04; var na = T(x.Nazwa, pt, Kolo.Napis, R + h - op.Width - wys * 0.7 - tx); d.DrawText(na, new Point(tx, cy - na.Height / 2)); if (x.Ukryty) d.Pop();
             }
             d.Pop(); if (Naj <= 0) return; double ile = Math.Max(0.12, Widac / Cale), g = Math.Max(5, 7 * k), rr = R * 0.925; void A(Brush b, double a, double z) { Point P(double q) => new Point(R + rr * Math.Cos(q * Math.PI / 180), R + rr * Math.Sin(q * Math.PI / 180)); var ge = new StreamGeometry(); using (var c = ge.Open()) { c.BeginFigure(P(a), false, false); c.ArcTo(P(z), new Size(rr, rr), 0, false, SweepDirection.Clockwise, true, false); } d.DrawGeometry(null, Wskaznik.Kreska(b, g), ge); }
             A(Kolo.Tor, -Luk, Luk); double st = -Luk + 2 * Luk * (1 - ile) * s.Y / Naj; A(Kolo.Mieta, st, st + 2 * Luk * ile);

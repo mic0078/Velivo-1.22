@@ -46,7 +46,7 @@ namespace VelivoOrbit
         static ControlTemplate Szablon(string pod, string nad) => (ControlTemplate)XamlReader.Parse((@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
 <Grid RenderTransformOrigin='0.5,0.5'><Grid.RenderTransform><ScaleTransform x:Name='s'/></Grid.RenderTransform>
 <Ellipse x:Name='h' Margin='-7' Fill='{DynamicResource Halo}' Opacity='0'/><!--POD--><Ellipse Fill='{TemplateBinding Background}'/><!--NAD--><Ellipse Stroke='{TemplateBinding BorderBrush}' StrokeThickness='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/><Ellipse x:Name='f' Margin='-5' Stroke='{DynamicResource Mieta}' StrokeThickness='3' Opacity='0'/>
-<ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Grid>
+<Canvas x:Name='ozdoba' Width='0' Height='0' IsHitTestVisible='False'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Grid>
 <ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='f' Property='Opacity' Value='1'/></Trigger>
 <Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.14'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1.06' Duration='0:0:0.18'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1.06' Duration='0:0:0.18'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
@@ -57,6 +57,14 @@ namespace VelivoOrbit
         Point _srodek; internal Point Srodek { get => new Point(_srodek.X + _r.X, _srodek.Y + _r.Y); set => _srodek = value; }
         internal void Odsun(double x, double y) { _r.X = x; _r.Y = y; }
         readonly TranslateTransform _t = new TranslateTransform(), _r = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
+        // powierzchnia planety zamiast jednej barwy; napis zawsze biały z cieniem, żeby był czytelny na każdej. null = zwykła kula
+        Brush _powierzchnia; internal Brush TloMoje => _powierzchnia ?? TloMiejsce;
+        internal void Planeta(Brush b, bool pierscien)
+        {
+            if (ReferenceEquals(b, _powierzchnia)) return; _powierzchnia = b; Background = TloMoje; if (Content is Panel p) foreach (var n in Napisy(p)) { n.Foreground = b == null ? Napis : B(0xFFFFFFFF); n.Effect = b == null ? null : new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = Math.Max(4, D * 0.045), ShadowDepth = 1, Opacity = 0.95, Color = Colors.Black }; }
+            ApplyTemplate(); if (!(GetTemplateChild("ozdoba") is Canvas o)) return; o.Children.Clear(); if (b == null || !pierscien) return; var i = new Image { Source = WygladPlanet.Pierscien, Width = 2 * D, Height = 2 * D }; Canvas.SetLeft(i, -D); Canvas.SetTop(i, -D); o.Children.Add(i);
+        }
+        static System.Collections.Generic.IEnumerable<TextBlock> Napisy(Panel p) { foreach (UIElement e in p.Children) if (e is TextBlock t) yield return t; else if (e is Przewijany z) yield return z.Tekst; }
         // gotowy obraz kuli na karcie graficznej: cztery gradienty, ikona i napis liczą się raz, a w ruchu karta tylko przesuwa obrazek. Dwa razy gęstszy niż ekran, żeby litery zostały ostre. Podgląd okna i przewijany napis zmieniają się cały czas, więc ich to nie dotyczy
         internal void NaKarte(bool tak) { tak &= H == IntPtr.Zero && _film == null && !_przewija; if (tak == CacheMode is BitmapCache) return; CacheMode = tak ? new BitmapCache(2) : null; }
         bool _przewija;
@@ -134,7 +142,7 @@ namespace VelivoOrbit
         // rysunek miejsca z Rysunki.cs
         internal static ImageSource Rysunek(string m)
         {
-            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (m.StartsWith("t-", StringComparison.Ordinal)) return TloKosmosu.Miniatura(int.Parse(m.Substring(2))); if (m.StartsWith("k-", StringComparison.Ordinal)) return _gotowe.TryGetValue(m, out var ku) ? ku : _gotowe[m] = KursorOrbita.Ikona(m[2] - '0'); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) { if (m.Length < 2 || !Rysunki.Dane.TryGetValue(m.Substring(0, m.Length - 1), out var pod) || !Rysunki.Dane.TryGetValue(m.Substring(m.Length - 1), out var znaczek)) return null; l = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(pod, znaczek)); } var g = new DrawingGroup();
+            if (m.StartsWith("folder:", StringComparison.Ordinal) || m.StartsWith("kosz:", StringComparison.Ordinal)) return WygladFolderow.Rysunek(m); if (m.StartsWith("pl-", StringComparison.Ordinal)) return WygladPlanet.Miniatura(int.Parse(m.Substring(3))); if (m.StartsWith("t-", StringComparison.Ordinal)) return TloKosmosu.Miniatura(int.Parse(m.Substring(2))); if (m.StartsWith("k-", StringComparison.Ordinal)) return _gotowe.TryGetValue(m, out var ku) ? ku : _gotowe[m] = KursorOrbita.Ikona(m[2] - '0'); if (_gotowe.TryGetValue(m, out var jest)) return jest; if (!Rysunki.Dane.TryGetValue(m, out var l)) { if (m.Length < 2 || !Rysunki.Dane.TryGetValue(m.Substring(0, m.Length - 1), out var pod) || !Rysunki.Dane.TryGetValue(m.Substring(m.Length - 1), out var znaczek)) return null; l = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(pod, znaczek)); } var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(82, 125, 236, 210))));
             foreach (var w in l)
             {

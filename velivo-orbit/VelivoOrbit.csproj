@@ -29,6 +29,7 @@
     <Resource Include="orbit.ico" />
     <Resource Include="dzwieki\*.wav" />
     <Resource Include="tla\*.jpg" />
+    <Resource Include="planety\*.jpg;planety\*.png" />
     <Resource Include="podklad\*.adp" />
     <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
     <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />

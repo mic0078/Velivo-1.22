@@ -49,7 +49,7 @@ namespace VelivoOrbit
         }
         internal static string UsunNaZawsze(Wpis w) { var b = Win.Usun(w.Plik, false); if (b == null) { File.Delete(w.Opis); SHUpdateRecycleBinIcon(); } return b; }
         internal static bool Oproznij(IntPtr h) { int k = SHEmptyRecycleBin(h, null, 7); return k == 0 || !Pelny(); }   // bez pytania i okien Windows (pyta Orbit); pusty kosz zwraca błąd, a to nie błąd
-        internal static string Rozmiar(long b) { double m = b / 1048576.0; return b < 1024 ? b + " B" : m < 1 ? (b / 1024.0).ToString("0") + " KB" : m < 1024 ? m.ToString(m < 10 ? "0.#" : "0") + " MB" : (m / 1024).ToString("0.#") + " GB"; }
+        internal static string Rozmiar(long b) { double m = b / 1048576.0; return b < 1024 ? b + " B" : m < 1 ? (b / 1024.0).ToString("0") + " KB" : m < 1024 ? m.ToString(m < 10 ? "0.#" : "0") + " MB" : m < 1024 * 1024 ? (m / 1024).ToString("0.#") + " GB" : (m / 1048576).ToString("0.#") + " TB"; }
     }
 
     sealed partial class Okno

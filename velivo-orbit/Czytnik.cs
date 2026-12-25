@@ -50,8 +50,10 @@ namespace VelivoOrbit
         }
 
         // zawartość folderu (własny wątek - dysk sieciowy może nie odpowiadać); foldery pierwsze układa okno
+        internal static volatile bool Ukryte; bool zUkrytymi;   // ukryte i systemowe widać tylko w otwartych folderach i w zarządcy, nigdy na planetach
         internal List<Rzecz> Folder(string f)
         {
+            zUkrytymi = Ukryte;
             var l = new List<Rzecz>(); foreach (var s in Directory.EnumerateFileSystemEntries(f).Take(3000)) Proba(null, () => { var r = ZPliku(s, true); if (r != null) { r.Pulpit = false; r.Dom = "pliki"; l.Add(r); } }); return l;
         }
         internal static List<Rzecz> Dyski()
@@ -105,7 +107,7 @@ namespace VelivoOrbit
 
         Rzecz ZPliku(string s, bool pulpit)
         {
-            var at = File.GetAttributes(s); if ((at & (FileAttributes.Hidden | FileAttributes.System)) != 0) return null;
+            var at = File.GetAttributes(s); if (!zUkrytymi && (at & (FileAttributes.Hidden | FileAttributes.System)) != 0) return null;
             var r = new Rzecz { Id = s.ToLowerInvariant(), Otworz = s, Pulpit = pulpit, Nazwa = Path.GetFileNameWithoutExtension(s), Folder = (at & FileAttributes.Directory) != 0 };
             r.Dodano = File.GetCreationTime(s); r.Ostatnio = File.GetLastWriteTime(s);
             if (r.Folder) { r.Nazwa = Path.GetFileName(s); return r; }

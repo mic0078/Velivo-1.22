@@ -41,6 +41,9 @@ namespace VelivoOrbit
         public double? KulaY { get; set; }
         public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
         public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
+        public Dictionary<string, string> Wyglady { get; set; } = new Dictionary<string, string>();   // wygląd planety albo księżyca: numer (0 = zwykła kula) albo ścieżka własnego obrazu
+        public List<string> ObokUlubione { get; set; } = new List<string>();   // ulubione foldery w zarządcy plików
+        public bool UkrytePliki { get; set; }   // widać ukryte i systemowe pliki i foldery
         public string ObokL { get; set; }   // zarządca plików: ostatni folder po lewej i po prawej; puste = Miejsca
         public string ObokP { get; set; }
         public int ObokSort { get; set; }   // 0 nazwa, 1 najnowsze, 2 rozmiar

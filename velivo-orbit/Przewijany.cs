@@ -24,7 +24,7 @@ namespace VelivoOrbit
             this.n = n; this.zawsze = zawsze; pion = wys > 0; HorizontalAlignment = n.HorizontalAlignment; VerticalAlignment = n.VerticalAlignment; Margin = n.Margin; MaxWidth = max; if (pion) MaxHeight = wys; n.Margin = new Thickness(0); n.MaxWidth = n.MaxHeight = double.PositiveInfinity; n.TextWrapping = pion ? TextWrapping.Wrap : TextWrapping.NoWrap; if (!pion) n.HorizontalAlignment = HorizontalAlignment.Left; n.VerticalAlignment = VerticalAlignment.Top; n.RenderTransform = t; ClipToBounds = true; Child = n;
             Loaded += (s, e) => { if (!zywe.Contains(this)) zywe.Add(this); Pilnuj(); }; Unloaded += (s, e) => { zywe.Remove(this); Pilnuj(); };
         }
-        internal double Nadmiar => nadmiar; internal double Przesuniecie => pion ? -t.Y : -t.X;
+        internal double Nadmiar => nadmiar; internal TextBlock Tekst => n; internal double Przesuniecie => pion ? -t.Y : -t.X;
         protected override Size MeasureOverride(Size s)
         {
             bool rusza = zawsze || Rusza(); n.TextTrimming = rusza ? TextTrimming.None : TextTrimming.CharacterEllipsis; n.Measure(new Size(pion || !rusza ? s.Width : double.PositiveInfinity, pion && rusza ? double.PositiveInfinity : s.Height)); return new Size(Math.Min(s.Width, n.DesiredSize.Width), Math.Min(s.Height, n.DesiredSize.Height));

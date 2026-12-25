@@ -69,8 +69,13 @@ namespace VelivoOrbit
         readonly Tempo tempo = new Tempo(); int tempoNr;
         internal sealed class Tempo
         {
-            internal const double Duzo = 25, Malo = 10; internal int Stopien { get; private set; } int duzo, malo, czeka = 15;   // odczyt co 2 s: w dół po 4 s, z powrotem po pół minucie, a gdy znów było za dużo, coraz później - nic nie miga
-            internal void Odczyt(double nasza) { if (nasza < 0) return; duzo = nasza > Duzo ? duzo + 1 : 0; malo = nasza < Malo ? malo + 1 : 0; if (duzo >= 2 && Stopien < 2) { Stopien++; duzo = 0; if (wrocil) czeka = Math.Min(240, czeka * 2); wrocil = false; } else if (malo >= czeka && Stopien > 0) { Stopien--; malo = 0; wrocil = true; } }
+            // Procent zależy od zegara karty: mocna karta na najniższym zegarze (Velivo Procesor w trybie Cichym) pokazuje 25 %, choć prawie nic nie robi. Próg 25 / powrót poniżej 10 zatrzymywał jej tło na stałe (właściciel 2026-12-25), dlatego progi są wyższe, osobne dla każdego stopnia i powrót jest blisko nich
+            static readonly double[] Duzo = { 40, 60 }, Malo = { 0, 22, 45 }; internal int Stopien { get; private set; } int duzo, malo, czeka = 8;   // odczyt co 2 s: w dół po 6 s, z powrotem po 16 s, a gdy znów było za dużo, coraz później - nic nie miga
+            internal void Odczyt(double nasza)
+            {
+                if (nasza < 0) return; duzo = Stopien < 2 && nasza > Duzo[Stopien] ? duzo + 1 : 0; malo = nasza < Malo[Stopien] ? malo + 1 : 0;
+                if (duzo >= 3) { Stopien++; duzo = malo = 0; if (wrocil) czeka = Math.Min(240, czeka * 2); wrocil = false; } else if (malo >= czeka && Stopien > 0) { Stopien--; duzo = malo = 0; wrocil = true; }
+            }
             bool wrocil;
         }
         void DostrojTempo() { if (Pomiary.GpuNr == tempoNr) return; tempoNr = Pomiary.GpuNr; if (WspolnyTakt) tempo.Odczyt(Pomiary.GpuNasz); }

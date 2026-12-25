@@ -165,11 +165,12 @@ namespace VelivoOrbit
         // własny skrót do dowolnego pliku, gry albo folderu: wskazujesz i gotowe. Nazwa bierze się sama, zmienić ją można z „Co jeszcze?”
         void ZDysku(string m) { Ukladaj(false); Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Skąd dodać?"), Kazdy = true, Wybor = r => { var x = Skrot(r); if (x == null) return; while (droga.Count > 0 && w.Kazdy) w = droga.Pop(); if (m == DoSzybkich) { U.Usuniete.Remove(x.Id); DodajSzybki("r:" + x.Id); } else if (m == "") NaPulpit(x); else Przenies(x, m); Rysuj(null, true); } }, null); }
         // rzecz z folderu dostaje własne miejsce w kręgach jako skrót; to, co Orbit już zna, zostaje jednym kołem
+        Rzecz Znana(Rzecz r) => Wszystko.FirstOrDefault(x => x.Id == r.Id) ?? (r.Program && r.Cel != "" && !r.Argumenty() ? Wszystko.FirstOrDefault(x => x.Program && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase) && !x.Argumenty()) : null);
         Rzecz Skrot(Rzecz r)
         {
-            var jest = Wszystko.FirstOrDefault(x => x.Id == r.Id); if (jest != null) return jest;
+            var jest = Znana(r); if (jest != null) return jest;
             Rzecz n = null; try { n = new Czytnik().Wlasna(r.Otworz, r.Nazwa.Split('\n')[0]); } catch (Exception ex) { Dziennik.Blad(ex, "skrót"); } if (n == null) { Powiedz(Tr("Nie udało się zrobić skrótu")); return null; }
-            if (n.Program && n.Cel != "") { var ten = Wszystko.FirstOrDefault(x => x.Program && x.Cel.Equals(n.Cel, StringComparison.OrdinalIgnoreCase) && !x.Argumenty() && !n.Argumenty()); if (ten != null) return ten; }
+            jest = Znana(n); if (jest != null) return jest;
             U.Wlasne[n.Otworz] = n.Nazwa; Wszystko.Add(n); return n;
         }
         // lista programów; każde kliknięcie dokłada jeden, można dodać kilka po kolei
@@ -588,7 +589,7 @@ namespace VelivoOrbit
                 if (Archiwum.Jest(r) && w.Wybor == null) l.Insert(1, (Tr("Rozpakuj"), () => RozpakujMenu(r)));
                 if (r.Program && Dziala(r)) l.Add((Tr("Nowe okno"), () => Puszczaj(r.Otworz, r.Nazwa, false)));
                 bool zFolderu = w.T == Typ.Folder && !Wszystko.Any(x => x.Id == r.Id);
-                if (zFolderu) { l.Add((Tr("Połóż na środku"), () => NaPulpit(r))); l.Add((Tr("Dodaj na planetę"), () => ZmienKrag(r))); }
+                if (zFolderu) { l.Add((Tr("Połóż na środku"), () => NaPulpit(r))); if (w.Wybor != null) l.Add((Tr("Dodaj na planetę"), () => ZmienKrag(r))); }
                 if (U.Wlasne.ContainsKey(r.Otworz)) { l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa skrótu"), r.Nazwa, n => { r.Nazwa = U.Wlasne[r.Otworz] = n; Zapisz(); Rysuj(null, false); }))); l.Add((Tr("Usuń skrót"), () => { U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); Zapisz(); Rysuj(null, false); Powiedz(Tr("Skrót usunięty. Oryginał został na dysku.")); })); }
                 if (U.WSkrotach(r) && !r.Id.StartsWith("sys:", StringComparison.Ordinal)) l.Add((Tr("Na księżyc"), () => DoSkrotow(r)));
                 if (w.T == Typ.Miejsce && Uklad.Kolko(w.Id)) { var tu = w.Id; l.Add((Tr("Zdejmij z księżyca"), () => { U.ZKolka(r, tu); Zapisz(); Rysuj(null, false); })); }
@@ -619,7 +620,7 @@ namespace VelivoOrbit
             l.Add((Tr("Nowa planeta"), NowyKrag)); Krag(p, U.Nazwa(m), l);
         }
         void Przejdz(Point p) { var l = U.Kregi(Wszystko).Where(m => w.T != Typ.Miejsce || m != w.Id).Select(m => (U.Nazwa(m), (Action)(() => OtworzMiejsce(m)))).ToList(); if (w.T != Typ.Srodek) l.Insert(0, (Tr("Początek"), DoSrodka)); if (w.T == Typ.Srodek) l.Insert(0, (Tr("Dodaj"), Dodaj)); else if (w.T == Typ.Miejsce && w.Id != "programy") { var tu = w.Id; l.Insert(0, (Tr("Dodaj tutaj"), () => DodajDo(tu))); } l.Add((Tr("Nowy księżyc"), () => NoweKolko(null))); if (GdzieFolder() is string gf) { l.Add((Tr("Nowy folder"), NowyFolder)); if (WSchowku()) l.Insert(0, (Tr("Wklej"), () => Wklej(gf))); } l.Add((Tr("Zarządca plików"), () => OtworzZarzadce(w.T == Typ.Folder ? w.Sciezka : null))); Krag(p, Tr("Dokąd lecimy?"), l); }
-        void ZmienKrag(Rzecz r) { var l = U.Kregi(Wszystko).Where(m => m != "programy" && m != "dyski" && m != U.Miejsce(r)).Select(m => (U.Nazwa(m), (Action)(() => Przenies(r, m)))).ToList(); l.Add((Tr("Nowa planeta"), () => Wpisz(Tr("Nazwa planety"), "", n => Przenies(r, U.Nowy(n))))); var tu = U.Miejsce(r); Krag(Srodek(), JuzJest(Tr("Gdzie ma mieszkać?"), U.Kregi(Wszystko).Where(m => m == tu).Select(U.Nazwa)), l); }
+        void ZmienKrag(Rzecz r) { var zn = Znana(r); var tu = zn == null || U.Usuniete.Contains(zn.Id) ? null : U.Miejsce(zn); var l = U.Kregi(Wszystko).Where(m => m != "programy" && m != "dyski" && m != tu).Select(m => (U.Nazwa(m), (Action)(() => Przenies(r, m)))).ToList(); l.Add((Tr("Nowa planeta"), () => Wpisz(Tr("Nazwa planety"), "", n => Przenies(r, U.Nowy(n))))); Krag(Srodek(), JuzJest(Tr("Gdzie ma mieszkać?"), U.Kregi(Wszystko).Where(m => m == tu).Select(U.Nazwa)), l); }
         void Przywroc(Rzecz r) { U.Usuniete.Remove(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Krotka(r.Nazwa) + Tr(" jest teraz tutaj: ") + U.Nazwa(U.Miejsce(r))); }
         internal void Przenies(Rzecz r, string m) { r = Skrot(r); if (r == null) return; U.Usuniete.Remove(r.Id); if (m == "skroty") { if (!U.WSkrotach(r)) U.Skroty.Add(r.Id); } else if (Uklad.Kolko(m)) U.DoKolka(r, m); else U.Miejsca[r.Id] = m; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Krotka(r.Nazwa) + Tr(" jest teraz tutaj: ") + U.Nazwa(m)); }
         List<Rzecz> naSrodku = new List<Rzecz>();   // to, co teraz widać w środku, w kolejności miejsc

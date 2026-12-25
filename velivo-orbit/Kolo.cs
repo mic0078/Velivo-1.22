@@ -52,11 +52,14 @@ namespace VelivoOrbit
 <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='h' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:0.2'/><DoubleAnimation Storyboard.TargetName='s' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:0.2'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
 <Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Fill' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>").Replace("<!--POD-->", pod).Replace("<!--NAD-->", nad));
 
-        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi; internal Rzecz R; internal string Miejsce; internal double D; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
+        internal string Klucz; internal IntPtr H; internal System.Windows.Shapes.Ellipse Podglad; internal bool Srodkowe, Stoi; internal Rzecz R; internal string Miejsce; internal double D; internal string Dymek1; internal Brush Barwa;   // Barwa - obwód kuli należącej do gwiazdozbioru
         // Srodek: gdzie kula jest teraz, razem ze spokojnym ruchem (_r); _t służy tylko przeciąganiu i wpływaniu na miejsce
         Point _srodek; internal Point Srodek { get => new Point(_srodek.X + _r.X, _srodek.Y + _r.Y); set => _srodek = value; }
         internal void Odsun(double x, double y) { _r.X = x; _r.Y = y; }
         readonly TranslateTransform _t = new TranslateTransform(), _r = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
+        // gotowy obraz kuli na karcie graficznej: cztery gradienty, ikona i napis liczą się raz, a w ruchu karta tylko przesuwa obrazek. Dwa razy gęstszy niż ekran, żeby litery zostały ostre. Podgląd okna i przewijany napis zmieniają się cały czas, więc ich to nie dotyczy
+        internal void NaKarte(bool tak) { tak &= H == IntPtr.Zero && _film == null && !_przewija; if (tak == CacheMode is BitmapCache) return; CacheMode = tak ? new BitmapCache(2) : null; }
+        bool _przewija;
         Grid _obraz; double _io; string _podpis; readonly bool _plaskie1;
 
         internal Kolo(double d, Brush tlo, Brush obwod, double grubosc = 1)
@@ -70,7 +73,7 @@ namespace VelivoOrbit
         {
             _podpis = nazwa; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
             pismo = Miesci(nazwa, pismo, szer); if (wiersze == 2) wiersze = Zmiesc(nazwa, ref pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; double wys = pismo * 1.22 * Math.Min(3, wiersze) + 1; t.MaxHeight = wys; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
-            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add(wiersze > 3 ? new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
+            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add((_przewija = wiersze > 3) ? new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
         }
         // za długa nazwa najpierw trochę maleje, a gdy to nie wystarcza, dostaje trzeci wiersz; jeszcze dłuższa przewija się (Przewijany)
         static int Zmiesc(string nazwa, ref double pismo, double szer)
@@ -87,7 +90,7 @@ namespace VelivoOrbit
         internal void Film(ImageSource i)
         {
             if (ReferenceEquals(i, _film)) return; if (_film != null) { _film = null; if (_plaskie1) { _obraz.Children.Clear(); foreach (var x in (UIElement[])_przedFilmem) _obraz.Children.Add(x); } else Content = _przedFilmem; _przedFilmem = null; if (_ikonaPotem != null) { var p = _ikonaPotem; _ikonaPotem = null; Obraz(p); } }
-            if (i == null || _obraz == null) return; if (_plaskie1) { var l = new UIElement[_obraz.Children.Count]; _obraz.Children.CopyTo(l, 0); _przedFilmem = l; } else _przedFilmem = Content; Zdjecie(i); _film = i;
+            if (i == null || _obraz == null) return; CacheMode = null; if (_plaskie1) { var l = new UIElement[_obraz.Children.Count]; _obraz.Children.CopyTo(l, 0); _przedFilmem = l; } else _przedFilmem = Content; Zdjecie(i); _film = i;
         }
         internal void Obraz(ImageSource i) { if (_film != null) { _ikonaPotem = i; return; } var jak = WygladFolderow.Jak(i); if (Ikony.Miniatura(i) || jak == WygladFolderow.Uklad.Pelny) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; if (jak == WygladFolderow.Uklad.Szeroki && _podpis != null) o.Margin = new Thickness(-_io * 0.32, -_io * 0.06, -_io * 0.32, 0); RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
         // chorągiewka jak na Księżycu: ta rzecz jest przypięta i nie zmienia miejsca. Mała, zawsze w prawym dolnym rogu ikony (wybór właściciela 2026-12-24), więc nie wchodzi na sąsiadów

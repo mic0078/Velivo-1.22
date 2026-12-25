@@ -44,6 +44,13 @@ namespace VelivoOrbit
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
+        // 🗂 zarządca plików obok drążka (właściciel 2026-12-25); podczas kopiowania dookoła biegnie postęp, także gdy pracujesz w innym programie
+        PierscienPostepu postep; Kolo pliki;
+        FrameworkElement Pliki()
+        {
+            pliki = new Kolo(44, Kolo.TloProgram, Kolo.Linia); pliki.Sama(Kolo.Rysunek("zarzadca"), Tr("Zarządca plików"), 31); pliki.Click += (s, e) => Kregi(() => o.OtworzZarzadce()); postep = new PierscienPostepu(20, 4) { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; var g = new Grid { Width = 44, Height = 44, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(pliki); g.Children.Add(postep); Postep(o.PostepKopii); return g;
+        }
+        internal void Postep(double p) { if (postep == null) return; postep.Visibility = p < 0 ? Visibility.Collapsed : Visibility.Visible; postep.P = Math.Max(0, p); var t = p < 0 ? Tr("Zarządca plików: kopiuj i przenoś") : Tr("Kopiowanie: ") + (int)(p * 100) + "%"; if (pliki.Dymek1 != t) { pliki.Dymek1 = t; pliki.ToolTip = Listwa.Dymek(t); } }
         internal void Glosnosc(int v) => godzina.Text = v + "%";
 
         // ustawiony minutnik, alarm i przypomnienie: ikony przy godzinie, szczegóły w dymku
@@ -66,7 +73,7 @@ namespace VelivoOrbit
             if (!dom && P.Teraz != IntPtr.Zero && P.WParze(P.Teraz)) { var op = Tr(P.Pion ? "Ustaw obok siebie" : "Ustaw jeden nad drugim"); var ob = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; ob.Sama(Kolo.Rysunek(P.Pion ? "obok-poziom" : "obok-pion"), op, 30); ob.ToolTip = Listwa.Dymek(op); ob.Click += (s, e) => { Dzwiek.Graj("odlozenie"); P.Obroc(); }; prawa.Children.Add(ob); }
             if (!dom && P.Teraz != IntPtr.Zero) Dodaj(P.Para && P.WParze(P.Teraz) ? Tr("Tylko ten") : Tr("Obok"), () => { if (P.Para && P.WParze(P.Teraz)) P.Sam(); else o.Obok(P.Teraz); }); if (!dom && biezacy != IntPtr.Zero) Dodaj(Tr("Zamknij"), () => Win.Zamknij(new[] { biezacy }));
             if (Lampki != null) prawa.Children.Add(Lampki);
-            var pr = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; pr.Sama(Kolo.Rysunek("joystick"), Tr("Pod ręką"), 32); pr.ToolTip = Listwa.Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); pr.Click += (s, e) => o.PodReka(P?.Biezacy ?? IntPtr.Zero); pr.MouseWheel += (s, e) => o.GlosniejCiszej(e.Delta > 0 ? 4 : -4); prawa.Children.Add(pr); prawa.Children.Add(kacik); prawa.Children.Add(czas);
+            var pr = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; pr.Sama(Kolo.Rysunek("joystick"), Tr("Pod ręką"), 32); pr.ToolTip = Listwa.Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); pr.Click += (s, e) => o.PodReka(P?.Biezacy ?? IntPtr.Zero); pr.MouseWheel += (s, e) => o.GlosniejCiszej(e.Delta > 0 ? 4 : -4); prawa.Children.Add(pr); postep = null; if (szer >= (dom ? 800 : 900)) prawa.Children.Add(Pliki()); prawa.Children.Add(kacik); prawa.Children.Add(czas);
             var wy = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { VerticalAlignment = VerticalAlignment.Center }; wy.Sama(Kolo.Rysunek("wylacz"), Tr("Wyłączanie"), 33); wy.ToolTip = Listwa.Dymek(Tr("Uśpij, wyłącz, uruchom ponownie albo wyloguj")); wy.Click += (s, e) => Kregi(o.Wylaczanie); if (dom || szer >= 900) prawa.Children.Add(wy);   // na wąskim ekranie pod programem brakuje miejsca - zostaje w Kosmosie
 
             // tyle kół, ile naprawdę zostaje miejsca; program na wierzchu jest zawsze widoczny

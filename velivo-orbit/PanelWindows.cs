@@ -32,7 +32,7 @@ namespace VelivoOrbit
         internal static bool Skrot(Rzecz r) => r.Arg.Trim() == "" && (r.Otworz.EndsWith("Microsoft.Windows.ControlPanel", System.StringComparison.OrdinalIgnoreCase) || r.Cel.EndsWith(@"\control.exe", System.StringComparison.OrdinalIgnoreCase));
 
         // na jasnym tle te same barwy, tylko głębsze
-        internal static Brush Barwa(uint k) => Kolo.B(!Kolo.Jasny ? k : k == 0xFF8FB4FF ? 0xFF3F6FD1 : k == 0xFFFF8F6B ? 0xFFE0663F : k == 0xFF5FE3C0 ? 0xFF1FA586 : k == 0xFFFFD36B ? 0xFFB98410 : k == 0xFFB5A6FF ? 0xFF6D55CF : 0xFFC4455C);
+        internal static Brush Barwa(uint k) => Kolo.B(!Kolo.Jasny ? k : k == 0xFF8FB4FF ? 0xFF3F6FD1 : k == 0xFFFF8F6B ? 0xFFE0663F : k == 0xFF5FE3C0 ? 0xFF1FA586 : k == 0xFFFFD36B ? 0xFFB98410 : k == 0xFFB5A6FF ? 0xFF6D55CF : k == 0xFFF4F2FF ? 0xFF23264A : k == 0xFF0D1B22 ? k : 0xFFC4455C);
         static readonly Dictionary<string, ImageSource> _znaki = new Dictionary<string, ImageSource>();
         internal static ImageSource Obraz(Temat t) => Obraz(t.Znak, t.Kolor);
         internal static ImageSource Obraz(string znak, uint kolor)

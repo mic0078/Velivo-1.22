@@ -13,7 +13,7 @@ namespace VelivoOrbit
     sealed class Przewijany : Decorator
     {
         const double Predkosc = 26, WGore = 9, Postoj = 2;
-        static readonly List<Przewijany> zywe = new List<Przewijany>(); static readonly Stopwatch czas = Stopwatch.StartNew(); static DispatcherTimer zegar; static double poprz;
+        static readonly List<Przewijany> zywe = new List<Przewijany>(); static readonly Stopwatch czas = Stopwatch.StartNew(); static Takt zegar; static double poprz;
         internal static Func<Window, bool> Wolno = o => true;   // schowany albo zasłonięty Kosmos nie przesuwa napisów
         internal static Func<bool> Rusza = () => true;   // animacje włączone
         readonly TextBlock n; readonly TranslateTransform t = new TranslateTransform(); readonly bool pion; double nadmiar, minelo; int strona = -1; readonly bool zawsze;   // zawsze: przyciski pod błyskawicą przewijają napis także przy wyłączonych animacjach, szybciej i po krótszym postoju, bo rząd widać tylko chwilę (właściciel 2026-12-24)
@@ -44,11 +44,11 @@ namespace VelivoOrbit
         static void Pilnuj()
         {
             bool trzeba = zywe.Any(x => x.nadmiar > 0); if (!trzeba) { zegar?.Stop(); return; } if (zegar?.IsEnabled == true) return;
-            if (zegar == null) { zegar = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Okno.Klatka) }; zegar.Tick += Dziennik.Pewnie(Krok); } poprz = czas.Elapsed.TotalSeconds; zegar.Start();
+            if (zegar == null) { zegar = new Takt(Okno.Klatka, Krok); } poprz = czas.Elapsed.TotalSeconds; zegar.Start();
         }
         static void Krok()
         {
-            double teraz = czas.Elapsed.TotalSeconds, dt = Math.Min(0.1, teraz - poprz); poprz = teraz;
+            double teraz = czas.Elapsed.TotalSeconds, dt = Math.Min(0.5, teraz - poprz); poprz = teraz;
             foreach (var x in zywe) { if (x.nadmiar <= 0 || !x.IsVisible || !Wolno(Window.GetWindow(x))) continue; x.minelo += dt; double g = -Gdzie(x.minelo, x.nadmiar, x.zawsze ? 15 : x.pion ? WGore : Predkosc, x.zawsze ? 0.9 : Postoj); if (x.pion) x.t.Y = g; else x.t.X = g; x.Oslon(); }
         }
         // postój na początku, przesunięcie, postój na końcu, powrót

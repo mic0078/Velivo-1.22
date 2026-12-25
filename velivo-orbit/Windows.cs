@@ -150,10 +150,10 @@ namespace VelivoOrbit
         }
 
         // do kosza Windows - zawsze do odzyskania; null = zrobione
-        internal static string DoKosza(string s) => Usun(s, true);
-        internal static string Usun(string s, bool doKosza)
+        // s: jedna ścieżka albo kilka rozdzielonych znakiem 0
+        internal static string Usun(string s, bool doKosza, IntPtr okno = default(IntPtr))
         {
-            var o = new Operacja { Co = 3, Skad = s + "\0", Fl = (ushort)((doKosza ? 0x40 : 0) | 0x10 | 0x400 | 0x4) };   // bez okien Windows (pytanie zadaje Velivo)
+            var o = new Operacja { H = okno, Co = 3, Skad = s + "\0", Fl = (ushort)((doKosza ? 0x40 | 0x4000 : 0) | 0x10 | 0x400 | 0x4) };   // bez okien Windows (pytanie zadaje Velivo); wyjątek 0x4000: rzecz za duża do kosza - wtedy Windows ostrzega, że zniknie na zawsze
             int k = SHFileOperation(ref o); return k == 0 && !o.Przerwano ? null : Tr(doKosza ? "Windows nie pozwolił przenieść tego do kosza" : "Windows nie pozwolił tego usunąć");
         }
     }

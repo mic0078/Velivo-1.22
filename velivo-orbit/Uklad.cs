@@ -41,6 +41,9 @@ namespace VelivoOrbit
         public double? KulaY { get; set; }
         public List<string> Szybkie { get; set; }   // rozwijane szybkie przyciski: gotowe, „u:” ustawienie, „r:” program albo plik; puste = nasze pięć
         public Dictionary<string, MiejsceOkna> MaleMiejsca { get; set; } = new Dictionary<string, MiejsceOkna>();   // małe okna ustawione i powiększone po swojemu, osobno każdy róg
+        public string ObokL { get; set; }   // zarządca plików: ostatni folder po lewej i po prawej; puste = Miejsca
+        public string ObokP { get; set; }
+        public int ObokSort { get; set; }   // 0 nazwa, 1 najnowsze, 2 rozmiar
         public int Kokpit { get; set; }   // 0 = bez, 1 = burty statku, 2 = osobne wskaźniki, 3 = lekkie szyny
         public bool KokpitBezRuchu { get; set; }   // true = liczby raz na sekundę, bez ruchu. Nowa nazwa (2026-12-24): dawny wybór „spokojny” był łatwy do włączenia przez pomyłkę, więc po aktualizacji każdy kokpit żyje
         public bool Usypia { get; set; } = true;   // menu Start, widżety, telefon, Copilot i Teams wolniej w tle, gdy działa Orbit
@@ -113,6 +116,15 @@ namespace VelivoOrbit
         {
             u.NoweDomyslne = true; u.PodkladLosowo = true; u.KursorWindows = u.Kursor; if (u.Podklad == VelivoOrbit.Podklad.Bez) u.Podklad = VelivoOrbit.Podklad.Synth; if (u.Tempo == 1) u.Tempo = 0;
             if (new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(File.ReadAllText(Plik, Encoding.UTF8)).TryGetValue("Ruch", out var r) && r is int ruch) { u.Male = ruch == 0 ? 0 : 1; u.RuchDuzych = Math.Max(0, Math.Min(3, ruch - 1)); }
+        }
+        // plik albo folder zmienił nazwę lub miejsce na dysku: zostaje na swojej planecie, księżycu i w ulubionych, a razem z folderem wszystko, co w nim leży
+        internal void Przemianuj(string stara, string nowa)
+        {
+            string N(string k) { if (k == null || !k.StartsWith(stara, StringComparison.OrdinalIgnoreCase) || k.Length > stara.Length && k[stara.Length] != '\\') return k; var n = nowa + k.Substring(stara.Length); return k == k.ToLowerInvariant() ? n.ToLowerInvariant() : n; }
+            void L(List<string> l) { for (int i = 0; i < l.Count; i++) l[i] = N(l[i]); }
+            void D<T>(Dictionary<string, T> d) { foreach (var k in d.Keys.Where(k => N(k) != k).ToList()) { var v = d[k]; d.Remove(k); d[N(k)] = v; } }
+            foreach (var p in typeof(Uklad).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) switch (p.GetValue(this)) { case List<string> l: L(l); break; case Dictionary<string, string> d: D(d); break; case Dictionary<string, int> d: D(d); break; case Dictionary<string, List<string>> d: D(d); foreach (var l in d.Values) L(l); break; }
+            ObokL = N(ObokL); ObokP = N(ObokP); if (Wlasne.TryGetValue(nowa, out var w) && w == Path.GetFileName(stara)) Wlasne[nowa] = Path.GetFileName(nowa);
         }
         // false = nie zapisano (komunikat w oknie)
         internal bool Zapisz()

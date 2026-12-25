@@ -15,7 +15,7 @@ namespace VelivoOrbit
     {
         internal const int TloObraca = 1, TloPlynie = 2, TloLosowo = 3; internal static readonly string[] RuchyTla = { "Bez ruchu", "Powoli się obraca", "Powoli płynie", "Losowo" };
         readonly Canvas tloWarstwa = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Visibility = Visibility.Collapsed }; readonly Image tloObraz = new Image { Stretch = Stretch.Fill }; readonly Border tloMgla = new Border(); readonly MatrixTransform tloT = new MatrixTransform();
-        double tloKat, tloObrot, tloPlyn, tloCzas, tloDoZmiany, tloZaleglo; int tloTeraz; readonly Random tloLos = new Random();
+        double tloKat, tloObrot, tloPlyn, tloCzas, tloDoZmiany; int tloTeraz; readonly Random tloLos = new Random();
 
         bool TloRusza => tloObraz.Source != null;
         void TloDoOkna(Grid g)
@@ -26,15 +26,15 @@ namespace VelivoOrbit
         // po zmianie tła, wyglądu albo ustawienia
         void UstawTlo()
         {
-            var o = Anim && U.RuchTla > 0 && U.Tlo > 0 ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o == null) { Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
+            var o = Anim && U.RuchTla > 0 && U.Tlo > 0 ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
             tloObraz.Width = o.PixelWidth; tloObraz.Height = o.PixelHeight; tloMgla.Background = TloKosmosu.Mgla(); dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); tloDoZmiany = 0; LosujRuchTla(); UlozTlo();
         }
         void LosujRuchTla() { tloTeraz = U.RuchTla == TloLosowo ? tloLos.Next(1, 4) : U.RuchTla; tloDoZmiany = 150 + 210 * tloLos.NextDouble(); }   // 3 = oba ruchy naraz
         void RuszTlo(double dt)
         {
-            if (!TloRusza) return; tloCzas += dt; if (U.RuchTla == TloLosowo && (tloDoZmiany -= dt) <= 0) LosujRuchTla();
+            if (!TloRusza || TloStoi) return; tloCzas += dt; if (U.RuchTla == TloLosowo && (tloDoZmiany -= dt) <= 0) LosujRuchTla();
             double k = Math.Min(1, dt / 9); tloObrot += (((tloTeraz & 1) != 0 ? 1 : 0) - tloObrot) * k; tloPlyn += (((tloTeraz & 2) != 0 ? 1 : 0) - tloPlyn) * k; tloKat = (tloKat + dt * tloObrot / 900) % 1;
-            if ((tloZaleglo += dt) < 0.06) return; tloZaleglo = 0; UlozTlo();   // tło idzie tak wolno, że co druga klatka wystarcza
+            UlozTlo();
         }
         void UlozTlo()
         {

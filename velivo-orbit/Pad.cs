@@ -104,12 +104,12 @@ namespace VelivoOrbit
             for (int i = 0, n = VisualTreeHelper.GetChildrenCount(o); i < n; i++)
             {
                 var d = VisualTreeHelper.GetChild(o, i); if (!(d is UIElement u) || !u.IsVisible || !u.IsHitTestVisible || !u.IsEnabled) continue;
-                if (d is ButtonBase || d is TextBox) { if (u.Focusable) l.Add((FrameworkElement)d); continue; } Cele(d, l);
+                if (d is ButtonBase || d is TextBox || d is ListaPlikow) { if (u.Focusable) l.Add((FrameworkElement)d); continue; } Cele(d, l);
             }
         }
         FrameworkElement ObszarPada(Window okno) => okno is OknoAlarmu ? (FrameworkElement)okno.Content : nakladka.Visibility == Visibility.Visible ? nakladka : Ekran;
         // element pod kontrolerem: ten z klawiaturą, o ile jest tam, gdzie teraz można chodzić
-        FrameworkElement TuPad(Window okno) => Keyboard.FocusedElement is FrameworkElement f && (f is ButtonBase || f is TextBox) && f.IsVisible && ObszarPada(okno).IsAncestorOf(f) ? f : null;
+        FrameworkElement TuPad(Window okno) => Keyboard.FocusedElement is FrameworkElement f && (f is ButtonBase || f is TextBox || f is ListaPlikow) && f.IsVisible && ObszarPada(okno).IsAncestorOf(f) ? f : null;
         static Rect Gdzie(FrameworkElement e, FrameworkElement wobec) => e is Kolo k && k.Parent is Canvas c ? new Rect(c.TranslatePoint(new Point(k.Srodek.X - k.D / 2, k.Srodek.Y - k.D / 2), wobec), new Size(k.D, k.D)) : new Rect(e.TranslatePoint(new Point(0, 0), wobec), new Size(e.ActualWidth, e.ActualHeight));
         static ScrollViewer Lista(DependencyObject e) { while (e != null && !(e is ScrollViewer)) e = VisualTreeHelper.GetParent(e); return e as ScrollViewer; }
         static Point Srodek(Rect r) => new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
@@ -130,7 +130,8 @@ namespace VelivoOrbit
         {
             if (litery != null) { PoLiterach(v); return; }
             var okno = alarm ?? this; var tu = TuPad(okno); var ob = ObszarPada(okno); if (tu == null) { SkupPada(okno); return; }
-            bool bok = Math.Abs(v.X) > Math.Abs(v.Y); if (bok && tu == naSrodkuK && nakladka.Visibility != Visibility.Visible) { Obroc(v.X > 0 ? 1 : -1, new Point(0, 0)); return; }   // karuzela
+            bool bok = Math.Abs(v.X) > Math.Abs(v.Y); if (tu is ListaPlikow lp && !bok && lp.Krok(v.Y > 0 ? 1 : -1)) return;   // po liście w dół i w górę, z jej końca dalej
+            if (bok && tu == naSrodkuK && nakladka.Visibility != Visibility.Visible) { Obroc(v.X > 0 ? 1 : -1, new Point(0, 0)); return; }   // karuzela
             var l = new List<FrameworkElement>(); Cele(ob, l); var moja = Lista(tu); var skad = Gdzie(tu, ob);
             var cele = l.Where(e => e != tu).Select(e => (e, r: Gdzie(e, ob))).Where(x => { var li = Lista(x.e); if (li == null || li == moja) return true; var g = Gdzie(li, ob); var c = Srodek(x.r); return c.Y > g.Top && c.Y < g.Bottom; }).ToList();
             FrameworkElement cel = null; if (moja != null && !bok) { cel = Najblizszy(skad, v, cele.Where(x => Lista(x.e) == moja)); if (cel == null && (v.Y > 0 ? moja.VerticalOffset < moja.ScrollableHeight - 1 : moja.VerticalOffset > 1)) { if (moja is Spis sp) sp.Przesun(v.Y > 0 ? 1 : -1); return; } }   // z listy wychodzi się dopiero na jej końcu
@@ -138,7 +139,7 @@ namespace VelivoOrbit
         }
         void Skup(FrameworkElement e)
         {
-            if (e is TextBox b) literyPo = b; e.Focus(); if (Lista(e) is ScrollViewer sv) { if (sv is Spis s) s.Odslon(e); else e.BringIntoView(); }
+            if (e is TextBox b) literyPo = b; if (e is ListaPlikow lp) { e = lp.Wejdz(); } e.Focus(); if (Lista(e) is ScrollViewer sv) { if (sv is Spis s) s.Odslon(e); else e.BringIntoView(); }
             DymekPada(null); padOstatni = e; padDymekOd = padCzas.Elapsed.TotalSeconds + 0.6; if (ObszarPada(this) != nakladka && KluczPada(e) is string k) padPamiec[WidokPada()] = k;
         }
         string WidokPada() => w.T + "|" + w.Id + "|" + w.Sciezka + "|" + w.Tytul;
@@ -167,11 +168,11 @@ namespace VelivoOrbit
         // ---------- przyciski ----------
         void NacisnijPadem(FrameworkElement e)
         {
-            DymekPada(null); if (e is TextBox b) OtworzLitery(b); else if (e is ButtonBase p) p.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, p));
+            DymekPada(null); if (e is TextBox b) OtworzLitery(b); else if (e is ListaPlikow l) l.NacisnijA(); else if (e is ButtonBase p) p.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, p));
         }
         void MenuPadem(FrameworkElement e)
         {
-            if (e == null || nakladka.Visibility == Visibility.Visible) return; DymekPada(null); var c = Srodek(Gdzie(e, Ekran)); var k = e as Kolo ?? (e.Tag as Func<Kolo>)?.Invoke(); if (k != null && (k.R != null || k.Miejsce != null || k.H != IntPtr.Zero)) { Menu(k, c); return; }
+            if (e == null || nakladka.Visibility == Visibility.Visible) return; DymekPada(null); if (e is ListaPlikow l) { l.NacisnijX(); return; } var c = Srodek(Gdzie(e, Ekran)); var k = e as Kolo ?? (e.Tag as Func<Kolo>)?.Invoke(); if (k != null && (k.R != null || k.Miejsce != null || k.H != IntPtr.Zero)) { Menu(k, c); return; }
             e.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = Mouse.MouseUpEvent }); if (nakladka.Visibility != Visibility.Visible) Powiedz(Tr("Ta rzecz nie ma menu"));
         }
 

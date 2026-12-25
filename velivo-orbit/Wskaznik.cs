@@ -17,10 +17,10 @@ namespace VelivoOrbit
     // 🧭 jeden wskaźnik kokpitu: tarcza (Kula) albo napis z paskiem (szyna). Nieruchome tło rysuje się raz, ruchoma część tylko wtedy, gdy coś się zmieni
     sealed class Wskaznik : FrameworkElement
     {
-        internal readonly string Id; internal readonly double R; internal readonly bool Kula, Prawo; readonly StanWskaznika s; readonly DrawingVisual ruch = new DrawingVisual(), napisy = new DrawingVisual(); string sladN;   // napisy na osobnej warstwie: liczenie liter jest najdroższe, więc tylko przy zmianie liczby
+        internal readonly string Id; internal readonly double R; internal readonly bool Kula, Prawo; readonly StanWskaznika s; readonly DrawingVisual tlo = new DrawingVisual { CacheMode = new BitmapCache(2) }, ruch = new DrawingVisual(), napisy = new DrawingVisual(); string sladN;   // napisy na osobnej warstwie: liczenie liter jest najdroższe, więc tylko przy zmianie liczby
         internal Point Srodek;
-        internal Wskaznik(string id, double r, bool kula, bool prawo, StanWskaznika s) { Id = id; R = r; Kula = kula || id == "siec" || id == "dzwiek"; Prawo = prawo; this.s = s; Width = Kula ? 2 * r : 118 * r / 50; Height = Kula ? 2 * r : (id.StartsWith("d:", StringComparison.Ordinal) ? 52 : 92) * r / 50; AddVisualChild(ruch); AddVisualChild(napisy); s.Slad = ""; }
-        protected override int VisualChildrenCount => 2; protected override Visual GetVisualChild(int i) => i == 0 ? ruch : napisy;
+        internal Wskaznik(string id, double r, bool kula, bool prawo, StanWskaznika s) { Id = id; R = r; Kula = kula || id == "siec" || id == "dzwiek"; Prawo = prawo; this.s = s; Width = Kula ? 2 * r : 118 * r / 50; Height = Kula ? 2 * r : (id.StartsWith("d:", StringComparison.Ordinal) ? 52 : 92) * r / 50; AddVisualChild(tlo); AddVisualChild(ruch); AddVisualChild(napisy); s.Slad = ""; }
+        protected override int VisualChildrenCount => 3; protected override Visual GetVisualChild(int i) => i == 0 ? tlo : i == 1 ? ruch : napisy;
         protected override Size MeasureOverride(Size a) => new Size(Width, Height);
 
         internal static string Nazwa(string id) => id == "cpu" ? Tr("Procesor") : id == "ram" ? Tr("Pamięć") : id == "gpu" ? Tr("Grafika") : id == "bat" ? Tr("Bateria") : id == "siec" ? Tr("Sieć") : id == "dzwiek" ? Tr("Dźwięk") : Tr("Dysk ") + id.Substring(2) + ":";
@@ -50,7 +50,7 @@ namespace VelivoOrbit
         }
 
         // ---------- nieruchome ----------
-        protected override void OnRender(DrawingContext d) => Tlo(d);
+        protected override void OnRender(DrawingContext d) { using (var t = tlo.RenderOpen()) Tlo(t); }   // osobna warstwa, bo tylko taka może leżeć na karcie jako gotowy obraz
         void Tlo(DrawingContext d)
         {
             var c = new Point(Width / 2, Height / 2); double r = R;
@@ -152,17 +152,18 @@ namespace VelivoOrbit
     // bok kokpitu: szklana burta (1) albo cienka świecąca linia z podziałką (3); lampki na burcie tylko zdobią
     sealed class BokKokpitu : FrameworkElement
     {
-        readonly int rodzaj; readonly bool prawo; readonly DrawingVisual lampki = new DrawingVisual(); double B; internal bool Najechany;
-        internal BokKokpitu(int rodzaj, bool prawo, double b, double h) { this.rodzaj = rodzaj; this.prawo = prawo; Height = h; Szerokosc = b; AddVisualChild(lampki); }
+        readonly int rodzaj; readonly bool prawo; readonly DrawingVisual tlo = new DrawingVisual { CacheMode = new BitmapCache(1.5) }, lampki = new DrawingVisual(); double B; internal bool Najechany;
+        internal BokKokpitu(int rodzaj, bool prawo, double b, double h) { this.rodzaj = rodzaj; this.prawo = prawo; Height = h; Szerokosc = b; AddVisualChild(tlo); AddVisualChild(lampki); }
         internal double Szerokosc { get => B; set { B = value; Width = B + 14; InvalidateMeasure(); InvalidateVisual(); slad = -1; } }   // 14: brzeg do chwycenia i blask
-        protected override int VisualChildrenCount => 1; protected override Visual GetVisualChild(int i) => lampki;
+        protected override int VisualChildrenCount => 2; protected override Visual GetVisualChild(int i) => i == 0 ? tlo : lampki;
         protected override Size MeasureOverride(Size a) => new Size(Width, Height);
         // kształt burty: połówka krzywej Béziera od góry do środka, dół jest odbiciem
         static double Bz(double t, double a, double b, double c, double e) { double q = 1 - t; return q * q * q * a + 3 * q * q * t * b + 3 * q * t * t * c + t * t * t * e; }
         internal static double Glebokosc(double b, double h, double y) { double z = y / h; if (z > 0.5) z = 1 - z; if (z <= 0.03) return 0; double lo = 0, hi = 1; for (int i = 0; i < 18; i++) { double m = (lo + hi) / 2; if (Bz(m, 0.03, 0.06, 0.25, 0.5) < z) lo = m; else hi = m; } return b * Bz(lo, 0, 0.53, 1, 1); }
         double X(double x) => prawo ? Width - x : x;
         StreamGeometry Krzywa(double b, bool pelna) { var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(X(0), Height * 0.03), pelna, pelna); c.BezierTo(new Point(X(b * 0.53), Height * 0.06), new Point(X(b), Height * 0.25), new Point(X(b), Height * 0.5), true, true); c.BezierTo(new Point(X(b), Height * 0.75), new Point(X(b * 0.53), Height * 0.94), new Point(X(0), Height * 0.97), true, true); } g.Freeze(); return g; }
-        protected override void OnRender(DrawingContext d)
+        protected override void OnRender(DrawingContext d) { using (var t = tlo.RenderOpen()) Tlo(t); }
+        void Tlo(DrawingContext d)
         {
             Color K(byte a, uint c) => Color.FromArgb(a, (byte)(c >> 16), (byte)(c >> 8), (byte)c); var ob = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1), GradientStops = { new GradientStop(K(0, 0x7C5CFF), 0.02), new GradientStop(K(255, 0x7C5CFF), 0.3), new GradientStop(K(255, 0x2ED3C6), 0.7), new GradientStop(K(0, 0x2ED3C6), 0.98) } };
             if (rodzaj == 3)

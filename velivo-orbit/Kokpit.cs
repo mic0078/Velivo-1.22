@@ -16,7 +16,7 @@ namespace VelivoOrbit
     {
         internal static readonly string[] Kokpity = { "bez kokpitu", "burty statku", "osobne wskaźniki", "lekkie szyny" };
         const int Burty = 1, Osobne = 2, Szyny = 3; const double BurtaNaj = 330, BurtaMin = 150;
-        readonly List<Wskaznik> wskazniki = new List<Wskaznik>(); readonly List<BokKokpitu> boki = new List<BokKokpitu>(); readonly Dictionary<string, StanWskaznika> stanyKokpitu = new Dictionary<string, StanWskaznika>(); DispatcherTimer kokpitZ; readonly System.Diagnostics.Stopwatch kokpitCzas = System.Diagnostics.Stopwatch.StartNew(); double kokpitPoprz; bool ruszaKokpit, kokpitTu;   // kokpitTu: na tym widoku jest kokpit (Kosmos, planeta albo folder, gdzie nie robi się przez to ciasno)
+        readonly List<Wskaznik> wskazniki = new List<Wskaznik>(); readonly List<BokKokpitu> boki = new List<BokKokpitu>(); readonly Dictionary<string, StanWskaznika> stanyKokpitu = new Dictionary<string, StanWskaznika>(); Takt kokpitZ; readonly System.Diagnostics.Stopwatch kokpitCzas = System.Diagnostics.Stopwatch.StartNew(); double kokpitPoprz; bool ruszaKokpit, kokpitTu;   // kokpitTu: na tym widoku jest kokpit (Kosmos, planeta albo folder, gdzie nie robi się przez to ciasno)
 
         // ile z każdej strony oddają planety; na małym oknie kokpitu nie ma
         double BokKosmosu => U.Kokpit == 0 || !MiejsceNaUklad || U.Kokpit == Osobne ? 0 : U.Kokpit == Burty ? Math.Max(BurtaMin * 0.8, Math.Min(U.KokpitSzer, pole.ActualWidth * 0.2)) : Math.Max(118, Math.Min(150, pole.ActualWidth * 0.082));
@@ -90,8 +90,8 @@ namespace VelivoOrbit
         // wołane też co sekundę z zegara: po powrocie z programu kokpit rusza sam
         internal void RuszKokpit()
         {
-            bool jest = WidacKokpit; int lampki = 0; foreach (var x in WidoczneLampki()) lampki |= x.Co; RuszLampki(lampki != 0); if (!jest) kokpitZ?.Stop(); DostrojTempo(); Pomiary.Start((jest ? Potrzebne() : 0) | lampki | (WspolnyTakt || jest && !KokpitStoi ? Pomiary.Nasza : 0)); if (!jest) return; if (kokpitZ == null) { kokpitZ = new DispatcherTimer(DispatcherPriority.Render); kokpitZ.Tick += Dziennik.Pewnie(() => { if (!WidacKokpit) { RuszKokpit(); return; } if (WspolnyTakt && !KokpitStoi) return; double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; if (!KokpitStoi && !BezKarty) Rowno(kokpitZ, kokpitCzas, t, OdstepKlatek); }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(() => { RysujKokpit(); PokazLampki(); })); }
-            var co = TimeSpan.FromMilliseconds(KokpitStoi ? 1000 : OdstepKlatek); if (kokpitZ.Interval != co) kokpitZ.Interval = co; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
+            bool jest = WidacKokpit; int lampki = 0; foreach (var x in WidoczneLampki()) lampki |= x.Co; RuszLampki(lampki != 0); if (!jest) kokpitZ?.Stop(); DostrojTempo(); Pomiary.Start((jest ? Potrzebne() : 0) | lampki | (WspolnyTakt || jest && !KokpitStoi ? Pomiary.Nasza : 0)); if (!jest) return; if (kokpitZ == null) { kokpitZ = new Takt(OdstepKlatek, () => { if (!WidacKokpit) { RuszKokpit(); return; } if (WspolnyTakt && !KokpitStoi) return; double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(() => { RysujKokpit(); PokazLampki(); })); }
+            kokpitZ.Co = KokpitStoi ? 1000 : OdstepKlatek; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
         }
         // w takcie Kosmosu: ta sama klatka rusza planety, kokpit i lampki
         void KokpitZRuchem()

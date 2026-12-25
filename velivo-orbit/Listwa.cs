@@ -52,6 +52,7 @@ namespace VelivoOrbit
         internal void Powiedz(string t) { if (!IsVisible) return; tresc.Text = t; wiadomosc.IsOpen = true; wiad.Stop(); wiad.Start(); }
         internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez();
         internal void Glosnosc(int v) => pasek.Glosnosc(v);
+        internal void Postep(double p) => pasek.Postep(p);
 
         // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać
         IntPtr ogladany; int raz;

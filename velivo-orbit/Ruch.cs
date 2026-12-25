@@ -10,7 +10,7 @@ using System.Windows.Threading;
 namespace VelivoOrbit
 {
     // 🪐 spokojny ruch (właściciel 2026-12-23): małe planety płynące za kulami po liniach orbit i, niezależnie od nich, jeden z trzech ruchów samych kul (rozdzielone 2026-12-24: „to dwa różne efekty”).
-    // Jeden zegar 30 razy na sekundę, przesuwa tylko gotowe obrazy; stoi, gdy Orbit jest zasłonięty, zminimalizowany, otwarte jest menu albo coś się układa
+    // Jeden zegar (Takt.cs), przesuwa tylko gotowe obrazy; stoi, gdy Orbit jest zasłonięty, zminimalizowany, otwarte jest menu albo coś się układa
     sealed partial class Okno
     {
         internal const int BezRuchu = 0, Unoszenie = 1, PowolnaOrbita = 2, OddechSwiatla = 3; internal static readonly string[] Male = { "wyłączone", "bardzo powoli", "spokojnie", "żywiej" }, RysunkiRuchu = { "r-0", "r-2", "r-3", "r-4" }, Ruchy = { "Bez ruchu", "Unoszenie", "Powolna orbita", "Oddech światła" }, Tempa = { "bardzo powoli", "spokojnie", "żywiej" };
@@ -39,12 +39,12 @@ namespace VelivoOrbit
         // ---------- zegar ----------
         sealed class Ruszany { internal Kolo K; internal Elipsa E; internal double Czesc, Moc = 1, Nr; internal Ellipse Swiatlo; internal Point Baza; }
         sealed class Mala { internal Elipsa E; internal double Czesc, Wolniej; internal TranslateTransform T; }
-        readonly List<Ruszany> ruszane = new List<Ruszany>(); readonly List<Mala> male = new List<Mala>(); DispatcherTimer ruchZ; readonly System.Diagnostics.Stopwatch ruchCzas = new System.Diagnostics.Stopwatch(); double ruchT, ruchPoprz, ruchMoc = 1, malaDroga, drogaBazy;
+        readonly List<Ruszany> ruszane = new List<Ruszany>(); readonly List<Mala> male = new List<Mala>(); Takt ruchZ; readonly System.Diagnostics.Stopwatch ruchCzas = new System.Diagnostics.Stopwatch(); double ruchT, ruchPoprz, ruchMoc = 1, malaDroga, drogaBazy;
         // tuż przed pokazaniem nowego rysunku, więc nic nie mignie
         void NowyRuch() { dal.Children.Clear(); ruszane.Clear(); swiatla.RemoveAll(s => s.Gdzie == pole); male.Clear(); orbity.Clear(); if (zbierze) return; zbierze = true; Dispatcher.BeginInvoke(new Action(ZbierzRuch), DispatcherPriority.DataBind); }
         void ZbierzRuch()
         {
-            RysujSzybka(); RysujRogi(); UstawOknaRogow(); zbierze = false; ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
+            RysujSzybka(); RysujRogi(); UstawOknaRogow(); zbierze = false; foreach (var k in pole.Children.OfType<Kolo>()) k.NaKarte(Anim); ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
             if (U.Male > 0) { for (int i = 0; i < orbity.Count; i++) { bool mala = orbity[i].Rx < H1() * 0.4; int ile = mala ? 1 : i % 2 == 0 ? 3 : 2; for (int j = 0; j < ile; j++) DodajMala(orbity[i], (i * 0.37 + j / (double)ile + (j % 2) * 0.07) % 1, i * 2 + j, i % 2 == 0 ? 1 : 1.35); } }
             if (U.RuchDuzych != BezRuchu)
             {
@@ -54,7 +54,7 @@ namespace VelivoOrbit
                     if (U.RuchDuzych == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
                 }
             }
-            if (ruchZ == null) { ruchZ = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Klatka) }; ruchZ.Tick += Dziennik.Pewnie(KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
+            if (ruchZ == null) { ruchZ = new Takt(Klatka, KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
         }
         double H1() => Math.Min(pole.ActualHeight, pole.ActualWidth); static readonly object _ozdoba = new object();
         static readonly Brush[] _swiatla = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu }.Select(k => { var b = new SolidColorBrush(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return (Brush)b; }).ToArray();
@@ -63,22 +63,22 @@ namespace VelivoOrbit
         // widać Kosmos i nic się na nim teraz nie dzieje
         bool MozeRuszac => WidacKosmos && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
         bool WidacKosmos => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
-        // Każda klatka to praca karty graficznej, a słabsza, wbudowana w procesor, zabiera mu wtedy moc (właściciel 2026-12-25: „procesor w ogóle nie schodzi”, grafika 83 %). Dlatego:
-        // ok. 21 klatek na sekundę (zegar okna budzi co 15,6 ms, więc 40 daje 47), jeden wspólny takt Kosmosu, kokpitu i lampek - ekran rysuje się raz, nie trzy razy - a gdy pracujesz w innym oknie, tylko ok. 5
-        internal const int Klatka = 40, KlatkaZBoku = 180; int OdstepKlatek => (int)((IsActive ? Klatka : KlatkaZBoku) * tempo.Razy);
-        // 🌿 Orbit sam pilnuje, ile bierze karcie graficznej (właściciel 2026-12-25): powyżej jednej piątej rysuje rzadziej, a gdy jest zapas, wraca. Mocna karta rysuje od początku pełnym tempem, słaba schodzi do kilku klatek na sekundę
+        // Każda klatka to praca karty graficznej, a słabsza, wbudowana w procesor, zabiera mu wtedy moc (właściciel 2026-12-25: „procesor w ogóle nie schodzi”). Dlatego kule i tarcze leżą na karcie jako gotowe obrazy (Kolo.NaKarte), wszystko rusza się w jednym takcie (Takt.cs), 30 razy na sekundę, a gdy pracujesz w innym oknie - 20
+        internal static int Klatka = 33; internal const int KlatkaZBoku = 50; double OdstepKlatek => IsActive && tempo.Stopien == 0 ? Klatka : Math.Max(Klatka, KlatkaZBoku);
+        // 🌿 Orbit sam pilnuje, ile bierze karcie graficznej. Nigdy nie schodzi poniżej 20 klatek, bo ruch by szarpał (właściciel 2026-12-25): gdy to za mało, staje samo tło z siatką, najdroższe, bo zajmuje całe okno, a kule i kokpit płyną dalej
         readonly Tempo tempo = new Tempo(); int tempoNr;
         internal sealed class Tempo
         {
-            internal const double Duzo = 20, Malo = 9, Najwolniej = 5; internal double Razy { get; private set; } = 1;
-            internal void Odczyt(double nasza) { if (nasza < 0) return; if (nasza > Duzo) Razy = Math.Min(Najwolniej, Razy * Math.Min(1.8, nasza / 15)); else if (nasza < Malo && Razy > 1) Razy = Math.Max(1, Razy * 0.85); }
+            internal const double Duzo = 25, Malo = 10; internal int Stopien { get; private set; } int duzo, malo, czeka = 15;   // odczyt co 2 s: w dół po 4 s, z powrotem po pół minucie, a gdy znów było za dużo, coraz później - nic nie miga
+            internal void Odczyt(double nasza) { if (nasza < 0) return; duzo = nasza > Duzo ? duzo + 1 : 0; malo = nasza < Malo ? malo + 1 : 0; if (duzo >= 2 && Stopien < 2) { Stopien++; duzo = 0; if (wrocil) czeka = Math.Min(240, czeka * 2); wrocil = false; } else if (malo >= czeka && Stopien > 0) { Stopien--; malo = 0; wrocil = true; } }
+            bool wrocil;
         }
         void DostrojTempo() { if (Pomiary.GpuNr == tempoNr) return; tempoNr = Pomiary.GpuNr; if (WspolnyTakt) tempo.Odczyt(Pomiary.GpuNasz); }
-        static void Rowno(DispatcherTimer z, System.Diagnostics.Stopwatch s, double od, int co) { var ma = TimeSpan.FromMilliseconds(Math.Max(8, co - (int)((s.Elapsed.TotalSeconds - od) * 1000))); if (z.Interval != ma) z.Interval = ma; }
+        bool TloStoi => tempo.Stopien == 2;
         bool WspolnyTakt => ruchZ != null && ruchZ.IsEnabled && MozeRuszac;
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } Rusz(dt); KokpitZRuchem(); Rowno(ruchZ, ruchCzas, t, OdstepKlatek);
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchZ.Co = OdstepKlatek; ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Co = 400; return; } ruchZ.Co = OdstepKlatek; Rusz(dt); KokpitZRuchem();
         }
         void Rusz(double dt)
         {
@@ -107,7 +107,7 @@ namespace VelivoOrbit
         }
         void RuszSwiatla(Canvas gdzie)
         {
-            foreach (var s in swiatla) { if (s.Gdzie != gdzie) continue; double a = 2 * Math.PI * (ruchT / s.Okres + s.Faza); if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
+            foreach (var s in swiatla) { if (s.Gdzie != gdzie || TloStoi && s.Wahanie > 0) continue; double a = 2 * Math.PI * (ruchT / s.Okres + s.Faza); if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
                 if (s.Skala != null) { double u = (ruchT / s.Okres + s.Faza) % 1; s.Skala.ScaleX = s.Skala.ScaleY = 1 - (1 - s.R) * Math.Pow(u, 1.9); s.E.Opacity = s.Do * Math.Sin(Math.PI * u); continue; }
                 if (s.T != null) { s.T.X = s.R * Math.Sin(a); s.T.Y = -s.R * Math.Cos(a); } s.E.Opacity = s.Od + (s.Do - s.Od) * (0.5 + 0.5 * Math.Sin(s.T == null ? a : a * 1.7)); }
         }

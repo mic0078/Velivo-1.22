@@ -19,8 +19,9 @@ namespace VelivoOrbit
         internal enum Uklad { Zwykly, Szeroki, Pelny }   // Szeroki - rysunek szerszy niż ikona; Pelny - cała kula jest rysunkiem
         internal static Uklad Jak(ImageSource i) => i != null && _uklad.TryGetValue(i, out var u) ? (Uklad)u : Uklad.Zwykly;
 
+        internal static void Szeroko(ImageSource i) => _uklad.Add(i, Uklad.Szeroki);
         // „folder:wersja:rodzaj” albo „kosz:wersja:1” (pełny)
-        internal static ImageSource Rysunek(string klucz) => _gotowe.GetOrAdd(klucz, k =>
+        internal static ImageSource Rysunek(string klucz) => Zestaw.Daj(klucz.Replace(':', '-')) ?? _gotowe.GetOrAdd(klucz, k =>
         {
             var c = k.Split(':'); int wer = c[1][0] - '0'; bool kosz = c[0] == "kosz", pelny = !kosz && wer == 2; var g = new DrawingGroup(); var pole = pelny ? new Rect(8, 8, 184, 184) : kosz ? new Rect(32, 22, 136, 102) : new Rect(30, 32, 140, 90);
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(pole))); if (kosz) Kosz(g, wer, c[2] == "1"); else Teczka(g, wer, c[2]); g.ClipGeometry = pelny ? (Geometry)new EllipseGeometry(new Point(100, 100), 92, 92) : new RectangleGeometry(pole);

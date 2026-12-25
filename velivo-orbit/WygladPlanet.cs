@@ -25,9 +25,6 @@ namespace VelivoOrbit
             if (int.TryParse(jaki, out int i)) return i > 0 && i < Nazwy.Length ? gotowe[jaki] = Z(Plik("planety/" + i + ".jpg")) : null; if (!czytane.Add(jaki)) return null;
             var d = System.Windows.Threading.Dispatcher.CurrentDispatcher; ThreadPool.QueueUserWorkItem(_ => { ImageBrush b = null; try { b = Z(Okno.Zdjecie(jaki, 440)); } catch (Exception ex) { Dziennik.Blad(ex, "własna planeta"); } if (b != null) d.BeginInvoke(new Action(() => { gotowe[jaki] = b; potem(); })); }); return null;
         }
-        // drugi zestaw obrazków na planetach (właściciel 2026-12-25): nieruchome modele 3D z dokumentacja/obrazki-orbit.html i .py; null = tego obrazka w nim nie ma
-        static readonly HashSet<string> _realne = new HashSet<string> { "muzyka", "rozmowy", "internet", "kino", "komputer", "skroty", "pliki", "gry", "praca", "programy", "dyski", "zdrowie" }; static readonly Dictionary<string, ImageSource> obrazki = new Dictionary<string, ImageSource>();
-        internal static ImageSource Obrazek(string n) => !_realne.Contains(n) ? null : obrazki.TryGetValue(n, out var o) ? o : obrazki[n] = Plik("obrazki/" + n + ".png");
         internal static void Zapomnij(string jaki) => czytane.Remove(jaki);
         // do menu: mała kula ze światłem
         internal static ImageSource Miniatura(int i)
@@ -57,6 +54,8 @@ namespace VelivoOrbit
             U.Wyglady.Clear(); var wolne = new Queue<int>(new[] { 11, 12, 13, 14 }.Concat(Enumerable.Range(2, 9))); foreach (var m in U.Kregi(Wszystko).Where(x => !Uklad.Kolko(x))) { if (!_dobrane.TryGetValue(m, out int i)) { i = wolne.Dequeue(); wolne.Enqueue(i); } U.Wyglady[m] = i.ToString(); }
             Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Tr("Każda planeta wygląda teraz inaczej. Pojedynczą zmienisz prawym przyciskiem"));
         }
-        void WygladWszystkich() => Krag(Srodek(), Tr("Jak mają wyglądać planety?"), new List<(string, Action)> { (Tr("Każda inna"), RoznePlanety), (Tr("Zwykłe kule"), () => { U.Wyglady.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Wybiorę jedną"), () => Krag(Srodek(), Tr("Którą planetę zmienić?"), U.Kregi(Wszystko).Select(m => (U.Nazwa(m), (Action)(() => ZmienWygladMiejsca(m)))).ToList())), (Tr(U.NazwyPlanet ? "Schowaj nazwy" : "Pokaż nazwy"), () => { U.NazwyPlanet = !U.NazwyPlanet; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Obrazki: ") + Tr(U.ObrazkiRealne ? "realistyczne" : "rysunkowe"), () => { U.ObrazkiRealne = !U.ObrazkiRealne; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }) }, true, "pl-10", "pl-0", "pl-1", "p-litery", U.ObrazkiRealne ? "ob-kino" : "kino");
+        // cały zestaw naraz; ikony folderów, dysków i kosza są zapamiętane przy rzeczach, więc idą od nowa
+        void PrzelaczObrazki() { U.ObrazkiRealne = Zestaw.Realne = !U.ObrazkiRealne; Dzwiek.Graj("odlozenie"); listaIkon.Clear(); foreach (var r in dyski) r.Ikona = null; dolny.Buduj(); NoweIkony(r => r.Folder || r.Id.StartsWith("sys:", StringComparison.Ordinal)); szybki.Sama(PanelWindows.Obraz(ZnakBlysk, Ziel), Tr("Szybkie przyciski"), SzybkiD * 0.56); }
+        void WygladWszystkich() => Krag(Srodek(), Tr("Jak mają wyglądać planety?"), new List<(string, Action)> { (Tr("Każda inna"), RoznePlanety), (Tr("Zwykłe kule"), () => { U.Wyglady.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Wybiorę jedną"), () => Krag(Srodek(), Tr("Którą planetę zmienić?"), U.Kregi(Wszystko).Select(m => (U.Nazwa(m), (Action)(() => ZmienWygladMiejsca(m)))).ToList())), (Tr(U.NazwyPlanet ? "Schowaj nazwy" : "Pokaż nazwy"), () => { U.NazwyPlanet = !U.NazwyPlanet; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Obrazki: ") + Tr(U.ObrazkiRealne ? "realistyczne" : "rysunkowe"), () => { PrzelaczObrazki(); }) }, true, "pl-10", "pl-0", "pl-1", "p-litery", "kino");
     }
 }

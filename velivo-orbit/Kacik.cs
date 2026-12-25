@@ -48,7 +48,7 @@ namespace VelivoOrbit
         internal void Odswiez() { var (p, l) = Win.Prad(); Rysuj(Internet, p, l); }
         internal void Rysuj(Siec s, int procent, bool prad)
         {
-            var n = s + "|" + procent + prad + Kolo.Jasny; if (n == stan) return; stan = n; Children.Clear();
+            var n = s + "|" + procent + prad + Kolo.Jasny + Zestaw.Realne; if (n == stan) return; stan = n; Children.Clear();
             Dodaj(Okno.TloZnak, 0xFF8FB4FF, "", Tr("W tle: programy, które działają schowane"), "W tle"); var fala = PanelWindows.T("Internet i sieć").Znak; var opis = Tr(s == Siec.WiFi ? "Internet: Wi-Fi" : s == Siec.Kabel ? "Internet: kabel" : s == Siec.Brak ? "Nie ma internetu" : "Internet i sieć");
             Dodaj(s == Siec.Kabel ? Kabel : s == Siec.Brak ? fala + Brak : fala, s == Siec.Brak ? Czer : Ziel, "", opis, "Internet i sieć");
             if (procent >= 0) Dodaj(Znak(procent, prad), prad || procent > 50 ? Ziel : procent > 20 ? Zol : Czer, procent.ToString(), Tr("Bateria: ") + procent + "%" + (prad ? ", " + Tr("podłączony prąd") : ""), "Zasilanie");

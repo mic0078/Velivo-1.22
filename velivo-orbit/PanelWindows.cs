@@ -37,7 +37,7 @@ namespace VelivoOrbit
         internal static ImageSource Obraz(Temat t) => Obraz(t.Znak, t.Kolor);
         internal static ImageSource Obraz(string znak, uint kolor)
         {
-            var kl = znak + kolor + Kolo.Jasny; if (_znaki.TryGetValue(kl, out var o)) return o; var p = new Pen(Barwa(kolor), 1.9) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            if (Zestaw.Znak(znak, ((SolidColorBrush)Barwa(kolor)).Color) is ImageSource re) return re; var kl = znak + kolor + Kolo.Jasny; if (_znaki.TryGetValue(kl, out var o)) return o; var p = new Pen(Barwa(kolor), 1.9) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             var g = new DrawingGroup(); g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 24, 24)))); g.Children.Add(new GeometryDrawing(null, p, Geometry.Parse(znak))); var i = new DrawingImage(g); i.Freeze(); return _znaki[kl] = i;
         }
     }

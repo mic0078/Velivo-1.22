@@ -33,7 +33,7 @@ namespace VelivoOrbit
         readonly TextBlock podpis;
         internal Okno(Czytnik c, Uklad u)
         {
-            cz = c; U = u; Czytnik.Ukryte = u.UkrytePliki; TloKosmosu.Start(u.Tlo, u.TloPlik); Kolo.Wyglad(u.Jasny); Dzwiek.Glosnosc = u.Dzwieki; Title = "Velivo Orbit"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; Z(this, BackgroundProperty, "Tapeta"); FontFamily = Kolo.Czcionka; Z(this, ForegroundProperty, "Napis"); Z(nakladka, Panel.BackgroundProperty, "Zaslona"); Z(stan, TextBlock.ForegroundProperty, "Szary"); Z(dymekT, TextBlock.ForegroundProperty, "Napis"); UseLayoutRounding = true;
+            cz = c; U = u; Zestaw.Realne = u.ObrazkiRealne; Czytnik.Ukryte = u.UkrytePliki; TloKosmosu.Start(u.Tlo, u.TloPlik); Kolo.Wyglad(u.Jasny); Dzwiek.Glosnosc = u.Dzwieki; Title = "Velivo Orbit"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; Z(this, BackgroundProperty, "Tapeta"); FontFamily = Kolo.Czcionka; Z(this, ForegroundProperty, "Napis"); Z(nakladka, Panel.BackgroundProperty, "Zaslona"); Z(stan, TextBlock.ForegroundProperty, "Szary"); Z(dymekT, TextBlock.ForegroundProperty, "Napis"); UseLayoutRounding = true;
             Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/VelivoOrbit;component/orbit.ico"));
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var gora = new DockPanel { Margin = new Thickness(20, 14, 20, 0), LastChildFill = true }; Pigulka(gora, Tr("Wróć do zwykłego Windows"), Close); Pigulka(gora, Tr("Ustawienia"), () => OtworzUstawienia("", null)); przWyglad = Pigulka(gora, Tr(u.Jasny ? "Ciemny" : "Jasny"), ZmienWyglad); przReka = Pigulka(gora, Tr("Pod ręką"), () => PodReka(IntPtr.Zero)); przUkladaj = Pigulka(gora, Tr("Układaj"), () => Ukladaj(!uklada)); przDodaj = Pigulka(gora, Tr("Dodaj"), () => { if (w.T == Typ.Miejsce && w.Id != "programy") DodajDo(w.Id); else Dodaj(); }); przWiecej = Pigulka(gora, Tr("Co jeszcze?"), () => { var t = wziete; wziete = null; Trzyma(); if (t != null) Menu(t, Srodek()); }); przDodaj.Visibility = przWiecej.Visibility = Visibility.Collapsed;
@@ -239,11 +239,13 @@ namespace VelivoOrbit
                 {
                     Rzecz x = null; lock (kolejka) if (kolejka.Count > 0) x = kolejka.Pop();
                     if (x == null) { ikony.WaitOne(); if (Dispatcher.HasShutdownStarted) return; continue; }
-                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Ikony.Zdjecie(x) ?? WygladFolderow.Ikona(x, U.Foldery) ?? Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
-                    Dispatcher.BeginInvoke(new Action(() => DajWszedzie(x, i)), DispatcherPriority.Background);
+                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Zestaw.Rzeczy(x) ?? Ikony.Zdjecie(x) ?? WygladFolderow.Ikona(x, U.Foldery) ?? Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
+                    Dispatcher.BeginInvoke(new Action(() => DajWszedzie(x, i)), DispatcherPriority.Background); if (Zestaw.Realne && i != null) SprawdzDysk(x);
                 }
             }) { IsBackground = true, Name = "Velivo-ikony", Priority = ThreadPriority.BelowNormal }; watekIkon.SetApartmentState(ApartmentState.STA); watekIkon.Start();
         }
+
+        void SprawdzDysk(Rzecz x) => ThreadPool.QueueUserWorkItem(_ => { try { if (Zestaw.Odlaczony(x)) Dispatcher.BeginInvoke(new Action(() => { if (Zestaw.Daj("dysk-siec-brak") is ImageSource i) DajWszedzie(x, i); })); } catch (Exception ex) { Dziennik.Blad(ex, "dysk sieciowy"); } });
 
         // ---------- widoki ----------
         void Wejdz(Widok n, Point? skad) { int nr = n.T == Typ.Miejsce ? U.Kregi(Wszystko).IndexOf(n.Id) : droga.Count + 2; Dzwiek.Graj("miejsce", Math.Max(0, nr)); if (w.T != Typ.Srodek || droga.Count == 0) droga.Push(w); w = n; DoHistorii(KluczHistorii(n)); ZamknijNakladke(); szukaj.Text = ""; if (n.T == Typ.Folder && n.Tresc == null) CzytajFolder(n); Rysuj(skad, true); if (skad != null) Fala(skad.Value); Zrobil(Rada.Kliknij); if (n.T == Typ.Dostosuj) Zrobil(Rada.Ustawienia); }
@@ -655,8 +657,8 @@ namespace VelivoOrbit
         }
         void SchowajGwiazdke() { if (gwiazdka == null) return; pole.Children.Remove(gwiazdka); gwiazdka = null; }
         // kółko nazwane jak znane miejsce (Gry, Muzyka…) dostaje jego obrazek, inne - pierwszą literę
-        // własna planeta i kółko dostają obrazek po nazwie; w zestawie realistycznym to, czego w nim nie ma, zostaje rysunkowe
-        ImageSource ObrazMiejsca(string m) { var r = Rysunki.Dane.ContainsKey(m) ? m : Rysunki.DlaNazwy(U.Nazwa(m)); return r == null ? null : U.ObrazkiRealne && WygladPlanet.Obrazek(r) is ImageSource o ? o : Kolo.Rysunek(r); }
+        // własna planeta i kółko dostają obrazek po nazwie
+        ImageSource ObrazMiejsca(string m) { var r = Rysunki.Dane.ContainsKey(m) ? m : Rysunki.DlaNazwy(U.Nazwa(m)); return r == null ? null : Kolo.Rysunek(r); }
         void NowyKrag() => Wpisz(Tr("Nazwa planety"), "", n => { var id = U.Nowy(n); Zapisz(); DoSrodka(); DodajDo(id); Powiedz(Tr("Nowa planeta gotowa. Kliknij, co ma na niej zamieszkać.")); });
         void Zapisz() { if (!U.Zapisz()) Powiedz(Tr("Nie zapisano układu – sprawdź miejsce na dysku.")); }
         FrameworkElement Ekran => (FrameworkElement)nakladka.Parent;   // sama nakładka, dopóki ukryta, nie ma wymiarów

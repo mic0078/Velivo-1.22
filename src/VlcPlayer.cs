@@ -2595,7 +2595,7 @@ namespace Velivo
                     : lc.Cues.Count > 0 ? L.T("Lektor: czyta napisy ") + System.IO.Path.GetFileName(lc.File)
                     : L.T("Lektor: brak napisów obok filmu – wczytaj je w menu Napisy"));
             };
-            lector.Click += (s, e) => { lectorOn.IsChecked = _settings.VlcLector; lectorPop.IsOpen = true; };
+            lector.Click += (s, e) => { lectorOn.IsChecked = _settings.VlcLector; lectorPop.IsOpen = false; lectorPop.IsOpen = true; };
             // przesuniecie napisow na zywo: suwak i przyciski, okienko zostaje otwarte - widac od razu, czy napisy pasuja do mowy
             var sdText = new TextBlock { Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(0, 0, 0, 6) };
             var sdSlider = new Slider { Minimum = -SubShiftMax, Maximum = SubShiftMax, Width = 410, TickFrequency = 0.05, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true };
@@ -2677,10 +2677,10 @@ namespace Velivo
             var subDelayPop = new System.Windows.Controls.Primitives.Popup
             {
                 Child = new Border { Child = sdPanel, Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1C, 0x1C, 0x1C)), CornerRadius = new CornerRadius(6), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) },
-                PlacementTarget = subs, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = true, AllowsTransparency = true,
+                PlacementTarget = tools, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = true, AllowsTransparency = true, VerticalOffset = -6,   // przy ⚙ na pasku, nie przy przycisku napisow: ten lezy w okienku ⚙, a z jego zamknieciem ginelo i to okienko (zostawalo „otwarte”, choc niewidoczne, i nie dalo sie go pokazac drugi raz)
             };
             sdClose.Click += (s, e) => subDelayPop.IsOpen = false;
-            Action openSubDelay = () => { setSubDelay(subSec); subDelayPop.IsOpen = true; };
+            Action openSubDelay = () => { setSubDelay(subSec); toolsPop.IsOpen = false; subDelayPop.IsOpen = false; Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => subDelayPop.IsOpen = true)); };   // dopiero gdy ⚙ i jego menu juz zniknely
             win.Deactivated += (s, e) => subDelayPop.IsOpen = false;
             showLector();
             var lectorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };

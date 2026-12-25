@@ -785,6 +785,7 @@ namespace Velivo
             { "Zwykłe kule", "Plain spheres" },
             { "Wybiorę jedną", "I will pick one" },
             { "Którą planetę zmienić?", "Which planet to change?" },
+            { "Pokaż nazwy", "Show names" }, { "Schowaj nazwy", "Hide names" },
             { "Wygląd planet", "Look of the planets" },
             { "Wygląd planety", "Look of the planet" },
             { "Wygląd księżyca", "Look of the moon" },

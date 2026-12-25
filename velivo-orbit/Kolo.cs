@@ -59,10 +59,10 @@ namespace VelivoOrbit
         readonly TranslateTransform _t = new TranslateTransform(), _r = new TranslateTransform(); readonly ScaleTransform _s = new ScaleTransform(1, 1);
         // powierzchnia planety zamiast jednej barwy; napis zawsze biały z cieniem, żeby był czytelny na każdej. null = zwykła kula
         Brush _powierzchnia; internal Brush TloMoje => _powierzchnia ?? TloMiejsce;
-        internal void Planeta(Brush b, bool pierscien)
+        string _nazwaP; internal void Planeta(Brush b, bool pierscien, string nazwa)
         {
-            if (ReferenceEquals(b, _powierzchnia)) return; _powierzchnia = b; Background = TloMoje; if (Content is Panel p) foreach (var n in Napisy(p)) { n.Foreground = b == null ? Napis : B(0xFFFFFFFF); n.Effect = b == null ? null : new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = Math.Max(4, D * 0.045), ShadowDepth = 1, Opacity = 0.95, Color = Colors.Black }; }
-            ApplyTemplate(); if (!(GetTemplateChild("ozdoba") is Canvas o)) return; o.Children.Clear(); if (b == null || !pierscien) return; var i = new Image { Source = WygladPlanet.Pierscien, Width = 2 * D, Height = 2 * D }; Canvas.SetLeft(i, -D); Canvas.SetTop(i, -D); o.Children.Add(i);
+            if (ReferenceEquals(b, _powierzchnia) && nazwa == _nazwaP) return; _powierzchnia = b; _nazwaP = nazwa; Background = TloMoje; if (Content is Panel p) foreach (var n in Napisy(p)) { n.Foreground = b == null ? Napis : B(0xFFFFFFFF); n.Effect = b == null ? null : new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = Math.Max(4, D * 0.045), ShadowDepth = 1, Opacity = 0.95, Color = Colors.Black }; }
+            ApplyTemplate(); if (!(GetTemplateChild("ozdoba") is Canvas o)) return; o.Children.Clear(); if (b == null) return; if (nazwa != null) o.Children.Add(new NazwaPlanety(nazwa, D)); if (!pierscien) return; var i = new Image { Source = WygladPlanet.Pierscien, Width = 2 * D, Height = 2 * D }; Canvas.SetLeft(i, -D); Canvas.SetTop(i, -D); o.Children.Add(i);
         }
         static System.Collections.Generic.IEnumerable<TextBlock> Napisy(Panel p) { foreach (UIElement e in p.Children) if (e is TextBlock t) yield return t; else if (e is Przewijany z) yield return z.Tekst; }
         // gotowy obraz kuli na karcie graficznej: cztery gradienty, ikona i napis liczą się raz, a w ruchu karta tylko przesuwa obrazek. Dwa razy gęstszy niż ekran, żeby litery zostały ostre. Podgląd okna i przewijany napis zmieniają się cały czas, więc ich to nie dotyczy

@@ -37,7 +37,9 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         string WygladMiejsca(string m) => U.Wyglady.TryGetValue(m, out var x) ? x : m == "skroty" ? "1" : "0";
-        void Ubierz(Kolo k) => k.Planeta(WygladPlanet.Pedzel(WygladMiejsca(k.Miejsce), () => { if (!zamyka) Rysuj(null, false); }), WygladMiejsca(k.Miejsce) == WygladPlanet.Saturn.ToString());
+        void Ubierz(Kolo k) { var j = WygladMiejsca(k.Miejsce); k.Planeta(WygladPlanet.Pedzel(j, () => { if (!zamyka) Rysuj(null, false); }), j == WygladPlanet.Saturn.ToString(), NazwaWygladu(j)); }
+        // tylko na głównym ekranie; zwykła kula i własny obraz nie mają nazwy
+        string NazwaWygladu(string j) => U.NazwyPlanet && w.T == Typ.Srodek && int.TryParse(j, out int i) && i > 0 && i < WygladPlanet.Nazwy.Length ? Tr(WygladPlanet.Nazwy[i]) : null;
         void UstawWyglad(string m, string jaki) { U.Wyglady[m] = jaki; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }
         void ZmienWygladMiejsca(string m)
         {
@@ -52,6 +54,6 @@ namespace VelivoOrbit
             U.Wyglady.Clear(); var wolne = new Queue<int>(new[] { 11, 12, 13, 14 }.Concat(Enumerable.Range(2, 9))); foreach (var m in U.Kregi(Wszystko).Where(x => !Uklad.Kolko(x))) { if (!_dobrane.TryGetValue(m, out int i)) { i = wolne.Dequeue(); wolne.Enqueue(i); } U.Wyglady[m] = i.ToString(); }
             Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Tr("Każda planeta wygląda teraz inaczej. Pojedynczą zmienisz prawym przyciskiem"));
         }
-        void WygladWszystkich() => Krag(Srodek(), Tr("Jak mają wyglądać planety?"), new List<(string, Action)> { (Tr("Każda inna"), RoznePlanety), (Tr("Zwykłe kule"), () => { U.Wyglady.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Wybiorę jedną"), () => Krag(Srodek(), Tr("Którą planetę zmienić?"), U.Kregi(Wszystko).Select(m => (U.Nazwa(m), (Action)(() => ZmienWygladMiejsca(m)))).ToList())) }, true, "pl-10", "pl-0", "pl-1");
+        void WygladWszystkich() => Krag(Srodek(), Tr("Jak mają wyglądać planety?"), new List<(string, Action)> { (Tr("Każda inna"), RoznePlanety), (Tr("Zwykłe kule"), () => { U.Wyglady.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }), (Tr("Wybiorę jedną"), () => Krag(Srodek(), Tr("Którą planetę zmienić?"), U.Kregi(Wszystko).Select(m => (U.Nazwa(m), (Action)(() => ZmienWygladMiejsca(m)))).ToList())), (Tr(U.NazwyPlanet ? "Schowaj nazwy" : "Pokaż nazwy"), () => { U.NazwyPlanet = !U.NazwyPlanet; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }) }, true, "pl-10", "pl-0", "pl-1", "p-litery");
     }
 }

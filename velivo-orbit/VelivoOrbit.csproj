@@ -33,6 +33,7 @@
     <Resource Include="podklad\*.adp" />
     <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
     <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />
+    <Content Include="czcionka\Audiowide-OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Audiowide-OFL.txt" />
     <Compile Include="..\src\Jezyk.cs" Link="Jezyk.cs" />
     <Compile Include="..\src\StartZWindows.cs" Link="StartZWindows.cs" />
     <Compile Include="..\src\VelivoTlo.cs" Link="VelivoTlo.cs" />

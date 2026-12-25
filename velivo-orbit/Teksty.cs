@@ -49,6 +49,7 @@ namespace Velivo
             { "Wielkość planet: ", "Planet size: " },
             { "Przezroczystość", "Transparency" },
             { "Obrazki: ", "Pictures: " }, { "rysunkowe", "drawn" }, { "realistyczne", "realistic" },
+            { "Skok przez tunel: ", "Jump through the tunnel: " }, { "krótki", "short" }, { "pełny", "full" }, { "Tunel przy otwieraniu", "Tunnel when opening" }, { "Ten komputer nie ma do tego dość mocnej karty graficznej", "This computer's graphics card is not strong enough for it" },
             { "Neonowy Księżyc", "Neon Moon" }, { "Szklana mgławica", "Glass nebula" }, { "Reaktor", "Reactor" }, { "Żar pod skorupą", "Embers under the crust" }, { "Oczopląs", "Dizzy" }, { "Kryształ", "Crystal" },
             { "Obrót: ", "Rotation: " },
             { "Wygląd okręgu", "Circle look" },

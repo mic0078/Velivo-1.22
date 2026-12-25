@@ -31,6 +31,7 @@
     <Resource Include="tla\*.jpg" />
     <Resource Include="planety\*.jpg;planety\*.png" />
     <Resource Include="obrazki\*.png" />
+    <Resource Include="tunel\*.jpg;tunel\tunel.ps" />
     <Resource Include="kursory\*.jpg;kursory\*.png" />
     <Resource Include="kule\*.jpg;kule\*.png;kule\kula.ps" />
     <Resource Include="podklad\*.adp" />

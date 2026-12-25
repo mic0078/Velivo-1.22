@@ -10,11 +10,11 @@ using Microsoft.Win32.SafeHandles;
 
 namespace VelivoOrbit
 {
-    // 🖱️ własne kursory Orbita (właściciel 2026-12-23, trzy zestawy do wyboru). Nad oknami Orbita zawsze, a w całym Windows na życzenie (2026-12-24): tylko na czas działania Orbita i bez zapisu w ustawieniach Windows.
+    // 🖱️ własne kursory Orbita (właściciel 2026-12-23): 1-3 rysunkowe, dalej z modeli 3D (KursorRealny.cs). Nad oknami Orbita zawsze, a w całym Windows na życzenie (2026-12-24): tylko na czas działania Orbita i bez zapisu w ustawieniach Windows.
     // Jedno miejsce: okna i przyciski ustawiają zwykłe Cursors.*, a tu są podmieniane na rysunek z wybranego zestawu
     static partial class KursorOrbita
     {
-        internal static readonly string[] Nazwy = { "Jak w Windows", "Strzałka z planetą", "Kometa", "Rakieta" };
+        internal static readonly string[] Nazwy = { "Jak w Windows", "Strzałka z planetą", "Kometa", "Rakieta", "Myśliwiec", "Grot z meteorytu", "Lodowa kometa", "Prom kosmiczny", "Sonda", "Rękawica astronauty" };
         internal const int Zwykly = 0, Klik = 1, Czeka = 2, Przesuwa = 3, Pisze = 4;
         static int zestaw; static bool czeka, przesuwa; static readonly Cursor[] _gotowe = new Cursor[5]; static int rozmiar;
 
@@ -60,17 +60,17 @@ namespace VelivoOrbit
             catch (Exception ex) when (ex is ExternalException || ex is OutOfMemoryException || ex is InvalidOperationException) { Dziennik.Blad(ex, "kursor"); zestaw = 0; return null; }
         }
         // czubek strzałki albo środek rysunku
-        static int Punkt(int z, int i, int px) => (int)((i == Zwykly || i == Klik ? z == 1 ? 4 : 3.2 : 30) * px / 60);
+        static int Punkt(int z, int i, int px) => (int)((i == Zwykly || i == Klik ? z > Rysunkowe ? _czubek[z - Rysunkowe - 1] : z == 1 ? 4 : 3.2 : 30) * px / 60);
         // tyle, ile użytkownik wybrał w Windows (ułatwienia dostępu), odrobinę więcej na gwiazdkę i planetę
         static int Rozmiar(Visual okno)
         {
             int b = 32; using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors")) if (k?.GetValue("CursorBaseSize") is int x) b = Math.Max(32, Math.Min(256, x)); return (int)Math.Round(b * 1.2 * VisualTreeHelper.GetDpi(okno).DpiScaleX);
         }
         // do Ustawień; 0 = zwykła biała strzałka
-        internal static ImageSource Ikona(int z) { var o = Obraz(z, Zwykly, 192); o.Freeze(); return o; }
+        internal static ImageSource Ikona(int z) { if (z > Rysunkowe) return Plik(z - Rysunkowe + "m.png"); var o = Obraz(z, Zwykly, 192); o.Freeze(); return o; }
         internal static BitmapSource Obraz(int zestaw, int i, int px, double f = -1)
         {
-            var g = new DrawingVisual(); using (var c = g.RenderOpen())
+            if (zestaw > Rysunkowe) return Obraz3D(zestaw - Rysunkowe, i, px, f); var g = new DrawingVisual(); using (var c = g.RenderOpen())
             {
                 c.PushTransform(new ScaleTransform(px / 60.0, px / 60.0));
                 var lk = zestaw == 0 ? _windows : _dane[zestaw - 1][i]; if (f >= 0 && zestaw == 3 && i == Czeka) c.PushTransform(new ScaleTransform(0.86, 0.86, 30, 30));   // rakieta okrąża planetę i cała mieści się w polu

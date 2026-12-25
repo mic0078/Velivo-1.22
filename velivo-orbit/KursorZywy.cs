@@ -14,7 +14,7 @@ namespace VelivoOrbit
     // Klatki składamy raz w formacie .ani i oddajemy Windows, który odtwarza je sam - Orbit nic wtedy nie liczy. Zanim będą gotowe (rysuje je osobny wątek), widać kursor nieruchomy
     static partial class KursorOrbita
     {
-        internal const int Klatek = 32; const int NajwiekszyZywy = 160; static bool zywe; static int wersja; static readonly object _kl = new object();
+        internal const int Klatek = 64; const int NajwiekszyZywy = 160; static bool zywe; static int wersja; static readonly object _kl = new object();
         internal static bool Zywe { get => zywe; set { if (zywe == value) return; zywe = value; Czysc(); Podmien(); } }
 
         // jeden wątek na zmianę; późniejsza zmiana unieważnia wcześniejszą
@@ -35,7 +35,7 @@ namespace VelivoOrbit
                     }
                 }
                 catch (Exception ex) { Dziennik.Blad(ex, "kursor w ruchu"); }
-                finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+                finally { if (nr == Volatile.Read(ref wersja)) Zwolnij(); Dispatcher.CurrentDispatcher.InvokeShutdown(); }
             }) { IsBackground = true, Name = "Velivo-kursory", Priority = ThreadPriority.BelowNormal }; t.SetApartmentState(ApartmentState.STA); t.Start();
         }
 
@@ -71,10 +71,10 @@ namespace VelivoOrbit
         // ---------- plik .ani w pamięci ----------
         internal static byte[] Ani(int z, int i, int px)
         {
-            int punkt = Punkt(z, i, px), tempo = i == Czeka ? 4 : 7;   // 1/60 s na klatkę: czekanie obiega w 2 s, reszta w niecałe 4 s
-            var ramki = new List<byte[]>(); for (int k = 0; k < Klatek; k++) ramki.Add(Cur(Obraz(z, i, px, k / (double)Klatek), punkt));
+            int punkt = Punkt(z, i, px), co = px > 80 ? 2 : 1, ile = Klatek / co, tempo = (i == Czeka ? 2 : 4) * co;   // 1/60 s na klatkę: czekanie obiega w 2 s, reszta w nieco ponad 4 s. Duży kursor (gęsty ekran) ma co drugą klatkę, żeby nie zajmował pamięci Windows
+            var ramki = new List<byte[]>(); for (int k = 0; k < ile; k++) ramki.Add(Cur(Obraz(z, i, px, k / (double)ile), punkt));
             var m = new MemoryStream(); var w = new BinaryWriter(m); void Z(string s) { foreach (var x in s) w.Write((byte)x); }
-            int lista = 4; foreach (var r in ramki) lista += 8 + r.Length; Z("RIFF"); w.Write(4 + 8 + 36 + 8 + lista); Z("ACON"); Z("anih"); w.Write(36); foreach (var v in new[] { 36, Klatek, Klatek, 0, 0, 0, 0, tempo, 1 }) w.Write(v);
+            int lista = 4; foreach (var r in ramki) lista += 8 + r.Length; Z("RIFF"); w.Write(4 + 8 + 36 + 8 + lista); Z("ACON"); Z("anih"); w.Write(36); foreach (var v in new[] { 36, ile, ile, 0, 0, 0, 0, tempo, 1 }) w.Write(v);
             Z("LIST"); w.Write(lista); Z("fram"); foreach (var r in ramki) { Z("icon"); w.Write(r.Length); w.Write(r); } w.Flush(); return m.ToArray();
         }
         // jedna klatka jako .cur: 32 bity z przezroczystością, wiersze od dołu, potem maska

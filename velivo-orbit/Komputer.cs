@@ -44,7 +44,8 @@ namespace VelivoOrbit
             u.BezAnimacji = u.KokpitBezRuchu = moc == Komputer.Slaby; if (moc == Komputer.Slaby) return; u.RuchStoi = false; if (moc == Komputer.Mocny) { if (u.RuchTla == 0) u.RuchTla = 3; return; }
             u.RuchTla = 0; if (u.RuchKuli == Zagiecia) u.RuchKuli = Blask;   // siatka na cały ekran i płynące tło przemalowują całe okno w każdej klatce
         }
-        static readonly string[] _propozycje = { "Lekki komputer. Proponuję spokojny Kosmos bez animacji, a kokpit pokaże same liczby", "Dobry komputer. Proponuję ruch planet, kul i kokpitu, a tło niech stoi", "Mocny komputer. Proponuję pełny ruch: planety, tło i kokpit" };
+        static readonly string[] _propozycje = { "Lekki komputer. Proponuję spokojny Kosmos bez animacji, a kokpit pokaże same liczby", "Dobry komputer. Proponuję ruch planet, kul i kokpitu, a tło niech stoi", "Mocny komputer. Proponuję pełny ruch: planety, tło i kokpit" },
+            _bezKokpitu = { "Lekki komputer. Proponuję spokojny Kosmos bez animacji", "Dobry komputer. Proponuję ruch planet i kul, a tło niech stoi", "Mocny komputer. Proponuję pełny ruch planet i tła" };   // kokpit włącza tylko użytkownik, więc bez niego propozycja o nim nie mówi (właściciel 2026-12-25: „ustawiłem, jak zaproponował, kokpitu nie ma”)
         void ProponujPrzyStarcie()
         {
             if (U.DobraneDla == "*") return; ThreadPool.QueueUserWorkItem(_ =>
@@ -56,7 +57,7 @@ namespace VelivoOrbit
         internal void Proponuj(Komputer k, bool zUstawien)
         {
             if (U.DobraneDla != "*") U.DobraneDla = k.Podpis; Zapisz(); int m = k.Moc; if (Pasuje(U, m)) { if (zUstawien) Pytanie(k.Opis + "\n\n" + Tr("Ustawienia już pasują do tego komputera"), Tr("Dobrze"), () => { }, true, 480, 0.045); return; }
-            Pytanie(k.Opis + "\n\n" + Tr(_propozycje[m]) + ".\n" + Tr("Wszystko zmienisz potem w Ustawieniach."), Tr("Ustaw tak"), () => { Dobierz(U, m); KursorOrbita.Zywe = Anim && !U.RuchStoi; BlaskPrzyciskow.Stoi = U.RuchStoi; UstawTlo(); Dzwiek.Graj("odlozenie"); Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr("Ustawione pod ten komputer. Zmienisz to w Ustawieniach, w Ruch i efekty")); }, false, 520, 0.04, Tr("Zostaw po mojemu"));
+            Pytanie(k.Opis + "\n\n" + Tr((U.Kokpit > 0 ? _propozycje : _bezKokpitu)[m]) + ".\n" + Tr("Wszystko zmienisz potem w Ustawieniach."), Tr("Ustaw tak"), () => { Dobierz(U, m); KursorOrbita.Zywe = Anim && !U.RuchStoi; BlaskPrzyciskow.Stoi = U.RuchStoi; UstawTlo(); Dzwiek.Graj("odlozenie"); Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr("Ustawione pod ten komputer. Zmienisz to w Ustawieniach, w Ruch i efekty")); }, false, 520, 0.04, Tr("Zostaw po mojemu"));
         }
         void ProponujTeraz() { Powiedz(Tr("Sprawdzam ten komputer…")); ThreadPool.QueueUserWorkItem(_ => { Komputer k; try { k = Komputer.Rozpoznaj(); } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); return; } Dispatcher.BeginInvoke(new Action(() => Proponuj(k, true))); }); }
     }

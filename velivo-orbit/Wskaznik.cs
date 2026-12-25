@@ -25,7 +25,7 @@ namespace VelivoOrbit
 
         internal static string Nazwa(string id) => id == "cpu" ? Tr("Procesor") : id == "ram" ? Tr("Pamięć") : id == "gpu" ? Tr("Grafika") : id == "bat" ? Tr("Bateria") : id == "siec" ? Tr("Sieć") : id == "dzwiek" ? Tr("Dźwięk") : Tr("Dysk ") + id.Substring(2) + ":";
         internal static uint Barwa(string id) => id == "ram" ? 0xFFB5A6FF : id == "gpu" ? 0xFF8FB4FF : id == "bat" ? 0xFFFFD36B : 0xFF5FE3C0;
-        static float Wartosc(string id) => id == "cpu" ? Pomiary.Cpu : id == "ram" ? Pomiary.Ram : id == "gpu" ? Pomiary.Gpu : Pomiary.Bat;
+        internal static float Wartosc(string id) => id == "cpu" ? Pomiary.Cpu : id == "ram" ? Pomiary.Ram : id == "gpu" ? Pomiary.Gpu : Pomiary.Bat;
         const uint Zielona = 0xFF5FE3C0, Pomarancz = 0xFFFF8F6B, Czerwona = 0xFFFF6B81;
         static readonly Typeface pismo = new Typeface(Kolo.Czcionka, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         static FormattedText Pisz(string t, double w, Brush b) => new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, pismo, Math.Max(1, w), b, 1.0);

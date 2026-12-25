@@ -63,12 +63,22 @@ namespace VelivoOrbit
         // widać Kosmos i nic się na nim teraz nie dzieje
         bool MozeRuszac => WidacKosmos && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
         bool WidacKosmos => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
-        // zegar okna w Windows budzi co ok. 15,6 ms: prośba o 33 ms dawała 47 (ok. 20 klatek na sekundę, film właściciela 2026-12-24), o 28 daje 31. Czas zużyty na krok odejmujemy, żeby następny nie przepadł
-        internal const int Klatka = 28;
-        internal static void Rowno(DispatcherTimer z, System.Diagnostics.Stopwatch s, double od) { var ma = TimeSpan.FromMilliseconds(Math.Max(8, Klatka - (int)((s.Elapsed.TotalSeconds - od) * 1000))); if (z.Interval != ma) z.Interval = ma; }
+        // Każda klatka to praca karty graficznej, a słabsza, wbudowana w procesor, zabiera mu wtedy moc (właściciel 2026-12-25: „procesor w ogóle nie schodzi”, grafika 83 %). Dlatego:
+        // ok. 21 klatek na sekundę (zegar okna budzi co 15,6 ms, więc 40 daje 47), jeden wspólny takt Kosmosu, kokpitu i lampek - ekran rysuje się raz, nie trzy razy - a gdy pracujesz w innym oknie, tylko ok. 5
+        internal const int Klatka = 40, KlatkaZBoku = 180; int OdstepKlatek => (int)((IsActive ? Klatka : KlatkaZBoku) * tempo.Razy);
+        // 🌿 Orbit sam pilnuje, ile bierze karcie graficznej (właściciel 2026-12-25): powyżej jednej piątej rysuje rzadziej, a gdy jest zapas, wraca. Mocna karta rysuje od początku pełnym tempem, słaba schodzi do kilku klatek na sekundę
+        readonly Tempo tempo = new Tempo(); int tempoNr;
+        internal sealed class Tempo
+        {
+            internal const double Duzo = 20, Malo = 9, Najwolniej = 5; internal double Razy { get; private set; } = 1;
+            internal void Odczyt(double nasza) { if (nasza < 0) return; if (nasza > Duzo) Razy = Math.Min(Najwolniej, Razy * Math.Min(1.8, nasza / 15)); else if (nasza < Malo && Razy > 1) Razy = Math.Max(1, Razy * 0.85); }
+        }
+        void DostrojTempo() { if (Pomiary.GpuNr == tempoNr) return; tempoNr = Pomiary.GpuNr; if (WspolnyTakt) tempo.Odczyt(Pomiary.GpuNasz); }
+        static void Rowno(DispatcherTimer z, System.Diagnostics.Stopwatch s, double od, int co) { var ma = TimeSpan.FromMilliseconds(Math.Max(8, co - (int)((s.Elapsed.TotalSeconds - od) * 1000))); if (z.Interval != ma) z.Interval = ma; }
+        bool WspolnyTakt => ruchZ != null && ruchZ.IsEnabled && MozeRuszac;
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.1, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } if (ruchZ.Interval.TotalMilliseconds > 100) ruchZ.Interval = TimeSpan.FromMilliseconds(Klatka); Rusz(dt); Rowno(ruchZ, ruchCzas, t);
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Interval = TimeSpan.FromMilliseconds(400); return; } Rusz(dt); KokpitZRuchem(); Rowno(ruchZ, ruchCzas, t, OdstepKlatek);
         }
         void Rusz(double dt)
         {

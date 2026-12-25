@@ -11,15 +11,15 @@ namespace VelivoOrbit
     // 📡 liczby do kokpitu prosto z Windows, bez praw administratora. Osobny wątek działa tylko wtedy, gdy kokpit widać, i czyta tylko to, co jest włączone
     static class Pomiary
     {
-        internal const int Procesor = 1, Pamiec = 2, Grafika = 4, Siec = 8, Dzwiek = 16, Bateria = 32, Dyski = 64;
+        internal const int Procesor = 1, Pamiec = 2, Grafika = 4, Siec = 8, Dzwiek = 16, Bateria = 32, Dyski = 64, Nasza = 128;   // Nasza: ile karty graficznej bierze sam Orbit, co 2 s
         // -1 = nie wiadomo albo ten komputer tego nie ma
-        internal static volatile float Cpu = -1, Ram = -1, Gpu = -1, Bat = -1, Pobiera, Wysyla, Glosno; internal static volatile bool Laduje;
+        internal static volatile float Cpu = -1, Ram = -1, Gpu = -1, Bat = -1, Pobiera, Wysyla, Glosno; internal static volatile bool Laduje; internal static volatile float GpuNasz = -1; internal static volatile int GpuNr;
         internal sealed class Dysk { internal string L; internal long R = -1, W; internal volatile int Odczyt = Environment.TickCount - 60000, Zapis = Environment.TickCount - 60000; }   // kiedy ostatnio coś było czytane i zapisywane
         internal static volatile Dysk[] Lista = LitereDyskow().Select(l => new Dysk { L = l }).ToArray();
         internal static readonly bool JestBateria = CzytajBaterie();
 
         static volatile int co; static Thread watek; static readonly AutoResetEvent rusz = new AutoResetEvent(false);
-        internal static bool Dziala => co != 0;
+        internal static bool Dziala => (co & ~Nasza) != 0;   // liczby do pokazania; pomiar własnego zużycia się nie liczy
         internal static void Start(int ktore)
         {
             if (co == ktore) return; bool stal = co == 0; co = ktore; if (ktore == 0) return; if (watek == null) { watek = new Thread(Petla) { IsBackground = true, Name = "Velivo-kokpit", Priority = ThreadPriority.BelowNormal }; watek.SetApartmentState(ApartmentState.MTA); watek.Start(); }
@@ -34,7 +34,7 @@ namespace VelivoOrbit
             {
                 if (co == 0) { Zapomnij(); nr = 0; rusz.WaitOne(); }
                 int c = co; try { Raz(c, nr); } catch (Exception ex) { if (!zgloszone) { zgloszone = true; Dziennik.Blad(ex, "kokpit - pomiar"); } }
-                int krok = (co & Dzwiek) != 0 ? 1 : 2; nr = krok == 2 ? (nr & ~1) + 2 : nr + 1; rusz.WaitOne(TaktMs * krok);   // same lampki nie potrzebują co 50 ms
+                int krok = co == Nasza ? 42 : (co & Dzwiek) != 0 ? 1 : 2; nr = krok == 1 ? nr + 1 : (nr & ~1) + krok; rusz.WaitOne(TaktMs * krok);   // same lampki nie potrzebują co 50 ms
             }
         }
         // jeden takt = 50 ms: dźwięk co takt, dyski co 2, procesor co 4, sieć co 6, grafika co 14 (licznik Windows jest najdroższy), pamięć co sekundę
@@ -43,7 +43,7 @@ namespace VelivoOrbit
         {
             if ((c & Dyski) != 0 && nr % 2 == 0) { if (nr > 0 && nr % 100 == 0) NoweDyski(); foreach (var d in Lista) CzytajDysk(d); }
             if ((c & Dzwiek) != 0) Glosno = CzytajDzwiek(nr);
-            if ((c & Procesor) != 0 && nr % 4 == 0) CzytajProcesor(); if ((c & Siec) != 0 && nr % 6 == 0) CzytajSiec(nr % 120 == 0); if ((c & Grafika) != 0 && nr % 14 == 0) CzytajGrafike();
+            if ((c & Procesor) != 0 && nr % 4 == 0) CzytajProcesor(); if ((c & Siec) != 0 && nr % 6 == 0) CzytajSiec(nr % 120 == 0); if ((c & Grafika) != 0 && nr % 14 == 0 || (c & Nasza) != 0 && (c == Nasza || nr % 42 == 0)) CzytajGrafike();
             if (nr % 20 != 0) return; if ((c & Pamiec) != 0) { var m = new MemStat { Len = (uint)Marshal.SizeOf(typeof(MemStat)) }; Ram = GlobalMemoryStatusEx(ref m) ? m.Load : -1; }
             if ((c & Bateria) != 0 && nr % 100 == 0) CzytajBaterie();
         }
@@ -107,17 +107,17 @@ namespace VelivoOrbit
         [DllImport("pdh.dll")] static extern int PdhCloseQuery(IntPtr q);
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint f, ref uint bajty, out uint ile, IntPtr b);
         [StructLayout(LayoutKind.Sequential)] struct Pozycja { public IntPtr Nazwa; public uint Stan; public double V; }
-        static IntPtr pdh, licznik; static bool bezGrafiki;
+        static readonly string ja = "pid_" + System.Diagnostics.Process.GetCurrentProcess().Id + "_"; static IntPtr pdh, licznik; static bool bezGrafiki;
         static void CzytajGrafike()
         {
             if (bezGrafiki) return; if (pdh == IntPtr.Zero) { if (PdhOpenQuery(null, IntPtr.Zero, out pdh) != 0) { pdh = IntPtr.Zero; bezGrafiki = true; return; } if (PdhAddEnglishCounter(pdh, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out licznik) != 0) { PdhCloseQuery(pdh); pdh = IntPtr.Zero; bezGrafiki = true; return; } PdhCollectQueryData(pdh); return; }
             if (PdhCollectQueryData(pdh) != 0) return; uint b = 0; PdhGetFormattedCounterArray(licznik, 0x200, ref b, out var n, IntPtr.Zero); if (b == 0) return; var m = Marshal.AllocHGlobal((int)b);
             try
             {
-                if (PdhGetFormattedCounterArray(licznik, 0x200, ref b, out n, m) != 0) return; var silniki = new Dictionary<string, double>(); int r = Marshal.SizeOf(typeof(Pozycja));
+                if (PdhGetFormattedCounterArray(licznik, 0x200, ref b, out n, m) != 0) return; var silniki = new Dictionary<string, double>(); var nasze = new Dictionary<string, double>(); int r = Marshal.SizeOf(typeof(Pozycja));
                 // każdy program ma swój wpis; sumujemy je dla jednego silnika karty i bierzemy najbardziej zajęty silnik
-                for (int i = 0; i < n; i++) { var p = (Pozycja)Marshal.PtrToStructure(m + i * r, typeof(Pozycja)); if (p.Stan > 1 || p.V <= 0) continue; var na = Marshal.PtrToStringUni(p.Nazwa) ?? ""; int k = na.IndexOf("luid", StringComparison.Ordinal); if (k < 0) continue; na = na.Substring(k); silniki.TryGetValue(na, out var v); silniki[na] = v + p.V; }
-                Gpu = (float)Math.Min(100, silniki.Count == 0 ? 0 : silniki.Values.Max());
+                for (int i = 0; i < n; i++) { var p = (Pozycja)Marshal.PtrToStructure(m + i * r, typeof(Pozycja)); if (p.Stan > 1 || p.V <= 0) continue; var na = Marshal.PtrToStringUni(p.Nazwa) ?? ""; int k = na.IndexOf("luid", StringComparison.Ordinal); if (k < 0) continue; bool moj = na.StartsWith(ja, StringComparison.Ordinal); na = na.Substring(k); if (moj) { nasze.TryGetValue(na, out var mv); nasze[na] = mv + p.V; } silniki.TryGetValue(na, out var v); silniki[na] = v + p.V; }
+                Gpu = (float)Math.Min(100, silniki.Count == 0 ? 0 : silniki.Values.Max()); GpuNasz = (float)Math.Min(100, nasze.Count == 0 ? 0 : nasze.Values.Max()); GpuNr++;
             }
             finally { Marshal.FreeHGlobal(m); }
         }

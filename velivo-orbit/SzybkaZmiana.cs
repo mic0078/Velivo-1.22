@@ -69,14 +69,39 @@ namespace VelivoOrbit
 
         void SzybkiDoOkna(Grid g)
         {
-            szybki = new Kolo(SzybkiD, Kolo.TloProgram, Kolo.Linia) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; szybki.Sama(PanelWindows.Obraz(ZnakBlysk, Ziel), Tr("Szybkie przyciski"), SzybkiD * 0.56); g.Children.Add(szybki); Z(szybkiRzad, Border.BackgroundProperty, "TloDymka"); Z(szybkiRzad, Border.BorderBrushProperty, "Mieta"); Grid.SetRowSpan(szybkiRzad, 3); Grid.SetRowSpan(meteory, 3); g.Children.Add(szybkiRzad); g.Children.Add(meteory);
-            szybkiZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) }; szybkiZ.Tick += Dziennik.Pewnie(PilnujSzybkich); szybki.MouseEnter += (s, e) => { szybkiNad = 0; szybkiZ.Start(); }; szybki.Click += (s, e) => { if (SzybkieWidac && szybkiNad < 0) ZwinSzybkie(); else { RozwinSzybkie(); szybkiNad = -1; if (padUzyty || Keyboard.PrimaryDevice.IsKeyDown(Key.Enter) || Keyboard.PrimaryDevice.IsKeyDown(Key.Space)) ((WrapPanel)szybkiRzad.Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<Kolo>()).FirstOrDefault()?.Focus(); } };
+            szybki = new Kolo(SzybkiD, Kolo.TloProgram, Kolo.Linia) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; szybki.Sama(PanelWindows.Obraz(ZnakBlysk, Ziel), Tr("Szybkie przyciski"), SzybkiD * 0.56); g.Children.Add(szybki); Z(szybkiRzad, Border.BackgroundProperty, "TloDymka"); Z(szybkiRzad, Border.BorderBrushProperty, "Mieta"); Grid.SetRowSpan(szybki, 3); szybki.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski") + "\n" + Tr("Przeciągnij: przestaw")); PrzeciagajBlyskawice(); Grid.SetRowSpan(szybkiRzad, 3); Grid.SetRowSpan(meteory, 3); g.Children.Add(szybkiRzad); g.Children.Add(meteory);
+            szybkiZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) }; szybkiZ.Tick += Dziennik.Pewnie(PilnujSzybkich); szybki.MouseEnter += (s, e) => { szybkiNad = unchecked(Environment.TickCount - blyskKiedy) < 500 ? -1 : 0; szybkiZ.Start(); }; szybki.Click += (s, e) => { if (SzybkieWidac && szybkiNad < 0) ZwinSzybkie(); else { RozwinSzybkie(); szybkiNad = -1; if (padUzyty || Keyboard.PrimaryDevice.IsKeyDown(Key.Enter) || Keyboard.PrimaryDevice.IsKeyDown(Key.Space)) ((WrapPanel)szybkiRzad.Child).Children.OfType<Panel>().SelectMany(p => p.Children.OfType<Kolo>()).FirstOrDefault()?.Focus(); } };
         }
+        // ⚡ błyskawicę można położyć, gdzie się chce (właściciel 2026-12-25): przeciągnięcie przestawia, puszczona przy swoim zwykłym miejscu wraca na nie
+        bool blyskRusza; int blyskKiedy = Environment.TickCount - 60000; Point blyskOd; Point? blyskTeraz;
+        void PrzeciagajBlyskawice()
+        {
+            bool wcisnieta = false; szybki.PreviewMouseLeftButtonDown += (s, e) => { wcisnieta = true; blyskOd = e.GetPosition(szybki); };
+            szybki.PreviewMouseMove += (s, e) =>
+            {
+                if (!wcisnieta) return; if (e.LeftButton != MouseButtonState.Pressed) { wcisnieta = false; KoniecPrzeciagania(); return; } var g = (Grid)szybki.Parent; if (!blyskRusza) { if ((e.GetPosition(szybki) - blyskOd).Length < 6) return; blyskRusza = true; ZwinSzybkie(); szybki.CaptureMouse(); }
+                var p = e.GetPosition(g); double x = p.X - blyskOd.X, y = p.Y - blyskOd.Y, sr = g.ActualWidth / 2 - SzybkiD / 2; var z = ZwykleMiejsceB(g); if (Math.Abs(x - sr) < 10) x = sr; if ((new Point(x, y) - z).Length < 22) { x = z.X; y = z.Y; } blyskTeraz = WOknie(g, new Point(x, y)); szybki.Margin = new Thickness(blyskTeraz.Value.X, blyskTeraz.Value.Y, 0, 0); e.Handled = true;
+            };
+            szybki.PreviewMouseLeftButtonUp += (s, e) => { wcisnieta = false; if (!blyskRusza) return; e.Handled = true; KoniecPrzeciagania(); }; szybki.LostMouseCapture += (s, e) => KoniecPrzeciagania();
+            szybki.MouseRightButtonUp += (s, e) => { e.Handled = true; var l = new List<(string, Action)> { (Tr("Układaj"), UkladajSzybkie) }; if (U.BlyskX != null) l.Add((Tr("Domyślne miejsce"), BlyskawicaNaMiejsce)); Krag(Srodek(), Tr("Szybkie przyciski"), l, true, "obok-poziom", "u-odnowa"); };
+        }
+        void KoniecPrzeciagania()
+        {
+            if (!blyskRusza) return; blyskRusza = false; blyskKiedy = Environment.TickCount; szybkiNad = -1; if (szybki.IsMouseCaptured) szybki.ReleaseMouseCapture(); if (!(blyskTeraz is Point p)) return; blyskTeraz = null; var g = (Grid)szybki.Parent; bool wraca = (p - ZwykleMiejsceB(g)).Length < 1;
+            U.BlyskX = wraca ? (double?)null : (p.X + SzybkiD / 2) / g.ActualWidth; U.BlyskY = wraca ? (double?)null : (p.Y + SzybkiD / 2) / g.ActualHeight; Dzwiek.Graj("odlozenie"); Zapisz(); RysujSzybka(); if (w.T == Typ.Dostosuj) Rysuj(null, false);
+        }
+        void BlyskawicaNaMiejsce() { U.BlyskX = U.BlyskY = null; Zapisz(); Dzwiek.Graj("odlozenie"); RysujSzybka(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Powiedz(Tr("Błyskawica wróciła na swoje miejsce")); }
+        void UkladajSzybkie() { RozwinSzybkie(); szybkiUklada = true; RysujSzybkie(); szybkiPoza = -40; Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }
+        // na środku u góry; na węższym oknie tuż przed pierwszym przyciskiem z prawej
+        double PierwszyZPrawej(Grid g) { double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X); return lewo; }
+        Point ZwykleMiejsceB(Grid g) => new Point(Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, PierwszyZPrawej(g) - SzybkiD - 12)), 13);
+        // zawsze w oknie i nad dolnym paskiem, także po zmianie ekranu
+        Point WOknie(Grid g, Point p) => new Point(Math.Max(8, Math.Min(g.ActualWidth - SzybkiD - 8, p.X)), Math.Max(8, Math.Min(g.ActualHeight - dolny.ActualHeight - SzybkiD - 8, p.Y)));
         bool szybkieOtwarte; bool SzybkieWidac => szybkieOtwarte;
         // rozwija po chwili nad kulą, zwija po zjechaniu; kontrolerem i klawiaturą zostaje, dopóki się po nim chodzi, a pod menu czeka na wybór
         void PilnujSzybkich()
         {
-            if (!SzybkieWidac) { if (!szybki.IsMouseOver) { szybkiZ.Stop(); return; } if (nakladka.Visibility != Visibility.Visible && szybkiNad >= 0 && ++szybkiNad >= 2) RozwinSzybkie(); return; }
+            if (blyskRusza) return;             if (!SzybkieWidac) { if (!szybki.IsMouseOver) { szybkiZ.Stop(); return; } if (nakladka.Visibility != Visibility.Visible && szybkiNad >= 0 && ++szybkiNad >= 2) RozwinSzybkie(); return; }
             bool nad = szybki.IsMouseOver || szybkiRzad.IsMouseOver || nakladka.Visibility == Visibility.Visible || (padUzyty || InputManager.Current.MostRecentInputDevice is KeyboardDevice) && (szybkiRzad.IsKeyboardFocusWithin || szybki.IsKeyboardFocused); if (nad) szybkiPoza = 0; else if (++szybkiPoza > 6) ZwinSzybkie();
         }
         void RozwinSzybkie()
@@ -119,11 +144,10 @@ namespace VelivoOrbit
             }
         }
 
-        // kula na środku u góry; na węższym oknie tuż przed pierwszym przyciskiem z prawej
         void RysujSzybka()
         {
-            if (szybki == null) return; var g = (Grid)szybki.Parent; double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X);
-            double x = Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, lewo - SzybkiD - 12)); szybki.Margin = new Thickness(x, 13, 0, 0); stanOslona.MaxWidth = Math.Max(0, x - 30); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
+            if (szybki == null || blyskRusza) return; var g = (Grid)szybki.Parent; var m = U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
+            szybki.Margin = new Thickness(m.X, m.Y, 0, 0); stanOslona.MaxWidth = Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
         }
         static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)
         {
@@ -143,7 +167,7 @@ namespace VelivoOrbit
                 bool tam = d == "minutnik" || d == "historia" || d.StartsWith("u:", StringComparison.Ordinal) || d.StartsWith("r:", StringComparison.Ordinal) && Wszystko.First(q => q.Id == d.Substring(2)).Folder;
                 IkonaSzybkiego(d, x.Item2, PoleSzybkie(wr, x.Item1, x.Item2, () => { if (d == "reka") { SzybkieNad = IntPtr.Zero; PodReka(h); } else if (tam) Kosmos(x.Item3); else { if (d == "pulpit" || d.StartsWith("r:", StringComparison.Ordinal)) SzybkieNad = IntPtr.Zero; x.Item3(); } poKliknieciu(); }));
             }
-            PoleSzybkie(wr, Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), () => { Kosmos(DodajSzybki); poKliknieciu(); }); if (Szybkie.Count > 0) PoleSzybkie(wr, Tr("Układaj"), PanelWindows.Obraz("M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", Zol), () => { Kosmos(() => { RozwinSzybkie(); szybkiUklada = true; RysujSzybkie(); szybkiPoza = -40; Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }); poKliknieciu(); });
+            PoleSzybkie(wr, Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), () => { Kosmos(DodajSzybki); poKliknieciu(); }); if (Szybkie.Count > 0) PoleSzybkie(wr, Tr("Układaj"), PanelWindows.Obraz("M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", Zol), () => { Kosmos(UkladajSzybkie); poKliknieciu(); });
             wr.Width = Math.Max(2, Math.Min(wr.Children.Count, (int)((szer - 32) / SzybkaW))) * SzybkaW; return wr;
         }
         void RysujSzybkie()
@@ -155,8 +179,9 @@ namespace VelivoOrbit
                 if (!(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) continue; string d = id; var k = K(x.Item1, x.Item2, () => { if (szybkiUklada) ZmienSzybki(d); else x.Item3(); }, szybkiUklada); k.MouseRightButtonUp += (s, e) => { e.Handled = true; ZmienSzybki(d); };
                 IkonaSzybkiego(d, x.Item2, k);
             }
-            K(Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), DodajSzybki); if (Szybkie.Count > 0) K(Tr(szybkiUklada ? "Gotowe" : "Układaj"), PanelWindows.Obraz(szybkiUklada ? "M5,13 L10,18 L19,7" : "M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", szybkiUklada ? Ziel : Zol), () => { szybkiUklada = !szybkiUklada; RysujSzybkie(); if (szybkiUklada) Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); });
-            double naj = Math.Max(3 * SzybkaW, g.ActualWidth - (g.ActualWidth > 1500 && rogi.Count > 0 ? 560 : 60)); int wRzedzie = Math.Min(wr.Children.Count, (int)((naj - 32) / SzybkaW)); wr.Width = wRzedzie * SzybkaW; szybkiRzad.Child = wr; double sz = wr.Width + 31, x0 = szybki.Margin.Left + SzybkiD / 2 - sz / 2; szybkiRzad.Margin = new Thickness(Math.Max(8, Math.Min(g.ActualWidth - sz - 8, x0)), 66, 0, 0);
+            K(Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), DodajSzybki); if (Szybkie.Count > 0) K(Tr(szybkiUklada ? "Gotowe" : "Układaj"), PanelWindows.Obraz(szybkiUklada ? "M5,13 L10,18 L19,7" : "M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", szybkiUklada ? Ziel : Zol), () => { szybkiUklada = !szybkiUklada; RysujSzybkie(); if (szybkiUklada) Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }); if (szybkiUklada && U.BlyskX != null) K(Tr("Domyślne miejsce"), Kolo.Rysunek("u-odnowa"), BlyskawicaNaMiejsce);
+            double naj = Math.Max(3 * SzybkaW, g.ActualWidth - (g.ActualWidth > 1500 && rogi.Count > 0 ? 560 : 60)); int wRzedzie = Math.Min(wr.Children.Count, (int)((naj - 32) / SzybkaW)); wr.Width = wRzedzie * SzybkaW; szybkiRzad.Child = wr; double sz = wr.Width + 31, x0 = szybki.Margin.Left + SzybkiD / 2 - sz / 2; szybkiRzad.Margin = new Thickness(0); szybkiRzad.Measure(new Size(g.ActualWidth, double.PositiveInfinity)); double wz = szybkiRzad.DesiredSize.Height, dolE = g.ActualHeight - dolny.ActualHeight - 8, y0 = szybki.Margin.Top + SzybkiD + 7; if (y0 + wz > dolE) y0 = Math.Max(8, szybki.Margin.Top - 7 - wz);   // nisko położona rozwija się w górę
+            szybkiRzad.Margin = new Thickness(Math.Max(8, Math.Min(g.ActualWidth - sz - 8, x0)), y0, 0, 0);
             if (bylo >= 0) { szybkiRzad.UpdateLayout(); wr.Children.OfType<Panel>().ElementAtOrDefault(Math.Min(bylo, wr.Children.Count - 1))?.Children.OfType<Kolo>().First().Focus(); }
         }
 

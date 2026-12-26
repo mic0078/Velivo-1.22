@@ -544,6 +544,7 @@ namespace Velivo
             { "Stan sieci", "Network status" },
             { "VPN", "VPN" },
             { "Hotspot", "Hotspot" },
+            { "Dysk sieciowy ", "Network drive " },
             { "Karty sieciowe", "Network adapters" },
             { "Urządzenia", "Devices" },
             { "Mysz", "Mouse" },

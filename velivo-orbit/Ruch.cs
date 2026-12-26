@@ -98,7 +98,7 @@ namespace VelivoOrbit
         // ---------- wielka kula ----------
         // trzy ruchy do wyboru (właściciel 2026-12-24): blask okrąża kulę, zorza płynie w środku, poświata oddycha albo wokół zagina się czasoprzestrzeń (Czasoprzestrzen.cs); napisy i ikony stoją. Zorza nie wychodzi poza kulę, więc nie trzeba niczego przycinać
         internal const int Blask = 1, Zorza = 2, Oddech = 3, Zagiecia = 4; static readonly string[] RysunkiKuli = { "r-0", "u-powitanie", "e-zorza", "r-4", "zagiecie" }; internal static readonly string[] RuchyKuli = { "Bez ruchu", "Wędrujące światło", "Zorza", "Oddech światła", "Zagięcie czasoprzestrzeni" };
-        sealed class Swiatlo { internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal KulaCentralna Kula; internal double Wahanie, R, Okres, Faza, Od, Do; }
+        sealed class Swiatlo { internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal KulaCentralna Kula; internal Gwiazda Ogien; internal double Wahanie, R, Okres, Faza, Od, Do; }
         readonly List<Swiatlo> swiatla = new List<Swiatlo>();
         void ZywaKula(Canvas gdzie, Point c, double d, Canvas warstwa = null)
         {
@@ -106,14 +106,15 @@ namespace VelivoOrbit
             RadialGradientBrush G(params (double gdzieS, byte moc, uint barwa)[] p) { var b = new RadialGradientBrush(); foreach (var (g, m, k) in p) b.GradientStops.Add(new GradientStop(Color.FromArgb(m, (byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); b.Freeze(); return b; }
             if (jak == Oddech) { uint k = U.Jasny ? 0x9C84F0u : 0xA99BFFu; swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * 1.18, G((0.8, 0, k), (0.85, 230, k), (0.92, 90, k), (1, 0, k)), null), Okres = 8, Od = 0.08, Do = 0.85 }); }
             if (jak == Zagiecia) Zagiecie(gdzie, c, d); else if (gdzie == pole && Anim && U.Tlo == TloKosmosu.Czas) { Siatka(gdzie, c, d / 2); RuszSwiatla(gdzie); }
-            if (gdzie == pole && U.Kula > 0) { var kc = KulaCentralna.Poloz(warstwa, U.Kula, c, d); kc.Ustaw(katKuli, 0); if (KulaObraca || jak == Blask) swiatla.Add(new Swiatlo { Gdzie = gdzie, Kula = kc, Okres = 60 }); } else Gladka();
+            if (gdzie == pole && U.Kula == Gwiazda.Numer) { var o = new Gwiazda(warstwa, c, d, Math.Min(c.Y, pole.ActualHeight - c.Y) - d / 2); o.Ustaw(katKuli, ruchT); if (Anim) swiatla.Add(new Swiatlo { Gdzie = gdzie, Ogien = o, Okres = 60 }); }
+            else if (gdzie == pole && U.Kula > 0) { var kc = KulaCentralna.Poloz(warstwa, U.Kula, c, d); kc.Ustaw(katKuli, 0); if (KulaObraca || jak == Blask) swiatla.Add(new Swiatlo { Gdzie = gdzie, Kula = kc, Okres = 60 }); } else Gladka();
             void Gladka() { var obrot = jak == Blask ? new RotateTransform(0, d / 2, d / 2) : null; var kula = Kolko(d, jak == Blask ? Kolo.KulaBlask() : Kolo.Kula(), obrot); if (jak == Blask) swiatla.Add(new Swiatlo { Gdzie = gdzie, E = kula, Kat = obrot, Okres = 60, Od = 1, Do = 1 }); }
             void S(uint barwa, double wielkosc, double okres, double faza) { var t = new TranslateTransform(); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * wielkosc, G((0, 255, barwa), (0.45, 120, barwa), (1, 0, barwa)), t), T = t, R = d * (0.49 - wielkosc / 2), Okres = okres, Faza = faza, Od = U.Jasny ? 0.2 : 0.16, Do = U.Jasny ? 0.38 : 0.32 }); }
             if (jak == Zorza) { S(U.Jasny ? 0x7FE8D0u : 0x4FE0C8u, 0.62, 26, 0.1); S(U.Jasny ? 0xFFB4DCu : 0xE07BD0u, 0.54, -34, 0.6); } if (jak > 0) RuszSwiatla(gdzie);
         }
         void RuszSwiatla(Canvas gdzie)
         {
-            foreach (var s in swiatla) { if (s.Gdzie != gdzie || TloStoi && s.Wahanie > 0) continue; double a = 2 * Math.PI * (ruchT / s.Okres + s.Faza); if (s.Kula != null) { s.Kula.Ustaw(katKuli, U.RuchKuli == Blask ? a : 0); continue; } if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
+            foreach (var s in swiatla) { if (s.Gdzie != gdzie || TloStoi && s.Wahanie > 0) continue; double a = 2 * Math.PI * (ruchT / s.Okres + s.Faza); if (s.Ogien != null) { s.Ogien.Ustaw(katKuli, ruchT); continue; } if (s.Kula != null) { s.Kula.Ustaw(katKuli, U.RuchKuli == Blask ? a : 0); continue; } if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
                 if (s.Skala != null) { double u = (ruchT / s.Okres + s.Faza) % 1; s.Skala.ScaleX = s.Skala.ScaleY = 1 - (1 - s.R) * Math.Pow(u, 1.9); s.E.Opacity = s.Do * Math.Sin(Math.PI * u); continue; }
                 if (s.T != null) { s.T.X = s.R * Math.Sin(a); s.T.Y = -s.R * Math.Cos(a); } s.E.Opacity = s.Od + (s.Do - s.Od) * (0.5 + 0.5 * Math.Sin(s.T == null ? a : a * 1.7)); }
         }

@@ -16,13 +16,13 @@ namespace VelivoOrbit
     // Światło, zegar i ikony stoją. Obrazy powstają w dokumentacja/kule-orbit.py; w pamięci jest tylko wybrana kula
     sealed class KulaCentralna : ShaderEffect
     {
-        internal const int Mglawica = 2; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ" };
+        internal const int Mglawica = 2; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce" };
         internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
         static readonly PixelShader program = Program(); static int gotowa; static ImageBrush swiatlo, barwa, relief;
         static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }
-        static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/kule/" + n);
+        internal static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/kule/" + n);
         internal static BitmapImage Obraz(string n) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
-        static ImageBrush Pedzel(string n) { var b = new ImageBrush(Obraz(n)); b.Freeze(); return b; }
+        internal static ImageBrush Pedzel(string n) { var b = new ImageBrush(Obraz(n)); b.Freeze(); return b; }
 
         public static readonly DependencyProperty SwiatloProperty = RegisterPixelShaderSamplerProperty("Swiatlo", typeof(KulaCentralna), 0, SamplingMode.Bilinear), BarwaProperty = RegisterPixelShaderSamplerProperty("Barwa", typeof(KulaCentralna), 1, SamplingMode.Bilinear), ReliefProperty = RegisterPixelShaderSamplerProperty("Relief", typeof(KulaCentralna), 2, SamplingMode.Bilinear);
         public static readonly DependencyProperty UstawieniaProperty = DependencyProperty.Register("Ustawienia", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(0))), ObrotSwiatlaProperty = DependencyProperty.Register("ObrotSwiatla", typeof(Point4D), typeof(KulaCentralna), new UIPropertyMetadata(new Point4D(1, 0, 0, 1), PixelShaderConstantCallback(1))),
@@ -38,7 +38,7 @@ namespace VelivoOrbit
             var k = new KulaCentralna(d); void P(FrameworkElement e) { e.Width = e.Height = d; e.IsHitTestVisible = false; Canvas.SetLeft(e, c.X - d / 2); Canvas.SetTop(e, c.Y - d / 2); gdzie.Children.Add(e); }
             P(new Rectangle { Fill = swiatlo, Effect = k }); if (ktora == Mglawica) P(new Image { Source = Obraz(ktora + "o.png") }); return k;   // odblaski szkła stoją, obraca się tylko wnętrze
         }
-        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; }
+        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; Gwiazda.Zapomnij(); }
         static readonly ImageSource[] male = new ImageSource[Nazwy.Length];
         internal static ImageSource Miniatura(int i) => male[i] ?? (male[i] = i == 0 ? WygladPlanet.Miniatura(0) : Obraz(i + "m.png"));
     }
@@ -53,7 +53,7 @@ namespace VelivoOrbit
             l.Add((Tr("Wygląd: ") + Tr(KulaCentralna.Nazwy[U.Kula]), WybierzKule)); l.Add((Tr("Obrót: ") + Tr(Obroty[U.ObrotKuli]), WybierzObrot)); l.Add((Tr("Przezroczystość: ") + U.KoloWidac + " %", UstawPrzezroczystosc)); return l;
         }
         static readonly string[] Obroty = { "wyłączony", "bardzo powoli", "spokojnie", "żywiej" };
-        void WybierzKule() => Wybierz(Tr("Wygląd okręgu"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { U.Kula = i; if (i == 0) KulaCentralna.Zapomnij(); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
+        void WybierzKule() => Wybierz(Tr("Wygląd okręgu"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.Kula) KulaCentralna.Zapomnij(); U.Kula = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
         void WybierzObrot() => Wybierz(Tr("Obrót okręgu"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); else if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-2", "r-3", "r-4");
 
         // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać

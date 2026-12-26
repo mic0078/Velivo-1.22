@@ -22,13 +22,13 @@ namespace VelivoOrbit
             return Array.IndexOf(_filmy, e) >= 0 || Ikony.JestZdjeciem(e) ? "obrazy" : "dokumenty";
         }
         // to, co leży na pulpicie Windows, i to, co użytkownik sam położył na środku - żeby po „Pokaż więcej” nic ze środka nie było nieosiągalne
-        List<Rzecz> CalyPulpit() { var l = Wszystko.Where(r => !U.Usuniete.Contains(r.Id) && (r.Pulpit || U.Srodek(r))); return Posortuj(l, w.Id == "" ? sortTeraz = U.Sort : U.Sort); }
+        List<Rzecz> CalyPulpit() { var l = Wszystko.Where(r => !U.Usuniete.Contains(r.Id) && (r.Pulpit || U.Srodek(r))); return Posortuj(l, w.Id == "" ? sortTeraz = Sort(U.Sort) : Sort(U.Sort)); }
         static List<Rzecz> Posortuj(IEnumerable<Rzecz> l, int jak) => jak == 0 ? l.OrderByDescending(r => r.Ostatnio).ToList() : jak == 1 ? l.OrderByDescending(r => r.Dodano).ToList() : Alfabetycznie(l, r => Krotka(r.Nazwa)).Select(x => x.x).ToList();
         void OtworzPulpit() => Wejdz(new Widok { T = Typ.Pulpit, Tytul = Tr("Pulpit") }, null);
         void OtworzGrupe(string g, Point p) => Wejdz(new Widok { T = Typ.Pulpit, Id = g, Tytul = Tr(_grupy.First(x => x.Id == g).Nazwa) }, p);
         List<Punkt> PunktyPulpitu()
         {
-            var l = CalyPulpit(); var gr = l.Select(Grupa).Distinct().Count(); if (w.Id != "") { l = l.Where(r => Grupa(r) == w.Id).ToList(); if (Sortowanie(l.Count) != U.Sort) l = Posortuj(l, sortTeraz); } else if (w.Filtr == "" && gr > 1) return _grupy.Where(g => l.Any(r => Grupa(r) == g.Id)).Select(g => new Punkt { T = Tr(g.Nazwa) + ": " + l.Count(r => Grupa(r) == g.Id), Obraz = Kolo.Rysunek(g.Rysunek), A = p => OtworzGrupe(g.Id, p) }).ToList();
+            var l = CalyPulpit(); var gr = l.Select(Grupa).Distinct().Count(); if (w.Id != "") { l = l.Where(r => Grupa(r) == w.Id).ToList(); if (Sortowanie(l.Count) != Sort(U.Sort)) l = Posortuj(l, sortTeraz); } else if (w.Filtr == "" && gr > 1) return _grupy.Where(g => l.Any(r => Grupa(r) == g.Id)).Select(g => new Punkt { T = Tr(g.Nazwa) + ": " + l.Count(r => Grupa(r) == g.Id), Obraz = Kolo.Rysunek(g.Rysunek), A = p => OtworzGrupe(g.Id, p) }).ToList();
             return l.Select(r => new Punkt { R = r, A = p => Otworz(r, p) }).ToList();
         }
 

@@ -186,14 +186,14 @@ namespace VelivoOrbit
         }
         IEnumerable<Punkt> PunktyKokpitu()
         {
-            yield return new Punkt { Obraz = PanelWindows.Obraz(ZnakBlysk, Ziel), G = "uklad", T = Tr("Błyskawica: ") + Tr(U.BlyskX == null ? "przeciągnij ją, gdzie chcesz" : "przywróć domyślne miejsce"), A = p => { if (U.BlyskX != null) BlyskawicaNaMiejsce(); else Powiedz(Tr("Złap błyskawicę i przeciągnij ją tam, gdzie chcesz")); } };
-            yield return new Punkt { Obraz = ObrazKokpitu(U.Kokpit), G = "uklad", T = Tr("Kokpit: ") + Tr(Kokpity[U.Kokpit]), A = p => WybierzKokpit() };
-            yield return new Punkt { Obraz = Wskaznik.Obrazek("d:C"), G = "uklad", T = Tr("Lampki w Sterach: ") + Tr(LampkiWlaczone ? "tak" : "nie"), A = p => { WlaczLampki(!LampkiWlaczone); Rysuj(null, false); } };
-            yield return new Punkt { Obraz = Wskaznik.Obrazek("siec"), G = "uklad", T = Tr("Które lampki w Sterach: ") + LampkiCo().Count + "/" + WszystkieLampki().Count, A = p => MenuLampek() };
-            if (U.Kokpit == 0) yield break; var l = WszystkieWskazniki(); yield return new Punkt { Obraz = Wskaznik.Obrazek("cpu"), G = "uklad", T = Tr("Wskaźniki kokpitu: ") + l.Count(WidacWskaznik) + "/" + l.Count, A = p => MenuWskaznikow() };
-            yield return new Punkt { Obraz = Kolo.Rysunek("o-planeta"), G = "uklad", T = Tr("Kokpit widać: ") + Tr(U.KokpitPlanety ? "także na planetach" : "tylko w Kosmosie"), A = p => { U.KokpitPlanety = !U.KokpitPlanety; Zapisz(); Rysuj(null, false); } };
-            yield return new Punkt { Obraz = Kolo.Rysunek(U.KokpitBezRuchu ? "ruch-graj" : "ruch-stoj"), G = "uklad", T = Tr("Ruch kokpitu: ") + Tr(U.KokpitBezRuchu ? "zatrzymany" : "włączony"), A = p => PrzelaczRuchK() };
-            yield return new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), G = "uklad", T = Tr("Przywróć domyślny kokpit"), A = p => PytajOdNowa() };
+            yield return new Punkt { Obraz = PanelWindows.Obraz(ZnakBlysk, Ziel), G = "kokpit", T = Tr("Błyskawica: ") + Tr(U.BlyskX == null ? "przeciągnij ją, gdzie chcesz" : "przywróć domyślne miejsce"), A = p => { if (U.BlyskX != null) BlyskawicaNaMiejsce(); else Powiedz(Tr("Złap błyskawicę i przeciągnij ją tam, gdzie chcesz")); } };
+            yield return new Punkt { Obraz = ObrazKokpitu(U.Kokpit), G = "kokpit", T = Tr("Kokpit: ") + Tr(Kokpity[U.Kokpit]), A = p => WybierzKokpit() };
+            yield return new Punkt { Obraz = Wskaznik.Obrazek("d:C"), G = "kokpit", T = Tr("Lampki w Sterach: ") + Tr(LampkiWlaczone ? "tak" : "nie"), A = p => { WlaczLampki(!LampkiWlaczone); Rysuj(null, false); } };
+            yield return new Punkt { Obraz = Wskaznik.Obrazek("siec"), G = "kokpit", T = Tr("Które lampki w Sterach: ") + LampkiCo().Count + "/" + WszystkieLampki().Count, A = p => MenuLampek() };
+            if (U.Kokpit == 0) yield break; var l = WszystkieWskazniki(); yield return new Punkt { Obraz = Wskaznik.Obrazek("cpu"), G = "kokpit", T = Tr("Wskaźniki kokpitu: ") + l.Count(WidacWskaznik) + "/" + l.Count, A = p => MenuWskaznikow() };
+            yield return new Punkt { Obraz = Kolo.Rysunek("o-planeta"), G = "kokpit", T = Tr("Kokpit widać: ") + Tr(U.KokpitPlanety ? "także na planetach" : "tylko w Kosmosie"), A = p => { U.KokpitPlanety = !U.KokpitPlanety; Zapisz(); Rysuj(null, false); } };
+            yield return new Punkt { Obraz = Kolo.Rysunek(U.KokpitBezRuchu ? "ruch-graj" : "ruch-stoj"), G = "kokpit", T = Tr("Ruch kokpitu: ") + Tr(U.KokpitBezRuchu ? "zatrzymany" : "włączony"), A = p => PrzelaczRuchK() };
+            yield return new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), G = "kokpit", T = Tr("Przywróć domyślny kokpit"), A = p => PytajOdNowa() };
         }
     }
 }

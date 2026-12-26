@@ -37,10 +37,12 @@ namespace VelivoOrbit
             if (U.Uklady.ContainsKey(k)) { l.Add((Tr("Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, JakTu(), l, rys.ToArray());
         }
         // sortowanie obowiązujące w tym widoku; duże mają własne, bo przy setce rzeczy szuka się po nazwie
-        int Sortowanie(int ile) { duzyTeraz = Duzy(ile); return sortTeraz = w.Lit != null || duzyTeraz && WgUzycia ? 2 : duzyTeraz ? TylkoNazwa ? 2 : U.SortDuzo : U.Sort; }
+        int Sortowanie(int ile) { duzyTeraz = Duzy(ile); return sortTeraz = w.Lit != null || duzyTeraz && WgUzycia ? 2 : duzyTeraz ? TylkoNazwa ? 2 : Sort(U.SortDuzo) : Sort(U.Sort); }
+        const int Dodane = 3; int Sort(int s) => s == Dodane && w.T != Typ.Miejsce ? 1 : s;   // na planetach „Ostatnio dodane” jest czwarte, w folderach i na pulpicie to ich drugie
+        int Nastepny(int s) => w.T != Typ.Miejsce ? (Sort(s) + 1) % 3 : new[] { 1, Dodane, 0, 2 }[s & 3];
         bool WgUzycia { get { int j = JakTu(); return j == Galaktyka || j == Sloneczne; } }   // same układają według używania
         bool TylkoNazwa => w.T == Typ.WTle || w.T == Typ.Usuniete || ZUstawien;   // te miejsca nie mają sortowania - zawsze A–Z
-        void ZmienSort() { if (duzyTeraz) U.SortDuzo = (U.SortDuzo + 1) % 3; else U.Sort = (U.Sort + 1) % 3; w.Obrot = 0; Zapisz(); Rysuj(null, false); }
+        void ZmienSort() { if (duzyTeraz) U.SortDuzo = Nastepny(U.SortDuzo); else U.Sort = Nastepny(U.Sort); w.Obrot = 0; Zapisz(); Rysuj(null, false); }
         static string NazwaPunktu(Punkt x) => Krotka(x.R?.Nazwa ?? x.T ?? "").Split('\n')[0];
         bool WidokDuzy(int ktory) { if (w.Filtr != "" || JakTu() != ktory) return false; duzyTeraz = false; Punkty(); return duzyTeraz && (ktory != PlanetyLiter || sortTeraz == 2); }
 
@@ -96,12 +98,15 @@ namespace VelivoOrbit
         {
             var l = Pasujace(); int n = l.Count; bool az = sortTeraz == 2; double r = Math.Min(H * 0.475, W * 0.24), ls = Math.Max(24, r * 0.08), cx = W - r - ls * 1.7 - Math.Max(8, W * 0.02); var c = srodekTarczy = new Point(cx, H / 2); srSrodka = 2 * r; Tlo(0, 0, c, 2 * r);
             // lewa strona: osiem rzeczy, po które sięga się najczęściej; gdy nic o tym nie wiadomo (folder) - najnowsze
-            var ul = l.Where(x => x.R?.Ile > 0).OrderByDescending(x => x.R.Ile).ThenByDescending(x => x.R.Ostatnio).Take(8).ToList(); bool czeste = ul.Count >= 3; if (!czeste) ul = l.Where(x => x.R != null).OrderByDescending(x => x.R.Ostatnio).Take(8).ToList(); if (ZUstawien) ul = l.OrderBy(x => x.Nr).Take(8).ToList();   // ustawienia: najważniejsze są pierwsze na orbicie
-            double L = cx - r - 24, pk = Math.Min(L / 3.12, (H - 90) / 3.3), d = pk * 0.92, lx = L / 2 + 4, ty = (H - 3 * pk - 60) / 2; var tn = Kolo.T(!czeste && (ul.Count == 0 || ul[0].R == null || ul[0].R.Ostatnio.Year < 2000) ? w.Tytul : Tr(!czeste ? "Najnowsze" : Gramy(ul[0].R) ? "Najczęściej grane" : "Najczęściej używane"), Math.Max(18, H * 0.034)); NaPolu(tn, lx, ty); ty += 60;
-            for (int i = 0; i < ul.Count; i++)
+            var ul = l.Where(x => x.R?.Ile > 0).OrderByDescending(x => x.R.Ile).ThenByDescending(x => x.R.Ostatnio).Take(8).ToList(); bool czeste = ul.Count >= 3; if (!czeste) ul = l.Where(x => x.R != null).OrderByDescending(x => x.R.Ostatnio).Take(8).ToList(); if (ZUstawien) ul = l.OrderBy(x => x.Nr).Take(8).ToList();
+            // na planecie niżej: ostatnio dodane (właściciel 2026-12-26: „w grach brakuje ostatnio dodane to też ważne”); rząd albo dwa, gdy najczęstszych jest mało
+            var nowe = w.T != Typ.Miejsce ? new List<Punkt>() : l.Where(x => x.R?.Dodano.Year > 2000).OrderByDescending(x => x.R.Dodano).Take(ul.Count > 3 ? 3 : 6).ToList(); if (nowe.Count > 0) ul = ul.Take(6).ToList(); double tytul = nowe.Count > 0 ? 120 : 60;   // ustawienia: najważniejsze są pierwsze na orbicie
+            double L = cx - r - 24, pk = Math.Min(L / 3.12, (H - 30 - tytul) / 3.3), d = pk * 0.92, lx = L / 2 + 4, ty = (H - 3 * pk - tytul) / 2; var tn = Kolo.T(!czeste && (ul.Count == 0 || ul[0].R == null || ul[0].R.Ostatnio.Year < 2000) ? w.Tytul : Tr(!czeste ? "Najnowsze" : Gramy(ul[0].R) ? "Najczęściej grane" : "Najczęściej używane"), Math.Max(18, H * 0.034)); NaPolu(tn, lx, ty); ty += 60;
+            void Kule(List<Punkt> co, string klucz) { for (int i = 0; i < co.Count; i++)
             {
-                var x = ul[i]; int rz = i / 3, wRzedzie = Math.Min(3, ul.Count - rz * 3); var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Klucz = "u:" + (x.R?.Id ?? x.T), R = x.R }; k.Tresc(x.R != null ? x.R.Ikona : x.Obraz, NazwaPunktu(x), d * 0.42, Math.Max(12, d * 0.1), d * 0.8); k.Postaw(pole, new Point(lx + (i % 3 - (wRzedzie - 1) / 2.0) * pk, ty + (rz + 0.5) * pk)); Podlacz(k, () => x.A(k.Srodek)); Obwod(k); if (x.R != null) ChceIkone(x.R); gdzie[k.Klucz] = k.Srodek; if (Anim && rozwin) k.Wplyn(skad ?? c, false, i * 14);
-            }
+                var x = co[i]; int rz = i / 3, wRzedzie = Math.Min(3, co.Count - rz * 3); var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Klucz = klucz + (x.R?.Id ?? x.T), R = x.R }; k.Tresc(x.R != null ? x.R.Ikona : x.Obraz, NazwaPunktu(x), d * 0.42, Math.Max(12, d * 0.1), d * 0.8); k.Postaw(pole, new Point(lx + (i % 3 - (wRzedzie - 1) / 2.0) * pk, ty + (rz + 0.5) * pk)); Podlacz(k, () => x.A(k.Srodek)); Obwod(k); if (x.R != null) ChceIkone(x.R); gdzie[k.Klucz] = k.Srodek; if (Anim && rozwin) k.Wplyn(skad ?? c, false, i * 14);
+            } }
+            Kule(ul, "u:"); if (nowe.Count > 0) { ty += (ul.Count + 2) / 3 * pk; NaPolu(Kolo.T(Tr("Ostatnio dodane"), tn.FontSize), lx, ty + 6); ty += 60; Kule(nowe, "n:"); }
             // duża kula: dwie kolumny po kolei w dół
             double rh = Math.Max(36, Math.Min(58, r * 0.124)), kol = r * 0.73; int wierszy = Math.Max(4, (int)(r * 1.26 / rh)), strona = 2 * wierszy; w.Obrot = Math.Max(0, Math.Min(w.Obrot, n - 1)); int od = w.Obrot; var teraz = DateTime.Now; var g = new Grid(); tarczaSrodka.Child = g;
             var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, r * 0.09, 0, 0) }; var ti = Kolo.T(w.Tytul + (az ? Tr(": wszystkie A–Z") : ": " + n), Math.Max(16, r * 0.072)); gora.Children.Add(new Przewijany(ti, r)); var pt = PoleTutaj(r * 0.95); pt.Margin = new Thickness(0, 5, 0, 0); gora.Children.Add(pt); g.Children.Add(gora);

@@ -47,14 +47,9 @@ namespace VelivoOrbit
     {
         double katKuli = 0.5;   // zostaje przy każdym nowym rysunku i zmianie prędkości, więc kula nie przeskakuje
         bool KulaObraca => Anim && U.Kula > 0 && U.ObrotKuli > 0;
-        List<(string, Action)> WielkieKule()
-        {
-            var l = RuchyKuli.Select((n, i) => (Tr(n), (Action)(() => { U.RuchKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList();
-            l.Add((Tr("Wygląd: ") + Tr(KulaCentralna.Nazwy[U.Kula]), WybierzKule)); l.Add((Tr("Obrót: ") + Tr(Obroty[U.ObrotKuli]), WybierzObrot)); l.Add((Tr("Przezroczystość: ") + U.KoloWidac + " %", UstawPrzezroczystosc)); return l;
-        }
         static readonly string[] Obroty = { "wyłączony", "bardzo powoli", "spokojnie", "żywiej" };
-        void WybierzKule() => Wybierz(Tr("Wygląd okręgu"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.Kula) KulaCentralna.Zapomnij(); U.Kula = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
-        void WybierzObrot() => Wybierz(Tr("Obrót okręgu"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); else if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-2", "r-3", "r-4");
+        void WybierzKule() => Wybierz(Tr("Wygląd kuli"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.Kula) KulaCentralna.Zapomnij(); U.Kula = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
+        void WybierzObrot() => Wybierz(Tr("Obrót kuli"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; Zapisz(); Rysuj(null, false); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); else if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-2", "r-3", "r-4");
 
         // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać
         void CienNapisow()

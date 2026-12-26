@@ -473,7 +473,7 @@ namespace Velivo
             { "Pokaż więcej", "Show more" },
             { "Połóż na środku", "Put in the centre" },
             { "Połóż tu, co chcesz mieć pod ręką", "Put here what you want at hand" },
-            { "Prawy przycisk myszy: co można zrobić z rzeczą.\nKółko myszy: pokazuje więcej.\nPrzytrzymaj i przesuń: przekłada.\nEsc: wstecz.\nCtrl+Alt+Spacja: z programu na początek.", "Right mouse button: what you can do with a thing.\nMouse wheel: shows more.\nHold and move: puts it elsewhere.\nEsc: back.\nCtrl+Alt+Space: from a program to the start." },
+            { "Prawy przycisk myszy: co można zrobić z rzeczą.\nKółko myszy: pokazuje więcej.\nPrzytrzymaj i przesuń: przekłada.\nEsc: wstecz.\nKlawisz Windows: z programu na początek.", "Right mouse button: what you can do with a thing.\nMouse wheel: shows more.\nHold and move: puts it elsewhere.\nEsc: back.\nWindows key: from a program to the start." },
             { "Przełóż", "Move" },
             { "Rozumiem", "Got it" },
             { "Sprawdzam, co masz na komputerze…", "Checking what is on your computer…" },

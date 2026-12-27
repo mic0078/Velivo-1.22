@@ -15,7 +15,7 @@ namespace VelivoOrbit
     {
         public string Nazwa { get; set; } public string Kiedy { get; set; } public Uklad U { get; set; } internal string Plik;
         internal static string Folder = Path.Combine(Dziennik.Folder, "ustawienia"); internal const int Najwiecej = 12;
-        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
+        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy", "MiejscaOkien" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
         static JavaScriptSerializer Js => new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static IEnumerable<PropertyInfo> Pola => typeof(Uklad).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => !Osobne.Contains(p.Name));
 
@@ -66,6 +66,12 @@ namespace VelivoOrbit
             var l = ZapisaneUstawienia.Lista(); var teraz = l.FindIndex(z => z.Id == U.Zestaw); var m = l.Select(z => (z.Nazwa, (Action)(() => MenuZestawu(z)))).ToList(); var rys = l.Select(z => "p-konto").ToList(); m.Add((Tr("Zapisz obecne"), ZapiszZestaw)); rys.Add("o-dodaj");
             Wybierz(Tr("Moje ustawienia"), teraz, m, rys.ToArray()); if (l.Count == 0) Powiedz(Tr("Zapisz swoje ustawienia pod własną nazwą. Każdy domownik może mieć swoje"));
         }
+        // z „Pod ręką”: bez zestawu od razu pytanie o nazwę, z zestawem - gdzie zapisać
+        void ZapiszPodReka(ZapisaneUstawienia moj)
+        {
+            if (moj == null) { ZapiszZestaw(); return; }
+            Krag(Srodek(), Tr("Zapisać ustawienia?"), new List<(string, Action)> { (Tr("Zapisz: ") + moj.Nazwa, () => Zachowaj(moj)), (Tr("Pod nową nazwą"), ZapiszZestaw), (Tr("Wczytaj inne"), MojeUstawienia) }, true, "u-odnowa", "o-dodaj", "o-otworz");
+        }
         void ZapiszZestaw()
         {
             var l = ZapisaneUstawienia.Lista(); if (l.Count >= ZapisaneUstawienia.Najwiecej) { Powiedz(Tr("Zapisanych ustawień jest już 12. Najpierw usuń któreś")); return; }
@@ -76,7 +82,7 @@ namespace VelivoOrbit
         }
         void Zachowaj(ZapisaneUstawienia z, bool cicho = false)
         {
-            z.Kiedy = DateTime.Now.ToString("yyyy-MM-dd HH:mm"); z.U = ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(U)); if (!z.Zapisz()) { Powiedz(Tr("Nie udało się zapisać ustawień")); return; } U.Zestaw = z.Id; Zapisz(); if (cicho) return; Melduj(Meldunki.Gotowe, Tr("Ustawienia zapisane"), z.Nazwa); if (w.T == Typ.Dostosuj) Rysuj(null, false);
+            z.Kiedy = DateTime.Now.ToString("yyyy-MM-dd HH:mm"); z.U = ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(U)); if (!z.Zapisz()) { Powiedz(Tr("Nie udało się zapisać ustawień")); return; } U.Zestaw = z.Id; Zapisz(); if (cicho) return; Melduj(Meldunki.Gotowe, Tr("Ustawienia zapisane"), z.Nazwa); if (w.T == Typ.Dostosuj || w.T == Typ.Reka) Rysuj(null, false);
         }
         void MenuZestawu(ZapisaneUstawienia z) => Krag(Srodek(), z.Nazwa + "\n" + z.Kiedy, new List<(string, Action)>
         {

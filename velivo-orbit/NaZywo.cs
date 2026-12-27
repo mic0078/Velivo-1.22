@@ -22,7 +22,7 @@ namespace VelivoOrbit
         [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface ISesja { [PreserveSig] int GetState(out int s); void A1(); void A2(); void A3(); void A4(); void A5(); void A6(); void A7(); void A8(); void B1(); void B2(); [PreserveSig] int GetProcessId(out uint pid); }
         [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IGlos { void A(); void B(); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool t, ref Guid kto); }
+        interface IGlos { [PreserveSig] int SetMasterVolume(float v, ref Guid kto); [PreserveSig] int GetMasterVolume(out float v); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool t, ref Guid kto); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool t); }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Proces { internal uint Rozmiar, U, Id; internal IntPtr Sterta; internal uint Modul, Watki, Rodzic; internal int Waga; internal uint Flagi; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] internal string Plik; }
         [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint co, uint pid);
@@ -75,6 +75,9 @@ namespace VelivoOrbit
                 return jest;
             }
         }
+        // 0-100; -1 = program teraz nic nie gra, więc Windows nie ma czego ściszyć
+        internal static int Glosnosc(string prog) { int n = -1; foreach (var (_, g) in Sesje(prog)) if (g.GetMasterVolume(out var v) == 0) n = Math.Max(n, g.GetMute(out var m) == 0 && m ? 0 : (int)Math.Round(v * 100)); return n; }
+        internal static void Ustaw(string prog, int v) { var nikt = Guid.Empty; foreach (var (_, g) in Sesje(prog)) { g.SetMasterVolume(v / 100f, ref nikt); if (v > 0) g.SetMute(false, ref nikt); } }
         internal static bool Gra(string prog) => Sesje(prog).Any(x => x.gra);
         internal static bool Wycisz(string prog, bool tak) { var l = Sesje(prog); var nikt = Guid.Empty; bool ok = l.Count > 0; foreach (var (_, g) in l) ok &= g.SetMute(tak, ref nikt) == 0; return ok; }
     }
@@ -106,7 +109,7 @@ namespace VelivoOrbit
         // programy schowane pod Kosmosem, w których coś leci: co 3 sekundy, tylko te z dźwiękiem albo odtwarzacze
         void SzukajFilmow()
         {
-            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
+            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && !Przypiety(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var mam = new List<(IntPtr h, int[] p)>(); bool nadaje = false; try { foreach (var g in l.GroupBy(x => x.prog)) { if (!Nadaje(g.Key)) continue; if (!nadaje) { nadaje = true; Dispatcher.Invoke(() => Odslon(true)); } foreach (var x in g) if (Film(x.h, x.prog, out var p)) mam.Add((x.h, p)); } } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
@@ -117,6 +120,7 @@ namespace VelivoOrbit
         // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
         internal void NaOrbite(IntPtr h)
         {
+            if (Przypiety(h)) { Dzwiek.Graj("powrot"); Win.Zwin(h); PoZwinieciu(h); return; }
             Dzwiek.Graj("powrot"); Odslon(true); var drugi = przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (drugi == IntPtr.Zero) DoKregow(); else IdzDo(drugi); var prog = Win.Program(h);
             ThreadPool.QueueUserWorkItem(_ =>
             {

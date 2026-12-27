@@ -99,6 +99,7 @@ namespace VelivoOrbit
         // przeglądarki przestają rysować okno, którego nie widać ani kawałka: 4 punkty wystają spod programu, który stanie nad nim (przywrócone wraca dokładnie na miejsce)
         internal static void Uchyl(IntPtr h) { if (GetWindowRect(h, out var r)) SetWindowPos(h, IntPtr.Zero, r.L - 4, r.T, 0, 0, 0x1 | 0x4 | 0x10 | 0x4000); }
         internal static void Rozwin(IntPtr h) => ShowWindowAsync(h, 4);   // 4 = na swoje miejsce, bez zabierania klawiatury
+        internal static bool Istnieje(IntPtr h) => IsWindowVisible(h);   // także zwinięte; schowane przez sam program nie
         internal static bool Widoczne(IntPtr h) => IsWindowVisible(h) && !IsIconic(h);
         internal static string Tytul(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

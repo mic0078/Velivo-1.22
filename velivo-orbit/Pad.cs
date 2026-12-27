@@ -85,7 +85,7 @@ namespace VelivoOrbit
             if (litery != null) { LiteryPada(nowe, t, teraz); return; }
 
             if ((nowe & Pad.A) != 0) { var f = TuPad(this); if (f == null) SkupPada(); else NacisnijPadem(f); }
-            else if ((nowe & Pad.B) != 0) Cofnij();
+            else if ((nowe & Pad.B) != 0) { if (!Cofnij() && NrKroku(-1) >= 0) Kroczek(-1); }   // na głównym ekranie B wraca do poprzedniego okna
             else if ((nowe & Pad.X) != 0) MenuPadem(TuPad(this));
             else if ((nowe & Pad.Y) != 0) { ZamknijNakladke(); szukaj.Focus(); OtworzLitery(szukaj); }
             else if ((nowe & Pad.Menu) != 0) { if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke(); else Przejdz(Srodek()); }

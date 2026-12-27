@@ -30,6 +30,10 @@ namespace VelivoOrbit
         internal void Buduj()
         {
             Pusc(false); ZamknijGrupe(); podglad.Schowaj(); kacik?.Koniec(); lewa.Children.Clear(); prawa.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = ""; Lampki = null; lampkiCo = null;
+            // „Wróć” z ikoną tego, dokąd prowadzi, zawsze na początku (właściciel 2026-12-27)
+            UIElement Strzalka(bool lewo) => new System.Windows.Shapes.Path { Data = Geometry.Parse(lewo ? "M15,6 H1 M7,0.5 L1,6 L7,11.5" : "M0,6 H14 M8,0.5 L14,6 L8,11.5"), Stroke = Kolo.Mieta, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            wroc = Guzik("", () => o.Kroczek(-1), Tr("Wróć"), true); var ws = new StackPanel { Orientation = Orientation.Horizontal }; ws.Children.Add(Strzalka(true)); wrocI = new Image { Width = 24, Height = 24, Margin = new Thickness(9, 0, 0, 0) }; RenderOptions.SetBitmapScalingMode(wrocI, BitmapScalingMode.HighQuality); ws.Children.Add(wrocI); wrocT = Kolo.T(Tr("Wróć"), 15); wrocT.Margin = new Thickness(8, 0, 0, 0); ws.Children.Add(wrocT); wroc.Content = ws; System.Windows.Automation.AutomationProperties.SetName(wroc, Tr("Wróć")); Znacz(wroc, "wroc");
+            dalej = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Content = Strzalka(false) }; dalej.Click += (s, e) => o.Kroczek(1); System.Windows.Automation.AutomationProperties.SetName(dalej, Tr("Dalej")); lewa.Children.Add(dalej); Znacz(dalej, "dalej"); krokiJakie = null;
             kregi = Guzik(Tr("Kosmos"), o.DoKregow, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
                 if (o.Anim && !o.U.RuchStoi) kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(8) });   // pulsuje przez chwilę po wejściu do programu, dopóki ktoś raz nie wróci - nie bez końca, bo to obciąża komputer
@@ -40,9 +44,16 @@ namespace VelivoOrbit
             kacik = new Kacik(44, t => Kregi(() => o.OtworzTemat(t)), Odswiez); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); znaki = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; znakiJakie = null; var gz = new StackPanel { Orientation = Orientation.Horizontal }; gz.Children.Add(znaki); gz.Children.Add(godzina); czas.Content = gz; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             Szerokosc(szer);
         }
+        Button wroc; Image wrocI; TextBlock wrocT; Kolo dalej; string krokiJakie;
+        // rysowane tylko przy zmianie celu
+        internal void Kroki()
+        {
+            if (szer <= 0) return; var c = o.CelKroku(-1); var d = o.CelKroku(1); var jakie = c?.nazwa + "|" + (c?.ikona?.GetHashCode() ?? 0) + "|" + d?.nazwa + "|" + szer; if (jakie == krokiJakie) return; krokiJakie = jakie; wrocI.Source = c?.ikona; wrocI.Visibility = c?.ikona == null || szer < 800 ? Visibility.Collapsed : Visibility.Visible; wrocT.Visibility = szer < 1500 ? Visibility.Collapsed : Visibility.Visible; dalej.Visibility = szer < 1400 ? Visibility.Collapsed : Visibility.Visible;
+            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(c == null ? Tr("Nie ma dokąd wrócić") : Tr("Wróć do: ") + c.Value.nazwa); dalej.ToolTip = Listwa.Dymek(d == null ? Tr("Dalej nic już nie ma") : Tr("Dalej do: ") + d.Value.nazwa); stan = ""; Odswiez();
+        }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
-        double SzerSzukania => szer < 800 ? 138 : Math.Min(340, 150 + (szer - 700) * 0.15);
-        internal void Szerokosc(double w) { szer = w; if (w <= 0) return; hi.Visibility = w < 800 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = SzerSzukania; programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
+        double SzerSzukania => szer < 800 ? 84 : Math.Min(340, 150 + (szer - 700) * 0.15);
+        internal void Szerokosc(double w) { if (w == szer && stan != "") { Odswiez(); return; } szer = w; if (w <= 0) return; hi.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = SzerSzukania; programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
@@ -65,7 +76,7 @@ namespace VelivoOrbit
         }
         internal void Odswiez()
         {
-            if (szer <= 0 || rusza) return; var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; Znaki(); kacik.Odswiez(); IntPtr biezacy = P?.Biezacy ?? IntPtr.Zero;
+            if (szer <= 0 || rusza) return; Kroki(); var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; Znaki(); kacik.Odswiez(); IntPtr biezacy = P?.Biezacy ?? IntPtr.Zero;
             var l = o.OtwarteTutaj().OrderBy(x => bylo.ContainsKey(x.h) ? 0 : 1).ToList(); var kolej = bylo.Keys.Where(h => l.Any(x => x.h == h)).Concat(l.Select(x => x.h)).Distinct().ToList();   // stałe miejsca: nowe dochodzą z prawej
             // ulubione stoją zawsze pierwsze i na swoich miejscach: działające jako swoje okna, reszta czeka na kliknięcie; dalej pozostałe działające
             var ul = o.NaListwie(); var wpisy = new List<(IntPtr h, Rzecz r)>(); foreach (var r in ul) { var ok = kolej.Where(h => o.ToSamo(r, l.First(x => x.h == h).prog)).ToList(); if (ok.Count == 0) wpisy.Add((IntPtr.Zero, r)); foreach (var h in ok) wpisy.Add((h, r)); } wpisy = wpisy.Concat(kolej.Where(h => !dom || !o.NaOrbicie(h)).Select(h => (h, (Rzecz)null))).GroupBy(x => x.h != IntPtr.Zero ? x.h.ToString() : x.Item2.Id).Select(x => x.First()).ToList();
@@ -84,7 +95,7 @@ namespace VelivoOrbit
             Uloz(prawa, Rzeczy(prawa).Select(Klucz).ToList());
 
             // tyle kół, ile naprawdę zostaje miejsca; program na wierzchu jest zawsze widoczny
-            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); szukanie.Width = SzerSzukania; lewa.Measure(bez); prawa.Measure(bez); int Miesci() => Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width - 4 * (grupy.Count + 1)) / (D + 10))); int razem = luzem.Count + grupy.Count, ile = Miesci(); if (razem > ile && Lampki != null) { prawa.Children.Remove(Lampki); prawa.Measure(bez); ile = Miesci(); } if (razem > ile && szukanie.Width > 138) { szukanie.Width = 138; lewa.Measure(bez); ile = Miesci(); }   // programy są ważniejsze niż lampki i szerokie wyszukiwanie
+            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); szukanie.Width = SzerSzukania; lewa.InvalidateMeasure(); lewa.Measure(bez); prawa.Measure(bez); int Miesci() => Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width - 4 * (grupy.Count + 1)) / (D + 10))); int razem = luzem.Count + grupy.Count, ile = Miesci(); if (razem > ile && Lampki != null) { prawa.Children.Remove(Lampki); prawa.Measure(bez); ile = Miesci(); } if (razem > ile && szukanie.Width > 112) { szukanie.Width = 112; lewa.InvalidateMeasure(); lewa.Measure(bez); ile = Miesci(); }   // programy są ważniejsze niż lampki i szerokie wyszukiwanie
             if (razem > ile)
             {
                 // za ciasno: programy z końca wchodzą do „Pozostałych”, a ten na wierzchu zostaje
@@ -107,7 +118,7 @@ namespace VelivoOrbit
             Uloz(kola, Rzeczy(kola).Select(Klucz).Distinct().ToList());
             Tytuly();
         }
-        static readonly List<string> _lewe = new List<string> { "kosmos", "otwarte", "programy", "historia", "szukaj" };
+        static readonly List<string> _lewe = new List<string> { "wroc", "dalej", "kosmos", "otwarte", "programy", "historia", "szukaj" };
         internal List<WpisSterow> WszystkieWpisy { get; private set; } = new List<WpisSterow>();
         // kreska pod kulą: krótka - działa, dłuższa - jest na wierzchu, żadnej - czeka
         internal static void Kreska(Kolo k, double szer)

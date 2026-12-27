@@ -34,7 +34,7 @@ namespace VelivoOrbit
             Popup Nad(UIElement c, UIElement przy) => new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, PlacementTarget = przy, VerticalOffset = -10, Child = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), BorderBrush = Kolo.Linia, Background = Kolo.TloDymka, Padding = new Thickness(10), Child = c } };
             okienko = Nad(wyniki, linia); wyniki.Width = 480; tresc.MaxWidth = 640; tresc.Margin = new Thickness(12, 0, 12, 1); wiadomosc = Nad(tresc, linia); wiad.Tick += (s, e) => { wiad.Stop(); wiadomosc.IsOpen = false; };
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | BezKlawiatury | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab
-            linia.PreviewMouseLeftButtonDown += (s, e) => WezPole(); Deactivated += (s, e) => KoniecSzukania();
+            PreviewMouseDown += (s, e) => o.Boczny(e); linia.PreviewMouseLeftButtonDown += (s, e) => WezPole(); Deactivated += (s, e) => KoniecSzukania();
             szukaj.TextChanged += (s, e) => { oddaj.Stop(); wiadomosc.IsOpen = false; var q = szukaj.Text.Trim(); if (q == "") { okienko.IsOpen = false; return; } o.ZrobWyniki(q, wyniki, false, () => { szukaj.Text = ""; oddaj.Start(); }); okienko.IsOpen = true; };
             szukaj.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; Oddaj(); } else if (e.Key == Key.Enter && wyniki.Children.Count > 0 && okienko.IsOpen) { e.Handled = true; ((Button)wyniki.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); } };
             oddaj.Tick += (s, e) => { oddaj.Stop(); if (IsActive) Oddaj(); };   // nic nie weszło na wierzch (wynik działania, nieudane otwarcie) - klawiatura wraca do programu
@@ -54,7 +54,7 @@ namespace VelivoOrbit
         Popup meldunek;
         internal void Pokaz(Meldunek m) { var g = new Grid { Width = Meldunek.Szer + 40, Height = Meldunek.Wys + 30 }; m.VerticalAlignment = VerticalAlignment.Top; m.HorizontalAlignment = HorizontalAlignment.Center; g.ClipToBounds = true; g.Children.Add(m); meldunek = new Popup { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, HorizontalOffset = (SystemParameters.PrimaryScreenWidth - g.Width) / 2, VerticalOffset = 0, Child = g, IsOpen = true }; }
         internal void BezMeldunku() { if (meldunek == null) return; meldunek.IsOpen = false; meldunek.Child = null; meldunek = null; }
-        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez();
+        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez(); internal void Kroki() => pasek.Kroki();
         internal void Glosnosc(int v) => pasek.Glosnosc(v);
         internal void Postep(double p) => pasek.Postep(p);
 
@@ -91,11 +91,11 @@ namespace VelivoOrbit
         }
 
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
-        void Opraw()
+        internal void Opraw()
         {
             var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; }
-            if (o.PlanetyWokol && l.Count == 1) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
-            oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); }));
+            if ((o.PlanetyWokol || o.Przeciaga) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
+            oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); o.PrzypieteNadOprawa(oprawa);
             if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }

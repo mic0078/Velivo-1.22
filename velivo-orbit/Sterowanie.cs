@@ -106,7 +106,7 @@ namespace VelivoOrbit
         internal sealed class Stan { internal int Glosnosc = -1, Jasnosc = -1, WiFi = -1, Bluetooth = -1, Sen = -1; internal bool Cisza, Gotowy; internal string Wyjscie = "", Drukarka = ""; internal List<(string id, string nazwa)> Wyjscia = new List<(string, string)>(); }
 
         static readonly Dictionary<string, Action> _praca = new Dictionary<string, Action>(); static readonly List<string> _kolej = new List<string>(); static readonly AutoResetEvent _budz = new AutoResetEvent(false); static Thread _w;
-        static void Zadanie(string klucz, Action a)
+        internal static void Zadanie(string klucz, Action a)
         {
             lock (_kolej) { if (!_praca.ContainsKey(klucz)) _kolej.Add(klucz); _praca[klucz] = a; if (_w == null) { _w = new Thread(Petla) { IsBackground = true, Name = "Velivo-sterowanie" }; _w.SetApartmentState(ApartmentState.MTA); _w.Start(); } } _budz.Set();
         }

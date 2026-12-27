@@ -65,7 +65,7 @@ namespace VelivoOrbit
         {
             this.nasze = nasze; wolne = wolneOkna; this.stoi = stoi; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
             zd = (a, b, h, ob, d, e, f) => { if (ob == 0) Zmienilo(h); }; hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0);   // 3 = inne okno na wierzchu
-            czuwa.Tick += Dziennik.Pewnie(() => { Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
+            czuwa.Tick += Dziennik.Pewnie(() => { if (Teraz != IntPtr.Zero && wlasne.ContainsKey(Teraz) && proby.ContainsKey(Teraz)) Pilnuj(); Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
             potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Biezacy != IntPtr.Zero || h != IntPtr.Zero)) Pusto?.Invoke(); };
         }
         internal void Listwa(int px, double sk) { listwa = px; skala = sk; Popraw(); }
@@ -239,7 +239,7 @@ namespace VelivoOrbit
         }
 
         readonly HashSet<IntPtr> oporne = new HashSet<IntPtr>();   // uruchomione jako administrator - Windows nie pozwala ich przestawiać
-        readonly Dictionary<IntPtr, (int x, int y, int w, int wy, int ile)> proby = new Dictionary<IntPtr, (int, int, int, int, int)>();
+        readonly Dictionary<IntPtr, (int x, int y, int w, int wy, int ile, int od)> proby = new Dictionary<IntPtr, (int, int, int, int, int, int)>();
         // false = tego okna nie wolno nam ustawiać
         bool Postaw(IntPtr h)
         {
@@ -257,9 +257,9 @@ namespace VelivoOrbit
             var c = Pole(h); int x = c.L - b.L, y = c.T - b.T, w = c.W + b.L + b.R, wy = c.H + b.T + b.B; nadane[h] = (w, wy);
             if (GetWindowRect(h, out var r) && r.L == x && r.T == y && r.W == w && r.H == wy) { proby.Remove(h); return true; }
             // program, który sam ogranicza swoją wielkość, zostaje taki, jaki chce być - po kilku próbach nie szarpiemy się z nim co 2 s
-            int ile = proby.TryGetValue(h, out var t) && t.x == x && t.y == y && t.w == w && t.wy == wy ? t.ile + 1 : 1; proby[h] = (x, y, w, wy, ile);
+            int ile = proby.TryGetValue(h, out var t) && t.x == x && t.y == y && t.w == w && t.wy == wy ? t.ile + 1 : 1, od = ile > 1 ? t.od : Environment.TickCount; proby[h] = (x, y, w, wy, ile, od);
             // nie przyjął naszej wielkości (ma swoją najmniejszą albo największą): oprawa idzie za prawdziwym oknem, zamiast stać w środku niego (właściciel 2026-12-27, Narzędzie Wycinanie). Pełnego ekranu próbujemy dłużej, bo program może się jeszcze wczytywać
-            if (ile > (wlasne.ContainsKey(h) ? 1 : 5) && !WParze(h) && !IsIconic(h) && !IsZoomed(h) && r.W > 0 && (r.W != w || r.H != wy)) { var s = Przytnij(r.W - b.L - b.R, r.H - b.T - b.B); if (!wlasne.TryGetValue(h, out var s1) || s1 != s) { wlasne[h] = s; proby.Remove(h); return Postaw(h); } }
+            if (ile > 1 && unchecked(Environment.TickCount - od) > (wlasne.ContainsKey(h) ? 700 : 8000) && !IsHungAppWindow(h) && !WParze(h) && !IsIconic(h) && !IsZoomed(h) && r.W > 0 && (r.W != w || r.H != wy)) { var s = Przytnij(r.W - b.L - b.R, r.H - b.T - b.B); if (!wlasne.TryGetValue(h, out var s1) || s1 != s) { wlasne[h] = s; proby.Remove(h); return Postaw(h); } }
             if (ile > 5) return true;
             if (SetWindowPos(h, IntPtr.Zero, x, y, w, wy, BezZ | BezAktywacji | NieCzekaj) || Marshal.GetLastWin32Error() != 5) return true;
             Zapomnij(h); oporne.Add(h); Zapisz(); Nieposluszne?.Invoke(Win.Program(h)); return false;   // 5 = brak dostępu

@@ -1112,6 +1112,7 @@ namespace Velivo
             { "Dodaj ten folder", "Add this folder" },
             { "Dodaj to", "Add this" },
             { "Dodaj do ulubionych", "Add to favourites" },
+            { "Organizuj", "Organise" },
             { "Wejdź tam, gdzie to leży", "Go to where it is" },
             { "Kliknij plik, żeby go dodać, albo „Dodaj ten folder”", "Click a file to add it, or “Add this folder”" },
             { "Plik albo folder z dysku", "A file or folder from a disk" },

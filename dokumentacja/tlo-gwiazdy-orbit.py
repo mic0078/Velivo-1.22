@@ -25,7 +25,7 @@ s=np.zeros((H,W,3),'f4')
 for i in range(17):
     cx,cy,j=rng.random()*W,rng.random()*H,.9+1.7*rng.random()**2;R=70;x0,x1,y0,y1=int(max(0,cx-R)),int(min(W,cx+R)),int(max(0,cy-R)),int(min(H,cy+R));d=np.hypot(X[y0:y1,x0:x1]-cx,Y[y0:y1,x0:x1]-cy);z=np.exp(-(d/2.1)**2)*1.6+.09*np.exp(-d/5)+.010*np.exp(-d/14);s[y0:y1,x0:x1]+=(z*j)[...,None]*(kol(np.clip(rng.normal(.65,.22),0,1))*.6+.4)
 im+=s;im=1-np.exp(-im*1.25);im=np.clip(im,0,1)**(1/2.2)*1.0
-def zapisz(o,n): Image.fromarray(np.clip(o*255+rng.normal(0,.5,o.shape),0,255).astype('u1')).resize((1920,1080),Image.LANCZOS).save(sys.argv[1]+'/'+n,quality=90)
+def zapisz(o,n): Image.fromarray(np.clip(o*255+rng.normal(0,.5,o.shape),0,255).astype('u1')).resize((2880,1620),Image.LANCZOS).save(sys.argv[1]+'/'+n,quality=88)
 zapisz(im,'17.jpg')
 # jasne: to samo niebo w dzień, gwiazdy fioletowe na barwach jasnego Velivo
 t=np.clip((X/W+Y/H)/2,0,1)[...,None];tl=np.where(t<.6,np.array([221,234,251])+(np.array([236,226,250])-np.array([221,234,251]))*t/.6,np.array([236,226,250])+(np.array([220,243,232])-np.array([236,226,250]))*(t-.6)/.4)/255;l=np.clip(im.mean(-1,keepdims=True)*1.15,0,1);zapisz(tl*(1-l)+np.array([.44,.36,.80])*l,'17j.jpg')

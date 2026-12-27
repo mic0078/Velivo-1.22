@@ -285,6 +285,7 @@ namespace Velivo
             { "Jakie światło ma mieć kula?", "What light should the sphere have?" },
             { "Czasoprzestrzeń", "Spacetime" }, { "Gromada gwiazd", "Star cluster" }, { "Mgławica Oriona", "Orion Nebula" }, { "Planeta z pierścieniami", "Ringed planet" }, { "Zaćmienie", "Eclipse" }, { "Błękitna planeta", "Blue planet" },
             { "Własne zdjęcie albo film", "Your own picture or video" },
+            { "Teraz wybrane", "Selected now" },
             { "Żywa mgławica", "Living nebula" },
             { "Bardzo powoli", "Very slowly" },
             { "Powoli", "Slowly" },

@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace VelivoOrbit
 {
     // 🌌 tło do wyboru (właściciel 2026-12-23: „tapety Drogi Mlecznej i tym podobne”). Obrazy własne, wyliczone od zera (dokumentacja/tla-orbit.py).
-    // W pamięci jest tylko wybrane, w szerokości ekranu. Jasny wygląd ma własne, jasne wersje obrazów (właściciel 2026-12-24: „tła są praktycznie niewidoczne w trybie jasnym”); mgła leży już tylko na obrazie użytkownika
+    // W pamięci jest tylko wybrane, półtora raza szersze niż ekran, bo tło w ruchu jest powiększane (właściciel 2026-12-27: „podczas gdy mają animacje tracą na jakości”). Jasny wygląd ma własne, jasne wersje obrazów (właściciel 2026-12-24: „tła są praktycznie niewidoczne w trybie jasnym”); mgła leży już tylko na obrazie użytkownika
     static class TloKosmosu
     {
         internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne zdjęcie albo film", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami", "Zaćmienie", "Kometa", "Błękitna planeta", "Zaćmienie nad pierścieniami", "Złota eksplozja", "Obcy świat", "Prawdziwy kosmos", "Żywa mgławica" };
@@ -24,7 +24,7 @@ namespace VelivoOrbit
         // null = barwy Velivo
         internal static BitmapSource Zrodlo()
         {
-            if (Wybrane == 0) return null; if (obrazDla == Wybrane && (Wybrane == Wlasne || obrazJasny == Kolo.Jasny)) return obraz; if (Wybrane == Wlasne) return null; obraz = Obraz(Wybrane, (int)Math.Min(1920, SystemParameters.PrimaryScreenWidth * 1.5), Kolo.Jasny); obrazDla = Wybrane; obrazJasny = Kolo.Jasny; return obraz;
+            if (Wybrane == 0) return null; if (obrazDla == Wybrane && (Wybrane == Wlasne || obrazJasny == Kolo.Jasny)) return obraz; if (Wybrane == Wlasne) return null; obraz = Obraz(Wybrane, (int)Math.Min(2880, SystemParameters.PrimaryScreenWidth * 1.5), Kolo.Jasny); obrazDla = Wybrane; obrazJasny = Kolo.Jasny; return obraz;
         }
         // nasze obrazy mają obie wersje; obraz użytkownika jest lekko rozjaśniony albo przyciemniony, żeby napisy były czytelne
         internal static Brush Mgla()
@@ -39,10 +39,12 @@ namespace VelivoOrbit
             if (mg == null) p = new ImageBrush(o); else { var r = new Rect(0, 0, o.PixelWidth, o.PixelHeight); var g = new DrawingGroup(); g.Children.Add(new ImageDrawing(o, r)); g.Children.Add(new GeometryDrawing(mg, null, new RectangleGeometry(r))); p = new DrawingBrush(g); }
             p.Stretch = Stretch.UniformToFill; p.AlignmentY = AlignmentY.Bottom; p.Freeze(); dla = (Wybrane, Kolo.Jasny); return gotowy = p;
         }
+        // do podglądu przy wyborze, z dowolnego wątku; null = nie ma jeszcze własnego obrazu
+        internal static ImageSource Podglad(int i, int szer, bool jasny, string plik) => i != Wlasne ? Obraz(i, szer, jasny) : string.IsNullOrEmpty(plik) || !System.IO.File.Exists(plik) ? null : Okno.Zdjecie(FilmTla.ToFilm(plik) ? FilmTla.Klatka : plik, szer);
         static readonly ImageSource[] _male = new ImageSource[Nazwy.Length]; static bool maleJasne;
         internal static ImageSource Miniatura(int i)
         {
-            if (maleJasne != Kolo.Jasny) { Array.Clear(_male, 0, _male.Length); maleJasne = Kolo.Jasny; } if (_male[i] != null) return _male[i]; Brush p; if (i == 0 || i == Wlasne && obrazDla != Wlasne) { if (i == Wlasne) return Kolo.Rysunek("folder:0:foto"); p = Velivo.VelivoTlo.Tlo(); } else if (i == Wlasne) p = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill }; else { p = new ImageBrush(Obraz(i, 420, Kolo.Jasny)) { Stretch = Stretch.UniformToFill }; p.Freeze(); }
+            if (maleJasne != Kolo.Jasny) { Array.Clear(_male, 0, _male.Length); maleJasne = Kolo.Jasny; } if (_male[i] != null) return _male[i]; Brush p; if (i == 0 || i == Wlasne && obrazDla != Wlasne) { if (i == Wlasne) return Kolo.Rysunek("folder:0:foto"); p = Kolo.BarwyVelivo(); } else if (i == Wlasne) p = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill }; else { p = new ImageBrush(Obraz(i, 420, Kolo.Jasny)) { Stretch = Stretch.UniformToFill }; p.Freeze(); }
             var g = new DrawingGroup(); g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 200, 200)))); var pen = new Pen(Kolo.B(0xFFB5A6FF), 6); pen.Freeze(); g.Children.Add(new GeometryDrawing(p, pen, new EllipseGeometry(new Point(100, 100), 88, 88))); var d = new DrawingImage(g); d.Freeze(); return _male[i] = d;
         }
     }

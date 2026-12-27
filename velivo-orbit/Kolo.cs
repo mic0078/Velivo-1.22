@@ -32,7 +32,8 @@ namespace VelivoOrbit
             z["KulaPolysk"] = jasny ? G(0.33, 0.17, 0.34, (0, 0xFFFFFFFF), (0.35, 0xB3FFFFFF), (1, 0x00FFFFFF)) : G(0.33, 0.17, 0.36, (0, 0x73FFFFFF), (0.3, 0x3DDCD6FF), (1, 0x00DCD6FF));
             z["Halo"] = W(0x2EFFFFFF, 0x336D62B0); z["Wcisniete"] = W(0x665FE3C0, 0x661FA586); z["Najechane"] = W(0xFF3F3870, 0xFFE2D9FB); z["Podpis"] = W(0x70FFFFFF, 0x9023264A);
         }
-        internal static Brush Tapeta() { if (TloKosmosu.Wybrane > 0 && TloKosmosu.Pedzel() is Brush kosmos) return kosmos; if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
+        internal static Brush Tapeta() => TloKosmosu.Wybrane > 0 && TloKosmosu.Pedzel() is Brush kosmos ? kosmos : BarwyVelivo();
+        internal static Brush BarwyVelivo() { if (!Jasny) return Velivo.VelivoTlo.Tlo(); var t = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0xD3, 0xE5, 0xF7), 0), new GradientStop(Color.FromRgb(0xE6, 0xD9, 0xF5), 0.6), new GradientStop(Color.FromRgb(0xD3, 0xEF, 0xE1), 1) }, new Point(0, 0), new Point(1, 1)); t.Freeze(); return t; }
         // blask odrobinę mocniejszy, żeby było widać, że wędruje (właściciel 2026-12-24: „troszkę bardziej widoczna”)
         internal static Brush KulaBlask() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF6F2FF, 0xFFD3C7F1, 0xFFA897DA) : Sfera(0xFF978AEE, 0xFF52469A, 0xFF1E1D40, 0xFF0A0A1B);
         internal static Brush Kula() => Jasny ? Sfera(0xFFFFFFFF, 0xFFF8F5FF, 0xFFDCD2F5, 0xFFB3A4DE) : Sfera(0xFF8576DC, 0xFF4A3F8A, 0xFF1E1D40, 0xFF0B0B1E);

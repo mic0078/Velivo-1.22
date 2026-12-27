@@ -85,10 +85,10 @@ namespace VelivoOrbit
             Na(ZamknijOkno(), W - 80, 28);
 
             var f = new FotoSwiata(560, 467, 30); Na(f, 44, 94); TextBlock Podpis(double pt, bool gruby, Brush b, double y) { var t = T("", pt, gruby, b, 0); t.HorizontalAlignment = HorizontalAlignment.Center; var g = new Grid { Width = 560 }; g.Children.Add(new Przewijany(t, 560)); Na(g, 44, y); return t; } var op = Podpis(15, true, Kolo.Napis, 567); var au = Podpis(12, false, Kolo.Szary, 590); var ramki = new List<Rectangle>();
-            string widok = swiat; int pobiera = 0; void Zdjecie(int nr, bool plynnie) { pobiera++; widok = swiat; var x = sw.Zdjecia[nr]; f.Pokaz(x.plik, plynnie && Anim); op.Text = Tr(x.opis); au.Text = Tr("Zdjęcie: ") + x.autor; for (int i = 0; i < ramki.Count; i++) { ramki[i].Stroke = i == nr ? Kolo.Mieta : Kolo.Linia; ramki[i].StrokeThickness = i == nr ? 3 : 1.2; } }
+            string widok = swiat; int pobiera = 0; Action<string, string> oZdjeciu = null; void Zdjecie(int nr, bool plynnie) { pobiera++; widok = swiat; var x = sw.Zdjecia[nr]; f.Pokaz(x.plik, plynnie && Anim); op.Text = Tr(x.opis); au.Text = Tr("Zdjęcie: ") + x.autor; for (int i = 0; i < ramki.Count; i++) { ramki[i].Stroke = i == nr ? Kolo.Mieta : Kolo.Linia; ramki[i].StrokeThickness = i == nr ? 3 : 1.2; } }
             for (int i = 0; i < sw.Zdjecia.Length; i++)
             {
-                int nr = i; var m = new FotoSwiata(128, 107, 20); m.Pokaz(sw.Zdjecia[i].plik, false); var ra = new Rectangle { RadiusX = 20, RadiusY = 20 }; ramki.Add(ra); var g = new Grid { Background = Brushes.Transparent }; g.Children.Add(m); g.Children.Add(ra); var b = new Button { Template = _sam, Content = g, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = Listwa.Dymek(Tr(sw.Zdjecia[i].opis)) }; System.Windows.Automation.AutomationProperties.SetName(b, Tr(sw.Zdjecia[i].opis)); b.Click += (s, e) => Zdjecie(nr, true); b.MouseEnter += (s, e) => ra.Stroke = Kolo.Mieta; b.MouseLeave += (s, e) => { if (f.Plik != sw.Zdjecia[nr].plik) ra.Stroke = Kolo.Linia; }; b.GotKeyboardFocus += (s, e) => ra.Stroke = Kolo.Mieta; b.LostKeyboardFocus += (s, e) => { if (f.Plik != sw.Zdjecia[nr].plik) ra.Stroke = Kolo.Linia; }; Na(b, 44 + i * 144, 622);
+                int nr = i; var m = new FotoSwiata(128, 107, 20); m.Pokaz(sw.Zdjecia[i].plik, false); var ra = new Rectangle { RadiusX = 20, RadiusY = 20 }; ramki.Add(ra); var g = new Grid { Background = Brushes.Transparent }; g.Children.Add(m); g.Children.Add(ra); var b = new Button { Template = _sam, Content = g, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = Listwa.Dymek(Tr(sw.Zdjecia[i].opis)) }; System.Windows.Automation.AutomationProperties.SetName(b, Tr(sw.Zdjecia[i].opis)); b.Click += (s, e) => { Zdjecie(nr, true); oZdjeciu(Tr(sw.Zdjecia[nr].opis), Tr(Swiat.OZdjeciu[sw.Zdjecia[nr].plik])); }; b.MouseEnter += (s, e) => ra.Stroke = Kolo.Mieta; b.MouseLeave += (s, e) => { if (f.Plik != sw.Zdjecia[nr].plik) ra.Stroke = Kolo.Linia; }; b.GotKeyboardFocus += (s, e) => ra.Stroke = Kolo.Mieta; b.LostKeyboardFocus += (s, e) => { if (f.Plik != sw.Zdjecia[nr].plik) ra.Stroke = Kolo.Linia; }; Na(b, 44 + i * 144, 622);
             }
             Zdjecie(0, false); int tu = Array.IndexOf(Swiat.Kolej, swiat), ile = Swiat.Kolej.Length; string Obok(int o) => Swiat.Kolej[(tu + o + ile) % ile];
             Button G(int o) { var s = Obok(o); var b = Przycisk(o < 0 ? "‹  " + Tr(s) : Tr(s) + "  ›", 16, () => { Dzwiek.Graj("wiecej", 4); RysujSwiat(s); }, false); b.Height = 46; b.Width = 172; b.ToolTip = Listwa.Dymek(Tr(o < 0 ? "Poprzedni świat" : "Następny świat")); return b; }
@@ -117,8 +117,17 @@ namespace VelivoOrbit
             var losuj = PrzyciskZ(ZnakKostki, Tr("Losuj zdjęcie"), () => { }, false, 14.5, MietaZnak); losuj.Height = 44; losuj.HorizontalAlignment = HorizontalAlignment.Right; losuj.VerticalAlignment = VerticalAlignment.Bottom; losuj.Margin = new Thickness(0, 0, 16, 16); var naZdjeciu = new Grid { Width = 560, Height = 467 }; naZdjeciu.Children.Add(losuj); Na(naZdjeciu, 44, 94);
             void Wstaw(BazaWiedzy.Foto z, Talia<BazaWiedzy.Foto> t, string plik)
             {
-                f.Pokaz(plik, Anim, z.W?.caly ?? false, z.W?.x ?? 0, z.W?.y ?? 0); op.Text = z.Opis; au.Text = Tr("Zdjęcie: ") + z.Autor + " · " + Tr(widok) + ", " + KtoraZ(t.Nr, t.Ile, z.W != null); for (int i = 0; i < ramki.Count; i++) { bool to = sw.Zdjecia[i].plik == plik; ramki[i].Stroke = to ? Kolo.Mieta : Kolo.Linia; ramki[i].StrokeThickness = to ? 3 : 1.2; }
+                f.Pokaz(plik, Anim, z.W?.caly ?? false, z.W?.x ?? 0, z.W?.y ?? 0); op.Text = z.Opis; au.Text = Tr("Zdjęcie: ") + z.Autor + " · " + Tr(widok) + ", " + KtoraZ(t.Nr, t.Ile, z.W != null); for (int i = 0; i < ramki.Count; i++) { bool to = sw.Zdjecia[i].plik == plik; ramki[i].Stroke = to ? Kolo.Mieta : Kolo.Linia; ramki[i].StrokeThickness = to ? 3 : 1.2; } oZdjeciu(z.Opis, z.OZdjeciu);
             }
+            // po zmianie zdjęcia obok stoi opis właśnie tego zdjęcia; otwartej ciekawostki nie zabiera
+            bool zdjecie = false; oZdjeciu = (tytul, tekst) =>
+            {
+                if (mowi != null) return; var o = new StackPanel { Width = 546 }; for (double pt = 20; ; pt--)
+                {
+                    o.Children.Clear(); void A(string a, double w, bool gruby, Brush b) { var t = T(a, w, gruby, b, 0); t.LineHeight = Math.Round(w * 1.45); t.Margin = new Thickness(0, 0, 0, w * 0.6); o.Children.Add(t); } A(tytul, pt + 2, true, Kolo.Mieta); foreach (var a in tekst.Split('\n')) A(a, pt, false, Kolo.Napis); o.Measure(new Size(546, double.PositiveInfinity)); if (o.DesiredSize.Height <= 270 || pt <= 14) break;
+                }
+                opis.Visibility = Visibility.Collapsed; karta.Children.Clear(); karta.Children.Add(o); if (!zdjecie) { zdjecie = true; Przyciski(); }
+            };
             void LosujZdjecie(string s)
             {
                 widok = s; int moje = ++pobiera; stan.Text = ""; bool bez = U.Nowosci && BazaWiedzy.BrakSieci; if (bez) Napisz(); else SwiezaLista(); var t = BazaWiedzy.Zdjecia(s, bez); var z = t.Nastepna(); var p = z.Plik ?? DzienKosmosu.Gotowe(z.W); if (p != null) { Wstaw(z, t, p); return; }
@@ -127,16 +136,16 @@ namespace VelivoOrbit
             losuj.Click += (s, e) => { Dzwiek.Graj("wiecej", 4); LosujZdjecie(widok); if (losuj.Content is StackPanel p) ((TextBlock)p.Children[1]).Text = Tr("Następne zdjęcie"); System.Windows.Automation.AutomationProperties.SetName(losuj, Tr("Następne zdjęcie")); losuj.BorderBrush = Kolo.Mieta; };
             void Ciekawostka(string s, string ta = null)
             {
-                SwiezaLista(); var fa = BazaWiedzy.Czytaj(s, ta); opis.Visibility = Visibility.Collapsed; karta.Children.Clear(); karta.Children.Add(KartaCiekawostki(s, fa, 546, 272)); if (Anim) karta.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(260)));
+                SwiezaLista(); zdjecie = false; var fa = BazaWiedzy.Czytaj(s, ta); opis.Visibility = Visibility.Collapsed; karta.Children.Clear(); karta.Children.Add(KartaCiekawostki(s, fa, 546, 272)); if (Anim) karta.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(260)));
                 if (mowi == s) return; bool zmiana = (mowi == Kosmos) != (s == Kosmos) && swiat != Kosmos && (mowi ?? swiat) != s; mowi = s; Przyciski(); if (!zmiana) return;
                 // „Cały wszechświat” pokazuje od razu zdjęcie wszechświata z tych wbudowanych; powrót do planety przywraca jej własne
                 if (s == swiat) { Zdjecie(0, true); return; } pobiera++; widok = s; var x = Swiat.O[s].Zdjecia[0]; f.Pokaz(x.plik, Anim); op.Text = Tr(x.opis); au.Text = Tr("Zdjęcie: ") + x.autor; foreach (var r in ramki) { r.Stroke = Kolo.Linia; r.StrokeThickness = 1.2; }
             }
-            void Opisz() { mowi = null; karta.Children.Clear(); opis.Visibility = Visibility.Visible; if (widok != swiat) Zdjecie(0, true); Przyciski(); }
+            void Opisz() { mowi = null; zdjecie = false; karta.Children.Clear(); opis.Visibility = Visibility.Visible; if (widok != swiat) Zdjecie(0, true); Przyciski(); }
             void Przyciski()
             {
                 bool ognisko = rzad.IsKeyboardFocusWithin; rzad.Children.Clear(); bool kosmos = swiat == Kosmos; Button fo; void Klik(string s) { Dzwiek.Graj("wiecej", 4); Ciekawostka(s); }
-                if (mowi == null) { fo = P(ZnakKostki, MietaZnak, TytulCiekawostki(swiat), kosmos ? 546 : 266, () => Klik(swiat), true); if (!kosmos) P(ZnakSwiata, ZlotyZnak, Tr("Cały wszechświat"), 266, () => Klik(Kosmos), false); }
+                if (mowi == null && !zdjecie) { fo = P(ZnakKostki, MietaZnak, TytulCiekawostki(swiat), kosmos ? 546 : 266, () => Klik(swiat), true); if (!kosmos) P(ZnakSwiata, ZlotyZnak, Tr("Cały wszechświat"), 266, () => Klik(Kosmos), false); }
                 else { fo = P(ZnakKostki, MietaZnak, kosmos ? Tr("Następna ciekawostka") : Tr(OCzym[swiat]), kosmos ? 402 : 183, () => Klik(swiat), mowi == swiat); if (!kosmos) { var b = P(ZnakSwiata, ZlotyZnak, Tr("Cały wszechświat"), 205, () => Klik(Kosmos), mowi == Kosmos); if (mowi == Kosmos) fo = b; } P(ZnakOpisu, 0xFFF4F2FF, Tr("Opis"), 130, () => { Dzwiek.Graj("wiecej", 4); Opisz(); }, false); }
                 if (ognisko) fo.Focus();
             }

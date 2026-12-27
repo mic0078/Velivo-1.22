@@ -38,7 +38,7 @@ namespace VelivoOrbit
     {
         internal const string Wszechswiat = "Wszechświat";
         internal sealed class Fakt { internal string Klucz, Tekst; internal bool Siec; }
-        internal sealed class Foto { internal string Plik, Opis, Autor; internal DzienKosmosu.Wpis W; internal string Klucz => W?.id ?? Plik; }
+        internal sealed class Foto { internal string Plik, Opis, Autor, OZdjeciu; internal DzienKosmosu.Wpis W; internal string Klucz => W?.id ?? Plik; }
         static readonly Dictionary<string, Talia<Fakt>> fakty = new Dictionary<string, Talia<Fakt>>(); static readonly Dictionary<string, Talia<Foto>> zdjecia = new Dictionary<string, Talia<Foto>>(); static HashSet<string> czytane;
         internal static Func<bool> Wolno = () => true;   // „Nowości z kosmosu” wyłączone = tylko to, co wbudowane
         internal static string PlikCzytanych = Path.Combine(Dziennik.Folder, "przeczytane.txt");
@@ -63,11 +63,11 @@ namespace VelivoOrbit
         static void Przeczytana(Fakt f) { if (!czytane.Add(Znak(f))) return; try { File.WriteAllLines(PlikCzytanych, czytane); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "przeczytane"); } }
         static string Znak(Fakt f) { uint h = 2166136261; foreach (var c in f.Klucz) h = unchecked((h ^ c) * 16777619); return h.ToString("x8"); }
 
-        // tylkoGotowe = bez internetu: wbudowane i te, które już są na dysku
+        // zdjęcie bez własnego opisu nie wchodzi do losowania, żeby tekst obok nigdy nie dotyczył innego (właściciel 2026-12-27); tylkoGotowe = bez internetu: wbudowane i te, które już są na dysku
         internal static Talia<Foto> Zdjecia(string swiat, bool tylkoGotowe)
         {
-            var sw = Swiat.O[swiat]; var w = sw.Zdjecia.Select(z => new Foto { Plik = z.plik, Opis = Tr(z.opis), Autor = z.autor }).ToList(); var l = Lista;
-            if (l != null) foreach (var z in l.zdjecia.Concat(l.galeria)) if (z.swiat == swiat && (!tylkoGotowe || DzienKosmosu.Gotowe(z) != null)) w.Add(new Foto { W = z, Opis = z.T[0], Autor = z.autor });
+            var sw = Swiat.O[swiat]; var w = sw.Zdjecia.Select(z => new Foto { Plik = z.plik, Opis = Tr(z.opis), Autor = z.autor, OZdjeciu = Tr(Swiat.OZdjeciu[z.plik]) }).ToList(); var l = Lista;
+            if (l != null) foreach (var z in l.zdjecia.Concat(l.galeria)) if (z.swiat == swiat && !string.IsNullOrWhiteSpace(z.OZdjeciu) && (!tylkoGotowe || DzienKosmosu.Gotowe(z) != null)) w.Add(new Foto { W = z, Opis = z.T[0], Autor = z.autor, OZdjeciu = z.OZdjeciu });
             if (!zdjecia.TryGetValue(swiat, out var t)) zdjecia[swiat] = t = new Talia<Foto>(x => x.Klucz, x => x.W != null); return t.Ustaw(w, x => x.Plik == sw.Zdjecia[0].plik);
         }
         internal static IEnumerable<(string swiat, Fakt f)> Szukaj(Func<string, bool> pasuje) => Swiat.Kolej.SelectMany(s => Wszystkie(s).Where(f => pasuje(f.Tekst)).Select(f => (s, f)));

@@ -44,7 +44,7 @@ namespace VelivoOrbit
         void NowyRuch() { dal.Children.Clear(); ruszane.Clear(); swiatla.RemoveAll(s => s.Gdzie == pole); male.Clear(); orbity.Clear(); if (zbierze) return; zbierze = true; Dispatcher.BeginInvoke(new Action(ZbierzRuch), DispatcherPriority.DataBind); }
         void ZbierzRuch()
         {
-            RysujSzybka(); RysujRogi(); UstawOknaRogow(); CienNapisow(); zbierze = false; foreach (var k in pole.Children.OfType<Kolo>()) k.NaKarte(Anim); ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && !KulaObraca && U.Tlo != TloKosmosu.Czas && !TloRusza || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
+            RysujSzybka(); RysujRogi(); UstawOknaRogow(); CienNapisow(); zbierze = false; foreach (var k in pole.Children.OfType<Kolo>()) k.NaKarte(Anim); ruszane.Clear(); male.Clear(); foreach (var e in pole.Children.OfType<FrameworkElement>().Where(x => ReferenceEquals(x.Tag, _ozdoba)).ToList()) pole.Children.Remove(e); if (!Anim || U.RuchDuzych == BezRuchu && U.Male == 0 && U.RuchKuli == 0 && !KulaObraca && U.Tlo != TloKosmosu.Czas && !TloRusza && U.Dziura == 0 || zamyka) { ruchZ?.Stop(); return; } drogaBazy = przebyta;
             if (U.Male > 0) { for (int i = 0; i < orbity.Count; i++) { bool mala = orbity[i].Rx < H1() * 0.4; int ile = mala ? 1 : i % 2 == 0 ? 3 : 2; for (int j = 0; j < ile; j++) DodajMala(orbity[i], (i * 0.37 + j / (double)ile + (j % 2) * 0.07) % 1, i * 2 + j, i % 2 == 0 ? 1 : 1.35); } }
             if (U.RuchDuzych != BezRuchu)
             {
@@ -54,7 +54,7 @@ namespace VelivoOrbit
                     if (U.RuchDuzych == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
                 }
             }
-            if (ruchZ == null) { ruchZ = new Takt(Klatka, KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
+            if (ruchZ == null) { ruchZ = new Takt(Klatka, KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza || U.Dziura > 0) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
         }
         double H1() => Math.Min(pole.ActualHeight, pole.ActualWidth); static readonly object _ozdoba = new object();
         static readonly Brush[] _swiatla = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu }.Select(k => { var b = new SolidColorBrush(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return (Brush)b; }).ToArray();
@@ -88,7 +88,7 @@ namespace VelivoOrbit
         void Rusz(double dt)
         {
             ruchT += dt; if (KulaObraca) katKuli = (katKuli + dt / KulaCentralna.Okres[U.ObrotKuli - 1]) % 1; RuszTlo(dt); if (U.Male > 0) malaDroga += dt / _okrazenie[U.Male - 1]; foreach (var m in male) { var p = m.E.Miejsce(m.Czesc + malaDroga / m.Wolniej); m.T.X = p.X; m.T.Y = p.Y; }
-            RuszSwiatla(pole); if (ruszane.Count == 0) return;
+            RuszSwiatla(pole); KrokDziury(dt); if (ruszane.Count == 0) return;
             bool nad = pole.IsMouseOver && ruszane.Any(r => r.K.IsMouseOver) || gwiazdka?.IsMouseOver == true || oko?.IsMouseOver == true; ruchMoc += ((nad ? 0 : 1) - ruchMoc) * Math.Min(1, dt * 5);   // kula pod kursorem nie ucieka
             if (U.RuchDuzych == PowolnaOrbita) { przebyta = (przebyta + dt * ruchMoc / (_okrazenie[U.Tempo] * 8)) % 1; foreach (var r in ruszane) { var p = r.E.Miejsce(r.Czesc + przebyta - drogaBazy); r.K.Odsun(p.X - r.Baza.X, p.Y - r.Baza.Y); } }
             else if (U.RuchDuzych == Unoszenie) foreach (var r in ruszane) { r.Moc += ((r.K.IsMouseOver ? 0 : 1) - r.Moc) * Math.Min(1, dt * 5); r.K.Odsun(2.5 * Math.Cos(ruchT * 2 * Math.PI / (8 + r.Nr % 3) + r.Nr * 2.3) * r.Moc, 5 * Math.Sin(ruchT * 2 * Math.PI / (6 + r.Nr % 4) + r.Nr * 1.7) * r.Moc); }

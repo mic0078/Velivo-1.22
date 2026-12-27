@@ -21,7 +21,7 @@ namespace VelivoOrbit
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHEmptyRecycleBinW")] static extern int SHEmptyRecycleBin(IntPtr h, string dysk, int fl);
         [DllImport("shell32.dll")] static extern int SHUpdateRecycleBinIcon();
 
-        internal static bool Pelny() { var s = new Stan { Rozmiar = Marshal.SizeOf(typeof(Stan)) }; return SHQueryRecycleBin(null, ref s) == 0 && s.Ile > 0; }
+        internal static long Ile() { var s = new Stan { Rozmiar = Marshal.SizeOf(typeof(Stan)) }; return SHQueryRecycleBin(null, ref s) == 0 ? s.Ile : 0; }
         internal static List<string> Miejsca()
         {
             var l = new List<string>(); string sid = WindowsIdentity.GetCurrent().User?.Value; if (sid == null) return l; foreach (var d in DriveInfo.GetDrives()) try { if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady) { var p = Path.Combine(d.Name, "$Recycle.Bin", sid); if (Directory.Exists(p)) l.Add(p); } } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } return l;
@@ -48,7 +48,7 @@ namespace VelivoOrbit
             if (w.Folder) Directory.Move(w.Plik, cel); else File.Move(w.Plik, cel); File.Delete(w.Opis); SHUpdateRecycleBinIcon(); return cel;
         }
         internal static string UsunNaZawsze(Wpis w) { var b = Win.Usun(w.Plik, false); if (b == null) { File.Delete(w.Opis); SHUpdateRecycleBinIcon(); } return b; }
-        internal static bool Oproznij(IntPtr h) { int k = SHEmptyRecycleBin(h, null, 7); return k == 0 || !Pelny(); }   // bez pytania i okien Windows (pyta Orbit); pusty kosz zwraca błąd, a to nie błąd
+        internal static bool Oproznij(IntPtr h) { int k = SHEmptyRecycleBin(h, null, 7); return k == 0 || Ile() == 0; }   // bez pytania i okien Windows (pyta Orbit); pusty kosz zwraca błąd, a to nie błąd
         internal static string Rozmiar(long b) { double m = b / 1048576.0; return b < 1024 ? b + " B" : m < 1 ? (b / 1024.0).ToString("0") + " KB" : m < 1024 ? m.ToString(m < 10 ? "0.#" : "0") + " MB" : m < 1024 * 1024 ? (m / 1024).ToString("0.#") + " GB" : (m / 1048576).ToString("0.#") + " TB"; }
     }
 
@@ -56,15 +56,16 @@ namespace VelivoOrbit
     {
         const string KoszId = "sys:kosz:"; List<KoszWindows.Wpis> kosz; bool koszPelny, koszSprawdza; internal static Func<List<string>> MiejscaKosza = KoszWindows.Miejsca;
         string RysunekKosza => "kosz:" + U.Kosz + ":" + (koszPelny ? "1" : "0");
+        internal void OtworzKosz() => OtworzKosz(null);
         void OtworzKosz(Point? p) { kosz = null; Wejdz(new Widok { T = Typ.Kosz, Tytul = Tr("Kosz") }, p); CzytajKosz(); }
         void CzytajKosz() => ThreadPool.QueueUserWorkItem(_ =>
         {
             var l = new List<KoszWindows.Wpis>(); try { l = KoszWindows.Czytaj(MiejscaKosza()); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); }
-            Dispatcher.BeginInvoke(new Action(() => { kosz = l; StanKosza(l.Count > 0); if (w.T == Typ.Kosz) Rysuj(null, false); }));
+            Dispatcher.BeginInvoke(new Action(() => { kosz = l; StanKosza(l.Count); if (w.T == Typ.Kosz) Rysuj(null, false); }));
         });
         // ikona kosza: pusty albo pełny; sprawdzane po powrocie do Kosmosu i po każdej czynności
-        void SprawdzKosz() { if (koszSprawdza) return; koszSprawdza = true; ThreadPool.QueueUserWorkItem(_ => { bool p = false; try { p = KoszWindows.Pelny(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); } Dispatcher.BeginInvoke(new Action(() => { koszSprawdza = false; StanKosza(p); })); }); }
-        void StanKosza(bool pelny) { if (koszPelny == pelny) return; koszPelny = pelny; var r = Wszystko.FirstOrDefault(x => x.Id == "sys:kosz"); if (r != null) DajWszedzie(r, Kolo.Rysunek(RysunekKosza)); }
+        void SprawdzKosz() { if (koszSprawdza) return; koszSprawdza = true; ThreadPool.QueueUserWorkItem(_ => { long p = 0; try { p = KoszWindows.Ile(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); } Dispatcher.BeginInvoke(new Action(() => { koszSprawdza = false; StanKosza(p); })); }); }
+        void StanKosza(long ile) { koszIle = ile; if (!Anim || U.RuchStoi) DziuraStoi(); bool pelny = ile > 0; if (koszPelny == pelny) return; koszPelny = pelny; var r = Wszystko.FirstOrDefault(x => x.Id == "sys:kosz"); if (r != null) DajWszedzie(r, Kolo.Rysunek(RysunekKosza)); }
         // po zmianie wyboru w Ustawieniach
         void NoweIkony(Func<Rzecz, bool> ktore) { foreach (var r in Wszystko.Concat(droga.Concat(new[] { w }).Where(x => x.Tresc != null).SelectMany(x => x.Tresc)).Where(ktore)) r.Ikona = null; Zapisz(); Rysuj(null, false); }
 

@@ -111,13 +111,18 @@ namespace VelivoOrbit
         void WyrzucPliki(List<string> l) => ThreadPool.QueueUserWorkItem(_ =>
         {
             // pendrive i dysk sieciowy nie mają kosza - tam Windows kasuje od razu, więc pytanie mówi to wprost
-            bool kosz = true; try { var d = Path.GetPathRoot(l[0]); kosz = !d.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(d).DriveType == DriveType.Fixed; } catch (ArgumentException) { kosz = false; }
-            Dispatcher.BeginInvoke(new Action(() => Pytanie((kosz ? Tr("Przenieść do kosza: ") : Tr("Na tym dysku nie ma kosza. Usunąć na zawsze: ")) + CoTo(l) + "?", Tr(kosz ? "Do kosza" : "Usuń na zawsze"), () => { var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; var t = new Thread(() =>
+            bool kosz = MaKosz(l[0]);
+            Dispatcher.BeginInvoke(new Action(() => Pytanie((kosz ? Tr("Przenieść do kosza: ") : Tr("Na tym dysku nie ma kosza. Usunąć na zawsze: ")) + CoTo(l) + "?", Tr(kosz ? "Do kosza" : "Usuń na zawsze"), () => Wyrzuc(l, kosz))));
+        });
+        static bool MaKosz(string p) { try { var d = Path.GetPathRoot(p); return !d.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(d).DriveType == DriveType.Fixed; } catch (ArgumentException) { return false; } }
+        void Wyrzuc(List<string> l, bool kosz)
+        {
+            var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; var t = new Thread(() =>
             {
                 string b; try { b = Win.Usun(string.Join("\0", l), kosz, h); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); b = ex.Message; } var nie = b == null ? null : l.Where(Kopiowanie.Jest).ToList();
-                Dispatcher.BeginInvoke(new Action(() => { Powiedz(b ?? Tr(kosz ? "W koszu: " : "Usunięte: ") + CoTo(l)); var id = new HashSet<string>(l.Where(x => nie == null || !nie.Contains(x)).Select(x => x.ToLowerInvariant())); Wszystko.RemoveAll(x => id.Contains(x.Id)); if (w.T == Typ.Folder) w.Tresc?.RemoveAll(x => id.Contains(x.Id)); if (w.T != Typ.Zarzadca) Rysuj(null, false); PoPlikach(); }));
-            }) { IsBackground = true, Name = "Velivo-kosz" }; t.SetApartmentState(ApartmentState.STA); t.Start(); })));
-        });
+                Dispatcher.BeginInvoke(new Action(() => { if (b == null && kosz) Powiedz(Tr("W koszu: ") + CoTo(l), 7, () => CofnijKosz(l)); else Powiedz(b ?? Tr("Usunięte: ") + CoTo(l)); SprawdzKosz(); var id = new HashSet<string>(l.Where(x => nie == null || !nie.Contains(x)).Select(x => x.ToLowerInvariant())); Wszystko.RemoveAll(x => id.Contains(x.Id)); if (w.T == Typ.Folder) w.Tresc?.RemoveAll(x => id.Contains(x.Id)); if (w.T != Typ.Zarzadca) Rysuj(null, false); PoPlikach(); }));
+            }) { IsBackground = true, Name = "Velivo-kosz" }; t.SetApartmentState(ApartmentState.STA); t.Start();
+        }
         void Informacje(List<string> l)
         {
             var pyn = Pytanie(CoTo(l) + "\n" + Tr("Sprawdzam…"), Tr("Dobrze"), () => { }, true, 520, 0.04); ThreadPool.QueueUserWorkItem(_ =>

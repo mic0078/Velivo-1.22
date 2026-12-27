@@ -68,8 +68,8 @@ namespace VelivoOrbit
         internal void Cien(Action<TextBlock> a) { if (_plaskie1 && Content is Panel p) foreach (var n in Napisy(p)) a(n); }
         static System.Collections.Generic.IEnumerable<TextBlock> Napisy(Panel p) { foreach (UIElement e in p.Children) if (e is TextBlock t) yield return t; else if (e is Przewijany z) yield return z.Tekst; }
         // gotowy obraz kuli na karcie graficznej: cztery gradienty, ikona i napis liczą się raz, a w ruchu karta tylko przesuwa obrazek. Dwa razy gęstszy niż ekran, żeby litery zostały ostre. Podgląd okna i przewijany napis zmieniają się cały czas, więc ich to nie dotyczy
-        internal void NaKarte(bool tak) { tak &= H == IntPtr.Zero && _film == null && !_przewija; if (tak == CacheMode is BitmapCache) return; CacheMode = tak ? new BitmapCache(2) : null; }
-        bool _przewija;
+        internal void NaKarte(bool tak) { tak &= !ZawszeZywe && H == IntPtr.Zero && _film == null && !_przewija; if (tak == CacheMode is BitmapCache) return; CacheMode = tak ? new BitmapCache(2) : null; }
+        bool _przewija; internal bool ZawszeZywe;   // obraz zmienia się w każdej klatce, więc nie może leżeć na karcie jako gotowy
         Grid _obraz; double _io; string _podpis; readonly bool _plaskie1;
 
         internal Kolo(double d, Brush tlo, Brush obwod, double grubosc = 1)

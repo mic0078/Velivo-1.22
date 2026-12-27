@@ -117,6 +117,7 @@ namespace VelivoOrbit
         public List<string> Listwa { get; set; }   // ulubione na listwie pod programem; null = jeszcze nie ułożone (pierwszy odczyt bierze przypięte na pasku zadań)
         public string Zestaw { get; set; } = "";   // ostatnio wczytany albo zapisany zestaw własnych ustawień
         public Dictionary<string, string> SteryGrupy { get; set; }   // program w Sterach -> „!” na wierzchu, „*” pozostałe albo planeta; czego tu nie ma, układa się samo
+        public List<string> Narzedzia { get; set; }   // podstawowe narzędzia w oprawie: gotowe albo „r:” program lub plik; puste = nasze osiem
         public List<string> KolejUlubionych { get; set; } = new List<string>();   // własna kolejność ulubionych pod gwiazdką
         public List<string> KolejSterow { get; set; } = new List<string>();   // własna kolejność w Sterach
         public Dictionary<string, VelivoOrbit.Rogi.Wiedza> Rogi { get; set; } = new Dictionary<string, VelivoOrbit.Rogi.Wiedza>();   // program (plik) -> ile wolno go zaokrąglić

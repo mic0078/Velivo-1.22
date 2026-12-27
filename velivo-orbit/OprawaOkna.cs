@@ -54,29 +54,76 @@ namespace VelivoOrbit
             var l = Wszystko.Where(r => U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).OrderBy(r => r.Folder ? 0 : r.Program ? 2 : 1).ThenBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList(); var kolej = Pasek.Ulozone(l.Select(r => r.Id).Distinct().ToList(), U.KolejUlubionych);
             return l.OrderBy(r => kolej.IndexOf(r.Id)).Take(UlubionychNaj).Select(r => new WpisSterow { K = r.Id, R = r, Prog = r.Cel }).ToList();
         }
-        // „Organizuj” (właściciel 2026-12-27: „brakuje też organizuj i będzie miało oczywiście wpływ na ustawienia”): przeciągnięcie albo dwa kliknięcia zamieniają miejsca, krzyżyk wyjmuje z ulubionych. Kolejność zapisuje się od razu i wchodzi do własnych ustawień
-        internal void RysujUlubione(Canvas pl, double miejsce, Point skad, Action zamknij, Action<bool> uklada, bool teraz = false)
+        // ---------- narzędzia ----------
+        // jedna ikona w oprawie zamiast gwiazdki: u góry podstawowe narzędzia, pod nimi ulubione (właściciel 2026-12-27, makieta zatwierdzona)
+        internal static readonly string[] NarzedziaNaStart = { "kalk", "notatnik", "wycinanie", "paint", "lupa", "minutnik", "dziala", "zarzadca" }; const int NarzedziNaj = 18; const string DoNarzedzi = "narzedzia";
+        List<string> ListaNarzedzi => U.Narzedzia ?? (U.Narzedzia = NarzedziaNaStart.ToList());
+        (string nazwa, string rys, Action a) Narzedzie(string id)
         {
-            var l = Ulubione(); if (l.Count == 0) { zamknij(); return; } var s = RozmiarGrupy(l.Count, miejsce); pl.Children.Clear(); pl.Width = s.Width + 24; pl.Height = s.Height + 20; void Kosmos1(Action a) { zamknij(); if (!WidacKosmos) DoKregow(); a(); } void Jeszcze(bool t) { uklada(t); RysujUlubione(pl, miejsce, skad, zamknij, uklada, t); }
-            void Zamien(int a, int b) { var id = l.Select(x => x.K).ToList(); (id[a], id[b]) = (id[b], id[a]); Pasek.Zapamietaj(U.KolejUlubionych, id); Zapisz(); Dzwiek.Graj("odlozenie"); Jeszcze(true); }
-            Kolo wziete1 = null; var kola = new List<Kolo>(); Action<Kolo, WpisSterow> klik = !teraz ? (Action<Kolo, WpisSterow>)null : (k, x) =>
+            void Kosmos1(Action a) { if (!WidacKosmos) DoKregow(); a(); } switch (id)
             {
-                if (wziete1 == null) { wziete1 = k; k.Opacity = 0.55; Powiedz(Tr("Teraz kliknij to, z czym zamienić miejsce")); return; } if (wziete1 == k) { k.Opacity = 1; wziete1 = null; return; } Zamien(kola.IndexOf(wziete1), kola.IndexOf(k));
-            };
-            RysujGrupe(pl, 12, 6, s, miejsce, skad, "skroty", l, zamknij, a => Kosmos1(a), (Tr("Ulubione"), teraz ? new (string, Action)[] { (Tr("Gotowe"), () => Jeszcze(false)), (Tr("Dodaj"), () => Kosmos1(DodajUlubione)) } : new (string, Action)[] { (Tr("Pokaż"), () => Kosmos1(() => OtworzMiejsce("skroty"))), (Tr("Organizuj"), () => Jeszcze(true)) }), klik);
-            if (!teraz) return; kola.AddRange(pl.Children.OfType<Kolo>()); for (int i = 0; i < kola.Count; i++)
-            {
-                var k = kola[i]; var r = l[i].R; int nr = i; var x = new Kolo(24, Kolo.TloMenu, Kolo.Linia) { ToolTip = Listwa.Dymek(Tr("Wyjmij z ulubionych")) }; System.Windows.Automation.AutomationProperties.SetName(x, Tr("Wyjmij z ulubionych") + ": " + r.Nazwa);
-                x.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"), Stroke = Kolo.B(0xFFFF8F6B), StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; Panel.SetZIndex(x, 6); x.Postaw(pl, new Point(k.Srodek.X + k.D * 0.4, k.Srodek.Y - k.D * 0.36));
-                x.Click += (q, e) => { ZUlubionych(r); Jeszcze(true); };
-                Point od = new Point(); bool trzyma = false, jedzie = false; k.PreviewMouseLeftButtonDown += (q, e) => { od = e.GetPosition(pl); trzyma = true; jedzie = false; };
-                k.PreviewMouseMove += (q, e) => { if (!trzyma || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return; var d = e.GetPosition(pl) - od; if (!jedzie && d.Length < 9) return; if (!jedzie) { jedzie = true; Panel.SetZIndex(k, 10); k.CaptureMouse(); } k.Przesun(d.X, d.Y); e.Handled = true; };
-                k.LostMouseCapture += (q, e) => { if (jedzie) { jedzie = trzyma = false; Panel.SetZIndex(k, 0); k.Przesun(0, 0); } };
-                k.PreviewMouseLeftButtonUp += (q, e) =>
-                {
-                    trzyma = false; if (!jedzie) return; jedzie = false; e.Handled = true; k.ReleaseMouseCapture(); var c = k.Srodek + (e.GetPosition(pl) - od); int b = Enumerable.Range(0, kola.Count).OrderBy(n => (kola[n].Srodek - c).Length).First(); if (b != nr && (kola[b].Srodek - c).Length < WpisW) Zamien(nr, b); else { Panel.SetZIndex(k, 0); k.Przesun(0, 0); }
-                };
+                case "kalk": return (Tr("Kalkulator"), "n-kalk", () => Puszczaj("calc.exe", Tr("Kalkulator"), false));
+                case "notatnik": return (Tr("Notatnik"), "n-notatnik", () => Puszczaj("notepad.exe", Tr("Notatnik"), false));
+                case "wycinanie": return (Tr("Wycinanie"), "n-wycinanie", () => Puszczaj("ms-screenclip:", Tr("Wycinanie"), false));
+                case "paint": return ("Paint", "n-paint", () => Puszczaj("mspaint.exe", "Paint", false));
+                case "lupa": return (Tr("Lupa"), "o-lupa", () => Puszczaj("magnify.exe", Tr("Lupa"), false));
+                case "minutnik": return (Tr("Minutnik"), "z-minutnik", () => Kosmos1(() => Zegar(ZMinutnik)));
+                case "dziala": return (Tr("Co działa"), "n-dziala", () => Puszczaj("taskmgr.exe", Tr("Co działa"), false));
+                case "zarzadca": return (Tr("Pliki"), "zarzadca", () => Kosmos1(() => OtworzZarzadce()));
             }
+            return (null, null, null);
+        }
+        // program odinstalowany albo plik usunięty: nie pokazuje się, ale wraca razem z nimi
+        internal List<WpisSterow> Narzedzia()
+        {
+            var l = new List<WpisSterow>(); foreach (var id in ListaNarzedzi) { var (n, rys, a) = Narzedzie(id); if (n != null) l.Add(new WpisSterow { K = id, Nazwa = n, Obraz = Kolo.Rysunek(rys), A = a }); else if (id.StartsWith("r:", StringComparison.Ordinal) && Wszystko.FirstOrDefault(r => r.Id == id.Substring(2)) is Rzecz z) l.Add(new WpisSterow { K = id, R = z, Prog = z.Cel }); } return l;
+        }
+        void DoNarzedziowni(string id)
+        {
+            if (ListaNarzedzi.Contains(id)) return; if (ListaNarzedzi.Count >= NarzedziNaj) { Powiedz(Tr("Narzędzi jest już dużo. Najpierw wyjmij któreś")); return; } ListaNarzedzi.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); Powiedz(Tr("Dodane do narzędzi: ") + NazwaWpisu(Narzedzia().Last()));
+        }
+        void DodajNarzedzie()
+        {
+            var brak = NarzedziaNaStart.Where(id => !ListaNarzedzi.Contains(id)).ToList(); var m = brak.Select(id => (Narzedzie(id).nazwa, (Action)(() => DoNarzedziowni(id)))).ToList(); m.Add((Tr("Program"), () => DodajDo(DoNarzedzi))); m.Add((Tr("Plik albo folder"), () => ZDysku(DoNarzedzi)));
+            Krag(Srodek(), Tr("Co dodać?"), m, true, brak.Select(id => Narzedzie(id).rys).Concat(new[] { "programy", "pliki" }).ToArray());
+        }
+
+        // ---------- okienko ----------
+        // „Organizuj” (właściciel 2026-12-27: „brakuje też organizuj i będzie miało oczywiście wpływ na ustawienia”): przeciągnięcie albo dwa kliknięcia zamieniają miejsca, krzyżyk wyjmuje. Kolejność zapisuje się od razu i wchodzi do własnych ustawień
+        static int KolumnyOkienka(int narz, int ulub, double miejsce) => Math.Min(Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)), Math.Max(6, Math.Max(Math.Min(8, narz), Kolumny(Math.Max(1, ulub), miejsce))));
+        internal double SzerokoscOkienka(double miejsce) => NazwaW + KolumnyOkienka(Narzedzia().Count, Ulubione().Count, miejsce) * WpisW + 44 + 24;
+        internal void RysujNarzedzia(Canvas pl, double miejsce, Point skad, Action zamknij, Action<bool> uklada, string teraz = null)
+        {
+            var narz = Narzedzia(); var ulub = Ulubione(); int kol = KolumnyOkienka(narz.Count, ulub.Count, miejsce); Size Sz(int ile) => new Size(NazwaW + kol * WpisW + 44, Math.Max(1, Math.Ceiling(ile / (double)kol)) * WpisH + 18); Size s1 = Sz(narz.Count), s2 = Sz(ulub.Count);
+            pl.Children.Clear(); pl.Width = s1.Width + 24; pl.Height = s1.Height + s2.Height + 20; var kap = Kapsula(new Size(s1.Width, s1.Height + s2.Height)); Canvas.SetLeft(kap, 12); Canvas.SetTop(kap, 6); pl.Children.Add(kap);
+            var kreska = new System.Windows.Shapes.Rectangle { Width = s1.Width - 80, Height = 1, Fill = Kolo.Linia, IsHitTestVisible = false }; Canvas.SetLeft(kreska, 52); Canvas.SetTop(kreska, 6 + s1.Height); pl.Children.Add(kreska);
+            void Kosmos1(Action a) { zamknij(); if (!WidacKosmos) DoKregow(); a(); } void Tryb(string t) { uklada(t != null); RysujNarzedzia(pl, miejsce, skad, zamknij, uklada, t); }
+            void Sekcja(string id, string tytul, double y, Size s, List<WpisSterow> l, Action<List<string>> kolej, Action<WpisSterow> wyjmij, string krzyzyk, Action dodaj, params (string, Action)[] zwykle)
+            {
+                bool org = teraz == id; Kolo wziete1 = null; var kola = new List<Kolo>(); void Zamien(int a, int b) { var k = l.Select(x => x.K).ToList(); (k[a], k[b]) = (k[b], k[a]); kolej(k); Zapisz(); Dzwiek.Graj("odlozenie"); Tryb(id); }
+                Action<Kolo, WpisSterow> klik = !org ? (Action<Kolo, WpisSterow>)null : (k, x) =>
+                {
+                    if (wziete1 == null) { wziete1 = k; k.Opacity = 0.55; Powiedz(Tr("Teraz kliknij to, z czym zamienić miejsce")); return; } if (wziete1 == k) { k.Opacity = 1; wziete1 = null; return; } Zamien(kola.IndexOf(wziete1), kola.IndexOf(k));
+                };
+                int byly = pl.Children.OfType<Kolo>().Count(); RysujGrupe(pl, 12, y, s, miejsce, skad, id, l, zamknij, Kosmos1, (tytul, org ? new (string, Action)[] { (Tr("Gotowe"), () => Tryb(null)), (Tr("Dodaj"), () => Kosmos1(dodaj)) } : zwykle.Concat(new (string, Action)[] { (Tr("Organizuj"), () => Tryb(id)) }).ToArray()), klik, kol);
+                if (org) { kola.AddRange(pl.Children.OfType<Kolo>().Skip(byly)); for (int i = 0; i < kola.Count; i++) { int nr = i; Uklada(pl, kola, nr, krzyzyk + ": " + NazwaWpisu(l[nr]), () => { wyjmij(l[nr]); Tryb(id); }, Zamien); } }
+            }
+            Sekcja(DoNarzedzi, Tr("Narzędzia"), 6, s1, narz, k => { var reszta = ListaNarzedzi.Where(x => !k.Contains(x)).ToList(); U.Narzedzia = k.Concat(reszta).ToList(); }, x => { ListaNarzedzi.Remove(x.K); Zapisz(); Dzwiek.Graj("odlozenie"); Powiedz(Tr("Wyjęte z narzędzi: ") + NazwaWpisu(x)); }, Tr("Wyjmij z narzędzi"), DodajNarzedzie);
+            Sekcja("ulubione", Tr("Ulubione"), 6 + s1.Height, s2, ulub, k => Pasek.Zapamietaj(U.KolejUlubionych, k), x => ZUlubionych(x.R), Tr("Wyjmij z ulubionych"), DodajUlubione, (Tr("Pokaż"), () => Kosmos1(() => OtworzMiejsce("skroty"))));
+            if (ulub.Count > 0) return; var pusto = Kolo.T(Tr("Nie masz jeszcze ulubionych. Prawy przycisk na pliku albo folderze i „Dodaj do ulubionych”"), 14, FontWeights.Normal, Kolo.Szary); pusto.Width = Math.Min(460, s2.Width - NazwaW - 70); Canvas.SetLeft(pusto, 12 + 20 + NazwaW + 20); Canvas.SetTop(pusto, 6 + s1.Height + 38); pl.Children.Add(pusto);
+        }
+        // krzyżyk i przeciąganie jednego kółka
+        void Uklada(Canvas pl, List<Kolo> kola, int nr, string opis, Action wyjmij, Action<int, int> zamien)
+        {
+            var k = kola[nr]; var x = new Kolo(24, Kolo.TloMenu, Kolo.Linia) { ToolTip = Listwa.Dymek(opis) }; System.Windows.Automation.AutomationProperties.SetName(x, opis);
+            x.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"), Stroke = Kolo.B(0xFFFF8F6B), StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; Panel.SetZIndex(x, 6); x.Postaw(pl, new Point(k.Srodek.X + k.D * 0.4, k.Srodek.Y - k.D * 0.36)); x.Click += (q, e) => wyjmij();
+            Point od = new Point(); bool trzyma = false, jedzie = false; k.PreviewMouseLeftButtonDown += (q, e) => { od = e.GetPosition(pl); trzyma = true; jedzie = false; };
+            k.PreviewMouseMove += (q, e) => { if (!trzyma || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return; var d = e.GetPosition(pl) - od; if (!jedzie && d.Length < 9) return; if (!jedzie) { jedzie = true; Panel.SetZIndex(k, 10); k.CaptureMouse(); } k.Przesun(d.X, d.Y); e.Handled = true; };
+            k.LostMouseCapture += (q, e) => { if (jedzie) { jedzie = trzyma = false; Panel.SetZIndex(k, 0); k.Przesun(0, 0); } };
+            k.PreviewMouseLeftButtonUp += (q, e) =>
+            {
+                trzyma = false; if (!jedzie) return; jedzie = false; e.Handled = true; k.ReleaseMouseCapture(); var c = k.Srodek + (e.GetPosition(pl) - od); int b = Enumerable.Range(0, kola.Count).OrderBy(n => (kola[n].Srodek - c).Length).First(); if (b != nr && (kola[b].Srodek - c).Length < WpisW) zamien(nr, b); else { Panel.SetZIndex(k, 0); k.Przesun(0, 0); }
+            };
         }
         void ZUlubionych(Rzecz r)
         {

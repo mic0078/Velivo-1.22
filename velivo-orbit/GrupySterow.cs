@@ -10,7 +10,7 @@ using static Velivo.Jezyk;
 namespace VelivoOrbit
 {
     // program w Sterach: działające okno albo ulubiony, który czeka na kliknięcie
-    sealed class WpisSterow { internal string K; internal IntPtr H; internal Rzecz R; internal string Prog; internal bool Teraz; }
+    sealed class WpisSterow { internal string K; internal IntPtr H; internal Rzecz R; internal string Prog; internal bool Teraz; internal string Nazwa; internal ImageSource Obraz; internal Action A; }
 
     // 🗂 porządek w Sterach (właściciel 2026-12-27, wybrana propozycja „Ulubione i grupy”, „z możliwością ręcznego wrzucenia do grupy”): kilka ulubionych stoi na wierzchu, reszta jest w grupach według planet. Kliknięta grupa rozwija łuk nad Sterami.
     // Wybór użytkownika jest ważniejszy niż planeta; jedyny program z planety nie dostaje własnej grupy, tylko trafia do „Pozostałych”
@@ -32,7 +32,7 @@ namespace VelivoOrbit
         }
         internal string NazwaGrupy(string m) => m == Pozostale ? Tr("Pozostałe") : m == NaWierzchu ? Tr("Na wierzchu") : U.Nazwa(m);
         internal ImageSource ObrazGrupy(string m) { var r = m == Pozostale ? "o-wiecej" : m == NaWierzchu ? "o-listwa" : RysunekDla(m); return r == "" ? null : Kolo.Rysunek(r); }
-        internal string NazwaWpisu(WpisSterow x) => x.R != null ? Krotka(x.R.Nazwa).Split('\n')[0] : RzeczProgramu(x.Prog) is Rzecz r ? Krotka(r.Nazwa).Split('\n')[0] : System.IO.Path.GetFileNameWithoutExtension(x.Prog);
+        internal string NazwaWpisu(WpisSterow x) => x.Nazwa ?? (x.R != null ? Krotka(x.R.Nazwa).Split('\n')[0] : RzeczProgramu(x.Prog) is Rzecz r ? Krotka(r.Nazwa).Split('\n')[0] : System.IO.Path.GetFileNameWithoutExtension(x.Prog));
 
         internal void DoGrupy(string klucz, string nazwa, string m)
         {
@@ -72,16 +72,16 @@ namespace VelivoOrbit
             g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
         }
         // x, y = lewy górny róg kapsuły na płótnie; skad = środek grupy, z której wypływają programy
-        internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie, (string nazwa, (string t, Action a)[] guziki)? inna = null, Action<Kolo, WpisSterow> klik = null)
+        internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie, (string nazwa, (string t, Action a)[] guziki)? inna = null, Action<Kolo, WpisSterow> klik = null, int kolumn = 0)
         {
-            var kap = Kapsula(s); Canvas.SetLeft(kap, x0); Canvas.SetTop(kap, y0); pl.Children.Add(kap); int kol = Kolumny(l.Count, miejsce);
+            var kap = kolumn > 0 ? new Grid { Width = NazwaW + 20, Height = s.Height } : Kapsula(s); Canvas.SetLeft(kap, x0); Canvas.SetTop(kap, y0); pl.Children.Add(kap); int kol = kolumn > 0 ? kolumn : Kolumny(l.Count, miejsce);
             var na = Kolo.T(inna?.nazwa ?? NazwaGrupy(m), 17); na.MaxWidth = NazwaW - 14; na.TextWrapping = TextWrapping.NoWrap; na.TextTrimming = TextTrimming.CharacterEllipsis; var guziki = inna?.guziki ?? new (string t, Action a)[] { (Tr("Ułóż"), () => { zamknij(); wKosmosie(() => UlozGrupe(m, l)); }) };
             var sp = new StackPanel { Width = NazwaW, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(20, 0, 0, 0) }; sp.Children.Add(na); foreach (var (gt, ga) in guziki) { var ul = Przycisk(gt, 14, ga, false); ul.Height = 34; ul.HorizontalAlignment = HorizontalAlignment.Center; ul.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(ul); } kap.Children.Add(sp);
             for (int i = 0; i < l.Count; i++)
             {
-                var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kol - wRzedzie) * WpisW / 2 + (i % kol + 0.5) * WpisW, y0 + 9 + rz * WpisH + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
-                var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
-                k.Click += (s, e) => { if (klik != null) { klik(k, x); return; } zamknij(); if (x.H != IntPtr.Zero) IdzDo(x.H); else if (x.R.Folder || x.R.Id.StartsWith("sys:", StringComparison.Ordinal)) wKosmosie(() => Otworz(x.R, Srodek())); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
+                var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kolumn > 0 ? 0 : (kol - wRzedzie) * WpisW / 2) + (i % kol + 0.5) * WpisW, y0 + 9 + rz * WpisH + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
+                var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.Obraz ?? x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R != null && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
+                k.Click += (s, e) => { if (klik != null) { klik(k, x); return; } zamknij(); if (x.A != null) x.A(); else if (x.H != IntPtr.Zero) IdzDo(x.H); else if (x.R.Folder || x.R.Id.StartsWith("sys:", StringComparison.Ordinal)) wKosmosie(() => Otworz(x.R, Srodek())); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (x.A != null) return; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
                 k.Postaw(pl, p); if (Anim && klik == null) k.Wplyn(skad, false, i * 14); if (i == 0) k.Focus();
                 var t = Kolo.T(nazwa, 13); t.MaxWidth = 92; t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 7); pl.Children.Add(t);
             }

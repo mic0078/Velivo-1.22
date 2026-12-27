@@ -77,7 +77,7 @@ namespace VelivoOrbit
                 Prawy(G(Tr("Zwiń na orbitę"), ZnakZwin(), () => o.NaOrbite(uch))); Lewy(PrzyciskGlosu(uch, Z));
                 bool mini = r.Width < 420; if (!mini) Lewy(Z(Tr("Zdjęcie okna"), "M4.5,8 H8 L9.6,5.5 H14.4 L16,8 H19.5 A1.5,1.5 0 0 1 21,9.5 V17 A1.5,1.5 0 0 1 19.5,18.5 H4.5 A1.5,1.5 0 0 1 3,17 V9.5 A1.5,1.5 0 0 1 4.5,8 Z M15.2,13 A3.2,3.2 0 1 1 8.8,13 A3.2,3.2 0 1 1 15.2,13", 0.6, () => o.ZdjecieOkna(uch, x.P)));
                 if ((!mini || x.Przypiete) && o.P.Ustawialne(uch) && !o.P.WParze(uch)) { var pi = Z(Tr(x.Przypiete ? "Odepnij: okno nie będzie już zawsze na wierzchu" : "Przypnij: okno zostanie zawsze na wierzchu"), "M8.5,4 H15.5 M10,4 V10 L7,13.5 H17 L14,10 V4 M12,13.5 V20.5", 0.6, () => o.Przypnij(uch)); if (x.Przypiete) { pi.BorderBrush = Kolo.Mieta; pi.Tag = 3.0; } Lewy(pi); }
-                if (r.Width >= 480) Lewy(PrzyciskUlubionych(uch, r.X)); if (x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
+                if (r.Width >= 480) Lewy(PrzyciskNarzedzi(uch, r.X)); if (x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
                 // w róg Kosmosu: mały ekran z oknem w rogu
                 var ek = new Grid { Width = 17, Height = 14 }; ek.Children.Add(new Rectangle { RadiusX = 3, RadiusY = 3, Stroke = Kolo.Napis, StrokeThickness = 2 }); ek.Children.Add(new Rectangle { Width = 6.5, Height = 5, RadiusX = 1.2, RadiusY = 1.2, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 3, 3) });
                 double px = r.Right, py = r.Y + 10; var ro = G(Tr("Małe okno w rogu"), ek, () => WyborRogu(uch, px, py)); ro.ToolTip = Listwa.Dymek(Tr("Małe okno w rogu Kosmosu")); Prawy(ro);
@@ -140,16 +140,15 @@ namespace VelivoOrbit
             okienko = new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute, HorizontalOffset = lewy, VerticalOffset = poleT / skalaO + Srodek(k).Y + k.D / 2 + 2, Child = t, IsOpen = true };
         }
 
-        // ---------- ulubione foldery i pliki ----------
-        IntPtr ulubH;
-        Kolo PrzyciskUlubionych(IntPtr h, double lewy)
+        // ---------- narzędzia i ulubione ----------
+        IntPtr ulubH; const string Skrzynka = "M4,9 H20 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 Z M9,9 V6 A1,1 0 0 1 10,5 H14 A1,1 0 0 1 15,6 V9 M4,13.5 H10 M14,13.5 H20 M10,12 H14 V15 H10 Z";
+        Kolo PrzyciskNarzedzi(IntPtr h, double lewy)
         {
-            var k = new Kolo(34, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz(PanelWindows.Gwiazda, 0xFFFFD36B), Tr("Ulubione"), 21); k.ToolTip = Listwa.Dymek(Tr("Ulubione foldery i pliki"));
+            var k = new Kolo(34, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz(Skrzynka, 0xFFFFD36B), Tr("Narzędzia i ulubione"), 21); k.ToolTip = Listwa.Dymek(Tr("Narzędzia i ulubione"));
             k.Click += (s, e) =>
             {
-                if (ulubH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); var l = o.Ulubione(); if (l.Count == 0) { o.Powiedz(Tr("Nie masz jeszcze ulubionych. Prawy przycisk na pliku albo folderze i „Dodaj do ulubionych”")); return; }
-                var ek = o.P.Ekran(); double W = ek.W / skalaO; var pl = new Canvas { Width = Okno.RozmiarGrupy(l.Count, W - 24).Width + 24 }; bool uklada = false; double x = Math.Max(ek.L / skalaO, Math.Min(ek.L / skalaO + W - pl.Width, poleL / skalaO + lewy - 12)); ulubH = h; Dzwiek.Graj("menu");
-                o.RysujUlubione(pl, W - 24, new Point(poleL / skalaO + Srodek(k).X - x, 0), ZamknijOkienko, t => uklada = t); Okienko(pl, x, k, () => uklada);
+                if (ulubH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); var ek = o.P.Ekran(); double W = ek.W / skalaO; var pl = new Canvas(); bool uklada = false; double x = Math.Max(ek.L / skalaO, Math.Min(ek.L / skalaO + W - o.SzerokoscOkienka(W - 24), poleL / skalaO + lewy - 12)); ulubH = h; Dzwiek.Graj("menu");
+                o.RysujNarzedzia(pl, W - 24, new Point(poleL / skalaO + Srodek(k).X - x, 0), ZamknijOkienko, t => uklada = t); Okienko(pl, x, k, () => uklada);
             };
             return k;
         }

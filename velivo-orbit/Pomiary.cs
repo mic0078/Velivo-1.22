@@ -14,7 +14,7 @@ namespace VelivoOrbit
         internal const int Procesor = 1, Pamiec = 2, Grafika = 4, Siec = 8, Dzwiek = 16, Bateria = 32, Dyski = 64, Nasza = 128;   // Nasza: ile karty graficznej bierze sam Orbit, co 2 s
         // -1 = nie wiadomo albo ten komputer tego nie ma
         internal static volatile float Cpu = -1, Ram = -1, Gpu = -1, Bat = -1, Pobiera, Wysyla, Glosno; internal static volatile bool Laduje; internal static volatile float GpuNasz = -1; internal static volatile int GpuNr;
-        internal sealed class Dysk { internal string L; internal long R = -1, W; internal volatile int Odczyt = Environment.TickCount - 60000, Zapis = Environment.TickCount - 60000; }   // kiedy ostatnio coś było czytane i zapisywane
+        internal sealed class Dysk { internal string L; internal long R = -1, W, R0, W0; internal int Od; internal volatile float CzytaMB, PiszeMB; internal volatile int Odczyt = Environment.TickCount - 60000, Zapis = Environment.TickCount - 60000; }   // kiedy ostatnio coś było czytane i zapisywane
         internal static volatile Dysk[] Lista = LitereDyskow().Select(l => new Dysk { L = l }).ToArray();
         internal static readonly bool JestBateria = CzytajBaterie();
 
@@ -89,7 +89,7 @@ namespace VelivoOrbit
             using (var h = CreateFile(@"\\.\" + d.L + ":", 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
             {
                 if (h.IsInvalid || !DeviceIoControl(h, 0x70020, IntPtr.Zero, 0, out var l, (uint)Marshal.SizeOf(typeof(DyskLicznik)), out _, IntPtr.Zero)) return;
-                if (d.R >= 0) { if (l.Czytane > d.R) d.Odczyt = Environment.TickCount; if (l.Pisane > d.W) d.Zapis = Environment.TickCount; } d.R = l.Czytane; d.W = l.Pisane;
+                if (d.R >= 0) { if (l.Czytane > d.R) d.Odczyt = Environment.TickCount; if (l.Pisane > d.W) d.Zapis = Environment.TickCount; } bool nowy = d.R < 0; d.R = l.Czytane; d.W = l.Pisane; int t = Environment.TickCount; double s = unchecked(t - d.Od) / 1000.0; if (nowy) { d.Od = t; d.R0 = d.R; d.W0 = d.W; d.CzytaMB = d.PiszeMB = 0; } else if (s >= 0.5) { d.CzytaMB = (float)Math.Max(0, (d.R - d.R0) / s / 1e6); d.PiszeMB = (float)Math.Max(0, (d.W - d.W0) / s / 1e6); d.Od = t; d.R0 = d.R; d.W0 = d.W; }
             }
         }
         static List<string> LitereDyskow() { try { return DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed || x.DriveType == DriveType.Removable).Select(x => x.Name.Substring(0, 1)).ToList(); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return new List<string>(); } }

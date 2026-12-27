@@ -86,17 +86,17 @@ namespace VelivoOrbit
         }
 
         // ---------- życie ----------
-        int Potrzebne() { int c = 0; foreach (var x in wskazniki) c |= x.Id == "cpu" ? Pomiary.Procesor : x.Id == "ram" ? Pomiary.Pamiec : x.Id == "gpu" ? Pomiary.Grafika : x.Id == "bat" ? Pomiary.Bateria : x.Id == "siec" ? Pomiary.Siec : x.Id == "dzwiek" ? Pomiary.Dzwiek : Pomiary.Dyski; return c; }
+        int Potrzebne() { int c = WidacMostek ? PomiaryMostka : 0; foreach (var x in wskazniki) c |= x.Id == "cpu" ? Pomiary.Procesor : x.Id == "ram" ? Pomiary.Pamiec : x.Id == "gpu" ? Pomiary.Grafika : x.Id == "bat" ? Pomiary.Bateria : x.Id == "siec" ? Pomiary.Siec : x.Id == "dzwiek" ? Pomiary.Dzwiek : Pomiary.Dyski; return c; }
         // wołane też co sekundę z zegara: po powrocie z programu kokpit rusza sam
         internal void RuszKokpit()
         {
-            bool jest = WidacKokpit; int lampki = 0; foreach (var x in WidoczneLampki()) lampki |= x.Co; RuszLampki(lampki != 0); if (!jest) kokpitZ?.Stop(); DostrojTempo(); Pomiary.Start((jest ? Potrzebne() : 0) | lampki | (WspolnyTakt || jest && !KokpitStoi ? Pomiary.Nasza : 0)); if (!jest) return; if (kokpitZ == null) { kokpitZ = new Takt(OdstepKlatek, () => { if (!WidacKokpit) { RuszKokpit(); return; } if (WspolnyTakt && !KokpitStoi) return; double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(() => { RysujKokpit(); PokazLampki(); })); }
+            bool jest = WidacKokpit || WidacMostek; int lampki = 0; foreach (var x in WidoczneLampki()) lampki |= x.Co; RuszLampki(lampki != 0); if (!jest) kokpitZ?.Stop(); DostrojTempo(); Pomiary.Start((jest ? Potrzebne() : 0) | lampki | (WspolnyTakt || jest && !KokpitStoi ? Pomiary.Nasza : 0)); if (!jest) return; if (kokpitZ == null) { kokpitZ = new Takt(OdstepKlatek, () => { if (!WidacKokpit && !WidacMostek) { RuszKokpit(); return; } if (WspolnyTakt && !KokpitStoi) return; double t = kokpitCzas.Elapsed.TotalSeconds; KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; }); Pomiary.InneDyski += () => Dispatcher.BeginInvoke(new Action(() => { RysujKokpit(); PokazLampki(); })); }
             kokpitZ.Co = KokpitStoi ? 1000 : OdstepKlatek; if (!kokpitZ.IsEnabled) { kokpitPoprz = kokpitCzas.Elapsed.TotalSeconds; kokpitZ.Start(); }
         }
         // w takcie Kosmosu: ta sama klatka rusza planety, kokpit i lampki
         void KokpitZRuchem()
         {
-            double t = kokpitCzas.Elapsed.TotalSeconds; if (kokpitZ != null && kokpitZ.IsEnabled && !KokpitStoi && WidacKokpit && (!BezKarty || t - kokpitPoprz > 0.05)) { KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; }
+            double t = kokpitCzas.Elapsed.TotalSeconds; if (kokpitZ != null && kokpitZ.IsEnabled && !KokpitStoi && (WidacKokpit || WidacMostek) && (!BezKarty || t - kokpitPoprz > 0.05)) { KrokKokpitu(Math.Min(0.5, t - kokpitPoprz)); kokpitPoprz = t; }
             if (lampkiZ != null && lampkiZ.IsEnabled && !KokpitStoi && t - lampkiPoprz > 0.08) KrokLampek();
         }
         bool WidacKokpit => wskazniki.Count + boki.Count > 0 && kokpitTu && WidacKosmos && !zamyka && !naPulpicieW;
@@ -104,7 +104,7 @@ namespace VelivoOrbit
         // Windows rysuje bez karty graficznej (stary komputer, zdalny pulpit): połowa klatek, bo wtedy każda obciąża procesor
         static bool BezKarty => RenderCapability.Tier >> 16 == 0 || RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
         bool KokpitStoi => U.KokpitBezRuchu;
-        void KrokKokpitu(double dt) { double t = kokpitCzas.Elapsed.TotalSeconds; if (KokpitStoi) dt = 0; foreach (var x in wskazniki) x.Krok(t, dt); foreach (var x in boki) x.Krok(t, KokpitStoi); }
+        void KrokKokpitu(double dt) { double t = kokpitCzas.Elapsed.TotalSeconds; if (KokpitStoi) dt = 0; foreach (var x in wskazniki) x.Krok(t, dt); foreach (var x in boki) x.Krok(t, KokpitStoi); KrokMostka(t, dt); }
 
         // ---------- przestawianie i wielkość ----------
         // za środek przestawiasz, za brzeg zmieniasz wielkość; samo kliknięcie otwiera menu z tym samym

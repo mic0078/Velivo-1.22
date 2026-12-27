@@ -298,7 +298,7 @@ namespace VelivoOrbit
         void Rysuj(Point? skad, bool rozwin)
         {
             double W = pole.ActualWidth, H = pole.ActualHeight; if (W < 200 || H < 200) return; if (ciagniete != null) Porzuc();
-            foreach (var r in ruszane) if (r.K.Klucz != null) gdzie[r.K.Klucz] = r.K.Srodek; var stare = new Dictionary<string, Point>(gdzie); gdzie.Clear(); pole.Children.Clear(); NowyRuch(); gwiazdka = oko = null; przyOknie.Clear(); godzina = null; znaki = null; podsuwane = null; var c = srodekTarczy = new Point(W / 2, H / 2); spis = null; dolny.Zaznacz(w.T == Typ.Srodek, w.T == Typ.Otwarte, w.T == Typ.Miejsce && w.Id == "programy"); var start = skad ?? c; bool bylTu = kokpitTu; kokpitTu = false;
+            foreach (var r in ruszane) if (r.K.Klucz != null) gdzie[r.K.Klucz] = r.K.Srodek; var stare = new Dictionary<string, Point>(gdzie); gdzie.Clear(); pole.Children.Clear(); BezMostka(); NowyRuch(); gwiazdka = oko = null; przyOknie.Clear(); godzina = null; znaki = null; podsuwane = null; var c = srodekTarczy = new Point(W / 2, H / 2); spis = null; dolny.Zaznacz(w.T == Typ.Srodek, w.T == Typ.Otwarte, w.T == Typ.Miejsce && w.Id == "programy"); var start = skad ?? c; bool bylTu = kokpitTu; kokpitTu = false;
             var kola = new List<Kolo>(); double d0; int ile = 0, wszystkich = 0; Tarcza t;
             Kolo Dodaj(string kl, double d, Brush tlo) { var k = new Kolo(d, tlo, Kolo.Linia) { Klucz = kl }; kola.Add(k); return k; }
 

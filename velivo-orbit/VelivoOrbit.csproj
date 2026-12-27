@@ -32,6 +32,7 @@
     <Resource Include="planety\*.jpg;planety\*.png" />
     <Resource Include="obrazki\*.png" />
     <Resource Include="dziura\*.*" />
+    <Resource Include="swiaty\*.jpg" />
     <Resource Include="mglawica\*.*" />
     <Resource Include="tunel\*.jpg;tunel\tunel.ps" />
     <Resource Include="kursory\*.jpg;kursory\*.png" />

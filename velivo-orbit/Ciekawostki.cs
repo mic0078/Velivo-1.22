@@ -158,7 +158,7 @@ namespace VelivoOrbit
         // brzeg Słońca: tylko pas przy krawędzi, żeby dymek nie zasłaniał rzeczy w środku
         void BrzegSlonca(Point c, double d)
         {
-            if (!U.Ciekawostki || U.Kula != KulaCentralna.Slonce) return; var b = new Ellipse { Width = d, Height = d, Stroke = Brushes.Transparent, StrokeThickness = d * 0.055 }; b.ToolTip = Ciekawostki.Dymek(b, "Słońce", null); ToolTipService.SetPlacement(b, System.Windows.Controls.Primitives.PlacementMode.Mouse);
+            if (!U.Ciekawostki || U.Kula != KulaCentralna.Slonce) return; var b = new Ellipse { Width = d, Height = d, Stroke = Brushes.Transparent, StrokeThickness = d * 0.055 }; DymekSwiata.Podepnij(this, b, "Słońce", null, true);
             b.MouseLeftButtonUp += (s, e) => { if (wziete != null && !e.Handled) { e.Handled = true; Poloz("", null); } }; Canvas.SetLeft(b, c.X - d / 2); Canvas.SetTop(b, c.Y - d / 2); pole.Children.Add(b);
         }
     }

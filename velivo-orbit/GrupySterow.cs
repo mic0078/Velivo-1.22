@@ -65,7 +65,7 @@ namespace VelivoOrbit
         const double WpisD = 62, WpisW = 100, WpisH = 100, NazwaW = 142; internal const double NadSterami = 8;
         static int Kolumny(int ile, double miejsce) { int naj = Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)); return Math.Min(ile, Math.Min(naj, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(ile * 2.5))))); }
         internal static Size RozmiarGrupy(int ile, double miejsce) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * WpisH + 18); }
-        static Grid Kapsula(Size s)
+        internal static Grid Kapsula(Size s)
         {
             double r = Math.Min(s.Height / 2, 56); var g = new Grid { Width = s.Width, Height = s.Height }; Border B(double bok, double gora, double dol, string p, double k) { var b = new Border { CornerRadius = new CornerRadius(r + bok), Margin = new Thickness(-bok, gora, -bok, -dol), Opacity = k, IsHitTestVisible = false }; b.SetResourceReference(Border.BackgroundProperty, p); g.Children.Add(b); return b; }
             B(4, 3, 9, "PigulkaCien", 0.1); B(2, 2, 6, "PigulkaCien", 0.2); B(1, 1, 3, "PigulkaCien", 0.34); B(0, 0, 0, "TloDymka", 1).IsHitTestVisible = true;

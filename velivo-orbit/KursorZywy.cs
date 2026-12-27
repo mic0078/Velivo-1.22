@@ -72,7 +72,7 @@ namespace VelivoOrbit
         internal static byte[] Ani(int z, int i, int px)
         {
             int punkt = Punkt(z, i, px), co = px > 80 ? 2 : 1, ile = Klatek / co, tempo = (i == Czeka ? 2 : 4) * co;   // 1/60 s na klatkę: czekanie obiega w 2 s, reszta w nieco ponad 4 s. Duży kursor (gęsty ekran) ma co drugą klatkę, żeby nie zajmował pamięci Windows
-            var ramki = new List<byte[]>(); for (int k = 0; k < ile; k++) ramki.Add(Cur(Obraz(z, i, px, k / (double)ile), punkt));
+            var ramki = new List<byte[]>(); for (int k = 0; k < ile; k++) { ramki.Add(Cur(Obraz(z, i, px, k / (double)ile), punkt)); Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background); }   // rysowanie zakłada w tym wątku ukryte okno; tu odpowiada ono Windows, inaczej start innych programów czekałby na koniec rysowania
             var m = new MemoryStream(); var w = new BinaryWriter(m); void Z(string s) { foreach (var x in s) w.Write((byte)x); }
             int lista = 4; foreach (var r in ramki) lista += 8 + r.Length; Z("RIFF"); w.Write(4 + 8 + 36 + 8 + lista); Z("ACON"); Z("anih"); w.Write(36); foreach (var v in new[] { 36, ile, ile, 0, 0, 0, 0, tempo, 1 }) w.Write(v);
             Z("LIST"); w.Write(lista); Z("fram"); foreach (var r in ramki) { Z("icon"); w.Write(r.Length); w.Write(r); } w.Flush(); return m.ToArray();

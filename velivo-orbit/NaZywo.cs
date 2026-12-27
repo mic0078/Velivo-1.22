@@ -110,7 +110,7 @@ namespace VelivoOrbit
         // programy schowane pod Kosmosem, w których coś leci: co 3 sekundy, tylko te z dźwiękiem albo odtwarzacze
         void SzukajFilmow()
         {
-            if (szukaFilmu || !IsActive || zamyka) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && !Przypiety(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
+            if (szukaFilmu || !IsActive || zamyka || FilmStoi) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && !Przypiety(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var mam = new List<(IntPtr h, int[] p)>(); bool nadaje = false; try { foreach (var g in l.GroupBy(x => x.prog)) { if (!Nadaje(g.Key)) continue; if (!nadaje) { nadaje = true; Dispatcher.Invoke(() => Odslon(true)); } foreach (var x in g) if (Film(x.h, x.prog, out var p)) mam.Add((x.h, p)); } } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
@@ -140,10 +140,11 @@ namespace VelivoOrbit
                 }));
             });
         }
-        void Namaluj(IntPtr h, int[] p)
+        // false = karta jeszcze rysuje poprzednią klatkę, więc ta przepada. WritePixels czekałoby na nią bez końca, a z nim całe okno (właściciel 2026-12-27: film w kuli, otwierany program i „Velivo Orbit nie odpowiada”)
+        bool Namaluj(IntPtr h, int[] p)
         {
             int bok = (int)Math.Sqrt(p.Length); bool inny = zyweObrazy.TryGetValue(h, out var b) && b.PixelWidth != bok; if (b == null || inny) zyweObrazy[h] = b = new WriteableBitmap(bok, bok, 96, 96, PixelFormats.Bgr32, null);
-            b.WritePixels(new Int32Rect(0, 0, bok, bok), p, bok * 4, 0); if (inny) OdswiezZywe();   // kule biorą nowy obraz, o innej wielkości
+            if (!b.TryLock(new Duration(TimeSpan.Zero))) return false; try { for (int y = 0; y < bok; y++) Marshal.Copy(p, y * bok, IntPtr.Add(b.BackBuffer, y * b.BackBufferStride), bok); b.AddDirtyRect(new Int32Rect(0, 0, bok, bok)); } finally { b.Unlock(); } if (inny) OdswiezZywe(); return true;   // przy innej wielkości kule biorą nowy obraz
         }
 
         // przeglądarki przestają rysować okno zasłonięte w całości; okno z wyciętym jednym punktem w rogu niczego dla nich nie zasłania
@@ -173,21 +174,24 @@ namespace VelivoOrbit
         }
         // film stoi od dłuższej chwili: kula wraca do ikony; odłożony na orbitę zostaje satelitą
         void Stanal(IntPtr h) { if (odlozone.Contains(h) || !naZywo.Contains(h)) return; Koniec(h); OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }
+        // kliknięty program ma pierwszeństwo: na czas otwierania i lotu przez tunel film w kuli stoi, żeby karta, procesor i program z filmem nie miały wtedy naszej pracy
+        static int ustepuje; internal static void FilmUstap() => Volatile.Write(ref ustepuje, Environment.TickCount + 2500 | 1);
+        static bool FilmStoi { get { int u = Volatile.Read(ref ustepuje); if (u != 0 && unchecked(Environment.TickCount - u) >= 0) { Volatile.Write(ref ustepuje, 0); u = 0; } return u != 0 || Tunel.Leci; } }
         void Klatki()
         {
-            var ost = new Dictionary<IntPtr, (int[] p, long nowy, long kiedy, bool stoi)>(); var pamiec = new Dictionary<IntPtr, (Podglad.Stale s, int[] wolna)>(); void Oddaj(Func<IntPtr, bool> czyje) { foreach (var h in pamiec.Keys.Where(czyje).ToList()) { pamiec[h].s.Dispose(); pamiec.Remove(h); ost.Remove(h); } } var z = Stopwatch.StartNew(); DispatcherOperation op = null;
+            var ost = new Dictionary<IntPtr, (int[] p, long nowy, long kiedy, bool stoi)>(); var pamiec = new Dictionary<IntPtr, (Podglad.Stale s, int[] wolna)>(); void Oddaj(Func<IntPtr, bool> czyje) { foreach (var h in pamiec.Keys.Where(czyje).ToList()) { pamiec[h].s.Dispose(); pamiec.Remove(h); ost.Remove(h); } } var z = Stopwatch.StartNew(); DispatcherOperation<bool> op = null; long wyslana = 0; int zwloka = 0;
             while (!Dispatcher.HasShutdownStarted)
             {
-                var l = zyweTeraz; if (pamiec.Count > 0) Oddaj(h => !l.Any(x => x.h == h)); if (l.Length == 0) { zyweStart.WaitOne(2000); continue; } long t0 = z.ElapsedMilliseconds, praca = 0; bool rusza = false;
+                var l = zyweTeraz; if (pamiec.Count > 0) Oddaj(h => !l.Any(x => x.h == h)); if (l.Length == 0) { zyweStart.WaitOne(2000); continue; } if (FilmStoi) { Thread.Sleep(100); continue; } long t0 = z.ElapsedMilliseconds, praca = 0; bool rusza = false;
                 foreach (var (h, bok) in l)
                 {
                     long t = z.ElapsedMilliseconds; bool byl = ost.TryGetValue(h, out var o); if (byl && t - o.nowy > 3000 && t - o.kiedy < 1000) continue; if (!pamiec.TryGetValue(h, out var m)) m.s = new Podglad.Stale(); int[] p = null; try { p = m.s.Zlap(h, bok, m.wolna); } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
-                    bool nowy = p != null && (o.p == null || o.p.Length != p.Length || Zmiana(o.p, p) > 0.0005); long teraz = z.ElapsedMilliseconds; praca += teraz - t; pamiec[h] = (m.s, nowy ? o.p : p ?? m.wolna);   // dwie tablice na zmianę: w jednej ostatnia klatka, do drugiej idzie następna
+                    bool zgubiona = op?.Status == DispatcherOperationStatus.Completed && !op.Result; bool nowy = p != null && (zgubiona || o.p == null || o.p.Length != p.Length || Zmiana(o.p, p) > 0.0005); long teraz = z.ElapsedMilliseconds; praca += teraz - t; pamiec[h] = (m.s, nowy ? o.p : p ?? m.wolna);   // dwie tablice na zmianę: w jednej ostatnia klatka, do drugiej idzie następna
                     long kiedyNowy = nowy || !byl ? teraz : o.nowy; if (teraz - kiedyNowy < 500) rusza = true; bool stoi = teraz - kiedyNowy > 20000; ost[h] = (nowy ? p : o.p, kiedyNowy, teraz, stoi); if (stoi && !o.stoi) Dispatcher.BeginInvoke(new Action(() => Stanal(h))); if (!nowy) continue;
-                    op?.Wait(TimeSpan.FromMilliseconds(300)); op = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => { if (naZywo.Contains(h)) Namaluj(h, p); }));   // okno rysuje klatkę, a wątek w tym czasie łapie następną; najwyżej jedna czeka i nigdy przed kliknięciem
+                    if (op != null && op.Status != DispatcherOperationStatus.Completed) { op.Wait(TimeSpan.FromMilliseconds(300)); if (op.Status != DispatcherOperationStatus.Completed) { zwloka = 1000; continue; } } wyslana = z.ElapsedMilliseconds; long wys = wyslana; op = Dispatcher.InvokeAsync(() => { Volatile.Write(ref zwloka, (int)(z.ElapsedMilliseconds - wys)); return !naZywo.Contains(h) || Namaluj(h, p); }, DispatcherPriority.Input);   // okno rysuje klatkę, a wątek w tym czasie łapie następną; najwyżej jedna czeka i nigdy przed kliknięciem
                 }
-                // zaglądamy 30 razy na sekundę, w takt ekranu: film ma zwykle 24-25 klatek, więc żadna nie ginie, a rysuje się tylko nowa. Częściej nie: każde zajrzenie to praca także dla programu z filmem. Najwyżej połowa jednego rdzenia, słabszy komputer zagląda rzadziej
-                if (!rusza) { Thread.Sleep(100); continue; } long czekaj = Math.Max(33, Math.Min(500, praca * 2)); do { long s = z.ElapsedMilliseconds; if (DwmFlush() != 0 || z.ElapsedMilliseconds == s) Thread.Sleep(5); } while (z.ElapsedMilliseconds - t0 < czekaj - 8);
+                // zaglądamy 30 razy na sekundę, w takt ekranu: film ma zwykle 24-25 klatek, więc żadna nie ginie, a rysuje się tylko nowa. Częściej nie: każde zajrzenie to praca także dla programu z filmem. Najwyżej połowa jednego rdzenia, słabszy komputer albo zajęte okno = rzadziej
+                if (!rusza) { Thread.Sleep(100); continue; } long czekaj = Math.Max(33, Math.Min(500, Math.Max(praca * 2, Volatile.Read(ref zwloka) > 60 ? zwloka * 3 : 0))); do { long s = z.ElapsedMilliseconds; if (DwmFlush() != 0 || z.ElapsedMilliseconds == s) Thread.Sleep(5); } while (z.ElapsedMilliseconds - t0 < czekaj - 8);
             }
         }
         void Dzwiek1(IntPtr h, bool wycisz) { var prog = Win.Program(h); var t = Win.Tytul(h); ThreadPool.QueueUserWorkItem(_ => { bool ok = false; try { ok = GlosProgramu.Wycisz(prog, wycisz); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk programu"); } Dispatcher.BeginInvoke(new Action(() => Powiedz(ok ? Velivo.Jezyk.Tr(wycisz ? "Wyciszone: " : "Znowu słychać: ") + t : Velivo.Jezyk.Tr("Ten program teraz nic nie gra")))); }); }

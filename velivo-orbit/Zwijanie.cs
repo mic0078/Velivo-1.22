@@ -70,8 +70,13 @@ namespace VelivoOrbit
             var s = new ScaleTransform(1, 1); var e = new Ellipse { Width = c.Width, Height = c.Height, Stroke = Kolo.Mieta, StrokeThickness = 3, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = s }; Canvas.SetLeft(e, c.X); Canvas.SetTop(e, c.Y); lotPl.Children.Add(e); var t = TimeSpan.FromMilliseconds(520);
             var a = new System.Windows.Media.Animation.DoubleAnimation(1.8, t); s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a); var o = new System.Windows.Media.Animation.DoubleAnimation(0.8, 0, t); o.Completed += (q, z) => lotPl.Children.Remove(e); e.BeginAnimation(OpacityProperty, o);
         }
-        // obraz do lotu: mniejszy, bo i tak się zmniejsza; tylko dla kilku ostatnich okien
-        static ImageSource DoLotu(BitmapSource b) { if (b == null) return null; if (b.PixelWidth <= 960) return b; double s = 960.0 / b.PixelWidth; var m = new WriteableBitmap(new TransformedBitmap(b, new ScaleTransform(s, s))); m.Freeze(); return m; }
+        // obraz do lotu: mniejszy, bo i tak się zmniejsza; tylko dla kilku ostatnich okien. Liczone w tle, więc bez WriteableBitmap i RenderTargetBitmap: te zakładają w swoim wątku ukryte okno, którego nikt tam nie obsługuje, a Windows pyta wszystkie okna i czeka
+        // (właściciel 2026-12-27: „jakby inna aplikacja blokowała wczytywanie drugiej”)
+        static ImageSource DoLotu(BitmapSource b)
+        {
+            if (b == null || b.PixelWidth <= 960) return b; double s = 960.0 / b.PixelWidth; var t = new FormatConvertedBitmap(new TransformedBitmap(b, new ScaleTransform(s, s)), PixelFormats.Bgr32, null, 0); int w = t.PixelWidth, h = t.PixelHeight; var p = new int[w * h]; t.CopyPixels(p, w * 4, 0);
+            var m = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, p, w * 4); m.Freeze(); return m;
+        }
         void ZapamietajLot(IntPtr h, ImageSource o) { if (o == null) return; foreach (var x in obrazyLotu.Keys.Where(q => !Win.Istnieje(q)).ToList()) obrazyLotu.Remove(x); obrazyLotu.Remove(h); if (obrazyLotu.Count >= ObrazowLotu) obrazyLotu.Remove(obrazyLotu.Keys.First()); obrazyLotu[h] = o; }
 
         // kliknięty satelita: ta sama droga z powrotem, a na jej końcu prawdziwe okno

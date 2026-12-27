@@ -583,7 +583,7 @@ namespace VelivoOrbit
         // ---------- otwieranie ----------
         internal void Otworz(Rzecz r, Point p)
         {
-            Zastoj.Krok("otwieranie " + r.Nazwa); SprawdzDziala();   // stan z tej chwili: program zamknięty przed sekundą trzeba uruchomić, a nie do niego przechodzić
+            Zastoj.Krok("otwieranie " + r.Nazwa); FilmUstap(); SprawdzDziala();   // stan z tej chwili: program zamknięty przed sekundą trzeba uruchomić, a nie do niego przechodzić
             if (w.Wybor == null) Uzyta(r);
             if (r.Id == "sys:komputer") { OtworzDyski(r.Nazwa, p); return; }
             if (r.Id == "sys:ustawienia" || PanelWindows.Skrot(r)) { Ustawienia(p); return; }
@@ -611,7 +611,7 @@ namespace VelivoOrbit
                 if (h == IntPtr.Zero) return; t.Stop(); KursorOrbita.Czekaj(false); Win.Pokaz(h); przestrzen?.Podnies(h); Tunel.Otworz();
             }; KursorOrbita.Czekaj(true); t.Start();
         }
-        void Puszczaj(string co, string nazwa, bool admin, string arg = null) { Dzwiek.Graj("program"); Powiedz(Tr("Otwieram: ") + nazwa); Dopilnuj(nazwa); Win.Uruchom(co, admin, p => Dispatcher.BeginInvoke(new Action(() => { if (p != null) Tunel.Otworz(true); if (p == "") dymek.Visibility = Visibility.Collapsed; else if (p != null) Powiedz(Tr("Nie otwarto: ") + nazwa + ". " + p); })), arg); }
+        void Puszczaj(string co, string nazwa, bool admin, string arg = null) { Dzwiek.Graj("program"); Powiedz(Tr("Otwieram: ") + nazwa); FilmUstap(); Dopilnuj(nazwa); Win.Uruchom(co, admin, p => Dispatcher.BeginInvoke(new Action(() => { if (p != null) Tunel.Otworz(true); if (p == "") dymek.Visibility = Visibility.Collapsed; else if (p != null) Powiedz(Tr("Nie otwarto: ") + nazwa + ". " + p); })), arg); }
         internal void Wylaczanie() => Krag(Srodek(), Tr("Dobranoc, kosmosie"), new List<(string, Action)> { (Tr("Uśpij"), () => Pytanie(Tr("Uśpić komputer?"), Tr("Uśpij"), Win.Uspij)), (Tr("Uruchom ponownie"), () => Zasilanie(Tr("Uruchomić komputer ponownie?"), Tr("Uruchom ponownie"), "shutdown.exe", "/r /t 0")), (Tr("Wyłącz"), () => Zasilanie(Tr("Wyłączyć komputer?"), Tr("Wyłącz"), "shutdown.exe", "/s /t 0")), (Tr("Wyloguj"), () => Zasilanie(Tr("Wylogować?"), Tr("Wyloguj"), "shutdown.exe", "/l")), (Tr("Pulpit Windows"), PokazPulpitWindows) }, true, "uspij", "ponownie", "wylacz", "wyloguj", "pulpit-w");
         // program uruchomiony jako administrator: Windows wymaga zgody. Zwinięty można też tylko schować - wróci, gdy znowu się go otworzy
         readonly HashSet<IntPtr> schowane = new HashSet<IntPtr>();

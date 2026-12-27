@@ -15,7 +15,7 @@ namespace VelivoOrbit
     {
         public string Nazwa { get; set; } public string Kiedy { get; set; } public Uklad U { get; set; } internal string Plik;
         internal static string Folder = Path.Combine(Dziennik.Folder, "ustawienia"); internal const int Najwiecej = 12;
-        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy", "MiejscaOkien" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
+        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw", "PodkladGrane", "ChorNaStart" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy", "MiejscaOkien" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
         static JavaScriptSerializer Js => new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static IEnumerable<PropertyInfo> Pola => typeof(Uklad).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => !Osobne.Contains(p.Name));
 

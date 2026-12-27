@@ -11,7 +11,7 @@ namespace VelivoOrbit
     // Jeden wątek, tylko gdy podkład jest włączony; w ciszy nie trzyma urządzenia
     static class Podklad
     {
-        internal const int Bez = 0, Synth = 6, Wlasny = 7; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
+        internal const int Bez = 0, Synth = 6, Wlasny = 7, NaStart = 9; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
         internal static readonly int[] Nasze = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13 };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym plikiem
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
         static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth", null, "niewazkosc", "chor", "swiatlo", "zacmienie", "kometa", "wschod" };
@@ -20,7 +20,15 @@ namespace VelivoOrbit
         static readonly object _kl = new object(); static Thread watek; static readonly AutoResetEvent _budz = new AutoResetEvent(false); static volatile int ktory; static volatile string plik; static volatile int zmiana; static double glosno = 0.35; static volatile bool zablokowany, zatrzymany; static Action<string> blad; static volatile bool losowo; static readonly Random los = new Random();
         // co właśnie gra i od kiedy; wagi losowania podaje własna nauka Orbita (Nauka.WagiMuzyki), null = po równo
         internal static volatile int Teraz, Od; internal static volatile double[] Wagi; internal static volatile Action<int> Zmieniono;
-        static int Losuj(int bez) { var w = Wagi; double s = 0; foreach (int i in Nasze) if (i != bez) s += w == null ? 1 : w[i]; s *= los.NextDouble(); int ost = bez; foreach (int i in Nasze) if (i != bez) { ost = i; if ((s -= w == null ? 1 : w[i]) <= 0) break; } return ost; }
+        // co już zagrało w tej kolejce: każdy utwór wraca dopiero, gdy zagrają wszystkie (właściciel 2026-12-27), a nauka decyduje tylko, które prędzej. Cztery ostatnie nie zaczynają nowej kolejki, więc nic nie wraca zaraz. Kolejka przechodzi przez ponowne uruchomienie (Uklad.PodkladGrane)
+        static volatile int[] grane = new int[0], ostatnie = new int[0]; internal static int[] Grane { get => grane; set { grane = (value ?? new int[0]).Where(i => Array.IndexOf(Nasze, i) >= 0).Distinct().ToArray(); ostatnie = Koncowka(grane); } }
+        static int[] Koncowka(int[] g) => g.Skip(Math.Max(0, g.Length - 4)).ToArray();
+        internal static int Losuj(int bez)
+        {
+            var g = grane.Contains(bez) ? grane : grane.Concat(new[] { bez }).ToArray(); var o = ostatnie.Contains(bez) ? ostatnie : Koncowka(ostatnie.Concat(new[] { bez }).ToArray()); if (g.Length == Nasze.Length) g = new int[0];
+            var l = Nasze.Where(i => !g.Contains(i) && !o.Contains(i)).ToList(); if (l.Count == 0) l = Nasze.Where(i => !g.Contains(i) && i != bez).ToList(); if (l.Count == 0) { g = new int[0]; l = Nasze.Where(i => i != bez).ToList(); }
+            var w = Wagi; double s = l.Sum(i => w == null ? 1 : w[i]) * los.NextDouble(); int n = l[l.Count - 1]; foreach (int i in l) if ((s -= w == null ? 1 : w[i]) <= 0) { n = i; break; } grane = g.Concat(new[] { n }).ToArray(); ostatnie = Koncowka(o.Concat(new[] { n }).ToArray()); return n;
+        }
         internal static double MinutOd = 8, MinutDo = 16;   // losowo: tyle gra jeden, zanim powoli ustąpi następnemu
         internal static volatile int Zmian; internal static volatile int Buforow;   // ile oddano do karty - do sprawdzenia, że naprawdę gra
 

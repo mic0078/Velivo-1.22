@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,10 +24,30 @@ namespace VelivoOrbit
         static string NazwaDzwieku(int i, string plik) => i == Podklad.Wlasny ? System.IO.Path.GetFileNameWithoutExtension(plik) : Tr(Podklad.Nazwy[i]);
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
-        void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = U.TonStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.Synth; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
+        void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = U.TonStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.NaStart; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
         // włączenie włącza wszystko: Kosmos, efekty i kokpit, bez względu na to, co je zatrzymało (właściciel 2026-12-24: „animacje wszystkie włączone i znowu coś nie halo”)
-        bool RuchuNieMa => U.RuchStoi || U.BezAnimacji; void WlaczRuch() { U.KokpitBezRuchu = U.BezAnimacji = false; UstawTlo(); ZatrzymajRuch(false); if (!Anim) Powiedz(Tr("Animacje są wyłączone w samym Windows: Ustawienia, Ułatwienia dostępu, Efekty wizualne")); }
-        void ZatrzymajRuch(bool stoj) { if (!stoj && (U.BezAnimacji || U.KokpitBezRuchu)) { WlaczRuch(); return; } U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; Zapisz(); dolny.Buduj(); Rysuj(null, false); Powiedz(Tr(stoj ? "Wszystko stoi. Ten sam przycisk włączy ruch" : "Animacje znowu działają")); }
+        internal bool RuchuNieMa => U.RuchStoi || U.BezAnimacji; void WlaczRuch() { U.KokpitBezRuchu = U.BezAnimacji = false; UstawTlo(); ZatrzymajRuch(false); }
+        // jeden wyłącznik wszystkiego, co się rusza, dla słabszych komputerów (właściciel 2026-12-27): tło, planety, tunel, kursory, kokpit i filmy w kulach; sam kokpit można potem włączyć osobno
+        void PrzelaczRuchome()
+        {
+            if (U.BezAnimacji) { WlaczRuch(); return; } U.BezAnimacji = U.KokpitBezRuchu = true; Zapisz(); KursorOrbita.Zywe = false; UstawTlo(); RuszKokpit(); FilmyStoja(); dolny.Buduj(); Rysuj(null, false);
+            Melduj(Meldunki.Gotowe, Tr("Ruch wyłączony"), Tr("Stoją planety, tło, kokpit i filmy"), Tr("Włącz"), WlaczRuch);
+        }
+        // meldunki o ruchu u góry, jak przy plikach (właściciel 2026-12-27); na słabszym komputerze od razu uczciwie, że może być ciężko
+        void RuchWlaczony()
+        {
+            if (!SystemParameters.ClientAreaAnimation) { Melduj(Meldunki.Blad, Tr("Ruch jest wyłączony w Windows"), Tr("Włączysz go w Ułatwieniach dostępu"), Tr("Otwórz"), () => Strona("easeofaccess-visualeffects")); return; }
+            ThreadPool.QueueUserWorkItem(_ => { bool slaby = false; try { slaby = Komputer.Rozpoznaj().Moc == Komputer.Slaby; } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); } Dispatcher.BeginInvoke(new Action(() => { if (RuchuNieMa) return; if (slaby) Melduj(Meldunki.Nowe, Tr("Ruch włączony"), Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) PrzelaczRuchome(); }); else Melduj(Meldunki.Gotowe, Tr("Ruch włączony"), Tr("Kosmos znowu żyje")); })); });
+        }
+        // najpierw lżejsza rada: mniej klatek filmu; dopiero gdy to nie pomoże, wyłączenie ruchu. Najwyżej dwa razy na uruchomienie i nie częściej niż co dwie minuty
+        int ciezkoIle; DateTime ciezkoPo;
+        void CiezkiRuch(string tytul)
+        {
+            if (RuchuNieMa || ciezkoIle >= 2 || DateTime.Now < ciezkoPo) return; ciezkoIle++; ciezkoPo = DateTime.Now.AddMinutes(2);
+            if (naZywo.Count > 0 && U.Filmy == 0) Melduj(Meldunki.Nowe, tytul, Tr("Może pomóc mniej klatek filmu"), Tr("15 klatek"), () => { UstawFilmy(1); Melduj(Meldunki.Gotowe, Tr("Filmy w kulach: ") + Tr(JakieFilmy[1]), Tr("Zmienisz to w Ustawieniach")); });
+            else Melduj(Meldunki.Nowe, tytul, Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) PrzelaczRuchome(); });
+        }
+        void ZatrzymajRuch(bool stoj) { if (!stoj && (U.BezAnimacji || U.KokpitBezRuchu)) { WlaczRuch(); return; } U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; if (stoj) FilmyStoja(); Zapisz(); dolny.Buduj(); Rysuj(null, false); if (stoj) Melduj(Meldunki.Gotowe, Tr("Ruch zatrzymany"), Tr("Ten sam przycisk włączy go znowu"), Tr("Włącz"), () => { if (RuchuNieMa) ZatrzymajRuch(false); }); else RuchWlaczony(); }
         // ---------- przycisk i rząd ----------
         Kolo szybki; readonly Border szybkiRzad = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed }; System.Windows.Threading.DispatcherTimer szybkiZ; int szybkiPoza, szybkiNad; bool szybkiUklada;
         const double SzybkiD = 46, SzybkaD = 56, SzybkaW = 94; internal const int NajwiecejSzybkich = 16; internal const string ZnakBlysk = "M13,3 L5,14 H11 L10,21 L18,10 H12 Z";

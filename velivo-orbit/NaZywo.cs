@@ -110,12 +110,20 @@ namespace VelivoOrbit
         // programy schowane pod Kosmosem, w których coś leci: co 3 sekundy, tylko te z dźwiękiem albo odtwarzacze
         void SzukajFilmow()
         {
-            if (szukaFilmu || !IsActive || zamyka || FilmStoi) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && !Przypiety(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
+            klatkaFilmu = U.Filmy == 0 ? 33 : 66; if (BezFilmow) { if (naZywo.Count > 0) FilmyStoja(); return; } if (szukaFilmu || !IsActive || zamyka || FilmStoi) return; var b = przestrzen?.Biezacy ?? IntPtr.Zero; var l = OtwarteTutaj().Where(x => x.h != b && !naZywo.Contains(x.h) && !WRogu(x.h) && !Przypiety(x.h) && Win.Widoczne(x.h)).ToList(); if (l.Count == 0) { if (naZywo.Count == 0) Odslon(false); return; } szukaFilmu = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var mam = new List<(IntPtr h, int[] p)>(); bool nadaje = false; try { foreach (var g in l.GroupBy(x => x.prog)) { if (!Nadaje(g.Key)) continue; if (!nadaje) { nadaje = true; Dispatcher.Invoke(() => Odslon(true)); } foreach (var x in g) if (Film(x.h, x.prog, out var p)) mam.Add((x.h, p)); } } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
-                Dispatcher.BeginInvoke(new Action(() => { szukaFilmu = false; if (!nadaje) Odslon(naZywo.Count > 0); if (mam.Count == 0 || zamyka) return; foreach (var (h, p) in mam) { naZywo.Add(h); Namaluj(h, p); } OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }));
+                Dispatcher.BeginInvoke(new Action(() => { szukaFilmu = false; if (!nadaje) Odslon(naZywo.Count > 0); if (mam.Count == 0 || zamyka || BezFilmow) return; foreach (var (h, p) in mam) { naZywo.Add(h); Namaluj(h, p); } OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }));
             });
+        }
+
+        internal static readonly string[] JakieFilmy = { "płynne", "15 klatek na sekundę", "bez ruchu" }; bool BezFilmow => RuchuNieMa || U.Filmy == 2; static volatile int klatkaFilmu = 33;
+        void UstawFilmy(int i) { U.Filmy = i; klatkaFilmu = i == 0 ? 33 : 66; Zapisz(); if (BezFilmow) FilmyStoja(); dolny.Buduj(); Rysuj(null, false); }
+        // ruchoma zawartość wyłączona: kule wracają do ikon, a programy odłożone na orbitę zwijają się naprawdę, więc grają dalej bez żadnej naszej pracy
+        void FilmyStoja()
+        {
+            if (naZywo.Count == 0) return; foreach (var h in naZywo.ToList()) { bool orbita1 = odlozone.Contains(h); Koniec(h); if (orbita1) Win.Zwin(h); } Odslon(false); OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(true);
         }
 
         // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
@@ -128,10 +136,10 @@ namespace VelivoOrbit
         void DoKregowBezTunelu() { bezTunelu = true; try { DoKregow(); } finally { bezTunelu = false; } }
         void ZwinTeraz(IntPtr h)
         {
-            var prog = Win.Program(h);
+            var prog = Win.Program(h); bool rusza = !BezFilmow;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                bool film = false; int[] p = null; try { film = Film(h, prog, out p); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); }
+                bool film = false; int[] p = null; try { if (rusza) film = Film(h, prog, out p); else p = Podglad.Zlap(h, BokZ); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if ((przestrzen?.Biezacy ?? IntPtr.Zero) == h) return;   // w tej chwili ktoś już do niego wrócił
@@ -179,7 +187,7 @@ namespace VelivoOrbit
         static bool FilmStoi { get { int u = Volatile.Read(ref ustepuje); if (u != 0 && unchecked(Environment.TickCount - u) >= 0) { Volatile.Write(ref ustepuje, 0); u = 0; } return u != 0 || Tunel.Leci; } }
         void Klatki()
         {
-            var ost = new Dictionary<IntPtr, (int[] p, long nowy, long kiedy, bool stoi)>(); var pamiec = new Dictionary<IntPtr, (Podglad.Stale s, int[] wolna)>(); void Oddaj(Func<IntPtr, bool> czyje) { foreach (var h in pamiec.Keys.Where(czyje).ToList()) { pamiec[h].s.Dispose(); pamiec.Remove(h); ost.Remove(h); } } var z = Stopwatch.StartNew(); DispatcherOperation<bool> op = null; long wyslana = 0; int zwloka = 0;
+            var ost = new Dictionary<IntPtr, (int[] p, long nowy, long kiedy, bool stoi)>(); var pamiec = new Dictionary<IntPtr, (Podglad.Stale s, int[] wolna)>(); void Oddaj(Func<IntPtr, bool> czyje) { foreach (var h in pamiec.Keys.Where(czyje).ToList()) { pamiec[h].s.Dispose(); pamiec.Remove(h); ost.Remove(h); } } var z = Stopwatch.StartNew(); DispatcherOperation<bool> op = null; int zwloka = 0, ciezko = 0;
             while (!Dispatcher.HasShutdownStarted)
             {
                 var l = zyweTeraz; if (pamiec.Count > 0) Oddaj(h => !l.Any(x => x.h == h)); if (l.Length == 0) { zyweStart.WaitOne(2000); continue; } if (FilmStoi) { Thread.Sleep(100); continue; } long t0 = z.ElapsedMilliseconds, praca = 0; bool rusza = false;
@@ -188,10 +196,11 @@ namespace VelivoOrbit
                     long t = z.ElapsedMilliseconds; bool byl = ost.TryGetValue(h, out var o); if (byl && t - o.nowy > 3000 && t - o.kiedy < 1000) continue; if (!pamiec.TryGetValue(h, out var m)) m.s = new Podglad.Stale(); int[] p = null; try { p = m.s.Zlap(h, bok, m.wolna); } catch (Exception ex) { Dziennik.Blad(ex, "film na żywo"); }
                     bool zgubiona = op?.Status == DispatcherOperationStatus.Completed && !op.Result; bool nowy = p != null && (zgubiona || o.p == null || o.p.Length != p.Length || Zmiana(o.p, p) > 0.0005); long teraz = z.ElapsedMilliseconds; praca += teraz - t; pamiec[h] = (m.s, nowy ? o.p : p ?? m.wolna);   // dwie tablice na zmianę: w jednej ostatnia klatka, do drugiej idzie następna
                     long kiedyNowy = nowy || !byl ? teraz : o.nowy; if (teraz - kiedyNowy < 500) rusza = true; bool stoi = teraz - kiedyNowy > 20000; ost[h] = (nowy ? p : o.p, kiedyNowy, teraz, stoi); if (stoi && !o.stoi) Dispatcher.BeginInvoke(new Action(() => Stanal(h))); if (!nowy) continue;
-                    if (op != null && op.Status != DispatcherOperationStatus.Completed) { op.Wait(TimeSpan.FromMilliseconds(300)); if (op.Status != DispatcherOperationStatus.Completed) { zwloka = 1000; continue; } } wyslana = z.ElapsedMilliseconds; long wys = wyslana; op = Dispatcher.InvokeAsync(() => { Volatile.Write(ref zwloka, (int)(z.ElapsedMilliseconds - wys)); return !naZywo.Contains(h) || Namaluj(h, p); }, DispatcherPriority.Input);   // okno rysuje klatkę, a wątek w tym czasie łapie następną; najwyżej jedna czeka i nigdy przed kliknięciem
+                    if (op != null && op.Status != DispatcherOperationStatus.Completed) { op.Wait(TimeSpan.FromMilliseconds(300)); if (op.Status != DispatcherOperationStatus.Completed) { zwloka = 1000; continue; } } long wys = z.ElapsedMilliseconds; op = Dispatcher.InvokeAsync(() => { Volatile.Write(ref zwloka, (int)(z.ElapsedMilliseconds - wys)); return !naZywo.Contains(h) || Namaluj(h, p); }, DispatcherPriority.Input);   // okno rysuje klatkę, a wątek w tym czasie łapie następną; najwyżej jedna czeka i nigdy przed kliknięciem
                 }
-                // zaglądamy 30 razy na sekundę, w takt ekranu: film ma zwykle 24-25 klatek, więc żadna nie ginie, a rysuje się tylko nowa. Częściej nie: każde zajrzenie to praca także dla programu z filmem. Najwyżej połowa jednego rdzenia, słabszy komputer albo zajęte okno = rzadziej
-                if (!rusza) { Thread.Sleep(100); continue; } long czekaj = Math.Max(33, Math.Min(500, Math.Max(praca * 2, Volatile.Read(ref zwloka) > 60 ? zwloka * 3 : 0))); do { long s = z.ElapsedMilliseconds; if (DwmFlush() != 0 || z.ElapsedMilliseconds == s) Thread.Sleep(5); } while (z.ElapsedMilliseconds - t0 < czekaj - 8);
+                // zaglądamy 30 razy na sekundę (albo 15, wybór w Ustawieniach), w takt ekranu: film ma zwykle 24-25 klatek, więc żadna nie ginie, a rysuje się tylko nowa. Częściej nie: każde zajrzenie to praca także dla programu z filmem. Najwyżej połowa jednego rdzenia, słabszy komputer albo zajęte okno = rzadziej
+                if (!rusza) { Thread.Sleep(100); continue; } long czekaj = Math.Max(klatkaFilmu, Math.Min(500, Math.Max(praca * 2, Volatile.Read(ref zwloka) > 60 ? zwloka * 3 : 0))); ciezko = czekaj > 90 ? ciezko + 1 : Math.Max(0, ciezko - 2); if (ciezko > 40) { ciezko = 0; Dispatcher.BeginInvoke(new Action(() => CiezkiRuch(Tr("Filmy w kulach zwalniają")))); }   // przez kilka sekund nie nadąża nawet z 11 klatkami
+                do { long s = z.ElapsedMilliseconds; if (DwmFlush() != 0 || z.ElapsedMilliseconds == s) Thread.Sleep(5); } while (z.ElapsedMilliseconds - t0 < czekaj - 8);
             }
         }
         void Dzwiek1(IntPtr h, bool wycisz) { var prog = Win.Program(h); var t = Win.Tytul(h); ThreadPool.QueueUserWorkItem(_ => { bool ok = false; try { ok = GlosProgramu.Wycisz(prog, wycisz); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk programu"); } Dispatcher.BeginInvoke(new Action(() => Powiedz(ok ? Velivo.Jezyk.Tr(wycisz ? "Wyciszone: " : "Znowu słychać: ") + t : Velivo.Jezyk.Tr("Ten program teraz nic nie gra")))); }); }

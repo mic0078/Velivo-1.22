@@ -78,7 +78,7 @@ namespace VelivoOrbit
             }
             bool wrocil;
         }
-        void DostrojTempo() { if (Pomiary.GpuNr == tempoNr) return; tempoNr = Pomiary.GpuNr; if (WspolnyTakt) tempo.Odczyt(Pomiary.GpuNasz); }
+        void DostrojTempo() { if (Pomiary.GpuNr == tempoNr) return; tempoNr = Pomiary.GpuNr; if (!WspolnyTakt) return; tempo.Odczyt(Pomiary.GpuNasz); if (tempo.Stopien == 2) CiezkiRuch(Tr("Grafika ma dużo pracy")); }
         bool TloStoi => tempo.Stopien == 2;
         bool WspolnyTakt => ruchZ != null && ruchZ.IsEnabled && MozeRuszac;
         void KrokRuchu()

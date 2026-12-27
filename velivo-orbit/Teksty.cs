@@ -1292,6 +1292,8 @@ namespace Velivo
             { "Zapisz: ", "Save: " },
             { "Pod nową nazwą", "Under a new name" },
             { "Wczytaj inne", "Load another" },
+            { "Ulubione foldery i pliki", "Favourite folders and files" },
+            { "Nie masz jeszcze ulubionych. Prawy przycisk na pliku albo folderze i „Dodaj do ulubionych”", "You have no favourites yet. Right-click a file or folder and choose “Add to favourites”" },
         };
     }
 }

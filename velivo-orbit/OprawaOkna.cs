@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using static Velivo.Jezyk;
@@ -42,6 +43,12 @@ namespace VelivoOrbit
         }
         // oprawa programu pod spodem zajmuje cały ekran, więc po jej wyjściu na wierzch przypięte okna wracają nad nią
         internal void PrzypieteNadOprawa(Oprawa o) { foreach (var x in przypiete) if (o.IsVisible && x.Value.IsVisible && Przestrzen.Nad(o.Uchwyt, x.Key)) przestrzen.NaWierzch(x.Key); if (przypiete.Count > 0) UstawPrzypiete(); }
+
+        // ---------- ulubione ----------
+        // to, co leży w „Moich skrótach”: najpierw foldery i pliki, potem programy; reszta pod „Pokaż”
+        const int UlubionychNaj = 18;
+        internal List<WpisSterow> Ulubione() => Wszystko.Where(r => U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).OrderBy(r => r.Folder ? 0 : r.Program ? 2 : 1).ThenBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).Take(UlubionychNaj).Select(r => new WpisSterow { K = r.Id, R = r, Prog = r.Cel }).ToList();
+        internal void RysujUlubione(Canvas pl, Size s, double miejsce, Point skad, List<WpisSterow> l, Action zamknij) => RysujGrupe(pl, 12, 6, s, miejsce, skad, "skroty", l, zamknij, a => { if (!WidacKosmos) DoKregow(); a(); }, (Tr("Ulubione"), Tr("Pokaż"), () => OtworzMiejsce("skroty")));
 
         // ---------- zdjęcie okna ----------
         // sam program, bez ramki i reszty ekranu; do schowka i do folderu Obrazy

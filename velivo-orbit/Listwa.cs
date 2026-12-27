@@ -65,7 +65,9 @@ namespace VelivoOrbit
             var h = p.Teraz; if (h == IntPtr.Zero || p.FilmNaCalymEkranie) return; if (h != ogladany) { ogladany = h; raz = 0; } raz++; if (raz != 1 && raz != 3 && raz != 10) return; var prog = Win.Program(h); if (prog == "") return;
             Rogi.Zmierz(h, p.Pole(h), skala, r => Dispatcher.BeginInvoke(new Action(() => { var w = o.U.Rog(prog); int byl = w.R; if (Rogi.Naucz(w, r)) Opraw(); if (byl != w.R || w.Zgodnych > 0) o.U.Zapisz(); })));
         }
-        internal static ToolTip Dymek(string t) => new ToolTip { Content = Kolo.T(t, 14, FontWeights.Normal), Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, Padding = new Thickness(12, 6, 12, 7), Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        // dymek wygląda jak przyciski w Sterach: szkło, zaokrąglenie, obwódka i cień
+        static readonly ControlTemplate _dymek = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ToolTip'><Grid Margin='8,4,8,12'><Border CornerRadius='22' Margin='-4,3,-4,-9' Background='{DynamicResource PigulkaCien}' Opacity='0.1'/><Border CornerRadius='20' Margin='-2,2,-2,-6' Background='{DynamicResource PigulkaCien}' Opacity='0.2'/><Border CornerRadius='19' Margin='-1,1,-1,-3' Background='{DynamicResource PigulkaCien}' Opacity='0.34'/><Border CornerRadius='18' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' Padding='{TemplateBinding Padding}'><ContentPresenter/></Border></Grid></ControlTemplate>");
+        internal static ToolTip Dymek(string t) => new ToolTip { Template = _dymek, HasDropShadow = false, Content = Kolo.T(t, 14, FontWeights.Normal), Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, Padding = new Thickness(16, 7, 16, 8), Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
 
         // wysokość listwy w punktach ekranu: zawsze zasłania cały pasek Windows, gdy jest na dole
         // przy programie bez oprawy (Luzem) tylko tyle, ile ma pasek - zmaksymalizowane okno kończy się dokładnie nad nim

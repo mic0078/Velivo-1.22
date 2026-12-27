@@ -68,7 +68,7 @@ namespace VelivoOrbit
         static Grid Kapsula(Size s)
         {
             double r = Math.Min(s.Height / 2, 56); var g = new Grid { Width = s.Width, Height = s.Height }; Border B(double bok, double gora, double dol, string p, double k) { var b = new Border { CornerRadius = new CornerRadius(r + bok), Margin = new Thickness(-bok, gora, -bok, -dol), Opacity = k, IsHitTestVisible = false }; b.SetResourceReference(Border.BackgroundProperty, p); g.Children.Add(b); return b; }
-            B(4, 3, 9, "PigulkaCien", 0.1); B(2, 2, 6, "PigulkaCien", 0.2); B(1, 1, 3, "PigulkaCien", 0.34); B(0, 0, 0, "TloProgram", 1).IsHitTestVisible = true; B(0, 0, 0, "KulaBrzeg", 0.6); B(0, 0, 0, "KulaOdbicie", 1); B(0, 0, 0, "KulaPolysk", 0.6);
+            B(4, 3, 9, "PigulkaCien", 0.1); B(2, 2, 6, "PigulkaCien", 0.2); B(1, 1, 3, "PigulkaCien", 0.34); B(0, 0, 0, "TloDymka", 1).IsHitTestVisible = true;
             g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
         }
         // x, y = lewy górny róg kapsuły na płótnie; skad = środek grupy, z której wypływają programy

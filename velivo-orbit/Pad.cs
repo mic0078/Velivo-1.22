@@ -177,10 +177,11 @@ namespace VelivoOrbit
         }
 
         // ---------- ustawienia ----------
+        bool DrugiPad(Action potem) { if (!Pad.DrugiProgram()) return false; Pytanie(Tr("W Gaming Machine kontroler działa też poza grami. Wyłącz tam „Poza grami”, inaczej jeden przycisk zrobi dwie rzeczy naraz."), Tr("Rozumiem"), potem, true); return true; }
         Punkt PunktPada() => new Punkt { Obraz = Kolo.Rysunek("kontroler"), T = Tr("Kontroler do gier: ") + Tr(U.Pad ? padJest ? "działa" : "włączony, nie widzę go" : "wyłączony"), A = p => UstawieniaPada() };
         void UstawieniaPada()
         {
-            var l = new List<(string, Action)> { (Tr(U.Pad ? "Wyłącz kontroler" : "Włącz kontroler"), () => { U.Pad = !U.Pad; Zapisz(); WlaczPada(); Rysuj(null, false); if (!U.Pad) Powiedz(Tr("Kontroler nie steruje już Orbitem")); else if (Pad.DrugiProgram()) Pytanie(Tr("W Gaming Machine kontroler działa też poza grami. Wyłącz tam „Poza grami”, inaczej jeden przycisk zrobi dwie rzeczy naraz."), Tr("Rozumiem"), PrzyciskiPada, true); else PrzyciskiPada(); }), (Tr("Co robi który przycisk"), PrzyciskiPada),
+            var l = new List<(string, Action)> { (Tr(U.Pad ? "Wyłącz kontroler" : "Włącz kontroler"), () => { U.Pad = !U.Pad; Zapisz(); WlaczPada(); Rysuj(null, false); if (!U.Pad) Powiedz(Tr("Kontroler nie steruje już Orbitem")); else if (!DrugiPad(PrzyciskiPada)) PrzyciskiPada(); }), (Tr("Co robi który przycisk"), PrzyciskiPada),
                 (Tr("Powrót z programu: ") + Tr(U.PadPowrot ? "tak" : "nie"), () => { U.PadPowrot = !U.PadPowrot; Zapisz(); Powiedz(Tr(U.PadPowrot ? "Przytrzymaj razem Widok i Menu, żeby wrócić z programu do Orbita" : "Z programu wracasz myszą albo klawiaturą")); }) };
             Krag(Srodek(), Tr("Kontroler do gier"), l, true, "kontroler", "u-jak", "u-start");
         }

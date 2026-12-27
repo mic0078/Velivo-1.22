@@ -10,12 +10,12 @@ using static Velivo.Jezyk;
 namespace VelivoOrbit
 {
     // 💾 własne zestawy ustawień (właściciel 2026-12-27: „możliwość zapisu własnych ustawień wszystkich orbita, bo przecież użytkowników może być wielu”). Każdy zestaw to osobny plik z całym układem i nazwą; zmiana działa od razu, bez ponownego uruchamiania, i da się ją cofnąć.
-    // Nie wchodzi do zestawu to, co należy do komputera albo dzieje się samo (Osobne), i kontroler - ten włącza się tylko na wyraźne życzenie
+    // Nie wchodzi do zestawu to, co należy do komputera albo dzieje się samo (Osobne). Kontroler wchodzi (właściciel 2026-12-27: „kontroler też to nie przeszkadza”)
     sealed class ZapisaneUstawienia
     {
         public string Nazwa { get; set; } public string Kiedy { get; set; } public Uklad U { get; set; } internal string Plik;
         internal static string Folder = Path.Combine(Dziennik.Folder, "ustawienia"); internal const int Najwiecej = 12;
-        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Pad", "PadPowrot", "Zestaw" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
+        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
         static JavaScriptSerializer Js => new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static IEnumerable<PropertyInfo> Pola => typeof(Uklad).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => !Osobne.Contains(p.Name));
 
@@ -102,11 +102,11 @@ namespace VelivoOrbit
         // wszystko, co przy zwykłej zmianie robi każde ustawienie osobno
         void Zastosuj(Uklad nowe, string id)
         {
-            bool zwykle = U.ZwykleOkna; film?.Zamknij(); film = null; ZapisaneUstawienia.Przepisz(ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(nowe)), U); U.Zestaw = id;
+            bool zwykle = U.ZwykleOkna, pad = U.Pad; film?.Zamknij(); film = null; ZapisaneUstawienia.Przepisz(ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(nowe)), U); U.Zestaw = id;
             Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.Tlo, U.TloPlik); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = U.RuchStoi; KulaCentralna.Zapomnij();
             KursorOrbita.Zywe = false; KursorOrbita.UstawWielkosc(Math.Max(0, Math.Min(2, U.KursorWielkosc))); KursorOrbita.Wlacz(U.Kursor); KursorOrbita.WlaczWWindows(U.KursorWindows); KursorOrbita.Zywe = Anim && !U.RuchStoi;
             listaIkon.Clear(); foreach (var r in Wszystko.Concat(dyski)) r.Ikona = null; gdzie.Clear(); if (zL != null) { zL.Wszystkie = zP.Wszystkie = null; }
-            droga.Clear(); w = new Widok(); szukaj.Text = ""; PierwszeGrupy(); Odnow(); if (zwykle != U.ZwykleOkna) { if (U.ZwykleOkna) Wylacz(); else Wlacz(); } if (przestrzen != null) Usypianie.Ustaw(U.Usypia); UstawOknaRogow(); PokazLampki(); WlaczPodklad(); Wczytaj();
+            droga.Clear(); w = new Widok(); szukaj.Text = ""; PierwszeGrupy(); Odnow(); if (zwykle != U.ZwykleOkna) { if (U.ZwykleOkna) Wylacz(); else Wlacz(); } if (przestrzen != null) Usypianie.Ustaw(U.Usypia); UstawOknaRogow(); PokazLampki(); WlaczPodklad(); if (pad != U.Pad) WlaczPada(); Wczytaj(); if (!pad && U.Pad) DrugiPad(() => { });
         }
     }
 }

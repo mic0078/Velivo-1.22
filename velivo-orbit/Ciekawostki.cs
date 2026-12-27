@@ -130,14 +130,28 @@ namespace VelivoOrbit
                 "Jasny pierścień to rozgrzany gaz, który krąży tuż przed wpadnięciem do środka",
                 "Gdy zderzają się dwie czarne dziury, drży cała przestrzeń, także u nas",
             },
+            ["Wszechświat"] = new[]
+            {
+                "Wszechświat ma około 13,8 miliarda lat",
+                "Wszystko, co widać, to tylko około 5 procent Wszechświata",
+                "Droga Mleczna ma około 100 tysięcy lat świetlnych szerokości i ponad 100 miliardów gwiazd",
+                "Światło z galaktyki Andromedy leci do nas około 2,5 miliona lat",
+                "Około trzech czwartych gwiazd w naszej galaktyce to czerwone karły, mniejsze od Słońca",
+                "Łyżeczka materii z gwiazdy neutronowej ważyłaby około miliarda ton",
+                "Mgławica Krab to ślad po wybuchu gwiazdy, który ludzie widzieli w 1054 roku",
+                "W środku Mgławicy Krab jest gwiazda, która obraca się 30 razy na sekundę",
+                "Znamy już ponad 6 tysięcy planet poza Układem Słonecznym",
+                "Voyager 1 to najdalszy przedmiot zrobiony przez człowieka. Leci już między gwiazdami",
+                "W zderzeniu dwóch gwiazd neutronowych powstało złoto. Zobaczono to w 2017 roku",
+                "Uran krąży wokół Słońca przechylony na bok, jakby się toczył",
+                "Na stacji kosmicznej Słońce wschodzi i zachodzi 16 razy na dobę",
+                "W próbkach z asteroidy Bennu jest 14 z 20 aminokwasów, z których zbudowane jest życie",
+                "W 2022 roku sonda DART celowo uderzyła w planetoidę i zmieniła jej drogę",
+            },
         };
-        static readonly Dictionary<string, Queue<string>> kolej = new Dictionary<string, Queue<string>>(); static readonly Random los = new Random();
         internal static string Temat(string swiat) => swiat == null ? null : O.ContainsKey(swiat) ? swiat : Nasze;
-        // wszystkie po kolei w losowym porządku, żeby ta sama nie wracała, zanim nie pokażą się pozostałe
-        internal static string Nastepna(string swiat)
-        {
-            var t = Temat(swiat); if (!kolej.TryGetValue(t, out var q) || q.Count == 0) { var l = O[t].OrderBy(x => los.Next()).ToList(); if (t == Nasze) { l.Remove(O[Nasze][0]); l.Insert(0, O[Nasze][0]); } kolej[t] = q = new Queue<string>(l); } return q.Dequeue();
-        }
+        // gotowy tekst w wybranym języku; ta sama kolejka co w oknie świata
+        internal static string Nastepna(string swiat) => BazaWiedzy.Fakty(Temat(swiat)).Nastepna().Tekst;
         // zwykle = to, co dymek mówił dotąd (null, gdy nic); ciekawostki losują się przy każdym otwarciu
         internal static ToolTip Dymek(FrameworkElement przy, string swiat, string zwykle)
         {
@@ -145,7 +159,7 @@ namespace VelivoOrbit
             d.Opened += (s, e) =>
             {
                 sp.Children.Clear(); void T(string x, double pt, FontWeight g, Brush b, double gora) { var t = Kolo.T(x, pt, g, b); t.TextWrapping = TextWrapping.Wrap; t.TextAlignment = TextAlignment.Left; t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(0, gora, 0, 0); sp.Children.Add(t); }
-                T(Tr(swiat), 17, FontWeights.Bold, Kolo.Mieta, 0); for (int i = 0; i < 2; i++) T(Tr(Nastepna(swiat)), 14, FontWeights.Normal, Kolo.Napis, 5); if (zwykle != null) T(zwykle, 12.5, FontWeights.Normal, Kolo.Szary, 8);
+                T(Tr(swiat), 17, FontWeights.Bold, Kolo.Mieta, 0); for (int i = 0; i < 2; i++) T(Nastepna(swiat), 14, FontWeights.Normal, Kolo.Napis, 5); if (zwykle != null) T(zwykle, 12.5, FontWeights.Normal, Kolo.Szary, 8);
             };
             return d;
         }

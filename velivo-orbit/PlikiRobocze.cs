@@ -83,7 +83,7 @@ namespace VelivoOrbit
         // tylko nasze pliki; folder znika, gdy nic innego w nim nie ma
         static void Sprzatnij(string f)
         {
-            try { foreach (var (p, wzor) in new[] { ("ikony", "*.png"), ("dzien", "*.jpg"), ("dzien", "spis.json"), ("muzyka", "*"), ("tla", "*") }) { var d = Path.Combine(f, p); if (Directory.Exists(d)) foreach (var x in Directory.GetFiles(d, wzor)) Skasuj(x); } foreach (var d in new[] { Path.Combine(f, "ikony"), Path.Combine(f, "dzien"), Path.Combine(f, "muzyka"), Path.Combine(f, "tla"), f }) if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d); }
+            try { foreach (var (p, wzor) in new[] { ("ikony", "*.png"), ("dzien", "*.jpg"), (@"dzien\galeria", "*.jpg"), ("dzien", "spis.json"), ("muzyka", "*"), ("tla", "*") }) { var d = Path.Combine(f, p); if (Directory.Exists(d)) foreach (var x in Directory.GetFiles(d, wzor)) Skasuj(x); } foreach (var d in new[] { Path.Combine(f, "ikony"), Path.Combine(f, "dzien"), Path.Combine(f, "muzyka"), Path.Combine(f, "tla"), f }) if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "pliki robocze"); }
         }
         // nieprzeniesione zdjęcie pobierze się samo

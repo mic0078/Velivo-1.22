@@ -7,7 +7,7 @@ namespace VelivoOrbit
     {
         internal readonly string Podtytul; internal readonly (string plik, string opis, string autor)[] Zdjecia; internal readonly (string nazwa, string ile, string porownanie)[] Liczby; internal readonly string[] Opis;
         Swiat(string p, (string, string, string)[] z, (string, string, string)[] l, string[] o) { Podtytul = p; Zdjecia = z; Liczby = l; Opis = o; }
-        internal static readonly string[] Kolej = { "Słońce", "Wenus", "Ziemia", "Księżyc", "Mars", "Jowisz", "Saturn", "Neptun", "Czarna dziura" };
+        internal static readonly string[] Kolej = { "Słońce", "Wenus", "Ziemia", "Księżyc", "Mars", "Jowisz", "Saturn", "Neptun", "Czarna dziura", "Wszechświat" };
         internal static readonly Dictionary<string, Swiat> O = new Dictionary<string, Swiat>
         {
             ["Słońce"] = new Swiat("nasza gwiazda",
@@ -46,6 +46,10 @@ namespace VelivoOrbit
                 new[] { ("cz1", "Pierwsze zdjęcie czarnej dziury, galaktyka M87", "EHT Collaboration, CC BY 4.0, creativecommons.org/licenses/by/4.0"), ("cz2", "Środek naszej galaktyki, tu kryje się nasza czarna dziura", "NASA/JPL-Caltech/ESA/CXC/STScI"), ("cz3", "Strumień wyrzucany z okolic czarnej dziury M87", "NASA, Hubble Heritage Team (STScI/AURA)"), ("cz4", "Galaktyka M87, w której mieszka", "NASA/JPL-Caltech/IPAC/Event Horizon Telescope Collaboration") },
                 new[] { ("Masa tej z M87", "6,5 mld Słońc", "to ta z pierwszego zdjęcia"), ("Droga do M87", "55 mln lat świetlnych", "tyle leciało do nas to światło"), ("Masa naszej", "4 mln Słońc", "w środku Drogi Mlecznej"), ("Droga do naszej", "27 tys. lat świetlnych", "nic nam nie grozi"), ("Pierwsze zdjęcie", "2019 rok", "obserwacje z 2017 roku"), ("Najbliższa znana", "1560 lat świetlnych", "nazywa się Gaia BH1") },
                 new[] { "Czarna dziura to ogromna masa ściśnięta na bardzo małej przestrzeni. Przyciąga tak mocno, że nie wypuszcza nawet światła.", "Samej dziury nie widać. Widać rozgrzany gaz, który krąży dookoła, i ciemny cień w środku.", "Zdjęcie powstało z połączenia radioteleskopów z różnych stron świata. Razem działały jak jeden teleskop wielkości Ziemi." }),
+            ["Wszechświat"] = new Swiat("wszystko, co istnieje",
+                new[] { ("ws1", "Tysiące galaktyk na skrawku nieba", "NASA, ESA, H. Teplitz, M. Rafelski (IPAC/Caltech), A. Koekemoer (STScI), R. Windhorst (ASU), Z. Levay (STScI)"), ("ws2", "Galaktyka Andromedy w podczerwieni", "NASA/JPL-Caltech"), ("ws3", "Kosmiczne Klify, tu rodzą się gwiazdy", "NASA, ESA, CSA, STScI"), ("ws4", "Mgławica Krab, ślad po wybuchu gwiazdy", "NASA, ESA, J. Hester (Arizona State Univ.)") },
+                new[] { ("Wiek", "13,8 mld lat", "od Wielkiego Wybuchu"), ("Droga Mleczna", "100 tys. lat świetlnych", "od brzegu do brzegu"), ("Gwiazdy w naszej galaktyce", "ponad 100 mld", "Słońce to jedna z nich"), ("Do Andromedy", "2,5 mln lat świetlnych", "to najbliższa duża galaktyka"), ("Zwykła materia", "tylko 5 procent", "resztę znamy słabo"), ("Znane planety", "ponad 6 tysięcy", "poza Układem Słonecznym") },
+                new[] { "Wszechświat zaczął się około 13,8 miliarda lat temu od Wielkiego Wybuchu i od tamtej pory wciąż się powiększa.", "Gwiazdy łączą się w galaktyki. Nasza to Droga Mleczna, a takich galaktyk są miliardy.", "Im dalej patrzymy, tym dawniejsze światło widzimy. Teleskopy pokazują więc Wszechświat taki, jaki był dawno temu." }),
         };
     }
 }

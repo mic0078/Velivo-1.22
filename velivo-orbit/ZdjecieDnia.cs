@@ -22,9 +22,9 @@ namespace VelivoOrbit
     // 🌌 „Zdjęcie dnia” i nowości o planetach (właściciel 2026-12-27: „uzupełnianie z netą też by było ciekawe, to kopalnia wiedzy”). Lista z opisami po polsku i angielsku leży w naszym repozytorium (wiedza/orbit-dzien.json), same zdjęcia pobierają się z biblioteki NASA. Raz dziennie, w tle, tylko gdy widać Kosmos; niczego nie wysyła
     static class DzienKosmosu
     {
-        public sealed class Wpis { public string id { get; set; } public string adres { get; set; } public string autor { get; set; } public bool caly { get; set; } public int x { get; set; } public int y { get; set; } public string[] pl { get; set; } public string[] en { get; set; } internal string[] T => En ? en : pl; }
-        public sealed class Nowosc { public string swiat { get; set; } public string pl { get; set; } public string en { get; set; } }
-        public sealed class Spis { public string od { get; set; } public List<Wpis> zdjecia { get; set; } public List<Nowosc> nowe { get; set; } internal DateTime Od; }
+        public sealed class Wpis { public string swiat { get; set; } public bool bezFaktu { get; set; } public string id { get; set; } public string adres { get; set; } public string autor { get; set; } public bool caly { get; set; } public int x { get; set; } public int y { get; set; } public string[] pl { get; set; } public string[] en { get; set; } internal string[] T => En ? en : pl; }
+        public sealed class Nowosc { public string swiat { get; set; } public string bylo { get; set; } public string pl { get; set; } public string en { get; set; } }
+        public sealed class Spis { public string od { get; set; } public List<Wpis> zdjecia { get; set; } public List<Nowosc> nowe { get; set; } public List<Wpis> galeria { get; set; } public List<Nowosc> fakty { get; set; } public List<Nowosc> poprawki { get; set; } internal DateTime Od; }
 
         internal const int Dni = 5, NaDysku = 30; const int NajSpis = 2 << 20, NajZdjecie = 15 << 20;
         internal static string Folder => System.IO.Path.Combine(PlikiRobocze.Folder ?? Dziennik.Folder, "dzien"); internal static string ZdjeciaZ = "https://images-assets.nasa.gov/image/"; static string PlikSpisu => System.IO.Path.Combine(Folder, "spis.json");
@@ -37,8 +37,8 @@ namespace VelivoOrbit
         {
             try
             {
-                var s = new JavaScriptSerializer { MaxJsonLength = NajSpis }.Deserialize<Spis>(t); if (s?.zdjecia == null || !DateTime.TryParseExact(s.od, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out s.Od)) return null; bool Dobre(string[] o) => o != null && o.Length == 3 && o.All(a => !string.IsNullOrWhiteSpace(a) && a.Length < 600);
-                s.zdjecia.RemoveAll(z => string.IsNullOrEmpty(z?.id) || z.adres == null || !z.adres.StartsWith(ZdjeciaZ, StringComparison.Ordinal) || string.IsNullOrEmpty(z.autor) || !Dobre(z.pl) || !Dobre(z.en)); foreach (var z in s.zdjecia) { z.x = Math.Sign(z.x); z.y = Math.Sign(z.y); }
+                var s = new JavaScriptSerializer { MaxJsonLength = NajSpis }.Deserialize<Spis>(t); if (s?.zdjecia == null || !DateTime.TryParseExact(s.od, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out s.Od)) return null; bool Dobre(string[] o, int ile) => o != null && o.Length == ile && o.All(a => !string.IsNullOrWhiteSpace(a) && a.Length < 600);
+                bool Zly(Wpis z, int ile) => string.IsNullOrEmpty(z?.id) || z.adres == null || !z.adres.StartsWith(ZdjeciaZ, StringComparison.Ordinal) || string.IsNullOrEmpty(z.autor) || !Dobre(z.pl, ile) || !Dobre(z.en, ile); s.zdjecia.RemoveAll(z => Zly(z, 3)); if (s.galeria == null) s.galeria = new List<Wpis>(); s.galeria.RemoveAll(z => Zly(z, 1)); s.fakty?.RemoveAll(x => string.IsNullOrWhiteSpace(x?.pl) || string.IsNullOrWhiteSpace(x.en) || x.pl.Length > 300 || x.en.Length > 300); foreach (var z in s.zdjecia.Concat(s.galeria)) { z.x = Math.Sign(z.x); z.y = Math.Sign(z.y); }
                 return s.zdjecia.Count == 0 ? null : s;
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException) { Dziennik.Blad(ex, "zdjęcie dnia"); return null; }
@@ -47,10 +47,24 @@ namespace VelivoOrbit
         internal static Wpis Na(DateTime d) { var s = Lista; if (s == null) return null; int n = s.zdjecia.Count, i = (int)(d.Date - s.Od).TotalDays % n; return s.zdjecia[i < 0 ? i + n : i]; }
         internal static string Nowe(string swiat) { var n = Lista?.nowe?.LastOrDefault(x => x?.swiat == swiat); return n == null ? null : En ? n.en : n.pl; }
         internal static string Plik(Wpis w) => System.IO.Path.Combine(Folder, Regex.Replace(w.id, "[^A-Za-z0-9_-]", "_") + ".jpg");
+        // zdjęcia wylosowane w oknie świata leżą osobno, bo „Zdjęcie dnia” sprząta swoje po 30 dniach; tu zostaje 40 ostatnio oglądanych
+        internal const int WGalerii = 40; static string PlikGalerii(Wpis w) => System.IO.Path.Combine(Folder, "galeria", System.IO.Path.GetFileName(Plik(w)));
+        internal static string Gotowe(Wpis w) { var p = Plik(w); if (File.Exists(p)) return p; p = PlikGalerii(w); return File.Exists(p) ? p : null; }
+        internal static void DoGalerii(Wpis w, Action<string> potem) => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            string p = null;
+            try
+            {
+                var cel = PlikGalerii(w); Directory.CreateDirectory(System.IO.Path.GetDirectoryName(cel)); if (PobierzZdjecie(w, cel)) { p = cel; foreach (var f in new DirectoryInfo(System.IO.Path.GetDirectoryName(cel)).GetFiles("*.jpg").OrderByDescending(x => x.LastWriteTimeUtc).Skip(WGalerii)) f.Delete(); }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie świata"); PlikiRobocze.Zawiodl(); }
+            potem(p);
+        });
+        internal static bool Stary => Lista == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > 20;
 
         // z zegara okna; tylko porównanie czasu, dopóki nie pora
         internal static void Sprawdz() { if (DateTime.Now < nastepne) return; nastepne = DateTime.Now.AddHours(1); Pobierz(1, null); }
-        // ile dni wstecz; potem(true) = wszystko jest na dysku. Wraca w innym wątku
+        // ile dni wstecz (0 = tylko świeża lista); potem(true) = wszystko jest na dysku. Wraca w innym wątku
         internal static void Pobierz(int dni, Action<bool> potem)
         {
             if (Interlocked.CompareExchange(ref pracuje, 1, 0) != 0) { if (potem != null) ThreadPool.QueueUserWorkItem(_ => { for (int i = 0; i < 600 && Volatile.Read(ref pracuje) != 0; i++) Thread.Sleep(100); Pobierz(dni, potem); }); return; }
@@ -59,8 +73,8 @@ namespace VelivoOrbit
                 bool ok = false;
                 try
                 {
-                    Directory.CreateDirectory(Folder); if (Lista == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > 20) PobierzSpis();
-                    if (Lista != null) { ok = true; for (int i = 0; i < dni; i++) ok &= PobierzZdjecie(Na(DateTime.Today.AddDays(-i))); if (ok) { nastepne = DateTime.Today.AddDays(1).AddMinutes(5); Sprzatnij(); } }
+                    Directory.CreateDirectory(Folder); bool stary = Stary; if (stary) PobierzSpis();
+                    if (dni == 0) ok = !stary || !Stary; else if (Lista != null) { ok = true; for (int i = 0; i < dni; i++) { var w = Na(DateTime.Today.AddDays(-i)); ok &= PobierzZdjecie(w, Plik(w)); } if (ok) { nastepne = DateTime.Today.AddDays(1).AddMinutes(5); Sprzatnij(); } }
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie dnia"); ok = false; PlikiRobocze.Zawiodl(); }
                 finally { Volatile.Write(ref pracuje, 0); }
@@ -71,9 +85,9 @@ namespace VelivoOrbit
         {
             foreach (var a in Adresy) { var b = Sciagnij(a, NajSpis); if (b == null) continue; var s = Odczytaj(Encoding.UTF8.GetString(b)); if (s == null) continue; Zapisz(PlikSpisu, b); lock (_kl) { spis = s; czytany = true; } return; }
         }
-        static bool PobierzZdjecie(Wpis w)
+        static bool PobierzZdjecie(Wpis w, string p)
         {
-            var p = Plik(w); if (File.Exists(p)) return true; var b = Sciagnij(w.adres, NajZdjecie); if (b == null) return false;
+            if (File.Exists(p)) return true; var b = Sciagnij(w.adres, NajZdjecie); if (b == null) return false;
             // ucięty albo zły plik nie może zostać na dysku, bo już by się nie pobrał ponownie
             try { using (var m = new MemoryStream(b)) if (BitmapDecoder.Create(m, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0].PixelWidth < 100) return false; } catch (Exception ex) when (ex is NotSupportedException || ex is IOException || ex is ArgumentException || ex is InvalidOperationException || ex is System.Runtime.InteropServices.COMException || ex is OverflowException) { Dziennik.Blad(ex, "zdjęcie dnia"); return false; }
             Zapisz(p, b); return true;
@@ -101,7 +115,7 @@ namespace VelivoOrbit
         internal void OtworzZdjecieDnia() { if (!U.Nowosci) { UstawNowosci(); return; } if (!WidacKosmos) DoKregow(); DymekSwiata.Zamknij(); Dzwiek.Graj("menu"); Nakladka(); RysujDzien(0, true); }
         static TextBlock NapisOkna(string x, double pt, bool gruby, Brush b, double w) { var t = Kolo.T(x, pt, gruby ? FontWeights.Bold : FontWeights.Normal, b); t.TextAlignment = TextAlignment.Left; t.HorizontalAlignment = HorizontalAlignment.Left; t.TextWrapping = TextWrapping.Wrap; if (w > 0) t.Width = w; return t; }
         Kolo ZamknijOkno() { var z = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(Tr("Zamknij")), Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L11,11 M11,0 L0,11"), Stroke = Kolo.Napis, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round } }; System.Windows.Automation.AutomationProperties.SetName(z, Tr("Zamknij")); z.Click += (s, e) => ZamknijNakladke(); return z; }
-        static Brush Zloty => Kolo.Jasny ? PanelWindows.Barwa(0xFF9A6400) : PanelWindows.Barwa(0xFFFFD36B);
+        static Brush Zloty => Kolo.Jasny ? Kolo.B(0xFF9A6400) : PanelWindows.Barwa(0xFFFFD36B);
 
         void RysujDzien(int wstecz, bool pobierz)
         {

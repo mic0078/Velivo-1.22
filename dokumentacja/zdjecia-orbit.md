@@ -40,5 +40,9 @@ Pliki `velivo-orbit/swiaty/*.jpg` (1080×900). Zmiany względem oryginałów: ty
 | cz2 | Czarna dziura: Środek naszej galaktyki, tu kryje się nasza czarna dziura | NASA/JPL-Caltech/ESA/CXC/STScI | https://images.nasa.gov/details/PIA12348 | NASA, bez praw autorskich |
 | cz3 | Czarna dziura: Strumień wyrzucany z okolic czarnej dziury M87 | NASA, Hubble Heritage Team (STScI/AURA) | https://commons.wikimedia.org/wiki/File:M87_jet.jpg | domena publiczna (NASA) |
 | cz4 | Czarna dziura: Galaktyka M87, w której mieszka | NASA/JPL-Caltech/IPAC/Event Horizon Telescope Collaboration | https://images.nasa.gov/details/PIA23122 | NASA, bez praw autorskich |
+| ws1 | Wszechświat: Tysiące galaktyk na skrawku nieba | NASA, ESA, H. Teplitz, M. Rafelski (IPAC/Caltech), A. Koekemoer (STScI), R. Windhorst (ASU), Z. Levay (STScI) | https://images.nasa.gov/details/GSFC_20171208_Archive_e001061 | NASA, bez praw autorskich |
+| ws2 | Wszechświat: Galaktyka Andromedy w podczerwieni | NASA/JPL-Caltech | https://images.nasa.gov/details/PIA26276 | NASA, bez praw autorskich |
+| ws3 | Wszechświat: Kosmiczne Klify, tu rodzą się gwiazdy | NASA, ESA, CSA, STScI | https://images.nasa.gov/details/carina_nebula | NASA, bez praw autorskich |
+| ws4 | Wszechświat: Mgławica Krab, ślad po wybuchu gwiazdy | NASA, ESA, J. Hester (Arizona State Univ.) | https://images.nasa.gov/details/PIA03606 | NASA, bez praw autorskich |
 
-„Zdjęcie dnia”: lista, autorzy i adresy w `wiedza/orbit-dzien.json`; wszystkie z biblioteki NASA (images.nasa.gov), pobierane na komputer użytkownika, w programie ich nie ma.
+„Zdjęcie dnia”: lista, autorzy i adresy w `wiedza/orbit-dzien.json`; wszystkie z biblioteki NASA (images.nasa.gov), pobierane na komputer użytkownika, w programie ich nie ma. To samo dotyczy zdjęć losowanych w oknie świata (`galeria` w tym samym pliku). Na listę wchodzą tylko zdjęcia obejrzane, z podpisem NASA albo NASA/ESA/CSA, bez rozpoznawalnych osób i bez zastrzeżeń cudzych praw; wyszukiwarka NASA nie jest odpytywana na żywo, bo zwraca też zdjęcia z prawami innych autorów.

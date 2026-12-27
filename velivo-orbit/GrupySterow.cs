@@ -62,7 +62,7 @@ namespace VelivoOrbit
 
         // ---------- otwarta grupa ----------
         // kapsuła z tego samego szkła co przyciski w Sterach, równo nad nimi (właściciel 2026-12-27: „ten łuk nie pasuje do reszty”); nazwa i „Ułóż” z lewej, programy w rzędach
-        const double WpisD = 62, WpisW = 100, WpisH = 100, NazwaW = 142; internal const double NadSterami = 8;
+        internal const double WpisD = 62, WpisW = 100, WpisH = 100, NadSterami = 8; const double NazwaW = 142;
         static int Kolumny(int ile, double miejsce) { int naj = Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)); return Math.Min(ile, Math.Min(naj, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(ile * 2.5))))); }
         internal static Size RozmiarGrupy(int ile, double miejsce) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * WpisH + 18); }
         internal static Grid Kapsula(Size s)

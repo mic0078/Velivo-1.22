@@ -1121,6 +1121,8 @@ namespace Velivo
             { "Zakończ nagrywanie", "Stop recording" },
             { "Razem z dźwiękiem. Drugie kliknięcie kończy, film trafi do Wideo", "With sound. A second click ends it and the film goes to Videos" },
             { "Nagraj ekran", "Record the screen" },
+            { "Zdjęcie albo nagranie", "Snapshot or recording" },
+            { "Trafi do Obrazów i do schowka", "Goes to Pictures and the clipboard" },
             { "Cały ekran trafi do Obrazów i do schowka", "The whole screen goes to Pictures and the clipboard" },
             { "Zdjęcie Kosmosu", "Snapshot of Space" },
             { "Głośność komputera", "Computer volume" },

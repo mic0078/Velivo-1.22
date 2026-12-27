@@ -36,7 +36,7 @@ namespace VelivoOrbit
         internal void Pokaz(Przestrzen.Prostokat pole, List<Otwor> otwory, double skala, bool zewnetrznyRog, ImageSource ikona)
         {
             // samo przesunięcie nie rysuje niczego od nowa
-            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + string.Join("|", otwory.Select(x => x.H + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
+            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.Nagrywa + string.Join("|", otwory.Select(x => x.H + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
             if (!byla) Show();   // od razu, bez rozjaśniania: to okno na cały ekran i każda klatka kosztowała tyle co cały ekran
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
@@ -60,7 +60,7 @@ namespace VelivoOrbit
                 var r = R(x); bool wl = x.Wlasne; if (wl) { var ka = new Rectangle { Width = r.Width + 16, Height = r.Height + 54, RadiusX = rog, RadiusY = rog, Stroke = Obwod, StrokeThickness = 2.5, IsHitTestVisible = false }; Canvas.SetLeft(ka, r.X - 8); Canvas.SetTop(ka, r.Y - 46); c.Children.Add(ka); } var ob = new Rectangle { Width = r.Width + 4, Height = r.Height + 4, RadiusX = x.Rog + 2, RadiusY = x.Rog + 2, Stroke = x.Teraz && !wl ? Obwod : Kolo.Linia, StrokeThickness = x.Teraz && !wl ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ob, r.X - 2); Canvas.SetTop(ob, r.Y - 2); c.Children.Add(ob);
                 double od = wl ? r.Y - 44 : otwory.Where(q => q.H != x.H && q.P.B <= x.P.T).Select(q => R(q).Bottom + 3).DefaultIfEmpty(0).Max(), gora = Math.Max(30, r.Y - od - 4), d = Math.Min(34, gora - 6); var uch = x.H; bool waskie = r.Width < 540 || r.Height < 300;
                 if (wl && !zewn && o.P.Ustawialne(uch)) { var za = new Border { Width = r.Width + 16, Height = 46, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll }; Canvas.SetLeft(za, r.X - 8); Canvas.SetTop(za, r.Y - 46); za.MouseLeftButtonDown += (q, e) => { e.Handled = true; Chwyc(uch); }; c.Children.Add(za); if (!x.Stala) Brzegi(uch, new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54)); }
-                // od prawej: zamknij, wielkość, zwiń, róg, szybkie; od lewej: głośność, zdjęcie, pinezka (właściciel 2026-12-27)
+                // od prawej: zamknij, wielkość, zwiń, róg, szybkie; od lewej: głośność, aparat, pinezka (właściciel 2026-12-27)
                 int np = 0, nl = 0; void Poloz(Kolo k, double lewy) { Canvas.SetLeft(k, lewy); Canvas.SetTop(k, od + (gora - d) / 2); c.Children.Add(k); } void Prawy(Kolo k) => Poloz(k, r.Right - 12 - d - np++ * (d + 8)); void Lewy(Kolo k) => Poloz(k, r.X + 12 + nl++ * (d + 8));
                 // tytuł na środku okna, a gdy zawadzałby o przyciski - na środku miejsca między nimi
                 void Napis1()
@@ -75,7 +75,7 @@ namespace VelivoOrbit
                 if (!x.Stala) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // zwijanie: kawałek orbity z satelitą - program staje się satelitą na głównym ekranie
                 Prawy(G(Tr("Zwiń na orbitę"), ZnakZwin(), () => o.NaOrbite(uch))); Lewy(PrzyciskGlosu(uch, Z));
-                bool mini = r.Width < 420; if (!mini) Lewy(Z(Tr("Zdjęcie okna"), ZnakFoto, 0.6, () => o.ZdjecieOkna(uch, x.P)));
+                bool mini = r.Width < 420; if (!mini) Lewy(PrzyciskAparatu(uch, x.P, Z));
                 if ((!mini || x.Przypiete) && o.P.Ustawialne(uch) && !o.P.WParze(uch)) { var pi = Z(Tr(x.Przypiete ? "Odepnij: okno nie będzie już zawsze na wierzchu" : "Przypnij: okno zostanie zawsze na wierzchu"), "M8.5,4 H15.5 M10,4 V10 L7,13.5 H17 L14,10 V4 M12,13.5 V20.5", 0.6, () => o.Przypnij(uch)); if (x.Przypiete) { pi.BorderBrush = Kolo.Mieta; pi.Tag = 3.0; } Lewy(pi); }
                 if (r.Width >= 480) Lewy(PrzyciskNarzedzi(uch, r.X)); if (x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
                 // w róg Kosmosu: mały ekran z oknem w rogu
@@ -120,7 +120,7 @@ namespace VelivoOrbit
         // ---------- głośność jednego programu ----------
         // pokrętło w osobnym okienku: oprawa małego okna jest za mała, żeby je zmieścić; znika chwilę po zjechaniu myszą
         System.Windows.Controls.Primitives.Popup okienko; System.Windows.Threading.DispatcherTimer okienkoZ; Pokretlo glos; IntPtr glosH; static readonly HashSet<string> gra = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
+        void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = aparatH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
         Kolo PrzyciskGlosu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
         {
             var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), ZnakGlosu, 0.62, () => { if (glosH == h) { ZamknijOkienko(); return; } var kk = k; Glos(prog, v => { if (v < 0) o.Powiedz(Tr("Ten program teraz nic nie gra")); else PokazGlos(h, prog, kk, v); }); });
@@ -145,6 +145,32 @@ namespace VelivoOrbit
             return (new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Child = t }, zeg);
         }
         internal const string ZnakGlosu = "M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15,9.5 Q17,12 15,14.5 M17.6,6.8 Q21.6,12 17.6,17.2", ZnakFoto = "M4.5,8 H8 L9.6,5.5 H14.4 L16,8 H19.5 A1.5,1.5 0 0 1 21,9.5 V17 A1.5,1.5 0 0 1 19.5,18.5 H4.5 A1.5,1.5 0 0 1 3,17 V9.5 A1.5,1.5 0 0 1 4.5,8 Z M15.2,13 A3.2,3.2 0 1 1 8.8,13 A3.2,3.2 0 1 1 15.2,13";
+
+        // ---------- zdjęcie i nagrywanie ----------
+        // pod aparatem wybór: zdjęcie okna albo nagranie całego ekranu; w trakcie nagrywania ta sama ikona to stop (właściciel 2026-12-27)
+        IntPtr aparatH;
+        Kolo PrzyciskAparatu(IntPtr h, Przestrzen.Prostokat pole, Func<string, string, double, Action, Kolo> Z)
+        {
+            if (o.Nagrywa) { var st = Z(Tr("Zakończ nagrywanie"), Okno.ZnakStop, 0.6, o.PrzelaczNagrywanie); st.Obraz(PanelWindows.Obraz(Okno.ZnakStop, 0xFFFF6B6B)); st.BorderBrush = Kolo.B(0xFFFF6B6B); st.Tag = 2.5; return st; }
+            Kolo k = null; k = Z(Tr("Zdjęcie albo nagranie"), ZnakFoto, 0.6, () =>
+            {
+                if (aparatH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); aparatH = h; Dzwiek.Graj("menu"); if (k.ToolTip is ToolTip d) d.IsOpen = false; var pl = WyborAparatu(ZamknijOkienko, Tr("Zdjęcie okna"), Tr("Trafi do Obrazów i do schowka"), () => o.ZdjecieOkna(h, pole), o.PrzelaczNagrywanie);
+                var ek = o.P.Ekran(); Okienko(pl, Math.Max(ek.L / skalaO, Math.Min(ek.R / skalaO - pl.Width, poleL / skalaO + Srodek(k).X - pl.Width / 2)), k, () => false);
+            });
+            return k;
+        }
+
+        // ten sam wybór w ramce okna i w Kosmosie
+        internal static Canvas WyborAparatu(Action zamknij, string zdjecie, string opisZdjecia, Action zrob, Action nagraj)
+        {
+            const double kol = 122; var s = new Size(2 * kol + 44, Okno.WpisH + 18); var pl = new Canvas { Width = s.Width + 24, Height = s.Height + 20 }; var kap = Okno.Kapsula(s); Canvas.SetLeft(kap, 12); Canvas.SetTop(kap, 6); pl.Children.Add(kap);
+            void Wpis(int nr, string nazwa, string opis, string znak, Action a)
+            {
+                var p = new Point(12 + 22 + (nr + 0.5) * kol, 6 + 17 + Okno.WpisD / 2); var k = new Kolo(Okno.WpisD, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa + "\n" + opis) }; k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), nazwa, Okno.WpisD * 0.56); k.Click += (q, e) => { zamknij(); a(); }; k.Postaw(pl, p);
+                var t = new Przewijany(Kolo.T(nazwa, 13), 114) { IsHitTestVisible = false }; t.Measure(new Size(114, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + Okno.WpisD / 2 + 7); pl.Children.Add(t);
+            }
+            Wpis(0, zdjecie, opisZdjecia, ZnakFoto, zrob); Wpis(1, Tr("Nagraj ekran"), Tr("Razem z dźwiękiem. Drugie kliknięcie kończy, film trafi do Wideo"), Okno.ZnakFilm, nagraj); return pl;
+        }
 
         // ---------- narzędzia i ulubione ----------
         IntPtr ulubH; internal const string Skrzynka = "M4,9 H20 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 Z M9,9 V6 A1,1 0 0 1 10,5 H14 A1,1 0 0 1 15,6 V9 M4,13.5 H10 M14,13.5 H20 M10,12 H14 V15 H10 Z";

@@ -1,4 +1,4 @@
-# Żywa mgławica Velivo Orbit: tla/18.jpg i 18j.jpg (mgławica 2880x1620), mglawica/gwiazdy.jpg (kafel gwiazd, które lecą ku patrzącemu) i mglawica/szum.png (falowanie gazu i migotanie). Potrzebne: numpy, opencv. Użycie: python mglawica-orbit.py <folder velivo-orbit>. Ruch liczy mglawica-orbit.hlsl
+# Żywa mgławica Velivo Orbit: tla/18.jpg i 18j.jpg (mgławica 2880x1620), mglawica/gwiazdy.png (kafel gwiazd, które lecą ku patrzącemu) i mglawica/szum.png (falowanie gazu i migotanie). Potrzebne: numpy, opencv. Użycie: python mglawica-orbit.py <folder velivo-orbit>. Ruch liczy mglawica-orbit.hlsl
 import sys,numpy as np,cv2
 W,H=2880,1620;Y,X=np.mgrid[0:H,0:W].astype('f4');U=X/W*1.78;Vv=Y/H
 hx=lambda s:np.array([int(s[i:i+2],16)/255 for i in(1,3,5)],'f4')**2.2
@@ -36,7 +36,7 @@ def gwiazda(o,x,y,s,j,k,prom=0):
     if x0<0 or y0<0 or x1>o.shape[1] or y1>o.shape[0]:return
     yy,xx=np.mgrid[y0:y1,x0:x1];a,b=xx-x,yy-y;q=np.hypot(a,b);m=np.exp(-(q/s)**2)*1.3+.16*np.exp(-q/(s*1.9))
     if prom:kr=np.clip(1-q/R,0,1)**2;m=m+.55*(np.exp(-(a/(s*.4))**2)+np.exp(-(b/(s*.4))**2))*kr
-    o[y0:y1,x0:x1]+=m[...,None]*j*k
+    o[y0:y1,x0:x1]+=(m*np.clip(1-(q/R)**2,0,1)**2)[...,None]*j*k    # poświata gaśnie do zera w kole, inaczej widać kwadrat
 kol=[hx(c) for c in('#ffffff','#f2f5ff','#c4d4ff','#ffffff','#ffdcc0','#dcc8ff')]
 # gwiazdy dalekie w samej mgławicy
 for _ in range(5200):gwiazda(im,r.uniform(0,W),r.uniform(0,H),r.uniform(.7,1.15),r.power(.35)*.8,kol[r.integers(6)])
@@ -53,7 +53,7 @@ t=ton(im);zap('tla/18.jpg',t,90);zap('tla/18j.jpg',jasne(t),86)
 g=np.zeros((1080,1920,3),'f4')
 for _ in range(190):gwiazda(g,r.uniform(14,1906),r.uniform(14,1066),r.uniform(.85,1.4),.2+1.1*r.random()**3.5,kol[r.integers(6)])
 for _ in range(3):gwiazda(g,r.uniform(60,1860),r.uniform(60,1020),r.uniform(1.8,2.5),1.4,kol[r.integers(6)],r.uniform(24,40))
-zap('mglawica/gwiazdy.jpg',ton(g),92)
+cv2.imwrite(P+'mglawica/gwiazdy.png',(ton(g)[...,::-1]*255+.5).astype('u1'),[cv2.IMWRITE_PNG_COMPRESSION,9])    # bez strat: JPG zostawiał kwadraty wokół gwiazd
 # szum bez szwu: trzy niezależne odmiany z fal o małej częstości
 n=np.random.default_rng(3);yy,xx=np.mgrid[0:128,0:128]/128*2*np.pi;s=np.zeros((128,128,3))
 for k in range(3):

@@ -19,7 +19,7 @@ namespace VelivoOrbit
 
         internal ZywaMglawica(bool jasny)
         {
-            if (program == null) { program = new PixelShader { UriSource = Adres("mglawica/mglawica.ps") }; program.Freeze(); gwiazdy = Pedzel("mglawica/gwiazdy.jpg"); szum = Pedzel("mglawica/szum.png"); }
+            if (program == null) { program = new PixelShader { UriSource = Adres("mglawica/mglawica.ps") }; program.Freeze(); gwiazdy = Pedzel("mglawica/gwiazdy.png"); szum = Pedzel("mglawica/szum.png"); }
             PixelShader = program; SetValue(Mgla, Pedzel("tla/18" + (jasny ? "j" : "") + ".jpg")); SetValue(Gwiazdy, gwiazdy); SetValue(Szum, szum); foreach (var o in new[] { Mgla, Gwiazdy, Szum }) UpdateShaderValue(o); foreach (var l in L) UpdateShaderValue(l);
             double k = jasny ? 0.5 : 1; Daj(8, k, k, k, 1);
         }

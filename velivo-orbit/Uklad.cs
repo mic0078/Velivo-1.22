@@ -54,7 +54,8 @@ namespace VelivoOrbit
         public bool UkrytePliki { get; set; }   // widać ukryte i systemowe pliki i foldery
         public string ObokL { get; set; }   // zarządca plików: ostatni folder po lewej i po prawej; puste = Miejsca
         public string ObokP { get; set; }
-        public int ObokSort { get; set; }   // 0 nazwa, 1 najnowsze, 2 rozmiar
+        public int ObokSort { get; set; }   // układ listy w lewej kuli: 0 nazwa, 1 najnowsze, 2 największe, 3 rodzaj, 4 najstarsze, 5 najmniejsze
+        public int? ObokSortP { get; set; }   // w prawej; brak = jak w lewej
         public int Kokpit { get; set; }   // 0 = bez, 1 = burty statku, 2 = osobne wskaźniki, 3 = lekkie szyny
         public bool KokpitBezRuchu { get; set; }   // true = liczby raz na sekundę, bez ruchu. Nowa nazwa (2026-12-24): dawny wybór „spokojny” był łatwy do włączenia przez pomyłkę, więc po aktualizacji każdy kokpit żyje
         public bool Usypia { get; set; } = true;   // menu Start, widżety, telefon, Copilot i Teams wolniej w tle, gdy działa Orbit
@@ -74,6 +75,7 @@ namespace VelivoOrbit
         public List<string> Historia { get; set; } = new List<string>();   // ostatnie miejsca, najnowsze pierwsze: m: planeta, f: folder|nazwa, k: kosz, t: w tle, o: ustawienia
         public int Tlo { get; set; }   // tło kosmosu: 0 barwy Velivo, 1-5 obrazy
         public int Kursor { get; set; } = 1;   // własna strzałka nad oknami Orbita: numer z KursorOrbita.Nazwy
+        public int KursorWielkosc { get; set; } = 1;   // obu strzałek: 0 mała, 1 średnia, 2 duża
         public int KursorWindows { get; set; } = 1;   // osobny wybór strzałki nad Windows i programami, dopóki Orbit działa (właściciel 2026-12-24)
         public int Efekt { get; set; } = VelivoOrbit.Efekt.Iskra;   // co dzieje się dookoła planety pod kursorem
         public int Zminimalizowane { get; set; }   // 0 satelity, 1 stacja kosmiczna, 2 między planetami

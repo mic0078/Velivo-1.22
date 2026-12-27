@@ -50,10 +50,10 @@ namespace VelivoOrbit
             if (zamyka || nowePytania.Count + noweGotowe.Count == 0) { noweZ.Stop(); return; } if (powitanie != null || czyta || ciagniete != null) return; bool kosmos = IsActive && WidacKosmos;
             if (noweGotowe.Count > 0)
             {
-                if (!kosmos && listwa?.IsVisible != true) return; var l = noweGotowe.Select(i => Wszystko.FirstOrDefault(x => x.Id == i)).Where(r => r != null && U.Miejsce(r) != "").ToList(); noweGotowe.Clear(); if (l.Count == 0) return; Dzwiek.Graj("odlozenie");
-                Powiedz(l.Count == 1 ? Tr("Nowy program: ") + Krotka(l[0].Nazwa) + ". " + Tr("Leży na planecie ") + U.Nazwa(U.Miejsce(l[0])) : Tr("Nowe programy: ") + string.Join(", ", l.Select(r => Krotka(r.Nazwa) + " → " + U.Nazwa(U.Miejsce(r)))), 8); return;
+                if (!kosmos && listwa?.IsVisible != true) return; var l = noweGotowe.Select(i => Wszystko.FirstOrDefault(x => x.Id == i)).Where(r => r != null && U.Miejsce(r) != "").ToList(); noweGotowe.Clear(); if (l.Count == 0) return;
+                if (l.Count == 1) Melduj(Meldunki.Nowe, Tr("Nowy program: ") + Krotka(l[0].Nazwa), Tr("Leży na planecie ") + U.Nazwa(U.Miejsce(l[0])), Tr("Pokaż"), () => OtworzMiejsce(U.Miejsce(l[0]))); else Melduj(Meldunki.Nowe, Tr("Nowe programy: ") + l.Count, string.Join(", ", l.Select(r => Krotka(r.Nazwa) + " → " + U.Nazwa(U.Miejsce(r))))); return;
             }
-            if (!kosmos || w.T != Typ.Srodek || nakladka.Visibility == Visibility.Visible || dymek.Visibility == Visibility.Visible) return; var id = nowePytania[0]; nowePytania.RemoveAt(0); var n = Wszystko.FirstOrDefault(x => x.Id == id); if (n == null || U.Miejsce(n) != "") return;
+            if (!kosmos || w.T != Typ.Srodek || nakladka.Visibility == Visibility.Visible || dymek.Visibility == Visibility.Visible || meldunek != null) return; var id = nowePytania[0]; nowePytania.RemoveAt(0); var n = Wszystko.FirstOrDefault(x => x.Id == id); if (n == null || U.Miejsce(n) != "") return;
             ZmienKrag(n, Tr("Nowy program: ") + Krotka(n.Nazwa) + "\n" + Tr("Gdzie go położyć?"));
         }
     }

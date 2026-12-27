@@ -119,8 +119,8 @@ namespace VelivoOrbit
                 string b; long ost = 0; try { b = Archiwum.Rozpakuj(r.Otworz, cel, p => { long te = Environment.TickCount; if (te - ost < 700) return; ost = te; Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Rozpakowuję: ") + n + "  " + p + "%"))); }); } catch (Exception ex) { Dziennik.Blad(ex, "rozpakowywanie"); b = ex.Message; }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (b != null) { Powiedz(b == "" ? Tr("Rozpakowywanie przerwane") : Tr("Nie rozpakowano: ") + b); return; } var f = new Rzecz { Id = cel.ToLowerInvariant(), Nazwa = n, Otworz = cel, Folder = true };
-                    if (w.T == Typ.Folder && w.Wybor == null && string.Equals(w.Sciezka?.TrimEnd('\\'), gdzie.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) CzytajFolder(w); if (m != null) Przenies(f, m); Dzwiek.Graj("odlozenie"); Powiedz(Tr("Rozpakowane: ") + n + (m == null ? "" : Tr(" jest teraz tutaj: ") + U.Nazwa(m)));
+                    if (b != null) { if (b == "") Powiedz(Tr("Rozpakowywanie przerwane")); else Melduj(Meldunki.Blad, Tr("Rozpakowywanie nieudane"), b); return; } var f = new Rzecz { Id = cel.ToLowerInvariant(), Nazwa = n, Otworz = cel, Folder = true };
+                    if (w.T == Typ.Folder && w.Wybor == null && string.Equals(w.Sciezka?.TrimEnd('\\'), gdzie.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) CzytajFolder(w); if (m != null) Przenies(f, m); Melduj(Meldunki.Gotowe, Tr("Rozpakowywanie wykonane"), n + (m == null ? "" : Tr(" jest teraz tutaj: ") + U.Nazwa(m)), Tr("Pokaż"), () => PokazWZarzadcy(gdzie, cel));
                 }));
             }) { IsBackground = true, Name = "Velivo-archiwum" }; t.Start();
         }

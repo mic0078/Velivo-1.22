@@ -93,10 +93,10 @@ namespace VelivoOrbit
         void Skonczone(Kopiowanie k)
         {
             trwa = null; if (kopieCzekaja.Count == 0) kopiaZ.Stop(); dolny.Postep(-1); listwa?.Postep(-1); foreach (var (z, d) in k.Przeniesione) U.Przemianuj(z, d); if (k.Przeniesione.Count > 0) Zapisz(); int ile = k.Gotowych - k.Pominietych;
-            if (k.Stop) { while (kopieCzekaja.Count > 0) kopieCzekaja.Dequeue(); Powiedz(Tr(k.Przenies ? "Zatrzymane. To, co jeszcze nie przeszło w całości, zostało na starym miejscu" : "Zatrzymane. Skopiowane pliki zostają, oryginały są nietknięte")); }
-            else if (k.Blad != null) Pytanie(Tr("Nie udało się: ") + k.Blad, Tr("Dobrze"), () => { }, true);
-            else if (k.Nieudane.Count > 0) { var n = k.Nieudane; Pytanie(Tr(k.Przenies ? "Tego nie udało się przenieść:" : "Tego nie udało się skopiować:") + "\n" + string.Join("\n", n.Take(6)) + (n.Count > 6 ? "\n" + Tr("i jeszcze: ") + (n.Count - 6) : ""), Tr("Dobrze"), () => { }, true, 520, 0.036); }
-            else { Dzwiek.Graj("zamknij"); Powiedz(Tr(k.Przenies ? "Przeniesione: " : "Skopiowane: ") + (k.Skad.Length == 1 ? Path.GetFileName(k.Skad[0]) : Tr("rzeczy: ") + k.Skad.Length) + (k.Pominietych > 0 ? Tr(", pominięte pliki: ") + k.Pominietych : "")); }
+            if (k.Stop) { while (kopieCzekaja.Count > 0) kopieCzekaja.Dequeue(); Melduj(Meldunki.Nowe, Tr(k.Przenies ? "Przenoszenie zatrzymane" : "Kopiowanie zatrzymane"), Tr(k.Przenies ? "To, co nie przeszło w całości, zostało na starym miejscu" : "Skopiowane pliki zostają, oryginały są nietknięte")); }
+            else if (k.Blad != null) Melduj(Meldunki.Blad, Tr(k.Przenies ? "Przenoszenie nieudane" : "Kopiowanie nieudane"), k.Blad, Tr("Szczegóły"), () => Pytanie(Tr("Nie udało się: ") + k.Blad, Tr("Dobrze"), () => { }, true));
+            else if (k.Nieudane.Count > 0) { var n = k.Nieudane; Melduj(Meldunki.Blad, Tr(k.Przenies ? "Nie wszystko przeniesione" : "Nie wszystko skopiowane"), Tr("Nieudane: ") + n.Count + " · " + Path.GetFileName(n[0]), Tr("Szczegóły"), () => Pytanie(Tr(k.Przenies ? "Tego nie udało się przenieść:" : "Tego nie udało się skopiować:") + "\n" + string.Join("\n", n.Take(6)) + (n.Count > 6 ? "\n" + Tr("i jeszcze: ") + (n.Count - 6) : ""), Tr("Dobrze"), () => { }, true, 520, 0.036)); }
+            else Melduj(Meldunki.Gotowe, Tr(k.Przenies ? "Przenoszenie wykonane" : "Kopiowanie wykonane"), (k.Skad.Length == 1 ? Path.GetFileName(k.Skad[0]) : Tr("rzeczy: ") + k.Skad.Length) + " · " + IleICzas(k) + (k.Pominietych > 0 ? Tr(", pominięte pliki: ") + k.Pominietych : ""), Tr("Pokaż"), () => PokazWZarzadcy(k.Dokad, k.TerazDo ?? Path.Combine(k.Dokad, Path.GetFileName(k.Skad[0]))));
             PoPlikach(); Nastepne();
         }
         // pliki się zmieniły: odświeża to, co na ekranie, i listę pulpitu
@@ -120,7 +120,7 @@ namespace VelivoOrbit
             var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; var t = new Thread(() =>
             {
                 string b; try { b = Win.Usun(string.Join("\0", l), kosz, h); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); b = ex.Message; } var nie = b == null ? null : l.Where(Kopiowanie.Jest).ToList();
-                Dispatcher.BeginInvoke(new Action(() => { if (b == null && kosz) Powiedz(Tr("W koszu: ") + CoTo(l), 7, () => CofnijKosz(l)); else Powiedz(b ?? Tr("Usunięte: ") + CoTo(l)); SprawdzKosz(); var id = new HashSet<string>(l.Where(x => nie == null || !nie.Contains(x)).Select(x => x.ToLowerInvariant())); Wszystko.RemoveAll(x => id.Contains(x.Id)); if (w.T == Typ.Folder) w.Tresc?.RemoveAll(x => id.Contains(x.Id)); if (w.T != Typ.Zarzadca) Rysuj(null, false); PoPlikach(); }));
+                Dispatcher.BeginInvoke(new Action(() => { if (b != null) Melduj(Meldunki.Blad, Tr("Usuwanie nieudane"), b); else if (kosz) Melduj(Meldunki.Kosz, Tr("Czarna dziura wciągnęła"), CoTo(l), Tr("Cofnij"), () => CofnijKosz(l)); else Melduj(Meldunki.Kosz, Tr("Usunięte na zawsze"), CoTo(l)); SprawdzKosz(); var id = new HashSet<string>(l.Where(x => nie == null || !nie.Contains(x)).Select(x => x.ToLowerInvariant())); Wszystko.RemoveAll(x => id.Contains(x.Id)); if (w.T == Typ.Folder) w.Tresc?.RemoveAll(x => id.Contains(x.Id)); if (w.T != Typ.Zarzadca) Rysuj(null, false); PoPlikach(); }));
             }) { IsBackground = true, Name = "Velivo-kosz" }; t.SetApartmentState(ApartmentState.STA); t.Start();
         }
         void Informacje(List<string> l)

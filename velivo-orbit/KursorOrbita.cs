@@ -61,10 +61,11 @@ namespace VelivoOrbit
         }
         // czubek strzałki albo środek rysunku
         static int Punkt(int z, int i, int px) => (int)((i == Zwykly || i == Klik ? z > Rysunkowe ? _czubek[z - Rysunkowe - 1] : z == 1 ? 4 : 3.2 : 30) * px / 60);
-        // tyle, ile użytkownik wybrał w Windows (ułatwienia dostępu), odrobinę więcej na gwiazdkę i planetę
+        // tyle, ile użytkownik wybrał w Windows (ułatwienia dostępu), odrobinę więcej na gwiazdkę i planetę, razy wielkość z Ustawień: mały, średni, duży (właściciel 2026-12-27)
+        internal static int Wielkosc = 1; internal static void UstawWielkosc(int w) { if (Wielkosc == w) return; Wielkosc = w; Czysc(); Podmien(); }
         static int Rozmiar(Visual okno)
         {
-            int b = 32; using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors")) if (k?.GetValue("CursorBaseSize") is int x) b = Math.Max(32, Math.Min(256, x)); return (int)Math.Round(b * 1.2 * VisualTreeHelper.GetDpi(okno).DpiScaleX);
+            int b = 32; using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors")) if (k?.GetValue("CursorBaseSize") is int x) b = Math.Max(32, Math.Min(256, x)); return (int)Math.Round(Math.Min(256, b * new[] { 0.75, 1, 1.5 }[Wielkosc]) * 1.2 * VisualTreeHelper.GetDpi(okno).DpiScaleX);
         }
         // do Ustawień; 0 = zwykła biała strzałka
         internal static ImageSource Ikona(int z) { if (z > Rysunkowe) return Plik(z - Rysunkowe + "m.png"); var o = Obraz(z, Zwykly, 192); o.Freeze(); return o; }

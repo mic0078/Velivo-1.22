@@ -93,7 +93,7 @@ namespace VelivoOrbit
         // czynność na plikach poza wątkiem okna; słowa na dole dopiero z jej wyniku
         void NaKoszu(Func<string> co)
         {
-            Powiedz(Tr("Chwileczkę…")); var t = new Thread(() => { string s; try { s = co(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); s = Tr("Nie udało się: ") + ex.Message; } Dispatcher.BeginInvoke(new Action(() => { Powiedz(s); CzytajKosz(); })); }) { IsBackground = true, Name = "Velivo-kosz" }; t.SetApartmentState(ApartmentState.STA); t.Start();
+            Powiedz(Tr("Chwileczkę…")); var t = new Thread(() => { string s; try { s = co(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); s = Tr("Nie udało się: ") + ex.Message; } Dispatcher.BeginInvoke(new Action(() => { Melduj(Meldunki.Kosz, Tr("Kosz"), s); CzytajKosz(); })); }) { IsBackground = true, Name = "Velivo-kosz" }; t.SetApartmentState(ApartmentState.STA); t.Start();
         }
     }
 }

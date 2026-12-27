@@ -1000,6 +1000,8 @@ namespace Velivo
             { "Dobierz do komputera", "Match to the computer" },
             { "Zobacz bez otwierania", "Look without opening" },
             { "Zobacz", "Look" },
+            { "Poprzednie dyski", "Previous disks" },
+            { "Następne dyski", "Next disks" },
             { "Odtwarzaj", "Play" },
             { "Windows nie umie pokazać tego filmu. Otwórz go w programie", "Windows cannot show this film. Open it in a program" },
             { "Czas filmu", "Film time" },

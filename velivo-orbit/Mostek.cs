@@ -27,7 +27,7 @@ namespace VelivoOrbit
         const double Bok = 0.335;   // od brzegu do prostej części
         static double B(double t, double a, double b, double c, double d) { double q = 1 - t; return q * q * q * a + 3 * q * q * t * b + 3 * q * t * t * c + t * t * t * d; }
         // punkt krawędzi; u - część drogi od lewej do prawej
-        Point Krawedz(bool dol, double u)
+        internal Point Krawedz(bool dol, double u)
         {
             double x = u * Width, W = Width, b = W * Bok, g = dol ? DolY : GoraY, z = dol ? DolY - (Height - DolY) * 0.58 : 2; if (x >= b && x <= W - b) return new Point(x, g); double q = x < b ? x : W - x, lo = 0, hi = 1;
             for (int i = 0; i < 16; i++) { double m = (lo + hi) / 2; if (B(m, 0, b * 0.42, b * 0.68, b) < q) lo = m; else hi = m; } return new Point(x, B(lo, z, z + (g - z) * 0.35, g, g));
@@ -47,8 +47,8 @@ namespace VelivoOrbit
             Color K(byte a, uint c) => Color.FromArgb(a, (byte)(c >> 16), (byte)(c >> 8), (byte)c); bool j = Kolo.Jasny; uint fi = 0x7C5CFF, mi = j ? 0x18A98Cu : 0x5FE3C0u; using (var d = kadlub.RenderOpen())
             {
                 var ob = new LinearGradientBrush(new GradientStopCollection { new GradientStop(K(255, fi), 0), new GradientStop(K(255, mi), 0.5), new GradientStop(K(255, fi), 1) }, new Point(0, 0), new Point(1, 0)); ob.Freeze(); var ciemny = K(j ? (byte)245 : (byte)248, j ? 0xFFFFFFu : 0x0C0D22u); var jasny = K(j ? (byte)228 : (byte)244, j ? 0xE4DCFAu : 0x222454u);
-                foreach (bool dol in new[] { false, true }) { var t = new LinearGradientBrush(dol ? jasny : ciemny, dol ? ciemny : jasny, 90); t.Freeze(); var kr = Ksztalt(dol, false); d.DrawGeometry(t, null, Ksztalt(dol, true)); d.PushOpacity(0.2); d.DrawGeometry(null, new Pen(ob, 9), kr); d.Pop(); d.DrawGeometry(null, new Pen(ob, 2.6), kr); }
                 var sz = Kolo.B(j ? 0xD8EFE9FFu : 0xE0121432u); var zew = Kolo.B(0xC07C5CFF); foreach (var s in szyny) { double sr = s.lewa ? Math.PI : 0; d.DrawGeometry(null, new Pen(sz, s.gr), Luk(s.c, s.od, sr - s.kat, sr + s.kat)); d.PushOpacity(0.2); d.DrawGeometry(null, new Pen(zew, 8), Luk(s.c, s.od + s.gr / 2, sr - s.kat, sr + s.kat)); d.Pop(); d.DrawGeometry(null, new Pen(zew, 2.2), Luk(s.c, s.od + s.gr / 2, sr - s.kat, sr + s.kat)); }
+                foreach (bool dol in new[] { false, true }) { var t = new LinearGradientBrush(dol ? jasny : ciemny, dol ? ciemny : jasny, 90); t.Freeze(); var kr = Ksztalt(dol, false); d.DrawGeometry(t, null, Ksztalt(dol, true)); d.PushOpacity(0.2); d.DrawGeometry(null, new Pen(ob, 9), kr); d.Pop(); d.DrawGeometry(null, new Pen(ob, 2.6), kr); }
             }
         }
 

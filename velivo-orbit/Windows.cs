@@ -22,7 +22,7 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
         [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr r, IntPtr po, string kl, string t);
         internal static IntPtr Nastepne(IntPtr po, string klasa) => FindWindowEx(IntPtr.Zero, po, klasa, null);
@@ -119,7 +119,11 @@ namespace VelivoOrbit
         // Orbit jest na wierzchu, więc może oddać to prawo każdemu programowi (-1), także temu, który już działa w tle
         internal static void PozwolNaWierzch() => AllowSetForegroundWindow(-1);
         // tylko okno, które jest otwarte: schowanego przez sam program nie wolno pokazać za niego (byłoby czarne) - takie otwiera się programem
-        internal static void Pokaz(IntPtr h) { if (!IsWindowVisible(h)) return; if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
+        // ShowWindow czeka, aż cudzy program odpowie: zajęty Claude albo odtwarzacz zatrzymywał całe okno Orbita, aż Windows proponował je zamknąć (właściciel 2026-12-27). Prosimy więc bez czekania, a chwila zapasu jest po to, żeby zwykły program był już rozwinięty, gdy liczymy mu miejsce
+        internal static void Pokaz(IntPtr h)
+        {
+            if (!IsWindowVisible(h)) return; Zastoj.Krok("pokazywanie " + Plik(Program(h))); if (IsIconic(h)) { ShowWindowAsync(h, 9); for (int i = 0; i < 20 && IsIconic(h) && !IsHungAppWindow(h); i++) Thread.Sleep(10); } SetForegroundWindow(h);
+        }
         // jak krzyżyk: program sam pyta o niezapisane. Okna programu uruchomionego jako administrator Windows nie daje zamknąć zwykłemu programowi - wtedy pyta Okno (właściciel 2026-12-25: Velivo Procesor)
         internal static void Zamknij(IEnumerable<IntPtr> l) { Dzwiek.Graj("zamkniecie"); var nie = l.Where(h => !Wyslij(h)).ToList(); if (nie.Count > 0) Odmowa?.Invoke(nie); }
         internal static Action<List<IntPtr>> Odmowa; internal static Func<IntPtr, bool> Wyslij = h => PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero) || Marshal.GetLastWin32Error() != 5;

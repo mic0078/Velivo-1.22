@@ -18,7 +18,15 @@ namespace VelivoOrbit
         List<Bylo> ostatnio; string notatka, zapisana; DateTime odKiedy; bool notuje = true; readonly List<(Rzecz r, Bylo b, DateTime kiedy)> oczekiwane = new List<(Rzecz, Bylo, DateTime)>(); readonly Dictionary<IntPtr, string> aumidy = new Dictionary<IntPtr, string>();
         // to okno należy do tej rzeczy; programy ze sklepu poznaje po identyfikatorze
         string AumidOkna(IntPtr h) { if (aumidy.TryGetValue(h, out var a)) return a; if (aumidy.Count > 200) aumidy.Clear(); return aumidy[h] = Win.Aumid(h); }
-        bool JegoOkno(Rzecz r, IntPtr h, string prog) => ToSamo(r, prog) || !string.IsNullOrEmpty(r.Aumid) && r.Aumid.Equals(AumidOkna(h), StringComparison.OrdinalIgnoreCase);
+        internal bool JegoOkno(Rzecz r, IntPtr h, string prog) => ToSamo(r, prog) || ZFolderuSkrotu(r, prog) || TenZeSklepu(r, h, prog);
+        // okno ze sklepu zwykle ma ten sam identyfikator co ikona; niektóre programy ustawiają własny, wtedy decyduje nazwa pakietu z folderu WindowsApps, gdy ma on tylko jedną ikonę
+        bool TenZeSklepu(Rzecz r, IntPtr h, string prog)
+        {
+            if (string.IsNullOrEmpty(r.Aumid)) return false; if (r.Aumid.Equals(AumidOkna(h), StringComparison.OrdinalIgnoreCase)) return true; int w = r.Aumid.IndexOf('!'); if (w < 1) return false; var pakiet = r.Aumid.Substring(0, w + 1);
+            return (Pakiet(prog) + "!").Equals(pakiet, StringComparison.OrdinalIgnoreCase) && Wszystko.Count(x => x.Aumid != null && x.Aumid.StartsWith(pakiet, StringComparison.OrdinalIgnoreCase)) < 2;
+        }
+        // C:\Program Files\WindowsApps\Claude_1.2.3.0_x64__pzs8\app\claude.exe -> Claude_pzs8; "" = nie ze sklepu
+        internal static string Pakiet(string prog) { const string W = @"\WindowsApps\"; int i = prog.IndexOf(W, StringComparison.OrdinalIgnoreCase); if (i < 0) return ""; var f = prog.Substring(i + W.Length).Split('\\')[0].Split('_'); return f.Length < 4 ? "" : f[0] + "_" + f[f.Length - 1]; }
 
         List<Bylo> Ostatnio() { if (ostatnio != null) return ostatnio; try { ostatnio = File.Exists(PlikOstatnio) ? new JavaScriptSerializer().Deserialize<List<Bylo>>(File.ReadAllText(PlikOstatnio, Encoding.UTF8)) : null; } catch (Exception ex) { Dziennik.Blad(ex, "ostatnio.json"); } return ostatnio = (ostatnio ?? new List<Bylo>()).Where(b => b?.Id != null).ToList(); }
         // zapis dopiero, gdy nic się nie zmienia od 20 s: przy wyłączaniu komputera programy znikają jeden po drugim i zostałaby pusta lista

@@ -99,7 +99,7 @@ namespace VelivoOrbit
         }
         static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         // jeden plik uruchamia różne rzeczy - sama ta sama ścieżka nic nie znaczy
-        static bool Wspolny(string cel) { var n = Path.GetFileName(cel).ToLowerInvariant(); return n == "explorer.exe" || n == "cmd.exe" || n == "rundll32.exe" || n == "mmc.exe" || n == "control.exe" || n == "msiexec.exe" || n == "javaw.exe" || n == "powershell.exe" || n == "pwsh.exe" || n == "wscript.exe" || n == "update.exe"; }
+        internal static bool Wspolny(string cel) { var n = Path.GetFileName(cel).ToLowerInvariant(); return n == "explorer.exe" || n == "cmd.exe" || n == "rundll32.exe" || n == "mmc.exe" || n == "control.exe" || n == "msiexec.exe" || n == "javaw.exe" || n == "powershell.exe" || n == "pwsh.exe" || n == "wscript.exe" || n == "update.exe"; }
 
         // skróty dokładane przez instalatory; całe słowa - „Revo Uninstaller” to program
         static readonly System.Text.RegularExpressions.Regex _nieProgram = new System.Text.RegularExpressions.Regex(@"\b(uninstall|odinstaluj|deinstalacja|deinstaluj|usuń program|readme|read me|czytaj to|release notes|changelog|license agreement|licencja|website|strona www|strona internetowa)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -263,6 +263,20 @@ namespace VelivoOrbit
         {
             if (s.Length < 3 || s[1] != ':') return false; char d = char.ToUpperInvariant(s[0]);
             lock (_dyski) { if (!_dyski.TryGetValue(d, out var v)) _dyski[d] = v = new DriveInfo(d.ToString()).DriveType != DriveType.Network; return v; }
+        }
+    }
+
+    // ⏱ gdy okno Orbita stoi dłużej niż 2 sekundy, dziennik zapisuje, ile to trwało i co było robione - bez tego po „zamknij albo zaczekaj” nie ma śladu (2026-12-27)
+    static class Zastoj
+    {
+        static volatile string krok = ""; static volatile bool czeka; static System.Threading.Timer zegar; static int od; internal static int Najdluzszy;
+        internal static void Krok(string co) => krok = co;
+        internal static void Pilnuj(System.Windows.Threading.Dispatcher d)
+        {
+            zegar = new System.Threading.Timer(_ =>
+            {
+                if (czeka || d.HasShutdownStarted) return; czeka = true; od = Environment.TickCount; d.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, new Action(() => { int ile = unchecked(Environment.TickCount - od); czeka = false; if (ile > Najdluzszy) Najdluzszy = ile; if (ile > 2000) Dziennik.Uwaga("okno stało " + ile / 100 / 10.0 + " s, ostatnio: " + krok); }));
+            }, null, 1000, 1000);
         }
     }
 

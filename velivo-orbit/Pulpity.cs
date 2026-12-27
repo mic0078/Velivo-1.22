@@ -41,17 +41,24 @@ namespace VelivoOrbit
         internal const int Bok = 420;
         [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, uint co);
         [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr d, int m);
+        [DllImport("gdi32.dll")] static extern bool GdiFlush();
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         // środkowy kwadrat okna w punktach; null = Windows nie dał obrazu (schowane, zawieszone albo chronione)
-        internal static int[] Zlap(IntPtr h, int bok = Bok) => !IsWindowVisible(h) || IsIconic(h) ? null : Rogi.Zdjecie(h, (dc, bity, w, wy) =>
+        internal static int[] Zlap(IntPtr h, int bok = Bok) { using (var s = new Stale()) return s.Zlap(h, bok, null); }
+        // jedno okno łapane wiele razy z rzędu (film na żywo): te same miejsca w pamięci na każdą klatkę
+        internal sealed class Stale : IDisposable
         {
-            int b = Math.Min(w, wy); if (b < 60) return null; return Rogi.Plotno(bok, bok, (cel, punkty) =>
+            readonly Rogi.Plotno okno = new Rogi.Plotno(), kula = new Rogi.Plotno(); int[] zapas;
+            // cel = tablica do ponownego użycia; inna wielkość albo null = nowa
+            internal int[] Zlap(IntPtr h, int bok, int[] cel)
             {
-                SetStretchBltMode(cel, 4); if (!StretchBlt(cel, 0, 0, bok, bok, dc, (w - b) / 2, (wy - b) / 2, b, b, 0x00CC0020)) return null; var p = new int[bok * bok]; Marshal.Copy(punkty, p, 0, p.Length);
-                bool cos = false; for (int i = 0; i < p.Length; i += 7) if ((p[i] & 0xFFFFFF) != 0) { cos = true; break; } return cos ? p : null;
-            });
-        });
+                if (!IsWindowVisible(h) || IsIconic(h) || !Rogi.NaPlotno(h, okno)) return null; int w = okno.W, wy = okno.H, b = Math.Min(w, wy); if (b < 60 || !kula.Ustaw(bok, bok)) return null;
+                SetStretchBltMode(kula.Dc, 4); if (!StretchBlt(kula.Dc, 0, 0, bok, bok, okno.Dc, (w - b) / 2, (wy - b) / 2, b, b, 0x00CC0020)) return null; GdiFlush(); int n = bok * bok; var p = cel?.Length == n ? cel : zapas?.Length == n ? zapas : new int[n]; zapas = null; Marshal.Copy(kula.Bity, p, 0, p.Length);
+                for (int i = 0; i < p.Length; i += 7) if ((p[i] & 0xFFFFFF) != 0) return p; if (p != cel) zapas = p; return null;
+            }
+            public void Dispose() { okno.Dispose(); kula.Dispose(); }
+        }
         internal static ImageSource Obraz(int[] p, int bok = Bok) { var b = BitmapSource.Create(bok, bok, 96, 96, PixelFormats.Bgr32, null, p, bok * 4); b.Freeze(); return b; }
     }
 

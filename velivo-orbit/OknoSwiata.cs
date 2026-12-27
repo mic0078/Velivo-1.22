@@ -16,10 +16,10 @@ using static Velivo.Jezyk;
 
 namespace VelivoOrbit
 {
-    // 🔭 zaokrąglone zdjęcie świata; następne przenika się z poprzednim. Obraz czytany w tle, w pamięci zostaje tylko kilka ostatnich
+    // 🔭 zaokrąglone zdjęcie świata; następne przenika się z poprzednim. Obraz czytany w tle, w pamięci zostaje tylko kilka ostatnich, a minutę po ostatnim oglądaniu żaden
     sealed class FotoSwiata : Grid
     {
-        static readonly List<(string k, ImageSource i)> ostatnie = new List<(string, ImageSource)>(); readonly double r; readonly int szer; string teraz;
+        static readonly List<(string k, ImageSource i)> ostatnie = new List<(string, ImageSource)>(); static DispatcherTimer sprzatanie; readonly double r; readonly int szer; string teraz;
         internal FotoSwiata(double w, double h, double r) { Width = w; Height = h; this.r = r; szer = (int)Math.Min(1080, w * 2); Children.Add(new Rectangle { RadiusX = r, RadiusY = r, Fill = Brushes.Black }); Children.Add(new Rectangle { RadiusX = r, RadiusY = r, Stroke = Kolo.Linia, StrokeThickness = 1.2, IsHitTestVisible = false }); }
         internal string Plik => teraz;
         internal void Pokaz(string plik, bool plynnie, bool caly = false, int kx = 0, int ky = 0)
@@ -32,7 +32,7 @@ namespace VelivoOrbit
         }
         static void Daj(string plik, int szer, Action<ImageSource> potem)
         {
-            var kl = plik + szer; var j = ostatnie.FindIndex(x => x.k == kl); if (j >= 0) { potem(ostatnie[j].i); return; } var d = Dispatcher.CurrentDispatcher; var m = new MemoryStream(); bool zDysku = plik.EndsWith(".jpg", StringComparison.Ordinal); if (!zDysku) using (var s = Application.GetResourceStream(new Uri("pack://application:,,,/VelivoOrbit;component/swiaty/" + plik + ".jpg")).Stream) s.CopyTo(m);
+            if (sprzatanie == null) { sprzatanie = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; sprzatanie.Tick += (s, e) => { sprzatanie.Stop(); ostatnie.Clear(); }; } sprzatanie.Stop(); sprzatanie.Start(); var kl = plik + szer; var j = ostatnie.FindIndex(x => x.k == kl); if (j >= 0) { potem(ostatnie[j].i); return; } var d = Dispatcher.CurrentDispatcher; var m = new MemoryStream(); bool zDysku = plik.EndsWith(".jpg", StringComparison.Ordinal); if (!zDysku) using (var s = Application.GetResourceStream(new Uri("pack://application:,,,/VelivoOrbit;component/swiaty/" + plik + ".jpg")).Stream) s.CopyTo(m);
             ThreadPool.QueueUserWorkItem(_ => { try { if (zDysku) m = new MemoryStream(File.ReadAllBytes(plik)); m.Position = 0; var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = szer; b.StreamSource = m; b.EndInit(); b.Freeze(); d.BeginInvoke(new Action(() => { ostatnie.Add((kl, b)); if (ostatnie.Count > 10) ostatnie.RemoveAt(0); potem(b); })); } catch (Exception ex) { Dziennik.Blad(ex, "zdjęcie świata"); } });
         }
     }

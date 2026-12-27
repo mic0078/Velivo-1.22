@@ -73,7 +73,7 @@ namespace VelivoOrbit
 
         static string Klasa(IntPtr h) { var s = new StringBuilder(128); GetClassName(h, s, 128); return s.ToString(); }
         // prawdziwy pasek Windows na wierzch - ikony przy zegarze innych programów mieszkają tylko w nim; schodzi, gdy użytkownik kliknie w kręgi
-        internal static bool PasekNaWierzch() { var h = WTle.Pasek(); return h != IntPtr.Zero && SetForegroundWindow(h) && SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
+        internal static bool PasekNaWierzch() { var h = WTle.Pasek(); return h != IntPtr.Zero && SetForegroundWindow(h) && SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13 | NieCzekaj); }
         // narzędzie, które na chwilę kładzie się na całym ekranie (wycinanie zrzutu, zakreślacz): nasza oprawa i listwa zostają pod nim. Gry i filmy na pełnym ekranie nie są przezroczyste - to nie one
         static readonly HashSet<string> _zrzuty = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "SnippingTool.exe", "ScreenClippingHost.exe", "ScreenSketch.exe", "ShareX.exe", "Greenshot.exe", "Lightshot.exe", "Flameshot.exe", "PicPick.exe", "Snagit32.exe", "SnagitCapture.exe" };
         static bool Nakladka(IntPtr h)
@@ -293,9 +293,9 @@ namespace VelivoOrbit
         static void Przywroc(Zapis z)
         {
             var h = new IntPtr(z.H); if (!IsWindow(h) || z.M == null || z.M.Length != 10) return; GetWindowThreadProcessId(h, out var p); if (p != z.Pid) return; if (z.Gora) SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj);
-            var a = z.M; var m = new Miejsce { Dl = Marshal.SizeOf(typeof(Miejsce)), Fl = IsHungAppWindow(h) ? 4 : 0, Jak = !IsWindowVisible(h) ? 0 : a[1] == 2 ? 2 : a[1] == 3 ? 3 : 4, MinX = a[2], MinY = a[3], MaxX = a[4], MaxY = a[5], P = new Prostokat { L = a[6], T = a[7], R = a[8], B = a[9] } }; 
+            var a = z.M; var m = new Miejsce { Dl = Marshal.SizeOf(typeof(Miejsce)), Fl = 4, Jak = !IsWindowVisible(h) ? 0 : a[1] == 2 ? 2 : a[1] == 3 ? 3 : 4, MinX = a[2], MinY = a[3], MaxX = a[4], MaxY = a[5], P = new Prostokat { L = a[6], T = a[7], R = a[8], B = a[9] } }; 
             if (SetWindowPlacement(h, ref m)) return;
-            if (m.Jak != 4 && m.Jak != 0) ShowWindowAsync(h, m.Jak); SetWindowPos(h, IntPtr.Zero, a[6], a[7], a[8] - a[6], a[9] - a[7], BezZ | BezAktywacji | NieCzekaj);   // druga droga, gdy Windows odmówi pierwszej; 4 = bez zabierania klawiatury; na zawieszony program nie czekamy (Fl 4)
+            if (m.Jak != 4 && m.Jak != 0) ShowWindowAsync(h, m.Jak); SetWindowPos(h, IntPtr.Zero, a[6], a[7], a[8] - a[6], a[9] - a[7], BezZ | BezAktywacji | NieCzekaj);   // druga droga, gdy Windows odmówi pierwszej; 4 = bez zabierania klawiatury; na odpowiedź programu nigdy nie czekamy (Fl 4)
         }
         void Zapisz() { try { if (stare.Count == 0) { File.Delete(Plik); return; } Directory.CreateDirectory(Path.GetDirectoryName(Plik)); File.WriteAllText(Plik, new JavaScriptSerializer().Serialize(stare.Values.ToList())); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "okna.json"); } }
         static void PoAwarii() { try { if (!File.Exists(Plik)) return; foreach (var z in new JavaScriptSerializer().Deserialize<List<Zapis>>(File.ReadAllText(Plik)) ?? new List<Zapis>()) Przywroc(z); File.Delete(Plik); } catch (Exception ex) { Dziennik.Blad(ex, "okna.json"); } }

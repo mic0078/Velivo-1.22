@@ -44,11 +44,18 @@ namespace VelivoOrbit
             });
         }
         // obraz okna w pamięci na czas pracy f(dc, punkty, szerokość, wysokość); wynik domyślny, gdy Windows go nie dał
-        internal static T Zdjecie<T>(IntPtr h, Func<IntPtr, IntPtr, int, int, T> f) { if (IsHungAppWindow(h) || !GetWindowRect(h, out var o) || o.W <= 0 || o.H <= 0) return default; return Plotno(o.W, o.H, (dc, bity) => PrintWindow(h, dc, 2) ? f(dc, bity, o.W, o.H) : default); }   // 2 = także programy rysujące kartą graficzną
-        internal static T Plotno<T>(int w, int wy, Func<IntPtr, IntPtr, T> f)
+        internal static T Zdjecie<T>(IntPtr h, Func<IntPtr, IntPtr, int, int, T> f) { using (var p = new Plotno()) return NaPlotno(h, p) ? f(p.Dc, p.Bity, p.W, p.H) : default; }
+        internal static bool NaPlotno(IntPtr h, Plotno p) => !IsHungAppWindow(h) && GetWindowRect(h, out var o) && p.Ustaw(o.W, o.H) && PrintWindow(h, p.Dc, 2);   // 2 = także programy rysujące kartą graficzną
+        // miejsce na obraz w pamięci; przy tej samej wielkości używane ponownie, więc film nie zajmuje nowej pamięci co klatkę
+        internal sealed class Plotno : IDisposable
         {
-            var n = new Naglowek { Size = 40, Width = w, Height = -wy, Planes = 1, Bits = 32 }; var dc = CreateCompatibleDC(IntPtr.Zero); var bmp = CreateDIBSection(dc, ref n, 0, out var bity, IntPtr.Zero, 0); if (bmp == IntPtr.Zero) { DeleteDC(dc); return default; }
-            var st = SelectObject(dc, bmp); try { return f(dc, bity); } finally { SelectObject(dc, st); DeleteObject(bmp); DeleteDC(dc); }
+            internal IntPtr Dc, Bity; internal int W, H; IntPtr bmp, stara;
+            internal bool Ustaw(int w, int h)
+            {
+                if (Dc != IntPtr.Zero && w == W && h == H) return true; Dispose(); if (w <= 0 || h <= 0) return false; var n = new Naglowek { Size = 40, Width = w, Height = -h, Planes = 1, Bits = 32 };
+                Dc = CreateCompatibleDC(IntPtr.Zero); bmp = CreateDIBSection(Dc, ref n, 0, out Bity, IntPtr.Zero, 0); if (bmp == IntPtr.Zero) { DeleteDC(Dc); Dc = IntPtr.Zero; return false; } stara = SelectObject(Dc, bmp); W = w; H = h; return true;
+            }
+            public void Dispose() { if (Dc == IntPtr.Zero) return; SelectObject(Dc, stara); DeleteObject(bmp); DeleteDC(Dc); Dc = Bity = IntPtr.Zero; W = H = 0; }
         }
 
         // t[y, x] liczone od rogu do środka okna. Treść = punkt inny niż większość swojego wiersza i inny niż większość swojej kolumny (pasy i linie przy krawędzi treścią nie są)

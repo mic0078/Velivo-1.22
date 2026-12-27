@@ -49,7 +49,7 @@ namespace VelivoOrbit
             }
         }
         // co 0,4 s, gdy Orbit prowadzi okna: użytkownik wyjął śpiące na wierzch
-        internal static void NaWierzchu() { GetWindowThreadProcessId(GetForegroundWindow(), out var pid); if (pid == wyjety) return; wyjety = pid; lock (kl) if (spia.TryGetValue(pid, out var h)) { Obudz(h); CloseHandle(h); spia.Remove(pid); } }
+        internal static void NaWierzchu() { GetWindowThreadProcessId(GetForegroundWindow(), out var pid); if (pid == wyjety || !Monitor.TryEnter(kl)) return; try { wyjety = pid; if (spia.TryGetValue(pid, out var h)) { Obudz(h); CloseHandle(h); spia.Remove(pid); } } finally { Monitor.Exit(kl); } }   // trwa przegląd = następnym razem; okno na niego nie czeka
 
         internal static void Przejrzyj()
         {

@@ -222,10 +222,39 @@ namespace VelivoOrbit
         }
         void SprawdzDziala()
         {
-            var d = Win.Dzialajace(); bool inne = d.Count != dziala.Count || d.Keys.Any(k => !dziala.ContainsKey(k)); dziala = d; if (!inne) return;
+            var d = Win.Dzialajace(); bool inne = d.Count != dziala.Count || d.Any(x => !dziala.TryGetValue(x.Key, out var b) || b.Count != x.Value.Count); dziala = d; oknaRzeczy.Clear(); Przypisz(); if (!inne) return;
             foreach (var k in pole.Children.OfType<Kolo>()) if (k.Klucz?.StartsWith("l:", StringComparison.Ordinal) != true) Obwod(k); spis?.Odnow();
         }
-        bool Dziala(Rzecz r) => r.Program && r.Cel != "" && dziala.ContainsKey(r.Cel);
+        bool Dziala(Rzecz r) => OknaRzeczy(r) != null;
+        // okna programu, ostatnio używane pierwsze; null = nie działa. Skrót nie zawsze wskazuje plik, do którego należy okno (właściciel 2026-12-27: Claude zwinięty, a kliknięcie ikony uruchamiało go drugi raz):
+        // program ze sklepu nie ma pliku, tylko identyfikator, a programy, które same się aktualizują, mają w skrócie mały plik startowy i właściwy program w folderze obok
+        readonly Dictionary<string, List<IntPtr>> oknaRzeczy = new Dictionary<string, List<IntPtr>>();
+        List<IntPtr> OknaRzeczy(Rzecz r)
+        {
+            if (!r.Program) return null; if (r.Cel != "" && dziala.TryGetValue(r.Cel, out var l)) return l; if (r.Cel == "" && string.IsNullOrEmpty(r.Aumid) || oknaRzeczy.TryGetValue(r.Id, out l) && l == null) return null; if (l != null) return l;
+            l = dziala.Where(x => ZFolderuSkrotu(r, x.Key)).SelectMany(x => x.Value).ToList(); if (l.Count == 0 && !string.IsNullOrEmpty(r.Aumid)) l = dziala.SelectMany(x => x.Value.Where(h => TenZeSklepu(r, h, x.Key))).ToList(); return oknaRzeczy[r.Id] = l.Count == 0 ? null : l;
+        }
+        // C:\…\claude.exe i C:\…\app-1.2\claude.exe albo Update.exe --processStart Discord.exe i app-1.0\Discord.exe
+        internal static bool ZFolderuSkrotu(Rzecz r, string prog)
+        {
+            int i = r.Cel.LastIndexOf('\\'); if (i < 3 || !prog.StartsWith(r.Cel.Substring(0, i + 1), StringComparison.OrdinalIgnoreCase)) return false; var reszta = prog.Substring(i + 1).Split('\\'); return reszta.Length == 2 && (reszta[0].StartsWith("app-", StringComparison.OrdinalIgnoreCase) || reszta[0].Equals("current", StringComparison.OrdinalIgnoreCase)) && reszta[1].Equals(PrzezAktualizator(r) ?? Win.Plik(r.Cel), StringComparison.OrdinalIgnoreCase);
+        }
+        internal static string PrzezAktualizator(Rzecz r) { if (!Win.Plik(r.Cel).Equals("Update.exe", StringComparison.OrdinalIgnoreCase)) return null; var m = System.Text.RegularExpressions.Regex.Match(r.Arg ?? "", "^\\s*--processStart[ =]+\"?([^\"\\s]+\\.exe)\"?\\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return m.Success ? m.Groups[1].Value : null; }
+        // skrót z własnymi ustawieniami (profil przeglądarki, gra z wyborem) ma ten sam plik co inne skróty, więc pamiętamy, które okno otworzył; okna sprzed kliknięcia nie są jego
+        readonly Dictionary<IntPtr, string> otworzylo = new Dictionary<IntPtr, string>(); readonly List<(Rzecz r, HashSet<IntPtr> byly)> otwierane = new List<(Rzecz, HashSet<IntPtr>)>();
+        void Przypisz()
+        {
+            foreach (var h in otworzylo.Keys.Where(h => !Win.Istnieje(h)).ToList()) otworzylo.Remove(h);
+            foreach (var x in otwierane.ToList()) { var h = (OknaRzeczy(x.r) ?? new List<IntPtr>()).FirstOrDefault(q => !x.byly.Contains(q) && !otworzylo.ContainsKey(q)); if (h == IntPtr.Zero) continue; otworzylo[h] = x.r.Id; otwierane.Remove(x); }
+        }
+        // okno, do którego wraca kliknięcie ikony, obojętnie jaki to program (właściciel 2026-12-27: „skoro jest zminimalizowany, to powinno przywracać, a nie otwierać na nowo”); nowe jest pod prawym przyciskiem. Zero = tego jeszcze nie ma, trzeba uruchomić
+        IntPtr OknoDo(Rzecz r)
+        {
+            var l = OknaRzeczy(r); if (l == null) return IntPtr.Zero; var moje = l.FirstOrDefault(h => otworzylo.TryGetValue(h, out var id) && id == r.Id); if (moje != IntPtr.Zero) return moje; var wolne = l.FirstOrDefault(h => !otworzylo.ContainsKey(h));
+            if (!r.Argumenty() || PrzezAktualizator(r) != null) return wolne != IntPtr.Zero ? wolne : l[0]; var ten = string.IsNullOrEmpty(r.Aumid) ? IntPtr.Zero : l.FirstOrDefault(h => r.Aumid.Equals(AumidOkna(h), StringComparison.OrdinalIgnoreCase)); if (ten != IntPtr.Zero) return ten;
+            // skrót do pliku albo strony, wspólny plik systemu i kilka skrótów do jednego programu: cudze okno byłoby pomyłką
+            return r.Arg.Contains(@":\") || r.Arg.Contains("://") || Czytnik.Wspolny(r.Cel) || Wszystko.Any(x => x.Program && x.Id != r.Id && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase)) ? IntPtr.Zero : wolne;
+        }
         void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } if (k.Miejsce != null) Ubierz(k); bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && (Uklad.Kolko(k.Miejsce) ? U.Lezy(r, k.Miejsce) : U.Miejsce(r) == k.Miejsce)); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : k.Barwa ?? Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : k.Barwa != null ? 2.0 : 1.0; }
 
         // ikony: jeden wątek, tylko te, które widać; najnowsza prośba pierwsza
@@ -554,7 +583,7 @@ namespace VelivoOrbit
         // ---------- otwieranie ----------
         internal void Otworz(Rzecz r, Point p)
         {
-            SprawdzDziala();   // stan z tej chwili: program zamknięty przed sekundą trzeba uruchomić, a nie do niego przechodzić
+            Zastoj.Krok("otwieranie " + r.Nazwa); SprawdzDziala();   // stan z tej chwili: program zamknięty przed sekundą trzeba uruchomić, a nie do niego przechodzić
             if (w.Wybor == null) Uzyta(r);
             if (r.Id == "sys:komputer") { OtworzDyski(r.Nazwa, p); return; }
             if (r.Id == "sys:ustawienia" || PanelWindows.Skrot(r)) { Ustawienia(p); return; }
@@ -562,9 +591,10 @@ namespace VelivoOrbit
             if (r.Id == "sys:kosz") { OtworzKosz(p); return; }
             if (r.Folder) { Wejdz(new Widok { T = Typ.Folder, Tytul = r.Nazwa.Split('\n')[0], Sciezka = r.Cel != "" ? r.Cel : r.Otworz, Wybor = w.Wybor, Kazdy = w.Kazdy, Muzyka = w.Muzyka, Zdjecia = w.Zdjecia, Filmy = w.Filmy }, p); return; }
             if (w.Wybor != null && w.Kazdy || w.Wybor != null && !r.Folder && ToDzwiek(w, r)) { w.Wybor(r); return; }
-            if (Dziala(r) && !r.Argumenty()) { var h = dziala[r.Cel][0]; Dzwiek.Graj("program"); void Pokaz() { Win.Pokaz(h); if (!U.Wolne.Contains(r.Cel.ToLowerInvariant())) przestrzen?.Pokaz(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)))) Pokaz(); return; }   // już działa - przejście do niego
-            if (U.Skok == Tunel.DoOkna) SkokDoOkna(r.Ikona, p, r.Nazwa, Gramy(r)); else Skok(r.Program, r.Ikona, p); Puszczaj(r.Otworz, r.Nazwa, false);
+            var h = r.Program ? OknoDo(r) : IntPtr.Zero; if (h != IntPtr.Zero) { if (pole.Children.OfType<Kolo>().FirstOrDefault(k => k.H == h && k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true) is Kolo sat) { ZOrbity(sat, h); return; } Dzwiek.Graj("program"); void Pokaz() { Win.Pokaz(h); if (!U.Wolne.Contains(Win.Program(h).ToLowerInvariant())) przestrzen?.Pokaz(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)))) Pokaz(); return; }   // już działa - przejście do niego; krążący na orbicie wraca stamtąd
+            if (U.Skok == Tunel.DoOkna) SkokDoOkna(r.Ikona, p, r.Nazwa, Gramy(r)); else Skok(r.Program, r.Ikona, p); if (r.Program) Otwieram(r); Puszczaj(r.Otworz, r.Nazwa, false);
         }
+        void Otwieram(Rzecz r) { otwierane.RemoveAll(x => x.r.Id == r.Id); if (otwierane.Count > 20) otwierane.RemoveAt(0); otwierane.Add((r, new HashSet<IntPtr>(OknaRzeczy(r) ?? new List<IntPtr>()))); }
         internal void SkokDoOkna(ImageSource ikona, Point p, string nazwa, bool gra) { if (Skok(true, ikona, p, null, Krotka(nazwa).Split('\n')[0])) Gotowosc.Czekaj(gra, gra ? Tunel.NajdluzejGra : Tunel.NajdluzejProgram, () => Tunel.Otworz(true)); }
         // tunel leci obok: niczego nie wstrzymuje, a kończy się, gdy jest okno. false = bez tunelu, więc od razu do rzeczy
         internal bool Skok(bool program, ImageSource ikona, Point p, Action zakryty = null, string nazwa = null) => Anim && !U.RuchStoi && WidacKosmos && PresentationSource.FromVisual(pole) != null && Tunel.Skocz(U.Skok, program, PoleOkna(), pole.PointToScreen(p), ikona, zakryty, nazwa);
@@ -610,7 +640,7 @@ namespace VelivoOrbit
                 if (!U.WSkrotach(r) && !r.Id.StartsWith("sys:", StringComparison.Ordinal)) l.Add((Tr("Dodaj do ulubionych"), () => DoSkrotow(r)));
                 if (JakiPlik(r) != Rodzaj.Nic) l.Add((Tr("Zobacz bez otwierania"), () => Zobacz(r)));
                 if (Archiwum.Jest(r) && w.Wybor == null) l.Insert(1, (Tr("Rozpakuj"), () => RozpakujMenu(r)));
-                if (r.Program && Dziala(r)) l.Add((Tr("Nowe okno"), () => Puszczaj(r.Otworz, r.Nazwa, false)));
+                if (r.Program && Dziala(r)) l.Add((Tr("Nowe okno"), () => { Otwieram(r); Puszczaj(r.Otworz, r.Nazwa, false); }));
                 bool zFolderu = w.T == Typ.Folder && !Wszystko.Any(x => x.Id == r.Id);
                 if (zFolderu) { l.Add((Tr("Połóż na środku"), () => NaPulpit(r))); if (w.Wybor != null) l.Add((Tr("Dodaj na planetę"), () => ZmienKrag(r))); }
                 if (U.Wlasne.ContainsKey(r.Otworz)) { l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa skrótu"), r.Nazwa, n => { r.Nazwa = U.Wlasne[r.Otworz] = n; Zapisz(); Rysuj(null, false); }))); l.Add((Tr("Usuń skrót"), () => { U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); Zapisz(); Rysuj(null, false); Powiedz(Tr("Skrót usunięty. Oryginał został na dysku.")); })); }
@@ -627,8 +657,8 @@ namespace VelivoOrbit
                 if (r.Program && !r.Otworz.StartsWith("ms-", StringComparison.Ordinal)) l.Add((Tr("Jako administrator"), () => Puszczaj(r.Cel != "" && !r.Cel.Contains("://") ? r.Cel : r.Otworz, r.Nazwa, true, r.Arg)));
                 var plik = r.Program && r.Cel.Length > 2 && r.Cel[1] == ':' ? r.Cel : r.Otworz; if (plik.Length > 3 && (plik[1] == ':' || plik.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Gdzie leży"), () => { string f = null; try { f = Path.GetDirectoryName(plik); } catch (ArgumentException) { } if (f != null) Wejdz(new Widok { T = Typ.Folder, Tytul = Path.GetFileName(f) == "" ? f : Path.GetFileName(f), Sciezka = f }, null); }));
                 if (w.Wybor == null && r.Otworz.Length > 3 && (r.Otworz[1] == ':' || r.Otworz.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Więcej opcji"), () => WiecejOpcji(r.Otworz, Krotka(r.Nazwa).Split('\n')[0], p)));
-                if (Dziala(r) && przestrzen != null) { bool wo = U.Wolne.Contains(r.Cel.ToLowerInvariant()); l.Add((Tr(wo ? "W naszej oprawie" : "Zwykłe okno"), () => { var h = dziala[r.Cel][0]; if (wo) { U.Wolne.Remove(r.Cel.ToLowerInvariant()); Zapisz(); Win.Pokaz(h); przestrzen.Pokaz(h); } else { U.Wolne.Add(r.Cel.ToLowerInvariant()); Zapisz(); przestrzen.Oddaj(h); Win.Pokaz(h); } })); }
-                if (Dziala(r)) l.Add((Tr("Zamknij"), () => { Win.Zamknij(dziala[r.Cel]); Powiedz(Tr("Zamykam: ") + r.Nazwa); }));
+                if (Dziala(r) && przestrzen != null) { var h = OknaRzeczy(r)[0]; var pr = Win.Program(h).ToLowerInvariant(); bool wo = U.Wolne.Contains(pr); l.Add((Tr(wo ? "W naszej oprawie" : "Zwykłe okno"), () => { if (wo) { U.Wolne.Remove(pr); Zapisz(); Win.Pokaz(h); przestrzen.Pokaz(h); } else { U.Wolne.Add(pr); Zapisz(); przestrzen.Oddaj(h); Win.Pokaz(h); } })); }
+                if (Dziala(r)) l.Add((Tr("Zamknij"), () => { if (OknaRzeczy(r) is List<IntPtr> ok) Win.Zamknij(ok); Powiedz(Tr("Zamykam: ") + r.Nazwa); }));
                 if (!r.Program && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && r.Otworz.Length > 3) l.Add((Tr("Do kosza"), () => WyrzucPliki(new List<string> { r.Otworz })));
                 if (r.Id == "sys:kosz" && koszPelny) l.Add((Tr("Opróżnij kosz"), OproznijKosz));
                 if (w.Wybor == null) l = MenuNaDysku(r, l, plik, zFolderu, p); Krag(p, Krotka(r.Nazwa).Split('\n')[0], l); return;
@@ -861,7 +891,7 @@ namespace VelivoOrbit
                 if (!pierwszy) { if (!a.Contains("--start")) pokaz.Set(); return 0; }
                 // Windows zapisuje, z jakiego kodu korzysta start, i następnym razem przygotowuje go z wyprzedzeniem na wolnych rdzeniach; po aktualizacji programu układa to od nowa
                 try { Directory.CreateDirectory(Pamiec.Folder); System.Runtime.ProfileOptimization.SetProfileRoot(Pamiec.Folder); System.Runtime.ProfileOptimization.StartProfile("start.jit"); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "pamięć startu"); }
-                var ap = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }; KursorOrbita.Podepnij(); var o = new Okno(new Czytnik(), Uklad.Wczytaj()); Win.Odmowa = o.ZamknijAdministratora; KursorOrbita.Wielkosc = Math.Max(0, Math.Min(2, o.U.KursorWielkosc)); KursorOrbita.Wlacz(o.U.Kursor); KursorOrbita.WlaczWWindows(o.U.KursorWindows); KursorOrbita.Zywe = o.Anim && !o.U.RuchStoi; if (a.Contains("--start")) { if (o.U.StartWTle) o.RuszWTle(); else o.ZWindows(); }
+                var ap = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }; KursorOrbita.Podepnij(); var o = new Okno(new Czytnik(), Uklad.Wczytaj()); Zastoj.Pilnuj(o.Dispatcher); Win.Odmowa = o.ZamknijAdministratora; KursorOrbita.Wielkosc = Math.Max(0, Math.Min(2, o.U.KursorWielkosc)); KursorOrbita.Wlacz(o.U.Kursor); KursorOrbita.WlaczWWindows(o.U.KursorWindows); KursorOrbita.Zywe = o.Anim && !o.U.RuchStoi; if (a.Contains("--start")) { if (o.U.StartWTle) o.RuszWTle(); else o.ZWindows(); }
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => { Dziennik.Blad(e.ExceptionObject as Exception ?? new Exception("?"), "awaria"); try { o.P?.Dispose(); Usypianie.Ustaw(false); Przestrzen.PasekOddaj(); Ikonki.Pokaz(); KursorOrbita.Przywroc(); } catch (Exception) { } };   // okna programów wracają na miejsca nawet przy awarii
                 ap.DispatcherUnhandledException += (s, e) => { Dziennik.Blad(e.Exception, "okno"); e.Handled = true; o.Powiedz(Tr("Coś się nie udało: ") + e.Exception.Message); }; ap.SessionEnding += (s, e) => { o.KoniecNotowania(); o.ZapiszHistorie(); o.Wylacz(); };
                 var c1 = ThreadPool.RegisterWaitForSingleObject(pokaz, (s, e) => o.Dispatcher.BeginInvoke(new Action(o.DoKregow)), null, -1, false); var c2 = ThreadPool.RegisterWaitForSingleObject(koniec, (s, e) => o.Dispatcher.BeginInvoke(new Action(o.Close)), null, -1, true);

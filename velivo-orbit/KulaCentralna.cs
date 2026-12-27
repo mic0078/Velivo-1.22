@@ -16,7 +16,7 @@ namespace VelivoOrbit
     // Światło, zegar i ikony stoją. Obrazy powstają w dokumentacja/kule-orbit.py; w pamięci jest tylko wybrana kula
     sealed class KulaCentralna : ShaderEffect
     {
-        internal const int Mglawica = 2; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce" };
+        internal const int Mglawica = 2, Slonce = 7; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce" };
         internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
         static readonly PixelShader program = Program(); static int gotowa; static double gotowaD; static Brush swiatlo, barwa, relief;
         static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }

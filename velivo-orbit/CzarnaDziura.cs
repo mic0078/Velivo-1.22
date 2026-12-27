@@ -88,7 +88,7 @@ namespace VelivoOrbit
         Point WPolu(Point p, double d) => new Point(Math.Max(d / 2 + 4, Math.Min(pole.ActualWidth - d / 2 - 4, p.X)), Math.Max(d / 2 + 4, Math.Min(pole.ActualHeight - d / 2 - 4, p.Y)));
         internal void PodlaczDziure(Kolo k, Action klik)
         {
-            ToolTipService.SetInitialShowDelay(k, 700); k.ToolTip = Listwa.Dymek(Tr("Kosz: przeciągnij tu plik, a wpadnie do środka") + "\n" + Tr("Kliknij, żeby zobaczyć, co w nim jest")); k.Click += (s, e) => klik(); k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (WidacKosmos) MenuDziury(e.GetPosition(Ekran)); else { DoKregow(); MenuDziury(Srodek()); } };
+            ToolTipService.SetInitialShowDelay(k, 700); var o = Tr("Kosz: przeciągnij tu plik, a wpadnie do środka") + "\n" + Tr("Kliknij, żeby zobaczyć, co w nim jest"); k.ToolTip = U.Ciekawostki ? Ciekawostki.Dymek(k, "Czarna dziura", o) : Listwa.Dymek(o); k.Click += (s, e) => klik(); k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (WidacKosmos) MenuDziury(e.GetPosition(Ekran)); else { DoKregow(); MenuDziury(Srodek()); } };
         }
         void MenuDziury(Point p)
         {

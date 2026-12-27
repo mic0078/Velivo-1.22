@@ -91,7 +91,8 @@ namespace VelivoOrbit
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
         void Opraw()
         {
-            var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; }
+            var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; }
+            if (o.PlanetyWokol && l.Count == 1) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); }));
             if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);

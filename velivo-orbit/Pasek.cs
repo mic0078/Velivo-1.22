@@ -22,6 +22,7 @@ namespace VelivoOrbit
         {
             this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.Margin = new Thickness(8, 0, 0, 0); szukanie.VerticalAlignment = VerticalAlignment.Center; StackPanel S() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; lewa = S(); prawa = S(); kola = S(); kola.HorizontalAlignment = HorizontalAlignment.Left; kola.Margin = new Thickness(4, 0, 0, 0);
             var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w }); Grid.SetColumn(kola, 1); Grid.SetColumn(prawa, 2); g.Children.Add(lewa); g.Children.Add(kola); g.Children.Add(prawa); Child = g; lewa.Margin = new Thickness(-8, 0, 0, 0); foreach (var p in new[] { lewa, kola, prawa }) Przesuwalny(p); Buduj();
+            Loaded += (s, e) => { stan = ""; Odswiez(); };   // przed pokazaniem okna napisy nie mają jeszcze szerokości i kół wychodziło za dużo
         }
         void Kregi(Action a) { if (!dom) o.DoKregow(); a(); }
         Button Guzik(string t, Action a, string opis, bool mieta = false) { var b = Okno.Przycisk(t, 15, a, mieta); b.Height = 44; b.Padding = new Thickness(14, 0, 14, 1); b.Margin = new Thickness(8, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center; b.ToolTip = Listwa.Dymek(opis); lewa.Children.Add(b); return b; }
@@ -40,7 +41,8 @@ namespace VelivoOrbit
             Szerokosc(szer);
         }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
-        internal void Szerokosc(double w) { szer = w; if (w <= 0) return; hi.Visibility = w < 800 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = w < 800 ? 138 : Math.Min(340, 150 + (w - 700) * 0.15); programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
+        double SzerSzukania => szer < 800 ? 138 : Math.Min(340, 150 + (szer - 700) * 0.15);
+        internal void Szerokosc(double w) { szer = w; if (w <= 0) return; hi.Visibility = w < 800 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = SzerSzukania; programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
@@ -82,7 +84,7 @@ namespace VelivoOrbit
             Uloz(prawa, Rzeczy(prawa).Select(Klucz).ToList());
 
             // tyle kół, ile naprawdę zostaje miejsca; program na wierzchu jest zawsze widoczny
-            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); lewa.Measure(bez); prawa.Measure(bez); int Miesci() => Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width - 4 * (grupy.Count + 1)) / (D + 10))); int razem = luzem.Count + grupy.Count, ile = Miesci(); if (razem > ile && Lampki != null) { prawa.Children.Remove(Lampki); prawa.Measure(bez); ile = Miesci(); }   // programy są ważniejsze niż lampki
+            var bez = new Size(double.PositiveInfinity, double.PositiveInfinity); szukanie.Width = SzerSzukania; lewa.Measure(bez); prawa.Measure(bez); int Miesci() => Math.Max(1, (int)((szer - 44 - lewa.DesiredSize.Width - prawa.DesiredSize.Width - 4 * (grupy.Count + 1)) / (D + 10))); int razem = luzem.Count + grupy.Count, ile = Miesci(); if (razem > ile && Lampki != null) { prawa.Children.Remove(Lampki); prawa.Measure(bez); ile = Miesci(); } if (razem > ile && szukanie.Width > 138) { szukanie.Width = 138; lewa.Measure(bez); ile = Miesci(); }   // programy są ważniejsze niż lampki i szerokie wyszukiwanie
             if (razem > ile)
             {
                 // za ciasno: programy z końca wchodzą do „Pozostałych”, a ten na wierzchu zostaje

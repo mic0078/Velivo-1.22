@@ -61,9 +61,9 @@ namespace VelivoOrbit
         internal event Action Zmiana, Pusto; internal event Action<string> Nieposluszne;
 
         // nasze = okno kręgów, listwaPx = wysokość listwy w punktach ekranu; wolneOkna = programy, którym użytkownik zostawił zwykłe okno
-        internal Przestrzen(IntPtr nasze, Func<string, bool> wolneOkna)
+        internal Przestrzen(IntPtr nasze, Func<string, bool> wolneOkna, Func<string, bool?> naCaly)
         {
-            this.nasze = nasze; wolne = wolneOkna; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
+            this.nasze = nasze; wolne = wolneOkna; this.naCaly = naCaly; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
             zd = (a, b, h, ob, d, e, f) => { if (ob == 0) Zmienilo(h); }; hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0);   // 3 = inne okno na wierzchu
             czuwa.Tick += Dziennik.Pewnie(() => { Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
             potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Biezacy != IntPtr.Zero || h != IntPtr.Zero)) Pusto?.Invoke(); };
@@ -129,9 +129,31 @@ namespace VelivoOrbit
         bool Nadaje(IntPtr h)
         {
             if (h == IntPtr.Zero || !IsWindowVisible(h)) return false; GetWindowThreadProcessId(h, out var p); if (p == pid || oporne.Contains(h)) return false;
-            int st = GetWindowLong(h, -16), ex = GetWindowLong(h, -20); if ((st & Rozciagane) == 0 || (ex & 0x08000080) != 0) return false;
+            int st = GetWindowLong(h, -16), ex = GetWindowLong(h, -20); if ((ex & 0x08000080) != 0 || (st & Rozciagane) == 0 && !Samodzielne(h, st)) return false;
             if (MonitorFromWindow(h, 2) != MonitorFromWindow(nasze, 2)) return false;   // drugi monitor zostaje taki, jaki jest
             var k = Klasa(h); return k != "Shell_TrayWnd" && k != "Windows.UI.Core.CoreWindow" && !Pulpit(h) && !wolne(Win.Program(h));
+        }
+        // ---------- wielkość okna ----------
+        // program otwiera się w swojej wielkości, na środku (właściciel 2026-12-28: „nie może pokazywać, jakie jest oryginalne”, „nawet instalatory”); na cały ekran - gdy sam tak otwiera albo tak wybrano strzałkami w oprawie. Para dalej dzieli ekran na pół
+        readonly Func<string, bool?> naCaly; readonly Dictionary<IntPtr, (int w, int h)> wlasne = new Dictionary<IntPtr, (int, int)>(), nadane = new Dictionary<IntPtr, (int, int)>(); readonly HashSet<IntPtr> przyjete = new HashSet<IntPtr>();   // wielkość treści, ostatnio nadana wielkość całego okna i okna, które ją przyjęły
+        // okno o stałej wielkości, ale samodzielne i większe niż zwykłe pytanie: instalator, kreator. Pytania programów (z widocznym właścicielem) zostają pytaniami
+        bool Samodzielne(IntPtr h, int st) { if ((st & Podpis) != Podpis || !GetWindowRect(h, out var r) || r.W < 320 * skala || r.H < 240 * skala) return false; var w = Sasiad(h, 4); return w == IntPtr.Zero || !IsWindowVisible(w); }   // 4 = właściciel okna
+        internal bool Ustawialne(IntPtr h) => !oporne.Contains(h);
+        internal bool Stala(IntPtr h) => (GetWindowLong(h, -16) & Rozciagane) == 0;
+        internal bool Wlasna(IntPtr h) => !WParze(h) && (wlasne.ContainsKey(h) || Oporne(h));
+        // uruchomione jako administrator: Windows nie da go przestawić, więc oprawa staje wokół niego tam, gdzie samo stoi
+        bool Oporne(IntPtr h) => oporne.Contains(h) && IsWindowVisible(h) && !IsIconic(h) && !Duze(h) && (GetWindowLong(h, -16) & Podpis) == Podpis && (GetWindowLong(h, -20) & 0x08000080) == 0 && MonitorFromWindow(h, 2) == MonitorFromWindow(nasze, 2) && !wolne(Win.Program(h)) && (!Stala(h) || Samodzielne(h, GetWindowLong(h, -16)));
+        (int, int) Przytnij(int w, int h) { var e = PoleCale(); return (Math.Max(Math.Min(200, e.W), Math.Min(e.W, w)), Math.Max(Math.Min(120, e.H), Math.Min(e.H, h))); }
+        void Dobierz(IntPtr h, Miejsce m)
+        {
+            var b = Brzegi(h); var e = PoleCale(); int w = m.P.W - b.L - b.R, wy = m.P.H - b.T - b.B; bool stala = Stala(h), duze = w >= 0.9 * e.W && wy >= 0.9 * e.H; if (!stala && (naCaly(Win.Program(h)) ?? (m.Jak == 3 || duze))) return;
+            wlasne[h] = duze && !stala ? ((int)(e.W * 0.68), (int)(e.H * 0.76)) : Przytnij(w, wy);
+        }
+        // strzałki w oprawie
+        internal void Wielkosc(IntPtr h, bool caly)
+        {
+            if (Stala(h) || !Nadaje(h)) return; nadane.Remove(h); przyjete.Remove(h); proby.Remove(h); if (caly) wlasne.Remove(h); else { if (!stare.TryGetValue(h, out var z)) return; var m = new Miejsce { Jak = 1, P = new Prostokat { L = z.M[6], T = z.M[7], R = z.M[8], B = z.M[9] } }; var e = PoleCale(); var b = Brzegi(h); int w = m.P.W - b.L - b.R, wy = m.P.H - b.T - b.B; wlasne[h] = w >= 0.9 * e.W && wy >= 0.9 * e.H ? ((int)(e.W * 0.68), (int)(e.H * 0.76)) : Przytnij(w, wy); }
+            Postaw(h); Zmiana?.Invoke();
         }
         bool PelnyEkran(IntPtr h) { if (stare.ContainsKey(h) || IsZoomed(h) || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return r.L <= e.L && r.T <= e.T && r.R >= e.R && r.B >= e.B; }
 
@@ -144,7 +166,7 @@ namespace VelivoOrbit
             { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") return; }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
             if (Pulpit(h)) { potem.Start(); return; }   // program zamknięty albo „pokaż pulpit” - chwila na następne okno, potem kręgi zamiast pulpitu Windows
             var g = GetAncestor(h, 3); if (g != IntPtr.Zero && g != h && Nadaje(g)) { if (g == Teraz) { Zmiana?.Invoke(); return; } h = g; }   // pytanie programu - na wierzchu jest jego program
-            if (!Nadaje(h)) { if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } else if (Duze(h)) Obok(h); return; }
+            if (!Nadaje(h)) { if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } else if (Duze(h)) Obok(h); else if (Oporne(h)) { Teraz = h; Zmiana?.Invoke(); } return; }
             if (PelnyEkran(h)) { Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }   // film w przeglądarce na cały ekran
             Pokaz(h);
         }
@@ -164,7 +186,7 @@ namespace VelivoOrbit
         {
             if (!IsWindowVisible(h)) return; if (!Nadaje(h)) { if (Duze(h)) Obok(h); return; }   // ma swoje zwykłe okno - sama listwa, bez przestawiania
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; pion = czekaPion; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
-            Teraz = h; if (!Postaw(h)) { if (Duze(h)) Obok(h); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
+            Teraz = h; if (!Postaw(h)) { if (Duze(h)) Obok(h); else if (Oporne(h)) Zmiana?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
             NadKregi(h); Zmiana?.Invoke();
         }
 
@@ -182,7 +204,16 @@ namespace VelivoOrbit
         internal void Sam() { lewe = prawe = IntPtr.Zero; if (Teraz != IntPtr.Zero) Postaw(Teraz); Zmiana?.Invoke(); }
 
         // miejsce na oprawę: 12 po bokach, 46 u góry na tytuł (zasłania też pasek tytułu Windows), 8 nad listwą
-        internal Prostokat Pole(IntPtr h) { int P(double x) => (int)Math.Round(x * skala); var e = Ekran(); e.B -= listwa + P(8); e.T += P(46); e.L += P(12); e.R -= P(12); if (!WParze(h)) return e; if (pion) { int g = e.T + (e.H - P(46)) / 2; if (h == lewe) e.B = g; else e.T = g + P(46); return e; } int s = e.L + e.W / 2; if (h == lewe) e.R = s - P(6); else e.L = s + P(6); return e; }
+        Prostokat PoleCale() { int P(double x) => (int)Math.Round(x * skala); var e = Ekran(); e.B -= listwa + P(8); e.T += P(46); e.L += P(12); e.R -= P(12); return e; }
+        internal Prostokat Pole(IntPtr h)
+        {
+            int P(double x) => (int)Math.Round(x * skala); var e = PoleCale(); if (!WParze(h))
+            {
+                if (Oporne(h) && GetWindowRect(h, out var r)) { var b = Brzegi(h); return new Prostokat { L = r.L + b.L, T = r.T + b.T, R = r.R - b.R, B = r.B - b.B }; } if (!wlasne.TryGetValue(h, out var w)) return e;
+                int x = e.L + (e.W - w.w) / 2, y = e.T + (e.H - w.h) / 2; return new Prostokat { L = x, T = y, R = x + w.w, B = y + w.h };
+            }
+            if (pion) { int g = e.T + (e.H - P(46)) / 2; if (h == lewe) e.B = g; else e.T = g + P(46); return e; } int s = e.L + e.W / 2; if (h == lewe) e.R = s - P(6); else e.L = s + P(6); return e;
+        }
         internal IEnumerable<IntPtr> Widoczne => Teraz == IntPtr.Zero ? new IntPtr[0] : WParze(Teraz) ? new[] { lewe, prawe } : new[] { Teraz };
 
         // pytanie programu na wierzchu (okno z właścicielem albo bez rozciąganej ramki): jego treść bez paska Windows - dostaje małą oprawę
@@ -200,15 +231,20 @@ namespace VelivoOrbit
             if (!stare.ContainsKey(h))
             {
                 var m = new Miejsce { Dl = Marshal.SizeOf(typeof(Miejsce)) }; if (!GetWindowPlacement(h, ref m)) return true; GetWindowThreadProcessId(h, out var p);
-                stare[h] = new Zapis { H = h.ToInt64(), Pid = p, M = new[] { m.Fl, m.Jak, m.MinX, m.MinY, m.MaxX, m.MaxY, m.P.L, m.P.T, m.P.R, m.P.B } }; Zapisz();
+                stare[h] = new Zapis { H = h.ToInt64(), Pid = p, M = new[] { m.Fl, m.Jak, m.MinX, m.MinY, m.MaxX, m.MaxY, m.P.L, m.P.T, m.P.R, m.P.B } }; Zapisz(); Dobierz(h, m);
             }
-            if (!IsWindowVisible(h)) return true; if (IsIconic(h) || IsZoomed(h)) ShowWindowAsync(h, 9);   // okna, które program sam schował, nigdy nie pokazujemy za niego - zostałoby czarne (2026-12-23, Przeglądarka)
-            var c = Pole(h); var b = Brzegi(h); int x = c.L - b.L, y = c.T - b.T, w = c.W + b.L + b.R, wy = c.H + b.T + b.B;
+            if (!IsWindowVisible(h)) return true; if (IsZoomed(h) && przyjete.Contains(h)) wlasne.Remove(h); if (IsIconic(h) || IsZoomed(h)) ShowWindowAsync(h, 9);   // okna, które program sam schował, nigdy nie pokazujemy za niego - zostałoby czarne (2026-12-23, Przeglądarka)
+            var b = Brzegi(h); if (wlasne.ContainsKey(h) && !WParze(h) && !IsIconic(h) && nadane.TryGetValue(h, out var na) && GetWindowRect(h, out var te))
+            {
+                // program sam zmienił wielkość swojego okna (następny krok instalatora): idziemy za nim, zamiast wracać do poprzedniej
+                if (te.W == na.w && te.H == na.h) przyjete.Add(h); else if (przyjete.Remove(h)) wlasne[h] = Przytnij(te.W - b.L - b.R, te.H - b.T - b.B);
+            }
+            var c = Pole(h); int x = c.L - b.L, y = c.T - b.T, w = c.W + b.L + b.R, wy = c.H + b.T + b.B; nadane[h] = (w, wy);
             if (GetWindowRect(h, out var r) && r.L == x && r.T == y && r.W == w && r.H == wy) { proby.Remove(h); return true; }
             // program, który sam ogranicza swoją wielkość, zostaje taki, jaki chce być - po kilku próbach nie szarpiemy się z nim co 2 s
             int ile = proby.TryGetValue(h, out var t) && t.x == x && t.y == y && t.w == w && t.wy == wy ? t.ile + 1 : 1; proby[h] = (x, y, w, wy, ile); if (ile > 5) return true;
             if (SetWindowPos(h, IntPtr.Zero, x, y, w, wy, BezZ | BezAktywacji | NieCzekaj) || Marshal.GetLastWin32Error() != 5) return true;
-            stare.Remove(h); proby.Remove(h); oporne.Add(h); Zapisz(); Nieposluszne?.Invoke(Win.Program(h)); return false;   // 5 = brak dostępu
+            stare.Remove(h); proby.Remove(h); wlasne.Remove(h); nadane.Remove(h); oporne.Add(h); Zapisz(); Nieposluszne?.Invoke(Win.Program(h)); return false;   // 5 = brak dostępu
         }
 
         // ile okna ma wystawać poza pole: niewidoczne brzegi do rozciągania i pasek tytułu (tylko prawdziwy pasek Windows; menu programu zostaje widoczne)
@@ -228,7 +264,7 @@ namespace VelivoOrbit
         // program sam zmienił rozmiar po starcie (wczytał swoje okno) - ustawiamy jeszcze raz, wołane co 2 s tylko dla tego na wierzchu
         internal void Pilnuj()
         {
-            foreach (var h in stare.Keys.Where(x => !IsWindow(x)).ToList()) { stare.Remove(h); proby.Remove(h); oporne.RemoveWhere(x => !IsWindow(x)); Zapisz(); if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; lewe = prawe = IntPtr.Zero; if (d == Teraz) Postaw(d); } }
+            foreach (var h in stare.Keys.Where(x => !IsWindow(x)).ToList()) { stare.Remove(h); wlasne.Remove(h); nadane.Remove(h); przyjete.Remove(h); proby.Remove(h); oporne.RemoveWhere(x => !IsWindow(x)); Zapisz(); if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; lewe = prawe = IntPtr.Zero; if (d == Teraz) Postaw(d); } }
             if (Teraz == IntPtr.Zero || PelnyEkranFilm(Teraz)) return; foreach (var h in Widoczne.ToList()) if (Nadaje(h) && !IsIconic(h)) Postaw(h);
         }
         bool PelnyEkranFilm(IntPtr h) { if ((GetWindowLong(h, -16) & Podpis) == Podpis || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return r.L <= e.L && r.T <= e.T && r.R >= e.R && r.B >= e.B; }
@@ -244,7 +280,7 @@ namespace VelivoOrbit
         }
         void Zapisz() { try { if (stare.Count == 0) { File.Delete(Plik); return; } Directory.CreateDirectory(Path.GetDirectoryName(Plik)); File.WriteAllText(Plik, new JavaScriptSerializer().Serialize(stare.Values.ToList())); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "okna.json"); } }
         static void PoAwarii() { try { if (!File.Exists(Plik)) return; foreach (var z in new JavaScriptSerializer().Deserialize<List<Zapis>>(File.ReadAllText(Plik)) ?? new List<Zapis>()) Przywroc(z); File.Delete(Plik); } catch (Exception ex) { Dziennik.Blad(ex, "okna.json"); } }
-        internal void Oddaj(IntPtr h) { if (!stare.TryGetValue(h, out var z)) return; stare.Remove(h); Przywroc(z); Zapisz(); }
+        internal void Oddaj(IntPtr h) { if (!stare.TryGetValue(h, out var z)) return; stare.Remove(h); wlasne.Remove(h); nadane.Remove(h); przyjete.Remove(h); Przywroc(z); Zapisz(); }
         bool koniec;
         public void Dispose() { if (koniec) return; koniec = true; czuwa.Stop(); potem.Stop(); UnhookWinEvent(hook); foreach (var h in podniesione) if (IsWindow(h)) SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); foreach (var z in stare.Values) Przywroc(z); stare.Clear(); Zapisz(); GC.KeepAlive(zd); }
     }

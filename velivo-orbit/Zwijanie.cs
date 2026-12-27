@@ -21,7 +21,7 @@ namespace VelivoOrbit
 
         sealed class LotOkna
         {
-            internal readonly Rectangle R = new Rectangle { StrokeThickness = 3 }; internal readonly Ellipse[] Slad = new Ellipse[7]; internal readonly System.Diagnostics.Stopwatch Zegar = System.Diagnostics.Stopwatch.StartNew(); internal Rect Od, Do; internal double Start = -1, Trwa; internal bool Nazad; internal OknoLotu Nad; internal Action Koniec; internal readonly List<(Point p, double r)> Droga = new List<(Point, double)>();
+            internal readonly Rectangle R = new Rectangle { StrokeThickness = 3 }; internal readonly Ellipse[] Slad = new Ellipse[7]; internal readonly System.Diagnostics.Stopwatch Zegar = System.Diagnostics.Stopwatch.StartNew(); internal Rect Od, Do; internal double Start = -1, Trwa; internal bool Nazad; internal string Dom; internal OknoLotu Nad; internal Action Koniec; internal readonly List<(Point p, double r)> Droga = new List<(Point, double)>();
             internal Rect Teraz;
             internal void Ustaw(Rect r, double kolo) { Teraz = r; R.Width = Math.Max(1, r.Width); R.Height = Math.Max(1, r.Height); R.RadiusX = R.RadiusY = 22 + (Math.Min(r.Width, r.Height) / 2 - 22) * kolo; if (Nad != null) { Nad.Postaw(r); return; } Canvas.SetLeft(R, r.X); Canvas.SetTop(R, r.Y); }
         }
@@ -33,6 +33,13 @@ namespace VelivoOrbit
         }
         Rect NaPlotnie(Przestrzen.Prostokat r) => new Rect(lotPl.PointFromScreen(new Point(r.L, r.T)), lotPl.PointFromScreen(new Point(r.R, r.B)));
         Kolo CelLotu(IntPtr h) { var l = pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList(); return l.FirstOrDefault(k => k.H == h) ?? stacja ?? l.FirstOrDefault(k => k.Klucz == ZnakZ + "+"); }
+        // zamknięty program wraca tam, skąd się go otwiera (właściciel 2026-12-27): do swojej ikony w Kosmosie albo w Sterach, a gdy jej nie widać - do swojej planety; gdy nie ma ani jednego, niknie w środku. null = Kosmos jeszcze się układa
+        Rect? DomLotu(string prog, double t)
+        {
+            if (!WidacKosmos && lot.Nad == null) return null; if (WidacKosmos && pole.Children.OfType<Kolo>().FirstOrDefault(k => k.R != null && ToSamo(k.R, prog)) is Kolo w1) return KoloNaPlotnie(w1);
+            if ((WidacKosmos ? dolny.KoloCzekajace(prog) : listwa?.KoloCzekajace(prog)) is Kolo s) return KoloSterow(s); if (t < 0.25) return null;
+            if (WidacKosmos && RzeczProgramu(prog) is Rzecz r && pole.Children.OfType<Kolo>().FirstOrDefault(k => k.Miejsce != null && k.Miejsce == U.Miejsce(r)) is Kolo p) return KoloNaPlotnie(p); var c = WidacKosmos ? pole.TranslatePoint(Srodek(), lotPl) : new Point(lotPl.ActualWidth / 2, lotPl.ActualHeight - 31); return new Rect(c.X - 12, c.Y - 12, 24, 24);
+        }
         // gdzie program naprawdę ląduje: satelita, Stacja, a gdy orbity nie widać albo zabrakło miejsca - kółko w Sterach. null = jeszcze nie wiadomo
         Rect? MiejsceLotu(IntPtr h, double t)
         {
@@ -46,12 +53,12 @@ namespace VelivoOrbit
             KoniecLotu(); lotH = h; var x = lot = new LotOkna { Od = od, Nazad = nazad, Trwa = nazad ? LotNazad : LotTam }; obrazyLotu.TryGetValue(h, out var o); if (o == null) pamiecOkien.TryGetValue(h, out o);
             if (nad) x.Nad = new OknoLotu(this, x.R, new Size(Math.Max(od.Width, cel.Width), Math.Max(od.Height, cel.Height)), lotPl); x.R.Fill = o != null ? (Brush)new ImageBrush(o) { Stretch = Stretch.UniformToFill } : Kolo.TloDymka; x.R.Stroke = Kolo.Mieta; var s = new RadialGradientBrush(Color.FromArgb(46, 95, 227, 192), Color.FromArgb(0, 95, 227, 192)); s.Freeze(); for (int i = 0; i < x.Slad.Length; i++) { x.Slad[i] = new Ellipse { Fill = s, Visibility = Visibility.Collapsed }; if (!nad) lotPl.Children.Add(x.Slad[i]); } if (!nad) lotPl.Children.Add(x.R); x.Ustaw(od, nazad ? 1 : 0); x.Nad?.Show(); CompositionTarget.Rendering += Lec;
         }
-        void KoniecLotu() { if (lot == null) return; CompositionTarget.Rendering -= Lec; lotPl.Children.Clear(); var h = lotH; lot.Nad?.Close(); lot = null; lotH = IntPtr.Zero; if (CelLotu(h) is Kolo k) k.Opacity = 1; }
+        void KoniecLotu() { if (lot == null) return; CompositionTarget.Rendering -= Lec; lotPl.Children.Clear(); var h = lotH; bool zniknal = lot.Dom != null; lot.Nad?.Close(); lot = null; lotH = IntPtr.Zero; if (!zniknal && CelLotu(h) is Kolo k) k.Opacity = 1; }
         void Lec(object s, EventArgs e)
         {
             try
             {
-                var x = lot; if (x == null) return; double t = x.Zegar.Elapsed.TotalSeconds; var cel = x.Nazad ? x.Do : MiejsceLotu(lotH, t); if (!x.Nazad && CelLotu(lotH) is Kolo k && k.H == lotH) k.Opacity = 0;
+                var x = lot; if (x == null) return; double t = x.Zegar.Elapsed.TotalSeconds; if (x.Dom != null && x.Nad == null && !WidacKosmos && t > 0.3) { KoniecLotu(); return; } var cel = x.Nazad ? x.Do : x.Dom != null ? DomLotu(x.Dom, t) : MiejsceLotu(lotH, t); if (!x.Nazad && x.Dom == null && CelLotu(lotH) is Kolo k && k.H == lotH) k.Opacity = 0;
                 if (x.Start < 0)
                 {
                     // zanim Windows zwinie okno i satelita dostanie miejsce, obraz już się odrywa - nic nie stoi w miejscu
@@ -97,7 +104,26 @@ namespace VelivoOrbit
         // program zwinięty własnym przyciskiem: okna już nie ma, zostaje jego ostatni obraz
         void ZwinalSie(IntPtr h, bool nad = false) { if (MozeLeciec && lotH != h && (obrazyLotu.ContainsKey(h) || pamiecOkien.ContainsKey(h))) Wystartuj(h, NaPlotnie(przestrzen.Pole(h)), false, nad); }
         // Windows po zwinięciu sam wyciąga to, co było pod spodem: Kosmos - okno leci na orbitę, inny program - do Sterów
-        IntPtr przedtem; void PoZmianieProgramu(IntPtr b) { var p = przedtem; przedtem = przestrzen?.Teraz ?? IntPtr.Zero; if (p != IntPtr.Zero && b != p && Win.Zwiniete(p)) ZwinalSie(p, b != IntPtr.Zero); }
+        IntPtr przedtem; string przedtemProg = ""; Przestrzen.Prostokat przedtemPole;
+        void PoZmianieProgramu(IntPtr b)
+        {
+            var p = przedtem; var prog = przedtemProg; if (p != IntPtr.Zero && b != p) { if (Win.Zwiniete(p)) ZwinalSie(p, b != IntPtr.Zero); else if (!Win.Istnieje(p) && (b == IntPtr.Zero || !Win.Program(b).Equals(prog, StringComparison.OrdinalIgnoreCase))) Zniknal(p, b != IntPtr.Zero); }
+            var t = przestrzen?.Teraz ?? IntPtr.Zero; if (t == przedtem) return; przedtem = t; przedtemProg = t == IntPtr.Zero ? "" : Win.Program(t); PamietajPole();
+        }
+        // po zamknięciu okna nie ma już kogo zapytać, gdzie stało
+        void PamietajPole() { var t = przestrzen?.Teraz ?? IntPtr.Zero; if (t != IntPtr.Zero && t == przedtem && Win.Widoczne(t)) przedtemPole = przestrzen.Pole(t); }
+        // program zamknięty albo schowany przez siebie (np. koło zegara): zostaje jego ostatni obraz, a tunelu nie ma. Nad innym programem leci tylko wtedy, gdy ma dokąd: do swojego kółka w Sterach
+        void Zniknal(IntPtr h, bool nad)
+        {
+            if (h != przedtem || przedtemPole.W < 1 || !MozeLeciec || lotH == h || Tunel.Leci || !obrazyLotu.ContainsKey(h) && !pamiecOkien.ContainsKey(h) || nad && !ZostajeWSterach(przedtemProg)) return; Wystartuj(h, NaPlotnie(przedtemPole), false, nad); lot.Dom = przedtemProg;
+        }
+        bool ZostajeWSterach(string prog) => NaListwie().Any(r => ToSamo(r, prog));
+        // nasz przycisk „Zamknij”: najpierw ostry obraz okna do lotu, potem prośba o zamknięcie; program może jeszcze zapytać o zapis i zostać
+        internal void ZamknijOkno(IntPtr h)
+        {
+            if (!MozeLeciec || h != przestrzen.Teraz || !Win.Widoczne(h)) { Win.Zamknij(new[] { h }); return; } PamietajPole(); var r = przestrzen.Pole(h);
+            ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { ZapamietajLot(h, o); Win.Zamknij(new[] { h }); })); });
+        }
     }
 
     // przezroczyste okienko wielkości lecącego okna: jedzie nad programami, nie zabiera klawiatury ani myszy

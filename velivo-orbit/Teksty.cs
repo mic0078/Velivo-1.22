@@ -700,6 +700,8 @@ namespace Velivo
             { "na orbicie i w Sterach", "on the orbit and in the Controls" },
             { "tylko na orbicie", "only on the orbit" },
             { "tylko w Sterach", "only in the Controls" },
+            { "Schowaj ze Sterów", "Hide from the Controls" }, { "Schowaj z orbity", "Hide from the orbit" },
+            { "Czarna dziura została w Sterach", "The black hole stays in the Controls" }, { "Czarna dziura została na orbicie", "The black hole stays on the orbit" },
             { "Gdzie ma być kosz jako czarna dziura?", "Where should the black hole bin be?" },
             { "Kosz: przeciągnij tu plik, a wpadnie do środka", "Bin: drag a file here and it falls in" },
             { "Kliknij, żeby zobaczyć, co w nim jest", "Click to see what is inside" },

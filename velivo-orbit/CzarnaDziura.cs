@@ -88,11 +88,12 @@ namespace VelivoOrbit
         Point WPolu(Point p, double d) => new Point(Math.Max(d / 2 + 4, Math.Min(pole.ActualWidth - d / 2 - 4, p.X)), Math.Max(d / 2 + 4, Math.Min(pole.ActualHeight - d / 2 - 4, p.Y)));
         internal void PodlaczDziure(Kolo k, Action klik)
         {
-            ToolTipService.SetInitialShowDelay(k, 700); var o = Tr("Kosz: przeciągnij tu plik, a wpadnie do środka") + "\n" + Tr("Kliknij, żeby zobaczyć, co w nim jest"); if (U.Ciekawostki) DymekSwiata.Podepnij(this, k, "Czarna dziura", o); else k.ToolTip = Listwa.Dymek(o); k.Click += (s, e) => klik(); k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (WidacKosmos) MenuDziury(e.GetPosition(Ekran)); else { DoKregow(); MenuDziury(Srodek()); } };
+            ToolTipService.SetInitialShowDelay(k, 700); var o = Tr("Kosz: przeciągnij tu plik, a wpadnie do środka") + "\n" + Tr("Kliknij, żeby zobaczyć, co w nim jest"); if (U.Ciekawostki) DymekSwiata.Podepnij(this, k, "Czarna dziura", o); else k.ToolTip = Listwa.Dymek(o); k.Click += (s, e) => klik(); k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (WidacKosmos) MenuDziury(e.GetPosition(Ekran), k != dziura); else { DoKregow(); MenuDziury(Srodek(), true); } };
         }
-        void MenuDziury(Point p)
+        // schowana znika tylko stamtąd, gdzie ją kliknięto (właściciel 2026-12-27: „schowałem czarną dziurę z orbity, to zniknęła mi też ze Sterów”)
+        void MenuDziury(Point p, bool wSterach)
         {
-            var l = new List<(string, Action)> { (Tr("Otwórz"), () => OtworzKosz(null)) }; if (koszIle > 0) l.Add((Tr("Opróżnij kosz"), OproznijKosz)); if (U.DziuraX != null) l.Add((Tr("Domyślne miejsce"), () => { U.DziuraX = U.DziuraY = null; Zapisz(); Dzwiek.Graj("odlozenie"); Rysuj(null, false); })); l.Add((Tr("Schowaj"), () => { U.Dziura = 0; UstawDziure(); Powiedz(Tr("Czarna dziura schowana. Wróci z Ustawień, z grupy Ikony, foldery i kursor")); }));
+            var l = new List<(string, Action)> { (Tr("Otwórz"), () => OtworzKosz(null)) }; if (koszIle > 0) l.Add((Tr("Opróżnij kosz"), OproznijKosz)); if (U.DziuraX != null) l.Add((Tr("Domyślne miejsce"), () => { U.DziuraX = U.DziuraY = null; Zapisz(); Dzwiek.Graj("odlozenie"); Rysuj(null, false); })); l.Add((Tr(wSterach ? "Schowaj ze Sterów" : "Schowaj z orbity"), () => { U.Dziura = U.Dziura != 1 ? 0 : wSterach ? 2 : 3; UstawDziure(); Powiedz(Tr(U.Dziura == 0 ? "Czarna dziura schowana. Wróci z Ustawień, z grupy Ikony, foldery i kursor" : U.Dziura == 3 ? "Czarna dziura została w Sterach" : "Czarna dziura została na orbicie")); }));
             Krag(p, Tr("Kosz") + "\n" + (koszIle > 0 ? Tr("Rzeczy: ") + koszIle : Tr("pusty")), l);
         }
         void UstawDziure() { Zapisz(); dolny.Buduj(); Rysuj(null, false); }

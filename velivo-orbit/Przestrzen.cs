@@ -257,7 +257,10 @@ namespace VelivoOrbit
             var c = Pole(h); int x = c.L - b.L, y = c.T - b.T, w = c.W + b.L + b.R, wy = c.H + b.T + b.B; nadane[h] = (w, wy);
             if (GetWindowRect(h, out var r) && r.L == x && r.T == y && r.W == w && r.H == wy) { proby.Remove(h); return true; }
             // program, który sam ogranicza swoją wielkość, zostaje taki, jaki chce być - po kilku próbach nie szarpiemy się z nim co 2 s
-            int ile = proby.TryGetValue(h, out var t) && t.x == x && t.y == y && t.w == w && t.wy == wy ? t.ile + 1 : 1; proby[h] = (x, y, w, wy, ile); if (ile > 5) return true;
+            int ile = proby.TryGetValue(h, out var t) && t.x == x && t.y == y && t.w == w && t.wy == wy ? t.ile + 1 : 1; proby[h] = (x, y, w, wy, ile);
+            // nie przyjął naszej wielkości (ma swoją najmniejszą albo największą): oprawa idzie za prawdziwym oknem, zamiast stać w środku niego (właściciel 2026-12-27, Narzędzie Wycinanie). Pełnego ekranu próbujemy dłużej, bo program może się jeszcze wczytywać
+            if (ile > (wlasne.ContainsKey(h) ? 1 : 5) && !WParze(h) && !IsIconic(h) && !IsZoomed(h) && r.W > 0 && (r.W != w || r.H != wy)) { var s = Przytnij(r.W - b.L - b.R, r.H - b.T - b.B); if (!wlasne.TryGetValue(h, out var s1) || s1 != s) { wlasne[h] = s; proby.Remove(h); return Postaw(h); } }
+            if (ile > 5) return true;
             if (SetWindowPos(h, IntPtr.Zero, x, y, w, wy, BezZ | BezAktywacji | NieCzekaj) || Marshal.GetLastWin32Error() != 5) return true;
             Zapomnij(h); oporne.Add(h); Zapisz(); Nieposluszne?.Invoke(Win.Program(h)); return false;   // 5 = brak dostępu
         }

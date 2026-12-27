@@ -45,7 +45,7 @@ namespace VelivoOrbit
 
         static readonly SolidColorBrush Granat = Barwa(); static SolidColorBrush Barwa() { var b = new SolidColorBrush(Color.FromRgb(3, 4, 18)); b.Freeze(); return b; }
         static Tunel jedyny; static readonly object _kl = new object(); Dispatcher d; Window okno; ObrazTunelu obraz; Image ikona; TextBlock napis; Ellipse brzeg; Grid calosc; IntPtr h; readonly ManualResetEventSlim gotowy = new ManualResetEventSlim();
-        Czas czas; double start, wyjscieOd; Point skad; Prostokat pole; Action zakryty; volatile bool leci; bool koniec, odRazu, czeka; int rozgrzewka, klatek; BitmapCache gestosc; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew(); double T => zegar.Elapsed.TotalSeconds;
+        Czas czas; double start, wyjscieOd; Point skad; Prostokat pole; Action zakryty; volatile bool leci; bool koniec, odRazu, czeka; int rog, rozgrzewka, klatek; BitmapCache gestosc; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew(); double T => zegar.Elapsed.TotalSeconds;
         internal static bool Leci => jedyny?.leci == true;
 
         Tunel()
@@ -73,10 +73,10 @@ namespace VelivoOrbit
         internal static void Przygotuj(int tryb) { if (tryb != Wylaczony && Karta()) Daj(); }
 
         // skad: punkt ekranu w pikselach; null = tunel od razu na cały ekran (powrót). zakryty: chwila, gdy ekran jest już zasłonięty
-        internal static bool Skocz(int tryb, bool program, Prostokat pole, Point? skad, ImageSource ikona, Action zakryty = null, string nazwa = null)
+        internal static bool Skocz(int tryb, bool program, Prostokat pole, Point? skad, ImageSource ikona, Action zakryty = null, string nazwa = null, int rog = 0)
         {
             if (tryb == Wylaczony || !Karta() || pole.W < 200 || pole.H < 200) return false; var t = Daj(); if (!t.gotowy.Wait(400) || t.d == null) return false; if (ikona != null && !ikona.IsFrozen) ikona = null;
-            var a = new Action(() => { try { t.Zacznij(Jaki(tryb, program), pole, skad, ikona, zakryty, tryb == DoOkna && program ? nazwa ?? "" : null); } catch (Exception ex) { t.Padl(ex); } }); if (skad == null) try { t.d.Invoke(a, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromMilliseconds(150)); } catch (TimeoutException) { return false; } else t.d.BeginInvoke(DispatcherPriority.Send, a); return true;
+            var a = new Action(() => { try { t.rog = rog; t.Zacznij(Jaki(tryb, program), pole, skad, ikona, zakryty, tryb == DoOkna && program ? nazwa ?? "" : null); } catch (Exception ex) { t.Padl(ex); } }); if (skad == null) try { t.d.Invoke(a, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromMilliseconds(150)); } catch (TimeoutException) { return false; } else t.d.BeginInvoke(DispatcherPriority.Send, a); return true;
         }
         // okno programu już jest (albo nic się nie otworzyło) - przejście otwiera się na tym, co jest pod spodem
         // pewne = false: samo pojawienie się okna; przy „do gotowego okna” to jeszcze za wcześnie
@@ -84,7 +84,7 @@ namespace VelivoOrbit
 
         void Zacznij(Czas c, Prostokat p, Point? s, ImageSource i, Action z, string nazwa)
         {
-            Zakryj(); czas = c; pole = p; odRazu = s == null; skad = s is Point q ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; czeka = nazwa != null; int st = GetWindowLong(h, -20); SetWindowLong(h, -20, czeka ? st & ~0x20 : st | 0x20); napis.Opacity = 0; napis.Text = czeka ? Velivo.Jezyk.Tr("Otwieram: ") + nazwa + "\n" + Velivo.Jezyk.Tr("Kliknij albo naciśnij Esc, żeby zobaczyć ekran") : ""; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+            Zakryj(); czas = c; pole = p; odRazu = s == null; skad = s is Point q && q.X >= p.L && q.X < p.R && q.Y >= p.T && q.Y < p.B ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; czeka = nazwa != null; int st = GetWindowLong(h, -20); SetWindowLong(h, -20, czeka ? st & ~0x20 : st | 0x20); napis.Opacity = 0; napis.Text = czeka ? Velivo.Jezyk.Tr("Otwieram: ") + nazwa + "\n" + Velivo.Jezyk.Tr("Kliknij albo naciśnij Esc, żeby zobaczyć ekran") : ""; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
             SetWindowPos(h, new IntPtr(-1), p.L, p.T, p.W, p.H, 0x10 | 0x200); if (!leci) { leci = true; CompositionTarget.Rendering += Klatka; } Rysuj();
         }
         void Klatka(object s, EventArgs e) { try { Rysuj(); } catch (Exception ex) { Padl(ex); } }
@@ -109,9 +109,12 @@ namespace VelivoOrbit
         // r < 0: całe okno; dziura: wszystko oprócz koła na środku
         void Ksztalt(double r, bool dziura, Point c = default)
         {
-            if (r < 0) { SetWindowRgn(h, IntPtr.Zero, true); return; } if (dziura) c = new Point(pole.W / 2.0, pole.H / 2.0); var k = CreateEllipticRgn((int)(c.X - r), (int)(c.Y - r), (int)(c.X + r) + 1, (int)(c.Y + r) + 1);
-            if (dziura) { var w = CreateRectRgn(0, 0, pole.W, pole.H); CombineRgn(w, w, k, 4); DeleteObject(k); k = w; } if (SetWindowRgn(h, k, true) == 0) DeleteObject(k);   // przyjęty kształt należy już do Windows
+            if (r < 0) { var o = rog > 0 ? Ramka() : IntPtr.Zero; if (SetWindowRgn(h, o, true) == 0 && o != IntPtr.Zero) DeleteObject(o); return; } if (dziura) c = new Point(pole.W / 2.0, pole.H / 2.0); var k = CreateEllipticRgn((int)(c.X - r), (int)(c.Y - r), (int)(c.X + r) + 1, (int)(c.Y + r) + 1);
+            if (dziura) { var w = Ramka(); CombineRgn(w, w, k, 4); DeleteObject(k); k = w; } else if (rog > 0) { var w = Ramka(); CombineRgn(k, k, w, 1); DeleteObject(w); } if (SetWindowRgn(h, k, true) == 0) DeleteObject(k);   // przyjęty kształt należy już do Windows
         }
+
+        // tunel w samym oknie programu ma jego zaokrąglone rogi
+        IntPtr Ramka() => rog > 0 ? CreateRoundRectRgn(0, 0, pole.W + 1, pole.H + 1, 2 * rog, 2 * rog) : CreateRectRgn(0, 0, pole.W, pole.H); [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int a, int b, int c, int d, int e, int f);
 
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wy, uint co); [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);

@@ -1128,6 +1128,8 @@ namespace Velivo
             { "Nie da się tu trzymać plików roboczych", "Working files cannot be kept here" },
             { "Gdzie trzymać pliki robocze?", "Where should working files be kept?" },
             { "Trzymaj tutaj", "Keep here" },
+            { "Ten program będzie się otwierał na cały ekran", "This program will open full screen" },
+            { "Ten program będzie się otwierał w oknie", "This program will open in a window" },
             { "Orbit może trzymać obrazki oraz kopie muzyki i teł na innym dysku. Warto, gdy jest szybszy, na przykład RAM-dysk.\nUstawienia i ulubione zostają bezpieczne w folderze Orbita. Gdy tamten dysk zniknie, nic nie przepadnie.", "Orbit can keep pictures and copies of music and backgrounds on another disk. Worth it if it is faster, such as a RAM disk.\nSettings and favourites stay safe in Orbit's folder. If that disk disappears, nothing is lost." },
             { "Wybierz miejsce", "Choose a place" },
             { "Wróć do zwykłego miejsca", "Back to the usual place" },

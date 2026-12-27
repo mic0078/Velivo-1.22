@@ -39,7 +39,7 @@ namespace VelivoOrbit
             var h = Win.InnyNaWierzchu() ? GetForegroundWindow() : Win.Otwarte().FirstOrDefault(x => !byly.Contains(x)); if (h == IntPtr.Zero || !GetWindowRect(h, out var r)) return null; int st = GetWindowLong(h, -16); var k = new StringBuilder(64); GetClassName(h, k, 64);
             return new Okno { H = h, P = r, Ramka = (st & 0x00C00000) == 0x00C00000 || (st & 0x00070000) != 0, CalyEkran = Przestrzen.ZajmujeEkran(h, r), Pytanie = k.ToString() == "#32770", Odpowiada = SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 200, out _) != IntPtr.Zero };
         }
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Przestrzen.Prostokat r); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        internal static IntPtr NaWierzchu() => GetForegroundWindow();         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Przestrzen.Prostokat r); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint jak, uint ms, out IntPtr wynik);
     }
 }

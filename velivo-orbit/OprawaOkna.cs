@@ -19,7 +19,7 @@ namespace VelivoOrbit
         internal void Przeciagaj(IntPtr h, bool jedzie)
         {
             if (przestrzen == null) return; Przeciaga = jedzie && !Przypiety(h); if (jedzie) { if (Przeciaga) { bezRuchu = Background; Background = Kolo.Tapeta(); przestrzen.KosmosPod(h); listwa?.Opraw(); } return; }   // sama oprawa jedzie z oknem, a dookoła widać tło Orbita
-            if (bezRuchu != null) { Background = bezRuchu; bezRuchu = null; } listwa?.Opraw(); var s = przestrzen.Stoi(h); if (s == null) return; U.MiejscaOkien[Win.Program(h).ToLowerInvariant()] = s; Zapisz(); Dzwiek.Graj("odlozenie");
+            if (bezRuchu != null) { Background = bezRuchu; bezRuchu = null; } listwa?.Opraw(); var s = przestrzen.Stoi(h); var prog = Win.Program(h).ToLowerInvariant(); if (s == null || prog == "") return; U.MiejscaOkien[prog] = s; ZapamietajTunel(h); Zapisz(); Dzwiek.Graj("odlozenie");
         }
 
         internal void OprawOkno(IntPtr h) { if (Przypiety(h)) UstawPrzypiete(); else listwa?.Opraw(); }

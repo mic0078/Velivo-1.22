@@ -42,6 +42,7 @@ namespace VelivoOrbit
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
             if (!byla || inna || otwory.Any(x => Przestrzen.Nad(x.H, ja))) SetWindowPos(ja, new IntPtr(-1), pole.L, pole.T, pole.W, pole.H, 0x10);
         }
+        internal void Nad(Oprawa x) { if (IsVisible && x.IsVisible && Przestrzen.Nad(x.ja, ja)) SetWindowPos(ja, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
         internal void Schowaj() { if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); Hide(); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)

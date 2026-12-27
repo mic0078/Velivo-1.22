@@ -162,7 +162,7 @@ namespace VelivoOrbit
 
         // ---------- źródła: zawsze stereo 16 bit; 0 = koniec ----------
         internal interface IZrodlo : IDisposable { int Hz { get; } int Czytaj(short[] b, int od = 0); void Poczatek(); }
-        internal static IZrodlo Otworz(string p) { if (!File.Exists(p)) throw new FileNotFoundException("nie ma pliku podkładu", p); if (p.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) return new PlikWav(p); return new PlikWindows(p); }
+        internal static IZrodlo Otworz(string p) { if (!File.Exists(p)) throw new FileNotFoundException("nie ma pliku podkładu", p); p = PlikiRobocze.Szybki(p); if (p.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) return new PlikWav(p); return new PlikWindows(p); }
 
         // nasz ambient: 24 kHz, środek i bok, 4 bity na próbkę (IMA ADPCM); stan na wejściu pętli jest zapisany, więc koniec łączy się z początkiem bez trzasku
         internal sealed class Nasz : IZrodlo

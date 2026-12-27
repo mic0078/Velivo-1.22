@@ -39,24 +39,24 @@ namespace VelivoOrbit
         }
 
         // ---------- ikony ----------
-        // nazwa pliku zależy od rzeczy i daty jej programu: po aktualizacji programu ikona jest brana od nowa
+        // w wybranym miejscu i zawsze też w zwykłym folderze (PlikiRobocze); czytane z wybranego, a czego tam nie ma, wraca ze zwykłego. Nazwa pliku zależy od rzeczy i daty jej programu: po aktualizacji programu ikona jest brana od nowa
         static string PlikIkony(Rzecz r)
         {
             long data = 0; foreach (var s in new[] { r.Cel, r.Otworz }) if (s.Length > 3 && s[1] == ':' && File.Exists(s)) { data = File.GetLastWriteTimeUtc(s).Ticks; break; }
-            using (var h = SHA1.Create()) return Path.Combine(Folder, BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(r.Otworz.ToLowerInvariant() + "|" + r.Cel.ToLowerInvariant() + "|" + data))).Replace("-", "").Substring(0, 24) + ".png");
+            using (var h = SHA1.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(r.Otworz.ToLowerInvariant() + "|" + r.Cel.ToLowerInvariant() + "|" + data))).Replace("-", "").Substring(0, 24) + ".png";
         }
         static readonly Queue<Rzecz> stare = new Queue<Rzecz>(); internal static bool SaStare => stare.Count > 0;   // tylko z wątku ikon
         // zapamiętana ikona zawsze od razu; starsza niż 14 dni jest odświeżana dopiero, gdy nic innego nie czeka - inaczej co dwa tygodnie wszystkie szły z Windows naraz w trakcie startu (2026-12-27)
         internal static ImageSource Ikona(Rzecz r, Func<ImageSource> zWindows)
         {
-            string p = null; try { p = PlikIkony(r); if (File.Exists(p)) { var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(File.ReadAllBytes(p)); b.EndInit(); b.Freeze(); if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(p)).TotalDays > 14) stare.Enqueue(r); return b; } } catch (Exception ex) { Dziennik.Blad(ex, "ikona z pamięci"); }
-            var i = zWindows(); if (p != null) ZapiszIkone(p, i); return i;
+            string p, n = null; try { n = PlikIkony(r); p = Path.Combine(Folder, n); if (PlikiRobocze.Folder is string f) { var q = Path.Combine(f, "ikony", n); if (File.Exists(q)) p = q; else if (File.Exists(p)) try { File.Copy(p, q); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "ikona do pamięci"); PlikiRobocze.Zawiodl(); } } if (File.Exists(p)) { var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(File.ReadAllBytes(p)); b.EndInit(); b.Freeze(); if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(p)).TotalDays > 14) stare.Enqueue(r); return b; } } catch (Exception ex) { Dziennik.Blad(ex, "ikona z pamięci"); }
+            var i = zWindows(); if (n != null) ZapiszIkone(n, i); return i;
         }
         // jedna na raz; null = Windows jej teraz nie dał i zostaje zapamiętana
         internal static ImageSource OdswiezStara(out Rzecz r, Func<Rzecz, ImageSource> zWindows) { r = stare.Dequeue(); var i = zWindows(r); ZapiszIkone(PlikIkony(r), i); return i; }
-        static void ZapiszIkone(string p, ImageSource i)
+        static void ZapiszIkone(string n, ImageSource i)
         {
-            if (i is BitmapSource z) try { Directory.CreateDirectory(Folder); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(z)); using (var m = new MemoryStream()) { e.Save(m); File.WriteAllBytes(p, m.ToArray()); } } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is System.Runtime.InteropServices.COMException) { Dziennik.Blad(ex, "ikona do pamięci"); }
+            if (i is BitmapSource z) try { Directory.CreateDirectory(Folder); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(z)); using (var m = new MemoryStream()) { e.Save(m); File.WriteAllBytes(Path.Combine(Folder, n), m.ToArray()); if (PlikiRobocze.Folder is string f) try { File.WriteAllBytes(Path.Combine(f, "ikony", n), m.ToArray()); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "ikona do pamięci"); PlikiRobocze.Zawiodl(); } } } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is System.Runtime.InteropServices.COMException) { Dziennik.Blad(ex, "ikona do pamięci"); }
         }
         // ikony nieodświeżone od dwóch miesięcy należą do rzeczy, których już nie ma
         internal static void Porzadek() { try { if (Directory.Exists(Folder)) foreach (var f in new DirectoryInfo(Folder).GetFiles("*.png")) if ((DateTime.UtcNow - f.LastWriteTimeUtc).TotalDays > 60) f.Delete(); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "pamięć"); } }

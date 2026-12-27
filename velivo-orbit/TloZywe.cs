@@ -49,8 +49,10 @@ namespace VelivoOrbit
             }
             var o = Anim && U.RuchTla > 0 && U.Tlo > 0 ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
             tloObraz.Width = o.PixelWidth; tloObraz.Height = o.PixelHeight; tloMgla.Background = TloKosmosu.Mgla(); dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); tloDoZmiany = 0; LosujRuchTla(); UlozTlo();
-            if (FilmWTle) film = new FilmTla(tloWarstwa, U.TloPlik, () => { film?.Zamknij(); film = null; Powiedz(Tr("Tego filmu nie da się odtworzyć, więc tło stoi")); });
+            if (FilmWTle) WlaczFilm(U.TloPlik);
         }
+        // z szybkiej kopii (PlikiRobocze), a gdy jej dysk zniknie, z oryginału
+        void WlaczFilm(string p) { var k = PlikiRobocze.Szybki(p); film = new FilmTla(tloWarstwa, k, () => { film?.Zamknij(); film = null; if (k != p) { PlikiRobocze.Zawiodl(); WlaczFilm(p); return; } Powiedz(Tr("Tego filmu nie da się odtworzyć, więc tło stoi")); }); }
         void LosujRuchTla() { tloTeraz = U.RuchTla == TloLosowo ? tloLos.Next(1, 4) : U.RuchTla; tloDoZmiany = 150 + 210 * tloLos.NextDouble(); }   // 3 = oba ruchy naraz
         void RuszTlo(double dt)
         {

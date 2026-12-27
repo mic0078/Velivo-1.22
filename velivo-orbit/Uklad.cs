@@ -173,6 +173,9 @@ namespace VelivoOrbit
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "uklad.json"); return false; }
         }
 
+        // to, co leży na dysku, jest dokładnie tym, co w pamięci
+        internal bool NaDysku() { try { return File.ReadAllText(Plik, Encoding.UTF8) == new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "uklad.json"); return false; } }
+
         internal static readonly string[] Stale = { "muzyka", "gry", "programy", "skroty", "kino", "praca", "rozmowy", "pliki", "internet", "dyski", "komputer" };
         internal string Nazwa(string m) => Nazwy.TryGetValue(m, out var n) ? n : Tr(m == "" ? "Programy" : m == "skroty" ? "Moje skróty" : char.ToUpperInvariant(m[0]) + m.Substring(1));
         // kręgi wokół środka: tylko te, w których coś jest (Programy, Pliki, Komputer i własne zawsze), w kolejności użytkownika

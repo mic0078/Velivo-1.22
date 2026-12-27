@@ -27,7 +27,7 @@ namespace VelivoOrbit
         public sealed class Spis { public string od { get; set; } public List<Wpis> zdjecia { get; set; } public List<Nowosc> nowe { get; set; } internal DateTime Od; }
 
         internal const int Dni = 5, NaDysku = 30; const int NajSpis = 2 << 20, NajZdjecie = 15 << 20;
-        internal static string Folder = System.IO.Path.Combine(Dziennik.Folder, "dzien"), ZdjeciaZ = "https://images-assets.nasa.gov/image/"; static string PlikSpisu => System.IO.Path.Combine(Folder, "spis.json");
+        internal static string Folder => System.IO.Path.Combine(PlikiRobocze.Folder ?? Dziennik.Folder, "dzien"); internal static string ZdjeciaZ = "https://images-assets.nasa.gov/image/"; static string PlikSpisu => System.IO.Path.Combine(Folder, "spis.json");
         internal static string[] Adresy = { "https://raw.githubusercontent.com/mic0078/Velivo-1.22/main/wiedza/orbit-dzien.json", "https://raw.githubusercontent.com/mic0078/Velivo-1.22/ekosystem-1.24/wiedza/orbit-dzien.json" };
         static readonly object _kl = new object(); static Spis spis; static bool czytany; static DateTime nastepne = DateTime.Now.AddMinutes(1); static int pracuje;
 
@@ -62,7 +62,7 @@ namespace VelivoOrbit
                     Directory.CreateDirectory(Folder); if (Lista == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > 20) PobierzSpis();
                     if (Lista != null) { ok = true; for (int i = 0; i < dni; i++) ok &= PobierzZdjecie(Na(DateTime.Today.AddDays(-i))); if (ok) { nastepne = DateTime.Today.AddDays(1).AddMinutes(5); Sprzatnij(); } }
                 }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie dnia"); ok = false; }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie dnia"); ok = false; PlikiRobocze.Zawiodl(); }
                 finally { Volatile.Write(ref pracuje, 0); }
                 potem?.Invoke(ok);
             });

@@ -57,7 +57,7 @@ namespace VelivoOrbit
             r.Add((Tr("Powiadomienia"), Tr("pokaż"), "M6,17 V11 A6,6 0 0 1 18,11 V17 L20,19 H4 Z M10,21.5 H14 M12,5 V3", Zol, false, () => Puszczaj("ms-actioncenter:", Tr("Powiadomienia"), false)));
             r.Add((Tr("Programy w tle"), Tr("pokaż"), TloZnak, Nieb, false, ProgramyWTle));
             // zapis wyglądu Orbita pod własną nazwą także stąd (właściciel 2026-12-27: „to też powinno być pod ręką”)
-            var moj = ZapisaneUstawienia.Lista().FirstOrDefault(z => z.Id == U.Zestaw); r.Add((Tr("Moje ustawienia"), moj?.Nazwa ?? Tr("zapisz"), "M5,4 H16 L20,8 V20 H4 V5 A1,1 0 0 1 5,4 M8,4 V9 H15 V4 M7.5,20 V14 H16.5 V20", Fiol, moj != null, () => ZapiszPodReka(moj)));
+            var moj = ZapisaneUstawienia.Lista().FirstOrDefault(z => z.Id == U.Zestaw); r.Add((Tr("Moje ustawienia"), moj?.Nazwa ?? Tr("zapisz"), "M5,4 H16 L20,8 V20 H4 V5 A1,1 0 0 1 5,4 M8,4 V9 H15 V4 M7.5,20 V14 H16.5 V20", Fiol, moj != null, () => ZapiszPodReka(moj))); r.Add((Tr("Przywróć domyślne"), Tr("jak na początku"), "M5,12 A7,7 0 1 0 7.5,6.6 M4,4 L7.5,6.6 L4.5,10", Nieb, false, PrzywrocDomyslne));
             for (int i = 0; i < r.Count; i++) { var x = r[i]; int wR = i < 5 ? 5 : r.Count - 5; var c = szeroko ? new Point(W * (0.5 + (i - (r.Count - 1) / 2.0) * Math.Min(0.12, 1.0 / (r.Count + 0.6))), H - k / 2 - 8) : new Point(W * (0.5 + (i % 5 - (wR - 1) / 2.0) * 0.195), H - k * (1.62 - i / 5 * 1.1) - 6); var q = Dodaj(k, c, x.jest, x.a).Tresc(PanelWindows.Obraz(x.z, x.b), x.t + "\n" + x.s, k * 0.27, Math.Max(11.5, k * 0.095), k * 0.8, 3); q.ToolTip = Listwa.Dymek(x.t + ": " + x.s); if (nowe && Anim) q.Wplyn(g, false, i * 20); }
         }
 

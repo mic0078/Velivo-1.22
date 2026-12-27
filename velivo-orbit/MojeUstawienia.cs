@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 using static Velivo.Jezyk;
 
@@ -15,7 +16,7 @@ namespace VelivoOrbit
     {
         public string Nazwa { get; set; } public string Kiedy { get; set; } public Uklad U { get; set; } internal string Plik;
         internal static string Folder = Path.Combine(Dziennik.Folder, "ustawienia"); internal const int Najwiecej = 12;
-        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw", "PodkladGrane", "ChorNaStart" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy", "MiejscaOkien" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
+        static readonly HashSet<string> Osobne = new HashSet<string> { "Rogi", "DobraneDla", "Poznane", "ZnaPowrot", "NoweDomyslne", "KoszZOrbity", "Zestaw", "PodkladGrane", "ChorNaStart" }, Rzeczy = new HashSet<string> { "Miejsca", "Przypiete", "Stoi", "Zdjete", "Nazwy", "Kolejnosc", "Ukryte", "Usuniete", "Wlasne", "Skroty", "Kolka", "Dawne", "KolejKolek", "NaGlownym", "Szybkie", "ObokUlubione", "ObokL", "ObokP", "PodkladPlik", "Historia", "Pulpity", "Listwa", "SteryGrupy", "KolejSterow", "Wolne", "NaCaly" }, Same = new HashSet<string> { "ObokL", "ObokP", "PodkladStoi", "TonStoi", "RuchStoi", "Dawne", "Szybkie", "Listwa", "SteryGrupy", "MiejscaOkien" };   // Same - zmieniają się także bez decyzji użytkownika, więc nie są powodem do pytania
         static JavaScriptSerializer Js => new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static IEnumerable<PropertyInfo> Pola => typeof(Uklad).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => !Osobne.Contains(p.Name));
 
@@ -23,6 +24,11 @@ namespace VelivoOrbit
         internal static Uklad ZeZrzutu(string t) => Uklad.Popraw(Js.Deserialize<Uklad>(t));
         // ten sam obiekt dostaje nowe wartości, więc nic w programie nie trzyma starych
         internal static void Przepisz(Uklad skad, Uklad dokad) { foreach (var p in Pola) p.SetValue(dokad, p.GetValue(skad)); }
+        // Orbit jak po pierwszym uruchomieniu; bez „od nowa” zostają rzeczy ułożone przez użytkownika: planety, skróty, ulubione i Stery
+        internal static Uklad Domyslne(Uklad teraz, bool odNowa, int moc)
+        {
+            var u = new Uklad { NoweDomyslne = true, KoszZOrbity = true, ChorNaStart = true }; if (!odNowa) foreach (var p in Pola.Where(p => Rzeczy.Contains(p.Name))) p.SetValue(u, p.GetValue(teraz)); Okno.Dobierz(u, moc); return u;
+        }
         internal static bool Rozne(Uklad a, Uklad b) { a = ZeZrzutu(Zrzut(a)); return Pola.Where(p => !Same.Contains(p.Name)).Any(p => Js.Serialize(p.GetValue(a)) != Js.Serialize(p.GetValue(b))); }
 
         internal static List<ZapisaneUstawienia> Lista()
@@ -63,7 +69,7 @@ namespace VelivoOrbit
     {
         void MojeUstawienia()
         {
-            var l = ZapisaneUstawienia.Lista(); var teraz = l.FindIndex(z => z.Id == U.Zestaw); var m = l.Select(z => (z.Nazwa, (Action)(() => MenuZestawu(z)))).ToList(); var rys = l.Select(z => "p-konto").ToList(); m.Add((Tr("Zapisz obecne"), ZapiszZestaw)); rys.Add("o-dodaj");
+            var l = ZapisaneUstawienia.Lista(); var teraz = l.FindIndex(z => z.Id == U.Zestaw); var m = l.Select(z => (z.Nazwa, (Action)(() => MenuZestawu(z)))).ToList(); var rys = l.Select(z => "p-konto").ToList(); m.Add((Tr("Zapisz obecne"), ZapiszZestaw)); rys.Add("o-dodaj"); m.Add((Tr("Przywróć domyślne"), PrzywrocDomyslne)); rys.Add("u-odnowa");
             Wybierz(Tr("Moje ustawienia"), teraz, m, rys.ToArray()); if (l.Count == 0) Powiedz(Tr("Zapisz swoje ustawienia pod własną nazwą. Każdy domownik może mieć swoje"));
         }
         // z „Pod ręką”: bez zestawu od razu pytanie o nazwę, z zestawem - gdzie zapisać
@@ -99,11 +105,29 @@ namespace VelivoOrbit
             if (moj.Id == z.Id) { Pytanie(Tr("Wrócić do zapisanych ustawień") + " „" + z.Nazwa + "”? " + Tr("Zmiany zrobione od zapisu znikną."), Tr("Wróć do nich"), () => WczytajZestaw(z)); return; }
             Krag(Srodek(), Tr("Masz nowe zmiany:") + " " + moj.Nazwa, new List<(string, Action)> { (Tr("Zapisz i zmień"), () => { Zachowaj(moj, true); if (U.Zestaw == moj.Id) WczytajZestaw(z); }), (Tr("Zmień bez zapisu"), () => WczytajZestaw(z)) }, true, "o-dodaj", "o-otworz");
         }
-        void WczytajZestaw(ZapisaneUstawienia z)
+        void WczytajZestaw(ZapisaneUstawienia z) => ZmienUstawienia(z.U, z.Id, z.Nazwa, z.OddajKlatke);
+        // najpierw możliwości komputera, potem podstawowy wygląd (właściciel 2026-12-27)
+        void PrzywrocDomyslne()
+        {
+            Powiedz(Tr("Sprawdzam ten komputer…")); ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Komputer k; try { k = Komputer.Rozpoznaj(); } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); k = new Komputer(); }
+                Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) PytajODomyslne(k); }));
+            });
+        }
+        void PytajODomyslne(Komputer k)
+        {
+            int moc = k.Karta == "" ? Komputer.Sredni : k.Moc; var moj = ZapisaneUstawienia.Lista().FirstOrDefault(x => x.Id == U.Zestaw);
+            void Ustaw(bool odNowa) { if (U.DobraneDla != "*" && k.Karta != "") U.DobraneDla = k.Podpis; var u = ZapisaneUstawienia.Domyslne(U, odNowa, moc); if (odNowa) u.Listwa = Wszystko.Where(r => r.Pasek && r.Program).Select(r => r.Id).ToList(); ZmienUstawienia(u, "", Tr("Domyślne, ruch dobrany do komputera"), null); }
+            var l = new List<(string, Action)> { (Tr("Wygląd i działanie"), () => Pytanie(Tr("Przywrócić podstawowy wygląd, dźwięki i ruch dobrany do komputera? Twoje planety, skróty i ulubione zostaną."), Tr("Przywróć"), () => Ustaw(false))), (Tr("Wszystko od nowa"), () => Pytanie(Tr("Ustawić cały Orbit jak na początku? Zniknie też Twoje układanie: planety, skróty i ulubione. Programy, pliki i zapisane ustawienia zostaną."), Tr("Od nowa"), () => Ustaw(true))) }; var rys = new List<string> { "u-odnowa", "u-odnowa" };
+            if (moj == null || ZapisaneUstawienia.Rozne(U, moj.U)) { l.Add((Tr("Najpierw zapisz obecne"), () => ZapiszPodReka(moj))); rys.Add("o-dodaj"); }
+            Krag(Srodek(), Tr("Co przywrócić?"), l, true, rys.ToArray());
+        }
+        void ZmienUstawienia(Uklad nowe, string noweId, string nazwa, Action przed)
         {
             var dawne = ZapisaneUstawienia.Zrzut(U); var id = U.Zestaw; byte[] kl = null; try { if (File.Exists(FilmTla.Klatka)) kl = File.ReadAllBytes(FilmTla.Klatka); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
-            z.OddajKlatke(); Zastosuj(z.U, z.Id); if (meldunek?.Tytul == Tr("Ustawienia zapisane")) meldunek.Zamknij();   // „Cofnij” nie czeka w kolejce
-            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), z.Nazwa, Tr("Cofnij"), () => { try { if (kl != null) File.WriteAllBytes(FilmTla.Klatka, kl); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Powiedz(Tr("Jest jak było")); });
+            przed?.Invoke(); Zastosuj(nowe, noweId); if (meldunek?.Tytul == Tr("Ustawienia zapisane")) meldunek.Zamknij();   // „Cofnij” nie czeka w kolejce
+            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), nazwa, Tr("Cofnij"), () => { try { if (kl != null) File.WriteAllBytes(FilmTla.Klatka, kl); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Powiedz(Tr("Jest jak było")); });
         }
         // wszystko, co przy zwykłej zmianie robi każde ustawienie osobno
         void Zastosuj(Uklad nowe, string id)

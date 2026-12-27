@@ -512,6 +512,7 @@ namespace VelivoOrbit
             new Punkt { Obraz = Kolo.Rysunek("u-szybciej"), G = "pomoc", T = Tr("Szybsze sposoby"), A = p => Pytanie(Tr("Prawy przycisk myszy: co można zrobić z rzeczą.\nKółko myszy: pokazuje więcej.\nPrzytrzymaj i przesuń: przekłada.\nEsc: wstecz.\nKlawisz Windows: z programu na początek."), Tr("Rozumiem"), () => { }, true) },
             new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), G = "pomoc", T = Tr("Układ od nowa"), A = p => Pytanie(Tr("Ułożyć wszystko od nowa? Zniknie tylko Twoje układanie na planetach, pliki zostają."), Tr("Ułóż od nowa"), () => { U.Miejsca.Clear(); U.Przypiete.Clear(); U.Zdjete.Clear(); U.Stoi.Clear(); U.Nazwy.Clear(); U.Kolejnosc.Clear(); U.Ukryte.Clear(); U.Usuniete.Clear(); U.NaGlownym.Clear(); Zapisz(); DoSrodka(); }) },
             new Punkt { Obraz = Kolo.Rysunek("p-konto"), T = Tr("Moje ustawienia"), A = p => MojeUstawienia() },
+            new Punkt { Obraz = Kolo.Rysunek("u-odnowa"), T = Tr("Przywróć domyślne"), A = p => PrzywrocDomyslne() },
             new Punkt { Obraz = Kolo.Rysunek("u-panel"), T = Tr("Panel sterowania"), A = p => Ustawienia(p) },
             PunktPada()
         };

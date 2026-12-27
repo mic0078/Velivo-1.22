@@ -171,6 +171,7 @@ namespace VelivoOrbit
         internal void Wyzej(Bok s) { if (s.Folder == null) return; var r = System.IO.Path.GetDirectoryName(s.Folder); Idz(s, string.IsNullOrEmpty(r) ? null : r); }
         void Zapamietaj() { U.ObokL = zL.Folder; U.ObokP = zP.Folder; Zapisz(); }
         internal void OtworzWpis(Bok s, Wpis x) { if (x.Folder) Idz(s, x.Sciezka); else { var m = Mouse.GetPosition(pole); if (U.Skok == Tunel.DoOkna) SkokDoOkna(x.Rys, m, x.Nazwa, false); else Skok(false, x.Rys, m); Puszczaj(x.Sciezka, x.Nazwa, false); } }
+        internal void ZobaczWpis(Bok s, Wpis x) { zTu = s; Zobacz(DoZobaczenia(x)); }
         internal void MenuWpisu(Bok s, Wpis x, Point p) { zTu = s; if (!s.Zazn.Contains(x.Sciezka)) { s.Zazn.Clear(); s.Zazn.Add(x.Sciezka); Zaznaczono(s); } var l = s.Zazn.ToList(); if (s.Folder == null) { Krag(p, x.Nazwa, new List<(string, Action)> { (Tr("Otwórz"), () => Idz(s, x.Sciezka)), (Tr("Informacje"), () => InformacjeObok()) }); return; } Krag(p, l.Count > 1 ? Tr("Rzeczy: ") + l.Count : x.Nazwa, MenuPlikow(l, x.Folder, p, () => OtworzWpis(s, x))); }
 
         // ---------- przyciski ----------
@@ -262,14 +263,14 @@ namespace VelivoOrbit
         }
         void Klikniete(int i)
         {
-            var x = s.L[i]; bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0, ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0; if (s.Folder == null || Wejscie(od, i)) { o.OtworzWpis(s, x); return; }
+            var x = s.L[i]; bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0, ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0; if (s.Folder == null || Wejscie(od, i)) { if (s.Folder != null && !x.Folder) o.ZobaczWpis(s, x); else o.OtworzWpis(s, x); return; }
             // jedno kliknięcie zaznacza, dwa tylko otwierają, a zaznaczenie wraca do tego sprzed pierwszego (właściciel 2026-12-27); ikona dokłada do zaznaczonych, więc kilka rzeczy da się wybrać bez klawiatury
             bool ikona = Ikona(od, i); if (unchecked(Environment.TickCount - ostKiedy) < 500 && ost == x.Sciezka && !shift && !ctrl) { ost = null; s.Zazn.Clear(); s.Zazn.UnionWith(ostZazn); s.Kursor = ostKursor; o.Zaznaczono(s); o.OtworzWpis(s, x); return; } ost = x.Sciezka; ostKiedy = Environment.TickCount; ostZazn = s.Zazn.ToArray(); ostKursor = s.Kursor; if (!shift && !ctrl && !ikona) { s.Zazn.Clear(); s.Zazn.Add(x.Sciezka); s.Kursor = i; o.Zaznaczono(s); return; }
             if (shift && s.Kursor >= 0) for (int j = Math.Min(i, s.Kursor); j <= Math.Max(i, s.Kursor); j++) s.Zazn.Add(s.L[j].Sciezka); else if (!s.Zazn.Remove(x.Sciezka)) s.Zazn.Add(x.Sciezka); s.Kursor = i; o.Zaznaczono(s);
         }
         static string ost; static int ostKiedy, ostKursor; static string[] ostZazn;
-        // „Otwórz ›” na końcu zaznaczonego folderu: wejście jednym kliknięciem
-        bool Wejscie(Point p, int i) => i >= 0 && i < s.L.Count && s.L[i].Folder && s.Folder != null && s.Zazn.Count == 1 && s.Zazn.Contains(s.L[i].Sciezka) && p.X - R > Pol(Srodek(i)) - wys * 2.2;
+        // „Otwórz ›” na końcu zaznaczonego folderu i „Zobacz ›” na końcu zdjęcia, filmu, dźwięku albo tekstu: jedno kliknięcie
+        bool Wejscie(Point p, int i) => i >= 0 && i < s.L.Count && (s.L[i].Folder || Okno.DaSieZobaczyc(s.L[i])) && s.Folder != null && s.Zazn.Count == 1 && s.Zazn.Contains(s.L[i].Sciezka) && p.X - R > Pol(Srodek(i)) - wys * 2.2;
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) { e.Handled = true; int i = Wiersz(e.GetPosition(this)); if (i >= 0) o.MenuWpisu(s, s.L[i], o.NaEkranie(e)); else o.MenuPusteObok(s, o.NaEkranie(e)); }
 
         // układanie liter jest najdroższe, więc każdy napis układa się raz; za długi dostaje wielokropek, a szerokość skacze co 24, żeby przy przewijaniu nie liczyć go od nowa
@@ -288,7 +289,7 @@ namespace VelivoOrbit
                 if (za || teraz) d.DrawRoundedRectangle(Wskaznik.Przy(Kolo.Mieta, 0.25), new Pen(Kolo.Mieta, 1.3), new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw); else if (i == nad) d.DrawRoundedRectangle(Kolo.Wiersz, null, new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw); if (i == s.Kursor && !za) d.DrawRoundedRectangle(null, new Pen(Kolo.Orbita1, 1.3), new Rect(l, cy - hw, 2 * h, 2 * hw), hw, hw);
                 if (x.Ukryty) d.PushOpacity(0.55); double ix = l + wys * 0.52; if (i == nad && nadIkona || za) { double r = wys * 0.3; if (i == nad && nadIkona) { d.DrawEllipse(za ? Kolo.Mieta : null, new Pen(Kolo.Mieta, 2), new Point(ix, cy), r, r); if (za) Ptaszek(d, ix, cy, r, Kolo.Ciemny); } else Obraz(d, x, ix, cy, ik); } else Obraz(d, x, ix, cy, ik);
                 if (za && !(i == nad && nadIkona)) { double r = wys * 0.15; d.DrawEllipse(Kolo.Mieta, null, new Point(ix + ik * 0.4, cy + ik * 0.34), r, r); Ptaszek(d, ix + ik * 0.4, cy + ik * 0.34, r, Kolo.Ciemny); }
-                bool wejdz = stan == null && za && x.Folder && s.Zazn.Count == 1; var op = T(wejdz ? Tr("Otwórz") + " ›" : stan ?? (s.Folder == null ? "" : x.Folder ? Tr("folder") : KoszWindows.Rozmiar(x.Dl)), px, wejdz ? Kolo.Mieta : Kolo.Szary, h); d.DrawText(op, new Point(R + h - op.Width - wys * 0.34, cy - op.Height / 2)); double tx = l + wys * 1.04; var na = T(x.Nazwa, pt, Kolo.Napis, R + h - op.Width - wys * 0.7 - tx); d.DrawText(na, new Point(tx, cy - na.Height / 2)); if (x.Ukryty) d.Pop();
+                bool wejdz = stan == null && za && s.Folder != null && s.Zazn.Count == 1 && (x.Folder || Okno.DaSieZobaczyc(x)); var op = T(wejdz ? Tr(x.Folder ? "Otwórz" : "Zobacz") + " ›" : stan ?? (s.Folder == null ? "" : x.Folder ? Tr("folder") : KoszWindows.Rozmiar(x.Dl)), px, wejdz ? Kolo.Mieta : Kolo.Szary, h); d.DrawText(op, new Point(R + h - op.Width - wys * 0.34, cy - op.Height / 2)); double tx = l + wys * 1.04; var na = T(x.Nazwa, pt, Kolo.Napis, R + h - op.Width - wys * 0.7 - tx); d.DrawText(na, new Point(tx, cy - na.Height / 2)); if (x.Ukryty) d.Pop();
             }
             d.Pop(); if (Naj <= 0) return; double ile = Math.Max(0.12, Widac / Cale), g = Math.Max(5, 7 * k), rr = R * 0.925; void A(Brush b, double a, double z) { Point P(double q) => new Point(R + rr * Math.Cos(q * Math.PI / 180), R + rr * Math.Sin(q * Math.PI / 180)); var ge = new StreamGeometry(); using (var c = ge.Open()) { c.BeginFigure(P(a), false, false); c.ArcTo(P(z), new Size(rr, rr), 0, false, SweepDirection.Clockwise, true, false); } d.DrawGeometry(null, Wskaznik.Kreska(b, g), ge); }
             A(Kolo.Tor, -Luk, Luk); double st = -Luk + 2 * Luk * (1 - ile) * s.Y / Naj; A(Kolo.Mieta, st, st + 2 * Luk * ile);

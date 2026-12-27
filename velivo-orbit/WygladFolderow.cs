@@ -14,7 +14,7 @@ namespace VelivoOrbit
     // Folder z własną ikoną (gra, program) zachowuje swoją. Rysunki wektorowe, pole 200×200 jak kula; składane raz i zamrożone, więc wspólne dla wszystkich wątków
     static class WygladFolderow
     {
-        internal static readonly string[] Wersje = { "Teczka na orbicie", "Planeta w teczce", "Kula-teczka" }, WersjeKosza = { "Czarna dziura", "Kosz na orbicie", "Kosz z czarną dziurą" };
+        internal static readonly string[] Wersje = { "Teczka na orbicie", "Planeta w teczce", "Kula-teczka" }, WersjeKosza = { "Czarna dziura", "Kosz na orbicie", "Kosz z czarną dziurą", "Czarna dziura z orbity" }; internal const int ZOrbity = 3;   // ten sam obraz co kosz na orbicie, w obu zestawach obrazków
         static readonly ConcurrentDictionary<string, ImageSource> _gotowe = new ConcurrentDictionary<string, ImageSource>(); static readonly ConditionalWeakTable<ImageSource, object> _uklad = new ConditionalWeakTable<ImageSource, object>();
         internal enum Uklad { Zwykly, Szeroki, Pelny }   // Szeroki - rysunek szerszy niż ikona; Pelny - cała kula jest rysunkiem
         internal static Uklad Jak(ImageSource i) => i != null && _uklad.TryGetValue(i, out var u) ? (Uklad)u : Uklad.Zwykly;
@@ -23,7 +23,7 @@ namespace VelivoOrbit
         // „folder:wersja:rodzaj” albo „kosz:wersja:1” (pełny)
         internal static ImageSource Rysunek(string klucz) => Zestaw.Daj(klucz.Replace(':', '-')) ?? _gotowe.GetOrAdd(klucz, k =>
         {
-            var c = k.Split(':'); int wer = c[1][0] - '0'; bool kosz = c[0] == "kosz", pelny = !kosz && wer == 2; var g = new DrawingGroup(); var pole = pelny ? new Rect(8, 8, 184, 184) : kosz ? new Rect(32, 22, 136, 102) : new Rect(30, 32, 140, 90);
+            var c = k.Split(':'); int wer = c[1][0] - '0'; bool kosz = c[0] == "kosz"; if (kosz && wer == ZOrbity) return ObrazDziury.Ikona(c[2] == "1"); bool pelny = !kosz && wer == 2; var g = new DrawingGroup(); var pole = pelny ? new Rect(8, 8, 184, 184) : kosz ? new Rect(32, 22, 136, 102) : new Rect(30, 32, 140, 90);
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(pole))); if (kosz) Kosz(g, wer, c[2] == "1"); else Teczka(g, wer, c[2]); g.ClipGeometry = pelny ? (Geometry)new EllipseGeometry(new Point(100, 100), 92, 92) : new RectangleGeometry(pole);
             var i = new DrawingImage(g); i.Freeze(); _uklad.Add(i, pelny ? Uklad.Pelny : Uklad.Szeroki); return i;
         });

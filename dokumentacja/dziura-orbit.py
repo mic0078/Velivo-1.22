@@ -1,5 +1,5 @@
 # Czarna dziura Velivo Orbit (velivo-orbit/dziura). Potrzebne: numpy, scipy, pillow. Użycie: python dziura-orbit.py <folder>. Tory światła w polu Schwarzschilda (promień = 1) liczone raz, tutaj; program tylko obraca wzór.
-# mapa.png = który punkt dysku widać (R, G położenie na dysku od -7.3 do 7.3, B czy dysk tam jest), stale.png = cień, pierścień światła, poświata, wzor.jpg = gaz dysku w dwóch odmianach, barwy.png = od fioletu przez złoto do bieli
+# mapa.png = który punkt dysku widać (R, G położenie na dysku od -7.3 do 7.3, B czy dysk tam jest), stale.png = cień, pierścień światła, poświata, wzor.jpg = gaz dysku w dwóch odmianach, barwy.png = od fioletu przez złoto do bieli. kosz0.png i kosz1.png (ikona pustego i pełnego kosza) zapisane raz z tego samego wzoru co dziura-orbit.hlsl
 import sys,numpy as np
 from scipy.ndimage import map_coordinates as mc,spline_filter,gaussian_filter,distance_transform_edt
 from PIL import Image

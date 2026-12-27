@@ -28,7 +28,9 @@ namespace VelivoOrbit
             for (int i = 0; i < 3; i++) liczby[i] = DependencyProperty.Register("L" + i, typeof(Point4D), typeof(ObrazDziury), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(i)));
         }
         static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/dziura/" + n);
-        static ImageBrush Pedzel(string n) { var b = new System.Windows.Media.Imaging.BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); var p = new ImageBrush(b); p.Freeze(); return p; }
+        static ImageBrush Pedzel(string n) { var p = new ImageBrush(Obraz(n)); p.Freeze(); return p; }
+        internal static ImageSource Ikona(bool pelna) => Obraz(pelna ? "kosz1.png" : "kosz0.png");
+        static ImageSource Obraz(string n) { var b = new System.Windows.Media.Imaging.BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
         ObrazDziury()
         {
             if (program == null) { var p = new PixelShader { UriSource = Adres("dziura.ps") }; p.Freeze(); program = p; } PixelShader = program;

@@ -24,6 +24,16 @@ namespace VelivoOrbit
 
         internal void OprawOkno(IntPtr h) { if (Przypiety(h)) UstawPrzypiete(); else listwa?.Opraw(); }
 
+        // ---------- zwykłe okno Windows ----------
+        // bezpiecznik (właściciel 2026-12-27: „żeby przełączyć okno na standardowe windows”): program, który nie dogaduje się z naszą oprawą, dostaje swoje okno i tak już się otwiera. Wraca przyciskiem z meldunku albo z menu programu
+        internal void ZwykleOkno(IntPtr h, bool zwykle, bool raz = false)
+        {
+            var prog = Win.Program(h).ToLowerInvariant(); if (prog == "" || przestrzen == null) return; if (Przypiety(h)) OdepnijOkno(h); if (!zwykle || !raz) { U.Wolne.Remove(prog); if (zwykle) U.Wolne.Add(prog); Zapisz(); } przestrzen.Raz(h, zwykle && raz); Dzwiek.Graj("odlozenie");
+            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); przestrzen.Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("To jest teraz zwykłe okno Windows"), nazwa, Tr("W naszej oprawie"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
+        }
+
+        void WyborZwyklego(Action raz, Action zawsze) => Krag(Srodek(), Tr("Zwykłe okno Windows"), new List<(string, Action)> { (Tr("Tylko raz"), raz), (Tr("Do odwołania"), zawsze) }, true, "o-okno", "przypiete");
+
         // ---------- pinezka ----------
         readonly Dictionary<IntPtr, Oprawa> przypiete = new Dictionary<IntPtr, Oprawa>(); internal bool Przypiety(IntPtr h) => przypiete.ContainsKey(h);
         internal void Przypnij(IntPtr h)
@@ -44,7 +54,7 @@ namespace VelivoOrbit
             }
         }
         // oprawa programu pod spodem zajmuje cały ekran, więc po jej wyjściu na wierzch przypięte okna wracają nad nią
-        internal void PrzypieteNadOprawa(Oprawa o) { foreach (var x in przypiete) if (o.IsVisible && x.Value.IsVisible && Przestrzen.Nad(o.Uchwyt, x.Key)) przestrzen.NaWierzch(x.Key); if (przypiete.Count > 0) UstawPrzypiete(); }
+        internal void PrzypieteNadOprawa(Oprawa o) { foreach (var x in przypiete) if (o.Widac && x.Value.Widac && Przestrzen.Nad(o.Uchwyt, x.Key)) przestrzen.NaWierzch(x.Key); if (przypiete.Count > 0) UstawPrzypiete(); }
 
         // ---------- ulubione ----------
         // to, co leży w „Moich skrótach”: najpierw foldery i pliki, potem programy; reszta pod „Pokaż”

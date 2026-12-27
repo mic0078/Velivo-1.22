@@ -100,6 +100,18 @@ namespace VelivoOrbit
         // samo koło z ikoną, bez podpisu (listwa)
         internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _podpis = null; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; Content = _obraz; if (i != null) Obraz(i); else Litera(nazwa); System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }
         void Litera(string n) { int k = 0; foreach (var c in n) k = (k * 31 + c) & 0xFFFF; var x = n.StartsWith("Velivo ", StringComparison.Ordinal) && n.Length > 7 ? n[7] : n[0]; _obraz.Children.Add(new Border { CornerRadius = new CornerRadius(_io * 0.3), Background = _kafle[k % _kafle.Length] }); var t = T(char.ToUpperInvariant(x).ToString(), _io * 0.48, null, Ciemny); t.VerticalAlignment = VerticalAlignment.Center; _obraz.Children.Add(t); Flaga(); }
+        // nagranie: klatka filmu na całej kuli albo znak na zwykłej, pod spodem nazwa i czas. Ikona z Windows tu nie wchodzi
+        bool _nagranie; internal void Nagranie(ImageSource klatka, ImageSource znak, string nazwa, string pod, bool brak)
+        {
+            _nagranie = true; _obraz = null; double b = D - 4; var g = new Grid { Width = b, Height = b }; if (klatka != null)
+            {
+                var z = new ImageBrush(klatka) { Stretch = Stretch.UniformToFill }; RenderOptions.SetBitmapScalingMode(z, BitmapScalingMode.HighQuality); g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = z, Opacity = brak ? 0.4 : 1 }); g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = _podNapis, IsHitTestVisible = false });
+                foreach (var s in new[] { "KulaBrzeg", "KulaOdbicie" }) { var e = new System.Windows.Shapes.Ellipse { IsHitTestVisible = false }; e.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, s); g.Children.Add(e); }
+            }
+            var p = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, D * (klatka != null ? 0.6 : 0.2), 0, 0) }; if (klatka == null) p.Children.Add(new Image { Source = znak, Width = D * 0.34, Height = D * 0.34, Margin = new Thickness(0, 0, 0, D * 0.05), Opacity = brak ? 0.4 : 1 });
+            double pt = Math.Max(12, Math.Min(19, D * 0.085)); var n1 = T(nazwa, pt, null, klatka != null ? B(0xFFFFFFFF) : null); if (brak) n1.Opacity = 0.55; p.Children.Add(new Przewijany(n1, D * 0.82)); if (!string.IsNullOrEmpty(pod)) p.Children.Add(new Przewijany(T(pod, Math.Max(11, pt * 0.8), FontWeights.Normal, brak ? _nieMa : klatka != null ? B(0xFFE4E2F6) : Szary), D * 0.72)); g.Children.Add(p); Content = g; System.Windows.Automation.AutomationProperties.SetName(this, nazwa + (string.IsNullOrEmpty(pod) ? "" : ", " + pod));
+        }
+        static readonly Brush _podNapis = Zamroz1(new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 6, 7, 22), 0.42), new GradientStop(Color.FromArgb(0xC8, 6, 7, 22), 0.8), new GradientStop(Color.FromArgb(0xE0, 6, 7, 22), 1) }, 90)), _nieMa = B(0xFFFF8F6B); static Brush Zamroz1(Brush b) { b.Freeze(); return b; }
         // film na żywo w miejscu ikony; po filmie wraca to, co było
         ImageSource _film, _ikonaPotem; object _przedFilmem;
         internal void Film(ImageSource i)
@@ -107,7 +119,7 @@ namespace VelivoOrbit
             if (ReferenceEquals(i, _film)) return; if (_film != null) { _film = null; if (_plaskie1) { _obraz.Children.Clear(); foreach (var x in (UIElement[])_przedFilmem) _obraz.Children.Add(x); } else Content = _przedFilmem; _przedFilmem = null; if (_ikonaPotem != null) { var p = _ikonaPotem; _ikonaPotem = null; Obraz(p); } }
             if (i == null || _obraz == null) return; CacheMode = null; if (_plaskie1) { var l = new UIElement[_obraz.Children.Count]; _obraz.Children.CopyTo(l, 0); _przedFilmem = l; } else _przedFilmem = Content; Zdjecie(i); _film = i;
         }
-        internal void Obraz(ImageSource i) { if (_film != null) { _ikonaPotem = i; return; } var jak = WygladFolderow.Jak(i); if (Ikony.Miniatura(i) || jak == WygladFolderow.Uklad.Pelny) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; if (jak == WygladFolderow.Uklad.Szeroki && _podpis != null) o.Margin = new Thickness(-_io * 0.32, -_io * 0.06, -_io * 0.32, 0); RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
+        internal void Obraz(ImageSource i) { if (_nagranie) return; if (_film != null) { _ikonaPotem = i; return; } var jak = WygladFolderow.Jak(i); if (Ikony.Miniatura(i) || jak == WygladFolderow.Uklad.Pelny) { Zdjecie(i); return; } _obraz.Children.Clear(); var o = new Image { Source = i, Stretch = Stretch.Uniform }; if (jak == WygladFolderow.Uklad.Szeroki && _podpis != null) o.Margin = new Thickness(-_io * 0.32, -_io * 0.06, -_io * 0.32, 0); RenderOptions.SetBitmapScalingMode(o, BitmapScalingMode.HighQuality); _obraz.Children.Add(o); Flaga(); }
         // chorągiewka jak na Księżycu: ta rzecz jest przypięta i nie zmienia miejsca. Mała, zawsze w prawym dolnym rogu ikony (wybór właściciela 2026-12-24), więc nie wchodzi na sąsiadów
         void Flaga() { if (Stoi) _obraz.Children.Add(new Image { Source = Rysunek("przypiete"), Width = _io * 0.33, Height = _io * 0.33, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -_io * 0.04, -_io * 0.02), IsHitTestVisible = false }); }
         // zdjęcie wypełnia całą kulę, nazwa na pasku u dołu (jak podgląd otwartych programów); w płaskim kółku - na miejscu ikony

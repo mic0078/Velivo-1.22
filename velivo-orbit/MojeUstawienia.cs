@@ -135,7 +135,7 @@ namespace VelivoOrbit
             bool zwykle = U.ZwykleOkna, pad = U.Pad; film?.Zamknij(); film = null; ZapisaneUstawienia.Przepisz(ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(nowe)), U); U.Zestaw = id;
             Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.Tlo, U.TloPlik); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = U.RuchStoi; KulaCentralna.Zapomnij();
             KursorOrbita.Zywe = false; KursorOrbita.UstawWielkosc(Math.Max(0, Math.Min(2, U.KursorWielkosc))); KursorOrbita.Wlacz(U.Kursor); KursorOrbita.WlaczWWindows(U.KursorWindows); KursorOrbita.Zywe = Anim && !U.RuchStoi;
-            listaIkon.Clear(); foreach (var r in Wszystko.Concat(dyski)) r.Ikona = null; gdzie.Clear(); if (zL != null) { zL.Wszystkie = zP.Wszystkie = null; }
+            listaIkon.Clear(); ikonyTla.Clear(); foreach (var r in Wszystko.Concat(dyski)) r.Ikona = null; gdzie.Clear(); if (zL != null) { zL.Wszystkie = zP.Wszystkie = null; }
             droga.Clear(); w = new Widok(); szukaj.Text = ""; PierwszeGrupy(); Odnow(); if (zwykle != U.ZwykleOkna) { if (U.ZwykleOkna) Wylacz(); else Wlacz(); } if (przestrzen != null) Usypianie.Ustaw(U.Usypia); UstawOknaRogow(); PokazLampki(); WlaczPodklad(); if (pad != U.Pad) WlaczPada(); Wczytaj(); if (!pad && U.Pad) DrugiPad(() => { });
         }
     }

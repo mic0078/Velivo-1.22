@@ -66,12 +66,17 @@ namespace VelivoOrbit
             {
                 try
                 {
-                    object W(object o, string co, string a) => o?.GetType().InvokeMember(co, System.Reflection.BindingFlags.InvokeMethod, null, o, new object[] { a }); var x = W(W(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "NameSpace", Path.GetDirectoryName(p)), "ParseName", Path.GetFileName(p)); if (x == null) return; object d = W(x, "ExtendedProperty", "System.Media.Duration"), sz = W(x, "ExtendedProperty", "System.Video.FrameWidth"), wy = W(x, "ExtendedProperty", "System.Video.FrameHeight");
+                    var x = Spis(p); object d = Dana(x, "ExtendedProperty", "System.Media.Duration"), sz = Dana(x, "ExtendedProperty", "System.Video.FrameWidth"), wy = Dana(x, "ExtendedProperty", "System.Video.FrameHeight");
                     if (d != null) { var c = TimeSpan.FromTicks(Convert.ToInt64(d)); l.Add(Tr("Długość: ") + (c.TotalHours >= 1 ? c.ToString(@"h\:mm\:ss") : c.ToString(@"m\:ss"))); } if (sz != null && wy != null) l.Add(Tr("Wymiary: ") + sz + " × " + wy);
                 }
                 catch (Exception) { }   // tylko dodatek do dymka
             }) { IsBackground = true, Name = "Velivo-dymek" }; w.SetApartmentState(ApartmentState.STA); w.Start(); return w.Join(3000) ? l : new List<string>();
         }
+        static object Dana(object o, string co, string a) => o?.GetType().InvokeMember(co, System.Reflection.BindingFlags.InvokeMethod, null, o, new object[] { a });
+        static object Spis(string p) => Dana(Dana(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "NameSpace", Path.GetDirectoryName(p)), "ParseName", Path.GetFileName(p));
+        // sekundy, 0 = Windows nie wie; wątek musi być jednowątkowy (STA)
+        internal static double Dlugosc(string p) { try { var d = Dana(Spis(p), "ExtendedProperty", "System.Media.Duration"); return d == null ? 0 : TimeSpan.FromTicks(Convert.ToInt64(d)).TotalSeconds; } catch (Exception) { return 0; } }   // tylko dodatek do nazwy
+        internal static bool WSieci(string p) => Maszyna(Polaczenie(p)).host != null;
         // na jakim komputerze leży dysk sieciowy (właściciel 2026-12-27: „brakuje na jakiej maszynie, może być ich więcej w sieci”). Windows ma to zapisane u siebie, więc widać też przy wyłączonym komputerze
         [DllImport("mpr.dll", CharSet = CharSet.Unicode)] static extern int WNetGetConnection(string litera, System.Text.StringBuilder s, ref int ile);
         static string Polaczenie(string p) { if (p.StartsWith(@"\\", StringComparison.Ordinal)) return p; var s = new System.Text.StringBuilder(1024); int n = s.Capacity; int w = WNetGetConnection(p.Substring(0, 2), s, ref n); return w == 0 || w == 1201 ? s.ToString() : null; }   // 1201 = zapamiętany, teraz niepołączony

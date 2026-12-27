@@ -29,7 +29,7 @@ namespace VelivoOrbit
 
         internal Listwa(Okno o, Przestrzen p)
         {
-            this.o = o; this.p = p; oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); tlem = new Oprawa(o, 28); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
+            this.o = o; this.p = p; oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); tlem = new Oprawa(o, 28); tlem.Stoi = () => oprawa.Nad(tlem); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
             var (linia, pole) = Okno.PoleSzukania(); szukaj = pole; Content = pasek = new Pasek(o, false, linia);
             Popup Nad(UIElement c, UIElement przy) => new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, PlacementTarget = przy, VerticalOffset = -10, Child = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), BorderBrush = Kolo.Linia, Background = Kolo.TloDymka, Padding = new Thickness(10), Child = c } };
             okienko = Nad(wyniki, linia); wyniki.Width = 480; tresc.MaxWidth = 640; tresc.Margin = new Thickness(12, 0, 12, 1); wiadomosc = Nad(tresc, linia); wiad.Tick += (s, e) => { wiad.Stop(); wiadomosc.IsOpen = false; };
@@ -94,8 +94,11 @@ namespace VelivoOrbit
         internal void Opraw()
         {
             var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
-            var pod = o.PlanetyWokol && l.Count == 1 && l[0].Wlasne ? p.Tlo : IntPtr.Zero; if (pod == IntPtr.Zero) tlem.Schowaj(); else { tlem.Pokaz(e, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = pod, P = p.Pole(pod), Tytul = Win.Tytul(pod), Rog = o.U.Rog(Win.Program(pod)).R } }, skala, false, null); o.PrzypieteNadOprawa(tlem); }   // duży program pod oknem też ma swoją ramkę
-            if ((o.PlanetyWokol || o.Przeciaga) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
+            var pod = l.Count != 1 || !l[0].Wlasne ? IntPtr.Zero : p.FilmPod != IntPtr.Zero ? p.PodCaly ? IntPtr.Zero : p.FilmPod : o.PlanetyWokol ? p.Tlo : IntPtr.Zero; if (pod == IntPtr.Zero) tlem.Schowaj(); else
+            {
+                var pp = p.Pole(pod); bool pw = p.Wlasna(pod); int pb = (int)Math.Round(8 * skala); tlem.Pokaz(pw ? new Przestrzen.Prostokat { L = pp.L - pb, T = pp.T - (int)Math.Round(46 * skala), R = pp.R + pb, B = pp.B + pb } : e, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = pod, P = pp, Wlasne = pw, Tytul = Win.Tytul(pod), Rog = o.U.Rog(Win.Program(pod)).R } }, skala, false, null); o.PrzypieteNadOprawa(tlem);
+            }   // duży program pod oknem też ma swoją ramkę
+            if ((o.PlanetyWokol || o.Przeciaga || p.FilmPod != IntPtr.Zero) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
             if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);

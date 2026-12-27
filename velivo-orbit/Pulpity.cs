@@ -77,7 +77,9 @@ namespace VelivoOrbit
         readonly Dictionary<IntPtr, ImageSource> obrazy = new Dictionary<IntPtr, ImageSource>(); DispatcherTimer podglad; bool lapie; string widac = "";
         static string Spis(IEnumerable<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h.ToString()).OrderBy(x => x));
         List<Punkt> PunktyOtwarte() { var l = OtwarteTutaj(); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
-        internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); Pulpit.Przejdz(Pulpit.Gdzie(h)); Win.Pokaz(h); if (!U.Wolne.Contains(Win.Program(h).ToLowerInvariant())) przestrzen?.Pokaz(h); }
+        internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); Pulpit.Przejdz(Pulpit.Gdzie(h)); PokazProgram(h); }
+        // najpierw miejsce i nasza ramka, potem okno na wierzch: w odwrotnej kolejności przez chwilę widać było pasek tytułu Windows (nagranie właściciela 2026-12-27)
+        void PokazProgram(IntPtr h) { bool nasz = przestrzen?.Zwykle(h) == false, od = nasz && Win.Widoczne(h); if (od) przestrzen?.Pokaz(h); Win.Pokaz(h); if (nasz && !od) przestrzen?.Pokaz(h); }
         // obraz programu w kuli: przycięty do koła, z tym samym światłem co inne kule, u dołu ikona i nazwa
         void TrescOkna(Kolo k, Punkt x, double d)
         {

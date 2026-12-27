@@ -10,7 +10,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         int RogOkna => (int)Math.Round(28 * (przestrzen?.Skala ?? 1));
-        bool ZwykleOknoWindows(IntPtr h) => przestrzen == null || U.Wolne.Contains(Win.Program(h).ToLowerInvariant());
+        bool ZwykleOknoWindows(IntPtr h) => przestrzen?.Zwykle(h) != false;
         // null = na cały ekran
         Przestrzen.Prostokat? OknoTunelu(IntPtr h)
         {

@@ -186,9 +186,10 @@ namespace VelivoOrbit
             void Daj(List<WTle.Program> l) => Dispatcher.BeginInvoke(new Action(() => { bool inne = wTle == null || !wTle.Select(x => x.Plik).SequenceEqual(l.Select(x => x.Plik)); wTle = l; if (inne && w.T == Typ.WTle) Rysuj(null, false); }));
             ThreadPool.QueueUserWorkItem(_ => { List<WTle.Program> l = null; try { l = WTle.Czytaj(Daj); } catch (Exception ex) { Dziennik.Blad(ex, "programy w tle"); } Daj(l ?? new List<WTle.Program>()); Dispatcher.BeginInvoke(new Action(() => tloCzyta = false)); });
         }
+        readonly Dictionary<string, System.Windows.Media.ImageSource> ikonyTla = new Dictionary<string, System.Windows.Media.ImageSource>(StringComparer.OrdinalIgnoreCase);   // raz wczytane, żeby przy każdym wejściu nie było najpierw liter
         List<Punkt> PunktyWTle()
         {
-            var l = (wTle ?? new List<WTle.Program>()).Select(x => { var zna = Wszystko.FirstOrDefault(r => r.Cel.Equals(x.Plik, StringComparison.OrdinalIgnoreCase)); return new Punkt { R = new Rzecz { Id = TloId + x.Plik.ToLowerInvariant(), Nazwa = x.Nazwa, Otworz = x.Plik, Cel = x.Plik, Program = true, Ile = zna?.Ile ?? 0, Ostatnio = zna?.Ostatnio ?? default }, A = p => MenuTla(x, p) }; }).ToList();
+            var l = (wTle ?? new List<WTle.Program>()).Select(x => { var zna = Wszystko.FirstOrDefault(r => r.Cel.Equals(x.Plik, StringComparison.OrdinalIgnoreCase)); return new Punkt { R = new Rzecz { Id = TloId + x.Plik.ToLowerInvariant(), Nazwa = x.Nazwa, Otworz = x.Plik, Cel = x.Plik, Program = true, Ile = zna?.Ile ?? 0, Ostatnio = zna?.Ostatnio ?? default, Ikona = ikonyTla.TryGetValue(x.Plik, out var ik) ? ik : zna?.Ikona }, A = p => MenuTla(x, p) }; }).ToList();
             Sortowanie(l.Count); return duzyTeraz || w.Lit != null ? Alfabetycznie(l, NazwaPunktu).Select(x => x.x).ToList() : l;
         }
         void MenuTla(WTle.Program x, Point p)

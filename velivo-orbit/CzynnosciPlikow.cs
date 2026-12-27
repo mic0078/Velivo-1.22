@@ -23,6 +23,7 @@ namespace VelivoOrbit
         {
             bool jeden = l.Count == 1; var m = new List<(string, Action)> { (Tr("Otwórz"), otworz) }; if (jeden && r == null && !folder) r = new Rzecz { Id = l[0].ToLowerInvariant(), Nazwa = new[] { ".lnk", ".url", ".exe" }.Contains(Path.GetExtension(l[0]).ToLowerInvariant()) ? Path.GetFileNameWithoutExtension(l[0]) : Path.GetFileName(l[0]), Otworz = l[0] };
             if (!jeden) m.Clear(); else { if (JakiPlik(r) != Rodzaj.Nic) m.Add((Tr("Zobacz bez otwierania"), () => Zobacz(r))); if (r != null && Archiwum.Jest(r)) m.Add((Tr("Rozpakuj"), () => RozpakujMenu(r))); }
+            if (folder || l.Any(DoBiblioteki) || !jeden && l.Any(x => Path.GetExtension(x) == "")) m.Add((Tr("Do biblioteki"), () => DoBibliotekiZMenu(l)));
             m.Add((Tr("Kopiuj"), () => DoSchowka(l, false))); m.Add((Tr("Wytnij"), () => DoSchowka(l, true))); if (jeden && folder && WSchowku()) m.Add((Tr("Wklej tutaj"), () => Wklej(l[0]))); m.Add((Tr("Kopiuj do…"), () => DokadPliki(l, false))); m.Add((Tr("Przenieś do…"), () => DokadPliki(l, true)));
             if (jeden) m.Add((Tr("Zmień nazwę"), () => ZmienNazwePliku(l[0]))); m.Add((Tr("Do kosza"), () => WyrzucPliki(l))); m.Add((Tr("Informacje"), () => Informacje(l)));
             if (w.T != Typ.Zarzadca) m.Add((Tr("Zarządca plików"), () => { if (folder) OtworzZarzadce(l[0]); else OtworzZarzadce(Path.GetDirectoryName(l[0]), l[0]); }));

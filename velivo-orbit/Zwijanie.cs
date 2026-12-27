@@ -89,7 +89,7 @@ namespace VelivoOrbit
         // kliknięty satelita: ta sama droga z powrotem, a na jej końcu prawdziwe okno
         void ZOrbity(Kolo k, IntPtr h)
         {
-            if (!MozeLeciec || !WidacKosmos || lot != null || k.Parent != pole || U.Wolne.Contains(Win.Program(h).ToLowerInvariant())) { IdzDo(h); return; } var cel = NaPlotnie(przestrzen.Pole(h)); var od = KoloNaPlotnie(k); PodpisZ(null); SchowajPrzyOknie(null); k.Opacity = 0;
+            if (!MozeLeciec || !WidacKosmos || lot != null || k.Parent != pole || (przestrzen?.Zwykle(h) ?? true)) { IdzDo(h); return; } var cel = NaPlotnie(przestrzen.Pole(h)); var od = KoloNaPlotnie(k); PodpisZ(null); SchowajPrzyOknie(null); k.Opacity = 0;
             Wracaj(h, od, cel, false);
         }
         void Wracaj(IntPtr h, Rect od, Rect cel, bool nad)
@@ -99,7 +99,7 @@ namespace VelivoOrbit
         // to samo z kółka w Sterach; program, który nie jest zwinięty, po prostu wychodzi na wierzch
         internal void ZeSterow(IntPtr h, Kolo k)
         {
-            if (!Win.Zwiniete(h) || !MozeLeciec || lot != null || !Pulpit.Tutaj(h) || U.Wolne.Contains(Win.Program(h).ToLowerInvariant())) { IdzDo(h); return; } Wracaj(h, KoloSterow(k), NaPlotnie(przestrzen.Pole(h)), !WidacKosmos);
+            if (!Win.Zwiniete(h) || !MozeLeciec || lot != null || !Pulpit.Tutaj(h) || (przestrzen?.Zwykle(h) ?? true)) { IdzDo(h); return; } Wracaj(h, KoloSterow(k), NaPlotnie(przestrzen.Pole(h)), !WidacKosmos);
         }
         // program zwinięty własnym przyciskiem: okna już nie ma, zostaje jego ostatni obraz
         void ZwinalSie(IntPtr h, bool nad = false) { if (MozeLeciec && lotH != h && (obrazyLotu.ContainsKey(h) || pamiecOkien.ContainsKey(h))) Wystartuj(h, NaPlotnie(przestrzen.Pole(h)), false, nad); }

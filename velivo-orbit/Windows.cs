@@ -44,7 +44,7 @@ namespace VelivoOrbit
                 if (!IsWindowVisible(h) || GetWindowTextLength(h) == 0 || GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true;
                 try { if (DwmGetWindowAttribute(h, 14, out var ukryte, 4) == 0 && ukryte != 0) return true; } catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { }
                 GetWindowThreadProcessId(h, out var pid); if (pid == ja) return true;
-                var s = Program(h); if (s != "") { if (!w.TryGetValue(s, out var o)) w[s] = o = new List<IntPtr>(); o.Add(h); }
+                var s = Program(h); if (s != "" && !((GetWindowLong(h, -20) & 0x8) != 0 && Przestrzen.DoZrzutow(s))) { if (!w.TryGetValue(s, out var o)) w[s] = o = new List<IntPtr>(); o.Add(h); }
                 return true;
             }, IntPtr.Zero);
             return w;

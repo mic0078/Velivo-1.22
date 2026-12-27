@@ -28,7 +28,7 @@ namespace VelivoOrbit
             if (t != null && (krok < 0 || kroki[krok].Klucz != t.Klucz)) { kroki.RemoveRange(krok + 1, kroki.Count - krok - 1); kroki.Add(t); if (kroki.Count > KrokowNaj) kroki.RemoveAt(0); krok = kroki.Count - 1; } else if (t?.W != null) { kroki[krok].W = t.W; kroki[krok].Droga = t.Droga; } OdswiezKroki();
         }
         void OdswiezKroki() { dolny?.Kroki(); listwa?.Kroki(); }
-        bool Jest(Krok k) { if (k.H != IntPtr.Zero) return Win.Istnieje(k.H) && Win.Program(k.H) == k.Prog; if (k.W.T != Typ.Miejsce) return true; var m = k.W.Id; return m == "programy" || U.Kregi(Wszystko).Contains(m) || U.KolejKolek.Contains(m) || U.Ukryte.Contains(m); }
+        bool Jest(Krok k) { if (k.H != IntPtr.Zero) return Win.Istnieje(k.H) && Win.Program(k.H) == k.Prog; if (k.W.T == Typ.Biblioteka) return Biblioteki.Znajdz(k.W.Id) != null; if (k.W.T != Typ.Miejsce) return true; var m = k.W.Id; return m == "programy" || U.Kregi(Wszystko).Contains(m) || U.KolejKolek.Contains(m) || U.Ukryte.Contains(m); }
         // -1 = nie ma dokąd; zamknięte programy i usunięte miejsca przeskakujemy, tak samo sąsiednie kroki do tego, co już widać
         int NrKroku(int o)
         {
@@ -48,7 +48,7 @@ namespace VelivoOrbit
         internal (string nazwa, ImageSource ikona)? CelKroku(int o)
         {
             int i = NrKroku(o); if (i < 0) return null; var k = kroki[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); var v = k.W;
-            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : "u-panel";
+            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : "u-panel";
             return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("Daleka galaktyka") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
         }
 
@@ -73,7 +73,7 @@ namespace VelivoOrbit
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
         [StructLayout(LayoutKind.Sequential)] struct Wiadomosc { internal IntPtr H; internal uint M; internal IntPtr W, L; internal uint Czas; internal int X, Y; }
 
-        static volatile Action<int> naKrok; static uint watek; static readonly Hak hak = Mysz; internal static bool Slucha => watek != 0;
+        internal static volatile int Klikniete; static volatile Action<int> naKrok; static uint watek; static readonly Hak hak = Mysz; internal static bool Slucha => watek != 0;
         // null = przestań słuchać
         internal static void Ustaw(Action<int> f)
         {
@@ -86,7 +86,7 @@ namespace VelivoOrbit
         }
         static IntPtr Mysz(int kod, IntPtr w, IntPtr l)
         {
-            if (kod >= 0) { int m = w.ToInt32(); if (m == 0x20B || m == 0x20C) { var f = naKrok; if (f != null) { if (m == 0x20B) f(Marshal.ReadInt32(l, 8) >> 16 == 1 ? -1 : 1); return (IntPtr)1; } } }   // 0x20B, 0x20C - boczny wciśnięty i puszczony
+            if (kod >= 0) { int m = w.ToInt32(); if (m == 0x202) Klikniete = Environment.TickCount; if (m == 0x20B || m == 0x20C) { var f = naKrok; if (f != null) { if (m == 0x20B) f(Marshal.ReadInt32(l, 8) >> 16 == 1 ? -1 : 1); return (IntPtr)1; } } }   // 0x20B, 0x20C - boczny wciśnięty i puszczony
             return CallNextHookEx(IntPtr.Zero, kod, w, l);
         }
     }

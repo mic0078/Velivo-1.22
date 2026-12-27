@@ -50,6 +50,7 @@ namespace VelivoOrbit
         public Dictionary<string, string> Wyglady { get; set; } = new Dictionary<string, string>();   // wygląd planety albo księżyca: numer (0 = zwykła kula) albo ścieżka własnego obrazu
         public string DobraneDla { get; set; } = "";   // komputer, dla którego Orbit już zaproponował ustawienia; * = nie pytaj
         public bool Ciekawostki { get; set; } = true;   // w dymku planety, czarnej dziury i na brzegu Słońca
+        public bool Nowosci { get; set; } = true;   // „Zdjęcie dnia” i nowości o planetach z internetu
         public bool NazwyPlanet { get; set; } = true;   // nazwa grafiki po łuku pod planetą
         public bool ObrazkiRealne { get; set; }   // obrazki na planetach: false rysunkowe, true realistyczne
         public List<string> ObokUlubione { get; set; } = new List<string>();   // ulubione foldery w zarządcy plików

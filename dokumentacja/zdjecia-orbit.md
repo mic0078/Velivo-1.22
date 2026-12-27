@@ -40,3 +40,5 @@ Pliki `velivo-orbit/swiaty/*.jpg` (1080×900). Zmiany względem oryginałów: ty
 | cz2 | Czarna dziura: Środek naszej galaktyki, tu kryje się nasza czarna dziura | NASA/JPL-Caltech/ESA/CXC/STScI | https://images.nasa.gov/details/PIA12348 | NASA, bez praw autorskich |
 | cz3 | Czarna dziura: Strumień wyrzucany z okolic czarnej dziury M87 | NASA, Hubble Heritage Team (STScI/AURA) | https://commons.wikimedia.org/wiki/File:M87_jet.jpg | domena publiczna (NASA) |
 | cz4 | Czarna dziura: Galaktyka M87, w której mieszka | NASA/JPL-Caltech/IPAC/Event Horizon Telescope Collaboration | https://images.nasa.gov/details/PIA23122 | NASA, bez praw autorskich |
+
+„Zdjęcie dnia”: lista, autorzy i adresy w `wiedza/orbit-dzien.json`; wszystkie z biblioteki NASA (images.nasa.gov), pobierane na komputer użytkownika, w programie ich nie ma.

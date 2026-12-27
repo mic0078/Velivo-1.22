@@ -119,7 +119,7 @@ namespace VelivoOrbit
             El(R * 1.14, Kolo.KulaCien, null, 0, R * 0.05); El(R, Kolo.Kula(), zrodlo ? Kolo.Mieta : Kolo.Linia, zrodlo ? 3 : 1.5); var li = s.Lista = new ListaPlikow(this, s, R, k); Canvas.SetLeft(li, c.X - R); Canvas.SetTop(li, c.Y - R); pole.Children.Add(li);
             var sk = Kolo.T(Tr(zrodlo ? "Skąd" : "Dokąd"), Math.Max(12, 16 * k), FontWeights.Normal, Kolo.Szary); Na(sk, c.X, c.Y - R * 0.905);
             // ścieżka: każdy kawałek jest przyciskiem
-            var sc = new StackPanel { Orientation = Orientation.Horizontal }; double pt = Math.Max(15, 25 * k); void Cz(string t, string dokad, bool akt) { var x = Kolo.T(t, pt, akt ? FontWeights.Bold : FontWeights.SemiBold, akt ? Kolo.Napis : Kolo.Szary); x.TextWrapping = TextWrapping.NoWrap; x.TextTrimming = TextTrimming.CharacterEllipsis; x.MaxWidth = R * (akt ? 0.72 : 0.4); if (!akt) { x.Cursor = Cursors.Hand; x.MouseEnter += (q, e) => x.Foreground = Kolo.Mieta; x.MouseLeave += (q, e) => x.Foreground = Kolo.Szary; x.MouseLeftButtonUp += (q, e) => { e.Handled = true; Idz(s, dokad); }; } sc.Children.Add(x); }
+            var sc = new StackPanel { Orientation = Orientation.Horizontal }; double pt = Math.Max(15, 25 * k); void Cz(string t, string dokad, bool akt) { var x = Kolo.T(t, pt, akt ? FontWeights.Bold : FontWeights.SemiBold, akt ? Kolo.Napis : Kolo.Szary); if (!akt) { x.Cursor = Cursors.Hand; x.MouseEnter += (q, e) => x.Foreground = Kolo.Mieta; x.MouseLeave += (q, e) => x.Foreground = Kolo.Szary; x.MouseLeftButtonUp += (q, e) => { e.Handled = true; Idz(s, dokad); }; } sc.Children.Add(new Przewijany(x, R * (akt ? 0.72 : 0.4))); }
             if (s.Folder == null) Cz(Tr("Miejsca"), null, true); else
             {
                 var cz1 = new List<(string n, string p)>(); for (var p = s.Folder; p != null;) { cz1.Insert(0, (NazwaFolderu(p), p)); var r = System.IO.Path.GetDirectoryName(p); p = string.IsNullOrEmpty(r) || r == p ? null : r; } if (cz1.Count > 3) { cz1.RemoveRange(1, cz1.Count - 3); cz1[1] = ("…", cz1[1].p); }
@@ -147,7 +147,7 @@ namespace VelivoOrbit
             }
         }
         // jeden wiersz o zmiennej treści, zawsze na środku
-        static FrameworkElement Wiersz(TextBlock t, double szer) { t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = szer; var g = new Grid { Width = szer, Height = t.FontSize * 1.5, IsHitTestVisible = false }; t.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(t); return g; }
+        static FrameworkElement Wiersz(TextBlock t, double szer) { var g = new Grid { Width = szer, Height = t.FontSize * 1.5, IsHitTestVisible = false }; t.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(new Przewijany(t, szer)); return g; }
         static string NazwaFolderu(string p) { if (p.Length <= 3) return p.Substring(0, 2); var n = System.IO.Path.GetFileName(p); return n == "" ? p : n; }
 
         // ---------- podpisy ----------

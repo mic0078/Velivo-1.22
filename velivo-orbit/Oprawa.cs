@@ -80,7 +80,7 @@ namespace VelivoOrbit
                 if (r.Width >= 480) Lewy(PrzyciskNarzedzi(uch, r.X)); if (x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
                 // w róg Kosmosu: mały ekran z oknem w rogu
                 var ek = new Grid { Width = 17, Height = 14 }; ek.Children.Add(new Rectangle { RadiusX = 3, RadiusY = 3, Stroke = Kolo.Napis, StrokeThickness = 2 }); ek.Children.Add(new Rectangle { Width = 6.5, Height = 5, RadiusX = 1.2, RadiusY = 1.2, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 3, 3) });
-                double px = r.Right, py = r.Y + 10; var ro = G(Tr("Małe okno w rogu"), ek, () => WyborRogu(uch, px, py)); ro.ToolTip = Listwa.Dymek(Tr("Małe okno w rogu Kosmosu")); Prawy(ro);
+                double px = r.Right, py = r.Y + 10; var ro = G(Tr("Iluminator w rogu"), ek, () => WyborRogu(uch, px, py)); ro.ToolTip = Listwa.Dymek(Tr("Iluminator w rogu") + "\n" + Tr("Małe okno w rogu Kosmosu")); Prawy(ro);
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl); Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
@@ -144,7 +144,7 @@ namespace VelivoOrbit
         IntPtr ulubH; const string Skrzynka = "M4,9 H20 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 Z M9,9 V6 A1,1 0 0 1 10,5 H14 A1,1 0 0 1 15,6 V9 M4,13.5 H10 M14,13.5 H20 M10,12 H14 V15 H10 Z";
         Kolo PrzyciskNarzedzi(IntPtr h, double lewy)
         {
-            var k = new Kolo(34, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz(Skrzynka, 0xFFFFD36B), Tr("Narzędzia i ulubione"), 21); k.ToolTip = Listwa.Dymek(Tr("Narzędzia i ulubione"));
+            var k = new Kolo(34, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz(Skrzynka, 0xFFFFD36B), Tr("Narzędzia pokładowe i ulubione"), 21); k.ToolTip = Listwa.Dymek(Tr("Narzędzia pokładowe i ulubione"));
             k.Click += (s, e) =>
             {
                 if (ulubH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); var ek = o.P.Ekran(); double W = ek.W / skalaO; var pl = new Canvas(); bool uklada = false; double x = Math.Max(ek.L / skalaO, Math.Min(ek.L / skalaO + W - o.SzerokoscOkienka(W - 24), poleL / skalaO + lewy - 12)); ulubH = h; Dzwiek.Graj("menu");

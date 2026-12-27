@@ -12,7 +12,7 @@ namespace VelivoOrbit
     // Jeden wątek, tylko gdy podkład jest włączony; w ciszy nie trzyma urządzenia
     static class Podklad
     {
-        internal const int Bez = 0, Synth = 6, Wlasny = 7, NaStart = 9; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Moja muzyka", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
+        internal const int Bez = 0, Synth = 6, Wlasny = 7, NaStart = 9; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Muzyka pokładowa", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
         internal static readonly int[] Nasze = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13 };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym plikiem
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
         static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth", null, "niewazkosc", "chor", "swiatlo", "zacmienie", "kometa", "wschod" };

@@ -86,15 +86,16 @@ namespace VelivoOrbit
         internal Kolo Tresc(ImageSource i, string nazwa, double obraz, double pismo, double szer, int wiersze = 2)
         {
             _podpis = nazwa; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz, Margin = new Thickness(0, 0, 0, 3) }; if (i != null) Obraz(i); else if (nazwa.Length > 0) Litera(nazwa);
-            pismo = Miesci(nazwa, pismo, szer); if (wiersze == 2) wiersze = Zmiesc(nazwa, ref pismo, szer); var t = T(nazwa, pismo); t.MaxWidth = szer; double wys = pismo * 1.22 * Math.Min(3, wiersze) + 1; t.MaxHeight = wys; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
-            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add((_przewija = wiersze > 3) ? new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
+            pismo = Miesci(nazwa, pismo, szer); bool jeden = wiersze == 1; if (!jeden) wiersze = Zmiesc(nazwa, ref pismo, szer, wiersze); var t = T(nazwa, pismo); t.MaxWidth = szer; double wys = pismo * 1.22 * Math.Min(3, wiersze) + 1; t.MaxHeight = wys; t.LineHeight = pismo * 1.2; t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; t.TextTrimming = TextTrimming.CharacterEllipsis;
+            if (jeden) { t.TextWrapping = TextWrapping.NoWrap; t.MaxWidth = double.PositiveInfinity; t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); jeden = t.DesiredSize.Width > szer; t.MaxWidth = szer; }   // jeden wiersz przewija się w bok, kilka w górę
+            var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add((_przewija = jeden || wiersze > 3) ? jeden ? new Przewijany(t, szer) : new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
         }
         // za długa nazwa najpierw trochę maleje, a gdy to nie wystarcza, dostaje trzeci wiersz; jeszcze dłuższa przewija się (Przewijany)
-        static int Zmiesc(string nazwa, ref double pismo, double szer)
+        static int Zmiesc(string nazwa, ref double pismo, double szer, int cel)
         {
-            if (nazwa.Length * pismo * 0.45 < szer) return 2; double p = pismo, najmniej = Math.Min(pismo, Math.Max(11, pismo * 0.82)); int ile = 2;
-            var t = T(nazwa, p); t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; for (; ; p -= 0.5) { p = Math.Max(p, najmniej); t.FontSize = p; t.LineHeight = 10; t.Measure(new Size(szer, double.PositiveInfinity)); ile = (int)Math.Round(t.DesiredSize.Height / 10); if (ile <= 2 || p <= najmniej) break; }
-            pismo = p; return Math.Max(2, ile);
+            if (nazwa.IndexOf('\n') < 0 && nazwa.Length * pismo * 0.45 < szer) return cel; double p = pismo, najmniej = Math.Min(pismo, Math.Max(11, pismo * 0.82)); int ile = cel;
+            var t = T(nazwa, p); t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; for (; ; p -= 0.5) { p = Math.Max(p, najmniej); t.FontSize = p; t.LineHeight = 10; t.Measure(new Size(szer, double.PositiveInfinity)); ile = (int)Math.Round(t.DesiredSize.Height / 10); if (ile <= cel || p <= najmniej) break; }
+            pismo = p; return Math.Max(cel, ile);
         }
         // samo koło z ikoną, bez podpisu (listwa)
         internal Kolo Sama(ImageSource i, string nazwa, double obraz) { _podpis = null; _io = obraz; _obraz = new Grid { Width = obraz, Height = obraz }; Content = _obraz; if (i != null) Obraz(i); else Litera(nazwa); System.Windows.Automation.AutomationProperties.SetName(this, nazwa); return this; }

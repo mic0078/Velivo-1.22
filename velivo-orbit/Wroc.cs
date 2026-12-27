@@ -49,7 +49,7 @@ namespace VelivoOrbit
         {
             int i = NrKroku(o); if (i < 0) return null; var k = kroki[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); var v = k.W;
             var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : "u-panel";
-            return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("W tle") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
+            return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("Daleka galaktyka") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
         }
 
         // ---------- boczne przyciski myszy ----------

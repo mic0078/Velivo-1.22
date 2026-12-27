@@ -22,6 +22,8 @@ namespace VelivoOrbit
             if (bezRuchu != null) { Background = bezRuchu; bezRuchu = null; } listwa?.Opraw(); var s = przestrzen.Stoi(h); if (s == null) return; U.MiejscaOkien[Win.Program(h).ToLowerInvariant()] = s; Zapisz(); Dzwiek.Graj("odlozenie");
         }
 
+        internal void OprawOkno(IntPtr h) { if (Przypiety(h)) UstawPrzypiete(); else listwa?.Opraw(); }
+
         // ---------- pinezka ----------
         readonly Dictionary<IntPtr, Oprawa> przypiete = new Dictionary<IntPtr, Oprawa>(); internal bool Przypiety(IntPtr h) => przypiete.ContainsKey(h);
         internal void Przypnij(IntPtr h)

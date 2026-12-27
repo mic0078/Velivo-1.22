@@ -59,7 +59,7 @@ namespace VelivoOrbit
             {
                 var r = R(x); bool wl = x.Wlasne; if (wl) { var ka = new Rectangle { Width = r.Width + 16, Height = r.Height + 54, RadiusX = rog, RadiusY = rog, Stroke = Obwod, StrokeThickness = 2.5, IsHitTestVisible = false }; Canvas.SetLeft(ka, r.X - 8); Canvas.SetTop(ka, r.Y - 46); c.Children.Add(ka); } var ob = new Rectangle { Width = r.Width + 4, Height = r.Height + 4, RadiusX = x.Rog + 2, RadiusY = x.Rog + 2, Stroke = x.Teraz && !wl ? Obwod : Kolo.Linia, StrokeThickness = x.Teraz && !wl ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ob, r.X - 2); Canvas.SetTop(ob, r.Y - 2); c.Children.Add(ob);
                 double od = wl ? r.Y - 44 : otwory.Where(q => q.H != x.H && q.P.B <= x.P.T).Select(q => R(q).Bottom + 3).DefaultIfEmpty(0).Max(), gora = Math.Max(30, r.Y - od - 4), d = Math.Min(34, gora - 6); var uch = x.H; bool waskie = r.Width < 540 || r.Height < 300;
-                if (wl && !zewn && o.P.Ustawialne(uch)) { var za = new Border { Width = r.Width + 16, Height = 46, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll }; Canvas.SetLeft(za, r.X - 8); Canvas.SetTop(za, r.Y - 46); za.MouseLeftButtonDown += (q, e) => { e.Handled = true; Chwyc(uch, x.P); }; c.Children.Add(za); }
+                if (wl && !zewn && o.P.Ustawialne(uch)) { var za = new Border { Width = r.Width + 16, Height = 46, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll }; Canvas.SetLeft(za, r.X - 8); Canvas.SetTop(za, r.Y - 46); za.MouseLeftButtonDown += (q, e) => { e.Handled = true; Chwyc(uch); }; c.Children.Add(za); if (!x.Stala) Brzegi(uch, new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54)); }
                 // od prawej: zamknij, wielkość, zwiń, róg, szybkie; od lewej: głośność, zdjęcie, pinezka (właściciel 2026-12-27)
                 int np = 0, nl = 0; void Poloz(Kolo k, double lewy) { Canvas.SetLeft(k, lewy); Canvas.SetTop(k, od + (gora - d) / 2); c.Children.Add(k); } void Prawy(Kolo k) => Poloz(k, r.Right - 12 - d - np++ * (d + 8)); void Lewy(Kolo k) => Poloz(k, r.X + 12 + nl++ * (d + 8));
                 // tytuł na środku okna, a gdy zawadzałby o przyciski - na środku miejsca między nimi
@@ -94,15 +94,26 @@ namespace VelivoOrbit
         // chwyt trzyma płótno, a nie pasek: oprawa w trakcie ruchu może się przerysować. Program i oprawa jadą razem, bez rysowania od nowa
         [StructLayout(LayoutKind.Sequential)] struct Punkt { internal int X, Y; } [DllImport("user32.dll")] static extern bool GetCursorPos(out Punkt p);
         IntPtr ciagniony; Punkt chwyt; Przestrzen.Prostokat chwytP; bool jedzie;
-        void Chwyc(IntPtr h, Przestrzen.Prostokat p) { if (!GetCursorPos(out chwyt)) return; ciagniony = h; chwytP = o.P.Pole(h); jedzie = false; c.CaptureMouse(); }
+        int bok, krokT; (int, int, int, int) granice;   // przeciągany brzeg albo róg; 0 = całe okno
+        void Chwyc(IntPtr h, int ktory = 0, System.Windows.Input.Cursor kursor = null) { if (!GetCursorPos(out chwyt)) return; ciagniony = h; bok = ktory; if (bok != 0) granice = o.P.Dopuszcza(h); chwytP = o.P.Pole(h); jedzie = false; c.Cursor = kursor; c.CaptureMouse(); }
+        // brzegi i rogi kadłuba, za które zmienia się wielkość; leżą na samej ramce, więc nie zabierają kliknięć programowi
+        void Brzegi(IntPtr h, Rect r)
+        {
+            void Pas(double x, double y, double w, double wy, int ktory, System.Windows.Input.Cursor k) { var b = new Border { Width = Math.Max(0, w), Height = Math.Max(0, wy), Background = Brushes.Transparent, Cursor = k }; Canvas.SetLeft(b, x); Canvas.SetTop(b, y); b.MouseLeftButtonDown += (q, e) => { e.Handled = true; Chwyc(h, ktory, k); }; c.Children.Add(b); }
+            const double g = 8, n = 28; int L = Przestrzen.Lewy, T = Przestrzen.Gorny, P = Przestrzen.Prawy, D = Przestrzen.Dolny; var ns = System.Windows.Input.Cursors.SizeNS; var we = System.Windows.Input.Cursors.SizeWE; var nw = System.Windows.Input.Cursors.SizeNWSE; var ne = System.Windows.Input.Cursors.SizeNESW;
+            Pas(r.X + n, r.Y, r.Width - 2 * n, 6, T, ns); Pas(r.X + n, r.Bottom - g, r.Width - 2 * n, g, D, ns); Pas(r.X, r.Y + n, g, r.Height - 2 * n, L, we); Pas(r.Right - g, r.Y + n, g, r.Height - 2 * n, P, we);
+            Pas(r.X, r.Y, n, 6, L | T, nw); Pas(r.X, r.Y, g, n, L | T, nw); Pas(r.Right - n, r.Y, n, 6, P | T, ne); Pas(r.Right - g, r.Y, g, n, P | T, ne); Pas(r.X, r.Bottom - g, n, g, L | D, ne); Pas(r.X, r.Bottom - n, g, n, L | D, ne); Pas(r.Right - n, r.Bottom - g, n, g, P | D, nw); Pas(r.Right - g, r.Bottom - n, g, n, P | D, nw);
+        }
+        void Rozciagaj(int dx, int dy) { var p = chwytP; if ((bok & Przestrzen.Lewy) != 0) p.L += dx; if ((bok & Przestrzen.Prawy) != 0) p.R += dx; if ((bok & Przestrzen.Gorny) != 0) p.T += dy; if ((bok & Przestrzen.Dolny) != 0) p.B += dy; o.P.Rozciagnij(ciagniony, p, bok, granice); o.OprawOkno(ciagniony); }
         void Ciagniecie()
         {
             c.MouseMove += (s, e) =>
             {
                 if (ciagniony == IntPtr.Zero || o.P == null || !GetCursorPos(out var k)) return; int dx = k.X - chwyt.X, dy = k.Y - chwyt.Y; if (!jedzie) { if (Math.Abs(dx) + Math.Abs(dy) < 6 * skalaO) return; jedzie = true; if (szybkie != null) ZwinSzybkie(blysk); ZamknijOkienko(); o.Przeciagaj(ciagniony, true); }
+                if (bok != 0) { if (unchecked(Environment.TickCount - krokT) < 25) return; krokT = Environment.TickCount; Rozciagaj(dx, dy); return; }   // oprawa rysuje się od nowa, więc najwyżej 40 razy na sekundę
                 Przesun(o.P.Przesun(ciagniony, chwytP.L + dx, chwytP.T + dy));
             };
-            c.MouseLeftButtonUp += (s, e) => c.ReleaseMouseCapture(); c.LostMouseCapture += (s, e) => { var h = ciagniony; ciagniony = IntPtr.Zero; if (h != IntPtr.Zero && jedzie) o.Przeciagaj(h, false); jedzie = false; };
+            c.MouseLeftButtonUp += (s, e) => c.ReleaseMouseCapture(); c.LostMouseCapture += (s, e) => { var h = ciagniony; if (h != IntPtr.Zero && jedzie && bok != 0 && GetCursorPos(out var k)) Rozciagaj(k.X - chwyt.X, k.Y - chwyt.Y); ciagniony = IntPtr.Zero; bok = 0; c.Cursor = null; if (h != IntPtr.Zero && jedzie) o.Przeciagaj(h, false); jedzie = false; };
         }
         void Przesun(Przestrzen.Prostokat p) { int l = p.L - (int)Math.Round(8 * skalaO), t = p.T - (int)Math.Round(46 * skalaO); poleL = l; poleT = t; gdzie = l + "," + t; SetWindowPos(ja, IntPtr.Zero, l, t, 0, 0, 0x1 | 0x4 | 0x10); }   // 0x1 bez zmiany wielkości, 0x4 bez zmiany kolejności
 

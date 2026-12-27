@@ -129,7 +129,7 @@ namespace VelivoOrbit
         // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
         internal void NaOrbite(IntPtr h)
         {
-            Dzwiek.Graj("powrot"); bool pin = Przypiety(h); Odslon(true); var drugi = pin ? IntPtr.Zero : przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
+            Dzwiek.Graj("powrot"); if (EkranOkna(h) != null) { Win.Zwin(h); return; } bool pin = Przypiety(h); Odslon(true); var drugi = pin ? IntPtr.Zero : przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
             // najpierw obraz okna, potem Kosmos z tym obrazem w tym samym miejscu - i dopiero wtedy lot
             var r = przestrzen.Pole(h); ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); })); });
         }

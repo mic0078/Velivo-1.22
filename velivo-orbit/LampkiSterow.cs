@@ -20,6 +20,7 @@ namespace VelivoOrbit
         // liczby słowami tuż nad lampkami, na bieżąco (właściciel 2026-12-24, film: napis był u góry ekranu, zasłaniał planety i stał w miejscu)
         void Dopisz() { dymekOd = Environment.TickCount; ((System.Windows.Controls.TextBlock)dymek.Content).Text = Slowami(); }
         internal void PokazIle() { klik = Environment.TickCount | 1; dymek.IsOpen = true; }
+        internal string DyskPod(double x) { int i = (int)Math.Floor((x - Dx) / DyskW); return i >= 0 && i < dyski.Count ? dyski[i] : null; }   // litera albo jej lampka
         internal static bool Luk(string id) => id == "cpu" || id == "ram" || id == "gpu";
         internal int Co => (luki.Contains("cpu") ? Pomiary.Procesor : 0) | (luki.Contains("ram") ? Pomiary.Pamiec : 0) | (luki.Contains("gpu") ? Pomiary.Grafika : 0) | (siec ? Pomiary.Siec : 0) | (dyski.Count > 0 ? Pomiary.Dyski : 0);
         protected override int VisualChildrenCount => 2; protected override Visual GetVisualChild(int i) => i == 0 ? ruch : napis;
@@ -47,7 +48,7 @@ namespace VelivoOrbit
         // to samo słowami
         internal string Slowami()
         {
-            var l = new List<string>(); foreach (var x in luki) if (Wskaznik.Wartosc(x) >= 0) l.Add(Wskaznik.Nazwa(x) + " " + Math.Round(Wskaznik.Wartosc(x)) + "%"); if (siec) l.Add(Tr("Sieć: pobiera ") + Predkosc(Pomiary.Pobiera) + Tr(", wysyła ") + Predkosc(Pomiary.Wysyla)); int t = Environment.TickCount; var d = dyski.Where(x => Pomiary.Lista.Any(y => y.L == x && (unchecked(t - y.Odczyt) < 2000 || unchecked(t - y.Zapis) < 2000))).ToList(); if (dyski.Count > 0) l.Add(d.Count == 0 ? Tr("Dyski odpoczywają") : Tr("Pracuje dysk ") + string.Join(", ", d.Select(x => x + ":"))); l.Add(Tr("Prawy przycisk: wybierz lampki")); return string.Join("\n", l);
+            var l = new List<string>(); foreach (var x in luki) if (Wskaznik.Wartosc(x) >= 0) l.Add(Wskaznik.Nazwa(x) + " " + Math.Round(Wskaznik.Wartosc(x)) + "%"); if (siec) l.Add(Tr("Sieć: pobiera ") + Predkosc(Pomiary.Pobiera) + Tr(", wysyła ") + Predkosc(Pomiary.Wysyla)); int t = Environment.TickCount; var d = dyski.Where(x => Pomiary.Lista.Any(y => y.L == x && (unchecked(t - y.Odczyt) < 2000 || unchecked(t - y.Zapis) < 2000))).ToList(); if (dyski.Count > 0) l.Add(d.Count == 0 ? Tr("Dyski odpoczywają") : Tr("Pracuje dysk ") + string.Join(", ", d.Select(x => x + ":"))); if (dyski.Count > 0) l.Add(Tr("Kliknij literę: otwórz dysk")); l.Add(Tr("Prawy przycisk: wybierz lampki")); return string.Join("\n", l);
         }
         static string Predkosc(double mb) => mb < 1 ? Math.Round(Math.Max(0, mb) * 1024) + " kB/s" : Wskaznik.Ile(mb) + " MB/s";
     }

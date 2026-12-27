@@ -129,6 +129,7 @@ namespace VelivoOrbit
         public bool BezAnimacji { get; set; }
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
+        public bool DrugiZwykly { get; set; }   // drugi ekran zostaje zwykłym Windowsem
         public bool ZwykleOkna { get; set; }   // programy w zwykłych oknach Windows (bez naszej przestrzeni)
         public Dictionary<string, double[]> OknaTunelu { get; set; } = new Dictionary<string, double[]>();   // program (plik) -> gdzie jest jego okno razem z ramką (część ekranu)
         public List<string> WOknie { get; set; } = new List<string>();   // programy (pliki) ustawione przez użytkownika w oknie: tak się też otwierają

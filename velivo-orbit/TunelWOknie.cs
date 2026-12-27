@@ -31,7 +31,7 @@ namespace VelivoOrbit
         // tylko programy, które następnym razem też otworzą się w oknie; reszta ma tunel na cały ekran
         void ZapamietajTunel(IntPtr h)
         {
-            var prog = Win.Program(h).ToLowerInvariant(); if (prog == "") return; double[] c = null; if ((ZwykleOknoWindows(h) || przestrzen.Jest(h) && (przestrzen.Stala(h) || U.WOknie.Contains(prog))) && OknoTunelu(h) is Przestrzen.Prostokat q)
+            var prog = Win.Program(h).ToLowerInvariant(); if (prog == "" || EkranOkna(h) != null) return; double[] c = null; if ((ZwykleOknoWindows(h) || przestrzen.Jest(h) && (przestrzen.Stala(h) || U.WOknie.Contains(prog))) && OknoTunelu(h) is Przestrzen.Prostokat q)
             { var e = PoleOkna(); c = new[] { (q.L - e.L) / (double)e.W, (q.T - e.T) / (double)e.H, (q.R - e.L) / (double)e.W, (q.B - e.T) / (double)e.H }.Select(x => Math.Round(x, 4)).ToArray(); }
             U.OknaTunelu.TryGetValue(prog, out var bylo); if (c == null ? bylo == null : bylo != null && bylo.SequenceEqual(c)) return; if (c == null) U.OknaTunelu.Remove(prog); else U.OknaTunelu[prog] = c; Zapisz();
         }

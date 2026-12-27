@@ -67,7 +67,7 @@ namespace VelivoOrbit
         Pulpity pulpity; internal Pulpity Pulpit => pulpity ?? (pulpity = new Pulpity(U));
         const string ZnakOkien = "M3,5 H14 V13 H3 Z M10,13 V19 H21 V9.5 H14";
         static bool ToPulpit(string m) => m != null && m.StartsWith("p:", StringComparison.Ordinal);
-        internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => Pulpit.Tutaj(x.h) && !schowane.Contains(x.h)).ToList(); }
+        internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => Pulpit.Tutaj(x.h) && !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
 
         // „Otwarte: 3” na listwie; przy kilku pulpitach nazwa tego, na którym jesteś
         internal string NapisOtwarte(int ile) => (Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
@@ -77,9 +77,9 @@ namespace VelivoOrbit
         readonly Dictionary<IntPtr, ImageSource> obrazy = new Dictionary<IntPtr, ImageSource>(); DispatcherTimer podglad; bool lapie; string widac = "";
         static string Spis(IEnumerable<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h.ToString()).OrderBy(x => x));
         List<Punkt> PunktyOtwarte() { var l = OtwarteTutaj(); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
-        internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); Pulpit.Przejdz(Pulpit.Gdzie(h)); PokazProgram(h); }
+        internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); if (EkranOkna(h) == null) Pulpit.Przejdz(Pulpit.Gdzie(h)); PokazProgram(h); }
         // najpierw miejsce i nasza ramka, potem okno na wierzch: w odwrotnej kolejności przez chwilę widać było pasek tytułu Windows (nagranie właściciela 2026-12-27)
-        void PokazProgram(IntPtr h) { bool nasz = przestrzen?.Zwykle(h) == false, od = nasz && Win.Widoczne(h); if (od) przestrzen?.Pokaz(h); Win.Pokaz(h); if (nasz && !od) przestrzen?.Pokaz(h); }
+        internal void PokazProgram(IntPtr h) { var p = PrzO(h); bool nasz = p?.Zwykle(h) == false, od = nasz && Win.Widoczne(h); if (od) p.Pokaz(h); Win.Pokaz(h); if (nasz && !od) p.Pokaz(h); }
         // obraz programu w kuli: przycięty do koła, z tym samym światłem co inne kule, u dołu ikona i nazwa
         void TrescOkna(Kolo k, Punkt x, double d)
         {

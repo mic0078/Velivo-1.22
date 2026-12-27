@@ -18,18 +18,20 @@ namespace VelivoOrbit
         internal bool Przeciaga { get; private set; } Brush bezRuchu;
         internal void Przeciagaj(IntPtr h, bool jedzie)
         {
+            if (EkranOkna(h) is DrugiEkran de) { if (!jedzie) { de.Opraw(); ZapamietajMiejsce(h, de.P); } return; }
             if (przestrzen == null) return; Przeciaga = jedzie && !Przypiety(h); if (jedzie) { if (Przeciaga) { bezRuchu = Background; Background = Kolo.Tapeta(); przestrzen.KosmosPod(h); listwa?.Opraw(); } return; }   // sama oprawa jedzie z oknem, a dookoła widać tło Orbita
-            if (bezRuchu != null) { Background = bezRuchu; bezRuchu = null; } listwa?.Opraw(); var s = przestrzen.Stoi(h); var prog = Win.Program(h).ToLowerInvariant(); if (s == null || prog == "") return; U.MiejscaOkien[prog] = s; ZapamietajTunel(h); Zapisz(); Dzwiek.Graj("odlozenie");
+            if (bezRuchu != null) { Background = bezRuchu; bezRuchu = null; } listwa?.Opraw(); if (ZapamietajMiejsce(h, przestrzen)) ZapamietajTunel(h);
         }
+        bool ZapamietajMiejsce(IntPtr h, Przestrzen p) { var s = p.Stoi(h); var prog = Win.Program(h).ToLowerInvariant(); if (s == null || prog == "") return false; U.MiejscaOkien[prog] = s; Zapisz(); Dzwiek.Graj("odlozenie"); return true; }
 
-        internal void OprawOkno(IntPtr h) { if (Przypiety(h)) UstawPrzypiete(); else listwa?.Opraw(); }
+        internal void OprawOkno(IntPtr h) { if (Przypiety(h)) UstawPrzypiete(); else if (EkranOkna(h) is DrugiEkran e) e.Opraw(); else listwa?.Opraw(); }
 
         // ---------- zwykłe okno Windows ----------
         // bezpiecznik (właściciel 2026-12-27: „żeby przełączyć okno na standardowe windows”): program, który nie dogaduje się z naszą oprawą, dostaje swoje okno i tak już się otwiera. Wraca przyciskiem z meldunku albo z menu programu
         internal void ZwykleOkno(IntPtr h, bool zwykle, bool raz = false)
         {
             var prog = Win.Program(h).ToLowerInvariant(); if (prog == "" || przestrzen == null) return; if (Przypiety(h)) OdepnijOkno(h); if (!zwykle || !raz) { U.Wolne.Remove(prog); if (zwykle) U.Wolne.Add(prog); Zapisz(); } przestrzen.Raz(h, zwykle && raz); Dzwiek.Graj("odlozenie");
-            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); przestrzen.Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("Zwykłe okno Windows"), nazwa, Tr("W oprawie Orbit"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
+            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); PrzO(h).Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("Zwykłe okno Windows"), nazwa, Tr("W oprawie Orbit"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
         }
 
         void WyborZwyklego(Action raz, Action zawsze) => Krag(Srodek(), Tr("Zwykłe okno Windows"), new List<(string, Action)> { (Tr("Tylko raz"), raz), (Tr("Do odwołania"), zawsze) }, true, "o-okno", "przypiete");
@@ -145,7 +147,7 @@ namespace VelivoOrbit
         // sam program, bez ramki i reszty ekranu; do schowka i do folderu Obrazy
         internal void ZdjecieOkna(IntPtr h, Przestrzen.Prostokat pole)
         {
-            pole = przestrzen?.Pole(h) ?? pole; ZrobZdjecie(() => Zlap(h, pole), Path.GetFileNameWithoutExtension(Win.Program(h)), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna"));
+            pole = PrzO(h)?.Pole(h) ?? pole; ZrobZdjecie(() => Zlap(h, pole), Path.GetFileNameWithoutExtension(Win.Program(h)), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna"));
         }
         void ZrobZdjecie(Func<BitmapSource> zlap, string nazwa, string brak)
         {

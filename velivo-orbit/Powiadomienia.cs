@@ -106,7 +106,7 @@ namespace VelivoOrbit
             var sa = new HashSet<uint>(l.Select(x => x.Id)); foreach (var p in Skrzynka) if (p.Id != 0 && p.Nowe && !sa.Contains(p.Id)) { p.Nowe = false; zmiana = true; } widzianeP = sa; if (zmiana) SkrzynkaZmieniona();
         }
         void DoSkrzynki(Powiadomienie p) { Skrzynka.Insert(0, p); while (Skrzynka.Count > NajPowiadomien) Skrzynka.RemoveAt(Skrzynka.Count - 1); }
-        void SkrzynkaZmieniona() { dolny.Dzwonek(); listwa?.Dzwonek(); if (listaP && nakladka.Visibility == Visibility.Visible) RysujPowiadomienia(); }
+        void SkrzynkaZmieniona() { dolny.Dzwonek(); listwa?.Dzwonek(); foreach (var e in ekrany) e.Dzwonek(); if (listaP && nakladka.Visibility == Visibility.Visible) RysujPowiadomienia(); }
         void Przeczytane(Powiadomienie p) { if (!p.Nowe) return; p.Nowe = false; SkrzynkaZmieniona(); }
         // program z ikoną przy zegarze przedstawia się Windowsowi numerem, a nie sobą, więc szukamy go też po nazwie
         Rzecz RzeczPowiadomienia(string app, string nazwa) => Wszystko.FirstOrDefault(x => x.Aumid != null && x.Aumid.Equals(app, StringComparison.OrdinalIgnoreCase)) ?? (nazwa == "" ? null : Wszystko.FirstOrDefault(x => x.Program && Krotka(x.Nazwa).Equals(nazwa, StringComparison.CurrentCultureIgnoreCase)));

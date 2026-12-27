@@ -67,7 +67,7 @@ namespace VelivoOrbit
         }
         internal static Func<Przestrzen.Prostokat, string, Action<string>, Nagranie> NoweNagranie = (o, p, k) => new Nagranie(o, p, k);
         void TykNagrania(object s, EventArgs e) { dolny.TykNagrania(); listwa?.TykNagrania(); }
-        void PoNagraniu() { PrzyciskiKosmosu(); RysujSzybka(); OdswiezStery(); listwa?.Opraw(); UstawPrzypiete(); }
+        void PoNagraniu() { PrzyciskiKosmosu(); RysujSzybka(); OdswiezStery(); listwa?.Opraw(); foreach (var e in ekrany) e.Opraw(); UstawPrzypiete(); }
         void KoniecNagrania(Nagranie n, string blad)
         {
             if (n != nagranie) return; var czas = CzasNagrania; nagranie = null; nagranieZ.Stop(); PoNagraniu(); if (blad != null) { ZapisMp4.Sprzatnij(n.Plik); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), blad); return; }

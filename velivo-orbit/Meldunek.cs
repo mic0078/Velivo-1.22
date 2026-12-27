@@ -61,7 +61,7 @@ namespace VelivoOrbit
         // po kolei, jeden naraz; gdy ani Orbita, ani jego listwy nie widać (gra, zwinięty), czeka
         internal void Melduj(Meldunki r, string tytul, string opis, string guzik = null, Action a = null, ImageSource obraz = null, string klucz = null)
         {
-            while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a, obraz, klucz)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; PokazMeldunek();
+            while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a, obraz, klucz)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; if (klucz == null && meldunek?.Klucz != null) meldunek.Zamknij(); PokazMeldunek();   // czekające ostrzeżenie ustępuje temu, co użytkownik właśnie zrobił; zostaje pod dzwonkiem
         }
         void PokazMeldunek()
         {
@@ -70,7 +70,10 @@ namespace VelivoOrbit
             meldunekZ?.Stop(); var x = meldunki.Dequeue(); var g = (Grid)Content; Action a = x.a == null ? (Action)null : () => { if (!WidacKosmos) DoKregow(); x.a(); }; if (x.r == Meldunki.Blad) Dzwiek.Graj("menu"); else Dzwiek.Graj("wiecej", 4);
             Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, Anim && !U.RuchStoi, () => { if (tu) g.Children.Remove(m); else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); }, x.i, x.k);
             if (tu) { m.HorizontalAlignment = HorizontalAlignment.Center; m.VerticalAlignment = VerticalAlignment.Top; m.Margin = new Thickness(0, 56, 0, 0); Grid.SetRowSpan(m, 3); g.Children.Add(m); } else listwa.Pokaz(m);
+            if (x.k != null) UstapNastepnym(m);
         }
+        // ostrzeżenie bez końca nie zatrzymuje kolejki
+        void UstapNastepnym(Meldunek m) => Potem(6000, () => { if (meldunek != m) return; if (meldunki.Count > 0) m.Zamknij(); else UstapNastepnym(m); });
         // kłopot minął, zanim ktoś zamknął meldunek albo zanim w ogóle się pokazał
         void BezMeldunku(string klucz) { var l = meldunki.Where(x => x.k != klucz).ToList(); meldunki.Clear(); foreach (var x in l) meldunki.Enqueue(x); if (meldunek?.Klucz == klucz) meldunek.Zamknij(); }
         // wielkość i czas słowami: „8,2 GB · 1 min 12 s”

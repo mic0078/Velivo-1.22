@@ -110,7 +110,7 @@ namespace VelivoOrbit
         // za środek przestawiasz, za brzeg zmieniasz wielkość; samo kliknięcie otwiera menu z tym samym
         void ZywyWskaznik(Wskaznik x)
         {
-            Point od = default(Point), start = x.Srodek; bool ruszyl = false, brzeg = false; double skala = 1; x.ToolTip = Listwa.Dymek(Wskaznik.Nazwa(x.Id) + "\n" + Tr("Kliknij: więcej. Przeciągnij: przestaw"));
+            Point od = default(Point), start = x.Srodek; bool ruszyl = false, brzeg = false; double skala = 1; bool dysk = x.Id.StartsWith("d:", StringComparison.Ordinal); x.ToolTip = Listwa.Dymek(Wskaznik.Nazwa(x.Id) + "\n" + Tr(dysk ? "Kliknij: otwórz dysk. Przeciągnij: przestaw. Prawy przycisk: więcej" : "Kliknij: więcej. Przeciągnij: przestaw"));
             bool NaBrzegu(Point p) => x.Kula && (p - new Point(x.R, x.R)).Length > x.R - Math.Max(6, x.R * 0.12);
             x.MouseMove += (s, e) =>
             {
@@ -121,7 +121,7 @@ namespace VelivoOrbit
                 x.Srodek = new Point(Math.Max(w2 + 2, Math.Min(W - w2 - 2, nx)), Math.Max(h2 + 2, Math.Min(H - h2 - 2, ny))); Canvas.SetLeft(x, x.Srodek.X - w2); Canvas.SetTop(x, x.Srodek.Y - h2);
             };
             x.MouseLeftButtonDown += (s, e) => { e.Handled = true; od = e.GetPosition(pole); start = x.Srodek; brzeg = NaBrzegu(e.GetPosition(x)); ruszyl = false; skala = 1; ruszaKokpit = x.CaptureMouse(); };
-            x.MouseLeftButtonUp += (s, e) => { if (!x.IsMouseCaptured) return; e.Handled = true; bool klik = !ruszyl; x.ReleaseMouseCapture(); if (klik) MenuWskaznika(x); };
+            x.MouseLeftButtonUp += (s, e) => { if (!x.IsMouseCaptured) return; e.Handled = true; bool klik = !ruszyl; x.ReleaseMouseCapture(); if (klik && dysk) OtworzDysk(x.Id.Substring(2), x.Srodek); else if (klik) MenuWskaznika(x); };
             x.LostMouseCapture += (s, e) => { ruszaKokpit = false; if (!ruszyl) return; ruszyl = false; Dzwiek.Graj("odlozenie"); ZapamietajWskaznik(x, brzeg ? skala : 1, !brzeg); };
             x.MouseRightButtonUp += (s, e) => { e.Handled = true; MenuWskaznika(x); };
         }

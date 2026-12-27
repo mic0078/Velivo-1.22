@@ -93,18 +93,23 @@ namespace VelivoOrbit
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
         internal void Opraw()
         {
-            var e = p.Ekran(); e.B -= wysPx; var l = p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList(); if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
+            var e = p.Ekran(); e.B -= wysPx; var l = Otwory(o, p); if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
             var pod = l.Count != 1 || !l[0].Wlasne ? IntPtr.Zero : p.FilmPod != IntPtr.Zero ? p.PodCaly ? IntPtr.Zero : p.FilmPod : o.PlanetyWokol ? p.Tlo : IntPtr.Zero; if (pod == IntPtr.Zero) tlem.Schowaj(); else
             {
                 var pp = p.Pole(pod); bool pw = p.Wlasna(pod); int pb = (int)Math.Round(8 * skala); tlem.Pokaz(pw ? new Przestrzen.Prostokat { L = pp.L - pb, T = pp.T - (int)Math.Round(46 * skala), R = pp.R + pb, B = pp.B + pb } : e, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = pod, P = pp, Wlasne = pw, Tytul = Win.Tytul(pod), Rog = o.U.Rog(Win.Program(pod)).R } }, skala, false, null); o.PrzypieteNadOprawa(tlem);
             }   // duży program pod oknem też ma swoją ramkę
             if ((o.PlanetyWokol || o.Przeciaga || p.FilmPod != IntPtr.Zero) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
+            OprawPytanie(p, pytanie, skala);
+        }
+        internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
+        internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala)
+        {
             if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami
-        void Pilnuj() { if (Przestrzen.NakladkaTeraz) return; if (p.Biezacy != IntPtr.Zero && (p.FilmNaCalymEkranie && !wysunieta) == IsVisible) Pokaz(true); else if (IsVisible) Przestrzen.PasekPodListwe(ja); }
+        void Pilnuj() { if (Przestrzen.NakladkaTeraz) return; if (p.Biezacy != IntPtr.Zero && (p.FilmNaCalymEkranie && !wysunieta) == IsVisible) Pokaz(true); else if (IsVisible) p.PasekPodListwe(ja); }
         protected override void OnClosed(EventArgs e) { p.Tyk -= Pilnuj; foreach (var t in new[] { zegar, mysz, wiad, oddaj }) t.Stop(); okienko.IsOpen = wiadomosc.IsOpen = false; BezMeldunku(); pasek.Koniec(); oprawa.Close(); tlem.Close(); pytanie.Close(); base.OnClosed(e); }
     }
 }

@@ -51,13 +51,13 @@ namespace VelivoOrbit
             SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) { OdswiezZywe(); return; }
             if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); OdswiezZywe(); return; }
             bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d = 0; int filmy = 0; var zajete = new List<(Point p, double r)>();
-            if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (Anim && nowe) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
+            if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (Anim && nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
             var p = l.Count == 0 ? new List<Point>() : Wolne2(l.Count); if (p.Count == 0) { OdswiezZywe(); return; }   // bardzo wąskie okno: zostają na pasku i w „Otwarte”
             List<Point> Wolne2(int ile) => ikony ? Przerwy(ile, out d) : Wolne(ile, 100, 54, out d, zajete);
             for (int i = 0; i < p.Count; i++)
             {
                 if (i == p.Count - 1 && l.Count > p.Count) { var r = new Kolo(d, Kolo.TloMenu, Kolo.Linia) { Klucz = ZnakZ + "+", ToolTip = Listwa.Dymek(Tr("Pozostałe zminimalizowane")) }; r.Sam("+" + (l.Count - i), Math.Max(13, d * 0.26)); r.Click += (s, e) => Otwarte(); r.Postaw(pole, p[i]); break; }
-                var k = Satelita(l[i], d, ikony); k.Postaw(pole, p[i]); if (Anim && nowe) k.Wplyn(srodekTarczy, false, i * 30);
+                var k = Satelita(l[i], d, ikony); k.Postaw(pole, p[i]); if (Anim && nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, i * 30);
             }
             OdswiezZywe();
         }
@@ -70,7 +70,7 @@ namespace VelivoOrbit
                 k.Podglad = new Ellipse { Margin = new Thickness(1.5), Fill = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill } }; g.Children.Add(k.Podglad); foreach (var s in new[] { "KulaBrzeg", "KulaPolysk" }) { var e = new Ellipse { IsHitTestVisible = false, Opacity = s == "KulaPolysk" ? 0.55 : 1 }; Z(e, Shape.FillProperty, s); g.Children.Add(e); }
                 znak.HorizontalAlignment = HorizontalAlignment.Right; znak.VerticalAlignment = VerticalAlignment.Bottom; znak.Margin = new Thickness(0, 0, -d * 0.02, -d * 0.02);
             }
-            g.Children.Add(znak); k.Content = g; var t = Win.Tytul(x.h); System.Windows.Automation.AutomationProperties.SetName(k, t); Podlacz(k, () => IdzDo(x.h)); k.ToolTip = null;
+            g.Children.Add(znak); k.Content = g; var t = Win.Tytul(x.h); System.Windows.Automation.AutomationProperties.SetName(k, t); Podlacz(k, () => ZOrbity(k, x.h)); k.ToolTip = null;
             k.MouseEnter += (s, e) => PodpisZ(k); k.MouseLeave += (s, e) => { if (!przyOknie.Any(m => m.IsMouseOver)) PodpisZ(null); }; return k;
         }
         // nazwa pod kulą od razu po najechaniu, nad wszystkim
@@ -112,7 +112,7 @@ namespace VelivoOrbit
         // między środkiem a planetami, po bokach: na zmianę z lewej i z prawej, od środka wysokości w górę i w dół; kule tak duże, jak się da, żeby zmieściły się wszystkie
         List<Point> Wolne(int ile, double naj, double min, out double d, List<(Point p, double r)> zajete = null)
         {
-            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null).Select(k => (k.Srodek, r: k.D / 2)).ToList(); if (zajete != null) wokol.AddRange(zajete.Select(x => (x.p, x.r)));
+            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null || k == dziura).Select(k => (k.Srodek, r: k.D / 2)).ToList(); if (zajete != null) wokol.AddRange(zajete.Select(x => (x.p, x.r)));
             for (d = naj; ; d -= 4)
             {
                 l = new List<Point>(); double r = d / 2; bool byl = true;
@@ -139,6 +139,7 @@ namespace VelivoOrbit
                 var a = p[i]; var b = p[(i + 1) % p.Length]; double ka = Math.Atan2((a.Y - c.Y) / tarczaZ.Ry, (a.X - c.X) / tarczaZ.Rx), kb = Math.Atan2((b.Y - c.Y) / tarczaZ.Ry, (b.X - c.X) / tarczaZ.Rx); while (kb < ka) kb += 2 * Math.PI; double lo = ka, hi = kb; for (int q = 0; q < 20; q++) { double s = (lo + hi) / 2; var x = Na(s); if ((x - a).Length < (x - b).Length) lo = s; else hi = s; }
                 var m = Na(lo); l.Add((m, Math.Min(64, 2 * (Math.Min((m - a).Length, (m - b).Length) - tarczaZ.R - 6))));
             }
+            if (dziura?.Parent == pole) l = l.Select(x => (x.p, Math.Min(x.d, 2 * ((x.p - dziura.Srodek).Length - dziura.D / 2 - 6)))).ToList();   // satelita nie wchodzi na czarną dziurę
             Point Na(double k) => new Point(c.X + tarczaZ.Rx * Math.Cos(k), c.Y + tarczaZ.Ry * Math.Sin(k)); var ok = l.Where(x => x.d >= 34).Take(ile).ToList(); d = ok.Count == 0 ? 0 : ok.Min(x => x.d); return ok.Select(x => x.p).ToList();
         }
     }

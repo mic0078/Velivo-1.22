@@ -37,7 +37,11 @@ namespace VelivoOrbit
         internal void Kroczek(int o)
         {
             int i = NrKroku(o); if (i < 0) { Powiedz(Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma")); return; } var k = kroki[i]; krok = i; cofamKlucz = k.Klucz; cofamDo = unchecked(Environment.TickCount + 2500);
-            if (k.H != IntPtr.Zero) { IdzDo(k.H); ZanotujKrok(); return; } if (!WidacKosmos) DoKregow(); ZamknijNakladke(); szukaj.Text = ""; Dzwiek.Graj("powrot"); droga.Clear(); w = new Widok();
+            if (k.H != IntPtr.Zero)
+            {
+                // Windows czasem nie odda okna za pierwszym razem - jedno ponowienie, gdy nie wyszło ani razu
+                IdzDo(k.H); ZanotujKrok(); int nr = krok; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); if (krok == nr && kroki.Count > nr && kroki[nr] == k && cofamKlucz == k.Klucz && TerazKrok() == null && Jest(k) && !Win.Zwiniete(k.H)) { cofamDo = unchecked(Environment.TickCount + 1500); Win.Pokaz(k.H); przestrzen?.Pokaz(k.H); } }); z.Start(); return;
+            } if (!WidacKosmos) DoKregow(); ZamknijNakladke(); szukaj.Text = ""; Dzwiek.Graj("powrot"); droga.Clear(); w = new Widok();
             if (k.W.T == Typ.Kosz) OtworzKosz(null); else if (k.W.T == Typ.WTle) ProgramyWTle(); else if (k.W.T == Typ.Zarzadca) OtworzZarzadce(); else { foreach (var v in k.Droga) droga.Push(v); w = k.W; if (w.T == Typ.Folder && w.Sciezka != null) CzytajFolder(w); Rysuj(null, true); } ZanotujKrok();
         }
         // nazwa i ikona tego, dokąd prowadzi przycisk; null = nie ma dokąd

@@ -102,7 +102,7 @@ namespace VelivoOrbit
                 bool sa = grupy.Any(g => g.m == Okno.Pozostale); int miejsca = Math.Max(0, ile - grupy.Count - (sa ? 0 : 1)); var zostaje = luzem.OrderByDescending(x => x.Teraz).Take(miejsca).ToList(); var reszta = luzem.Where(x => !zostaje.Contains(x)).ToList(); luzem = luzem.Where(zostaje.Contains).ToList();
                 grupy = grupy.Where(g => g.m != Okno.Pozostale).Concat(new[] { (Okno.Pozostale, reszta.Concat(grupy.Where(g => g.m == Okno.Pozostale).SelectMany(g => g.l)).ToList()) }).ToList(); while (grupy.Count > ile && grupy.Count > 1) { var g = grupy[grupy.Count - 2]; grupy.RemoveAt(grupy.Count - 2); grupy[grupy.Count - 1].l.InsertRange(0, g.l); }
             }
-            kola.Children.Clear(); var stareK = new Dictionary<IntPtr, Kolo>(bylo); bylo.Clear();
+            wGrupie.Clear(); kola.Children.Clear(); var stareK = new Dictionary<IntPtr, Kolo>(bylo); bylo.Clear();
             foreach (var x in luzem)
             {
                 var h = x.H; var r = x.R; if (h == IntPtr.Zero)
@@ -111,13 +111,15 @@ namespace VelivoOrbit
                     kola.Children.Add(Znacz(c, x.K)); continue;
                 }
                 var prog = x.Prog; bool swieze = !stareK.TryGetValue(h, out var k);
-                if (swieze) { var uch = h; k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0) }; var n = System.IO.Path.GetFileNameWithoutExtension(prog); k.Sama(o.IkonaProgramu(prog, i => { if (i != null) k.Obraz(i); }), n, D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.IdzDo(uch); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(uch, prog); }; podglad.Podlacz(k, uch, prog); }
+                if (swieze) { var uch = h; k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0) }; var n = System.IO.Path.GetFileNameWithoutExtension(prog); k.Sama(o.IkonaProgramu(prog, i => { if (i != null) k.Obraz(i); }), n, D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(uch, k); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(uch, prog); }; podglad.Podlacz(k, uch, prog); }
                 k.BorderBrush = Kolo.Mieta; k.Tag = x.Teraz ? 3.5 : 1.2; Kreska(k, x.Teraz ? 18 : 8); bylo[h] = k; kola.Children.Add(Znacz(k, x.K)); if (swieze && o.Anim) k.Wplyn(new Point(k.Srodek.X, k.Srodek.Y + 30), false, 0);
             }
-            foreach (var (m, gl) in grupy) kola.Children.Add(Znacz(Grupa(m, gl), "g:" + m));
+            foreach (var (m, gl) in grupy) { var gk = Grupa(m, gl); foreach (var x in gl) wGrupie[x.H] = gk; kola.Children.Add(Znacz(gk, "g:" + m)); }
             Uloz(kola, Rzeczy(kola).Select(Klucz).Distinct().ToList());
             Tytuly();
         }
+        // kółko programu albo jego grupy: tam wlatuje zwijane okno
+        readonly Dictionary<IntPtr, Kolo> wGrupie = new Dictionary<IntPtr, Kolo>(); internal Kolo KoloProgramu(IntPtr h) { if (!IsVisible) return null; var k = bylo.TryGetValue(h, out var a) ? a : wGrupie.TryGetValue(h, out var b) ? b : null; return k != null && k.IsVisible && k.ActualWidth > 0 ? k : null; }
         static readonly List<string> _lewe = new List<string> { "wroc", "dalej", "kosmos", "otwarte", "programy", "historia", "szukaj" };
         internal List<WpisSterow> WszystkieWpisy { get; private set; } = new List<WpisSterow>();
         // kreska pod kulą: krótka - działa, dłuższa - jest na wierzchu, żadnej - czeka

@@ -125,14 +125,14 @@ namespace VelivoOrbit
             var li = Kolo.T(ile.ToString(), 11.5, null, Kolo.Ciemny); li.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(new Border { Child = li, MinWidth = 19, Height = 19, CornerRadius = new CornerRadius(9.5), Background = dziala ? Kolo.Mieta : Kolo.B(0xFFB5A6FF), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -5, 0), IsHitTestVisible = false });
             System.Windows.Automation.AutomationProperties.SetName(k, nazwa); k.Click += (s, e) => { podglad.Schowaj(); if (dom) o.PokazGrupe(m, l, k); else if (grupaTeraz == m) ZamknijGrupe(); else NadProgramem(m, l, k); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(() => o.UlozGrupe(m, l)); }; return k;
         }
-        // pod programem łuk jest osobnym okienkiem, które nie zabiera klawiatury; znika po wyborze albo chwilę po zjechaniu kursorem
-        System.Windows.Controls.Primitives.Popup luk; string grupaTeraz; System.Windows.Threading.DispatcherTimer lukZ;
-        void ZamknijGrupe() { lukZ?.Stop(); grupaTeraz = null; if (luk == null) return; luk.IsOpen = false; luk.Child = null; luk = null; }
+        // pod programem otwarta grupa jest osobnym okienkiem, które nie zabiera klawiatury; znika po wyborze albo chwilę po zjechaniu kursorem
+        System.Windows.Controls.Primitives.Popup grupaOkno; string grupaTeraz; System.Windows.Threading.DispatcherTimer grupaZ;
+        void ZamknijGrupe() { grupaZ?.Stop(); grupaTeraz = null; if (grupaOkno == null) return; grupaOkno.IsOpen = false; grupaOkno.Child = null; grupaOkno = null; }
         void NadProgramem(string m, List<WpisSterow> l, Kolo k)
         {
-            ZamknijGrupe(); double z = Okno.ZasiegLuku(l.Count) + 8, wys = z - 14; var pl = new Canvas { Width = 2 * z, Height = wys }; o.RysujLuk(pl, new Point(z, wys + D / 2 + 2), m, l, ZamknijGrupe, Kregi); grupaTeraz = m;
-            lukZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) }; var zeg = lukZ; zeg.Tick += Dziennik.Pewnie(() => { zeg.Stop(); if (!k.IsMouseOver && !pl.IsMouseOver) ZamknijGrupe(); }); pl.MouseEnter += (s, e) => zeg.Stop(); pl.MouseLeave += (s, e) => zeg.Start(); k.MouseLeave += (s, e) => { if (zeg == lukZ) zeg.Start(); };
-            luk = new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, PlacementTarget = k, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, HorizontalOffset = -(z - D / 2), VerticalOffset = -2, Child = pl, IsOpen = true };
+            ZamknijGrupe(); const double brzeg = 12; var s = Okno.RozmiarGrupy(l.Count, szer); double w = s.Width + 2 * brzeg, wys = s.Height + brzeg + Okno.NadSterami + (Wys - D) / 2; var pl = new Canvas { Width = w, Height = wys }; o.RysujGrupe(pl, brzeg, brzeg, s, szer, new Point(w / 2, wys + D / 2), m, l, ZamknijGrupe, Kregi); grupaTeraz = m;
+            grupaZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) }; var zeg = grupaZ; zeg.Tick += Dziennik.Pewnie(() => { zeg.Stop(); if (!k.IsMouseOver && !pl.IsMouseOver) ZamknijGrupe(); }); pl.MouseEnter += (s, e) => zeg.Stop(); pl.MouseLeave += (s, e) => zeg.Start(); k.MouseLeave += (s, e) => { if (zeg == grupaZ) zeg.Start(); };
+            grupaOkno = new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, PlacementTarget = k, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, HorizontalOffset = -(w - D) / 2, Child = pl, IsOpen = true };
         }
         void Tytuly() { foreach (var x in bylo) { System.Windows.Automation.AutomationProperties.SetName(x.Value, Win.Tytul(x.Key)); } }
     }

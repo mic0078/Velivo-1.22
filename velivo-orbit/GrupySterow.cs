@@ -60,35 +60,36 @@ namespace VelivoOrbit
             }, true, "o-dodaj", "o-listwa", "o-zamien");
         }
 
-        // ---------- łuk ----------
-        const double WpisD = 62, Pierwszy = 158, CoIle = 104;
-        internal static double ZasiegLuku(int ile) { double r = Pierwszy; while ((ile -= WRzedzie(r)) > 0 && r < Pierwszy + 2 * CoIle) r += CoIle; return r + 62; }
-        static int WRzedzie(double r) => (int)(0.66 * Math.PI * r / 92) + 1;
-        // c = środek grupy na płótnie; łuk rozwija się nad nim
-        internal void RysujLuk(Canvas pl, Point c, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie)
+        // ---------- otwarta grupa ----------
+        // kapsuła z tego samego szkła co przyciski w Sterach, równo nad nimi (właściciel 2026-12-27: „ten łuk nie pasuje do reszty”); nazwa i „Ułóż” z lewej, programy w rzędach
+        const double WpisD = 62, WpisW = 100, WpisH = 100, NazwaW = 142; internal const double NadSterami = 8;
+        static int Kolumny(int ile, double miejsce) { int naj = Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)); return Math.Min(ile, Math.Min(naj, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(ile * 2.5))))); }
+        internal static Size RozmiarGrupy(int ile, double miejsce) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * WpisH + 18); }
+        static Grid Kapsula(Size s)
         {
-            double zew = ZasiegLuku(l.Count), we = Pierwszy - 58; Point P(double r, double a) => new Point(c.X + r * Math.Cos(a), c.Y - 10 + r * Math.Sin(a)); double a0 = 1.04 * Math.PI, a1 = 1.96 * Math.PI; var g = new StreamGeometry();
-            using (var s = g.Open()) { s.BeginFigure(P(zew, a0), true, true); s.ArcTo(P(zew, a1), new Size(zew, zew), 0, false, SweepDirection.Clockwise, true, false); s.LineTo(P(we, a1), true, false); s.ArcTo(P(we, a0), new Size(we, we), 0, false, SweepDirection.Counterclockwise, true, false); } g.Freeze();
-            pl.Children.Add(new Path { Data = g, Fill = Kolo.TloDymka, Stroke = Kolo.Mieta, StrokeThickness = 1.4 }); double r1 = Pierwszy;
-            int nr = 0; while (nr < l.Count && r1 < zew)
-            {
-                int tu = Math.Min(WRzedzie(r1), l.Count - nr); for (int i = 0; i < tu; i++)
-                {
-                    var x = l[nr + i]; double a = Math.PI * (tu == 1 ? 1.5 : tu == 2 ? 1.36 + 0.28 * i : 1.17 + 0.66 * i / (tu - 1)); var p = new Point(c.X + r1 * Math.Cos(a), c.Y - 18 + r1 * Math.Sin(a)); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
-                    var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
-                    k.Click += (s, e) => { zamknij(); if (x.H != IntPtr.Zero) IdzDo(x.H); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
-                    k.Postaw(pl, p); if (Anim) k.Wplyn(new Point(c.X, c.Y - 18), false, (nr + i) * 14); if (nr + i == 0) k.Focus();
-                    var t = Kolo.T(nazwa, 13); t.MaxWidth = 92; t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 8); pl.Children.Add(t);
-                }
-                nr += tu; r1 += CoIle;
-            }
-            var na = Kolo.T(NazwaGrupy(m), 17); na.MaxWidth = 150; na.TextWrapping = TextWrapping.NoWrap; na.TextTrimming = TextTrimming.CharacterEllipsis; var ul = Przycisk(Tr("Ułóż"), 13, () => { zamknij(); wKosmosie(() => UlozGrupe(m, l)); }, false); ul.Padding = new Thickness(12, 1, 12, 3); ul.HorizontalAlignment = HorizontalAlignment.Center; ul.Margin = new Thickness(0, 4, 0, 0);
-            var sp = new StackPanel(); sp.Children.Add(na); sp.Children.Add(ul); var tab = new Border { Child = sp, CornerRadius = new CornerRadius(20), Background = Kolo.TloDymka, Padding = new Thickness(12, 4, 12, 7) }; tab.Measure(new Size(200, 90)); Canvas.SetLeft(tab, c.X - tab.DesiredSize.Width / 2); Canvas.SetTop(tab, c.Y - 34 - tab.DesiredSize.Height); pl.Children.Add(tab);
+            double r = Math.Min(s.Height / 2, 56); var g = new Grid { Width = s.Width, Height = s.Height }; Border B(double bok, double gora, double dol, string p, double k) { var b = new Border { CornerRadius = new CornerRadius(r + bok), Margin = new Thickness(-bok, gora, -bok, -dol), Opacity = k, IsHitTestVisible = false }; b.SetResourceReference(Border.BackgroundProperty, p); g.Children.Add(b); return b; }
+            B(4, 3, 9, "PigulkaCien", 0.1); B(2, 2, 6, "PigulkaCien", 0.2); B(1, 1, 3, "PigulkaCien", 0.34); B(0, 0, 0, "TloProgram", 1).IsHitTestVisible = true; B(0, 0, 0, "KulaBrzeg", 0.6); B(0, 0, 0, "KulaOdbicie", 1); B(0, 0, 0, "KulaPolysk", 0.6);
+            g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
         }
-        // w Kosmosie łuk leży na zwykłej nakładce: Esc, kontroler i kliknięcie obok działają jak w każdym menu
+        // x, y = lewy górny róg kapsuły na płótnie; skad = środek grupy, z której wypływają programy
+        internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie)
+        {
+            var kap = Kapsula(s); Canvas.SetLeft(kap, x0); Canvas.SetTop(kap, y0); pl.Children.Add(kap); int kol = Kolumny(l.Count, miejsce);
+            var na = Kolo.T(NazwaGrupy(m), 17); na.MaxWidth = NazwaW - 14; na.TextWrapping = TextWrapping.NoWrap; na.TextTrimming = TextTrimming.CharacterEllipsis; var ul = Przycisk(Tr("Ułóż"), 14, () => { zamknij(); wKosmosie(() => UlozGrupe(m, l)); }, false); ul.Height = 36; ul.HorizontalAlignment = HorizontalAlignment.Center; ul.Margin = new Thickness(0, 7, 0, 0);
+            var sp = new StackPanel { Width = NazwaW, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(20, 0, 0, 0) }; sp.Children.Add(na); sp.Children.Add(ul); kap.Children.Add(sp);
+            for (int i = 0; i < l.Count; i++)
+            {
+                var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kol - wRzedzie) * WpisW / 2 + (i % kol + 0.5) * WpisW, y0 + 9 + rz * WpisH + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
+                var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
+                k.Click += (s, e) => { zamknij(); if (x.H != IntPtr.Zero) IdzDo(x.H); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
+                k.Postaw(pl, p); if (Anim) k.Wplyn(skad, false, i * 14); if (i == 0) k.Focus();
+                var t = Kolo.T(nazwa, 13); t.MaxWidth = 92; t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 7); pl.Children.Add(t);
+            }
+        }
+        // w Kosmosie grupa leży na zwykłej nakładce: Esc, kontroler i kliknięcie obok działają jak w każdym menu
         internal void PokazGrupe(string m, List<WpisSterow> l, FrameworkElement przy)
         {
-            var c = przy.TranslatePoint(new Point(przy.ActualWidth / 2, przy.ActualHeight / 2), Ekran); Dzwiek.Graj("menu"); Nakladka(); double z = ZasiegLuku(l.Count) + 8; c.X = Math.Max(z, Math.Min(Ekran.ActualWidth - z, c.X)); RysujLuk(nakladka, c, m, l, ZamknijNakladke, a => a());
+            var c = przy.TranslatePoint(new Point(przy.ActualWidth / 2, przy.ActualHeight / 2), Ekran); double W = Ekran.ActualWidth, gora = dolny.TranslatePoint(new Point(), Ekran).Y; var s = RozmiarGrupy(l.Count, W); Dzwiek.Graj("menu"); Nakladka(); RysujGrupe(nakladka, Math.Max(12, Math.Min(W - s.Width - 12, c.X - s.Width / 2)), Math.Max(8, gora - NadSterami - s.Height), s, W, c, m, l, ZamknijNakladke, a => a());
         }
         internal bool UkladaTeraz => uklada;
         internal void ZwyklaKolejnosc() { U.KolejSterow.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Rysuj(null, false); Powiedz(Tr("Stery mają znowu zwykłą kolejność")); }

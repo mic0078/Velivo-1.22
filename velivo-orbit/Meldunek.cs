@@ -18,9 +18,10 @@ namespace VelivoOrbit
     sealed class Meldunek : Grid
     {
         internal const double Szer = 600, Wys = 104; internal readonly string Tytul, Opis; readonly TranslateTransform t = new TranslateTransform(); readonly DispatcherTimer z = new DispatcherTimer(); readonly Action koniec; readonly bool ruch; bool odjezdza; readonly double sekund; internal readonly Button Guzik;
-        internal Meldunek(Meldunki r, string tytul, string opis, string guzik, Action a, bool ruch, Action koniec)
+        internal readonly string Klucz;
+        internal Meldunek(Meldunki r, string tytul, string opis, string guzik, Action a, bool ruch, Action koniec, ImageSource obraz = null, string klucz = null)
         {
-            Tytul = tytul; Opis = opis; this.koniec = koniec; this.ruch = ruch; Width = Szer; Height = Wys; RenderTransform = t; bool j = Kolo.Jasny; uint barwa = r == Meldunki.Blad ? 0xFFFF6B81 : r == Meldunki.Kosz ? 0xFFB5A6FF : r == Meldunki.Nowe ? 0xFFFFD36B : 0xFF5FE3C0; var b = PanelWindows.Barwa(barwa); sekund = r == Meldunki.Blad ? 0 : 8;
+            Tytul = tytul; Opis = opis; Klucz = klucz; this.koniec = koniec; this.ruch = ruch; Width = Szer; Height = Wys; RenderTransform = t; bool j = Kolo.Jasny; uint barwa = r == Meldunki.Blad ? 0xFFFF6B81 : r == Meldunki.Kosz ? 0xFFB5A6FF : r == Meldunki.Nowe ? 0xFFFFD36B : 0xFF5FE3C0; var b = PanelWindows.Barwa(barwa); sekund = r == Meldunki.Blad ? 0 : 8;
             Color K(byte al, uint c) => Color.FromArgb(al, (byte)(c >> 16), (byte)(c >> 8), (byte)c); var kb = K(255, barwa); var tlo = new LinearGradientBrush(K(250, j ? 0xFFFFFFu : 0x0E1028u), K(250, j ? 0xE6DEFBu : 0x26285Cu), 90); tlo.Freeze();
             // kadłub: górna krawędź prosta, dolna łagodnie wygięta, ze światłem jak burty kokpitu
             const double W = Szer, H = Wys, s = 54, d = H - 5; StreamGeometry Ksz(bool pelny) { var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(2, 2), pelny, pelny); c.BezierTo(new Point(6, d * 0.62), new Point(s * 0.55, d), new Point(s * 1.7, d), true, true); c.LineTo(new Point(W - s * 1.7, d), true, false); c.BezierTo(new Point(W - s * 0.55, d), new Point(W - 6, d * 0.62), new Point(W - 2, 2), true, true); } g.Freeze(); return g; }
@@ -31,7 +32,8 @@ namespace VelivoOrbit
             // przyrząd: kula, pierścień i znak
             var zn = new Canvas { Width = 66, Height = 66, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(40, 14, 0, 0) }; System.Windows.Shapes.Shape Kr(double sr, Brush f, Brush o, double g) { var e = new System.Windows.Shapes.Ellipse { Width = sr, Height = sr, Fill = f, Stroke = o, StrokeThickness = g }; Canvas.SetLeft(e, 33 - sr / 2); Canvas.SetTop(e, 33 - sr / 2); zn.Children.Add(e); return e; }
             Kr(66, Kolo.Kula(), Kolo.Linia, 1); Kr(56, null, Kolo.Tor, 3.5); var pi = (System.Windows.Shapes.Ellipse)Kr(56, null, b, 3.5); double ob = Math.PI * 52.5 / 3.5; pi.StrokeDashArray = new DoubleCollection { ob, ob }; pi.RenderTransformOrigin = new Point(0.5, 0.5); pi.RenderTransform = new RotateTransform(-90);
-            if (r == Meldunki.Kosz) { var ik = new Image { Source = ObrazDziury.Ikona(true), Width = 44, Height = 44 }; Canvas.SetLeft(ik, 11); Canvas.SetTop(ik, 11); zn.Children.Add(ik); }
+            if (obraz != null) { var ik = new Image { Source = obraz, Width = 34, Height = 34 }; Canvas.SetLeft(ik, 16); Canvas.SetTop(ik, 16); zn.Children.Add(ik); }
+            else if (r == Meldunki.Kosz) { var ik = new Image { Source = ObrazDziury.Ikona(true), Width = 44, Height = 44 }; Canvas.SetLeft(ik, 11); Canvas.SetTop(ik, 11); zn.Children.Add(ik); }
             else { var pt = new System.Windows.Shapes.Path { Data = Geometry.Parse(r == Meldunki.Blad ? "M25,25 L41,41 M41,25 L25,41" : r == Meldunki.Nowe ? "M33,23 V43 M23,33 H43" : "M22,34 L30,42 L45,25"), Stroke = b, StrokeThickness = 4.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }; zn.Children.Add(pt); if (ruch) { pt.StrokeDashArray = new DoubleCollection { 9, 9 }; pt.StrokeDashOffset = 9; pt.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, new DoubleAnimation(9, 0, TimeSpan.FromMilliseconds(420)) { BeginTime = TimeSpan.FromSeconds(0.95), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }); } }
             if (ruch) pi.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, new DoubleAnimation(ob, 0, TimeSpan.FromMilliseconds(750)) { BeginTime = TimeSpan.FromSeconds(0.25), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } }); Children.Add(zn);
 
@@ -55,20 +57,22 @@ namespace VelivoOrbit
 
     sealed partial class Okno
     {
-        readonly Queue<(Meldunki r, string t, string o, string g, Action a)> meldunki = new Queue<(Meldunki, string, string, string, Action)>(); Meldunek meldunek; DispatcherTimer meldunekZ;
+        readonly Queue<(Meldunki r, string t, string o, string g, Action a, ImageSource i, string k)> meldunki = new Queue<(Meldunki, string, string, string, Action, ImageSource, string)>(); Meldunek meldunek; DispatcherTimer meldunekZ;
         // po kolei, jeden naraz; gdy ani Orbita, ani jego listwy nie widać (gra, zwinięty), czeka
-        internal void Melduj(Meldunki r, string tytul, string opis, string guzik = null, Action a = null)
+        internal void Melduj(Meldunki r, string tytul, string opis, string guzik = null, Action a = null, ImageSource obraz = null, string klucz = null)
         {
-            while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; PokazMeldunek();
+            while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a, obraz, klucz)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; PokazMeldunek();
         }
         void PokazMeldunek()
         {
             if (meldunek != null || meldunki.Count == 0 || zamyka) return; bool tu = WidacKosmos, tam = !tu && listwa?.IsVisible == true && !Przestrzen.CudzyPelnyEkran();
             if (!tu && !tam) { if (meldunekZ == null) { meldunekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; meldunekZ.Tick += Dziennik.Pewnie(PokazMeldunek); } meldunekZ.Start(); return; }
             meldunekZ?.Stop(); var x = meldunki.Dequeue(); var g = (Grid)Content; Action a = x.a == null ? (Action)null : () => { if (!WidacKosmos) DoKregow(); x.a(); }; if (x.r == Meldunki.Blad) Dzwiek.Graj("menu"); else Dzwiek.Graj("wiecej", 4);
-            Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, Anim && !U.RuchStoi, () => { if (tu) g.Children.Remove(m); else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); });
+            Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, Anim && !U.RuchStoi, () => { if (tu) g.Children.Remove(m); else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); }, x.i, x.k);
             if (tu) { m.HorizontalAlignment = HorizontalAlignment.Center; m.VerticalAlignment = VerticalAlignment.Top; m.Margin = new Thickness(0, 56, 0, 0); Grid.SetRowSpan(m, 3); g.Children.Add(m); } else listwa.Pokaz(m);
         }
+        // kłopot minął, zanim ktoś zamknął meldunek albo zanim w ogóle się pokazał
+        void BezMeldunku(string klucz) { var l = meldunki.Where(x => x.k != klucz).ToList(); meldunki.Clear(); foreach (var x in l) meldunki.Enqueue(x); if (meldunek?.Klucz == klucz) meldunek.Zamknij(); }
         // wielkość i czas słowami: „8,2 GB · 1 min 12 s”
         static string IleICzas(Kopiowanie k) { var c = k.Czas.Elapsed; return KoszWindows.Rozmiar(k.Zrobione) + " · " + (c.TotalSeconds < 60 ? Math.Max(1, (int)Math.Round(c.TotalSeconds)) + " s" : (int)c.TotalMinutes + " min " + c.Seconds + " s"); }
         void PokazWZarzadcy(string folder, string rzecz) { if (w.T == Typ.Zarzadca) { var s = new[] { zP, zL }.FirstOrDefault(q => string.Equals(q.Folder, folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { s.Zazn.Clear(); s.Zazn.Add(rzecz); Tu(s); Zaznaczono(s); return; } } OtworzZarzadce(folder, rzecz); }

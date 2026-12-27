@@ -65,7 +65,7 @@ namespace VelivoOrbit
         internal static bool Stary(double godzin) => Lista?.fakty == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > godzin;
 
         // z zegara okna; tylko porównanie czasu, dopóki nie pora
-        internal static void Sprawdz() { if (DateTime.Now < nastepne) return; nastepne = DateTime.Now.AddHours(1); Pobierz(1, null); }
+        internal static void Sprawdz() { if (DateTime.Now < nastepne) return; nastepne = DateTime.Now.AddHours(1); bool bylo = Lista == null || File.Exists(Plik(Na(DateTime.Today))); Pobierz(1, ok => { if (ok && !bylo) Swieze?.Invoke(Na(DateTime.Today)); }); }
         // ile dni wstecz (0 = tylko świeża lista); potem(true) = wszystko jest na dysku. Wraca w innym wątku
         internal static void Pobierz(int dni, Action<bool> potem)
         {
@@ -87,6 +87,7 @@ namespace VelivoOrbit
         {
             foreach (var a in Adresy) { var b = Sciagnij(a, NajSpis); if (b == null) continue; var s = Odczytaj(Encoding.UTF8.GetString(b)); if (s == null) continue; Zapisz(PlikSpisu, b); lock (_kl) { spis = s; czytany = true; } return; }
         }
+        internal static Action<Wpis> Swieze;
         static bool PobierzZdjecie(Wpis w, string p)
         {
             if (File.Exists(p)) return true; var b = Sciagnij(w.adres, NajZdjecie); if (b == null) return false;

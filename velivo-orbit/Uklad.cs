@@ -52,6 +52,9 @@ namespace VelivoOrbit
         public string DobraneDla { get; set; } = "";   // komputer, dla którego Orbit już zaproponował ustawienia; * = nie pytaj
         public bool Ciekawostki { get; set; } = true;   // w dymku planety, czarnej dziury i na brzegu Słońca
         public int Filmy { get; set; }   // filmy w kulach: 0 płynne, 1 - 15 klatek na sekundę, 2 bez ruchu
+        public int Powiadomienia { get; set; }   // nowe powiadomienia programów pokazuje: 0 Orbit, 1 Windows
+        public bool NiePrzeszkadzaj { get; set; }   // powiadomienia programów tylko na liście pod dzwonkiem
+        public bool Ostrzezenia { get; set; } = true;   // mało miejsca, bateria, internet, zawieszony program, podłączony dysk
         public bool Nowosci { get; set; } = true;   // „Zdjęcie dnia” i nowości o planetach z internetu
         public bool NazwyPlanet { get; set; } = true;   // nazwa grafiki po łuku pod planetą
         public bool ObrazkiRealne { get; set; }   // obrazki na planetach: false rysunkowe, true realistyczne

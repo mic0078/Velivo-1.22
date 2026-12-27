@@ -951,6 +951,7 @@ namespace Velivo
             { "Nie udało się zrobić skrótu", "The shortcut could not be made" },
             { "Już jest: ", "Already on: " },
             { "Dodaj na planetę", "Add to a planet" },
+            { "Nowy program: ", "New program: " }, { "Nowe programy: ", "New programs: " }, { "Leży na planecie ", "It is on the planet " }, { "Gdzie go położyć?", "Where should it go?" }, { "Zostaw w Programach", "Leave in Programs" }, { "Wszystkie są na planecie Programy", "They are all on the Programs planet" },
             { "Usuń skrót", "Remove the shortcut" },
             { "Skrót usunięty. Oryginał został na dysku.", "Shortcut removed. The original is still on the disk." },
             { "Może teraz", "Maybe now" },

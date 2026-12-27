@@ -27,7 +27,7 @@ namespace VelivoOrbit
         readonly TextBlock stan = Kolo.T("", 15, FontWeights.Normal, Kolo.Szary), dymekT = Kolo.T("", 16); readonly Border dymek; readonly TextBox szukaj; readonly StackPanel wyniki = new StackPanel(); readonly Border wynikiR;
         readonly Dictionary<string, Point> gdzie = new Dictionary<string, Point>();
         Dictionary<string, List<IntPtr>> dziala = new Dictionary<string, List<IntPtr>>(StringComparer.OrdinalIgnoreCase);
-        readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }, dymekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) }, zmiana = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+        readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }, dymekZ = new DispatcherTimer(), zmiana = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
         readonly List<FileSystemWatcher> nasluch = new List<FileSystemWatcher>(); TextBlock godzina; Border tarczaSrodka; Canvas kulaSrodka; double srSrodka; IInputElement przedNakladka;
 
         readonly TextBlock podpis;
@@ -190,7 +190,9 @@ namespace VelivoOrbit
                 // przy starcie od razu to, co było ostatnio; prawdziwy odczyt zaraz potem
                 if (start && ZPamieci) { var p = Pamiec.Wczytaj(out var tekst); if (p != null) { znane = tekst; Dispatcher.BeginInvoke(new Action(() => Przyjmij(p, new string[0]))); } }
                 List<Rzecz> l; string[] bl; try { lock (cz) { cz.Wlasne = wlasne; cz.Bledy.Clear(); l = cz.Czytaj(); bl = cz.Bledy.ToArray(); } } catch (Exception ex) { Dziennik.Blad(ex, "odczyt"); l = Wszystko; bl = new[] { Tr("pulpit") }; }
+                var noweP = bl.Length == 0 ? ZnaneProgramy.Nowe(l, wlasne.Select(x => x.Key).ToList()) : new List<string>();
                 var nowy = Pamiec.Zapis(l); if (nowy != znane || bl.Length > 0) { znane = nowy; Dispatcher.BeginInvoke(new Action(() => Przyjmij(l, bl))); if (bl.Length == 0) Pamiec.Zachowaj(nowy); }
+                if (noweP.Count > 0) Dispatcher.BeginInvoke(new Action(() => NoweProgramy(noweP)));
                 // dyski osobno i na końcu: uśpiony budzi się kilka sekund, a kręgi mają być od razu
                 try { var dy = Czytnik.Dyski(); Dispatcher.BeginInvoke(new Action(() => dyski = dy)); } catch (Exception ex) { Dziennik.Blad(ex, "dyski"); } if (start) Pamiec.Porzadek();
             }) { IsBackground = true, Name = "Velivo-odczyt" }; t.SetApartmentState(ApartmentState.STA); t.Start();
@@ -625,7 +627,7 @@ namespace VelivoOrbit
             l.Add((Tr("Nowa planeta"), NowyKrag)); Krag(p, U.Nazwa(m), l);
         }
         void Przejdz(Point p) { var l = U.Kregi(Wszystko).Where(m => w.T != Typ.Miejsce || m != w.Id).Select(m => (U.Nazwa(m), (Action)(() => OtworzMiejsce(m)))).ToList(); if (w.T != Typ.Srodek) l.Insert(0, (Tr("Początek"), DoSrodka)); if (w.T == Typ.Srodek) l.Insert(0, (Tr("Dodaj"), Dodaj)); else if (w.T == Typ.Miejsce && w.Id != "programy") { var tu = w.Id; l.Insert(0, (Tr("Dodaj tutaj"), () => DodajDo(tu))); } l.Add((Tr("Nowy księżyc"), () => NoweKolko(null))); if (GdzieFolder() is string gf) { l.Add((Tr("Nowy folder"), NowyFolder)); if (WSchowku()) l.Insert(0, (Tr("Wklej"), () => Wklej(gf))); } l.Add((Tr("Zarządca plików"), () => OtworzZarzadce(w.T == Typ.Folder ? w.Sciezka : null))); Krag(p, Tr("Dokąd lecimy?"), l); }
-        void ZmienKrag(Rzecz r) { var zn = Znana(r); var tu = zn == null || U.Usuniete.Contains(zn.Id) ? null : U.Miejsce(zn); var l = U.Kregi(Wszystko).Where(m => m != "programy" && m != "dyski" && m != tu).Select(m => (U.Nazwa(m), (Action)(() => Przenies(r, m)))).ToList(); l.Add((Tr("Nowa planeta"), () => Wpisz(Tr("Nazwa planety"), "", n => Przenies(r, U.Nowy(n))))); Krag(Srodek(), JuzJest(Tr("Gdzie ma mieszkać?"), U.Kregi(Wszystko).Where(m => m == tu).Select(U.Nazwa)), l); }
+        void ZmienKrag(Rzecz r, string nowy = null) { var zn = Znana(r); var tu = zn == null || U.Usuniete.Contains(zn.Id) ? null : U.Miejsce(zn); var kr = U.Kregi(Wszystko); if (nowy != null) kr = kr.Union(new[] { "muzyka", "gry", "kino", "praca", "rozmowy", "internet", "komputer" }.Where(m => !U.Ukryte.Contains(m))).ToList(); var l = kr.Where(m => m != "programy" && m != "dyski" && m != tu).Select(m => (U.Nazwa(m), (Action)(() => Przenies(r, m)))).ToList(); if (nowy != null) l.Add((Tr("Zostaw w Programach"), () => { })); l.Add((Tr("Nowa planeta"), () => Wpisz(Tr("Nazwa planety"), "", n => Przenies(r, U.Nowy(n))))); Krag(Srodek(), nowy ?? JuzJest(Tr("Gdzie ma mieszkać?"), U.Kregi(Wszystko).Where(m => m == tu).Select(U.Nazwa)), l); }
         void Przywroc(Rzecz r) { U.Usuniete.Remove(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Krotka(r.Nazwa) + Tr(" jest teraz tutaj: ") + U.Nazwa(U.Miejsce(r))); }
         internal void Przenies(Rzecz r, string m) { r = Skrot(r); if (r == null) return; U.Usuniete.Remove(r.Id); if (m == "skroty") { if (!U.WSkrotach(r)) U.Skroty.Add(r.Id); } else if (Uklad.Kolko(m)) U.DoKolka(r, m); else U.Miejsca[r.Id] = m; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Krotka(r.Nazwa) + Tr(" jest teraz tutaj: ") + U.Nazwa(m)); }
         List<Rzecz> naSrodku = new List<Rzecz>();   // to, co teraz widać w środku, w kolejności miejsc
@@ -712,7 +714,7 @@ namespace VelivoOrbit
         }
         // schowek bywa chwilę zajęty przez inny program - kilka prób bez zatrzymywania okna
         void Skopiuj(string t, int proba = 0) { try { Clipboard.SetDataObject(t, true); Powiedz(Tr("Skopiowane: ") + t); } catch (System.Runtime.InteropServices.ExternalException ex) { if (proba > 8) { Dziennik.Blad(ex, "schowek"); Powiedz(Tr("Nie udało się skopiować. Spróbuj jeszcze raz.")); return; } var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) }; z.Tick += (s, e) => { z.Stop(); Skopiuj(t, proba + 1); }; z.Start(); } }
-        internal void Powiedz(string t) { listwa?.Powiedz(t); dymekT.Text = t; dymek.Visibility = Visibility.Visible; dymekZ.Stop(); dymekZ.Start(); }
+        internal void Powiedz(string t, double sekund = 3.5) { dymekZ.Interval = TimeSpan.FromSeconds(sekund); listwa?.Powiedz(t); dymekT.Text = t; dymek.Visibility = Visibility.Visible; dymekZ.Stop(); dymekZ.Start(); }
 
         // ---------- szukanie: niepasujące przygasa ----------
         void Przygas() { var q = szukaj.Text.Trim(); foreach (var k in pole.Children.OfType<Kolo>()) k.Przygas(q != "" && !(k.R != null ? Ma(k.R.Nazwa, q) : ToPulpit(k.Miejsce) ? true : k.Miejsce != null ? Ma(U.Nazwa(k.Miejsce), q) || Wszystko.Any(r => (k.Miejsce == "skroty" ? U.WSkrotach(r) : U.Lezy(r, k.Miejsce)) && Ma(r.Nazwa, q)) : true)); }

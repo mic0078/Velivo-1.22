@@ -68,10 +68,10 @@ namespace VelivoOrbit
         }
 
         // skąd wziąć własny dźwięk albo tło: foldery, które zna każdy, i dyski
-        internal static List<Rzecz> SkadWziac(bool obrazy)
+        internal static List<Rzecz> SkadWziac(bool obrazy, bool filmy = false)
         {
-            var l = new List<Rzecz>(); foreach (var (n, f) in new[] { obrazy ? ("Zdjęcia", F(Environment.SpecialFolder.MyPictures)) : ("Muzyka", F(Environment.SpecialFolder.MyMusic)), ("Pulpit", F(Environment.SpecialFolder.DesktopDirectory)), ("Pobrane", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads")), ("Dokumenty", F(Environment.SpecialFolder.MyDocuments)) })
-                if (Directory.Exists(f)) l.Add(new Rzecz { Id = "skad:" + n, Nazwa = Tr(n), Otworz = f, Folder = true, Dom = "pliki" });
+            var l = new List<Rzecz>(); foreach (var (n, f) in new[] { obrazy ? ("Zdjęcia", F(Environment.SpecialFolder.MyPictures)) : ("Muzyka", F(Environment.SpecialFolder.MyMusic)), ("Filmy", F(Environment.SpecialFolder.MyVideos)), ("Pulpit", F(Environment.SpecialFolder.DesktopDirectory)), ("Pobrane", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads")), ("Dokumenty", F(Environment.SpecialFolder.MyDocuments)) })
+                if (Directory.Exists(f) && (n != "Filmy" || filmy)) l.Add(new Rzecz { Id = "skad:" + n, Nazwa = Tr(n), Otworz = f, Folder = true, Dom = "pliki" });
             return l.Concat(Dyski()).ToList();
         }
 

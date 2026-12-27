@@ -54,7 +54,7 @@ namespace VelivoOrbit
                     if (U.RuchDuzych == OddechSwiatla) { double d = k.D * 1.1; r.Swiatlo = new Ellipse { Width = d, Height = d, Stroke = _swiatla[(nr - 1) % 3], StrokeThickness = k.D * 0.055, Opacity = 0, IsHitTestVisible = false, Tag = _ozdoba }; Canvas.SetLeft(r.Swiatlo, k.Srodek.X - d / 2); Canvas.SetTop(r.Swiatlo, k.Srodek.Y - d / 2); Panel.SetZIndex(r.Swiatlo, -1); pole.Children.Add(r.Swiatlo); } ruszane.Add(r);
                 }
             }
-            if (ruchZ == null) { ruchZ = new Takt(Klatka, KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza || U.Dziura > 0) { Rusz(0); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
+            if (ruchZ == null) { ruchZ = new Takt(Klatka, KrokRuchu); ruchCzas.Start(); } ruchPoprz = ruchCzas.Elapsed.TotalSeconds; if (male.Count + ruszane.Count + swiatla.Count > 0 || TloRusza || U.Dziura > 0) { Rusz(0); film?.Graj(!U.RuchStoi && WidacKosmos); if (U.RuchStoi) ruchZ.Stop(); else ruchZ.Start(); } else ruchZ.Stop();
         }
         double H1() => Math.Min(pole.ActualHeight, pole.ActualWidth); static readonly object _ozdoba = new object();
         static readonly Brush[] _swiatla = new[] { 0xFF5FE3C0u, 0xFFB5A6FFu, 0xFFFFD36Bu }.Select(k => { var b = new SolidColorBrush(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k)); b.Freeze(); return (Brush)b; }).ToArray();
@@ -83,7 +83,7 @@ namespace VelivoOrbit
         bool WspolnyTakt => ruchZ != null && ruchZ.IsEnabled && MozeRuszac;
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchZ.Co = OdstepKlatek; ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Co = 400; return; } ruchZ.Co = OdstepKlatek; Rusz(dt); KokpitZRuchem();
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; film?.Graj(WidacKosmos && !TloStoi); if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchZ.Co = OdstepKlatek; ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Co = 400; return; } ruchZ.Co = OdstepKlatek; Rusz(dt); KokpitZRuchem();
         }
         void Rusz(double dt)
         {

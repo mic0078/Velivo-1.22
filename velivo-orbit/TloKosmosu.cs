@@ -9,14 +9,14 @@ namespace VelivoOrbit
     // W pamięci jest tylko wybrane, w szerokości ekranu. Jasny wygląd ma własne, jasne wersje obrazów (właściciel 2026-12-24: „tła są praktycznie niewidoczne w trybie jasnym”); mgła leży już tylko na obrazie użytkownika
     static class TloKosmosu
     {
-        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne tło", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami", "Zaćmienie", "Kometa", "Błękitna planeta", "Zaćmienie nad pierścieniami", "Złota eksplozja", "Obcy świat", "Prawdziwy kosmos" };
-        internal static readonly int[] Kolej = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, Wlasne };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym tłem; na ekranie jest ono ostatnie
+        internal const int Czas = 6, Wlasne = 7; internal static readonly string[] Nazwy = { "Barwy Velivo", "Droga Mleczna", "Mgławica", "Spokojne gwiazdy", "Galaktyka", "Zorza nad planetą", "Czasoprzestrzeń", "Własne zdjęcie albo film", "Gromada gwiazd", "Mgławica Oriona", "Planeta z pierścieniami", "Zaćmienie", "Kometa", "Błękitna planeta", "Zaćmienie nad pierścieniami", "Złota eksplozja", "Obcy świat", "Prawdziwy kosmos", "Żywa mgławica" };
+        internal static readonly int[] Kolej = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, Wlasne };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym tłem; na ekranie jest ono ostatnie
         internal static int Wybrane; static BitmapSource obraz; static int obrazDla; static bool obrazJasny;
         static BitmapImage Obraz(int i, int szer, bool jasny) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = new Uri("pack://application:,,,/VelivoOrbit;component/tla/" + i + (jasny ? "j.jpg" : ".jpg")); b.DecodePixelWidth = szer; b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
-        // obraz użytkownika; false = nie da się go otworzyć i zostaje to, co było
+        // obraz użytkownika albo klatka jego filmu; false = nie da się go otworzyć i zostaje to, co było
         internal static bool Wczytaj(string p)
         {
-            try { var o = (BitmapSource)Okno.Zdjecie(p, (int)Math.Min(3840, SystemParameters.PrimaryScreenWidth * 1.5)); if (o.PixelWidth < 16 || o.PixelHeight < 16) return false; obraz = o; obrazDla = Wlasne; gotowy = null; _male[Wlasne] = null; return true; }
+            try { if (FilmTla.ToFilm(p)) { if (!System.IO.File.Exists(p)) return false; p = FilmTla.Klatka; } var o = (BitmapSource)Okno.Zdjecie(p, (int)Math.Min(3840, SystemParameters.PrimaryScreenWidth * 1.5)); if (o.PixelWidth < 16 || o.PixelHeight < 16) return false; obraz = o; obrazDla = Wlasne; gotowy = null; _male[Wlasne] = null; return true; }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is InvalidOperationException || ex is ArgumentException || ex is System.Runtime.InteropServices.COMException || ex is OverflowException) { Dziennik.Blad(ex, "własne tło"); return false; }
         }
         // przy starcie: brak pliku (odłączony dysk) = barwy Velivo; ustawienie zostaje i obraz wraca przy następnym uruchomieniu

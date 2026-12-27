@@ -18,7 +18,7 @@ namespace VelivoOrbit
     sealed partial class Okno : Window
     {
         enum Typ { Srodek, Miejsce, Folder, Dostosuj, Ustawienia, Temat, Dzwieki, Reka, Problem, Dodaj, Otwarte, Usuniete, WTle, Kosz, Pulpit, Zarzadca }
-        sealed class Widok { internal Typ T; internal string Id = "", Tytul = "", Sciezka; internal int Obrot; internal List<Rzecz> Tresc; internal string Blad; internal Action<Rzecz> Wybor; internal bool Kazdy, Cel, Muzyka, Zdjecia; internal string Filtr = "", Lit, Tak; }   // Wybor - folder otwarty po to, żeby wskazać plik dźwięku albo obraz
+        sealed class Widok { internal Typ T; internal string Id = "", Tytul = "", Sciezka; internal int Obrot; internal List<Rzecz> Tresc; internal string Blad; internal Action<Rzecz> Wybor; internal bool Kazdy, Cel, Muzyka, Zdjecia, Filmy; internal string Filtr = "", Lit, Tak; }   // Wybor - folder otwarty po to, żeby wskazać plik dźwięku albo obraz
 
         internal readonly Uklad U; readonly Czytnik cz; internal List<Rzecz> Wszystko = new List<Rzecz>();
         readonly Stack<Widok> droga = new Stack<Widok>(); Widok w = new Widok(); int obrotSrodka; bool czyta = true;
@@ -271,9 +271,9 @@ namespace VelivoOrbit
         {
             var t = new Thread(() =>
             {
-                List<Rzecz> l = null; string b = null; try { l = n.Sciezka == null ? n.Wybor != null ? Czytnik.SkadWziac(n.Zdjecia) : Czytnik.Dyski() : new Czytnik().Folder(n.Sciezka); }
+                List<Rzecz> l = null; string b = null; try { l = n.Sciezka == null ? n.Wybor != null ? Czytnik.SkadWziac(n.Zdjecia, n.Filmy) : Czytnik.Dyski() : new Czytnik().Folder(n.Sciezka); }
                 catch (UnauthorizedAccessException) { b = Tr("Brak dostępu do tego folderu"); } catch (DirectoryNotFoundException) { b = Tr("Tego folderu już nie ma"); } catch (IOException) { b = Tr("Dysk niedostępny"); } catch (Exception ex) { Dziennik.Blad(ex, n.Sciezka); b = Tr("Nie udało się otworzyć tego folderu"); }
-                if (l != null && n.Wybor != null && !n.Kazdy) { l = l.Where(r => r.Folder || ToDzwiek(n, r)).ToList(); if (l.Count == 0) b = Tr(n.Zdjecia ? "Nie ma tu zdjęć" : n.Muzyka ? "Nie ma tu dźwięków" : "Nie ma tu dźwięków WAV"); }
+                if (l != null && n.Wybor != null && !n.Kazdy) { l = l.Where(r => r.Folder || ToDzwiek(n, r)).ToList(); if (l.Count == 0) b = Tr(n.Filmy ? "Nie ma tu zdjęć ani filmów" : n.Zdjecia ? "Nie ma tu zdjęć" : n.Muzyka ? "Nie ma tu dźwięków" : "Nie ma tu dźwięków WAV"); }
                 Dispatcher.BeginInvoke(new Action(() => { n.Tresc = l ?? new List<Rzecz>(); n.Blad = b; if (n.Sciezka == null && n.Wybor == null && l != null) dyski = l; if (w == n) Rysuj(null, true); }));
             }) { IsBackground = true, Name = "Velivo-folder" }; t.SetApartmentState(ApartmentState.STA); t.Start();
         }
@@ -473,7 +473,7 @@ namespace VelivoOrbit
         };
             u.InsertRange(u.FindIndex(x => x.G == "okna"), PunktyKokpitu().Concat(PunktyMuzyki()));
             if (U.RuchDuzych == PowolnaOrbita) u.Insert(u.FindIndex(x => x.T.StartsWith(Tr("Ruch planet: "), StringComparison.Ordinal)) + 1, new Punkt { Obraz = Kolo.Rysunek("u-szybciej"), G = "planety", T = Tr("Tempo planet: ") + Tr(Tempa[U.Tempo]), A = p => { U.Tempo = (U.Tempo + 1) % 3; Zapisz(); Rysuj(null, false); } });
-            if (U.Tlo > 0) u.Insert(u.FindIndex(x => x.G == "tlo") + 1, new Punkt { Obraz = Kolo.Rysunek(U.RuchTla == 0 ? "r-0" : "r-3"), G = "tlo", T = Tr("Ruch tła: ") + Tr(RuchyTla[U.RuchTla]), A = p => Wybierz(Tr("Jak ma się ruszać tło?"), U.RuchTla, RuchyTla.Select((n, i) => (Tr(n), (Action)(() => { U.RuchTla = i; Zapisz(); UstawTlo(); Rysuj(null, false); if (i > 0 && !Anim) Powiedz(Tr("Najpierw włącz animacje")); }))).ToList(), "r-0", "r-3", "r-2", "o-zamien") });
+            if (U.Tlo > 0) u.Insert(u.FindIndex(x => x.G == "tlo") + 1, new Punkt { Obraz = Kolo.Rysunek(U.RuchTla == 0 ? "r-0" : "r-3"), G = "tlo", T = Tr("Ruch tła: ") + Tr(RuchTegoTla[RuchTlaNr]), A = p => WybierzRuchTla() });
             return u;
         }
         List<Punkt> PunktyMiejsca()
@@ -516,7 +516,7 @@ namespace VelivoOrbit
         // ---------- podkład w pętli ----------
         static readonly string[] _podklady = { "o-cisza", "e-zorza", "u-przestrzen", "e-pyl", "a-samotne", "a-akordy", "a-synth", "muzyka", "a-niewazkosc", "a-chor", "a-swiatlo", "a-zacmienie", "a-kometa", "a-wschod" };
         static readonly int[] _muzyka = new[] { Podklad.Bez }.Concat(Podklad.Nasze).Concat(new[] { Podklad.Wlasny }).ToArray();   // kolejność na ekranie
-        static bool ToDzwiek(Widok v, Rzecz r) => v.Zdjecia ? JakiPlik(r) == Rodzaj.Zdjecie : v.Muzyka ? Podklad.Rozszerzenia.Any(x => r.Otworz.EndsWith(x, StringComparison.OrdinalIgnoreCase)) : r.Otworz.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
+        static bool ToDzwiek(Widok v, Rzecz r) => v.Zdjecia ? JakiPlik(r) == Rodzaj.Zdjecie || v.Filmy && FilmTla.ToFilm(r.Otworz) : v.Muzyka ? Podklad.Rozszerzenia.Any(x => r.Otworz.EndsWith(x, StringComparison.OrdinalIgnoreCase)) : r.Otworz.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
         void PrzelaczTon() { if (!U.TonGra || !U.TonStoi) U.TonGra = !U.TonGra; U.TonStoi = false; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(!U.TonGra ? Tr("Ton do relaksu wyłączony") : Tr("Ton do relaksu: ") + Tr(Podklad.Tony[U.TonTla]) + (U.TonTla >= Podklad.Binauralne ? "\n" + Tr("Ten ton działa tylko w słuchawkach") : "")); }
         void WlaczPodklad() { Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Podklad.Zmieniono = nr => Dispatcher.BeginInvoke(new Action(() => OcenMuzyke(nr, 0.3))); bool ton = U.TonGra && !U.TonStoi, sam = U.PodkladStoi && ton; Podklad.Zatrzymany(U.PodkladStoi && !sam); Podklad.UstawTon(ton ? U.TonTla : 0, U.TonGlos); Podklad.Ustaw(sam ? Podklad.Bez : U.Podklad, U.PodkladPlik, U.PodkladGlos, U.PodkladLosowo, p => Dispatcher.BeginInvoke(new Action(() => { U.Podklad = Podklad.Bez; Zapisz(); if (w.T == Typ.Dzwieki || w.T == Typ.Dostosuj) Rysuj(null, false); Powiedz(Tr("Nie udało się zagrać muzyki w tle: ") + Path.GetFileName(p ?? "")); }))); }
         void UstawPodklad(int i) { U.PodkladStoi = U.TonStoi = false; U.Podklad = i; Zapisz(); WlaczPodklad(); Rysuj(null, false); }
@@ -546,7 +546,7 @@ namespace VelivoOrbit
             if (r.Id == "sys:ustawienia" || PanelWindows.Skrot(r)) { Ustawienia(p); return; }
             if (r.Id == "sys:wylacz") { Wylaczanie(); return; }
             if (r.Id == "sys:kosz") { OtworzKosz(p); return; }
-            if (r.Folder) { Wejdz(new Widok { T = Typ.Folder, Tytul = r.Nazwa.Split('\n')[0], Sciezka = r.Cel != "" ? r.Cel : r.Otworz, Wybor = w.Wybor, Kazdy = w.Kazdy, Muzyka = w.Muzyka, Zdjecia = w.Zdjecia }, p); return; }
+            if (r.Folder) { Wejdz(new Widok { T = Typ.Folder, Tytul = r.Nazwa.Split('\n')[0], Sciezka = r.Cel != "" ? r.Cel : r.Otworz, Wybor = w.Wybor, Kazdy = w.Kazdy, Muzyka = w.Muzyka, Zdjecia = w.Zdjecia, Filmy = w.Filmy }, p); return; }
             if (w.Wybor != null && w.Kazdy || w.Wybor != null && !r.Folder && ToDzwiek(w, r)) { w.Wybor(r); return; }
             if (Dziala(r) && !r.Argumenty()) { var h = dziala[r.Cel][0]; Dzwiek.Graj("program"); void Pokaz() { Win.Pokaz(h); if (!U.Wolne.Contains(r.Cel.ToLowerInvariant())) przestrzen?.Pokaz(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)))) Pokaz(); return; }   // już działa - przejście do niego
             if (U.Skok == Tunel.DoOkna) SkokDoOkna(r.Ikona, p, r.Nazwa, Gramy(r)); else Skok(r.Program, r.Ikona, p); Puszczaj(r.Otworz, r.Nazwa, false);

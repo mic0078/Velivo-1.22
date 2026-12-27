@@ -75,7 +75,7 @@ namespace VelivoOrbit
                 if (!x.Stala) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // zwijanie: kawałek orbity z satelitą - program staje się satelitą na głównym ekranie
                 Prawy(G(Tr("Zwiń na orbitę"), ZnakZwin(), () => o.NaOrbite(uch))); Lewy(PrzyciskGlosu(uch, Z));
-                bool mini = r.Width < 420; if (!mini) Lewy(Z(Tr("Zdjęcie okna"), "M4.5,8 H8 L9.6,5.5 H14.4 L16,8 H19.5 A1.5,1.5 0 0 1 21,9.5 V17 A1.5,1.5 0 0 1 19.5,18.5 H4.5 A1.5,1.5 0 0 1 3,17 V9.5 A1.5,1.5 0 0 1 4.5,8 Z M15.2,13 A3.2,3.2 0 1 1 8.8,13 A3.2,3.2 0 1 1 15.2,13", 0.6, () => o.ZdjecieOkna(uch, x.P)));
+                bool mini = r.Width < 420; if (!mini) Lewy(Z(Tr("Zdjęcie okna"), ZnakFoto, 0.6, () => o.ZdjecieOkna(uch, x.P)));
                 if ((!mini || x.Przypiete) && o.P.Ustawialne(uch) && !o.P.WParze(uch)) { var pi = Z(Tr(x.Przypiete ? "Odepnij: okno nie będzie już zawsze na wierzchu" : "Przypnij: okno zostanie zawsze na wierzchu"), "M8.5,4 H15.5 M10,4 V10 L7,13.5 H17 L14,10 V4 M12,13.5 V20.5", 0.6, () => o.Przypnij(uch)); if (x.Przypiete) { pi.BorderBrush = Kolo.Mieta; pi.Tag = 3.0; } Lewy(pi); }
                 if (r.Width >= 480) Lewy(PrzyciskNarzedzi(uch, r.X)); if (x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
                 // w róg Kosmosu: mały ekran z oknem w rogu
@@ -123,7 +123,7 @@ namespace VelivoOrbit
         void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
         Kolo PrzyciskGlosu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
         {
-            var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), "M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15,9.5 Q17,12 15,14.5 M17.6,6.8 Q21.6,12 17.6,17.2", 0.62, () => { if (glosH == h) { ZamknijOkienko(); return; } var kk = k; Glos(prog, v => { if (v < 0) o.Powiedz(Tr("Ten program teraz nic nie gra")); else PokazGlos(h, prog, kk, v); }); });
+            var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), ZnakGlosu, 0.62, () => { if (glosH == h) { ZamknijOkienko(); return; } var kk = k; Glos(prog, v => { if (v < 0) o.Powiedz(Tr("Ten program teraz nic nie gra")); else PokazGlos(h, prog, kk, v); }); });
             void Stan(bool ma) { k.Opacity = ma ? 1 : 0.45; k.ToolTip = Listwa.Dymek(Tr("Głośność tego programu") + "\n" + Tr(ma ? "Kliknij albo kręć kółkiem myszy" : "Ten program teraz nic nie gra")); } Stan(gra.Contains(prog)); Glos(prog, v => Stan(v >= 0)); k.MouseEnter += (s, e) => Glos(prog, v => Stan(v >= 0));
             k.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (glosH == h && glos != null) { glos.Ustaw(glos.Wartosc + o1, true); return; } Glos(prog, v => { if (v < 0) { o.Powiedz(Tr("Ten program teraz nic nie gra")); return; } int n = Math.Max(0, Math.Min(100, v + o1)); if (glosH != h) PokazGlos(h, prog, k, v); glos?.Ustaw(n, true); }); }; return k;
         }
@@ -136,12 +136,18 @@ namespace VelivoOrbit
         // pod przyciskiem, chowa się samo chwilę po zjechaniu myszą
         void Okienko(FrameworkElement t, double lewy, Kolo k, Func<bool> trzyma)
         {
-            var zeg = okienkoZ = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) }; zeg.Tick += Dziennik.Pewnie(() => { zeg.Stop(); if (t.IsMouseOver || trzyma() || k.IsMouseOver) { zeg.Start(); return; } if (zeg == okienkoZ) ZamknijOkienko(); }); zeg.Start();
-            okienko = new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute, HorizontalOffset = lewy, VerticalOffset = poleT / skalaO + Srodek(k).Y + k.D / 2 + 2, Child = t, IsOpen = true };
+            (okienko, okienkoZ) = NoweOkienko(t, k, trzyma, z => { if (z == okienkoZ) ZamknijOkienko(); }); okienko.Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute; okienko.HorizontalOffset = lewy; okienko.VerticalOffset = poleT / skalaO + Srodek(k).Y + k.D / 2 + 2; okienko.IsOpen = true;
         }
+        // to samo okienko mają przyciski w Kosmosie
+        internal static (System.Windows.Controls.Primitives.Popup, System.Windows.Threading.DispatcherTimer) NoweOkienko(FrameworkElement t, Kolo k, Func<bool> trzyma, Action<System.Windows.Threading.DispatcherTimer> zamknij)
+        {
+            var zeg = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) }; zeg.Tick += Dziennik.Pewnie(() => { zeg.Stop(); if (t.IsMouseOver || trzyma() || k.IsMouseOver) { zeg.Start(); return; } zamknij(zeg); }); zeg.Start();
+            return (new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Child = t }, zeg);
+        }
+        internal const string ZnakGlosu = "M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15,9.5 Q17,12 15,14.5 M17.6,6.8 Q21.6,12 17.6,17.2", ZnakFoto = "M4.5,8 H8 L9.6,5.5 H14.4 L16,8 H19.5 A1.5,1.5 0 0 1 21,9.5 V17 A1.5,1.5 0 0 1 19.5,18.5 H4.5 A1.5,1.5 0 0 1 3,17 V9.5 A1.5,1.5 0 0 1 4.5,8 Z M15.2,13 A3.2,3.2 0 1 1 8.8,13 A3.2,3.2 0 1 1 15.2,13";
 
         // ---------- narzędzia i ulubione ----------
-        IntPtr ulubH; const string Skrzynka = "M4,9 H20 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 Z M9,9 V6 A1,1 0 0 1 10,5 H14 A1,1 0 0 1 15,6 V9 M4,13.5 H10 M14,13.5 H20 M10,12 H14 V15 H10 Z";
+        IntPtr ulubH; internal const string Skrzynka = "M4,9 H20 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 Z M9,9 V6 A1,1 0 0 1 10,5 H14 A1,1 0 0 1 15,6 V9 M4,13.5 H10 M14,13.5 H20 M10,12 H14 V15 H10 Z";
         Kolo PrzyciskNarzedzi(IntPtr h, double lewy)
         {
             var k = new Kolo(34, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz(Skrzynka, 0xFFFFD36B), Tr("Narzędzia pokładowe i ulubione"), 21); k.ToolTip = Listwa.Dymek(Tr("Narzędzia pokładowe i ulubione"));

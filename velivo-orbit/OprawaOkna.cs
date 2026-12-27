@@ -135,12 +135,16 @@ namespace VelivoOrbit
         // sam program, bez ramki i reszty ekranu; do schowka i do folderu Obrazy
         internal void ZdjecieOkna(IntPtr h, Przestrzen.Prostokat pole)
         {
-            pole = przestrzen?.Pole(h) ?? pole; var prog = Win.Program(h); ThreadPool.QueueUserWorkItem(_ =>
+            pole = przestrzen?.Pole(h) ?? pole; ZrobZdjecie(() => Zlap(h, pole), Path.GetFileNameWithoutExtension(Win.Program(h)), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna"));
+        }
+        void ZrobZdjecie(Func<BitmapSource> zlap, string nazwa, string brak)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
             {
-                BitmapSource b = null; string plik = null, blad = null; try { b = Zlap(h, pole); } catch (Exception ex) { Dziennik.Blad(ex, "zdjęcie okna"); } if (b != null) try { plik = ZapiszZdjecie(b, Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Path.GetFileNameWithoutExtension(prog), DateTime.Now); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zdjęcie okna"); blad = ex.Message; }
+                BitmapSource b = null; string plik = null, blad = null; try { b = zlap(); } catch (Exception ex) { Dziennik.Blad(ex, "zdjęcie okna"); } if (b != null) try { plik = ZapiszZdjecie(b, Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), nazwa, DateTime.Now); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zdjęcie okna"); blad = ex.Message; }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna")); return; }
+                    if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), brak); return; }
                     ObrazDoSchowka(b, 0, ok => { if (plik != null) Melduj(Meldunki.Gotowe, Tr("Zdjęcie gotowe"), Path.GetFileName(plik) + (ok ? " · " + Tr("jest też w schowku") : ""), Tr("Pokaż"), () => PokazWZarzadcy(Path.GetDirectoryName(plik), plik)); else Melduj(ok ? Meldunki.Nowe : Meldunki.Blad, Tr(ok ? "Zdjęcie tylko w schowku" : "Zdjęcie nieudane"), Tr("Nie udało się zapisać pliku: ") + blad); });
                 }));
             });

@@ -66,6 +66,7 @@ namespace VelivoOrbit
         // 🕳 kosz pod ręką także na planetach i w folderach
         internal ObrazDziury Dziura { get; private set; } internal Kolo DziuraK { get; private set; }
         internal void Postep(double p) { if (postep == null) return; postep.Visibility = p < 0 ? Visibility.Collapsed : Visibility.Visible; postep.P = Math.Max(0, p); var t = p < 0 ? Tr("Zarządca plików: kopiuj i przenoś") : Tr("Kopiowanie: ") + (int)(p * 100) + "%"; if (pliki.Dymek1 != t) { pliki.Dymek1 = t; pliki.ToolTip = Listwa.Dymek(t); } }
+        Button nagranie; internal void TykNagrania() { if (nagranie != null && o.Nagrywa) Okno.Napis(nagranie).Text = "REC " + o.CzasNagrania; }
         internal void Glosnosc(int v) => godzina.Text = v + "%";
 
         // ustawiony minutnik, alarm i przypomnienie: ikony przy godzinie, szczegóły w dymku
@@ -83,9 +84,14 @@ namespace VelivoOrbit
             var wszystkie = wpisy.Select(x => { var prog = x.h == IntPtr.Zero ? x.r.Cel : l.First(y => y.h == x.h).prog; return new WpisSterow { H = x.h, R = x.r, Prog = prog, K = Okno.KluczSterow(x.r ?? o.RzeczProgramu(prog), prog), Teraz = x.h != IntPtr.Zero && (x.h == biezacy || P != null && P.WParze(x.h) && P.WParze(P.Teraz)) }; }).ToList(); WszystkieWpisy = wszystkie; var (luzem, grupy) = o.PodzielStery(wszystkie); Uloz(lewa, _lewe);
             var no = o.NapisOtwarte(l.Count); if (Okno.Napis(otwarte).Text != no) Okno.Napis(otwarte).Text = no;
             var lam = szer < 1100 ? new List<string>() : o.LampkiCo(); var lamS = string.Join(",", lam); if (lamS != lampkiCo) { lampkiCo = lamS; if (Lampki != null) prawa.Children.Remove(Lampki); Lampki = null; if (lam.Count > 0) { var x = Lampki = new LampkiSterow(lam); x.IsVisibleChanged += (s, e) => o.RuszKokpit(); x.MouseLeftButtonUp += (s, e) => { e.Handled = true; x.PokazIle(); }; x.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(o.MenuLampek); }; } }
-            string nowy = o.U.Dziura + lamS + "@" + string.Join("|", luzem.Select(x => x.K + x.H)) + "/" + string.Join("|", grupy.Select(g => g.m + ":" + string.Join(";", g.l.Select(x => x.K + x.H)))) + "/" + string.Join("|", o.U.KolejSterow) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Nr + no.Length; if (nowy == stan) { Tytuly(); return; } stan = nowy;
+            string nowy = o.U.Dziura + lamS + "@" + string.Join("|", luzem.Select(x => x.K + x.H)) + "/" + string.Join("|", grupy.Select(g => g.m + ":" + string.Join(";", g.l.Select(x => x.K + x.H)))) + "/" + string.Join("|", o.U.KolejSterow) + "#" + biezacy + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Nr + no.Length + (o.Nagrywa ? "*" : ""); if (nowy == stan) { Tytuly(); return; } stan = nowy;
 
             prawa.Children.Clear(); void Dodaj(string n, Action a, string kl) { var b = Znacz(Okno.Przycisk(n, 15, a, false), kl); b.Height = 44; b.Margin = new Thickness(0, 0, 8, 0); prawa.Children.Add(b); }
+            nagranie = null; if (o.Nagrywa)
+            {
+                // trwa nagrywanie ekranu: czas i zakończenie są pod ręką także nad programem
+                nagranie = Znacz(Okno.Przycisk("REC " + o.CzasNagrania, 15, o.PrzelaczNagrywanie, false), "nagranie"); nagranie.Height = 44; nagranie.MinWidth = 92; nagranie.Margin = new Thickness(0, 0, 8, 0); nagranie.BorderBrush = Kolo.B(0xFFFF6B6B); nagranie.ToolTip = Listwa.Dymek(Tr("Zakończ nagrywanie")); System.Windows.Automation.AutomationProperties.SetName(nagranie, Tr("Zakończ nagrywanie")); prawa.Children.Add(nagranie);
+            }
             if (!dom && P.Teraz != IntPtr.Zero && P.WParze(P.Teraz)) { var op = Tr(P.Pion ? "Ustaw obok siebie" : "Ustaw jeden nad drugim"); var ob = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; ob.Sama(Kolo.Rysunek(P.Pion ? "obok-poziom" : "obok-pion"), op, 30); ob.ToolTip = Listwa.Dymek(op); ob.Click += (s, e) => { Dzwiek.Graj("odlozenie"); P.Obroc(); }; prawa.Children.Add(Znacz(ob, "uklad")); }
             if (!dom && P.Teraz != IntPtr.Zero) Dodaj(P.Para && P.WParze(P.Teraz) ? Tr("Tylko ten") : Tr("Obok"), () => { if (P.Para && P.WParze(P.Teraz)) P.Sam(); else o.Obok(P.Teraz); }, "obok"); if (!dom && biezacy != IntPtr.Zero) Dodaj(Tr("Zamknij"), () => o.ZamknijOkno(biezacy), "zamknij");
             if (Lampki != null) prawa.Children.Add(Znacz(Lampki, "lampki"));

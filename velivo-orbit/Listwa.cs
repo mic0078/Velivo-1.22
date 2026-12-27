@@ -55,7 +55,7 @@ namespace VelivoOrbit
         internal void Pokaz(Meldunek m) { var g = new Grid { Width = Meldunek.Szer + 40, Height = Meldunek.Wys + 30 }; m.VerticalAlignment = VerticalAlignment.Top; m.HorizontalAlignment = HorizontalAlignment.Center; g.ClipToBounds = true; g.Children.Add(m); meldunek = new Popup { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Absolute, HorizontalOffset = (SystemParameters.PrimaryScreenWidth - g.Width) / 2, VerticalOffset = 0, Child = g, IsOpen = true }; }
         internal void BezMeldunku() { if (meldunek == null) return; meldunek.IsOpen = false; meldunek.Child = null; meldunek = null; }
         internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez(); internal void Kroki() => pasek.Kroki(); internal Kolo KoloCzekajace(string prog) => pasek.KoloCzekajace(prog); internal Kolo KoloProgramu(IntPtr h) => IsVisible ? pasek.KoloProgramu(h) : null;
-        internal void Glosnosc(int v) => pasek.Glosnosc(v);
+        internal void Glosnosc(int v) => pasek.Glosnosc(v); internal void TykNagrania() => pasek.TykNagrania();
         internal void Postep(double p) => pasek.Postep(p);
 
         // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać

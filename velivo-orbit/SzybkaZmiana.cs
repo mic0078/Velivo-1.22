@@ -169,7 +169,7 @@ namespace VelivoOrbit
         void RysujSzybka()
         {
             if (szybki == null || blyskRusza) return; var g = (Grid)szybki.Parent; var m = U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
-            szybki.Margin = new Thickness(m.X, m.Y, 0, 0); stanOslona.MaxWidth = Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
+            szybki.Margin = new Thickness(m.X, m.Y, 0, 0); double wolne = Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); stanOslona.MaxWidth = Math.Max(0, wolne - UlozPrzyciskiKosmosu(wolne)); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
         }
         static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)
         {

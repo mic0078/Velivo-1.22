@@ -45,6 +45,8 @@ namespace VelivoOrbit
         [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMiernik { [PreserveSig] int GetPeakValue(out float v); }
         // jak głośno gra teraz domyślne wyjście (0-1)
         internal static Func<float> Miernik() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IMiernik).GUID; if (u.Activate(ref i, 23, IntPtr.Zero, out var o) != 0) return null; var m = (IMiernik)o; return () => m.GetPeakValue(out var v) == 0 ? v : 0; }
+        internal static string IdWyjscia() { string id = null; Wyjscie()?.GetId(out id); return id; }
+        internal static object Skladnik(Guid i) { var u = Wyjscie(); return u != null && u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? o : null; }   // składnik dźwięku domyślnego wyjścia
         static IGlos Glos() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IGlos).GUID; return u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? (IGlos)o : null; }
         static string Nazwa(IUrz u) { if (u.OpenPropertyStore(0, out var w) != 0) return null; var k = new Klucz { F = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), P = 14 }; if (w.GetValue(ref k, out var v) != 0) return null; try { return v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null; } finally { PropVariantClear(ref v); } }
 
@@ -125,6 +127,7 @@ namespace VelivoOrbit
         internal static void Glosnosc(int v) => Zadanie("glos", () => { var g = Glos(); if (g == null) return; var c = Guid.Empty; g.SetMasterVolumeLevelScalar(v / 100f, ref c); if (v > 0) g.SetMute(false, ref c); });
         // null = nie ma głośników; inaczej stan po zmianie
         internal static void PrzelaczCisze(Action<bool?> wynik) => Zadanie("cisza", () => { bool? s = null; var g = Glos(); var c = Guid.Empty; if (g != null && g.GetMute(out var byla) == 0 && g.SetMute(!byla, ref c) >= 0) s = !byla; wynik(s); });
+        internal static void JakaGlosnosc(Action<int> wynik) => Zadanie("jaka", () => { var g = Glos(); wynik(g == null || g.GetMasterVolumeLevelScalar(out var v) != 0 ? -1 : (int)Math.Round(v * 100)); });   // -1 = nie ma głośników
         internal static void GlosnoscO(int o, Action<int> wynik) => Zadanie("glosO" + ++_nr, () => { var g = Glos(); if (g == null || g.GetMasterVolumeLevelScalar(out var v) != 0) return; int n = Math.Max(0, Math.Min(100, (int)Math.Round(v * 100) + o)); var c = Guid.Empty; g.SetMasterVolumeLevelScalar(n / 100f, ref c); if (n > 0) g.SetMute(false, ref c); wynik(n); });
         static int _nr;
         internal static void Jasnosc(int v) => Zadanie("jasnosc", () => PiszJasnosc(v));

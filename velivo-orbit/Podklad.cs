@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace VelivoOrbit
 {
@@ -11,7 +12,7 @@ namespace VelivoOrbit
     // Jeden wątek, tylko gdy podkład jest włączony; w ciszy nie trzyma urządzenia
     static class Podklad
     {
-        internal const int Bez = 0, Synth = 6, Wlasny = 7, NaStart = 9; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Własny", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
+        internal const int Bez = 0, Synth = 6, Wlasny = 7, NaStart = 9; internal static readonly string[] Nazwy = { "Bez muzyki w tle", "Dryf", "Głębia", "Gwiezdny pył", "Samotne dźwięki", "Miękkie akordy", "Płynący synth", "Moja muzyka", "Nieważkość", "Daleki chór", "Światło gwiazd", "Zaćmienie słońca", "Lot komety", "Wschód planety" };
         internal static readonly int[] Nasze = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13 };   // numery są zapisane w ustawieniach, więc 7 zostaje własnym plikiem
         internal static readonly string[] Rozszerzenia = { ".wav", ".mp3", ".m4a", ".aac", ".wma", ".flac" };
         static readonly string[] _zasoby = { null, "dryf", "glebia", "pyl", "samotne", "akordy", "synth", null, "niewazkosc", "chor", "swiatlo", "zacmienie", "kometa", "wschod" };
@@ -21,14 +22,20 @@ namespace VelivoOrbit
         // co właśnie gra i od kiedy; wagi losowania podaje własna nauka Orbita (Nauka.WagiMuzyki), null = po równo
         internal static volatile int Teraz, Od; internal static volatile double[] Wagi; internal static volatile Action<int> Zmieniono;
         // co już zagrało w tej kolejce: każdy utwór wraca dopiero, gdy zagrają wszystkie (właściciel 2026-12-27), a nauka decyduje tylko, które prędzej. Cztery ostatnie nie zaczynają nowej kolejki, więc nic nie wraca zaraz. Kolejka przechodzi przez ponowne uruchomienie (Uklad.PodkladGrane)
-        static volatile int[] grane = new int[0], ostatnie = new int[0]; internal static int[] Grane { get => grane; set { grane = (value ?? new int[0]).Where(i => Array.IndexOf(Nasze, i) >= 0).Distinct().ToArray(); ostatnie = Koncowka(grane); } }
+        static volatile int[] grane = new int[0], ostatnie = new int[0]; internal static int[] Grane { get => grane; set { grane = (value ?? new int[0]).Where(i => Pula.Contains(i)).Distinct().ToArray(); ostatnie = Koncowka(grane); } }
         static int[] Koncowka(int[] g) => g.Skip(Math.Max(0, g.Length - 4)).ToArray();
         internal static int Losuj(int bez)
         {
-            var g = grane.Contains(bez) ? grane : grane.Concat(new[] { bez }).ToArray(); var o = ostatnie.Contains(bez) ? ostatnie : Koncowka(ostatnie.Concat(new[] { bez }).ToArray()); if (g.Length == Nasze.Length) g = new int[0];
-            var l = Nasze.Where(i => !g.Contains(i) && !o.Contains(i)).ToList(); if (l.Count == 0) l = Nasze.Where(i => !g.Contains(i) && i != bez).ToList(); if (l.Count == 0) { g = new int[0]; l = Nasze.Where(i => i != bez).ToList(); }
-            var w = Wagi; double s = l.Sum(i => w == null ? 1 : w[i]) * los.NextDouble(); int n = l[l.Count - 1]; foreach (int i in l) if ((s -= w == null ? 1 : w[i]) <= 0) { n = i; break; } grane = g.Concat(new[] { n }).ToArray(); ostatnie = Koncowka(o.Concat(new[] { n }).ToArray()); return n;
+            var pula = Pula; var g = grane.Contains(bez) ? grane : grane.Concat(new[] { bez }).ToArray(); var o = ostatnie.Contains(bez) ? ostatnie : Koncowka(ostatnie.Concat(new[] { bez }).ToArray()); if (pula.All(g.Contains)) g = new int[0];
+            var l = pula.Where(i => !g.Contains(i) && !o.Contains(i)).ToList(); if (l.Count == 0) l = pula.Where(i => !g.Contains(i) && i != bez).ToList(); if (l.Count == 0) { g = new int[0]; l = pula.Where(i => i != bez).ToList(); }
+            var w = Wagi; double W(int i) => w == null || i >= w.Length ? 1 : w[i]; double s = l.Sum(W) * los.NextDouble(); int n = l[l.Count - 1]; foreach (int i in l) if ((s -= W(i)) <= 0) { n = i; break; } grane = g.Concat(new[] { n }).ToArray(); ostatnie = Koncowka(o.Concat(new[] { n }).ToArray()); return n;
         }
+        // własne utwory użytkownika (właściciel 2026-12-27: „uwzględniane jako w losowych również”): numer bierze się z nazwy pliku, więc dokładanie i usuwanie innych go nie zmienia
+        const int OdMoich = 100; static volatile string[] moje = new string[0]; internal static string[] Moje { get => moje; set => moje = value; }
+        internal static bool Moj(int k) => k == Wlasny || k >= OdMoich;
+        internal static int Numer(string p) { uint h = 2166136261; foreach (char c in Path.GetFileName(p).ToLowerInvariant()) h = (h ^ c) * 16777619; return OdMoich + (int)(h & 0x3FFFFFFF); }
+        internal static string Sciezka(int nr) => nr == Wlasny || plik != null && Numer(plik) == nr ? plik : moje.FirstOrDefault(p => Numer(p) == nr);
+        static int[] Pula => Nasze.Concat(moje.Select(Numer)).ToArray();
         internal static double MinutOd = 8, MinutDo = 16;   // losowo: tyle gra jeden, zanim powoli ustąpi następnemu
         internal static volatile int Zmian; internal static volatile int Buforow;   // ile oddano do karty - do sprawdzenia, że naprawdę gra
 
@@ -40,17 +47,25 @@ namespace VelivoOrbit
         // o ile przesunąć: utwory w C, a, F mają nuty C D E G A, pozostałe i nasze odgłosy D E F# A H (strój A = 432 Hz)
         static double DoTonu(int k)
         {
-            if (ton == 0) return 0; double t = 69 + 12 * Math.Log(_tonHz[ton] / 432, 2), naj = 99; foreach (int n in _tony[k] == -2 ? new[] { 0, 2, 4, 7, 9 } : new[] { 2, 4, 6, 9, 11 }) { double s = (t - n) % 12; if (s > 6) s -= 12; if (Math.Abs(s) < Math.Abs(naj)) naj = s; } return Math.Abs(naj) < 0.02 ? 0 : naj;
+            if (ton == 0) return 0; if (Moj(k)) k = Wlasny; double t = 69 + 12 * Math.Log(_tonHz[ton] / 432, 2), naj = 99; foreach (int n in _tony[k] == -2 ? new[] { 0, 2, 4, 7, 9 } : new[] { 2, 4, 6, 9, 11 }) { double s = (t - n) % 12; if (s > 6) s -= 12; if (Math.Abs(s) < Math.Abs(naj)) naj = s; } return Math.Abs(naj) < 0.02 ? 0 : naj;
         }
-        internal static double Przesuniecie(int k, bool zTonem = true) => _tony[k] + (zTonem ? DoTonu(k) : 0);
-        static IZrodlo Utwor(int k) { IZrodlo z = new Nasz(_zasoby[k]); double s = DoTonu(k); return s == 0 ? z : new Przestrojony(z, s); }
+        internal static double Przesuniecie(int k, bool zTonem = true) => _tony[Moj(k) ? Wlasny : k] + (zTonem ? DoTonu(k) : 0);
+        // utwór gotowy do grania w podanej częstotliwości; użytkownika - w pętli albo raz, w głośności naszych
+        static (IZrodlo z, Zakladka moj) Utwor(int k, string p, int hz)
+        {
+            if (!Moj(k)) { IZrodlo n = new Nasz(_zasoby[k]); double s = DoTonu(k); return (s == 0 && n.Hz == hz ? n : new Przestrojony(n, s, hz), null); }
+            var o = Otworz(p); try { var m = new Zakladka(o); IZrodlo z = new Glosnik(m, Wyrownaj(m)); m.Raz = () => losowo; return (z.Hz == hz ? z : new Przestrojony(z, 0, hz), m); } catch { o.Dispose(); throw; }
+        }
+        // nasze utwory mają 24 kHz; gdy w kolejce są też pliki użytkownika, wszystko gra w 48 kHz, żeby niczego im nie obciąć
+        static int Czestotliwosc(int k) => Moj(k) || losowo && k != Bez && moje.Length > 0 ? 48000 : 24000;
 
         internal static void Ustaw(int k, string p, int glos, bool losuj, Action<string> naBlad)
         {
-            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; Dzwiek.Ton = Przesuniecie(k); Teraz = k; Od = Environment.TickCount; zmiana++; }
+            Volatile.Write(ref glosno, glos == 1 ? 0.18 : glos == 2 ? 0.35 : 0.7); blad = naBlad; losowo = losuj; if (ktory != k || k == Wlasny && plik != p) { plik = p; ktory = k; Dzwiek.Ton = Przesuniecie(k); Teraz = k == Wlasny ? Numer(p) : k; Od = Environment.TickCount; zmiana++; }
             if (k != Bez || ton != 0) lock (_kl) if (watek == null) (watek = new Thread(Praca) { IsBackground = true, Name = "Velivo-podklad", Priority = ThreadPriority.AboveNormal }).Start(); _budz.Set();
         }
         internal static void Zablokowany(bool tak) { zablokowany = tak; _budz.Set(); }
+        internal static void OdNowa() { zmiana++; Teraz = ktory; _budz.Set(); }   // to, co gra, zniknęło z listy
         internal static void Zatrzymany(bool tak) { zatrzymany = tak; _budz.Set(); }
 
         // ---------- odtwarzanie ----------
@@ -59,7 +74,7 @@ namespace VelivoOrbit
             while (true)
             {
                 int k = ktory, z = zmiana; if (k == Bez && ton == 0) { _budz.WaitOne(); continue; } string p = plik;
-                try { using (var s = k == Bez ? new Cisza() : k == Wlasny ? new Zakladka(Otworz(p)) : Utwor(k)) Graj(s, z, k == Wlasny ? Wyrownaj(s) : 1, k); }
+                try { var (s, moj) = k == Bez ? (new Cisza(), null) : Utwor(k, p, Czestotliwosc(k)); Graj(s, moj, z, k == Wlasny ? Numer(p) : k); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is COMException || ex is InvalidCastException || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "podkład"); if (zmiana == z) { ktory = Bez; blad?.Invoke(p); } }
             }
         }
@@ -67,25 +82,40 @@ namespace VelivoOrbit
         static double Wyrownaj(IZrodlo s) { var b = new short[s.Hz * 2]; double e = 0; long n = 0; for (int i = 0; i < 20; i++) { int r = s.Czytaj(b); if (r == 0) break; for (int j = 0; j < r; j++) e += (double)b[j] * b[j]; n += r; } s.Poczatek(); if (n == 0) throw new InvalidDataException("pusty dźwięk"); double rms = Math.Sqrt(e / n) / 32768; return rms < 1e-5 ? 1 : Math.Min(1, 0.07 / rms); }
         // ile słychać starego i nowego utworu: w zgodnych tonacjach przenikają się, w obcych stary najpierw wybrzmiewa, a nowy wchodzi po oddechu, żeby akordy się nie gryzły (właściciel 2026-12-24: „przejścia i tonacja jest ważna”)
         internal static (double, double) Udzialy(double x, bool obcy) { double a = obcy ? Math.Min(1, x / 0.52) : x, b = obcy ? Math.Max(0, (x - 0.46) / 0.54) : x; return (Math.Cos(a * Math.PI / 2), Math.Sin(b * Math.PI / 2)); }
-        static void Graj(IZrodlo s, int z, double poziom, int nr)
+        static void Graj(IZrodlo s, Zakladka moj, int z, int nr)
         {
-            int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; bool tonNast = false, obcy = false; IZrodlo nast = null; var tn = ton == 0 ? null : new TonRelaksu(s.Hz, _tonHz[ton], _tonRoznica[ton]); double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
-            while (zmiana == z)
+            Task<(IZrodlo z, Zakladka moj, int n)> szykuje = null; IZrodlo nast = null; Zakladka nastMoj = null; try { Graj(); } finally { s.Dispose(); nast?.Dispose(); szykuje?.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.z.Dispose(); else Dziennik.Blad(t.Exception, "podkład"); }); }
+            void Graj()
             {
-                if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany || zatrzymany) { _budz.WaitOne(1000); continue; }
-                using (var w = new Wyjscie(s.Hz, ramek)) while (true)
-                    {
-                        bool koniec = zmiana != z || zablokowany || zatrzymany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno) * poziom; if (koniec && g < 0.0005) break;
-                        Pelny(s, b);
-                        // losowo: następny narasta, gdy poprzedni cichnie; razem mają stałą głośność
-                        if (nr != Wlasny && nr != Bez && nast == null && losowo && (doZmiany -= 0.125) <= 0) { int n = Losuj(nr); Zmieniono?.Invoke(nr); obcy = Przesuniecie(n) != Przesuniecie(nr); nr = n; nast = Utwor(n); tonNast = true; zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
-                        if (nast != null)
+                int ramek = s.Hz / 8; var b = new short[ramek * 2]; double g = 0; int cicho = 4, glosni = 0; DateTime spr = DateTime.MinValue; short[] b2 = null; bool tonNast = false, obcy = false; var tn = ton == 0 ? null : new TonRelaksu(s.Hz, _tonHz[ton], _tonRoznica[ton]); double zakl = 0, doZmiany = Ile(); double Ile() => (MinutOd + (MinutDo - MinutOd) * los.NextDouble()) * 60;
+                while (zmiana == z)
+                {
+                    if (Sprawdz(ref spr, ref cicho, ref glosni) || zablokowany || zatrzymany) { _budz.WaitOne(1000); continue; }
+                    using (var w = new Wyjscie(s.Hz, ramek)) while (true)
                         {
-                            Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); var (c, d) = Udzialy(zakl, obcy); if (tonNast && zakl >= 0.5) { tonNast = false; if (zmiana == z) { Dzwiek.Ton = Przesuniecie(nr); Teraz = nr; Od = Environment.TickCount; } } b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s = nast; nast = null; doZmiany = Ile(); }
+                            bool koniec = zmiana != z || zablokowany || zatrzymany || Sprawdz(ref spr, ref cicho, ref glosni); double cel = koniec ? 0 : Volatile.Read(ref glosno); if (koniec && g < 0.0005) break;
+                            Pelny(s, b);
+                            // losowo: następny narasta, gdy poprzedni cichnie; razem mają stałą głośność
+                            if (nr != Bez && nast == null && szykuje == null && (moj?.Koniec == true || losowo && (doZmiany -= 0.125) <= 0)) { int bylo = nr, hz = s.Hz; szykuje = Task.Run(() => Nastepny(bylo, hz)); }
+                            if (nast == null && szykuje?.IsCompleted == true) { int byl = nr; (nast, nastMoj, nr) = szykuje.GetAwaiter().GetResult(); szykuje = null; Zmieniono?.Invoke(byl); obcy = Moj(byl) || Moj(nr) || Przesuniecie(nr) != Przesuniecie(byl); tonNast = true; zakl = 0; b2 = b2 ?? new short[b.Length]; Zmian++; }
+                            if (nast != null)
+                            {
+                                Pelny(nast, b2); double kr = 1 / (s.Hz * 10.0); for (int i = 0; i < b.Length; i += 2) { zakl = Math.Min(1, zakl + kr); var (c, d) = Udzialy(zakl, obcy); if (tonNast && zakl >= 0.5) { tonNast = false; if (zmiana == z) { Dzwiek.Ton = Przesuniecie(nr); Teraz = nr; Od = Environment.TickCount; } } b[i] = Sc(b[i] * c + b2[i] * d); b[i + 1] = Sc(b[i + 1] * c + b2[i + 1] * d); } if (zakl >= 1) { s.Dispose(); s = nast; moj = nastMoj; nast = null; nastMoj = null; doZmiany = Ile(); }
+                            }
+                            tn?.Dodaj(b, tonGlos, 1);
+                            double tempo = 1 / (s.Hz * (koniec ? 0.35 : 1.6)); for (int i = 0; i < b.Length; i += 2) { g += (cel - g) * tempo; b[i] = (short)Math.Round(b[i] * g); b[i + 1] = (short)Math.Round(b[i + 1] * g); } if (!w.Oddaj(b)) { _budz.WaitOne(2000); break; } Buforow++;
                         }
-                        tn?.Dodaj(b, tonGlos, poziom);
-                        double tempo = 1 / (s.Hz * (koniec ? 0.35 : 1.6)); for (int i = 0; i < b.Length; i += 2) { g += (cel - g) * tempo; b[i] = (short)Math.Round(b[i] * g); b[i + 1] = (short)Math.Round(b[i + 1] * g); } if (!w.Oddaj(b)) { _budz.WaitOne(2000); break; } Buforow++;
-                    }
+                }
+            }
+        }
+        // plik użytkownika, którego nie da się odczytać, wypada z kolejki i gra następny
+        static (IZrodlo, Zakladka, int) Nastepny(int bylo, int hz)
+        {
+            while (true)
+            {
+                int n = Losuj(bylo); string p = Sciezka(n);
+                try { var (z, m) = Utwor(n, p, hz); return (z, m, n); }
+                catch (Exception ex) when (Moj(n) && (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is COMException || ex is InvalidCastException || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is ArgumentException || ex is NotSupportedException)) { Dziennik.Blad(ex, "podkład"); moje = moje.Where(x => x != p).ToArray(); }
             }
         }
         // alarm: zaczyna cicho, przez pół minuty dochodzi do pełnej głośności
@@ -154,12 +184,13 @@ namespace VelivoOrbit
             }
             public void Dispose() { }
         }
+        internal sealed class Glosnik : IZrodlo { readonly IZrodlo z; readonly double g; internal Glosnik(IZrodlo s, double ile) { z = s; g = ile; } public int Hz => z.Hz; public int Czytaj(short[] b, int od = 0) { int r = z.Czytaj(b, od); for (int i = od; i < od + r; i++) b[i] = Sc(b[i] * g); return r; } public void Poczatek() => z.Poczatek(); public void Dispose() => z.Dispose(); }
         internal sealed class Cisza : IZrodlo { public int Hz => 24000; public int Czytaj(short[] b, int od = 0) { Array.Clear(b, od, b.Length - od); return b.Length - od; } public void Poczatek() { } public void Dispose() { } }
-        // utwór w pętli grany odrobinę wyżej albo niżej: krzywa przez cztery sąsiednie próbki. Nigdy się nie kończy
+        // utwór w pętli grany odrobinę wyżej albo niżej albo w innej częstotliwości: krzywa przez cztery sąsiednie próbki. Nigdy się nie kończy
         internal sealed class Przestrojony : IZrodlo
         {
-            readonly IZrodlo z; readonly double kr; readonly short[] t = new short[8192]; double p = 1; public Przestrojony(IZrodlo s, double poltony) { z = s; kr = Math.Pow(2, poltony / 12); Dolej(0); }
-            public int Hz => z.Hz;
+            readonly IZrodlo z; readonly double kr; readonly short[] t = new short[8192]; double p = 1; public Przestrojony(IZrodlo s, double poltony, int hz) { z = s; Hz = hz; kr = Math.Pow(2, poltony / 12) * s.Hz / hz; Dolej(0); }
+            public int Hz { get; }
             void Dolej(int od) { while (od < t.Length) { int r = z.Czytaj(t, od); if (r == 0) z.Poczatek(); else od += r; } }
             public void Poczatek() { z.Poczatek(); p = 1; Dolej(0); }
             public int Czytaj(short[] b, int od = 0)
@@ -191,17 +222,18 @@ namespace VelivoOrbit
                 }
             }
         }
-        // plik użytkownika zapętlony na zakładkę: ostatnie 4 sekundy cichną, gdy początek już narasta - bez przerwy i bez trzasku. Nigdy się nie kończy
+        // plik użytkownika zapętlony na zakładkę: ostatnie 4 sekundy cichną, gdy początek już narasta - bez przerwy i bez trzasku. Przy losowaniu utwór dłuższy niż minuta gra raz: na 4 sekundy przed jego końcem Koniec woła następny, a po nim jest cisza
         internal sealed class Zakladka : IZrodlo
         {
-            readonly IZrodlo z; readonly List<short> k = new List<short>(); long razem; readonly short[] t = new short[8192]; public Zakladka(IZrodlo s) { z = s; }
+            internal Func<bool> Raz = () => false; internal bool Koniec { get; private set; }
+            readonly IZrodlo z; readonly List<short> k = new List<short>(); long razem, cale; readonly short[] t = new short[8192]; public Zakladka(IZrodlo s) { z = s; }
             public int Hz => z.Hz; int Zapas => z.Hz * 8;
-            public void Poczatek() { z.Poczatek(); k.Clear(); razem = 0; }
+            public void Poczatek() { z.Poczatek(); k.Clear(); razem = cale = 0; Koniec = false; }
             public int Czytaj(short[] b, int od = 0)
             {
                 int ile = b.Length - od; while (k.Count < Zapas + ile)
                 {
-                    int r = z.Czytaj(t); if (r > 0) { for (int i = 0; i < r; i++) k.Add(t[i]); razem += r; continue; } if (razem == 0) return 0;
+                    int r = z.Czytaj(t); if (r > 0) { for (int i = 0; i < r; i++) k.Add(t[i]); razem += r; cale += r; continue; } if (razem == 0) return 0; if (Koniec || cale >= z.Hz * 120L && Raz()) { Koniec = true; k.AddRange(new short[t.Length]); continue; }
                     int n = (int)Math.Min(Math.Min(k.Count, Zapas), razem / 3) / 2 * 2, p = k.Count - n; razem = 0; z.Poczatek(); int j = 0; while (j < n && (r = z.Czytaj(t)) > 0) for (int i = 0; i < r; i++, j++) { if (j >= n) { k.Add(t[i]); continue; } double x = (j / 2 + 0.5) / (n / 2) * Math.PI / 2; k[p + j] = Sc(k[p + j] * Math.Cos(x) + t[i] * Math.Sin(x)); } razem = j;
                 }
                 k.CopyTo(0, b, od, ile); k.RemoveRange(0, ile); return ile;
@@ -214,7 +246,7 @@ namespace VelivoOrbit
             readonly FileStream f; readonly int typ, kan, bity; readonly long od, dl; long poz; byte[] t = new byte[0]; public int Hz { get; }
             internal PlikWav(string p)
             {
-                f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16); try
+                f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16); try
                 {
                     var r = new BinaryReader(f); if (f.Length < 44 || r.ReadInt32() != 0x46464952) throw new InvalidDataException("to nie jest WAV"); r.ReadInt32(); if (r.ReadInt32() != 0x45564157) throw new InvalidDataException("to nie jest WAV");
                     while (od == 0 && f.Position + 8 <= f.Length) { int id = r.ReadInt32(); long n = r.ReadUInt32(), q = f.Position; if (id == 0x20746D66 && n >= 16) { typ = r.ReadUInt16(); kan = r.ReadUInt16(); Hz = r.ReadInt32(); r.ReadInt32(); r.ReadUInt16(); bity = r.ReadUInt16(); if (typ == 0xFFFE && n >= 26) { r.ReadInt64(); typ = r.ReadUInt16(); } } else if (id == 0x61746164 && kan > 0) { od = q; dl = Math.Min(n, f.Length - q); break; } f.Position = Math.Min(f.Length, q + n + (n & 1)); }

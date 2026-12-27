@@ -71,14 +71,5 @@ namespace VelivoOrbit
         }
 
         void UstawWybraneTlo(int i) { U.Tlo = TloKosmosu.Wybrane = i; Odnow(); }
-        void WybierzTlo() => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Jakie tło?"), Zdjecia = true, Filmy = true, Wybor = r =>
-        {
-            void Wez(bool ok)
-            {
-                if (!ok || !TloKosmosu.Wczytaj(r.Otworz)) { Powiedz(Tr(FilmTla.ToFilm(r.Otworz) ? "Windows nie umie odtworzyć tego filmu. Najpewniejszy jest MP4" : "Nie udało się otworzyć tego obrazu")); if (film == null && FilmWTle) UstawTlo(); return; }
-                U.TloPlik = r.Otworz; if (FilmTla.ToFilm(r.Otworz) && U.RuchTla == 0) U.RuchTla = TloLosowo; while (droga.Count > 0 && w.Wybor != null) w = droga.Pop(); UstawWybraneTlo(TloKosmosu.Wlasne); Powiedz(Tr("Tło: ") + r.Nazwa);
-            }
-            if (!FilmTla.ToFilm(r.Otworz)) { Wez(true); return; } film?.Zamknij(); film = null; Powiedz(Tr("Sprawdzam film…")); FilmTla.Sprawdz(r.Otworz, Wez);
-        } }, null);
     }
 }

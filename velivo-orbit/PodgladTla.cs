@@ -16,18 +16,6 @@ namespace VelivoOrbit
     // Obraz wczytuje się obok, w wielkości kuli, i w pamięci jest tylko ten, który widać
     sealed partial class Okno
     {
-        // własne tło można też usunąć (właściciel 2026-12-27); plik zostaje na dysku
-        void WlasneTlo()
-        {
-            if (U.TloPlik == "") { WybierzTlo(); return; } string n; try { n = System.IO.Path.GetFileName(U.TloPlik); } catch (ArgumentException) { n = U.TloPlik; } var l = new List<(string, Action)>(); var rys = new List<string>();
-            if (U.Tlo != TloKosmosu.Wlasne) { l.Add((Tr("Ustaw to tło"), () => { if (TloKosmosu.Wczytaj(U.TloPlik)) UstawWybraneTlo(TloKosmosu.Wlasne); else Powiedz(Tr("Nie ma już tego pliku albo dysk jest odłączony")); })); rys.Add("o-otworz"); }
-            l.Add((Tr("Wybierz inny plik"), WybierzTlo)); rys.Add("zdjecia"); l.Add((Tr("Usuń to tło"), UsunWlasneTlo)); rys.Add("o-zdejmij"); Krag(Srodek(), n, l, true, rys.ToArray());
-        }
-        void UsunWlasneTlo()
-        {
-            bool film1 = FilmTla.ToFilm(U.TloPlik); U.TloPlik = ""; TloKosmosu.ZapomnijWlasne(); if (U.Tlo == TloKosmosu.Wlasne) U.Tlo = TloKosmosu.Wybrane = 0; if (film1) try { System.IO.File.Delete(FilmTla.Klatka); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
-            Dzwiek.Graj("odlozenie"); Zapisz(); Odnow(); Powiedz(Tr("Własne tło usunięte. Plik został na dysku"));
-        }
         void ListaTel()
         {
             var kolej = TloKosmosu.Kolej; Wybierz(Tr("Jakie tło?"), Array.IndexOf(kolej, U.Tlo), kolej.Select(i => (Tr(TloKosmosu.Nazwy[i]), (Action)(() => { if (i == TloKosmosu.Wlasne) WlasneTlo(); else UstawWybraneTlo(i); }))).ToList(), kolej.Select(i => "t-" + i).ToArray());

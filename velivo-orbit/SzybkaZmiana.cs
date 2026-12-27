@@ -18,10 +18,10 @@ namespace VelivoOrbit
         const string Pauza = "M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z", Graj = "M7,5 L18,12 L7,19 Z", Poprz = "M17,5 L9,12 L17,19 Z M6,5 H8 V19 H6 Z", Nast = "M7,5 L15,12 L7,19 Z M16,5 H18 V19 H16 Z";
 
         static int Kolejny(int teraz, int ile, int o) => ((teraz + o) % ile + ile) % ile;
-        // muzyka: nasze, a na końcu własny plik, gdy jest; z wyłączonej strzałka włącza pierwszy albo ostatni
-        int DzwiekObok(int o) { var l = Podklad.Nasze.ToList(); if (U.PodkladPlik != "") l.Add(Podklad.Wlasny); int i = l.IndexOf(U.Podklad); return l[Kolejny(i < 0 && o < 0 ? 0 : i, l.Count, o)]; }
-        int TloObok() => TloKosmosu.Kolej[Kolejny(Array.IndexOf(TloKosmosu.Kolej, U.Tlo), TloKosmosu.Kolej.Length - (U.TloPlik != "" ? 0 : 1), 1)];
-        static string NazwaDzwieku(int i, string plik) => i == Podklad.Wlasny ? System.IO.Path.GetFileNameWithoutExtension(plik) : Tr(Podklad.Nazwy[i]);
+        // muzyka: nasze, a na końcu własne pliki; z wyłączonej strzałka włącza pierwszy albo ostatni
+        int DzwiekObok(int o) { var l = Podklad.Nasze.Concat(Podklad.Moje.Select(Podklad.Numer)).ToList(); int i = l.IndexOf(U.Podklad == Podklad.Wlasny ? Podklad.Numer(U.PodkladPlik) : U.Podklad); return l[Kolejny(i < 0 && o < 0 ? 0 : i, l.Count, o)]; }
+        (int nr, string plik) TloObok() { var m = MojeTla(); var l = TloKosmosu.Kolej.Where(i => i != TloKosmosu.Wlasne).Select(i => (i, "")).Concat(m.Select(p => (TloKosmosu.Wlasne, p))).ToList(); return l[Kolejny(l.FindIndex(x => x.Item1 == U.Tlo && (x.Item2 == "" || WlasnePliki.TenSam(x.Item2, U.TloPlik))), l.Count, 1)]; }
+        static string NazwaDzwieku(int i, string plik) => Podklad.Moj(i) ? NazwaPliku(i == Podklad.Wlasny ? plik : Podklad.Sciezka(i) ?? "") : Tr(Podklad.Nazwy[i]);
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
         void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = U.TonStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.NaStart; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
@@ -58,7 +58,7 @@ namespace VelivoOrbit
         internal static readonly string[] SzybkieGotowe = { "poprz", "muzyka", "nast", "ruch", "tlo", "wyglad", "cisza", "wifi", "bt", "minutnik", "noc", "pulpit", "reka", "historia", "zrzut", "kokpit", "ton", "zarzadca" };
         (string nazwa, ImageSource obraz, Action a)? Szybki(string id)
         {
-            bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { if (gra && unchecked(Environment.TickCount - Podklad.Od) < 180000) OcenMuzyke(Podklad.Teraz, -1); UstawPodklad(DzwiekObok(o)); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
+            bool gra = U.Podklad != Podklad.Bez && !U.PodkladStoi; void InnyDzwiek(int o) { if (gra && unchecked(Environment.TickCount - Podklad.Od) < 180000) OcenMuzyke(Podklad.Teraz, -1); int n = DzwiekObok(o); if (Podklad.Moj(n)) { GrajMoj(Podklad.Sciezka(n)); return; } UstawPodklad(n); Powiedz(Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
             switch (id)
             {
                 case "poprz": return (Tr("Poprzedni dźwięk"), PanelWindows.Obraz(Poprz, Fiol), () => InnyDzwiek(-1));
@@ -66,7 +66,7 @@ namespace VelivoOrbit
                 case "muzyka": return (Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), () => ZatrzymajMuzyke(gra));
                 case "ton": bool ton = U.TonGra && !U.TonStoi; return (Tr(ton ? "Wyłącz ton do relaksu" : "Włącz ton do relaksu"), Kolo.Rysunek(ton ? "a-ton" : "a-ton-stoi"), PrzelaczTon);
                 case "ruch": return (Tr(RuchuNieMa ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(RuchuNieMa ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!RuchuNieMa));
-                case "tlo": int t = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne && !TloKosmosu.Wczytaj(U.TloPlik)) { U.Tlo = 0; t = 0; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
+                case "tlo": var (t, plik) = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne) { UstawMojeTlo(plik); return; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
                 case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
                 case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));
                 case "wifi": return ("Wi-Fi", PanelWindows.Obraz(PanelWindows.T("Internet i sieć").Znak, Ziel), () => Radio(true));

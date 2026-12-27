@@ -61,9 +61,9 @@ namespace VelivoOrbit
         internal event Action Zmiana, Pusto; internal event Action<string> Nieposluszne;
 
         // nasze = okno kręgów, listwaPx = wysokość listwy w punktach ekranu; wolneOkna = programy, którym użytkownik zostawił zwykłe okno
-        internal Przestrzen(IntPtr nasze, Func<string, bool> wolneOkna, Func<string, bool?> naCaly, Func<string, double[]> stoi)
+        internal Przestrzen(IntPtr nasze, Func<string, bool> wolneOkna, Func<string, double[]> stoi)
         {
-            this.nasze = nasze; wolne = wolneOkna; this.naCaly = naCaly; this.stoi = stoi; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
+            this.nasze = nasze; wolne = wolneOkna; this.stoi = stoi; GetWindowThreadProcessId(nasze, out pid); PoAwarii();
             zd = (a, b, h, ob, d, e, f) => { if (ob == 0) Zmienilo(h); }; hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0);   // 3 = inne okno na wierzchu
             czuwa.Tick += Dziennik.Pewnie(() => { Tyk?.Invoke(); Podniesienie(); var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) Pusto?.Invoke(); else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
             potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Biezacy != IntPtr.Zero || h != IntPtr.Zero)) Pusto?.Invoke(); };
@@ -134,8 +134,8 @@ namespace VelivoOrbit
             var k = Klasa(h); return k != "Shell_TrayWnd" && k != "Windows.UI.Core.CoreWindow" && !Pulpit(h) && !wolne(Win.Program(h));
         }
         // ---------- wielkość okna ----------
-        // program otwiera się w swojej wielkości, na środku (właściciel 2026-12-28: „nie może pokazywać, jakie jest oryginalne”, „nawet instalatory”); na cały ekran - gdy sam tak otwiera albo tak wybrano strzałkami w oprawie. Para dalej dzieli ekran na pół
-        readonly Func<string, bool?> naCaly; readonly Dictionary<IntPtr, (int w, int h)> wlasne = new Dictionary<IntPtr, (int, int)>(), nadane = new Dictionary<IntPtr, (int, int)>(); readonly HashSet<IntPtr> przyjete = new HashSet<IntPtr>();   // wielkość treści, ostatnio nadana wielkość całego okna i okna, które ją przyjęły
+        // program zawsze zaczyna na całym ekranie, żeby pasował do tunelu (właściciel 2026-12-27: „niech każde na początku startuje zawsze jak wcześniej na pełnym ekranie”); swoją wielkość dostaje strzałkami w oprawie, a okno o stałej wielkości (instalator) ma ją od razu, na środku. Para dalej dzieli ekran na pół
+        readonly Dictionary<IntPtr, (int w, int h)> wlasne = new Dictionary<IntPtr, (int, int)>(), nadane = new Dictionary<IntPtr, (int, int)>(); readonly HashSet<IntPtr> przyjete = new HashSet<IntPtr>();   // wielkość treści, ostatnio nadana wielkość całego okna i okna, które ją przyjęły
         // okno o stałej wielkości, ale samodzielne i większe niż zwykłe pytanie: instalator, kreator. Pytania programów (z widocznym właścicielem) zostają pytaniami
         bool Samodzielne(IntPtr h, int st) { if ((st & Podpis) != Podpis || !GetWindowRect(h, out var r) || r.W < 320 * skala || r.H < 240 * skala) return false; var w = Sasiad(h, 4); return w == IntPtr.Zero || !IsWindowVisible(w); }   // 4 = właściciel okna
         // miejsce okna w swojej wielkości: 0-1 wolnego pola w poziomie i pionie, 0,5 = środek; przeciągnięte zostaje zapamiętane dla programu. Zawsze całe na ekranie i nad Sterami, więc nie da się go zgubić
@@ -163,11 +163,7 @@ namespace VelivoOrbit
         // uruchomione jako administrator: Windows nie da go przestawić, więc oprawa staje wokół niego tam, gdzie samo stoi
         bool Oporne(IntPtr h) => oporne.Contains(h) && IsWindowVisible(h) && !IsIconic(h) && !Duze(h) && (GetWindowLong(h, -16) & Podpis) == Podpis && (GetWindowLong(h, -20) & 0x08000080) == 0 && MonitorFromWindow(h, 2) == MonitorFromWindow(nasze, 2) && !wolne(Win.Program(h)) && (!Stala(h) || Samodzielne(h, GetWindowLong(h, -16)));
         (int, int) Przytnij(int w, int h) { var e = PoleCale(); return (Math.Max(Math.Min(200, e.W), Math.Min(e.W, w)), Math.Max(Math.Min(120, e.H), Math.Min(e.H, h))); }
-        void Dobierz(IntPtr h, Miejsce m)
-        {
-            var b = Brzegi(h); var e = PoleCale(); int w = m.P.W - b.L - b.R, wy = m.P.H - b.T - b.B; bool stala = Stala(h), duze = w >= 0.9 * e.W && wy >= 0.9 * e.H; if (!stala && (naCaly(Win.Program(h)) ?? (m.Jak == 3 || duze))) return;
-            wlasne[h] = duze && !stala ? ((int)(e.W * 0.68), (int)(e.H * 0.76)) : Przytnij(w, wy);
-        }
+        void Dobierz(IntPtr h, Miejsce m) { if (Stala(h)) { var b = Brzegi(h); wlasne[h] = Przytnij(m.P.W - b.L - b.R, m.P.H - b.T - b.B); } }
         // strzałki w oprawie
         internal void Wielkosc(IntPtr h, bool caly)
         {

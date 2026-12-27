@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -15,9 +16,21 @@ namespace VelivoOrbit
     // Obraz wczytuje się obok, w wielkości kuli, i w pamięci jest tylko ten, który widać
     sealed partial class Okno
     {
+        // własne tło można też usunąć (właściciel 2026-12-27); plik zostaje na dysku
+        void WlasneTlo()
+        {
+            if (U.TloPlik == "") { WybierzTlo(); return; } string n; try { n = System.IO.Path.GetFileName(U.TloPlik); } catch (ArgumentException) { n = U.TloPlik; } var l = new List<(string, Action)>(); var rys = new List<string>();
+            if (U.Tlo != TloKosmosu.Wlasne) { l.Add((Tr("Ustaw to tło"), () => { if (TloKosmosu.Wczytaj(U.TloPlik)) UstawWybraneTlo(TloKosmosu.Wlasne); else Powiedz(Tr("Nie ma już tego pliku albo dysk jest odłączony")); })); rys.Add("o-otworz"); }
+            l.Add((Tr("Wybierz inny plik"), WybierzTlo)); rys.Add("zdjecia"); l.Add((Tr("Usuń to tło"), UsunWlasneTlo)); rys.Add("o-zdejmij"); Krag(Srodek(), n, l, true, rys.ToArray());
+        }
+        void UsunWlasneTlo()
+        {
+            bool film1 = FilmTla.ToFilm(U.TloPlik); U.TloPlik = ""; TloKosmosu.ZapomnijWlasne(); if (U.Tlo == TloKosmosu.Wlasne) U.Tlo = TloKosmosu.Wybrane = 0; if (film1) try { System.IO.File.Delete(FilmTla.Klatka); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
+            Dzwiek.Graj("odlozenie"); Zapisz(); Odnow(); Powiedz(Tr("Własne tło usunięte. Plik został na dysku"));
+        }
         void ListaTel()
         {
-            var kolej = TloKosmosu.Kolej; Wybierz(Tr("Jakie tło?"), Array.IndexOf(kolej, U.Tlo), kolej.Select(i => (Tr(TloKosmosu.Nazwy[i]), (Action)(() => { if (i == TloKosmosu.Wlasne) WybierzTlo(); else UstawWybraneTlo(i); }))).ToList(), kolej.Select(i => "t-" + i).ToArray());
+            var kolej = TloKosmosu.Kolej; Wybierz(Tr("Jakie tło?"), Array.IndexOf(kolej, U.Tlo), kolej.Select(i => (Tr(TloKosmosu.Nazwy[i]), (Action)(() => { if (i == TloKosmosu.Wlasne) WlasneTlo(); else UstawWybraneTlo(i); }))).ToList(), kolej.Select(i => "t-" + i).ToArray());
             var srodek = nakladka.Children.OfType<Border>().First(b => b.Child is StackPanel); var opis = (StackPanel)srodek.Child; var napis = ((Przewijany)opis.Children[0]).Tekst; double s = srodek.Width; if (s < 200) return;
             // napis schodzi na dół, na własną tabliczkę, żeby nie zasłaniał obrazu i dał się czytać na każdym tle
             srodek.Child = null; opis.Width = double.NaN; var tabliczka = new Border { Child = opis, CornerRadius = new CornerRadius(22), Padding = new Thickness(20, 8, 20, 10), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, s * 0.11) }; Z(tabliczka, Border.BackgroundProperty, "TloDymka");

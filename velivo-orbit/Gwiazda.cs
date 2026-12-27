@@ -13,7 +13,7 @@ namespace VelivoOrbit
     sealed class Gwiazda
     {
         internal const int Numer = 7; const double Korona = 1.36;   // płomienie sięgają tyle razy dalej niż brzeg kuli
-        static PixelShader gwiazda, plomienie; static ImageBrush tlo, ogien;
+        static PixelShader gwiazda, plomienie; static Brush tlo, ogien; static double dla;
         readonly Warstwa kula, korona; readonly double cwierc;
 
         sealed class Warstwa : ShaderEffect
@@ -26,10 +26,10 @@ namespace VelivoOrbit
 
         internal Gwiazda(Canvas gdzie, Point c, double d, double doKrawedzi)
         {
-            if (gwiazda == null) { gwiazda = Program("slonce.ps"); plomienie = Program("korona.ps"); } if (tlo == null) { tlo = KulaCentralna.Pedzel("7p.jpg"); ogien = KulaCentralna.Pedzel("7o.jpg"); }
+            if (gwiazda == null) { gwiazda = Program("slonce.ps"); plomienie = Program("korona.ps"); } if (tlo == null || Math.Abs(dla - d) > 1) { tlo = KulaCentralna.Gesty(KulaCentralna.Obraz("7p.jpg"), KulaCentralna.Obwod(d)); ogien = KulaCentralna.Gesty(KulaCentralna.Obraz("7o.jpg"), 1024); dla = d; }
             cwierc = d / 4; kula = new Warstwa(gwiazda, tlo); korona = new Warstwa(plomienie, ogien); korona.Daj(4, Math.Max(1, (Korona - 1) * d / 2 / Math.Max(6, doKrawedzi)), 0, 0, 0);   // płomienie nigdy nie są ucięte krawędzią, najwyżej niższe
-            void P(double s, Brush b, Effect e) { var r = new Rectangle { Width = s, Height = s, Fill = b, Effect = e, IsHitTestVisible = false }; Canvas.SetLeft(r, c.X - s / 2); Canvas.SetTop(r, c.Y - s / 2); gdzie.Children.Add(r); }
-            P(d * Korona, ogien, korona); P(d, tlo, kula);
+            void P(double s, Effect e) { var r = new Rectangle { Width = s, Height = s, Fill = Brushes.Black, Effect = e, IsHitTestVisible = false }; Canvas.SetLeft(r, c.X - s / 2); Canvas.SetTop(r, c.Y - s / 2); gdzie.Children.Add(r); }
+            P(d * Korona, korona); P(d, kula);
             if (Kolo.Jasny) kula.Daj(4, 0.76, 0.6, 0.44, 0.32); else kula.Daj(4, 0, 0, 0, 1);   // w jasnym wyglądzie gwiazda jest rozjaśniona, żeby ciemne napisy dało się czytać
         }
         static PixelShader Program(string n) { var p = new PixelShader { UriSource = KulaCentralna.Adres(n) }; p.Freeze(); return p; }

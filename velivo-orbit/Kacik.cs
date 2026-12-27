@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -10,7 +11,7 @@ using static Velivo.Jezyk;
 namespace VelivoOrbit
 {
     // stałe kółka w rogu: programy w tle, internet i bateria. Bateria tylko w komputerze, który ją ma
-    sealed class Kacik : StackPanel
+    sealed class Kacik
     {
         const string Brak = " M4,20.5 L20,3.5", Kabel = "M4,4 H20 V15.5 H16 V20 H8 V15.5 H4 Z M8.5,4 V8 M12,4 V8 M15.5,4 V8", Obrys = "M2.5,7.5 H18.5 V16.5 H2.5 Z M21.4,10.6 V13.4";
         const uint Ziel = 0xFF5FE3C0, Zol = 0xFFFFD36B, Czer = 0xFFFF6B81;
@@ -38,17 +39,18 @@ namespace VelivoOrbit
             return k.All(t => t == NetworkInterfaceType.Wireless80211 || t == NetworkInterfaceType.Wwanpp || t == NetworkInterfaceType.Wwanpp2) ? Siec.WiFi : Siec.Kabel;
         }
 
-        readonly double d; readonly Action<string> otworz; string stan = ""; readonly Action zmiana;
-        internal Kacik(double d, Action<string> otworz)
+        readonly double d; readonly Action<string> otworz; string stan = ""; readonly Action zmiana; internal readonly List<(string klucz, Kolo k)> Kola = new List<(string, Kolo)>();   // Stery układają je same, każde osobno
+        internal Kacik(double d, Action<string> otworz, Action narysuj)
         {
-            this.d = d; this.otworz = otworz; Orientation = Orientation.Horizontal; VerticalAlignment = VerticalAlignment.Center; zmiana = () => Dispatcher.BeginInvoke(new Action(Odswiez)); Zmieniona += zmiana; Odswiez();
+            this.d = d; this.otworz = otworz; var w = System.Windows.Threading.Dispatcher.CurrentDispatcher; zmiana = () => w.BeginInvoke(new Action(() => { Odswiez(); narysuj(); })); Zmieniona += zmiana; Odswiez();
         }
         internal void Koniec() => Zmieniona -= zmiana;
         // wołane z zegara okna; rysuje tylko przy zmianie
         internal void Odswiez() { var (p, l) = Win.Prad(); Rysuj(Internet, p, l); }
+        internal int Nr { get; private set; }
         internal void Rysuj(Siec s, int procent, bool prad)
         {
-            var n = s + "|" + procent + prad + Kolo.Jasny + Zestaw.Realne; if (n == stan) return; stan = n; Children.Clear();
+            var n = s + "|" + procent + prad + Kolo.Jasny + Zestaw.Realne; if (n == stan) return; stan = n; Nr++; Kola.Clear();
             Dodaj(Okno.TloZnak, 0xFF8FB4FF, "", Tr("W tle: programy, które działają schowane"), "W tle"); var fala = PanelWindows.T("Internet i sieć").Znak; var opis = Tr(s == Siec.WiFi ? "Internet: Wi-Fi" : s == Siec.Kabel ? "Internet: kabel" : s == Siec.Brak ? "Nie ma internetu" : "Internet i sieć");
             Dodaj(s == Siec.Kabel ? Kabel : s == Siec.Brak ? fala + Brak : fala, s == Siec.Brak ? Czer : Ziel, "", opis, "Internet i sieć");
             if (procent >= 0) Dodaj(Znak(procent, prad), prad || procent > 50 ? Ziel : procent > 20 ? Zol : Czer, procent.ToString(), Tr("Bateria: ") + procent + "%" + (prad ? ", " + Tr("podłączony prąd") : ""), "Zasilanie");
@@ -62,7 +64,7 @@ namespace VelivoOrbit
         {
             var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Listwa.Dymek(opis) }; var i = PanelWindows.Obraz(znak, barwa);
             if (liczba == "") k.Sama(i, opis, d * 0.52); else { var s = new StackPanel(); s.Children.Add(new Image { Source = i, Width = d * 0.46, Height = d * 0.38, Stretch = System.Windows.Media.Stretch.UniformToFill }); s.Children.Add(Kolo.T(liczba, d * 0.27)); k.Content = s; System.Windows.Automation.AutomationProperties.SetName(k, opis); }
-            k.Click += (q, e) => otworz(temat); Children.Add(k);
+            k.Click += (q, e) => otworz(temat); Kola.Add((temat, k));
         }
     }
 }

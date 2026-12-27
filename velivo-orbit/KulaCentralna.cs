@@ -18,10 +18,18 @@ namespace VelivoOrbit
     {
         internal const int Mglawica = 2; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce" };
         internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
-        static readonly PixelShader program = Program(); static int gotowa; static ImageBrush swiatlo, barwa, relief;
+        static readonly PixelShader program = Program(); static int gotowa; static double gotowaD; static Brush swiatlo, barwa, relief;
         static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }
         internal static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/kule/" + n);
         internal static BitmapImage Obraz(string n) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
+        // Zwykły ImageBrush Windows ściska do wielkości elementu, zanim odda go karcie: z obrazu dookoła kuli zostawał w poziomie co trzeci punkt i krawędzie płytek miały ząbki (właściciel 2026-12-27). BitmapCacheBrush oddaje obraz w takiej gęstości, jaką mu się poda.
+        // Gęstość dobrana do średnicy: trochę więcej punktów niż na obwodzie kuli, bo dużo za gęsty obraz migocze w ruchu
+        internal static Brush Gesty(ImageSource o, double punktow)
+        {
+            var i = (BitmapSource)o; var v = new DrawingVisual(); RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality); using (var c = v.RenderOpen()) c.DrawImage(i, new Rect(0, 0, i.PixelWidth, i.PixelHeight));
+            double naj = RenderCapability.Tier >> 16 == 0 ? 2048 : 4096; return new BitmapCacheBrush(v) { BitmapCache = new BitmapCache(Math.Min(1, Math.Min(punktow, naj) / i.PixelWidth)) };
+        }
+        internal static double Obwod(double d) => 1.2 * Math.PI * d * (Application.Current?.MainWindow is Window w ? VisualTreeHelper.GetDpi(w).DpiScaleX : 1);
         internal static ImageBrush Pedzel(string n) { var b = new ImageBrush(Obraz(n)); b.Freeze(); return b; }
 
         public static readonly DependencyProperty SwiatloProperty = RegisterPixelShaderSamplerProperty("Swiatlo", typeof(KulaCentralna), 0, SamplingMode.Bilinear), BarwaProperty = RegisterPixelShaderSamplerProperty("Barwa", typeof(KulaCentralna), 1, SamplingMode.Bilinear), ReliefProperty = RegisterPixelShaderSamplerProperty("Relief", typeof(KulaCentralna), 2, SamplingMode.Bilinear);
@@ -34,7 +42,7 @@ namespace VelivoOrbit
 
         internal static KulaCentralna Poloz(Canvas gdzie, int ktora, Point c, double d)
         {
-            if (gotowa != ktora) { swiatlo = Pedzel(ktora + "s.png"); barwa = Pedzel(ktora + "p.jpg"); relief = Pedzel(ktora + "r.jpg"); gotowa = ktora; }
+            if (gotowa != ktora || Math.Abs(gotowaD - d) > 1) { swiatlo = Pedzel(ktora + "s.png"); barwa = Gesty(Obraz(ktora + "p.jpg"), Obwod(d)); relief = Gesty(Obraz(ktora + "r.jpg"), Obwod(d)); gotowa = ktora; gotowaD = d; }
             var k = new KulaCentralna(d); void P(FrameworkElement e) { e.Width = e.Height = d; e.IsHitTestVisible = false; Canvas.SetLeft(e, c.X - d / 2); Canvas.SetTop(e, c.Y - d / 2); gdzie.Children.Add(e); }
             P(new Rectangle { Fill = swiatlo, Effect = k }); if (ktora == Mglawica) P(new Image { Source = Obraz(ktora + "o.png") }); return k;   // odblaski szkła stoją, obraca się tylko wnętrze
         }

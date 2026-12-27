@@ -19,6 +19,7 @@ namespace VelivoOrbit
             try { if (FilmTla.ToFilm(p)) { if (!System.IO.File.Exists(p)) return false; p = FilmTla.Klatka; } var o = (BitmapSource)Okno.Zdjecie(p, (int)Math.Min(3840, SystemParameters.PrimaryScreenWidth * 1.5)); if (o.PixelWidth < 16 || o.PixelHeight < 16) return false; obraz = o; obrazDla = Wlasne; gotowy = null; _male[Wlasne] = null; return true; }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is InvalidOperationException || ex is ArgumentException || ex is System.Runtime.InteropServices.COMException || ex is OverflowException) { Dziennik.Blad(ex, "własne tło"); return false; }
         }
+        internal static void ZapomnijWlasne() { if (obrazDla == Wlasne) { obraz = null; obrazDla = 0; gotowy = null; } _male[Wlasne] = null; }
         // przy starcie: brak pliku (odłączony dysk) = barwy Velivo; ustawienie zostaje i obraz wraca przy następnym uruchomieniu
         internal static void Start(int i, string p) { Wybrane = i; obraz = null; obrazDla = 0; gotowy = null; if (i == Wlasne && p != "") Wczytaj(p); }
         // null = barwy Velivo

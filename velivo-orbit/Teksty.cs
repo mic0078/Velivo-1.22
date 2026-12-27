@@ -694,6 +694,7 @@ namespace Velivo
             { "Rozpakowywanie nieudane", "Unpacking failed" },
             { "Rozpakowywanie wykonane", "Unpacking complete" },
             { "Czarna dziura z orbity", "Black hole from the orbit" }, { "Prawdziwy kosmos", "Real space" }, { "nie działa", "not working" }, { "odczyt", "read" }, { "zapis", "write" }, { "odczyt ", "read " }, { "zapis ", "write " }, { "Dyski: ile teraz czytają i zapisują", "Disks: how much they read and write now" },
+            { "Komputer: ", "Computer: " }, { "Udostępniony folder: ", "Shared folder: " },
             { "Dysk sieciowy ", "Network drive " },
             { "Czarna dziura: ", "Black hole: " },
             { "na orbicie i w Sterach", "on the orbit and in the Controls" },

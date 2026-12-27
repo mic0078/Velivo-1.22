@@ -31,7 +31,7 @@ namespace VelivoOrbit
         }
         internal static void Opisz(string p, Func<bool> jeszcze, Action<string, bool> pokaz)
         {
-            if (Dysk(p)) { pokaz(OpisDysku(p), true); return; } var a = File.GetAttributes(p); var zm = Tr("Zmienione: ") + File.GetLastWriteTime(p).ToString("g") + ((a & FileAttributes.Hidden) != 0 ? "\n" + Tr("Ukryte") : "");
+            if (Dysk(p)) { var (host, udzial) = Maszyna(Polaczenie(p)); bool ip = host != null && System.Net.IPAddress.TryParse(host, out _); var kto = host == null ? "" : Tr("Komputer: ") + host + "\n" + (udzial == "" ? "" : Tr("Udostępniony folder: ") + udzial + "\n"); if (host != null) pokaz(kto + Tr("liczę…"), false); var o = OpisDysku(p); pokaz(kto + o, !ip); if (!ip || !jeszcze()) return; var nazwa = NazwaKomputera(host); pokaz(nazwa == null ? kto + o : kto.Replace(Tr("Komputer: ") + host, Tr("Komputer: ") + nazwa + " (" + host + ")") + o, true); return; } var a = File.GetAttributes(p); var zm = Tr("Zmienione: ") + File.GetLastWriteTime(p).ToString("g") + ((a & FileAttributes.Hidden) != 0 ? "\n" + Tr("Ukryte") : "");
             if ((a & FileAttributes.Directory) == 0) { var r = Path.GetExtension(p).TrimStart('.').ToUpperInvariant(); var opis = Tr("Rodzaj: ") + (r == "" ? Tr("plik") : Tr("plik ") + r) + "\n" + Tr("Rozmiar: ") + KoszWindows.Rozmiar(new FileInfo(p).Length); var rest = "\n" + zm + "\n" + Tr("Utworzone: ") + File.GetCreationTime(p).ToString("g"); pokaz(opis + rest, false); var wiecej = Szczegoly(p); if (jeszcze()) pokaz(opis + wiecej + rest, true); return; }
             int pl = 0, fo = 0; long raz = 0; bool nie = false; int start = Environment.TickCount, ost = start; var stos = new Stack<string>(); bool Czas() => unchecked(Environment.TickCount - start) < Najdluzej;
             void Wejdz(string f, bool pierwszy)
@@ -72,6 +72,15 @@ namespace VelivoOrbit
                 catch (Exception) { }   // tylko dodatek do dymka
             }) { IsBackground = true, Name = "Velivo-dymek" }; w.SetApartmentState(ApartmentState.STA); w.Start(); return w.Join(3000) ? l : new List<string>();
         }
+        // na jakim komputerze leży dysk sieciowy (właściciel 2026-12-27: „brakuje na jakiej maszynie, może być ich więcej w sieci”). Windows ma to zapisane u siebie, więc widać też przy wyłączonym komputerze
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)] static extern int WNetGetConnection(string litera, System.Text.StringBuilder s, ref int ile);
+        static string Polaczenie(string p) { if (p.StartsWith(@"\\", StringComparison.Ordinal)) return p; var s = new System.Text.StringBuilder(1024); int n = s.Capacity; int w = WNetGetConnection(p.Substring(0, 2), s, ref n); return w == 0 || w == 1201 ? s.ToString() : null; }   // 1201 = zapamiętany, teraz niepołączony
+        internal static (string host, string udzial) Maszyna(string sciezka)
+        {
+            if (sciezka == null || !sciezka.StartsWith(@"\\", StringComparison.Ordinal)) return (null, ""); var c = sciezka.Substring(2).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries); if (c.Length == 0 || c[0] == "?" || c[0] == ".") return (null, ""); int m = c[0].IndexOf('@'); return (m > 0 ? c[0].Substring(0, m) : c[0], string.Join("\\", c, 1, c.Length - 1));
+        }
+        // połączony po adresie: nazwa, jeśli sieć ją zna
+        static string NazwaKomputera(string adres) { try { var n = System.Net.Dns.GetHostEntry(adres).HostName; return string.IsNullOrEmpty(n) || n == adres ? null : n.Split('.')[0]; } catch (Exception ex) when (ex is System.Net.Sockets.SocketException || ex is ArgumentException) { return null; } }
         static string OpisDysku(string p)
         {
             var g = p.Substring(0, 2) + "\\"; if (!GetDiskFreeSpaceEx(g, out var moje, out var cale, out _) || cale == 0) return Tr("Ten dysk teraz nie działa"); string n = ""; try { n = new DriveInfo(g).VolumeLabel; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }

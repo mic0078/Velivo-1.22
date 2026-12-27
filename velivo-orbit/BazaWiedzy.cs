@@ -12,17 +12,17 @@ using static Velivo.Jezyk;
 
 namespace VelivoOrbit
 {
-    // 🎲 losowa kolejka: nic nie wraca, zanim nie pokaże się reszta. Gdy lista z internetu się zmieni, pokazane zostają pokazane, a nowe trafiają do kolejki
+    // 🎲 losowa kolejka: najpierw to, co przyszło z internetu; nic nie wraca, zanim nie pokaże się reszta. Gdy lista z internetu się zmieni, pokazane zostają pokazane, a nowe trafiają do kolejki
     sealed class Talia<T>
     {
-        static readonly Random los = new Random(); readonly Func<T, string> klucz; List<T> kolej = new List<T>(); int nr = -1;
-        internal Talia(Func<T, string> klucz) { this.klucz = klucz; }
+        static readonly Random los = new Random(); readonly Func<T, string> klucz; readonly Func<T, bool> nowe; List<T> kolej = new List<T>(); int nr = -1;
+        internal Talia(Func<T, string> klucz, Func<T, bool> nowe) { this.klucz = klucz; this.nowe = nowe; }
         internal int Nr => nr + 1; internal int Ile => kolej.Count; internal T Teraz => kolej[Math.Max(0, nr)];
         // pokazane = co liczy się jako już widziane, gdy kolejka dopiero powstaje
         internal Talia<T> Ustaw(List<T> wszystkie, Func<T, bool> pokazane)
         {
             var ma = new Dictionary<string, T>(); foreach (var x in wszystkie) ma[klucz(x)] = x; if (kolej.Count == ma.Count && kolej.All(x => ma.ContainsKey(klucz(x)))) { for (int i = 0; i < kolej.Count; i++) kolej[i] = ma[klucz(kolej[i])]; return this; }
-            var byly = kolej.Count == 0 ? ma.Values.Where(pokazane).ToList() : kolej.Take(nr + 1).Where(x => ma.ContainsKey(klucz(x))).Select(x => ma[klucz(x)]).ToList(); var k = new HashSet<string>(byly.Select(klucz)); nr = byly.Count - 1; kolej = byly.Concat(ma.Values.Where(x => !k.Contains(klucz(x))).OrderBy(x => los.Next())).ToList(); return this;
+            var byly = kolej.Count == 0 ? ma.Values.Where(pokazane).ToList() : kolej.Take(nr + 1).Where(x => ma.ContainsKey(klucz(x))).Select(x => ma[klucz(x)]).ToList(); var k = new HashSet<string>(byly.Select(klucz)); nr = byly.Count - 1; kolej = byly.Concat(ma.Values.Where(x => !k.Contains(klucz(x))).OrderBy(x => nowe(x) ? 0 : 1).ThenBy(x => los.Next())).ToList(); return this;
         }
         internal bool Koniec => nr + 1 >= kolej.Count;
         internal T Nastepna()
@@ -53,7 +53,7 @@ namespace VelivoOrbit
         internal static Talia<Fakt> Fakty(string swiat)
         {
             if (czytane == null) { czytane = new HashSet<string>(); try { if (File.Exists(PlikCzytanych)) czytane = new HashSet<string>(File.ReadAllLines(PlikCzytanych)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "przeczytane"); } }
-            if (fakty.TryGetValue(swiat, out var t)) return t.Ustaw(Wszystkie(swiat), null); fakty[swiat] = t = new Talia<Fakt>(x => x.Klucz); t.Ustaw(Wszystkie(swiat), x => czytane.Contains(Znak(x))); if (swiat == "_" && t.Nr == 0) t.Wybierz(Ciekawostki.O[swiat][0]); return t;
+            if (fakty.TryGetValue(swiat, out var t)) return t.Ustaw(Wszystkie(swiat), null); fakty[swiat] = t = new Talia<Fakt>(x => x.Klucz, x => x.Siec); t.Ustaw(Wszystkie(swiat), x => czytane.Contains(Znak(x))); if (swiat == "_" && t.Nr == 0) t.Wybierz(Ciekawostki.O[swiat][0]); return t;
         }
         // przeczytane zostają także po zamknięciu Orbita; po ostatniej ciekawostce świat zaczyna się od nowa
         internal static Fakt Czytaj(string swiat, string wybrana = null)
@@ -68,7 +68,7 @@ namespace VelivoOrbit
         {
             var sw = Swiat.O[swiat]; var w = sw.Zdjecia.Select(z => new Foto { Plik = z.plik, Opis = Tr(z.opis), Autor = z.autor }).ToList(); var l = Lista;
             if (l != null) foreach (var z in l.zdjecia.Concat(l.galeria)) if (z.swiat == swiat && (!tylkoGotowe || DzienKosmosu.Gotowe(z) != null)) w.Add(new Foto { W = z, Opis = z.T[0], Autor = z.autor });
-            if (!zdjecia.TryGetValue(swiat, out var t)) zdjecia[swiat] = t = new Talia<Foto>(x => x.Klucz); return t.Ustaw(w, x => x.Plik == sw.Zdjecia[0].plik);
+            if (!zdjecia.TryGetValue(swiat, out var t)) zdjecia[swiat] = t = new Talia<Foto>(x => x.Klucz, x => x.W != null); return t.Ustaw(w, x => x.Plik == sw.Zdjecia[0].plik);
         }
         internal static IEnumerable<(string swiat, Fakt f)> Szukaj(Func<string, bool> pasuje) => Swiat.Kolej.SelectMany(s => Wszystkie(s).Where(f => pasuje(f.Tekst)).Select(f => (s, f)));
         static int bezSieci; static bool nieMa;

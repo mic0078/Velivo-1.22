@@ -110,8 +110,9 @@ namespace VelivoOrbit
 
             // 🎲 ciekawostki i zdjęcia na życzenie. Zdjęcie pobiera się dopiero po kliknięciu, w tle nic się samo nie ściąga
             var karta = new Grid(); Na(karta, 636, 466); var rzad = new StackPanel { Orientation = Orientation.Horizontal }; Na(rzad, 636, 754); var stan = NapisOkna("", 14, false, Zloty, 0); stan.HorizontalAlignment = HorizontalAlignment.Center; var pod = new Grid { Width = 546 }; pod.Children.Add(stan); Na(pod, 636, 818); const string Kosmos = BazaWiedzy.Wszechswiat; string mowi = null;
-            bool Moje() => kap.IsLoaded && nakladka.Visibility == Visibility.Visible; void NaOkno(Action a) => Dispatcher.BeginInvoke(new Action(() => { if (Moje()) a(); })); void BezSieci() { BazaWiedzy.BrakSieci = true; stan.Text = Tr("Nie ma internetu. Losuję z tego, co jest w Orbicie"); }
-            void SwiezaLista() { if (U.Nowosci && DzienKosmosu.Stary) DzienKosmosu.Pobierz(0, ok => NaOkno(() => { if (ok) { BazaWiedzy.BrakSieci = false; stan.Text = ""; } else BezSieci(); })); }
+            bool Moje() => kap.IsLoaded && nakladka.Visibility == Visibility.Visible; void NaOkno(Action a) => Dispatcher.BeginInvoke(new Action(() => { if (Moje()) a(); })); void Napisz() => stan.Text = Tr("Nie ma internetu. Losuję z tego, co jest w Orbicie"); void BezSieci() { BazaWiedzy.BrakSieci = true; Napisz(); }
+            // kto otwiera okno, ten chce czytać: lista starsza niż 10 minut odświeża się od razu
+            void SwiezaLista(Action potem = null) { if (!U.Nowosci || !DzienKosmosu.Stary(DzienKosmosu.NaZyczenie)) return; if (BazaWiedzy.BrakSieci) { if (potem == null) Napisz(); return; } DzienKosmosu.Pobierz(0, ok => NaOkno(() => { if (ok) { BazaWiedzy.BrakSieci = false; stan.Text = ""; potem?.Invoke(); } else if (potem == null) BezSieci(); })); }
             Button P(string znak, uint barwa, string t, double szer, Action a, bool wybrany) { var b = PrzyciskZ(znak, t, a, false, 15, barwa); b.Height = 46; b.Width = szer; b.Padding = new Thickness(8, 0, 8, 0); if (rzad.Children.Count > 0) b.Margin = new Thickness(14, 0, 0, 0); if (wybrany) { b.BorderBrush = Kolo.Mieta; b.BorderThickness = new Thickness(1.8); } rzad.Children.Add(b); return b; }
             var losuj = PrzyciskZ(ZnakKostki, Tr("Losuj zdjęcie"), () => { }, false, 14.5, MietaZnak); losuj.Height = 44; losuj.HorizontalAlignment = HorizontalAlignment.Right; losuj.VerticalAlignment = VerticalAlignment.Bottom; losuj.Margin = new Thickness(0, 0, 16, 16); var naZdjeciu = new Grid { Width = 560, Height = 467 }; naZdjeciu.Children.Add(losuj); Na(naZdjeciu, 44, 94);
             void Wstaw(BazaWiedzy.Foto z, Talia<BazaWiedzy.Foto> t, string plik)
@@ -120,7 +121,7 @@ namespace VelivoOrbit
             }
             void LosujZdjecie(string s)
             {
-                widok = s; int moje = ++pobiera; stan.Text = ""; bool bez = U.Nowosci && BazaWiedzy.BrakSieci; if (bez) BezSieci(); else SwiezaLista(); var t = BazaWiedzy.Zdjecia(s, bez); var z = t.Nastepna(); var p = z.Plik ?? DzienKosmosu.Gotowe(z.W); if (p != null) { Wstaw(z, t, p); return; }
+                widok = s; int moje = ++pobiera; stan.Text = ""; bool bez = U.Nowosci && BazaWiedzy.BrakSieci; if (bez) Napisz(); else SwiezaLista(); var t = BazaWiedzy.Zdjecia(s, bez); var z = t.Nastepna(); var p = z.Plik ?? DzienKosmosu.Gotowe(z.W); if (p != null) { Wstaw(z, t, p); return; }
                 op.Text = Tr("Pobieram zdjęcie…"); au.Text = ""; DzienKosmosu.DoGalerii(z.W, q => NaOkno(() => { if (moje != pobiera) return; if (q != null) { Wstaw(z, t, q); return; } BezSieci(); var t2 = BazaWiedzy.Zdjecia(s, true); var z2 = t2.Nastepna(); Wstaw(z2, t2, z2.Plik ?? DzienKosmosu.Gotowe(z2.W)); }));
             }
             losuj.Click += (s, e) => { Dzwiek.Graj("wiecej", 4); LosujZdjecie(widok); if (losuj.Content is StackPanel p) ((TextBlock)p.Children[1]).Text = Tr("Następne zdjęcie"); System.Windows.Automation.AutomationProperties.SetName(losuj, Tr("Następne zdjęcie")); losuj.BorderBrush = Kolo.Mieta; };
@@ -139,7 +140,7 @@ namespace VelivoOrbit
                 else { fo = P(ZnakKostki, MietaZnak, kosmos ? Tr("Następna ciekawostka") : Tr(OCzym[swiat]), kosmos ? 402 : 183, () => Klik(swiat), mowi == swiat); if (!kosmos) { var b = P(ZnakSwiata, ZlotyZnak, Tr("Cały wszechświat"), 205, () => Klik(Kosmos), mowi == Kosmos); if (mowi == Kosmos) fo = b; } P(ZnakOpisu, 0xFFF4F2FF, Tr("Opis"), 130, () => { Dzwiek.Graj("wiecej", 4); Opisz(); }, false); }
                 if (ognisko) fo.Focus();
             }
-            Przyciski(); NaSrodek(kap, W, H); dal.Focus(); if (wybrana != null) Ciekawostka(swiat, wybrana);
+            Przyciski(); NaSrodek(kap, W, H); dal.Focus(); if (wybrana != null) Ciekawostka(swiat, wybrana); int poczatek = pobiera; SwiezaLista(() => { if (mowi == null && pobiera == poczatek && DzienKosmosu.Nowe(swiat) != nowe) RysujSwiat(swiat); });
         }
         void NaSrodek(FrameworkElement co, double w, double h)
         {

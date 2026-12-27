@@ -60,7 +60,9 @@ namespace VelivoOrbit
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie świata"); PlikiRobocze.Zawiodl(); }
             potem(p);
         });
-        internal static bool Stary => Lista == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > 20;
+        internal const double NaZyczenie = 1 / 6.0;   // godziny: otwarcie okna świata i każde losowanie sprawdza listę najwyżej co 10 minut
+        // lista bez ciekawostek pochodzi ze starszego Orbita i nie liczy się jako świeża (2026-12-27: przez 20 godzin zasłaniała nową, więc losowały się tylko wbudowane)
+        internal static bool Stary(double godzin) => Lista?.fakty == null || !File.Exists(PlikSpisu) || (DateTime.Now - File.GetLastWriteTime(PlikSpisu)).Duration().TotalHours > godzin;
 
         // z zegara okna; tylko porównanie czasu, dopóki nie pora
         internal static void Sprawdz() { if (DateTime.Now < nastepne) return; nastepne = DateTime.Now.AddHours(1); Pobierz(1, null); }
@@ -73,8 +75,8 @@ namespace VelivoOrbit
                 bool ok = false;
                 try
                 {
-                    Directory.CreateDirectory(Folder); bool stary = Stary; if (stary) PobierzSpis();
-                    if (dni == 0) ok = !stary || !Stary; else if (Lista != null) { ok = true; for (int i = 0; i < dni; i++) { var w = Na(DateTime.Today.AddDays(-i)); ok &= PobierzZdjecie(w, Plik(w)); } if (ok) { nastepne = DateTime.Today.AddDays(1).AddMinutes(5); Sprzatnij(); } }
+                    Directory.CreateDirectory(Folder); double g = dni == 0 ? NaZyczenie : 20; bool stary = Stary(g); if (stary) PobierzSpis();
+                    if (dni == 0) ok = !stary || !Stary(g); else if (Lista != null) { ok = true; for (int i = 0; i < dni; i++) { var w = Na(DateTime.Today.AddDays(-i)); ok &= PobierzZdjecie(w, Plik(w)); } if (ok) { nastepne = DateTime.Today.AddDays(1).AddMinutes(5); Sprzatnij(); } }
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zdjęcie dnia"); ok = false; PlikiRobocze.Zawiodl(); }
                 finally { Volatile.Write(ref pracuje, 0); }

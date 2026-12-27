@@ -184,7 +184,7 @@ namespace VelivoOrbit
         void Stanal(IntPtr h) { if (odlozone.Contains(h) || !naZywo.Contains(h)) return; Koniec(h); OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(false); }
         // kliknięty program ma pierwszeństwo: na czas otwierania i lotu przez tunel film w kuli stoi, żeby karta, procesor i program z filmem nie miały wtedy naszej pracy
         static int ustepuje; internal static void FilmUstap() => Volatile.Write(ref ustepuje, Environment.TickCount + 2500 | 1);
-        static bool FilmStoi { get { int u = Volatile.Read(ref ustepuje); if (u != 0 && unchecked(Environment.TickCount - u) >= 0) { Volatile.Write(ref ustepuje, 0); u = 0; } return u != 0 || Tunel.Leci; } }
+        static bool FilmStoi { get { int u = Volatile.Read(ref ustepuje); if (u != 0 && unchecked(Environment.TickCount - u) >= 0) { Volatile.Write(ref ustepuje, 0); u = 0; } return u != 0 || Laduje || Tunel.Leci; } }
         void Klatki()
         {
             var ost = new Dictionary<IntPtr, (int[] p, long nowy, long kiedy, bool stoi)>(); var pamiec = new Dictionary<IntPtr, (Podglad.Stale s, int[] wolna)>(); void Oddaj(Func<IntPtr, bool> czyje) { foreach (var h in pamiec.Keys.Where(czyje).ToList()) { pamiec[h].s.Dispose(); pamiec.Remove(h); ost.Remove(h); } } var z = Stopwatch.StartNew(); DispatcherOperation<bool> op = null; int zwloka = 0, ciezko = 0;

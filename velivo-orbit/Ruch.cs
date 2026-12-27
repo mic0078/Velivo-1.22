@@ -83,7 +83,7 @@ namespace VelivoOrbit
         bool WspolnyTakt => ruchZ != null && ruchZ.IsEnabled && MozeRuszac;
         void KrokRuchu()
         {
-            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; film?.Graj(WidacKosmos && !TloStoi); if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchZ.Co = OdstepKlatek; ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Co = 400; return; } ruchZ.Co = OdstepKlatek; Rusz(dt); KokpitZRuchem();
+            double t = ruchCzas.Elapsed.TotalSeconds, dt = Math.Min(0.5, t - ruchPoprz); ruchPoprz = t; if (Laduje) { film?.Graj(false); ruchZ.Co = 200; return; } film?.Graj(WidacKosmos && !TloStoi); if (!MozeRuszac && WidacKosmos && swiatla.Any(s => s.Gdzie == nakladka)) { ruchZ.Co = OdstepKlatek; ruchT += dt; RuszTlo(dt); RuszSwiatla(nakladka); return; } if (!MozeRuszac) { ruchZ.Co = 400; return; } ruchZ.Co = OdstepKlatek; Rusz(dt); KokpitZRuchem();
         }
         void Rusz(double dt)
         {

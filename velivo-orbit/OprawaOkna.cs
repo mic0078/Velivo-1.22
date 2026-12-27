@@ -29,7 +29,7 @@ namespace VelivoOrbit
         internal void ZwykleOkno(IntPtr h, bool zwykle, bool raz = false)
         {
             var prog = Win.Program(h).ToLowerInvariant(); if (prog == "" || przestrzen == null) return; if (Przypiety(h)) OdepnijOkno(h); if (!zwykle || !raz) { U.Wolne.Remove(prog); if (zwykle) U.Wolne.Add(prog); Zapisz(); } przestrzen.Raz(h, zwykle && raz); Dzwiek.Graj("odlozenie");
-            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); przestrzen.Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("To jest teraz zwykłe okno Windows"), nazwa, Tr("W naszej oprawie"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
+            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); przestrzen.Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("Zwykłe okno Windows"), nazwa, Tr("W oprawie Orbit"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
         }
 
         void WyborZwyklego(Action raz, Action zawsze) => Krag(Srodek(), Tr("Zwykłe okno Windows"), new List<(string, Action)> { (Tr("Tylko raz"), raz), (Tr("Do odwołania"), zawsze) }, true, "o-okno", "przypiete");

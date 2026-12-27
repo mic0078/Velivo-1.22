@@ -69,11 +69,11 @@
 {"swiat": "Wenus", "pl": "Skończyła się misja Akatsuki, ostatniej sondy krążącej wokół Wenus (2025).", "en": "The mission of Akatsuki, the last probe orbiting Venus, has ended (2025)."},
 {"swiat": "Ziemia", "pl": "Odkryto małą planetoidę 2025 PN7, która okrąża Słońce razem z Ziemią (2025).", "en": "A small asteroid, 2025 PN7, was found circling the Sun alongside Earth (2025)."},
 {"swiat": "Księżyc", "pl": "Czworo ludzi z misji Artemis II obleciało Księżyc, pierwszy raz od 1972 roku (2026).", "en": "Four people of Artemis II flew around the Moon, for the first time since 1972 (2026)."},
-{"swiat": "Mars", "pl": "Łazik Perseverance znalazł skałę ze śladami, które mogło zostawić dawne życie (2025).", "en": "The Perseverance rover found a rock with marks that ancient life might have left (2025)."},
-{"swiat": "Jowisz", "pl": "Sonda Juno zauważyła na księżycu Io najpotężniejszy znany wybuch wulkanów (2025).", "en": "The Juno probe spotted the most powerful known volcanic eruption, on the moon Io (2025)."},
+{"swiat": "Mars", "pl": "Łazik Curiosity pobił rekord: pracuje na innej planecie najdłużej ze wszystkich pojazdów (23 grudnia 2026).", "en": "The Curiosity rover set a record: the longest any craft has worked on another planet’s surface (23 December 2026)."},
+{"swiat": "Jowisz", "pl": "Przybyło 18 nowych księżyców Jowisza. Razem ma ich 115 (2026).", "en": "18 new moons of Jupiter were added, making 115 in all (2026)."},
 {"swiat": "Saturn", "pl": "Na południowym biegunie teleskop Hubble’a zobaczył falę w kształcie dziesięciokąta (2026).", "en": "At the south pole the Hubble telescope saw a wave shaped like a ten-sided figure (2026)."},
-{"swiat": "Neptun", "pl": "Teleskop Webba pierwszy raz zobaczył zorzę na Neptunie (2025).", "en": "The Webb telescope saw an aurora on Neptune for the first time (2025)."},
-{"swiat": "Czarna dziura", "pl": "Usłyszano zderzenie dwóch czarnych dziur, po którym została jedna o masie około 225 Słońc (2025).", "en": "Two black holes were heard colliding, leaving one with the mass of about 225 Suns (2025)."},
+{"swiat": "Neptun", "pl": "W pierścieniu Neptuna pojawił się nowy jasny łuk. Nazwano go Szczerość (2026).", "en": "A new bright arc has appeared in a ring of Neptune. It was named Sincerity (2026)."},
+{"swiat": "Czarna dziura", "pl": "Teleskop Gaia znalazł najbliższą znaną czarną dziurę, Gaia BH21, około 650 lat świetlnych od nas (2026).", "en": "The Gaia telescope found the closest known black hole, Gaia BH21, about 650 light years away (2026)."},
 {"swiat": "Wszechświat", "pl": "Voyager 1 jako pierwszy oddalił się od Ziemi o całą dobę świetlną (18 listopada 2026).", "en": "Voyager 1 was the first craft to get a full light day away from Earth (18 November 2026)."}
 ],
 "galeria": [
@@ -188,7 +188,7 @@
 {"swiat": "Jowisz", "pl": "Sonda Juno weszła na orbitę wokół Jowisza 4 lipca 2016 roku i zagląda nad jego bieguny", "en": "The Juno probe entered orbit around Jupiter on 4 July 2016 and looks down on its poles", "zrodlo": "NASA"},
 {"swiat": "Jowisz", "pl": "Głęboko w Jowiszu jest ocean z wodoru ściśniętego tak mocno, że zachowuje się jak metal", "en": "Deep inside Jupiter is an ocean of hydrogen squeezed so hard that it behaves like a metal", "zrodlo": "NASA"},
 {"swiat": "Jowisz", "pl": "Jowisz ma najsilniejsze pole magnetyczne ze wszystkich planet", "en": "Jupiter has the strongest magnetic field of all the planets", "zrodlo": "NASA"},
-{"swiat": "Jowisz", "pl": "Jowisz ma ponad 100 oficjalnie uznanych księżyców", "en": "Jupiter has more than 100 officially recognized moons", "zrodlo": "NASA"},
+{"swiat": "Jowisz", "pl": "Jowisz ma 115 oficjalnie uznanych księżyców. Tylko w 2026 roku przybyło ich osiemnaście", "en": "Jupiter has 115 officially recognized moons. Eighteen of them were added in 2026 alone", "zrodlo": "NASA"},
 {"swiat": "Jowisz", "pl": "W chmurach Jowisza uderzają potężne błyskawice", "en": "Powerful lightning flashes in the clouds of Jupiter", "zrodlo": "NASA"},
 {"swiat": "Jowisz", "pl": "Kallisto, księżyc Jowisza, jest prawie tak duży jak planeta Merkury", "en": "Callisto, a moon of Jupiter, is about the size of the planet Mercury", "zrodlo": "NASA"},
 {"swiat": "Jowisz", "pl": "Io, księżyc Jowisza, ciągle zmienia wygląd, bo zalewa go świeża lawa z wulkanów", "en": "Io, a moon of Jupiter, keeps changing its look as fresh lava covers it", "zrodlo": "NASA"},
@@ -220,7 +220,7 @@
 {"swiat": "Neptun", "pl": "Wielka Ciemna Plama z 1989 roku zniknęła. Potem na Neptunie pojawiały się i znikały inne", "en": "The Great Dark Spot of 1989 is gone. Other spots have since come and gone on Neptune", "zrodlo": "NASA"},
 {"swiat": "Neptun", "pl": "Na Trytonie, księżycu Neptuna, jest około 235 stopni mrozu", "en": "On Triton, a moon of Neptune, it is about −235 °C", "zrodlo": "NASA"},
 {"swiat": "Neptun", "pl": "Gejzery na Trytonie wyrzucają lodowy pył na ponad 8 kilometrów w górę", "en": "Geysers on Triton throw icy material more than 8 km high", "zrodlo": "NASA"},
-{"swiat": "Neptun", "pl": "Jaśniejsze kawałki pierścienia Neptuna mają nazwy: Wolność, Równość, Braterstwo i Odwaga", "en": "The brighter arcs in a ring of Neptune are named Liberty, Equality, Fraternity and Courage", "zrodlo": "NASA"},
+{"swiat": "Neptun", "pl": "Jasne łuki w pierścieniu Neptuna się zmieniają: Odwaga i Wolność zniknęły, a w 2026 roku ogłoszono nowy, Szczerość", "en": "The bright arcs in a ring of Neptune keep changing: Courage and Liberty are gone, and in 2026 a new one, Sincerity, was announced", "zrodlo": "Obserwatorium Paryskie"},
 {"swiat": "Neptun", "pl": "Neptun ma 16 znanych księżyców", "en": "Neptune has 16 known moons", "zrodlo": "NASA"},
 {"swiat": "Czarna dziura", "pl": "Czarna dziura w gromadzie Perseusza wysyła falę dźwiękową. To ton b, 57 oktaw poniżej środka klawiatury", "en": "The black hole in the Perseus cluster sends out a sound wave: a B-flat 57 octaves below middle C", "zrodlo": "NASA"},
 {"swiat": "Czarna dziura", "pl": "Czarna dziura Gaia BH3 ma masę około 33 Słońc i leży niecałe 2 tysiące lat świetlnych od nas (odkryta w 2024 roku)", "en": "The black hole Gaia BH3 has the mass of about 33 Suns and lies under 2,000 light years away (found in 2024)", "zrodlo": "ESA"},
@@ -239,7 +239,16 @@
 {"swiat": "Wszechświat", "pl": "Pluton ma tylko około 2377 kilometrów średnicy, mniej niż nasz Księżyc", "en": "Pluto is only about 2,377 km across, smaller than our Moon", "zrodlo": "NASA"},
 {"swiat": "Wszechświat", "pl": "Ceres to największe ciało w pasie między Marsem a Jowiszem i jedna z pięciu uznanych planet karłowatych", "en": "Ceres is the largest body in the belt between Mars and Jupiter and one of five recognized dwarf planets", "zrodlo": "NASA"},
 {"swiat": "Wszechświat", "pl": "Za Neptunem krąży pierścień lodowych brył, Pas Kuipera. Najsłynniejszą z nich jest Pluton", "en": "Beyond Neptune lies a ring of icy bodies, the Kuiper Belt. Pluto is its most famous member", "zrodlo": "NASA"},
-{"swiat": "Wszechświat", "pl": "Voyager 2 doleci na odległość jednej doby świetlnej dopiero w listopadzie 2035 roku", "en": "Voyager 2 will reach a distance of one light day only in November 2035", "zrodlo": "NASA/JPL"}
+{"swiat": "Wszechświat", "pl": "Voyager 2 doleci na odległość jednej doby świetlnej dopiero w listopadzie 2035 roku", "en": "Voyager 2 will reach a distance of one light day only in November 2035", "zrodlo": "NASA/JPL"},
+{"swiat": "Czarna dziura", "pl": "Najbliższa znana czarna dziura, Gaia BH21, jest około 650 lat świetlnych od nas. Waży tyle co 10 Słońc i nic nam nie grozi (2026)", "en": "The closest known black hole, Gaia BH21, is about 650 light years away. It weighs as much as 10 Suns and is no threat to us (2026)", "zrodlo": "ESA"},
+{"swiat": "Czarna dziura", "pl": "W grudniu 2026 roku teleskop Gaia pokazał od razu 23 nowe, uśpione czarne dziury", "en": "In December 2026 the Gaia telescope revealed 23 new dormant black holes at once", "zrodlo": "ESA"},
+{"swiat": "Czarna dziura", "pl": "W największym zderzeniu czarnych dziur, jakie dotąd wykryto, powstała jedna o masie około 225 Słońc", "en": "The biggest black hole collision detected so far left one with the mass of about 225 Suns", "zrodlo": "LIGO/Caltech"},
+{"swiat": "Mars", "pl": "Od 23 grudnia 2026 roku Curiosity jest najdłużej pracującym łazikiem na innej planecie. Pobił rekord Opportunity: 5111 marsjańskich dni", "en": "Since 23 December 2026 Curiosity has been the longest-working rover on another planet. It beat Opportunity’s record of 5,111 Martian days", "zrodlo": "NASA/JPL"},
+{"swiat": "Mars", "pl": "W 2025 roku ogłoszono, że łazik Perseverance znalazł skałę ze śladami, które mogło zostawić dawne życie. To jeszcze nie dowód", "en": "In 2025 it was announced that the Perseverance rover had found a rock with marks that ancient life might have left. It is not proof yet", "zrodlo": "NASA"},
+{"swiat": "Neptun", "pl": "W 2025 roku pokazano pierwsze zdjęcia zorzy na Neptunie. Zobaczył ją teleskop Webba", "en": "In 2025 the first images of an aurora on Neptune were shown. The Webb telescope saw it", "zrodlo": "NASA"}
 ],
-"poprawki": []
+"poprawki": [
+{"swiat": "Wenus", "bylo": "Na Wenus doba trwa dłużej niż rok", "pl": "Wenus obraca się tak wolno, że jeden obrót trwa dłużej niż jej rok", "en": "Venus spins so slowly that one turn takes longer than its year"},
+{"swiat": "Saturn", "bylo": "Saturn ma ponad 200 znanych księżyców, najwięcej ze wszystkich planet", "pl": "Saturn ma prawie 300 znanych księżyców, najwięcej ze wszystkich planet", "en": "Saturn has almost 300 known moons, more than any other planet"}
+]
 }

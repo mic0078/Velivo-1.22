@@ -53,7 +53,7 @@ namespace VelivoOrbit
             },
             ["Wenus"] = new[]
             {
-                "Na Wenus doba trwa dłużej niż rok",
+                "Wenus obraca się tak wolno, że jeden obrót trwa dłużej niż jej rok",
                 "Wenus jest najgorętszą planetą: około 460 stopni przez całą dobę",
                 "Wenus obraca się w drugą stronę, więc Słońce wschodzi tam na zachodzie",
                 "Chmury na Wenus są z kwasu siarkowego",
@@ -73,7 +73,7 @@ namespace VelivoOrbit
             {
                 "Saturn jest tak lekki, że unosiłby się na wodzie",
                 "Pierścienie Saturna są z lodu i skał, a grube są zwykle na kilkadziesiąt metrów",
-                "Saturn ma ponad 200 znanych księżyców, najwięcej ze wszystkich planet",
+                "Saturn ma prawie 300 znanych księżyców, najwięcej ze wszystkich planet",
                 "Na biegunie Saturna wiruje burza w kształcie sześciokąta",
                 "Na Tytanie, księżycu Saturna, są jeziora z płynnego metanu",
                 "Pierścienie Saturna powoli znikają: opadają na planetę jak deszcz",

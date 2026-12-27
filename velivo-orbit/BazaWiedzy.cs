@@ -44,9 +44,12 @@ namespace VelivoOrbit
         internal static string PlikCzytanych = Path.Combine(Dziennik.Folder, "przeczytane.txt");
         static DzienKosmosu.Spis Lista => Wolno() ? DzienKosmosu.Lista : null;
 
+        // liczby i opisy świata też da się poprawić z listy (właściciel 2026-12-27: „ponad 270” księżyców Saturna zostało, choć ciekawostka obok miała już 293)
+        static DzienKosmosu.Nowosc Poprawka(string swiat, string t) => Lista?.poprawki?.Find(x => x?.bylo == t && (x.swiat == null || x.swiat == swiat));
+        internal static string Swieze(string swiat, string t) { var p = Poprawka(swiat, t); return string.IsNullOrWhiteSpace(p?.pl) || string.IsNullOrWhiteSpace(p.en) ? Tr(t) : En ? p.en : p.pl; }
         internal static List<Fakt> Wszystkie(string swiat)
         {
-            var l = Lista; var w = new List<Fakt>(); foreach (var t in Ciekawostki.O[swiat]) { var p = l?.poprawki?.Find(x => x?.bylo == t); if (p == null) w.Add(new Fakt { Klucz = t, Tekst = Tr(t) }); else if (!string.IsNullOrWhiteSpace(p.pl) && !string.IsNullOrWhiteSpace(p.en)) w.Add(new Fakt { Klucz = p.pl, Tekst = En ? p.en : p.pl, Siec = true }); }
+            var l = Lista; var w = new List<Fakt>(); foreach (var t in Ciekawostki.O[swiat]) { var p = Poprawka(swiat, t); if (p == null) w.Add(new Fakt { Klucz = t, Tekst = Tr(t) }); else if (!string.IsNullOrWhiteSpace(p.pl) && !string.IsNullOrWhiteSpace(p.en)) w.Add(new Fakt { Klucz = p.pl, Tekst = En ? p.en : p.pl, Siec = true }); }
             if (l == null) return w; foreach (var f in l.fakty ?? new List<DzienKosmosu.Nowosc>()) if (f.swiat == swiat) w.Add(new Fakt { Klucz = f.pl, Tekst = En ? f.en : f.pl, Siec = true });
             foreach (var z in l.zdjecia) if (z.swiat == swiat && !z.bezFaktu) w.Add(new Fakt { Klucz = z.id, Tekst = z.T[0] + ": " + z.T[2], Siec = true }); return w;
         }

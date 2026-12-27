@@ -96,7 +96,7 @@ namespace VelivoOrbit
 
             for (int i = 0; i < sw.Liczby.Length; i++)
             {
-                var (n, l, p) = sw.Liczby[i]; var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 12, 0) }; s.Children.Add(T(Tr(n), 14, false, Kolo.Szary, 0)); s.Children.Add(new Przewijany(T(Tr(l), 22, true, Kolo.Napis, 0), 232) { HorizontalAlignment = HorizontalAlignment.Left }); s.Children.Add(new Przewijany(T(Tr(p), 13, false, Kolo.Mieta, 0), 232) { HorizontalAlignment = HorizontalAlignment.Left });
+                var (n, l, p) = sw.Liczby[i]; var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 12, 0) }; s.Children.Add(T(BazaWiedzy.Swieze(swiat, n), 14, false, Kolo.Szary, 0)); s.Children.Add(new Przewijany(T(BazaWiedzy.Swieze(swiat, l), 22, true, Kolo.Napis, 0), 232) { HorizontalAlignment = HorizontalAlignment.Left }); s.Children.Add(new Przewijany(T(BazaWiedzy.Swieze(swiat, p), 13, false, Kolo.Mieta, 0), 232) { HorizontalAlignment = HorizontalAlignment.Left });
                 Na(new Border { Width = 266, Height = 108, CornerRadius = new CornerRadius(26), Background = Kolo.Wiersz, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1), Child = s }, 636 + i % 2 * 280, 94 + i / 2 * 121);
             }
             // z nowością z internetu tekst bywa dłuższy, wtedy pismo jest trochę mniejsze
@@ -104,13 +104,14 @@ namespace VelivoOrbit
             for (double pt = 20; ; pt--)
             {
                 opis.Children.Clear(); void Akapit(string a, Brush b) { var t = T(a, pt, false, b, 0); t.LineHeight = Math.Round(pt * 1.45); t.Margin = new Thickness(0, 0, 0, pt * 0.8); opis.Children.Add(t); }
-                foreach (var a in sw.Opis) Akapit(Tr(a), Kolo.Napis); if (nowe != null) Akapit(Tr("Nowe: ") + nowe, Zloty); opis.Measure(new Size(546, double.PositiveInfinity)); if (opis.DesiredSize.Height <= 270 || pt <= 14) break;
+                foreach (var a in sw.Opis) Akapit(BazaWiedzy.Swieze(swiat, a), Kolo.Napis); if (nowe != null) Akapit(Tr("Nowe: ") + nowe, Zloty); opis.Measure(new Size(546, double.PositiveInfinity)); if (opis.DesiredSize.Height <= 270 || pt <= 14) break;
             }
             Na(opis, 636, 468);
 
+            // odpowiedź z sieci wraca z priorytetem Background: inaczej szybka lista wyprzedzała pokazanie okna, Moje() mówiło „nie” i zostawały stare liczby
             // 🎲 ciekawostki i zdjęcia na życzenie. Zdjęcie pobiera się dopiero po kliknięciu, w tle nic się samo nie ściąga
             var karta = new Grid(); Na(karta, 636, 466); var rzad = new StackPanel { Orientation = Orientation.Horizontal }; Na(rzad, 636, 754); var stan = NapisOkna("", 14, false, Zloty, 0); stan.HorizontalAlignment = HorizontalAlignment.Center; var pod = new Grid { Width = 546 }; pod.Children.Add(stan); Na(pod, 636, 818); const string Kosmos = BazaWiedzy.Wszechswiat; string mowi = null;
-            bool Moje() => kap.IsLoaded && nakladka.Visibility == Visibility.Visible; void NaOkno(Action a) => Dispatcher.BeginInvoke(new Action(() => { if (Moje()) a(); })); void Napisz() => stan.Text = Tr("Nie ma internetu. Losuję z tego, co jest w Orbicie"); void BezSieci() { BazaWiedzy.BrakSieci = true; Napisz(); }
+            bool Moje() => kap.IsLoaded && nakladka.Visibility == Visibility.Visible; void NaOkno(Action a) => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { if (Moje()) a(); })); void Napisz() => stan.Text = Tr("Nie ma internetu. Losuję z tego, co jest w Orbicie"); void BezSieci() { BazaWiedzy.BrakSieci = true; Napisz(); }
             // kto otwiera okno, ten chce czytać: lista starsza niż 10 minut odświeża się od razu
             void SwiezaLista(Action potem = null) { if (!U.Nowosci || !DzienKosmosu.Stary(DzienKosmosu.NaZyczenie)) return; if (BazaWiedzy.BrakSieci) { if (potem == null) Napisz(); return; } DzienKosmosu.Pobierz(0, ok => NaOkno(() => { if (ok) { BazaWiedzy.BrakSieci = false; stan.Text = ""; potem?.Invoke(); } else if (potem == null) BezSieci(); })); }
             Button P(string znak, uint barwa, string t, double szer, Action a, bool wybrany) { var b = PrzyciskZ(znak, t, a, false, 15, barwa); b.Height = 46; b.Width = szer; b.Padding = new Thickness(8, 0, 8, 0); if (rzad.Children.Count > 0) b.Margin = new Thickness(14, 0, 0, 0); if (wybrany) { b.BorderBrush = Kolo.Mieta; b.BorderThickness = new Thickness(1.8); } rzad.Children.Add(b); return b; }
@@ -149,7 +150,7 @@ namespace VelivoOrbit
                 else { fo = P(ZnakKostki, MietaZnak, kosmos ? Tr("Następna ciekawostka") : Tr(OCzym[swiat]), kosmos ? 402 : 183, () => Klik(swiat), mowi == swiat); if (!kosmos) { var b = P(ZnakSwiata, ZlotyZnak, Tr("Cały wszechświat"), 205, () => Klik(Kosmos), mowi == Kosmos); if (mowi == Kosmos) fo = b; } P(ZnakOpisu, 0xFFF4F2FF, Tr("Opis"), 130, () => { Dzwiek.Graj("wiecej", 4); Opisz(); }, false); }
                 if (ognisko) fo.Focus();
             }
-            Przyciski(); NaSrodek(kap, W, H); dal.Focus(); if (wybrana != null) Ciekawostka(swiat, wybrana); int poczatek = pobiera; SwiezaLista(() => { if (mowi == null && pobiera == poczatek && DzienKosmosu.Nowe(swiat) != nowe) RysujSwiat(swiat); });
+            Przyciski(); NaSrodek(kap, W, H); dal.Focus(); if (wybrana != null) Ciekawostka(swiat, wybrana); int poczatek = pobiera; string Teksty() => string.Join("|", sw.Liczby.SelectMany(x => new[] { x.nazwa, x.ile, x.porownanie }).Concat(sw.Opis).Select(x => BazaWiedzy.Swieze(swiat, x))) + DzienKosmosu.Nowe(swiat); var bylo = Teksty(); SwiezaLista(() => { if (mowi == null && pobiera == poczatek && Teksty() != bylo) RysujSwiat(swiat); });
         }
         void NaSrodek(FrameworkElement co, double w, double h)
         {

@@ -17,7 +17,7 @@ namespace VelivoOrbit
     // foldery wzięte za osłonę w całości: Orbit pamięta, które programy w nich zna, i mówi o nowych
     static class FolderyTarczy
     {
-        public sealed class Fol { public string Sciezka { get; set; } public int Poziom { get; set; } public List<string> Znane { get; set; } = new List<string>(); }
+        public sealed class Fol { public string Sciezka { get; set; } public int Poziom { get; set; } internal bool Program => Sciezka.EndsWith(".exe", StringComparison.OrdinalIgnoreCase); public List<string> Znane { get; set; } = new List<string>(); }
         internal static string Plik = Path.Combine(Dziennik.Folder, "tarcza.json"); static List<Fol> l; static readonly object _kl = new object();
         internal static List<Fol> Lista { get { lock (_kl) { if (l == null) { try { if (File.Exists(Plik)) l = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<Fol>>(File.ReadAllText(Plik, Encoding.UTF8)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException) { Dziennik.Blad(ex, "tarcza"); } if (l == null) l = new List<Fol>(); l.RemoveAll(x => string.IsNullOrEmpty(x?.Sciezka) || x.Znane == null); } return l.ToList(); } } }
         internal static void Ustaw(string folder, int poziom, IEnumerable<string> znane) { var _ = Lista; lock (_kl) { l.RemoveAll(x => x.Sciezka.Equals(folder, StringComparison.OrdinalIgnoreCase)); if (poziom != Zapora.Bez) l.Add(new Fol { Sciezka = folder, Poziom = poziom, Znane = znane.ToList() }); Zapisz(); } }
@@ -32,6 +32,21 @@ namespace VelivoOrbit
             }
             return r;
         }
+        // program to często kilka plików: przeglądarkę otwiera mały plik, a z internetem łączy się inny obok niego. Osłona obejmuje jego własny folder, o ile nie mieszka w nim inny znany program
+        internal static List<string> Rodzina(string glowny, IEnumerable<string> innePliki)
+        {
+            var r = new List<string> { glowny }; string f = Path.GetDirectoryName(glowny); var wspolne = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments }.Select(Environment.GetFolderPath).Concat(new[] { Path.GetDirectoryName(typeof(FolderyTarczy).Assembly.Location) }).ToList();
+            bool wlasny = f != null && f.Length > 3 && !Windows(f) && !wspolne.Any(x => x.Length > 0 && (x + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) && !Path.GetFileName(f).Equals("Downloads", StringComparison.OrdinalIgnoreCase) && !innePliki.Any(p => p.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase) && !p.Equals(glowny, StringComparison.OrdinalIgnoreCase) && !Path.GetFileNameWithoutExtension(p).EndsWith("_proxy", StringComparison.OrdinalIgnoreCase));
+            // strona „zainstalowana” jako program: skrót wskazuje chrome_proxy.exe, a działa chrome.exe obok
+            if (Path.GetFileNameWithoutExtension(glowny).EndsWith("_proxy", StringComparison.OrdinalIgnoreCase)) { var wl = Path.Combine(f ?? "", Path.GetFileNameWithoutExtension(glowny).Substring(0, Path.GetFileNameWithoutExtension(glowny).Length - 6) + ".exe"); if (File.Exists(wl)) r.Add(wl); }
+            if (wlasny) { var l = Programy(f); if (l.Count <= 200) r.AddRange(l); } return r.Where(p => !Path.GetFileName(p).Equals(SilnikStron.Silnik, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        // działające procesy tych programów razem ze wszystkim, co uruchomiły
+        internal static Func<List<string>, Dictionary<uint, string>> Drzewo = pliki =>
+        {
+            var sa = new HashSet<string>(pliki, StringComparer.OrdinalIgnoreCase); var nazwy = new HashSet<string>(pliki.Select(Path.GetFileNameWithoutExtension), StringComparer.OrdinalIgnoreCase); var d = new Dictionary<uint, string>(); foreach (var p in System.Diagnostics.Process.GetProcesses()) using (p) if (nazwy.Contains(p.ProcessName)) { var s = Win.PlikProcesu((uint)p.Id); if (sa.Contains(s)) d[(uint)p.Id] = s; }
+            if (d.Count == 0) return d; var rodzice = GlosProgramu.Rodzice(); for (bool nowe = true; nowe;) { nowe = false; foreach (var x in rodzice) if (!d.ContainsKey(x.Key) && d.ContainsKey(x.Value)) { d[x.Key] = Win.PlikProcesu(x.Key); nowe = true; } } foreach (var k in d.Where(x => x.Value == "").Select(x => x.Key).ToList()) d.Remove(k); return d;
+        };
     }
 
     static class Tarcza1
@@ -39,14 +54,14 @@ namespace VelivoOrbit
         // odinstalowanie: sieć wraca zawsze; osłony założone w Orbicie tylko wtedy, gdy użytkownik tak zdecyduje, bo bez Orbita nie miałby gdzie ich zdjąć
         internal static int Odinstaluj()
         {
-            Sluza.Zakoncz(); try { var l = Zapora.Czyta().Values.Where(x => x.ZOrbita).Select(x => x.Sciezka).ToList(); if (l.Count > 0 && MessageBox.Show(Tr("Programy odcięte w Orbicie od internetu: ") + l.Count + ".\n\n" + Tr("Przywrócić im internet i sieć domową? Windows zapyta o zgodę."), "Velivo Orbit", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) { Sluza.Zrob(new[] { "TARCZA", "0" }.Concat(l).ToArray()); Sluza.Zakoncz(); } } catch (Exception ex) { Dziennik.Blad(ex, "odinstalowanie"); } return 0;
+            Sluza.Zakoncz(); try { var l = Zapora.Czyta().Values.Where(x => x.ZOrbita).Select(x => x.Sciezka).ToList(); if (l.Count > 0 && MessageBox.Show(Tr("Programy odcięte w Orbicie od internetu: ") + l.Count + ".\n\n" + Tr("Przywrócić im internet i sieć domową? Windows zapyta o zgodę."), "Velivo Orbit", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) { Sluza.Zrob(new[] { "TARCZA", "0" }.Concat(l).ToArray()); using (var ja = System.Security.Principal.WindowsIdentity.GetCurrent()) Sluza.Zrob(new[] { "STRONY", ja.User.Value, "0" }.Concat(l).ToArray()); Sluza.Zakoncz(); } } catch (Exception ex) { Dziennik.Blad(ex, "odinstalowanie"); } return 0;
         }
     }
 
     // 🛡 Tarcza: który program ma internet i sieć domową (makieta właściciela 2026-12-28: „jak tarcza na Star Treku”). Trzy osłony: bez, przed internetem, pełna. Listy zostają tylko na tym komputerze
     sealed partial class Okno
     {
-        sealed class Chroniony { internal string Nazwa, Folder; internal Rzecz R; internal List<string> Pliki; internal int Poziom, BezOslony; internal DateTime Dodano; }
+        sealed class Chroniony { internal string Nazwa, Folder; internal Rzecz R; internal List<string> Pliki; internal int Poziom, BezOslony; internal bool Zapisany; internal DateTime Dodano; internal string Klucz => Folder ?? Pliki[0]; }
         volatile Dictionary<string, Zapora.Wpis> oslony; bool zaporaDziala = true, oslonyCzyta, tarczaPracuje, tarczaTylko; string tarczaSzuka = "", tarczaCzeka; double tarczaY; Action poOslonach; readonly List<FileSystemWatcher> straze = new List<FileSystemWatcher>();
 
         void CzytajOslony(Action potem)
@@ -69,7 +84,8 @@ namespace VelivoOrbit
         List<Chroniony> SpisTarczy()
         {
             var l = new List<Chroniony>(); var foldery = FolderyTarczy.Lista; var wFolderach = new HashSet<string>(foldery.SelectMany(f => f.Znane).Select(Zapora.Norm)); var byly = new HashSet<string>(); var programy = Wszystko.Select(DlaTarczy).Where(x => x != null).ToList();
-            foreach (var f in foldery) { var p = programy.FirstOrDefault(x => x.Folder != null && x.Folder.Equals(f.Sciezka, StringComparison.OrdinalIgnoreCase)); int bez = f.Znane.Count(x => PoziomPliku(x) < f.Poziom); l.Add(new Chroniony { Nazwa = p?.Nazwa ?? Tr("Folder: ") + NazwaFolderu(f.Sciezka), R = p?.R, Folder = f.Sciezka, Pliki = f.Znane, Poziom = bez == f.Znane.Count ? 0 : f.Poziom, BezOslony = bez }); byly.Add(f.Sciezka.ToLowerInvariant()); }
+            foreach (var f in foldery.Where(f => f.Program)) { byly.Add(Zapora.Norm(f.Sciezka)); var p = programy.FirstOrDefault(x => x.Folder == null && x.Pliki[0].Equals(f.Sciezka, StringComparison.OrdinalIgnoreCase)); var n = System.IO.Path.GetFileNameWithoutExtension(f.Sciezka); l.Add(new Chroniony { Nazwa = p?.Nazwa ?? n, R = p?.R ?? new Rzecz { Id = "tarcza:" + f.Sciezka.ToLowerInvariant(), Nazwa = n, Otworz = f.Sciezka, Cel = f.Sciezka, Program = true }, Pliki = new[] { f.Sciezka }.Union(f.Znane, StringComparer.OrdinalIgnoreCase).ToList(), Poziom = PoziomPliku(f.Sciezka), Zapisany = true, Dodano = p?.Dodano ?? default(DateTime) }); }
+            foreach (var f in foldery.Where(f => !f.Program)) { var p = programy.FirstOrDefault(x => x.Folder != null && x.Folder.Equals(f.Sciezka, StringComparison.OrdinalIgnoreCase)); int bez = f.Znane.Count(x => PoziomPliku(x) < f.Poziom); l.Add(new Chroniony { Nazwa = p?.Nazwa ?? Tr("Folder: ") + NazwaFolderu(f.Sciezka), R = p?.R, Folder = f.Sciezka, Pliki = f.Znane, Poziom = bez == f.Znane.Count ? 0 : f.Poziom, BezOslony = bez, Zapisany = true }); byly.Add(f.Sciezka.ToLowerInvariant()); }
             foreach (var p in programy) if (byly.Add(p.Folder?.ToLowerInvariant() ?? Zapora.Norm(p.Pliki[0]))) l.Add(p);
             if (oslony != null) foreach (var x in oslony) if (!wFolderach.Contains(x.Key) && byly.Add(x.Key)) l.Add(new Chroniony { Nazwa = System.IO.Path.GetFileNameWithoutExtension(x.Value.Sciezka), R = Wszystko.FirstOrDefault(r => r.Program && Zapora.Norm(r.Cel) == x.Key) ?? new Rzecz { Id = "tarcza:" + x.Key, Nazwa = System.IO.Path.GetFileNameWithoutExtension(x.Value.Sciezka), Otworz = x.Value.Sciezka, Cel = x.Value.Sciezka, Program = true }, Pliki = new List<string> { x.Value.Sciezka }, Poziom = x.Value.Poziom });
             return l;
@@ -109,7 +125,7 @@ namespace VelivoOrbit
             var g = new Grid { Width = sz, Height = 90 }; g.Children.Add(new Border { CornerRadius = new CornerRadius(45), Background = Kolo.TloProgram, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }); var c = new Canvas(); g.Children.Add(c); void N(FrameworkElement e, double a, double b) { Canvas.SetLeft(e, a); Canvas.SetTop(e, b); c.Children.Add(e); }
             var im = new Image { Width = 52, Height = 52 }; IkonaDo(im, x); N(im, 24, 19); double nw = sz - 92 - 204; var n = Lad(x.Nazwa, 19, true); N(new Przewijany(n, nw), 90, 19); bool jest = x.Pliki == null || x.Folder != null || oslony == null || x.Poziom == 0 || File.Exists(x.Pliki[0]);
             string s = !jest ? Tr("Tego programu już tu nie ma") : (x.Poziom == 0 ? Tr("Ma internet i sieć domową") : Tr(_osNazwa[x.Poziom])) + (x.Folder != null && x.Poziom > 0 ? ", " + Tr("programów: ") + x.Pliki.Count : "") + (x.BezOslony > 0 && x.Poziom > 0 ? ", " + Tr("bez osłony: ") + x.BezOslony : ""); N(new Przewijany(Lad(s, 15.5, false, x.Poziom == 0 ? Kolo.Mieta : PanelWindows.Barwa(x.Poziom == 1 ? Zol : Pom)), nw), 90, 47);
-            for (int i = 0; i < 3; i++) { int p = i; bool on = oslony != null && x.Poziom == i; var k = new Kolo(54, Kolo.TloMiejsce, on ? Kolo.Mieta : Kolo.Linia, on ? 3 : 1); k.Sama(Kolo.Rysunek(_osRys[i]), x.Nazwa + ": " + Tr(_osNazwa[i]), 32); ((UIElement)k.Content).Opacity = on ? 1 : 0.5; k.ToolTip = Listwa.Dymek(Tr(_osNazwa[i])); k.Click += (q, e) => { if (oslony != null && (x.Poziom != p || x.BezOslony > 0)) OsloniTo(x, p); }; N(k, sz - 202 + i * 62, 18); } return g;
+            for (int i = 0; i < 3; i++) { int p = i; bool on = oslony != null && x.Poziom == i; var k = new Kolo(54, Kolo.TloMiejsce, on ? Kolo.Mieta : Kolo.Linia, on ? 3 : 1); k.Sama(Kolo.Rysunek(_osRys[i]), x.Nazwa + ": " + Tr(_osNazwa[i]), 32); ((UIElement)k.Content).Opacity = on ? 1 : 0.5; k.ToolTip = Listwa.Dymek(Tr(_osNazwa[i])); k.Click += (q, e) => { if (oslony != null && (x.Poziom != p || x.BezOslony > 0 || p > 0 && !x.Zapisany)) OsloniWszystko(x.Nazwa, new List<Chroniony> { x }, p); }; N(k, sz - 202 + i * 62, 18); } return g;
         }
 
         // ---------- dodawanie ----------
@@ -154,7 +170,7 @@ namespace VelivoOrbit
                 for (int i = 0; i < 3; i++)
                 {
                     var (p, t, o) = co[i]; double cx = 52 + (i + 0.5) * kol; var im = new Image { Source = ObrazTarczy(p, znak), Width = 270, Height = 270 }; var b = new Button { Template = _goly, Content = im, Width = 290, Height = 290, Cursor = System.Windows.Input.Cursors.Hand, FocusVisualStyle = null, RenderTransformOrigin = new Point(0.5, 0.5), IsEnabled = !liczy && plikow > 0, Opacity = !liczy && plikow > 0 ? 1 : 0.45 }; void Nad() => b.RenderTransform = b.IsMouseOver || b.IsKeyboardFocused ? new ScaleTransform(1.07, 1.07) : null; b.MouseEnter += (s, e) => Nad(); b.MouseLeave += (s, e) => Nad(); b.IsKeyboardFocusedChanged += (s, e) => Nad(); System.Windows.Automation.AutomationProperties.SetName(b, Tr(t));
-                    b.Click += (s, e) => { if (zPlanety) ZamknijNakladke(); if (l.Count == 1) OsloniTo(x, p); else Osloni(Tr("Programy: ") + l.Count, l.SelectMany(q => q.Pliki).ToList(), p, l.Where(q => q.Folder != null).ToList()); if (!zPlanety) RysujTarcze(false); }; Na(b, cx - 145, 142, false); if (i == 0) b.Loaded += (s, e) => b.Focus();
+                    b.Click += (s, e) => { if (zPlanety) ZamknijNakladke(); OsloniWszystko(l.Count == 1 ? x.Nazwa : Tr("Programy: ") + l.Count, l, p); if (!zPlanety) RysujTarcze(false); }; Na(b, cx - 145, 142, false); if (i == 0) b.Loaded += (s, e) => b.Focus();
                     var ty = Kolo.T(Tr(t), 24, null, teraz == p ? Kolo.Mieta : null); ty.Width = kol - 20; Na(ty, cx - ty.Width / 2, 446, false); var op = Kolo.T((teraz == p ? Tr("Tak jest teraz") + ". " : "") + Tr(o), 18, FontWeights.Normal, Kolo.Szary); op.Width = kol - 44; Na(op, cx - op.Width / 2, 486, false);
                 }
                 string dol = !liczy && plikow == 0 ? Tr("W tym folderze nie ma żadnego programu") : zPlanety ? Tr("Wszystkie osłony znajdziesz w Ustawienia, Internet i sieć, Tarcza") : Tr("Ten sam wybór otwiera się po kliknięciu programu na planecie: Dostęp do sieci"); var pas = new Border { Width = W - 104, Height = 58, CornerRadius = new CornerRadius(29), Background = Kolo.TloPola, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }; var dn = Kolo.T(dol, 18, FontWeights.Normal); dn.TextWrapping = TextWrapping.NoWrap; pas.Child = new Przewijany(dn) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 20, 0) }; Na(pas, 52, 610, false);
@@ -166,11 +182,10 @@ namespace VelivoOrbit
         int oslonaNr;
 
         // ---------- zmiana ----------
-        void OsloniTo(Chroniony x, int poziom)
+        void OsloniWszystko(string nazwa, List<Chroniony> l, int poziom)
         {
-            if (x.Folder == null) { Osloni(x.Nazwa, x.Pliki, poziom, null); return; }
-            // przy każdej zmianie folderu na nowo: mogły w nim przybyć programy
-            ThreadPool.QueueUserWorkItem(_ => { var p = FolderyTarczy.Programy(x.Folder); if (x.Pliki != null) p = p.Union(x.Pliki, StringComparer.OrdinalIgnoreCase).ToList(); Dispatcher.BeginInvoke(new Action(() => { x.Pliki = p; Osloni(x.Nazwa, p, poziom, new List<Chroniony> { x }); })); });
+            // przy każdej zmianie pliki szukane są na nowo: w folderze mogły przybyć programy, a program mógł się zaktualizować
+            var inne = Wszystko.Where(r => r.Program && r.Cel.Length > 3 && r.Cel[1] == ':').Select(r => r.Cel).ToList(); ThreadPool.QueueUserWorkItem(_ => { var z = l.Select(x => (x, (x.Folder != null ? FolderyTarczy.Programy(x.Folder) : FolderyTarczy.Rodzina(x.Pliki[0], inne)).ToList())).ToList(); Dispatcher.BeginInvoke(new Action(() => { foreach (var (x, p) in z) x.Pliki = (x.Pliki ?? new List<string>()).Union(p, StringComparer.OrdinalIgnoreCase).ToList(); Osloni(nazwa, l.SelectMany(x => x.Pliki).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), poziom, l); })); });
         }
         // foldery - te, które mają być odtąd pilnowane jako całość; komunikat dopiero po sprawdzeniu w Zaporze, że osłona naprawdę jest
         void Osloni(string nazwa, List<string> pliki, int poziom, List<Chroniony> foldery, bool wszystkie = false)
@@ -180,20 +195,46 @@ namespace VelivoOrbit
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var blad = Sluza.Zrob(new[] { "TARCZA", poziom.ToString() }.Concat(pliki).ToArray()); Dictionary<string, Zapora.Wpis> d = null; try { d = Zapora.Czyta(); } catch (Exception ex) { Dziennik.Blad(ex, "zapora"); }
-                int zle = d == null ? pliki.Count : pliki.Count(p => (d.TryGetValue(Zapora.Norm(p), out var q) ? q.Poziom : 0) != poziom); if (zle == 0) { if (wszystkie) foreach (var f in FolderyTarczy.Lista) FolderyTarczy.Ustaw(f.Sciezka, 0, null); else if (foldery != null) foreach (var f in foldery) FolderyTarczy.Ustaw(f.Folder, poziom, f.Pliki); }
+                int zle = d == null ? pliki.Count : pliki.Count(p => (d.TryGetValue(Zapora.Norm(p), out var q) ? q.Poziom : 0) != poziom); if (zle == 0) { if (wszystkie) foreach (var f in FolderyTarczy.Lista) FolderyTarczy.Ustaw(f.Sciezka, 0, null); else if (foldery != null) foreach (var f in foldery) FolderyTarczy.Ustaw(f.Klucz, poziom, f.Pliki); }
+                var strony = zle == 0 ? OslonStrony(poziom, pliki) : null; var dzialaja = zle > 0 ? new Dictionary<uint, string>() : FolderyTarczy.Drzewo(pliki); bool odNowa = dzialaja.Values.Any(p => System.IO.Path.GetFileName(p).Equals(SilnikStron.Silnik, StringComparison.OrdinalIgnoreCase)); var stare = zle == 0 && poziom > 0 ? new HashSet<int>(Polaczenia.Teraz().Select(x => x.port)) : null;
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     tarczaPracuje = false; if (zamyka) return; if (d != null) oslony = d; if (tarczaWidac) RysujTarcze(false); else if (WidacSiec && nakladka.Visibility != Visibility.Visible) Rysuj(null, false); PilnujFolderow();
                     if (zle > 0) MeldujZmiane(Meldunki.Blad, Tr("Osłona się nie zmieniła: ") + nazwa, blad ?? Tr("Windows nie przyjął zmiany dla programów: ") + zle, Tr("Spróbuj ponownie"), () => Osloni(nazwa, pliki, poziom, foldery, wszystkie));
+                    else if (strony != null) MeldujZmiane(Meldunki.Blad, Tr("Osłona niepełna: ") + nazwa, Tr("Program jest odcięty, ale strony wyświetlane w nim mogą się łączyć. ") + strony, Tr("Spróbuj ponownie"), () => Osloni(nazwa, pliki, poziom, foldery, wszystkie));
+                    else if (odNowa) Melduj(Meldunki.Nowe, nazwa, Tr(poziom > 0 ? "Zamknij go całkiem, a przy następnym otwarciu będzie za osłoną" : "Zamknij go całkiem, a przy następnym otwarciu odzyska internet"), Tr("Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki), ObrazTarczy(Math.Max(poziom, 0), Kolo.Rysunek("programy")));
                     else MeldujZmiane(Meldunki.Gotowe, nazwa, Tr(new[] { "Osłona opuszczona: internet i sieć domowa działają", "Osłona przed internetem podniesiona, sieć domowa działa", "Pełna osłona podniesiona: bez internetu i sieci domowej" }[poziom]));
+                    if (zle == 0 && poziom > 0 && !odNowa) SprawdzPrzecieki(nazwa, pliki, stare);
                 }));
             });
         }
 
+        // strony wyświetlane w programie wspólnym silnikiem Windows; null = zrobione. Wynik czytamy z rejestru, bo śluza uruchomiona przed aktualizacją Orbita tego polecenia jeszcze nie zna
+        static string OslonStrony(int poziom, List<string> pliki)
+        {
+            string sid; using (var ja = System.Security.Principal.WindowsIdentity.GetCurrent()) sid = ja.User.Value; var co = new[] { "STRONY", sid, poziom.ToString() }.Concat(pliki).ToArray(); string blad = null;
+            for (int raz = 0; raz < 2; raz++) { blad = Sluza.Zrob(co); if (SilnikStron.Jest(poziom, pliki)) return null; if (blad != null || Sluza.Stan != 0) break; Sluza.Zrob("KONIEC"); for (int i = 0; i < 50 && Sluza.Dziala(); i++) Thread.Sleep(100); } return blad ?? Tr("Uruchom komputer ponownie i osłoń program jeszcze raz");
+        }
+        void ZamknijOslonione(string nazwa, List<string> pliki)
+        {
+            Powiedz(Tr("Zamykam: ") + nazwa); var sa = new HashSet<string>(pliki, StringComparer.OrdinalIgnoreCase); var okna = Win.Otwarte().Where(h => sa.Contains(Win.Program(h))).ToList(); if (okna.Count > 0) Win.Zamknij(okna);
+            // przeglądarki i komunikatory po zamknięciu okna zostają przy zegarze, a wtedy stare strony dalej by się łączyły
+            Potem(okna.Count > 0 ? 5000 : 300, () => ThreadPool.QueueUserWorkItem(_ => { foreach (var x in FolderyTarczy.Drzewo(pliki).Where(x => sa.Contains(x.Value))) try { using (var p = Process.GetProcessById((int)x.Key)) p.Kill(); } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is ArgumentException || ex is InvalidOperationException) { } Thread.Sleep(700); bool zyje = FolderyTarczy.Drzewo(pliki).Values.Any(sa.Contains); Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) MeldujZmiane(zyje ? Meldunki.Blad : Meldunki.Gotowe, nazwa, Tr(zyje ? "Nie dał się zamknąć. Zamknij go sam, także przy zegarze" : "Zamknięty. Otwórz go od nowa, a zmiana zadziała")); })); }));
+        }
+        // przez 20 sekund patrzymy, czy osłonięty program nawiązuje nowe połączenia z internetem: „podniesiona” ma znaczyć, że naprawdę działa
+        void SprawdzPrzecieki(string nazwa, List<string> pliki, HashSet<int> stare) => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            var sa = new HashSet<string>(pliki, StringComparer.OrdinalIgnoreCase); for (int i = 0; i < 10 && !zamyka; i++)
+            {
+                Thread.Sleep(2000); if (PoziomPliku(pliki[0]) == 0) return; var d = FolderyTarczy.Drzewo(pliki).Where(x => sa.Contains(x.Value) || System.IO.Path.GetFileName(x.Value).Equals(SilnikStron.Silnik, StringComparison.OrdinalIgnoreCase)).ToDictionary(x => x.Key, x => x.Value); if (d.Count == 0) continue; var zly = Polaczenia.Teraz().Where(x => !stare.Contains(x.port) && d.ContainsKey(x.pid)).Select(x => d[x.pid]).FirstOrDefault(); if (zly == null) continue;
+                var plik = System.IO.Path.GetFileName(zly); Dziennik.Uwaga("tarcza: mimo osłony łączy się " + plik); Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) Melduj(Meldunki.Blad, Tr("Mimo osłony łączy się z internetem: ") + nazwa, Tr("Robi to plik ") + plik + ". " + Tr("Zamknij program całkiem i otwórz od nowa"), Tr("Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki)); })); return;
+            }
+        });
+
         // ---------- nowe programy w osłoniętych folderach ----------
         int strazNr; void PilnujFolderow()
         {
-            foreach (var f in straze) f.Dispose(); straze.Clear(); var l = FolderyTarczy.Lista; if (l.Count == 0) return; int nr = ++strazNr;
+            foreach (var f in straze) f.Dispose(); straze.Clear(); var l = FolderyTarczy.Lista.Where(f => !f.Program).ToList(); if (l.Count == 0) return; int nr = ++strazNr;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var nowe = new List<FileSystemWatcher>(); foreach (var f in l) try { if (!Directory.Exists(f.Sciezka)) continue; var s = new FileSystemWatcher(f.Sciezka, "*.exe") { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName }; void Zm() => Dispatcher.BeginInvoke(new Action(() => { if (nr == strazNr) ZaChwileSprawdz(); })); s.Created += (a, e) => Zm(); s.Renamed += (a, e) => Zm(); s.Error += (a, e) => Zm(); s.EnableRaisingEvents = true; nowe.Add(s); } catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "tarcza"); }
@@ -204,7 +245,7 @@ namespace VelivoOrbit
         readonly object sprawdzaF = new object();   // jedno sprawdzenie naraz, inaczej o tym samym programie byłyby dwa meldunki
         void SprawdzFoldery() => ThreadPool.QueueUserWorkItem(_ =>
         {
-            lock (sprawdzaF) foreach (var f in FolderyTarczy.Lista)
+            lock (sprawdzaF) foreach (var f in FolderyTarczy.Lista.Where(f => !f.Program))
             {
                 if (!Directory.Exists(f.Sciezka)) continue; var znane = new HashSet<string>(f.Znane, StringComparer.OrdinalIgnoreCase); var nowe = FolderyTarczy.Programy(f.Sciezka).Where(p => !znane.Contains(p)).ToList(); if (nowe.Count == 0) continue; FolderyTarczy.Ustaw(f.Sciezka, f.Poziom, f.Znane.Concat(nowe)); var fo = f;
                 Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) Melduj(Meldunki.Nowe, Tr("Nowy program bez osłony: ") + (nowe.Count == 1 ? System.IO.Path.GetFileNameWithoutExtension(nowe[0]) : nowe.Count.ToString()), Tr("Jest w osłoniętym folderze ") + NazwaFolderu(fo.Sciezka), Tr("Osłoń"), () => Osloni(nowe.Count == 1 ? System.IO.Path.GetFileNameWithoutExtension(nowe[0]) : NazwaFolderu(fo.Sciezka), nowe, fo.Poziom, null), ObrazTarczy(1, Kolo.Rysunek("programy"))); }));

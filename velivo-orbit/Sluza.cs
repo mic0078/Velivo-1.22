@@ -13,7 +13,7 @@ using static Velivo.Jezyk;
 
 namespace VelivoOrbit
 {
-    // 🚪 śluza: mały proces z uprawnieniami administratora, który wykonuje tylko trzy polecenia Orbita (wyłącznik sieci, osłona programów, koniec). Windows pyta o zgodę raz, przy pierwszym użyciu.
+    // 🚪 śluza: mały proces z uprawnieniami administratora, który wykonuje tylko cztery polecenia Orbita (wyłącznik sieci, osłona programów, osłona stron w programach, koniec). Windows pyta o zgodę raz, przy pierwszym użyciu.
     // Trzyma filtry wyłącznika, więc żyje także bez Orbita; gdy sieć jest włączona i nikt nic nie chce przez 10 minut, sama się kończy. Działa z własnej kopii pliku, dlatego nie przeszkadza instalatorowi
     static class Sluza
     {
@@ -77,7 +77,7 @@ namespace VelivoOrbit
                         while (true)
                         {
                             var czeka = c.ReadLineAsync(); while (!czeka.Wait(600000)) if (OdcieciaSieci.Stan == 0) return 0; if (czeka.Result == null) break; var x = czeka.Result.Split('\t'); if (x[0] == "KONIEC") { OdcieciaSieci.Ustaw(0); Odp(null); return 0; }
-                            try { if (x[0] == "SIEC") { int s = Math.Max(0, Math.Min(2, int.Parse(x[1]))); OdcieciaSieci.Ustaw(s); od = DateTime.UtcNow.Ticks; } else if (x[0] == "TARCZA") Zapora.Ustaw(Math.Max(0, Math.Min(2, int.Parse(x[1]))), x.Skip(2).Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && Path.IsPathRooted(f))); Odp(null); }
+                            try { if (x[0] == "SIEC") { int s = Math.Max(0, Math.Min(2, int.Parse(x[1]))); OdcieciaSieci.Ustaw(s); od = DateTime.UtcNow.Ticks; } else if (x[0] == "TARCZA") Zapora.Ustaw(Math.Max(0, Math.Min(2, int.Parse(x[1]))), x.Skip(2).Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && Path.IsPathRooted(f))); else if (x[0] == "STRONY") SilnikStron.Ustaw(x[1], Math.Max(0, Math.Min(2, int.Parse(x[2]))), x.Skip(3)); Odp(null); }
                             catch (Exception ex) { Odp(ex.GetBaseException().Message); }
                         }
                     }

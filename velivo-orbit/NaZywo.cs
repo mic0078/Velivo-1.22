@@ -29,7 +29,7 @@ namespace VelivoOrbit
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref Proces p);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref Proces p);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-        static Dictionary<uint, uint> Rodzice() { var l = new Dictionary<uint, uint>(); var h = CreateToolhelp32Snapshot(2, 0); if (h == new IntPtr(-1)) return l; try { var p = new Proces { Rozmiar = (uint)Marshal.SizeOf(typeof(Proces)) }; for (bool jest = Process32FirstW(h, ref p); jest; jest = Process32NextW(h, ref p)) l[p.Id] = p.Rodzic; } finally { CloseHandle(h); } return l; }
+        internal static Dictionary<uint, uint> Rodzice() { var l = new Dictionary<uint, uint>(); var h = CreateToolhelp32Snapshot(2, 0); if (h == new IntPtr(-1)) return l; try { var p = new Proces { Rozmiar = (uint)Marshal.SizeOf(typeof(Proces)) }; for (bool jest = Process32FirstW(h, ref p); jest; jest = Process32NextW(h, ref p)) l[p.Id] = p.Rodzic; } finally { CloseHandle(h); } return l; }
         // ten sam plik programu albo silnik stron (msedgewebview2) uruchomiony przez niego - tak gra Velivo Przeglądarka
         internal static bool Nalezy(uint pid, string prog, ref Dictionary<uint, uint> rodzice)
         {

@@ -2185,6 +2185,17 @@ namespace Velivo
             { "Schowek jest zajęty przez inny program. Spróbuj jeszcze raz", "The clipboard is used by another program. Try again" },
             { "Otwieram do poprawek: ", "Opening for editing: " },
             { "Nie ma programu do poprawiania tego pliku", "There is no program to edit this file" },
+            { "Osłona niepełna: ", "Shield incomplete: " },
+            { "Program jest odcięty, ale strony wyświetlane w nim mogą się łączyć. ", "The program is cut off, but pages shown in it may still connect. " },
+            { "Zamknij go całkiem, a przy następnym otwarciu będzie za osłoną", "Close it fully and it will be shielded when you open it again" },
+            { "Zamknij go całkiem, a przy następnym otwarciu odzyska internet", "Close it fully and it will get internet back when you open it again" },
+            { "Zamknij teraz", "Close it now" },
+            { "Uruchom komputer ponownie i osłoń program jeszcze raz", "Restart the computer and shield the program again" },
+            { "Nie dał się zamknąć. Zamknij go sam, także przy zegarze", "It could not be closed. Close it yourself, also near the clock" },
+            { "Zamknięty. Otwórz go od nowa, a zmiana zadziała", "Closed. Open it again and the change will work" },
+            { "Mimo osłony łączy się z internetem: ", "Still connects to the internet: " },
+            { "Robi to plik ", "It is done by the file " },
+            { "Zamknij program całkiem i otwórz od nowa", "Close the program fully and open it again" },
         };
     }
 }

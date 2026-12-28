@@ -68,9 +68,9 @@ namespace VelivoOrbit
             try { using (var k = Registry.CurrentUser.CreateSubKey(Klucz + "\\" + app)) { var b = k.GetValue("ShowBanner"); if (b is int v && v == 0) return; Zmienione[app] = b?.ToString() ?? "-"; if (!Zapisz()) { Zmienione.Remove(app); return; } k.SetValue("ShowBanner", 0, RegistryValueKind.DWord); } }   // najpierw zapis, potem zmiana: po awarii wiadomo, co przywrócić
             catch (Exception ex) when (ex is IOException || ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is ArgumentException) { Dziennik.Blad(ex, "dymki"); }
         }
-        internal static void Przywroc()
+        internal static void Przywroc(string app = null)
         {
-            if (Zmienione.Count == 0) return; foreach (var x in Zmienione.ToList())
+            if (Zmienione.Count == 0) return; foreach (var x in Zmienione.Where(x => app == null || x.Key == app).ToList())
                 try { using (var k = Registry.CurrentUser.OpenSubKey(Klucz + "\\" + x.Key, true)) { if (k != null && k.GetValue("ShowBanner") is int v && v == 0) { if (int.TryParse(x.Value, out int bylo)) k.SetValue("ShowBanner", bylo, RegistryValueKind.DWord); else k.DeleteValue("ShowBanner", false); } } Zmienione.Remove(x.Key); }   // zmieniona w międzyczasie przez użytkownika zostaje jego
                 catch (Exception ex) when (ex is IOException || ex is System.Security.SecurityException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "dymki"); }
             Zapisz();
@@ -103,8 +103,10 @@ namespace VelivoOrbit
                 // film albo gra na całym ekranie: Windows wtedy milczy, więc mówi Orbit, także o programach, które zwykle zostawia Windowsowi
                 if (!pierwszy && !zrzut && U.NadWszystkim && !U.NiePrzeszkadzaj && Przestrzen.CudzyPelnyEkran()) { Zapowiedz(p); continue; }
                 if (pierwszy || !OrbitPokazuje || s.App == "" || DymkiWindows.Nietykalne(s.App, s.Nazwa, s.Tytul)) { if (zrzut) ZrzutZDysku(p, null); continue; }
+                // dymek zrzutu ma duży podgląd i zostaje przy Windows: Orbit wyłączał go po pierwszym zrzucie, więc od drugiego podglądu nie było (film właściciela 2026-12-28). Orbit mówi o zrzucie tylko wtedy, gdy Windows milczy
+                if (zrzut) { bool chce = DymkiWindows.Chciane(s.App), cicho = DymkiWindows.Nasz(s.App) || Przestrzen.CudzyPelnyEkran() || Przestrzen.Uciszone(new System.Windows.Interop.WindowInteropHelper(this).Handle); DymkiWindows.Przywroc(s.App); ZrzutZDysku(p, !cicho || !chce || U.NiePrzeszkadzaj ? (Action)null : () => Melduj(Meldunki.Nowe, p.Tytul, p.Tresc, p.A == null ? null : Tr(p.Guzik), () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p))); continue; }
                 // pierwszy raz pokazał je jeszcze Windows, więc Orbit nie powtarza; od następnego pokazuje tylko Orbit
-                bool nasz = DymkiWindows.Nasz(s.App), chciane = DymkiWindows.Chciane(s.App); if (chciane) DymkiWindows.Wylacz(s.App); if (!(nasz && chciane && !U.NiePrzeszkadzaj)) { if (zrzut) ZrzutZDysku(p, null); } else if (zrzut) ZrzutZDysku(p, () => Melduj(Meldunki.Nowe, p.Tytul, p.Tresc, p.A == null ? null : Tr(p.Guzik), () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p))); else Zapowiedz(p);
+                bool nasz = DymkiWindows.Nasz(s.App), chciane = DymkiWindows.Chciane(s.App); if (chciane) DymkiWindows.Wylacz(s.App); if (nasz && chciane && !U.NiePrzeszkadzaj) Zapowiedz(p);
             }
             // znikło z Windows = przeczytane w samym programie
             var sa = new HashSet<uint>(l.Select(x => x.Id)); foreach (var p in Skrzynka) if (p.Id != 0 && p.Nowe && !sa.Contains(p.Id)) { p.Nowe = false; zmiana = true; } widzianeP = sa; if (zmiana) SkrzynkaZmieniona();

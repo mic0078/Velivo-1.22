@@ -730,6 +730,7 @@ namespace Velivo
             { "Usunięte z listy. Program został w komputerze. Wróci z Ustawień.", "Removed from the list. The program is still on the computer. Bring it back from Settings." },
             { "Usunięte z listy. Plik został na dysku. Wróci z Ustawień.", "Removed from the list. The file is still on the disk. Bring it back from Settings." },
             { "Dokąd lecimy?", "Where are we flying?" },
+            { "Kliknij planetę albo zrób coś tutaj", "Click a planet or do something here" },
             { "Gdzie ma mieszkać?", "Where should it live?" },
             { "Nie zapisano układu – sprawdź miejsce na dysku.", "Layout not saved – check disk space." },
             { "Nie", "No" },

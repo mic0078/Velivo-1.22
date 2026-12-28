@@ -29,7 +29,8 @@ namespace VelivoOrbit
         {
             if (zL == null) { zL = new Bok { Folder = U.ObokL ?? cz.Pulpity[0] }; zP = new Bok { Folder = U.ObokP }; zTu = zL; }
             if (folder != null) { if (string.Equals(zP.Folder, folder, StringComparison.OrdinalIgnoreCase) && !string.Equals(zL.Folder, folder, StringComparison.OrdinalIgnoreCase)) zP.Folder = zL.Folder; zL.Folder = Kopiowanie.Czysta(folder); zL.Zazn.Clear(); zP.Zazn.Clear(); zTu = zL; }
-            if (zaznacz != null) zL.Zazn.Add(Kopiowanie.Czysta(zaznacz)); zL.Wszystkie = zP.Wszystkie = null; zL.Y = zP.Y = 0; CzytajDyski(); Czytaj(zL); Czytaj(zP); if (w.T == Typ.Zarzadca) Rysuj(null, false); else Wejdz(new Widok { T = Typ.Zarzadca, Tytul = Tr("Pliki obok siebie") }, null);
+            if (zaznacz != null) { zL.Zazn.Add(wraca1 = Kopiowanie.Czysta(zaznacz)); zL.Kursor = -1; }   // lista sama dojeżdża do pokazywanej rzeczy
+            zL.Wszystkie = zP.Wszystkie = null; zL.Y = zP.Y = 0; CzytajDyski(); Czytaj(zL); Czytaj(zP); if (w.T == Typ.Zarzadca) Rysuj(null, false); else Wejdz(new Widok { T = Typ.Zarzadca, Tytul = Tr("Pliki obok siebie") }, null);
         }
         void CzytajDyski() => ThreadPool.QueueUserWorkItem(_ =>
         {

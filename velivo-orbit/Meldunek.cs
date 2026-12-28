@@ -81,6 +81,6 @@ namespace VelivoOrbit
         void BezMeldunku(string klucz) { var l = meldunki.Where(x => x.k != klucz).ToList(); meldunki.Clear(); foreach (var x in l) meldunki.Enqueue(x); if (meldunek?.Klucz == klucz) meldunek.Zamknij(); }
         // wielkość i czas słowami: „8,2 GB · 1 min 12 s”
         static string IleICzas(Kopiowanie k) { var c = k.Czas.Elapsed; return KoszWindows.Rozmiar(k.Zrobione) + " · " + (c.TotalSeconds < 60 ? Math.Max(1, (int)Math.Round(c.TotalSeconds)) + " s" : (int)c.TotalMinutes + " min " + c.Seconds + " s"); }
-        void PokazWZarzadcy(string folder, string rzecz) { if (w.T == Typ.Zarzadca) { var s = new[] { zP, zL }.FirstOrDefault(q => string.Equals(q.Folder, folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { s.Zazn.Clear(); s.Zazn.Add(rzecz); Tu(s); Zaznaczono(s); return; } } OtworzZarzadce(folder, rzecz); }
+        void PokazWZarzadcy(string folder, string rzecz) { if (w.T == Typ.Zarzadca) { var s = new[] { zP, zL }.FirstOrDefault(q => string.Equals(q.Folder, folder, StringComparison.OrdinalIgnoreCase)); if (s != null) { s.Zazn.Clear(); s.Zazn.Add(wraca1 = Kopiowanie.Czysta(rzecz)); s.Kursor = -1; Tu(s); Zaznaczono(s); Czytaj(s); return; } } OtworzZarzadce(folder, rzecz); }
     }
 }

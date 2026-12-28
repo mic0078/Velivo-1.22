@@ -18,7 +18,7 @@ namespace VelivoOrbit
     sealed partial class Okno : Window
     {
         enum Typ { Srodek, Miejsce, Folder, Dostosuj, Ustawienia, Temat, Dzwieki, Reka, Problem, Dodaj, Otwarte, Usuniete, WTle, Kosz, Pulpit, Zarzadca, Biblioteki, Biblioteka, Ogladane }
-        sealed class Widok { internal Typ T; internal string Id = "", Tytul = "", Sciezka; internal int Obrot; internal List<Rzecz> Tresc; internal string Blad; internal Action<Rzecz> Wybor; internal bool Kazdy, Cel, Muzyka, Zdjecia, Filmy, Nagrania; internal HashSet<string> Zazn; internal string Filtr = "", Lit, Tak; }   // Wybor - folder otwarty po to, żeby wskazać plik dźwięku albo obraz
+        sealed class Widok { internal Typ T; internal string Id = "", Tytul = "", Sciezka, Pokaz; internal int Obrot; internal List<Rzecz> Tresc; internal string Blad; internal Action<Rzecz> Wybor; internal bool Kazdy, Cel, Muzyka, Zdjecia, Filmy, Nagrania; internal HashSet<string> Zazn; internal string Filtr = "", Lit, Tak; }   // Pokaz - rzecz w tym folderze, do której widok ma od razu przeskoczyć; Wybor - folder otwarty po to, żeby wskazać plik dźwięku albo obraz
 
         internal readonly Uklad U; readonly Czytnik cz; internal List<Rzecz> Wszystko = new List<Rzecz>();
         readonly Stack<Widok> droga = new Stack<Widok>(); Widok w = new Widok(); int obrotSrodka; bool czyta = true;
@@ -369,7 +369,7 @@ namespace VelivoOrbit
             }
             else
             {
-                var p = Pasujace(); if (WidokDuzy(PlanetyLiter)) p = PunktyLiter(p); int na = Tarcza.Ile(W, H, Najwieksze(p.Count)); if (w.Obrot >= p.Count) w.Obrot = 0;
+                var p = Pasujace(); if (WidokDuzy(PlanetyLiter)) p = PunktyLiter(p); int na = Tarcza.Ile(W, H, Najwieksze(p.Count)); if (w.Pokaz != null && w.Tresc != null) { int gdzieJest = p.FindIndex(x => x.R?.Id == w.Pokaz); w.Pokaz = null; if (gdzieJest >= na) w.Obrot = gdzieJest; } if (w.Obrot >= p.Count) w.Obrot = 0;
                 // kokpit zostaje, gdy w węższym polu mieści się wszystko naraz; przy większej liczbie rzeczy ustępuje im miejsca
                 kokpitTu = U.Kokpit > 0 && U.KokpitPlanety && MiejsceNaUklad && (w.T == Typ.Miejsce && !WidokDuzy(PlanetyLiter) && p.Count <= Tarcza.Ile(W - 2 * BokKosmosu, H, Najwieksze(p.Count)) || w.T == Typ.Folder && (w.Tresc == null ? bylTu : !WidokDuzy(PlanetyLiter) && p.Count <= Tarcza.Ile(W - 2 * BokKosmosu, H, Najwieksze(p.Count)))); double bok = kokpitTu ? BokKosmosu : 0;
                 t = p.Count > na && w.T != Typ.Otwarte ? Tarcza.Podwojna(W, H, p.Count, new[] { 0.9, 1, 1.1 }[Math.Max(0, Math.Min(2, U.Wielkosc))]) : null; if (t != null && t.Punkty.Length <= na) t = null; var wid = Okienko(p, t?.Punkty.Length ?? na, w.Obrot); ile = wid.Count; wszystkich = p.Count;
@@ -684,7 +684,7 @@ namespace VelivoOrbit
                 if (U.Usuniete.Contains(r.Id)) l.Add((Tr("Wróć na listę"), () => Przywroc(r)));
                 else if (!zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && !U.Wlasne.ContainsKey(r.Otworz)) l.Add((Tr("Usuń z listy"), () => { U.Usuniete.Add(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Tr(r.Program ? "Usunięte z listy. Program został w komputerze. Wróci z Ustawień." : "Usunięte z listy. Plik został na dysku. Wróci z Ustawień.")); }));
                 if (r.Program && !r.Otworz.StartsWith("ms-", StringComparison.Ordinal)) l.Add((Tr("Jako administrator"), () => Puszczaj(r.Cel != "" && !r.Cel.Contains("://") ? r.Cel : r.Otworz, r.Nazwa, true, r.Arg)));
-                var plik = r.Program && r.Cel.Length > 2 && r.Cel[1] == ':' ? r.Cel : BazaProgramow.Nasza(r.Otworz) ? "" : r.Otworz; if (plik.Length > 3 && (plik[1] == ':' || plik.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Gdzie leży"), () => { string f = null; try { f = Path.GetDirectoryName(plik); } catch (ArgumentException) { } if (f != null) Wejdz(new Widok { T = Typ.Folder, Tytul = Path.GetFileName(f) == "" ? f : Path.GetFileName(f), Sciezka = f }, null); }));
+                var plik = r.Program && r.Cel.Length > 2 && r.Cel[1] == ':' ? r.Cel : BazaProgramow.Nasza(r.Otworz) ? "" : r.Otworz; if (plik.Length > 3 && (plik[1] == ':' || plik.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Gdzie leży"), () => { string f = null; try { f = Path.GetDirectoryName(plik); } catch (ArgumentException) { } if (f != null) DoFolderu(f, plik); }));
                 if (w.Wybor == null && r.Otworz.Length > 3 && (r.Otworz[1] == ':' || r.Otworz.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Więcej opcji"), () => WiecejOpcji(r.Otworz, Krotka(r.Nazwa).Split('\n')[0], p)));
                 if (r.Program && przestrzen != null)
                 {

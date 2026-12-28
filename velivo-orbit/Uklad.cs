@@ -135,6 +135,7 @@ namespace VelivoOrbit
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
         public int LadWidok { get; set; }   // Ładownia: 0 duże kafle, 1 małe, 2 lista
+        public int RuchKolej { get; set; }   // Ruch w sieci, aplikacje: 0 najwięcej, 1 teraz działające, 2 nazwa A-Z
         public int TarczaKolej { get; set; }   // Tarcza: 0 nazwa A-Z, 1 ostatnio dodane
         public bool FolderyPlanety { get; set; }   // foldery jako planety zamiast Ładowni
         public bool JedenEkran { get; set; }   // drugi ekran nieużywany: wszystkie okna są na głównym

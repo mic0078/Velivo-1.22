@@ -17,7 +17,7 @@ namespace VelivoOrbit
     // 🌐 „Internet i sieć” (makiety właściciela 2026-12-28, „Buduj wszystko”): wyłącznik internetu i sieci domowej oraz ruch w sieci. Tarcza programów jest w Tarcza.cs
     sealed partial class Okno
     {
-        bool siecPracuje, wylacznikWidac, tarczaWidac, ruchMiesiace; string siecCzeka;
+        bool siecPracuje, wylacznikWidac, tarczaWidac; string siecCzeka;
 
         internal void StartSieci()
         {
@@ -83,34 +83,6 @@ namespace VelivoOrbit
                 siecPracuje = false; if (zamyka) return; if (wylacznikWidac) RysujWylacznik(); if (blad != null) { MeldujZmiane(Meldunki.Blad, Tr("Internet i sieć zostają bez zmian"), blad, Tr("Spróbuj ponownie"), () => ZmienSiec(stan)); return; }
                 MeldujZmiane(Meldunki.Gotowe, Tr(new[] { "Internet i sieć domowa włączone", "Internet wyłączony", "Internet i sieć domowa odcięte" }[stan]), Tr(new[] { "Wszystkie programy mają dostęp", "Sieć domowa działa dalej", "Komputer jest sam, aż włączysz sieć z powrotem" }[stan]));
             })); });
-        }
-
-        // ---------- ruch w sieci ----------
-        internal void OtworzRuchSieci()
-        {
-            Dzwiek.Graj("menu"); Nakladka(); bool jest = true; TextBlock teraz = null, wys = null; long o0 = 0, w0 = 0; var st = Stopwatch.StartNew(); bool pyta = false, byl = false; var z = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; int nr = 0;
-            void Odczyt()
-            {
-                if (pyta) return; pyta = true; ThreadPool.QueueUserWorkItem(_ =>
-                {
-                    long o = 0, wy = 0; double s = 0; bool ok = false; try { if (nr++ % 20 == 0) RuchSieci.Policz(); foreach (var k in RuchSieci.Karty()) { o += k.o; wy += k.w; } s = st.Elapsed.TotalSeconds; st.Restart(); ok = true; } catch (NetworkInformationException ex) { Dziennik.Blad(ex, "ruch w sieci"); }
-                    Dispatcher.BeginInvoke(new Action(() => { pyta = false; if (!jest || !ok) return; if (!byl) { byl = true; o0 = o; w0 = wy; RysujR(); return; } if (s > 0.2 && teraz != null) { teraz.Text = RuchSieci.Szybko(Math.Max(0, o - o0) / s); wys.Text = Tr("pobieranie") + "\n" + Tr("wysyłanie ") + RuchSieci.Szybko(Math.Max(0, wy - w0) / s); } o0 = o; w0 = wy; }));
-                });
-            }
-            void RysujR()
-            {
-                const double W = 1300, H = 860; PanelSieci(W, H, Tr("Ruch w sieci"), Tr("Ile danych przeszło przez ten komputer: internet i sieć domowa razem."), null, ZamknijNakladke, out var Na); var d = DateTime.Now; var dzis = RuchSieci.Dnia(d);
-                string Dwa1(RuchSieci.Dzien x) => Tr("pobrano ") + RuchSieci.Ile(x.O) + "\n" + Tr("wysłano ") + RuchSieci.Ile(x.W); var mies = RuchSieci.Miesiaca(d); var raz = RuchSieci.Razem(); var l = new[] { (Tr("Teraz"), teraz?.Text ?? "…", wys?.Text ?? Tr("pobieranie") + "\n" + Tr("wysyłanie ") + "…"), (Tr("Dziś"), RuchSieci.Ile(dzis.Razem), Dwa1(dzis)), (Tr("Ten miesiąc"), RuchSieci.Ile(mies.Razem), Dwa1(mies)), (Tr("Od początku"), RuchSieci.Ile(raz.Razem), Dwa1(raz)) };
-                for (int i = 0; i < 4; i++) { var k = new Kolo(236, Kolo.TloProgram, Kolo.Linia) { IsHitTestVisible = false, Focusable = false }; var a = Kolo.T(l[i].Item1, 19, null, Kolo.Szary); var b = Kolo.T(l[i].Item2, 33); b.TextWrapping = TextWrapping.NoWrap; var e = Kolo.T(l[i].Item3, 16, FontWeights.Normal, Kolo.Szary); if (i == 0) { teraz = b; wys = e; } k.Content = Pion(a, b, e); System.Windows.Automation.AutomationProperties.SetName(k, l[i].Item1 + ": " + l[i].Item2); Na(k, 52 + i * (W - 104 - 236) / 3, 126, false); }
-                double x = 52; foreach (var (t, m) in new[] { ("Dni", false), ("Miesiące", true) }) { bool mm = m; var b = Przycisk(Tr(t), 17, () => { ruchMiesiace = mm; RysujR(); }, ruchMiesiace == m); b.Height = 46; Na(b, x, 388, false); x += Szer(b) + 12; if (ruchMiesiace == m) b.Loaded += (s, e) => b.Focus(); }
-                Brush cO = Kolo.Mieta, cW = PanelWindows.Barwa(Zol); double xl = 52; foreach (var (t, br) in new[] { ("Wysłane", cW), ("Pobrane", cO) }) { var n = NapisOkna(Tr(t), 17, false, Kolo.Napis, 0); Na(n, xl, 400, true); xl += Szer(n) + 10; Na(new Ellipse { Width = 15, Height = 15, Fill = br }, xl, 404, true); xl += 15 + 24; }
-                int ile = ruchMiesiace ? 12 : 14; var s1 = Enumerable.Range(0, ile).Select(i => { var q = ruchMiesiace ? new DateTime(d.Year, d.Month, 1).AddMonths(i - ile + 1) : d.Date.AddDays(i - ile + 1); return (q, ruchMiesiace ? RuchSieci.Miesiaca(q) : RuchSieci.Dnia(q)); }).ToList();
-                double naj = Math.Max(1e6, s1.Max(q => Math.Max(q.Item2.O, q.Item2.W))), rzad = Math.Pow(10, Math.Floor(Math.Log10(naj))), krok = naj / rzad > 5 ? 5 * rzad : naj / rzad > 2 ? 2 * rzad : rzad; if (naj / krok < 1.4) krok /= 2; const double h = 236, y0 = 460; double lx = 128, lw = W - 52 - lx, kol = lw / ile, sk = h / naj;
-                for (double v = krok; v <= naj * 1.001; v += krok) { Na(new Rectangle { Width = lw, Height = 1, Fill = Kolo.Tor }, lx, y0 + h - v * sk, false); var n = Kolo.T(RuchSieci.Ile(v), 14, FontWeights.Normal, Kolo.Szary); n.Width = 74; n.TextAlignment = TextAlignment.Right; Na(n, 46, y0 + h - v * sk - 10, false); }
-                for (int i = 0; i < ile; i++) { var (q, v) = s1[i]; double sz = Math.Min(28, kol * 0.33), sx = lx + (i + 0.5) * kol; foreach (var (il, br, px) in new[] { (v.O, cO, sx - sz - 1.5), (v.W, cW, sx + 1.5) }) { if (il == 0) continue; double wy = Math.Max(4, il * sk); Na(new Rectangle { Width = sz, Height = wy, RadiusX = Math.Min(7, wy / 2), RadiusY = Math.Min(7, wy / 2), Fill = br }, px, y0 + h - wy, false); } bool ost = i == ile - 1; var n = Kolo.T(ost && !ruchMiesiace ? Tr("Dziś") : ruchMiesiace ? q.ToString("MMM", Ku) : q.Day.ToString(), 15, ost ? FontWeights.Bold : FontWeights.Normal, ost ? null : Kolo.Szary); n.Width = kol; Na(n, sx - kol / 2, y0 + h + 6, false); var po = new Rectangle { Width = kol, Height = h + 30, Fill = Brushes.Transparent, ToolTip = Listwa.Dymek(q.ToString(ruchMiesiace ? "MMMM yyyy" : "d MMMM", Ku) + "\n" + Dwa1(v)) }; Na(po, sx - kol / 2, y0, false); }
-                Na(new Przewijany(NapisOkna(Tr("Wi-Fi dziś ") + RuchSieci.Ile(dzis.WiFiO + dzis.WiFiW) + "   •   " + Tr("Kabel dziś ") + RuchSieci.Ile(dzis.KabelO + dzis.KabelW) + "   •   " + Tr("Liczone od ") + RuchSieci.Od().ToString("d MMMM yyyy", Ku) + "   •   " + Tr("Tylko na tym komputerze"), 17, false, Kolo.Szary, 0), W - 260), 56, H - 68, false);
-            }
-            poZamknieciu = () => { jest = false; z.Stop(); if (WidacSiec) Rysuj(null, false); }; z.Tick += Dziennik.Pewnie(Odczyt); z.Start(); RysujR(); Odczyt();
         }
     }
 }

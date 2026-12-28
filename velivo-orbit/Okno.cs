@@ -384,7 +384,7 @@ namespace VelivoOrbit
                 var k = kola[i]; gdzie[k.Klucz] = k.Srodek; if (k.R != null || k.Miejsce != null) Obwod(k); if (k.R != null) ChceIkone(k.R);
                 bool znane = stare.TryGetValue(k.Klucz, out var z); if (znane) { if ((z - k.Srodek).Length > 1) k.Wplyn(z, true, 0); } else if (rozwin || skad != null) k.Wplyn(start, false, i * 14);
             }
-            OznaczWiadomosci(); PokazZwiniete(true); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); if (w.T == Typ.Otwarte) Podgladaj();
+            PokazZwiniete(true); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); if (w.T == Typ.Otwarte) Podgladaj();
         }
         static List<T> Okienko<T>(List<T> l, int n, int od) => l.Count <= n ? l : Enumerable.Range(0, n).Select(i => l[(od + i) % l.Count]).ToList();
 
@@ -613,7 +613,7 @@ namespace VelivoOrbit
             var h = r.Program ? OknoDo(r) : IntPtr.Zero; if (h != IntPtr.Zero) { if (pole.Children.OfType<Kolo>().FirstOrDefault(k => k.H == h && k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true) is Kolo sat) { ZOrbity(sat, h); return; } Dzwiek.Graj("program"); void Pokaz() { PokazProgram(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)), null, OknoTunelu(h))) Pokaz(); return; }   // już działa - przejście do niego; krążący na orbicie wraca stamtąd
             if (U.Skok == Tunel.DoOkna) SkokDoOkna(r.Ikona, p, r.Nazwa, Gramy(r), OknoTunelu(r)); else Skok(r.Program, r.Ikona, p, null, null, OknoTunelu(r)); if (r.Program) { Otwieram(r); PamietajOkno(r); } Puszczaj(r.Otworz, r.Nazwa, false, null, r.Program ? r : null);
         }
-        void Otwieram(Rzecz r) { otwierane.RemoveAll(x => x.r.Id == r.Id); if (otwierane.Count > 20) otwierane.RemoveAt(0); otwierane.Add((r, new HashSet<IntPtr>(OknaRzeczy(r) ?? new List<IntPtr>()))); }
+        void Otwieram(Rzecz r) { PrzeczytaneW(r); otwierane.RemoveAll(x => x.r.Id == r.Id); if (otwierane.Count > 20) otwierane.RemoveAt(0); otwierane.Add((r, new HashSet<IntPtr>(OknaRzeczy(r) ?? new List<IntPtr>()))); }
         internal void SkokDoOkna(ImageSource ikona, Point p, string nazwa, bool gra, Przestrzen.Prostokat? wOknie = null) { if (Skok(true, ikona, p, null, Krotka(nazwa).Split('\n')[0], wOknie)) Gotowosc.Czekaj(gra, gra ? Tunel.NajdluzejGra : Tunel.NajdluzejProgram, () => Tunel.Otworz(true)); }
         // tunel leci obok: niczego nie wstrzymuje, a kończy się, gdy jest okno. false = bez tunelu, więc od razu do rzeczy
         internal bool Skok(bool program, ImageSource ikona, Point p, Action zakryty = null, string nazwa = null, Przestrzen.Prostokat? wOknie = null) => Rusza("skok") && WidacKosmos && PresentationSource.FromVisual(pole) != null && Tunel.Skocz(U.Skok, program, wOknie ?? PoleOkna(), pole.PointToScreen(p), ikona, zakryty, nazwa, wOknie != null ? RogOkna : 0);
@@ -868,6 +868,7 @@ namespace VelivoOrbit
         Efekt efekt;
         void Podlacz(Kolo k, Action klik)
         {
+            OznaczKule(k);
             ToolTipService.SetInitialShowDelay(k, 700); if (k.H != IntPtr.Zero || ToPulpit(k.Miejsce)) { k.ToolTip = Listwa.Dymek((k.H != IntPtr.Zero ? Win.Tytul(k.H) : Pulpit.Nazwa(int.Parse(k.Miejsce.Substring(2)))) + "\n" + Tr(k.H != IntPtr.Zero ? "Kliknij, żeby przejść" : k.Miejsce == "p:" + Pulpit.Teraz ? "Jesteś tutaj. Kliknij, żeby zmienić nazwę albo usunąć" : "Kliknij, żeby tu przejść")); if (k.H != IntPtr.Zero) { k.MouseEnter += (s, e) => PokazPrzyOknie(k); k.MouseLeave += (s, e) => { if (!przyOknie.Any(m => m.IsMouseOver)) SchowajPrzyOknie(null); }; } } else if (k.R?.Id.StartsWith(TloId, StringComparison.Ordinal) == true) k.ToolTip = Listwa.Dymek(k.R.Nazwa + "\n" + Tr("Kliknij: pokaż, menu, wyłącz")); else if (k.R != null && !k.R.Program && !k.R.Id.StartsWith("sys:", StringComparison.Ordinal) && DymekPliku.NaDysku(k.R.Otworz)) k.ToolTip = DymekPliku.Daj(k, k.R.Nazwa.Split('\n')[0], k.R.Otworz, Tr("Kliknij, żeby otworzyć")); else if (k.R != null) { var m = U.Miejsce(k.R); k.ToolTip = Listwa.Dymek(k.R.Nazwa.Replace('\n', ' ') + (k.R.Program && m != "" && w.Id != m ? "\n" + U.Nazwa(m) : "") + "\n" + Tr("Kliknij, żeby otworzyć")); } else if (k.Miejsce != null) { var o = U.Nazwa(k.Miejsce) + (k.Miejsce == "dyski" ? "" : ": " + Wszystko.Count(r => k.Miejsce == "skroty" ? U.WSkrotach(r) : U.Lezy(r, k.Miejsce))) + "\n" + Tr("Kliknij, żeby otworzyć"); var sw = SwiatMiejsca(k.Miejsce); if (sw != null && Swiat.O.ContainsKey(sw)) DymekSwiata.Podepnij(this, k, sw, o); else k.ToolTip = sw == null ? Listwa.Dymek(o) : Ciekawostki.Dymek(k, sw, o); }
             k.Click += (s, e) => { if (uklada && (k.R != null || k.Miejsce != null)) KlikUkladania(k); else klik(); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (k.R != null || k.Miejsce != null || k.H != IntPtr.Zero) Menu(k, e.GetPosition(Ekran)); };
             if (k.Miejsce != null && !ToPulpit(k.Miejsce)) k.MouseEnter += (s, e) => { if (Rusza("efekt") && ciagniete == null) (efekt = efekt ?? new Efekt(pole)).Wejdz(k, U.Efekt); };

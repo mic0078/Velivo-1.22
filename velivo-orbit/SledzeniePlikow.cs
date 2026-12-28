@@ -45,14 +45,14 @@ namespace VelivoOrbit
     {
         int sledzoneO; bool sledzi;
         // rzeczy położone przez użytkownika; programy ze skrótów prowadzi BazaProgramow
-        HashSet<string> Polozone() => new HashSet<string>(U.Miejsca.Keys.Concat(U.Kolka.Values.SelectMany(x => x)).Concat(U.Skroty).Concat(U.Przypiete).Concat(U.Stoi.Keys).Concat(U.Listwa ?? new List<string>()).Where(x => x.Length > 3 && (x[1] == ':' || x.StartsWith(@"\\", StringComparison.Ordinal)) && !BazaProgramow.Zna(x)));
+        HashSet<string> Polozone() => new HashSet<string>(U.Miejsca.Keys.Concat(U.Kolka.Values.SelectMany(x => x)).Concat(U.Skroty).Concat(U.Przypiete).Concat(U.Stoi.Keys).Concat(U.Listwa ?? new List<string>()).Where(x => x.Length > 3 && (x[1] == ':' || x.StartsWith(@"\\", StringComparison.Ordinal))));
         void SprawdzPolozenie(bool zaraz = false)
         {
-            if (sledzi || zamyka || !zaraz && unchecked(Environment.TickCount - sledzoneO) < 30000 || czyta) return; sledzi = true; sledzoneO = Environment.TickCount; var polozone = Polozone();
-            var l = polozone.Concat(U.Wlasne.Keys.Where(x => !BazaProgramow.Zna(x.ToLowerInvariant()))).Concat(U.ObokUlubione).Concat(U.FolderySkrotow.Keys).Concat(Biblioteki.Lista.SelectMany(b => b.Pliki.Concat(b.Foldery.Keys))).Concat(Ogladane.Lista.Select(x => x.P)).ToList();
+            if (sledzi || zamyka || !zaraz && unchecked(Environment.TickCount - sledzoneO) < 30000 || czyta) return; sledzi = true; sledzoneO = Environment.TickCount; var polozone = Polozone(); var wlasne = U.Wlasne.Keys.ToList();
+            var reszta = U.ObokUlubione.Concat(U.FolderySkrotow.Keys).Concat(Biblioteki.Lista.SelectMany(b => b.Pliki.Concat(b.Foldery.Keys))).Concat(Ogladane.Lista.Select(x => x.P)).ToList();
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                var r = new List<(string stara, string nowa)>(); bool zmiana1 = false; try { (r, zmiana1) = SledzeniePlikow.Sprawdz(l); } catch (Exception ex) { Dziennik.Blad(ex, "śledzenie plików"); }
+                var r = new List<(string stara, string nowa)>(); bool zmiana1 = false; try { polozone.RemoveWhere(BazaProgramow.Zna); var l = polozone.Concat(wlasne.Where(x => !BazaProgramow.Zna(x.ToLowerInvariant()))).Concat(reszta).ToList(); (r, zmiana1) = SledzeniePlikow.Sprawdz(l); } catch (Exception ex) { Dziennik.Blad(ex, "śledzenie plików"); }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     sledzi = false; if (zamyka || !zmiana1) return; foreach (var (a, b) in r)

@@ -35,7 +35,7 @@ namespace VelivoOrbit
         {
             lock (_kl)
             {
-                var b = Lista(); bool zmiana = false; var wynik = new List<Rzecz>(); var poId = new Dictionary<string, Rzecz>(); foreach (var r in teraz) poId[r.Id] = r; var byly = new HashSet<string>(b.Select(x => x.Id)); var dyski = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                Zlecone(); var b = Lista(); bool zmiana = false; var wynik = new List<Rzecz>(); var poId = new Dictionary<string, Rzecz>(); foreach (var r in teraz) poId[r.Id] = r; var byly = new HashSet<string>(b.Select(x => x.Id)); var dyski = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 foreach (var e in b.ToList())
                 {
                     // ten sam program widziany gdzie indziej albo pod nową nazwą skrótu: przejmuje miejsce na planecie
@@ -78,12 +78,16 @@ namespace VelivoOrbit
         {
             Wpis e; lock (_kl) e = Lista().FirstOrDefault(x => x.Id == id); if (e == null) return null; foreach (var p in e.Sprawdz ?? new List<string>()) if (!File.Exists(p) && !Directory.Exists(p)) { var k = Path.GetPathRoot(p); if (!JestDysk(k)) return k; } return null;
         }
+        // Odczyt programów trzyma bazę, a uśpiony dysk potrafi go zatrzymać na kilka sekund, więc okno nigdy na nią nie czeka: zleca zmianę, a najbliższy odczyt zaczyna się od zleconych (2026-12-28: „Velivo Orbit nie odpowiada”)
+        static readonly Queue<Action> _zlecone = new Queue<Action>();
+        static void Zlec(Action a) { lock (_zlecone) _zlecone.Enqueue(a); System.Threading.ThreadPool.QueueUserWorkItem(_ => { lock (_kl) Zlecone(); }); }
+        static void Zlecone() { while (true) { Action a; lock (_zlecone) { if (_zlecone.Count == 0) return; a = _zlecone.Dequeue(); } try { a(); } catch (Exception ex) { Dziennik.Blad(ex, "baza programów"); } } }
         // użytkownik sam usunął swój skrót z Orbita
-        internal static void Zapomnij(string id) { lock (_kl) { var e = Lista().FirstOrDefault(x => x.Id == id); if (e == null) return; Usun(e); l.Remove(e); Zapisz(); } }
-        internal static void Przemianuj(Func<string, string> n) { lock (_kl) { bool zmiana = false; foreach (var e in Lista()) { var x = n(e.Id); if (x == e.Id || l.Any(q => q.Id == x)) continue; e.Id = x; zmiana = true; } if (zmiana) Zapisz(); } }
+        internal static void Zapomnij(string id) => Zlec(() => { var e = Lista().FirstOrDefault(x => x.Id == id); if (e == null) return; Usun(e); l.Remove(e); Zapisz(); });
+        internal static void Przemianuj(Func<string, string> n) => Zlec(() => { bool zmiana = false; foreach (var e in Lista()) { var x = n(e.Id); if (x == e.Id || l.Any(q => q.Id == x)) continue; e.Id = x; zmiana = true; } if (zmiana) Zapisz(); });
 
         // to, co Orbit znał także z pulpitu, zostaje
-        internal static void ZapomnijFolder(string f) { lock (_kl) { var p = f.TrimEnd('\\').ToLowerInvariant() + "\\"; foreach (var e in Lista().Where(x => x.ZFolderu && x.Id.StartsWith(p, StringComparison.Ordinal)).ToList()) { Usun(e); l.Remove(e); } Zapisz(); } }
+        internal static void ZapomnijFolder(string f) => Zlec(() => { var p = f.TrimEnd('\\').ToLowerInvariant() + "\\"; foreach (var e in Lista().Where(x => x.ZFolderu && x.Id.StartsWith(p, StringComparison.Ordinal)).ToList()) { Usun(e); l.Remove(e); } Zapisz(); });
         static bool ZeSkrotu(Rzecz r) => r.Otworz.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || r.Otworz.EndsWith(".url", StringComparison.OrdinalIgnoreCase);
 
         static void Usun(Wpis e) { try { File.Delete(Path.Combine(Folder, e.Kopia)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "baza programów"); } }

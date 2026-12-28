@@ -295,15 +295,38 @@ namespace VelivoOrbit
     // ⏱ gdy okno Orbita stoi dłużej niż 2 sekundy, dziennik zapisuje, ile to trwało i co było robione - bez tego po „zamknij albo zaczekaj” nie ma śladu (2026-12-27)
     static class Zastoj
     {
-        static volatile string krok = ""; static volatile bool czeka; static System.Threading.Timer zegar; static int od; internal static int Najdluzszy;
-        internal static void Krok(string co) => krok = co;
+        static volatile string krok = ""; static volatile bool czeka; static System.Threading.Timer zegar; static int od, probki; internal static int Najdluzszy; static System.Threading.Thread okno;
+        internal static void Krok(string co) { krok = co; Slad(co); }
+        // ostatnie kroki z czasem: kto wychodził na wierzch i co wtedy robił Orbit. Tylko w pamięci, do dziennika idą przy zatrzymaniu albo „mruganiu” (właściciel 2026-12-28: zaznaczony tekst w przeglądarce zaczął szybko mrugać i Orbit przestał odpowiadać)
+        static readonly Queue<(int kiedy, string co)> _slady = new Queue<(int, string)>(); static readonly Queue<int> _wierzch = new Queue<int>(); static int zgloszone = Environment.TickCount - 60000;
+        internal static void Slad(string co) { lock (_slady) { _slady.Enqueue((Environment.TickCount, co)); while (_slady.Count > 40) _slady.Dequeue(); } }
+        static string Slady() { int t = Environment.TickCount; lock (_slady) return string.Join(Environment.NewLine, _slady.Select(x => "   -" + unchecked(t - x.kiedy) + " ms " + x.co)); }
+        // człowiek nie przełącza okien 14 razy w trzy sekundy; robią to dwa programy, które odbierają sobie klawiaturę
+        internal static void NaWierzchu(string co)
+        {
+            int t = Environment.TickCount; Slad("na wierzchu: " + co); _wierzch.Enqueue(t); while (unchecked(t - _wierzch.Peek()) > 3000) _wierzch.Dequeue(); if (_wierzch.Count < 14 || unchecked(t - zgloszone) < 60000) return; zgloszone = t; Dziennik.Uwaga("okna mrugają, ostatnie kroki:" + Environment.NewLine + Slady());
+        }
         internal static void Pilnuj(System.Windows.Threading.Dispatcher d)
         {
-            zegar = new System.Threading.Timer(_ =>
+            okno = d.Thread; zegar = new System.Threading.Timer(_ =>
             {
-                if (czeka || d.HasShutdownStarted) return; czeka = true; od = Environment.TickCount; d.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, new Action(() => { int ile = unchecked(Environment.TickCount - od); czeka = false; if (ile > Najdluzszy) Najdluzszy = ile; if (ile > 2000) Dziennik.Uwaga("okno stało " + ile / 100 / 10.0 + " s, ostatnio: " + krok); }));
+                if (d.HasShutdownStarted) return; if (czeka) { int stoi = unchecked(Environment.TickCount - od); if (probki < 2 && stoi > (probki == 0 ? 2000 : 4000)) { probki++; Dziennik.Uwaga("okno stoi od " + stoi / 100 / 10.0 + " s, ostatnio: " + krok + Environment.NewLine + Gdzie() + (probki == 1 ? Environment.NewLine + Slady() : "")); } return; }
+                probki = 0; czeka = true; od = Environment.TickCount; d.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, new Action(() => { int ile = unchecked(Environment.TickCount - od); czeka = false; if (ile > Najdluzszy) Najdluzszy = ile; if (ile > 2000) Dziennik.Uwaga("okno stało " + ile / 100 / 10.0 + " s, ostatnio: " + krok); }));
             }, null, 1000, 1000);
         }
+        // w którym miejscu programu stoi okno. Windows zamyka stojący program bez śladu, więc zapis powstaje, zanim to zrobi. Wątek okna jest na tę chwilę wstrzymany; gdyby odczyt się zaciął, drugi wątek wznawia go po pół sekundy
+#pragma warning disable 612, 618
+        static string Gdzie()
+        {
+            using (var koniec = new System.Threading.ManualResetEvent(false)) using (var gotowy = new System.Threading.ManualResetEvent(false)) using (var po = new System.Threading.ManualResetEvent(false))
+            {
+                void Wznow() { try { okno.Resume(); } catch (System.Threading.ThreadStateException) { } }
+                var ratunek = new System.Threading.Thread(() => { gotowy.Set(); if (!koniec.WaitOne(500)) Wznow(); po.Set(); }) { IsBackground = true, Name = "Velivo-zastoj" }; ratunek.Start(); gotowy.WaitOne();
+                StackTrace s = null; try { okno.Suspend(); try { s = new StackTrace(okno, false); } finally { koniec.Set(); po.WaitOne(1000); Wznow(); } } catch (Exception ex) { koniec.Set(); po.WaitOne(1000); return ex.GetType().Name; }
+                return s == null ? "" : string.Join(Environment.NewLine, (s.GetFrames() ?? new StackFrame[0]).Take(30).Select(f => f.GetMethod()).Where(m => m != null).Select(m => "   " + m.DeclaringType?.FullName + "." + m.Name));
+            }
+        }
+#pragma warning restore 612, 618
     }
 
     static class Dziennik

@@ -82,7 +82,7 @@ namespace VelivoOrbit
                 (Tr("Przywróć"), () => ZKosza(new List<KoszWindows.Wpis> { x })),
                 (Tr("Skąd to jest"), () => Pytanie(Tr("Było tutaj: ") + Path.GetDirectoryName(x.Skad) + "\n" + KoszWindows.Rozmiar(x.Ile), Tr("Rozumiem"), () => { }, true)),
                 (Tr("Usuń na zawsze"), () => Pytanie(Tr("Usunąć na zawsze: ") + n + Tr("? Tego nie da się cofnąć."), Tr("Usuń na zawsze"), () => NaKoszu(() => KoszWindows.UsunNaZawsze(x) ?? Tr("Usunięte na zawsze: ") + n))),
-            });
+            }, x.R?.Ikona, x.Folder ? null : x.Plik);
         }
         void ZKosza(List<KoszWindows.Wpis> l) => NaKoszu(() =>
         {

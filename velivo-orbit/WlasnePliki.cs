@@ -64,7 +64,7 @@ namespace VelivoOrbit
 
         // ---------- muzyka ----------
         void MojaMuzyka() { var l = Utwory(); ListaMoich(Tr("Muzyka pokładowa"), l, U.Podklad == Podklad.Wlasny ? l.FindIndex(p => WlasnePliki.TenSam(p, U.PodkladPlik)) : -1, "muzyka", MenuUtworu, Tr("Dodaj muzykę"), WybierzPodklad, WlasnePliki.Muzyka); }
-        void MenuUtworu(string p) => Krag(Srodek(), NazwaPliku(p), new List<(string, Action)> { (Tr("Graj to"), () => GrajMoj(p)), (Tr("Usuń tę muzykę"), () => UsunUtwor(p)) }, true, "muz-graj", "o-zdejmij");
+        void MenuUtworu(string p) => Krag(Srodek(), NazwaPliku(p), new List<(string, Action)> { (Tr("Graj to"), () => GrajMoj(p)), (Tr("Usuń tę muzykę"), () => UsunUtwor(p)) }, Kolo.Rysunek("muzyka"), null, true, "muz-graj", "o-zdejmij");
         void WybierzPodklad() => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Co ma grać w tle?"), Muzyka = true, Wybor = r => { ZamknijWybor(); DodajPlik(WlasnePliki.Muzyka, r.Otworz, GrajMoj); } }, null);
         void GrajMoj(string p) { U.PodkladPlik = p; UstawPodklad(Podklad.Wlasny); Powiedz(Tr("Muzyka w tle: ") + NazwaPliku(p)); }
         void UsunUtwor(string p)
@@ -75,7 +75,7 @@ namespace VelivoOrbit
 
         // ---------- tła ----------
         void WlasneTlo() { var l = MojeTla(); ListaMoich(Tr("Moje widoki kosmosu"), l, U.Tlo == TloKosmosu.Wlasne ? l.FindIndex(p => WlasnePliki.TenSam(p, U.TloPlik)) : -1, "zdjecia", MenuTla, Tr("Dodaj widok"), WybierzTlo, WlasnePliki.Tla); }
-        void MenuTla(string p) => Krag(Srodek(), NazwaPliku(p), new List<(string, Action)> { (Tr("Ustaw ten widok"), () => UstawMojeTlo(p)), (Tr("Usuń ten widok"), () => UsunMojeTlo(p)) }, true, "o-otworz", "o-zdejmij");
+        void MenuTla(string p) => Krag(Srodek(), NazwaPliku(p), new List<(string, Action)> { (Tr("Ustaw ten widok"), () => UstawMojeTlo(p)), (Tr("Usuń ten widok"), () => UsunMojeTlo(p)) }, Kolo.Rysunek("zdjecia"), p, true, "o-otworz", "o-zdejmij");
         void WybierzTlo() => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Jakie tło?"), Zdjecia = true, Filmy = true, Wybor = r => SprawdzTlo(r.Otworz, () => { ZamknijWybor(); DodajPlik(WlasnePliki.Tla, r.Otworz, p => PolozTlo(p)); }) }, null);
         void UstawMojeTlo(string p) => SprawdzTlo(p, () => PolozTlo(p));
         // film sprawdza Windows i zapisuje jego klatkę; obraz od razu

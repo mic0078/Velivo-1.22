@@ -201,7 +201,7 @@ namespace VelivoOrbit
             {
                 Powiedz(Tr("Wyłączam: ") + Krotka(x.Nazwa)); ThreadPool.QueueUserWorkItem(_ => { string b; try { b = WTle.Wylacz(x); } catch (Exception ex) { Dziennik.Blad(ex, "wyłączanie z tła"); b = ex.Message; } Dispatcher.BeginInvoke(new Action(() => { Powiedz(b ?? Tr("Wyłączony: ") + Krotka(x.Nazwa)); if (w.T == Typ.WTle) CzytajTlo(); })); });
             })));
-            Krag(p, Krotka(x.Nazwa), l);
+            Krag(p, Krotka(x.Nazwa), l, ikonyTla.TryGetValue(x.Plik, out var ik) ? ik : Wszystko.FirstOrDefault(r => r.Cel.Equals(x.Plik, StringComparison.OrdinalIgnoreCase))?.Ikona, null);
         }
         void PokazZTla(WTle.Program x)
         {

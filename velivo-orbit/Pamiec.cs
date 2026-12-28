@@ -20,7 +20,7 @@ namespace VelivoOrbit
         // inny język albo wersja programu (inne rozpoznawanie miejsc) = czytamy od nowa
         static readonly string _wersja = typeof(Pamiec).Assembly.ManifestModule.ModuleVersionId.ToString(); static string Jezyk => Tr("pl-PL");
 
-        internal static string Zapis(List<Rzecz> l) => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(new Zawartosc { Jezyk = Jezyk, Wersja = _wersja, L = l.Select(r => new Wpis { Id = r.Id, N = r.Nazwa, O = r.Otworz, C = r.Cel, A = r.Arg, U = r.Aumid, D = r.Dom, G = r.IkonaZ, F = (r.Program ? 1 : 0) | (r.Folder ? 2 : 0) | (r.Pulpit ? 4 : 0) | (r.Pasek ? 8 : 0) | (r.Niedostepny ? 16 : 0), I = r.Ile, T = r.Ostatnio.Ticks, S = r.Dodano.Ticks }).ToList() });
+        internal static string Zapis(List<Rzecz> l) => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(new Zawartosc { Jezyk = Jezyk, Wersja = _wersja, L = l.Select(r => new Wpis { Id = r.Id, N = r.Nazwa, O = r.Otworz, C = r.Cel, A = r.Arg, U = r.Aumid, D = r.Dom, G = r.IkonaZ, F = (r.Program ? 1 : 0) | (r.Folder ? 2 : 0) | (r.Pulpit ? 4 : 0) | (r.Pasek ? 8 : 0) | (r.Niedostepny ? 16 : 0) | (r.GraSieci ? 32 : 0), I = r.Ile, T = r.Ostatnio.Ticks, S = r.Dodano.Ticks }).ToList() });
         // null = nie ma czego pokazać; tekst - do porównania z nowym odczytem
         internal static List<Rzecz> Wczytaj(out string tekst)
         {
@@ -33,7 +33,7 @@ namespace VelivoOrbit
         }
         internal static List<Rzecz> Odczytaj(string t)
         {
-            var z = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Zawartosc>(t); if (z?.L == null || z.Jezyk != Jezyk || z.Wersja != _wersja) return null; return z.L.Where(w => !string.IsNullOrEmpty(w.Id) && !string.IsNullOrEmpty(w.N)).Select(w => new Rzecz { Id = w.Id, Nazwa = w.N, Otworz = w.O ?? "", Cel = w.C ?? "", Arg = w.A ?? "", Aumid = w.U, Dom = w.D ?? "", IkonaZ = w.G, Program = (w.F & 1) != 0, Folder = (w.F & 2) != 0, Pulpit = (w.F & 4) != 0, Pasek = (w.F & 8) != 0, Niedostepny = (w.F & 16) != 0, Ile = w.I, Ostatnio = new DateTime(w.T), Dodano = new DateTime(w.S) }).ToList();
+            var z = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Zawartosc>(t); if (z?.L == null || z.Jezyk != Jezyk || z.Wersja != _wersja) return null; return z.L.Where(w => !string.IsNullOrEmpty(w.Id) && !string.IsNullOrEmpty(w.N)).Select(w => new Rzecz { Id = w.Id, Nazwa = w.N, Otworz = w.O ?? "", Cel = w.C ?? "", Arg = w.A ?? "", Aumid = w.U, Dom = w.D ?? "", IkonaZ = w.G, Program = (w.F & 1) != 0, Folder = (w.F & 2) != 0, Pulpit = (w.F & 4) != 0, Pasek = (w.F & 8) != 0, Niedostepny = (w.F & 16) != 0, GraSieci = (w.F & 32) != 0, Ile = w.I, Ostatnio = new DateTime(w.T), Dodano = new DateTime(w.S) }).ToList();
         }
         internal static void Zachowaj(string tekst)
         {

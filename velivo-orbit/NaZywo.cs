@@ -133,7 +133,7 @@ namespace VelivoOrbit
             // najpierw obraz okna, potem Kosmos z tym obrazem w tym samym miejscu - i dopiero wtedy lot
             var r = przestrzen.Pole(h); ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); })); });
         }
-        void DoKregowBezTunelu() { bezTunelu = true; try { DoKregow(); } finally { bezTunelu = false; } }
+        void DoKregowBezTunelu() { bezTunelu = true; try { DoKregow(true); } finally { bezTunelu = false; } }
         void ZwinTeraz(IntPtr h)
         {
             var prog = Win.Program(h); bool rusza = !BezFilmow;

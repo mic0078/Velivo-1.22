@@ -43,7 +43,7 @@ namespace VelivoOrbit
         // gdzie program naprawdę ląduje: satelita, Stacja, a gdy orbity nie widać albo zabrakło miejsca - kółko w Sterach. null = jeszcze nie wiadomo
         Rect? MiejsceLotu(IntPtr h, double t)
         {
-            if (WidacKosmos) { if (CelLotu(h) is Kolo k) return KoloNaPlotnie(k); if (t < 1.4) return null; } var s = WidacKosmos ? dolny.KoloProgramu(h) : listwa?.KoloProgramu(h); if (s != null) return KoloSterow(s); if (t < 1.4) return null; return new Rect(lotPl.ActualWidth / 2 - 23, lotPl.ActualHeight - 54, 46, 46);
+            if (WidacKosmos) { if (CelLotu(h) is Kolo k) return KoloNaPlotnie(k); if (t < 1.4 && w.T == Typ.Srodek) return null; } var s = WidacKosmos ? dolny.KoloProgramu(h) : listwa?.KoloProgramu(h); if (s != null) return KoloSterow(s); if (t < 1.4) return null; return new Rect(lotPl.ActualWidth / 2 - 23, lotPl.ActualHeight - 54, 46, 46);
         }
         Rect KoloSterow(Kolo k) => new Rect(lotPl.PointFromScreen(k.PointToScreen(new Point())), lotPl.PointFromScreen(k.PointToScreen(new Point(k.D, k.D))));
         Rect KoloNaPlotnie(Kolo k) { var c = pole.TranslatePoint(k.Srodek, lotPl); return new Rect(c.X - k.D / 2, c.Y - k.D / 2, k.D, k.D); }

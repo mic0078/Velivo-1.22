@@ -45,7 +45,7 @@ namespace VelivoOrbit
             tam.ExceptWith(tu); steamTam = tam; if (pewne) { steamOdlaczone = odlaczone; steamJest = jest; }
         }
         // Folder gier Steam może leżeć na drugim komputerze (właściciel 2026-12-28: „po co instalować tę grę na dwóch komputerach”). Gra działa wtedy jak każda, ale odinstalowanie kasuje ją tam, gdzie leży. Ta, która jest też tutaj, się nie liczy
-        internal static Func<string, bool> Sieciowy = f => !Rozpoznanie.Lokalny(f); static volatile HashSet<string> steamTam = new HashSet<string>();
+        internal static Func<string, bool> Sieciowy = Rozpoznanie.WSieci; static volatile HashSet<string> steamTam = new HashSet<string>();
         internal static bool NaInnym(Rzecz r) => r != null && _steam.Match(r.Otworz + " " + r.Cel + " " + r.Arg) is Match m && m.Success && steamTam.Contains(m.Groups[1].Value);
         internal static bool NaInnym(Odinstalowanie.Wpis x) => x.Klucz?.StartsWith("Steam App ", StringComparison.Ordinal) == true && steamTam.Contains(x.Klucz.Substring(10));
         // foldery gier Steam na podłączonych dyskach; gry z odłączonych Steam ma wypisane w tym samym pliku. false = nie ma spisu, więc o braku gry nic nie wiadomo

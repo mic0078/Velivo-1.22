@@ -13,7 +13,8 @@ namespace VelivoOrbit
     sealed class Rzecz
     {
         internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "", IkonaZ;   // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo; IkonaZ - plik z ikoną, gdy Otworz to adres sklepu
-        internal bool Program, Folder, Pulpit, Pasek, Niedostepny;   // Niedostepny - program na odłączonym dysku
+        internal bool Program, Folder, Pulpit, Pasek, Niedostepny, GraSieci;   // Niedostepny - program na odłączonym dysku; GraSieci - gra ze sklepu leży na innym komputerze (adres sklepu tego nie mówi)
+        internal bool Siec => GraSieci || Rozpoznanie.WSieci(Rozpoznanie.Sciezka(Cel) ? Cel : Otworz);   // plik, folder, program albo dysk z innego komputera
         internal int Ile; internal DateTime Ostatnio, Dodano;
         internal System.Windows.Media.ImageSource Ikona;
         internal List<string> Scalone;   // identyfikatory tych samych programów z innych miejsc
@@ -58,7 +59,7 @@ namespace VelivoOrbit
                 }
             });
             // skrót, który został po odinstalowanym programie, nie jest programem (właściciel 2026-12-28: ASYLUM); samego pliku skrótu Orbit nie rusza
-            Znikniete.Clear(); Proba(null, () => l.RemoveAll(r => { if (!r.Program || r.Niedostepny) return false; if (GryZeSklepow.Stan(r.Otworz + " " + r.Cel + " " + r.Arg) == false) return true; if (!Zniknal(r.Cel)) return false; Znikniete.Add(r.Cel); return true; }));
+            Znikniete.Clear(); Proba(null, () => l.RemoveAll(r => { if (!r.Program || r.Niedostepny) return false; if (GryZeSklepow.Stan(r.Otworz + " " + r.Cel + " " + r.Arg) == false) return true; if (!Zniknal(r.Cel)) return false; Znikniete.Add(r.Cel); return true; })); foreach (var r in l) r.GraSieci = r.Program && GryZeSklepow.NaInnym(r);
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
             Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList()));
@@ -283,12 +284,16 @@ namespace VelivoOrbit
             foreach (var g in _slowa) foreach (var x in g.s.Split('|')) { bool cale = x.Length <= 5 || x[x.Length - 1] == '$'; var s = x.TrimEnd('$'); for (int i = t.IndexOf(s, StringComparison.Ordinal); i >= 0; i = t.IndexOf(s, i + 1, StringComparison.Ordinal)) if (!char.IsLetterOrDigit(t[i - 1]) && (!cale || i + s.Length == t.Length || !char.IsLetter(t[i + s.Length]))) return g.m; }
             return "";
         }
+        internal static bool Sciezka(string s) => s.Length > 2 && (s[1] == ':' && s[2] == '\\' || s.StartsWith(@"\\", StringComparison.Ordinal));
+        // leży na innym komputerze: dysk sieciowy albo adres \\komputer\folder. Własny komputer podany adresem i Linux w Windows (wsl) to nie sieć
+        static readonly HashSet<string> _ja = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "localhost", "127.0.0.1", "wsl$", "wsl.localhost", Environment.MachineName };
+        internal static bool WSieci(string s) => Sciezka(s) && (s[1] == ':' ? !Lokalny(s) : DymekPliku.Maszyna(s).host is string h && !_ja.Contains(h));
         // dysk sieciowy może być wyłączony - nie pytamy go o nic, żeby nie czekać
         static readonly Dictionary<char, bool> _dyski = new Dictionary<char, bool>();
         internal static bool Lokalny(string s)
         {
             if (s.Length < 3 || s[1] != ':') return false; char d = char.ToUpperInvariant(s[0]);
-            lock (_dyski) { if (!_dyski.TryGetValue(d, out var v)) _dyski[d] = v = new DriveInfo(d.ToString()).DriveType != DriveType.Network; return v; }
+            lock (_dyski) { if (!_dyski.TryGetValue(d, out var v)) { var t = new DriveInfo(d.ToString()).DriveType; v = t != DriveType.Network; if (t != DriveType.NoRootDirectory && t != DriveType.Unknown) _dyski[d] = v; } return v; }
         }
     }
 

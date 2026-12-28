@@ -151,6 +151,7 @@ namespace VelivoOrbit
         public bool ProgramyWSterach { get; set; }
         public int RuchKolej { get; set; }   // Ruch w sieci, aplikacje: 0 najwięcej, 1 teraz działające, 2 nazwa A-Z
         public int TarczaKolej { get; set; }   // Tarcza: 0 nazwa A-Z, 1 ostatnio dodane
+        public bool TarczaElipsa { get; set; } = true;   // Tarcza jako elipsa na całą szerokość ekranu (próba właściciela 2026-12-28) albo prostokąt
         public bool FolderyPlanety { get; set; }   // foldery jako planety zamiast Ładowni
         public bool JedenEkran { get; set; }   // drugi ekran nieużywany: wszystkie okna są na głównym
         public bool DrugiZwykly { get; set; }   // drugi ekran zostaje zwykłym Windowsem

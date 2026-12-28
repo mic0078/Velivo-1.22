@@ -2019,6 +2019,7 @@ namespace Velivo
             { "Zaznacz trochę większy fragment", "Select a slightly larger area" },
             { "Kliknij, żeby przerwać", "Click to cancel" },
             { "Anuluj", "Cancel" },
+            { " jest na dysku, który nie jest teraz podłączony: ", " is on a drive that is not connected now: " },
         };
     }
 }

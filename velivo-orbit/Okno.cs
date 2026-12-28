@@ -181,7 +181,7 @@ namespace VelivoOrbit
             U.Wlasne[n.Otworz] = n.Nazwa; Wszystko.Add(n); return n;
         }
         // lista programów; każde kliknięcie dokłada jeden, można dodać kilka po kolei
-        void UsunSkrot(Rzecz r) { U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); Zapisz(); Rysuj(null, false); Zrobione(Tr("Skrót usunięty. Oryginał został na dysku.")); }
+        void UsunSkrot(Rzecz r) { BazaProgramow.Zapomnij(r.Id); U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); Zapisz(); Rysuj(null, false); Zrobione(Tr("Skrót usunięty. Oryginał został na dysku.")); }
         void DodajDo(string m) { Ukladaj(false); Wejdz(new Widok { T = Typ.Dodaj, Id = m, Tytul = Tr("Dodaj: ") + (m == "" ? Tr("środek") : m == DoSzybkich ? Tr("szybkie przyciski") : m == DoNarzedzi ? Tr("narzędzia pokładowe") : U.Nazwa(m)) }, null); }
         // przyciski są ze szkła jak kule: ten sam cień, światło i połysk (wybór właściciela 2026-12-25). Przezroczyste (wiersze list, godzina) zostają płaskie - krycie szkła idzie za kryciem tła
         static readonly ControlTemplate _pigulka = Szablon(PigulkaX), _kafel = Szablon(PigulkaX.Replace("'28'", "'42'").Replace("'25'", "'39'").Replace("'23'", "'37'").Replace("'22'", "'36'")); static ControlTemplate Szablon(string x) => (ControlTemplate)System.Windows.Markup.XamlReader.Parse(x);   // kafel - to samo szkło, większe zaokrąglenie
@@ -259,7 +259,7 @@ namespace VelivoOrbit
             // skrót do pliku albo strony, wspólny plik systemu i kilka skrótów do jednego programu: cudze okno byłoby pomyłką
             return r.Arg.Contains(@":\") || r.Arg.Contains("://") || Czytnik.Wspolny(r.Cel) || Wszystko.Any(x => x.Program && x.Id != r.Id && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase)) ? IntPtr.Zero : wolne;
         }
-        void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } if (k.Miejsce != null) Ubierz(k); bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && (Uklad.Kolko(k.Miejsce) ? U.Lezy(r, k.Miejsce) : U.Miejsce(r) == k.Miejsce)); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : k.Barwa ?? Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : k.Barwa != null ? 2.0 : 1.0; }
+        void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } if (k.Miejsce != null) Ubierz(k); if (k.R?.Niedostepny == true && k.Content is UIElement tr) tr.Opacity = 0.4; bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && (Uklad.Kolko(k.Miejsce) ? U.Lezy(r, k.Miejsce) : U.Miejsce(r) == k.Miejsce)); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : k.Barwa ?? Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : k.Barwa != null ? 2.0 : 1.0; }
 
         // ikony: jeden wątek, tylko te, które widać; najnowsza prośba pierwsza
         readonly Stack<Rzecz> kolejka = new Stack<Rzecz>(); readonly AutoResetEvent ikony = new AutoResetEvent(false); Thread watekIkon; readonly HashSet<string> bezIkony = new HashSet<string>();
@@ -600,6 +600,7 @@ namespace VelivoOrbit
         internal void Otworz(Rzecz r, Point p)
         {
             Zastoj.Krok("otwieranie " + r.Nazwa); FilmUstap(); SprawdzDziala();   // stan z tej chwili: program zamknięty przed sekundą trzeba uruchomić, a nie do niego przechodzić
+            if (r.Niedostepny) { ThreadPool.QueueUserWorkItem(_ => { var dysk = BazaProgramow.OdlaczonyDysk(r.Id); Dispatcher.BeginInvoke(new Action(() => { if (dysk != null) { Powiedz(Krotka(r.Nazwa) + Tr(" jest na dysku, który nie jest teraz podłączony: ") + dysk); return; } r.Niedostepny = false; Otworz(r, p); })); }); return; }   // dysk mógł wrócić przed chwilą; pytanie o sieciowy potrafi trwać
             if (w.Wybor == null) Uzyta(r);
             if (r.Id == "sys:komputer") { OtworzDyski(r.Nazwa, p); return; }
             if (r.Id == "sys:ustawienia" || PanelWindows.Skrot(r)) { Ustawienia(p); return; }
@@ -682,7 +683,7 @@ namespace VelivoOrbit
                 if (U.Usuniete.Contains(r.Id)) l.Add((Tr("Wróć na listę"), () => Przywroc(r)));
                 else if (!zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && !U.Wlasne.ContainsKey(r.Otworz)) l.Add((Tr("Usuń z listy"), () => { U.Usuniete.Add(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Tr(r.Program ? "Usunięte z listy. Program został w komputerze. Wróci z Ustawień." : "Usunięte z listy. Plik został na dysku. Wróci z Ustawień.")); }));
                 if (r.Program && !r.Otworz.StartsWith("ms-", StringComparison.Ordinal)) l.Add((Tr("Jako administrator"), () => Puszczaj(r.Cel != "" && !r.Cel.Contains("://") ? r.Cel : r.Otworz, r.Nazwa, true, r.Arg)));
-                var plik = r.Program && r.Cel.Length > 2 && r.Cel[1] == ':' ? r.Cel : r.Otworz; if (plik.Length > 3 && (plik[1] == ':' || plik.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Gdzie leży"), () => { string f = null; try { f = Path.GetDirectoryName(plik); } catch (ArgumentException) { } if (f != null) Wejdz(new Widok { T = Typ.Folder, Tytul = Path.GetFileName(f) == "" ? f : Path.GetFileName(f), Sciezka = f }, null); }));
+                var plik = r.Program && r.Cel.Length > 2 && r.Cel[1] == ':' ? r.Cel : BazaProgramow.Nasza(r.Otworz) ? "" : r.Otworz; if (plik.Length > 3 && (plik[1] == ':' || plik.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Gdzie leży"), () => { string f = null; try { f = Path.GetDirectoryName(plik); } catch (ArgumentException) { } if (f != null) Wejdz(new Widok { T = Typ.Folder, Tytul = Path.GetFileName(f) == "" ? f : Path.GetFileName(f), Sciezka = f }, null); }));
                 if (w.Wybor == null && r.Otworz.Length > 3 && (r.Otworz[1] == ':' || r.Otworz.StartsWith(@"\\", StringComparison.Ordinal))) l.Add((Tr("Więcej opcji"), () => WiecejOpcji(r.Otworz, Krotka(r.Nazwa).Split('\n')[0], p)));
                 if (r.Program && przestrzen != null)
                 {

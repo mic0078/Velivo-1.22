@@ -13,7 +13,7 @@ namespace VelivoOrbit
     sealed class Rzecz
     {
         internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "";   // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo
-        internal bool Program, Folder, Pulpit, Pasek;
+        internal bool Program, Folder, Pulpit, Pasek, Niedostepny;   // Niedostepny - program na odłączonym dysku
         internal int Ile; internal DateTime Ostatnio, Dodano;
         internal System.Windows.Media.ImageSource Ikona;
         internal List<string> Scalone;   // identyfikatory tych samych programów z innych miejsc
@@ -44,8 +44,10 @@ namespace VelivoOrbit
             Proba(null, () => Programy(l));
             if (l.Count == przed) Proba(Tr("menu Start"), () => { foreach (var p in MenuStart.Distinct(StringComparer.OrdinalIgnoreCase)) foreach (var s in Skroty(p)) Proba(null, () => Dodaj(l, ZPliku(s, false))); });   // starsze Windows bez listy aplikacji
             Proba(null, () => { if (Directory.Exists(PasekZadan)) foreach (var s in Directory.GetFiles(PasekZadan, "*.lnk")) { var r = ZPliku(s, false); if (r == null) continue; r = Dodaj(l, r); if (r != null) r.Pasek = true; } });
+            Proba(null, () => l.AddRange(BazaProgramow.Uzupelnij(l)));
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
+            Proba(null, () => BazaProgramow.Zapamietaj(l));
             return l;
         }
 
@@ -97,7 +99,7 @@ namespace VelivoOrbit
             if (j == null) { l.Add(r); return r; }
             if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; return j;
         }
-        static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        internal static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         // jeden plik uruchamia różne rzeczy - sama ta sama ścieżka nic nie znaczy
         internal static bool Wspolny(string cel) { var n = Path.GetFileName(cel).ToLowerInvariant(); return n == "explorer.exe" || n == "cmd.exe" || n == "rundll32.exe" || n == "mmc.exe" || n == "control.exe" || n == "msiexec.exe" || n == "javaw.exe" || n == "powershell.exe" || n == "pwsh.exe" || n == "wscript.exe" || n == "update.exe"; }
 

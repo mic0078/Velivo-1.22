@@ -25,19 +25,11 @@ namespace VelivoOrbit
 
         // dwa osobne zatrzymania (właściciel 2026-12-24); wybrany dźwięk i efekty zostają zapamiętane
         void ZatrzymajMuzyke(bool stoj) { U.PodkladStoi = U.TonStoi = stoj; if (U.Podklad == Podklad.Bez) U.Podklad = Podklad.NaStart; Zapisz(); WlaczPodklad(); Rysuj(null, false); Powiedz(stoj ? Tr("Muzyka zatrzymana") : Tr("Muzyka w tle: ") + NazwaDzwieku(U.Podklad, U.PodkladPlik)); }
-        // włączenie włącza wszystko: Kosmos, efekty i kokpit, bez względu na to, co je zatrzymało (właściciel 2026-12-24: „animacje wszystkie włączone i znowu coś nie halo”)
-        internal bool RuchuNieMa => U.RuchStoi || U.BezAnimacji; void WlaczRuch() { U.KokpitBezRuchu = U.BezAnimacji = false; UstawTlo(); ZatrzymajRuch(false); }
-        // jeden wyłącznik wszystkiego, co się rusza, dla słabszych komputerów (właściciel 2026-12-27): tło, planety, tunel, kursory, kokpit i filmy w kulach; sam kokpit można potem włączyć osobno
-        void PrzelaczRuchome()
-        {
-            if (U.BezAnimacji) { WlaczRuch(); return; } U.BezAnimacji = U.KokpitBezRuchu = true; Zapisz(); KursorOrbita.Zywe = false; UstawTlo(); RuszKokpit(); FilmyStoja(); dolny.Buduj(); Rysuj(null, false);
-            Melduj(Meldunki.Gotowe, Tr("Ruch wyłączony"), Tr("Stoją planety, tło, kokpit i filmy"), Tr("Włącz"), WlaczRuch);
-        }
         // meldunki o ruchu u góry, jak przy plikach (właściciel 2026-12-27); na słabszym komputerze od razu uczciwie, że może być ciężko
         void RuchWlaczony()
         {
-            if (!SystemParameters.ClientAreaAnimation) { Melduj(Meldunki.Blad, Tr("Ruch jest wyłączony w Windows"), Tr("Włączysz go w Ułatwieniach dostępu"), Tr("Otwórz"), () => Strona("easeofaccess-visualeffects")); return; }
-            ThreadPool.QueueUserWorkItem(_ => { bool slaby = false; try { slaby = Komputer.Rozpoznaj().Moc == Komputer.Slaby; } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); } Dispatcher.BeginInvoke(new Action(() => { if (RuchuNieMa) return; if (slaby) Melduj(Meldunki.Nowe, Tr("Ruch włączony"), Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) PrzelaczRuchome(); }); else Melduj(Meldunki.Gotowe, Tr("Ruch włączony"), Tr("Kosmos znowu żyje")); })); });
+            if (!SystemParameters.ClientAreaAnimation) { MeldujZmiane(Meldunki.Blad, Tr("Ruch jest wyłączony w Windows"), Tr("Włączysz go w Ułatwieniach dostępu"), Tr("Otwórz"), () => Strona("easeofaccess-visualeffects")); return; }
+            ThreadPool.QueueUserWorkItem(_ => { bool slaby = false; try { slaby = Komputer.Rozpoznaj().Moc == Komputer.Slaby; } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); } Dispatcher.BeginInvoke(new Action(() => { if (RuchuNieMa) return; if (slaby) MeldujZmiane(Meldunki.Nowe, Tr("Ruch włączony"), Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) WszystkieAnimacje(false); }); else MeldujZmiane(Meldunki.Gotowe, Tr("Ruch włączony"), Tr("Kosmos znowu żyje")); })); });
         }
         // najpierw lżejsza rada: mniej klatek filmu; dopiero gdy to nie pomoże, wyłączenie ruchu. Najwyżej dwa razy na uruchomienie i nie częściej niż co dwie minuty
         int ciezkoIle; DateTime ciezkoPo;
@@ -45,9 +37,8 @@ namespace VelivoOrbit
         {
             if (RuchuNieMa || ciezkoIle >= 2 || DateTime.Now < ciezkoPo) return; ciezkoIle++; ciezkoPo = DateTime.Now.AddMinutes(2);
             if (naZywo.Count > 0 && U.Filmy == 0) Melduj(Meldunki.Nowe, tytul, Tr("Może pomóc mniej klatek filmu"), Tr("15 klatek"), () => { UstawFilmy(1); Melduj(Meldunki.Gotowe, Tr("Filmy w kulach: ") + Tr(JakieFilmy[1]), Tr("Zmienisz to w Ustawieniach")); });
-            else Melduj(Meldunki.Nowe, tytul, Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) PrzelaczRuchome(); });
+            else Melduj(Meldunki.Nowe, tytul, Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) WszystkieAnimacje(false); });
         }
-        void ZatrzymajRuch(bool stoj) { if (!stoj && (U.BezAnimacji || U.KokpitBezRuchu)) { WlaczRuch(); return; } U.RuchStoi = BlaskPrzyciskow.Stoi = stoj; KursorOrbita.Zywe = Anim && !stoj; if (stoj) FilmyStoja(); Zapisz(); dolny.Buduj(); Rysuj(null, false); if (stoj) Melduj(Meldunki.Gotowe, Tr("Ruch zatrzymany"), Tr("Ten sam przycisk włączy go znowu"), Tr("Włącz"), () => { if (RuchuNieMa) ZatrzymajRuch(false); }); else RuchWlaczony(); }
         // ---------- przycisk i rząd ----------
         Kolo szybki; readonly Border szybkiRzad = new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(1.5), Padding = new Thickness(14, 12, 14, 10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed }; System.Windows.Threading.DispatcherTimer szybkiZ; int szybkiPoza, szybkiNad; bool szybkiUklada;
         const double SzybkiD = 46, SzybkaD = 56, SzybkaW = 94; internal const int NajwiecejSzybkich = 16; internal const string ZnakBlysk = "M13,3 L5,14 H11 L10,21 L18,10 H12 Z";
@@ -65,7 +56,7 @@ namespace VelivoOrbit
                 case "nast": return (Tr("Następny dźwięk"), PanelWindows.Obraz(Nast, Fiol), () => InnyDzwiek(1));
                 case "muzyka": return (Tr(gra ? "Zatrzymaj muzykę" : "Włącz muzykę"), PanelWindows.Obraz(gra ? Pauza : Graj, gra ? Fiol : Ziel), () => ZatrzymajMuzyke(gra));
                 case "ton": bool ton = U.TonGra && !U.TonStoi; return (Tr(ton ? "Wyłącz ton do relaksu" : "Włącz ton do relaksu"), Kolo.Rysunek(ton ? "a-ton" : "a-ton-stoi"), PrzelaczTon);
-                case "ruch": return (Tr(RuchuNieMa ? "Włącz animacje" : "Zatrzymaj animacje"), Kolo.Rysunek(RuchuNieMa ? "ruch-graj" : "ruch-stoj"), () => ZatrzymajRuch(!RuchuNieMa));
+                case "ruch": bool stoi = RuchuNieMa && !U.RuchMimo.Any(MaRuch); return (Tr(!RuchuNieMa ? "Zatrzymaj animacje" : stoi ? "Włącz animacje" : "Animacje"), Kolo.Rysunek(stoi ? "ruch-graj" : "ruch-stoj"), PrzyciskRuchu);
                 case "tlo": var (t, plik) = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne) { UstawMojeTlo(plik); return; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
                 case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
                 case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));
@@ -112,7 +103,7 @@ namespace VelivoOrbit
             if (!blyskRusza) return; blyskRusza = false; blyskKiedy = Environment.TickCount; szybkiNad = -1; if (szybki.IsMouseCaptured) szybki.ReleaseMouseCapture(); if (!(blyskTeraz is Point p)) return; blyskTeraz = null; var g = (Grid)szybki.Parent; bool wraca = (p - ZwykleMiejsceB(g)).Length < 1;
             U.BlyskX = wraca ? (double?)null : (p.X + SzybkiD / 2) / g.ActualWidth; U.BlyskY = wraca ? (double?)null : (p.Y + SzybkiD / 2) / g.ActualHeight; Dzwiek.Graj("odlozenie"); Zapisz(); RysujSzybka(); if (w.T == Typ.Dostosuj) Rysuj(null, false);
         }
-        void BlyskawicaNaMiejsce() { U.BlyskX = U.BlyskY = null; Zapisz(); Dzwiek.Graj("odlozenie"); RysujSzybka(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Powiedz(Tr("Błyskawica wróciła na swoje miejsce")); }
+        void BlyskawicaNaMiejsce() { U.BlyskX = U.BlyskY = null; Zapisz(); Dzwiek.Graj("odlozenie"); RysujSzybka(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Zrobione(Tr("Błyskawica wróciła na swoje miejsce")); }
         void UkladajSzybkie() { RozwinSzybkie(); szybkiUklada = true; RysujSzybkie(); szybkiPoza = -40; Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }
         // na środku u góry; na węższym oknie tuż przed pierwszym przyciskiem z prawej
         double PierwszyZPrawej(Grid g) { double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X); return lewo; }
@@ -208,7 +199,7 @@ namespace VelivoOrbit
         }
 
         // ---------- dodawanie, przestawianie, usuwanie ----------
-        internal void DodajSzybki(string id) { if (Szybkie.Contains(id)) return; if (Szybkie.Count >= NajwiecejSzybkich) { Powiedz(Tr("Rząd jest pełny. Usuń coś, żeby zrobić miejsce")); return; } Szybkie.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); RozwinSzybkie(); if (Szybki(id) is ValueTuple<string, ImageSource, Action> x) Powiedz(Tr("Szybki przycisk gotowy: ") + x.Item1); }
+        internal void DodajSzybki(string id) { if (Szybkie.Contains(id)) return; if (Szybkie.Count >= NajwiecejSzybkich) { Powiedz(Tr("Rząd jest pełny. Usuń coś, żeby zrobić miejsce")); return; } Szybkie.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); RozwinSzybkie(); if (Szybki(id) is ValueTuple<string, ImageSource, Action> x) Zrobione(Tr("Szybki przycisk gotowy: ") + x.Item1); }
         void DodajSzybki()
         {
             Krag(Srodek(), Tr("Co dodać do szybkich?"), new List<(string, Action)> { (Tr("Gotowy przycisk"), GotoweSzybkie), (Tr("Ustawienie Orbita"), () => Krag(Srodek(), Tr("Z której grupy?"), _grupyUstawien.Select(g => (Tr(g.nazwa), (Action)(() => UstawienieDoSzybkich(g.id)))).ToList(), true, _grupyUstawien.Select(g => g.rys).ToArray())),
@@ -228,7 +219,7 @@ namespace VelivoOrbit
         void ZmienSzybki(string id)
         {
             int i = Szybkie.IndexOf(id); if (i < 0 || !(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) return; void Na(int j) { Szybkie.RemoveAt(i); Szybkie.Insert(j, id); Dzwiek.Graj("odlozenie"); Zapisz(); RozwinSzybkie(); }
-            var l = new List<(string, Action)>(); var r = new List<string>(); void P(string t, string rys, Action a) { l.Add((Tr(t), a)); r.Add(rys); } if (i > 0) P("W lewo", "obok-poziom", () => Na(i - 1)); if (i < Szybkie.Count - 1) P("W prawo", "obok-poziom", () => Na(i + 1)); P("Usuń stąd", "o-zdejmij", () => { Szybkie.RemoveAt(i); Zapisz(); RozwinSzybkie(); Powiedz(Tr("Usunięte z szybkich: ") + x.Item1); });
+            var l = new List<(string, Action)>(); var r = new List<string>(); void P(string t, string rys, Action a) { l.Add((Tr(t), a)); r.Add(rys); } if (i > 0) P("W lewo", "obok-poziom", () => Na(i - 1)); if (i < Szybkie.Count - 1) P("W prawo", "obok-poziom", () => Na(i + 1)); P("Usuń stąd", "o-zdejmij", () => { Szybkie.RemoveAt(i); Zapisz(); RozwinSzybkie(); Zrobione(Tr("Usunięte z szybkich: ") + x.Item1); });
             if (!Szybkie.SequenceEqual(SzybkieNaStart)) P("Jak na początku", "u-odnowa", () => { U.Szybkie = null; Zapisz(); RozwinSzybkie(); }); Krag(Srodek(), x.Item1, l, true, r.ToArray());
         }
     }

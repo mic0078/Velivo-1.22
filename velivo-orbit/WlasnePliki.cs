@@ -57,7 +57,7 @@ namespace VelivoOrbit
         }
         void UsunPlik(string folder, string p)
         {
-            if (!WlasnePliki.Nasz(p, folder)) { Powiedz(Tr("Usunięte z listy. Plik został na dysku")); return; }
+            if (!WlasnePliki.Nasz(p, folder)) { Zrobione(Tr("Usunięte z listy. Plik został na dysku")); return; }
             ThreadPool.QueueUserWorkItem(_ => { bool ok = false; try { ok = WlasnePliki.Usun(p); } catch (Exception ex) { Dziennik.Blad(ex, "własny plik"); } Dispatcher.BeginInvoke(new Action(() => Powiedz(ok ? Tr("Przeniesione do kosza: ") + NazwaPliku(p) : Tr("Windows nie pozwolił przenieść tego do kosza")))); });
         }
         void ZamknijWybor() { while (droga.Count > 0 && w.Wybor != null) w = droga.Pop(); Rysuj(null, true); }

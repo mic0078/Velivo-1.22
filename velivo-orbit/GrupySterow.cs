@@ -37,7 +37,7 @@ namespace VelivoOrbit
         internal void DoGrupy(string klucz, string nazwa, string m)
         {
             U.SteryGrupy = U.SteryGrupy ?? new Dictionary<string, string>(); U.SteryGrupy[klucz] = m; if (klucz.StartsWith("r:", StringComparison.Ordinal) && !U.Listwa.Contains(klucz.Substring(2))) U.Listwa.Add(klucz.Substring(2));   // wybrany ręcznie zostaje w Sterach także wtedy, gdy nie działa
-            Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Powiedz(m == NaWierzchu ? nazwa + Tr(" stoi teraz na wierzchu Sterów") : nazwa + Tr(" jest teraz w grupie: ") + NazwaGrupy(m));
+            Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Zrobione(nazwa, m == NaWierzchu ? Tr(" stoi teraz na wierzchu Sterów") : Tr(" jest teraz w grupie: ") + NazwaGrupy(m));
         }
         void WybierzGrupe(string klucz, string nazwa)
         {
@@ -88,7 +88,7 @@ namespace VelivoOrbit
                 var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kolumn > 0 ? 0 : (kol - wRzedzie) * WpisW / 2) + (i % kol + 0.5) * WpisW, y0 + 9 + rz * WpisH + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
                 var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.Obraz ?? x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R != null && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
                 k.Click += (s, e) => { if (klik != null) { klik(k, x); return; } zamknij(); if (x.A != null) x.A(); else if (x.H != IntPtr.Zero) IdzDo(x.H); else if (x.R.Folder || x.R.Id.StartsWith("sys:", StringComparison.Ordinal)) wKosmosie(() => Otworz(x.R, Srodek())); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (x.A != null) return; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
-                k.Postaw(pl, p); if (Anim && klik == null) k.Wplyn(skad, false, i * 14); if (i == 0) k.Focus();
+                k.Postaw(pl, p); if (klik == null) k.Wplyn(skad, false, i * 14); if (i == 0) k.Focus();
                 var t = new Przewijany(Kolo.T(nazwa, 13), 92); t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 7); pl.Children.Add(t);
             }
         }
@@ -98,7 +98,7 @@ namespace VelivoOrbit
             var c = przy.TranslatePoint(new Point(przy.ActualWidth / 2, przy.ActualHeight / 2), Ekran); double W = Ekran.ActualWidth, gora = dolny.TranslatePoint(new Point(), Ekran).Y; var s = RozmiarGrupy(l.Count, W); Dzwiek.Graj("menu"); Nakladka(); RysujGrupe(nakladka, Math.Max(12, Math.Min(W - s.Width - 12, c.X - s.Width / 2)), Math.Max(8, gora - NadSterami - s.Height), s, W, c, m, l, ZamknijNakladke, a => a());
         }
         internal bool UkladaTeraz => uklada;
-        internal void ZwyklaKolejnosc() { U.KolejSterow.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Rysuj(null, false); Powiedz(Tr("Stery mają znowu zwykłą kolejność")); }
+        internal void ZwyklaKolejnosc() { U.KolejSterow.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Rysuj(null, false); Zrobione(Tr("Stery mają znowu zwykłą kolejność")); }
         internal void UstawDziureSterow(ObrazDziury o) => o.Ustaw(dziuraKat, Pelnosc(koszIle), 0);
     }
 }

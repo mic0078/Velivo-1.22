@@ -92,7 +92,7 @@ namespace VelivoOrbit
         }
         void DoNarzedziowni(string id)
         {
-            if (ListaNarzedzi.Contains(id)) return; if (ListaNarzedzi.Count >= NarzedziNaj) { Powiedz(Tr("Narzędzi jest już dużo. Najpierw wyjmij któreś")); return; } ListaNarzedzi.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); Powiedz(Tr("Dodane do narzędzi: ") + NazwaWpisu(Narzedzia().Last()));
+            if (ListaNarzedzi.Contains(id)) return; if (ListaNarzedzi.Count >= NarzedziNaj) { Powiedz(Tr("Narzędzi jest już dużo. Najpierw wyjmij któreś")); return; } ListaNarzedzi.Add(id); Dzwiek.Graj("odlozenie"); Zapisz(); Zrobione(Tr("Dodane do narzędzi: ") + NazwaWpisu(Narzedzia().Last()));
         }
         void DodajNarzedzie()
         {
@@ -120,7 +120,7 @@ namespace VelivoOrbit
                 int byly = pl.Children.OfType<Kolo>().Count(); RysujGrupe(pl, 12, y, s, miejsce, skad, id, l, zamknij, Kosmos1, (tytul, org ? new (string, Action)[] { (Tr("Gotowe"), () => Tryb(null)), (Tr("Dodaj"), () => Kosmos1(dodaj)) } : zwykle.Concat(new (string, Action)[] { (Tr("Organizuj"), () => Tryb(id)) }).ToArray()), klik, kol);
                 if (org) { kola.AddRange(pl.Children.OfType<Kolo>().Skip(byly)); for (int i = 0; i < kola.Count; i++) { int nr = i; Uklada(pl, kola, nr, krzyzyk + ": " + NazwaWpisu(l[nr]), () => { wyjmij(l[nr]); Tryb(id); }, Zamien); } }
             }
-            Sekcja(DoNarzedzi, Tr("Narzędzia pokładowe"), 6, s1, narz, k => { var reszta = ListaNarzedzi.Where(x => !k.Contains(x)).ToList(); U.Narzedzia = k.Concat(reszta).ToList(); }, x => { ListaNarzedzi.Remove(x.K); Zapisz(); Dzwiek.Graj("odlozenie"); Powiedz(Tr("Wyjęte z narzędzi: ") + NazwaWpisu(x)); }, Tr("Wyjmij z narzędzi"), DodajNarzedzie);
+            Sekcja(DoNarzedzi, Tr("Narzędzia pokładowe"), 6, s1, narz, k => { var reszta = ListaNarzedzi.Where(x => !k.Contains(x)).ToList(); U.Narzedzia = k.Concat(reszta).ToList(); }, x => { ListaNarzedzi.Remove(x.K); Zapisz(); Dzwiek.Graj("odlozenie"); Zrobione(Tr("Wyjęte z narzędzi: ") + NazwaWpisu(x)); }, Tr("Wyjmij z narzędzi"), DodajNarzedzie);
             Sekcja("ulubione", Tr("Ulubione"), 6 + s1.Height, s2, ulub, k => Pasek.Zapamietaj(U.KolejUlubionych, k), x => ZUlubionych(x.R), Tr("Wyjmij z ulubionych"), DodajUlubione, (Tr("Pokaż"), () => Kosmos1(() => OtworzMiejsce("skroty"))));
             if (ulub.Count > 0) return; var pusto = Kolo.T(Tr("Nie masz jeszcze ulubionych. Prawy przycisk na pliku albo folderze i „Dodaj do ulubionych”"), 14, FontWeights.Normal, Kolo.Szary); pusto.Width = Math.Min(460, s2.Width - NazwaW - 70); Canvas.SetLeft(pusto, 12 + 20 + NazwaW + 20); Canvas.SetTop(pusto, 6 + s1.Height + 38); pl.Children.Add(pusto);
         }
@@ -139,7 +139,7 @@ namespace VelivoOrbit
         }
         void ZUlubionych(Rzecz r)
         {
-            U.ZUlubionych(r); if (U.WSkrotach(r) && U.Wlasne.ContainsKey(r.Otworz)) { UsunSkrot(r); return; } Zapisz(); Dzwiek.Graj("odlozenie"); Rysuj(null, false); Powiedz(Krotka(r.Nazwa) + Tr(" nie jest już w ulubionych"));
+            U.ZUlubionych(r); if (U.WSkrotach(r) && U.Wlasne.ContainsKey(r.Otworz)) { UsunSkrot(r); return; } Zapisz(); Dzwiek.Graj("odlozenie"); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" nie jest już w ulubionych"));
         }
         void DodajUlubione() => Krag(Srodek(), Tr("Co dodać?"), new List<(string, Action)> { (Tr("Program do Moich skrótów"), () => DodajDo("skroty")), (Tr("Plik albo folder z dysku"), () => ZDysku("skroty")) });
 

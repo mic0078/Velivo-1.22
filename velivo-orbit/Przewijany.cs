@@ -9,14 +9,13 @@ using System.Windows.Threading;
 
 namespace VelivoOrbit
 {
-    // napis, który się nie mieści, powoli przesuwa się tam i z powrotem (właściciel 2026-12-24: „wszędzie, jak się nie mieści, niech się przewija”): jeden wiersz w bok, kilka wierszy w kuli w górę; mieszczący się stoi i nic nie kosztuje. Przy wyłączonych animacjach kończy się wielokropkiem, a całość pokazuje dymek
+    // napis, który się nie mieści, powoli przesuwa się tam i z powrotem (właściciel 2026-12-24: „wszędzie, jak się nie mieści, niech się przewija”): jeden wiersz w bok, kilka wierszy w kuli w górę; mieszczący się stoi i nic nie kosztuje. Rusza się także przy zatrzymanych animacjach, bo inaczej nie dałoby się go przeczytać
     sealed class Przewijany : Decorator
     {
         const double Predkosc = 26, WGore = 9, Postoj = 2;
         static readonly List<Przewijany> zywe = new List<Przewijany>(); static readonly Stopwatch czas = Stopwatch.StartNew(); static Takt zegar; static double poprz;
         internal static Func<Window, bool> Wolno = o => true;   // schowany albo zasłonięty Kosmos nie przesuwa napisów
-        internal static Func<bool> Rusza = () => true;   // animacje włączone
-        readonly TextBlock n; readonly TranslateTransform t = new TranslateTransform(); readonly bool pion; double nadmiar, minelo; int strona = -1; readonly bool zawsze;   // zawsze: przyciski pod błyskawicą przewijają napis także przy wyłączonych animacjach, szybciej i po krótszym postoju, bo rząd widać tylko chwilę (właściciel 2026-12-24)
+        readonly TextBlock n; readonly TranslateTransform t = new TranslateTransform(); readonly bool pion; double nadmiar, minelo; int strona = -1; readonly bool zawsze;   // zawsze: przyciski pod błyskawicą przewijają napis szybciej i po krótszym postoju, bo rząd widać tylko chwilę (właściciel 2026-12-24)
 
         // wys > 0: kilka wierszy, najwyżej tyle wysokości; inaczej jeden wiersz
         internal Przewijany(TextBlock n, double max = double.PositiveInfinity, double wys = 0, bool zawsze = false)
@@ -27,12 +26,12 @@ namespace VelivoOrbit
         internal double Nadmiar => nadmiar; internal TextBlock Tekst => n; internal double Przesuniecie => pion ? -t.Y : -t.X;
         protected override Size MeasureOverride(Size s)
         {
-            bool rusza = zawsze || Rusza(); n.TextTrimming = rusza ? TextTrimming.None : TextTrimming.CharacterEllipsis; n.Measure(new Size(pion || !rusza ? s.Width : double.PositiveInfinity, pion && rusza ? double.PositiveInfinity : s.Height)); return new Size(Math.Min(s.Width, n.DesiredSize.Width), Math.Min(s.Height, n.DesiredSize.Height));
+            n.Measure(new Size(pion ? s.Width : double.PositiveInfinity, pion ? double.PositiveInfinity : s.Height)); return new Size(Math.Min(s.Width, n.DesiredSize.Width), Math.Min(s.Height, n.DesiredSize.Height));
         }
         protected override Size ArrangeOverride(Size s)
         {
             double w = Math.Max(s.Width, pion ? 0 : n.DesiredSize.Width), h = Math.Max(s.Height, pion ? n.DesiredSize.Height : 0), za = pion ? h - s.Height : w - s.Width; n.Arrange(new Rect(0, 0, w, h));
-            if (!zawsze && !Rusza()) { za = 0; if (ToolTip == null) ToolTip = Listwa.Dymek(n.Text); } if (za < 1) za = 0; if (Math.Abs(za - nadmiar) > 0.5) { nadmiar = za; minelo = 0; t.X = t.Y = 0; strona = -1; Oslon(); Pilnuj(); } return s;
+            if (za < 1) za = 0; if (Math.Abs(za - nadmiar) > 0.5) { nadmiar = za; minelo = 0; t.X = t.Y = 0; strona = -1; Oslon(); Pilnuj(); } return s;
         }
         // litery znikają na brzegu łagodnie, a nie ucięte w połowie
         void Oslon()

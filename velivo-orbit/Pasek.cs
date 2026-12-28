@@ -54,7 +54,7 @@ namespace VelivoOrbit
             dalej = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Content = Strzalka(false) }; dalej.Click += (s, e) => o.Kroczek(1); System.Windows.Automation.AutomationProperties.SetName(dalej, Tr("Dalej")); lewa.Children.Add(dalej); Znacz(dalej, "dalej"); krokiJakie = null;
             kregi = Guzik(Tr("Kosmos"), o.DoKregow, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
-                if (o.Anim && !o.U.RuchStoi) kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(8) });   // pulsuje przez chwilę po wejściu do programu, dopóki ktoś raz nie wróci - nie bez końca, bo to obciąża komputer
+                kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(8) });   // pulsuje przez chwilę po wejściu do programu, dopóki ktoś raz nie wróci - nie bez końca, bo to obciąża komputer
                 kregi.Click += (s, e) => { if (o.U.ZnaPowrot) return; o.U.ZnaPowrot = true; o.U.Zapisz(); kregi.BeginAnimation(OpacityProperty, null); };
             }
             hi = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; hi.Sama(Kolo.Rysunek("u-ostatnio"), Tr("Ostatnie miejsca"), 33); hi.ToolTip = Listwa.Dymek(Tr("Ostatnie miejsca")); hi.Click += (s, e) => Kregi(o.OstatnieMiejsca);
@@ -143,7 +143,7 @@ namespace VelivoOrbit
                 }
                 var prog = x.Prog; bool swieze = !stareK.TryGetValue(h, out var k);
                 if (swieze) { var uch = h; k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0) }; var n = System.IO.Path.GetFileNameWithoutExtension(prog); k.Sama(o.IkonaProgramu(prog, i => { if (i != null) k.Obraz(i); }), n, D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(uch, k); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(uch, prog); }; podglad.Podlacz(k, uch, prog); }
-                k.BorderBrush = Kolo.Mieta; k.Tag = x.Teraz ? 3.5 : 1.2; Kreska(k, x.Teraz ? 18 : 8); bylo[h] = k; kola.Children.Add(Znacz(k, x.K)); if (swieze && o.Anim) k.Wplyn(new Point(k.Srodek.X, k.Srodek.Y + 30), false, 0);
+                k.BorderBrush = Kolo.Mieta; k.Tag = x.Teraz ? 3.5 : 1.2; Kreska(k, x.Teraz ? 18 : 8); bylo[h] = k; kola.Children.Add(Znacz(k, x.K)); if (swieze) k.Wplyn(new Point(k.Srodek.X, k.Srodek.Y + 30), false, 0);
             }
             foreach (var (m, gl) in grupy) { var gk = Grupa(m, gl); foreach (var x in gl) wGrupie[x.H] = gk; kola.Children.Add(Znacz(gk, "g:" + m)); }
             Uloz(kola, Rzeczy(kola).Select(Klucz).Distinct().ToList());

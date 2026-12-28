@@ -17,7 +17,7 @@ namespace VelivoOrbit
     {
         const double LotTam = 0.56, LotNazad = 0.42; const int ObrazowLotu = 8;
         readonly Canvas lotPl = new Canvas { IsHitTestVisible = false }; readonly Dictionary<IntPtr, ImageSource> obrazyLotu = new Dictionary<IntPtr, ImageSource>(); IntPtr lotH; LotOkna lot; bool bezTunelu;
-        bool MozeLeciec => Anim && !U.RuchStoi && Tunel.Karta() && przestrzen != null && PresentationSource.FromVisual(lotPl) != null;
+        bool MozeLeciec => Tunel.Karta() && przestrzen != null && PresentationSource.FromVisual(lotPl) != null;
 
         sealed class LotOkna
         {

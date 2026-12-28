@@ -130,7 +130,7 @@ namespace VelivoOrbit
         int bylo;
         void Zakolysz()
         {
-            if (!o.Anim || !(k.Content is FrameworkElement z)) return; var r = new RotateTransform(); z.RenderTransformOrigin = new Point(0.5, 0.12); z.RenderTransform = r; var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100), RepeatBehavior = new System.Windows.Media.Animation.RepeatBehavior(3) };
+            if (!(k.Content is FrameworkElement z)) return; var r = new RotateTransform(); z.RenderTransformOrigin = new Point(0.5, 0.12); z.RenderTransform = r; var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100), RepeatBehavior = new System.Windows.Media.Animation.RepeatBehavior(3) };
             var katy = new[] { 0, 20, -17, 13, -9, 5, 0, 0 }; for (int i = 0; i < katy.Length; i++) a.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(katy[i], System.Windows.Media.Animation.KeyTime.FromPercent(i / (katy.Length - 1.0)), new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut })); r.BeginAnimation(RotateTransform.AngleProperty, a);
         }
         internal void Odswiez() { int x = o.Nieprzeczytane; if (x > bylo) Zakolysz(); bylo = x; k.BorderBrush = x > 0 ? Kolo.B(0xFFFFD36B) : Kolo.Linia; k.Tag = x > 0 ? 3.0 : 1.0; ile.Visibility = x == 0 ? Visibility.Collapsed : Visibility.Visible; n.Text = x > 99 ? "99+" : x.ToString(); var t = x == 0 ? Tr("Powiadomienia") : Tr("Powiadomienia, nieprzeczytane: ") + x; if (k.Dymek1 == t) return; k.Dymek1 = t; k.ToolTip = Listwa.Dymek(t); System.Windows.Automation.AutomationProperties.SetName(k, t); }
@@ -169,7 +169,7 @@ namespace VelivoOrbit
         internal void PrzelaczEkrany() => WybierzEkrany(!U.JedenEkran, U.DrugiZwykly);
         void WybierzEkrany(bool jeden, bool zwykly)
         {
-            U.JedenEkran = jeden; U.DrugiZwykly = zwykly; Zapisz(); Dzwiek.Graj("odlozenie"); UstawEkrany(); OdswiezStery(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Powiedz(Tr(jeden ? "Teraz używasz jednego ekranu. Okna z drugiego są tutaj" : zwykly ? "Drugi ekran jest teraz zwykłym Windowsem" : "Drugi ekran ma teraz tło Orbita, oprawę okien i małe Stery"));
+            U.JedenEkran = jeden; U.DrugiZwykly = zwykly; Zapisz(); Dzwiek.Graj("odlozenie"); UstawEkrany(); OdswiezStery(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Zrobione(Tr(jeden ? "Teraz używasz jednego ekranu. Okna z drugiego są tutaj" : zwykly ? "Drugi ekran jest teraz zwykłym Windowsem" : "Drugi ekran ma teraz tło Orbita, oprawę okien i małe Stery"));
         }
         // okna wracają na główny ekran pod to, co na nim teraz widać; niczego nie zasłaniają i czekają w Sterach
         void WszystkoNaGlowny()

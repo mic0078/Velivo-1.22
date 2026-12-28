@@ -109,7 +109,7 @@ namespace VelivoOrbit
         {
             (Tr(nauka.Wylaczona ? "Włącz" : "Wyłącz"), () => { nauka.Wylaczona = !nauka.Wylaczona; nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Rysuj(null, false); }),
             (Tr("Co wie Orbit?"), () => Pytanie(Tr("Orbit pamięta tylko, o jakiej porze i razem z czym otwierasz swoje rzeczy oraz jaką muzykę w tle wolisz o danej porze. Wszystko zostaje na tym komputerze. Podpowiada pod zegarem, gdy coś powtórzy się w trzech różnych dniach.") + "\n\n" + Tr("Poznane rzeczy: ") + nauka.Rzeczy.Count, Tr("Rozumiem"), () => { }, true)),
-            (Tr("Zapomnij wszystko"), () => Pytanie(Tr("Zapomnieć wszystko, czego Orbit się nauczył? Twój układ zostaje."), Tr("Zapomnij"), () => { nauka.Zapomnij(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Powiedz(Tr("Zapomniane. Orbit uczy się od nowa.")); }))
+            (Tr("Zapomnij wszystko"), () => Pytanie(Tr("Zapomnieć wszystko, czego Orbit się nauczył? Twój układ zostaje."), Tr("Zapomnij"), () => { nauka.Zapomnij(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Zrobione(Tr("Zapomniane. Orbit uczy się od nowa.")); }))
         });
     }
 }

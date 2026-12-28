@@ -60,7 +60,7 @@ namespace VelivoOrbit
         Grid powitanie; Action pominPowitanie; internal static readonly string[] Powitania = { "planety", "wschód", "dźwięk", "bez" };
         void Powitanie()
         {
-            if (!Anim || U.Powitanie > 2 || powitanie != null) return; var g = (Grid)pole.Parent; var c = powitanie = new Grid(); Z(c, Panel.BackgroundProperty, "Tapeta"); c.Children.Add(new ObrazPowitania(U.Powitanie)); Grid.SetRowSpan(c, 3); g.Children.Add(c);
+            if (!Rusza("powitanie") || powitanie != null) return; var g = (Grid)pole.Parent; var c = powitanie = new Grid(); Z(c, Panel.BackgroundProperty, "Tapeta"); c.Children.Add(new ObrazPowitania(U.Powitanie)); Grid.SetRowSpan(c, 3); g.Children.Add(c);
             var ko = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) }; void Koniec()
             {
                 if (powitanie == null) return; powitanie = null; ko.Stop(); c.IsHitTestVisible = false; gdzie.Clear(); Rysuj(null, true); var z = new DoubleAnimation(0, TimeSpan.FromMilliseconds(480)); z.Completed += (s, e) => g.Children.Remove(c); c.BeginAnimation(OpacityProperty, z);

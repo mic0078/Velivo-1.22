@@ -66,14 +66,14 @@ namespace VelivoOrbit
                 if (cel == null)
                 {
                     Odsun(ciagniony, x - chwyt - Lewy(ciagniony)); var g = panel == kola && !Klucz(ciagniony).StartsWith("g:", StringComparison.Ordinal) ? new[] { i > 0 ? l[i - 1] : null, i + 1 < l.Count ? l[i + 1] : null }.FirstOrDefault(e => e != null && Klucz(e).StartsWith("g:", StringComparison.Ordinal) && Math.Abs(S(e) - srodek) < 30) : null;
-                    if (g != nadGrupa) { (nadGrupa as Kolo)?.Unies(false, true); nadGrupa = g; (g as Kolo)?.Unies(true, true); } return;
+                    if (g != nadGrupa) { (nadGrupa as Kolo)?.Unies(false); nadGrupa = g; (g as Kolo)?.Unies(true); } return;
                 }
-                double bylo1 = Lewy(cel); int nowy = panel.Children.IndexOf(cel); panel.Children.Remove(ciagniony); panel.Children.Insert(nowy, ciagniony); panel.UpdateLayout(); if (o.Anim) Odsun(cel, bylo1 - Lewy(cel), true);
+                double bylo1 = Lewy(cel); int nowy = panel.Children.IndexOf(cel); panel.Children.Remove(ciagniony); panel.Children.Insert(nowy, ciagniony); panel.UpdateLayout(); Odsun(cel, bylo1 - Lewy(cel), true);
             }
         }
         void Pusc(bool zapisz)
         {
-            var k = ciagniony; var p = panel; var g = nadGrupa; bool byl = rusza; ciagniony = null; rusza = false; nadGrupa = null; if (!byl) return; if (p.IsMouseCaptured) p.ReleaseMouseCapture(); (g as Kolo)?.Unies(false, true); Panel.SetZIndex(k, 0); k.Opacity = 1; Odsun(k, 0); if (!zapisz) { stan = ""; Odswiez(); return; }
+            var k = ciagniony; var p = panel; var g = nadGrupa; bool byl = rusza; ciagniony = null; rusza = false; nadGrupa = null; if (!byl) return; if (p.IsMouseCaptured) p.ReleaseMouseCapture(); (g as Kolo)?.Unies(false); Panel.SetZIndex(k, 0); k.Opacity = 1; Odsun(k, 0); if (!zapisz) { stan = ""; Odswiez(); return; }
             if (g != null) { var x = WszystkieWpisy.FirstOrDefault(q => q.K == Klucz(k)); stan = ""; if (x != null) { o.DoGrupy(x.K, o.NazwaWpisu(x), Klucz(g).Substring(2)); return; } } Zapisz1(p);
         }
         void Zapisz1(StackPanel p) { Zapamietaj(o.U.KolejSterow, Rzeczy(p).Select(Klucz).Distinct().ToList()); Dzwiek.Graj("odlozenie"); o.U.Zapisz(); stan = ""; o.OdswiezStery(); }

@@ -29,6 +29,8 @@ namespace VelivoOrbit
         {
             var u = new Uklad { NoweDomyslne = true, KoszZOrbity = true, ChorNaStart = true }; if (!odNowa) foreach (var p in Pola.Where(p => Rzeczy.Contains(p.Name))) p.SetValue(u, p.GetValue(teraz)); Okno.Dobierz(u, moc); return u;
         }
+        // same wybory, bez list rzeczy i liczników: tylko ich zmiana jest zmianą ustawienia
+        internal static string Wybory(Uklad u) => string.Join("|", Pola.Where(p => !Rzeczy.Contains(p.Name) && !Same.Contains(p.Name)).Select(p => Js.Serialize(p.GetValue(u))));
         internal static bool Rozne(Uklad a, Uklad b) { a = ZeZrzutu(Zrzut(a)); return Pola.Where(p => !Same.Contains(p.Name)).Any(p => Js.Serialize(p.GetValue(a)) != Js.Serialize(p.GetValue(b))); }
 
         internal static List<ZapisaneUstawienia> Lista()
@@ -55,7 +57,7 @@ namespace VelivoOrbit
         {
             var swoje = new HashSet<string>(Uklad.Stale); bool Zwykly(string k) => !k.StartsWith("r:", StringComparison.Ordinal) && !k.StartsWith("w:", StringComparison.Ordinal) && (!k.StartsWith("g:", StringComparison.Ordinal) || k == "g:*" || swoje.Contains(k.Substring(2))); var s = new StringBuilder("Velivo Orbit 1.24\r\n");
             foreach (var p in Pola) { var v = p.GetValue(U); if (v is int || v is bool || v is double) s.Append(p.Name + " = " + Js.Serialize(v) + "\r\n"); }
-            void L(string n, IEnumerable<string> l) => s.Append(n + " = " + string.Join(", ", l) + "\r\n"); L("Kolejnosc", U.Kolejnosc.Where(swoje.Contains)); L("Ukryte", U.Ukryte.Where(swoje.Contains)); L("Wyglady", U.Wyglady.Where(x => swoje.Contains(x.Key) && int.TryParse(x.Value, out _)).Select(x => x.Key + ":" + x.Value)); L("KolejSterow", U.KolejSterow.Where(Zwykly)); L("Szybkie", (U.Szybkie ?? new List<string>()).Where(Zwykly)); L("WlasneTlo", new[] { U.TloPlik == "" ? "nie" : FilmTla.ToFilm(U.TloPlik) ? "film" : "obraz" }); return s.ToString();
+            void L(string n, IEnumerable<string> l) => s.Append(n + " = " + string.Join(", ", l) + "\r\n"); L("Kolejnosc", U.Kolejnosc.Where(swoje.Contains)); L("Ukryte", U.Ukryte.Where(swoje.Contains)); L("Wyglady", U.Wyglady.Where(x => swoje.Contains(x.Key) && int.TryParse(x.Value, out _)).Select(x => x.Key + ":" + x.Value)); L("RuchMimo", U.RuchMimo); L("RuchBez", U.RuchBez); L("KolejSterow", U.KolejSterow.Where(Zwykly)); L("Szybkie", (U.Szybkie ?? new List<string>()).Where(Zwykly)); L("WlasneTlo", new[] { U.TloPlik == "" ? "nie" : FilmTla.ToFilm(U.TloPlik) ? "film" : "obraz" }); return s.ToString();
         }
         // na pulpit; null = nie zapisano
         internal string DoPliku(string pulpit)
@@ -96,7 +98,7 @@ namespace VelivoOrbit
             (Tr("Zapisz tu obecne"), () => Pytanie(Tr("Zastąpić obecnymi ustawieniami to, co zapisane jako") + " „" + z.Nazwa + "”?", Tr("Zastąp"), () => Zachowaj(z))),
             (Tr("Zmień nazwę"), () => Wpisz(Tr("Czyje to ustawienia?"), z.Nazwa, n => { n = n.Trim(); if (n == "" || n == z.Nazwa) return; if (ZapisaneUstawienia.Lista().Any(x => x.Id != z.Id && x.Nazwa.Equals(n, StringComparison.CurrentCultureIgnoreCase))) { Powiedz("„" + n + "” " + Tr("już jest. Wybierz inną nazwę")); return; } z.Nazwa = n; if (z.Zapisz()) MojeUstawienia(); else Powiedz(Tr("Nie udało się zapisać ustawień")); })),
             (Tr("Zapisz do pliku"), () => { var f = z.DoPliku(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)); Powiedz(f == null ? Tr("Nie udało się zapisać pliku") : Tr("Plik leży na pulpicie: ") + Path.GetFileName(f)); }),
-            (Tr("Usuń zapisane"), () => Pytanie(Tr("Usunąć zapisane ustawienia") + " „" + z.Nazwa + "”? " + Tr("Orbit zostanie taki, jak teraz."), Tr("Usuń"), () => { if (!z.Usun()) { Powiedz(Tr("Nie udało się usunąć")); return; } if (U.Zestaw == z.Id) { U.Zestaw = ""; Zapisz(); } Powiedz(Tr("Usunięte: ") + z.Nazwa); if (w.T == Typ.Dostosuj) Rysuj(null, false); })),
+            (Tr("Usuń zapisane"), () => Pytanie(Tr("Usunąć zapisane ustawienia") + " „" + z.Nazwa + "”? " + Tr("Orbit zostanie taki, jak teraz."), Tr("Usuń"), () => { if (!z.Usun()) { Powiedz(Tr("Nie udało się usunąć")); return; } if (U.Zestaw == z.Id) { U.Zestaw = ""; Zapisz(); } Zrobione(Tr("Usunięte: ") + z.Nazwa); if (w.T == Typ.Dostosuj) Rysuj(null, false); })),
         }, true, "o-otworz", "u-odnowa", "o-olowek", "praca", "o-zdejmij");
         // zmiany zrobione od ostatniego zapisu nie przepadają po cichu
         void ZmienZestaw(ZapisaneUstawienia z)
@@ -127,14 +129,14 @@ namespace VelivoOrbit
         {
             var dawne = ZapisaneUstawienia.Zrzut(U); var id = U.Zestaw; byte[] kl = null; try { if (File.Exists(FilmTla.Klatka)) kl = File.ReadAllBytes(FilmTla.Klatka); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
             przed?.Invoke(); Zastosuj(nowe, noweId); if (meldunek?.Tytul == Tr("Ustawienia zapisane")) meldunek.Zamknij();   // „Cofnij” nie czeka w kolejce
-            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), nazwa, Tr("Cofnij"), () => { try { if (kl != null) File.WriteAllBytes(FilmTla.Klatka, kl); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Powiedz(Tr("Jest jak było")); });
+            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), nazwa, Tr("Cofnij"), () => { try { if (kl != null) File.WriteAllBytes(FilmTla.Klatka, kl); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Zrobione(Tr("Jest jak było")); });
         }
         // wszystko, co przy zwykłej zmianie robi każde ustawienie osobno
         void Zastosuj(Uklad nowe, string id)
         {
             bool zwykle = U.ZwykleOkna, pad = U.Pad; film?.Zamknij(); film = null; ZapisaneUstawienia.Przepisz(ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(nowe)), U); U.Zestaw = id;
-            Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.Tlo, U.TloPlik); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = U.RuchStoi; KulaCentralna.Zapomnij();
-            KursorOrbita.Zywe = false; KursorOrbita.UstawWielkosc(Math.Max(0, Math.Min(2, U.KursorWielkosc))); KursorOrbita.Wlacz(U.Kursor); KursorOrbita.WlaczWWindows(U.KursorWindows); KursorOrbita.Zywe = Anim && !U.RuchStoi;
+            Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.Tlo, U.TloPlik); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = RuchuNieMa; KulaCentralna.Zapomnij();
+            KursorOrbita.Zywe = false; KursorOrbita.UstawWielkosc(Math.Max(0, Math.Min(2, U.KursorWielkosc))); KursorOrbita.Wlacz(U.Kursor); KursorOrbita.WlaczWWindows(U.KursorWindows); KursorOrbita.Zywe = Rusza("kursor");
             listaIkon.Clear(); ikonyTla.Clear(); foreach (var r in Wszystko.Concat(dyski)) r.Ikona = null; gdzie.Clear(); if (zL != null) { zL.Wszystkie = zP.Wszystkie = null; }
             droga.Clear(); w = new Widok(); szukaj.Text = ""; PierwszeGrupy(); Odnow(); if (zwykle != U.ZwykleOkna) { if (U.ZwykleOkna) Wylacz(); else Wlacz(); } if (przestrzen != null) Usypianie.Ustaw(U.Usypia); UstawOknaRogow(); PokazLampki(); WlaczPodklad(); if (pad != U.Pad) WlaczPada(); Wczytaj(); if (!pad && U.Pad) DrugiPad(() => { });
         }

@@ -121,8 +121,8 @@ namespace VelivoOrbit
                 Podlacz(k, () => { if (nr == Pulpit.Teraz) Menu(k, k.TranslatePoint(new Point(k.D / 2, k.D / 2), Ekran)); else { Pulpit.Przejdz(nr); Dzwiek.Graj("miejsce", nr); w.Obrot = 0; Rysuj(null, true); dolny.Odswiez(); } });
             }
         }
-        void NowyPulpit() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { Pulpit.Przejdz(Pulpit.Nowy(n)); Zapisz(); w.Obrot = 0; Rysuj(null, true); dolny.Odswiez(); Powiedz(Tr("Pulpit gotowy. Co teraz otworzysz, zostanie na nim.")); });
-        void NaPulpitNr(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); Rysuj(null, false); dolny.Odswiez(); Powiedz(Win.Tytul(h) + Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
+        void NowyPulpit() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { Pulpit.Przejdz(Pulpit.Nowy(n)); Zapisz(); w.Obrot = 0; Rysuj(null, true); dolny.Odswiez(); Zrobione(Tr("Pulpit gotowy. Co teraz otworzysz, zostanie na nim.")); });
+        void NaPulpitNr(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); Rysuj(null, false); dolny.Odswiez(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         void DokadOkno(IntPtr h) => Krag(Srodek(), Tr("Na który pulpit?"), Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Gdzie(h)).Select(i => (Pulpit.Nazwa(i), (Action)(() => NaPulpitNr(h, i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), (Action)(() => Wpisz(Tr("Nazwa pulpitu"), Tr("Pulpit ") + (Pulpit.Ile + 1), n => { int i = Pulpit.Nowy(n); Zapisz(); NaPulpitNr(h, i); }))) } : new (string, Action)[0]).ToList());
         void MenuPulpitu(int i, Point p)
         {
@@ -146,7 +146,7 @@ namespace VelivoOrbit
         internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, bool iTen, Action<int> a, bool oba = false) => Enumerable.Range(0, Pulpit.Ile).Where(i => iTen || i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), i == Pulpit.Teraz ? Tr("Jesteś tutaj") : opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(oba && Pulpit.Ile > 1 ? new[] { (Tr("Oba naraz"), Tr("Dwa pulpity obok siebie"), ZnakOba, (Action)ObaPulpity) } : new (string, string, string, Action)[0]).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
         int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
         internal void NaDrugiPulpit(IntPtr h) => OknoNaPulpit(h, Pulpit.Ile < 2 ? KolejnyPulpit() : 1 - Pulpit.Gdzie(h));
-        internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Win.Tytul(h) + Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
+        internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         internal void PrzejdzNaPulpit(int i)
         {
             if (i == Pulpit.Teraz && !ObaTeraz) return; przestrzen?.KoniecOba(); Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); if (w.T != Typ.Otwarte || przestrzen?.Biezacy != IntPtr.Zero) ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Pulpit.Nazwa(i) + (OtwarteTutaj().Count == 0 ? ": " + Tr("Nic tu nie jest otwarte") : ""));

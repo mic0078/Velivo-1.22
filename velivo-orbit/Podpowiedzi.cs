@@ -69,7 +69,7 @@ namespace VelivoOrbit
         }
         void Pierscien(Point p, double d)
         {
-            var e = new Ellipse { Width = d, Height = d, Stroke = Kolo.Mieta, StrokeThickness = 4, RenderTransformOrigin = new Point(0.5, 0.5) }; Canvas.SetLeft(e, p.X - d / 2); Canvas.SetTop(e, p.Y - d / 2); pokaz.Children.Add(e); if (!Anim) return;
+            var e = new Ellipse { Width = d, Height = d, Stroke = Kolo.Mieta, StrokeThickness = 4, RenderTransformOrigin = new Point(0.5, 0.5) }; Canvas.SetLeft(e, p.X - d / 2); Canvas.SetTop(e, p.Y - d / 2); pokaz.Children.Add(e);
             var s = new ScaleTransform(1, 1); e.RenderTransform = s; var a = new DoubleAnimation(1, 1.05, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }; s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
 
@@ -79,7 +79,6 @@ namespace VelivoOrbit
             const double C = 3.0;
             var f = new Path { Data = new EllipseGeometry(new Point(0, 0), 26, 26), Stroke = Kolo.Mieta, StrokeThickness = 4, Opacity = 0 }; Canvas.SetLeft(f, cel.X); Canvas.SetTop(f, cel.Y); pokaz.Children.Add(f);
             var a = new Path { Data = Geometry.Parse("M0,0 L0,30 L7,23 L12,34 L18,31 L13,21 L23,21 Z"), Fill = Brushes.White, Stroke = Kolo.Ciemny, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round }; Canvas.SetLeft(a, cel.X); Canvas.SetTop(a, cel.Y); pokaz.Children.Add(a);
-            if (!Anim) { f.Opacity = 1; return; }
             var tr = new TranslateTransform(); var sk = new ScaleTransform(1, 1); a.RenderTransform = new TransformGroup { Children = { sk, tr } }; var e = new CubicEase { EasingMode = EasingMode.EaseInOut };
             DoubleAnimationUsingKeyFrames R(params (double t, double v)[] k) { var x = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(C), RepeatBehavior = RepeatBehavior.Forever }; foreach (var z in k) x.KeyFrames.Add(new EasingDoubleKeyFrame(z.v, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(z.t)), e)); return x; }
             tr.BeginAnimation(TranslateTransform.XProperty, R((0, start.X - cel.X), (0.9, 0), (C, 0))); tr.BeginAnimation(TranslateTransform.YProperty, R((0, start.Y - cel.Y), (0.9, 0), (C, 0)));

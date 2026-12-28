@@ -65,7 +65,7 @@ namespace VelivoOrbit
         });
         // ikona kosza: pusty albo pełny; sprawdzane po powrocie do Kosmosu i po każdej czynności
         void SprawdzKosz() { if (koszSprawdza) return; koszSprawdza = true; ThreadPool.QueueUserWorkItem(_ => { long p = 0; try { p = KoszWindows.Ile(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); } Dispatcher.BeginInvoke(new Action(() => { koszSprawdza = false; StanKosza(p); })); }); }
-        void StanKosza(long ile) { koszIle = ile; if (!Anim || U.RuchStoi) DziuraStoi(); bool pelny = ile > 0; if (koszPelny == pelny) return; koszPelny = pelny; var r = Wszystko.FirstOrDefault(x => x.Id == "sys:kosz"); if (r != null) DajWszedzie(r, Kolo.Rysunek(RysunekKosza)); }
+        void StanKosza(long ile) { koszIle = ile; if (!Rusza("kosz") && blyskD == null) DziuraStoi(); bool pelny = ile > 0; if (koszPelny == pelny) return; koszPelny = pelny; var r = Wszystko.FirstOrDefault(x => x.Id == "sys:kosz"); if (r != null) DajWszedzie(r, Kolo.Rysunek(RysunekKosza)); }
         // po zmianie wyboru w Ustawieniach
         void NoweIkony(Func<Rzecz, bool> ktore) { foreach (var r in Wszystko.Concat(droga.Concat(new[] { w }).Where(x => x.Tresc != null).SelectMany(x => x.Tresc)).Where(ktore)) r.Ikona = null; Zapisz(); Rysuj(null, false); }
 

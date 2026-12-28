@@ -19,7 +19,7 @@ namespace VelivoOrbit
             string p = null, zle = null; try { zle = UtworzFolder(gdzie, nazwa, out p); } catch (Exception ex) { Dziennik.Blad(ex, "nowy folder"); zle = Tr("Nie udało się: ") + ex.Message; }
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (zle != null) { Powiedz(zle); return; } Dzwiek.Graj("odlozenie"); Powiedz(Tr("Nowy folder gotowy: ") + Path.GetFileName(p) + (tu.T == Typ.Folder ? "" : Tr(" (na pulpicie Windows)")));
+                if (zle != null) { Powiedz(zle); return; } Dzwiek.Graj("odlozenie"); Zrobione(Tr("Nowy folder gotowy: ") + Path.GetFileName(p) + (tu.T == Typ.Folder ? "" : Tr(" (na pulpicie Windows)")));
                 if (tu.T == Typ.Folder) { if (w != tu) return; if (tuDla == tu && szukajTu != null) szukajTu.Text = ""; tu.Obrot = 0; CzytajFolder(tu); return; }
                 var id = p.ToLowerInvariant(); U.Usuniete.Remove(id); if (tu.T == Typ.Miejsce) { if (tu.Id == "skroty") { if (!U.Skroty.Contains(id)) U.Skroty.Add(id); } else if (!Uklad.Kolko(tu.Id)) U.Miejsca[id] = tu.Id; else if (U.Kolka.TryGetValue(tu.Id, out var k) && !k.Contains(id)) k.Add(id); } Zapisz(); zmiana.Stop(); zmiana.Start();   // lista odczytuje pulpit na nowo
             }));

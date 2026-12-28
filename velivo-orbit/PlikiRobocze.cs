@@ -111,7 +111,7 @@ namespace VelivoOrbit
             void Wskaz() => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Gdzie trzymać pliki robocze?"), Kazdy = true, Cel = true, Tak = Tr("Trzymaj tutaj"), Wybor = f => { if (!f.Folder) return; while (droga.Count > 0 && w.Kazdy) w = droga.Pop(); Rysuj(null, true); Ustaw(f.Otworz); } }, null);
             // najpierw jasne wyjaśnienie, dopiero potem wybór (właściciel 2026-12-27)
             if (nasze) { Pytanie(Tr("Orbit może trzymać obrazki oraz kopie muzyki i teł na innym dysku. Warto, gdy jest szybszy, na przykład RAM-dysk.\nUstawienia i ulubione zostają bezpieczne w folderze Orbita. Gdy tamten dysk zniknie, nic nie przepadnie."), Tr("Wybierz miejsce"), Wskaz); return; }
-            Wybierz(Tr("Gdzie trzymać pliki robocze?"), -1, new List<(string, Action)> { (Tr("Wróć do zwykłego miejsca"), () => Ustaw(null)), (Tr("Wskaż inny dysk albo folder"), Wskaz) }, "komputer", "pliki"); Powiedz(Tr("Teraz: ") + StanRoboczych());
+            Wybierz(Tr("Gdzie trzymać pliki robocze?"), -1, new List<(string, Action)> { (Tr("Wróć do zwykłego miejsca"), () => Ustaw(null)), (Tr("Wskaż inny dysk albo folder"), Wskaz) }, "komputer", "pliki"); Zrobione(Tr("Teraz: ") + StanRoboczych());
         }
     }
 }

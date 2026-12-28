@@ -78,7 +78,7 @@ namespace VelivoOrbit
             bool film = p.FilmNaCalymEkranie; if (!film) { wysunieta = false; mysz.Stop(); }
             if (!tak || film && !wysunieta) { zegar.Stop(); oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); if (IsVisible) { KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); } if (tak) { przy = 0; mysz.Start(); } else { wysunieta = false; mysz.Stop(); } return; }
             int px = p.Teraz == IntPtr.Zero && p.PasekWindows() is int pw && pw >= 40 * skala ? pw : Policz(); if (px != wysPx && p.Teraz == IntPtr.Zero) { wysPx = px; Height = px / skala; } else if (px != wysPx) { wysPx = px; p.Listwa(px, skala); } bool nowa = !IsVisible; var e = p.Ekran();
-            if (nowa) { Height = px / skala; Width = e.W / skala; Show(); if (o.Anim) { var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); } }
+            if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
             SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); if (film) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); } else Opraw(); pasek.Szerokosc(e.W / skala);   // nad paskiem Windows także wtedy, gdy ten sam się podniósł
         }
         // film na całym ekranie: mysz przytrzymana chwilę na dolnej krawędzi wysuwa listwę, odsunięta chowa ją z powrotem

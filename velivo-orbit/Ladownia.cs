@@ -32,7 +32,7 @@ namespace VelivoOrbit
             void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
             var zam = new Kolo(46, Kolo.TloProgram, Kolo.Linia); zam.Sama(PanelWindows.Obraz("M7,7 L17,17 M17,7 L7,17", 0xFFF4F2FF), Tr("Zamknij"), 24); zam.ToolTip = Listwa.Dymek(Tr("Wróć do Kosmosu")); zam.Click += (s, e) => DoSrodka(); Na(zam, kw - 38 - 46, 28); poczatek = zam;
             if (w.Sciezka != null || w.Id == Ulubione1) RysujFolder(Na, kw, kh); else if (LadSzuka) RysujZnalezione(Na, kw, kh); else RysujStart(Na, kw, kh);
-            FokusTutaj(); if (Anim && ladBylo != w) { kap.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))); } ladBylo = w;
+            FokusTutaj(); if (ladBylo != w) { kap.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))); } ladBylo = w;
         }
         Widok ladBylo;
         static TextBlock Lad(string t, double pt, bool gruby, Brush b = null) { var x = Kolo.T(t, pt, gruby ? FontWeights.Bold : FontWeights.Normal, b); x.TextWrapping = TextWrapping.NoWrap; x.HorizontalAlignment = HorizontalAlignment.Left; x.TextAlignment = TextAlignment.Left; return x; }
@@ -200,7 +200,7 @@ namespace VelivoOrbit
         // przewijanie kółkiem, suwakiem i strzałkami na jego końcach - da się bez kółka
         void Lista1(Action<FrameworkElement, double, double> Na, int ile, double rh, double x, double y, double gw, double gh, Func<int, FrameworkElement> zrob)
         {
-            var ten = w; var s = listaL = new Spis(ile, rh, gw - 24, gh, w.Obrot, Anim, zrob, 0.75); Na(s, x, y); s.Widac += (a, b) => ten.Obrot = (int)s.Teraz; double cale = ile * rh, naj = cale - gh; if (naj <= 1) return;
+            var ten = w; var s = listaL = new Spis(ile, rh, gw - 24, gh, w.Obrot, zrob, 0.75); Na(s, x, y); s.Widac += (a, b) => ten.Obrot = (int)s.Teraz; double cale = ile * rh, naj = cale - gh; if (naj <= 1) return;
             double tor = gh - 84, dl = Math.Max(40, tor * gh / cale); var sz = new Canvas { Width = 30, Height = gh, Background = Brushes.Transparent, Cursor = Cursors.Hand }; var t = new Border { Width = 6, Height = tor, CornerRadius = new CornerRadius(3), Background = Kolo.Tor }; Canvas.SetLeft(t, 12); Canvas.SetTop(t, 42); sz.Children.Add(t); var u = new Border { Width = 10, Height = dl, CornerRadius = new CornerRadius(5), Background = Kolo.Mieta }; Canvas.SetLeft(u, 10); sz.Children.Add(u); void Ustaw(double v) => Canvas.SetTop(u, 42 + (tor - dl) * Math.Max(0, Math.Min(1, v / naj))); Ustaw(s.Teraz); s.ScrollChanged += (q, e) => Ustaw(s.VerticalOffset);
             void Do(double my) => s.DoMiejsca((my - 42 - dl / 2) / Math.Max(1, tor - dl) * naj); sz.MouseLeftButtonDown += (q, e) => { e.Handled = true; if (sz.CaptureMouse()) Do(e.GetPosition(sz).Y); }; sz.MouseMove += (q, e) => { if (sz.IsMouseCaptured) Do(e.GetPosition(sz).Y); }; sz.MouseLeftButtonUp += (q, e) => sz.ReleaseMouseCapture(); sz.MouseWheel += (q, e) => { e.Handled = true; s.Przesun(e.Delta < 0 ? 0.75 : -0.75); };
             foreach (var (znak, n, gy, o1) in new[] { ("M5,15 L12,8 L19,15", "Wyżej", 0.0, -1), ("M5,9 L12,16 L19,9", "Niżej", gh - 32, 1) }) { var g = new Kolo(30, Kolo.TloProgram, Kolo.Linia); g.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), Tr(n), 17); g.ToolTip = Listwa.Dymek(Tr(n)); g.Click += (q, e) => s.Przesun(o1); Canvas.SetTop(g, gy); sz.Children.Add(g); } Na(sz, x + gw - 14, y);
@@ -235,7 +235,7 @@ namespace VelivoOrbit
         void UlubionyL(Rzecz r, bool tak)
         {
             if (r.Folder) { U.ObokUlubione.RemoveAll(x => x.Equals(r.Otworz, StringComparison.OrdinalIgnoreCase)); if (tak) { if (U.ObokUlubione.Count >= 15) { Powiedz(Tr("Ulubionych jest już 15. Najpierw zdejmij któryś")); return; } U.ObokUlubione.Add(r.Otworz); } }
-            if (tak && !r.Folder) { var x = Skrot(r); if (x == null) return; if (!U.Skroty.Contains(x.Id)) U.Skroty.Add(x.Id); U.Usuniete.Remove(x.Id); } if (!tak) { var x = Wszystko.FirstOrDefault(q => q.Id == r.Id) ?? r; if (U.WSkrotach(x)) { ZUlubionych(x); return; } } Zapisz(); Dzwiek.Graj("odlozenie"); Powiedz((tak ? Tr("W ulubionych: ") : Tr("Zdjęte z ulubionych: ")) + r.Nazwa.Split('\n')[0]); Rysuj(null, false);
+            if (tak && !r.Folder) { var x = Skrot(r); if (x == null) return; if (!U.Skroty.Contains(x.Id)) U.Skroty.Add(x.Id); U.Usuniete.Remove(x.Id); } if (!tak) { var x = Wszystko.FirstOrDefault(q => q.Id == r.Id) ?? r; if (U.WSkrotach(x)) { ZUlubionych(x); return; } } Zapisz(); Dzwiek.Graj("odlozenie"); Zrobione((tak ? Tr("W ulubionych: ") : Tr("Zdjęte z ulubionych: ")) + r.Nazwa.Split('\n')[0]); Rysuj(null, false);
         }
 
         // ---------- szukanie ----------

@@ -15,11 +15,11 @@ namespace VelivoOrbit
     sealed class Spis : ScrollViewer
     {
         static readonly DependencyProperty Miejsce = DependencyProperty.Register("Miejsce", typeof(double), typeof(Spis), new PropertyMetadata(0.0, (d, e) => ((Spis)d).ScrollToVerticalOffset((double)e.NewValue)));
-        readonly Canvas c = new Canvas(); readonly int ile; readonly double rh, wys; readonly Func<int, FrameworkElement> zrob; readonly Dictionary<int, FrameworkElement> sa = new Dictionary<int, FrameworkElement>(); readonly bool anim; readonly double krok; double cel;
+        readonly Canvas c = new Canvas(); readonly int ile; readonly double rh, wys; readonly Func<int, FrameworkElement> zrob; readonly Dictionary<int, FrameworkElement> sa = new Dictionary<int, FrameworkElement>(); readonly double krok; double cel;
         internal event Action<int, int> Widac;   // pierwszy i ostatni widoczny wiersz
-        internal Spis(int ile, double rh, double w, double h, double od, bool anim, Func<int, FrameworkElement> zrob, double krok = 3)
+        internal Spis(int ile, double rh, double w, double h, double od, Func<int, FrameworkElement> zrob, double krok = 3)
         {
-            this.krok = krok; this.ile = ile; this.rh = rh; this.zrob = zrob; this.anim = anim; wys = h; Width = c.Width = w; Height = h; c.Height = ile * rh; Content = c; VerticalScrollBarVisibility = ScrollBarVisibility.Hidden; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; FocusVisualStyle = null; Focusable = false; HorizontalAlignment = HorizontalAlignment.Center;
+            this.krok = krok; this.ile = ile; this.rh = rh; this.zrob = zrob; wys = h; Width = c.Width = w; Height = h; c.Height = ile * rh; Content = c; VerticalScrollBarVisibility = ScrollBarVisibility.Hidden; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; FocusVisualStyle = null; Focusable = false; HorizontalAlignment = HorizontalAlignment.Center;
             if (ile * rh > h) { var m = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) }; foreach (var (p, a) in krok < 3 ? new[] { (0.0, 0), (0.008, 255), (0.985, 255), (1.0, 0) } : new[] { (0.0, 0), (0.035, 255), (0.93, 255), (1.0, 0) }) m.GradientStops.Add(new GradientStop(Color.FromArgb((byte)a, 0, 0, 0), p)); m.Freeze(); OpacityMask = m; }
             cel = Ogranicz(od); Rysuj(cel); if (cel > 0) Loaded += (s, e) => ScrollToVerticalOffset(cel); ScrollChanged += (s, e) => { if (e.VerticalChange != 0) Rysuj(VerticalOffset); };
         }
@@ -38,7 +38,7 @@ namespace VelivoOrbit
         internal void Przesun(double wierszy) => Do(cel + wierszy * rh);
         // wiersz wybrany kontrolerem w całości na widoku, z jednym zapasowym
         internal void Odslon(FrameworkElement e) { double y = Canvas.GetTop(e); if (y < cel + rh) Do(y - rh); else if (y + 2 * rh > cel + wys * 0.95) Do(y + 2 * rh - wys * 0.95); }
-        void Do(double y) { y = Ogranicz(y); if (Math.Abs(y - cel) < 0.5) return; cel = y; if (!anim) { BeginAnimation(Miejsce, null); ScrollToVerticalOffset(y); return; } BeginAnimation(Miejsce, new DoubleAnimation(VerticalOffset, y, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
+        void Do(double y) { y = Ogranicz(y); if (Math.Abs(y - cel) < 0.5) return; cel = y; BeginAnimation(Miejsce, new DoubleAnimation(VerticalOffset, y, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
         protected override void OnPreviewMouseWheel(MouseWheelEventArgs e) { e.Handled = true; Przesun(e.Delta < 0 ? krok : -krok); }
         // strzałki i Tab z klawiatury przewijają listę same (BringIntoView) - pamiętamy, dokąd doszła
         protected override void OnPreviewKeyDown(KeyEventArgs e) { base.OnPreviewKeyDown(e); if (e.Key == Key.Tab || e.Key == Key.Up || e.Key == Key.Down) { BeginAnimation(Miejsce, null); cel = VerticalOffset; } }
@@ -73,7 +73,7 @@ namespace VelivoOrbit
             if (wybor) { P(Tr("Z dysku"), () => ZDysku(w.Id), false); P(Tr("Gotowe"), Wstecz, true); } else { if (MiejsceNaUklad && l.Count > 2) P(Tr("Układ"), ZmienUklad, false); if (droga.Count > 1) P(Tr("Wstecz"), Wstecz, false); P(Tr("Początek"), DoSrodka, true); } g.Children.Add(dol);
 
             double rh = Math.Max(42, Math.Min(58, D * 0.074)) * skala; var teraz = DateTime.Now; var kule = new List<Kolo>();
-            spis = new Spis(l.Count, rh, D * 0.72, D * 0.66, w.Obrot, Anim, i => Wiersz(l[i].x, i == 0 || l[i - 1].litera != l[i].litera ? l[i].litera : "", rh, teraz, wybor)) { VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(spis); var ten = w; var s = spis;
+            spis = new Spis(l.Count, rh, D * 0.72, D * 0.66, w.Obrot, i => Wiersz(l[i].x, i == 0 || l[i - 1].litera != l[i].litera ? l[i].litera : "", rh, teraz, wybor)) { VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(spis); var ten = w; var s = spis;
             for (int i = 0; i < litery.Count; i++)
             {
                 double a = 2 * Math.PI * i / litery.Count - Math.PI / 2; var z = litery[i]; int wiersz = l.FindIndex(x => x.litera == z); var k = new Kolo(lit, Kolo.TloMiejsce, Kolo.Linia) { Klucz = "l:" + z }; k.Sam(z, lit * 0.42); System.Windows.Automation.AutomationProperties.SetName(k, z); k.Click += (q, e) => { Dzwiek.Graj("wiecej", wiersz % 8); s.DoWiersza(wiersz); }; k.Postaw(pole, new Point(c.X + promien * Math.Cos(a), c.Y + promien * Math.Sin(a))); kule.Add(k);
@@ -91,7 +91,7 @@ namespace VelivoOrbit
                 Dzial(Tr("Najczęściej używane"), l.Select(x => x.x).Where(x => x.R.Ile > 0).OrderByDescending(x => x.R.Ile).ThenByDescending(x => x.R.Ostatnio).Take(4).ToList());
                 Dzial(Tr("Nowe na komputerze"), l.Select(x => x.x).Where(x => (teraz - x.R.Dodano).TotalDays < 30).OrderByDescending(x => x.R.Dodano).Take(2).ToList());
             }
-            foreach (var k in kule) { bool bylo = gdzie.ContainsKey(k.Klucz); gdzie[k.Klucz] = k.Srodek; if (Anim && rozwin && !bylo) k.Wplyn(skad ?? c, false, 0); }
+            foreach (var k in kule) { bool bylo = gdzie.ContainsKey(k.Klucz); gdzie[k.Klucz] = k.Srodek; if (rozwin && !bylo) k.Wplyn(skad ?? c, false, 0); }
         }
         FrameworkElement Wiersz(Punkt x, string litera, double rh, DateTime teraz, bool wybor)
         {

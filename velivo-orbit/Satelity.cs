@@ -51,13 +51,13 @@ namespace VelivoOrbit
             SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) { OdswiezZywe(); return; }
             if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); OdswiezZywe(); return; }
             bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d = 0; int filmy = 0; var zajete = new List<(Point p, double r)>();
-            if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (Anim && nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
+            if (!ikony && naZywo.Count > 0) { filmy = l.Count(x => naZywo.Contains(x.h)); var pf = Wolne(filmy, 148, 84, out double df); for (int i = 0; i < pf.Count && i < filmy; i++) { var k = Satelita(l[i], df, false); k.Postaw(pole, pf[i]); zajete.Add((pf[i], df / 2)); if (nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, 0); } l = l.Skip(Math.Min(filmy, pf.Count)).ToList(); }
             var p = l.Count == 0 ? new List<Point>() : Wolne2(l.Count); if (p.Count == 0) { OdswiezZywe(); return; }   // bardzo wąskie okno: zostają na pasku i w „Otwarte”
             List<Point> Wolne2(int ile) => ikony ? Przerwy(ile, out d) : Wolne(ile, 100, 54, out d, zajete);
             for (int i = 0; i < p.Count; i++)
             {
                 if (i == p.Count - 1 && l.Count > p.Count) { var r = new Kolo(d, Kolo.TloMenu, Kolo.Linia) { Klucz = ZnakZ + "+", ToolTip = Listwa.Dymek(Tr("Pozostałe zminimalizowane")) }; r.Sam("+" + (l.Count - i), Math.Max(13, d * 0.26)); r.Click += (s, e) => Otwarte(); r.Postaw(pole, p[i]); break; }
-                var k = Satelita(l[i], d, ikony); k.Postaw(pole, p[i]); if (Anim && nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, i * 30);
+                var k = Satelita(l[i], d, ikony); k.Postaw(pole, p[i]); if (nowe && k.H != lotH) k.Wplyn(srodekTarczy, false, i * 30);
             }
             OdswiezZywe();
         }
@@ -102,7 +102,7 @@ namespace VelivoOrbit
             for (int i = 0; i < n; i++)
             {
                 double a = 2 * Math.PI * i / n - Math.PI / 2; Kolo k; if (i == n - 1 && l.Count > n) { k = new Kolo(d, Kolo.TloMenu, Kolo.Linia) { Klucz = ZnakZ + "+" }; k.Sam("+" + (l.Count - i), 22); k.Click += (s, e) => Otwarte(); } else k = Satelita(l[i], d, false);
-                Panel.SetZIndex(k, 45); k.Postaw(pole, new Point(c.X + r * Math.Cos(a), c.Y + r * Math.Sin(a))); if (Anim) k.Wplyn(stacja.Srodek, false, i * 18); rozwiniete.Add(k);
+                Panel.SetZIndex(k, 45); k.Postaw(pole, new Point(c.X + r * Math.Cos(a), c.Y + r * Math.Sin(a))); k.Wplyn(stacja.Srodek, false, i * 18); rozwiniete.Add(k);
             }
             OdswiezZywe();
         }

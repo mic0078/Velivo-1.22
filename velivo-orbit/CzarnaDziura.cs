@@ -60,6 +60,11 @@ namespace VelivoOrbit
             if (dziura == null && dolny.Dziura == null) return; bool nad = ciagniete != null && ruch && nadDziura; double p = Pelnosc(koszIle), k = Math.Min(1, dt * 2.5); dziuraPelna += (p - dziuraPelna) * k; dziuraBlysk += ((nad ? 0.35 : 0) - dziuraBlysk) * k;
             dziuraKat += dt * (0.75 + 0.9 * dziuraPelna + 1.6 * dziuraBlysk); dziuraO?.Ustaw(dziuraKat, dziuraPelna, dziuraBlysk); dolny.Dziura?.Ustaw(dziuraKat, dziuraPelna, dziuraBlysk);
         }
+        // połknięcie widać zawsze, także gdy czarna dziura poza tym stoi
+        Takt blyskD; void BlyskDziury()
+        {
+            dziuraBlysk = 0.7; if (Rusza("kosz") && ruchZ?.IsEnabled == true) return; blyskD?.Stop(); var od = System.Diagnostics.Stopwatch.StartNew(); double byl = 0; Takt t = null; blyskD = t = new Takt(Klatka, () => { double s = od.Elapsed.TotalSeconds; KrokDziury(Math.Min(0.1, s - byl)); byl = s; if (s < 1.8) return; t.Stop(); blyskD = null; }); t.Start();
+        }
         // bez ruchu: od razu gotowy obraz
         internal void DziuraStoi() { dziuraPelna = Pelnosc(koszIle); dziuraBlysk = 0; dziuraO?.Ustaw(dziuraKat, dziuraPelna, 0); dolny?.Dziura?.Ustaw(dziuraKat, dziuraPelna, 0); }
 
@@ -109,18 +114,18 @@ namespace VelivoOrbit
             if (k.H != IntPtr.Zero) { Powiedz(Tr("Okna programów zamykasz krzyżykiem. Czarna dziura wciąga pliki i foldery")); return; } if (k.Miejsce != null) { Powiedz(Tr("Planet czarna dziura nie wciąga. Żeby schować planetę: prawy przycisk i „Ukryj”")); return; }
             var r = k.R; if (ZListy(r))
             {
-                bool wl = U.Wlasne.ContainsKey(r.Otworz); Pytanie(Tr("Zdjąć z listy Orbita: ") + Krotka(r.Nazwa).Split('\n')[0] + "? " + Tr(r.Program ? "Program zostanie w komputerze." : "Plik zostanie na dysku."), Tr("Zdejmij"), () => { if (wl) { U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); } else U.Usuniete.Add(r.Id); Zapisz(); Rysuj(null, false); Powiedz(Tr(wl ? "Skrót usunięty. Oryginał został na dysku." : "Usunięte z listy. Program został w komputerze. Wróci z Ustawień.")); }); return;
+                bool wl = U.Wlasne.ContainsKey(r.Otworz); Pytanie(Tr("Zdjąć z listy Orbita: ") + Krotka(r.Nazwa).Split('\n')[0] + "? " + Tr(r.Program ? "Program zostanie w komputerze." : "Plik zostanie na dysku."), Tr("Zdejmij"), () => { if (wl) { U.Wlasne.Remove(r.Otworz); U.Miejsca.Remove(r.Id); U.Przypiete.Remove(r.Id); foreach (var q in U.Kolka.Values) q.Remove(r.Id); Wszystko.Remove(r); } else U.Usuniete.Add(r.Id); Zapisz(); Rysuj(null, false); Zrobione(Tr(wl ? "Skrót usunięty. Oryginał został na dysku." : "Usunięte z listy. Program został w komputerze. Wróci z Ustawień.")); }); return;
             }
             if (!DoWyrzucenia(r)) { Powiedz(Tr("To należy do komputera i zostaje na miejscu")); return; } Wciagnij(new List<string> { r.Otworz }, r.Ikona, gdzie.TryGetValue(k.Klucz, out var p) ? p : k.Srodek, k);
         }
         // dysk bez kosza (pendrive, sieć) kasuje od razu na zawsze, więc tam zostaje pytanie
         internal void Wciagnij(List<string> l, ImageSource obraz, Point skad, Kolo k = null) => ThreadPool.QueueUserWorkItem(_ =>
         {
-            bool kosz = MaKosz(l[0]); Dispatcher.BeginInvoke(new Action(() => { if (!kosz) { WyrzucPliki(l); return; } if (k != null) k.Opacity = 0; Spirala(obraz, skad, () => { dziuraBlysk = 0.7; Wyrzuc(l, true); }); }));
+            bool kosz = MaKosz(l[0]); Dispatcher.BeginInvoke(new Action(() => { if (!kosz) { WyrzucPliki(l); return; } if (k != null) k.Opacity = 0; Spirala(obraz, skad, () => { BlyskDziury(); Wyrzuc(l, true); }); }));
         });
         void Spirala(ImageSource obraz, Point skad, Action potem)
         {
-            Dzwiek.Graj("zamkniecie"); if (!Anim || U.RuchStoi || obraz == null) { potem(); return; } var c = SrodekDziury(skad); var od = pole.TranslatePoint(skad, Ekran) - c; if (od.Length < 40) od = new Vector(-62, -46); double r0 = od.Length, fi0 = Math.Atan2(od.Y, od.X), b = 56; var sk = new ScaleTransform(1, 1); var ob = new RotateTransform(); var pr = new TranslateTransform();
+            Dzwiek.Graj("zamkniecie"); if (obraz == null) { potem(); return; } var c = SrodekDziury(skad); var od = pole.TranslatePoint(skad, Ekran) - c; if (od.Length < 40) od = new Vector(-62, -46); double r0 = od.Length, fi0 = Math.Atan2(od.Y, od.X), b = 56; var sk = new ScaleTransform(1, 1); var ob = new RotateTransform(); var pr = new TranslateTransform();
             var i = new Image { Source = obraz, Width = b, Height = b, IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { sk, ob, pr } } }; var pl = new Canvas { IsHitTestVisible = false }; Grid.SetRowSpan(pl, 3); pl.Children.Add(i); ((Grid)Content).Children.Add(pl);
             var zeg = System.Diagnostics.Stopwatch.StartNew(); Takt t = null; t = new Takt(16, () =>
             {

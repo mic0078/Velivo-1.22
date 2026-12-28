@@ -118,8 +118,8 @@ namespace VelivoOrbit
             });
         }
 
-        internal static readonly string[] JakieFilmy = { "płynne", "15 klatek na sekundę", "bez ruchu" }; bool BezFilmow => RuchuNieMa || U.Filmy == 2; static volatile int klatkaFilmu = 33;
-        void UstawFilmy(int i) { U.Filmy = i; klatkaFilmu = i == 0 ? 33 : 66; Zapisz(); if (BezFilmow) FilmyStoja(); dolny.Buduj(); Rysuj(null, false); }
+        internal static readonly string[] JakieFilmy = { "płynne", "15 klatek na sekundę", "bez ruchu" }; bool BezFilmow => !Rusza("filmy"); static volatile int klatkaFilmu = 33;
+        void UstawFilmy(int i) { U.Filmy = i; klatkaFilmu = i == 0 ? 33 : 66; WybranyRuch("filmy"); }
         // ruchoma zawartość wyłączona: kule wracają do ikon, a programy odłożone na orbitę zwijają się naprawdę, więc grają dalej bez żadnej naszej pracy
         void FilmyStoja()
         {

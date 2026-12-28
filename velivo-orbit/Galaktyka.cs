@@ -26,7 +26,7 @@ namespace VelivoOrbit
         {
             var k = new Kolo(d, p.R != null ? Kolo.TloProgram : Kolo.TloMiejsce, Kolo.Linia) { Klucz = p.R != null ? "r:" + p.R.Id : "m:" + p.Miejsce, R = p.R, Miejsce = p.Miejsce }; var o = p.R != null ? p.R.Ikona : p.Obraz;
             if (d >= 64) k.Tresc(o, NazwaPunktu(p), d * (d < 84 ? 0.36 : 0.42), Math.Max(11, d * 0.105), d * 0.82); else k.Sama(o, NazwaPunktu(p), d * 0.5); k.Postaw(pole, m); Podlacz(k, () => p.A(k.Srodek)); if (d < 84 && k.ToolTip == null) k.ToolTip = Listwa.Dymek(NazwaPunktu(p)); Obwod(k); if (k.R != null) ChceIkone(k.R); gdzie[k.Klucz] = k.Srodek;
-            if (Anim) { if (stare.TryGetValue(k.Klucz, out var z)) { if ((z - m).Length > 1) k.Wplyn(z, true, 0); } else if (rozwin) k.Wplyn(skad, false, nr * 12); } return k;
+            if (stare.TryGetValue(k.Klucz, out var z)) { if ((z - m).Length > 1) k.Wplyn(z, true, 0); } else if (rozwin) k.Wplyn(skad, false, nr * 12); return k;
         }
 
         // ---------- galaktyka: trzy ramiona, najczęściej używane duże i przy środku ----------

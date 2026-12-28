@@ -61,7 +61,7 @@ namespace VelivoOrbit
             void Ubierz() { var n = Nagrania.Znane(p); k.Nagranie(n?.Klatka, PanelWindows.Obraz(film1 ? ZnakFilmu : ZnakNuty, film1 ? 0xFF8FB4FF : 0xFFB5A6FF), nazwa, n?.Brak != null ? Tr(n.Brak) : pod(n), n?.Brak != null); }
             Ubierz(); naNagranie.Add((p, Ubierz)); k.Postaw(pole, m); if (r != null) { Podlacz(k, () => klik(k)); Obwod(k); } else { k.Click += (s, e) => klik(k); k.ToolTip = DymekPliku.Daj(k, nazwa, p, null); } gdzie[k.Klucz] = m; Nagrania.Chce(p, true, () => w == ten);
             if (zazn) { k.BorderBrush = Kolo.Mieta; k.Tag = 4.0; double b = Math.Max(24, d * 0.2); var z = Ptaszek(b); Canvas.SetLeft(z, m.X + d * 0.354 - b / 2); Canvas.SetTop(z, m.Y - d * 0.354 - b / 2); Panel.SetZIndex(z, 5); pole.Children.Add(z); }
-            if (Anim) { if (stare.TryGetValue(k.Klucz, out var bylo1)) { if ((bylo1 - m).Length > 1) k.Wplyn(bylo1, true, 0); } else if (rozwin) k.Wplyn(skad, false, nr * 12); } return k;
+            if (stare.TryGetValue(k.Klucz, out var bylo1)) { if ((bylo1 - m).Length > 1) k.Wplyn(bylo1, true, 0); } else if (rozwin) k.Wplyn(skad, false, nr * 12); return k;
         }
         void SluchajNagran()
         {
@@ -112,7 +112,7 @@ namespace VelivoOrbit
         void RysujBiblioteke(Biblioteka b, double W, double H, Dictionary<string, Point> stare, Point skad, bool rozwin)
         {
             var l = Biblioteki.Pliki(b); var ten = w; double y0 = H < 600 ? 4 : Naglowek(W, H, b.Nazwa, Tr("Moje biblioteki") + " · " + Tr("pliki zostają na swoim miejscu")) + 4; var guz = new List<FrameworkElement>(); void G(Button x) => guz.Add(x);
-            if (w.Zazn != null) GuzikiZaznaczania(G, () => { Biblioteki.Wyjmij(b, w.Zazn); Powiedz(Tr("Wyjęte z biblioteki. Pliki zostały na dysku")); }, Tr("Wyjmij z biblioteki"));
+            if (w.Zazn != null) GuzikiZaznaczania(G, () => { Biblioteki.Wyjmij(b, w.Zazn); Zrobione(Tr("Wyjęte z biblioteki. Pliki zostały na dysku")); }, Tr("Wyjmij z biblioteki"));
             else { G(PrzyciskZ(ZnakPlus, Tr("Dodaj pliki"), () => DodajPliki(b), false)); G(PrzyciskZ(ZnakPlus, Tr("Dodaj folder"), () => DodajFolder(b), false)); G(Przycisk(Tr("Zmień nazwę"), 15, () => Wpisz(Tr("Jak ma się nazywać biblioteka?"), b.Nazwa, n => { if (!WolnaNazwa(n, b)) return; b.Nazwa = ten.Tytul = n; Biblioteki.Zachowaj(); Rysuj(null, false); }, 40), false)); G(Przycisk(Tr("Usuń…"), 15, () => UsunZBiblioteki(b, l.Count), false)); }
             int miejsce = guz.Count; var wroc = Przycisk(Tr("Wróć"), 15, Wstecz, true); poczatek = wroc; guz.Add(wroc); double dolH = RzadDolnyWys(W, guz, false), hp = H - y0 - dolH; int na = Tarcza.Ile(W, hp, Najwieksze(l.Count)); var t = l.Count > na ? Tarcza.Podwojna(W, hp, l.Count, 1) : null; if (t != null && t.Punkty.Length <= na) t = null; if (l.Count > (t?.Punkty.Length ?? na)) guz.Insert(miejsce, Przycisk(Tr("Pokaż więcej"), 15, () => Obroc(Math.Max(1, widacNagran / 2), new Point(0, 0)), false));
             dolH = RzadDolnyWys(W, guz, false); hp = H - y0 - dolH; var wid = Okienko(l, t?.Punkty.Length ?? na, w.Obrot); if (wid.Count == l.Count) w.Obrot = 0; widacNagran = wid.Count; wszystkichNagran = l.Count; if (t == null) { t = Tarcza.Zewnetrzna(W, hp, wid.Count, Najwieksze(wid.Count), Math.Min(W, hp) * 0.42); t.Srednica = Math.Min(t.Srednica, Math.Min(W, hp) * 0.5); }
@@ -139,7 +139,7 @@ namespace VelivoOrbit
         void Zaznaczaj() { w.Zazn = new HashSet<string>(StringComparer.OrdinalIgnoreCase); Rysuj(null, false); }
         void UsunZBiblioteki(Biblioteka b, int ile)
         {
-            void Cala() => Pytanie(Tr("Usunąć bibliotekę ") + "„" + b.Nazwa + "”? " + Tr("Zniknie tylko spis. Pliki zostaną na dysku."), Tr("Usuń"), () => { Biblioteki.Usun(b); Dzwiek.Graj("odlozenie"); Powiedz(Tr("Usunięta biblioteka: ") + b.Nazwa); if (w.T == Typ.Biblioteka) Wstecz(); }); if (ile == 0) { Cala(); return; }
+            void Cala() => Pytanie(Tr("Usunąć bibliotekę ") + "„" + b.Nazwa + "”? " + Tr("Zniknie tylko spis. Pliki zostaną na dysku."), Tr("Usuń"), () => { Biblioteki.Usun(b); Dzwiek.Graj("odlozenie"); Zrobione(Tr("Usunięta biblioteka: ") + b.Nazwa); if (w.T == Typ.Biblioteka) Wstecz(); }); if (ile == 0) { Cala(); return; }
             Krag(Srodek(), Tr("Co usunąć?"), new List<(string, Action)> { (Tr("Wybrane pozycje"), Zaznaczaj), (Tr("Całą bibliotekę"), Cala) }, true, "o-zdejmij", "u-usuniete");
         }
         void DodajPliki(Biblioteka b) => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Co dodać do biblioteki?"), Muzyka = true, Filmy = true, Nagrania = true, Wybor = r => { int n = Biblioteki.Dodaj(b, new[] { r.Otworz }); if (n > 0) Dzwiek.Graj("odlozenie"); Powiedz((n > 0 ? Tr("Dodane do biblioteki: ") : Tr("To już jest w bibliotece: ")) + r.Nazwa); } }, null);
@@ -164,7 +164,7 @@ namespace VelivoOrbit
             void K1(Slad x, double d, Point m, int nr)
             {
                 double pr = x.Dl > 0 ? Math.Min(1, x.Poz / x.Dl) : 0; bool kon = Ogladane.DoKonca(x); double g1 = Math.Max(4, d * 0.032); KulaNagrania(x.P, NazwaPliku(x.P), d - 3 * g1, m, n => kon ? Tr("do końca") : x.Dl > 0 ? Tr("zostało ") + Slownie(x.Dl - x.Poz) : "", k => { if (w.Zazn != null) { Zaznacz(x.P); return; } GrajPlik(new Kolejnosc { L = kolej, Nr = l.IndexOf(x) }, true); }, stare, skad, nr, rozwin);
-                var pi = new PierscienPostepu(d / 2 - g1 / 2, g1) { P = kon ? 1 : pr }; Canvas.SetLeft(pi, m.X - pi.Width / 2); Canvas.SetTop(pi, m.Y - pi.Height / 2); pole.Children.Add(pi); if (Anim && rozwin) pi.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(420 + nr * 12), FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+                var pi = new PierscienPostepu(d / 2 - g1 / 2, g1) { P = kon ? 1 : pr }; Canvas.SetLeft(pi, m.X - pi.Width / 2); Canvas.SetTop(pi, m.Y - pi.Height / 2); pole.Children.Add(pi); if (rozwin) pi.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(420 + nr * 12), FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
             }
             if (l.Count == 0) { NaPolu(NaTle(Kolo.T(Tr(Ogladane.Wlaczona ? "Tu pojawi się to, co obejrzysz i posłuchasz w Orbicie" : "Historia jest wyłączona"), 18, FontWeights.Normal, Kolo.Szary)), W / 2, (y + y1) / 2 - 12); return; }
             if (!slonca) { Siatka(l, W, y + 6, y1 - 8, K1); if (widacNagran >= wszystkichNagran) wiecej.Visibility = Visibility.Collapsed; return; }
@@ -195,7 +195,7 @@ namespace VelivoOrbit
         Border PanelBibliotek(List<string> pliki, List<string> foldery, double szer, double wys, Action zamknij)
         {
             var sp = new StackPanel(); var pa = new Border { Width = szer, MaxHeight = wys, CornerRadius = new CornerRadius(30), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1.5), Padding = new Thickness(16, 14, 16, 16), Child = sp }; Z(pa, Border.BackgroundProperty, "TloDymka"); pa.MouseLeftButtonUp += (s, e) => e.Handled = true; pa.MouseLeftButtonDown += (s, e) => e.Handled = true;
-            void Dodaj(Biblioteka b) { int n = pliki.Count == 0 ? 0 : Biblioteki.Dodaj(b, pliki); if (n > 0) { Dzwiek.Graj("odlozenie"); Powiedz(Tr("Dodane do biblioteki: ") + b.Nazwa); } foreach (var f in foldery) DodajFolder(b, f); }
+            void Dodaj(Biblioteka b) { int n = pliki.Count == 0 ? 0 : Biblioteki.Dodaj(b, pliki); if (n > 0) { Dzwiek.Graj("odlozenie"); Zrobione(Tr("Dodane do biblioteki: ") + b.Nazwa); } foreach (var f in foldery) DodajFolder(b, f); }
             void Lista1()
             {
                 sp.Children.Clear(); var ty = Kolo.T(Tr("Do której biblioteki?"), 18); ty.Margin = new Thickness(0, 0, 0, 10); sp.Children.Add(ty); var li = new StackPanel(); var sv = new ScrollViewer { Content = li, MaxHeight = Math.Max(100, wys - 170), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, FocusVisualStyle = null }; sp.Children.Add(sv);

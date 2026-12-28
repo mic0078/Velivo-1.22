@@ -28,7 +28,7 @@ namespace VelivoOrbit
             void Poloz(Brush b)
             {
                 if (srodek.Parent != nakladka) return; var e = new Ellipse { Fill = b, IsHitTestVisible = false }; obrazy.Children.Add(e); void Sprzataj() { while (obrazy.Children.Count > 0 && obrazy.Children[0] != e && obrazy.Children.Contains(e)) obrazy.Children.RemoveAt(0); }
-                if (!Anim) { Sprzataj(); return; } var a = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)); a.Completed += (q, z) => Sprzataj(); e.BeginAnimation(OpacityProperty, a);
+                var a = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)); a.Completed += (q, z) => Sprzataj(); e.BeginAnimation(OpacityProperty, a);
             }
             void Pokaz(int i)
             {

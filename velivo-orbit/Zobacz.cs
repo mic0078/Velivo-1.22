@@ -26,7 +26,7 @@ namespace VelivoOrbit
 
         void Zobacz(Rzecz r)
         {
-            if (JakiPlik(r) == Rodzaj.Nic) return; var obok = (w.T == Typ.Zarzadca ? zTu.L.Where(x => !x.Folder).Select(DoZobaczenia) : Lista()).Where(x => JakiPlik(x) != Rodzaj.Nic).ToList(); if (!obok.Any(x => x.Id == r.Id)) obok = new System.Collections.Generic.List<Rzecz> { r }; Podejrzyj(new Kolejnosc { L = obok, Nr = obok.FindIndex(x => x.Id == r.Id) }, false, JakiPlik(r) == Rodzaj.Film, false);
+            if (JakiPlik(r) == Rodzaj.Nic) return; var obok = (w.T == Typ.Zarzadca ? zTu.L.Where(x => !x.Folder).Select(DoZobaczenia) : WLadowni ? PlikiLadowni() : Lista()).Where(x => JakiPlik(x) != Rodzaj.Nic).ToList(); if (!obok.Any(x => x.Id == r.Id)) obok = new System.Collections.Generic.List<Rzecz> { r }; Podejrzyj(new Kolejnosc { L = obok, Nr = obok.FindIndex(x => x.Id == r.Id) }, false, JakiPlik(r) == Rodzaj.Film, false);
         }
         void Podejrzyj(Kolejnosc q, bool wznow, bool graj, bool sam)
         {

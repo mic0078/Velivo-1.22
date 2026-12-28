@@ -100,7 +100,7 @@ namespace VelivoOrbit
             }   // duży program pod oknem też ma swoją ramkę
             if ((o.PlanetyWokol || o.Przeciaga || p.FilmPod != IntPtr.Zero) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
-            OprawPytanie(p, pytanie, skala);
+            pasek.NadOprawa(); OprawPytanie(p, pytanie, skala);
         }
         internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
         internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala)

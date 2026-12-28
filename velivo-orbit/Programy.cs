@@ -15,12 +15,12 @@ namespace VelivoOrbit
     sealed class Spis : ScrollViewer
     {
         static readonly DependencyProperty Miejsce = DependencyProperty.Register("Miejsce", typeof(double), typeof(Spis), new PropertyMetadata(0.0, (d, e) => ((Spis)d).ScrollToVerticalOffset((double)e.NewValue)));
-        readonly Canvas c = new Canvas(); readonly int ile; readonly double rh, wys; readonly Func<int, FrameworkElement> zrob; readonly Dictionary<int, FrameworkElement> sa = new Dictionary<int, FrameworkElement>(); readonly bool anim; double cel;
+        readonly Canvas c = new Canvas(); readonly int ile; readonly double rh, wys; readonly Func<int, FrameworkElement> zrob; readonly Dictionary<int, FrameworkElement> sa = new Dictionary<int, FrameworkElement>(); readonly bool anim; readonly double krok; double cel;
         internal event Action<int, int> Widac;   // pierwszy i ostatni widoczny wiersz
-        internal Spis(int ile, double rh, double w, double h, double od, bool anim, Func<int, FrameworkElement> zrob)
+        internal Spis(int ile, double rh, double w, double h, double od, bool anim, Func<int, FrameworkElement> zrob, double krok = 3)
         {
-            this.ile = ile; this.rh = rh; this.zrob = zrob; this.anim = anim; wys = h; Width = c.Width = w; Height = h; c.Height = ile * rh; Content = c; VerticalScrollBarVisibility = ScrollBarVisibility.Hidden; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; FocusVisualStyle = null; Focusable = false; HorizontalAlignment = HorizontalAlignment.Center;
-            if (ile * rh > h) { var m = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) }; foreach (var (p, a) in new[] { (0.0, 0), (0.035, 255), (0.93, 255), (1.0, 0) }) m.GradientStops.Add(new GradientStop(Color.FromArgb((byte)a, 0, 0, 0), p)); m.Freeze(); OpacityMask = m; }
+            this.krok = krok; this.ile = ile; this.rh = rh; this.zrob = zrob; this.anim = anim; wys = h; Width = c.Width = w; Height = h; c.Height = ile * rh; Content = c; VerticalScrollBarVisibility = ScrollBarVisibility.Hidden; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; FocusVisualStyle = null; Focusable = false; HorizontalAlignment = HorizontalAlignment.Center;
+            if (ile * rh > h) { var m = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) }; foreach (var (p, a) in krok < 3 ? new[] { (0.0, 0), (0.008, 255), (0.985, 255), (1.0, 0) } : new[] { (0.0, 0), (0.035, 255), (0.93, 255), (1.0, 0) }) m.GradientStops.Add(new GradientStop(Color.FromArgb((byte)a, 0, 0, 0), p)); m.Freeze(); OpacityMask = m; }
             cel = Ogranicz(od); Rysuj(cel); if (cel > 0) Loaded += (s, e) => ScrollToVerticalOffset(cel); ScrollChanged += (s, e) => { if (e.VerticalChange != 0) Rysuj(VerticalOffset); };
         }
         double Ogranicz(double y) => Math.Max(0, Math.Min(ile * rh - wys, y));
@@ -34,12 +34,12 @@ namespace VelivoOrbit
         internal void Zglos() => Rysuj(cel);
         // to, co widać, od nowa (program ruszył albo się zamknął)
         internal void Odnow() { sa.Clear(); c.Children.Clear(); Rysuj(VerticalOffset); }
-        internal void DoWiersza(int i) => Do(i * rh);
+        internal void DoWiersza(int i) => Do(i * rh); internal void DoMiejsca(double y) { cel = Ogranicz(y); BeginAnimation(Miejsce, null); ScrollToVerticalOffset(cel); }   // suwak: od razu, bez dojeżdżania
         internal void Przesun(double wierszy) => Do(cel + wierszy * rh);
         // wiersz wybrany kontrolerem w całości na widoku, z jednym zapasowym
         internal void Odslon(FrameworkElement e) { double y = Canvas.GetTop(e); if (y < cel + rh) Do(y - rh); else if (y + 2 * rh > cel + wys * 0.95) Do(y + 2 * rh - wys * 0.95); }
         void Do(double y) { y = Ogranicz(y); if (Math.Abs(y - cel) < 0.5) return; cel = y; if (!anim) { BeginAnimation(Miejsce, null); ScrollToVerticalOffset(y); return; } BeginAnimation(Miejsce, new DoubleAnimation(VerticalOffset, y, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
-        protected override void OnPreviewMouseWheel(MouseWheelEventArgs e) { e.Handled = true; Przesun(e.Delta < 0 ? 3 : -3); }
+        protected override void OnPreviewMouseWheel(MouseWheelEventArgs e) { e.Handled = true; Przesun(e.Delta < 0 ? krok : -krok); }
         // strzałki i Tab z klawiatury przewijają listę same (BringIntoView) - pamiętamy, dokąd doszła
         protected override void OnPreviewKeyDown(KeyEventArgs e) { base.OnPreviewKeyDown(e); if (e.Key == Key.Tab || e.Key == Key.Up || e.Key == Key.Down) { BeginAnimation(Miejsce, null); cel = VerticalOffset; } }
     }

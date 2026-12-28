@@ -63,6 +63,12 @@ namespace VelivoOrbit
             var l = Zajety ? new List<Oprawa.Otwor>() : Listwa.Otwory(o, P); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; } var e = Pole; e.B -= wys;
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(P.Teraz), i => Opraw())); Listwa.OprawPytanie(P, pytanie, skala);
         }
+        // dwa okna naraz, tak samo jak na głównym ekranie: najpierw jak mają stać, potem drugi program (właściciel 2026-12-28). Gdy otwarty jest tylko jeden inny, staje obok od razu
+        internal void Obok() => male.Obok();
+        internal void Ustaw(bool pion)
+        {
+            var h = P.Teraz; if (h == IntPtr.Zero) return; P.CzekajNaDrugi(pion); var inne = Win.Otwarte().Where(x => x != h && P.Tu(x) && Win.Widoczne(x) && !P.Zwykle(x)).ToList(); Dzwiek.Graj("odlozenie"); if (inne.Count == 1) { o.PokazProgram(inne[0]); return; } male.Odswiez(); o.Powiedz(Tr(inne.Count == 0 ? "Przenieś na drugi ekran okno, które ma stanąć obok" : "Kliknij na dole drugiego ekranu program, który ma stanąć obok"));
+        }
         internal void Dzwonek() => male.Dzwonek();
         // odlaczony = ekranu już nie ma, więc okna zostają tam, gdzie przeniósł je Windows
         internal void Zamknij(bool odlaczony) { zegar.Stop(); P.Zmiana -= Zmiana; P.Tyk -= Tyk; P.Pusto -= Nastepny; if (odlaczony) P.Rozwiaz(); P.Dispose(); oprawa.Close(); pytanie.Close(); stery.Close(); tlo.Close(); }
@@ -71,7 +77,7 @@ namespace VelivoOrbit
     // Kosmos, programy z tego ekranu, joystick, dzwonek i godzina
     sealed class MaleStery : Border
     {
-        const double D = 46; readonly Okno o; readonly DrugiEkran e; readonly StackPanel kola = Rzad(), prawa = Rzad(); readonly Button kosmos, czas; readonly TextBlock godzina = Kolo.T("", 17); readonly KoloDzwonka dzwonek; readonly List<IntPtr> kolej = new List<IntPtr>(); string stan = ""; double szer;
+        const double D = 46; readonly Okno o; readonly DrugiEkran e; readonly StackPanel kola = Rzad(), prawa = Rzad(), para = Rzad(); readonly Button kosmos, czas; readonly TextBlock godzina = Kolo.T("", 17); readonly KoloDzwonka dzwonek; readonly List<IntPtr> kolej = new List<IntPtr>(); string stan = ""; double szer;
         static StackPanel Rzad() => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         internal MaleStery(Okno o, DrugiEkran e)
         {
@@ -79,19 +85,34 @@ namespace VelivoOrbit
             kosmos = Okno.Przycisk(Tr("Kosmos"), 15, e.DoKosmosu, true); kosmos.Height = 44; kosmos.Padding = new Thickness(14, 0, 14, 1); kosmos.VerticalAlignment = VerticalAlignment.Center; kosmos.ToolTip = Listwa.Dymek(Tr("Odsłania Kosmos na tym ekranie. Nic się nie zamyka"));
             var reka = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center }; reka.Sama(Kolo.Rysunek("joystick"), Tr("Pod ręką"), 32); reka.ToolTip = Listwa.Dymek(Tr("Pod ręką: głośność, jasność, Wi-Fi i inne")); reka.Click += (s, a) => { o.DoKregow(); o.PodReka(IntPtr.Zero); }; reka.MouseWheel += (s, a) => o.GlosniejCiszej(a.Delta > 0 ? 4 : -4);
             dzwonek = new KoloDzwonka(o, () => { o.DoKregow(); o.OtworzPowiadomienia(); }); czas = Okno.Przycisk("", 17, () => { o.DoKregow(); o.Kalendarz(DateTime.Today); }, false); czas.Content = godzina; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
-            prawa.Children.Add(reka); prawa.Children.Add(dzwonek); prawa.Children.Add(czas); var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w }); kola.Margin = new Thickness(9, 0, 0, 0); Grid.SetColumn(kola, 1); Grid.SetColumn(prawa, 2); g.Children.Add(kosmos); g.Children.Add(kola); g.Children.Add(prawa); Child = g;
+            prawa.Children.Add(para); prawa.Children.Add(reka); prawa.Children.Add(dzwonek); prawa.Children.Add(czas); var g = new Grid { Margin = new Thickness(14, 0, 14, 0) }; foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w }); kola.Margin = new Thickness(9, 0, 0, 0); Grid.SetColumn(kola, 1); Grid.SetColumn(prawa, 2); g.Children.Add(kosmos); g.Children.Add(kola); g.Children.Add(prawa); Child = g;
         }
         internal void Szerokosc(double w) { if (w != szer) { szer = w; stan = ""; } Odswiez(); }
         internal void Dzwonek() => dzwonek.Odswiez();
         internal void Odswiez()
         {
             var t = DateTime.Now.ToString("HH:mm"); if (godzina.Text != t) godzina.Text = t; var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).Where(x => e.P.Tu(x.h)).ToList(); kolej.RemoveAll(h => !l.Any(x => x.h == h)); foreach (var x in l) if (!kolej.Contains(x.h)) kolej.Add(x.h);   // stałe miejsca: nowe dochodzą z prawej
-            var teraz = e.P.Biezacy; kosmos.SetResourceReference(Control.BorderBrushProperty, teraz == IntPtr.Zero ? "Mieta" : "Linia"); var nowy = string.Join("|", kolej) + "#" + teraz + "," + szer; if (nowy == stan) { foreach (var k in kola.Children.OfType<Kolo>()) Nazwij(k); return; } stan = nowy; kola.Children.Clear();
-            double d = Math.Max(24, Math.Min(D, (szer - 360) / Math.Max(1, kolej.Count) - 10));   // przy wielu programach mniejsze kule, żeby żadna nie zniknęła
+            var teraz = e.P.Biezacy; kosmos.SetResourceReference(Control.BorderBrushProperty, teraz == IntPtr.Zero ? "Mieta" : "Linia"); var nowy = string.Join("|", kolej) + "#" + teraz + "," + szer + e.P.Para + e.P.Pion + e.P.Czeka; if (nowy == stan) { foreach (var k in kola.Children.OfType<Kolo>()) Nazwij(k); return; } stan = nowy; kola.Children.Clear(); Para();
+            double d = Math.Max(24, Math.Min(D, (szer - 520) / Math.Max(1, kolej.Count) - 10));   // przy wielu programach mniejsze kule, żeby żadna nie zniknęła
             foreach (var h in kolej)
             {
-                var prog = l.First(x => x.h == h).prog; var k = new Kolo(d, Kolo.TloProgram, Kolo.Mieta) { Margin = new Thickness(5, 0, 5, 0), H = h, VerticalAlignment = VerticalAlignment.Center }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), d * 0.6); k.Tag = h == teraz ? 3.5 : 1.2; Pasek.Kreska(k, h == teraz ? 18 : 8); Nazwij(k); k.Click += (s, a) => o.IdzDo(h); kola.Children.Add(k);
+                var prog = l.First(x => x.h == h).prog; var k = new Kolo(d, Kolo.TloProgram, Kolo.Mieta) { Margin = new Thickness(5, 0, 5, 0), H = h, VerticalAlignment = VerticalAlignment.Center }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), d * 0.6); bool wid = h == teraz || e.P.WParze(h) && e.P.WParze(teraz); k.Tag = wid ? 3.5 : 1.2; Pasek.Kreska(k, wid ? 18 : 8); Nazwij(k); k.Click += (s, a) => o.IdzDo(h); kola.Children.Add(k);
             }
+        }
+        // „Obok”, a gdy dwa okna już stoją razem: zmiana kierunku i „Tylko ten”
+        System.Windows.Controls.Primitives.Popup wybor; DispatcherTimer wyborZ; Kolo obok;
+        void Para()
+        {
+            Zamknij(); para.Children.Clear(); obok = null; var p = e.P; if (p.Teraz == IntPtr.Zero) return; bool razem = p.WParze(p.Teraz); Kolo K(string rys, string opis, Action a) { var k = new Kolo(44, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }; k.Sama(Kolo.Rysunek(rys), opis, 30); k.ToolTip = Listwa.Dymek(opis); k.Click += (s, z) => a(); para.Children.Add(k); return k; }
+            if (razem) { K(p.Pion ? "obok-poziom" : "obok-pion", Tr(p.Pion ? "Ustaw obok siebie" : "Ustaw jeden nad drugim"), () => { Dzwiek.Graj("odlozenie"); p.Obroc(); }); var t = Okno.Przycisk(Tr("Tylko ten"), 15, p.Sam, false); t.Height = 44; t.Margin = new Thickness(0, 0, 8, 0); para.Children.Add(t); return; }
+            if (p.Czeka) { var t = Okno.Przycisk(Tr("Wybierz drugi program"), 15, () => { p.NieCzekajNaDrugi(); Odswiez(); }, true); t.Height = 44; t.Margin = new Thickness(0, 0, 8, 0); t.ToolTip = Listwa.Dymek(Tr("Kliknij program w Sterach. Kliknij tutaj, żeby zrezygnować")); para.Children.Add(t); return; }
+            obok = K("obok-poziom", Tr("Obok: dwa okna naraz"), () => Obok());
+        }
+        void Zamknij() { wyborZ?.Stop(); if (wybor != null) { wybor.IsOpen = false; wybor.Child = null; wybor = null; } }
+        internal void Obok()
+        {
+            var przy = obok; if (przy == null) return; if (wybor != null) { Zamknij(); return; } Dzwiek.Graj("menu"); var pl = Oprawa.WyborDwoch(Zamknij, (Tr("Obok siebie"), Tr("Dwa okna obok siebie"), "M3,5 H11 V19 H3 Z M13,5 H21 V19 H13 Z", () => e.Ustaw(false)), (Tr("Jeden nad drugim"), Tr("Jedno okno nad drugim"), "M4,3 H20 V11 H4 Z M4,13 H20 V21 H4 Z", () => e.Ustaw(true)));
+            (wybor, wyborZ) = Oprawa.NoweOkienko(pl, przy, () => false, z => Zamknij()); wybor.PlacementTarget = przy; wybor.Placement = System.Windows.Controls.Primitives.PlacementMode.Top; wybor.HorizontalOffset = -(pl.Width - przy.D) / 2; wybor.VerticalOffset = -8; wybor.IsOpen = true;
         }
         static void Nazwij(Kolo k) { var t = Win.Tytul(k.H); if (k.Dymek1 == t) return; k.Dymek1 = t; k.ToolTip = Listwa.Dymek(t); System.Windows.Automation.AutomationProperties.SetName(k, t); }
     }
@@ -103,9 +124,16 @@ namespace VelivoOrbit
         internal KoloDzwonka(Okno o, Action klik)
         {
             this.o = o; Width = Height = 44; Margin = new Thickness(0, 0, 4, 0); VerticalAlignment = VerticalAlignment.Center; k.Sama(PanelWindows.Obraz(Okno.ZnakDzwonka, 0xFFFFD36B), Tr("Powiadomienia"), 25); k.Click += (s, e) => klik(); n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Center;
-            ile = new Border { MinWidth = 20, Height = 20, CornerRadius = new CornerRadius(10), Padding = new Thickness(5, 0, 5, 1), Background = Kolo.B(0xFFFF8F6B), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -4, 0), IsHitTestVisible = false, Child = n }; Children.Add(k); Children.Add(ile); Odswiez();
+            ile = new Border { MinWidth = 20, Height = 20, CornerRadius = new CornerRadius(10), Padding = new Thickness(5, 0, 5, 1), Background = Kolo.B(0xFFFF8F6B), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -4, 0), IsHitTestVisible = false, Child = n }; Children.Add(k); Children.Add(ile); bylo = o.Nieprzeczytane; Odswiez();
         }
-        internal void Odswiez() { int x = o.Nieprzeczytane; ile.Visibility = x == 0 ? Visibility.Collapsed : Visibility.Visible; n.Text = x > 99 ? "99+" : x.ToString(); var t = x == 0 ? Tr("Powiadomienia") : Tr("Powiadomienia, nieprzeczytane: ") + x; if (k.Dymek1 == t) return; k.Dymek1 = t; k.ToolTip = Listwa.Dymek(t); System.Windows.Automation.AutomationProperties.SetName(k, t); }
+        // nowe powiadomienie: dzwonek się kołysze, a potem świeci na złoto, dopóki nie zostanie otwarty (właściciel 2026-12-28)
+        int bylo;
+        void Zakolysz()
+        {
+            if (!o.Anim || !(k.Content is FrameworkElement z)) return; var r = new RotateTransform(); z.RenderTransformOrigin = new Point(0.5, 0.12); z.RenderTransform = r; var a = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100), RepeatBehavior = new System.Windows.Media.Animation.RepeatBehavior(3) };
+            var katy = new[] { 0, 20, -17, 13, -9, 5, 0, 0 }; for (int i = 0; i < katy.Length; i++) a.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(katy[i], System.Windows.Media.Animation.KeyTime.FromPercent(i / (katy.Length - 1.0)), new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut })); r.BeginAnimation(RotateTransform.AngleProperty, a);
+        }
+        internal void Odswiez() { int x = o.Nieprzeczytane; if (x > bylo) Zakolysz(); bylo = x; k.BorderBrush = x > 0 ? Kolo.B(0xFFFFD36B) : Kolo.Linia; k.Tag = x > 0 ? 3.0 : 1.0; ile.Visibility = x == 0 ? Visibility.Collapsed : Visibility.Visible; n.Text = x > 99 ? "99+" : x.ToString(); var t = x == 0 ? Tr("Powiadomienia") : Tr("Powiadomienia, nieprzeczytane: ") + x; if (k.Dymek1 == t) return; k.Dymek1 = t; k.ToolTip = Listwa.Dymek(t); System.Windows.Automation.AutomationProperties.SetName(k, t); }
     }
 
     sealed partial class Okno
@@ -115,10 +143,10 @@ namespace VelivoOrbit
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr r, Ekran1 f, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref DaneEkranu d);
         [DllImport("user32.dll", EntryPoint = "MonitorFromWindow")] static extern IntPtr EkranZ(IntPtr h, uint fl);
-        internal const string ZnakEkranow = "M3,5 H13 V13 H3 Z M8,13 V16 M5.5,16 H10.5 M16,9 H21 V17 H12.5 M16.5,17 V20 M14,20 H19";
+        internal const string ZnakEkranu = "M4,5 H20 V15.5 H4 Z M12,15.5 V19.5 M8,19.5 H16", ZnakEkranow = "M3,5 H13 V13 H3 Z M8,13 V16 M5.5,16 H10.5 M16,9 H21 V17 H12.5 M16.5,17 V20 M14,20 H19";
 
         readonly List<DrugiEkran> ekrany = new List<DrugiEkran>(); List<(IntPtr m, Przestrzen.Prostokat p)> monitory = new List<(IntPtr, Przestrzen.Prostokat)>();   // pierwszy = ten z Kosmosem
-        internal int IleEkranow { get { if (przestrzen == null) CzytajEkrany(); return monitory.Count; } } internal bool KilkaEkranow => monitory.Count > 1;
+        internal int IleEkranow { get { if (przestrzen == null) CzytajEkrany(); return monitory.Count; } } internal bool KilkaEkranow => monitory.Count > 1; internal bool DwaEkrany => KilkaEkranow && !U.JedenEkran;
         void CzytajEkrany()
         {
             var nasz = EkranZ(new WindowInteropHelper(this).Handle, 2); var l = new List<(IntPtr m, Przestrzen.Prostokat p)>(); EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, dc, r, x) => { var d = new DaneEkranu { Dl = Marshal.SizeOf(typeof(DaneEkranu)) }; if (GetMonitorInfo(m, ref d)) l.Add((m, d.Caly)); return true; }, IntPtr.Zero); monitory = l.OrderBy(x => x.m == nasz ? 0 : 1).ToList();
@@ -126,8 +154,8 @@ namespace VelivoOrbit
         // przy starcie, po podłączeniu i odłączeniu ekranu, po zmianie rozdzielczości i po wyborze w Ustawieniach
         void UstawEkrany()
         {
-            if (przestrzen == null) return; CzytajEkrany(); var maja = U.DrugiZwykly ? new List<(IntPtr m, Przestrzen.Prostokat p)>() : monitory.Skip(1).ToList();
-            foreach (var e in ekrany.Where(x => !maja.Any(y => y.m == x.Monitor)).ToList()) { ekrany.Remove(e); e.Zamknij(!U.DrugiZwykly); }
+            if (przestrzen == null) return; CzytajEkrany(); var maja = U.DrugiZwykly || U.JedenEkran ? new List<(IntPtr m, Przestrzen.Prostokat p)>() : monitory.Skip(1).ToList();
+            foreach (var e in ekrany.Where(x => !maja.Any(y => y.m == x.Monitor)).ToList()) { ekrany.Remove(e); e.Zamknij(!U.DrugiZwykly && !U.JedenEkran); } if (U.JedenEkran && KilkaEkranow) WszystkoNaGlowny();
             foreach (var (m, p) in maja) { var e = ekrany.FirstOrDefault(x => x.Monitor == m); if (e != null) { e.Ustaw(p); continue; } e = new DrugiEkran(this, m, p, Enumerable.Range(2, 8).First(n => !ekrany.Any(x => x.Nr == n)), NowaPrzestrzen); ekrany.Add(e); e.P.Uciekl += PoszloSamo; }
             if (listwa != null && listwa.IsVisible) listwa.Opraw();
         }
@@ -137,10 +165,23 @@ namespace VelivoOrbit
         internal DrugiEkran EkranOkna(IntPtr h) => ekrany.FirstOrDefault(x => x.P.Tu(h)); internal Przestrzen PrzO(IntPtr h) => EkranOkna(h)?.P ?? przestrzen;
         int NastepnyEkran(IntPtr h) { var e = EkranOkna(h); int i = e == null ? 0 : monitory.FindIndex(x => x.m == e.Monitor); return (i + 1) % monitory.Count; }
         internal bool WLewo(IntPtr h) { int n = NastepnyEkran(h); return monitory[n].p.L < monitory[(n + monitory.Count - 1) % monitory.Count].p.L; }
+        // jeden ekran albo dwa (właściciel 2026-12-28: „brakuje przełącznika”): monitor wyłączony własnym przyciskiem Windows często dalej uważa za podłączony, więc okna zostawałyby tam, gdzie ich nie widać
+        internal void PrzelaczEkrany() => WybierzEkrany(!U.JedenEkran, U.DrugiZwykly);
+        void WybierzEkrany(bool jeden, bool zwykly)
+        {
+            U.JedenEkran = jeden; U.DrugiZwykly = zwykly; Zapisz(); Dzwiek.Graj("odlozenie"); UstawEkrany(); OdswiezStery(); if (w.T == Typ.Dostosuj) Rysuj(null, false); Powiedz(Tr(jeden ? "Teraz używasz jednego ekranu. Okna z drugiego są tutaj" : zwykly ? "Drugi ekran jest teraz zwykłym Windowsem" : "Drugi ekran ma teraz tło Orbita, oprawę okien i małe Stery"));
+        }
+        // okna wracają na główny ekran pod to, co na nim teraz widać; niczego nie zasłaniają i czekają w Sterach
+        void WszystkoNaGlowny()
+        {
+            var teraz = przestrzen.Biezacy; bool byly = false; foreach (var h in Win.Otwarte().Where(x => Win.Widoczne(x) && !przestrzen.Tu(x)).ToList()) { byly = true; przestrzen.NaMoj(h); } if (!byly) return; if (teraz != IntPtr.Zero) PokazProgram(teraz); else przestrzen.Kregi();
+        }
+        // przy jednym ekranie okno otwarte na tym drugim od razu przechodzi tutaj
+        void NaGlowny(IntPtr h) { if (!U.JedenEkran || !KilkaEkranow || !Win.Widoczne(h) || !Win.Otwarte().Contains(h)) return; przestrzen.NaMoj(h); przestrzen.Przyjmij(h, false); Win.Pokaz(h); }
         // jedno kliknięcie w oprawie: okno przechodzi na drugi ekran i z powrotem; program działa dalej, a klawiatura idzie za nim
         internal void NaDrugiEkran(IntPtr h)
         {
-            if (przestrzen == null || !KilkaEkranow) return; if (!PrzO(h).Ustawialne(h)) { Powiedz(Tr("Windows nie pozwala przenieść tego okna")); return; } Dzwiek.Graj("odlozenie"); NaEkran(h, PrzO(h), monitory[NastepnyEkran(h)]);
+            if (przestrzen == null || !DwaEkrany) return; if (!PrzO(h).Ustawialne(h)) { Powiedz(Tr("Windows nie pozwala przenieść tego okna")); return; } Dzwiek.Graj("odlozenie"); NaEkran(h, PrzO(h), monitory[NastepnyEkran(h)]);
         }
         void NaEkran(IntPtr h, Przestrzen skad, (IntPtr m, Przestrzen.Prostokat p) cel)
         {

@@ -1605,7 +1605,7 @@ namespace VelivoOrbit
             ("muzyka", new[] { "muzy", "music", "audio", "dzwiek", "sound", "piosen", "song", "ambient" }),
             ("gry", new[] { "gry=", "gra=", "gier=", "game", "gaming", "gierk", "emulat" }),
             ("kino", new[] { "kino", "film", "movie", "cinema", "serial", "series", "telewiz", "tv=" }),
-            ("rozmowy", new[] { "rozmow", "komunikat", "chat", "czat", "poczta", "mail", "wiadomosc", "message", "talk", "znajom", "friend" }),
+            ("rozmowy", new[] { "rozmow", "convers", "komunikat", "chat", "czat", "poczta", "mail", "wiadomosc", "message", "talk", "znajom", "friend" }),
             ("internet", new[] { "internet", "przegladar", "browser", "web", "www", "strony", "siec" }),
             ("praca", new[] { "prac", "work", "biur", "office", "firm", "dokument", "document", "notat", "note" }),
             ("komputer", new[] { "komputer", "computer", "system", "windows" }),

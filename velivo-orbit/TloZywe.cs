@@ -41,13 +41,13 @@ namespace VelivoOrbit
         // po zmianie tła, wyglądu albo ustawienia
         void UstawTlo()
         {
-            if (mglawica != null) { tloWarstwa.Children.Remove(mglawica); mglawica = null; } film?.Zamknij(); film = null; bool rusza = Anim && U.RuchTla > 0;
+            if (mglawica != null) { tloWarstwa.Children.Remove(mglawica); mglawica = null; } film?.Zamknij(); film = null; bool rusza = Anim && U.RuchTla > 0 && U.Tlo != TloKosmosu.Czarne;
             if (rusza && U.Tlo == ZywaMglawica.Numer && ZywaMglawica.Umie)
             {
                 tloObraz.Source = null; tloMgla.Background = null; mglawica = new System.Windows.Shapes.Rectangle { Fill = Brushes.Black, Effect = new ZywaMglawica(U.Jasny), IsHitTestVisible = false }; tloWarstwa.Children.Insert(0, mglawica); tloWarstwa.Visibility = Visibility.Visible;
                 Background = Brushes.Black; dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); UlozTlo(); return;
             }
-            var o = Anim && U.RuchTla > 0 && U.Tlo > 0 ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
+            var o = Anim && U.RuchTla > 0 && U.Tlo > 0 && U.Tlo != TloKosmosu.Czarne ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
             tloObraz.Width = o.PixelWidth; tloObraz.Height = o.PixelHeight; tloMgla.Background = TloKosmosu.Mgla(); dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); tloDoZmiany = 0; LosujRuchTla(); UlozTlo();
             if (FilmWTle) WlaczFilm(U.TloPlik);
         }
@@ -72,6 +72,6 @@ namespace VelivoOrbit
             var m = Matrix.Identity; m.Translate(-iw / 2, -ih / 2); m.Scale(s, s); m.Translate(x, y); m.Rotate(a * 180 / Math.PI); m.Translate(W / 2, H / 2); return m;
         }
 
-        void UstawWybraneTlo(int i) { U.Tlo = TloKosmosu.Wybrane = i; Odnow(); }
+        void UstawWybraneTlo(int i) { U.Tlo = TloKosmosu.Wybrane = i; Odnow(); if (i == TloKosmosu.Czarne && U.Jasny) { ZmienWyglad(); Powiedz(Tr("Czarne tło ma ciemny wygląd, żeby napisy było dobrze widać")); } }
     }
 }

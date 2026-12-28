@@ -23,7 +23,7 @@ namespace VelivoOrbit
             // literówki: każde wpisane słowo podobne do początku któregoś słowa nazwy
             if (sq.All(x => sn.Any(y => Blisko(x, y)))) return 40; return qz.Length > 4 && Blisko(qz, nz) ? 35 : 0;
         }
-        static bool Blisko(string x, string y) { if (y.StartsWith(x, StringComparison.Ordinal)) return true; int ile = x.Length >= 8 ? 2 : x.Length >= 4 ? 1 : 0; if (ile == 0 || y.Length < x.Length - ile) return false; for (int d = Math.Max(1, x.Length - ile); d <= Math.Min(y.Length, x.Length + ile); d++) if (Roznica(x, y.Substring(0, d)) <= ile) return true; return false; }
+        internal static bool Blisko(string x, string y) { if (y.StartsWith(x, StringComparison.Ordinal)) return true; int ile = x.Length >= 8 ? 2 : x.Length >= 4 ? 1 : 0; if (ile == 0 || y.Length < x.Length - ile) return false; for (int d = Math.Max(1, x.Length - ile); d <= Math.Min(y.Length, x.Length + ile); d++) if (Roznica(x, y.Substring(0, d)) <= ile) return true; return false; }
         // zamienione sąsiednie litery liczą się jak jedna pomyłka
         static int Roznica(string a, string b)
         {

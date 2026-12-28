@@ -36,7 +36,7 @@ namespace VelivoOrbit
         internal void Pokaz(Przestrzen.Prostokat pole, List<Otwor> otwory, double skala, bool zewnetrznyRog, ImageSource ikona)
         {
             // samo przesunięcie nie rysuje niczego od nowa
-            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.Nagrywa + string.Join("|", otwory.Select(x => x.H + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
+            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.Nagrywa + o.Pulpit.Ile + o.DwaEkrany + (Obie ? "#" + o.Pulpit.Teraz + string.Join("/", Enumerable.Range(0, 2).Select(q => o.Pulpit.Nazwa(o.PulpitStrony(q)) + string.Join(",", P.NaPulpicieStrony(q).Select(Win.Tytul)))) : "") + string.Join("|", otwory.Select(x => x.H + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
             if (!byla) { naMiejsce = pole; klatek = 0; Left = pole.L / skala; Top = -30000; Show(); CompositionTarget.Rendering -= Gotowa; CompositionTarget.Rendering += Gotowa; }   // od razu, bez rozjaśniania: to okno na cały ekran i każda klatka kosztowała tyle co cały ekran
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
@@ -56,13 +56,14 @@ namespace VelivoOrbit
             var kadluby = otwory.Where(x => x.Wlasne).Select(x => { var r = R(x); return (Geometry)new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54), rog, rog), new RectangleGeometry(r, x.Rog, x.Rog)); }).ToList(); bool samKadlub = kadluby.Count > 0 && W < otwory[0].P.W / s + 40;
             foreach (var x in otwory) g = new CombinedGeometry(GeometryCombineMode.Exclude, g, new RectangleGeometry(R(x), x.Rog, x.Rog)); g.Freeze();
             if (!samKadlub) c.Children.Add(new Path { Data = g, Fill = Kolo.Tapeta() }); foreach (var k in kadluby) { k.Freeze(); c.Children.Add(new Path { Data = k, Fill = Kolo.Kadlub }); }
+            if (!zewn && Obie) Polowy(pole, s);
             // pasek z nazwą z tego samego szkła co przyciski
             foreach (var x in otwory.Where(x => x.Wlasne)) { var r = R(x); var b = new Border { Width = r.Width + 16, Height = 46, CornerRadius = new CornerRadius(rog, rog, 0, 0), Background = Kolo.TloDymka }; Canvas.SetLeft(b, r.X - 8); Canvas.SetTop(b, r.Y - 46); c.Children.Add(b); }
             if (zewn) c.Children.Add(new Rectangle { Width = W, Height = H, RadiusX = rog + 10, RadiusY = rog + 10, Stroke = Kolo.Linia, StrokeThickness = 1 });
             foreach (var x in otwory)
             {
                 var r = R(x); bool wl = x.Wlasne; if (wl) { var ka = new Rectangle { Width = r.Width + 16, Height = r.Height + 54, RadiusX = rog, RadiusY = rog, Stroke = Obwod, StrokeThickness = 2.5, IsHitTestVisible = false }; Canvas.SetLeft(ka, r.X - 8); Canvas.SetTop(ka, r.Y - 46); c.Children.Add(ka); } var ob = new Rectangle { Width = r.Width + 4, Height = r.Height + 4, RadiusX = x.Rog + 2, RadiusY = x.Rog + 2, Stroke = x.Teraz && !wl ? Obwod : Kolo.Linia, StrokeThickness = x.Teraz && !wl ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ob, r.X - 2); Canvas.SetTop(ob, r.Y - 2); c.Children.Add(ob);
-                double od = wl ? r.Y - 44 : otwory.Where(q => q.H != x.H && q.P.B <= x.P.T).Select(q => R(q).Bottom + 3).DefaultIfEmpty(0).Max(), gora = Math.Max(30, r.Y - od - 4), d = Math.Min(34, gora - 6); var uch = x.H; bool waskie = r.Width < 540 || r.Height < 300;
+                double od = wl ? r.Y - 44 : otwory.Where(q => q.H != x.H && q.P.B <= x.P.T).Where(q => q.P.L < x.P.R && q.P.R > x.P.L).Select(q => R(q).Bottom + 3).DefaultIfEmpty(P.WOba(x.H) ? r.Y - 42 : 0).Max(), gora = Math.Max(30, r.Y - od - 4), d = Math.Min(34, gora - 6); var uch = x.H; bool waskie = r.Width < 540 || r.Height < 300;
                 if (wl && !zewn && P.Ustawialne(uch)) { var za = new Border { Width = r.Width + 16, Height = 46, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.SizeAll }; Canvas.SetLeft(za, r.X - 8); Canvas.SetTop(za, r.Y - 46); za.MouseLeftButtonDown += (q, e) => { e.Handled = true; Chwyc(uch); }; c.Children.Add(za); if (!x.Stala) Brzegi(uch, new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54)); }
                 // od prawej: zamknij, wielkość, zwiń, róg, szybkie; od lewej: głośność, aparat, pinezka (właściciel 2026-12-27)
                 int np = 0, nl = 0; double szNapisu = 0; void Poloz(FrameworkElement k, double lewy) { Canvas.SetLeft(k, lewy); Canvas.SetTop(k, od + (gora - d) / 2); c.Children.Add(k); } void Prawy(Kolo k) => Poloz(k, r.Right - 12 - d - szNapisu - np++ * (d + 8)); void Lewy(Kolo k) => Poloz(k, r.X + 12 + nl++ * (d + 8));
@@ -76,9 +77,9 @@ namespace VelivoOrbit
                 Kolo G(string opis, UIElement znak, Action a) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Content = znak, ToolTip = Listwa.Dymek(opis) }; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (q, e) => a(); return k; }
                 Kolo Z(string opis, string znak, double ile, Action a) { var k = G(opis, null, a); k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), opis, d * ile); return k; }
                 Prawy(G(Tr("Zamknij"), new Path { Data = Geometry.Parse("M0,0 L9,9 M9,0 L0,9"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }, () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
-                if (!x.Stala) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
+                if (!x.Stala && !P.WOba(uch)) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // drugi ekran: z napisem, gdy jest na niego miejsce
-                if (o.KilkaEkranow && !x.Przypiete && P.Ustawialne(uch) && r.Width >= 420)
+                if (o.DwaEkrany && !x.Przypiete && P.Ustawialne(uch) && r.Width >= 420)
                 {
                     bool wLewo = o.WLewo(uch); const string opis = "Przenosi okno na drugi ekran. Program działa dalej"; if (r.Width < 900) { var k2 = Z(Tr("Na drugi ekran"), Okno.ZnakEkranow, 0.6, () => o.NaDrugiEkran(uch)); k2.ToolTip = Listwa.Dymek(Tr("Na drugi ekran") + "\n" + Tr(opis)); Prawy(k2); }
                     else { var b2 = Okno.Przycisk("", 14, () => o.NaDrugiEkran(uch), false); var ns = new StackPanel { Orientation = Orientation.Horizontal }; var nt = Kolo.T(Tr("Na drugi ekran"), 14); nt.Margin = new Thickness(wLewo ? 9 : 0, 0, wLewo ? 0 : 9, 0); ns.Children.Add(nt); ns.Children.Insert(wLewo ? 0 : 1, Pasek.Strzalka(wLewo)); b2.Content = ns; b2.Height = d; b2.Padding = new Thickness(14, 0, 14, 1); b2.ToolTip = Listwa.Dymek(Tr(opis)); System.Windows.Automation.AutomationProperties.SetName(b2, Tr("Na drugi ekran")); b2.Measure(new Size(400, d)); double sz2 = b2.DesiredSize.Width; Poloz(b2, r.Right - 12 - np * (d + 8) - sz2); szNapisu = sz2 + 8; }
@@ -86,17 +87,42 @@ namespace VelivoOrbit
                 // zwijanie: kawałek orbity z satelitą - program staje się satelitą na głównym ekranie
                 Prawy(G(Tr("Zwiń na orbitę"), ZnakZwin(), () => o.NaOrbite(uch))); Lewy(PrzyciskGlosu(uch, Z));
                 bool mini = r.Width < 420; if (!mini) Lewy(PrzyciskAparatu(uch, x.P, Z));
-                if (druga == null && (!mini || x.Przypiete) && P.Ustawialne(uch) && !P.WParze(uch)) { var pi = Z(Tr(x.Przypiete ? "Odepnij: okno nie będzie już zawsze na wierzchu" : "Przypnij: okno zostanie zawsze na wierzchu"), "M8.5,4 H15.5 M10,4 V10 L7,13.5 H17 L14,10 V4 M12,13.5 V20.5", 0.6, () => o.Przypnij(uch)); if (x.Przypiete) { pi.BorderBrush = Kolo.Mieta; pi.Tag = 3.0; } Lewy(pi); }
+                if (druga == null && (!mini || x.Przypiete) && P.Ustawialne(uch) && !P.WParze(uch) && !P.WOba(uch)) { var pi = Z(Tr(x.Przypiete ? "Odepnij: okno nie będzie już zawsze na wierzchu" : "Przypnij: okno zostanie zawsze na wierzchu"), "M8.5,4 H15.5 M10,4 V10 L7,13.5 H17 L14,10 V4 M12,13.5 V20.5", 0.6, () => o.Przypnij(uch)); if (x.Przypiete) { pi.BorderBrush = Kolo.Mieta; pi.Tag = 3.0; } Lewy(pi); }
                 if (druga == null && r.Width >= 480) Lewy(PrzyciskNarzedzi(uch, r.X)); if (!mini && !x.Przypiete && P.Ustawialne(uch)) Lewy(PrzyciskZwykly(uch, Z)); if (druga != null || x.Przypiete || waskie) { Napis1(); continue; }   // na wąskim oknie nie ma miejsca na więcej
                 // w róg Kosmosu: mały ekran z oknem w rogu
                 var ek = new Grid { Width = 17, Height = 14 }; ek.Children.Add(new Rectangle { RadiusX = 3, RadiusY = 3, Stroke = Kolo.Napis, StrokeThickness = 2 }); ek.Children.Add(new Rectangle { Width = 6.5, Height = 5, RadiusX = 1.2, RadiusY = 1.2, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 3, 3) });
                 double px = r.Right, py = r.Y + 10; var ro = G(Tr("Iluminator w rogu"), ek, () => WyborRogu(uch, px, py)); ro.ToolTip = Listwa.Dymek(Tr("Iluminator w rogu") + "\n" + Tr("Małe okno w rogu Kosmosu")); Prawy(ro);
+                if (o.PulpityNaWierzchu && !P.WParze(uch) && r.Width >= 620) Prawy(PrzyciskPulpitu(uch, Z));
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl); Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
                 bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }
             if (otwarte != null) otwarte(); else if (szybkie != null) { szybkie = null; szybkieNr++; szybkieZ.Stop(); okno?.Hide(); }
+        }
+        // ---------- dwa pulpity obok siebie ----------
+        bool Obie => druga == null && P?.Oba == true;
+        void Polowy(Przestrzen.Prostokat pole, double s)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                int nr = i, pu = o.PulpitStrony(i); bool tu = o.Pulpit.Teraz == pu; var q = P.Polowa(i); var r = new Rect((q.L - pole.L) / s, (q.T - pole.T) / s, q.W / s, q.H / s); var ra = new Rectangle { Width = r.Width, Height = r.Height, RadiusX = 40, RadiusY = 40, Stroke = tu ? Kolo.Mieta : Kolo.Linia, StrokeThickness = tu ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ra, r.X); Canvas.SetTop(ra, r.Y); c.Children.Add(ra);
+                // nazwa pulpitu: tu się pracuje
+                var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(Pasek.ZnakNumeru(pu + 1)); var n = Kolo.T(o.Pulpit.Nazwa(pu), 16); n.Margin = new Thickness(9, 0, 0, 1); n.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(n); if (tu && r.Width >= 560) { var t = Kolo.T(Tr("tutaj pracujesz"), 13, FontWeights.Normal, Kolo.Mieta); t.Margin = new Thickness(10, 1, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(t); }
+                var b = Okno.Przycisk("", 16, () => o.PracujNaStronie(nr), tu); b.Content = sp; b.Height = 44; b.MinWidth = 220; b.Padding = new Thickness(16, 0, 18, 0); b.ToolTip = Listwa.Dymek(Tr(tu ? "Tutaj otworzy się to, co teraz uruchomisz" : "Kliknij, żeby tu pracować")); System.Windows.Automation.AutomationProperties.SetName(b, o.Pulpit.Nazwa(pu)); b.Measure(new Size(r.Width - 130, 44)); Canvas.SetLeft(b, r.X + (r.Width - b.DesiredSize.Width) / 2); Canvas.SetTop(b, r.Y + 8); c.Children.Add(b);
+                var k = new Kolo(40, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz("M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14", 0xFF5FE3C0), Tr("Tylko ten pulpit"), 22); k.ToolTip = Listwa.Dymek(Tr("Tylko ten pulpit")); k.Click += (z, e) => o.PrzejdzNaPulpit(pu); Canvas.SetLeft(k, r.Right - 58); Canvas.SetTop(k, r.Y + 10); c.Children.Add(k);
+                var okna = P.NaPulpicieStrony(i); var wid = P.WidoczneStrony(i);
+                if (wid.Count == 0) { var pu1 = Kolo.T(Tr(okna.Count > 0 ? "Okna tego pulpitu są zwinięte" : "Nic tu nie jest otwarte"), 20, FontWeights.Normal, Kolo.Szary); pu1.IsHitTestVisible = false; pu1.Measure(new Size(r.Width, 60)); Canvas.SetLeft(pu1, r.X + (r.Width - pu1.DesiredSize.Width) / 2); Canvas.SetTop(pu1, r.Y + r.Height / 2 - 14); c.Children.Add(pu1); }
+                if (okna.Count <= wid.Count) continue;
+                // pozostałe okna tego pulpitu: jedno kliknięcie zmienia to, co widać; czego nie da się pokazać z nazwą, zostaje samą ikoną
+                double miejsce = r.Width - 60, naJedno = Math.Min(190, miejsce / okna.Count - 8); var rz = new StackPanel { Orientation = Orientation.Horizontal }; int ile = Math.Max(1, (int)(miejsce / 52)); bool nazwy = naJedno >= 96;
+                foreach (var h in okna.OrderBy(x => x.ToInt64()).Take(ile))
+                {
+                    var hh = h; bool wi = wid.Contains(h); var im = new Image { Width = 24, Height = 24 }; im.Source = o.IkonaProgramu(Win.Program(h), z => im.Source = z); var w = new StackPanel { Orientation = Orientation.Horizontal }; w.Children.Add(im); if (nazwy) { var pz = new Przewijany(Kolo.T(Win.Tytul(h), 14), naJedno - 64) { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; w.Children.Add(pz); }
+                    var g = Okno.Przycisk("", 14, () => o.IdzDo(hh), false); g.Content = w; g.Height = 42; g.Margin = new Thickness(4, 0, 4, 0); g.Padding = new Thickness(nazwy ? 14 : 9, 0, nazwy ? 14 : 9, 0); if (wi) g.BorderBrush = Kolo.Mieta; g.ToolTip = Listwa.Dymek(Win.Tytul(h)); System.Windows.Automation.AutomationProperties.SetName(g, Win.Tytul(h)); rz.Children.Add(g);
+                }
+                rz.Measure(new Size(double.PositiveInfinity, 60)); Canvas.SetLeft(rz, r.X + (r.Width - rz.DesiredSize.Width) / 2); Canvas.SetTop(rz, r.Bottom - 58); c.Children.Add(rz);
+            }
         }
         internal static UIElement ZnakZwin() { var rys = new Grid { Width = 16, Height = 14 }; rys.Children.Add(new Path { Data = Geometry.Parse("M1,7 Q8,13.5 15,7"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); rys.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = Kolo.Mieta, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) }); return rys; }
 
@@ -130,7 +156,7 @@ namespace VelivoOrbit
         // ---------- głośność jednego programu ----------
         // pokrętło w osobnym okienku: oprawa małego okna jest za mała, żeby je zmieścić; znika chwilę po zjechaniu myszą
         System.Windows.Controls.Primitives.Popup okienko; System.Windows.Threading.DispatcherTimer okienkoZ; Pokretlo glos; IntPtr glosH; static readonly HashSet<string> gra = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = aparatH = zwykleH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
+        void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = aparatH = zwykleH = pulpitH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
         Kolo PrzyciskGlosu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
         {
             var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), ZnakGlosu, 0.62, () => { if (glosH == h) { ZamknijOkienko(); return; } var kk = k; Glos(prog, v => { if (v < 0) o.Powiedz(Tr("Ten program teraz nic nie gra")); else PokazGlos(h, prog, kk, v); }); });
@@ -159,6 +185,17 @@ namespace VelivoOrbit
         // ---------- zdjęcie i nagrywanie ----------
         // pod aparatem wybór: zdjęcie okna albo nagranie całego ekranu; w trakcie nagrywania ta sama ikona to stop (właściciel 2026-12-27)
         IntPtr aparatH, zwykleH;
+        // na inny pulpit: przy dwóch od razu, przy większej liczbie wybór (właściciel 2026-12-28)
+        IntPtr pulpitH;
+        Kolo PrzyciskPulpitu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
+        {
+            Kolo k = null; k = Z(Tr("Na inny pulpit"), "M3,6 H11 V18 H3 Z M14,12 H21 M18,9 L21,12 L18,15", 0.6, () =>
+            {
+                if (pulpitH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); if (k.ToolTip is ToolTip d) d.IsOpen = false; if (o.Pulpit.Ile < 3) { o.NaDrugiPulpit(h); return; } pulpitH = h; Dzwiek.Graj("menu"); var pl = WyborDwoch(ZamknijOkienko, o.DoWyboruPulpitu(Tr("Okno przejdzie tutaj, a program działa dalej"), false, i => o.OknoNaPulpit(h, i)));
+                var ek = P.Ekran(); Okienko(pl, Math.Max(ek.L / skalaO, Math.Min(ek.R / skalaO - pl.Width, poleL / skalaO + Srodek(k).X - pl.Width / 2)), k, () => false);
+            });
+            k.ToolTip = Listwa.Dymek(Tr("Na inny pulpit") + "\n" + (o.Pulpit.Ile > 2 ? Tr("Wybierzesz, na który") : o.Pulpit.Ile == 2 ? Tr("Okno przejdzie tutaj: ") + o.Pulpit.Nazwa(1 - o.Pulpit.Gdzie(h)) : Tr("Powstanie drugi pulpit i okno przejdzie na niego"))); return k;
+        }
         // zwykłe okno Windows: raz, dla tego jednego okna, albo dla programu do odwołania (właściciel 2026-12-27)
         const string ZnakOknaWindows = "M4,5 H20 V19 H4 Z M4,9.5 H20 M15,7.3 H17.5";
         Kolo PrzyciskZwykly(IntPtr h, Func<string, string, double, Action, Kolo> Z)
@@ -183,13 +220,13 @@ namespace VelivoOrbit
 
         // ten sam wybór w ramce okna i w Kosmosie
         internal static Canvas WyborAparatu(Action zamknij, string zdjecie, string opisZdjecia, Action zrob, Action nagraj) => WyborDwoch(zamknij, (zdjecie, opisZdjecia, ZnakFoto, zrob), (Tr("Nagraj ekran"), Tr("Razem z dźwiękiem. Drugie kliknięcie kończy, film trafi do Wideo"), Okno.ZnakFilm, nagraj));
-        static Canvas WyborDwoch(Action zamknij, params (string nazwa, string opis, string znak, Action a)[] co)
+        internal static Canvas WyborDwoch(Action zamknij, params (string nazwa, string opis, string znak, Action a)[] co)
         {
-            const double kol = 122; var s = new Size(2 * kol + 44, Okno.WpisH + 18); var pl = new Canvas { Width = s.Width + 24, Height = s.Height + 20 }; var kap = Okno.Kapsula(s); Canvas.SetLeft(kap, 12); Canvas.SetTop(kap, 6); pl.Children.Add(kap);
+            double kol = co.Length > 4 ? 104 : 122; var s = new Size(co.Length * kol + 44, Okno.WpisH + 18); var pl = new Canvas { Width = s.Width + 24, Height = s.Height + 20 }; var kap = Okno.Kapsula(s); Canvas.SetLeft(kap, 12); Canvas.SetTop(kap, 6); pl.Children.Add(kap);
             void Wpis(int nr, string nazwa, string opis, string znak, Action a)
             {
                 var p = new Point(12 + 22 + (nr + 0.5) * kol, 6 + 17 + Okno.WpisD / 2); var k = new Kolo(Okno.WpisD, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa + "\n" + opis) }; k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), nazwa, Okno.WpisD * 0.56); k.Click += (q, e) => { zamknij(); a(); }; k.Postaw(pl, p);
-                var t = new Przewijany(Kolo.T(nazwa, 13), 114) { IsHitTestVisible = false }; t.Measure(new Size(114, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + Okno.WpisD / 2 + 7); pl.Children.Add(t);
+                var t = new Przewijany(Kolo.T(nazwa, 13), kol - 8) { IsHitTestVisible = false }; t.Measure(new Size(kol - 8, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + Okno.WpisD / 2 + 7); pl.Children.Add(t);
             }
             for (int i = 0; i < co.Length; i++) Wpis(i, co[i].nazwa, co[i].opis, co[i].znak, co[i].a); return pl;
         }

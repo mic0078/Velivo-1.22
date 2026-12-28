@@ -29,7 +29,7 @@ namespace VelivoOrbit
         int? WlasnyUklad() { var k = KluczUkladu(); return k != null && U.Uklady.TryGetValue(k, out int i) ? i : (int?)null; }
         int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() ?? (w.T == Typ.Dostosuj && w.Id == "*" ? Najczesciej : ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
         // wybrany ręcznie działa od trzech rzeczy, domyślny dopiero, gdy jest ich dużo
-        bool Duzy(int ile) => !SiatkaNagran && ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
+        bool Duzy(int ile) => !SiatkaNagran && !WLadowni && ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
         void ZmienUklad()
         {
             Zrobil(Rada.Uklad); var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }

@@ -22,7 +22,10 @@ namespace VelivoOrbit
         internal sealed class Dysk { internal string L, Nazwa; internal long Wolne, Razem; }
 
         // podstawiane w próbach
-        internal static Func<uint> Litery = GetLogicalDrives; internal static Func<IntPtr, bool> Wisi = IsHungAppWindow; internal static Func<string, Dysk> Przenosny = CzytajPrzenosny; internal static Func<List<Dysk>> Stale = CzytajStale; internal static Func<(int proc, bool prad, int minut)> Prad = CzytajPrad;
+        internal static Func<uint> Litery = GetLogicalDrives; internal static Func<IntPtr, bool> Wisi = IsHungAppWindow;
+        // ile procesora zużył dotąd program tego okna, w sekundach; null = Windows nie mówi (gra z ochroną, program administratora)
+        internal static Func<IntPtr, double?> CzasPracy = h => { try { using (var p = Process.GetProcessById(Win.Pid(h))) return p.TotalProcessorTime.TotalSeconds; } catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { return null; } };
+        internal static Func<string, Dysk> Przenosny = CzytajPrzenosny; internal static Func<List<Dysk>> Stale = CzytajStale; internal static Func<(int proc, bool prad, int minut)> Prad = CzytajPrad;
         static (int, bool, int) CzytajPrad() => GetSystemPowerStatus(out var z) && (z.Bateria & 128) == 0 && z.Bateria != 255 && z.Procent <= 100 ? (z.Procent, z.Siec == 1, z.Zycie > 0 ? z.Zycie / 60 : -1) : (-1, true, -1);
         static Dysk Czytaj(DriveInfo d) { try { return d.IsReady ? new Dysk { L = d.Name.Substring(0, 2), Nazwa = d.VolumeLabel ?? "", Wolne = d.AvailableFreeSpace, Razem = d.TotalSize } : null; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; } }
         // pendrive, karta albo dysk na USB; zwykłe dyski, sieciowe i RAM-dysk się nie liczą
@@ -47,7 +50,7 @@ namespace VelivoOrbit
             if (!U.Ostrzezenia || ostrzega != null) return; liteyByly = Komputerowe.Litery(); ThreadPool.QueueUserWorkItem(_ => { var l = LiteryZ(liteyByly).Where(x => { try { return Komputerowe.Przenosny(x) != null; } catch (Exception ex) { Dziennik.Blad(ex, "dyski"); return false; } }).ToList(); Dispatcher.BeginInvoke(new Action(() => { foreach (var x in l) usb[x] = x; })); });
             ostrzega = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) }; ostrzega.Tick += Dziennik.Pewnie(Ostrzegaj); ostrzega.Start(); PilnujPobranych(); DzienKosmosu.Swieze = z => Dispatcher.BeginInvoke(new Action(() => NoweZdjecieDnia(z.T[0])));
         }
-        internal void KoniecOstrzezen() { ostrzega?.Stop(); ostrzega = null; pobrane?.Dispose(); pobrane = null; foreach (var k in trwaO.ToList()) Minelo(k); wisi.Clear(); bezSieciOd = null; bezSieciPodane = false; }
+        internal void KoniecOstrzezen() { ostrzega?.Stop(); ostrzega = null; pobrane?.Dispose(); pobrane = null; foreach (var k in trwaO.ToList()) Minelo(k); wisi.Clear(); pracowalo.Clear(); bezSieciOd = null; bezSieciPodane = false; }
         static IEnumerable<string> LiteryZ(uint m) => Enumerable.Range(0, 26).Where(i => (m >> i & 1) != 0).Select(i => (char)('A' + i) + ":");
         // klucz: to samo ostrzeżenie nie powtarza się, dopóki trwa
         internal void Ostrzez(string klucz, Meldunki r, string znak, uint barwa, string tytul, string opis, string guzik = null, Action a = null)
@@ -84,10 +87,13 @@ namespace VelivoOrbit
             if (JestSiec()) { if (bezSieciPodane) { int m = Math.Max(1, (int)Math.Round((DateTime.Now - bezSieciOd.Value).TotalMinutes)); Minelo("internet"); Ostrzez(null, Meldunki.Gotowe, ZPtaszek, Ziel, Tr("Internet wrócił"), Tr("Nie było go: ") + (m < 60 ? m + " min" : m / 60 + Tr(" godz. ") + m % 60 + " min")); } bezSieciOd = null; bezSieciPodane = false; return; }
             if (bezSieciOd == null) bezSieciOd = DateTime.Now; if (bezSieciPodane || (DateTime.Now - bezSieciOd.Value).TotalSeconds < SekundBezSieci) return; bezSieciPodane = true; Ostrzez("internet", Meldunki.Blad, ZBezSieci, CzerO, Tr("Nie ma internetu"), Tr("Od ") + bezSieciOd.Value.ToString("HH:mm"), "Sprawdź", () => OtworzTemat("Internet i sieć"));
         }
+        // gra i program, który właśnie coś wczytuje, też nie odpowiadają Windows, a działają (właściciel 2026-12-28: „ale ona działała”): takie dostają 2 minuty, reszta pół
+        readonly Dictionary<IntPtr, double?> pracowalo = new Dictionary<IntPtr, double?>();
+        bool Wczytuje(IntPtr h, string prog) { pracowalo.TryGetValue(h, out var byl); var t = pracowalo[h] = Komputerowe.CzasPracy(h); return Gramy(RzeczProgramu(prog)) || t == null || byl != null && t - byl > 0.3; }
         void Wiszace()
         {
-            var okna = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).Where(x => !x.prog.EndsWith("\\explorer.exe", StringComparison.OrdinalIgnoreCase)).ToList(); foreach (var h in wisi.Keys.ToList()) if (!Win.Istnieje(h) || !Komputerowe.Wisi(h)) { wisi.Remove(h); Minelo("wisi:" + h); }
-            foreach (var (h, prog) in okna) if (Komputerowe.Wisi(h)) { wisi.TryGetValue(h, out int n); wisi[h] = ++n; if (n != 3) continue; var na = RzeczProgramu(prog) is Rzecz r ? Krotka(r.Nazwa) : Path.GetFileNameWithoutExtension(prog); Ostrzez("wisi:" + h, Meldunki.Blad, ZWisi, CzerO, na + Tr(" nie odpowiada"), Tr("Poczekaj albo go zamknij"), "Zamknij", () => Pytanie(Tr("Zamknąć mimo to? Niezapisane rzeczy w tym programie przepadną."), Tr("Zamknij program"), () => Dobij(h, na))); }
+            var okna = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).Where(x => !x.prog.EndsWith("\\explorer.exe", StringComparison.OrdinalIgnoreCase)).ToList(); foreach (var h in wisi.Keys.ToList()) if (!Win.Istnieje(h) || !Komputerowe.Wisi(h)) { wisi.Remove(h); pracowalo.Remove(h); Minelo("wisi:" + h); }
+            foreach (var (h, prog) in okna) if (Komputerowe.Wisi(h)) { wisi.TryGetValue(h, out int n); wisi[h] = ++n; bool wczytuje = Wczytuje(h, prog); if (n < (wczytuje ? 12 : 3) || trwaO.Contains("wisi:" + h)) continue; var na = RzeczProgramu(prog) is Rzecz r ? Krotka(r.Nazwa) : Path.GetFileNameWithoutExtension(prog); Ostrzez("wisi:" + h, Meldunki.Blad, ZWisi, CzerO, na + Tr(" nie odpowiada"), Tr("Poczekaj albo go zamknij"), "Zamknij", () => Pytanie(Tr("Zamknąć mimo to? Niezapisane rzeczy w tym programie przepadną."), Tr("Zamknij program"), () => Dobij(h, na))); }
         }
         void Dobij(IntPtr h, string nazwa)
         {

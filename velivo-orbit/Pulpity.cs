@@ -23,7 +23,8 @@ namespace VelivoOrbit
         internal Pulpity(Uklad u) { this.u = u; }
         internal int Ile => Math.Max(1, u.Pulpity.Count);
         internal string Nazwa(int i) => i < u.Pulpity.Count ? u.Pulpity[i] : Tr("Pulpit ") + (i + 1);
-        internal void Przejdz(int i) => Teraz = Math.Max(0, Math.Min(Ile - 1, i));
+        internal int Poprzedni { get; private set; } = -1;   // na którym był przedtem
+        internal void Przejdz(int i) { i = Math.Max(0, Math.Min(Ile - 1, i)); if (i != Teraz) Poprzedni = Teraz; Teraz = i; }
         // nowe okna należą do pulpitu, na którym się otworzyły; zamknięte wypadają (Windows używa uchwytów ponownie)
         internal List<IntPtr> Uaktualnij(IEnumerable<IntPtr> otwarte) { var o = new HashSet<IntPtr>(otwarte); foreach (var h in gdzie.Keys.Where(h => !o.Contains(h)).ToList()) gdzie.Remove(h); var nowe = o.Where(h => !gdzie.ContainsKey(h)).ToList(); foreach (var h in nowe) gdzie[h] = Teraz; return nowe; }
         internal int Gdzie(IntPtr h) => gdzie.TryGetValue(h, out var i) ? i : Teraz;
@@ -32,7 +33,7 @@ namespace VelivoOrbit
         // pierwszy nowy nadaje też nazwę temu, który był od zawsze
         internal int Nowy(string nazwa) { if (u.Pulpity.Count == 0) u.Pulpity.Add(Nazwa(0)); u.Pulpity.Add(nazwa); return u.Pulpity.Count - 1; }
         // programy z usuniętego pulpitu przechodzą na sąsiedni
-        internal void Usun(int i) { if (Ile < 2) return; int n = Math.Max(0, i - 1); u.Pulpity.RemoveAt(i); int Po(int x) => x == i ? n : x > i ? x - 1 : x; foreach (var h in gdzie.Keys.ToList()) gdzie[h] = Po(gdzie[h]); Teraz = Po(Teraz); if (u.Pulpity.Count == 1) u.Pulpity.Clear(); }
+        internal void Usun(int i) { if (Ile < 2) return; Poprzedni = -1; int n = Math.Max(0, i - 1); u.Pulpity.RemoveAt(i); int Po(int x) => x == i ? n : x > i ? x - 1 : x; foreach (var h in gdzie.Keys.ToList()) gdzie[h] = Po(gdzie[h]); Teraz = Po(Teraz); if (u.Pulpity.Count == 1) u.Pulpity.Clear(); }
     }
 
     // 🖼 obraz okna programu do kuli w podglądzie; tylko w pamięci i tylko, gdy podgląd jest otwarty
@@ -67,10 +68,10 @@ namespace VelivoOrbit
         Pulpity pulpity; internal Pulpity Pulpit => pulpity ?? (pulpity = new Pulpity(U));
         const string ZnakOkien = "M3,5 H14 V13 H3 Z M10,13 V19 H21 V9.5 H14";
         static bool ToPulpit(string m) => m != null && m.StartsWith("p:", StringComparison.Ordinal);
-        internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => Pulpit.Tutaj(x.h) && !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
+        internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => (Pulpit.Tutaj(x.h) || Strona(x.h) >= 0) && !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
 
         // „Otwarte: 3” na listwie; przy kilku pulpitach nazwa tego, na którym jesteś
-        internal string NapisOtwarte(int ile) => (Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
+        internal string NapisOtwarte(int ile) => (ObaTeraz ? Tr("Oba") : Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
         internal void Otwarte() { Ukladaj(false); if (w.T == Typ.Otwarte) { Rysuj(null, true); return; } Wejdz(new Widok { T = Typ.Otwarte, Tytul = Tr("Otwarte programy") }, null); }
 
         // ---------- podgląd ----------
@@ -126,7 +127,7 @@ namespace VelivoOrbit
         void MenuPulpitu(int i, Point p)
         {
             var l = new List<(string, Action)>(); if (i != Pulpit.Teraz) l.Add((Tr("Przejdź"), () => { Pulpit.Przejdz(i); Rysuj(null, true); dolny.Odswiez(); })); l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa pulpitu"), Pulpit.Nazwa(i), n => { U.Pulpity[i] = n; Zapisz(); Rysuj(null, false); dolny.Odswiez(); })));
-            l.Add((Tr("Usuń pulpit"), () => Pytanie(Tr("Usunąć pulpit ") + Pulpit.Nazwa(i) + Tr("? Programy zostają otwarte, przejdą na sąsiedni."), Tr("Usuń pulpit"), () => { Pulpit.Usun(i); Zapisz(); Rysuj(null, false); dolny.Odswiez(); }))); Krag(p, Pulpit.Nazwa(i), l);
+            l.Add((Tr("Usuń pulpit"), () => Pytanie(Tr("Usunąć pulpit ") + Pulpit.Nazwa(i) + Tr("? Programy zostają otwarte, przejdą na sąsiedni."), Tr("Usuń pulpit"), () => { przestrzen?.KoniecOba(); Pulpit.Usun(i); Zapisz(); Rysuj(null, false); dolny.Odswiez(); }))); Krag(p, Pulpit.Nazwa(i), l);
         }
         // małe koła przy programie pod myszą: zamknij i na inny pulpit - to samo, co w menu prawego przycisku
         readonly List<Kolo> przyOknie = new List<Kolo>();
@@ -138,6 +139,35 @@ namespace VelivoOrbit
         }
         void SchowajPrzyOknie(Kolo zostaw) { if (zostaw != null && przyOknie.Count > 0 && przyOknie.Any(m => m.IsMouseOver)) return; foreach (var m in przyOknie) pole.Children.Remove(m); przyOknie.Clear(); }
 
+        // ---------- pod ręką: przenoszenie z oprawy i przełączanie w Sterach (właściciel 2026-12-28: „to jest schowane”) ----------
+        // przy dwóch monitorach drugim pulpitem jest drugi ekran, więc przyciski są tylko wtedy, gdy ktoś i tak ma kilka pulpitów
+        internal bool PulpityNaWierzchu => Pulpit.Ile > 1 || !DwaEkrany;
+        internal const string ZnakPulpitu = "M3,5 H21 V17 H3 Z M9,20 H15";
+        internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, bool iTen, Action<int> a, bool oba = false) => Enumerable.Range(0, Pulpit.Ile).Where(i => iTen || i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), i == Pulpit.Teraz ? Tr("Jesteś tutaj") : opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(oba && Pulpit.Ile > 1 ? new[] { (Tr("Oba naraz"), Tr("Dwa pulpity obok siebie"), ZnakOba, (Action)ObaPulpity) } : new (string, string, string, Action)[0]).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
+        int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
+        internal void NaDrugiPulpit(IntPtr h) => OknoNaPulpit(h, Pulpit.Ile < 2 ? KolejnyPulpit() : 1 - Pulpit.Gdzie(h));
+        internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Win.Tytul(h) + Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
+        internal void PrzejdzNaPulpit(int i)
+        {
+            if (i == Pulpit.Teraz && !ObaTeraz) return; przestrzen?.KoniecOba(); Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); if (w.T != Typ.Otwarte || przestrzen?.Biezacy != IntPtr.Zero) ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Pulpit.Nazwa(i) + (OtwarteTutaj().Count == 0 ? ": " + Tr("Nic tu nie jest otwarte") : ""));
+        }
+        // ---------- dwa pulpity naraz: „Oba naraz” (makieta zatwierdzona 2026-12-28) ----------
+        internal const string ZnakOba = "M2.5,6 H11 V17 H2.5 Z M13,6 H21.5 V17 H13 Z M5,20 H9 M15,20 H19"; int obaL, obaP = 1;
+        internal bool ObaTeraz => przestrzen?.Oba == true;
+        int Strona(IntPtr h) { if (!ObaTeraz) return -1; int g = Pulpit.Gdzie(h); return g == obaL ? 0 : g == obaP ? 1 : -1; }
+        internal int PulpitStrony(int s) => s == 0 ? obaL : obaP;
+        // od okna używanego ostatnio
+        List<IntPtr> OknaStrony(int s) { var l = new HashSet<IntPtr>(OtwarteTutaj().Where(x => Strona(x.h) == s).Select(x => x.h)); return Win.Otwarte().Where(l.Contains).ToList(); }
+        internal void ObaPulpity()
+        {
+            if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.OknaStrony = OknaStrony; Dzwiek.Graj("odlozenie");
+            var bylo = przestrzen.Biezacy; przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { przestrzen.KoniecOba(); Powiedz(Tr("Na obu pulpitach nic nie jest otwarte")); return; }
+            PokazProgram(l.Contains(bylo) ? bylo : l[0]); Pulpit.Przejdz(a); PoZmianiePulpitu(); listwa?.Opraw();
+        }
+        // nazwa pulpitu nad jego połową: tu będzie to, co się teraz otworzy
+        internal void PracujNaStronie(int s) { int i = PulpitStrony(s); var l = przestrzen.WidoczneStrony(s); Dzwiek.Graj("miejsce", i); if (l.Count > 0) IdzDo(l[0]); Pulpit.Przejdz(i); dolny.Odswiez(); listwa?.OdswiezPasek(); listwa?.Opraw(); }
+        void PoZmianiePulpitu() { if (w.T == Typ.Otwarte) { w.Obrot = 0; Rysuj(null, false); } dolny.Odswiez(); }
+
         // ---------- pulpit idzie za programem ----------
         IntPtr poprzednie;
         // gdy po zamknięciu programu Windows sam wyciągnie okno z innego pulpitu, zostajemy tu, gdzie był użytkownik
@@ -145,9 +175,10 @@ namespace VelivoOrbit
         {
             if (h == IntPtr.Zero) { poprzednie = h; return; } var byl = poprzednie; poprzednie = h; OtwarteTutaj();
             if (przestrzen.WParze(h)) { var drugi = przestrzen.Widoczne.First(x => x != h); if (byl == IntPtr.Zero || byl == drugi) Pulpit.Przenies(h, Pulpit.Gdzie(drugi)); }   // ustawione obok siebie są razem
+            if (ObaTeraz && Strona(h) >= 0) { if (h != byl) Pulpit.Przejdz(Pulpit.Gdzie(h)); return; }
             if (Pulpit.Tutaj(h)) return; if (byl != IntPtr.Zero && byl != h && !Win.Widoczne(byl)) { poprzednie = IntPtr.Zero; Dispatcher.BeginInvoke(new Action(ZostanTutaj)); return; }
             Pulpit.Przejdz(Pulpit.Gdzie(h));
         }
-        void ZostanTutaj() { if (przestrzen == null) return; var tu = new HashSet<IntPtr>(OtwarteTutaj().Select(x => x.h)); var h = Win.Otwarte().FirstOrDefault(tu.Contains); if (h == IntPtr.Zero) DoKregow(); else { Win.Pokaz(h); przestrzen.Pokaz(h); } }
+        void ZostanTutaj() { if (przestrzen == null) return; var tu = new HashSet<IntPtr>(OtwarteTutaj().Select(x => x.h)); var h = Win.Otwarte().FirstOrDefault(x => tu.Contains(x) && !Win.Zwiniete(x)); if (h == IntPtr.Zero) DoKregow(); else { Win.Pokaz(h); przestrzen.Pokaz(h); } }
     }
 }

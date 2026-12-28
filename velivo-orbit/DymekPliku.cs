@@ -79,7 +79,7 @@ namespace VelivoOrbit
         internal static bool WSieci(string p) => Maszyna(Polaczenie(p)).host != null;
         // na jakim komputerze leży dysk sieciowy (właściciel 2026-12-27: „brakuje na jakiej maszynie, może być ich więcej w sieci”). Windows ma to zapisane u siebie, więc widać też przy wyłączonym komputerze
         [DllImport("mpr.dll", CharSet = CharSet.Unicode)] static extern int WNetGetConnection(string litera, System.Text.StringBuilder s, ref int ile);
-        static string Polaczenie(string p) { if (p.StartsWith(@"\\", StringComparison.Ordinal)) return p; var s = new System.Text.StringBuilder(1024); int n = s.Capacity; int w = WNetGetConnection(p.Substring(0, 2), s, ref n); return w == 0 || w == 1201 ? s.ToString() : null; }   // 1201 = zapamiętany, teraz niepołączony
+        internal static string Polaczenie(string p) { if (p.StartsWith(@"\\", StringComparison.Ordinal)) return p; var s = new System.Text.StringBuilder(1024); int n = s.Capacity; int w = WNetGetConnection(p.Substring(0, 2), s, ref n); return w == 0 || w == 1201 ? s.ToString() : null; }   // 1201 = zapamiętany, teraz niepołączony
         internal static (string host, string udzial) Maszyna(string sciezka)
         {
             if (sciezka == null || !sciezka.StartsWith(@"\\", StringComparison.Ordinal)) return (null, ""); var c = sciezka.Substring(2).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries); if (c.Length == 0 || c[0] == "?" || c[0] == ".") return (null, ""); int m = c[0].IndexOf('@'); return (m > 0 ? c[0].Substring(0, m) : c[0], string.Join("\\", c, 1, c.Length - 1));

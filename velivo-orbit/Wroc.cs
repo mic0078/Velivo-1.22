@@ -27,7 +27,7 @@ namespace VelivoOrbit
             var t = TerazKrok(); if (cofamKlucz != null) { if (t?.Klucz != cofamKlucz && unchecked(Environment.TickCount - cofamDo) < 0) return; bool doszlo = t?.Klucz == cofamKlucz; cofamKlucz = null; if (doszlo) { OdswiezKroki(); return; } }
             if (t != null && (krok < 0 || kroki[krok].Klucz != t.Klucz)) { kroki.RemoveRange(krok + 1, kroki.Count - krok - 1); kroki.Add(t); if (kroki.Count > KrokowNaj) kroki.RemoveAt(0); krok = kroki.Count - 1; } else if (t?.W != null) { kroki[krok].W = t.W; kroki[krok].Droga = t.Droga; } OdswiezKroki();
         }
-        void OdswiezKroki() { dolny?.Kroki(); listwa?.Kroki(); }
+        void OdswiezKroki() { dolny?.Kroki(); listwa?.Kroki(); StrzalkiWidoku(); }
         bool Jest(Krok k) { if (k.H != IntPtr.Zero) return Win.Istnieje(k.H) && Win.Program(k.H) == k.Prog; if (k.W.T == Typ.Biblioteka) return Biblioteki.Znajdz(k.W.Id) != null; if (k.W.T != Typ.Miejsce) return true; var m = k.W.Id; return m == "programy" || U.Kregi(Wszystko).Contains(m) || U.KolejKolek.Contains(m) || U.Ukryte.Contains(m); }
         // -1 = nie ma dokąd; zamknięte programy i usunięte miejsca przeskakujemy, tak samo sąsiednie kroki do tego, co już widać
         int NrKroku(int o)
@@ -49,8 +49,11 @@ namespace VelivoOrbit
         // nazwa i ikona tego, dokąd prowadzi przycisk; null = nie ma dokąd
         internal (string nazwa, ImageSource ikona)? CelKroku(int o)
         {
-            int i = NrKroku(o); if (i < 0) return null; var k = kroki[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); var v = k.W;
-            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : "u-panel";
+            int i = NrKroku(o); if (i < 0) return null; var k = kroki[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); return NazwaWidoku(k.W);
+        }
+        (string nazwa, ImageSource ikona) NazwaWidoku(Widok v)
+        {
+            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : v.T == Typ.Reka ? "joystick" : v.T == Typ.Dodaj ? "o-dodaj" : "u-panel";
             return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("Daleka galaktyka") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
         }
 

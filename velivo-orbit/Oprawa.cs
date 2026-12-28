@@ -53,9 +53,8 @@ namespace VelivoOrbit
         bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
         internal void Schowaj() { podTym = IntPtr.Zero; if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
 
-        // strzałki mówią, dokąd prowadzą; gdy nie ma dokąd, są przygaszone
         readonly List<(Kolo wroc, Kolo dalej)> strzalki = new List<(Kolo, Kolo)>();
-        internal void Kroki() { foreach (var (ws, da) in strzalki) foreach (var (k, kr) in new[] { (ws, -1), (da, 1) }) { k.ToolTip = Listwa.Dymek(o.OpisKroku(kr)); ((UIElement)k.Content).Opacity = o.CelKroku(kr) == null ? 0.4 : 1; } }
+        internal void Kroki() { foreach (var (ws, da) in strzalki) o.UstawStrzalki(ws, da); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {
@@ -85,7 +84,7 @@ namespace VelivoOrbit
                 }
                 Kolo G(string opis, UIElement znak, Action a) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Content = znak, ToolTip = Listwa.Dymek(opis) }; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (q, e) => a(); return k; }
                 Kolo Z(string opis, string znak, double ile, Action a) { var k = G(opis, null, a); k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), opis, d * ile); return k; }
-                Prawy(G(Tr("Zamknij"), new Path { Data = Geometry.Parse("M0,0 L9,9 M9,0 L0,9"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }, () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
+                Prawy(G(Tr("Zamknij"), Okno.Krzyzyk(), () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
                 if (!x.Stala && !P.WOba(uch)) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // drugi ekran: z napisem, gdy jest na niego miejsce
                 if (o.DwaEkrany && !x.Przypiete && P.Ustawialne(uch) && r.Width >= 420)
@@ -104,8 +103,8 @@ namespace VelivoOrbit
                 if (o.PulpityNaWierzchu && !P.WParze(uch) && r.Width >= 620) Prawy(PrzyciskPulpitu(uch, Z));
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl);
-                // przed błyskawicą te same strzałki co w Sterach (właściciel 2026-12-28); na węższym oknie miejsce należy do tytułu
-                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); } Napis1();
+                // przed błyskawicą Kosmos i te same strzałki co w Sterach (właściciel 2026-12-28); na węższym oknie miejsce należy do tytułu
+                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); Prawy(Okno.PrzyciskKosmosu(d, o.DoKregow)); } Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
                 bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }

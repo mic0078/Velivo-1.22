@@ -93,7 +93,7 @@ namespace VelivoOrbit
             bool wcisnieta = false; szybki.PreviewMouseLeftButtonDown += (s, e) => { wcisnieta = true; blyskOd = e.GetPosition(szybki); };
             szybki.PreviewMouseMove += (s, e) =>
             {
-                if (!wcisnieta) return; if (e.LeftButton != MouseButtonState.Pressed) { wcisnieta = false; KoniecPrzeciagania(); return; } var g = (Grid)szybki.Parent; if (!blyskRusza) { if ((e.GetPosition(szybki) - blyskOd).Length < 6) return; blyskRusza = true; ZwinSzybkie(); szybki.CaptureMouse(); }
+                if (!wcisnieta) return; if (e.LeftButton != MouseButtonState.Pressed) { wcisnieta = false; KoniecPrzeciagania(); return; } var g = (Grid)szybki.Parent; if (!blyskRusza) { if (!GoraGlowna) return; if ((e.GetPosition(szybki) - blyskOd).Length < 6) return; blyskRusza = true; ZwinSzybkie(); szybki.CaptureMouse(); }
                 var p = e.GetPosition(g); double x = p.X - blyskOd.X, y = p.Y - blyskOd.Y, sr = g.ActualWidth / 2 - SzybkiD / 2; var z = ZwykleMiejsceB(g); if (Math.Abs(x - sr) < 10) x = sr; if ((new Point(x, y) - z).Length < 22) { x = z.X; y = z.Y; } blyskTeraz = WOknie(g, new Point(x, y)); szybki.Margin = new Thickness(blyskTeraz.Value.X, blyskTeraz.Value.Y, 0, 0); e.Handled = true;
             };
             szybki.PreviewMouseLeftButtonUp += (s, e) => { wcisnieta = false; if (!blyskRusza) return; e.Handled = true; KoniecPrzeciagania(); }; szybki.LostMouseCapture += (s, e) => KoniecPrzeciagania();
@@ -160,8 +160,8 @@ namespace VelivoOrbit
 
         void RysujSzybka()
         {
-            if (szybki == null || blyskRusza) return; var g = (Grid)szybki.Parent; var m = U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
-            szybki.Margin = new Thickness(m.X, m.Y, 0, 0); double wolne = Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); stanOslona.MaxWidth = Math.Max(0, wolne - UlozPrzyciskiKosmosu(wolne)); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
+            if (szybki == null || blyskRusza) return; var g = (Grid)szybki.Parent; var m = !GoraGlowna ? MiejsceBlysku(g) : U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
+            szybki.Margin = new Thickness(m.X, m.Y, 0, 0); double wolne = !GoraGlowna ? Math.Max(0, (tytulW.IsVisible ? (g.ActualWidth - tytulW.ActualWidth) / 2 : widokP.TranslatePoint(new Point(0, 0), g).X) - 50) : Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); stanOslona.MaxWidth = Math.Max(0, wolne - UlozPrzyciskiKosmosu(wolne)); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
         }
         static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)
         {

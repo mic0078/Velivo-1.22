@@ -873,6 +873,7 @@ namespace Velivo
             { "Usunąć planetę ", "Delete the planet " },
             { "Usuń planetę", "Delete planet" },
             { "W Programach i tak są wszystkie. Wybierz inną planetę.", "Programs already has them all. Pick another planet." },
+            { "Wraca na początek", "Goes back to the start" },
             { "Wraca na początek. Nic się nie zamyka", "Goes back to the start. Nothing closes" },
             { "Zdejmij ze środka", "Take off the centre" },
             { "Żadna planeta nie jest ukryta. Żeby ukryć: prawy przycisk na planecie i „Ukryj”", "No planet is hidden. To hide one: right-click a planet and choose “Hide”" },

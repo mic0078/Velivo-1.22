@@ -25,7 +25,7 @@ namespace VelivoOrbit
             void Jaka(Action<int, bool> a) => Sterowanie.JakaGlosnosc((v, c) => Dispatcher.BeginInvoke(new Action(() => a(v, c)))); var kg = kosGlos; Jaka((v, c) => StanGlosu(c)); kosGlos.MouseEnter += (s, e) => Jaka((v, c) => StanGlosu(c)); Oprawa.PoNajechaniu(kosGlos, () => kosPrzy != kg, () => Jaka((v, c) => { if (kg.IsMouseOver && kosPrzy != kg && v >= 0) PokazGlosnosc(v, c); }));
             kosGlos.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (kosPokretlo != null) { kosPokretlo.Ustaw(kosPokretlo.Wartosc + o1, true); return; } Sterowanie.GlosnoscO(o1, v => Dispatcher.BeginInvoke(new Action(() => { StanGlosu(false); PokazGlosnosc(v, false); }))); };
             kosFoto = Nagrywa ? K(Tr("Zakończ nagrywanie"), "", ZnakStop, 0xFFFF6B6B, PrzelaczNagrywanie) : K(Tr("Zdjęcie albo nagranie"), "", Oprawa.ZnakFoto, 0xFF5FE3C0, OtworzAparat); if (Nagrywa) { kosFoto.BorderBrush = Kolo.B(0xFFFF6B6B); kosFoto.Tag = 2.5; }
-            kosNarz = K(Tr("Narzędzia pokładowe i ulubione"), "", Oprawa.Skrzynka, 0xFFFFD36B, OtworzSkrzynke); UlozPrzyciskiKosmosu();
+            kosNarz = K(Tr("Narzędzia pokładowe i ulubione"), "", Oprawa.Skrzynka, 0xFFFFD36B, OtworzSkrzynke); UlozPrzyciskiKosmosu(); if (widokP.Children.Count > 0) { PrzyciskiWidoku(); goraBylo = null; }
         }
         // ile się mieści między lewym brzegiem a błyskawicą lub prawymi przyciskami; zwraca zajętą szerokość
         double UlozPrzyciskiKosmosu(double wolne = double.PositiveInfinity)

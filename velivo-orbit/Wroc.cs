@@ -24,7 +24,7 @@ namespace VelivoOrbit
         // wołane po każdej zmianie programu i widoku
         void ZanotujKrok()
         {
-            var t = TerazKrok(); if (cofamKlucz != null) { if (t?.Klucz != cofamKlucz && unchecked(Environment.TickCount - cofamDo) < 0) return; bool doszlo = t?.Klucz == cofamKlucz; cofamKlucz = null; if (doszlo) { OdswiezKroki(); return; } }
+            if (rysujeDrugi) return; var t = TerazKrok(); if (cofamKlucz != null) { if (t?.Klucz != cofamKlucz && unchecked(Environment.TickCount - cofamDo) < 0) return; bool doszlo = t?.Klucz == cofamKlucz; cofamKlucz = null; if (doszlo) { OdswiezKroki(); return; } }
             if (t != null && (krok < 0 || kroki[krok].Klucz != t.Klucz)) { kroki.RemoveRange(krok + 1, kroki.Count - krok - 1); kroki.Add(t); if (kroki.Count > KrokowNaj) kroki.RemoveAt(0); krok = kroki.Count - 1; } else if (t?.W != null) { kroki[krok].W = t.W; kroki[krok].Droga = t.Droga; } OdswiezKroki();
         }
         void OdswiezKroki() { dolny?.Kroki(); listwa?.Kroki(); StrzalkiWidoku(); }

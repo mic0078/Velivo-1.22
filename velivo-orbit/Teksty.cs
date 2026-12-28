@@ -1124,7 +1124,6 @@ namespace Velivo
             { "Oba", "Both" },
             { "Oba naraz", "Both at once" },
             { "Dwa pulpity obok siebie", "Two desktops side by side" },
-            { "Na obu pulpitach nic nie jest otwarte", "Nothing is open on either desktop" },
             { "tutaj pracujesz", "you work here" },
             { "Tutaj otworzy się to, co teraz uruchomisz", "What you start now will open here" },
             { "Kliknij, żeby tu pracować", "Click to work here" },

@@ -97,7 +97,7 @@ namespace VelivoOrbit
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
         readonly HashSet<IntPtr> naZywo = new HashSet<IntPtr>(), odlozone = new HashSet<IntPtr>(); bool szukaFilmu;   // odłożone przyciskiem zostają satelitą także po zatrzymaniu filmu
          readonly Dictionary<IntPtr, WriteableBitmap> zyweObrazy = new Dictionary<IntPtr, WriteableBitmap>();
-        volatile (IntPtr h, int bok)[] zyweTeraz = new (IntPtr, int)[0]; Thread zywe; readonly AutoResetEvent zyweStart = new AutoResetEvent(false); bool odsloniete; int wycinek;
+        volatile (IntPtr h, int bok)[] zyweTeraz = new (IntPtr, int)[0]; Thread zywe; readonly AutoResetEvent zyweStart = new AutoResetEvent(false); bool odsloniete; 
 
         // część punktów, które się zmieniły między dwoma obrazami
         internal static double Zmiana(int[] a, int[] b) { if (a == null || b == null || a.Length != b.Length) return 0; int n = 0, z = 0; for (int i = 0; i < a.Length; i += 5) { n++; int x = a[i], y = b[i]; if (Math.Abs((x & 255) - (y & 255)) + Math.Abs((x >> 8 & 255) - (y >> 8 & 255)) + Math.Abs((x >> 16 & 255) - (y >> 16 & 255)) > 24) z++; } return n == 0 ? 0 : (double)z / n; }
@@ -160,9 +160,17 @@ namespace VelivoOrbit
         // przeglądarki przestają rysować okno zasłonięte w całości; okno z wyciętym jednym punktem w rogu niczego dla nich nie zasłania
         void Odslon(bool tak)
         {
-            if (!tak && (!odsloniete || rogi.Count > 0 && !zamyka)) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; if (!tak) { wycinek = 0; SetWindowRgn(h, IntPtr.Zero, true); return; }
-            if (!GetWindowRect(h, out var r) || r.W < 2 || r.H < 2 || wycinek == r.W * 100000 + r.H) return; wycinek = r.W * 100000 + r.H; var a = CreateRectRgn(0, 0, r.W, r.H); var b = CreateRectRgn(0, r.H - 1, 1, r.H); CombineRgn(a, a, b, 4); DeleteObject(b); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a);   // po udanym ustawieniu wycinek należy do Windows
+            if (!tak && (!odsloniete || rogi.Count > 0 && !zamyka)) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; UstawObszar();
         }
+        // kształt okna Orbita: bez jednego punktu w rogu, gdy widać żywe okna, i z otworami na programy z drugiego pulpitu, gdy Kosmos zajmuje tylko połowę ekranu
+        List<Przestrzen.Prostokat> otwory = new List<Przestrzen.Prostokat>(); string obszar = "";
+        void UstawObszar()
+        {
+            var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || !GetWindowRect(h, out var r) || r.W < 2 || r.H < 2) return; var nowy = !odsloniete && otwory.Count == 0 ? "" : odsloniete + "," + r.L + "," + r.T + "," + r.W + "," + r.H + string.Concat(otwory.Select(q => ";" + q.L + "," + q.T + "," + q.R + "," + q.B)); if (nowy == obszar) return; obszar = nowy; if (nowy == "") { SetWindowRgn(h, IntPtr.Zero, true); Odmaluj(h); return; }
+            var a = CreateRectRgn(0, 0, r.W, r.H); void Bez(IntPtr b) { CombineRgn(a, a, b, 4); DeleteObject(b); } if (odsloniete) Bez(CreateRectRgn(0, r.H - 1, 1, r.H)); foreach (var q in otwory) Bez(CreateRoundRectRgn(q.L - r.L, q.T - r.T, q.R - r.L + 1, q.B - r.T + 1, 18, 18)); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a); Odmaluj(h);   // po udanym ustawieniu wycinek należy do Windows
+        }
+        // miejsce po otworze trzeba narysować od nowa, inaczej zostaje w nim to, co było pod spodem
+        static void Odmaluj(IntPtr h) => RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x1 | 0x4); [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr obszar, uint co);
         // program wrócił na wierzch, zamknął się albo naprawdę się zminimalizował - to już nie satelita na żywo
         void UaktualnijZywe()
         {

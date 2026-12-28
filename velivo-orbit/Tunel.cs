@@ -44,7 +44,7 @@ namespace VelivoOrbit
         internal static Func<bool> Karta = () => RenderCapability.Tier >> 16 >= 2;
 
         static readonly SolidColorBrush Granat = Barwa(); static SolidColorBrush Barwa() { var b = new SolidColorBrush(Color.FromRgb(3, 4, 18)); b.Freeze(); return b; }
-        static Tunel jedyny; static readonly object _kl = new object(); Dispatcher d; Window okno; ObrazTunelu obraz; Image ikona; TextBlock napis; Ellipse brzeg, obrecz; Grid calosc; IntPtr h; readonly ManualResetEventSlim gotowy = new ManualResetEventSlim();
+        static Tunel jedyny; static readonly object _kl = new object(); Dispatcher d; Window okno; ObrazTunelu obraz; Image ikona; TextBlock napis; Ellipse brzeg; Grid calosc; IntPtr h; readonly ManualResetEventSlim gotowy = new ManualResetEventSlim();
         Czas czas; double start, wyjscieOd; Point skad; Prostokat pole; Action zakryty; volatile bool leci; bool koniec, odRazu, czeka; int rog, rozgrzewka, klatek; BitmapCache gestosc; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew(); double T => zegar.Elapsed.TotalSeconds;
         internal static bool Leci => jedyny?.leci == true;
 
@@ -60,8 +60,7 @@ namespace VelivoOrbit
             obraz = new ObrazTunelu(); var tlo = new Grid { CacheMode = gestosc = new BitmapCache(0.6), Children = { new Rectangle { Fill = ObrazTunelu.Pedzel("rdzen.jpg"), Effect = obraz } } };   // obraz świateł wystarczy liczyć w mniejszej gęstości; ostre zostają ikona i brzeg przejścia
             ikona = new Image { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; RenderOptions.SetBitmapScalingMode(ikona, BitmapScalingMode.HighQuality);
             var p = new RadialGradientBrush(); foreach (var (g, k) in new[] { (0.86, 0x00000000u), (0.94, 0x70706CFFu), (0.985, 0xF0B9C4FFu), (1.0, 0xFFFFFFFFu) }) p.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(k >> 24), (byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); p.Freeze();
-            var sr = new LinearGradientBrush { StartPoint = new Point(0.12, 0), EndPoint = new Point(0.88, 1) }; foreach (var (g, k) in new[] { (0.0, 0xFFDDE6FFu), (0.2, 0xFF8FA0D8u), (0.45, 0xFF2B2F55u), (0.66, 0xFF15172Eu), (0.86, 0xFF6C74A8u), (1.0, 0xFFC6D2F5u) }) sr.GradientStops.Add(new GradientStop(Color.FromRgb((byte)(k >> 16), (byte)(k >> 8), (byte)k), g)); sr.Freeze(); obrecz = new Ellipse { Stroke = sr, StrokeThickness = 9, Visibility = Visibility.Collapsed };
-            brzeg = new Ellipse { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = p }; napis = new TextBlock { FontFamily = Kolo.Czcionka, FontWeight = FontWeights.Bold, FontSize = 20, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 70), Opacity = 0 }; calosc = new Grid { ClipToBounds = true, Children = { tlo, ikona, napis, obrecz, brzeg } };
+            brzeg = new Ellipse { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Fill = p }; napis = new TextBlock { FontFamily = Kolo.Czcionka, FontWeight = FontWeights.Bold, FontSize = 20, Foreground = Brushes.White, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 70), Opacity = 0 }; calosc = new Grid { ClipToBounds = true, Children = { tlo, ikona, napis, brzeg } };
             okno = new Window { Title = "", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Background = Granat, Left = 0, Top = 0, Width = SystemParameters.PrimaryScreenWidth, Height = SystemParameters.PrimaryScreenHeight, Content = calosc };
             okno.PreviewMouseDown += (s, e) => { e.Handled = true; if (czeka) koniec = true; };   // przy długim locie kliknięcie albo Esc odsłania ekran
             h = new WindowInteropHelper(okno).EnsureHandle(); HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = Granat.Color; SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x20 | 0x80 | 0x08000000);   // mysz i klawiatura przechodzą do okna pod spodem
@@ -85,7 +84,7 @@ namespace VelivoOrbit
 
         void Zacznij(Czas c, Prostokat p, Point? s, ImageSource i, Action z, string nazwa)
         {
-            Zakryj(); czas = c; pole = p; obrecz.Visibility = rog > 0 ? Visibility.Visible : Visibility.Collapsed; odRazu = s == null; skad = s is Point q && q.X >= p.L && q.X < p.R && q.Y >= p.T && q.Y < p.B ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; czeka = nazwa != null; int st = GetWindowLong(h, -20); SetWindowLong(h, -20, czeka ? st & ~0x20 : st | 0x20); napis.Opacity = 0; napis.Text = czeka ? Velivo.Jezyk.Tr("Otwieram: ") + nazwa + "\n" + Velivo.Jezyk.Tr("Kliknij albo naciśnij Esc, żeby zobaczyć ekran") : ""; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+            Zakryj(); czas = c; pole = p; odRazu = s == null; skad = s is Point q && q.X >= p.L && q.X < p.R && q.Y >= p.T && q.Y < p.B ? new Point(q.X - p.L, q.Y - p.T) : new Point(p.W / 2.0, p.H / 2.0); zakryty = z; ikona.Source = i; ikona.Opacity = 0; czeka = nazwa != null; int st = GetWindowLong(h, -20); SetWindowLong(h, -20, czeka ? st & ~0x20 : st | 0x20); napis.Opacity = 0; napis.Text = czeka ? Velivo.Jezyk.Tr("Otwieram: ") + nazwa + "\n" + Velivo.Jezyk.Tr("Kliknij albo naciśnij Esc, żeby zobaczyć ekran") : ""; koniec = odRazu; wyjscieOd = -1; start = T; klatek = 0; rozgrzewka = odRazu ? 0 : 2; if (!odRazu) SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
             SetWindowPos(h, new IntPtr(-1), p.L, p.T, p.W, p.H, 0x10 | 0x200); if (!leci) { leci = true; CompositionTarget.Rendering += Klatka; } Rysuj();
         }
         void Klatka(object s, EventArgs e) { try { Rysuj(); } catch (Exception ex) { Padl(ex); } }
@@ -114,8 +113,8 @@ namespace VelivoOrbit
             if (dziura) { var w = Ramka(); CombineRgn(w, w, k, 4); DeleteObject(k); k = w; } else if (rog > 0) { var w = Ramka(); CombineRgn(k, k, w, 1); DeleteObject(w); } if (SetWindowRgn(h, k, true) == 0) DeleteObject(k);   // przyjęty kształt należy już do Windows
         }
 
-        // program, który nie otwiera się na cały ekran, ma tunel w elipsie wpisanej w jego okno (właściciel 2026-12-28: „ten sam tunel co mamy, tylko w elipsie”)
-        IntPtr Ramka() => rog > 0 ? CreateEllipticRgn(0, 0, pole.W + 1, pole.H + 1) : CreateRectRgn(0, 0, pole.W, pole.H);
+        // tunel w samym oknie programu ma jego zaokrąglone rogi
+        IntPtr Ramka() => rog > 0 ? CreateRoundRectRgn(0, 0, pole.W + 1, pole.H + 1, 2 * rog, 2 * rog) : CreateRectRgn(0, 0, pole.W, pole.H); [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int a, int b, int c, int d, int e, int f);
 
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wy, uint co); [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool rysuj);

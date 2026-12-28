@@ -104,7 +104,7 @@ namespace VelivoOrbit
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl);
                 // przed błyskawicą Kosmos i te same strzałki co w Sterach (właściciel 2026-12-28); na węższym oknie miejsce należy do tytułu
-                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); Prawy(Okno.PrzyciskKosmosu(d, o.DoKregow)); } Napis1();
+                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); Prawy(Okno.PrzyciskKosmosu(d, () => o.KosmosTutaj(uch))); } Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
                 bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }
@@ -112,15 +112,22 @@ namespace VelivoOrbit
         }
         // ---------- dwa pulpity obok siebie ----------
         bool Obie => druga == null && P?.Oba == true;
+        // ramka połowy, nazwa jej pulpitu i „tylko ten pulpit”: tak samo nad programami i nad Kosmosem
+        internal const double WysNaglowka = 56;
+        internal static void Naglowek(Okno o, Canvas c, int i, Rect r)
+        {
+            int nr = i, pu = o.PulpitStrony(i); bool tu = o.Pulpit.Teraz == pu; var ra = new Rectangle { Width = r.Width, Height = r.Height, RadiusX = 40, RadiusY = 40, Stroke = tu ? Kolo.Mieta : Kolo.Linia, StrokeThickness = tu ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ra, r.X); Canvas.SetTop(ra, r.Y); c.Children.Add(ra);
+            // nazwa pulpitu: tu się pracuje
+            var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(Pasek.ZnakNumeru(pu + 1)); var n = Kolo.T(o.Pulpit.Nazwa(pu), 16); n.Margin = new Thickness(9, 0, 0, 1); n.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(n); if (tu && r.Width >= 560) { var t = Kolo.T(Tr("tutaj pracujesz"), 13, FontWeights.Normal, Kolo.Mieta); t.Margin = new Thickness(10, 1, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(t); }
+            var b = Okno.Przycisk("", 16, () => o.PracujNaStronie(nr), tu); b.Content = sp; b.Height = 44; b.MinWidth = 220; b.Padding = new Thickness(16, 0, 18, 0); b.ToolTip = Listwa.Dymek(Tr(tu ? "Tutaj otworzy się to, co teraz uruchomisz" : "Kliknij, żeby tu pracować")); System.Windows.Automation.AutomationProperties.SetName(b, o.Pulpit.Nazwa(pu)); b.Measure(new Size(r.Width - 130, 44)); Canvas.SetLeft(b, r.X + (r.Width - b.DesiredSize.Width) / 2); Canvas.SetTop(b, r.Y + 8); c.Children.Add(b);
+            var k = new Kolo(40, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz("M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14", 0xFF5FE3C0), Tr("Tylko ten pulpit"), 22); k.ToolTip = Listwa.Dymek(Tr("Tylko ten pulpit")); k.Click += (z, e) => o.PrzejdzNaPulpit(pu); Canvas.SetLeft(k, r.Right - 58); Canvas.SetTop(k, r.Y + 10); c.Children.Add(k);
+        }
         void Polowy(Przestrzen.Prostokat pole, double s)
         {
             for (int i = 0; i < 2; i++)
             {
-                int nr = i, pu = o.PulpitStrony(i); bool tu = o.Pulpit.Teraz == pu; var q = P.Polowa(i); var r = new Rect((q.L - pole.L) / s, (q.T - pole.T) / s, q.W / s, q.H / s); var ra = new Rectangle { Width = r.Width, Height = r.Height, RadiusX = 40, RadiusY = 40, Stroke = tu ? Kolo.Mieta : Kolo.Linia, StrokeThickness = tu ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ra, r.X); Canvas.SetTop(ra, r.Y); c.Children.Add(ra);
-                // nazwa pulpitu: tu się pracuje
-                var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(Pasek.ZnakNumeru(pu + 1)); var n = Kolo.T(o.Pulpit.Nazwa(pu), 16); n.Margin = new Thickness(9, 0, 0, 1); n.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(n); if (tu && r.Width >= 560) { var t = Kolo.T(Tr("tutaj pracujesz"), 13, FontWeights.Normal, Kolo.Mieta); t.Margin = new Thickness(10, 1, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(t); }
-                var b = Okno.Przycisk("", 16, () => o.PracujNaStronie(nr), tu); b.Content = sp; b.Height = 44; b.MinWidth = 220; b.Padding = new Thickness(16, 0, 18, 0); b.ToolTip = Listwa.Dymek(Tr(tu ? "Tutaj otworzy się to, co teraz uruchomisz" : "Kliknij, żeby tu pracować")); System.Windows.Automation.AutomationProperties.SetName(b, o.Pulpit.Nazwa(pu)); b.Measure(new Size(r.Width - 130, 44)); Canvas.SetLeft(b, r.X + (r.Width - b.DesiredSize.Width) / 2); Canvas.SetTop(b, r.Y + 8); c.Children.Add(b);
-                var k = new Kolo(40, Kolo.TloProgram, Kolo.Linia); k.Sama(PanelWindows.Obraz("M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14", 0xFF5FE3C0), Tr("Tylko ten pulpit"), 22); k.ToolTip = Listwa.Dymek(Tr("Tylko ten pulpit")); k.Click += (z, e) => o.PrzejdzNaPulpit(pu); Canvas.SetLeft(k, r.Right - 58); Canvas.SetTop(k, r.Y + 10); c.Children.Add(k);
+                if (i == P.KosmosTu) continue;   // tu widać Kosmos
+                var q = P.Polowa(i); var r = new Rect((q.L - pole.L) / s, (q.T - pole.T) / s, q.W / s, q.H / s); Naglowek(o, c, i, r);
                 var okna = P.NaPulpicieStrony(i); var wid = P.WidoczneStrony(i);
                 if (wid.Count == 0) { var pu1 = Kolo.T(Tr(okna.Count > 0 ? "Okna tego pulpitu są zwinięte" : "Nic tu nie jest otwarte"), 20, FontWeights.Normal, Kolo.Szary); pu1.IsHitTestVisible = false; pu1.Measure(new Size(r.Width, 60)); Canvas.SetLeft(pu1, r.X + (r.Width - pu1.DesiredSize.Width) / 2); Canvas.SetTop(pu1, r.Y + r.Height / 2 - 14); c.Children.Add(pu1); }
                 if (okna.Count <= wid.Count) continue;

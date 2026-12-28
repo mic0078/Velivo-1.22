@@ -303,7 +303,7 @@ namespace VelivoOrbit
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; pion = czekaPion; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
             if (oba != null)
             {
-                int s = Strona(h); if (s < 0) KoniecOba(); else { UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = ZPara(h, s); Teraz = h; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
+                int s = Strona(h); if (s < 0) KoniecOba(); else { caly = kosmosNa[s] = false; UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = ZPara(h, s); Teraz = h; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); if (KosmosTu >= 0) SetWindowPos(nasze, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
             }
             var przed = Teraz; Teraz = h; if (przed == IntPtr.Zero) film = IntPtr.Zero; else if (przed != h) { if (stare.ContainsKey(przed) && (przed == zNiego || PelnyEkranFilm(przed))) film = przed; else if (!Wlasna(przed)) film = IntPtr.Zero; } if (przed == IntPtr.Zero) tlo = IntPtr.Zero; else if (przed != h && TloDobre(przed)) tlo = przed; if (!Postaw(h)) { if (Duze(h)) Obok(h); else if (Oporne(h)) { KosmosPod(h); Zmiana?.Invoke(); } else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); Razem(h, new List<IntPtr> { d }); } }
             NadKregi(h); KosmosPod(h); Zmiana?.Invoke();
@@ -326,14 +326,21 @@ namespace VelivoOrbit
         // każda połowa pokazuje ostatnie okno swojego pulpitu, a dwa ustawione wcześniej razem - jedno nad drugim; reszta czeka w rzędzie pod spodem. Para (lewe, prawe) zostaje zapamiętana i wraca, gdy znowu widać jeden pulpit
         List<IntPtr>[] oba; readonly List<IntPtr>[] naStronie = { new List<IntPtr>(), new List<IntPtr>() }; internal bool Oba => oba != null; internal bool WOba(IntPtr h) => oba != null && (oba[0].Contains(h) || oba[1].Contains(h)); bool Dzielone(IntPtr h) => WOba(h) || WParze(h);
         internal Func<IntPtr, int> Strona = h => -1; internal Func<int, List<IntPtr>> OknaStrony = s => new List<IntPtr>();   // 0 = lewa połowa, 1 = prawa, -1 = inny pulpit
-        internal void DwaPulpity() { oba = new[] { new List<IntPtr>(), new List<IntPtr>() }; UzupelnijOba(); }
-        internal void KoniecOba() { if (oba == null) return; foreach (var h in oba[0].Concat(oba[1])) { nadane.Remove(h); proby.Remove(h); } oba = null; }
+        internal void DwaPulpity() { kosmosNa[0] = kosmosNa[1] = caly = false; oba = new[] { new List<IntPtr>(), new List<IntPtr>() }; UzupelnijOba(); }
+        // Każda połowa może pokazywać Kosmos zamiast okien: gdy nic na niej nie jest otwarte albo gdy ktoś go tam kliknął; druga zostaje, jak była (właściciel 2026-12-28: „na drugim pustym powinien być drugi pulpit z Orbit”, „dwa niezależne”)
+        readonly bool[] kosmosNa = new bool[2]; bool caly; internal Func<int> Pracuje = () => 0; bool WidacNa(int s) => oba != null && !caly && (kosmosNa[s] || oba[s].Count == 0);
+        internal bool DwaKosmosy => WidacNa(0) && WidacNa(1);
+        internal int KosmosTu => DwaKosmosy ? Pracuje() : WidacNa(0) ? 0 : WidacNa(1) ? 1 : -1;   // na której połowie jest Orbit; przy dwóch Kosmosach na tej, na której się pracuje
+        internal void PolowaDlaKosmosu(int s) { if (oba == null) return; foreach (var h in oba[s]) { nadane.Remove(h); proby.Remove(h); } oba[s].Clear(); kosmosNa[s] = true; caly = false; }
+        // Kosmos na całym ekranie; połowy wracają razem z następnym programem
+        internal void CalyKosmos() { if (oba == null) return; kosmosNa[0] = kosmosNa[1] = false; caly = true; UzupelnijOba(); }
+        internal void KoniecOba() { kosmosNa[0] = kosmosNa[1] = caly = false; if (oba == null) return; foreach (var h in oba[0].Concat(oba[1])) { nadane.Remove(h); proby.Remove(h); } oba = null; }
         bool Pokazywalne(IntPtr h) => IsWindow(h) && IsWindowVisible(h) && !IsIconic(h) && !przypiete.Contains(h) && Nadaje(h);
         List<IntPtr> ZPara(IntPtr h, int s) => lewe != IntPtr.Zero && prawe != IntPtr.Zero && (h == lewe || h == prawe) && Pokazywalne(lewe) && Pokazywalne(prawe) && Strona(lewe) == s && Strona(prawe) == s ? new List<IntPtr> { lewe, prawe } : new List<IntPtr> { h };
         // zamknięte, zwinięte i przeniesione wypadają, a na ich miejsce wchodzi następne okno tego pulpitu; true = coś się zmieniło
         internal bool UzupelnijOba()
         {
-            if (oba == null) return false; bool inne = false; for (int s = 0; s < 2; s++) { var l = OknaStrony(s); if (!l.SequenceEqual(naStronie[s])) { naStronie[s].Clear(); naStronie[s].AddRange(l); inne = true; } if (oba[s].RemoveAll(h => !Pokazywalne(h) || Strona(h) != s) > 0) inne = true; if (oba[s].Count == 0) { var n = l.FirstOrDefault(Pokazywalne); if (n != IntPtr.Zero) { oba[s] = ZPara(n, s); inne = true; } } }
+            if (oba == null) return false; bool inne = false; for (int s = 0; s < 2; s++) { var l = OknaStrony(s); if (!l.SequenceEqual(naStronie[s])) { naStronie[s].Clear(); naStronie[s].AddRange(l); inne = true; } if (oba[s].RemoveAll(h => !Pokazywalne(h) || Strona(h) != s) > 0) inne = true; if (oba[s].Count == 0 && !kosmosNa[s]) { var n = l.FirstOrDefault(Pokazywalne); if (n != IntPtr.Zero) { oba[s] = ZPara(n, s); inne = true; } } }
             return inne;
         }
         // zamknięte okno przy dwóch pulpitach: na wierzchu zostaje następne z tego samego, a gdy go nie ma - z drugiego
@@ -457,6 +464,7 @@ namespace VelivoOrbit
         {
             foreach (var h in stare.Keys.Where(x => !IsWindow(x)).ToList()) { Zapomnij(h); oporne.RemoveWhere(x => !IsWindow(x)); Zapisz(); if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; lewe = prawe = IntPtr.Zero; if (d == Teraz) Postaw(d); } }
             if (Teraz != IntPtr.Zero && stare.ContainsKey(Teraz) && IsWindowVisible(Teraz) && MaleNaWierzchu(Teraz)) { var ma = Teraz; Zapomnij(ma); Zapisz(); NadStery(ma); Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }   // odtwarzacz sam przeszedł w małe okienko
+            if (oba != null && Teraz == IntPtr.Zero && !caly && UzupelnijOba()) Zmiana?.Invoke();   // na drugiej połowie coś zamknięto, gdy pracuje się w Kosmosie
             if (oba != null && Teraz != IntPtr.Zero && !ZostajeDruga() && UzupelnijOba()) { if (WOba(Teraz)) UstawOba(Teraz); Zmiana?.Invoke(); }
             if (Teraz == IntPtr.Zero || PelnyEkranFilm(Teraz)) return; foreach (var h in Widoczne.ToList()) if (Nadaje(h) && !IsIconic(h)) Postaw(h);
         }

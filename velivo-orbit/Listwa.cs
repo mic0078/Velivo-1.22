@@ -76,7 +76,7 @@ namespace VelivoOrbit
         internal void Pokaz(bool tak)
         {
             bool film = p.FilmNaCalymEkranie; if (!film) { wysunieta = false; mysz.Stop(); }
-            if (!tak || film && !wysunieta) { zegar.Stop(); oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); if (IsVisible) { KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); } if (tak) { przy = 0; mysz.Start(); } else { wysunieta = false; mysz.Stop(); } return; }
+            if (!tak || film && !wysunieta) { bool obok = !tak && p.KosmosTu >= 0 && !p.DwaKosmosy; zegar.Stop(); if (!obok) oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); if (IsVisible) { KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); } if (tak) { przy = 0; mysz.Start(); } else { wysunieta = false; mysz.Stop(); } if (obok) Opraw(); return; }   // program na drugiej połowie zachowuje swoją ramkę
             int px = p.Teraz == IntPtr.Zero && p.PasekWindows() is int pw && pw >= 40 * skala ? pw : Policz(); if (px != wysPx && p.Teraz == IntPtr.Zero) { wysPx = px; Height = px / skala; } else if (px != wysPx) { wysPx = px; p.Listwa(px, skala); } bool nowa = !IsVisible; var e = p.Ekran();
             if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
             SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); if (film) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); } else Opraw(); pasek.Szerokosc(e.W / skala);   // nad paskiem Windows także wtedy, gdy ten sam się podniósł
@@ -93,7 +93,8 @@ namespace VelivoOrbit
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
         internal void Opraw()
         {
-            var e = p.Ekran(); e.B -= wysPx; var l = Otwory(o, p); if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
+            var e = p.Ekran(); e.B -= wysPx; int ks = p.KosmosTu; var l = Otwory(o, p); if (ks >= 0) { int sr = e.L + e.W / 2; if (ks == 0) e.L = sr; else e.R = sr; }   // na połowie z Kosmosem nie ma czego oprawiać
+            if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
             var pod = l.Count != 1 || !l[0].Wlasne ? IntPtr.Zero : p.FilmPod != IntPtr.Zero ? p.PodCaly ? IntPtr.Zero : p.FilmPod : o.PlanetyWokol ? p.Tlo : IntPtr.Zero; if (pod == IntPtr.Zero) tlem.Schowaj(); else
             {
                 var pp = p.Pole(pod); bool pw = p.Wlasna(pod); int pb = (int)Math.Round(8 * skala); tlem.Pokaz(pw ? new Przestrzen.Prostokat { L = pp.L - pb, T = pp.T - (int)Math.Round(46 * skala), R = pp.R + pb, B = pp.B + pb } : e, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = pod, P = pp, Wlasne = pw, Tytul = Win.Tytul(pod), Rog = o.U.Rog(Win.Program(pod)).R } }, skala, false, null); o.PrzypieteNadOprawa(tlem);
@@ -102,7 +103,7 @@ namespace VelivoOrbit
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
             pasek.NadOprawa(); OprawPytanie(p, pytanie, skala, oprawa, tlem);
         }
-        internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
+        internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => (p.Teraz == IntPtr.Zero && p.KosmosTu >= 0 && !p.DwaKosmosy ? p.WidoczneStrony(1 - p.KosmosTu) : p.Widoczne).Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
         internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala, params Oprawa[] programu)
         {
             bool jest = p.Pytanie(out var q, out var t); foreach (var x in programu) x.PodOknem(jest ? q : IntPtr.Zero); if (!jest) { pytanie.Schowaj(); return; } p.ZmniejszPytanie(q); int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);

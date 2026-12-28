@@ -112,6 +112,7 @@ namespace VelivoOrbit
         internal void Jezyk() { if (jezykT != null && jezykT.Text != o.SkrotJezyka) { stan = ""; Odswiez(); } }
         Button nagranie; internal void TykNagrania() { if (nagranie != null && o.Nagrywa) Okno.Napis(nagranie).Text = "REC " + o.CzasNagrania; }
         // kółko myszy nad „Pod ręką” zmienia głośność; wartość widać chwilę zamiast godziny
+        internal void PokazCzas(bool tak) => godzina.Opacity = tak ? 1 : 0;
         internal void Glosnosc(int v) => godzina.Text = v + "%";
 
         // ustawiony minutnik, alarm i przypomnienie: ikony przy godzinie, szczegóły w dymku

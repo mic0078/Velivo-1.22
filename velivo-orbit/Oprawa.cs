@@ -217,7 +217,7 @@ namespace VelivoOrbit
             if (o.Nagrywa) { var st = Z(Tr("Zakończ nagrywanie"), Okno.ZnakStop, 0.6, o.PrzelaczNagrywanie); st.Obraz(PanelWindows.Obraz(Okno.ZnakStop, 0xFFFF6B6B)); st.BorderBrush = Kolo.B(0xFFFF6B6B); st.Tag = 2.5; return st; }
             Kolo k = null; k = Z(Tr("Zdjęcie albo nagranie"), ZnakFoto, 0.6, () =>
             {
-                if (aparatH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); aparatH = h; Dzwiek.Graj("menu"); if (k.ToolTip is ToolTip d) d.IsOpen = false; var pl = o.WyborAparatu(ZamknijOkienko, (Tr("Zdjęcie okna"), Tr("Trafi do Obrazów i do schowka"), ZnakFoto, () => o.ZdjecieOkna(h, pole)));
+                if (aparatH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); aparatH = h; Dzwiek.Graj("menu"); if (k.ToolTip is ToolTip d) d.IsOpen = false; var pl = o.WyborAparatu(ZamknijOkienko, () => o.ZdjecieOkna(h, pole));
                 var ek = P.Ekran(); Okienko(pl, Math.Max(ek.L / skalaO, Math.Min(ek.R / skalaO - pl.Width, poleL / skalaO + Srodek(k).X - pl.Width / 2)), k, () => false);
             });
             return k;

@@ -17,7 +17,7 @@ namespace VelivoOrbit
     abstract class OknoKadru : Window
     {
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr po, int x, int y, int w, int wys, uint fl);
-        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint vk); [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("user32.dll")] protected static extern bool RegisterHotKey(IntPtr h, int id, uint m, uint vk); [DllImport("user32.dll")] protected static extern bool UnregisterHotKey(IntPtr h, int id);
         protected IntPtr Ja; readonly DispatcherTimer gora = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; bool zamkniete;
         protected OknoKadru(Przestrzen.Prostokat r, bool przezroczyste, bool naWylot, bool zEsc)
         {

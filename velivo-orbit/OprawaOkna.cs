@@ -147,7 +147,7 @@ namespace VelivoOrbit
         // sam program, bez ramki i reszty ekranu; do schowka i do folderu Obrazy
         internal void ZdjecieOkna(IntPtr h, Przestrzen.Prostokat pole)
         {
-            pole = PrzO(h)?.Pole(h) ?? pole; ZrobZdjecie(() => Zlap(h, pole), Path.GetFileNameWithoutExtension(Win.Program(h)), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna"));
+            ZamknijPodgladKadru(); pole = PrzO(h)?.Pole(h) ?? pole; ZrobZdjecie(() => Zlap(h, pole), Path.GetFileNameWithoutExtension(Win.Program(h)), Tr("Ten program nie pozwala zrobić zdjęcia swojego okna"));
         }
         void ZrobZdjecie(Func<BitmapSource> zlap, string nazwa, string brak)
         {
@@ -157,7 +157,7 @@ namespace VelivoOrbit
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), brak); return; }
-                    ObrazDoSchowka(b, 0, ok => { if (plik != null) Melduj(Meldunki.Gotowe, Tr("Zdjęcie gotowe"), Path.GetFileName(plik) + (ok ? " · " + Tr("jest też w schowku") : ""), Tr("Pokaż"), () => PokazWZarzadcy(Path.GetDirectoryName(plik), plik)); else Melduj(ok ? Meldunki.Nowe : Meldunki.Blad, Tr(ok ? "Zdjęcie tylko w schowku" : "Zdjęcie nieudane"), Tr("Nie udało się zapisać pliku: ") + blad); });
+                    ObrazDoSchowka(b, 0, ok => { if (plik != null) PokazPodglad(plik, b, Tr(ok ? "Zapisane w Obrazach i skopiowane" : "Zapisane w Obrazach")); else Melduj(ok ? Meldunki.Nowe : Meldunki.Blad, Tr(ok ? "Zdjęcie tylko w schowku" : "Zdjęcie nieudane"), Tr("Nie udało się zapisać pliku: ") + blad); });
                 }));
             });
         }

@@ -47,6 +47,9 @@ namespace VelivoOrbit
         internal static Func<float> Miernik() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IMiernik).GUID; if (u.Activate(ref i, 23, IntPtr.Zero, out var o) != 0) return null; var m = (IMiernik)o; return () => m.GetPeakValue(out var v) == 0 ? v : 0; }
         internal static string IdWyjscia() { string id = null; Wyjscie()?.GetId(out id); return id; }
         internal static object Skladnik(Guid i) { var u = Wyjscie(); return u != null && u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? o : null; }   // składnik dźwięku domyślnego wyjścia
+        // domyślny mikrofon; odmowa Windows (prywatność) i brak mikrofonu to dwa różne błędy
+        internal static object SkladnikMikrofonu(Guid i, out string id) { id = null; int hr = ((ILista)new Lista()).GetDefaultAudioEndpoint(1, 1, out var u); if (hr >= 0 && u != null) { u.GetId(out id); hr = u.Activate(ref i, 23, IntPtr.Zero, out var o); if (hr >= 0) return o; } throw new COMException("mikrofon", hr < 0 ? hr : unchecked((int)0x80070490)); }
+        internal static string IdMikrofonu() { string id = null; if (((ILista)new Lista()).GetDefaultAudioEndpoint(1, 1, out var u) == 0) u?.GetId(out id); return id; }
         static IGlos Glos() { var u = Wyjscie(); if (u == null) return null; var i = typeof(IGlos).GUID; return u.Activate(ref i, 23, IntPtr.Zero, out var o) == 0 ? (IGlos)o : null; }
         static string Nazwa(IUrz u) { if (u.OpenPropertyStore(0, out var w) != 0) return null; var k = new Klucz { F = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), P = 14 }; if (w.GetValue(ref k, out var v) != 0) return null; try { return v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null; } finally { PropVariantClear(ref v); } }
 

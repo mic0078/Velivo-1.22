@@ -74,6 +74,18 @@ namespace VelivoOrbit
             U.RuchStoi = !tak; U.RuchMimo.Clear(); U.RuchBez.Clear(); PoZmianieRuchu(); PamietajPotem();
             if (tak) RuchWlaczony(); else MeldujZmiane(Meldunki.Gotowe, Tr("Ruch zatrzymany"), Tr("Komunikaty i postęp widać dalej"), Tr("Włącz"), () => WszystkieAnimacje(true));
         }
+        // cztery profile (makieta właściciela 2026-12-28): każdy następny dokłada ruch do poprzedniego. Minimalne to drobiazgi, które rysują się tylko przy myszy; średnie bez tego, co przerysowuje cały ekran bez przerwy: tła, światła kuli, kokpitu i małych planet
+        static readonly (string nazwa, string opis, string rysunek)[] Profile = { ("Wyłączone", "Kosmos stoi nieruchomo", "ruch-stoj"), ("Minimalne", "Kursor, planeta pod nim i powitanie", "e-iskra"), ("Średnie", "Także planety, czarna dziura, tunel i filmy", "r-2"), ("Wszystkie", "Także tło, światło, kokpit i małe planety", "ruch-graj") };
+        static readonly Dictionary<string, int> _odProfilu = new Dictionary<string, int> { ["kursor"] = 1, ["efekt"] = 1, ["powitanie"] = 1, ["planety"] = 2, ["obrot"] = 2, ["kosz"] = 2, ["filmy"] = 2, ["skok"] = 2 };
+        static bool WProfilu(string id, int nr) => nr >= (_odProfilu.TryGetValue(id, out int od) ? od : 3);
+        // który profil jest teraz; -1 = własny wybór. Czego na tym komputerze nie da się ruszyć, to się nie liczy
+        int ProfilRuchu() { var l = WszystkoRuchome().Where(x => x.Brak == null).ToList(); for (int i = 0; i < Profile.Length; i++) if (l.All(x => Rusza(x.Id) == WProfilu(x.Id, i))) return i; return -1; }
+        // rodzaje ruchu wybrane wcześniej zostają; rzecz z ruchem „wyłączonym” dostaje domyślny, bo inaczej profil nic by jej nie zmienił
+        void UstawProfilRuchu(int nr)
+        {
+            U.RuchStoi = nr < 2; U.RuchMimo.Clear(); U.RuchBez.Clear(); foreach (var x in WszystkoRuchome()) { if (!WProfilu(x.Id, nr)) { if (!RuchuNieMa) U.RuchBez.Add(x.Id); continue; } if (x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke(); PozwolNaRuch(x.Id); }
+            Dzwiek.Graj("odlozenie"); PoZmianieRuchu(); MeldujZmiane(Meldunki.Gotowe, Tr("Ruch i animacje: ") + Tr(Profile[nr].nazwa).ToLower(), Tr(Profile[nr].opis));
+        }
         // szybki przycisk: gdy część rusza się mimo zatrzymania, jedno kliknięcie nie zgaduje, o co chodzi
         void PrzyciskRuchu()
         {
@@ -91,16 +103,21 @@ namespace VelivoOrbit
         }
         void RysujRuch()
         {
-            const double W = 1180, H = 700, Kw = 540, Rh = 62; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double x, double y, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
-            var l = WszystkoRuchome(); var ruszaja = l.Where(x => x.Brak == null && Rusza(x.Id)).ToList(); int rusza = ruszaja.Count; bool mimo = RuchuNieMa && rusza > 0; Button P(string t, Action a, bool wyb, string opis) { var b = Przycisk(t, 16, a, wyb); b.Height = 44; b.Padding = new Thickness(20, 0, 20, 1); b.ToolTip = Listwa.Dymek(opis); return b; }
+            const double W = 1260, H = 822, Kw = 578, Rh = 54; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double x, double y, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
+            var l = WszystkoRuchome(); var ruszaja = l.Where(x => x.Brak == null && Rusza(x.Id)).ToList(); int rusza = ruszaja.Count;
             Na(NapisOkna(Tr("Ruch i animacje"), 34, true, Kolo.Mieta, 0), 42, 22); Na(NapisOkna(rusza == 0 ? Tr("Wszystko stoi") : rusza == l.Count(x => x.Brak == null) ? Tr("Wszystko się rusza") : rusza > 6 ? Tr("Stoi: ") + string.Join(", ", l.Where(x => x.Brak == null && !Rusza(x.Id)).Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())) : Tr("Rusza się: ") + string.Join(", ", ruszaja.Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())), 16, false, Kolo.Szary, 0).Jeden(W - 84), 42, 72); var zam = ZamknijOkno(); Na(zam, 36, 26, true);
-            var gora = new StackPanel { Orientation = Orientation.Horizontal }; gora.Children.Add(P(Tr("Włącz wszystkie"), () => WszystkieAnimacje(true), false, Tr("Ruszą wszystkie elementy z listy"))); var st = P(Tr(mimo ? "Zatrzymaj ponownie wszystkie" : "Zatrzymaj wszystkie"), () => WszystkieAnimacje(false), false, Tr("Stanie wszystko z listy. Potem możesz włączyć tylko to, co chcesz")).Czynny(rusza > 0); st.Margin = new Thickness(12, 0, 0, 0); gora.Children.Add(st); Na(gora, 42, 620, true); var dol = new[] { 112.0, 112.0 };   // na dole, bo u góry wysuwają się komunikaty
+            int prof = ProfilRuchu(); for (int i = 0; i < Profile.Length; i++)
+            {
+                int nr = i; var (na1, opis, rys) = Profile[i]; bool on = i == prof; double sr = 42 + 138 + i * 300; var k = new Kolo(100, Kolo.TloMenu, on ? Kolo.Mieta : Kolo.Linia, on ? 4 : 1) { ToolTip = Listwa.Dymek(Tr(na1) + "\n" + Tr(opis)) }; k.Sama(Kolo.Rysunek(rys), Tr(na1), 56); System.Windows.Automation.AutomationProperties.SetItemStatus(k, on ? Tr("wybrane") : ""); k.Click += (s, e) => UstawProfilRuchu(nr); k.Postaw(c, new Point(sr, 164));
+                var op = new StackPanel { Width = 284, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand }; foreach (var t in new[] { Kolo.T(Tr(na1), 18.5, FontWeights.Bold, on ? Kolo.Mieta : Kolo.Napis), Kolo.T(Tr(opis), 13.5, FontWeights.Normal, Kolo.Szary) }) { t.TextAlignment = TextAlignment.Center; op.Children.Add(t); } op.MouseLeftButtonUp += (s, e) => UstawProfilRuchu(nr); Na(op, sr - 142, 222);
+            }
+            var dol = new[] { 312.0, 312.0 };
             for (int g = 0; g < _grupyRuchu.Length; g++)
             {
                 var m = l.Where(x => x.Grupa == _grupyRuchu[g].id).ToList(); double x0 = g % 2 == 0 ? 42 : W - 42 - Kw, y0 = dol[g % 2], wys = 44 + m.Count * Rh; dol[g % 2] += wys + 14; Na(new Border { Width = Kw, Height = wys, CornerRadius = new CornerRadius(30), Background = Kolo.Wiersz, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }, x0, y0); Na(NapisOkna(Tr(_grupyRuchu[g].nazwa), 18, true, Kolo.Napis, 0), x0 + 22, y0 + 8);
-                for (int i = 0; i < m.Count; i++) Na(Wiersz1(m[i]), x0, y0 + 36 + i * Rh);
+                for (int i = 0; i < m.Count; i++) Na(Wiersz1(m[i]), x0, y0 + 37 + i * Rh);
             }
-            Na(NapisOkna(Tr("Zawsze się ruszają: komunikaty, postęp, menu i długie napisy. Pokazują, co się właśnie dzieje, więc nie da się ich zatrzymać."), 14.5, false, Kolo.Szary, 540), 42, 620);
+            Na(NapisOkna(Tr("Zawsze się ruszają: komunikaty, postęp, menu i długie napisy. Pokazują, co się właśnie dzieje, więc nie da się ich zatrzymać."), 14.5, false, Kolo.Szary, 0).Jeden(W - 84), 42, 772);
             FrameworkElement Wiersz1(ElementRuchu x)
             {
                 bool tak = Rusza(x.Id); var w = new Grid { Width = Kw, Height = Rh }; w.Children.Add(new Image { Source = x.Obraz, Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 0, 0, 0), Opacity = tak ? 1 : 0.55 });

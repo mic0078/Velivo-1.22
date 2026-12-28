@@ -15,12 +15,12 @@ namespace VelivoOrbit
     {
         internal const int Klatki = 30, Hz = 48000; const long Sekunda = 10000000;
         readonly Przestrzen.Prostokat pole; readonly int skala; internal readonly int W, H; readonly Func<int, int, IZapisFilmu> otworz; readonly Action<string> koniec; readonly Stopwatch zegar = new Stopwatch(); volatile bool stop; volatile string blad; Thread obraz; internal string Plik { get; private set; } internal int Ile;
-        internal TimeSpan Czas => zegar.Elapsed; internal bool Trwa => !stop;
+        internal TimeSpan Czas => zegar.Elapsed; internal bool Trwa => !stop; internal static int Wybrane; internal readonly int Dzwieki = Wybrane; internal volatile bool BezMikrofonu;   // Dzwieki - jak w Okno.DzwiekiNagrania; BezMikrofonu - miał być, a Windows go nie dał
 
         // koniec: null = zapisane, inaczej powód; wołany w wątku nagrania
         internal Nagranie(Przestrzen.Prostokat pole, string plik, Action<string> koniec, Func<int, int, IZapisFilmu> otworz = null)
         {
-            this.pole = pole; Plik = plik; this.koniec = koniec; skala = pole.H > 1600 ? 2 : 1; W = pole.W / skala & ~1; H = pole.H / skala & ~1; this.otworz = otworz ?? ((w, h) => { var z = ZapisMp4.Otworz(plik, w, h); Plik = z.Plik; return z; });   // ekran 4K zapisuje się w połowie wielkości, z uśrednionych punktów
+            this.pole = pole; Plik = plik; this.koniec = koniec; skala = pole.H > 1600 ? 2 : 1; W = pole.W / skala & ~1; H = pole.H / skala & ~1; this.otworz = otworz ?? ((w, h) => { var z = ZapisMp4.Otworz(plik, w, h, Dzwieki != 2); Plik = z.Plik; return z; });   // ekran 4K zapisuje się w połowie wielkości, z uśrednionych punktów
             obraz = new Thread(Praca) { IsBackground = true, Name = "Velivo-nagranie" }; obraz.Start();
         }
         internal void Zatrzymaj() => stop = true;
@@ -32,8 +32,8 @@ namespace VelivoOrbit
             {
                 using (var z = otworz(W, H)) using (var p = new Rogi.Plotno())
                 {
-                    if (!p.Ustaw(pole.W, pole.H)) throw new InvalidOperationException("brak miejsca na obraz"); zegar.Start(); dzwiek = new Thread(() => Dzwiek(z)) { IsBackground = true, Name = "Velivo-nagranie-dzwiek" }; dzwiek.Start();
-                    try { Obrazy(z, p); } finally { stop = true; dzwiek.Join(); }
+                    if (!p.Ustaw(pole.W, pole.H)) throw new InvalidOperationException("brak miejsca na obraz"); zegar.Start(); if (Dzwieki != 2) { dzwiek = new Thread(() => Dzwiek(z)) { IsBackground = true, Name = "Velivo-nagranie-dzwiek" }; dzwiek.Start(); }
+                    try { Obrazy(z, p); } finally { stop = true; dzwiek?.Join(); }
                     zegar.Stop(); if (blad == null) z.Koniec();
                 }
             }
@@ -93,13 +93,24 @@ namespace VelivoOrbit
         // to, co idzie na głośniki. W ciszy Windows nie daje nic, więc brakujący czas wypełnia cisza i dźwięk zostaje przy obrazie; zmiana słuchawek na głośniki otwiera nowe wyjście
         void Dzwiek(IZapisFilmu z)
         {
-            long ile = 0; var b = new byte[Hz * 4]; int n = 0; SluchGlosnikow s = null; long proba = -Sekunda * 9, wyjscie = 0; void Oddaj() { if (n == 0) return; z.Dzwiek(b, n, ile * Sekunda / Hz); ile += n / 4; n = 0; }
+            long ile = 0; var b = new byte[Hz * 4]; int n = 0; SluchGlosnikow s = null; long proba = -Sekunda * 9, wyjscie = 0; SluchGlosnikow mik = null; var dom = Dzwieki == 1 ? new Domieszka() : null; var mb = new byte[Hz * 4]; long probaM = -Sekunda * 9; void Oddaj() { if (n == 0) return; dom?.Dolacz(b, n, ile); z.Dzwiek(b, n, ile * Sekunda / Hz); ile += n / 4; n = 0; }
             void Cisza(long ramek) { while (ramek > 0) { Oddaj(); int r = (int)Math.Min(ramek, Hz / 2); Array.Clear(b, 0, r * 4); n = r * 4; ramek -= r; } Oddaj(); }
+            // odłączony mikrofon nie przerywa filmu: próbuje wrócić co sekundę
+            void Mikrofon()
+            {
+                long t = zegar.Elapsed.Ticks; try
+                {
+                    if (mik == null) { if (t - probaM < Sekunda) return; bool pierwszy = probaM < 0; probaM = t; try { mik = new SluchGlosnikow(true); BezMikrofonu = false; } catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is UnauthorizedAccessException) { if (pierwszy) { BezMikrofonu = true; Dziennik.Blad(ex, "nagrywanie: mikrofon"); } return; } }
+                    int mn = 0; while (mik.Czytaj(ref mb, ref mn)) { } dom.Dodaj(mb, mn, zegar.Elapsed.Ticks * Hz / Sekunda);
+                }
+                catch (COMException) { mik?.Dispose(); mik = null; dom.Przerwa(); }
+            }
             try
             {
                 for (bool ostatni = false; ; )
                 {
-                    ostatni = stop; long t = zegar.Elapsed.Ticks; if (s != null && t - wyjscie > 2 * Sekunda) { wyjscie = t; if (Sterowanie.IdWyjscia() != s.Id) { s.Dispose(); s = null; proba = -Sekunda * 9; } }
+                    ostatni = stop; long t = zegar.Elapsed.Ticks; if (s != null && t - wyjscie > 2 * Sekunda) { wyjscie = t; if (Sterowanie.IdWyjscia() != s.Id) { s.Dispose(); s = null; proba = -Sekunda * 9; } if (mik != null && Sterowanie.IdMikrofonu() != mik.Id) { mik.Dispose(); mik = null; dom.Przerwa(); probaM = -Sekunda * 9; } }
+                    if (dom != null) Mikrofon();
                     if (s == null && t - proba > Sekunda) { proba = t; try { s = new SluchGlosnikow(); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { if (proba == t && ile == 0) Dziennik.Blad(ex, "nagrywanie: dźwięk"); } }
                     if (s != null) try { while (s.Czytaj(ref b, ref n)) { } } catch (COMException) { s.Dispose(); s = null; }   // odłączone wyjście
                     long brak = zegar.Elapsed.Ticks * Hz / Sekunda - ile - n / 4; if (n == 0 ? brak > Hz / 5 : brak > Hz * 3 / 20)
@@ -109,7 +120,7 @@ namespace VelivoOrbit
                     Oddaj(); if (ostatni) return; Thread.Sleep(40);
                 }
             }
-            catch (Exception ex) { Dziennik.Blad(ex, "nagrywanie: dźwięk"); blad = blad ?? ex.Message; stop = true; } finally { s?.Dispose(); }
+            catch (Exception ex) { Dziennik.Blad(ex, "nagrywanie: dźwięk"); blad = blad ?? ex.Message; stop = true; } finally { s?.Dispose(); mik?.Dispose(); }
         }
 
         [StructLayout(LayoutKind.Sequential)] struct Kursor { internal int Cb, Fl; internal IntPtr H; internal int X, Y; } [StructLayout(LayoutKind.Sequential)] struct Ikona { internal int Jest, X, Y; internal IntPtr Maska, Barwa; }
@@ -118,7 +129,7 @@ namespace VelivoOrbit
         [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, uint co);
     }
 
-    // dźwięk z głośników, od razu w 48 kHz, stereo, 16 bitów
+    // dźwięk z głośników albo z mikrofonu, od razu w 48 kHz, stereo, 16 bitów
     sealed class SluchGlosnikow : IDisposable
     {
         [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -128,10 +139,10 @@ namespace VelivoOrbit
         [StructLayout(LayoutKind.Sequential, Pack = 2)] struct Format { internal ushort Typ, Kanaly; internal int Hz, Bajty; internal ushort Blok, Bity, Wiecej; }
         IKlient k; ISluch s; internal readonly string Id;
         static void Musi(int hr, string co) { if (hr < 0) throw new COMException(co, hr); }
-        internal SluchGlosnikow()
+        internal SluchGlosnikow(bool mikrofon = false)
         {
-            Id = Sterowanie.IdWyjscia(); k = Sterowanie.Skladnik(typeof(IKlient).GUID) as IKlient; if (k == null) throw new COMException("brak głośników", unchecked((int)0x80070490)); var f = new Format { Typ = 1, Kanaly = 2, Hz = Nagranie.Hz, Bajty = Nagranie.Hz * 4, Blok = 4, Bity = 16 };
-            try { Musi(k.Initialize(0, 0x88020000, 10000000, 0, ref f, IntPtr.Zero), "Initialize"); var g = typeof(ISluch).GUID; Musi(k.GetService(ref g, out var o), "GetService"); s = (ISluch)o; Musi(k.Start(), "Start"); } catch { Dispose(); throw; }   // to, co gra, przeliczone przez Windows na nasz format
+            if (mikrofon) k = Sterowanie.SkladnikMikrofonu(typeof(IKlient).GUID, out Id) as IKlient; else { Id = Sterowanie.IdWyjscia(); k = Sterowanie.Skladnik(typeof(IKlient).GUID) as IKlient; } if (k == null) throw new COMException("brak głośników", unchecked((int)0x80070490)); var f = new Format { Typ = 1, Kanaly = 2, Hz = Nagranie.Hz, Bajty = Nagranie.Hz * 4, Blok = 4, Bity = 16 };
+            try { Musi(k.Initialize(0, mikrofon ? 0x88000000 : 0x88020000, 10000000, 0, ref f, IntPtr.Zero), "Initialize"); var g = typeof(ISluch).GUID; Musi(k.GetService(ref g, out var o), "GetService"); s = (ISluch)o; Musi(k.Start(), "Start"); } catch { Dispose(); throw; }   // to, co gra, przeliczone przez Windows na nasz format
         }
         // dokłada jedną porcję; false = na razie nic więcej
         internal bool Czytaj(ref byte[] b, ref int n)
@@ -164,21 +175,21 @@ namespace VelivoOrbit
         }
         // najpierw koder karty graficznej, a gdy sterownik go nie daje - programowy
         // Windows trzyma jeszcze chwilę plik po nieudanej próbie, więc druga dostaje własną nazwę, a pusty plik znika
-        internal static ZapisMp4 Otworz(string plik, int w, int h)
+        internal static ZapisMp4 Otworz(string plik, int w, int h, bool glos)
         {
-            try { return new ZapisMp4(plik, w, h, true); } catch (COMException ex) { Dziennik.Uwaga("nagrywanie bez karty: " + ex.Message); }
-            Sprzatnij(plik); var drugi = Path.Combine(Path.GetDirectoryName(plik), Path.GetFileNameWithoutExtension(plik) + " (2).mp4"); try { return new ZapisMp4(drugi, w, h, false); } catch { Sprzatnij(drugi); throw; }
+            try { return new ZapisMp4(plik, w, h, true, glos); } catch (COMException ex) { Dziennik.Uwaga("nagrywanie bez karty: " + ex.Message); }
+            Sprzatnij(plik); var drugi = Path.Combine(Path.GetDirectoryName(plik), Path.GetFileNameWithoutExtension(plik) + " (2).mp4"); try { return new ZapisMp4(drugi, w, h, false, glos); } catch { Sprzatnij(drugi); throw; }
         }
         internal static void Sprzatnij(string plik) => ThreadPool.QueueUserWorkItem(_ => { for (int i = 0; i < 20 && File.Exists(plik); i++) { try { File.Delete(plik); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(300); } } });
         internal readonly string Plik;
-        ZapisMp4(string plik, int w, int h, bool karta)
+        ZapisMp4(string plik, int w, int h, bool karta, bool glos)
         {
             Plik = plik; if (!start) { Musi(MFStartup(0x20070, 0), "MFStartup"); start = true; } bajtow = w * h * 3 / 2; long wym = (long)w << 32 | (uint)h, kl = (long)Nagranie.Klatki << 32 | 1u, jeden = 1L << 32 | 1; const string Wym = "1652c33d-d6b2-4012-b834-72030849a37d", Kl = "c459a2e8-3d2c-4e44-b132-fee5156c7bb0", Prop = "c6376a1e-8d0a-4027-be45-6d9a0ad39bb6", Prz = "e2724bb8-e676-4806-b4b2-a8d6efb44ccd", Kan = "37e48bf5-645e-4c5b-89de-ada9e29b696a", Cz = "5faeeae7-0290-4c31-9e8a-c534f68d9dba", Baj = "1aab75c8-cfef-451c-ab95-ac034b8e1731", Bit = "f2deb57f-40fa-4764-aa33-ed4f2d1ff669", Blok = "322de230-9eeb-43bd-ab7a-ff412251541d";
             try
             {
                 Musi(MFCreateAttributes(out var a, 1), "MFCreateAttributes"); opisy.Add(a); if (karta) { var g = new Guid("a634a91c-822b-41b9-a494-4de4643612b0"); Musi(a.SetUINT32(ref g, 1), "atrybut"); } Musi(MFCreateSinkWriterFromURL(plik, IntPtr.Zero, a, out p), "MFCreateSinkWriterFromURL");
-                long bity = Math.Max(4000000, Math.Min(20000000, (long)w * h * Nagranie.Klatki / 8)); Musi(p.AddStream(Typ(true, 0x34363248, ("20332624-fb0d-4d9e-bd0d-cbf6786c102e", bity), (Prz, 2), (Wym, wym), (Kl, kl), (Prop, jeden)), out obraz), "AddStream H.264"); Musi(p.AddStream(Typ(false, 0x1610, (Bit, 16), (Cz, Nagranie.Hz), (Kan, 2), (Baj, 24000)), out dzwiek), "AddStream AAC");
-                Musi(p.SetInputMediaType(obraz, Typ(true, 0x3231564E, (Prz, 2), (Wym, wym), (Kl, kl), (Prop, jeden)), IntPtr.Zero), "koder obrazu"); Musi(p.SetInputMediaType(dzwiek, Typ(false, 1, (Bit, 16), (Cz, Nagranie.Hz), (Kan, 2), (Blok, 4), (Baj, Nagranie.Hz * 4)), IntPtr.Zero), "koder dźwięku"); Musi(p.BeginWriting(), "BeginWriting");
+                long bity = Math.Max(4000000, Math.Min(20000000, (long)w * h * Nagranie.Klatki / 8)); Musi(p.AddStream(Typ(true, 0x34363248, ("20332624-fb0d-4d9e-bd0d-cbf6786c102e", bity), (Prz, 2), (Wym, wym), (Kl, kl), (Prop, jeden)), out obraz), "AddStream H.264"); if (glos) Musi(p.AddStream(Typ(false, 0x1610, (Bit, 16), (Cz, Nagranie.Hz), (Kan, 2), (Baj, 24000)), out dzwiek), "AddStream AAC");
+                Musi(p.SetInputMediaType(obraz, Typ(true, 0x3231564E, (Prz, 2), (Wym, wym), (Kl, kl), (Prop, jeden)), IntPtr.Zero), "koder obrazu"); if (glos) Musi(p.SetInputMediaType(dzwiek, Typ(false, 1, (Bit, 16), (Cz, Nagranie.Hz), (Kan, 2), (Blok, 4), (Baj, Nagranie.Hz * 4)), IntPtr.Zero), "koder dźwięku"); Musi(p.BeginWriting(), "BeginWriting");
             }
             catch { Dispose(); throw; } finally { foreach (var o in opisy) Marshal.ReleaseComObject(o); opisy.Clear(); }
         }

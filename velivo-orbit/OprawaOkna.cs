@@ -30,8 +30,8 @@ namespace VelivoOrbit
         // bezpiecznik (właściciel 2026-12-27: „żeby przełączyć okno na standardowe windows”): program, który nie dogaduje się z naszą oprawą, dostaje swoje okno i tak już się otwiera. Wraca przyciskiem z meldunku albo z menu programu
         internal void ZwykleOkno(IntPtr h, bool zwykle, bool raz = false)
         {
-            var prog = Win.Program(h).ToLowerInvariant(); if (prog == "" || przestrzen == null) return; if (Przypiety(h)) OdepnijOkno(h); if (!zwykle || !raz) { U.Wolne.Remove(prog); if (zwykle) U.Wolne.Add(prog); Zapisz(); } przestrzen.Raz(h, zwykle && raz); Dzwiek.Graj("odlozenie");
-            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); PrzO(h).Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr("Zwykłe okno Windows"), nazwa, Tr("W oprawie Orbit"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
+            if (przestrzen == null) return; var prog = Win.KluczOkna(h).ToLowerInvariant(); if (prog == "") { Melduj(Meldunki.Blad, Tr("Nie udało się zmienić okna"), Tr("Windows nie pozwala sprawdzić, jaki to program")); return; } if (Przypiety(h)) OdepnijOkno(h); if (!zwykle || !raz) ZapamietajZwykle(prog, zwykle); przestrzen.Raz(h, zwykle && raz); Dzwiek.Graj("odlozenie");
+            if (!zwykle) { PokazProgram(h); return; } var nazwa = Win.Tytul(h); PrzO(h).Oddaj(h); Win.Pokaz(h); Potem(1000, () => Melduj(Meldunki.Gotowe, Tr(raz ? "Zwykłe okno: tylko raz" : "Zwykłe okno: zawsze"), nazwa, Tr("W oprawie Orbit"), () => ZwykleOkno(h, false)));   // dopiero gdy wiadomo, czy pod oknem są Stery, czy Kosmos
         }
 
         void WyborZwyklego(Action raz, Action zawsze) => Krag(Srodek(), Tr("Zwykłe okno Windows"), new List<(string, Action)> { (Tr("Tylko raz"), raz), (Tr("Do odwołania"), zawsze) }, true, "o-okno", "przypiete");

@@ -64,6 +64,8 @@ namespace VelivoOrbit
         {
             GetWindowThreadProcessId(h, out var pid); return PlikProcesu(pid);
         }
+        // aplikacje ze sklepu mają wspólny plik okna, więc każdą rozróżnia jej identyfikator; inaczej dwie zapisywały się jako jedna
+        internal static string KluczOkna(IntPtr h) { var s = Program(h); if (!s.EndsWith("\\applicationframehost.exe", StringComparison.OrdinalIgnoreCase)) return s; var a = Aumid(h); return a == "" ? s : "app:" + a; }
         // program ze sklepu poznaje się po identyfikatorze, nie po pliku: ma go okno albo proces. "" = zwykły program
         internal static string Aumid(IntPtr h)
         {

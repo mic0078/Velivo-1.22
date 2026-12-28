@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -85,6 +86,7 @@ namespace VelivoOrbit
     {
         internal static readonly PlikDanych<SpisOgladanych> Dane = new PlikDanych<SpisOgladanych>("ogladane.json"); static SpisOgladanych s; const int Najwiecej = 300; static int zapisane;
         static SpisOgladanych S { get { if (s != null) return s; s = Dane.Wczytaj(); s.L = s.L ?? new List<Slad>(); s.L.RemoveAll(x => string.IsNullOrEmpty(x?.P)); return s; } }
+        internal static void Przemianuj(Func<string, string> n) { bool zm = false; foreach (var x in S.L) { var q = n(x.P); if (q == x.P) continue; x.P = q; zm = true; } if (zm) Dane.Zachowaj(S); }
         internal static List<Slad> Lista => S.L;   // najnowsze pierwsze
         internal static bool Wlaczona { get => S.Wlaczona; set { S.Wlaczona = value; Dane.Zachowaj(S); } }
         internal static Slad Znajdz(string p) => S.L.Find(x => x.P.Equals(p, StringComparison.OrdinalIgnoreCase));
@@ -113,12 +115,17 @@ namespace VelivoOrbit
                 foreach (var c in s.Czasy) Nagrania.Dlugosc(c.Key, c.Value); return s;
             }
         }
+        internal static void Przemianuj(Func<string, string> n)
+        {
+            bool zm = false; List<string> L(List<string> l) { if (l == null) return null; var x = l.Select(n).ToList(); if (!x.SequenceEqual(l)) zm = true; return x; }
+            foreach (var b in S.L) { b.Pliki = L(b.Pliki); b.Pomin = L(b.Pomin); var f = new Dictionary<string, List<string>>(); foreach (var x in b.Foldery) { var k = n(x.Key); if (k != x.Key) zm = true; f[k] = L(x.Value); } b.Foldery = f; } if (!zm) return; foreach (var k in S.Czasy.Keys.Where(k => n(k) != k).ToList()) { var v = S.Czasy[k]; S.Czasy.Remove(k); S.Czasy[n(k)] = v; } Zachowaj();
+        }
         internal static List<Biblioteka> Lista => S.L; internal static Biblioteka Znajdz(string id) => S.L.Find(x => x.Id == id); internal static void Zachowaj() => Dane.Zachowaj(S); internal static void OdNowa() => s = null;
         internal static Biblioteka Nowa(string nazwa) { var b = new Biblioteka { Id = Guid.NewGuid().ToString("N"), Nazwa = nazwa }; S.L.Add(b); Zachowaj(); return b; }
         internal static void Usun(Biblioteka b) { S.L.Remove(b); var zyja = new HashSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in S.L) zyja.UnionWith(Pliki(x)); foreach (var k in new List<string>(S.Czasy.Keys)) if (!zyja.Contains(k)) S.Czasy.Remove(k); Zachowaj(); }
         internal static List<string> Pliki(Biblioteka b)
         {
-            var bylo = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<string>(); foreach (var p in b.Pliki) if (bylo.Add(p)) l.Add(p); if (b.Foldery.Count == 0) return l; var bez = new HashSet<string>(b.Pomin, StringComparer.OrdinalIgnoreCase); foreach (var f in b.Foldery.Values) if (f != null) foreach (var p in f) if (!bez.Contains(p) && bylo.Add(p)) l.Add(p); return l;
+            var bylo = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var l = new List<string>(); foreach (var p in b.Pliki) if (!SledzeniePlikow.Usuniety(p) && bylo.Add(p)) l.Add(p); if (b.Foldery.Count == 0) return l; var bez = new HashSet<string>(b.Pomin, StringComparer.OrdinalIgnoreCase); foreach (var f in b.Foldery.Where(x => !SledzeniePlikow.Usuniety(x.Key)).Select(x => x.Value)) if (f != null) foreach (var p in f) if (!bez.Contains(p) && bylo.Add(p)) l.Add(p); return l;
         }
         internal static bool Ma(Biblioteka b, string p) => b.Pliki.Exists(x => x.Equals(p, StringComparison.OrdinalIgnoreCase)) || Pliki(b).Exists(x => x.Equals(p, StringComparison.OrdinalIgnoreCase));
         internal static int Dodaj(Biblioteka b, IEnumerable<string> l) { int n = 0; foreach (var p in l) { if (Ma(b, p)) continue; b.Pomin.RemoveAll(x => x.Equals(p, StringComparison.OrdinalIgnoreCase)); if (!Ma(b, p)) b.Pliki.Add(p); n++; } if (n > 0) Zachowaj(); return n; }

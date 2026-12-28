@@ -196,7 +196,7 @@ namespace VelivoOrbit
         }
 
         // ---------- folder ----------
-        List<Rzecz> UlubionePliki() { var l = Wszystko.Where(r => !r.Program && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).ToList(); foreach (var p in U.ObokUlubione) if (!l.Any(x => x.Otworz.Equals(p, StringComparison.OrdinalIgnoreCase))) l.Add(new Rzecz { Id = p.ToLowerInvariant(), Nazwa = NazwaFolderu(p), Otworz = p, Folder = true, Dom = "pliki" }); return l.OrderBy(r => r.Folder ? 0 : 1).ThenBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        List<Rzecz> UlubionePliki() { var l = Wszystko.Where(r => !r.Program && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).ToList(); foreach (var p in U.ObokUlubione) if (!SledzeniePlikow.Usuniety(p) && !l.Any(x => x.Otworz.Equals(p, StringComparison.OrdinalIgnoreCase))) l.Add(new Rzecz { Id = p.ToLowerInvariant(), Nazwa = NazwaFolderu(p), Otworz = p, Folder = true, Dom = "pliki" }); return l.OrderBy(r => r.Folder ? 0 : 1).ThenBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList(); }
         List<Rzecz> PlikiLadowni() => w.Sciezka == null ? w.Id == Ulubione1 ? UlubionePliki().Where(r => w.Filtr == "" || Ma(r.Nazwa, w.Filtr)).ToList() : znalezione?.Where(x => !x.Folder).ToList() ?? new List<Rzecz>() : Lista().Where(r => w.Filtr == "" || Ma(r.Nazwa, w.Filtr)).ToList();
         void RysujFolder(Action<FrameworkElement, double, double> Na, double kw, double kh)
         {

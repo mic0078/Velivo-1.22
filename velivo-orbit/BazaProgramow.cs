@@ -18,6 +18,7 @@ namespace VelivoOrbit
         public sealed class Wpis { public string Id { get; set; } public string Nazwa { get; set; } public string Cel { get; set; } public string Arg { get; set; } public string Dom { get; set; } public string Kopia { get; set; } public long Data { get; set; } public long Dodano { get; set; } public List<string> Sprawdz { get; set; } public List<string> Numery { get; set; } public string Skrot { get; set; } public bool ZFolderu { get; set; } public long Brak { get; set; } }
         internal static string Folder = Path.Combine(Dziennik.Folder, "programy"); static string Plik => Path.Combine(Folder, "baza.json"); static readonly object _kl = new object(); static List<Wpis> l;
         internal static Func<string, bool> JestDysk = k => Directory.Exists(k);   // w próbach podstawiane
+        internal static bool Zna(string id) { lock (_kl) return Lista().Any(x => x.Id == id); }
         internal static bool Nasza(string p) => p.StartsWith(Folder + "\\", StringComparison.OrdinalIgnoreCase);
         static List<Wpis> Lista()
         {

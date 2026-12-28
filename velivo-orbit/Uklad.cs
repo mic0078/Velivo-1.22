@@ -173,7 +173,7 @@ namespace VelivoOrbit
             void L(List<string> l) { for (int i = 0; i < l.Count; i++) l[i] = N(l[i]); }
             void D<T>(Dictionary<string, T> d) { foreach (var k in d.Keys.Where(k => N(k) != k).ToList()) { var v = d[k]; d.Remove(k); d[N(k)] = v; } }
             foreach (var p in typeof(Uklad).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) switch (p.GetValue(this)) { case List<string> l: L(l); break; case Dictionary<string, string> d: D(d); break; case Dictionary<string, int> d: D(d); break; case Dictionary<string, List<string>> d: D(d); foreach (var l in d.Values) L(l); break; }
-            BazaProgramow.Przemianuj(N); ObokL = N(ObokL); ObokP = N(ObokP); if (Wlasne.TryGetValue(nowa, out var w) && w == Path.GetFileName(stara)) Wlasne[nowa] = Path.GetFileName(nowa);
+            BazaProgramow.Przemianuj(N); Biblioteki.Przemianuj(N); Ogladane.Przemianuj(N); ObokL = N(ObokL); ObokP = N(ObokP); if (Wlasne.TryGetValue(nowa, out var w) && w == Path.GetFileName(stara)) Wlasne[nowa] = Path.GetFileName(nowa);
         }
         // false = nie zapisano (komunikat w oknie)
         // wpis bez nazwy programu (okno zamknięte w chwili sprawdzania) psuł odczyt całego pliku; starsze wersje Orbita mogły go zapisać

@@ -178,25 +178,5 @@ namespace VelivoOrbit
             }
             if (archTrwa) { archiwa.Enqueue(Rusz); Powiedz(Tr("W kolejce: zacznę, gdy skończę poprzednie")); } else Rusz();
         }
-
-        // ---------- to, co pod prawym przyciskiem dodają inne programy ----------
-        void WiecejOpcji(string plik, string nazwa, Point p)
-        {
-            Powiedz(Tr("Sprawdzam…")); ThreadPool.QueueUserWorkItem(_ =>
-            {
-                Process pr = null; List<MenuWindows.Pozycja> l = null; try { pr = MenuWindows.Pytaj(plik, out l); } catch (Exception ex) { Dziennik.Blad(ex, "menu Windows"); }
-                Dispatcher.BeginInvoke(new Action(() => { if (pr == null || l == null || l.Count == 0) { if (pr != null) MenuWindows.Koniec(pr); Powiedz(Tr("Inne programy nic tu nie dodają")); return; } dymek.Visibility = Visibility.Collapsed; KragOpcji(pr, l, nazwa, p); }));
-            });
-        }
-        void KragOpcji(Process pr, List<MenuWindows.Pozycja> l, string tytul, Point p)
-        {
-            const int naraz = 12; void Strona(int od)
-            {
-                bool wybrane = false; var k = l.Skip(od).Take(l.Count - od > naraz + 1 ? naraz : naraz + 1).Select(x => (x.T.Length > 44 ? x.T.Substring(0, 43) + "…" : x.T, (Action)(() => { wybrane = true; if (x.P != null) KragOpcji(pr, x.P, x.T, p); else MenuWindows.Wykonaj(pr, x.Id); }))).ToList(); if (l.Count - od > naraz + 1) k.Add((Tr("Pokaż więcej"), () => { wybrane = true; Strona(od + naraz); }));
-                Krag(p, tytul, k, true, ""); poZamknieciu = () => { Dispatcher.BeginInvoke(new Action(() => { if (!wybrane) MenuWindows.Koniec(pr); })); };   // bez wyboru mały proces nie zostaje
-            }
-            Strona(0);
-        }
-        Action poZamknieciu;
     }
 }

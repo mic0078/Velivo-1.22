@@ -2040,6 +2040,11 @@ namespace Velivo
             { "? Programy z niego zejdą z planety, na komputerze nic się nie zmieni.", "? Its programs will leave the planet; nothing changes on the computer." },
             { " nie jest już czytany", " is no longer read" },
             { "Leżą na planecie ", "They are on planet " },
+            { "Plik", "File" },
+            { "Inne programy", "Other programs" },
+            { "Sprawdzam, co dodają inne programy…", "Checking what other programs add…" },
+            { "Znalazłem w nowym miejscu: ", "Found in a new place: " },
+            { "Znalezione w nowych miejscach: ", "Found in new places: " },
         };
     }
 }

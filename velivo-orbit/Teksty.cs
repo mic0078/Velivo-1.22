@@ -2005,6 +2005,9 @@ namespace Velivo
             { "Zrzut ekranu gotowy", "Screenshot ready" },
             { "Nagranie ekranu gotowe", "Screen recording ready" },
             { " zeszło ze środka. Na komputerze zostaje bez zmian", " is off the center. It stays on the computer unchanged" },
+            { "Odznacz wszystko", "Clear selection" },
+            { "Zaznacz", "Select" },
+            { "Odznacz", "Deselect" },
         };
     }
 }

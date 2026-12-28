@@ -904,7 +904,7 @@ namespace VelivoOrbit
         void Porzuc() { var k = ciagniete; ciagniete = null; if (!ruch) return; ruch = false; KursorOrbita.Przesuwaj(false); if (pole.IsMouseCaptured) pole.ReleaseMouseCapture(); k.Przesun(0, 0); k.Unies(false); k.IsHitTestVisible = true; Panel.SetZIndex(k, 0); Trzyma(); }
 
         // Esc na klawiaturze i B na kontrolerze: zawsze jeden krok wstecz
-        bool Cofnij() { if (ciagniete != null && ruch) { Porzuc(); Rysuj(null, false); } else if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke(); else if (SzybkieWidac) ZwinSzybkie(); else if (wziete != null) { wziete = null; Trzyma(); } else if (uklada) Ukladaj(false); else if (szukaj.Text != "") szukaj.Text = ""; else if (w.Filtr != "" && szukajTu != null) szukajTu.Text = ""; else if (przestrzen != null && przestrzen.Czeka) { przestrzen.NieCzekajNaDrugi(); Powiedz(Tr("Zostaje jeden program")); } else if (w.T != Typ.Srodek) Wstecz(); else return false; return true; }
+        bool Cofnij() { if (ciagniete != null && ruch) { Porzuc(); Rysuj(null, false); } else if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke(); else if (SzybkieWidac) ZwinSzybkie(); else if (wziete != null) { wziete = null; Trzyma(); } else if (uklada) Ukladaj(false); else if (szukaj.Text != "") szukaj.Text = ""; else if (zaznL.Count > 0) OdznaczL(); else if (w.Filtr != "" && szukajTu != null) szukajTu.Text = ""; else if (przestrzen != null && przestrzen.Czeka) { przestrzen.NieCzekajNaDrugi(); Powiedz(Tr("Zostaje jeden program")); } else if (w.T != Typ.Srodek) Wstecz(); else return false; return true; }
         void Klawisz(object s, KeyEventArgs e)
         {
             if (powitanie != null) { e.Handled = true; pominPowitanie(); return; }

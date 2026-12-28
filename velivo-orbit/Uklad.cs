@@ -138,6 +138,7 @@ namespace VelivoOrbit
         public bool Prowadz { get; set; }   // przewodnik w nowych miejscach (Przewodnik.cs); włącza się po pierwszych krokach nowego użytkownika
         public List<string> Zna { get; set; } = new List<string>();   // miejsca, które przewodnik już opisał
         public int LadWidok { get; set; }   // Ładownia: 0 duże kafle, 1 małe, 2 lista
+        public Dictionary<string, int> UkladyGrup { get; set; }   // grupa Sterów -> jak leżą w niej programy (RozkladGrupy); brak = w rzędach
         public int ProgramyKolej { get; set; } = 2;   // zarządca programów: 0 nazwa A-Z, 1 najnowsze, 2 największe
         public Dictionary<string, string> GrupyProgramow { get; set; }   // program -> grupa wybrana przez użytkownika
         public bool ProgramyWSterach { get; set; }

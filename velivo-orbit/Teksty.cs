@@ -648,6 +648,8 @@ namespace Velivo
             { "Zarządca programów w Sterach: ", "Program manager in the Controls: " },
             { "To spis wszystkiego, co jest zainstalowane. Po lewej wybierasz grupę, u góry kolejność. „Odinstaluj” zawsze najpierw zapyta.", "This is a list of everything installed. Choose a group on the left and the order at the top. “Uninstall” always asks first." },
             { "Tu odinstalujesz niepotrzebne programy. Kliknij, gdy zechcesz", "Here you can uninstall programs you don't need. Click when you like" },
+            { "W rzędach", "In rows" },
+            { "Jak mają leżeć programy w tej grupie", "How the programs in this group are laid out" },
             { "Wejdź głębiej albo kliknij: ", "Go deeper or click: " }, { "Gdzie zrobić nowy folder?", "Where should the new folder go?" }, { "Zrób nowy folder w tej kuli", "Make a new folder in this sphere" },
             { "Tu nie wolno zapisywać. Wybierz inny folder", "Saving here is not allowed. Choose another folder" },
             { "Na dysku brakuje miejsca", "The disk is out of space" },

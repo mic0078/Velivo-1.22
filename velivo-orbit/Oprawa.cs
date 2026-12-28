@@ -175,7 +175,7 @@ namespace VelivoOrbit
             (okienko, okienkoZ) = NoweOkienko(t, k, trzyma, z => { if (z == okienkoZ) ZamknijOkienko(); }); okienko.Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute; okienko.HorizontalOffset = lewy; okienko.VerticalOffset = poleT / skalaO + Srodek(k).Y + k.D / 2 + 2; okienko.IsOpen = true;
         }
         // to samo okienko mają przyciski w Kosmosie
-        internal static (System.Windows.Controls.Primitives.Popup, System.Windows.Threading.DispatcherTimer) NoweOkienko(FrameworkElement t, Kolo k, Func<bool> trzyma, Action<System.Windows.Threading.DispatcherTimer> zamknij)
+        internal static (System.Windows.Controls.Primitives.Popup, System.Windows.Threading.DispatcherTimer) NoweOkienko(FrameworkElement t, FrameworkElement k, Func<bool> trzyma, Action<System.Windows.Threading.DispatcherTimer> zamknij)
         {
             var zeg = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) }; zeg.Tick += Dziennik.Pewnie(() => { zeg.Stop(); if (t.IsMouseOver || trzyma() || k.IsMouseOver) { zeg.Start(); return; } zamknij(zeg); }); zeg.Start();
             return (new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Child = t }, zeg);

@@ -64,7 +64,7 @@ namespace VelivoOrbit
         static string CoTo(ICollection<string> l) => l.Count == 1 ? Path.GetFileName(l.First()) : Tr("rzeczy: ") + l.Count;
 
         // „Kopiuj do…”: dysk, folder, podfolder i przycisk „Kopiuj tutaj”
-        void DokadPliki(List<string> l, bool przenies) => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr(przenies ? "Dokąd przenieść?" : "Dokąd skopiować?"), Kazdy = true, Cel = true, Tak = Tr(przenies ? "Przenieś tutaj" : "Kopiuj tutaj"), Wybor = f => { if (!f.Folder) return; while (droga.Count > 0 && w.Kazdy) w = droga.Pop(); Rysuj(null, true); KopiujDo(l, f.Otworz, przenies); } }, null);
+        void DokadPliki(List<string> l, bool przenies) => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr(przenies ? "Dokąd przenieść?" : "Dokąd skopiować?"), Kazdy = true, Cel = true, Nowy = true, Tak = Tr(przenies ? "Przenieś tutaj" : "Kopiuj tutaj"), Wybor = f => { if (!f.Folder) return; while (droga.Count > 0 && w.Kazdy) w = droga.Pop(); Rysuj(null, true); KopiujDo(l, f.Otworz, przenies); } }, null);
 
         // ---------- kopiowanie ----------
         // sprawdzenie idzie w tle, bo uśpiony dysk budzi się kilka sekund; pytanie tylko wtedy, gdy coś o tej nazwie już tam leży

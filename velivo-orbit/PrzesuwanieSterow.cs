@@ -74,7 +74,7 @@ namespace VelivoOrbit
         void Pusc(bool zapisz)
         {
             var k = ciagniony; var p = panel; var g = nadGrupa; bool byl = rusza; ciagniony = null; rusza = false; nadGrupa = null; if (!byl) return; if (p.IsMouseCaptured) p.ReleaseMouseCapture(); (g as Kolo)?.Unies(false); Panel.SetZIndex(k, 0); k.Opacity = 1; Odsun(k, 0); if (!zapisz) { stan = ""; Odswiez(); return; }
-            if (g != null) { var x = WszystkieWpisy.FirstOrDefault(q => q.K == Klucz(k)); stan = ""; if (x != null) { o.DoGrupy(x.K, o.NazwaWpisu(x), Klucz(g).Substring(2)); return; } } Zapisz1(p);
+            if (g != null) { var x = WszystkieWpisy.FirstOrDefault(q => q.K == Klucz(k)); stan = ""; if (x != null) { if (Klucz(g) == KluczGrup) { Odswiez(); Kregi(() => o.WybierzGrupe(x.K, o.NazwaWpisu(x))); } else o.DoGrupy(x.K, o.NazwaWpisu(x), Klucz(g).Substring(2)); return; } } Zapisz1(p);
         }
         void Zapisz1(StackPanel p) { Zapamietaj(o.U.KolejSterow, Rzeczy(p).Select(Klucz).Distinct().ToList()); Dzwiek.Graj("odlozenie"); o.U.Zapisz(); stan = ""; o.OdswiezStery(); }
     }

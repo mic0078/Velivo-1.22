@@ -179,7 +179,7 @@ namespace VelivoOrbit
     {
         internal const string TloZnak = "M5,15.5 L12,8.5 L19,15.5"; const string TloId = "sys:tlo:";
         List<WTle.Program> wTle; bool tloCzyta;
-        internal void ProgramyWTle() { Ukladaj(false); if (w.T == Typ.WTle) { CzytajTlo(); return; } wTle = null; Wejdz(new Widok { T = Typ.WTle, Tytul = Tr("Daleka galaktyka") }, null); CzytajTlo(); }
+        internal void ProgramyWTle() { Ukladaj(false); if (w.T == Typ.WTle) { CzytajTlo(); return; } Wejdz(new Widok { T = Typ.WTle, Tytul = Tr("Daleka galaktyka") }, null); CzytajTlo(); }
         void CzytajTlo()
         {
             if (tloCzyta) return; tloCzyta = true;

@@ -18,7 +18,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         sealed class RuchA { internal string Klucz, Nazwa; internal Rzecz R; internal ImageSource Obraz; internal RuchAplikacji.Aplikacja A; internal double O, W; internal RuchSieci.Dzien Zakres; }
-        int ruchWidok, ruchZakres; bool ruchLaczy;   // 0 dni, 1 miesiące, 2 aplikacje; 0 dziś, 1 ten miesiąc, 2 od początku
+        static RuchAplikacji.Spis ruchOstatni; int ruchWidok, ruchZakres; bool ruchLaczy;   // 0 dni, 1 miesiące, 2 aplikacje; 0 dziś, 1 ten miesiąc, 2 od początku
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _nazwyA = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
         static RuchSieci.Dzien Ruch1(long[] x) => new RuchSieci.Dzien { KabelO = x?[0] ?? 0, KabelW = x?[1] ?? 0 };
         static RuchSieci.Dzien RuchDnia(RuchAplikacji.Aplikacja a, DateTime d) { a.Dni.TryGetValue(d.ToString("yyyy-MM-dd"), out var x); return Ruch1(x); }
@@ -38,7 +38,7 @@ namespace VelivoOrbit
         internal void OtworzRuchSieci()
         {
             Dzwiek.Graj("menu"); Nakladka(); bool jest = true, pyta = false, byl = false; TextBlock teraz = null, wys = null; long o0 = 0, w0 = 0; var st = Stopwatch.StartNew(); var z = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; int nr = 0;
-            RuchAplikacji.Spis spisA = null; Dictionary<string, long[]> chwila = null; var tempo = new Dictionary<string, (double o, double w)>(); string jedna = null, szuka = ""; double miejsce = 0; Action naChwile = null;
+            RuchAplikacji.Spis spisA = Sluza.Stala() ? ruchOstatni : null; Dictionary<string, long[]> chwila = null; var tempo = new Dictionary<string, (double o, double w)>(); string jedna = null, szuka = ""; double miejsce = 0; Action naChwile = null;
             void Odczyt()
             {
                 if (pyta) return; pyta = true; bool chce = ruchWidok == 2 && Sluza.Stala(); ThreadPool.QueueUserWorkItem(_ =>
@@ -46,7 +46,7 @@ namespace VelivoOrbit
                     long o = 0, wy = 0; double s = 0; bool ok = false; RuchAplikacji.Spis sp = null; string ch = null; try { if (nr++ % 20 == 0) RuchSieci.Policz(); foreach (var k in RuchSieci.Karty()) { o += k.o; wy += k.w; } if (chce) { if (spisA == null || nr % 5 == 0) { var t = Sluza.Zapytaj("RUCH"); sp = t == null ? null : RuchAplikacji.Odczytaj(t); if (sp != null) NazwijA(sp); } ch = Sluza.Zapytaj("TERAZ"); } s = st.Elapsed.TotalSeconds; st.Restart(); ok = true; } catch (NetworkInformationException ex) { Dziennik.Blad(ex, "ruch w sieci"); }
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        pyta = false; if (!jest || !ok) return; bool pierwszyA = sp != null && spisA == null; if (sp != null) spisA = sp; if (ch != null) { var c = RuchAplikacji.OdczytajChwile(ch); tempo.Clear(); if (chwila != null && s > 0.2) foreach (var x in c) { chwila.TryGetValue(x.Key, out var b); double a1 = x.Value[0] - (b?[0] ?? 0), a2 = x.Value[1] - (b?[1] ?? 0); if (a1 > 0 || a2 > 0) tempo[x.Key] = (Math.Max(0, a1) / s, Math.Max(0, a2) / s); } chwila = c; }
+                        pyta = false; if (!jest || !ok) return; bool pierwszyA = sp != null && spisA == null; if (sp != null) spisA = ruchOstatni = sp; if (ch != null) { var c = RuchAplikacji.OdczytajChwile(ch); tempo.Clear(); if (chwila != null && s > 0.2) foreach (var x in c) { chwila.TryGetValue(x.Key, out var b); double a1 = x.Value[0] - (b?[0] ?? 0), a2 = x.Value[1] - (b?[1] ?? 0); if (a1 > 0 || a2 > 0) tempo[x.Key] = (Math.Max(0, a1) / s, Math.Max(0, a2) / s); } chwila = c; }
                         if (byl && s > 0.2 && teraz != null && jedna == null) { teraz.Text = RuchSieci.Szybko(Math.Max(0, o - o0) / s); wys.Text = Tr("pobieranie") + "\n" + Tr("wysyłanie ") + RuchSieci.Szybko(Math.Max(0, wy - w0) / s); } o0 = o; w0 = wy; if (!byl || pierwszyA) { byl = true; Rysuj1(); } else naChwile?.Invoke();
                     }));
                 });

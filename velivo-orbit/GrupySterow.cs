@@ -39,7 +39,7 @@ namespace VelivoOrbit
             U.SteryGrupy = U.SteryGrupy ?? new Dictionary<string, string>(); U.SteryGrupy[klucz] = m; if (klucz.StartsWith("r:", StringComparison.Ordinal) && !U.Listwa.Contains(klucz.Substring(2))) U.Listwa.Add(klucz.Substring(2));   // wybrany ręcznie zostaje w Sterach także wtedy, gdy nie działa
             Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Zrobione(nazwa, m == NaWierzchu ? Tr(" stoi teraz na wierzchu Sterów") : Tr(" jest teraz w grupie: ") + NazwaGrupy(m));
         }
-        void WybierzGrupe(string klucz, string nazwa)
+        internal void WybierzGrupe(string klucz, string nazwa)
         {
             var l = new[] { NaWierzchu }.Concat(PlanetySterow()).Concat(new[] { Pozostale }).ToList(); string jest = null; U.SteryGrupy?.TryGetValue(klucz, out jest);
             Wybierz(Tr("Gdzie w Sterach?"), jest == null ? -1 : l.IndexOf(jest), l.Select(m => (NazwaGrupy(m), (Action)(() => DoGrupy(klucz, nazwa, m)))).ToList(), l.Select(m => m == Pozostale ? "o-wiecej" : m == NaWierzchu ? "o-listwa" : RysunekDla(m)).ToArray());
@@ -84,7 +84,7 @@ namespace VelivoOrbit
         // kapsuła z tego samego szkła co przyciski w Sterach, równo nad nimi (właściciel 2026-12-27: „ten łuk nie pasuje do reszty”); nazwa i „Ułóż” z lewej, programy w rzędach
         internal const double WpisD = 62, WpisW = 100, WpisH = 100, NadSterami = 8; const double NazwaW = 142;
         static int Kolumny(int ile, double miejsce) { int naj = Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)); return Math.Min(ile, Math.Min(naj, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(ile * 2.5))))); }
-        internal static Size RozmiarGrupy(int ile, double miejsce) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * WpisH + 18); }
+        internal static Size RozmiarGrupy(int ile, double miejsce, double wysW = WpisH) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * wysW + 18); }
         internal static Grid Kapsula(Size s)
         {
             double r = Math.Min(s.Height / 2, 56); var g = new Grid { Width = s.Width, Height = s.Height }; Border B(double bok, double gora, double dol, string p, double k) { var b = new Border { CornerRadius = new CornerRadius(r + bok), Margin = new Thickness(-bok, gora, -bok, -dol), Opacity = k, IsHitTestVisible = false }; b.SetResourceReference(Border.BackgroundProperty, p); g.Children.Add(b); return b; }
@@ -92,25 +92,26 @@ namespace VelivoOrbit
             g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
         }
         // x, y = lewy górny róg kapsuły na płótnie; skad = środek grupy, z której wypływają programy
-        internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie, (string nazwa, (string t, Action a)[] guziki)? inna = null, Action<Kolo, WpisSterow> klik = null, int kolumn = 0)
+        internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie, (string nazwa, (string t, Action a)[] guziki)? inna = null, Action<Kolo, WpisSterow> klik = null, int kolumn = 0, Action<Canvas, Kolo, WpisSterow, Point> ozdob = null, double wysW = WpisH)
         {
             var kap = kolumn > 0 ? new Grid { Width = NazwaW + 20, Height = s.Height } : Kapsula(s); Canvas.SetLeft(kap, x0); Canvas.SetTop(kap, y0); pl.Children.Add(kap); int kol = kolumn > 0 ? kolumn : Kolumny(l.Count, miejsce);
             var na = Kolo.T(inna?.nazwa ?? NazwaGrupy(m), 17); na.MaxWidth = NazwaW - 14; na.TextWrapping = kolumn > 0 ? TextWrapping.Wrap : TextWrapping.NoWrap; na.TextAlignment = TextAlignment.Center; var guziki = inna?.guziki ?? new (string t, Action a)[] { (Tr("Ułóż"), () => { zamknij(); wKosmosie(() => UlozGrupe(m, l)); }) };
             var sp = new StackPanel { Width = NazwaW, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(20, 0, 0, 0) }; sp.Children.Add(kolumn > 0 ? (UIElement)na : new Przewijany(na, NazwaW - 14)); foreach (var (gt, ga) in guziki) { var ul = Przycisk(gt, 14, ga, false); ul.Height = kolumn > 0 ? 30 : 34; ul.HorizontalAlignment = HorizontalAlignment.Center; ul.Margin = new Thickness(0, kolumn > 0 ? 4 : 6, 0, 0); sp.Children.Add(ul); } kap.Children.Add(sp);
             for (int i = 0; i < l.Count; i++)
             {
-                var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kolumn > 0 ? 0 : (kol - wRzedzie) * WpisW / 2) + (i % kol + 0.5) * WpisW, y0 + 9 + rz * WpisH + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
+                var x = l[i]; int rz = i / kol, wRzedzie = Math.Min(kol, l.Count - rz * kol); var p = new Point(x0 + 20 + NazwaW + (kolumn > 0 ? 0 : (kol - wRzedzie) * WpisW / 2) + (i % kol + 0.5) * WpisW, y0 + 9 + rz * wysW + 8 + WpisD / 2); var nazwa = l.Count(q => q.K == x.K) > 1 && x.H != IntPtr.Zero ? Win.Tytul(x.H) : NazwaWpisu(x);
                 var k = new Kolo(WpisD, Kolo.TloProgram, x.H != IntPtr.Zero ? Kolo.Mieta : Kolo.Linia) { ToolTip = Listwa.Dymek(nazwa) }; k.Tag = x.Teraz ? 3.5 : 1.2; k.Sama(x.Obraz ?? x.R?.Ikona ?? (x.H != IntPtr.Zero ? IkonaProgramu(x.Prog, z => { if (z != null) k.Obraz(z); }) : null), nazwa, WpisD * 0.6); if (x.H == IntPtr.Zero && x.R != null && x.R.Ikona == null) DajIkone(x.R, z => k.Obraz(z)); Pasek.Kreska(k, x.H == IntPtr.Zero ? 0 : x.Teraz ? 18 : 8);
                 k.Click += (s, e) => { if (klik != null) { klik(k, x); return; } zamknij(); if (x.A != null) x.A(); else if (x.H != IntPtr.Zero) IdzDo(x.H); else if (x.R.Folder || x.R.Id.StartsWith("sys:", StringComparison.Ordinal)) wKosmosie(() => Otworz(x.R, Srodek())); else Otworz(x.R, Srodek()); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; if (x.A != null) return; zamknij(); if (x.H != IntPtr.Zero) MenuOkna(x.H, x.Prog); else wKosmosie(() => Menu(new Kolo(WpisD, Kolo.TloProgram, Kolo.Linia) { R = x.R, Srodek = Srodek() }, Srodek())); };
                 k.Postaw(pl, p); if (klik == null) k.Wplyn(skad, false, i * 14); if (i == 0) k.Focus();
-                var t = new Przewijany(Kolo.T(nazwa, 13), 92); t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 7); pl.Children.Add(t);
+                var t = new Przewijany(Kolo.T(nazwa, 13), 92); t.IsHitTestVisible = false; t.Measure(new Size(92, 40)); Canvas.SetLeft(t, p.X - t.DesiredSize.Width / 2); Canvas.SetTop(t, p.Y + WpisD / 2 + 7); pl.Children.Add(t); ozdob?.Invoke(pl, k, x, p);
             }
         }
         // w Kosmosie grupa leży na zwykłej nakładce: Esc, kontroler i kliknięcie obok działają jak w każdym menu
-        internal void PokazGrupe(string m, List<WpisSterow> l, FrameworkElement przy)
+        internal void PokazGrupe(string m, List<WpisSterow> l, FrameworkElement przy, string nazwa = null, Action<Canvas, Kolo, WpisSterow, Point> ozdob = null, double wysW = WpisH)
         {
-            var c = przy.TranslatePoint(new Point(przy.ActualWidth / 2, przy.ActualHeight / 2), Ekran); double W = Ekran.ActualWidth, gora = dolny.TranslatePoint(new Point(), Ekran).Y; var s = RozmiarGrupy(l.Count, W); Dzwiek.Graj("menu"); Nakladka(); RysujGrupe(nakladka, Math.Max(12, Math.Min(W - s.Width - 12, c.X - s.Width / 2)), Math.Max(8, gora - NadSterami - s.Height), s, W, c, m, l, ZamknijNakladke, a => a());
+            var c = przy.TranslatePoint(new Point(przy.ActualWidth / 2, przy.ActualHeight / 2), Ekran); double W = Ekran.ActualWidth, gora = dolny.TranslatePoint(new Point(), Ekran).Y; var s = RozmiarGrupy(l.Count, W, wysW); Dzwiek.Graj("menu"); Nakladka(); RysujGrupe(nakladka, Math.Max(12, Math.Min(W - s.Width - 12, c.X - s.Width / 2)), Math.Max(8, gora - NadSterami - s.Height), s, W, c, m, l, ZamknijNakladke, a => a(), nazwa == null ? ((string, (string, Action)[])?)null : (nazwa, new (string, Action)[0]), null, 0, ozdob, wysW);
         }
+        internal void SchowajNakladke() => ZamknijNakladke();
         internal bool UkladaTeraz => uklada;
         internal void ZwyklaKolejnosc() { U.KolejSterow.Clear(); Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Rysuj(null, false); Zrobione(Tr("Stery mają znowu zwykłą kolejność")); }
         internal void UstawDziureSterow(ObrazDziury o) => o.Ustaw(dziuraKat, Pelnosc(koszIle), 0);

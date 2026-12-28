@@ -30,7 +30,7 @@ namespace VelivoOrbit
         internal Listwa(Okno o, Przestrzen p)
         {
             this.o = o; this.p = p; oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); tlem = new Oprawa(o, 28); tlem.Stoi = () => oprawa.Nad(tlem); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
-            var (linia, pole) = Okno.PoleSzukania(); szukaj = pole; Content = pasek = new Pasek(o, false, linia);
+            var (linia, pole) = Okno.PoleSzukania(); szukaj = pole; Content = pasek = new Pasek(o, false, linia) { NaSzukanie = WezPole };
             Popup Nad(UIElement c, UIElement przy) => new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, PlacementTarget = przy, VerticalOffset = -10, Child = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), BorderBrush = Kolo.Linia, Background = Kolo.TloDymka, Padding = new Thickness(10), Child = c } };
             okienko = Nad(wyniki, linia); wyniki.Width = 480; tresc.MaxWidth = 640; tresc.Margin = new Thickness(12, 0, 12, 1); wiadomosc = Nad(tresc, linia); wiad.Tick += (s, e) => { wiad.Stop(); wiadomosc.IsOpen = false; };
             SourceInitialized += (s, e) => { ja = new WindowInteropHelper(this).Handle; Przestrzen.ZwykleOkno(ja); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | BezKlawiatury | 0x80); };   // kliknięcie nie zabiera klawiatury programowi; listwy nie ma w Alt+Tab

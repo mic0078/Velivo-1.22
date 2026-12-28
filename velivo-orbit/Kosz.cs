@@ -57,11 +57,11 @@ namespace VelivoOrbit
         const string KoszId = "sys:kosz:"; List<KoszWindows.Wpis> kosz; bool koszPelny, koszSprawdza; internal static Func<List<string>> MiejscaKosza = KoszWindows.Miejsca;
         string RysunekKosza => "kosz:" + U.Kosz + ":" + (koszPelny ? "1" : "0");
         internal void OtworzKosz() => OtworzKosz(null);
-        void OtworzKosz(Point? p) { kosz = null; Wejdz(new Widok { T = Typ.Kosz, Tytul = Tr("Kosz") }, p); CzytajKosz(); }
+        void OtworzKosz(Point? p) { Wejdz(new Widok { T = Typ.Kosz, Tytul = Tr("Kosz") }, p); CzytajKosz(); }
         void CzytajKosz() => ThreadPool.QueueUserWorkItem(_ =>
         {
             var l = new List<KoszWindows.Wpis>(); try { l = KoszWindows.Czytaj(MiejscaKosza()); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); }
-            Dispatcher.BeginInvoke(new Action(() => { kosz = l; StanKosza(l.Count); if (w.T == Typ.Kosz) Rysuj(null, false); }));
+            Dispatcher.BeginInvoke(new Action(() => { bool inne = kosz == null || !kosz.Select(x => x.Opis).SequenceEqual(l.Select(x => x.Opis)); kosz = l; StanKosza(l.Count); if (inne && w.T == Typ.Kosz) Rysuj(null, false); }));
         });
         // ikona kosza: pusty albo pełny; sprawdzane po powrocie do Kosmosu i po każdej czynności
         void SprawdzKosz() { if (koszSprawdza) return; koszSprawdza = true; ThreadPool.QueueUserWorkItem(_ => { long p = 0; try { p = KoszWindows.Ile(); } catch (Exception ex) { Dziennik.Blad(ex, "kosz"); } Dispatcher.BeginInvoke(new Action(() => { koszSprawdza = false; StanKosza(p); })); }); }

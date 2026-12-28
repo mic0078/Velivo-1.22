@@ -27,10 +27,13 @@ namespace VelivoOrbit
             tekst = null;
             try
             {
-                if (!File.Exists(Lista)) return null; var t = File.ReadAllText(Lista, Encoding.UTF8); var z = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Zawartosc>(t); if (z?.L == null || z.L.Count == 0 || z.Jezyk != Jezyk || z.Wersja != _wersja) return null;
-                var l = z.L.Where(w => !string.IsNullOrEmpty(w.Id) && !string.IsNullOrEmpty(w.N)).Select(w => new Rzecz { Id = w.Id, Nazwa = w.N, Otworz = w.O ?? "", Cel = w.C ?? "", Arg = w.A ?? "", Aumid = w.U, Dom = w.D ?? "", IkonaZ = w.G, Program = (w.F & 1) != 0, Folder = (w.F & 2) != 0, Pulpit = (w.F & 4) != 0, Pasek = (w.F & 8) != 0, Niedostepny = (w.F & 16) != 0, Ile = w.I, Ostatnio = new DateTime(w.T), Dodano = new DateTime(w.S) }).ToList(); tekst = t; return l;
+                if (!File.Exists(Lista)) return null; var t = File.ReadAllText(Lista, Encoding.UTF8); var l = Odczytaj(t); if (l == null || l.Count == 0) return null; tekst = t; return l;
             }
             catch (Exception ex) { Dziennik.Blad(ex, "pamięć"); return null; }
+        }
+        internal static List<Rzecz> Odczytaj(string t)
+        {
+            var z = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Zawartosc>(t); if (z?.L == null || z.Jezyk != Jezyk || z.Wersja != _wersja) return null; return z.L.Where(w => !string.IsNullOrEmpty(w.Id) && !string.IsNullOrEmpty(w.N)).Select(w => new Rzecz { Id = w.Id, Nazwa = w.N, Otworz = w.O ?? "", Cel = w.C ?? "", Arg = w.A ?? "", Aumid = w.U, Dom = w.D ?? "", IkonaZ = w.G, Program = (w.F & 1) != 0, Folder = (w.F & 2) != 0, Pulpit = (w.F & 4) != 0, Pasek = (w.F & 8) != 0, Niedostepny = (w.F & 16) != 0, Ile = w.I, Ostatnio = new DateTime(w.T), Dodano = new DateTime(w.S) }).ToList();
         }
         internal static void Zachowaj(string tekst)
         {
@@ -58,7 +61,7 @@ namespace VelivoOrbit
         {
             if (i is BitmapSource z) try { Directory.CreateDirectory(Folder); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(z)); using (var m = new MemoryStream()) { e.Save(m); File.WriteAllBytes(Path.Combine(Folder, n), m.ToArray()); if (PlikiRobocze.Folder is string f) try { File.WriteAllBytes(Path.Combine(f, "ikony", n), m.ToArray()); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "ikona do pamięci"); PlikiRobocze.Zawiodl(); } } } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is System.Runtime.InteropServices.COMException) { Dziennik.Blad(ex, "ikona do pamięci"); }
         }
-        // ikony nieodświeżone od dwóch miesięcy należą do rzeczy, których już nie ma
-        internal static void Porzadek() { try { if (Directory.Exists(Folder)) foreach (var f in new DirectoryInfo(Folder).GetFiles("*.png")) if ((DateTime.UtcNow - f.LastWriteTimeUtc).TotalDays > 60) f.Delete(); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "pamięć"); } }
+        // ikony nieodświeżone od roku należą do rzeczy, których już nie ma
+        internal static void Porzadek() { PamiecFolderow.Porzadek(); try { if (Directory.Exists(Folder)) foreach (var f in new DirectoryInfo(Folder).GetFiles("*.png")) if ((DateTime.UtcNow - f.LastWriteTimeUtc).TotalDays > 365) f.Delete(); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "pamięć"); } }
     }
 }

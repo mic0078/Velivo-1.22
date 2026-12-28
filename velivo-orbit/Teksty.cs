@@ -589,7 +589,7 @@ namespace Velivo
             { "Rozpakowane", "Extracted" },
             { "Rozpakowywanie przerwane", "Extraction stopped" },
             { "Wejdź do folderu, w którym mają być pliki", "Open the folder where the files should go" },
-            { "Wejdź głębiej albo kliknij „Rozpakuj tutaj”", "Go deeper or click “Extract here”" },
+            { "Wejdź głębiej albo kliknij: ", "Go deeper or click: " }, { "Gdzie zrobić nowy folder?", "Where should the new folder go?" }, { "Zrób nowy folder w tej kuli", "Make a new folder in this sphere" },
             { "Tu nie wolno zapisywać. Wybierz inny folder", "Saving here is not allowed. Choose another folder" },
             { "Na dysku brakuje miejsca", "The disk is out of space" },
             { "Złe hasło", "Wrong password" },
@@ -2315,6 +2315,17 @@ namespace Velivo
             { "Odinstalowuję: ", "Uninstalling: " },
             { "Windows nie widzi już tej aplikacji", "Windows no longer sees this app" },
             { "Windows nie pozwala usunąć tej aplikacji", "Windows does not allow removing this app" },
+            { "W tle", "In background" },
+            { "Stan", "Status" },
+            { "Stan komputera", "Computer status" },
+            { "Grupy", "Groups" },
+            { "Grupy: ", "Groups: " },
+            { "nic nie działa", "nothing is running" },
+            { " działa", " is running" },
+            { " działają", " are running" },
+            { " działa ", " are running " },
+            { "Napisy w Sterach: ", "Labels in the Controls: " },
+            { "Windows nie ma już tej opcji dla tego pliku", "Windows no longer has this option for this file" },
         };
     }
 }

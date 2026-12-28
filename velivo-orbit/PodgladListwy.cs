@@ -16,13 +16,13 @@ namespace VelivoOrbit
         const double Sr = 236;
         readonly Okno o; readonly Popup okienko = new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, VerticalOffset = -8 };
         readonly DispatcherTimer otworz = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }, zamknij = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) }, odswiez = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        Kolo nad; IntPtr okno; string prog; bool lapie;
+        FrameworkElement nad; IntPtr okno; string prog; bool lapie;
 
         internal PodgladListwy(Okno o)
         {
             this.o = o; otworz.Tick += Dziennik.Pewnie(() => { otworz.Stop(); Pokaz(); }); zamknij.Tick += Dziennik.Pewnie(Schowaj); odswiez.Tick += Dziennik.Pewnie(Zlap);
         }
-        internal void Podlacz(Kolo k, IntPtr h, string p)
+        internal void Podlacz(FrameworkElement k, IntPtr h, string p)
         {
             k.MouseEnter += (s, e) => { zamknij.Stop(); nad = k; okno = h; prog = p; if (okienko.IsOpen) Pokaz(); else { otworz.Stop(); otworz.Start(); } };
             k.MouseLeave += (s, e) => { otworz.Stop(); if (okienko.IsOpen) zamknij.Start(); };

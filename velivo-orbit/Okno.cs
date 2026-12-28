@@ -224,7 +224,7 @@ namespace VelivoOrbit
             if (ciagniete != null) { znane = null; zmiana.Stop(); zmiana.Start(); return; }   // nie wyrywamy koła z ręki - za chwilę jeszcze raz
             var st = new Dictionary<string, Rzecz>(); foreach (var r in Wszystko) st[r.Id] = r; foreach (var r in l) if (st.TryGetValue(r.Id, out var s) && s.IkonaZ == r.IkonaZ) r.Ikona = s.Ikona; foreach (var r in Wszystko) if (U.Wlasne.ContainsKey(r.Otworz) && !znaneWlasne.Any(x => x.Key == r.Otworz) && !l.Any(x => x.Id == r.Id)) l.Add(r);   // skrót dodany w trakcie odczytu; brakujący z wcześniejszych nie wraca, bo pliku już nie ma
             if (bl.Length == 0 && U.Przemianuj(l)) Zapisz();
-            Wszystko = l; if (U.Listwa == null) { U.Listwa = l.Where(r => r.Pasek && r.Program).Select(r => r.Id).ToList(); Zapisz(); } PierwszeGrupy(); bool pierwszy = czyta; czyta = false; if (bl.Length > 0) Powiedz(Tr("Nie udało się odczytać: ") + string.Join(", ", bl) + Tr(". Reszta działa, spróbuję znowu przy następnym starcie")); SprawdzDziala(); Rysuj(null, pierwszy); Szukaj(); if (programyWidac) CzytajProgramy(); if (pierwszy) SprawdzPolozenie(true); if (pierwszy) Odinstalowanie.Przygotuj(); if (pierwszy && !U.Poznane) PoPowitaniu(Podpowiedzi);
+            foreach (var r in l) if (U.Nazwane.TryGetValue(r.Id, out var moja)) Nazwij(r, moja); Wszystko = l; if (U.Listwa == null) { U.Listwa = l.Where(r => r.Pasek && r.Program).Select(r => r.Id).ToList(); Zapisz(); } PierwszeGrupy(); bool pierwszy = czyta; czyta = false; if (bl.Length > 0) Powiedz(Tr("Nie udało się odczytać: ") + string.Join(", ", bl) + Tr(". Reszta działa, spróbuję znowu przy następnym starcie")); SprawdzDziala(); Rysuj(null, pierwszy); Szukaj(); if (programyWidac) CzytajProgramy(); if (pierwszy) SprawdzPolozenie(true); if (pierwszy) Odinstalowanie.Przygotuj(); if (pierwszy && !U.Poznane) PoPowitaniu(Podpowiedzi);
         }
         // program w trakcie aktualizacji też na chwilę traci plik: sprawdzane po 5, 15 i 45 minutach, potem dopiero przy następnym odczycie
         DispatcherTimer wrocily;
@@ -723,6 +723,7 @@ namespace VelivoOrbit
                 if (!zFolderu) l.Add(U.Srodek(r) ? (Tr("Zdejmij ze środka"), (Action)(() => { U.Zdejmij(r); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" zeszło ze środka. Na komputerze zostaje bez zmian")); })) : (Tr("Połóż na środku"), () => NaPulpit(r)));
                 if (!zFolderu && r.Program) { l.Add(ListwaMenu(r)); if (U.Listwa.Contains(r.Id) || Dziala(r)) l.Add(GrupaMenu(r, r.Cel)); }
                 if (!zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal)) l.Add((Tr("Przełóż"), () => ZmienKrag(r)));
+                if (r.Program && !zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && !U.Wlasne.ContainsKey(r.Otworz)) { l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Jak ma się nazywać?"), r.Nazwa.Split('\n')[0], n => PrzemianujProgram(r, n), 60))); if (U.Nazwane.ContainsKey(r.Id)) l.Add((Tr("Dawna nazwa"), () => PrzemianujProgram(r, null))); }
                 if (U.Usuniete.Contains(r.Id)) l.Add((Tr("Wróć na listę"), () => Przywroc(r)));
                 else if (!zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && !U.Wlasne.ContainsKey(r.Otworz)) l.Add((Tr("Usuń z listy"), () => UsunZListy(r)));
                 if (Odinstalowanie.ZeSklepu(r) is Odinstalowanie.Wpis sk) l.Add((Tr("Odinstaluj"), () => PytajOdinstaluj(r, sk)));
@@ -758,6 +759,13 @@ namespace VelivoOrbit
             l.Add((Tr("Nowa planeta"), NowyKrag)); Krag(p, U.Nazwa(m), l, ObrazMiejsca(m), null);
         }
         void ZmienKrag(Rzecz r, string nowy = null) { var zn = Znana(r); var tu = zn == null || U.Usuniete.Contains(zn.Id) ? null : U.Miejsce(zn); var kr = U.Kregi(Wszystko); if (nowy != null) kr = kr.Union(new[] { "muzyka", "gry", "kino", "praca", "rozmowy", "internet", "komputer" }.Where(m => !U.Ukryte.Contains(m))).ToList(); var l = kr.Where(m => m != "programy" && m != "dyski" && m != tu).Select(m => (U.Nazwa(m), (Action)(() => Przenies(r, m)))).ToList(); if (nowy != null) l.Add((Tr("Zostaw w Programach"), () => { })); l.Add((Tr("Nowa planeta"), () => Wpisz(Tr("Nazwa planety"), "", n => Przenies(r, U.Nowy(n))))); Krag(Srodek(), nowy ?? JuzJest(Tr("Gdzie ma mieszkać?"), U.Kregi(Wszystko).Where(m => m == tu).Select(U.Nazwa)), l); }
+        // sam napis w Orbicie; skrót i pliki zostają. null = nazwa, jaką program miał przedtem
+        static void Nazwij(Rzecz r, string n) { if (r.Automat == null) r.Automat = r.Nazwa; r.Nazwa = n; }
+        void PrzemianujProgram(Rzecz r, string n)
+        {
+            foreach (var x in Wszystko.Where(q => q.Id == r.Id).Concat(new[] { r }).Distinct().ToList()) if (n == null || n == (x.Automat ?? x.Nazwa)) { if (x.Automat != null) x.Nazwa = x.Automat; x.Automat = null; U.Nazwane.Remove(r.Id); } else { Nazwij(x, n); U.Nazwane[r.Id] = n; }
+            Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); dolny.Buduj(); Zrobione(Krotka(r.Nazwa), Tr(" to teraz jego nazwa w Orbicie. Pliki zostały bez zmian"));
+        }
         void Przywroc(Rzecz r) { U.Usuniete.Remove(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" jest teraz tutaj: ") + U.Nazwa(U.Miejsce(r))); }
         internal void Przenies(Rzecz r, string m, bool samFolder = false) { if (!samFolder && PytajOFolder(r, m)) return; r = Skrot(r); if (r == null) return; U.Usuniete.Remove(r.Id); if (m == "skroty") { if (!U.WSkrotach(r)) U.Skroty.Add(r.Id); } else if (Uklad.Kolko(m)) U.DoKolka(r, m); else U.Miejsca[r.Id] = m; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" jest teraz tutaj: ") + U.Nazwa(m)); }
         List<Rzecz> naSrodku = new List<Rzecz>();   // to, co teraz widać w środku, w kolejności miejsc

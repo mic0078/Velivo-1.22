@@ -12,7 +12,8 @@ namespace VelivoOrbit
     // jedna rzecz w kręgach: program, plik albo folder użytkownika
     sealed class Rzecz
     {
-        internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "", IkonaZ;   // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo; IkonaZ - plik z ikoną, gdy Otworz to adres sklepu
+        internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "", IkonaZ, Surowa, Automat;   // Surowa - nazwa skrótu albo pliku, gdy Nazwa to tytuł gry; null = ta sama; Automat - nazwa sprzed własnej, wpisanej przez użytkownika
+          // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo; IkonaZ - plik z ikoną, gdy Otworz to adres sklepu
         internal bool Program, Folder, Pulpit, Pasek, Niedostepny, GraSieci;   // Niedostepny - program na odłączonym dysku; GraSieci - gra ze sklepu leży na innym komputerze (adres sklepu tego nie mówi)
         internal bool Siec => GraSieci || Rozpoznanie.WSieci(Rozpoznanie.Sciezka(Cel) ? Cel : Otworz);   // plik, folder, program albo dysk z innego komputera
         internal int Ile; internal DateTime Ostatnio, Dodano;
@@ -62,7 +63,7 @@ namespace VelivoOrbit
             Znikniete.Clear(); Proba(null, () => l.RemoveAll(r => { if (!r.Program || r.Niedostepny) return false; if (GryZeSklepow.Stan(r.Otworz + " " + r.Cel + " " + r.Arg) == false) return true; if (!Zniknal(r.Cel)) return false; Znikniete.Add(r.Cel); return true; })); foreach (var r in l) r.GraSieci = r.Program && GryZeSklepow.NaInnym(r);
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
-            Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList()));
+            Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList())); Proba(null, () => NazwyGier.Wygladz(l));
             return l;
         }
 

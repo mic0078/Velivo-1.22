@@ -71,7 +71,7 @@ namespace VelivoOrbit
                 P("Jest za cicho", Reka), P("Nie ma internetu", p => Temat("Internet i sieć", p)),
                 P("Za małe litery", p => Krag(Srodek(), Tr("Gdzie za małe?"), new List<(string, Action)> { (Tr("Tutaj, w Orbicie"), () => Reka(p)), (Tr("Wszędzie"), () => Strona("easeofaccess-display")) })),
                 P("Drukarka nie drukuje", p => Strona("printers")), P("Podłączyć słuchawki", p => Krag(Srodek(), Tr("Jakie słuchawki?"), new List<(string, Action)> { (Tr("Bez kabla"), () => Strona("bluetooth")), (Tr("Z kablem"), () => Reka(p)) })),
-                P("Za jasno albo za ciemno", Reka), P("Usunąć program", p => Strona("appsfeatures")),
+                P("Za jasno albo za ciemno", Reka), P("Usunąć program", p => OtworzProgramy()),
                 P("Komputer działa wolno", p => Krag(Srodek(), Tr("Od czego zacząć?"), new List<(string, Action)> { (Tr("Uruchom ponownie"), () => Zasilanie(Tr("Uruchomić komputer ponownie?"), Tr("Uruchom ponownie"), "shutdown.exe", "/r /t 0")), (Tr("Co go zajmuje"), () => Strona("=taskmgr.exe")), (Tr("Co rusza z Windows"), () => Strona("startupapps")), (Tr("Miejsce na dysku"), () => Strona("storagesense")) })),
                 P("Zmienić hasło", p => Strona("signinoptions")), P("Zmienić tapetę", p => Strona("personalization-background")), P("Zły czas albo język", p => Temat("Czas i język", p))
             };

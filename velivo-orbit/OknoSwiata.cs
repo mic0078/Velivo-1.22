@@ -152,9 +152,9 @@ namespace VelivoOrbit
             }
             Przyciski(); NaSrodek(kap, W, H); dal.Focus(); if (wybrana != null) Ciekawostka(swiat, wybrana); int poczatek = pobiera; string Teksty() => string.Join("|", sw.Liczby.SelectMany(x => new[] { x.nazwa, x.ile, x.porownanie }).Concat(sw.Opis).Select(x => BazaWiedzy.Swieze(swiat, x))) + DzienKosmosu.Nowe(swiat); var bylo = Teksty(); SwiezaLista(() => { if (mowi == null && pobiera == poczatek && Teksty() != bylo) RysujSwiat(swiat); });
         }
-        void NaSrodek(FrameworkElement co, double w, double h)
+        void NaSrodek(FrameworkElement co, double w, double h, double wysoko = 1)
         {
-            double k = Math.Min(1.25, Math.Min((Ekran.ActualWidth - 32) / w, (Ekran.ActualHeight - 32) / h)); var v = new Viewbox { Width = w * k, Height = h * k, Child = co, Stretch = Stretch.Uniform }; Canvas.SetLeft(v, (Ekran.ActualWidth - v.Width) / 2); Canvas.SetTop(v, (Ekran.ActualHeight - v.Height) / 2); nakladka.Children.Add(v);
+            double k = Math.Min(1.25, Math.Min((Ekran.ActualWidth - 32) / w, (Ekran.ActualHeight - 32) * wysoko / h)); var v = new Viewbox { Width = w * k, Height = h * k, Child = co, Stretch = Stretch.Uniform }; Canvas.SetLeft(v, (Ekran.ActualWidth - v.Width) / 2); Canvas.SetTop(v, (Ekran.ActualHeight - v.Height) / 2); nakladka.Children.Add(v);
         }
     }
 }

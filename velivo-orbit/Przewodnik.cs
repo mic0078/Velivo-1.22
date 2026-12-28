@@ -26,6 +26,7 @@ namespace VelivoOrbit
             ["wtle"] = ("Daleka galaktyka", "Te programy działają schowane, bez okna. Kliknij któryś, żeby go otworzyć albo wyłączyć.", "programy"),
             ["kosz"] = ("Czarna dziura", "Jest tu to, co zostało usunięte. Kliknij rzecz, żeby ją przywrócić. Po opróżnieniu nie da się już nic odzyskać.", "u-usuniete"),
             ["biblioteki"] = ("Moje biblioteki", "Zbierz tu filmy i muzykę z różnych folderów. Pliki zostają na swoich miejscach, biblioteka to tylko spis.", "u-dzwieki"),
+            ["programyz"] = ("Zarządca programów", "To spis wszystkiego, co jest zainstalowane. Po lewej wybierasz grupę, u góry kolejność. „Odinstaluj” zawsze najpierw zapyta.", "odinstaluj"),
             ["wylacznik"] = ("Wyłącznik internetu", "Jednym kliknięciem odcinasz cały komputer od internetu, drugim włączasz go z powrotem. Drukarka i telewizor w domu mogą działać dalej.", "internet"),
             ["ruch"] = ("Ruch w sieci", "Widać tu, ile danych pobrał i wysłał komputer. „Aplikacje” pokazują, które programy zużywają najwięcej.", "internet"),
             ["tarcza"] = ("Tarcza", "Tu odcinasz wybrany program od internetu. Przy każdym są trzy kule: internet i dom, tylko dom, odcięty. Zdejmiesz osłonę tak samo.", "p-klodka"),

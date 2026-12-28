@@ -31,13 +31,14 @@ namespace VelivoOrbit
         }));
         bool WidacSiec => w.T == Typ.Temat && w.Id == "Internet i sieć" && WidacKosmos;
         // rzeczy Orbita wśród stron ustawień Windows: gwiazdka zamiast nazwy strony
-        void NaszaStrona(string co) { if (co == "*wylacznik") OtworzWylacznik(); else if (co == "*ruch") OtworzRuchSieci(); else OtworzTarcze(); }
+        void NaszaStrona(string co) { if (co == "*wylacznik") OtworzWylacznik(); else if (co == "*ruch") OtworzRuchSieci(); else if (co == "*programy") OtworzProgramy(); else OtworzTarcze(); }
         internal static string NazwaRzeczy((string Nazwa, string Co) x) => Tr(x.Co == "*wylacznik" ? "Wyłącznik internetu" : x.Co == "*tarcza" ? "Tarcza (firewall)" : x.Nazwa);
         Punkt PunktTematu((string Nazwa, string Co) x)
         {
             if (x.Co[0] != '*') return new Punkt { T = Tr(x.Nazwa), Obraz = ObrazPanelu(x.Nazwa), A = p => { var c = PanelWindows.Polecenie(x.Co); Puszczaj(c.co, Tr(x.Nazwa), false, c.arg); } };
             var q = new Punkt { T = Tr(x.Nazwa), A = p => NaszaStrona(x.Co) };
-            if (x.Co == "*wylacznik") { q.Obraz = Kolo.Rysunek(_stany[Sluza.Stan].rys); q.Pod = Tr(new[] { "Wszystko działa", "Tylko sieć domowa", "Wszystko odcięte" }[Sluza.Stan]); }
+            if (x.Co == "*programy") q.Obraz = Kolo.Rysunek("odinstaluj");
+            else if (x.Co == "*wylacznik") { q.Obraz = Kolo.Rysunek(_stany[Sluza.Stan].rys); q.Pod = Tr(new[] { "Wszystko działa", "Tylko sieć domowa", "Wszystko odcięte" }[Sluza.Stan]); }
             else if (x.Co == "*ruch") { q.Obraz = ObrazRuchu(); q.Pod = Tr("Dziś ") + RuchSieci.Ile(RuchSieci.Dnia(DateTime.Now).Razem); }
             else { int n = oslony?.Count ?? 0; q.Obraz = ObrazTarczy(n > 0 ? 1 : -1, Kolo.Rysunek("internet")); if (oslony != null) q.Pod = n == 0 ? Tr("Opuszczona") : Tr("Za osłoną: ") + n; else CzytajOslony(() => { if (WidacSiec && nakladka.Visibility != Visibility.Visible) Rysuj(null, false); }); }
             return q;
@@ -49,13 +50,13 @@ namespace VelivoOrbit
         }
 
         // wspólna rama paneli: tytuł, zdanie, krzyżyk i „Wróć”
-        Canvas PanelSieci(double W, double H, string tytul, string opis, ImageSource znak, Action wroc, out Action<FrameworkElement, double, double, bool> Na)
+        Canvas PanelSieci(double W, double H, string tytul, string opis, ImageSource znak, Action wroc, out Action<FrameworkElement, double, double, bool> Na, double wysoko = 1)
         {
             nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c);
             Na = (e, x, y, zPrawej) => { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }; double x0 = 52;
             if (znak != null) { var im = new Image { Source = znak, Width = 96, Height = 96 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); Na(im, 48, 22, false); x0 = 162; }
             var ty = NapisOkna(tytul, 34, true, Kolo.Mieta, 0); ty.TextWrapping = TextWrapping.NoWrap; Na(new Przewijany(ty, W - x0 - 120), x0, znak == null ? 30 : 32, false); var op = NapisOkna(opis, 19, false, Kolo.Szary, 0); Na(new Przewijany(op, W - x0 - 60), x0, znak == null ? 80 : 82, false);
-            Na(ZamknijOkno(), 38, 30, true); var b = Przycisk(Tr("Wróć"), 18, wroc, true); b.Height = 50; b.MinWidth = 120; Na(b, 48, H - 82, true); NaSrodek(kap, W, H); return c;
+            Na(ZamknijOkno(), 38, 30, true); var b = Przycisk(Tr("Wróć"), 18, wroc, true); b.Height = 50; b.MinWidth = 120; Na(b, 48, H - 82, true); NaSrodek(kap, W, H, wysoko); return c;
         }
         static StackPanel Pion(params UIElement[] l) { var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; foreach (var x in l) s.Children.Add(x); return s; }
 

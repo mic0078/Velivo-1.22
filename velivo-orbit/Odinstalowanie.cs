@@ -17,11 +17,11 @@ namespace VelivoOrbit
     // 🗑 odinstalowanie programu (makieta właściciela 2026-12-28: „brakuje odinstaluj”). Windows prowadzi spis zainstalowanych programów z ich własnym poleceniem usunięcia; Orbit znajduje w nim program i uruchamia to polecenie. Sam nic nie kasuje
     static class Odinstalowanie
     {
-        internal sealed class Wpis { internal string Klucz, Nazwa, Polecenie, Ikona, Folder, Pakiet; internal bool Uzytkownika, Stary; }
+        internal sealed class Wpis { internal string Klucz, Nazwa, Polecenie, Ikona, Folder, Pakiet; internal bool Uzytkownika, Stary; internal long Rozmiar; internal DateTime Od; }   // Rozmiar i Od z zapisów Windows; 0 = nie podał
         const string Spis = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
         internal static Func<List<Wpis>> Czyta = Czytaj; internal static Action<string, string> Rusz = (plik, arg) => { string f = null; if (plik.Length > 2 && plik[1] == ':') f = Path.GetDirectoryName(plik); using (Process.Start(new ProcessStartInfo(plik, arg) { UseShellExecute = true, WorkingDirectory = f ?? "" })) { } };
         // spis z pamięci, żeby kula była od razu; świeży odczyt go odnawia
-        static volatile List<Wpis> spis; internal static Wpis ZPamieci(Rzecz r) => spis == null ? null : Znajdz(r, spis); internal static Wpis Swiezo(Rzecz r) { spis = Czyta(); return Znajdz(r, spis); } internal static void Przygotuj() => System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { spis = Czyta(); } catch (Exception ex) { Dziennik.Blad(ex, "spis programów"); } });
+        static volatile List<Wpis> spis; internal static Wpis ZPamieci(Rzecz r) => spis == null ? null : Znajdz(r, spis); internal static Wpis Swiezo(Rzecz r) { spis = Czyta(); return Znajdz(r, spis); } internal static List<Wpis> Odswiez() => spis = Czyta(); internal static void Przygotuj() => System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { spis = Czyta(); } catch (Exception ex) { Dziennik.Blad(ex, "spis programów"); } });
         static RegistryKey Korzen(bool uzytkownika, bool stary) => RegistryKey.OpenBaseKey(uzytkownika ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, stary ? RegistryView.Registry32 : RegistryView.Registry64);
         static List<Wpis> Czytaj()
         {
@@ -29,7 +29,7 @@ namespace VelivoOrbit
             {
                 string T(string w) => (k.GetValue(w)?.ToString() ?? "").Trim(); if (k == null || T("DisplayName") == "" || T("SystemComponent") == "1" || T("NoRemove") == "1" || T("ParentKeyName") != "") continue;
                 var p = T("UninstallString"); if (T("WindowsInstaller") == "1" && Regex.IsMatch(n, @"^\{[0-9A-Fa-f-]{36}\}$")) p = "msiexec.exe /X" + n;   // zapisane polecenie pakietu MSI często otwiera zmianę składników zamiast usunięcia
-                if (p != "") l.Add(new Wpis { Klucz = n, Nazwa = T("DisplayName"), Polecenie = p, Ikona = Plik(T("DisplayIcon")), Folder = T("InstallLocation").Trim('"').TrimEnd('\\'), Uzytkownika = uz, Stary = st });
+                if (p != "") l.Add(new Wpis { Klucz = n, Nazwa = T("DisplayName"), Polecenie = p, Ikona = Plik(T("DisplayIcon")), Folder = T("InstallLocation").Trim('"').TrimEnd('\\'), Uzytkownika = uz, Stary = st, Rozmiar = k.GetValue("EstimatedSize") is int kb && kb > 0 ? kb * 1024L : 0, Od = DateTime.TryParseExact(T("InstallDate"), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var od) ? od : default });
             }
             return l;
         }
@@ -43,12 +43,11 @@ namespace VelivoOrbit
         internal static bool Jest(Wpis w) { using (var m = Korzen(w.Uzytkownika, w.Stary)) using (var k = m.OpenSubKey(Spis + "\\" + w.Klucz)) return k != null; }
         static string Plik(string s) { int i = s.LastIndexOf(','); if (i > 2 && int.TryParse(s.Substring(i + 1), out _)) s = s.Substring(0, i); return s.Trim('"', ' '); }
         // własny folder programu: nie folder wspólny (Program Files, pulpit), bo wtedy pasowałoby do niego wszystko
-        static bool Wlasny(string f)
-        {
-            if (f.Length < 4 || f[1] != ':' || FolderyTarczy.Windows(f)) return false; var wspolne = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments }.Select(Environment.GetFolderPath).Where(x => x.Length > 3).ToList(); wspolne.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"));
-            return !wspolne.Any(x => (x + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase));
-        }
-        static readonly Regex _wersja = new Regex(@"\(.*?\)|\b(x64|x86|64-?bit|32-?bit|64 bit|32 bit|wersja|version|v?\d+(\.\d+)+)\b", RegexOptions.IgnoreCase); static string Sama(string n) => Czytnik.Klucz(_wersja.Replace(n.Split('\n')[0], " ").Trim());
+        static readonly List<string> _wspolne = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments }.Select(Environment.GetFolderPath).Concat(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs") }).Where(x => x.Length > 3).ToList();
+        internal static bool Wlasny(string f) => f.Length > 3 && f[1] == ':' && !FolderyTarczy.Windows(f) && !_wspolne.Any(x => (x + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase));
+        static readonly Regex _wersja = new Regex(@"\(.*?\)|\b(x64|x86|64-?bit|32-?bit|64 bit|32 bit|wersja|version|v?\d+(\.\d+)+)\b", RegexOptions.IgnoreCase); static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _same = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(); static string Sama(string n) => _same.GetOrAdd(n, x => Czytnik.Klucz(_wersja.Replace(x.Split('\n')[0], " ").Trim()));
+        // z kilku skrótów jednego programu ten, który otwiera sam program
+        internal static Rzecz Znajdz(Wpis w, List<Rzecz> l) => l.FirstOrDefault(r => Sama(r.Nazwa) == Sama(w.Nazwa)) ?? l.FirstOrDefault(r => w.Ikona != "" && w.Ikona.Equals(r.Cel, StringComparison.OrdinalIgnoreCase)) ?? l[0];
         // im pewniejszy ślad, tym wyżej: numer gry w Steam, ta sama ikona co plik programu, ta sama nazwa, folder programu (najgłębszy, bo gry leżą w folderze sklepu)
         internal static Wpis Znajdz(Rzecz r, List<Wpis> l)
         {
@@ -68,26 +67,28 @@ namespace VelivoOrbit
 
     sealed partial class Okno
     {
-        void PytajOdinstaluj(Rzecz r, Odinstalowanie.Wpis x)
+        void PytajOdinstaluj(Rzecz r, Odinstalowanie.Wpis x, Zainstalowany z = null)
         {
-            Dzwiek.Graj("menu"); Nakladka(); const double W = 800, H = 356; var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double a, double b, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, a); else Canvas.SetLeft(e, a); Canvas.SetTop(e, b); c.Children.Add(e); }
-            var im = new Image { Source = r.Ikona ?? Kolo.Rysunek("programy"), Width = 64, Height = 64 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); if (r.Ikona == null) DajIkone(r, i => { if (i != null) im.Source = i; }); Na(im, 44, 34); var ty = NapisOkna(Tr("Odinstalować ") + x.Nazwa + "?", 30, true, Kolo.Mieta, 0); ty.TextWrapping = TextWrapping.NoWrap; Na(new Przewijany(ty, W - 128 - 50), 128, 44);
-            Na(NapisOkna(Tr(x.Pakiet != null ? "Aplikacja zniknie z komputera, nie tylko z Orbita. Zainstalujesz ją znowu ze sklepu Microsoft." : "Program zniknie z komputera, nie tylko z Orbita. Otworzy się jego własny program usuwający i poprowadzi Cię dalej."), 18, false, Kolo.Napis, W - 90), 46, 120); bool lista = NaLiscie(r); if (lista) Na(NapisOkna(Tr("Chcesz tylko schować ikonę? Wybierz „Usuń z listy”, a program zostanie."), 18, false, Kolo.Szary, W - 90), 46, 194);
-            var od = Przycisk(Tr("Odinstaluj"), 18, () => { ZamknijNakladke(); Odinstaluj(x); }, false); od.BorderBrush = PanelWindows.Barwa(0xFFFF6B81); od.BorderThickness = new Thickness(2); od.Height = 50; Na(od, 44, H - 84); if (lista) { var us = Przycisk(Tr("Usuń z listy"), 18, () => { ZamknijNakladke(); UsunZListy(r); }, false); us.Height = 50; Na(us, 56 + Szer(od), H - 84); }
-            var nie = Przycisk(Tr("Nie, zostaw"), 18, ZamknijNakladke, true); nie.Height = 50; Na(nie, 44, H - 84, true); NaSrodek(kap, W, H); nie.Focus();
+            Dzwiek.Graj("menu"); const double W = 900; var p = new StackPanel { Width = W - 100 }; Action zdejmij = null; void T(string t, double nad, Brush b) { var n = NapisOkna(t, 18, false, b, W - 100); n.Margin = new Thickness(0, nad, 0, 0); p.Children.Add(n); }
+            var im = new Image { Source = r.Ikona ?? Kolo.Rysunek("programy"), Width = 64, Height = 64 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); if (r.Ikona == null && (z == null || z.R != null || x.Ikona != "")) DajIkone(r, i => { if (i != null) im.Source = i; }); var ty = Pion(new Przewijany(Lad(Tr("Odinstalować ") + x.Nazwa + "?", 30, true, Kolo.Mieta), W - 190)); long ile = z?.Rozmiar ?? x.Rozmiar; if (ile > 0) ty.Children.Add(Lad(Tr("Zwolni się około ") + KoszWindows.Rozmiar(ile), 18, false, Kolo.Szary)); ty.Margin = new Thickness(22, 0, 0, 0); var gora = new StackPanel { Orientation = Orientation.Horizontal, Height = 74 }; gora.Children.Add(im); gora.Children.Add(ty); p.Children.Add(gora);
+            SprawdzDziala(); var dziala1 = (z?.Rzeczy ?? new List<Rzecz> { r }).FirstOrDefault(Dziala); if (dziala1 != null) p.Children.Add(Ostrzezenie(Tr("Ten program teraz działa."), Tr("Zapisz w nim swoją pracę i zamknij go, zanim go usuniesz."))); if (z != null ? GrupaP(z) == SpisProgramow.Skladniki : SpisProgramow.Skladnik(x.Nazwa)) p.Children.Add(Ostrzezenie(Tr("To składnik Windows."), Tr("Bez niego inne programy mogą przestać się uruchamiać.")));
+            T(Tr(x.Pakiet != null ? "Aplikacja zniknie z komputera, nie tylko z Orbita. Zainstalujesz ją znowu ze sklepu Microsoft." : "Program zniknie z komputera, nie tylko z Orbita. Otworzy się jego własny program usuwający. Jeśli zapyta o Twoje ustawienia albo pliki, przeczytaj, zanim się zgodzisz."), 18, Kolo.Napis); bool lista = z == null && NaLiscie(r); if (lista) T(Tr("Chcesz tylko schować ikonę? Wybierz „Usuń z listy”, a program zostanie."), 12, Kolo.Szary);
+            var od = LadB(Tr("Odinstaluj"), "odinstaluj", () => { bool tu = programyWidac && x.Pakiet != null; if (tu) zdejmij(); else ZamknijNakladke(); Odinstaluj(x); }, false, 54, 18); od.BorderBrush = PanelWindows.Barwa(0xFFFF6B81); od.BorderThickness = new Thickness(2); var l = new List<Button> { od }; if (lista) l.Add(Przycisk(Tr("Usuń z listy"), 18, () => { ZamknijNakladke(); UsunZListy(r); }, false)); if (dziala1 != null) l.Add(Przycisk(Tr("Przejdź do programu"), 18, () => { ZamknijNakladke(); Otworz(dziala1, Srodek()); }, false));
+            PokazPytanie(p, W, l, () => zdejmij(), d => zdejmij = d);
         }
-        void Odinstaluj(Odinstalowanie.Wpis x) => ThreadPool.QueueUserWorkItem(_ =>
+        // w kolejce kilku programów wynik idzie do niej, a osobnych meldunków nie ma
+        void Odinstaluj(Odinstalowanie.Wpis x, Action<bool> wynik = null, Func<bool> czeka = null) => ThreadPool.QueueUserWorkItem(_ =>
         {
             string b = null; if (x.Pakiet != null)
             {
-                Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Odinstalowuję: ") + x.Nazwa))); try { b = Odinstalowanie.UsunPakiet(x.Pakiet); } catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException) { Dziennik.Blad(ex, "odinstalowanie " + x.Nazwa); b = Tr("Windows nie pozwala usunąć tej aplikacji"); }
-                Dispatcher.BeginInvoke(new Action(() => { if (zamyka) return; if (b != null) Melduj(Meldunki.Blad, Tr("Nie odinstalowano: ") + x.Nazwa, b); else { Melduj(Meldunki.Gotowe, Tr("Odinstalowany: ") + x.Nazwa, Tr("Nie ma go już na komputerze")); Wczytaj(); } })); return;
+                if (wynik == null) Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Odinstalowuję: ") + x.Nazwa))); try { b = Odinstalowanie.UsunPakiet(x.Pakiet); } catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException) { Dziennik.Blad(ex, "odinstalowanie " + x.Nazwa); b = Tr("Windows nie pozwala usunąć tej aplikacji"); }
+                Dispatcher.BeginInvoke(new Action(() => { if (zamyka) return; if (wynik != null) { wynik(b == null); return; } if (b != null) Melduj(Meldunki.Blad, Tr("Nie odinstalowano: ") + x.Nazwa, b); else { Melduj(Meldunki.Gotowe, Tr("Odinstalowany: ") + x.Nazwa, Tr("Nie ma go już na komputerze")); Wczytaj(); if (programyWidac) CzytajProgramy(); } })); return;
             }
             try { var (p, a) = Odinstalowanie.Rozbij(x.Polecenie); Odinstalowanie.Rusz(p, a); }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { b = Tr("Bez zgody Windows nic się nie zmieniło"); } catch (Exception ex) when (ex is Win32Exception || ex is IOException || ex is InvalidOperationException || ex is ArgumentException) { Dziennik.Blad(ex, "odinstalowanie " + x.Nazwa); b = Tr("Jego program usuwający się nie otworzył. Zrobisz to w Ustawieniach Windows"); }
-            Dispatcher.BeginInvoke(new Action(() => { if (b != null) Melduj(Meldunki.Blad, Tr("Nie odinstalowano: ") + x.Nazwa, b, Tr("Otwórz"), () => Strona("ms-settings:appsfeatures")); else Powiedz(Tr("Otwieram program usuwający: ") + x.Nazwa); })); if (b != null) return;
+            Dispatcher.BeginInvoke(new Action(() => { if (wynik != null) { if (b != null) wynik(false); return; } if (b != null) Melduj(Meldunki.Blad, Tr("Nie odinstalowano: ") + x.Nazwa, b, Tr("Otwórz"), () => Strona("ms-settings:appsfeatures")); else Powiedz(Tr("Otwieram program usuwający: ") + x.Nazwa); })); if (b != null) return;
             // „odinstalowany” dopiero, gdy Windows skreśli go ze swojego spisu; kto się rozmyśli, nie zobaczy nic
-            for (int i = 0; i < 300 && !zamyka; i++) { Thread.Sleep(3000); if (Odinstalowanie.Jest(x)) continue; Dispatcher.BeginInvoke(new Action(() => { if (zamyka) return; Melduj(Meldunki.Gotowe, Tr("Odinstalowany: ") + x.Nazwa, Tr("Nie ma go już na komputerze")); Wczytaj(); })); return; }
+            int co = wynik == null ? 3000 : 1000; for (int i = 0; i < 900000 / co && !zamyka && czeka?.Invoke() != false; i++) { Thread.Sleep(co); if (Odinstalowanie.Jest(x)) continue; Dispatcher.BeginInvoke(new Action(() => { if (zamyka) return; if (wynik != null) { wynik(true); return; } Melduj(Meldunki.Gotowe, Tr("Odinstalowany: ") + x.Nazwa, Tr("Nie ma go już na komputerze")); Wczytaj(); if (programyWidac) CzytajProgramy(); })); return; }
         });
         bool NaLiscie(Rzecz r) => Wszystko.Any(x => x.Id == r.Id) && !U.Usuniete.Contains(r.Id) && !r.Id.StartsWith("sys:", StringComparison.Ordinal) && !U.Wlasne.ContainsKey(r.Otworz);
         void UsunZListy(Rzecz r) { U.Usuniete.Add(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Powiedz(Tr(r.Program ? "Usunięte z listy. Program został w komputerze. Wróci z Ustawień." : "Usunięte z listy. Plik został na dysku. Wróci z Ustawień.")); }

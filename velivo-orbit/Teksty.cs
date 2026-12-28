@@ -2231,6 +2231,9 @@ namespace Velivo
             { "Ile danych przeszło przez tę aplikację: internet i sieć domowa razem.", "How much data went through this app: internet and home network together." },
             { "całego ruchu", "of all traffic" },
             { "Osłona tej aplikacji", "Shield for this app" },
+            { "W tle działa jeszcze silnik stron sprzed osłony", "A page engine from before the shield is still running" },
+            { "Strony odcięte: ", "Pages cut off: " },
+            { "Sam silnik stron Windows nadal łączy się z siecią", "The Windows page engine itself still connects to the network" },
         };
     }
 }

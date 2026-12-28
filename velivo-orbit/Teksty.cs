@@ -750,6 +750,7 @@ namespace Velivo
             { "z dźwiękiem, ale bez mikrofonu", "with sound, but without the microphone" },
             { "zapisane w Wideo", "saved in Videos" },
             { "Zapisane w Obrazach i skopiowane", "Saved in Pictures and copied" },
+            { "Jest w schowku. Windows nie zapisuje zrzutów w plikach", "It is on the clipboard. Windows does not save screenshots to files" },
             { "Zapisane w Obrazach", "Saved in Pictures" },
             { "Podgląd się nie udał, ale film jest zapisany", "The preview failed, but the video is saved" },
             { "Windows nie daje mikrofonu. Kliknij", "Windows blocks the microphone. Click" },

@@ -95,7 +95,7 @@ namespace VelivoOrbit
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         internal void Wlacz()
         {
-            if (przestrzen != null) return; var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; przestrzen = NowaPrzestrzen(h, 1); przestrzen.WidacDookola = () => U.WokolPlanety; przestrzen.Uciekl += PoszloSamo; przestrzen.NaInnym += NaGlowny; listwa = new Listwa(this, przestrzen);
+            if (przestrzen != null) return; var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; przestrzen = NowaPrzestrzen(h, 1); przestrzen.WidacDookola = () => U.WokolPlanety; przestrzen.Uciekl += PoszloSamo; przestrzen.NaInnym += NaGlowny; listwa = new Listwa(this, przestrzen); DymekZrzutu();
             przestrzen.Listwa(listwa.Policz(), listwa.Skala);
             // pod programem sama tapeta, bez kręgów
             przestrzen.Zmiana += () => { if (przestrzen?.Czeka != true && !ekrany.Any(e => e.P.Czeka)) BezMeldunku(KluczObok); var b = przestrzen.Biezacy; try { NaWierzchuTeraz(b); PulpitZaProgramem(b); PamietajOkna(b != IntPtr.Zero); if (b != IntPtr.Zero && naZywo.Contains(b)) Zwiniete(); } catch (Exception ex) { Dziennik.Blad(ex, "program na wierzchu"); } bool prog = b != IntPtr.Zero; PilnujRogow(); UstawMiniatury(); UstawOknaRogow(); ZaProgramem(prog); listwa?.Pokaz(prog); UstawPrzypiete(); ZanotujKrok(); SluchajMyszy(); PoZmianieProgramu(b); };

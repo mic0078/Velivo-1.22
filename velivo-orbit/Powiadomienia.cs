@@ -103,28 +103,43 @@ namespace VelivoOrbit
                 // film albo gra na całym ekranie: Windows wtedy milczy, więc mówi Orbit, także o programach, które zwykle zostawia Windowsowi
                 if (!pierwszy && !zrzut && U.NadWszystkim && !U.NiePrzeszkadzaj && Przestrzen.CudzyPelnyEkran()) { Zapowiedz(p); continue; }
                 if (pierwszy || !OrbitPokazuje || s.App == "" || DymkiWindows.Nietykalne(s.App, s.Nazwa, s.Tytul)) { if (zrzut) ZrzutZDysku(p, null); continue; }
-                // dymek zrzutu ma duży podgląd i zostaje przy Windows: Orbit wyłączał go po pierwszym zrzucie, więc od drugiego podglądu nie było (film właściciela 2026-12-28). Orbit mówi o zrzucie tylko wtedy, gdy Windows milczy
-                if (zrzut) { bool chce = DymkiWindows.Chciane(s.App), cicho = DymkiWindows.Nasz(s.App) || Przestrzen.CudzyPelnyEkran() || Przestrzen.Uciszone(new System.Windows.Interop.WindowInteropHelper(this).Handle); DymkiWindows.Przywroc(s.App); ZrzutZDysku(p, !cicho || !chce || U.NiePrzeszkadzaj ? (Action)null : () => Melduj(Meldunki.Nowe, p.Tytul, p.Tresc, p.A == null ? null : Tr(p.Guzik), () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p))); continue; }
+                // zrzut programem Windows: zamiast jego dymka to samo okienko, co po zdjęciu zrobionym Orbitem (właściciel 2026-12-28)
+                if (zrzut) { bool chce = DymkiWindows.Chciane(s.App); DymkiWindows.Wylacz(s.App); ZrzutZDysku(p, chce && !U.NiePrzeszkadzaj ? o => PodgladZrzutu(p, o) : (Action<ImageSource>)null); continue; }
                 // pierwszy raz pokazał je jeszcze Windows, więc Orbit nie powtarza; od następnego pokazuje tylko Orbit
                 bool nasz = DymkiWindows.Nasz(s.App), chciane = DymkiWindows.Chciane(s.App); if (chciane) DymkiWindows.Wylacz(s.App); if (nasz && chciane && !U.NiePrzeszkadzaj) Zapowiedz(p);
             }
             // znikło z Windows = przeczytane w samym programie
-            var sa = new HashSet<uint>(l.Select(x => x.Id)); foreach (var p in Skrzynka) if (p.Id != 0 && p.Nowe && !sa.Contains(p.Id)) { p.Nowe = false; zmiana = true; } widzianeP = sa; if (zmiana) SkrzynkaZmieniona();
+            var sa = new HashSet<uint>(l.Select(x => x.Id)); foreach (var p in Skrzynka) if (p.Id != 0 && p.Nowe && !sa.Contains(p.Id)) { p.Nowe = false; zmiana = true; } widzianeP = sa; if (pierwszy) DymekZrzutu(); if (zmiana) SkrzynkaZmieniona();
         }
         // zrzut z Win+Shift+S: samo „Otwórz” pokazywało puste Narzędzie Wycinanie, bo obraz zna tylko dymek Windows. Orbit znajduje go tam, gdzie Windows go zapisał (właściciel 2026-12-28)
-        void ZrzutZDysku(Powiadomienie p, Action pokaz)
+        // dymek Wycinania milknie z góry, bo inaczej pierwszy zrzut pokazałyby oba programy
+        void DymekZrzutu() { if (widzianeP != null && !brakZgody && OrbitPokazuje) DymkiWindows.Wylacz(Zrzuty.Wycinanie); }
+        void ZrzutZDysku(Powiadomienie p, Action<ImageSource> pokaz)
         {
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string f = null; ImageSource i = null; try { for (int n = 0; (f = Zrzuty.Znajdz(p.Czas)) == null && n < 8 && (DateTime.Now - p.Czas).TotalSeconds < 30; n++) Thread.Sleep(250); if (f != null && !FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant())) i = Zdjecie(f, 160); } catch (Exception ex) { Dziennik.Blad(ex, "zrzut ekranu"); }   // plik może się jeszcze zapisywać; bez miniatury i tak wiadomo, gdzie jest
-                Dispatcher.BeginInvoke(new Action(() => { if (f != null) { p.Plik = f; p.Obraz = i; p.Tytul = Tr(FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant()) ? "Nagranie ekranu gotowe" : "Zrzut ekranu gotowy"); p.Tresc = Path.GetFileName(f); p.Guzik = "Zobacz"; SkrzynkaZmieniona(); } pokaz?.Invoke(); }));
+                string f = null; ImageSource i = null, duzy = null; try { for (int n = 0; (f = Zrzuty.Znajdz(p.Czas)) == null && n < 8 && (DateTime.Now - p.Czas).TotalSeconds < 30; n++) Thread.Sleep(250); if (f != null && !FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant())) { i = Zdjecie(f, 160); if (pokaz != null) duzy = Zdjecie(f, 900); } } catch (Exception ex) { Dziennik.Blad(ex, "zrzut ekranu"); }   // plik może się jeszcze zapisywać; bez miniatury i tak wiadomo, gdzie jest
+                Dispatcher.BeginInvoke(new Action(() => { if (f != null) { p.Plik = f; p.Obraz = i; p.Tytul = Tr(FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant()) ? "Nagranie ekranu gotowe" : "Zrzut ekranu gotowy"); p.Tresc = Path.GetFileName(f); p.Guzik = "Zobacz"; SkrzynkaZmieniona(); } pokaz?.Invoke(duzy); }));
+            });
+        }
+        internal static Func<System.Windows.Media.Imaging.BitmapSource> ZeSchowka = () => { var o = Clipboard.ContainsImage() ? Clipboard.GetImage() : null; if (o == null) return null; var b = new System.Windows.Media.Imaging.FormatConvertedBitmap(o, PixelFormats.Bgr32, null, 0); b.Freeze(); return b; };   // w próbach podstawiane
+        void PodgladZrzutu(Powiadomienie p, ImageSource obraz)
+        {
+            var f = p.Plik; if (f != null && (obraz != null || FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant()))) { PokazPodglad(f, obraz as System.Windows.Media.Imaging.BitmapSource, Path.GetFileName(f)); Przeczytane(p); return; }
+            // zapisywanie zrzutów wyłączone w Windows: obraz jest tylko w schowku, więc do okienka idzie jedna robocza kopia, zawsze ta sama
+            System.Windows.Media.Imaging.BitmapSource b = null; if (f == null) try { b = ZeSchowka(); } catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is ArgumentException || ex is InvalidOperationException) { Dziennik.Blad(ex, "zrzut ekranu"); }
+            void Meldunek() => Melduj(Meldunki.Nowe, p.Tytul, p.Tresc, p.A == null ? null : Tr(p.Guzik), () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p)); if (b == null) { Meldunek(); return; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string k = null; try { var r = Path.Combine(Dziennik.Folder, Tr("Zrzut ekranu") + ".png"); File.Delete(r); using (var s = new FileStream(r, FileMode.CreateNew)) { var e = new System.Windows.Media.Imaging.PngBitmapEncoder(); e.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(b)); e.Save(s); } k = r; } catch (Exception ex) { Dziennik.Blad(ex, "zrzut ekranu"); }
+                Dispatcher.BeginInvoke(new Action(() => { if (k == null) { Meldunek(); return; } PokazPodglad(k, b, Tr("Jest w schowku. Windows nie zapisuje zrzutów w plikach")); Przeczytane(p); }));
             });
         }
         void PokazZrzut(Powiadomienie p, Action ogolnie)
         {
             var f = p.Plik; if (f != null && !File.Exists(f)) { Powiedz(Tr("Tego pliku już tu nie ma. Mógł zostać przeniesiony albo usunięty, zajrzyj do czarnej dziury")); return; }
             // bez zapisywania w Windows zrzut jest tylko w schowku, więc zapisujemy go dopiero, gdy ktoś chce go zobaczyć
-            if (f == null && Skrzynka.FirstOrDefault(x => Zrzuty.Jest(x.App)) == p) try { var b = Clipboard.ContainsImage() ? Clipboard.GetImage() : null; if (b != null) p.Plik = f = ZapiszZdjecie(new System.Windows.Media.Imaging.FormatConvertedBitmap(b, PixelFormats.Bgr32, null, 0), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Tr("Zrzut ekranu"), p.Czas); } catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zrzut ekranu"); }
+            if (f == null && Skrzynka.FirstOrDefault(x => Zrzuty.Jest(x.App)) == p) try { var b = ZeSchowka(); if (b != null) p.Plik = f = ZapiszZdjecie(b, Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Tr("Zrzut ekranu"), p.Czas); } catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zrzut ekranu"); }
             if (f == null) { ogolnie?.Invoke(); return; } if (!WidacKosmos) DoKregow(); Zobacz(new Rzecz { Id = f.ToLowerInvariant(), Nazwa = Path.GetFileName(f), Otworz = f, Dom = "pliki" });
         }
         void Zapowiedz(Powiadomienie p) => Melduj(Meldunki.Nowe, p.Program + ": " + p.Tytul, p.Tresc, p.A == null ? null : Tr("Otwórz"), p.A == null ? (Action)null : () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p));
@@ -165,13 +180,14 @@ namespace VelivoOrbit
             Na(Rzad(P(Tr("Zawsze na wierzchu"), () => { U.NadWszystkim = !U.NadWszystkim; Zapisz(); RysujPowiadomienia(); }, U.NadWszystkim, Tr("Powiadomienia wysuwają się także nad filmem i programem na pełnym ekranie")), P(Tr("Nie przeszkadzaj"), () => { U.NiePrzeszkadzaj = !U.NiePrzeszkadzaj; Zapisz(); RysujPowiadomienia(); }, U.NiePrzeszkadzaj, Tr("Powiadomienia programów zbierają się tylko na liście. Ostrzeżenia o komputerze widać dalej")), P(Tr("Ostrzeżenia: ") + Tr(U.Ostrzezenia ? "włączone" : "wyłączone"), () => { PrzelaczOstrzezenia(); RysujPowiadomienia(); }, U.Ostrzezenia, Tr("Mało miejsca, słaba bateria, brak internetu, program nie odpowiada, podłączony dysk"))), 42, 716, true);
             NaSrodek(kap, W, H); zam.Focus();
         }
-        void KtoPokazuje(int kto) { U.Powiadomienia = kto; if (kto != 0) DymkiWindows.Przywroc(); Zapisz(); if (listaP) RysujPowiadomienia(); }
+        void KtoPokazuje(int kto) { U.Powiadomienia = kto; if (kto != 0) DymkiWindows.Przywroc(); else DymekZrzutu(); Zapisz(); if (listaP) RysujPowiadomienia(); }
     }
 
     // gdzie Narzędzie Wycinanie odkłada zrzuty i nagrania ekranu
     static class Zrzuty
     {
         internal static Func<string[]> Gdzie = () => { var l = new List<string> { Foldery.Rozwin("{b7bede81-df94-4682-a7d8-57a52620b86f}") }; var fi = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos); if (Directory.Exists(fi)) l.AddRange(Directory.GetDirectories(fi)); return l.ToArray(); };
+        internal const string Wycinanie = "Microsoft.ScreenSketch_8wekyb3d8bbwe!App";
         internal static bool Jest(string app) => app.IndexOf("ScreenSketch", StringComparison.OrdinalIgnoreCase) >= 0;
         // najnowszy obraz albo nagranie z tej chwili; starszego nigdy, bo byłby to cudzy zrzut
         internal static string Znajdz(DateTime kiedy) => Gdzie().Where(Directory.Exists).SelectMany(x => new DirectoryInfo(x).EnumerateFiles()).Where(x => x.Length > 0 && (x.Extension.ToLowerInvariant() is var e && (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".gif" || e == ".mp4")) && Math.Abs((x.LastWriteTime - kiedy).TotalSeconds) < 20).OrderBy(x => Math.Abs((x.LastWriteTime - kiedy).TotalSeconds)).FirstOrDefault()?.FullName;

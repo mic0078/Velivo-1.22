@@ -26,22 +26,29 @@ namespace VelivoOrbit
         }
     }
 
-    // napis po łuku: litery to gotowe kształty, układane raz
+    // napis po łuku: każda litera spłaszczona raz do punktów, a cały napis to jeden kształt - dla karty graficznej jeden rysunek zamiast kilkudziesięciu
     sealed class NapisLuku : FrameworkElement
     {
-        static readonly Dictionary<(string, double, bool), (Geometry g, double sz)> _litery = new Dictionary<(string, double, bool), (Geometry, double)>(); readonly Geometry litery; Brush b; internal readonly bool Skrocony; internal Brush Barwa { set { b = value; InvalidateVisual(); } }
-        static (Geometry g, double sz) Litera(string z, double w, bool gruba)
+        static readonly Dictionary<(string, double, bool), (Point[][] k, double sz)> _litery = new Dictionary<(string, double, bool), (Point[][], double)>(); readonly KsztaltElipsy e; readonly double t, x0, w, naj; readonly int gdzie; readonly bool gruba; Geometry litery; Brush b; string tekst;
+        static (Point[][] k, double sz) Litera(string z, double w, bool gruba)
         {
-            var k = (z, w, gruba); if (_litery.TryGetValue(k, out var x)) return x; var f = new FormattedText(z, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Kolo.Czcionka, FontStyles.Normal, gruba ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), w, Brushes.White, 1.0); var g = f.BuildGeometry(new Point(0, -f.Baseline + w * 0.36)); g.Freeze(); if (_litery.Count > 1500) _litery.Clear(); return _litery[k] = (g, f.WidthIncludingTrailingWhitespace);
+            var n = (z, w, gruba); if (_litery.TryGetValue(n, out var x)) return x; var f = new FormattedText(z, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Kolo.Czcionka, FontStyles.Normal, gruba ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), w, Brushes.White, 1.0); if (_litery.Count > 1500) _litery.Clear();
+            var k = f.BuildGeometry(new Point(0, -f.Baseline + w * 0.36)).GetFlattenedPathGeometry(0.03, ToleranceType.Absolute).Figures.Select(q => new[] { q.StartPoint }.Concat(q.Segments.SelectMany(s => s is PolyLineSegment p ? p.Points : (IEnumerable<Point>)new[] { ((LineSegment)s).Point })).ToArray()).ToArray(); return _litery[n] = (k, f.WidthIncludingTrailingWhitespace);
         }
         internal static double Szer(string s, double w, bool gruba) => Znaki(s).Sum(z => Litera(z, w, gruba).sz);
         static IEnumerable<string> Znaki(string s) { var e = StringInfo.GetTextElementEnumerator(s); while (e.MoveNext()) yield return e.GetTextElement(); }
         // gdzie: -1 zaczyna się w x, 0 ma tam środek, 1 kończy; dłuższy od naj dostaje wielokropek
-        internal NapisLuku(KsztaltElipsy e, string s, double t, double x, int gdzie, double w, bool gruba, Brush b, double naj = double.PositiveInfinity)
+        internal NapisLuku(KsztaltElipsy e, string s, double t, double x, int gdzie, double w, bool gruba, Brush b, double naj = double.PositiveInfinity) { this.e = e; this.t = t; x0 = x; this.gdzie = gdzie; this.w = Math.Round(w * 2) / 2; this.gruba = gruba; this.naj = naj; IsHitTestVisible = false; Zmien(s, b); }
+        internal void Zmien(string s, Brush br)
         {
-            this.b = b; IsHitTestVisible = false; w = Math.Round(w * 2) / 2; var l = Znaki(s).ToList(); double Cale() => l.Sum(z => Litera(z, w, gruba).sz); if (Cale() > naj) { Skrocony = true; while (l.Count > 1 && Cale() + Litera("…", w, gruba).sz > naj) l.RemoveAt(l.Count - 1); while (l.Count > 1 && l[l.Count - 1] == " ") l.RemoveAt(l.Count - 1); l.Add("…"); }
-            if (gdzie >= 0) x -= Cale() * (gdzie == 0 ? 0.5 : 1) * Math.Cos(e.Kat(x, t) * Math.PI / 180); var g = new GeometryGroup { FillRule = FillRule.Nonzero };
-            foreach (var z in l) { var (k, sz) = Litera(z, w, gruba); double kat = e.Kat(x, t), krok = sz * Math.Cos(kat * Math.PI / 180), sr = x + krok / 2; if (!k.IsEmpty()) { kat = e.Kat(sr, t); var p = e.P(sr, t); var m = Matrix.Identity; m.Translate(-sz / 2, 0); m.Rotate(kat); m.Translate(p.X, p.Y); var c = k.Clone(); c.Transform = new MatrixTransform(m); g.Children.Add(c); } x += krok; }
+            if (s == tekst && ReferenceEquals(br, b)) return; b = br; InvalidateVisual(); if (s == tekst) return; tekst = s; var l = Znaki(s).ToList(); double cale = Szer(s, w, gruba), x = x0;
+            if (cale > naj) { cale += Litera("…", w, gruba).sz; while (l.Count > 1 && (cale > naj || l[l.Count - 1] == " ")) { cale -= Litera(l[l.Count - 1], w, gruba).sz; l.RemoveAt(l.Count - 1); } l.Add("…"); }
+            if (gdzie >= 0) x -= cale * (gdzie == 0 ? 0.5 : 1) * Math.Cos(e.Kat(x, t) * Math.PI / 180); var g = new StreamGeometry { FillRule = FillRule.Nonzero };
+            using (var c = g.Open()) foreach (var z in l)
+                {
+                    var (k, sz) = Litera(z, w, gruba); double krok = sz * Math.Cos(e.Kat(x, t) * Math.PI / 180), sr = x + krok / 2; x += krok; if (k.Length == 0) continue; double kat = e.Kat(sr, t) * Math.PI / 180, cs = Math.Cos(kat), sn = Math.Sin(kat); var p = e.P(sr, t); Point M(Point q) { double a = q.X - sz / 2; return new Point(p.X + a * cs - q.Y * sn, p.Y + a * sn + q.Y * cs); }
+                    foreach (var f in k) { c.BeginFigure(M(f[0]), true, true); c.PolyLineTo(f.Skip(1).Select(M).ToList(), false, false); }
+                }
             g.Freeze(); litery = g;
         }
         protected override void OnRender(DrawingContext d) => d.DrawGeometry(b, null, litery);
@@ -61,9 +68,9 @@ namespace VelivoOrbit
         }
         static Image ObrazLuku(Canvas c, KsztaltElipsy e, ImageSource i, double x, double t, double d) { var p = e.P(x, t); var im = new Image { Source = i, Width = d, Height = d, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(e.Kat(x, t)), IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); Canvas.SetLeft(im, p.X - d / 2); Canvas.SetTop(im, p.Y - d / 2); c.Children.Add(im); return im; }
 
-        // na całą szerokość ekranu, między górnymi przyciskami a Sterami; poświata obwódki też się w tym mieści. Na małym ekranie napisy byłyby za drobne - wtedy zostaje prostokąt
-        const double Poswiata = 26; KsztaltElipsy ElipsaOkna() { double W = Ekran.ActualWidth, dol = Ekran.ActualHeight - dolny.ActualHeight - 6, gora = 62; return new KsztaltElipsy(W / 2, (gora + dol) / 2, W / 2 - 5, (dol - gora) / 2 - Poswiata); }
-        bool WElipsie { get { if (!U.TarczaElipsa) return false; var e = ElipsaOkna(); return e.A >= 640 && e.B >= 280; } }
+        // między górnymi przyciskami a Sterami; po bokach trochę węższa niż ekran, za to litery są większe (właściciel 2026-12-28). Poświata obwódki też się w tym mieści. Na małym ekranie napisy byłyby za drobne - wtedy zostaje prostokąt
+        const double Poswiata = 26; KsztaltElipsy ElipsaOkna() { double W = Ekran.ActualWidth, dol = Ekran.ActualHeight - dolny.ActualHeight - 6, gora = 62; return new KsztaltElipsy(W / 2, (gora + dol) / 2, W * 0.46, (dol - gora) / 2 - Poswiata); }
+        bool WElipsie { get { if (!U.TarczaElipsa) return false; var e = ElipsaOkna(); return e.A >= 600 && e.B >= 280; } }
 
         // szkło i obwódka jak przy kuli z obrazem właściciela: srebrny blask u góry z lewej, ciemny rant i delikatna poświata, równo na całym brzegu
         static void RamaElipsy(Canvas c, KsztaltElipsy e)
@@ -76,16 +83,18 @@ namespace VelivoOrbit
 
         // ---------- wyjazd i powrót ----------
         // okno wyrasta ze środka ekranu, a zamknięte zwija się tam z powrotem (właściciel 2026-12-28); przy zatrzymanym ruchu jest od razu. Rusza się gotowy obraz, więc karta graficzna pracuje tylko przez chwilę
-        readonly Canvas elOdlot = new Canvas { IsHitTestVisible = false }; Canvas oknoElipsy; const double Najmniej = 0.04;
+        // Start czeka, aż ten obraz naprawdę stanie na ekranie: inaczej zegar ruchu mija, zanim cokolwiek widać
+        readonly Canvas elOdlot = new Canvas { IsHitTestVisible = false }; Canvas oknoElipsy; const double Najmniej = 0.04; bool elipsaRusza; Action poElipsie;
         static void SkalaElipsy(Canvas o, KsztaltElipsy e, double od, double na, int ms, bool wyjazd, Action potem)
         {
-            var sk = new ScaleTransform(na, na, e.X, e.Y); o.RenderTransform = sk; o.CacheMode = new BitmapCache(1); var cz = TimeSpan.FromMilliseconds(ms); IEasingFunction f = new CubicEase { EasingMode = wyjazd ? EasingMode.EaseOut : EasingMode.EaseIn }; var a = new DoubleAnimation(od, na, cz) { EasingFunction = f }; a.Completed += (s, z) => potem();
-            sk.BeginAnimation(ScaleTransform.ScaleXProperty, a); sk.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(od, na, cz) { EasingFunction = f }); o.BeginAnimation(OpacityProperty, new DoubleAnimation(wyjazd ? 0.25 : 1, wyjazd ? 1 : 0.25, cz));
+            var sk = new ScaleTransform(od, od, e.X, e.Y); o.RenderTransform = sk; o.CacheMode = new BitmapCache(1); var cz = TimeSpan.FromMilliseconds(ms); IEasingFunction f = new CubicEase { EasingMode = wyjazd ? EasingMode.EaseOut : EasingMode.EaseIn };
+            void Rusz() { var a = new DoubleAnimation(od, na, cz) { EasingFunction = f }; a.Completed += (s, z) => { if (ReferenceEquals(o.RenderTransform, sk)) potem(); }; sk.BeginAnimation(ScaleTransform.ScaleXProperty, a); sk.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(od, na, cz) { EasingFunction = f }); o.BeginAnimation(OpacityProperty, new DoubleAnimation(wyjazd ? 0.25 : 1, wyjazd ? 1 : 0.25, cz)); }
+            if (!wyjazd) { Rusz(); return; } o.Opacity = 0.25; int klatka = 0; EventHandler k = null; k = (s, z) => { if (++klatka < 3) return; CompositionTarget.Rendering -= k; if (ReferenceEquals(o.RenderTransform, sk)) Rusz(); }; CompositionTarget.Rendering += k;
         }
         // nakładka zamyka się od razu i można już pracować dalej; zwija się tylko obraz okna
         void PowrotElipsy()
         {
-            var o = oknoElipsy; oknoElipsy = null; if (o == null || !nakladka.Children.Contains(o) || U.RuchStoi) return; double teraz = (o.RenderTransform as ScaleTransform)?.ScaleX ?? 1; nakladka.Children.Remove(o); elOdlot.Children.Clear(); elOdlot.Children.Add(o); SkalaElipsy(o, ElipsaOkna(), teraz, Najmniej, 300, false, () => elOdlot.Children.Remove(o));
+            var o = oknoElipsy; oknoElipsy = null; elipsaRusza = false; poElipsie = null; if (o == null || !nakladka.Children.Contains(o) || U.RuchStoi) return; double teraz = (o.RenderTransform as ScaleTransform)?.ScaleX ?? 1; nakladka.Children.Remove(o); elOdlot.Children.Clear(); elOdlot.Children.Add(o); SkalaElipsy(o, ElipsaOkna(), teraz, Najmniej, 300, false, () => elOdlot.Children.Remove(o));
         }
 
         // ---------- wspólne klocki okna ----------
@@ -96,10 +105,10 @@ namespace VelivoOrbit
             readonly Okno o; internal readonly KsztaltElipsy E; internal readonly double S; readonly double kx; internal readonly Canvas Cale, C = new Canvas();
             internal OknoElipsy(Okno o, bool wjazd)
             {
-                this.o = o; E = o.ElipsaOkna(); kx = E.A / 955; S = Math.Min(kx, E.B / 446); Cale = new Canvas { Width = o.Ekran.ActualWidth, Height = o.Ekran.ActualHeight }; o.nakladka.Children.Clear(); RamaElipsy(Cale, E); Cale.Children.Add(C); o.nakladka.Children.Add(Cale); o.oknoElipsy = Cale; var z = o.ZamknijOkno(); Poloz(z, 46, E.P(X(585), -0.9));
-                if (wjazd && !o.U.RuchStoi) { o.elOdlot.Children.Clear(); SkalaElipsy(Cale, E, Najmniej, 1, 380, true, () => { Cale.CacheMode = null; Cale.RenderTransform = Transform.Identity; }); }
+                this.o = o; E = o.ElipsaOkna(); kx = E.A / 955; S = Math.Min(E.A / 883, E.B / 446); Cale = new Canvas { Width = o.Ekran.ActualWidth, Height = o.Ekran.ActualHeight }; o.nakladka.Children.Clear(); RamaElipsy(Cale, E); Cale.Children.Add(C); o.nakladka.Children.Add(Cale); o.oknoElipsy = Cale; var z = o.ZamknijOkno(); Poloz(z, 46, E.P(X(585), -0.9));
+                o.poElipsie = null; o.elipsaRusza = wjazd && !o.U.RuchStoi; if (o.elipsaRusza) { o.elOdlot.Children.Clear(); SkalaElipsy(Cale, E, Najmniej, 1, 380, true, () => { Cale.CacheMode = null; Cale.RenderTransform = Transform.Identity; o.elipsaRusza = false; var p = o.poElipsie; o.poElipsie = null; p?.Invoke(); }); }
             }
-            internal double X(double x) => x * kx; internal double F(double w) => Math.Max(11.5, w * S);
+            internal double X(double x) => x * kx; internal double F(double w) => Math.Max(11.5, w * S * 1.1);
             internal void Poloz(FrameworkElement k, double d, Point p) { Canvas.SetLeft(k, p.X - d / 2); Canvas.SetTop(k, p.Y - d / 2); C.Children.Add(k); }
             internal void Napis(string t, double r, double x, int gdzie, double w, bool gruba, Brush b, double naj = double.PositiveInfinity) => C.Children.Add(new NapisLuku(E, t, r, x, gdzie, F(w), gruba, b, naj));
             internal double Szer(string t, bool rys = false) => NapisLuku.Szer(t, F(17), true) + 44 * S + (rys ? F(17) * 1.7 : 0); internal double Odstep => 12 * S;
@@ -117,21 +126,41 @@ namespace VelivoOrbit
             }
         }
 
-        // dwie kolumny wygiętych wierszy; ile się mieści, zależy od wysokości ekranu. Kółko myszy przewija po jednym, z prawej łuk pokazuje, gdzie się jest
+        // dwie kolumny wygiętych wierszy; ile się mieści, zależy od wysokości ekranu. Kółko myszy przewija po jednym, z prawej łuk pokazuje, gdzie się jest.
+        // Wiersze powstają raz i stoją na swoich miejscach, a przewijanie zmienia tylko ich treść. Każdy leży na karcie graficznej jako gotowy obraz, więc ruch to samo przesuwanie obrazów
         sealed class ListaElipsy
         {
-            readonly OknoElipsy w; readonly bool stoi; readonly Canvas c = new Canvas(); readonly double krok; internal readonly int Naraz; internal int Od, Ile; internal Action<Canvas, int, double, double, double, double> Wiersz; internal Action<bool, bool> Mozna; internal string Pusto = "";
+            sealed class Miejsce { internal Canvas C; internal Action<int> Ustaw; }
+            readonly OknoElipsy w; readonly bool stoi; readonly Canvas c = new Canvas(); readonly double krok; internal readonly int Naraz; internal int Od, Ile; internal Func<Canvas, double, double, double, double, Action<int>> Wiersz; internal Action<bool, bool> Mozna; internal string Pusto = "";
+            Miejsce[,] m; int ktoryRuch; NapisLuku nic; Path suwak, tor; readonly SkewTransform[] skos = { new SkewTransform(), new SkewTransform() }; readonly TranslateTransform[] ruch = { new TranslateTransform(), new TranslateTransform() };
             internal ListaElipsy(OknoElipsy w, bool stoi) { this.w = w; this.stoi = stoi; Naraz = Math.Max(4, Math.Min(8, (int)(1.26 * w.E.B / 54))); krok = 1.264 / Naraz; w.C.Children.Add(c); w.Cale.MouseWheel += (s, z) => { z.Handled = true; Przesun(z.Delta > 0 ? -1 : 1); }; }
             int Rzedow => (Ile + 1) / 2;
-            internal void Przesun(int o) { int byl = Od; Od += o; Rysuj(o); if (Od == byl) c.BeginAnimation(OpacityProperty, null); }
+            internal void Przesun(int o) { int byl = Od; Od = Math.Max(0, Math.Min(Rzedow - Naraz, Od + o)); if (Od != byl) Rysuj(Od - byl); }
+            // miejsca -1 i Naraz są poza listą: pokazują się tylko na chwilę ruchu, z wierszem, który właśnie odjeżdża
+            void Zbuduj()
+            {
+                var e = w.E; double s = w.S; m = new Miejsce[Naraz + 2, 2]; for (int j = 0; j < 2; j++) { var g = new TransformGroup(); g.Children.Add(skos[j]); g.Children.Add(ruch[j]); skos[j].CenterX = e.X + (j == 0 ? -14 : 14) * s; for (int i = 0; i < Naraz + 2; i++) { var k = new Canvas { CacheMode = new BitmapCache(2), RenderTransform = g, Visibility = Visibility.Hidden }; m[i, j] = new Miejsce { C = k, Ustaw = Wiersz(k, -0.632 + krok * (i - 0.5), j == 0 ? -e.A * 0.83 : 14 * s, j == 0 ? -14 * s : e.A * 0.83, krok * 0.43) }; k.IsHitTestVisible = i > 0 && i <= Naraz; c.Children.Add(k); } }
+                c.Children.Add(nic = new NapisLuku(e, Pusto, -0.2, 0, 0, w.F(20), false, Kolo.Szary, e.A * 1.5)); c.Children.Add(tor = Tor(Kolo.Tor)); c.Children.Add(suwak = Tor(Kolo.Mieta)); tor.Data = Luk(-0.55, 0.55);
+            }
+            void Pokaz(int i, int rzad) { for (int j = 0; j < 2; j++) { int nr = rzad * 2 + j; bool jest = rzad >= 0 && nr < Ile; if (jest) m[i, j].Ustaw(nr); m[i, j].C.Visibility = jest ? Visibility.Visible : Visibility.Hidden; } }
             internal void Rysuj(int skad = 0)
             {
-                Od = Math.Max(0, Math.Min(Rzedow - Naraz, Od)); c.Children.Clear(); Mozna?.Invoke(Od > 0, Od < Rzedow - Naraz); var e = w.E; double s = w.S; if (Ile == 0) { c.Children.Add(new NapisLuku(e, Pusto, -0.2, 0, 0, w.F(20), false, Kolo.Szary, e.A * 1.5)); return; }
-                for (int i = 0; i < Naraz; i++) for (int j = 0; j < 2; j++) { int nr = (Od + i) * 2 + j; if (nr < Ile) Wiersz(c, nr, -0.632 + krok * (i + 0.5), j == 0 ? -e.A * 0.83 : 14 * s, j == 0 ? -14 * s : e.A * 0.83, krok * 0.43); }
-                if (Rzedow > Naraz) { double sz = 1.1 * Naraz / Rzedow, g = -0.55 + (1.1 - sz) * Od / (Rzedow - Naraz); Tor(-0.55, 0.55, Kolo.Tor); Tor(g, g + sz, Kolo.Mieta); }
-                if (skad == 0 || stoi) return; var cz = TimeSpan.FromMilliseconds(170); var tt = new TranslateTransform(); c.RenderTransform = tt; tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Math.Sign(skad) * krok * e.B * 0.8, 0, cz) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }); c.BeginAnimation(OpacityProperty, new DoubleAnimation(0.45, 1, cz));
+                if (m == null) Zbuduj(); Od = Math.Max(0, Math.Min(Rzedow - Naraz, Od)); Mozna?.Invoke(Od > 0, Od < Rzedow - Naraz); nic.Visibility = Ile == 0 ? Visibility.Visible : Visibility.Hidden; for (int i = 0; i < Naraz; i++) Pokaz(i + 1, Od + i);
+                bool wiecej = Rzedow > Naraz; tor.Visibility = suwak.Visibility = wiecej ? Visibility.Visible : Visibility.Hidden; if (wiecej) { double sz = 1.1 * Naraz / Rzedow, g = -0.55 + (1.1 - sz) * Od / (Rzedow - Naraz); suwak.Data = Luk(g, g + sz); }
+                if (skad != 0 && !stoi) Rusz(Math.Sign(skad));
             }
-            void Tor(double a, double b, Brush k) { var e = w.E; Point P(double t) => e.P(e.A * 0.9 * Math.Sqrt(1 - t * t * 0.35), t); var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(P(a), false, false); x.PolyLineTo(Enumerable.Range(1, 20).Select(q => P(a + (b - a) * q / 20)).ToList(), true, true); } g.Freeze(); c.Children.Add(new Path { Data = g, Stroke = k, StrokeThickness = 5 * w.S, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false }); }
+            // lista rusza z miejsca, w którym ją oko widzi, i dojeżdża do swojego; przy bokach krócej, bo tam wiersze leżą gęściej. Szybkie kręcenie kółkiem dokłada się do trwającego ruchu
+            void Rusz(int strona)
+            {
+                var e = w.E; double d = krok * e.B, z0 = e.Zwezenie(14 * w.S), dl = e.A * 0.83 - 14 * w.S, m1 = d * (e.Zwezenie(e.A * 0.83) - z0) / dl; double od = Math.Max(-1.4, Math.Min(1.4, ruch[0].Y / (d * z0) + strona)); var cz = TimeSpan.FromMilliseconds(230); DoubleAnimation A(double x) => new DoubleAnimation(x, 0, cz) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                var a0 = A(od * d * z0); int po = ktoryRuch + 1; a0.Completed += (s, z) => { if (po == ktoryRuch) for (int j = 0; j < 2; j++) m[0, j].C.Visibility = m[Naraz + 1, j].C.Visibility = Visibility.Hidden; };
+                for (int j = 0; j < 2; j++) { ruch[j].BeginAnimation(TranslateTransform.YProperty, j == 0 ? a0 : A(od * d * z0)); skos[j].BeginAnimation(SkewTransform.AngleYProperty, A(Math.Atan(od * m1 * (j == 0 ? -1 : 1)) * 180 / Math.PI)); }
+                int nowy = strona > 0 ? Naraz : 1, stary = strona > 0 ? 0 : Naraz + 1; ktoryRuch++; Pokaz(stary, strona > 0 ? Od - 1 : Od + Naraz); DoubleAnimationUsingKeyFrames O(params (double v, int ms)[] l) { var a = new DoubleAnimationUsingKeyFrames(); foreach (var (v, ms) in l) a.KeyFrames.Add(new LinearDoubleKeyFrame(v, TimeSpan.FromMilliseconds(ms))); return a; }
+                // skrajny wiersz znika od razu, a nowy pojawia się dopiero blisko swojego miejsca: żaden nie przejeżdża pod przyciskami
+                for (int j = 0; j < 2; j++) { m[nowy, j].C.BeginAnimation(OpacityProperty, O((0, 0), (0, 70), (1, 190))); m[Naraz + 1 - nowy, j].C.BeginAnimation(OpacityProperty, null); m[stary, j].C.BeginAnimation(OpacityProperty, O((0.7, 0), (0, 50))); }
+            }
+            Geometry Luk(double a, double b) { var e = w.E; Point P(double t) => e.P(e.A * 0.9 * Math.Sqrt(1 - t * t * 0.35), t); var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(P(a), false, false); x.PolyLineTo(Enumerable.Range(1, 20).Select(q => P(a + (b - a) * q / 20)).ToList(), true, true); } g.Freeze(); return g; }
+            Path Tor(Brush k) => new Path { Stroke = k, StrokeThickness = 5 * w.S, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
         }
 
         // ---------- Tarcza w elipsie ----------
@@ -143,18 +172,22 @@ namespace VelivoOrbit
             var dod = new (string, string, bool, double, Action)[] { (Tr("Dodaj program"), "o-dodaj", true, 0, WybierzProgramy), (Tr("Dodaj cały folder"), "folder:" + U.Foldery + ":+", true, 0, WskazFolderTarczy) }; var d1 = w.Rzad(RzadGora, w.X(-105) - w.Cala(dod), dod)[0]; if (wjazd) d1.Loaded += (q, z) => d1.Focus();
             var li = new ListaElipsy(w, U.RuchStoi) { Od = (int)Math.Round(tarczaY) }; List<Chroniony> l = null; void Lista() { l = UlozTarcze(wsz.Where(q => (!tarczaTylko || q.Poziom > 0) && (tarczaSzuka == "" || Ma(q.Nazwa, tarczaSzuka)))).ToList(); li.Ile = l.Count; li.Rysuj(); }
             w.Szukaj(w.X(80), w.X(340), tarczaSzuka, t => { tarczaSzuka = t; li.Od = 0; Lista(); }); double lx = w.X(275); var krotkie = new[] { "Internet", "Dom", "Odcięty" }; for (int i = 0; i < 3; i++) { ObrazLuku(w.C, e, Kolo.Rysunek(_osRys[i]), lx + 13 * s, RzadGora, 28 * s); var t = Tr(krotkie[i]); w.Napis(t, RzadGora, lx + 32 * s, -1, 16, false, Kolo.Napis); lx += 54 * s + NapisLuku.Szer(t, w.F(16), false); }
-            li.Pusto = Tr(tarczaTylko ? "Żaden program nie jest za osłoną" : "Nie ma takiego programu. Możesz go wskazać na dysku: Dodaj program"); li.Wiersz = (c, nr, t, x1, x2, ht) => WierszLuku(c, w, l[nr], t, x1, x2, ht);
+            li.Pusto = Tr(tarczaTylko ? "Żaden program nie jest za osłoną" : "Nie ma takiego programu. Możesz go wskazać na dysku: Dodaj program"); li.Wiersz = (c, t, x1, x2, ht) => WierszLuku(c, w, nr => l[nr], t, x1, x2, ht);
             // dół: co pokazać, przewijanie, przywracanie i powrót
             void Pokaz1(bool tylko) { tarczaTylko = tylko; tarczaY = 0; RysujTarcze(false); } double pr = 24 * s; var dol = new List<(string, string, bool, double, Action)> { (Tr("Wszystkie"), null, !tarczaTylko, 0, () => Pokaz1(false)), (Tr("Za osłoną"), null, tarczaTylko, 0, () => Pokaz1(true)), (KolejTarczy, null, false, 0, () => { ZmienKolejTarczy(); tarczaY = 0; RysujTarcze(false); }), (Tr("Wyżej"), null, false, pr, () => li.Przesun(1 - li.Naraz)), (Tr("Niżej"), null, false, 0, () => li.Przesun(li.Naraz - 1)) };
             if (za > 0) dol.Add((Tr("Przywróć wszystkim"), null, false, pr, PrzywrocWszystkim)); if (!zaporaDziala && !tarczaPracuje) dol.Add((Tr("Włącz Zaporę Windows"), null, true, za > 0 ? 0 : pr, WlaczZapore)); dol.Add((Tr("Wróć"), null, true, 0, ZamknijNakladke)); var rz = w.Rzad(RzadDol, -w.Cala(dol.ToArray()) / 2, dol.ToArray());
             li.Mozna = (wyzej, nizej) => { tarczaY = li.Od; rz[3].Czynny(wyzej); rz[4].Czynny(nizej); }; w.Napis(StanTarczy(out var kolor, out bool gruby), 0.885, 0, 0, 18, gruby, kolor, e.A * 0.95); Lista();
         }
+        static Image ZnakLuku(Canvas c, KsztaltElipsy e, double xi, double t, double s) { var p = e.P(xi, t); var z = Kolo.ZnakS(Math.Max(15, 20 * s)); Canvas.SetLeft(z, p.X - 30 * s); Canvas.SetTop(z, p.Y - 26 * s * Mniej(e, xi)); c.Children.Add(z); return z; }   // program leży na innym komputerze
+        // obie linijki wiersza stoją od siebie tak daleko, jak każą litery - przy bokach wiersz jest niższy, więc sama jego wysokość by nie wystarczyła
+        static (NapisLuku, NapisLuku) DwieLinijki(Canvas c, OknoElipsy w, double t, double od, double ht, double nw) { var e = w.E; double f1 = w.F(20.5), f2 = w.F(14.5), pion = e.B * e.Zwezenie(od); var n1 = new NapisLuku(e, "", t - Math.Max(ht * 0.4, f1 * 0.53 / pion), od, -1, f1, true, Kolo.Napis, nw); var n2 = new NapisLuku(e, "", t + Math.Max(ht * 0.5, f2 * 0.76 / pion), od, -1, f2, false, Kolo.Szary, nw); c.Children.Add(n1); c.Children.Add(n2); return (n1, n2); }
         static double Mniej(KsztaltElipsy e, double x) => Math.Min(1, e.Zwezenie(x) * 1.08);
-        void WierszLuku(Canvas c, OknoElipsy w, Chroniony x, double t, double x1, double x2, double ht)
+        Action<int> WierszLuku(Canvas c, OknoElipsy w, Func<int, Chroniony> ktory, double t, double x1, double x2, double ht)
         {
-            var e = w.E; double s = w.S, xi = x1 + 62 * s, od = x1 + 100 * s, kule = x2 - 176 * s, nw = kule - 34 * s - od; var pas = new Path { Data = e.Pas(t, x1, x2, ht), Fill = SzkloWiersza, Stroke = Kolo.Linia, StrokeThickness = 1.1 }; pas.MouseEnter += (q, z) => pas.Stroke = Kolo.Mieta; pas.MouseLeave += (q, z) => pas.Stroke = Kolo.Linia; c.Children.Add(pas); IkonaDo(ObrazLuku(c, e, null, xi, t, 44 * s * Mniej(e, xi)), x);
-            var n = x.Nazwa.Split('\n')[0]; var (o, kolor) = OpisOslony(x); c.Children.Add(new NapisLuku(e, n, t - ht * 0.36, od, -1, w.F(20.5), true, Kolo.Napis, nw)); c.Children.Add(new NapisLuku(e, o, t + ht * 0.46, od, -1, w.F(14.5), false, kolor, nw)); pas.ToolTip = Listwa.Dymek(n + "\n" + o);
-            for (int i = 0; i < 3; i++) { double xk = kule + i * 55 * s, d = Math.Max(26, 49 * s * Mniej(e, xk)); var k = KulaOslony(x, i, d); var p = e.P(xk, t); Canvas.SetLeft(k, p.X - d / 2); Canvas.SetTop(k, p.Y - d / 2); c.Children.Add(k); }
+            Chroniony x = null; var e = w.E; double s = w.S, xi = x1 + 62 * s, od = x1 + 100 * s, kule = x2 - 176 * s, nw = kule - 34 * s - od; var pas = new Path { Data = e.Pas(t, x1, x2, ht), Fill = SzkloWiersza, Stroke = Kolo.Linia, StrokeThickness = 1.1 }; pas.MouseEnter += (q, z) => pas.Stroke = Kolo.Mieta; pas.MouseLeave += (q, z) => pas.Stroke = Kolo.Linia; c.Children.Add(pas);
+            var im = ObrazLuku(c, e, null, xi, t, 44 * s * Mniej(e, xi)); var (n1, n2) = DwieLinijki(c, w, t, od, ht, nw); var zn = ZnakLuku(c, e, xi, t, s); var dymek = Listwa.Dymek(""); pas.ToolTip = dymek; var k = new Kolo[3];
+            for (int i = 0; i < 3; i++) { double xk = kule + i * 55 * s, d = Math.Max(26, 49 * s * Mniej(e, xk)); var p = e.P(xk, t); k[i] = KulaOslony(() => x, i, d); Canvas.SetLeft(k[i], p.X - d / 2); Canvas.SetTop(k[i], p.Y - d / 2); c.Children.Add(k[i]); }
+            return nr => { x = ktory(nr); var n = x.Nazwa.Split('\n')[0]; var (o, kolor) = OpisOslony(x); IkonaDo(im, x); n1.Zmien(n, Kolo.Napis); n2.Zmien(o, kolor); zn.Visibility = x.R?.Siec == true ? Visibility.Visible : Visibility.Hidden; ((TextBlock)dymek.Content).Text = n + "\n" + o; for (int i = 0; i < 3; i++) StanKuli(k[i], x, i); };
         }
 
         // „Które programy?”: ten sam układ, a wiersz zaznacza się jednym kliknięciem
@@ -166,13 +199,14 @@ namespace VelivoOrbit
                 var w = new OknoElipsy(this, false); var e = w.E; double s = w.S; List<Chroniony> l = null; w.Napis(Tr("Które programy?"), -0.885, 0, 0, 32, true, Kolo.Mieta); var li = new ListaElipsy(w, U.RuchStoi) { Od = od, Pusto = Tr("Nie ma takiego programu na liście") }; void Lista() { l = UlozTarcze(wsz.Where(q => szuka == "" || Ma(q.Nazwa, szuka))).ToList(); li.Ile = l.Count; li.Rysuj(); }
                 var x = w.Szukaj(w.X(-330), w.X(320), szuka, t => { szuka = t; li.Od = 0; Lista(); }); if (pierwszy) x.Loaded += (q, z) => x.Focus(); w.Rzad(RzadGora, w.X(-150), (KolejTarczy, null, false, 0, () => { ZmienKolejTarczy(); od = 0; Rys(false); }), (Tr("Nie ma go tutaj, wskażę na dysku"), "dyski", false, 0, WskazProgramTarczy));
                 var gora = new[] { (Tr("Wyżej"), (string)null, false, 0.0, (Action)(() => li.Przesun(1 - li.Naraz))), (Tr("Niżej"), null, false, 0, () => li.Przesun(li.Naraz - 1)), (Tr("Dalej"), null, true, 40 * s, () => { var g = wsz.Where(q => zazn.Contains(klucz(q))).ToList(); if (g.Count > 0) JakaOslona(g); }), (Tr("Wróć"), null, true, 0, () => RysujTarcze(false)) }; var rz = w.Rzad(RzadDol, -w.Cala(gora) / 2, gora); li.Mozna = (wy, ni) => { od = li.Od; rz[0].Czynny(wy); rz[1].Czynny(ni); };
-                NapisLuku ile = null; void Stan() { if (ile != null) w.C.Children.Remove(ile); w.C.Children.Add(ile = new NapisLuku(e, zazn.Count == 0 ? Tr("Zaznacz jeden albo kilka. Orbit zna już Twoje programy, nie trzeba szukać plików.") : Tr("Zaznaczone: ") + zazn.Count, 0.885, 0, 0, w.F(18), zazn.Count > 0, zazn.Count > 0 ? Kolo.Mieta : Kolo.Szary, e.A * 0.95)); rz[2].Czynny(zazn.Count > 0); } Stan();
-                li.Wiersz = (c, nr, t, x1, x2, ht) =>
+                var ile = new NapisLuku(e, "", 0.885, 0, 0, w.F(18), true, Kolo.Mieta, e.A * 0.95); w.C.Children.Add(ile); void Stan() { ile.Zmien(zazn.Count == 0 ? Tr("Zaznacz jeden albo kilka. Orbit zna już Twoje programy, nie trzeba szukać plików.") : Tr("Zaznaczone: ") + zazn.Count, zazn.Count > 0 ? Kolo.Mieta : Kolo.Szary); rz[2].Czynny(zazn.Count > 0); } Stan();
+                li.Wiersz = (c, t, x1, x2, ht) =>
                 {
-                    var q = l[nr]; var g = e.Pas(t, x1, x2, ht); var r = g.Bounds; var pas = new Path { Data = g, Fill = SzkloWiersza }; var k = new Canvas { Width = r.Width, Height = r.Height, RenderTransform = new TranslateTransform(-r.X, -r.Y) }; k.Children.Add(pas); double xi = x1 + 62 * s, xp = x2 - 62 * s; IkonaDo(ObrazLuku(k, e, null, xi, t, 44 * s * Mniej(e, xi)), q); k.Children.Add(new NapisLuku(e, q.Nazwa.Split('\n')[0], t, x1 + 100 * s, -1, w.F(20.5), true, Kolo.Napis, xp - 34 * s - x1 - 100 * s));
+                    Chroniony q = null; var g = e.Pas(t, x1, x2, ht); var r = g.Bounds; var pas = new Path { Data = g, Fill = SzkloWiersza }; var k = new Canvas { Width = r.Width, Height = r.Height, RenderTransform = new TranslateTransform(-r.X, -r.Y) }; k.Children.Add(pas); double xi = x1 + 62 * s, xp = x2 - 62 * s; var im = ObrazLuku(k, e, null, xi, t, 44 * s * Mniej(e, xi)); var (n1, n2) = DwieLinijki(k, w, t, x1 + 100 * s, ht, xp - 34 * s - x1 - 100 * s); var zs = ZnakLuku(k, e, xi, t, s);
                     double d = 32 * s; var pp = e.P(xp, t); var kol = new Ellipse { Width = d, Height = d, Stroke = Kolo.Linia, StrokeThickness = 2, IsHitTestVisible = false }; var pt = Ptaszek(d); foreach (var z in new FrameworkElement[] { kol, pt }) { Canvas.SetLeft(z, pp.X - d / 2); Canvas.SetTop(z, pp.Y - d / 2); k.Children.Add(z); }
                     var b = new Button { Template = _luk, Content = k, Width = r.Width, Height = r.Height, Cursor = Cursors.Hand, FocusVisualStyle = null }; void Zn() { bool on = zazn.Contains(klucz(q)); pas.Stroke = on || b.IsMouseOver || b.IsKeyboardFocused ? Kolo.Mieta : Kolo.Linia; pas.StrokeThickness = b.IsKeyboardFocused ? 3 : on ? 2 : 1.1; pt.Opacity = on ? 1 : 0; System.Windows.Automation.AutomationProperties.SetItemStatus(b, on ? Tr("Zaznaczone") : ""); }
-                    b.Click += (q1, z) => { if (!zazn.Remove(klucz(q))) zazn.Add(klucz(q)); Dzwiek.Graj("wiecej", 3); Zn(); Stan(); }; b.MouseEnter += (q1, z) => Zn(); b.MouseLeave += (q1, z) => Zn(); b.IsKeyboardFocusedChanged += (q1, z) => Zn(); System.Windows.Automation.AutomationProperties.SetName(b, q.Nazwa.Split('\n')[0]); Zn(); Canvas.SetLeft(b, r.X); Canvas.SetTop(b, r.Y); c.Children.Add(b);
+                    b.Click += (q1, z) => { if (!zazn.Remove(klucz(q))) zazn.Add(klucz(q)); Dzwiek.Graj("wiecej", 3); Zn(); Stan(); }; b.MouseEnter += (q1, z) => Zn(); b.MouseLeave += (q1, z) => Zn(); b.IsKeyboardFocusedChanged += (q1, z) => Zn(); Canvas.SetLeft(b, r.X); Canvas.SetTop(b, r.Y); c.Children.Add(b);
+                    return nr => { q = l[nr]; var nz = q.Nazwa.Split('\n')[0]; var (o, kolor) = OpisOslony(q); IkonaDo(im, q); n1.Zmien(nz, Kolo.Napis); n2.Zmien(o, kolor); zs.Visibility = q.R?.Siec == true ? Visibility.Visible : Visibility.Hidden; System.Windows.Automation.AutomationProperties.SetName(b, nz); Zn(); };
                 }; Lista();
             }
         }

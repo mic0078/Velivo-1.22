@@ -68,10 +68,12 @@ namespace VelivoOrbit
         {
             poOslonach += potem; if (oslonyCzyta) return; oslonyCzyta = true; ThreadPool.QueueUserWorkItem(_ =>
             {
-                Dictionary<string, Zapora.Wpis> d = null; bool dziala = false; try { d = Zapora.Czyta(); dziala = Zapora.Dziala(); } catch (Exception ex) { Dziennik.Blad(ex, "zapora"); }   // usługa Zapory wyłączona albo zablokowana: mówimy to słowami w oknie
+                Dictionary<string, Zapora.Wpis> d = null; bool dziala = false; try { d = Zapora.Czyta(); dziala = Zapora.Dziala(); brakPlikow = new HashSet<string>(d.Where(x => x.Value.Poziom > 0 && !File.Exists(x.Value.Sciezka)).Select(x => x.Key)); } catch (Exception ex) { Dziennik.Blad(ex, "zapora"); }   // usługa Zapory wyłączona albo zablokowana: mówimy to słowami w oknie
                 Dispatcher.BeginInvoke(new Action(() => { oslonyCzyta = false; oslony = d ?? new Dictionary<string, Zapora.Wpis>(); zaporaDziala = dziala; var p = poOslonach; poOslonach = null; p?.Invoke(); }));
             });
         }
+        volatile HashSet<string> brakPlikow = new HashSet<string>();   // o pliki pytamy tylko w tle: śpiący albo sieciowy dysk nie może zatrzymać okna
+        string SkrotOslon() => oslony == null ? "" : zaporaDziala + "|" + brakPlikow.Count + "|" + string.Join("|", oslony.Select(x => x.Key + x.Value.Poziom));
         int PoziomPliku(string p) => oslony != null && oslony.TryGetValue(Zapora.Norm(p), out var x) ? x.Poziom : 0;
         // null = to nie jest program z własnym plikiem .exe (na przykład aplikacja ze sklepu)
         Chroniony DlaTarczy(Rzecz r)
@@ -93,12 +95,12 @@ namespace VelivoOrbit
         // za osłoną zawsze na początku, dalej według wybranej kolejności
         IEnumerable<Chroniony> UlozTarcze(IEnumerable<Chroniony> l) { var a = l.OrderByDescending(x => x.Poziom > 0); return U.TarczaKolej == 1 ? a.ThenByDescending(x => x.Dodano).ThenBy(x => x.Nazwa, StringComparer.CurrentCultureIgnoreCase) : a.ThenBy(x => x.Nazwa, StringComparer.CurrentCultureIgnoreCase); }
         string KolejTarczy => Tr(U.TarczaKolej == 1 ? "Ostatnio dodane" : "Nazwa A–Z"); void ZmienKolejTarczy() { U.TarczaKolej = 1 - U.TarczaKolej; Zapisz(); }
-        void IkonaDo(Image im, Chroniony x) { RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); if (x.R == null) { im.Source = Kolo.Rysunek("folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(x.Folder == null ? "" : NazwaFolderu(x.Folder), null)); return; } im.Source = x.R.Ikona ?? Kolo.Rysunek("programy"); if (x.R.Ikona == null) DajIkone(x.R, i => { if (i != null) im.Source = i; }); }
+        void IkonaDo(Image im, Chroniony x) { RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); if (x.R == null) { im.Tag = x; im.Source = Kolo.Rysunek("folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(x.Folder == null ? "" : NazwaFolderu(x.Folder), null)); return; } im.Tag = x; im.Source = x.R.Ikona ?? Kolo.Rysunek("programy"); if (x.R.Ikona == null) DajIkone(x.R, i => { if (i != null && ReferenceEquals(im.Tag, x)) im.Source = i; }); }   // wiersz mógł już dostać inny program
 
         // ---------- lista ----------
         internal void OtworzTarcze()
         {
-            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; poZamknieciu = () => { tarczaWidac = false; if (WidacSiec) Rysuj(null, false); }; RysujTarcze(true); CzytajOslony(() => { if (ListaTarczyWidac) RysujTarcze(false); }); PierwszyRaz("tarcza", true);
+            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; string stan = SkrotOslon(); poZamknieciu = () => { tarczaWidac = false; if (WidacSiec && stan != SkrotOslon()) Rysuj(null, false); }; RysujTarcze(true); void Odswiez() { if (ListaTarczyWidac) RysujTarcze(false); } CzytajOslony(() => { if (stan == SkrotOslon()) return; if (elipsaRusza) poElipsie = Odswiez; else Odswiez(); }); PierwszyRaz("tarcza", true);
         }
         // odczyt albo zmiana kończy się w tle: odświeżamy tylko samą listę, nigdy pytanie ani wybór, które użytkownik zdążył na niej otworzyć
         UIElement listaTarczy; bool ListaTarczyWidac => tarczaWidac && listaTarczy != null && nakladka.Children.Contains(listaTarczy);
@@ -135,13 +137,15 @@ namespace VelivoOrbit
         }
         (string, Brush) OpisOslony(Chroniony x)
         {
-            bool jest = x.Pliki == null || x.Folder != null || oslony == null || x.Poziom == 0 || File.Exists(x.Pliki[0]);
+            bool jest = x.Pliki == null || x.Folder != null || oslony == null || x.Poziom == 0 || !brakPlikow.Contains(Zapora.Norm(x.Pliki[0]));
             return (!jest ? Tr("Tego programu już tu nie ma") : (x.Poziom == 0 ? Tr("Ma internet i sieć domową") : Tr(_osNazwa[x.Poziom])) + (x.Folder != null && x.Poziom > 0 ? ", " + Tr("programów: ") + x.Pliki.Count : "") + (x.BezOslony > 0 && x.Poziom > 0 ? ", " + Tr("bez osłony: ") + x.BezOslony : ""), x.Poziom == 0 ? Kolo.Mieta : PanelWindows.Barwa(x.Poziom == 1 ? Zol : Pom));
         }
         // jedna z trzech kul przy programie
-        Kolo KulaOslony(Chroniony x, int p, double d)
+        Kolo KulaOslony(Chroniony x, int p, double d) { var k = KulaOslony(() => x, p, d); StanKuli(k, x, p); return k; }
+        void StanKuli(Kolo k, Chroniony x, int p) { bool on = oslony != null && x.Poziom == p; k.BorderBrush = on ? Kolo.Mieta : Kolo.Linia; k.Tag = on ? 3.0 : 1.0; ((UIElement)k.Content).Opacity = on ? 1 : 0.5; System.Windows.Automation.AutomationProperties.SetName(k, x.Nazwa + ": " + Tr(_osNazwa[p])); }
+        Kolo KulaOslony(Func<Chroniony> kto, int p, double d)
         {
-            bool on = oslony != null && x.Poziom == p; var k = new Kolo(d, Kolo.TloMiejsce, on ? Kolo.Mieta : Kolo.Linia, on ? 3 : 1); k.Sama(Kolo.Rysunek(_osRys[p]), x.Nazwa + ": " + Tr(_osNazwa[p]), d * 0.61); ((UIElement)k.Content).Opacity = on ? 1 : 0.5; k.ToolTip = Listwa.Dymek(Tr(_osNazwa[p])); k.Click += (q, e) => { if (oslony != null && (x.Poziom != p || x.BezOslony > 0 || p > 0 && !x.Zapisany)) OsloniWszystko(x.Nazwa, new List<Chroniony> { x }, p); }; return k;
+            var k = new Kolo(d, Kolo.TloMiejsce, Kolo.Linia); k.Sama(Kolo.Rysunek(_osRys[p]), Tr(_osNazwa[p]), d * 0.61); k.ToolTip = Listwa.Dymek(Tr(_osNazwa[p])); k.Click += (q, e) => { var x = kto(); if (oslony != null && (x.Poziom != p || x.BezOslony > 0 || p > 0 && !x.Zapisany)) OsloniWszystko(x.Nazwa, new List<Chroniony> { x }, p); }; return k;
         }
 
         // ---------- dodawanie ----------

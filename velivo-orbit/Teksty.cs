@@ -2039,6 +2039,7 @@ namespace Velivo
             { "Przestać czytać folder ", "Stop reading the folder " },
             { "? Programy z niego zejdą z planety, na komputerze nic się nie zmieni.", "? Its programs will leave the planet; nothing changes on the computer." },
             { " nie jest już czytany", " is no longer read" },
+            { "Leżą na planecie ", "They are on planet " },
         };
     }
 }

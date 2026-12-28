@@ -70,6 +70,8 @@ namespace VelivoOrbit
                 if (zmiana) Zapisz();
             }
         }
+        // gra, którą sklep przeniósł na inny dysk albo zainstalował ponownie: wraca pod swoją nazwą i na swoje miejsce
+        internal static void Przejmij(Rzecz r, GryZeSklepow.Gra g) { lock (_kl) { var e = Lista().FirstOrDefault(x => x.Brak != 0 && (GryZeSklepow.TaSama(x.Nazwa, x.Cel ?? "", x.Arg ?? "", g) || GryZeSklepow.Przeniesiona(x.Cel ?? "", g))); if (e == null) return; r.Id = e.Id; r.Nazwa = e.Nazwa; if (!string.IsNullOrEmpty(e.Dom)) r.Dom = e.Dom; } }
         // null = już jest pod ręką
         internal static string OdlaczonyDysk(string id)
         {

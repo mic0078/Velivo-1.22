@@ -40,7 +40,7 @@ namespace VelivoOrbit
         readonly List<string> nowePytania = new List<string>(), noweGotowe = new List<string>(); DispatcherTimer noweZ;
         void NoweProgramy(List<string> id)
         {
-            if (id.Count == 0) return; if (id.Count > NaRaz) { Powiedz(Tr("Nowe programy: ") + id.Count + ". " + Tr("Wszystkie są na planecie Programy")); return; }
+            if (id.Count == 0) return; if (id.Count > NaRaz) { var gdzie = id.Select(i => Wszystko.FirstOrDefault(x => x.Id == i)).Where(r => r != null).Select(U.Miejsce).Distinct().ToList(); Melduj(Meldunki.Nowe, Tr("Nowe programy: ") + id.Count, gdzie.Count == 1 && gdzie[0] != "" ? Tr("Leżą na planecie ") + U.Nazwa(gdzie[0]) : Tr("Wszystkie są na planecie Programy")); return; }
             foreach (var r in id.Select(i => Wszystko.FirstOrDefault(x => x.Id == i)).Where(r => r != null)) (U.Miejsce(r) == "" ? nowePytania : noweGotowe).Add(r.Id);
             if (noweZ == null) { noweZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; noweZ.Tick += Dziennik.Pewnie(PokazNowe); } noweZ.Start();
         }

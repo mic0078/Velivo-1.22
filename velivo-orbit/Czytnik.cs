@@ -12,7 +12,7 @@ namespace VelivoOrbit
     // jedna rzecz w kręgach: program, plik albo folder użytkownika
     sealed class Rzecz
     {
-        internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "";   // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo
+        internal string Id, Nazwa, Otworz, Cel = "", Arg = "", Aumid, Dom = "", IkonaZ;   // Id - stałe między uruchomieniami (układ); Otworz - to, co uruchamia Windows; Cel - plik programu; Dom - miejsce rozpoznane samo; IkonaZ - plik z ikoną, gdy Otworz to adres sklepu
         internal bool Program, Folder, Pulpit, Pasek, Niedostepny;   // Niedostepny - program na odłączonym dysku
         internal int Ile; internal DateTime Ostatnio, Dodano;
         internal System.Windows.Media.ImageSource Ikona;
@@ -48,6 +48,15 @@ namespace VelivoOrbit
             if (l.Count == przed) Proba(Tr("menu Start"), () => { foreach (var p in MenuStart.Distinct(StringComparer.OrdinalIgnoreCase)) foreach (var s in Skroty(p)) Proba(null, () => Dodaj(l, ZPliku(s, false))); });   // starsze Windows bez listy aplikacji
             Proba(null, () => { if (Directory.Exists(PasekZadan)) foreach (var s in Directory.GetFiles(PasekZadan, "*.lnk")) { var r = ZPliku(s, false); if (r == null) continue; r = Dodaj(l, r); if (r != null) r.Pasek = true; } });
             Proba(null, () => l.AddRange(BazaProgramow.Uzupelnij(l)));
+            // gry z list sklepów na końcu: to, co już jest ze skrótu, z Windows albo z bazy, zostaje sobą, a dochodzą tylko brakujące
+            Proba(null, () =>
+            {
+                foreach (var g in GryZeSklepow.Wczytaj())
+                {
+                    var te = l.Where(x => x.Program && GryZeSklepow.TaSama(x.Nazwa, x.Cel, x.Arg, g)).ToList(); foreach (var x in te) { if (x.Dom == "") x.Dom = "gry"; if (x.IkonaZ == null && x.Otworz.Contains("://")) x.IkonaZ = g.Ikona; } if (te.Count > 0) continue;
+                    var r = GryZeSklepow.NaRzecz(g); BazaProgramow.Przejmij(r, g); l.Add(r);
+                }
+            });
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
             Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList()));
@@ -252,6 +261,7 @@ namespace VelivoOrbit
             if (!r.Program) return r.Folder ? "pliki" : Plik(r.Cel.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "a.url" : r.Cel != "" ? r.Cel : r.Otworz);
             var cel = r.Cel.ToLowerInvariant();
             if (_adresyGier.Any(a => cel.StartsWith(a, StringComparison.Ordinal)) || _gry.Any(cel.Contains) && !cel.Contains("launcher")) return "gry";
+            if (GryZeSklepow.ToGra(r)) return "gry";
             foreach (var z in _zarejestrowane) if (r.Nazwa.Equals(z.Key, StringComparison.OrdinalIgnoreCase)) return z.Value;
             var m = Slowa(r.Nazwa); if (m != "") return m;
             if (cel.Length > 3 && cel[1] == ':' && cel.EndsWith(".exe", StringComparison.Ordinal) && Lokalny(cel))

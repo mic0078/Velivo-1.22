@@ -28,6 +28,7 @@ namespace VelivoOrbit
         const int Px = 128;
         internal static ImageSource Pobierz(Rzecz r)
         {
+            if (r.IkonaZ != null) try { var i = Duza(r.IkonaZ) ?? Mala(r.IkonaZ); if (i != null) return i; } catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is NotImplementedException) { }
             try { var i = Duza(r.Otworz); if (i != null) return i; } catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is NotImplementedException || ex is EntryPointNotFoundException) { }
             foreach (var s in new[] { r.Otworz, r.Cel }) if (!string.IsNullOrEmpty(s) && s.Length > 2 && s[1] == ':') { var i = Mala(s); if (i != null) return i; }
             return null;   // zostaje litera

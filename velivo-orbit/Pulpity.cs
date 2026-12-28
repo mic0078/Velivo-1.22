@@ -143,8 +143,8 @@ namespace VelivoOrbit
         // przy dwóch monitorach drugim pulpitem jest drugi ekran, więc przyciski są tylko wtedy, gdy ktoś i tak ma kilka pulpitów
         internal bool PulpityNaWierzchu => Pulpit.Ile > 1 || !DwaEkrany;
         internal const string ZnakPulpitu = "M3,5 H21 V17 H3 Z M9,20 H15";
-        internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, bool iTen, Action<int> a, bool oba = false) => Enumerable.Range(0, Pulpit.Ile).Where(i => iTen || i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), i == Pulpit.Teraz ? Tr("Jesteś tutaj") : opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(oba && Pulpit.Ile > 1 ? new[] { (Tr("Oba naraz"), Tr("Dwa pulpity obok siebie"), ZnakOba, (Action)ObaPulpity) } : new (string, string, string, Action)[0]).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
-        int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
+        internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, Action<int> a) => Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
+        internal int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
         internal void NaDrugiPulpit(IntPtr h) => OknoNaPulpit(h, Pulpit.Ile < 2 ? KolejnyPulpit() : 1 - Pulpit.Gdzie(h));
         internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         internal void PrzejdzNaPulpit(int i)

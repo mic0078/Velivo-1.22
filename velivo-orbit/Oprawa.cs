@@ -218,7 +218,7 @@ namespace VelivoOrbit
         {
             Kolo k = null; k = Z(Tr("Na inny pulpit"), "M3,6 H11 V18 H3 Z M14,12 H21 M18,9 L21,12 L18,15", 0.6, () =>
             {
-                if (pulpitH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); if (k.ToolTip is ToolTip d) d.IsOpen = false; if (o.Pulpit.Ile < 3) { o.NaDrugiPulpit(h); return; } pulpitH = h; Dzwiek.Graj("menu"); var pl = WyborDwoch(ZamknijOkienko, o.DoWyboruPulpitu(Tr("Okno przejdzie tutaj, a program działa dalej"), false, i => o.OknoNaPulpit(h, i)));
+                if (pulpitH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); if (k.ToolTip is ToolTip d) d.IsOpen = false; if (o.Pulpit.Ile < 3) { o.NaDrugiPulpit(h); return; } pulpitH = h; Dzwiek.Graj("menu"); var pl = WyborDwoch(ZamknijOkienko, o.DoWyboruPulpitu(Tr("Okno przejdzie tutaj, a program działa dalej"), i => o.OknoNaPulpit(h, i)));
                 var ek = P.Ekran(); Okienko(pl, Math.Max(ek.L / skalaO, Math.Min(ek.R / skalaO - pl.Width, poleL / skalaO + Srodek(k).X - pl.Width / 2)), k, () => false);
             });
             k.ToolTip = Listwa.Dymek(Tr("Na inny pulpit") + "\n" + (o.Pulpit.Ile > 2 ? Tr("Wybierzesz, na który") : o.Pulpit.Ile == 2 ? Tr("Okno przejdzie tutaj: ") + o.Pulpit.Nazwa(1 - o.Pulpit.Gdzie(h)) : Tr("Powstanie drugi pulpit i okno przejdzie na niego"))); return k;

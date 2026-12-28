@@ -39,16 +39,13 @@ namespace VelivoOrbit
 
         // mały monitor z numerem pulpitu
         internal static Grid ZnakNumeru(int nr) { var g = new Grid { Width = 30, Height = 30 }; g.Children.Add(new Image { Source = PanelWindows.Obraz(Okno.ZnakPulpitu, 0xFF5FE3C0) }); var n = Kolo.T(nr.ToString(), 13, FontWeights.Bold); n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Top; n.Margin = new Thickness(0, 4.5, 0, 0); g.Children.Add(n); return g; }
-        // 🖥 wybór pulpitu nad Sterami: pulpity, oba naraz, nowy
-        System.Windows.Controls.Primitives.Popup pulpityO; System.Windows.Threading.DispatcherTimer pulpityZ;
-        // otwarte okienko nad Sterami zostaje nad ramkami programów
-        internal void NadOprawa() { foreach (var x in new[] { pulpityO, grupaOkno }) if (x != null && x.IsOpen && x.Child != null && PresentationSource.FromVisual(x.Child) is System.Windows.Interop.HwndSource z) P?.NaWierzch(z.Handle); }
-        void ZamknijPulpity() { pulpityZ?.Stop(); if (pulpityO == null) return; pulpityO.IsOpen = false; pulpityO.Child = null; pulpityO = null; }
-        void WybierzPulpit(FrameworkElement przy)
+        static ImageSource ObrazNumeru(int nr)
         {
-            if (pulpityO != null) { ZamknijPulpity(); return; } Dzwiek.Graj("menu"); bool oba = o.ObaTeraz; var pl = Oprawa.WyborDwoch(ZamknijPulpity, o.DoWyboruPulpitu(Tr("Kliknij, żeby tu przejść"), true, o.PrzejdzNaPulpit, true)); var tu = pl.Children.OfType<Kolo>().ElementAt(oba ? o.Pulpit.Ile : o.Pulpit.Teraz); tu.BorderBrush = Kolo.Mieta; tu.Tag = 3.0;
-            (pulpityO, pulpityZ) = Oprawa.NoweOkienko(pl, przy, () => false, z => { if (z == pulpityZ) ZamknijPulpity(); }); pulpityO.PlacementTarget = przy; pulpityO.Placement = System.Windows.Controls.Primitives.PlacementMode.Top; pulpityO.HorizontalOffset = -(pl.Width - przy.ActualWidth) / 2; pulpityO.VerticalOffset = -8; pulpityO.IsOpen = true;
+            var g = new DrawingGroup(); g.Children.Add(new ImageDrawing(PanelWindows.Obraz(Okno.ZnakPulpitu, 0xFF5FE3C0), new Rect(0, 0, 24, 24))); var t = new FormattedText(nr.ToString(), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Kolo.Czcionka, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 9.5, Kolo.Napis, 1);
+            g.Children.Add(new GeometryDrawing(Kolo.Napis, null, t.BuildGeometry(new Point(12 - t.Width / 2, 11 - t.Height / 2)))); var i = new DrawingImage(g); if (i.CanFreeze) i.Freeze(); return i;
         }
+        // otwarte okienko nad Sterami zostaje nad ramkami programów
+        internal void NadOprawa() { if (grupaOkno != null && grupaOkno.IsOpen && grupaOkno.Child != null && PresentationSource.FromVisual(grupaOkno.Child) is System.Windows.Interop.HwndSource z) P?.NaWierzch(z.Handle); }
         void Kregi(Action a) { if (!dom) o.DoKregow(); a(); }
         internal static UIElement Strzalka(bool lewo) => new System.Windows.Shapes.Path { Data = Geometry.Parse(lewo ? "M15,6 H1 M7,0.5 L1,6 L7,11.5" : "M0,6 H14 M8,0.5 L14,6 L8,11.5"), Stroke = Kolo.Mieta, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         // przycisk z lewej wyspy: kula z rysunkiem albo rysunek z napisem
@@ -65,7 +62,7 @@ namespace VelivoOrbit
         // od nowa także po zmianie wyglądu jasny/ciemny
         internal void Buduj()
         {
-            Pusc(false); ZamknijGrupe(); ZamknijPulpity(); podglad.Schowaj(); kacik?.Koniec(); prawa.Children.Clear(); oknoP.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = ""; Lampki = null; lampkiCo = null;
+            Pusc(false); ZamknijGrupe(); podglad.Schowaj(); kacik?.Koniec(); prawa.Children.Clear(); oknoP.Children.Clear(); kola.Children.Clear(); bylo.Clear(); czekaja.Clear(); stan = ""; Lampki = null; lampkiCo = null;
             kacik = new Kacik(Odswiez); godzina = Kolo.T("", 17); czas = Okno.Przycisk("", 17, () => Kregi(() => o.Kalendarz(DateTime.Today)), false); znaki = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; znakiJakie = null; var gz = new StackPanel { Orientation = Orientation.Horizontal }; gz.Children.Add(znaki); gz.Children.Add(godzina); czas.Content = gz; czas.Height = 48; czas.Padding = new Thickness(12, 0, 12, 1); czas.VerticalAlignment = VerticalAlignment.Center; czas.BorderBrush = czas.Background = Brushes.Transparent; czas.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(czas, Tr("Kalendarz"));
             napisyW = 0; BudujLewa(ChceNapisy); Szerokosc(szer);
         }
@@ -91,7 +88,7 @@ namespace VelivoOrbit
             if (szer <= 0) return; var c = o.CelKroku(-1); var d = o.CelKroku(1); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
             wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1));
         }
-        internal void Koniec() { ZamknijGrupe(); ZamknijPulpity(); podglad.Schowaj(); kacik.Koniec(); }
+        internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
         void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); W(dalej, 1100); }
         internal void Szerokosc(double w) { if (w == szer && stan != "") { Odswiez(); return; } szer = w; if (w <= 0) return; Widocznosc(); PokazPole(); stan = ""; Odswiez(); }
         // gdzie jestem na kręgach
@@ -126,12 +123,22 @@ namespace VelivoOrbit
         Button KapsulaStanu(bool pulpity, bool jezyki)
         {
             var l = new List<(UIElement znak, WpisSterow x, string opis)>(); void D(UIElement znak, ImageSource obraz, string nazwa, string opis, Action a) => l.Add((znak, new WpisSterow { K = "stan:" + nazwa, Nazwa = nazwa, Obraz = obraz, A = a }, opis)); Image I(ImageSource z) => new Image { Source = z, Width = 22, Height = 22, VerticalAlignment = VerticalAlignment.Center }; Button b = null;
-            if (pulpity) { bool oba = o.ObaTeraz; var z = PanelWindows.Obraz(oba ? Okno.ZnakOba : Okno.ZnakPulpitu, 0xFF5FE3C0); var n = oba ? Tr("Oba naraz") : o.Pulpit.Nazwa(o.Pulpit.Teraz); D(oba ? I(z) : (UIElement)new Viewbox { Child = ZnakNumeru(o.Pulpit.Teraz + 1), Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center }, z, n, n, () => WybierzPulpit(b)); }
+            if (pulpity)
+            {
+                // wszystkie pulpity od razu: ten, na którym się jest, jasny i z miętową obwódką, przejście jednym kliknięciem (właściciel 2026-12-28: „nie pokazuje, że są dwa”)
+                bool oba = o.ObaTeraz; int tu = o.Pulpit.Teraz, ile = o.Pulpit.Ile; var ikony = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                for (int i = 0; i < ile; i++)
+                {
+                    int nr = i; bool widac = i == tu || oba && (o.PulpitStrony(0) == i || o.PulpitStrony(1) == i); if (ile <= 3 || widac) ikony.Children.Add(new Viewbox { Child = ZnakNumeru(i + 1), Width = 24, Height = 24, Opacity = widac ? 1 : 0.45, Margin = new Thickness(ikony.Children.Count == 0 ? 0 : 5, 0, 0, 0) });
+                    l.Add((i == 0 ? ikony : null, new WpisSterow { K = "stan:pulpit" + i, Nazwa = o.Pulpit.Nazwa(i), Obraz = ObrazNumeru(i + 1), Teraz = i == tu && !oba, A = () => o.PrzejdzNaPulpit(nr) }, o.Pulpit.Nazwa(i) + (i == tu ? " – " + Tr("Jesteś tutaj") : "")));
+                }
+                if (ile > 1) l.Add((null, new WpisSterow { K = "stan:oba", Nazwa = Tr("Oba naraz"), Obraz = PanelWindows.Obraz(Okno.ZnakOba, 0xFF5FE3C0), Teraz = oba, A = o.ObaPulpity }, null)); if (ile < Pulpity.Najwiecej) l.Add((null, new WpisSterow { K = "stan:nowy", Nazwa = Tr("Nowy pulpit"), Obraz = PanelWindows.Obraz(Okno.ZnakPlus, 0xFF5FE3C0), A = () => o.PrzejdzNaPulpit(o.KolejnyPulpit()) }, null));
+            }
             if (o.KilkaEkranow) { bool dwa = !o.U.JedenEkran; var z = PanelWindows.Obraz(dwa ? Okno.ZnakEkranow : Okno.ZnakEkranu, 0xFF5FE3C0); D(I(z), z, Tr(dwa ? "Dwa ekrany" : "Jeden ekran"), Tr(dwa ? "Dwa ekrany" : "Jeden ekran"), o.PrzelaczEkrany); }
             foreach (var s in kacik.Stany) { UIElement z = I(s.Obraz); if (s.Liczba != "") { var t = Kolo.T(s.Liczba, 12.5, null, Kolo.Mieta); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(3, 0, 0, 0); var p = new StackPanel { Orientation = Orientation.Horizontal }; p.Children.Add(z); p.Children.Add(t); z = p; } var te = s.Klucz; D(z, s.Obraz, s.Nazwa, s.Opis, () => Kregi(() => o.OtworzTemat(te))); }
             jezykT = null; if (jezyki) { jezykT = Kolo.T(o.SkrotJezyka, 14); jezykT.VerticalAlignment = VerticalAlignment.Center; D(jezykT, Kolo.Rysunek("p-klawiatura"), o.NazwaJezyka, Tr("Klawiatura: ") + o.NazwaJezyka, () => o.ZmienJezyk(DoPisania)); }
-            var sp = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var (z, _, _) in l) { ((FrameworkElement)z).Margin = new Thickness(sp.Children.Count == 0 ? 0 : 13, 0, 0, 0); sp.Children.Add(z); }
-            b = Okno.Przycisk("", 14, () => { if (grupaTeraz == "stan") { ZamknijGrupe(); return; } Panel1("stan", Tr("Stan"), l.Select(x => x.x).ToList(), b, null, Okno.WpisH); }, false); b.Content = sp; b.Height = G; b.Padding = new Thickness(15, 0, 15, 1); b.Margin = new Thickness(2, 0, 2, 0); b.VerticalAlignment = VerticalAlignment.Center; b.ToolTip = Listwa.Dymek(string.Join("\n", l.Select(x => x.opis))); System.Windows.Automation.AutomationProperties.SetName(b, Tr("Stan komputera")); return b;
+            var sp = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var (z, _, _) in l) if (z != null) { ((FrameworkElement)z).Margin = new Thickness(sp.Children.Count == 0 ? 0 : 13, 0, 0, 0); sp.Children.Add(z); }
+            b = Okno.Przycisk("", 14, () => { if (grupaTeraz == "stan") { ZamknijGrupe(); return; } Panel1("stan", Tr("Stan"), l.Select(x => x.x).ToList(), b, null, Okno.WpisH); }, false); b.Content = sp; b.Height = G; b.Padding = new Thickness(15, 0, 15, 1); b.Margin = new Thickness(2, 0, 2, 0); b.VerticalAlignment = VerticalAlignment.Center; b.ToolTip = Listwa.Dymek(string.Join("\n", l.Where(x => x.opis != null).Select(x => x.opis))); System.Windows.Automation.AutomationProperties.SetName(b, Tr("Stan komputera")); return b;
         }
         void Panel1(string klucz, string nazwa, List<WpisSterow> l, FrameworkElement przy, Action<Canvas, Kolo, WpisSterow, Point> ozdob, double wysW)
         {
@@ -149,7 +156,7 @@ namespace VelivoOrbit
             var luzem = wszystkie.Where(x => x.H != IntPtr.Zero || naWierzchu.Contains(x)).ToList(); bool Swoj(WpisSterow x) => x.H == IntPtr.Zero || x.K.StartsWith("r:", StringComparison.Ordinal) && o.U.Listwa.Contains(x.K.Substring(2)); var widoczne = grupy.Where(g => g.l.Any(Swoj)).ToList();
             var ot = o.NapisOtwarte(l.Count); var no = napisy ? ot : l.Count.ToString(); if (otwarteT.Text != no) { otwarteT.Text = no; if (!napisy) ((UIElement)otwarteT.Parent).Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed; System.Windows.Automation.AutomationProperties.SetName(otwarte, ot); otwarte.ToolTip = Listwa.Dymek(ot + "\n" + Tr("Otwarte programy i pulpity")); }
             var lam = szer < 900 ? new List<string>() : o.LampkiCo(); var lamS = string.Join(",", lam); if (lamS != lampkiCo) { lampkiCo = lamS; stan = ""; if (Lampki != null) prawa.Children.Remove(Lampki); Lampki = null; if (lam.Count > 0) { var x = Lampki = new LampkiSterow(lam) { Margin = new Thickness(2, 0, 2, 0) }; x.IsVisibleChanged += (s, e) => o.RuszKokpit(); x.MouseLeftButtonUp += (s, e) => { e.Handled = true; var d = x.DyskPod(e.GetPosition(x).X); if (d != null) Kregi(() => o.OtworzDysk(d, null)); else x.PokazIle(); }; x.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(o.MenuLampek); }; } }
-            bool pulpityTu = P != null && o.PulpityNaWierzchu, jezyki = o.SprawdzJezyk(DoPisania); string nowy = (jezyki ? "J" + o.SkrotJezyka : "") + (o.KilkaEkranow ? o.U.JedenEkran ? "E1" : "E2" : "") + (pulpityTu ? "P" + o.Pulpit.Teraz + "/" + o.Pulpit.Ile + o.ObaTeraz + o.Pulpit.Nazwa(o.Pulpit.Teraz) : "") + o.U.Dziura + (o.U.ProgramyWSterach ? "Z" : "") + "@" + string.Join("|", luzem.Select(x => x.K + x.H)) + "/" + string.Join("|", widoczne.Select(g => g.m + ":" + string.Join(";", g.l.Select(x => x.K + x.H)))) + "/" + string.Join("|", o.U.KolejSterow) + "#" + biezacy + (P?.Teraz ?? IntPtr.Zero) + (P?.Oba ?? false) + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Nr + ChceNapisy + szuka + (o.Nagrywa ? "*" : ""); if (nowy == stan) { Tytuly(); return; } stan = nowy;
+            bool pulpityTu = P != null && o.PulpityNaWierzchu, jezyki = o.SprawdzJezyk(DoPisania); string nowy = (jezyki ? "J" + o.SkrotJezyka : "") + (o.KilkaEkranow ? o.U.JedenEkran ? "E1" : "E2" : "") + (pulpityTu ? "P" + o.Pulpit.Teraz + "/" + o.Pulpit.Ile + o.ObaTeraz + string.Join(",", Enumerable.Range(0, o.Pulpit.Ile).Select(o.Pulpit.Nazwa)) : "") + o.U.Dziura + (o.U.ProgramyWSterach ? "Z" : "") + "@" + string.Join("|", luzem.Select(x => x.K + x.H)) + "/" + string.Join("|", widoczne.Select(g => g.m + ":" + string.Join(";", g.l.Select(x => x.K + x.H)))) + "/" + string.Join("|", o.U.KolejSterow) + "#" + biezacy + (P?.Teraz ?? IntPtr.Zero) + (P?.Oba ?? false) + (P?.Para ?? false) + (P?.Pion ?? false) + (P?.Czeka ?? false) + szer + "," + znaki.Children.Count + "," + kacik.Nr + ChceNapisy + szuka + (o.Nagrywa ? "*" : ""); if (nowy == stan) { Tytuly(); return; } stan = nowy;
 
             Uloz(lewa, _lewe);
             // ---------- otwarte okno ----------

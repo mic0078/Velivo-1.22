@@ -181,7 +181,7 @@ namespace VelivoOrbit
         // jedno kliknięcie w oprawie: okno przechodzi na drugi ekran i z powrotem; program działa dalej, a klawiatura idzie za nim
         internal void NaDrugiEkran(IntPtr h)
         {
-            if (przestrzen == null || !DwaEkrany) return; if (!PrzO(h).Ustawialne(h)) { Powiedz(Tr("Windows nie pozwala przenieść tego okna")); return; } Dzwiek.Graj("odlozenie"); NaEkran(h, PrzO(h), monitory[NastepnyEkran(h)]);
+            if (przestrzen == null || !DwaEkrany) return; if (!PrzO(h).Ustawialne(h)) { Powiedz(Tr("Windows nie pozwala przenieść tego okna. Inne programy przeniesiesz normalnie")); return; } Dzwiek.Graj("odlozenie"); NaEkran(h, PrzO(h), monitory[NastepnyEkran(h)]);
         }
         void NaEkran(IntPtr h, Przestrzen skad, (IntPtr m, Przestrzen.Prostokat p) cel)
         {

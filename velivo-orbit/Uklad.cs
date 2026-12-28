@@ -134,6 +134,8 @@ namespace VelivoOrbit
         public bool BezAnimacji { get; set; }
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
+        public bool Prowadz { get; set; }   // przewodnik w nowych miejscach (Przewodnik.cs); włącza się po pierwszych krokach nowego użytkownika
+        public List<string> Zna { get; set; } = new List<string>();   // miejsca, które przewodnik już opisał
         public int LadWidok { get; set; }   // Ładownia: 0 duże kafle, 1 małe, 2 lista
         public int RuchKolej { get; set; }   // Ruch w sieci, aplikacje: 0 najwięcej, 1 teraz działające, 2 nazwa A-Z
         public int TarczaKolej { get; set; }   // Tarcza: 0 nazwa A-Z, 1 ostatnio dodane

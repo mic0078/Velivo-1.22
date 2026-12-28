@@ -14,14 +14,14 @@ namespace VelivoOrbit
     // gdy mu się uda. Jedna czynność naraz, kilka prostych słów, nic nie jest zablokowane - można robić co innego albo pominąć. Wraca z Ustawień („Jak to działa”)
     sealed partial class Okno
     {
-        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Poloz, Napisz, Uklad, Ostatnie, Zegar, Ustawienia, Koniec }
+        enum Rada { Brak, Kliknij, Wroc, Ukladaj, Wybierz, Poloz, Napisz, Uklad, Ostatnie, Zegar, Ustawienia, Programy, Program, Otwarte, Dyski, Dysk, Kosz, Reka, Siec, Tarcza, Koniec }
         Rada rada; readonly Canvas pokaz = new Canvas { IsHitTestVisible = false }; readonly Canvas pokazPrzyciski = new Canvas();
 
         // krótkie lekcje, każda osobno; pierwsza sama po pierwszym uruchomieniu
         static readonly Rada[] _pierwsze = { Rada.Kliknij, Rada.Wroc, Rada.Ukladaj, Rada.Wybierz, Rada.Poloz, Rada.Napisz }; Rada[] lekcja = _pierwsze; int krokLekcji;
         internal void Podpowiedzi() => Lekcja(_pierwsze);
         void Lekcja(params Rada[] l) { ZamknijNakladke(); DoSrodka(); szukaj.Text = ""; lekcja = l; krokLekcji = 0; rada = l[0]; PokazRade(); }
-        void WybierzLekcje() => Krag(Srodek(), Tr("Co pokazać?"), new List<(string, Action)> { (Tr("Pierwsze kroki"), Podpowiedzi), (Tr("Inny układ planety"), () => Lekcja(Rada.Kliknij, Rada.Uklad)), (Tr("Powrót tam, gdzie się było"), () => Lekcja(Rada.Ostatnie)), (Tr("Alarmy i kalendarz"), () => Lekcja(Rada.Zegar)), (Tr("Tło, ruch i dźwięki"), () => Lekcja(Rada.Ustawienia)) }, true, "u-jak", "duzo-1", "u-ostatnio", "o-zegar", "u-panel");
+        void WybierzLekcje() => Krag(Srodek(), Tr("Co pokazać?"), new List<(string, Action)> { (Tr("Pierwsze kroki"), Podpowiedzi), (Tr(U.Prowadz ? "Nie prowadź mnie" : "Prowadź mnie"), () => Prowadzenie(!U.Prowadz)), (Tr("Inaczej niż w Windows"), InaczejNizWindows), (Tr("Programy i Stery"), () => Lekcja(Rada.Programy, Rada.Program, Rada.Wroc, Rada.Otwarte)), (Tr("Pliki i dyski"), () => Lekcja(Rada.Dyski, Rada.Dysk, Rada.Wroc)), (Tr("Kosz to czarna dziura"), () => Lekcja(Rada.Kosz, Rada.Wroc)), (Tr("Głośność i internet"), () => Lekcja(Rada.Reka, Rada.Wroc)), (Tr("Internet i Tarcza"), () => Lekcja(Rada.Siec, Rada.Tarcza)), (Tr("Inny układ planety"), () => Lekcja(Rada.Kliknij, Rada.Uklad)), (Tr("Powrót tam, gdzie się było"), () => Lekcja(Rada.Ostatnie)), (Tr("Alarmy i kalendarz"), () => Lekcja(Rada.Zegar)), (Tr("Tło, ruch i dźwięki"), () => Lekcja(Rada.Ustawienia)) }, true, "u-jak", "o-planeta", "o-zamien", "programy", "dyski", "o-oko", "o-glos", "p-tarcza", "duzo-1", "u-ostatnio", "o-zegar", "u-panel");
         // zgubienie poznaje się po klikaniu w puste miejsce: trzy razy w osiem sekund. Także klawisz F1
         readonly List<DateTime> puste = new List<DateTime>();
         void PusteKlikniecie() { if (!U.Pomoc || rada != Rada.Brak || uklada || nakladka.Visibility == Visibility.Visible) return; var t = DateTime.Now; puste.RemoveAll(x => (t - x).TotalSeconds > 8); puste.Add(t); if (puste.Count < 3) return; puste.Clear(); Pomoc(); }
@@ -29,7 +29,21 @@ namespace VelivoOrbit
         {
             var l = new List<(string, Action)>(); var r = new List<string>(); void D(string t, string rys, Action a) { l.Add((Tr(t), a)); r.Add(rys); } if (w.T != Typ.Srodek) D("Początek", "o-planeta", DoSrodka); D("Ostatnie miejsca", "u-ostatnio", OstatnieMiejsca); D("Szukaj", "o-lupa", () => { ZamknijNakladke(); szukaj.Focus(); }); D("Jak to działa", "u-jak", WybierzLekcje); if (U.Pomoc) D("Nie pokazuj tego więcej", "u-ukryte", () => { U.Pomoc = false; Zapisz(); Powiedz(Tr("Dobrze. Pomoc wróci po klawiszu F1 albo z Ustawień")); }); Krag(Srodek(), Tr("W czym pomóc?"), l, true, r.ToArray());
         }
-        void KoniecRad() { rada = Rada.Brak; pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (!U.Poznane) { U.Poznane = true; Zapisz(); } }
+        DispatcherTimer lekcjaDalej; DispatcherTimer Potem1(int ms, Action a) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (s, e) => { t.Stop(); a(); }; t.Start(); return t; }
+        void KoniecRad() { rada = Rada.Brak; pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (!U.Poznane) { U.Poznane = U.Prowadz = true; Zapisz(); } Prowadz(); }
+
+        void InaczejNizWindows()
+        {
+            Dzwiek.Graj("menu"); Nakladka(); const double W = 1100, H = 780; PanelSieci(W, H, Tr("Inaczej niż w Windows"), Tr("Pięć rzeczy, które warto wiedzieć na start."), Kolo.Rysunek("o-zamien"), ZamknijNakladke, out var Na); double y = 140;
+            foreach (var (rys, t, o) in new[] { ("p-mysz", "Jedno kliknięcie, nie dwa", "Tak otwierasz programy, pliki i planety."), ("o-planeta", "Planety zamiast pulpitu", "Leżą na nich Twoje programy i pliki, ułożone tematami."), ("joystick", "Stery zamiast paska", "Są na dole. „Kosmos” zawsze wraca na początek i niczego nie zamyka."), ("dziura", "Czarna dziura zamiast kosza", "Trafia do niej to, co usuwasz. Dopóki jej nie opróżnisz, wszystko odda."), ("okna", "Windows jest cały czas pod spodem", "Wracasz do niego przyciskiem „Wróć do zwykłego Windows” u góry.") })
+            {
+                var g = new Border { Width = W - 104, Height = 96, CornerRadius = new CornerRadius(48), Background = Kolo.TloProgram, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }; Na(g, 52, y, false); var im = new Image { Source = rys == "dziura" ? ObrazDziury.Ikona(true) : Kolo.Rysunek(rys == "okna" ? "u-okna" : rys), Width = 56, Height = 56 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); Na(im, 80, y + 20, false);
+                Na(NapisOkna(Tr(t), 21, true, Kolo.Napis, 0), 160, y + 20, false); Na(new Przewijany(NapisOkna(Tr(o), 17, false, Kolo.Szary, 0), W - 104 - 150), 160, y + 51, false); y += 108;
+            }
+        }
+        // krok zrobiony poznaje się po tym, gdzie użytkownik jest, więc każda droga do celu jest dobra
+        bool JestTam(Rada r) => r == Rada.Programy ? w.T == Typ.Miejsce && w.Id == "programy" : r == Rada.Otwarte ? w.T == Typ.Otwarte : r == Rada.Dyski ? w.T == Typ.Folder : r == Rada.Dysk ? w.T == Typ.Folder && w.Sciezka != null : r == Rada.Kosz ? w.T == Typ.Kosz : r == Rada.Reka ? w.T == Typ.Reka : r == Rada.Siec && w.T == Typ.Temat && w.Id == "Internet i sieć";
+        FrameworkElement Nazwany(string nazwa) => Potomne<Button>(this).FirstOrDefault(x => x.IsVisible && (System.Windows.Automation.AutomationProperties.GetName(x) ?? "").StartsWith(nazwa, StringComparison.CurrentCulture));
 
         // wywoływane po każdej czynności użytkownika: czy właśnie zrobił to, co pokazujemy
         void Zrobil(Rada co)
@@ -39,7 +53,7 @@ namespace VelivoOrbit
             PokazRade();
         }
 
-        void PokazRade() { pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (rada != Rada.Brak) Dispatcher.BeginInvoke(new Action(RysujRade), DispatcherPriority.Loaded); }   // po ułożeniu kół
+        void PokazRade() { if (rada != Rada.Brak && JestTam(rada)) { Zrobil(rada); return; } pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (rada != Rada.Brak) Dispatcher.BeginInvoke(new Action(RysujRade), DispatcherPriority.Loaded); Prowadz(); }   // po ułożeniu kół
         void RysujRade()
         {
             pokaz.Children.Clear(); pokazPrzyciski.Children.Clear(); if (rada == Rada.Brak || nakladka.Visibility == Visibility.Visible) return; double W = Ekran.ActualWidth, H = Ekran.ActualHeight; if (W < 200) return;
@@ -53,6 +67,11 @@ namespace VelivoOrbit
             else if (rada == Rada.Napisz) { cel = szukaj.TranslatePoint(new Point(szukaj.ActualWidth * 0.3, szukaj.ActualHeight / 2), Ekran); t = Tr("Szukasz czegoś? Napisz"); }
             else if (rada == Rada.Uklad) { var b = Potomne<Button>(pole).FirstOrDefault(x => (x.Content as Przewijany)?.Child is TextBlock y && y.Text == Tr("Układ")); if (b == null) { cel = poczatek == null ? (Point?)null : N(poczatek); t = Tr("Na tej planecie jest za mało rzeczy na inny układ"); } else { cel = N(b); t = Tr("Tu zmienisz, jak wygląda ta planeta"); } }
             else if (rada == Rada.Ostatnie) { cel = N(dolny.Historia1); t = Tr("Tu są miejsca, które były ostatnio otwarte"); }
+            else if (rada == Rada.Programy || rada == Rada.Dyski) { var k = m.FirstOrDefault(x => x.Miejsce == (rada == Rada.Programy ? "programy" : "dyski")); if (k == null) { Zrobil(rada); return; } cel = K(k); d = k.D; t = Tr(rada == Rada.Programy ? "Tu są wszystkie programy. Kliknij" : "Tu są dyski, a na nich Twoje pliki. Kliknij"); }
+            else if (rada == Rada.Program) { cel = new Point(W / 2, H / 2); t = Tr("Kliknij nazwę, a program się otworzy. Na razie wróćmy"); lekcjaDalej?.Stop(); lekcjaDalej = Potem1(4500, () => Zrobil(Rada.Program)); }
+            else if (rada == Rada.Dysk) { var k = pole.Children.OfType<Kolo>().FirstOrDefault(x => x.R != null); if (k == null) { cel = new Point(W / 2, H / 2); t = Tr("Kliknij dysk albo folder, żeby zajrzeć do środka"); } else { cel = K(k); d = k.D; t = Tr("Kliknij dysk, żeby zajrzeć do środka"); } }
+            else if (rada == Rada.Otwarte || rada == Rada.Kosz || rada == Rada.Reka || rada == Rada.Siec) { var k = rada == Rada.Otwarte ? dolny.Otwarte1 : rada == Rada.Siec ? dolny.Siec1 : rada == Rada.Kosz && dziura != null ? null : Nazwany(Tr(rada == Rada.Kosz ? "Kosz" : "Pod ręką")); if (k == null && rada == Rada.Kosz && dziura != null) { cel = K(dziura); d = dziura.D; } else if (k == null) { Zrobil(rada); return; } else cel = N(k); t = Tr(rada == Rada.Otwarte ? "Tu widać, co jest otwarte. Kliknij" : rada == Rada.Kosz ? "Tu trafia to, co usuwasz. Kliknij" : rada == Rada.Reka ? "Głośność, internet i jasność są tutaj. Kliknij" : "Wszystko o internecie jest tutaj. Kliknij"); }
+            else if (rada == Rada.Tarcza) { var k = Nazwany(Tr("Tarcza")) as Kolo; if (k == null) { Zrobil(rada); return; } cel = K(k); d = k.D; t = Tr("Tarcza odcina wybrany program od internetu. Kliknij, gdy zechcesz"); }
             else if (rada == Rada.Zegar) { cel = N(dolny.Zegar1); t = Tr("Kliknij godzinę: kalendarz, alarmy, minutnik i stoper"); }
             else if (rada == Rada.Ustawienia) { var b = Potomne<Button>(this).FirstOrDefault(x => (x.Content as Przewijany)?.Child is TextBlock y && y.Text == Tr("Ustawienia")); if (b == null) return; cel = N(b); t = Tr("Tu wybierzesz tło, ruch planet, kursor i dźwięki"); }
             else { Dymek_(Tr("I to wszystko. Miłego dnia!"), new Point(W / 2, H * 0.12)); return; }

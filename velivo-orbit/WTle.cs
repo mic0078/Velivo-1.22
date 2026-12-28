@@ -195,8 +195,8 @@ namespace VelivoOrbit
         void MenuTla(WTle.Program x, Point p)
         {
             var l = new List<(string, Action)> { (Tr("Pokaż"), () => PokazZTla(x)) };
-            if (x.I != null) l.Add((Tr("Menu programu"), () => { if (!WTle.Menu(x.I)) Powiedz(Tr("Windows nie pozwala otworzyć menu tego programu stąd")); }));
-            else l.Add((Tr("Ikona przy zegarze"), () => { if (!Przestrzen.PasekNaWierzch()) Powiedz(Tr("Nie udało się pokazać paska Windows")); }));
+            if (x.I != null) l.Add((Tr("Menu programu"), () => { if (!WTle.Menu(x.I)) Powiedz(Tr("Windows nie pozwala otworzyć menu tego programu stąd. Kliknij „Pokaż” i zrób to w jego oknie")); }));
+            else l.Add((Tr("Ikona przy zegarze"), () => { if (!Przestrzen.PasekNaWierzch()) Powiedz(Tr("Nie udało się pokazać paska Windows. Zobaczysz go po „Wróć do zwykłego Windows”")); }));
             if (!x.Windows) l.Add((Tr("Wyłącz program"), () => Pytanie(Tr("Wyłączyć: ") + Krotka(x.Nazwa) + Tr("? Przestanie działać także w tle."), Tr("Wyłącz program"), () =>
             {
                 Powiedz(Tr("Wyłączam: ") + Krotka(x.Nazwa)); ThreadPool.QueueUserWorkItem(_ => { string b; try { b = WTle.Wylacz(x); } catch (Exception ex) { Dziennik.Blad(ex, "wyłączanie z tła"); b = ex.Message; } Dispatcher.BeginInvoke(new Action(() => { Powiedz(b ?? Tr("Wyłączony: ") + Krotka(x.Nazwa)); if (w.T == Typ.WTle) CzytajTlo(); })); });

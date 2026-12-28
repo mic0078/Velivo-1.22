@@ -59,7 +59,7 @@ namespace VelivoOrbit
                 case "ruch": bool stoi = RuchuNieMa && !U.RuchMimo.Any(MaRuch); return (Tr(!RuchuNieMa ? "Zatrzymaj animacje" : stoi ? "Włącz animacje" : "Animacje"), Kolo.Rysunek(stoi ? "ruch-graj" : "ruch-stoj"), PrzyciskRuchu);
                 case "tlo": var (t, plik) = TloObok(); return (Tr("Następne tło"), Kolo.Rysunek("t-" + t), () => { if (t == TloKosmosu.Wlasne) { UstawMojeTlo(plik); return; } UstawWybraneTlo(t); Powiedz(Tr("Tło: ") + Tr(TloKosmosu.Nazwy[t])); });
                 case "wyglad": return (Tr(U.Jasny ? "Ciemny wygląd" : "Jasny wygląd"), Kolo.Rysunek("u-wyglad"), ZmienWyglad);
-                case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));
+                case "cisza": return (Tr("Wycisz komputer"), PanelWindows.Obraz("M4,9 V15 H8 L13,19 V5 L8,9 Z M17,9 L22,15 M22,9 L17,15", Pom), () => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { Powiedz(Tr(c == null ? "Nie widzę głośników. Sprawdź, czy są podłączone i włączone" : c.Value ? "Komputer wyciszony" : "Dźwięk włączony")); if (w.T == Typ.Reka) CzytajReke(); }))));
                 case "wifi": return ("Wi-Fi", PanelWindows.Obraz(PanelWindows.T("Internet i sieć").Znak, Ziel), () => Radio(true));
                 case "bt": return ("Bluetooth", PanelWindows.Obraz(PanelWindows.Bt, Nieb), () => Radio(false));
                 case "minutnik": return (Tr("Minutnik"), Kolo.Rysunek("z-minutnik"), () => Zegar(ZMinutnik));

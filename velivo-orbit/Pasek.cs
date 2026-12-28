@@ -14,7 +14,7 @@ namespace VelivoOrbit
     {
         internal const double Wys = 62; const double D = 46;
         readonly Okno o; readonly bool dom; readonly FrameworkElement szukanie; readonly StackPanel lewa, prawa, kola; readonly Dictionary<IntPtr, Kolo> bylo = new Dictionary<IntPtr, Kolo>(); readonly Dictionary<string, Kolo> czekaja = new Dictionary<string, Kolo>();   // czekaja - ulubione, które teraz nie działają
-        TextBlock godzina; StackPanel znaki; string znakiJakie; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; internal LampkiSterow Lampki { get; private set; } string lampkiCo; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
+        TextBlock godzina; StackPanel znaki; string znakiJakie; Button czas, otwarte, programy, kregi; Kolo hi; internal FrameworkElement Otwarte1 => otwarte; internal FrameworkElement Siec1 => kacik.Siec1; internal FrameworkElement Historia1 => hi.IsVisible ? hi : (FrameworkElement)kregi; internal FrameworkElement Zegar1 => czas; internal LampkiSterow Lampki { get; private set; } string lampkiCo; Kacik kacik; string stan = ""; double szer; readonly PodgladListwy podglad;
         Przestrzen P => o.P;
 
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca

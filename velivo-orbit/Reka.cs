@@ -21,7 +21,7 @@ namespace VelivoOrbit
 
         void CzytajReke() { var dla = w; Sterowanie.Czytaj(s => Dispatcher.BeginInvoke(new Action(() => { if (w != dla || pole.Children.OfType<Pokretlo>().Any(p => p.Kreci)) return; reka = s; Rysuj(null, false); }))); }
         // po zmianie: komunikat tylko z tego, co odpowiedział Windows
-        Action<bool> Skutek(string ok, string strona) => t => Dispatcher.BeginInvoke(new Action(() => { if (t) { Powiedz(ok); if (w.T == Typ.Reka) CzytajReke(); } else { Powiedz(Tr("Windows nie pozwolił zmienić tego stąd")); Strona(strona); } }));
+        Action<bool> Skutek(string ok, string strona) => t => Dispatcher.BeginInvoke(new Action(() => { if (t) { Powiedz(ok); if (w.T == Typ.Reka) CzytajReke(); } else { Powiedz(Tr("Windows nie pozwolił zmienić tego stąd. Otwieram ustawienia, tam to zmienisz")); Strona(strona); } }));
         void Strona(string s) { if (s[0] == '*') { NaszaStrona(s); return; } var c = PanelWindows.Polecenie(s); Puszczaj(c.co, Tr("Panel sterowania"), false, c.arg); }
 
         // Wi-Fi i Bluetooth z „Pod ręką” i z szybkich przycisków; stan < 0 = nie ma takiego urządzenia, więc jego strona

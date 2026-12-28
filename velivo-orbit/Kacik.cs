@@ -60,6 +60,7 @@ namespace VelivoOrbit
         {
             if (prad) return Obrys + " M11.6,9 L8.4,12.4 H12.6 L9.4,15.4"; var x = (5.2 + 10.6 * Math.Max(0, Math.Min(10, (p + 5) / 10)) / 10).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); return Obrys + " M5.2,10.9 H" + x + " M5.2,13.1 H" + x;
         }
+        internal Kolo Siec1 => Kola.FirstOrDefault(x => x.klucz == "Internet i sieć").k;
         void Dodaj(string znak, uint barwa, string liczba, string opis, string temat)
         {
             var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Listwa.Dymek(opis) }; var i = PanelWindows.Obraz(znak, barwa);

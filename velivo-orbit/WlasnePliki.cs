@@ -81,12 +81,12 @@ namespace VelivoOrbit
         // film sprawdza Windows i zapisuje jego klatkę; obraz od razu
         void SprawdzTlo(string p, Action dobre)
         {
-            void Wez(bool ok) { if (ok && TloKosmosu.Wczytaj(p)) { dobre(); return; } Powiedz(Tr(FilmTla.ToFilm(p) ? "Windows nie umie odtworzyć tego filmu. Najpewniejszy jest MP4" : "Nie udało się otworzyć tego obrazu")); if (film == null && FilmWTle) UstawTlo(); }
+            void Wez(bool ok) { if (ok && TloKosmosu.Wczytaj(p)) { dobre(); return; } Powiedz(Tr(FilmTla.ToFilm(p) ? "Windows nie umie odtworzyć tego filmu. Najpewniejszy jest MP4" : "Nie udało się otworzyć tego obrazu. Najpewniejszy jest JPG albo PNG")); if (film == null && FilmWTle) UstawTlo(); }
             if (!FilmTla.ToFilm(p)) { Wez(true); return; } film?.Zamknij(); film = null; Powiedz(Tr("Sprawdzam film…")); FilmTla.Sprawdz(p, Wez);
         }
         void PolozTlo(string p)
         {
-            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego obrazu")); return; } film?.Zamknij(); film = null; U.TloPlik = p; if (FilmTla.ToFilm(p) && U.RuchTla == 0) U.RuchTla = TloLosowo; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); Powiedz(Tr("Tło: ") + NazwaPliku(p));
+            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego obrazu. Najpewniejszy jest JPG albo PNG")); return; } film?.Zamknij(); film = null; U.TloPlik = p; if (FilmTla.ToFilm(p) && U.RuchTla == 0) U.RuchTla = TloLosowo; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); Powiedz(Tr("Tło: ") + NazwaPliku(p));
         }
         void UsunMojeTlo(string p)
         {

@@ -40,7 +40,7 @@ namespace VelivoOrbit
         }
         void PokazGlosnosc(int v)
         {
-            if (v < 0) { Powiedz(Tr("Nie widzę głośników")); return; } dolny.Glosnosc(v); if (!kosGlos.IsVisible) return; if (kosPokretlo != null) { kosPokretlo.Ustaw(v, false); return; } ZamknijKosmos(); var g = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz(Oprawa.ZnakGlosu, 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null);
+            if (v < 0) { Powiedz(Tr("Nie widzę głośników. Sprawdź, czy są podłączone i włączone")); return; } dolny.Glosnosc(v); if (!kosGlos.IsVisible) return; if (kosPokretlo != null) { kosPokretlo.Ustaw(v, false); return; } ZamknijKosmos(); var g = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz(Oprawa.ZnakGlosu, 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null);
             g.Zmiana += (x, koniec) => { Sterowanie.Glosnosc(x); dolny.Glosnosc(x); if (koniec) Dzwiek.Graj("wiecej", x / 21); }; OkienkoKosmosu(kosGlos, g, GornyD / 2 - g.Width / 2, () => g.Kreci); kosPokretlo = g;
         }
         void OtworzAparat()
@@ -101,7 +101,7 @@ namespace VelivoOrbit
         void ZdjecieEkranu(bool fragment)
         {
             if (fragment) { Wskaz(false, (r, b) => { var ek = wskazany; ZrobZdjecie(() => { var c = new CroppedBitmap(b, new Int32Rect(r.L - ek.L, r.T - ek.T, r.W, r.H)); c.Freeze(); return c; }, "Orbit", ""); }); return; }
-            var o = Przestrzen.EkranMyszy(); PoChowaniu(() => ZrobZdjecie(() => ZlapEkran(o), "Orbit", Tr("Windows nie dał obrazu ekranu")));
+            var o = Przestrzen.EkranMyszy(); PoChowaniu(() => ZrobZdjecie(() => ZlapEkran(o), "Orbit", Tr("Windows nie dał obrazu ekranu. Spróbuj jeszcze raz")));
         }
         // zatrzymany obraz ekranu, na którym jest mysz, i prostokąt wskazany przez użytkownika
         Przestrzen.Prostokat wskazany;
@@ -109,7 +109,7 @@ namespace VelivoOrbit
         {
             if (wyborF != null) return; var o = wskazany = Przestrzen.EkranMyszy(); PoChowaniu(() =>
             {
-                if (wyborF != null || zamyka) return; var b = ZlapEkran(o); if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), Tr("Windows nie dał obrazu ekranu")); return; } wyborF = new WyborFragmentu(b, o, film, r => { wyborF = null; if (r != null && !zamyka) dalej(r.Value, b); }); wyborF.Show();
+                if (wyborF != null || zamyka) return; var b = ZlapEkran(o); if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), Tr("Windows nie dał obrazu ekranu. Spróbuj jeszcze raz")); return; } wyborF = new WyborFragmentu(b, o, film, r => { wyborF = null; if (r != null && !zamyka) dalej(r.Value, b); }); wyborF.Show();
             });
         }
         static BitmapSource ZlapEkran(Przestrzen.Prostokat o)

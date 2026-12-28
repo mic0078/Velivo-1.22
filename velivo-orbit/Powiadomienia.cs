@@ -120,7 +120,7 @@ namespace VelivoOrbit
         }
         void PokazZrzut(Powiadomienie p, Action ogolnie)
         {
-            var f = p.Plik; if (f != null && !File.Exists(f)) { Powiedz(Tr("Tego pliku już nie ma")); return; }
+            var f = p.Plik; if (f != null && !File.Exists(f)) { Powiedz(Tr("Tego pliku już tu nie ma. Mógł zostać przeniesiony albo usunięty, zajrzyj do czarnej dziury")); return; }
             // bez zapisywania w Windows zrzut jest tylko w schowku, więc zapisujemy go dopiero, gdy ktoś chce go zobaczyć
             if (f == null && Skrzynka.FirstOrDefault(x => Zrzuty.Jest(x.App)) == p) try { var b = Clipboard.ContainsImage() ? Clipboard.GetImage() : null; if (b != null) p.Plik = f = ZapiszZdjecie(new System.Windows.Media.Imaging.FormatConvertedBitmap(b, PixelFormats.Bgr32, null, 0), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Tr("Zrzut ekranu"), p.Czas); } catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zrzut ekranu"); }
             if (f == null) { ogolnie?.Invoke(); return; } if (!WidacKosmos) DoKregow(); Zobacz(new Rzecz { Id = f.ToLowerInvariant(), Nazwa = Path.GetFileName(f), Otworz = f, Dom = "pliki" });

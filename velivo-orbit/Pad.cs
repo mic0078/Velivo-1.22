@@ -173,7 +173,7 @@ namespace VelivoOrbit
         void MenuPadem(FrameworkElement e)
         {
             if (e == null || nakladka.Visibility == Visibility.Visible) return; DymekPada(null); if (e is ListaPlikow l) { l.NacisnijX(); return; } var c = Srodek(Gdzie(e, Ekran)); var k = e as Kolo ?? (e.Tag as Func<Kolo>)?.Invoke(); if (k != null && (k.R != null || k.Miejsce != null || k.H != IntPtr.Zero)) { Menu(k, c); return; }
-            e.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = Mouse.MouseUpEvent }); if (nakladka.Visibility != Visibility.Visible) Powiedz(Tr("Ta rzecz nie ma menu"));
+            e.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = Mouse.MouseUpEvent }); if (nakladka.Visibility != Visibility.Visible) Powiedz(Tr("Ta rzecz nie ma menu. Przycisk A ją otworzy"));
         }
 
         // ---------- ustawienia ----------

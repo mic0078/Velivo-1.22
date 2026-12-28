@@ -98,7 +98,7 @@ namespace VelivoOrbit
         // ---------- lista ----------
         internal void OtworzTarcze()
         {
-            Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; poZamknieciu = () => { tarczaWidac = false; if (WidacSiec) Rysuj(null, false); }; RysujTarcze(true); CzytajOslony(() => { if (ListaTarczyWidac) RysujTarcze(false); });
+            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; poZamknieciu = () => { tarczaWidac = false; if (WidacSiec) Rysuj(null, false); }; RysujTarcze(true); CzytajOslony(() => { if (ListaTarczyWidac) RysujTarcze(false); }); PierwszyRaz("tarcza", true);
         }
         // odczyt albo zmiana kończy się w tle: odświeżamy tylko samą listę, nigdy pytanie ani wybór, które użytkownik zdążył na niej otworzyć
         UIElement listaTarczy; bool ListaTarczyWidac => tarczaWidac && listaTarczy != null && nakladka.Children.Contains(listaTarczy);
@@ -204,7 +204,7 @@ namespace VelivoOrbit
                     tarczaPracuje = false; if (zamyka) return; silnikMowil.Clear(); if (d != null) oslony = d; if (ListaTarczyWidac) RysujTarcze(false); else if (WidacSiec && nakladka.Visibility != Visibility.Visible) Rysuj(null, false); PilnujFolderow();
                     if (zle > 0) MeldujZmiane(Meldunki.Blad, Tr("Osłona się nie zmieniła: ") + nazwa, blad ?? Tr("Windows nie przyjął zmiany dla programów: ") + zle, Tr("Spróbuj ponownie"), () => Osloni(nazwa, pliki, poziom, foldery, wszystkie));
                     else if (strony != null) MeldujZmiane(Meldunki.Blad, Tr("Osłona niepełna: ") + nazwa, Tr("Program jest odcięty, ale strony wyświetlane w nim mogą się łączyć. ") + strony, Tr("Spróbuj ponownie"), () => Osloni(nazwa, pliki, poziom, foldery, wszystkie));
-                    else if (odNowa && (foldery?.Count == 1 ? foldery[0].R : null) is var odN) Melduj(Meldunki.Nowe, nazwa, Tr(poziom > 0 ? "Zamknij go całkiem, a przy następnym otwarciu będzie za osłoną" : "Zamknij go całkiem, a przy następnym otwarciu odzyska internet"), Tr(odN != null ? "Otwórz od nowa" : "Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki, odN), ObrazTarczy(Math.Max(poziom, 0), Kolo.Rysunek("programy")));
+                    else if (odNowa && (foldery?.Count == 1 ? foldery[0].R : null) is var odN) Melduj(Meldunki.Nowe, nazwa, Tr(poziom > 0 ? "Najpierw zapisz to, co w nim piszesz. Osłona zadziała po ponownym otwarciu, tylko ten jeden raz trzeba to zrobić" : "Najpierw zapisz to, co w nim piszesz. Internet wróci po ponownym otwarciu"), Tr(odN != null ? "Otwórz od nowa" : "Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki, odN), ObrazTarczy(Math.Max(poziom, 0), Kolo.Rysunek("programy")));
                     else MeldujZmiane(Meldunki.Gotowe, nazwa, Tr(new[] { "Osłona opuszczona: internet i sieć domowa działają", "Osłona przed internetem podniesiona, sieć domowa działa", "Pełna osłona podniesiona: bez internetu i sieci domowej" }[poziom]));
                     if (zle == 0 && poziom > 0 && !odNowa) SprawdzPrzecieki(nazwa, pliki, stare);
                 }));
@@ -236,9 +236,9 @@ namespace VelivoOrbit
                 // silnik, który nie słucha polecenia, można odciąć tylko cały, razem z innymi programami, które z niego korzystają: o tym decyduje użytkownik
                 if (silnik) { int poz = PoziomPliku(pliki[0]); Dispatcher.BeginInvoke(new Action(() => { if (zamyka) return; bool drugi = !silnikMowil.Add(pliki[0] + pr); if (pr == true && drugi) return;
                     // stary silnik został w tle: zwykle wystarczy zamknąć go razem z programem
-                    if (pr != true && !drugi) { var rz = Wszystko.FirstOrDefault(x => x.Program && x.Cel.Equals(pliki[0], StringComparison.OrdinalIgnoreCase)); Melduj(Meldunki.Blad, Tr("Strony mimo osłony: ") + nazwa, Tr("W tle działa jeszcze silnik stron sprzed osłony"), Tr(rz != null ? "Otwórz od nowa" : "Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki, rz)); return; }
+                    if (pr != true && !drugi) { var rz = Wszystko.FirstOrDefault(x => x.Program && x.Cel.Equals(pliki[0], StringComparison.OrdinalIgnoreCase)); Melduj(Meldunki.Blad, Tr("Strony mimo osłony: ") + nazwa, Tr("W tle działa jeszcze silnik stron sprzed osłony. Zanim klikniesz, zapisz to, co w nim piszesz"), Tr(rz != null ? "Otwórz od nowa" : "Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki, rz)); return; }
                     Melduj(pr == true ? Meldunki.Nowe : Meldunki.Blad, Tr(pr == true ? "Strony odcięte: " : "Strony mimo osłony: ") + nazwa, Tr(pr == true ? "Sam silnik stron Windows nadal łączy się z siecią" : "Wspólny silnik stron Windows nie przyjął osłony"), Tr("Co zrobić?"), () => Pytanie(Tr("Odciąć cały silnik stron? Internet stracą też inne programy, które wyświetlają w sobie strony, na przykład komunikatory."), Tr("Odetnij silnik"), () => Osloni(Tr("Silnik stron Windows"), new List<string> { pelny }, poz, null))); })); return; }
-                Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) Melduj(Meldunki.Blad, Tr("Mimo osłony łączy się z internetem: ") + nazwa, Tr("Robi to plik ") + plik + ". " + Tr("Zamknij program całkiem i otwórz od nowa"), Tr("Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki)); })); return;
+                Dispatcher.BeginInvoke(new Action(() => { if (!zamyka) Melduj(Meldunki.Blad, Tr("Mimo osłony łączy się z internetem: ") + nazwa, Tr("Robi to plik ") + plik + ". " + Tr("Zapisz to, co w nim piszesz, zamknij go całkiem i otwórz od nowa"), Tr("Zamknij teraz"), () => ZamknijOslonione(nazwa, pliki)); })); return;
             }
         });
 

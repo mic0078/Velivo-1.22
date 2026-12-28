@@ -41,7 +41,7 @@ namespace VelivoOrbit
         {
             var b = Przycisk("", pt, a, mieta); b.Height = wys; var p = new StackPanel { Orientation = Orientation.Horizontal }; if (rys != null) { var i = new Image { Source = rys[0] == 'M' && rys.Contains(",") ? PanelWindows.Obraz(rys, 0xFF5FE3C0) : Kolo.Rysunek(rys), Width = wys * 0.56, Height = wys * 0.56, Margin = new Thickness(0, 0, t == "" ? 0 : 9, 0) }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); p.Children.Add(i); } var n = Kolo.T(t, pt); n.TextWrapping = TextWrapping.NoWrap; n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); b.Content = p; System.Windows.Automation.AutomationProperties.SetName(b, t); return b;
         }
-        static double Szer(FrameworkElement e) { e.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return e.DesiredSize.Width; }
+        internal static double Szer(FrameworkElement e) { e.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return e.DesiredSize.Width; }
         FrameworkElement LadPole(double szer, double wys, double pt, string podpis) { var l = PoleTutaj(100, podpis); l.Width = szer; l.Height = wys; ((Border)l).CornerRadius = new CornerRadius(wys / 2); l.Margin = new Thickness(0); szukajTu.FontSize = pt; foreach (var x in ((Grid)((Border)l).Child).Children.OfType<Przewijany>()) x.Tekst.FontSize = pt; return l; }
 
         // ---------- początek ----------

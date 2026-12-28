@@ -45,9 +45,14 @@ namespace VelivoOrbit
         }
         void OtworzAparat()
         {
-            if (kosPrzy == kosFoto) { ZamknijKosmos(); return; } ZamknijKosmos(); Dzwiek.Graj("menu"); if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; var pl = Oprawa.WyborAparatu(ZamknijKosmos, Tr("Zdjęcie Kosmosu"), Tr("Cały ekran trafi do Obrazów i do schowka"), ZdjecieKosmosu, PrzelaczNagrywanie); double lewy = kosFoto.TranslatePoint(new Point(), this).X;
+            if (kosPrzy == kosFoto) { ZamknijKosmos(); return; } ZamknijKosmos(); Dzwiek.Graj("menu"); if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; var pl = WyborAparatu(ZamknijKosmos); double lewy = kosFoto.TranslatePoint(new Point(), this).X;
             OkienkoKosmosu(kosFoto, pl, Math.Max(0, Math.Min(ActualWidth - pl.Width, lewy + GornyD / 2 - pl.Width / 2)) - lewy, () => false);
         }
+        // ten sam wybór w ramce okna i w Kosmosie; w ramce jeszcze zdjęcie samego okna
+        internal Canvas WyborAparatu(Action zamknij, params (string, string, string, Action)[] przed) => Oprawa.WyborDwoch(zamknij, przed.Concat(new (string, string, string, Action)[] {
+            (Tr("Zdjęcie ekranu"), Tr("Cały ekran trafi do Obrazów i do schowka"), "M3,5 H21 V16 H3 Z M9,20 H15 M12,16 V20", () => ZdjecieEkranu(false)), (Tr("Zdjęcie fragmentu"), Tr("Zaznaczasz kawałek ekranu, trafi do Obrazów i do schowka"), Rogi4 + " M12,9.4 A2.6,2.6 0 1 1 11.99,9.4", () => ZdjecieEkranu(true)),
+            (Tr("Nagraj ekran"), Tr("Razem z dźwiękiem. Drugie kliknięcie kończy, film trafi do Wideo"), ZnakFilm, PrzelaczNagrywanie), (Tr("Nagraj fragment"), Tr("Zaznaczasz kawałek ekranu i tylko on będzie w filmie, razem z dźwiękiem"), Rogi4 + " M10,8.5 L16,12 L10,15.5 Z", NagrajFragment) }).ToArray());
+        const string Rogi4 = "M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15";
         void OtworzSkrzynke()
         {
             if (kosPrzy == kosNarz) { ZamknijKosmos(); return; } ZamknijKosmos(); Dzwiek.Graj("menu"); double miejsce = ActualWidth - 24, lewy = kosNarz.TranslatePoint(new Point(), this).X, x = Math.Max(0, Math.Min(ActualWidth - SzerokoscOkienka(miejsce), lewy - 24)); var pl = new Canvas(); bool uklada1 = false;
@@ -56,36 +61,60 @@ namespace VelivoOrbit
 
         // ---------- nagrywanie ----------
         // drugie kliknięcie kończy: tutaj albo w Sterach, gdzie przez cały czas widać, ile już trwa - także nad programem
-        internal const string ZnakStop = "M7,7 H17 V17 H7 Z", ZnakFilm = "M3,7.5 A1.5,1.5 0 0 1 4.5,6 H14 A1.5,1.5 0 0 1 15.5,7.5 V16.5 A1.5,1.5 0 0 1 14,18 H4.5 A1.5,1.5 0 0 1 3,16.5 Z M15.5,10.5 L21,7.5 V16.5 L15.5,13.5"; Nagranie nagranie; DispatcherTimer nagranieZ; internal bool Nagrywa => nagranie != null;
-        internal string CzasNagrania => nagranie == null ? "" : nagranie.Czas.TotalHours >= 1 ? nagranie.Czas.ToString(@"h\:mm\:ss") : nagranie.Czas.ToString(@"m\:ss");
+        internal const string ZnakStop = "M7,7 H17 V17 H7 Z", ZnakFilm = "M3,7.5 A1.5,1.5 0 0 1 4.5,6 H14 A1.5,1.5 0 0 1 15.5,7.5 V16.5 A1.5,1.5 0 0 1 14,18 H4.5 A1.5,1.5 0 0 1 3,16.5 Z M15.5,10.5 L21,7.5 V16.5 L15.5,13.5"; Nagranie nagranie; DispatcherTimer nagranieZ; internal bool Nagrywa => nagranie != null || odlicz != null; Odliczanie odlicz; RamkaNagrania ramkaN; WyborFragmentu wyborF;   // odliczanie to już nagrywanie: przyciski są stopem
+        internal string CzasNagrania => odlicz != null ? odlicz.Zostalo == 0 ? "GO!!" : odlicz.Zostalo + "…" : nagranie == null ? "" : nagranie.Czas.TotalHours >= 1 ? nagranie.Czas.ToString(@"h\:mm\:ss") : nagranie.Czas.ToString(@"m\:ss");
         internal void PrzelaczNagrywanie()
         {
             if (nagranie != null) { if (nagranie.Trwa) { Dzwiek.Graj("odlozenie"); Powiedz(Tr("Kończę nagranie…")); nagranie.Zatrzymaj(); } return; }
-            var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; if (!GetWindowRect(h, out var o) || o.W < 64 || o.H < 64) return; string plik; try { var f = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos); System.IO.Directory.CreateDirectory(f); foreach (var x in System.IO.Directory.GetFiles(f, "Orbit *.mp4")) if (new System.IO.FileInfo(x).Length == 0) ZapisMp4.Sprzatnij(x); plik = System.IO.Path.Combine(f, "Orbit " + DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss") + ".mp4"); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { Dziennik.Blad(ex, "nagrywanie"); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), ex.Message); return; }
-            if (Nagranie.MaloMiejsca(plik)) { Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), Tr("Za mało miejsca na dysku")); return; } ZamknijKosmos(); if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; Nagranie n = null; n = nagranie = NoweNagranie(o, plik, blad => Dispatcher.BeginInvoke(new Action(() => KoniecNagrania(n, blad))));
-            nagranieZ = nagranieZ ?? new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; nagranieZ.Tick -= TykNagrania; nagranieZ.Tick += TykNagrania; nagranieZ.Start(); PoNagraniu();
+            if (odlicz != null) odlicz.Przerwij(); else Odlicz(Przestrzen.EkranMyszy(), false);
+        }
+        void NagrajFragment() => Wskaz(true, (r, _) => Odlicz(r, true));
+        void Odlicz(Przestrzen.Prostokat o, bool fragment)
+        {
+            if (Nagrywa || o.W < 64 || o.H < 64) return; string plik; try { var f = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos); System.IO.Directory.CreateDirectory(f); foreach (var x in System.IO.Directory.GetFiles(f, "Orbit *.mp4")) if (new System.IO.FileInfo(x).Length == 0) ZapisMp4.Sprzatnij(x); plik = System.IO.Path.Combine(f, "Orbit " + DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss") + ".mp4"); } catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { Dziennik.Blad(ex, "nagrywanie"); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), ex.Message); return; }
+            if (Nagranie.MaloMiejsca(plik)) { Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), Tr("Za mało miejsca na dysku")); return; } ZamknijKosmos(); if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; 
+            odlicz = new Odliczanie(Odliczanie.Srodek(o, PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1), _ => TykNagrania(null, null), tak =>
+            {
+                odlicz = null; if (!tak || zamyka) { PoNagraniu(); if (!zamyka) Powiedz(Tr("Nagrywanie odwołane")); return; } Pozniej(140, () => Nagrywaj(o, plik, fragment));   // odliczanie zdąży zniknąć z ekranu, zanim ruszy film
+            }); odlicz.Show(); PoNagraniu();
+        }
+        void Nagrywaj(Przestrzen.Prostokat o, string plik, bool fragment)
+        {
+            if (nagranie != null || zamyka) return; Nagranie n = null; n = nagranie = NoweNagranie(o, plik, blad => Dispatcher.BeginInvoke(new Action(() => KoniecNagrania(n, blad))));
+            nagranieZ = nagranieZ ?? new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; nagranieZ.Tick -= TykNagrania; nagranieZ.Tick += TykNagrania; nagranieZ.Start(); if (fragment) { ramkaN = new RamkaNagrania(o); ramkaN.Show(); } PoNagraniu();
         }
         internal static Func<Przestrzen.Prostokat, string, Action<string>, Nagranie> NoweNagranie = (o, p, k) => new Nagranie(o, p, k);
         void TykNagrania(object s, EventArgs e) { dolny.TykNagrania(); listwa?.TykNagrania(); }
         void PoNagraniu() { PrzyciskiKosmosu(); RysujSzybka(); OdswiezStery(); listwa?.Opraw(); foreach (var e in ekrany) e.Opraw(); UstawPrzypiete(); }
         void KoniecNagrania(Nagranie n, string blad)
         {
-            if (n != nagranie) return; var czas = CzasNagrania; nagranie = null; nagranieZ.Stop(); PoNagraniu(); if (blad != null) { ZapisMp4.Sprzatnij(n.Plik); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), blad); return; }
+            if (n != nagranie) return; var czas = CzasNagrania; nagranie = null; nagranieZ.Stop(); ramkaN?.Zamknij(); ramkaN = null; PoNagraniu(); if (blad != null) { ZapisMp4.Sprzatnij(n.Plik); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), blad); return; }
             Melduj(Meldunki.Gotowe, Tr("Nagranie gotowe"), System.IO.Path.GetFileName(n.Plik) + " · " + czas + (n.Pelny ? " · " + Tr("kończyło się miejsce na dysku") : ""), Tr("Pokaż"), () => PokazWZarzadcy(System.IO.Path.GetDirectoryName(n.Plik), n.Plik));
         }
         // zamykany Orbit kończy plik, żeby dał się odtworzyć
-        void DokonczNagranie() { if (nagranie == null) return; nagranie.Zatrzymaj(); nagranie.Poczekaj(6000); }
+        void DokonczNagranie() { wyborF?.Zamknij(); odlicz?.Zamknij(); ramkaN?.Zamknij(); if (nagranie == null) return; nagranie.Zatrzymaj(); nagranie.Poczekaj(6000); }
 
         // ---------- zdjęcie całego ekranu ----------
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h); [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc); [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, uint co);
-        void ZdjecieKosmosu()
+        void Pozniej(int ms, Action a) { var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); a(); }); z.Start(); }
+        void PoChowaniu(Action a) { if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; ZamknijKosmos(); dymek.Visibility = Visibility.Collapsed; Pozniej(260, a); }   // dymek i wybór zdążą zniknąć
+        void ZdjecieEkranu(bool fragment)
         {
-            var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; if (kosFoto.ToolTip is ToolTip d) d.IsOpen = false; ZamknijKosmos(); dymek.Visibility = Visibility.Collapsed; var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };   // dymek zdąży zniknąć
-            z.Tick += Dziennik.Pewnie(() => { z.Stop(); ZrobZdjecie(() => ZlapEkran(h), "Orbit", Tr("Windows nie dał obrazu ekranu")); }); z.Start();
+            if (fragment) { Wskaz(false, (r, b) => { var ek = wskazany; ZrobZdjecie(() => { var c = new CroppedBitmap(b, new Int32Rect(r.L - ek.L, r.T - ek.T, r.W, r.H)); c.Freeze(); return c; }, "Orbit", ""); }); return; }
+            var o = Przestrzen.EkranMyszy(); PoChowaniu(() => ZrobZdjecie(() => ZlapEkran(o), "Orbit", Tr("Windows nie dał obrazu ekranu")));
         }
-        static BitmapSource ZlapEkran(IntPtr h)
+        // zatrzymany obraz ekranu, na którym jest mysz, i prostokąt wskazany przez użytkownika
+        Przestrzen.Prostokat wskazany;
+        void Wskaz(bool film, Action<Przestrzen.Prostokat, BitmapSource> dalej)
         {
-            if (!GetWindowRect(h, out var o) || o.W < 1 || o.H < 1) return null; var ek = GetDC(IntPtr.Zero); if (ek == IntPtr.Zero) return null;
+            if (wyborF != null) return; var o = wskazany = Przestrzen.EkranMyszy(); PoChowaniu(() =>
+            {
+                if (wyborF != null || zamyka) return; var b = ZlapEkran(o); if (b == null) { Melduj(Meldunki.Blad, Tr("Zdjęcie nieudane"), Tr("Windows nie dał obrazu ekranu")); return; } wyborF = new WyborFragmentu(b, o, film, r => { wyborF = null; if (r != null && !zamyka) dalej(r.Value, b); }); wyborF.Show();
+            });
+        }
+        static BitmapSource ZlapEkran(Przestrzen.Prostokat o)
+        {
+            if (o.W < 1 || o.H < 1) return null; var ek = GetDC(IntPtr.Zero); if (ek == IntPtr.Zero) return null;
             try { using (var pl = new Rogi.Plotno()) { if (!pl.Ustaw(o.W, o.H) || !BitBlt(pl.Dc, 0, 0, o.W, o.H, ek, o.L, o.T, 0x40CC0020)) return null; var p = new int[o.W * o.H]; Marshal.Copy(pl.Bity, p, 0, p.Length); var b = BitmapSource.Create(o.W, o.H, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, p, o.W * 4); b.Freeze(); return b; } } finally { ReleaseDC(IntPtr.Zero, ek); }   // razem z oknami przezroczystymi (0x40000000)
         }
     }

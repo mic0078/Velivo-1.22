@@ -176,9 +176,10 @@ namespace VelivoOrbit
             var k = new PngBitmapEncoder(); k.Frames.Add(BitmapFrame.Create(b)); using (var s = new FileStream(f, FileMode.CreateNew)) k.Save(s); return f;
         }
         // schowek bywa zajęty przez inny program - kilka prób
+        internal static Action<BitmapSource> WlozObraz = b => { var d = new DataObject(); d.SetImage(b); Clipboard.SetDataObject(d, true); };   // w próbach podstawiane
         void ObrazDoSchowka(BitmapSource b, int proba, Action<bool> koniec)
         {
-            try { var d = new DataObject(); d.SetImage(b); Clipboard.SetDataObject(d, true); koniec(true); } catch (ExternalException ex)
+            try { WlozObraz(b); koniec(true); } catch (ExternalException ex)
             {
                 if (proba > 8) { Dziennik.Blad(ex, "schowek"); koniec(false); return; } var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); ObrazDoSchowka(b, proba + 1, koniec); }); z.Start();
             }

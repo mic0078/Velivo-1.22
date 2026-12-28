@@ -1310,7 +1310,6 @@ namespace Velivo
             { "Zdjęcie albo nagranie", "Snapshot or recording" },
             { "Trafi do Obrazów i do schowka", "Goes to Pictures and the clipboard" },
             { "Cały ekran trafi do Obrazów i do schowka", "The whole screen goes to Pictures and the clipboard" },
-            { "Zdjęcie Kosmosu", "Snapshot of Space" },
             { "Głośność komputera", "Computer volume" },
             { "Narzędzi jest już dużo. Najpierw wyjmij któreś", "There are many tools already. Remove one first" },
             { "Dodane do narzędzi: ", "Added to tools: " },
@@ -2008,6 +2007,18 @@ namespace Velivo
             { "Odznacz wszystko", "Clear selection" },
             { "Zaznacz", "Select" },
             { "Odznacz", "Deselect" },
+            { "Zdjęcie ekranu", "Screenshot" },
+            { "Zdjęcie fragmentu", "Area screenshot" },
+            { "Zaznaczasz kawałek ekranu, trafi do Obrazów i do schowka", "Select part of the screen; it goes to Pictures and the clipboard" },
+            { "Nagraj fragment", "Record an area" },
+            { "Zaznaczasz kawałek ekranu i tylko on będzie w filmie, razem z dźwiękiem", "Select part of the screen; only that goes into the video, with sound" },
+            { "Nagrywanie odwołane", "Recording cancelled" },
+            { "Co nagrać? Kliknij jeden róg, potem drugi", "What to record? Click one corner, then the other" },
+            { "Co zapisać? Kliknij jeden róg, potem drugi", "What to save? Click one corner, then the other" },
+            { "Możesz też przeciągnąć myszą", "You can also drag with the mouse" },
+            { "Zaznacz trochę większy fragment", "Select a slightly larger area" },
+            { "Kliknij, żeby przerwać", "Click to cancel" },
+            { "Anuluj", "Cancel" },
         };
     }
 }

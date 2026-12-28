@@ -80,7 +80,7 @@ namespace VelivoOrbit
     {
         internal const string ZnakDzwonka = "M6,17 V11 A6,6 0 0 1 18,11 V17 L20,19 H4 Z M10,21.5 H14 M12,5 V3"; const int NajPowiadomien = 100, NaStronie = 6;
         // Id z Windows albo 0, gdy to ostrzeżenie Orbita
-        internal sealed class Powiadomienie { internal uint Id; internal Rzecz R; internal string App = "", Program, Tytul, Tresc, Znak, Guzik, Klucz; internal uint Barwa = Ziel; internal DateTime Czas; internal bool Nowe; internal Action A; }
+        internal sealed class Powiadomienie { internal uint Id; internal Rzecz R; internal ImageSource Obraz; internal string Plik, App = "", Program, Tytul, Tresc, Znak, Guzik, Klucz; internal uint Barwa = Ziel; internal DateTime Czas; internal bool Nowe; internal Action A; }
         internal readonly List<Powiadomienie> Skrzynka = new List<Powiadomienie>(); HashSet<uint> widzianeP; int stronaP; bool listaP, azP, brakZgody;
         // pod zwykłym pulpitem i przy programach w zwykłych oknach meldunku nie byłoby widać, więc pokazuje Windows
         bool OrbitPokazuje => U.Powiadomienia == 0 && przestrzen != null && !naPulpicieW;
@@ -97,20 +97,36 @@ namespace VelivoOrbit
             if (l == null) { if (!brakZgody) { brakZgody = true; DymkiWindows.Przywroc(); if (listaP) RysujPowiadomienia(); } return; } brakZgody = false; bool pierwszy = widzianeP == null, zmiana = false; if (pierwszy) widzianeP = new HashSet<uint>();
             foreach (var s in l.Where(x => !widzianeP.Contains(x.Id)).OrderBy(x => x.Czas))
             {
-                var r = RzeczPowiadomienia(s.App, s.Nazwa); var p = new Powiadomienie { Id = s.Id, App = s.App, Program = s.Nazwa != "" ? s.Nazwa : r != null ? Krotka(r.Nazwa) : Tr("Program"), Tytul = s.Tytul, Tresc = s.Tresc, Czas = s.Czas, Nowe = !pierwszy, Znak = ZnakDzwonka, Barwa = 0xFF8FB4FF, R = r }; if (r != null) p.A = () => Otworz(r, Srodek()); else if (s.App.Contains("!")) p.A = () => Puszczaj(@"shell:AppsFolder\" + s.App, p.Program, false); if (p.A != null) p.Guzik = "Otwórz";
-                DoSkrzynki(p); zmiana = true; if (pierwszy || !OrbitPokazuje || s.App == "" || DymkiWindows.Nietykalne(s.App, s.Nazwa, s.Tytul)) continue;
+                var r = RzeczPowiadomienia(s.App, s.Nazwa); var p = new Powiadomienie { Id = s.Id, App = s.App, Program = s.Nazwa != "" ? s.Nazwa : r != null ? Krotka(r.Nazwa) : Tr("Program"), Tytul = s.Tytul, Tresc = s.Tresc, Czas = s.Czas, Nowe = !pierwszy, Znak = ZnakDzwonka, Barwa = 0xFF8FB4FF, R = r }; if (r != null) p.A = () => Otworz(r, Srodek()); else if (s.App.Contains("!")) p.A = () => Puszczaj(@"shell:AppsFolder\" + s.App, p.Program, false); if (p.A != null) p.Guzik = "Otwórz"; bool zrzut = Zrzuty.Jest(s.App); if (zrzut) { var ogolnie = p.A; p.A = () => PokazZrzut(p, ogolnie); }
+                DoSkrzynki(p); zmiana = true; if (pierwszy || !OrbitPokazuje || s.App == "" || DymkiWindows.Nietykalne(s.App, s.Nazwa, s.Tytul)) { if (zrzut) ZrzutZDysku(p, null); continue; }
                 // pierwszy raz pokazał je jeszcze Windows, więc Orbit nie powtarza; od następnego pokazuje tylko Orbit
-                bool nasz = DymkiWindows.Nasz(s.App), chciane = DymkiWindows.Chciane(s.App); if (chciane) DymkiWindows.Wylacz(s.App); if (nasz && chciane && !U.NiePrzeszkadzaj) Melduj(Meldunki.Nowe, p.Program + ": " + p.Tytul, p.Tresc, p.A == null ? null : Tr("Otwórz"), p.A == null ? (Action)null : () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p));
+                bool nasz = DymkiWindows.Nasz(s.App), chciane = DymkiWindows.Chciane(s.App); if (chciane) DymkiWindows.Wylacz(s.App); if (!(nasz && chciane && !U.NiePrzeszkadzaj)) { if (zrzut) ZrzutZDysku(p, null); } else if (zrzut) ZrzutZDysku(p, () => Melduj(Meldunki.Nowe, p.Tytul, p.Tresc, p.A == null ? null : Tr(p.Guzik), () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p))); else Melduj(Meldunki.Nowe, p.Program + ": " + p.Tytul, p.Tresc, p.A == null ? null : Tr("Otwórz"), p.A == null ? (Action)null : () => { Przeczytane(p); p.A(); }, IkonaPowiadomienia(p));
             }
             // znikło z Windows = przeczytane w samym programie
             var sa = new HashSet<uint>(l.Select(x => x.Id)); foreach (var p in Skrzynka) if (p.Id != 0 && p.Nowe && !sa.Contains(p.Id)) { p.Nowe = false; zmiana = true; } widzianeP = sa; if (zmiana) SkrzynkaZmieniona();
+        }
+        // zrzut z Win+Shift+S: samo „Otwórz” pokazywało puste Narzędzie Wycinanie, bo obraz zna tylko dymek Windows. Orbit znajduje go tam, gdzie Windows go zapisał (właściciel 2026-12-28)
+        void ZrzutZDysku(Powiadomienie p, Action pokaz)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string f = null; ImageSource i = null; try { for (int n = 0; (f = Zrzuty.Znajdz(p.Czas)) == null && n < 8 && (DateTime.Now - p.Czas).TotalSeconds < 30; n++) Thread.Sleep(250); if (f != null && !FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant())) i = Zdjecie(f, 160); } catch (Exception ex) { Dziennik.Blad(ex, "zrzut ekranu"); }   // plik może się jeszcze zapisywać; bez miniatury i tak wiadomo, gdzie jest
+                Dispatcher.BeginInvoke(new Action(() => { if (f != null) { p.Plik = f; p.Obraz = i; p.Tytul = Tr(FilmTla.ToFilm(Path.GetExtension(f).ToLowerInvariant()) ? "Nagranie ekranu gotowe" : "Zrzut ekranu gotowy"); p.Tresc = Path.GetFileName(f); p.Guzik = "Zobacz"; SkrzynkaZmieniona(); } pokaz?.Invoke(); }));
+            });
+        }
+        void PokazZrzut(Powiadomienie p, Action ogolnie)
+        {
+            var f = p.Plik; if (f != null && !File.Exists(f)) { Powiedz(Tr("Tego pliku już nie ma")); return; }
+            // bez zapisywania w Windows zrzut jest tylko w schowku, więc zapisujemy go dopiero, gdy ktoś chce go zobaczyć
+            if (f == null && Skrzynka.FirstOrDefault(x => Zrzuty.Jest(x.App)) == p) try { var b = Clipboard.ContainsImage() ? Clipboard.GetImage() : null; if (b != null) p.Plik = f = ZapiszZdjecie(new System.Windows.Media.Imaging.FormatConvertedBitmap(b, PixelFormats.Bgr32, null, 0), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Tr("Zrzut ekranu"), p.Czas); } catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException || ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "zrzut ekranu"); }
+            if (f == null) { ogolnie?.Invoke(); return; } if (!WidacKosmos) DoKregow(); Zobacz(new Rzecz { Id = f.ToLowerInvariant(), Nazwa = Path.GetFileName(f), Otworz = f, Dom = "pliki" });
         }
         void DoSkrzynki(Powiadomienie p) { Skrzynka.Insert(0, p); while (Skrzynka.Count > NajPowiadomien) Skrzynka.RemoveAt(Skrzynka.Count - 1); }
         void SkrzynkaZmieniona() { dolny.Dzwonek(); listwa?.Dzwonek(); foreach (var e in ekrany) e.Dzwonek(); if (listaP && nakladka.Visibility == Visibility.Visible) RysujPowiadomienia(); }
         void Przeczytane(Powiadomienie p) { if (!p.Nowe) return; p.Nowe = false; SkrzynkaZmieniona(); }
         // program z ikoną przy zegarze przedstawia się Windowsowi numerem, a nie sobą, więc szukamy go też po nazwie
         Rzecz RzeczPowiadomienia(string app, string nazwa) => Wszystko.FirstOrDefault(x => x.Aumid != null && x.Aumid.Equals(app, StringComparison.OrdinalIgnoreCase)) ?? (nazwa == "" ? null : Wszystko.FirstOrDefault(x => x.Program && Krotka(x.Nazwa).Equals(nazwa, StringComparison.CurrentCultureIgnoreCase)));
-        ImageSource IkonaPowiadomienia(Powiadomienie p) => p.R?.Ikona ?? PanelWindows.Obraz(p.Znak, p.Barwa);
+        ImageSource IkonaPowiadomienia(Powiadomienie p) => p.Obraz ?? p.R?.Ikona ?? PanelWindows.Obraz(p.Znak, p.Barwa);
 
         internal void OtworzPowiadomienia()
         {
@@ -143,6 +159,15 @@ namespace VelivoOrbit
             NaSrodek(kap, W, H); zam.Focus();
         }
         void KtoPokazuje(int kto) { U.Powiadomienia = kto; if (kto != 0) DymkiWindows.Przywroc(); Zapisz(); if (listaP) RysujPowiadomienia(); }
+    }
+
+    // gdzie Narzędzie Wycinanie odkłada zrzuty i nagrania ekranu
+    static class Zrzuty
+    {
+        internal static Func<string[]> Gdzie = () => { var l = new List<string> { Foldery.Rozwin("{b7bede81-df94-4682-a7d8-57a52620b86f}") }; var fi = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos); if (Directory.Exists(fi)) l.AddRange(Directory.GetDirectories(fi)); return l.ToArray(); };
+        internal static bool Jest(string app) => app.IndexOf("ScreenSketch", StringComparison.OrdinalIgnoreCase) >= 0;
+        // najnowszy obraz albo nagranie z tej chwili; starszego nigdy, bo byłby to cudzy zrzut
+        internal static string Znajdz(DateTime kiedy) => Gdzie().Where(Directory.Exists).SelectMany(x => new DirectoryInfo(x).EnumerateFiles()).Where(x => x.Length > 0 && (x.Extension.ToLowerInvariant() is var e && (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".gif" || e == ".mp4")) && Math.Abs((x.LastWriteTime - kiedy).TotalSeconds) < 20).OrderBy(x => Math.Abs((x.LastWriteTime - kiedy).TotalSeconds)).FirstOrDefault()?.FullName;
     }
 
     static class DoPowiadomien

@@ -676,7 +676,7 @@ namespace VelivoOrbit
                 if (w.T == Typ.Miejsce && w.Id == "skroty" && U.Skroty.Contains(r.Id)) l.Add((Tr("Usuń z Moich skrótów"), () => { U.Skroty.Remove(r.Id); Zapisz(); Rysuj(null, false); }));
                 if (k.Srodkowe && w.T == Typ.Srodek) l.Add(k.Stoi ? (Tr("Odepnij"), (Action)(() => { U.Stoi.Remove(r.Id); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" może się znowu przestawiać")); }))
                     : (Tr("Przypnij tutaj"), () => { int i = naSrodku.FindIndex(x => x.Id == r.Id); if (i < 0) return; U.Stoi[r.Id] = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" stoi teraz zawsze w tym miejscu")); }));
-                if (!zFolderu) l.Add(U.Srodek(r) ? (Tr("Zdejmij ze środka"), (Action)(() => { U.Zdejmij(r); Zapisz(); Rysuj(null, false); })) : (Tr("Połóż na środku"), () => NaPulpit(r)));
+                if (!zFolderu) l.Add(U.Srodek(r) ? (Tr("Zdejmij ze środka"), (Action)(() => { U.Zdejmij(r); Zapisz(); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" zeszło ze środka. Na komputerze zostaje bez zmian")); })) : (Tr("Połóż na środku"), () => NaPulpit(r)));
                 if (!zFolderu && r.Program) { l.Add(ListwaMenu(r)); if (U.Listwa.Contains(r.Id) || Dziala(r)) l.Add(GrupaMenu(r, r.Cel)); }
                 if (!zFolderu && !r.Id.StartsWith("sys:", StringComparison.Ordinal)) l.Add((Tr("Przełóż"), () => ZmienKrag(r)));
                 if (U.Usuniete.Contains(r.Id)) l.Add((Tr("Wróć na listę"), () => Przywroc(r)));

@@ -83,7 +83,7 @@ namespace VelivoOrbit
         }
         // 🕳 kosz pod ręką także na planetach i w folderach
         internal ObrazDziury Dziura { get; private set; } internal Kolo DziuraK { get; private set; }
-        internal void Postep(double p) { if (postep == null) return; postep.Visibility = p < 0 ? Visibility.Collapsed : Visibility.Visible; postep.P = Math.Max(0, p); var t = p < 0 ? Tr("Zarządca plików: kopiuj i przenoś") : Tr("Kopiowanie: ") + (int)(p * 100) + "%"; if (pliki.Dymek1 != t) { pliki.Dymek1 = t; pliki.ToolTip = Listwa.Dymek(t); } }
+        internal void Postep(double p, string co = null) { if (postep == null) return; postep.Visibility = p < 0 ? Visibility.Collapsed : Visibility.Visible; postep.P = Math.Max(0, p); var t = p < 0 ? Tr("Zarządca plików: kopiuj i przenoś") : (co == null ? Tr("Kopiowanie: ") : co + ": ") + (int)(p * 100) + "%"; if (pliki.Dymek1 != t) { pliki.Dymek1 = t; pliki.ToolTip = Listwa.Dymek(t); } }
         KoloDzwonka dzwonek; Kolo jezyk;
         internal void Dzwonek() => dzwonek?.Odswiez();
         IntPtr DoPisania => dom ? IntPtr.Zero : P?.Biezacy ?? IntPtr.Zero;

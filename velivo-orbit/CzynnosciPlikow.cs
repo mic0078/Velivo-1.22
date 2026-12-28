@@ -23,6 +23,7 @@ namespace VelivoOrbit
         {
             bool jeden = l.Count == 1; var m = new List<(string, Action)> { (Tr("Otwórz"), otworz) }; if (jeden && r == null && !folder) r = new Rzecz { Id = l[0].ToLowerInvariant(), Nazwa = new[] { ".lnk", ".url", ".exe" }.Contains(Path.GetExtension(l[0]).ToLowerInvariant()) ? Path.GetFileNameWithoutExtension(l[0]) : Path.GetFileName(l[0]), Otworz = l[0] };
             if (!jeden) m.Clear(); else { if (JakiPlik(r) != Rodzaj.Nic) m.Add((Tr("Zobacz bez otwierania"), () => Zobacz(r))); if (r != null && Archiwum.Jest(r)) m.Add((Tr("Rozpakuj"), () => RozpakujMenu(r))); }
+            if ((!jeden || r == null || !Archiwum.Jest(r)) && l.All(x => x.Length > 3 && Path.GetDirectoryName(x) != null)) m.Add((Tr("Spakuj"), () => Spakuj(l)));
             if (folder || l.Any(DoBiblioteki) || !jeden && l.Any(x => Path.GetExtension(x) == "")) m.Add((Tr("Do biblioteki"), () => DoBibliotekiZMenu(l)));
             m.Add((Tr("Kopiuj"), () => DoSchowka(l, false))); m.Add((Tr("Wytnij"), () => DoSchowka(l, true))); if (jeden && folder && WSchowku()) m.Add((Tr("Wklej tutaj"), () => Wklej(l[0]))); m.Add((Tr("Kopiuj do…"), () => DokadPliki(l, false))); m.Add((Tr("Przenieś do…"), () => DokadPliki(l, true)));
             if (jeden) m.Add((Tr("Zmień nazwę"), () => ZmienNazwePliku(l[0]))); m.Add((Tr("Do kosza"), () => WyrzucPliki(l))); m.Add((Tr("Informacje"), () => Informacje(l)));
@@ -30,8 +31,8 @@ namespace VelivoOrbit
             if (jeden) { var na = r ?? new Rzecz { Id = l[0].ToLowerInvariant(), Nazwa = Path.GetFileName(l[0]), Otworz = l[0], Folder = true }; m.Insert(1, (Tr("Dodaj na planetę"), () => ZmienKrag(na))); }   // od razu na wierzchu, także w zarządcy (właściciel 2026-12-25: skrót z pulpitu dawało się dodać tylko przez ulubione)
             if (wOrbicie?.Count > 0) m.Add((Tr("W Orbicie"), () => Krag(p, jeden ? Path.GetFileName(l[0]) : "", wOrbicie))); if (jeden) m.Add((Tr("Więcej opcji"), () => WiecejOpcji(l[0], Path.GetFileName(l[0]), p))); return m;
         }
-        // menu kuli, która jest plikiem albo folderem: najpierw to, co w Windows, układ kul w jednym „W Orbicie”; program i dysk dostają tylko zarządcę
-        static readonly string[] _wOrbicie = { "Dodaj do ulubionych", "Połóż na środku", "Zmień nazwę", "Usuń skrót", "Na księżyc", "Zdejmij z księżyca", "Usuń z Moich skrótów", "Odepnij", "Przypnij tutaj", "Zdejmij ze środka", "Wróć na listę", "Usuń z listy", "Gdzie leży" }, _zastapione = { "Otwórz", "Zobacz bez otwierania", "Rozpakuj", "Więcej opcji", "Do kosza", "Przełóż" };
+        // menu kuli, która jest plikiem albo folderem: najpierw to, co w Windows, układ kul w jednym „W Orbicie” (zdejmowanie stąd, gdzie leży, jest od razu na wierzchu, bo schowanego nikt nie znajdował - właściciel 2026-12-28); program i dysk dostają tylko zarządcę
+        static readonly string[] _wOrbicie = { "Dodaj do ulubionych", "Połóż na środku", "Zmień nazwę", "Usuń skrót", "Na księżyc", "Przypnij tutaj", "Wróć na listę", "Usuń z listy", "Gdzie leży" }, _zastapione = { "Otwórz", "Zobacz bez otwierania", "Rozpakuj", "Spakuj", "Więcej opcji", "Do kosza", "Przełóż" };
         List<(string, Action)> MenuNaDysku(Rzecz r, List<(string t, Action a)> l, string plik, bool zFolderu, Point p)
         {
             if (r.Id.StartsWith("sys:", StringComparison.Ordinal)) return l; if (r.Folder && r.Otworz.Length == 3 && r.Otworz[1] == ':') { if (WSchowku()) l.Insert(1, (Tr("Wklej tutaj"), () => Wklej(r.Otworz))); l.Add((Tr("Informacje"), () => Informacje(new List<string> { r.Otworz }))); l.Add((Tr("Zarządca plików"), () => OtworzZarzadce(r.Otworz))); return l; }
@@ -136,6 +137,6 @@ namespace VelivoOrbit
         }
 
         // zamknięcie Orbita w trakcie kopiowania: pyta raz
-        bool PozwolZamknac() { if (trwa == null || zgodaZamkniecia) { if (trwa != null) trwa.Stop = true; return true; } Pytanie(Tr("Kopiowanie jeszcze trwa. Zatrzymać je i zamknąć Orbita?"), Tr("Zatrzymaj i zamknij"), () => { zgodaZamkniecia = true; Close(); }); return false; }
+        bool PozwolZamknac() { if (trwa == null && !archTrwa || zgodaZamkniecia) { if (trwa != null) trwa.Stop = true; if (archTrwa) { archStop = true; archWatek?.Join(3000); } return true; } Pytanie(Tr(trwa == null ? "Pakowanie jeszcze trwa. Zatrzymać je i zamknąć Orbita?" : "Kopiowanie jeszcze trwa. Zatrzymać je i zamknąć Orbita?"), Tr("Zatrzymaj i zamknij"), () => { zgodaZamkniecia = true; Close(); }); return false; }
     }
 }

@@ -58,7 +58,7 @@ namespace VelivoOrbit
             for (int i = 0; i < 2; i++) T(Ciekawostki.Nastepna(swiat), 15, FontWeights.Normal, Kolo.Napis, i == 0 ? 12 : 6);
             var dol = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = true }; var g1 = Okno.Przycisk(Tr(Okno.Planeta(swiat) ? "Więcej o planecie" : "Dowiedz się więcej"), 15, () => { Zamknij(); o.WiecejOSwiecie(swiat); }, true); g1.Height = 42; g1.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(g1, Dock.Left); dol.Children.Add(g1);
             if (zwykle != null) { var t = Kolo.T(zwykle, 12.5, FontWeights.Normal, Kolo.Szary); t.TextWrapping = TextWrapping.Wrap; t.TextAlignment = TextAlignment.Right; t.HorizontalAlignment = HorizontalAlignment.Right; t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(14, 0, 0, 0); dol.Children.Add(t); } sp.Children.Add(dol);
-            sp.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); var roz = sp.DesiredSize; var kap = Okno.Kapsula(roz); kap.Margin = new Thickness(Cien, 6, Cien, Cien + 4); kap.Children.Add(sp); double w = roz.Width + 2 * Cien, h = roz.Height + Cien + 10; bool maly = przy.ActualWidth < 70;
+            sp.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); var roz = sp.DesiredSize; var kap = Okno.Kapsula(roz, true); kap.Margin = new Thickness(Cien, 6, Cien, Cien + 4); kap.Children.Add(sp); double w = roz.Width + 2 * Cien, h = roz.Height + Cien + 10; bool maly = przy.ActualWidth < 70;
             var p = okno = new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, PlacementTarget = przy, Child = kap, Placement = przyMyszy ? PlacementMode.MousePoint : maly ? PlacementMode.Top : PlacementMode.Right, HorizontalOffset = przyMyszy ? 6 : maly ? -(w - przy.ActualWidth) / 2 : -Cien, VerticalOffset = przyMyszy ? 6 : maly ? 0 : (przy.ActualHeight - h) / 2 }; p.IsOpen = true;
             var zz = zdjecia = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) }; zz.Tick += Dziennik.Pewnie(() => { nr = (nr + 1) % Ile; Zdjecie(true); }); if (!o.RuchuNieMa) zz.Start();
             // chwila na przejście myszą z planety na dymek
@@ -79,7 +79,7 @@ namespace VelivoOrbit
         }
         void RysujSwiat(string swiat, string wybrana = null)
         {
-            const double W = 1230, H = 880; nakladka.Children.Clear(); var sw = Swiat.O[swiat]; var kap = Kapsula(new Size(W, H)); var c = new Canvas(); kap.Children.Add(c); void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
+            const double W = 1230, H = 880; nakladka.Children.Clear(); var sw = Swiat.O[swiat]; var kap = Kapsula(new Size(W, H), true); var c = new Canvas(); kap.Children.Add(c); void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
             TextBlock T(string x, double pt, bool gruby, Brush b, double w) => NapisOkna(x, pt, gruby, b, w);
             var ty = T(Tr(swiat), 38, true, Kolo.Mieta, 0); ty.Measure(new Size(900, 100)); Na(ty, 44, 22); var po = T(Tr(sw.Podtytul), 19, false, Kolo.Szary, 0); Na(po, 44 + ty.DesiredSize.Width + 22, 41);
             Na(ZamknijOkno(), W - 80, 28);

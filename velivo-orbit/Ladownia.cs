@@ -28,7 +28,7 @@ namespace VelivoOrbit
         void RysujLadownie(double W, double H)
         {
             naNagranie.Clear(); SluchajNagran(); widacNagran = wszystkichNagran = 0; srSrodka = 0; naSrodkuK = null; galaktykaMiesci = 0; panelL = null; zaznaczL = null; listaL = null; poczatek = null; if (ladBylo != w) SpisPlikow.Odswiez();
-            double k = Math.Max(0.7, Math.Min(1.2, Math.Min(W / 1800, H / 948))), bok = Math.Max(8, Math.Min(70 * k, (W - 1000) * 0.06 + 8)), kw = (W - 2 * bok) / k, kh = (H - 14) / k; var kap = Kapsula(new Size(kw, kh)); kap.LayoutTransform = new ScaleTransform(k, k); Canvas.SetLeft(kap, bok); Canvas.SetTop(kap, 4); pole.Children.Add(kap); var c = new Canvas(); kap.Children.Add(c);
+            double k = Math.Max(0.7, Math.Min(1.2, Math.Min(W / 1800, H / 948))), bok = Math.Max(8, Math.Min(70 * k, (W - 1000) * 0.06 + 8)), kw = (W - 2 * bok) / k, kh = (H - 14) / k; var kap = Kapsula(new Size(kw, kh), true); kap.LayoutTransform = new ScaleTransform(k, k); Canvas.SetLeft(kap, bok); Canvas.SetTop(kap, 4); pole.Children.Add(kap); var c = new Canvas(); kap.Children.Add(c);
             void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
             var zam = new Kolo(46, Kolo.TloProgram, Kolo.Linia); zam.Sama(PanelWindows.Obraz("M7,7 L17,17 M17,7 L7,17", 0xFFF4F2FF), Tr("Zamknij"), 24); zam.ToolTip = Listwa.Dymek(Tr("Wróć do Kosmosu")); zam.Click += (s, e) => DoSrodka(); Na(zam, kw - 38 - 46, 28); poczatek = zam;
             if (w.Sciezka != null || w.Id == Ulubione1) RysujFolder(Na, kw, kh); else if (LadSzuka) RysujZnalezione(Na, kw, kh); else RysujStart(Na, kw, kh);

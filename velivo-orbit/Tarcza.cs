@@ -100,7 +100,7 @@ namespace VelivoOrbit
         // ---------- lista ----------
         internal void OtworzTarcze()
         {
-            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; string stan = SkrotOslon(); poZamknieciu = () => { tarczaWidac = false; if (WidacSiec && stan != SkrotOslon()) Rysuj(null, false); }; RysujTarcze(true); void Odswiez() { if (ListaTarczyWidac) RysujTarcze(false); } CzytajOslony(() => { if (stan == SkrotOslon()) return; if (elipsaRusza) poElipsie = Odswiez; else Odswiez(); }); PierwszyRaz("tarcza", true);
+            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; string stan = SkrotOslon(); poZamknieciu = () => { tarczaWidac = false; if (stan != SkrotOslon()) PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; RysujTarcze(true); void Odswiez() { if (ListaTarczyWidac) RysujTarcze(false); } CzytajOslony(() => { if (stan == SkrotOslon()) return; if (elipsaRusza) poElipsie = Odswiez; else Odswiez(); }); PierwszyRaz("tarcza", true);
         }
         // odczyt albo zmiana kończy się w tle: odświeżamy tylko samą listę, nigdy pytanie ani wybór, które użytkownik zdążył na niej otworzyć
         UIElement listaTarczy; bool ListaTarczyWidac => tarczaWidac && listaTarczy != null && nakladka.Children.Contains(listaTarczy);
@@ -110,7 +110,7 @@ namespace VelivoOrbit
         void WlaczZapore() { ZamknijNakladke(); Strona("=control.exe /name Microsoft.WindowsFirewall"); }
         void RysujTarcze(bool wjazd)
         {
-            if (WElipsie) { RysujElipse(wjazd); return; } oknoElipsy = null;
+            if (WElipsie) { RysujElipse(); return; } oknoElipsy = null;
             const double W = 1120, H = 828, Sz = (W - 122) / 2; var wsz = SpisTarczy(); int za = oslony?.Count(x => x.Value.Poziom > 0) ?? 0; PanelSieci(W, H, Tr(za > 0 ? "Tarcza podniesiona" : "Tarcza opuszczona"), (oslony == null ? Tr("Sprawdzam Zaporę Windows…") : Tr("Programy za osłoną: ") + za) + ". " + Tr("Przy każdym programie kliknij jedną z trzech kul."), ObrazTarczy(za > 0 ? 1 : -1, Kolo.Rysunek("internet")), ZamknijNakladke, out var Na, SkalaOkna(H)); listaTarczy = nakladka.Children[0];
             if (wjazd && za > 0) { var im = nakladka.Children.OfType<Viewbox>().SelectMany(v => ((Grid)v.Child).Children.OfType<Canvas>()).SelectMany(c => c.Children.OfType<Image>()).First(); var sk = new ScaleTransform(0.6, 0.6, 48, 48); im.RenderTransform = sk; var an = new DoubleAnimation(0.6, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 } }; sk.BeginAnimation(ScaleTransform.ScaleXProperty, an); sk.BeginAnimation(ScaleTransform.ScaleYProperty, an); }
             Button Duzy(string t, string rys, Action a) { var b = LadB(t, rys, a, true, 50, 18); return b; } var d1 = Duzy(Tr("Dodaj program"), "o-dodaj", WybierzProgramy); var d2 = Duzy(Tr("Dodaj cały folder"), "folder:" + U.Foldery + ":+", WskazFolderTarczy); Na(d1, 52, 122, false); Na(d2, 52 + Szer(d1) + 14, 122, false); if (wjazd) d1.Loaded += (s, e) => d1.Focus();
@@ -182,13 +182,13 @@ namespace VelivoOrbit
         void DostepDoSieci(Chroniony x) { OknoTarczy(); JakaOslona(new List<Chroniony> { x }, true); }
         void JakaOslona(List<Chroniony> l, bool zPlanety = false)
         {
-            const double W = 1300, H = 800; int nr = ++oslonaNr; bool wjazd = zPlanety; Dzwiek.Graj("menu"); void Rys()
+            const double W = 1300, H = 800; int nr = ++oslonaNr; Dzwiek.Graj("menu"); void Rys()
             {
                 var x = l[0]; ImageSource znak = x.R != null ? x.R.Ikona ?? Kolo.Rysunek("programy") : Kolo.Rysunek("folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(NazwaFolderu(x.Folder), null)); if (l.Count > 1) znak = Kolo.Rysunek("programy"); int plikow = l.Sum(q => q.Pliki?.Count ?? 0); bool liczy = l.Any(q => q.Pliki == null);
                 var opis = l.Count > 1 ? string.Join(", ", l.Select(q => q.Nazwa)) : x.Nazwa; if (l.Any(q => q.Folder != null)) opis += ". " + (liczy ? Tr("Szukam programów w środku…") : Tr("Programy w środku i w podfolderach: ") + plikow); int teraz = l.All(q => q.Poziom == l[0].Poziom) ? l[0].Poziom : -1; void Wroc() { oslonaNr++; if (zPlanety) ZamknijNakladke(); else RysujTarcze(false); } void Wybor(int p) { if (zPlanety) ZamknijNakladke(); OsloniWszystko(l.Count == 1 ? x.Nazwa : Tr("Programy: ") + l.Count, l, p); if (!zPlanety) RysujTarcze(false); }
                 string dol = !liczy && plikow == 0 ? Tr("W tym folderze nie ma żadnego programu") : zPlanety ? Tr("Wszystkie osłony znajdziesz w Ustawienia, Internet i sieć, Tarcza") : Tr("Ten sam wybór otwiera się po kliknięciu programu na planecie: Dostęp do sieci");
                 var co = new[] { (1, "Osłona przed internetem", "Bez internetu. W domu działa dalej: drugi komputer, dysk sieciowy, telewizor."), (2, "Pełna osłona", "Bez internetu i bez sieci domowej. Program działa tylko na tym komputerze."), (0, "Bez osłony", "Ma internet i sieć domową, jak przed osłoną.") };
-                if (WElipsie) { OslonaWElipsie(wjazd, znak, opis, teraz, !liczy && plikow > 0, co, Wybor, dol, Wroc); wjazd = false; return; }
+                if (WElipsie) { OslonaWElipsie(znak, opis, teraz, !liczy && plikow > 0, co, Wybor, dol, Wroc); return; }
                 PanelSieci(W, H, Tr("Jaka osłona?"), opis, znak, Wroc, out var Na, SkalaOkna(H) * 0.87); double kol = (W - 104) / 3;
                 for (int i = 0; i < 3; i++)
                 {

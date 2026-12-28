@@ -22,6 +22,7 @@ namespace VelivoOrbit
             var g = new Model3DGroup(); g.Children.Add(new AmbientLight(Color.FromRgb(112, 112, 112))); g.Children.Add(swiatlo); g.Children.Add(new Model3DGroup { Children = { bryla }, Transform = new RotateTransform3D(kat) });
             var v = new Viewport3D { ClipToBounds = false, Camera = new PerspectiveCamera(new Point3D(0, 0, 8), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 2 * Math.Atan(1 / 8.0) * 180 / Math.PI) }; v.Children.Add(new ModelVisual3D { Content = g }); P(v);
             P(new Image { Source = KulaCentralna.Obraz("8o.png") }); if (podNapisy) P(new System.Windows.Shapes.Ellipse { Fill = Kolo.B(0x96100A22) });   // na planecie i w folderze w środku stoją napisy i przyciski, więc serce jest tam przygaszone
+            double gr = Math.Max(4, d * 0.024); gdzie.Children.Add(new Obwodka(q => new EllipseGeometry(c, d / 2 - gr * 0.4 + q, d / 2 - gr * 0.4 + q), gr, 0.625, 0.12));   // ta sama kosmiczna obwódka co przy oknach, tylko na kuli z obrazem (właściciel 2026-12-28)
         }
         static Vector3D Kierunek(double a) => new Vector3D(-0.55 * Math.Cos(a + 1.2), -0.45, -0.8);
         // obrot: część całego obrotu, 0,5 = twarzą do przodu; światło wędruje osobno

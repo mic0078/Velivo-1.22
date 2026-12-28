@@ -122,7 +122,7 @@ namespace VelivoOrbit
 
         void RysujDzien(int wstecz, bool pobierz)
         {
-            const double W = 1230, H = 890; int moj = ++dzienNr; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas(); kap.Children.Add(c); void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); } bool Moje() => moj == dzienNr && kap.IsLoaded && nakladka.Visibility == Visibility.Visible;
+            const double W = 1230, H = 890; int moj = ++dzienNr; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H), true); var c = new Canvas(); kap.Children.Add(c); void Na(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); } bool Moje() => moj == dzienNr && kap.IsLoaded && nakladka.Visibility == Visibility.Visible;
             var dzien = DateTime.Today.AddDays(-wstecz); var w = DzienKosmosu.Na(dzien); var ty = NapisOkna(Tr("Zdjęcie dnia"), 38, true, Kolo.Mieta, 0); ty.Measure(new Size(900, 100)); Na(ty, 44, 22); Na(NapisOkna(DzienKosmosu.Kiedy(dzien, true), 19, false, Kolo.Szary, 0), 44 + ty.DesiredSize.Width + 22, 41); var zam = ZamknijOkno(); Na(zam, W - 80, 28);
             void Pobieraj(Action<bool> potem) => DzienKosmosu.Pobierz(DzienKosmosu.Dni, ok => Dispatcher.BeginInvoke(new Action(() => { if (Moje()) potem(ok); })));
             if (w == null)
@@ -168,7 +168,7 @@ namespace VelivoOrbit
             Button zo = null; guzik.Click += (s, e) => { U.Nowosci = !U.Nowosci; Zapisz(); Stan(true); dolny.Buduj(); zo.IsEnabled = U.Nowosci; }; Stan(false); sp.Children.Add(guzik);
             T(Tr("Orbit pobiera jedno zdjęcie i kilka zdań dziennie. Niczego o Tobie nie wysyła."), 17, false, Kolo.Napis, 20); T(Tr("Bez internetu albo po wyłączeniu zostaje to, co już jest: zdjęcia, liczby i ciekawostki wbudowane w program."), 17, false, Kolo.Napis, 12); T(Tr("Ostatnie 30 zdjęć zostaje na dysku, starsze usuwają się same."), 17, false, Kolo.Napis, 12);
             zo = Przycisk(Tr("Pokaż zdjęcie dnia"), 16, () => { Dzwiek.Graj("wiecej", 4); RysujDzien(0, true); }, true); zo.Height = 46; zo.HorizontalAlignment = HorizontalAlignment.Left; zo.Margin = new Thickness(0, 20, 0, 0); zo.IsEnabled = U.Nowosci; sp.Children.Add(zo);
-            sp.Measure(new Size(W, double.PositiveInfinity)); double h = sp.DesiredSize.Height + 60; var kap = Kapsula(new Size(W, h)); sp.HorizontalAlignment = HorizontalAlignment.Center; sp.VerticalAlignment = VerticalAlignment.Center; kap.Children.Add(sp); NaSrodek(kap, W, h); guzik.Focus();
+            sp.Measure(new Size(W, double.PositiveInfinity)); double h = sp.DesiredSize.Height + 60; var kap = Kapsula(new Size(W, h), true); sp.HorizontalAlignment = HorizontalAlignment.Center; sp.VerticalAlignment = VerticalAlignment.Center; kap.Children.Add(sp); NaSrodek(kap, W, h); guzik.Focus();
         }
     }
 }

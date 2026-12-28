@@ -85,11 +85,11 @@ namespace VelivoOrbit
         internal const double WpisD = 62, WpisW = 100, WpisH = 100, NadSterami = 8; const double NazwaW = 142;
         static int Kolumny(int ile, double miejsce) { int naj = Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)); return Math.Min(ile, Math.Min(naj, Math.Max(6, (int)Math.Ceiling(Math.Sqrt(ile * 2.5))))); }
         internal static Size RozmiarGrupy(int ile, double miejsce, double wysW = WpisH) { int k = Kolumny(ile, miejsce); return new Size(NazwaW + k * WpisW + 44, Math.Ceiling(ile / (double)k) * wysW + 18); }
-        internal static Grid Kapsula(Size s)
+        internal static bool SrebrneRamki; internal static Grid Kapsula(Size s, bool okno = false)
         {
             double r = Math.Min(s.Height / 2, 56); var g = new Grid { Width = s.Width, Height = s.Height }; Border B(double bok, double gora, double dol, string p, double k) { var b = new Border { CornerRadius = new CornerRadius(r + bok), Margin = new Thickness(-bok, gora, -bok, -dol), Opacity = k, IsHitTestVisible = false }; b.SetResourceReference(Border.BackgroundProperty, p); g.Children.Add(b); return b; }
             B(4, 3, 9, "PigulkaCien", 0.1); B(2, 2, 6, "PigulkaCien", 0.2); B(1, 1, 3, "PigulkaCien", 0.34); B(0, 0, 0, "TloDymka", 1).IsHitTestVisible = true;
-            g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
+            if (okno && SrebrneRamki) SrebrnaRamka(g, r); else g.Children.Add(new Border { CornerRadius = new CornerRadius(r), BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1), IsHitTestVisible = false }); return g;
         }
         // x, y = lewy górny róg kapsuły na płótnie; skad = środek grupy, z której wypływają programy
         internal void RysujGrupe(Canvas pl, double x0, double y0, Size s, double miejsce, Point skad, string m, List<WpisSterow> l, Action zamknij, Action<Action> wKosmosie, (string nazwa, (string t, Action a)[] guziki)? inna = null, Action<Kolo, WpisSterow> klik = null, int kolumn = 0, Action<Canvas, Kolo, WpisSterow, Point> ozdob = null, double wysW = WpisH, Action uklad = null, bool wlot = true)

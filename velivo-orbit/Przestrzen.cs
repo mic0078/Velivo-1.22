@@ -303,9 +303,9 @@ namespace VelivoOrbit
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; pion = czekaPion; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
             if (oba != null)
             {
-                int s = Strona(h); if (s < 0) KoniecOba(); else { UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = ZPara(h, s); Teraz = h; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); NadKregi(h); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
+                int s = Strona(h); if (s < 0) KoniecOba(); else { UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = ZPara(h, s); Teraz = h; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
             }
-            var przed = Teraz; Teraz = h; if (przed == IntPtr.Zero) film = IntPtr.Zero; else if (przed != h) { if (stare.ContainsKey(przed) && (przed == zNiego || PelnyEkranFilm(przed))) film = przed; else if (!Wlasna(przed)) film = IntPtr.Zero; } if (przed == IntPtr.Zero) tlo = IntPtr.Zero; else if (przed != h && TloDobre(przed)) tlo = przed; if (!Postaw(h)) { if (Duze(h)) Obok(h); else if (Oporne(h)) { KosmosPod(h); Zmiana?.Invoke(); } else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); SetWindowPos(d, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
+            var przed = Teraz; Teraz = h; if (przed == IntPtr.Zero) film = IntPtr.Zero; else if (przed != h) { if (stare.ContainsKey(przed) && (przed == zNiego || PelnyEkranFilm(przed))) film = przed; else if (!Wlasna(przed)) film = IntPtr.Zero; } if (przed == IntPtr.Zero) tlo = IntPtr.Zero; else if (przed != h && TloDobre(przed)) tlo = przed; if (!Postaw(h)) { if (Duze(h)) Obok(h); else if (Oporne(h)) { KosmosPod(h); Zmiana?.Invoke(); } else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); Razem(h, new List<IntPtr> { d }); } }
             NadKregi(h); KosmosPod(h); Zmiana?.Invoke();
         }
 
@@ -341,7 +341,9 @@ namespace VelivoOrbit
         {
             if (oba == null || Teraz == IntPtr.Zero || IsWindowVisible(Teraz)) return false; int s = oba[1].Contains(Teraz) ? 1 : 0; UzupelnijOba(); var n = oba[s].Concat(oba[1 - s]).FirstOrDefault(); if (n == IntPtr.Zero) return false; potem.Stop(); Win.WezKlawiature(n); Pokaz(n); return Teraz == n;
         }
-        void UstawOba(IntPtr naGorze) { foreach (var h in oba[0].Concat(oba[1]).ToList()) { if (!Postaw(h)) continue; if (h != naGorze) SetWindowPos(h, naGorze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } }
+        void UstawOba(IntPtr naGorze) { var l = oba[0].Concat(oba[1]).Where(h => h != naGorze).ToList(); Postaw(naGorze); Razem(naGorze, l.Where(Postaw).ToList()); }
+        // okna, które widać razem. Gdy choć jedno leży pod kręgami, wychodzą wszystkie: ustawione tylko „tuż pod” tamtym zostawało za Kosmosem (próba dwo 2026-12-28)
+        void Razem(IntPtr naGorze, List<IntPtr> inne) { bool spod = Nad(nasze, naGorze) || inne.Any(h => Nad(nasze, h)); foreach (var h in inne) SetWindowPos(h, spod ? IntPtr.Zero : naGorze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); if (spod) SetWindowPos(naGorze, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         internal IReadOnlyList<IntPtr> NaPulpicieStrony(int s) => naStronie[s]; internal IReadOnlyList<IntPtr> WidoczneStrony(int s) => oba[s]; bool Rzad(int s) => naStronie[s].Count > oba[s].Count && oba[s].Count > 0;
         // cała połowa razem z nazwą pulpitu i rzędem okien
         internal Prostokat Polowa(int s) { int P(double x) => (int)Math.Round(x * skala); var e = Ekran(); e.B -= listwa + P(6); e.T += P(8); int c = e.L + e.W / 2; if (s == 0) { e.L += P(8); e.R = c - P(4); } else { e.L = c + P(4); e.R -= P(8); } return e; }

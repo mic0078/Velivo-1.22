@@ -103,7 +103,7 @@ namespace VelivoOrbit
         }
         void RysujRuch()
         {
-            const double W = 1260, H = 822, Kw = 578, Rh = 54; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double x, double y, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
+            const double W = 1260, H = 822, Kw = 578, Rh = 54; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H), true); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double x, double y, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
             var l = WszystkoRuchome(); var ruszaja = l.Where(x => x.Brak == null && Rusza(x.Id)).ToList(); int rusza = ruszaja.Count;
             Na(NapisOkna(Tr("Ruch i animacje"), 34, true, Kolo.Mieta, 0), 42, 22); Na(NapisOkna(rusza == 0 ? Tr("Wszystko stoi") : rusza == l.Count(x => x.Brak == null) ? Tr("Wszystko się rusza") : rusza > 6 ? Tr("Stoi: ") + string.Join(", ", l.Where(x => x.Brak == null && !Rusza(x.Id)).Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())) : Tr("Rusza się: ") + string.Join(", ", ruszaja.Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())), 16, false, Kolo.Szary, 0).Jeden(W - 84), 42, 72); var zam = ZamknijOkno(); Na(zam, 36, 26, true);
             int prof = ProfilRuchu(); for (int i = 0; i < Profile.Length; i++)

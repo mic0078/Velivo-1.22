@@ -22,7 +22,7 @@ namespace VelivoOrbit
             ["reka"] = ("Pod ręką", "Najczęstsze rzeczy w jednym miejscu: głośność, internet, jasność. Kliknij kulę, a zmiana działa od razu.", "u-panel"),
             ["ustawienia"] = ("Ustawienia", "Wybierz temat, a zobaczysz, co można zmienić. Niczego nie zepsujesz: po zmianie Orbit mówi u góry, co się zmieniło.", "u-panel"),
             ["dzwieki"] = ("Dźwięki", "Kliknij dźwięk, żeby go usłyszeć i zmienić. Muzykę w tle też wybierasz tutaj.", "u-dzwieki"),
-            ["otwarte"] = ("Otwarte programy", "To, co teraz działa. Kliknij okno, żeby do niego wrócić. Krzyżyk zamyka program.", "programy"),
+            ["otwarte"] = ("Otwarte programy", "To, co teraz działa. Kliknij okno, żeby do niego wrócić. Krzyżyk zamyka program. Na środku zrobisz drugi pulpit i ustawisz dwa obok siebie.", "programy"),
             ["wtle"] = ("Daleka galaktyka", "Te programy działają schowane, bez okna. Kliknij któryś, żeby go otworzyć albo wyłączyć.", "programy"),
             ["kosz"] = ("Czarna dziura", "Jest tu to, co zostało usunięte. Kliknij rzecz, żeby ją przywrócić. Po opróżnieniu nie da się już nic odzyskać.", "u-usuniete"),
             ["biblioteki"] = ("Moje biblioteki", "Zbierz tu filmy i muzykę z różnych folderów. Pliki zostają na swoich miejscach, biblioteka to tylko spis.", "u-dzwieki"),

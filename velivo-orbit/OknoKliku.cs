@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -20,10 +21,10 @@ namespace VelivoOrbit
         int seriaNr;
         // tak brzmi szybkie klikanie: dwa lewe, przerwa, prawy, lewy
         void SeriaKliku(int i) { int nr = ++seriaNr; foreach (var (ms, prawy) in new[] { (1, false), (220, false), (430, false), (900, true), (1450, false) }) Potem(ms, () => { if (nr == seriaNr && nakladka.Visibility == Visibility.Visible) Dzwiek.Klik(prawy, i, true, true); }); }
-        void OtworzKlik() { Dzwiek.Graj("menu"); Nakladka(); poZamknieciu = () => { seriaNr++; if (w.T == Typ.Dzwieki) Rysuj(null, false); }; RysujKlik(); PierwszyRaz("klik", true); }
+        void OtworzKlik() { Dzwiek.Graj("menu"); Nakladka(); poZamknieciu = () => { seriaNr++; PoPowrocie(() => { if (w.T == Typ.Dzwieki) Rysuj(null, false); }); }; RysujKlik(); PierwszyRaz("klik", true); }
         void RysujKlik()
         {
-            const double W = 1240, H = 860, Kw = 280, Kh = 316, D = 134; PanelSieci(W, H, Tr("Dźwięk kliknięcia"), Tr("Kliknij kulę lewym albo prawym przyciskiem myszy, żeby posłuchać. Zmieni się dopiero, gdy go ustawisz."), Kolo.Rysunek("p-mysz"), ZamknijNakladke, out var Na, Ekran.ActualHeight > 900 ? 0.92 : 1);
+            const double W = 1240, H = 860, Kw = 280, Kh = 316, D = 134; const string Opis = "Kliknij kulę lewym albo prawym przyciskiem myszy, żeby posłuchać. Zmieni się dopiero, gdy go ustawisz."; OknoElipsy we = null; Action<FrameworkElement, double, double, bool> Na; if (WElipsie) { we = new OknoElipsy(this); we.Tytul(Tr("Dźwięk kliknięcia"), Tr(Opis), Kolo.Rysunek("p-mysz")); Na = we.Plaskie(W, 132, 608, -0.635, 0.68); } else PanelSieci(W, H, Tr("Dźwięk kliknięcia"), Tr(Opis), Kolo.Rysunek("p-mysz"), ZamknijNakladke, out Na, Ekran.ActualHeight > 900 ? 0.92 : 1);
             Button Ust(bool prawy, int i)
             {
                 bool tu = i == (Dzwiek.Wlasny(PlikKliku(prawy)) ? -1 : prawy ? U.KlikPrawy : U.KlikLewy); var b = LadB(Tr(tu ? prawy ? "Prawy" : "Lewy" : prawy ? "Na prawy" : "Na lewy"), tu ? PtaszekL : null, () => UstawKlik(prawy, i), tu, 38, 14.5); b.Padding = new Thickness(13, 0, 13, 2); if (tu) b.BorderThickness = new Thickness(2.5); b.ToolTip = Listwa.Dymek(Tr(prawy ? "Ustaw ten dźwięk na prawy przycisk myszy" : "Ustaw ten dźwięk na lewy przycisk myszy")); AutomationProperties.SetName(b, Tr(Dzwiek.Kliki[i]) + ", " + Tr(prawy ? "Na prawy" : "Na lewy") + (tu ? ", " + Tr("wybrany") : "")); return b;
@@ -35,11 +36,12 @@ namespace VelivoOrbit
                 N(new Przewijany(Lad(Tr(_opisyKlikow[n]), 15, false, Kolo.Szary), Kw - 20), D + 8); var rz = new StackPanel { Orientation = Orientation.Horizontal }; rz.Children.Add(Ust(false, i)); var pr = Ust(true, i); pr.Margin = new Thickness(8, 0, 0, 0); rz.Children.Add(pr); N(rz, D + 40); var se = Przycisk(Tr("Posłuchaj serii"), 14, () => SeriaKliku(i), false); se.Height = 34; se.Padding = new Thickness(13, 0, 13, 2); AutomationProperties.SetName(se, Tr("Posłuchaj serii") + ": " + Tr(Dzwiek.Kliki[n])); N(se, D + 86);
             }
             // cisza i własny plik na dole, osobno dla każdego przycisku myszy
-            double dx = 48; foreach (var prawy in new[] { false, true })
+            var dolE = new List<(string t, string rys, bool on, Action a, bool guzik, string opis)>(); double dx = 48; foreach (var prawy in new[] { false, true })
             {
-                bool cisza = !Dzwiek.Wlasny(PlikKliku(prawy)) && (prawy ? U.KlikPrawy : U.KlikLewy) == 0, swoj = Dzwiek.Wlasny(PlikKliku(prawy)); var t = Lad(Tr(prawy ? "Prawy:" : "Lewy:"), 16, true); Na(t, dx, H - 71, false); dx += Szer(t) + 10;
-                foreach (var (nazwa, on, a) in new (string, bool, Action)[] { ("Bez dźwięku", cisza, () => UstawKlik(prawy, 0)), ("Wgraj swój", swoj, () => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Skąd wziąć dźwięk?"), Wybor = r => WgrajDzwiek(PlikKliku(prawy), Tr("Dźwięk kliknięcia"), r) }, null)) }) { var b = LadB(Tr(nazwa), on ? PtaszekL : null, a, on, 44, 15); if (on) b.BorderThickness = new Thickness(2.5); AutomationProperties.SetName(b, Tr(prawy ? "Prawy:" : "Lewy:") + " " + Tr(nazwa)); Na(b, dx, H - 80, false); dx += Szer(b) + 8; } dx += 22;
+                bool cisza = !Dzwiek.Wlasny(PlikKliku(prawy)) && (prawy ? U.KlikPrawy : U.KlikLewy) == 0, swoj = Dzwiek.Wlasny(PlikKliku(prawy)); if (we != null) dolE.Add((Tr(prawy ? "Prawy:" : "Lewy:"), null, false, null, false, null)); var t = Lad(Tr(prawy ? "Prawy:" : "Lewy:"), 16, true); if (we == null) Na(t, dx, H - 71, false); dx += Szer(t) + 10;
+                foreach (var (nazwa, on, a) in new (string, bool, Action)[] { ("Bez dźwięku", cisza, () => UstawKlik(prawy, 0)), ("Wgraj swój", swoj, () => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Skąd wziąć dźwięk?"), Wybor = r => WgrajDzwiek(PlikKliku(prawy), Tr("Dźwięk kliknięcia"), r) }, null)) }) { if (we != null) { dolE.Add((Tr(nazwa), on ? PtaszekL : null, on, a, true, Tr(prawy ? "Prawy:" : "Lewy:") + " " + Tr(nazwa))); continue; } var b = LadB(Tr(nazwa), on ? PtaszekL : null, a, on, 44, 15); if (on) b.BorderThickness = new Thickness(2.5); AutomationProperties.SetName(b, Tr(prawy ? "Prawy:" : "Lewy:") + " " + Tr(nazwa)); Na(b, dx, H - 80, false); dx += Szer(b) + 8; } dx += 22;
             }
+            if (we == null) return; double Dl((string t, string rys, bool on, Action a, bool guzik, string opis) q) => q.guzik ? we.Szer(q.t, q.rys != null) + we.Odstep : NapisLuku.Szer(q.t, we.F(17), true) + 28 * we.S; double x0 = -dolE.Sum(Dl) / 2; foreach (var q in dolE) { double dl = Dl(q); if (q.guzik) AutomationProperties.SetName(we.Rzad(0.745, x0, (q.t, q.rys, q.on, 0, q.a))[0], q.opis); else we.Napis(q.t, 0.745, x0 + 16 * we.S, -1, 17, true, Kolo.Napis); x0 += dl; } we.Rzad(0.88, -we.Szer(Tr("Wróć")) / 2, (Tr("Wróć"), null, true, 0, ZamknijNakladke));
         }
         void UstawKlik(bool prawy, int i)
         {

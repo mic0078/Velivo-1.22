@@ -53,9 +53,13 @@ namespace VelivoOrbit
         bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
         internal void Schowaj() { podTym = IntPtr.Zero; if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
 
+        // strzałki mówią, dokąd prowadzą; gdy nie ma dokąd, są przygaszone
+        readonly List<(Kolo wroc, Kolo dalej)> strzalki = new List<(Kolo, Kolo)>();
+        internal void Kroki() { foreach (var (ws, da) in strzalki) foreach (var (k, kr) in new[] { (ws, -1), (da, 1) }) { k.ToolTip = Listwa.Dymek(o.OpisKroku(kr)); ((UIElement)k.Content).Opacity = o.CelKroku(kr) == null ? 0.4 : 1; } }
+
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {
-            c.Children.Clear(); wybor = null; skalaO = s; Action otwarte = null; double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
+            c.Children.Clear(); strzalki.Clear(); wybor = null; skalaO = s; Action otwarte = null; double W = pole.W / s, H = pole.H / s; Geometry g = zewn ? new RectangleGeometry(new Rect(0, 0, W, H), rog + 10, rog + 10) : new RectangleGeometry(new Rect(0, 0, W, H));
             Rect R(Otwor x) => new Rect((x.P.L - pole.L) / s, (x.P.T - pole.T) / s, x.P.W / s, x.P.H / s);
             // program w swojej wielkości dostaje kadłub dookoła, a dalej jest tło (albo nic, gdy widać planety)
             var kadluby = otwory.Where(x => x.Wlasne).Select(x => { var r = R(x); return (Geometry)new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54), rog, rog), new RectangleGeometry(r, x.Rog, x.Rog)); }).ToList(); bool samKadlub = kadluby.Count > 0 && W < otwory[0].P.W / s + 40;
@@ -99,11 +103,13 @@ namespace VelivoOrbit
                 double px = r.Right, py = r.Y + 10; var ro = G(Tr("Iluminator w rogu"), ek, () => WyborRogu(uch, px, py)); ro.ToolTip = Listwa.Dymek(Tr("Iluminator w rogu") + "\n" + Tr("Małe okno w rogu Kosmosu")); Prawy(ro);
                 if (o.PulpityNaWierzchu && !P.WParze(uch) && r.Width >= 620) Prawy(PrzyciskPulpitu(uch, Z));
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
-                var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl); Napis1();
+                var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl);
+                // przed błyskawicą te same strzałki co w Sterach (właściciel 2026-12-28); na węższym oknie miejsce należy do tytułu
+                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); } Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
                 bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }
-            if (otwarte != null) otwarte(); else if (szybkie != null) { szybkie = null; szybkieNr++; szybkieZ.Stop(); okno?.Hide(); }
+            Kroki(); if (otwarte != null) otwarte(); else if (szybkie != null) { szybkie = null; szybkieNr++; szybkieZ.Stop(); okno?.Hide(); }
         }
         // ---------- dwa pulpity obok siebie ----------
         bool Obie => druga == null && P?.Oba == true;
@@ -164,14 +170,24 @@ namespace VelivoOrbit
         void ZamknijOkienko() { okienkoZ?.Stop(); glos = null; glosH = ulubH = aparatH = zwykleH = pulpitH = IntPtr.Zero; if (okienko == null) return; okienko.IsOpen = false; okienko.Child = null; okienko = null; }
         Kolo PrzyciskGlosu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
         {
-            var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), ZnakGlosu, 0.62, () => { if (glosH == h) { ZamknijOkienko(); return; } var kk = k; Glos(prog, v => { if (v < 0) o.Powiedz(Tr("Ten program teraz nic nie gra")); else PokazGlos(h, prog, kk, v); }); });
-            void Stan(bool ma) { k.Opacity = ma ? 1 : 0.45; k.ToolTip = Listwa.Dymek(Tr("Głośność tego programu") + "\n" + Tr(ma ? "Kliknij albo kręć kółkiem myszy" : "Ten program teraz nic nie gra")); } Stan(gra.Contains(prog)); Glos(prog, v => Stan(v >= 0)); k.MouseEnter += (s, e) => Glos(prog, v => Stan(v >= 0));
-            k.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (glosH == h && glos != null) { glos.Ustaw(glos.Wartosc + o1, true); return; } Glos(prog, v => { if (v < 0) { o.Powiedz(Tr("Ten program teraz nic nie gra")); return; } int n = Math.Max(0, Math.Min(100, v + o1)); if (glosH != h) PokazGlos(h, prog, k, v); glos?.Ustaw(n, true); }); }; return k;
+            // klik wycisza i przywraca, a pokrętło otwiera się po najechaniu, jak błyskawica (właściciel 2026-12-28); klik też je pokazuje, więc dotykiem i padem jest tak samo
+            var prog = Win.Program(h); Kolo k = null; k = Z(Tr("Głośność tego programu"), ZnakGlosu, 0.62, () => Glos(prog, (v, c1) => { if (v < 0) { o.Powiedz(Tr("Ten program teraz nic nie gra")); return; } Wycisz(h, prog, k, !c1); if (glosH != h) PokazGlos(h, prog, k, v, !c1); }));
+            void Stan(bool ma, bool c1) { k.Opacity = ma ? 1 : 0.45; Znak(k, ma && c1); k.ToolTip = Listwa.Dymek(Tr("Głośność tego programu") + "\n" + (ma ? OpisGlosu(c1) : Tr("Ten program teraz nic nie gra"))); } Stan(gra.Contains(prog), cicho.Contains(prog)); Glos(prog, (v, c1) => Stan(v >= 0, c1));
+            k.MouseEnter += (s, e) => Glos(prog, (v, c1) => Stan(v >= 0, c1)); PoNajechaniu(k, () => glosH != h, () => Glos(prog, (v, c1) => { if (v >= 0 && glosH != h && k.IsMouseOver) PokazGlos(h, prog, k, v, c1); }));
+            k.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (glosH == h && glos != null) { glos.Ustaw(glos.Wartosc + o1, true); return; } Glos(prog, (v, c1) => { if (v < 0) { o.Powiedz(Tr("Ten program teraz nic nie gra")); return; } int n = Math.Max(0, Math.Min(100, v + o1)); if (glosH != h) PokazGlos(h, prog, k, v, c1); glos?.Ustaw(n, true); }); }; return k;
         }
-        void Glos(string prog, Action<int> wynik) => Sterowanie.Zadanie("glos:" + prog + wynik.GetHashCode(), () => { int v = -1; try { v = GlosProgramu.Glosnosc(prog); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { } Dispatcher.BeginInvoke(new Action(() => { if (v >= 0) gra.Add(prog); else gra.Remove(prog); wynik(v); })); });   // bez karty dźwiękowej Windows nie ma czego podać
-        void PokazGlos(IntPtr h, string prog, Kolo k, int v)
+        static readonly HashSet<string> cicho = new HashSet<string>(StringComparer.OrdinalIgnoreCase); internal const string ZnakCiszy = "M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15.5,9.5 L20.5,14.5 M20.5,9.5 L15.5,14.5"; internal const uint BarwaCiszy = 0xFFFF8F6B;
+        internal static string OpisGlosu(bool c1) => Tr(c1 ? "Kliknij, żeby przywrócić dźwięk" : "Kliknij, żeby wyciszyć") + "\n" + Tr("Kółko myszy: głośniej, ciszej"); internal static void Znak(Kolo k, bool c1) => k.Obraz(c1 ? PanelWindows.Obraz(ZnakCiszy, BarwaCiszy) : PanelWindows.Obraz(ZnakGlosu, 0xFF5FE3C0));
+        // samo przejechanie myszą po przyciskach nic nie otwiera
+        internal static void PoNajechaniu(Kolo k, Func<bool> wolno, Action a) { var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); if (k.IsMouseOver && wolno()) a(); }); k.MouseEnter += (s, e) => { z.Stop(); z.Start(); }; k.MouseLeave += (s, e) => z.Stop(); k.Unloaded += (s, e) => z.Stop(); }
+        void Wycisz(IntPtr h, string prog, Kolo k, bool tak)
         {
-            ZamknijOkienko(); if (!IsVisible || !c.Children.Contains(k)) return; glosH = h; var g = glos = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz("M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15,9.5 Q17,12 15,14.5", 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null); g.Zmiana += (x, koniec) => Sterowanie.Zadanie("glosP:" + prog, () => GlosProgramu.Ustaw(prog, x));
+            if (tak) cicho.Add(prog); else cicho.Remove(prog); Znak(k, tak); k.ToolTip = Listwa.Dymek(Tr("Głośność tego programu") + "\n" + OpisGlosu(tak)); if (glosH == h && glos != null) glos.Cicho = tak; Sterowanie.Zadanie("cisza:" + prog, () => { if (!GlosProgramu.Wycisz(prog, tak)) Glos(prog, (v, c1) => { Znak(k, v >= 0 && c1); if (glosH == h && glos != null) glos.Cicho = c1; }); });
+        }
+        void Glos(string prog, Action<int, bool> wynik) => Sterowanie.Zadanie("glos:" + prog + wynik.GetHashCode(), () => { int v = -1; bool c1 = false; try { v = GlosProgramu.Glosnosc(prog); c1 = GlosProgramu.Wyciszony(prog); } catch (Exception ex) when (ex is COMException || ex is InvalidCastException) { } Dispatcher.BeginInvoke(new Action(() => { if (v >= 0) gra.Add(prog); else gra.Remove(prog); if (c1) cicho.Add(prog); else cicho.Remove(prog); wynik(v, c1); })); });   // bez karty dźwiękowej Windows nie ma czego podać
+        void PokazGlos(IntPtr h, string prog, Kolo k, int v, bool c1)
+        {
+            ZamknijOkienko(); if (!IsVisible || !c.Children.Contains(k)) return; glosH = h; var g = glos = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz("M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15,9.5 Q17,12 15,14.5", 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null); g.Zmiana += (x, koniec) => Sterowanie.Zadanie("glosP:" + prog, () => GlosProgramu.Ustaw(prog, x)); g.Zmiana += (x, koniec) => { if (x > 0 && cicho.Remove(prog)) Znak(k, false); }; g.Cicho = c1; g.Glosniczek(() => Wycisz(h, prog, k, !g.Cicho)); if (k.ToolTip is ToolTip d) d.IsOpen = false;
             Okienko(g, poleL / skalaO + Srodek(k).X - g.Width / 2, k, () => g.Kreci);
         }
         // pod przyciskiem, chowa się samo chwilę po zjechaniu myszą

@@ -21,7 +21,7 @@ namespace VelivoOrbit
             var k = new Ellipse { Width = d, Height = d, Fill = Kolo.Kula(), Stroke = Kolo.Linia, StrokeThickness = 1 }; SetLeft(k, m - d / 2); SetTop(k, m - d / 2); Children.Add(k);
             tor = new Path { Data = Luk(m, Od, Do), Stroke = Kolo.Tor, StrokeThickness = g, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false }; Children.Add(tor);
             var sp = new StackPanel { Width = d * 0.8 }; var gr = new Grid { Width = d, Height = d }; sp.VerticalAlignment = VerticalAlignment.Center; gr.Children.Add(sp); SetLeft(gr, m - d / 2); SetTop(gr, m - d / 2);
-            sp.Children.Add(new Image { Source = znak, Width = d * 0.15, Height = d * 0.15 }); liczba = Kolo.T("", d * 0.19); System.Windows.Automation.AutomationProperties.SetName(this, nazwa);
+            sp.Children.Add(obraz = new Image { Source = znak, Width = d * 0.15, Height = d * 0.15 }); this.znak = znak; liczba = Kolo.T("", d * 0.19); System.Windows.Automation.AutomationProperties.SetName(this, nazwa);
             if (dziala) sp.Children.Add(liczba); sp.Children.Add(Kolo.T(nazwa, Math.Max(13, d * 0.06)));
             if (!dziala) { var c = Kolo.T(czemuNie, Math.Max(12, d * 0.05), FontWeights.Normal, Kolo.Szary); c.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(c); Children.Add(gr); return; }
             var pp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, d * 0.03, 0, 0) };
@@ -33,6 +33,9 @@ namespace VelivoOrbit
             MouseWheel += (s, e) => { e.Handled = true; Ustaw(v + (e.Delta > 0 ? 1 : -1) * Math.Max(1, skok / 2), true); }; KeyDown += (s, e) => { int z = e.Key == Key.Right || e.Key == Key.Up ? 1 : e.Key == Key.Left || e.Key == Key.Down ? -1 : 0; if (z == 0) return; e.Handled = true; Ustaw(v + z * skok, true); };
             GotKeyboardFocus += (s, e) => galka.Stroke = Kolo.Mieta; LostKeyboardFocus += (s, e) => galka.Stroke = kolor;
         }
+        // głośniczek w środku wycisza i przywraca (właściciel 2026-12-28); ruszenie pokrętłem też przywraca dźwięk
+        readonly Image obraz; readonly ImageSource znak; bool cisza; internal bool Cicho { get => cisza; set { if (cisza == value || luk == null) return; cisza = value; obraz.Source = value ? PanelWindows.Obraz(Oprawa.ZnakCiszy, Oprawa.BarwaCiszy) : znak; luk.Opacity = galka.Opacity = value ? 0.35 : 1; Pokaz(); } }
+        internal void Glosniczek(Action a) { obraz.Cursor = Cursors.Hand; obraz.MouseLeftButtonDown += (s, e) => e.Handled = true; obraz.MouseLeftButtonUp += (s, e) => { e.Handled = true; a(); }; }
         internal int Wartosc => v; internal bool Kreci => kreci;
         double Odleglosc(Point p) => (p - new Point(Width / 2, Height / 2)).Length;
         void Krec(Point p)
@@ -42,10 +45,10 @@ namespace VelivoOrbit
             ruszone = true; Ustaw(n, false);
         }
         bool ruszone;
-        internal void Ustaw(int n, bool koniec) { n = Math.Max(0, Math.Min(krokow, n)); if (n == v) return; v = n; Pokaz(); Zmiana?.Invoke(v, koniec); }
+        internal void Ustaw(int n, bool koniec) { n = Math.Max(0, Math.Min(krokow, n)); if (n == v && !(cisza && koniec)) return; v = n; if (n > 0) Cicho = false; Pokaz(); Zmiana?.Invoke(v, koniec); }
         void Pokaz()
         {
-            double m = Width / 2, a = Od + (Do - Od) * v / krokow, z = (a - 90) * Math.PI / 180; liczba.Text = opis(v); liczba.FontSize = liczba.Text.Length > 4 ? d * 0.11 : d * 0.19; luk.Data = v == 0 ? null : Luk(m, Od, a); SetLeft(galka, m + r * Math.Cos(z) - galka.Width / 2); SetTop(galka, m + r * Math.Sin(z) - galka.Height / 2);
+            double m = Width / 2, a = Od + (Do - Od) * v / krokow, z = (a - 90) * Math.PI / 180; liczba.Text = cisza ? Tr("Cisza") : opis(v); liczba.FontSize = liczba.Text.Length > 4 ? d * 0.11 : d * 0.19; luk.Data = v == 0 ? null : Luk(m, Od, a); SetLeft(galka, m + r * Math.Cos(z) - galka.Width / 2); SetTop(galka, m + r * Math.Sin(z) - galka.Height / 2);
         }
         Geometry Luk(double m, double a, double b) { Point P(double u) { double z = (u - 90) * Math.PI / 180; return new Point(m + r * Math.Cos(z), m + r * Math.Sin(z)); } var f = new PathFigure { StartPoint = P(a) }; f.Segments.Add(new ArcSegment(P(b), new Size(r, r), 0, b - a > 180, SweepDirection.Clockwise, true)); var g2 = new PathGeometry(new[] { f }); g2.Freeze(); return g2; }
     }

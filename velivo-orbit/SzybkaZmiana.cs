@@ -171,7 +171,13 @@ namespace VelivoOrbit
         void IkonaSzybkiego(string id, ImageSource jest, Kolo k) { if (jest == null && id.StartsWith("r:", StringComparison.Ordinal)) DajIkone(Wszystko.First(q => q.Id == id.Substring(2)), i => k.Obraz(i)); }
 
         // ⚡ ten sam rząd w oprawie programu (właściciel 2026-12-25). Czynność robi się od razu, bez wychodzenia z programu; to, co ma swoje menu albo miejsce w Kosmosie, najpierw tam przechodzi
-        internal IntPtr SzybkieNad;   // przy którym programie rząd jest otwarty - oprawa rysuje się od nowa przy każdej zmianie tytułu i tła
+        IntPtr szybkieNad1; internal IntPtr SzybkieNad { get => szybkieNad1; set { szybkieNad1 = value; if (value == IntPtr.Zero) { ukladaNad = false; wzietySzybki = null; } } }   // przy którym programie rząd jest otwarty - oprawa rysuje się od nowa przy każdej zmianie tytułu i tła
+        // układanie na miejscu, nad programem (właściciel 2026-12-28: „kliknięcie układaj cofa niepotrzebnie na sam początek”): klikasz przycisk, a potem ten, na którego miejscu ma stanąć
+        bool ukladaNad; string wzietySzybki;
+        void KlikNad(string id)
+        {
+            if (wzietySzybki == null || wzietySzybki == id) { wzietySzybki = wzietySzybki == id ? null : id; Dzwiek.Graj("menu"); return; } int j = Szybkie.IndexOf(id); if (j < 0 || !Szybkie.Remove(wzietySzybki)) { wzietySzybki = null; return; } Szybkie.Insert(j, wzietySzybki); wzietySzybki = null; Dzwiek.Graj("odlozenie"); Zapisz();
+        }
         internal WrapPanel RzadWOprawie(IntPtr h, double szer, Action poKliknieciu)
         {
             var wr = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center }; void Kosmos(Action a) { SzybkieNad = IntPtr.Zero; DoKregow(); a(); }
@@ -179,9 +185,11 @@ namespace VelivoOrbit
             {
                 if (!(Szybki(id) is ValueTuple<string, ImageSource, Action> x)) continue; string d = id;
                 bool tam = d == "minutnik" || d == "historia" || d.StartsWith("u:", StringComparison.Ordinal) || d.StartsWith("r:", StringComparison.Ordinal) && Wszystko.First(q => q.Id == d.Substring(2)).Folder;
-                IkonaSzybkiego(d, x.Item2, PoleSzybkie(wr, x.Item1, x.Item2, () => { if (d == "reka") { SzybkieNad = IntPtr.Zero; PodReka(h); } else if (tam) Kosmos(x.Item3); else { if (d == "pulpit" || d.StartsWith("r:", StringComparison.Ordinal)) SzybkieNad = IntPtr.Zero; x.Item3(); } poKliknieciu(); }));
+                var kn = PoleSzybkie(wr, x.Item1, x.Item2, () => { if (ukladaNad) KlikNad(d); else if (d == "reka") { SzybkieNad = IntPtr.Zero; PodReka(h); } else if (tam) Kosmos(x.Item3); else { if (d == "pulpit" || d.StartsWith("r:", StringComparison.Ordinal)) SzybkieNad = IntPtr.Zero; x.Item3(); } poKliknieciu(); }, ukladaNad); if (ukladaNad && d == wzietySzybki) { kn.BorderBrush = PanelWindows.Barwa(Pom); kn.Tag = 5.0; } IkonaSzybkiego(d, x.Item2, kn);
             }
-            PoleSzybkie(wr, Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), () => { Kosmos(DodajSzybki); poKliknieciu(); }); if (Szybkie.Count > 0) PoleSzybkie(wr, Tr("Układaj"), PanelWindows.Obraz("M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", Zol), () => { Kosmos(UkladajSzybkie); poKliknieciu(); });
+            if (wzietySzybki != null) PoleSzybkie(wr, Tr("Usuń stąd"), Kolo.Rysunek("o-zdejmij"), () => { Szybkie.Remove(wzietySzybki); wzietySzybki = null; if (Szybkie.Count == 0) ukladaNad = false; Dzwiek.Graj("odlozenie"); Zapisz(); poKliknieciu(); }); else
+                PoleSzybkie(wr, Tr("Dodaj"), PanelWindows.Obraz("M12,5 V19 M5,12 H19", Ziel), () => { Kosmos(DodajSzybki); poKliknieciu(); }); 
+            if (Szybkie.Count > 0) PoleSzybkie(wr, Tr(ukladaNad ? "Gotowe" : "Układaj"), PanelWindows.Obraz(ukladaNad ? "M5,13 L10,18 L19,7" : "M4,12 H20 M8,8 L4,12 L8,16 M16,8 L20,12 L16,16", ukladaNad ? Ziel : Zol), () => { ukladaNad = !ukladaNad; wzietySzybki = null; if (ukladaNad) Powiedz(Tr("Kliknij przycisk, a potem ten, na którego miejscu ma stanąć")); poKliknieciu(); });
             wr.Width = Math.Max(2, Math.Min(wr.Children.Count, (int)((szer - 32) / SzybkaW))) * SzybkaW; return wr;
         }
         void RysujSzybkie()

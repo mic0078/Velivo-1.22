@@ -44,6 +44,8 @@ namespace VelivoOrbit
             } if (!WidacKosmos) DoKregow(); ZamknijNakladke(); szukaj.Text = ""; Dzwiek.Graj("powrot"); droga.Clear(); w = new Widok();
             if (k.W.T == Typ.Kosz) OtworzKosz(null); else if (k.W.T == Typ.WTle) ProgramyWTle(); else if (k.W.T == Typ.Zarzadca) OtworzZarzadce(); else { foreach (var v in k.Droga) droga.Push(v); w = k.W; if (w.T == Typ.Folder && w.Sciezka != null) CzytajFolder(w); Rysuj(null, true); } ZanotujKrok();
         }
+        // te same słowa przy strzałkach w Sterach i w oprawie programu
+        internal string OpisKroku(int o) { var c = CelKroku(o); return c == null ? Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma") : Tr(o < 0 ? "Wróć do: " : "Dalej do: ") + c.Value.nazwa; }
         // nazwa i ikona tego, dokąd prowadzi przycisk; null = nie ma dokąd
         internal (string nazwa, ImageSource ikona)? CelKroku(int o)
         {

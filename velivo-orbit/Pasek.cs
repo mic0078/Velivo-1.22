@@ -89,7 +89,7 @@ namespace VelivoOrbit
         internal void Kroki()
         {
             if (szer <= 0) return; var c = o.CelKroku(-1); var d = o.CelKroku(1); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
-            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(c == null ? Tr("Nie ma dokąd wrócić") : Tr("Wróć do: ") + c.Value.nazwa); dalej.ToolTip = Listwa.Dymek(d == null ? Tr("Dalej nic już nie ma") : Tr("Dalej do: ") + d.Value.nazwa);
+            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1));
         }
         internal void Koniec() { ZamknijGrupe(); ZamknijPulpity(); podglad.Schowaj(); kacik.Koniec(); }
         void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); W(dalej, 1100); }

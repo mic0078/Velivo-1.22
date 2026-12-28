@@ -21,8 +21,9 @@ namespace VelivoOrbit
         {
             ZamknijKosmos(); kosmosP.Children.Clear();
             Kolo K(string opis, string dymek, string znak, uint barwa, Action a) { var k = new Kolo(GornyD, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(0, 0, GornyW - GornyD, 0) }; k.Sama(PanelWindows.Obraz(znak, barwa), opis, GornyD * 0.6); k.ToolTip = Listwa.Dymek(opis + (dymek == "" ? "" : "\n" + dymek)); k.Click += (s, e) => a(); kosmosP.Children.Add(k); return k; }
-            kosGlos = K(Tr("Głośność komputera"), Tr("Kliknij albo kręć kółkiem myszy"), Oprawa.ZnakGlosu, 0xFF5FE3C0, () => { if (kosPrzy == kosGlos) { ZamknijKosmos(); return; } Sterowanie.JakaGlosnosc(v => Dispatcher.BeginInvoke(new Action(() => PokazGlosnosc(v)))); });
-            kosGlos.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (kosPokretlo != null) { kosPokretlo.Ustaw(kosPokretlo.Wartosc + o1, true); return; } Sterowanie.GlosnoscO(o1, v => Dispatcher.BeginInvoke(new Action(() => PokazGlosnosc(v)))); };
+            kosGlos = K(Tr("Głośność komputera"), Oprawa.OpisGlosu(false), Oprawa.ZnakGlosu, 0xFF5FE3C0, CiszaKosmosu);
+            void Jaka(Action<int, bool> a) => Sterowanie.JakaGlosnosc((v, c) => Dispatcher.BeginInvoke(new Action(() => a(v, c)))); var kg = kosGlos; Jaka((v, c) => StanGlosu(c)); kosGlos.MouseEnter += (s, e) => Jaka((v, c) => StanGlosu(c)); Oprawa.PoNajechaniu(kosGlos, () => kosPrzy != kg, () => Jaka((v, c) => { if (kg.IsMouseOver && kosPrzy != kg && v >= 0) PokazGlosnosc(v, c); }));
+            kosGlos.MouseWheel += (s, e) => { e.Handled = true; int o1 = e.Delta > 0 ? 5 : -5; if (kosPokretlo != null) { kosPokretlo.Ustaw(kosPokretlo.Wartosc + o1, true); return; } Sterowanie.GlosnoscO(o1, v => Dispatcher.BeginInvoke(new Action(() => { StanGlosu(false); PokazGlosnosc(v, false); }))); };
             kosFoto = Nagrywa ? K(Tr("Zakończ nagrywanie"), "", ZnakStop, 0xFFFF6B6B, PrzelaczNagrywanie) : K(Tr("Zdjęcie albo nagranie"), "", Oprawa.ZnakFoto, 0xFF5FE3C0, OtworzAparat); if (Nagrywa) { kosFoto.BorderBrush = Kolo.B(0xFFFF6B6B); kosFoto.Tag = 2.5; }
             kosNarz = K(Tr("Narzędzia pokładowe i ulubione"), "", Oprawa.Skrzynka, 0xFFFFD36B, OtworzSkrzynke); UlozPrzyciskiKosmosu();
         }
@@ -38,10 +39,12 @@ namespace VelivoOrbit
         {
             kosPrzy = k; (kosOkienko, kosZ) = Oprawa.NoweOkienko(t, k, trzyma, z => { if (z == kosZ) ZamknijKosmos(); }); kosOkienko.PlacementTarget = k; kosOkienko.Placement = PlacementMode.Bottom; kosOkienko.HorizontalOffset = wBok; kosOkienko.VerticalOffset = 4; kosOkienko.IsOpen = true;
         }
-        void PokazGlosnosc(int v)
+        void StanGlosu(bool c) { Oprawa.Znak(kosGlos, c); kosGlos.ToolTip = Listwa.Dymek(Tr("Głośność komputera") + "\n" + Oprawa.OpisGlosu(c)); if (kosPokretlo != null) kosPokretlo.Cicho = c; }
+        void CiszaKosmosu() => Sterowanie.PrzelaczCisze(c => Dispatcher.BeginInvoke(new Action(() => { if (!(c is bool b)) { PokazGlosnosc(-1, false); return; } StanGlosu(b); if (kosPokretlo == null) Sterowanie.JakaGlosnosc((v, c1) => Dispatcher.BeginInvoke(new Action(() => PokazGlosnosc(v, c1)))); })));
+        void PokazGlosnosc(int v, bool cisza)
         {
-            if (v < 0) { Powiedz(Tr("Nie widzę głośników. Sprawdź, czy są podłączone i włączone")); return; } dolny.Glosnosc(v); if (!kosGlos.IsVisible) return; if (kosPokretlo != null) { kosPokretlo.Ustaw(v, false); return; } ZamknijKosmos(); var g = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz(Oprawa.ZnakGlosu, 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null);
-            g.Zmiana += (x, koniec) => { Sterowanie.Glosnosc(x); dolny.Glosnosc(x); if (koniec) Dzwiek.Graj("wiecej", x / 21); }; OkienkoKosmosu(kosGlos, g, GornyD / 2 - g.Width / 2, () => g.Kreci); kosPokretlo = g;
+            if (v < 0) { Powiedz(Tr("Nie widzę głośników. Sprawdź, czy są podłączone i włączone")); return; } dolny.Glosnosc(v); if (!kosGlos.IsVisible) return; if (kosPokretlo != null) { kosPokretlo.Cicho = cisza; kosPokretlo.Ustaw(v, false); return; } ZamknijKosmos(); var g = new Pokretlo(170, 100, 5, v, Kolo.Mieta, PanelWindows.Obraz(Oprawa.ZnakGlosu, 0xFF5FE3C0), Tr("Głośność"), x => x + " %", true, null);
+            g.Zmiana += (x, koniec) => { Sterowanie.Glosnosc(x); dolny.Glosnosc(x); if (x > 0) Oprawa.Znak(kosGlos, false); if (koniec) Dzwiek.Graj("wiecej", x / 21); }; OkienkoKosmosu(kosGlos, g, GornyD / 2 - g.Width / 2, () => g.Kreci); kosPokretlo = g; g.Cicho = cisza; g.Glosniczek(CiszaKosmosu); if (kosGlos.ToolTip is ToolTip d) d.IsOpen = false;
         }
         void OtworzAparat()
         {

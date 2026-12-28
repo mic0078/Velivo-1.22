@@ -76,7 +76,9 @@ namespace VelivoOrbit
             }
         }
         // 0-100; -1 = program teraz nic nie gra, więc Windows nie ma czego ściszyć
-        internal static int Glosnosc(string prog) { int n = -1; foreach (var (_, g) in Sesje(prog)) if (g.GetMasterVolume(out var v) == 0) n = Math.Max(n, g.GetMute(out var m) == 0 && m ? 0 : (int)Math.Round(v * 100)); return n; }
+        internal static int Glosnosc(string prog) { int n = -1; foreach (var (_, g) in Sesje(prog)) if (g.GetMasterVolume(out var v) == 0) n = Math.Max(n, (int)Math.Round(v * 100)); return n; }
+        // wyciszony = cały; poziom zostaje zapamiętany w Windows, więc drugie kliknięcie przywraca dokładnie to, co było
+        internal static bool Wyciszony(string prog) { var l = Sesje(prog); return l.Count > 0 && l.All(x => x.g.GetMute(out var m) == 0 && m); }
         internal static void Ustaw(string prog, int v) { var nikt = Guid.Empty; foreach (var (_, g) in Sesje(prog)) { g.SetMasterVolume(v / 100f, ref nikt); if (v > 0) g.SetMute(false, ref nikt); } }
         internal static bool Gra(string prog) => Sesje(prog).Any(x => x.gra);
         internal static bool Wycisz(string prog, bool tak) { var l = Sesje(prog); var nikt = Guid.Empty; bool ok = l.Count > 0; foreach (var (_, g) in l) ok &= g.SetMute(tak, ref nikt) == 0; return ok; }

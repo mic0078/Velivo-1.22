@@ -54,7 +54,7 @@ namespace VelivoOrbit
         Popup meldunek;
         internal void Pokaz(Meldunek m) => meldunek = Okno.NadWszystko(m);
         internal void BezMeldunku() { if (meldunek == null) return; meldunek.IsOpen = false; meldunek.Child = null; meldunek = null; }
-        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez(); internal void Kroki() => pasek.Kroki(); internal Kolo KoloCzekajace(string prog) => pasek.KoloCzekajace(prog); internal Kolo KoloProgramu(IntPtr h) => IsVisible ? pasek.KoloProgramu(h) : null;
+        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez(); internal void Kroki() { pasek.Kroki(); oprawa.Kroki(); } internal Kolo KoloCzekajace(string prog) => pasek.KoloCzekajace(prog); internal Kolo KoloProgramu(IntPtr h) => IsVisible ? pasek.KoloProgramu(h) : null;
         internal void Glosnosc(int v) => pasek.Glosnosc(v); internal void TykNagrania() => pasek.TykNagrania(); internal void Dzwonek() => pasek.Dzwonek(); internal void Jezyk() => pasek.Jezyk();
         internal void Postep(double p, string co = null) => pasek.Postep(p, co);
 

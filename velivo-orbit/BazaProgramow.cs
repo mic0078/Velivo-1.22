@@ -100,7 +100,7 @@ namespace VelivoOrbit
         static bool Lokalna(string p) => p != null && p.Length > 3 && (p[1] == ':' && p[2] == '\\' || p.StartsWith(@"\\", StringComparison.Ordinal));
         static bool Zainstalowany(Wpis e, Dictionary<string, bool> dyski, out bool odlaczony, ref bool zmiana)
         {
-            odlaczony = false; var s = _steam.Match((e.Cel ?? "") + " " + (e.Arg ?? "")); if (s.Success) { var st = Steam(s.Groups[1].Value); if (st == false) return false; }
+            odlaczony = false; var s = _steam.Match((e.Cel ?? "") + " " + (e.Arg ?? "")); if ((GryZeSklepow.Stan((e.Cel ?? "") + " " + (e.Arg ?? "")) ?? (s.Success && Steam(s.Groups[1].Value) == false ? false : (bool?)null)) is bool jest) return jest;   // spis sklepu jest pewniejszy od plików: skrót wskazuje najwyżej ikonę
             var l1 = e.Sprawdz ?? new List<string>(); if (l1.Count == 0) { if (!Lokalna(e.Cel)) return true; l1 = new List<string> { e.Cel }; }   // skrót do gry ze sklepu albo do aplikacji nie wskazuje żadnego pliku: nie wiadomo, czy dalej jest, więc zostaje, a zdejmuje go użytkownik
             for (int i = 0; i < l1.Count; i++) { var p = l1[i]; if (File.Exists(p) || Directory.Exists(p)) continue; if (i < e.Numery?.Count && NumerPliku.Gdzie(e.Numery[i]) is string nowa && Przestaw(e, p, nowa)) { zmiana = true; l1 = e.Sprawdz; if (File.Exists(l1[i]) || Directory.Exists(l1[i])) continue; } p = l1[i]; string k; try { k = Path.GetPathRoot(p); } catch (ArgumentException) { return false; } if (!dyski.TryGetValue(k, out var d)) dyski[k] = d = JestDysk(k); if (d) return false; odlaczony = true; } return true;
         }

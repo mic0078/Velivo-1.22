@@ -30,25 +30,61 @@ namespace VelivoOrbit
         static string Pole(string t, string n) { var m = Regex.Match(t, "\"" + n + "\"\\s+\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.IgnoreCase); return m.Success ? m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\") : ""; }
         static void Steam(List<Gra> l)
         {
-            var g = SteamGdzie(); if (g.Length < 3 || !Directory.Exists(g)) return; var bib = new List<string> { g }; var spis = Path.Combine(g, @"steamapps\libraryfolders.vdf"); if (File.Exists(spis)) foreach (Match m in Regex.Matches(File.ReadAllText(spis, Encoding.UTF8), "\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)) bib.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
-            foreach (var b in bib.Select(x => x.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase))
+            var jest = new HashSet<string>(); var odlaczone = new HashSet<string>(); bool pewne = Biblioteki(odlaczone, out var bib);
+            foreach (var f in bib)
             {
-                var f = Path.Combine(b, "steamapps"); if (!Directory.Exists(f)) continue; foreach (var p in Directory.GetFiles(f, "appmanifest_*.acf"))
+                foreach (var p in Directory.GetFiles(f, "appmanifest_*.acf"))
                 {
+                    jest.Add(Path.GetFileNameWithoutExtension(p).Substring(12));   // także ta, która się właśnie pobiera albo aktualizuje
                     string t; try { t = File.ReadAllText(p, Encoding.UTF8); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { continue; }   // Steam właśnie go zapisuje
                     string id = Pole(t, "appid"), n = Pole(t, "name"), gdzie = Path.Combine(f, "common", Pole(t, "installdir")); int.TryParse(Pole(t, "StateFlags"), out int stan); if (id == "" || n == "" || (stan & 4) == 0 || _narzedzia.Contains(id) || n.StartsWith("Proton ", StringComparison.Ordinal) || n.StartsWith("Steam Linux Runtime", StringComparison.Ordinal) || !Directory.Exists(gdzie)) continue;   // 4 = w pełni zainstalowana
                     var a = "steam://rungameid/" + id; l.Add(new Gra { Id = "gra:steam:" + id, Nr = id, Nazwa = n, Folder = gdzie, Otworz = a, Cel = a, Ikona = IkonaOdinstalowania("Steam App " + id) });
                 }
             }
+            if (pewne) { steamOdlaczone = odlaczone; steamJest = jest; }
+        }
+        // foldery gier Steam na podłączonych dyskach; gry z odłączonych Steam ma wypisane w tym samym pliku. false = nie ma spisu, więc o braku gry nic nie wiadomo
+        static bool Biblioteki(HashSet<string> odlaczone, out List<string> l)
+        {
+            l = new List<string>(); var g = SteamGdzie(); if (g.Length < 3) return false; var glowny = Path.Combine(g.TrimEnd('\\'), "steamapps"); if (Directory.Exists(glowny)) l.Add(glowny); var spis = Path.Combine(glowny, "libraryfolders.vdf"); if (!File.Exists(spis)) return false; var t = File.ReadAllText(spis, Encoding.UTF8);
+            var m = Regex.Matches(t, "\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase); for (int i = 0; i < m.Count; i++)
+            {
+                var f = Path.Combine(m[i].Groups[1].Value.Replace(@"\\", @"\").TrimEnd('\\'), "steamapps"); if (Directory.Exists(f)) { l.Add(f); continue; }
+                int od = m[i].Index, ile = (i + 1 < m.Count ? m[i + 1].Index : t.Length) - od; foreach (Match a in Regex.Matches(t.Substring(od, ile), "\"(\\d+)\"\\s+\"\\d+\"")) odlaczone.Add(a.Groups[1].Value);
+            }
+            l = l.Distinct(StringComparer.OrdinalIgnoreCase).ToList(); return true;
+        }
+
+        // ---------- czy gra ze skrótu dalej jest ----------
+        // Skrót do gry ze sklepu nie wskazuje jej pliku, więc po odinstalowaniu zostawał sam i wyglądał jak gra (właściciel 2026-12-28: „odinstalowałem grę Asylum, ale pozostało to co widać”). Pewne jest tylko to, co mówi spis samego sklepu
+        static HashSet<string> steamJest, steamOdlaczone, epicJest;   // null = nie wiadomo
+        static readonly Regex _epic = new Regex(@"com\.epicgames\.launcher://apps/([^?\s]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // true - jest, false - sklep już jej nie ma, null - nie wiadomo. Długie numery to programy dopisane do Steam ręcznie; w jego spisie ich nie ma
+        internal static bool? Stan(string adresy)
+        {
+            var m = _steam.Match(adresy); if (m.Success) { var id = m.Groups[1].Value; return steamJest == null || !uint.TryParse(id, out _) ? null : steamJest.Contains(id) ? true : steamOdlaczone.Contains(id) ? (bool?)null : false; }
+            m = _epic.Match(adresy); if (!m.Success || epicJest == null) return null; var a = m.Groups[1].Value.Replace("%3a", ":").Replace("%3A", ":"); return epicJest.Contains(a.Substring(a.LastIndexOf(':') + 1));
+        }
+        // sklep odinstalował albo dokończył instalować grę; pliki czytane tylko wtedy, gdy zmieniły się ich daty
+        static string daty, zainstalowane; static readonly object _kl = new object();
+        internal static bool Zmienione()
+        {
+            lock (_kl)
+            {
+                var pliki = new List<FileInfo>(); Biblioteki(new HashSet<string>(), out var bib); foreach (var f in bib) if (Directory.Exists(f)) pliki.AddRange(new DirectoryInfo(f).GetFiles("appmanifest_*.acf")); if (Directory.Exists(EpicGdzie())) pliki.AddRange(new DirectoryInfo(EpicGdzie()).GetFiles("*.item"));
+                var d = string.Join("|", pliki.Select(p => p.FullName + p.LastWriteTimeUtc.Ticks)); if (d == daty) return false;
+                var z = string.Join("|", pliki.Where(p => p.Extension != ".acf" || int.TryParse(Pole(File.ReadAllText(p.FullName, Encoding.UTF8), "StateFlags"), out int stan) && (stan & 4) != 0).Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal)); daty = d; if (z == zainstalowane) return false; bool pierwszy = zainstalowane == null; zainstalowane = z; return !pierwszy;
+            }
         }
         static void Epic(List<Gra> l)
         {
-            var f = EpicGdzie(); if (!Directory.Exists(f)) return; foreach (var p in Directory.GetFiles(f, "*.item"))
+            var f = EpicGdzie(); if (!Directory.Exists(f)) return; var jest = new HashSet<string>(StringComparer.OrdinalIgnoreCase); bool wszystkie = true; foreach (var p in Directory.GetFiles(f, "*.item"))
             {
-                Dictionary<string, object> d; try { d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException) { continue; }
-                string S(string k) => d.TryGetValue(k, out var v) ? v as string ?? "" : ""; string n = S("DisplayName"), g = S("InstallLocation").Replace('/', '\\'), app = S("AppName"), ex1 = S("LaunchExecutable").Replace('/', '\\'); bool gry = !(d.TryGetValue("AppCategories", out var ka) && ka is System.Collections.IEnumerable e) || e.Cast<object>().Any(x => (x as string) == "games"); if (n == "" || app == "" || g == "" || ex1 == "" || !gry || d.TryGetValue("bIsIncompleteInstall", out var nie) && nie is bool b && b) continue;   // silnik i dodatki nie są grami
+                Dictionary<string, object> d; try { d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(File.ReadAllText(p, Encoding.UTF8)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException) { wszystkie = false; continue; }
+                string S(string k) => d.TryGetValue(k, out var v) ? v as string ?? "" : ""; string n = S("DisplayName"), g = S("InstallLocation").Replace('/', '\\'), app = S("AppName"), ex1 = S("LaunchExecutable").Replace('/', '\\'); jest.Add(app); bool gry = !(d.TryGetValue("AppCategories", out var ka) && ka is System.Collections.IEnumerable e) || e.Cast<object>().Any(x => (x as string) == "games"); if (n == "" || app == "" || g == "" || ex1 == "" || !gry || d.TryGetValue("bIsIncompleteInstall", out var nie) && nie is bool b && b) continue;   // silnik i dodatki nie są grami
                 string cel; try { cel = Path.Combine(g, ex1); } catch (ArgumentException) { continue; } if (!File.Exists(cel)) continue; var klucz = S("CatalogNamespace") != "" && S("CatalogItemId") != "" ? S("CatalogNamespace") + "%3A" + S("CatalogItemId") + "%3A" + app : app; l.Add(new Gra { Id = "gra:epic:" + app.ToLowerInvariant(), Nazwa = n, Folder = g, Otworz = "com.epicgames.launcher://apps/" + klucz + "?action=launch&silent=true", Cel = cel, Ikona = cel });
             }
+            epicJest = wszystkie ? jest : null;
         }
         static void Gog(List<Gra> l) => Maszyna(true, m =>
         {
@@ -76,8 +112,8 @@ namespace VelivoOrbit
 
         // znane z tego odczytu; czytane tylko w wątku odczytu
         static List<Gra> znane = new List<Gra>(); static HashSet<string> xbox = new HashSet<string>(), nazwy = new HashSet<string>();
-        internal static List<Gra> Wczytaj() { znane = Czytaj(); xbox = Xbox(); nazwy = new HashSet<string>(znane.Select(g => Czytnik.Klucz(g.Nazwa)).Where(n => n != "")); return znane; }
-        internal static Rzecz NaRzecz(Gra g) { var r = new Rzecz { Id = g.Id, Nazwa = g.Nazwa, Otworz = g.Otworz, Cel = g.Cel, IkonaZ = g.Ikona, Program = true, Dom = "gry" }; try { if (g.Folder != "") r.Dodano = Directory.GetCreationTime(g.Folder); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { } return r; }
+        internal static List<Gra> Wczytaj() { steamJest = steamOdlaczone = epicJest = null; try { Zmienione(); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } znane = Czytaj(); xbox = Xbox(); nazwy = new HashSet<string>(znane.Select(g => Czytnik.Klucz(g.Nazwa)).Where(n => n != "")); return znane; }
+        internal static Rzecz NaRzecz(Gra g) { var r = new Rzecz { Id = g.Id, Nazwa = g.Nazwa, Otworz = g.Otworz, Cel = g.Cel, IkonaZ = Obraz(g), Program = true, Dom = "gry" }; try { if (g.Folder != "") r.Dodano = Directory.GetCreationTime(g.Folder); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { } return r; }
         static readonly Regex _steam = new Regex(@"(?:rungameid/|-applaunch\s+)(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); static string Adres(string s) { int i = s.IndexOf('?'); s = i < 0 ? s : s.Substring(0, i); return s.Replace("%3a", "%3A"); }
         // ta sama gra, choć skrót nazywa się inaczej (właściciel: „byle się nie dublowały”): po nazwie, numerze w Steam, adresie w sklepie, pliku programu albo dlatego, że skrót prowadzi do jej folderu
         internal static bool TaSama(string nazwa, string cel, string arg, Gra g)
@@ -90,6 +126,8 @@ namespace VelivoOrbit
         static bool WFolderze(string cel, Gra g) => cel.Length > 3 && cel[1] == ':' && g.Folder.Length > 3 && cel.StartsWith(g.Folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
         // sklep przeniósł grę na inny dysk: folder nazywa się tak samo i leży w nim to samo
         internal static bool Przeniesiona(string cel, Gra g) { var f = Path.GetFileName(g.Folder.TrimEnd('\\')); int i = f == "" ? -1 : cel.IndexOf("\\" + f + "\\", StringComparison.OrdinalIgnoreCase); return i > 0 && File.Exists(Path.Combine(g.Folder, cel.Substring(i + f.Length + 2))); }
+        // sklep często nie ma na dysku pliku z ikoną gry i Windows pokazuje wtedy białą kartkę (właściciel 2026-12-28: BioShock); folder znaczy: ikona z programu tej gry
+        internal static string Obraz(Gra g) => g.Ikona ?? (g.Folder == "" ? null : g.Folder);
         internal static bool ToGra(Rzecz r)
         {
             if (nazwy.Contains(Czytnik.Klucz(r.Nazwa))) return true; int i = r.Aumid?.IndexOf('!') ?? -1; if (i > 0 && xbox.Contains(r.Aumid.Substring(0, i))) return true;

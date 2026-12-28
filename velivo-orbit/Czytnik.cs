@@ -36,7 +36,7 @@ namespace VelivoOrbit
 
         internal List<Rzecz> Czytaj()
         {
-            var l = new List<Rzecz>();
+            var l = new List<Rzecz>(); var gry = new List<GryZeSklepow.Gra>(); Proba(null, () => gry = GryZeSklepow.Wczytaj());
             Proba(Tr("pulpit"), () => { foreach (var p in Pulpity.Distinct(StringComparer.OrdinalIgnoreCase)) if (Directory.Exists(p)) foreach (var s in Directory.EnumerateFileSystemEntries(p)) Proba(null, () => Dodaj(l, ZPliku(s, true))); });
             // foldery ze skrótami przed własnymi: planeta wskazana dla folderu wygrywa z rozpoznawaniem
             foreach (var fo in FolderySkrotow) Proba(null, () => { foreach (var s in SkrotyZFolderu.Pliki(fo.Key)) Proba(null, () => { var r = ZPliku(s, false); if (r == null || !r.Program || Zbedny(r.Nazwa)) return; r.Dom = fo.Value; Dodaj(l, r); }); });
@@ -51,12 +51,14 @@ namespace VelivoOrbit
             // gry z list sklepów na końcu: to, co już jest ze skrótu, z Windows albo z bazy, zostaje sobą, a dochodzą tylko brakujące
             Proba(null, () =>
             {
-                foreach (var g in GryZeSklepow.Wczytaj())
+                foreach (var g in gry)
                 {
-                    var te = l.Where(x => x.Program && GryZeSklepow.TaSama(x.Nazwa, x.Cel, x.Arg, g)).ToList(); foreach (var x in te) { if (x.Dom == "") x.Dom = "gry"; if (x.IkonaZ == null && x.Otworz.Contains("://")) x.IkonaZ = g.Ikona; } if (te.Count > 0) continue;
+                    var te = l.Where(x => x.Program && GryZeSklepow.TaSama(x.Nazwa, x.Cel, x.Arg, g)).ToList(); foreach (var x in te) { if (x.Dom == "") x.Dom = "gry"; if (Zniknal(x.Cel)) { x.Otworz = g.Otworz; x.Cel = g.Cel; x.Arg = ""; } if (x.IkonaZ == null && (x.Otworz.Contains("://") || IkonaGry.Biala(x.Otworz))) x.IkonaZ = GryZeSklepow.Obraz(g); } if (te.Count > 0) continue;
                     var r = GryZeSklepow.NaRzecz(g); BazaProgramow.Przejmij(r, g); l.Add(r);
                 }
             });
+            // skrót, który został po odinstalowanym programie, nie jest programem (właściciel 2026-12-28: ASYLUM); samego pliku skrótu Orbit nie rusza
+            Znikniete.Clear(); Proba(null, () => l.RemoveAll(r => { if (!r.Program || r.Niedostepny) return false; if (GryZeSklepow.Stan(r.Otworz + " " + r.Cel + " " + r.Arg) == false) return true; if (!Zniknal(r.Cel)) return false; Znikniete.Add(r.Cel); return true; }));
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
             Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList()));
@@ -109,7 +111,8 @@ namespace VelivoOrbit
             if (r == null) return null;
             var j = l.FirstOrDefault(x => x.Id == r.Id) ?? (r.Program ? l.FirstOrDefault(x => x.Program && (Klucz(x.Nazwa) == Klucz(r.Nazwa) || r.Cel != "" && !Wspolny(r.Cel) && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase) && !x.Argumenty() && !r.Argumenty())) : null);
             if (j == null) { l.Add(r); return r; }
-            if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; if (j.Dom == "") j.Dom = r.Dom; return j;
+            if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Program && r.Program && j.Cel != r.Cel && Zniknal(j.Cel) && !Zniknal(r.Cel)) { j.Otworz = r.Otworz; j.Cel = r.Cel; j.Arg = r.Arg; }   // stary skrót obok aktualnego
+            if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; if (j.Dom == "") j.Dom = r.Dom; return j;
         }
         internal static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         // jeden plik uruchamia różne rzeczy - sama ta sama ścieżka nic nie znaczy
@@ -137,6 +140,12 @@ namespace VelivoOrbit
             if (!pulpit && (!r.Program || Zbedny(r.Nazwa))) return null;   // z menu Start tylko programy; na pulpicie użytkownika wszystko, co położył
             return r;
         }
+        // pliku programu na pewno nie ma: dysk jest podłączony, a folder, w którym by leżał, da się przeczytać (do cudzych i sklepowych Windows nie wpuszcza i mówi, że pliku nie ma)
+        internal readonly List<string> Znikniete = new List<string>();
+        internal static Func<string, bool> Zniknal = p =>
+        {
+            if (!File_(p) || !Rozpoznanie.Lokalny(p) || File.Exists(p) || Directory.Exists(p)) return false; try { var k = Path.GetPathRoot(p); if (!BazaProgramow.JestDysk(k)) return false; for (var f = Path.GetDirectoryName(p); f != null; f = Path.GetDirectoryName(f)) if (Directory.Exists(f)) { foreach (var _ in Directory.EnumerateFileSystemEntries(f)) break; return true; } } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { } return false;
+        };
         static string RozszerzenieCelu(string cel) { try { return Path.GetExtension(cel).ToLowerInvariant(); } catch (ArgumentException) { return ""; } }
 
         // wszystkie aplikacje tak, jak zna je menu Start: zwykłe programy i programy ze sklepu, dla tego konta
@@ -148,7 +157,7 @@ namespace VelivoOrbit
                 if (Zbedny(n) || id.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
                 var cel = c != "" ? c : Foldery.Rozwin(id);
                 var rc = RozszerzenieCelu(cel); if (File_(cel) && rc != ".exe" && rc != ".msc" && rc != ".bat" && rc != ".cmd" && rc != ".appref-ms" && rc != ".com" && rc != ".jar") continue;   // instrukcje i strony dodane przez instalatory
-                Dodaj(l, new Rzecz { Id = "app:" + id.ToLowerInvariant(), Nazwa = n, Otworz = @"shell:AppsFolder\" + id, Aumid = id, Cel = File_(cel) ? cel : "", Program = true });
+                Dodaj(l, new Rzecz { Id = "app:" + id.ToLowerInvariant(), Nazwa = n, Otworz = @"shell:AppsFolder\" + id, Aumid = id, Cel = File_(cel) || id.Contains("://") ? cel : "", Program = true });
             }
         }
         static bool File_(string s) => s.Length > 3 && s[1] == ':' && s[2] == '\\';

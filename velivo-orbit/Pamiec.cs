@@ -46,7 +46,7 @@ namespace VelivoOrbit
         static string PlikIkony(Rzecz r)
         {
             long data = 0; foreach (var s in new[] { r.Cel, r.Otworz }) if (s.Length > 3 && s[1] == ':' && File.Exists(s)) { data = File.GetLastWriteTimeUtc(s).Ticks; break; }
-            using (var h = SHA1.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(r.Otworz.ToLowerInvariant() + "|" + r.Cel.ToLowerInvariant() + "|" + data))).Replace("-", "").Substring(0, 24) + ".png";
+            using (var h = SHA1.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(r.Otworz.ToLowerInvariant() + "|" + r.Cel.ToLowerInvariant() + "|" + data + (r.IkonaZ == null ? "" : "|" + r.IkonaZ.ToLowerInvariant())))).Replace("-", "").Substring(0, 24) + ".png";
         }
         static readonly Queue<Rzecz> stare = new Queue<Rzecz>(); internal static bool SaStare => stare.Count > 0;   // tylko z wątku ikon
         // zapamiętana ikona zawsze od razu; starsza niż 14 dni jest odświeżana dopiero, gdy nic innego nie czeka - inaczej co dwa tygodnie wszystkie szły z Windows naraz w trakcie startu (2026-12-27)

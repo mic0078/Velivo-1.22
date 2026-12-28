@@ -76,7 +76,7 @@ namespace VelivoOrbit
         }
         void Nagrywaj(Przestrzen.Prostokat o, string plik, bool fragment)
         {
-            if (nagranie != null || zamyka) return; Nagranie.Wybrane = U.DzwiekNagrania; Nagranie n = null; n = nagranie = NoweNagranie(o, plik, blad => Dispatcher.BeginInvoke(new Action(() => KoniecNagrania(n, blad))));
+            if (nagranie != null || zamyka) return; Nagranie.Wybrane = U.DzwiekNagrania; Nagranie.ZKursorem = U.KursorNagrania; Nagranie n = null; n = nagranie = NoweNagranie(o, plik, blad => Dispatcher.BeginInvoke(new Action(() => KoniecNagrania(n, blad))));
             nagranieZ = nagranieZ ?? new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; nagranieZ.Tick -= TykNagrania; nagranieZ.Tick += TykNagrania; nagranieZ.Start(); if (fragment) { ramkaN = new RamkaNagrania(o); ramkaN.Show(); } PoNagraniu();
         }
         internal static Func<Przestrzen.Prostokat, string, Action<string>, Nagranie> NoweNagranie = (o, p, k) => new Nagranie(o, p, k);

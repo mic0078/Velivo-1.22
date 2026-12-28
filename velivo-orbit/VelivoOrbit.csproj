@@ -37,7 +37,7 @@
     <Resource Include="mglawica\*.*" />
     <Resource Include="tunel\*.jpg;tunel\tunel.ps" />
     <Resource Include="kursory\*.jpg;kursory\*.png" />
-    <Resource Include="kule\*.jpg;kule\*.png;kule\*.ps" />
+    <Resource Include="kule\*.jpg;kule\*.png;kule\*.ps;kule\*.siatka" />
     <Resource Include="podklad\*.adp" />
     <!-- licencja czcionki Nunito (SIL OFL) musi iść razem z programem -->
     <Content Include="czcionka\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Nunito-OFL.txt" />

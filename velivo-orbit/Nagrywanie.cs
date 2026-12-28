@@ -15,7 +15,7 @@ namespace VelivoOrbit
     {
         internal const int Klatki = 30, Hz = 48000; const long Sekunda = 10000000;
         readonly Przestrzen.Prostokat pole; readonly int skala; internal readonly int W, H; readonly Func<int, int, IZapisFilmu> otworz; readonly Action<string> koniec; readonly Stopwatch zegar = new Stopwatch(); volatile bool stop; volatile string blad; Thread obraz; internal string Plik { get; private set; } internal int Ile;
-        internal TimeSpan Czas => zegar.Elapsed; internal bool Trwa => !stop; internal static int Wybrane; internal readonly int Dzwieki = Wybrane; internal volatile bool BezMikrofonu;   // Dzwieki - jak w Okno.DzwiekiNagrania; BezMikrofonu - miał być, a Windows go nie dał
+        internal TimeSpan Czas => zegar.Elapsed; internal bool Trwa => !stop; internal static int Wybrane; internal readonly int Dzwieki = Wybrane; internal static bool ZKursorem = true; readonly bool kursorWidac = ZKursorem; internal volatile bool BezMikrofonu;   // Dzwieki - jak w Okno.DzwiekiNagrania; BezMikrofonu - miał być, a Windows go nie dał
 
         // koniec: null = zapisane, inaczej powód; wołany w wątku nagrania
         internal Nagranie(Przestrzen.Prostokat pole, string plik, Action<string> koniec, Func<int, int, IZapisFilmu> otworz = null)
@@ -63,7 +63,7 @@ namespace VelivoOrbit
         IntPtr kursor; int kx, ky;
         void Wskaznik(IntPtr dc)
         {
-            var i = new Kursor { Cb = Marshal.SizeOf(typeof(Kursor)) }; if (!GetCursorInfo(ref i) || (i.Fl & 1) == 0 || i.H == IntPtr.Zero) return;
+            if (!kursorWidac) return; var i = new Kursor { Cb = Marshal.SizeOf(typeof(Kursor)) }; if (!GetCursorInfo(ref i) || (i.Fl & 1) == 0 || i.H == IntPtr.Zero) return;
             if (i.H != kursor) { if (!GetIconInfo(i.H, out var o)) return; kursor = i.H; kx = o.X; ky = o.Y; if (o.Maska != IntPtr.Zero) DeleteObject(o.Maska); if (o.Barwa != IntPtr.Zero) DeleteObject(o.Barwa); } DrawIconEx(dc, i.X - pole.L - kx, i.Y - pole.T - ky, i.H, 0, 0, 0, IntPtr.Zero, 3);
         }
 

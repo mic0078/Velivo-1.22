@@ -16,7 +16,7 @@ namespace VelivoOrbit
     // Światło, zegar i ikony stoją. Obrazy powstają w dokumentacja/kule-orbit.py; w pamięci jest tylko wybrana kula
     sealed class KulaCentralna : ShaderEffect
     {
-        internal const int Mglawica = 2, Slonce = 7; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce" };
+        internal const int Mglawica = 2, Slonce = 7; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce", "Serce i twarz" };
         internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
         static readonly PixelShader program = Program(); static int gotowa; static double gotowaD; static Brush swiatlo, barwa, relief;
         static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }
@@ -46,7 +46,7 @@ namespace VelivoOrbit
             var k = new KulaCentralna(d); void P(FrameworkElement e) { e.Width = e.Height = d; e.IsHitTestVisible = false; Canvas.SetLeft(e, c.X - d / 2); Canvas.SetTop(e, c.Y - d / 2); gdzie.Children.Add(e); }
             P(new Rectangle { Fill = swiatlo, Effect = k }); if (ktora == Mglawica) P(new Image { Source = Obraz(ktora + "o.png") }); return k;   // odblaski szkła stoją, obraca się tylko wnętrze
         }
-        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; Gwiazda.Zapomnij(); }
+        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; Gwiazda.Zapomnij(); SerceTwarz.Zapomnij(); }
         static readonly ImageSource[] male = new ImageSource[Nazwy.Length];
         internal static ImageSource Miniatura(int i) => male[i] ?? (male[i] = i == 0 ? WygladPlanet.Miniatura(0) : Obraz(i + "m.png"));
     }
@@ -57,13 +57,21 @@ namespace VelivoOrbit
         bool KulaObraca => U.Kula > 0 && U.ObrotKuli > 0;
         static readonly string[] Obroty = { "wyłączony", "bardzo powoli", "spokojnie", "żywiej" };
         void WybierzKule() => Wybierz(Tr("Wygląd kuli"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.Kula) KulaCentralna.Zapomnij(); U.Kula = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
-        void WybierzObrot() => Wybierz(Tr("Obrót kuli"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; WybranyRuch("obrot"); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); }))).ToList(), "r-0", "r-2", "r-3", "r-4");
+        void WybierzObrot()
+        {
+            if (U.Kula != SerceTwarz.Numer) { Wybierz(Tr("Obrót kuli"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; WybranyRuch("obrot"); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); }))).ToList(), "r-0", "r-2", "r-3", "r-4"); return; }
+            // serce ma dwa ruchy: wahadło pokazuje cały czas twarz, pełny obrót także kosmos z tyłu
+            var l = new List<(string, Action)>(); for (int i = 0; i < 7; i++) { int ile = i == 0 ? 0 : (i - 1) % 3 + 1; bool pelny = i > 3; l.Add((NazwaObrotu(ile, pelny), () => { U.ObrotKuli = ile; if (ile > 0) U.PelnyObrot = pelny; katKuli = 0.5; WybranyRuch("obrot"); })); }
+            Wybierz(Tr("Ruch serca"), U.ObrotKuli == 0 ? 0 : U.ObrotKuli + (U.PelnyObrot ? 3 : 0), l, "r-0", "r-2", "r-2", "r-2", "r-3", "r-3", "r-3");
+        }
+        string NazwaObrotu() => NazwaObrotu(U.ObrotKuli, U.PelnyObrot);
+        string NazwaObrotu(int ile, bool pelny) => U.Kula != SerceTwarz.Numer || ile == 0 ? Tr(Obroty[ile]) : Tr(pelny ? "Dookoła, " : "Wahadło, ") + Tr(Obroty[ile]);
 
-        // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać
+        // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać; serce jest ciemne także w jasnym wyglądzie
         void CienNapisow()
         {
             if (tarczaSrodka == null) return; bool cien = U.Kula > 0 || U.KoloWidac < 70; double r = tarczaSrodka.Width / 2; var c = new Point(Canvas.GetLeft(tarczaSrodka) + r, Canvas.GetTop(tarczaSrodka) + r);
-            void N(TextBlock t) { if (cien && ReferenceEquals(t.Foreground, Kolo.Szary)) t.Foreground = Kolo.Napis; t.Effect = cien ? new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Kolo.Jasny ? Colors.White : Colors.Black } : null; }
+            var naSercu = U.Kula == SerceTwarz.Numer ? Kolo.B(0xFFF4F2FF) : null; void N(TextBlock t) { if (naSercu != null) { t.Foreground = naSercu; t.Effect = new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Colors.Black }; return; } if (cien && ReferenceEquals(t.Foreground, Kolo.Szary)) t.Foreground = Kolo.Napis; t.Effect = cien ? new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Kolo.Jasny ? Colors.White : Colors.Black } : null; }
             void W(object o) { if (o is TextBlock t) N(t); else if (o is Kolo) return; else if (o is Button b) { if (ReferenceEquals(b.Background, Brushes.Transparent) && b.Content is TextBlock z) N(z); } else if (o is DependencyObject d) foreach (var x in LogicalTreeHelper.GetChildren(d)) W(x); }
             W(tarczaSrodka.Child); foreach (var k in pole.Children.OfType<Kolo>()) if ((k.Srodek - c).Length < r) k.Cien(N);
         }

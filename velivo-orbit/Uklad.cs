@@ -33,6 +33,7 @@ namespace VelivoOrbit
         public int RuchKuli { get; set; } = 4;   // wielkie środkowe kule: 0 bez ruchu, 1 wędrujące światło, 2 zorza, 3 oddech światła, 4 zagięcie czasoprzestrzeni (właściciel 2026-12-24: domyślnie)
         public int KoloWidac { get; set; } = 100;   // jak mocno widać okrąg centralny, 10-100 %; napisy i ikony zawsze pełne
         public int Kula { get; set; }   // wygląd okręgu centralnego: 0 zwykła kula, dalej KulaCentralna.Nazwy
+        public bool PelnyObrot { get; set; }   // kula z sercem: false = wahadło, true = dookoła
         public int ObrotKuli { get; set; } = 1;   // 0 wyłączony, 1 bardzo powoli, 2 spokojnie, 3 żywiej
         public int Skok { get; set; } = Tunel.Krotki;   // tunel przy otwieraniu: numer z Tunel.Nazwy
         public int RuchTla { get; set; } = 3;   // 0 bez, 1 obraca się, 2 płynie, 3 losowo
@@ -41,6 +42,7 @@ namespace VelivoOrbit
         public int RuchDuzych { get; set; }   // 0 bez, 1 unoszenie, 2 powolna orbita, 3 oddech światła
         public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
         public bool TonStoi { get; set; }   // ton zatrzymany razem z muzyką; wybór tonu zostaje
+        public bool KursorNagrania { get; set; } = true;   // czy na filmie widać kursor
         public int DzwiekNagrania { get; set; }   // 0 = z komputera, 1 = z komputera i mikrofonu, 2 = bez
         public int KlikLewy { get; set; } = 1;   // dźwięk kliknięcia: numer z Dzwiek.Kliki, 0 = bez dźwięku
         public int KlikPrawy { get; set; } = 1;

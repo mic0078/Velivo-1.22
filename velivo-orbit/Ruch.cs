@@ -101,7 +101,7 @@ namespace VelivoOrbit
         // ---------- wielka kula ----------
         // trzy ruchy do wyboru (właściciel 2026-12-24): blask okrąża kulę, zorza płynie w środku, poświata oddycha albo wokół zagina się czasoprzestrzeń (Czasoprzestrzen.cs); napisy i ikony stoją. Zorza nie wychodzi poza kulę, więc nie trzeba niczego przycinać
         internal const int Blask = 1, Zorza = 2, Oddech = 3, Zagiecia = 4; static readonly string[] RysunkiKuli = { "r-0", "u-powitanie", "e-zorza", "r-4", "zagiecie" }; internal static readonly string[] RuchyKuli = { "Bez ruchu", "Wędrujące światło", "Zorza", "Oddech światła", "Zagięcie czasoprzestrzeni" };
-        sealed class Swiatlo { internal string Co = "swiatlo"; internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal KulaCentralna Kula; internal Gwiazda Ogien; internal double Wahanie, R, Okres, Faza, Od, Do; }
+        sealed class Swiatlo { internal string Co = "swiatlo"; internal Canvas Gdzie; internal UIElement E; internal TranslateTransform T; internal RotateTransform Kat; internal ScaleTransform Skala; internal KulaCentralna Kula; internal Gwiazda Ogien; internal SerceTwarz Serce; internal double Wahanie, R, Okres, Faza, Od, Do; }
         readonly List<Swiatlo> swiatla = new List<Swiatlo>();
         void ZywaKula(Canvas gdzie, Point c, double d, Canvas warstwa = null)
         {
@@ -110,6 +110,7 @@ namespace VelivoOrbit
             if (jak == Oddech) { uint k = U.Jasny ? 0x9C84F0u : 0xA99BFFu; swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * 1.18, G((0.8, 0, k), (0.85, 230, k), (0.92, 90, k), (1, 0, k)), null), Okres = 8, Od = 0.08, Do = 0.85 }); }
             if (jak == Zagiecia) Zagiecie(gdzie, c, d); else if (gdzie == pole && U.Tlo == TloKosmosu.Czas) { int ile = swiatla.Count; Siatka(gdzie, c, d / 2); foreach (var x in swiatla.Skip(ile)) x.Co = "tlo"; RuszSwiatla(gdzie); }
             if (gdzie == pole && U.Kula == Gwiazda.Numer) { var o = new Gwiazda(warstwa, c, d, Math.Min(c.Y, pole.ActualHeight - c.Y) - d / 2); o.Ustaw(katKuli, czasS["obrot"]); swiatla.Add(new Swiatlo { Co = "obrot", Gdzie = gdzie, Ogien = o, Okres = 60 }); }
+            else if (gdzie == pole && U.Kula == SerceTwarz.Numer) { var o = new SerceTwarz(warstwa, c, d, w.T != Typ.Srodek); o.Ustaw(katKuli, U.PelnyObrot, 0); if (KulaObraca || jak == Blask) swiatla.Add(new Swiatlo { Co = jak == Blask && !Rusza("obrot") ? "swiatlo" : "obrot", Gdzie = gdzie, Serce = o, Okres = 60 }); }
             else if (gdzie == pole && U.Kula > 0) { var kc = KulaCentralna.Poloz(warstwa, U.Kula, c, d); kc.Ustaw(katKuli, 0); if (KulaObraca || jak == Blask) swiatla.Add(new Swiatlo { Co = jak == Blask && !Rusza("obrot") ? "swiatlo" : "obrot", Gdzie = gdzie, Kula = kc, Okres = 60 }); } else Gladka();
             void Gladka() { var obrot = jak == Blask ? new RotateTransform(0, d / 2, d / 2) : null; var kula = Kolko(d, jak == Blask ? Kolo.KulaBlask() : Kolo.Kula(), obrot); if (jak == Blask) swiatla.Add(new Swiatlo { Gdzie = gdzie, E = kula, Kat = obrot, Okres = 60, Od = 1, Do = 1 }); }
             void S(uint barwa, double wielkosc, double okres, double faza) { var t = new TranslateTransform(); swiatla.Add(new Swiatlo { Gdzie = gdzie, E = Kolko(d * wielkosc, G((0, 255, barwa), (0.45, 120, barwa), (1, 0, barwa)), t), T = t, R = d * (0.49 - wielkosc / 2), Okres = okres, Faza = faza, Od = U.Jasny ? 0.2 : 0.16, Do = U.Jasny ? 0.38 : 0.32 }); }
@@ -117,7 +118,7 @@ namespace VelivoOrbit
         }
         void RuszSwiatla(Canvas gdzie)
         {
-            foreach (var s in swiatla) { if (s.Gdzie != gdzie || TloStoi && s.Wahanie > 0) continue; double t = czasS[s.Co], a = 2 * Math.PI * (t / s.Okres + s.Faza); if (s.Ogien != null) { s.Ogien.Ustaw(katKuli, t); continue; } if (s.Kula != null) { s.Kula.Ustaw(katKuli, U.RuchKuli == Blask ? 2 * Math.PI * czasS["swiatlo"] / s.Okres : 0); continue; } if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
+            foreach (var s in swiatla) { if (s.Gdzie != gdzie || TloStoi && s.Wahanie > 0) continue; double t = czasS[s.Co], a = 2 * Math.PI * (t / s.Okres + s.Faza); if (s.Ogien != null) { s.Ogien.Ustaw(katKuli, t); continue; } if (s.Serce != null) { s.Serce.Ustaw(katKuli, U.PelnyObrot, U.RuchKuli == Blask ? 2 * Math.PI * czasS["swiatlo"] / s.Okres : 0); continue; } if (s.Kula != null) { s.Kula.Ustaw(katKuli, U.RuchKuli == Blask ? 2 * Math.PI * czasS["swiatlo"] / s.Okres : 0); continue; } if (s.Kat != null) { s.Kat.Angle = s.Wahanie > 0 ? s.Wahanie * Math.Sin(a) : a * 180 / Math.PI % 360; continue; }
                 if (s.Skala != null) { double u = (t / s.Okres + s.Faza) % 1; s.Skala.ScaleX = s.Skala.ScaleY = 1 - (1 - s.R) * Math.Pow(u, 1.9); s.E.Opacity = s.Do * Math.Sin(Math.PI * u); continue; }
                 if (s.T != null) { s.T.X = s.R * Math.Sin(a); s.T.Y = -s.R * Math.Cos(a); } s.E.Opacity = s.Od + (s.Do - s.Od) * (0.5 + 0.5 * Math.Sin(s.T == null ? a : a * 1.7)); }
         }

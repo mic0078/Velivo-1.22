@@ -40,7 +40,8 @@ namespace VelivoOrbit
                 try
                 {
                     var s = new Surowe { Id = n.Id, Czas = n.CreationTime.LocalDateTime }; try { s.App = n.AppInfo.AppUserModelId ?? ""; s.Nazwa = n.AppInfo.DisplayInfo.DisplayName ?? ""; } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException || ex is NullReferenceException || ex is NotImplementedException) { }   // program już odinstalowany
-                    var b = n.Notification.Visual.GetBinding(Windows.UI.Notifications.KnownNotificationBindings.ToastGeneric); if (b == null) continue; var t = b.GetTextElements().Select(x => x.Text?.Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList(); if (t.Count == 0) continue; s.Tytul = t[0]; s.Tresc = string.Join(" · ", t.Skip(1)).Replace("\r", "").Replace('\n', ' '); l.Add(s);
+                    var b = n.Notification.Visual.GetBinding(Windows.UI.Notifications.KnownNotificationBindings.ToastGeneric) ?? n.Notification.Visual.Bindings.FirstOrDefault(); var t = b?.GetTextElements().Select(x => x.Text?.Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList() ?? new List<string>(); if (t.Count == 0) { if (s.App == "") continue; t.Add(Tr("nowe powiadomienie")); }   // starszy wygląd albo sam obrazek też jest powiadomieniem
+                    s.Tytul = t[0]; s.Tresc = string.Join(" · ", t.Skip(1)).Replace("\r", "").Replace('\n', ' '); l.Add(s);
                 }
                 catch (System.Runtime.InteropServices.COMException) { }   // zniknęło w trakcie czytania
             }

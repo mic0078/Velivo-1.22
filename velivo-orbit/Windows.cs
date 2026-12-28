@@ -139,7 +139,8 @@ namespace VelivoOrbit
         internal static int ZamknijTe(IEnumerable<string> l) { int k = 0; foreach (var s in l) if (!long.TryParse(s, out var n) || !Wyslij(new IntPtr(n))) k = 1; return k; }
 
         // uruchamia Windows (osobny wątek: skrót do wyłączonego dysku sieciowego nie zatrzymuje kręgów); wynik: null = dobrze, "" = użytkownik zrezygnował, inaczej powód
-        internal static void Uruchom(string co, bool admin, Action<string> wynik, string arg = null)
+        static readonly object _srodowisko = new object();
+        internal static void Uruchom(string co, bool admin, Action<string> wynik, string arg = null, string strony = null)
         {
             var t = new Thread(() =>
             {
@@ -147,7 +148,8 @@ namespace VelivoOrbit
                 try
                 {
                     bool powloka = co.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
-                    using (Process.Start(new ProcessStartInfo(powloka ? "explorer.exe" : co, powloka ? co : arg ?? "") { UseShellExecute = true, Verb = admin ? "runas" : "" })) { }
+                    // polecenie dla silnika stron programu za osłoną: zmienna trafia tylko do niego
+                    lock (_srodowisko) try { if (strony != null) Environment.SetEnvironmentVariable(SilnikStron.Zmienna, strony); using (Process.Start(new ProcessStartInfo(powloka ? "explorer.exe" : co, powloka ? co : arg ?? "") { UseShellExecute = true, Verb = admin ? "runas" : "" })) { } } finally { if (strony != null) Environment.SetEnvironmentVariable(SilnikStron.Zmienna, null); }
                 }
                 catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { p = ""; }
                 catch (Exception ex) { Dziennik.Blad(ex, "otwieranie"); p = ex.Message; }

@@ -12,17 +12,30 @@ namespace VelivoOrbit
     // Zablokowanie silnika odcięłoby wszystkie takie programy naraz. Windows pozwala jednak dać silnikowi osobne polecenie dla każdego programu: osłonięty dostaje pośrednika, którego nie ma. Działa od następnego uruchomienia programu. Pisze śluza, bo zasady Windows zmienia tylko administrator
     static class SilnikStron
     {
-        internal const string Klucz = @"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", Znak = "--velivo-tarcza", Silnik = "msedgewebview2.exe"; internal static Func<string, RegistryKey> Korzen = sid => Registry.Users.OpenSubKey(sid, true);
+        internal const string Klucz = @"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", Znak = "--velivo-tarcza", Silnik = "msedgewebview2.exe", Zmienna = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+        // zapis dla całego komputera: zapis użytkownika silnik pomija, gdy program działa jako administrator, a nowsze wersje podobno częściej
+        internal static Func<RegistryKey> Korzen = () => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         internal static string Polecenie(int poziom) => Znak + " --proxy-server=127.0.0.1:9 --force-webrtc-ip-handling-policy=disable_non_proxied_udp" + (poziom == Zapora.Internet ? " --proxy-bypass-list=<local>;10.0.0.0/8;172.16.0.0/12;192.168.0.0/16;169.254.0.0/16;*.local;*.lan;*.home" : "");
         // odczyt bez zgody administratora
-        internal static Func<int, List<string>, bool> Jest = (poziom, pliki) => { using (var k = Registry.CurrentUser.OpenSubKey(Klucz)) return pliki.Select(Path.GetFileName).All(n => { var s = k?.GetValue(n) as string ?? ""; return poziom == 0 ? !s.Contains(Znak) : s.EndsWith(Polecenie(poziom), StringComparison.Ordinal); }); };
-        // cudze polecenia dla tego programu zostają; nasze jest zawsze na końcu
+        internal static Func<int, List<string>, bool> Jest = (poziom, pliki) => { using (var u = Korzen()) using (var k = u.OpenSubKey(Klucz)) return pliki.Select(Path.GetFileName).All(n => { var s = k?.GetValue(n) as string ?? ""; return poziom == 0 ? !s.Contains(Znak) : s.EndsWith(Polecenie(poziom), StringComparison.Ordinal); }); };
         internal static void Ustaw(string sid, int poziom, IEnumerable<string> pliki)
         {
-            using (var u = Korzen(sid)) using (var k = poziom == 0 ? u?.OpenSubKey(Klucz, true) : u?.CreateSubKey(Klucz)) if (k != null) foreach (var n in pliki.Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase))
+            var l = pliki.Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); using (var u = Korzen()) Wpisz(u, poziom, l); using (var u = Registry.Users.OpenSubKey(sid, true)) if (u != null) Wpisz(u, 0, l);   // to drugie sprząta po pierwszej wersji Tarczy
+        }
+        // cudze polecenia dla tego programu zostają; nasze jest zawsze na końcu
+        static void Wpisz(RegistryKey u, int poziom, List<string> nazwy)
+        {
+            using (var k = poziom == 0 ? u.OpenSubKey(Klucz, true) : u.CreateSubKey(Klucz)) if (k != null) foreach (var n in nazwy)
             {
                 var bylo = k.GetValue(n) as string ?? ""; int i = bylo.IndexOf(Znak, StringComparison.Ordinal); var obce = (i < 0 ? bylo : bylo.Substring(0, i)).Trim(); var ma = (obce + (poziom == 0 ? "" : " " + Polecenie(poziom))).Trim(); if (ma == "") k.DeleteValue(n, false); else if (ma != bylo) k.SetValue(n, ma);
             }
+        }
+        // druga, niezależna droga: program otwierany z Orbita dostaje polecenie wprost od niego (Velivo Przeglądarka sama przekazuje je silnikowi)
+        internal static string DlaProgramu(string plik) { var f = FolderyTarczy.Lista.Where(x => x.Poziom > 0 && x.Znane.Contains(plik, StringComparer.OrdinalIgnoreCase)).OrderByDescending(x => x.Poziom).FirstOrDefault(); return f == null ? null : Polecenie(f.Poziom); }
+        // czy silnik uruchomiony przez program naprawdę dostał polecenie; null = nie da się odczytać
+        internal static bool? Przyjal(uint pid)
+        {
+            try { using (var s = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid)) foreach (System.Management.ManagementObject o in s.Get()) using (o) if (o["CommandLine"] is string c) return c.Contains(Znak) || c.Contains("--proxy-server=127.0.0.1:9"); } catch (Exception ex) when (ex is System.Management.ManagementException || ex is COMException || ex is UnauthorizedAccessException) { } return null;
         }
     }
 

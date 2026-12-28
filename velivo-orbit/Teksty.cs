@@ -2196,6 +2196,13 @@ namespace Velivo
             { "Mimo osłony łączy się z internetem: ", "Still connects to the internet: " },
             { "Robi to plik ", "It is done by the file " },
             { "Zamknij program całkiem i otwórz od nowa", "Close the program fully and open it again" },
+            { "Otwórz od nowa", "Open it again" },
+            { "Strony mimo osłony: ", "Pages despite the shield: " },
+            { "Wspólny silnik stron Windows nie przyjął osłony", "The shared Windows page engine did not accept the shield" },
+            { "Odciąć cały silnik stron? Internet stracą też inne programy, które wyświetlają w sobie strony, na przykład komunikatory.", "Cut off the whole page engine? Other programs that show pages inside, such as messengers, will lose the internet too." },
+            { "Odetnij silnik", "Cut off the engine" },
+            { "Silnik stron Windows", "Windows page engine" },
+            { "nowe powiadomienie", "new notification" },
         };
     }
 }

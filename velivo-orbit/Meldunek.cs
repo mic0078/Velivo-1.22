@@ -21,7 +21,7 @@ namespace VelivoOrbit
         internal readonly string Klucz; internal readonly Meldunki Rodzaj;
         internal Meldunek(Meldunki r, string tytul, string opis, string guzik, Action a, Action koniec, ImageSource obraz = null, string klucz = null)
         {
-            Tytul = tytul; Opis = opis; Klucz = klucz; Rodzaj = r; t.Y = -Wys - 40; this.koniec = koniec; Width = Szer; Height = Wys; RenderTransform = t; bool j = Kolo.Jasny; uint barwa = r == Meldunki.Blad ? 0xFFFF6B81 : r == Meldunki.Kosz ? 0xFFB5A6FF : r == Meldunki.Nowe ? 0xFFFFD36B : 0xFF5FE3C0; bool trwa = klucz == Okno.KluczArch; var b = PanelWindows.Barwa(barwa); sekund = trwa ? 0 : r == Meldunki.Blad ? 0 : klucz == Okno.KluczUst ? 5 : 8;
+            Tytul = tytul; Opis = opis; Klucz = klucz; Rodzaj = r; t.Y = -Wys - 40; this.koniec = koniec; Width = Szer; Height = Wys; RenderTransform = t; bool j = Kolo.Jasny; uint barwa = r == Meldunki.Blad ? 0xFFFF6B81 : r == Meldunki.Kosz ? 0xFFB5A6FF : r == Meldunki.Nowe ? 0xFFFFD36B : 0xFF5FE3C0; bool trwa = klucz == Okno.KluczArch; var b = PanelWindows.Barwa(barwa); sekund = trwa ? 0 : r == Meldunki.Blad ? 0 : klucz == Okno.KluczUst ? guzik != null ? 12 : 5 : klucz == Okno.KluczObok ? 25 : 8;
             Color K(byte al, uint c) => Color.FromArgb(al, (byte)(c >> 16), (byte)(c >> 8), (byte)c); var kb = K(255, barwa); var tlo = new LinearGradientBrush(K(250, j ? 0xFFFFFFu : 0x0E1028u), K(250, j ? 0xE6DEFBu : 0x26285Cu), 90); tlo.Freeze();
             // kadłub: górna krawędź prosta, dolna łagodnie wygięta, ze światłem jak burty kokpitu
             const double W = Szer, H = Wys, s = 54, d = H - 5; StreamGeometry Ksz(bool pelny) { var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(2, 2), pelny, pelny); c.BezierTo(new Point(6, d * 0.62), new Point(s * 0.55, d), new Point(s * 1.7, d), true, true); c.LineTo(new Point(W - s * 1.7, d), true, false); c.BezierTo(new Point(W - s * 0.55, d), new Point(W - 6, d * 0.62), new Point(W - 2, 2), true, true); } g.Freeze(); return g; }
@@ -69,14 +69,20 @@ namespace VelivoOrbit
         void PokazMeldunek()
         {
             if (meldunek != null || meldunki.Count == 0 || zamyka) return; bool tu = WidacKosmos, tam = !tu && listwa?.IsVisible == true && !Przestrzen.CudzyPelnyEkran();
-            if (!tu && !tam) { if (meldunekZ == null) { meldunekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; meldunekZ.Tick += Dziennik.Pewnie(PokazMeldunek); } meldunekZ.Start(); return; }
+            bool nad = !tu && !tam && U.NadWszystkim; if (!tu && !tam && !nad) { if (meldunekZ == null) { meldunekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; meldunekZ.Tick += Dziennik.Pewnie(PokazMeldunek); } meldunekZ.Start(); return; }
             meldunekZ?.Stop(); var x = meldunki.Dequeue(); var g = (Grid)Content; Action a = x.a == null ? (Action)null : () => { if (!WidacKosmos) DoKregow(); x.a(); }; if (x.r == Meldunki.Blad) Dzwiek.Graj("menu"); else Dzwiek.Graj("wiecej", 4);
-            Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, () => { if (tu) g.Children.Remove(m); else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); }, x.i, x.k); PostepArchiwum();
-            if (tu) { m.HorizontalAlignment = HorizontalAlignment.Center; m.VerticalAlignment = VerticalAlignment.Top; m.Margin = new Thickness(0, 56, 0, 0); Grid.SetRowSpan(m, 3); g.Children.Add(m); } else listwa.Pokaz(m);
+            Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, () => { if (tu) g.Children.Remove(m); else if (nad) { nadWsz.IsOpen = false; nadWsz.Child = null; } else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); }, x.i, x.k); PostepArchiwum();
+            if (tu) { m.HorizontalAlignment = HorizontalAlignment.Center; m.VerticalAlignment = VerticalAlignment.Top; m.Margin = new Thickness(0, 56, 0, 0); Grid.SetRowSpan(m, 3); g.Children.Add(m); } else if (nad) nadWsz = NadWszystko(m); else listwa.Pokaz(m);
             if (x.k != null) UstapNastepnym(m);
         }
+        // u góry ekranu, nad wszystkim, także nad filmem na pełnym ekranie; nie zabiera klawiatury (właściciel 2026-12-28: „oglądam film i nie wiem, czy coś przyszło”)
+        System.Windows.Controls.Primitives.Popup nadWsz;
+        internal static System.Windows.Controls.Primitives.Popup NadWszystko(Meldunek m) { var g = new Grid { Width = Meldunek.Szer + 40, Height = Meldunek.Wys + 30, ClipToBounds = true }; m.VerticalAlignment = VerticalAlignment.Top; m.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(m); return new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, StaysOpen = true, Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute, HorizontalOffset = (SystemParameters.PrimaryScreenWidth - g.Width) / 2, VerticalOffset = 0, Child = g, IsOpen = true }; }
         // ostrzeżenie bez końca nie zatrzymuje kolejki
         void UstapNastepnym(Meldunek m) => Potem(6000, () => { if (meldunek != m) return; if (meldunki.Count > 0) m.Zamknij(); else UstapNastepnym(m); });
+        // po „Obok siebie”: co teraz zrobić (właściciel 2026-12-28: „powinna być informacja, co teraz”). Znika, gdy oba okna staną razem, a niewybranie niczego niczego nie zmienia
+        internal const string KluczObok = "obok";
+        internal void CoTerazObok(bool pion, string opis, Action rezygnuj) { BezMeldunku(KluczObok); Melduj(Meldunki.Nowe, Tr("Wskaż drugą aplikację"), opis ?? Tr(pion ? "Stanie pod spodem. Kliknij ją w Sterach albo uruchom" : "Staną obok siebie. Kliknij ją w Sterach albo uruchom"), Tr("Rezygnuję"), () => { rezygnuj(); BezMeldunku(KluczObok); OdswiezStery(); }, Kolo.Rysunek(pion ? "obok-pion" : "obok-poziom"), KluczObok); }
         // kłopot minął, zanim ktoś zamknął meldunek albo zanim w ogóle się pokazał
         void BezMeldunku(string klucz) { var l = meldunki.Where(x => x.k != klucz).ToList(); meldunki.Clear(); foreach (var x in l) meldunki.Enqueue(x); if (meldunek?.Klucz == klucz) meldunek.Zamknij(); }
         // wielkość i czas słowami: „8,2 GB · 1 min 12 s”

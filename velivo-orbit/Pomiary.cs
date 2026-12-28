@@ -61,7 +61,7 @@ namespace VelivoOrbit
 
         // ---------- sieć: megabajty na sekundę ----------
         static long sO, sW; static int siecCzas; static List<NetworkInterface> karty;
-        static List<NetworkInterface> Karty()
+        internal static List<NetworkInterface> Karty()
         {
             var l = new List<NetworkInterface>(); foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
             {

@@ -53,6 +53,7 @@ namespace VelivoOrbit
         public bool Ciekawostki { get; set; } = true;   // w dymku planety, czarnej dziury i na brzegu Słońca
         public int Filmy { get; set; }   // filmy w kulach: 0 płynne, 1 - 15 klatek na sekundę, 2 bez ruchu
         public int Powiadomienia { get; set; }   // nowe powiadomienia programów pokazuje: 0 Orbit, 1 Windows
+        public bool NadWszystkim { get; set; } = true;   // meldunki i powiadomienia także nad filmem i programem na pełnym ekranie
         public bool NiePrzeszkadzaj { get; set; }   // powiadomienia programów tylko na liście pod dzwonkiem
         public bool Ostrzezenia { get; set; } = true;   // mało miejsca, bateria, internet, zawieszony program, podłączony dysk
         public bool Nowosci { get; set; } = true;   // „Zdjęcie dnia” i nowości o planetach z internetu
@@ -133,6 +134,8 @@ namespace VelivoOrbit
         public bool BezAnimacji { get; set; }
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
+        public int LadWidok { get; set; }   // Ładownia: 0 duże kafle, 1 małe, 2 lista
+        public int TarczaKolej { get; set; }   // Tarcza: 0 nazwa A-Z, 1 ostatnio dodane
         public bool FolderyPlanety { get; set; }   // foldery jako planety zamiast Ładowni
         public bool JedenEkran { get; set; }   // drugi ekran nieużywany: wszystkie okna są na głównym
         public bool DrugiZwykly { get; set; }   // drugi ekran zostaje zwykłym Windowsem

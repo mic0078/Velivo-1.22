@@ -8,12 +8,12 @@ namespace VelivoOrbit
     static class PanelWindows
     {
         internal sealed class Temat { internal string Nazwa, Znak; internal uint Kolor; internal (string Nazwa, string Co)[] Rzeczy; }
-        // Co: „strona” = ms-settings:strona, „=program argumenty” = narzędzie Windows
+        // Co: „strona” = ms-settings:strona, „=program argumenty” = narzędzie Windows, „*nazwa” = okno Orbita
         internal static readonly Temat[] Tematy =
         {
             new Temat { Nazwa = "Ekran i wygląd", Kolor = 0xFF8FB4FF, Znak = "M3,5 H21 V16 H3 Z M9,20 H15 M12,16 V20", Rzeczy = new[] { ("Jasność i wielkość", "display"), ("Tapeta", "personalization-background"), ("Kolory", "colors"), ("Ekran blokady", "lockscreen"), ("Nocne światło", "nightlight"), ("Czcionki", "fonts") } },
             new Temat { Nazwa = "Dźwięk", Kolor = 0xFFFF8F6B, Znak = "M4,10 V14 H8 L13,18 V6 L8,10 Z M16,9 C17.5,10.5 17.5,13.5 16,15 M18.5,6.5 C21.5,9.5 21.5,14.5 18.5,17.5", Rzeczy = new[] { ("Głośność", "sound"), ("Głośność programów", "apps-volume"), ("Głośniki i mikrofony", "=control.exe mmsys.cpl") } },
-            new Temat { Nazwa = "Internet i sieć", Kolor = 0xFF5FE3C0, Znak = "M2.5,9.5 C8,4 16,4 21.5,9.5 M5.8,13 C9.5,9.3 14.5,9.3 18.2,13 M9.2,16.3 C11,14.6 13,14.6 14.8,16.3 M12,19.6 V19.7", Rzeczy = new[] { ("Wi-Fi", "network-wifi"), ("Internet z kabla", "network-ethernet"), ("Stan sieci", "network-status"), ("VPN", "network-vpn"), ("Hotspot", "network-mobilehotspot"), ("Karty sieciowe", "=control.exe ncpa.cpl") } },
+            new Temat { Nazwa = "Internet i sieć", Kolor = 0xFF5FE3C0, Znak = "M2.5,9.5 C8,4 16,4 21.5,9.5 M5.8,13 C9.5,9.3 14.5,9.3 18.2,13 M9.2,16.3 C11,14.6 13,14.6 14.8,16.3 M12,19.6 V19.7", Rzeczy = new[] { ("Włącz / wyłącz", "*wylacznik"), ("Wi-Fi", "network-wifi"), ("Internet z kabla", "network-ethernet"), ("Stan sieci", "network-status"), ("Ruch w sieci", "*ruch"), ("VPN", "network-vpn"), ("Tarcza", "*tarcza"), ("Hotspot", "network-mobilehotspot"), ("Karty sieciowe", "=control.exe ncpa.cpl") } },
             new Temat { Nazwa = "Urządzenia", Kolor = 0xFFFFD36B, Znak = "M7,8 V3 H17 V8 M7,17 H4 V8 H20 V17 H17 M7,14 H17 V21 H7 Z", Rzeczy = new[] { ("Bluetooth", "bluetooth"), ("Drukarki", "printers"), ("Mysz", "mousetouchpad"), ("Klawiatura", "=control.exe /name Microsoft.Keyboard"), ("Wszystkie części komputera", "=mmc.exe devmgmt.msc") } },
             new Temat { Nazwa = "Programy", Kolor = 0xFFB5A6FF, Znak = "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M17,14 V20 M14,17 H20", Rzeczy = new[] { ("Usuń program", "appsfeatures"), ("Czym otwierać pliki", "defaultapps"), ("Start z Windows", "startupapps"), ("Dodatki Windows", "=optionalfeatures.exe") } },
             new Temat { Nazwa = "Konta", Kolor = 0xFF8FB4FF, Znak = "M12,12 A4,4 0 1 0 12,4 A4,4 0 1 0 12,12 M4.5,20.5 C5,13 19,13 19.5,20.5", Rzeczy = new[] { ("Twoje konto", "yourinfo"), ("Hasło i logowanie", "signinoptions"), ("Inne osoby", "otherusers") } },

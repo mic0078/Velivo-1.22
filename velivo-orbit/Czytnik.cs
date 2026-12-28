@@ -268,7 +268,7 @@ namespace VelivoOrbit
                 try { var v = FileVersionInfo.GetVersionInfo(r.Cel); m = Slowa(v.FileDescription); if (m == "") m = Slowa(v.ProductName); if (m != "") return m; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { }
             return cel.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\", StringComparison.Ordinal) ? "komputer" : "";
         }
-        static string Slowa(string t)
+        internal static string Slowa(string t)
         {
             if (string.IsNullOrWhiteSpace(t)) return ""; t = " " + t.ToLowerInvariant();
             foreach (var g in _slowa) foreach (var x in g.s.Split('|')) { bool cale = x.Length <= 5 || x[x.Length - 1] == '$'; var s = x.TrimEnd('$'); for (int i = t.IndexOf(s, StringComparison.Ordinal); i >= 0; i = t.IndexOf(s, i + 1, StringComparison.Ordinal)) if (!char.IsLetterOrDigit(t[i - 1]) && (!cale || i + s.Length == t.Length || !char.IsLetter(t[i + s.Length]))) return g.m; }

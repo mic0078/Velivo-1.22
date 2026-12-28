@@ -63,7 +63,21 @@ namespace VelivoOrbit
                 (Tr("Wrzuć program"), () => { if (inne.Count == 0) { Powiedz(Tr("Wszystkie programy ze Sterów już tu są. Inny program: prawy przycisk na nim i „Połóż w Sterach”")); return; } Ktory(Tr("Który program wrzucić?"), inne, x => DoGrupy(x.K, NazwaWpisu(x), m)); }),
                 (Tr("Wyjmij program"), () => Ktory(Tr("Który program na wierzch?"), l, x => DoGrupy(x.K, NazwaWpisu(x), NaWierzchu))),
                 (Tr("Do innej grupy"), () => Ktory(Tr("Który program przełożyć?"), l, x => WybierzGrupe(x.K, NazwaWpisu(x)))),
-            }, true, "o-dodaj", "o-listwa", "o-zamien");
+                (Tr("Zdejmij ze Sterów"), () =>
+                {
+                    var p = l.GroupBy(q => q.K).Select(q => q.First()).Where(q => q.K.StartsWith("r:", StringComparison.Ordinal) && U.Listwa.Contains(q.K.Substring(2))).ToList(); if (p.Count == 0) { Powiedz(Tr("Te programy są w Sterach tylko dlatego, że działają. Znikną, gdy je zamkniesz")); return; }
+                    Krag(Srodek(), Tr("Co zdjąć ze Sterów?"), new[] { (Tr("Cała grupa"), (Action)(() => ZdejmijZeSterow(NazwaGrupy(m), p.Select(q => q.K).ToArray()))) }.Concat(p.Select(q => (NazwaWpisu(q), (Action)(() => ZdejmijZeSterow(NazwaWpisu(q), new[] { q.K }))))).ToList(), true, "o-listwa-");
+                }),
+            }, true, "o-dodaj", "o-listwa", "o-zamien", "o-listwa-");
+        }
+        // przypięte znika ze Sterów, a po pomyłce wraca jednym kliknięciem na to samo miejsce i do tej samej grupy (właściciel 2026-12-28); działający program widać, dopóki jest otwarty
+        internal void ZdejmijZeSterow(string nazwa, string[] klucze)
+        {
+            var bylo = klucze.Select(k => (k, id: k.Substring(2), i: U.Listwa.IndexOf(k.Substring(2)), g: U.SteryGrupy != null && U.SteryGrupy.TryGetValue(k, out var g) ? g : null)).Where(x => x.i >= 0).OrderBy(x => x.i).ToList(); foreach (var x in bylo) { U.Listwa.Remove(x.id); U.SteryGrupy?.Remove(x.k); } bool dziala1 = bylo.Any(x => Wszystko.FirstOrDefault(r => r.Id == x.id) is Rzecz r && Dziala(r));
+            Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); MeldujZmiane(Meldunki.Gotowe, nazwa, Tr(bylo.Count > 1 ? "Grupa zdjęta ze Sterów" : "Nie leży już w Sterach") + (dziala1 ? ". " + Tr("Co działa, widać do zamknięcia") : ""), Tr("Przywróć"), () =>
+            {
+                foreach (var x in bylo) { if (!U.Listwa.Contains(x.id)) U.Listwa.Insert(Math.Min(x.i, U.Listwa.Count), x.id); if (x.g != null) { U.SteryGrupy = U.SteryGrupy ?? new Dictionary<string, string>(); U.SteryGrupy[x.k] = x.g; } } Dzwiek.Graj("odlozenie"); Zapisz(); OdswiezStery(); Zrobione(nazwa, Tr("Wszystko wróciło na swoje miejsce"));
+            });
         }
 
         // ---------- otwarta grupa ----------

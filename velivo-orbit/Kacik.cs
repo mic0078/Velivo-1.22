@@ -46,12 +46,12 @@ namespace VelivoOrbit
         }
         internal void Koniec() => Zmieniona -= zmiana;
         // wołane z zegara okna; rysuje tylko przy zmianie
-        internal void Odswiez() { var (p, l) = Win.Prad(); Rysuj(Internet, p, l); }
+        internal void Odswiez() { var (p, l) = Win.Prad(); Rysuj(Internet, p, l, Sluza.Stan); } internal static void Zglos() => Zmieniona?.Invoke();
         internal int Nr { get; private set; }
-        internal void Rysuj(Siec s, int procent, bool prad)
+        internal void Rysuj(Siec s, int procent, bool prad, int odciete = 0)
         {
-            var n = s + "|" + procent + prad + Kolo.Jasny + Zestaw.Realne; if (n == stan) return; stan = n; Nr++; Kola.Clear();
-            Dodaj(Okno.TloZnak, 0xFF8FB4FF, "", Tr("Daleka galaktyka: programy, które działają schowane"), "W tle"); var fala = PanelWindows.T("Internet i sieć").Znak; var opis = Tr(s == Siec.WiFi ? "Internet: Wi-Fi" : s == Siec.Kabel ? "Internet: kabel" : s == Siec.Brak ? "Nie ma internetu" : "Internet i sieć");
+            if (odciete > 0) s = Siec.Brak; var n = odciete + "|" + s + "|" + procent + prad + Kolo.Jasny + Zestaw.Realne; if (n == stan) return; stan = n; Nr++; Kola.Clear();
+            Dodaj(Okno.TloZnak, 0xFF8FB4FF, "", Tr("Daleka galaktyka: programy, które działają schowane"), "W tle"); var fala = PanelWindows.T("Internet i sieć").Znak; var opis = Tr(odciete == 1 ? "Internet wyłączony, sieć domowa działa" : odciete == 2 ? "Internet i sieć domowa odcięte" : s == Siec.WiFi ? "Internet: Wi-Fi" : s == Siec.Kabel ? "Internet: kabel" : s == Siec.Brak ? "Nie ma internetu" : "Internet i sieć");
             Dodaj(s == Siec.Kabel ? Kabel : s == Siec.Brak ? fala + Brak : fala, s == Siec.Brak ? Czer : Ziel, "", opis, "Internet i sieć");
             if (procent >= 0) Dodaj(Znak(procent, prad), prad || procent > 50 ? Ziel : procent > 20 ? Zol : Czer, procent.ToString(), Tr("Bateria: ") + procent + "%" + (prad ? ", " + Tr("podłączony prąd") : ""), "Zasilanie");
         }

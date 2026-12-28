@@ -90,6 +90,17 @@ namespace VelivoOrbit
             if (jeden) { t.TextWrapping = TextWrapping.NoWrap; t.MaxWidth = double.PositiveInfinity; t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); jeden = t.DesiredSize.Width > szer; t.MaxWidth = szer; }   // jeden wiersz przewija się w bok, kilka w górę
             var p = new StackPanel(); p.Children.Add(_obraz); p.Children.Add((_przewija = jeden || wiersze > 3) ? jeden ? new Przewijany(t, szer) : new Przewijany(t, szer, wys) : (UIElement)t); Content = p; System.Windows.Automation.AutomationProperties.SetName(this, nazwa); if (Ikony.Miniatura(i) || WygladFolderow.Jak(i) == WygladFolderow.Uklad.Pelny) Obraz(i); return this;
         }
+        // złoty znak na brzegu kuli: czekają nowe wiadomości; przy pojawieniu się kilka razy pulsuje
+        Border _znak; string _znakT;
+        internal void Znaczek(string t, string opis)
+        {
+            if (t == _znakT) return; _znakT = t; ApplyTemplate(); if (!((GetTemplateChild("ozdoba") as Canvas)?.Parent is Grid g)) return; if (_znak != null) g.Children.Remove(_znak); _znak = null; System.Windows.Automation.AutomationProperties.SetHelpText(this, t == null ? "" : opis); if (t == null) return;
+            double w = Math.Max(24, Math.Min(38, D * 0.2)); var n = T(t, w * 0.56, null, Ciemny); n.TextWrapping = TextWrapping.NoWrap; n.VerticalAlignment = VerticalAlignment.Center; n.Margin = new Thickness(0, 0, 0, 1); var s = new ScaleTransform(1, 1);
+            _znak = new Border { Height = w, MinWidth = w, CornerRadius = new CornerRadius(w / 2), Padding = new Thickness(w * 0.22, 0, w * 0.22, 0), Background = B(0xFFFFD36B), BorderBrush = B(0xE6FFF6DC), BorderThickness = new Thickness(1.5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, D * 0.1 - w * 0.4, D * 0.1 - w * 0.4, 0), IsHitTestVisible = false, Child = n, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = s, Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 0, Color = Color.FromRgb(0xFF, 0xD3, 0x6B), Opacity = 0.75 } }; g.Children.Add(_znak);
+            var a = new DoubleAnimation(1, 1.28, TimeSpan.FromMilliseconds(330)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(4), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }; s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        }
+        // mały drugi wiersz pod nazwą: stan tego, co kryje się w kuli
+        internal void Dopisz(string s) { var t = T(s, Math.Max(11, D * 0.075), FontWeights.Normal, Mieta); t.TextWrapping = TextWrapping.NoWrap; ((StackPanel)Content).Children.Add(new Przewijany(t, D * 0.8) { HorizontalAlignment = HorizontalAlignment.Center }); System.Windows.Automation.AutomationProperties.SetName(this, _podpis + ", " + s); }
         // za długa nazwa najpierw trochę maleje, a gdy to nie wystarcza, dostaje trzeci wiersz; jeszcze dłuższa przewija się (Przewijany)
         static int Zmiesc(string nazwa, ref double pismo, double szer, int cel)
         {

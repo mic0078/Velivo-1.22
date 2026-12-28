@@ -28,6 +28,22 @@ namespace VelivoOrbit
         {
             if (JakiPlik(r) == Rodzaj.Nic) return; var obok = (w.T == Typ.Zarzadca ? zTu.L.Where(x => !x.Folder).Select(DoZobaczenia) : WLadowni ? PlikiLadowni() : Lista()).Where(x => JakiPlik(x) != Rodzaj.Nic).ToList(); if (!obok.Any(x => x.Id == r.Id)) obok = new System.Collections.Generic.List<Rzecz> { r }; Podejrzyj(new Kolejnosc { L = obok, Nr = obok.FindIndex(x => x.Id == r.Id) }, false, JakiPlik(r) == Rodzaj.Film, false);
         }
+        // zdjęcie idzie do schowka jako obraz i jako plik: wklei się w rozmowie, w dokumencie i w folderze (właściciel 2026-12-28: „brakuje kopiuj i edytuj”)
+        void KopiujZPodgladu(Rzecz r, Rodzaj co)
+        {
+            var l = new System.Collections.Generic.List<string> { r.Otworz }; if (co != Rodzaj.Zdjecie) { DoSchowka(l, false); return; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                BitmapSource b = null; try { b = (BitmapSource)Zdjecie(r.Otworz, int.MaxValue); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is FileFormatException || ex is OutOfMemoryException || ex is ArgumentException || ex is OverflowException) { Dziennik.Blad(ex, "kopiowanie obrazu"); }
+                Dispatcher.BeginInvoke(new Action(() => { if (b == null) DoSchowka(l, false); else ObrazDoSchowka(b, 0, ok => { if (ok) Dzwiek.Graj("odlozenie"); MeldujZmiane(ok ? Meldunki.Gotowe : Meldunki.Blad, Tr(ok ? "Skopiowane" : "Nie udało się skopiować"), Tr(ok ? "Wklej w rozmowie, dokumencie albo folderze" : "Schowek jest zajęty przez inny program. Spróbuj jeszcze raz")); }, r.Otworz); }));
+            });
+        }
+        // program, który Windows ma do poprawiania takich plików; gdy żadnego nie wybrano, Paint albo Notatnik
+        internal static Func<string, string, string, bool> Poprawia = (plik, arg, jak) => { try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(plik, arg) { UseShellExecute = true, Verb = jak })) return true; } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is IOException) { return false; } };
+        void Edytuj(Rzecz r, Rodzaj co)
+        {
+            var n = r.Nazwa.Split('\n')[0]; Dzwiek.Graj("program"); Powiedz(Tr("Otwieram do poprawek: ") + n); ThreadPool.QueueUserWorkItem(_ => { if (!Poprawia(r.Otworz, "", "edit") && !Poprawia(co == Rodzaj.Zdjecie ? "mspaint.exe" : "notepad.exe", "\"" + r.Otworz + "\"", "")) Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Nie ma programu do poprawiania tego pliku")))); });
+        }
         void Podejrzyj(Kolejnosc q, bool wznow, bool graj, bool sam)
         {
             var r = q.L[q.Nr]; var co = JakiPlik(r); bool nagranie = co == Rodzaj.Film || co == Rodzaj.Dzwiek; grajDalej = nagranie && graj && gra != null; try { Nakladka(); } finally { grajDalej = false; } int nr = ktoryPodglad; double W = Ekran.ActualWidth, H = Ekran.ActualHeight, d = Math.Min(H * 0.88, W * 0.8); var c = Srodek(); var dy = Dysk(c, d, "", 16); var g = new Grid(); dy.Child = g;
@@ -60,7 +76,7 @@ namespace VelivoOrbit
             var us = P(Tr("Usuń"), () => WyrzucPliki(new System.Collections.Generic.List<string> { r.Otworz }, tak =>
             {
                 if (nakladka.Visibility == Visibility.Visible || zamyka) return; if (tak) { q.L = q.L.Where(x => x != r).ToList(); if (q.L.Count == 0) return; q.Nr = Math.Min(q.Nr, q.L.Count - 1); } Podejrzyj(q, true, false, false);
-            }), false); us.BorderBrush = Kolo.B(0xFFFF8F6B); P(Tr("Otwórz"), () => { ZamknijNakladke(); Otworz(r, Srodek()); }, false); var wroc = P(Tr("Wróć"), ZamknijNakladke, true); if (dalej != null) spod.Children.Add(dalej); if (nagranie && graj) gorny.Children[0].Focus(); else wroc.Focus(); if (q.L.Count < 2) return;
+            }), false); us.BorderBrush = Kolo.B(0xFFFF8F6B); P(Tr("Kopiuj"), () => KopiujZPodgladu(r, co), false); if (co == Rodzaj.Zdjecie || co == Rodzaj.Tekst) P(Tr("Edytuj"), () => { ZamknijNakladke(); Edytuj(r, co); }, false); P(Tr("Otwórz"), () => { ZamknijNakladke(); Otworz(r, Srodek()); }, false); var wroc = P(Tr("Wróć"), ZamknijNakladke, true); if (dalej != null) spod.Children.Add(dalej); if (nagranie && graj) gorny.Children[0].Focus(); else wroc.Focus(); if (q.L.Count < 2) return;
             double s2 = Math.Max(48, Math.Min(76, d * 0.1)); void Strzalka(string z, string n, double x, int o) { var k = new Kolo(s2, Kolo.TloMenu, Kolo.Linia) { ToolTip = Listwa.Dymek(n) }; k.Sama(PanelWindows.Obraz(z, Nieb), n, s2 * 0.5); k.Click += (s, e) => { q.Nr = ((q.Nr + o) % q.L.Count + q.L.Count) % q.L.Count; Podejrzyj(q, wznow, q.Nazwa != null || JakiPlik(q.L[q.Nr]) == Rodzaj.Film || wznow, false); }; k.Postaw(nakladka, new Point(x, c.Y)); }
             double ox = Math.Min(d / 2 + s2 * 0.75, W / 2 - s2 / 2 - 6); Strzalka(Lewo, Tr("Poprzedni"), c.X - ox, -1); Strzalka(Prawo, Tr("Następny"), c.X + ox, 1);
         }

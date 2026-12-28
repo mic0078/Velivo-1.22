@@ -70,7 +70,7 @@ namespace VelivoOrbit
             wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(c == null ? Tr("Nie ma dokąd wrócić") : Tr("Wróć do: ") + c.Value.nazwa); dalej.ToolTip = Listwa.Dymek(d == null ? Tr("Dalej nic już nie ma") : Tr("Dalej do: ") + d.Value.nazwa); stan = ""; Odswiez();
         }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
-        double SzerSzukania => szer < 800 ? 84 : Math.Min(340, 150 + (szer - 700) * 0.15);
+        double SzerSzukania => szer < 800 ? 84 : Math.Min(262, 130 + (szer - 700) * 0.12);
         internal void Szerokosc(double w) { if (w == szer && stan != "") { Odswiez(); return; } szer = w; if (w <= 0) return; hi.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; szukanie.Width = SzerSzukania; programy.Visibility = w < 1000 ? Visibility.Collapsed : Visibility.Visible; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }

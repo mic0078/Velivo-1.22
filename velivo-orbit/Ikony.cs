@@ -26,7 +26,18 @@ namespace VelivoOrbit
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
 
         const int Px = 128;
-        internal static ImageSource Pobierz(Rzecz r)
+        // Małą ikonę Windows wkłada w środek dużego przezroczystego kwadratu z cienką obwódką i w kuli zostaje z niej drobinka (właściciel 2026-12-28: „popraw, zauważyłem to wcześniej”). Wtedy okładka gry ze Steam, a gdy jej nie ma, sam środek bez ramki
+        internal static ImageSource Pobierz(Rzecz r) { var i = ZWindows(r); return BezRamki(i) is ImageSource s ? IkonaGry.Okladka(r.Otworz + " " + r.Cel) ?? s : i; }
+        // null = ikona nie jest w ramce i zostaje, jaka była
+        internal static ImageSource BezRamki(ImageSource i)
+        {
+            if (!(i is BitmapSource b) || b.PixelWidth != b.PixelHeight || b.PixelWidth < 64 || b.PixelWidth > 1024 || b.Format == PixelFormats.Bgr32) return null; int n = b.PixelWidth, brzeg = Math.Max(2, n / 32), x0 = n, y0 = n, x1 = -1, y1 = -1; var d = new byte[n * n * 4]; new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0).CopyPixels(d, n * 4, 0); byte A(int x, int y) => d[(y * n + x) * 4 + 3];
+            // obwódka biegnie wzdłuż wszystkich czterech brzegów
+            for (int bok = 0; bok < 4; bok++) { int jest = 0; for (int j = 0; j < n; j++) for (int g = 0; g < brzeg; g++) { int k = bok % 2 == 0 ? g : n - 1 - g; if ((bok < 2 ? A(k, j) : A(j, k)) >= 8) { jest++; break; } } if (jest < n * 0.7) return null; }
+            for (int y = brzeg; y < n - brzeg; y++) for (int x = brzeg; x < n - brzeg; x++) if (A(x, y) > 20) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+            int m = Math.Max(x1 - x0, y1 - y0) + 1; if (x1 < 0 || m < 8 || m > n * 0.6) return null; m += 2; int l = Math.Max(0, Math.Min(n - m, (x0 + x1 + 1 - m) / 2)), t = Math.Max(0, Math.Min(n - m, (y0 + y1 + 1 - m) / 2)); var s = new byte[m * m * 4]; for (int y = 0; y < m; y++) Buffer.BlockCopy(d, ((t + y) * n + l) * 4, s, y * m * 4, m * 4); var w = BitmapSource.Create(m, m, 96, 96, PixelFormats.Pbgra32, null, s, m * 4); w.Freeze(); return w;
+        }
+        static ImageSource ZWindows(Rzecz r)
         {
             string z = r.IkonaZ; if (z != null && Directory.Exists(z)) z = IkonaGry.Program(z, r.Nazwa);
             if (z != null) try { var i = Duza(z) ?? Mala(z); if (i != null) return i; } catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is NotImplementedException) { }

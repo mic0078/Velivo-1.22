@@ -110,6 +110,8 @@ namespace VelivoOrbit
         }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami
         void Pilnuj() { if (Przestrzen.NakladkaTeraz) return; if (p.Biezacy != IntPtr.Zero && (p.FilmNaCalymEkranie && !wysunieta) == IsVisible) Pokaz(true); else if (IsVisible) p.PasekPodListwe(ja); }
+        // zamyka je tylko Orbit: polecenie zamknięcia z zewnątrz zostawiało działający program z zamkniętym oknem i przy następnej zmianie kończył się awarią (2026-12-28)
+        bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
         protected override void OnClosed(EventArgs e) { p.Tyk -= Pilnuj; foreach (var t in new[] { zegar, mysz, wiad, oddaj }) t.Stop(); okienko.IsOpen = wiadomosc.IsOpen = false; BezMeldunku(); pasek.Koniec(); oprawa.Close(); tlem.Close(); pytanie.Close(); base.OnClosed(e); }
     }
 }

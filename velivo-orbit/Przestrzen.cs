@@ -64,7 +64,7 @@ namespace VelivoOrbit
         internal Przestrzen(IntPtr nasze, Func<string, bool> wolneOkna, Func<string, double[]> stoi, Func<string, bool> wOknie, int nrEkranu = 1)
         {
             druga = nrEkranu > 1; plik = druga ? Path.Combine(Path.GetDirectoryName(Plik), "okna-" + nrEkranu + ".json") : Plik; this.nasze = nasze; wolne = wolneOkna; this.stoi = stoi; this.wOknie = wOknie; GetWindowThreadProcessId(nasze, out pid); PoAwarii(plik); if (!druga) for (int i = 2; i <= 8; i++) PoAwarii(Path.Combine(Path.GetDirectoryName(Plik), "okna-" + i + ".json"));   // także ekranu, którego już nie ma
-            zd = (a, b, h, ob, d, e, f) => { if (ob == 0) Zmienilo(h); }; hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0); zdP = (a, b, h, ob, d, e, f) => { if (ob != 0 || d != 0) return; if (Zauwazone != null && (GetWindowLong(h, -20) & 8) != 0 && GetWindowTextLength(h) == 6) Zauwazone(h); Pokazalo(h); }; hookP = SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, zdP, 0, 0, 0);   // 3 = inne okno na wierzchu
+            zd = (a, b, h, ob, d, e, f) => { if (ob == 0) try { Wyszlo(h); } catch (Exception ex) { Dziennik.Blad(ex, "okno na wierzchu"); } }; burza.Tick += Dziennik.Pewnie(PoBurzy); hook = SetWinEventHook(3, 3, IntPtr.Zero, zd, 0, 0, 0); zdP = (a, b, h, ob, d, e, f) => { if (ob != 0 || d != 0) return; try { if (Zauwazone != null && (GetWindowLong(h, -20) & 8) != 0 && GetWindowTextLength(h) == 6) Zauwazone(h); Pokazalo(h); } catch (Exception ex) { Dziennik.Blad(ex, "pokazane okno"); } }; hookP = SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, zdP, 0, 0, 0);   // 3 = inne okno na wierzchu
             czuwa.Tick += Dziennik.Pewnie(() => { if (Teraz != IntPtr.Zero && (wlasne.ContainsKey(Teraz) && proby.ContainsKey(Teraz) || MaleNaWierzchu(Teraz))) Pilnuj(); PilnujTla(); Tyk?.Invoke(); if (Teraz != IntPtr.Zero && IsWindowVisible(Teraz) && !IsIconic(Teraz) && !oporne.Contains(Teraz) && !MojEkran(Teraz)) { Uciekl?.Invoke(Teraz); return; } if (!druga) Podniesienie(); CoZaslania(); if ((GetAsyncKeyState(1) & 0x8001) != 0) BoczneMyszy.Klikniete = Environment.TickCount; var h = GetForegroundWindow(); if (h != widziane || Teraz == IntPtr.Zero && h != nasze && !Nakladka(h) && (Nadaje(h) || h != Luzem && Duze(h)) && !PelnyEkran(h)) Zmienilo(h); PasekPodKregi(); if (Biezacy == IntPtr.Zero || IsWindowVisible(Biezacy)) schowany = 0; else if (!Nakladka(h) && (h != IntPtr.Zero || !IsWindow(Biezacy) || ++schowany > 3)) { GetWindowThreadProcessId(h, out var q); if (Pulpit(h) || q == pid) { if (!ZostajeDruga()) Pusto?.Invoke(); } else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } } }); czuwa.Start();   // zapas, gdy Windows nie zgłosi zmiany; także okno, które dopiero po chwili stało się zwykłym oknem (ekran powitalny programu)
             potem.Tick += (s, e) => { var h = GetForegroundWindow(); if (h == IntPtr.Zero && ++pustych < 5) return; potem.Stop(); pustych = 0; if (Pulpit(h) && (Biezacy != IntPtr.Zero || h != IntPtr.Zero) && !ZostajeDruga()) Pusto?.Invoke(); };
         }
@@ -229,12 +229,20 @@ namespace VelivoOrbit
         }
         bool PelnyEkran(IntPtr h) { if (stare.ContainsKey(h) || IsZoomed(h) || !GetWindowRect(h, out var r)) return false; var e = Ekran(); return r.L <= e.L && r.T <= e.T && r.R >= e.R && r.B >= e.B; }
 
+        // Dwa okna potrafią odbierać sobie wierzch kilkadziesiąt razy na sekundę (przeglądarka i okienko dodatku tłumaczącego). Cała praca po każdej takiej zmianie zatrzymywała Orbita, aż Windows go zamykał (dziennik właściciela 2026-12-28).
+        // Powyżej ośmiu zmian na sekundę Orbit patrzy więc cztery razy na sekundę, co jest na wierzchu, a gdy się uspokoi, wraca do zwykłej pracy
+        readonly DispatcherTimer burza = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; readonly Queue<int> zmiany = new Queue<int>(); int wBurzy;
+        void Wyszlo(IntPtr h)
+        {
+            if (!druga) Zastoj.NaWierzchu(h == nasze ? "Kosmos" : Path.GetFileName(Win.Program(h)) + " [" + Klasa(h) + "]"); if (burza.IsEnabled) { wBurzy++; return; }
+            int t = Environment.TickCount; zmiany.Enqueue(t); while (unchecked(t - zmiany.Peek()) > 1000) zmiany.Dequeue(); if (zmiany.Count > 8) { zmiany.Clear(); wBurzy = 0; burza.Start(); return; } Zmienilo(h);
+        }
+        void PoBurzy() { if (koniec) { burza.Stop(); return; } if (wBurzy < 2) burza.Stop(); wBurzy = 0; var h = GetForegroundWindow(); if (h != widziane) Zmienilo(h); }
         void Zmienilo(IntPtr h)
         {
             if (h != IntPtr.Zero && !IsWindowVisible(h)) { widziane = IntPtr.Zero; return; }   // schowane - gdy program pokaże je znowu, ma być zauważone jak nowe
             // to, co dzieje się na innym ekranie, nie rusza naszego: ani kliknięcie tam, ani zamknięcie tamtego programu, po którym na wierzchu zostaje sam pulpit Windows
             if (Pulpit(h)) { var n = Biezacy != IntPtr.Zero ? Biezacy : nasze; if (naInnym && IsWindowVisible(n) && !IsIconic(n)) { widziane = h; return; } } else if (naInnym = h != nasze && !MojEkran(h)) { widziane = h; potem.Stop(); NaInnym?.Invoke(h); return; }
-            if (!druga && h != widziane) Zastoj.NaWierzchu(h == nasze ? "Kosmos" : Path.GetFileName(Win.Program(h)) + " [" + Klasa(h) + "]");
             var przed = widziane; widziane = h; potem.Stop(); if (przypiete.Contains(h) || przypiete.Contains(GetAncestor(h, 3))) return; GetWindowThreadProcessId(h, out var p); if (h == nasze) { if (ZostajeDruga()) return; Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }
             if (p == pid) return;   // nasza listwa i menu
             if (Nakladka(h)) return;   // zrzut ekranu, lupa… - nic nie ruszamy i nie zabieramy klawiatury
@@ -474,6 +482,6 @@ namespace VelivoOrbit
         internal void Oddaj(IntPtr h) { if (!stare.TryGetValue(h, out var z)) return; var drugi = Rozlacz(h); Zapomnij(h); Przywroc(z); Zapisz(); if (Teraz != h) return; Teraz = widziane = IntPtr.Zero; if (drugi != IntPtr.Zero && IsWindowVisible(drugi)) Postaw(drugi); Zmiana?.Invoke(); }
         void Zapomnij(IntPtr h) { stare.Remove(h); wlasne.Remove(h); nadane.Remove(h); przyjete.Remove(h); proby.Remove(h); gdzie.Remove(h); rozmiar.Remove(h); przypiete.Remove(h); }
         bool koniec;
-        public void Dispose() { if (koniec) return; koniec = true; czuwa.Stop(); potem.Stop(); UnhookWinEvent(hook); UnhookWinEvent(hookP); foreach (var h in podniesione) if (IsWindow(h)) SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); foreach (var z in stare.Values) Przywroc(z); stare.Clear(); if (druga) { var pa = MojPasek(); if (pa != IntPtr.Zero) SetWindowPos(pa, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } else { przypiete.Clear(); foreach (var z in przeniesione.Values) Przywroc(z); przeniesione.Clear(); } Zapisz(); GC.KeepAlive(zd); GC.KeepAlive(zdP); }
+        public void Dispose() { if (koniec) return; koniec = true; burza.Stop(); czuwa.Stop(); potem.Stop(); UnhookWinEvent(hook); UnhookWinEvent(hookP); foreach (var h in podniesione) if (IsWindow(h)) SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); foreach (var z in stare.Values) Przywroc(z); stare.Clear(); if (druga) { var pa = MojPasek(); if (pa != IntPtr.Zero) SetWindowPos(pa, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); } else { przypiete.Clear(); foreach (var z in przeniesione.Values) Przywroc(z); przeniesione.Clear(); } Zapisz(); GC.KeepAlive(zd); GC.KeepAlive(zdP); }
     }
 }

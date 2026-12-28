@@ -49,6 +49,8 @@ namespace VelivoOrbit
         // schowane okno pamięta ostatni obraz i pokazane od razu na swoim miejscu przez moment miało starą ramkę (nagranie właściciela 2026-12-27). Rysuje się więc najpierw nad ekranem, a na miejsce trafia gotowe, po drugiej klatce
         Przestrzen.Prostokat? naMiejsce; int klatek; internal Action Stoi; internal bool Widac => IsVisible;
         void Gotowa(object s, EventArgs e) { if (++klatek < 3) return; CompositionTarget.Rendering -= Gotowa; if (naMiejsce is Przestrzen.Prostokat p && IsVisible) { naMiejsce = null; SetWindowPos(ja, NadCzym, p.L, p.T, p.W, p.H, 0x10); o.PrzypieteNadOprawa(this); Stoi?.Invoke(); } }
+        // zamyka je tylko Orbit: polecenie zamknięcia z zewnątrz zostawiało działający program z zamkniętym oknem i przy następnej zmianie kończył się awarią (2026-12-28)
+        bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
         internal void Schowaj() { podTym = IntPtr.Zero; if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)

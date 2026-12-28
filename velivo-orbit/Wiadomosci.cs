@@ -11,12 +11,12 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         readonly Dictionary<string, (int ile, bool miga)> sygnaly = new Dictionary<string, (int, bool)>();   // program -> ile okienek i czy miga
-        static bool DoRozmow(string nazwa) => Rozpoznanie.Slowa(nazwa) == "rozmowy";
+        static readonly Dictionary<string, bool> doRozmow = new Dictionary<string, bool>(); static bool DoRozmow(string nazwa) { if (!doRozmow.TryGetValue(nazwa, out var b)) { if (doRozmow.Count > 3000) doRozmow.Clear(); doRozmow[nazwa] = b = Rozpoznanie.Slowa(nazwa) == "rozmowy"; } return b; }
         bool Komunikator(Rzecz r) => r.Program && (U.Miejsce(r) == "rozmowy" || DoRozmow(Krotka(r.Nazwa)));
         // ten sam program bywa na liście kilka razy (skrót z pulpitu, menu Start, wpis dodany ręcznie), więc wiadomości liczą się programowi, a nie wpisowi (właściciel 2026-12-28: znak był na planecie, a w środku nie)
         static string KluczK(Rzecz r) => r.Cel != "" ? Win.Plik(r.Cel).ToLowerInvariant() : r.Id;
         // okno zamigało na pasku Windows
-        void Miga(IntPtr h) { if (h == Win.NaWierzchu()) return; var r = Wszystko.FirstOrDefault(x => Komunikator(x) && OknaRzeczy(x)?.Contains(h) == true); if (r == null) return; sygnaly.TryGetValue(KluczK(r), out var s); if (s.miga) return; sygnaly[KluczK(r)] = (s.ile, true); OznaczWiadomosci(); if (s.ile == 0) Potem(2500, () => MigaZapowiedz(r)); }
+        IntPtr migaH; int migaO; void Miga(IntPtr h) { if (h == migaH && unchecked(Environment.TickCount - migaO) < 1000) return; migaH = h; migaO = Environment.TickCount; if (h == Win.NaWierzchu()) return; var r = Wszystko.FirstOrDefault(x => Komunikator(x) && OknaRzeczy(x)?.Contains(h) == true); if (r == null) return; sygnaly.TryGetValue(KluczK(r), out var s); if (s.miga) return; sygnaly[KluczK(r)] = (s.ile, true); OznaczWiadomosci(); if (s.ile == 0) Potem(2500, () => MigaZapowiedz(r)); }
         // sam błysk ikony łatwo przeoczyć, a w pełnym ekranie nie widać go wcale: Orbit mówi o nim, jeśli program nie powiedział nic więcej
         void MigaZapowiedz(Rzecz r)
         {

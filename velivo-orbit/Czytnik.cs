@@ -30,6 +30,7 @@ namespace VelivoOrbit
         internal string PasekZadan = Path.Combine(F(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
         internal readonly List<string> Bledy = new List<string>();
 
+        internal KeyValuePair<string, string>[] FolderySkrotow = new KeyValuePair<string, string>[0];   // folder -> planeta
         internal KeyValuePair<string, string>[] Wlasne = new KeyValuePair<string, string>[0];
         internal Rzecz Wlasna(string s, string nazwa) { var r = s.Length <= 3 ? new Rzecz { Id = s.ToLowerInvariant(), Otworz = s, Folder = true } : ZPliku(s, true); if (r == null) return null; r.Pulpit = false; r.Nazwa = nazwa; r.Dom = "skroty"; return r; }
 
@@ -37,6 +38,8 @@ namespace VelivoOrbit
         {
             var l = new List<Rzecz>();
             Proba(Tr("pulpit"), () => { foreach (var p in Pulpity.Distinct(StringComparer.OrdinalIgnoreCase)) if (Directory.Exists(p)) foreach (var s in Directory.EnumerateFileSystemEntries(p)) Proba(null, () => Dodaj(l, ZPliku(s, true))); });
+            // foldery ze skrótami przed własnymi: planeta wskazana dla folderu wygrywa z rozpoznawaniem
+            foreach (var fo in FolderySkrotow) Proba(null, () => { foreach (var s in SkrotyZFolderu.Pliki(fo.Key)) Proba(null, () => { var r = ZPliku(s, false); if (r == null || !r.Program || Zbedny(r.Nazwa)) return; r.Dom = fo.Value; Dodaj(l, r); }); });
             // własne skróty użytkownika; na odłączonym dysku znikają i wracają razem z nim
             foreach (var w in Wlasne) Proba(null, () => { if (!File.Exists(w.Key) && !Directory.Exists(w.Key)) return; var r = Wlasna(w.Key, w.Value); if (r != null && !l.Any(x => x.Id == r.Id)) l.Add(r); });   // zawsze osobne koło: użytkownik wskazał właśnie ten plik
             Proba(null, () => Systemowe(l));
@@ -47,7 +50,7 @@ namespace VelivoOrbit
             Proba(null, () => l.AddRange(BazaProgramow.Uzupelnij(l)));
             Proba(null, () => Uzycie(l));
             var rozp = new Rozpoznanie(); foreach (var r in l) if (r.Dom == "") r.Dom = rozp.Miejsce(r);
-            Proba(null, () => BazaProgramow.Zapamietaj(l));
+            Proba(null, () => BazaProgramow.Zapamietaj(l, FolderySkrotow.Select(x => x.Key).ToList()));
             return l;
         }
 
@@ -97,7 +100,7 @@ namespace VelivoOrbit
             if (r == null) return null;
             var j = l.FirstOrDefault(x => x.Id == r.Id) ?? (r.Program ? l.FirstOrDefault(x => x.Program && (Klucz(x.Nazwa) == Klucz(r.Nazwa) || r.Cel != "" && !Wspolny(r.Cel) && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase) && !x.Argumenty() && !r.Argumenty())) : null);
             if (j == null) { l.Add(r); return r; }
-            if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; return j;
+            if (j.Id != r.Id) (j.Scalone = j.Scalone ?? new List<string>()).Add(r.Id); j.Pulpit |= r.Pulpit; j.Pasek |= r.Pasek; if (j.Cel == "") j.Cel = r.Cel; if (j.Aumid == null) j.Aumid = r.Aumid; if (j.Dom == "") j.Dom = r.Dom; return j;
         }
         internal static string Klucz(string n) => new string(n.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         // jeden plik uruchamia różne rzeczy - sama ta sama ścieżka nic nie znaczy
@@ -128,9 +131,10 @@ namespace VelivoOrbit
         static string RozszerzenieCelu(string cel) { try { return Path.GetExtension(cel).ToLowerInvariant(); } catch (ArgumentException) { return ""; } }
 
         // wszystkie aplikacje tak, jak zna je menu Start: zwykłe programy i programy ze sklepu, dla tego konta
+        internal static Func<List<(string n, string id, string cel)>> Aplikacje = Powloka.Aplikacje;   // w próbach podstawiane
         void Programy(List<Rzecz> l)
         {
-            foreach (var (n, id, c) in Powloka.Aplikacje())
+            foreach (var (n, id, c) in Aplikacje())
             {
                 if (Zbedny(n) || id.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
                 var cel = c != "" ? c : Foldery.Rozwin(id);

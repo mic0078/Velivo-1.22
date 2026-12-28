@@ -38,6 +38,17 @@ namespace VelivoOrbit
             var o = new Lnk(); try { ((IPersistFile)o).Load(plik, 0); var s = new StringBuilder(2048); var a = new StringBuilder(4096); ((ISkrot)o).GetPath(s, s.Capacity, IntPtr.Zero, 4); ((ISkrot)o).GetArguments(a, a.Capacity); return (Environment.ExpandEnvironmentVariables(s.ToString()), a.ToString()); } finally { Marshal.ReleaseComObject(o); }
         }
 
+        // program przeniósł się na dysku: ta sama ścieżka od nowego miejsca we wszystkim, co skrót pamięta
+        internal static void Przestaw(string plik, Func<string, string> n)
+        {
+            var o = new Lnk(); try
+            {
+                ((IPersistFile)o).Load(plik, 2); var i = (ISkrot)o; var s = new StringBuilder(2048); if (i.GetPath(s, s.Capacity, IntPtr.Zero, 4) == 0 && s.Length > 0) i.SetPath(n(Environment.ExpandEnvironmentVariables(s.ToString()))); s = new StringBuilder(2048); i.GetWorkingDirectory(s, s.Capacity); if (s.Length > 0) i.SetWorkingDirectory(n(s.ToString()));
+                s = new StringBuilder(4096); i.GetArguments(s, s.Capacity); if (s.Length > 0) i.SetArguments(n(s.ToString())); s = new StringBuilder(2048); i.GetIconLocation(s, s.Capacity, out int nr); if (s.Length > 0) i.SetIconLocation(n(s.ToString()), nr); ((IPersistFile)o).Save(plik, true);
+            }
+            finally { Marshal.ReleaseComObject(o); }
+        }
+
         static string Tekst(IntPtr p) { if (p == IntPtr.Zero) return ""; var s = Marshal.PtrToStringUni(p); Marshal.FreeCoTaskMem(p); return s ?? ""; }
         // (nazwa, identyfikator do uruchomienia, plik programu) - programy zwykłe i ze sklepu, dokładnie te, które to konto ma w menu Start
         internal static List<(string n, string id, string cel)> Aplikacje()

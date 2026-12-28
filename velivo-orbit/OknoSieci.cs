@@ -50,6 +50,8 @@ namespace VelivoOrbit
         }
 
         // wspólna rama paneli: tytuł, zdanie, krzyżyk i „Wróć”
+        // Tarcza, wyłącznik i ruch w sieci mają jedną, stałą wielkość, także na dużym monitorze: czytelnie, ale bez zajmowania całego ekranu (właściciel 2026-12-28)
+        const double OknoW = 1120, OknoH = 828; double SkalaOkna(double h) => Math.Min(1, 0.906 * h / Math.Max(1, Ekran.ActualHeight - 32));
         Canvas PanelSieci(double W, double H, string tytul, string opis, ImageSource znak, Action wroc, out Action<FrameworkElement, double, double, bool> Na, double wysoko = 1)
         {
             nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H)); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c);
@@ -65,15 +67,15 @@ namespace VelivoOrbit
         internal void OtworzWylacznik() { Dzwiek.Graj("menu"); Nakladka(); wylacznikWidac = true; poZamknieciu = () => { wylacznikWidac = false; if (WidacSiec) Rysuj(null, false); }; RysujWylacznik(); PierwszyRaz("wylacznik", true); }
         void RysujWylacznik()
         {
-            const double W = 1300, H = 790; PanelSieci(W, H, Tr("Internet i sieć domowa"), Tr("Kliknij kulę. Zmiana działa od razu, dla wszystkich programów."), null, ZamknijNakladke, out var Na); double kol = (W - 104) / 3;
+            const double W = OknoW, H = 690, D = 236; PanelSieci(W, H, Tr("Internet i sieć domowa"), Tr("Kliknij kulę. Zmiana działa od razu, dla wszystkich programów."), null, ZamknijNakladke, out var Na, SkalaOkna(H)); double kol = (W - 104) / 3;
             for (int i = 0; i < 3; i++)
             {
-                int s = i; var (rys, t, o) = _stany[i]; bool on = Sluza.Stan == i; double x = 52 + (i + 0.5) * kol; var k = new Kolo(280, Kolo.TloProgram, on ? Kolo.Mieta : Kolo.Linia, on ? 4 : 1); var im = new Image { Source = Kolo.Rysunek(rys), Width = 108, Height = 108, Margin = new Thickness(0, 0, 0, 10) }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); k.Content = Pion(im, Kolo.T(Tr(t), 25)); System.Windows.Automation.AutomationProperties.SetName(k, Tr(t).Replace('\n', ' ')); k.Click += (q, e) => ZmienSiec(s); Na(k, x - 140, 138, false); if (on) k.Loaded += (q, e) => k.Focus();
-                var op = Kolo.T(Tr(o), 18, FontWeights.Normal); op.Width = kol - 34; double y = 436; if (on) { var te = Kolo.T(Tr("Tak jest teraz"), 19, null, Kolo.Mieta); te.Width = kol; Na(te, x - kol / 2, y, false); y += 32; } Na(op, x - op.Width / 2, y, false);
+                int s = i; var (rys, t, o) = _stany[i]; bool on = Sluza.Stan == i; double x = 52 + (i + 0.5) * kol; var k = new Kolo(D, Kolo.TloProgram, on ? Kolo.Mieta : Kolo.Linia, on ? 4 : 1); var im = new Image { Source = Kolo.Rysunek(rys), Width = 90, Height = 90, Margin = new Thickness(0, 0, 0, 8) }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); k.Content = Pion(im, Kolo.T(Tr(t), 22)); System.Windows.Automation.AutomationProperties.SetName(k, Tr(t).Replace('\n', ' ')); k.Click += (q, e) => ZmienSiec(s); Na(k, x - D / 2, 130, false); if (on) k.Loaded += (q, e) => k.Focus();
+                var op = Kolo.T(Tr(o), 17, FontWeights.Normal); op.Width = kol - 34; double y = 384; if (on) { var te = Kolo.T(Tr("Tak jest teraz"), 18, null, Kolo.Mieta); te.Width = kol; Na(te, x - kol / 2, y, false); y += 28; } Na(op, x - op.Width / 2, y, false);
             }
-            var pas = new Border { Width = W - 104, Height = 62, CornerRadius = new CornerRadius(31), Background = Kolo.TloPola, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }; var n = Kolo.T("", 19, FontWeights.Normal); n.TextWrapping = TextWrapping.NoWrap; n.VerticalAlignment = VerticalAlignment.Center; var wlk = Kolo.Mieta; var wyl = PanelWindows.Barwa(Pom);
+            var pas = new Border { Width = W - 104, Height = 54, CornerRadius = new CornerRadius(27), Background = Kolo.TloPola, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1) }; var n = Kolo.T("", 18, FontWeights.Normal); n.TextWrapping = TextWrapping.NoWrap; n.VerticalAlignment = VerticalAlignment.Center; var wlk = Kolo.Mieta; var wyl = PanelWindows.Barwa(Pom);
             void R(string t, Brush b = null) => n.Inlines.Add(b == null ? new System.Windows.Documents.Run(t) : new System.Windows.Documents.Run(t) { Foreground = b, FontWeight = FontWeights.Bold }); var od = Sluza.Od; string kiedy = Tr("wyłączony od ") + (od.Date == DateTime.Today ? "" : od.ToString("d MMMM, ", Ku)) + od.ToString("HH:mm");
-            if (siecPracuje) R(siecCzeka, wlk); else { R(Tr("Internet") + ": "); R(Sluza.Stan == 0 ? Tr("włączony") : kiedy, Sluza.Stan == 0 ? wlk : wyl); R("          " + Tr("Sieć domowa") + ": "); R(Tr(Sluza.Stan == 2 ? "odcięta" : "włączona"), Sluza.Stan == 2 ? wyl : wlk); } pas.Child = new Przewijany(n) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 20, 0) }; Na(pas, 52, 596, false);
+            if (siecPracuje) R(siecCzeka, wlk); else { R(Tr("Internet") + ": "); R(Sluza.Stan == 0 ? Tr("włączony") : kiedy, Sluza.Stan == 0 ? wlk : wyl); R("          " + Tr("Sieć domowa") + ": "); R(Tr(Sluza.Stan == 2 ? "odcięta" : "włączona"), Sluza.Stan == 2 ? wyl : wlk); } pas.Child = new Przewijany(n) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 20, 0) }; Na(pas, 52, 528, false);
             Na(new Przewijany(NapisOkna(Tr("Po ponownym uruchomieniu komputera wszystko wraca samo. Windows pyta o zgodę raz."), 17, false, Kolo.Szary, 0), W - 260), 56, H - 68, false);
         }
         internal void ZmienSiec(int stan)

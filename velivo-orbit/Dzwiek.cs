@@ -62,13 +62,20 @@ namespace VelivoOrbit
             foreach (var k in w) for (int p = 0; p < pasm; p++) k[p] /= naj; return w;
         }
         // odmiana - wysokość naszego dźwięku; posluchaj = zagraj także przy wyłączonych
-        internal static void Graj(string z, int odmiana = 0, bool posluchaj = false)
+        internal static void Graj(string z, int odmiana = 0, bool posluchaj = false) { Nr++; Zagraj(z, () => Dane(z, odmiana), Wlasny(z) ? 0 : Ton, posluchaj); }
+
+        // 🖱 kliknięcie (właściciel 2026-12-28: „delikatne, nowoczesne, ale miękkie i subtelne”, „dodaj wszystkie”): osiem do wyboru, prawe trochę niższe od lewego. Gra tylko w oknach Orbita i tylko wtedy, gdy kliknięcie nie wywołało innego dźwięku
+        internal static readonly string[] Kliki = { "Bez dźwięku", "Aksamit", "Kropla", "Szkło", "Drewno", "Bańka", "Pył", "Orbita", "Przełącznik" }; internal const string KlikLewy = "klik-lewy", KlikPrawy = "klik-prawy";
+        internal static int Nr { get; private set; }   // ile razy coś zagrało
+        // nasz = w testerze zawsze dźwięk z Orbita, także gdy użytkownik ma wgrany swój
+        internal static void Klik(bool prawy, int ktory, bool posluchaj = false, bool nasz = false) { var z = prawy ? KlikPrawy : KlikLewy; bool wl = !nasz && Wlasny(z); if (!wl && (ktory < 1 || ktory >= Kliki.Length)) return; Nr++; Zagraj(z, () => { var k = wl ? "*" + z : "klik" + ktory + (prawy ? "p" : "l"); if (!_p.TryGetValue(k, out var d)) _p[k] = d = wl ? Wczytaj(File.ReadAllBytes(Plik(z))) : Nasz(k); return d; }, 0, posluchaj); }
+        static void Zagraj(string z, Func<short[]> dane, double ton, bool posluchaj)
         {
             int g = Glosnosc == 0 && posluchaj ? 2 : Glosnosc; if (g == 0) return; short[] d;
-            try { d = Dane(z, odmiana); }
+            try { d = dane(); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) { Dziennik.Blad(ex, "dźwięk " + z); return; }
             if (Interlocked.Increment(ref graja) > 8) { Interlocked.Decrement(ref graja); return; }
-            double w = g == 1 ? 0.5 : g == 2 ? 1 : 2; double ton = Wlasny(z) ? 0 : Ton;
+            double w = g == 1 ? 0.5 : g == 2 ? 1 : 2;
             new Thread(() => { try { Odtworz(WTonie(d, ton), w); } catch (Exception ex) { Dziennik.Blad(ex, "dźwięk"); } finally { Interlocked.Decrement(ref graja); } }) { IsBackground = true, Name = "Velivo-dzwiek" }.Start();
         }
         static short[] Nasz(string k) { using (var s = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/VelivoOrbit;component/dzwieki/" + k + ".wav")).Stream) using (var m = new MemoryStream()) { s.CopyTo(m); return Wczytaj(m.ToArray()); } }

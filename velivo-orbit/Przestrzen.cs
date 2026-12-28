@@ -387,6 +387,14 @@ namespace VelivoOrbit
             if ((GetWindowLong(h, -16) & Podpis) != Podpis || !GetWindowRect(h, out var r)) return false; var b = Brzegi(h); if (b.T == 0) return false; tresc = new Prostokat { L = r.L + Math.Max(1, b.L), T = r.T + b.T, R = r.R - Math.Max(1, b.R), B = r.B - Math.Max(1, b.B) }; return tresc.W > 40 && tresc.H > 20;
         }
 
+        // okno zapisu na cały ekran zasłania program, o który pyta; raz dostaje rozsądną wielkość na środku, a dalej decyduje użytkownik (Windows pamięta ją na następny raz)
+        readonly HashSet<IntPtr> zmniejszone = new HashSet<IntPtr>();
+        internal void ZmniejszPytanie(IntPtr h)
+        {
+            if (zmniejszone.Contains(h)) return; zmniejszone.RemoveWhere(x => !IsWindow(x)); zmniejszone.Add(h); if ((GetWindowLong(h, -16) & Rozciagane) == 0 || IsZoomed(h) || !GetWindowRect(h, out var r)) return; var e = PoleCale(); if (r.W < 0.88 * e.W || r.H < 0.8 * e.H) return;
+            int w = (int)(0.64 * e.W), wy = (int)(0.74 * e.H); SetWindowPos(h, IntPtr.Zero, e.L + (e.W - w) / 2, e.T + (e.H - wy) / 2, w, wy, BezZ | BezAktywacji | NieCzekaj);
+        }
+
         readonly HashSet<IntPtr> oporne = new HashSet<IntPtr>();   // uruchomione jako administrator - Windows nie pozwala ich przestawiać
         readonly Dictionary<IntPtr, (int x, int y, int w, int wy, int ile, int od)> proby = new Dictionary<IntPtr, (int, int, int, int, int, int)>();
         // gdzie okno stało, zanim je ruszyliśmy: tam wróci

@@ -100,12 +100,12 @@ namespace VelivoOrbit
             }   // duży program pod oknem też ma swoją ramkę
             if ((o.PlanetyWokol || o.Przeciaga || p.FilmPod != IntPtr.Zero) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
-            pasek.NadOprawa(); OprawPytanie(p, pytanie, skala);
+            pasek.NadOprawa(); OprawPytanie(p, pytanie, skala, oprawa, tlem);
         }
         internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => p.Widoczne.Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
-        internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala)
+        internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala, params Oprawa[] programu)
         {
-            if (!p.Pytanie(out var q, out var t)) { pytanie.Schowaj(); return; } int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
+            bool jest = p.Pytanie(out var q, out var t); foreach (var x in programu) x.PodOknem(jest ? q : IntPtr.Zero); if (!jest) { pytanie.Schowaj(); return; } p.ZmniejszPytanie(q); int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami

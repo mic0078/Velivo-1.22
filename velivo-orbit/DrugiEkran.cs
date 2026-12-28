@@ -61,7 +61,7 @@ namespace VelivoOrbit
         internal void Opraw()
         {
             var l = Zajety ? new List<Oprawa.Otwor>() : Listwa.Otwory(o, P); if (l.Count == 0) { oprawa.Schowaj(); pytanie.Schowaj(); return; } var e = Pole; e.B -= wys;
-            oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(P.Teraz), i => Opraw())); Listwa.OprawPytanie(P, pytanie, skala);
+            oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(P.Teraz), i => Opraw())); Listwa.OprawPytanie(P, pytanie, skala, oprawa);
         }
         // dwa okna naraz, tak samo jak na głównym ekranie: najpierw jak mają stać, potem drugi program (właściciel 2026-12-28). Gdy otwarty jest tylko jeden inny, staje obok od razu
         internal void Obok() => male.Obok();

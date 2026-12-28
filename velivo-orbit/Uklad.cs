@@ -41,6 +41,8 @@ namespace VelivoOrbit
         public int RuchDuzych { get; set; }   // 0 bez, 1 unoszenie, 2 powolna orbita, 3 oddech światła
         public int Tempo { get; set; }   // powolna orbita: 0 bardzo powoli, 1 spokojnie, 2 żywiej
         public bool TonStoi { get; set; }   // ton zatrzymany razem z muzyką; wybór tonu zostaje
+        public int KlikLewy { get; set; } = 1;   // dźwięk kliknięcia: numer z Dzwiek.Kliki, 0 = bez dźwięku
+        public int KlikPrawy { get; set; } = 1;
         public bool PodkladStoi { get; set; }   // muzyka zatrzymana jednym kliknięciem; wybór dźwięku zostaje
         public bool RuchStoi { get; set; }   // wszystkie ruchy Kosmosu zatrzymane jednym kliknięciem; wybrane efekty zostają
         public bool StartWTle { get; set; }   // start z Windows: false = od razu Orbit, true = pulpit Windows z kulą, Orbit gotowy w tle

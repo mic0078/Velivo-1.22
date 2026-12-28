@@ -40,13 +40,16 @@ namespace VelivoOrbit
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
             if (!byla) { naMiejsce = pole; klatek = 0; Left = pole.L / skala; Top = -30000; Show(); CompositionTarget.Rendering -= Gotowa; CompositionTarget.Rendering += Gotowa; }   // od razu, bez rozjaśniania: to okno na cały ekran i każda klatka kosztowała tyle co cały ekran
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
-            if (naMiejsce != null) naMiejsce = pole; else if (inna || otwory.Any(x => Przestrzen.Nad(x.H, ja))) SetWindowPos(ja, new IntPtr(-1), pole.L, pole.T, pole.W, pole.H, 0x10);
+            if (naMiejsce != null) naMiejsce = pole; else if (inna || Spadla || otwory.Any(x => Przestrzen.Nad(x.H, ja))) SetWindowPos(ja, NadCzym, pole.L, pole.T, pole.W, pole.H, 0x10);
         }
-        internal void Nad(Oprawa x) { if (Widac && x.Widac && Przestrzen.Nad(x.ja, ja)) SetWindowPos(ja, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
+        // pytanie programu (na przykład „Zapisz jako”) bywa większe od samego programu; jego ramka schodzi wtedy pod to pytanie, a po zamknięciu wraca na wierzch (nagranie właściciela 2026-12-28: ramka Claude z przyciskami leżała na oknie zapisu)
+        IntPtr podTym; IntPtr NadCzym { get { if (podTym != IntPtr.Zero && !Win.Istnieje(podTym)) podTym = IntPtr.Zero; return podTym != IntPtr.Zero ? podTym : new IntPtr(-1); } } bool Spadla => podTym == IntPtr.Zero && (GetWindowLong(ja, -20) & 0x8) == 0;
+        internal void PodOknem(IntPtr h) { if (podTym == h && !Spadla && (h == IntPtr.Zero || !IsVisible || Przestrzen.Nad(h, ja))) return; podTym = h; if (IsVisible && naMiejsce == null) SetWindowPos(ja, NadCzym, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
+        internal void Nad(Oprawa x) { if (Widac && x.Widac && Przestrzen.Nad(x.ja, ja)) SetWindowPos(ja, NadCzym, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
         // schowane okno pamięta ostatni obraz i pokazane od razu na swoim miejscu przez moment miało starą ramkę (nagranie właściciela 2026-12-27). Rysuje się więc najpierw nad ekranem, a na miejsce trafia gotowe, po drugiej klatce
         Przestrzen.Prostokat? naMiejsce; int klatek; internal Action Stoi; internal bool Widac => IsVisible;
-        void Gotowa(object s, EventArgs e) { if (++klatek < 3) return; CompositionTarget.Rendering -= Gotowa; if (naMiejsce is Przestrzen.Prostokat p && IsVisible) { naMiejsce = null; SetWindowPos(ja, new IntPtr(-1), p.L, p.T, p.W, p.H, 0x10); o.PrzypieteNadOprawa(this); Stoi?.Invoke(); } }
-        internal void Schowaj() { if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
+        void Gotowa(object s, EventArgs e) { if (++klatek < 3) return; CompositionTarget.Rendering -= Gotowa; if (naMiejsce is Przestrzen.Prostokat p && IsVisible) { naMiejsce = null; SetWindowPos(ja, NadCzym, p.L, p.T, p.W, p.H, 0x10); o.PrzypieteNadOprawa(this); Stoi?.Invoke(); } }
+        internal void Schowaj() { podTym = IntPtr.Zero; if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {

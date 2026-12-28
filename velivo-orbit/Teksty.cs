@@ -2301,6 +2301,20 @@ namespace Velivo
             { "Trafia do niej to, co usuwasz. Dopóki jej nie opróżnisz, wszystko odda.", "What you delete goes there. Until you empty it, it gives everything back." },
             { "Windows jest cały czas pod spodem", "Windows is always underneath" },
             { "Wracasz do niego przyciskiem „Wróć do zwykłego Windows” u góry.", "Go back to it with the “Back to regular Windows” button at the top." },
+            { "Odinstaluj", "Uninstall" },
+            { "Odinstalować ", "Uninstall " },
+            { "Program zniknie z komputera, nie tylko z Orbita. Otworzy się jego własny program usuwający i poprowadzi Cię dalej.", "The program will disappear from the computer, not just from Orbit. Its own uninstaller will open and guide you." },
+            { "Chcesz tylko schować ikonę? Wybierz „Usuń z listy”, a program zostanie.", "Only want to hide the icon? Choose “Remove from the list” and the program stays." },
+            { "Nie, zostaw", "No, keep it" },
+            { "Jego program usuwający się nie otworzył. Zrobisz to w Ustawieniach Windows", "Its uninstaller did not open. You can do it in Windows Settings" },
+            { "Nie odinstalowano: ", "Not uninstalled: " },
+            { "Otwieram program usuwający: ", "Opening the uninstaller: " },
+            { "Odinstalowany: ", "Uninstalled: " },
+            { "Nie ma go już na komputerze", "It is no longer on the computer" },
+            { "Aplikacja zniknie z komputera, nie tylko z Orbita. Zainstalujesz ją znowu ze sklepu Microsoft.", "The app will disappear from the computer, not just from Orbit. You can install it again from the Microsoft Store." },
+            { "Odinstalowuję: ", "Uninstalling: " },
+            { "Windows nie widzi już tej aplikacji", "Windows no longer sees this app" },
+            { "Windows nie pozwala usunąć tej aplikacji", "Windows does not allow removing this app" },
         };
     }
 }

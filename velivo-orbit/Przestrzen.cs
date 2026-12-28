@@ -113,8 +113,8 @@ namespace VelivoOrbit
         // gdy Windows bierze okno zajmujące cały ekran za grę albo film, programy (Velivo Komunikator) nie pokazują przy nim swoich okienek z wiadomością (zgłoszenie właściciela 2026-12-28). Okno niższe o jeden punkt nie jest już pełnym ekranem
         internal static void NizszeOPunkt(IntPtr h, bool tak) { if (!GetWindowRect(h, out var r)) return; SetWindowPos(h, IntPtr.Zero, r.L, r.T, r.W, r.H + (tak ? -1 : 1), 0x4 | BezAktywacji | NieCzekaj); }
         // zwykłego okna pasek Windows sam nie ustępuje, więc chowamy go pod kręgi, gdy to one są na wierzchu; gdy ktoś korzysta z paska, na wierzchu jest pasek i nic nie ruszamy
-        internal static void PasekPodKregi(IntPtr nasze) => PasekPodKregi(nasze, WTle.Pasek());
-        static void PasekPodKregi(IntPtr nasze, IntPtr pasek) { if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && !KtosZPaska() && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        internal static void PasekPodKregi(IntPtr nasze, bool zawsze = false) => PasekPodKregi(nasze, WTle.Pasek(), zawsze);
+        static void PasekPodKregi(IntPtr nasze, IntPtr pasek, bool zawsze = false) { if (pasek != IntPtr.Zero && IsWindowVisible(pasek) && (zawsze || !KtosZPaska()) && Nad(pasek, nasze)) SetWindowPos(pasek, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         // także pod małe okno nad kręgami (powiadomienie, pytanie, ekran powitalny) i gdy po zamknięciu programu nikt nie jest na wierzchu; przy grze albo filmie na całym ekranie pasek chowa sam Windows
         void PasekPodKregi() { if (Biezacy != IntPtr.Zero || NakladkaTeraz || IsIconic(nasze)) return; var h = GetForegroundWindow(); if (h != nasze && !Pulpit(h) && PelnyEkran(h)) return; PasekPodKregi(nasze, MojPasek()); }
         // na drugim ekranie Windows ma osobny pasek
@@ -125,6 +125,7 @@ namespace VelivoOrbit
         internal static void PasekOddaj() { var pasek = WTle.Pasek(); if (pasek != IntPtr.Zero) SetWindowPos(pasek, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
         internal static void PasekOddajProgramowi() { var h = GetForegroundWindow(); if (!Pulpit(h) && !NaCalymEkranie(h)) PasekOddaj(); }
         static bool NaCalymEkranie(IntPtr h) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; return !IsZoomed(h) && GetWindowRect(h, out var r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Caly.L && r.T <= m.Caly.T && r.R >= m.Caly.R && r.B >= m.Caly.B; }
+        internal static bool PasekMaKlawiature() { var k = Klasa(GetForegroundWindow()); return k == "Shell_TrayWnd" || k == "Shell_SecondaryTrayWnd"; }
         internal static bool WindowsNaWierzchu() { var h = GetForegroundWindow(); return Pulpit(h) || Klasa(h) == "Shell_TrayWnd"; }
         static bool Pulpit(IntPtr h) { if (h == IntPtr.Zero) return true; var k = Klasa(h); return k == "Progman" || k == "WorkerW"; }
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(long p, uint fl);
@@ -233,10 +234,10 @@ namespace VelivoOrbit
             if (h != IntPtr.Zero && !IsWindowVisible(h)) { widziane = IntPtr.Zero; return; }   // schowane - gdy program pokaże je znowu, ma być zauważone jak nowe
             // to, co dzieje się na innym ekranie, nie rusza naszego: ani kliknięcie tam, ani zamknięcie tamtego programu, po którym na wierzchu zostaje sam pulpit Windows
             if (Pulpit(h)) { var n = Biezacy != IntPtr.Zero ? Biezacy : nasze; if (naInnym && IsWindowVisible(n) && !IsIconic(n)) { widziane = h; return; } } else if (naInnym = h != nasze && !MojEkran(h)) { widziane = h; potem.Stop(); NaInnym?.Invoke(h); return; }
-            widziane = h; potem.Stop(); if (przypiete.Contains(h) || przypiete.Contains(GetAncestor(h, 3))) return; GetWindowThreadProcessId(h, out var p); if (h == nasze) { if (ZostajeDruga()) return; Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }
+            var przed = widziane; widziane = h; potem.Stop(); if (przypiete.Contains(h) || przypiete.Contains(GetAncestor(h, 3))) return; GetWindowThreadProcessId(h, out var p); if (h == nasze) { if (ZostajeDruga()) return; Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }
             if (p == pid) return;   // nasza listwa i menu
             if (Nakladka(h)) return;   // zrzut ekranu, lupa… - nic nie ruszamy i nie zabieramy klawiatury
-            { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Shell_SecondaryTrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") return; }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
+            { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Shell_SecondaryTrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") { if (!druga && kl == "Windows.UI.Core.CoreWindow") KlawiszWindows.Slad(h, przed); return; } }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
             if (Pulpit(h)) { if (ZostajeDruga()) return; if (Biezacy != IntPtr.Zero && !IsWindowVisible(Biezacy)) Znika?.Invoke(); potem.Start(); return; }   // program zamknięty albo „pokaż pulpit” - chwila na następne okno, potem kręgi zamiast pulpitu Windows
             var g = GetAncestor(h, 3); if (g != IntPtr.Zero && g != h && Nadaje(g)) { if (g == Teraz) { Zmiana?.Invoke(); return; } h = g; }   // pytanie programu - na wierzchu jest jego program
             // film na całym ekranie z własną warstwą nad obrazem (odtwarzacz): kliknięta jest warstwa, a na wierzchu jest film

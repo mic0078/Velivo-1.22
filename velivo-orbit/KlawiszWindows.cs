@@ -28,6 +28,12 @@ namespace VelivoOrbit
                 while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
             }) { IsBackground = true, Name = "Velivo-klawisz", Priority = ThreadPriority.Highest }.Start();
         }
+        // menu Start otwarte mimo Orbita: w dzienniku zostaje, przy jakim programie i czy klawisz w ogóle doszedł (przy programie uruchomionym jako administrator Windows go nie przekazuje)
+        static int ostatni = Environment.TickCount - 60000, slad = Environment.TickCount - 60000;
+        internal static void Slad(IntPtr start, IntPtr przed)
+        {
+            int t = Environment.TickCount; if (hak == null || unchecked(t - slad) < 10000 || !Win.Plik(Win.Program(start)).Equals("StartMenuExperienceHost.exe", StringComparison.OrdinalIgnoreCase)) return; slad = t; var p = Win.Plik(Win.Program(przed)); Dziennik.Uwaga("menu Start mimo Orbita, przedtem na wierzchu: " + (p == "" ? "nieznane" : p) + ", klawisz Windows " + (unchecked(t - ostatni) < 2000 ? "doszedł do Orbita" : "nie doszedł do Orbita"));
+        }
         static IntPtr Klawisz(int kod, IntPtr w, IntPtr l)
         {
             if (kod >= 0 && Marshal.ReadIntPtr(l, 16) != (IntPtr)(long)Nasz.ToUInt64())
@@ -35,6 +41,7 @@ namespace VelivoOrbit
                 int vk = Marshal.ReadInt32(l), t = Environment.TickCount; bool dol = w.ToInt32() == 0x100 || w.ToInt32() == 0x104;
                 if (vk == Lewy || vk == Prawy)
                 {
+                    ostatni = t;
                     // po zablokowaniu ekranu puszczenie klawisza nie przychodzi, dlatego dłuższa cisza oznacza nowe naciśnięcie, a nie powtarzanie
                     if (dol) { if (trzymany == 0 || unchecked(t - kiedy) > 1200) { trzymany = vk; oddany = false; } kiedy = t; if (!oddany) return (IntPtr)1; }
                     else if (trzymany != 0) { bool sam = !oddany; trzymany = 0; if (sam) { keybd_event(Pusty, 0, 0, Nasz); keybd_event(Pusty, 0, 2, Nasz); naSam(); return (IntPtr)1; } }   // pusty klawisz od Orbita: Windows pozwala wejść na wierzch temu, kto pisał ostatni

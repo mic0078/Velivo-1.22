@@ -31,18 +31,23 @@ namespace VelivoOrbit
         static void Steam(List<Gra> l)
         {
             var jest = new HashSet<string>(); var odlaczone = new HashSet<string>(); bool pewne = Biblioteki(odlaczone, out var bib);
-            foreach (var f in bib)
+            var tu = new HashSet<string>(); var tam = new HashSet<string>(); foreach (var f in bib)
             {
-                foreach (var p in Directory.GetFiles(f, "appmanifest_*.acf"))
+                bool siec = Sieciowy(f); foreach (var p in Directory.GetFiles(f, "appmanifest_*.acf"))
                 {
                     jest.Add(Path.GetFileNameWithoutExtension(p).Substring(12));   // także ta, która się właśnie pobiera albo aktualizuje
                     string t; try { t = File.ReadAllText(p, Encoding.UTF8); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { continue; }   // Steam właśnie go zapisuje
                     string id = Pole(t, "appid"), n = Pole(t, "name"), gdzie = Path.Combine(f, "common", Pole(t, "installdir")); int.TryParse(Pole(t, "StateFlags"), out int stan); if (id == "" || n == "" || (stan & 4) == 0 || _narzedzia.Contains(id) || n.StartsWith("Proton ", StringComparison.Ordinal) || n.StartsWith("Steam Linux Runtime", StringComparison.Ordinal) || !Directory.Exists(gdzie)) continue;   // 4 = w pełni zainstalowana
+                    (siec ? tam : tu).Add(id);
                     var a = "steam://rungameid/" + id; l.Add(new Gra { Id = "gra:steam:" + id, Nr = id, Nazwa = n, Folder = gdzie, Otworz = a, Cel = a, Ikona = IkonaOdinstalowania("Steam App " + id) });
                 }
             }
-            if (pewne) { steamOdlaczone = odlaczone; steamJest = jest; }
+            tam.ExceptWith(tu); steamTam = tam; if (pewne) { steamOdlaczone = odlaczone; steamJest = jest; }
         }
+        // Folder gier Steam może leżeć na drugim komputerze (właściciel 2026-12-28: „po co instalować tę grę na dwóch komputerach”). Gra działa wtedy jak każda, ale odinstalowanie kasuje ją tam, gdzie leży. Ta, która jest też tutaj, się nie liczy
+        internal static Func<string, bool> Sieciowy = f => !Rozpoznanie.Lokalny(f); static volatile HashSet<string> steamTam = new HashSet<string>();
+        internal static bool NaInnym(Rzecz r) => r != null && _steam.Match(r.Otworz + " " + r.Cel + " " + r.Arg) is Match m && m.Success && steamTam.Contains(m.Groups[1].Value);
+        internal static bool NaInnym(Odinstalowanie.Wpis x) => x.Klucz?.StartsWith("Steam App ", StringComparison.Ordinal) == true && steamTam.Contains(x.Klucz.Substring(10));
         // foldery gier Steam na podłączonych dyskach; gry z odłączonych Steam ma wypisane w tym samym pliku. false = nie ma spisu, więc o braku gry nic nie wiadomo
         static bool Biblioteki(HashSet<string> odlaczone, out List<string> l)
         {

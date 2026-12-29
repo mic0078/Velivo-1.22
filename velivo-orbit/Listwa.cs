@@ -96,7 +96,7 @@ namespace VelivoOrbit
         // strona: pod którą połową ma stać, -1 = pod całym ekranem; nad paskiem Windows także wtedy, gdy ten sam się podniósł
         void Poloz(int px, int strona)
         {
-            var e = p.Ekran(); int sr = e.L + e.W / 2; if (strona == 0) e.R = sr; else if (strona == 1) e.L = sr; pasek.Strona = strona; bool nowa = !IsVisible;
+            var e = p.Ekran(); int sr = p.Granica; if (strona == 0) e.R = sr; else if (strona == 1) e.L = sr; pasek.Strona = strona; bool nowa = !IsVisible;
             if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
             SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); pasek.Szerokosc(e.W / skala); pasek.Odswiez();
         }
@@ -114,7 +114,7 @@ namespace VelivoOrbit
         // oprawa wokół programów i małych pytań; wołane przy zmianie i co 2 s (tytuł, przesunięte pytanie)
         internal void Opraw()
         {
-            var e = p.Ekran(); e.B -= wysPx; int ks = p.KosmosTu; var l = Otwory(o, p); if (ks >= 0) { int sr = e.L + e.W / 2; if (ks == 0) e.L = sr; else e.R = sr; }   // na połowie z Kosmosem nie ma czego oprawiać
+            var e = p.Ekran(); e.B -= wysPx; int ks = p.KosmosTu; var l = Otwory(o, p); if (ks >= 0) { int sr = p.Granica; if (ks == 0) e.L = sr; else e.R = sr; }   // na połowie z Kosmosem nie ma czego oprawiać
             if (l.Count == 0) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); return; }
             var pod = l.Count != 1 || !l[0].Wlasne ? IntPtr.Zero : p.FilmPod != IntPtr.Zero ? p.PodCaly ? IntPtr.Zero : p.FilmPod : o.PlanetyWokol ? p.Tlo : IntPtr.Zero; if (pod == IntPtr.Zero) tlem.Schowaj(); else
             {

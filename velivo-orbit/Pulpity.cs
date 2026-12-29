@@ -206,6 +206,7 @@ namespace VelivoOrbit
             }
             catch (Exception ex) { Dziennik.Blad(ex, "dwa pulpity"); }
         }
+        double granicaPolowy; void MarginesPolowy(int s, double gr) { granicaPolowy = gr; ((FrameworkElement)Content).Margin = s < 0 ? new Thickness(0) : s == 0 ? new Thickness(0, Oprawa.WysNaglowka, Math.Max(0, ActualWidth - gr), 0) : new Thickness(gr, Oprawa.WysNaglowka, 0, 0); }
         void UlozPolowe()
         {
             int s = przestrzen?.KosmosTu ?? -1; bool dwa = s >= 0 && przestrzen.DwaKosmosy; if (s >= 0 && !dwa && przestrzen.Teraz == IntPtr.Zero) Pulpit.Przejdz(PulpitStrony(s));
@@ -213,25 +214,28 @@ namespace VelivoOrbit
             if (s >= 0 && !dwa) foreach (var h in przestrzen.WidoczneStrony(1 - s)) przestrzen.TuzPodKosmosem(h);
             var przedtem = okna; okna = przestrzen == null || dwa ? new List<IntPtr>() : (s >= 0 ? przestrzen.WidoczneStrony(1 - s) : przestrzen.Widoczne.Count() > 1 ? przestrzen.Widoczne.Where(przestrzen.Odslonieta) : new IntPtr[0]).ToList(); if (s >= 0 || polowa >= 0) PrzytrzymajOtwory(przedtem);
             otwory = okna.Select(przestrzen == null ? h => default : (Func<IntPtr, Przestrzen.Prostokat>)przestrzen.Pole).ToList(); if (s < 0 && polowa < 0) { UstawObszar(); return; }
+            double gr = s < 0 ? 0 : (przestrzen.Granica - przestrzen.Ekran().L) / (PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1); if (s == polowa && s >= 0 && PulpitStrony(s) == pulpitPolowy && Math.Abs(gr - granicaPolowy) > 0.5) MarginesPolowy(s, gr);   // ten sam Kosmos, przesunięta granica
             if (s != polowa || s >= 0 && PulpitStrony(s) != pulpitPolowy)
             {
                 var g = (FrameworkElement)Content; if (polowa >= 0) { miejscaPulpitow[pulpitPolowy] = (w, droga.Reverse().ToArray()); drugiObraz = dwa ? ObrazPolowy() : null; } else drugiObraz = null;
-                polowa = s; g.Margin = s < 0 ? new Thickness(0) : s == 0 ? new Thickness(0, Oprawa.WysNaglowka, ActualWidth / 2, 0) : new Thickness(ActualWidth / 2, Oprawa.WysNaglowka, 0, 0); tloWarstwa.Margin = new Thickness(0, -g.Margin.Top, 0, 0); GoraPolowy(); if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
+                polowa = s; MarginesPolowy(s, gr); tloWarstwa.Margin = new Thickness(0, -g.Margin.Top, 0, 0); GoraPolowy(); if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
                 if (s >= 0) { pulpitPolowy = PulpitStrony(s); droga.Clear(); if (miejscaPulpitow.TryGetValue(pulpitPolowy, out var m)) { w = m.w; foreach (var x in m.droga) droga.Push(x); } else w = new Widok(); }
                 g.Visibility = Visibility.Visible; UpdateLayout(); gdzie.Clear(); Rysuj(null, false);
             }
             if (dwa && drugiObraz == null)   // drugi Kosmos jeszcze bez obrazu: rysuję na chwilę jego miejsce
             {
-                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); Rysuj(null, false); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); w = moje; Rysuj(null, false); rysujeDrugi = false; }
+                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); Rysuj(null, false); RysujSzybka(); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); w = moje; Rysuj(null, false); RysujSzybka(); rysujeDrugi = false; }
             }
             if (!dwa) drugiObraz = null; TloPolow(); NaglowkiKosmosu(dwa); UstawObszar();
         }
         // pliki, planety i skróty są na obu pulpitach te same: zmiana na jednym po chwili odświeża obraz drugiego (właściciel 2026-12-28); samo przejście w inne miejsce niczego w nim nie zmienia
         bool rysujeDrugi; Widok widokObrazu; DispatcherTimer drugiZegar;
+        // zmiana czegoś wspólnego (błyskawica, planety, wygląd, ustawienia) widać na drugim od razu, jak w lustrze (właściciel 2026-12-29)
+        void Lustro() { if (rysujeDrugi || drugiObraz == null) return; widokObrazu = w; DrugiNieaktualny(); }
         void DrugiNieaktualny()
         {
             if (rysujeDrugi) return; bool to = ReferenceEquals(widokObrazu, w); widokObrazu = w; if (!to || drugiObraz == null) return;
-            if (drugiZegar == null) { drugiZegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; drugiZegar.Tick += Dziennik.Pewnie(() => { if (przestrzen?.DwaKosmosy != true || drugiObraz == null) { drugiZegar.Stop(); return; } if (nakladka.Visibility == Visibility.Visible || System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed || ciagniete != null) return; drugiZegar.Stop(); drugiObraz = null; UstawPolowe(); }); }
+            if (drugiZegar == null) { drugiZegar = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) }; drugiZegar.Tick += Dziennik.Pewnie(() => { if (przestrzen?.DwaKosmosy != true || drugiObraz == null) { drugiZegar.Stop(); return; } if (nakladka.Visibility == Visibility.Visible || System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed || ciagniete != null) return; drugiZegar.Stop(); drugiObraz = null; UstawPolowe(); }); }
             drugiZegar.Stop(); drugiZegar.Start();
         }
         // to, co widać na mojej połowie, jako gotowy obraz; bez zegarów, bo w obrazie by stały

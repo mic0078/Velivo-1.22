@@ -128,12 +128,13 @@ namespace VelivoOrbit
             if (naZywo.Count == 0) return; foreach (var h in naZywo.ToList()) { bool orbita1 = odlozone.Contains(h); Koniec(h); if (orbita1) Win.Zwin(h); } Odslon(false); OdswiezZywe(); if (ciagniete == null && nakladka.Visibility != Visibility.Visible) PokazZwiniete(true);
         }
 
+        int klikZwin;   // kiedy kliknięto „Zwiń”: do dziennika, gdy lot się spóźnia
         // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
         internal void NaOrbite(IntPtr h)
         {
-            Dzwiek.Graj("powrot"); if (EkranOkna(h) != null) { Win.Zwin(h); return; } bool pin = Przypiety(h); Odslon(true); var r = przestrzen.Pole(h); var drugi = pin ? IntPtr.Zero : przestrzen.ZwinZPary(h); if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
+            int klik = Environment.TickCount; Dzwiek.Graj("powrot"); if (EkranOkna(h) != null) { Win.Zwin(h); return; } bool pin = Przypiety(h); Odslon(true); var r = przestrzen.Pole(h); var drugi = pin ? IntPtr.Zero : przestrzen.ZwinZPary(h); if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
             // najpierw obraz okna, potem Kosmos z tym obrazem w tym samym miejscu - i dopiero wtedy lot
-            ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; if (ObaTeraz && !nad && !pin) { DoKregowBezTunelu(); UpdateLayout(); Wystartuj(h, NaPlotnie(r), false, false); ZwinTeraz(h); return; } Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); })); });
+            ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); klikZwin = klik; bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; if (ObaTeraz && !nad && !pin) { zwijany = h; DoKregowBezTunelu(); UpdateLayout(); Wystartuj(h, NaPlotnie(r), false, false); PokazZwiniete(false); ZwinTeraz(h); return; } zwijany = nad ? IntPtr.Zero : h; Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) { DoKregowBezTunelu(); PokazZwiniete(false); } ZwinTeraz(h); })); });
         }
         void DoKregowBezTunelu() { bezTunelu = true; try { DoKregow(true); } finally { bezTunelu = false; } }
         void ZwinTeraz(IntPtr h)
@@ -144,9 +145,9 @@ namespace VelivoOrbit
                 bool film = false; int[] p = null; try { if (rusza) film = Film(h, prog, out p); else p = Podglad.Zlap(h, BokZ); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if ((przestrzen?.Biezacy ?? IntPtr.Zero) == h) return;   // w tej chwili ktoś już do niego wrócił
-                    if (p != null) pamiecOkien[h] = Podglad.Obraz(p, BokZ); if (film) { odlozone.Add(h); naZywo.Add(h); Namaluj(h, p); PokazZwiniete(false); OdswiezZywe(); return; }
-                    Odslon(naZywo.Count > 0); Win.Zwin(h); var t = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(50) }; int ile = 0; t.Tick += (s, e) => { if (Win.Zwiniete(h) || ++ile > 35) t.Stop(); PokazZwiniete(false); }; t.Start();
+                    if ((przestrzen?.Biezacy ?? IntPtr.Zero) == h) { if (zwijany == h) zwijany = IntPtr.Zero; return; }   // w tej chwili ktoś już do niego wrócił
+                    if (p != null) pamiecOkien[h] = Podglad.Obraz(p, BokZ); if (film) { zwijany = zwijany == h ? IntPtr.Zero : zwijany; odlozone.Add(h); naZywo.Add(h); Namaluj(h, p); PokazZwiniete(false); OdswiezZywe(); return; }
+                    Odslon(naZywo.Count > 0); Win.Zwin(h); var t = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(50) }; int ile = 0; t.Tick += (s, e) => { if (Win.Zwiniete(h) || ++ile > 35) { t.Stop(); if (zwijany == h) zwijany = IntPtr.Zero; } PokazZwiniete(false); }; t.Start();
                 }));
             });
         }

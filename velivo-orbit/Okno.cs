@@ -823,7 +823,7 @@ namespace VelivoOrbit
         // własna planeta i kółko dostają obrazek po nazwie
         ImageSource ObrazMiejsca(string m) { var r = Rysunki.Dane.ContainsKey(m) ? m : Rysunki.DlaNazwy(U.Nazwa(m)); return r == null ? null : Kolo.Rysunek(r); }
         void NowyKrag() => WybierzNazwe(Tr("Jaka planeta?"), Tr("Nazwa planety"), U.Kregi(Wszystko).Concat(U.Ukryte), n => { var id = U.Nowy(n); Zapisz(); DoSrodka(); DodajDo(id); Zrobione(Tr("Nowa planeta gotowa. Kliknij, co ma na niej zamieszkać.")); });
-        void Zapisz() { if (!U.Zapisz()) Powiedz(Tr("Nie zapisano układu – sprawdź miejsce na dysku.")); ZmienioneUstawienie(); }
+        void Zapisz() { if (!U.Zapisz()) Powiedz(Tr("Nie zapisano układu – sprawdź miejsce na dysku.")); ZmienioneUstawienie(); Lustro(); }
         FrameworkElement Ekran => (FrameworkElement)nakladka.Parent;   // sama nakładka, dopóki ukryta, nie ma wymiarów
         Point Srodek() => new Point(Ekran.ActualWidth / 2, Ekran.ActualHeight / 2);
 

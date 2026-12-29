@@ -20,7 +20,7 @@ namespace VelivoOrbit
         // Windows nie daje obrazu okna, które jest już zwinięte, więc pamiętamy ostatni sprzed zwinięcia; zamknięte programy znikają z pamięci
         readonly Dictionary<IntPtr, ImageSource> pamiecOkien = new Dictionary<IntPtr, ImageSource>(); bool lapieOkna; DispatcherTimer zdjeciaOkien;
 
-        internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteStrony(StronaKosmosu); UaktualnijZywe(); return l.Where(x => !WRogu(x.h) && (naZywo.Contains(x.h) || Win.Zwiniete(x.h))).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
+        internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteStrony(StronaKosmosu); UaktualnijZywe(); return l.Where(x => !WRogu(x.h) && (naZywo.Contains(x.h) || x.h == zwijany || Win.Zwiniete(x.h))).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
         string SpisZ(List<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h + (naZywo.Contains(x.h) ? "*" : "")));
 
         // program, który krąży teraz na orbicie, nie powtarza się na dolnym pasku (właściciel 2026-12-23). Na planetach i pod programem orbity nie widać, więc tam pasek go pokazuje; ulubione na pasku zostają zawsze
@@ -45,9 +45,11 @@ namespace VelivoOrbit
 
         // ---------- rysowanie ----------
         // po narysowaniu głównego ekranu i co chwilę, gdy jest na wierzchu; bez zmian nic nie robi
+        IntPtr zwijany;   // zwijany w tej chwili: miejsce na orbicie dostaje od razu, a nie dopiero, gdy Windows zwinie okno i sprawdzimy, czy gra w nim film
+        HashSet<IntPtr> policzone = new HashSet<IntPtr>();   // zwinięte programy, dla których szukaliśmy już miejsca na orbicie
         void PokazZwiniete(bool odNowa)
         {
-            if (w.T != Typ.Srodek || tarczaZ == null) { OdswiezZywe(); return; } var l = Zwiniete(); var n = SpisZ(l) + "#" + U.Zminimalizowane; if (!odNowa && n == zwiniete) return; bool nowe = n != zwiniete; zwiniete = n;
+            if (w.T != Typ.Srodek || tarczaZ == null) { OdswiezZywe(); return; } var l = Zwiniete(); policzone = new HashSet<IntPtr>(l.Select(x => x.h)); var n = SpisZ(l) + "#" + U.Zminimalizowane; if (!odNowa && n == zwiniete) return; bool nowe = n != zwiniete; zwiniete = n;
             SchowajPrzyOknie(null); SchowajRozwiniete(); PodpisZ(null); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true).ToList()) { pole.Children.Remove(k); gdzie.Remove(k.Klucz); } stacja = null; if (l.Count == 0) { OdswiezZywe(); return; }
             if (U.Zminimalizowane == Stacja) { var m = Wolne(1, 124, 76, out double ds); if (m.Count > 0) PostawStacje(m[0], ds, l); OdswiezZywe(); return; }
             bool ikony = U.Zminimalizowane == MiedzyPlanetami; double d = 0; int filmy = 0; var zajete = new List<(Point p, double r)>();

@@ -22,7 +22,7 @@ namespace VelivoOrbit
         sealed class LotOkna
         {
             internal readonly Rectangle R = new Rectangle { StrokeThickness = 3 }; internal readonly Ellipse[] Slad = new Ellipse[7]; internal readonly System.Diagnostics.Stopwatch Zegar = System.Diagnostics.Stopwatch.StartNew(); internal Rect Od, Do; internal double Start = -1, Trwa; internal bool Nazad; internal string Dom; internal OknoLotu Nad; internal Action Koniec; internal readonly List<(Point p, double r)> Droga = new List<(Point, double)>();
-            internal Rect Teraz;
+            internal Rect Teraz; internal bool Ruszyl;
             internal void Ustaw(Rect r, double kolo) { Teraz = r; R.Width = Math.Max(1, r.Width); R.Height = Math.Max(1, r.Height); R.RadiusX = R.RadiusY = 22 + (Math.Min(r.Width, r.Height) / 2 - 22) * kolo; if (Nad != null) { Nad.Postaw(r); return; } Canvas.SetLeft(R, r.X); Canvas.SetTop(R, r.Y); }
         }
         static double Miekko(double t) => t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
@@ -43,7 +43,8 @@ namespace VelivoOrbit
         // gdzie program naprawdę ląduje: satelita, Stacja, a gdy orbity nie widać albo zabrakło miejsca - kółko w Sterach. null = jeszcze nie wiadomo
         Rect? MiejsceLotu(IntPtr h, double t)
         {
-            if (WidacKosmos) { if (CelLotu(h) is Kolo k) return KoloNaPlotnie(k); if (t < 1.4 && w.T == Typ.Srodek) return null; } var s = WidacKosmos ? dolny.KoloProgramu(h) : listwa?.KoloProgramu(h); if (s != null) return KoloSterow(s); if (t < 1.4) return null; return new Rect(lotPl.ActualWidth / 2 - 23, lotPl.ActualHeight - 54, 46, 46);
+            // zwinięty już ma swoje miejsce policzone, a na orbicie go nie ma: na połowie ekranu brakuje na nie miejsca. Od razu do Sterów, bez czekania (właściciel 2026-12-29: „minimalizowanie przycina się”)
+            bool bezOrbity = policzone.Contains(h); if (WidacKosmos) { if (CelLotu(h) is Kolo k) return KoloNaPlotnie(k); if (t < 1.4 && w.T == Typ.Srodek && !bezOrbity) return null; } var s = WidacKosmos ? dolny.KoloProgramu(h) : listwa?.KoloProgramu(h); if (s != null) return KoloSterow(s); if (t < (bezOrbity || !WidacKosmos ? 0.3 : 1.4)) return null; return new Rect(lotPl.ActualWidth / 2 - 23, lotPl.ActualHeight - 54, 46, 46);
         }
         Rect KoloSterow(Kolo k) => new Rect(lotPl.PointFromScreen(k.PointToScreen(new Point())), lotPl.PointFromScreen(k.PointToScreen(new Point(k.D, k.D))));
         Rect KoloNaPlotnie(Kolo k) { var c = pole.TranslatePoint(k.Srodek, lotPl); return new Rect(c.X - k.D / 2, c.Y - k.D / 2, k.D, k.D); }
@@ -58,14 +59,14 @@ namespace VelivoOrbit
         {
             try
             {
-                var x = lot; if (x == null) return; double t = x.Zegar.Elapsed.TotalSeconds; if (x.Dom != null && x.Nad == null && !WidacKosmos && t > 0.3) { KoniecLotu(); return; } var cel = x.Nazad ? x.Do : x.Dom != null ? DomLotu(x.Dom, t) : MiejsceLotu(lotH, t); if (!x.Nazad && x.Dom == null && CelLotu(lotH) is Kolo k && k.H == lotH) k.Opacity = 0;
+                var x = lot; if (x == null) return; if (!x.Ruszyl) { x.Ruszyl = true; x.Zegar.Restart(); } double t = x.Zegar.Elapsed.TotalSeconds; if (x.Dom != null && x.Nad == null && !WidacKosmos && t > 0.3) { KoniecLotu(); return; } var cel = x.Nazad ? x.Do : x.Dom != null ? DomLotu(x.Dom, t) : MiejsceLotu(lotH, t); if (!x.Nazad && x.Dom == null && CelLotu(lotH) is Kolo k && k.H == lotH) k.Opacity = 0;
                 if (x.Start < 0)
                 {
                     // zanim Windows zwinie okno i satelita dostanie miejsce, obraz już się odrywa - nic nie stoi w miejscu
                     if (cel == null) { double m = 1 - 0.07 * (1 - Math.Exp(-t * 5)); var o = x.Od; x.Ustaw(new Rect(o.X + o.Width * (1 - m) / 2, o.Y + o.Height * (1 - m) / 2, o.Width * m, o.Height * m), 0); return; }
-                    x.Od = x.Teraz; x.Start = t;
+                    x.Od = x.Teraz; x.Start = t; if (!x.Nazad && x.Dom == null && klikZwin != 0) { int ms = unchecked(Environment.TickCount - klikZwin); klikZwin = 0; if (ms > 350 && ms < 20000) Dziennik.Uwaga("wolne zwijanie: " + Win.Plik(Win.Program(lotH)) + ", lot ruszył " + ms + " ms po kliknięciu, z tego na cel czekał " + (int)(t * 1000) + " ms"); }
                 }
-                if (cel != null) x.Do = cel.Value; double p = Math.Min(1, (t - x.Start) / x.Trwa), f = Miekko(p); var r = NaLuku(x.Od, x.Do, x.Nazad ? 1 - Miekko(1 - p) : f, lotPl.ActualHeight - (x.Nad != null ? 160 : 120)); x.Ustaw(r, Math.Pow(x.Nazad ? 1 - f : f, 1.6));
+                if (cel != null) x.Do = cel.Value; double p = Math.Min(1, (t - x.Start) / x.Trwa), f = x.Nazad ? Miekko(p) : (1 - Math.Cos(Math.PI * p)) / 2; var r = NaLuku(x.Od, x.Do, x.Nazad ? 1 - Miekko(1 - p) : f, lotPl.ActualHeight - (x.Nad != null ? 160 : 120)); x.Ustaw(r, Math.Pow(x.Nazad ? 1 - f : f, 1.6));
                 x.Droga.Insert(0, (new Point(r.X + r.Width / 2, r.Y + r.Height / 2), Math.Max(12, Math.Min(r.Width, r.Height) * 0.5))); for (int i = 0; i < x.Slad.Length; i++) { int n = 1 + i; var z = x.Slad[i]; if (n >= x.Droga.Count || p >= 1) { z.Visibility = Visibility.Collapsed; continue; } var (q, pr) = x.Droga[n]; z.Visibility = Visibility.Visible; z.Opacity = Math.Sin(Math.PI * p) * (1 - i / 8.0); z.Width = z.Height = 2 * pr; Canvas.SetLeft(z, q.X - pr); Canvas.SetTop(z, q.Y - pr); }
                 if (p < 1) return; if (x.Koniec != null) { CompositionTarget.Rendering -= Lec; x.Koniec(); return; } var c = x.Do; bool wKosmosie = x.Nad == null; KoniecLotu(); if (wKosmosie) Fala1(c);
             }

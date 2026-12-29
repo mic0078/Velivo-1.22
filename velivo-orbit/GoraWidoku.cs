@@ -35,7 +35,7 @@ namespace VelivoOrbit
         {
             if (widokP.Children.Count == 0) PrzyciskiWidoku(); bool gl = GoraGlowna; double W = gora1.ActualWidth; foreach (var b in gorne) if (b != przDodaj && b != przWiecej && b != przReka) b.Visibility = gl ? Visibility.Visible : Visibility.Collapsed; if (!gl) przDodaj.Visibility = przWiecej.Visibility = przReka.Visibility = Visibility.Collapsed; widokP.Visibility = gl ? Visibility.Collapsed : Visibility.Visible;
             var (n, i) = gl ? ("", null) : NazwaWidoku(w); bool tyt = !gl && W >= 900; tytulW.Visibility = tyt ? Visibility.Visible : Visibility.Collapsed; if (tyt) { tytulW.Children.Clear(); var im = new Image { Source = i, Width = 22, Height = 22, Margin = new Thickness(0, 0, 9, 0) }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); tytulW.Children.Add(im); var t = Kolo.T(n, 15.5); t.VerticalAlignment = VerticalAlignment.Center; tytulW.Children.Add(new Przewijany(t, W * 0.3)); tytulW.Height = polowa < 0 ? 44 : GornyD; }
-            var jest = gl + n + W; if (jest == goraBylo) return; goraBylo = jest; ((FrameworkElement)gora1.Parent).UpdateLayout(); szybki.LayoutTransform = gl && (polowa < 0 || U.BlyskX != null) ? Transform.Identity : new ScaleTransform(GornyD / SzybkiD, GornyD / SzybkiD); RysujSzybka();
+            var jest = gl + n + W; if (jest == goraBylo) return; goraBylo = jest; ((FrameworkElement)gora1.Parent).UpdateLayout(); RysujSzybka();
         }
         Point MiejsceBlysku(Grid g) => blyskGdzie.TranslatePoint(new Point(0, 0), g);
     }

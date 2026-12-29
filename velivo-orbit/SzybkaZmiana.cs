@@ -160,7 +160,7 @@ namespace VelivoOrbit
 
         void RysujSzybka()
         {
-            if (szybki == null || blyskRusza) return; var g = (Grid)szybki.Parent; var m = !GoraGlowna ? MiejsceBlysku(g) : U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
+            if (szybki == null || blyskRusza) return; double wielkosc = GoraGlowna && (polowa < 0 || U.BlyskX != null) ? 1 : GornyD / SzybkiD; if (!(szybki.LayoutTransform is ScaleTransform sk0) || sk0.ScaleX != wielkosc) szybki.LayoutTransform = new ScaleTransform(wielkosc, wielkosc); var g = (Grid)szybki.Parent; var m = !GoraGlowna ? MiejsceBlysku(g) : U.BlyskX is double bx && U.BlyskY is double by ? WOknie(g, new Point(bx * g.ActualWidth - SzybkiD / 2, by * g.ActualHeight - SzybkiD / 2)) : ZwykleMiejsceB(g);
             szybki.Margin = new Thickness(m.X, m.Y, 0, 0); double wolne = !GoraGlowna ? Math.Max(0, (tytulW.IsVisible ? (g.ActualWidth - tytulW.ActualWidth) / 2 : widokP.TranslatePoint(new Point(0, 0), g).X) - 50) : Math.Max(0, (m.Y < 62 ? Math.Min(m.X, PierwszyZPrawej(g)) : PierwszyZPrawej(g)) - 30); stanOslona.MaxWidth = Math.Max(0, wolne - UlozPrzyciskiKosmosu(wolne)); szybki.BorderBrush = SzybkieWidac ? Kolo.Mieta : Kolo.Linia; szybki.Background = Kolo.TloProgram; if (leca) poLocie = true; else if (SzybkieWidac) RysujSzybkie();
         }
         static Kolo PoleSzybkie(Panel wr, string nazwa, ImageSource obraz, Action a, bool zmiana = false)

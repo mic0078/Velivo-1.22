@@ -64,7 +64,7 @@ namespace VelivoOrbit
         bool MozeRuszac => WidacKosmos && nakladka.Visibility != Visibility.Visible && ciagniete == null && !uklada;
         bool WidacKosmos => WindowState != WindowState.Minimized && IsVisible && (przestrzen == null ? IsActive : przestrzen.Biezacy == IntPtr.Zero);
         // Każda klatka to praca karty graficznej, a słabsza, wbudowana w procesor, zabiera mu wtedy moc (właściciel 2026-12-25: „procesor w ogóle nie schodzi”). Dlatego kule i tarcze leżą na karcie jako gotowe obrazy (Kolo.NaKarte), wszystko rusza się w jednym takcie (Takt.cs), 30 razy na sekundę, a gdy pracujesz w innym oknie - 20
-        internal static int Klatka = 33; internal const int KlatkaZBoku = 50; double OdstepKlatek => IsActive && tempo.Stopien == 0 ? Klatka : Math.Max(Klatka, KlatkaZBoku);
+        internal static int Klatka = 33; internal const int KlatkaZBoku = 50; internal double OdstepKlatek => IsActive && tempo.Stopien == 0 ? Klatka : Math.Max(Klatka, KlatkaZBoku);
         // 🌿 Orbit sam pilnuje, ile bierze karcie graficznej. Nigdy nie schodzi poniżej 20 klatek, bo ruch by szarpał (właściciel 2026-12-25): gdy to za mało, staje samo tło z siatką, najdroższe, bo zajmuje całe okno, a kule i kokpit płyną dalej
         readonly Tempo tempo = new Tempo(); int tempoNr;
         internal sealed class Tempo

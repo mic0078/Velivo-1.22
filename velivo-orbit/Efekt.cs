@@ -8,31 +8,33 @@ using System.Windows.Media;
 namespace VelivoOrbit
 {
     // ✨ efekt dookoła planety albo księżyca tam, gdzie jest kursor (właściciel 2026-12-23, trzy do wyboru w Ustawieniach).
-    // Jeden element pod kulami; rysuje tylko, gdy kursor jest na planecie i chwilę po zjechaniu - poza tym nie zajmuje procesora
+    // Jeden element pod kulami; rysuje tylko, gdy kursor jest na planecie i chwilę po zjechaniu - poza tym nie zajmuje procesora.
+    // Idzie w jednym takcie z planetami i słońcem (Takt.cs). Gdy rysował się przy każdym odświeżeniu ekranu, karta liczyła przez niego także słońce do 100 razy na sekundę: karta 49 % zamiast 36 %, procesor 73 % zamiast 47 % jednego rdzenia (pomiar właściciela, 2026-12-29)
     sealed class Efekt : FrameworkElement
     {
         internal const int Bez = 0, Iskra = 1, Zorza = 2, Pyl = 3;
         internal static readonly string[] Nazwy = { "Bez efektu", "Iskra na orbicie", "Zorza", "Gwiezdny pył" };
         const double Tau = Math.PI * 2; struct Ziarno { internal double A, M, Szyb, Obrot, Wiel, T, Czas; internal int Barwa; internal bool Gwiazda; }
         readonly Canvas pole; readonly Random los = new Random(); readonly List<(double a, double t)> slad = new List<(double, double)>(); readonly List<Ziarno> pyl = new List<Ziarno>();
-        Kolo kolo; int jaki; double kat, moc, sypie, teraz, cel, stoi; TimeSpan byla; bool wlaczony;
+        Kolo kolo; int jaki; double kat, moc, sypie, teraz, cel, stoi, byla; readonly Takt takt; readonly System.Diagnostics.Stopwatch zegar = System.Diagnostics.Stopwatch.StartNew();
 
-        internal Efekt(Canvas pole) { this.pole = pole; IsHitTestVisible = false; Panel.SetZIndex(this, -1); }
-        internal bool Dziala => wlaczony;
+        internal Efekt(Canvas pole) { this.pole = pole; takt = new Takt(Okno.Klatka, Klatka); IsHitTestVisible = false; Panel.SetZIndex(this, -1); }
+        internal bool Dziala => takt.IsEnabled;
 
         internal void Wejdz(Kolo k, int ktory)
         {
             if (ktory == Bez) return; if (kolo != k || moc < 0.02) { slad.Clear(); pyl.Clear(); moc = 0; } kolo = k; jaki = ktory; kat = Kierunek();
             if (Parent != pole) { (Parent as Panel)?.Children.Remove(this); pole.Children.Add(this); } Width = Height = k.D * 1.9; Canvas.SetLeft(this, k.Srodek.X - Width / 2); Canvas.SetTop(this, k.Srodek.Y - Height / 2);
-            if (!wlaczony) { wlaczony = true; byla = TimeSpan.Zero; CompositionTarget.Rendering += Klatka; }
+            if (!Dziala) { byla = zegar.Elapsed.TotalSeconds; takt.Start(); }
         }
-        internal void Stop() { if (!wlaczony) return; wlaczony = false; CompositionTarget.Rendering -= Klatka; moc = 0; slad.Clear(); pyl.Clear(); kolo = null; InvalidateVisual(); }
+        internal void Stop() { if (!Dziala) return; takt.Stop(); moc = 0; slad.Clear(); pyl.Clear(); kolo = null; InvalidateVisual(); }
         double Kierunek() { var p = Mouse.GetPosition(pole); return Math.Atan2(p.Y - kolo.Srodek.Y, p.X - kolo.Srodek.X); }
 
-        void Klatka(object s, EventArgs e)
+        void Klatka()
         {
-            var t = ((RenderingEventArgs)e).RenderingTime; if (t == byla) return; double dt = byla == TimeSpan.Zero ? 0.016 : Math.Min(0.05, (t - byla).TotalSeconds); byla = t; teraz = t.TotalSeconds;
+            teraz = zegar.Elapsed.TotalSeconds; double dt = Math.Min(0.1, teraz - byla); byla = teraz;
             if (Parent != pole || kolo == null || !kolo.IsVisible || kolo.Parent != pole) { Stop(); return; }   // ekran narysowany od nowa
+            if (Window.GetWindow(this) is Okno o) takt.Co = o.OdstepKlatek;
             bool nad = kolo.IsMouseOver && kolo.IsHitTestVisible && Window.GetWindow(this)?.IsActive == true; Krok(dt, nad);   // pod innym programem gaśnie i przestaje pracować
             if (moc < 0.01 && !nad && pyl.Count == 0) { Stop(); return; } InvalidateVisual();
         }

@@ -137,7 +137,7 @@ namespace VelivoOrbit
         {
             if (EkranOkna(h) is DrugiEkran de) { de.Obok(); return; }
             if (przestrzen == null) { Powiedz(Tr("Programy są w zwykłych oknach. Zmienisz to w Ustawieniach")); return; } DoKregow();
-            void Ustaw(bool pion) { Win.Pokaz(h); przestrzen?.Pokaz(h); przestrzen?.CzekajNaDrugi(pion); DoKregow(); CoTerazObok(pion, null, () => przestrzen?.NieCzekajNaDrugi()); }
+            void Ustaw(bool pion) { Win.Pokaz(h); przestrzen?.Pokaz(h); przestrzen?.CzekajNaDrugi(h, pion); DoKregow(); CoTerazObok(pion, null, () => przestrzen?.NieCzekajNaDrugi()); }
             Krag(Srodek(), Tr("Jak ustawić?"), new List<(string, Action)> { (Tr("W poziomie: obok siebie"), () => Ustaw(false)), (Tr("W pionie: jeden nad drugim"), () => Ustaw(true)) }, true, "obok-poziom", "obok-pion");
         }
         // prawy przycisk na kole w listwie
@@ -670,7 +670,7 @@ namespace VelivoOrbit
             int od = Environment.TickCount, naj = Gramy(r) ? 120000 : 45000, spokoj = 0; var t = pilnujeW = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; bool Jego(IntPtr h) => r != null && JegoOkno(r, h, Win.Program(h)) || nazwa.Length > 3 && Win.Tytul(h).IndexOf(nazwa, StringComparison.CurrentCultureIgnoreCase) >= 0;
             t.Tick += Dziennik.Pewnie(() =>
             {
-                if (zamyka || unchecked(Environment.TickCount - od) > naj) { t.Stop(); return; } if (Win.InnyNaWierzchu()) { var g = Win.NaWierzchu(); byly.Add(g); if (Jego(g) && ++spokoj > 20) t.Stop(); return; } spokoj = 0;
+                if (zamyka || unchecked(Environment.TickCount - od) > naj) { t.Stop(); return; } if (Win.InnyNaWierzchu()) { var g = Win.NaWierzchu(); if (!Jego(g) || przestrzen?.Biezacy == g) byly.Add(g); if (Jego(g) && ++spokoj > 20) t.Stop(); return; } spokoj = 0;
                 int k = BoczneMyszy.Klikniete; bool klikal = k != 0 && unchecked(k - od) > 700; var h = Win.Otwarte().FirstOrDefault(x => !byly.Contains(x) && (!klikal || Jego(x))); if (h == IntPtr.Zero) return; byly.Add(h); Win.Pokaz(h); Win.WezKlawiature(h); przestrzen?.Podnies(h);
             }); t.Start();
         }

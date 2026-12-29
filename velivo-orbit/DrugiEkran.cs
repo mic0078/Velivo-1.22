@@ -67,7 +67,7 @@ namespace VelivoOrbit
         internal void Obok() => male.Obok();
         internal void Ustaw(bool pion)
         {
-            var h = P.Teraz; if (h == IntPtr.Zero) return; P.CzekajNaDrugi(pion); var inne = Win.Otwarte().Where(x => x != h && P.Tu(x) && Win.Widoczne(x) && !P.Zwykle(x)).ToList(); Dzwiek.Graj("odlozenie"); if (inne.Count == 1) { o.PokazProgram(inne[0]); return; } male.Odswiez(); o.CoTerazObok(pion, Tr(inne.Count == 0 ? "Przenieś na drugi ekran okno, które ma stanąć obok" : "Kliknij na dole drugiego ekranu program, który ma stanąć obok"), () => { P.NieCzekajNaDrugi(); male.Odswiez(); });
+            var h = P.Teraz; if (h == IntPtr.Zero) return; P.CzekajNaDrugi(h, pion); var inne = Win.Otwarte().Where(x => x != h && P.Tu(x) && Win.Widoczne(x) && !P.Zwykle(x)).ToList(); Dzwiek.Graj("odlozenie"); if (inne.Count == 1) { o.PokazProgram(inne[0]); return; } male.Odswiez(); o.CoTerazObok(pion, Tr(inne.Count == 0 ? "Przenieś na drugi ekran okno, które ma stanąć obok" : "Kliknij na dole drugiego ekranu program, który ma stanąć obok"), () => { P.NieCzekajNaDrugi(); male.Odswiez(); });
         }
         internal void Dzwonek() => male.Dzwonek();
         // odlaczony = ekranu już nie ma, więc okna zostają tam, gdzie przeniósł je Windows

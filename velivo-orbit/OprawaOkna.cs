@@ -59,13 +59,15 @@ namespace VelivoOrbit
         internal void PrzypieteNadOprawa(Oprawa o) { foreach (var x in przypiete) if (o.Widac && x.Value.Widac && Przestrzen.Nad(o.Uchwyt, x.Key)) przestrzen.NaWierzch(x.Key); if (przypiete.Count > 0) UstawPrzypiete(); }
 
         // ---------- ulubione ----------
-        // to, co leży w „Moich skrótach”: najpierw foldery i pliki, potem programy; reszta pod „Pokaż”
-        const int UlubionychNaj = 18;
+        // to, co leży w „Moich skrótach” i nie zostało zdjęte z okienka. Najwyżej dwa rzędy, od ostatnio używanych albo alfabetycznie (właściciel 2026-12-29); reszta pod „Pokaż”
+        const int UlubionychNaj = 18; static readonly string[] SortyOkienka = { "Ostatnio użyte", "Nazwa A–Z", "Moja kolejność" };
         internal List<WpisSterow> Ulubione()
         {
-            var l = Wszystko.Where(r => U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).OrderBy(r => r.Folder ? 0 : r.Program ? 2 : 1).ThenBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList(); var kolej = Pasek.Ulozone(l.Select(r => r.Id).Distinct().ToList(), U.KolejUlubionych);
-            return l.OrderBy(r => kolej.IndexOf(r.Id)).Take(UlubionychNaj).Select(r => new WpisSterow { K = r.Id, R = r, Prog = r.Cel }).ToList();
+            var l = Wszystko.Where(r => U.WSkrotach(r) && !U.Usuniete.Contains(r.Id) && !U.BezOkienka.Contains(r.Id)).OrderBy(r => r.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (U.SortOkienka == 0) l = l.OrderByDescending(Uzywane.Kiedy).ToList(); else if (U.SortOkienka == 2) { var kolej = Pasek.Ulozone(l.Select(r => r.Id).Distinct().ToList(), U.KolejUlubionych); l = l.OrderBy(r => kolej.IndexOf(r.Id)).ToList(); } return l.Select(r => new WpisSterow { K = r.Id, R = r, Prog = r.Cel }).ToList();
         }
+        // własna kolejność jest do wyboru dopiero, gdy ktoś coś przestawił
+        void ZmienSortOkienka() { U.SortOkienka = (U.SortOkienka + 1) % (U.KolejUlubionych.Count > 0 ? 3 : 2); Dzwiek.Graj("wiecej", U.SortOkienka); Zapisz(); }
         // ---------- narzędzia ----------
         // jedna ikona w oprawie zamiast gwiazdki: u góry podstawowe narzędzia, pod nimi ulubione (właściciel 2026-12-27, makieta zatwierdzona)
         internal static readonly string[] NarzedziaNaStart = { "kalk", "notatnik", "wycinanie", "paint", "lupa", "minutnik", "dziala", "zarzadca" }; const int NarzedziNaj = 18; const string DoNarzedzi = "narzedzia";
@@ -102,11 +104,11 @@ namespace VelivoOrbit
 
         // ---------- okienko ----------
         // „Organizuj” (właściciel 2026-12-27: „brakuje też organizuj i będzie miało oczywiście wpływ na ustawienia”): przeciągnięcie albo dwa kliknięcia zamieniają miejsca, krzyżyk wyjmuje. Kolejność zapisuje się od razu i wchodzi do własnych ustawień
-        static int KolumnyOkienka(int narz, int ulub, double miejsce) => Math.Min(Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)), Math.Max(6, Math.Max(Math.Min(8, narz), Kolumny(Math.Max(1, ulub), miejsce))));
+        static int KolumnyOkienka(int narz, int ulub, double miejsce) => Math.Min(Math.Max(1, (int)((miejsce - NazwaW - 60) / WpisW)), Math.Max(6, Math.Max(Math.Min(8, narz), Kolumny(Math.Max(1, Math.Min(UlubionychNaj, ulub)), miejsce))));
         internal double SzerokoscOkienka(double miejsce) => NazwaW + KolumnyOkienka(Narzedzia().Count, Ulubione().Count, miejsce) * WpisW + 44 + 24;
         internal void RysujNarzedzia(Canvas pl, double miejsce, Point skad, Action zamknij, Action<bool> uklada, string teraz = null)
         {
-            var narz = Narzedzia(); var ulub = Ulubione(); int kol = KolumnyOkienka(narz.Count, ulub.Count, miejsce); Size Sz(int ile) => new Size(NazwaW + kol * WpisW + 44, Math.Max(1, Math.Ceiling(ile / (double)kol)) * WpisH + 18); Size s1 = Sz(narz.Count), s2 = Sz(ulub.Count);
+            var narz = Narzedzia(); var ulub = Ulubione(); int kol = KolumnyOkienka(narz.Count, ulub.Count, miejsce); bool sort = ulub.Count > 1; ulub = ulub.Take(2 * kol).ToList(); Size Sz(int ile) => new Size(NazwaW + kol * WpisW + 44, Math.Max(1, Math.Ceiling(ile / (double)kol)) * WpisH + 18); Size s1 = Sz(narz.Count), s2 = Sz(ulub.Count); if (sort) s2.Height = Math.Max(s2.Height, 146);
             pl.Children.Clear(); pl.Width = s1.Width + 24; pl.Height = s1.Height + s2.Height + 20; var kap = Kapsula(new Size(s1.Width, s1.Height + s2.Height)); Canvas.SetLeft(kap, 12); Canvas.SetTop(kap, 6); pl.Children.Add(kap);
             var kreska = new System.Windows.Shapes.Rectangle { Width = s1.Width - 80, Height = 1, Fill = Kolo.Linia, IsHitTestVisible = false }; Canvas.SetLeft(kreska, 52); Canvas.SetTop(kreska, 6 + s1.Height); pl.Children.Add(kreska);
             void Kosmos1(Action a) { zamknij(); if (!WidacKosmos) DoKregow(); a(); } void Tryb(string t) { uklada(t != null); RysujNarzedzia(pl, miejsce, skad, zamknij, uklada, t); }
@@ -121,7 +123,7 @@ namespace VelivoOrbit
                 if (org) { kola.AddRange(pl.Children.OfType<Kolo>().Skip(byly)); for (int i = 0; i < kola.Count; i++) { int nr = i; Uklada(pl, kola, nr, krzyzyk + ": " + NazwaWpisu(l[nr]), () => { wyjmij(l[nr]); Tryb(id); }, Zamien); } }
             }
             Sekcja(DoNarzedzi, Tr("Narzędzia pokładowe"), 6, s1, narz, k => { var reszta = ListaNarzedzi.Where(x => !k.Contains(x)).ToList(); U.Narzedzia = k.Concat(reszta).ToList(); }, x => { ListaNarzedzi.Remove(x.K); Zapisz(); Dzwiek.Graj("odlozenie"); Zrobione(Tr("Wyjęte z narzędzi: ") + NazwaWpisu(x)); }, Tr("Wyjmij z narzędzi"), DodajNarzedzie);
-            Sekcja("ulubione", Tr("Ulubione"), 6 + s1.Height, s2, ulub, k => Pasek.Zapamietaj(U.KolejUlubionych, k), x => ZUlubionych(x.R), Tr("Wyjmij z ulubionych"), DodajUlubione, (Tr("Pokaż"), () => Kosmos1(() => OtworzMiejsce("skroty"))));
+            Sekcja("ulubione", Tr("Ulubione"), 6 + s1.Height, s2, ulub, k => { Pasek.Zapamietaj(U.KolejUlubionych, k); U.SortOkienka = 2; }, x => ZOkienka(x.R), Tr("Zdejmij z okienka"), DodajUlubione, new (string, Action)[] { (Tr("Pokaż"), () => Kosmos1(() => OtworzMiejsce("skroty"))), (Tr(SortyOkienka[U.SortOkienka]), () => { ZmienSortOkienka(); Tryb(null); }) }.Take(sort ? 2 : 1).ToArray());
             if (ulub.Count > 0) return; var pusto = Kolo.T(Tr("Nie masz jeszcze ulubionych. Prawy przycisk na pliku albo folderze i „Dodaj do ulubionych”"), 14, FontWeights.Normal, Kolo.Szary); pusto.Width = Math.Min(460, s2.Width - NazwaW - 70); Canvas.SetLeft(pusto, 12 + 20 + NazwaW + 20); Canvas.SetTop(pusto, 6 + s1.Height + 38); pl.Children.Add(pusto);
         }
         // krzyżyk i przeciąganie jednego kółka
@@ -141,7 +143,15 @@ namespace VelivoOrbit
         {
             U.ZUlubionych(r); if (U.WSkrotach(r) && U.Wlasne.ContainsKey(r.Otworz)) { UsunSkrot(r); return; } Zapisz(); Dzwiek.Graj("odlozenie"); Rysuj(null, false); Zrobione(Krotka(r.Nazwa), Tr(" nie jest już w ulubionych"));
         }
-        void DodajUlubione() => Krag(Srodek(), Tr("Co dodać?"), new List<(string, Action)> { (Tr("Program do Moich skrótów"), () => DodajDo("skroty")), (Tr("Plik albo folder z dysku"), () => ZDysku("skroty")) });
+        // krzyżyk w okienku zdejmuje tylko stąd: wcześniej wyjmował rzecz ze wszystkich księżyców (właściciel 2026-12-29). Wraca przez „Dodaj”
+        void ZOkienka(Rzecz r) { if (!U.BezOkienka.Contains(r.Id)) U.BezOkienka.Add(r.Id); Zapisz(); Dzwiek.Graj("odlozenie"); Zrobione(Krotka(r.Nazwa), Tr(": zdjęte z okienka. Na księżycu leży dalej")); }
+        void DoOkienka(List<Rzecz> l) { foreach (var r in l) U.BezOkienka.Remove(r.Id); Zapisz(); Dzwiek.Graj("odlozenie"); Zrobione(l.Count == 1 ? Krotka(l[0].Nazwa) : Tr("Wszystkie"), Tr(": znowu w okienku")); }
+        void DodajUlubione()
+        {
+            var m = new List<(string, Action)>(); var rys = new List<string>(); var bez = Enumerable.Reverse(U.BezOkienka).Select(id => Wszystko.FirstOrDefault(r => r.Id == id)).Where(r => r != null && U.WSkrotach(r) && !U.Usuniete.Contains(r.Id)).ToList();
+            if (bez.Count > 0) { m.Add((Tr("Zdjęte z okienka"), () => Wieniec(Tr("Co ma wrócić do okienka?"), bez.Take(12).Select(r => new Punkt { R = r, A = p => DoOkienka(new List<Rzecz> { r }) }).ToList(), null))); rys.Add("u-ostatnio"); } if (bez.Count > 1) { m.Add((Tr("Przywróć wszystkie"), () => DoOkienka(bez))); rys.Add("u-odnowa"); }
+            m.Add((Tr("Program do Moich skrótów"), () => DodajDo("skroty"))); rys.Add("programy"); m.Add((Tr("Plik albo folder z dysku"), () => ZDysku("skroty"))); rys.Add("pliki"); Krag(Srodek(), Tr("Co dodać?"), m, true, rys.ToArray());
+        }
 
         // ---------- zdjęcie okna ----------
         // sam program, bez ramki i reszty ekranu; do schowka i do folderu Obrazy

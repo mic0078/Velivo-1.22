@@ -19,10 +19,12 @@ namespace VelivoOrbit
         }
         internal static void Teraz(Rzecz r, DateTime t)
         {
-            if (r == null || !r.Program || string.IsNullOrEmpty(r.Id)) return; if (t > r.Ostatnio) r.Ostatnio = t; bool zapisz;
+            if (r == null || string.IsNullOrEmpty(r.Id)) return; if (r.Program && t > r.Ostatnio) r.Ostatnio = t; bool zapisz;
             lock (_kl) { var k = Kiedy(); zapisz = !k.TryGetValue(r.Id, out var byl) || new DateTime(byl).Date != t.Date || unchecked(Environment.TickCount - zapisane) > 60000; k[r.Id] = t.Ticks; nowe = true; }
             if (zapisz) ThreadPool.QueueUserWorkItem(_ => Zapisz());   // pierwszy raz tego dnia od razu, potem najwyżej raz na minutę
         }
+        // także plik i folder: ich Ostatnio to data zmiany, a nie otwarcia
+        internal static DateTime Kiedy(Rzecz r) { lock (_kl) if (Kiedy().TryGetValue(r.Id, out var t)) return new DateTime(Math.Max(t, r.Program ? r.Ostatnio.Ticks : 0)); return r.Program ? r.Ostatnio : DateTime.MinValue; }
         internal static void Dopisz(IEnumerable<Rzecz> l) { lock (_kl) { var k = Kiedy(); long teraz = DateTime.Now.Ticks; foreach (var r in l) if (r.Program && k.TryGetValue(r.Id, out var t) && t <= teraz && t > r.Ostatnio.Ticks) r.Ostatnio = new DateTime(t); } }
         internal static void Zapisz()
         {

@@ -1123,7 +1123,7 @@ namespace Velivo
             { "Wyślij na ", "Send to " },
             { "Wyślij na pulpit: ", "Send to desktop: " },
             { "Wyślij na drugi pulpit", "Send to a second desktop" },
-            { "Powstanie Pulpit 2 i program przejdzie na niego", "Desktop 2 appears and the program moves to it" },
+            { "Powstanie Pulpit 2 z tym programem", "Desktop 2 appears with this program" },
             { "Przejdzie tylko ten program", "Only this program moves" },
             { "Przejdź do niego", "Go to it" },
             { "tutaj jesteś", "you are here" },

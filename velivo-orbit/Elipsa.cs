@@ -75,11 +75,11 @@ namespace VelivoOrbit
         // ta sama obwódka dla okien, które zostają prostokątne
         static void SrebrnaRamka(Grid g, double r) => g.Children.Add(new Obwodka(d => new RectangleGeometry(new Rect(-d, -d, g.Width + 2 * d, g.Height + 2 * d), Math.Max(0, r + d), Math.Max(0, r + d)), 10, 0.985, 0.485));
         // szkło okna i kosmiczna obwódka równo na całym brzegu
-        static void RamaElipsy(Canvas c, KsztaltElipsy e)
+        static void RamaElipsy(Canvas c, KsztaltElipsy e, double grubosc = 14)
         {
             bool ja = Kolo.Jasny;
             var wn = new RadialGradientBrush { Center = new Point(0.42, 0.2), GradientOrigin = new Point(0.42, 0.2), RadiusX = 0.95, RadiusY = 0.95 }; foreach (var (p, k) in ja ? new[] { (0.0, 0xFFFFFFFFu), (0.4, 0xFFF7F4FFu), (0.8, 0xFFE6DFF8u), (1.0, 0xFFD0C5EEu) } : new[] { (0.0, 0xFF454A86u), (0.38, 0xFF23264Fu), (0.8, 0xFF14162Fu), (1.0, 0xFF0B0C1Eu) }) wn.GradientStops.Add(new GradientStop(((SolidColorBrush)Kolo.B(k)).Color, p)); wn.Freeze();
-            var tlo = new Ellipse { Width = 2 * e.A, Height = 2 * e.B, Fill = wn }; Canvas.SetLeft(tlo, e.X - e.A); Canvas.SetTop(tlo, e.Y - e.B); c.Children.Add(tlo); c.Children.Add(new Obwodka(d => new EllipseGeometry(new Point(e.X, e.Y), e.A + d - 2, e.B + d - 2), 14, 0.625, 0.12));
+            var tlo = new Ellipse { Width = 2 * e.A, Height = 2 * e.B, Fill = wn }; Canvas.SetLeft(tlo, e.X - e.A); Canvas.SetTop(tlo, e.Y - e.B); c.Children.Add(tlo); c.Children.Add(new Obwodka(d => new EllipseGeometry(new Point(e.X, e.Y), e.A + d - 2, e.B + d - 2), grubosc, 0.625, 0.12));
         }
 
         // ---------- wyjazd i powrót ----------

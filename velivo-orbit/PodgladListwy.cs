@@ -15,17 +15,17 @@ namespace VelivoOrbit
     sealed class PodgladListwy
     {
         const double Sr = 236;
-        readonly Okno o; readonly Popup okienko = new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, VerticalOffset = -8 };
+        readonly Okno o; readonly Popup okienko = new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, VerticalOffset = -14 };
         readonly DispatcherTimer otworz = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }, zamknij = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) }, odswiez = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        FrameworkElement nad; IntPtr okno; string prog; bool lapie, lewo; Kolo kula;
+        FrameworkElement nad; IntPtr okno; string prog; bool lapie, lewo; double odstep; Kolo kula;
 
         internal PodgladListwy(Okno o)
         {
             this.o = o; otworz.Tick += Dziennik.Pewnie(() => { otworz.Stop(); Pokaz(); }); zamknij.Tick += Dziennik.Pewnie(Schowaj); odswiez.Tick += Dziennik.Pewnie(Zlap);
         }
-        internal void Podlacz(FrameworkElement k, IntPtr h, string p, bool zLewej = false)
+        internal void Podlacz(FrameworkElement k, IntPtr h, string p, double zaIkona = 0, bool zLewej = false)
         {
-            k.MouseEnter += (s, e) => { zamknij.Stop(); nad = k; okno = h; prog = p; lewo = zLewej; if (okienko.IsOpen) Pokaz(); else { otworz.Stop(); otworz.Start(); } };
+            k.MouseEnter += (s, e) => { zamknij.Stop(); nad = k; okno = h; prog = p; lewo = zLewej; odstep = zaIkona; if (okienko.IsOpen) Pokaz(); else { otworz.Stop(); otworz.Start(); } };
             k.MouseLeave += (s, e) => { otworz.Stop(); if (okienko.IsOpen) zamknij.Start(); };
             k.PreviewMouseDown += (s, e) => Schowaj(); k.IsVisibleChanged += (s, e) => { if (!k.IsVisible && k == nad) Schowaj(); };
         }
@@ -34,7 +34,12 @@ namespace VelivoOrbit
         {
             if (nad == null || !nad.IsVisible || !Win.Widoczne(okno) && !Win.Zwiniete(okno)) { Schowaj(); return; }
             var h = okno; var panel = o.MoznaWyslac(h) ? o.PanelWyslania(h, Schowaj) : null; void Otworz(FrameworkElement e1) { e1.MouseEnter += (s, e) => zamknij.Stop(); e1.MouseLeave += (s, e) => zamknij.Start(); okienko.PlacementTarget = nad; okienko.Child = e1; okienko.IsOpen = true; }
-            if (prog == null) { bool prawo = !lewo && nad.TranslatePoint(new Point(nad.ActualWidth / 2, 0), o).X < o.ActualWidth / 2; okienko.Placement = prawo ? PlacementMode.Right : PlacementMode.Left; okienko.HorizontalOffset = prawo ? -14 : 14; okienko.VerticalOffset = lewo ? -70 : nad.ActualHeight * 0.3; if (panel != null) Otworz(panel); return; }
+            if (prog == null)
+            {
+                // elipsa stoi obok ikony, na jej wysokości, za napisem i obwódką półksiężyca; niewidoczny pomost między nimi trzyma ją otwartą, gdy mysz przechodzi
+                if (panel == null) return; bool prawo = !lewo && nad.TranslatePoint(new Point(nad.ActualWidth / 2, 0), o).X < o.ActualWidth / 2; var d = new DockPanel(); var pomost = new Border { Width = odstep, Height = Math.Min(44, nad.ActualHeight), Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(pomost, prawo ? Dock.Left : Dock.Right); d.Children.Add(pomost); d.Children.Add(panel);
+                okienko.Placement = prawo ? PlacementMode.Right : PlacementMode.Left; okienko.HorizontalOffset = 0; okienko.VerticalOffset = (nad.ActualHeight - panel.Height - panel.Margin.Top - panel.Margin.Bottom) / 2; Otworz(d); return;
+            }
             kula = o.KulaOkna(h, prog, Sr); kula.Margin = new Thickness(8); kula.Click += (s, e) => { Schowaj(); o.IdzDo(h); };
             var x = new Kolo(36, Kolo.TloProgram, Kolo.Linia) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 26, 26, 0) }; x.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0L11,11M11,0L0,11"), Stroke = Kolo.Napis, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; System.Windows.Automation.AutomationProperties.SetName(x, Tr("Zamknij ten program")); x.ToolTip = Listwa.Dymek(Tr("Zamknij ten program")); x.Click += (s, e) => { Schowaj(); Win.Zamknij(new[] { h }); };
             var g = new Grid { HorizontalAlignment = HorizontalAlignment.Center }; g.Children.Add(kula); g.Children.Add(x); var sp = new StackPanel { Background = Brushes.Transparent }; sp.Children.Add(g); if (panel != null) sp.Children.Add(panel); Otworz(sp); odswiez.Start(); Zlap();

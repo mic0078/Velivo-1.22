@@ -13,17 +13,20 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         string NapisWyslania(int i) { var n = Pulpit.Nazwa(i); return n.StartsWith(Tr("Pulpit "), StringComparison.CurrentCulture) ? Tr("Wyślij na ") + n : Tr("Wyślij na pulpit: ") + n; }
-        internal (string nazwa, string opis, Action a)[] Wysylki(IntPtr h) => Pulpit.Ile < 2 ? new[] { (Tr("Wyślij na drugi pulpit"), Tr("Powstanie Pulpit 2 i program przejdzie na niego"), (Action)(() => WyslijNa(h, KolejnyPulpit()))) } : Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Gdzie(h)).Select(i => (NapisWyslania(i), Tr("Przejdzie tylko ten program"), (Action)(() => WyslijNa(h, i)))).ToArray();
+        internal (string nazwa, string opis, Action a)[] Wysylki(IntPtr h) => Pulpit.Ile < 2 ? new[] { (Tr("Wyślij na drugi pulpit"), Tr("Powstanie Pulpit 2 z tym programem"), (Action)(() => WyslijNa(h, KolejnyPulpit()))) } : Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Gdzie(h)).Select(i => (NapisWyslania(i), Tr("Przejdzie tylko ten program"), (Action)(() => WyslijNa(h, i)))).ToArray();
         internal bool MoznaWyslac(IntPtr h) => PulpityNaWierzchu && EkranOkna(h) == null;
         internal void WyslijNa(IntPtr h, int i)
         {
             przestrzen?.WyjdzZPary(h); if (ObaTeraz || przestrzen != null && przestrzen.Biezacy == h) { OknoNaPulpit(h, i); listwa?.OdswiezPasek(); return; }
             Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); PoZmianiePulpitu(); listwa?.OdswiezPasek(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i));
         }
-        // okienko z tego samego szkła co przyciski: nazwa, gdzie jest, przejdź, wyślij
-        internal Border PanelWyslania(IntPtr h, Action zamknij)
+        // elipsa z tego samego szkła co przyciski (właściciel 2026-12-29: „powinny być w elipsie”): nazwa, gdzie jest, przejdź, wyślij
+        internal FrameworkElement PanelWyslania(IntPtr h, Action zamknij)
         {
-            var sp = new StackPanel(); var r1 = new Border { Child = sp, Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(30), Padding = new Thickness(15, 12, 15, 15), Margin = new Thickness(8) }; var ty = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }; ty.Children.Add(new Przewijany(Kolo.T(Win.Tytul(h), 16, FontWeights.Bold), Pulpit.Ile > 1 ? 150 : 230)); if (Pulpit.Ile > 1) ty.Children.Add(new Przewijany(Kolo.T(" · " + Pulpit.Nazwa(Pulpit.Gdzie(h)), 16, FontWeights.Normal, Kolo.Mieta), 110)); sp.Children.Add(ty);
+            var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; var r1 = new Grid { Margin = new Thickness(8) }; var tlo = new Canvas(); r1.Children.Add(tlo); r1.Children.Add(sp);
+            // elipsa jest tak wysoka, żeby rogi przycisków mieściły się w niej także na górze i na dole
+            void Dopasuj() { sp.Measure(new Size(400, 2000)); r1.Width = 404; r1.Height = Math.Max(190, sp.DesiredSize.Height * 1.66); tlo.Children.Clear(); RamaElipsy(tlo, new KsztaltElipsy(r1.Width / 2, r1.Height / 2, r1.Width / 2 - 5, r1.Height / 2 - 5), 5); }
+            var ty = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }; ty.Children.Add(new Przewijany(Kolo.T(Win.Tytul(h), 16, FontWeights.Bold), Pulpit.Ile > 1 ? 130 : 210)); if (Pulpit.Ile > 1) ty.Children.Add(new Przewijany(Kolo.T(" · " + Pulpit.Nazwa(Pulpit.Gdzie(h)), 16, FontWeights.Normal, Kolo.Mieta), 90)); sp.Children.Add(ty);
             void W1(string znak, string nazwa, string opis, bool mieta, Action a, bool zamknie = true)
             {
                 var g = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left }; g.Children.Add(new Image { Source = PanelWindows.Obraz(znak, 0xFF5FE3C0), Width = 24, Height = 24, Margin = new Thickness(0, 0, 11, 0), VerticalAlignment = VerticalAlignment.Center });
@@ -32,11 +35,11 @@ namespace VelivoOrbit
             }
             W1("M4,12 H19 M13,6 L19,12 L13,18", Tr("Przejdź do niego"), null, false, () => IdzDo(h)); foreach (var x in Wysylki(h)) W1(ZnakWyslij, x.nazwa, x.opis, true, () => Zapytaj(x.nazwa, x.opis, x.a), false);
             // to samo okienko pyta, zanim cokolwiek się przeniesie
-            void Zapytaj(string co, string opis, Action a) { sp.Children.RemoveRange(1, sp.Children.Count - 1); var t = Kolo.T(co + "?", 15.5, FontWeights.Bold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(t); W1(ZnakWyslij, Tr("Tak, wyślij"), opis, true, a); W1("M6,6 L18,18 M18,6 L6,18", Tr("Zostaw tutaj"), null, false, () => { }); }
-            return r1;
+            void Zapytaj(string co, string opis, Action a) { sp.Children.RemoveRange(1, sp.Children.Count - 1); var t = Kolo.T(co + "?", 15.5, FontWeights.Bold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(t); W1(ZnakWyslij, Tr("Tak, wyślij"), opis, true, a); W1("M6,6 L18,18 M18,6 L6,18", Tr("Zostaw tutaj"), null, false, () => { }); Dopasuj(); }
+            Dopasuj(); return r1;
         }
         internal const string ZnakWyslij = "M3,6 H11 V18 H3 Z M14,12 H21 M18,9 L21,12 L18,15";
-        PodgladListwy przyOtwartych; void PanelPrzyOknie(Kolo k, IntPtr h, bool zLewej = false) => (przyOtwartych ?? (przyOtwartych = new PodgladListwy(this))).Podlacz(k, h, null, zLewej);
+        PodgladListwy przyOtwartych; void PanelPrzyOknie(Kolo k, IntPtr h, double odstep = 18, bool zLewej = false) => (przyOtwartych ?? (przyOtwartych = new PodgladListwy(this))).Podlacz(k, h, null, odstep, zLewej);
 
         // ---------- dwie kule w „Otwartych programach” ----------
         bool DwieKule => w.T == Typ.Otwarte && Pulpit.Ile == 2 && !ObaTeraz && pole.ActualWidth >= 1000 && pole.ActualWidth > pole.ActualHeight * 1.35;

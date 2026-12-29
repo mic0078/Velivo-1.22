@@ -15,12 +15,12 @@ namespace VelivoOrbit
         const double Predkosc = 26, WGore = 9, Postoj = 2;
         static readonly List<Przewijany> zywe = new List<Przewijany>(); static readonly Stopwatch czas = Stopwatch.StartNew(); static Takt zegar; static double poprz;
         internal static Func<Window, bool> Wolno = o => true;   // schowany albo zasłonięty Kosmos nie przesuwa napisów
-        readonly TextBlock n; readonly TranslateTransform t = new TranslateTransform(); readonly bool pion; double nadmiar, minelo; int strona = -1; readonly bool zawsze;   // zawsze: przyciski pod błyskawicą przewijają napis szybciej i po krótszym postoju, bo rząd widać tylko chwilę (właściciel 2026-12-24)
+        readonly TextBlock n; readonly TranslateTransform t = new TranslateTransform(); readonly bool pion; double nadmiar, minelo; int strona = -1;
 
         // wys > 0: kilka wierszy, najwyżej tyle wysokości; inaczej jeden wiersz
-        internal Przewijany(TextBlock n, double max = double.PositiveInfinity, double wys = 0, bool zawsze = false)
+        internal Przewijany(TextBlock n, double max = double.PositiveInfinity, double wys = 0)
         {
-            this.n = n; this.zawsze = zawsze; pion = wys > 0; HorizontalAlignment = n.HorizontalAlignment; VerticalAlignment = n.VerticalAlignment; Margin = n.Margin; MaxWidth = max; if (pion) MaxHeight = wys; n.Margin = new Thickness(0); n.MaxWidth = n.MaxHeight = double.PositiveInfinity; n.TextWrapping = pion ? TextWrapping.Wrap : TextWrapping.NoWrap; if (!pion) n.HorizontalAlignment = HorizontalAlignment.Left; n.VerticalAlignment = VerticalAlignment.Top; n.RenderTransform = t; ClipToBounds = true; Child = n;
+            this.n = n; pion = wys > 0; HorizontalAlignment = n.HorizontalAlignment; VerticalAlignment = n.VerticalAlignment; Margin = n.Margin; MaxWidth = max; if (pion) MaxHeight = wys; n.Margin = new Thickness(0); n.MaxWidth = n.MaxHeight = double.PositiveInfinity; n.TextWrapping = pion ? TextWrapping.Wrap : TextWrapping.NoWrap; if (!pion) n.HorizontalAlignment = HorizontalAlignment.Left; n.VerticalAlignment = VerticalAlignment.Top; n.RenderTransform = t; ClipToBounds = true; Child = n;
             Loaded += (s, e) => { if (!zywe.Contains(this)) zywe.Add(this); Pilnuj(); }; Unloaded += (s, e) => { zywe.Remove(this); Pilnuj(); };
         }
         internal double Nadmiar => nadmiar; internal TextBlock Tekst => n; internal double Przesuniecie => pion ? -t.Y : -t.X;
@@ -48,7 +48,7 @@ namespace VelivoOrbit
         static void Krok()
         {
             double teraz = czas.Elapsed.TotalSeconds, dt = Math.Min(0.5, teraz - poprz); poprz = teraz;
-            foreach (var x in zywe) { if (x.nadmiar <= 0 || !x.IsVisible || !Wolno(Window.GetWindow(x))) continue; x.minelo += dt; double g = -Gdzie(x.minelo, x.nadmiar, x.zawsze ? 15 : x.pion ? WGore : Predkosc, x.zawsze ? 0.9 : Postoj); if (x.pion) x.t.Y = g; else x.t.X = g; x.Oslon(); }
+            foreach (var x in zywe) { if (x.nadmiar <= 0 || !x.IsVisible || !Wolno(Window.GetWindow(x))) continue; x.minelo += dt; double g = -Gdzie(x.minelo, x.nadmiar, x.pion ? WGore : Predkosc, Postoj); if (x.pion) x.t.Y = g; else x.t.X = g; x.Oslon(); }
         }
         // postój na początku, przesunięcie, postój na końcu, powrót
         internal static double Gdzie(double s, double nadmiar, double v = Predkosc, double postoj = Postoj) { double droga = nadmiar / v; s %= 2 * (droga + postoj); return s < postoj ? 0 : s < postoj + droga ? (s - postoj) * v : s < 2 * postoj + droga ? nadmiar : Math.Max(0, nadmiar - (s - 2 * postoj - droga) * v); }

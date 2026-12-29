@@ -34,7 +34,7 @@ namespace VelivoOrbit
             kosFoto = Nagrywa ? K(Tr("Zakończ nagrywanie"), "", ZnakStop, 0xFFFF6B6B, PrzelaczNagrywanie) : K(Tr("Zdjęcie albo nagranie"), "", Oprawa.ZnakFoto, 0xFF5FE3C0, OtworzAparat); if (Nagrywa) { kosFoto.BorderBrush = Kolo.B(0xFFFF6B6B); kosFoto.Tag = 2.5; }
             kosNarz = K(Tr("Narzędzia pokładowe i ulubione"), "", Oprawa.Skrzynka, 0xFFFFD36B, OtworzSkrzynke); UlozPrzyciskiKosmosu(); if (widokP.Children.Count > 0) { PrzyciskiWidoku(); goraBylo = null; }
         }
-        // ile się mieści między lewym brzegiem a błyskawicą lub prawymi przyciskami; zwraca zajętą szerokość
+        // ile się mieści między lewym brzegiem a tytułem lub prawymi przyciskami; zwraca zajętą szerokość
         double UlozPrzyciskiKosmosu(double wolne = double.PositiveInfinity)
         {
             if (kosNarz == null) return 0; int ile = (int)Math.Max(0, Math.Min(3, wolne / GornyW)), nr = 0; foreach (var k in new[] { kosNarz, kosGlos, kosFoto }) k.Visibility = nr++ < ile ? Visibility.Visible : Visibility.Collapsed; kosmosP.Margin = new Thickness(0, 0, ile > 0 ? 10 : 0, 0); return ile * GornyW + (ile > 0 ? 10 : 0);
@@ -91,7 +91,7 @@ namespace VelivoOrbit
         }
         internal static Func<Przestrzen.Prostokat, string, Action<string>, Nagranie> NoweNagranie = (o, p, k) => new Nagranie(o, p, k);
         void TykNagrania(object s, EventArgs e) { dolny.TykNagrania(); listwa?.TykNagrania(); }
-        void PoNagraniu() { PrzyciskiKosmosu(); RysujSzybka(); OdswiezStery(); listwa?.Opraw(); foreach (var e in ekrany) e.Opraw(); UstawPrzypiete(); }
+        void PoNagraniu() { PrzyciskiKosmosu(); UlozGore(); OdswiezStery(); listwa?.Opraw(); foreach (var e in ekrany) e.Opraw(); UstawPrzypiete(); }
         void KoniecNagrania(Nagranie n, string blad)
         {
             if (n != nagranie) return; var czas = CzasNagrania; nagranie = null; nagranieZ.Stop(); ramkaN?.Zamknij(); ramkaN = null; PoNagraniu(); if (blad != null) { ZapisMp4.Sprzatnij(n.Plik); Melduj(Meldunki.Blad, Tr("Nagranie nieudane"), blad); return; }

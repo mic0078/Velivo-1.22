@@ -224,13 +224,13 @@ namespace VelivoOrbit
             }
             if (dwa && drugiObraz == null)   // drugi Kosmos jeszcze bez obrazu: rysuję na chwilę jego miejsce
             {
-                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); Rysuj(null, false); RysujSzybka(); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); w = moje; Rysuj(null, false); RysujSzybka(); rysujeDrugi = false; }
+                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); Rysuj(null, false); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); w = moje; Rysuj(null, false); rysujeDrugi = false; }
             }
             if (!dwa) drugiObraz = null; TloPolow(); NaglowkiKosmosu(dwa); UstawObszar();
         }
         // pliki, planety i skróty są na obu pulpitach te same: zmiana na jednym po chwili odświeża obraz drugiego (właściciel 2026-12-28); samo przejście w inne miejsce niczego w nim nie zmienia
         bool rysujeDrugi; Widok widokObrazu; DispatcherTimer drugiZegar;
-        // zmiana czegoś wspólnego (błyskawica, planety, wygląd, ustawienia) widać na drugim od razu, jak w lustrze (właściciel 2026-12-29)
+        // zmiana czegoś wspólnego (planety, wygląd, ustawienia) widać na drugim od razu, jak w lustrze (właściciel 2026-12-29)
         void Lustro() { if (rysujeDrugi || drugiObraz == null) return; widokObrazu = w; DrugiNieaktualny(); }
         void DrugiNieaktualny()
         {

@@ -86,13 +86,6 @@ namespace VelivoOrbit
             U.RuchStoi = nr < 2; U.RuchMimo.Clear(); U.RuchBez.Clear(); foreach (var x in WszystkoRuchome()) { if (!WProfilu(x.Id, nr)) { if (!RuchuNieMa) U.RuchBez.Add(x.Id); continue; } if (x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke(); PozwolNaRuch(x.Id); }
             Dzwiek.Graj("odlozenie"); PoZmianieRuchu(); MeldujZmiane(Meldunki.Gotowe, Tr("Ruch i animacje: ") + Tr(Profile[nr].nazwa).ToLower(), Tr(Profile[nr].opis));
         }
-        // szybki przycisk: gdy część rusza się mimo zatrzymania, jedno kliknięcie nie zgaduje, o co chodzi
-        void PrzyciskRuchu()
-        {
-            if (!RuchuNieMa || !U.RuchMimo.Any(MaRuch)) { WszystkieAnimacje(RuchuNieMa); return; }
-            Krag(Srodek(), Tr("Część animacji się rusza"), new List<(string, Action)> { (Tr("Zatrzymaj ponownie wszystkie"), () => WszystkieAnimacje(false)), (Tr("Włącz wszystkie"), () => WszystkieAnimacje(true)), (Tr("Wybierz po kolei"), OtworzRuch) }, true, "ruch-stoj", "ruch-graj", "u-animacje");
-        }
-
         // ---------- okno „Ruch i animacje” ----------
         bool ruchWidac;
         internal void OtworzRuch() { Dzwiek.Graj("menu"); Nakladka(); ruchWidac = true; RysujRuch(); poZamknieciu = () => ruchWidac = false; }

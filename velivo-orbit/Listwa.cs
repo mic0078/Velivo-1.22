@@ -77,7 +77,7 @@ namespace VelivoOrbit
             ["Obok"] = "Ustaw obok tego programu drugi. Za chwilę go wskażesz", ["Obok: dwa okna naraz"] = "Ustaw obok tego programu drugi. Za chwilę go wskażesz", ["Tylko ten"] = "Zostaw tylko ten program, bez drugiego obok",
             ["Ustaw obok siebie"] = "Ustaw te dwa programy obok siebie", ["Ustaw jeden nad drugim"] = "Ustaw te dwa programy jeden nad drugim", ["Zamknij"] = "Zamknij to okienko", ["Zwiń na orbitę"] = "Zwiń ten program. Działa dalej i krąży w Kosmosie jako mała kula",
             ["Na cały ekran"] = "Powiększ ten program na cały ekran", ["Oryginalna wielkość"] = "Pokaż ten program w jego zwykłej wielkości", ["Na drugi ekran"] = "Przenieś ten program na drugi ekran", ["Na inny pulpit"] = "Przenieś ten program na inny pulpit",
-            ["Tylko ten pulpit"] = "Pokaż tylko ten pulpit, na całym ekranie", ["Szybkie przyciski"] = "Rozwiń rząd szybkich przycisków", ["Kalendarz"] = "Otwórz kalendarz", ["Wróć"] = "Wróć do poprzedniego miejsca", ["Dalej"] = "Idź do przodu, tam, skąd było „Wróć”",
+            ["Tylko ten pulpit"] = "Pokaż tylko ten pulpit, na całym ekranie", ["Kalendarz"] = "Otwórz kalendarz", ["Wróć"] = "Wróć do poprzedniego miejsca", ["Dalej"] = "Idź do przodu, tam, skąd było „Wróć”",
             ["Ostatnie miejsca"] = "Pokaż ostatnio odwiedzone miejsca", ["Szukaj"] = "Szukaj na tym komputerze", ["Zarządca programów"] = "Otwórz listę programów, żeby je sprawdzić albo odinstalować", ["Większe albo mniejsze"] = "Zmień wielkość tego małego okna", ["Przywróć do normalnej wielkości"] = "Przywróć ten program do normalnej wielkości"
         };
         static string Jasno(string t) { foreach (var x in _jasno) if (t == Tr(x.Key)) return Tr(x.Value); return t; }

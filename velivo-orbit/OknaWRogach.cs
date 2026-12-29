@@ -129,7 +129,6 @@ namespace VelivoOrbit
             }
             if (maleOkna.Count > 0) { pole.UpdateLayout(); UstawMiniatury(); }
         }
-        bool PodSzybkimi(FrameworkElement e) { if (!SzybkieWidac) return false; var g = (Grid)szybkiRzad.Parent; szybkiRzad.UpdateLayout(); var a = new Rect(szybkiRzad.TranslatePoint(new Point(0, 0), g), szybkiRzad.RenderSize); a.Intersect(new Rect(e.TranslatePoint(new Point(0, 0), g), e.RenderSize)); return !a.IsEmpty; }
         void ZRoguNaEkran(int nr) { if (!rogi.TryGetValue(nr, out var h)) return; ZRogu(nr); IdzDo(h); }
         void PoZwinieciu(IntPtr h) { var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; int ile = 0; t.Tick += (s, e) => { if (Win.Zwiniete(h) || ++ile > 7) t.Stop(); PokazZwiniete(false); }; t.Start(); }
 
@@ -140,7 +139,7 @@ namespace VelivoOrbit
             foreach (var x in maleOkna)
             {
                 var m = x.Value; if (m.Obraz == null || !IsAncestorOf(m.Obszar)) continue; var a = m.Obszar.TranslatePoint(new Point(0, 0), this); var b = m.Obszar.TranslatePoint(new Point(m.Obszar.ActualWidth, m.Obszar.ActualHeight), this);
-                m.Obraz.Ustaw(new Miniatura.Pole { L = (int)Math.Round(a.X * sk.M11), T = (int)Math.Round(a.Y * sk.M22), R = (int)Math.Round(b.X * sk.M11), B = (int)Math.Round(b.Y * sk.M22) }, (byte)(menu ? 60 : 255), kosmos && litery == null && !PodSzybkimi(m.Rama) && !(x.Key == LewyDolny && wynikiR.Visibility == Visibility.Visible));
+                m.Obraz.Ustaw(new Miniatura.Pole { L = (int)Math.Round(a.X * sk.M11), T = (int)Math.Round(a.Y * sk.M22), R = (int)Math.Round(b.X * sk.M11), B = (int)Math.Round(b.Y * sk.M22) }, (byte)(menu ? 60 : 255), kosmos && litery == null && !(x.Key == LewyDolny && wynikiR.Visibility == Visibility.Visible));
             }
         }
         // co sekundę i po zmianie programu na wierzchu: zamknięte, zwinięte albo przywrócone okno zwalnia róg

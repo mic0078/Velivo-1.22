@@ -68,7 +68,8 @@ namespace VelivoOrbit
         Pulpity pulpity; internal Pulpity Pulpit => pulpity ?? (pulpity = new Pulpity(U));
         const string ZnakOkien = "M3,5 H14 V13 H3 Z M10,13 V19 H21 V9.5 H14";
         static bool ToPulpit(string m) => m != null && m.StartsWith("p:", StringComparison.Ordinal);
-        internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (CelTrwa) foreach (var h in nowe) Pulpit.Przenies(h, celPulpit); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => (Pulpit.Tutaj(x.h) || Strona(x.h) >= 0) && !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
+        internal List<(IntPtr h, string prog)> OtwarteTutaj() => OtwarteWszedzie().Where(x => Pulpit.Tutaj(x.h) || Strona(x.h) >= 0).ToList();
+        internal List<(IntPtr h, string prog)> OtwarteWszedzie() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (CelTrwa) foreach (var h in nowe) Pulpit.Przenies(h, celPulpit); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
 
         // „Otwarte: 3” na listwie; przy kilku pulpitach nazwa tego, na którym jesteś
         internal string NapisOtwarte(int ile, int strona = -1) => (strona >= 0 ? Pulpit.Nazwa(PulpitStrony(strona)) : Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
@@ -88,7 +89,7 @@ namespace VelivoOrbit
         // ---------- podgląd ----------
         readonly Dictionary<IntPtr, ImageSource> obrazy = new Dictionary<IntPtr, ImageSource>(); DispatcherTimer podglad; bool lapie; string widac = "";
         static string Spis(IEnumerable<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h.ToString()).OrderBy(x => x));
-        List<Punkt> PunktyOtwarte() { var l = OtwarteStrony(StronaKosmosu); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
+        List<Punkt> PunktyOtwarte() { var l = WOtwartych(); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
         internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); if (EkranOkna(h) == null) Pulpit.Przejdz(Pulpit.Gdzie(h)); PokazProgram(h); }
         // najpierw miejsce i nasza ramka, potem okno na wierzch: w odwrotnej kolejności przez chwilę widać było pasek tytułu Windows (nagranie właściciela 2026-12-27)
         internal void PokazProgram(IntPtr h) { var p = PrzO(h); bool nasz = p?.Zwykle(h) == false, od = nasz && Win.Widoczne(h); if (od) p.Pokaz(h); Win.Pokaz(h); if (nasz && !od) p.Pokaz(h); }
@@ -100,7 +101,7 @@ namespace VelivoOrbit
             var mala = new Image { Width = 18, Height = 18, Margin = new Thickness(0, 0, 6, 0) }; void Ikona(ImageSource i) { ikona.Source = i; mala.Source = i; mala.Visibility = i == null ? Visibility.Collapsed : Visibility.Visible; } Ikona(IkonaProgramu(x.Prog, Ikona));
             var t = Kolo.T(x.T, Math.Max(12, d * 0.072)); t.VerticalAlignment = VerticalAlignment.Center; var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(mala); sp.Children.Add(new Przewijany(t, d * 0.5));
             g.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Kolo.TloDymka, Padding = new Thickness(9, 3, 10, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.15), Child = sp });
-            k.H = x.H; k.Podglad = obraz; k.Content = g; System.Windows.Automation.AutomationProperties.SetName(k, x.T); if (obrazy.TryGetValue(x.H, out var o)) Naloz(k, o);
+            k.H = x.H; k.Podglad = obraz; k.Content = g; System.Windows.Automation.AutomationProperties.SetName(k, x.T); k.Numer(Pulpit.Ile > 1 ? Pulpit.Gdzie(x.H) + 1 : 0); if (obrazy.TryGetValue(x.H, out var o)) Naloz(k, o);
         }
         // ta sama kula nad listwą; ostatni znany obraz od razu, świeży dochodzi za chwilę
         internal Kolo KulaOkna(IntPtr h, string prog, double d) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia, 1.5); TrescOkna(k, new Punkt { H = h, T = Win.Tytul(h), Prog = prog }, d); if (!obrazy.ContainsKey(h) && pamiecOkien.TryGetValue(h, out var o)) Naloz(k, o); return k; }
@@ -111,7 +112,7 @@ namespace VelivoOrbit
         {
             if (podglad == null) { podglad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; podglad.Tick += Dziennik.Pewnie(Podgladaj); }
             if (w.T != Typ.Otwarte || !IsActive) { podglad.Stop(); obrazy.Clear(); return; } podglad.Start(); if (ciagniete != null || nakladka.Visibility == Visibility.Visible) return;
-            if (Spis(OtwarteStrony(StronaKosmosu)) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && !naZywo.Contains(k.H)).Select(k => k.H).ToList();
+            if (Spis(WOtwartych()) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && !naZywo.Contains(k.H)).Select(k => k.H).ToList();
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try { foreach (var h in l) { var p = Podglad.Zlap(h); if (p != null) Dispatcher.BeginInvoke(new Action(() => { if (w.T != Typ.Otwarte) return; var o = obrazy[h] = Podglad.Obraz(p); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.H == h)) Naloz(k, o); })); } }
@@ -124,7 +125,7 @@ namespace VelivoOrbit
             var g = new Grid(); var ty = Kolo.T(w.Tytul, Math.Max(16, d * 0.07)); ty.MaxWidth = d * 0.62; var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, d * 0.09, 0, 0) }; gora.Children.Add(ty); g.Children.Add(gora);
             if (z == 0) { var o = Kolo.T(Tr("Nic tu nie jest otwarte"), Math.Max(12.5, d * 0.038), FontWeights.Normal, Kolo.Szary); gora.Children.Add(o); }
             var dol = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.07) }; void P(string t, Action a, bool m) { var b = Przycisk(t, Math.Max(12.5, Math.Min(16, d * 0.038)), a, m); b.HorizontalAlignment = HorizontalAlignment.Center; b.MaxWidth = d * 0.6; b.Margin = new Thickness(0, 5, 0, 0); b.Padding = new Thickness(14, 2, 14, 3); System.Windows.Automation.AutomationProperties.SetName(b, t); dol.Children.Add(b); poczatek = b; }
-            if (z == 0 && U.Wczoraj && DoOtwarcia().Count > 0) P(Tr("Otwórz to, co ostatnio"), OtworzOstatnio, true); if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (przestrzen.Oba) P(Tr("Tylko ten pulpit"), () => PrzejdzNaPulpit(Pulpit.Teraz), false); else if (Pulpit.Ile > 1) P(Tr("Dwa pulpity obok siebie"), ObaPulpity, false); if (Pulpit.Ile < Pulpity.Najwiecej) P(Tr("Nowy pulpit"), NowyPulpit, false); P(Tr("Początek"), DoSrodka, true); g.Children.Add(dol); tarczaSrodka.Child = g; if (Pulpit.Ile < 2) return;
+            if (z == 0 && U.Wczoraj && DoOtwarcia().Count > 0) P(Tr("Otwórz to, co ostatnio"), OtworzOstatnio, true); if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (przestrzen.Oba) P(Tr("Tylko ten pulpit"), () => PrzejdzNaPulpit(Pulpit.Teraz), false); else if (Pulpit.Ile > 1) P(Tr("Dwa pulpity obok siebie"), ObaPulpity, false); if (Pulpit.Ile < Pulpity.Najwiecej) P(Tr("Nowy pulpit"), NowyPulpit, false); P(Tr("Początek"), DoSrodka, true); g.Children.Add(dol); tarczaSrodka.Child = g; if (Pulpit.Ile < 2 || DwieKule) return;
             int n = Pulpit.Ile, wrz = n <= 3 ? n : (n + 1) / 2; double s = n <= 3 ? d * 0.23 : d * 0.185, krok = s * 1.12;
             for (int i = 0; i < n; i++)
             {
@@ -146,13 +147,13 @@ namespace VelivoOrbit
         {
             przestrzen?.KoniecOba(); miejscaPulpitow.Clear(); foreach (var x in drogi.Keys.Where(x => x >= 0).ToList()) drogi.Remove(x); Pulpit.Usun(i); Zapisz(); Dzwiek.Graj("odlozenie"); if (w.T == Typ.Otwarte) Rysuj(null, false); else ZostanTutaj(); PoZmianiePulpitu();
         }, false, 560, 0.036);
-        // małe koła przy programie pod myszą: zamknij i na inny pulpit - to samo, co w menu prawego przycisku
+        // małe koło przy programie pod myszą: zamknij - to samo, co w menu prawego przycisku
         readonly List<Kolo> przyOknie = new List<Kolo>();
         void PokazPrzyOknie(Kolo k)
         {
             SchowajPrzyOknie(k); if (ciagniete != null || przyOknie.Count > 0) return; double d = Math.Max(32, Math.Min(42, k.D * 0.24)); var h = k.H;
             void M(string znak, uint barwa, string opis, double x, Action a) { var m = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(opis), H = IntPtr.Zero }; Panel.SetZIndex(m, 50); m.Sama(PanelWindows.Obraz(znak, barwa), opis, d * 0.56); m.Click += (s, e) => a(); m.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; m.Postaw(pole, new Point(k.Srodek.X + x * k.D * 0.36, k.Srodek.Y - k.D * 0.36)); przyOknie.Add(m); }
-            M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij ten program"), 1, () => Win.Zamknij(new[] { h })); M("M4,12 H19 M13,6 L19,12 L13,18", Nieb, Tr("Na inny pulpit"), -1, () => DokadOkno(h));
+            M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij ten program"), 1, () => Win.Zamknij(new[] { h }));
         }
         void SchowajPrzyOknie(Kolo zostaw) { if (zostaw != null && przyOknie.Count > 0 && przyOknie.Any(m => m.IsMouseOver)) return; foreach (var m in przyOknie) pole.Children.Remove(m); przyOknie.Clear(); }
 
@@ -162,7 +163,6 @@ namespace VelivoOrbit
         internal const string ZnakPulpitu = "M3,5 H21 V17 H3 Z M9,20 H15", ZnakBezPulpitu = ZnakPulpitu + " M9.5,8.5 L14.5,13.5 M14.5,8.5 L9.5,13.5";
         internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, Action<int> a) => Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
         internal int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
-        internal void NaDrugiPulpit(IntPtr h) => OknoNaPulpit(h, Pulpit.Ile < 2 ? KolejnyPulpit() : 1 - Pulpit.Gdzie(h));
         internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         internal void PrzejdzNaPulpit(int i)
         {

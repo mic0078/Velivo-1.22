@@ -99,6 +99,14 @@ namespace VelivoOrbit
             _znak = new Border { Height = w, MinWidth = w, CornerRadius = new CornerRadius(w / 2), Padding = new Thickness(w * 0.22, 0, w * 0.22, 0), Background = B(0xFFFFD36B), BorderBrush = B(0xE6FFF6DC), BorderThickness = new Thickness(1.5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, D * 0.1 - w * 0.4, D * 0.1 - w * 0.4, 0), IsHitTestVisible = false, Child = n, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = s, Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 0, Color = Color.FromRgb(0xFF, 0xD3, 0x6B), Opacity = 0.75 } }; g.Children.Add(_znak);
             var a = new DoubleAnimation(1, 1.28, TimeSpan.FromMilliseconds(330)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(4), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } }; s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
+        // numer pulpitu, na którym jest program; 0 = bez numeru
+        Border _numer; int _numerT;
+        internal void Numer(int nr)
+        {
+            if (nr == _numerT) return; ApplyTemplate(); if (!((GetTemplateChild("ozdoba") as Canvas)?.Parent is Grid g)) return; _numerT = nr; if (_numer != null) g.Children.Remove(_numer); _numer = null; if (nr == 0) return;
+            double w = D < 80 ? 20 : Math.Max(26, Math.Min(38, D * 0.17)); var n = T(nr.ToString(), w * 0.58, FontWeights.Bold); n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Center; n.Margin = new Thickness(0, 0, 0, 1); double m = D < 80 ? -4 : D * 0.146 - w / 2;
+            _numer = new Border { Width = w, Height = w, CornerRadius = new CornerRadius(w / 2), Background = TloDymka, BorderBrush = Mieta, BorderThickness = new Thickness(1.5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, m, m, 0), IsHitTestVisible = false, Child = n }; g.Children.Add(_numer);
+        }
         // mały drugi wiersz pod nazwą: stan tego, co kryje się w kuli
         internal void Dopisz(string s) { var t = T(s, Math.Max(11, D * 0.075), FontWeights.Normal, Mieta); t.TextWrapping = TextWrapping.NoWrap; ((StackPanel)Content).Children.Add(new Przewijany(t, D * 0.8) { HorizontalAlignment = HorizontalAlignment.Center }); System.Windows.Automation.AutomationProperties.SetName(this, _podpis + ", " + s); }
         // za długa nazwa najpierw trochę maleje, a gdy to nie wystarcza, dostaje trzeci wiersz; jeszcze dłuższa przewija się (Przewijany)

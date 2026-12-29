@@ -345,6 +345,8 @@ namespace VelivoOrbit
         internal void NieCzekajNaDrugi() => czeka = IntPtr.Zero;
         // z pary zostaje drugi program; zero = nie było pary
         internal IntPtr Rozlacz(IntPtr h) { if (!WParze(h)) return IntPtr.Zero; var d = h == lewe ? prawe : lewe; lewe = prawe = IntPtr.Zero; return d; }
+        // program z „Obok” wysłany na inny pulpit: drugi zostaje sam na całym miejscu
+        internal void WyjdzZPary(IntPtr h) { if (!WParze(h)) { if (h == paraL || h == paraP) ZapomnijPare(); return; } var d = Rozlacz(h); ZapomnijPare(); Postaw(d); if (Teraz == d) Zmiana?.Invoke(); }
         // Program zwinięty z „Obok” wraca na swoje miejsce, a drugi czeka nieruszony na swojej połowie (właściciel 2026-12-29: „powinien wracać na swoje miejsce obok”). Pamięć znika z „Tylko ten”, nową parą i zamknięciem jednego z nich
         IntPtr paraL, paraP; bool paraPion; readonly Dictionary<IntPtr, int> zwinietePary = new Dictionary<IntPtr, int>(); (IntPtr h, (int w, int h) moja, bool byla, (int w, int h) dawna, bool bylo, (double x, double y) gdzie) czekaPary;
         internal IntPtr ZwinZPary(IntPtr h)

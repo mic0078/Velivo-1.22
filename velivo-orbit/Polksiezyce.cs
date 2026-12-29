@@ -11,7 +11,7 @@ using static Velivo.Jezyk;
 namespace VelivoOrbit
 {
     // 🌙 dwa przezroczyste półksiężyce przy kuli głównego Kosmosu (makiety zatwierdzone przez właściciela 2026-12-29): po lewej otwarte programy z przełączaniem pulpitów, po prawej „Może teraz”. Pierwsza warstwa to ikony, druga, zewnętrzna, mówi, co to jest.
-    // Sama cienka obwódka bez tła, więc widać gwiazdy i płomienie Słońca. Gdy obok kuli nie ma na nie miejsca (połowa ekranu, mały ekran), nie ma ich wcale, a „Może teraz” wraca pod zegar
+    // Sama cienka obwódka bez tła, więc widać gwiazdy i płomienie Słońca. Gdy obok kuli nie ma na nie miejsca (mały ekran), nie ma ich wcale, a „Może teraz” wraca pod zegar
     sealed partial class Okno
     {
         const double KatK = 40, KatO = 27; Canvas ksiezyce; Point ksC; double ksR, ksS; string ksStan = ""; readonly Dictionary<IntPtr, Point> ksGdzie = new Dictionary<IntPtr, Point>();
@@ -21,7 +21,7 @@ namespace VelivoOrbit
 
         void Polksiezyce(Point c, double d, List<Kolo> kola)
         {
-            ksiezyce = null; ksStan = ""; ksC = c; ksS = Math.Max(0.72, Math.Min(1.25, d / 612)); ksR = d / 2 + 7 * ksS; if (ObaTeraz || polowa >= 0 || d < 380) { ksGdzie.Clear(); return; }
+            ksiezyce = null; ksStan = ""; ksC = c; ksS = Math.Max(0.72, Math.Min(1.25, d / 612)); ksR = d / 2 + 7 * ksS; if (ObaTeraz && polowa < 0 || d < 340) { ksGdzie.Clear(); return; }
             foreach (var lewy in new[] { true, false }) for (double a = -KatK; a <= KatK; a += 4) { var p = NaKrzywej(lewy, a, ksR + GrubK(a) + (Math.Abs(a) < KatO ? GrubO(a) : 0)); if (p.X < 4 || p.X > pole.ActualWidth - 4 || kola.Any(k => !k.Srodkowe && (p - k.Srodek).Length < k.D / 2 + 3)) { ksGdzie.Clear(); return; } }
             ksiezyce = new Canvas(); Panel.SetZIndex(ksiezyce, 3); pole.Children.Add(ksiezyce); RysujKsiezyce();
         }
@@ -31,7 +31,7 @@ namespace VelivoOrbit
 
         void RysujKsiezyce()
         {
-            if (ksiezyce == null) return; if (ObaTeraz) { ksiezyce.Children.Clear(); ksStan = ""; return; } var l = OtwarteWszedzie(); int ile = Pulpit.Ile, tu = Pulpit.Teraz, gora = ile == 2 ? 0 : tu, dol = ile == 2 ? 1 : (tu + 1) % ile;
+            if (ksiezyce == null) return; if (ObaTeraz && polowa < 0) { ksiezyce.Children.Clear(); ksStan = ""; return; } var l = OtwarteWszedzie(); int strona1 = StronaKosmosu, ile = Pulpit.Ile, tu = strona1 >= 0 ? PulpitStrony(strona1) : Pulpit.Teraz, gora = ile == 2 ? 0 : tu, dol = ile == 2 ? 1 : strona1 >= 0 ? PulpitStrony(1 - strona1) : (tu + 1) % ile;
             var pod = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r) && !U.Usuniete.Contains(id)), 5);
             foreach (var r in Wszystko.Where(r => r.Program && r.Ostatnio > DateTime.MinValue && !U.Usuniete.Contains(r.Id) && !Dziala(r)).OrderByDescending(r => r.Ostatnio)) { if (pod.Count >= 5) break; if (pod.All(x => x.id != r.Id)) pod.Add((r.Id, null)); }
             string N(IntPtr h, string prog) { var r = DoLicznika(h, prog); return r == null ? "" : NoweW(r).ToString(); }
@@ -71,7 +71,7 @@ namespace VelivoOrbit
             void Numer(int i, double a)
             {
                 bool t = i == tu; double w1 = 25 * ksS; var k = new Kolo(w1, t ? Kolo.Mieta : Kolo.TloDymka, t ? Kolo.Mieta : linia, 1.2); var n = Kolo.T((i + 1).ToString(), w1 * 0.58, FontWeights.Bold, t ? Kolo.Ciemny : Kolo.Napis); n.VerticalAlignment = VerticalAlignment.Center; n.HorizontalAlignment = HorizontalAlignment.Center; k.Content = n; System.Windows.Automation.AutomationProperties.SetName(k, Pulpit.Nazwa(i));
-                k.ToolTip = Listwa.Dymek(Pulpit.Nazwa(i) + "\n" + Tr(t ? "Jesteś tutaj" : "Kliknij, żeby tu przejść")); k.Click += (s, e) => { if (i == Pulpit.Teraz) return; Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); PoZmianiePulpitu(); RysujKsiezyce(); }; k.Postaw(ksiezyce, NaKrzywej(true, a, ksR + GrubK(a) / 2));
+                k.ToolTip = Listwa.Dymek(Pulpit.Nazwa(i) + "\n" + Tr(t ? "Jesteś tutaj" : "Kliknij, żeby tu przejść")); k.Click += (s, e) => { if (i == tu) return; if (ObaTeraz) { PracujNaStronie(i == obaL ? 0 : 1); return; } Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); PoZmianiePulpitu(); RysujKsiezyce(); }; k.Postaw(ksiezyce, NaKrzywej(true, a, ksR + GrubK(a) / 2));
             }
         }
         void ZKsiezyca(IntPtr h) { przyOtwartych?.Schowaj(); IdzDo(h); }

@@ -52,7 +52,9 @@ namespace VelivoOrbit
     {
         internal const string DoDziury = "dziura"; static readonly string[] Dziury = { "nie", "na orbicie i w Sterach", "tylko na orbicie", "tylko w Sterach" };
         Kolo dziura; ObrazDziury dziuraO; double dziuraKat, dziuraPelna, dziuraBlysk; long koszIle; bool dziuraRusza; Point dziuraOd, dziuraZwykla;
-        internal bool DziuraWSterach => U.Dziura == 1 || U.Dziura == 3; bool DziuraNaOrbicie => U.Dziura == 1 || U.Dziura == 2;
+        internal bool DziuraWSterach => U.Dziura == 1 || U.Dziura == 3; bool DziuraNaOrbicie => (U.Dziura == 1 || U.Dziura == 2) && polowa < 0;
+        // przy dwóch pulpitach obok siebie kosz i wyłączanie to jedna czarna dziura w Sterach: „zgadnij gdzie, do czarnej dziury, czyli gdzie jest przycisk zamykania” (właściciel 2026-12-29). Kliknięcie tylko otwiera wybór, niczego nie wyłącza
+        internal bool DziuraZWylaczaniem => ObaTeraz && U.Dziura != 0; internal long WKoszu => koszIle;
         static double Pelnosc(long ile) => ile <= 0 ? 0 : Math.Min(1, 0.4 + 0.3 * Math.Log10(ile));   // jedna rzecz już widać, sto - cały blask
 
         void KrokDziury(double dt)

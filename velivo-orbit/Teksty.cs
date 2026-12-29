@@ -1099,6 +1099,8 @@ namespace Velivo
             { "Nic nie zginie", "Nothing will be lost" },
             { "Pulpit gotowy. Co teraz otworzysz, zostanie na nim.", "Desktop ready. What you open now will stay on it." },
             { "Na inny pulpit", "To another desktop" },
+            { "Kosz i wyłączanie", "Bin and power" },
+            { "Przeciągnij tu plik, a wpadnie do kosza", "Drag a file here and it goes to the bin" },
             { "Tak, wyślij", "Yes, send it" },
             { "Zostaw tutaj", "Leave it here" },
             { "Nic się nie zmieni", "Nothing will change" },

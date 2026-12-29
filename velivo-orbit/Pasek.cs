@@ -38,7 +38,7 @@ namespace VelivoOrbit
         double SzerSzukania => szer < 800 ? 84 : Math.Min(262, 130 + (szer - 700) * 0.12);
 
         // mały monitor z numerem pulpitu
-        internal static Grid ZnakNumeru(int nr) { var g = new Grid { Width = 30, Height = 30 }; g.Children.Add(new Image { Source = PanelWindows.Obraz(Okno.ZnakPulpitu, 0xFF5FE3C0) }); var n = Kolo.T(nr.ToString(), 13, FontWeights.Bold); n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Top; n.Margin = new Thickness(0, 4.5, 0, 0); g.Children.Add(n); return g; }
+        internal static Grid ZnakNumeru(int nr, bool pelny = false) { var g = new Grid { Width = 30, Height = 30 }; if (pelny) g.Children.Add(new Border { Margin = new Thickness(3.75, 6.25, 3.75, 8.75), Background = Kolo.Mieta }); g.Children.Add(new Image { Source = PanelWindows.Obraz(Okno.ZnakPulpitu, 0xFF5FE3C0) }); var n = Kolo.T(nr.ToString(), 13, FontWeights.Bold, pelny ? Kolo.Ciemny : null); n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Top; n.Margin = new Thickness(0, 4.5, 0, 0); g.Children.Add(n); return g; }
         static ImageSource ObrazNumeru(int nr)
         {
             var g = new DrawingGroup(); g.Children.Add(new ImageDrawing(PanelWindows.Obraz(Okno.ZnakPulpitu, 0xFF5FE3C0), new Rect(0, 0, 24, 24))); var t = new FormattedText(nr.ToString(), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Kolo.Czcionka, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 9.5, Kolo.Napis, 1);
@@ -144,12 +144,12 @@ namespace VelivoOrbit
             var l = new List<(UIElement znak, WpisSterow x, string opis)>(); void D(UIElement znak, ImageSource obraz, string nazwa, string opis, Action a) => l.Add((znak, new WpisSterow { K = "stan:" + nazwa, Nazwa = nazwa, Obraz = obraz, A = a }, opis)); Image I(ImageSource z) => new Image { Source = z, Width = 22, Height = 22, VerticalAlignment = VerticalAlignment.Center }; Button b = null;
             if (pulpity)
             {
-                // wszystkie pulpity od razu: ten, na którym się jest, jasny i z miętową obwódką, przejście jednym kliknięciem (właściciel 2026-12-28: „nie pokazuje, że są dwa”)
+                // wszystkie pulpity od razu: ten, na którym się jest, cały wypełniony kolorem (makieta A, właściciel 2026-12-29), przejście jednym kliknięciem (właściciel 2026-12-28: „nie pokazuje, że są dwa”)
                 bool oba = o.ObaTeraz; int tu = Strona >= 0 ? o.PulpitStrony(Strona) : o.Pulpit.Teraz, ile = o.Pulpit.Ile; var ikony = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 for (int i = 0; i < ile; i++)
                 {
-                    int nr = i; bool widac = i == tu || oba && (o.PulpitStrony(0) == i || o.PulpitStrony(1) == i); if (ile <= 3 || widac) ikony.Children.Add(new Viewbox { Child = ZnakNumeru(i + 1), Width = 24, Height = 24, Opacity = widac ? 1 : 0.45, Margin = new Thickness(ikony.Children.Count == 0 ? 0 : 5, 0, 0, 0) });
-                    l.Add((i == 0 ? ikony : null, new WpisSterow { K = "stan:pulpit" + i, Nazwa = o.Pulpit.Nazwa(i), Obraz = ObrazNumeru(i + 1), Teraz = i == tu && !oba, A = () => o.PrzejdzNaPulpit(nr) }, o.Pulpit.Nazwa(i) + (i == tu ? " – " + Tr("Jesteś tutaj") : "")));
+                    int nr = i; bool widac = i == tu || oba && (o.PulpitStrony(0) == i || o.PulpitStrony(1) == i); if (ile <= 3 || widac) ikony.Children.Add(new Viewbox { Child = ZnakNumeru(i + 1, i == tu), Width = 24, Height = 24, Opacity = widac ? 1 : 0.45, Margin = new Thickness(ikony.Children.Count == 0 ? 0 : 5, 0, 0, 0) });
+                    l.Add((i == 0 ? ikony : null, new WpisSterow { K = "stan:pulpit" + i, Nazwa = o.Pulpit.Nazwa(i), Obraz = ObrazNumeru(i + 1), Teraz = i == tu && !oba, A = () => o.PrzejdzNaPulpit(nr) }, o.Pulpit.Nazwa(i) + (i == tu ? " – " + Tr("Jesteś tutaj") : "") + (ile > 1 && i == ile - 1 ? "\n" + Okno.OpisSkrotu(ile) : "")));
                 }
                 if (ile > 1) l.Add((null, new WpisSterow { K = "stan:oba", Nazwa = Tr("Oba naraz"), Obraz = PanelWindows.Obraz(Okno.ZnakOba, 0xFF5FE3C0), Teraz = oba, A = o.ObaPulpity }, null)); if (ile < Pulpity.Najwiecej) l.Add((null, new WpisSterow { K = "stan:nowy", Nazwa = Tr("Nowy pulpit"), Obraz = PanelWindows.Obraz(Okno.ZnakPlus, 0xFF5FE3C0), A = () => o.PrzejdzNaPulpit(o.KolejnyPulpit()) }, null));
                 if (ile > 1) l.Add((null, new WpisSterow { K = "stan:zamknij", Nazwa = Tr("Zamknij pulpit"), Obraz = PanelWindows.Obraz(Okno.ZnakBezPulpitu, 0xFFFF6B7A), A = () => Kregi(o.KtoryZamknac) }, null));

@@ -164,6 +164,13 @@ namespace VelivoOrbit
         internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, Action<int> a) => Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
         internal int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
         internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
+        // klawisze: sąsiedni pulpit (z ostatniego na pierwszy) albo ten o numerze; przy „Oba naraz” pulpit, który już widać, tylko przejmuje pracę
+        void SkokPulpitu(int nr, int kier)
+        {
+            if (zamyka || Pulpit.Ile < 2) return; int i = nr > 0 ? nr - 1 : (Pulpit.Teraz + kier + Pulpit.Ile) % Pulpit.Ile; if (i >= Pulpit.Ile) return; if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
+            int s = !ObaTeraz ? -1 : i == obaL ? 0 : i == obaP ? 1 : -1; if (s >= 0) PracujNaStronie(s); else if (i == Pulpit.Teraz) Powiedz(Pulpit.Nazwa(i) + " – " + Tr("Jesteś tutaj")); else PrzejdzNaPulpit(i);
+        }
+        internal static string OpisSkrotu(int ile) => Tr("Ctrl + Windows + ← albo →: sąsiedni pulpit") + "\n" + Tr("Ctrl + Windows + ") + string.Join(ile > 2 ? ", " : Tr(" albo "), Enumerable.Range(1, ile)) + Tr(": od razu ten pulpit");
         internal void PrzejdzNaPulpit(int i)
         {
             if (i == Pulpit.Teraz && !ObaTeraz) return; int s = !ObaTeraz ? -1 : i == obaL ? 0 : i == obaP ? 1 : -1; bool kosmos = s >= 0 && przestrzen.KosmosNa(s); if (kosmos && polowa != s) { Pulpit.Przejdz(i); UstawPolowe(); }

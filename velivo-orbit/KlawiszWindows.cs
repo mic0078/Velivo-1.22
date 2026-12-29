@@ -19,6 +19,13 @@ namespace VelivoOrbit
 
         const int Lewy = 0x5B, Prawy = 0x5C, L = 0x4C, Pusty = 0xE8; static readonly UIntPtr Nasz = new UIntPtr(0x4F524249); static Hak hak; static Action naSam; static int trzymany, kiedy; static bool oddany;   // trzymany - który z dwóch; oddany - Windows już o nim wie
 
+        // Ctrl + Windows + strzałka albo cyfra: pulpity Orbita zamiast pulpitów Windows (właściciel 2026-12-29). Ile = liczba pulpitów, poniżej dwóch skrót działa w Windows jak zawsze; Skok(0, ±1) - sąsiedni, Skok(nr, 0) - ten
+        internal static Func<int> Ile; internal static Action<int, int> Skok; static bool skrot; static int wcisniety; [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk); static bool Trzyma(int vk) => GetAsyncKeyState(vk) < 0;
+        static bool DoPulpitu(int vk, int t)
+        {
+            int kier = vk == 0x25 ? -1 : vk == 0x27 ? 1 : 0, nr = vk >= 0x31 && vk <= 0x39 ? vk - 0x30 : vk >= 0x61 && vk <= 0x69 ? vk - 0x60 : 0; if (kier == 0 && nr == 0 || unchecked(t - kiedy) > 5000 || !Trzyma(0x11) || Trzyma(0x10) || Trzyma(0x12)) return false; int ile = Ile?.Invoke() ?? 0; if (ile < 2 || nr > ile) return false;
+            kiedy = t; skrot = true; if (wcisniety == vk) return true; wcisniety = vk; keybd_event(Pusty, 0, 0, Nasz); keybd_event(Pusty, 0, 2, Nasz); Skok(nr, kier); return true;   // przytrzymany klawisz przełącza raz
+        }
         internal static void Wlacz(Action sam)
         {
             if (hak != null) return; naSam = sam; hak = Klawisz;
@@ -43,9 +50,11 @@ namespace VelivoOrbit
                 {
                     ostatni = t;
                     // po zablokowaniu ekranu puszczenie klawisza nie przychodzi, dlatego dłuższa cisza oznacza nowe naciśnięcie, a nie powtarzanie
-                    if (dol) { if (trzymany == 0 || unchecked(t - kiedy) > 1200) { trzymany = vk; oddany = false; } kiedy = t; if (!oddany) return (IntPtr)1; }
-                    else if (trzymany != 0) { bool sam = !oddany; trzymany = 0; if (sam) { keybd_event(Pusty, 0, 0, Nasz); keybd_event(Pusty, 0, 2, Nasz); naSam(); return (IntPtr)1; } }   // pusty klawisz od Orbita: Windows pozwala wejść na wierzch temu, kto pisał ostatni
+                    if (dol) { if (trzymany == 0 || unchecked(t - kiedy) > 1200) { trzymany = vk; oddany = skrot = false; wcisniety = 0; } kiedy = t; if (!oddany) return (IntPtr)1; }
+                    else if (trzymany != 0) { bool sam = !oddany; trzymany = 0; if (sam && skrot) return (IntPtr)1; if (sam) { keybd_event(Pusty, 0, 0, Nasz); keybd_event(Pusty, 0, 2, Nasz); naSam(); return (IntPtr)1; } }   // pusty klawisz od Orbita: Windows pozwala wejść na wierzch temu, kto pisał ostatni
                 }
+                else if (!dol && vk == wcisniety) { wcisniety = 0; return (IntPtr)1; }
+                else if (dol && trzymany != 0 && DoPulpitu(vk, t)) return (IntPtr)1;
                 else if (dol && trzymany != 0 && !oddany && unchecked(t - kiedy) <= 1200)
                 {
                     if (vk == L) { trzymany = 0; LockWorkStation(); return (IntPtr)1; }   // Win+L od programu Windows ignoruje

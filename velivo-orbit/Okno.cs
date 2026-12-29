@@ -147,8 +147,11 @@ namespace VelivoOrbit
         {
             DoKregow(); var r = Wszystko.FirstOrDefault(x => x.Cel.Equals(prog, StringComparison.OrdinalIgnoreCase)); var n = r != null ? Krotka(r.Nazwa) : Path.GetFileNameWithoutExtension(prog);
             var l = new List<(string, Action)> { (Tr("Przejdź"), () => { Win.Pokaz(h); przestrzen?.Pokaz(h); }), (Tr(przestrzen?.Zwykle(h) == true ? "W oprawie Orbit" : "Zwykłe okno"), () => { if (przestrzen?.Zwykle(h) == true) ZwykleOkno(h, false); else WyborZwyklego(() => ZwykleOkno(h, true, true), () => ZwykleOkno(h, true)); }), (Tr("Zamknij"), () => Win.Zamknij(new[] { h })) };
-            if (MoznaWyslac(h)) { var wy = Wysylki(h); l.Insert(1, wy.Length == 1 ? (wy[0].nazwa, () => ZapytajIWyslij(h, n, Drugi(h), wy[0].a)) : (Tr("Na inny pulpit"), () => DokadOkno(h))); } if (!ObaTeraz) l.Insert(1, (Tr("Obok"), () => Obok(h))); if (r != null) l.Insert(ObaTeraz ? 1 : 2, (Tr("Nowe okno"), () => Puszczaj(r.Otworz, r.Nazwa, false))); if (r != null && r.Program) l.Add(ListwaMenu(r)); l.Add(GrupaMenu(r ?? RzeczProgramu(prog), prog)); Krag(Srodek(), n, l, (r ?? RzeczProgramu(prog))?.Ikona, null);
+            if (MoznaWyslac(h)) { var wy = Wysylki(h); l.Insert(1, wy.Length == 1 ? (wy[0].nazwa, () => ZapytajIWyslij(h, n, Drugi(h), wy[0].a)) : (Tr("Na inny pulpit"), () => DokadOkno(h))); } if (!ObaTeraz) l.Insert(1, (Tr("Obok"), () => Obok(h))); if (r != null) l.Insert(ObaTeraz ? 1 : 2, (Tr("Nowe okno"), () => Puszczaj(r.Otworz, r.Nazwa, false))); if (r != null && r.Program) l.Add(ListwaMenu(r)); l.Add(GrupaMenu(r ?? RzeczProgramu(prog), prog));
+            var z = r ?? RzeczProgramu(prog) ?? Nieznany(prog); if (z != null && z.Program) { if (r == null) l.Add(ListwaMenu(z)); if (!z.Id.StartsWith("sys:", StringComparison.Ordinal)) l.Add((Tr(U.WSkrotach(z) ? "Na księżyc" : "Dodaj do ulubionych"), () => DoSkrotow(z))); } Krag(Srodek(), n, l, (r ?? RzeczProgramu(prog))?.Ikona, null);
         }
+        // działa, a Orbit go nie zna (nie ma skrótu w Windows): można go położyć w Sterach albo na księżycu i od tej chwili Orbit go pamięta (właściciel 2026-12-29). Program ze sklepu Windows nie da się uruchomić z samego pliku
+        static Rzecz Nieznany(string prog) => prog.Length > 3 && prog[1] == ':' && prog.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && prog.IndexOf(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) < 0 && !Win.Plik(prog).Equals("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) ? new Rzecz { Id = prog.ToLowerInvariant(), Nazwa = Path.GetFileNameWithoutExtension(prog), Otworz = prog, Cel = prog, Program = true } : null;
         // uruchomiony razem z Windows: pulpit i pasek Windows wczytują się w tym samym czasie i potrafią wejść na wierzch - przez pierwsze 25 s kręgi wracają przed nie (nie przed programy)
         internal void ZWindows()
         {
@@ -918,6 +921,8 @@ namespace VelivoOrbit
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); Grid.SetColumn(gw, 2); g.Children.Add(gw);   // kliknięcie gwiazdki nie idzie dalej do wiersza - ten otworzyłby program
                 }
                 var b = Przycisk("", 16, () => Wykonaj(a, doKregow), false); b.Content = g; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Height = 46; b.BorderBrush = Brushes.Transparent; b.Background = Kolo.Wiersz; b.Margin = new Thickness(0, wyniki.Children.Count == 0 ? 0 : 4, 0, 0); wyniki.Children.Add(b);
+                // prawy przycisk na znalezionej rzeczy: to samo menu co wszędzie - Stery, środek, księżyc, planeta (właściciel 2026-12-29)
+                if (r != null && (w.Wybor == null || !naKregach)) b.MouseRightButtonUp += (s, e) => { e.Handled = true; Wykonaj(() => Menu(new Kolo(60, Kolo.TloMiejsce, Kolo.Linia) { R = r, Srodek = new Point(pole.ActualWidth / 2, pole.ActualHeight / 2) }, Srodek()), true); };
             }
             var li = Liczenie.Wynik(q); if (li != null) D("= " + li, Tr("kliknij, żeby skopiować"), () => Skopiuj(li.Replace(System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator, "").Replace(" ", "")));
             foreach (var r in dyski.Where(r => ToDysk(r, q)).Take(5)) D(Tr("Dysk ") + r.Nazwa.Split('\n')[0], Tr("dysk"), () => Otworz(r, new Point(pole.ActualWidth / 2, pole.ActualHeight / 2)), null, true);

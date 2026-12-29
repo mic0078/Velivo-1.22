@@ -47,8 +47,9 @@ namespace VelivoOrbit
         // nowy program w Sterach od razu dostaje miejsce (właściciel 2026-12-28: „nie proponuje do jakiej grupy”): jego planeta, grupy, które już tam stoją, a cała lista pod „Inna grupa”
         void NaSteryDoGrupy(Rzecz r)
         {
-            string k = KluczSterow(r, null), n = Krotka(r.Nazwa).Split('\n')[0]; var planety = PlanetySterow(); var l = new[] { NaWierzchu }.Concat(new[] { U.Miejsce(r) }.Where(planety.Contains)).Concat(PodzielStery(dolny.WszystkieWpisy).grupy.Select(g => g.m)).Where(m => m != Pozostale).Concat(new[] { Pozostale }).Distinct().ToList(); bool wszystkie = planety.All(l.Contains);
-            Wybierz(Tr("Gdzie w Sterach?"), -1, l.Select(m => (NazwaGrupy(m), (Action)(() => DoGrupy(k, n, m)))).Concat(wszystkie ? new (string, Action)[0] : new[] { (Tr("Inna grupa"), (Action)(() => WybierzGrupe(k, n))) }).ToList(), l.Select(m => m == Pozostale ? "o-wiecej" : m == NaWierzchu ? "o-listwa" : RysunekDla(m)).Concat(wszystkie ? new string[0] : new[] { "o-zamien" }).ToArray());
+            void Na(Action<string> a) { var x = Skrot(r); if (x != null) a(KluczSterow(x, null)); }   // program, którego Orbit jeszcze nie zna, zostaje zapamiętany dopiero po wyborze miejsca
+            string n = Krotka(r.Nazwa).Split('\n')[0]; var planety = PlanetySterow(); var l = new[] { NaWierzchu }.Concat(new[] { U.Miejsce(r) }.Where(planety.Contains)).Concat(PodzielStery(dolny.WszystkieWpisy).grupy.Select(g => g.m)).Where(m => m != Pozostale).Concat(new[] { Pozostale }).Distinct().ToList(); bool wszystkie = planety.All(l.Contains);
+            Wybierz(Tr("Gdzie w Sterach?"), -1, l.Select(m => (NazwaGrupy(m), (Action)(() => Na(x => DoGrupy(x, n, m))))).Concat(wszystkie ? new (string, Action)[0] : new[] { (Tr("Inna grupa"), (Action)(() => Na(x => WybierzGrupe(x, n)))) }).ToList(), l.Select(m => m == Pozostale ? "o-wiecej" : m == NaWierzchu ? "o-listwa" : RysunekDla(m)).Concat(wszystkie ? new string[0] : new[] { "o-zamien" }).ToArray());
         }
         (string, Action) GrupaMenu(Rzecz r, string prog) => (Tr("Grupa w Sterach"), () => WybierzGrupe(KluczSterow(r, prog), r != null ? Krotka(r.Nazwa).Split('\n')[0] : System.IO.Path.GetFileNameWithoutExtension(prog)));
         internal void OdswiezStery() { dolny.Odswiez(); listwa?.OdswiezPasek(); }

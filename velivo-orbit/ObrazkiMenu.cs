@@ -38,7 +38,7 @@ namespace VelivoOrbit
         // null = nic pewnego; "" = planeta albo księżyc bez rysunku (dostaje pierwszą literę, jak wszędzie)
         string ObrazekWyboru(string t, Dictionary<string, string> czynnosci)
         {
-            if (czynnosci.TryGetValue(t, out var r)) return r; if (t == Tr("Nowy folder")) return "folder:" + U.Foldery + ":+"; if (t == Tr("Do kosza") || t == Tr("Usuń na zawsze")) return "kosz:" + U.Kosz + ":1"; if (t == Tr("Opróżnij kosz")) return "kosz:" + U.Kosz + ":0";
+            if (czynnosci.TryGetValue(t, out var r)) return r; if (t.StartsWith(Tr("Wyślij na "), StringComparison.Ordinal) || t == Tr("Wyślij na drugi pulpit")) return "o-pulpit"; if (t == Tr("Nowy folder")) return "folder:" + U.Foldery + ":+"; if (t == Tr("Do kosza") || t == Tr("Usuń na zawsze")) return "kosz:" + U.Kosz + ":1"; if (t == Tr("Opróżnij kosz")) return "kosz:" + U.Kosz + ":0";
             var pas = Tr("Pasuje: "); if (t.StartsWith(pas, StringComparison.Ordinal)) t = t.Substring(pas.Length); var m = U.Kregi(Wszystko).Concat(U.KolejKolek).Concat(U.Ukryte).FirstOrDefault(x => U.Nazwa(x) == t); if (m != null) return RysunekDla(m);
             if (Enumerable.Range(0, Pulpit.Ile).Any(i => Pulpit.Nazwa(i) == t)) return "o-pulpit"; return Rysunki.DlaNazwy(t);
         }

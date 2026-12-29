@@ -22,7 +22,7 @@ namespace VelivoOrbit
         void RuchWlaczony()
         {
             if (!SystemParameters.ClientAreaAnimation) { MeldujZmiane(Meldunki.Blad, Tr("Ruch jest wyłączony w Windows"), Tr("Włączysz go w Ułatwieniach dostępu"), Tr("Otwórz"), () => Strona("easeofaccess-visualeffects")); return; }
-            ThreadPool.QueueUserWorkItem(_ => { bool slaby = false; try { slaby = Komputer.Rozpoznaj().Moc == Komputer.Slaby; } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); } Dispatcher.BeginInvoke(new Action(() => { if (RuchuNieMa) return; if (slaby) MeldujZmiane(Meldunki.Nowe, Tr("Ruch włączony"), Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) WszystkieAnimacje(false); }); else MeldujZmiane(Meldunki.Gotowe, Tr("Ruch włączony"), Tr("Kosmos znowu żyje")); })); });
+            ThreadPool.QueueUserWorkItem(_ => { bool slaby = false; try { slaby = Komputer.Rozpoznaj().Moc <= Komputer.Slaby; } catch (Exception ex) { Dziennik.Blad(ex, "komputer"); } Dispatcher.BeginInvoke(new Action(() => { if (RuchuNieMa) return; if (slaby) MeldujZmiane(Meldunki.Nowe, Tr("Ruch włączony"), Tr("Komputer może mieć z tym problem"), Tr("Wyłącz"), () => { if (!RuchuNieMa) WszystkieAnimacje(false); }); else MeldujZmiane(Meldunki.Gotowe, Tr("Ruch włączony"), Tr("Kosmos znowu żyje")); })); });
         }
         // najpierw lżejsza rada: mniej klatek filmu; dopiero gdy to nie pomoże, wyłączenie ruchu. Najwyżej dwa razy na uruchomienie i nie częściej niż co dwie minuty
         int ciezkoIle; DateTime ciezkoPo;

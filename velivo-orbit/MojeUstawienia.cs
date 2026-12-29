@@ -27,7 +27,7 @@ namespace VelivoOrbit
         // Orbit jak po pierwszym uruchomieniu; bez „od nowa” zostają rzeczy ułożone przez użytkownika: planety, skróty, ulubione i Stery
         internal static Uklad Domyslne(Uklad teraz, bool odNowa, int moc)
         {
-            var u = new Uklad { NoweDomyslne = true, KoszZOrbity = true, ChorNaStart = true }; if (!odNowa) foreach (var p in Pola.Where(p => Rzeczy.Contains(p.Name))) p.SetValue(u, p.GetValue(teraz)); Okno.Dobierz(u, moc); return u;
+            var u = new Uklad { NoweDomyslne = true, KoszZOrbity = true, ChorNaStart = true }; if (!odNowa) foreach (var p in Pola.Where(p => Rzeczy.Contains(p.Name))) p.SetValue(u, p.GetValue(teraz)); Okno.Dobierz(u, moc); if (!System.Windows.SystemParameters.ClientAreaAnimation) u.RuchMimo.Clear(); return u;
         }
         // same wybory, bez list rzeczy i liczników: tylko ich zmiana jest zmianą ustawienia
         internal static string Wybory(Uklad u) => string.Join("|", Pola.Where(p => !Rzeczy.Contains(p.Name) && !Same.Contains(p.Name)).Select(p => Js.Serialize(p.GetValue(u))));

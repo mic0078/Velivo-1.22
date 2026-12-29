@@ -75,20 +75,29 @@ namespace VelivoOrbit
             if (tak) RuchWlaczony(); else MeldujZmiane(Meldunki.Gotowe, Tr("Ruch zatrzymany"), Tr("Komunikaty i postęp widać dalej"), Tr("Włącz"), () => WszystkieAnimacje(true));
         }
         // cztery profile (makieta właściciela 2026-12-28): każdy następny dokłada ruch do poprzedniego. Minimalne to drobiazgi, które rysują się tylko przy myszy; średnie bez tego, co przerysowuje cały ekran bez przerwy: tła, światła kuli, kokpitu i małych planet
-        static readonly (string nazwa, string opis, string rysunek)[] Profile = { ("Wyłączone", "Kosmos stoi nieruchomo", "ruch-stoj"), ("Minimalne", "Kursor, planeta pod nim i powitanie", "e-iskra"), ("Średnie", "Także planety, czarna dziura, tunel i filmy", "r-2"), ("Wszystkie", "Także tło, światło, kokpit i małe planety", "ruch-graj") };
+        static readonly (string nazwa, string opis, string rysunek)[] Profile = { ("Wyłączone", "Kosmos stoi nieruchomo", "ruch-stoj"), ("Minimalne", "Kursor, planeta pod nim i powitanie", "e-iskra"), ("Średnie", "Także planety, czarna dziura, tunel i filmy", "r-2"), ("Pełne", "Także słońce, tło, kokpit i małe planety", "kc-7") };
+        // kokpit włącza tylko użytkownik, więc bez niego opis o nim nie mówi (właściciel 2026-12-25: „ustawiłem, jak zaproponował, kokpitu nie ma”)
+        string OpisProfilu(int nr) => Tr(nr == 3 && U.Kokpit == 0 ? "Także słońce, tło i małe planety" : Profile[nr].opis);
         static readonly Dictionary<string, int> _odProfilu = new Dictionary<string, int> { ["kursor"] = 1, ["efekt"] = 1, ["powitanie"] = 1, ["planety"] = 2, ["obrot"] = 2, ["kosz"] = 2, ["filmy"] = 2, ["skok"] = 2 };
-        static bool WProfilu(string id, int nr) => nr >= (_odProfilu.TryGetValue(id, out int od) ? od : 3);
+        // płonące słońce to najcięższy ruch, więc należy dopiero do pełnego; inne kule obracają się już w średnim
+        static bool WProfilu(string id, int nr, int kula) => nr >= (id == "obrot" && kula == Gwiazda.Numer ? 3 : _odProfilu.TryGetValue(id, out int od) ? od : 3);
         // który profil jest teraz; -1 = własny wybór. Czego na tym komputerze nie da się ruszyć, to się nie liczy
-        int ProfilRuchu() { var l = WszystkoRuchome().Where(x => x.Brak == null).ToList(); for (int i = 0; i < Profile.Length; i++) if (l.All(x => Rusza(x.Id) == WProfilu(x.Id, i))) return i; return -1; }
+        int ProfilRuchu() { var l = WszystkoRuchome().Where(x => x.Brak == null).ToList(); for (int i = 0; i < Profile.Length; i++) if (l.All(x => Rusza(x.Id) == WProfilu(x.Id, i, U.Kula))) return i; return -1; }
         // rodzaje ruchu wybrane wcześniej zostają; rzecz z ruchem „wyłączonym” dostaje domyślny, bo inaczej profil nic by jej nie zmienił
         void UstawProfilRuchu(int nr)
         {
-            U.RuchStoi = nr < 2; U.RuchMimo.Clear(); U.RuchBez.Clear(); foreach (var x in WszystkoRuchome()) { if (!WProfilu(x.Id, nr)) { if (!RuchuNieMa) U.RuchBez.Add(x.Id); continue; } if (x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke(); PozwolNaRuch(x.Id); }
-            Dzwiek.Graj("odlozenie"); PoZmianieRuchu(); MeldujZmiane(Meldunki.Gotowe, Tr("Ruch i animacje: ") + Tr(Profile[nr].nazwa).ToLower(), Tr(Profile[nr].opis));
+            int kula = U.Kula; Dobierz(U, nr); if (U.Kula != kula) KulaCentralna.Zapomnij(); foreach (var x in WszystkoRuchome()) if (WProfilu(x.Id, nr, U.Kula) && x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke();
+            Dzwiek.Graj("odlozenie"); PoZmianieRuchu(); MeldujZmiane(Meldunki.Gotowe, Tr("Ruch i animacje: ") + Tr(Profile[nr].nazwa).ToLower(), OpisProfilu(nr));
+        }
+        static readonly string[] _ruchome = { "planety", "male", "obrot", "swiatlo", "tlo", "kosz", "kokpit", "filmy", "skok", "efekt", "kursor", "powitanie" };
+        // sam zapis profilu w ustawieniach, także tych, które dopiero mają wejść (Przywróć domyślne); pełny ma w środku słońce
+        internal static void Dobierz(Uklad u, int nr)
+        {
+            if (nr == 3) u.Kula = Gwiazda.Numer; u.RuchStoi = nr < 2; bool stoi = u.RuchStoi || !SystemParameters.ClientAreaAnimation; u.RuchMimo.Clear(); u.RuchBez.Clear(); foreach (var id in _ruchome) if (WProfilu(id, nr, u.Kula) == stoi) (stoi ? u.RuchMimo : u.RuchBez).Add(id);
         }
         // ---------- okno „Ruch i animacje” ----------
         bool ruchWidac;
-        internal void OtworzRuch() { Dzwiek.Graj("menu"); Nakladka(); ruchWidac = true; RysujRuch(); poZamknieciu = () => ruchWidac = false; }
+        internal void OtworzRuch() { Dzwiek.Graj("menu"); Nakladka(); ruchWidac = true; RysujRuch(); if (ten == null) PoznajKomputer(() => { if (ruchWidac) RysujRuch(); }); poZamknieciu = () => ruchWidac = false; }
         // po wyborze rodzaju, a także po „Wróć”, z powrotem do tego okna
         void DoZmianyRuchu(ElementRuchu x)
         {
@@ -99,10 +108,10 @@ namespace VelivoOrbit
             const double W = 1260, H = 822, Kw = 578, Rh = 54; nakladka.Children.Clear(); var kap = Kapsula(new Size(W, H), true); var c = new Canvas { Width = W, Height = H }; kap.Children.Add(c); void Na(FrameworkElement e, double x, double y, bool zPrawej = false) { if (zPrawej) Canvas.SetRight(e, x); else Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
             var l = WszystkoRuchome(); var ruszaja = l.Where(x => x.Brak == null && Rusza(x.Id)).ToList(); int rusza = ruszaja.Count;
             Na(NapisOkna(Tr("Ruch i animacje"), 34, true, Kolo.Mieta, 0), 42, 22); Na(NapisOkna(rusza == 0 ? Tr("Wszystko stoi") : rusza == l.Count(x => x.Brak == null) ? Tr("Wszystko się rusza") : rusza > 6 ? Tr("Stoi: ") + string.Join(", ", l.Where(x => x.Brak == null && !Rusza(x.Id)).Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())) : Tr("Rusza się: ") + string.Join(", ", ruszaja.Select(x => Tr(x.Nazwa).Split(',')[0].ToLower())), 16, false, Kolo.Szary, 0).Jeden(W - 84), 42, 72); var zam = ZamknijOkno(); Na(zam, 36, 26, true);
-            int prof = ProfilRuchu(); for (int i = 0; i < Profile.Length; i++)
+            int prof = ProfilRuchu(), pasuje = ten == null || ten.Karta == "" ? -1 : ten.Moc; for (int i = 0; i < Profile.Length; i++)
             {
-                int nr = i; var (na1, opis, rys) = Profile[i]; bool on = i == prof; double sr = 42 + 138 + i * 300; var k = new Kolo(100, Kolo.TloMenu, on ? Kolo.Mieta : Kolo.Linia, on ? 4 : 1) { ToolTip = Listwa.Dymek(Tr(na1) + "\n" + Tr(opis)) }; k.Sama(Kolo.Rysunek(rys), Tr(na1), 56); System.Windows.Automation.AutomationProperties.SetItemStatus(k, on ? Tr("wybrane") : ""); k.Click += (s, e) => UstawProfilRuchu(nr); k.Postaw(c, new Point(sr, 164));
-                var op = new StackPanel { Width = 284, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand }; foreach (var t in new[] { Kolo.T(Tr(na1), 18.5, FontWeights.Bold, on ? Kolo.Mieta : Kolo.Napis), Kolo.T(Tr(opis), 13.5, FontWeights.Normal, Kolo.Szary) }) { t.TextAlignment = TextAlignment.Center; op.Children.Add(t); } op.MouseLeftButtonUp += (s, e) => UstawProfilRuchu(nr); Na(op, sr - 142, 222);
+                int nr = i; var (na1, _, rys) = Profile[i]; var opis = OpisProfilu(i); bool on = i == prof; double sr = 42 + 138 + i * 300; var k = new Kolo(100, Kolo.TloMenu, on ? Kolo.Mieta : Kolo.Linia, on ? 4 : 1) { ToolTip = Listwa.Dymek(Tr(na1) + "\n" + opis + (i == 3 ? "\n" + Tr("Najmniej: osobna karta graficzna albo grafika jak w Ryzen 7 5825U") : "")) }; k.Sama(Kolo.Rysunek(rys), Tr(na1), 56); System.Windows.Automation.AutomationProperties.SetItemStatus(k, on ? Tr("wybrane") : ""); k.Click += (s, e) => UstawProfilRuchu(nr); k.Postaw(c, new Point(sr, 164));
+                var op = new StackPanel { Width = 284, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand }; foreach (var t in new[] { Kolo.T(Tr(na1), 18.5, FontWeights.Bold, on ? Kolo.Mieta : Kolo.Napis), Kolo.T(opis, 13.5, FontWeights.Normal, Kolo.Szary), i == pasuje ? Kolo.T(Tr("Najlepsze dla tego komputera"), 13.5, FontWeights.Bold, Kolo.Mieta) : null }.Where(t => t != null)) { t.TextAlignment = TextAlignment.Center; op.Children.Add(t); } op.MouseLeftButtonUp += (s, e) => UstawProfilRuchu(nr); Na(op, sr - 142, 222);
             }
             var dol = new[] { 312.0, 312.0 };
             for (int g = 0; g < _grupyRuchu.Length; g++)

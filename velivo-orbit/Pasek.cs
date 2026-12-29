@@ -72,7 +72,7 @@ namespace VelivoOrbit
         void BudujLewa(bool zNapisami)
         {
             napisy = zNapisami; bool pisze = pole.IsKeyboardFocused; foreach (var x in lewa.Children.OfType<UIElement>().Where(x => x != szuk).ToList()) lewa.Children.Remove(x); if (lupa != null) szuk.Children.Remove(lupa); if (!lewa.Children.Contains(szuk)) lewa.Children.Add(szuk);
-            wroc = Nawiguj("wroc", Tr("Wróć"), null, () => o.Kroczek(-1, Strona), Tr("Wróć"), true, Strzalka(true)); dalej = Nawiguj("dalej", Tr("Dalej"), null, () => o.Kroczek(1, Strona), Tr("Dalej"), false, Strzalka(false)); krokiJakie = null;
+            Strzalki(); krokiJakie = null;
             kregi = Nawiguj("kosmos", Tr("Kosmos"), "o-planeta", () => { if (dom) o.DoKregow(); else o.KosmosStrony(Strona); }, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
                 kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(8) });   // pulsuje przez chwilę po wejściu do programu, dopóki ktoś raz nie wróci - nie bez końca, bo to obciąża komputer
@@ -84,14 +84,26 @@ namespace VelivoOrbit
         }
         static readonly Size _bez = new Size(double.PositiveInfinity, double.PositiveInfinity);
         Button wroc, dalej; string krokiJakie;
+        // „Wróć” i „Dalej” to jedna kapsuła, także z napisami; każda połowa działa osobno (właściciel 2026-12-29: „połącz to w jedno”)
+        Border strzalki;
+        void Strzalki()
+        {
+            Button B(string nazwa, bool lewo, Action a)
+            {
+                var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; var z = (FrameworkElement)Strzalka(lewo); s.Children.Add(z); if (napisy) { var t = Kolo.T(nazwa, 15); s.Children.Add(t); if (lewo) t.Margin = new Thickness(8, 0, 0, 0); else { t.Margin = new Thickness(0, 0, 8, 0); s.Children.Remove(t); s.Children.Insert(0, t); } }
+                var b = Okno.Przycisk("", 15, a, false); b.Content = s; b.Height = G - 4; b.MinWidth = 38; b.Background = b.BorderBrush = Brushes.Transparent; b.Padding = napisy ? new Thickness(12, 0, 12, 1) : new Thickness(9, 0, 9, 0); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); return b;
+            }
+            wroc = B(Tr("Wróć"), true, () => o.Kroczek(-1, Strona)); dalej = B(Tr("Dalej"), false, () => o.Kroczek(1, Strona)); var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(wroc); p.Children.Add(new Border { Width = 1, Height = 22, Background = Kolo.Linia, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false }); p.Children.Add(dalej);
+            strzalki = new Border { Child = p, Height = G, CornerRadius = new CornerRadius(G / 2), Background = Kolo.TloProgram, BorderThickness = new Thickness(1.5), Padding = new Thickness(1, 0, 1, 0), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center }; lewa.Children.Add(Znacz(strzalki, "wroc"));
+        }
         // rysowane tylko przy zmianie celu
         internal void Kroki()
         {
             if (szer <= 0) return; var c = o.CelKroku(-1, Strona); var d = o.CelKroku(1, Strona); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
-            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1, Strona)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1, Strona));
+            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; strzalki.BorderBrush = c != null || d != null ? Kolo.Mieta : Kolo.Linia; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1, Strona)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1, Strona));
         }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
-        void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); W(dalej, 1100); }
+        void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); }
         internal void Szerokosc(double w) { if (w == szer && stan != "") { Odswiez(); return; } szer = w; if (w <= 0) return; Widocznosc(); PokazPole(); stan = ""; Odswiez(); }
         // gdzie jestem na kręgach
         internal void Zaznacz(bool poczatek, bool naOtwartych, bool naProgramach) { gdzieJestem = (poczatek, naOtwartych, naProgramach); void M(Button b, bool t) => b.SetResourceReference(BorderBrushProperty, t ? "Mieta" : "Linia"); M(kregi, poczatek); M(otwarte, naOtwartych); M(programy, naProgramach); }
@@ -194,7 +206,7 @@ namespace VelivoOrbit
             Widocznosc(); double Szer(StackPanel p) { if (p.Children.Count == 0) return 0; p.InvalidateMeasure(); p.Measure(_bez); return p.DesiredSize.Width + 12; } if (napisy != ChceNapisy && (!ChceNapisy || napisyW == 0)) BudujLewa(ChceNapisy);
             double stale = Szer(oknoP) + Szer(prawa); double Zostaje(double lewy) => szer - 2 * BrzegW - lewy - stale - 12; var nazwyW = luzem.Select(x => { if (x.H == IntPtr.Zero) return D + 10; var n = Kolo.T(Nazwa(x, luzem), 15); n.TextWrapping = TextWrapping.NoWrap; n.Measure(_bez); return D + 8 + Math.Min(NazwaW, n.DesiredSize.Width) + 16 + 10; }).Sum(); double grupaW = widoczne.Count > 0 ? D + 14 : 0, ikonyW = luzem.Count * (D + 10), lewaW = Szer(lewa);
             if (napisy && ikonyW + grupaW > Zostaje(lewaW)) { BudujLewa(false); lewaW = Szer(lewa); } else if (!napisy && ChceNapisy && ikonyW + grupaW <= Zostaje(napisyW + 12)) { BudujLewa(true); lewaW = Szer(lewa); } if (napisy && otwarteT.Text != ot) otwarteT.Text = ot; else if (!napisy) { otwarteT.Text = l.Count.ToString(); ((UIElement)otwarteT.Parent).Visibility = l.Count > 0 ? Visibility.Visible : Visibility.Collapsed; } Kroki(); if (gdzieJestem is var (g1, g2, g3)) Zaznacz(g1, g2, g3);
-            bool zNazwa = nazwyW + grupaW <= Zostaje(lewaW); int ile = (int)((Zostaje(lewaW) - (D + 14)) / (D + 10)); int trzeba = Math.Min(luzem.Count, pol ? 3 : 1); foreach (var x in new UIElement[] { programyK, hi, dalej, razem ? null : DziuraK, pliki?.Parent as UIElement }) { if (ile >= trzeba) break; if (x == null) continue; x.Visibility = Visibility.Collapsed; lewaW = Szer(lewa); stale = Szer(oknoP) + Szer(prawa); ile = (int)((Zostaje(lewaW) - (D + 14)) / (D + 10)); }   // to, co jest też w Kosmosie, ustępuje programom i kontrolkom
+            bool zNazwa = nazwyW + grupaW <= Zostaje(lewaW); int ile = (int)((Zostaje(lewaW) - (D + 14)) / (D + 10)); int trzeba = Math.Min(luzem.Count, pol ? 3 : 1); foreach (var x in new UIElement[] { programyK, hi, razem ? null : DziuraK, pliki?.Parent as UIElement }) { if (ile >= trzeba) break; if (x == null) continue; x.Visibility = Visibility.Collapsed; lewaW = Szer(lewa); stale = Szer(oknoP) + Szer(prawa); ile = (int)((Zostaje(lewaW) - (D + 14)) / (D + 10)); }   // to, co jest też w Kosmosie, ustępuje programom i kontrolkom
             if (ile < 1 && Lampki != null) { prawa.Children.Remove(Lampki); stale = Szer(oknoP) + Szer(prawa); ile = (int)((Zostaje(lewaW) - (D + 14)) / (D + 10)); }
             if (!zNazwa && ikonyW + grupaW > Zostaje(lewaW))
             {
@@ -230,7 +242,7 @@ namespace VelivoOrbit
         // kółko programu albo jego grupy: tam wlatuje zwijane okno
         readonly Dictionary<IntPtr, Kolo> wGrupie = new Dictionary<IntPtr, Kolo>(); internal Kolo KoloProgramu(IntPtr h) { if (!IsVisible) return null; var k = bylo.TryGetValue(h, out var a) ? a : wGrupie.TryGetValue(h, out var b) ? b : null; return k != null && k.IsVisible && k.ActualWidth > 0 ? k : null; }
         internal Kolo KoloCzekajace(string prog) => czekaja.Values.FirstOrDefault(k => k.IsVisible && k.ActualWidth > 0 && o.ToSamo(k.R, prog));   // program przypięty w Sterach, który nie działa
-        static readonly List<string> _lewe = new List<string> { "wroc", "dalej", "kosmos", "otwarte", "programy", "historia", "szukaj" };
+        static readonly List<string> _lewe = new List<string> { "wroc", "kosmos", "otwarte", "programy", "historia", "szukaj" };
         internal List<WpisSterow> WszystkieWpisy { get; private set; } = new List<WpisSterow>();
         // kreska pod kulą: krótka - działa, dłuższa - jest na wierzchu, żadnej - czeka
         internal static void Kreska(Kolo k, double szer)

@@ -94,14 +94,14 @@ namespace VelivoOrbit
         {
             if (podsuwane == null) return; double d = (double)podsuwane.Tag; var l = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r) && !U.Usuniete.Contains(id)), d < 340 ? 2 : 3);
             var nowe = string.Join("|", l); if (!rysuj && nowe == podsuniete) return; podsuniete = nowe; podsuwane.Children.Clear();
+            if (SaKsiezyce && l.Count > 0) return;   // podpowiedzi stoją w prawym półksiężycu
             podsuwane.Children.Add(Kolo.T(czyta ? Tr("Chwileczkę…") : l.Count > 0 ? Tr("Może teraz") : U.Srodkowe(Wszystko).Any() ? Tr("Twoje rzeczy") : Tr("Połóż tu, co chcesz mieć pod ręką"), Math.Max(12, d * 0.034), System.Windows.FontWeights.Normal, Kolo.Szary)); if (l.Count == 0) return;
             var rz = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new System.Windows.Thickness(0, 3, 0, 2) }; podsuwane.Children.Add(rz); double s = Math.Max(34, Math.Min(50, d * 0.1));
             foreach (var (id, powod) in l)
             {
                 var r = Wszystko.First(x => x.Id == id); var k = new Kolo(s, Kolo.TloProgram, Kolo.Mieta, 1.5) { Margin = new System.Windows.Thickness(4, 0, 4, 0) }; k.Sama(r.Ikona, Krotka(r.Nazwa), s * 0.6); if (r.Ikona == null) DajIkone(r, i => { r.Ikona = i; k.Obraz(i); });
                 var z = powod == "" ? null : Wszystko.FirstOrDefault(x => x.Id == powod); k.ToolTip = Listwa.Dymek(Krotka(r.Nazwa).Split('\n')[0] + "\n" + (z == null ? Tr("Zwykle otwierasz o tej porze") : Tr("Zwykle otwierasz razem z: ") + Krotka(z.Nazwa).Split('\n')[0]));
-                void Opcje() => Krag(Srodek(), Krotka(r.Nazwa).Split('\n')[0], new List<(string, Action)> { (Tr("Otwórz"), () => Otworz(r, Srodek())), (Tr("Nie podpowiadaj tego"), () => { nauka.Nigdy.Add(r.Id); nauka.Zapisz(); Podsun(true); Powiedz(Krotka(r.Nazwa).Split('\n')[0] + Tr(": nie będę tego podpowiadać")); }) }, r.Ikona, PlikRzeczy(r));
-                k.Click += (q, e) => { if (uklada) Opcje(); else Otworz(r, k.TranslatePoint(new System.Windows.Point(s / 2, s / 2), pole)); }; k.MouseRightButtonUp += (q, e) => { e.Handled = true; Opcje(); }; rz.Children.Add(k);
+                k.Click += (q, e) => { if (uklada) OpcjePodpowiedzi(r); else Otworz(r, k.TranslatePoint(new System.Windows.Point(s / 2, s / 2), pole)); }; k.MouseRightButtonUp += (q, e) => { e.Handled = true; OpcjePodpowiedzi(r); }; rz.Children.Add(k);
             }
         }
         void OcenMuzyke(int nr, double ile) { if (nauka.Ocen(nr, ile, DateTime.Now)) nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); }

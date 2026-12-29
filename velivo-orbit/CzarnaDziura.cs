@@ -73,7 +73,7 @@ namespace VelivoOrbit
         {
             dziura = null; dziuraO = null; if (!DziuraNaOrbicie) return; double W = pole.ActualWidth, H = pole.ActualHeight, naj = Math.Min(W, H) * 0.215, d = 0; var gdzieD = new Point();
             var zajete = kola.Where(k => !k.Srodkowe).Select(k => (k.Srodek, r: k.D / 2 + 4)).ToList(); if (U.RuchDuzych == PowolnaOrbita && t.Rx > 0 && kola.Count > 0) for (int i = 0; i < 72; i++) { double a = i * Math.PI / 36; zajete.Add((new Point(c.X + t.Rx * Math.Cos(a), c.Y + t.Ry * Math.Sin(a)), kola[0].D / 2 + 4)); }
-            zajete.Add((c, t.Srednica / 2 * (U.Kula == Gwiazda.Numer ? 1.12 : 1.02) + 4)); double Luz(Point p) => Math.Min(Math.Min(Math.Min(p.X - bok, W - bok - p.X), Math.Min(p.Y, H - p.Y)) - 4, zajete.Min(z => (p - z.Item1).Length - z.Item2));
+            zajete.AddRange(ZajeteKsiezycami()); zajete.Add((c, t.Srednica / 2 * (U.Kula == Gwiazda.Numer ? 1.12 : 1.02) + 4)); double Luz(Point p) => Math.Min(Math.Min(Math.Min(p.X - bok, W - bok - p.X), Math.Min(p.Y, H - p.Y)) - 4, zajete.Min(z => (p - z.Item1).Length - z.Item2));
             double ocena = double.MinValue; for (double x = bok + 40; x < W - bok - 40; x += 14) for (double y = 40; y < H - 40; y += 14)
             {
                 var p = new Point(x, y); double r = Math.Min(naj / 2, Luz(p)); if (r < 36) continue; double o = r * 4 - Math.Abs(x - (W / 2 + W * 0.2)) * 0.12 - (H - y) * 0.12; if (o > ocena) { ocena = o; gdzieD = p; d = 2 * r; }   // tak jak na filmie: u dołu, na prawo od środka

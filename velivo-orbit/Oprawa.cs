@@ -213,13 +213,13 @@ namespace VelivoOrbit
         // ---------- zdjęcie i nagrywanie ----------
         // pod aparatem wybór: zdjęcie okna albo nagranie całego ekranu; w trakcie nagrywania ta sama ikona to stop (właściciel 2026-12-27)
         IntPtr aparatH, zwykleH;
-        // na inny pulpit: przy dwóch od razu, przy większej liczbie wybór (właściciel 2026-12-28)
+        // na inny pulpit: zawsze najpierw pytanie, a przy trzech i więcej wybór (właściciel 2026-12-29)
         IntPtr pulpitH;
         Kolo PrzyciskPulpitu(IntPtr h, Func<string, string, double, Action, Kolo> Z)
         {
             var wy = o.Wysylki(h); bool jeden = wy.Length == 1; Kolo k = null; k = Z(jeden ? wy[0].nazwa : Tr("Na inny pulpit"), Okno.ZnakWyslij, 0.6, () =>
             {
-                if (pulpitH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); if (k.ToolTip is ToolTip d) d.IsOpen = false; if (jeden) { wy[0].a(); return; } pulpitH = h; Dzwiek.Graj("menu"); var pl = WyborDwoch(ZamknijOkienko, o.DoWyboruPulpitu(Tr("Okno przejdzie tutaj, a program działa dalej"), i => o.OknoNaPulpit(h, i)));
+                if (pulpitH == h) { ZamknijOkienko(); return; } ZamknijOkienko(); if (k.ToolTip is ToolTip d) d.IsOpen = false; pulpitH = h; Dzwiek.Graj("menu"); var pl = WyborDwoch(ZamknijOkienko, jeden ? new[] { (wy[0].nazwa, wy[0].opis, Okno.ZnakWyslij, wy[0].a), (Tr("Zostaw tutaj"), Tr("Nic się nie zmieni"), "M6,6 L18,18 M18,6 L6,18", (Action)(() => { })) } : o.DoWyboruPulpitu(Tr("Okno przejdzie tutaj, a program działa dalej"), i => o.OknoNaPulpit(h, i)));
                 var ek = P.Ekran(); Okienko(pl, Math.Max(ek.L / skalaO, Math.Min(ek.R / skalaO - pl.Width, poleL / skalaO + Srodek(k).X - pl.Width / 2)), k, () => false);
             });
             k.ToolTip = Listwa.Dymek(jeden ? wy[0].nazwa + "\n" + wy[0].opis : Tr("Na inny pulpit") + "\n" + Tr("Wybierzesz, na który")); return k;

@@ -260,7 +260,7 @@ namespace VelivoOrbit
         void DrugiKosmos() { Dzwiek.Graj("miejsce", PulpitStrony(1 - polowa)); Pulpit.Przejdz(PulpitStrony(1 - polowa)); UstawPolowe(); dolny.Odswiez(); }
         // nazwa pulpitu nad jego połową: tu będzie to, co się teraz otworzy
         internal void PracujNaStronie(int s) { if (s == polowa) { Activate(); Pulpit.Przejdz(PulpitStrony(s)); UstawPolowe(); return; } if (przestrzen.DwaKosmosy) { DrugiKosmos(); return; } int i = PulpitStrony(s); var l = przestrzen.WidoczneStrony(s); Dzwiek.Graj("miejsce", i); if (l.Count > 0) IdzDo(l[0]); Pulpit.Przejdz(i); dolny.Odswiez(); listwa?.OdswiezPasek(); listwa?.Opraw(); }
-        void PoZmianiePulpitu() { UstawPolowe(); if (w.T == Typ.Otwarte) { w.Obrot = 0; Rysuj(null, false); } dolny.Odswiez(); }
+        void PoZmianiePulpitu() { UstawPolowe(); RysujKsiezyce(); if (w.T == Typ.Otwarte) { w.Obrot = 0; Rysuj(null, false); } dolny.Odswiez(); }
 
         // ---------- pulpit idzie za programem ----------
         IntPtr poprzednie;

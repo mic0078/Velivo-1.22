@@ -23,18 +23,20 @@ namespace VelivoOrbit
         // okienko z tego samego szkła co przyciski: nazwa, gdzie jest, przejdź, wyślij
         internal Border PanelWyslania(IntPtr h, Action zamknij)
         {
-            var sp = new StackPanel(); var ty = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }; ty.Children.Add(new Przewijany(Kolo.T(Win.Tytul(h), 16, FontWeights.Bold), Pulpit.Ile > 1 ? 150 : 230)); if (Pulpit.Ile > 1) ty.Children.Add(new Przewijany(Kolo.T(" · " + Pulpit.Nazwa(Pulpit.Gdzie(h)), 16, FontWeights.Normal, Kolo.Mieta), 110)); sp.Children.Add(ty);
-            void W1(string znak, string nazwa, string opis, bool mieta, Action a)
+            var sp = new StackPanel(); var r1 = new Border { Child = sp, Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(30), Padding = new Thickness(15, 12, 15, 15), Margin = new Thickness(8) }; var ty = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) }; ty.Children.Add(new Przewijany(Kolo.T(Win.Tytul(h), 16, FontWeights.Bold), Pulpit.Ile > 1 ? 150 : 230)); if (Pulpit.Ile > 1) ty.Children.Add(new Przewijany(Kolo.T(" · " + Pulpit.Nazwa(Pulpit.Gdzie(h)), 16, FontWeights.Normal, Kolo.Mieta), 110)); sp.Children.Add(ty);
+            void W1(string znak, string nazwa, string opis, bool mieta, Action a, bool zamknie = true)
             {
                 var g = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left }; g.Children.Add(new Image { Source = PanelWindows.Obraz(znak, 0xFF5FE3C0), Width = 24, Height = 24, Margin = new Thickness(0, 0, 11, 0), VerticalAlignment = VerticalAlignment.Center });
                 var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; void Lewo(TextBlock x) { x.TextAlignment = TextAlignment.Left; t.Children.Add(new Przewijany(x, 212) { HorizontalAlignment = HorizontalAlignment.Left }); } Lewo(Kolo.T(nazwa, 15, FontWeights.Bold)); if (opis != null) Lewo(Kolo.T(opis, 12.5, FontWeights.Normal, Kolo.Szary)); g.Children.Add(t);
-                var b = Przycisk("", 15, () => { zamknij(); a(); }, mieta); b.Content = g; b.Width = 284; b.Height = opis != null ? 58 : 44; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Padding = new Thickness(18, 0, 14, 1); b.Margin = new Thickness(0, 7, 0, 0); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); sp.Children.Add(b);
+                var b = Przycisk("", 15, () => { if (zamknie) zamknij(); a(); }, mieta); b.Content = g; b.Width = 284; b.Height = opis != null ? 58 : 44; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Padding = new Thickness(18, 0, 14, 1); b.Margin = new Thickness(0, 7, 0, 0); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); sp.Children.Add(b);
             }
-            W1("M4,12 H19 M13,6 L19,12 L13,18", Tr("Przejdź do niego"), null, false, () => IdzDo(h)); foreach (var x in Wysylki(h)) W1(ZnakWyslij, x.nazwa, x.opis, true, x.a);
-            return new Border { Child = sp, Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(30), Padding = new Thickness(15, 12, 15, 15), Margin = new Thickness(8) };
+            W1("M4,12 H19 M13,6 L19,12 L13,18", Tr("Przejdź do niego"), null, false, () => IdzDo(h)); foreach (var x in Wysylki(h)) W1(ZnakWyslij, x.nazwa, x.opis, true, () => Zapytaj(x.nazwa, x.opis, x.a), false);
+            // to samo okienko pyta, zanim cokolwiek się przeniesie
+            void Zapytaj(string co, string opis, Action a) { sp.Children.RemoveRange(1, sp.Children.Count - 1); var t = Kolo.T(co + "?", 15.5, FontWeights.Bold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(t); W1(ZnakWyslij, Tr("Tak, wyślij"), opis, true, a); W1("M6,6 L18,18 M18,6 L6,18", Tr("Zostaw tutaj"), null, false, () => { }); }
+            return r1;
         }
         internal const string ZnakWyslij = "M3,6 H11 V18 H3 Z M14,12 H21 M18,9 L21,12 L18,15";
-        PodgladListwy przyOtwartych; void PanelPrzyOknie(Kolo k) => (przyOtwartych ?? (przyOtwartych = new PodgladListwy(this))).Podlacz(k, k.H, null);
+        PodgladListwy przyOtwartych; void PanelPrzyOknie(Kolo k, IntPtr h, bool zLewej = false) => (przyOtwartych ?? (przyOtwartych = new PodgladListwy(this))).Podlacz(k, h, null, zLewej);
 
         // ---------- dwie kule w „Otwartych programach” ----------
         bool DwieKule => w.T == Typ.Otwarte && Pulpit.Ile == 2 && !ObaTeraz && pole.ActualWidth >= 1000 && pole.ActualWidth > pole.ActualHeight * 1.35;

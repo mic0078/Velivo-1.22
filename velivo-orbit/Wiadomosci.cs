@@ -31,9 +31,9 @@ namespace VelivoOrbit
         IntPtr czytaneH; int czytaneN; void PrzeczytaneWProgramie()
         {
             if (sygnaly.Count == 0 && !Skrzynka.Any(p => p.Nowe && p.R != null)) return; var h = Win.NaWierzchu(); if (h == IntPtr.Zero || h == czytaneH && ++czytaneN % 8 != 0) return; if (h != czytaneH) { czytaneH = h; SprawdzDziala(); }   // spis okien odświeża się sam tylko na kręgach
-            var p1 = Win.Program(h); var r = Wszystko.FirstOrDefault(x => Komunikator(x) && (sygnaly.ContainsKey(KluczK(x)) || Skrzynka.Any(p => p.Nowe && p.R != null && KluczK(p.R) == KluczK(x))) && (OknaRzeczy(x)?.Contains(h) == true || p1 != "" && Win.Plik(x.Cel).Equals(Win.Plik(p1), StringComparison.OrdinalIgnoreCase))); if (r != null) PrzeczytaneW(r);
+            var p1 = Win.Program(h); var r = Wszystko.FirstOrDefault(x => DoLiczenia(x) && (sygnaly.ContainsKey(KluczK(x)) || Skrzynka.Any(p => p.Nowe && p.R != null && KluczK(p.R) == KluczK(x))) && (OknaRzeczy(x)?.Contains(h) == true || p1 != "" && Win.Plik(x.Cel).Equals(Win.Plik(p1), StringComparison.OrdinalIgnoreCase))); if (r != null) PrzeczytaneW(r);
         }
-        void PrzeczytaneW(Rzecz r) { if (!Komunikator(r)) return; bool bylo = sygnaly.Remove(KluczK(r)); foreach (var q in Skrzynka) if (q.Nowe && q.R != null && KluczK(q.R) == KluczK(r)) { q.Nowe = false; bylo = true; } if (bylo) SkrzynkaZmieniona(); }
+        void PrzeczytaneW(Rzecz r) { if (!DoLiczenia(r)) return; bool bylo = sygnaly.Remove(KluczK(r)); foreach (var q in Skrzynka) if (q.Nowe && q.R != null && KluczK(q.R) == KluczK(r)) { q.Nowe = false; bylo = true; } if (bylo) SkrzynkaZmieniona(); }
         // ile nowych; -1 = coś jest, ale program nie mówi ile
         int NoweW(Rzecz r) { int n = Skrzynka.Count(p => p.Nowe && p.Klucz != "miga" && p.R != null && KluczK(p.R) == KluczK(r)); sygnaly.TryGetValue(KluczK(r), out var s); n = Math.Max(n, s.ile); return n == 0 && s.miga ? -1 : n; }
         int NoweNa(string planeta)
@@ -44,7 +44,7 @@ namespace VelivoOrbit
         // bez rysowania całych kręgów: znak dochodzi do kul, które już są na ekranie
         internal void OznaczWiadomosci()
         {
-            foreach (var k in pole.Children.OfType<Kolo>()) OznaczKule(k);
+            foreach (var k in pole.Children.OfType<Kolo>()) OznaczKule(k); RysujKsiezyce();
         }
         // wołane też dla każdej kuli przy rysowaniu, w każdym układzie: inaczej znak czekałby na następną wiadomość (właściciel 2026-12-28: „strasznie długo trwało”)
         void OznaczKule(Kolo k)

@@ -71,13 +71,17 @@ namespace VelivoOrbit
         internal List<(IntPtr h, string prog)> OtwarteTutaj() { var l = Win.Dzialajace().SelectMany(x => x.Value.Select(h => (h, prog: x.Key))).ToList(); var nowe = Pulpit.Uaktualnij(l.Select(x => x.h)); if (nowe.Count > 0 && oczekiwane.Count > 0) NaSwojPulpit(l.Where(x => nowe.Contains(x.h)).ToList()); Zanotuj(l, DateTime.Now); schowane.RemoveWhere(h => !Win.Zwiniete(h)); return l.Where(x => (Pulpit.Tutaj(x.h) || Strona(x.h) >= 0) && !schowane.Contains(x.h) && EkranOkna(x.h) == null).ToList(); }
 
         // „Otwarte: 3” na listwie; przy kilku pulpitach nazwa tego, na którym jesteś
-        internal string NapisOtwarte(int ile) => (ObaTeraz ? Tr("Oba") : Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
+        internal string NapisOtwarte(int ile, int strona = -1) => (strona >= 0 ? Pulpit.Nazwa(PulpitStrony(strona)) : Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
+        // przy dwóch pulpitach obok siebie: tylko programy jednej połowy
+        internal List<(IntPtr h, string prog)> OtwarteStrony(int s) { var l = OtwarteTutaj(); return s < 0 ? l : l.Where(x => Strona(x.h) == s).ToList(); }
+        internal int StronaKosmosu => !ObaTeraz || polowa < 0 ? -1 : rysujeDrugi ? 1 - polowa : polowa;
+        internal void KosmosStrony(int s) { if (s >= 0 && ObaTeraz) { Pulpit.Przejdz(PulpitStrony(s)); polowaChciana = s; } DoKregow(); }
         internal void Otwarte() { Ukladaj(false); if (w.T == Typ.Otwarte) { Rysuj(null, true); return; } Wejdz(new Widok { T = Typ.Otwarte, Tytul = Tr("Otwarte programy") }, null); }
 
         // ---------- podgląd ----------
         readonly Dictionary<IntPtr, ImageSource> obrazy = new Dictionary<IntPtr, ImageSource>(); DispatcherTimer podglad; bool lapie; string widac = "";
         static string Spis(IEnumerable<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h.ToString()).OrderBy(x => x));
-        List<Punkt> PunktyOtwarte() { var l = OtwarteTutaj(); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
+        List<Punkt> PunktyOtwarte() { var l = OtwarteStrony(StronaKosmosu); widac = Spis(l); return l.Select(x => new Punkt { H = x.h, T = Win.Tytul(x.h), Prog = x.prog, A = p => IdzDo(x.h) }).ToList(); }
         internal void IdzDo(IntPtr h) { Dzwiek.Graj("program"); if (EkranOkna(h) == null) Pulpit.Przejdz(Pulpit.Gdzie(h)); PokazProgram(h); }
         // najpierw miejsce i nasza ramka, potem okno na wierzch: w odwrotnej kolejności przez chwilę widać było pasek tytułu Windows (nagranie właściciela 2026-12-27)
         internal void PokazProgram(IntPtr h) { var p = PrzO(h); bool nasz = p?.Zwykle(h) == false, od = nasz && Win.Widoczne(h); if (od) p.Pokaz(h); Win.Pokaz(h); if (nasz && !od) p.Pokaz(h); }
@@ -100,7 +104,7 @@ namespace VelivoOrbit
         {
             if (podglad == null) { podglad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; podglad.Tick += Dziennik.Pewnie(Podgladaj); }
             if (w.T != Typ.Otwarte || !IsActive) { podglad.Stop(); obrazy.Clear(); return; } podglad.Start(); if (ciagniete != null || nakladka.Visibility == Visibility.Visible) return;
-            if (Spis(OtwarteTutaj()) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && !naZywo.Contains(k.H)).Select(k => k.H).ToList();
+            if (Spis(OtwarteStrony(StronaKosmosu)) != widac) { Rysuj(null, false); return; } if (lapie) return; lapie = true; var l = pole.Children.OfType<Kolo>().Where(k => k.H != IntPtr.Zero && !naZywo.Contains(k.H)).Select(k => k.H).ToList();
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try { foreach (var h in l) { var p = Podglad.Zlap(h); if (p != null) Dispatcher.BeginInvoke(new Action(() => { if (w.T != Typ.Otwarte) return; var o = obrazy[h] = Podglad.Obraz(p); foreach (var k in pole.Children.OfType<Kolo>().Where(k => k.H == h)) Naloz(k, o); })); } }
@@ -166,15 +170,15 @@ namespace VelivoOrbit
         List<IntPtr> OknaStrony(int s) { var l = new HashSet<IntPtr>(OtwarteTutaj().Where(x => Strona(x.h) == s).Select(x => x.h)); return Win.Otwarte().Where(l.Contains).ToList(); }
         internal void ObaPulpity()
         {
-            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; przestrzen.DoPary = (h, d) => Pulpit.Przenies(h, Pulpit.Gdzie(d)); Dzwiek.Graj("odlozenie");
-            var bylo = przestrzen.Biezacy; przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
+            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; Dzwiek.Graj("odlozenie");
+            var bylo = przestrzen.Biezacy; przestrzen.NieCzekajNaDrugi(); przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
             PokazProgram(l.Contains(bylo) ? bylo : l[0]); Pulpit.Przejdz(a); PoZmianiePulpitu(); listwa?.Opraw();
         }
         // ---------- Kosmos na jednym z dwóch pulpitów ----------
         // Orbit mieści się wtedy w swojej połowie, a w miejscu okien drugiego pulpitu jego okno ma otwory: żadna zmiana kolejności okien ich nie zasłoni.
         // Dwa puste pulpity to dwa Kosmosy: każdy pamięta, gdzie w nim byliśmy, a pracuje tylko ten, na którym się jest - drugi stoi jako obraz i budzi się kliknięciem, więc nic nie liczy się podwójnie
         int polowa = -1; [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h); readonly Dictionary<int, (Widok w, Widok[] droga)> miejscaPulpitow = new Dictionary<int, (Widok, Widok[])>(); int pulpitPolowy; ImageSource drugiObraz;
-        internal void KosmosTutaj(IntPtr h) { int s = Strona(h); if (s >= 0) { Pulpit.Przejdz(PulpitStrony(s)); polowaChciana = s; } DoKregow(); }
+        internal void KosmosTutaj(IntPtr h) => KosmosStrony(Strona(h));
         // Przy dwóch pulpitach nie ma jednego dużego Kosmosu: każda droga do niego (przycisk, klawisz Windows, zwinięcie i zamknięcie programu) prowadzi na jedną połowę, a druga zostaje, jak była (właściciel 2026-12-29: „gubią się nawzajem”).
         // Gdzie: tam, gdzie kliknięto, przy zwiniętym i zamkniętym programie na jego połowie, a poza tym tam, gdzie Kosmos już widać, albo na tej, na której się pracuje
         int polowaChciana = -1;
@@ -195,8 +199,9 @@ namespace VelivoOrbit
         }
         void UlozPolowe()
         {
-            int s = przestrzen?.KosmosTu ?? -1; if (s < 0 && polowa < 0) return; bool dwa = s >= 0 && przestrzen.DwaKosmosy; if (s >= 0 && !dwa && przestrzen.Teraz == IntPtr.Zero) Pulpit.Przejdz(PulpitStrony(s));
-            otwory = s < 0 || dwa ? new List<Przestrzen.Prostokat>() : przestrzen.WidoczneStrony(1 - s).Select(przestrzen.Pole).ToList();
+            int s = przestrzen?.KosmosTu ?? -1; bool dwa = s >= 0 && przestrzen.DwaKosmosy; if (s >= 0 && !dwa && przestrzen.Teraz == IntPtr.Zero) Pulpit.Przejdz(PulpitStrony(s));
+            // otwór zostaje także wtedy, gdy widać dwa programy (dwa pulpity albo „Obok”): okno drugiego pulpitu nie znika nawet na chwilę, zanim Windows wyniesie je nad Kosmos (właściciel 2026-12-29: czarny błysk)
+            otwory = przestrzen == null || dwa ? new List<Przestrzen.Prostokat>() : (s >= 0 ? przestrzen.WidoczneStrony(1 - s) : przestrzen.Widoczne.Count() > 1 ? przestrzen.Widoczne : new IntPtr[0]).Select(przestrzen.Pole).ToList(); if (s < 0 && polowa < 0) { UstawObszar(); return; }
             if (s != polowa || s >= 0 && PulpitStrony(s) != pulpitPolowy)
             {
                 var g = (FrameworkElement)Content; if (polowa >= 0) { miejscaPulpitow[pulpitPolowy] = (w, droga.Reverse().ToArray()); drugiObraz = dwa ? ObrazPolowy() : null; } else drugiObraz = null;

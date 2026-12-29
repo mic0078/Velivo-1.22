@@ -1144,7 +1144,6 @@ namespace Velivo
             { "Ustawione pod ten komputer. Zmienisz to w Ustawieniach, w Ruch i animacje", "Set for this computer. Change it in Settings, Motion and animations" },
             { "Czarne", "Black" },
             { "Czarne tło ma ciemny wygląd, żeby napisy było dobrze widać", "The black background uses the dark look so the text is easy to read" },
-            { "Oba", "Both" },
             { "Oba naraz", "Both at once" },
             { "Dwa pulpity obok siebie", "Two desktops side by side" },
             { "tutaj pracujesz", "you work here" },

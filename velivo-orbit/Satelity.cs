@@ -20,7 +20,7 @@ namespace VelivoOrbit
         // Windows nie daje obrazu okna, które jest już zwinięte, więc pamiętamy ostatni sprzed zwinięcia; zamknięte programy znikają z pamięci
         readonly Dictionary<IntPtr, ImageSource> pamiecOkien = new Dictionary<IntPtr, ImageSource>(); bool lapieOkna; DispatcherTimer zdjeciaOkien;
 
-        internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteTutaj(); UaktualnijZywe(); return l.Where(x => !WRogu(x.h) && (naZywo.Contains(x.h) || Win.Zwiniete(x.h))).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
+        internal List<(IntPtr h, string prog)> Zwiniete() { var l = OtwarteStrony(StronaKosmosu); UaktualnijZywe(); return l.Where(x => !WRogu(x.h) && (naZywo.Contains(x.h) || Win.Zwiniete(x.h))).OrderBy(x => naZywo.Contains(x.h) ? 0 : 1).ToList(); }   // filmy pierwsze: dostają najlepsze, większe miejsca
         string SpisZ(List<(IntPtr h, string prog)> l) => string.Join("|", l.Select(x => x.h + (naZywo.Contains(x.h) ? "*" : "")));
 
         // program, który krąży teraz na orbicie, nie powtarza się na dolnym pasku (właściciel 2026-12-23). Na planetach i pod programem orbity nie widać, więc tam pasek go pokazuje; ulubione na pasku zostają zawsze

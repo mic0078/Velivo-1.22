@@ -23,8 +23,10 @@ namespace VelivoOrbit
         static Rect WRogu(int n, double s, double ks, double W, double H, double bok) { double h = WysokoscM(s, ks); return new Rect(n >= PrawyDolny ? W - s - 8 - bok : 8 + bok, n == LewyGorny || n == PrawyGorny ? 6 : H - h - 8, s, h); }
         Rect ObszarKosmosu() => new Rect(8 + BokKosmosu, 6, Math.Max(0, pole.ActualWidth - 16 - 2 * BokKosmosu), Math.Max(0, pole.ActualHeight - 14));
         internal Dictionary<int, (Rect r, MaleOkno m)> InneOkna(int nr) => oknaRogow.Where(x => x.Key != nr).ToDictionary(x => x.Key, x => (x.Value.Gdzie, x.Value.M));
-        MiejsceOkna Moje(int nr) => U.MaleMiejsca.TryGetValue(nr.ToString(), out var m) && m != null && m.Wlasne ? m : null;
-        Rect GdzieWRogu(int nr, double ks) { var d = MiejsceWRogu(nr, ks); if (Moje(nr) == null) return d; return Ulozone(nr, d.IsEmpty ? WRogu(nr, 190, ks, pole.ActualWidth, pole.ActualHeight, BokKosmosu) : d, ObszarKosmosu(), ks); }
+        // połowa ekranu ma osobne własne miejsca: to z całego ekranu wypadało na środku kuli (właściciel 2026-12-29)
+        string MiejsceKl(int nr) => nr + (polowa >= 0 ? "p" : "");
+        MiejsceOkna Moje(int nr) => U.MaleMiejsca.TryGetValue(MiejsceKl(nr), out var m) && m != null && m.Wlasne ? m : null;
+        Rect GdzieWRogu(int nr, double ks) { var d = MiejsceWRogu(nr, ks); if (polowa >= 0 && d.IsEmpty) d = WRogu(nr, NajmniejM, ks, pole.ActualWidth, pole.ActualHeight, BokKosmosu); if (Moje(nr) == null) return d; return Ulozone(nr, d.IsEmpty ? WRogu(nr, 190, ks, pole.ActualWidth, pole.ActualHeight, BokKosmosu) : d, ObszarKosmosu(), ks); }
         // największa szerokość, przy której całe okno mieści się w obszarze
         static double NajwiecejM(Rect ob, double ks) => Math.Max(NajmniejM, Math.Min(ob.Width * 0.6, (ob.Height - PasekM - BrzegM) * ks + 2 * BrzegM));
         internal Rect Ulozone(int nr, Rect d, Rect ob, double ks)
@@ -37,7 +39,7 @@ namespace VelivoOrbit
         // bez przeciągania: każde kliknięcie większe, po największym znowu zwykłe
         void InnaWielkosc(int nr)
         {
-            if (!rogi.TryGetValue(nr, out var h)) return; var k = nr.ToString(); var byl = Moje(nr); double z = szerRogow > 0 ? szerRogow : 190, w = byl?.W > 0 ? byl.W : z, max = NajwiecejM(ObszarKosmosu(), Miniatura.Ksztalt(h)); var kroki = new[] { z * 1.4, z * 1.9 }.Select(x => Math.Min(max, x)).ToList();
+            if (!rogi.TryGetValue(nr, out var h)) return; var k = MiejsceKl(nr); var byl = Moje(nr); double z = szerRogow > 0 ? szerRogow : 190, w = byl?.W > 0 ? byl.W : z, max = NajwiecejM(ObszarKosmosu(), Miniatura.Ksztalt(h)); var kroki = new[] { z * 1.4, z * 1.9 }.Select(x => Math.Min(max, x)).ToList();
             double n = kroki.FirstOrDefault(x => x > w + 6); if (byl == null) U.MaleMiejsca[k] = byl = new MiejsceOkna { Wlasne = true }; byl.W = n; if (n == 0 && byl.X == null) U.MaleMiejsca.Remove(k); Zapisz(); Dzwiek.Graj("menu"); NowoRogi();
         }
 
@@ -102,9 +104,9 @@ namespace VelivoOrbit
             if (!rogi.ContainsKey(nr)) return; bool Tu(int n) { var d = NaRog(s, n, r); return Math.Abs(d.X - r.X) < 1.5 && Math.Abs(d.Y - r.Y) < 1.5; }
             var sr = new Point(r.X + r.Width / 2, r.Y + r.Height / 2); bool prawo = sr.X > s.Obszar.X + s.Obszar.Width / 2, dol = sr.Y > s.Obszar.Y + s.Obszar.Height / 2; int na = prawo ? dol ? PrawyDolny : PrawyGorny : dol ? LewyDolny : LewyGorny; if (na != nr && (wielkosc || rogi.ContainsKey(na))) na = nr;
             var byl = Moje(nr); double w = wielkosc ? Math.Abs(r.Width - s.Domyslne(nr).Width) < 1 ? 0 : r.Width : byl?.W ?? 0; bool wRogu = Tu(na);
-            if (na != nr) U.MaleMiejsca.Remove(nr.ToString()); double lx = s.Obszar.Width - r.Width, ly = s.Obszar.Height - r.Height;
-            if (wRogu && w == 0) { if (na == nr && U.MaleMiejsca.TryGetValue(nr.ToString(), out var m)) m.Wlasne = false; else U.MaleMiejsca.Remove(na.ToString()); }
-            else U.MaleMiejsca[na.ToString()] = new MiejsceOkna { Wlasne = true, W = w, X = wRogu ? (double?)null : lx > 0 ? (r.X - s.Obszar.X) / lx : 0, Y = wRogu ? (double?)null : ly > 0 ? (r.Y - s.Obszar.Y) / ly : 0 };
+            if (na != nr) U.MaleMiejsca.Remove(MiejsceKl(nr)); double lx = s.Obszar.Width - r.Width, ly = s.Obszar.Height - r.Height;
+            if (wRogu && w == 0) { if (na == nr && U.MaleMiejsca.TryGetValue(MiejsceKl(nr), out var m)) m.Wlasne = false; else U.MaleMiejsca.Remove(MiejsceKl(na)); }
+            else U.MaleMiejsca[MiejsceKl(na)] = new MiejsceOkna { Wlasne = true, W = w, X = wRogu ? (double?)null : lx > 0 ? (r.X - s.Obszar.X) / lx : 0, Y = wRogu ? (double?)null : ly > 0 ? (r.Y - s.Obszar.Y) / ly : 0 };
             Zapisz(); PrzestawRog(nr, na);
         }
     }

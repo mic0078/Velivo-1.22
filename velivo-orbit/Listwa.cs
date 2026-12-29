@@ -27,8 +27,11 @@ namespace VelivoOrbit
         readonly DispatcherTimer zegar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }, mysz = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) }, wiad = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) }, oddaj = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) }; readonly Oprawa oprawa, pytanie, tlem; IntPtr ja; double skala = 1; int wysPx;
         internal double Skala => skala;
 
-        internal Listwa(Okno o, Przestrzen p)
+        // zPary: druga listwa, tylko ze Sterami, pod prawą połową przy dwóch pulpitach; oprawą i filmem zajmuje się główna
+        readonly bool zPary; Listwa druga;
+        internal Listwa(Okno o, Przestrzen p, bool zPary = false)
         {
+            this.zPary = zPary;
             this.o = o; this.p = p; oprawa = new Oprawa(o, 28); pytanie = new Oprawa(o, 18); tlem = new Oprawa(o, 28); tlem.Stoi = () => oprawa.Nad(tlem); Title = "Velivo Orbit – listwa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Background = Kolo.Tapeta(); FontFamily = Kolo.Czcionka; Foreground = Kolo.Napis; UseLayoutRounding = true;
             var (linia, pole) = Okno.PoleSzukania(); szukaj = pole; Content = pasek = new Pasek(o, false, linia) { NaSzukanie = WezPole };
             Popup Nad(UIElement c, UIElement przy) => new Popup { AllowsTransparency = true, StaysOpen = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Top, PlacementTarget = przy, VerticalOffset = -10, Child = new Border { CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), BorderBrush = Kolo.Linia, Background = Kolo.TloDymka, Padding = new Thickness(10), Child = c } };
@@ -38,6 +41,7 @@ namespace VelivoOrbit
             szukaj.TextChanged += (s, e) => { oddaj.Stop(); wiadomosc.IsOpen = false; var q = szukaj.Text.Trim(); if (q == "") { okienko.IsOpen = false; return; } o.ZrobWyniki(q, wyniki, false, () => { szukaj.Text = ""; oddaj.Start(); }); okienko.IsOpen = true; };
             szukaj.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; Oddaj(); } else if (e.Key == Key.Enter && wyniki.Children.Count > 0 && okienko.IsOpen) { e.Handled = true; ((Button)wyniki.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); } };
             oddaj.Tick += (s, e) => { oddaj.Stop(); if (IsActive) Oddaj(); };   // nic nie weszło na wierzch (wynik działania, nieudane otwarcie) - klawiatura wraca do programu
+            if (zPary) { zegar.Tick += Dziennik.Pewnie(() => { if (!Przestrzen.NakladkaTeraz) pasek.Odswiez(); }); p.Tyk += PodDruga; return; }
             p.Tyk += Pilnuj; mysz.Tick += Dziennik.Pewnie(Krawedz); zegar.Tick += Dziennik.Pewnie(() => { if (Przestrzen.NakladkaTeraz) return; p.Pilnuj(); if (p.FilmNaCalymEkranie) { if (!wysunieta) { Pokaz(true); return; } } else if (IsVisible) { Opraw(); Obejrzyj(); } pasek.Odswiez(); });
         }
         // o klawiaturę pytamy Windows, nie WPF: IsActive mówi „tak” także wtedy, gdy Windows jej nie oddał - pole świeciło, a litery szły do programu pod spodem (właściciel 2026-12-25)
@@ -54,9 +58,9 @@ namespace VelivoOrbit
         Popup meldunek;
         internal void Pokaz(Meldunek m) => meldunek = Okno.NadWszystko(m);
         internal void BezMeldunku() { if (meldunek == null) return; meldunek.IsOpen = false; meldunek.Child = null; meldunek = null; }
-        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() => pasek.Odswiez(); internal void Kroki() { pasek.Kroki(); oprawa.Kroki(); } internal Kolo KoloCzekajace(string prog) => pasek.KoloCzekajace(prog); internal Kolo KoloProgramu(IntPtr h) => IsVisible ? pasek.KoloProgramu(h) : null;
-        internal void Glosnosc(int v) => pasek.Glosnosc(v); internal void TykNagrania() => pasek.TykNagrania(); internal void Dzwonek() => pasek.Dzwonek(); internal void Jezyk() => pasek.Jezyk();
-        internal void Postep(double p, string co = null) => pasek.Postep(p, co);
+        internal LampkiSterow Lampki => pasek.Lampki; internal void OdswiezPasek() { pasek.Odswiez(); druga?.OdswiezPasek(); } internal void Kroki() { pasek.Kroki(); oprawa.Kroki(); druga?.Kroki(); } internal Kolo KoloCzekajace(string prog) => pasek.KoloCzekajace(prog) ?? druga?.KoloCzekajace(prog); internal Kolo KoloProgramu(IntPtr h) => (IsVisible ? pasek.KoloProgramu(h) : null) ?? druga?.KoloProgramu(h);
+        internal void Glosnosc(int v) { pasek.Glosnosc(v); druga?.Glosnosc(v); } internal void TykNagrania() { pasek.TykNagrania(); druga?.TykNagrania(); } internal void Dzwonek() { pasek.Dzwonek(); druga?.Dzwonek(); } internal void Jezyk() { pasek.Jezyk(); druga?.Jezyk(); }
+        internal void Postep(double p, string co = null) { pasek.Postep(p, co); druga?.Postep(p, co); }
 
         // narożniki programu oglądane 2, 6 i 20 s po wyjściu na wierzch - potem spokój, żeby nic nie zużywać
         IntPtr ogladany; int raz;
@@ -85,12 +89,19 @@ namespace VelivoOrbit
 
         internal void Pokaz(bool tak)
         {
-            bool film = p.FilmNaCalymEkranie; if (!film) { wysunieta = false; mysz.Stop(); }
-            if (!tak || film && !wysunieta) { bool obok = !tak && p.KosmosTu >= 0 && !p.DwaKosmosy; zegar.Stop(); if (!obok) oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); if (IsVisible) { KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); } if (tak) { przy = 0; mysz.Start(); } else { wysunieta = false; mysz.Stop(); } if (obok) Opraw(); return; }   // program na drugiej połowie zachowuje swoją ramkę
-            int px = p.Teraz == IntPtr.Zero && p.PasekWindows() is int pw && pw >= 40 * skala ? pw : Policz(); if (px != wysPx && p.Teraz == IntPtr.Zero) { wysPx = px; Height = px / skala; } else if (px != wysPx) { wysPx = px; p.Listwa(px, skala); } bool nowa = !IsVisible; var e = p.Ekran();
-            if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
-            SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); if (film) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); } else Opraw(); pasek.Szerokosc(e.W / skala);   // nad paskiem Windows także wtedy, gdy ten sam się podniósł
+            bool film = p.FilmNaCalymEkranie; tak |= p.KosmosTu >= 0 && !p.DwaKosmosy; if (!film) { wysunieta = false; mysz.Stop(); }
+            if (!tak || film && !wysunieta) { druga?.Zejdz(); zegar.Stop(); oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); if (IsVisible) { KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); } if (tak) { przy = 0; mysz.Start(); } else { wysunieta = false; mysz.Stop(); } return; }
+            bool luzem = p.Teraz == IntPtr.Zero && !p.Oba; int px = luzem && p.PasekWindows() is int pw && pw >= 40 * skala ? pw : Policz(); if (px != wysPx && luzem) { wysPx = px; Height = px / skala; } else if (px != wysPx) { wysPx = px; p.Listwa(px, skala); } int ks = p.KosmosTu; bool dwie = p.Oba && !film; Poloz(px, !dwie ? -1 : ks == 0 ? 1 : 0); if (dwie && ks < 0) { if (druga == null) druga = new Listwa(o, p, true); druga.skala = skala; druga.Poloz(px, 1); } else druga?.Zejdz(); if (film) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); } else Opraw();
         }
+        // strona: pod którą połową ma stać, -1 = pod całym ekranem; nad paskiem Windows także wtedy, gdy ten sam się podniósł
+        void Poloz(int px, int strona)
+        {
+            var e = p.Ekran(); int sr = e.L + e.W / 2; if (strona == 0) e.R = sr; else if (strona == 1) e.L = sr; pasek.Strona = strona; bool nowa = !IsVisible;
+            if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
+            SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); pasek.Szerokosc(e.W / skala); pasek.Odswiez();
+        }
+        void Zejdz() { zegar.Stop(); if (!IsVisible) return; KoniecSzukania(); wiadomosc.IsOpen = false; Hide(); }
+        void PodDruga() { if (IsVisible && !Przestrzen.NakladkaTeraz) p.PasekPodListwe(ja); }
         // film na całym ekranie: mysz przytrzymana chwilę na dolnej krawędzi wysuwa listwę, odsunięta chowa ją z powrotem
         bool wysunieta; int przy;
         void Krawedz()
@@ -111,7 +122,7 @@ namespace VelivoOrbit
             }   // duży program pod oknem też ma swoją ramkę
             if ((o.PlanetyWokol || o.Przeciaga || p.FilmPod != IntPtr.Zero) && l.Count == 1 && l[0].Wlasne) { var r = l[0].P; int b = (int)Math.Round(8 * skala); e = new Przestrzen.Prostokat { L = r.L - b, T = r.T - (int)Math.Round(46 * skala), R = r.R + b, B = r.B + b }; }   // planety zostają odsłonięte i klikalne
             oprawa.Pokaz(e, l, skala, false, o.IkonaProgramu(Win.Program(p.Teraz), i => { if (IsVisible) Opraw(); })); if (pod != IntPtr.Zero) oprawa.Nad(tlem); o.PrzypieteNadOprawa(oprawa);
-            pasek.NadOprawa(); OprawPytanie(p, pytanie, skala, oprawa, tlem);
+            pasek.NadOprawa(); druga?.pasek.NadOprawa(); OprawPytanie(p, pytanie, skala, oprawa, tlem);
         }
         internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => (p.Teraz == IntPtr.Zero && p.KosmosTu >= 0 && !p.DwaKosmosy ? p.WidoczneStrony(1 - p.KosmosTu) : p.Widoczne).Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
         internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala, params Oprawa[] programu)
@@ -120,9 +131,9 @@ namespace VelivoOrbit
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami
-        void Pilnuj() { if (Przestrzen.NakladkaTeraz) return; if (p.Biezacy != IntPtr.Zero && (p.FilmNaCalymEkranie && !wysunieta) == IsVisible) Pokaz(true); else if (IsVisible) p.PasekPodListwe(ja); }
+        void Pilnuj() { if (Przestrzen.NakladkaTeraz) return; if ((p.Biezacy != IntPtr.Zero || p.KosmosTu >= 0 && !p.DwaKosmosy) && (p.FilmNaCalymEkranie && !wysunieta) == IsVisible) Pokaz(true); else if (IsVisible) p.PasekPodListwe(ja); }
         // zamyka je tylko Orbit: polecenie zamknięcia z zewnątrz zostawiało działający program z zamkniętym oknem i przy następnej zmianie kończył się awarią (2026-12-28)
         bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
-        protected override void OnClosed(EventArgs e) { p.Tyk -= Pilnuj; foreach (var t in new[] { zegar, mysz, wiad, oddaj }) t.Stop(); okienko.IsOpen = wiadomosc.IsOpen = false; BezMeldunku(); pasek.Koniec(); oprawa.Close(); tlem.Close(); pytanie.Close(); base.OnClosed(e); }
+        protected override void OnClosed(EventArgs e) { druga?.Close(); druga = null; p.Tyk -= Pilnuj; p.Tyk -= PodDruga; foreach (var t in new[] { zegar, mysz, wiad, oddaj }) t.Stop(); okienko.IsOpen = wiadomosc.IsOpen = false; BezMeldunku(); pasek.Koniec(); oprawa.Close(); tlem.Close(); pytanie.Close(); base.OnClosed(e); }
     }
 }

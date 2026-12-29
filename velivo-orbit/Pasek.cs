@@ -199,7 +199,7 @@ namespace VelivoOrbit
             {
                 var h = x.H; var r = x.R; if (h == IntPtr.Zero)
                 {
-                    if (!czekaja.TryGetValue(r.Id, out var c)) { c = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0), R = r, Srodek = new Point(o.ActualWidth / 2, o.ActualHeight / 2) }; var ck = c; c.Sama(r.Ikona, r.Nazwa, D * 0.6); if (r.Ikona == null) o.DajIkone(r, z => ck.Obraz(z)); c.ToolTip = Listwa.Dymek(r.Nazwa); c.Click += (s, e) => o.Otworz(r, ck.Srodek); c.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(() => o.Menu(ck, ck.Srodek)); }; czekaja[r.Id] = c; }
+                    if (!czekaja.TryGetValue(r.Id, out var c)) { c = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(5, 0, 5, 0), R = r, Srodek = new Point(o.ActualWidth / 2, o.ActualHeight / 2) }; var ck = c; c.Sama(r.Ikona, r.Nazwa, D * 0.6); if (r.Ikona == null) o.DajIkone(r, z => ck.Obraz(z)); c.ToolTip = Listwa.Dymek(r.Nazwa); c.Click += (s, e) => { o.PracujTu(Strona); o.Otworz(r, ck.Srodek); }; c.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(() => o.Menu(ck, ck.Srodek)); }; czekaja[r.Id] = c; }
                     kola.Children.Add(Znacz(c, x.K)); continue;
                 }
                 var prog = x.Prog; bool swieze = !stareK.TryGetValue(h, out var k); void Klik() { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, k); }

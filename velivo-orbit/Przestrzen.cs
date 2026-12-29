@@ -243,7 +243,7 @@ namespace VelivoOrbit
             if (h != IntPtr.Zero && !IsWindowVisible(h)) { widziane = IntPtr.Zero; return; }   // schowane - gdy program pokaże je znowu, ma być zauważone jak nowe
             // to, co dzieje się na innym ekranie, nie rusza naszego: ani kliknięcie tam, ani zamknięcie tamtego programu, po którym na wierzchu zostaje sam pulpit Windows
             if (Pulpit(h)) { var n = Biezacy != IntPtr.Zero ? Biezacy : nasze; if (naInnym && IsWindowVisible(n) && !IsIconic(n)) { widziane = h; return; } } else if (naInnym = h != nasze && !MojEkran(h)) { widziane = h; potem.Stop(); NaInnym?.Invoke(h); return; }
-            var przed = widziane; widziane = h; potem.Stop(); if (przypiete.Contains(h) || przypiete.Contains(GetAncestor(h, 3))) return; GetWindowThreadProcessId(h, out var p); if (h == nasze) { if (ZostajeDruga()) return; if (oba != null && KosmosTu < 0) PolowaDlaKosmosu(Pracuje()); Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }
+            var przed = widziane; widziane = h; potem.Stop(); if (przypiete.Contains(h) || przypiete.Contains(GetAncestor(h, 3))) return; GetWindowThreadProcessId(h, out var p); if (h == nasze) { if (ZostajeDruga()) return; if (OrbitTylkoChwile()) return; Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }
             if (p == pid) return;   // nasza listwa i menu
             if (Nakladka(h)) return;   // zrzut ekranu, lupa… - nic nie ruszamy i nie zabieramy klawiatury
             { var kl = Klasa(h); if (kl == "Shell_TrayWnd" || kl == "Shell_SecondaryTrayWnd" || kl == "Windows.UI.Core.CoreWindow" || kl == "XamlExplorerHostIslandWindow" || kl == "NotifyIconOverflowWindow" || kl == "TopLevelWindowForOverflowXamlIsland") { if (!druga && kl == "Windows.UI.Core.CoreWindow") KlawiszWindows.Slad(h, przed); return; } }   // menu Start, Alt+Tab, wycinanie ekranu - tylko na chwilę nad programem
@@ -258,6 +258,14 @@ namespace VelivoOrbit
             if (!Nadaje(h)) { if (PelnyEkran(h)) { pelne = h; Teraz = IntPtr.Zero; Zmiana?.Invoke(); } else if (Duze(h)) Obok(h); else if (Oporne(h)) { Teraz = h; Zmiana?.Invoke(); } return; }
             if (PelnyEkran(h)) { pelne = h; Teraz = IntPtr.Zero; Zmiana?.Invoke(); return; }   // film w przeglądarce na cały ekran
             Pokaz(h);
+        }
+        // Windows oddaje klawiaturę nowemu programowi z opóźnieniem i przez chwilę ma ją jeszcze Orbit. Przy dwóch pulpitach wyglądało to jak kliknięcie w Kosmos: połowa zamieniała się z powrotem w Kosmos, a praca przeskakiwała na drugi pulpit (dziennik właściciela 2026-12-29)
+        int pokazaneO;
+        bool OrbitTylkoChwile()
+        {
+            if (oba == null || Teraz == IntPtr.Zero || !WOba(Teraz)) return false; if (IsIconic(Teraz)) { Pusto?.Invoke(); return true; }
+            if (KosmosTu < 0) { Win.WezKlawiature(Teraz); return true; }   // na obu połowach są programy: w Orbita nie da się kliknąć
+            if (unchecked(Environment.TickCount - pokazaneO) > 600) return false; widziane = IntPtr.Zero; return true;
         }
         // drugie okno tego samego programu leżące na jego głównym oknie (przezroczysta warstwa na filmie, menu, chwilowa zmiana ramki) nie zabiera mu oprawy (właściciel 2026-12-27: „otworzyłem menu prawym klikiem w odtwarzaczu i obramowanie nasze znikło”)
         IntPtr NalezyDo(IntPtr h)
@@ -305,7 +313,7 @@ namespace VelivoOrbit
             if (czeka != IntPtr.Zero && czeka != h) { lewe = IsWindow(czeka) ? czeka : IntPtr.Zero; prawe = lewe == IntPtr.Zero ? IntPtr.Zero : h; pion = czekaPion; czeka = IntPtr.Zero; if (lewe != IntPtr.Zero) Postaw(lewe); }
             if (oba != null)
             {
-                int s = Strona(h); if (s < 0) KoniecOba(); else { kosmosNa[s] = false; UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = new List<IntPtr> { h }; Teraz = h; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); if (KosmosTu >= 0) SetWindowPos(nasze, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
+                int s = Strona(h); if (s < 0) KoniecOba(); else { kosmosNa[s] = false; UzupelnijOba(); if (!oba[s].Contains(h)) oba[s] = new List<IntPtr> { h }; Teraz = h; pokazaneO = Environment.TickCount; tlo = film = IntPtr.Zero; if (Postaw(h)) { UstawOba(h); if (KosmosTu >= 0) SetWindowPos(nasze, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); Zmiana?.Invoke(); return; } KoniecOba(); }   // uruchomiony jako administrator nie da się ustawić, więc stoi sam
             }
             var przed = Teraz; Teraz = h; if (przed == IntPtr.Zero) film = IntPtr.Zero; else if (przed != h) { if (stare.ContainsKey(przed) && (przed == zNiego || PelnyEkranFilm(przed))) film = przed; else if (!Wlasna(przed)) film = IntPtr.Zero; } if (przed == IntPtr.Zero) tlo = IntPtr.Zero; else if (przed != h && TloDobre(przed)) tlo = przed; if (!Postaw(h)) { if (Duze(h)) Obok(h); else if (Oporne(h)) { KosmosPod(h); Zmiana?.Invoke(); } else { Teraz = IntPtr.Zero; Zmiana?.Invoke(); } return; } if (h == lewe || h == prawe) { var d = h == lewe ? prawe : lewe; if (IsWindowVisible(d)) { Postaw(d); Razem(h, new List<IntPtr> { d }); } }
             NadKregi(h); KosmosPod(h); Zmiana?.Invoke();
@@ -352,20 +360,38 @@ namespace VelivoOrbit
         void UstawOba(IntPtr naGorze) { var l = oba[0].Concat(oba[1]).Where(h => h != naGorze).ToList(); Postaw(naGorze); Razem(naGorze, l.Where(Postaw).ToList()); }
         // okna, które widać razem: drugie tuż pod tym na wierzchu. Na sam wierzch Windows wpuszcza tylko program, w którym się pracuje, więc drugi zostawał za Kosmosem i był czarny (nagrania właściciela 2026-12-29)
         void Razem(IntPtr naGorze, List<IntPtr> inne) { NadKregi(naGorze); foreach (var h in inne) SetWindowPos(h, naGorze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); PilnujObu(); }
-        // polecenia dla cudzych okien idą bez czekania, więc przez chwilę sprawdzamy, czy oba są nad Kosmosem, i ponawiamy; gdy to nie pomoże, schodzi Kosmos
-        System.Windows.Threading.DispatcherTimer razem; int razemNr;
+        // Windows podnosi cudze okno z opóźnieniem, czasem dopiero po sekundzie. Czekamy i ponawiamy; Kosmos schodzi dopiero po dwóch sekundach, bo zepchnięty za wcześnie odsłaniał przypadkowe programy i wszystko się mieszało (dziennik właściciela 2026-12-29)
+        const int ProbRazem = 20; System.Windows.Threading.DispatcherTimer razem; int razemNr; string widacTeraz = ""; internal event Action Odsloniete;
         void PilnujObu()
         {
-            if (razem == null) { razem = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) }; razem.Tick += Dziennik.Pewnie(() => { if (++razemNr > 12 || !WyniesObie()) razem.Stop(); }); } razemNr = 0; WyniesObie(); razem.Stop(); razem.Start();
+            if (razem == null) { razem = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) }; razem.Tick += Dziennik.Pewnie(() => { bool dalej = ++razemNr <= ProbRazem + 2 && WyniesObie(); var w = string.Join(",", Dzielone(Teraz) ? Widoczne.Where(Odslonieta) : new IntPtr[0]); if (w != widacTeraz) { widacTeraz = w; Odsloniete?.Invoke(); } if (dalej) return; razem.Stop(); OpiszRazem(); }); } razemNr = 0; WyniesObie(); razem.Stop(); razem.Start();
+        }
+        // true, gdy na miejscu tego okna widać je, a nie coś, co leży między nim a Kosmosem: tylko wtedy Kosmos ma tam otwór
+        internal bool Odslonieta(IntPtr h)
+        {
+            if (!IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h, out var r)) return false; var x = h; for (int i = 0; i < 300 && (x = Sasiad(x, 3)) != IntPtr.Zero; i++)
+            {
+                if (x == nasze) return true; if (!IsWindowVisible(x) || IsIconic(x) || !Nadaje(x) || !GetWindowRect(x, out var c)) continue; if (Math.Min(r.R, c.R) - Math.Max(r.L, c.L) > 40 && Math.Min(r.B, c.B) - Math.Max(r.T, c.T) > 40) return false;
+            }
+            return true;
+        }
+        // przy Kosmosie na jednej połowie program z drugiej leży tuż pod nim
+        internal void TuzPodKosmosem(IntPtr h) { if (!Odslonieta(h) && !IsIconic(h)) SetWindowPos(h, nasze, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); }
+        // do dziennika: gdzie okna, które mają stać razem, naprawdę stoją i czy nic ich nie zakrywa
+        string opisRazem = "";
+        void OpiszRazem()
+        {
+            if (koniec || Teraz == IntPtr.Zero || !Dzielone(Teraz)) return; var t = string.Join(", ", Widoczne.Select(h => { GetWindowRect(h, out var r); var p = Pole(h); return Path.GetFileName(Win.Program(h)) + " " + r.L + "," + r.T + " " + r.W + "x" + r.H + " (miejsce " + p.L + "," + p.T + " " + p.W + "x" + p.H + ")" + (Nad(nasze, h) ? " POD KOSMOSEM" : "") + (IsIconic(h) ? " zwinięte" : ""); }));
+            if (t != opisRazem) { opisRazem = t; Dziennik.Uwaga((oba == null ? "obok siebie: " : "dwa pulpity, okna: ") + t); }
         }
         // okna, które mają być widoczne, a leżą pod Kosmosem
-        IEnumerable<IntPtr> Zakryte() => koniec || Teraz == IntPtr.Zero || KosmosTu >= 0 || !Dzielone(Teraz) ? Enumerable.Empty<IntPtr>() : Widoczne.Where(x => x != Teraz && Nad(nasze, x));
-        // true: patrzeć dalej, bo polecenia dla cudzych okien idą bez czekania
+        IEnumerable<IntPtr> Zakryte() => koniec || Teraz == IntPtr.Zero || KosmosTu >= 0 || !Dzielone(Teraz) ? Enumerable.Empty<IntPtr>() : Widoczne.Where(x => Nad(nasze, x));
+        // true: patrzeć dalej
         bool WyniesObie()
         {
-            if (!Zakryte().Any() && razemNr > 5) return false;
-            foreach (var h in Zakryte().ToList()) if (razemNr < 4) SetWindowPos(h, Teraz, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); else { SetWindowPos(nasze, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); Dziennik.Uwaga("dwa okna: Kosmos zszedł pod " + Path.GetFileName(Win.Program(h))); }
-            return true;
+            var z = Zakryte().ToList(); if (z.Count == 0) return razemNr < 5;
+            if (razemNr >= ProbRazem) { if (oba == null) return true; var h = z[0] == Teraz ? z[z.Count - 1] : z[0]; SetWindowPos(nasze, h, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); Dziennik.Uwaga("dwa okna: Kosmos zszedł pod " + Path.GetFileName(Win.Program(h))); return true; }
+            NadKregi(Teraz); foreach (var h in z) if (h != Teraz) SetWindowPos(h, Teraz, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); return true;
         }
         internal IReadOnlyList<IntPtr> NaPulpicieStrony(int s) => naStronie[s]; internal IReadOnlyList<IntPtr> WidoczneStrony(int s) => oba[s]; bool Rzad(int s) => naStronie[s].Count > oba[s].Count && oba[s].Count > 0;
         // cała połowa razem z nazwą pulpitu i rzędem okien

@@ -15,7 +15,14 @@ namespace VelivoOrbit
     // Pinezka nie ma tu czego przypinać. Na wąskim ekranie zostają te, które się zmieszczą, najpierw skrzynka i głośność
     sealed partial class Okno
     {
-        const double GornyD = 36, GornyW = 44; readonly StackPanel kosmosP = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; Kolo kosGlos, kosFoto, kosNarz; Popup kosOkienko; Kolo kosPrzy; DispatcherTimer kosZ; Pokretlo kosPokretlo;
+        // na połowie ekranu dokładnie ta sama wielkość, wysokość i odstępy co w rzędzie nad programem z drugiego pulpitu (właściciel 2026-12-29: „wszystko musi być jednolite”)
+        double GornyD => polowa < 0 ? 36 : Oprawa.PrzyciskPolowy; double GornyW => GornyD + 8;
+        void GoraPolowy()
+        {
+            bool cale = polowa < 0; double d = Oprawa.PrzyciskPolowy; gora1.Margin = cale ? new Thickness(20, 14, 20, 0) : new Thickness(polowa == 0 ? 32 : 28, Oprawa.RzadPolowy - Oprawa.WysNaglowka, polowa == 0 ? 28 : 32, 0); tytulW.Margin = new Thickness(0, gora1.Margin.Top, 0, 0);
+            foreach (var b in gorne) { b.Height = cale ? 44 : d; b.Margin = new Thickness(cale ? 10 : 8, 0, 0, 0); b.Padding = cale ? new Thickness(18, 4, 18, 5) : new Thickness(13, 0, 13, 1); Napis(b).FontSize = cale ? 15 : 14; } PrzyciskiKosmosu();
+        }
+        readonly StackPanel kosmosP = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; Kolo kosGlos, kosFoto, kosNarz; Popup kosOkienko; Kolo kosPrzy; DispatcherTimer kosZ; Pokretlo kosPokretlo;
 
         void PrzyciskiKosmosu()
         {

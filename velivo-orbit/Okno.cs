@@ -316,7 +316,7 @@ namespace VelivoOrbit
                         bool nowe = Pamiec.SaStare ? ikony.WaitOne(400) : ikony.WaitOne(); if (Dispatcher.HasShutdownStarted) return; if (nowe) continue;
                         try { var sw = Pamiec.OdswiezStara(out var st, Ikony.Pobierz); if (sw != null) Dispatcher.BeginInvoke(new Action(() => DajWszedzie(st, sw)), DispatcherPriority.Background); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); } continue;
                     }
-                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Zestaw.Rzeczy(x) ?? Ikony.Zdjecie(x) ?? WygladFolderow.Ikona(x, U.Foldery) ?? Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
+                    if (x.Ikona != null) continue; ImageSource i = null; try { i = Zestaw.Rzeczy(x) ?? Ikony.ZOkna(x) ?? Ikony.Zdjecie(x) ?? WygladFolderow.Ikona(x, U.Foldery) ?? Pamiec.Ikona(x, () => Ikony.Pobierz(x)); } catch (Exception ex) { Dziennik.Blad(ex, "ikona"); }
                     Dispatcher.BeginInvoke(new Action(() => DajWszedzie(x, i)), DispatcherPriority.Background); if (Zestaw.Realne && i != null) SprawdzDysk(x);
                 }
             }) { IsBackground = true, Name = "Velivo-ikony", Priority = ThreadPriority.BelowNormal }; watekIkon.SetApartmentState(ApartmentState.STA); watekIkon.Start();
@@ -653,7 +653,7 @@ namespace VelivoOrbit
             if (r.Id == "sys:kosz") { OtworzKosz(p); return; }
             if (r.Folder) { Wejdz(new Widok { T = Typ.Folder, Tytul = r.Nazwa.Split('\n')[0], Sciezka = r.Cel != "" ? r.Cel : r.Otworz, Wybor = w.Wybor, Kazdy = w.Kazdy, Cel = w.Cel, Nowy = w.Nowy, Muzyka = w.Muzyka, Zdjecia = w.Zdjecia, Filmy = w.Filmy, Nagrania = w.Nagrania, Tak = w.Tak }, p); return; }
             if (w.Wybor != null && w.Kazdy || w.Wybor != null && !r.Folder && ToDzwiek(w, r)) { w.Wybor(r); return; }
-            ZapamietajCel(); var h = r.Program ? OknoDo(r) : IntPtr.Zero; if (h != IntPtr.Zero) { NaCel(h); if (pole.Children.OfType<Kolo>().FirstOrDefault(k => k.H == h && k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true) is Kolo sat) { ZOrbity(sat, h); return; } Dzwiek.Graj("program"); void Pokaz() { PokazProgram(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)), null, OknoTunelu(h))) Pokaz(); return; }   // już działa - przejście do niego; krążący na orbicie wraca stamtąd
+            ZapamietajCel(r); var h = r.Program ? OknoDo(r) : IntPtr.Zero; if (h != IntPtr.Zero) { NaCel(h); if (pole.Children.OfType<Kolo>().FirstOrDefault(k => k.H == h && k.Klucz?.StartsWith(ZnakZ, StringComparison.Ordinal) == true) is Kolo sat) { ZOrbity(sat, h); return; } Dzwiek.Graj("program"); void Pokaz() { PokazProgram(h); Tunel.Otworz(); } if (!Skok(false, r.Ikona, p, () => Dispatcher.BeginInvoke(new Action(Pokaz)), null, OknoTunelu(h))) Pokaz(); return; }   // już działa - przejście do niego; krążący na orbicie wraca stamtąd
             if (U.Skok == Tunel.DoOkna) SkokDoOkna(r.Ikona, p, r.Nazwa, Gramy(r), OknoTunelu(r)); else Skok(r.Program, r.Ikona, p, null, null, OknoTunelu(r)); if (r.Program) { Otwieram(r); PamietajOkno(r); } Puszczaj(r.Otworz, r.Nazwa, false, null, r.Program ? r : null);
         }
         void Otwieram(Rzecz r) { PrzeczytaneW(r); otwierane.RemoveAll(x => x.r.Id == r.Id); if (otwierane.Count > 20) otwierane.RemoveAt(0); otwierane.Add((r, new HashSet<IntPtr>(OknaRzeczy(r) ?? new List<IntPtr>()))); }
@@ -883,7 +883,7 @@ namespace VelivoOrbit
         }
         // schowek bywa chwilę zajęty przez inny program - kilka prób bez zatrzymywania okna
         void Skopiuj(string t, int proba = 0) { try { Clipboard.SetDataObject(t, true); Powiedz(Tr("Skopiowane: ") + t); } catch (System.Runtime.InteropServices.ExternalException ex) { if (proba > 8) { Dziennik.Blad(ex, "schowek"); Powiedz(Tr("Nie udało się skopiować. Spróbuj jeszcze raz.")); return; } var z = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) }; z.Tick += (s, e) => { z.Stop(); Skopiuj(t, proba + 1); }; z.Start(); } }
-        internal void Powiedz(string t) { powiedziane = t; powiedzianeO = Environment.TickCount; listwa?.Powiedz(t); dymekT.Text = t; dymek.Visibility = Visibility.Visible; dymekZ.Stop(); dymekZ.Start(); }
+        internal void Powiedz(string t) { powiedziane = t; powiedzianeO = Environment.TickCount; bool wKosmosie = polowa >= 0 && przestrzen?.Pracuje() == polowa; if (!wKosmosie) { listwa?.Powiedz(t); if (polowa >= 0) return; } dymekT.Text = t; dymek.Visibility = Visibility.Visible; dymekZ.Stop(); dymekZ.Start(); }
 
         // ---------- szukanie: niepasujące przygasa ----------
         void Przygas() { var q = szukaj.Text.Trim(); foreach (var k in pole.Children.OfType<Kolo>()) k.Przygas(q != "" && !(k.R != null ? Ma(k.R.Nazwa, q) : ToPulpit(k.Miejsce) ? true : k.Miejsce != null ? Ma(U.Nazwa(k.Miejsce), q) || Wszystko.Any(r => (k.Miejsce == "skroty" ? U.WSkrotach(r) : U.Lezy(r, k.Miejsce)) && Ma(r.Nazwa, q)) : true)); }

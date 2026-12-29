@@ -58,6 +58,8 @@ namespace VelivoOrbit
         // okna, które program mógł właśnie otworzyć - także te bez miejsca na pasku zadań (mają niewidocznego właściciela)
         internal static List<IntPtr> Otwarte() { var l = new List<IntPtr>(); EnumWindows((h, p) => { int ex = GetWindowLong(h, -20); var w = GetWindow(h, 4); if (GetWindowTextLength(h) > 0 && (ex & 0x08000008) == 0 && (w == IntPtr.Zero || !IsWindowVisible(w)) && Widac(h, ex)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         // okna pomocnicze: celowo nie zabierają klawiatury (klawiatura ekranowa) i nie są „zawsze na wierzchu”
+        // widoczne okna z nazwą albo paskiem tytułu, także te bez miejsca na pasku Windows; od wierzchu
+        internal static List<IntPtr> Widoczne() { var l = new List<IntPtr>(); EnumWindows((h, p) => { if (IsWindowVisible(h) && !IsIconic(h) && ((GetWindowLong(h, -16) & 0xC00000) == 0xC00000 || GetWindowTextLength(h) > 0)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         internal static List<IntPtr> Pomocnicze() { var l = new List<IntPtr>(); EnumWindows((h, p) => { int ex = GetWindowLong(h, -20); if ((ex & 0x08000008) == 0x08000000 && GetWindowTextLength(h) > 0 && Widac(h, ex)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         // plik programu, do którego należy okno; "" = Windows nie pozwala sprawdzić
         internal static string Program(IntPtr h)

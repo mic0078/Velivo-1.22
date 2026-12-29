@@ -74,7 +74,9 @@ namespace VelivoOrbit
         internal string NapisOtwarte(int ile, int strona = -1) => (strona >= 0 ? Pulpit.Nazwa(PulpitStrony(strona)) : Pulpit.Ile > 1 ? Pulpit.Nazwa(Pulpit.Teraz) : Tr("Otwarte")) + ": " + ile;
         // Program otwiera się na tym pulpicie, na którym się go kliknęło, także gdy działa już na drugim (przechodzi stamtąd) i gdy przed pokazaniem okna Windows na chwilę wróci do programu z drugiej połowy: wszystko trafiało na lewą (dziennik właściciela 2026-12-29)
         int celPulpit = -1, celOd; bool CelTrwa => ObaTeraz && celPulpit >= 0 && celPulpit < Pulpit.Ile && unchecked(Environment.TickCount - celOd) < 40000;
-        void ZapamietajCel() { celPulpit = ObaTeraz ? Pulpit.Teraz : -1; celOd = Environment.TickCount; }
+        Rzecz celRzecz; void ZapamietajCel(Rzecz r) { celPulpit = ObaTeraz ? Pulpit.Teraz : -1; celOd = Environment.TickCount; celRzecz = r; }
+        // połowa, na której właśnie otwiera się ten program: jego pierwsze okienko (powitanie, pytanie) staje od razu na niej
+        int StronaOtwieranego(IntPtr h) => CelTrwa && celRzecz != null && ToSamo(celRzecz, Win.Program(h)) ? celPulpit == obaL ? 0 : celPulpit == obaP ? 1 : -1 : -1;
         void NaCel(IntPtr h) { if (CelTrwa && Pulpit.Gdzie(h) != celPulpit) Pulpit.Przenies(h, celPulpit); }
         internal void PracujTu(int strona) { if (strona >= 0 && ObaTeraz) Pulpit.Przejdz(PulpitStrony(strona)); }
         // przy dwóch pulpitach obok siebie: tylko programy jednej połowy
@@ -142,7 +144,7 @@ namespace VelivoOrbit
         internal void KtoryZamknac() => Krag(Srodek(), Tr("Który pulpit zamknąć?"), Enumerable.Range(0, Pulpit.Ile).Select(i => (Pulpit.Nazwa(i), (Action)(() => ZamknijPulpit(i)))).ToList());
         void ZamknijPulpit(int i) => Pytanie(Tr("Zamknąć: ") + Pulpit.Nazwa(i) + "?\n\n" + Tr("To nie okno, tylko osobny pulpit. Otwarte programy przejdą na: ") + Pulpit.Nazwa(i == 0 ? 1 : i - 1) + "\n\n" + Tr("Nic nie zginie"), Tr("Zamknij pulpit"), () =>
         {
-            przestrzen?.KoniecOba(); miejscaPulpitow.Clear(); Pulpit.Usun(i); Zapisz(); Dzwiek.Graj("odlozenie"); if (w.T == Typ.Otwarte) Rysuj(null, false); else ZostanTutaj(); PoZmianiePulpitu();
+            przestrzen?.KoniecOba(); miejscaPulpitow.Clear(); foreach (var x in drogi.Keys.Where(x => x >= 0).ToList()) drogi.Remove(x); Pulpit.Usun(i); Zapisz(); Dzwiek.Graj("odlozenie"); if (w.T == Typ.Otwarte) Rysuj(null, false); else ZostanTutaj(); PoZmianiePulpitu();
         }, false, 560, 0.036);
         // małe koła przy programie pod myszą: zamknij i na inny pulpit - to samo, co w menu prawego przycisku
         readonly List<Kolo> przyOknie = new List<Kolo>();
@@ -164,7 +166,9 @@ namespace VelivoOrbit
         internal void OknoNaPulpit(IntPtr h, int i) { Pulpit.Przenies(h, i); Dzwiek.Graj("odlozenie"); if (Strona(h) >= 0) { Pulpit.Przejdz(i); przestrzen.Pokaz(h); } else ZostanTutaj(); PoZmianiePulpitu(); Zrobione(Win.Tytul(h), Tr(" jest teraz tutaj: ") + Pulpit.Nazwa(i)); }
         internal void PrzejdzNaPulpit(int i)
         {
-            if (i == Pulpit.Teraz && !ObaTeraz) return; przestrzen?.KoniecOba(); Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); if (w.T != Typ.Otwarte || przestrzen?.Biezacy != IntPtr.Zero) ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Pulpit.Nazwa(i) + (OtwarteTutaj().Count == 0 ? ": " + Tr("Nic tu nie jest otwarte") : ""));
+            if (i == Pulpit.Teraz && !ObaTeraz) return; int s = !ObaTeraz ? -1 : i == obaL ? 0 : i == obaP ? 1 : -1; bool kosmos = s >= 0 && przestrzen.KosmosNa(s); if (kosmos && polowa != s) { Pulpit.Przejdz(i); UstawPolowe(); }
+            // z dwóch pulpitów na jeden: Kosmos zostaje w tym miejscu, w którym był na swojej połowie (nagranie właściciela 2026-12-29: z „Gier” wracał na początek)
+            przestrzen?.KoniecOba(); Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); if (kosmos) DoKregowBezTunelu(); else if (w.T != Typ.Otwarte || przestrzen?.Biezacy != IntPtr.Zero) ZostanTutaj(); PoZmianiePulpitu(); Powiedz(Pulpit.Nazwa(i) + (OtwarteTutaj().Count == 0 ? ": " + Tr("Nic tu nie jest otwarte") : ""));
         }
         // ---------- dwa pulpity naraz: „Oba naraz” (makieta zatwierdzona 2026-12-28) ----------
         internal const string ZnakOba = "M2.5,6 H11 V17 H2.5 Z M13,6 H21.5 V17 H13 Z M5,20 H9 M15,20 H19"; int obaL, obaP = 1;
@@ -175,8 +179,8 @@ namespace VelivoOrbit
         List<IntPtr> OknaStrony(int s) { var l = new HashSet<IntPtr>(OtwarteTutaj().Where(x => Strona(x.h) == s).Select(x => x.h)); return Win.Otwarte().Where(l.Contains).ToList(); }
         internal void ObaPulpity()
         {
-            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; Dzwiek.Graj("odlozenie");
-            var bylo = przestrzen.Biezacy; przestrzen.NieCzekajNaDrugi(); przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
+            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; przestrzen.StronaOtwieranego = StronaOtwieranego; Dzwiek.Graj("odlozenie");
+            var bylo = przestrzen.Biezacy; przestrzen.NieCzekajNaDrugi(); przestrzen.DwaPulpity(); DrogaTu(0); DrogaTu(1); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
             PokazProgram(l.Contains(bylo) ? bylo : l[0]); Pulpit.Przejdz(a); PoZmianiePulpitu(); listwa?.Opraw();
         }
         // ---------- Kosmos na jednym z dwóch pulpitów ----------
@@ -207,11 +211,12 @@ namespace VelivoOrbit
             int s = przestrzen?.KosmosTu ?? -1; bool dwa = s >= 0 && przestrzen.DwaKosmosy; if (s >= 0 && !dwa && przestrzen.Teraz == IntPtr.Zero) Pulpit.Przejdz(PulpitStrony(s));
             // otwór zostaje także wtedy, gdy widać dwa programy (dwa pulpity albo „Obok”): okno drugiego pulpitu nie znika nawet na chwilę, zanim Windows wyniesie je nad Kosmos (właściciel 2026-12-29: czarny błysk)
             if (s >= 0 && !dwa) foreach (var h in przestrzen.WidoczneStrony(1 - s)) przestrzen.TuzPodKosmosem(h);
-            otwory = przestrzen == null || dwa ? new List<Przestrzen.Prostokat>() : (s >= 0 ? przestrzen.WidoczneStrony(1 - s) : przestrzen.Widoczne.Count() > 1 ? przestrzen.Widoczne.Where(przestrzen.Odslonieta) : new IntPtr[0]).Select(przestrzen.Pole).ToList(); if (s < 0 && polowa < 0) { UstawObszar(); return; }
+            var przedtem = okna; okna = przestrzen == null || dwa ? new List<IntPtr>() : (s >= 0 ? przestrzen.WidoczneStrony(1 - s) : przestrzen.Widoczne.Count() > 1 ? przestrzen.Widoczne.Where(przestrzen.Odslonieta) : new IntPtr[0]).ToList(); if (s >= 0 || polowa >= 0) PrzytrzymajOtwory(przedtem);
+            otwory = okna.Select(przestrzen == null ? h => default : (Func<IntPtr, Przestrzen.Prostokat>)przestrzen.Pole).ToList(); if (s < 0 && polowa < 0) { UstawObszar(); return; }
             if (s != polowa || s >= 0 && PulpitStrony(s) != pulpitPolowy)
             {
                 var g = (FrameworkElement)Content; if (polowa >= 0) { miejscaPulpitow[pulpitPolowy] = (w, droga.Reverse().ToArray()); drugiObraz = dwa ? ObrazPolowy() : null; } else drugiObraz = null;
-                polowa = s; g.Margin = s < 0 ? new Thickness(0) : s == 0 ? new Thickness(0, Oprawa.WysNaglowka, ActualWidth / 2, 0) : new Thickness(ActualWidth / 2, Oprawa.WysNaglowka, 0, 0); tloWarstwa.Margin = new Thickness(0, -g.Margin.Top, 0, 0); if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
+                polowa = s; g.Margin = s < 0 ? new Thickness(0) : s == 0 ? new Thickness(0, Oprawa.WysNaglowka, ActualWidth / 2, 0) : new Thickness(ActualWidth / 2, Oprawa.WysNaglowka, 0, 0); tloWarstwa.Margin = new Thickness(0, -g.Margin.Top, 0, 0); GoraPolowy(); if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
                 if (s >= 0) { pulpitPolowy = PulpitStrony(s); droga.Clear(); if (miejscaPulpitow.TryGetValue(pulpitPolowy, out var m)) { w = m.w; foreach (var x in m.droga) droga.Push(x); } else w = new Widok(); }
                 g.Visibility = Visibility.Visible; UpdateLayout(); gdzie.Clear(); Rysuj(null, false);
             }

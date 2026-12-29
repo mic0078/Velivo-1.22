@@ -15,41 +15,55 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         sealed class Krok { internal IntPtr H; internal string Prog = ""; internal Widok W; internal Widok[] Droga; internal string Klucz; }
-        const int KrokowNaj = 40; readonly List<Krok> kroki = new List<Krok>(); int krok = -1, cofamDo; string cofamKlucz;   // krok = ostatni, na którym byliśmy; cofamKlucz - w drodze do niego, inne okna po drodze się nie liczą
-        static string KluczKroku(Widok v) => v.T == Typ.Srodek || v.T == Typ.Dodaj || v.T == Typ.Reka || v.T == Typ.Problem || v.Wybor != null || v.Kazdy || v.Lit != null ? null : v.T + ":" + v.Id + "|" + v.Sciezka;
-        Krok TerazKrok()
+        // droga jednego pulpitu; Nr = ostatni krok, na którym byliśmy, NaPoczatku = „Wróć” doprowadziło na początek Kosmosu, więc „Dalej” prowadzi z powrotem do tego kroku
+        sealed class Droga { internal readonly List<Krok> K = new List<Krok>(); internal int Nr = -1; internal bool NaPoczatku; }
+        // Przy dwóch pulpitach naraz każdy ma swoją drogę: „Wróć” na lewym nie rusza prawego (nagranie właściciela 2026-12-29: z „Gier” po lewej przeskakiwało do programu po prawej). strona -1 = ten pulpit, na którym się pracuje
+        readonly Dictionary<int, Droga> drogi = new Dictionary<int, Droga>();
+        Droga DrogaTu(int strona = -1)
         {
-            var b = przestrzen?.Biezacy ?? IntPtr.Zero; if (b != IntPtr.Zero) return new Krok { H = b, Prog = Win.Program(b), Klucz = "h:" + b }; if (!WidacKosmos) return null; var k = KluczKroku(w); return k == null ? null : new Krok { W = w, Droga = droga.Reverse().ToArray(), Klucz = k };
+            int p = ObaTeraz ? strona < 0 ? Pulpit.Teraz : PulpitStrony(strona) : -1; if (p < 0 && drogi.Count > 1) foreach (var x in drogi.Keys.Where(x => x >= 0).ToList()) drogi.Remove(x); if (drogi.TryGetValue(p, out var d)) return d; d = drogi[p] = new Droga();
+            if (p >= 0 && drogi.TryGetValue(-1, out var cala)) { d.K.AddRange(cala.K.Take(cala.Nr + 1).Where(k => k.H != IntPtr.Zero ? Pulpit.Gdzie(k.H) == p : p == Pulpit.Teraz)); d.Nr = d.K.Count - 1; } return d;
+        }
+        // co widać na tym pulpicie: program albo (zero) Kosmos
+        IntPtr OknoTu(int strona) { if (!ObaTeraz) return przestrzen?.Biezacy ?? IntPtr.Zero; int s = strona < 0 ? przestrzen.Pracuje() : strona; return s == polowa ? IntPtr.Zero : przestrzen.OknoStrony(s); }
+        bool KosmosWidokTu(int strona) => ObaTeraz ? polowa == (strona < 0 ? przestrzen.Pracuje() : strona) : WidacKosmos;
+        const int KrokowNaj = 40; int cofamDo; string cofamKlucz;   // cofamKlucz - w drodze do niego, inne okna po drodze się nie liczą
+        static string KluczKroku(Widok v) => v.T == Typ.Srodek || v.T == Typ.Dodaj || v.T == Typ.Reka || v.T == Typ.Problem || v.Wybor != null || v.Kazdy || v.Lit != null ? null : v.T + ":" + v.Id + "|" + v.Sciezka;
+        Krok TerazKrok(int strona = -1)
+        {
+            var b = OknoTu(strona); if (b != IntPtr.Zero) return new Krok { H = b, Prog = Win.Program(b), Klucz = "h:" + b }; if (!KosmosWidokTu(strona)) return null; var k = KluczKroku(w); return k == null ? null : new Krok { W = w, Droga = droga.Reverse().ToArray(), Klucz = k };
         }
         // wołane po każdej zmianie programu i widoku
         void ZanotujKrok()
         {
             if (rysujeDrugi) return; var t = TerazKrok(); if (cofamKlucz != null) { if (t?.Klucz != cofamKlucz && unchecked(Environment.TickCount - cofamDo) < 0) return; bool doszlo = t?.Klucz == cofamKlucz; cofamKlucz = null; if (doszlo) { OdswiezKroki(); return; } }
-            if (t != null && (krok < 0 || kroki[krok].Klucz != t.Klucz)) { kroki.RemoveRange(krok + 1, kroki.Count - krok - 1); kroki.Add(t); if (kroki.Count > KrokowNaj) kroki.RemoveAt(0); krok = kroki.Count - 1; } else if (t?.W != null) { kroki[krok].W = t.W; kroki[krok].Droga = t.Droga; } OdswiezKroki();
+            var d = DrogaTu(); if (t != null) d.NaPoczatku = false; if (t != null && (d.Nr < 0 || d.K[d.Nr].Klucz != t.Klucz)) { d.K.RemoveRange(d.Nr + 1, d.K.Count - d.Nr - 1); d.K.Add(t); if (d.K.Count > KrokowNaj) d.K.RemoveAt(0); d.Nr = d.K.Count - 1; } else if (t?.W != null) { d.K[d.Nr].W = t.W; d.K[d.Nr].Droga = t.Droga; } OdswiezKroki();
         }
         void OdswiezKroki() { dolny?.Kroki(); listwa?.Kroki(); StrzalkiWidoku(); }
         bool Jest(Krok k) { if (k.H != IntPtr.Zero) return Win.Istnieje(k.H) && Win.Program(k.H) == k.Prog; if (k.W.T == Typ.Biblioteka) return Biblioteki.Znajdz(k.W.Id) != null; if (k.W.T != Typ.Miejsce) return true; var m = k.W.Id; return m == "programy" || U.Kregi(Wszystko).Contains(m) || U.KolejKolek.Contains(m) || U.Ukryte.Contains(m); }
         // -1 = nie ma dokąd; zamknięte programy i usunięte miejsca przeskakujemy, tak samo sąsiednie kroki do tego, co już widać
-        int NrKroku(int o)
+        int NrKroku(int o, int strona = -1)
         {
-            var t = TerazKrok(); int i = krok; if (o < 0 && t == null && i >= 0) i++; for (i += o; i >= 0 && i < kroki.Count; i += o) if (kroki[i].Klucz != t?.Klucz && Jest(kroki[i])) return i; return -1;
+            var t = TerazKrok(strona); var d = DrogaTu(strona); int i = d.Nr, p = ObaTeraz ? strona < 0 ? Pulpit.Teraz : PulpitStrony(strona) : -1; if (t == null && d.NaPoczatku) { if (o < 0) return -1; i--; } else if (o < 0 && t == null && i >= 0) i++; for (i += o; i >= 0 && i < d.K.Count; i += o) if (d.K[i].Klucz != t?.Klucz && Jest(d.K[i]) && (p < 0 || d.K[i].H == IntPtr.Zero || Pulpit.Gdzie(d.K[i].H) == p)) return i; return -1;
         }
-        internal void Kroczek(int o)
+        // z miejsca, przed którym nic nie było, „Wróć” prowadzi na początek Kosmosu
+        bool NaPoczatekStad(int strona) => KosmosWidokTu(strona) && w.T != Typ.Srodek;
+        internal void Kroczek(int o, int strona = -1)
         {
-            int i = NrKroku(o); if (i < 0) { Powiedz(Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma")); return; } var k = kroki[i]; krok = i; cofamKlucz = k.Klucz; cofamDo = unchecked(Environment.TickCount + 2500);
+            PracujTu(strona); var d = DrogaTu(); int i = NrKroku(o); if (i < 0 && o < 0 && NaPoczatekStad(-1)) { var t = TerazKrok(); d.NaPoczatku = t != null && d.Nr >= 0 && d.K[d.Nr].Klucz == t.Klucz; ZamknijNakladke(); DoSrodka(); OdswiezKroki(); return; } if (i < 0) { Powiedz(Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma")); return; } var k = d.K[i]; d.Nr = i; cofamKlucz = k.Klucz; cofamDo = unchecked(Environment.TickCount + 2500);
             if (k.H != IntPtr.Zero)
             {
                 // Windows czasem nie odda okna za pierwszym razem - jedno ponowienie, gdy nie wyszło ani razu
-                IdzDo(k.H); ZanotujKrok(); int nr = krok; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); if (krok == nr && kroki.Count > nr && kroki[nr] == k && cofamKlucz == k.Klucz && TerazKrok() == null && Jest(k) && !Win.Zwiniete(k.H)) { cofamDo = unchecked(Environment.TickCount + 1500); Win.Pokaz(k.H); przestrzen?.Pokaz(k.H); } }); z.Start(); return;
-            } if (!WidacKosmos) DoKregow(); ZamknijNakladke(); szukaj.Text = ""; Dzwiek.Graj("powrot"); droga.Clear(); w = new Widok();
+                IdzDo(k.H); ZanotujKrok(); int nr = d.Nr; var z = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) }; z.Tick += Dziennik.Pewnie(() => { z.Stop(); if (d.Nr == nr && d.K.Count > nr && d.K[nr] == k && cofamKlucz == k.Klucz && TerazKrok() == null && Jest(k) && !Win.Zwiniete(k.H)) { cofamDo = unchecked(Environment.TickCount + 1500); Win.Pokaz(k.H); przestrzen?.Pokaz(k.H); } }); z.Start(); return;
+            } if (!KosmosWidokTu(-1)) DoKregow(); ZamknijNakladke(); szukaj.Text = ""; Dzwiek.Graj("powrot"); droga.Clear(); w = new Widok();
             if (k.W.T == Typ.Kosz) OtworzKosz(null); else if (k.W.T == Typ.WTle) ProgramyWTle(); else if (k.W.T == Typ.Zarzadca) OtworzZarzadce(); else { foreach (var v in k.Droga) droga.Push(v); w = k.W; if (w.T == Typ.Folder && w.Sciezka != null) CzytajFolder(w); Rysuj(null, true); } ZanotujKrok();
         }
         // te same słowa przy strzałkach w Sterach i w oprawie programu
-        internal string OpisKroku(int o) { var c = CelKroku(o); return c == null ? Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma") : Tr(o < 0 ? "Wróć do: " : "Dalej do: ") + c.Value.nazwa; }
+        internal string OpisKroku(int o, int strona = -1) { var c = CelKroku(o, strona); return c == null ? Tr(o < 0 ? "Nie ma dokąd wrócić" : "Dalej nic już nie ma") : Tr(o < 0 ? "Wróć do: " : "Dalej do: ") + c.Value.nazwa; }
         // nazwa i ikona tego, dokąd prowadzi przycisk; null = nie ma dokąd
-        internal (string nazwa, ImageSource ikona)? CelKroku(int o)
+        internal (string nazwa, ImageSource ikona)? CelKroku(int o, int strona = -1)
         {
-            int i = NrKroku(o); if (i < 0) return null; var k = kroki[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); return NazwaWidoku(k.W);
+            int i = NrKroku(o, strona); if (i < 0) return o < 0 && NaPoczatekStad(strona) ? (Tr("Początek"), Kolo.Rysunek("o-planeta")) : ((string, ImageSource)?)null; var k = DrogaTu(strona).K[i]; if (k.H != IntPtr.Zero) return (Win.Tytul(k.H), IkonaProgramu(k.Prog, z => OdswiezKroki())); return NazwaWidoku(k.W);
         }
         (string nazwa, ImageSource ikona) NazwaWidoku(Widok v)
         {

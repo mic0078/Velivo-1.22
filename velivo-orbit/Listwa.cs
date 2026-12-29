@@ -53,7 +53,7 @@ namespace VelivoOrbit
         void KoniecSzukania() { oddaj.Stop(); SetWindowLong(ja, -20, GetWindowLong(ja, -20) | BezKlawiatury); if (szukaj.Text != "") szukaj.Text = ""; okienko.IsOpen = false; }
         void Oddaj() { KoniecSzukania(); if (p.Biezacy != IntPtr.Zero) Win.Pokaz(p.Biezacy); }
         // to, co kręgi mówią u góry, pod programem widać nad listwą
-        internal void Powiedz(string t) { if (!IsVisible) return; tresc.Text = t; wiadomosc.IsOpen = true; wiad.Stop(); wiad.Start(); }
+        internal void Powiedz(string t) { if (o.ObaTeraz && druga != null && druga.IsVisible && druga.pasek.Strona == p.Pracuje()) { druga.Powiedz(t); return; } if (!IsVisible) return; tresc.Text = t; wiadomosc.IsOpen = true; wiad.Stop(); wiad.Start(); }
         // meldunek pokładowy nad programem: ten sam co w Kosmosie, wysuwa się u góry ekranu i nie zabiera klawiatury
         Popup meldunek;
         internal void Pokaz(Meldunek m) => meldunek = Okno.NadWszystko(m);
@@ -127,7 +127,7 @@ namespace VelivoOrbit
         internal static List<Oprawa.Otwor> Otwory(Okno o, Przestrzen p) => (p.Teraz == IntPtr.Zero && p.KosmosTu >= 0 && !p.DwaKosmosy ? p.WidoczneStrony(1 - p.KosmosTu) : p.Widoczne).Select(h => new Oprawa.Otwor { H = h, P = p.Pole(h), Tytul = Win.Tytul(h), Teraz = h == p.Teraz, Rog = o.U.Rog(Win.Program(h)).R, Wlasne = p.Wlasna(h), Stala = p.Stala(h) || p.Wlasna(h) && !p.Ustawialne(h) }).ToList();
         internal static void OprawPytanie(Przestrzen p, Oprawa pytanie, double skala, params Oprawa[] programu)
         {
-            bool jest = p.Pytanie(out var q, out var t); foreach (var x in programu) x.PodOknem(jest ? q : IntPtr.Zero); if (!jest) { pytanie.Schowaj(); return; } p.ZmniejszPytanie(q); int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
+            bool jest = p.Pytanie(out var q, out var t); var wy = jest ? q : p.Wystaje(); foreach (var x in programu) x.PodOknem(wy); if (!jest) { pytanie.Schowaj(); return; } p.ZmniejszPytanie(q); int k = (int)Math.Round(12 * skala), g = (int)Math.Round(42 * skala);
             pytanie.Pokaz(new Przestrzen.Prostokat { L = t.L - k, T = t.T - g, R = t.R + k, B = t.B + k }, new List<Oprawa.Otwor> { new Oprawa.Otwor { H = q, P = t, Tytul = Win.Tytul(q), Teraz = true, Rog = Rogi.Najmniej } }, skala, true, null);
         }
         // pełny ekran (film, F11) nie zmienia okna na wierzchu, więc wejście i wyjście zauważamy sami

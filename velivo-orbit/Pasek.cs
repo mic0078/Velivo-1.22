@@ -72,7 +72,7 @@ namespace VelivoOrbit
         void BudujLewa(bool zNapisami)
         {
             napisy = zNapisami; bool pisze = pole.IsKeyboardFocused; foreach (var x in lewa.Children.OfType<UIElement>().Where(x => x != szuk).ToList()) lewa.Children.Remove(x); if (lupa != null) szuk.Children.Remove(lupa); if (!lewa.Children.Contains(szuk)) lewa.Children.Add(szuk);
-            wroc = Nawiguj("wroc", Tr("Wróć"), null, () => o.Kroczek(-1), Tr("Wróć"), true, Strzalka(true)); dalej = Nawiguj("dalej", Tr("Dalej"), null, () => o.Kroczek(1), Tr("Dalej"), false, Strzalka(false)); krokiJakie = null;
+            wroc = Nawiguj("wroc", Tr("Wróć"), null, () => o.Kroczek(-1, Strona), Tr("Wróć"), true, Strzalka(true)); dalej = Nawiguj("dalej", Tr("Dalej"), null, () => o.Kroczek(1, Strona), Tr("Dalej"), false, Strzalka(false)); krokiJakie = null;
             kregi = Nawiguj("kosmos", Tr("Kosmos"), "o-planeta", () => { if (dom) o.DoKregow(); else o.KosmosStrony(Strona); }, Tr("Wraca na początek. Nic się nie zamyka"), true); if (!dom && !o.U.ZnaPowrot)
             {
                 kregi.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(8) });   // pulsuje przez chwilę po wejściu do programu, dopóki ktoś raz nie wróci - nie bez końca, bo to obciąża komputer
@@ -87,8 +87,8 @@ namespace VelivoOrbit
         // rysowane tylko przy zmianie celu
         internal void Kroki()
         {
-            if (szer <= 0) return; var c = o.CelKroku(-1); var d = o.CelKroku(1); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
-            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1));
+            if (szer <= 0) return; var c = o.CelKroku(-1, Strona); var d = o.CelKroku(1, Strona); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
+            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1, Strona)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1, Strona));
         }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
         void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); W(dalej, 1100); }

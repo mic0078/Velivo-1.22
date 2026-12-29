@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -88,6 +89,15 @@ namespace VelivoOrbit
             finally { if (bmp != IntPtr.Zero) DeleteObject(bmp); Marshal.ReleaseComObject(o); }
         }
 
+        // Program, którego plik nie ma ikony (OpenOffice działa jako soffice.bin), dostawał od Windows białą kartkę (nagranie właściciela 2026-12-29). Swoją ikonę ma jednak jego okno
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint jak, uint ms, out IntPtr wynik); [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")] static extern IntPtr KlasaOkna64(IntPtr h, int i); [DllImport("user32.dll", EntryPoint = "GetClassLongW")] static extern int KlasaOkna32(IntPtr h, int i);
+        internal static ImageSource ZOkna(Rzecz r) => r.Id.StartsWith("okno:", StringComparison.Ordinal) && (!r.Cel.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !IkonaGry.MaIkone(r.Cel)) ? ZOkna(Win.Otwarte().FirstOrDefault(h => Win.Program(h).Equals(r.Cel, StringComparison.OrdinalIgnoreCase))) : null;
+        internal static ImageSource ZOkna(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return null; var i = IntPtr.Zero; foreach (int jaka in new[] { 1, 2, 0 }) if (i == IntPtr.Zero) SendMessageTimeout(h, 0x7F, new IntPtr(jaka), IntPtr.Zero, 0x2, 300, out i);   // 0x7F = pytanie okna o ikonę: duża, mała od Windows, mała
+            foreach (int gdzie in new[] { -14, -34 }) if (i == IntPtr.Zero) i = IntPtr.Size == 8 ? KlasaOkna64(h, gdzie) : new IntPtr(KlasaOkna32(h, gdzie)); if (i == IntPtr.Zero) return null;
+            try { var b = Imaging.CreateBitmapSourceFromHIcon(i, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); b.Freeze(); return b; } catch (Exception ex) when (ex is ExternalException || ex is ArgumentException) { return null; }   // ikona należy do programu, więc jej nie zwalniamy
+        }
         static ImageSource Mala(string s)
         {
             var p = new Plik(); if (SHGetFileInfo(s, 0, ref p, Marshal.SizeOf(typeof(Plik)), 0x100) == IntPtr.Zero || p.Ikona == IntPtr.Zero) return null;

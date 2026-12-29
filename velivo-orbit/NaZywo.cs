@@ -131,9 +131,9 @@ namespace VelivoOrbit
         // przycisk w oprawie: od razu Kosmos, potem decyzja, czy program ma grać dalej pod spodem, czy się zminimalizować; z pary zostaje drugi program
         internal void NaOrbite(IntPtr h)
         {
-            Dzwiek.Graj("powrot"); if (EkranOkna(h) != null) { Win.Zwin(h); return; } bool pin = Przypiety(h); Odslon(true); var drugi = pin ? IntPtr.Zero : przestrzen?.Rozlacz(h) ?? IntPtr.Zero; if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
+            Dzwiek.Graj("powrot"); if (EkranOkna(h) != null) { Win.Zwin(h); return; } bool pin = Przypiety(h); Odslon(true); var r = przestrzen.Pole(h); var drugi = pin ? IntPtr.Zero : przestrzen.ZwinZPary(h); if (!MozeLeciec) { if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); return; }
             // najpierw obraz okna, potem Kosmos z tym obrazem w tym samym miejscu - i dopiero wtedy lot
-            var r = przestrzen.Pole(h); ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; if (ObaTeraz && !nad && !pin) { DoKregowBezTunelu(); UpdateLayout(); Wystartuj(h, NaPlotnie(r), false, false); ZwinTeraz(h); return; } Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); })); });
+            ThreadPool.QueueUserWorkItem(_ => { ImageSource o = null; try { o = DoLotu(Zlap(h, r)); } catch (Exception ex) { Dziennik.Blad(ex, "obraz okna"); } Dispatcher.BeginInvoke(new Action(() => { if (zamyka || przestrzen == null) return; ZapamietajLot(h, o); bool nad = drugi != IntPtr.Zero || pin && !WidacKosmos; if (ObaTeraz && !nad && !pin) { DoKregowBezTunelu(); UpdateLayout(); Wystartuj(h, NaPlotnie(r), false, false); ZwinTeraz(h); return; } Wystartuj(h, NaPlotnie(r), false, nad); if (drugi != IntPtr.Zero) IdzDo(drugi); else if (!pin) DoKregowBezTunelu(); ZwinTeraz(h); })); });
         }
         void DoKregowBezTunelu() { bezTunelu = true; try { DoKregow(true); } finally { bezTunelu = false; } }
         void ZwinTeraz(IntPtr h)
@@ -163,11 +163,18 @@ namespace VelivoOrbit
             if (!tak && (!odsloniete || rogi.Count > 0 && !zamyka)) return; var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero) return; odsloniete = tak; UstawObszar();
         }
         // kształt okna Orbita: bez jednego punktu w rogu, gdy widać żywe okna, i z otworami na programy z drugiego pulpitu, gdy Kosmos zajmuje tylko połowę ekranu
-        List<Przestrzen.Prostokat> otwory = new List<Przestrzen.Prostokat>(); string obszar = "";
+        List<Przestrzen.Prostokat> otwory = new List<Przestrzen.Prostokat>(), jeszcze = new List<Przestrzen.Prostokat>(); List<IntPtr> okna = new List<IntPtr>(); string obszar = ""; int jeszczeKlatek;
+        // Otwór po programie, który dalej stoi pod spodem, zasklepia się dopiero, gdy Kosmos jest w tym miejscu narysowany; inaczej na mgnienie widać było jego dawny obraz (nagrania właściciela 2026-12-29)
+        void PrzytrzymajOtwory(List<IntPtr> przedtem)
+        {
+            if (przestrzen == null) { jeszcze.Clear(); return; } var l = przedtem.Zip(otwory, (h, q) => (h, q)).Where(x => !okna.Contains(x.h) && Win.Widoczne(x.h) && !Win.Zwiniete(x.h) && przestrzen.Odslonieta(x.h)).Select(x => x.q).ToList(); if (l.Count == 0) return;
+            jeszcze = l; jeszczeKlatek = 0; CompositionTarget.Rendering -= Zasklep; CompositionTarget.Rendering += Zasklep;
+        }
+        void Zasklep(object s, EventArgs e) { if (++jeszczeKlatek < 4 && jeszcze.Count > 0) return; CompositionTarget.Rendering -= Zasklep; jeszcze.Clear(); UstawObszar(); }
         void UstawObszar()
         {
-            var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || !GetWindowRect(h, out var r) || r.W < 2 || r.H < 2) return; var nowy = !odsloniete && otwory.Count == 0 ? "" : odsloniete + "," + r.L + "," + r.T + "," + r.W + "," + r.H + string.Concat(otwory.Select(q => ";" + q.L + "," + q.T + "," + q.R + "," + q.B)); if (nowy == obszar) return; obszar = nowy; if (nowy == "") { SetWindowRgn(h, IntPtr.Zero, true); Odmaluj(h); return; }
-            var a = CreateRectRgn(0, 0, r.W, r.H); void Bez(IntPtr b) { CombineRgn(a, a, b, 4); DeleteObject(b); } if (odsloniete) Bez(CreateRectRgn(0, r.H - 1, 1, r.H)); foreach (var q in otwory) Bez(CreateRoundRectRgn(q.L - r.L, q.T - r.T, q.R - r.L + 1, q.B - r.T + 1, 18, 18)); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a); Odmaluj(h);   // po udanym ustawieniu wycinek należy do Windows
+            var h = new WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || !GetWindowRect(h, out var r) || r.W < 2 || r.H < 2) return; var dziury = otwory.Concat(jeszcze).ToList(); var nowy = !odsloniete && dziury.Count == 0 ? "" : odsloniete + "," + r.L + "," + r.T + "," + r.W + "," + r.H + string.Concat(dziury.Select(q => ";" + q.L + "," + q.T + "," + q.R + "," + q.B)); if (nowy == obszar) return; obszar = nowy; if (nowy == "") { SetWindowRgn(h, IntPtr.Zero, true); Odmaluj(h); return; }
+            var a = CreateRectRgn(0, 0, r.W, r.H); void Bez(IntPtr b) { CombineRgn(a, a, b, 4); DeleteObject(b); } if (odsloniete) Bez(CreateRectRgn(0, r.H - 1, 1, r.H)); foreach (var q in dziury) Bez(CreateRoundRectRgn(q.L - r.L, q.T - r.T, q.R - r.L + 1, q.B - r.T + 1, 18, 18)); if (SetWindowRgn(h, a, true) == 0) DeleteObject(a); Odmaluj(h);   // po udanym ustawieniu wycinek należy do Windows
         }
         // miejsce po otworze trzeba narysować od nowa, inaczej zostaje w nim to, co było pod spodem
         static void Odmaluj(IntPtr h) => RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x1 | 0x4); [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr obszar, uint co);

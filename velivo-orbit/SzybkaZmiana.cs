@@ -108,7 +108,7 @@ namespace VelivoOrbit
         void UkladajSzybkie() { RozwinSzybkie(); szybkiUklada = true; RysujSzybkie(); szybkiPoza = -40; Powiedz(Tr("Kliknij przycisk, żeby go przesunąć albo usunąć")); }
         // na środku u góry; na węższym oknie tuż przed pierwszym przyciskiem z prawej
         double PierwszyZPrawej(Grid g) { double lewo = g.ActualWidth; foreach (var b in gorne.Where(b => b.IsVisible && b.ActualWidth > 0)) lewo = Math.Min(lewo, b.TranslatePoint(new Point(0, 0), g).X); return lewo; }
-        Point ZwykleMiejsceB(Grid g) => new Point(Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, PierwszyZPrawej(g) - SzybkiD - 12)), 13);
+        Point ZwykleMiejsceB(Grid g) => new Point(Math.Max(8, Math.Min(g.ActualWidth / 2 - SzybkiD / 2, PierwszyZPrawej(g) - (polowa < 0 ? SzybkiD + 12 : GornyW))), 13);
         // zawsze w oknie i nad dolnym paskiem, także po zmianie ekranu
         Point WOknie(Grid g, Point p) => new Point(Math.Max(8, Math.Min(g.ActualWidth - SzybkiD - 8, p.X)), Math.Max(8, Math.Min(g.ActualHeight - dolny.ActualHeight - SzybkiD - 8, p.Y)));
         bool szybkieOtwarte; bool SzybkieWidac => szybkieOtwarte;

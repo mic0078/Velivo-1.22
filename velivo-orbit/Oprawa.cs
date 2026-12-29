@@ -35,6 +35,7 @@ namespace VelivoOrbit
         // pole = cała oprawa, otwory = programy (punkty ekranu), skala monitora
         internal void Pokaz(Przestrzen.Prostokat pole, List<Otwor> otwory, double skala, bool zewnetrznyRog, ImageSource ikona)
         {
+            programy = otwory.Select(x => x.H).ToList();
             // samo przesunięcie nie rysuje niczego od nowa
             var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.Nagrywa + o.Pulpit.Ile + o.DwaEkrany + (Obie ? "#" + o.Pulpit.Teraz + string.Join("/", Enumerable.Range(0, 2).Select(q => o.Pulpit.Nazwa(o.PulpitStrony(q)) + string.Join(",", P.NaPulpicieStrony(q).Select(Win.Tytul)))) : "") + string.Join("|", otwory.Select(x => x.H + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
@@ -43,8 +44,8 @@ namespace VelivoOrbit
             if (naMiejsce != null) naMiejsce = pole; else if (inna || Spadla || otwory.Any(x => Przestrzen.Nad(x.H, ja))) SetWindowPos(ja, NadCzym, pole.L, pole.T, pole.W, pole.H, 0x10);
         }
         // pytanie programu (na przykład „Zapisz jako”) bywa większe od samego programu; jego ramka schodzi wtedy pod to pytanie, a po zamknięciu wraca na wierzch (nagranie właściciela 2026-12-28: ramka Claude z przyciskami leżała na oknie zapisu)
-        IntPtr podTym; IntPtr NadCzym { get { if (podTym != IntPtr.Zero && !Win.Istnieje(podTym)) podTym = IntPtr.Zero; return podTym != IntPtr.Zero ? podTym : new IntPtr(-1); } } bool Spadla => podTym == IntPtr.Zero && (GetWindowLong(ja, -20) & 0x8) == 0;
-        internal void PodOknem(IntPtr h) { if (podTym == h && !Spadla && (h == IntPtr.Zero || !IsVisible || Przestrzen.Nad(h, ja))) return; podTym = h; if (IsVisible && naMiejsce == null) SetWindowPos(ja, NadCzym, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
+        IntPtr podTym; List<IntPtr> programy = new List<IntPtr>(); IntPtr NadCzym { get { if (podTym != IntPtr.Zero && !Win.Istnieje(podTym)) podTym = IntPtr.Zero; return podTym != IntPtr.Zero ? podTym : new IntPtr(-1); } } bool Spadla => podTym == IntPtr.Zero && (GetWindowLong(ja, -20) & 0x8) == 0;
+        internal void PodOknem(IntPtr h) { if (podTym == h && !Spadla && (h == IntPtr.Zero || !IsVisible || Przestrzen.Nad(h, ja) && !programy.Any(x => x != h && Przestrzen.Nad(x, ja)))) return; podTym = h; if (IsVisible && naMiejsce == null) SetWindowPos(ja, NadCzym, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
         internal void Nad(Oprawa x) { if (Widac && x.Widac && Przestrzen.Nad(x.ja, ja)) SetWindowPos(ja, NadCzym, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
         // schowane okno pamięta ostatni obraz i pokazane od razu na swoim miejscu przez moment miało starą ramkę (nagranie właściciela 2026-12-27). Rysuje się więc najpierw nad ekranem, a na miejsce trafia gotowe, po drugiej klatce
         Przestrzen.Prostokat? naMiejsce; int klatek; internal Action Stoi; internal bool Widac => IsVisible;
@@ -53,8 +54,8 @@ namespace VelivoOrbit
         bool wolnoZamknac; internal new void Close() { wolnoZamknac = true; base.Close(); } protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!wolnoZamknac) e.Cancel = true; base.OnClosing(e); }
         internal void Schowaj() { podTym = IntPtr.Zero; if (!IsVisible) return; ZamknijOkienko(); if (szybkie != null) { o.SzybkieNad = IntPtr.Zero; stan = ""; } ZamknijRzad(); naMiejsce = null; CompositionTarget.Rendering -= Gotowa; Hide(); }
 
-        readonly List<(Kolo wroc, Kolo dalej)> strzalki = new List<(Kolo, Kolo)>();
-        internal void Kroki() { foreach (var (ws, da) in strzalki) o.UstawStrzalki(ws, da); }
+        readonly List<(Kolo wroc, Kolo dalej, IntPtr h)> strzalki = new List<(Kolo, Kolo, IntPtr)>();
+        internal void Kroki() { foreach (var (ws, da, h) in strzalki) o.UstawStrzalki(ws, da, P.Strona(h)); }
 
         void Rysuj(Przestrzen.Prostokat pole, List<Otwor> otwory, double s, bool zewn, ImageSource ikona)
         {
@@ -78,14 +79,16 @@ namespace VelivoOrbit
                 // tytuł na środku okna, a gdy zawadzałby o przyciski - na środku miejsca między nimi
                 void Napis1()
                 {
-                    double L = 12 + nl * (d + 8) + 6, Pr = 12 + szNapisu + np * (d + 8) + 6, wolne = r.Width - L - Pr; bool zn = ikona != null && x.Teraz; if (wolne < 60) return; var t = Kolo.T(x.Tytul, 15.5); t.VerticalAlignment = VerticalAlignment.Center; var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                    if (zn) { var i = new Image { Source = ikona, Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0) }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); sp.Children.Add(i); } sp.Children.Add(new Przewijany(t, wolne - (zn ? 29 : 0)));
+                    double L = 12 + nl * (d + 8) + 6, Pr = 12 + szNapisu + np * (d + 8) + 6, wolne = r.Width - L - Pr; bool zn = x.Teraz ? ikona != null : !zewn; if (wolne < 60) return; var t = Kolo.T(x.Tytul, 15.5); t.VerticalAlignment = VerticalAlignment.Center; var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                    if (zn) { var i = new Image { Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0) }; i.Source = x.Teraz ? ikona : o.IkonaProgramu(Win.Program(uch), q => i.Source = q); RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); sp.Children.Add(i); } sp.Children.Add(new Przewijany(t, wolne - (zn ? 29 : 0)));
                     sp.Measure(new Size(double.PositiveInfinity, gora)); double bok = Math.Max(L, Pr); bool srodek = sp.DesiredSize.Width <= r.Width - 2 * bok; var gr = new Grid { Width = srodek ? r.Width - 2 * bok : wolne, Height = gora, IsHitTestVisible = false }; gr.Children.Add(sp); Canvas.SetLeft(gr, r.X + (srodek ? bok : L)); Canvas.SetTop(gr, od); c.Children.Add(gr);
                 }
                 Kolo G(string opis, UIElement znak, Action a) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Content = znak, ToolTip = Listwa.Dymek(opis) }; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (q, e) => a(); return k; }
                 Kolo Z(string opis, string znak, double ile, Action a) { var k = G(opis, null, a); k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), opis, d * ile); return k; }
-                Prawy(G(Tr("Zamknij ten program"), Okno.Krzyzyk(), () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
-                if (!x.Stala && !P.WOba(uch)) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
+                Prawy(G(Tr("Zamknij ten program"), Okno.Krzyzyk(), () => o.ZamknijOkno(uch)));
+                if (P.WParze(uch) && !x.Teraz) { Prawy(G(Tr("Zwiń na orbitę"), ZnakZwin(), () => o.NaOrbite(uch))); Napis1(); continue; }   // w „Obok” pełny zestaw jest raz, nad programem, w którym się pracuje; drugi ma tytuł, „Zwiń” i „Zamknij” dla siebie (właściciel 2026-12-29)
+                if (zewn) { Napis1(); continue; }
+                if (!x.Stala && !P.WOba(uch) && !P.WParze(uch)) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // drugi ekran: z napisem, gdy jest na niego miejsce
                 if (o.DwaEkrany && !x.Przypiete && P.Ustawialne(uch) && r.Width >= 420)
                 {
@@ -104,7 +107,7 @@ namespace VelivoOrbit
                 // szybkie przyciski: ta sama błyskawica co w Kosmosie
                 var bl = new Kolo(d, Kolo.TloProgram, Kolo.Linia); bl.Sama(PanelWindows.Obraz(Okno.ZnakBlysk, 0xFF5FE3C0), Tr("Szybkie przyciski"), d * 0.58); bl.ToolTip = Listwa.Dymek(Tr("Szybkie przyciski")); Prawy(bl);
                 // przed błyskawicą Kosmos i te same strzałki co w Sterach (właściciel 2026-12-28); na węższym oknie miejsce należy do tytułu
-                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1)); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1)); Prawy(da); Prawy(ws); strzalki.Add((ws, da)); Prawy(Okno.PrzyciskKosmosu(d, () => o.KosmosTutaj(uch))); } Napis1();
+                if (r.Width >= 700) { var da = G(Tr("Dalej"), Pasek.Strzalka(false), () => o.Kroczek(1, P.Strona(uch))); var ws = G(Tr("Wróć"), Pasek.Strzalka(true), () => o.Kroczek(-1, P.Strona(uch))); Prawy(da); Prawy(ws); strzalki.Add((ws, da, uch)); Prawy(Okno.PrzyciskKosmosu(d, () => o.KosmosTutaj(uch))); } Napis1();
                 bl.MouseEnter += (q, e) => { if (okno == null) (okno = new OknoSzybkich()).Przygotuj(poleL, poleT); };   // okienko powstaje przy najechaniu, więc po kliknięciu przyciski ruszają od razu
                 bl.Click += (q, e) => { if (o.SzybkieNad == uch) { ZwinSzybkie(bl); return; } o.SzybkieNad = uch; RozwinSzybkie(uch, r, bl, true); }; if (o.SzybkieNad == uch) otwarte = () => { if (szybkie == null || okno?.IsVisible != true || rzadPrzy != r) RozwinSzybkie(uch, r, bl, false); else { blysk = bl; bl.BorderBrush = Kolo.Mieta; } };   // sam tytuł się zmienił - rząd zostaje, jak stoi, także w locie
             }
@@ -114,6 +117,8 @@ namespace VelivoOrbit
         bool Obie => druga == null && P?.Oba == true;
         // ramka połowy, nazwa jej pulpitu i „tylko ten pulpit”: tak samo nad programami i nad Kosmosem
         internal const double WysNaglowka = 56;
+        // rząd przycisków nad programem na połowie ekranu: wielkość kółek i ich górna krawędź; Kosmos na drugiej połowie bierze te same liczby
+        internal const double PrzyciskPolowy = 32, RzadPolowy = 69;
         internal static void Naglowek(Okno o, Canvas c, int i, Rect r)
         {
             int nr = i, pu = o.PulpitStrony(i); bool tu = o.Pulpit.Teraz == pu; var ra = new Rectangle { Width = r.Width, Height = r.Height, RadiusX = 40, RadiusY = 40, Stroke = tu ? Kolo.Mieta : Kolo.Linia, StrokeThickness = tu ? 2.5 : 1.5, IsHitTestVisible = false }; Canvas.SetLeft(ra, r.X); Canvas.SetTop(ra, r.Y); c.Children.Add(ra);

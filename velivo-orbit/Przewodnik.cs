@@ -64,18 +64,18 @@ namespace VelivoOrbit
             if (nakladka.Visibility == Visibility.Visible) return; var id = rada != Rada.Brak || uklada || czyta || powitanie != null ? null : MiejsceP(); if (kartaP != null && !kartaNakladki && id == kartaId) return; ZdejmijKarte(); if (U.Rady == 0 || id == null) return; if (id != "") { PierwszyRaz(id, false); return; } if (!U.Prowadz) return;
             if (dalejBylo) return; var n = Dalej.FirstOrDefault(x => !U.Zna.Contains(x.id)); if (n.id == null) { U.Prowadz = false; Zapisz(); return; } Karta("", Tr(n.t), Tr(n.o), _miejscaP.TryGetValue(n.id, out var mp) ? mp.rys : "o-zamien", Tr("Pokaż mi"), () => { dalejBylo = false; n.a(); }, Tr("Później"), () => dalejBylo = true, false);
         }
-        // karta zostaje, aż ktoś ją przeczyta albo pójdzie dalej; miejsce jest poznane od razu, więc druga wizyta jest już spokojna
+        // miejsce jest poznane dopiero po „Rozumiem”: bez tego karta wraca przy każdej następnej wizycie (właściciel 2026-12-29)
         internal void PierwszyRaz(string id, bool zNakladki)
         {
-            if (U.Rady == 0 || (U.Rady == 1 ? U.Zna.Contains(id) : terazP.Contains(id))) return; terazP.Add(id); if (!U.Zna.Contains(id)) { U.Zna.Add(id); Zapisz(); } dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { }, Tr("Bez podpowiedzi"), () => Radz(0), zNakladki);
+            if (U.Rady == 0 || (U.Rady == 1 ? U.Zna.Contains(id) : terazP.Contains(id))) return; dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { terazP.Add(id); if (!U.Zna.Contains(id)) { U.Zna.Add(id); Zapisz(); } }, Tr("Bez podpowiedzi"), () => Radz(0), zNakladki);
         }
         // jeden wybór na wszystkie podpowiedzi: karty w miejscach i pomoc po kilku kliknięciach w puste. Krótkie dymki z nazwą i ostrzeżenia przed utratą pracy zostają zawsze
-        internal static readonly string[] Radzenie = { "Bez podpowiedzi", "Rzadko", "Zawsze" }; readonly HashSet<string> terazP = new HashSet<string>();   // terazP - pokazane od uruchomienia
+        internal static readonly string[] Radzenie = { "Bez podpowiedzi", "Rzadko", "Zawsze" }; readonly HashSet<string> terazP = new HashSet<string>();   // terazP - „Rozumiem” od uruchomienia
         void WybierzRadzenie() { var l = new[] { 2, 1, 0 }; Wybierz(Tr("Kiedy podpowiadać?"), Array.IndexOf(l, U.Rady), l.Select(i => (Tr(Radzenie[i]), (Action)(() => Radz(i)))).ToList(), "u-jak", "p-pytanie", "u-ukryte"); }
         void Radz(int ile)
         {
             U.Rady = ile; U.Pomoc = ile > 0; if (ile == 0) { U.Prowadz = false; ZdejmijKarte(); } terazP.Clear(); Zapisz(); if (nakladka.Visibility != Visibility.Visible) Rysuj(null, false);
-            MeldujZmiane(Meldunki.Gotowe, Tr("Podpowiedzi: ") + Tr(Radzenie[ile]).ToLower(), Tr(ile == 2 ? "Orbit opisze każde miejsce po każdym uruchomieniu" : ile == 1 ? "Orbit opisze każde miejsce tylko za pierwszym razem" : "Włączysz je znowu w Ustawieniach: Nauka i pomoc"));
+            MeldujZmiane(Meldunki.Gotowe, Tr("Podpowiedzi: ") + Tr(Radzenie[ile]).ToLower(), Tr(ile == 2 ? "Orbit opisze każde miejsce po każdym uruchomieniu" : ile == 1 ? "Opis miejsca wraca, dopóki nie klikniesz „Rozumiem”" : "Włączysz je znowu w Ustawieniach: Nauka i pomoc"));
         }
         void Prowadzenie(bool tak) { if (!tak) { Radz(0); return; } U.Prowadz = U.Pomoc = true; U.Rady = Math.Max(1, U.Rady); terazP.Clear(); U.Zna.Clear(); dalejBylo = false; Zapisz(); MeldujZmiane(Meldunki.Gotowe, Tr("Orbit będzie Cię prowadzić"), Tr("Powie, do czego jest każde nowe miejsce")); DoSrodka(); }
         void ZdejmijKarte() { if (kartaP == null) return; ((Grid)Content).Children.Remove(kartaP); kartaP = null; kartaId = null; }

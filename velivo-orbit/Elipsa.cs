@@ -12,17 +12,18 @@ using System.Windows.Shapes;
 namespace VelivoOrbit
 {
     // 🛸 okno w kształcie elipsy (pomysł i makieta właściciela 2026-12-28): równoleżniki t od -1 (góra) do 1 (dół) wyginają się razem z brzegiem i zbliżają do siebie przy bokach, więc napisy, przyciski i wiersze idą po łuku. x liczone od środka
-    sealed class KsztaltElipsy
+    class KsztaltElipsy
     {
         internal readonly double X, Y, A, B; internal KsztaltElipsy(double x, double y, double a, double b) { X = x; Y = y; A = a; B = b; }
         internal double Zwezenie(double x) => Math.Sqrt(Math.Max(0, 1 - x / A * (x / A)));
-        internal Point P(double x, double t) => new Point(X + x, Y + t * B * Zwezenie(x));
-        internal double Kat(double x, double t) { var a = P(x - 2, t); var b = P(x + 2, t); return Math.Atan2(b.Y - a.Y, 4) * 180 / Math.PI; }
-        // pas od x1 do x2 wzdłuż równoleżnika, z okrągłymi końcami; ht - połowa grubości w części wysokości
-        internal Geometry Pas(double t, double x1, double x2, double ht)
+        internal virtual Point P(double x, double t) => new Point(X + x, Y + t * B * Zwezenie(x));
+        internal virtual double Krok(double x, double t) => Math.Cos(Kat(x, t) * Math.PI / 180);   // ile x przypada na jednostkę długości napisu
+        internal virtual double Kat(double x, double t) { var a = P(x - 2, t); var b = P(x + 2, t); return Math.Atan2(b.Y - a.Y, 4) * 180 / Math.PI; }
+        // pas od x1 do x2 wzdłuż równoleżnika, z okrągłymi końcami (w kapsule prosty jest ten, za którym stoi sąsiad); ht - połowa grubości w części wysokości
+        internal Geometry Pas(double t, double x1, double x2, double ht, bool okL = true, bool okP = true)
         {
             double r = Math.Min(ht * B, (x2 - x1) / 2); var xs = new List<double>(); for (int i = 0; i <= 12; i++) xs.Add(x1 + r * (1 - Math.Cos(i / 12.0 * Math.PI / 2))); for (int i = 1; i < 24; i++) xs.Add(x1 + r + (x2 - x1 - 2 * r) * i / 24); for (int i = 12; i >= 0; i--) xs.Add(x2 - r * (1 - Math.Cos(i / 12.0 * Math.PI / 2)));
-            double H(double x) { double e = Math.Min(x - x1, x2 - x); return e >= r ? ht : ht * Math.Sqrt(Math.Max(0, 1 - (r - e) / r * ((r - e) / r))); } var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(P(xs[0], t - H(xs[0])), true, true); c.PolyLineTo(xs.Skip(1).Select(x => P(x, t - H(x))).Concat(Enumerable.Reverse(xs).Select(x => P(x, t + H(x)))).ToList(), true, true); } g.Freeze(); return g;
+            double H(double x) { double e = Math.Min(okL ? x - x1 : r, okP ? x2 - x : r); return e >= r ? ht : ht * Math.Sqrt(Math.Max(0, 1 - (r - e) / r * ((r - e) / r))); } var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(P(xs[0], t - H(xs[0])), true, true); c.PolyLineTo(xs.Skip(1).Select(x => P(x, t - H(x))).Concat(Enumerable.Reverse(xs).Select(x => P(x, t + H(x)))).ToList(), true, true); } g.Freeze(); return g;
         }
     }
 
@@ -43,10 +44,10 @@ namespace VelivoOrbit
         {
             if (s == tekst && ReferenceEquals(br, b)) return; b = br; InvalidateVisual(); if (s == tekst) return; tekst = s; var l = Znaki(s).ToList(); double cale = Szer(s, w, gruba), x = x0;
             if (cale > naj) { cale += Litera("…", w, gruba).sz; while (l.Count > 1 && (cale > naj || l[l.Count - 1] == " ")) { cale -= Litera(l[l.Count - 1], w, gruba).sz; l.RemoveAt(l.Count - 1); } l.Add("…"); }
-            if (gdzie >= 0) x -= cale * (gdzie == 0 ? 0.5 : 1) * Math.Cos(e.Kat(x, t) * Math.PI / 180); var g = new StreamGeometry { FillRule = FillRule.Nonzero };
+            if (gdzie >= 0) x -= cale * (gdzie == 0 ? 0.5 : 1) * e.Krok(x, t); var g = new StreamGeometry { FillRule = FillRule.Nonzero };
             using (var c = g.Open()) foreach (var z in l)
                 {
-                    var (k, sz) = Litera(z, w, gruba); double krok = sz * Math.Cos(e.Kat(x, t) * Math.PI / 180), sr = x + krok / 2; x += krok; if (k.Length == 0) continue; double kat = e.Kat(sr, t) * Math.PI / 180, cs = Math.Cos(kat), sn = Math.Sin(kat); var p = e.P(sr, t); Point M(Point q) { double a = q.X - sz / 2; return new Point(p.X + a * cs - q.Y * sn, p.Y + a * sn + q.Y * cs); }
+                    var (k, sz) = Litera(z, w, gruba); double krok = sz * e.Krok(x, t), sr = x + krok / 2; x += krok; if (k.Length == 0) continue; double kat = e.Kat(sr, t) * Math.PI / 180, cs = Math.Cos(kat), sn = Math.Sin(kat); var p = e.P(sr, t); Point M(Point q) { double a = q.X - sz / 2; return new Point(p.X + a * cs - q.Y * sn, p.Y + a * sn + q.Y * cs); }
                     foreach (var f in k) { c.BeginFigure(M(f[0]), true, true); c.PolyLineTo(f.Skip(1).Select(M).ToList(), false, false); }
                 }
             g.Freeze(); litery = g;
@@ -61,9 +62,9 @@ namespace VelivoOrbit
         static Brush SzkloGuzika => Kolo.Jasny ? Szklo(0xFFFFFFFF, 0xFFF3EFFF, 0xFFD9CFF3) : Szklo(0xF24A4E86, 0xF223264F, 0xF215172F); static Brush SzkloWiersza => Kolo.Jasny ? Szklo(0xE6FFFFFF, 0xD9F6F2FF, 0xD9E4DCF7) : Szklo(0xC03A3E72, 0xCC1D2044, 0xD915172F);
 
         // przycisk wygięty razem z oknem; zajmuje tylko swoje miejsce, więc kontroler i klawiatura trafiają w niego jak w każdy inny
-        Button GuzikLuku(Canvas c, KsztaltElipsy e, string t, double r, double x, double szer, double ht, double pismo, bool akcent, Action a, ImageSource znak = null, Brush obwod = null)
+        Button GuzikLuku(Canvas c, KsztaltElipsy e, string t, double r, double x, double szer, double ht, double pismo, bool akcent, Action a, ImageSource znak = null, Brush obwod = null, bool okL = true, bool okP = true)
         {
-            var g = e.Pas(r, x - szer / 2, x + szer / 2, ht); var q = g.Bounds; var linia = obwod ?? (akcent ? Kolo.Mieta : Kolo.Linia); var tlo = new Path { Data = g, Fill = SzkloGuzika, Stroke = linia, StrokeThickness = akcent || obwod != null ? 2 : 1.2 }; var w = new Canvas { Width = q.Width, Height = q.Height, RenderTransform = new TranslateTransform(-q.X, -q.Y) }; w.Children.Add(tlo); double od = znak == null ? 0 : pismo * 0.85; var na = new NapisLuku(e, t, r, x + od, 0, pismo, true, Kolo.Napis, szer - 24 - 2 * od); w.Children.Add(na); if (znak != null) ObrazLuku(w, e, znak, x - Math.Min(szer - 24 - 2 * od, NapisLuku.Szer(t, pismo, true)) / 2 - pismo * 0.4, r, pismo * 1.5);
+            var g = e.Pas(r, x - szer / 2, x + szer / 2, ht, okL, okP); var q = g.Bounds; var linia = obwod ?? (akcent ? Kolo.Mieta : Kolo.Linia); var tlo = new Path { Data = g, Fill = SzkloGuzika, Stroke = linia, StrokeThickness = akcent || obwod != null ? 2 : 1.2 }; var w = new Canvas { Width = q.Width, Height = q.Height, RenderTransform = new TranslateTransform(-q.X, -q.Y) }; w.Children.Add(tlo); double od = znak == null ? 0 : pismo * 0.85; var na = new NapisLuku(e, t, r, x + od, 0, pismo, true, Kolo.Napis, szer - 24 - 2 * od); w.Children.Add(na); if (znak != null) ObrazLuku(w, e, znak, x - Math.Min(szer - 24 - 2 * od, NapisLuku.Szer(t, pismo, true)) / 2 - pismo * 0.4, r, pismo * 1.5);
             var b = new Button { Template = _luk, Content = w, Width = q.Width, Height = q.Height, Cursor = Cursors.Hand, FocusVisualStyle = null, Tag = na }; void Stan() { bool nad = b.IsMouseOver || b.IsKeyboardFocused; tlo.Stroke = nad ? Kolo.Mieta : linia; tlo.StrokeThickness = b.IsKeyboardFocused ? 3 : nad || akcent || obwod != null ? 2 : 1.2; } b.MouseEnter += (s, z) => Stan(); b.MouseLeave += (s, z) => Stan(); b.GotKeyboardFocus += (s, z) => Stan(); b.LostKeyboardFocus += (s, z) => Stan(); b.Click += (s, z) => a(); System.Windows.Automation.AutomationProperties.SetName(b, t); Canvas.SetLeft(b, q.X); Canvas.SetTop(b, q.Y); c.Children.Add(b); return b;
         }
         static Image ObrazLuku(Canvas c, KsztaltElipsy e, ImageSource i, double x, double t, double d) { var p = e.P(x, t); var im = new Image { Source = i, Width = d, Height = d, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(e.Kat(x, t)), IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); Canvas.SetLeft(im, p.X - d / 2); Canvas.SetTop(im, p.Y - d / 2); c.Children.Add(im); return im; }

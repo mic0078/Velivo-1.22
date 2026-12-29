@@ -2356,7 +2356,7 @@ namespace Velivo
             { "Zawsze", "Always" },
             { "Kiedy podpowiadać?", "When to give hints?" },
             { "Orbit opisze każde miejsce po każdym uruchomieniu", "Orbit will describe each place after every start" },
-            { "Orbit opisze każde miejsce tylko za pierwszym razem", "Orbit will describe each place only the first time" },
+            { "Opis miejsca wraca, dopóki nie klikniesz „Rozumiem”", "A place is described until you click “Got it”" },
             { "Włączysz je znowu w Ustawieniach: Nauka i pomoc", "Turn them on again in Settings: Learning and help" },
             { "Wrócisz przyciskiem „Układ” albo w Ustawieniach: Programy i okna", "Go back with the “Layout” button or in Settings: Programs and windows" },
             { "Zmień, jak wygląda to miejsce", "Change how this place looks" },

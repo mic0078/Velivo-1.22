@@ -141,7 +141,7 @@ namespace VelivoOrbit
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
         public bool SteryNapisy { get; set; }   // napisy przy głównych przyciskach w Sterach; nowa osoba ma je, dopóki Orbit ją prowadzi
-        public int Rady { get; set; } = 1;   // podpowiedzi: 0 bez, 1 rzadko (raz w każdym miejscu), 2 zawsze (raz w każdym miejscu po każdym uruchomieniu); właściciel 2026-12-29
+        public int Rady { get; set; } = 1;   // podpowiedzi: 0 bez, 1 rzadko (w każdym miejscu, aż do „Rozumiem”), 2 zawsze (po każdym uruchomieniu od nowa, też do „Rozumiem”); właściciel 2026-12-29
         public bool Prowadz { get; set; }   // przewodnik w nowych miejscach (Przewodnik.cs); włącza się po pierwszych krokach nowego użytkownika
         public List<string> Zna { get; set; } = new List<string>();   // miejsca, które przewodnik już opisał
         public int LadWidok { get; set; }   // Ładownia: 0 duże kafle, 1 małe, 2 lista

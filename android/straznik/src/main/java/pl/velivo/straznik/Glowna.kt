@@ -102,6 +102,8 @@ class Glowna : Activity() {
             if (Vpn.dziala) addView(wiersz(ZIEL, t("VPN włączony – ", "VPN on – ") + Vpn.aktywna(this@Glowna), if (Ochrona.wlaczona(this@Glowna)) t("strony sprawdza DNS Quad9 w tunelu", "sites checked by Quad9 DNS in the tunnel") else ""))
             else addView(if (Ochrona.aktywna) wiersz(ZIEL, t("Ochrona linków włączona", "Link protection on"), t("dziś zablokowane: $dzis", "blocked today: $dzis"))
                 else wiersz(ZOLT, t("Ochrona linków wyłączona", "Link protection off"), t("włącz w ⚙ Ustawienia", "turn on in ⚙ Settings")))
+            addView(if (Kody.wlaczone(this@Glowna)) wiersz(ZIEL, t("Kody logowania pilnowane", "Sign-in codes watched"), t("ostrzegę, gdy przyjdzie kod, o który nie prosisz", "I will warn you about codes you did not ask for"))
+                else wiersz(ZOLT, t("Kody logowania bez ochrony", "Sign-in codes not watched"), t("włącz w ⚙ Ustawienia", "turn on in ⚙ Settings")))
         })
         tresc.addView(przycisk("🔍 " + t("Sprawdź teraz", "Check now"), true) { sprawdz() })
         if (!getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
@@ -261,6 +263,16 @@ class Glowna : Activity() {
             addView(przelacznik(t("Sprawdzaj oryginalność co tydzień", "Check originality weekly"), "tydzien", true) {})
         })
         tresc.addView(napis(t("Ochrona linków działa jak lokalny VPN: widzi tylko nazwy stron w samym telefonie – nie widzi treści, haseł ani wiadomości i niczego nie wysyła. Android pozwala na jeden VPN naraz.", "Link protection works as a local VPN: it only sees site names on the phone – not content, passwords or messages, and sends nothing. Android allows one VPN at a time."), 12f, SZARY))
+        // stan prosto z Androida; włącza i wyłącza go tylko użytkownik, w ustawieniach systemu
+        val kody = Kody.wlaczone(this)
+        tresc.addView(karta().apply {
+            addView(wiersz(if (kody) ZIEL else ZOLT, if (kody) t("Pilnuję kodów logowania", "Watching sign-in codes") else t("Kody logowania bez ochrony", "Sign-in codes not watched"),
+                t("Gdy ktoś w wiadomości prosi Cię o kod, od razu usuwam to powiadomienie i mówię, kto pisał. Ostrzegam też, gdy przychodzi kod do WhatsApp i gdy inny kod przychodzi przy zgaszonym ekranie. Powiadomienia sprawdzam tylko w telefonie – nic nie zapisuję ani nie wysyłam.", "When a message asks you for a code, I remove that notification at once and tell you who wrote. I also warn you when a WhatsApp code arrives, and when another code arrives while the screen is off. Notifications are checked only on the phone – nothing is saved or sent.")))
+            addView(przycisk("🔐 " + if (kody) t("Zmień w ustawieniach Androida", "Change in Android settings") else t("Włącz pilnowanie kodów", "Watch my codes"), !kody) {
+                if (runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }.isFailure) Toast.makeText(this@Glowna, t("Otwórz Ustawienia telefonu i wpisz: dostęp do powiadomień", "Open phone Settings and search: notification access"), Toast.LENGTH_LONG).show() })
+            if (!kody && Build.VERSION.SDK_INT >= 33) { addView(napis(t("Na liście wybierz Velivo Strażnik i zezwól. Gdy przełącznik jest szary: otwórz „Informacje o aplikacji”, trzy kropki u góry → „Zezwól na ustawienia z ograniczeniami” i spróbuj jeszcze raz.", "Pick Velivo Strażnik on the list and allow it. If the switch is grey: open “App info”, three dots at the top → “Allow restricted settings”, then try again."), 13f, SZARY).apply { setPadding(0, dp(8), 0, 0) })
+                addView(przycisk(t("Informacje o aplikacji", "App info")) { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } }) }
+        })
         val pm = getSystemService(android.os.PowerManager::class.java)
         if (!pm.isIgnoringBatteryOptimizations(packageName)) tresc.addView(przycisk("🔋 " + t("Nie usypiaj Strażnika (ważne na Oppo, Xiaomi, Huawei)", "Don't put the Guard to sleep (important on Oppo, Xiaomi, Huawei)"), true) {
             runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } })

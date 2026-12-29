@@ -127,8 +127,14 @@ namespace VelivoOrbit
         void MenuPulpitu(int i, Point p)
         {
             var l = new List<(string, Action)>(); if (i != Pulpit.Teraz) l.Add((Tr("Przejdź"), () => { Pulpit.Przejdz(i); Rysuj(null, true); dolny.Odswiez(); })); l.Add((Tr("Zmień nazwę"), () => Wpisz(Tr("Nazwa pulpitu"), Pulpit.Nazwa(i), n => { U.Pulpity[i] = n; Zapisz(); Rysuj(null, false); dolny.Odswiez(); })));
-            l.Add((Tr("Usuń pulpit"), () => Pytanie(Tr("Usunąć pulpit ") + Pulpit.Nazwa(i) + Tr("? Programy zostają otwarte, przejdą na sąsiedni."), Tr("Usuń pulpit"), () => { przestrzen?.KoniecOba(); Pulpit.Usun(i); Zapisz(); Rysuj(null, false); dolny.Odswiez(); }))); Krag(p, Pulpit.Nazwa(i), l);
+            l.Add((Tr("Zamknij pulpit"), () => ZamknijPulpit(i))); Krag(p, Pulpit.Nazwa(i), l);
         }
+        // „to nie okno, to drugi pulpit” (właściciel 2026-12-29): zamyka się tylko miejsce, programy idą na sąsiedni, a pliki są wspólne
+        internal void KtoryZamknac() => Krag(Srodek(), Tr("Który pulpit zamknąć?"), Enumerable.Range(0, Pulpit.Ile).Select(i => (Pulpit.Nazwa(i), (Action)(() => ZamknijPulpit(i)))).ToList());
+        void ZamknijPulpit(int i) => Pytanie(Tr("Zamknąć: ") + Pulpit.Nazwa(i) + "?\n\n" + Tr("To nie okno, tylko osobny pulpit. Otwarte programy przejdą na: ") + Pulpit.Nazwa(i == 0 ? 1 : i - 1) + "\n\n" + Tr("Nic nie zginie"), Tr("Zamknij pulpit"), () =>
+        {
+            przestrzen?.KoniecOba(); miejscaPulpitow.Clear(); Pulpit.Usun(i); Zapisz(); Dzwiek.Graj("odlozenie"); if (w.T == Typ.Otwarte) Rysuj(null, false); else ZostanTutaj(); PoZmianiePulpitu();
+        }, false, 560, 0.036);
         // małe koła przy programie pod myszą: zamknij i na inny pulpit - to samo, co w menu prawego przycisku
         readonly List<Kolo> przyOknie = new List<Kolo>();
         void PokazPrzyOknie(Kolo k)
@@ -142,7 +148,7 @@ namespace VelivoOrbit
         // ---------- pod ręką: przenoszenie z oprawy i przełączanie w Sterach (właściciel 2026-12-28: „to jest schowane”) ----------
         // przy dwóch monitorach drugim pulpitem jest drugi ekran, więc przyciski są tylko wtedy, gdy ktoś i tak ma kilka pulpitów
         internal bool PulpityNaWierzchu => Pulpit.Ile > 1 || !DwaEkrany;
-        internal const string ZnakPulpitu = "M3,5 H21 V17 H3 Z M9,20 H15";
+        internal const string ZnakPulpitu = "M3,5 H21 V17 H3 Z M9,20 H15", ZnakBezPulpitu = ZnakPulpitu + " M9.5,8.5 L14.5,13.5 M14.5,8.5 L9.5,13.5";
         internal (string, string, string, Action)[] DoWyboruPulpitu(string opis, Action<int> a) => Enumerable.Range(0, Pulpit.Ile).Where(i => i != Pulpit.Teraz).Select(i => (Pulpit.Nazwa(i), opis, ZnakPulpitu, (Action)(() => a(i)))).Concat(Pulpit.Ile < Pulpity.Najwiecej ? new[] { (Tr("Nowy pulpit"), Tr("Puste miejsce na inne programy"), ZnakPlus, (Action)(() => a(KolejnyPulpit()))) } : new (string, string, string, Action)[0]).ToArray();
         internal int KolejnyPulpit() { int i = Pulpit.Nowy(Tr("Pulpit ") + (Pulpit.Ile + 1)); Zapisz(); return i; }
         internal void NaDrugiPulpit(IntPtr h) => OknoNaPulpit(h, Pulpit.Ile < 2 ? KolejnyPulpit() : 1 - Pulpit.Gdzie(h));

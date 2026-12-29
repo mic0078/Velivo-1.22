@@ -136,8 +136,8 @@ namespace VelivoOrbit
         internal void Obok(IntPtr h)
         {
             if (EkranOkna(h) is DrugiEkran de) { de.Obok(); return; }
-            if (przestrzen == null) { Powiedz(Tr("Programy są w zwykłych oknach. Zmienisz to w Ustawieniach")); return; } DoKregow();
-            void Ustaw(bool pion) { Win.Pokaz(h); przestrzen?.Pokaz(h); przestrzen?.CzekajNaDrugi(pion); DoKregow(); CoTerazObok(pion, null, () => przestrzen?.NieCzekajNaDrugi()); }
+            if (przestrzen == null) { Powiedz(Tr("Programy są w zwykłych oknach. Zmienisz to w Ustawieniach")); return; } KosmosTutaj(h);
+            void Ustaw(bool pion) { Win.Pokaz(h); przestrzen?.Pokaz(h); przestrzen?.CzekajNaDrugi(pion); KosmosTutaj(h); CoTerazObok(pion, null, () => przestrzen?.NieCzekajNaDrugi()); }
             Krag(Srodek(), Tr("Jak ustawić?"), new List<(string, Action)> { (Tr("W poziomie: obok siebie"), () => Ustaw(false)), (Tr("W pionie: jeden nad drugim"), () => Ustaw(true)) }, true, "obok-poziom", "obok-pion");
         }
         // prawy przycisk na kole w listwie

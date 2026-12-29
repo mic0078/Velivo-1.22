@@ -141,7 +141,7 @@ namespace VelivoOrbit
         {
             SchowajPrzyOknie(k); if (ciagniete != null || przyOknie.Count > 0) return; double d = Math.Max(32, Math.Min(42, k.D * 0.24)); var h = k.H;
             void M(string znak, uint barwa, string opis, double x, Action a) { var m = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(opis), H = IntPtr.Zero }; Panel.SetZIndex(m, 50); m.Sama(PanelWindows.Obraz(znak, barwa), opis, d * 0.56); m.Click += (s, e) => a(); m.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; m.Postaw(pole, new Point(k.Srodek.X + x * k.D * 0.36, k.Srodek.Y - k.D * 0.36)); przyOknie.Add(m); }
-            M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij"), 1, () => Win.Zamknij(new[] { h })); M("M4,12 H19 M13,6 L19,12 L13,18", Nieb, Tr("Na inny pulpit"), -1, () => DokadOkno(h));
+            M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij ten program"), 1, () => Win.Zamknij(new[] { h })); M("M4,12 H19 M13,6 L19,12 L13,18", Nieb, Tr("Na inny pulpit"), -1, () => DokadOkno(h));
         }
         void SchowajPrzyOknie(Kolo zostaw) { if (zostaw != null && przyOknie.Count > 0 && przyOknie.Any(m => m.IsMouseOver)) return; foreach (var m in przyOknie) pole.Children.Remove(m); przyOknie.Clear(); }
 
@@ -166,7 +166,7 @@ namespace VelivoOrbit
         List<IntPtr> OknaStrony(int s) { var l = new HashSet<IntPtr>(OtwarteTutaj().Where(x => Strona(x.h) == s).Select(x => x.h)); return Win.Otwarte().Where(l.Contains).ToList(); }
         internal void ObaPulpity()
         {
-            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; Dzwiek.Graj("odlozenie");
+            Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; przestrzen.DoPary = (h, d) => Pulpit.Przenies(h, Pulpit.Gdzie(d)); Dzwiek.Graj("odlozenie");
             var bylo = przestrzen.Biezacy; przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
             PokazProgram(l.Contains(bylo) ? bylo : l[0]); Pulpit.Przejdz(a); PoZmianiePulpitu(); listwa?.Opraw();
         }

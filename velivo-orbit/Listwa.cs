@@ -67,7 +67,17 @@ namespace VelivoOrbit
         }
         // dymek wygląda jak przyciski w Sterach: szkło, zaokrąglenie, obwódka i cień
         static readonly ControlTemplate _dymek = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ToolTip'><Grid Margin='8,4,8,12'><Border CornerRadius='22' Margin='-4,3,-4,-9' Background='{DynamicResource PigulkaCien}' Opacity='0.1'/><Border CornerRadius='20' Margin='-2,2,-2,-6' Background='{DynamicResource PigulkaCien}' Opacity='0.2'/><Border CornerRadius='19' Margin='-1,1,-1,-3' Background='{DynamicResource PigulkaCien}' Opacity='0.34'/><Border CornerRadius='18' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' Padding='{TemplateBinding Padding}'><ContentPresenter/></Border></Grid></ControlTemplate>");
-        internal static ToolTip Dymek(string t) => new ToolTip { Template = _dymek, HasDropShadow = false, Content = Kolo.T(t, 14, FontWeights.Normal), Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, Padding = new Thickness(16, 7, 16, 8), Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        // po najechaniu pełne zdanie: co się stanie i z czym, także przy krótkich nazwach przycisków (właściciel 2026-12-29: „ale co obok, ale co zamknij”)
+        static readonly Dictionary<string, string> _jasno = new Dictionary<string, string>
+        {
+            ["Obok"] = "Ustaw obok tego programu drugi. Za chwilę go wskażesz", ["Obok: dwa okna naraz"] = "Ustaw obok tego programu drugi. Za chwilę go wskażesz", ["Tylko ten"] = "Zostaw tylko ten program, bez drugiego obok",
+            ["Ustaw obok siebie"] = "Ustaw te dwa programy obok siebie", ["Ustaw jeden nad drugim"] = "Ustaw te dwa programy jeden nad drugim", ["Zamknij"] = "Zamknij to okienko", ["Zwiń na orbitę"] = "Zwiń ten program. Działa dalej i krąży w Kosmosie jako mała kula",
+            ["Na cały ekran"] = "Powiększ ten program na cały ekran", ["Oryginalna wielkość"] = "Pokaż ten program w jego zwykłej wielkości", ["Na drugi ekran"] = "Przenieś ten program na drugi ekran", ["Na inny pulpit"] = "Przenieś ten program na inny pulpit",
+            ["Tylko ten pulpit"] = "Pokaż tylko ten pulpit, na całym ekranie", ["Szybkie przyciski"] = "Rozwiń rząd szybkich przycisków", ["Kalendarz"] = "Otwórz kalendarz", ["Wróć"] = "Wróć do poprzedniego miejsca", ["Dalej"] = "Idź do przodu, tam, skąd było „Wróć”",
+            ["Ostatnie miejsca"] = "Pokaż ostatnio odwiedzone miejsca", ["Szukaj"] = "Szukaj na tym komputerze", ["Zarządca programów"] = "Otwórz listę programów, żeby je sprawdzić albo odinstalować", ["Większe albo mniejsze"] = "Zmień wielkość tego małego okna", ["Przywróć do normalnej wielkości"] = "Przywróć ten program do normalnej wielkości"
+        };
+        static string Jasno(string t) { foreach (var x in _jasno) if (t == Tr(x.Key)) return Tr(x.Value); return t; }
+        internal static ToolTip Dymek(string t) => new ToolTip { Template = _dymek, HasDropShadow = false, Content = Kolo.T(Jasno(t), 14, FontWeights.Normal), Background = Kolo.TloDymka, BorderBrush = Kolo.Linia, Padding = new Thickness(16, 7, 16, 8), Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
 
         // wysokość listwy w punktach ekranu: zawsze zasłania cały pasek Windows, gdy jest na dole
         // przy programie bez oprawy (Luzem) tylko tyle, ile ma pasek - zmaksymalizowane okno kończy się dokładnie nad nim

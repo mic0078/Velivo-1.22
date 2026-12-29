@@ -84,7 +84,7 @@ namespace VelivoOrbit
                 }
                 Kolo G(string opis, UIElement znak, Action a) { var k = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { Content = znak, ToolTip = Listwa.Dymek(opis) }; System.Windows.Automation.AutomationProperties.SetName(k, opis); k.Click += (q, e) => a(); return k; }
                 Kolo Z(string opis, string znak, double ile, Action a) { var k = G(opis, null, a); k.Sama(PanelWindows.Obraz(znak, 0xFF5FE3C0), opis, d * ile); return k; }
-                Prawy(G(Tr("Zamknij"), Okno.Krzyzyk(), () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
+                Prawy(G(Tr("Zamknij ten program"), Okno.Krzyzyk(), () => o.ZamknijOkno(uch))); if (zewn) { Napis1(); continue; }
                 if (!x.Stala && !P.WOba(uch)) Prawy(Z(Tr(wl ? "Na cały ekran" : "Oryginalna wielkość"), wl ? "M4,9 V4 H9 M4,4 L10,10 M20,15 V20 H15 M20,20 L14,14" : "M10,4 V10 H4 M10,10 L4,4 M14,20 V14 H20 M14,14 L20,20", 0.56, () => o.ZmienWielkosc(uch)));
                 // drugi ekran: z napisem, gdy jest na niego miejsce
                 if (o.DwaEkrany && !x.Przypiete && P.Ustawialne(uch) && r.Width >= 420)

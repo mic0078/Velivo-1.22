@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pakiet MSIX do Microsoft Store: Velivo Orbit. Wartości w nawiasach klamrowych wpisuje zbuduj-sklep.ps1 (tożsamość z Partner Center → Product identity). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 uap5 desktop desktop6 rescap">
+  <Identity Name="{NAZWA}" Publisher="{WYDAWCA}" Version="{WERSJA}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Velivo Orbit</DisplayName>
+    <PublisherDisplayName>{NAZWA_WYDAWCY}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- Orbit zarządza plikami użytkownika: bez tego kopia do folderu w AppData trafiłaby do prywatnego folderu paczki, a program, dla którego jest, by jej nie zobaczył;
+         ustawienie dymków powiadomień i karty graficznej trafiłoby do prywatnego rejestru; oba wymagają unvirtualizedResources i Windows 10 2004 -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pl-PL" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="VelivoOrbit" Executable="VelivoOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Velivo Orbit" Description="Your whole computer as planets around one circle: programs, files, music and settings in one click" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- start z Windows: wyłączony, dopóki użytkownik sam go nie włączy w Ustawieniach Orbita (src/StartZWindows.cs: zadanie o tej samej nazwie co wpis Run w zwykłej instalacji) -->
+        <desktop:Extension Category="windows.startupTask" Executable="VelivoOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="VelivoOrbit" Enabled="false" DisplayName="Velivo Orbit" />
+        </desktop:Extension>
+        <!-- stały adres programu: alarm ustawiony w Orbicie dzwoni z Harmonogramu zadań Windows także wtedy, gdy Orbit jest zamknięty (velivo-orbit/Paczka.cs) -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="VelivoOrbit.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="VelivoOrbit.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <!-- powiadomienia Windows widoczne w Orbicie (Windows pyta o zgodę), przełączniki Wi-Fi i Bluetooth, nagranie ekranu z głosem -->
+    <uap3:Capability Name="userNotificationListener" />
+    <DeviceCapability Name="radios" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>

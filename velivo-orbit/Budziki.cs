@@ -54,7 +54,7 @@ namespace VelivoOrbit
         // wykonuje się w tle, po kolei; ok = czy Windows przyjął
         internal static void WWindows(Budzik b, bool jest, Action<bool> ok)
         {
-            string n = Nazwa(b), x = jest ? Xml(b, DateTime.Now, Process.GetCurrentProcess().MainModule.FileName) : null; _kolejka.Dodaj(() =>
+            string n = Nazwa(b), x = jest ? Xml(b, DateTime.Now, Paczka.Ja) : null; _kolejka.Dodaj(() =>
             {
                 if (x == null) { Schtasks("/delete /f /tn \"" + n + "\""); ok?.Invoke(true); return; } string p = Path.Combine(Dziennik.Folder, "alarm-" + b.Id + ".xml"); bool dobrze = false;
                 try { Directory.CreateDirectory(Dziennik.Folder); File.WriteAllText(p, x, Encoding.Unicode); dobrze = Schtasks("/create /f /tn \"" + n + "\" /xml \"" + p + "\"") == 0; if (!dobrze) Dziennik.Blad(new InvalidOperationException("schtasks nie przyjął alarmu"), "alarmy"); }

@@ -39,7 +39,7 @@ namespace VelivoOrbit
             });
         }
         // program, który Windows ma do poprawiania takich plików; gdy żadnego nie wybrano, Paint albo Notatnik
-        internal static Func<string, string, string, bool> Poprawia = (plik, arg, jak) => { try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(plik, arg) { UseShellExecute = true, Verb = jak })) return true; } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is IOException) { return false; } };
+        internal static Func<string, string, string, bool> Poprawia = (plik, arg, jak) => { if (Paczka.PrzezPulpit(plik, arg, jak)) return true; try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(plik, arg) { UseShellExecute = true, Verb = jak })) return true; } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is IOException) { return false; } };
         void Edytuj(Rzecz r, Rodzaj co)
         {
             var n = r.Nazwa.Split('\n')[0]; Dzwiek.Graj("program"); Powiedz(Tr("Otwieram do poprawek: ") + n); ThreadPool.QueueUserWorkItem(_ => { if (!Poprawia(r.Otworz, "", "edit") && !Poprawia(co == Rodzaj.Zdjecie ? "mspaint.exe" : "notepad.exe", "\"" + r.Otworz + "\"", "")) Dispatcher.BeginInvoke(new Action(() => Powiedz(Tr("Nie ma programu do poprawiania tego pliku. Trzeba go najpierw zainstalować")))); });

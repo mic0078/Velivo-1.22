@@ -19,6 +19,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Prefer32Bit>false</Prefer32Bit>
     <Version>1.24</Version>
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- w paczce z Microsoft Store start z Windows przez zadanie paczki (src/StartZWindows.cs); działa tylko w paczce -->
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

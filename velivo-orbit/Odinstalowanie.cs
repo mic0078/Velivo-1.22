@@ -19,7 +19,7 @@ namespace VelivoOrbit
     {
         internal sealed class Wpis { internal string Klucz, Nazwa, Polecenie, Ikona, Folder, Pakiet; internal bool Uzytkownika, Stary; internal long Rozmiar; internal DateTime Od; }   // Rozmiar i Od z zapisów Windows; 0 = nie podał
         const string Spis = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-        internal static Func<List<Wpis>> Czyta = Czytaj; internal static Action<string, string> Rusz = (plik, arg) => { string f = null; if (plik.Length > 2 && plik[1] == ':') f = Path.GetDirectoryName(plik); using (Process.Start(new ProcessStartInfo(plik, arg) { UseShellExecute = true, WorkingDirectory = f ?? "" })) { } };
+        internal static Func<List<Wpis>> Czyta = Czytaj; internal static Action<string, string> Rusz = (plik, arg) => { if (Paczka.PrzezPulpit(plik, arg)) return; string f = null; if (plik.Length > 2 && plik[1] == ':') f = Path.GetDirectoryName(plik); using (Process.Start(new ProcessStartInfo(plik, arg) { UseShellExecute = true, WorkingDirectory = f ?? "" })) { } };
         // spis z pamięci, żeby kula była od razu; świeży odczyt go odnawia
         static volatile List<Wpis> spis; internal static Wpis ZPamieci(Rzecz r) => spis == null ? null : Znajdz(r, spis); internal static Wpis Swiezo(Rzecz r) { spis = Czyta(); return Znajdz(r, spis); } internal static List<Wpis> Odswiez() => spis = Czyta(); internal static void Przygotuj() => System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { spis = Czyta(); } catch (Exception ex) { Dziennik.Blad(ex, "spis programów"); } });
         static RegistryKey Korzen(bool uzytkownika, bool stary) => RegistryKey.OpenBaseKey(uzytkownika ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, stary ? RegistryView.Registry32 : RegistryView.Registry64);

@@ -21,11 +21,12 @@ namespace VelivoOrbit
             try { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = false })) { if (!p.WaitForExit(10000)) { p.Kill(); return -1; } return p.ExitCode; } }
             catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException) { Dziennik.Blad(ex, "schtasks"); return -1; }
         }
-        internal static bool Wlaczony() => Zadania("/Query /TN \"" + Nazwa + "\"") == 0 || StartZWindows.Wlaczony(Wpis);
+        internal static bool Wlaczony() => Paczka.Jest ? StartZWindows.Wlaczony(Wpis) : Zadania("/Query /TN \"" + Nazwa + "\"") == 0 || StartZWindows.Wlaczony(Wpis);
 
         // zwraca, co naprawdę jest włączone: 0 nic, 1 od razu przy logowaniu, 2 zwykły autostart
         internal static int Ustaw(bool tak)
         {
+            if (Paczka.Jest) { StartZWindows.Ustaw(Wpis, tak ? "" : null); return tak && StartZWindows.Wlaczony(Wpis) ? 2 : 0; }   // ze sklepu: zadanie startowe paczki, bez pierwszeństwa przed innymi
             StartZWindows.Ustaw(Wpis, null); Zadania("/Delete /TN \"" + Nazwa + "\" /F"); if (!tak) return 0;
             var f = Path.Combine(Path.GetTempPath(), "velivo-orbit-start.xml"); int k = -1;
             try { File.WriteAllText(f, Xml(WindowsIdentity.GetCurrent().Name, Ja), Encoding.Unicode); k = Zadania("/Create /TN \"" + Nazwa + "\" /XML \"" + f + "\" /F"); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zadanie startowe"); } finally { try { File.Delete(f); } catch (IOException) { } }

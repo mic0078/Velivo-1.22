@@ -137,7 +137,7 @@ namespace VelivoOrbit
         // osobne uruchomienie Orbita z uprawnieniami (okno zgody Windows) zamyka dokładnie te okna i się kończy; null = zrobione
         internal static Func<List<IntPtr>, string> ZamknijZaZgoda = l =>
         {
-            try { using (var p = Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--zamknij " + string.Join(" ", l.Select(h => h.ToInt64()))) { UseShellExecute = true, Verb = "runas" })) return p == null || p.WaitForExit(15000) && p.ExitCode == 0 ? null : Tr("Windows nie pozwolił zamknąć tego programu"); }
+            try { using (var p = Process.Start(new ProcessStartInfo(Paczka.Jest ? Sluza.Kopia() : Paczka.Ja, "--zamknij " + string.Join(" ", l.Select(h => h.ToInt64()))) { UseShellExecute = true, Verb = "runas" })) return p == null || p.WaitForExit(15000) && p.ExitCode == 0 ? null : Tr("Windows nie pozwolił zamknąć tego programu"); }
             catch (System.ComponentModel.Win32Exception ex) { if (ex.NativeErrorCode != 1223) Dziennik.Blad(ex, "zamykanie za zgodą"); return Tr(ex.NativeErrorCode == 1223 ? "Bez zgody program zostaje otwarty" : "Windows nie pozwolił zamknąć tego programu"); }
         };
         internal static int ZamknijTe(IEnumerable<string> l) { int k = 0; foreach (var s in l) if (!long.TryParse(s, out var n) || !Wyslij(new IntPtr(n))) k = 1; return k; }
@@ -152,6 +152,7 @@ namespace VelivoOrbit
                 try
                 {
                     bool powloka = co.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
+                    if (strony == null && Paczka.PrzezPulpit(co, arg, admin ? "runas" : "")) { wynik(null); return; }
                     // polecenie dla silnika stron programu za osłoną: zmienna trafia tylko do niego
                     lock (_srodowisko) try { if (strony != null) Environment.SetEnvironmentVariable(SilnikStron.Zmienna, strony); using (Process.Start(new ProcessStartInfo(powloka ? "explorer.exe" : co, powloka ? co : arg ?? "") { UseShellExecute = true, Verb = admin ? "runas" : "" })) { } } finally { if (strony != null) Environment.SetEnvironmentVariable(SilnikStron.Zmienna, null); }
                 }

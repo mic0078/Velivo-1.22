@@ -1,0 +1,54 @@
+==== ENGLISH – wklej w Partner Center → Properties → Privacy policy → Provide privacy policy text ====
+
+Privacy Policy – Velivo Orbit
+Publisher: Velivo Labs - MichAel
+Effective date: 29 December 2026
+
+1. Summary
+Velivo Orbit does not collect, sell, rent or share any personal information. There is no account, no Velivo cloud, no advertising, no analytics and no tracking.
+
+2. Information the app processes
+To show your computer as planets, the app reads the list of installed programs, desktop, file and folder names, and the size and position of open windows. Only on this computer it remembers what you open and when, so it can suggest things and show recent items. If you allow it in Windows, it shows notifications from your programs; they stay in the app's memory and settings on this computer. If you turn on "Network access" shields or application traffic counting, it shows which programs connect to the network and how much data they use, not the content. Screen recordings and microphone sound are captured only when you start a recording and are saved as files on your computer. Settings, learned suggestions and the log stay in your user folder.
+
+3. Information shared with third parties
+The app does not send your data to the author or anyone else. It connects to the internet only to fetch the picture of the day and space news (from NASA and from the Velivo project page on GitHub) when these features are on, and to open a web page or a web search when you ask for it. Those sites receive what every web request contains, such as your IP address, and their own policies apply.
+
+4. Your choices
+You can turn off suggestions, notifications, space news, traffic counting and any other feature in Settings, and clear what the app has learned. After the app is uninstalled, its folder %LOCALAPPDATA%\Velivo\Orbit may remain; you can delete it yourself.
+
+5. Children
+The app does not collect information from anyone, including children.
+
+6. Changes
+If this policy changes, the new version will be published with the app update.
+
+7. Contact
+Through the Velivo project page on GitHub (github.com/mic0078/Velivo-1.22) or the support contact listed in the Microsoft Store.
+
+
+==== POLSKI ====
+
+Polityka prywatności – Velivo Orbit
+Wydawca: Velivo Labs - MichAel
+Obowiązuje od: 29 grudnia 2026
+
+1. W skrócie
+Velivo Orbit nie zbiera, nie sprzedaje i nie udostępnia danych osobowych. Nie ma konta, chmury Velivo, reklam, analityki ani śledzenia.
+
+2. Jakie dane przetwarza program
+Żeby pokazać Twój komputer jako planety, program czyta listę zainstalowanych programów, nazwy plików i folderów, pulpit oraz wielkość i położenie otwartych okien. Tylko na tym komputerze zapamiętuje, co i kiedy otwierasz, żeby podsuwać rzeczy i pokazywać ostatnie. Jeśli pozwolisz na to w Windows, pokazuje powiadomienia Twoich programów; zostają na tym komputerze. Gdy włączysz „Dostęp do sieci” albo liczenie ruchu aplikacji, pokazuje, które programy łączą się z siecią i ile danych zużywają, ale nie treść. Ekran i mikrofon nagrywa tylko wtedy, gdy sam rozpoczniesz nagranie, i zapisuje je jako plik na Twoim komputerze. Ustawienia, nauczone podpowiedzi i dziennik zostają w Twoim folderze użytkownika.
+
+3. Udostępnianie danych innym
+Program nie wysyła Twoich danych autorowi ani nikomu innemu. Łączy się z internetem tylko po zdjęcie dnia i nowości z kosmosu (z NASA i ze strony projektu Velivo na GitHubie), gdy te funkcje są włączone, oraz żeby otworzyć stronę albo wyszukiwanie, o które poprosisz. Te strony dostają to, co przy każdym połączeniu, na przykład adres IP, i obowiązują ich własne zasady.
+
+4. Twoje wybory
+W Ustawieniach wyłączysz podpowiedzi, powiadomienia, nowości z kosmosu, liczenie ruchu i każdą inną funkcję oraz wyczyścisz to, czego program się nauczył. Po odinstalowaniu może zostać folder %LOCALAPPDATA%\Velivo\Orbit; możesz go usunąć sam.
+
+5. Dzieci
+Program nie zbiera danych od nikogo, także od dzieci.
+
+6. Zmiany
+Nowa wersja polityki zostanie opublikowana razem z aktualizacją programu.
+
+7. Kontakt
+Przez stronę projektu Velivo na GitHubie (github.com/mic0078/Velivo-1.22) albo kontakt pomocy podany w Microsoft Store.

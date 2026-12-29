@@ -1,0 +1,197 @@
+==== POLISH (Poland) ====
+
+[Description]
+☀ TWÓJ KOMPUTER TO KOSMOS. TERAZ GO ZOBACZYSZ.
+Włączasz komputer i zamiast ikon porozrzucanych po pulpicie masz przed sobą planety. W środku płonie słońce, a na nim zegar i Twoje najważniejsze rzeczy. Klikasz planetę i jesteś na miejscu. Tyle trzeba umieć.
+
+A jeśli zatęsknisz za Ziemią, na górze ekranu jest przycisk „Wróć do zwykłego Windows”. Jedno kliknięcie i wszystko wygląda jak dawniej.
+
+🪐 PLANETY, CZYLI WSZYSTKO MA SWOJE MIEJSCE
+
+• Programy. Cały spis od A do Z, każdy z obrazkiem. Prawy przycisk i masz wszystko w jednym kole: otwórz, przypnij, zmień nazwę, odetnij od sieci.
+• Pliki i Dyski. Dwa foldery obok siebie, podgląd bez otwierania, pakowanie i rozpakowywanie ZIP.
+• Muzyka i Kino. Składasz własne biblioteki utworów i filmów i odtwarzasz jeden po drugim.
+• Gry, Internet, Praca, Komputer. Orbit sam rozpoznaje, co gdzie pasuje. Ty możesz wszystko przełożyć po swojemu i dodać własne planety.
+
+🌙 KSIĘŻYC: TWOJE ULUBIONE
+Kliknij gwiazdkę i rzecz ląduje na Twoim księżycu. Księżyców możesz mieć kilka: do pracy, do muzyki, do gier.
+
+🕳 CZARNA DZIURA: KOSZ
+Przeciągnij plik, a wpadnie do środka. Spokojnie, z tej czarnej dziury da się wrócić.
+
+🎛 STERY I KOKPIT
+• Wpisz dwie litery, a Orbit znajdzie program, plik albo ustawienie. Policzy też działanie.
+• Głośność, jasność, Wi-Fi, Bluetooth, zrzuty i nagrania ekranu, alarmy, minutnik i kalendarz: wszystko pod ręką.
+• Dwa programy obok siebie, małe okna w rogach, a zminimalizowane programy krążą jak satelity.
+• Prawdziwe wskaźniki procesora, pamięci, dysków, sieci i dźwięku.
+
+🛡 TARCZA: DOSTĘP DO SIECI
+Nie chcesz, żeby jakiś program łączył się z internetem? Odetniesz go kilkoma kliknięciami, bez grzebania w zaporze Windows. I tak samo łatwo przywrócisz.
+
+🎵 MUZYKA SFER
+Kosmiczna muzyka w tle i spokojne tony na odpoczynek. Wstaw też własną muzykę, a własne zdjęcie albo film ustaw jako tło całego kosmosu.
+
+🔭 DLA TYCH, KTÓRZY PATRZĄ W GWIAZDY
+Dziesięć światów, od Słońca po cały wszechświat: zdjęcia, liczby i ciekawostki napisane po ludzku. Do tego Zdjęcie dnia prosto z NASA. Może ktoś młody zobaczy tu pierwszy raz pierścienie Saturna i już nie przestanie patrzeć w niebo.
+
+🚀 DLA KAŻDEGO, TAKŻE ZA PIERWSZYM RAZEM
+• Wystarczy jeden przycisk myszy. Duże obrazki, zwykłe słowa.
+• Lekcje „Jak to działa” pokazują, a nie pouczają.
+• Zanim coś zniknie, Orbit najpierw zapyta.
+• Jasny albo ciemny wygląd, a animacje dobrane do komputera: od zupełnego spokoju po pełny ruch ze słońcem.
+
+CICHO JAK W PRÓŻNI
+Bez konta, bez reklam, bez zbierania danych. To, czego Orbit się o Tobie nauczy, zostaje na Twoim komputerze. A gdy otwierasz program, Orbit schodzi mu z drogi.
+
+Warto wiedzieć: Orbit nie zastępuje systemu Windows, tylko jego pulpit na ekranie, dopóki jest włączony. Pełne animacje najlepiej działają z osobną kartą graficzną albo z grafiką taką jak w Ryzen 7 5825U; na słabszym komputerze Orbit sam zaproponuje lżejsze. Dostęp do sieci zmienia reguły zapory Windows i wymaga zgody administratora. Zanim odinstalujesz Orbit, przywróć w nim dostęp do sieci programom, które odciąłeś.
+
+Język: polski i angielski, wybierany sam według języka Windows.
+
+O AUTORZE
+Programy Velivo tworzę sam: Velivo Labs - MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Orbit wymyśliłem, żeby komputer obsługiwało się intuicyjnie, a nie uczyło się jego obsługi. I żeby trochę zarażał kosmosem, zwłaszcza młodych.
+
+Zdjęcia planet: NASA i inni autorzy podpisani w programie. NASA nie promuje tego programu.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+Pierwsza wersja w Microsoft Store.
+
+[Product features - każda linia osobno]
+Programy, pliki, muzyka i gry jako planety zamiast ikon na pulpicie
+Wystarczy jeden przycisk myszy, duże obrazki i zwykłe słowa
+Jedno kliknięcie i wracasz do zwykłego Windows
+Szukanie programów, plików i ustawień po dwóch literach
+Odcinanie wybranego programu od internetu kilkoma kliknięciami
+Wszystkie czynności programu w jednym kole pod prawym przyciskiem
+Zarządca plików z dwoma folderami, podglądem i ZIP
+Dwa programy obok siebie i małe okna w rogach
+Zrzuty i nagrania ekranu, alarmy, minutnik i kalendarz
+Głośność, jasność, Wi-Fi i Bluetooth pod ręką
+Kokpit ze wskaźnikami procesora, pamięci, dysków i sieci
+Płonące słońce, żywe mgławice i czarna dziura jako kosz
+Dziesięć światów ze zdjęciami i ciekawostkami oraz Zdjęcie dnia z NASA
+Kosmiczna muzyka w tle, tony do relaksu i miejsce na własną muzykę
+Własne zdjęcie albo film jako tło
+Własne biblioteki muzyki i filmów
+Animacje dobrane do Twojego komputera
+Jasny i ciemny wygląd
+Bez konta, bez reklam, bez zbierania danych
+
+[Short description]
+Twój komputer jako kosmos: programy, pliki, gry i muzyka to planety wokół płonącego słońca. Prosty od pierwszego kliknięcia, potężny pod spodem. Do zwykłego Windows wracasz jednym przyciskiem.
+
+[Search terms - każde osobno]
+pulpit
+kosmos
+menu start
+uruchamianie programów
+organizacja pulpitu
+
+
+==== ENGLISH (United States) ====
+
+[Description]
+☀ YOUR COMPUTER IS A UNIVERSE. NOW YOU CAN SEE IT.
+Turn on your computer and, instead of icons scattered across the desktop, you see planets. A blazing sun burns in the middle, carrying the clock and the things that matter most to you. Click a planet and you are there. That is all you need to know.
+
+And if you miss Earth, there is a "Back to regular Windows" button at the top of the screen. One click and everything looks the way it did before.
+
+🪐 PLANETS: A PLACE FOR EVERYTHING
+
+• Programs. The whole list from A to Z, each with its picture. Right-click and everything is in one circle: open, pin, rename, cut off the network.
+• Files and Disks. Two folders side by side, previews without opening, ZIP packing and unpacking.
+• Music and Cinema. Build your own libraries of songs and videos and play them one after another.
+• Games, Internet, Work, Computer. Orbit works out what belongs where. You can rearrange everything your way and add your own planets.
+
+🌙 THE MOON: YOUR FAVOURITES
+Click the star and a thing lands on your moon. You can have several moons: for work, for music, for games.
+
+🕳 THE BLACK HOLE: YOUR RECYCLE BIN
+Drag a file and it falls right in. Do not worry, there is a way back from this black hole.
+
+🎛 CONTROLS AND COCKPIT
+• Type two letters and Orbit finds a program, a file or a setting. It does the maths too.
+• Volume, brightness, Wi-Fi, Bluetooth, screenshots and screen recording, alarms, a timer and a calendar: all at hand.
+• Two programs side by side, small windows in the corners, and minimized programs circling like satellites.
+• Real gauges for the processor, memory, drives, network and sound.
+
+🛡 THE SHIELD: NETWORK ACCESS
+Do not want a program to go online? Cut it off in a few clicks, without digging through Windows Firewall. Restoring it is just as easy.
+
+🎵 MUSIC OF THE SPHERES
+Cosmic background music and calm tones for relaxing. Add your own music too, and set your own photo or video as the background of the whole universe.
+
+🔭 FOR THOSE WHO LOOK UP AT THE STARS
+Ten worlds, from the Sun to the whole universe: pictures, numbers and fun facts written for humans. Plus the picture of the day straight from NASA. Maybe someone young will see the rings of Saturn here for the first time and never stop looking at the sky.
+
+🚀 FOR EVERYONE, EVEN THE VERY FIRST TIME
+• One mouse button is enough. Big pictures, plain words.
+• "How it works" lessons show you instead of lecturing you.
+• Before anything disappears, Orbit asks first.
+• Light or dark look, and animations matched to your computer: from complete calm to full motion with the sun.
+
+QUIET AS A VACUUM
+No account, no ads, no data collection. What Orbit learns about you stays on your computer. And when you open a program, Orbit gets out of its way.
+
+Good to know: Orbit does not replace Windows, only its desktop on your screen while Orbit is running. Full animations work best with a separate graphics card or graphics like in the Ryzen 7 5825U; on a lighter computer Orbit suggests a lighter setting by itself. Network access changes Windows Firewall rules and needs administrator approval. Before you uninstall Orbit, use it to restore network access to the programs you cut off.
+
+Language: English and Polish, chosen automatically from your Windows language.
+
+ABOUT THE AUTHOR
+I build the Velivo apps myself: Velivo Labs - MichAel. I have been programming since the Atari days and making music for 28 years. I created Orbit so that using a computer feels natural instead of being something you have to learn. And to spread a little love for space, especially among the young.
+
+Planet pictures: NASA and other authors credited in the app. NASA does not endorse this app.
+
+© 2026 Velivo Labs - MichAel
+
+[What's new]
+First version in the Microsoft Store.
+
+[Product features - one per line]
+Programs, files, music and games as planets instead of desktop icons
+One mouse button is enough, big pictures and plain words
+One click takes you back to regular Windows
+Find programs, files and settings by typing two letters
+Cut a chosen program off the internet in a few clicks
+Everything about a program in one right-click circle
+File manager with two folders, previews and ZIP
+Two programs side by side and small windows in the corners
+Screenshots, screen recording, alarms, timer and calendar
+Volume, brightness, Wi-Fi and Bluetooth at hand
+Cockpit with processor, memory, drive and network gauges
+A blazing sun, living nebulas and a black hole as the recycle bin
+Ten worlds with pictures and fun facts, plus NASA's picture of the day
+Cosmic background music, relaxing tones and room for your own music
+Your own photo or video as the background
+Your own music and video libraries
+Animations matched to your computer
+Light and dark look
+No account, no ads, no data collection
+
+[Short description]
+Your computer as a universe: programs, files, games and music are planets around a blazing sun. Simple from the first click, powerful underneath. One button takes you back to regular Windows.
+
+[Search terms - one each]
+desktop
+launcher
+start menu
+space
+desktop organizer
+
+
+==== Submission options → Notes for certification ====
+IMPORTANT: Velivo Orbit replaces the whole desktop on the screen while it is running: it opens full screen in front of the Windows desktop and taskbar. The button "Back to regular Windows" at the top right always leads out of it: it closes Orbit and the regular desktop and taskbar are there, unchanged. The Windows shell is not replaced or modified.
+Velivo Orbit is a desktop (WPF, .NET Framework 4.8) app. It shows programs, files and settings as planets around a circle. No account, no sign-in, no purchases.
+How to test: start the app, skip or watch the short welcome, click any planet to open it, click the centre or "Back" to return. Type in the search field at the bottom. Right-click a program to see its options. Settings are at the top right.
+runFullTrust: classic desktop app that starts other programs and arranges their windows.
+unvirtualizedResources (file system and registry write virtualization disabled): needed for the core functions.
+1. Orbit is a file manager. When the user copies or moves a file into a folder under AppData, it must land in the real folder. With virtualization on it would go to this package's private storage, the program it is meant for would not see it, and it would be lost on uninstall.
+2. Orbit shows notifications from other programs. To avoid showing them twice, it turns off the banner (HKCU notification setting) of the programs whose notifications it already shows, and restores the previous value when it closes. Virtualized, this setting would have no effect.
+userNotificationListener: shows notifications from other programs inside Orbit; Windows asks the user for permission, and without it everything else works.
+radios: Wi-Fi and Bluetooth switches. microphone: only when the user starts a screen recording with voice.
+App execution alias (VelivoOrbit.exe): an alarm set by the user is a task in the user's Windows Task Scheduler and needs a stable path to ring when Orbit is closed.
+Administrator prompt: shown only when the user chooses "Network access" for a program, disconnects the network, or closes a program that runs as administrator. These use Windows Firewall rules, can be undone in the same place, and need Windows approval every time a helper starts. The app itself always runs without administrator rights.
+Start with Windows is off until the user turns it on in Settings.
+Drivers: none. Downloads: only NASA pictures and space news; no executable code is downloaded.
+Privacy policy: text in polityka-prywatnosci.txt.

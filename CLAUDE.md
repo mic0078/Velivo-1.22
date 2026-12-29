@@ -192,5 +192,6 @@ $env:VELIVO_JAVA = "C:\Users\andro\.jdks\jbr-21.0.11"      (tylko gdy buduje And
 * Na razie wszystko bezpłatne. Przy „sklep” bez dopisku pytam: płatna, bezpłatna czy obie. Płatne tylko do `Velivo-wydania-z licencjami\Sklep\<Program>` – nigdy nie mieszać.
 * **Wszystko do sklepu zawsze w `D:\! Wspólny folder Velivo-wymiana\Velivo wersje do sklepu\<Program>`** (właściciel 2026-12-23: „co do sklepu zawsze tu ma trafiać”) – paczka, instalator, opis, polityka, obrazy; odświeża go sam `zbuduj-sklep.ps1`. W rozmowie podaję tylko ten folder, nigdy `Velivo-wydania\Sklep` (robocza kopia skryptu).
 * Po zmianie programu ze sklepu aktualizuję `sklep/<Program>/do-wklejenia.txt` (PL i EN) i zrzuty (5 PL + 5 EN, 1920×1080, bez prywatnych danych).
+* **Orbit w sklepie (właściciel 2026-12-29, na czas wysyłki):** opis dla testerów Microsoftu zaczyna się od tego, że Orbit zastępuje cały pulpit, a przycisk „Wróć do zwykłego Windows” na górze zawsze z niego wyprowadza.
 * Limity Partner Center: „Product features” – najwyżej 20 pól po 200 znaków; opis 10 000 znaków.
 * Glucose Monitor: przed wysyłką właściciel wpisuje konto testowe LibreLinkUp w notatkach w Partner Center (nigdy do repozytorium).

@@ -49,7 +49,7 @@ namespace VelivoOrbit
         // przy dwóch pulpitach obok siebie każda połowa ma własne Stery ze swoimi programami (właściciel 2026-12-29: „to nie działa jak dwa pulpity”): 0 = lewa, 1 = prawa, -1 = cały ekran
         int strona = -1; internal int Strona { get => dom ? o.StronaKosmosu : strona; set { if (strona == value) return; strona = value; stan = ""; } }
         void Kregi(Action a) { if (!dom) o.KosmosStrony(Strona); a(); }
-        internal static UIElement Strzalka(bool lewo) => new System.Windows.Shapes.Path { Data = Geometry.Parse(lewo ? "M15,6 H1 M7,0.5 L1,6 L7,11.5" : "M0,6 H14 M8,0.5 L14,6 L8,11.5"), Stroke = Kolo.Mieta, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        internal static System.Windows.Shapes.Path Strzalka(bool lewo) => new System.Windows.Shapes.Path { Data = Geometry.Parse(lewo ? "M15,6 H1 M7,0.5 L1,6 L7,11.5" : "M0,6 H14 M8,0.5 L14,6 L8,11.5"), Stroke = Kolo.Mieta, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         // przycisk z lewej wyspy: kula z rysunkiem albo rysunek z napisem
         Button Nawiguj(string klucz, string nazwa, string rys, Action a, string opis, bool mieta = false, UIElement znak = null)
         {
@@ -84,23 +84,28 @@ namespace VelivoOrbit
         }
         static readonly Size _bez = new Size(double.PositiveInfinity, double.PositiveInfinity);
         Button wroc, dalej; string krokiJakie;
-        // „Wróć” i „Dalej” to jedna kapsuła, także z napisami; każda połowa działa osobno (właściciel 2026-12-29: „połącz to w jedno”)
-        Border strzalki;
+        // „Wróć” i „Dalej” to jedna kapsuła, także z napisami; każda połowa działa osobno (właściciel 2026-12-29: „połącz to w jedno”).
+        // Szkło jak w kulach obok; miętowa jest tylko strzałka, której można teraz użyć, a pod myszą jaśnieje cała połowa (makieta zatwierdzona 2026-12-29). Obwódka klawiatury pokazuje się tylko przy chodzeniu klawiszami
+        static ControlTemplate Polowa(string rogi) => (ControlTemplate)System.Windows.Markup.XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'><Border x:Name='b' CornerRadius='" + rogi + "' Background='Transparent' Padding='{TemplateBinding Padding}'><ContentPresenter VerticalAlignment='Center' HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Halo}'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Background' Value='{DynamicResource Wcisniete}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+        static Style Klawisze(string rogi) => (Style)System.Windows.Markup.XamlReader.Parse("<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Control'><Border CornerRadius='" + rogi + "' BorderThickness='2' BorderBrush='{DynamicResource Mieta}'/></ControlTemplate></Setter.Value></Setter></Style>");
+        const string RogiL = "22,0,0,22", RogiP = "0,22,22,0"; static readonly ControlTemplate _lewaPol = Polowa(RogiL), _prawaPol = Polowa(RogiP); static readonly Style _klawL = Klawisze(RogiL), _klawP = Klawisze(RogiP);
         void Strzalki()
         {
             Button B(string nazwa, bool lewo, Action a)
             {
-                var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; var z = (FrameworkElement)Strzalka(lewo); s.Children.Add(z); if (napisy) { var t = Kolo.T(nazwa, 15); s.Children.Add(t); if (lewo) t.Margin = new Thickness(8, 0, 0, 0); else { t.Margin = new Thickness(0, 0, 8, 0); s.Children.Remove(t); s.Children.Insert(0, t); } }
-                var b = Okno.Przycisk("", 15, a, false); b.Content = s; b.Height = G - 4; b.MinWidth = 38; b.Background = b.BorderBrush = Brushes.Transparent; b.Padding = napisy ? new Thickness(12, 0, 12, 1) : new Thickness(9, 0, 9, 0); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); return b;
+                var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; var z = Strzalka(lewo); s.Children.Add(z); if (napisy) { var t = Kolo.T(nazwa, 15); t.Margin = lewo ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 8, 0); s.Children.Insert(lewo ? 1 : 0, t); }
+                var b = new Button { Template = lewo ? _lewaPol : _prawaPol, FocusVisualStyle = lewo ? _klawL : _klawP, Content = s, Tag = z, Height = G, MinWidth = 42, Padding = napisy ? new Thickness(14, 0, 14, 1) : new Thickness(11, 0, 11, 0), Cursor = System.Windows.Input.Cursors.Hand }; b.Click += (q, e) => a(); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); return b;
             }
-            wroc = B(Tr("Wróć"), true, () => o.Kroczek(-1, Strona)); dalej = B(Tr("Dalej"), false, () => o.Kroczek(1, Strona)); var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(wroc); p.Children.Add(new Border { Width = 1, Height = 22, Background = Kolo.Linia, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false }); p.Children.Add(dalej);
-            strzalki = new Border { Child = p, Height = G, CornerRadius = new CornerRadius(G / 2), Background = Kolo.TloProgram, BorderThickness = new Thickness(1.5), Padding = new Thickness(1, 0, 1, 0), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center }; lewa.Children.Add(Znacz(strzalki, "wroc"));
+            wroc = B(Tr("Wróć"), true, () => o.Kroczek(-1, Strona)); dalej = B(Tr("Dalej"), false, () => o.Kroczek(1, Strona)); var p = new StackPanel { Orientation = Orientation.Horizontal }; p.Children.Add(wroc); p.Children.Add(new Border { Width = 1, Height = 22, Background = Kolo.Linia, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false }); p.Children.Add(dalej);
+            var g = new Grid { Height = G, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center }; void W(string tlo, double x, double gora, double dol, double moc) { var w = new Border { CornerRadius = new CornerRadius(G / 2 + x), Margin = new Thickness(-x, gora, -x, -dol), Opacity = moc, IsHitTestVisible = false }; w.SetResourceReference(Border.BackgroundProperty, tlo); g.Children.Add(w); }
+            W("PigulkaCien", 4, 3, 9, 0.1); W("PigulkaCien", 2, 2, 6, 0.2); W("PigulkaCien", 1, 1, 3, 0.34); foreach (var szklo in new[] { "TloProgram", "KulaBrzeg", "KulaOdbicie", "KulaPolysk" }) W(szklo, 0, 0, 0, 1);
+            g.Children.Add(p); g.Children.Add(new Border { CornerRadius = new CornerRadius(G / 2), BorderBrush = Kolo.Linia, BorderThickness = new Thickness(1), IsHitTestVisible = false }); lewa.Children.Add(Znacz(g, "wroc"));
         }
         // rysowane tylko przy zmianie celu
         internal void Kroki()
         {
             if (szer <= 0) return; var c = o.CelKroku(-1, Strona); var d = o.CelKroku(1, Strona); var jakie = c?.nazwa + "|" + d?.nazwa; if (jakie == krokiJakie) return; krokiJakie = jakie;
-            wroc.Opacity = c == null ? 0.45 : 1; dalej.Opacity = d == null ? 0.45 : 1; strzalki.BorderBrush = c != null || d != null ? Kolo.Mieta : Kolo.Linia; wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1, Strona)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1, Strona));
+            foreach (var (b, jest) in new[] { (wroc, c != null), (dalej, d != null) }) { ((UIElement)b.Content).Opacity = jest ? 1 : 0.45; ((System.Windows.Shapes.Path)b.Tag).Stroke = jest ? Kolo.Mieta : Kolo.Napis; } wroc.ToolTip = Listwa.Dymek(o.OpisKroku(-1, Strona)); dalej.ToolTip = Listwa.Dymek(o.OpisKroku(1, Strona));
         }
         internal void Koniec() { ZamknijGrupe(); podglad.Schowaj(); kacik.Koniec(); }
         void Widocznosc() { void W(UIElement e, double od) => e.Visibility = szer < od ? Visibility.Collapsed : Visibility.Visible; W(hi, 1000); W(programy, 860); }

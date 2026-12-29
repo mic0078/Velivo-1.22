@@ -58,6 +58,7 @@ namespace VelivoOrbit
         public int Filmy { get; set; }   // filmy w kulach: 0 płynne, 1 - 15 klatek na sekundę, 2 bez ruchu
         public int Powiadomienia { get; set; }   // nowe powiadomienia programów pokazuje: 0 Orbit, 1 Windows
         public bool NadWszystkim { get; set; } = true;   // meldunki i powiadomienia także nad filmem i programem na pełnym ekranie
+        public bool Skupienie { get; set; } = true;   // gra, film albo program na pełnym ekranie: żadnych meldunków ani dźwięków, wszystko czeka pod dzwonkiem (właściciel 2026-12-29); wyjątek: Glucose Monitor
         public bool NiePrzeszkadzaj { get; set; }   // powiadomienia programów tylko na liście pod dzwonkiem
         public bool Ostrzezenia { get; set; } = true;   // mało miejsca, bateria, internet, zawieszony program, podłączony dysk
         public bool Nowosci { get; set; } = true;   // „Zdjęcie dnia” i nowości o planetach z internetu

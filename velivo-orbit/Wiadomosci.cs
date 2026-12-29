@@ -20,7 +20,7 @@ namespace VelivoOrbit
         // sam błysk ikony łatwo przeoczyć, a w pełnym ekranie nie widać go wcale: Orbit mówi o nim, jeśli program nie powiedział nic więcej
         void MigaZapowiedz(Rzecz r)
         {
-            if (zamyka || !sygnaly.TryGetValue(KluczK(r), out var s) || !s.miga || s.ile > 0 || Skrzynka.Any(p => p.Nowe && p.R != null && KluczK(p.R) == KluczK(r))) return; var q = new Powiadomienie { R = r, Program = Krotka(r.Nazwa).Split('\n')[0], Tytul = Tr("nowe wiadomości"), Tresc = Tr("Otwórz program, żeby je przeczytać"), Klucz = "miga", Znak = ZnakDzwonka, Barwa = 0xFF8FB4FF, Czas = DateTime.Now, Nowe = true, Guzik = "Otwórz", A = () => Otworz(r, Srodek()) }; DoSkrzynki(q); SkrzynkaZmieniona(); if (!U.NiePrzeszkadzaj) Zapowiedz(q);
+            if (zamyka || !sygnaly.TryGetValue(KluczK(r), out var s) || !s.miga || s.ile > 0 || Skrzynka.Any(p => p.Nowe && p.R != null && KluczK(p.R) == KluczK(r))) return; var q = new Powiadomienie { R = r, Program = Krotka(r.Nazwa).Split('\n')[0], Tytul = Tr("nowe wiadomości"), Tresc = Tr("Otwórz program, żeby je przeczytać"), Klucz = "miga", Znak = ZnakDzwonka, Barwa = 0xFF8FB4FF, Czas = DateTime.Now, Nowe = true, Guzik = "Otwórz", A = () => Otworz(r, Srodek()) }; DoSkrzynki(q); SkrzynkaZmieniona(); if (!Cisza) Zapowiedz(q);
         }
         // okienko Velivo Komunikatora: jedno na każdą wiadomość, nazywa się zawsze „Velivo”
         void Okienko1(IntPtr h)

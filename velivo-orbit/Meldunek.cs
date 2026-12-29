@@ -60,16 +60,18 @@ namespace VelivoOrbit
 
     sealed partial class Okno
     {
-        readonly Queue<(Meldunki r, string t, string o, string g, Action a, ImageSource i, string k)> meldunki = new Queue<(Meldunki, string, string, string, Action, ImageSource, string)>(); Meldunek meldunek; DispatcherTimer meldunekZ;
+        readonly Queue<(Meldunki r, string t, string o, string g, Action a, ImageSource i, string k, bool w)> meldunki = new Queue<(Meldunki, string, string, string, Action, ImageSource, string, bool)>(); Meldunek meldunek; DispatcherTimer meldunekZ;
+        // skupienie: obcy program zajmuje cały ekran, więc nic się nie wysuwa i nic nie dzwoni, a meldunki czekają. Wazne (o zdrowiu) przechodzi zawsze
+        internal static Func<bool> NaPelnym = Przestrzen.CudzyPelnyEkran; bool Skupiony => U.Skupienie && NaPelnym(); bool Cisza => U.NiePrzeszkadzaj || Skupiony;
         // po kolei, jeden naraz; gdy ani Orbita, ani jego listwy nie widać (gra, zwinięty), czeka
-        internal void Melduj(Meldunki r, string tytul, string opis, string guzik = null, Action a = null, ImageSource obraz = null, string klucz = null)
+        internal void Melduj(Meldunki r, string tytul, string opis, string guzik = null, Action a = null, ImageSource obraz = null, string klucz = null, bool wazne = false)
         {
-            if (klucz != KluczUst) PamietajPotem(); while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a, obraz, klucz)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; if (klucz == null && meldunek?.Klucz != null || klucz == KluczUst && meldunek?.Rodzaj == Meldunki.Gotowe && meldunek.Guzik == null) meldunek.Zamknij(); PokazMeldunek();   // czekające ostrzeżenie ustępuje temu, co użytkownik właśnie zrobił; zostaje pod dzwonkiem
+            if (klucz != KluczUst) PamietajPotem(); while (meldunki.Count >= 4) meldunki.Dequeue(); meldunki.Enqueue((r, tytul, opis, guzik, a, obraz, klucz, wazne)); dymekZ.Stop(); dymek.Visibility = Visibility.Collapsed; if (klucz == null && meldunek?.Klucz != null || klucz == KluczUst && meldunek?.Rodzaj == Meldunki.Gotowe && meldunek.Guzik == null) meldunek.Zamknij(); PokazMeldunek();   // czekające ostrzeżenie ustępuje temu, co użytkownik właśnie zrobił; zostaje pod dzwonkiem
         }
         void PokazMeldunek()
         {
-            if (meldunek != null || meldunki.Count == 0 || zamyka) return; bool tu = WidacKosmos, tam = !tu && listwa?.IsVisible == true && !Przestrzen.CudzyPelnyEkran();
-            bool nad = !tu && !tam && U.NadWszystkim; if (!tu && !tam && !nad) { if (meldunekZ == null) { meldunekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; meldunekZ.Tick += Dziennik.Pewnie(PokazMeldunek); } meldunekZ.Start(); return; }
+            if (meldunek != null || meldunki.Count == 0 || zamyka) return; bool skup = Skupiony, w1 = meldunki.Any(q => q.w); if (w1) while (!meldunki.Peek().w) meldunki.Enqueue(meldunki.Dequeue()); bool tu = !skup && WidacKosmos, tam = !tu && !skup && listwa?.IsVisible == true && !NaPelnym();
+            bool nad = !tu && !tam && (w1 || U.NadWszystkim && !skup); if (!tu && !tam && !nad) { if (meldunekZ == null) { meldunekZ = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; meldunekZ.Tick += Dziennik.Pewnie(PokazMeldunek); } meldunekZ.Start(); return; }
             meldunekZ?.Stop(); var x = meldunki.Dequeue(); var g = (Grid)Content; Action a = x.a == null ? (Action)null : () => { if (!WidacKosmos) DoKregow(); x.a(); }; if (x.r == Meldunki.Blad) Dzwiek.Graj("menu"); else Dzwiek.Graj("wiecej", 4);
             Meldunek m = null; m = meldunek = new Meldunek(x.r, x.t, x.o, x.g, a, () => { if (tu) g.Children.Remove(m); else if (nad) { nadWsz.IsOpen = false; nadWsz.Child = null; } else listwa?.BezMeldunku(); meldunek = null; PokazMeldunek(); }, x.i, x.k); PostepArchiwum();
             if (tu) { m.HorizontalAlignment = HorizontalAlignment.Center; m.VerticalAlignment = VerticalAlignment.Top; m.Margin = new Thickness(0, 56, 0, 0); Grid.SetRowSpan(m, 3); g.Children.Add(m); } else if (nad) nadWsz = NadWszystko(m); else listwa.Pokaz(m);

@@ -261,9 +261,11 @@ namespace VelivoOrbit
         }
         void SprawdzDziala()
         {
-            var d = Win.Dzialajace(); bool inne = d.Count != dziala.Count || d.Any(x => !dziala.TryGetValue(x.Key, out var b) || b.Count != x.Value.Count); dziala = d; oknaRzeczy.Clear(); Przypisz(); if (!inne) return;
+            var d = Win.Dzialajace(); bool inne = d.Count != dziala.Count || d.Any(x => !dziala.TryGetValue(x.Key, out var b) || b.Count != x.Value.Count); dziala = d; oknaRzeczy.Clear(); Przypisz(); if (!inne) { foreach (var k in pole.Children.OfType<Kolo>()) NumerRzeczy(k); return; }
             foreach (var k in pole.Children.OfType<Kolo>()) if (k.Klucz?.StartsWith("l:", StringComparison.Ordinal) != true) Obwod(k); spis?.Odnow();
         }
+        // na którym pulpicie jest działający program: ten, na który prowadzi kliknięcie jego kuli
+        void NumerRzeczy(Kolo k) { if (k.R == null) return; var l = Pulpit.Ile > 1 ? OknaRzeczy(k.R) : null; if (l == null) { k.Numer(0); return; } var h = OknoDo(k.R); k.Numer(Pulpit.Gdzie(h != IntPtr.Zero ? h : l[0]) + 1); }
         bool Dziala(Rzecz r) => OknaRzeczy(r) != null;
         // okna programu, ostatnio używane pierwsze; null = nie działa. Skrót nie zawsze wskazuje plik, do którego należy okno (właściciel 2026-12-27: Claude zwinięty, a kliknięcie ikony uruchamiało go drugi raz):
         // program ze sklepu nie ma pliku, tylko identyfikator, a programy, które same się aktualizują, mają w skrócie mały plik startowy i właściwy program w folderze obok
@@ -294,7 +296,7 @@ namespace VelivoOrbit
             // skrót do pliku albo strony, wspólny plik systemu i kilka skrótów do jednego programu: cudze okno byłoby pomyłką
             return r.Arg.Contains(@":\") || r.Arg.Contains("://") || Czytnik.Wspolny(r.Cel) || Wszystko.Any(x => x.Program && x.Id != r.Id && x.Cel.Equals(r.Cel, StringComparison.OrdinalIgnoreCase)) ? IntPtr.Zero : wolne;
         }
-        void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } if (k.Miejsce != null) Ubierz(k); if (k.R?.Niedostepny == true && k.Content is UIElement tr) tr.Opacity = 0.4; bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && (Uklad.Kolko(k.Miejsce) ? U.Lezy(r, k.Miejsce) : U.Miejsce(r) == k.Miejsce)); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : k.Barwa ?? Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : k.Barwa != null ? 2.0 : 1.0; }
+        void Obwod(Kolo k) { if (ToPulpit(k.Miejsce)) { bool tu = k.Miejsce == "p:" + Pulpit.Teraz; k.Background = Kolo.TloMiejsce; k.BorderBrush = tu ? Kolo.Mieta : Kolo.Linia; k.Tag = tu ? 3.5 : 1.0; return; } if (k.Miejsce != null) Ubierz(k); if (k.R?.Niedostepny == true && k.Content is UIElement tr) tr.Opacity = 0.4; bool z = k.R != null ? Dziala(k.R) : k.Miejsce != null && k.Miejsce != "programy" && Wszystko.Any(r => Dziala(r) && (Uklad.Kolko(k.Miejsce) ? U.Lezy(r, k.Miejsce) : U.Miejsce(r) == k.Miejsce)); k.BorderBrush = z ? Kolo.Mieta : k.Srodkowe ? Brushes.Transparent : k.Barwa ?? Kolo.Linia; k.Tag = z ? k.Srodkowe ? 2.0 : 3.0 : k.Barwa != null ? 2.0 : 1.0; NumerRzeczy(k); }
 
         // ikony: jeden wątek, tylko te, które widać; najnowsza prośba pierwsza
         readonly Stack<Rzecz> kolejka = new Stack<Rzecz>(); readonly AutoResetEvent ikony = new AutoResetEvent(false); Thread watekIkon; readonly HashSet<string> bezIkony = new HashSet<string>(); readonly Dictionary<string, int> probyIkon = new Dictionary<string, int>(); internal static int ProbaIkony = 5000;
@@ -825,10 +827,11 @@ namespace VelivoOrbit
         void DoSkrotow(Rzecz r) => Krag(Srodek(), JuzJest(Tr("Na który księżyc?"), U.KolejKolek.Where(m => U.Lezy(r, m)).Select(U.Nazwa)), KolkaDla(r));
         // gwiazdka przy kole, nad którym jest mysz: jedno kliknięcie i rzecz trafia do „Moich skrótów”
         Kolo gwiazdka;
+        // na dole kuli, bo góra jest zajęta: z lewej monitorek z numerem pulpitu, z prawej licznik (właściciel 2026-12-29)
         void PokazGwiazdke(Kolo k)
         {
             SchowajGwiazdke(); if (uklada || ciagniete != null || k.R.Id.StartsWith("sys:", StringComparison.Ordinal) || w.Wybor != null || w.T == Typ.Dodaj) return; bool jest = U.WSkrotach(k.R); double d = Math.Max(30, Math.Min(42, k.D * 0.26)); var g = gwiazdka = new Kolo(d, Kolo.TloProgram, jest ? Kolo.Mieta : Kolo.Linia); Panel.SetZIndex(g, 40);
-            g.Sama(PanelWindows.Obraz(PanelWindows.Gwiazda, jest ? Ziel : Zol), Tr(jest ? "Na księżyc" : "Dodaj do ulubionych"), d * 0.6); g.ToolTip = Listwa.Dymek(Tr(jest ? "Na księżyc" : "Dodaj do ulubionych")); var r = k.R; g.Click += (s, e) => DoSkrotow(r); g.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajGwiazdke(); }; g.Postaw(pole, new Point(k.Srodek.X + k.D * 0.36, k.Srodek.Y - k.D * 0.36));
+            g.Sama(PanelWindows.Obraz(PanelWindows.Gwiazda, jest ? Ziel : Zol), Tr(jest ? "Na księżyc" : "Dodaj do ulubionych"), d * 0.6); g.ToolTip = Listwa.Dymek(Tr(jest ? "Na księżyc" : "Dodaj do ulubionych")); var r = k.R; g.Click += (s, e) => DoSkrotow(r); g.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajGwiazdke(); }; g.Postaw(pole, new Point(k.Srodek.X, Math.Min(pole.ActualHeight - d / 2 - 1, k.Srodek.Y + k.D * 0.5)));
         }
         void SchowajGwiazdke() { if (gwiazdka == null) return; pole.Children.Remove(gwiazdka); gwiazdka = null; }
         // kółko nazwane jak znane miejsce (Gry, Muzyka…) dostaje jego obrazek, inne - pierwszą literę

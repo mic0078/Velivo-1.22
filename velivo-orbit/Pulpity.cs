@@ -161,18 +161,21 @@ namespace VelivoOrbit
         internal void ObaPulpity()
         {
             Zrobil(Rada.Pulpity); if (przestrzen == null || Pulpit.Ile < 2) return; int a = Pulpit.Teraz, b = Pulpit.Poprzedni >= 0 && Pulpit.Poprzedni < Pulpit.Ile && Pulpit.Poprzedni != a ? Pulpit.Poprzedni : (a + 1) % Pulpit.Ile; obaL = Math.Min(a, b); obaP = Math.Max(a, b); przestrzen.Strona = Strona; przestrzen.Pracuje = () => Pulpit.Teraz == obaP ? 1 : 0; przestrzen.OknaStrony = OknaStrony; Dzwiek.Graj("odlozenie");
-            var bylo = przestrzen.Biezacy; przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { KosmosyPolowami(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
+            var bylo = przestrzen.Biezacy; przestrzen.DwaPulpity(); var l = przestrzen.WidoczneStrony(a == obaL ? 0 : 1).Concat(przestrzen.WidoczneStrony(a == obaL ? 1 : 0)).ToList(); if (l.Count == 0) { DoKregow(); PoZmianiePulpitu(); return; }   // oba puste: dwa Kosmosy
             PokazProgram(l.Contains(bylo) ? bylo : l[0]); Pulpit.Przejdz(a); PoZmianiePulpitu(); listwa?.Opraw();
         }
         // ---------- Kosmos na jednym z dwóch pulpitów ----------
         // Orbit mieści się wtedy w swojej połowie, a w miejscu okien drugiego pulpitu jego okno ma otwory: żadna zmiana kolejności okien ich nie zasłoni.
         // Dwa puste pulpity to dwa Kosmosy: każdy pamięta, gdzie w nim byliśmy, a pracuje tylko ten, na którym się jest - drugi stoi jako obraz i budzi się kliknięciem, więc nic nie liczy się podwójnie
-        int polowa = -1; bool naPolowie; [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h); readonly Dictionary<int, (Widok w, Widok[] droga)> miejscaPulpitow = new Dictionary<int, (Widok, Widok[])>(); int pulpitPolowy; ImageSource drugiObraz;
-        internal void KosmosTutaj(IntPtr h)
+        int polowa = -1; [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h); readonly Dictionary<int, (Widok w, Widok[] droga)> miejscaPulpitow = new Dictionary<int, (Widok, Widok[])>(); int pulpitPolowy; ImageSource drugiObraz;
+        internal void KosmosTutaj(IntPtr h) { int s = Strona(h); if (s >= 0) { Pulpit.Przejdz(PulpitStrony(s)); polowaChciana = s; } DoKregow(); }
+        // Przy dwóch pulpitach nie ma jednego dużego Kosmosu: każda droga do niego (przycisk, klawisz Windows, zwinięcie i zamknięcie programu) prowadzi na jedną połowę, a druga zostaje, jak była (właściciel 2026-12-29: „gubią się nawzajem”).
+        // Gdzie: tam, gdzie kliknięto, przy zwiniętym i zamkniętym programie na jego połowie, a poza tym tam, gdzie Kosmos już widać, albo na tej, na której się pracuje
+        int polowaChciana = -1;
+        bool KosmosPolowy(bool tuJakBylo)
         {
-            int s = Strona(h); if (s < 0) { DoKregow(); return; } Pulpit.Przejdz(PulpitStrony(s)); przestrzen.PolowaDlaKosmosu(s); KosmosyPolowami();
+            int s = polowaChciana; polowaChciana = -1; if (!ObaTeraz) return false; if (s < 0) s = !tuJakBylo && przestrzen.KosmosTu >= 0 ? przestrzen.KosmosTu : przestrzen.Pracuje(); Pulpit.Przejdz(PulpitStrony(s)); przestrzen.PolowaDlaKosmosu(s); return true;
         }
-        void KosmosyPolowami() { naPolowie = true; try { DoKregow(); } finally { naPolowie = false; } }
         // każda zmiana układu połów zostawia wiersz w dzienniku (dziennik.log), razem z tym, co na nich stało: łatwiej znaleźć błąd (właściciel 2026-12-28)
         string opisPolow = "";
         void UstawPolowe()

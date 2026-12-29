@@ -100,7 +100,7 @@ namespace VelivoOrbit
         // ---------- lista ----------
         internal void OtworzTarcze()
         {
-            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; string stan = SkrotOslon(); poZamknieciu = () => { tarczaWidac = false; if (stan != SkrotOslon()) PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; RysujTarcze(true); void Odswiez() { if (ListaTarczyWidac) RysujTarcze(false); } CzytajOslony(() => { if (stan == SkrotOslon()) return; if (elipsaRusza) poElipsie = Odswiez; else Odswiez(); }); PierwszyRaz("tarcza", true);
+            Zrobil(Rada.Tarcza); Dzwiek.Graj("menu"); Nakladka(); tarczaWidac = true; tarczaY = 0; tarczaSzuka = ""; string stan = SkrotOslon(); poZamknieciu = () => { tarczaWidac = false; if (stan != SkrotOslon()) PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; RysujTarcze(true); void Odswiez() { if (ListaTarczyWidac) RysujTarcze(false); } CzytajOslony(() => { if (stan == SkrotOslon()) return; if (elipsaRusza) poElipsie = Odswiez; else Odswiez(); }); PierwszyRaz("tarcza");
         }
         // odczyt albo zmiana kończy się w tle: odświeżamy tylko samą listę, nigdy pytanie ani wybór, które użytkownik zdążył na niej otworzyć
         UIElement listaTarczy; bool ListaTarczyWidac => tarczaWidac && listaTarczy != null && nakladka.Children.Contains(listaTarczy);

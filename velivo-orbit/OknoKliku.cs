@@ -21,7 +21,7 @@ namespace VelivoOrbit
         int seriaNr;
         // tak brzmi szybkie klikanie: dwa lewe, przerwa, prawy, lewy
         void SeriaKliku(int i) { int nr = ++seriaNr; foreach (var (ms, prawy) in new[] { (1, false), (220, false), (430, false), (900, true), (1450, false) }) Potem(ms, () => { if (nr == seriaNr && nakladka.Visibility == Visibility.Visible) Dzwiek.Klik(prawy, i, true, true); }); }
-        void OtworzKlik() { Dzwiek.Graj("menu"); Nakladka(); poZamknieciu = () => { seriaNr++; PoPowrocie(() => { if (w.T == Typ.Dzwieki) Rysuj(null, false); }); }; RysujKlik(); PierwszyRaz("klik", true); }
+        void OtworzKlik() { Dzwiek.Graj("menu"); Nakladka(); poZamknieciu = () => { seriaNr++; PoPowrocie(() => { if (w.T == Typ.Dzwieki) Rysuj(null, false); }); }; RysujKlik(); PierwszyRaz("klik"); }
         void RysujKlik()
         {
             const double W = 1240, H = 860, Kw = 280, Kh = 316, D = 134; const string Opis = "Kliknij kulę lewym albo prawym przyciskiem myszy, żeby posłuchać. Zmieni się dopiero, gdy go ustawisz."; OknoElipsy we = null; Action<FrameworkElement, double, double, bool> Na; if (WElipsie) { we = new OknoElipsy(this); we.Tytul(Tr("Dźwięk kliknięcia"), Tr(Opis), Kolo.Rysunek("p-mysz")); Na = we.Plaskie(W, 132, 608, -0.635, 0.68); } else PanelSieci(W, H, Tr("Dźwięk kliknięcia"), Tr(Opis), Kolo.Rysunek("p-mysz"), ZamknijNakladke, out Na, Ekran.ActualHeight > 900 ? 0.92 : 1);

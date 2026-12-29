@@ -156,7 +156,7 @@ namespace VelivoOrbit
                 Przyciski(Na, 52, 318, new[] { ("Dni", m1 == 0, (Action)(() => { ruchZakres = 0; Rysuj1(); })), ("Miesiące", m1 == 1, () => { ruchZakres = 1; Rysuj1(); }) }, true); Legenda(Na); Wykres(Na, W, m1 == 1, q => m1 == 1 ? RuchMiesiaca(a.A, q) : RuchDnia(a.A, q)); if (a.R != null && DlaTarczy(a.R) is Chroniony ch) { var b = Przycisk(Tr("Osłona tej aplikacji"), 18, () => { ZamknijNakladke(); DostepDoSieci(ch); }, true); b.Height = 50; Na(b, 52, H - 82, false); }
                 naChwile = () => { teraz.Text = Tempo1(a, out var p); wys.Text = p; };
             }
-            if (oslony == null) CzytajOslony(null); poZamknieciu = () => { jest = false; z.Stop(); PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; z.Tick += Dziennik.Pewnie(Odczyt); z.Start(); Rysuj1(); Odczyt(); PierwszyRaz("ruch", true);
+            if (oslony == null) CzytajOslony(null); poZamknieciu = () => { jest = false; z.Stop(); PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; z.Tick += Dziennik.Pewnie(Odczyt); z.Start(); Rysuj1(); Odczyt(); PierwszyRaz("ruch");
         }
     }
 }

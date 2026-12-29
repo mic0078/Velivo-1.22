@@ -53,7 +53,7 @@ namespace VelivoOrbit
             ("wtle", "Co działa schowane?", "Niektóre programy pracują bez okna. Zobacz, które to są.", ProgramyWTle),
             ("tarcza", "Prywatność: Tarcza", "Możesz odciąć wybrany program od internetu.", OtworzTarcze),
         };
-        Border kartaP; string kartaId; bool kartaNakladki, dalejBylo;
+        Border kartaP; string kartaId; bool dalejBylo;
         string MiejsceP()
         {
             if (WLadowni) return "ladownia"; switch (w.T) { case Typ.Miejsce: return w.Id == "programy" ? "programy" : "planeta"; case Typ.Zarzadca: return "zarzadca"; case Typ.Reka: return "reka"; case Typ.Dostosuj: return "ustawienia"; case Typ.Dzwieki: return "dzwieki"; case Typ.Otwarte: return "otwarte"; case Typ.WTle: return "wtle"; case Typ.Kosz: return "kosz"; case Typ.Biblioteki: return "biblioteki"; case Typ.Biblioteka: return "biblioteka"; case Typ.Ogladane: return "historia"; case Typ.Folder: return w.Wybor != null || w.Lit != null ? null : w.Sciezka == null ? "dyski" : "folder"; case Typ.Usuniete: return "usuniete"; case Typ.Ustawienia: case Typ.Temat: return "windows"; case Typ.Dodaj: return "dodaj"; case Typ.Pulpit: return "pulpit"; case Typ.Srodek: return ""; default: return null; }
@@ -61,27 +61,28 @@ namespace VelivoOrbit
         // po każdym narysowaniu miejsca
         void Prowadz()
         {
-            if (nakladka.Visibility == Visibility.Visible) return; var id = rada != Rada.Brak || uklada || czyta || powitanie != null ? null : MiejsceP(); if (kartaP != null && !kartaNakladki && id == kartaId) return; ZdejmijKarte(); if (U.Rady == 0 || id == null) return; if (id != "") { PierwszyRaz(id, false); return; } if (!U.Prowadz) return;
-            if (dalejBylo) return; var n = Dalej.FirstOrDefault(x => !U.Zna.Contains(x.id)); if (n.id == null) { U.Prowadz = false; Zapisz(); return; } Karta("", Tr(n.t), Tr(n.o), _miejscaP.TryGetValue(n.id, out var mp) ? mp.rys : "o-zamien", Tr("Pokaż mi"), () => { dalejBylo = false; n.a(); }, Tr("Później"), () => dalejBylo = true, false);
+            if (nakladka.Visibility == Visibility.Visible) return; if (rada != Rada.Brak || uklada || czyta || powitanie != null || U.Rady == 0) { ZdejmijKarte(); return; } var id = MiejsceP(); if (czekaP != null && (string.IsNullOrEmpty(id) || Znane(id))) id = czekaP; if (kartaP != null && id == kartaId) return; ZdejmijKarte(); if (id == null) return; if (id != "") { PierwszyRaz(id); return; } if (!U.Prowadz) return;
+            if (dalejBylo) return; var n = Dalej.FirstOrDefault(x => !U.Zna.Contains(x.id)); if (n.id == null) { U.Prowadz = false; Zapisz(); return; } Karta("", Tr(n.t), Tr(n.o), _miejscaP.TryGetValue(n.id, out var mp) ? mp.rys : "o-zamien", Tr("Pokaż mi"), () => { dalejBylo = false; n.a(); }, Tr("Później"), () => dalejBylo = true);
         }
-        // miejsce jest poznane dopiero po „Rozumiem”: bez tego karta wraca przy każdej następnej wizycie (właściciel 2026-12-29)
-        internal void PierwszyRaz(string id, bool zNakladki)
+        // miejsce jest poznane dopiero po „Rozumiem”. Do tego czasu karta zostaje na ekranie, także po kliknięciu w puste i po przejściu dalej; ustępuje tylko oknu albo opisowi nowego miejsca, a potem wraca (właściciel 2026-12-29)
+        string czekaP; bool Znane(string id) => U.Rady == 1 ? U.Zna.Contains(id) : terazP.Contains(id);
+        internal void PierwszyRaz(string id)
         {
-            if (U.Rady == 0 || (U.Rady == 1 ? U.Zna.Contains(id) : terazP.Contains(id))) return; dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { terazP.Add(id); if (!U.Zna.Contains(id)) { U.Zna.Add(id); Zapisz(); } }, Tr("Bez podpowiedzi"), () => Radz(0), zNakladki);
+            if (U.Rady == 0 || Znane(id)) return; czekaP = id; dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { czekaP = null; terazP.Add(id); if (!U.Zna.Contains(id)) { U.Zna.Add(id); Zapisz(); } }, Tr("Bez podpowiedzi"), () => Radz(0));
         }
         // jeden wybór na wszystkie podpowiedzi: karty w miejscach i pomoc po kilku kliknięciach w puste. Krótkie dymki z nazwą i ostrzeżenia przed utratą pracy zostają zawsze
         internal static readonly string[] Radzenie = { "Bez podpowiedzi", "Rzadko", "Zawsze" }; readonly HashSet<string> terazP = new HashSet<string>();   // terazP - „Rozumiem” od uruchomienia
         void WybierzRadzenie() { var l = new[] { 2, 1, 0 }; Wybierz(Tr("Kiedy podpowiadać?"), Array.IndexOf(l, U.Rady), l.Select(i => (Tr(Radzenie[i]), (Action)(() => Radz(i)))).ToList(), "u-jak", "p-pytanie", "u-ukryte"); }
         void Radz(int ile)
         {
-            U.Rady = ile; U.Pomoc = ile > 0; if (ile == 0) { U.Prowadz = false; ZdejmijKarte(); } terazP.Clear(); Zapisz(); if (nakladka.Visibility != Visibility.Visible) Rysuj(null, false);
+            U.Rady = ile; U.Pomoc = ile > 0; if (ile == 0) { U.Prowadz = false; czekaP = null; ZdejmijKarte(); } terazP.Clear(); Zapisz(); if (nakladka.Visibility != Visibility.Visible) Rysuj(null, false);
             MeldujZmiane(Meldunki.Gotowe, Tr("Podpowiedzi: ") + Tr(Radzenie[ile]).ToLower(), Tr(ile == 2 ? "Orbit opisze każde miejsce po każdym uruchomieniu" : ile == 1 ? "Opis miejsca wraca, dopóki nie klikniesz „Rozumiem”" : "Włączysz je znowu w Ustawieniach: Nauka i pomoc"));
         }
-        void Prowadzenie(bool tak) { if (!tak) { Radz(0); return; } U.Prowadz = U.Pomoc = true; U.Rady = Math.Max(1, U.Rady); terazP.Clear(); U.Zna.Clear(); dalejBylo = false; Zapisz(); MeldujZmiane(Meldunki.Gotowe, Tr("Orbit będzie Cię prowadzić"), Tr("Powie, do czego jest każde nowe miejsce")); DoSrodka(); }
+        void Prowadzenie(bool tak) { if (!tak) { Radz(0); return; } U.Prowadz = U.Pomoc = true; U.Rady = Math.Max(1, U.Rady); terazP.Clear(); czekaP = null; U.Zna.Clear(); dalejBylo = false; Zapisz(); MeldujZmiane(Meldunki.Gotowe, Tr("Orbit będzie Cię prowadzić"), Tr("Powie, do czego jest każde nowe miejsce")); DoSrodka(); }
         void ZdejmijKarte() { if (kartaP == null) return; ((Grid)Content).Children.Remove(kartaP); kartaP = null; kartaId = null; }
-        void Karta(string id, string t, string o, string rys, string tak, Action a, string nie, Action b, bool zNakladki)
+        void Karta(string id, string t, string o, string rys, string tak, Action a, string nie, Action b)
         {
-            ZdejmijKarte(); kartaId = id; kartaNakladki = zNakladki; var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            ZdejmijKarte(); kartaId = id; var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition());
             var im = new Image { Source = Kolo.Rysunek(rys), Width = 46, Height = 46, Margin = new Thickness(0, 2, 14, 0), VerticalAlignment = VerticalAlignment.Top }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); g.Children.Add(im); var ti = Kolo.T(t, 20); var op = Kolo.T(o, 16, FontWeights.Normal, Kolo.Szary); foreach (var x in new[] { ti, op }) { x.TextAlignment = TextAlignment.Left; x.HorizontalAlignment = HorizontalAlignment.Left; x.TextWrapping = TextWrapping.Wrap; } op.Margin = new Thickness(0, 6, 0, 14);
             var pr = new WrapPanel(); void P(string n, Action co, bool gl) { var q = Przycisk(n, 15, () => { ZdejmijKarte(); co(); }, gl); q.Height = 42; q.Margin = new Thickness(0, 0, 8, 0); pr.Children.Add(q); } P(tak, a, true); P(nie, b, false); var s = new StackPanel(); s.Children.Add(ti); s.Children.Add(op); s.Children.Add(pr); Grid.SetColumn(s, 1); g.Children.Add(s);
             var ruch = new TranslateTransform(0, 30); kartaP = new Border { Width = 400, CornerRadius = new CornerRadius(30), Background = Kolo.TloDymka, BorderBrush = Kolo.Mieta, BorderThickness = new Thickness(1.5), Padding = new Thickness(22, 18, 18, 18), Child = g, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 0, Pasek.Wys + 16), RenderTransform = ruch, Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Opacity = 0.4 } };

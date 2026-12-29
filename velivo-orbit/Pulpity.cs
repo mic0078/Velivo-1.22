@@ -124,9 +124,10 @@ namespace VelivoOrbit
         {
             var g = new Grid(); var ty = Kolo.T(w.Tytul, Math.Max(16, d * 0.07)); ty.MaxWidth = d * 0.62; var gora = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, d * 0.09, 0, 0) }; gora.Children.Add(ty); g.Children.Add(gora);
             if (z == 0) { var o = Kolo.T(Tr("Nic tu nie jest otwarte"), Math.Max(12.5, d * 0.038), FontWeights.Normal, Kolo.Szary); gora.Children.Add(o); }
-            var dol = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.07) }; void P(string t, Action a, bool m) { var b = Przycisk(t, Math.Max(12.5, Math.Min(16, d * 0.038)), a, m); b.HorizontalAlignment = HorizontalAlignment.Center; b.MaxWidth = d * 0.6; b.Margin = new Thickness(0, 5, 0, 0); b.Padding = new Thickness(14, 2, 14, 3); System.Windows.Automation.AutomationProperties.SetName(b, t); dol.Children.Add(b); poczatek = b; }
-            if (z == 0 && U.Wczoraj && DoOtwarcia().Count > 0) P(Tr("Otwórz to, co ostatnio"), OtworzOstatnio, true); if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (ObaTeraz) P(Tr("Tylko ten pulpit"), () => PrzejdzNaPulpit(Pulpit.Teraz), false); else if (Pulpit.Ile > 1) P(Tr("Dwa pulpity obok siebie"), ObaPulpity, false); if (Pulpit.Ile < Pulpity.Najwiecej) P(Tr("Nowy pulpit"), NowyPulpit, false); P(Tr("Początek"), DoSrodka, true); g.Children.Add(dol); tarczaSrodka.Child = g; if (Pulpit.Ile < 2 || DwieKule) return;
-            int n = Pulpit.Ile, wrz = n <= 3 ? n : (n + 1) / 2; double s = n <= 3 ? d * 0.23 : d * 0.185, krok = s * 1.12;
+            var dol = new List<Czynnosc>(); void P(string t, Action a, bool m, string znak = null) => dol.Add(new Czynnosc { T = t, A = a, Mieta = m, Znak = znak });
+            if (z == 0 && U.Wczoraj && DoOtwarcia().Count > 0) P(Tr("Otwórz to, co ostatnio"), OtworzOstatnio, true); if (ile < z) P(Tr("Pokaż więcej"), () => Obroc(2, new Point(0, 0)), false); if (ObaTeraz) P(Tr("Tylko ten pulpit"), () => PrzejdzNaPulpit(Pulpit.Teraz), false, ZnakPulpitu); else if (Pulpit.Ile > 1) P(Tr("Dwa pulpity obok siebie"), ObaPulpity, false, ZnakOba); if (Pulpit.Ile < Pulpity.Najwiecej) P(Tr("Nowy pulpit"), NowyPulpit, false, ZnakPulpitu + " M12,8 V14 M9,11 H15"); P(Tr("Początek"), DoSrodka, true); tarczaSrodka.Child = g;
+            int n = Pulpit.Ile < 2 || DwieKule ? 0 : Pulpit.Ile, wrz = n <= 3 ? n : (n + 1) / 2; double s = n <= 3 ? d * 0.23 : d * 0.185, krok = s * 1.12, pd = Math.Max(12.5, Math.Min(16, d * 0.034)), gr = GrubLuku(pd);
+            var lu = Luki(pole, SrodekKuli(d), d * 0.48 - gr - 4, gr, pd, dol, n == 0 ? (d * 0.1, -d * 0.1) : ((wrz - 1) / 2.0 * krok + s / 2, d * -0.03 + (n <= 3 ? 0 : krok / 2) + s / 2)); if (lu == null) { var sd = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, d * 0.07) }; lu = Prosto(sd, d * 0.8, pd, dol); g.Children.Add(sd); } poczatek = lu[lu.Count - 1];
             for (int i = 0; i < n; i++)
             {
                 int nr = i, rz = i / wrz, wRz = rz == 0 ? wrz : n - wrz; double y = c.Y - d * 0.03 + (n <= 3 ? 0 : (rz - 0.5) * krok); var k = dodaj("m:p:" + i, s, Kolo.TloMiejsce); k.Miejsce = "p:" + i; k.Sam(Pulpit.Nazwa(i), Math.Max(11, s * 0.19)); k.Postaw(pole, new Point(c.X + (i % wrz - (wRz - 1) / 2.0) * krok, y));
@@ -148,12 +149,12 @@ namespace VelivoOrbit
             przestrzen?.KoniecOba(); miejscaPulpitow.Clear(); foreach (var x in drogi.Keys.Where(x => x >= 0).ToList()) drogi.Remove(x); Pulpit.Usun(i); Zapisz(); Dzwiek.Graj("odlozenie"); if (w.T == Typ.Otwarte) Rysuj(null, false); else ZostanTutaj(); PoZmianiePulpitu();
         }, false, 560, 0.036);
         // małe koło przy programie pod myszą: zamknij - to samo, co w menu prawego przycisku
-        readonly List<Kolo> przyOknie = new List<Kolo>();
+        readonly List<Canvas> przyOknie = new List<Canvas>();
         void PokazPrzyOknie(Kolo k)
         {
-            SchowajPrzyOknie(k); if (ciagniete != null || przyOknie.Count > 0) return; double d = Math.Max(32, Math.Min(42, k.D * 0.24)); var h = k.H;
-            void M(string znak, uint barwa, string opis, double x, Action a) { var m = new Kolo(d, Kolo.TloProgram, Kolo.Linia) { ToolTip = Listwa.Dymek(opis), H = IntPtr.Zero }; Panel.SetZIndex(m, 50); m.Sama(PanelWindows.Obraz(znak, barwa), opis, d * 0.56); m.Click += (s, e) => a(); m.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; m.Postaw(pole, new Point(k.Srodek.X + x * k.D * 0.36, k.Srodek.Y - k.D * 0.36)); przyOknie.Add(m); }
-            M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij ten program"), 1, () => Win.Zamknij(new[] { h }));
+            SchowajPrzyOknie(k); if (ciagniete != null || przyOknie.Count > 0) return; double gr = Math.Max(15, Math.Min(19, k.D * 0.12)), R = k.D / 2 + gr - 2; var h = k.H; if (k.Srodek.Y - R - gr < 2) R = k.D / 2 - gr - 2; var l = new List<(Czynnosc, double, bool)>(); void M(string znak, uint barwa, string opis, Action a) => l.Add((new Czynnosc { T = opis, Znak = znak, Barwa = barwa, A = a }, gr * 2.4, true));
+            if (w.T != Typ.Otwarte && Pulpit.Ile > 1) M("M4,12 H19 M13,6 L19,12 L13,18", 0xFF5FE3C0, Tr("Na inny pulpit"), () => DokadOkno(h)); M("M6,6 L18,18 M18,6 L6,18", Czer, Tr("Zamknij ten program"), () => Win.Zamknij(new[] { h }));
+            var luk = new Canvas(); Panel.SetZIndex(luk, 50); luk.MouseLeave += (s, e) => { if (!k.IsMouseOver) SchowajPrzyOknie(null); }; Kapsula(luk, new KsztaltU(k.Srodek, R, true), gr, gr * 0.9, l); pole.Children.Add(luk); przyOknie.Add(luk);
         }
         void SchowajPrzyOknie(Kolo zostaw) { if (zostaw != null && przyOknie.Count > 0 && przyOknie.Any(m => m.IsMouseOver)) return; foreach (var m in przyOknie) pole.Children.Remove(m); przyOknie.Clear(); }
 

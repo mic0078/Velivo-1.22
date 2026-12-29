@@ -113,7 +113,7 @@ namespace VelivoOrbit
 
         internal void OtworzProgramy()
         {
-            Zrobil(Rada.ZarzadcaP); Dzwiek.Graj("menu"); Nakladka(); programyWidac = true; szukaP = ""; miejsceP = 0; zaznP.Clear(); poZamknieciu = () => { programyWidac = false; listaP1 = null; }; RysujProgramy(); CzytajProgramy(); PierwszyRaz("programyz", true);
+            Zrobil(Rada.ZarzadcaP); Dzwiek.Graj("menu"); Nakladka(); programyWidac = true; szukaP = ""; miejsceP = 0; zaznP.Clear(); poZamknieciu = () => { programyWidac = false; listaP1 = null; }; RysujProgramy(); CzytajProgramy(); PierwszyRaz("programyz");
         }
         // od razu z pamięci, a świeży spis w tle; rysuje tylko wtedy, gdy coś się zmieniło
         void CzytajProgramy()

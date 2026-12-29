@@ -34,7 +34,7 @@ namespace VelivoOrbit
                 int rz = i / kol, w0 = Math.Min(kol, co.Count - rz * kol); var x = co[i]; var q = new Kolo(dc, Kolo.TloMenu, Kolo.Linia); if (rys.Length == co.Count) q.Tresc(string.IsNullOrEmpty(rys[i]) ? null : Kolo.Rysunek(rys[i]), x.t, dc * 0.46, Math.Max(11.5, dc * 0.112), dc * 0.8); else q.Sam(x.t, Math.Max(11.5, dc * 0.13));
                 q.Click += (o, e) => { ZamknijNakladke(); x.a(); }; q.Postaw(nakladka, new Point(c.X + (i % kol - (w0 - 1) / 2.0) * krok, c.Y + 12 * k + (rz - (rzedy - 1) / 2.0) * krok)); q.Wplyn(c, false, i * 12); if (i == 0) q.Focus();
             }
-            var wr = Przycisk(Tr("Wróć"), Math.Max(12, 17 * k), ZamknijNakladke, true); wr.Padding = new Thickness(20 * k, 3 * k, 20 * k, 5 * k); wr.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); Canvas.SetLeft(wr, c.X - wr.DesiredSize.Width / 2); Canvas.SetTop(wr, c.Y + 206 * k - wr.DesiredSize.Height / 2); nakladka.Children.Add(wr);
+            double pw = Math.Max(12, 17 * k); Luki(nakladka, c, s / 2 - GrubLuku(pw) - 10 * k, GrubLuku(pw), pw, new List<Czynnosc> { new Czynnosc { T = Tr("Wróć"), A = ZamknijNakladke } });
             for (int i = 0; i < m.Count; i++)
             {
                 var id = m[i]; var j = WygladMiejsca(id); var q = new Kolo(d, Kolo.TloMiejsce, Kolo.Linia) { Miejsce = id }; q.Sama(ObrazMiejsca(id), U.Nazwa(id), d * 0.56); void Lec() { ZamknijNakladke(); OtworzMiejsce(id, q.Srodek); }

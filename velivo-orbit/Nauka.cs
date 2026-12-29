@@ -90,12 +90,13 @@ namespace VelivoOrbit
         void NaWierzchuTeraz(IntPtr h) { if (h == IntPtr.Zero || h == ostatnieOkno) { if (h == IntPtr.Zero) ostatnieOkno = h; return; } ostatnieOkno = h; var p = Win.Program(h); if (p == "") return; var r0 = otworzylo.TryGetValue(h, out var id) ? Wszystko.FirstOrDefault(r => r.Id == id) : null; Uzyta(r0 ?? Wszystko.FirstOrDefault(r => r.Program && ToSamo(r, p)) ?? Wszystko.FirstOrDefault(r => r.Program && JegoOkno(r, h, p))); }   // na końcu programy ze sklepu i z własnym aktualizatorem
 
         // pod zegarem: do trzech rzeczy, które zwykle robisz o tej porze albo zaraz po tamtej; gdy Orbit jeszcze nie wie - zwykły napis
-        void Podsun(bool rysuj)
+        void Podsun(bool rysuj) { if (NowePodpowiedzi(rysuj)) lukSrodka?.Invoke(); }
+        bool NowePodpowiedzi(bool rysuj)
         {
-            if (podsuwane == null) return; double d = (double)podsuwane.Tag; var l = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r) && !U.Usuniete.Contains(id)), d < 340 ? 2 : 3);
-            var nowe = string.Join("|", l); if (!rysuj && nowe == podsuniete) return; podsuniete = nowe; podsuwane.Children.Clear();
-            if (SaKsiezyce && l.Count > 0) return;   // podpowiedzi stoją w prawym półksiężycu
-            podsuwane.Children.Add(Kolo.T(czyta ? Tr("Chwileczkę…") : l.Count > 0 ? Tr("Może teraz") : U.Srodkowe(Wszystko).Any() ? Tr("Twoje rzeczy") : Tr("Połóż tu, co chcesz mieć pod ręką"), Math.Max(12, d * 0.034), System.Windows.FontWeights.Normal, Kolo.Szary)); if (l.Count == 0) return;
+            if (podsuwane == null) return false; double d = (double)podsuwane.Tag; var l = czyta ? new List<(string id, string powod)>() : nauka.Podpowiedz(DateTime.Now, ostatniaRzecz, id => Wszystko.Any(r => r.Id == id && !Dziala(r) && !U.Usuniete.Contains(id)), d < 340 ? 2 : 3);
+            var nowe = string.Join("|", l); if (!rysuj && nowe == podsuniete) return false; podsuniete = nowe; podsuwane.Children.Clear();
+            if (SaKsiezyce && l.Count > 0) return true;   // podpowiedzi stoją w prawym półksiężycu
+            podsuwane.Children.Add(Kolo.T(czyta ? Tr("Chwileczkę…") : l.Count > 0 ? Tr("Może teraz") : U.Srodkowe(Wszystko).Any() ? Tr("Twoje rzeczy") : Tr("Połóż tu, co chcesz mieć pod ręką"), Math.Max(12, d * 0.034), System.Windows.FontWeights.Normal, Kolo.Szary)); if (l.Count == 0) return true;
             var rz = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new System.Windows.Thickness(0, 3, 0, 2) }; podsuwane.Children.Add(rz); double s = Math.Max(34, Math.Min(50, d * 0.1));
             foreach (var (id, powod) in l)
             {
@@ -103,6 +104,7 @@ namespace VelivoOrbit
                 var z = powod == "" ? null : Wszystko.FirstOrDefault(x => x.Id == powod); k.ToolTip = Listwa.Dymek(Krotka(r.Nazwa).Split('\n')[0] + "\n" + (z == null ? Tr("Zwykle otwierasz o tej porze") : Tr("Zwykle otwierasz razem z: ") + Krotka(z.Nazwa).Split('\n')[0]));
                 k.Click += (q, e) => { if (uklada) OpcjePodpowiedzi(r); else Otworz(r, k.TranslatePoint(new System.Windows.Point(s / 2, s / 2), pole)); }; k.MouseRightButtonUp += (q, e) => { e.Handled = true; OpcjePodpowiedzi(r); }; rz.Children.Add(k);
             }
+            return true;
         }
         void OcenMuzyke(int nr, double ile) { if (nauka.Ocen(nr, ile, DateTime.Now)) nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); }
         void MenuNauki() => Krag(Srodek(), Tr("Uczenie się"), new List<(string, Action)>

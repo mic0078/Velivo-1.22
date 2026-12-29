@@ -64,7 +64,7 @@ namespace VelivoOrbit
 
         // ---------- wyłącznik ----------
         static readonly (string rys, string t, string o)[] _stany = { ("internet", "Wszystko\nwłączone", "Internet działa. Sieć domowa działa."), ("dom", "Tylko\nsieć domowa", "Strony i programy nie mają internetu. Drukarka, telewizor i komputery w domu działają."), ("p-klodka", "Wszystko\nodcięte", "Komputer jest sam. Nic nie wychodzi i nic nie wchodzi, także z domu.") };
-        internal void OtworzWylacznik() { Dzwiek.Graj("menu"); Nakladka(); wylacznikWidac = true; poZamknieciu = () => { wylacznikWidac = false; PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; RysujWylacznik(); PierwszyRaz("wylacznik", true); }
+        internal void OtworzWylacznik() { Dzwiek.Graj("menu"); Nakladka(); wylacznikWidac = true; poZamknieciu = () => { wylacznikWidac = false; PoPowrocie(() => { if (WidacSiec) Rysuj(null, false); }); }; RysujWylacznik(); PierwszyRaz("wylacznik"); }
         void RysujWylacznik()
         {
             if (WElipsie) { WylacznikWElipsie(); return; }

@@ -138,6 +138,7 @@ namespace VelivoOrbit
         public List<string> RuchBez { get; set; } = new List<string>();   // co stoi, choć reszta się rusza
         public bool RuchNowy { get; set; }   // zapis ma już jeden wyłącznik; dawne „BezAnimacji” i „KokpitBezRuchu” są w nim tylko do przeniesienia
         public bool BezAnimacji { get; set; }
+        public bool NarratorSkrotem { get; set; }   // Ctrl + Windows + Enter włącza Narratora Windows; domyślnie nie
         public bool ZnaPowrot { get; set; }   // choć raz wrócił z programu listwą
         public bool Poznane { get; set; }   // podpowiedzi na start już pokazane
         public bool SteryNapisy { get; set; }   // napisy przy głównych przyciskach w Sterach; nowa osoba ma je, dopóki Orbit ją prowadzi

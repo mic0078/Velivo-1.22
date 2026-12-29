@@ -156,7 +156,7 @@ namespace VelivoOrbit
         }
         static string Godzina() => DateTime.Now.ToString("HH:mm");
 
-        Button Pigulka(DockPanel p, string t, Action a) { var b = Przycisk(t, 15, a, false); b.Height = 44; b.Margin = new Thickness(10, 0, 0, 0); Z(b, BackgroundProperty, "TloProgram"); Z(b, BorderBrushProperty, "Linia"); Z(Napis(b), TextBlock.ForegroundProperty, "Napis"); DockPanel.SetDock(b, Dock.Right); p.Children.Add(b); return b; }
+        Button Pigulka(DockPanel p, string t, Action a) { var b = Przycisk(t, 15, a, false); b.Height = GornyD; b.Margin = new Thickness(10, 0, 0, 0); Z(b, BackgroundProperty, "TloProgram"); Z(b, BorderBrushProperty, "Linia"); Z(Napis(b), TextBlock.ForegroundProperty, "Napis"); DockPanel.SetDock(b, Dock.Right); p.Children.Add(b); return b; }
         // „Układaj”: klikasz rzecz, klikasz, gdzie ma być - to samo co przeciąganie, bez trzymania przycisku. Zostaje włączone, więc można ułożyć kilka rzeczy po kolei, aż do „Gotowe”
         Button przUkladaj, przDodaj, przWiecej, przReka; bool uklada, wzieteZeSrodka; Kolo wziete;
         void Ukladaj(bool tak)

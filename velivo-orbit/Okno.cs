@@ -390,7 +390,7 @@ namespace VelivoOrbit
             if (w.T == Typ.Reka) { RysujReke(W, H); OdswiezZywe(); Dopowiedz(); PokazRade(); return; }
             if (w.T == Typ.Zarzadca) { RysujZarzadce(W, H); OdswiezZywe(); Dopowiedz(); PokazRade(); return; }
             SprawdzWybor(); if (WLadowni) { RysujLadownie(W, H); OdswiezZywe(); Dopowiedz(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
-            if (RysujNagrania(W, H, stare, start, rozwin)) { OdswiezZywe(); Dopowiedz(); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
+            if (RysujNagrania(W, H, stare, start, rozwin) || RysujKafle(W, H, stare, start, rozwin)) { OdswiezZywe(); Dopowiedz(); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
             if (Alfabet) { foreach (var z in stare) if (!rozwin && skad == null) gdzie[z.Key] = z.Value; RysujProgramy(W, H, skad, rozwin); OdswiezZywe(); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
             var rozmiary = new Dictionary<string, double>(); naSrodkuK = null; bool karuzela = WidokDuzy(Karuzela); if (karuzela) RysujKaruzele(W, H, stare, rozmiary, rozwin); bylyRozmiary = rozmiary; if (karuzela || WidokDuzy(Najczesciej)) { if (!karuzela) RysujNajczesciej(W, H, skad, rozwin); Dopowiedz(); OdswiezZywe(); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
             galaktykaMiesci = 0; bool sloneczne = WidokDuzy(Sloneczne); if (sloneczne || WidokDuzy(Galaktyka)) { if (!sloneczne || !RysujSlonca(W, H, stare, start, rozwin)) RysujGalaktyke(W, H, stare, start, rozwin); Dopowiedz(); OdswiezZywe(); Trzyma(); if (szukaj.Text != "") Przygas(); PokazRade(); return; }
@@ -482,8 +482,8 @@ namespace VelivoOrbit
         List<Button> GuzikiWidoku(double pismo, double szer, Action wiecej, int z = 99)
         {
             bool pulpit = w.T == Typ.Pulpit; var guziki = new List<Button>(); void P(string t, Action a, bool m) { var b = Przycisk(t, pismo, a, m); b.HorizontalAlignment = HorizontalAlignment.Center; b.MaxWidth = szer; guziki.Add(b); }
-            if ((w.T == Typ.Miejsce || w.T == Typ.Folder && w.Sciezka != null || w.T == Typ.Kosz) && z > 1 || pulpit) if (!(duzyTeraz && WgUzycia)) P(NazwaSort(), ZmienSort, false); if (z > 2 && w.Lit == null && KluczUkladu() != null && MiejsceNaUklad) P(Tr("Układ"), ZmienUklad, false);
-            if (w.T == Typ.Kosz && kosz?.Count > 0) { P(Tr("Opróżnij kosz"), OproznijKosz, false); guziki[guziki.Count - 1].BorderBrush = Kolo.B(0xFFFF8F6B); P(Tr("Przywróć wszystko"), () => Pytanie(Tr("Przywrócić wszystko z kosza? Każda rzecz wróci tam, gdzie była."), Tr("Przywróć wszystko"), () => ZKosza(kosz.ToList())), false); }
+            if ((w.T == Typ.Miejsce || w.T == Typ.Folder && w.Sciezka != null || w.T == Typ.Kosz) && z > 1 || pulpit) if (!(duzyTeraz && WgUzycia)) P(NazwaSort(), ZmienSort, false); if (z > 2 && w.Lit == null && KluczUkladu() != null && MiejsceNaUklad || WKaflach) P(Tr("Układ"), ZmienUklad, false);
+            if (w.T == Typ.Kosz && kosz?.Count > 0) { P(Tr("Opróżnij kosz"), OproznijKosz, false); guziki[guziki.Count - 1].BorderBrush = Kolo.B(0xFFFF8F6B); P(Tr("Przywróć wszystko"), PrzywrocKosz, false); }
             if ((w.T == Typ.Folder || pulpit) && w.Filtr == "" && (w.Wybor == null || w.Nowy) && GdzieFolder() != null) P(Tr("Nowy folder"), NowyFolder, false);
             if (w.Nowy && w.Sciezka == null) P(Tr("Nowy folder"), GdzieNowyFolder, false);   // na liście miejsc i dysków, zanim użytkownik gdzieś wejdzie
             if (w.T == Typ.Folder && w.Wybor == null && w.Filtr == "") P(Tr("Zarządca plików"), () => OtworzZarzadce(w.Sciezka), false);

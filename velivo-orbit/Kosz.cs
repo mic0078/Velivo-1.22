@@ -89,6 +89,7 @@ namespace VelivoOrbit
             int ok = 0; string gdzie = "", zle = null; foreach (var x in l) try { gdzie = KoszWindows.Przywroc(x); ok++; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) { Dziennik.Blad(ex, "przywracanie z kosza"); zle = Path.GetFileName(x.Skad); }
             return zle != null ? Tr("Nie udało się przywrócić: ") + zle + (ok > 0 ? Tr(". Przywrócone: ") + ok : "") : ok == 1 ? Tr("Wróciło na miejsce: ") + gdzie : Tr("Przywrócone: ") + ok;
         });
+        void PrzywrocKosz() => Pytanie(Tr("Przywrócić wszystko z kosza? Każda rzecz wróci tam, gdzie była."), Tr("Przywróć wszystko"), () => ZKosza(kosz.ToList()));
         void OproznijKosz() => Pytanie(Tr("Opróżnić kosz? Wszystko, co w nim jest, zniknie na zawsze."), Tr("Opróżnij"), () => { var h = new System.Windows.Interop.WindowInteropHelper(this).Handle; NaKoszu(() => Tr(KoszWindows.Oproznij(h) ? "Kosz jest pusty" : "Windows nie opróżnił kosza do końca. Coś z niego może być teraz używane.")); });
         // czynność na plikach poza wątkiem okna; słowa na dole dopiero z jej wyniku
         void NaKoszu(Func<string> co)

@@ -197,7 +197,7 @@ namespace VelivoOrbit
                 foreach (var s in new[] { r.Otworz, r.Cel, r.Aumid }.Where(s => !string.IsNullOrEmpty(s) && !Wspolny(s.IndexOfAny(Path.GetInvalidPathChars()) < 0 ? s : "x")).Select(Foldery.Rozwin).Distinct(StringComparer.OrdinalIgnoreCase))
                     if (d.TryGetValue(s, out var u)) { r.Ile = Math.Max(r.Ile, u.n); if (u.t > r.Ostatnio) r.Ostatnio = u.t; }
             }
-            Uzywane.Dopisz(l);
+            Uzywane.Dopisz(l); GryZeSklepow.DopiszGrane(l);
         }
         internal static string Rot13(string s) => new string(s.Select(c => c >= 'a' && c <= 'z' ? (char)((c - 'a' + 13) % 26 + 'a') : c >= 'A' && c <= 'Z' ? (char)((c - 'A' + 13) % 26 + 'A') : c).ToArray());
     }

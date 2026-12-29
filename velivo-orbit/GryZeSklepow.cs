@@ -72,13 +72,20 @@ namespace VelivoOrbit
         }
         // sklep odinstalował albo dokończył instalować grę; pliki czytane tylko wtedy, gdy zmieniły się ich daty
         static string daty, zainstalowane; static readonly object _kl = new object();
+        // kiedy Steam ostatnio włączał grę, także gdy ruszyła z jego okna, a nie z Orbita; gra z cudzego komputera się nie liczy, bo to on w nią grał
+        static volatile Dictionary<string, DateTime> steamGrane = new Dictionary<string, DateTime>();
+        internal static void DopiszGrane(IEnumerable<Rzecz> l) { var g = steamGrane; if (g.Count > 0) foreach (var r in l) if (r.Program && _steam.Match(r.Otworz + " " + r.Cel + " " + r.Arg) is Match m && m.Success && g.TryGetValue(m.Groups[1].Value, out var t) && t <= DateTime.Now && t > r.Ostatnio) r.Ostatnio = t; }
         internal static bool Zmienione()
         {
             lock (_kl)
             {
                 var pliki = new List<FileInfo>(); Biblioteki(new HashSet<string>(), out var bib); foreach (var f in bib) if (Directory.Exists(f)) pliki.AddRange(new DirectoryInfo(f).GetFiles("appmanifest_*.acf")); if (Directory.Exists(EpicGdzie())) pliki.AddRange(new DirectoryInfo(EpicGdzie()).GetFiles("*.item"));
                 var d = string.Join("|", pliki.Select(p => p.FullName + p.LastWriteTimeUtc.Ticks)); if (d == daty) return false;
-                var z = string.Join("|", pliki.Where(p => p.Extension != ".acf" || int.TryParse(Pole(File.ReadAllText(p.FullName, Encoding.UTF8), "StateFlags"), out int stan) && (stan & 4) != 0).Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal)); daty = d; if (z == zainstalowane) return false; bool pierwszy = zainstalowane == null; zainstalowane = z; return !pierwszy;
+                var gr = new Dictionary<string, DateTime>(); bool Jest(FileInfo p)
+                {
+                    if (p.Extension != ".acf") return true; var t = File.ReadAllText(p.FullName, Encoding.UTF8); if (long.TryParse(Pole(t, "LastPlayed"), out var s) && s > 1e9 && s < 4e9 && !Sieciowy(p.DirectoryName)) gr[Pole(t, "appid")] = DateTimeOffset.FromUnixTimeSeconds(s).LocalDateTime; return int.TryParse(Pole(t, "StateFlags"), out int stan) && (stan & 4) != 0;
+                }
+                var z = string.Join("|", pliki.Where(Jest).Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal)); daty = d; steamGrane = gr; if (z == zainstalowane) return false; bool pierwszy = zainstalowane == null; zainstalowane = z; return !pierwszy;
             }
         }
         static void Epic(List<Gra> l)

@@ -27,14 +27,15 @@ namespace VelivoOrbit
         }
         bool MiejsceNaUklad => pole.ActualWidth >= 1000 && pole.ActualHeight >= 520;
         int? WlasnyUklad() { var k = KluczUkladu(); return k != null && U.Uklady.TryGetValue(k, out int i) ? i : (int?)null; }
-        int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() ?? (w.T == Typ.Dostosuj && w.Id == "*" ? Najczesciej : ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
+        int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() is int wl ? wl == Kafle ? Orbity : wl : (w.T == Typ.Dostosuj && w.Id == "*" ? Najczesciej : ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
         // wybrany ręcznie działa od trzech rzeczy, domyślny dopiero, gdy jest ich dużo
         bool Duzy(int ile) => !SiatkaNagran && !WLadowni && ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
         void ZmienUklad()
         {
             Zrobil(Rada.Uklad); var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }
             var l = Ukladanie.Select((n, i) => (Tr(pr && i == Orbity || ZUstawien && i == Najczesciej ? "Lista A–Z" : n), (Action)(() => Ustaw(i)))).ToList(); var rys = RysunkiUkladu.ToList(); if (pr) rys[Orbity] = "programy"; if (ZUstawien) { l.RemoveRange(Galaktyka, 2); rys.RemoveRange(Galaktyka, 2); }
-            if (U.Uklady.ContainsKey(k)) { l.Add((Tr(PlanetaNagran ? "Kafle i kule" : "Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, SiatkaNagran ? -1 : JakTu(), l, rys.ToArray());
+            int teraz = SiatkaNagran ? -1 : JakTu(); if (!PlanetaNagran) { if (WlasnyUklad() == Kafle) teraz = l.Count; l.Add((Tr("Kafle i kule"), () => Ustaw(Kafle))); rys.Add("duzo-6"); }
+            if (U.Uklady.ContainsKey(k)) { l.Add((Tr(PlanetaNagran ? "Kafle i kule" : "Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, teraz, l, rys.ToArray());
         }
         // sortowanie obowiązujące w tym widoku; duże mają własne, bo przy setce rzeczy szuka się po nazwie
         int Sortowanie(int ile) { duzyTeraz = Duzy(ile); return sortTeraz = w.Lit != null || duzyTeraz && WgUzycia ? 2 : duzyTeraz ? TylkoNazwa ? 2 : Sort(U.SortDuzo) : Sort(U.Sort); }

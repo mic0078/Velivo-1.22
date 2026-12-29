@@ -159,6 +159,8 @@ namespace VelivoOrbit
         public bool WokolPlanety { get; set; }   // wokół programu w swojej wielkości: false tło, true planety
         public List<string> Wolne { get; set; } = new List<string>();   // programy (plik), którym użytkownik zostawił zwykłe okno
 
+        public List<string> NowePliki { get; set; } = new List<string>(); public List<string> NoweUkryte { get; set; } = new List<string>();   // co Orbit ostatnio spakował, rozpakował i skopiował („jak|kiedy|plik”) i czego użytkownik nie chce widzieć w „Nowych plikach”
+
         internal static string Plik = Path.Combine(Dziennik.Folder, "uklad.json");
 
         internal static Uklad Wczytaj()

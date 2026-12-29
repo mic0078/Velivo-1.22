@@ -51,12 +51,12 @@ namespace VelivoOrbit
             }
             for (int i = 0; i < pod.Count; i++)
             {
-                var (id, powod) = pod[i]; var r = Wszystko.First(x => x.Id == id); double a = (i - (pod.Count - 1) / 2.0) * krok * 1.3; var k = Ikona(r.Ikona, Krotka(r.Nazwa).Split('\n')[0], NaKrzywej(false, a, ksR + GrubK(a) / 2)); if (r.Ikona == null) DajIkone(r, z => { r.Ikona = z; k.Obraz(z); });
+                var (id, powod) = pod[i]; var r = Wszystko.First(x => x.Id == id); double a = (i - (pod.Count - 1) / 2.0) * krok * 1.3; var k = Ikona(r.Ikona, Krotka(r.Nazwa).Split('\n')[0], NaKrzywej(false, a, ksR + GrubK(a) / 2), r.Siec); if (r.Ikona == null) DajIkone(r, z => { r.Ikona = z; k.Obraz(z); });
                 var zNim = string.IsNullOrEmpty(powod) ? null : Wszystko.FirstOrDefault(x => x.Id == powod); k.ToolTip = Listwa.Dymek(Krotka(r.Nazwa).Split('\n')[0] + "\n" + (powod == null ? Tr("Ostatnio używane") : zNim == null ? Tr("Zwykle otwierasz o tej porze") : Tr("Zwykle otwierasz razem z: ") + Krotka(zNim.Nazwa).Split('\n')[0]));
                 k.Click += (s, e) => { if (uklada) OpcjePodpowiedzi(r); else Otworz(r, k.Srodek); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; OpcjePodpowiedzi(r); }; Licznik(k, DoLiczenia(r) ? r : null);
             }
 
-            Kolo Ikona(ImageSource i, string nazwa, Point p) { var k = new Kolo(b, Kolo.Pusty, Kolo.Pusty, 1.5); k.Sama(i, nazwa, b * 0.9); k.Postaw(ksiezyce, p); return k; }
+            Kolo Ikona(ImageSource i, string nazwa, Point p, bool siec = false) { var k = new Kolo(b, Kolo.Pusty, Kolo.Pusty, 1.5) { WSieci = siec, SiecNaDole = true }; k.Sama(i, nazwa, b * 0.9); k.Postaw(ksiezyce, p); return k; }
             void Licznik(Kolo k, Rzecz r) { int n = r == null ? 0 : NoweW(r); if (n != 0) k.Znaczek(n < 0 ? "•" : n > 99 ? "99+" : n.ToString(), n < 0 ? Tr("nowe wiadomości") : Tr("nowe wiadomości: ") + n); }
             // strona: 1 - górna połowa, -1 - dolna, 0 - całość; pierwsze stoją najbliżej kreski
             void Rzad(List<(IntPtr h, string prog)> m, int strona, double kr, int naj, bool jasne)
@@ -64,7 +64,7 @@ namespace VelivoOrbit
                 bool wiecej = m.Count > naj; int n = wiecej ? naj : m.Count; for (int i = 0; i < n; i++)
                 {
                     double a = strona == 0 ? ((n - 1) / 2.0 - i) * kr : strona * (kr * 0.72 + i * kr); var p = NaKrzywej(true, a, ksR + GrubK(a) / 2); if (wiecej && i == n - 1) { var w1 = Ikona(PanelWindows.Obraz("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1", 0xFF5FE3C0), Tr("Pokaż więcej"), p); w1.ToolTip = Listwa.Dymek(Tr("Pokaż więcej") + ": " + (m.Count - n + 1)); w1.Click += (s, e) => Otwarte(); break; }
-                    var (h, prog) = m[i]; Kolo k = null; k = Ikona(IkonaProgramu(prog, z => { if (z != null) k?.Obraz(z); }), Win.Tytul(h), p); if (!jasne) k.Opacity = 0.62; ksGdzie[h] = p; k.Click += (s, e) => ZKsiezyca(h); k.MouseRightButtonUp += (s, e) => { e.Handled = true; MenuOkna(h, prog); }; if (MoznaWyslac(h)) PanelPrzyOknie(k, h, true); else k.ToolTip = Listwa.Dymek(Win.Tytul(h)); Licznik(k, DoLicznika(h, prog));
+                    var (h, prog) = m[i]; Kolo k = null; k = Ikona(IkonaProgramu(prog, z => { if (z != null) k?.Obraz(z); }), Win.Tytul(h), p, ProgramWSieci(prog)); if (!jasne) k.Opacity = 0.62; ksGdzie[h] = p; k.Click += (s, e) => ZKsiezyca(h); k.MouseRightButtonUp += (s, e) => { e.Handled = true; MenuOkna(h, prog); }; if (MoznaWyslac(h)) PanelPrzyOknie(k, h, true); else k.ToolTip = Listwa.Dymek(Win.Tytul(h)); Licznik(k, DoLicznika(h, prog));
                     if (byly.TryGetValue(h, out var z1) && (z1 - p).Length > 2 && Rusza("skok")) k.Wplyn(z1, true, 0);
                 }
             }

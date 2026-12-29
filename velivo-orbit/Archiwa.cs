@@ -149,7 +149,7 @@ namespace VelivoOrbit
             DoArchiwum(Tr("Rozpakowuję"), Path.GetFileName(r.Otworz), (p, stop) => { cel = Archiwum.Folder(gdzie, r.Otworz); n = Path.GetFileName(cel); return Archiwum.Rozpakuj(r.Otworz, cel, p, stop); }, b =>
             {
                 if (b != null) { Melduj(b == "" ? Meldunki.Nowe : Meldunki.Blad, Tr(b == "" ? "Rozpakowywanie przerwane" : "Rozpakowywanie nieudane"), b == "" ? Tr("Archiwum jest nietknięte") : b); PoPlikach(); return; } var f = new Rzecz { Id = cel.ToLowerInvariant(), Nazwa = n, Otworz = cel, Folder = true };
-                PoPlikach(); if (m != null) Przenies(f, m); Melduj(Meldunki.Gotowe, Tr("Rozpakowywanie wykonane"), n + (m == null ? "" : Tr(" jest teraz tutaj: ") + U.Nazwa(m)), Tr("Pokaż"), () => PokazWZarzadcy(gdzie, cel));
+                PoPlikach(); ZanotujNowy(cel, "rozpakowane"); if (m != null) Przenies(f, m); Melduj(Meldunki.Gotowe, Tr("Rozpakowywanie wykonane"), n + (m == null ? "" : Tr(" jest teraz tutaj: ") + U.Nazwa(m)), Tr("Pokaż"), () => PokazWZarzadcy(gdzie, cel));
             });
         }
         void Spakuj(List<string> l)
@@ -158,7 +158,7 @@ namespace VelivoOrbit
             DoArchiwum(Tr("Pakuję"), CoTo(l), (p, stop) => { plik = Archiwum.NowyZip(l); return Archiwum.Spakuj(l, plik, p, stop, pominiete); }, b =>
             {
                 PoPlikach(); if (b != null) { Melduj(b == "" ? Meldunki.Nowe : Meldunki.Blad, Tr(b == "" ? "Pakowanie przerwane" : "Pakowanie nieudane"), b == "" ? Tr("Pliki są nietknięte") : b); return; }
-                long ile = 0; try { ile = new FileInfo(plik).Length; } catch (IOException) { } var o = Path.GetFileName(plik) + " · " + KoszWindows.Rozmiar(ile);
+                ZanotujNowy(plik, "spakowane"); long ile = 0; try { ile = new FileInfo(plik).Length; } catch (IOException) { } var o = Path.GetFileName(plik) + " · " + KoszWindows.Rozmiar(ile);
                 if (pominiete.Count > 0) Melduj(Meldunki.Blad, Tr("Nie wszystko spakowane"), Tr("Nieudane: ") + pominiete.Count + " · " + Path.GetFileName(pominiete[0]), Tr("Szczegóły"), () => Pytanie(Tr("Tego nie udało się spakować, bo używa tego inny program:") + "\n" + string.Join("\n", pominiete.Take(6)) + (pominiete.Count > 6 ? "\n" + Tr("i jeszcze: ") + (pominiete.Count - 6) : ""), Tr("Dobrze"), () => { }, true, 520, 0.036)); else Melduj(Meldunki.Gotowe, Tr("Spakowane"), o, Tr("Pokaż"), () => PokazWZarzadcy(Path.GetDirectoryName(plik), plik));
             });
         }

@@ -99,7 +99,7 @@ namespace VelivoOrbit
             var rz = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new System.Windows.Thickness(0, 3, 0, 2) }; podsuwane.Children.Add(rz); double s = Math.Max(34, Math.Min(50, d * 0.1));
             foreach (var (id, powod) in l)
             {
-                var r = Wszystko.First(x => x.Id == id); var k = new Kolo(s, Kolo.TloProgram, Kolo.Mieta, 1.5) { Margin = new System.Windows.Thickness(4, 0, 4, 0) }; k.Sama(r.Ikona, Krotka(r.Nazwa), s * 0.6); if (r.Ikona == null) DajIkone(r, i => { r.Ikona = i; k.Obraz(i); });
+                var r = Wszystko.First(x => x.Id == id); var k = new Kolo(s, Kolo.TloProgram, Kolo.Mieta, 1.5) { Margin = new System.Windows.Thickness(4, 0, 4, 0), WSieci = r.Siec }; k.Sama(r.Ikona, Krotka(r.Nazwa), s * 0.6); if (r.Ikona == null) DajIkone(r, i => { r.Ikona = i; k.Obraz(i); });
                 var z = powod == "" ? null : Wszystko.FirstOrDefault(x => x.Id == powod); k.ToolTip = Listwa.Dymek(Krotka(r.Nazwa).Split('\n')[0] + "\n" + (z == null ? Tr("Zwykle otwierasz o tej porze") : Tr("Zwykle otwierasz razem z: ") + Krotka(z.Nazwa).Split('\n')[0]));
                 k.Click += (q, e) => { if (uklada) OpcjePodpowiedzi(r); else Otworz(r, k.TranslatePoint(new System.Windows.Point(s / 2, s / 2), pole)); }; k.MouseRightButtonUp += (q, e) => { e.Handled = true; OpcjePodpowiedzi(r); }; rz.Children.Add(k);
             }

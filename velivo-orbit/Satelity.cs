@@ -72,7 +72,7 @@ namespace VelivoOrbit
                 k.Podglad = new Ellipse { Margin = new Thickness(1.5), Fill = new ImageBrush(obraz) { Stretch = Stretch.UniformToFill } }; g.Children.Add(k.Podglad); foreach (var s in new[] { "KulaBrzeg", "KulaPolysk" }) { var e = new Ellipse { IsHitTestVisible = false, Opacity = s == "KulaPolysk" ? 0.55 : 1 }; Z(e, Shape.FillProperty, s); g.Children.Add(e); }
                 znak.HorizontalAlignment = HorizontalAlignment.Right; znak.VerticalAlignment = VerticalAlignment.Bottom; znak.Margin = new Thickness(0, 0, -d * 0.02, -d * 0.02);
             }
-            g.Children.Add(znak); k.Content = g; var t = Win.Tytul(x.h); System.Windows.Automation.AutomationProperties.SetName(k, t); Podlacz(k, () => ZOrbity(k, x.h)); k.ToolTip = null;
+            g.Children.Add(Kolo.ZSiecia(znak, ProgramWSieci(x.prog))); k.Content = g; var t = Win.Tytul(x.h); System.Windows.Automation.AutomationProperties.SetName(k, t); Podlacz(k, () => ZOrbity(k, x.h)); k.ToolTip = null;
             k.MouseEnter += (s, e) => PodpisZ(k); k.MouseLeave += (s, e) => { if (!przyOknie.Any(m => m.IsMouseOver)) PodpisZ(null); }; return k;
         }
         // nazwa pod kulą od razu po najechaniu, nad wszystkim

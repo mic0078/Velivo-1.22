@@ -95,6 +95,7 @@ namespace VelivoOrbit
         void Skonczone(Kopiowanie k)
         {
             trwa = null; if (kopieCzekaja.Count == 0) kopiaZ.Stop(); dolny.Postep(-1); listwa?.Postep(-1); foreach (var (z, d) in k.Przeniesione) Przemianowane(z, d); if (k.Przeniesione.Count > 0) Zapisz(); int ile = k.Gotowych - k.Pominietych;
+            if (!k.Przenies) foreach (var p in k.Powstalo.Take(3).Reverse().ToList()) ZanotujNowy(p, "skopiowane");
             if (k.Stop) { while (kopieCzekaja.Count > 0) kopieCzekaja.Dequeue(); Melduj(Meldunki.Nowe, Tr(k.Przenies ? "Przenoszenie zatrzymane" : "Kopiowanie zatrzymane"), Tr(k.Przenies ? "To, co nie przeszło w całości, zostało na starym miejscu" : "Skopiowane pliki zostają, oryginały są nietknięte")); }
             else if (k.Blad != null) Melduj(Meldunki.Blad, Tr(k.Przenies ? "Przenoszenie nieudane" : "Kopiowanie nieudane"), k.Blad, Tr("Szczegóły"), () => Pytanie(Tr("Nie udało się: ") + k.Blad, Tr("Dobrze"), () => { }, true));
             else if (k.Nieudane.Count > 0) { var n = k.Nieudane; Melduj(Meldunki.Blad, Tr(k.Przenies ? "Nie wszystko przeniesione" : "Nie wszystko skopiowane"), Tr("Nieudane: ") + n.Count + " · " + Path.GetFileName(n[0]), Tr("Szczegóły"), () => Pytanie(Tr(k.Przenies ? "Tego nie udało się przenieść:" : "Tego nie udało się skopiować:") + "\n" + string.Join("\n", n.Take(6)) + (n.Count > 6 ? "\n" + Tr("i jeszcze: ") + (n.Count - 6) : ""), Tr("Dobrze"), () => { }, true, 520, 0.036)); }

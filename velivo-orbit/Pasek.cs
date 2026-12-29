@@ -222,7 +222,7 @@ namespace VelivoOrbit
                     kola.Children.Add(Znacz(c, x.K)); continue;
                 }
                 var prog = x.Prog; bool swieze = !stareK.TryGetValue(h, out var k); void Klik() { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, k); }
-                if (swieze) { k = new Kolo(D, Kolo.TloProgram, Kolo.Linia); var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, kk); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(h, prog); }; podglad.Podlacz(k, h, prog); }
+                if (swieze) { k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { WSieci = o.ProgramWSieci(prog) }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, kk); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(h, prog); }; podglad.Podlacz(k, h, prog); }
                 k.IsHitTestVisible = !zNazwa; k.Focusable = !zNazwa; k.BorderBrush = zNazwa ? Kolo.Linia : Kolo.Mieta; k.Tag = x.Teraz && !zNazwa ? 3.5 : 1.2; Kreska(k, zNazwa ? 0 : x.Teraz ? 18 : 8); k.Numer(o.Pulpit.Ile > 1 ? o.Pulpit.Gdzie(h) + 1 : 0); bylo[h] = k; if (!zNazwa) { k.Margin = new Thickness(5, 0, 5, 0); kola.Children.Add(Znacz(k, x.K)); }
                 else
                 {

@@ -59,7 +59,7 @@ namespace VelivoOrbit
                 else if (w.Id == "rozmowy") { Uzywane1(); D("o-dodaj", "Dodaj program", "wybierz, co ma tu leżeć", p => DodajDo(w.Id), "Dodaj"); }
                 else { if (w.Id == "skroty" || l.Any(x => x.R?.Program == true)) Uzywane1(); D("o-dodaj", "Dodaj", "wybierz, co ma tu leżeć", p => DodajDo(w.Id), "Dodaj"); }
             }
-            else if (w.T == Typ.Folder || w.T == Typ.Pulpit) foreach (var x in l.Where(x => x.R?.Folder == true).Take(3)) k.Add(new KafelK { P = x, T = NazwaPunktu(x), Pod = " ", A = p => x.A(p ?? Srodek()), Folder = x.R.Id });
+            else if (w.T == Typ.Folder || w.T == Typ.Pulpit) foreach (var x in l.Where(x => x.R?.Folder == true).Take(3)) k.Add(new KafelK { P = x, T = NazwaPunktu(x), Pod = Reszta(x) ?? " ", A = p => x.A(p ?? Srodek()), Folder = Reszta(x) == null ? x.R.Id : null });
             else if (w.T == Typ.Kosz) { if (l.Count > 0) { D("u-odnowa", "Przywróć wszystko", "każda rzecz wróci na swoje miejsce", p => PrzywrocKosz(), "Przywróć wszystko"); D(RysunekKosza, "Opróżnij kosz", "usunie na zawsze, najpierw zapytam", p => OproznijKosz(), "Opróżnij kosz"); } }
             else if (w.T == Typ.Usuniete) { if (l.Count > 0) D("u-odnowa", "Przywróć wszystko", "najpierw zapytam", p => Pytanie(Tr("Przywrócić wszystko? Każda rzecz wróci na swoją planetę."), Tr("Przywróć wszystko"), () => { foreach (var r in Wszystko) U.Usuniete.Remove(r.Id); Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); })); Zarzadca1(); }
             else if (w.T == Typ.WTle) { D("u-okna", "Otwarte programy", "te, które mają okno", p => Otwarte()); Zarzadca1(); }
@@ -69,9 +69,11 @@ namespace VelivoOrbit
         string OpisKafli(List<Punkt> l)
         {
             if (w.Blad != null) return w.Blad; if (w.T == Typ.Folder && w.Tresc == null) return Tr("Czytam…"); if (w.T == Typ.Kosz && kosz == null || w.T == Typ.WTle && wTle == null) return Tr("Sprawdzam…"); if (w.Filtr != "") return Tr("Znalezione: ") + l.Count; if (w.T == Typ.Miejsce && w.Id == "gry") return Tr("Gry na tym komputerze: ") + l.Count;
-            int fo = l.Count(x => x.R?.Folder == true); return (w.T == Typ.Folder || w.T == Typ.Pulpit) && fo > 0 ? Ile(fo, "folder", "foldery", "folderów") + (l.Count > fo ? " · " + Ile(l.Count - fo, "rzecz", "rzeczy", "rzeczy") : "") : Ile(l.Count, "rzecz", "rzeczy", "rzeczy");
+            if (w.T == Typ.Folder && w.Sciezka == null) return Tr("Dyski: ") + l.Count; int fo = l.Count(x => x.R?.Folder == true); return (w.T == Typ.Folder || w.T == Typ.Pulpit) && fo > 0 ? Ile(fo, "folder", "foldery", "folderów") + (l.Count > fo ? " · " + Ile(l.Count - fo, "rzecz", "rzeczy", "rzeczy") : "") : Ile(l.Count, "rzecz", "rzeczy", "rzeczy");
         }
-        string PodpisKul() => w.T == Typ.Folder || w.T == Typ.Pulpit ? Tr("Pliki w tym folderze") : w.T == Typ.Kosz || w.T == Typ.Usuniete ? Tr("Co tu leży") : w.T == Typ.WTle ? Tr("Działa po cichu") : w.T != Typ.Miejsce ? Tr("Pozostałe") : w.Id == "gry" ? Tr("Wszystkie gry") : Tr("Na planecie ") + w.Tytul;
+        // drugi wiersz nazwy: ile zostało na dysku
+        static string Reszta(Punkt x) { var n = x.R?.Folder == true ? x.R.Nazwa : ""; int i = n.IndexOf('\n'); return i < 0 ? null : n.Substring(i + 1); }
+        string PodpisKul() => w.T == Typ.Folder && w.Sciezka == null ? Tr("Pozostałe dyski") : w.T == Typ.Folder || w.T == Typ.Pulpit ? Tr("Pliki w tym folderze") : w.T == Typ.Kosz || w.T == Typ.Usuniete ? Tr("Co tu leży") : w.T == Typ.WTle ? Tr("Działa po cichu") : w.T != Typ.Miejsce ? Tr("Pozostałe") : w.Id == "gry" ? Tr("Wszystkie gry") : Tr("Na planecie ") + w.Tytul;
 
         bool RysujKafle(double W, double H, Dictionary<string, Point> stare, Point skad, bool rozwin)
         {
@@ -97,7 +99,7 @@ namespace VelivoOrbit
         void KulaNaPolu(Punkt x, double d, Point m, Dictionary<string, Point> stare, Point skad, int nr, bool rozwin, bool sama = false, string klucz = null)
         {
             var k = new Kolo(d, x.R != null ? Kolo.TloProgram : Kolo.TloMiejsce, Kolo.Linia) { Klucz = klucz ?? (x.R != null ? "r:" + x.R.Id : x.Miejsce != null ? "m:" + x.Miejsce : "x:" + x.T), R = x.R, Miejsce = x.Miejsce }; var o = x.R != null ? x.R.Ikona : x.Obraz; var n = x.R == null && x.Miejsce == null ? x.T : NazwaPunktu(x);
-            string pod = x.Pod ?? (w.T == Typ.Kosz || w.T == Typ.Miejsce && x.R?.Program == true && x.R.Ostatnio > DateTime.Today.AddDays(-30) || w.T == Typ.Folder && x.R?.Folder == false && x.R.Ostatnio > DateTime.Today.AddDays(-7) ? Dawno(x.R.Ostatnio, DateTime.Today) : null);
+            string pod = x.Pod ?? Reszta(x) ?? (w.T == Typ.Kosz || w.T == Typ.Miejsce && x.R?.Program == true && x.R.Ostatnio > DateTime.Today.AddDays(-30) || w.T == Typ.Folder && x.R?.Folder == false && x.R.Ostatnio > DateTime.Today.AddDays(-7) ? Dawno(x.R.Ostatnio, DateTime.Today) : null);
             if (sama) k.Sama(o, n, d * (x.Miejsce != null || x.R?.Folder == true ? 0.72 : 0.62)); else { k.Tresc(o, n, d * 0.42, Math.Max(12.5, d * 0.1), d * 0.8, pod != null ? 1 : 2); if (pod != null) k.Dopisz(pod); }
             k.Postaw(pole, m); Podlacz(k, () => x.A(k.Srodek)); if (k.R != null || k.Miejsce != null) Obwod(k); if (k.R != null) ChceIkone(k.R); gdzie[k.Klucz] = m;
             if (stare.TryGetValue(k.Klucz, out var z)) { if ((z - m).Length > 1) k.Wplyn(z, true, 0); } else if (rozwin) k.Wplyn(skad, false, nr * 12);

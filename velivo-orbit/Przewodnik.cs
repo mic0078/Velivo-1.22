@@ -31,6 +31,16 @@ namespace VelivoOrbit
             ["programyz"] = ("Zarządca programów", "To spis wszystkiego, co jest zainstalowane. Po lewej wybierasz grupę, u góry kolejność. „Odinstaluj” zawsze najpierw zapyta.", "odinstaluj"),
             ["wylacznik"] = ("Wyłącznik internetu", "Jednym kliknięciem odcinasz cały komputer od internetu, drugim włączasz go z powrotem. Drukarka i telewizor w domu mogą działać dalej.", "internet"),
             ["ruch"] = ("Ruch w sieci", "Widać tu, ile danych pobrał i wysłał komputer. „Aplikacje” pokazują, które programy zużywają najwięcej.", "internet"),
+            ["folder"] = ("Folder jako planeta", "Każda kula to plik albo folder. Wolisz zwykłą listę z podglądem? Kliknij „Układ”, a potem „Pokaż jako Ładownię”. Tak samo wrócisz.", "pliki"),
+            ["dyski"] = ("Twoje dyski", "Kliknij dysk, żeby zajrzeć do środka. „Układ” zmienia widok: planety, kafle albo Ładownia z listą plików.", "dyski"),
+            ["usuniete"] = ("Usunięte z listy", "To rzeczy zdjęte z planet, a nie skasowane. Kliknij którąś, a wróci na swoje miejsce.", "u-usuniete"),
+            ["biblioteka"] = ("To jest biblioteka", "Kliknij film albo utwór, a zagra. Potem same włączą się następne. Dodawanie i odejmowanie nie rusza plików na dysku.", "u-dzwieki"),
+            ["historia"] = ("Historia", "Tu wrócisz do filmu albo utworu w miejscu, w którym został przerwany.", "u-ostatnio"),
+            ["windows"] = ("Ustawienia Windows", "Wybierz temat, a potem rzecz do zmiany. Orbit otworzy właściwe miejsce w Windows.", "p-suwaki"),
+            ["dodaj"] = ("Dodawanie programów", "Kliknij program, żeby go dodać. Możesz wybrać kilka po kolei. „Gotowe” kończy.", "o-dodaj"),
+            ["pulpit"] = ("Rzeczy z pulpitu", "Leży tu to samo, co na zwykłym pulpicie Windows. Kliknij rzecz, żeby ją otworzyć.", "o-pulpit"),
+            ["powiadomienia"] = ("Powiadomienia", "Czeka tu wszystko, co przyszło. „Skupienie” ucisza je przy grze i filmie na całym ekranie, a „Nie przeszkadzaj” cały czas.", "p-pytanie"),
+            ["czas"] = ("Kalendarz i alarmy", "Cztery kule obok to kalendarz, alarmy, minutnik i stoper. Kliknij dzień, żeby dodać przypomnienie.", "p-kalendarz"),
             ["tarcza"] = ("Tarcza", "Tu odcinasz wybrany program od internetu. Przy każdym są trzy kule: internet i dom, tylko dom, odcięty. Zdejmiesz osłonę tak samo.", "p-klodka"),
         };
         // co proponować na środku, po kolei: od najczęściej potrzebnego
@@ -46,20 +56,28 @@ namespace VelivoOrbit
         Border kartaP; string kartaId; bool kartaNakladki, dalejBylo;
         string MiejsceP()
         {
-            if (WLadowni) return "ladownia"; switch (w.T) { case Typ.Miejsce: return w.Id == "programy" ? "programy" : "planeta"; case Typ.Zarzadca: return "zarzadca"; case Typ.Reka: return "reka"; case Typ.Dostosuj: return "ustawienia"; case Typ.Dzwieki: return "dzwieki"; case Typ.Otwarte: return "otwarte"; case Typ.WTle: return "wtle"; case Typ.Kosz: return "kosz"; case Typ.Biblioteki: return "biblioteki"; case Typ.Srodek: return ""; default: return null; }
+            if (WLadowni) return "ladownia"; switch (w.T) { case Typ.Miejsce: return w.Id == "programy" ? "programy" : "planeta"; case Typ.Zarzadca: return "zarzadca"; case Typ.Reka: return "reka"; case Typ.Dostosuj: return "ustawienia"; case Typ.Dzwieki: return "dzwieki"; case Typ.Otwarte: return "otwarte"; case Typ.WTle: return "wtle"; case Typ.Kosz: return "kosz"; case Typ.Biblioteki: return "biblioteki"; case Typ.Biblioteka: return "biblioteka"; case Typ.Ogladane: return "historia"; case Typ.Folder: return w.Wybor != null || w.Lit != null ? null : w.Sciezka == null ? "dyski" : "folder"; case Typ.Usuniete: return "usuniete"; case Typ.Ustawienia: case Typ.Temat: return "windows"; case Typ.Dodaj: return "dodaj"; case Typ.Pulpit: return "pulpit"; case Typ.Srodek: return ""; default: return null; }
         }
         // po każdym narysowaniu miejsca
         void Prowadz()
         {
-            if (nakladka.Visibility == Visibility.Visible) return; var id = rada != Rada.Brak || uklada || czyta || powitanie != null ? null : MiejsceP(); if (kartaP != null && !kartaNakladki && id == kartaId) return; ZdejmijKarte(); if (!U.Prowadz || id == null) return; if (id != "") { PierwszyRaz(id, false); return; }
+            if (nakladka.Visibility == Visibility.Visible) return; var id = rada != Rada.Brak || uklada || czyta || powitanie != null ? null : MiejsceP(); if (kartaP != null && !kartaNakladki && id == kartaId) return; ZdejmijKarte(); if (U.Rady == 0 || id == null) return; if (id != "") { PierwszyRaz(id, false); return; } if (!U.Prowadz) return;
             if (dalejBylo) return; var n = Dalej.FirstOrDefault(x => !U.Zna.Contains(x.id)); if (n.id == null) { U.Prowadz = false; Zapisz(); return; } Karta("", Tr(n.t), Tr(n.o), _miejscaP.TryGetValue(n.id, out var mp) ? mp.rys : "o-zamien", Tr("Pokaż mi"), () => { dalejBylo = false; n.a(); }, Tr("Później"), () => dalejBylo = true, false);
         }
         // karta zostaje, aż ktoś ją przeczyta albo pójdzie dalej; miejsce jest poznane od razu, więc druga wizyta jest już spokojna
         internal void PierwszyRaz(string id, bool zNakladki)
         {
-            if (!U.Prowadz || U.Zna.Contains(id)) return; U.Zna.Add(id); Zapisz(); dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { }, Tr("Nie prowadź mnie"), () => Prowadzenie(false), zNakladki);
+            if (U.Rady == 0 || (U.Rady == 1 ? U.Zna.Contains(id) : terazP.Contains(id))) return; terazP.Add(id); if (!U.Zna.Contains(id)) { U.Zna.Add(id); Zapisz(); } dalejBylo = false; var (t, o, rys) = _miejscaP[id]; Karta(id, Tr(t), Tr(o), rys, Tr("Rozumiem"), () => { }, Tr("Bez podpowiedzi"), () => Radz(0), zNakladki);
         }
-        void Prowadzenie(bool tak) { U.Prowadz = tak; if (tak) { U.Zna.Clear(); dalejBylo = false; } Zapisz(); MeldujZmiane(Meldunki.Gotowe, Tr(tak ? "Orbit będzie Cię prowadzić" : "Orbit już Cię nie prowadzi"), Tr(tak ? "Powie, do czego jest każde nowe miejsce" : "Włączysz to znowu w Ustawieniach: Jak to działa")); if (tak) DoSrodka(); else ZdejmijKarte(); }
+        // jeden wybór na wszystkie podpowiedzi: karty w miejscach i pomoc po kilku kliknięciach w puste. Krótkie dymki z nazwą i ostrzeżenia przed utratą pracy zostają zawsze
+        internal static readonly string[] Radzenie = { "Bez podpowiedzi", "Rzadko", "Zawsze" }; readonly HashSet<string> terazP = new HashSet<string>();   // terazP - pokazane od uruchomienia
+        void WybierzRadzenie() { var l = new[] { 2, 1, 0 }; Wybierz(Tr("Kiedy podpowiadać?"), Array.IndexOf(l, U.Rady), l.Select(i => (Tr(Radzenie[i]), (Action)(() => Radz(i)))).ToList(), "u-jak", "p-pytanie", "u-ukryte"); }
+        void Radz(int ile)
+        {
+            U.Rady = ile; U.Pomoc = ile > 0; if (ile == 0) { U.Prowadz = false; ZdejmijKarte(); } terazP.Clear(); Zapisz(); if (nakladka.Visibility != Visibility.Visible) Rysuj(null, false);
+            MeldujZmiane(Meldunki.Gotowe, Tr("Podpowiedzi: ") + Tr(Radzenie[ile]).ToLower(), Tr(ile == 2 ? "Orbit opisze każde miejsce po każdym uruchomieniu" : ile == 1 ? "Orbit opisze każde miejsce tylko za pierwszym razem" : "Włączysz je znowu w Ustawieniach: Nauka i pomoc"));
+        }
+        void Prowadzenie(bool tak) { if (!tak) { Radz(0); return; } U.Prowadz = U.Pomoc = true; U.Rady = Math.Max(1, U.Rady); terazP.Clear(); U.Zna.Clear(); dalejBylo = false; Zapisz(); MeldujZmiane(Meldunki.Gotowe, Tr("Orbit będzie Cię prowadzić"), Tr("Powie, do czego jest każde nowe miejsce")); DoSrodka(); }
         void ZdejmijKarte() { if (kartaP == null) return; ((Grid)Content).Children.Remove(kartaP); kartaP = null; kartaId = null; }
         void Karta(string id, string t, string o, string rys, string tak, Action a, string nie, Action b, bool zNakladki)
         {

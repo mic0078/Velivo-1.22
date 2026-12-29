@@ -152,7 +152,7 @@ namespace VelivoOrbit
 
         internal void OtworzPowiadomienia()
         {
-            if (!WidacKosmos) DoKregow(); DymekSwiata.Zamknij(); if (listaP && nakladka.Visibility == Visibility.Visible) { ZamknijNakladke(); return; } PowiadomieniaWindows.Zapytaj(); Dzwiek.Graj("menu"); Nakladka(); listaP = true; stronaP = 0; RysujPowiadomienia();
+            if (!WidacKosmos) DoKregow(); DymekSwiata.Zamknij(); if (listaP && nakladka.Visibility == Visibility.Visible) { ZamknijNakladke(); return; } PowiadomieniaWindows.Zapytaj(); Dzwiek.Graj("menu"); Nakladka(); listaP = true; stronaP = 0; RysujPowiadomienia(); PierwszyRaz("powiadomienia", true);
             poZamknieciu = () => { listaP = false; foreach (var p in Skrzynka) p.Nowe = false; SkrzynkaZmieniona(); };   // obejrzane = przeczytane
         }
         void RysujPowiadomienia()

@@ -21,7 +21,17 @@ namespace VelivoOrbit
         readonly Stopwatch stoper = new Stopwatch(); readonly List<TimeSpan> okrazenia = new List<TimeSpan>(); int minutnikIle = 10 * 60; double minutnikZostalo;   // zostało: zatrzymany w połowie
         static CultureInfo Ku => CultureInfo.GetCultureInfo(Tr("pl-PL")); static string Duza(string s) => s == "" ? s : char.ToUpper(s[0]) + s.Substring(1);
 
-        internal void Kalendarz(DateTime m) { Zrobil(Rada.Zegar); zMiesiac = new DateTime(m.Year, m.Month, 1); zDzien = m.Date; Zegar(ZKalendarz); }
+        // cztery kółka na dole obwódki kuli, na każdej kuli (makieta A, właściciel 2026-12-29: „na każdej kuli”). Gdy zasłoniłyby planetę, zostaje jedno z kalendarzem, a gdy i ono się nie mieści, żadne
+        internal const string NaObwodce = "obw:"; void KolkaCzasu(Point c, double d, Tarcza t, double rPlanety, Func<string, double, Brush, Kolo> dodaj)
+        {
+            double s = Math.Max(32, Math.Min(46, d * 0.074)), r = d / 2 + 7 * Math.Max(0.72, Math.Min(1.25, d / 612)), krok = (s + 7) / r; Point P(double i) => new Point(c.X + r * Math.Sin(i * krok), c.Y + r * Math.Cos(i * krok));
+            bool Miesci(Point p) => p.Y + s / 2 <= pole.ActualHeight - 3 && (t.Punkty == null || t.Punkty.All(q => (q - p).Length >= rPlanety + s / 2 + 3)); int ile = Enumerable.Range(0, 4).All(i => Miesci(P(i - 1.5))) ? 4 : Miesci(P(0)) ? 1 : 0;
+            for (int i = 0; i < ile; i++)
+            {
+                int nr = i; var n = ile == 1 ? Tr("Kalendarz, alarmy, minutnik i stoper") : Tr(_zegary[i].nazwa); var k = dodaj(NaObwodce + i, s, Kolo.TloProgram); k.Sama(Kolo.Rysunek(_zegary[i].rys), n, s * 0.62); k.ToolTip = Listwa.Elipsa(n); ToolTipService.SetInitialShowDelay(k, 250); Panel.SetZIndex(k, 4); k.Postaw(pole, P(ile == 1 ? 0 : i - 1.5)); k.Click += (q, e) => { if (nr == ZKalendarz) Kalendarz(DateTime.Today); else Zegar(nr); };
+            }
+        }
+        internal void Kalendarz(DateTime m) { Zrobil(Rada.Zegar); zMiesiac = new DateTime(m.Year, m.Month, 1); zDzien = m.Date; Zegar(ZKalendarz); PierwszyRaz("czas", true); }
         void Zegar(int ktory, bool dzwiek = true) => Tarczka(ktory, dzwiek, ktory == ZAlarmy ? EkranAlarmow : ktory == ZMinutnik ? EkranMinutnika : ktory == ZStoper ? EkranStopera : (Action<StackPanel, double>)EkranKalendarza);
         // duża kula z treścią i cztery kule dookoła; na wąskim oknie cztery stoją w rzędzie pod spodem
         void Tarczka(int ktory, bool dzwiek, Action<StackPanel, double> tresc)

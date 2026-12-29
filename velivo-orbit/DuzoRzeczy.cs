@@ -19,7 +19,7 @@ namespace VelivoOrbit
         internal static readonly string[] RysunkiUkladu = { "duzo-0", "duzo-1", "duzo-2", "duzo-3", "duzo-4", "duzo-5" };
         int sortTeraz; bool duzyTeraz; Kolo naSrodkuK;   // naSrodkuK - wybrana kula karuzeli
         // układ wybrany dla tego jednego miejsca przyciskiem „Układ”; null = miejsce, którego nie da się układać
-        string KluczUkladu() => w.Wybor != null ? null : w.T == Typ.Miejsce ? "m:" + w.Id : w.T == Typ.Folder ? w.Sciezka == null ? null : "f:" + w.Sciezka.ToLowerInvariant() : w.T == Typ.Pulpit && w.Id != "" ? "p:" + w.Id : w.T == Typ.WTle ? "t:" : w.T == Typ.Kosz ? "k:" : w.T == Typ.Usuniete ? "u:" : w.T == Typ.Dostosuj ? w.Id == "" ? "o:grupy" : w.Id == "*" ? "o:" : "o:" + w.Id : w.T == Typ.Dzwieki ? "d:" : w.T == Typ.Ustawienia ? "w:" : w.T == Typ.Temat ? "w:" + w.Id : w.T == Typ.Problem ? "q:" : null;
+        string KluczUkladu() => w.Wybor != null ? null : w.T == Typ.Miejsce ? "m:" + w.Id : w.T == Typ.Folder ? w.Sciezka == null ? w.Id == "" ? "f:" : null : "f:" + w.Sciezka.ToLowerInvariant() : w.T == Typ.Pulpit && w.Id != "" ? "p:" + w.Id : w.T == Typ.WTle ? "t:" : w.T == Typ.Kosz ? "k:" : w.T == Typ.Usuniete ? "u:" : w.T == Typ.Dostosuj ? w.Id == "" ? "o:grupy" : w.Id == "*" ? "o:" : "o:" + w.Id : w.T == Typ.Dzwieki ? "d:" : w.T == Typ.Ustawienia ? "w:" : w.T == Typ.Temat ? "w:" + w.Id : w.T == Typ.Problem ? "q:" : null;
         bool ZUstawien => w.T == Typ.Dostosuj || w.T == Typ.Dzwieki || w.T == Typ.Ustawienia || w.T == Typ.Temat || w.T == Typ.Problem;   // zostają na orbitach, dopóki użytkownik sam nie wybierze; bez układów według używania
         List<Punkt> Punkty()
         {
@@ -30,12 +30,15 @@ namespace VelivoOrbit
         int JakTu() => w.Lit != null ? w.Lit.StartsWith(Czasowy, StringComparison.Ordinal) ? Galaktyka : Orbity : WlasnyUklad() is int wl ? wl == Kafle ? Orbity : wl : (w.T == Typ.Dostosuj && w.Id == "*" ? Najczesciej : ZUstawien || w.T == Typ.Miejsce && w.Id == "programy" ? Orbity : U.Duzo);
         // wybrany ręcznie działa od trzech rzeczy, domyślny dopiero, gdy jest ich dużo
         bool Duzy(int ile) => !SiatkaNagran && !WLadowni && ile >= (w.Lit == null && WlasnyUklad() != null ? 3 : DuzoOd) && JakTu() != Orbity && (w.T == Typ.Folder || KluczUkladu() != null) && MiejsceNaUklad;
+        string DymekUkladu => Tr("Zmień, jak wygląda to miejsce") + (w.T == Typ.Folder ? "\n" + Tr(WLadowni ? "Możesz też pokazać foldery jako planety" : "Możesz też pokazać foldery w Ładowni, jako listę z podglądem") : "");
         void ZmienUklad()
         {
             Zrobil(Rada.Uklad); var k = KluczUkladu(); if (k == null) return; bool pr = k == "m:programy"; void Ustaw(int? i) { if (i == null) U.Uklady.Remove(k); else U.Uklady[k] = i.Value; w.Obrot = 0; Zapisz(); Rysuj(null, true); }
             var l = Ukladanie.Select((n, i) => (Tr(pr && i == Orbity || ZUstawien && i == Najczesciej ? "Lista A–Z" : n), (Action)(() => Ustaw(i)))).ToList(); var rys = RysunkiUkladu.ToList(); if (pr) rys[Orbity] = "programy"; if (ZUstawien) { l.RemoveRange(Galaktyka, 2); rys.RemoveRange(Galaktyka, 2); }
-            int teraz = SiatkaNagran ? -1 : JakTu(); if (!PlanetaNagran) { if (WlasnyUklad() == Kafle) teraz = l.Count; l.Add((Tr("Kafle i kule"), () => Ustaw(Kafle))); rys.Add("duzo-6"); }
-            if (U.Uklady.ContainsKey(k)) { l.Add((Tr(PlanetaNagran ? "Kafle i kule" : "Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, teraz, l, rys.ToArray());
+            bool folder = w.T == Typ.Folder; int teraz = SiatkaNagran || WLadowni ? -1 : JakTu(); if (!PlanetaNagran) { if (WlasnyUklad() == Kafle) teraz = l.Count; l.Add((Tr("Kafle i kule"), () => Ustaw(Kafle))); rys.Add("duzo-6"); }
+            // foldery i dyski: przejście między planetami a Ładownią jest od razu pod ręką, a nie tylko w Ustawieniach (właściciel 2026-12-29)
+            if (folder) { bool lad = WLadowni; l.Add((Tr(lad ? "Pokaż jako planety" : "Pokaż jako Ładownię"), () => { U.FolderyPlanety = lad; Ustaw(null); MeldujZmiane(Meldunki.Gotowe, Tr(lad ? "Foldery i dyski otwierają się teraz jako planety" : "Foldery i dyski otwierają się teraz w Ładowni"), Tr("Wrócisz przyciskiem „Układ” albo w Ustawieniach: Programy i okna")); })); rys.Add(lad ? "o-planeta" : "pliki"); }
+            if (U.Uklady.ContainsKey(k) && (!folder || U.FolderyPlanety)) { l.Add((Tr(PlanetaNagran ? "Kafle i kule" : "Jak w Ustawieniach"), () => Ustaw(null))); rys.Add("u-panel"); } Wybierz(w.Tytul, teraz, l, rys.ToArray());
         }
         // sortowanie obowiązujące w tym widoku; duże mają własne, bo przy setce rzeczy szuka się po nazwie
         int Sortowanie(int ile) { duzyTeraz = Duzy(ile); return sortTeraz = w.Lit != null || duzyTeraz && WgUzycia ? 2 : duzyTeraz ? TylkoNazwa ? 2 : Sort(U.SortDuzo) : Sort(U.Sort); }

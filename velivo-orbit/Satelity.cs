@@ -114,7 +114,7 @@ namespace VelivoOrbit
         // między środkiem a planetami, po bokach: na zmianę z lewej i z prawej, od środka wysokości w górę i w dół; kule tak duże, jak się da, żeby zmieściły się wszystkie
         List<Point> Wolne(int ile, double naj, double min, out double d, List<(Point p, double r)> zajete = null)
         {
-            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null || k == dziura).Select(k => (k.Srodek, r: k.D / 2)).ToList(); if (zajete != null) wokol.AddRange(zajete.Select(x => (x.p, x.r)));
+            var c = srodekTarczy; double wew = srSrodka / 2 + 14, rx = (wew + tarczaZ.Rx - tarczaZ.R) / 2, ry = tarczaZ.Ry * 0.86; List<Point> l = null; var wokol = pole.Children.OfType<Kolo>().Where(k => k.Miejsce != null || k == dziura || k.Klucz?.StartsWith(NaObwodce, StringComparison.Ordinal) == true).Select(k => (k.Srodek, r: k.D / 2)).ToList(); if (zajete != null) wokol.AddRange(zajete.Select(x => (x.p, x.r)));
             for (d = naj; ; d -= 4)
             {
                 l = new List<Point>(); double r = d / 2; bool byl = true;

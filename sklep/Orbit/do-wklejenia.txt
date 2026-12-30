@@ -23,6 +23,7 @@ Przeciągnij plik, a wpadnie do środka. Spokojnie, z tej czarnej dziury da się
 • Wpisz dwie litery, a Orbit znajdzie program, plik albo ustawienie. Policzy też działanie.
 • Głośność, jasność, Wi-Fi, Bluetooth, zrzuty i nagrania ekranu, alarmy, minutnik i kalendarz: wszystko pod ręką.
 • Dwa programy obok siebie, małe okna w rogach, a zminimalizowane programy krążą jak satelity.
+• Skupienie: gdy grasz albo oglądasz film na pełnym ekranie, powiadomienia Orbita czekają po cichu.
 • Prawdziwe wskaźniki procesora, pamięci, dysków, sieci i dźwięku.
 
 🛡 TARCZA: DOSTĘP DO SIECI
@@ -38,12 +39,14 @@ Dziesięć światów, od Słońca po cały wszechświat: zdjęcia, liczby i ciek
 • Wystarczy jeden przycisk myszy. Duże obrazki, zwykłe słowa.
 • Lekcje „Jak to działa” pokazują, a nie pouczają.
 • Zanim coś zniknie, Orbit najpierw zapyta.
+• Układ po swojemu: kule, kafle, karuzela i inne, osobno na każdej planecie.
+• Podpowiedzi zawsze, rzadko albo wcale. Ty wybierasz.
 • Jasny albo ciemny wygląd, a animacje dobrane do komputera: od zupełnego spokoju po pełny ruch ze słońcem.
 
 CICHO JAK W PRÓŻNI
 Bez konta, bez reklam, bez zbierania danych. To, czego Orbit się o Tobie nauczy, zostaje na Twoim komputerze. A gdy otwierasz program, Orbit schodzi mu z drogi.
 
-Warto wiedzieć: Orbit nie zastępuje systemu Windows, tylko jego pulpit na ekranie, dopóki jest włączony. Pełne animacje najlepiej działają z osobną kartą graficzną albo z grafiką taką jak w Ryzen 7 5825U; na słabszym komputerze Orbit sam zaproponuje lżejsze. Dostęp do sieci zmienia reguły zapory Windows i wymaga zgody administratora. Zanim odinstalujesz Orbit, przywróć w nim dostęp do sieci programom, które odciąłeś.
+Warto wiedzieć: Orbit nie zastępuje systemu Windows, tylko jego pulpit na ekranie, dopóki jest włączony. Pełne animacje najlepiej działają z osobną kartą graficzną albo z grafiką taką jak w Ryzen 7 5825U; na słabszym komputerze Orbit sam zaproponuje lżejsze. Dostęp do sieci zmienia reguły zapory Windows i wymaga zgody administratora. Dopóki Orbit działa, skrót Ctrl + Windows + Enter nie włącza Narratora; przywrócisz go w Ustawieniach Orbita. Zanim odinstalujesz Orbit, przywróć w nim dostęp do sieci programom, które odciąłeś.
 
 Język: polski i angielski, wybierany sam według języka Windows.
 
@@ -75,7 +78,8 @@ Kosmiczna muzyka w tle, tony do relaksu i miejsce na własną muzykę
 Własne zdjęcie albo film jako tło
 Własne biblioteki muzyki i filmów
 Animacje dobrane do Twojego komputera
-Jasny i ciemny wygląd
+Cisza w grze i przy filmie na pełnym ekranie
+Jasny i ciemny wygląd oraz różne układy: kule, kafle, karuzela
 Bez konta, bez reklam, bez zbierania danych
 
 [Short description]
@@ -114,6 +118,7 @@ Drag a file and it falls right in. Do not worry, there is a way back from this b
 • Type two letters and Orbit finds a program, a file or a setting. It does the maths too.
 • Volume, brightness, Wi-Fi, Bluetooth, screenshots and screen recording, alarms, a timer and a calendar: all at hand.
 • Two programs side by side, small windows in the corners, and minimized programs circling like satellites.
+• Focus: while you play a game or watch a full-screen video, Orbit's notifications wait quietly.
 • Real gauges for the processor, memory, drives, network and sound.
 
 🛡 THE SHIELD: NETWORK ACCESS
@@ -129,12 +134,14 @@ Ten worlds, from the Sun to the whole universe: pictures, numbers and fun facts 
 • One mouse button is enough. Big pictures, plain words.
 • "How it works" lessons show you instead of lecturing you.
 • Before anything disappears, Orbit asks first.
+• Arrange it your way: spheres, tiles, a carousel and more, separately on every planet.
+• Hints always, rarely or never. You choose.
 • Light or dark look, and animations matched to your computer: from complete calm to full motion with the sun.
 
 QUIET AS A VACUUM
 No account, no ads, no data collection. What Orbit learns about you stays on your computer. And when you open a program, Orbit gets out of its way.
 
-Good to know: Orbit does not replace Windows, only its desktop on your screen while Orbit is running. Full animations work best with a separate graphics card or graphics like in the Ryzen 7 5825U; on a lighter computer Orbit suggests a lighter setting by itself. Network access changes Windows Firewall rules and needs administrator approval. Before you uninstall Orbit, use it to restore network access to the programs you cut off.
+Good to know: Orbit does not replace Windows, only its desktop on your screen while Orbit is running. Full animations work best with a separate graphics card or graphics like in the Ryzen 7 5825U; on a lighter computer Orbit suggests a lighter setting by itself. Network access changes Windows Firewall rules and needs administrator approval. While Orbit is running, the Ctrl + Windows + Enter shortcut does not start Narrator; you can turn that on in Orbit's Settings. Before you uninstall Orbit, use it to restore network access to the programs you cut off.
 
 Language: English and Polish, chosen automatically from your Windows language.
 
@@ -166,7 +173,8 @@ Cosmic background music, relaxing tones and room for your own music
 Your own photo or video as the background
 Your own music and video libraries
 Animations matched to your computer
-Light and dark look
+Quiet during games and full-screen video
+Light and dark look and different layouts: spheres, tiles, carousel
 No account, no ads, no data collection
 
 [Short description]
@@ -192,6 +200,7 @@ userNotificationListener: shows notifications from other programs inside Orbit; 
 radios: Wi-Fi and Bluetooth switches. microphone: only when the user starts a screen recording with voice.
 App execution alias (VelivoOrbit.exe): an alarm set by the user is a task in the user's Windows Task Scheduler and needs a stable path to ring when Orbit is closed.
 Administrator prompt: shown only when the user chooses "Network access" for a program, disconnects the network, or closes a program that runs as administrator. These use Windows Firewall rules, can be undone in the same place, and need Windows approval every time a helper starts. The app itself always runs without administrator rights.
+Keyboard: while it is running, Orbit handles the Windows key and Ctrl + Windows + arrows itself, and by default Ctrl + Windows + Enter does not start Narrator, so it is not started by accident. The user can turn the shortcut back on in Settings → "Narrator". Narrator itself is not changed or removed.
 Start with Windows is off until the user turns it on in Settings.
 Drivers: none. Downloads: only NASA pictures and space news; no executable code is downloaded.
 Privacy policy: text in polityka-prywatnosci.txt.

@@ -111,6 +111,12 @@ namespace VelivoOrbit
         List<Zainstalowany> programyZ; readonly HashSet<string> zaznP = new HashSet<string>(); string grupaP = "", szukaP = ""; double miejsceP; bool programyWidac, liczyP; Action listaP1, cofnijOkno;
         string GrupaP(Zainstalowany z) => U.GrupyProgramow != null && U.GrupyProgramow.TryGetValue(z.Klucz, out var g) && SpisProgramow.Grupy.Any(x => x.id == g) ? g : z.Grupa;
 
+        // prawy przycisk na programie znalezionym w zarządcy: to samo menu co wszędzie (właściciel 2026-12-30)
+        void MenuZainstalowanego(Zainstalowany z)
+        {
+            if (z == null) return; if (z.R != null) { ZamknijNakladke(); PoPowrocie(() => Menu(new Kolo(60, Kolo.TloMiejsce, Kolo.Linia) { R = z.R, Srodek = new Point(pole.ActualWidth / 2, pole.ActualHeight / 2) }, Srodek())); return; }
+            Krag(Srodek(), z.Nazwa, new List<(string, Action)> { (Tr("Odinstaluj"), () => PytajOdinstaluj(z.Ikona, z.W, z)), (Tr("Do innej grupy"), () => WybierzGrupeP(z)) });
+        }
         internal void OtworzProgramy()
         {
             Zrobil(Rada.ZarzadcaP); Dzwiek.Graj("menu"); Nakladka(); programyWidac = true; szukaP = ""; miejsceP = 0; zaznP.Clear(); poZamknieciu = () => { programyWidac = false; listaP1 = null; }; RysujProgramy(); CzytajProgramy(); PierwszyRaz("programyz");
@@ -157,7 +163,7 @@ namespace VelivoOrbit
             void Lista(bool grupyTez)
             {
                 if (grupyTez) Grupy1(); if (programyZ == null) { Pusto(Tr("Sprawdzam, co jest zainstalowane…")); return; } var nowe = DaneP(); var s = grupaP + "\n" + string.Join("|", nowe.Select(z => z.Klucz)); razem.Text = RazemP(nowe); l = nowe; if (nowe.Count == 0) { Pusto(Tr(szukaP != "" ? "Nie ma takiego programu" : "W tej grupie nie ma programów")); return; }
-                if (s == slad && sp != null) { sp.Odnow(); return; } slad = s; pole1.Children.Clear(); sp = new global::VelivoOrbit.Spis(l.Count, Rz, LW, Math.Min(LH, l.Count * Rz), miejsceP, i => Wiersz(l[i]), 2.9) { HorizontalAlignment = HorizontalAlignment.Left }; var tenSp = sp; pole1.Children.Add(sp); sp.Widac += (a, b) => { widac = (a, b); if (ktore != null) ktore.Text = Ktore(); }; sp.ScrollChanged += (q, e) => { if (tenSp != sp) return; miejsceP = sp.Teraz; Strzalki(); }; sp.Loaded += (q, e) => Strzalki(); sp.Zglos(); Dol();
+                if (s == slad && sp != null) { sp.Odnow(); return; } slad = s; pole1.Children.Clear(); sp = new global::VelivoOrbit.Spis(l.Count, Rz, LW, Math.Min(LH, l.Count * Rz), miejsceP, i => { var wi = Wiersz(l[i]); var zi = l[i]; wi.MouseRightButtonUp += (q, f) => { f.Handled = true; MenuZainstalowanego(zi); }; return wi; }, 2.9) { HorizontalAlignment = HorizontalAlignment.Left }; var tenSp = sp; pole1.Children.Add(sp); sp.Widac += (a, b) => { widac = (a, b); if (ktore != null) ktore.Text = Ktore(); }; sp.ScrollChanged += (q, e) => { if (tenSp != sp) return; miejsceP = sp.Teraz; Strzalki(); }; sp.Loaded += (q, e) => Strzalki(); sp.Zglos(); Dol();
             }
             void Pusto(string t) { sp = null; slad = null; pole1.Children.Clear(); var pu = NapisOkna(t, 19, false, Kolo.Szary, 0); Canvas.SetTop(pu, 40); pole1.Children.Add(pu); Dol(); }
             void Strzalki() { ni?.Czynny(sp != null && sp.VerticalOffset < sp.ScrollableHeight - 1); wy?.Czynny(sp != null && sp.VerticalOffset > 1); }

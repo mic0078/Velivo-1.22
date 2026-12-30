@@ -180,6 +180,7 @@ namespace VelivoOrbit
         public Dictionary<string, double> CzasyOtwierania { get; set; } = new Dictionary<string, double>();   // program (plik) -> ile sekund zwykle się otwiera
         public Dictionary<string, double[]> OknaTunelu { get; set; } = new Dictionary<string, double[]>();   // program (plik) -> gdzie jest jego okno razem z ramką (część ekranu)
         public List<string> WOknie { get; set; } = new List<string>();   // programy (pliki) ustawione przez użytkownika w oknie: tak się też otwierają
+        public bool Statystyki { get; set; } = true; public bool StatystykiRazy { get; set; } public int StatystykiOkres { get; set; } = 1;   // „Moje statystyki”: czy zbierać, kolejność (od najdłużej albo najczęściej) i okres (dziś, 7 dni, 30 dni, cały czas)
         public List<ZestawProgramow> Zestawy { get; set; } = new List<ZestawProgramow>();   // programy otwierane jednym kliknięciem, każdy na swoim miejscu
         public Dictionary<string, double[]> MiejscaOkien { get; set; } = new Dictionary<string, double[]>();   // program (plik) -> gdzie stoi jego przesunięte okno (część wolnego pola); brak = środek
         public bool WokolPlanety { get; set; }   // wokół programu w swojej wielkości: false tło, true planety

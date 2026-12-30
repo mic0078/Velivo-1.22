@@ -48,7 +48,7 @@ namespace VelivoOrbit
             try { Directory.CreateDirectory(Path.GetDirectoryName(Plik)); var t = Plik + ".tmp"; File.WriteAllText(t, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this), new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(t, Plik, null); else File.Move(t, Plik); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "nauka.json"); }
         }
-        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Muzyka.Clear(); Nigdy.Clear(); Pytane.Clear(); swieze.Clear(); Zapisz(); Uzywane.Wyczysc(); }
+        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Muzyka.Clear(); Nigdy.Clear(); Pytane.Clear(); swieze.Clear(); Zapisz(); Uzywane.Wyczysc(); Statystyki.Wyczysc(); }
 
         // muzyka w tle (właściciel 2026-12-24: „rozszerz AI w Orbit”): wybrana ręcznie albo wysłuchana dostaje plus, szybko przeskoczona minus. Przy losowaniu ulubione tej pory grają częściej, a pozostałe nigdy nie znikają
         internal bool Ocen(int nr, double ile, DateTime t) { if (Wylaczona || Array.IndexOf(Podklad.Nasze, nr) < 0) return false; var k = nr.ToString(); if (!Muzyka.TryGetValue(k, out var o)) Muzyka[k] = o = new double[6]; int p = t.Hour / 4; o[p] = Math.Round(Math.Max(-3, Math.Min(3, o[p] * 0.97 + ile)), 3); return true; }
@@ -92,9 +92,10 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         readonly Nauka nauka = Nauka.Wczytaj(); string ostatniaRzecz; IntPtr ostatnieOkno; System.Windows.Controls.StackPanel podsuwane; string podsuniete = "";
-        void Uzyta(Rzecz r) { if (r == null || r.Id.StartsWith("sys:", StringComparison.Ordinal) || !Wszystko.Any(x => x.Id == r.Id)) return; ostatniaRzecz = r.Id; Uzywane.Teraz(r, DateTime.Now); if (nauka.Zanotuj(r.Id, DateTime.Now)) nauka.Zapisz(); }
+        void Uzyta(Rzecz r) { if (r == null || r.Id.StartsWith("sys:", StringComparison.Ordinal) || !Wszystko.Any(x => x.Id == r.Id)) return; ostatniaRzecz = r.Id; Uzywane.Teraz(r, DateTime.Now); if (r.Program && U.Statystyki) Statystyki.Uzyto(r.Id, DateTime.Now); if (nauka.Zanotuj(r.Id, DateTime.Now)) nauka.Zapisz(); }
         // program wyszedł na wierzch - także otwarty spoza Orbita
-        void NaWierzchuTeraz(IntPtr h) { if (h == IntPtr.Zero || h == ostatnieOkno) { if (h == IntPtr.Zero) ostatnieOkno = h; return; } ostatnieOkno = h; var p = Win.Program(h); if (p == "") return; var r0 = otworzylo.TryGetValue(h, out var id) ? Wszystko.FirstOrDefault(r => r.Id == id) : null; Uzyta(r0 ?? Wszystko.FirstOrDefault(r => r.Program && ToSamo(r, p)) ?? Wszystko.FirstOrDefault(r => r.Program && JegoOkno(r, h, p))); }   // na końcu programy ze sklepu i z własnym aktualizatorem
+        void NaWierzchuTeraz(IntPtr h) { if (h == IntPtr.Zero || h == ostatnieOkno) { if (h == IntPtr.Zero) ostatnieOkno = h; return; } ostatnieOkno = h; Uzyta(RzeczOkna(h)); }
+        internal Rzecz RzeczOkna(IntPtr h) { var p = Win.Program(h); if (p == "") return null; var r0 = otworzylo.TryGetValue(h, out var id) ? Wszystko.FirstOrDefault(r => r.Id == id) : null; return r0 ?? Wszystko.FirstOrDefault(r => r.Program && ToSamo(r, p)) ?? Wszystko.FirstOrDefault(r => r.Program && JegoOkno(r, h, p)); }   // na końcu programy ze sklepu i z własnym aktualizatorem
 
         // pod zegarem: do trzech rzeczy, które zwykle robisz o tej porze albo zaraz po tamtej; gdy Orbit jeszcze nie wie - zwykły napis
         void Podsun(bool rysuj) { if (NowePodpowiedzi(rysuj)) lukSrodka?.Invoke(); }

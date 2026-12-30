@@ -12,7 +12,7 @@ namespace VelivoOrbit
     {
         static readonly Dictionary<string, string> _obrazki = new Dictionary<string, string>
         {
-            ["Otwórz"] = "o-otworz", ["Przejdź"] = "o-otworz", ["Pokaż"] = "o-oko", ["Zobacz bez otwierania"] = "o-oko", ["Początek"] = "o-planeta", ["Dodaj"] = "o-dodaj", ["Dodaj tutaj"] = "o-dodaj", ["Dodaj to"] = "o-dodaj",
+            ["Dodaj do zestawu"] = "o-dodaj", ["Otwórz"] = "o-otworz", ["Przejdź"] = "o-otworz", ["Pokaż"] = "o-oko", ["Zobacz bez otwierania"] = "o-oko", ["Początek"] = "o-planeta", ["Dodaj"] = "o-dodaj", ["Dodaj tutaj"] = "o-dodaj", ["Dodaj to"] = "o-dodaj",
             ["Dodaj do ulubionych"] = "o-gwiazda+", ["Wyjmij z ulubionych"] = "o-gwiazda-", ["Dodaj na planetę"] = "u-nowa", ["Nowa planeta"] = "u-nowa", ["Zostaw w Programach"] = "programy", ["Usuń planetę"] = "o-planeta-", ["Nowy księżyc"] = "o-ksiezyc+", ["Na księżyc"] = "o-ksiezyc", ["Bez księżyca"] = "o-gwiazda", ["Zdejmij z księżyca"] = "o-ksiezyc-", ["Usuń księżyc"] = "o-ksiezyc-",
             ["Do biblioteki"] = "ksiazki", ["Rozpakuj"] = "o-paczka", ["Spakuj"] = "o-paczka", ["Nowe okno"] = "o-okno+", ["Zwykłe okno"] = "o-okno", ["W oprawie Orbit"] = "u-przestrzen", ["Obok"] = "obok-poziom", ["Zamknij"] = "o-zamknij", ["Wyłącz program"] = "o-zamknij", ["Zmień nazwę"] = "o-olowek", ["Dawna nazwa"] = "u-odnowa", ["Zamień miejsce"] = "o-zamien", ["Przełóż"] = "o-zamien",
             ["Połóż na środku"] = "o-srodek+", ["Program na środek"] = "o-srodek+", ["Zdejmij ze środka"] = "o-srodek-", ["Przypnij tutaj"] = "przypiete", ["Odepnij"] = "przypiete-", ["Połóż w Sterach"] = "o-listwa+", ["Grupa w Sterach"] = "o-zamien", ["Zdejmij ze Sterów"] = "o-listwa-", ["Na główny ekran"] = "o-planeta+", ["Zdejmij z głównego"] = "o-planeta-",

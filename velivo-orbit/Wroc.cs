@@ -67,7 +67,7 @@ namespace VelivoOrbit
         }
         (string nazwa, ImageSource ikona) NazwaWidoku(Widok v)
         {
-            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte || v.T == Typ.Zestawy || v.T == Typ.Zestaw ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : v.T == Typ.Reka ? "joystick" : v.T == Typ.Dodaj ? "o-dodaj" : "u-panel";
+            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte || v.T == Typ.Zestawy || v.T == Typ.Zestaw ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Statystyki ? "u-statystyki" : v.T == Typ.Ogladane ? "u-ostatnio" : v.T == Typ.Reka ? "joystick" : v.T == Typ.Dodaj ? "o-dodaj" : "u-panel";
             return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("Daleka galaktyka") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
         }
 

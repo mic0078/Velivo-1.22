@@ -23,6 +23,8 @@ Przeciągnij plik, a wpadnie do środka. Spokojnie, z tej czarnej dziury da się
 • Wpisz dwie litery, a Orbit znajdzie program, plik albo ustawienie. Policzy też działanie.
 • Głośność, jasność, Wi-Fi, Bluetooth, zrzuty i nagrania ekranu, alarmy, minutnik i kalendarz: wszystko pod ręką.
 • Dwa programy obok siebie, małe okna w rogach, a zminimalizowane programy krążą jak satelity.
+• Zestawy: jedno kliknięcie otwiera kilka programów i plików naraz, a programy wracają na swoje miejsca. Osobno do pracy, osobno do muzyki.
+• Moje statystyki: z czego korzystasz, jak często i jak długo. Widzisz je tylko Ty.
 • Skupienie: gdy grasz albo oglądasz film na pełnym ekranie, powiadomienia Orbita czekają po cichu.
 • Prawdziwe wskaźniki procesora, pamięci, dysków, sieci i dźwięku.
 
@@ -77,9 +79,9 @@ Dziesięć światów ze zdjęciami i ciekawostkami oraz Zdjęcie dnia z NASA
 Kosmiczna muzyka w tle, tony do relaksu i miejsce na własną muzykę
 Własne zdjęcie albo film jako tło
 Własne biblioteki muzyki i filmów
-Animacje dobrane do Twojego komputera
+Zestawy: kilka programów otwieranych jednym kliknięciem, każdy na swoim miejscu
 Cisza w grze i przy filmie na pełnym ekranie
-Jasny i ciemny wygląd oraz różne układy: kule, kafle, karuzela
+Jasny i ciemny wygląd, różne układy i animacje dobrane do komputera
 Bez konta, bez reklam, bez zbierania danych
 
 [Short description]
@@ -118,6 +120,8 @@ Drag a file and it falls right in. Do not worry, there is a way back from this b
 • Type two letters and Orbit finds a program, a file or a setting. It does the maths too.
 • Volume, brightness, Wi-Fi, Bluetooth, screenshots and screen recording, alarms, a timer and a calendar: all at hand.
 • Two programs side by side, small windows in the corners, and minimized programs circling like satellites.
+• Sets: one click opens several programs and files at once, and the programs return to their places. One set for work, another for music.
+• My statistics: what you use, how often and for how long. Only you can see it.
 • Focus: while you play a game or watch a full-screen video, Orbit's notifications wait quietly.
 • Real gauges for the processor, memory, drives, network and sound.
 
@@ -172,9 +176,9 @@ Ten worlds with pictures and fun facts, plus NASA's picture of the day
 Cosmic background music, relaxing tones and room for your own music
 Your own photo or video as the background
 Your own music and video libraries
-Animations matched to your computer
+Sets: several programs opened with one click, each in its own place
 Quiet during games and full-screen video
-Light and dark look and different layouts: spheres, tiles, carousel
+Light and dark look, different layouts and animations matched to your computer
 No account, no ads, no data collection
 
 [Short description]
@@ -201,6 +205,7 @@ radios: Wi-Fi and Bluetooth switches. microphone: only when the user starts a sc
 App execution alias (VelivoOrbit.exe): an alarm set by the user is a task in the user's Windows Task Scheduler and needs a stable path to ring when Orbit is closed.
 Administrator prompt: shown only when the user chooses "Network access" for a program, disconnects the network, or closes a program that runs as administrator. These use Windows Firewall rules, can be undone in the same place, and need Windows approval every time a helper starts. The app itself always runs without administrator rights.
 Keyboard: while it is running, Orbit handles the Windows key and Ctrl + Windows + arrows itself, and by default Ctrl + Windows + Enter does not start Narrator, so it is not started by accident. The user can turn the shortcut back on in Settings → "Narrator". Narrator itself is not changed or removed.
+"My statistics" (Settings) counts how often and for how long each program was in front. It stores only program names and numbers, only in a local file on this computer; the user can turn it off or erase it in the same place.
 Start with Windows is off until the user turns it on in Settings.
 Drivers: none. Downloads: only NASA pictures and space news; no executable code is downloaded.
 Privacy policy: text in polityka-prywatnosci.txt.

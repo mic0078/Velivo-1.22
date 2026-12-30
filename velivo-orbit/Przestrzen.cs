@@ -147,9 +147,18 @@ namespace VelivoOrbit
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string n);
         internal void WidzetyNadStery()
         {
-            if (listwa <= 0 || FilmNaCalymEkranie || (GetAsyncKeyState(1) & 0x8000) != 0) return; var e = Ekran(); int linia = e.B - listwa;
-            foreach (var h in Win.Widzety(x => GetProp(x, "VelivoWidzet") != IntPtr.Zero)) if (GetWindowRect(h, out var r) && r.B > linia && r.T < e.B && r.H < linia - e.T && MojEkran(h)) SetWindowPos(h, IntPtr.Zero, r.L, linia - r.H, 0, 0, 0x1 | BezZ | BezAktywacji | NieCzekaj);
+            if (listwa <= 0 || FilmNaCalymEkranie || MyszWcisnieta) return; var e = Ekran(); int linia = LiniaSterow;
+            foreach (var (h, r) in Widzety()) if (r.B > linia && r.T < e.B && r.H < linia - e.T && MojEkran(h)) PrzestawOkno(h, r.L, linia - r.H);
         }
+        internal int LiniaSterow => Ekran().B - listwa;
+        internal List<(IntPtr h, Prostokat r)> Widzety() { var l = new List<(IntPtr, Prostokat)>(); foreach (var h in Win.Widzety(x => GetProp(x, "VelivoWidzet") != IntPtr.Zero)) if (GetWindowRect(h, out var r)) l.Add((h, r)); return l; }
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int i); [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int w);
+        internal static int PozaEkranami => GetSystemMetrics(76) + GetSystemMetrics(78) + 300; internal static bool MyszWcisnieta => (GetAsyncKeyState(1) & 0x8000) != 0; internal static System.Windows.Point Mysz() { GetCursorPos(out long p); return new System.Windows.Point((int)(p & 0xFFFFFFFF), (int)(p >> 32)); }
+        internal static void PrzestawOkno(IntPtr h, int x, int y) => SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x1 | BezZ | BezAktywacji | NieCzekaj);
+        internal static void PrzestawSwoje(IntPtr h, int x, int y, int w, int wys) => SetWindowPos(h, IntPtr.Zero, x, y, w, wys, BezZ | BezAktywacji);
+        // widżet „zawsze na wierzchu” wychodzi nad ramkę, a pod zwykły wsuwa się ramka
+        internal static void PodOkno(IntPtr h, IntPtr nad) { if ((GetWindowLong(nad, -20) & 8) != 0) SetWindowPos(nad, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji | NieCzekaj); else SetWindowPos(h, nad, 0, 0, 0, 0, 0x1 | 0x2 | BezAktywacji); }
+        internal static void NarzedzieBezKlawiatury(IntPtr h) { ZwykleOkno(h); SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000080); }
         void NadStery(IntPtr h) { maleNad.RemoveWhere(x => !IsWindow(x)); int dol = Ekran().B - listwa - (int)(8 * skala); if (maleNad.Add(h) && GetWindowRect(h, out var r) && r.B > dol && r.H < dol - Ekran().T) SetWindowPos(h, IntPtr.Zero, r.L, dol - r.H, 0, 0, 0x1 | BezZ | BezAktywacji | NieCzekaj); }
         // okienko bez paska tytułu, które należy do innego widocznego okna: obraz w obrazie Odtwarzacza (nie ma znaku „zawsze na wierzchu”, więc Orbit rozciągał je na cały ekran, właściciel 2026-12-27: „PiP się otwiera dalej na pełnym oknie i muszę zmniejszać”). Zostaje takie, jakie jest
         static bool Okienko(IntPtr h, int st) { if ((st & Podpis) == Podpis) return false; var w = Sasiad(h, 4); return w != IntPtr.Zero && IsWindowVisible(w); }   // 4 = właściciel okna

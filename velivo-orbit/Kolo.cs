@@ -93,6 +93,8 @@ namespace VelivoOrbit
         }
         // złoty znak na brzegu kuli: czekają nowe wiadomości; przy pojawieniu się kilka razy pulsuje. Przy małej ikonie w półksiężycu stoi z lewej (właściciel 2026-12-29)
         Border _znak; string _znakT;
+        // gdzie stoi licznik i jak jest duży (kapsuła na środku Kosmosu go omija); null = nie ma
+        internal (Point p, double r)? Licznik { get { if (_znak == null || D < 60) return null; double w = _znak.Height, o = D * 0.4 - w * 0.1; return (new Point(Srodek.X + o, Srodek.Y - o), w / 2); } }
         internal void Znaczek(string t, string opis)
         {
             if (t == _znakT) return; ApplyTemplate(); if (!((GetTemplateChild("ozdoba") as Canvas)?.Parent is Grid g)) return; _znakT = t; if (_znak != null) g.Children.Remove(_znak); _znak = null; System.Windows.Automation.AutomationProperties.SetHelpText(this, t == null ? "" : opis); if (t == null) return;

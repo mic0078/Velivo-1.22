@@ -40,10 +40,11 @@ namespace VelivoOrbit
         }
 
         // przyciski na łukach o promieniu R i coraz mniejszych; zajete: treść w środku (połowa szerokości, dolny brzeg od środka kuli), na którą nie wolno wejść. null = nie mieszczą się
-        List<Button> Luki(Canvas gdzie, Point c, double R, double gr, double pismo, List<Czynnosc> l, params (double pol, double dol)[] zajete) => Luki(3, gdzie, c, R, gr, pismo, l, zajete);
-        List<Button> Luki(int najRzedow, Canvas gdzie, Point c, double R, double gr, double pismo, List<Czynnosc> l, params (double pol, double dol)[] zajete)
+        List<Button> Luki(Canvas gdzie, Point c, double R, double gr, double pismo, List<Czynnosc> l, params (double pol, double dol)[] zajete) => Luki(3, gdzie, c, R, gr, pismo, l, NajDlaTresci(gr, zajete));
+        // jak daleko od dołu kuli może sięgać łuk o promieniu r
+        static Func<double, double> NajDlaTresci(double gr, (double pol, double dol)[] zajete) => r => zajete.Aggregate(NajKat, (n, z) => { double wew = r - gr - 4; return z.dol <= 0 || z.pol * z.pol + z.dol * z.dol <= wew * wew ? n : Math.Min(n, z.dol >= wew ? 0 : Math.Acos(z.dol / wew)); });
+        List<Button> Luki(int najRzedow, Canvas gdzie, Point c, double R, double gr, double pismo, List<Czynnosc> l, Func<double, double> Naj)
         {
-            double Naj(double r) => zajete.Aggregate(NajKat, (n, z) => { double wew = r - gr - 4; return z.dol <= 0 || z.pol * z.pol + z.dol * z.dol <= wew * wew ? n : Math.Min(n, z.dol >= wew ? 0 : Math.Acos(z.dol / wew)); });
             if (l.Count == 0) return new List<Button>(); int zeZnakiem = l.Count(g => g.Znak != null);
             for (int zn = 0; zn <= zeZnakiem; zn++) foreach (var skala in new[] { 1, 0.9, 0.8 })
             {
@@ -84,15 +85,18 @@ namespace VelivoOrbit
             double naj = q, h = io + 2.8 * Math.Max(12, ds * 0.125) + 4; for (int i = 0; i < n; i++) { double a = 2 * Math.PI * i / n - Math.PI / 2, x = Math.Abs(q * Math.Cos(a)), y = q * Math.Sin(a); if (Math.Sin(a) < 0.35) continue; void B(double pol, double gora) { double u = Math.Max(0, x - pol); naj = Math.Min(naj, Math.Sqrt(u * u + gora * gora)); } B(io / 2, y - h / 2); B(ds * 0.49, y - h / 2 + io); } return naj;
         }
         // łuk na środku Kosmosu jest jeden, a dopiero gdy brakuje miejsca, dwa; leży między treścią (godzina, podpowiedzi albo twarz) a ikonami, nad ich polem kliknięcia. Podpowiedzi pojawiają się i znikają same, więc wtedy układa się od nowa
-        Action lukSrodka;
+        Action lukSrodka; bool lukCzeka;
         void LukSrodka(Point c, double d, double wolne, StackPanel sp, List<Czynnosc> l)
         {
             Canvas luk = null; double pismo = Math.Max(12.5, Math.Min(16, d * 0.027)), gr = Math.Max(11.5, Math.Min(15, d * 0.025)); lukSrodka = () =>
             {
-                pole.Children.Remove(luk); luk = new Canvas(); pole.Children.Add(luk); double R = Math.Min(d * 0.24, wolne - gr - 3), y = 0; if (U.Kula == SerceTwarz.Numer) { Luki(1, luk, c, R, gr, pismo, l); return; }
+                pole.Children.Remove(luk); luk = new Canvas(); pole.Children.Add(luk); var liczniki = pole.Children.OfType<Kolo>().Where(k => k.Srodkowe).Select(k => k.Licznik).Where(q => q != null).Select(q => q.Value).ToList();
+                // licznik przy ikonie nie może zniknąć pod łukiem
+                Func<double, double> Bez(params (double, double)[] tresc) => r => liczniki.Aggregate(NajDlaTresci(gr, tresc)(r), (n, q) => { var v = q.p - c; double ile = v.Length; return v.Y < 0 || Math.Abs(ile - r) > gr + q.r + 2 ? n : Math.Min(n, Math.Max(0, Math.Atan2(Math.Abs(v.X), v.Y) - (q.r + 4) / r)); });
+                double R = Math.Min(d * 0.24, wolne - gr - 3), y = 0; if (U.Kula == SerceTwarz.Numer) { if (Luki(1, luk, c, R, gr, pismo, l, Bez()) == null) Luki(1, luk, c, R, gr, pismo, l, _ => 1.6); return; }
                 sp.Measure(new Size(d * 0.44, double.PositiveInfinity)); double wys = sp.Children.Cast<UIElement>().Sum(e => e.DesiredSize.Height); var cz = sp.Children.Cast<UIElement>().Select(e => { y += e.DesiredSize.Height; return (e.DesiredSize.Width / 2, y); }).ToList();
-                foreach (int rz in new[] { 1, 2 }) for (double w = 0; w <= d * 0.06; w += d * 0.01) if (Luki(rz, luk, c, R, gr, pismo, l, cz.Select(q => (q.Item1, q.y - wys / 2 - w)).ToArray()) != null) { sp.Margin = new Thickness(0, 0, 0, 2 * w); return; }
-                Luki(1, luk, c, R, gr, pismo, l, (0, 0));
+                foreach (int rz in new[] { 1, 2 }) for (double w = 0; w <= d * 0.06; w += d * 0.01) if (Luki(rz, luk, c, R, gr, pismo, l, Bez(cz.Select(q => (q.Item1, q.y - wys / 2 - w)).ToArray())) != null) { sp.Margin = new Thickness(0, 0, 0, 2 * w); return; }
+                Luki(1, luk, c, R, gr, pismo, l, _ => 1.6);   // najmniejsza kula: łuk sięga wyżej, ale przyciski nigdy nie znikają
             }; lukSrodka();
         }
     }

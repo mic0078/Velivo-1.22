@@ -64,21 +64,22 @@ namespace VelivoOrbit
                 bool wiecej = m.Count > naj; int n = wiecej ? naj : m.Count; for (int i = 0; i < n; i++)
                 {
                     double a = strona == 0 ? ((n - 1) / 2.0 - i) * kr : strona * (kr * 0.72 + i * kr); var p = NaKrzywej(true, a, ksR + GrubK(a) / 2); if (wiecej && i == n - 1) { var w1 = Ikona(PanelWindows.Obraz("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1", 0xFF5FE3C0), Tr("Pokaż więcej"), p); w1.ToolTip = Listwa.Dymek(Tr("Pokaż więcej") + ": " + (m.Count - n + 1)); w1.Click += (s, e) => Otwarte(); break; }
-                    var (h, prog) = m[i]; Kolo k = null; k = Ikona(IkonaProgramu(prog, z => { if (z != null) k?.Obraz(z); }), Win.Tytul(h), p, ProgramWSieci(prog)); if (!jasne) k.Opacity = 0.62; ksGdzie[h] = p; k.Click += (s, e) => ZKsiezyca(h); k.MouseRightButtonUp += (s, e) => { e.Handled = true; MenuOkna(h, prog); }; if (MoznaWyslac(h)) PanelPrzyOknie(k, h, 62 * ksS, true); else k.ToolTip = Listwa.Dymek(Win.Tytul(h)); Licznik(k, DoLicznika(h, prog));
+                    var (h, prog) = m[i]; Kolo k = null; k = Ikona(IkonaProgramu(prog, z => { if (z != null) k?.Obraz(z); }), Win.Tytul(h), p, ProgramWSieci(prog)); if (!jasne) ((UIElement)k.Content).Opacity = 0.62; ksGdzie[h] = p; k.Click += (s, e) => ZKsiezyca(h); k.MouseRightButtonUp += (s, e) => { e.Handled = true; MenuOkna(h, prog); }; if (MoznaWyslac(h)) PanelPrzyOknie(k, h, 62 * ksS, true); else k.ToolTip = Listwa.Dymek(Win.Tytul(h)); Licznik(k, DoLicznika(h, prog));
                     if (byly.TryGetValue(h, out var z1) && (z1 - p).Length > 2 && Rusza("skok")) k.Wplyn(z1, true, 0);
                 }
             }
             void Numer(int i, double a)
             {
-                bool t = i == tu; double w1 = 25 * ksS; var k = new Kolo(w1, t ? Kolo.Mieta : Kolo.TloDymka, t ? Kolo.Mieta : linia, 1.2); var n = Kolo.T((i + 1).ToString(), w1 * 0.58, FontWeights.Bold, t ? Kolo.Ciemny : Kolo.Napis); n.VerticalAlignment = VerticalAlignment.Center; n.HorizontalAlignment = HorizontalAlignment.Center; k.Content = n; System.Windows.Automation.AutomationProperties.SetName(k, Pulpit.Nazwa(i));
+                // ten sam monitorek co w Sterach (właściciel 2026-12-30): wypełniony = jesteś tutaj; kółka z cyfrą zostają dla powiadomień
+                bool t = i == tu; double w1 = 34 * ksS; var k = new Kolo(w1, Kolo.Pusty, Kolo.Pusty, 1.2); var m = Pasek.ZnakNumeru(i + 1, t); if (!t) m.Children.Insert(0, new Border { Margin = new Thickness(3.75, 6.25, 3.75, 8.75), Background = Kolo.TloDymka }); k.Content = new Viewbox { Child = m, Width = w1, Height = w1 }; System.Windows.Automation.AutomationProperties.SetName(k, Pulpit.Nazwa(i));
                 k.ToolTip = Listwa.Dymek(Pulpit.Nazwa(i) + "\n" + Tr(t ? "Jesteś tutaj" : "Kliknij, żeby tu przejść")); k.Click += (s, e) => { if (i == tu) return; if (ObaTeraz) { PracujNaStronie(i == obaL ? 0 : 1); return; } Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); PoZmianiePulpitu(); RysujKsiezyce(); }; k.Postaw(ksiezyce, NaKrzywej(true, a, ksR + GrubK(a) / 2));
             }
         }
         void ZKsiezyca(IntPtr h) { przyOtwartych?.Schowaj(); IdzDo(h); }
         void OpcjePodpowiedzi(Rzecz r) => Krag(Srodek(), Krotka(r.Nazwa).Split('\n')[0], new List<(string, Action)> { (Tr("Otwórz"), () => Otworz(r, Srodek())), MenuWyslania(r), (Tr("Nie podpowiadaj tego"), () => { nauka.Nigdy.Add(r.Id); nauka.Zapisz(); if (SaKsiezyce) { ksStan = ""; RysujKsiezyce(); } else Podsun(true); Powiedz(Krotka(r.Nazwa).Split('\n')[0] + Tr(": nie będę tego podpowiadać")); }) }, r.Ikona, PlikRzeczy(r));
-        // liczba nowych przy ikonie: komunikatory i poczta, o ile Windows albo sam program o nich mówi
-        bool DoLiczenia(Rzecz r) => Komunikator(r) || r.Program && new[] { "outlook", "poczta", "mail", "thunderbird" }.Any(x => r.Nazwa.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0);
-        Rzecz DoLicznika(IntPtr h, string prog) => Wszystko.FirstOrDefault(x => x.Program && DoLiczenia(x) && JegoOkno(x, h, prog));
+        // liczba nowych przy ikonie: każdy program, który coś przysłał (właściciel 2026-12-30: „powiadomienia na aplikacjach swoje małe cyferki”)
+        bool DoLiczenia(Rzecz r) => r.Program || Komunikator(r);
+        Rzecz DoLicznika(IntPtr h, string prog) => Wszystko.FirstOrDefault(x => x.Program && NoweW(x) != 0 && JegoOkno(x, h, prog));
 
         Path Ksztalt(bool lewy, double kat, Func<double, double> od, Func<double, double> po, Brush b, double g)
         {

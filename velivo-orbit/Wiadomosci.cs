@@ -49,7 +49,7 @@ namespace VelivoOrbit
         // wołane też dla każdej kuli przy rysowaniu, w każdym układzie: inaczej znak czekałby na następną wiadomość (właściciel 2026-12-28: „strasznie długo trwało”)
         void OznaczKule(Kolo k)
         {
-            if (k.Klucz == null || k.Miejsce == null && k.R == null) return; int n = k.Miejsce != null ? NoweNa(k.Miejsce) : Komunikator(k.R) ? NoweW(k.R) : 0; k.Znaczek(n == 0 ? null : n < 0 ? "•" : n > 99 ? "99+" : n.ToString(), n < 0 ? Tr("nowe wiadomości") : Tr("nowe wiadomości: ") + n);
+            if (k.Klucz == null || k.Miejsce == null && k.R == null) return; int n = k.Miejsce != null ? NoweNa(k.Miejsce) : Komunikator(k.R) ? NoweW(k.R) : 0; bool byl = k.Licznik != null; k.Znaczek(n == 0 ? null : n < 0 ? "•" : n > 99 ? "99+" : n.ToString(), n < 0 ? Tr("nowe wiadomości") : Tr("nowe wiadomości: ") + n); if (k.Srodkowe && byl != (k.Licznik != null) && !lukCzeka) { lukCzeka = true; Dispatcher.BeginInvoke(new Action(() => { lukCzeka = false; lukSrodka?.Invoke(); }), System.Windows.Threading.DispatcherPriority.Loaded); }
         }
     }
 }

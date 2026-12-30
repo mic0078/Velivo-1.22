@@ -93,7 +93,7 @@ namespace VelivoOrbit
                 pole.Children.Remove(luk); luk = new Canvas(); pole.Children.Add(luk); var liczniki = pole.Children.OfType<Kolo>().Where(k => k.Srodkowe).Select(k => k.Licznik).Where(q => q != null).Select(q => q.Value).ToList();
                 // licznik przy ikonie nie może zniknąć pod łukiem
                 Func<double, double> Bez(params (double, double)[] tresc) => r => liczniki.Aggregate(NajDlaTresci(gr, tresc)(r), (n, q) => { var v = q.p - c; double ile = v.Length; return v.Y < 0 || Math.Abs(ile - r) > gr + q.r + 2 ? n : Math.Min(n, Math.Max(0, Math.Atan2(Math.Abs(v.X), v.Y) - (q.r + 4) / r)); });
-                double R = Math.Min(d * 0.24, wolne - gr - 3), y = 0; if (U.Kula == SerceTwarz.Numer) { if (Luki(1, luk, c, R, gr, pismo, l, Bez()) == null) Luki(1, luk, c, R, gr, pismo, l, _ => 1.6); return; }
+                double R = Math.Min(d * 0.24, wolne - gr - 3), y = 0; if (U.KulaTu == SerceTwarz.Numer) { if (Luki(1, luk, c, R, gr, pismo, l, Bez()) == null) Luki(1, luk, c, R, gr, pismo, l, _ => 1.6); return; }
                 sp.Measure(new Size(d * 0.44, double.PositiveInfinity)); double wys = sp.Children.Cast<UIElement>().Sum(e => e.DesiredSize.Height); var cz = sp.Children.Cast<UIElement>().Select(e => { y += e.DesiredSize.Height; return (e.DesiredSize.Width / 2, y); }).ToList();
                 foreach (int rz in new[] { 1, 2 }) for (double w = 0; w <= d * 0.06; w += d * 0.01) if (Luki(rz, luk, c, R, gr, pismo, l, Bez(cz.Select(q => (q.Item1, q.y - wys / 2 - w)).ToArray())) != null) { sp.Margin = new Thickness(0, 0, 0, 2 * w); return; }
                 Luki(1, luk, c, R, gr, pismo, l, _ => 1.6);   // najmniejsza kula: łuk sięga wyżej, ale przyciski nigdy nie znikają

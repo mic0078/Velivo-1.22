@@ -24,8 +24,8 @@ namespace VelivoOrbit
         {
             switch (id)
             {
-                case "planety": return U.RuchDuzych != BezRuchu; case "male": return U.Male > 0; case "obrot": return U.Kula > 0 && (U.ObrotKuli > 0 || U.Kula == Gwiazda.Numer); case "swiatlo": return U.RuchKuli > 0;
-                case "tlo": return U.RuchTla > 0 && U.Tlo > 0 && U.Tlo != TloKosmosu.Czarne; case "kosz": return U.Dziura > 0; case "kokpit": return U.Kokpit > 0 || LampkiWlaczone; case "filmy": return U.Filmy < 2;
+                case "planety": return U.RuchDuzych != BezRuchu; case "male": return U.Male > 0; case "obrot": return U.KulaTu > 0 && (U.ObrotKuli > 0 || U.KulaTu == Gwiazda.Numer); case "swiatlo": return U.RuchKuli > 0;
+                case "tlo": return U.RuchTla > 0 && U.TloTu > 0 && U.TloTu != TloKosmosu.Czarne; case "kosz": return U.Dziura > 0; case "kokpit": return U.Kokpit > 0 || LampkiWlaczone; case "filmy": return U.Filmy < 2;
                 case "skok": return U.Skok != Tunel.Wylaczony; case "efekt": return U.Efekt != Efekt.Bez; case "powitanie": return U.Powitanie < 3; default: return U.Kursor > 0 || U.KursorWindows > 0;
             }
         }
@@ -36,14 +36,14 @@ namespace VelivoOrbit
 
         List<ElementRuchu> WszystkoRuchome()
         {
-            void Z(Action a) { a(); Zapisz(); } ImageSource R(string n) => Kolo.Rysunek(n); var bez = new Uklad(); var ws = WszystkieUstawienia(); Action Jak(string pocz) => () => ws.First(x => x.T.StartsWith(Tr(pocz), StringComparison.Ordinal)).A(Srodek()); string brakTla = U.Tlo == 0 || U.Tlo == TloKosmosu.Czarne ? "To tło jest gładkie. Wybierz inne" : null;
+            void Z(Action a) { a(); Zapisz(); } ImageSource R(string n) => Kolo.Rysunek(n); var bez = new Uklad(); var ws = WszystkieUstawienia(); Action Jak(string pocz) => () => ws.First(x => x.T.StartsWith(Tr(pocz), StringComparison.Ordinal)).A(Srodek()); string brakTla = U.TloTu == 0 || U.TloTu == TloKosmosu.Czarne ? "To tło jest gładkie. Wybierz inne" : null;
             return new List<ElementRuchu>
             {
                 new ElementRuchu { Id = "planety", Grupa = "planety", Nazwa = "Planety", Obraz = R("pl-10"), Rodzaj = Tr(Ruchy[U.RuchDuzych]), Zmien = Jak("Ruch planet: "), Domyslny = () => Z(() => U.RuchDuzych = PowolnaOrbita) },
                 new ElementRuchu { Id = "male", Grupa = "planety", Nazwa = "Małe planety na orbitach", Obraz = R("r-1"), Rodzaj = Tr(Male[U.Male]), Zmien = Jak("Małe planety: "), Domyslny = () => Z(() => U.Male = bez.Male) },
-                new ElementRuchu { Id = "obrot", Grupa = "planety", Nazwa = "Obrót kuli w środku", Obraz = R("kc-" + U.Kula), Rodzaj = NazwaObrotu(), Brak = U.Kula == 0 ? "Zwykła kula jest gładka. Wybierz inną" : null, Zmien = U.Kula == 0 ? (Action)WybierzKule : WybierzObrot, Domyslny = () => Z(() => U.ObrotKuli = bez.ObrotKuli) },
+                new ElementRuchu { Id = "obrot", Grupa = "planety", Nazwa = "Obrót kuli w środku", Obraz = R("kc-" + U.KulaTu), Rodzaj = NazwaObrotu(), Brak = U.KulaTu == 0 ? "Zwykła kula jest gładka. Wybierz inną" : null, Zmien = U.KulaTu == 0 ? (Action)WybierzKule : WybierzObrot, Domyslny = () => Z(() => U.ObrotKuli = bez.ObrotKuli) },
                 new ElementRuchu { Id = "swiatlo", Grupa = "planety", Nazwa = "Światło kuli", Obraz = R(RysunkiKuli[U.RuchKuli]), Rodzaj = Tr(RuchyKuli[U.RuchKuli]), Zmien = Jak("Światło kuli: "), Domyslny = () => Z(() => U.RuchKuli = Blask) },
-                new ElementRuchu { Id = "tlo", Grupa = "tlo", Nazwa = "Tło", Obraz = R("t-" + U.Tlo), Rodzaj = brakTla != null ? "" : Tr(RuchTegoTla[RuchTlaNr]), Brak = brakTla, Zmien = brakTla != null ? (Action)ListaTel : WybierzRuchTla, Domyslny = () => Z(() => U.RuchTla = bez.RuchTla) },
+                new ElementRuchu { Id = "tlo", Grupa = "tlo", Nazwa = "Tło", Obraz = R("t-" + U.TloTu), Rodzaj = brakTla != null ? "" : Tr(RuchTegoTla[RuchTlaNr]), Brak = brakTla, Zmien = brakTla != null ? (Action)ListaTel : WybierzRuchTla, Domyslny = () => Z(() => U.RuchTla = bez.RuchTla) },
                 new ElementRuchu { Id = "kosz", Grupa = "tlo", Nazwa = "Czarna dziura, czyli kosz", Obraz = R("kosz:3:1"), Rodzaj = Tr(Dziury[U.Dziura]), Brak = U.Dziura == 0 ? "Czarna dziura jest schowana" : null, Zmien = Jak("Czarna dziura: ") },
                 new ElementRuchu { Id = "kokpit", Grupa = "kokpit", Nazwa = "Kokpit i lampki", Obraz = ObrazKokpitu(U.Kokpit), Rodzaj = Tr(Kokpity[U.Kokpit]), Brak = !MaRuch("kokpit") ? "Kokpit jest wyłączony" : null, Zmien = WybierzKokpit },
                 new ElementRuchu { Id = "filmy", Grupa = "kokpit", Nazwa = "Filmy w kulach", Obraz = R("kino"), Rodzaj = Tr(JakieFilmy[U.Filmy]), Zmien = Jak("Filmy w kulach: "), Domyslny = () => UstawFilmy(0) },
@@ -82,18 +82,18 @@ namespace VelivoOrbit
         // płonące słońce to najcięższy ruch, więc należy dopiero do pełnego; inne kule obracają się już w średnim
         static bool WProfilu(string id, int nr, int kula) => nr >= (id == "obrot" && kula == Gwiazda.Numer ? 3 : _odProfilu.TryGetValue(id, out int od) ? od : 3);
         // który profil jest teraz; -1 = własny wybór. Czego na tym komputerze nie da się ruszyć, to się nie liczy
-        int ProfilRuchu() { var l = WszystkoRuchome().Where(x => x.Brak == null).ToList(); for (int i = 0; i < Profile.Length; i++) if (l.All(x => Rusza(x.Id) == WProfilu(x.Id, i, U.Kula))) return i; return -1; }
+        int ProfilRuchu() { var l = WszystkoRuchome().Where(x => x.Brak == null).ToList(); for (int i = 0; i < Profile.Length; i++) if (l.All(x => Rusza(x.Id) == WProfilu(x.Id, i, U.KulaTu))) return i; return -1; }
         // rodzaje ruchu wybrane wcześniej zostają; rzecz z ruchem „wyłączonym” dostaje domyślny, bo inaczej profil nic by jej nie zmienił
         void UstawProfilRuchu(int nr)
         {
-            int kula = U.Kula; Dobierz(U, nr); if (U.Kula != kula) KulaCentralna.Zapomnij(); foreach (var x in WszystkoRuchome()) if (WProfilu(x.Id, nr, U.Kula) && x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke();
+            int kula = U.KulaTu; Dobierz(U, nr); if (U.KulaTu != kula) KulaCentralna.Zapomnij(); foreach (var x in WszystkoRuchome()) if (WProfilu(x.Id, nr, U.KulaTu) && x.Brak == null && !MaRuch(x.Id)) x.Domyslny?.Invoke();
             Dzwiek.Graj("odlozenie"); PoZmianieRuchu(); MeldujZmiane(Meldunki.Gotowe, Tr("Ruch i animacje: ") + Tr(Profile[nr].nazwa).ToLower(), OpisProfilu(nr));
         }
         static readonly string[] _ruchome = { "planety", "male", "obrot", "swiatlo", "tlo", "kosz", "kokpit", "filmy", "skok", "efekt", "kursor", "powitanie" };
         // sam zapis profilu w ustawieniach, także tych, które dopiero mają wejść (Przywróć domyślne); pełny ma w środku słońce
         internal static void Dobierz(Uklad u, int nr)
         {
-            if (nr == 3) u.Kula = Gwiazda.Numer; u.RuchStoi = nr < 2; bool stoi = u.RuchStoi || !SystemParameters.ClientAreaAnimation; u.RuchMimo.Clear(); u.RuchBez.Clear(); foreach (var id in _ruchome) if (WProfilu(id, nr, u.Kula) == stoi) (stoi ? u.RuchMimo : u.RuchBez).Add(id);
+            if (nr == 3) u.KulaTu = Gwiazda.Numer; u.RuchStoi = nr < 2; bool stoi = u.RuchStoi || !SystemParameters.ClientAreaAnimation; u.RuchMimo.Clear(); u.RuchBez.Clear(); foreach (var id in _ruchome) if (WProfilu(id, nr, u.KulaTu) == stoi) (stoi ? u.RuchMimo : u.RuchBez).Add(id);
         }
         // ---------- okno „Ruch i animacje” ----------
         bool ruchWidac;

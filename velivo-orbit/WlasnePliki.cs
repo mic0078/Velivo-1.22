@@ -37,7 +37,7 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         List<string> Utwory() => WlasnePliki.Lista(WlasnePliki.Muzyka, WlasnePliki.Utwor, U.PodkladPlik);
-        List<string> MojeTla() => WlasnePliki.Lista(WlasnePliki.Tla, WlasnePliki.Tlo, U.TloPlik);
+        List<string> MojeTla() => WlasnePliki.Lista(WlasnePliki.Tla, WlasnePliki.Tlo, U.TloPlikTu);
         static string NazwaPliku(string p) { try { return Path.GetFileNameWithoutExtension(p); } catch (ArgumentException) { return p; } }
 
         void ListaMoich(string tytul, List<string> l, int teraz, string obraz, Action<string> menu, string dodaj, Action dodajA, string folder)
@@ -74,7 +74,7 @@ namespace VelivoOrbit
         }
 
         // ---------- tła ----------
-        void WlasneTlo() { var l = MojeTla(); ListaMoich(Tr("Moje widoki kosmosu"), l, U.Tlo == TloKosmosu.Wlasne ? l.FindIndex(p => WlasnePliki.TenSam(p, U.TloPlik)) : -1, "zdjecia", MenuTla, Tr("Dodaj widok"), WybierzTlo, WlasnePliki.Tla); }
+        void WlasneTlo() { var l = MojeTla(); ListaMoich(Tr("Moje widoki kosmosu"), l, U.TloTu == TloKosmosu.Wlasne ? l.FindIndex(p => WlasnePliki.TenSam(p, U.TloPlikTu)) : -1, "zdjecia", MenuTla, Tr("Dodaj widok"), WybierzTlo, WlasnePliki.Tla); }
         void MenuTla(string p) => Krag(Srodek(), NazwaPliku(p), new List<(string, Action)> { (Tr("Ustaw ten widok"), () => UstawMojeTlo(p)), (Tr("Usuń ten widok"), () => UsunMojeTlo(p)) }, Kolo.Rysunek("zdjecia"), p, true, "o-otworz", "o-zdejmij");
         void WybierzTlo() => Wejdz(new Widok { T = Typ.Folder, Tytul = Tr("Jakie tło?"), Zdjecia = true, Filmy = true, Wybor = r => SprawdzTlo(r.Otworz, () => { ZamknijWybor(); DodajPlik(WlasnePliki.Tla, r.Otworz, p => PolozTlo(p)); }) }, null);
         void UstawMojeTlo(string p) => SprawdzTlo(p, () => PolozTlo(p));
@@ -86,11 +86,11 @@ namespace VelivoOrbit
         }
         void PolozTlo(string p)
         {
-            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego obrazu. Najpewniejszy jest JPG albo PNG")); return; } film?.Zamknij(); film = null; U.TloPlik = p; if (FilmTla.ToFilm(p) && U.RuchTla == 0) U.RuchTla = TloLosowo; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); Powiedz(Tr("Tło: ") + NazwaPliku(p));
+            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego obrazu. Najpewniejszy jest JPG albo PNG")); return; } film?.Zamknij(); film = null; U.TloPlikTu = p; if (FilmTla.ToFilm(p) && U.RuchTla == 0) U.RuchTla = TloLosowo; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); Powiedz(Tr("Tło: ") + NazwaPliku(p));
         }
         void UsunMojeTlo(string p)
         {
-            if (WlasnePliki.TenSam(p, U.TloPlik)) { bool film1 = FilmTla.ToFilm(p); film?.Zamknij(); film = null; U.TloPlik = ""; TloKosmosu.ZapomnijWlasne(); if (U.Tlo == TloKosmosu.Wlasne) U.Tlo = TloKosmosu.Wybrane = 0; if (film1) try { File.Delete(FilmTla.Klatka); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } }
+            if (WlasnePliki.TenSam(p, U.TloPlikTu)) { film?.Zamknij(); film = null; } U.BezTla(p); TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.TloTu, U.TloPlikTu); if (FilmTla.ToFilm(p)) try { File.Delete(FilmTla.Klatka(p)); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
             Dzwiek.Graj("odlozenie"); Zapisz(); Odnow(); UsunPlik(WlasnePliki.Tla, p);
         }
     }

@@ -18,7 +18,7 @@ namespace VelivoOrbit
     {
         internal const int Mglawica = 2, Slonce = 7; internal static readonly string[] Nazwy = { "Zwykła kula", "Neonowy Księżyc", "Szklana mgławica", "Reaktor", "Żar pod skorupą", "Oczopląs", "Kryształ", "Słońce", "Serce i twarz" };
         internal static readonly double[] Okres = { 120, 60, 30 };   // sekundy na cały obrót: bardzo powoli, spokojnie, żywiej
-        static readonly PixelShader program = Program(); static int gotowa; static double gotowaD; static Brush swiatlo, barwa, relief;
+        static readonly PixelShader program = Program(); static int gotowa; static double gotowaD; static Brush swiatlo, barwa, relief; static (int nr, double d, Brush s, Brush b, Brush r) poprzednia;   // przy kilku pulpitach pamięta też kulę z poprzedniego
         static PixelShader Program() { var p = new PixelShader { UriSource = Adres("kula.ps") }; p.Freeze(); return p; }
         internal static Uri Adres(string n) => new Uri("pack://application:,,,/VelivoOrbit;component/kule/" + n);
         internal static BitmapImage Obraz(string n) { var b = new BitmapImage(); b.BeginInit(); b.UriSource = Adres(n); b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit(); b.Freeze(); return b; }
@@ -42,11 +42,12 @@ namespace VelivoOrbit
 
         internal static KulaCentralna Poloz(Canvas gdzie, int ktora, Point c, double d)
         {
+            if ((gotowa != ktora || Math.Abs(gotowaD - d) > 1) && TloKosmosu.Pamieta > 1) { var p = poprzednia; poprzednia = (gotowa, gotowaD, swiatlo, barwa, relief); (gotowa, gotowaD, swiatlo, barwa, relief) = p; }
             if (gotowa != ktora || Math.Abs(gotowaD - d) > 1) { swiatlo = Pedzel(ktora + "s.png"); barwa = Gesty(Obraz(ktora + "p.jpg"), Obwod(d)); relief = Gesty(Obraz(ktora + "r.jpg"), Obwod(d)); gotowa = ktora; gotowaD = d; }
             var k = new KulaCentralna(d); void P(FrameworkElement e) { e.Width = e.Height = d; e.IsHitTestVisible = false; Canvas.SetLeft(e, c.X - d / 2); Canvas.SetTop(e, c.Y - d / 2); gdzie.Children.Add(e); }
             P(new Rectangle { Fill = swiatlo, Effect = k }); if (ktora == Mglawica) P(new Image { Source = Obraz(ktora + "o.png") }); return k;   // odblaski szkła stoją, obraca się tylko wnętrze
         }
-        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; Gwiazda.Zapomnij(); SerceTwarz.Zapomnij(); }
+        internal static void Zapomnij() { gotowa = 0; swiatlo = barwa = relief = null; poprzednia = default; Gwiazda.Zapomnij(); SerceTwarz.Zapomnij(); }
         static readonly ImageSource[] male = new ImageSource[Nazwy.Length];
         internal static ImageSource Miniatura(int i) => male[i] ?? (male[i] = i == 0 ? WygladPlanet.Miniatura(0) : Obraz(i + "m.png"));
     }
@@ -54,24 +55,24 @@ namespace VelivoOrbit
     sealed partial class Okno
     {
         double katKuli = 0.5;   // zostaje przy każdym nowym rysunku i zmianie prędkości, więc kula nie przeskakuje
-        bool KulaObraca => U.Kula > 0 && U.ObrotKuli > 0;
+        bool KulaObraca => U.KulaTu > 0 && U.ObrotKuli > 0;
         static readonly string[] Obroty = { "wyłączony", "bardzo powoli", "spokojnie", "żywiej" };
-        void WybierzKule() => Wybierz(Tr("Wygląd kuli"), U.Kula, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.Kula) KulaCentralna.Zapomnij(); U.Kula = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
+        void WybierzKule() => Wybierz(Tr("Wygląd kuli"), U.KulaTu, KulaCentralna.Nazwy.Select((n, i) => (Tr(n), (Action)(() => { if (i != U.KulaTu) KulaCentralna.Zapomnij(); U.KulaTu = i; Dzwiek.Graj("odlozenie"); Zapisz(); Rysuj(null, false); }))).ToList(), Enumerable.Range(0, KulaCentralna.Nazwy.Length).Select(i => "kc-" + i).ToArray());
         void WybierzObrot()
         {
-            if (U.Kula != SerceTwarz.Numer) { Wybierz(Tr("Obrót kuli"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; WybranyRuch("obrot"); if (i > 0 && U.Kula == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); }))).ToList(), "r-0", "r-2", "r-3", "r-4"); return; }
+            if (U.KulaTu != SerceTwarz.Numer) { Wybierz(Tr("Obrót kuli"), U.ObrotKuli, Obroty.Select((n, i) => (Tr(n), (Action)(() => { U.ObrotKuli = i; WybranyRuch("obrot"); if (i > 0 && U.KulaTu == 0) Powiedz(Tr("Zwykła kula jest gładka, więc obrotu na niej nie widać. Wybierz jej inny wygląd")); }))).ToList(), "r-0", "r-2", "r-3", "r-4"); return; }
             // serce ma dwa ruchy: wahadło pokazuje cały czas twarz, pełny obrót także kosmos z tyłu
             var l = new List<(string, Action)>(); for (int i = 0; i < 7; i++) { int ile = i == 0 ? 0 : (i - 1) % 3 + 1; bool pelny = i > 3; l.Add((NazwaObrotu(ile, pelny), () => { U.ObrotKuli = ile; if (ile > 0) U.PelnyObrot = pelny; katKuli = 0.5; WybranyRuch("obrot"); })); }
             Wybierz(Tr("Ruch serca"), U.ObrotKuli == 0 ? 0 : U.ObrotKuli + (U.PelnyObrot ? 3 : 0), l, "r-0", "r-2", "r-2", "r-2", "r-3", "r-3", "r-3");
         }
         string NazwaObrotu() => NazwaObrotu(U.ObrotKuli, U.PelnyObrot);
-        string NazwaObrotu(int ile, bool pelny) => U.Kula != SerceTwarz.Numer || ile == 0 ? Tr(Obroty[ile]) : Tr(pelny ? "Dookoła, " : "Wahadło, ") + Tr(Obroty[ile]);
+        string NazwaObrotu(int ile, bool pelny) => U.KulaTu != SerceTwarz.Numer || ile == 0 ? Tr(Obroty[ile]) : Tr(pelny ? "Dookoła, " : "Wahadło, ") + Tr(Obroty[ile]);
 
         // napisy na wzorzystej albo mocno przezroczystej kuli dostają cień, żeby zawsze dało się je przeczytać; serce jest ciemne także w jasnym wyglądzie
         void CienNapisow()
         {
-            if (tarczaSrodka == null) return; bool cien = U.Kula > 0 || U.KoloWidac < 70; double r = tarczaSrodka.Width / 2; var c = new Point(Canvas.GetLeft(tarczaSrodka) + r, Canvas.GetTop(tarczaSrodka) + r);
-            var naSercu = U.Kula == SerceTwarz.Numer ? Kolo.B(0xFFF4F2FF) : null; void N(TextBlock t) { if (naSercu != null) { t.Foreground = naSercu; t.Effect = new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Colors.Black }; return; } if (cien && ReferenceEquals(t.Foreground, Kolo.Szary)) t.Foreground = Kolo.Napis; t.Effect = cien ? new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Kolo.Jasny ? Colors.White : Colors.Black } : null; }
+            if (tarczaSrodka == null) return; bool cien = U.KulaTu > 0 || U.KoloWidac < 70; double r = tarczaSrodka.Width / 2; var c = new Point(Canvas.GetLeft(tarczaSrodka) + r, Canvas.GetTop(tarczaSrodka) + r);
+            var naSercu = U.KulaTu == SerceTwarz.Numer ? Kolo.B(0xFFF4F2FF) : null; void N(TextBlock t) { if (naSercu != null) { t.Foreground = naSercu; t.Effect = new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Colors.Black }; return; } if (cien && ReferenceEquals(t.Foreground, Kolo.Szary)) t.Foreground = Kolo.Napis; t.Effect = cien ? new DropShadowEffect { BlurRadius = Math.Max(5, t.FontSize * 0.35), ShadowDepth = 0, Opacity = 1, Color = Kolo.Jasny ? Colors.White : Colors.Black } : null; }
             void W(object o) { if (o is TextBlock t) N(t); else if (o is Kolo) return; else if (o is Button b) { if (ReferenceEquals(b.Background, Brushes.Transparent) && b.Content is TextBlock z) N(z); } else if (o is DependencyObject d) foreach (var x in LogicalTreeHelper.GetChildren(d)) W(x); }
             W(tarczaSrodka.Child); foreach (var k in pole.Children.OfType<Kolo>()) if ((k.Srodek - c).Length < r) k.Cien(N);
         }

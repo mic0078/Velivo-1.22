@@ -97,9 +97,11 @@ namespace VelivoOrbit
             bool luzem = p.Teraz == IntPtr.Zero && !p.Oba; int px = luzem && p.PasekWindows() is int pw && pw >= 40 * skala ? pw : Policz(); if (px != wysPx && luzem) { wysPx = px; Height = px / skala; } else if (px != wysPx) { wysPx = px; p.Listwa(px, skala); } int ks = p.KosmosTu; bool dwie = p.Oba && !film; Poloz(px, !dwie ? -1 : ks == 0 ? 1 : 0); if (dwie && ks < 0) { if (druga == null) druga = new Listwa(o, p, true); druga.skala = skala; druga.Poloz(px, 1); } else druga?.Zejdz(); if (film) { oprawa.Schowaj(); tlem.Schowaj(); pytanie.Schowaj(); } else Opraw();
         }
         // strona: pod którą połową ma stać, -1 = pod całym ekranem; nad paskiem Windows także wtedy, gdy ten sam się podniósł
+        // Stery mają tło swojego pulpitu
+        internal void Maluj() { Background = o.TapetaPulpitu(pasek.Strona < 0 ? o.Pulpit.Teraz : o.PulpitStrony(pasek.Strona)); druga?.Maluj(); }
         void Poloz(int px, int strona)
         {
-            var e = p.Ekran(); int sr = p.Granica; if (strona == 0) e.R = sr; else if (strona == 1) e.L = sr; pasek.Strona = strona; bool nowa = !IsVisible;
+            var e = p.Ekran(); int sr = p.Granica; if (strona == 0) e.R = sr; else if (strona == 1) e.L = sr; pasek.Strona = strona; Maluj(); bool nowa = !IsVisible;
             if (nowa) { Height = px / skala; Width = e.W / skala; Show(); var t = new TranslateTransform(); pasek.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(px / skala, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } }); }
             SetWindowPos(ja, new IntPtr(-1), e.L, e.B - px, e.W, px, 0x10); zegar.Start(); pasek.Szerokosc(e.W / skala); pasek.Odswiez();
         }

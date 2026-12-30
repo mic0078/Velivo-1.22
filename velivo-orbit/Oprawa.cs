@@ -37,7 +37,7 @@ namespace VelivoOrbit
         {
             programy = otwory.Select(x => x.H).ToList();
             // samo przesunięcie nie rysuje niczego od nowa
-            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.Nagrywa + o.Pulpit.Ile + o.DwaEkrany + (Obie ? "#" + o.Pulpit.Teraz + string.Join("/", Enumerable.Range(0, 2).Select(q => o.Pulpit.Nazwa(o.PulpitStrony(q)) + string.Join(",", P.NaPulpicieStrony(q).Select(Win.Tytul)))) : "") + string.Join("|", otwory.Select(x => x.H + "." + o.Pulpit.Gdzie(x.H) + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
+            var nowy = pole.W + "," + pole.H + "," + skala + Kolo.Jasny + o.OpisTel + o.Nagrywa + o.Pulpit.Ile + o.DwaEkrany + (Obie ? "#" + o.Pulpit.Teraz + string.Join("/", Enumerable.Range(0, 2).Select(q => o.Pulpit.Nazwa(o.PulpitStrony(q)) + string.Join(",", P.NaPulpicieStrony(q).Select(Win.Tytul)))) : "") + string.Join("|", otwory.Select(x => x.H + "." + o.Pulpit.Gdzie(x.H) + ":" + (x.P.L - pole.L) + "," + (x.P.T - pole.T) + "," + x.P.W + "," + x.P.H + x.Tytul + x.Teraz + x.Wlasne + x.Przypiete + x.Rog)) + (ikona != null); var tu = pole.L + "," + pole.T; bool byla = IsVisible, inna = nowy != stan || tu != gdzie; gdzie = tu; poleL = pole.L; poleT = pole.T;
             if (nowy != stan) { stan = nowy; Rysuj(pole, otwory, skala, zewnetrznyRog, ikona); Width = pole.W / skala; Height = pole.H / skala; }
             if (!byla) { naMiejsce = pole; klatek = 0; Left = pole.L / skala; Top = -30000; Show(); CompositionTarget.Rendering -= Gotowa; CompositionTarget.Rendering += Gotowa; }   // od razu, bez rozjaśniania: to okno na cały ekran i każda klatka kosztowała tyle co cały ekran
             // na wierzch tylko, gdy trzeba - inaczej co chwilę zasłaniałaby widżety i inne rzeczy „zawsze na wierzchu”
@@ -64,7 +64,7 @@ namespace VelivoOrbit
             // program w swojej wielkości dostaje kadłub dookoła, a dalej jest tło (albo nic, gdy widać planety)
             var kadluby = otwory.Where(x => x.Wlasne).Select(x => { var r = R(x); return (Geometry)new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(r.X - 8, r.Y - 46, r.Width + 16, r.Height + 54), rog, rog), new RectangleGeometry(r, x.Rog, x.Rog)); }).ToList(); bool samKadlub = kadluby.Count > 0 && W < otwory[0].P.W / s + 40;
             foreach (var x in otwory) g = new CombinedGeometry(GeometryCombineMode.Exclude, g, new RectangleGeometry(R(x), x.Rog, x.Rog)); g.Freeze();
-            if (!samKadlub) c.Children.Add(new Path { Data = g, Fill = Kolo.Tapeta() }); foreach (var k in kadluby) { k.Freeze(); c.Children.Add(new Path { Data = k, Fill = Kolo.Kadlub }); }
+            if (!samKadlub) c.Children.Add(new Path { Data = g, Fill = zewn || druga != null ? Kolo.Tapeta() : o.TapetaRamy(W, H, pole) }); foreach (var k in kadluby) { k.Freeze(); c.Children.Add(new Path { Data = k, Fill = Kolo.Kadlub }); }
             if (!zewn && Obie) Polowy(pole, s);
             // pasek z nazwą z tego samego szkła co przyciski
             foreach (var x in otwory.Where(x => x.Wlasne)) { var r = R(x); var b = new Border { Width = r.Width + 16, Height = 46, CornerRadius = new CornerRadius(rog, rog, 0, 0), Background = Kolo.TloDymka }; Canvas.SetLeft(b, r.X - 8); Canvas.SetTop(b, r.Y - 46); c.Children.Add(b); }

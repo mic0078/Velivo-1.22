@@ -154,7 +154,7 @@ namespace VelivoOrbit
         void TloZDnia(DzienKosmosu.Wpis w)
         {
             var z = DzienKosmosu.Plik(w); var p = System.IO.Path.Combine(Dziennik.Folder, "tla", System.IO.Path.GetFileName(z)); try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p)); File.Copy(z, p, true); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "tło ze zdjęcia dnia"); Powiedz(Tr("Nie udało się otworzyć tego zdjęcia. Wybierz inne")); return; }
-            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego zdjęcia. Wybierz inne")); return; } U.TloPlik = p; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); ZamknijNakladke(); Powiedz(Tr("Tło: ") + w.T[0]);
+            if (!TloKosmosu.Wczytaj(p)) { Powiedz(Tr("Nie udało się otworzyć tego zdjęcia. Wybierz inne")); return; } U.TloPlikTu = p; UstawWybraneTlo(TloKosmosu.Wlasne); Zapisz(); ZamknijNakladke(); Powiedz(Tr("Tło: ") + w.T[0]);
         }
 
         // ⚙ wyłącznik z wyjaśnieniem, co jest pobierane

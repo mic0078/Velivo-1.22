@@ -33,7 +33,7 @@ namespace VelivoOrbit
         readonly TextBlock podpis;
         internal Okno(Czytnik c, Uklad u)
         {
-            cz = c; U = u; SrebrneRamki = u.OknaElipsy; BazaWiedzy.Wolno = () => U.Nowosci; Zestaw.Realne = u.ObrazkiRealne; Czytnik.Ukryte = u.UkrytePliki; TloKosmosu.Start(u.Tlo, u.TloPlik); Kolo.Wyglad(u.Jasny); Dzwiek.Glosnosc = u.Dzwieki; Title = "Velivo Orbit"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; Z(this, BackgroundProperty, "Tapeta"); FontFamily = Kolo.Czcionka; Z(this, ForegroundProperty, "Napis"); Z(nakladka, Panel.BackgroundProperty, "Zaslona"); Z(stan, TextBlock.ForegroundProperty, "Szary"); Z(dymekT, TextBlock.ForegroundProperty, "Napis"); UseLayoutRounding = true;
+            cz = c; U = u; SrebrneRamki = u.OknaElipsy; BazaWiedzy.Wolno = () => U.Nowosci; Zestaw.Realne = u.ObrazkiRealne; Czytnik.Ukryte = u.UkrytePliki; FilmTla.Przejmij(u.TloPlik); TloKosmosu.Start(u.Tlo, u.TloPlik); Kolo.Wyglad(u.Jasny); Dzwiek.Glosnosc = u.Dzwieki; Title = "Velivo Orbit"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; Z(this, BackgroundProperty, "Tapeta"); FontFamily = Kolo.Czcionka; Z(this, ForegroundProperty, "Napis"); Z(nakladka, Panel.BackgroundProperty, "Zaslona"); Z(stan, TextBlock.ForegroundProperty, "Szary"); Z(dymekT, TextBlock.ForegroundProperty, "Napis"); UseLayoutRounding = true;
             Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/VelivoOrbit;component/orbit.ico"));
             var g = new Grid(); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var gora = new DockPanel { Margin = new Thickness(20, 14, 20, 0), LastChildFill = true }; Pigulka(gora, Tr("Wróć do zwykłego Windows"), Close); Pigulka(gora, Tr("Ustawienia"), () => OtworzUstawienia("", null)); przWyglad = Pigulka(gora, Tr(u.Jasny ? "Ciemny" : "Jasny"), ZmienWyglad); przReka = Pigulka(gora, Tr("Pod ręką"), () => PodReka(IntPtr.Zero)); przUkladaj = Pigulka(gora, Tr("Układaj"), () => Ukladaj(!uklada)); przDodaj = Pigulka(gora, Tr("Dodaj"), () => { if (w.T == Typ.Miejsce && w.Id != "programy") DodajDo(w.Id); else Dodaj(); }); przWiecej = Pigulka(gora, Tr("Co jeszcze?"), () => { var t = wziete; wziete = null; Trzyma(); if (t != null) Menu(t, Srodek()); }); przDodaj.Visibility = przWiecej.Visibility = Visibility.Collapsed;
@@ -385,7 +385,7 @@ namespace VelivoOrbit
 
         void Rysuj(Point? skad, bool rozwin)
         {
-            double W = pole.ActualWidth, H = pole.ActualHeight; if (W < 200 || H < 200) return; ZanotujKrok(); DrugiNieaktualny(); UstawGore(); PilnujFolderu(); if (ciagniete != null) Porzuc();
+            double W = pole.ActualWidth, H = pole.ActualHeight; if (W < 200 || H < 200) return; naPolu = (U.KulaTu, U.TloTu == TloKosmosu.Czas); ZanotujKrok(); DrugiNieaktualny(); UstawGore(); PilnujFolderu(); if (ciagniete != null) Porzuc();
             foreach (var r in ruszane) if (r.K.Klucz != null) gdzie[r.K.Klucz] = r.K.Srodek; var stare = new Dictionary<string, Point>(gdzie); gdzie.Clear(); pole.Children.Clear(); BezMostka(); NowyRuch(); gwiazdka = oko = null; ksiezyce = null; przyOknie.Clear(); godzina = null; znaki = null; podsuwane = null; lukSrodka = null; var c = srodekTarczy = new Point(W / 2, H / 2); spis = null; dolny.Zaznacz(w.T == Typ.Srodek, w.T == Typ.Otwarte, w.T == Typ.Miejsce && w.Id == "programy"); var start = skad ?? c; bool bylTu = kokpitTu; kokpitTu = false;
             var kola = new List<Kolo>(); double d0; int ile = 0, wszystkich = 0; Tarcza t;
             Kolo Dodaj(string kl, double d, Brush tlo) { var k = new Kolo(d, tlo, Kolo.Linia) { Klucz = kl }; kola.Add(k); return k; }
@@ -406,7 +406,7 @@ namespace VelivoOrbit
                 double ds = Math.Min(Math.Max(t.Srednica * 0.2, mala ? 64 : 80), wid.Count > 1 ? 2 * q * Math.Sin(Math.PI / Math.Max(4, wid.Count)) - 4 : 200), io = ds * 0.52;
                 for (int i = 0; i < wid.Count; i++) { double a = 2 * Math.PI * i / wid.Count - Math.PI / 2; var r = wid[i]; var k = Dodaj("s:" + r.Id, ds, Kolo.Pusty); k.R = r; k.Srodkowe = true; k.Stoi = U.Stoi.ContainsKey(r.Id); k.Tresc(r.Ikona, Krotka(r.Nazwa), io, Math.Max(12, ds * 0.125), ds * 0.98, 2); k.Postaw(pole, new Point(c.X + q * Math.Cos(a), c.Y + q * Math.Sin(a))); Podlacz(k, () => Otworz(r, k.Srodek)); }
                 var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; godzina = Kolo.T(Godzina(), t.Srednica * 0.115); var zeg = Przycisk("", 12, () => Kalendarz(DateTime.Today), false); zeg.Content = godzina; zeg.Background = zeg.BorderBrush = Brushes.Transparent; zeg.Padding = new Thickness(12, 0, 12, 0); zeg.HorizontalAlignment = HorizontalAlignment.Center; zeg.ToolTip = Listwa.Dymek(Tr("Kalendarz")); System.Windows.Automation.AutomationProperties.SetName(zeg, Tr("Kalendarz")); sp.Children.Add(ZnakiNadZegarem(t.Srednica)); sp.Children.Add(zeg); podsuwane = new StackPanel { Tag = t.Srednica }; sp.Children.Add(podsuwane); Podsun(true); sp.Width = t.Srednica * 0.44; var naKuli = new List<Czynnosc>(); void NaKuli(string co, string znak, Action a) => naKuli.Add(new Czynnosc { T = co, Znak = znak, A = a }); if (CalyPulpit().Count > ile) NaKuli(Tr("Pokaż więcej"), null, OtworzPulpit); if (polowa >= 0) NaKuli(Tr("Tylko ten pulpit"), ZnakPulpitu, () => PrzejdzNaPulpit(Pulpit.Teraz)); else if (Pulpit.Ile > 1) NaKuli(Tr("Dwa pulpity obok siebie"), ZnakOba, ObaPulpity);
-                if (U.Kula == SerceTwarz.Numer) { sp.Children.Remove(zeg); sp.Children.Remove(podsuwane); sp.Margin = new Thickness(0, t.Srednica * 0.34, 0, 0); }   // twarz zostaje odsłonięta: godzina jest w Sterach, a przyciski w kapsule pod brodą
+                if (U.KulaTu == SerceTwarz.Numer) { sp.Children.Remove(zeg); sp.Children.Remove(podsuwane); sp.Margin = new Thickness(0, t.Srednica * 0.34, 0, 0); }   // twarz zostaje odsłonięta: godzina jest w Sterach, a przyciski w kapsule pod brodą
                 LukSrodka(c, t.Srednica, WolneDoIkon(wid.Count, q, ds, io), sp, naKuli);
                 tarczaSrodka.Child = sp; Polksiezyce(c, t.Srednica, kola); if (SaKsiezyce) Podsun(true); KolkaCzasu(c, t.Srednica, t, t.R, Dodaj); PolozDziure(kola, t, c, bok);
             }
@@ -527,7 +527,7 @@ namespace VelivoOrbit
         {
             var u = new List<Punkt>
         {
-            new Punkt { Obraz = Kolo.Rysunek("kc-" + U.Kula), G = "srodek", T = Tr("Wygląd kuli: ") + Tr(KulaCentralna.Nazwy[U.Kula]), A = p => WybierzKule() },
+            new Punkt { Obraz = Kolo.Rysunek("kc-" + U.KulaTu), G = "srodek", T = Tr("Wygląd kuli: ") + Tr(KulaCentralna.Nazwy[U.KulaTu]) + NaTymPulpicie, A = p => WybierzKule() },
             new Punkt { Obraz = Kolo.Rysunek(new[] { "r-0", "r-2", "r-3", "r-4" }[U.ObrotKuli]), G = "ruch", T = Tr("Obrót kuli: ") + NazwaObrotu() + Stoi("obrot"), A = p => WybierzObrot() },
             new Punkt { Obraz = Kolo.Rysunek(RysunkiKuli[U.RuchKuli]), G = "ruch", T = Tr("Światło kuli: ") + Tr(RuchyKuli[U.RuchKuli]) + Stoi("swiatlo"), A = p => Wybierz(Tr("Jakie światło ma mieć kula?"), U.RuchKuli, RuchyKuli.Select((n, i) => (Tr(n), (Action)(() => { U.RuchKuli = i; WybranyRuch("swiatlo"); }))).ToList(), RysunkiKuli) },
             new Punkt { Obraz = Kolo.Rysunek("u-ukryte"), G = "srodek", T = Tr("Przezroczystość kuli: ") + U.KoloWidac + " %", A = p => UstawPrzezroczystosc() },
@@ -541,7 +541,7 @@ namespace VelivoOrbit
             new Punkt { Obraz = Kolo.Rysunek("zdjecia"), G = "planety", T = Tr("Nowości z kosmosu: ") + Tr(U.Nowosci ? "włączone" : "wyłączone"), A = p => UstawNowosci() },
             new Punkt { Obraz = Kolo.Rysunek("u-nowa"), G = "planety", T = Tr("Nowa planeta"), A = p => NowyKrag() },
             new Punkt { Obraz = Kolo.Rysunek("u-ukryte"), G = "planety", T = Tr("Ukryte planety: ") + U.Ukryte.Count, A = p => { if (U.Ukryte.Count == 0) { Powiedz(Tr("Żadna planeta nie jest ukryta. Żeby ukryć: prawy przycisk na planecie i „Ukryj”")); return; } Krag(Srodek(), Tr("Pokaż znów"), U.Ukryte.Select(k => (U.Nazwa(k), (Action)(() => { U.Ukryte.Remove(k); Zapisz(); Rysuj(null, false); }))).ToList()); } },
-            new Punkt { Obraz = Kolo.Rysunek("t-" + U.Tlo), G = "srodek", T = Tr("Tło: ") + Tr(TloKosmosu.Nazwy[U.Tlo]), A = p => ListaTel() },
+            new Punkt { Obraz = Kolo.Rysunek("t-" + U.TloTu), G = "srodek", T = Tr("Tło: ") + Tr(TloKosmosu.Nazwy[U.TloTu]) + NaTymPulpicie, A = p => ListaTel() },
             new Punkt { Obraz = Kolo.Rysunek("u-wyglad"), G = "srodek", T = Tr("Jasny czy ciemny: ") + Tr(U.Jasny ? "jasny" : "ciemny"), A = p => ZmienWyglad() },
             new Punkt { Obraz = Kolo.Rysunek("u-animacje"), G = "ruch", T = Tr("Ruch i animacje: ") + StanRuchu(), A = p => OtworzRuch() },
             new Punkt { Obraz = Kolo.Rysunek("kino"), G = "ruch", T = Tr("Filmy w kulach: ") + Tr(JakieFilmy[U.Filmy]) + Stoi("filmy"), A = p => Wybierz(Tr("Jak mają grać filmy w kulach?"), U.Filmy, JakieFilmy.Select((n, i) => (Tr(n), (Action)(() => UstawFilmy(i)))).ToList(), new[] { "ruch-graj", "kino", "ruch-stoj" }) },
@@ -591,7 +591,7 @@ namespace VelivoOrbit
         };
             u.InsertRange(u.FindIndex(x => x.G == "okna"), PunktyKokpitu().Concat(PunktyMuzyki()));
             if (U.RuchDuzych == PowolnaOrbita) u.Insert(u.FindIndex(x => x.T.StartsWith(Tr("Ruch planet: "), StringComparison.Ordinal)) + 1, new Punkt { Obraz = Kolo.Rysunek("u-szybciej"), G = "ruch", T = Tr("Tempo planet: ") + Tr(Tempa[U.Tempo]), A = p => { U.Tempo = (U.Tempo + 1) % 3; Zapisz(); Rysuj(null, false); } });
-            if (U.Tlo > 0 && U.Tlo != TloKosmosu.Czarne) u.Insert(u.FindIndex(x => x.G == "ruch") + 1, new Punkt { Obraz = Kolo.Rysunek(U.RuchTla == 0 ? "r-0" : "r-3"), G = "ruch", T = Tr("Ruch tła: ") + Tr(RuchTegoTla[RuchTlaNr]) + Stoi("tlo"), A = p => WybierzRuchTla() });
+            if (U.TloTu > 0 && U.TloTu != TloKosmosu.Czarne) u.Insert(u.FindIndex(x => x.G == "ruch") + 1, new Punkt { Obraz = Kolo.Rysunek(U.RuchTla == 0 ? "r-0" : "r-3"), G = "ruch", T = Tr("Ruch tła: ") + Tr(RuchTegoTla[RuchTlaNr]) + Stoi("tlo"), A = p => WybierzRuchTla() });
             return u;
         }
         List<Punkt> PunktyMiejsca()

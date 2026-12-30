@@ -39,32 +39,30 @@ namespace VelivoOrbit
             foreach (var f in Directory.GetFiles(Folder, "*.json")) try { var z = Js.Deserialize<ZapisaneUstawienia>(File.ReadAllText(f, Encoding.UTF8)); if (z?.U == null || string.IsNullOrWhiteSpace(z.Nazwa)) continue; z.U = Uklad.Popraw(z.U); z.Plik = f; l.Add(z); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException || ex is FormatException) { Dziennik.Blad(ex, "zestaw ustawień"); }
             return l.OrderBy(z => z.Nazwa, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
-        internal string Id => Path.GetFileNameWithoutExtension(Plik); string KlatkaFilmu => Path.ChangeExtension(Plik, ".jpg");
+        internal string Id => Path.GetFileNameWithoutExtension(Plik);
         // false = nie zapisano
         internal bool Zapisz()
         {
             try
             {
                 Directory.CreateDirectory(Folder); if (Plik == null) Plik = Path.Combine(Folder, Guid.NewGuid().ToString("N") + ".json"); var t = Plik + ".tmp"; File.WriteAllText(t, Js.Serialize(this), new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(t, Plik, null); else File.Move(t, Plik);
-                if (FilmTla.ToFilm(U.TloPlik) && File.Exists(FilmTla.Klatka)) File.Copy(FilmTla.Klatka, KlatkaFilmu, true); return true;
+                return true;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zestaw ustawień"); return false; }
         }
-        // obraz spod filmu wraca razem z zestawem, bo na komputerze jest zawsze tylko jeden
-        internal void OddajKlatke() { try { if (File.Exists(KlatkaFilmu)) File.Copy(KlatkaFilmu, FilmTla.Klatka, true); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } }
         // plik do pokazania (właściciel: „jak Ci go pokażę, będziesz wiedział, co ustawiłem”): same wybory, po jednym w wierszu; nazw programów, plików i folderów w nim nie ma
         internal string Opis()
         {
             var swoje = new HashSet<string>(Uklad.Stale); bool Zwykly(string k) => !k.StartsWith("r:", StringComparison.Ordinal) && !k.StartsWith("w:", StringComparison.Ordinal) && (!k.StartsWith("g:", StringComparison.Ordinal) || k == "g:*" || swoje.Contains(k.Substring(2))); var s = new StringBuilder("Velivo Orbit 1.24\r\n");
             foreach (var p in Pola) { var v = p.GetValue(U); if (v is int || v is bool || v is double) s.Append(p.Name + " = " + Js.Serialize(v) + "\r\n"); }
-            void L(string n, IEnumerable<string> l) => s.Append(n + " = " + string.Join(", ", l) + "\r\n"); L("Kolejnosc", U.Kolejnosc.Where(swoje.Contains)); L("Ukryte", U.Ukryte.Where(swoje.Contains)); L("Wyglady", U.Wyglady.Where(x => swoje.Contains(x.Key) && int.TryParse(x.Value, out _)).Select(x => x.Key + ":" + x.Value)); L("RuchMimo", U.RuchMimo); L("RuchBez", U.RuchBez); L("KolejSterow", U.KolejSterow.Where(Zwykly)); L("WlasneTlo", new[] { U.TloPlik == "" ? "nie" : FilmTla.ToFilm(U.TloPlik) ? "film" : "obraz" }); return s.ToString();
+            void L(string n, IEnumerable<string> l) => s.Append(n + " = " + string.Join(", ", l) + "\r\n"); L("Kolejnosc", U.Kolejnosc.Where(swoje.Contains)); L("Ukryte", U.Ukryte.Where(swoje.Contains)); L("Wyglady", U.Wyglady.Where(x => swoje.Contains(x.Key) && int.TryParse(x.Value, out _)).Select(x => x.Key + ":" + x.Value)); L("RuchMimo", U.RuchMimo); L("RuchBez", U.RuchBez); L("InnePulpity", U.InnePulpity.Select(i => i.Tlo + ":" + i.Kula)); L("KolejSterow", U.KolejSterow.Where(Zwykly)); L("WlasneTlo", new[] { U.TloPlik == "" ? "nie" : FilmTla.ToFilm(U.TloPlik) ? "film" : "obraz" }); return s.ToString();
         }
         // na pulpit; null = nie zapisano
         internal string DoPliku(string pulpit)
         {
             var n = new string(Nazwa.Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim(' ', '.'); var f = Path.Combine(pulpit, ("Orbit - ustawienia - " + n).TrimEnd(' ', '-') + ".txt"); try { File.WriteAllText(f, Opis(), new UTF8Encoding(true)); return f; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zestaw do pliku"); return null; }
         }
-        internal bool Usun() { try { File.Delete(Plik); File.Delete(KlatkaFilmu); return true; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zestaw ustawień"); return false; } }
+        internal bool Usun() { try { File.Delete(Plik); File.Delete(Path.ChangeExtension(Plik, ".jpg")); return true; } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "zestaw ustawień"); return false; } }
     }
 
     sealed partial class Okno
@@ -107,7 +105,7 @@ namespace VelivoOrbit
             if (moj.Id == z.Id) { Pytanie(Tr("Wrócić do zapisanych ustawień") + " „" + z.Nazwa + "”? " + Tr("Zmiany zrobione od zapisu znikną."), Tr("Wróć do nich"), () => WczytajZestaw(z)); return; }
             Krag(Srodek(), Tr("Masz nowe zmiany:") + " " + moj.Nazwa, new List<(string, Action)> { (Tr("Zapisz i zmień"), () => { Zachowaj(moj, true); if (U.Zestaw == moj.Id) WczytajZestaw(z); }), (Tr("Zmień bez zapisu"), () => WczytajZestaw(z)) }, true, "o-dodaj", "o-otworz");
         }
-        void WczytajZestaw(ZapisaneUstawienia z) => ZmienUstawienia(z.U, z.Id, z.Nazwa, z.OddajKlatke);
+        void WczytajZestaw(ZapisaneUstawienia z) => ZmienUstawienia(z.U, z.Id, z.Nazwa);
         // najpierw możliwości komputera, potem podstawowy wygląd (właściciel 2026-12-27)
         void PrzywrocDomyslne()
         {
@@ -120,22 +118,22 @@ namespace VelivoOrbit
         void PytajODomyslne(Komputer k)
         {
             int moc = k.Karta == "" ? Komputer.Sredni : k.Moc; var moj = ZapisaneUstawienia.Lista().FirstOrDefault(x => x.Id == U.Zestaw);
-            void Ustaw(bool odNowa) { if (U.DobraneDla != "*" && k.Karta != "") U.DobraneDla = k.Podpis; var u = ZapisaneUstawienia.Domyslne(U, odNowa, moc); if (odNowa) u.Listwa = Wszystko.Where(r => r.Pasek && r.Program).Select(r => r.Id).ToList(); ZmienUstawienia(u, "", Tr("Domyślne, ruch dobrany do komputera"), null); }
+            void Ustaw(bool odNowa) { if (U.DobraneDla != "*" && k.Karta != "") U.DobraneDla = k.Podpis; var u = ZapisaneUstawienia.Domyslne(U, odNowa, moc); if (odNowa) u.Listwa = Wszystko.Where(r => r.Pasek && r.Program).Select(r => r.Id).ToList(); ZmienUstawienia(u, "", Tr("Domyślne, ruch dobrany do komputera")); }
             var l = new List<(string, Action)> { (Tr("Wygląd i działanie"), () => Pytanie(Tr("Przywrócić podstawowy wygląd, dźwięki i ruch dobrany do komputera? Twoje planety, skróty i ulubione zostaną."), Tr("Przywróć"), () => Ustaw(false))), (Tr("Wszystko od nowa"), () => Pytanie(Tr("Ustawić cały Orbit jak na początku? Zniknie też Twoje układanie: planety, skróty i ulubione. Programy, pliki i zapisane ustawienia zostaną."), Tr("Od nowa"), () => Ustaw(true))) }; var rys = new List<string> { "u-odnowa", "u-odnowa" };
             if (moj == null || ZapisaneUstawienia.Rozne(U, moj.U)) { l.Add((Tr("Najpierw zapisz obecne"), () => ZapiszPodReka(moj))); rys.Add("o-dodaj"); }
             Krag(Srodek(), Tr("Co przywrócić?"), l, true, rys.ToArray());
         }
-        void ZmienUstawienia(Uklad nowe, string noweId, string nazwa, Action przed)
+        void ZmienUstawienia(Uklad nowe, string noweId, string nazwa)
         {
-            var dawne = ZapisaneUstawienia.Zrzut(U); var id = U.Zestaw; byte[] kl = null; try { if (File.Exists(FilmTla.Klatka)) kl = File.ReadAllBytes(FilmTla.Klatka); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); }
-            przed?.Invoke(); Zastosuj(nowe, noweId); if (meldunek?.Tytul == Tr("Ustawienia zapisane")) meldunek.Zamknij();   // „Cofnij” nie czeka w kolejce
-            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), nazwa, Tr("Cofnij"), () => { try { if (kl != null) File.WriteAllBytes(FilmTla.Klatka, kl); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Zrobione(Tr("Jest jak było")); });
+            var dawne = ZapisaneUstawienia.Zrzut(U); var id = U.Zestaw;
+            Zastosuj(nowe, noweId); if (meldunek?.Tytul == Tr("Ustawienia zapisane")) meldunek.Zamknij();   // „Cofnij” nie czeka w kolejce
+            Melduj(Meldunki.Gotowe, Tr("Ustawienia zmienione"), nazwa, Tr("Cofnij"), () => { Zastosuj(ZapisaneUstawienia.ZeZrzutu(dawne), id); Zrobione(Tr("Jest jak było")); });
         }
         // wszystko, co przy zwykłej zmianie robi każde ustawienie osobno
         void Zastosuj(Uklad nowe, string id)
         {
             bool zwykle = U.ZwykleOkna, pad = U.Pad; film?.Zamknij(); film = null; ZapisaneUstawienia.Przepisz(ZapisaneUstawienia.ZeZrzutu(ZapisaneUstawienia.Zrzut(nowe)), U); U.Zestaw = id;
-            Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.Tlo, U.TloPlik); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = RuchuNieMa; KulaCentralna.Zapomnij();
+            Zestaw.Realne = U.ObrazkiRealne; Czytnik.Ukryte = U.UkrytePliki; Pulpit.Wyrownaj(); TloKosmosu.ZapomnijWlasne(); TloKosmosu.Start(U.TloTu, U.TloPlikTu); Dzwiek.Glosnosc = U.Dzwieki; BlaskPrzyciskow.Stoi = RuchuNieMa; KulaCentralna.Zapomnij();
             KursorOrbita.Zywe = false; KursorOrbita.UstawWielkosc(Math.Max(0, Math.Min(2, U.KursorWielkosc))); KursorOrbita.Wlacz(U.Kursor); KursorOrbita.WlaczWWindows(U.KursorWindows); KursorOrbita.Zywe = Rusza("kursor");
             listaIkon.Clear(); ikonyTla.Clear(); foreach (var r in Wszystko.Concat(dyski)) r.Ikona = null; gdzie.Clear(); if (zL != null) { zL.Wszystkie = zP.Wszystkie = null; }
             droga.Clear(); w = new Widok(); szukaj.Text = ""; PierwszeGrupy(); Odnow(); if (zwykle != U.ZwykleOkna) { if (U.ZwykleOkna) Wylacz(); else Wlacz(); } if (przestrzen != null) Usypianie.Ustaw(U.Usypia); UstawOknaRogow(); PokazLampki(); WlaczPodklad(); if (pad != U.Pad) WlaczPada(); Wczytaj(); if (!pad && U.Pad) DrugiPad(() => { });

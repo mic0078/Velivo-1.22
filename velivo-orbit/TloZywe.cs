@@ -18,18 +18,18 @@ namespace VelivoOrbit
         double tloKat, tloObrot, tloPlyn, tloCzas, tloDoZmiany; int tloTeraz; readonly Random tloLos = new Random();
 
         System.Windows.Shapes.Rectangle mglawica; FilmTla film;   // żywa mgławica i własny film; najwyżej jedno z nich
-        bool FilmWTle => U.Tlo == TloKosmosu.Wlasne && FilmTla.ToFilm(U.TloPlik);
+        bool FilmWTle => U.TloTu == TloKosmosu.Wlasne && FilmTla.ToFilm(U.TloPlikTu);
         bool TloRusza => tloObraz.Source != null || mglawica != null;
         // co można wybrać, zależy od tła: zwykły obraz się obraca albo płynie, mgławica ma tempo, a film gra albo stoi
         static readonly string[] RuchyMglawicy = { "Bez ruchu", "Bardzo powoli", "Powoli", "Szybciej" }, RuchyFilmu = { "Bez ruchu", "Film gra" }; static readonly double[] _tempoMglawicy = { 0.22, 0.45, 1 };
-        string[] RuchTegoTla => U.Tlo == ZywaMglawica.Numer ? RuchyMglawicy : FilmWTle ? RuchyFilmu : RuchyTla;
-        int RuchTlaNr => U.RuchTla == 0 ? 0 : U.Tlo == ZywaMglawica.Numer ? U.TempoTla + 1 : FilmWTle ? 1 : U.RuchTla;
+        string[] RuchTegoTla => U.TloTu == ZywaMglawica.Numer ? RuchyMglawicy : FilmWTle ? RuchyFilmu : RuchyTla;
+        int RuchTlaNr => U.RuchTla == 0 ? 0 : U.TloTu == ZywaMglawica.Numer ? U.TempoTla + 1 : FilmWTle ? 1 : U.RuchTla;
         void WybierzRuchTla()
         {
-            var rys = U.Tlo == ZywaMglawica.Numer ? new[] { "r-0", "r-2", "r-3", "r-4" } : FilmWTle ? new[] { "r-0", "kino" } : new[] { "r-0", "r-3", "r-2", "o-zamien" };
+            var rys = U.TloTu == ZywaMglawica.Numer ? new[] { "r-0", "r-2", "r-3", "r-4" } : FilmWTle ? new[] { "r-0", "kino" } : new[] { "r-0", "r-3", "r-2", "o-zamien" };
             Wybierz(Tr("Jak ma się ruszać tło?"), RuchTlaNr, RuchTegoTla.Select((n, i) => (Tr(n), (Action)(() =>
             {
-                if (i == 0) U.RuchTla = 0; else if (RuchTegoTla == RuchyTla) U.RuchTla = i; else { if (U.RuchTla == 0) U.RuchTla = TloLosowo; if (U.Tlo == ZywaMglawica.Numer) U.TempoTla = i - 1; }
+                if (i == 0) U.RuchTla = 0; else if (RuchTegoTla == RuchyTla) U.RuchTla = i; else { if (U.RuchTla == 0) U.RuchTla = TloLosowo; if (U.TloTu == ZywaMglawica.Numer) U.TempoTla = i - 1; }
                 tloObraz.Source = null; WybranyRuch("tlo"); UstawTlo(); Rysuj(null, false);
             }))).ToList(), rys);
         }
@@ -42,14 +42,14 @@ namespace VelivoOrbit
         void UstawTlo()
         {
             if (mglawica != null) { tloWarstwa.Children.Remove(mglawica); mglawica = null; } film?.Zamknij(); film = null; bool rusza = Rusza("tlo");
-            if (rusza && U.Tlo == ZywaMglawica.Numer && ZywaMglawica.Umie)
+            if (rusza && U.TloTu == ZywaMglawica.Numer && ZywaMglawica.Umie)
             {
                 tloObraz.Source = null; tloMgla.Background = null; mglawica = new System.Windows.Shapes.Rectangle { Fill = Brushes.Black, Effect = new ZywaMglawica(U.Jasny), IsHitTestVisible = false }; tloWarstwa.Children.Insert(0, mglawica); tloWarstwa.Visibility = Visibility.Visible;
                 Background = Brushes.Black; dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); UlozTlo(); return;
             }
-            var o = rusza ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
+            if (FilmWTle) OdtworzKlatke(U.TloPlikTu); var o = rusza ? TloKosmosu.Zrodlo() : null; tloObraz.Source = o; tloWarstwa.Visibility = o == null ? Visibility.Collapsed : Visibility.Visible; if (o != null) Background = Brushes.Black; else { Z(this, BackgroundProperty, "Tapeta"); Z(dolny, Border.BackgroundProperty, "Tapeta"); return; }
             tloObraz.Width = o.PixelWidth; tloObraz.Height = o.PixelHeight; tloMgla.Background = TloKosmosu.Mgla(); dolny.Background = Kolo.B(U.Jasny ? 0x66FFFFFFu : 0x590B0C1Fu); tloDoZmiany = 0; LosujRuchTla(); UlozTlo();
-            if (FilmWTle) WlaczFilm(U.TloPlik);
+            if (FilmWTle) WlaczFilm(U.TloPlikTu);
         }
         // z szybkiej kopii (PlikiRobocze), a gdy jej dysk zniknie, z oryginału
         void WlaczFilm(string p) { var k = PlikiRobocze.Szybki(p); film = new FilmTla(tloWarstwa, k, () => { film?.Zamknij(); film = null; if (k != p) { PlikiRobocze.Zawiodl(); WlaczFilm(p); return; } Powiedz(Tr("Tego filmu nie da się odtworzyć, więc tło stoi")); }); }
@@ -72,6 +72,6 @@ namespace VelivoOrbit
             var m = Matrix.Identity; m.Translate(-iw / 2, -ih / 2); m.Scale(s, s); m.Translate(x, y); m.Rotate(a * 180 / Math.PI); m.Translate(W / 2, H / 2); return m;
         }
 
-        void UstawWybraneTlo(int i) { U.Tlo = TloKosmosu.Wybrane = i; Odnow(); if (i == TloKosmosu.Czarne && U.Jasny) { ZmienWyglad(); Powiedz(Tr("Czarne tło ma ciemny wygląd, żeby napisy było dobrze widać")); } }
+        void UstawWybraneTlo(int i) { U.TloTu = i; TloKosmosu.Start(i, U.TloPlikTu); Odnow(); if (polowa >= 0) TloPolow(); if (i == TloKosmosu.Czarne && U.Jasny) { ZmienWyglad(); Powiedz(Tr("Czarne tło ma ciemny wygląd, żeby napisy było dobrze widać")); } }
     }
 }

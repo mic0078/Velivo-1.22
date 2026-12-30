@@ -14,7 +14,10 @@ namespace VelivoOrbit
     sealed class FilmTla
     {
         const double Przenikanie = 0.9; internal static readonly string[] Rozszerzenia = { ".mp4", ".m4v", ".mov", ".wmv", ".avi", ".mkv", ".webm" };
-        internal static string Klatka => Path.Combine(Dziennik.Folder, "tlo-film.jpg");
+        // klatka sprzed osobnych klatek dla każdego filmu należy do pierwszego pulpitu
+        internal static void Przejmij(string p) { var stara = Path.Combine(Dziennik.Folder, "tlo-film.jpg"); try { if (!File.Exists(stara)) return; if (ToFilm(p) && !File.Exists(Klatka(p))) File.Move(stara, Klatka(p)); else File.Delete(stara); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "film tła"); } }
+        // klatka filmu, osobna dla każdego, bo pulpity mogą mieć różne filmy
+        internal static string Klatka(string p) { uint h = 2166136261; foreach (char z in p.ToLowerInvariant()) h = unchecked((h ^ z) * 16777619); return Path.Combine(Dziennik.Folder, "tlo-film-" + h.ToString("x8") + ".jpg"); }
         internal static bool ToFilm(string p) => p != null && Rozszerzenia.Any(x => p.EndsWith(x, StringComparison.OrdinalIgnoreCase));
 
         readonly Canvas gdzie; readonly Uri plik; readonly Action zepsuty; MediaElement teraz, drugi; bool gra, przenika, koniec;
@@ -53,7 +56,7 @@ namespace VelivoOrbit
                 try
                 {
                     double s = Math.Min(1, 1920.0 / g.NaturalVideoWidth); int w = (int)(g.NaturalVideoWidth * s), h = (int)(g.NaturalVideoHeight * s); var v = new DrawingVisual(); using (var c = v.RenderOpen()) c.DrawVideo(g, new Rect(0, 0, w, h)); var b = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); b.Render(v);
-                    Directory.CreateDirectory(Dziennik.Folder); var k = new JpegBitmapEncoder { QualityLevel = 90 }; k.Frames.Add(BitmapFrame.Create(b)); using (var f = File.Create(Klatka)) k.Save(f); Koniec(true);
+                    Directory.CreateDirectory(Dziennik.Folder); var k = new JpegBitmapEncoder { QualityLevel = 90 }; k.Frames.Add(BitmapFrame.Create(b)); using (var f = File.Create(Klatka(p))) k.Save(f); Koniec(true);
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is OutOfMemoryException || ex is System.Runtime.InteropServices.COMException) { Dziennik.Blad(ex, "film tła"); Koniec(false); }
             }); g.Open(new Uri(p)); z.Start(); g.Play();

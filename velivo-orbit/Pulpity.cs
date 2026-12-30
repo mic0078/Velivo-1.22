@@ -20,20 +20,23 @@ namespace VelivoOrbit
     {
         internal const int Najwiecej = 6;
         readonly Uklad u; readonly Dictionary<IntPtr, int> gdzie = new Dictionary<IntPtr, int>(); internal int Teraz { get; private set; } internal void NaChwile(int p) => Teraz = p;
-        internal Pulpity(Uklad u) { this.u = u; }
+        internal Action Zmieniony;   // inny pulpit ma swoje tło i swoją kulę
+        internal Pulpity(Uklad u) { this.u = u; Wyrownaj(); }
+        // po zmianie liczby pulpitów albo całych ustawień
+        internal void Wyrownaj() { if (Teraz >= Ile) Teraz = 0; if (u.Strona >= Ile) u.Strona = Teraz; u.WyrownajPulpity(); TloKosmosu.Pamieta = Ile > 1 ? 2 : 1; }
         internal int Ile => Math.Max(1, u.Pulpity.Count);
         internal string Nazwa(int i) => i < u.Pulpity.Count ? u.Pulpity[i] : Tr("Pulpit ") + (i + 1);
         internal int Poprzedni { get; private set; } = -1;   // na którym był przedtem
-        internal void Przejdz(int i) { i = Math.Max(0, Math.Min(Ile - 1, i)); if (i != Teraz) Poprzedni = Teraz; Teraz = i; }
+        internal void Przejdz(int i) { i = Math.Max(0, Math.Min(Ile - 1, i)); if (i == Teraz) return; Poprzedni = Teraz; Teraz = i; Zmieniony?.Invoke(); }
         // nowe okna należą do pulpitu, na którym się otworzyły; zamknięte wypadają (Windows używa uchwytów ponownie)
         internal List<IntPtr> Uaktualnij(IEnumerable<IntPtr> otwarte) { var o = new HashSet<IntPtr>(otwarte); foreach (var h in gdzie.Keys.Where(h => !o.Contains(h)).ToList()) gdzie.Remove(h); var nowe = o.Where(h => !gdzie.ContainsKey(h)).ToList(); foreach (var h in nowe) gdzie[h] = Teraz; return nowe; }
         internal int Gdzie(IntPtr h) => gdzie.TryGetValue(h, out var i) ? i : Teraz;
         internal bool Tutaj(IntPtr h) => Gdzie(h) == Teraz;
         internal void Przenies(IntPtr h, int i) => gdzie[h] = i;
         // pierwszy nowy nadaje też nazwę temu, który był od zawsze
-        internal int Nowy(string nazwa) { if (u.Pulpity.Count == 0) u.Pulpity.Add(Nazwa(0)); u.Pulpity.Add(nazwa); return u.Pulpity.Count - 1; }
+        internal int Nowy(string nazwa) { if (u.Pulpity.Count == 0) u.Pulpity.Add(Nazwa(0)); u.Pulpity.Add(nazwa); Wyrownaj(); return u.Pulpity.Count - 1; }
         // programy z usuniętego pulpitu przechodzą na sąsiedni
-        internal void Usun(int i) { if (Ile < 2) return; Poprzedni = -1; int n = Math.Max(0, i - 1); u.Pulpity.RemoveAt(i); int Po(int x) => x == i ? n : x > i ? x - 1 : x; foreach (var h in gdzie.Keys.ToList()) gdzie[h] = Po(gdzie[h]); Teraz = Po(Teraz); if (u.Pulpity.Count == 1) u.Pulpity.Clear(); }
+        internal void Usun(int i) { if (Ile < 2) return; Poprzedni = -1; int n = Math.Max(0, i - 1); u.Pulpity.RemoveAt(i); u.BezPulpitu(i); int Po(int x) => x == i ? n : x > i ? x - 1 : x; foreach (var h in gdzie.Keys.ToList()) gdzie[h] = Po(gdzie[h]); Teraz = Po(Teraz); if (u.Pulpity.Count == 1) u.Pulpity.Clear(); Wyrownaj(); Zmieniony?.Invoke(); }
     }
 
     // 🖼 obraz okna programu do kuli w podglądzie; tylko w pamięci i tylko, gdy podgląd jest otwarty
@@ -65,7 +68,7 @@ namespace VelivoOrbit
 
     sealed partial class Okno
     {
-        Pulpity pulpity; internal Pulpity Pulpit => pulpity ?? (pulpity = new Pulpity(U));
+        Pulpity pulpity; internal Pulpity Pulpit => pulpity ?? (pulpity = new Pulpity(U) { Zmieniony = ZmienionyPulpit });
         const string ZnakOkien = "M3,5 H14 V13 H3 Z M10,13 V19 H21 V9.5 H14";
         static bool ToPulpit(string m) => m != null && m.StartsWith("p:", StringComparison.Ordinal);
         internal List<(IntPtr h, string prog)> OtwarteTutaj() => OtwarteWszedzie().Where(x => Pulpit.Tutaj(x.h) || Strona(x.h) >= 0).ToList();
@@ -228,11 +231,11 @@ namespace VelivoOrbit
                 var g = (FrameworkElement)Content; if (polowa >= 0) { miejscaPulpitow[pulpitPolowy] = (w, droga.Reverse().ToArray()); drugiObraz = dwa ? ObrazPolowy() : null; } else drugiObraz = null;
                 polowa = s; MarginesPolowy(s, gr); tloWarstwa.Margin = new Thickness(0, -g.Margin.Top, 0, 0); GoraPolowy(); if (nakladka.Visibility == Visibility.Visible) ZamknijNakladke();
                 if (s >= 0) { pulpitPolowy = PulpitStrony(s); droga.Clear(); if (miejscaPulpitow.TryGetValue(pulpitPolowy, out var m)) { w = m.w; foreach (var x in m.droga) droga.Push(x); } else w = new Widok(); }
-                g.Visibility = Visibility.Visible; UpdateLayout(); gdzie.Clear(); Rysuj(null, false);
+                DopasujWyglad(false); g.Visibility = Visibility.Visible; UpdateLayout(); gdzie.Clear(); Rysuj(null, false);
             }
             if (dwa && drugiObraz == null)   // drugi Kosmos jeszcze bez obrazu: rysuję na chwilę jego miejsce
             {
-                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); Rysuj(null, false); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); w = moje; Rysuj(null, false); rysujeDrugi = false; }
+                rysujeDrugi = true; var moje = w; int mojP = Pulpit.Teraz; try { Pulpit.NaChwile(PulpitStrony(1 - polowa)); U.Strona = Pulpit.Teraz; w = miejscaPulpitow.TryGetValue(PulpitStrony(1 - polowa), out var d) ? d.w : new Widok(); if (TloKosmosu.Inne(U.TloTu, U.TloPlikTu)) { tloWarstwa.Opacity = 0; Application.Current.Resources["Tapeta"] = TapetaPulpitu(Pulpit.Teraz); } Rysuj(null, false); UpdateLayout(); drugiObraz = ObrazPolowy(); } finally { Pulpit.NaChwile(mojP); StronaWygladu(); w = moje; if (tloWarstwa.Opacity == 0) { tloWarstwa.Opacity = 1; Application.Current.Resources["Tapeta"] = Kolo.Tapeta(); } Rysuj(null, false); rysujeDrugi = false; }
             }
             if (!dwa) drugiObraz = null; TloPolow(); NaglowkiKosmosu(dwa); UstawObszar();
         }
@@ -250,7 +253,7 @@ namespace VelivoOrbit
         ImageSource ObrazPolowy() { var g = (FrameworkElement)Content; double sk = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1, wys = g.ActualHeight + g.Margin.Top; int sz = (int)(g.ActualWidth * sk), wy = (int)(wys * sk); if (sz < 2 || wy < 2) return null; if (godzina != null) godzina.Opacity = 0; dolny.PokazCzas(false); naglowki.Children.Clear(); var d = new DrawingVisual(); using (var c = d.RenderOpen()) { var r = new Rect(0, 0, g.ActualWidth, wys); c.DrawRectangle(new VisualBrush(g) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(g.Margin.Left, 0, r.Width, r.Height) }, null, r); } var b = new RenderTargetBitmap(sz, wy, 96 * sk, 96 * sk, PixelFormats.Pbgra32); b.Render(d); b.Freeze(); if (godzina != null) godzina.Opacity = 1; dolny.PokazCzas(true); return b; }
         void TloPolow()
         {
-            if (polowa < 0) { UstawTlo(); return; } double W = ActualWidth, H = ActualHeight; var g = new DrawingGroup(); g.Children.Add(new GeometryDrawing(Kolo.Tapeta(), null, new RectangleGeometry(new Rect(0, 0, W, H)))); if (drugiObraz != null) { g.Children.Add(new ImageDrawing(drugiObraz, new Rect(polowa == 0 ? W / 2 : 0, 0, W / 2, H))); } g.Freeze(); var b = new DrawingBrush(g) { Stretch = Stretch.Fill }; b.Freeze(); Background = b;
+            if (polowa < 0) { UstawTlo(); return; } double W = ActualWidth, H = ActualHeight; var g = new DrawingGroup(); g.Children.Add(new GeometryDrawing(TapetaRamy(W, H), null, new RectangleGeometry(new Rect(0, 0, W, H)))); if (drugiObraz != null) { g.Children.Add(new ImageDrawing(drugiObraz, new Rect(polowa == 0 ? W / 2 : 0, 0, W / 2, H))); } g.Freeze(); var b = new DrawingBrush(g) { Stretch = Stretch.Fill }; b.Freeze(); Background = b;
         }
         // nad każdym Kosmosem ta sama nazwa pulpitu co nad programami: wiadomo, gdzie się jest (właściciel 2026-12-28)
         readonly Canvas naglowki = new Canvas { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };

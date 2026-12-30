@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace VelivoProcesor
 {
     // 💡 ikona przy zegarze (makieta-velivo-procesor-3.html): kolor obciążenia procesora (zielona do 30 %, żółta do 70 %, czerwona powyżej)
-    // i dioda dysku w rogu - mruga ok. 8 razy na sekundę, dopóki wybrany dysk czyta / zapisuje (jak LED w obudowie). Ikony rysowane raz (3 kolory × dioda).
+    // i dioda dysku w rogu - mruga ok. 4 razy na sekundę, dopóki wybrany dysk czyta / zapisuje (jak LED w obudowie). Ikony rysowane raz (3 kolory × dioda).
     sealed class Dioda
     {
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhOpenQuery(string src, IntPtr user, out IntPtr q);
@@ -30,7 +30,7 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(q, d == "*" ? @"\PhysicalDisk(_Total)\Disk Bytes/sec" : @"\LogicalDisk(" + d + @")\Disk Bytes/sec", IntPtr.Zero, out c);
             PdhCollectQueryData(q);
         }
-        // co 60 ms: czy dysk pracuje (od poprzedniego odczytu) - dioda zmienia stan, gdy pracuje, gaśnie od razu, gdy nie
+        // co 125 ms: czy dysk pracuje (od poprzedniego odczytu) - dioda zmienia stan, gdy pracuje, gaśnie od razu, gdy nie
         public Icon Krok(double cpu, int px)
         {
             bool praca = false;

@@ -91,8 +91,9 @@ namespace VelivoProcesor
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref int size, out int count, IntPtr buf);
         [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint Status; public uint Pad; public double Value; }
 
-        long lIdle, lKer, lUsr; IntPtr pdhQ, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cStrony, cGpuWid, cGpuDed, cGpuWsp, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
+        long lIdle, lKer, lUsr; IntPtr pdhQ, pdhG, cPerf, cDysk, cDyskB, cDyskR, cDyskW, cDyskQ, cKolejka, cStrony, cGpuWid, cGpuDed, cGpuWsp, cGpu, cTz; double tzMnoznik = 1; int tempTick; double tempOst = -1;
 
+        int gpuTick; (double uzycie, double wideo, double wlasna, double wspolna) gpuOst = (-1, -1, -1, -1);
         void InitPdh()
         {
             if (PdhOpenQuery(null, IntPtr.Zero, out pdhQ) != 0) { pdhQ = IntPtr.Zero; return; }
@@ -104,13 +105,15 @@ namespace VelivoProcesor
             PdhAddEnglishCounter(pdhQ, @"\PhysicalDisk(_Total)\Current Disk Queue Length", IntPtr.Zero, out cDyskQ);
             PdhAddEnglishCounter(pdhQ, @"\System\Processor Queue Length", IntPtr.Zero, out cKolejka);
             PdhAddEnglishCounter(pdhQ, @"\Memory\Pages Input/sec", IntPtr.Zero, out cStrony);   // 🧠 brak RAM: Windows doczytuje pamięć z dysku (stronicowanie)   // 🤖 wątki czekające na procesor - prawdziwe „brakuje mocy”
-            if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
+            // karta ma setki liczników (każdy program osobno), a ich zebranie to najcięższy odczyt w całym programie: osobno i co 2 s, między odczytami zostaje ostatni wynik (właściciel 2026-12-30: „zamula”)
+            if (PdhOpenQuery(null, IntPtr.Zero, out pdhG) != 0) pdhG = IntPtr.Zero;
+            if (pdhG == IntPtr.Zero || PdhAddEnglishCounter(pdhG, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out cGpu) != 0) cGpu = IntPtr.Zero;
             // 🎮 każda karta (AMD, Intel, NVIDIA, wbudowana): dekodowanie wideo i pamięć - te same dane co w Menedżerze zadań
-            if (PdhAddEnglishCounter(pdhQ, @"\GPU Engine(*engtype_VideoDecode)\Utilization Percentage", IntPtr.Zero, out cGpuWid) != 0) cGpuWid = IntPtr.Zero;
-            if (PdhAddEnglishCounter(pdhQ, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out cGpuDed) != 0) cGpuDed = IntPtr.Zero;
-            if (PdhAddEnglishCounter(pdhQ, @"\GPU Adapter Memory(*)\Shared Usage", IntPtr.Zero, out cGpuWsp) != 0) cGpuWsp = IntPtr.Zero;
+            if (pdhG == IntPtr.Zero || PdhAddEnglishCounter(pdhG, @"\GPU Engine(*engtype_VideoDecode)\Utilization Percentage", IntPtr.Zero, out cGpuWid) != 0) cGpuWid = IntPtr.Zero;
+            if (pdhG == IntPtr.Zero || PdhAddEnglishCounter(pdhG, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out cGpuDed) != 0) cGpuDed = IntPtr.Zero;
+            if (pdhG == IntPtr.Zero || PdhAddEnglishCounter(pdhG, @"\GPU Adapter Memory(*)\Shared Usage", IntPtr.Zero, out cGpuWsp) != 0) cGpuWsp = IntPtr.Zero;
             if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out cTz) != 0) { tzMnoznik = 10; if (PdhAddEnglishCounter(pdhQ, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out cTz) != 0) cTz = IntPtr.Zero; }   // strefy ACPI (dziesiąte części K) - bez uprawnień   // karta: suma silników 3D wszystkich programów
-            PdhCollectQueryData(pdhQ);
+            PdhCollectQueryData(pdhQ); if (pdhG != IntPtr.Zero) PdhCollectQueryData(pdhG);
         }
         double Licznik(IntPtr c) => c != IntPtr.Zero && PdhGetFormattedCounterValue(c, 0x200, IntPtr.Zero, out var v) == 0 ? v.Value : -1;
         double Gpu() => Tablica(cGpu, true);
@@ -146,8 +149,9 @@ namespace VelivoProcesor
                 double perf = Licznik(cPerf); if (perf > 0 && BazaMhz > 0) p.Ghz = BazaMhz * perf / 100 / 1000;
                 double di2 = Licznik(cDysk); p.Dysk = di2 >= 0 ? Math.Max(0, 100 - di2) : 0;
                 p.DyskMBs = Math.Max(0, Licznik(cDyskB)) / 1e6; p.DyskOdczyt = Math.Max(0, Licznik(cDyskR)) / 1e6; p.DyskZapis = Math.Max(0, Licznik(cDyskW)) / 1e6; p.DyskKol = Math.Max(0, Licznik(cDyskQ)); p.Kolejka = Math.Max(0, Licznik(cKolejka)); p.Stronicowanie = Math.Max(0, Licznik(cStrony)); p.Ram = GpuWin.RamProc;
-                p.Gpu = Gpu(); p.GpuWideo = Tablica(cGpuWid, true); p.GpuDedMB = Tablica(cGpuDed, false) / 1048576; p.GpuWspMB = Tablica(cGpuWsp, false) / 1048576;
             }
+            if (pdhG != IntPtr.Zero && ++gpuTick % 2 == 1 && PdhCollectQueryData(pdhG) == 0) gpuOst = (Gpu(), Tablica(cGpuWid, true), Tablica(cGpuDed, false) / 1048576, Tablica(cGpuWsp, false) / 1048576);
+            (p.Gpu, p.GpuWideo, p.GpuDedMB, p.GpuWspMB) = gpuOst;
             if (AmdE != null) AmdE.Granica = TempLimit;   // suwak - od razu do silnika AMD
             double ta = AmdE != null ? AmdE.Krok() : -1;   // także ponowna próba, gdy PawnIO nie odpowiadał   // 🔥 AMD: telemetria silnika (co 1 s z biblioteki; z programu co 10 s)
             if (ta > 0) { tempOst = ta; TempZrodlo = Tr("z procesora (PawnIO)"); }

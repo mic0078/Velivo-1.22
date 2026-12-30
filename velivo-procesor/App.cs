@@ -131,9 +131,9 @@ namespace VelivoProcesor
             Program.Zakoncz = () => Koniec(true);
             EkranSluchaj();
             { var t0 = s.Get("tryb", "auto"); s.SuwakW11(t0 != "pauza" && t0 != "windows"); }   // 🎚 suwak „Tryb zasilania” Windows 11 na czas sterowania
-            // 💡 ikona: kolor obciążenia + dioda dysku (co 60 ms, w wątku okna - tylko zmiana obrazka, gdy stan się zmienia)
+            // 💡 ikona: kolor obciążenia + dioda dysku (co 125 ms, w wątku okna - tylko zmiana obrazka, gdy stan się zmienia)
             dioda.Dysk(s.Get("dioda", "*"));
-            var dt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+            var dt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) };
             dt.Tick += (a, e) => { try { var ic = dioda.Krok(ost.Cpu, System.Windows.Forms.SystemInformation.SmallIconSize.Width); if (ic != null && tray.Visible) tray.Icon = ic; } catch (Exception) { } };
             dt.Start();
             // 🖥 układ ikon pulpitu: zapis 1 min po starcie i co 10 min, tylko gdy się zmienił (do przywrócenia po awarii ekranu)
@@ -279,7 +279,7 @@ namespace VelivoProcesor
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
             Application.Current.Shutdown();
         }
-        void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); }
+        void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); Odswiez(); }
 
         // ---------- okno ----------
         static TextBlock T(string t, double size = 13, Brush c = null, FontWeight? w = null) => new TextBlock { Text = t, FontSize = size, Foreground = c ?? Fg, FontWeight = w ?? FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
@@ -427,6 +427,9 @@ namespace VelivoProcesor
         void Odswiez()
         {
             var p = ost; string tryb = s.Get("tryb", "auto");
+            if (tray != null) tray.Text = (Tr("Velivo Procesor") + " · " + (tryb == "windows" ? "Windows" : Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %");
+            WidzetyRysuj();   // 📈 widżety na pulpicie - także przy schowanym oknie
+            if (!win.IsVisible && petlaN > 0) return;   // schowane okno nie rysuje ani nie liczy napisów (bez pracy w tle)
             tCpu.Text = p.Cpu.ToString("0") + " %"; tGpu.Text = p.Gpu >= 0 ? p.Gpu.ToString("0") + " %" : "–";
             var nv = Nv.Ost; var kgL = (TextBlock)((StackPanel)tGpu.Parent).Children[0];   // 🎮 karta NVIDIA: temperatura i profil na kafelku (ostatni odczyt z pętli pomiarów)
             if (nv == null && ++gpuTempN % 5 == 1) gpuTempInne = GpuWin.Temp();   // inna karta (AMD, Intel, w procesorze) - temperatura z Windows co 5 s
@@ -464,9 +467,6 @@ namespace VelivoProcesor
                 ((FrameworkElement)tWarn2.Parent).Visibility = obce >= 3 && tryb != "pauza" ? Visibility.Visible : Visibility.Collapsed;
                 warn.Visibility = (inne.Count > 0 || obce >= 3) && tryb != "pauza" && tryb != "windows" ? Visibility.Visible : Visibility.Collapsed; warnSig = "";
             }
-            if (tray != null) tray.Text = (Tr("Velivo Procesor") + " · " + (tryb == "windows" ? "Windows" : Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %");
-            WidzetyRysuj();   // 📈 widżety na pulpicie - także przy schowanym oknie
-            if (!win.IsVisible) return;   // schowane okno nie rysuje (bez pracy w tle)
             Rysuj(wykres, wykresKursor);
             var pr = s.ProgramyDane().OrderByDescending(x => x.Zawsze || x.StudioOn || x.Prio != 0).ThenByDescending(x => x.N).ToList();
             tAll.Text = Tr("⤢ Wszystkie (") + pr.Count + ")";
@@ -770,6 +770,7 @@ namespace VelivoProcesor
                 w.IsVisibleChanged += (a, e) => { if (!w.IsVisible) InfoMini(cv, null, 0); };   // schowany widżet - bez wiszącego okienka z wartościami
                 // 🧲 przeciąganie z magnesem (wspólny dla wszystkich widżetów Velivo - src/WidzetMagnes.cs)
                 Velivo.WidzetMagnes.Podlacz(w, (l, t) => { s.Put(p + "-x", l.ToString(ci)); s.Put(p + "-y", t.ToString(ci)); }, () => { if (k == "gpu") OknoGpu(); else Pokaz(); });
+                WidzetWOrbicie.Podlacz(w);
                 // 🖱 rolka: przezroczystość 25–100 % (zapamiętana osobno dla każdego widżetu)
                 w.Opacity = double.TryParse(s.Get(p + "-przezr"), System.Globalization.NumberStyles.Float, ci, out var op) ? Math.Max(0.25, Math.Min(1, op)) : 1;
                 bx.MouseWheel += (a, e) => { w.Opacity = Math.Round(Math.Max(0.25, Math.Min(1, w.Opacity + (e.Delta > 0 ? 0.05 : -0.05))), 2); s.Put(p + "-przezr", w.Opacity.ToString(ci)); e.Handled = true; };

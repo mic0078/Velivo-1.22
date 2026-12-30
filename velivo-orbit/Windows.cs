@@ -56,6 +56,7 @@ namespace VelivoOrbit
         }
         static readonly uint _ja = (uint)Process.GetCurrentProcess().Id;
         // okna, które program mógł właśnie otworzyć - także te bez miejsca na pasku zadań (mają niewidocznego właściciela)
+        internal static List<IntPtr> Widzety(Func<IntPtr, bool> to) { var l = new List<IntPtr>(); EnumWindows((h, p) => { if (IsWindowVisible(h) && to(h)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         internal static List<IntPtr> Otwarte() { var l = new List<IntPtr>(); EnumWindows((h, p) => { int ex = GetWindowLong(h, -20); var w = GetWindow(h, 4); if (GetWindowTextLength(h) > 0 && (ex & 0x08000008) == 0 && (w == IntPtr.Zero || !IsWindowVisible(w)) && Widac(h, ex)) l.Add(h); return true; }, IntPtr.Zero); return l; }
         // okna pomocnicze: celowo nie zabierają klawiatury (klawiatura ekranowa) i nie są „zawsze na wierzchu”
         // widoczne okna z nazwą albo paskiem tytułu, także te bez miejsca na pasku Windows; od wierzchu

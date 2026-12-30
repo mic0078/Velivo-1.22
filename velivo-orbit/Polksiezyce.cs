@@ -70,8 +70,8 @@ namespace VelivoOrbit
             }
             void Numer(int i, double a)
             {
-                // ten sam monitorek co w Sterach (właściciel 2026-12-30): wypełniony = jesteś tutaj; kółka z cyfrą zostają dla powiadomień
-                bool t = i == tu; double w1 = 34 * ksS; var k = new Kolo(w1, Kolo.Pusty, Kolo.Pusty, 1.2); var m = Pasek.ZnakNumeru(i + 1, t); if (!t) m.Children.Insert(0, new Border { Margin = new Thickness(3.75, 6.25, 3.75, 8.75), Background = Kolo.TloDymka }); k.Content = new Viewbox { Child = m, Width = w1, Height = w1 }; System.Windows.Automation.AutomationProperties.SetName(k, Pulpit.Nazwa(i));
+                // ten sam monitorek co w Sterach (właściciel 2026-12-30): wypełniony = jesteś tutaj; kółka z cyfrą zostają dla powiadomień. Mieści się między liniami półksiężyca, a klika się w większe koło dookoła
+                bool t = i == tu; double w1 = 34 * ksS, wm = Math.Min(w1, (GrubK(a) - 5 * ksS) / 0.93); var k = new Kolo(w1, Kolo.Pusty, Kolo.Pusty, 1.2); var m = Pasek.ZnakNumeru(i + 1, t); if (!t) m.Children.Insert(0, new Border { Margin = new Thickness(3.75, 6.25, 3.75, 8.75), Background = Kolo.TloDymka }); k.Content = new Viewbox { Child = m, Width = wm, Height = wm }; System.Windows.Automation.AutomationProperties.SetName(k, Pulpit.Nazwa(i));
                 k.ToolTip = Listwa.Dymek(Pulpit.Nazwa(i) + "\n" + Tr(t ? "Jesteś tutaj" : "Kliknij, żeby tu przejść")); k.Click += (s, e) => { if (i == tu) return; if (ObaTeraz) { PracujNaStronie(i == obaL ? 0 : 1); return; } Pulpit.Przejdz(i); Dzwiek.Graj("miejsce", i); PoZmianiePulpitu(); RysujKsiezyce(); }; k.Postaw(ksiezyce, NaKrzywej(true, a, ksR + GrubK(a) / 2));
             }
         }

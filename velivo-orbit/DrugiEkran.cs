@@ -53,7 +53,7 @@ namespace VelivoOrbit
         void Odswiez() { if (Zajety == stery.IsVisible) Zmiana(); else if (stery.IsVisible) { male.Odswiez(); Opraw(); } }
         void Tyk()
         {
-            if (Przestrzen.NakladkaTeraz) return; var h = P.Teraz; if (h != IntPtr.Zero && !Win.Widoczne(h)) { Nastepny(); return; } if (Zajety == stery.IsVisible || stery.IsVisible && Przestrzen.Nad(tloH, steryH)) Zmiana(); else if (stery.IsVisible) P.PasekPodListwe(steryH); if (!pusty && P.Biezacy == IntPtr.Zero && !P.PelneObce) Nastepny();
+            if (Przestrzen.NakladkaTeraz) return; var h = P.Teraz; if (h != IntPtr.Zero && !Win.Widoczne(h)) { Nastepny(); return; } if (Zajety == stery.IsVisible || stery.IsVisible && Przestrzen.Nad(tloH, steryH)) Zmiana(); else if (stery.IsVisible) P.PasekPodListwe(steryH); if (!pusty && P.Biezacy == IntPtr.Zero && !P.PelneObce) Nastepny(); if (stery.IsVisible) P.WidzetyNadStery();
         }
         // program zwinięty albo zamknięty: na wierzch wychodzi następny z tego ekranu, a gdy go nie ma - samo tło. Klawiatura zostaje tam, gdzie była
         void Nastepny() { if (P.Teraz != IntPtr.Zero && Win.Widoczne(P.Teraz)) return; var h = Win.Otwarte().FirstOrDefault(x => Win.Widoczne(x) && P.Tu(x) && !P.Zwykle(x)); if (h != IntPtr.Zero) P.Pokaz(h); if (h != IntPtr.Zero && P.Teraz == h) return; pusty = true; P.Kregi(); }
@@ -96,7 +96,7 @@ namespace VelivoOrbit
             double d = Math.Max(24, Math.Min(D, (szer - 520) / Math.Max(1, kolej.Count) - 10));   // przy wielu programach mniejsze kule, żeby żadna nie zniknęła
             foreach (var h in kolej)
             {
-                var prog = l.First(x => x.h == h).prog; var k = new Kolo(d, Kolo.TloProgram, Kolo.Mieta) { Margin = new Thickness(5, 0, 5, 0), H = h, VerticalAlignment = VerticalAlignment.Center, WSieci = o.ProgramWSieci(prog) }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), d * 0.6); bool wid = h == teraz || e.P.WParze(h) && e.P.WParze(teraz); k.Tag = wid ? 3.5 : 1.2; Pasek.Kreska(k, wid ? 18 : 8); Nazwij(k); k.Click += (s, a) => o.IdzDo(h); kola.Children.Add(k);
+                var prog = l.First(x => x.h == h).prog; var k = new Kolo(d, Kolo.TloProgram, Kolo.Mieta) { Margin = new Thickness(5, 0, 5, 0), H = h, VerticalAlignment = VerticalAlignment.Center, WSieci = o.ProgramWSieci(prog) }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), d * 0.6); bool wid = h == teraz || e.P.WParze(h) && e.P.WParze(teraz); k.Tag = wid ? 3.5 : 1.2; Nazwij(k); k.Click += (s, a) => o.IdzDo(h); kola.Children.Add(k);
             }
         }
         // „Obok”, a gdy dwa okna już stoją razem: zmiana kierunku i „Tylko ten”

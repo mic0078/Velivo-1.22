@@ -23,7 +23,7 @@ namespace VelivoOrbit
         // dom = na kręgach; inaczej pod programem, wtedy klik w kręgi, otwarte i programy najpierw do nich wraca
         internal Pasek(Okno o, bool dom, FrameworkElement szukanie)
         {
-            this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; pole = ((Panel)((Border)szukanie).Child).Children.OfType<TextBox>().First(); BorderThickness = new Thickness(0, 1, 0, 0); SetResourceReference(BorderBrushProperty, "Linia"); szukanie.HorizontalAlignment = HorizontalAlignment.Left; szuk.Children.Add(szukanie);
+            this.o = o; this.dom = dom; podglad = new PodgladListwy(o); this.szukanie = szukanie; pole = ((Panel)((Border)szukanie).Child).Children.OfType<TextBox>().First(); szukanie.HorizontalAlignment = HorizontalAlignment.Left; szuk.Children.Add(szukanie);
             var g = new Grid { Margin = new Thickness(BrzegW, 0, BrzegW, 0) }; StackPanel Wyspa(int kolumna, HorizontalAlignment gdzie)
             {
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = kolumna == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto }); var s = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; var b = new Border { Child = s, Height = 52, CornerRadius = new CornerRadius(26), BorderThickness = new Thickness(1), Padding = new Thickness(2, 0, 2, 0), Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = gdzie, Background = Kolo.B(0x0CFFFFFF) }; b.SetResourceReference(BorderBrushProperty, "Tor"); Grid.SetColumn(b, kolumna); g.Children.Add(b); Przesuwalny(s); return s;
@@ -228,12 +228,12 @@ namespace VelivoOrbit
                 }
                 var prog = x.Prog; bool swieze = !stareK.TryGetValue(h, out var k); void Klik() { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, k); }
                 if (swieze) { k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { WSieci = o.ProgramWSieci(prog) }; var kk = k; k.Sama(o.IkonaProgramu(prog, i => { if (i != null) kk.Obraz(i); }), System.IO.Path.GetFileNameWithoutExtension(prog), D * 0.6); k.Click += (s, e) => { if (!dom) P?.NieCzekajNaDrugi(); o.ZeSterow(h, kk); }; k.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(h, prog); }; podglad.Podlacz(k, h, prog); }
-                k.IsHitTestVisible = !zNazwa; k.Focusable = !zNazwa; k.BorderBrush = zNazwa ? Kolo.Linia : Kolo.Mieta; k.Tag = x.Teraz && !zNazwa ? 3.5 : 1.2; Kreska(k, zNazwa ? 0 : x.Teraz ? 18 : 8); k.Numer(o.Pulpit.Ile > 1 ? o.Pulpit.Gdzie(h) + 1 : 0); bylo[h] = k; if (!zNazwa) { k.Margin = new Thickness(5, 0, 5, 0); kola.Children.Add(Znacz(k, x.K)); }
+                k.IsHitTestVisible = !zNazwa; k.Focusable = !zNazwa; k.BorderBrush = zNazwa ? Kolo.Linia : Kolo.Mieta; k.Tag = x.Teraz && !zNazwa ? 3.5 : 1.2; k.Numer(o.Pulpit.Ile > 1 ? o.Pulpit.Gdzie(h) + 1 : 0); bylo[h] = k; if (!zNazwa) { k.Margin = new Thickness(5, 0, 5, 0); kola.Children.Add(Znacz(k, x.K)); }
                 else
                 {
                     // kafel: kula programu i nazwa w jednej kapsule
                     k.Margin = new Thickness(); var nazwa = Nazwa(x, luzem); var n = Kolo.T(nazwa, 15); n.TextWrapping = TextWrapping.NoWrap; var s1 = new StackPanel { Orientation = Orientation.Horizontal }; s1.Children.Add(k); s1.Children.Add(new Przewijany(n, NazwaW) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }); var b = Okno.Przycisk("", 15, Klik, x.Teraz); b.Content = s1; b.Height = D + 2; b.Padding = new Thickness(0, 0, 15, 0); if (x.Teraz) b.BorderThickness = new Thickness(2); System.Windows.Automation.AutomationProperties.SetName(b, nazwa); b.MouseRightButtonUp += (s, e) => { e.Handled = true; o.MenuOkna(h, prog); }; podglad.Podlacz(b, h, prog);
-                    var g = new Grid { Margin = new Thickness(5, 0, 5, 0) }; g.Children.Add(b); g.Children.Add(new Border { Width = x.Teraz ? 22 : 10, Height = 3.5, CornerRadius = new CornerRadius(1.75), Background = Kolo.Mieta, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, -5), IsHitTestVisible = false }); kola.Children.Add(Znacz(g, x.K));
+                    var g = new Grid { Margin = new Thickness(5, 0, 5, 0) }; g.Children.Add(b); kola.Children.Add(Znacz(g, x.K));
                 }
                 if (swieze) k.Wplyn(new Point(k.Srodek.X, k.Srodek.Y + 30), false, 0);
             }
@@ -249,13 +249,6 @@ namespace VelivoOrbit
         internal Kolo KoloCzekajace(string prog) => czekaja.Values.FirstOrDefault(k => k.IsVisible && k.ActualWidth > 0 && o.ToSamo(k.R, prog));   // program przypięty w Sterach, który nie działa
         static readonly List<string> _lewe = new List<string> { "wroc", "kosmos", "otwarte", "programy", "historia", "szukaj" };
         internal List<WpisSterow> WszystkieWpisy { get; private set; } = new List<WpisSterow>();
-        // kreska pod kulą: krótka - działa, dłuższa - jest na wierzchu, żadnej - czeka
-        internal static void Kreska(Kolo k, double szer)
-        {
-            var g = k.Content as Grid; var kr = g?.Children.OfType<Border>().FirstOrDefault(b => ReferenceEquals(b.Tag, _kreska)); if (kr == null) { if (szer <= 0) return; var c = (UIElement)k.Content; k.Content = null; g = new Grid { Width = k.D, Height = k.D }; g.Children.Add(c); kr = new Border { Tag = _kreska, Height = 3.5, CornerRadius = new CornerRadius(1.75), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, -7), IsHitTestVisible = false }; g.Children.Add(kr); k.Content = g; }
-            kr.Width = Math.Max(0, szer); kr.Background = Kolo.Mieta;
-        }
-        static readonly object _kreska = new object();
         // planeta z pierścieniem i liczbą; treść kuli zostaje między tylną a przednią połową pierścienia
         static void Pierscien(Kolo k, string liczba, bool mieta)
         {
@@ -266,10 +259,10 @@ namespace VelivoOrbit
         static int Programow(IEnumerable<WpisSterow> l) => l.Select(x => x.K).Distinct().Count();
         static string IleDziala(List<WpisSterow> l) { int n = Programow(l.Where(x => x.H != IntPtr.Zero)); return n == 0 ? Tr("nic nie działa") : n + Tr(n == 1 ? " działa" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? " działają" : " działa "); }
         void Otworz(string m, List<WpisSterow> l, FrameworkElement k) { podglad.Schowaj(); if (dom) o.PokazGrupe(m, l, k); else if (grupaTeraz == m) ZamknijGrupe(); else NadProgramem(m, l, k); }
-        // grupa: planeta z pierścieniem, liczba programów i kreska, gdy któryś działa
+        // grupa: planeta z pierścieniem, liczba programów, miętowa, gdy któryś działa
         Kolo Grupa(string m, List<WpisSterow> l)
         {
-            bool dziala = l.Any(x => x.H != IntPtr.Zero), teraz = l.Any(x => x.Teraz && !bylo.ContainsKey(x.H)); var nazwa = o.NazwaGrupy(m); var k = new Kolo(D, Kolo.TloProgram, teraz ? Kolo.Mieta : Kolo.Linia) { Margin = new Thickness(szer < 760 ? 5 : 7, 0, szer < 760 ? 5 : 7, 0), ToolTip = Listwa.Dymek(nazwa + ": " + string.Join(", ", l.Select(o.NazwaWpisu).Distinct())) }; k.Tag = teraz ? 3.5 : 1.2; k.Sama(o.ObrazGrupy(m), nazwa, D * 0.62); Kreska(k, dziala ? teraz ? 18 : 8 : 0); Pierscien(k, Programow(l).ToString(), dziala);
+            bool dziala = l.Any(x => x.H != IntPtr.Zero), teraz = l.Any(x => x.Teraz && !bylo.ContainsKey(x.H)); var nazwa = o.NazwaGrupy(m); var k = new Kolo(D, Kolo.TloProgram, teraz ? Kolo.Mieta : Kolo.Linia) { Margin = new Thickness(szer < 760 ? 5 : 7, 0, szer < 760 ? 5 : 7, 0), ToolTip = Listwa.Dymek(nazwa + ": " + string.Join(", ", l.Select(o.NazwaWpisu).Distinct())) }; k.Tag = teraz ? 3.5 : 1.2; k.Sama(o.ObrazGrupy(m), nazwa, D * 0.62); Pierscien(k, Programow(l).ToString(), dziala);
             System.Windows.Automation.AutomationProperties.SetName(k, nazwa); k.Click += (s, e) => Otworz(m, l, k); k.MouseRightButtonUp += (s, e) => { e.Handled = true; Kregi(() => o.UlozGrupe(m, l)); }; return k;
         }
         // 🪐 wszystkie grupy w jednej kuli: trzy małe obrazki, a liczba mówi, ile programów z grup działa. Kliknięcie wysuwa grupy z nazwami
@@ -277,7 +270,7 @@ namespace VelivoOrbit
         {
             int dziala = Programow(grupy.SelectMany(g => g.l).Where(x => x.H != IntPtr.Zero)); var ob = new Canvas { Width = D, Height = D, IsHitTestVisible = false }; double w = D * 0.42; var gdzie = grupy.Count == 2 ? new[] { new Point(D * 0.29, D * 0.5), new Point(D * 0.71, D * 0.5) } : new[] { new Point(D * 0.5, D * 0.3), new Point(D * 0.3, D * 0.64), new Point(D * 0.7, D * 0.64) };
             for (int i = 0; i < gdzie.Length; i++) { var im = new Image { Source = o.ObrazGrupy(grupy[i].m), Width = w, Height = w }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); Canvas.SetLeft(im, gdzie[i].X - w / 2); Canvas.SetTop(im, gdzie[i].Y - w / 2); ob.Children.Add(im); }
-            var k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(szer < 760 ? 5 : 7, 0, szer < 760 ? 5 : 7, 0), Content = ob, ToolTip = Listwa.Dymek(Tr("Grupy: ") + string.Join(", ", grupy.Select(g => o.NazwaGrupy(g.m)))) }; Pierscien(k, dziala > 0 ? dziala.ToString() : "", true); Kreska(k, dziala > 0 ? 8 : 0); System.Windows.Automation.AutomationProperties.SetName(k, Tr("Grupy"));
+            var k = new Kolo(D, Kolo.TloProgram, Kolo.Linia) { Margin = new Thickness(szer < 760 ? 5 : 7, 0, szer < 760 ? 5 : 7, 0), Content = ob, ToolTip = Listwa.Dymek(Tr("Grupy: ") + string.Join(", ", grupy.Select(g => o.NazwaGrupy(g.m)))) }; Pierscien(k, dziala > 0 ? dziala.ToString() : "", true); System.Windows.Automation.AutomationProperties.SetName(k, Tr("Grupy"));
             k.Click += (s, e) =>
             {
                 if (grupaTeraz == KluczGrup) { ZamknijGrupe(); return; } var l = grupy.Select(g => new WpisSterow { K = "g:" + g.m, Nazwa = o.NazwaGrupy(g.m), Obraz = o.ObrazGrupy(g.m), A = () => Otworz(g.m, g.l, k) }).ToList();

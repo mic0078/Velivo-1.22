@@ -239,6 +239,18 @@ namespace VelivoOrbit
         (int, int) Przytnij(int w, int h) { var e = PoleCale(); return (Math.Max(Math.Min(200, e.W), Math.Min(e.W, w)), Math.Max(Math.Min(120, e.H), Math.Min(e.H, h))); }
         void Dobierz(IntPtr h, Miejsce m) { if (Stala(h)) { var b = Brzegi(h); wlasne[h] = Przytnij(m.P.W - b.L - b.R, m.P.H - b.T - b.B); } }
         // strzałki w oprawie
+        // ---------- miejsca zapamiętane w zestawach (Zestawy.cs) ----------
+        internal (IntPtr a, IntPtr b, bool pion) ParaTeraz => oba == null && Para ? (lewe, prawe, pion) : default;
+        internal double[] WPolu(IntPtr h) { if (!wlasne.ContainsKey(h) || Dzielone(h)) return null; var e = PoleCale(); var p = Pole(h); double U(int a, int od, int ile) => ile <= 0 ? 0.5 : Math.Max(0, Math.Min(1, (a - od) / (double)ile)); return new[] { U(p.L, e.L, e.W - p.W), U(p.T, e.T, e.H - p.H), p.W / (double)Math.Max(1, e.W), p.H / (double)Math.Max(1, e.H) }; }
+        internal void UstawWPolu(IntPtr h, double[] m, bool okno)
+        {
+            if (!Nadaje(h) || !stare.ContainsKey(h) && !Postaw(h)) return; if (m?.Length == 4) { gdzie[h] = (m[0], m[1]); if (!Stala(h)) { rozmiar[h] = (m[2], m[3]); var e = PoleCale(); wlasne[h] = Przytnij((int)Math.Round(e.W * m[2]), (int)Math.Round(e.H * m[3])); } }
+            else if (!Stala(h)) { if (okno) SwojaWielkosc(h); else wlasne.Remove(h); } nadane.Remove(h); przyjete.Remove(h); proby.Remove(h); Postaw(h);
+        }
+        // zwykłe okno Windows: część ekranu, na którym stoi; na cały ekran zostaje bez zmian
+        static Prostokat EkranZOknem(IntPtr h) { var m = new Monitor { Dl = Marshal.SizeOf(typeof(Monitor)) }; GetMonitorInfo(MonitorFromWindow(h, 2), ref m); return m.Caly; }
+        internal static double[] NaMonitorze(IntPtr h) { if (IsZoomed(h) || IsIconic(h) || !GetWindowRect(h, out var r)) return null; var e = EkranZOknem(h); double w = Math.Max(1, e.W), wy = Math.Max(1, e.H); return new[] { (r.L - e.L) / w, (r.T - e.T) / wy, r.W / w, r.H / wy }; }
+        internal static void PostawNaMonitorze(IntPtr h, double[] m) { if (m?.Length != 4) return; if (IsZoomed(h) || IsIconic(h)) ShowWindowAsync(h, 9); var e = EkranZOknem(h); bool stala = (GetWindowLong(h, -16) & Rozciagane) == 0; SetWindowPos(h, IntPtr.Zero, e.L + (int)Math.Round(m[0] * e.W), e.T + (int)Math.Round(m[1] * e.H), (int)Math.Round(m[2] * e.W), (int)Math.Round(m[3] * e.H), BezZ | BezAktywacji | NieCzekaj | (stala ? 0x1u : 0)); }
         internal void Wielkosc(IntPtr h, bool caly)
         {
             if (Stala(h) || !Nadaje(h)) return; nadane.Remove(h); przyjete.Remove(h); proby.Remove(h); if (caly) wlasne.Remove(h); else SwojaWielkosc(h);

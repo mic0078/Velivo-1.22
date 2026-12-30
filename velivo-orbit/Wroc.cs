@@ -28,7 +28,7 @@ namespace VelivoOrbit
         IntPtr OknoTu(int strona) { if (!ObaTeraz) return przestrzen?.Biezacy ?? IntPtr.Zero; int s = strona < 0 ? przestrzen.Pracuje() : strona; return s == polowa ? IntPtr.Zero : przestrzen.OknoStrony(s); }
         bool KosmosWidokTu(int strona) => ObaTeraz ? polowa == (strona < 0 ? przestrzen.Pracuje() : strona) : WidacKosmos;
         const int KrokowNaj = 40; int cofamDo; string cofamKlucz;   // cofamKlucz - w drodze do niego, inne okna po drodze się nie liczą
-        static string KluczKroku(Widok v) => v.T == Typ.Srodek || v.T == Typ.Dodaj || v.T == Typ.Reka || v.T == Typ.Problem || v.Wybor != null || v.Kazdy || v.Lit != null ? null : v.T + ":" + v.Id + "|" + v.Sciezka;
+        static string KluczKroku(Widok v) => v.T == Typ.Srodek || v.T == Typ.Dodaj || v.T == Typ.Reka || v.T == Typ.Problem || v.T == Typ.Zestaw || v.Wybor != null || v.Kazdy || v.Lit != null ? null : v.T + ":" + v.Id + "|" + v.Sciezka;
         Krok TerazKrok(int strona = -1)
         {
             var b = OknoTu(strona); if (b != IntPtr.Zero) return new Krok { H = b, Prog = Win.Program(b), Klucz = "h:" + b }; if (!KosmosWidokTu(strona)) return null; var k = KluczKroku(w); return k == null ? null : new Krok { W = w, Droga = droga.Reverse().ToArray(), Klucz = k };
@@ -67,7 +67,7 @@ namespace VelivoOrbit
         }
         (string nazwa, ImageSource ikona) NazwaWidoku(Widok v)
         {
-            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : v.T == Typ.Reka ? "joystick" : v.T == Typ.Dodaj ? "o-dodaj" : "u-panel";
+            var r = v.T == Typ.Miejsce ? RysunekDla(v.Id) : v.T == Typ.Folder ? (v.Sciezka ?? "").Length <= 3 ? "dyski" : "folder:" + U.Foldery + ":" + WygladFolderow.Rodzaj(v.Tytul, null) : v.T == Typ.Zarzadca ? "zarzadca" : v.T == Typ.Kosz ? RysunekKosza : v.T == Typ.WTle ? "o-wiecej" : v.T == Typ.Otwarte || v.T == Typ.Zestawy || v.T == Typ.Zestaw ? "u-okna" : v.T == Typ.Biblioteki || v.T == Typ.Biblioteka ? "ksiazki" : v.T == Typ.Ogladane ? "u-ostatnio" : v.T == Typ.Reka ? "joystick" : v.T == Typ.Dodaj ? "o-dodaj" : "u-panel";
             return (v.T == Typ.Zarzadca ? Tr("Zarządca plików") : v.T == Typ.Kosz ? Tr("Kosz") : v.T == Typ.WTle ? Tr("Daleka galaktyka") : v.Tytul == "" ? Tr("Ustawienia") : v.Tytul, Kolo.Rysunek(r == "" ? "o-planeta" : r));
         }
 

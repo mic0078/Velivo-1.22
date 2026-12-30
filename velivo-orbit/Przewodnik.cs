@@ -23,6 +23,7 @@ namespace VelivoOrbit
             ["ustawienia"] = ("Ustawienia", "Wybierz temat, a zobaczysz, co można zmienić. Niczego nie zepsujesz: po zmianie Orbit mówi u góry, co się zmieniło.", "u-panel"),
             ["dzwieki"] = ("Dźwięki", "Kliknij dźwięk, żeby go usłyszeć i zmienić. Muzykę w tle też wybierasz tutaj.", "u-dzwieki"),
             ["otwarte"] = ("Otwarte programy", "To, co teraz działa. Kliknij program, żeby do niego wrócić. Wskaż go myszą, a wyślesz go na drugi pulpit. Numer mówi, na którym jest. Krzyżyk zamyka.", "programy"),
+            ["zestawy"] = ("Zestawy", "Jedno kliknięcie otwiera kilka programów, każdy na swoim miejscu. Ustaw je tak, jak lubisz, i kliknij „Nowy zestaw”.", "u-okna"),
             ["wtle"] = ("Daleka galaktyka", "Te programy działają schowane, bez okna. Kliknij któryś, żeby go otworzyć albo wyłączyć.", "programy"),
             ["kosz"] = ("Czarna dziura", "Jest tu to, co zostało usunięte. Kliknij rzecz, żeby ją przywrócić. Po opróżnieniu nie da się już nic odzyskać.", "u-usuniete"),
             ["biblioteki"] = ("Moje biblioteki", "Zbierz tu filmy i muzykę z różnych folderów. Pliki zostają na swoich miejscach, biblioteka to tylko spis.", "u-dzwieki"),
@@ -56,7 +57,7 @@ namespace VelivoOrbit
         Border kartaP; string kartaId; bool dalejBylo;
         string MiejsceP()
         {
-            if (WLadowni) return "ladownia"; switch (w.T) { case Typ.Miejsce: return w.Id == "programy" ? "programy" : "planeta"; case Typ.Zarzadca: return "zarzadca"; case Typ.Reka: return "reka"; case Typ.Dostosuj: return "ustawienia"; case Typ.Dzwieki: return "dzwieki"; case Typ.Otwarte: return "otwarte"; case Typ.WTle: return "wtle"; case Typ.Kosz: return "kosz"; case Typ.Biblioteki: return "biblioteki"; case Typ.Biblioteka: return "biblioteka"; case Typ.Ogladane: return "historia"; case Typ.Folder: return w.Wybor != null || w.Lit != null ? null : w.Sciezka == null ? "dyski" : "folder"; case Typ.Usuniete: return "usuniete"; case Typ.Ustawienia: case Typ.Temat: return "windows"; case Typ.Dodaj: return "dodaj"; case Typ.Pulpit: return "pulpit"; case Typ.Srodek: return ""; default: return null; }
+            if (WLadowni) return "ladownia"; switch (w.T) { case Typ.Miejsce: return w.Id == "programy" ? "programy" : "planeta"; case Typ.Zarzadca: return "zarzadca"; case Typ.Reka: return "reka"; case Typ.Dostosuj: return "ustawienia"; case Typ.Dzwieki: return "dzwieki"; case Typ.Otwarte: return "otwarte"; case Typ.WTle: return "wtle"; case Typ.Zestawy: return "zestawy"; case Typ.Kosz: return "kosz"; case Typ.Biblioteki: return "biblioteki"; case Typ.Biblioteka: return "biblioteka"; case Typ.Ogladane: return "historia"; case Typ.Folder: return w.Wybor != null || w.Lit != null ? null : w.Sciezka == null ? "dyski" : "folder"; case Typ.Usuniete: return "usuniete"; case Typ.Ustawienia: case Typ.Temat: return "windows"; case Typ.Dodaj: return "dodaj"; case Typ.Pulpit: return "pulpit"; case Typ.Srodek: return ""; default: return null; }
         }
         // po każdym narysowaniu miejsca
         void Prowadz()

@@ -279,7 +279,7 @@ namespace VelivoProcesor
             try { tray.Visible = false; tray.Dispose(); } catch (Exception) { }
             Application.Current.Shutdown();
         }
-        void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); Odswiez(); }
+        void Pokaz() { win.Show(); if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); win.Dispatcher.BeginInvoke(new Action(Odswiez), System.Windows.Threading.DispatcherPriority.Loaded); }   // napisy po ułożeniu okna: wykres zna już swoją szerokość
 
         // ---------- okno ----------
         static TextBlock T(string t, double size = 13, Brush c = null, FontWeight? w = null) => new TextBlock { Text = t, FontSize = size, Foreground = c ?? Fg, FontWeight = w ?? FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
@@ -429,7 +429,7 @@ namespace VelivoProcesor
             var p = ost; string tryb = s.Get("tryb", "auto");
             if (tray != null) tray.Text = (Tr("Velivo Procesor") + " · " + (tryb == "windows" ? "Windows" : Silnik.Nazwa(s.Obecny)) + (p.Temp > 0 ? " · " + p.Temp.ToString("0") + " °C" : "") + " · " + p.Cpu.ToString("0") + " %");
             WidzetyRysuj();   // 📈 widżety na pulpicie - także przy schowanym oknie
-            if (!win.IsVisible && petlaN > 0) return;   // schowane okno nie rysuje ani nie liczy napisów (bez pracy w tle)
+            if (!win.IsVisible) return;   // schowane okno nie rysuje ani nie liczy napisów (bez pracy w tle)
             tCpu.Text = p.Cpu.ToString("0") + " %"; tGpu.Text = p.Gpu >= 0 ? p.Gpu.ToString("0") + " %" : "–";
             var nv = Nv.Ost; var kgL = (TextBlock)((StackPanel)tGpu.Parent).Children[0];   // 🎮 karta NVIDIA: temperatura i profil na kafelku (ostatni odczyt z pętli pomiarów)
             if (nv == null && ++gpuTempN % 5 == 1) gpuTempInne = GpuWin.Temp();   // inna karta (AMD, Intel, w procesorze) - temperatura z Windows co 5 s
@@ -651,7 +651,7 @@ namespace VelivoProcesor
         // mini = widżet: sam wykres bez podpisów osi (wartości, skala i czas w okienku po najechaniu)
         void Rysuj(Canvas cv, double kur, bool mini = false)
         {
-            cv.Children.Clear(); double W = Math.Max(60, cv.ActualWidth); int n = hCpu.Length;
+            cv.Children.Clear(); double W = Math.Max(120, cv.ActualWidth); int n = hCpu.Length;
             double x0 = mini ? 22 : 42, y0 = mini ? 5 : 9, h = mini ? 58 : 74, dH = mini ? 24 : 30; double w = W - x0 - (mini ? 28 : 32), d0 = y0 + h + (mini ? 5 : 8), dm = d0 + dH / 2;   // miejsce na podpisy osi; 💽 pasek dysku pod wykresem (makieta-procesor-wykres-dysk.html, A)
             double X(int i) => x0 + w * i / (n - 1);
             bool osie;   // widżet: tylko liczby osi po lewej i prawej (bez czasu i podpisów)

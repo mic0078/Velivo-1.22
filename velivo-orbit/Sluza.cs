@@ -17,7 +17,7 @@ namespace VelivoOrbit
     // Trzyma filtry wyłącznika, więc żyje także bez Orbita; gdy sieć jest włączona i nikt nic nie chce przez 10 minut, sama się kończy. Działa z własnej kopii pliku, dlatego nie przeszkadza instalatorowi
     static class Sluza
     {
-        const int Wersja = 2; static int wersja; static string dane; const string Nazwa = "Velivo.Orbit.Sluza", Zadanie = "Velivo Orbit pomocnik";   // śluza przeżywa aktualizację Orbita, więc starsza ustępuje nowej
+        const int Wersja = 3; static int wersja; static int Trzeba(string co) => co == "OKNO" ? 3 : 2; static string dane; const string Nazwa = "Velivo.Orbit.Sluza", Zadanie = "Velivo Orbit pomocnik";   // śluza przeżywa aktualizację Orbita, więc starsza ustępuje nowej
         // zgoda raz na zawsze (właściciel 2026-12-28): pomocnik leży w Program Files, gdzie bez administratora nikt go nie podmieni, i rusza z Windows zadaniem o wyższych prawach
         static string FolderStaly => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Velivo Orbit"); static string PlikStaly => Path.Combine(FolderStaly, "VelivoOrbitSluza.exe"); internal static Func<bool> Stala = () => File.Exists(PlikStaly); static string Rura => Nazwa + "." + Process.GetCurrentProcess().SessionId;
         static readonly object _kl = new object(); static NamedPipeServerStream rura; static StreamWriter pisz; static BlockingCollection<string> odpowiedzi;
@@ -36,7 +36,7 @@ namespace VelivoOrbit
             lock (_kl) try
             {
                 if (rura?.IsConnected != true && !Polacz(8000, Dziala() ? (Action)null : Uruchom)) return Tr("Windows nie odpowiedział na czas. Spróbuj jeszcze raz");
-                if (wersja < Wersja && co[0] != "KONIEC" && !Wymien()) return Tr("Windows nie odpowiedział na czas. Spróbuj jeszcze raz"); while (odpowiedzi.TryTake(out var _)) { } pisz.WriteLine(string.Join("\t", co)); if (!odpowiedzi.TryTake(out var o, 60000)) return Tr("Windows nie odpowiedział na czas. Spróbuj jeszcze raz"); return Przyjmij(o);
+                if (wersja < Trzeba(co[0]) && co[0] != "KONIEC" && !Wymien()) return Tr("Windows nie odpowiedział na czas. Spróbuj jeszcze raz"); while (odpowiedzi.TryTake(out var _)) { } pisz.WriteLine(string.Join("\t", co)); if (!odpowiedzi.TryTake(out var o, 60000)) return Tr("Windows nie odpowiedział na czas. Spróbuj jeszcze raz"); return Przyjmij(o);
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return Tr("Bez zgody Windows nic się nie zmieniło"); }
             catch (Exception ex) when (ex is Win32Exception || ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) { Dziennik.Blad(ex, "śluza"); return ex.Message; }
@@ -44,6 +44,21 @@ namespace VelivoOrbit
         // pytanie o dane nigdy nie prosi o zgodę; stałego pomocnika, który przestał działać, budzi zadaniem Windows najwyżej co pół minuty. null = nikt nie liczy
         static int budzony = Environment.TickCount - 30000;
         internal static string Zapytaj(string co) { if (Proba == null && rura?.IsConnected != true && !Dziala()) { if (Stala() && unchecked(Environment.TickCount - budzony) >= 30000) { budzony = Environment.TickCount; Zadania("/Run /TN \"" + Zadanie + "\""); } return null; } lock (_kl) { dane = null; return Zrob(co) == null ? dane : null; } }
+        // przestawia widżet programu, który działa jako administrator. Bez zgody rusza tylko pomocnik, który już ma prawa; „ZGODA” = trzeba o nią zapytać
+        internal static string Okno(IntPtr h, int x, int y, int wierzch, bool zgoda)
+        {
+            var co = new[] { "OKNO", h.ToInt64().ToString(), x.ToString(), y.ToString(), wierzch.ToString() }; if (Proba == null && !zgoda) lock (_kl) try
+            {
+                if (rura?.IsConnected != true)
+                {
+                    if (!Dziala()) { if (!Stala() || unchecked(Environment.TickCount - budzony) < 30000 && wersja == 0) return "ZGODA"; budzony = Environment.TickCount; Zadania("/Run /TN \"" + Zadanie + "\""); for (int i = 0; i < 50 && !Dziala(); i++) Thread.Sleep(100); if (!Dziala()) return "ZGODA"; }
+                    if (!Polacz(8000, null)) return "ZGODA";
+                }
+                if (wersja < Trzeba("OKNO")) return "ZGODA";
+            }
+            catch (Exception ex) when (ex is Win32Exception || ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) { Dziennik.Blad(ex, "śluza: widżet"); return "ZGODA"; }
+            return Zrob(co);
+        }
         // nowa śluza przejmuje wyłącznik po starej: sieć wraca tylko na chwilę zgody Windows
         static bool Wymien()
         {
@@ -105,7 +120,7 @@ namespace VelivoOrbit
                         while (true)
                         {
                             var czeka = c.ReadLineAsync(); while (!czeka.Wait(600000)) if (!stala && OdcieciaSieci.Stan == 0) return 0; if (czeka.Result == null) break; var x = czeka.Result.Split('\t'); if (x[0] == "KONIEC" || x[0] == "NIESTALE") { OdcieciaSieci.Ustaw(0); if (x[0] == "NIESTALE") { koniec = true; RuchAplikacji.Koniec(); Odinstaluj(); } Odp(null); return 0; }
-                            try { if (x[0] == "SIEC") { int s = Math.Max(0, Math.Min(2, int.Parse(x[1]))); OdcieciaSieci.Ustaw(s); od = DateTime.UtcNow.Ticks; } else if (x[0] == "TARCZA") Zapora.Ustaw(Math.Max(0, Math.Min(2, int.Parse(x[1]))), x.Skip(2).Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && Path.IsPathRooted(f))); else if (x[0] == "STRONY") SilnikStron.Ustaw(x[1], Math.Max(0, Math.Min(2, int.Parse(x[2]))), x.Skip(3)); else if (x[0] == "STALE") { Zainstaluj(x[1]); stala = true; Licz(); } Odp(null, x[0] == "RUCH" ? RuchAplikacji.Wszystko() : x[0] == "TERAZ" ? RuchAplikacji.Chwila() : null); }
+                            try { if (x[0] == "SIEC") { int s = Math.Max(0, Math.Min(2, int.Parse(x[1]))); OdcieciaSieci.Ustaw(s); od = DateTime.UtcNow.Ticks; } else if (x[0] == "TARCZA") Zapora.Ustaw(Math.Max(0, Math.Min(2, int.Parse(x[1]))), x.Skip(2).Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && Path.IsPathRooted(f))); else if (x[0] == "STRONY") SilnikStron.Ustaw(x[1], Math.Max(0, Math.Min(2, int.Parse(x[2]))), x.Skip(3)); else if (x[0] == "OKNO") { var h = new IntPtr(long.Parse(x[1])); if (Przestrzen.JestWidzetem(h)) { Przestrzen.PrzestawOkno(h, int.Parse(x[2]), int.Parse(x[3])); if (x[4] != "0") Przestrzen.Wierzch(h, x[4] == "1"); } } else if (x[0] == "STALE") { Zainstaluj(x[1]); stala = true; Licz(); } Odp(null, x[0] == "RUCH" ? RuchAplikacji.Wszystko() : x[0] == "TERAZ" ? RuchAplikacji.Chwila() : null); }
                             catch (Exception ex) { Odp(ex.GetBaseException().Message); }
                         }
                     }

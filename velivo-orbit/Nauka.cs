@@ -19,6 +19,13 @@ namespace VelivoOrbit
         public Dictionary<string, double[]> Muzyka { get; set; } = new Dictionary<string, double[]>();   // numer podkładu -> ocena w sześciu porach dnia po cztery godziny, od -3 do 3
         public List<string> Nigdy { get; set; } = new List<string>();   // „nie podpowiadaj tego”
 
+        public Dictionary<string, DateTime> Pytane { get; set; } = new Dictionary<string, DateTime>();   // o co Orbit już zapytał, czy dodać do ulubionych
+        // często używana rzecz spoza ulubionych (właściciel 2026-12-30: „uczy się i pyta, czy dodać do ulubionych”): pięć różnych dni i co najmniej osiem razy. Najwyżej jedno pytanie dziennie, o to samo znowu najwcześniej po 60 dniach
+        internal string DoUlubionych(DateTime t, Func<string, bool> mozna)
+        {
+            if (Wylaczona || Pytane.Values.Any(x => x.Date == t.Date)) return null; return Rzeczy.Where(x => !Nigdy.Contains(x.Key) && !(Pytane.TryGetValue(x.Key, out var p) && (t - p).TotalDays < 60)).Select(x => (x.Key, dni: x.Value.Dni * Blednie(x.Value.Ostatnio, t), razy: (x.Value.Robocze.Sum() + x.Value.Wolne.Sum()) * Blednie(x.Value.Ostatnio, t))).Where(x => x.dni >= 4.4 && x.razy >= 7).OrderByDescending(x => x.razy).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key).FirstOrDefault(mozna);
+        }
+
         internal static string Plik = Path.Combine(Dziennik.Folder, "nauka.json");
         const int Najwiecej = 200; const double Pol = 30, DniMin = 2.4;   // 2,4 = trzy dni po lekkim wyblaknięciu
         readonly List<(string id, DateTime t)> swieze = new List<(string, DateTime)>();
@@ -30,7 +37,7 @@ namespace VelivoOrbit
                 if (File.Exists(Plik))
                 {
                     var n = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Nauka>(File.ReadAllText(Plik, Encoding.UTF8));
-                    if (n != null) { n.Rzeczy = (n.Rzeczy ?? new Dictionary<string, Slad>()).Where(x => x.Value?.Robocze?.Length == 24 && x.Value.Wolne?.Length == 24).ToDictionary(x => x.Key, x => x.Value); n.Razem = (n.Razem ?? new Dictionary<string, Dictionary<string, Para>>()).Where(x => x.Value != null).ToDictionary(x => x.Key, x => x.Value); n.Nigdy = n.Nigdy ?? new List<string>(); n.Muzyka = (n.Muzyka ?? new Dictionary<string, double[]>()).Where(x => x.Value?.Length == 6).ToDictionary(x => x.Key, x => x.Value); foreach (var s in n.Rzeczy.Values) s.Ostatnio = s.Ostatnio.ToLocalTime(); foreach (var p in n.Razem.Values.SelectMany(x => x.Values)) p.Ostatnio = p.Ostatnio.ToLocalTime(); return n; }
+                    if (n != null) { n.Rzeczy = (n.Rzeczy ?? new Dictionary<string, Slad>()).Where(x => x.Value?.Robocze?.Length == 24 && x.Value.Wolne?.Length == 24).ToDictionary(x => x.Key, x => x.Value); n.Razem = (n.Razem ?? new Dictionary<string, Dictionary<string, Para>>()).Where(x => x.Value != null).ToDictionary(x => x.Key, x => x.Value); n.Nigdy = n.Nigdy ?? new List<string>(); n.Pytane = n.Pytane ?? new Dictionary<string, DateTime>(); n.Muzyka = (n.Muzyka ?? new Dictionary<string, double[]>()).Where(x => x.Value?.Length == 6).ToDictionary(x => x.Key, x => x.Value); foreach (var s in n.Rzeczy.Values) s.Ostatnio = s.Ostatnio.ToLocalTime(); foreach (var p in n.Razem.Values.SelectMany(x => x.Values)) p.Ostatnio = p.Ostatnio.ToLocalTime(); return n; }
                 }
             }
             catch (Exception ex) { Dziennik.Blad(ex, "nauka.json"); }
@@ -41,7 +48,7 @@ namespace VelivoOrbit
             try { Directory.CreateDirectory(Path.GetDirectoryName(Plik)); var t = Plik + ".tmp"; File.WriteAllText(t, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this), new UTF8Encoding(false)); if (File.Exists(Plik)) File.Replace(t, Plik, null); else File.Move(t, Plik); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "nauka.json"); }
         }
-        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Muzyka.Clear(); Nigdy.Clear(); swieze.Clear(); Zapisz(); Uzywane.Wyczysc(); }
+        internal void Zapomnij() { Rzeczy.Clear(); Razem.Clear(); Muzyka.Clear(); Nigdy.Clear(); Pytane.Clear(); swieze.Clear(); Zapisz(); Uzywane.Wyczysc(); }
 
         // muzyka w tle (właściciel 2026-12-24: „rozszerz AI w Orbit”): wybrana ręcznie albo wysłuchana dostaje plus, szybko przeskoczona minus. Przy losowaniu ulubione tej pory grają częściej, a pozostałe nigdy nie znikają
         internal bool Ocen(int nr, double ile, DateTime t) { if (Wylaczona || Array.IndexOf(Podklad.Nasze, nr) < 0) return false; var k = nr.ToString(); if (!Muzyka.TryGetValue(k, out var o)) Muzyka[k] = o = new double[6]; int p = t.Hour / 4; o[p] = Math.Round(Math.Max(-3, Math.Min(3, o[p] * 0.97 + ile)), 3); return true; }
@@ -107,10 +114,16 @@ namespace VelivoOrbit
             return true;
         }
         void OcenMuzyke(int nr, double ile) { if (nauka.Ocen(nr, ile, DateTime.Now)) nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); }
+        // tylko gdy Kosmos stoi spokojnie; bez odpowiedzi wiadomość sama zniknie i nic się nie zmieni
+        internal void ZapytajOUlubione()
+        {
+            if (!IsActive || !WidacKosmos || w.T != Typ.Srodek || czyta || uklada || powitanie != null || ciagniete != null || nakladka.Visibility == System.Windows.Visibility.Visible || meldunek != null || rada != Rada.Brak) return; var id = nauka.DoUlubionych(DateTime.Now, i => Wszystko.Any(x => x.Id == i && !U.WSkrotach(x) && !U.Usuniete.Contains(i))); if (id == null) return;
+            var r = Wszystko.First(x => x.Id == id); nauka.Pytane[id] = DateTime.Now; nauka.Zapisz(); Melduj(Meldunki.Nowe, Tr("Często używasz: ") + Krotka(r.Nazwa).Split('\n')[0], Tr("Dodać do ulubionych?"), Tr("Dodaj"), () => { if (U.KolejKolek.Count > 0) { DoSkrotow(r); return; } Przenies(r, "skroty"); }, r.Ikona);
+        }
         void MenuNauki() => Krag(Srodek(), Tr("Uczenie się"), new List<(string, Action)>
         {
             (Tr(nauka.Wylaczona ? "Włącz" : "Wyłącz"), () => { nauka.Wylaczona = !nauka.Wylaczona; nauka.Zapisz(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Rysuj(null, false); }),
-            (Tr("Co wie Orbit?"), () => Pytanie(Tr("Orbit pamięta tylko, o jakiej porze i razem z czym otwierasz swoje rzeczy oraz jaką muzykę w tle wolisz o danej porze. Wszystko zostaje na tym komputerze. Podpowiada pod zegarem, gdy coś powtórzy się w trzech różnych dniach.") + "\n\n" + Tr("Poznane rzeczy: ") + nauka.Rzeczy.Count, Tr("Rozumiem"), () => { }, true)),
+            (Tr("Co wie Orbit?"), () => Pytanie(Tr("Orbit pamięta tylko, o jakiej porze i razem z czym otwierasz swoje rzeczy oraz jaką muzykę w tle wolisz o danej porze. Wszystko zostaje na tym komputerze. Podpowiada pod zegarem, gdy coś powtórzy się w trzech różnych dniach. O to, czego używasz często, zapyta, czy dodać do ulubionych.") + "\n\n" + Tr("Poznane rzeczy: ") + nauka.Rzeczy.Count, Tr("Rozumiem"), () => { }, true)),
             (Tr("Zapomnij wszystko"), () => Pytanie(Tr("Zapomnieć wszystko, czego Orbit się nauczył? Twój układ zostaje."), Tr("Zapomnij"), () => { nauka.Zapomnij(); Podklad.Wagi = nauka.WagiMuzyki(DateTime.Now); Zrobione(Tr("Zapomniane. Orbit uczy się od nowa.")); }))
         });
     }

@@ -67,7 +67,9 @@ namespace VelivoOrbit
                 var (h, r) = l[i]; if (!stojaW.TryGetValue(h, out var b) || b.Width != r.W || b.Height != r.H || Math.Abs(b.X - r.L) + Math.Abs(b.Y - r.T) < 4) continue; double sx = (r.L + r.R) / 2.0, sy = (r.T + r.B) / 2.0; if (sx < pole.L || sx > pole.R || sy < pole.T || sy > pole.B) break;
                 int na = Enumerable.Range(0, l.Count).OrderBy(j => Math.Pow(bx + gdzie[j].X + l[j].r.W / 2.0 - sx, 2) + Math.Pow(by + gdzie[j].Y + l[j].r.H / 2.0 - sy, 2)).First(); if (na == i) break; var x = l[i]; l.RemoveAt(i); l.Insert(na, x); U.WidzetyKolej = l.Select(q => K(q.h)).Concat(U.WidzetyKolej).Distinct().Take(30).ToList(); Zapisz(); Rozmiesc(out gdzie, out bx, out by, out zajH); break;
             }
-            for (int i = 0; i < l.Count; i++) { var (h, r) = l[i]; int x = zwin ? Przestrzen.PozaEkranami : bx + (int)gdzie[i].X, y = zwin ? pole.T : by + (int)gdzie[i].Y; stojaW[h] = new Int32Rect(x, y, r.W, r.H); if (r.L != x || r.T != y) Przestrzen.PrzestawOkno(h, x, y); }
+            var doSluzy = new List<(IntPtr, int, int)>(); uparteW.RemoveWhere(h => l.All(x => x.h != h)); podniesioneW.RemoveWhere(h => l.All(x => x.h != h));
+            for (int i = 0; i < l.Count; i++) { var (h, r) = l[i]; int x = zwin ? Przestrzen.PozaEkranami : bx + (int)gdzie[i].X, y = zwin ? pole.T : by + (int)gdzie[i].Y; bool tuJuz = r.L == x && r.T == y, nisko = !Przestrzen.NaWierzchuZawsze(h); if (nisko && !uparteW.Contains(h)) { podniesioneW.Add(h); if (!Przestrzen.Wierzch(h, true)) uparteW.Add(h); } if (!tuJuz && !uparteW.Contains(h) && (!Przestrzen.PrzestawOkno(h, x, y) || Nieruchomy(h, r))) uparteW.Add(h); if (tuJuz || !uparteW.Contains(h)) stojaW[h] = new Int32Rect(x, y, r.W, r.H); else stojaW.Remove(h); if (uparteW.Contains(h) && (!tuJuz || nisko)) doSluzy.Add((h, x, y)); }
+            if (doSluzy.Count > 0) PrzezSluze(doSluzy, false);
             if (U.WidzetyWyglad == WidzWidoczne || U.WidzetyWyglad == WidzOkienko) { if (ramkaW == null) ramkaW = new RamkaWidzetow(this); ramkaW.Uloz(pole, s, U.WidzetyWyglad == WidzOkienko, zwin, l.Count == 0); if (!zwin) foreach (var (h, _) in l) ramkaW.Pod(h); } else { ramkaW?.Close(); ramkaW = null; }
             if (!zwin && ustawianieW == null && (zajH > H + 2 || l.Any(x => x.r.W > W + 2)) && Urosnij(l.Select(x => (x.r.W, x.r.H)).ToList(), pole)) UlozWidzety();
         }
@@ -77,6 +79,21 @@ namespace VelivoOrbit
             double s = SkalaW; int br = (int)Math.Ceiling(2 * BrzegW * s) + 2, gora = (int)Math.Ceiling((NadW + BrzegW) * s) + 2, naj = przestrzen.LiniaSterow - przestrzen.Ekran().T, najW = przestrzen.Ekran().W, W = Math.Max(p.W - br, l.Max(x => x.w)), wy;
             for (; ; W += 20) { Rozloz(l, W, (int)(OdstepW * s), out _, out wy); if (wy + gora <= naj || W + br >= najW) break; } int nw = Math.Min(najW, Math.Max(p.W, W + br)), nh = Math.Min(naj, Math.Max(p.H, wy + gora)); if (nw <= p.W + 1 && nh <= p.H + 1) return false; U.WidzetyPole = new[] { U.WidzetyPole[0], U.WidzetyPole[1], (nw + 0.5) / s, (nh + 0.5) / s }; stojaW.Clear(); Zapisz(); return true;
         }
+        // ---------- widżety programów z prawami administratora (Velivo Procesor): zwykły program ich nie przesunie, robi to pomocnik Orbita ----------
+        readonly HashSet<IntPtr> uparteW = new HashSet<IntPtr>(), podniesioneW = new HashSet<IntPtr>(); readonly Dictionary<IntPtr, (int x, int y, int ile, int od)> probyW = new Dictionary<IntPtr, (int, int, int, int)>(); bool sluzaW, bezZgodyW;
+        bool Nieruchomy(IntPtr h, Przestrzen.Prostokat r) { int t = Environment.TickCount; var p = probyW.TryGetValue(h, out var q) && q.x == r.L && q.y == r.T ? (q.x, q.y, q.ile + 1, q.od) : (r.L, r.T, 1, t); probyW[h] = p; return p.Item3 > 3 && unchecked(t - p.Item4) > 1500; }
+        void PrzezSluze(List<(IntPtr h, int x, int y)> l, bool zgoda)
+        {
+            if (sluzaW || bezZgodyW && !zgoda) return; sluzaW = true; System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string b = null; try { foreach (var (h, x, y) in l) if ((b = Sluza.Okno(h, x, y, 1, zgoda)) != null) break; } catch (Exception ex) { Dziennik.Blad(ex, "widżet administratora"); b = ex.Message; }
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    sluzaW = false; if (zamyka) return; if (b == null) { bezZgodyW = false; return; } if (bezZgodyW) { Powiedz(b == "ZGODA" ? Tr("Bez zgody Windows nic się nie zmieniło") : b); return; } bezZgodyW = true; if (b != "ZGODA") Dziennik.Uwaga("widżet administratora: " + b);
+                    Melduj(Meldunki.Nowe, Tr("Ten widżet ma prawa administratora"), string.Join(", ", l.Select(x => Win.Tytul(x.h)).Distinct()) + ". " + Tr("Żeby Orbit mógł go ułożyć, Windows zapyta o zgodę"), Tr("Ułóż"), () => { if (MiejsceDziala) PrzezSluze(l, true); }, klucz: "widzety");
+                }));
+            });
+        }
         internal void ZwinWidzety() { U.WidzetyZwiniete = !U.WidzetyZwiniete; Zapisz(); Dzwiek.Graj("menu"); UlozWidzety(); }
         internal void Ustawiaj()
         {
@@ -85,7 +102,8 @@ namespace VelivoOrbit
         // zwinięte widżety zawsze wracają na ekran: przy wyłączeniu miejsca, zwykłym pulpicie Windows, zamknięciu i awarii Orbita
         internal void KoniecMiejsca()
         {
-            ustawianieW?.Close(); if (przestrzen != null && U.WidzetyPole.Length == 4 && stojaW.Values.Any(r => r.X >= Przestrzen.PozaEkranami - 1)) { var p = PoleWidzetow(); int y = p.T; foreach (var (h, r) in przestrzen.Widzety()) { Przestrzen.PrzestawOkno(h, p.L, Math.Min(y, przestrzen.LiniaSterow - r.H)); y += r.H + 4; } }
+            ustawianieW?.Close(); if (przestrzen != null && U.WidzetyPole.Length == 4 && stojaW.Values.Any(r => r.X >= Przestrzen.PozaEkranami - 1)) { var p = PoleWidzetow(); int y = p.T; foreach (var (h, r) in przestrzen.Widzety()) { int ny = Math.Min(y, przestrzen.LiniaSterow - r.H); if (!uparteW.Contains(h)) Przestrzen.PrzestawOkno(h, p.L, ny); else { var h1 = h; System.Threading.Tasks.Task.Run(() => Sluza.Okno(h1, p.L, ny, 0, false)).Wait(1500); } y += r.H + 4; } }
+            foreach (var h in podniesioneW) if (!uparteW.Contains(h)) Przestrzen.Wierzch(h, false); podniesioneW.Clear(); uparteW.Clear(); probyW.Clear(); bezZgodyW = false;
             stojaW.Clear(); ramkaW?.Close(); ramkaW = null;
         }
     }

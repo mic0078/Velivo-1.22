@@ -1,0 +1,9 @@
+<Project>
+  <!-- prawa autorskie jednakowo w każdym programie Velivo (właściciel 2026-12-30): dopisek we właściwościach pliku i pełny tekst obok programu; stąd trafia do instalatorów i paczek do sklepu -->
+  <PropertyGroup>
+    <Copyright>© 2026 Velivo Labs - MichAel. Wszelkie prawa zastrzeżone. Kopiowanie, zmienianie i powielanie bez pisemnej zgody autora zabronione. / All rights reserved.</Copyright>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)LICENSE') And '$(IsTestProject)' != 'true'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Link="Prawa autorskie.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+  </ItemGroup>
+</Project>

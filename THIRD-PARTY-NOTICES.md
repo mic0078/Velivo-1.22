@@ -13,6 +13,8 @@ Velivo uses the following third-party libraries and programs. Each is subject to
 | PDF.js (Mozilla) | Apache 2.0 | Podgląd PDF / PDF viewer (`src/PdfJs/LICENSE.txt`) | mozilla.github.io/pdf.js |
 | Microsoft WebView2 | Microsoft Software License (redistributable) | Przeglądarka i okna stron / browser | developer.microsoft.com/microsoft-edge/webview2 |
 | AndroidX WebKit | Apache 2.0 | Przeglądarka Android / Android browser | developer.android.com/jetpack/androidx |
+| Czcionki Nunito i Audiowide / Nunito and Audiowide fonts | SIL Open Font License 1.1 | Velivo Orbit (`velivo-orbit/czcionka`) | fonts.google.com |
+| Zdjęcia NASA i innych autorów / pictures by NASA and others | przy każdym zdjęciu / with each picture | Velivo Orbit (`dokumentacja/zdjecia-orbit.md`) | nasa.gov |
 | PawnIO (gdy dołączony / when included) | zobacz licencję producenta / see vendor license | Velivo Procesor (temperatura) | pawnio.eu |
 
 ## Pobierane osobno na komputer użytkownika / Downloaded separately by the user

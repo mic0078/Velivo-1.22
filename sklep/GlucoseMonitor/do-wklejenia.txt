@@ -40,7 +40,7 @@ Ważne: Velivo Glucose Monitor nie jest wyrobem medycznym i nie zastępuje czytn
 O AUTORZE
 Programy Velivo tworzę sam – Velivo Labs - MichAel. Programuję od czasów Atari, a od 28 lat tworzę muzykę. Każdy program Velivo to narzędzie, którego sam używam na co dzień: Velivo Glucose Monitor powstał z codziennej potrzeby: chciałem widzieć glukozę na pulpicie przy pracy, bez sięgania po telefon.
 
-© 2026 Velivo Labs - MichAel
+© 2026 Velivo Labs - MichAel. Wszelkie prawa zastrzeżone. Bez pisemnej zgody autora nie wolno kopiować ani zmieniać programu i jego kodu, ani powielać jego wyglądu i autorskich rozwiązań chronionych prawem.
 
 [What's new]
 Nowe w tej wersji:
@@ -127,7 +127,7 @@ Important: Velivo Glucose Monitor is not a medical device and does not replace t
 ABOUT THE AUTHOR
 I build the Velivo apps myself – Velivo Labs - MichAel. I have been programming since the Atari days and making music for 28 years. Every Velivo app is a tool I use every day myself: Velivo Glucose Monitor – it grew out of a daily need: I wanted to see glucose on my desktop while working, without reaching for the phone.
 
-© 2026 Velivo Labs - MichAel
+© 2026 Velivo Labs - MichAel. All rights reserved. Without the author's written permission you may not copy or change the program or its code, or reproduce its design and the author's own solutions protected by law.
 
 [What's new]
 New in this version:
@@ -179,3 +179,45 @@ Testing: the app needs a LibreLinkUp account that follows a FreeStyle Libre sens
 After signing in: the main window shows the current reading and a chart; "History and reports" opens history, AGP, hourly averages, the log and the PDF report; "Weight and blood pressure" opens the weight and blood pressure charts (the PDF is printed by Microsoft Edge, which is part of Windows). The tray icon (left click) opens the window; its menu has the widget, backup and restore.
 Data is stored only on the device (package-private AppData): settings, the encrypted password (DPAPI), the last 90 days of readings and the user's diary entries (weight and blood pressure are kept longer for the yearly chart). The app is not a medical device; this is stated in the description.
 Privacy policy: https://mic0078.github.io/Velivo-1.22/polityka-prywatnosci.html
+
+
+==== PRAWA AUTORSKIE / COPYRIGHT ====
+
+[Copyright and trademark info]
+© 2026 Velivo Labs - MichAel. All rights reserved. Copying or changing the app, its code or design without written permission is prohibited.
+
+[Additional license terms – Polish (Poland)]
+1. Czego to dotyczy. Wszystkich produktów Velivo: Velivo Orbit, Przeglądarki, Odtwarzacza (Media Player), Komunikatora (Messenger), Klawiatury, Serwera, Audio Balance, Velivo Sonic, Velivo Procesor, Schowka, Echo Sync, Glucose Monitor, Firewall, Privacy, Monitora, Kopii, SaveVault, RAM-dysku, Game Cache, Gaming Machine, Kursorów, Centrum, Asystenta, Strażnika, ich wersji na Windows i Android, a także wersji następnych. Ochronie podlegają: programy, kod źródłowy i wynikowy, wygląd, układ i działanie okien, grafika, ikony, animacje, muzyka, dźwięki, teksty, nazwy, dokumentacja oraz rozwiązania opracowane przez autora.
+2. Właściciel. Prawa do produktów Velivo, poza elementami z punktu 7, należą do autora: MichAel, Velivo Labs (andro, github.com/mic0078). Pomysł, projekt, wygląd, grafika, animacje, muzyka i dźwięki, wymagania, decyzje, testy i kierowanie całością, w tym autorskimi silnikami „Velivo Sonic” (dźwięk) i „Velivo Procesor” (sterowanie procesorem), są jego autorstwa. Opis silników: dokumentacja/silniki-velivo.md.
+3. Co wolno. Pobrać, zainstalować i używać programów Velivo na własnych urządzeniach, także w pracy, na warunkach, na jakich autor je udostępnił.
+4. Czego nie wolno bez wiedzy i pisemnej zgody autora:
+   a) kopiować, publikować ani rozpowszechniać programów, ich kodu lub jakiejkolwiek części,
+   b) zmieniać programów i ich kodu, dekompilować ich, tworzyć przeróbek ani wersji pochodnych,
+   c) powielać wyglądu, układu i sposobu działania programów ani rozwiązań opracowanych przez autora, w tym w Velivo Orbit, Velivo Sonic i Velivo Procesor, w innych produktach, w zakresie, w jakim chroni je prawo (samych ogólnych pomysłów prawo autorskie nie chroni),
+   d) sprzedawać, wypożyczać ani udostępniać programów pod inną nazwą lub jako własne,
+   e) usuwać ani zmieniać informacji o autorze i prawach,
+   f) używać kodu, grafiki i tekstów do tworzenia lub trenowania innych programów i modeli.
+5. Wszystkich obowiązuje to samo. Zakaz zmian dotyczy każdego: użytkowników, firm, stron z programami i sklepów z aplikacjami, także Microsoft Store. Sklep może program podpisać, przechowywać, dostarczyć i zainstalować tylko w zakresie, na który autor zgodził się w umowie ze sklepem. Nie daje to sklepowi prawa do zmiany działania, wyglądu ani kodu programu.
+6. Nazwa „Velivo”, nazwy produktów i logo są oznaczeniami autora (zobacz TRADEMARKS.md).
+7. Elementy innych autorów (na przykład biblioteki, czcionki i zdjęcia NASA) pozostają własnością ich autorów i podlegają własnym licencjom: THIRD-PARTY-NOTICES.md i THIRD-PARTY.md (github.com/mic0078/Velivo-1.22). Niniejsze warunki ich nie obejmują i niczego w nich nie ograniczają. W programach z biblioteką na licencji LGPL (na przykład VLC) wolno podmienić tę bibliotekę na własną wersję i badać program w zakresie potrzebnym do poprawienia tej podmiany.
+8. Warunki obowiązują w najszerszym zakresie, na jaki pozwala prawo, i nie odbierają nikomu uprawnień, których prawo nie pozwala ograniczyć. Udostępnienie kodu do wglądu nie jest zgodą na jego używanie, poza tym, na co pozwala regulamin serwisu GitHub. Wszystko, na co autor nie zezwolił wyraźnie, jest zastrzeżone.
+9. Programy są udostępniane „tak jak są”, bez gwarancji. W zakresie dozwolonym przez prawo autor nie odpowiada za szkody wynikłe z ich używania.
+10. Zgodę można uzyskać tylko od autora, na piśmie: github.com/mic0078.
+
+[Additional license terms – English (United States)]
+1. What this covers. All Velivo products: Velivo Orbit, Browser, Media Player, Messenger, Keyboard, Server, Audio Balance, Velivo Sonic, Velivo Procesor, Clipboard (Schowek), Echo Sync, Glucose Monitor, Firewall, Privacy, Monitor, Backup, SaveVault, RAM Disk, Game Cache, Gaming Machine, Cursors, Centrum, Assistant, Guard, their Windows and Android versions, and all later versions. Protected are: the programs, source and object code, design, layout and behaviour of windows, graphics, icons, animations, music, sounds, texts, names, documentation and the solutions developed by the author.
+2. Owner. The rights to Velivo products, except the components in point 7, belong to the author: MichAel, Velivo Labs (andro, github.com/mic0078). The idea, design, look, graphics, animations, music and sounds, requirements, decisions, testing and direction of the whole, including the original engines "Velivo Sonic" (sound) and "Velivo Procesor" (processor control), are the author's work. Engine description: dokumentacja/silniki-velivo.md.
+3. What you may do. Download, install and use Velivo programs on your own devices, including for work, on the terms on which the author made them available.
+4. Without the author's knowledge and written permission you may not:
+   a) copy, publish or distribute the programs, their code or any part of them,
+   b) modify the programs or their code, decompile them, or create adaptations or derivative works,
+   c) reproduce the design, layout and behaviour of the programs, or the solutions developed by the author, including those in Velivo Orbit, Velivo Sonic and Velivo Procesor, in other products, to the extent they are protected by law (copyright does not protect general ideas),
+   d) sell, rent or distribute the programs under another name or as your own,
+   e) remove or alter the information about the author and rights,
+   f) use the code, graphics and texts to create or train other programs and models.
+5. The same applies to everyone. The ban on changes applies to users, companies, download sites and app stores, including the Microsoft Store. A store may sign, keep, deliver and install a program only to the extent the author agreed to in the agreement with that store. This gives the store no right to change the behaviour, design or code of the program.
+6. The name "Velivo", the product names and the logo are the author's marks (see TRADEMARKS.md).
+7. Third-party components (for example libraries, fonts and NASA pictures) remain the property of their authors and are subject to their own licenses: THIRD-PARTY-NOTICES.md and THIRD-PARTY.md (github.com/mic0078/Velivo-1.22). These terms do not cover or restrict them. In programs that include a library under the LGPL (for example VLC) you may replace that library with your own version and examine the program as far as needed to debug that replacement.
+8. These terms apply to the fullest extent permitted by law and take away no rights that the law does not allow to be limited. Making the code available for viewing is not permission to use it, except as the GitHub Terms of Service allow. Everything the author has not expressly allowed is reserved.
+9. The programs are provided "as is", without warranty. To the extent permitted by law, the author is not liable for damage resulting from their use.
+10. Permission can be obtained only from the author, in writing: github.com/mic0078.

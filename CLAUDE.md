@@ -19,6 +19,8 @@ Ten plik to TYLKO zasady (każda raz, bez historii). Co zrobiono, szczegóły pr
 * **Właściciel decyduje** – podaję propozycje i komendy, nigdy nie „każę”.
 * **Bez wzmianek o Claude** w programach, na stronie, w sklepach, instalatorach i opisach zmian (commit bez linii Co-Authored-By / Claude-Session).
 
+* **Prawa autorskie (właściciel 2026-12-30: „mam wszelkie prawa do wszystkich moich produktów… dopisz wszędzie i to zapamiętaj”):** każdy program, strona i materiał do sklepu ma ten sam zapis: bez pisemnej zgody MichAela nikt, także Microsoft, nie może kopiować ani zmieniać programów i kodu, ani powielać wyglądu i rozwiązań. Jedno źródło to `LICENSE`; po zmianie uruchom `dokumentacja/prawa-autorskie.py` (sklep i Android), Windows bierze go sam przy budowie (`Directory.Build.targets`). Nowy program i nowy opis do sklepu od razu z tym zapisem. Pomysł, projekt, grafika i muzyka są autorstwa właściciela; zapis zostaje prawdziwy: cudze elementy (biblioteki, czcionki, zdjęcia NASA) mają własne licencje.
+
 ## Właściciel
 
 * MichAel – Velivo Labs; muzyk i programista, tworzy programy z pasji. Velivo Sonic i silnik Velivo Procesor to jego autorskie silniki – podpis „Velivo Labs – MichAel”.

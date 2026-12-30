@@ -46,6 +46,7 @@ pl.Wpinam=Wpinam Velivo Sonic w głośniki i słuchawki…
 en.Wpinam=Plugging Velivo Sonic into speakers and headphones…
 
 [Files]
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "Prawa autorskie.txt"; Flags: ignoreversion
 Source: "{#SrcDir}\VelivoApo.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\VelivoApoInstalator.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\VelivoApoInstalator.exe.config"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist

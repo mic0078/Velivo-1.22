@@ -2678,6 +2678,8 @@ namespace Velivo
             { "Najpierw dodaj choć jedną rzecz", "First add at least one thing" },
             { "W zestawie musi zostać choć jedna rzecz", "At least one thing has to stay in the set" },
             { "Dodaj to, co ma się razem otwierać: programy, pliki albo foldery", "Add what should open together: programs, files or folders" },
+            { "Prawa autorskie", "Copyright" },
+            { "Prawa do Velivo Orbit i wszystkich programów Velivo należą do autora: MichAel, Velivo Labs.\n\nBez wiedzy i pisemnej zgody autora nikt, także firma ani sklep z aplikacjami, nie może kopiować ani zmieniać programu i jego kodu, ani powielać jego wyglądu i autorskich rozwiązań chronionych prawem.\n\nZdjęcia NASA, czcionka i biblioteki należą do swoich autorów. Pełny tekst jest w pliku „Prawa autorskie.txt” obok programu.", "The rights to Velivo Orbit and all Velivo programs belong to the author: MichAel, Velivo Labs.\n\nWithout the author's knowledge and written permission no one, including companies and app stores, may copy or change the program or its code, or reproduce its design and the author's own solutions protected by law.\n\nNASA pictures, the font and the libraries belong to their authors. The full text is in the file “Prawa autorskie.txt” next to the program." },
             { "Windows nie ma już tej opcji dla tego pliku", "Windows no longer has this option for this file" },
         };
     }

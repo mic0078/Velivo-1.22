@@ -68,7 +68,7 @@ namespace VelivoOrbit
         static int Zadania(string arg) { using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), arg) { UseShellExecute = false, CreateNoWindow = true })) { if (!p.WaitForExit(10000)) { p.Kill(); return -1; } return p.ExitCode; } }
         static void Uruchom() { if (Stala() && Zadania("/Run /TN \"" + Zadanie + "\"") == 0) { for (int i = 0; i < 50; i++) { if (Dziala()) return; Thread.Sleep(100); } } UruchomZgoda(); }
         // z uprawnieniami rusza zwykły plik poza folderem programu: tak samo działa z instalatora i z paczki ze sklepu
-        internal static string Kopia() { var kopia = Path.Combine(Dziennik.Folder, "VelivoOrbitSluza.exe"); Directory.CreateDirectory(Dziennik.Folder); try { File.Copy(typeof(Sluza).Assembly.Location, kopia, true); } catch (IOException) when (File.Exists(kopia)) { } return kopia; }   // działająca śluza trzyma swój plik
+        internal static string Kopia() { var kopia = Path.Combine(Dziennik.Folder, "VelivoOrbitSluza.exe"); Directory.CreateDirectory(Dziennik.Folder); try { File.Copy(typeof(Sluza).Assembly.Location, kopia, true); } catch (IOException) when (File.Exists(kopia)) { } return Paczka.Naprawde(kopia); }   // działająca śluza trzyma swój plik
         static void UruchomZgoda()
         {
             using (Process.Start(new ProcessStartInfo(Kopia(), "--sluza " + Rura) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })) { }

@@ -62,7 +62,7 @@ namespace VelivoOrbit
             // nad oknem administratora Windows nie mówi, że mysz jest wciśnięta: widżet, który właśnie jedzie, dostaje spokój, aż stanie
             bool jedzie = l.Any(x => ostatnioW.TryGetValue(x.h, out var q) && (q.x != x.r.L || q.y != x.r.T) && !(stojaW.TryGetValue(x.h, out var c) && c.X == x.r.L && c.Y == x.r.T)); ostatnioW.Clear(); foreach (var (h, r) in l) ostatnioW[h] = (r.L, r.T); if (jedzie && ustawianieW == null && ramkaW?.Ciagnie != true) return;
             string K(IntPtr h) => Win.Tytul(h); int Nr(IntPtr h) { int i = U.WidzetyKolej.IndexOf(K(h)); return i < 0 ? int.MaxValue : i; } l = l.OrderBy(x => Nr(x.h)).ThenBy(x => K(x.h), StringComparer.Ordinal).ThenBy(x => x.h.ToInt64()).ToList(); int W = pole.W - 2 * br, H = pole.H - gora - br;
-            bool zwin = U.WidzetyWyglad == WidzOkienko && U.WidzetyZwiniete; Rozmiesc(out var gdzie, out int bx, out int by, out int zajH);
+            bool zwin = WidzetySchowane; Rozmiesc(out var gdzie, out int bx, out int by, out int zajH);
             void Rozmiesc(out List<Point> g, out int x0, out int y0, out int zh) { g = Rozloz(l.Select(x => (x.r.W, x.r.H)).ToList(), W, od, out int zw, out zh); x0 = pole.L + br + Math.Max(0, (W - zw) / 2); y0 = pole.T + gora + Math.Max(0, (H - zh) / 2); y0 = Math.Max(przestrzen.Ekran().T, Math.Min(y0, przestrzen.LiniaSterow - zh)); }
             // upuszczony w ramce na miejsce innego zamienia kolejność; upuszczony obok wraca
             if (!zwin) for (int i = 0; i < l.Count; i++)
@@ -73,7 +73,7 @@ namespace VelivoOrbit
             var doSluzy = new List<(IntPtr, int, int)>(); uparteW.RemoveWhere(h => l.All(x => x.h != h)); podniesioneW.RemoveWhere(h => l.All(x => x.h != h));
             for (int i = 0; i < l.Count; i++) { var (h, r) = l[i]; int x = zwin ? Przestrzen.PozaEkranami : bx + (int)gdzie[i].X, y = zwin ? pole.T : by + (int)gdzie[i].Y; bool tuJuz = r.L == x && r.T == y, nisko = !Przestrzen.NaWierzchuZawsze(h); if (nisko && !uparteW.Contains(h)) { podniesioneW.Add(h); if (!Przestrzen.Wierzch(h, true)) uparteW.Add(h); } if (!tuJuz && !uparteW.Contains(h) && (!Przestrzen.PrzestawOkno(h, x, y) || Nieruchomy(h, r))) uparteW.Add(h); if (tuJuz || !uparteW.Contains(h)) stojaW[h] = new Int32Rect(x, y, r.W, r.H); else stojaW.Remove(h); if (uparteW.Contains(h) && (!tuJuz || nisko)) doSluzy.Add((h, x, y)); }
             if (doSluzy.Count > 0) PrzezSluze(doSluzy, false);
-            if (U.WidzetyWyglad == WidzWidoczne || U.WidzetyWyglad == WidzOkienko) { if (ramkaW == null) ramkaW = new RamkaWidzetow(this); ramkaW.Uloz(pole, s, U.WidzetyWyglad == WidzOkienko, zwin, l.Count == 0); if (!zwin) foreach (var (h, _) in l) ramkaW.Pod(h, uparteW.Contains(h)); } else { ramkaW?.Close(); ramkaW = null; }
+            if (U.WidzetyWyglad == WidzWidoczne || U.WidzetyWyglad == WidzOkienko) { if (ramkaW == null) ramkaW = new RamkaWidzetow(this); ramkaW.Uloz(pole, s, U.WidzetyWyglad == WidzOkienko || zwin, zwin, l.Count == 0); if (!zwin) foreach (var (h, _) in l) ramkaW.Pod(h, uparteW.Contains(h)); } else { ramkaW?.Close(); ramkaW = null; }
             if (!zwin && ustawianieW == null && (zajH > H + 2 || l.Any(x => x.r.W > W + 2)) && Urosnij(l.Select(x => (x.r.W, x.r.H)).ToList(), pole)) UlozWidzety();
         }
         // przybyło widżetów albo któryś jest większy: ramka sama rośnie, a one zachowują swój rozmiar (właściciel 2026-12-30: „tam zostają, a wielkość się dopasuje”). false = większa już nie będzie
@@ -97,6 +97,15 @@ namespace VelivoOrbit
                 }));
             });
         }
+        // ramka bez belki też się chowa: zostaje po niej mały pasek z nazwą, na którym jest to samo menu
+        internal bool WidzetySchowane => U.WidzetyZwiniete && (U.WidzetyWyglad == WidzOkienko || U.WidzetyWyglad == WidzWidoczne);
+        internal (string, string, string, Action)[] MenuRamki() => new (string, string, string, Action)[]
+        {
+            WidzetySchowane ? (Tr("Pokaż"), Tr("Widżety wrócą na swoje miejsce"), "M2.5,12 C6,6.5 18,6.5 21.5,12 C18,17.5 6,17.5 2.5,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12", ZwinWidzety) : (Tr("Schowaj"), Tr("Zostanie mały pasek. Prawy przycisk na nim znowu je pokaże"), "M2.5,12 C6,6.5 18,6.5 21.5,12 C18,17.5 6,17.5 2.5,12 Z M4,20 L20,4", ZwinWidzety),
+            (Tr("Przesuń"), Tr("Przesuń albo powiększ"), "M12,3 V21 M3,12 H21 M9,6 L12,3 L15,6 M9,18 L12,21 L15,18 M6,9 L3,12 L6,15 M18,9 L21,12 L18,15", Ustawiaj),
+            (Tr("Wyłącz ramkę"), Tr("Widżety zostaną luzem na ekranie"), "M7.5,6.5 A7.5,7.5 0 1 0 16.5,6.5 M12,3 V12", WylaczRamke)
+        };
+        void WylaczRamke() { int byl = U.WidzetyWyglad; UstawWygladMiejsca(0, false); Melduj(Meldunki.Gotowe, Tr("Ramka na widżety wyłączona"), Tr("Włączysz ją też w Ustawieniach: Moje widżety"), Tr("Włącz"), () => UstawWygladMiejsca(byl, false)); }
         internal void ZwinWidzety() { U.WidzetyZwiniete = !U.WidzetyZwiniete; Zapisz(); Dzwiek.Graj("menu"); UlozWidzety(); }
         internal void Ustawiaj()
         {
@@ -119,11 +128,19 @@ namespace VelivoOrbit
         internal RamkaWidzetow(Okno o)
         {
             this.o = o; Title = "Velivo Orbit – miejsce na widżety"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; ShowActivated = false; Topmost = true; FontFamily = Kolo.Czcionka; WindowStartupLocation = WindowStartupLocation.Manual; Width = Height = 100;
-            var g = new Grid(); szklo.Child = g; Content = szklo; pusto.HorizontalAlignment = HorizontalAlignment.Center; pusto.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(pusto); szklo.ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przesunąć albo powiększyć")); szklo.MouseLeftButtonUp += (s, e) => { if (!e.Handled && !Ciagnie) o.Ustawiaj(); };
+            var g = new Grid(); szklo.Child = g; Content = szklo; pusto.HorizontalAlignment = HorizontalAlignment.Center; pusto.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(pusto); szklo.ToolTip = Listwa.Dymek(Tr("Kliknij, żeby przesunąć albo powiększyć") + "\n" + Tr("Prawy przycisk: pokaż, schowaj, wyłącz")); szklo.MouseRightButtonUp += (s, e) => { e.Handled = true; Menu(); }; IsVisibleChanged += (s, e) => { if (!IsVisible) ZamknijMenu(); }; Closed += (s, e) => ZamknijMenu(); szklo.MouseLeftButtonUp += (s, e) => { if (!e.Handled && !Ciagnie) o.Ustawiaj(); };
             tytul.Margin = new Thickness(18, 0, 50, 0); tytul.VerticalAlignment = VerticalAlignment.Center; tytul.HorizontalAlignment = HorizontalAlignment.Left; gora.Children.Add(tytul); zwin = Okno.Przycisk("", 12, o.ZwinWidzety, false); zwin.Content = strzalka; zwin.Padding = new Thickness(0); zwin.Width = 34; zwin.Height = 28; zwin.HorizontalAlignment = HorizontalAlignment.Right; zwin.VerticalAlignment = VerticalAlignment.Center; zwin.Margin = new Thickness(0, 0, 10, 0); gora.Children.Add(zwin); g.Children.Add(gora);
             gora.MouseLeftButtonDown += (s, e) => { chwyt = Przestrzen.Mysz(); start = pole; Ciagnie = gora.CaptureMouse(); e.Handled = true; }; gora.MouseMove += (s, e) => { if (!Ciagnie) return; var m = Przestrzen.Mysz(); o.NowePole(start.L + m.X - chwyt.X, start.T + m.Y - chwyt.Y, start.W, start.H); };
             gora.MouseLeftButtonUp += (s, e) => { e.Handled = true; gora.ReleaseMouseCapture(); }; gora.LostMouseCapture += (s, e) => { if (!Ciagnie) return; Ciagnie = false; o.U.Zapisz(); };
             ja = new WindowInteropHelper(this).EnsureHandle(); Przestrzen.NarzedzieBezKlawiatury(ja);
+        }
+        // to samo szklane okienko co przyciski nad programem
+        System.Windows.Controls.Primitives.Popup menu; System.Windows.Threading.DispatcherTimer menuZ;
+        void ZamknijMenu() { menuZ?.Stop(); if (menu == null) return; menu.IsOpen = false; menu.Child = null; menu = null; }
+        void Menu()
+        {
+            if (menu != null) { ZamknijMenu(); return; } if (szklo.ToolTip is ToolTip d) d.IsOpen = false; Dzwiek.Graj("menu"); var pl = Oprawa.WyborDwoch(ZamknijMenu, o.MenuRamki());
+            (menu, menuZ) = Oprawa.NoweOkienko(pl, szklo, () => false, z => { if (z == menuZ) ZamknijMenu(); }); menu.PlacementTarget = szklo; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top; menu.HorizontalOffset = (szklo.ActualWidth - pl.Width) / 2; menu.VerticalOffset = -4; menu.IsOpen = true;
         }
         internal void Uloz(Przestrzen.Prostokat p, double sk, bool okienko, bool zwiniete, bool pusta)
         {

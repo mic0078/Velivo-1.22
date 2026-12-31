@@ -5,18 +5,13 @@
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
          xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap uap3 uap5 desktop desktop6 rescap">
+         IgnorableNamespaces="uap uap3 uap5 desktop rescap">
   <Identity Name="{NAZWA}" Publisher="{WYDAWCA}" Version="{WERSJA}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Velivo Orbit</DisplayName>
     <PublisherDisplayName>{NAZWA_WYDAWCY}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <!-- Orbit zarządza plikami użytkownika: bez tego kopia do folderu w AppData trafiłaby do prywatnego folderu paczki, a program, dla którego jest, by jej nie zobaczył;
-         ustawienie dymków powiadomień i karty graficznej trafiłoby do prywatnego rejestru; oba wymagają unvirtualizedResources i Windows 10 2004 -->
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
@@ -47,7 +42,6 @@
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
     <!-- powiadomienia Windows widoczne w Orbicie (Windows pyta o zgodę), przełączniki Wi-Fi i Bluetooth, nagranie ekranu z głosem -->
     <uap3:Capability Name="userNotificationListener" />
     <DeviceCapability Name="radios" />

@@ -57,7 +57,7 @@ namespace VelivoOrbit
             string n = Nazwa(b), x = jest ? Xml(b, DateTime.Now, Paczka.Ja) : null; _kolejka.Dodaj(() =>
             {
                 if (x == null) { Schtasks("/delete /f /tn \"" + n + "\""); ok?.Invoke(true); return; } string p = Path.Combine(Dziennik.Folder, "alarm-" + b.Id + ".xml"); bool dobrze = false;
-                try { Directory.CreateDirectory(Dziennik.Folder); File.WriteAllText(p, x, Encoding.Unicode); dobrze = Schtasks("/create /f /tn \"" + n + "\" /xml \"" + p + "\"") == 0; if (!dobrze) Dziennik.Blad(new InvalidOperationException("schtasks nie przyjął alarmu"), "alarmy"); }
+                try { Directory.CreateDirectory(Dziennik.Folder); File.WriteAllText(p, x, Encoding.Unicode); dobrze = Schtasks("/create /f /tn \"" + n + "\" /xml \"" + Paczka.Naprawde(p) + "\"") == 0; if (!dobrze) Dziennik.Blad(new InvalidOperationException("schtasks nie przyjął alarmu"), "alarmy"); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "alarmy"); } finally { try { File.Delete(p); } catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } } ok?.Invoke(dobrze);
             });
         }

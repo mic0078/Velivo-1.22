@@ -39,7 +39,7 @@ namespace VelivoOrbit
         // null = wolno; inaczej powód słowami
         internal static string Wolno(IEnumerable<string> skad, string dokad, bool przenies)
         {
-            var d = Czysta(dokad); if (!JestFolder(d)) return Tr("Tego folderu już nie ma"); foreach (var s0 in skad)
+            var d = Czysta(dokad); if (!JestFolder(d)) return Tr("Tego folderu już nie ma"); var pr = Paczka.Prywatne(przenies ? skad.Concat(new[] { d }).ToArray() : new[] { d }); if (pr != null) return pr; foreach (var s0 in skad)
             {
                 var s = Czysta(s0); if (s.Length <= 3) return Tr("Całego dysku nie da się tak skopiować. Zaznacz to, co na nim leży"); if (!Jest(s)) return Tr("Tego już nie ma: ") + Nazwa(s);
                 if ((d + "\\").StartsWith(s + "\\", StringComparison.OrdinalIgnoreCase) && JestFolder(s)) return Tr("Folderu nie da się włożyć do niego samego: ") + Nazwa(s); if (przenies && Rodzic(s).Equals(d, StringComparison.OrdinalIgnoreCase)) return Tr("To już tu leży: ") + Nazwa(s);
@@ -160,7 +160,7 @@ namespace VelivoOrbit
         // zmiana nazwy na dysku; null = udało się
         internal static string ZmienNazwe(string p, string nowa)
         {
-            p = Czysta(p); nowa = nowa.Trim().TrimEnd('.', ' '); if (nowa.Length == 0) return Tr("Wpisz nazwę"); if (nowa.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return Tr("Tych znaków nie może być w nazwie: ") + "\\ / : * ? \" < > |";
+            p = Czysta(p); var pr = Paczka.Prywatne(p); if (pr != null) return pr; nowa = nowa.Trim().TrimEnd('.', ' '); if (nowa.Length == 0) return Tr("Wpisz nazwę"); if (nowa.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return Tr("Tych znaków nie może być w nazwie: ") + "\\ / : * ? \" < > |";
             var c = W(Rodzic(p), nowa); if (c == p) return null; if (!c.Equals(p, StringComparison.OrdinalIgnoreCase) && Jest(c)) return Slowami(183); return MoveFileEx(L(p), L(c), 0) ? null : Slowami(Marshal.GetLastWin32Error());
         }
 

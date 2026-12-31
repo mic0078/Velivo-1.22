@@ -197,9 +197,7 @@ IMPORTANT: Velivo Orbit replaces the whole desktop on the screen while it is run
 Velivo Orbit is a desktop (WPF, .NET Framework 4.8) app. It shows programs, files and settings as planets around a circle. No account, no sign-in, no purchases.
 How to test: start the app, skip or watch the short welcome, click any planet to open it, click the centre or "Back" to return. Type in the search field at the bottom. Right-click a program to see its options. Settings are at the top right.
 runFullTrust: classic desktop app that starts other programs and arranges their windows.
-unvirtualizedResources (file system and registry write virtualization disabled): needed for the core functions.
-1. Orbit is a file manager. When the user copies or moves a file into a folder under AppData, it must land in the real folder. With virtualization on it would go to this package's private storage, the program it is meant for would not see it, and it would be lost on uninstall.
-2. Orbit shows notifications from other programs. To avoid showing them twice, it turns off the banner (HKCU notification setting) of the programs whose notifications it already shows, and restores the previous value when it closes. Virtualized, this setting would have no effect.
+Removed the restricted capability unvirtualizedResources as requested (policy 10.6.3). File system and registry write virtualization are now at their defaults. The app keeps its own data in the package's private storage. Orbit's file functions refuse to change files under AppData and say so in plain words, and Orbit does not change the notification settings of other programs: Windows shows their banners, and Orbit only lists them.
 userNotificationListener: shows notifications from other programs inside Orbit; Windows asks the user for permission, and without it everything else works.
 radios: Wi-Fi and Bluetooth switches. microphone: only when the user starts a screen recording with voice.
 App execution alias (VelivoOrbit.exe): an alarm set by the user is a task in the user's Windows Task Scheduler and needs a stable path to ring when Orbit is closed.

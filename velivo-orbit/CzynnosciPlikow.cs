@@ -115,7 +115,7 @@ namespace VelivoOrbit
         void WyrzucPliki(List<string> l, Action<bool> po = null) => ThreadPool.QueueUserWorkItem(_ =>
         {
             // pendrive i dysk sieciowy nie mają kosza - tam Windows kasuje od razu, więc pytanie mówi to wprost
-            bool kosz = MaKosz(l[0]);
+            var pr = Paczka.Prywatne(l.ToArray()); if (pr != null) { Dispatcher.BeginInvoke(new Action(() => { Powiedz(pr); po?.Invoke(false); })); return; } bool kosz = MaKosz(l[0]);
             Dispatcher.BeginInvoke(new Action(() => { bool tak = false; Pytanie((kosz ? Tr("Przenieść do kosza: ") : Tr("Na tym dysku nie ma kosza. Usunąć na zawsze: ")) + CoTo(l) + "?", Tr(kosz ? "Do kosza" : "Usuń na zawsze"), () => { tak = true; Wyrzuc(l, kosz, po); }); if (po != null) poZamknieciu = () => Dispatcher.BeginInvoke(new Action(() => { if (!tak) po(false); })); }));
         });
         static bool MaKosz(string p) { try { var d = Path.GetPathRoot(p); return !d.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(d).DriveType == DriveType.Fixed; } catch (ArgumentException) { return false; } }

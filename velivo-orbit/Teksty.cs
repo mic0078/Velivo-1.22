@@ -2680,6 +2680,17 @@ namespace Velivo
             { "Dodaj to, co ma się razem otwierać: programy, pliki albo foldery", "Add what should open together: programs, files or folders" },
             { "Prawa autorskie", "Copyright" },
             { "Prawa do Velivo Orbit i wszystkich programów Velivo należą do autora: MichAel, Velivo Labs.\n\nBez wiedzy i pisemnej zgody autora nikt, także firma ani sklep z aplikacjami, nie może kopiować ani zmieniać programu i jego kodu, ani powielać jego wyglądu i autorskich rozwiązań chronionych prawem.\n\nZdjęcia NASA, czcionka i biblioteki należą do swoich autorów. Pełny tekst jest w pliku „Prawa autorskie.txt” obok programu.", "The rights to Velivo Orbit and all Velivo programs belong to the author: MichAel, Velivo Labs.\n\nWithout the author's knowledge and written permission no one, including companies and app stores, may copy or change the program or its code, or reproduce its design and the author's own solutions protected by law.\n\nNASA pictures, the font and the libraries belong to their authors. The full text is in the file “Prawa autorskie.txt” next to the program." },
+            { "Widżety wrócą na swoje miejsce", "The widgets will return to their place" },
+            { "Zostanie mały pasek. Prawy przycisk na nim znowu je pokaże", "A small bar will stay. Right-click it to show them again" },
+            { "Przesuń", "Move" },
+            { "Wyłącz ramkę", "Turn off the frame" },
+            { "Widżety zostaną luzem na ekranie", "The widgets will stay loose on the screen" },
+            { "Ramka na widżety wyłączona", "The widget frame is off" },
+            { "Włączysz ją też w Ustawieniach: Moje widżety", "You can also turn it on in Settings: My widgets" },
+            { "Prawy przycisk: pokaż, schowaj, wyłącz", "Right button: show, hide, turn off" },
+            { "To ukryty folder z danymi programów. Orbit ze sklepu może tu tylko oglądać. Zmiany zrobisz w Eksploratorze plików Windows.", "This is a hidden folder with program data. Orbit from the Store can only look here. You can make changes in Windows File Explorer." },
+            { "Nowe pokazuje Windows, a Orbit zbiera je tutaj", "Windows shows new ones, and Orbit collects them here" },
+            { "Kliknij, żeby zmienić je w Windows", "Click to change them in Windows" },
             { "Windows nie ma już tej opcji dla tego pliku", "Windows no longer has this option for this file" },
         };
     }

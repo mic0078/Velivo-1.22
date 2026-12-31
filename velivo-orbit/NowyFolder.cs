@@ -36,7 +36,7 @@ namespace VelivoOrbit
         internal static string UtworzFolder(string gdzie, string nazwa, out string p)
         {
             p = null; nazwa = nazwa.Trim().TrimEnd('.', ' '); if (nazwa == "" || _zajeteNazwy.Contains(nazwa.Split('.')[0].Trim().ToLowerInvariant())) return Tr("Windows nie pozwala na taką nazwę. Wpisz inną."); if (nazwa.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return Tr("W nazwie nie może być żadnego z tych znaków: ") + "\\ / : * ? \" < > |";
-            p = Path.Combine(gdzie, nazwa); if (Directory.Exists(p) || File.Exists(p)) return Tr("Coś o tej nazwie już tu jest. Wpisz inną.");
+            var pr = Paczka.Prywatne(gdzie); if (pr != null) return pr; p = Path.Combine(gdzie, nazwa); if (Directory.Exists(p) || File.Exists(p)) return Tr("Coś o tej nazwie już tu jest. Wpisz inną.");
             try { Directory.CreateDirectory(p); return null; } catch (UnauthorizedAccessException) { return Tr("Windows nie pozwala utworzyć tu folderu."); } catch (IOException ex) { return Tr("Nie udało się: ") + ex.Message; }
         }
     }

@@ -145,7 +145,7 @@ namespace VelivoOrbit
         // planeta to miejsce w Orbicie, nie folder na dysku: pliki są w nowym folderze, a ten folder pojawia się na wybranej planecie
         void Rozpakuj(Rzecz r, string gdzie, string m)
         {
-            if (string.IsNullOrEmpty(gdzie)) return; string cel = null, n = null;
+            if (string.IsNullOrEmpty(gdzie)) return; var pr = Paczka.Prywatne(gdzie); if (pr != null) { Powiedz(pr); return; } string cel = null, n = null;
             DoArchiwum(Tr("Rozpakowuję"), Path.GetFileName(r.Otworz), (p, stop) => { cel = Archiwum.Folder(gdzie, r.Otworz); n = Path.GetFileName(cel); return Archiwum.Rozpakuj(r.Otworz, cel, p, stop); }, b =>
             {
                 if (b != null) { Melduj(b == "" ? Meldunki.Nowe : Meldunki.Blad, Tr(b == "" ? "Rozpakowywanie przerwane" : "Rozpakowywanie nieudane"), b == "" ? Tr("Archiwum jest nietknięte") : b); PoPlikach(); return; } var f = new Rzecz { Id = cel.ToLowerInvariant(), Nazwa = n, Otworz = cel, Folder = true };
@@ -154,7 +154,7 @@ namespace VelivoOrbit
         }
         void Spakuj(List<string> l)
         {
-            string plik = null; var pominiete = new List<string>();
+            var pr = Paczka.Prywatne(l[0]); if (pr != null) { Powiedz(pr); return; } string plik = null; var pominiete = new List<string>();
             DoArchiwum(Tr("Pakuję"), CoTo(l), (p, stop) => { plik = Archiwum.NowyZip(l); return Archiwum.Spakuj(l, plik, p, stop, pominiete); }, b =>
             {
                 PoPlikach(); if (b != null) { Melduj(b == "" ? Meldunki.Nowe : Meldunki.Blad, Tr(b == "" ? "Pakowanie przerwane" : "Pakowanie nieudane"), b == "" ? Tr("Pliki są nietknięte") : b); return; }

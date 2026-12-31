@@ -3,7 +3,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32;
 using Velivo;
 
 namespace VelivoOrbit
@@ -37,17 +36,17 @@ namespace VelivoOrbit
             catch (Exception ex) when (ex is COMException || ex is TargetInvocationException || ex is InvalidCastException || ex is MissingMemberException || ex is UnauthorizedAccessException) { Dziennik.Blad(ex, "otwieranie przez pulpit"); return false; }
         }
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentApplicationUserModelId(ref int ile, StringBuilder s);
-        // to, co przy zwykłej instalacji wpisuje instalator: najmocniejsza karta graficzna (wyboru zmienionego w Ustawieniach Windows nie ruszamy) i wpis, po którym znajdują Orbita inne programy Velivo
-        internal static void Zapisy()
+        // Bez uprawnienia unvirtualizedResources (Microsoft go nie dał, 2026-12-31) Windows odkłada wszystko, co paczka zapisze w AppData i rejestrze, do jej prywatnego schowka
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref int ile, StringBuilder s);
+        static readonly string _appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData") + "\\";
+        internal static Func<string> Rodzina = () => { if (!Jest) return null; int n = 256; var s = new StringBuilder(n); return GetCurrentPackageFamilyName(ref n, s) == 0 ? s.ToString() : null; };   // w próbach podstawiane
+        // zmiana w AppData zostałaby tylko w Orbicie, a program, dla którego jest, by jej nie zobaczył: lepiej powiedzieć to od razu. null = można
+        internal static string Prywatne(params string[] gdzie) { if (Rodzina() == null) return null; foreach (var p in gdzie) if (((p ?? "").TrimEnd('\\') + "\\").StartsWith(_appData, StringComparison.OrdinalIgnoreCase)) return Tr("To ukryty folder z danymi programów. Orbit ze sklepu może tu tylko oglądać. Zmiany zrobisz w Eksploratorze plików Windows."); return null; }
+        // prawdziwe miejsce pliku zapisanego przez Orbita: pod zwykłym adresem widzi go tylko paczka, a nie Harmonogram zadań ani pomocnik z uprawnieniami
+        internal static string Naprawde(string p)
         {
-            if (!Jest) return;
-            try
-            {
-                int n = 256; var s = new StringBuilder(n); if (GetCurrentApplicationUserModelId(ref n, s) == 0) using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences")) if (k.GetValue(s.ToString()) == null) k.SetValue(s.ToString(), "GpuPreference=2;");
-                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Velivo\Programy\VelivoOrbit")) { k.SetValue("Exe", Alias); k.SetValue("Nazwa", "Velivo Orbit"); k.SetValue("Wersja", "1.24"); }
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException) { Dziennik.Blad(ex, "zapisy paczki"); }
+            string r = Rodzina(), l = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\"; if (r == null || !p.StartsWith(l, StringComparison.OrdinalIgnoreCase)) return p;
+            var q = Path.Combine(l, "Packages", r, @"LocalCache\Local", p.Substring(l.Length)); return File.Exists(q) ? q : p;
         }
     }
 }

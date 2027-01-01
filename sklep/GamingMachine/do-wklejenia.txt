@@ -1,15 +1,15 @@
 ==== POLISH (Poland) ====
 
 [Short description]
-Reinstalacja Windows, a zapisy gier przepadły? Nigdy więcej! Kopie robią się same, a postęp wraca do gier. Do tego chroni Twoją pracę i daje pada grom, które go nie znają.
+Reinstalacja Windows, a zapisy gier przepadły? Nigdy więcej! Kopie robią się same, a postęp wraca do gier. Do tego chroni Twoją pracę i zwalnia dysk C: z shaderów.
 
 [Description]
 Reinstalacja Windows i setki godzin grania przepadły? Nigdy więcej! 🎮
 
-Znasz to: awaria dysku, nowy komputer albo świeży Windows. Gry pobierzesz od nowa, ale Twojego postępu nikt Ci nie odda. Velivo Gaming Machine odda. Pilnuje zapisów, gdy Ty po prostu grasz, a po reinstalacji pomaga je przywrócić. Uruchamiasz grę i grasz dalej, tam, gdzie skończyłeś.
+Znasz to: awaria dysku, nowy komputer albo świeży Windows. Gry pobierzesz od nowa, ale Twojego postępu nikt Ci nie odda. Velivo Gaming Machine odda. Pilnuje zapisów, gdy Ty po prostu grasz, a po reinstalacji wkłada je z powrotem na miejsce. Uruchamiasz grę i grasz dalej, tam, gdzie skończyłeś.
 
 PO REINSTALACJI GRASZ DALEJ
-• Trzymaj kopie na innym dysku niż Windows. Po reinstalacji instalujesz program, wskazujesz folder kopii i przywracasz zapisy.
+• Trzymaj kopie na innym dysku niż Windows. Po reinstalacji instalujesz program, wskazujesz folder kopii i zapisy wracają do swoich gier.
 • Program sam znajduje zapisy, także w nietypowych miejscach. Ty decydujesz, które gry chroni.
 • Zapisałeś w grze? Kopia robi się sama, w tle, bez przeszkadzania w graniu.
 • Zepsuty zapis albo zła decyzja? Cofnij się do starszej wersji.
@@ -19,17 +19,26 @@ NIE TYLKO GRY: TWOJA PRACA TEŻ JEST BEZPIECZNA
 • Dokumenty, zdjęcia, projekty graficzne, muzyczne albo kod: wskaż folder i jest pod opieką.
 • Nadpisałeś coś ważnego? Wróć do starszej wersji pliku.
 
+SHADERY ZAPYCHAJĄ CI DYSK C:? PRZENIEŚ JE
+• Gotowe efekty gier potrafią zająć wiele gigabajtów na dysku systemowym, a Windows nie pozwala ich ruszyć, bo trzyma je sterownik karty.
+• Wybierasz folder, uruchamiasz komputer ponownie i gotowe. Drugi dysk, inna partycja, a nawet USB.
+• NVIDIA, AMD, Intel, Windows DirectX i Steam. Nic nie kasujesz, a jednym kliknięciem przywrócisz je na dawne miejsce.
+
 PAD W GRACH, KTÓRE GO NIE ZNAJĄ
 • Usiądź na kanapie i zagraj padem zgodnym z Xbox w przygodówkę albo strategię sterowaną myszą.
 • Gotowe ustawienia i lista znanych gier na start, a każdy przycisk zmienisz po swojemu.
 • Działa tylko w grach, które sam wybierzesz.
+
+MASZ DYSK W PAMIĘCI RAM? WYKORZYSTAJ GO
+• Pamięć podręczna przeglądarek i pliki tymczasowe trafiają do RAM zamiast na SSD. Hasła, zakładki i karty zostają na swoim miejscu.
+• Nie masz takiego dysku? Ta część pozostaje nieaktywna, a cała reszta działa.
 
 PROSTO I UCZCIWIE
 • Jedno okno, duże przyciski, zero grzebania w systemie.
 • Nic nie dzieje się bez Twojej zgody.
 • Bez konta, bez chmury, bez reklam, bez zbierania danych.
 
-Warto wiedzieć: kopia chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Zapisy, które gra trzyma w ukrytym folderze AppData, program przygotowuje i otwiera dwa foldery: przeciągasz je na miejsce jednym ruchem. Windows nie pozwala aplikacji ze sklepu zrobić tego samej.
+Warto wiedzieć: kopia chroni przed awarią dysku i reinstalacją tylko wtedy, gdy leży na innym dysku niż system. Przeniesienie shaderów zwalnia miejsce, ale nie zwiększa liczby klatek; wymaga jednej zgody administratora i ponownego uruchomienia komputera. Dysk w pamięci RAM tworzy osobny program, np. bezpłatny AIM Toolkit; nie jest częścią tej aplikacji. Zanim odinstalujesz program, wyłącz w nim część RAM-dysk, wtedy przeglądarki i pliki tymczasowe wrócą na swoje miejsce.
 
 Język: polski i angielski, wybierany sam według języka Windows.
 
@@ -49,30 +58,33 @@ Sam znajduje zapisy gier i robi kopie po każdym zapisie
 Starsze wersje plików – cofniesz zepsuty zapis
 Chroni też Twoją pracę: dokumenty, zdjęcia i projekty
 Druga kopia, także w sieci domowej, i eksport do ZIP
+Przenosi shadery z dysku C: tam, gdzie chcesz – nic nie kasuje
+Shadery NVIDIA, AMD, Intel, Windows DirectX i Steam
+Shadery wracają na dawne miejsce jednym kliknięciem
 Pad zgodny z Xbox jako mysz i klawiatura w wybranych grach
-Gotowe ustawienia pada i lista znanych gier na start
+Przeglądarki i pliki tymczasowe w RAM, gdy masz taki dysk
 Bez konta, bez chmury, bez reklam
 
 [Search terms - każda linia osobno]
 zapisy gier
 kopia zapisów gier
-starsze wersje plików
+przenieś shadery
 pad jako mysz
-kopia zapasowa pracy
+wolne miejsce na dysku
 
 
 ==== ENGLISH (United States) ====
 
 [Short description]
-Reinstalled Windows and your game saves are gone? Never again! Backups make themselves and your progress returns to your games. It also protects your work and brings a gamepad to games that do not know one.
+Reinstalled Windows and your game saves are gone? Never again! Backups make themselves and your progress returns to your games. It also protects your work and frees your C: drive from shaders.
 
 [Description]
 Reinstalled Windows and hundreds of hours of play are gone? Never again! 🎮
 
-You know the feeling: a dead drive, a new PC or a fresh Windows. You can download the games again, but nobody gives you your progress back. Velivo Gaming Machine does. It watches over your saves while you simply play, and after a reinstall it helps you restore them. Start the game and continue right where you left off.
+You know the feeling: a dead drive, a new PC or a fresh Windows. You can download the games again, but nobody gives you your progress back. Velivo Gaming Machine does. It watches over your saves while you simply play, and after a reinstall it puts them back where they belong. Start the game and continue right where you left off.
 
 KEEP PLAYING AFTER A REINSTALL
-• Keep the backups on a different drive than Windows. After reinstalling, install the app, point it to the backup folder and restore your saves.
+• Keep the backups on a different drive than Windows. After reinstalling, install the app, point it to the backup folder and your saves return to their games.
 • The app finds saves by itself, even in unusual places. You decide which games it protects.
 • Saved in the game? The backup is made by itself in the background, without disturbing your play.
 • Corrupted save or a bad decision? Go back to an older version.
@@ -82,17 +94,26 @@ NOT JUST GAMES: YOUR WORK IS SAFE TOO
 • Documents, photos, design or music projects, code: point to a folder and it is protected.
 • Overwrote something important? Go back to an older version of the file.
 
+SHADERS FILLING UP YOUR C: DRIVE? MOVE THEM
+• Ready-made game effects can take many gigabytes on the system drive, and Windows will not let you move them because the graphics driver holds them.
+• Choose a folder, restart, done. A second drive, another partition, even USB.
+• NVIDIA, AMD, Intel, Windows DirectX and Steam. Nothing gets deleted, and one click puts them back.
+
 A GAMEPAD FOR GAMES THAT DO NOT KNOW ONE
 • Lean back on the couch and play a mouse-driven adventure or strategy game with an Xbox-compatible gamepad.
 • Ready-made layouts and a list of known games to start with, and you can change every button.
 • It works only in the games you choose.
+
+GOT A RAM DISK? PUT IT TO WORK
+• Browser cache and temporary files go to RAM instead of your SSD. Passwords, bookmarks and tabs stay where they are.
+• No RAM disk? This part stays inactive and everything else works.
 
 SIMPLE AND HONEST
 • One window, big buttons, no digging in system folders.
 • Nothing happens without your consent.
 • No account, no cloud, no ads, no data collection.
 
-Good to know: a backup protects you from a dead drive or a reinstall only if it is on a different drive than Windows. For saves that a game keeps in the hidden AppData folder, the app prepares the files and opens two folders: you drag them into place in one move. Windows does not let a Store app do this by itself.
+Good to know: a backup protects you from a dead drive or a reinstall only if it is on a different drive than Windows. Moving shaders frees space but does not raise your frame rate; it needs administrator approval once and a restart. A RAM disk is created by a separate program, such as the free AIM Toolkit; it is not part of this app. Before you uninstall the app, turn off its RAM disk part, so browser cache and temporary files return to their usual place.
 
 Language: English and Polish, chosen automatically from your Windows language.
 
@@ -112,25 +133,74 @@ Finds game saves by itself and backs up after every save
 Older versions of files – undo a corrupted save
 Protects your work too: documents, photos and projects
 Second copy, even on your home network, and export to ZIP
+Moves shaders off your C: drive to where you want – deletes nothing
+NVIDIA, AMD, Intel, Windows DirectX and Steam shaders
+Puts shaders back with one click
 Xbox-compatible gamepad as mouse and keyboard in games you choose
-Ready-made gamepad layouts and a list of known games to start with
+Browser cache and temporary files in RAM if you have a RAM disk
 No account, no cloud, no ads
 
 [Search terms - one each]
 game save backup
 restore game saves
-older file versions
+move shaders
 gamepad to mouse
-work backup
+free disk space
 
 
 ==== Submission options → Notes for certification ====
-Velivo Gaming Machine is a desktop (WPF, .NET Framework 4.8) app for PC gamers: it backs up and restores saved games and folders chosen by the user, and maps an Xbox-compatible gamepad to mouse and keyboard in games chosen by the user. No account, no network connection of its own. Nothing is copied or changed until the user selects it.
+Velivo Gaming Machine is a desktop (WPF, .NET Framework 4.8) app for PC gamers: it backs up and restores saved games and folders chosen by the user, moves the shader cache to another drive, and maps an Xbox-compatible gamepad to mouse and keyboard in games chosen by the user. No account, no network connection of its own. Nothing is copied, moved or changed until the user selects it.
 runFullTrust: classic desktop app.
-Removed the restricted capability unvirtualizedResources (policy 10.6.3). File system and registry write virtualization are at their defaults. The app does not write or delete other programs' files under AppData. When a save belongs there, the app copies it from the backup to a visible folder next to the backup, opens that folder and the user's profile folder in File Explorer, and tells the user to drag it into place. Saves kept elsewhere (Documents, Saved Games, game folders) are restored directly after the user clicks Restore.
-The shader and RAM disk tools of the desktop version are not included in the Store version. The app never asks for administrator rights.
+unvirtualizedResources: see the full justification in the separate section below. The same text goes into Submission options → Restricted capabilities → unvirtualizedResources.
+Administrator prompt: shown only when the user clicks "Move at next restart" (Shaders tab). The graphics driver keeps the cache open while Windows runs, so a one-time scheduled task renames the folder during the next restart and then deletes itself. The app itself always runs without administrator rights.
+Drivers: none included and none installed. The "RAM disk" tab stays inactive when the PC has no RAM disk.
 Testing: start the app, choose the backup folder, select the found games and confirm. To test without games, create the folder %USERPROFILE%\Saved Games\Test Game with any file, select it in the list, change the file and see the new backup; delete the file and use "Whole game" to restore it. The Controller tab needs an Xbox-compatible gamepad; without one it only shows its settings.
 Privacy policy: text in polityka-prywatnosci.txt.
+
+
+==== Submission options → Restricted capabilities → unvirtualizedResources ====
+WHAT THE CAPABILITY IS FOR
+Velivo Gaming Machine is a backup and storage tool for PC gamers. Three functions, each started by the user, must change the real user profile, because other programs (games, the graphics driver, browsers) read the result:
+1. Restore game saves. Many games keep saves in %APPDATA%, %LOCALAPPDATA% or LocalLow. Restoring means copying the file back to the folder it came from.
+2. Move shader caches. The cache folder of the graphics driver is replaced with a directory junction to a folder the user chose on another drive.
+3. Use an existing RAM disk. Browser cache folders are replaced with junctions to the RAM disk, and the user's TEMP/TMP location points to it.
+With virtualization on, these changes land in the package's private storage. The game does not see the restored save, so the user loses progress while the app reports success.
+
+ALTERNATIVES WE TRIED OR CONSIDERED
+- Default virtualization: files go to the package's private storage and the game never sees them.
+- virtualization:ExcludedDirectories / ExcludedKeys: these also require unvirtualizedResources.
+- Manual move: for another app, Velivo Save Vault, we built a version without the capability, where the user drags restored files into AppData. It needs several manual steps for every restore, and it cannot create the junctions or the TEMP setting at all.
+- ApplicationData or picker APIs: they do not give access to other programs' folders under AppData without this step being repeated for every game.
+
+EXACT LOCATIONS WRITTEN (least privilege)
+Files:
+- the original folder of a game or work save that the user selected, only after the user clicks Restore or Delete;
+- shader caches, only those the user selects: %LOCALAPPDATA%\NVIDIA\DXCache and GLCache; LocalLow\NVIDIA\DXCache and PerDriverVersion\DXCache; %LOCALAPPDATA%\AMD\DxCache, DxcCache, Dx9Cache, VkCache, GLCache; LocalLow\Intel\ShaderCache; %LOCALAPPDATA%\D3DSCache; steamapps\shadercache in local Steam libraries;
+- cache folders only (not passwords, bookmarks, cookies or history) of browsers the user selects;
+- the backup, shader and export folders that the user chooses, and the RAM disk;
+- the app's own data: %LOCALAPPDATA%\Velivo.
+Registry:
+- HKCU\Environment, values TEMP and TMP, only if the user turns this on;
+- the app's own settings: HKCU\Software\Velivo.
+Administrator step (separate Windows prompt each time, only on a user's click):
+- a one-time scheduled task that renames the selected shader cache folders at the next restart and then deletes itself;
+- if the user changes the size or letter of a RAM disk made by AIM Toolkit or ImDisk: that disk's own settings (HKLM\SOFTWARE\AIM-tk or its scheduled task).
+No Windows system files are changed and no drivers are included or installed.
+
+SAFEGUARDS
+- Every function is off until the user selects it, and nothing is changed on first start.
+- Before every restore the app asks the user for confirmation. An existing file is first copied to "older versions", so the restore can be undone.
+- Shaders are moved, not deleted. "Restore" puts them back in their original place.
+- The previous TEMP/TMP values are saved before the change and restored when the option is turned off or the app closes. If the RAM disk disappears, the app switches back by itself.
+- Redirections are written to a list before they are made, so they can be undone after a crash.
+- Browsers are never closed by the app; it waits until the user closes them.
+- No account, no network connection of its own, no data collection. The app writes a local log of its actions, which the user can read in the Log tab.
+
+SUPPORT
+https://github.com/mic0078/Velivo-1.22
+
+ASSURANCE
+We confirm that unvirtualizedResources will be used only for the three purposes above and that the app will write only to the locations listed above.
 
 
 ==== PRAWA AUTORSKIE / COPYRIGHT ====

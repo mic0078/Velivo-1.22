@@ -21,7 +21,7 @@ namespace Velivo
         // 🤖 tryb ogólny (po starcie, gdy nic nie gra i dla wszystkiego bez zapisanych ustawień) to FULL AUTO, chyba że wybierzesz MANUAL albo „⭐ Ustaw jako domyślne” (właściciel 2026-12-21; do 22.12 program po starcie pokazywał MANUAL i −18)
         string Ogolne(string k) => k == "full-auto" ? Ogolne("full-auto-zrodla") ?? "1" : set.TryGetValue(k, out var v) ? v : null;
         // 👤 profil dla SI: Twój profil, siła i wybrany korektor – SI uczy się osobno dla każdego zestawu (zmiana = od razu poprawka nauczona dla niego)
-        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? Get("eq-nazwa") ?? "eq" : "bez-eq") + (FullAuto ? "/auto" : ""); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
+        void ProfilSi() { if (eng?.Si != null) eng.Si.Profil = (Get("profil") ?? "auto") + "/" + (Get("sila") ?? SilaDef) + "/" + (EqWl ? eqProfil ?? EqTeraz : "bez-eq") + (FullAuto ? "/auto" : ""); }   // brzmienie przełączone samo przez Velivo Sonic nie zmienia profilu SI – tylko Twój wybór
         internal void Put(string k, string v) { if (odswiezanie) return; if (KluczeZrodla.Contains(k) && !eqAutoTrwa && ZapisDla() is string zr) { PutZrodlo(zr, k, v); return; } set[k == "full-auto" ? "full-auto-zrodla" : k] = v; if (k == "profil" || k == "sila" || k == "eq" || k == "eq-nazwa") ProfilSi(); try { Directory.CreateDirectory(App.DataDir); File.WriteAllText(SetFile, JsonSerializer.Serialize(set)); } catch (Exception ex) { App.LogError(ex); } }
 
         readonly AbEngine eng = new AbEngine();
@@ -210,10 +210,11 @@ namespace Velivo
             bw.Children.Add(Mk("OK", () => { res = tb.Text; w.Close(); })); bw.Children.Add(Mk(L.T("Anuluj"), () => w.Close())); p.Children.Add(bw);
             w.Content = p; w.Loaded += (s, e) => { tb.Focus(); tb.SelectAll(); }; w.ShowDialog(); return res;
         }
-        // domyślne po instalacji i po „Przywróć ustawienia domyślne” (wybór właściciela 14.12, zrzut): siła Normalnie, cel −18 LUFS (FULL AUTO −23), korektor wyłączony (Płasko), bardzo ciche nagrania włączone (+6 dB poniżej −36 LUFS); kompresor – MainWindow.AbPreStartDef
-        const string SilaDef = "normal"; const float CelDef = -18, CelAutoDef = -23;   /* MANUAL: AES TD1008 dla mowy; FULL AUTO: EBU R128 (właściciel 2026-12-22) - dwa niezależne cele */ const double CichyDbDef = 12, CichyProgDef = -30;   /* wejście -45: przy +6 wychodziło -26, przy +12 -20 (cel -18); próg -30 = tam, gdzie kończy się zwykłe wyrównanie (12 dB) - bez dziury -30…-36 */ const string EqDef = "0,0,0,0,0,0,0,0,0,0";
-        bool EqWl => (Get("eq") ?? "0") == "1";
-        // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Płasko (EqDef)
+        // domyślne po instalacji i po „↺ Domyślne” (wybór właściciela 2027-01-01, zrzut): siła Normalnie, cel −18 LUFS także w FULL AUTO, korektor włączony (Muzyka), bardzo ciche nagrania +6 dB poniżej −39 LUFS; kompresor – MainWindow.AbPreStartDef
+        const string SilaDef = "normal", EqDef = "3,2,0,-1,-1,0,1,2,3,3", EqNazwaDef = "muzyka"; const float CelDef = -18, CelAutoDef = -18; const double CichyDbDef = 6, CichyProgDef = -39;   // cele MANUAL i FULL AUTO są niezależne, tylko na starcie takie same
+        string EqTeraz => Get("eq-nazwa") ?? (Get("eq-db") == null ? EqNazwaDef : "");   // nazwa brzmienia korektora; "" = własne
+        bool EqWl => (Get("eq") ?? "1") == "1";
+        // rodzaje brzmienia korektora (31 Hz … 16 kHz, dB); domyślne = Muzyka (EqDef)
         static (string k, string n, double[] g)[] EqRodzaje => new[] {   // właściwość - nazwy w bieżącym języku programu
             ("plasko", L.T("Płasko"), new double[10]),
             ("muzyka", L.T("Muzyka"), new double[] { 3, 2, 0, -1, -1, 0, 1, 2, 3, 3 }),
@@ -305,9 +306,9 @@ namespace Velivo
                 if (MessageBox.Show(win, L.T("Usunąć brzmienie „") + n + "”?", "Velivo Audio Balance", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                 var d = Wlasne(); d.Remove(n); ZapiszWlasne(d); Put("eq-nazwa", ""); Lista("");
             }, L.T("Usuń – wybrane Twoje brzmienie z listy (suwaki zostają)."));
-            Lista(Get("eq-nazwa") ?? (Get("eq-db") == null ? "plasko" : ""));
+            Lista(EqTeraz);
             p.Children.Add(rodz);
-            odswiez.Add(() => { on.IsChecked = EqWl; var g = EqDb(); eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Lista(Get("eq-nazwa") ?? ""); });   // 📋 inne źródło / wczytane ustawienia
+            odswiez.Add(() => { on.IsChecked = EqWl; var g = EqDb(); eqSet = true; for (int i = 0; i < 10; i++) sl[i].Value = g[i]; eqSet = false; Lista(EqTeraz); });   // 📋 inne źródło / wczytane ustawienia
             // ⚡ szybkie brzmienia jednym kliknięciem; ★ Moje = kolejne Twoje zapisane brzmienie
             var szyb = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) }; var kaf = new List<(Button b, string k)>();
             foreach (var (k, nm) in new[] { ("muzyka", L.T("Muzyka")), ("kino", L.T("Kino")), ("dialogi", L.T("Dialogi")), ("noc", L.T("Noc")), ("u:", L.T("★ Moje")) })
@@ -315,13 +316,13 @@ namespace Velivo
                 var kk = k; var b = Mk(nm, () =>
                 {
                     var cel = kk;
-                    if (kk == "u:") { var m = Wlasne().Keys.OrderBy(x => x).ToList(); if (m.Count == 0) { MessageBox.Show(win, L.T("Nie masz jeszcze swoich brzmień – ustaw suwaki i kliknij „💾” (Zapisz jako…)."), "Velivo Audio Balance"); return; } var teraz = Get("eq-nazwa") ?? ""; int i = m.FindIndex(x => "u:" + x == teraz); cel = "u:" + m[(i + 1) % m.Count]; }
+                    if (kk == "u:") { var m = Wlasne().Keys.OrderBy(x => x).ToList(); if (m.Count == 0) { MessageBox.Show(win, L.T("Nie masz jeszcze swoich brzmień – ustaw suwaki i kliknij „💾” (Zapisz jako…)."), "Velivo Audio Balance"); return; } var teraz = EqTeraz; int i = m.FindIndex(x => "u:" + x == teraz); cel = "u:" + m[(i + 1) % m.Count]; }
                     rodz.SelectedItem = rodz.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == cel);
                 }, kk == "u:" ? L.T("Twoje zapisane brzmienia – każde kliknięcie przełącza na kolejne.") : null);
                 b.Margin = new Thickness(0, 0, 5, 5); b.Padding = new Thickness(9, 4, 9, 4); kaf.Add((b, kk)); szyb.Children.Add(b);
             }
             foreach (var b in new[] { zap, usun }) { b.Margin = new Thickness(0, 0, 5, 5); b.Padding = new Thickness(8, 4, 8, 4); szyb.Children.Add(b); }   // 💾 / 🗑 w tym samym rzędzie - karta nie rośnie
-            void Kafle() { var t = Get("eq-nazwa") ?? ""; foreach (var (b, k) in kaf) b.Background = (k == "u:" ? t.StartsWith("u:") : k == t) ? Acc : BtnBg; }
+            void Kafle() { var t = EqTeraz; foreach (var (b, k) in kaf) b.Background = (k == "u:" ? t.StartsWith("u:") : k == t) ? Acc : BtnBg; }
             rodz.SelectionChanged += (s, e) => Kafle(); Kafle(); p.Children.Add(szyb);
             // 📈 krzywa brzmienia: kształt korektora od basu do sopranów, zmienia się z suwakami; wypełnia resztę karty (okno nie rośnie)
             var kr = new Canvas { MinHeight = 40, Background = new SolidColorBrush(Color.FromRgb(0x16, 0x1A, 0x25)), ClipToBounds = true, Margin = new Thickness(0, 4, 0, 0), ToolTip = L.T("Krzywa brzmienia: nad linią przerywaną – podbite, pod nią – ścięte.") };
@@ -729,6 +730,7 @@ namespace Velivo
             siReak = T(Dim, 11); siNauka = T(Dim, 11);
             var z = Mk(L.T("🗑 Zapomnij naukę"), () => { if (MessageBox.Show(win, L.T("Usunąć wszystko, czego SI się nauczyła (programy, filmy, kanały, rozpoznawanie)? Twoje 📋 zapisane ustawienia zostają."), "Velivo Audio Balance", MessageBoxButton.YesNo) == MessageBoxResult.Yes) eng.Si.Zapomnij(); }, L.T("Usuwa całą naukę SI: statystyki i model rozpoznawania. Twoje 📋 zapisane ustawienia zostają."));
             p.Children.Add(z);
+            p.Children.Add(Mk(L.T("💾 Zapisz te ustawienia jako domyślne dla wszystkich"), JakoDomyslne, L.T("To, co ustawione teraz, działa dla wszystkiego, co nie ma własnych ustawień. Zapisane osobno dla programów, filmów i kanałów zostają bez zmian.")));
             eng.Si.Wczytaj(); return p;
         }
         static double SiCzas(double[] a) => a[1] + a[2] + a[3] + a[4];   // sekundy słuchania (bez poprawki i poziomu z nauki)
@@ -752,7 +754,7 @@ namespace Velivo
             var si = eng.Si; var r = si.Pewnosc >= si.Prog ? si.Teraz : AbSi.Rodzaj.Brak; long t = Environment.TickCount64;
             if (r != siEqR) { siEqR = r; siEqOd = t; return; }
             if (eqAuto == null || !EqWl || r == AbSi.Rodzaj.Brak || r == AbSi.Rodzaj.Cisza || si.Program == null || t - siEqOd < 10000 || !eng.Proc.SiAktywna) return;
-            if (!SiEq().TryGetValue(si.Program + "|" + r, out var k) || k == Get("eq-nazwa") || k == eqJedzie) return;
+            if (!SiEq().TryGetValue(si.Program + "|" + r, out var k) || k == EqTeraz || k == eqJedzie) return;
             eqJedzie = k;
             si.Brzmienie = k.StartsWith("u:") ? "★ " + k.Substring(2) : EqRodzaje.FirstOrDefault(x => x.k == k).n ?? k;
             App.LogInfo("Velivo Sonic: brzmienie „" + si.Brzmienie + "” dla treści " + r + " (Twój wybór)"); eqAuto(k);

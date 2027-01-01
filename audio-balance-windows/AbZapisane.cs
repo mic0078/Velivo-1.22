@@ -90,6 +90,13 @@ namespace Velivo
                 : zapisane.ContainsKey(k) ? L.T("📋 Gra: ") + Nazwa(k) + L.T(" – jego ustawienia wyłączone, działają ogólne · Zapisane ustawienia…")
                 : L.T("📋 Gra: ") + Nazwa(k) + L.T(" – zmienisz coś, a zapisze się tylko dla niego · Zapisane ustawienia…");
         }
+        // 💾 przycisk pod „Zapomnij naukę”: to, co działa teraz, staje się ustawieniami ogólnymi; własne zapisy programów, filmów i kanałów zostają (właściciel 2027-01-01)
+        void JakoDomyslne()
+        {
+            if (!Pytaj(L.T("Ustawić jako domyślne dla wszystkich?"), L.T("To, co ustawione teraz, działa dla wszystkiego, co nie ma własnych ustawień. Zapisane osobno dla programów, filmów i kanałów zostają bez zmian."), L.T("⭐ Ustaw"))) return;
+            foreach (var k in KluczeZrodla) if (Get(k) is string v) PutOgolne(k, v);
+            Stosuj(); Toast(L.T("💾 Zapisano jako domyślne dla wszystkich"));
+        }
         // 💾 z panelu SI i z okna: wszystkie obecne ustawienia dźwięku zapisane dla tego, co gra
         void ZapiszTerazGra()
         {
@@ -105,7 +112,7 @@ namespace Velivo
 
         // wartość i jej opis (wpis albo ogólne; ogólne puste = domyślne programu)
         string Wart(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) ? v : Ogolne(k) ?? Dom(k);
-        string Dom(string k) => k switch { "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "cel-auto" => CelAutoDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "0", "eq-db" => EqDef, "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
+        string Dom(string k) => k switch { "cel" => CelDef.ToString(CultureInfo.InvariantCulture), "cel-auto" => CelAutoDef.ToString(CultureInfo.InvariantCulture), "sila" => SilaDef, "profil" => "auto", "dialogi" => "0", "eq" => "1", "eq-db" => EqDef, "eq-nazwa" => Ogolne("eq-db") == null ? EqNazwaDef : "", "cichy" => "1", "cichy-db" => CichyDbDef.ToString(CultureInfo.InvariantCulture), "cichy-prog" => CichyProgDef.ToString(CultureInfo.InvariantCulture), _ => null };
         bool Inne(ZapisWpis w, string k) => w != null && w.U.TryGetValue(k, out var v) && v != (Ogolne(k) ?? Dom(k));
         string CelW(ZapisWpis w) => Wart(w, Wart(w, "full-auto") == "1" ? "cel-auto" : "cel");   // FULL AUTO ma własny cel
         static string Cel(string v) => float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? (f >= -0.5 ? "Auto" : f.ToString("0", CultureInfo.CurrentCulture) + " LUFS") : "–";
@@ -296,7 +303,7 @@ namespace Velivo
                 bool eqOn = Wart(w, "eq") == "1", eqInne = Inne(w, "eq") || Inne(w, "eq-db") || Inne(w, "eq-nazwa");
                 eh.Inlines.Add(new System.Windows.Documents.Run(L.T("🎛 Korektor – ")) { Foreground = Fg });
                 eh.Inlines.Add(new System.Windows.Documents.Run(eqOn ? EqNazwa(w) : L.T("wył.")) { Foreground = eqInne ? Zolty : Fg });
-                if (eqInne) eh.Inlines.Add(new System.Windows.Documents.Run(L.T("  (ogólne: ") + ((Ogolne("eq") ?? "0") == "1" ? EqNazwa(null) : L.T("wył.")) + ")") { Foreground = Dim, FontSize = 11.5 });
+                if (eqInne) eh.Inlines.Add(new System.Windows.Documents.Run(L.T("  (ogólne: ") + ((Ogolne("eq") ?? "1") == "1" ? EqNazwa(null) : L.T("wył.")) + ")") { Foreground = Dim, FontSize = 11.5 });
                 eqS.Children.Add(eh);
                 var eqG = new Grid { Height = 120, Opacity = eqOn ? 1 : 0.45 }; var db = EqZ(Wart(w, "eq-db"));
                 for (int i = 0; i < 10; i++)

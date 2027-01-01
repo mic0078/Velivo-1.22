@@ -20,7 +20,7 @@ Włączasz film, a Audio Balance sam słucha materiału i dobiera kompresor, eks
 • wybuchy i krzyki ponad dialogiem przycisza,
 • bardzo cicho nagrany film podbija – ale tylko tyle, żeby nie podgłośnić szumu,
 • dźwięk powiadomienia Windows przepuszcza bez zmian – film nie przycisza się przy każdym „dzyń”,
-• cel to na starcie −23 LUFS – ustawiasz inny, a FULL AUTO pracuje dalej i sam dopasowuje do niego resztę.
+• cel to na starcie −18 LUFS – ustawiasz inny, a FULL AUTO pracuje dalej i sam dopasowuje do niego resztę.
 W trybie MANUAL wszystko ustawiasz sam: cel LUFS, siłę wyrównania (Lekko / Normalnie / Noc), kompresor, korektor.
 
 GRY I STARE FILMY – SŁYCHAĆ TO, CZEGO NIE BYŁO SŁYCHAĆ
@@ -55,9 +55,11 @@ Velivo Audio Balance należy do rodziny programów Velivo – lekkich, prywatnyc
 
 [What's new]
 (pierwsze zgłoszenie – zostaw puste; przy aktualizacji wklej:)
-Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. FULL AUTO startuje z celem −23 LUFS (EBU R128); możesz ustawić inny, np. −14 lub −16, a FULL AUTO pracuje dalej i dopasowuje do niego kompresor i podbicie. Dokładniejszy wskaźnik zmiany głośności.
+Nowe: po głośnym dźwięku w Windows głośność filmu wraca od razu. SI lepiej odróżnia efekty od muzyki. FULL AUTO dokładniej trafia w cel głośności, mocniej podnosi bardzo ciche nagrania i podnosi za ciche tło pod głosem w starych filmach. Suwaki „Bardzo ciche nagrania” zapisują się osobno dla każdego filmu, kanału i programu. FULL AUTO startuje z celem −18 LUFS; możesz ustawić inny, np. −14 albo −23 (EBU R128), a FULL AUTO pracuje dalej i dopasowuje do niego kompresor i podbicie. Dokładniejszy wskaźnik zmiany głośności.
 „Uruchamiaj zminimalizowany” w menu ikony przy zegarze (domyślnie włączone): po starcie Windows program czeka przy zegarze, bez okna.
 Zmiana korektora nie wyłącza już FULL AUTO.
+Nowe ustawienia na start, dobrane przez autora: korektor „Muzyka”, kompresor i łagodniejsze „Bardzo ciche nagrania”.
+Nowy przycisk „Zapisz te ustawienia jako domyślne dla wszystkich”. Ustawienia zapisane osobno dla programów, filmów i kanałów zostają.
 
 [Product features - każda linia osobno]
 Równa głośność całego dźwięku Windows
@@ -110,7 +112,7 @@ Start a film and Audio Balance listens to the material and chooses the compresso
 • explosions and shouting above the dialogue are tamed,
 • a very quietly recorded film is boosted – but only as far as the noise allows,
 • a Windows notification sound passes through untouched – the film does not duck at every “ding”,
-• the target starts at −23 LUFS – set another one and FULL AUTO keeps working and adapts everything else to it.
+• the target starts at −18 LUFS – set another one and FULL AUTO keeps working and adapts everything else to it.
 In MANUAL mode you set everything yourself: LUFS target, leveling strength (Light / Normal / Night), compressor, equalizer.
 
 GAMES AND OLD FILMS – HEAR WHAT YOU COULD NOT HEAR BEFORE
@@ -145,9 +147,11 @@ Velivo Audio Balance is part of the Velivo family – lightweight, private apps 
 
 [What's new]
 (first submission – leave empty; for an update paste:)
-New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. FULL AUTO starts with a −23 LUFS target (EBU R128); set another one, such as −14 or −16, and FULL AUTO keeps working and adapts the compressor and boost to it. More accurate loudness change meter.
+New: after a loud Windows sound the film returns to its level right away. The AI tells effects from music better. FULL AUTO hits the loudness target more precisely, lifts very quiet recordings further and raises a background that is too quiet under the voice in old films. The "Very quiet recordings" sliders are saved separately for every film, channel and program. FULL AUTO starts with a −18 LUFS target; set another one, such as −14 or −23 (EBU R128), and FULL AUTO keeps working and adapts the compressor and boost to it. More accurate loudness change meter.
 “Start minimized” in the tray icon menu (on by default): after Windows starts, the app waits by the clock with no window.
 Changing the equalizer no longer turns FULL AUTO off.
+New starting settings chosen by the author: the "Music" equalizer, the compressor and gentler "Very quiet recordings".
+New button "Save these settings as default for everything". Settings saved separately for programs, films and channels stay.
 
 [Product features]
 Even loudness for all Windows sound

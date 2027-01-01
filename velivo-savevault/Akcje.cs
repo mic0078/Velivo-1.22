@@ -197,11 +197,11 @@ namespace VelivoSaveVault
         {
             Enqueue(() =>
             {
-                int ok = 0, zle = 0, nr = 0; foreach (var f in pliki) { Krok(Tr("Przywracam zapisy"), ++nr, pliki.Count, p.Nazwa); if (RestoreOneFile(f.Value, Path.Combine(cel, f.Key), p.Starsze, f.Key)) ok++; else zle++; }
+                bool reka = Prywatne(cel); PrzygotujMiejsce(new[] { cel }); int ok = 0, zle = 0, nr = 0; foreach (var f in pliki) { Krok(Tr("Przywracam zapisy"), ++nr, pliki.Count, p.Nazwa); if (RestoreOneFile(f.Value, Path.Combine(cel, f.Key), p.Starsze, f.Key)) ok++; else zle++; }
                 Postep = null;
-                if (p.Zrodlo != null) { _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant()); MarkSeen(p.Zrodlo.ToLowerInvariant()); }
-                Log(Tr("Przywrócono: ") + p.Nazwa + " · " + Tr("plików: ") + ok + " → " + cel, zle == 0 ? Waga.Dobrze : Waga.Uwaga);
-                ekran.Komunikat(Tr("Przywracanie"), (ok > 0 ? Tr("Przywrócone pliki: ") + ok : "") + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "")); ekran.Odswiez();
+                if (p.Zrodlo != null && !reka) { _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant()); MarkSeen(p.Zrodlo.ToLowerInvariant()); }
+                Log(Tr(reka ? "Przygotowano do przeniesienia: " : "Przywrócono: ") + p.Nazwa + " · " + Tr("plików: ") + ok + " → " + Dokad(cel), zle == 0 ? Waga.Dobrze : Waga.Uwaga);
+                if (reka && ok > 0) PokazPrzygotowane(); ekran.Komunikat(Tr("Przywracanie"), (ok > 0 ? reka ? Tr(JakPrzeniesc) : Tr("Przywrócone pliki: ") + ok : "") + (zle > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + zle : "")); ekran.Odswiez();
             });
         }
 
@@ -267,7 +267,8 @@ namespace VelivoSaveVault
             {
                 bool powtorka = kopia && p.Zrodlo != null && Powtorka(p); if (kopia && p.Zrodlo != null && !powtorka) { AddExclusion(p.Zrodlo); lock (_lk) { _pominiete.Add(new Src(p.Nazwa, p.Zrodlo, p.Typ)); Sources.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); _nowe.RemoveAll(x => x.Dir.Equals(p.Zrodlo, StringComparison.OrdinalIgnoreCase)); } }   // inaczej kopia wróciłaby po chwili
                 if (kopia) { FileX.DeleteTree(p.Baza); Log(p.Nazwa + (Directory.Exists(p.Baza) ? Tr(": nie całą kopię dało się usunąć") : Tr(": kopia usunięta")), Waga.Uwaga); }
-                if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
+                if (gra && Prywatne(p.Zrodlo)) { Okna.Folder(p.Zrodlo); ekran.Komunikat(p.Nazwa, Tr("Wersja ze sklepu nie może usuwać plików w ukrytym folderze AppData. Otworzył się folder z zapisami gry. Możesz je tam usunąć.")); }
+                else if (gra && p.Zrodlo != null) { FileX.DeleteTree(p.Zrodlo); Log(p.Nazwa + (Directory.Exists(p.Zrodlo) ? Tr(": nie wszystkie zapisy w grze dało się usunąć") : Tr(": zapisy w grze usunięte")), Waga.Uwaga); }
                 if (p.Zrodlo != null) _fileSnapshot.Remove(p.Zrodlo.ToLowerInvariant());
                 BuildWatchers(); ekran.Odswiez();
             });
@@ -312,7 +313,17 @@ namespace VelivoSaveVault
         }
         internal void UstawMiejsce(string folder) { SaveVaultLocation(folder); StartDiscovery(); }
         // folder kopii (albo folder, w którym leżą) nie może być źródłem - kopia kopiowałaby samą siebie
-        internal static bool WKopii(Silnik s, string d) => new[] { s.VaultRoot, s.WorkVaultRoot, s.UserVaultRoot }.Any(r => FileX.PathEqualsOrUnder(d, r) || FileX.PathEqualsOrUnder(r, d));
+        // Wersja ze sklepu: bez uprawnienia unvirtualizedResources (Microsoft go nie daje, 2026-12-31) Windows odłożyłby zapis z AppData do prywatnego folderu paczki, a gra by go nie zobaczyła.
+        // Dlatego takie pliki czekają obok kopii w tym samym układzie folderów, a użytkownik sam przeciąga je w Eksploratorze
+        internal static Func<bool> ZeSklepu = () => Velivo.StartZWindows.Spakowany;   // w próbach podstawiane
+        static string Profil => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        internal static bool Prywatne(string p) => ZeSklepu() && p != null && FileX.PathEqualsOrUnder(p, Path.Combine(Profil, "AppData"));
+        internal string Przygotowane => Path.Combine(Path.GetDirectoryName(VaultRoot.TrimEnd('\\')) ?? VaultRoot, "Velivo - zapisy do przeniesienia");
+        string Dokad(string cel) => Prywatne(cel) ? Path.Combine(Przygotowane, cel.Substring(Profil.TrimEnd('\\').Length + 1)) : cel;
+        void PrzygotujMiejsce(IEnumerable<string> cele) { if (cele.Any(Prywatne)) FileX.DeleteTree(Przygotowane); }   // stare przygotowane pliki nie mogą wrócić razem z nowymi
+        const string JakPrzeniesc = "Część zapisów trzeba jeszcze przenieść. Wersja ze sklepu nie może sama włożyć ich do ukrytego folderu AppData.\n\n1. Zamknij grę.\n2. Otworzyły się dwa foldery. Z „Velivo - zapisy do przeniesienia” przeciągnij folder AppData do drugiego okna.\n3. Gdy Windows zapyta, wybierz „Zamień pliki w miejscu docelowym”.";
+        void PokazPrzygotowane() { Okna.Folder(Profil); Okna.Folder(Przygotowane); }
+        internal static bool WKopii(Silnik s, string d) => FileX.PathEqualsOrUnder(d, s.Przygotowane) || new[] { s.VaultRoot, s.WorkVaultRoot, s.UserVaultRoot }.Any(r => FileX.PathEqualsOrUnder(d, r) || FileX.PathEqualsOrUnder(r, d));
         internal static bool RamDysk(string folder) { var r = RamDrive.Letter(); return r != null && folder.StartsWith(r, StringComparison.OrdinalIgnoreCase); }
         internal static List<DriveInfo> Dyski() { var l = new List<DriveInfo>(); foreach (var d in DriveInfo.GetDrives()) try { if (d.IsReady && d.DriveType == DriveType.Fixed && !RamDysk(d.Name)) l.Add(d); } catch (Exception) { } return l; }
 

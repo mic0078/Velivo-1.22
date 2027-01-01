@@ -2116,20 +2116,20 @@ namespace VelivoSaveVault
 
         int RestoreCands(List<RestoreCand> list)
         {
-            int ok = 0;
+            int ok = 0; PrzygotujMiejsce(list.Select(x => x.M.Dir));
             foreach (RestoreCand t in list)
             {
                 try
                 {
-                    FileX.EnsureDir(t.M.Dir);
+                    string cel = Dokad(t.M.Dir); FileX.EnsureDir(cel);
                     int bl = t.Vault.TrimEnd('\\').Length;
                     FileX.Walk(t.Vault, -1, delegate(FileInfo f)
                     {
-                        string d = Path.Combine(t.M.Dir, f.FullName.Substring(bl).TrimStart('\\'));
+                        string d = Path.Combine(cel, f.FullName.Substring(bl).TrimStart('\\'));
                         try { FileX.EnsureDir(Path.GetDirectoryName(d)); File.Copy(f.FullName, d, true); } catch (Exception) { }
                     }, null);
                     _fileSnapshot.Remove(t.M.Dir.ToLowerInvariant());
-                    Log(Tr("Przywrócono: ") + t.M.Game + " → " + t.M.Dir, Waga.Dobrze);
+                    Log(Tr(Prywatne(t.M.Dir) ? "Przygotowano do przeniesienia: " : "Przywrócono: ") + t.M.Game + " → " + cel, Waga.Dobrze);
                     ok++;
                 }
                 catch (Exception ex) { Log(Tr("Nie przywrócono: ") + t.M.Game + " – " + ex.Message, Waga.Blad); }
@@ -2156,8 +2156,9 @@ namespace VelivoSaveVault
             if (r == "Yes")
             {
                 int n = RestoreCands(cands);
-                foreach (RestoreCand c in cands) MarkSeen(c.M.Dir.ToLowerInvariant());
-                ekran.Komunikat(Tr("Przywracanie"), Tr("Przywrócone gry: ") + n);
+                foreach (RestoreCand c in cands.Where(x => !Prywatne(x.M.Dir))) MarkSeen(c.M.Dir.ToLowerInvariant());
+                int reka = cands.Count(x => Prywatne(x.M.Dir)); if (reka > 0) PokazPrzygotowane();
+                ekran.Komunikat(Tr("Przywracanie"), (n > reka ? Tr("Przywrócone gry: ") + (n - reka) + "\n\n" : "") + (reka > 0 ? Tr(JakPrzeniesc) : ""));
             }
             else if (r == "No")
             {
@@ -2200,7 +2201,7 @@ namespace VelivoSaveVault
             string r = ekran.Pytanie(Tr("Przywrócić wszystko na miejsca?"), Tr("Zapisy tych gier różnią się od kopii. Obecne pliki trafią najpierw do starszych wersji.") + (unk > 0 ? " " + Tr("Pominięte gry bez znanego miejsca: ") + unk : ""), items, Tr("Przywróć wszystko"), null, Tr("Anuluj"));
             if (r != "Yes") return;
             int gamesOk = 0, filesOk = 0, fail = 0;
-            int nr = 0;
+            int nr = 0; PrzygotujMiejsce(known.Select(x => x.Dir)); bool reka = false;
             foreach (VaultGame g in known)
             {
                 Krok(Tr("Przywracam zapisy"), ++nr, known.Count, g.Game);
@@ -2211,15 +2212,16 @@ namespace VelivoSaveVault
                     string rel = f.FullName.Substring(bl).TrimStart('\\');
                     FileInfo sf;
                     if (src.TryGetValue(rel.ToLowerInvariant(), out sf) && TenSam(sf, f)) return;
-                    if (RestoreOneFile(f.FullName, Path.Combine(g.Dir, rel), g.Hist, rel)) filesOk++; else fail++;
+                    if (RestoreOneFile(f.FullName, Path.Combine(g.Dir, rel), g.Hist, rel)) { if (!Prywatne(g.Dir)) filesOk++; } else fail++;
                 }, null);
+                if (Prywatne(g.Dir)) { reka = true; Log(Tr("Przygotowano do przeniesienia: ") + g.Game + " → " + Dokad(g.Dir), Waga.Dobrze); continue; }
                 _fileSnapshot.Remove(g.Dir.ToLowerInvariant());
                 MarkSeen(g.Dir.ToLowerInvariant());
                 if (fail == before) gamesOk++;
                 Log(Tr("Przywrócono: ") + g.Game + " → " + g.Dir, Waga.Dobrze);
             }
             Postep = null; int fo = filesOk, go = gamesOk, fl = fail;
-            ekran.Komunikat(Tr("Przywracanie"), Tr("Przywrócone pliki: ") + fo + " · " + Tr("gry: ") + go + (fl > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + fl : "")); ekran.Odswiez();
+            if (reka) PokazPrzygotowane(); ekran.Komunikat(Tr("Przywracanie"), (go > 0 || !reka ? Tr("Przywrócone pliki: ") + fo + " · " + Tr("gry: ") + go : "") + (reka ? "\n" + Tr(JakPrzeniesc) : "") + (fl > 0 ? "\n" + Tr("Nie udało się (szczegóły w Dzienniku): ") + fl : "")); ekran.Odswiez();
         }
 
         // ZIP i dyski FAT zapisuja czas co 2 s
@@ -2237,7 +2239,7 @@ namespace VelivoSaveVault
                     FileX.EnsureDir(Path.GetDirectoryName(hp));
                     File.Copy(target, hp, true);
                 }
-                FileX.EnsureDir(Path.GetDirectoryName(target));
+                target = Dokad(target); FileX.EnsureDir(Path.GetDirectoryName(target));
                 File.Copy(srcFile, target, true);
                 NazwaPliku(Path.GetFileName(target)); Bajty(new FileInfo(target).Length); PlikGotowy();
                 return true;

@@ -1,4 +1,5 @@
 using System;
+using Velivo;
 using VelivoSaveVault;
 
 namespace VelivoGamingMachine
@@ -13,10 +14,11 @@ namespace VelivoGamingMachine
             var k = VelivoRamDysk.Program.Polecenie(a); if (k != null) return k.Value;
             Rama.Uruchom(a, "Velivo.GamingMachine", Pid, Zbuduj, "SaveVault", "RamDysk"); return 0;
         }
+        // w wersji ze sklepu nie ma RAM-dysku i shaderów: zmieniają AppData i rejestr, na co Microsoft nie dał uprawnienia (2026-12-31)
         static Rama Zbuduj(bool ukryte)
         {
             var r = new Rama(Pid, "Velivo Gaming Machine", "Gaming Machine", "Velivo Labs", "gamingmachine.ico"); Rama.Pozycja(r.Menu, Tr("Otwórz"), r.Pokaz); Rama.Linia(r.Menu);
-            r.Czesc = Tr("Zapisy gier"); new Okno().Podlacz(r); r.Czesc = Tr("RAM-dysk"); new VelivoRamDysk.Okno().Podlacz(r); r.Czesc = Tr("Kontroler"); new KontrolerOkno().Podlacz(r); r.Gotowe(ukryte); return r;
+            r.Czesc = Tr("Zapisy gier"); new Okno().Podlacz(r); if (!StartZWindows.Spakowany) { r.Czesc = Tr("RAM-dysk"); new VelivoRamDysk.Okno().Podlacz(r); } r.Czesc = Tr("Kontroler"); new KontrolerOkno().Podlacz(r); r.Gotowe(ukryte); return r;
         }
     }
 }

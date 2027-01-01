@@ -18,8 +18,6 @@ namespace VelivoRamDysk
     static class Program
     {
         sealed class Cichy : IEkran { public void Odswiez() { } public void Dziennik(string t, Waga w) { } }
-        [STAThread]
-        static int Main(string[] a) { var k = Polecenie(a); if (k == null) Rama.Uruchom(a, "Velivo.RamDysk", Okno.Pid, ukryte => new Okno().Start(ukryte)); return k ?? 0; }
         // uruchomienia pomocnicze bez okna (zgoda administratora, deinstalator); null = zwykłe uruchomienie programu
         internal static int? Polecenie(string[] a)
         {
@@ -36,13 +34,12 @@ namespace VelivoRamDysk
     // makieta: dokumentacja/makieta-ram-dysk.html (etap 1: pamięć podręczna przeglądarek i TEMP)
     sealed class Okno : IEkran
     {
-        internal const string Pid = "VelivoRamDysk"; string Nazwa => rama.Nazwa;
+        string Nazwa => rama.Nazwa;
         const string IkRam = "M4,8 H20 V16 H4 Z M7,16 V19 M11,16 V19 M15,16 V19 M7,11 H9 M11,11 H13 M15,11 H17", IkGlob = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M3.5,12 H20.5 M12,3.5 C15,6.5 15,17.5 12,20.5 M12,3.5 C9,6.5 9,17.5 12,20.5", IkTemp = "M6,3 H15 L19,7 V21 H6 Z M9,12 H16 M9,16 H14", IkUst = Rama.IkUst, IkShad = "M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21", IkTarcza = "M12,3 L20,6 V12 C20,17 16.5,20 12,21 C7.5,20 4,17 4,12 V6 Z M8.5,12 L11,14.5 L15.5,9.5";
         static readonly Brush CPrz = Turkus, CTemp = B(0xFF, 0xC0, 0x4D), CInne = B(0x8F, 0x7B, 0xEA); static readonly Brush[] Kolory = { B(0x15, 0x80, 0x3D), B(0x03, 0x69, 0xA1), B(0xB4, 0x53, 0x09), B(0xB4, 0x45, 0x7A), B(0xA3, 0x30, 0x3F), B(0x7C, 0x3A, 0xED), B(0x0E, 0x74, 0x90), B(0xA1, 0x62, 0x07) };
         readonly Ram ram; Rama rama; Window win; Dispatcher watek; Zakladka zDysk, zShad, zUst; readonly Shadery shadery; public Okno() { ram = new Ram(this); shadery = new Shadery(this, ram.log); }
 
-        internal Rama Start(bool ukryte) { var r = new Rama(Pid, "Velivo Game Cache", "Game Cache", "Velivo Labs", "ramdysk.ico"); Podlacz(r); r.Gotowe(ukryte); return r; }
-        // zakładki i menu ikony tej części w podanej ramie (własnej albo wspólnej z Save Vault)
+        // zakładki i menu ikony tej części w podanej ramie (wspólnej z zapisami gier i kontrolerem)
         internal void Podlacz(Rama r)
         {
             rama = r; win = r.Win; watek = r.Watek; zDysk = r.Zakladka(Tr("RAM-dysk"), IkRam, WidokDysk(), StopkaDysk(), Odswiez); zShad = r.Zakladka(Tr("Shadery"), IkShad, WidokShad(), StopkaShad(), () => { Odswiez(); SprawdzShadery(true); }); zUst = r.Zakladka(Tr("Ustawienia"), IkUst, WidokUst(), StopkaUst(), Odswiez, true); r.PrzyciskDziennika(Tr("Otwórz plik dziennika"), () => Okna.Otworz(Ram.DziennikPlik));

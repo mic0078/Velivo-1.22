@@ -5,7 +5,7 @@
 #   Name=...            (Package/Identity/Name)
 #   Publisher=CN=...    (Package/Identity/Publisher)
 #   PublisherName=...   (Package/Properties/PublisherDisplayName)
-param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor', 'Procesor', 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy', 'SaveVault', 'GamingMachine', 'Orbit')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
+param([Parameter(Mandatory = $true)][ValidateSet('EchoSync', 'AudioBalance', 'Schowek', 'GlucoseMonitor', 'Procesor', 'Browser', 'Firewall', 'MediaPlayer', 'Messenger', 'Monitor', 'Privacy', 'GamingMachine', 'Orbit')][string]$Program, [string]$Wydania = 'D:\! Wspólny folder Velivo-wymiana\Velivo-wydania', [switch]$Wyslij, [switch]$Materialy)   # -Wyslij: od razu do sklepu (Microsoft Store CLI), w tozsamosc.txt także ProduktId=   # kopia pakietu w Wydania\Sklep\<Program>
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -73,7 +73,6 @@ if ($Program -eq 'EchoSync') { dotnet build velivo-echosync\VelivoEchoSync.cspro
 elseif ($Program -eq 'GlucoseMonitor') { dotnet build velivo-glukoza\VelivoGlukoza.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Procesor') { dotnet build velivo-procesor\VelivoProcesor.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Schowek') { dotnet build velivo-schowek\VelivoSchowek.csproj -c Release -o $pliki }   # .NET Framework 4.8, jak Echo Sync   # .NET Framework 4.8 jest w każdym Windows 10/11
-elseif ($Program -eq 'SaveVault') { dotnet build velivo-savevault\VelivoSaveVault.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'GamingMachine') { dotnet build velivo-gamingmachine\VelivoGamingMachine.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'Orbit') { dotnet build velivo-orbit\VelivoOrbit.csproj -c Release -o $pliki }   # .NET Framework 4.8
 elseif ($Program -eq 'MediaPlayer') { dotnet publish src\Velivo.csproj -c Release -r win-x64 --self-contained true -o $pliki -p:Wariant=Odtwarzacz -p:Podstawowa=false -p:Sklep=true }   # Velivo Odtwarzacz; Sklep = start z Windows zadaniem pakietu

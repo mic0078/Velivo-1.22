@@ -4,11 +4,7 @@ namespace Velivo
 {
     static partial class Jezyk
     {
-#if VELIVO_GM
         static readonly Dictionary<string, string> AngZapisy = new Dictionary<string, string>
-#else
-        static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
-#endif
         {
             { "Otwórz", "Open" },
             { "przerwane", "paused" },
@@ -395,9 +391,6 @@ namespace Velivo
             { "Plików, których nie dało się odczytać: ", "Files that could not be read: " },
             { "Nie udało się zapisać: ", "Could not save: " },
             { "Wczytane gry: ", "Games loaded: " },
-            { "Przygotowano do przeniesienia: ", "Ready to move: " },
-            { "Część zapisów trzeba jeszcze przenieść. Wersja ze sklepu nie może sama włożyć ich do ukrytego folderu AppData.\n\n1. Zamknij grę.\n2. Otworzyły się dwa foldery. Z „Velivo - zapisy do przeniesienia” przeciągnij folder AppData do drugiego okna.\n3. Gdy Windows zapyta, wybierz „Zamień pliki w miejscu docelowym”.", "Some saves still need to be moved. The Store version cannot put them into the hidden AppData folder by itself.\n\n1. Close the game.\n2. Two folders have opened. From “Velivo - zapisy do przeniesienia”, drag the AppData folder into the other window.\n3. When Windows asks, choose “Replace the files in the destination”." },
-            { "Wersja ze sklepu nie może usuwać plików w ukrytym folderze AppData. Otworzył się folder z zapisami gry. Możesz je tam usunąć.", "The Store version cannot delete files in the hidden AppData folder. The folder with the game's saves has opened. You can delete them there." },
             { "Są w kopii. Żeby wróciły do gier, wybierz grę i kliknij Przywróć.", "They are in the backup. To return them to the games, choose a game and click Restore." },
         };
     }

@@ -14,16 +14,10 @@ using static VelivoSaveVault.K;
 
 namespace VelivoSaveVault
 {
-    static class Program
-    {
-        [STAThread]
-        static void Main(string[] args) => Rama.Uruchom(args, "Velivo.SaveVault", Okno.Pid, ukryte => new Okno().Start(ukryte));
-    }
-
     // 🎮 Velivo Gaming Machine – Save Vault (makieta: dokumentacja/makieta-save-vault.html)
     sealed partial class Okno : IEkran
     {
-        internal const string Pid = "VelivoSaveVault"; string Nazwa => rama.Nazwa;
+        string Nazwa => rama.Nazwa;
         const string IkGra = "M7,8 H17 A5,5 0 0 1 21.6,15 L20.8,17 A2.2,2.2 0 0 1 17,17.5 L15.5,15 H8.5 L7,17.5 A2.2,2.2 0 0 1 3.2,17 L2.4,15 A5,5 0 0 1 7,8 Z M8,10 V13 M6.5,11.5 H9.5", IkPlus = "M12,5 V19 M5,12 H19", IkUst = Rama.IkUst,
             IkFolder = "M3,6 H9 L11,8 H21 V19 H3 Z", IkOko = "M2,12 C5,7 8,5 12,5 C16,5 19,7 22,12 C19,17 16,19 12,19 C8,19 5,17 2,12 Z M12,9 A3,3 0 1 1 12,15 A3,3 0 1 1 12,9", IkZegar = "M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 M12,7 V12 L15.5,14",
             IkKosz = "M5,7 H19 M9,7 V4 H15 V7 M7,7 L8,20 H16 L17,7", IkTarcza = "M12,3 L20,6 V12 C20,17 16.5,20 12,21 C7.5,20 4,17 4,12 V6 Z M8.5,12 L11,14.5 L15.500,9.5", IkPc = "M3,5 H21 V16 H3 Z M9,20 H15 M12,16 V20", IkZip = "M5,4 H19 V20 H5 Z M12,4 V7 M12,9 V11 M12,13 V16";
@@ -32,12 +26,11 @@ namespace VelivoSaveVault
         readonly Silnik silnik; Rama rama; Window win; Dispatcher watek; Zakladka zGry, zDodaj, zUst;
         public Okno() { silnik = new Silnik(this); }
 
-        internal Rama Start(bool ukryte) { var r = new Rama(Pid, "Velivo Gaming Machine – Save Vault", "Save Vault", "Velivo Gaming Machine", "savevault.ico"); Podlacz(r); r.Gotowe(ukryte); return r; }
-        // zakładki i menu ikony tej części w podanej ramie (własnej albo wspólnej z RAM-dyskiem)
+        // zakładki i menu ikony tej części w podanej ramie (wspólnej z RAM-dyskiem i kontrolerem)
         internal void Podlacz(Rama r)
         {
             rama = r; win = r.Win; watek = r.Watek; zGry = r.Zakladka(Tr("Moje zapisy"), IkGra, WidokGry(), StopkaGry(), Odswiez); zDodaj = r.Zakladka(Tr("Dodaj"), IkPlus, WidokDodaj(), StopkaDodaj(), OdswiezReczne); zUst = r.Zakladka(Tr("Ustawienia"), IkUst, WidokUstawienia(), StopkaUstawienia(), OdswiezUstawienia, true);
-            r.PrzyciskDziennika(Tr("Raport kopii"), () => silnik.Raport()); r.PrzyciskDziennika(Tr("Otwórz plik dziennika"), () => Okna.Otworz(Silnik.LogFile)); if (r.Czesc == null) r.PrzyciskDziennika(Tr("Folder ustawień"), () => Okna.Folder(Silnik.Dane));
+            r.PrzyciskDziennika(Tr("Raport kopii"), () => silnik.Raport()); r.PrzyciskDziennika(Tr("Otwórz plik dziennika"), () => Okna.Otworz(Silnik.LogFile));
             // szybki dostęp: stan słowami, kopia, przywracanie, zakładki okna
             var m = r.MenuCzesci(); System.Windows.Forms.ToolStripMenuItem Poz(string t, Action a) => Rama.Pozycja(m, t, a); Action Zak(Zakladka z) => () => { r.Pokaz(); z.Pokaz(); };
             var stanM = Poz("", null); stanM.Enabled = false; var mPrz = Poz("", () => silnik.Przerwane = !silnik.Przerwane && silnik.Postep != null); var mStop = Poz(Tr("Zatrzymaj"), () => silnik.Zatrzymaj()); Rama.Linia(m);

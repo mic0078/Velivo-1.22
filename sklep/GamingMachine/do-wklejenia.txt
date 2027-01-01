@@ -169,7 +169,7 @@ With virtualization on, these changes land in the package's private storage. The
 ALTERNATIVES WE TRIED OR CONSIDERED
 - Default virtualization: files go to the package's private storage and the game never sees them.
 - virtualization:ExcludedDirectories / ExcludedKeys: these also require unvirtualizedResources.
-- Manual move: for another app, Velivo Save Vault, we built a version without the capability, where the user drags restored files into AppData. It needs several manual steps for every restore, and it cannot create the junctions or the TEMP setting at all.
+- Manual move: we built a version without the capability, where the user drags restored files into AppData. It needs several manual steps for every restore, and it cannot create the junctions or the TEMP setting at all.
 - ApplicationData or picker APIs: they do not give access to other programs' folders under AppData without this step being repeated for every game.
 
 EXACT LOCATIONS WRITTEN (least privilege)

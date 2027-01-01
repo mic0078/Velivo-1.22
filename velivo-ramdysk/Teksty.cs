@@ -4,11 +4,7 @@ namespace Velivo
 {
     static partial class Jezyk
     {
-#if VELIVO_GM
         static readonly Dictionary<string, string> AngRam = new Dictionary<string, string>
-#else
-        static readonly Dictionary<string, string> Ang = new Dictionary<string, string>
-#endif
         {
             { "Co trzymać w RAM", "What to keep in RAM" },
             { "Pliki tymczasowe programów", "Temporary files of programs" },

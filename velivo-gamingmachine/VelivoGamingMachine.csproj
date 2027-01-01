@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Velivo Gaming Machine: Save Vault (zapisy gier) i RAM-dysk ze shaderami w jednym programie, z tych samych plików źródłowych co osobne programy -->
+  <!-- Velivo Gaming Machine: Save Vault (zapisy gier) i RAM-dysk ze shaderami w jednym programie, ze źródeł velivo-savevault i velivo-ramdysk (osobnych programów już nie ma) -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -18,7 +18,7 @@
     <ApplicationIcon>gamingmachine.ico</ApplicationIcon>
     <Version>1.24</Version>
     <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
-    <DefineConstants>$(DefineConstants);VELIVO_GM;VELIVO_SKLEP</DefineConstants>   <!-- GM: teksty obu części łączy Teksty.cs tego programu; SKLEP: w pakiecie z Microsoft Store start z Windows przez zadanie pakietu (src/StartZWindows.cs) -->
+    <DefineConstants>$(DefineConstants);VELIVO_SKLEP</DefineConstants>   <!-- w pakiecie z Microsoft Store start z Windows przez zadanie pakietu (src/StartZWindows.cs) -->
     <StartupObject>VelivoGamingMachine.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
